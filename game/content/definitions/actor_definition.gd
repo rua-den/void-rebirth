@@ -6,8 +6,8 @@ extends Resource
 
 @export var definition_id: StringName = &""
 @export var class_id: StringName = &""
-## Fixture maximum HP: finite and positive. Not a balance value.
-@export var max_hp: float = 1.0
+## Fixture maximum HP (int, D11-e): positive. Not a balance value.
+@export var max_hp: int = 1
 ## Fixture speed in logical units per second: finite and nonnegative.
 @export var move_speed_units_per_second: float = 0.0
 
@@ -31,9 +31,7 @@ func validate() -> ValidationResult:
 			"class_id",
 			"Class reference must be an approved class (warrior or mage) or empty."
 		)
-	if not is_finite(max_hp):
-		result.add(ValidationResult.CODE_NOT_FINITE, source, "max_hp", "Max HP must be finite.")
-	elif max_hp <= 0.0:
+	if max_hp <= 0:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, source, "max_hp", "Max HP must be positive.")
 	if not is_finite(move_speed_units_per_second):
 		result.add(

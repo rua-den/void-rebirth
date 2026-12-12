@@ -9,6 +9,14 @@
         "tests/unit/F01/test_step_envelope.gd",
         "tests/integration/F01/test_content_boundary.gd"
       ]
+    },
+    {
+      "id": "F02",
+      "scripts": [
+        "tests/unit/F02/test_stat_calculator.gd",
+        "tests/unit/F02/test_damage_and_death.gd",
+        "tests/unit/F02/test_hp_reconciliation.gd"
+      ]
     }
   ]
 }

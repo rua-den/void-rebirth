@@ -6,5 +6,5 @@
 script = ExtResource("1_def")
 definition_id = &"file_fixture"
 class_id = &"mage"
-max_hp = 12.5
+max_hp = 12
 move_speed_units_per_second = 3.0
