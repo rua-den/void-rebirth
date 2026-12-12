@@ -30,6 +30,7 @@ SUITES_MANIFEST = ROOT / "tools" / "bootstrap" / "suites.json"
 MISMATCH_MANIFEST = ROOT / "tests" / "runner" / "suites" / "mismatch.json"
 SUITE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 SUITE_SCRIPT = re.compile(r"^tests/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.gd$")
+INNER_CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 ERROR_LINES = re.compile(r"^(?:SCRIPT ERROR:|ERROR:|Parse Error:)", re.MULTILINE)
 ANSI_CODES = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -245,7 +246,8 @@ class Run:
                 raise CheckFailure("zero_tests", f"Suite {name}: GUT discovered zero tests")
             # GUT reports an inner test class as "<script>.<InnerClass>"; map it back to its listed script.
             owners = {str(classname): next((script for script in scripts
-                      if classname == script or str(classname).startswith(script + ".")), None)
+                      if classname == script or (str(classname).startswith(script + ".") and
+                      INNER_CLASS.fullmatch(str(classname)[len(script) + 1:]))), None)
                       for classname, _ in identities}
             unlisted = sorted(name_ for name_, owner in owners.items() if owner is None)
             if unlisted:
