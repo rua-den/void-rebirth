@@ -62,7 +62,24 @@ The compatibility target is the same approved behavior, task/result fields and r
 
 At the first authorized setup on each tool, record CLI/version, working directory, loaded instruction files, OS/shell, command entry point and permissions. Check that the current decisions and feature status are understood before executing an implementation task. If platform access is missing, report it; headless Linux success does not prove a Windows rendered check passed. Tool-specific wrappers must preserve failure exit codes and the same evidence fields.
 
-Operational parity remains **NOT_RUN**. After relevant authorization, verify both workflows with the same base and fixtures: a passing check, intentional test failure, zero tests, missing/wrong engine, timeout, unresolved decision and an exact-SHA handoff. Each must report the same criterion outcome rather than inventing a fallback success. A manual role handoff is acceptable when native subagents differ, with its independence limitation stated. Native role skill packages are optional later work, not a blocker to sharing this plain-text workflow.
+Operational parity remains **NOT_RUN**. After relevant authorization, verify both workflows with the same base and fixtures: a passing check, intentional test failure, zero tests, missing/wrong engine, timeout, unresolved decision and an exact-SHA handoff. Each must report the same criterion outcome rather than inventing a fallback success. A manual role handoff is acceptable when native subagents differ, with its independence limitation stated.
+
+## Task lifecycle (owner rule, 2026-12-13)
+
+A task is **done (VERIFIED)** only after the full loop: **develop → test → review → fix (if anything failed) → pass**.
+
+1. Developer implements the assignment in its own worktree and reports a clean head SHA.
+2. Tester and Reviewer run independently, with fresh context, against that **same head SHA**. Tester executes the acceptance checks; Reviewer reads the diff against the assignment, specifications and these rules and classifies each finding as `must-fix` or `nit`.
+3. Any Tester FAIL or Reviewer `must-fix` returns the task to the Developer. Any fix produces a new SHA and **invalidates both earlier reports**; test and review run again on the new SHA.
+4. The task is VERIFIED only when the Tester reports PASS for every applicable criterion and the Reviewer reports no open `must-fix`, both at the identical SHA. Either report missing means not done.
+5. After three fix rounds without passing, the task becomes BLOCKED and the Orchestrator reports the cause to the owner instead of looping.
+6. The Orchestrator integrates VERIFIED tasks in dependency order into the phase branch, reruns the affected regression on the integrated tree and records that SHA (INTEGRATED). It commits but never pushes and never merges into `main`; the owner pushes and merges.
+
+Concurrency: at most **five** role agents (Developer, Tester, Reviewer, Artist) run at the same time. A task blocked on an unapproved decision is skipped; the Orchestrator continues other authorized tasks and reports collected questions to the owner once. Rendered Windows checks may be executed by a Tester on the target laptop, but the visual observation still comes from the owner.
+
+## Claude Code role skills
+
+Claude Code packages these procedures as project skills and subagents; they apply this document and add no rule of their own: `/orchestrate` (`.claude/skills/orchestrate/`), `develop`, `verify` (Tester), `review` and `draw-asset`, with matching subagents in `.claude/agents/`. If a skill and this document disagree, this document wins and the skill must be corrected. Codex equivalents are not provided yet; Codex follows this document manually.
 
 Official instruction-loading references, consulted 2026-12-13: [OpenAI AGENTS.md guide](https://developers.openai.com/codex/guides/agents-md/) and [Claude Code memory/instruction guide](https://code.claude.com/docs/en/memory). These explain discovery/imports; they are not evidence that this repository has been exercised in both tools.
 
