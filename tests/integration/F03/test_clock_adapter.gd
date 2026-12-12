@@ -1,0 +1,152 @@
+extends GutTest
+## F03-AC03/AC04: the Godot clock adapter is the step source; D16 pause, cap and no catch-up.
+
+const SCENARIO_TICKS: int = 300
+
+var _host := SimulationHost.new()
+var _adapter: SimulationClockAdapter
+
+
+func before_each() -> void:
+	_host = SimulationHost.new()
+	assert_true(_host.start(1, ValidationResult.new()))
+	_adapter = autofree(SimulationClockAdapter.new())
+	_adapter.bind_host(_host)
+
+
+func after_each() -> void:
+	_host.stop()
+
+
+func test_frame_deltas_become_fixed_steps_on_the_host() -> void:
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1)
+	assert_eq(_host.tick(), 1)
+	assert_eq(_adapter.advance_frame(1.0 / 30.0), 2)
+	assert_eq(_host.tick(), 3)
+	assert_eq(_adapter.advance_frame(0.0), 0)
+	assert_eq(_host.tick(), 3)
+
+
+func test_slow_frame_is_bounded_and_not_caught_up_later() -> void:
+	assert_eq(_adapter.advance_frame(2.0), 5)
+	assert_eq(_host.tick(), 5)
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1)
+	assert_eq(_host.tick(), 6, "no banked backlog")
+
+
+func test_time_scale_applies_through_adapter() -> void:
+	assert_false(_adapter.set_time_scale(3))
+	assert_true(_adapter.set_time_scale(4))
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 4)
+	assert_eq(_adapter.advance_frame(5.0), 20)
+
+
+func test_manual_pause_runs_nothing_and_clears_accumulator() -> void:
+	_adapter.advance_frame(0.01)
+	_adapter.set_manual_pause(true)
+	assert_true(_adapter.is_paused())
+	assert_eq(_adapter.advance_frame(1.0), 0)
+	assert_eq(_host.tick(), 0)
+	_adapter.set_manual_pause(false)
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1, "resume has no catch-up and no stale remainder")
+
+
+func test_focus_loss_auto_pauses_and_focus_regain_resumes() -> void:
+	watch_signals(_adapter)
+	_adapter.notify_focus_lost()
+	assert_signal_emitted_with_parameters(_adapter, "checkpoint_requested", [SimulationClockAdapter.REASON_FOCUS_LOST])
+	assert_eq(_adapter.advance_frame(1.0), 0)
+	_adapter.notify_focus_lost()
+	assert_signal_emit_count(_adapter, "checkpoint_requested", 1, "repeated loss does not re-request")
+	_adapter.notify_focus_regained()
+	assert_false(_adapter.is_paused())
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1)
+
+
+func test_manual_pause_survives_focus_regain() -> void:
+	_adapter.set_manual_pause(true)
+	_adapter.notify_focus_lost()
+	_adapter.notify_focus_regained()
+	assert_true(_adapter.is_paused())
+	assert_eq(_adapter.advance_frame(1.0), 0)
+
+
+func test_close_request_asks_for_a_checkpoint() -> void:
+	watch_signals(_adapter)
+	_adapter.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_signal_emitted_with_parameters(_adapter, "checkpoint_requested", [SimulationClockAdapter.REASON_QUIT_REQUESTED])
+
+
+func test_stopped_or_unbound_host_gets_no_steps() -> void:
+	_host.stop()
+	assert_eq(_adapter.advance_frame(1.0), 0)
+	var unbound: SimulationClockAdapter = autofree(SimulationClockAdapter.new())
+	assert_eq(unbound.advance_frame(1.0), 0)
+
+
+func _scenario(host: SimulationHost) -> void:
+	var diag := ValidationResult.new()
+	host.register_actor(ActorSpawn.from_fixture(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO), diag)
+	host.register_actor(ActorSpawn.from_fixture(&"grunt", Combatant.Team.ENEMY, Vector2(150, 40)), diag)
+	host.register_actor(ActorSpawn.from_fixture(&"grunt", Combatant.Team.ENEMY, Vector2(-150, 40)), diag)
+	host.register_actor(ActorSpawn.from_fixture(&"swarmer", Combatant.Team.ENEMY, Vector2(0, -200)), diag)
+	host.register_actor(ActorSpawn.from_fixture(&"brute", Combatant.Team.ENEMY, Vector2(300, 100)), diag)
+	assert_true(diag.is_valid(), diag.summary())
+	host.add_source(F03ScenarioController.new())
+
+
+## Per-tick fingerprint (state + events) recorded through the host's stepped signal.
+func _record(host: SimulationHost, log: Array[String]) -> void:
+	host.stepped.connect(
+		func(result: StepResult) -> void:
+			var parts: PackedStringArray = PackedStringArray([F03Fixtures.fingerprint(host.snapshot())])
+			for event: SimEvent in result.events:
+				parts.append(F03Fixtures.event_line(event))
+			for rejection: IntentRejection in result.rejections:
+				parts.append("rej:%s:%s" % [rejection.actor.label(), rejection.code])
+			log.append(" ; ".join(parts))
+	)
+
+
+func test_same_inputs_give_identical_outcomes_regardless_of_frame_cadence() -> void:
+	var reference_host := SimulationHost.new()
+	assert_true(reference_host.start(1, ValidationResult.new()))
+	_scenario(reference_host)
+	var reference: Array[String] = []
+	_record(reference_host, reference)
+	for index: int in SCENARIO_TICKS:
+		reference_host.step()
+	reference_host.stop()
+	assert_eq(reference.size(), SCENARIO_TICKS)
+	assert_true("hp" in reference[SCENARIO_TICKS - 1])
+	var saw_hit: bool = false
+	for line: String in reference:
+		if "attack_hit" in line:
+			saw_hit = true
+	assert_true(saw_hit, "scenario actually fights")
+	var cadences: Dictionary = {
+		"60Hz": [1.0 / 60.0],
+		"30Hz": [1.0 / 30.0],
+		"120Hz": [1.0 / 120.0],
+		"240Hz": [1.0 / 240.0],
+		"15Hz": [1.0 / 15.0],
+		"jittered": [1.0 / 60.0, 1.0 / 30.0, 1.0 / 120.0, 1.0 / 120.0, 1.0 / 15.0],
+		"hitches": [1.0 / 60.0, 1.0, 1.0 / 60.0, 0.5, 1.0 / 30.0],
+	}
+	for label: String in cadences:
+		var host := SimulationHost.new()
+		assert_true(host.start(1, ValidationResult.new()))
+		_scenario(host)
+		var log: Array[String] = []
+		_record(host, log)
+		var adapter: SimulationClockAdapter = autofree(SimulationClockAdapter.new())
+		adapter.bind_host(host)
+		var deltas: Array = cadences[label]
+		var frame: int = 0
+		while host.tick() < SCENARIO_TICKS and frame < 100000:
+			adapter.advance_frame(deltas[frame % deltas.size()] as float)
+			frame += 1
+		assert_gte(log.size(), SCENARIO_TICKS, label)
+		for tick: int in SCENARIO_TICKS:
+			assert_eq(log[tick], reference[tick], "%s tick %d" % [label, tick])
+		host.stop()

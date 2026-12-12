@@ -17,6 +17,17 @@
         "tests/unit/F02/test_damage_and_death.gd",
         "tests/unit/F02/test_hp_reconciliation.gd"
       ]
+    },
+    {
+      "id": "F03",
+      "scripts": [
+        "tests/unit/F03/test_target_selection.gd",
+        "tests/unit/F03/test_movement_rules.gd",
+        "tests/unit/F03/test_attack_phase.gd",
+        "tests/unit/F03/test_fixed_step_accumulator.gd",
+        "tests/integration/F03/test_simulation_host.gd",
+        "tests/integration/F03/test_clock_adapter.gd"
+      ]
     }
   ]
 }
