@@ -2,17 +2,17 @@
 
 Status: review draft, documentation-only. Do not initialize engine, implement gameplay, create task branches for implementation or promote feature status without explicit owner approval.
 
-Read [GAME_DESIGN](GAME_DESIGN.md), [ARCHITECTURE](ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [FEATURE_BREAKDOWN](FEATURE_BREAKDOWN.md), [ROADMAP](ROADMAP.md), [REVIEW_REPORT](REVIEW_REPORT.md) and [feature index](features/INDEX.md). Review contradictions, edge cases, dependencies, scope, testability, and proposed assumptions. All 17 feature specs exist as drafts. Review can amend them; never silently invent mechanics.
+For a full design review, read [GAME_DESIGN](GAME_DESIGN.md), [ARCHITECTURE](ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [FEATURE_BREAKDOWN](FEATURE_BREAKDOWN.md), [ROADMAP](ROADMAP.md), the historical [REVIEW_REPORT](REVIEW_REPORT.md), [INDEPENDENT_REVIEW](INDEPENDENT_REVIEW.md) and every specification in the [feature index](features/INDEX.md). For a narrow task, read its applicable sources and dependencies. Review contradictions, edge cases, scope, testability, and proposed assumptions. All 17 feature specs remain drafts. Review can amend them; never silently invent mechanics.
 
 ## Canonical workflow (Codex and Claude Code)
 
 Owner approves feature/phase scope and decisions. Orchestrator validates dependencies, freezes relevant contracts, sets READY, selects base SHA and assigns disjoint worktrees/branches with narrow owned paths. Developer implements only assigned tasks and runs checks. Independent Tester verifies against acceptance criteria and actual reproducible evidence, not just Developer's report; Tester must not alter implementation to make tests pass. Orchestrator handles shared files, integrations in dependency order, conflict resolution, full affected regression, balance evidence and owner-approved merges. Do not force push or merge unapproved implementation.
 
-If native subagents unavailable, use sequential role handoff with separate verification context and report limitation. No claim of independent testing if the same agent merely repeats its own assertion. Stop and report BLOCKED if decisions, access, fixtures, tests, engine, or dependencies are missing. Do not silently skip tests or pass a failure by weakening acceptance criteria. Canonical docs are tool-neutral; tool-specific adapters can differ. Three actual skills/adapters remain a later deliverable, not created in this documentation-only revision.
+If native subagents are unavailable, use sequential role handoff with separate verification context and report the limitation. No claim of independent testing if the same agent merely repeats its own assertion. Report the affected task/criterion BLOCKED when required decisions, access, fixtures, engine or dependencies are missing; continue other authorized independent work. Do not silently skip tests or pass a failure by weakening acceptance criteria. Canonical docs are tool-neutral. The root [AGENTS.md](../AGENTS.md) and [CLAUDE.md](../CLAUDE.md) are thin documentation entry points to this same workflow, not implemented role skills or permission to begin Phase 00. Executable adapters and cross-tool parity have not been tested.
 
 ## Standard task and result contract
 
-Task assignment: feature/task ID, goal/non-goals, approved decision/contract refs, owned paths, base SHA, prerequisite verified SHAs, acceptance checks and environment. One owner for each shared path; serialize contract and composition changes. Avoid parallel writes to project config, CI, shared fixtures and docs/contracts.
+Task assignment: feature/task ID, goal/non-goals, approved decision/contract refs and versions, exact owned paths, base SHA, prerequisite verified SHAs, acceptance checks/oracles, environment, test/save/evidence directory and integration owner. One owner for each shared path; serialize contract and composition changes. Avoid parallel writes to project config, CI, shared fixtures and docs/contracts. A missing gameplay oracle blocks its criterion until the owner selects a rule; an agent must not turn its preferred answer into expected test output.
 
 Result (same fields across agents):
 
@@ -25,6 +25,10 @@ Result (same fields across agents):
     head_sha:
     changed_paths:
     approved_decision_refs:
+    contract_versions:
+    prerequisite_verified_shas:
+    tool_and_version:
+    verifier:
     commands_and_exit_codes:
     environment_and_seed:
     acceptance_results:
@@ -35,3 +39,33 @@ Result (same fields across agents):
     next_steps:
 
 PASS requires actual execution and evidence; NOT_RUN is explicit, not a pass. Tester reports PASS/FAIL/BLOCKED per criterion and confirms exact tested SHA. Orchestrator alone updates integration state after verified dependencies and owner authorization. No manufactured logs or performance numbers. Documentation checks are not gameplay tests.
+
+## Parallel work and integration
+
+Use the smallest reviewable work package, with one deliverable and a bounded path allowlist. The original broad T02 scope is now decomposed by each feature-local task list; use those slices before dispatch. No new feature IDs or generic orchestration framework are required.
+
+| Shared surface | Scheduling rule |
+|---|---|
+| `project.godot`, runner, CI and engine settings | F00's assigned owner writes them; later changes use a new serialized assignment. |
+| Domain contracts and shared fixtures | F01's contract custodian reviews version changes and identifies affected consumers before parallel use. Pending interfaces are not assumed frozen. |
+| Application simulation host and composition | F03 supplies the minimal host, F04 the first shared composition increment, and F15 completes integration. Orchestrator assigns only one writer to the exact shared paths at a time. |
+| Authored balance definitions | The existing definition remains authoritative. F16 receives a narrow temporary ownership transfer for approved tuning; do not copy values into a competing override layer. |
+| Tests, saves and evidence | Each worktree/process has isolated writable test data, save directory and evidence paths. No test may load or overwrite a player's real save. Shared seed fixtures are read-only. |
+
+Independent worktrees protect working files, not semantics. Never share a mutable checkout, process save location or running editor cache between concurrent tasks. Record engine-generated metadata policy under the pinned F00 setup; coordinate scene/resource identity changes. Use fixture contracts when a runtime dependency is unavailable and explicitly wait for verification-only prerequisites such as F06's F05 comparison.
+
+Before integration, inspect changed paths against the assignment, update to the approved target base, and rerun relevant boundary tests. A rebase, conflict resolution or change to a dependency/contract invalidates earlier evidence for the changed result: record the new SHA and obtain verification of the actual candidate. Integrate in dependency order, rerun affected cross-system regressions on the integrated tree, and record its SHA. Do not carry a feature-branch PASS onto untested integration changes. Preserve unrelated commits; no force push or automatic main merge is implied.
+
+## Codex and Claude Code compatibility
+
+The compatibility target is the same approved behavior, task/result fields and reproducible checks, not identical prose, code layout, model output or native subagent API. Root `AGENTS.md` holds shared guidance; `CLAUDE.md` imports it using `@AGENTS.md` so the workflow does not depend on a local Claude version's direct AGENTS discovery support. Keep all imports in the repository. Do not duplicate the full workflow into tool-specific files or introduce paid services as prerequisites.
+
+At the first authorized setup on each tool, record CLI/version, working directory, loaded instruction files, OS/shell, command entry point and permissions. Check that the current decisions and feature status are understood before executing an implementation task. If platform access is missing, report it; headless Linux success does not prove a Windows rendered check passed. Tool-specific wrappers must preserve failure exit codes and the same evidence fields.
+
+Operational parity remains **NOT_RUN**. After relevant authorization, verify both workflows with the same base and fixtures: a passing check, intentional test failure, zero tests, missing/wrong engine, timeout, unresolved decision and an exact-SHA handoff. Each must report the same criterion outcome rather than inventing a fallback success. A manual role handoff is acceptable when native subagents differ, with its independence limitation stated. Native role skill packages are optional later work, not a blocker to sharing this plain-text workflow.
+
+Official instruction-loading references, consulted 2026-12-13: [OpenAI AGENTS.md guide](https://developers.openai.com/codex/guides/agents-md/) and [Claude Code memory/instruction guide](https://code.claude.com/docs/en/memory). These explain discovery/imports; they are not evidence that this repository has been exercised in both tools.
+
+## Review evidence boundaries
+
+A documentation review may verify source coverage, links, status, task IDs, dependency order and declared path ownership. Runtime behavior, rendering, balance and performance remain NOT_RUN until executable evidence exists. Independent reviewers can find specification defects without pretending to have independently tested a game. Keep historical findings tied to their source SHA and distinguish: verified document fact, inferred risk, proposed remedy, owner approval, and runtime closure.

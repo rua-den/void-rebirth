@@ -3,30 +3,36 @@
 Status: DRAFT — owner approval required. No implementation or verified tests yet.
 
 ## Goal and non-goals
-Goal: Define validated content IDs, immutable definitions, distinct runtime instances and shared event/command contracts.
+Goal: Define the minimum first-combat content/runtime/command contracts, and a controlled process for later contract slices before their consumers.
 
-Non-goals: No concrete combat algorithm, final economy or generalized framework.
+Non-goals: No concrete combat algorithm, complete future economy/save schema, final balance or generalized framework.
 
 ## Dependencies and decisions
 - Direct dependencies: [F00](F00-bootstrap.md).
-- Decision gates / open questions: D11 (domain slice), D07 (ownership/data slice). See [decision register](../DECISIONS.md). Resolve relevant slices before READY; fixture values are not final balance.
+- Decision gates / open questions: D11 (first-combat contract/units/order slice) and the minimum D07 profile/class identity and ownership/data slice. This early D07 gate does not require a complete save DTO or serialization policy. D15 is required only where a current fixture/interface depends on a particular gameplay rule; defer other combat decisions to their consumers rather than inventing an outcome. Later run/reward/save slices require their applicable owner decisions before dependent work. See [decision register](../DECISIONS.md). Fixture values are not final balance.
 
 ## Interfaces and ownership
-- Contracts: Stable IDs, authored Resource adapters, step/order, events, RNG, snapshot units.
+- Contracts: First-combat IDs, authored Resource adapters, distinct runtime actors, stat inputs/results, intents, snapshots, step/order, fixture RNG and numeric units. Later slices follow [architecture](../ARCHITECTURE.md#contract-slices-proposed-freeze-before-their-consumers).
 - Proposed owned paths: game/content/definitions/; game/domain/contracts/; docs/contracts/
 - Feature-local tests: tests/unit/F01/, tests/integration/F01/, tests/scenarios/F01/ as applicable.
 - Shared contracts, composition, engine config and CI changes require serialized approval; no agent may edit another feature's owned paths without Orchestrator coordination.
 
 ## Tasks
-- F01-T01 — Freeze applicable decisions, contract and task ownership; document acceptance fixtures.
-- F01-T02 — Define schemas and contract fixtures; validate duplicates/references/ranges; document owner and version of each shared interface.
-- F01-T03 — Implement feature-specific checks, report commands and reproducible evidence; independent Tester verifies acceptance.
+- F01-T01 — Identify the first-combat slice, its approved decisions, named consumers and owned files; mark deferred run/economy/save surfaces explicitly unresolved.
+- F01-T02 — Define only the accepted first-combat schemas; validate IDs, references and numeric ranges with small valid/invalid fixtures.
+- F01-T03 — After T02/T04, independently verify acceptance and report exact commands, tested SHA and fixture evidence.
+- F01-T04 — Document owner/version, command and snapshot units, runtime isolation, stat-calculation boundary and explicit-step/event-order fixture. Record the change/retest process for later shared interfaces.
+
+Later slice work receives a separately approved task assignment before the relevant feature starts. Completing the first-combat slice does not approve a reward, retry, inventory or save policy.
 
 ## Acceptance criteria
-Invalid definition fails with useful diagnostic; distinct actors do not alias; seeded fixtures replay on pinned environment.
+- F01-AC01: Invalid IDs, references and approved numeric ranges fail with a diagnostic identifying the definition and field; no partially accepted catalog replaces valid data.
+- F01-AC02: Two runtime actors created from one definition have independent mutable state; nested collections/Resources do not leak runtime mutations back into authored definitions or another actor.
+- F01-AC03: The same accepted fixture, seed, explicit steps and ordered inputs reproduce the expected pure-rule outputs on the pinned environment. This is not a cross-platform physics/replay claim.
+- F01-AC04: Every implemented shared surface has an owner, version, approved decision reference, fixture and consumer list. Deferred surfaces have no invented production behavior and do not block unrelated first-combat work.
 
 ## Test plan (not executed)
-Duplicate/missing IDs; invalid ranges; Resource mutation isolation; deterministic seed fixture.
+Duplicate/missing IDs; broken references; empty catalogs where disallowed; negative/non-finite/out-of-range numbers per accepted schema; top-level and nested Resource mutation isolation; fixture replay; definition validation failure preserving the prior valid catalog. Before later slices are accepted, add their own run-generation, entitlement, stat-composition and checkpoint-consistency cases rather than declaring them covered by a generic seeded test.
 
 Include relevant unit tests, boundary integration tests, and rerun affected dependency regression cases; document applicability and the actual command once F00 establishes runner. Capture base/head SHA, seed/fixture, exact command, exit status and observed result. No PASS without execution.
 

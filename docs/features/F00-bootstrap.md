@@ -19,14 +19,27 @@ Non-goals: No gameplay, asset pipeline or engine framework.
 
 ## Tasks
 - F00-T01 — Freeze applicable decisions, contract and task ownership; document acceptance fixtures.
-- F00-T02 — Record pinned engine and runner; create minimal project; add documented local/CI commands and intentional-failure fixture.
+- F00-T02 — Record the approved engine/renderer/runner pins and executable discovery; create only the minimal approved project.
 - F00-T03 — Implement feature-specific checks, report commands and reproducible evidence; independent Tester verifies acceptance.
+- F00-T04 — Document clean import and runner commands, expected discovery count and failure/timeout handling. Keep the intentional-failure fixture separate from the normal passing suite.
+- F00-T05 — Document separate headless scene smoke and rendered Windows smoke commands, including bounded exit and log capture.
+
+T01 precedes implementation; T02 precedes T04/T05; T03 verifies their combined head. A single simple runner is sufficient; this split does not require another framework.
 
 ## Acceptance criteria
-Clean checkout imports and tests headlessly; intentional failing test produces nonzero status; smoke starts and exits cleanly.
+The following are proposed acceptance checks, not executed results. The exact version, renderer, runner, supported shell, commands and timeout are blocked on the D11 tooling slice and explicit F00 approval.
+
+| ID | Check | Required observation |
+|---|---|---|
+| F00-AC01 | Clean checkout/import with the pinned engine | Import succeeds without relying on a previous generated cache; the command, version and exit status are recorded. |
+| F00-AC02 | Normal runner and isolated intentional failure | Expected tests are discovered; the normal fixture passes and the intentional failure returns nonzero. Zero tests discovered, missing/wrong engine version, skipped execution or timeout are never PASS. |
+| F00-AC03 | Headless scene smoke | Minimal scene starts and exits within the approved timeout with no unresolved error diagnostics; this verifies startup, not rendered output. |
+| F00-AC04 | Rendered Windows smoke | On the target Windows machine, the approved renderer displays the minimal scene and exits cleanly. Record driver/display details and any warnings; headless success cannot substitute for this observation. |
+
+Do not report a feature-wide PASS while a required check is NOT_RUN or BLOCKED. No frame-rate or gameplay claim follows from these bootstrap checks.
 
 ## Test plan (not executed)
-Runner pass/fail exit; clean import; missing engine and failing test detection.
+Runner pass/fail exit; zero-test discovery; wrong/missing engine; runner timeout; clean-cache import; headless startup/exit; rendered Windows startup/exit. A deliberate negative fixture must not make ordinary CI permanently red or be excluded in a way that hides discovery failures.
 
 Include relevant unit tests, boundary integration tests, and rerun affected dependency regression cases; document applicability and the actual command once F00 establishes runner. Capture base/head SHA, seed/fixture, exact command, exit status and observed result. No PASS without execution.
 

@@ -2,6 +2,8 @@
 
 Status: REVIEW DRAFT / documentation-only. Source reviewed: main commit 6059a3c2fe9bd72045f001317a8ebbbdbdebb934; all four original docs (GAME_DESIGN, ARCHITECTURE, FEATURE_BREAKDOWN, REVIEW_HANDOFF). This is a design review and self-correction, not an independent execution/playtest report.
 
+Historical review record: the separate [INDEPENDENT_REVIEW](INDEPENDENT_REVIEW.md) reviews all 25 Markdown documents at `fe81408d8295e2ef883b135420c683927fa7d307`. The findings below are retained as history, not accepted as proof by that later review. Neither report grants owner approval or changes a feature out of DRAFT.
+
 ## Verdict
 
 Concept: PASS as a direction, not market or fun validation. Architecture: PASS WITH CHANGES. Feature inventory: revised, pending owner review. Implementation readiness: NOT READY until relevant P0 decisions, contracts and explicit owner approval. No engine or gameplay code exists in the reviewed baseline.

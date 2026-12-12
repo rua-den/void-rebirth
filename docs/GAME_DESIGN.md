@@ -26,15 +26,21 @@ Select class and area -> auto combat -> earn rewards -> equip gear / gain levels
 
 Player choices proposed for validation: choose gear, change between unlocked areas at a safe boundary, and weigh farm versus progression. No skill tree, randomized affix system or automation policy beyond the MVP decisions is implied.
 
+The full loop above is the product direction. The one-playable-area MVP cannot validate a genuine farm-versus-next-area trade-off because the next area is an unplayable placeholder. Its evidence is limited to combat readability, useful gear/level feedback, understandable loss/retry, conquest-to-farm continuity and short-term willingness to replay. An additional playable challenge and longitudinal retention study require separate owner-approved scope; do not add a map to make a review claim pass.
+
 ## MVP scope
 
 One playable area; Warrior and Mage; enemy spawning, targeting, movement, HP/damage/death; first conquest of 30 waves with boss; endless farm at stable difficulty; basic loot, inventory, equipment, EXP/leveling; minimal HUD and world map; versioned local save/load of progression. Next area is an unlocked placeholder, not playable content. Placeholder art is acceptable. Upgrade systems beyond equip/level are later scope. Persistence scope is a proposed clarification (D07) to reconcile the original optional wording with F13.
 
 Warrior and Mage must behave observably differently under the same test arena conditions. Exact attack ranges, damage, crowd control, patrol radius, health, movement, casting and class power ratios are balance variables, not hard-coded design decisions. Warrior melee / Mage ranged are the starting identities; AoE, survival differences and later class identities are hypotheses.
 
+Before the affected features are READY, resolve the following existing-loop gaps through the decision register: a legal recovery path when first conquest fails (D02/D03/D06); inventory turnover after capacity is reached (D14); level/equipment benefits, current-HP changes and combat semantics (D09/D10/D15); class/profile data ownership (D07); and background/pause/suspend behavior without unapproved offline rewards (D16). These are pending decisions, not newly approved mechanics.
+
 ## Experience and balance validation
 
 A debug short-run scenario (proposed five waves or smaller) may speed iteration but must not replace the canonical 30-wave conquest test. Measure time to first meaningful reward, time to first equipment upgrade, wave and boss outcomes, death frequency, kills/minute, rewards/minute and class-specific time to clear. Define the first 30-minute experience and numerical balance targets in D08 before calling MVP balanced. Use fixed fixtures for regressions and multiple seeds for exploratory balance. Test whether a player can explain an equipment or farm/advance choice; headless tests alone do not establish fun.
+
+Run small manual observation sessions when Warrior/Mage combat is available and again when equipment is available, using feature-local debug views. Ask whether the player can identify targets and damage, explain a death, describe how a gear/level change affected combat, and choose a different supported approach on retry. For this MVP, the farm/advance question is conceptual feedback only. Record participants, build, scenario, observed behavior and limitations; define pass/fail thresholds with the owner under D08. Do not report retention, class balance or fun as verified from a seeded completion test. The wave-30 boss needs an approved behavior/readability fixture; a stat-only boss remains an option, not an implicit default.
 
 Art direction proposal: silhouette-first 2D, clear telegraphs, limited effects, high contrast, readable HUD. Validate 1080p/60 FPS on the target Windows laptop (RTX A1000 Mobile 4 GB VRAM, 32 GB RAM); this is a proposed target, not measured capability. Scale enemy counts and effects during profiling; no paid tools or complex 3D pipeline required for MVP.
 

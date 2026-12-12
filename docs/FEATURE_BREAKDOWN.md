@@ -28,4 +28,8 @@ F04 uses F02 actor lifecycle and F03 shared movement/attack commands for enemy b
 
 Parallel candidates after prerequisite acceptance and contract freeze: F05/F06/F07 after F04; F10/F12; F11 after F10; F08 then F09. F10/F12 share reward entitlement identity via F01 but not write ownership. F14 begins final integration after dependencies; earlier phase debug scenes provide visible feedback without pulling forward F14. Orchestrator can split tasks only with nonoverlapping file ownership and explicit contract boundaries.
 
+The table lists implementation dependencies. Verification prerequisites also matter: F06's cross-class comparison waits for the verified F05 fixture, so parallel code delivery does not imply simultaneous VERIFIED status. F10/F12 must use the same approved entitlement/commit contract; F11/F12 must use the same F02 stat authority. F03 owns delivery of the minimal application simulation host; F04 delivers the first serialized shared composition increment and F15 extends it. Shared-path ownership is a lease for one work package, not concurrent permission for all listed consumers.
+
+The original broad T02 scope is now decomposed by each feature-local task list. Before dispatch, bind only the upcoming slices to explicit files, approved contract versions, prerequisite SHAs, acceptance oracles and one integration owner. Do not dispatch a whole broad subtree to several agents or create every proposed directory in advance. See [handoff](REVIEW_HANDOFF.md) and [independent review](INDEPENDENT_REVIEW.md).
+
 See [ROADMAP](ROADMAP.md) for milestone order. See [DECISIONS](DECISIONS.md) for gates. No new class, map, evolution, wings, upgrade, rebirth, offline or action-mode implementation is included.
