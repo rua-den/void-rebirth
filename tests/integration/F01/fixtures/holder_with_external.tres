@@ -6,5 +6,5 @@
 [resource]
 script = ExtResource("1_holder")
 definition_id = &"holder_file"
-max_hp = 9.0
+max_hp = 9
 external_part = ExtResource("2_part")

@@ -16,7 +16,7 @@ class FixtureNestedDefinition:
 	@export var part: FixturePart = null
 
 
-func _def(id: StringName, class_id: StringName = &"", hp: float = 10.0, speed: float = 2.0) -> ActorDefinition:
+func _def(id: StringName, class_id: StringName = &"", hp: int = 10, speed: float = 2.0) -> ActorDefinition:
 	var def := ActorDefinition.new()
 	def.definition_id = id
 	def.class_id = class_id
@@ -88,13 +88,13 @@ func test_value_invalid_field_diagnostics() -> void:
 	var catalog := DefinitionCatalog.new()
 	var result: ValidationResult = catalog.try_replace(
 		_list([
-			_def(&"nan_hp", &"", NAN),
-			_def(&"zero_hp", &"", 0.0),
+			_def(&"neg_hp", &"", -3),
+			_def(&"zero_hp", &"", 0),
 			_def(&"inf_speed", &"", 1.0, INF),
 			_def(&"neg_speed", &"", 1.0, -0.5),
 		])
 	)
-	assert_true(result.has_issue(ValidationResult.CODE_NOT_FINITE, "definitions[0].max_hp"))
+	assert_true(result.has_issue(ValidationResult.CODE_NOT_POSITIVE, "definitions[0].max_hp"))
 	assert_true(result.has_issue(ValidationResult.CODE_NOT_POSITIVE, "definitions[1].max_hp"))
 	assert_true(
 		result.has_issue(ValidationResult.CODE_NOT_FINITE, "definitions[2].move_speed_units_per_second")
@@ -107,13 +107,13 @@ func test_value_invalid_field_diagnostics() -> void:
 
 func test_value_zero_speed_and_empty_class_accepted() -> void:
 	var catalog := DefinitionCatalog.new()
-	assert_true(catalog.try_replace(_list([_def(&"still", &"", 5.0, 0.0)])).is_valid())
+	assert_true(catalog.try_replace(_list([_def(&"still", &"", 5, 0.0)])).is_valid())
 
 
 func test_value_failed_candidate_preserves_valid_catalog() -> void:
 	var catalog: DefinitionCatalog = _accepted_catalog()
 	var bad: ValidationResult = catalog.try_replace(
-		_list([_def(&"new_one"), _def(&"broken", &"", -1.0)])
+		_list([_def(&"new_one"), _def(&"broken", &"", -1)])
 	)
 	assert_false(bad.is_valid())
 	assert_eq(catalog.definition_count(), 2)
@@ -130,55 +130,55 @@ func test_value_two_snapshots_are_independent() -> void:
 	var catalog: DefinitionCatalog = _accepted_catalog()
 	var diag := ValidationResult.new()
 	var a: ActorSnapshot = catalog.create_snapshot(
-		&"hero", ActorRef.create(0, 1), &"char_a", Vector2(1, 2), 10.0, diag
+		&"hero", ActorRef.create(0, 1), &"char_a", Vector2(1, 2), 10, diag
 	)
 	var b: ActorSnapshot = catalog.create_snapshot(
-		&"hero", ActorRef.create(0, 2), &"char_b", Vector2(1, 2), 10.0, diag
+		&"hero", ActorRef.create(0, 2), &"char_b", Vector2(1, 2), 10, diag
 	)
 	assert_true(diag.is_valid(), diag.summary())
-	a.hp = 3.0
+	a.hp = 3
 	a.position = Vector2(9, 9)
-	assert_eq(b.hp, 10.0)
+	assert_eq(b.hp, 10)
 	assert_eq(b.position, Vector2(1, 2))
-	assert_eq(catalog.get_definition(&"hero").max_hp, 10.0)
-	assert_eq(a.max_hp, 10.0)
+	assert_eq(catalog.get_definition(&"hero").max_hp, 10)
+	assert_eq(a.max_hp, 10)
 
 
 func test_value_snapshot_hp_must_be_within_definition_bounds() -> void:
 	var catalog: DefinitionCatalog = _accepted_catalog()
-	for hp: float in [-1.0, 10.5, NAN]:
+	for hp: int in [-1, 11, 1000]:
 		var diag := ValidationResult.new()
 		var snapshot: ActorSnapshot = catalog.create_snapshot(
 			&"hero", ActorRef.create(0, 1), &"", Vector2.ZERO, hp, diag
 		)
 		assert_null(snapshot)
-		assert_true(diag.has_code(ValidationResult.CODE_OUT_OF_RANGE) or diag.has_code(ValidationResult.CODE_NOT_FINITE))
+		assert_true(diag.has_issue(ValidationResult.CODE_OUT_OF_RANGE, "hp"))
 
 
 func test_value_get_definition_returns_copy() -> void:
 	var catalog: DefinitionCatalog = _accepted_catalog()
 	var copy: ActorDefinition = catalog.get_definition(&"hero")
-	copy.max_hp = 999.0
+	copy.max_hp = 999
 	copy.definition_id = &"tampered"
-	assert_eq(catalog.get_definition(&"hero").max_hp, 10.0)
+	assert_eq(catalog.get_definition(&"hero").max_hp, 10)
 	assert_true(catalog.has_definition(&"hero"))
 	assert_false(catalog.has_definition(&"tampered"))
 
 
 func test_value_authored_edit_after_accept_does_not_change_catalog() -> void:
-	var authored: ActorDefinition = _def(&"edit_me", &"mage", 8.0)
+	var authored: ActorDefinition = _def(&"edit_me", &"mage", 8)
 	var catalog := DefinitionCatalog.new()
 	assert_true(catalog.try_replace(_list([authored])).is_valid())
-	authored.max_hp = 1000.0
+	authored.max_hp = 1000
 	authored.class_id = &"bogus"
-	assert_eq(catalog.get_definition(&"edit_me").max_hp, 8.0)
+	assert_eq(catalog.get_definition(&"edit_me").max_hp, 8)
 	assert_eq(catalog.get_definition(&"edit_me").class_id, &"mage")
 
 
 func test_value_nested_array_dictionary_resource_isolation() -> void:
 	var authored := FixtureNestedDefinition.new()
 	authored.definition_id = &"nested"
-	authored.max_hp = 10.0
+	authored.max_hp = 10
 	authored.tags = ["a"]
 	authored.table = {"k": [1, 2]}
 	authored.part = FixturePart.new()
@@ -209,12 +209,12 @@ func test_value_nested_array_dictionary_resource_isolation() -> void:
 	# Snapshots carry only values, so runtime mutation cannot touch the definition.
 	var diag := ValidationResult.new()
 	var snap: ActorSnapshot = catalog.create_snapshot(
-		&"nested", ActorRef.create(0, 1), &"", Vector2.ZERO, 4.0, diag
+		&"nested", ActorRef.create(0, 1), &"", Vector2.ZERO, 4, diag
 	)
 	assert_not_null(snap)
-	snap.hp = 1.0
-	snap.max_hp = 2.0
-	assert_eq((catalog.get_definition(&"nested") as FixtureNestedDefinition).max_hp, 10.0)
+	snap.hp = 1
+	snap.max_hp = 2
+	assert_eq((catalog.get_definition(&"nested") as FixtureNestedDefinition).max_hp, 10)
 
 
 # ---- Pure value tests (AC03) ----
@@ -225,11 +225,11 @@ func test_value_same_input_reproduces_same_output() -> void:
 	assert_eq(first.definition_ids(), second.definition_ids())
 	var d1 := ValidationResult.new()
 	var d2 := ValidationResult.new()
-	var s1: ActorSnapshot = first.create_snapshot(&"hero", ActorRef.create(1, 4), &"c", Vector2(2, 3), 5.0, d1)
-	var s2: ActorSnapshot = second.create_snapshot(&"hero", ActorRef.create(1, 4), &"c", Vector2(2, 3), 5.0, d2)
+	var s1: ActorSnapshot = first.create_snapshot(&"hero", ActorRef.create(1, 4), &"c", Vector2(2, 3), 5, d1)
+	var s2: ActorSnapshot = second.create_snapshot(&"hero", ActorRef.create(1, 4), &"c", Vector2(2, 3), 5, d2)
 	assert_true(s1.equals(s2))
-	var bad_a: ValidationResult = DefinitionCatalog.new().validate_candidate(_list([_def(&"z", &"nope", -1.0)]))
-	var bad_b: ValidationResult = DefinitionCatalog.new().validate_candidate(_list([_def(&"z", &"nope", -1.0)]))
+	var bad_a: ValidationResult = DefinitionCatalog.new().validate_candidate(_list([_def(&"z", &"nope", -1)]))
+	var bad_b: ValidationResult = DefinitionCatalog.new().validate_candidate(_list([_def(&"z", &"nope", -1)]))
 	assert_eq(bad_a.summary(), bad_b.summary())
 
 
@@ -251,9 +251,9 @@ func test_resource_cached_resource_not_aliased_by_catalog() -> void:
 	assert_true(catalog.try_replace(_list([loaded])).is_valid())
 	var stored: ActorDefinition = catalog.get_definition(&"file_fixture")
 	assert_ne(stored, loaded)
-	stored.max_hp = 1.0
-	assert_eq(loaded.max_hp, 12.5)
-	assert_eq(catalog.get_definition(&"file_fixture").max_hp, 12.5)
+	stored.max_hp = 1
+	assert_eq(loaded.max_hp, 12)
+	assert_eq(catalog.get_definition(&"file_fixture").max_hp, 12)
 
 
 # ---- Nested Resource isolation (Array / Dictionary / external pathed sub-resource) ----

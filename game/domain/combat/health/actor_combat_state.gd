@@ -1,0 +1,197 @@
+class_name ActorCombatState
+extends RefCounted
+## Authoritative per-actor HP state and final stats (single authority, F02-AC04). Pure domain:
+## no time, scene tree or RNG. All mutators validate first and never partially mutate.
+## Final stats are computed only through StatCalculator from (profile, level, contributions).
+
+const CODE_TARGET_DEAD: StringName = &"target_dead"
+const CODE_TARGET_MISMATCH: StringName = &"target_mismatch"
+const CODE_ACTOR_DEAD: StringName = &"actor_dead"
+
+var _actor: ActorRef
+var _profile: ClassStatProfile
+var _level: int
+var _contributions: Array[StatContribution]
+var _final_stats: StatBlock
+var _hp: int
+var _death_emitted: bool = false
+
+
+## Spawns an actor at full HP. Returns null with diagnostics on invalid input.
+static func create(
+	actor: ActorRef,
+	profile: ClassStatProfile,
+	level: int,
+	contributions: Array[StatContribution],
+	diagnostics: ValidationResult
+) -> ActorCombatState:
+	if actor == null:
+		diagnostics.add(ValidationResult.CODE_NULL_VALUE, "actor_state", "actor", "Actor must not be null.")
+		return null
+	var actor_check: ValidationResult = actor.validate("actor_state", "actor")
+	if not actor_check.is_valid():
+		diagnostics.merge(actor_check)
+		return null
+	var stats: StatBlock = StatCalculator.calculate(profile, level, contributions, diagnostics)
+	if stats == null:
+		return null
+	var state := ActorCombatState.new()
+	state._actor = actor.duplicate_ref()
+	state._profile = profile.duplicate_profile()
+	state._level = level
+	state._contributions = _copy_contributions(contributions)
+	state._final_stats = stats
+	state._hp = stats.max_hp
+	return state
+
+
+func actor() -> ActorRef:
+	return _actor.duplicate_ref()
+
+
+func level() -> int:
+	return _level
+
+
+func hp() -> int:
+	return _hp
+
+
+func max_hp() -> int:
+	return _final_stats.max_hp
+
+
+func final_stats() -> StatBlock:
+	return _final_stats.duplicate_block()
+
+
+func is_alive() -> bool:
+	return _hp > 0
+
+
+## True when HP reached 0 but the one-time death event has not been consumed yet.
+func is_death_pending() -> bool:
+	return _hp <= 0 and not _death_emitted
+
+
+func has_death_emitted() -> bool:
+	return _death_emitted
+
+
+## Resolves one damage request (D15-b), flooring HP at 0. Damage to an actor already at 0 HP
+## whose death is still pending (same-tick simultaneous hits) is accepted with applied == 0.
+## Once the death event is consumed the actor is dead and further damage is rejected.
+func apply_damage(request: DamageRequest) -> DamageResult:
+	var result := DamageResult.new()
+	result.hp_before = _hp
+	result.hp_after = _hp
+	if request == null:
+		result.diagnostics.add(
+			ValidationResult.CODE_NULL_VALUE, "damage", "request", "Request must not be null."
+		)
+		return result
+	result.target = request.target.duplicate_ref()
+	result.diagnostics.merge(request.validate())
+	if not result.diagnostics.is_valid():
+		return result
+	if not request.target.equals(_actor):
+		result.diagnostics.add(
+			CODE_TARGET_MISMATCH, _actor.label(), "target", "Request target is not this actor/generation."
+		)
+		return result
+	if _death_emitted:
+		result.diagnostics.add(CODE_TARGET_DEAD, _actor.label(), "target", "Actor is already dead.")
+		return result
+	result.accepted = true
+	result.damage = DamageFormula.compute(request.attack, _final_stats.defense)
+	result.applied = mini(result.damage, _hp)
+	var was_alive: bool = _hp > 0
+	_hp -= result.applied
+	result.hp_after = _hp
+	result.killed = was_alive and _hp == 0
+	return result
+
+
+## Emits the single death event for this actor generation: non-null exactly once, and only
+## after HP reached 0. Later calls return null.
+func consume_death(tick: int, event_id: int) -> DeathEvent:
+	if not is_death_pending():
+		return null
+	_death_emitted = true
+	return DeathEvent.create(_actor, tick, event_id)
+
+
+## D11-b phase 4: every pending death produces one event, in ascending actor id (then
+## generation); event ids are first_event_id, first_event_id + 1, ... in that order.
+static func resolve_deaths(
+	states: Array[ActorCombatState], tick: int, first_event_id: int
+) -> Array[DeathEvent]:
+	var pending: Array[ActorCombatState] = []
+	for state: ActorCombatState in states:
+		if state != null and state.is_death_pending():
+			pending.append(state)
+	pending.sort_custom(_before)
+	var events: Array[DeathEvent] = []
+	var next_id: int = first_event_id
+	for state: ActorCombatState in pending:
+		var event: DeathEvent = state.consume_death(tick, next_id)
+		if event != null:
+			events.append(event)
+			next_id += 1
+	return events
+
+
+## Replaces the stat inputs (level and/or equipment contributions) atomically, then reconciles
+## HP once per D15-h from the max-HP delta: increase adds the delta (no full heal); decrease
+## is min(hp, new_max) with hp >= 1. Re-applying identical inputs changes nothing. A dead
+## actor (hp 0) is rejected. Callers invoke this only in D11-b phase 0 or 5(c).
+func change_stat_inputs(new_level: int, new_contributions: Array[StatContribution]) -> StatChangeResult:
+	var result := StatChangeResult.new()
+	result.old_max_hp = _final_stats.max_hp
+	result.new_max_hp = _final_stats.max_hp
+	result.hp_before = _hp
+	result.hp_after = _hp
+	var stats: StatBlock = StatCalculator.calculate(
+		_profile, new_level, new_contributions, result.diagnostics
+	)
+	if stats == null:
+		return result
+	if _hp <= 0:
+		result.diagnostics.add(CODE_ACTOR_DEAD, _actor.label(), "hp", "Dead actors cannot change stats.")
+		return result
+	var delta: int = stats.max_hp - _final_stats.max_hp
+	var new_hp: int = _hp
+	if delta > 0:
+		new_hp = _hp + delta
+	elif delta < 0:
+		new_hp = maxi(1, mini(_hp, stats.max_hp))
+	_level = new_level
+	_contributions = _copy_contributions(new_contributions)
+	_final_stats = stats
+	_hp = new_hp
+	result.accepted = true
+	result.new_max_hp = stats.max_hp
+	result.hp_after = _hp
+	return result
+
+
+## Independent value snapshot for presentation/tests; mutating it never affects this state.
+func to_snapshot(
+	definition_id: StringName, character_id: StringName, position: Vector2, move_speed: float
+) -> ActorSnapshot:
+	return ActorSnapshot.create(
+		_actor, definition_id, character_id, position, _hp, _final_stats.max_hp, move_speed
+	)
+
+
+static func _before(a: ActorCombatState, b: ActorCombatState) -> bool:
+	if a._actor.actor_id != b._actor.actor_id:
+		return a._actor.actor_id < b._actor.actor_id
+	return a._actor.generation < b._actor.generation
+
+
+static func _copy_contributions(source: Array[StatContribution]) -> Array[StatContribution]:
+	var copy: Array[StatContribution] = []
+	for contribution: StatContribution in source:
+		copy.append(contribution.duplicate_contribution())
+	return copy

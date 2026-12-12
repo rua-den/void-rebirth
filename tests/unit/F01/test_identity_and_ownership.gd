@@ -104,11 +104,11 @@ func test_actor_ref_validation_and_none_sentinel() -> void:
 func test_character_state_stays_separate_between_snapshots() -> void:
 	# Test-owned per-character state: snapshots of Warrior and Mage never share storage.
 	var warrior_snap: ActorSnapshot = ActorSnapshot.create(
-		ActorRef.create(0, 1), &"fixture_def", &"fixture_char_a", Vector2.ZERO, 10.0, 10.0, 1.0
+		ActorRef.create(0, 1), &"fixture_def", &"fixture_char_a", Vector2.ZERO, 10, 10, 1.0
 	)
 	var mage_snap: ActorSnapshot = ActorSnapshot.create(
-		ActorRef.create(0, 2), &"fixture_def", &"fixture_char_b", Vector2.ZERO, 10.0, 10.0, 1.0
+		ActorRef.create(0, 2), &"fixture_def", &"fixture_char_b", Vector2.ZERO, 10, 10, 1.0
 	)
-	warrior_snap.hp = 3.0
-	assert_eq(mage_snap.hp, 10.0, "Mutating one character's state leaves the other untouched.")
+	warrior_snap.hp = 3
+	assert_eq(mage_snap.hp, 10, "Mutating one character's state leaves the other untouched.")
 	assert_true(warrior_snap.has_character(), "Player fixture has a character reference.")

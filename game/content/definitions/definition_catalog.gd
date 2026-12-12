@@ -85,7 +85,7 @@ func create_snapshot(
 	actor: ActorRef,
 	character_id: StringName,
 	position: Vector2,
-	hp: float,
+	hp: int,
 	diagnostics: ValidationResult
 ) -> ActorSnapshot:
 	if not _definitions.has(definition_id):

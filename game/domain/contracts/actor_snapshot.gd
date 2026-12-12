@@ -2,6 +2,7 @@ class_name ActorSnapshot
 extends RefCounted
 ## Runtime value snapshot of one actor. Construction, copy and validation only: no damage,
 ## healing, movement or stat calculation. Values are explicit fixture inputs.
+## HP and max HP are int (D11-e); positions and speeds stay float.
 ## Positions use Godot 2D logical coordinates (+X right, +Y down); time is in seconds.
 ## character_id uses the empty StringName as the documented "no character" sentinel, which
 ## can never equal a valid (nonempty) id.
@@ -12,8 +13,8 @@ var actor: ActorRef = ActorRef.none()
 var definition_id: StringName = &""
 var character_id: StringName = NO_CHARACTER
 var position: Vector2 = Vector2.ZERO
-var hp: float = 0.0
-var max_hp: float = 0.0
+var hp: int = 0
+var max_hp: int = 0
 var move_speed_units_per_second: float = 0.0
 
 
@@ -22,8 +23,8 @@ static func create(
 	p_definition_id: StringName,
 	p_character_id: StringName,
 	p_position: Vector2,
-	p_hp: float,
-	p_max_hp: float,
+	p_hp: int,
+	p_max_hp: int,
 	p_move_speed: float
 ) -> ActorSnapshot:
 	var snapshot := ActorSnapshot.new()
@@ -76,14 +77,9 @@ func validate() -> ValidationResult:
 		result.add(
 			ValidationResult.CODE_NOT_FINITE, source, "position", "Position must be finite."
 		)
-	var max_hp_finite: bool = is_finite(max_hp)
-	if not max_hp_finite:
-		result.add(ValidationResult.CODE_NOT_FINITE, source, "max_hp", "Max HP must be finite.")
-	elif max_hp <= 0.0:
+	if max_hp <= 0:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, source, "max_hp", "Max HP must be positive.")
-	if not is_finite(hp):
-		result.add(ValidationResult.CODE_NOT_FINITE, source, "hp", "HP must be finite.")
-	elif max_hp_finite and (hp < 0.0 or hp > max_hp):
+	if hp < 0 or hp > max_hp:
 		result.add(
 			ValidationResult.CODE_OUT_OF_RANGE, source, "hp", "HP must be within [0, max_hp]."
 		)
