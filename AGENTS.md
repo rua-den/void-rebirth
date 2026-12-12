@@ -1,5 +1,11 @@
 # VOID REBIRTH — agent entry point
 
+## Language
+
+Write repository documentation, specifications, decision records, handoffs and review reports in English so all development agents share consistent terminology. Use Vietnamese for conversation with the owner unless the owner requests another language. A request for a Vietnamese chat response does not change the repository documentation language.
+
+## Workflow
+
 Use [docs/REVIEW_HANDOFF.md](docs/REVIEW_HANDOFF.md) as the canonical workflow and task/result contract for every coding agent. Read the relevant feature specification, decision slices and architecture boundaries for the assigned work; use [docs/features/INDEX.md](docs/features/INDEX.md) for current status and [docs/ROADMAP.md](docs/ROADMAP.md) for phase gates.
 
 The repository is documentation-only until the owner explicitly authorizes the relevant implementation scope. A review, proposed decision, fixture, task breakdown or this entry point is not approval. Preserve DRAFT status unless the owner has approved the feature and its applicable decisions. Documentation review/corrections may proceed within the user's requested scope.

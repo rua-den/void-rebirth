@@ -1,341 +1,343 @@
 # VOID REBIRTH — Independent Game Design & Technical Architecture Review
 
-Ngày review: **2026-12-13, Asia/Bangkok**. Repository: [rua-den/void-rebirth](https://github.com/rua-den/void-rebirth). Nhánh được yêu cầu: **main**. Baseline: **fe81408d8295e2ef883b135420c683927fa7d307**.
+Review date: **2026-12-13, Asia/Bangkok**. Repository: [rua-den/void-rebirth](https://github.com/rua-den/void-rebirth). Requested branch: **main**. Review baseline: **fe81408d8295e2ef883b135420c683927fa7d307**.
 
-**Verdict: CHƯA SẴN SÀNG / CHƯA ĐƯỢC OWNER CHO PHÉP BẮT ĐẦU PHASE 00.** Hướng game và ranh giới kiến trúc đáng tiếp tục; cần đóng đúng cổng F00/F01, không cần thiết kế xong toàn bộ gameplay trước bootstrap. Bản review này chỉ cập nhật tài liệu. Mọi F00–F16 vẫn **DRAFT**; mọi quyết định chưa được owner duyệt vẫn chưa được duyệt.
+**Verdict: NOT READY / NOT OWNER-AUTHORIZED TO BEGIN PHASE 00.** The game direction and architectural boundaries are worth pursuing. Close the applicable F00/F01 gates; completing the entire gameplay design is not a prerequisite for bootstrap. This review updates documentation only. All F00–F16 remain **DRAFT**, and all decisions lacking owner approval remain unapproved.
 
-## 1. Phạm vi, phương pháp và giới hạn bằng chứng
+Language revision: this is the complete English translation of the review published in commit b476006dd6ba70d8286da929dc33df13d314c163. Finding IDs, severities, evidence, recommendations, approval boundaries and the verdict are unchanged.
 
-Đã đọc đủ **25/25 Markdown**, gồm 7 tài liệu tổng, 17 feature specifications và feature index. Cây GitHub tại baseline chỉ chứa các tài liệu này: không có project.godot, gameplay, CI hay test runner. main trùng baseline lúc bắt đầu review. Bản sao dùng để đọc được đối chiếu Git blob SHA của cả 25 file với cây GitHub; tổng cộng **70.978 byte, 891 dòng**. Danh sách đầy đủ nằm cuối báo cáo.
+## 1. Scope, method and evidence limits
 
-Review theo bốn vai trò: Senior Game Designer, Game Technical Director, Senior Godot Developer, QA/Test Architect. Ba lượt phân tích chuyên môn riêng được giao cho các agent gameplay, architecture và QA/workflow; người tổng hợp đọc toàn bộ nguồn, đối chiếu findings và kiểm tra lại bản sửa. Đây là nhiều reviewer trong cùng môi trường agent, không phải chứng nhận của một tổ chức kiểm thử bên ngoài hoặc bằng chứng đã chạy Claude Code.
+All **25/25 Markdown documents** were read: seven overview documents, 17 feature specifications and the feature index. The baseline GitHub tree contains only these documents: no project.godot, gameplay implementation, CI or test runner. main matched the requested baseline when the review began. The reading snapshot was checked against the GitHub tree using the Git blob SHA of every file: **70,978 bytes and 891 lines** in total. The complete coverage list appears at the end of this report.
 
-[REVIEW_REPORT trước][B06] được đọc như một nguồn lịch sử, không dùng verdict của nó để chứng minh review này đúng. Các nguồn Godot/OpenAI/Claude chính thức chỉ hỗ trợ nhận định về công cụ; không thay thế phép đo game. Tất cả số dòng dẫn bên dưới thuộc **baseline đã ghim**, không phải vị trí sau khi sửa.
+The review covered four roles: Senior Game Designer, Game Technical Director, Senior Godot Developer, and QA/Test Architect. Separate gameplay, architecture and QA/workflow analyses were assigned to three agents. The lead reviewer read all source documents, reconciled their findings and checked the documentation changes. These were multiple reviewers within one agent environment, not certification by an external testing organization or evidence of executing Claude Code.
 
-Phân loại bằng chứng:
+The [previous REVIEW_REPORT][B06] was treated as a historical source. Its verdict was not accepted as proof that this review is correct. Official Godot, OpenAI and Claude documentation supports tool-specific observations; it does not replace measurements of this game. Every source line number below refers to the **pinned baseline**, not the edited document.
 
-- **Xác minh:** điều có trong tài liệu, điều thiếu sau khi đọc toàn bộ phạm vi, hoặc kết quả kiểm tra cấu trúc thực sự đã chạy.
-- **Suy luận/rủi ro:** hệ quả có thể xảy ra nếu triển khai theo một cách; không phải bug runtime đã tái hiện.
-- **Đề xuất:** cách sửa hoặc lựa chọn cần owner quyết định. Đưa vào spec không đồng nghĩa phê duyệt gameplay.
-- **NOT_RUN:** Godot import, test runner, gameplay, rendered smoke, benchmark, playtest và chạy đối chiếu Codex/Claude Code. Không khởi tạo Godot trong lần review này.
+Evidence categories:
 
-## 2. Kết luận theo mục tiêu
+- **Verified fact:** an observed document statement, a specific omission established by reading the full scope, or a structural check that was actually executed.
+- **Inference/risk:** a possible consequence of an implementation or policy choice; not a reproduced runtime defect.
+- **Recommendation:** a proposed correction or choice requiring an owner decision. Including it in a specification does not approve gameplay.
+- **NOT_RUN:** Godot import, test runner execution, gameplay, rendered smoke checks, benchmarks, playtests and cross-tool Codex/Claude Code execution. Godot was not initialized during this review.
 
-| Mảng | Đánh giá độc lập |
+## 2. Assessment by objective
+
+| Area | Independent assessment |
 |---|---|
-| Chất lượng gameplay | Có nền tảng dễ quan sát: Warrior di chuyển/chaining, Mage giữ trung tâm, conquest rồi farm. Chưa có bằng chứng combat thú vị hoặc nhịp thưởng tốt. |
-| Progression/retention | Một map chưa kiểm chứng farm-versus-advance; vòng đời item, recovery trước first clear và payoff của level còn mở. Không có dữ liệu retention. |
-| MVP feasibility | Hợp lý cho một prototype 2D nếu giữ một arena, hai class, placeholder art và các quyết định tối thiểu. Save/retry/economy là phần công việc đáng kể, không được xem như chi tiết phụ. |
-| Kiến trúc | Hướng dependency đúng; cần chỉ rõ host/composition sớm, stat authority và consistency boundary. Chưa có implementation để kết luận đã overengineer. |
-| Backlog/parallel | DAG tường minh hợp lệ, nhưng dependency kiểm chứng, task nhỏ và shared-write assignment cần rõ hơn. |
-| QA | Có nhiều edge-case đúng hướng; baseline thiếu oracle và điều kiện chống false PASS. Bản sửa bổ sung các ma trận, chưa thực thi. |
-| Codex/Claude Code | Có thể chia sẻ một workflow; entry point tài liệu đã bổ sung. Operational parity còn NOT_RUN. |
-| Laptop mục tiêu | Hướng 2D có tính khả thi hợp lý trên cấu hình đã nêu; không xác nhận 1080p/60 FPS hoặc enemy cap. |
-| Phase 00 | F00 chưa có owner/tooling approval; F01 cần thêm approval và contract/data-ownership slice liên quan. Chưa được phép bắt đầu. |
+| Gameplay quality | An observable foundation exists: Warrior movement/chaining, Mage center-based casting, conquest followed by farming. Enjoyable combat and a satisfying reward cadence have not been demonstrated. |
+| Progression and retention | One map cannot validate the farm-versus-advance trade-off. Item lifecycle, recovery before the first clear and the payoff of leveling remain unresolved. No retention data exists. |
+| MVP feasibility | Reasonable for a 2D prototype if it retains one arena, two classes, placeholder art and minimal approved policies. Save/retry/economy work is substantial, not incidental. |
+| Architecture | Dependency direction is sound. Early host/composition delivery, stat authority and consistency boundaries need explicit ownership. No implementation exists from which to conclude that overengineering has already occurred. |
+| Backlog and parallel development | The explicit DAG is valid. Verification prerequisites, smaller tasks and shared-write assignments need clarification. |
+| QA | Many relevant edge cases are identified. The baseline lacks precise expected outcomes and some false-PASS protections. The revision adds acceptance matrices; none has been executed. |
+| Codex/Claude Code | Both can share a workflow. Documentation entry points have been added. Operational parity remains NOT_RUN. |
+| Target laptop | The 2D direction is plausibly feasible on the stated hardware. Neither 1080p/60 FPS nor an enemy cap is verified. |
+| Phase 00 | F00 lacks owner/tooling approval. F01 additionally needs applicable scope approval and contract/data-ownership slices. Implementation is not authorized. |
 
-Mức độ:
+Severity definitions:
 
-- **P0:** chặn việc bắt đầu phạm vi đang xét hoặc cho phép kết luận nghiêm trọng sai. P0 duy nhất ở đây là **cổng readiness/authorization**, không phải lỗi production.
-- **P1:** khoảng trống có thể phá core loop, tính nhất quán progression hoặc ranh giới hệ thống; phải đóng trước feature liên quan.
-- **P2:** thiếu sót về chất lượng spec, kiểm chứng hoặc giao việc; sửa trước khi giao/duyệt milestone tương ứng.
-- **P3:** chỉnh nhỏ về trình bày. Không tạo finding chỉ để đủ cả bốn mức.
+- **P0:** blocks starting the scope under consideration or permits a seriously incorrect readiness conclusion. The only P0 here is a **readiness/authorization gate**, not a production defect.
+- **P1:** a gap that could break the core loop, progression consistency or system boundaries; resolve it before the affected feature proceeds.
+- **P2:** a specification, verification or work-assignment weakness; resolve it before dispatch or acceptance of the affected milestone.
+- **P3:** a minor presentation issue. Findings are not invented merely to populate every severity.
 
-Tổng hợp: **1 P0, 8 P1, 8 P2, 0 P3**. Không diễn giải các nhãn P0 trong decision register thành yêu cầu đóng mọi quyết định gameplay trước F00.
+Totals: **1 P0, 8 P1, 8 P2, 0 P3**. P0 labels in the decision register must not be interpreted as a requirement to settle every gameplay decision before F00.
 
-## 3. Danh sách findings
+## 3. Findings
 
-| ID | Mức | Finding | Cổng chịu ảnh hưởng |
+| ID | Severity | Finding | Affected gate |
 |---|---|---|---|
-| IR-01 | P0 | Chưa có approval và technical pins để bắt đầu Phase 00 | F00 entry; F01 entry/Phase 00 exit |
-| IR-02 | P1 | Inventory hữu hạn chưa có vòng đời item sau khi đầy | F10/F11/F14; integration F13/F15 |
-| IR-03 | P1 | Retry economy chưa bảo đảm đường phục hồi trước first conquest | F07/F09/F10/F12/F13/F15 |
-| IR-04 | P1 | Commit reward, ownership và checkpoint chưa có invariant xuyên hệ thống | F01 ownership slice; F10/F12/F13/F15 |
-| IR-05 | P1 | Application host/composition chưa có delivery owner trước first combat | F03/F04; consumers F05/F06/F07 |
-| IR-06 | P1 | Combat/stat/HP semantics chưa đủ để hai agent implement cùng hành vi | F02/F03/F05/F06/F11/F12 |
-| IR-07 | P1 | Idle session chưa có policy pause/minimize/suspend/backlog | F03 live adapter và consumers |
-| IR-08 | P1 | Farm vô hạn mới giới hạn entity, chưa giới hạn lịch sử/state/save | F09/F10/F12/F13/F15/F16 |
-| IR-09 | P1 | Mục tiêu kiểm chứng farm-versus-advance vượt phạm vi một-map MVP | GAME_DESIGN, D08, F15/F16 |
-| IR-10 | P2 | F01 có nguy cơ freeze quá nhiều contract quá sớm | Phase 00/F01 |
-| IR-11 | P2 | So sánh Mage/Warrior có prerequisite kiểm chứng bị ẩn | F06 acceptance |
-| IR-12 | P2 | Task T02 quá rộng; PASS chưa gắn đủ chặt với integration candidate | Task dispatch/integration |
-| IR-13 | P2 | Bootstrap có thể false green khi không discover test hoặc chỉ smoke headless | F00 |
-| IR-14 | P2 | Workflow chung chưa có entry point/parity evidence giữa hai công cụ | Agent setup/handoff |
-| IR-15 | P2 | Hardware target chưa thành workload/budget kiểm chứng được | D08/D11; F04–F07/F16 |
-| IR-16 | P2 | F16 có thể tạo nguồn tuning thứ hai hoặc vượt ownership | F16 |
-| IR-17 | P2 | Boss/readability/meaningful choice chưa có oracle playtest cụ thể | D08/D15; F07/F14/F15/F16 |
+| IR-01 | P0 | Phase 00 lacks owner approval and pinned technical choices | F00 entry; F01 entry/Phase 00 exit |
+| IR-02 | P1 | A bounded inventory has no defined item lifecycle after reaching capacity | F10/F11/F14; F13/F15 integration |
+| IR-03 | P1 | Retry economy does not yet guarantee a recovery path before the first conquest | F07/F09/F10/F12/F13/F15 |
+| IR-04 | P1 | Reward commits, ownership and checkpoints lack a cross-system consistency invariant | F01 ownership slice; F10/F12/F13/F15 |
+| IR-05 | P1 | Application host/composition has no explicit delivery owner before first combat | F03/F04; F05/F06/F07 consumers |
+| IR-06 | P1 | Combat/stat/HP semantics are insufficient for agents to implement the same behavior | F02/F03/F05/F06/F11/F12 |
+| IR-07 | P1 | Idle-session pause/minimize/suspend/backlog policy is undefined | F03 live adapter and consumers |
+| IR-08 | P1 | Endless farm bounds entities but not retained history, state or save growth | F09/F10/F12/F13/F15/F16 |
+| IR-09 | P1 | Farm-versus-advance validation exceeds the one-map MVP scope | GAME_DESIGN, D08, F15/F16 |
+| IR-10 | P2 | F01 risks freezing too many contracts too early | Phase 00/F01 |
+| IR-11 | P2 | Mage/Warrior comparison has a hidden verification prerequisite | F06 acceptance |
+| IR-12 | P2 | T02 tasks are too broad; PASS evidence needs tighter linkage to the integration candidate | Task dispatch/integration |
+| IR-13 | P2 | Bootstrap can falsely pass when no tests are discovered or only headless smoke runs | F00 |
+| IR-14 | P2 | The shared workflow lacks tool entry points and operational parity evidence | Agent setup/handoff |
+| IR-15 | P2 | The hardware target is not yet a measurable workload/budget contract | D08/D11; F04–F07/F16 |
+| IR-16 | P2 | F16 could introduce a second tuning source or exceed file ownership | F16 |
+| IR-17 | P2 | Boss behavior, readability and meaningful choice lack concrete playtest oracles | D08/D15; F07/F14/F15/F16 |
 
-### IR-01 — P0: chưa được bắt đầu Phase 00
+### IR-01 — P0: Phase 00 is not authorized to start
 
-**Xác minh:** [INDEX, dòng 3 và 25][B25] giữ toàn bộ feature DRAFT; [DECISIONS, dòng 27, 33–37][B02] chưa ghi approval engine/tooling; [ROADMAP, dòng 7 và 19][B07] định nghĩa Phase 00 gồm F00 rồi F01. User chỉ cho phép review/cập nhật docs trong task này.
+**Verified fact:** [INDEX, lines 3 and 25][B25] keeps every feature DRAFT. [DECISIONS, lines 27 and 33–37][B02] has no engine/tooling approval record. [ROADMAP, lines 7 and 19][B07] defines Phase 00 as F00 followed by F01. The user authorized only review and documentation updates for this task.
 
-**Hệ quả:** review hoàn tất không làm F00 READY. F00 cần exact engine patch/distribution, renderer, runner/tool version, local/CI execution contract và owner approval. F01 cần F00 đã verified, scope approval, D11 contract slice và phần D07 ownership/data tối thiểu.
+**Consequence:** finishing the review does not make F00 READY. F00 needs an exact engine patch/distribution, renderer, runner/tool version, local/CI execution contract and owner approval. F01 needs verified F00, scope approval, the D11 contract slice and the minimum D07 ownership/data slice.
 
-**Sửa tài liệu:** ROADMAP tách start F00, start F01 và exit Phase 00. D01–D06 cùng các gameplay slice khác chặn đúng consumer, không chặn một empty-project bootstrap bằng yêu cầu thiết kế toàn bộ game. **Closure còn mở:** chỉ owner có thể phê duyệt; không có approval nào được tạo trong review.
+**Documentation change:** ROADMAP now separates F00 entry, F01 entry and Phase 00 exit. D01–D06 and other gameplay slices gate their applicable consumers; they do not require the entire game to be designed before an empty-project bootstrap. **Closure remains open:** only the owner can approve these choices. No approval was created by this review.
 
-### IR-02 — P1: full inventory có thể làm loot mất tác dụng lâu dài
+### IR-02 — P1: a full inventory can make future loot ineffective
 
-**Xác minh:** [D06, dòng 22][B02] đề xuất bounded inventory và reject item khi đầy; [F10, dòng 22–29][B18] chỉ có capacity/overflow; [F11, dòng 6 và 22][B19] chỉ có equip/unequip. Không có disposal/replacement policy trong 25 file, trong khi [F09][B17] cho farm vô hạn.
+**Verified fact:** [D06, line 22][B02] proposes a bounded inventory and rejection of items when full. [F10, lines 22–29][B18] covers capacity/overflow, while [F11, lines 6 and 22][B19] covers equip/unequip. None of the 25 documents defines disposal or replacement, while [F09][B17] allows indefinite farming.
 
-**Rủi ro có điều kiện:** nếu owner chọn capacity hữu hạn + reject mà không cho giải phóng tổng item đang sở hữu, inventory và equipment có thể cùng bão hòa; equip không tự xóa đồ cũ. Đây chưa phải bug đã chạy.
+**Conditional risk:** if the owner selects finite capacity plus rejection without a way to reduce total owned items, inventory and equipment slots can both become saturated. Equipping an item does not delete the old item. This is not a reproduced runtime bug.
 
-**Đề xuất:** thêm **D14, chưa duyệt**, để chọn một vòng đời item tối thiểu: ví dụ discard hoặc atomic replacement, hoặc chủ ý chấp nhận giới hạn. Không tự thêm shop, currency hay crafting. Acceptance phải kiểm tra full → hành động hợp lệ → outcome, cancellation/failure, item đang equip và không mất/nhân đôi item. F10 dùng ownership fixture trước F11; integration thật ở F15, tránh tạo vòng dependency F10 ↔ F11.
+**Recommendation:** add **D14, unapproved**, to select a minimal item lifecycle, such as explicit discard or atomic replacement, or deliberately accept the limitation. Do not silently add shops, currencies or crafting. Acceptance must cover full inventory → legal action → outcome, cancellation/failure, equipped items, and prevention of item loss or duplication. F10 uses an ownership fixture before F11 exists; live integration is verified in F15, avoiding an F10 ↔ F11 dependency cycle.
 
-### IR-03 — P1: chưa bảo đảm đường thoát khi first conquest thất bại
+### IR-03 — P1: recovery from a failed first conquest is not guaranteed
 
-**Xác minh:** farm dành cho area đã chinh phục ([F09, dòng 6 và 29][B17]); restart wave/attempt và reward entitlement còn là candidate ([D02/D03/D06, dòng 18–22 và 33][B02]).
+**Verified fact:** farm is for a conquered area ([F09, lines 6 and 29][B17]). Wave/attempt restart and reward entitlements remain candidates ([D02/D03/D06, lines 18–22 and 33][B02]).
 
-**Rủi ro có điều kiện:** nếu retry không tạo phần thưởng mới, người chơi thiếu sức mạnh có thể chết lặp mà không có đường tăng progression. Nếu retry cho thưởng mới vô điều kiện, lặp failed wave/boss có thể trở thành cách kiếm thưởng vượt farm. Không thể kết luận một trong hai đã xảy ra.
+**Conditional risk:** if retries yield no new rewards, an underpowered player may repeatedly die without a progression path. If every retry grants fresh rewards without restriction, repeating a failed wave or boss could outperform farming. Neither outcome has been shown to occur.
 
-**Đề xuất/cổng:** owner chốt chung điểm restart, HP khi retry, reward được giữ, ý nghĩa attempt mới và cách recovery trước first clear. Test một fixture thiếu sức mạnh và một fixture retry hợp lệ; đồng thời duplicate event vẫn không được thưởng lại. Không tự cho pre-conquest farm, auto-respawn hay thay 30 waves để giải quyết.
+**Recommendation/gate:** the owner must settle the restart point, retry HP, retained rewards, the meaning of a new attempt and recovery before the first clear as one policy. Test an underpowered fixture and a legitimate retry fixture while still preventing rewards from duplicate events. Do not automatically allow pre-conquest farming, auto-respawn or a change to the 30-wave structure.
 
-### IR-04 — P1: atomic save file chưa đủ bảo đảm progression nhất quán
+### IR-04 — P1: atomic save files do not guarantee consistent progression
 
-**Xác minh:** [D02][B02] nói giữ reward đã commit, [D06/D07][B02] phối hợp per-kill delivery với safe checkpoints; [F10][B18] và [F12][B20] nhận effect riêng, [F13, dòng 22–29][B21] yêu cầu temp/replace/roundtrip nhưng chưa định nghĩa commit trong RAM hay trên đĩa. Profile/class ownership vẫn là câu hỏi mở.
+**Verified fact:** [D02][B02] preserves committed rewards; [D06/D07][B02] combine per-kill delivery with safe checkpoints. [F10][B18] and [F12][B20] apply separate effects. [F13, lines 22–29][B21] requires temp/replace/roundtrip behavior but does not define whether a commit is in memory or durable on disk. Profile/class ownership is also unresolved.
 
-**Rủi ro:** snapshot có item nhưng thiếu EXP/receipt, hoặc unlock chưa đi cùng checkpoint. Ghi nguyên một file hợp lệ không tự chứng minh các trường đến từ cùng một gameplay boundary. Đổi Warrior/Mage có thể vô tình chia sẻ hoặc tách inventory, level và unlock theo ý agent.
+**Risk:** a snapshot could include an item but omit EXP or its receipt, or contain an unlock without the corresponding checkpoint. Writing a structurally valid file does not establish that all fields represent one consistent gameplay boundary. Switching Warrior/Mage could unintentionally share or separate inventory, level and unlock state according to an agent's assumption.
 
-**Đề xuất:** D07 ghi ownership từng trường, thời điểm checkpoint, loss window và success acknowledgement. Application điều phối snapshot nhất quán giữa item/EXP/level/equipment/unlock/checkpoint/consumed identity; exact preserve/rollback rule vẫn chờ owner. F13/F15 có fault matrix tại từng điểm sau death, từng effect, unlock, receipt, trước/sau temp write và replacement; thêm class switch/reload, corrupt/unsupported/full-storage cases. Local snapshot đủ cho MVP; không đòi event store hoặc transaction framework phân tán.
+**Recommendation:** D07 must specify field ownership, checkpoint timing, the loss window and success acknowledgement. Application coordinates a consistent snapshot of items, EXP, level, equipment, unlocks, checkpoint and consumed entitlement identity; the exact preserve/rollback policy remains an owner decision. F13/F15 now include fault points after death, each effect, unlock and receipt updates, and before/after temp write and replacement, plus class-switch/reload, corrupt, unsupported-version and full-storage cases. A local snapshot is sufficient for the MVP; an event store or distributed transaction framework is not required.
 
-### IR-05 — P1: host và composition đến quá muộn trong phân công baseline
+### IR-05 — P1: host and composition delivery occur too late in baseline ownership
 
-**Xác minh:** [ARCHITECTURE, dòng 9–10][B01] giao simulation clock/command routing cho application; [F03, dòng 15–16][B11] chỉ liệt kê domain paths; [F05, dòng 15][B13] nói đi qua F03; [F15, dòng 15–16][B23] mới sở hữu composition, nhưng Phase 01 đã cần debug arena chạy được ([ROADMAP][B07]).
+**Verified fact:** [ARCHITECTURE, lines 9–10][B01] assigns simulation clock and command routing to application. [F03, lines 15–16][B11] lists only domain paths. [F05, line 15][B13] describes going through F03. [F15, lines 15–16][B23] owns composition, although Phase 01 already needs a runnable debug arena ([ROADMAP][B07]).
 
-**Rủi ro:** mỗi controller/debug scene tạo một vòng tick hoặc một cách khởi tạo riêng, rồi F15 phải hợp nhất các hệ thống đã lệch nhau. Baseline đã yêu cầu serialize shared files; thiếu là delivery owner và thời điểm giao, không phải hoàn toàn không có quy trình.
+**Risk:** each controller or debug scene could create its own tick loop or initialization path, leaving F15 to combine divergent systems. Shared-file serialization already exists in the baseline; the missing elements are the delivery owner and timing, not the entire coordination process.
 
-**Sửa đề xuất:** F03 giao minimal application host + clock adapter; pure rules nhận explicit steps. F04 giao composition đầu tiên bằng một writer được Orchestrator chỉ định. F05/F06 gửi intents qua host; F15 mở rộng integration. Không thêm generic bus, DI container hoặc custom physics framework. Các ranh giới kỹ thuật mới vẫn nằm trong tài liệu DRAFT.
+**Proposed correction:** F03 delivers a minimal application host and clock adapter; pure rules receive explicit steps. F04 delivers the first composition increment through one Orchestrator-assigned writer. F05/F06 submit intents through that host; F15 extends integration. No generic bus, DI container or custom physics framework is added. The proposed technical boundaries remain DRAFT documentation.
 
-### IR-06 — P1: chưa có một bộ oracle combat/stat thống nhất
+### IR-06 — P1: combat/stat behavior lacks a common set of expected outcomes
 
-**Xác minh:** [F03][B11] chưa chọn attack delivery/collision semantics; [F05, dòng 34][B13] còn hỏi pursuit so với patrol; [F06, dòng 26][B14] cần center tolerance được duyệt. [F11, dòng 15 và 29][B19] nêu HP policy nhưng D09 chỉ có modifier math; [F12, dòng 15–26][B20] chưa nói level tăng stats gì hoặc ảnh hưởng HP ra sao.
+**Verified fact:** [F03][B11] does not select attack-delivery/collision semantics. [F05, line 34][B13] leaves pursuit versus patrol unresolved. [F06, line 26][B14] requires an approved center tolerance. [F11, lines 15 and 29][B19] names an HP policy, but D09 only specifies modifier mathematics. [F12, lines 15–26][B20] does not define which stats leveling changes or its HP effect.
 
-**Rủi ro:** hai agent chọn instant/projectile, damage lúc bắt đầu/lúc hit hoặc HP absolute/proportional/heal khác nhau; repeated equip vô tình hồi máu; level và gear tự recalc hai lần. Đây là thiếu quyết định, chưa phải yêu cầu phải thêm projectile hay knockback.
+**Risk:** agents could choose different instant/projectile behavior, damage at attack start versus impact, or absolute/proportional/healing HP rules. Repeated equipment swaps could accidentally heal; level and gear could recalculate stats twice. These are unresolved choices, not requirements to add projectiles or knockback.
 
-**Đề xuất:** **D15, chưa duyệt**, chia slice combat và progression. F02 giữ final-stat/HP authority; F11/F12 chỉ cung cấp contribution được duyệt. Ghi rounding/clamps, mutation timing, current-HP rule, hành vi khi đã chết và cùng step có damage/equip/level. Core slice cần trước consumer đầu tiên, không bắt xây modifier engine tổng quát trong F01.
+**Recommendation:** **D15, unapproved**, separates combat and progression slices. F02 remains the final-stat/HP authority; F11/F12 supply approved contributions. Define rounding/clamps, mutation timing, current-HP rules, behavior for dead actors, and same-step damage/equip/level outcomes. The core slice is needed before its first consumer; a generic modifier engine is not required in F01.
 
-### IR-07 — P1: “idle” chưa xác định thời gian khi app không hoạt động bình thường
+### IR-07 — P1: idle-session time is undefined when normal application execution is interrupted
 
-**Xác minh:** không có policy pause/menu/focus/minimize/OS suspend trong 25 file; [ARCHITECTURE, dòng 23 và 29][B01] chỉ có fixed step/bounded updates; [GAME_DESIGN, dòng 43][B04] chưa cho offline rewards.
+**Verified fact:** none of the 25 documents defines pause/menu/focus/minimize/OS-suspend behavior. [ARCHITECTURE, lines 23 and 29][B01] mentions fixed steps and bounded updates; [GAME_DESIGN, line 43][B04] does not authorize offline rewards.
 
-**Rủi ro:** tiếp tục chạy nền, pause hoặc catch-up sau sleep đều tạo trải nghiệm và kinh tế khác nhau. Một delta lớn không phải owner approval cho offline progression.
+**Risk:** continuing in the background, pausing or catching up after sleep changes both the experience and the economy. A large elapsed-time delta does not constitute owner approval for offline progression.
 
-**Đề xuất:** **D16, chưa duyệt**, chọn từng trạng thái, quy tắc backlog và ý nghĩa simulation time/real time. Live adapter phải có expected outcome trước khi triển khai. Test cooldown, spawn, HP, reward, save acknowledgement và command availability khi pause/resume hoặc bị stall. Không cần chọn chính sách này để chỉ tạo empty project ở F00.
+**Recommendation:** **D16, unapproved**, selects behavior for each application state, backlog handling and the relationship between simulation time and real time. The live adapter needs approved expected outcomes before implementation. Test cooldowns, spawns, HP, rewards, save acknowledgement and command availability across pause/resume or stalls. This policy is not required merely to create an empty project in F00.
 
-### IR-08 — P1: bounded enemies chưa làm farm vô hạn an toàn
+### IR-08 — P1: bounded enemies do not make indefinite farming safe
 
-**Xác minh:** [F09, dòng 26–29][B17] chỉ nêu no unbounded entities; stable idempotent entitlements được yêu cầu trong [ARCHITECTURE, dòng 24 và 29][B01]. Baseline chưa quy định phạm vi giữ receipt và save growth.
+**Verified fact:** [F09, lines 26–29][B17] only requires no unbounded entities. Stable idempotent entitlements are required by [ARCHITECTURE, lines 24 and 29][B01]. The baseline does not define receipt retention or save-growth limits.
 
-**Rủi ro:** lưu mọi killed spawn/consumed reward ID khiến RAM/save tăng mãi dù số enemy sống cố định; queue và log cũng có thể tích lũy. Chưa có leak nào được đo.
+**Risk:** storing every killed-spawn or consumed-reward ID forever can grow RAM and saves indefinitely despite a constant live-enemy cap. Queues and logs may accumulate as well. No leak has been measured.
 
-**Đề xuất:** owner/technical contract xác định scope run/attempt/cycle, retention/compaction và rejection của stale work. Giới hạn active/retained nodes, pending spawn, command/event backlog, receipts/history, logs và serialized save. Sau compact/reload, thử lại event cũ và event mới hợp lệ. F09 chỉ chứng minh state mình sở hữu; F15/F16 kiểm tra toàn hệ thống với F10/F12/F13 thật. Không mặc định giữ lifetime journal.
+**Recommendation:** owner/technical contracts must define run/attempt/cycle scope, retention/compaction and stale-work rejection. Bound active/retained nodes, pending spawns, command/event backlogs, receipts/history, logs and serialized save state. After compaction/reload, replay an old event and a legitimate new event. F09 proves bounds only for its own state; F15/F16 check the complete system with real F10/F12/F13 implementations. A lifetime journal is not the default requirement.
 
-### IR-09 — P1: MVP không thể chứng minh farm-versus-advance như mục tiêu sản phẩm
+### IR-09 — P1: the MVP cannot validate the product's farm-versus-advance choice
 
-**Xác minh:** [GAME_DESIGN, dòng 12, 25, 27 và 37][B04] nêu lựa chọn farm/advance; dòng 31 chỉ có một playable area, [F08, dòng 8 và 26][B16] cấm chạy placeholder.
+**Verified fact:** [GAME_DESIGN, lines 12, 25, 27 and 37][B04] identifies farm/advance as a choice. Line 31 permits only one playable area, and [F08, lines 8 and 26][B16] prevents launching the placeholder.
 
-**Hệ quả:** unlock status không phải một lựa chọn giữa hai challenge có rủi ro/thu nhập khác nhau. Một lần clear seeded scenario không chứng minh retention, chiều sâu build hoặc lý do quay lại ngày sau.
+**Consequence:** an unlock indicator is not a choice between two challenges with different risk/reward profiles. Completing one seeded scenario cannot demonstrate retention, build depth or a reason to return the next day.
 
-**Sửa tài liệu:** giữ một-map MVP và giới hạn claim: readability, useful reward/gear feedback, hiểu thất bại, retry và conquest→farm continuity, ý định replay ngắn hạn. Milestone kiểm chứng progression giữa area/retention cần scope riêng. Không tự thêm map, skill tree hoặc rebirth để làm pillar trông hoàn chỉnh.
+**Documentation change:** preserve the one-map MVP and limit validation claims to readability, useful reward/gear feedback, understandable failure, retry and conquest-to-farm continuity, and short-term willingness to replay. Cross-area progression and retention need a separately approved milestone. Do not silently add a map, skill tree or rebirth system to make the pillar appear complete.
 
-### IR-10 — P2: F01 có thể biến thành thiết kế toàn hệ thống trước prototype
+### IR-10 — P2: F01 can become a full-system design exercise before the prototype
 
-**Xác minh:** [ARCHITECTURE, dòng 16–27][B01] gom Definition/Runtime/Command/Event/Progression/RNG/Save vào freeze F01; [F01, dòng 22][B09] chỉ có một task schema/fixture rộng. [DECISIONS, dòng 33][B02] đã cho phép slices nhưng chưa map rõ deliverable và consumer.
+**Verified fact:** [ARCHITECTURE, lines 16–27][B01] groups Definition, Runtime, Command, Event, Progression, RNG and Save into the F01 freeze. [F01, line 22][B09] has one broad schema/fixture task. [DECISIONS, line 33][B02] already permits slices but does not clearly map deliverables to consumers.
 
-**Sửa đề xuất:** register bốn slice: first combat, run/wave/farm, reward/progression, durable checkpoint. Phase 00 chỉ giao core cần ngay và minimum D07 identity/ownership; save/economy cụ thể chưa dùng vẫn pending. Mỗi slice có owner/version/approved refs/fixture/consumers. Việc hoàn tất F01 core không phê duyệt mọi contract về sau.
+**Proposed correction:** register four slices: first combat, run/wave/farm, reward/progression and durable checkpoint. Phase 00 delivers only the immediately needed core plus minimum D07 identity/ownership. Unused save/economy specifics remain pending. Each slice records its owner, version, approved references, fixture and consumers. Completing the F01 core does not approve all future contracts.
 
-### IR-11 — P2: F06 có prerequisite kiểm chứng ngoài implementation DAG
+### IR-11 — P2: F06 has a verification prerequisite outside the implementation DAG
 
-**Xác minh:** [F06, dòng 11][B14] phụ thuộc F03/F04; dòng 22/29/34 đòi so Warrior. [FEATURE_BREAKDOWN, dòng 29][B03] cho F05/F06 làm song song.
+**Verified fact:** [F06, line 11][B14] depends on F03/F04, while lines 22, 29 and 34 require a Warrior comparison. [FEATURE_BREAKDOWN, line 29][B03] permits F05/F06 to proceed in parallel.
 
-**Sửa đề xuất:** giữ code song song; F06 comparative criterion chờ versioned verified F05 fixture, ghi BLOCKED khi thiếu. Không gọi full F06 VERIFIED khi mới chạy Mage local smoke. F15/F16 chạy lại hai class trong integration thật. Đây là verification edge, không phải cycle hoặc lý do thêm runtime dependency giữa controllers.
+**Proposed correction:** preserve parallel implementation. F06's comparative criterion waits for a versioned, verified F05 fixture and reports BLOCKED when it is missing. Mage-only local smoke is not full F06 verification. F15/F16 repeat the comparison in actual integration. This is a verification edge, not a cycle or a reason to introduce a runtime dependency between controllers.
 
-### IR-12 — P2: task ID có nhưng work package còn quá lớn
+### IR-12 — P2: task IDs exist, but work packages remain too broad
 
-**Xác minh:** baseline có **51 task ID duy nhất**, ba task/feature. T02 của [F04][B12] gộp spawn/AI/lifecycle counts/smoke, của [F13][B21] gộp DTO/I/O/load/recovery. Handoff đã đòi owned paths và exact tested SHA ([REVIEW_HANDOFF, dòng 15–37][B05]).
+**Verified fact:** the baseline has **51 unique task IDs**, three per feature. [F04][B12] T02 combines spawning, AI, lifecycle counts and smoke checks; [F13][B21] T02 combines DTO, I/O, loading and recovery. The handoff already requires owned paths and an exact tested SHA ([REVIEW_HANDOFF, lines 15–37][B05]).
 
-**Sửa đề xuất:** giữ ID cũ; T02 thu nhỏ, T04+ tách các phần có thể review, ghi thứ tự acceptance. Trước dispatch mới gán file allowlist, contract version, prerequisites, fixtures và integration owner. Sau rebase/conflict/dependency change phải kiểm chứng candidate mới; không chuyển PASS của SHA cũ sang integration chưa chạy. Không cần tạo hàng chục feature mới hoặc framework orchestration.
+**Proposed correction:** retain the original IDs, narrow T02 and use T04+ for reviewable slices with explicit acceptance order. Before dispatch, assign the file allowlist, contract version, prerequisites, fixtures and integration owner. Rebase, conflict resolution or dependency changes require verification of the new candidate. A PASS for an older SHA does not transfer to untested integration. No additional feature inventory or orchestration framework is required.
 
-### IR-13 — P2: bootstrap cần kiểm tra false-green ngoài intentional failure
+### IR-13 — P2: bootstrap needs false-PASS controls beyond intentional failure
 
-**Xác minh:** [F00, dòng 26–29][B08] có intentional failing test, chưa nêu zero tests, timeout/hang, wrong engine version hay clean-cache import. Headless scene smoke chưa chứng minh renderer hoạt động trên Windows.
+**Verified fact:** [F00, lines 26–29][B08] includes an intentional failing test but does not specify zero-test discovery, timeout/hang, wrong engine version or clean-cache import. Headless scene smoke does not demonstrate that the renderer works on Windows.
 
-**Sửa đề xuất:** tách import, runner, headless startup và rendered Windows startup. Zero discovered/skipped execution/missing or wrong engine/timeout không được PASS. Negative fixture tách normal suite và vẫn được chạy như control. D11 phải chọn exact command/tool contract; không phát minh command đã chạy hoặc runner version trong review.
+**Proposed correction:** separate import, runner, headless startup and rendered Windows startup. Zero discovered tests, skipped execution, missing/wrong engine and timeout must never yield PASS. Keep the negative fixture separate from the normal suite and still execute it as a control. D11 must select the exact command/tool contract; this review invents neither executed commands nor a runner version.
 
-### IR-14 — P2: shared workflow chưa được kiểm chứng giữa Codex và Claude Code
+### IR-14 — P2: the shared workflow has no demonstrated Codex/Claude Code parity
 
-**Xác minh:** [REVIEW_HANDOFF][B05] có role/result protocol chung, nhưng baseline không có root instruction entry points hay adapter/parity evidence.
+**Verified fact:** [REVIEW_HANDOFF][B05] already defines a shared role/result protocol, but the baseline contains no root instruction entry points or adapter/parity evidence.
 
-**Sửa tài liệu:** thêm root AGENTS.md dẫn tới canonical handoff và CLAUDE.md import cùng file. Cách import là phương án tài liệu phù hợp để không lệ thuộc việc direct AGENTS discovery có bật trong một phiên bản/môi trường Claude cụ thể; xem nguồn chính thức bên dưới. Không sao chép gameplay rules thành hai bộ.
+**Documentation change:** add root AGENTS.md pointing to the canonical handoff and CLAUDE.md importing the same file. The import avoids relying on direct AGENTS discovery being enabled in a particular Claude version/environment; official references appear below. Do not duplicate gameplay rules into two separate sets.
 
-**Còn mở:** khi được phép setup, mỗi tool ghi version, loaded instructions, working directory, OS/shell và chạy cùng positive/negative fixtures. So cùng behavior/evidence schema, không đòi model viết code hoặc prose giống hệt. Review này không chạy hai công cụ để chứng minh parity.
+**Still open:** after setup is authorized, each tool records its version, loaded instructions, working directory, OS/shell and results for the same positive/negative fixtures. Compare behavior and the evidence schema; identical code or prose is not required. This review did not execute both tools to establish parity.
 
-### IR-15 — P2: 1080p/60 chưa phải benchmark contract
+### IR-15 — P2: 1080p/60 is not yet a benchmark contract
 
-**Xác minh:** [GAME_DESIGN, dòng 39][B04], [D08][B02] và [F16][B24] thừa nhận target chưa đo; thiếu workload/cap/duration/budget và CPU/power/driver thực tế.
+**Verified fact:** [GAME_DESIGN, line 39][B04], [D08][B02] and [F16][B24] acknowledge that the target is unmeasured. Workload, cap, duration, budgets and actual CPU/power/driver details are missing.
 
-**Đề xuất:** pin môi trường và normal/boss/stress/long-farm workload; đo frame-time tails và simulation progress, RAM/VRAM, state/save growth cùng FPS. Rendered Windows release/exported build mới cung cấp evidence cho GPU/frame time trên laptop. Headless throughput là loại bằng chứng khác. Giữ profiling sớm F04–F07 vốn đã có trong baseline; không dời mọi phép đo đến F16.
+**Recommendation:** pin the environment and normal/boss/stress/long-farm workloads. Measure frame-time tails, simulation progress, RAM/VRAM and state/save growth alongside FPS. A rendered Windows release/exported build provides laptop GPU/frame-time evidence; headless throughput is a separate evidence category. Preserve the F04–F07 early profiling already required by the baseline instead of delaying all measurements until F16.
 
-### IR-16 — P2: tuning phải giữ một nguồn dữ liệu canonical
+### IR-16 — P2: tuning must retain one canonical source of values
 
-**Xác minh:** [F16, dòng 16][B24] sở hữu game/content/balance/, trong khi class/wave/item/equipment/progression data thuộc các feature khác ([F05][B13], [F06][B14], [F07][B15], [F10][B18], [F11][B19], [F12][B20]).
+**Verified fact:** [F16, line 16][B24] owns game/content/balance/, while class/wave/item/equipment/progression data belongs to other features ([F05][B13], [F06][B14], [F07][B15], [F10][B18], [F11][B19], [F12][B20]).
 
-**Rủi ro:** thêm balance override trùng giá trị hoặc tự sửa file của owner khác. Baseline không chứng minh lỗi đã xảy ra.
+**Risk:** a balance override could duplicate authored values, or a tuning agent could edit another owner's files without coordination. The baseline does not show that either has happened.
 
-**Sửa đề xuất:** F16 nhận path assignment tạm thời/serialized cho definition đang là nguồn thật; không tạo directory hoặc override chỉ vì cây thư mục đề xuất có tên balance. Thay mechanic cần decision mới; tuning hợp lệ phải rerun affected regressions.
+**Proposed correction:** F16 receives a temporary, serialized path assignment for the existing authoritative definition. Do not create a directory or override merely because the proposed tree includes balance. Changing a mechanic requires a new decision; approved tuning must rerun affected regressions.
 
-### IR-17 — P2: boss và “meaningful” progression cần bằng chứng người chơi
+### IR-17 — P2: boss behavior and meaningful progression need player evidence
 
-**Xác minh:** [F07, dòng 6, 22, 26][B15] chủ yếu định nghĩa boss bằng wave 30 và terminal events. [GAME_DESIGN, dòng 37][B04] có hướng đo, [F14, dòng 34][B22] và [F15, dòng 26/34][B23] chưa có oracle usability/playtest đủ cụ thể.
+**Verified fact:** [F07, lines 6, 22 and 26][B15] primarily defines the boss through wave 30 and terminal events. [GAME_DESIGN, line 37][B04] proposes measurements, but [F14, line 34][B22] and [F15, lines 26 and 34][B23] do not provide sufficiently concrete usability/playtest oracles.
 
-**Đề xuất:** D08/D15 phê duyệt một boss fixture quan sát được, cách hiểu vì sao chết và pacing; stat-only boss là một lựa chọn được phép cân nhắc, không mặc định thêm telegraph/skill system. Khi có combat và khi có gear, quan sát người chơi nhận ra target, giải thích death, mô tả hiệu quả gear/level và quyết định thử lại. F14 kiểm tra 1080p, input/window matrix đã khai báo, stale screens, repeated clicks và failure feedback. Các threshold cần owner duyệt; không tự đặt retention score.
+**Recommendation:** D08/D15 should approve an observable boss fixture, understandable failure feedback and pacing. A stat-only boss remains an option; a telegraph or skill system is not automatically added. Once combat and then gear are available, observe whether players identify targets, explain deaths, describe gear/level effects and choose to retry. F14 checks 1080p, the declared input/window support matrix, stale screens, repeated clicks and failure feedback. Thresholds require owner approval; do not invent a retention score.
 
-## 4. Gameplay, progression và scope: nên kiểm chứng điều gì?
+## 4. Gameplay, progression and scope: what should be validated?
 
-Không có căn cứ kết luận game đã hay hoặc đã thất bại. Điểm mạnh thiết kế nằm ở hai hành vi class có thể nhận ra trên cùng arena, trận đấu ít yêu cầu asset và việc không tự ép người chơi chuyển map. Điểm yếu lớn là nhịp quan sát có thể vượt nhịp quyết định: nếu gear chỉ lớn số hơn, level không có payoff và map sau không chơi được, phần lớn phiên chơi là chờ.
+There is no evidence that the game is already enjoyable or that it has failed. Its design strengths are two recognizable class behaviors in a shared arena, modest combat-asset requirements and player-controlled map advancement. A key risk is that observation may outweigh decision-making: if gear merely increases numbers, leveling has no meaningful payoff and the next map cannot be played, much of a session could become waiting.
 
-| Mốc | Bằng chứng nên thu trong scope hiện tại | Không được suy ra |
+| Milestone | Evidence to collect within the current scope | Unsupported inference |
 |---|---|---|
-| Combat F05/F06 | Người chơi thấy khác nhau giữa patrol/chaining và center casting; đọc được target/damage/death | Hai class cân bằng hoặc có build depth |
-| Reward/gear F10–F12 | Reward có tác động quan sát được; full-inventory policy không vô tình chặn tiến triển; biết lựa chọn nào để retry | Cần thêm affix tree, shop hoặc crafting |
-| Boss/conquest F07/F15 | 30-wave flow đúng; boss payoff và failure/retry dễ hiểu dưới policy được duyệt | Một lượt seeded clear chứng minh pacing cho mọi người |
-| Farm/save F09/F13/F15 | Stable difficulty, stop/reload đúng, reward còn ý nghĩa trong phạm vi được duyệt | Offline retention hoặc farm/advance trade-off giữa hai map |
-| Validation F16 | Pacing/class metrics theo fixtures và quan sát người chơi có giới hạn rõ | D1/D7 retention hay market success |
+| Combat F05/F06 | Players recognize patrol/chaining versus center casting and can read targeting, damage and death | The classes are balanced or offer build depth |
+| Rewards/gear F10–F12 | Rewards have observable effects; full-inventory policy does not accidentally block progression; players understand their retry options | An affix tree, shop or crafting system is required |
+| Boss/conquest F07/F15 | The 30-wave flow works; boss payoff and failure/retry are understandable under approved rules | One seeded clear validates pacing for all players |
+| Farm/save F09/F13/F15 | Stable difficulty, correct stop/reload behavior, and rewards that retain meaning within approved scope | Offline retention or a real trade-off between farming and advancing to another map |
+| Validation F16 | Fixture-based pacing/class metrics and player observations with explicit limitations | D1/D7 retention or market success |
 
-**Giữ scope:** một arena, Warrior/Mage, canonical 30 waves, farm riêng, basic inventory/equip/EXP, minimal HUD và checkpoint persistence nếu D07 được duyệt. Cho phép debug short fixture, không thay canonical test.
+**Retain the scope:** one arena, Warrior/Mage, canonical 30 waves, a distinct farm mode, basic inventory/equipment/EXP, minimal HUD and checkpoint persistence if D07 is approved. Short debug fixtures are allowed but do not replace canonical tests.
 
-**Chưa kéo vào MVP:** playable map thứ hai, evolution forms, wings, rebirth, additional classes, action mode, offline reward, monetization, multiplayer, complex affix/crafting và final-art pipeline. Các khoảng trống của core loop phải được giải quyết bằng policy tối thiểu hoặc scope decision rõ ràng, không bằng hệ thống mới tự phát.
+**Keep outside the MVP:** a second playable map, evolution forms, wings, rebirth, additional classes, action mode, offline rewards, monetization, multiplayer, complex affixes/crafting and a final-art pipeline. Core-loop gaps should be resolved through minimal policies or explicit scope decisions, not spontaneous new systems.
 
-Không ước lượng số tuần từ một inventory 17 feature. Khối lượng thực tế phụ thuộc policy save/retry, actor workload, input/support matrix và chất lượng hình ảnh owner chọn.
+Do not estimate a schedule in weeks from a 17-feature inventory. Actual effort depends on save/retry policy, actor workload, the input/support matrix and the visual quality selected by the owner.
 
-## 5. Kiến trúc và phát triển song song
+## 5. Architecture and parallel development
 
-**Điểm đã kiểm chứng tốt ở baseline:** 17 feature, **51 cạnh dependency tường minh**, không cycle hoặc dependency ID không tồn tại; ba bảng dependency tương ứng nhất quán. Các proposed subtree ban đầu không có prefix collision giữa feature. Domain/presentation/persistence đã có hướng phụ thuộc đúng, Resource/runtime separation, shared-file serialization và chống ECS/DI/network framework không cần thiết.
+**Verified baseline strengths:** 17 features and **51 explicit dependency edges**, with no cycle or unknown dependency ID; the three dependency representations agree. The original proposed subtrees have no cross-feature prefix collisions. Domain/presentation/persistence dependency direction, Resource/runtime separation, shared-file serialization and restrictions on unnecessary ECS/DI/network frameworks are already present.
 
-Điều này chưa chứng minh parallel implementation an toàn: schema và runtime state vẫn có thể xung đột dù file không trùng. Đề xuất ranh giới nhỏ nhất:
+This does not prove parallel implementation is safe: schemas and runtime semantics can conflict even when files do not overlap. Proposed minimal responsibilities:
 
-| Authority | Delivery/consumer | Giới hạn |
+| Authority | Delivery/consumer | Boundary |
 |---|---|---|
-| Content/contract custody | F01, mở rộng theo slice | Chỉ interface đang cần; không sinh schema economy/save chưa duyệt |
-| HP/final stats | F02; F11/F12 cung cấp contribution | Một authority; formulas/HP timing theo D09/D10/D15 |
-| Step/command/run-generation host | F03 | Clock adapter riêng; pure rules nhận explicit steps; không xây physics engine mới |
-| Spawn + composition đầu | F04 | Một writer cho shared composition; controllers tái sử dụng |
-| Reward/checkpoint consistency | Application phối hợp F10/F12/F13 | Một boundary theo policy; atomic file I/O không thay invariant gameplay |
-| Full loop | F15 | Mở rộng hệ thống đã chạy, không chờ F15 mới wiring |
-| Tuning | F16 nhận path lease phù hợp | Không nhân đôi nguồn authored values |
+| Content/contract custody | F01, extended by slice | Define only interfaces currently needed; do not invent unapproved economy/save schemas |
+| HP/final stats | F02; F11/F12 supply contributions | One authority; formulas and HP timing follow D09/D10/D15 |
+| Step/command/run-generation host | F03 | Separate clock adapter; pure rules accept explicit steps; no custom physics engine |
+| Spawning and initial composition | F04 | One shared-composition writer; controllers reuse the accepted host |
+| Reward/checkpoint consistency | Application coordinates F10/F12/F13 | One approved consistency boundary; atomic file I/O does not replace gameplay invariants |
+| Complete loop | F15 | Extend already running systems; do not postpone the first wiring until F15 |
+| Tuning | F16 receives the applicable path assignment | Do not duplicate authoritative authored values |
 
-F05/F06/F07 có thể triển khai song song sau prerequisites; comparison F06 đợi verified F05 fixture. F10/F12 có thể song song sau shared entitlement contract; dùng contract fixture cho consumer chưa tồn tại và kiểm chứng thật tại F15. F10 không chờ implementation F11 vì F11 đã phụ thuộc F10. Tương tự F04 dùng spawn-accounting fixture của mình, không chờ F07; F02 test pure rule trước, host rejection thật ở F03/F15.
+F05/F06/F07 may implement in parallel after their prerequisites. F06 comparison waits for a verified F05 fixture. F10/F12 may work in parallel after the shared entitlement contract is approved, using contract fixtures for unavailable consumers and verifying live integration in F15. F10 does not wait for the F11 implementation because F11 already depends on F10. Likewise, F04 uses its own spawn-accounting fixture instead of waiting for F07; F02 tests pure rules first, with actual application-host rejection checks in F03/F15.
 
-Orchestrator gán một writer cho project config, CI, shared contracts, fixtures và composition. Worktree, writable test saves, logs/evidence và process state phải riêng. Thay contract hoặc resolve conflict làm thay đổi candidate phải lấy evidence ở SHA mới. Một compatible interface fixture không phải bằng chứng rằng feature tương lai đã hoạt động.
+Orchestrator assigns one writer for project configuration, CI, shared contracts, fixtures and composition. Worktrees, writable test saves, logs/evidence and process state must be isolated. A contract change or conflict resolution that changes the candidate requires evidence for the new SHA. A compatible interface fixture is not proof that a future feature already works.
 
-## 6. QA: bộ evidence tối thiểu cần có sau khi được phép triển khai
+## 6. QA: minimum evidence required after implementation is authorized
 
-| Loại kiểm chứng | Cases then chốt | Trạng thái hiện tại |
+| Verification category | Critical cases | Current status |
 |---|---|---|
-| Bootstrap | Clean import; normal/intentional failure; zero-test; timeout; wrong version; headless và rendered startup riêng | NOT_RUN |
-| Pure contracts/combat | Nested mutation isolation; invalid/non-finite data; exact/overkill damage; dead/invalid targets; range/cooldown/tie/order | NOT_RUN, oracle còn pending |
-| Run lifecycle | Pending spawn khi live=0; deferred/failure accounting; 29→30; boss/player same step; stop/retry/stale callbacks | NOT_RUN |
-| Progression | Full inventory; approved disposal/replacement; duplicate vs new attempt; loot rejected + EXP; equip/level/damage ordering | NOT_RUN, D14/D15 chưa duyệt |
-| Persistence | Profile/class ownership; receipt/progression consistency; mọi crash boundary; corrupt/unsupported/full storage; valid recovery | NOT_RUN |
-| UI/playtest | Repeated clicks; obsolete profile/actor screen; real failure feedback; input/readability; lý do retry | NOT_RUN |
-| Long run/performance | Active và retained state, queues/receipts/log/save size, p95/p99 frame time, simulation time, resume | NOT_RUN |
-| Tool parity | Hai công cụ đọc cùng rules/task manifest và giữ cùng failure/evidence contract | NOT_RUN |
+| Bootstrap | Clean import; normal/intentional failure; zero tests; timeout; wrong version; separate headless and rendered startup | NOT_RUN |
+| Pure contracts/combat | Nested mutation isolation; invalid/non-finite data; exact/overkill damage; dead/invalid targets; range/cooldown/tie/order | NOT_RUN; expected outcomes remain pending |
+| Run lifecycle | Pending spawn with live=0; deferred/failure accounting; 29→30; same-step boss/player death; stop/retry/stale callbacks | NOT_RUN |
+| Progression | Full inventory; approved disposal/replacement; duplicate versus new attempt; rejected loot plus EXP; equip/level/damage ordering | NOT_RUN; D14/D15 are unapproved |
+| Persistence | Profile/class ownership; receipt/progression consistency; every crash boundary; corrupt/unsupported/full storage; valid recovery | NOT_RUN |
+| UI/playtest | Repeated clicks; obsolete profile/actor screens; actual failure feedback; input/readability; reasons to retry | NOT_RUN |
+| Long-run performance | Active and retained state, queues/receipts/log/save size, p95/p99 frame time, simulation time and resume | NOT_RUN |
+| Tool parity | Both tools load the same rules/task manifest and preserve the same failure/evidence contract | NOT_RUN |
 
-Test phải có expected outcome từ approved decision. “Đã thêm một dòng test plan” chưa phải coverage đã chạy. Negative fixtures, missing tools hay skipped execution không được đổi thành PASS. Recovery/persistence test dùng dữ liệu riêng, không dùng save thật của người chơi.
+Every test needs an expected outcome derived from approved decisions. Adding a test-plan sentence is not executed coverage. Negative fixtures, missing tools or skipped execution cannot be converted into PASS. Recovery/persistence tests use isolated data, never a player's real save.
 
-## 7. Khả thi trên RTX A1000 Mobile 4 GB VRAM, 32 GB RAM
+## 7. Feasibility on RTX A1000 Mobile, 4 GB VRAM and 32 GB RAM
 
-**Suy luận kỹ thuật:** scope 2D stickman, flat arena và effects giới hạn là hướng hợp lý để thử trên laptop này. **Chưa xác minh:** CPU cụ thể, driver, power/TGP/thermal behavior, actual workload và mức 60 FPS. Tên GPU + RAM không đủ để hứa số lượng enemy.
+**Technical inference:** 2D stickman combat, a flat arena and bounded effects are a reasonable direction to prototype on this laptop. **Unverified:** the exact CPU, driver, power/TGP/thermal behavior, actual workload and 60 FPS performance. GPU and RAM labels alone do not justify an enemy-count promise.
 
-Godot liệt kê Compatibility như điểm bắt đầu phù hợp cho 2D không cần advanced features; đây là **ứng viên D11**, chưa phải renderer đã chọn hoặc benchmark của VOID REBIRTH ([Godot renderers](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)). Godot cũng nói nhu cầu phần cứng phụ thuộc scope/renderer/resolution/settings và khuyến nghị đo project trên máy thật ([system requirements](https://docs.godotengine.org/en/stable/about/system_requirements.html)).
+Godot identifies Compatibility as a suitable starting point for 2D games that do not require advanced rendering features. It is a **D11 candidate**, not a selected renderer or a VOID REBIRTH benchmark ([Godot renderers](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)). Godot also states that hardware needs depend on scope, renderer, resolution and settings, and recommends testing the actual project on target hardware ([system requirements](https://docs.godotengine.org/en/stable/about/system_requirements.html)).
 
-**Khuyến nghị đo sau approval:** workload normal, boss/adds nếu được duyệt, stress và sustained farm, ghi số actor, spawn rate, effects, HUD, inventory và save load. Dùng rendered Windows release/exported build; ghi CPU/GPU/driver, engine/renderer, resolution, VSync/cap, AC/power mode, background workload, warm-up, duration và repeated runs. Báo mean FPS, p95/p99 frame time, hitches, CPU/GPU timing khi có, RAM/VRAM và growth của queues/receipt/save. Counter không đo được phải ghi unavailable.
+**Recommended measurements after approval:** normal, boss/adds if approved, stress and sustained-farm workloads, with actor count, spawn rate, effects, HUD, inventory and save load recorded. Use a rendered Windows release/exported build. Record CPU/GPU/driver, engine/renderer, resolution, VSync/frame cap, AC/power mode, background workload, warm-up, duration and repeated runs. Report mean FPS, p95/p99 frame time, hitches, CPU/GPU timing where available, RAM/VRAM and queue/receipt/save growth. Mark unavailable counters explicitly.
 
-60 FPS tương ứng khoảng **16,67 ms mỗi frame** về toán học; đây không phải percentile budget đã được duyệt. Fixed-step simulation có thể chạy chậm dưới overload khi số physics steps/frame bị giới hạn, nên phải đo simulation progress cùng frame time ([ProjectSettings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-physics-common-max-physics-steps-per-frame)). Không dùng headless result để kết luận GPU đủ nhanh.
+60 FPS mathematically corresponds to approximately **16.67 ms per frame**; this is not an approved percentile budget. Fixed-step simulation can slow under overload when physics steps per frame are capped, so measure simulation progress alongside frame time ([ProjectSettings](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-physics-common-max-physics-steps-per-frame)). Headless results do not establish GPU performance.
 
-Trước khi thêm spatial partitioning, pooling hay multithreading, đo xem targeting/updates, draw/material changes, transparency/effects hoặc state retention thực sự là bottleneck. Dùng lại material/texture hợp lý và hạn chế visual noise là ứng viên tối ưu rẻ; Godot giải thích batching/state-change cost trong [GPU optimization](https://docs.godotengine.org/en/stable/tutorials/performance/gpu_optimization.html). Không yêu cầu chuyển 3D hoặc mua công cụ.
+Before adding spatial partitioning, pooling or multithreading, measure whether targeting/updates, draw/material changes, transparency/effects or state retention is the actual bottleneck. Sensible material/texture reuse and restrained visual noise are inexpensive candidates. Godot explains batching and state-change costs in [GPU optimization](https://docs.godotengine.org/en/stable/tutorials/performance/gpu_optimization.html). Neither a move to 3D nor paid tooling is required.
 
-## 8. Codex và Claude Code: tương thích ở mức nào?
+## 8. Codex and Claude Code: what compatibility means
 
-Baseline đã có một canonical role/task/result contract. Bản sửa thêm **AGENTS.md** và **CLAUDE.md → @AGENTS.md**, giữ nội dung workflow ở REVIEW_HANDOFF. [OpenAI guide](https://developers.openai.com/codex/guides/agents-md/) mô tả project instruction discovery; [Claude Code guide](https://code.claude.com/docs/en/memory) mô tả CLAUDE/AGENTS và import. Các quy tắc discovery phụ thuộc phiên bản/config; entry point không tự chứng minh hai phiên chạy đã load đúng.
+The baseline already defines a canonical role/task/result contract. The revision adds **AGENTS.md** and **CLAUDE.md → @AGENTS.md**, with workflow details retained in REVIEW_HANDOFF. The [OpenAI guide](https://developers.openai.com/codex/guides/agents-md/) describes project instruction discovery; the [Claude Code guide](https://code.claude.com/docs/en/memory) describes CLAUDE/AGENTS files and imports. Discovery depends on version/configuration. Entry points alone do not demonstrate that two actual sessions loaded the correct instructions.
 
-Tiêu chuẩn tương thích đề xuất: cùng approved decisions, base/prerequisite SHA, owned paths, fixtures, command outcomes và result fields. Không đòi hai model tạo file/code/text giống từng byte. Nếu native subagent khác nhau, dùng role handoff tuần tự và ghi hạn chế independence. Người nhận handoff kiểm tra current source thay vì tin tóm tắt của người trước.
+The proposed compatibility standard is the same approved decisions, base/prerequisite SHAs, owned paths, fixtures, command outcomes and result fields. Models need not produce byte-identical files, code or prose. If native subagent capabilities differ, use sequential role handoffs and state the independence limitation. The receiving agent inspects the current source rather than trusting the previous agent's summary.
 
-Sau setup được phép, chạy cùng positive fixture và negative controls trên từng tool: intentional failure, zero tests, missing/wrong engine, timeout, unresolved decision và exact-SHA handoff. Tool thiếu Windows/GPU ghi NOT_RUN cho evidence đó; không bịa thành công bằng headless Linux. Không tạo paid-service dependency hoặc role-skill framework trong review.
+After setup is authorized, run the same positive fixture and negative controls with each tool: intentional failure, zero tests, missing/wrong engine, timeout, unresolved decision and an exact-SHA handoff. A tool without Windows/GPU access reports NOT_RUN for that evidence; Linux headless success cannot substitute for it. Do not introduce a paid-service dependency or role-skill framework during this review.
 
-## 9. Quyết định cuối về Phase 00
+## 9. Final Phase 00 verdict
 
-| Cổng | Điều kiện tối thiểu để mở | Tình trạng sau review |
+| Gate | Minimum condition to proceed | Status after review |
 |---|---|---|
-| Start F00 | Owner phê duyệt scope F00; D11 exact engine/tooling/renderer/test contract; assigned base, paths, verifier | **BLOCKED; chưa approval** |
-| Start F01 | F00 verified; F01 scope approved; D11 core contracts + minimum D07 identity/ownership; chỉ D15 slice thật sự cần cho current interface | **BLOCKED; prerequisites chưa có** |
-| Exit Phase 00 | Evidence thật cho F00 và core F01; deferred slice registry và next-consumer gates rõ | **NOT_RUN** |
-| Begin gameplay | Approval riêng và relevant D01–D16 slices của feature tiếp theo | **Chưa được phép** |
+| Start F00 | Owner-approved F00 scope; exact D11 engine/tooling/renderer/test contract; assigned base, paths and verifier | **BLOCKED; no approval** |
+| Start F01 | Verified F00; approved F01 scope; D11 core contracts and minimum D07 identity/ownership; only D15 slices actually required by the current interface | **BLOCKED; prerequisites unavailable** |
+| Exit Phase 00 | Executed evidence for F00 and core F01; explicit deferred-slice registry and next-consumer gates | **NOT_RUN** |
+| Begin gameplay | Separate authorization and the next feature's applicable D01–D16 slices | **Not authorized** |
 
-Đường tiến ngắn nhất là quyết định riêng F00 + tooling, sau đó F01 core. Không cần chốt rebirth, evolution, offline, toàn bộ economy hoặc mọi D01–D10 để mở empty-project bootstrap. Đồng thời việc owner duyệt F00 không tự authorize gameplay hay Phase 01.
+The shortest path is a separate F00/tooling decision followed by the F01 core. Rebirth, evolution, offline progression, the entire economy and every D01–D10 decision need not be finalized to start an empty-project bootstrap. Conversely, owner approval of F00 does not automatically authorize gameplay or Phase 01.
 
-## 10. Những gì đã sửa và những gì chưa được đóng
+## 10. Documentation changes and remaining open issues
 
-| Nhóm tài liệu | Thay đổi trong review |
+| Document group | Review changes |
 |---|---|
-| DECISIONS | Mở rộng commit/ownership/HP/payoff questions; thêm D14 item lifecycle, D15 combat/stat semantics, D16 session time; tất cả là candidate |
-| GAME_DESIGN | Tách product loop khỏi giới hạn một-map validation; thêm câu hỏi recovery và playtest sớm |
-| ARCHITECTURE + F01–F04 | Staged contracts; one stat/HP authority; minimal host và composition delivery trước first combat |
-| F05–F12 | Task nhỏ, conditional oracles, comparison/fixture prerequisites, retry/overflow/HP/lifecycle/bounded-state coverage |
-| F13–F16 | Crash-point matrix, UI behavior, full-loop verification, rendered benchmark và state growth |
-| ROADMAP/FEATURE_BREAKDOWN/INDEX | F00/F01 gates và verification dependencies; giữ implementation DAG và toàn bộ DRAFT |
-| REVIEW_HANDOFF + root entry points | Một workflow, shared-path leases, exact-SHA retest và tool-parity boundary |
-| REVIEW_REPORT | Giữ nguyên lịch sử, thêm link tới review độc lập này |
-| INDEPENDENT_REVIEW | Báo cáo hiện tại, evidence và final verdict |
+| DECISIONS | Expanded commit/ownership/HP/payoff questions; added D14 item lifecycle, D15 combat/stat semantics and D16 session time; all remain candidates |
+| GAME_DESIGN | Separated the product loop from one-map validation limits; added recovery questions and earlier playtests |
+| ARCHITECTURE + F01–F04 | Staged contracts; one stat/HP authority; host and composition delivery before first combat |
+| F05–F12 | Smaller tasks, conditional expected outcomes, comparison/fixture prerequisites, and retry/overflow/HP/lifecycle/bounded-state coverage |
+| F13–F16 | Crash-point matrix, UI behavior, full-loop verification, rendered benchmarks and state-growth checks |
+| ROADMAP/FEATURE_BREAKDOWN/INDEX | F00/F01 gates and verification prerequisites; unchanged implementation DAG and DRAFT statuses |
+| REVIEW_HANDOFF + root entry points | One workflow, serialized shared-path assignments, exact-SHA retesting and tool-parity evidence boundaries |
+| REVIEW_REPORT | Preserved historical review with a link to this independent review |
+| INDEPENDENT_REVIEW | This report, its evidence and final verdict |
 
-**Đã xử lý ở mức tài liệu:** thiếu delivery ownership, thiếu explicit verification gates, task/AC còn quá thô, traceability và giới hạn claim. **Chưa đóng gameplay blockers:** lựa chọn inventory/retry/save/HP/lifecycle, numeric workload/balance targets và owner approval. Cập nhật đề xuất không phải runtime fix, approval hoặc PASS.
+**Addressed at the documentation level:** missing delivery ownership, implicit verification gates, overly broad tasks/acceptance criteria, traceability and limits on claims. **Gameplay blockers remain open:** inventory/retry/save/HP/lifecycle choices, numeric workload/balance targets and owner approval. Updating a proposal is not a runtime fix, approval or PASS.
 
-### Kiểm tra tài liệu sau sửa
+### Documentation validation recorded for the review
 
-Đã chạy static checker bằng Python và git diff --check trên bộ tài liệu sau sửa, exit code 0. Đã có lượt đọc consistency độc lập thứ hai để kiểm tra dependency ẩn, shared ownership và approval gates. Kết quả:
+The following results were recorded for the original documentation revision in commit b476006dd6ba70d8286da929dc33df13d314c163. The English translation preserves this historical evidence. A Python static checker and git diff --check completed with exit code 0. A second independent consistency read checked hidden dependencies, shared ownership and approval gates.
 
-| Kiểm tra thực sự đã chạy | Kết quả |
+| Executed check | Result |
 |---|---|
-| Coverage và tính đúng nguồn | 25/25 baseline files đọc đầy đủ; 25/25 Git blob SHA khớp cây GitHub; 70.978 byte, 891 dòng |
-| Scope diff | 25 Markdown cũ được cập nhật; 3 Markdown mới: AGENTS.md, CLAUDE.md, INDEPENDENT_REVIEW.md; tổng 28 Markdown; không tạo project.godot hoặc gameplay file |
-| Feature/decision status | 17/17 feature giữ đúng dòng DRAFT ban đầu; B01–B05 không thay; D01–D16 đều nằm trong register candidate, không có owner approval mới |
-| Dependencies | 51 cạnh implementation giữ nguyên; feature specs, breakdown và index nhất quán; không cycle; thêm verification edge F06→F05 vẫn không cycle |
-| Task IDs | 82/82 ID duy nhất; giữ đủ 51 ID cũ; các task bổ sung vẫn DRAFT |
-| Link/format | 141 relative Markdown links và heading targets hợp lệ; table columns nhất quán; git diff --check sạch |
-| Findings | 17 ID duy nhất: 1 P0, 8 P1, 8 P2, 0 P3 |
-| Shared paths / prerequisite review | F03 host, F04/F15 composition theo lượt một writer; backward waits F02→F03, F04→F07 và F10→F11 được thay bằng contract fixtures, live integration kiểm chứng đúng giai đoạn |
+| Coverage and source integrity | All 25 baseline files read in full; all 25 Git blob SHAs matched the GitHub tree; 70,978 bytes and 891 lines |
+| Diff scope | 25 existing Markdown files updated; three new Markdown files: AGENTS.md, CLAUDE.md and INDEPENDENT_REVIEW.md; 28 Markdown files total; no project.godot or gameplay files created |
+| Feature/decision status | All 17 features retain their original DRAFT status line; B01–B05 unchanged; D01–D16 remain in the candidate register; no new owner approval |
+| Dependencies | All 51 implementation edges preserved; specifications, breakdown and index agree; no cycle; adding the F06→F05 verification edge is also acyclic |
+| Task IDs | 82 unique IDs; all 51 original IDs retained; added tasks remain DRAFT |
+| Links/format | 141 relative Markdown links and heading targets valid; consistent table columns; clean git diff --check |
+| Findings | 17 unique IDs: 1 P0, 8 P1, 8 P2 and 0 P3 |
+| Shared paths/prerequisites | F03 host; one writer at a time for F04/F15 composition; backward waits F02→F03, F04→F07 and F10→F11 replaced by contract fixtures, with live integration checked at the proper stage |
 
-Đây là kết quả kiểm tra tài liệu. Mọi engine/runtime/rendering/performance/playtest/tool-parity check vẫn NOT_RUN. Không chuyển các kết quả cấu trúc trên thành feature VERIFIED hoặc gameplay PASS.
+These are documentation-validation results. Engine/runtime/rendering/performance/playtest/tool-parity checks remain NOT_RUN. Structural checks do not make a feature VERIFIED or establish gameplay PASS.
 
-## 11. Coverage: toàn bộ 25 tài liệu baseline
+## 11. Coverage: all 25 baseline documents
 
-| # | Tài liệu | Coverage |
+| # | Document | Coverage |
 |---|---|---|
-| 01 | [docs/ARCHITECTURE.md](ARCHITECTURE.md) | Đã đọc toàn bộ; [baseline][B01] |
-| 02 | [docs/DECISIONS.md](DECISIONS.md) | Đã đọc toàn bộ; [baseline][B02] |
-| 03 | [docs/FEATURE_BREAKDOWN.md](FEATURE_BREAKDOWN.md) | Đã đọc toàn bộ; [baseline][B03] |
-| 04 | [docs/GAME_DESIGN.md](GAME_DESIGN.md) | Đã đọc toàn bộ; [baseline][B04] |
-| 05 | [docs/REVIEW_HANDOFF.md](REVIEW_HANDOFF.md) | Đã đọc toàn bộ; [baseline][B05] |
-| 06 | [docs/REVIEW_REPORT.md](REVIEW_REPORT.md) | Đã đọc toàn bộ; [baseline][B06] |
-| 07 | [docs/ROADMAP.md](ROADMAP.md) | Đã đọc toàn bộ; [baseline][B07] |
-| 08 | [docs/features/F00-bootstrap.md](features/F00-bootstrap.md) | Đã đọc toàn bộ; [baseline][B08] |
-| 09 | [docs/features/F01-content-contracts.md](features/F01-content-contracts.md) | Đã đọc toàn bộ; [baseline][B09] |
-| 10 | [docs/features/F02-combat-health.md](features/F02-combat-health.md) | Đã đọc toàn bộ; [baseline][B10] |
-| 11 | [docs/features/F03-targeting-movement.md](features/F03-targeting-movement.md) | Đã đọc toàn bộ; [baseline][B11] |
-| 12 | [docs/features/F04-arena-spawn.md](features/F04-arena-spawn.md) | Đã đọc toàn bộ; [baseline][B12] |
-| 13 | [docs/features/F05-warrior-idle.md](features/F05-warrior-idle.md) | Đã đọc toàn bộ; [baseline][B13] |
-| 14 | [docs/features/F06-mage-idle.md](features/F06-mage-idle.md) | Đã đọc toàn bộ; [baseline][B14] |
-| 15 | [docs/features/F07-conquest-waves.md](features/F07-conquest-waves.md) | Đã đọc toàn bộ; [baseline][B15] |
-| 16 | [docs/features/F08-world-selection.md](features/F08-world-selection.md) | Đã đọc toàn bộ; [baseline][B16] |
-| 17 | [docs/features/F09-endless-farm.md](features/F09-endless-farm.md) | Đã đọc toàn bộ; [baseline][B17] |
-| 18 | [docs/features/F10-loot-inventory.md](features/F10-loot-inventory.md) | Đã đọc toàn bộ; [baseline][B18] |
-| 19 | [docs/features/F11-equipment.md](features/F11-equipment.md) | Đã đọc toàn bộ; [baseline][B19] |
-| 20 | [docs/features/F12-exp-leveling.md](features/F12-exp-leveling.md) | Đã đọc toàn bộ; [baseline][B20] |
-| 21 | [docs/features/F13-persistence.md](features/F13-persistence.md) | Đã đọc toàn bộ; [baseline][B21] |
-| 22 | [docs/features/F14-hud-selection.md](features/F14-hud-selection.md) | Đã đọc toàn bộ; [baseline][B22] |
-| 23 | [docs/features/F15-vertical-slice.md](features/F15-vertical-slice.md) | Đã đọc toàn bộ; [baseline][B23] |
-| 24 | [docs/features/F16-balance-performance.md](features/F16-balance-performance.md) | Đã đọc toàn bộ; [baseline][B24] |
-| 25 | [docs/features/INDEX.md](features/INDEX.md) | Đã đọc toàn bộ; [baseline][B25] |
+| 01 | [docs/ARCHITECTURE.md](ARCHITECTURE.md) | Read in full; [baseline][B01] |
+| 02 | [docs/DECISIONS.md](DECISIONS.md) | Read in full; [baseline][B02] |
+| 03 | [docs/FEATURE_BREAKDOWN.md](FEATURE_BREAKDOWN.md) | Read in full; [baseline][B03] |
+| 04 | [docs/GAME_DESIGN.md](GAME_DESIGN.md) | Read in full; [baseline][B04] |
+| 05 | [docs/REVIEW_HANDOFF.md](REVIEW_HANDOFF.md) | Read in full; [baseline][B05] |
+| 06 | [docs/REVIEW_REPORT.md](REVIEW_REPORT.md) | Read in full; [baseline][B06] |
+| 07 | [docs/ROADMAP.md](ROADMAP.md) | Read in full; [baseline][B07] |
+| 08 | [docs/features/F00-bootstrap.md](features/F00-bootstrap.md) | Read in full; [baseline][B08] |
+| 09 | [docs/features/F01-content-contracts.md](features/F01-content-contracts.md) | Read in full; [baseline][B09] |
+| 10 | [docs/features/F02-combat-health.md](features/F02-combat-health.md) | Read in full; [baseline][B10] |
+| 11 | [docs/features/F03-targeting-movement.md](features/F03-targeting-movement.md) | Read in full; [baseline][B11] |
+| 12 | [docs/features/F04-arena-spawn.md](features/F04-arena-spawn.md) | Read in full; [baseline][B12] |
+| 13 | [docs/features/F05-warrior-idle.md](features/F05-warrior-idle.md) | Read in full; [baseline][B13] |
+| 14 | [docs/features/F06-mage-idle.md](features/F06-mage-idle.md) | Read in full; [baseline][B14] |
+| 15 | [docs/features/F07-conquest-waves.md](features/F07-conquest-waves.md) | Read in full; [baseline][B15] |
+| 16 | [docs/features/F08-world-selection.md](features/F08-world-selection.md) | Read in full; [baseline][B16] |
+| 17 | [docs/features/F09-endless-farm.md](features/F09-endless-farm.md) | Read in full; [baseline][B17] |
+| 18 | [docs/features/F10-loot-inventory.md](features/F10-loot-inventory.md) | Read in full; [baseline][B18] |
+| 19 | [docs/features/F11-equipment.md](features/F11-equipment.md) | Read in full; [baseline][B19] |
+| 20 | [docs/features/F12-exp-leveling.md](features/F12-exp-leveling.md) | Read in full; [baseline][B20] |
+| 21 | [docs/features/F13-persistence.md](features/F13-persistence.md) | Read in full; [baseline][B21] |
+| 22 | [docs/features/F14-hud-selection.md](features/F14-hud-selection.md) | Read in full; [baseline][B22] |
+| 23 | [docs/features/F15-vertical-slice.md](features/F15-vertical-slice.md) | Read in full; [baseline][B23] |
+| 24 | [docs/features/F16-balance-performance.md](features/F16-balance-performance.md) | Read in full; [baseline][B24] |
+| 25 | [docs/features/INDEX.md](features/INDEX.md) | Read in full; [baseline][B25] |
 
-Nguồn công cụ bên ngoài được đọc ngày 2026-12-13: Godot renderers, system requirements, command-line tutorial, ProjectSettings, GPU optimization và Resource; OpenAI AGENTS guide; Claude Code memory/instruction guide. Stable docs là nguồn tham khảo tại ngày review, không pin engine cho D11. [Godot CLI](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html) phân biệt import/headless/scene commands; [Resource](https://docs.godotengine.org/en/stable/classes/class_resource.html) là cơ sở để kiểm tra nested mutation isolation. Mọi command thực thi và exact API phải được đối chiếu lại với version owner chọn.
+External tool references were consulted on 2026-12-13: Godot renderers, system requirements, command-line tutorial, ProjectSettings, GPU optimization and Resource; the OpenAI AGENTS guide; and the Claude Code memory/instruction guide. Stable documentation is a reference at the review date, not an engine pin for D11. The [Godot CLI guide](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html) distinguishes import/headless/scene commands; [Resource](https://docs.godotengine.org/en/stable/classes/class_resource.html) supports the nested-mutation isolation checks. Actual execution commands and exact APIs must be checked against the version selected by the owner.
 
 [B01]: https://github.com/rua-den/void-rebirth/blob/fe81408d8295e2ef883b135420c683927fa7d307/docs/ARCHITECTURE.md
 [B02]: https://github.com/rua-den/void-rebirth/blob/fe81408d8295e2ef883b135420c683927fa7d307/docs/DECISIONS.md
