@@ -1,0 +1,25 @@
+# Feature index
+
+Status: ALL DRAFT. No implementation authorized. See [design](../GAME_DESIGN.md), [decisions](../DECISIONS.md), [architecture](../ARCHITECTURE.md) and [roadmap](../ROADMAP.md). IDs F00–F16 are retained from the original inventory.
+
+| ID | Feature | Direct dependencies | Status |
+|---|---|---|---|
+| F00 | [Project bootstrap, test runner and CI](F00-bootstrap.md) | — | DRAFT |
+| F01 | [Content IDs and domain contracts](F01-content-contracts.md) | F00 | DRAFT |
+| F02 | [HP, stats, damage and death](F02-combat-health.md) | F01 | DRAFT |
+| F03 | [Targeting, movement and attack timing](F03-targeting-movement.md) | F02 | DRAFT |
+| F04 | [Arena and enemy spawn](F04-arena-spawn.md) | F02, F03 | DRAFT |
+| F05 | [Warrior idle controller](F05-warrior-idle.md) | F03, F04 | DRAFT |
+| F06 | [Mage idle controller](F06-mage-idle.md) | F03, F04 | DRAFT |
+| F07 | [Wave and boss state machine](F07-conquest-waves.md) | F04, F02 | DRAFT |
+| F08 | [World selection and unlock](F08-world-selection.md) | F07 | DRAFT |
+| F09 | [Endless farm](F09-endless-farm.md) | F07, F08 | DRAFT |
+| F10 | [Loot and inventory](F10-loot-inventory.md) | F01, F02 | DRAFT |
+| F11 | [Equipment and stat modifiers](F11-equipment.md) | F02, F10 | DRAFT |
+| F12 | [EXP and leveling](F12-exp-leveling.md) | F02, F01 | DRAFT |
+| F13 | [Save and load](F13-persistence.md) | F07, F08, F09, F10, F11, F12 | DRAFT |
+| F14 | [HUD, selection and feedback](F14-hud-selection.md) | F05, F06, F07, F08, F09, F10, F11, F12, F13 | DRAFT |
+| F15 | [Vertical slice integration](F15-vertical-slice.md) | F00, F01, F02, F03, F04, F05, F06, F07, F08, F09, F10, F11, F12, F13, F14 | DRAFT |
+| F16 | [Balance and performance](F16-balance-performance.md) | F15 | DRAFT |
+
+Each spec is a reviewable proposal. Dependencies are execution gates, not proof that an API exists. Owner approval and relevant decision/contract freeze are additional requirements. Proposed path ownership is not permission to create files. Shared files require Orchestrator serialization. Feature-owned test paths are tests/unit/<ID>/ and tests/integration/<ID>/ and tests/scenarios/<ID>/ when applicable. DRAFT -> READY -> IN_PROGRESS -> REVIEW -> VERIFIED -> INTEGRATED; BLOCKED is explicit. READY requires owner approval, dependencies and relevant decisions; VERIFIED requires independent evidence. No state is currently beyond DRAFT.
