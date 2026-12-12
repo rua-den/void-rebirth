@@ -1,6 +1,6 @@
 # F03 — Targeting, movement and attack timing
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at 10abccf under owner delegation 2026-12-13 (decisions DELEGATED, pending owner review). Evidence: [F02-F03 verification](../verification/F02-F03-first-combat-core.md).
 
 ## Goal and non-goals
 Goal: Shared movement/target lifecycle and cooldown/range validation, plus the minimal application simulation host through which both controllers submit intents.

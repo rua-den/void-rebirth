@@ -6,8 +6,8 @@ Status: Phase 00 OWNER-AUTHORIZED on 2026-12-13. F00 and F01 are VERIFIED (not y
 |---|---|---|---|
 | F00 | [Project bootstrap, test runner and CI](F00-bootstrap.md) | — | VERIFIED (AC01–AC04); not integrated |
 | F01 | [Content IDs and domain contracts](F01-content-contracts.md) | F00 | VERIFIED (AC01–AC04); not integrated into main |
-| F02 | [HP, stats, damage and death](F02-combat-health.md) | F01 | DRAFT |
-| F03 | [Targeting, movement and attack timing](F03-targeting-movement.md) | F02 | DRAFT |
+| F02 | [HP, stats, damage and death](F02-combat-health.md) | F01 | VERIFIED (delegated decisions; [evidence](../verification/F02-F03-first-combat-core.md)) |
+| F03 | [Targeting, movement and attack timing](F03-targeting-movement.md) | F02 | VERIFIED (delegated decisions; [evidence](../verification/F02-F03-first-combat-core.md)) |
 | F04 | [Arena and enemy spawn](F04-arena-spawn.md) | F02, F03 | DRAFT |
 | F05 | [Warrior idle controller](F05-warrior-idle.md) | F03, F04 | DRAFT |
 | F06 | [Mage idle controller](F06-mage-idle.md) | F03, F04 | DRAFT |

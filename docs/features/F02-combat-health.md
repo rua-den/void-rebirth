@@ -1,6 +1,6 @@
 # F02 — HP, stats, damage and death
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at e7d4f31 under owner delegation 2026-12-13 (decisions DELEGATED, pending owner review). Evidence: [F02-F03 verification](../verification/F02-F03-first-combat-core.md).
 
 ## Goal and non-goals
 Goal: Authoritative HP/damage/death rules, baseline stats and one final stat-calculation entry point for later equipment/level inputs.
