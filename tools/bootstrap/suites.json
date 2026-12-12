@@ -1,4 +1,14 @@
 {
   "schema_version": 1,
-  "suites": []
+  "suites": [
+    {
+      "id": "F01",
+      "scripts": [
+        "tests/unit/F01/test_identity_and_ownership.gd",
+        "tests/unit/F01/test_actor_snapshot.gd",
+        "tests/unit/F01/test_step_envelope.gd",
+        "tests/integration/F01/test_content_boundary.gd"
+      ]
+    }
+  ]
 }

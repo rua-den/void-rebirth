@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ActorDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/content/definitions/actor_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+definition_id = &"file_fixture"
+class_id = &"mage"
+max_hp = 12.5
+move_speed_units_per_second = 3.0
