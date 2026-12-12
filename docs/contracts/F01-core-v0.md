@@ -1,6 +1,6 @@
 # F01 core v0 — implementation plan
 
-Status: **DOCUMENTATION PREPARED; F01 implementation BLOCKED on verified F00.**
+Status: **DOCUMENTATION PREPARED; F00 prerequisite VERIFIED ([record](../verification/F00-bootstrap.md)); F01 implementation awaits Orchestrator dispatch.**
 
 Prepared against `fe9cad95de462d2fc35de6abb48a24d3a98bbeb7`. The `v0` name identifies this plan; it is **not a frozen or verified executable contract version**. No executable contracts or runtime evidence are delivered by this document.
 
@@ -65,7 +65,7 @@ Pure fixture output means validation, value copying, identity comparison and pre
 | Existing task | Concrete work package | Gate and result |
 |---|---|---|
 | F01-T01 | Record the authorized identity/ownership slice, this technical plan, consumer boundaries and future exact write allowlist. | Documentation preparation may proceed now. No feature status or contract freeze follows from this document. |
-| F01-T02 | Implement the narrow definition/catalog and validation slice with accepted/rejected synthetic fixtures. | **BLOCKED until F00 VERIFIED**, including target-Windows AC04; Orchestrator assigns one contract writer and an exact base SHA. |
+| F01-T02 | Implement the narrow definition/catalog and validation slice with accepted/rejected synthetic fixtures. | F00 VERIFIED including target-Windows AC04 (2026-12-13). Orchestrator assigns one contract writer and an exact base SHA. |
 | F01-T04 | Implement identity/snapshot/envelope value contracts and isolation/order fixtures; record implemented surfaces and deferred ones. | Same entry gate. Coordinate shared result types with T02; use sequential work unless the exact shared files have a single writer. |
 | F01-T03 | Independent verification of T02/T04 on the actual candidate, including affected F00 checks and each F01 criterion. | Requires executed evidence, not this plan. Record commands, discovery counts, exit codes, environment, seeds, base/head and prerequisite verified SHA. |
 

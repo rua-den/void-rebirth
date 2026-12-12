@@ -4,9 +4,9 @@
 
 Owner approval: **2026-12-13, answers 1A / 2A / 3A**, recorded in [DECISIONS](DECISIONS.md#owner-approval--2026-12-13). Base: `fe9cad95de462d2fc35de6abb48a24d3a98bbeb7`. Working branch: `feature/phase00-foundation`. The owner approved foundation work; no merge to `main` is implied by this branch.
 
-F00 covers the minimal project, startup scene, reproducible runner, dependency pins and CI. F01 scope is authorized, with its implementation still gated by verified F00. The [core plan](contracts/F01-core-v0.md) is documentation preparation. F02–F16 remain DRAFT.
+F00 covers the minimal project, startup scene, reproducible runner, dependency pins and CI. F01 scope is authorized; its verified-F00 prerequisite is now satisfied. The [core plan](contracts/F01-core-v0.md) is documentation preparation. F02–F16 remain DRAFT.
 
-The [F00 verification record](verification/F00-bootstrap.md) contains actual independent and CI evidence, with exact tested SHA and outstanding target-Windows acceptance. The instructions below remain the reproducible execution contract.
+The [F00 verification record](verification/F00-bootstrap.md) contains actual independent, CI and target-Windows evidence with exact tested SHAs; F00 is VERIFIED. The instructions below remain the reproducible execution contract.
 
 | Assignment | Writer / exact owned surface | Result and verifier |
 |---|---|---|

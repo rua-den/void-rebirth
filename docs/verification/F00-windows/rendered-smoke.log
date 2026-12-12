@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 596.72 - Compatibility - Using Device: NVIDIA - NVIDIA RTX A1000 Laptop GPU
+
+F00_ENVIRONMENT {"active_rendering_driver":"opengl3","active_rendering_method":"gl_compatibility","adapter_api_version":"3.3.0 NVIDIA 596.72","adapter_name":"NVIDIA RTX A1000 Laptop GPU","adapter_vendor":"NVIDIA","configured_renderer":"gl_compatibility","display_server":"Windows","engine":"4.7.2-stable (official)","os":"Windows","smoke_seconds":5.0}
+F00_SMOKE_READY
+F00_SMOKE_COMPLETE elapsed_seconds=4.980

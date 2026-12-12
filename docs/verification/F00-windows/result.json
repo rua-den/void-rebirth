@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "started_utc": "2026-12-12T19:29:23.622426+00:00",
+  "head_sha": "5a68f47947b758decc32ef066b6502fa66d009c8",
+  "dirty": false,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "python": "3.14.3 (tags/v3.14.3:323c59a, Feb  3 2026, 16:04:56) [MSC v.1944 64 bit (AMD64)]",
+  "commands": [
+    {
+      "name": "engine-version",
+      "argv": [
+        "D:\\stu\\repo\\void-rebirth\\.tools\\godot\\Godot_v4.7.2-stable_win64_console.exe",
+        "--version"
+      ],
+      "cwd": "D:\\stu\\repo\\void-rebirth",
+      "timeout_seconds": 10,
+      "log": "engine-version.log",
+      "timed_out": false,
+      "exit_code": 0,
+      "duration_seconds": 3.342,
+      "diagnostic_errors": []
+    },
+    {
+      "name": "clean-import",
+      "argv": [
+        "D:\\stu\\repo\\void-rebirth\\.tools\\godot\\Godot_v4.7.2-stable_win64_console.exe",
+        "--headless",
+        "--editor",
+        "--path",
+        "D:\\stu\\repo\\void-rebirth\\artifacts\\bootstrap\\20261212T192923Z-cb7b69ed\\project",
+        "--import"
+      ],
+      "cwd": "D:\\stu\\repo\\void-rebirth\\artifacts\\bootstrap\\20261212T192923Z-cb7b69ed\\project",
+      "timeout_seconds": 120,
+      "log": "clean-import.log",
+      "timed_out": false,
+      "exit_code": 0,
+      "duration_seconds": 4.727,
+      "diagnostic_errors": []
+    },
+    {
+      "name": "rendered-smoke",
+      "argv": [
+        "D:\\stu\\repo\\void-rebirth\\.tools\\godot\\Godot_v4.7.2-stable_win64_console.exe",
+        "--path",
+        "D:\\stu\\repo\\void-rebirth\\artifacts\\bootstrap\\20261212T192923Z-cb7b69ed\\project",
+        "--",
+        "--smoke-seconds=5"
+      ],
+      "cwd": "D:\\stu\\repo\\void-rebirth\\artifacts\\bootstrap\\20261212T192923Z-cb7b69ed\\project",
+      "timeout_seconds": 20,
+      "log": "rendered-smoke.log",
+      "timed_out": false,
+      "exit_code": 0,
+      "duration_seconds": 6.962,
+      "diagnostic_errors": [],
+      "scene_environment": {
+        "active_rendering_driver": "opengl3",
+        "active_rendering_method": "gl_compatibility",
+        "adapter_api_version": "3.3.0 NVIDIA 596.72",
+        "adapter_name": "NVIDIA RTX A1000 Laptop GPU",
+        "adapter_vendor": "NVIDIA",
+        "configured_renderer": "gl_compatibility",
+        "display_server": "Windows",
+        "engine": "4.7.2-stable (official)",
+        "os": "Windows",
+        "smoke_seconds": 5.0
+      }
+    }
+  ],
+  "acceptance": {
+    "F00-AC01": "PASS",
+    "F00-AC04": "BLOCKED"
+  },
+  "mode": "rendered",
+  "engine": {
+    "executable": "D:\\stu\\repo\\void-rebirth\\.tools\\godot\\Godot_v4.7.2-stable_win64_console.exe",
+    "version": "4.7.2.stable.official.ed1daf0bf"
+  },
+  "gut": {
+    "version": "9.7.1",
+    "commit": "aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605",
+    "sha256": "14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086",
+    "verified_files": 259
+  },
+  "clean_import_precondition": "isolated source copy; no .godot directory",
+  "visual_observation": "REQUIRED: attach human observation/screenshot and laptop/driver details",
+  "automation_verdict": "PASS",
+  "feature_verdict": "BLOCKED",
+  "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+  "exit_code": 0
+}

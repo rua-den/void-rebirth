@@ -18,13 +18,13 @@ Phase 03 can use separate loot/EXP work packages after their contracts and appro
 
 ## Phase 00 entry and exit
 
-Current verdict: **AUTHORIZED FOR PHASE 00; NOT COMPLETE**. The owner explicitly approved F00, the initial F01 slice, the tooling package and independent-character ownership. F00 is in REVIEW; F01 implementation waits for verified F00. See [owner record](DECISIONS.md#owner-approval--2026-12-13) and [execution handoff](PHASE00_EXECUTION.md). No repeat approval is required for this already authorized scope.
+Current verdict: **AUTHORIZED FOR PHASE 00; NOT COMPLETE**. The owner explicitly approved F00, the initial F01 slice, the tooling package and independent-character ownership. F00 is VERIFIED on the feature branch (AC01–AC04); F01 implementation awaits Orchestrator dispatch. See [owner record](DECISIONS.md#owner-approval--2026-12-13) and [execution handoff](PHASE00_EXECUTION.md). No repeat approval is required for this already authorized scope.
 
 | Gate | Minimum condition | Current state |
 |---|---|---|
 | Start F00 only | Explicit owner approval of F00 scope; D11 engine/tooling slice with exact version/renderer/runner and Windows/CI execution plan; assigned base SHA, owned paths and verifier. | SATISFIED: owner answers 1A/2A; assignments and pins recorded. Minimal bootstrap implemented on the feature branch. |
-| Start F01 | F00 verified at an identified SHA; owner-approved F01 scope; D11 first-combat contract slice and D07 profile/class ownership/data slice. | Scope and ownership APPROVED; [core plan](contracts/F01-core-v0.md) prepared. BLOCKED until F00 verification includes rendered Windows AC04. Full loot/save behavior need not be approved yet. |
-| Exit Phase 00 | F00 import, runner positive/negative controls and minimal scene checks have real evidence; F01 core contract/validation fixtures pass; subsequent pending slices and owners are recorded. | BLOCKED: target-Windows F00 evidence and executable F01 acceptance remain outstanding. Documentation cannot satisfy these checks. |
+| Start F01 | F00 verified at an identified SHA; owner-approved F01 scope; D11 first-combat contract slice and D07 profile/class ownership/data slice. | Scope and ownership APPROVED; [core plan](contracts/F01-core-v0.md) prepared. F00 prerequisite SATISFIED: [verified](verification/F00-bootstrap.md) including rendered Windows AC04. Full loot/save behavior need not be approved yet. |
+| Exit Phase 00 | F00 import, runner positive/negative controls and minimal scene checks have real evidence; F01 core contract/validation fixtures pass; subsequent pending slices and owners are recorded. | BLOCKED: F00 evidence is complete; executable F01 acceptance remains outstanding. Documentation cannot satisfy these checks. |
 
 D01–D06, D08–D10 and D14–D16 block their applicable gameplay consumers. They do not all block an empty-project F00 bootstrap. The current approval covers F00 and the initial F01 slice; it does not authorize Phase 01, combat/progression implementation, class switching, monetization or a performance claim. No phase duration or numerical tuning is inferred from this table.
 

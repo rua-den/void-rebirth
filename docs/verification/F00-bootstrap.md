@@ -1,6 +1,8 @@
 # F00 bootstrap verification — 2026-12-13
 
-**Verdict: AC01–AC03 PASS; AC04 NOT_RUN. Feature-wide acceptance remains BLOCKED.** F00 stays in REVIEW. F01 scope is approved, but executable work waits for verified F00 including the target-Windows observation.
+**Verdict: AC01–AC04 PASS. F00 is VERIFIED** for executable tree content identical to `e15ed4d` (see [target Windows rendered check](#target-windows-rendered-check-ac04)). F01's prerequisite is satisfied; its implementation still awaits Orchestrator dispatch under the already approved scope.
+
+_History: the first version of this record (at `63c6204`/`5a68f47`) reported AC04 NOT_RUN and the feature BLOCKED._
 
 ## Candidate and independence
 
@@ -27,7 +29,7 @@ Both commands exited **0**. The [F00 evidence](F00-evidence.json) captures the c
 | F00-AC01 | Source copied into a new project without `.godot`; import completed with exit 0 and no error diagnostics. | PASS |
 | F00-AC02 | Exactly the two required named tests ran; 7 assertions, no failed/error/skipped testcase. All five detector controls rejected their faults. | PASS |
 | F00-AC03 | READY and self-exit COMPLETE markers; active method `gl_compatibility`; actual display `headless`; exit 0. | PASS |
-| F00-AC04 | No observation from the target Windows RTX A1000 Mobile laptop. Headless adapter fields were empty and are not GPU evidence. | NOT_RUN |
+| F00-AC04 | Not part of this Linux run: headless adapter fields were empty and are not GPU evidence. Closed separately on the target laptop; see [below](#target-windows-rendered-check-ac04). | PASS (separate run) |
 
 ## Negative-control evidence
 
@@ -51,8 +53,38 @@ The [uploaded artifact](https://github.com/rua-den/void-rebirth/actions/runs/490
 
 The root also exercised `python3 tools/bootstrap/setup.py --engine` locally: it downloaded and verified the approved Linux archive and produced the expected exact engine version. This is setup evidence, not target-Windows execution.
 
-## Remaining gate and next action
+## Target Windows rendered check (AC04)
 
-Run the [rendered Windows command](../PHASE00_EXECUTION.md#target-windows-rendered-check) on the target laptop. Attach the exact tested commit, clean/dirty state, result/log, visible outcome and Windows/GPU driver/display details. Record any warning. An automated successful exit still needs the visual observation before AC04 closes.
+- Tested commit: **`5a68f47947b758decc32ef066b6502fa66d009c8`** on `feature/phase00-foundation`, checkout clean (`dirty: false`). `git diff e15ed4d 5a68f47` touches only `docs/`, so the executable tree (project, scenes, tests, `tools/bootstrap/`, CI) is identical to the AC01–AC03 candidate.
+- Run: 2026-12-12T19:29:23Z by the owner on the target laptop, using the [rendered Windows command](../PHASE00_EXECUTION.md#target-windows-rendered-check) (`check.py --rendered` with the setup-installed engine). `result.json` records `mode: rendered`; it does not record the shell command line itself.
+- Environment: Windows 11 (`Windows-11-10.0.26300-SP0`, AMD64), Python 3.14.3, Godot `4.7.2.stable.official.ed1daf0bf` (`Godot_v4.7.2-stable_win64_console.exe` from `.tools/`), GUT 9.7.1 (259 files checksum-verified).
+- GPU/driver (engine-reported): NVIDIA RTX A1000 Laptop GPU, OpenGL 3.3.0 NVIDIA **596.72**, active method `gl_compatibility`, driver `opengl3`, display server `Windows`.
+- Display and power (owner-reported): 1920×1080 at 100% scaling; on AC power, Windows power mode *Best performance*.
 
-No FPS/VRAM benchmark, gameplay, retention, Windows process-termination verification or external Codex/Claude Code CLI parity is claimed. F01's [prepared core plan](../contracts/F01-core-v0.md) can be dispatched after the prerequisite is verified; the owner has already approved that phase scope.
+| Step | Exit | Duration | Diagnostics |
+|---|---:|---:|---|
+| `--version` | 0 | 3.342 s | none; prints the exact pinned version |
+| Clean import (isolated copy, no `.godot`) | 0 | 4.727 s | none; import log contains no warning or error lines |
+| Rendered smoke (`--smoke-seconds=5`, 20 s timeout) | 0 | 6.962 s | none; `F00_SMOKE_READY`, then `F00_SMOKE_COMPLETE elapsed_seconds=4.980` |
+
+Checker summary: `automation_verdict: PASS`, wrapper `exit_code: 0`. By design the checker leaves `F00-AC04: BLOCKED` / `feature_verdict: BLOCKED` until the human observation is attached.
+
+Owner visual observation: the window showed the VOID REBIRTH title, startup details and coloured panels, all legible; after about five seconds the window closed by itself; no error dialog or warning appeared. No screenshot was attached.
+
+Verification: the Claude Code reviewing agent, which did not write the implementation, read the produced `result.json`, logs and import log from the owner's run. It checked the commit/clean state, pinned versions, renderer/display/adapter fields, exit codes, smoke markers and absence of diagnostics against AC04. It did not re-run the engine itself; the rendered execution is the owner's run on the target device.
+
+Captured files (exact bytes; SHA-256 of the originals):
+
+| File | SHA-256 |
+|---|---|
+| [result.json](F00-windows/result.json) | `1b6843905f5bd93fe4a3e3045e515ebef3a37adb4eca75132ebcd4b6f5a618bf` |
+| [rendered-smoke.log](F00-windows/rendered-smoke.log) | `6433655ef35ff94e72518a0b00a808a2542781b583b73495d0bdafa6d29ed578` |
+| [engine-version.log](F00-windows/engine-version.log) | `bf8803022b574250bb04dea65053a46b7c58570725316c1f7fe2aa6735706498` |
+
+The 12,970-byte `clean-import.log` (SHA-256 `bbb1b778304fd95a750543b97368484346cc96d5acd247f632767063de38fc9d`) stays in the local, git-ignored `artifacts/bootstrap/20261212T192923Z-cb7b69ed/` directory; it only shows import progress.
+
+**AC04: PASS.**
+
+## Scope of the verified claim
+
+F00 is VERIFIED for any candidate whose executable tree matches `e15ed4d`. A later change to project config, scenes, tests, `tools/bootstrap/`, pins or CI needs new evidence. No FPS/VRAM benchmark, gameplay, retention, Windows process-termination verification or external Codex/Claude Code CLI parity is claimed. The startup durations above are single observations, not a baseline benchmark. Integrating into `main` remains a separate owner decision. F01's [prepared core plan](../contracts/F01-core-v0.md) can now be dispatched by the Orchestrator; the owner has already approved that phase scope.

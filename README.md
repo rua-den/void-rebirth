@@ -27,4 +27,4 @@ A 960x540 window should show the VOID REBIRTH bootstrap title, readable startup 
 
 Warrior and Mage will have separate character identities and progression ownership in this base. Same-character class switching is a recorded future preference. Combat, progression systems, persistence and monetization are not implemented by Phase 00.
 
-F01 executable work waits for verified F00, including the rendered smoke on the target Windows laptop. The [F01 core plan](docs/contracts/F01-core-v0.md) prepares the next bounded task. [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) share the same workflow and checks.
+F00 is [verified](docs/verification/F00-bootstrap.md), including the rendered smoke on the target Windows laptop; F01 executable work awaits Orchestrator dispatch. The [F01 core plan](docs/contracts/F01-core-v0.md) prepares the next bounded task. [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) share the same workflow and checks.

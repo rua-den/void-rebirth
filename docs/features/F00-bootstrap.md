@@ -1,8 +1,8 @@
 # F00 — Project bootstrap, test runner and CI
 
-Status: REVIEW — owner authorized Phase 00 on 2026-12-13. Bootstrap implementation is prepared; required target-Windows rendered evidence remains outstanding. This is not VERIFIED or INTEGRATED. See [owner record](../DECISIONS.md#owner-approval--2026-12-13) and [execution handoff](../PHASE00_EXECUTION.md).
+Status: VERIFIED — owner authorized Phase 00 on 2026-12-13; AC01–AC04 have executed evidence on `feature/phase00-foundation`. Not INTEGRATED into `main`. See [owner record](../DECISIONS.md#owner-approval--2026-12-13) and [execution handoff](../PHASE00_EXECUTION.md).
 
-Executed evidence: [independent verification](../verification/F00-bootstrap.md) records AC01–AC03 PASS at the published candidate and successful GitHub CI. AC04 remains NOT_RUN; feature-wide acceptance is BLOCKED.
+Executed evidence: [verification record](../verification/F00-bootstrap.md) — AC01–AC03 PASS at `e15ed4d` (independent QA and GitHub CI); AC04 PASS at `5a68f47` on the target Windows laptop (same executable tree).
 
 ## Goal and non-goals
 Goal: Pin a compatible engine and renderer, minimal project, reproducible headless import/test and scene smoke.
