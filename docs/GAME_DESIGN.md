@@ -36,7 +36,7 @@ One playable area; Warrior and Mage; enemy spawning, targeting, movement, HP/dam
 
 Warrior and Mage must behave observably differently under the same test arena conditions. Exact attack ranges, damage, crowd control, patrol radius, health, movement, casting and class power ratios are balance variables, not hard-coded design decisions. Warrior melee / Mage ranged are the starting identities; AoE, survival differences and later class identities are hypotheses.
 
-Before the affected features are READY, resolve the following existing-loop gaps through the decision register: a legal recovery path when first conquest fails (D02/D03/D06); inventory turnover after capacity is reached (D14); level/equipment benefits, current-HP changes and combat semantics (D09/D10/D15); class/profile data ownership (D07); and background/pause/suspend behavior without unapproved offline rewards (D16). These are pending decisions, not newly approved mechanics.
+Before the affected features are READY, resolve the following existing-loop gaps through the decision register: a legal recovery path when first conquest fails (D02/D03/D06); inventory turnover after capacity is reached (D14); level/equipment benefits, current-HP changes and combat semantics (D09/D10/D15); D07 durability/checkpoint rules beyond the approved independent-character ownership slice; and background/pause/suspend behavior without unapproved offline rewards (D16). These remaining mechanics are pending decisions.
 
 ## Experience and balance validation
 

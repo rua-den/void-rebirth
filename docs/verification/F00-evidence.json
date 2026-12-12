@@ -1,0 +1,627 @@
+{
+  "capture_kind": "independent QA evidence; original environment paths retained",
+  "verifier": "/root/qa_workflow_review",
+  "tested_tree_sha": "6602667c3d7c4381213e2ba675316321eed732e8",
+  "result": {
+    "schema_version": 1,
+    "started_utc": "2026-12-12T19:19:36.913768+00:00",
+    "head_sha": "e15ed4d833d67db1ddac3713ed76b16db69bf1ef",
+    "dirty": false,
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "machine": "x86_64",
+    "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+    "commands": [
+      {
+        "name": "engine-version",
+        "argv": [
+          "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+          "--version"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa",
+        "timeout_seconds": 10,
+        "log": "engine-version.log",
+        "timed_out": false,
+        "exit_code": 0,
+        "duration_seconds": 0.064,
+        "diagnostic_errors": []
+      },
+      {
+        "name": "clean-import",
+        "argv": [
+          "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+          "--headless",
+          "--editor",
+          "--path",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+          "--import"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 120,
+        "log": "clean-import.log",
+        "timed_out": false,
+        "exit_code": 0,
+        "duration_seconds": 8.206,
+        "diagnostic_errors": []
+      },
+      {
+        "name": "normal",
+        "argv": [
+          "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+          "--headless",
+          "--path",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+          "-s",
+          "addons/gut/gut_cmdln.gd",
+          "-gconfig=",
+          "-gtest=res://tests/unit/F00/test_bootstrap.gd",
+          "-gexit",
+          "-gdisable_colors",
+          "-gjunit_xml_file=/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/normal.xml"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 60,
+        "log": "normal.log",
+        "timed_out": false,
+        "exit_code": 0,
+        "duration_seconds": 1.525,
+        "diagnostic_errors": [],
+        "junit": {
+          "file": "normal.xml",
+          "declared_tests": 2,
+          "testcases": [
+            [
+              "tests/unit/F00/test_bootstrap.gd",
+              "test_main_scene_loads_bootstrap_title"
+            ],
+            [
+              "tests/unit/F00/test_bootstrap.gd",
+              "test_compatibility_renderer_is_selected"
+            ]
+          ],
+          "statuses": [
+            "pass",
+            "pass"
+          ]
+        }
+      },
+      {
+        "name": "headless-smoke",
+        "argv": [
+          "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+          "--path",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+          "--headless",
+          "--",
+          "--smoke-seconds=0.25"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 20,
+        "log": "headless-smoke.log",
+        "timed_out": false,
+        "exit_code": 0,
+        "duration_seconds": 0.466,
+        "diagnostic_errors": [],
+        "scene_environment": {
+          "active_rendering_driver": "opengl3",
+          "active_rendering_method": "gl_compatibility",
+          "adapter_api_version": "",
+          "adapter_name": "",
+          "adapter_vendor": "",
+          "configured_renderer": "gl_compatibility",
+          "display_server": "headless",
+          "engine": "4.7.2-stable (official)",
+          "os": "Linux",
+          "smoke_seconds": 0.25
+        }
+      },
+      {
+        "name": "control-intentional-failure",
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/tools/bootstrap/check.py",
+          "--godot",
+          "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+          "--probe",
+          "intentional-failure",
+          "--output",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-intentional-failure"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 180,
+        "log": "control-intentional-failure.log",
+        "timed_out": false,
+        "exit_code": 1,
+        "duration_seconds": 8.862,
+        "diagnostic_errors": []
+      },
+      {
+        "name": "control-zero-tests",
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/tools/bootstrap/check.py",
+          "--godot",
+          "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+          "--probe",
+          "zero-tests",
+          "--output",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-zero-tests"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 180,
+        "log": "control-zero-tests.log",
+        "timed_out": false,
+        "exit_code": 1,
+        "duration_seconds": 8.909,
+        "diagnostic_errors": []
+      },
+      {
+        "name": "control-timeout",
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/tools/bootstrap/check.py",
+          "--godot",
+          "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+          "--probe",
+          "timeout",
+          "--output",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-timeout"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 180,
+        "log": "control-timeout.log",
+        "timed_out": false,
+        "exit_code": 1,
+        "duration_seconds": 10.834,
+        "diagnostic_errors": []
+      },
+      {
+        "name": "control-missing-engine",
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/tools/bootstrap/check.py",
+          "--godot",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/nonexistent-godot",
+          "--probe",
+          "preflight",
+          "--output",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-missing-engine"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 180,
+        "log": "control-missing-engine.log",
+        "timed_out": false,
+        "exit_code": 1,
+        "duration_seconds": 0.115,
+        "diagnostic_errors": []
+      },
+      {
+        "name": "control-wrong-engine",
+        "argv": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/tools/bootstrap/check.py",
+          "--godot",
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+          "--probe",
+          "preflight",
+          "--output",
+          "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-wrong-engine"
+        ],
+        "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/project",
+        "timeout_seconds": 180,
+        "log": "control-wrong-engine.log",
+        "timed_out": false,
+        "exit_code": 1,
+        "duration_seconds": 0.114,
+        "diagnostic_errors": []
+      }
+    ],
+    "acceptance": {
+      "F00-AC01": "PASS",
+      "F00-AC03": "PASS",
+      "F00-AC02": "PASS",
+      "F00-AC04": "NOT_RUN"
+    },
+    "mode": "headless-suite",
+    "engine": {
+      "executable": "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+      "version": "4.7.2.stable.official.ed1daf0bf"
+    },
+    "gut": {
+      "version": "9.7.1",
+      "commit": "aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605",
+      "sha256": "14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086",
+      "verified_files": 259
+    },
+    "clean_import_precondition": "isolated source copy; no .godot directory",
+    "negative_controls": [
+      {
+        "control": "intentional-failure",
+        "detector_verdict": "PASS",
+        "probe_exit": 1,
+        "failure_kind": "test_failure",
+        "evidence": "control-intentional-failure/result.json"
+      },
+      {
+        "control": "zero-tests",
+        "detector_verdict": "PASS",
+        "probe_exit": 1,
+        "failure_kind": "zero_tests",
+        "evidence": "control-zero-tests/result.json"
+      },
+      {
+        "control": "timeout",
+        "detector_verdict": "PASS",
+        "probe_exit": 1,
+        "failure_kind": "timeout",
+        "evidence": "control-timeout/result.json"
+      },
+      {
+        "control": "missing-engine",
+        "detector_verdict": "PASS",
+        "probe_exit": 1,
+        "failure_kind": "missing_engine",
+        "evidence": "control-missing-engine/result.json"
+      },
+      {
+        "control": "wrong-engine",
+        "detector_verdict": "PASS",
+        "probe_exit": 1,
+        "failure_kind": "wrong_version",
+        "evidence": "control-wrong-engine/result.json"
+      }
+    ],
+    "automation_verdict": "PASS",
+    "feature_verdict": "BLOCKED",
+    "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+    "exit_code": 0
+  },
+  "normal_junit": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites name=\"GutTests\" failures=\"0\" tests=\"2\" >\n  <testsuite name=\"tests/unit/F00/test_bootstrap.gd\" tests=\"2\" failures=\"0\" skipped=\"0\" time=\"0.004425\" >\n      <testcase name=\"test_main_scene_loads_bootstrap_title\" assertions=\"5\" status=\"pass\" classname=\"tests/unit/F00/test_bootstrap.gd\" time=\"0.004184\" >\n      </testcase>\n      <testcase name=\"test_compatibility_renderer_is_selected\" assertions=\"2\" status=\"pass\" classname=\"tests/unit/F00/test_bootstrap.gd\" time=\"0.000241\" >\n      </testcase>\n  </testsuite>\n</testsuites>",
+  "headless_smoke_log": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\nF00_ENVIRONMENT {\"active_rendering_driver\":\"opengl3\",\"active_rendering_method\":\"gl_compatibility\",\"adapter_api_version\":\"\",\"adapter_name\":\"\",\"adapter_vendor\":\"\",\"configured_renderer\":\"gl_compatibility\",\"display_server\":\"headless\",\"engine\":\"4.7.2-stable (official)\",\"os\":\"Linux\",\"smoke_seconds\":0.25}\nF00_SMOKE_READY\nF00_SMOKE_COMPLETE elapsed_seconds=0.228\n",
+  "controls": {
+    "intentional-failure": {
+      "schema_version": 1,
+      "started_utc": "2026-12-12T19:19:47.306140+00:00",
+      "head_sha": "e15ed4d833d67db1ddac3713ed76b16db69bf1ef",
+      "dirty": false,
+      "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+      "commands": [
+        {
+          "name": "engine-version",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--version"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa",
+          "timeout_seconds": 10,
+          "log": "engine-version.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 0.032,
+          "diagnostic_errors": []
+        },
+        {
+          "name": "clean-import",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--headless",
+            "--editor",
+            "--path",
+            "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-intentional-failure/project",
+            "--import"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-intentional-failure/project",
+          "timeout_seconds": 120,
+          "log": "clean-import.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 7.041,
+          "diagnostic_errors": []
+        },
+        {
+          "name": "intentional-failure",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--headless",
+            "--path",
+            "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-intentional-failure/project",
+            "-s",
+            "addons/gut/gut_cmdln.gd",
+            "-gconfig=",
+            "-gtest=res://tests/runner/negative/test_expected_failure.gd",
+            "-gexit",
+            "-gdisable_colors",
+            "-gjunit_xml_file=/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-intentional-failure/intentional-failure.xml"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-intentional-failure/project",
+          "timeout_seconds": 60,
+          "log": "intentional-failure.log",
+          "timed_out": false,
+          "exit_code": 1,
+          "duration_seconds": 1.644,
+          "diagnostic_errors": [],
+          "junit": {
+            "file": "intentional-failure.xml",
+            "declared_tests": 1,
+            "testcases": [
+              [
+                "tests/runner/negative/test_expected_failure.gd",
+                "test_intentional_failure_returns_nonzero"
+              ]
+            ],
+            "statuses": [
+              "fail"
+            ]
+          }
+        }
+      ],
+      "acceptance": {
+        "F00-AC01": "PASS",
+        "F00-AC04": "NOT_RUN"
+      },
+      "mode": "intentional-failure",
+      "engine": {
+        "executable": "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+        "version": "4.7.2.stable.official.ed1daf0bf"
+      },
+      "gut": {
+        "version": "9.7.1",
+        "commit": "aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605",
+        "sha256": "14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086",
+        "verified_files": 259
+      },
+      "clean_import_precondition": "isolated source copy; no .godot directory",
+      "automation_verdict": "FAIL",
+      "failure_kind": "test_failure",
+      "failure_message": "Expected intentional assertion failed; raw probe is nonzero",
+      "feature_verdict": "BLOCKED",
+      "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+      "exit_code": 1
+    },
+    "zero-tests": {
+      "schema_version": 1,
+      "started_utc": "2026-12-12T19:19:56.178424+00:00",
+      "head_sha": "e15ed4d833d67db1ddac3713ed76b16db69bf1ef",
+      "dirty": false,
+      "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+      "commands": [
+        {
+          "name": "engine-version",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--version"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa",
+          "timeout_seconds": 10,
+          "log": "engine-version.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 0.032,
+          "diagnostic_errors": []
+        },
+        {
+          "name": "clean-import",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--headless",
+            "--editor",
+            "--path",
+            "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-zero-tests/project",
+            "--import"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-zero-tests/project",
+          "timeout_seconds": 120,
+          "log": "clean-import.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 7.004,
+          "diagnostic_errors": []
+        },
+        {
+          "name": "zero-tests",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--headless",
+            "--path",
+            "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-zero-tests/project",
+            "-s",
+            "addons/gut/gut_cmdln.gd",
+            "-gconfig=",
+            "-gtest=res://tests/runner/zero/no_tests.gd",
+            "-gexit",
+            "-gdisable_colors",
+            "-gjunit_xml_file=/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-zero-tests/zero-tests.xml"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-zero-tests/project",
+          "timeout_seconds": 60,
+          "log": "zero-tests.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 1.691,
+          "diagnostic_errors": [],
+          "junit": {
+            "file": "zero-tests.xml",
+            "declared_tests": 0,
+            "testcases": [],
+            "statuses": []
+          }
+        }
+      ],
+      "acceptance": {
+        "F00-AC01": "PASS",
+        "F00-AC04": "NOT_RUN"
+      },
+      "mode": "zero-tests",
+      "engine": {
+        "executable": "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+        "version": "4.7.2.stable.official.ed1daf0bf"
+      },
+      "gut": {
+        "version": "9.7.1",
+        "commit": "aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605",
+        "sha256": "14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086",
+        "verified_files": 259
+      },
+      "clean_import_precondition": "isolated source copy; no .godot directory",
+      "automation_verdict": "FAIL",
+      "failure_kind": "zero_tests",
+      "failure_message": "GUT discovered zero tests",
+      "feature_verdict": "BLOCKED",
+      "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+      "exit_code": 1
+    },
+    "timeout": {
+      "schema_version": 1,
+      "started_utc": "2026-12-12T19:20:05.098901+00:00",
+      "head_sha": "e15ed4d833d67db1ddac3713ed76b16db69bf1ef",
+      "dirty": false,
+      "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+      "commands": [
+        {
+          "name": "engine-version",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--version"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa",
+          "timeout_seconds": 10,
+          "log": "engine-version.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 0.115,
+          "diagnostic_errors": []
+        },
+        {
+          "name": "clean-import",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--headless",
+            "--editor",
+            "--path",
+            "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-timeout/project",
+            "--import"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-timeout/project",
+          "timeout_seconds": 120,
+          "log": "clean-import.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 7.503,
+          "diagnostic_errors": []
+        },
+        {
+          "name": "timeout-fixture",
+          "argv": [
+            "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+            "--headless",
+            "--path",
+            "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-timeout/project",
+            "-s",
+            "tests/runner/timeout/hang.gd"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/control-timeout/project",
+          "timeout_seconds": 3,
+          "log": "timeout-fixture.log",
+          "timed_out": true,
+          "exit_code": -9,
+          "duration_seconds": 3.004,
+          "diagnostic_errors": []
+        }
+      ],
+      "acceptance": {
+        "F00-AC01": "PASS",
+        "F00-AC04": "NOT_RUN"
+      },
+      "mode": "timeout",
+      "engine": {
+        "executable": "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+        "version": "4.7.2.stable.official.ed1daf0bf"
+      },
+      "gut": {
+        "version": "9.7.1",
+        "commit": "aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605",
+        "sha256": "14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086",
+        "verified_files": 259
+      },
+      "clean_import_precondition": "isolated source copy; no .godot directory",
+      "automation_verdict": "FAIL",
+      "failure_kind": "timeout",
+      "failure_message": "Armed timeout fixture was killed and reaped",
+      "feature_verdict": "BLOCKED",
+      "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+      "exit_code": 1
+    },
+    "missing-engine": {
+      "schema_version": 1,
+      "started_utc": "2026-12-12T19:20:15.914000+00:00",
+      "head_sha": "e15ed4d833d67db1ddac3713ed76b16db69bf1ef",
+      "dirty": false,
+      "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+      "commands": [],
+      "acceptance": {
+        "F00-AC04": "NOT_RUN"
+      },
+      "mode": "preflight",
+      "automation_verdict": "FAIL",
+      "failure_kind": "missing_engine",
+      "failure_message": "Explicit Godot executable unavailable: /workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa/artifacts/bootstrap/20261212T191936Z-f9edb573/nonexistent-godot",
+      "feature_verdict": "BLOCKED",
+      "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+      "exit_code": 1
+    },
+    "wrong-engine": {
+      "schema_version": 1,
+      "started_utc": "2026-12-12T19:20:16.043252+00:00",
+      "head_sha": "e15ed4d833d67db1ddac3713ed76b16db69bf1ef",
+      "dirty": false,
+      "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+      "commands": [
+        {
+          "name": "engine-version",
+          "argv": [
+            "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+            "--version"
+          ],
+          "cwd": "/workspace/scratch/2f7b36e5abe3/void-rebirth-f00-qa",
+          "timeout_seconds": 10,
+          "log": "engine-version.log",
+          "timed_out": false,
+          "exit_code": 0,
+          "duration_seconds": 0.004,
+          "diagnostic_errors": []
+        }
+      ],
+      "acceptance": {
+        "F00-AC04": "NOT_RUN"
+      },
+      "mode": "preflight",
+      "engine": {
+        "executable": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+        "version": "Python 3.12.16"
+      },
+      "automation_verdict": "FAIL",
+      "failure_kind": "wrong_version",
+      "failure_message": "Expected 4.7.2.stable.official.ed1daf0bf; received 'Python 3.12.16'",
+      "feature_verdict": "BLOCKED",
+      "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+      "exit_code": 1
+    }
+  },
+  "github_ci": {
+    "run_id": 49015311143,
+    "job_id": 150763921261,
+    "head_sha": "e15ed4d833d67db1ddac3713ed76b16db69bf1ef",
+    "conclusion": "success",
+    "artifact_id": 16634656219,
+    "artifact_sha256": "2e89da58ce8f6da9182ab51a8ba410d4a0de8dae2ec57ab590bff98dd7024c18"
+  }
+}

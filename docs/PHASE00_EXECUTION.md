@@ -6,6 +6,8 @@ Owner approval: **2026-12-13, answers 1A / 2A / 3A**, recorded in [DECISIONS](DE
 
 F00 covers the minimal project, startup scene, reproducible runner, dependency pins and CI. F01 scope is authorized, with its implementation still gated by verified F00. The [core plan](contracts/F01-core-v0.md) is documentation preparation. F02–F16 remain DRAFT.
 
+The [F00 verification record](verification/F00-bootstrap.md) contains actual independent and CI evidence, with exact tested SHA and outstanding target-Windows acceptance. The instructions below remain the reproducible execution contract.
+
 | Assignment | Writer / exact owned surface | Result and verifier |
 |---|---|---|
 | F00-T01/T02/T04/T05 integration | Root Orchestrator: approval/current-status docs, README, `.gitignore`, `.gitattributes`, `tools/bootstrap/`, `.github/workflows/bootstrap.yml` | Independent QA verifies the combined candidate, not only a developer report. |
