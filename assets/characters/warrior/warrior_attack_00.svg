@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="32" height="64" viewBox="0 0 32 64">
+<polyline points="15,21 15,41" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="15,25 8,30 6,36" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="15,25 21,22 24,15" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="15,41 9,52 6,62" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="15,41 21,52 25,62" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="14" cy="15" r="6" fill="none" stroke="#e8e4dc" stroke-width="3"/>
+<polygon points="17,21 25,22 24,28 18,28" fill="#d9a441" stroke="#d9a441" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="24" y1="15" x2="17" y2="4" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/>
+<line x1="20.24" y1="10.52" x2="25.24" y2="15.52" stroke="#d9a441" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M6 9 Q12 2 24 4" fill="none" stroke="#ff5a4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
