@@ -2,7 +2,9 @@
 
 Review date: **2026-12-13, Asia/Bangkok**. Repository: [rua-den/void-rebirth](https://github.com/rua-den/void-rebirth). Requested branch: **main**. Review baseline: **fe81408d8295e2ef883b135420c683927fa7d307**.
 
-**Verdict: NOT READY / NOT OWNER-AUTHORIZED TO BEGIN PHASE 00.** The game direction and architectural boundaries are worth pursuing. Close the applicable F00/F01 gates; completing the entire gameplay design is not a prerequisite for bootstrap. This review updates documentation only. All F00–F16 remain **DRAFT**, and all decisions lacking owner approval remain unapproved.
+**Post-review owner action — 2026-12-13:** the owner subsequently selected 1A / 2A / 3A, authorizing Phase 00, Godot 4.7.2 Standard + typed GDScript + Compatibility + GUT 9.7.1, and independent Warrior/Mage progression ownership for this base. The original assessment below remains historical evidence. See the dated [owner record](DECISIONS.md#owner-approval--2026-12-13), [current gates](ROADMAP.md#phase-00-entry-and-exit) and [execution handoff](PHASE00_EXECUTION.md). F00 implementation is now authorized and prepared on a feature branch; target-Windows acceptance and subsequent F01 implementation remain outstanding. This approval closes the missing owner/tooling-selection part of IR-01, not its execution-evidence requirements or the other gameplay findings. Future class switching and monetization remain deferred.
+
+**Historical review verdict: NOT READY / NOT OWNER-AUTHORIZED TO BEGIN PHASE 00.** At the review baseline, the game direction and architectural boundaries were worth pursuing, but the applicable F00/F01 gates were open. Completing the entire gameplay design was not a prerequisite for bootstrap. The review itself updated documentation only. All F00–F16 were **DRAFT**, and decisions lacking owner approval remained unapproved.
 
 Language revision: this is the complete English translation of the review published in commit b476006dd6ba70d8286da929dc33df13d314c163. Finding IDs, severities, evidence, recommendations, approval boundaries and the verdict are unchanged.
 

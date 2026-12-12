@@ -1,0 +1,42 @@
+name: Phase 00 bootstrap
+
+on:
+  push:
+    branches: [main, feature/phase00-foundation]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bootstrap-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  headless:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12.16'
+      - name: Install checksum-pinned Godot and GUT
+        run: python tools/bootstrap/setup.py --engine
+      - name: Clean import, GUT controls and headless scene smoke
+        run: python tools/bootstrap/check.py
+      - name: Preserve actual command logs and results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: bootstrap-${{ github.sha }}
+          path: |
+            artifacts/bootstrap/**/*.log
+            artifacts/bootstrap/**/*.xml
+            artifacts/bootstrap/**/result.json
+          if-no-files-found: warn
+          retention-days: 14

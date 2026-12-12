@@ -1,6 +1,6 @@
 # F00 — Project bootstrap, test runner and CI
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: REVIEW — owner authorized Phase 00 on 2026-12-13. Bootstrap implementation is prepared; required target-Windows rendered evidence remains outstanding. This is not VERIFIED or INTEGRATED. See [owner record](../DECISIONS.md#owner-approval--2026-12-13) and [execution handoff](../PHASE00_EXECUTION.md).
 
 ## Goal and non-goals
 Goal: Pin a compatible engine and renderer, minimal project, reproducible headless import/test and scene smoke.
@@ -9,11 +9,11 @@ Non-goals: No gameplay, asset pipeline or engine framework.
 
 ## Dependencies and decisions
 - Direct dependencies: none.
-- Decision gates / open questions: D11 (engine and tooling slice). See [decision register](../DECISIONS.md). Resolve relevant slices before READY; fixture values are not final balance.
+- Decision gate: D11 engine/tooling slice APPROVED — Godot 4.7.2 Standard, typed GDScript, Compatibility and GUT 9.7.1. [Execution details](../PHASE00_EXECUTION.md) record commands, ownership, deadlines and CI. Fixture values are not final balance.
 
 ## Interfaces and ownership
 - Contracts: Engine version, renderer, executable discovery and test exit contract.
-- Proposed owned paths: project.godot; tools/bootstrap/; .github/workflows/; tests/runner/
+- Assigned owned paths: project.godot; tools/bootstrap/; .github/workflows/bootstrap.yml; tests/runner/; tests/scenarios/F00/; tests/unit/F00/. Root also owns README, repository ignore/attribute policy and the affected approval/status documentation for this increment.
 - Feature-local tests: tests/unit/F00/, tests/integration/F00/, tests/scenarios/F00/ as applicable.
 - Shared contracts, composition, engine config and CI changes require serialized approval; no agent may edit another feature's owned paths without Orchestrator coordination.
 
@@ -27,7 +27,7 @@ Non-goals: No gameplay, asset pipeline or engine framework.
 T01 precedes implementation; T02 precedes T04/T05; T03 verifies their combined head. A single simple runner is sufficient; this split does not require another framework.
 
 ## Acceptance criteria
-The following are proposed acceptance checks, not executed results. The exact version, renderer, runner, supported shell, commands and timeout are blocked on the D11 tooling slice and explicit F00 approval.
+These are required acceptance checks, not automatic PASS claims. The D11 tooling pins and F00 scope are approved; [execution handoff](../PHASE00_EXECUTION.md) gives the exact commands and deadlines. Each candidate still needs evidence from actual execution at its identified SHA.
 
 | ID | Check | Required observation |
 |---|---|---|
@@ -38,7 +38,7 @@ The following are proposed acceptance checks, not executed results. The exact ve
 
 Do not report a feature-wide PASS while a required check is NOT_RUN or BLOCKED. No frame-rate or gameplay claim follows from these bootstrap checks.
 
-## Test plan (not executed)
+## Test plan and evidence contract
 Runner pass/fail exit; zero-test discovery; wrong/missing engine; runner timeout; clean-cache import; headless startup/exit; rendered Windows startup/exit. A deliberate negative fixture must not make ordinary CI permanently red or be excluded in a way that hides discovery failures.
 
 Include relevant unit tests, boundary integration tests, and rerun affected dependency regression cases; document applicability and the actual command once F00 establishes runner. Capture base/head SHA, seed/fixture, exact command, exit status and observed result. No PASS without execution.

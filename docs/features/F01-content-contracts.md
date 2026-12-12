@@ -1,6 +1,6 @@
 # F01 — Content IDs and domain contracts
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: BLOCKED — Phase 00 scope and D07 independent-character ownership are owner-approved (2026-12-13); implementation waits for verified F00, including target-Windows rendered smoke. The [core contract plan](../contracts/F01-core-v0.md) is prepared. No executable F01 contracts or verified tests exist yet.
 
 ## Goal and non-goals
 Goal: Define the minimum first-combat content/runtime/command contracts, and a controlled process for later contract slices before their consumers.
@@ -9,7 +9,7 @@ Non-goals: No concrete combat algorithm, complete future economy/save schema, fi
 
 ## Dependencies and decisions
 - Direct dependencies: [F00](F00-bootstrap.md).
-- Decision gates / open questions: D11 (first-combat contract/units/order slice) and the minimum D07 profile/class identity and ownership/data slice. This early D07 gate does not require a complete save DTO or serialization policy. D15 is required only where a current fixture/interface depends on a particular gameplay rule; defer other combat decisions to their consumers rather than inventing an outcome. Later run/reward/save slices require their applicable owner decisions before dependent work. See [decision register](../DECISIONS.md). Fixture values are not final balance.
+- Decision gates: D07 identity/ownership slice APPROVED for independent Warrior/Mage characters; durable-save policies remain pending. D11 technical core conventions are concretized in the [core plan](../contracts/F01-core-v0.md) within the authorized scope and must be versioned with their implementation. D15 is required only where a current interface depends on gameplay; the initial validation/copy/order fixture does not resolve combat. Later run/reward/save slices require their applicable owner decisions. See [decision register](../DECISIONS.md). Fixture values are not final balance.
 
 ## Interfaces and ownership
 - Contracts: First-combat IDs, authored Resource adapters, distinct runtime actors, stat inputs/results, intents, snapshots, step/order, fixture RNG and numeric units. Later slices follow [architecture](../ARCHITECTURE.md#contract-slices-proposed-freeze-before-their-consumers).

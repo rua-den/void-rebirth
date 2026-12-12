@@ -1,6 +1,6 @@
 # Feature breakdown V2 — review required
 
-Status: DRAFT. This is not an approved implementation backlog. The 17 original feature IDs are preserved; detailed scope, ownership, tasks, acceptance criteria, test plans and open questions are in [features/INDEX.md](features/INDEX.md).
+Status: Phase 00 (F00 and the initial F01 slice) is owner-authorized; later features remain DRAFT. The 17 original feature IDs are preserved; current status, detailed scope, ownership, tasks, acceptance criteria, test plans and open questions are in [features/INDEX.md](features/INDEX.md). See the [Phase 00 assignments](PHASE00_EXECUTION.md) for the active narrow write boundaries.
 
 | ID | Feature | Direct dependencies |
 |---|---|---|

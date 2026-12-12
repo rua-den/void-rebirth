@@ -1,6 +1,8 @@
 # Architecture proposal V2
 
-Status: REVIEW DRAFT. Godot 4 / typed GDScript. Pin exact engine version, renderer and test runner via D11 before bootstrap. This describes proposed boundaries, not implemented APIs.
+Status: proposed gameplay boundaries with approved Phase 00 foundation scope. D11 tooling is pinned to Godot 4.7.2 Standard, typed GDScript, Compatibility and GUT 9.7.1. The [owner record](DECISIONS.md#owner-approval--2026-12-13) approves independent-character ownership; the [F01 core plan](contracts/F01-core-v0.md) prepares the initial data boundaries. Proposed gameplay APIs are not implemented by bootstrap.
+
+Keep `CharacterId` separate from authored `ClassId`. Warrior and Mage have independent progression ownership in this base; class/content definitions may be shared read-only. Same-character class switching is a recorded future preference, not a Phase 00 operation or reason to build a migration framework.
 
 ## Dependency direction and responsibilities
 

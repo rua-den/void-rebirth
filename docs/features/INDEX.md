@@ -1,11 +1,11 @@
 # Feature index
 
-Status: ALL DRAFT. No implementation authorized. See [design](../GAME_DESIGN.md), [decisions](../DECISIONS.md), [architecture](../ARCHITECTURE.md) and [roadmap](../ROADMAP.md). IDs F00–F16 are retained from the original inventory.
+Status: Phase 00 OWNER-AUTHORIZED on 2026-12-13. F00 is in REVIEW; F01 scope is approved but implementation is BLOCKED on verified F00. F02–F16 remain DRAFT. See [design](../GAME_DESIGN.md), [owner decisions](../DECISIONS.md#owner-approval--2026-12-13), [architecture](../ARCHITECTURE.md) and [roadmap](../ROADMAP.md). IDs F00–F16 are retained from the original inventory.
 
 | ID | Feature | Direct dependencies | Status |
 |---|---|---|---|
-| F00 | [Project bootstrap, test runner and CI](F00-bootstrap.md) | — | DRAFT |
-| F01 | [Content IDs and domain contracts](F01-content-contracts.md) | F00 | DRAFT |
+| F00 | [Project bootstrap, test runner and CI](F00-bootstrap.md) | — | REVIEW; target-Windows acceptance pending |
+| F01 | [Content IDs and domain contracts](F01-content-contracts.md) | F00 | BLOCKED on verified F00; scope approved |
 | F02 | [HP, stats, damage and death](F02-combat-health.md) | F01 | DRAFT |
 | F03 | [Targeting, movement and attack timing](F03-targeting-movement.md) | F02 | DRAFT |
 | F04 | [Arena and enemy spawn](F04-arena-spawn.md) | F02, F03 | DRAFT |
@@ -22,6 +22,6 @@ Status: ALL DRAFT. No implementation authorized. See [design](../GAME_DESIGN.md)
 | F15 | [Vertical slice integration](F15-vertical-slice.md) | F00, F01, F02, F03, F04, F05, F06, F07, F08, F09, F10, F11, F12, F13, F14 | DRAFT |
 | F16 | [Balance and performance](F16-balance-performance.md) | F15 | DRAFT |
 
-Each spec is a reviewable proposal. Dependencies are execution gates, not proof that an API exists. Owner approval and relevant decision/contract freeze are additional requirements. Proposed path ownership is not permission to create files. Shared files require Orchestrator serialization. Feature-owned test paths are tests/unit/<ID>/ and tests/integration/<ID>/ and tests/scenarios/<ID>/ when applicable. DRAFT -> READY -> IN_PROGRESS -> REVIEW -> VERIFIED -> INTEGRATED; BLOCKED is explicit. READY requires owner approval, dependencies and relevant decisions; VERIFIED requires independent evidence. No state is currently beyond DRAFT.
+Dependencies are execution gates, not proof that an API exists. Owner approval and relevant decision/contract freeze are additional requirements. Proposed path ownership alone is not permission to create files; Phase 00 assignments are now recorded in [execution handoff](../PHASE00_EXECUTION.md). Shared files require Orchestrator serialization. Feature-owned test paths are tests/unit/<ID>/ and tests/integration/<ID>/ and tests/scenarios/<ID>/ when applicable. DRAFT -> READY -> IN_PROGRESS -> REVIEW -> VERIFIED -> INTEGRATED; BLOCKED is explicit. READY requires owner approval, dependencies and relevant decisions; VERIFIED requires independent evidence. Authorization and implementation do not imply verification.
 
-See the [independent review](../INDEPENDENT_REVIEW.md) for the exact reviewed baseline and the [Phase 00 gates](../ROADMAP.md#phase-00-entry-and-exit). F06 has an additional verification prerequisite: the verified F05 comparison fixture. The implementation DAG remains unchanged. Contract and shared-composition work is serialized even when feature-local work proceeds in parallel. New decision candidates D14–D16 and expanded acceptance matrices remain unapproved; no feature status is promoted by this update.
+See the [independent review](../INDEPENDENT_REVIEW.md) for the historical baseline and the [Phase 00 gates](../ROADMAP.md#phase-00-entry-and-exit) for current authorization. F06 has an additional verification prerequisite: the verified F05 comparison fixture. The implementation DAG remains unchanged. Contract and shared-composition work is serialized even when feature-local work proceeds in parallel. D14–D16 remain unresolved; the Phase 00 approval does not promote their gameplay consumers.

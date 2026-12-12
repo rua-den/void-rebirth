@@ -1,8 +1,8 @@
 # Independent review and multi-agent handoff V2
 
-Status: review draft, documentation-only. Do not initialize engine, implement gameplay, create task branches for implementation or promote feature status without explicit owner approval.
+Status: canonical workflow with Phase 00 owner approval recorded on 2026-12-13. The earlier review was documentation-only. [DECISIONS](DECISIONS.md#owner-approval--2026-12-13) and [execution handoff](PHASE00_EXECUTION.md) now authorize the F00 bootstrap and gated initial F01 slice on a feature branch. Later gameplay and unresolved mechanics remain unapproved; do not treat scope authorization as verification or merge approval.
 
-For a full design review, read [GAME_DESIGN](GAME_DESIGN.md), [ARCHITECTURE](ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [FEATURE_BREAKDOWN](FEATURE_BREAKDOWN.md), [ROADMAP](ROADMAP.md), the historical [REVIEW_REPORT](REVIEW_REPORT.md), [INDEPENDENT_REVIEW](INDEPENDENT_REVIEW.md) and every specification in the [feature index](features/INDEX.md). For a narrow task, read its applicable sources and dependencies. Review contradictions, edge cases, scope, testability, and proposed assumptions. All 17 feature specs remain drafts. Review can amend them; never silently invent mechanics.
+For a full design review, read [GAME_DESIGN](GAME_DESIGN.md), [ARCHITECTURE](ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [FEATURE_BREAKDOWN](FEATURE_BREAKDOWN.md), [ROADMAP](ROADMAP.md), the historical [REVIEW_REPORT](REVIEW_REPORT.md), [INDEPENDENT_REVIEW](INDEPENDENT_REVIEW.md) and every specification in the [feature index](features/INDEX.md). For a narrow task, read its applicable sources and dependencies. Review contradictions, edge cases, scope, testability, and proposed assumptions. Current feature states are authoritative in the index; a review alone cannot approve mechanics.
 
 ## Canonical workflow (Codex and Claude Code)
 

@@ -1,0 +1,82 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/F00/bootstrap_smoke.gd" id="1_smoke"]
+
+[node name="BootstrapSmoke" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_smoke")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.035, 0.045, 0.065, 1)
+
+[node name="Content" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 48
+
+[node name="Stack" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Phase" type="Label" parent="Content/Stack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.68, 0.3, 1)
+theme_override_font_sizes/font_size = 16
+text = "PHASE 00 / FOUNDATION"
+
+[node name="Title" type="Label" parent="Content/Stack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 44
+text = "VOID REBIRTH"
+
+[node name="Subtitle" type="Label" parent="Content/Stack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.8, 0.9, 1)
+theme_override_font_sizes/font_size = 20
+text = "Bootstrap smoke — engine startup only"
+
+[node name="Divider" type="ColorRect" parent="Content/Stack"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.71, 0.24, 0.3, 1)
+
+[node name="Status" type="Label" parent="Content/Stack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "Scene loaded. This window closes automatically."
+
+[node name="Details" type="Label" parent="Content/Stack"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.8, 0.9, 1)
+theme_override_font_sizes/font_size = 15
+text = "Reading startup environment..."
+autowrap_mode = 2
+
+[node name="Footer" type="Label" parent="Content/Stack"]
+layout_mode = 2
+size_flags_vertical = 10
+theme_override_colors/font_color = Color(0.61, 0.67, 0.77, 1)
+theme_override_font_sizes/font_size = 14
+text = "Bootstrap fixture. No gameplay or performance claim."

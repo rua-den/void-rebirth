@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "godot": {
+    "version": "4.7.2",
+    "distribution": "Standard",
+    "version_output": "4.7.2.stable.official.ed1daf0bf",
+    "renderer": "gl_compatibility",
+    "platforms": {
+      "Linux": {
+        "archive": "Godot_v4.7.2-stable_linux.x86_64.zip",
+        "sha256": "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4",
+        "executable": "Godot_v4.7.2-stable_linux.x86_64"
+      },
+      "Windows": {
+        "archive": "Godot_v4.7.2-stable_win64.exe.zip",
+        "sha256": "731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953",
+        "executable": "Godot_v4.7.2-stable_win64_console.exe"
+      }
+    },
+    "release_url": "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/"
+  },
+  "gut": {
+    "version": "9.7.1",
+    "tag": "v9.7.1",
+    "commit": "aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605",
+    "url": "https://github.com/bitwes/Gut/archive/refs/tags/v9.7.1.zip",
+    "archive": "gut-v9.7.1.zip",
+    "sha256": "14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086",
+    "file_count": 259
+  },
+  "python": "3.12",
+  "timeouts_seconds": {
+    "version": 10,
+    "import": 120,
+    "tests": 60,
+    "smoke": 20,
+    "timeout_control": 3
+  },
+  "ci_timeout_minutes": 10
+}

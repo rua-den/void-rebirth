@@ -1,0 +1,275 @@
+"""Run bounded F00 checks with fresh evidence; GUT is the only Godot test runner."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import uuid
+import xml.etree.ElementTree as ET
+
+from dependencies import LOCK, ROOT, discover_engine, verify_gut
+
+NORMAL_SCRIPT = "tests/unit/F00/test_bootstrap.gd"
+EXPECTED_TESTS = {
+    (NORMAL_SCRIPT, "test_main_scene_loads_bootstrap_title"),
+    (NORMAL_SCRIPT, "test_compatibility_renderer_is_selected"),
+}
+FAILURE_SCRIPT = "tests/runner/negative/test_expected_failure.gd"
+FAILURE_TEST = (FAILURE_SCRIPT, "test_intentional_failure_returns_nonzero")
+ERROR_LINES = re.compile(r"^(?:SCRIPT ERROR:|ERROR:|Parse Error:)", re.MULTILINE)
+ANSI_CODES = re.compile(r"\x1b\[[0-9;]*m")
+
+
+class CheckFailure(Exception):
+    def __init__(self, kind: str, message: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+def git(*arguments: str) -> str:
+    return subprocess.check_output(["git", "-C", str(ROOT), *arguments], text=True).strip()
+
+
+class Run:
+    def __init__(self, output: Path):
+        self.output = output.resolve()
+        self.output.mkdir(parents=True, exist_ok=False)
+        self.project = self.output / "project"
+        self.env = os.environ.copy()
+        for name in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"):
+            folder = self.output / "userdata" / name.lower()
+            folder.mkdir(parents=True)
+            self.env[name] = str(folder)
+        self.report = {
+            "schema_version": 1,
+            "started_utc": datetime.now(timezone.utc).isoformat(),
+            "head_sha": git("rev-parse", "HEAD"),
+            "dirty": bool(git("status", "--porcelain")),
+            "platform": platform.platform(),
+            "machine": platform.machine(),
+            "python": sys.version,
+            "commands": [],
+            "acceptance": {},
+        }
+        self.engine = ""
+
+    def command(self, label: str, argv: list[str], timeout: float) -> dict:
+        started = time.monotonic()
+        log_path = self.output / f"{label}.log"
+        record = {"name": label, "argv": argv, "cwd": str(self.project if self.project.exists() else ROOT),
+                  "timeout_seconds": timeout, "log": log_path.name, "timed_out": False}
+        with log_path.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(argv, cwd=record["cwd"], env=self.env, stdout=log,
+                                       stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
+            try:
+                process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                record["timed_out"] = True
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                                   stdout=log, stderr=subprocess.STDOUT, check=False, timeout=10)
+                else:
+                    os.killpg(process.pid, signal.SIGKILL)
+                process.wait(timeout=10)
+        record.update(exit_code=process.returncode, duration_seconds=round(time.monotonic() - started, 3))
+        log_text = ANSI_CODES.sub("", log_path.read_text(encoding="utf-8", errors="replace"))
+        record["diagnostic_errors"] = ERROR_LINES.findall(log_text)
+        self.report["commands"].append(record)
+        return record
+
+    def text(self, record: dict) -> str:
+        return (self.output / record["log"]).read_text(encoding="utf-8", errors="replace")
+
+    def require_success(self, record: dict) -> None:
+        if record["timed_out"]:
+            raise CheckFailure("timeout", f"{record['name']} exceeded its deadline")
+        if record["exit_code"] != 0 or record["diagnostic_errors"]:
+            raise CheckFailure("command_failed", f"{record['name']} failed; inspect {record['log']}")
+
+    def preflight(self, selected: str | None) -> None:
+        try:
+            self.engine = discover_engine(selected)
+        except (OSError, ValueError) as error:
+            raise CheckFailure("missing_engine", str(error)) from error
+        version = self.command("engine-version", [self.engine, "--version"], LOCK["timeouts_seconds"]["version"])
+        self.require_success(version)
+        observed = self.text(version).strip()
+        self.report["engine"] = {"executable": self.engine, "version": observed}
+        if observed != LOCK["godot"]["version_output"]:
+            raise CheckFailure("wrong_version", f"Expected {LOCK['godot']['version_output']}; received {observed!r}")
+        try:
+            self.report["gut"] = verify_gut()
+        except (OSError, ValueError) as error:
+            raise CheckFailure("dependency_mismatch", str(error)) from error
+
+    def clean_import(self) -> None:
+        # Never delete the developer's cache or share their user:// save path.
+        shutil.copytree(ROOT, self.project, ignore=shutil.ignore_patterns(
+            ".git", ".godot", ".tools", "artifacts", "__pycache__", "*.pyc"))
+        if (self.project / ".godot").exists():
+            raise CheckFailure("dirty_import", "Isolated project unexpectedly contains a generated cache")
+        self.report["clean_import_precondition"] = "isolated source copy; no .godot directory"
+        record = self.command("clean-import", [self.engine, "--headless", "--editor", "--path",
+                              str(self.project), "--import"], LOCK["timeouts_seconds"]["import"])
+        self.require_success(record)
+        self.report["acceptance"]["F00-AC01"] = "PASS"
+
+    def gut(self, mode: str = "normal") -> None:
+        script = {"normal": NORMAL_SCRIPT, "intentional-failure": FAILURE_SCRIPT,
+                  "zero-tests": "tests/runner/zero/no_tests.gd"}[mode]
+        xml_path = self.output / f"{mode}.xml"
+        record = self.command(mode, [self.engine, "--headless", "--path", str(self.project),
+            "-s", "addons/gut/gut_cmdln.gd", "-gconfig=", f"-gtest=res://{script}",
+            "-gexit", "-gdisable_colors", f"-gjunit_xml_file={xml_path.as_posix()}"],
+            LOCK["timeouts_seconds"]["tests"])
+        if record["timed_out"]:
+            raise CheckFailure("timeout", "GUT did not finish before its deadline")
+        try:
+            report = ET.parse(xml_path).getroot()
+            cases = report.findall(".//testcase")
+            declared_count = int(report.attrib["tests"])
+        except (OSError, ET.ParseError, KeyError, ValueError) as error:
+            raise CheckFailure("invalid_report", "GUT did not produce a fresh valid JUnit report") from error
+        identities = [(case.get("classname"), case.get("name")) for case in cases]
+        record["junit"] = {"file": xml_path.name, "declared_tests": declared_count,
+                           "testcases": identities, "statuses": [case.get("status") for case in cases]}
+        if declared_count != len(cases) or len(set(identities)) != len(cases):
+            raise CheckFailure("invalid_report", "JUnit discovery count/identity mismatch")
+        if declared_count == 0:
+            raise CheckFailure("zero_tests", "GUT discovered zero tests")
+        if mode == "intentional-failure":
+            if identities == [FAILURE_TEST] and cases[0].get("status") == "fail" and \
+                    cases[0].find("failure") is not None and record["exit_code"] != 0:
+                raise CheckFailure("test_failure", "Expected intentional assertion failed; raw probe is nonzero")
+            raise CheckFailure("control_mismatch", "Intentional failure did not fail in the expected way")
+        if set(identities) != EXPECTED_TESTS:
+            raise CheckFailure("discovery_mismatch", "The normal fixture did not execute exactly the two expected tests")
+        for case in cases:
+            if case.get("status") != "pass" or int(case.get("assertions", "0")) <= 0:
+                raise CheckFailure("test_failure", "A testcase failed, was skipped, or executed no assertions")
+        if any(report.findall(f".//{tag}") for tag in ("failure", "error", "skipped")):
+            raise CheckFailure("test_failure", "JUnit contains a failed, errored or skipped testcase")
+        self.require_success(record)
+
+    def smoke(self, rendered: bool = False) -> None:
+        if rendered and platform.system() != "Windows":
+            raise CheckFailure("unsupported_target", "Rendered acceptance must run on the target Windows laptop")
+        argv = [self.engine, "--path", str(self.project)]
+        if not rendered:
+            argv.append("--headless")
+        argv += ["--", f"--smoke-seconds={5 if rendered else 0.25}"]
+        record = self.command("rendered-smoke" if rendered else "headless-smoke", argv,
+                              LOCK["timeouts_seconds"]["smoke"])
+        self.require_success(record)
+        output = self.text(record)
+        if "F00_SMOKE_READY\n" not in output or "F00_SMOKE_COMPLETE elapsed_seconds=" not in output:
+            raise CheckFailure("missing_smoke_marker", "Scene did not report both startup and its own bounded exit")
+        lines = [line.removeprefix("F00_ENVIRONMENT ") for line in output.splitlines()
+                 if line.startswith("F00_ENVIRONMENT ")]
+        if len(lines) != 1:
+            raise CheckFailure("missing_environment", "Scene did not report one startup environment")
+        environment = json.loads(lines[0])
+        record["scene_environment"] = environment
+        if environment["active_rendering_method"] != "gl_compatibility":
+            raise CheckFailure("wrong_renderer", "Active renderer differs from the approved Compatibility pin")
+        if rendered and environment["display_server"].lower() == "headless":
+            raise CheckFailure("headless_display", "Rendered check used a headless display")
+        self.report["acceptance"]["F00-AC04" if rendered else "F00-AC03"] = "BLOCKED" if rendered else "PASS"
+        if rendered:
+            self.report["visual_observation"] = "REQUIRED: attach human observation/screenshot and laptop/driver details"
+
+    def timeout_probe(self) -> None:
+        record = self.command("timeout-fixture", [self.engine, "--headless", "--path", str(self.project),
+            "-s", "tests/runner/timeout/hang.gd"], LOCK["timeouts_seconds"]["timeout_control"])
+        if record["timed_out"] and "F00_TIMEOUT_ARMED" in self.text(record):
+            raise CheckFailure("timeout", "Armed timeout fixture was killed and reaped")
+        raise CheckFailure("control_mismatch", "Timeout fixture did not arm and time out as expected")
+
+    def controls(self) -> None:
+        controls = [("intentional-failure", "test_failure", self.engine),
+                    ("zero-tests", "zero_tests", self.engine),
+                    ("timeout", "timeout", self.engine),
+                    ("missing-engine", "missing_engine", str(self.output / "nonexistent-godot")),
+                    ("wrong-engine", "wrong_version", sys.executable)]
+        results = []
+        for label, expected, engine in controls:
+            child_output = self.output / f"control-{label}"
+            probe = "preflight" if label.endswith("engine") else label
+            record = self.command(f"control-{label}", [sys.executable, str(Path(__file__).resolve()),
+                "--godot", engine, "--probe", probe, "--output", str(child_output)], 180)
+            try:
+                child = json.loads((child_output / "result.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                raise CheckFailure("control_mismatch", f"{label} did not produce failure evidence") from error
+            if record["timed_out"] or record["exit_code"] == 0 or child.get("failure_kind") != expected:
+                raise CheckFailure("control_mismatch", f"{label} did not reject the intended fault")
+            results.append({"control": label, "detector_verdict": "PASS", "probe_exit": record["exit_code"],
+                            "failure_kind": child["failure_kind"], "evidence": f"{child_output.name}/result.json"})
+        self.report["negative_controls"] = results
+        self.report["acceptance"]["F00-AC02"] = "PASS"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--godot", help="Explicit engine path; invalid choices never fall back")
+    parser.add_argument("--rendered", action="store_true", help="Target Windows smoke, followed by human observation")
+    parser.add_argument("--output", help="New evidence directory; must not already exist")
+    parser.add_argument("--probe", choices=["preflight", "intentional-failure", "zero-tests", "timeout"],
+                        help="Diagnostic control; intentional faults must return nonzero")
+    args = parser.parse_args()
+    if args.rendered and args.probe:
+        parser.error("--rendered and --probe cannot be combined")
+    output = Path(args.output) if args.output else ROOT / "artifacts" / "bootstrap" / (
+        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8])
+    # Evidence beneath an arbitrary project subfolder would recursively copy itself.
+    if output.resolve().is_relative_to(ROOT) and not output.resolve().is_relative_to(ROOT / "artifacts"):
+        parser.error("Evidence inside the repository must be beneath artifacts/")
+    try:
+        run = Run(output)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"Cannot create fresh evidence: {error}", file=sys.stderr)
+        return 1
+    run.report["mode"] = args.probe or ("rendered" if args.rendered else "headless-suite")
+    exit_code = 0
+    try:
+        run.preflight(args.godot)
+        if args.probe != "preflight":
+            run.clean_import()
+            if args.probe == "timeout":
+                run.timeout_probe()
+            elif args.probe:
+                run.gut(args.probe)
+            elif args.rendered:
+                run.smoke(rendered=True)
+            else:
+                run.gut()
+                run.smoke()
+                run.controls()
+        run.report["automation_verdict"] = "PASS"
+    except (CheckFailure, OSError, ValueError, subprocess.SubprocessError) as error:
+        exit_code = 1
+        run.report.update(automation_verdict="FAIL", failure_kind=getattr(error, "kind", "execution_error"),
+                          failure_message=str(error))
+    run.report["feature_verdict"] = "BLOCKED"
+    run.report["acceptance"].setdefault("F00-AC04", "NOT_RUN")
+    run.report["feature_blocker"] = "Target Windows visual evidence and independent criterion-level verification required"
+    run.report["exit_code"] = exit_code
+    (run.output / "result.json").write_text(json.dumps(run.report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"automation_verdict": run.report["automation_verdict"], "exit_code": exit_code,
+                      "evidence": str(run.output / "result.json"),
+                      "failure": run.report.get("failure_message"), "feature_verdict": "BLOCKED"}))
+    return exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

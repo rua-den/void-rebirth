@@ -1,6 +1,6 @@
 # Decision register
 
-Status: REVIEW DRAFT. "Proposed" means a candidate for owner review, not permission to implement. The owner may approve, modify or reject each ID. Record date, owner, selected rule and linked feature/ADR when resolved; never silently change the agreed baseline.
+Status: PARTIAL OWNER APPROVAL — Phase 00 scope, D11 tooling and the D07 independent-character ownership slice are approved in the [2026-12-13 owner record](#owner-approval--2026-12-13). Other proposed slices remain candidates, not permission to implement. Record date, owner, selected rule and linked feature/ADR when resolved; never silently change the agreed baseline.
 
 ## Preserved baseline
 
@@ -8,7 +8,7 @@ B01: 2D Godot/GDScript dark fantasy stickman idle RPG; flat arena, edge spawns, 
 B02: Warrior bounded patrol/chained nearby targets; Mage center-based casts.
 B03: 30-wave first conquest, boss at wave 30, unlock next area once, stable endless farm, default stay.
 B04: one playable area and two classes; next area unlock placeholder; no networking/3D/action mode in MVP.
-B05: documentation-only until owner approval. No agent can promote a draft by inference.
+B05: documentation-only until owner approval. No agent can promote a draft by inference. The explicit approval below now authorizes Phase 00 only.
 
 ## Decision candidates
 
@@ -41,15 +41,26 @@ Minimum approval slices and unresolved acceptance oracles:
 
 | Slice | Required record before its consumer proceeds |
 |---|---|
-| D11 tooling / F00 | Exact engine patch/distribution and runner version, renderer candidate to validate, supported OS/shell, executable discovery, local/CI entry points, timeout and zero-test failure behavior. No engine choice has been made here. |
+| D11 tooling / F00 | APPROVED pins in the owner record below. Executable discovery, Windows/CI commands, timeouts and failure handling are concretized in [Phase 00 execution](PHASE00_EXECUTION.md); execution evidence is still required. |
 | D11 core + D07 ownership / F01 | IDs/units and first-combat contracts; which data belongs to a profile or class. Later reward and save schemas remain pending until needed; F01 completion does not silently freeze every future interface. |
 | D01–D06 retry/reward/run slices | Spawn completion/cancellation, terminal outcome and retry HP/checkpoint; new-attempt versus duplicate-event entitlement; farm-cycle identity and pruning; loot and EXP behavior when an item is rejected. Prove a player can recover from a failed first conquest under the chosen policy. |
 | D07 durable slice | Snapshot consistency across inventory, EXP/level, equipment, unlocks, checkpoint and consumed entitlement identity; retained versus rolled-back rewards at each crash point; supported/unsupported version handling. No full historical migration framework required for a first schema. |
-| D09/D10/D14/D15 progression slices | Slot ownership, item removal/replacement, level benefit, one derived-stat authority, current/max HP and combat mutation timing. Include class switch and same-step damage/equip/level outcomes. |
+| D09/D10/D14/D15 progression slices | Slot ownership, item removal/replacement, level benefit, one derived-stat authority, current/max HP and combat mutation timing. Include selection between independent characters under the approved ownership policy and same-step damage/equip/level outcomes. Same-character class switching is deferred. |
 | D08 validation | First meaningful reward/equip/level milestones, useful choice within the one-area scope, boss fixture and failure feedback; normal/boss/stress/farm workloads, numeric budgets, sample duration and target-laptop configuration. Retention is unproven. |
 
 Each approved slice records decision ID, exact selected behavior, owner, date, affected features, contract/fixture version and evidence link. Missing expected outcomes are BLOCKED for that acceptance criterion, not discretion for an agent to pick a rule. This can be a small table or linked ADR; no extra approval system is required.
 
-### Owner record
+### Owner approval — 2026-12-13
 
-No new candidate was marked approved by the reviewer. Record approval in this file or a linked ADR, with feature IDs and exact approved behavior.
+Source: the owner's explicit selections **1A, 2A and 3A** in the active conversation. Reference head: `fe9cad95de462d2fc35de6abb48a24d3a98bbeb7`. The owner wants to build the base before later commercial development.
+
+| Approval slice | Selected scope / behavior | Remaining boundary |
+|---|---|---|
+| Phase 00 / 1A | APPROVED: F00 bootstrap and the initial F01 core-contract slice. The Orchestrator may implement and test these on a feature branch. | F01 follows verified F00. Approval does not mark either feature VERIFIED, waive acceptance, authorize Phase 01 or approve merging implementation into main. |
+| D11 tooling / 2A | APPROVED: Godot 4.7.2 Standard, typed GDScript, Compatibility renderer and GUT 9.7.1; Windows x64 target, Linux headless CI. | Commands, executable discovery, deadlines and narrow tasks are technical execution details within this scope; see [execution plan](PHASE00_EXECUTION.md). These pins are not a performance claim. Other D11 gameplay-affecting timing/order slices remain pending. |
+| D07 identity and ownership / 3A | APPROVED for this base: independent Warrior and Mage characters, each owning level/EXP, inventory, equipped items, area unlock progress and checkpoint identity. Authored definitions may be shared read-only. Keep `CharacterId` distinct from `ClassId`. | This approves ownership boundaries, not implementation of leveling, inventory, save storage, class selection UI or other gameplay systems. D07 durability, checkpoint timing, loss window, retry/receipt consistency and recovery remain unresolved. |
+| Future class-switch preference | RECORDED ONLY: the owner prefers the possibility of one character changing class later (option C). | No class-switch mechanic, shared progression, item transfer, migration framework or schedule is approved in Phase 00. |
+
+F01's [core plan](contracts/F01-core-v0.md) selects small technical identity/validation/units/caller-order conventions within the authorized foundation scope. It is not a combat-resolution policy or a frozen implemented interface. Fixture values do not approve D08 balance, D15 mechanics or D16 lifecycle behavior.
+
+All remaining gameplay decisions stay pending for their actual consumers. D13 monetization and other post-MVP systems remain deferred. The independent review's earlier no-approval verdict remains historical evidence; this dated owner action is the source of the new authorization.

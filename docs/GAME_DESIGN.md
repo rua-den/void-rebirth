@@ -1,6 +1,8 @@
 # VOID REBIRTH — Game design baseline V2
 
-Status: REVIEW DRAFT. This revision updates documentation only. The agreed baseline is preserved; proposed decisions and numerical targets are not approved. Owner approval of the relevant feature and decision IDs is required before implementation. See [DECISIONS](DECISIONS.md), [ROADMAP](ROADMAP.md) and [feature index](features/INDEX.md).
+Status: gameplay design remains under review; Phase 00 foundation scope and independent-character ownership were explicitly approved on 2026-12-13. Other proposed mechanics and numerical targets remain unapproved. See [DECISIONS](DECISIONS.md), [ROADMAP](ROADMAP.md) and [feature index](features/INDEX.md).
+
+For the current base, Warrior and Mage are separate characters with independent level/EXP, inventory, equipment, map unlock progress and checkpoint ownership. The owner prefers the possibility of one character changing class later; that preference is deferred and does not authorize a class-switch mechanic or shared progression now. The commercial goal does not add monetization systems to Phase 00.
 
 ## Product and identity
 

@@ -1,0 +1,9 @@
+# Generated Godot cache; keep authored .uid and .import metadata when present.
+.godot/
+# Pinned third-party tools are installed by tools/bootstrap/setup.py.
+.tools/
+addons/gut/
+# Per-run evidence and isolated user data are generated locally / in CI.
+artifacts/
+__pycache__/
+*.pyc
