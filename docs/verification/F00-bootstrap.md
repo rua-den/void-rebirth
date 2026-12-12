@@ -20,7 +20,7 @@ python3 tools/bootstrap/setup.py --gut-archive <verified-local-gut-v9.7.1.zip>
 python3 tools/bootstrap/check.py --godot /usr/local/bin/godot
 ```
 
-Both commands exited **0**. Exact original arguments, per-process logs/exit values, startup environment and control results are captured in [F00 evidence](F00-evidence.json). The angle-bracket path above is a reproduction placeholder; the JSON retains the executed path. Each test process used isolated user data; no player save was loaded.
+Both commands exited **0**. The [F00 evidence](F00-evidence.json) captures the checker's exact subprocess arguments/exit values, normal JUnit, startup log/environment and control results. The setup archive path above is a reproduction placeholder; setup success is the separate QA observation, not an invocation recorded by the checker JSON. Each test process used isolated user data; no player save was loaded.
 
 | Acceptance | Observation | Result |
 |---|---|---|
