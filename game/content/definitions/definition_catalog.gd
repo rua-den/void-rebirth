@@ -2,6 +2,8 @@ class_name DefinitionCatalog
 extends RefCounted
 ## Validating catalog of authored ActorDefinitions. A candidate set is validated as a whole and
 ## replaces the accepted set atomically; a failed candidate leaves the previous set untouched.
+## Copies use duplicate_deep(DEEP_DUPLICATE_ALL) (Godot 4.5+; verified present in 4.7.2), which also
+## copies Resources inside Arrays/Dictionaries and external (pathed) sub-resources.
 ## Accepted definitions are stored as deep copies, so later edits to the authored Resources
 ## never change the catalog, and reads return copies, so callers cannot mutate stored data.
 ## Snapshots are plain values built from explicit inputs; no hidden global state is used.
@@ -47,7 +49,7 @@ func try_replace(candidate: Array[ActorDefinition]) -> ValidationResult:
 	var next_definitions: Dictionary = {}
 	var next_order: Array[StringName] = []
 	for definition: ActorDefinition in candidate:
-		next_definitions[definition.definition_id] = definition.duplicate(true) as ActorDefinition
+		next_definitions[definition.definition_id] = definition.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as ActorDefinition
 		next_order.append(definition.definition_id)
 	_definitions = next_definitions
 	_order = next_order
@@ -72,7 +74,7 @@ func get_definition(definition_id: StringName) -> ActorDefinition:
 	if not _definitions.has(definition_id):
 		return null
 	var stored: ActorDefinition = _definitions[definition_id]
-	return stored.duplicate(true) as ActorDefinition
+	return stored.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as ActorDefinition
 
 
 ## Builds a new independent snapshot from an accepted definition plus explicit runtime inputs.

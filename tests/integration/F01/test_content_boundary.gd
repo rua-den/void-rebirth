@@ -80,6 +80,7 @@ func test_value_missing_definition_reference_diagnostic() -> void:
 	)
 	assert_null(snapshot)
 	assert_true(diagnostics.has_issue(DefinitionCatalog.CODE_MISSING_REFERENCE, "definition_id"))
+	assert_eq(diagnostics.issues[0].source_id, "ghost")
 	assert_null(catalog.get_definition(&"ghost"))
 
 
@@ -253,3 +254,81 @@ func test_resource_cached_resource_not_aliased_by_catalog() -> void:
 	stored.max_hp = 1.0
 	assert_eq(loaded.max_hp, 12.5)
 	assert_eq(catalog.get_definition(&"file_fixture").max_hp, 12.5)
+
+
+# ---- Nested Resource isolation (Array / Dictionary / external pathed sub-resource) ----
+
+const HOLDER_SCRIPT: GDScript = preload("res://tests/integration/F01/fixtures/fixture_holder.gd")
+const PART_SCRIPT: GDScript = preload("res://tests/integration/F01/fixtures/fixture_part.gd")
+
+
+func _new_part(counter: int) -> Resource:
+	var part: Resource = PART_SCRIPT.new()
+	part.set("counter", counter)
+	return part
+
+
+func _counter(part: Resource) -> int:
+	return part.get("counter")
+
+
+func _accept(holder: ActorDefinition) -> DefinitionCatalog:
+	var catalog := DefinitionCatalog.new()
+	var result: ValidationResult = catalog.try_replace(_list([holder]))
+	assert_true(result.is_valid(), result.summary())
+	return catalog
+
+
+func test_value_resource_in_array_isolated_both_directions() -> void:
+	var holder: ActorDefinition = HOLDER_SCRIPT.new()
+	holder.definition_id = &"h_array"
+	var part: Resource = _new_part(1)
+	holder.set("parts", [part] as Array[Resource])
+	var catalog: DefinitionCatalog = _accept(holder)
+	part.set("counter", 50)  # authored -> catalog
+	var copy: ActorDefinition = catalog.get_definition(&"h_array")
+	var copy_part: Resource = copy.get("parts")[0]
+	assert_ne(copy_part, part)
+	assert_eq(_counter(copy_part), 1)
+	copy_part.set("counter", 77)  # returned copy -> catalog and later copy
+	assert_eq(_counter(catalog.get_definition(&"h_array").get("parts")[0]), 1)
+
+
+func test_value_resource_in_dictionary_isolated_both_directions() -> void:
+	var holder: ActorDefinition = HOLDER_SCRIPT.new()
+	holder.definition_id = &"h_dict"
+	var part: Resource = _new_part(2)
+	holder.set("part_table", {"p": part, "list": [1]})
+	var catalog: DefinitionCatalog = _accept(holder)
+	part.set("counter", 50)
+	holder.get("part_table")["list"].append(2)
+	var copy: ActorDefinition = catalog.get_definition(&"h_dict")
+	var copy_part: Resource = copy.get("part_table")["p"]
+	assert_ne(copy_part, part)
+	assert_eq(_counter(copy_part), 2)
+	assert_eq(copy.get("part_table")["list"], [1])
+	copy_part.set("counter", 77)
+	copy.get("part_table")["list"].append(9)
+	var later: ActorDefinition = catalog.get_definition(&"h_dict")
+	assert_eq(_counter(later.get("part_table")["p"]), 2)
+	assert_eq(later.get("part_table")["list"], [1])
+
+
+func test_resource_external_pathed_subresource_isolated_both_directions() -> void:
+	var holder: ActorDefinition = load("res://tests/integration/F01/fixtures/holder_with_external.tres") as ActorDefinition
+	assert_not_null(holder)
+	var external: Resource = holder.get("external_part")
+	assert_not_null(external)
+	assert_eq(external.resource_path, "res://tests/integration/F01/fixtures/external_part.tres")
+	var catalog: DefinitionCatalog = _accept(holder)
+	external.set("counter", 50)  # mutates the cached authored resource
+	var copy: ActorDefinition = catalog.get_definition(&"holder_file")
+	var copy_part: Resource = copy.get("external_part")
+	assert_ne(copy_part, external)
+	assert_eq(_counter(copy_part), 4)
+	copy_part.set("counter", 77)
+	var later: ActorDefinition = catalog.get_definition(&"holder_file")
+	assert_eq(_counter(later.get("external_part")), 4)
+	assert_ne(later.get("external_part"), copy_part)
+	assert_eq(_counter(external), 50)
+	external.set("counter", 4)  # restore the cached resource for other tests

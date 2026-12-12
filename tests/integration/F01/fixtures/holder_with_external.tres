@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://tests/integration/F01/fixtures/fixture_holder.gd" id="1_holder"]
+[ext_resource type="Resource" path="res://tests/integration/F01/fixtures/external_part.tres" id="2_part"]
+
+[resource]
+script = ExtResource("1_holder")
+definition_id = &"holder_file"
+max_hp = 9.0
+external_part = ExtResource("2_part")
