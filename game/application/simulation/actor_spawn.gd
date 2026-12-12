@@ -1,0 +1,53 @@
+class_name ActorSpawn
+extends RefCounted
+## Everything the host needs to register one actor. Numbers come from data (F02 stat tables and
+## FixtureCombatTables, or later authored content); the host embeds none.
+
+var profile: ClassStatProfile
+var level: int = 1
+var contributions: Array[StatContribution] = []
+var team: Combatant.Team = Combatant.Team.ENEMY
+var definition_id: StringName = &""
+var character_id: StringName = ActorSnapshot.NO_CHARACTER
+var position: Vector2 = Vector2.ZERO
+var radius: float = 0.0
+var move_speed: float = 0.0
+var attack_range: float = 0.0
+var attack_interval_ticks: int = 1
+
+
+## Builds a spawn from the D08 fixture rows (stat table + body/attack row). Null for an
+## unknown id.
+static func from_fixture(
+	profile_id: StringName, p_team: Combatant.Team, p_position: Vector2, p_level: int = 1
+) -> ActorSpawn:
+	if not FixtureStatTables.has_profile(profile_id) or not FixtureCombatTables.has_row(profile_id):
+		return null
+	var spawn := ActorSpawn.new()
+	spawn.profile = FixtureStatTables.profile(profile_id)
+	spawn.level = p_level
+	spawn.team = p_team
+	spawn.definition_id = profile_id
+	spawn.position = p_position
+	spawn.radius = FixtureCombatTables.radius(profile_id)
+	spawn.move_speed = FixtureCombatTables.move_speed(profile_id)
+	spawn.attack_range = FixtureCombatTables.attack_range(profile_id)
+	spawn.attack_interval_ticks = FixtureCombatTables.attack_interval_ticks(profile_id)
+	return spawn
+
+
+func validate() -> ValidationResult:
+	var result := ValidationResult.new()
+	if definition_id == &"":
+		result.add(ValidationResult.CODE_EMPTY_ID, "actor_spawn", "definition_id", "Definition id must be nonempty.")
+	if not position.is_finite():
+		result.add(ValidationResult.CODE_NOT_FINITE, "actor_spawn", "position", "Position must be finite.")
+	for entry: Array in [["radius", radius], ["move_speed", move_speed], ["attack_range", attack_range]]:
+		var value: float = entry[1]
+		if not is_finite(value):
+			result.add(ValidationResult.CODE_NOT_FINITE, "actor_spawn", entry[0], "Must be finite.")
+		elif value < 0.0:
+			result.add(ValidationResult.CODE_NEGATIVE, "actor_spawn", entry[0], "Must be nonnegative.")
+	if attack_interval_ticks < 1:
+		result.add(ValidationResult.CODE_NOT_POSITIVE, "actor_spawn", "attack_interval_ticks", "Must be >= 1 tick.")
+	return result

@@ -1,0 +1,30 @@
+class_name SimEvent
+extends RefCounted
+## Immutable-by-convention domain event record (D11-c). attempt_id is the generation; event_id
+## starts at 1 per generation in emission order. For attack_hit: actor = attacker,
+## other_actor = target, amount = formula damage (D15-b). For actor_died: actor only.
+
+const ATTACK_HIT: StringName = &"attack_hit"
+const ACTOR_DIED: StringName = &"actor_died"
+
+var attempt_id: int = 0
+var event_id: int = 0
+var tick: int = 0
+var type: StringName = &""
+var actor: ActorRef = ActorRef.none()
+var other_actor: ActorRef = ActorRef.none()
+var amount: int = 0
+
+
+static func create(
+	p_type: StringName, p_event_id: int, p_tick: int, p_actor: ActorRef, p_other: ActorRef, p_amount: int
+) -> SimEvent:
+	var event := SimEvent.new()
+	event.type = p_type
+	event.attempt_id = p_actor.generation
+	event.event_id = p_event_id
+	event.tick = p_tick
+	event.actor = p_actor.duplicate_ref()
+	event.other_actor = p_other.duplicate_ref()
+	event.amount = p_amount
+	return event
