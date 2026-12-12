@@ -1,6 +1,6 @@
 # F01 — Content IDs and domain contracts
 
-Status: AWAITING DISPATCH — Phase 00 scope and D07 independent-character ownership are owner-approved (2026-12-13); the F00 prerequisite is [VERIFIED](../verification/F00-bootstrap.md), including target-Windows rendered smoke. The Orchestrator assigns base SHA and the single contract writer before implementation. The [core contract plan](../contracts/F01-core-v0.md) is prepared. No executable F01 contracts or verified tests exist yet.
+Status: VERIFIED (2026-12-13) — AC01–AC04 PASS at `4df99b2`, integrated on `feature/phase00-foundation`; not merged into `main`. See [verification](../verification/F01-content-contracts.md) and the [contract register](../contracts/F01-core-v0.md#implemented-contract-register-core-v1).
 
 ## Goal and non-goals
 Goal: Define the minimum first-combat content/runtime/command contracts, and a controlled process for later contract slices before their consumers.

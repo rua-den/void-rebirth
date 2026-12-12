@@ -1,11 +1,11 @@
 # Feature index
 
-Status: Phase 00 OWNER-AUTHORIZED on 2026-12-13. F00 is VERIFIED (not yet integrated); F01 scope is approved and its F00 prerequisite is satisfied, awaiting Orchestrator dispatch. F02–F16 remain DRAFT. See [design](../GAME_DESIGN.md), [owner decisions](../DECISIONS.md#owner-approval--2026-12-13), [architecture](../ARCHITECTURE.md) and [roadmap](../ROADMAP.md). IDs F00–F16 are retained from the original inventory.
+Status: Phase 00 OWNER-AUTHORIZED on 2026-12-13. F00 and F01 are VERIFIED (not yet merged into main); Phase 00 is complete. MVP decisions were delegated by the owner on 2026-12-13 ([record](../decisions/DELEGATED-2026-12-13.md)); Phase 01+ proceeds under that delegation. F02–F16 remain DRAFT. See [design](../GAME_DESIGN.md), [owner decisions](../DECISIONS.md#owner-approval--2026-12-13), [architecture](../ARCHITECTURE.md) and [roadmap](../ROADMAP.md). IDs F00–F16 are retained from the original inventory.
 
 | ID | Feature | Direct dependencies | Status |
 |---|---|---|---|
 | F00 | [Project bootstrap, test runner and CI](F00-bootstrap.md) | — | VERIFIED (AC01–AC04); not integrated |
-| F01 | [Content IDs and domain contracts](F01-content-contracts.md) | F00 | Prerequisite met; scope approved; awaiting dispatch |
+| F01 | [Content IDs and domain contracts](F01-content-contracts.md) | F00 | VERIFIED (AC01–AC04); not integrated into main |
 | F02 | [HP, stats, damage and death](F02-combat-health.md) | F01 | DRAFT |
 | F03 | [Targeting, movement and attack timing](F03-targeting-movement.md) | F02 | DRAFT |
 | F04 | [Arena and enemy spawn](F04-arena-spawn.md) | F02, F03 | DRAFT |

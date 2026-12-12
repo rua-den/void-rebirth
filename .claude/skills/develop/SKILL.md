@@ -47,6 +47,7 @@ When the assignment has a FIX LIST, address every item. For one you believe is w
 
 ## Finish
 
+0. Run checks in the foreground and wait for them. Never commit while one of your own runs is still in progress, and leave no background process or monitor running when you report (a lingering one makes you re-send your report).
 1. `git add` only owned paths; `git status --porcelain` must then be empty (ignored `artifacts/`, `addons/` are fine).
 2. Commit: `feat(<feature>): <what>` or `fix(<feature>): <finding ids>`; body lists tests run. End the message with the attribution line the session requires (if the environment states one).
 3. Return the result contract (YAML block, all fields from `docs/REVIEW_HANDOFF.md`) with `role: developer`, `status: REVIEW`, the new `head_sha`, `changed_paths` (`git diff --name-only <base>..HEAD`), exact commands with exit codes, test counts. Your verdict is preliminary; only the Tester's counts.

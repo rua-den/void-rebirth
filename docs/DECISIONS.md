@@ -64,3 +64,7 @@ Source: the owner's explicit selections **1A, 2A and 3A** in the active conversa
 F01's [core plan](contracts/F01-core-v0.md) selects small technical identity/validation/units/caller-order conventions within the authorized foundation scope. It is not a combat-resolution policy or a frozen implemented interface. Fixture values do not approve D08 balance, D15 mechanics or D16 lifecycle behavior.
 
 All remaining gameplay decisions stay pending for their actual consumers. D13 monetization and other post-MVP systems remain deferred. The independent review's earlier no-approval verdict remains historical evidence; this dated owner action is the source of the new authorization.
+
+## Owner delegation — 2026-12-13
+
+The owner instructed the Orchestrator to build toward a playable MVP overnight and to "decide yourself and continue". Open MVP decisions (D01–D12, D14–D16 slices) may therefore be decided by the Orchestrator's **Advisor** role and are recorded in [delegated decisions](decisions/DELEGATED-2026-12-13.md) as `DELEGATED` (owner-review pending). They are binding for implementation until the owner revises them; a revision is a normal contract change with dependent retest. Out of delegated scope: D13 (monetization, rebirth, wings, offline progression, action mode), class switching, additional classes/maps and anything post-MVP. Budget/time limits for the run: pause when the 5-hour usage window reaches 100% (resume 07:10), stop at 98% of the 7-day window, hard stop 08:57 local.

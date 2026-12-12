@@ -1,6 +1,6 @@
 # F01 core v0 — implementation plan
 
-Status: **DOCUMENTATION PREPARED; F00 prerequisite VERIFIED ([record](../verification/F00-bootstrap.md)); F01 implementation awaits Orchestrator dispatch.**
+Status: **IMPLEMENTED AND VERIFIED as `core-v1`** at `4df99b2` (integrated `7fc86e0`); see [F01 verification](../verification/F01-content-contracts.md) and the register below. The planning text that follows is kept as the design record.
 
 Prepared against `fe9cad95de462d2fc35de6abb48a24d3a98bbeb7`. The `v0` name identifies this plan; it is **not a frozen or verified executable contract version**. No executable contracts or runtime evidence are delivered by this document.
 
@@ -76,3 +76,19 @@ After verification, the Orchestrator may record the actual accepted core contrac
 Damage/healing/stat algorithms; concrete Move/Attack/Cast payloads and execution; simulation host/composition; targeting/collision/patrol/casting; wave/boss/farm state; loot/items/equipment/EXP; reward receipts and retention; checkpoint/save DTOs, serialization and recovery; class switching; offline progression; rendering/performance claims. The relevant decision and feature gates remain in [F01](../features/F01-content-contracts.md), [ARCHITECTURE](../ARCHITECTURE.md) and [DECISIONS](../DECISIONS.md).
 
 Current executable validation status: **NOT_RUN**. No Godot initialization, gameplay implementation or runtime contract freeze is part of this documentation task.
+
+## Implemented contract register (core-v1)
+
+Owner of all surfaces: F01 contract custodian (Orchestrator-assigned). Version `core-v1`, implemented at `879aebd` (domain) and `4df99b2` (content). Approved references: Phase 00 1A/2A/3A, D07 identity slice, D11 tooling + this plan's technical conventions. Changes require a serialized assignment and consumer retest.
+
+| Surface (class_name, file) | Fixtures / tests | First consumers |
+|---|---|---|
+| `ValidationIssue`, `ValidationResult` (`game/domain/contracts/validation_*.gd`) | all F01 tests | every validator |
+| `ActorRef` (`actor_ref.gd`) — generation + positive actor id; `none()` sentinel (0,0) | `test_identity_and_ownership.gd` | F02–F07 |
+| `CharacterIdentity` (`character_identity.gd`) — `warrior`/`mage`, roster validation, no class switch | same | F05/F06/F13 |
+| `ActorSnapshot` (`actor_snapshot.gd`) — value copy, validate | `test_actor_snapshot.gd` | F02–F06 |
+| `IntentHeader`, `StepEnvelope` (`intent_header.gd`, `step_envelope.gd`) — metadata only, strict sequence order | `test_step_envelope.gd` | F03 host |
+| `ActorDefinition` Resource, `DefinitionCatalog` (`game/content/definitions/`) — atomic `try_replace`, deep copies, `create_snapshot` | `tests/integration/F01/` | F02/F04–F06 |
+
+Deferred (no invented behavior): damage/heal/stats, Move/Attack/Cast payloads and execution, host/clock, waves, rewards, inventory, save DTOs. [Delegated decision D11-e](../decisions/DELEGATED-2026-12-13.md) retypes HP fields to `int` under the F02 assignment; that is a reviewed `core-v2` change with F01 retest.
+
