@@ -26,6 +26,10 @@ EXPECTED_TESTS = {
 }
 FAILURE_SCRIPT = "tests/runner/negative/test_expected_failure.gd"
 FAILURE_TEST = (FAILURE_SCRIPT, "test_intentional_failure_returns_nonzero")
+SUITES_MANIFEST = ROOT / "tools" / "bootstrap" / "suites.json"
+MISMATCH_MANIFEST = ROOT / "tests" / "runner" / "suites" / "mismatch.json"
+SUITE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+SUITE_SCRIPT = re.compile(r"^tests/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.gd$")
 ERROR_LINES = re.compile(r"^(?:SCRIPT ERROR:|ERROR:|Parse Error:)", re.MULTILINE)
 ANSI_CODES = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -34,6 +38,42 @@ class CheckFailure(Exception):
     def __init__(self, kind: str, message: str):
         super().__init__(message)
         self.kind = kind
+
+
+def load_suites(path: Path) -> list[dict]:
+    """Strictly validate a suite manifest and return its suites."""
+    def invalid(message: str) -> CheckFailure:
+        return CheckFailure("invalid_manifest", f"{path.name}: {message}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise invalid(f"cannot read or parse JSON ({error})") from error
+    if not isinstance(data, dict) or set(data) != {"schema_version", "suites"}:
+        raise invalid('top level must be an object with exactly "schema_version" and "suites"')
+    if type(data["schema_version"]) is not int or data["schema_version"] != 1:
+        raise invalid("schema_version must be the integer 1")
+    if not isinstance(data["suites"], list):
+        raise invalid('"suites" must be a list')
+    ids: set[str] = set()
+    seen_scripts: set[str] = set()
+    for suite in data["suites"]:
+        if not isinstance(suite, dict) or set(suite) != {"id", "scripts"}:
+            raise invalid('each suite must be an object with exactly "id" and "scripts"')
+        if not isinstance(suite["id"], str) or not SUITE_ID.fullmatch(suite["id"]):
+            raise invalid(f"invalid suite id {suite['id']!r}")
+        if suite["id"] in ids:
+            raise invalid(f"duplicate suite id {suite['id']!r}")
+        ids.add(suite["id"])
+        scripts = suite["scripts"]
+        if not isinstance(scripts, list) or not scripts:
+            raise invalid(f"suite {suite['id']} needs a non-empty scripts list")
+        for script in scripts:
+            if not isinstance(script, str) or not SUITE_SCRIPT.fullmatch(script) or ".." in script.split("/"):
+                raise invalid(f"script {script!r} must be a relative tests/**/*.gd path")
+            if script in seen_scripts:
+                raise invalid(f"script {script!r} is listed more than once")
+            seen_scripts.add(script)
+    return data["suites"]
 
 
 def git(*arguments: str) -> str:
@@ -161,6 +201,54 @@ class Run:
             raise CheckFailure("test_failure", "JUnit contains a failed, errored or skipped testcase")
         self.require_success(record)
 
+    def run_suites(self, manifest: Path, suites: list[dict]) -> None:
+        self.report["suites_manifest"] = {"file": manifest.name, "suite_count": len(suites)}
+        results = self.report.setdefault("suites", [])
+        for suite in suites:
+            name, scripts = suite["id"], suite["scripts"]
+            for script in scripts:
+                if not (self.project / script).is_file():
+                    raise CheckFailure("suite_missing_script", f"Suite {name}: {script} does not exist")
+            xml_path = self.output / f"suite-{name}.xml"
+            record = self.command(f"suite-{name}", [self.engine, "--headless", "--path", str(self.project),
+                "-s", "addons/gut/gut_cmdln.gd", "-gconfig=",
+                "-gtest=" + ",".join(f"res://{script}" for script in scripts),
+                "-gexit", "-gdisable_colors", f"-gjunit_xml_file={xml_path.as_posix()}"],
+                LOCK["timeouts_seconds"]["tests"])
+            entry = {"id": name, "scripts": scripts, "log": record["log"], "junit": xml_path.name,
+                     "exit_code": record["exit_code"]}
+            results.append(entry)
+            if record["timed_out"]:
+                raise CheckFailure("timeout", f"Suite {name} did not finish before its deadline")
+            try:
+                report = ET.parse(xml_path).getroot()
+                cases = report.findall(".//testcase")
+                declared_count = int(report.attrib["tests"])
+            except (OSError, ET.ParseError, KeyError, ValueError) as error:
+                raise CheckFailure("invalid_report", f"Suite {name}: no fresh valid JUnit report") from error
+            identities = [(case.get("classname"), case.get("name")) for case in cases]
+            entry.update(declared_tests=declared_count, executed_tests=len(cases),
+                         testcases=[list(identity) for identity in identities],
+                         statuses=[case.get("status") for case in cases])
+            if declared_count != len(cases) or len(set(identities)) != len(cases):
+                raise CheckFailure("discovery_mismatch", f"Suite {name}: JUnit count/identity mismatch")
+            if declared_count == 0:
+                raise CheckFailure("zero_tests", f"Suite {name}: GUT discovered zero tests")
+            executed = {case_script for case_script, _ in identities}
+            if executed - set(scripts):
+                raise CheckFailure("discovery_mismatch", f"Suite {name}: testcases from unlisted scripts "
+                                   f"{sorted(map(str, executed - set(scripts)))}")
+            absent = [script for script in scripts if script not in executed]
+            if absent:
+                raise CheckFailure("suite_missing_script", f"Suite {name}: listed scripts produced no tests: {absent}")
+            for case in cases:
+                if case.get("status") != "pass" or int(case.get("assertions", "0")) <= 0:
+                    raise CheckFailure("test_failure", f"Suite {name}: a testcase failed, was skipped, or asserted nothing")
+            if any(report.findall(f".//{tag}") for tag in ("failure", "error", "skipped")):
+                raise CheckFailure("test_failure", f"Suite {name}: JUnit contains a failed, errored or skipped testcase")
+            self.require_success(record)
+            self.report["acceptance"][f"SUITE-{name}"] = "PASS"
+
     def smoke(self, rendered: bool = False) -> None:
         if rendered and platform.system() != "Windows":
             raise CheckFailure("unsupported_target", "Rendered acceptance must run on the target Windows laptop")
@@ -200,7 +288,8 @@ class Run:
                     ("zero-tests", "zero_tests", self.engine),
                     ("timeout", "timeout", self.engine),
                     ("missing-engine", "missing_engine", str(self.output / "nonexistent-godot")),
-                    ("wrong-engine", "wrong_version", sys.executable)]
+                    ("wrong-engine", "wrong_version", sys.executable),
+                    ("suite-mismatch", "suite_missing_script", self.engine)]
         results = []
         for label, expected, engine in controls:
             child_output = self.output / f"control-{label}"
@@ -224,9 +313,12 @@ def main() -> int:
     parser.add_argument("--godot", help="Explicit engine path; invalid choices never fall back")
     parser.add_argument("--rendered", action="store_true", help="Target Windows smoke, followed by human observation")
     parser.add_argument("--output", help="New evidence directory; must not already exist")
-    parser.add_argument("--probe", choices=["preflight", "intentional-failure", "zero-tests", "timeout"],
+    parser.add_argument("--probe", choices=["preflight", "intentional-failure", "zero-tests", "timeout", "suite-mismatch"],
                         help="Diagnostic control; intentional faults must return nonzero")
+    parser.add_argument("--suites", help="Alternate suite manifest (default tools/bootstrap/suites.json)")
     args = parser.parse_args()
+    if args.suites and (args.rendered or args.probe):
+        parser.error("--suites only applies to the default headless check")
     if args.rendered and args.probe:
         parser.error("--rendered and --probe cannot be combined")
     output = Path(args.output) if args.output else ROOT / "artifacts" / "bootstrap" / (
@@ -243,16 +335,22 @@ def main() -> int:
     exit_code = 0
     try:
         run.preflight(args.godot)
+        manifest = MISMATCH_MANIFEST if args.probe == "suite-mismatch" else Path(args.suites or SUITES_MANIFEST)
+        suites = load_suites(manifest) if args.probe in (None, "suite-mismatch") and not args.rendered else []
         if args.probe != "preflight":
             run.clean_import()
             if args.probe == "timeout":
                 run.timeout_probe()
+            elif args.probe == "suite-mismatch":
+                run.run_suites(manifest, suites)
+                raise CheckFailure("control_mismatch", "Mismatched suite manifest was accepted")
             elif args.probe:
                 run.gut(args.probe)
             elif args.rendered:
                 run.smoke(rendered=True)
             else:
                 run.gut()
+                run.run_suites(manifest, suites)
                 run.smoke()
                 run.controls()
         run.report["automation_verdict"] = "PASS"

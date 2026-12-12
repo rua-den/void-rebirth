@@ -54,6 +54,18 @@ For approved offline archives, use `setup.py --gut-archive <zip>` and optionally
 
 The default check creates a unique `artifacts/bootstrap/<run>/` directory, copies source plus the verified add-on into an isolated project without `.godot`, and imports that project. Each process has separate user-data/config/cache locations; it never loads a player's progression save or deletes the developer's editor cache. Parallel tasks still need separate worktrees, as specified in [REVIEW_HANDOFF](REVIEW_HANDOFF.md).
 
+### Feature suites manifest
+
+After the F00 normal suite, the default headless check runs every suite listed in [suites.json](../tools/bootstrap/suites.json) (override with `--suites <path>`; not combinable with `--probe` or `--rendered`). The shipped list is empty; a later feature task appends its suite. Format:
+
+```json
+{"schema_version": 1, "suites": [{"id": "F01", "scripts": ["tests/unit/F01/test_x.gd"]}]}
+```
+
+The manifest is validated strictly before import: exactly the keys `schema_version` (integer 1) and `suites`; each suite exactly `id` (`[A-Za-z0-9][A-Za-z0-9_-]*`, unique) and a non-empty `scripts` list of unique relative `tests/**/*.gd` paths with no `..`. Anything else fails with `invalid_manifest`. Each suite runs through GUT (`-gtest=` with the comma-separated `res://` scripts) in the same isolated project copy, with its own `suite-<id>.log` and `suite-<id>.xml`. Scripts reach the copy because it contains the whole source tree, so a script must be committed (or present in the working tree) to be run. Runner demonstration fixtures live under `tests/runner/suites/` (`pass.json`, `fail.json`, `mismatch.json`); the shipped manifest does not list them and the F00 suite names its single script, so they are never picked up implicitly.
+
+A suite passes only if it did not time out; its JUnit is fresh and parses; declared count equals executed testcases and is above zero; every listed script produced at least one testcase and no testcase came from an unlisted script; every testcase has status `pass` and at least one assertion; there is no `failure`/`error`/`skipped` element; and the process exited 0 with no diagnostic error lines. Failure kinds: `invalid_manifest`, `suite_missing_script` (file absent, or listed script produced no tests), `zero_tests`, `discovery_mismatch`, `invalid_report`, `test_failure`, `timeout`, `command_failed`. `result.json` gains `suites_manifest`, `suites[]` (id, scripts, log, junit, exit code, declared/executed counts, testcase identities, statuses; recorded before verdict checks so failed suites keep evidence) and one `SUITE-<id>` acceptance entry per passing suite.
+
 Each result records the checked commit, dirty state, executable/version, platform, exact argv/cwd, duration, raw exit codes, timeout flags, GUT JUnit identities and criterion observations. Logs are retained. CI uploads logs, XML and results, including on failure. Local evidence remains generated output, not production data.
 
 ## Failure contract
@@ -69,8 +81,9 @@ The normal GUT suite excludes the negative fixtures. The full headless check inv
 | Missing explicit executable | Preflight rejects it without fallback. |
 | Wrong executable/version | Python's own `--version` output is rejected as a Godot pin mismatch. |
 | Cooperative fixture that never quits | Fixture prints `F00_TIMEOUT_ARMED`; supervisor times out, kills and reaps it. |
+| Manifest suite listing a script that discovers zero tests (or does not exist) | Rejected as `suite_missing_script` even if GUT exits zero (`tests/runner/suites/mismatch.json`). |
 
-The aggregate detector check may pass while its deliberate-failure children remain recorded as failures. It never relabels their raw execution as successful tests. Diagnostic probes are available with `--probe intentional-failure`, `--probe zero-tests`, `--probe timeout` and `--probe preflight`; a deliberate fault is expected to return nonzero.
+The aggregate detector check may pass while its deliberate-failure children remain recorded as failures. It never relabels their raw execution as successful tests. Diagnostic probes are available with `--probe intentional-failure`, `--probe zero-tests`, `--probe timeout`, `--probe suite-mismatch` and `--probe preflight`; a deliberate fault is expected to return nonzero.
 
 GUT 9.7.1's [command entry point](https://github.com/bitwes/Gut/blob/v9.7.1/addons/gut/gut_cmdln.gd) contains early error paths that exit zero. Requiring valid discovery/results is essential; process status alone is insufficient.
 
