@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "suites": [
+    {
+      "id": "demo-pass",
+      "scripts": ["tests/runner/suites/pass/test_demo_pass.gd"]
+    }
+  ]
+}
