@@ -23,6 +23,8 @@ const ON_COOLDOWN: StringName = &"on_cooldown"
 var sequence: int = 0
 var actor: ActorRef = ActorRef.none()
 var code: StringName = &""
+## Underlying cause when one exists (for example a failed stat change); otherwise empty.
+var diagnostics: ValidationResult = ValidationResult.new()
 
 
 static func create(p_sequence: int, p_actor: ActorRef, p_code: StringName) -> IntentRejection:

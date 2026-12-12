@@ -235,12 +235,11 @@ func test_stop_and_restart_invalidate_commands_targets_and_subscriptions() -> vo
 	assert_true(_host.start(2, _diag))
 	var a: ActorRef = _add(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO)
 	var b: ActorRef = _add(&"grunt", Combatant.Team.ENEMY, Vector2(10, 0))
-	var before: String = F03Fixtures.fingerprint(_host.snapshot())
 	var result: StepResult = _host.step()
 	assert_eq(result.events.size(), 0, "the delayed attack from the old generation never fires")
 	assert_eq(result.rejections.size(), 0)
 	assert_eq(calls[0], 0, "old subscriber never notified")
-	assert_ne(before, "")
+	assert_eq(_host.snapshot().actors.size(), 2)
 	assert_eq(_host.submit_attack(AttackIntent.create(1, pair[0], pair[1])), IntentRejection.GENERATION_MISMATCH, "old refs are stale")
 	assert_eq(_host.submit_attack(AttackIntent.create(1, a, pair[1])), IntentRejection.TARGET_STALE)
 	assert_eq(_host.submit_attack(AttackIntent.create(1, a, b)), &"")
@@ -255,3 +254,41 @@ func test_stepped_signal_delivers_result_to_current_subscribers() -> void:
 	_host.step()
 	assert_eq(seen.size(), 1)
 	assert_eq(seen[0].generation, 1)
+
+
+func test_failed_stat_change_reports_real_cause_and_mutates_nothing() -> void:
+	var pair: Array[ActorRef] = _warrior_and_grunt(10.0)
+	assert_eq(_host.queue_stat_change(pair[0], 0, []), &"")
+	var result: StepResult = _host.step()
+	assert_eq(result.rejections.size(), 1)
+	assert_eq(result.rejections[0].code, IntentRejection.INVALID_PAYLOAD, "living actor is not reported dead")
+	assert_true(result.rejections[0].diagnostics.has_code(ValidationResult.CODE_OUT_OF_RANGE))
+	assert_eq(_host.snapshot().find(pair[0]).actor.max_hp, 220)
+	assert_eq(_host.snapshot().find(pair[0]).actor.hp, 220)
+	var negative: Array[StatContribution] = [StatContribution.create(&"bad", StatBlock.create(0, -5, 0), StatBlock.new())]
+	_host.queue_stat_change(pair[0], 1, negative)
+	var second: StepResult = _host.step()
+	assert_eq(second.rejections[0].code, IntentRejection.INVALID_PAYLOAD)
+	assert_true(second.rejections[0].diagnostics.has_code(ValidationResult.CODE_NEGATIVE))
+
+
+func test_per_generation_bookkeeping_stays_bounded() -> void:
+	var warrior: ActorRef = _add(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO)
+	var sequence: int = 0
+	var peak_keys: int = 0
+	for round_index: int in 50:
+		var victim: ActorRef = _host.register_actor(F03Fixtures.glass_spawn(Combatant.Team.ENEMY, Vector2(10, 0)), _diag)
+		var removed: ActorRef = _add(&"swarmer", Combatant.Team.ENEMY, Vector2(10, 0))
+		sequence += 1
+		_host.submit_attack(AttackIntent.create(sequence, warrior, victim))
+		_host.submit_attack(AttackIntent.create(1, removed, warrior))
+		_host.step()  # victim dies (5 HP), both actors have recorded sequences
+		_host.remove_actor(removed)
+		for index: int in 40:
+			_host.step()
+			peak_keys = maxi(peak_keys, int(_host.bookkeeping_sizes()["delivered_hit_keys"]))
+	var sizes: Dictionary = _host.bookkeeping_sizes()
+	assert_eq(sizes["delivered_hit_keys"], 0)
+	assert_eq(sizes["last_sequence"], 1, "only the living warrior is tracked; dead and removed actors are pruned")
+	assert_eq(peak_keys, 0)
+	assert_eq(sizes["pending"], 0)

@@ -9,6 +9,8 @@ extends RefCounted
 ## 2 movement, 3 attacks (simultaneous), 4 deaths and removal. Phase 5 (waves, rewards, spawns)
 ## belongs to F04+ and is not implemented here.
 
+## Controllers (IntentSource) run in registration order, not ascending actor id; they must be
+## order-independent. Their intents are then executed in ascending actor id.
 signal stepped(result: StepResult)
 
 var _running: bool = false
@@ -52,6 +54,8 @@ func start(generation: int, diagnostics: ValidationResult) -> bool:
 
 ## Invalidates the generation: actors, pending intents/commands, controllers, delivered-hit keys
 ## and `stepped` subscriptions are dropped. Idempotent.
+## WARNING: ALL `stepped` connections are disconnected, including long-lived ones (a HUD).
+## Composition (F04/F15) must re-subscribe after every start() (each Retry/new generation).
 func stop() -> void:
 	_running = false
 	_combatants.clear()
@@ -63,6 +67,15 @@ func stop() -> void:
 	_sources.clear()
 	for connection: Dictionary in stepped.get_connections():
 		stepped.disconnect(connection["callable"] as Callable)
+
+
+## Sizes of per-generation bookkeeping, for boundedness tests.
+func bookkeeping_sizes() -> Dictionary:
+	return {
+		"delivered_hit_keys": _delivered_hit_keys.size(),
+		"last_sequence": _last_sequence.size(),
+		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size(),
+	}
 
 
 func is_running() -> bool:
@@ -115,6 +128,7 @@ func remove_actor(ref: ActorRef) -> bool:
 	if combatant == null:
 		return false
 	_combatants.erase(ref.actor_id)
+	_last_sequence.erase(ref.actor_id)
 	return true
 
 
@@ -224,6 +238,7 @@ func step() -> StepResult:
 	for hit: AttackHit in attack_result.hits:
 		result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage))
 		_next_event_id += 1
+	_delivered_hit_keys.clear()  # keys only guard repeats within one tick
 	_phase_deaths(result)
 	_tick += 1
 	stepped.emit(result)
@@ -240,7 +255,14 @@ func _phase_commands(result: StepResult) -> void:
 			continue
 		var change: StatChangeResult = combatant.state.change_stat_inputs(command.level, command.contributions)
 		if not change.accepted:
-			result.rejections.append(IntentRejection.create(0, command.actor, IntentRejection.ACTOR_DEAD))
+			var code: StringName = (
+				IntentRejection.ACTOR_DEAD
+				if change.diagnostics.has_code(ActorCombatState.CODE_ACTOR_DEAD)
+				else IntentRejection.INVALID_PAYLOAD
+			)
+			var rejection: IntentRejection = IntentRejection.create(0, command.actor, code)
+			rejection.diagnostics = change.diagnostics
+			result.rejections.append(rejection)
 
 
 func _phase_cooldowns_and_intents(result: StepResult) -> void:
@@ -273,6 +295,7 @@ func _phase_deaths(result: StepResult) -> void:
 		result.events.append(SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor, ActorRef.none(), 0))
 		_next_event_id = death.event_id + 1
 		_combatants.erase(death.actor.actor_id)
+		_last_sequence.erase(death.actor.actor_id)
 
 
 func _check_intent(

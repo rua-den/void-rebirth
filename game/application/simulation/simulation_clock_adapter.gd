@@ -16,6 +16,7 @@ var _accumulator := FixedStepAccumulator.new()
 var _manual_pause: bool = false
 var _auto_pause: bool = false
 var _focus_flag_is_clear: bool = true
+var _was_minimized: bool = false
 
 
 func bind_host(host: SimulationHost) -> void:
@@ -70,10 +71,14 @@ func advance_frame(frame_delta: float) -> int:
 
 func _process(delta: float) -> void:
 	var minimized: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
-	if minimized and not _auto_pause:
-		notify_focus_lost()
-	elif not minimized and _auto_pause and _focus_flag_is_clear:
-		notify_focus_regained()
+	if minimized and not _was_minimized:
+		_was_minimized = true
+		if not _auto_pause:
+			notify_focus_lost()
+	elif not minimized and _was_minimized:
+		_was_minimized = false
+		if _focus_flag_is_clear:
+			notify_focus_regained()
 	advance_frame(delta)
 
 
@@ -84,6 +89,7 @@ func _notification(what: int) -> void:
 			notify_focus_lost()
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
 			_focus_flag_is_clear = true
-			notify_focus_regained()
+			if not _was_minimized:
+				notify_focus_regained()
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			checkpoint_requested.emit(REASON_QUIT_REQUESTED)
