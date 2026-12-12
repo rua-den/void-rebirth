@@ -40,12 +40,19 @@ class CheckFailure(Exception):
         self.kind = kind
 
 
+def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    keys = [key for key, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate object key")
+    return dict(pairs)
+
+
 def load_suites(path: Path) -> list[dict]:
     """Strictly validate a suite manifest and return its suites."""
     def invalid(message: str) -> CheckFailure:
         return CheckFailure("invalid_manifest", f"{path.name}: {message}")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys)
     except (OSError, ValueError) as error:
         raise invalid(f"cannot read or parse JSON ({error})") from error
     if not isinstance(data, dict) or set(data) != {"schema_version", "suites"}:
@@ -54,16 +61,16 @@ def load_suites(path: Path) -> list[dict]:
         raise invalid("schema_version must be the integer 1")
     if not isinstance(data["suites"], list):
         raise invalid('"suites" must be a list')
-    ids: set[str] = set()
+    ids: set[str] = set()  # casefolded: evidence names must stay unique on case-insensitive filesystems
     seen_scripts: set[str] = set()
     for suite in data["suites"]:
         if not isinstance(suite, dict) or set(suite) != {"id", "scripts"}:
             raise invalid('each suite must be an object with exactly "id" and "scripts"')
         if not isinstance(suite["id"], str) or not SUITE_ID.fullmatch(suite["id"]):
             raise invalid(f"invalid suite id {suite['id']!r}")
-        if suite["id"] in ids:
-            raise invalid(f"duplicate suite id {suite['id']!r}")
-        ids.add(suite["id"])
+        if suite["id"].casefold() in ids:
+            raise invalid(f"duplicate suite id {suite['id']!r} (ids are compared case-insensitively)")
+        ids.add(suite["id"].casefold())
         scripts = suite["scripts"]
         if not isinstance(scripts, list) or not scripts:
             raise invalid(f"suite {suite['id']} needs a non-empty scripts list")
@@ -210,6 +217,8 @@ class Run:
                 if not (self.project / script).is_file():
                     raise CheckFailure("suite_missing_script", f"Suite {name}: {script} does not exist")
             xml_path = self.output / f"suite-{name}.xml"
+            if xml_path.exists() or (self.output / f"suite-{name}.log").exists():
+                raise CheckFailure("evidence_collision", f"Suite {name}: evidence files already exist")
             record = self.command(f"suite-{name}", [self.engine, "--headless", "--path", str(self.project),
                 "-s", "addons/gut/gut_cmdln.gd", "-gconfig=",
                 "-gtest=" + ",".join(f"res://{script}" for script in scripts),
@@ -234,10 +243,14 @@ class Run:
                 raise CheckFailure("discovery_mismatch", f"Suite {name}: JUnit count/identity mismatch")
             if declared_count == 0:
                 raise CheckFailure("zero_tests", f"Suite {name}: GUT discovered zero tests")
-            executed = {case_script for case_script, _ in identities}
-            if executed - set(scripts):
-                raise CheckFailure("discovery_mismatch", f"Suite {name}: testcases from unlisted scripts "
-                                   f"{sorted(map(str, executed - set(scripts)))}")
+            # GUT reports an inner test class as "<script>.<InnerClass>"; map it back to its listed script.
+            owners = {str(classname): next((script for script in scripts
+                      if classname == script or str(classname).startswith(script + ".")), None)
+                      for classname, _ in identities}
+            unlisted = sorted(name_ for name_, owner in owners.items() if owner is None)
+            if unlisted:
+                raise CheckFailure("discovery_mismatch", f"Suite {name}: testcases from unlisted scripts {unlisted}")
+            executed = set(owners.values())
             absent = [script for script in scripts if script not in executed]
             if absent:
                 raise CheckFailure("suite_missing_script", f"Suite {name}: listed scripts produced no tests: {absent}")
@@ -302,6 +315,10 @@ class Run:
                 raise CheckFailure("control_mismatch", f"{label} did not produce failure evidence") from error
             if record["timed_out"] or record["exit_code"] == 0 or child.get("failure_kind") != expected:
                 raise CheckFailure("control_mismatch", f"{label} did not reject the intended fault")
+            if label == "suite-mismatch":
+                ran = (child.get("suites") or [{}])[0]
+                if ran.get("executed_tests") != 1 or ran.get("exit_code") != 0:
+                    raise CheckFailure("control_mismatch", "suite-mismatch did not reach GUT; it proves nothing")
             results.append({"control": label, "detector_verdict": "PASS", "probe_exit": record["exit_code"],
                             "failure_kind": child["failure_kind"], "evidence": f"{child_output.name}/result.json"})
         self.report["negative_controls"] = results
