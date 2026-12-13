@@ -1,0 +1,66 @@
+extends SceneTree
+
+const LAB = preload("res://game/presentation/characters/production_lab/weapon_silhouette/gauntlet_v2/gauntlet_lab.tscn")
+const FPS = 120.0
+var lab: Node2D
+var serial := 0
+var issues := 0
+
+func _initialize() -> void:
+    call_deferred("_run")
+
+func frame(path: String) -> void:
+    await RenderingServer.frame_post_draw
+    var img := root.get_texture().get_image()
+    if img == null or img.is_empty() or img.get_size() != Vector2i(1920,1080):
+        issues += 1
+    else:
+        var err := img.save_png(path)
+        if err != OK: issues += 1
+
+func set_pose(id: String, time: float, left: bool, heat: bool, dark: bool, body_only: bool=false) -> void:
+    lab.set("_clip",id)
+    lab.set("_time",time)
+    lab.set("_mirror",left)
+    lab.set("_heated",heat)
+    lab.set("_dark",dark)
+    lab.set("_body_only",body_only)
+    lab.call("_sample")
+
+func _run() -> void:
+    if DisplayServer.get_name() == "headless":
+        quit(1)
+        return
+    lab = LAB.instantiate()
+    lab.set_process(false)
+    root.add_child(lab)
+    await process_frame
+    var library = lab.get("_library")
+    var params := OS.get_cmdline_user_args()
+    var out := params[0]
+    var shot := params[1]
+    if shot=="clips":
+        for left: bool in [false,true]:
+            for clip: String in ["fists_ready","fist_punch"]:
+                var duration: float = library.duration(clip)
+                var count := ceili(duration*FPS)
+                for i: int in range(count+(1 if clip=="fist_punch" else 0)):
+                    set_pose(clip,minf(i/FPS,duration),left,left,left)
+                    await frame(out.path_join("frame_%04d.png" % serial))
+                    serial += 1
+                print("CAPTURE clip=",clip," duration=",duration," facing=",("left" if left else "right")," cumulative_frames=",serial)
+    else:
+        for left: bool in [false,true]:
+            var facing := "left" if left else "right"
+            for dark: bool in [false,true]:
+                var ground := "dark" if dark else "light"
+                for heat: bool in [false,true]:
+                    var state := "heat_on" if heat else "heat_off"
+                    set_pose("fist_punch",0.18,left,heat,dark)
+                    await frame(out.path_join("punch_%s_%s_%s.png" % [facing,ground,state]))
+                    serial+=1
+        set_pose("fist_punch",0.18,true,true,true,true)
+        await frame(out.path_join("body_only_left_dark.png"))
+        serial+=1
+    print("FRAMEBUFFER total=",serial," errors=",issues," renderer=",RenderingServer.get_current_rendering_method()," adapter=",RenderingServer.get_video_adapter_name())
+    quit(0 if issues==0 else 1)

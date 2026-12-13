@@ -1,0 +1,62 @@
+Gauntlet V2 independent headless verification
+Candidate 9bcee9e4d24a0512b8b9651ba34c8c9984f7d539
+Base e44e8796862f0361ad63facf2490728d0fe8cf78
+Engine version 4.7.2.stable.official.ed1daf0bf
+Worktree was clean before imports. Separate XDG data/cache/config directories were used.
+godot --headless --path . --editor --import --quit (candidate): PASS exit 0, no fatal/script/parse error.
+All smoke paths below were executed using: godot --headless --path . --script res://<path>
+
+Exit and source: 0 game/presentation/characters/production_lab/equipment_v08/equipment_smoke.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+EQUIPMENT V0.8 cases=202 samples=19988 armor_floor_max=0.0 failures=0
+
+Exit and source: 0 game/presentation/characters/production_lab/motion_v05/smoke_test.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+MOTION V0.5 samples=3606 flight=10.8772802352905 failures=0
+
+Exit and source: 0 game/presentation/characters/production_lab/motion_v07/cast_smoke.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC CAST samples=1442 min_free=4.5224781036377 release_gap=131.665451049805 failures=0
+
+Exit and source: 0 game/presentation/characters/production_lab/motion_v07/heroic_smoke.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC SLASH V0.7.2 failures=0
+
+Exit and source: 0 game/presentation/characters/production_lab/motion_v07/polish_smoke.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+POLISH smoke weapon samples=2484 failures=0
+
+Exit and source: 0 game/presentation/characters/production_lab/motion_v07/smoke_test.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ORIGINAL MOTION V0.7 samples=12346 failures=0
+
+Exit and source: 0 game/presentation/characters/production_lab/smoke_test.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+RUN belt ankle drift 0.0818 logical px; flight peak 9.5491
+CORE LAB sampled 790 poses; failures=0
+CORE LAB SMOKE PASS: hierarchy, directional movement, ground, focus and stage fit
+
+Exit and source: 1 game/presentation/characters/production_lab/sprite_run_smoke.gd
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Run atlas missing. Extract the owner asset bundle at repo root.
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _run (res://game/presentation/characters/production_lab/sprite_run_smoke.gd:18)
+
+Optional sprite-run smoke is BLOCKED by missing owner atlas, and returned the same exit 1/missing-atlas message on the exact base e44e879. This does not exercise procedural gauntlet V2.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Run atlas missing. Extract the owner asset bundle at repo root.
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _run (res://game/presentation/characters/production_lab/sprite_run_smoke.gd:18)
+
+Full 120 Hz probe: exit 0

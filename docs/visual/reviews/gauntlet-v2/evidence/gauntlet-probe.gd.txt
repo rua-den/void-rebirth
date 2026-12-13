@@ -1,0 +1,211 @@
+extends SceneTree
+
+const Prefix := "res://game/presentation/characters/production_lab/"
+const Lab = preload(Prefix + "weapon_silhouette/gauntlet_v2/gauntlet_lab.tscn")
+const Motion = preload(Prefix + "motion_v05/motion.gd")
+const Source := Prefix + "weapon_silhouette/gauntlet_v2/gauntlet_art.gd"
+const Rate := 120.0
+
+var failures: Array[String] = []
+var cold: Array[PackedVector2Array] = []
+var flame: Array[PackedVector2Array] = []
+var max_wrist := 0.0
+var max_axis := 0.0
+var max_transform := 0.0
+var max_mirror := 0.0
+var max_bone_delta := 0.0
+var max_bone_local_delta := 0.0
+var max_bone_basis_delta := 0.0
+var max_floor := {"cold": -INF, "heated": -INF}
+var counts := {}
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func expect(ok: bool, message: String) -> void:
+	if not ok and failures.size() < 20:
+		failures.append(message)
+
+func parse_source() -> void:
+	# Parse the actual candidate's _plate literal coordinates; outlines and line accents
+	# are omitted from area measurements, so this measures hard filled geometry only.
+	var regex := RegEx.create_from_string("Vector2\\((-?[0-9.]+),(-?[0-9.]+)\\)")
+	for line: String in FileAccess.get_file_as_string(Source).split("\n"):
+		if not line.strip_edges().begins_with("_plate([Vector2"):
+			continue
+		var p := PackedVector2Array()
+		for match_: RegExMatch in regex.search_all(line):
+			p.append(Vector2(float(match_.get_string(1)),float(match_.get_string(2))))
+		if p.size() >= 3:
+			if line.begins_with("        "):
+				flame.append(p)
+			else:
+				cold.append(p)
+	expect(cold.size() >= 10 and flame.size()==3, "Read candidate fill polygons")
+
+func capsule(a: Vector2, b: Vector2, radius: float) -> PackedVector2Array:
+	var cloud := PackedVector2Array()
+	for k: int in 24:
+		var offset := Vector2.from_angle(float(k)*TAU/24.0)*radius
+		cloud.append(a+offset)
+		cloud.append(b+offset)
+	var hull := Geometry2D.convex_hull(cloud)
+	hull.resize(hull.size()-1)
+	return hull
+
+func p_area(polygon: PackedVector2Array) -> float:
+	var double_area := 0.0
+	for i: int in polygon.size():
+		double_area += polygon[i].cross(polygon[(i+1)%polygon.size()])
+	return absf(double_area)*0.5
+
+func overlap(a: Array[PackedVector2Array], b: Array[PackedVector2Array]) -> float:
+	var max_area := 0.0
+	for p: PackedVector2Array in a:
+		for q: PackedVector2Array in b:
+			for r: PackedVector2Array in Geometry2D.intersect_polygons(p,q):
+				max_area = maxf(max_area,p_area(r))
+	return max_area
+
+func report_overlap(id: String, value: float, time: float, left: bool) -> void:
+	var d: Dictionary = counts.get(id,{"samples_over_1px2":0,"peak_single_fill_px2":0.0})
+	if value > 1.0:
+		d.samples_over_1px2 += 1
+	if value > d.peak_single_fill_px2:
+		d.peak_single_fill_px2 = value
+		d.time_s = time
+		d.left = left
+	counts[id] = d
+
+func get_polys(rig: Node2D, hand: int, hot: bool) -> Array[PackedVector2Array]:
+	var art: Node2D = rig.get("_art")[hand]
+	var source: Array[PackedVector2Array] = flame if hot else cold
+	var result: Array[PackedVector2Array] = []
+	for poly: PackedVector2Array in source:
+		var world := PackedVector2Array()
+		for p: Vector2 in poly:
+			world.append(rig.to_local(art.to_global(p)))
+		result.append(world)
+	return result
+
+func get_v1_polys(rig: Node2D, hand: int) -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	for part: Node in rig.get("_gloves")[hand].get_children():
+		if part is Polygon2D:
+			var p := PackedVector2Array()
+			for pt: Vector2 in part.polygon:
+				p.append(rig.to_local(part.to_global(pt)))
+			result.append(p)
+	return result
+
+func get_zones(pose: Dictionary, left: bool) -> Dictionary:
+	var p := pose.duplicate()
+	for key: String in p:
+		if p[key] is Vector2 and left:
+			p[key].x *= -1.0
+	var zones := {}
+	zones.head = capsule(p.head,p.head,Motion.HEAD_RADIUS)
+	zones.torso = capsule(p.hip,p.neck,10.5)
+	zones.neck = capsule(p.neck,p.head,7.5)
+	for s: String in ["l","r"]:
+		zones[s+"_upper"] = capsule(p.shoulder,p[s+"_elbow"],7.5)
+		zones[s+"_lower"] = capsule(p[s+"_elbow"],p[s+"_wrist"],7.0)
+	return zones
+
+func _run() -> void:
+	parse_source()
+	var lab := Lab.instantiate()
+	root.add_child(lab)
+	await process_frame
+	expect(lab.get("_ready_ok") and lab.get("_rigs").size()==4,"Lab initialized")
+	if not failures.is_empty():
+		print(failures)
+		quit(1)
+		return
+	var rigs: Array = lab.get("_rigs")
+	var lib: RefCounted = lab.get("_library")
+	var compare := 0
+	var times := {}
+	for clip: String in ["fists_ready","fist_punch"]:
+		var duration := float(lib.duration(clip))
+		var samples := ceili(duration*Rate)+1
+		times[clip] = {"duration_s":duration,"samples_per_facing":samples}
+		for step: int in samples:
+			var t := minf(float(step)/Rate,duration)
+			var baseline_mirror: Array[Vector2] = []
+			for left: bool in [false,true]:
+				lab.set("_clip",clip)
+				lab.set("_time",t)
+				lab.set("_mirror",left)
+				lab.set("_heated",false)
+				lab.set("_body_only",false)
+				lab.call("_sample")
+				var zones := get_zones(rigs[0].get_pose_data(),left)
+				for i: int in 2:
+					var v1: Node2D = rigs[i]
+					var v2: Node2D = rigs[2+i]
+					expect(v1.get_pose_data()==v2.get_pose_data(),"V1/V2 pose dictionary parity")
+					for bone_id: String in v1.get("_bones"):
+						var b1: Node2D = v1.get("_bones")[bone_id]
+						var b2: Node2D = v2.get("_bones")[bone_id]
+						max_bone_local_delta = maxf(max_bone_local_delta,b1.transform.origin.distance_to(b2.transform.origin))
+						max_bone_basis_delta = maxf(max_bone_basis_delta,maxf(b1.transform.x.distance_to(b2.transform.x),b1.transform.y.distance_to(b2.transform.y)))
+						max_bone_delta = maxf(max_bone_delta,v1.to_local(b1.global_position).distance_to(v2.to_local(b2.global_position)))
+					for j: int in 2:
+						var id := "main_hand" if j==0 else "off_hand"
+						var g1: Node2D = v1.get("_gloves")[j]
+						var g2: Node2D = v2.get("_gloves")[j]
+						var a2: Node2D = v2.get("_art")[j]
+						var anchor: Node2D = v2.get("_mounts")[id]
+						var origin := v2.to_local(a2.global_position)
+						var axis := v2.to_local(a2.to_global(Vector2.RIGHT))-origin
+						var expected_axis := v2.to_local(anchor.to_global(Vector2.RIGHT))-v2.to_local(anchor.global_position)
+						max_axis = maxf(max_axis,axis.distance_to(expected_axis))
+						max_wrist = maxf(max_wrist,origin.distance_to(v2.get_mount(id)))
+						max_transform = maxf(max_transform,v1.to_local(g1.global_position).distance_to(v2.to_local(g2.global_position)))
+						expect(a2.get_parent()==g2 and a2.transform==Transform2D.IDENTITY,"Rigid glove child")
+						expect(g1.is_visible_in_tree() and a2.is_visible_in_tree() and not a2.get("_heated"),"Cold visibility")
+						for q: Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN]:
+							var p := v2.to_local(a2.to_global(q))
+							if left:
+								var other: Vector2 = baseline_mirror.pop_front()
+								max_mirror = maxf(max_mirror,p.distance_to(Vector2(-other.x,other.y)))
+							else:
+								baseline_mirror.append(p)
+						compare += 1
+				var prev0 := get_v1_polys(rigs[0],0)
+				var prev1 := get_v1_polys(rigs[0],1)
+				report_overlap(clip+":v1_glove_vs_glove",overlap(prev0,prev1),t,left)
+				for id: String in ["head","neck","torso"]:
+					report_overlap(clip+":v1_solid_vs_"+id,maxf(overlap(prev0,[zones[id]]),overlap(prev1,[zones[id]])),t,left)
+				var p0 := get_polys(rigs[2],0,false)
+				var p1 := get_polys(rigs[2],1,false)
+				var f0 := get_polys(rigs[2],0,true)
+				var f1 := get_polys(rigs[2],1,true)
+				report_overlap(clip+":solid_glove_vs_glove",overlap(p0,p1),t,left)
+				for id: String in zones:
+					# The same arm's lower forearm/cuff and wrist are intentionally covered.
+					# Opposite forearm, both upper arms, torso, neck and head are measured separately.
+					var a := overlap(p0,[zones[id]]) if id!="r_lower" else 0.0
+					var b := overlap(p1,[zones[id]]) if id!="l_lower" else 0.0
+					report_overlap(clip+":solid_vs_"+id,maxf(a,b),t,left)
+					report_overlap(clip+":flame_vs_"+id,maxf(overlap(f0,[zones[id]]),overlap(f1,[zones[id]])),t,left)
+				for ps: Array[PackedVector2Array] in [p0,p1]:
+					for poly: PackedVector2Array in ps:
+						for pt: Vector2 in poly:
+							max_floor.cold=maxf(max_floor.cold,pt.y)
+				for ps: Array[PackedVector2Array] in [f0,f1]:
+					for poly: PackedVector2Array in ps:
+						for pt: Vector2 in poly:
+							max_floor.heated=maxf(max_floor.heated,pt.y)
+				for hot: bool in [true,false]:
+					lab.set("_heated",hot)
+					for hide_: bool in [true,false]:
+						lab.set("_body_only",hide_)
+						lab.call("_sample")
+						for ri: int in [2,3]:
+							for art: Node2D in rigs[ri].get("_art"):
+								expect(art.is_visible_in_tree()==(not hide_) and art.get("_heated")==hot,"Heat/body-only visibility matrix")
+	expect(max_axis<0.001 and max_wrist<0.001 and max_transform<0.001 and max_mirror<0.001 and max_bone_delta<0.002 and max_bone_local_delta<0.002 and max_bone_basis_delta<0.0002,"Numeric tolerance (translated/scaled world→rig coordinate roundoff)")
+	print(JSON.stringify({"sample_rate_hz":Rate,"clips":times,"mount_checks":compare,"fill_polygons":{"cold":cold.size(),"flame":flame.size()},"max_wrist_error_px":max_wrist,"max_glove_version_origin_delta_px":max_transform,"max_bone_position_delta_px":max_bone_delta,"max_bone_local_pos_delta_px":max_bone_local_delta,"max_bone_local_basis_delta":max_bone_basis_delta,"max_hand_axis_error_px":max_axis,"max_mirror_error_px":max_mirror,"floor_max_world_y":{"cold":max_floor.cold,"heated":maxf(max_floor.cold,max_floor.heated)},"overlap":counts,"failures":failures},"\t"))
+	quit(0 if failures.is_empty() else 1)
