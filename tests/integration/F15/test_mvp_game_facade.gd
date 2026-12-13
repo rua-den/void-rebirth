@@ -60,7 +60,11 @@ func test_load_rejects_unknown_content_before_applying_candidate_profile() -> vo
 		"inventory": [{"item_instance_id": "player_warrior#1", "template_id": "missing_template"}],
 		"equipment": {}, "item_counter": 1, "attempt_counter": 0, "run_seed": 9,
 	}
-	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	assert_eq(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_save_dir)), OK)
+	var malformed_save := FileAccess.open(_save_dir + "/profile.json", FileAccess.WRITE)
+	assert_not_null(malformed_save)
+	malformed_save.store_string(JSON.stringify(profile))
+	malformed_save.close()
 	var candidate := MvpGame.new(store)
 	var loaded: SaveLoadResult = candidate.initialize()
 	assert_eq(loaded.status, SaveLoadResult.STATUS_FAILED)
