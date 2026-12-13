@@ -1,0 +1,247 @@
+class_name EnemyLayer
+extends Node2D
+## Owns one EnemyView per live enemy actor (keyed by generation + actor id), depth-sorted by foot
+## Y, plus the health bars drawn above every body. Mirrors SimulationSnapshot and resolved combat
+## rows only: it never moves an actor, adds an enemy or invents an event.
+##
+## A removed actor is held for one frame ("unclaimed") so that an ACTOR_DIED row arriving right
+## after the snapshot can still turn it into a death animation. Anything not claimed by then is an
+## administrative despawn (wave clear, retry, stop) and disappears without a death.
+
+const MAX_DYING: int = 24
+const BAR_HEIGHT: float = 6.0
+const BAR_GAP: float = 2.0
+
+class Bars extends Node2D:
+	var layer: EnemyLayer
+
+	func _draw() -> void:
+		if layer == null:
+			return
+		for entry: Dictionary in layer.bar_layout():
+			var rect: Rect2 = entry["rect"]
+			var fraction: float = entry["fraction"]
+			draw_rect(rect.grow(1.5), VoidTokens.OUTLINE)
+			draw_rect(rect, Color(0.09, 0.07, 0.13, 0.95))
+			var fill: Color = VoidTokens.HP_GOOD if fraction > 0.5 else (VoidTokens.HP_LOW if fraction > 0.25 else VoidTokens.HP_CRITICAL)
+			var w: float = rect.size.x * fraction
+			if fraction > 0.0:
+				draw_rect(Rect2(rect.position, Vector2(maxf(w, 1.0), rect.size.y)), fill)
+				draw_rect(Rect2(rect.position, Vector2(maxf(w, 1.0), 1.5)), fill.lightened(0.35))
+			var ticks: int = int(rect.size.x / 24.0)
+			for k in range(1, ticks + 1):
+				var x: float = rect.position.x + rect.size.x * float(k) / float(ticks + 1)
+				draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), Color(0, 0, 0, 0.45), 1.0)
+
+var _views: Dictionary = {}
+var _limbo: Dictionary = {}
+var _dying: Array[EnemyView] = []
+var _generation: int = -1
+var _enraged: bool = false
+var _paused: bool = false
+var _speed: int = 1
+var _bars: Bars
+
+
+func _init() -> void:
+	y_sort_enabled = true
+	_bars = Bars.new()
+	_bars.name = "Bars"
+	_bars.layer = self
+	_bars.z_index = 200
+	_bars.y_sort_enabled = false
+	add_child(_bars)
+
+
+static func key_of(generation: int, actor_id: int) -> int:
+	return (generation << 32) | actor_id
+
+
+func _process(_delta: float) -> void:
+	flush_unclaimed()
+	_prune_dying()
+	_bars.queue_redraw()
+
+
+# --- Snapshot ---------------------------------------------------------------------------------
+func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
+	if snapshot == null:
+		return
+	flush_unclaimed()
+	if snapshot.generation != _generation:
+		clear()
+		_generation = snapshot.generation
+	var seen: Dictionary = {}
+	for entry: CombatantSnapshot in snapshot.actors:
+		if entry.team == Combatant.Team.PLAYER:
+			continue
+		var key: int = key_of(snapshot.generation, entry.actor.actor.actor_id)
+		seen[key] = true
+		var view: EnemyView = _views.get(key)
+		if view == null:
+			view = _spawn_view(entry)
+			_views[key] = view
+		view.observe_snapshot(entry.actor, snapshot.generation, snapshot.tick, interpolate)
+	for key: int in _views.keys():
+		if not seen.has(key):
+			var gone: EnemyView = _views[key]
+			_views.erase(key)
+			gone.visible = false
+			_limbo[key] = gone
+	_bars.queue_redraw()
+
+
+func _spawn_view(entry: CombatantSnapshot) -> EnemyView:
+	var view := EnemyView.new()
+	view.name = "Enemy_%d_%d" % [entry.actor.actor.generation, entry.actor.actor.actor_id]
+	view.configure(entry.actor.actor, entry.actor.definition_id)
+	view.set_presentation_clock(_paused, _speed)
+	view.set_enraged(_enraged, false)
+	add_child(view)
+	return view
+
+
+## Blends completed positions inside the frame; spawn and removal boundaries snap.
+func present_frame(weight: float) -> void:
+	for view: EnemyView in _views.values():
+		view.present(weight)
+	_bars.queue_redraw()
+
+
+# --- Events -----------------------------------------------------------------------------------
+## Consumes the facade's resolved rows. Rows from another generation are ignored. Returns how many
+## rows changed a view. Only ATTACK_HIT and ACTOR_DIED are meaningful here.
+func apply_events(rows: Array[Dictionary]) -> int:
+	var applied: int = 0
+	for row: Dictionary in rows:
+		var generation: int = int(row.get("generation", -1))
+		if generation != _generation:
+			continue
+		var kind: StringName = StringName(row.get("type", &""))
+		if kind == SimEvent.ATTACK_HIT:
+			var attacker: EnemyView = _live(generation, int(row.get("actor_id", 0)))
+			var target_pos: Vector2 = row.get("target_position", EnemyView.NO_TARGET)
+			if attacker != null and attacker.play_attack(attacker.actor_ref, target_pos):
+				applied += 1
+			var victim: EnemyView = _live(generation, int(row.get("target_id", 0)))
+			if victim != null and victim.play_hurt(victim.actor_ref):
+				applied += 1
+		elif kind == SimEvent.ACTOR_DIED:
+			if _kill(generation, int(row.get("actor_id", 0))):
+				applied += 1
+	return applied
+
+
+func _live(generation: int, actor_id: int) -> EnemyView:
+	return _views.get(key_of(generation, actor_id)) as EnemyView
+
+
+func _kill(generation: int, actor_id: int) -> bool:
+	var key: int = key_of(generation, actor_id)
+	var view: EnemyView = _views.get(key) as EnemyView
+	if view == null:
+		view = _limbo.get(key) as EnemyView
+	if view == null or not view.play_death(view.actor_ref):
+		return false
+	_views.erase(key)
+	_limbo.erase(key)
+	view.visible = true
+	_dying.append(view)
+	while _dying.size() > MAX_DYING:
+		var oldest: EnemyView = _dying.pop_front()
+		oldest.queue_free()
+	return true
+
+
+## Frees every removed actor that no death row claimed (administrative despawn).
+func flush_unclaimed() -> void:
+	for view: EnemyView in _limbo.values():
+		view.queue_free()
+	_limbo.clear()
+
+
+func _prune_dying() -> void:
+	for i in range(_dying.size() - 1, -1, -1):
+		if _dying[i].death_finished():
+			_dying[i].queue_free()
+			_dying.remove_at(i)
+
+
+## Removes every view, pending removal and death visual.
+func clear() -> void:
+	for view: EnemyView in _views.values():
+		view.queue_free()
+	for view: EnemyView in _limbo.values():
+		view.queue_free()
+	for view: EnemyView in _dying:
+		view.queue_free()
+	_views.clear()
+	_limbo.clear()
+	_dying.clear()
+	_enraged = false
+	_bars.queue_redraw()
+
+
+# --- Boss mood and clock ----------------------------------------------------------------------
+## Driven by the accepted boss_enraged event. The transformation plays once per false->true change.
+func set_boss_enraged(enraged: bool) -> void:
+	if enraged == _enraged:
+		return
+	_enraged = enraged
+	for view: EnemyView in _views.values():
+		view.set_enraged(enraged)
+
+
+func set_presentation_clock(paused: bool, speed: int) -> void:
+	_paused = paused
+	_speed = speed
+	for view: EnemyView in _views.values():
+		view.set_presentation_clock(paused, speed)
+	for view: EnemyView in _dying:
+		view.set_presentation_clock(paused, speed)
+
+
+# --- Introspection ----------------------------------------------------------------------------
+func live_count() -> int:
+	return _views.size()
+
+
+func unclaimed_count() -> int:
+	return _limbo.size()
+
+
+func dying_count() -> int:
+	return _dying.size()
+
+
+func view_for(actor_ref: ActorRef) -> EnemyView:
+	return _live(actor_ref.generation, actor_ref.actor_id)
+
+
+## Bar rectangles in layer space, nudged upward until no two bars overlap.
+func bar_layout() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	var keys: Array = _views.keys()
+	keys.sort()
+	for key: int in keys:
+		var view: EnemyView = _views[key]
+		var w: float = view.bar_width()
+		var anchor: Vector2 = view.hp_bar_anchor()
+		items.append({"rect": Rect2(anchor.x - w * 0.5, anchor.y - BAR_HEIGHT, w, BAR_HEIGHT), "fraction": view.hp_fraction})
+	var placed: Array[Rect2] = []
+	for item: Dictionary in items:
+		var rect: Rect2 = item["rect"]
+		var guard: int = 0
+		while guard < 40 and _hits_any(rect, placed):
+			rect.position.y -= BAR_HEIGHT + BAR_GAP
+			guard += 1
+		item["rect"] = rect
+		placed.append(rect.grow(BAR_GAP * 0.5))
+	return items
+
+
+func _hits_any(rect: Rect2, placed: Array[Rect2]) -> bool:
+	for other: Rect2 in placed:
+		if rect.intersects(other):
+			return true
+	return false

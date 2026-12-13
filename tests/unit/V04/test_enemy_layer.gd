@@ -1,0 +1,294 @@
+extends GutTest
+## V04 EnemyLayer: view lifecycle, resolved-event routing, death only from ACTOR_DIED, bounded
+## nodes at the arena cap plus the four boss adds, enrage once, bars and clock propagation.
+
+const Support = preload("res://tests/unit/V04/enemy_test_support.gd")
+const GEN: int = Support.GEN
+
+
+func _layer() -> EnemyLayer:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	return layer
+
+
+func _views(layer: EnemyLayer) -> Array[EnemyView]:
+	var out: Array[EnemyView] = []
+	for child: Node in layer.get_children():
+		if child is EnemyView and not child.is_queued_for_deletion():
+			out.append(child)
+	return out
+
+
+func _acts(list: Array) -> Array[CombatantSnapshot]:
+	var out: Array[CombatantSnapshot] = []
+	for item: CombatantSnapshot in list:
+		out.append(item)
+	return out
+
+
+func test_create_update_and_remove_views() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2(10, 0)), Support.actor(2, &"swarmer", Vector2(-30, 40))]), 1))
+	assert_eq(layer.live_count(), 2)
+	assert_eq(_views(layer).size(), 2)
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2(14, 2)), Support.actor(2, &"swarmer", Vector2(-30, 40))]), 2))
+	assert_eq(layer.live_count(), 2)
+	assert_eq(layer.view_for(ActorRef.create(GEN, 1)).position, Vector2(14, 2))
+	layer.render(Support.snapshot(_acts([Support.actor(2, &"swarmer", Vector2(-30, 40))]), 3))
+	assert_eq(layer.live_count(), 1)
+	assert_null(layer.view_for(ActorRef.create(GEN, 1)))
+	layer.flush_unclaimed()
+	await wait_frames(2)
+	assert_eq(_views(layer).size(), 1, "removed actor leaves no node")
+
+
+func test_player_team_is_never_given_an_enemy_view() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.player(), Support.actor(1, &"grunt", Vector2.ZERO)])))
+	assert_eq(layer.live_count(), 1)
+	assert_null(layer.view_for(ActorRef.create(GEN, 99)))
+
+
+func test_administrative_despawn_never_plays_a_death() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"brute", Vector2.ZERO)]), 1))
+	layer.render(Support.snapshot(_acts([]), 2))
+	assert_eq(layer.unclaimed_count(), 1)
+	layer.flush_unclaimed()
+	assert_eq(layer.dying_count(), 0, "no death visual without ACTOR_DIED")
+	assert_eq(layer.unclaimed_count(), 0)
+	await wait_frames(2)
+	assert_eq(_views(layer).size(), 0)
+
+
+func test_actor_died_after_the_snapshot_removed_it_plays_one_death() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"brute", Vector2(5, 6))]), 1))
+	layer.render(Support.snapshot(_acts([]), 2))
+	var applied: int = layer.apply_events(Support.rows([Support.died_row(1)]))
+	assert_eq(applied, 1)
+	assert_eq(layer.dying_count(), 1)
+	assert_eq(layer.unclaimed_count(), 0)
+	var dying: EnemyView = _views(layer)[0]
+	assert_true(dying.is_dying())
+	assert_eq(dying.position, Vector2(5, 6), "dies where it stood")
+	assert_eq(layer.apply_events(Support.rows([Support.died_row(1)])), 0, "a repeated row does nothing")
+	layer.flush_unclaimed()
+	assert_eq(_views(layer).size(), 1, "death visual outlives the removed actor")
+
+
+func test_actor_died_while_actor_is_still_live_then_removed() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2.ZERO)]), 1))
+	assert_eq(layer.apply_events(Support.rows([Support.died_row(1)])), 1)
+	assert_eq(layer.live_count(), 0)
+	layer.render(Support.snapshot(_acts([]), 2))
+	assert_eq(layer.dying_count(), 1)
+	assert_eq(layer.unclaimed_count(), 0)
+
+
+func test_death_visual_finishes_and_is_pruned() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"swarmer", Vector2.ZERO)]), 1))
+	layer.render(Support.snapshot(_acts([]), 2))
+	layer.apply_events(Support.rows([Support.died_row(1)]))
+	var view: EnemyView = _views(layer)[0]
+	view.advance(5.0)
+	layer._process(0.0)
+	assert_eq(layer.dying_count(), 0)
+	await wait_frames(2)
+	assert_eq(_views(layer).size(), 0)
+
+
+func test_rows_for_unknown_actors_or_other_generations_are_ignored() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2.ZERO)]), 1))
+	assert_eq(layer.apply_events(Support.rows([Support.died_row(1, GEN + 1)])), 0, "stale generation")
+	assert_eq(layer.apply_events(Support.rows([Support.died_row(77)])), 0, "unknown actor")
+	assert_eq(layer.apply_events(Support.rows([Support.hit_row(88, 77)])), 0)
+	assert_eq(layer.apply_events(Support.rows([{"type": &"something_else", "generation": GEN, "actor_id": 1}])), 0, "other types ignored")
+	assert_eq(layer.dying_count(), 0)
+	assert_false(layer.view_for(ActorRef.create(GEN, 1)).is_dying())
+
+
+func test_attack_hit_animates_enemy_attacker_and_enemy_victim_only() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.player(), Support.actor(1, &"grunt", Vector2(50, 0)), Support.actor(2, &"brute", Vector2(90, 0))]), 1))
+	var enemy: EnemyView = layer.view_for(ActorRef.create(GEN, 1))
+	var other: EnemyView = layer.view_for(ActorRef.create(GEN, 2))
+	# Enemy hits the player: the enemy attacks, no victim view exists.
+	assert_eq(layer.apply_events(Support.rows([Support.hit_row(1, 99)])), 1)
+	assert_true(enemy.is_attacking())
+	assert_false(other.is_attacking())
+	# The player hits an enemy: that enemy flinches, nothing attacks.
+	assert_eq(layer.apply_events(Support.rows([Support.hit_row(99, 2)])), 1)
+	assert_gt(other.hurt_amount(), 0.0)
+	assert_eq(enemy.hurt_amount(), 0.0)
+
+
+func test_attack_row_turns_the_attacker_toward_the_target_anchor() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2(50, 0))]), 1))
+	var row: Dictionary = Support.hit_row(1, 99)
+	row["target_position"] = Vector2(-400, 0)
+	layer.apply_events(Support.rows([row]))
+	assert_eq(layer.view_for(ActorRef.create(GEN, 1)).facing, -1.0)
+
+
+func test_generation_change_clears_everything() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2.ZERO), Support.actor(2, &"brute", Vector2.ZERO)]), 1))
+	layer.render(Support.snapshot(_acts([Support.actor(2, &"brute", Vector2.ZERO)]), 2))
+	layer.apply_events(Support.rows([Support.died_row(1)]))
+	assert_eq(layer.dying_count(), 1)
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2.ZERO, 50, 100, GEN + 1)]), 1, GEN + 1))
+	assert_eq(layer.live_count(), 1)
+	assert_eq(layer.dying_count(), 0)
+	assert_null(layer.view_for(ActorRef.create(GEN, 2)))
+	await wait_frames(2)
+	assert_eq(_views(layer).size(), 1, "no stale nodes after a retry")
+
+
+func test_clear_leaves_no_views_and_resets_mood() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"hollow_warden", Vector2.ZERO), Support.actor(2, &"grunt", Vector2.ZERO)]), 1))
+	layer.set_boss_enraged(true)
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"hollow_warden", Vector2.ZERO)]), 2))
+	layer.apply_events(Support.rows([Support.died_row(2)]))
+	layer.clear()
+	assert_eq(layer.live_count() + layer.dying_count() + layer.unclaimed_count(), 0)
+	await wait_frames(2)
+	assert_eq(_views(layer).size(), 0)
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"hollow_warden", Vector2.ZERO)]), 1))
+	assert_false(layer.view_for(ActorRef.create(GEN, 1)).enraged, "a cleared layer is calm again")
+
+
+func test_boss_enrage_applies_once_and_boss_adds_stay_ordinary() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"hollow_warden", Vector2.ZERO)]), 1))
+	var boss: EnemyView = layer.view_for(ActorRef.create(GEN, 1))
+	layer.set_boss_enraged(true)
+	assert_true(boss.enraged)
+	assert_true(boss.burst_playing())
+	boss.advance(2.0)
+	layer.set_boss_enraged(true)
+	assert_false(boss.burst_playing(), "second accept does not replay")
+	# The four adds are plain spawn snapshots; they carry no boss mood.
+	var actors: Array[CombatantSnapshot] = [Support.actor(1, &"hollow_warden", Vector2.ZERO)]
+	for i in 4:
+		actors.append(Support.actor(10 + i, &"swarmer", Vector2(-200 + i * 30, 50)))
+	layer.render(Support.snapshot(actors, 2))
+	assert_eq(layer.live_count(), 5)
+	for i in 4:
+		var add: EnemyView = layer.view_for(ActorRef.create(GEN, 10 + i))
+		assert_false(add.enraged)
+		assert_false(add.burst_playing())
+	# A warden that appears while the mood is already set snaps without a second burst.
+	layer.render(Support.snapshot(_acts([Support.actor(30, &"hollow_warden", Vector2.ZERO)]), 3))
+	var late: EnemyView = layer.view_for(ActorRef.create(GEN, 30))
+	assert_true(late.enraged)
+	assert_false(late.burst_playing())
+
+
+func test_node_count_is_bounded_at_the_enemy_cap_plus_boss_and_four_adds() -> void:
+	var cap: int = ArenaDefinition.fixture().enemy_cap
+	var total: int = cap + 4 + 1
+	var layer: EnemyLayer = _layer()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var profiles: Array[StringName] = [&"grunt", &"swarmer", &"brute"]
+	for tick in 120:
+		var actors: Array[CombatantSnapshot] = []
+		for i in total:
+			var profile: StringName = &"hollow_warden" if i == 0 else profiles[i % 3]
+			actors.append(Support.actor(i + 1, profile, Vector2(rng.randf_range(-300, 300), rng.randf_range(-200, 200))))
+		layer.render(Support.snapshot(actors, tick + 1, GEN), true)
+		layer.present_frame(0.5)
+	assert_eq(layer.live_count(), total)
+	assert_eq(layer.get_child_count(), total + 1, "one view per actor plus the bar canvas, no growth over 120 ticks")
+	# Churn: every wave clears and respawns. Nodes still stay bounded.
+	for wave in 30:
+		layer.render(Support.snapshot(_acts([]), 1000 + wave * 2))
+		layer.flush_unclaimed()
+		var actors: Array[CombatantSnapshot] = []
+		for i in total:
+			actors.append(Support.actor(500 + wave * 100 + i, &"grunt", Vector2(i * 10, 0)))
+		layer.render(Support.snapshot(actors, 1001 + wave * 2))
+		await wait_frames(1)
+	assert_lte(layer.get_child_count(), total * 2 + 1)
+	layer.clear()
+	await wait_frames(2)
+	assert_eq(layer.get_child_count(), 1)
+
+
+func test_dying_visuals_are_capped() -> void:
+	var layer: EnemyLayer = _layer()
+	var actors: Array[CombatantSnapshot] = []
+	for i in 40:
+		actors.append(Support.actor(i + 1, &"swarmer", Vector2(i, 0)))
+	layer.render(Support.snapshot(actors, 1))
+	layer.render(Support.snapshot(_acts([]), 2))
+	var rows: Array[Dictionary] = []
+	for i in 40:
+		rows.append(Support.died_row(i + 1))
+	layer.apply_events(rows)
+	assert_eq(layer.dying_count(), EnemyLayer.MAX_DYING)
+
+
+func test_depth_sort_and_bars_above_bodies() -> void:
+	var layer: EnemyLayer = _layer()
+	assert_true(layer.y_sort_enabled)
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2(0, 80)), Support.actor(2, &"grunt", Vector2(0, -80))])))
+	var bars: Node2D = layer.get_node("Bars")
+	assert_gt(bars.z_index, 0)
+	assert_gt(layer.view_for(ActorRef.create(GEN, 1)).position.y, layer.view_for(ActorRef.create(GEN, 2)).position.y)
+
+
+func test_overlapping_enemies_get_non_overlapping_readable_bars() -> void:
+	var layer: EnemyLayer = _layer()
+	var actors: Array[CombatantSnapshot] = []
+	var profiles: Array[StringName] = [&"grunt", &"swarmer", &"brute", &"grunt"]
+	for i in 12:
+		actors.append(Support.actor(i + 1, profiles[i % 4], Vector2(i * 3, i % 2), 10 + i * 7, 100))
+	layer.render(Support.snapshot(actors))
+	var items: Array[Dictionary] = layer.bar_layout()
+	assert_eq(items.size(), 12)
+	for i in items.size():
+		var a: Rect2 = items[i]["rect"]
+		assert_gt(a.size.x, 20.0)
+		assert_gt(a.size.y, 4.0)
+		for j in range(i + 1, items.size()):
+			var b: Rect2 = items[j]["rect"]
+			assert_false(a.intersects(b), "bars %d and %d overlap" % [i, j])
+	var fractions: Array[float] = []
+	for item: Dictionary in items:
+		fractions.append(item["fraction"])
+	assert_almost_eq(fractions[0], 0.10, 0.001)
+	assert_almost_eq(fractions[11], 0.87, 0.001)
+
+
+func test_clock_propagates_to_existing_and_new_views() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2.ZERO)]), 1))
+	layer.set_presentation_clock(true, 2)
+	var first: EnemyView = layer.view_for(ActorRef.create(GEN, 1))
+	assert_true(first.is_clock_paused())
+	assert_eq(first.clock_speed(), 2)
+	layer.render(Support.snapshot(_acts([Support.actor(1, &"grunt", Vector2.ZERO), Support.actor(2, &"swarmer", Vector2.ZERO)]), 2))
+	var second: EnemyView = layer.view_for(ActorRef.create(GEN, 2))
+	assert_true(second.is_clock_paused())
+	assert_eq(second.clock_speed(), 2)
+
+
+func test_layer_never_alters_actor_positions_or_counts() -> void:
+	var layer: EnemyLayer = _layer()
+	var actors: Array[CombatantSnapshot] = []
+	for i in 6:
+		actors.append(Support.actor(i + 1, &"grunt", Vector2(i * 17.5, -i * 9.25)))
+	var snap: SimulationSnapshot = Support.snapshot(actors)
+	layer.render(snap)
+	assert_eq(layer.live_count(), snap.actors.size())
+	for entry: CombatantSnapshot in snap.actors:
+		assert_eq(layer.view_for(entry.actor.actor).position, entry.actor.position)
+		assert_eq(entry.actor.position, Vector2((entry.actor.actor.actor_id - 1) * 17.5, -(entry.actor.actor.actor_id - 1) * 9.25))
