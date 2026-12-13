@@ -8,6 +8,10 @@ var look: GearDisplay.Entry
 var charge: float = 0.0
 var phase: float = 0.0
 
+## Strength multiplier of the staff-head halo: the tier-3 orb is calmer so it does not wash out the hood.
+func halo_scale() -> float:
+	return 0.55 if look != null and look.tier == 3 else 1.0
+
 func tip_offset() -> Vector2:
 	return Vector2(tip_length(), 0.0)
 
@@ -110,7 +114,8 @@ func _draw_staff() -> void:
 	var r: float = 3.8 + float(tier) * 0.6
 	var bob: float = 0.0 if tier < 3 else sin(phase * 2.2) * 0.9
 	head += Vector2(0.0, bob)
-	glow(head, r * (2.6 + 2.2 * charge), core, 0.9 + charge * 1.6)
+	var halo: float = halo_scale()
+	glow(head, r * (2.4 + 1.3 * charge) * (0.8 if tier == 3 else 1.0), core, (0.8 + charge * 0.9) * halo)
 	plate(PackedVector2Array([head + Vector2(-r * 1.25, 0.0), head + Vector2(0.0, -r), head + Vector2(r * 1.25, 0.0), head + Vector2(0.0, r)]), crystal, 1.0)
 	draw_colored_polygon(PackedVector2Array([head + Vector2(-r * 0.8, 0.0), head + Vector2(0.0, -r * 0.6), head + Vector2(r * 0.4, 0.0), head + Vector2(0.0, r * 0.2)]), core)
 	draw_line(head + Vector2(-r * 0.6, -r * 0.1), head + Vector2(0.0, -r * 0.7), Color.WHITE, 0.8, true)

@@ -34,6 +34,14 @@ const BATCH_ROWS: int = 32
 const BATCH_ROWS_4X: int = 12
 const MAX_FRAME_DELTA: float = 0.1
 const CHEST_LIFT: float = 42.0
+## Used when no rig/enemy height is known (tests, headless layers without an ArenaView parent).
+const DEFAULT_PLAYER_HEIGHT: float = 150.0
+const CHEST_FRACTION: float = 0.52
+## Candidate (x, y) offsets for a new floating number, tried in order until one is free.
+const _NUMBER_LANES: Array[Vector2] = [
+	Vector2(0.0, 0.0), Vector2(-34.0, -8.0), Vector2(34.0, -8.0), Vector2(0.0, -24.0),
+	Vector2(-38.0, -30.0), Vector2(38.0, -30.0), Vector2(0.0, -48.0), Vector2(-60.0, -18.0), Vector2(60.0, -18.0),
+]
 const FLASH_INTENSITY: float = 0.55
 const FLASH_INTENSITY_REDUCED: float = 0.16
 const _KIND_CAPS: Dictionary = {
@@ -82,6 +90,7 @@ var _stat_duplicates: int = 0
 var _stat_omitted: int = 0
 var _stat_evicted: int = 0
 var _batch_numbers: Dictionary = {}
+var _heights: Dictionary = {}
 var _was_live: bool = false
 
 
@@ -116,6 +125,13 @@ func bind_boss(actor_id: int) -> void:
 	_boss_id = actor_id
 
 
+## Optional explicit visual height (feet to head top, layer pixels) for an actor. Without it the
+## layer asks its parent for the rig / enemy view height, and finally falls back to fixed offsets.
+func set_actor_height(actor_id: int, height_px: float) -> void:
+	if height_px > 1.0 and is_finite(height_px):
+		_remember_height(actor_id, height_px)
+
+
 ## Optional hard scope: rows/events of any other (generation, character, attempt) are dropped.
 ## Without it the layer adopts the newest scope it sees and purges when that scope changes.
 func set_scope(generation: int, character_id: StringName, attempt_id: int) -> void:
@@ -134,6 +150,7 @@ func clear() -> void:
 	_player_id = -1
 	_player_class = &""
 	_boss_id = -1
+	_heights.clear()
 	_stat_dropped = 0
 	_stat_duplicates = 0
 	_stat_omitted = 0
@@ -392,8 +409,51 @@ func _note_anchor(actor_id: int, at: Vector2) -> void:
 	_anchors[actor_id] = at
 
 
-func _lift(actor_id: int) -> Vector2:
+func _remember_height(actor_id: int, height_px: float) -> void:
+	if not _heights.has(actor_id) and _heights.size() >= ANCHOR_CAP:
+		_heights.erase(_heights.keys()[0])
+	_heights[actor_id] = height_px
+
+
+## Visual height of an actor: explicit value, else the sibling PlayerRig / EnemyView measurement
+## (PlayerRig.body_height, EnemyView.silhouette_bounds), else -1 (unknown).
+func _height_of(actor_id: int, generation: int) -> float:
+	if _heights.has(actor_id) and actor_id != _player_id:
+		return float(_heights[actor_id])
+	var parent: Node = get_parent()
+	if parent == null:
+		return float(_heights.get(actor_id, -1.0))
+	if actor_id == _player_id:
+		for child: Node in parent.get_children():
+			var rig: PlayerRig = child as PlayerRig
+			if rig != null and rig.actor_ref.actor_id == actor_id:
+				var h: float = rig.body_height()
+				if h > 1.0:
+					return h
+		return float(_heights.get(actor_id, -1.0))
+	if parent.has_method(&"enemy_layer"):
+		var layer: EnemyLayer = parent.call(&"enemy_layer") as EnemyLayer
+		var view: EnemyView = layer.view_for(ActorRef.create(generation, actor_id)) if layer != null else null
+		if view != null:
+			var h: float = -view.silhouette_bounds().position.y
+			if h > 1.0:
+				_remember_height(actor_id, h)
+				return h
+	return -1.0
+
+
+## Chest anchor offset above the feet.
+func _lift(actor_id: int, generation: int = 0) -> Vector2:
+	var h: float = _height_of(actor_id, generation)
+	if h > 1.0:
+		return Vector2(0.0, -h * CHEST_FRACTION)
 	return Vector2(0.0, -CHEST_LIFT * (1.5 if actor_id == _boss_id and _boss_id >= 0 else 1.0))
+
+
+## Head-top height of the bound player (reward / level-up text stacks above it).
+func _player_top() -> float:
+	var h: float = _height_of(_player_id, _scope_generation)
+	return h if h > 1.0 else DEFAULT_PLAYER_HEIGHT
 
 
 func _spawn_hit(row: Dictionary) -> void:
@@ -408,9 +468,10 @@ func _spawn_hit(row: Dictionary) -> void:
 		_stat_omitted += 1
 		return
 	_note_anchor(target_id, target_ground)
-	var target_pos: Vector2 = target_ground + _lift(target_id)
+	var generation: int = int(row["generation"])
+	var target_pos: Vector2 = target_ground + _lift(target_id, generation)
 	var has_actor: bool = actor_ground.is_finite()
-	var actor_pos: Vector2 = actor_ground + _lift(actor_id) if has_actor else NO_ANCHOR
+	var actor_pos: Vector2 = actor_ground + _lift(actor_id, generation) if has_actor else NO_ANCHOR
 	var dir: Vector2 = Vector2.RIGHT
 	if has_actor and actor_pos.distance_to(target_pos) > 0.5:
 		dir = (target_pos - actor_pos).normalized()
@@ -496,13 +557,37 @@ func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, s
 	if stacked >= (1 if _speed >= 4 else 3):
 		_stat_dropped += 1
 		return
-	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, at + Vector2(0.0, -26.0))
+	var base: Vector2 = at + Vector2(0.0, -26.0)
+	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, base)
 	if number != null:
 		number.text = str(int(raw))
 		number.color = color
 		number.actor_id = target_id
 		number.seed_value = seed_value
 		number.variant = mini(stacked, 3)
+		number.to = _free_number_lane(number, base)
+
+
+## Picks the first lane offset whose number box does not overlap a number still on screen, so
+## simultaneous hits (4x bursts, cleave) fan out instead of printing on top of each other.
+func _free_number_lane(fresh: FxEffect, base: Vector2) -> Vector2:
+	var best: Vector2 = _NUMBER_LANES[0]
+	var best_hits: int = 1 << 20
+	for lane: Vector2 in _NUMBER_LANES:
+		var hits: int = 0
+		var spot: Vector2 = base + lane
+		for e: FxEffect in _pool:
+			if not e.active or e.kind != FxEffect.Kind.NUMBER or e == fresh:
+				continue
+			var other: Vector2 = FxPainter.number_position(e)
+			if absf(other.x - spot.x) < 52.0 and absf(other.y - spot.y) < 24.0:
+				hits += 1
+		if hits < best_hits:
+			best_hits = hits
+			best = lane
+		if hits == 0:
+			break
+	return best
 
 
 func _spawn_death(row: Dictionary) -> void:
@@ -514,7 +599,7 @@ func _spawn_death(row: Dictionary) -> void:
 	_note_anchor(actor_id, ground)
 	var is_player: bool = _player_id >= 0 and actor_id == _player_id
 	var is_boss: bool = _boss_id >= 0 and actor_id == _boss_id
-	var burst: FxEffect = _spawn(FxEffect.Kind.DEATH_BURST, ground + Vector2(0.0, -30.0 * (1.6 if is_boss else 1.0)))
+	var burst: FxEffect = _spawn(FxEffect.Kind.DEATH_BURST, ground + _lift(actor_id, int(row["generation"])) * 0.8)
 	if burst != null:
 		burst.seed_value = (int(row["generation"]) * 7919 + int(row["event_id"]) * 104729 + actor_id) & 0x7fffffff
 		burst.color = VoidTokens.ENEMY_RIM
@@ -535,7 +620,7 @@ func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 	var spawned: int = 0
 	var exp_amount: int = int(event.get("exp", 0))
 	if exp_amount > 0:
-		var exp_text: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -150.0))
+		var exp_text: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 10.0))
 		if exp_text != null:
 			exp_text.text = "+%d EXP" % exp_amount
 			exp_text.color = VoidTokens.EXP_BLUE
@@ -543,7 +628,7 @@ func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 	var status: String = String(event.get("loot_status", ""))
 	var item: String = humanize(String(event.get("loot_template_id", "")))
 	if status == "admitted" or status == "rejected":
-		var loot: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -178.0))
+		var loot: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 38.0))
 		if loot != null:
 			if status == "admitted":
 				loot.text = item
@@ -563,6 +648,8 @@ func _spawn_level_up(event: Dictionary, ground: Vector2) -> int:
 		return 0
 	var level: int = int(event.get("level", 0))
 	ring.text = "LEVEL %d" % level if level > 0 else "LEVEL UP"
+	ring.size = _player_top() / DEFAULT_PLAYER_HEIGHT
+	ring.seed_value = level
 	return 1
 
 
