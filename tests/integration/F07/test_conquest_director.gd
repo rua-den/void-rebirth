@@ -2,10 +2,12 @@ extends GutTest
 ## F07-T04: ConquestDirector against a real CombatSession (AC02/AC03/AC04).
 
 var _h: ConquestHarness
+var _errors: Array[String] = []
 
 
 func before_each() -> void:
 	_h = ConquestHarness.new()
+	_errors = []
 
 
 func after_each() -> void:
@@ -42,17 +44,54 @@ func test_zero_live_between_deferred_spawns_does_not_complete() -> void:
 
 func test_wave_scaling_applied_to_enemy_stats() -> void:
 	_h.start(1, 10, 30, 0, 0)
-	# Wave 10 grunt: 40 * (100 + 4*9)/100 = 54 hp; swarmer 20*136/100 = 27.
+	# Wave 10 grunt: hp 40*136/100 = 54; attack 8*127/100 = 10 (floor). Unhit, after phase 0.
 	var checked: int = 0
 	for _i: int in 400:
 		_h.session.step()
 		for entry: CombatantSnapshot in _h.session.snapshot().actors:
-			if entry.actor.definition_id == &"grunt" and entry.actor.hp == entry.actor.max_hp:
-				assert_eq(entry.actor.max_hp, 54)
+			if entry.actor.definition_id == &"grunt" and entry.actor.max_hp == 54:
+				assert_eq(entry.actor.hp, 54)
 				checked += 1
 		if checked > 0:
 			break
-	assert_gt(checked, 0)
+	assert_gt(checked, 0, "scaled grunt seen")
+	var base := FixtureStatTables.profile(&"grunt").base
+	var diag := ValidationResult.new()
+	var scaled: StatBlock = StatCalculator.scale_for_wave(base, 10, 4, 3, diag)
+	assert_eq([scaled.max_hp, scaled.attack], [54, 10])
+
+
+func _bad_entry(id: StringName) -> WaveEntry:
+	return WaveEntry.create(id, &"no_such_profile", 0)
+
+
+func test_rejected_ordinary_spawn_fails_run_never_completes() -> void:
+	_h.director.report_error = func(m: String) -> void: _errors.append(m)
+	_h.director.schedule_override = [_bad_entry(&"w1c0s0")]
+	_h.start(1, 1, 30, 900, 100000)
+	assert_true(_h.director.is_failed())
+	for _i: int in 200:
+		_h.session.step()
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 0)
+	assert_eq(_h.count(ConquestEvent.RUN_FAILED), 1)
+	assert_eq(_h.events[_h.events.size() - 1].reason, &"spawn_failed")
+	assert_eq(_errors.size(), 1)
+	assert_string_contains(_errors[0], "w1c0s0")
+
+
+func test_rejected_boss_spawn_fails_run_no_permanent_wait() -> void:
+	var boss: WaveEntry = _bad_entry(&"w30c0boss")
+	_h.director.report_error = func(m: String) -> void: _errors.append(m)
+	_h.director.schedule_override = [boss]
+	_h.start(1, 30, 30, 900, 100000)
+	assert_true(_h.director.is_failed())
+	for _i: int in 200:
+		_h.session.step()
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 0)
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 0)
+	assert_eq(_h.events[_h.events.size() - 1].reason, &"spawn_failed")
+	assert_eq(_errors.size(), 1)
+	assert_string_contains(_errors[0], "w30c0boss")
 
 
 func test_player_death_fails_clears_pending_and_stops_spawning() -> void:

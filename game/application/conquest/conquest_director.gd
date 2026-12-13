@@ -23,6 +23,11 @@ var _boss_ref: ActorRef = ActorRef.none()
 var _scale_wave_by_spawn: Dictionary = {}  # spawn_id -> int wave
 var _delivered: Dictionary = {}  # identity -> true (duplicate delivery guard)
 var _wired: bool = false
+## Test seam: when non-empty replaces the built schedule of the next wave start.
+## Error sink (default push_error). Tests inject a recorder because the bootstrap check treats
+## engine "ERROR:" log lines as failures.
+var report_error: Callable = _default_report
+var schedule_override: Array[WaveEntry] = []
 
 
 func _init(p_session: CombatSession) -> void:
@@ -55,6 +60,7 @@ func detach() -> void:
 		_wired = false
 		session.phase5_pre_spawn.disconnect(_on_pre_spawn)
 		session.spawner().placed.disconnect(_on_placed)
+		session.spawner().failed.disconnect(_on_spawn_failed)
 
 
 func is_failed() -> bool:
@@ -77,11 +83,16 @@ func hud_text() -> String:
 	return "\n".join(lines)
 
 
+static func _default_report(message: String) -> void:
+	push_error(message)
+
+
 func _wire() -> void:
 	if not _wired:
 		_wired = true
 		session.phase5_pre_spawn.connect(_on_pre_spawn)
 		session.spawner().placed.connect(_on_placed)
+		session.spawner().failed.connect(_on_spawn_failed)
 
 
 func _attach(p_player: ActorRef, p_run_seed: int) -> void:
@@ -135,7 +146,9 @@ func _handle(events: Array[ConquestEvent]) -> void:
 				_enqueue(WaveSchedule.build_enrage_adds(run.wave))
 			ConquestEvent.WAVE_STARTED:
 				last_enrage_message = false
+				conquest_event.emit(event)
 				_start_wave()
+				continue
 		conquest_event.emit(event)
 
 
@@ -158,6 +171,8 @@ func _start_wave() -> void:
 	else:
 		entries = WaveSchedule.build_ordinary(WaveFixture.FARM_WAVE if run.farm else run.wave, run.cycle, rng)
 		_boss_id = &""
+	if not schedule_override.is_empty():
+		entries = schedule_override.duplicate()
 	session.spawner().reset_cadence(session.host().tick())
 	_enqueue(entries)
 
@@ -172,11 +187,28 @@ func _enqueue(entries: Array[WaveEntry]) -> void:
 		if entry.scale_wave > 1:
 			_scale_wave_by_spawn[entry.spawn_id] = entry.scale_wave
 		requests.append(request)
-	session.enqueue_spawns(requests)
+	var results: Array[SpawnResult] = session.enqueue_spawns(requests)
+	for result: SpawnResult in results:
+		if result.outcome == SpawnResult.Outcome.REJECTED:
+			_fail_spawn(result)
+			return
+
+
+## No policy exists for a scheduled spawn that cannot be placed: fail loudly, never complete.
+func _on_spawn_failed(result: SpawnResult) -> void:
+	_fail_spawn(result)
+
+
+func _fail_spawn(result: SpawnResult) -> void:
+	if run.phase == ConquestRun.Phase.FAILED or session.generation() != _generation:
+		return
+	report_error.call("ConquestDirector: spawn %s failed (%s): wave cannot complete; run FAILED" % [result.spawn_id, result.reason])
+	_handle(run.fail(&"spawn_failed"))
 
 
 ## D08 wave scaling via the existing phase-0 stat-change path (flat contribution = scaled - base);
-## applied before the enemy's first tick of combat.
+## applied before the enemy's first tick of combat. A scaling failure (null from
+## StatCalculator.scale_for_wave) is reported with push_error and that enemy is left unscaled.
 func _on_placed(result: SpawnResult) -> void:
 	var wave: int = _scale_wave_by_spawn.get(result.spawn_id, 0)
 	if wave <= 1:
@@ -190,7 +222,7 @@ func _on_placed(result: SpawnResult) -> void:
 		profile.base, wave, FixtureStatTables.ENEMY_HP_PCT_PER_WAVE, FixtureStatTables.ENEMY_ATTACK_PCT_PER_WAVE, diagnostics
 	)
 	if scaled == null:
-		push_error("ConquestDirector: wave scaling failed: %s" % diagnostics.summary())
+		report_error.call("ConquestDirector: wave scaling failed: %s" % diagnostics.summary())
 		return
 	var flat := StatBlock.create(scaled.max_hp - profile.base.max_hp, scaled.attack - profile.base.attack, 0)
 	var contribution := StatContribution.create(&"wave_scaling", flat, StatBlock.new())

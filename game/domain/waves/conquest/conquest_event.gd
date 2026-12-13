@@ -18,3 +18,5 @@ var tick: int = 0
 var wave: int = 0
 var cycle: int = 0
 var identity: StringName = &""
+## run_failed only: "player_died" or "spawn_failed".
+var reason: StringName = &""

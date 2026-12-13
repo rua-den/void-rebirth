@@ -68,7 +68,7 @@ func step(player_alive: bool, pending: int, live: int, boss_dead: bool) -> Array
 	tick += 1
 	if not player_alive:
 		phase = Phase.FAILED
-		events.append(_event(ConquestEvent.RUN_FAILED, &"failed"))
+		events.append(_failed_event(&"player_died"))
 		return events
 	if phase == Phase.INTERMISSION:
 		intermission_left -= 1
@@ -91,6 +91,21 @@ func step(player_alive: bool, pending: int, live: int, boss_dead: bool) -> Array
 		events.append(_completed)
 		intermission_left = WaveFixture.FARM_INTERMISSION_TICKS
 	return events
+
+
+## Fails the attempt for a non-combat reason (for example a scheduled spawn that could not be
+## placed). Never completes the wave. Retry is allowed afterwards.
+func fail(reason: StringName) -> Array[ConquestEvent]:
+	if phase == Phase.FAILED:
+		return []
+	phase = Phase.FAILED
+	return [_failed_event(reason)]
+
+
+func _failed_event(reason: StringName) -> ConquestEvent:
+	var event: ConquestEvent = _event(ConquestEvent.RUN_FAILED, &"failed")
+	event.reason = reason
+	return event
 
 
 func _advance_wave() -> void:
