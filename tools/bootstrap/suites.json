@@ -28,6 +28,14 @@
         "tests/integration/F03/test_simulation_host.gd",
         "tests/integration/F03/test_clock_adapter.gd"
       ]
+    },
+    {
+      "id": "F06",
+      "scripts": [
+        "tests/unit/F06/test_mage_content_and_create.gd",
+        "tests/integration/F06/test_mage_combat_behavior.gd",
+        "tests/scenarios/F06/test_warrior_vs_mage_distinction.gd"
+      ]
     }
   ]
 }
