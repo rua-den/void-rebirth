@@ -121,15 +121,15 @@ class WeaponGlyph extends Node2D:
 			draw_line(Vector2(1.0, 1.0), Vector2(-3.0, 7.0), _INK, 3.5, true)
 			draw_line(Vector2(1.0, 1.0), Vector2(-2.0, 6.0), _WARRIOR, 1.1, true)
 		else:
-			draw_line(Vector2(0.0, 0.0), Vector2(7.0, -39.0), Color("080a0f"), 5.0, true)
-			draw_line(Vector2(0.0, 0.0), Vector2(7.0, -39.0), _MAGE, 2.1, true)
+			draw_line(Vector2(0.0, 0.0), Vector2(3.0, -14.0), Color("080a0f"), 5.0, true)
 			var crystal := PackedVector2Array([
-				Vector2(7.0, -49.0), Vector2(12.0, -42.0), Vector2(8.0, -35.0),
-				Vector2(2.0, -39.0), Vector2(3.0, -46.0)
+				Vector2(3.0, -20.0), Vector2(7.0, -16.0), Vector2(4.0, -10.0),
+				Vector2(0.0, -13.0), Vector2(0.0, -18.0)
 			])
+			draw_line(Vector2(0.0, 0.0), Vector2(3.0, -14.0), _MAGE, 2.1, true)
 			draw_colored_polygon(crystal, _MAGE)
 			draw_polyline(_closed(crystal), _INK, 1.6, true)
-			draw_line(Vector2(7.0, -47.0), Vector2(9.0, -42.0), _ICE, 1.2, true)
+			draw_line(Vector2(2.0, -19.0), Vector2(4.0, -15.0), _ICE, 1.2, true)
 
 
 var actor_ref: ActorRef = ActorRef.none()
@@ -139,7 +139,9 @@ var display_scale: float = 1.0
 var _facing: float = 1.0
 
 var _body_anchor: Node2D
+var _head_anchor: Node2D
 var _weapon_anchor: Node2D
+var _ankle_anchors: Array[Node2D] = []
 var _links: Dictionary = {}
 var _base_angles: Dictionary = {}
 var _last_position: Vector2 = Vector2.ZERO
@@ -166,11 +168,28 @@ func set_display_scale(factor: float) -> void:
 
 
 func visual_height() -> float:
-	return (104.0 if class_id == &"mage" else 73.0) * display_scale
+	if _head_anchor == null or _ankle_anchors.size() < 2:
+		return body_height()
+	var top_y: float = to_local(_head_anchor.global_position).y - 14.0
+	var weapon_top_offset: float = -20.0 if class_id == &"mage" else -32.0
+	if _weapon_anchor != null:
+		top_y = minf(top_y, to_local(_weapon_anchor.global_position).y + weapon_top_offset)
+	return (_feet_bottom_y() - top_y) * display_scale
 
 
 func body_height() -> float:
-	return 63.0 * display_scale
+	if _head_anchor == null or _ankle_anchors.size() < 2:
+		return 0.0
+	var head_top: float = to_local(_head_anchor.global_position).y - 14.0
+	return (_feet_bottom_y() - head_top) * display_scale
+
+
+func _feet_bottom_y() -> float:
+	var ankle_y: float = -INF
+	for ankle: Node2D in _ankle_anchors:
+		ankle_y = maxf(ankle_y, to_local(ankle.global_position).y)
+	# The foot stroke is 7px wide and its toe sits 2px below the ankle anchor.
+	return ankle_y + 5.5
 
 
 func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
@@ -216,8 +235,9 @@ func preview_pose(pose_name: StringName) -> bool:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	_move_hold = maxf(0.0, _move_hold - delta)
-	if current_pose == Pose.RUN and _move_hold <= 0.0:
+	if not _preview_mode:
+		_move_hold = maxf(0.0, _move_hold - delta)
+	if current_pose == Pose.RUN and _move_hold <= 0.0 and not _preview_mode:
 		current_pose = Pose.IDLE
 	if current_pose == Pose.ATTACK or current_pose == Pose.CAST or current_pose == Pose.DASH:
 		_pose_elapsed += delta
@@ -281,6 +301,9 @@ func _build_rig() -> void:
 	_links.clear()
 	_base_angles.clear()
 	_named_anchors.clear()
+	_head_anchor = null
+	_weapon_anchor = null
+	_ankle_anchors.clear()
 
 	# Body and hip provide stable joint anchors; all limbs are hierarchical local transforms.
 	_body_anchor = Node2D.new()
@@ -294,8 +317,8 @@ func _build_rig() -> void:
 	hip.name = "HipAnchor"
 
 	# Two articulated legs, each with a named knee and ankle anchor.
-	_build_leg(hip, "Back", 2.2, -0.6, 13.5, 13.0, -1)
-	_build_leg(hip, "Front", 0.95, 0.35, 13.5, 13.0, 1)
+	_build_leg(hip, "Back", 0.43, -0.6, 10.5, 10.0, -1)
+	_build_leg(hip, "Front", -0.57, 0.35, 10.5, 10.0, 1)
 
 	# Arms with shoulder, elbow and hand anchors. Weapon is a separate hand-mounted glyph.
 	_build_arm(_body_anchor, "Back", Vector2(-4.0, 4.0), -2.75, 1.45, 11.5, 11.0)
@@ -315,19 +338,19 @@ func _build_rig() -> void:
 	body_gear.slot = &"body"
 	body_gear.class_id = class_id
 	_body_anchor.add_child(body_gear)
-	var head_anchor := Node2D.new()
-	head_anchor.name = "HeadAnchor"
-	head_anchor.position = Vector2(0.0, -12.0)
-	_body_anchor.add_child(head_anchor)
+	_head_anchor = Node2D.new()
+	_head_anchor.name = "HeadAnchor"
+	_head_anchor.position = Vector2(0.0, -12.0)
+	_body_anchor.add_child(_head_anchor)
 	var head := HeadGlyph.new()
 	head.name = "Head"
 	head.class_id = class_id
-	head_anchor.add_child(head)
+	_head_anchor.add_child(head)
 	var helmet := GearGlyph.new()
 	helmet.name = "HelmetGear"
 	helmet.slot = &"helmet"
 	helmet.class_id = class_id
-	head_anchor.add_child(helmet)
+	_head_anchor.add_child(helmet)
 	for node: Node in [body_gear, head, helmet]:
 		node.queue_redraw()
 
@@ -339,6 +362,7 @@ func _build_leg(hip: Node2D, side: String, thigh_angle: float, calf_local_angle:
 	var lower: Dictionary = _create_link(knee, side + "Calf", Vector2.ZERO, calf_len, 6.8, calf_local_angle)
 	var ankle: Node2D = lower.tip
 	ankle.name = side + "AnkleAnchor"
+	_ankle_anchors.append(ankle)
 	var foot := FootGlyph.new()
 	foot.name = side + "Foot"
 	foot.direction = foot_direction
