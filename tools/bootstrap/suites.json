@@ -28,6 +28,14 @@
         "tests/integration/F03/test_simulation_host.gd",
         "tests/integration/F03/test_clock_adapter.gd"
       ]
+    },
+    {
+      "id": "F05",
+      "scripts": [
+        "tests/unit/F05/test_warrior_params_and_factory.gd",
+        "tests/integration/F05/test_warrior_transitions.gd",
+        "tests/scenarios/F05/test_warrior_debug_fixtures.gd"
+      ]
     }
   ]
 }
