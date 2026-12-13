@@ -1,5 +1,6 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Preview = preload("res://game/presentation/screens/preview/class_preview.gd")
 
 const _ROLE_TEXT: Dictionary = {
 	"warrior": "Close-range pursuit, strong defense.",
@@ -23,7 +24,7 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if chosen:
 			widgets.mark_selected(pick)
-		var portrait := make_portrait(class_id, 140.0)
+		var portrait: Control = make_preview(class_id, model, 140.0, chosen)
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		portrait.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 		portrait.offset_left = 14.0
@@ -31,6 +32,10 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		portrait.offset_top = 8.0
 		portrait.offset_bottom = -8.0
 		pick.add_child(portrait)
+		if portrait is ClassPreview:
+			var live_preview := portrait as ClassPreview
+			pick.mouse_entered.connect(live_preview.play_action)
+			pick.focus_entered.connect(live_preview.play_action)
 		var chip := widgets.chip("LV %d" % level, &"ChipGold" if chosen else &"Chip")
 		chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
 		chip.offset_right = -16.0
@@ -55,6 +60,13 @@ static func _character_entry(model: Dictionary, class_id: String) -> Dictionary:
 	for entry: Dictionary in model.get("available_characters", []):
 		if String(entry.get("class_id", "")) == class_id: return entry
 	return {}
+
+## Live rig preview (static portrait where nothing can render). Gear only applies to the chosen
+## class: the read model carries the equipment of the selected profile alone.
+static func make_preview(class_id: String, model: Dictionary, extent: float, chosen: bool, loop_actions: bool = false) -> Control:
+	var equipment: Dictionary = model.get("equipment", {}) if chosen else {}
+	return Preview.create(StringName(class_id), equipment, extent, loop_actions)
+
 
 static func make_portrait(class_id: String, extent: float = 68.0) -> TextureRect:
 	var portrait := TextureRect.new()
