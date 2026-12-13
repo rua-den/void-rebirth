@@ -1,0 +1,84 @@
+extends GutTest
+
+const DIR := "user://test_saves/F13/"
+
+func before_each() -> void:
+	var path := ProjectSettings.globalize_path(DIR)
+	DirAccess.remove_absolute(path + "profile.json")
+	DirAccess.remove_absolute(path + "profile.json.tmp")
+	DirAccess.remove_absolute(path + "profile.json.bak")
+	DirAccess.remove_absolute(path + "profile.corrupt.json")
+	DirAccess.remove_absolute(path + "profile.unsupported.json")
+
+func _snapshot(level: int) -> SaveSnapshot:
+	var profile := ProfileSaveCodec.new_profile()
+	profile["last_character_id"] = "mage_1"
+	profile["characters"]["mage_1"] = {
+		"class_id": "mage", "level": level, "exp": 0, "next_wave": 1,
+		"conquest_complete": false, "area_unlocks": ["area_01"],
+		"inventory": [], "equipment": {}, "item_counter": 0,
+		"attempt_counter": 0, "run_seed": 31
+	}
+	return SaveSnapshot.create(profile)
+
+func test_missing_save_returns_default_new_profile_and_first_checkpoint_writes() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_NEW_PROFILE)
+	assert_true(ProfileSaveCodec.validate(loaded.snapshot.data).is_valid())
+	assert_true(store.save_snapshot(loaded.snapshot).succeeded())
+	assert_eq(store.load_snapshot().status, SaveLoadResult.STATUS_LOADED)
+
+func test_second_checkpoint_rotates_previous_valid_snapshot_to_backup() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(2)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(3)).succeeded())
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["level"], 3)
+	assert_true(FileAccess.file_exists(DIR + "profile.json.bak"))
+
+func test_corrupt_primary_is_quarantined_and_valid_backup_recovered() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(6)).succeeded())
+	var file := FileAccess.open(DIR + "profile.json", FileAccess.WRITE)
+	file.store_string("{truncated")
+	file.close()
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["level"], 5)
+	assert_true(FileAccess.file_exists(DIR + "profile.corrupt.json"))
+
+func test_interruption_before_rotation_keeps_old_primary_and_after_rotation_recovers_backup() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_write"
+	assert_false(store.save_snapshot(_snapshot(6)).succeeded())
+	assert_eq(store.load_snapshot().snapshot.data["characters"]["mage_1"]["level"], 5)
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_primary_to_backup"
+	assert_false(store.save_snapshot(_snapshot(7)).succeeded())
+	store.fault_hook = Callable()
+	var recovered := store.load_snapshot()
+	assert_eq(recovered.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_eq(recovered.snapshot.data["characters"]["mage_1"]["level"], 5)
+
+func test_interruption_after_primary_replacement_leaves_new_valid_snapshot() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_to_primary"
+	assert_false(store.save_snapshot(_snapshot(8)).succeeded())
+	store.fault_hook = Callable()
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["level"], 8)
+
+func test_future_version_quarantined_and_never_applied_or_overwritten() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	var file := FileAccess.open(DIR + "profile.json", FileAccess.WRITE)
+	file.store_string("{\"save_version\":2,\"last_character_id\":\"\",\"characters\":{}}")
+	file.close()
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_FAILED)
+	assert_null(loaded.snapshot)
+	assert_true(FileAccess.file_exists(DIR + "profile.unsupported.json"))
