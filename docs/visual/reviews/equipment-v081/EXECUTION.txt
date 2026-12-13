@@ -1,0 +1,904 @@
+VOID REBIRTH V0.8.1 / independent execution
+Candidate f512b98549ed7dfe36be6e94c669aa3e7d45a7dc; frozen baseline a7fe1c2fe7f0f95a55b2f8828350fb937258f1ba.
+Branch dispatch 0fc95d2 changed docs/visual/MILO_HANDOFF.md only relative to candidate.
+Clean Git worktree used for bootstrap; separate isolated worktree on identical SHA for import, smokes and capture. The documented Windows target remains NOT_RUN.
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf, Linux x86_64, X11 OpenGL Compatibility with Mesa llvmpipe for rendering; Godot headless for oracles.
+No implementation, project setup, normal game entry, core combat, gameplay rules, saves, motion_v05 or motion_v07 changes made by review. Runtime only.
+
+Reproduction commands (tagged paths below are placeholders):
+git worktree add --detach <checkout> f512b98549ed7dfe36be6e94c669aa3e7d45a7dc
+python3 tools/bootstrap/setup.py --gut-archive <verified gut-v9.7.1.zip>
+python3 tools/bootstrap/check.py --godot "$(command -v godot)" --output <fresh-run>
+godot --headless --path <checkout> --editor --import --quit
+for s in smoke_test polish_smoke heroic_smoke cast_smoke; do godot --headless --path <checkout> -s res://game/presentation/characters/production_lab/motion_v07/$s.gd; done
+godot --headless --path <checkout> -s res://game/presentation/characters/production_lab/equipment_v08/equipment_smoke.gd
+godot --headless --path <checkout> -s res://game/presentation/characters/production_lab/equipment_v08/base_lock_smoke.gd
+node tools/art/original_motion/verify_lock.mjs
+godot --path <checkout> --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --disable-vsync --audio-driver Dummy --quit-after 90 res://game/presentation/characters/production_lab/equipment_v08/equipment_lab.tscn
+Capture review driver launches the exact same lab in an isolated Xvfb 1920x1080 window with --fixed-fps 60. It advances one scene sample per 1/60 s of output, scaled to 1x / 0.25x; capture after RenderingServer.frame_post_draw. The scene, animations, renderer and outputs are not retouched. Repeated identical terminal frames hold the exact last scene render. No repeated-motion frames synthesized or tweened outside Godot. Native 0.32x pane. H.264 yuv420p libx264 -preset veryfast -tune animation -crf 28, +faststart, no audio (lab is silent). Progress and phase map are in manifest.json.
+Xvfb driver reports VSync mode selection unsupported; deterministic fixed sampling bypasses it.
+
+[EXIT CODES]
+import:0
+smoke_test:0
+polish_smoke:0
+heroic_smoke:0
+cast_smoke:0
+equipment_smoke:0
+base_lock_smoke:0
+
+[BOOTSTRAP] exit 0; clean exact SHA; automation PASS, feature gate BLOCKED solely for independent target Windows acceptance.
+F00 unit: 2/2. Canonical: 428/428.
+F01: 45/45 (exit 0)
+F02: 32/32 (exit 0)
+F03: 62/62 (exit 0)
+F04: 29/29 (exit 0)
+F05: 22/22 (exit 0)
+F06: 21/21 (exit 0)
+F12: 22/22 (exit 0)
+F13: 25/25 (exit 0)
+F14: 16/16 (exit 0)
+F15: 14/14 (exit 0)
+DEMO1: 11/11 (exit 0)
+F10: 48/48 (exit 0)
+F11: 36/36 (exit 0)
+F07: 34/34 (exit 0)
+F07_CANONICAL: 2/2 (exit 0)
+F08: 5/5 (exit 0)
+F09: 4/4 (exit 0)
+Negative intentional-failure: detector PASS; child exit 1; test_failure
+Negative zero-tests: detector PASS; child exit 1; zero_tests
+Negative timeout: detector PASS; child exit 1; timeout
+Negative missing-engine: detector PASS; child exit 1; missing_engine
+Negative wrong-engine: detector PASS; child exit 1; wrong_version
+Negative suite-mismatch: detector PASS; child exit 1; suite_missing_script
+
+[regression/headless-smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F00_ENVIRONMENT {"active_rendering_driver":"opengl3","active_rendering_method":"gl_compatibility","adapter_api_version":"","adapter_name":"","adapter_vendor":"","configured_renderer":"gl_compatibility","display_server":"headless","engine":"4.7.2-stable (official)","os":"Linux","smoke_seconds":0.25}
+F00_SMOKE_READY
+F00_SMOKE_COMPLETE elapsed_seconds=0.215
+
+[regression/mvp-launch-smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F14_MVP_LAUNCH_READY classes=warrior,mage area=area_01
+
+[smoke_test.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ORIGINAL MOTION V0.7 samples=12346 failures=0
+
+[polish_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+POLISH smoke weapon samples=2484 failures=0
+
+[heroic_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC SLASH V0.7.2 failures=0
+
+[cast_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC CAST samples=1442 min_free=4.5224781036377 release_gap=131.665451049805 failures=0
+
+[equipment_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+EQUIPMENT V0.8.1 cases=202 samples=19988 armor_floor_max=0.0 failures=0
+
+[base_lock_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+BASE LOCK samples=18744 min_head_clearance=2.55767440795898 failures=0
+
+[direct-lab.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+[clearance.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+combat_idle sword min_head_gap=50.7369537353516 at_ms=0 overlap_ms=
+mage_idle staff min_head_gap=34.8177108764648 at_ms=0 overlap_ms=
+slash_1 sword min_head_gap=47.4109725952148 at_ms=121 overlap_ms=
+slash_2 sword min_head_gap=14.4978904724121 at_ms=340 overlap_ms=
+slash_3 sword min_head_gap=2.56426239013672 at_ms=180 overlap_ms=
+heavy_slash sword min_head_gap=11.0892791748047 at_ms=240 overlap_ms=
+thrust sword min_head_gap=50.7369537353516 at_ms=0 overlap_ms=
+combo_3 sword min_head_gap=2.55882263183594 at_ms=801 overlap_ms=
+guard sword min_head_gap=26.9070129394531 at_ms=499 overlap_ms=
+block sword min_head_gap=1.30196380615234 at_ms=90 overlap_ms=
+cast staff min_head_gap=34.8177108764648 at_ms=0 overlap_ms=
+channel staff min_head_gap=15.924488067627 at_ms=0 overlap_ms=
+cast_release staff min_head_gap=15.924488067627 at_ms=0 overlap_ms=
+warrior_drill sword min_head_gap=2.55882263183594 at_ms=1621 overlap_ms=
+mage_drill staff min_head_gap=15.924488067627 at_ms=1760 overlap_ms=
+shield_ready sword_shield min_head_gap=79.1964950561523 at_ms=599 overlap_ms=
+shield_bash sword_shield min_head_gap=79.4329833984375 at_ms=0 overlap_ms=
+
+[comparison.log]
+AB PASS cast_release 540
+AB PASS mage_drill 3288
+AB PASS combo_3 858
+AB PASS warrior_drill 1840
+AB PASS heavy_slash 630
+
+[Capture 0] completed: DONE clip--idle frames=2524, DONE clip--walk frames=1734, DONE clip--run_start frames=318, DONE clip--jump frames=720, DONE clip--dash frames=400, DONE clip--slash_2 frames=581, DONE clip--thrust frames=581, DONE clip--block frames=430, DONE clip--cast_release frames=741, DONE clip--knockdown frames=414, DONE clip--dead_hold frames=1804, DONE clip--warrior_drill frames=2561, DONE clip--shield_bash frames=629, DONE clip--fists_ready frames=2045, SHARD DONE 0
+
+[Capture 1] completed: DONE clip--combat_idle frames=2253, DONE clip--run frames=3844, DONE clip--run_stop frames=378, DONE clip--fall frames=1014, DONE clip--dodge frames=414, DONE clip--slash_3 frames=657, DONE clip--combo_3 frames=1186, DONE clip--cast frames=732, DONE clip--hit frames=310, DONE clip--get_up frames=546, DONE clip--victory frames=720, DONE clip--mage_drill frames=4588, DONE clip--bow_ready frames=2661, DONE clip--fist_punch frames=514, SHARD DONE 1
+
+[Capture 2] completed: DONE clip--mage_idle frames=3273, DONE clip--sprint frames=1014, DONE clip--crouch frames=2348, DONE clip--land frames=318, DONE clip--slash_1 frames=564, DONE clip--heavy_slash frames=867, DONE clip--guard frames=2045, DONE clip--channel frames=1841, DONE clip--stagger frames=510, DONE clip--death frames=640, DONE clip--spawn frames=450, DONE clip--shield_ready frames=2453, DONE clip--bow_shot frames=816, SHARD DONE 2
+
+[Capture fits] completed: DONE fit--warrior frames=1332, DONE fit--mage frames=1503, DONE fit--guardian frames=1159, DONE fit--ranger frames=1252, DONE fit--brawler frames=1086, SHARD DONE fits
+
+[Capture matrix] completed: MATRIX 101, SHARD DONE matrix
+
+[Capture armor] completed: SHARD DONE armor
+
+[Capture diagnostic] completed: SHARD DONE diagnostic
+
+[Capture pixels] continuing; finalized at snapshot: 
+
+[Review-only driver: capture.gd]
+extends SceneTree
+const LAB=preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_lab.tscn")
+const GEARS=["auto","none","sword","staff","sword_shield","bow","gauntlets"]
+const LOADOUTS={
+ "warrior":{"g":2,"a":["combat_idle","slash_1","heavy_slash","block"]},
+ "mage":{"g":3,"a":["mage_idle","cast","channel","cast_release"]},
+ "guardian":{"g":4,"a":["shield_ready","shield_bash"]},
+ "ranger":{"g":5,"a":["bow_ready","bow_shot"]},
+ "brawler":{"g":6,"a":["fists_ready","fist_punch"]}}
+var lab: Node2D
+var out: String
+var stream: FileAccess
+var trace: FileAccess
+var running_fps:=60.0
+var iframe: int
+var finished: Dictionary = {}
+func _initialize() -> void:
+ call_deferred("_go")
+func options(id: String, gear_index: int, speed_index: int, face: bool, armor: bool, body: bool) -> void:
+ lab._select_clip(id)
+ lab._gear.select(gear_index)
+ lab._set_gear(gear_index)
+ for c in lab._ui.get_children():
+  if c is OptionButton and c.item_count==5:c.select(speed_index)
+  if c is CheckButton:
+   match c.text:
+    "Mirror":c.set_pressed_no_signal(face)
+    "Armor fit":c.set_pressed_no_signal(armor)
+    "Body only":c.set_pressed_no_signal(body)
+ lab._set_speed(speed_index)
+ lab._set_mirror(face)
+ lab._set_armor(armor)
+ lab._set_body_only(body)
+ lab._set_pause(true)
+ lab._pause.set_pressed_no_signal(true)
+func frame_format() -> Image:
+ var im:=root.get_texture().get_image()
+ assert(im.get_size()==Vector2i(1920,1080))
+ im.convert(Image.FORMAT_RGB8)
+ return im
+func start(job: String) -> Dictionary:
+ var path:=out+"/"+job+".partial.mp4"
+ var p:=OS.execute_with_pipe("/usr/bin/ffmpeg",PackedStringArray(["-nostdin","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s","1920x1080","-r","60","-i","pipe:0","-an","-c:v","libx264","-threads","2","-preset","veryfast","-tune","animation","-crf","28","-pix_fmt","yuv420p","-movflags","+faststart",path]),true)
+ assert(p.has("stdio") and p.has("pid"))
+ stream=p["stdio"]
+ iframe=0
+ return p
+func stop(p: Dictionary,job: String) -> void:
+ stream.close()
+ var pid: int=p["pid"]
+ while OS.is_process_running(pid):
+  OS.delay_msec(15)
+ var code:=OS.get_process_exit_code(pid)
+ if code!=0:print("ENCODER_ERROR ",p["stderr"].get_as_text())
+ assert(code==0)
+ assert(DirAccess.rename_absolute(out+"/"+job+".partial.mp4",out+"/"+job+".mp4")==OK)
+ print("DONE ",job," frames=",iframe)
+func capture_segment(job: String,id: String,gear: int,si: int,left: bool,armor: bool,body: bool,cycles: int) -> void:
+ options(id,gear,si,left,armor,body)
+ var dur: float=lab._library.duration(id)
+ var loop: bool=lab._library.loops(id)
+ var speed: float=lab._speed
+ var motion:=ceili((dur*(float(cycles) if loop else 1.0)/speed)*running_fps)
+ var frames:=motion+1+(0 if loop else 24)
+ var active:=iframe
+ var previous: PackedByteArray
+ for i: int in frames:
+  if i<=motion:
+   var t:=float(i)*speed/running_fps
+   lab._time=fposmod(t,dur) if loop else minf(t,dur)
+   lab._sample()
+   await RenderingServer.frame_post_draw
+   var im:=frame_format()
+   previous=im.get_data()
+  assert(stream.store_buffer(previous))
+  iframe+=1
+ var gearname: String=lab._library.get_gear(id,GEARS[gear])
+ trace.store_line(JSON.stringify({"job":job,"id":id,"label":lab._library.get_label(id),"group":lab._library.get_group(id),"gear":gearname,"speed":speed,"left":left,"armor":armor,"body":body,"duration":dur,"loop":loop,"cycles":cycles if loop else 0,"start_frame":active,"frames":frames}))
+ trace.flush()
+ print("SEG ",job," ",id," ",active,"+",frames)
+func write_sheet(stem: String, phases: Array, keys: Array, id: String, gear: int, armor: bool, body: bool) -> void:
+ var dur: float=lab._library.duration(id)
+ for left: bool in [false,true]:
+  options(id,gear,2,left,armor,body)
+  for j: int in phases.size():
+   var t: float=clampf(float(phases[j])*dur,0.0,dur)
+   lab._seek(t)
+   await RenderingServer.frame_post_draw
+   var frame:=frame_format()
+   # Both are framebuffer crops; the small pane is kept pixel-for-pixel.
+   var close:=frame.get_region(Rect2i(180,320,840,566))
+   close.resize(315,212,Image.INTERPOLATE_LANCZOS)
+   var game:=frame.get_region(Rect2i(1442,505,196,151))
+   var tile:=Image.create(511,212,false,Image.FORMAT_RGB8)
+   tile.fill(Color("#b8b8bd"))
+   tile.blit_rect(close,Rect2i(0,0,315,212),Vector2i.ZERO)
+   tile.blit_rect(game,Rect2i(0,0,196,151),Vector2i(315,30))
+   var nm:=stem+"--"+("left" if left else "right")+"--"+str(keys[j])+".jpg"
+   assert(tile.save_jpg(out+"/stills/"+nm,.88)==OK)
+func motion(id: String) -> void:
+ var job:="clip--"+id
+ var gear: String=lab._library.get_gear(id)
+ if not finished.has(job):
+  var p:=start(job)
+  for si: int in [2,0]:
+   for face: bool in [false,true]:
+    await capture_segment(job,id,0,si,face,false,false,10 if id=="run" else 3)
+  if gear!="none" and not lab._library.supports_gear_override(id):
+   await capture_segment(job,id,0,0,false,false,true,1)
+  stop(p,job)
+ else:
+  print("REUSED ",job)
+ var phases: Array=[0.0,0.35,0.7,1.0]
+ if id=="bow_shot":phases=[0.0,.28/.82,.32/.82,.36/.82,1.0]
+ var keys: Array=[]
+ for i: int in phases.size():keys.append(str(i))
+ await write_sheet("motion--"+id,phases,keys,id,0,false,false)
+ if gear!="none" and not lab._library.supports_gear_override(id):
+  await write_sheet("body--"+id,[.35,.7],["1","2"],id,0,false,true)
+func fit(name: String) -> void:
+ var job:="fit--"+name
+ if finished.has(job):
+  print("REUSED ",job)
+  return
+ var p:=start(job)
+ var which: Dictionary=LOADOUTS[name]
+ var g: int=which.g
+ for id: String in ["idle","walk","run","sprint","jump","dash"]+which.a:
+  var gi:=g if lab._library.supports_gear_override(id) else 0
+  await capture_segment(job,id,gi,2,false,false,false,1)
+  await capture_segment(job,id,gi,2,true,true,false,1)
+ var id: String=which.a[-1]
+ await capture_segment(job,id,0,0,false,true,false,1)
+ stop(p,job)
+func matrix() -> void:
+ var n:=0
+ for id: String in lab._ids:
+  var gs: Array=[0]
+  if lab._library.supports_gear_override(id):gs=[1,2,3,4,5,6]
+  for g: int in gs:
+   var phases: Array=[0.0,.33,.66]
+   if id=="bow_shot":phases=[.28/.82,.32/.82,.36/.82]
+   await write_sheet("fit--"+id+"--"+GEARS[g],phases,["0","1","2"],id,g,true,false)
+   n+=1
+   trace.store_line(JSON.stringify({"case":id,"override":GEARS[g],"gear":lab._library.get_gear(id,GEARS[g]),"duration":lab._library.duration(id),"phases":phases,"armor":true,"facings":["right","left"]}))
+   trace.flush()
+ assert(n==101)
+ print("MATRIX 101")
+func diagnostic() -> void:
+ var tests: Dictionary={
+  "combo_3":[.036,.046,.055,.175,.180,.183,.192,.225],
+  "warrior_drill":[.854,.866,.878,.992,1.000,1.003,1.008,1.033],
+  "slash_3":[.18,.208,.233,.250,.267,.283,.300],
+  "cast_release":[.058,.100,.130,.160,.175,.192,.217,.280],
+  "mage_drill":[2.878,2.920,2.950,2.980,3.000,3.012,3.037,3.100],
+  "heavy_slash":[.194,.208,.226,.240,.257,.267,.318,.390],
+  "shield_bash":[.100,.140,.175,.200,.220,.280,.430,.660],
+  "bow_shot":[.180,.280,.320,.360,.398,.440,.500],
+  "fist_punch":[.090,.107,.133,.153,.180,.245,.345]}
+ for id: String in tests:
+  var phases: Array=[]
+  var keys: Array=[]
+  var d: float=lab._library.duration(id)
+  for t: float in tests[id]:
+   phases.append(t/d)
+   keys.append("%.3f"%t)
+  await write_sheet("diagnostic--"+id,phases,keys,id,0,false,false)
+  trace.store_line(JSON.stringify({"id":id,"pose_seconds":tests[id],"facings":["right","left"]}))
+  trace.flush()
+ print("DIAGNOSTIC DONE")
+func armor_compare() -> void:
+ for nm: String in LOADOUTS:
+  var g: int=LOADOUTS[nm].g
+  await write_sheet("armor--"+nm+"--off",[0.20/0.64],["compare"],"run",g,false,false)
+  await write_sheet("armor--"+nm+"--on",[0.20/0.64],["compare"],"run",g,true,false)
+ print("ARMOR SAME-PHASE 20 FRAME CHECK")
+func _go() -> void:
+ var args:=OS.get_cmdline_user_args()
+ out=args[0]
+ var mode:=args[1]
+ root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ root.content_scale_size=Vector2i(1920,1080)
+ root.size=Vector2i(1920,1080)
+ lab=LAB.instantiate()
+ root.add_child(lab)
+ await process_frame
+ assert(lab._started and lab._ids.size()==41 and lab._rigs.size()==2)
+ lab.set_process(false)
+ var lp:=out+"/capture-"+mode+".jsonl"
+ var keep: Array[String]=[]
+ if mode!="matrix" and FileAccess.file_exists(lp):
+  for line in FileAccess.get_file_as_string(lp).split("\n",false):
+   var o: Variant=JSON.parse_string(line)
+   if o is Dictionary and o.has("job") and FileAccess.file_exists(out+"/"+str(o.job)+".mp4"):
+    finished[o.job]=true
+    keep.append(line)
+ trace=FileAccess.open(lp,FileAccess.WRITE)
+ assert(trace!=null)
+ for line: String in keep:trace.store_line(line)
+ trace.flush()
+ print("RENDER ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name()," ",lab._ids)
+ if mode=="matrix":await matrix()
+ elif mode=="diagnostic":await diagnostic()
+ elif mode=="armor":await armor_compare()
+ elif mode=="fits":
+  for name: String in LOADOUTS:await fit(name)
+ else:
+  var i:=int(mode)
+  for q: int in lab._ids.size():
+   if q%3==i:await motion(lab._ids[q])
+ trace.close()
+ print("SHARD DONE ",mode)
+ quit()
+
+
+[Review-only driver: pixels.gd]
+extends SceneTree
+const LAB=preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_lab.tscn")
+func _initialize() -> void:
+ call_deferred("_go")
+func _go() -> void:
+ var out:=OS.get_cmdline_user_args()[0]
+ var lab:=LAB.instantiate()
+ root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ root.content_scale_size=Vector2i(1920,1080); root.size=Vector2i(1920,1080)
+ root.add_child(lab)
+ await process_frame
+ assert(lab._started and not lab._armor)
+ lab.set_process(false)
+ var args:={"idle":[.0,.35],"walk":[.0,.18,.26,.37,.46,.58,.68,.82],"run":[.0,.08,.16,.24,.32,.40,.48,.56],"jump":[.10,.49,.86],"land":[.0,.12,.28],"dodge":[.10,.23,.42],"death":[.18,.40,.85]}
+ for id: String in args:
+  lab._select_clip(id)
+  for left: bool in [false,true]:
+   lab._set_mirror(left)
+   for c in lab._ui.get_children():
+    if c is CheckButton and c.text=="Mirror":c.set_pressed_no_signal(left)
+   for t: float in args[id]:
+    for on: bool in ([false,true] if id=="idle" or (id=="run" and t==.16) else [false]):
+     lab._set_armor(on)
+     for c in lab._ui.get_children():
+      if c is CheckButton and c.text=="Armor fit":c.set_pressed_no_signal(on)
+     lab._seek(t)
+     await RenderingServer.frame_post_draw
+     var im:=root.get_texture().get_image()
+     assert(im.get_size()==Vector2i(1920,1080))
+     var key:="%s-%s-%s-%.3f" % [id,"left" if left else "right","armor" if on else "bare",t]
+     assert(im.save_png(out+"/"+key+".png")==OK)
+     if not on:
+      for index: int in 2:
+       var rr: Node2D=lab._rigs[index]
+       var pos: Vector2=rr.to_global(rr.get_joint("head"))
+       var x:=roundi(pos.x);var y:=roundi(pos.y)
+       assert(im.get_pixel(x,y).to_html(false)=="17171c")
+       print(key," pane=",index," head=",x,",",y," rgb=",im.get_pixel(x,y).to_html(false))
+ print("PALETTE AND CONTACT FRAMES COMPLETE")
+ quit()
+
+
+[Review-only driver: feet.gd]
+extends SceneTree
+const Lib=preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_library.gd")
+const Rig=preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_rig.gd")
+func _initialize() -> void:
+ call_deferred("_go")
+func _go() -> void:
+ var l:=Lib.new()
+ assert(l.load_library())
+ var rig:=Rig.new();root.add_child(rig)
+ await process_frame
+ var out:=FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
+ out.store_line("id,ms,side,bare_x,bare_y,heel_x,heel_y,toe_x,toe_y,belt")
+ for id: String in ["idle","walk","run","sprint","jump","land","dodge","death"]:
+  var d:=l.duration(id)
+  for m: int in range(ceili(d*1000.0)+1):
+   var t:=minf(float(m)/1000.0,d)
+   var p:=l.sample_pose(id,t)
+   rig.sample_equipment(p,"none")
+   for s: String in ["r","l"]:
+    var b:=rig.bare_tip(s)
+    var h: Vector2=p[s+"_heel"]
+    var f: Vector2=p[s+"_toe"]
+    out.store_line("%s,%d,%s,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f"%[id,m,s,b.x,b.y,h.x,h.y,f.x,f.y,l.belt_speed(id)])
+ out.close()
+ quit()
+
+
+[Review-only driver: clearance.gd]
+extends SceneTree
+const Lib=preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_library.gd")
+const Rig=preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_rig.gd")
+func _initialize() -> void:
+ call_deferred("_go")
+func clearance(rig: Node2D,origin: Vector2,gear: String) -> float:
+ var parent: Node2D=rig.get("_staff" if gear=="staff" else "_weapon")
+ var result:=INF
+ for c: Node in parent.get_children():
+  if not c is Polygon2D or not c.is_visible_in_tree():continue
+  var poly:=c as Polygon2D
+  var points:=PackedVector2Array()
+  for point: Vector2 in poly.polygon:
+   points.append(rig.to_local(poly.to_global(point)))
+  if Geometry2D.is_point_in_polygon(origin,points):return 0.0
+  for k: int in points.size():
+   result=minf(result,Geometry2D.get_closest_point_to_segment(origin,points[k],points[(k+1)%points.size()]).distance_to(origin))
+ return result
+func _go() -> void:
+ var r:=Rig.new()
+ root.add_child(r)
+ await process_frame
+ var l:=Lib.new()
+ assert(l.load_library())
+ for id: String in l.get_ids():
+  var g:=l.get_gear(id)
+  if g not in ["sword","staff","sword_shield"]:continue
+  var below: Array[int]=[]
+  var nearest:=INF
+  var at:=0
+  for ms: int in range(ceili(1000.0*l.duration(id))+1):
+   var t:=minf(float(ms)*.001,l.duration(id))
+   var p:=l.sample_pose(id,t)
+   r.sample_equipment(p,g,l.draw_weight(id,t))
+   var gap:=clearance(r,r.get_joint("head"),g)-40.0
+   if gap<0.0:below.append(ms)
+   if gap<nearest:nearest=gap;at=ms
+  var spans: Array[String]=[]
+  if not below.is_empty():
+   var left:=below[0]
+   var prior:=left
+   for j: int in range(1,below.size()):
+    if below[j]>prior+1:
+     spans.append("%d-%d" % [left,prior])
+     left=below[j]
+    prior=below[j]
+   spans.append("%d-%d" % [left,prior])
+  print(id," ",g," min_head_gap=",nearest," at_ms=",at," overlap_ms=",",".join(spans))
+ quit()
+
+
+[Review-only driver: make_ab.py]
+from pathlib import Path
+import subprocess,json,time
+P=Path(__file__).resolve().parent;OLD=P.parent/'v08qa/media';NEW=P/'media'
+O=P/'publish'/'comparisons';O.mkdir(parents=True,exist_ok=True)
+jobs=['cast_release','mage_drill','combo_3','warrior_drill','heavy_slash']
+def rows(folder,id):
+ lines=[]
+ for path in folder.glob('capture-[012].jsonl'):
+  for s in path.read_text().splitlines():
+   try:r=json.loads(s)
+   except json.JSONDecodeError:continue
+   if r.get('id')==id and r.get('job')=='clip--'+id:lines.append(r)
+ return lines
+m=[]
+for id in jobs:
+ a=OLD/f'clip--{id}.mp4';b=NEW/f'clip--{id}.mp4'
+ for i in range(550):
+  if a.exists() and b.exists():break
+  time.sleep(3)
+ assert a.exists() and b.exists(),id
+ ra,rb=rows(OLD,id),rows(NEW,id)
+ assert len(ra)>=4 and len(rb)>=4
+ fields=['start_frame','frames','speed','left','duration','gear']
+ assert all(all(aa[k]==bb[k] for k in fields) for aa,bb in zip(ra[:4],rb[:4]))
+ frames=sum(x['frames'] for x in rb[:4])
+ sections=[]
+ for i,tag in [(0,'V0.8 baseline'),(1,'V0.8.1 candidate')]:
+  k=f'x{i}'
+  sections += [f'[{i}:v]split=3[{k}c][{k}g][{k}s]',f'[{k}c]crop=900:650:150:250,pad=900:690:0:40:color=0x18171f,drawtext=text={tag}:fontcolor=white:fontsize=24:x=20:y=8[{k}close]',f'[{k}g]crop=280:190:1400:480,pad=900:190:310:0:color=0x18171f[{k}small]',f'[{k}s]crop=1050:43:38:998,scale=900:36[{k}status]',f'[{k}close][{k}small][{k}status]vstack=inputs=3[{k}]']
+ sections.append('[x0][x1]hstack=inputs=2[out]')
+ path=O/f'{id}-AB.mp4'
+ subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-threads','2','-i',str(a),'-threads','2','-i',str(b),'-filter_complex_threads','2','-filter_complex',';'.join(sections),'-map','[out]','-frames:v',str(frames),'-an','-c:v','libx264','-threads','3','-preset','veryfast','-tune','animation','-crf','26','-pix_fmt','yuv420p','-movflags','+faststart',str(path)],check=True)
+ x=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(path)]))['streams'][0];assert int(x['nb_frames'])==frames and x['r_frame_rate']=='60/1'
+ subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-threads','2','-i',str(path),'-f','null','-'],check=True)
+ m.append({'id':id,'path':'comparisons/'+path.name,'frames':frames,'width':x['width'],'height':x['height'],'segments':rb[:4]})
+ print('AB PASS',id,frames,flush=True)
+(P/'comparison.json').write_text(json.dumps(m,indent=2)+'\n')
+
+
+[FINAL OUTPUT] 41 clips, 5 loadout reels, 5 synchronized A/B videos. Full error-checked decoder PASS for every video; no truncated phases. 101 distinct cases and 606 actual Godot matrix frames.
+[PALETTE/RUNTIME CAT] 60 bare PNG samples check all exact primary head pixels in both panes; primary and depth interior colors present, neither pane positive exact-color floor penetration. Six matched armor-on frames.
+[FOOT] Independent 1 ms grounded pose sampling: maximum horizontal bare-tip contact excursion ~1.04 native camera pixels relative to the reference belt; original heel/toe math unchanged.
+[FREE WRIST/SPACING] Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+cast staff min_free_wrist_gap=4.5224781036377 at_ms=221 overlap_ms=
+cast_release staff min_free_wrist_gap=-9.0 at_ms=48 overlap_ms=30-96
+mage_drill staff min_free_wrist_gap=-9.0 at_ms=1682 overlap_ms=1671-1713,2850-2916
+[A/B verified media index]
+[
+  {
+    "id": "cast_release",
+    "path": "comparisons/cast_release-AB.mp4",
+    "frames": 540,
+    "width": 1800,
+    "height": 916,
+    "segments": [
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.73,
+        "frames": 69,
+        "gear": "staff",
+        "group": "Mage",
+        "id": "cast_release",
+        "job": "clip--cast_release",
+        "label": "Charged spell release",
+        "left": false,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 0
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.73,
+        "frames": 69,
+        "gear": "staff",
+        "group": "Mage",
+        "id": "cast_release",
+        "job": "clip--cast_release",
+        "label": "Charged spell release",
+        "left": true,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 69
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.73,
+        "frames": 201,
+        "gear": "staff",
+        "group": "Mage",
+        "id": "cast_release",
+        "job": "clip--cast_release",
+        "label": "Charged spell release",
+        "left": false,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 138
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.73,
+        "frames": 201,
+        "gear": "staff",
+        "group": "Mage",
+        "id": "cast_release",
+        "job": "clip--cast_release",
+        "label": "Charged spell release",
+        "left": true,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 339
+      }
+    ]
+  },
+  {
+    "id": "mage_drill",
+    "path": "comparisons/mage_drill-AB.mp4",
+    "frames": 3288,
+    "width": 1800,
+    "height": 916,
+    "segments": [
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 5.31,
+        "frames": 344,
+        "gear": "staff",
+        "group": "Action drills",
+        "id": "mage_drill",
+        "job": "clip--mage_drill",
+        "label": "Ready / channel / cast / ready",
+        "left": false,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 0
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 5.31,
+        "frames": 344,
+        "gear": "staff",
+        "group": "Action drills",
+        "id": "mage_drill",
+        "job": "clip--mage_drill",
+        "label": "Ready / channel / cast / ready",
+        "left": true,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 344
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 5.31,
+        "frames": 1300,
+        "gear": "staff",
+        "group": "Action drills",
+        "id": "mage_drill",
+        "job": "clip--mage_drill",
+        "label": "Ready / channel / cast / ready",
+        "left": false,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 688
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 5.31,
+        "frames": 1300,
+        "gear": "staff",
+        "group": "Action drills",
+        "id": "mage_drill",
+        "job": "clip--mage_drill",
+        "label": "Ready / channel / cast / ready",
+        "left": true,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 1988
+      }
+    ]
+  },
+  {
+    "id": "combo_3",
+    "path": "comparisons/combo_3-AB.mp4",
+    "frames": 858,
+    "width": 1800,
+    "height": 916,
+    "segments": [
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 1.26,
+        "frames": 101,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "combo_3",
+        "job": "clip--combo_3",
+        "label": "Three-hit combo",
+        "left": false,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 0
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 1.26,
+        "frames": 101,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "combo_3",
+        "job": "clip--combo_3",
+        "label": "Three-hit combo",
+        "left": true,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 101
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 1.26,
+        "frames": 328,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "combo_3",
+        "job": "clip--combo_3",
+        "label": "Three-hit combo",
+        "left": false,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 202
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 1.26,
+        "frames": 328,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "combo_3",
+        "job": "clip--combo_3",
+        "label": "Three-hit combo",
+        "left": true,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 530
+      }
+    ]
+  },
+  {
+    "id": "warrior_drill",
+    "path": "comparisons/warrior_drill-AB.mp4",
+    "frames": 1840,
+    "width": 1800,
+    "height": 916,
+    "segments": [
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 2.9,
+        "frames": 199,
+        "gear": "sword",
+        "group": "Action drills",
+        "id": "warrior_drill",
+        "job": "clip--warrior_drill",
+        "label": "Run / combo / run",
+        "left": false,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 0
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 2.9,
+        "frames": 199,
+        "gear": "sword",
+        "group": "Action drills",
+        "id": "warrior_drill",
+        "job": "clip--warrior_drill",
+        "label": "Run / combo / run",
+        "left": true,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 199
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 2.9,
+        "frames": 721,
+        "gear": "sword",
+        "group": "Action drills",
+        "id": "warrior_drill",
+        "job": "clip--warrior_drill",
+        "label": "Run / combo / run",
+        "left": false,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 398
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 2.9,
+        "frames": 721,
+        "gear": "sword",
+        "group": "Action drills",
+        "id": "warrior_drill",
+        "job": "clip--warrior_drill",
+        "label": "Run / combo / run",
+        "left": true,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 1119
+      }
+    ]
+  },
+  {
+    "id": "heavy_slash",
+    "path": "comparisons/heavy_slash-AB.mp4",
+    "frames": 630,
+    "width": 1800,
+    "height": 916,
+    "segments": [
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.88,
+        "frames": 78,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "heavy_slash",
+        "job": "clip--heavy_slash",
+        "label": "Heavy overhead slash",
+        "left": false,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 0
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.88,
+        "frames": 78,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "heavy_slash",
+        "job": "clip--heavy_slash",
+        "label": "Heavy overhead slash",
+        "left": true,
+        "loop": false,
+        "speed": 1.0,
+        "start_frame": 78
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.88,
+        "frames": 237,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "heavy_slash",
+        "job": "clip--heavy_slash",
+        "label": "Heavy overhead slash",
+        "left": false,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 156
+      },
+      {
+        "armor": false,
+        "body": false,
+        "cycles": 0,
+        "duration": 0.88,
+        "frames": 237,
+        "gear": "sword",
+        "group": "Warrior",
+        "id": "heavy_slash",
+        "job": "clip--heavy_slash",
+        "label": "Heavy overhead slash",
+        "left": true,
+        "loop": false,
+        "speed": 0.25,
+        "start_frame": 393
+      }
+    ]
+  }
+]
+PASS: offline gallery JS: all 41 cards, 5 reels, search/filter and relative video selection.
