@@ -71,3 +71,32 @@ func test_normal_ui_disables_scene_tree_auto_accept_quit() -> void:
 	assert_false(tree.auto_accept_quit, "native close must reach the checkpoint handler")
 	tree.auto_accept_quit = true
 	ui.free()
+
+
+func test_run_lifecycle_state_refresh_renders_authoritative_snapshot_immediately() -> void:
+	var ui: Control = UI_SCRIPT.new() as Control
+	var status := Label.new()
+	var arena_view := ArenaView.new()
+	var game := MvpGame.new(ProfileSaveStore.create("user://f14_lifecycle_%d" % Time.get_ticks_usec()))
+	assert_true(game.initialize().has_profile())
+	ui.set("_game", game)
+	ui.set("_arena_view", arena_view)
+	ui.set("_status", status)
+	ui.set("_profile_ready", true)
+	var menu: Dictionary = game.get_read_model()
+	ui.set("_last_model", menu.duplicate(true))
+	assert_true(game.start_run().accepted)
+	var running: Dictionary = game.get_read_model()
+	ui.set("_layout_signature", ui.call("_make_layout_signature", running))
+	ui.call("_on_state_changed", running)
+	assert_eq(arena_view.drawn_actor_count(), game.snapshot().actors.size(), "start displays the new player before the first step")
+	assert_true(arena_view.drawn_actor_count() > 0)
+	assert_true(game.stop_run().accepted)
+	var stopped: Dictionary = game.get_read_model()
+	ui.set("_layout_signature", ui.call("_make_layout_signature", stopped))
+	ui.call("_on_state_changed", stopped)
+	assert_eq(arena_view.drawn_actor_count(), game.snapshot().actors.size(), "stop clears the prior run from the arena immediately")
+	game.session.dispose()
+	ui.free()
+	status.free()
+	arena_view.free()

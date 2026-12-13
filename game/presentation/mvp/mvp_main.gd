@@ -435,6 +435,8 @@ func _on_state_changed(model: Dictionary) -> void:
 	var current_mode: String = String(model.get("run_mode", ""))
 	var profile_boundary: bool = previous_character != current_character
 	var run_boundary: bool = previous_mode != current_mode or previous_state in ["MENU", "FAILED"] or current_state in ["MENU", "FAILED"]
+	if (profile_boundary or run_boundary) and _arena_view != null and _game != null:
+		_arena_view.render(_game.snapshot())
 	if profile_boundary or run_boundary:
 		if _confirm_action >= 0 and _profile_ready: _game.cancel_discard(_confirm_action)
 		_confirm_action = -1
