@@ -21,7 +21,15 @@ On the target Windows laptop, also run:
 python tools/bootstrap/check.py --rendered
 ```
 
-A 960x540 window should show the VOID REBIRTH bootstrap title, readable startup details and colored panels, then close automatically after about five seconds. Keep the generated result/log and record the actual visible outcome, GPU driver and display details. Automated exit success alone does not complete this human observation.
+A bootstrap window should show the VOID REBIRTH title, readable startup details, and colored panels, then close automatically after about five seconds. Keep the generated result and log together with the visible outcome, GPU driver, and display details.
+
+## Play on Windows
+
+Start the class selection menu with the pinned Godot executable after setup:
+
+```powershell
+.tools\godot\Godot_v4.7.2-stable_win64_console.exe --path .
+```
 
 ## Debug arena
 
