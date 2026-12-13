@@ -2,6 +2,8 @@
 
 Status: Phase 00 was owner-authorized on 2026-12-13. MVP execution follows the [owner's delegated decisions](decisions/DELEGATED-2026-12-13.md). Implementation and verification state are tracked in the [feature index](features/INDEX.md).
 
+Use the [MVP acceptance and integration checklist](MVP_ACCEPTANCE.md) for the current evidence, remaining checks, and merge handoff.
+
 | Phase | Features | Visible output / gate |
 |---|---|---|
 | 00 Foundation | F00 -> F01 | Minimal Godot project and runner, pinned tools, validated first-combat contracts and ownership/data slice. Later contracts are registered as pending, not frozen speculatively. |
