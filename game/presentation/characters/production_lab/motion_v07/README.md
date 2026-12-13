@@ -46,3 +46,7 @@ Open `polish_lab.tscn` (F6) to compare both versions side by side, same rig, clo
 ## V0.7.2 — Heroic Slash I
 
 Only Slash I was reblocked from V0.7.1. Run and Cast are unchanged controls. In `polish_lab.tscn`, select Slash I and toggle Body only to inspect 0.125 / 0.225 / 0.340 seconds with identical grip transforms. The prior `polish_baseline.json` is retained for the existing smoke; `heroic_baseline.json` is the exact V0.7.1 A/B reference. Run both original smokes plus `heroic_smoke.gd`. See [candidate](../../../../../docs/visual/reviews/original-motion-v072/CANDIDATE.md).
+
+## V0.7.3 — Heroic Cast
+
+Only Cast was reblocked from V0.7.2. Run and Slash I are unchanged. `polish_lab.tscn` now compares the exact `cast_baseline.json` checkpoint to the current clips; select Cast and use Body only to inspect the off-hand gesture. Historical baselines remain. Run all four motion smokes, including `cast_smoke.gd`; heroic smoke retains the historical Cast parity against its archived checkpoint. See [candidate](../../../../../docs/visual/reviews/original-motion-v073/CANDIDATE.md) and [future motion speed contract](../../../../../docs/visual/MOTION_SPEED_CONTRACT.md).

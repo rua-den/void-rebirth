@@ -2,7 +2,7 @@ extends Node2D
 ## Same renderer, same scale, same clock, no new animation state.
 const Library = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
 const Rig = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
-const BEFORE := "res://game/presentation/characters/production_lab/motion_v07/heroic_baseline.json"
+const BEFORE := "res://game/presentation/characters/production_lab/motion_v07/cast_baseline.json"
 const IDS := ["run","slash_1","cast"]
 const GEARS := ["auto","none","sword","staff"]
 const SPEEDS := [0.25,0.5,1.0,2.0,4.0]
@@ -34,7 +34,7 @@ func _ready() -> void:
     _ui.size = Vector2(1920,1080)
     _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     canvas.add_child(_ui)
-    _label("VOID REBIRTH / V0.7.2 HEROIC SLASH A/B",Vector2(44,20),34)
+    _label("VOID REBIRTH / V0.7.3 HEROIC CAST A/B",Vector2(44,20),34)
     if not _before.load_library(BEFORE) or not _after.load_library():
         _label("Load failed: "+_before.error+" "+_after.error,Vector2(44,100),22)
         return
@@ -49,8 +49,8 @@ func _ready() -> void:
             rig.scale = Vector2.ONE*(CLOSE if row==0 else GAME)
             add_child(rig)
             _rigs.append(rig)
-    _label("BEFORE / V0.7.1 (89941f0)",Vector2(48,205),25)
-    _label("AFTER / V0.7.2",Vector2(1008,205),25)
+    _label("BEFORE / V0.7.2 (590a825)",Vector2(48,205),25)
+    _label("AFTER / V0.7.3",Vector2(1008,205),25)
     for x: int in [48,1008]:
         _label("GAME SCALE / 0.32x",Vector2(x,758),20)
     _picker = _option(Vector2(44,78),300.0,["Run","Slash I","Cast"],0,_select_index)

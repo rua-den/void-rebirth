@@ -34,11 +34,20 @@ func _run() -> void:
         quit(1)
         return
     _expect(absf(b.duration("slash_1")-0.52)<0.000001,"Slash duration")
+    # V0.7.3 intentionally revises Cast. Retain the historical V0.7.2
+    # Cast-parity assertion against its frozen checkpoint; the new
+    # cast_smoke checks current Cast and current Slash parity separately.
+    var checkpoint := Lib.new()
+    if not checkpoint.load_library("res://game/presentation/characters/production_lab/motion_v07/cast_baseline.json"):
+        push_error(checkpoint.error)
+        quit(1)
+        return
     for id: String in ["run","cast"]:
-        var period := b.duration(id)
+        var reference := b if id=="run" else checkpoint
+        var period := reference.duration(id)
         for i: int in range(ceili(period*1000.0)+1):
             var t := minf(float(i)/1000.0,period)
-            _expect(_pose_equal(a.sample_pose(id,t),b.sample_pose(id,t)),id+" unchanged")
+            _expect(_pose_equal(a.sample_pose(id,t),reference.sample_pose(id,t)),id+" V0.7.2 control parity")
     for t: float in [0.0,0.52]:
         _expect(_pose_equal(a.sample_pose("slash_1",t),b.sample_pose("slash_1",t)),"Ready endpoints")
     for i: int in 521:
