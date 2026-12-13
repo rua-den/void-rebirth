@@ -1,0 +1,47 @@
+Candidate: 590a825965087db38c28578e8e5d0424156fc84a
+A/B baseline: 89941f0b762814a8b11e6c2d269fa8f26ac6064b
+Handoff: 859c79d256aaeecfd583bf0fb6cbb054279edd83 (docs-only relative to candidate)
+Engine: 4.7.2.stable.official.ed1daf0bf
+Linux x86-64, X11, Compatibility/OpenGL 4.5, Mesa llvmpipe.
+All Godot runs used isolated XDG directories.
+
+godot --headless --path . --editor --import --quit
+  Exit 0; no error lines.
+godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v07/smoke_test.gd
+  Exit 0; ORIGINAL MOTION V0.7 samples=12346 failures=0
+godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v07/polish_smoke.gd
+  Exit 0; POLISH smoke weapon samples=2484 failures=0
+godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v07/heroic_smoke.gd
+  Exit 0; HEROIC SLASH V0.7.2 failures=0
+
+godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --quit-after 120 res://game/presentation/characters/production_lab/motion_v07/polish_lab.tscn
+  Exit 0; rendered startup. V-Sync setting unsupported by software driver.
+  An external capture-only SceneTree loaded the unmodified lab, selected
+  Slash, operated mirror, speed and body-only controls, drove the common
+  sample clock at 60 FPS, and read ViewportTexture after frame_post_draw.
+  Frame counts: 58/151/58/151, 418 total; full decode exit 0.
+  6.966667 s, 1280x720, H.264, 60 fps, 403543 bytes;
+  SHA-256 626bb5811bb6c276124825f875233ba49e3c2f19c7310cfe8d353f93c8c6e87e
+  Native boards use 1920x1080 viewport source and unscaled crops.
+  Separate headless observer sampled actual rig transforms at 1 ms.
+
+Canonical bootstrap and gameplay: clean exact candidate.
+python tools/bootstrap/setup.py; python tools/bootstrap/check.py --godot <pinned engine> --output <isolated fresh output>
+Exit 0, clean import, F00 GUT 2/2, gameplay 428/428, both smoke entry scenes, 6 expected negative controls.
+F01 45 0
+F02 32 0
+F03 62 0
+F04 29 0
+F05 22 0
+F06 21 0
+F12 22 0
+F13 25 0
+F14 16 0
+F15 14 0
+DEMO1 11 0
+F10 48 0
+F11 36 0
+F07 34 0
+F07_CANONICAL 2 0
+F08 5 0
+F09 4 0
