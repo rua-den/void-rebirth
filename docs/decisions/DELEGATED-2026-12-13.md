@@ -300,6 +300,26 @@ Numbers above are first guesses and were **not simulated**. F15/F16 agents may c
 
 ---
 
+## Addenda (F11 developer questions)
+
+### D15-h-addendum — HP reconciliation on max-HP decrease (status DELEGATED)
+
+- **Decision**: Replaces the `delta < 0` clause of D15-h; **this changes F02 behavior**. On any max-HP change (equip, unequip, swap, level-up) with `delta = new_max - old_max`: `hp = clamp(hp + delta, 1, new_max)`. Missing HP (`old_max - hp`) is therefore preserved on both increase and decrease (for `hp <= old_max` the upper clamp never binds), so an equip/unequip roundtrip is HP-neutral and cannot heal; the lower clamp of 1 means an equip change never kills. A swap is evaluated once as old-max to new-max (one delta). Repeated roundtrips grant no healing; the only loss case is unequipping while `hp + delta < 1` (hp becomes 1), which is a penalty, not an exploit. Equip commands while paused are therefore safe for idle play.
+- **Fixture values (temporary)**: Warrior at 120/220 equips `hollow_plate` (+165 max HP): 285/385; unequips: delta -165, hp = 120, 120/220 (not healed). Injured edge: 100/385 with plate, unequip: 100-165 < 1 gives 1/220; re-equip gives 166/385. Full HP 385/385 unequip gives 220/220.
+- **Rationale**: Simplest rule that is neutral by construction and satisfies the F11 acceptance row without an owner healing decision.
+- **Consumers**: F02 (implements reconciliation, update its tests), F11 (roundtrip test), F12 (HUD/test expectations), F13 (no stored change), F14.
+- **Owner-review note**: Fully reversible; any healing via equipment would be a new explicit decision.
+
+### D07-addendum — equipment save shape (status DELEGATED)
+
+- **Decision**: Replaces `equipment` as `{slot: item_instance_id}`. Saved shape: `equipment` is an object keyed by slot (`weapon`, `armor`, `trinket`), present keys only for occupied slots, each value `{ "item_instance_id": <id>, "template_id": <id> }`, the same record shape as an `inventory` entry, e.g. `"equipment": {"armor": {"item_instance_id": "i_0007", "template_id": "hollow_plate"}}`. Empty slot means key absent (empty object when nothing is equipped). Equipped items remain outside inventory and capacity (D06). Load validation: slot key must be a known slot and equal the template's slot, `template_id` must exist, and `item_instance_id` must be unique across `inventory` and `equipment`; an invalid equipment entry is dropped with a notice rather than failing the load. `save_version` stays 1 (no save exists yet).
+- **Fixture values**: none.
+- **Rationale**: Self-describing, reuses the inventory record, no second map to keep in sync.
+- **Consumers**: F11 (equip/unequip/swap produce and consume this shape), F13 (serialization, validation, round-trip tests), F10/F12/F14 for state shape.
+- **Owner-review note**: Reversible before any real save exists; afterwards a version bump is required.
+
+---
+
 ## MVP playable definition (morning acceptance)
 
 The owner can, in a normal launch of the project (main scene set; no editor tweaks):
@@ -320,4 +340,4 @@ D13 entirely (monetization, rebirth, wings, offline progression/rewards, action 
 
 ## Decision index
 
-D01, D02, D03, D04, D05, D06, D07, D08, D09, D10, D11 (a-e), D12, D14, D15 (a-j), D16. D13 out of scope.
+D01, D02, D03, D04, D05, D06, D07, D08, D09, D10, D11 (a-e), D12, D14, D15 (a-j) plus D15-h and D07 addenda, D16. D13 out of scope.
