@@ -242,7 +242,7 @@ func test_focus_keeps_authoritative_time_running_while_manual_pause_stays_distin
 	var rig: StickmanRig = view.get_node("PlayerStickmanRig")
 	var tick := game.snapshot().tick
 	game.clock().notify_focus_lost()
-	assert_false(game.get_read_model()["paused"], "focus pause stays distinct from manual intent")
+	assert_false(game.get_read_model()["paused"], "focus loss stays distinct from manual pause intent")
 	assert_false(game.get_read_model()["presentation_paused"])
 	view.set_presentation_clock(game.presentation_paused(), game.time_scale)
 	rig._process(0.1)

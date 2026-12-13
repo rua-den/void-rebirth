@@ -87,7 +87,7 @@ func test_pause_through_the_view_freezes_motion_and_resume_continues() -> void:
 	var elapsed: float = rig.action_elapsed()
 	view.set_presentation_clock(true, 2)
 	Support.frames(rig, 1.0)
-	assert_eq(rig.action_elapsed(), elapsed, "manual or focus pause freezes combat motion")
+	assert_eq(rig.action_elapsed(), elapsed, "manual or minimize pause freezes combat motion")
 	view.set_presentation_clock(false, 2)
 	rig._process(0.05)
 	assert_almost_eq(rig.action_elapsed(), elapsed + 0.1, 0.0001, "2x scales the presentation clock only")

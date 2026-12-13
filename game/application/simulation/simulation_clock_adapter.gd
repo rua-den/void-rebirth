@@ -15,10 +15,8 @@ const REASON_QUIT_REQUESTED: StringName = &"quit_requested"
 var _host: SimulationHost
 var _accumulator := FixedStepAccumulator.new()
 var _manual_pause: bool = false
-var _auto_pause: bool = false
-var _focus_flag_is_clear: bool = true
-var _was_minimized: bool = false
-var _focus_checkpointed: bool = false
+var _minimized: bool = false
+var _focus_loss_active: bool = false
 
 
 func bind_host(host: SimulationHost) -> void:
@@ -27,7 +25,7 @@ func bind_host(host: SimulationHost) -> void:
 
 
 func is_paused() -> bool:
-	return _manual_pause or _auto_pause
+	return _manual_pause or _minimized
 
 
 func set_manual_pause(paused: bool) -> void:
@@ -46,35 +44,25 @@ func time_scale() -> int:
 
 ## Ordinary window focus loss: checkpoint once for the loss, but keep simulation running.
 func notify_focus_lost() -> void:
-	_focus_flag_is_clear = false
-	if not _focus_checkpointed:
+	if not _focus_loss_active:
 		checkpoint_requested.emit(REASON_FOCUS_LOST)
-		_focus_checkpointed = true
+		_focus_loss_active = true
 
 
-## Focus regained: a minimized window remains auto-paused until it is restored.
+## Focus regained: focus bookkeeping only; minimized state controls auto-pause.
 func notify_focus_regained() -> void:
-	_focus_flag_is_clear = true
-	_focus_checkpointed = false
-	if _was_minimized:
-		return
-	var was_auto_paused := _auto_pause
-	_auto_pause = false
-	if was_auto_paused:
-		_accumulator.clear()
+	_focus_loss_active = false
 
 
 ## OS minimize: auto-pause. A real focus-out notification owns the checkpoint.
 func notify_minimized() -> void:
-	_was_minimized = true
-	_auto_pause = true
+	_minimized = true
 	_accumulator.clear()
 
 
-## OS restore: clear minimize pause only when the window is focused.
+## OS restore: clear minimize pause regardless of which window currently has focus.
 func notify_window_restored() -> void:
-	_was_minimized = false
-	_auto_pause = false
+	_minimized = false
 	_accumulator.clear()
 
 
@@ -98,11 +86,15 @@ func advance_frame(frame_delta: float) -> int:
 
 func _process(delta: float) -> void:
 	var minimized: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
+	process_window_frame(delta, minimized)
+
+
+## Processes one window state transition. Kept explicit so restore-frame backlog policy is testable.
+func process_window_frame(delta: float, minimized: bool) -> void:
 	var restored_this_frame := false
-	if minimized and not _was_minimized:
-		_was_minimized = true
+	if minimized and not _minimized:
 		notify_minimized()
-	elif not minimized and _was_minimized:
+	elif not minimized and _minimized:
 		notify_window_restored()
 		restored_this_frame = true
 	advance_frame(0.0 if restored_this_frame else delta)

@@ -152,7 +152,7 @@ func test_farm_cycle_intermission_paused_and_failed_states() -> void:
 	model["run_phase"] = "WAVE"
 	model["presentation_paused"] = true
 	Hud.update(model, controls, null, false, false)
-	assert_eq((chip.get_child(0) as Label).text, "AUTO-PAUSED", "window-focus pause is shown distinct from manual pause")
+	assert_eq((chip.get_child(0) as Label).text, "AUTO-PAUSED", "minimize pause is shown distinct from manual pause")
 
 
 func test_running_controls_route_only_real_commands() -> void:
