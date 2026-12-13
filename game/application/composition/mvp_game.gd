@@ -9,6 +9,8 @@ signal action_rejected(action_id: int, command: StringName, reason: StringName)
 signal action_completed(action_id: int, command: StringName, accepted: bool, reason: StringName)
 signal simulation_advanced(snapshot: SimulationSnapshot)
 signal combat_action_requested(actor_ref: ActorRef)
+## Ordered resolved events for presentation. Primitive copies; formula damage is not applied HP.
+signal combat_events_resolved(events: Array[Dictionary])
 signal run_progressed(tick: int, wave: int, cycle: int, phase: StringName, intermission_left: int)
 
 enum AppState { MENU, RUNNING, PAUSED, FAILED }
@@ -479,6 +481,41 @@ func _on_stepped(result: StepResult) -> void:
 		if event.type == SimEvent.ATTACK_HIT and event.attempt_id == session.attempt_id() and event.actor.generation == result.generation:
 			combat_action_requested.emit(event.actor.duplicate_ref())
 	run_progressed.emit(director.run.tick, director.run.wave, director.run.cycle, _run_phase_name(), director.run.intermission_left)
+	# Legacy signals above retain their ordering. No observer work when unused.
+	if combat_events_resolved.has_connections() and result.generation == session.generation() and result.attempt_id == session.attempt_id() and result.character_id == _run_character_id:
+		var visual_events: Array[Dictionary] = _resolved_visual_events(result)
+		if not visual_events.is_empty():
+			combat_events_resolved.emit(visual_events)
+
+
+## Projection only: no mutable ActorRef, SimEvent or domain state escapes through this signal.
+static func _resolved_visual_events(result: StepResult) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if result == null:
+		return rows
+	for event: SimEvent in result.events:
+		if event == null or event.actor == null or event.actor.is_none():
+			continue
+		if event.attempt_id != result.attempt_id or event.character_id != result.character_id or event.actor.generation != result.generation:
+			continue
+		if event.type != SimEvent.ATTACK_HIT and event.type != SimEvent.ACTOR_DIED:
+			continue
+		if event.type == SimEvent.ATTACK_HIT and (event.other_actor == null or event.other_actor.is_none() or event.other_actor.generation != result.generation):
+			continue
+		var row: Dictionary = {
+			"type": event.type,
+			"generation": result.generation,
+			"attempt_id": event.attempt_id,
+			"character_id": event.character_id,
+			"event_id": event.event_id,
+			"tick": event.tick,
+			"actor_id": event.actor.actor_id,
+		}
+		if event.type == SimEvent.ATTACK_HIT:
+			row["target_id"] = event.other_actor.actor_id
+			row["formula_damage"] = event.amount
+		rows.append(row)
+	return rows
 
 
 func _on_conquest_event(event: ConquestEvent) -> void:
