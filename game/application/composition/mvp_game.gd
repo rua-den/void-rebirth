@@ -37,11 +37,13 @@ var _progression: ProgressionRecord
 var _world_state: WorldProgressionState
 var _world_selection: WorldSelectionService
 var _player: ActorRef = ActorRef.none()
+var _run_character_id: StringName = &""
 var _reward_ledger := RewardEntitlementLedger.new()
 var _exp_ledger := ExpLedger.new()
 var _action_id: int = 0
 var _discard_confirmation: Dictionary = {}
 var _pending_action_names: Dictionary = {}
+var _pending_attempt_reservations: Dictionary = {}
 var _last_conquest_event_attempt: int = -1
 var _last_conquest_event_id: int = 0
 var _initialized: bool = false
@@ -120,8 +122,8 @@ func get_read_model() -> Dictionary:
 	return {
 		"app_state": _state_name(), "selected_character_id": String(_character_id(selected_class_id)),
 		"class_id": String(selected_class_id), "available_characters": characters,
-		"level": int(row.get("level", 1)), "exp": int(row.get("exp", 0)),
-		"exp_to_next": leveling_table.exp_to_next(int(row.get("level", 1))),
+		"level": _progression.level, "exp": _progression.exp_points,
+		"exp_to_next": leveling_table.exp_to_next(_progression.level),
 		"area_id": String(selected_area_id), "area_name": "" if selected_area == null else selected_area.display_name,
 		"area_unlocks": unlocked.map(func(id: StringName) -> String: return String(id)), "areas": area_rows,
 		"area_status": "playable" if selected_area != null and selected_area.playable else "Coming soon",
@@ -160,6 +162,7 @@ func select_character(class_id: StringName) -> Dictionary:
 		return _reject(&"select_character", &"not_menu")
 	if not CLASS_IDS.has(class_id):
 		return _reject(&"select_character", &"unknown_class")
+	_discard_confirmation.clear()
 	selected_class_id = class_id
 	var created: bool = _character_record(class_id).is_empty()
 	if created:
@@ -188,6 +191,7 @@ func select_area(area_id: StringName) -> Dictionary:
 			reason = &"invalid_catalog"
 		return _reject(&"select_area", reason)
 	selected_area_id = area_id
+	_discard_confirmation.clear()
 	_publish_state()
 	return _accept()
 
@@ -203,12 +207,17 @@ func start_run() -> Dictionary:
 		_profile["characters"][String(_character_id(selected_class_id))] = row
 		_select_character_runtime(selected_class_id)
 		_checkpoint("character_created")
+	_discard_confirmation.clear()
+	var reservation: Dictionary = _reserve_attempt(selected_class_id)
+	if not reservation.ok:
+		last_message = save_notice
+		_publish_state()
+		return _reject(&"start_run", &"save_failed")
 	var run_seed: int = int(row["run_seed"])
-	var next_attempt: int = int(row["attempt_counter"]) + 1
+	var next_attempt: int = int(reservation.attempt_id)
 	var selection_result: WorldSelectionService.Result = _world_selection.start_farm(next_attempt, bool(row["conquest_complete"])) if bool(row["conquest_complete"]) else _world_selection.start(next_attempt)
 	if selection_result != WorldSelectionService.Result.OK:
 		return _reject(&"start_run", &"area_unavailable")
-	row["attempt_counter"] = next_attempt
 	if not _start_attempt(run_seed, next_attempt, false):
 		_world_selection.stop_or_leave()
 		return _reject(&"start_run", &"simulation_start_failed")
@@ -221,8 +230,12 @@ func retry() -> Dictionary:
 	if app_state != AppState.FAILED or not director.is_failed():
 		return _reject(&"retry", &"not_failed")
 	var row: Dictionary = _character_record(selected_class_id)
-	var next_attempt: int = int(row["attempt_counter"]) + 1
-	row["attempt_counter"] = next_attempt
+	var reservation: Dictionary = _reserve_attempt(selected_class_id)
+	if not reservation.ok:
+		last_message = save_notice
+		_publish_state()
+		return _reject(&"retry", &"save_failed")
+	var next_attempt: int = int(reservation.attempt_id)
 	_world_selection.active_attempt_id = next_attempt
 	if not _start_attempt(int(row["run_seed"]), next_attempt, true):
 		return _reject(&"retry", &"simulation_start_failed")
@@ -350,10 +363,13 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	var initial: bool = session.start(attempt_id, run_seed, diagnostics)
 	if not initial:
 		return false
+	session.clock().set_manual_pause(false)
+	_paused = false
 	var spawn: ActorSpawn = ActorSpawn.from_fixture(selected_class_id, Combatant.Team.PLAYER, arena_definition.player_start, _progression.level)
 	if spawn == null:
 		return false
 	spawn.character_id = _character_id(selected_class_id)
+	_run_character_id = spawn.character_id
 	spawn.contributions = _equipment.contributions()
 	_player = session.register_player(spawn, null, diagnostics)
 	if _player.is_none():
@@ -374,14 +390,14 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 
 
 func _on_phase5_pre_spawn(result: StepResult) -> void:
-	if result == null or result.generation != session.generation():
+	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or _run_character_id != _character_id(selected_class_id):
 		return
 	if director.run.phase != ConquestRun.Phase.WAVE:
 		return
 	director.regenerate_player_if_due(4 if selected_class_id == &"warrior" else 3)
 	var level_changed: bool = false
 	for event: SimEvent in result.events:
-		if event.type != SimEvent.ACTOR_DIED or event.actor.equals(_player):
+		if event.attempt_id != session.attempt_id() or event.actor.generation != result.generation or event.type != SimEvent.ACTOR_DIED or event.actor.equals(_player):
 			continue
 		var metadata: Dictionary = director.reward_metadata(event.actor)
 		if metadata.is_empty() or int(metadata.get("attempt_id", -1)) != session.attempt_id():
@@ -401,7 +417,7 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 			last_message = "Found %s" % delivery.roll.template_id
 		elif delivery.status == LootDelivery.STATUS_REJECTED:
 			last_message = "Inventory full; loot lost"
-		_publish_event({"type": "enemy_reward", "attempt_id": session.attempt_id(), "spawn_id": String(spawn_id), "exp": exp.amount, "loot_status": delivery.status})
+		_publish_event({"type": "enemy_reward", "attempt_id": session.attempt_id(), "session_generation": result.generation, "character_id": String(_run_character_id), "spawn_id": String(spawn_id), "exp": exp.amount, "loot_status": delivery.status})
 	if level_changed:
 		var live_state: ActorCombatState = _player_state()
 		if live_state != null:
@@ -409,16 +425,18 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 
 
 func _on_stepped(result: StepResult) -> void:
-	if result == null or result.generation != session.generation():
+	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or _run_character_id != _character_id(selected_class_id):
 		return
+	var checkpoint_processed: bool = _pending_checkpoint
 	if director.is_failed():
 		app_state = AppState.FAILED
+		_discard_confirmation.clear()
 		last_message = "Run failed. Retry or Leave."
 		_pending_checkpoint = true
 	if _pending_checkpoint:
 		_pending_checkpoint = false
 		_checkpoint("step_boundary")
-	var state_requires_refresh: bool = app_state == AppState.FAILED
+	var state_requires_refresh: bool = app_state == AppState.FAILED or checkpoint_processed
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ACTOR_DIED:
 			state_requires_refresh = true
@@ -434,7 +452,7 @@ func _on_stepped(result: StepResult) -> void:
 func _on_conquest_event(event: ConquestEvent) -> void:
 	if event == null:
 		return
-	if event.attempt_id != session.attempt_id() or event.attempt_id != director.run.attempt_id:
+	if event.attempt_id != session.attempt_id() or event.attempt_id != director.run.attempt_id or _run_character_id != _character_id(selected_class_id):
 		return
 	if event.wave != director.run.wave or event.cycle != director.run.cycle:
 		return
@@ -457,7 +475,7 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 	if event.event_id <= _last_conquest_event_id:
 		return
 	_last_conquest_event_id = event.event_id
-	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
+	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "session_generation": session.generation(), "character_id": String(_run_character_id), "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
 	if event.type == ConquestEvent.WAVE_COMPLETED:
 		var row: Dictionary = _character_record(selected_class_id)
 		if not director.run.farm:
@@ -619,11 +637,14 @@ func _next_action() -> int:
 
 
 func _stop_session() -> void:
+	session.clock().set_manual_pause(false)
 	if session.is_running():
 		session.stop()
 	director.detach()
 	_player = ActorRef.none()
+	_run_character_id = &""
 	_paused = false
+	_discard_confirmation.clear()
 
 
 func _template_slots() -> Dictionary:
@@ -672,7 +693,7 @@ func _on_boundary_action_completed(action_id: int, result: Variant) -> void:
 	_pending_action_names.erase(action_id)
 	if result is EquipmentResult or result is InventoryDiscardResult:
 		if result.ok:
-			_checkpoint("equipment")
+			_pending_checkpoint = true
 			last_message = "Equipment updated"
 			action_completed.emit(action_id, command, true, &"ok")
 		else:
@@ -700,3 +721,18 @@ func _validate_profile_references(profile: Dictionary) -> ValidationResult:
 			if not item_catalog.has_template(StringName(item.get("template_id", ""))):
 				result.add(ValidationResult.CODE_UNKNOWN_KIND, id, "inventory[%d].template_id" % index, "Unknown item template.")
 	return result
+
+
+func _reserve_attempt(class_id: StringName) -> Dictionary:
+	var row: Dictionary = _character_record(class_id)
+	var character_id: String = String(_character_id(class_id))
+	var attempt_id: int = int(_pending_attempt_reservations.get(character_id, 0))
+	if attempt_id < 1:
+		attempt_id = int(row.get("attempt_counter", 0)) + 1
+		row["attempt_counter"] = attempt_id
+		_pending_attempt_reservations[character_id] = attempt_id
+	var saved: SaveResult = _checkpoint("attempt_reservation")
+	if not saved.succeeded():
+		return {"ok": false, "attempt_id": attempt_id}
+	_pending_attempt_reservations.erase(character_id)
+	return {"ok": true, "attempt_id": attempt_id}

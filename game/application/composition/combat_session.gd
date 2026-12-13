@@ -41,7 +41,7 @@ func _init(arena: ArenaDefinition = null) -> void:
 func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult) -> bool:
 	_last_start_cancelled = stop()
 	_generation_counter += 1
-	if not _host.start(_generation_counter, diagnostics):
+	if not _host.start(_generation_counter, diagnostics, attempt_id):
 		return false
 	_attempt_id = attempt_id
 	_spawner.begin(_generation_counter, attempt_id, run_seed)

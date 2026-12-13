@@ -22,7 +22,7 @@ func validate() -> ValidationResult:
 	if id == &"":
 		result.add(ValidationResult.CODE_EMPTY_ID, "area", "id", "Area id is required.")
 	if order < 0:
-		result.add(ValidationResult.CODE_NOT_POSITIVE, "area", "order", "Area order must be non-negative.")	
+		result.add(ValidationResult.CODE_NOT_POSITIVE, "area", "order", "Area order must be non-negative.")
 	if display_name.strip_edges().is_empty():
 		result.add(ValidationResult.CODE_EMPTY_ID, "area", "display_name", "Display name is required.")
 	return result

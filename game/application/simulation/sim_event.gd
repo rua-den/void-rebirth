@@ -17,11 +17,12 @@ var amount: int = 0
 
 
 static func create(
-	p_type: StringName, p_event_id: int, p_tick: int, p_actor: ActorRef, p_other: ActorRef, p_amount: int
+	p_type: StringName, p_event_id: int, p_tick: int, p_actor: ActorRef, p_other: ActorRef, p_amount: int,
+	p_attempt_id: int = -1
 ) -> SimEvent:
 	var event := SimEvent.new()
 	event.type = p_type
-	event.attempt_id = p_actor.generation
+	event.attempt_id = p_actor.generation if p_attempt_id < 0 else p_attempt_id
 	event.event_id = p_event_id
 	event.tick = p_tick
 	event.actor = p_actor.duplicate_ref()

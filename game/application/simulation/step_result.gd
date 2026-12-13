@@ -4,6 +4,8 @@ extends RefCounted
 
 var ran: bool = false
 var generation: int = 0
+## Persisted per-character run attempt identity. This may differ from the session generation.
+var attempt_id: int = 0
 ## The tick index this step processed.
 var tick: int = 0
 var events: Array[SimEvent] = []

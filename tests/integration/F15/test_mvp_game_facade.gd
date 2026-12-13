@@ -68,6 +68,36 @@ func test_load_rejects_unknown_content_before_applying_candidate_profile() -> vo
 	candidate.session.dispose()
 
 
+func test_attempt_reservation_is_saved_before_start_and_prevents_reload_reuse() -> void:
+	assert_true(_game.select_character(&"warrior").accepted)
+	_game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_write"
+	var blocked: Dictionary = _game.start_run()
+	assert_false(blocked.accepted)
+	assert_eq(blocked.reason, &"save_failed")
+	assert_false(_game.session.is_running(), "a failed reservation never starts the simulation")
+	assert_eq(int(_game._character_record(&"warrior").attempt_counter), 1)
+	assert_true(_game.last_message.begins_with("Save failed"))
+	_game.session.dispose()
+
+	var after_failed_reservation := MvpGame.new(ProfileSaveStore.create(_save_dir))
+	assert_eq(after_failed_reservation.initialize().status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(int(after_failed_reservation._character_record(&"warrior").attempt_counter), 0)
+	assert_true(after_failed_reservation.start_run().accepted)
+	assert_eq(after_failed_reservation.session.attempt_id(), 1)
+	after_failed_reservation.session.stop()
+	assert_false(after_failed_reservation.session.is_running())
+
+	var after_committed_reservation := MvpGame.new(ProfileSaveStore.create(_save_dir))
+	assert_eq(after_committed_reservation.initialize().status, SaveLoadResult.STATUS_LOADED)
+	assert_true(after_committed_reservation.start_run().accepted)
+	assert_eq(after_committed_reservation.session.attempt_id(), 2)
+	var resumed_tick: StepResult = after_committed_reservation.step()
+	assert_eq(resumed_tick.generation, 1, "session ActorRef generation restarts locally after load")
+	assert_eq(resumed_tick.attempt_id, 2, "step event identity uses the reserved per-character attempt")
+	after_committed_reservation.session.dispose()
+	after_failed_reservation.session.dispose()
+
+
 func test_start_pause_speed_stop_and_reload_lifecycle() -> void:
 	assert_true(_game.select_character(&"warrior").accepted)
 	var started: Dictionary = _game.start_run()
@@ -81,6 +111,10 @@ func test_start_pause_speed_stop_and_reload_lifecycle() -> void:
 	assert_true(_game.step() != null)
 	assert_true(_game.stop_run().accepted)
 	assert_eq(_game.get_read_model().app_state, "MENU")
+	assert_true(_game.start_run().accepted)
+	assert_false(_game.clock().is_paused(), "a new run clears the previous manual pause")
+	assert_true(_game.step() != null, "the restarted run advances")
+	assert_true(_game.stop_run().accepted)
 	var reloaded := MvpGame.new(ProfileSaveStore.create(_save_dir))
 	assert_eq(reloaded.initialize().status, SaveLoadResult.STATUS_LOADED)
 	assert_eq(reloaded.get_read_model().class_id, "warrior")
@@ -117,6 +151,7 @@ func test_same_tick_death_reward_exp_and_full_inventory_drop_loss_are_composed_o
 	var replay := StepResult.new()
 	replay.ran = true
 	replay.generation = _game.session.generation()
+	replay.attempt_id = _game.session.attempt_id()
 	replay.events.append(death_event)
 	_game._on_phase5_pre_spawn(replay)
 	assert_eq(_game._progression.exp_points, before, "duplicate same-attempt death cannot repeat EXP")
@@ -141,6 +176,51 @@ func test_paused_equipment_command_waits_for_phase_zero_after_resume() -> void:
 	assert_signal_emitted_with_parameters(_game, "action_completed", [queued.action_id, &"equip", true, &"ok"])
 	assert_eq(_game._equipment.item_in(&"weapon"), item.item_instance_id)
 	assert_false(_game._inventory.has_item(item.item_instance_id))
+
+
+func test_phase_zero_equipment_batch_checkpoints_once_after_the_step_even_on_write_fault() -> void:
+	assert_true(_game.select_character(&"warrior").accepted)
+	var weapon: InventoryAdmitResult = _game._inventory.admit(&"rusted_blade")
+	var armor: InventoryAdmitResult = _game._inventory.admit(&"patched_hide")
+	assert_true(_game._checkpoint("focus").succeeded())
+	assert_true(_game.start_run().accepted)
+	var checkpoint_writes: Array[String] = []
+	_game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_write":
+			checkpoint_writes.append(phase)
+			return true
+		return false
+	assert_true(_game.set_paused(true).accepted)
+	assert_true(_game.equip(weapon.item_instance_id).accepted)
+	assert_true(_game.equip(armor.item_instance_id).accepted)
+	assert_true(_game.set_paused(false).accepted)
+	assert_true(_game.step().ran)
+	assert_eq(_game._equipment.item_in(&"weapon"), weapon.item_instance_id)
+	assert_eq(_game._equipment.item_in(&"armor"), armor.item_instance_id)
+	assert_eq(checkpoint_writes.size(), 1, "the transaction batch checkpoints once at the completed step boundary")
+	assert_true(_game.save_notice.begins_with("Save failed"), "the injected boundary write failure remains visible")
+	_game.profile_store.fault_hook = Callable()
+	assert_true(_game.request_focus_checkpoint().succeeded())
+	var recovered := MvpGame.new(ProfileSaveStore.create(_save_dir))
+	assert_eq(recovered.initialize().status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(recovered.get_read_model().equipment.weapon.item_instance_id, weapon.item_instance_id)
+	assert_eq(recovered.get_read_model().equipment.armor.item_instance_id, armor.item_instance_id)
+	recovered.session.dispose()
+
+
+func test_discard_confirmation_is_invalidated_by_character_change() -> void:
+	assert_true(_game.select_character(&"mage").accepted)
+	var item: InventoryAdmitResult = _game._inventory.admit(&"rusted_blade")
+	assert_true(_game._checkpoint("focus").succeeded())
+	var confirmation: Dictionary = _game.discard(item.item_instance_id)
+	assert_true(confirmation.accepted)
+	assert_eq(confirmation.reason, &"confirmation_required")
+	assert_true(_game.select_character(&"warrior").accepted)
+	assert_true(_game.select_character(&"mage").accepted)
+	var rejected: Dictionary = _game.confirm_discard(confirmation.action_id)
+	assert_false(rejected.accepted)
+	assert_eq(rejected.reason, &"obsolete_action")
+	assert_true(_game._inventory.has_item(item.item_instance_id))
 
 
 func test_same_tick_player_death_keeps_enemy_rewards_before_failed_run_resolution() -> void:
