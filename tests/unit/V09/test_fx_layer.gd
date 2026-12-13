@@ -1,0 +1,257 @@
+extends GutTest
+## V09 FxLayer behaviour. Pure presentation: no simulation objects are created or mutated.
+
+var _fx: FxLayer
+
+
+func before_each() -> void:
+	_fx = FxLayer.new()
+	_fx.bind_player(1, &"warrior")
+
+
+func after_each() -> void:
+	_fx.free()
+
+
+func test_duplicate_event_is_dropped_and_clear_resets_dedupe() -> void:
+	var row: Dictionary = FxTestRows.hit(7, 1, 2, 12)
+	assert_eq(_fx.apply_events(FxTestRows.rows([row])), 1)
+	var live: int = _fx.live_count()
+	assert_gt(live, 0)
+	assert_eq(_fx.apply_events(FxTestRows.rows([row, row])), 0, "replayed id is not a new hit")
+	assert_eq(_fx.live_count(), live)
+	assert_eq(_fx.stats()["duplicates"], 2)
+	_fx.clear()
+	_fx.bind_player(1, &"warrior")
+	assert_eq(_fx.apply_events(FxTestRows.rows([row])), 1, "after clear the same id is a fresh scope")
+
+
+func test_same_tick_multi_hit_each_get_effects() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10), FxTestRows.hit(2, 1, 3, 11), FxTestRows.hit(3, 1, 4, 12)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.SLASH), 3)
+	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 3)
+	assert_eq(_fx.count_kind(FxEffect.Kind.HIT_FLASH), 3)
+
+
+func test_many_hits_on_one_target_cap_numbers_but_not_flashes() -> void:
+	var items: Array = []
+	for i: int in 5:
+		items.append(FxTestRows.hit(10 + i, 1, 2, 5 + i))
+	_fx.apply_events(FxTestRows.rows(items))
+	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 2, "documented per-target number cap")
+	assert_eq(_fx.count_kind(FxEffect.Kind.HIT_FLASH), 5)
+
+
+func test_missing_target_anchor_omits_every_effect() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10, true, false)]))
+	assert_eq(_fx.live_count(), 0)
+	assert_eq(_fx.stats()["omitted"], 1)
+
+
+func test_missing_actor_anchor_keeps_target_impact_but_no_slash() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10, false, true)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.SLASH), 0)
+	assert_eq(_fx.count_kind(FxEffect.Kind.SPARK), 1)
+	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 1)
+
+
+func test_missing_or_nonfinite_death_anchor_is_omitted() -> void:
+	var bad: Dictionary = FxTestRows.death(2, 5)
+	bad["actor_position"] = Vector2(INF, 0.0)
+	_fx.apply_events(FxTestRows.rows([FxTestRows.death(1, 5, false), bad]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.DEATH_BURST), 0)
+	assert_eq(_fx.stats()["omitted"], 2)
+
+
+func test_pool_stays_bounded_under_4x_burst() -> void:
+	_fx.set_presentation_clock(false, 4)
+	var worst: int = 0
+	var next_id: int = 1
+	for batch: int in 40:
+		var items: Array = []
+		for i: int in 30:
+			items.append(FxTestRows.hit(next_id, 1, 2 + i % 6, 10 + i))
+			next_id += 1
+		items.append(FxTestRows.death(next_id, 2 + batch % 6))
+		next_id += 1
+		_fx.apply_events(FxTestRows.rows(items))
+		worst = maxi(worst, _fx.live_count())
+		_fx.advance(0.016)
+	assert_true(worst <= FxLayer.POOL_SIZE_4X, "live %d" % worst)
+	assert_true(_fx.count_kind(FxEffect.Kind.NUMBER) <= 12)
+	assert_gt(_fx.stats()["dropped"], 0, "excess is coalesced, not queued")
+
+
+func test_clear_leaves_no_live_effect_or_flash() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10), FxTestRows.death(2, 2)]))
+	assert_gt(_fx.live_count(), 0)
+	_fx.clear()
+	assert_eq(_fx.live_count(), 0)
+	assert_eq(_fx.flash_modulate_for(2), Color(1, 1, 1, 1))
+	assert_eq(_fx.current_shake(), Vector2.ZERO)
+	assert_eq(_fx.stats()["seen"], 0)
+
+
+func test_reduced_effects_disable_shake_and_cap_flash() -> void:
+	watch_signals(_fx)
+	_fx.bind_boss(9)
+	_fx.set_reduced_effects(true)
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10), FxTestRows.death(2, 9)]))
+	assert_signal_not_emitted(_fx, "shake_requested")
+	assert_eq(_fx.current_shake(), Vector2.ZERO)
+	var params: Array = get_signal_parameters(_fx, "hit_flash_requested")
+	assert_eq(params[2], FxLayer.FLASH_INTENSITY_REDUCED)
+	assert_lt(_fx.flash_modulate_for(2).r, 1.0 + FxLayer.FLASH_INTENSITY_REDUCED)
+	# Same input in normal mode does shake and flashes harder.
+	var normal := FxLayer.new()
+	watch_signals(normal)
+	normal.bind_boss(9)
+	normal.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10), FxTestRows.death(2, 9)]))
+	assert_signal_emitted(normal, "shake_requested")
+	assert_gt(normal.flash_modulate_for(2).r, _fx.flash_modulate_for(2).r)
+	normal.free()
+
+
+func test_pause_freezes_lifetimes_and_resume_expires_them() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	_fx.advance(0.05)
+	var ages: Array[float] = []
+	for entry: Dictionary in _fx.live_effects():
+		ages.append(entry["age"])
+	_fx.set_presentation_clock(true, 1)
+	_fx.advance(5.0)
+	var frozen: Array[float] = []
+	for entry: Dictionary in _fx.live_effects():
+		frozen.append(entry["age"])
+	assert_eq(frozen, ages)
+	assert_gt(_fx.live_count(), 0)
+	_fx.set_presentation_clock(false, 1)
+	for i: int in 30:
+		_fx.advance(0.1)
+	assert_eq(_fx.live_count(), 0, "TTL always reclaims the pool")
+
+
+func test_number_text_is_exactly_formula_damage_and_can_be_hidden() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 37), FxTestRows.hit(2, 1, 3, 9999), FxTestRows.hit(3, 1, 4, 0)]))
+	var shown: Array[String] = []
+	for entry: Dictionary in _fx.live_effects():
+		if entry["kind"] == FxEffect.Kind.NUMBER:
+			shown.append(entry["text"])
+	shown.sort()
+	assert_eq(shown, ["0", "37", "9999"], "overkill is not clamped or inferred")
+	_fx.clear()
+	_fx.bind_player(1, &"warrior")
+	_fx.show_numbers = false
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 37)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 0)
+	assert_eq(_fx.count_kind(FxEffect.Kind.SLASH), 1, "hiding numbers keeps the hit cue")
+	var negative: Dictionary = FxTestRows.hit(2, 1, 3, -4)
+	_fx.show_numbers = true
+	_fx.apply_events(FxTestRows.rows([negative]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 0, "undocumented values are not displayed")
+
+
+func test_scope_lock_drops_other_attempt_and_new_scope_purges_old() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	assert_gt(_fx.live_count(), 0)
+	_fx.set_scope(1, &"c1", 2)
+	assert_eq(_fx.live_count(), 0, "attempt 1 effects purged on scope switch")
+	assert_eq(_fx.apply_events(FxTestRows.rows([FxTestRows.hit(2, 1, 2, 10, true, true, 1)])), 0, "stale attempt rejected")
+	assert_eq(_fx.live_count(), 0)
+	assert_eq(_fx.apply_events(FxTestRows.rows([FxTestRows.hit(2, 1, 2, 10, true, true, 2)])), 1)
+	_fx.clear()
+	assert_eq(_fx.live_count(), 0)
+	assert_eq(_fx.apply_events(FxTestRows.rows([FxTestRows.hit(3, 1, 2, 10, true, true, 9)])), 1, "clear drops the lock")
+
+
+func test_unlocked_scope_change_purges_previous_attempt() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10, true, true, 1)]))
+	_fx.apply_events(FxTestRows.rows([FxTestRows.death(1, 2, true, 2)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.SLASH), 0)
+	assert_eq(_fx.count_kind(FxEffect.Kind.DEATH_BURST), 1)
+
+
+func test_death_with_removed_actor_uses_last_known_anchor_and_same_step_deaths_both_burst() -> void:
+	watch_signals(_fx)
+	_fx.bind_boss(9)
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 9, 5000), FxTestRows.death(2, 9), FxTestRows.death(3, 1)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.DEATH_BURST), 2)
+	assert_signal_emitted(_fx, "shake_requested")
+	var sizes: Array[float] = []
+	for e: FxEffect in _fx._pool:
+		if e.active and e.kind == FxEffect.Kind.DEATH_BURST:
+			sizes.append(e.size)
+	sizes.sort()
+	assert_eq(sizes, [1.2, 1.8], "player and boss bursts differ")
+
+
+func test_cast_and_melee_read_differently() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.SLASH), 1)
+	assert_eq(_fx.count_kind(FxEffect.Kind.BOLT), 0)
+	_fx.clear()
+	_fx.bind_player(1, &"mage")
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.SLASH), 0)
+	assert_eq(_fx.count_kind(FxEffect.Kind.BOLT), 1)
+	assert_eq(_fx.count_kind(FxEffect.Kind.ARCANE_IMPACT), 1)
+	_fx.clear()
+	_fx.bind_player(1, &"warrior")
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 2, 1, 6)]))
+	assert_eq(_fx.count_kind(FxEffect.Kind.CLAW), 1, "enemy hit on the player reads as a claw")
+
+
+func test_flash_modulate_brightens_only_the_flashed_actor() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	assert_gt(_fx.flash_modulate_for(2).r, 1.0)
+	assert_eq(_fx.flash_modulate_for(3), Color(1, 1, 1, 1))
+
+
+func test_reward_exp_and_loot_are_independent_and_humanized() -> void:
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s1", 24, "admitted", "iron_sword")), 2, "falls back to the player's last row anchor")
+	var texts: Array[String] = []
+	for entry: Dictionary in _fx.live_effects():
+		if entry["kind"] == FxEffect.Kind.TEXT:
+			texts.append(entry["text"])
+	texts.sort()
+	assert_eq(texts, ["+24 EXP", "Iron Sword"])
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s2", 0, "rejected", "ember_ring")), 1, "rejected loot shown, no EXP cue at 0")
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s3", 5, "no_drop", "")), 1, "EXP alone")
+	assert_eq(_fx.apply_reward(FxTestRows.reward("s1", 24, "admitted", "iron_sword")), 0, "duplicate reward ignored")
+
+
+func test_reward_without_any_anchor_is_omitted() -> void:
+	var fresh := FxLayer.new()
+	assert_eq(fresh.apply_reward(FxTestRows.reward("s1", 24, "admitted", "iron_sword")), 0)
+	assert_eq(fresh.apply_reward(FxTestRows.reward("s2", 3, "no_drop", ""), Vector2(10, 10)), 1, "explicit anchor works")
+	fresh.free()
+
+
+func test_level_up_and_enrage_cues() -> void:
+	watch_signals(_fx)
+	_fx.bind_boss(9)
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 9, 5)]))
+	var enrage: Dictionary = {"type": "boss_enraged", "attempt_id": 1, "session_generation": 1, "character_id": "c1", "event_id": 4}
+	assert_eq(_fx.apply_reward(enrage), 1)
+	assert_eq(_fx.apply_reward(enrage), 0, "duplicate enrage ignored")
+	assert_eq(_fx.count_kind(FxEffect.Kind.ENRAGE_WAVE), 1)
+	assert_signal_emitted(_fx, "shake_requested")
+	var level: Dictionary = {"type": "level_up", "attempt_id": 1, "session_generation": 1, "character_id": "c1", "level": 6}
+	assert_eq(_fx.apply_reward(level), 1)
+	assert_eq(_fx.apply_reward({"type": "other"}), 0)
+	var texts: Array[String] = []
+	for entry: Dictionary in _fx.live_effects():
+		texts.append(entry["text"])
+	assert_has(texts, "LEVEL 6")
+
+
+func test_humanize() -> void:
+	assert_eq(FxLayer.humanize("iron_sword"), "Iron Sword")
+	assert_eq(FxLayer.humanize(""), "Item")
+
+
+func test_malformed_rows_are_rejected_without_error() -> void:
+	var bad: Dictionary = {"type": SimEvent.ATTACK_HIT, "generation": 1}
+	assert_eq(_fx.apply_events(FxTestRows.rows([bad, {"type": &"unknown"}, {}])), 0)
+	assert_eq(_fx.live_count(), 0)
