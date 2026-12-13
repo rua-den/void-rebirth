@@ -39,6 +39,7 @@ var _hud_controls: Dictionary = {}
 
 
 func _ready() -> void:
+	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
 	_game = MvpGame.new()
 	_game.state_changed.connect(_on_state_changed)

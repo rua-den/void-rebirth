@@ -1,13 +1,13 @@
 extends RefCounted
 ## Shared visual widget factory; owns only local control styling and button naming.
-const _ACCENT := Color("d0a85f")
-const _ACCENT_DEEP := Color("8f6d33")
-const _INK := Color("ece7dd")
-const _MUTED := Color("a3acba")
-const _PANEL := Color(0.066, 0.090, 0.125, 0.94)
-const _EDGE := Color("3a4756")
-const _DANGER := Color("e28d67")
-const _GOOD := Color("65b982")
+const _ACCENT := VoidTokens.GOLD
+const _ACCENT_DEEP := VoidTokens.GOLD_DEEP
+const _INK := VoidTokens.INK
+const _MUTED := VoidTokens.INK_MUTED
+const _PANEL := VoidTokens.PANEL
+const _EDGE := VoidTokens.PANEL_EDGE
+const _DANGER := VoidTokens.DANGER
+const _GOOD := VoidTokens.HP_GOOD
 
 ## The shell targets 1920x1080; authored label sizes are 1080p-relative design sizes scaled once here.
 const FONT_SCALE: float = 1.3
