@@ -313,11 +313,9 @@ func _on_state_changed(model: Dictionary) -> void:
 	var previous_equipment: Variant = _last_model.get("equipment", {})
 	var previous_generation: int = int(_last_model.get("generation", -1))
 	var previous_attempt: int = int(_last_model.get("attempt_id", -1))
-	var previous_mode: String = String(_last_model.get("run_mode", ""))
 	_last_model = model.duplicate(true)
 	var current_state: String = String(model.get("app_state", ""))
 	var current_character: String = String(model.get("selected_character_id", ""))
-	var current_mode: String = String(model.get("run_mode", ""))
 	var profile_boundary: bool = not previous_state.is_empty() and previous_character != current_character
 	var identity_boundary: bool = previous_generation >= 0 and (previous_generation != int(model.get("generation", -1)) or previous_attempt != int(model.get("attempt_id", -1)))
 	var menu_boundary: bool = (previous_state in ["RUNNING", "PAUSED", "FAILED"] and current_state == "MENU") or (previous_state == "MENU" and current_state in ["RUNNING", "PAUSED", "FAILED"])
@@ -325,6 +323,8 @@ func _on_state_changed(model: Dictionary) -> void:
 	var terminal_transition: bool = current_state == "FAILED" and previous_state in ["RUNNING", "PAUSED"]
 	if terminal_transition and _arena_view != null:
 		_arena_view.retain_terminal_presentation()
+		_inventory_open = false
+		_menu_inventory_open = false
 	if run_boundary and _arena_view != null and _game != null:
 		print("[PLAYTEST][LIFECYCLE] cleanup boundary=state:%s->%s character=%s generation=%d attempt=%d" % [previous_state, current_state, current_character, int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
 		# Keep the FAILED terminal rig/effect visible until Retry or Leave; the public

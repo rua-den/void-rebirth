@@ -99,19 +99,20 @@ func test_normal_entry_projects_committed_gear_and_holds_terminal_death_until_bo
 	view.render(_snapshot(7, 4, Vector2(12, 18)))
 	var rig: StickmanRig = _rig(view)
 	assert_eq(rig.gear_entry(&"weapon").template_id, &"warden_edge")
-
-	var death: Dictionary = {
-		"type": SimEvent.ACTOR_DIED, "generation": 7, "attempt_id": 3,
-		"character_id": "player_warrior", "event_id": 9, "tick": 5,
-		"actor_id": 1, "actor_position": Vector2(12, 18),
-	}
-	view.apply_combat_events([death])
-	assert_true(rig.is_dead(), "resolved player death reaches the live arena rig")
 	view.retain_terminal_presentation()
 	var terminal := _snapshot(7, 5, Vector2(12, 18))
 	terminal.running = false
 	terminal.actors.clear()
 	view.render(terminal)
+
+	var death: Dictionary = {
+		"type": SimEvent.ACTOR_DIED, "generation": 7, "attempt_id": 3,
+		"character_id": "player_warrior", "event_id": 9, "tick": 5,
+		"actor_id": 1, "actor_position": Vector2(120, 180),
+	}
+	view.apply_combat_events([death])
+	assert_true(rig.is_dead(), "resolved player death reaches the live arena rig")
+	assert_eq(rig.position, Vector2(120, 180), "terminal death uses resolved anchor rather than stale interpolated position")
 	assert_true(is_instance_valid(_rig(view)), "terminal empty snapshot does not erase the death presentation")
 	assert_true(_rig(view).is_dead())
 	view.clear_presentation()
