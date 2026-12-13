@@ -50,7 +50,7 @@ func test_enemy_approaches_attacks_and_kills_dummy() -> void:
 	assert_gt(start_dist, 300.0, "spawned at an edge")
 	assert_true(died, "lethal damage reaches the dummy")
 	assert_gt(hits, 1)
-	assert_eq(max_hp > 0, true)
+	assert_gt(max_hp, 0)
 	assert_eq(_session.snapshot().find(player), null, "dead dummy removed")
 
 

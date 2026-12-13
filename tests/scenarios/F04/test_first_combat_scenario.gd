@@ -38,6 +38,7 @@ func test_scenario_obeys_cap_and_accounting() -> void:
 	var result: Dictionary = _run(40, 900)
 	assert_lte(int(result["peak_actors"]), 11, "cap 10 enemies + dummy")
 	assert_true(result["balanced"])
+	assert_false(result["player_alive"], "dummy without a controller is killed")
 	assert_eq(int(result["placed"]) + int(result["pending"]), 40)
 	gut.p("F04 workload 40 requests: %s" % str(result))
 

@@ -13,6 +13,17 @@ var edge: int = -1
 var t: float = -1.0
 var bypass_cap: bool = false
 
+## Exact sentinel for "draw from the spawn RNG stream". Any other edge/t must be valid.
+const DRAW: int = -1
+
+
+func duplicate_request() -> SpawnRequest:
+	var copy := SpawnRequest.create(generation, spawn_id, profile_id, level)
+	copy.edge = edge
+	copy.t = t
+	copy.bypass_cap = bypass_cap
+	return copy
+
 
 static func create(p_generation: int, p_spawn_id: StringName, p_profile_id: StringName, p_level: int = 1) -> SpawnRequest:
 	var request := SpawnRequest.new()

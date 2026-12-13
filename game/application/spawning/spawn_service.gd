@@ -12,6 +12,8 @@ extends RefCounted
 
 signal placed(result: SpawnResult)
 signal deferred(result: SpawnResult)
+## Host refused a due request (counted in failed_total); carries the spawn id and diagnostics.
+signal failed(result: SpawnResult)
 
 var _arena: ArenaDefinition
 var _active: bool = false
@@ -69,7 +71,7 @@ func enqueue(request: SpawnRequest) -> SpawnResult:
 		_acc.rejected_total += 1
 		return result
 	_seen_ids[request.spawn_id] = true
-	_pending.append(request)
+	_pending.append(request.duplicate_request())
 	_acc.accepted_total += 1
 	_acc.pending = _pending.size()
 	return result
@@ -167,6 +169,7 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 			placed.emit(result)
 		else:
 			_acc.failed_total += 1
+			failed.emit(result)
 		if not request.bypass_cap:
 			placed_normal = true
 			_next_due_tick = tick + _arena.spawn_interval_ticks
@@ -178,15 +181,15 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 	var drawn_edge: int = _rng.randi_range(0, ArenaDefinition.EDGE_COUNT - 1)
 	var drawn_t: float = _rng.randf()
-	var edge: int = drawn_edge if request.edge < 0 else request.edge
-	var t: float = drawn_t if request.t < 0.0 else request.t
+	var edge: int = drawn_edge if request.edge == SpawnRequest.DRAW else request.edge
+	var t: float = drawn_t if request.t == -1.0 else request.t
 	var spawn: ActorSpawn = ActorSpawn.from_fixture(request.profile_id, Combatant.Team.ENEMY, _arena.edge_position(edge, t), request.level)
 	var result: SpawnResult
 	if spawn == null:
 		result = SpawnResult.create(request.spawn_id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_UNKNOWN_PROFILE)
 		return result
 	var diagnostics := ValidationResult.new()
-	var ref: ActorRef = host.register_actor(spawn, diagnostics)
+	var ref: ActorRef = _register(host, spawn, diagnostics)
 	if ref == null:
 		result = SpawnResult.create(request.spawn_id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_HOST_REJECTED)
 		result.diagnostics = diagnostics
@@ -196,6 +199,11 @@ func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 	_spawn_to_actor[request.spawn_id] = ref.duplicate_ref()
 	_actor_to_spawn[ref.actor_id] = request.spawn_id
 	return result
+
+
+## Host registration seam (overridable by test doubles to force a host refusal).
+func _register(host: SimulationHost, spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRef:
+	return host.register_actor(spawn, diagnostics)
 
 
 func _defer_once(request: SpawnRequest) -> void:
@@ -218,10 +226,15 @@ func _validate(request: SpawnRequest) -> SpawnResult:
 		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_DUPLICATE_SPAWN_ID)
 	if not FixtureStatTables.has_profile(request.profile_id) or not FixtureCombatTables.has_row(request.profile_id):
 		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_UNKNOWN_PROFILE)
-	if request.edge >= 0 and not _arena.is_valid_edge(request.edge):
-		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_INVALID_PLACEMENT)
-	if request.t >= 0.0 and not _arena.is_valid_t(request.t):
-		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_INVALID_PLACEMENT)
+	var placement := ValidationResult.new()
+	if request.edge != SpawnRequest.DRAW and not _arena.is_valid_edge(request.edge):
+		placement.add(ValidationResult.CODE_OUT_OF_RANGE, "spawn_request", "edge", "Edge must be -1 (draw) or 0..3.")
+	if request.t != -1.0 and not _arena.is_valid_t(request.t):
+		placement.add(ValidationResult.CODE_OUT_OF_RANGE, "spawn_request", "t", "t must be exactly -1 (draw) or finite in [0,1).")
+	if not placement.is_valid():
+		var invalid: SpawnResult = SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_INVALID_PLACEMENT)
+		invalid.diagnostics = placement
+		return invalid
 	return SpawnResult.create(id, SpawnResult.Outcome.ACCEPTED)
 
 

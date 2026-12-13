@@ -12,6 +12,14 @@ extends RefCounted
 ## Per step, D11-b phase 5(e) runs after the host step: spawns due for the next tick.
 
 signal stepped(result: StepResult)
+## D11-b phase 5(a)-(d) seam. Emitted after every host step and BEFORE the spawn pass (5(e)),
+## with the step result. F07 connects here to run regen/rewards/run-state evaluation and, for
+## example, clear pending spawns (spawner().cancel_all_pending()) after player death (D02) or
+## boss death. Call skip_spawn_pass() from a handler to suppress this step's spawn pass (no
+## placement, no RNG draw). Handlers are connected by the owner and must be re-connected only
+## once: the session signal survives restarts. Order per step: host phases 0-4, then
+## phase5_pre_spawn, then spawn pass, then `stepped`.
+signal phase5_pre_spawn(result: StepResult)
 
 var _arena: ArenaDefinition
 var _host := SimulationHost.new()
@@ -19,6 +27,8 @@ var _spawner: SpawnService
 var _clock := SimulationClockAdapter.new()
 var _generation_counter: int = 0
 var _attempt_id: int = 0
+var _skip_spawn_pass: bool = false
+var _last_start_cancelled: Array[SpawnResult] = []
 
 
 func _init(arena: ArenaDefinition = null) -> void:
@@ -29,7 +39,7 @@ func _init(arena: ArenaDefinition = null) -> void:
 ## Starts a new generation (a strictly increasing host generation per start). Returns false and
 ## fills `diagnostics` on failure. Anything from a previous start is stopped/cancelled first.
 func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult) -> bool:
-	stop()
+	_last_start_cancelled = stop()
 	_generation_counter += 1
 	if not _host.start(_generation_counter, diagnostics):
 		return false
@@ -46,7 +56,8 @@ func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult) -> boo
 func stop() -> Array[SpawnResult]:
 	var cancelled: Array[SpawnResult] = _spawner.stop()
 	_host.stop()
-	_clock.bind_host(null)
+	if is_instance_valid(_clock):
+		_clock.bind_host(null)
 	return cancelled
 
 
@@ -121,6 +132,19 @@ func make_request(spawn_id: StringName, profile_id: StringName, level: int = 1) 
 	return SpawnRequest.create(_generation_counter, spawn_id, profile_id, level)
 
 
+## CANCELLED results of the implicit stop() performed by the last start().
+func last_start_cancelled() -> Array[SpawnResult]:
+	return _last_start_cancelled
+
+
+## Suppresses the spawn pass of the step currently being finished (call from phase5_pre_spawn).
+func skip_spawn_pass() -> void:
+	_skip_spawn_pass = true
+
+
 func _on_host_stepped(result: StepResult) -> void:
-	_spawner.process(_host)
+	_skip_spawn_pass = false
+	phase5_pre_spawn.emit(result)
+	if not _skip_spawn_pass:
+		_spawner.process(_host)
 	stepped.emit(result)
