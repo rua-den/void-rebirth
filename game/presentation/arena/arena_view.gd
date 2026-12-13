@@ -54,12 +54,14 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 		_previous_snapshot = null
 	_snapshot = snapshot
 	_pending_snapshot = interpolate
+	# Views and FX bindings follow the newest snapshot immediately: the facade emits the resolved
+	# combat rows right after this call, so a freshly spawned enemy must already have a view.
+	_enemy_layer.render(snapshot, _previous_snapshot != null)
+	_sync_fx_bindings()
 	if interpolate:
 		return
 	_draw_positions.clear()
 	_sync_player_rig()
-	_enemy_layer.render(snapshot, false)
-	_sync_fx_bindings()
 	queue_redraw()
 
 
@@ -90,8 +92,6 @@ func present_frame(interpolation: float) -> void:
 		_pending_snapshot = false
 		_draw_positions.clear()
 		_sync_player_rig()
-		_enemy_layer.render(_snapshot, _previous_snapshot != null)
-		_sync_fx_bindings()
 		_previous_positions.clear()
 		if _previous_snapshot != null:
 			for entry: CombatantSnapshot in _previous_snapshot.actors:

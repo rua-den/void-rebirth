@@ -444,13 +444,13 @@ func _fallback_menu_model() -> Dictionary:
 	}
 
 
-## The facade publishes no level_up event, so presentation derives the cue from the read model
-## (a rising level during a run). Scope comes from the last reward event of the same run.
 func _on_gui_focus_changed(control: Control) -> void:
 	if control is BaseButton and _audio != null:
-		if _audio != null: _audio.play_ui(&"focus")
+		_audio.play_ui(&"focus")
 
 
+## The facade publishes no level_up event, so presentation derives the cue from the read model
+## (a rising level during a run). Scope comes from the last reward event of the same run.
 func _announce_level(model: Dictionary) -> void:
 	var level: int = int(model.get("level", 1))
 	var running: bool = String(model.get("app_state", "MENU")) in ["RUNNING", "PAUSED"]
