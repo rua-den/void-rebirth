@@ -38,6 +38,13 @@ func _begin(class_id: StringName) -> void:
 	_refresh()
 
 
+func _retry() -> void:
+	run.retry()
+	run.session.clock().set_manual_pause(false)
+	run.session.clock().set_time_scale(SPEEDS[_speed_index])
+	_refresh()
+
+
 func _refresh() -> void:
 	_view.render(run.session.snapshot())
 	_label.text = run.overlay_text(SPEEDS[_speed_index], run.session.clock().is_paused())
@@ -57,7 +64,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_2:
 			_begin(FirstCombatRun.CLASS_MAGE)
 		KEY_R:
-			_begin(run.class_id)
+			_retry()
 		KEY_SPACE:
 			var clock: SimulationClockAdapter = run.session.clock()
 			clock.set_manual_pause(not clock.is_paused())
@@ -78,7 +85,7 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	print("DEMO1_SMOKE class=%s frames=%d tick=%d kills=%d dead=%s max_dist=%.1f" % [
-		run.class_id, _frames, run.session.snapshot().tick, run.kills, run.dead, run.max_player_distance
+	print("DEMO1_SMOKE class=%s frames=%d tick=%d kills=%d dead=%s max_dist=%.1f wave=%d" % [
+		run.class_id, _frames, run.session.snapshot().tick, run.kills, run.dead, run.max_player_distance, run.director.run.wave
 	])
 	run.stop()

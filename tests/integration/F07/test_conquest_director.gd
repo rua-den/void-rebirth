@@ -1,0 +1,168 @@
+extends GutTest
+## F07-T04: ConquestDirector against a real CombatSession (AC02/AC03/AC04).
+
+var _h: ConquestHarness
+var _errors: Array[String] = []
+
+
+func before_each() -> void:
+	_h = ConquestHarness.new()
+	_errors = []
+
+
+func after_each() -> void:
+	_h.dispose()
+
+
+func test_wave1_spawns_three_scaled_to_ids_and_completes_only_when_cleared() -> void:
+	_h.start(1, 1, 30, 900, 100000)
+	assert_eq(_h.session.spawner().accounting().accepted_total, 3)
+	for tick: int in 3000:
+		_h.session.step()
+		if _h.count(ConquestEvent.WAVE_COMPLETED) > 0:
+			break
+	var acc: SpawnAccounting = _h.session.spawner().accounting()
+	assert_eq([acc.placed_total, acc.pending, _h.live_enemies()], [3, 0, 0])
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 1)
+	assert_true(acc.balanced())
+
+
+func test_zero_live_between_deferred_spawns_does_not_complete() -> void:
+	# A one-hit-kill player clears every spawn immediately: live hits 0 between 20-tick spawns.
+	_h.start(1, 1, 30, 900, 100000)
+	var completed_at: int = -1
+	var placed_at_completion: int = -1
+	for tick: int in 3000:
+		_h.session.step()
+		if _h.count(ConquestEvent.WAVE_COMPLETED) > 0:
+			completed_at = tick
+			placed_at_completion = _h.session.spawner().accounting().placed_total
+			break
+	assert_gt(completed_at, 40, "not before the third spawn (tick 40) resolved")
+	assert_eq(placed_at_completion, 3)
+
+
+func test_wave_scaling_applied_to_enemy_stats() -> void:
+	_h.start(1, 10, 30, 0, 0)
+	# Wave 10 grunt: hp 40*136/100 = 54; attack 8*127/100 = 10 (floor). Unhit, after phase 0.
+	var checked: int = 0
+	for _i: int in 400:
+		_h.session.step()
+		for entry: CombatantSnapshot in _h.session.snapshot().actors:
+			if entry.actor.definition_id == &"grunt" and entry.actor.max_hp == 54:
+				assert_eq(entry.actor.hp, 54)
+				checked += 1
+		if checked > 0:
+			break
+	assert_gt(checked, 0, "scaled grunt seen")
+	var base := FixtureStatTables.profile(&"grunt").base
+	var diag := ValidationResult.new()
+	var scaled: StatBlock = StatCalculator.scale_for_wave(base, 10, 4, 3, diag)
+	assert_eq([scaled.max_hp, scaled.attack], [54, 10])
+
+
+func _bad_entry(id: StringName) -> WaveEntry:
+	return WaveEntry.create(id, &"no_such_profile", 0)
+
+
+func test_rejected_ordinary_spawn_fails_run_never_completes() -> void:
+	_h.director.report_error = func(m: String) -> void: _errors.append(m)
+	_h.director.schedule_override = [_bad_entry(&"w1c0s0")]
+	_h.start(1, 1, 30, 900, 100000)
+	assert_true(_h.director.is_failed())
+	for _i: int in 200:
+		_h.session.step()
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 0)
+	assert_eq(_h.count(ConquestEvent.RUN_FAILED), 1)
+	assert_eq(_h.events[_h.events.size() - 1].reason, &"spawn_failed")
+	assert_eq(_errors.size(), 1)
+	assert_string_contains(_errors[0], "w1c0s0")
+
+
+func test_rejected_boss_spawn_fails_run_no_permanent_wait() -> void:
+	var boss: WaveEntry = _bad_entry(&"w30c0boss")
+	_h.director.report_error = func(m: String) -> void: _errors.append(m)
+	_h.director.schedule_override = [boss]
+	_h.start(1, 30, 30, 900, 100000)
+	assert_true(_h.director.is_failed())
+	for _i: int in 200:
+		_h.session.step()
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 0)
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 0)
+	assert_eq(_h.events[_h.events.size() - 1].reason, &"spawn_failed")
+	assert_eq(_errors.size(), 1)
+	assert_string_contains(_errors[0], "w30c0boss")
+
+
+func test_player_death_fails_clears_pending_and_stops_spawning() -> void:
+	_h.start(1, 30, 30, 0, 0)
+	var ticks: int = _h.step_until(6000, ConquestEvent.RUN_FAILED)
+	assert_gt(ticks, 0, "plain warrior loses to the boss")
+	assert_eq(_h.session.spawner().pending_count(), 0)
+	assert_true(_h.director.is_failed())
+	var placed: int = _h.session.spawner().accounting().placed_total
+	for _i: int in 300:
+		_h.session.step()
+	assert_eq(_h.session.spawner().accounting().placed_total, placed)
+	assert_eq(_h.count(ConquestEvent.RUN_FAILED), 1)
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 0)
+	assert_eq(_h.director.hud_text(), "FAILED - R retry")
+
+
+func test_retry_restarts_same_wave_with_new_attempt_and_ignores_stale_events() -> void:
+	_h.start(1, 30, 30, 0, 0)
+	_h.step_until(6000, ConquestEvent.RUN_FAILED)
+	_h.events.clear()
+	_h.start(2, 30, 30, 0, 0, true)
+	assert_eq(_h.director.run.attempt_id, 2)
+	assert_eq(_h.director.run.wave, 30)
+	assert_eq(_h.types(), [ConquestEvent.WAVE_STARTED])
+	assert_eq(_h.events[0].attempt_id, 2)
+	assert_eq(_h.events[0].event_id, 1)
+	assert_eq(_h.live_enemies(), 1, "boss only (tick 0), schedule fresh")
+	assert_false(_h.director.retry(_h.player), "not failed anymore: no second retry")
+
+
+func test_boss_wave_pinned_enrage_once_with_four_adds_and_single_conquest() -> void:
+	# 996 damage per hit: boss 3000 -> 2004 -> 1008 (enrage) -> dead on the third hit.
+	_h.start(1, 30, 30, 982, 1000000)
+	var ticks: int = _h.step_until(6000, ConquestEvent.CONQUEST_COMPLETED)
+	assert_gt(ticks, 0)
+	assert_eq(_h.placed_positions[&"w30c0boss"], Vector2(0.0, -330.0))
+	assert_eq(_h.count(ConquestEvent.BOSS_ENRAGED), 1)
+	for index: int in 4:
+		assert_true(_h.placed_positions.has(StringName("w30c0add%d" % index)), "add%d" % index)
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 1)
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 1)
+	assert_eq(_h.live_enemies(), 0, "adds/escort removed without rewards")
+	assert_eq(_h.session.spawner().pending_count(), 0)
+	var order: Array[StringName] = _h.types()
+	assert_lt(order.find(ConquestEvent.BOSS_ENRAGED), order.find(ConquestEvent.WAVE_COMPLETED))
+	assert_lt(order.find(ConquestEvent.WAVE_COMPLETED), order.find(ConquestEvent.CONQUEST_COMPLETED))
+	for _i: int in 500:
+		_h.session.step()
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 1, "one terminal identity")
+	assert_eq(_h.director.run.completed_event().identity, &"conquest_completed|a1|w30")
+
+
+func test_intermission_gap_between_wave_completed_and_next_wave_started() -> void:
+	_h.start(1, 1, 30, 900, 100000)
+	var completed_tick: int = -1
+	for _i: int in 3000:
+		var result: StepResult = _h.session.step()
+		if completed_tick < 0 and _h.count(ConquestEvent.WAVE_COMPLETED) > 0:
+			completed_tick = result.tick
+		if _h.count(ConquestEvent.WAVE_STARTED) > 1:
+			assert_eq(result.tick - completed_tick, 120)
+			assert_eq(_h.director.run.wave, 2)
+			return
+	fail_test("wave 2 never started")
+
+
+func test_stale_generation_result_is_ignored() -> void:
+	_h.start(1, 1, 30, 900, 100000)
+	var stale := StepResult.new()
+	stale.generation = _h.session.generation() - 1
+	var before: int = _h.events.size()
+	_h.director._on_pre_spawn(stale)
+	assert_eq(_h.events.size(), before)

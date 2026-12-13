@@ -85,6 +85,15 @@
         "tests/unit/F11/test_modifier_contributions.gd",
         "tests/integration/F11/test_equipment_stat_hp.gd"
       ]
+    },
+    {
+      "id": "F07",
+      "scripts": [
+        "tests/unit/F07/test_wave_schedule.gd",
+        "tests/unit/F07/test_conquest_run.gd",
+        "tests/integration/F07/test_conquest_director.gd",
+        "tests/scenarios/F07/test_canonical_conquest.gd"
+      ]
     }
   ]
 }

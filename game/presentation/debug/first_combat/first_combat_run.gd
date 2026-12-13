@@ -1,16 +1,13 @@
 class_name FirstCombatRun
 extends RefCounted
-## DEMO1 scene logic (no Node): one combat run for a chosen class with a continuous DEBUG enemy
-## feeder. The feeder is NOT F07 waves; it re-enqueues a fixed mixed list whenever the spawner
-## has drained, until the player dies (D02: no auto-respawn). Kills and hit distances are
-## tallied from session `stepped` events.
+## DEMO1 scene logic (no Node): one combat run for a chosen class driven by the F07
+## ConquestDirector (30 waves + boss, then farm). Player death -> FAILED (D02: no auto-respawn);
+## retry() restarts the same wave with a new attempt. Kills and hit distances are tallied from
+## session `stepped` events.
 
 const CLASS_WARRIOR: StringName = &"warrior"
 const CLASS_MAGE: StringName = &"mage"
 const RUN_SEED: int = 20261213
-const BATCH: Array[StringName] = [
-	&"grunt", &"swarmer", &"grunt", &"brute", &"swarmer", &"grunt", &"swarmer", &"brute"
-]
 
 var session := CombatSession.new()
 var class_id: StringName = CLASS_WARRIOR
@@ -22,11 +19,23 @@ var hit_distance_sum: float = 0.0
 var player_hits: int = 0
 var player: ActorRef = ActorRef.none()
 var failed: bool = false
+## Debug option (default 30, boss on the last wave); never acceptance evidence.
+var conquest_wave_count: int = WaveFixture.FINAL_WAVE
+var start_wave: int = 1
 var player_max_hp: int = 0
-var _batch_cycle: int = 0
+var director: ConquestDirector = ConquestDirector.new(session)
 
 
 func begin(p_class_id: StringName) -> bool:
+	return _start(p_class_id, false)
+
+
+## R retry: after a failure restart the SAME wave with a new attempt; otherwise a fresh run.
+func retry() -> bool:
+	return _start(class_id, director.is_failed())
+
+
+func _start(p_class_id: StringName, keep_wave: bool) -> bool:
 	class_id = p_class_id
 	attempt_id += 1
 	kills = 0
@@ -35,7 +44,6 @@ func begin(p_class_id: StringName) -> bool:
 	max_player_distance = 0.0
 	hit_distance_sum = 0.0
 	player_hits = 0
-	_batch_cycle = 0
 	var diagnostics := ValidationResult.new()
 	if session.stepped.is_connected(_on_stepped):
 		session.stepped.disconnect(_on_stepped)
@@ -56,11 +64,14 @@ func begin(p_class_id: StringName) -> bool:
 		return false
 	session.host().add_source(source)
 	session.stepped.connect(_on_stepped)
-	if not session.phase5_pre_spawn.is_connected(_on_pre_spawn):
-		session.phase5_pre_spawn.connect(_on_pre_spawn)
 	var me: CombatantSnapshot = player_snapshot()
 	player_max_hp = 0 if me == null else me.actor.max_hp
-	_feed()
+	if keep_wave:
+		director.retry(player)
+	else:
+		director.begin(player, RUN_SEED, start_wave, conquest_wave_count)
+	if not director.conquest_event.is_connected(_on_conquest_event):
+		director.conquest_event.connect(_on_conquest_event)
 	return true
 
 
@@ -68,6 +79,9 @@ func stop() -> void:
 	if session.stepped.is_connected(_on_stepped):
 		session.stepped.disconnect(_on_stepped)
 	session.stop()
+	director.detach()
+	if director.conquest_event.is_connected(_on_conquest_event):
+		director.conquest_event.disconnect(_on_conquest_event)
 
 
 ## Headless/test step through the same path as the clock adapter.
@@ -92,11 +106,12 @@ func overlay_text(time_scale: int, paused: bool) -> String:
 			String(class_id).capitalize(), snap.tick, kills, hp_text, time_scale, "  PAUSED" if paused else ""
 		],
 		"1 Warrior  2 Mage  R retry  Space pause  F speed",
+		director.hud_text(),
 	]
 	if failed:
 		lines.append("RUN FAILED TO START - see Output for diagnostics")
 	if dead:
-		lines.append("DEAD - press R to retry / Esc to quit")
+		lines.append("FAILED - R retry (Esc to quit)")
 	return "\n".join(lines)
 
 
@@ -106,23 +121,9 @@ func _make_controller(diagnostics: ValidationResult) -> IntentSource:
 	return WarriorController.create(player, Vector2.ZERO, null, diagnostics)
 
 
-func _feed() -> void:
-	if dead or not session.is_running() or not session.spawner().accounting().drained():
-		return
-	_batch_cycle += 1
-	var requests: Array[SpawnRequest] = []
-	for index: int in BATCH.size():
-		requests.append(session.make_request(SpawnRequest.make_id(1, _batch_cycle, index), BATCH[index]))
-	session.enqueue_spawns(requests)
-
-
-## D02: the player's death cancels pending spawns and suppresses this step's spawn pass.
-func _on_pre_spawn(result: StepResult) -> void:
-	for event: SimEvent in result.events:
-		if event.type == SimEvent.ACTOR_DIED and event.actor.equals(player):
-			dead = true
-			session.spawner().cancel_all_pending()
-			session.skip_spawn_pass()
+func _on_conquest_event(event: ConquestEvent) -> void:
+	if event.type == ConquestEvent.RUN_FAILED:
+		dead = true
 
 
 func _on_stepped(result: StepResult) -> void:
@@ -140,4 +141,3 @@ func _on_stepped(result: StepResult) -> void:
 	var me_now: CombatantSnapshot = session.snapshot().find(player)
 	if me_now != null:
 		max_player_distance = maxf(max_player_distance, me_now.actor.position.length())
-	_feed()
