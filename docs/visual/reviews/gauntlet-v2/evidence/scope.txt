@@ -1,0 +1,5 @@
+A	game/presentation/characters/production_lab/weapon_silhouette/gauntlet_v2/MILO_HANDOFF.md
+A	game/presentation/characters/production_lab/weapon_silhouette/gauntlet_v2/gauntlet_art.gd
+A	game/presentation/characters/production_lab/weapon_silhouette/gauntlet_v2/gauntlet_lab.gd
+A	game/presentation/characters/production_lab/weapon_silhouette/gauntlet_v2/gauntlet_lab.tscn
+A	game/presentation/characters/production_lab/weapon_silhouette/gauntlet_v2/gauntlet_rig.gd

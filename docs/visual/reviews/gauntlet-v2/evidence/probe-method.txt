@@ -1,0 +1,30 @@
+Gauntlet V2 120 Hz directional A/B probe
+Candidate 9bcee9e4d24a0512b8b9651ba34c8c9984f7d539; pinned Godot 4.7.2.
+
+Reproduce: copy gauntlet-probe.gd.txt to a temporary path as gauntlet-probe.gd; from
+the already imported candidate worktree:
+  godot --headless --path . --script /path/to/gauntlet-probe.gd
+
+The probe instantiates the actual lab and samples the existing ready (1.0 s) and
+punch (0.46 s) clips at 120 Hz, explicitly including the endpoint, both facings.
+For each pose/facing it checks both hands at close/native sizes, yielding 1,424
+paired V1/V2 mount checks. The body pose dictionary compared exactly equal.
+Numeric position error through scaled/translated Godot transforms is measured
+in rig-local pixels, not native-pixel distances or a performance measurement.
+
+The geometric diagnostic extracts actual fill polygons from the candidate's
+art script and actual V1 Polygon2D nodes, then clips transformed art polygons
+against other glove fills and conservative body capsules derived from the
+real rig's drawing widths. It reports the maximum connected area for a single
+pair of fills/capsules, not total silhouette area. Threshold for sample count:
+more than 1 rig-unit squared. The matching arm's lower forearm is omitted from
+solid-arm intersection counts (intentional cuff); flames are a separate visual
+geometry diagnostic, not gameplay collision. Anti-aliased edges, line accents
+and circles are omitted; reported floor values describe fills only.
+
+Directional samples, hard glove-vs-glove: ready V1 0/242, V2 242/242; punch V1
+32/114, V2 74/114. Punch peak pairwise overlap V1 1,352.67, V2 2,581.37 rig-unit
+squared at ~0.0583 s. Hard glove-head intersection is inherited in part but
+grows substantially: peak at ~0.1833 s punch is 13.06 (V1) vs 516.99 (V2).
+These numbers support inspecting masking in rendered frames, not a claim
+about hitboxes, frame pacing or animation changes.
