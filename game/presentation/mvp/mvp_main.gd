@@ -161,7 +161,8 @@ func _build_shell() -> void:
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
-	_arena_view.arena = _game.arena()
+	var arena: ArenaDefinition = model.get("arena")
+	_arena_view.arena = arena if arena != null else _game.arena()
 	var boss: Dictionary = model.get("boss", {})
 	_set_boss_enraged(bool(boss.get("present", false)) and bool(boss.get("enraged", false)))
 	var signature: String = _make_layout_signature(model)

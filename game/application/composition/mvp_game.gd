@@ -143,7 +143,7 @@ func get_read_model() -> Dictionary:
 		"area_status": "playable" if selected_area != null and selected_area.playable else "Coming soon",
 		"run_mode": "FARM" if run.farm else ("CONQUEST" if app_state != AppState.MENU else "NONE"),
 		"wave": run.wave, "wave_total": run.final_wave, "farm_cycle": run.cycle,
-		"run_phase": _run_phase_name(), "tick": snap.tick, "arena": arena_definition,
+		"run_phase": _run_phase_name(), "tick": snap.tick, "arena": arena(),
 		"player": {} if player_view == null else _actor_read_model(player_view), "enemies": enemies,
 		"boss": boss, "inventory": _inventory.snapshot().get("inventory", []),
 		"equipment": _equipment.snapshot().get("equipment", {}),
@@ -153,7 +153,7 @@ func get_read_model() -> Dictionary:
 
 
 func arena() -> ArenaDefinition:
-	return arena_definition
+	return arena_definition.duplicate_definition()
 
 
 func snapshot() -> SimulationSnapshot:

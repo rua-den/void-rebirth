@@ -11,7 +11,7 @@ Status: REVIEW — implementation candidate written; static self-review complete
 
 ## Path ownership
 R01: game/presentation/mvp/mvp_main.gd, game/presentation/ui/shared/, game/presentation/screens/{menu,classes,world,inventory}/, game/presentation/hud/. R02: game/presentation/arena/{arena_view,stickman_rig}.gd, game/presentation/{environment,enemies,characters/gear}/. R03: game/application/composition/mvp_game.gd additive observer only; no domain, simulation or save writes. R04: tests/unit/F14/test_presentation_boundaries.gd; this plan and self-review. Do not edit test runner/CI unless explicitly assigned; execute new file directly with GUT.
- 
+
 ## Acceptance
 1. Normal scene remains same path; existing UI control names, action semantics and focus/scroll preservation unchanged. Screen modules accept data and callbacks; no import of domain or facade. No UI fake stats/actions.
 2. Renderers consume snapshot inputs and draw only. Same texture paths, drawing equations, joint transforms and pose behavior. No gameplay writes.

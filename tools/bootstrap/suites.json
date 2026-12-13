@@ -73,7 +73,8 @@
       "id": "F14",
       "scripts": [
         "tests/unit/F14/test_launch_configuration.gd",
-        "tests/unit/F14/test_ui_action_feedback.gd"
+        "tests/unit/F14/test_ui_action_feedback.gd",
+        "tests/unit/F14/test_presentation_boundaries.gd"
       ]
     },
     {

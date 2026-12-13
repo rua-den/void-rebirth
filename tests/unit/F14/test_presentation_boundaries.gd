@@ -10,6 +10,29 @@ var _selected_class: StringName = &""
 var _selected_area: StringName = &""
 
 
+func test_arena_geometry_is_detached_from_simulation() -> void:
+	var authored := ArenaDefinition.fixture()
+	authored.half_extents = Vector2(640.0, 360.0)
+	authored.spawn_interval_ticks = 25
+	var store := ProfileSaveStore.create("user://f14_arena_%d" % Time.get_ticks_usec())
+	var game := MvpGame.new(store, null, authored)
+	assert_eq(game.initialize().status, SaveLoadResult.STATUS_NEW_PROFILE)
+	var view: ArenaDefinition = game.get_read_model()["arena"]
+	var direct_view := game.arena()
+	assert_eq(view.half_extents, Vector2(640.0, 360.0))
+	assert_eq(direct_view.spawn_interval_ticks, 25)
+	view.half_extents = Vector2(100.0, 100.0)
+	view.player_start = Vector2(10.0, 10.0)
+	direct_view.spawn_interval_ticks = 1
+	direct_view.enemy_cap = 1
+	var simulation_arena := game.session.arena()
+	assert_eq(simulation_arena.half_extents, Vector2(640.0, 360.0))
+	assert_eq(simulation_arena.player_start, Vector2.ZERO)
+	assert_eq(simulation_arena.spawn_interval_ticks, 25)
+	assert_eq(simulation_arena.enemy_cap, 10)
+	game.session.dispose()
+
+
 func _record_class(id: StringName) -> void:
 	_selected_class = id
 

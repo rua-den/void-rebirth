@@ -21,6 +21,15 @@ static func fixture() -> ArenaDefinition:
 	return ArenaDefinition.new()
 
 
+func duplicate_definition() -> ArenaDefinition:
+	var copy := ArenaDefinition.new()
+	copy.half_extents = half_extents
+	copy.player_start = player_start
+	copy.spawn_interval_ticks = spawn_interval_ticks
+	copy.enemy_cap = enemy_cap
+	return copy
+
+
 func is_valid_edge(edge: int) -> bool:
 	return edge >= 0 and edge < EDGE_COUNT
 
