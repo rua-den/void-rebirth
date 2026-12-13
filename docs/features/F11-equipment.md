@@ -1,6 +1,6 @@
 # F11 — Equipment and stat modifiers
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at 66a33b5 (pure domain; not yet wired into UI) under owner delegation 2026-12-13 incl. the F11 addenda. Evidence: [verification](../verification/DEMO1-F12.md).
 
 ## Goal and non-goals
 Goal: Manual equip/unequip with authoritative stat recalculation and valid inventory swaps.

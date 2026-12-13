@@ -47,3 +47,14 @@ Keys: `1` Warrior, `2` Mage (restart with that class), `R` retry (new attempt), 
 | Tester | PASS: items, tables (tier1 9, tier2 8, tier3 9, boss 3) and drop % (grunt 12, swarmer 6, brute 30) equal D08; every pick roll 1..total of every table checked with the real RNG; tier by wave 10/11/20/21/farm; starter drop (one draw, no drop roll); boss always from the boss table; full inventory rejects with `loot_rejected` and the RNG stream stays identical to a non-full run over 400 mixed deliveries; duplicate key draws nothing; new attempt re-grants; discard atomic; snapshot/restore round-trip; SUITE-F10 48/48 |
 | Reviewer | PASS, no must-fix. Nits: roller should reject an empty table before drawing; `restore` accepts non-canonical id suffixes; more restore negative cases; the full-vs-roomy test depends on seed 123 (behaviour proven by the Tester's seed-independent probe); entitlement ledger grows within one endless-farm attempt |
 | Integration status | Not wired into combat yet (F15 composes loot with kill events; F11 owns equipment) |
+
+## F11 — equipment (pure domain) and the F02 max-HP rule change
+
+| Field | Value |
+|---|---|
+| Base / verified head | `5053886` / `66a33b5299fd33b783b58f31eb883cec6f5840c0` (round 2; merge `1694c77`) |
+| Decisions | Advisor addenda committed in `c9fa889` (DELEGATED, pending owner review): every max-HP change uses `hp = clamp(hp + delta, 1, new_max)` (an equip/unequip roundtrip no longer heals; replaces the D15-h decrease clause and changes F02); equipment saved as `{slot: {item_instance_id, template_id}}` with invalid entries dropped with a notice |
+| Round 1 `409d60b` | Reviewer FAIL: restore accepted another character's item id; swap rollback untested. Round 1 also surfaced the two decision gaps above |
+| Round 2 Tester | PASS: warden_edge attack 44, hollow_plate 385 HP / 8 defense, percent points add (402), all slots, level scaling, injured roundtrip neutral (120/220 -> 285/385 -> 120/220), floor 1 (100/385 -> 1/220 -> 166/385), swap = one delta, dead actor unchanged, failed actions leave state unchanged, swap with full inventory, discard guard, exact swap rollback, partial restore with notices, all suites PASS (F02 32/32 with the new rule) |
+| Round 2 Reviewer | PASS, no must-fix. Nits: wrong-slot restore test not isolated from the uniqueness rule; id suffix accepts non-canonical integers (same as F10); doc-comment wrap |
+| Integration status | Not wired into UI yet (F14 inventory panel, F13 save) |
