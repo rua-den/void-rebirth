@@ -1,0 +1,184 @@
+extends SceneTree
+const LAB = preload("res://game/presentation/characters/production_lab/character_lab.tscn")
+var DIR := OS.get_environment("VOID_REVIEW_OUTPUT") + "/"
+const POSES = ["Idle","Run","Attack","Dash","Hit","Death"]
+var lab: Node2D
+var hero: Node2D
+var small: Node2D
+var large_anim: AnimationPlayer
+var small_anim: AnimationPlayer
+var ui: Control
+var args: PackedStringArray
+var bad := 0
+
+func _initialize() -> void:
+    call_deferred("run")
+
+func check(value: bool, label: String) -> void:
+    print("CHECK ", "PASS" if value else "FAIL", " ", label)
+    if not value: bad += 1
+
+func btn(text: String) -> BaseButton:
+    for child: Node in ui.get_children():
+        if child is BaseButton and child.text == text: return child
+    return null
+
+func wait_frames(n: int) -> void:
+    for f in range(n): await process_frame
+
+func keypress(code: Key, down: bool, echoing: bool=false) -> void:
+    var e := InputEventKey.new()
+    e.keycode = code
+    e.pressed = down
+    e.echo = echoing
+    Input.parse_input_event(e)
+    Input.flush_buffered_events()
+
+func take(label: String) -> void:
+    await process_frame
+    await RenderingServer.frame_post_draw
+    var im := root.get_texture().get_image()
+    check(im.get_size() == Vector2i(1920,1080) and im.save_png(DIR+label+".png")==OK, "PNG "+label)
+
+func sample(t: float) -> void:
+    hero.call("sample_pose", t)
+    small.call("sample_pose", t)
+
+func floor_test() -> void:
+    var total:=0
+    var worst_floor:=0.0
+    var max_h:=0.0
+    var extent:=0.0
+    var margin:=10000.0
+    for face: bool in [false,true]:
+        btn("Mirror facing").button_pressed=face
+        for pose: String in POSES:
+            btn(pose).pressed.emit()
+            btn("Pause").button_pressed=true
+            var length := large_anim.get_animation(StringName(pose.to_lower())).length
+            for i in range(ceili(length*60.0)):
+                sample(float(i)/60.0)
+                var b: Rect2 = hero.call("get_visual_bounds")
+                var feet: Vector2 = hero.call("get_slot_position","vfx_feet")
+                worst_floor=maxf(worst_floor,absf(b.end.y))
+                max_h=maxf(max_h,b.size.y)
+                extent=maxf(extent,maxf(absf(b.position.x),absf(b.end.x)))
+                var left := 610.0 + b.position.x*1.75
+                var right := 610.0 + b.end.x*1.75
+                var top := 850.0 + b.position.y*1.75
+                margin=minf(margin,minf(minf(left-72.0,1187.0-right), minf(top-230.0,890.0-(850.0+b.end.y*1.75))))
+                if not feet.is_zero_approx(): bad+=1
+                total+=1
+    print("DENSE_SAMPLES ",total," worst_floor=",worst_floor," height=",max_h," extent=",extent," clear_ui_margin=",margin)
+    check(worst_floor<0.01 and margin>0.0,"runtime bounds: floor & reserved UI")
+    btn("Mirror facing").button_pressed=false
+
+func run() -> void:
+    args = OS.get_cmdline_user_args()
+    root.mode=Window.MODE_WINDOWED
+    root.size=Vector2i(1920,1080)
+    lab=LAB.instantiate()
+    root.add_child(lab)
+    await process_frame
+    ui=lab.get("_ui")
+    hero=lab.get("_hero")
+    small=lab.get("_small")
+    large_anim=hero.get("player")
+    small_anim=small.get("player")
+    var sliders:Array[HSlider]=[]
+    for c:Node in ui.get_children():
+        if c is HSlider: sliders.append(c)
+    check((hero.get("_atlas") as Texture2D).resource_path.ends_with("core_atlas.webp"),"exact committed WebP resource")
+    check(hero.scale.is_equal_approx(Vector2.ONE*1.75) and small.scale.is_equal_approx(Vector2.ONE*0.30),"close-up 1.75, compact 0.30")
+    if args.has("movie") or args.has("slow"):
+        var slow := args.has("slow")
+        var sets := POSES if not slow else ["Run","Attack"]
+        sliders[0].value = 0.25 if slow else 1.0
+        for left: bool in ([false] if slow else [false,true]):
+            btn("Mirror facing").button_pressed=left
+            for pose: String in sets:
+                btn(pose).pressed.emit()
+                var length:=large_anim.get_animation(StringName(pose.to_lower())).length
+                var frames:=ceili(length*30.0/(0.25 if slow else 1.0))+15
+                print("MOVIE ",pose," mirror=",left," speed=",sliders[0].value," frames=",frames)
+                await wait_frames(frames)
+        quit(mini(bad,1))
+        return
+    var authored := 0
+    for pose in POSES:
+        var c := StringName(pose.to_lower())
+        var clip := large_anim.get_animation(c)
+        authored+=clip.track_get_key_count(0)
+        check(clip.get_track_count()==16,"tracks "+pose)
+    check(hero.call("get_joint_count")==15 and hero.call("get_attachment_count")==8 and (hero.get("_sprites") as Dictionary).size()==14 and authored==30,"15 bones / 8 slots / 14 parts / 6 clips / 30 frames")
+    btn("Idle").pressed.emit()
+    btn("Run").grab_focus()
+    await process_frame
+    keypress(KEY_SPACE,true)
+    keypress(KEY_SPACE,true,true)
+    keypress(KEY_SPACE,false)
+    await process_frame
+    check(large_anim.assigned_animation==&"idle" and not large_anim.is_playing() and not small_anim.is_playing() and root.gui_get_focus_owner()==btn("Run"),"focused Space pauses (press+echo+release) without activating Run")
+    keypress(KEY_SPACE,true)
+    keypress(KEY_SPACE,false)
+    await process_frame
+    check(large_anim.is_playing() and small_anim.is_playing(),"focused Space resumes")
+    btn("Run").release_focus()
+    keypress(KEY_SPACE,true)
+    keypress(KEY_SPACE,false)
+    await process_frame
+    check(not large_anim.is_playing(),"unfocused Space pauses")
+    for i in range(6):
+        keypress(KEY_1+i,true)
+        keypress(KEY_1+i,false)
+        await process_frame
+        check(large_anim.assigned_animation==StringName(POSES[i].to_lower()) and small_anim.assigned_animation==large_anim.assigned_animation,"numeric key and both rigs "+POSES[i])
+    for zoom: float in [0.6,2.1,1.9]:
+        sliders[1].value=zoom
+        check(hero.scale.is_equal_approx(Vector2.ONE*minf(zoom,1.75)) and small.scale.is_equal_approx(Vector2.ONE*0.3),"requested zoom "+str(zoom))
+    for scale: float in [0.25,0.5,1.0,2.0]:
+        sliders[0].value=scale
+        btn("Idle").pressed.emit()
+        await wait_frames(5)
+        var t:=large_anim.current_animation_position
+        print("SPEED ",scale," elapsed_at_5_frames=",t)
+        check(absf(t-scale*5.0/30.0)<0.04 and small_anim.speed_scale==scale,"speed "+str(scale))
+        if scale==0.5:
+            for as_pose:String in POSES:
+                btn(as_pose).pressed.emit()
+                var seconds:=large_anim.get_animation(large_anim.assigned_animation).length
+                await wait_frames(ceili(seconds*60.0)+3)
+                check(small_anim.assigned_animation==large_anim.assigned_animation and (large_anim.is_playing() == (as_pose!="Death")),"full slow pass "+as_pose)
+    sliders[0].value=1.0
+    floor_test()
+    btn("Death").pressed.emit()
+    await wait_frames(50)
+    var terminal:Rect2=hero.call("get_visual_bounds")
+    check(not large_anim.is_playing() and not small_anim.is_playing(),"Death ends both finite clips")
+    await wait_frames(5)
+    check(terminal.is_equal_approx(hero.call("get_visual_bounds")),"Death holds terminal bounds")
+    btn("Replay selected clip").pressed.emit()
+    check(large_anim.is_playing() and large_anim.current_animation_position<0.03,"Replay resets Death")
+    btn("Attack").pressed.emit()
+    btn("Pause").button_pressed=true
+    sample(0.34)
+    var old:Vector2=hero.call("get_slot_position","main_hand")
+    btn("Mirror facing").button_pressed=true
+    var left:Vector2=hero.call("get_slot_position","main_hand")
+    check(absf(old.x+left.x)<0.01 and absf(old.y-left.y)<0.01,"main-hand attachment reflects X / keeps Y")
+    btn("Show joints / slots").button_pressed=true
+    check((hero.get("_debug_overlay") as Node2D).visible,"joint/slot overlay")
+    await take("mirror-joints")
+    btn("Show joints / slots").button_pressed=false
+    btn("Mirror facing").button_pressed=false
+    for check_pose in [["Idle",0.0],["Run",0.0],["Run",0.16],["Run",0.32],["Attack",0.22],["Attack",0.34],["Attack",0.48],["Dash",0.28],["Hit",0.10],["Death",0.55],["Death",0.82],["Death",1.20]]:
+        var pose:String=check_pose[0]
+        var now:float=check_pose[1]
+        btn(pose).pressed.emit()
+        btn("Pause").button_pressed=true
+        sample(minf(now,large_anim.current_animation_length-0.0001))
+        var bounds:Rect2=hero.call("get_visual_bounds")
+        print("FRAME ",pose," ",now," ",bounds)
+        await take("%s-%03d"%[pose.to_lower(),roundi(now*100)])
+    print("TOTAL FAILURES ",bad)
+    quit(mini(bad,1))
