@@ -58,3 +58,15 @@ Keys: `1` Warrior, `2` Mage (restart with that class), `R` retry (new attempt), 
 | Round 2 Tester | PASS: warden_edge attack 44, hollow_plate 385 HP / 8 defense, percent points add (402), all slots, level scaling, injured roundtrip neutral (120/220 -> 285/385 -> 120/220), floor 1 (100/385 -> 1/220 -> 166/385), swap = one delta, dead actor unchanged, failed actions leave state unchanged, swap with full inventory, discard guard, exact swap rollback, partial restore with notices, all suites PASS (F02 32/32 with the new rule) |
 | Round 2 Reviewer | PASS, no must-fix. Nits: wrong-slot restore test not isolated from the uniqueness rule; id suffix accepts non-canonical integers (same as F10); doc-comment wrap |
 | Integration status | Not wired into UI yet (F14 inventory panel, F13 save) |
+
+## F07 — 30-wave conquest director with boss; DEMO1 now plays waves
+
+| Field | Value |
+|---|---|
+| Base / verified head | `1694c77` / `772fe702850faf93d9cfe91b32e34888bc696813` (round 2; merge `fc780ba`, integrated check.py PASS) |
+| Round 1 `1b1ae85` | Reviewer FAIL: a rejected spawn completed the wave (or hung the boss wave); scaled enemy stats not pinned by tests |
+| Round 2 Tester | PASS at suite level: F07 + DEMO1 39/39, check.py PASS, rendered smoke exit 0. Run under a 12-minute limit before the hard stop: the Tester did not re-derive values or audit test strength itself; the Reviewer read the tests in both rounds |
+| Round 2 Reviewer | PASS, no must-fix. Nits: after a failed spawn, later bypass-cap requests of the same pass can still be placed (failure path only); interleaved doc comments |
+| Covered | 30 waves with boss at wave 30 (canonical headless run with a debug-strong player as scaffolding), wave composition and scaling, completion only with pending 0 / live 0 / player alive, intermission 120, failure and retry identity, single ConquestCompleted, boss enrage once with 4 adds, D04 farm cycles after conquest, spawn failure fails the run loudly |
+| **Open gaps (not VERIFIED)** | D01 30% heal on wave completion not applied (no host heal API); D15-j enraged speed/interval not switched (no API); schedule shuffle uses a director-owned RNG seeded per attempt instead of the spawner stream (D11-d deviation); live enemies are not cleared on failure (D02) |
+| DEMO1 change | Debug feeder replaced by the director. Overlay shows `Wave n/30`, intermission countdown, enrage message, `CONQUERED`, `FAILED - R retry`. R retries the same wave after a failure |

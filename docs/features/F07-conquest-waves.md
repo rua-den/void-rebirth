@@ -1,6 +1,6 @@
 # F07 — Wave and boss state machine
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at 772fe70 with open gaps (see verification) under owner delegation 2026-12-13. Evidence: [verification](../verification/DEMO1-F12.md).
 
 ## Goal and non-goals
 Goal: First conquest of 30 waves, boss at 30, explicit victory/failure and event identity.
