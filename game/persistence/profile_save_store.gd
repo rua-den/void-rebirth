@@ -1,0 +1,133 @@
+class_name ProfileSaveStore
+extends RefCounted
+## Local versioned JSON storage. D07 checkpoint timing belongs to the application caller.
+
+const FILE_NAME := "profile.json"
+const TEMP_NAME := "profile.json.tmp"
+const BACKUP_NAME := "profile.json.bak"
+const CORRUPT_NAME := "profile.corrupt.json"
+const UNSUPPORTED_NAME := "profile.unsupported.json"
+
+var save_directory: String = "user://saves/"
+## Optional validated catalog projection: template_id -> slot. Empty means F15 will
+## resolve references while restoring through Equipment.restore and report its notices.
+var template_slots: Dictionary = {}
+## Optional deterministic fault hook for F13 storage-boundary tests. Signature: (phase: String) -> bool.
+## A true return simulates interruption at that durable protocol boundary.
+var fault_hook: Callable
+
+static func create(directory: String = "user://saves/") -> ProfileSaveStore:
+	var store := ProfileSaveStore.new()
+	store.save_directory = directory.trim_suffix("/") + "/"
+	return store
+
+func load_snapshot() -> SaveLoadResult:
+	var result := SaveLoadResult.new()
+	var primary := save_directory + FILE_NAME
+	var backup := save_directory + BACKUP_NAME
+	if not FileAccess.file_exists(primary) and not FileAccess.file_exists(backup):
+		result.status = SaveLoadResult.STATUS_NEW_PROFILE
+		result.snapshot = SaveSnapshot.create(ProfileSaveCodec.new_profile())
+		return result
+	for path: String in [primary, backup]:
+		if not FileAccess.file_exists(path):
+			continue
+		var opened := FileAccess.open(path, FileAccess.READ)
+		if opened == null:
+			result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", path, "Unable to read candidate: %s" % error_string(FileAccess.get_open_error()))
+			continue
+		var text := opened.get_as_text()
+		opened.close()
+		var decoded := ProfileSaveCodec.decode(text, template_slots)
+		var diagnostics: ValidationResult = decoded["diagnostics"]
+		if diagnostics.is_valid():
+			result.status = SaveLoadResult.STATUS_LOADED if path == primary else SaveLoadResult.STATUS_RECOVERED_BACKUP
+			result.snapshot = SaveSnapshot.create(decoded["data"])
+			result.source_path = path
+			result.notices = decoded.get("notices", [])
+			return result
+		var version_parser := JSON.new()
+		var version_error := version_parser.parse(text)
+		var version: Variant = version_parser.data if version_error == OK else null
+		var future := version is Dictionary and ProfileSaveCodec._is_integer(version.get("save_version", 0)) and int(version["save_version"]) > ProfileSaveCodec.SAVE_VERSION
+		var quarantine_path := save_directory + (UNSUPPORTED_NAME if future else CORRUPT_NAME)
+		if FileAccess.file_exists(quarantine_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(quarantine_path))
+		if not DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(quarantine_path)) == OK:
+			result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", path, "Invalid candidate could not be quarantined.")
+		result.diagnostics.merge(diagnostics)
+	result.status = SaveLoadResult.STATUS_FAILED
+	return result
+
+func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
+	var result := SaveResult.new()
+	if snapshot == null:
+		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "profile", "$", "Snapshot is null.")
+		return result
+	var data := snapshot.duplicate_data()
+	result.diagnostics = ProfileSaveCodec.validate(data, template_slots)
+	if not result.diagnostics.is_valid():
+		return result
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_directory)) != OK:
+		result.status = SaveResult.STATUS_IO_ERROR
+		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", save_directory, "Unable to create save directory.")
+		return result
+	var temp := save_directory + TEMP_NAME
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		result.status = SaveResult.STATUS_IO_ERROR
+		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", temp, "Unable to open temp file: %s" % error_string(FileAccess.get_open_error()))
+		return result
+	file.store_string(JSON.stringify(data, "\t", false))
+	file.flush()
+	file.close()
+	if _interrupt("after_temp_write"):
+		return _io_failure(result, temp, "Injected interruption after temp write.")
+	var verify_file := FileAccess.open(temp, FileAccess.READ)
+	if verify_file == null:
+		result.status = SaveResult.STATUS_IO_ERROR
+		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", temp, "Unable to read back temp file.")
+		return result
+	var verify := ProfileSaveCodec.decode(verify_file.get_as_text())
+	verify_file.close()
+	if not verify["diagnostics"].is_valid() or verify["data"] != data:
+		result.status = SaveResult.STATUS_IO_ERROR
+		result.diagnostics.merge(verify["diagnostics"])
+		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", temp, "Temp readback did not match snapshot.")
+		return result
+	if _interrupt("after_temp_verify"):
+		return _io_failure(result, temp, "Injected interruption after temp verification.")
+	var primary := save_directory + FILE_NAME
+	var backup := save_directory + BACKUP_NAME
+	var abs_primary := ProjectSettings.globalize_path(primary)
+	var abs_backup := ProjectSettings.globalize_path(backup)
+	var abs_temp := ProjectSettings.globalize_path(temp)
+	if FileAccess.file_exists(primary):
+		if FileAccess.file_exists(backup):
+			DirAccess.remove_absolute(abs_backup)
+		if DirAccess.rename_absolute(abs_primary, abs_backup) != OK:
+			result.status = SaveResult.STATUS_IO_ERROR
+			result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", primary, "Could not rotate primary save to backup.")
+			return result
+		if _interrupt("after_primary_to_backup"):
+			return _io_failure(result, backup, "Injected interruption after backup rotation.")
+	if DirAccess.rename_absolute(abs_temp, abs_primary) != OK:
+		if FileAccess.file_exists(backup) and not FileAccess.file_exists(primary):
+			DirAccess.rename_absolute(abs_backup, abs_primary)
+		result.status = SaveResult.STATUS_IO_ERROR
+		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", temp, "Could not promote temp save; prior save retained where possible.")
+		return result
+	if _interrupt("after_temp_to_primary"):
+		return _io_failure(result, primary, "Injected interruption after primary replacement.")
+	result.status = SaveResult.STATUS_OK
+	return result
+
+
+func _interrupt(phase: String) -> bool:
+	return fault_hook.is_valid() and bool(fault_hook.call(phase))
+
+
+func _io_failure(result: SaveResult, path: String, message: String) -> SaveResult:
+	result.status = SaveResult.STATUS_IO_ERROR
+	result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", path, message)
+	return result

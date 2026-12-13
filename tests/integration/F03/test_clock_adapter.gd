@@ -41,6 +41,14 @@ func test_time_scale_applies_through_adapter() -> void:
 	assert_eq(_adapter.advance_frame(5.0), 20)
 
 
+func test_pause_during_multi_step_frame_stops_remaining_steps() -> void:
+	assert_true(_adapter.set_time_scale(4))
+	_host.stepped.connect(func(_result: StepResult) -> void: _adapter.set_manual_pause(true))
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1, "only the completed step counts")
+	assert_eq(_host.tick(), 1, "death or another step-boundary pause stops this frame immediately")
+	assert_true(_adapter.is_paused())
+
+
 func test_manual_pause_runs_nothing_and_clears_accumulator() -> void:
 	_adapter.advance_frame(0.01)
 	_adapter.set_manual_pause(true)

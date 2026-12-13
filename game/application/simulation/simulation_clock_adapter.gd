@@ -64,9 +64,14 @@ func advance_frame(frame_delta: float) -> int:
 		_accumulator.clear()
 		return 0
 	var steps: int = _accumulator.advance(frame_delta)
+	var executed: int = 0
 	for index: int in steps:
+		if is_paused() or _host == null or not _host.is_running():
+			_accumulator.clear()
+			break
 		_host.step()
-	return steps
+		executed += 1
+	return executed
 
 
 func _process(delta: float) -> void:

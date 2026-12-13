@@ -4,11 +4,7 @@ extends RefCounted
 ## session.phase5_pre_spawn; the owner starts the session and registers the player, then calls
 ## begin()/retry(). Publishes ConquestEvents through `conquest_event`.
 ##
-## Known gaps (documented, no rule invented): the wave-complete heal (D01) has no host heal API,
-## so only the wave_completed event is published (F15 applies the heal); boss enraged
-## speed/interval cannot be switched through existing F03/F04 APIs, so only the event and the
-## 4 adds happen; the schedule shuffle uses a director-owned stream seeded
-## hash("run_seed|attempt|schedule|wave|cycle") because the spawner's RNG is private (F04).
+## D01 wave healing, D15-j boss enrage and D11-d shuffle share the session's authoritative APIs.
 
 signal conquest_event(event: ConquestEvent)
 
@@ -21,6 +17,8 @@ var _generation: int = -1
 var _boss_id: StringName = &""
 var _boss_ref: ActorRef = ActorRef.none()
 var _scale_wave_by_spawn: Dictionary = {}  # spawn_id -> int wave
+var _profile_by_spawn: Dictionary = {}  # spawn_id -> StringName
+var _wave_spawn_ids: Array[StringName] = []
 var _delivered: Dictionary = {}  # identity -> true (duplicate delivery guard)
 var _wired: bool = false
 ## Test seam: when non-empty replaces the built schedule of the next wave start.
@@ -51,6 +49,45 @@ func retry(p_player: ActorRef) -> bool:
 	_attach(p_player, run_seed)
 	_handle(run.retry(session.attempt_id()))
 	return true
+
+
+## Starts farm after persistence accepted the conquest event and the caller started a fresh attempt.
+func start_farm(p_player: ActorRef, p_run_seed: int) -> void:
+	_wire()
+	_attach(p_player, p_run_seed)
+	_delivered.clear()
+	_handle(run.begin_farm(session.attempt_id()))
+
+
+## F15 reads immutable enemy entitlement inputs after deaths (phase 4 removal, before cleanup).
+func reward_metadata(actor: ActorRef) -> Dictionary:
+	var spawn_id: StringName = session.spawner().spawn_id_of(actor)
+	if spawn_id == &"":
+		return {}
+	return {
+		"attempt_id": run.attempt_id,
+		"spawn_id": spawn_id,
+		"profile_id": _profile_by_spawn.get(spawn_id, &""),
+		"scale_wave": _scale_wave_by_spawn.get(spawn_id, 1),
+		"wave": run.wave,
+		"cycle": run.cycle,
+	}
+
+
+## D11-b phase 5(a): F15 calls once per pre-spawn step before reward handling.
+func regenerate_player_if_due(amount: int) -> int:
+	if run.phase != ConquestRun.Phase.WAVE or amount <= 0 or (run.wave_tick + 1) % 60 != 0:
+		return 0
+	return session.host().heal_actor(player, amount)
+
+
+func bookkeeping_sizes() -> Dictionary:
+	return {
+		"delivered": _delivered.size(),
+		"wave_spawn_ids": _wave_spawn_ids.size(),
+		"scale_wave_by_spawn": _scale_wave_by_spawn.size(),
+		"profile_by_spawn": _profile_by_spawn.size(),
+	}
 
 
 ## Breaks the session <-> director reference cycle. Call before dropping the director; a later
@@ -102,6 +139,9 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	_boss_id = &""
 	_boss_ref = ActorRef.none()
 	_scale_wave_by_spawn.clear()
+	_profile_by_spawn.clear()
+	_wave_spawn_ids.clear()
+	session.spawner().enable_bounded_scopes()
 	last_enrage_message = false
 
 
@@ -130,22 +170,36 @@ func _on_pre_spawn(result: StepResult) -> void:
 
 func _handle(events: Array[ConquestEvent]) -> void:
 	for event: ConquestEvent in events:
-		if _delivered.has(event.identity) and event.type != ConquestEvent.WAVE_STARTED:
+		if event.attempt_id != run.attempt_id or event.wave != run.wave or event.cycle != run.cycle:
+			continue
+		if _delivered.has(event.identity):
 			continue
 		_delivered[event.identity] = true
 		match event.type:
 			ConquestEvent.RUN_FAILED:
 				session.spawner().cancel_all_pending()
 				session.skip_spawn_pass()
+				_clear_remaining_enemies()
+				_retire_scope(event.wave, event.cycle)
 			ConquestEvent.WAVE_COMPLETED:
 				if run.is_boss_wave():
 					_clear_remaining_enemies()
+				_heal_player_for_wave()
+				_retire_scope(event.wave, event.cycle)
 				last_enrage_message = false
 			ConquestEvent.BOSS_ENRAGED:
 				last_enrage_message = true
+				var boss: CombatantSnapshot = session.snapshot().find(_boss_ref)
+				if boss != null:
+					session.host().set_actor_combat_params(
+						_boss_ref,
+						FixtureCombatTables.enraged_move_speed(boss.actor.definition_id),
+						FixtureCombatTables.enraged_attack_interval_ticks(boss.actor.definition_id)
+					)
 				_enqueue(WaveSchedule.build_enrage_adds(run.wave))
 			ConquestEvent.WAVE_STARTED:
 				last_enrage_message = false
+				_prune_delivered_for_wave(event.identity)
 				conquest_event.emit(event)
 				_start_wave()
 				continue
@@ -158,11 +212,46 @@ func _clear_remaining_enemies() -> void:
 	for entry: CombatantSnapshot in session.snapshot().actors:
 		if entry.team == Combatant.Team.ENEMY:
 			session.host().remove_actor(entry.actor.actor)
+	session.spawner().refresh_live(session.host())
+
+
+func _retire_scope(wave: int, cycle: int) -> void:
+	var rank: int = SpawnService.scope_rank_for_wave(wave, cycle)
+	if not session.spawner().retire_scope(rank, session.host()):
+		report_error.call("ConquestDirector: cannot retire completed spawn scope wave=%d cycle=%d" % [wave, cycle])
+		return
+	for spawn_id: StringName in _wave_spawn_ids:
+		_scale_wave_by_spawn.erase(spawn_id)
+		_profile_by_spawn.erase(spawn_id)
+	_wave_spawn_ids.clear()
+
+
+func _prune_delivered_for_wave(start_identity: StringName) -> void:
+	var retained := {start_identity: true}
+	var completed: ConquestEvent = run.completed_event()
+	if completed != null:
+		retained[completed.identity] = true
+	_delivered = retained
+
+
+func _heal_player_for_wave() -> void:
+	var snapshot: CombatantSnapshot = session.snapshot().find(player)
+	if snapshot == null or snapshot.actor.hp <= 0:
+		return
+	var amount: int = snapshot.actor.max_hp * WaveFixture.HEAL_PCT / 100
+	session.host().heal_actor(player, amount)
 
 
 func _start_wave() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d|%d|schedule|%d|%d" % [run_seed, run.attempt_id, run.wave, run.cycle])
+	var scope_rank: int = SpawnService.scope_rank_for_wave(run.wave, run.cycle)
+	if not session.spawner().begin_scope(scope_rank):
+		report_error.call("ConquestDirector: cannot open spawn scope wave=%d cycle=%d" % [run.wave, run.cycle])
+		_handle(run.fail(&"spawn_scope_failed"))
+		return
+	_wave_spawn_ids.clear()
+	_scale_wave_by_spawn.clear()
+	_profile_by_spawn.clear()
+	var rng: RandomNumberGenerator = session.spawner().spawn_rng()
 	var entries: Array[WaveEntry]
 	if run.is_boss_wave():
 		entries = WaveSchedule.build_boss(run.wave, rng)
@@ -186,6 +275,8 @@ func _enqueue(entries: Array[WaveEntry]) -> void:
 		request.bypass_cap = entry.bypass_cap
 		if entry.scale_wave > 1:
 			_scale_wave_by_spawn[entry.spawn_id] = entry.scale_wave
+		_profile_by_spawn[entry.spawn_id] = entry.profile_id
+		_wave_spawn_ids.append(entry.spawn_id)
 		requests.append(request)
 	var results: Array[SpawnResult] = session.enqueue_spawns(requests)
 	for result: SpawnResult in results:

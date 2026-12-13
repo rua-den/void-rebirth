@@ -223,6 +223,40 @@ func test_ticks_and_event_ids_per_generation() -> void:
 	assert_eq(event.attempt_id, 2)
 
 
+func test_event_attempt_identity_can_differ_from_session_generation() -> void:
+	var host := SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new(), 47))
+	var spawn: ActorSpawn = ActorSpawn.from_fixture(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO)
+	var diagnostics := ValidationResult.new()
+	var actor: ActorRef = host.register_actor(spawn, diagnostics)
+	assert_false(actor.is_none())
+	var state: ActorCombatState = host.actor_state(actor)
+	state.apply_damage(DamageRequest.create(actor, actor, state.hp() + state.final_stats().defense))
+	var result: StepResult = host.step()
+	assert_eq(result.generation, 1, "actor references stay scoped to the session generation")
+	assert_eq(result.attempt_id, 47, "step output carries the persisted run attempt")
+	assert_eq(result.events.size(), 1)
+	assert_eq(result.events[0].attempt_id, 47, "domain event entitlement identity uses the persisted run attempt")
+	assert_eq(result.events[0].actor.generation, 1, "event actor references retain session generation identity")
+	host.stop()
+
+
+func test_application_heal_and_combat_param_hooks_validate_and_clamp() -> void:
+	var warrior: ActorRef = _add(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO)
+	var state: ActorCombatState = _host._find(warrior).state
+	state.apply_damage(DamageRequest.create(warrior, warrior, 50))
+	assert_eq(_host.heal_actor(warrior, 10), 10)
+	assert_eq(_host.heal_actor(warrior, 10000), 38)
+	assert_eq(_host.heal_actor(warrior, 1), 0, "clamped at max HP")
+	assert_true(_host.set_actor_combat_params(warrior, 70.0, 50))
+	var snapshot: CombatantSnapshot = _host.snapshot().find(warrior)
+	assert_eq(snapshot.actor.move_speed_units_per_second, 70.0)
+	assert_eq(snapshot.attack_interval_ticks, 50)
+	assert_eq(_host.heal_actor(ActorRef.create(0, 1), 100), 0, "stale ref")
+	assert_false(_host.set_actor_combat_params(warrior, -1.0, 0), "invalid parameters rejected")
+	assert_false(_host.set_actor_combat_params(warrior, NAN, 1), "nonfinite speed rejected")
+
+
 func test_stop_and_restart_invalidate_commands_targets_and_subscriptions() -> void:
 	var pair: Array[ActorRef] = _warrior_and_grunt(10.0)
 	var calls: Array[int] = [0]

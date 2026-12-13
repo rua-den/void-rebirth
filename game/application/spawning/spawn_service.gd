@@ -15,6 +15,10 @@ signal deferred(result: SpawnResult)
 ## Host refused a due request (counted in failed_total); carries the spawn id and diagnostics.
 signal failed(result: SpawnResult)
 
+const REASON_RETIRED_SCOPE: StringName = &"retired_scope"
+const REASON_SCOPE_MISMATCH: StringName = &"scope_mismatch"
+const REASON_MALFORMED_SCOPE_ID: StringName = &"malformed_scope_id"
+
 var _arena: ArenaDefinition
 var _active: bool = false
 var _generation: int = -1
@@ -27,6 +31,11 @@ var _spawn_to_actor: Dictionary = {}  # spawn_id -> ActorRef
 var _actor_to_spawn: Dictionary = {}  # actor id -> spawn_id
 var _next_due_tick: int = 0
 var _acc := SpawnAccounting.new()
+## F07 opts in to wave-scoped bookkeeping. Generic F04 callers retain attempt-wide history.
+var _bounded_scopes_enabled: bool = false
+var _active_scope_rank: int = -1
+var _retired_scope_through: int = -1
+var _scope_spawn_ids: Array[StringName] = []
 
 
 func _init(arena: ArenaDefinition = null) -> void:
@@ -37,6 +46,11 @@ func arena() -> ArenaDefinition:
 	return _arena
 
 
+## The attempt's D11-d spawn stream is shared with F07 schedule shuffling.
+func spawn_rng() -> RandomNumberGenerator:
+	return _rng
+
+
 func is_active() -> bool:
 	return _active
 
@@ -44,11 +58,71 @@ func is_active() -> bool:
 ## Starts a generation: clears everything and seeds the spawn stream from run seed + attempt.
 func begin(generation: int, attempt_id: int, run_seed: int) -> void:
 	_clear()
+	_active_scope_rank = -1
+	_retired_scope_through = -1
 	_active = true
 	_generation = generation
 	_attempt_id = attempt_id
 	_rng.seed = hash("%d|%d|%s" % [run_seed, attempt_id, "spawn"])
 	_next_due_tick = 0
+
+
+## Enables the opt-in F07 bounded mode. When disabled, F04 keeps attempt-wide duplicate history.
+func enable_bounded_scopes() -> void:
+	_bounded_scopes_enabled = true
+
+
+## Opens the one active wave/cycle scope. Rank is monotonic across conquest then farm cycles.
+func begin_scope(rank: int) -> bool:
+	if not _bounded_scopes_enabled or rank <= _retired_scope_through:
+		return false
+	if _active_scope_rank >= 0 and _active_scope_rank != rank:
+		return false
+	_active_scope_rank = rank
+	return true
+
+
+## Retires an already-finished scope after rewards have been consumed and actors removed.
+## A retired rank floor rejects any replayed old spawn ID without retaining per-ID tombstones.
+func retire_scope(rank: int, host: SimulationHost) -> bool:
+	if not _bounded_scopes_enabled or rank != _active_scope_rank or not _pending.is_empty():
+		return false
+	if host == null or not host.is_running() or host.generation() != _generation:
+		return false
+	var snapshot: SimulationSnapshot = host.snapshot()
+	for spawn_id: StringName in _scope_spawn_ids:
+		var actor: ActorRef = _spawn_to_actor.get(spawn_id)
+		if actor != null and snapshot.find(actor) != null:
+			return false
+	for spawn_id: StringName in _scope_spawn_ids:
+		var actor: ActorRef = _spawn_to_actor.get(spawn_id)
+		if actor != null:
+			_actor_to_spawn.erase(actor.actor_id)
+		_spawn_to_actor.erase(spawn_id)
+		_seen_ids.erase(spawn_id)
+		_deferred_ids.erase(spawn_id)
+	_scope_spawn_ids.clear()
+	_active_scope_rank = -1
+	_retired_scope_through = maxi(_retired_scope_through, rank)
+	_acc.live = _count_live(host)
+	return true
+
+
+func scope_bookkeeping_sizes() -> Dictionary:
+	return {
+		"active_scope_rank": _active_scope_rank,
+		"retired_scope_through": _retired_scope_through,
+		"scope_spawn_ids": _scope_spawn_ids.size(),
+		"seen_ids": _seen_ids.size(),
+		"spawn_to_actor": _spawn_to_actor.size(),
+		"actor_to_spawn": _actor_to_spawn.size(),
+	}
+
+
+static func scope_rank_for_wave(wave: int, cycle: int) -> int:
+	if wave < 1 or wave > 30 or cycle < 0:
+		return -1
+	return cycle * 31 + wave
 
 
 ## Ends the generation. Pending requests are CANCELLED and returned (never silently dropped).
@@ -71,6 +145,8 @@ func enqueue(request: SpawnRequest) -> SpawnResult:
 		_acc.rejected_total += 1
 		return result
 	_seen_ids[request.spawn_id] = true
+	if _bounded_scopes_enabled:
+		_scope_spawn_ids.append(request.spawn_id)
 	_pending.append(request.duplicate_request())
 	_acc.accepted_total += 1
 	_acc.pending = _pending.size()
@@ -140,6 +216,12 @@ func spawn_id_of(actor: ActorRef) -> StringName:
 	if actor == null or actor.generation != _generation:
 		return &""
 	return _actor_to_spawn.get(actor.actor_id, &"")
+
+
+## Reconciles accounting after an application-owned bulk removal that suppresses process().
+func refresh_live(host: SimulationHost) -> void:
+	if _active and host != null and host.is_running() and host.generation() == _generation:
+		_acc.live = _count_live(host)
 
 
 ## D11-b phase 5(e). Reads the host's current tick (the next tick to run) and places what is due.
@@ -224,6 +306,14 @@ func _validate(request: SpawnRequest) -> SpawnResult:
 		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_STALE_GENERATION)
 	if _seen_ids.has(id):
 		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_DUPLICATE_SPAWN_ID)
+	if _bounded_scopes_enabled:
+		var scope_rank: int = _scope_rank_from_id(id)
+		if scope_rank < 0:
+			return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, REASON_MALFORMED_SCOPE_ID)
+		if scope_rank <= _retired_scope_through:
+			return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, REASON_RETIRED_SCOPE)
+		if scope_rank != _active_scope_rank:
+			return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, REASON_SCOPE_MISMATCH)
 	if not FixtureStatTables.has_profile(request.profile_id) or not FixtureCombatTables.has_row(request.profile_id):
 		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_UNKNOWN_PROFILE)
 	var placement := ValidationResult.new()
@@ -236,6 +326,34 @@ func _validate(request: SpawnRequest) -> SpawnResult:
 		invalid.diagnostics = placement
 		return invalid
 	return SpawnResult.create(id, SpawnResult.Outcome.ACCEPTED)
+
+
+static func _scope_rank_from_id(spawn_id: StringName) -> int:
+	var value: String = String(spawn_id)
+	var cycle_separator: int = value.find("c")
+	if cycle_separator < 2 or not value.begins_with("w"):
+		return -1
+	var wave_text: String = value.substr(1, cycle_separator - 1)
+	if not wave_text.is_valid_int():
+		return -1
+	var tail: String = value.substr(cycle_separator + 1)
+	var digits: String = ""
+	for index: int in tail.length():
+		var character: String = tail.substr(index, 1)
+		if character < "0" or character > "9":
+			break
+		digits += character
+	if digits.is_empty() or not digits.is_valid_int():
+		return -1
+	var suffix: String = tail.substr(digits.length())
+	var suffix_valid: bool = (
+		suffix == "boss"
+		or (suffix.begins_with("s") and suffix.substr(1).is_valid_int())
+		or (suffix.begins_with("add") and suffix.substr(3).is_valid_int())
+	)
+	if not suffix_valid:
+		return -1
+	return scope_rank_for_wave(wave_text.to_int(), digits.to_int())
 
 
 func _count_live(host: SimulationHost) -> int:
@@ -252,4 +370,5 @@ func _clear() -> void:
 	_deferred_ids.clear()
 	_spawn_to_actor.clear()
 	_actor_to_spawn.clear()
+	_scope_spawn_ids.clear()
 	_acc = SpawnAccounting.new()

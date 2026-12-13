@@ -30,12 +30,22 @@ func begin(p_attempt_id: int, start_wave: int = 1, p_final_wave: int = WaveFixtu
 	return _start_attempt(p_attempt_id)
 
 
+## Starts the endless farm after a persisted conquest outcome in a fresh session/attempt.
+func begin_farm(p_attempt_id: int) -> Array[ConquestEvent]:
+	final_wave = WaveFixture.FINAL_WAVE
+	wave = WaveFixture.FARM_WAVE
+	cycle = 1
+	farm = true
+	_completed = null
+	return _start_attempt(p_attempt_id)
+
+
 func is_boss_wave() -> bool:
 	return not farm and wave == final_wave
 
 
 func conquered() -> bool:
-	return _completed != null
+	return _completed != null or farm
 
 
 ## The single logical ConquestCompleted event, or null before conquest. Same instance every call.
