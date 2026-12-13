@@ -12,6 +12,9 @@ extends RefCounted
 ## Controllers (IntentSource) run in registration order, not ascending actor id; they must be
 ## order-independent. Their intents are then executed in ascending actor id.
 signal stepped(result: StepResult)
+signal boundary_action_completed(action_id: int, value: Variant)
+
+const MAX_PENDING_BOUNDARY_ACTIONS: int = 32
 
 var _running: bool = false
 var _generation: int = 0
@@ -25,6 +28,7 @@ var _delivered_hit_keys: Dictionary = {}
 var _pending_moves: Array[MoveIntent] = []
 var _pending_attacks: Array[AttackIntent] = []
 var _pending_stat_changes: Array[StatChangeCommand] = []
+var _pending_boundary_actions: Array[Dictionary] = []
 var _sources: Array[IntentSource] = []
 
 
@@ -58,12 +62,15 @@ func start(generation: int, diagnostics: ValidationResult) -> bool:
 ## Composition (F04/F15) must re-subscribe after every start() (each Retry/new generation).
 func stop() -> void:
 	_running = false
+	for action: Dictionary in _pending_boundary_actions:
+		boundary_action_completed.emit(int(action.action_id), null)
 	_combatants.clear()
 	_last_sequence.clear()
 	_delivered_hit_keys.clear()
 	_pending_moves.clear()
 	_pending_attacks.clear()
 	_pending_stat_changes.clear()
+	_pending_boundary_actions.clear()
 	_sources.clear()
 	for connection: Dictionary in stepped.get_connections():
 		stepped.disconnect(connection["callable"] as Callable)
@@ -74,7 +81,7 @@ func bookkeeping_sizes() -> Dictionary:
 	return {
 		"delivered_hit_keys": _delivered_hit_keys.size(),
 		"last_sequence": _last_sequence.size(),
-		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size(),
+		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size() + _pending_boundary_actions.size(),
 	}
 
 
@@ -84,6 +91,12 @@ func is_running() -> bool:
 
 func generation() -> int:
 	return _generation
+
+
+## Read-only actor state access for application transactions; stale references resolve to null.
+func actor_state(actor: ActorRef) -> ActorCombatState:
+	var combatant: Combatant = _find(actor)
+	return null if combatant == null else combatant.state
 
 
 func tick() -> int:
@@ -223,6 +236,23 @@ func queue_stat_change(
 	return &""
 
 
+## Queue one application-owned transaction for phase 0 of this generation. The callback is
+## invoked only while its actor remains registered and alive.
+func queue_boundary_action(actor: ActorRef, action_id: int, callback: Callable) -> StringName:
+	if not _running:
+		return IntentRejection.NOT_RUNNING
+	if actor == null or actor.generation != _generation:
+		return IntentRejection.GENERATION_MISMATCH
+	if _find(actor) == null:
+		return IntentRejection.UNKNOWN_ACTOR
+	if action_id < 1 or not callback.is_valid():
+		return IntentRejection.INVALID_PAYLOAD
+	if _pending_boundary_actions.size() >= MAX_PENDING_BOUNDARY_ACTIONS:
+		return IntentRejection.INVALID_PAYLOAD
+	_pending_boundary_actions.append({"generation": _generation, "actor": actor.duplicate_ref(), "action_id": action_id, "callback": callback})
+	return &""
+
+
 func snapshot() -> SimulationSnapshot:
 	var result := SimulationSnapshot.new()
 	result.generation = _generation
@@ -281,6 +311,16 @@ func _phase_commands(result: StepResult) -> void:
 			var rejection: IntentRejection = IntentRejection.create(0, command.actor, code)
 			rejection.diagnostics = change.diagnostics
 			result.rejections.append(rejection)
+	var actions: Array[Dictionary] = _pending_boundary_actions.duplicate()
+	_pending_boundary_actions.clear()
+	for action: Dictionary in actions:
+		var owner: ActorRef = action.actor
+		var actor: Combatant = _find(owner)
+		if int(action.generation) != _generation or actor == null or not actor.state.is_alive():
+			boundary_action_completed.emit(int(action.action_id), null)
+			continue
+		var value: Variant = (action.callback as Callable).call()
+		boundary_action_completed.emit(int(action.action_id), value)
 
 
 func _phase_cooldowns_and_intents(result: StepResult) -> void:
