@@ -49,6 +49,7 @@ func _ready() -> void:
 	_game = MvpGame.new()
 	_game.state_changed.connect(_on_state_changed)
 	_game.simulation_advanced.connect(_on_simulation_advanced)
+	_game.combat_action_requested.connect(_on_combat_action_requested)
 	_game.event_published.connect(_on_event)
 	_game.action_rejected.connect(_on_rejected)
 	_game.action_completed.connect(_on_action_completed)
@@ -83,8 +84,22 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _game != null:
+		_attempt_checkpoint_and_quit()
+
+
+func _attempt_checkpoint_and_quit() -> void:
+	if not _profile_ready:
+		_set_feedback("PROFILE UNAVAILABLE  ·  CANNOT SAVE BEFORE QUIT")
+		return
+	var result: SaveResult = _game.request_quit_checkpoint()
+	if result.succeeded():
 		_quit_checkpointed = true
 		get_tree().quit()
+	else:
+		_quit_checkpointed = false
+		_feedback = "SAVE FAILED  ·  RETRY SAVE & QUIT"
+		_feedback_expires_msec = 2147483647
+		_update_status(_last_model)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -179,7 +194,7 @@ func _build_presentation(model: Dictionary) -> void:
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
 	_footer.add_child(_label("1×  ·  IDLE COMBAT", 12, _MUTED))
-	var quit := _button("QUIT", func(): get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST))
+	var quit := _button("QUIT", _attempt_checkpoint_and_quit)
 	_footer.add_child(quit)
 	_update_dynamic_hud(model)
 	_update_status(model)
@@ -411,14 +426,19 @@ func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 		_arena_view.render(snapshot)
 
 
+func _on_combat_action_requested(actor_ref: ActorRef) -> void:
+	if _arena_view != null and _arena_view.has_method("play_combat_action"):
+		_arena_view.call("play_combat_action", actor_ref)
+
+
 func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "boss_enraged":
 		_set_boss_enraged(true)
 	if String(event.get("type", "")) == "enemy_reward":
 		var loot: String = String(event.get("loot_status", ""))
 		var earned: String = "EXP +%d" % int(event.get("exp", 0))
-		if loot == "admitted": earned += "  ·  " + String(_last_model.get("last_message", "LOOT RECEIVED"))
-		elif loot == "rejected": earned += "  ·  INVENTORY FULL — LOOT LOST"
+		if loot == "admitted": earned += "  ·  FOUND " + String(event.get("loot_template_id", "ITEM")).to_upper()
+		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % String(event.get("loot_template_id", "LOOT")).to_upper()
 		_set_feedback(earned)
 
 

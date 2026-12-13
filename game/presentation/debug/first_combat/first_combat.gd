@@ -51,8 +51,13 @@ func _refresh() -> void:
 	_label.text = run.overlay_text(SPEEDS[_speed_index], run.session.clock().is_paused())
 
 
-func _on_stepped(_result: StepResult) -> void:
+func _on_stepped(result: StepResult) -> void:
 	_refresh()
+	if result == null:
+		return
+	for event: SimEvent in result.events:
+		if event.type == SimEvent.ATTACK_HIT and _view.has_method("play_combat_action"):
+			_view.call("play_combat_action", event.actor.duplicate_ref())
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

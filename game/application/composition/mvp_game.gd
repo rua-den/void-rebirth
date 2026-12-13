@@ -8,6 +8,7 @@ signal event_published(event: Dictionary)
 signal action_rejected(action_id: int, command: StringName, reason: StringName)
 signal action_completed(action_id: int, command: StringName, accepted: bool, reason: StringName)
 signal simulation_advanced(snapshot: SimulationSnapshot)
+signal combat_action_requested(actor_ref: ActorRef)
 signal run_progressed(tick: int, wave: int, cycle: int, phase: StringName, intermission_left: int)
 
 enum AppState { MENU, RUNNING, PAUSED, FAILED }
@@ -49,6 +50,8 @@ var _last_conquest_event_id: int = 0
 var _initialized: bool = false
 var _pending_checkpoint: bool = false
 var _paused: bool = false
+var _quit_checkpoint_frame: int = -1
+var _quit_checkpoint_result: SaveResult
 
 
 func _init(
@@ -354,7 +357,15 @@ func cancel_discard(action_id: int) -> Dictionary:
 
 
 func request_quit_checkpoint() -> SaveResult:
-	return _checkpoint("quit")
+	var frame: int = Engine.get_process_frames()
+	if _quit_checkpoint_frame == frame and _quit_checkpoint_result != null:
+		return _quit_checkpoint_result
+	_quit_checkpoint_frame = frame
+	_quit_checkpoint_result = _checkpoint("quit")
+	if not _quit_checkpoint_result.succeeded():
+		last_message = save_notice
+		_publish_state()
+	return _quit_checkpoint_result
 
 
 func request_focus_checkpoint() -> SaveResult:
@@ -432,7 +443,10 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 			last_message = "Found %s" % delivery.roll.template_id
 		elif delivery.status == LootDelivery.STATUS_REJECTED:
 			last_message = "Inventory full; loot lost"
-		_publish_event({"type": "enemy_reward", "attempt_id": session.attempt_id(), "session_generation": result.generation, "character_id": String(_run_character_id), "spawn_id": String(spawn_id), "exp": exp.amount, "loot_status": delivery.status})
+		var loot_template_id: String = ""
+		if delivery.roll != null and delivery.roll.is_ok() and delivery.roll.dropped:
+			loot_template_id = String(delivery.roll.template_id)
+		_publish_event({"type": "enemy_reward", "attempt_id": session.attempt_id(), "session_generation": result.generation, "character_id": String(_run_character_id), "spawn_id": String(spawn_id), "exp": exp.amount, "loot_status": delivery.status, "loot_template_id": loot_template_id})
 	if level_changed:
 		var live_state: ActorCombatState = _player_state()
 		if live_state != null:
@@ -461,6 +475,9 @@ func _on_stepped(result: StepResult) -> void:
 	if state_requires_refresh:
 		_publish_state()
 	simulation_advanced.emit(session.snapshot())
+	for event: SimEvent in result.events:
+		if event.type == SimEvent.ATTACK_HIT and event.attempt_id == session.attempt_id() and event.actor.generation == result.generation:
+			combat_action_requested.emit(event.actor.duplicate_ref())
 	run_progressed.emit(director.run.tick, director.run.wave, director.run.cycle, _run_phase_name(), director.run.intermission_left)
 
 
@@ -671,7 +688,7 @@ func _template_slots() -> Dictionary:
 
 
 func _on_clock_checkpoint(reason: StringName) -> void:
-	var result: SaveResult = _checkpoint(String(reason))
+	var result: SaveResult = request_quit_checkpoint() if reason == &"quit_requested" else _checkpoint(String(reason))
 	if not result.succeeded():
 		last_message = save_notice
 		_publish_state()

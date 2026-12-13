@@ -176,6 +176,11 @@ func test_start_pause_speed_stop_and_reload_lifecycle() -> void:
 
 func test_same_tick_death_reward_exp_and_full_inventory_drop_loss_are_composed_once() -> void:
 	assert_true(_game.select_character(&"mage").accepted)
+	var reward_events: Array[Dictionary] = []
+	_game.event_published.connect(func(event: Dictionary) -> void:
+		if String(event.get("type", "")) == "enemy_reward":
+			reward_events.append(event.duplicate(true))
+	)
 	for _i: int in 24:
 		_game._inventory.admit(&"bone_charm")
 	var loot_content: LootContent = LootContent.fixture()
@@ -199,6 +204,9 @@ func test_same_tick_death_reward_exp_and_full_inventory_drop_loss_are_composed_o
 	assert_eq(_game._inventory.size(), 24)
 	assert_eq(_game._inventory.item_counter(), 24, "rejected loot does not consume another item identity")
 	assert_eq(_game.last_message, "Inventory full; loot lost")
+	assert_eq(reward_events.size(), 1)
+	assert_eq(reward_events[0].loot_status, "rejected")
+	assert_eq(reward_events[0].loot_template_id, "bone_charm", "the reward event carries the rolled item identity")
 	var before: int = _game._progression.exp_points
 	var replay := StepResult.new()
 	replay.ran = true
