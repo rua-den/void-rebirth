@@ -1,6 +1,6 @@
 # F06 — Mage idle controller
 
-Status: VERIFIED at 767e244 (local rows; T05 Warrior comparison pending) under owner delegation 2026-12-13. Evidence: [F04-F06 verification](../verification/F04-F06-arena-controllers.md).
+Status: VERIFIED at 767e244 (local rows); T05 Warrior comparison PASS in DEMO1 at 5ad7af4 under owner delegation 2026-12-13. Evidence: [F04-F06 verification](../verification/F04-F06-arena-controllers.md).
 
 ## Goal and non-goals
 Goal: Center-based ranged casting with observable behavior distinct from Warrior.

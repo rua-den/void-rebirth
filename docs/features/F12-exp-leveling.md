@@ -1,6 +1,6 @@
 # F12 — EXP and leveling
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at a258635 (pure domain; not yet wired into combat) under owner delegation 2026-12-13. Evidence: [DEMO1 and F12 verification](../verification/DEMO1-F12.md).
 
 ## Goal and non-goals
 Goal: Authoritative EXP rewards and data-defined level thresholds.
