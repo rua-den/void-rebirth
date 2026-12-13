@@ -5,6 +5,14 @@ var _h: ConquestHarness
 var _errors: Array[String] = []
 
 
+class RefusingSpawnService:
+	extends SpawnService
+
+	func _register(_host: SimulationHost, _spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRef:
+		diagnostics.add(ValidationResult.CODE_NULL_VALUE, "test_double", "spawn", "Forced host refusal.")
+		return null
+
+
 func before_each() -> void:
 	_h = ConquestHarness.new()
 	_errors = []
@@ -114,6 +122,27 @@ func test_rejected_boss_spawn_fails_run_no_permanent_wait() -> void:
 	assert_eq(_h.events[_h.events.size() - 1].reason, &"spawn_failed")
 	assert_eq(_errors.size(), 1)
 	assert_string_contains(_errors[0], "w30c0boss")
+
+
+func test_failed_enrage_add_cancellation_skips_later_bypass_requests_in_same_pass() -> void:
+	var host := SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new()))
+	var spawner: SpawnService = RefusingSpawnService.new()
+	spawner.begin(1, 1, 11)
+	spawner.enable_bounded_scopes()
+	assert_true(spawner.begin_scope(SpawnService.scope_rank_for_wave(30, 0)))
+	spawner.failed.connect(func(_result: SpawnResult) -> void: spawner.cancel_all_pending())
+	for index: int in 4:
+		var request := SpawnRequest.create(1, StringName("w30c0add%d" % index), &"grunt")
+		request.bypass_cap = true
+		assert_eq(spawner.enqueue(request).outcome, SpawnResult.Outcome.ACCEPTED)
+	var outcomes: Array[SpawnResult] = spawner.process(host)
+	assert_eq(outcomes.size(), 1, "later copied requests were cancelled by the failure callback")
+	assert_eq(outcomes[0].reason, SpawnResult.REASON_HOST_REJECTED)
+	assert_eq(spawner.pending_count(), 0)
+	assert_eq(spawner.accounting().cancelled_total, 3)
+	assert_eq(host.snapshot().actors.size(), 0)
+	host.stop()
 
 
 func test_player_death_fails_clears_pending_and_stops_spawning() -> void:

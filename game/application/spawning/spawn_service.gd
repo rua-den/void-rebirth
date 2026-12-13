@@ -234,6 +234,11 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 	var live: int = _count_live(host)
 	var placed_normal: bool = false
 	for request: SpawnRequest in _pending.duplicate():
+		# Signal listeners may cancel the remaining batch (for example, F07 fails the
+		# run after a rejected enrage add). The duplicate is only an iteration snapshot;
+		# honor cancellation before placing any later request from it.
+		if not _pending.has(request):
+			continue
 		if not request.bypass_cap:
 			if placed_normal or tick < _next_due_tick:
 				continue
