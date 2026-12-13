@@ -101,18 +101,29 @@ func test_no_spawning_after_player_death() -> void:
 	_run = FirstCombatRun.new()
 	_run.begin(&"warrior")
 	_run_until_dead(_run)
-	assert_true(_run.dead)
-	var acc: SpawnAccounting = _run.session.spawner().accounting()
-	var placed: int = acc.placed_total
-	var accepted: int = acc.accepted_total
+	assert_true(_run.dead, "player died")
+	var at_death: SpawnAccounting = _run.session.spawner().accounting()
+	var accepted: int = at_death.accepted_total
+	var placed: int = at_death.placed_total
 	var enemies: int = _live_enemies(_run)
-	assert_eq(acc.pending, 0, "pending cancelled on death")
+	assert_eq(at_death.pending, 0, "pending cancelled on death")
 	for _i: int in 600:
 		_run.step()
-	assert_eq(acc.pending, 0)
-	assert_eq(acc.placed_total, placed, "no new placements")
-	assert_eq(acc.accepted_total, accepted, "feeder stopped")
+	var after: SpawnAccounting = _run.session.spawner().accounting()
+	assert_eq(after.accepted_total, accepted, "feeder stopped")
+	assert_eq(after.placed_total, placed, "no new placements")
+	assert_eq(after.pending, 0)
 	assert_lte(_live_enemies(_run), enemies)
+
+
+func test_dead_overlay_line_and_zero_hp() -> void:
+	_run = FirstCombatRun.new()
+	_run.begin(&"mage")
+	_run_until_dead(_run)
+	assert_true(_run.dead)
+	var text: String = _run.overlay_text(1, false)
+	assert_string_contains(text, "DEAD - press R to retry / Esc to quit")
+	assert_string_contains(text, "HP: 0/")
 
 
 func test_retry_is_fresh_and_player_acts() -> void:

@@ -22,6 +22,7 @@ var hit_distance_sum: float = 0.0
 var player_hits: int = 0
 var player: ActorRef = ActorRef.none()
 var failed: bool = false
+var player_max_hp: int = 0
 var _batch_cycle: int = 0
 
 
@@ -55,6 +56,10 @@ func begin(p_class_id: StringName) -> bool:
 		return false
 	session.host().add_source(source)
 	session.stepped.connect(_on_stepped)
+	if not session.phase5_pre_spawn.is_connected(_on_pre_spawn):
+		session.phase5_pre_spawn.connect(_on_pre_spawn)
+	var me: CombatantSnapshot = player_snapshot()
+	player_max_hp = 0 if me == null else me.actor.max_hp
 	_feed()
 	return true
 
@@ -81,7 +86,7 @@ func mean_hit_distance() -> float:
 func overlay_text(time_scale: int, paused: bool) -> String:
 	var snap: SimulationSnapshot = session.snapshot()
 	var me: CombatantSnapshot = snap.find(player)
-	var hp_text: String = "0/%d" % 0 if me == null else "%d/%d" % [me.actor.hp, me.actor.max_hp]
+	var hp_text: String = "0/%d" % player_max_hp if me == null else "%d/%d" % [me.actor.hp, me.actor.max_hp]
 	var lines: Array[String] = [
 		"Class: %s   Tick: %d   Kills: %d   HP: %s   x%d%s" % [
 			String(class_id).capitalize(), snap.tick, kills, hp_text, time_scale, "  PAUSED" if paused else ""
@@ -111,6 +116,15 @@ func _feed() -> void:
 	session.enqueue_spawns(requests)
 
 
+## D02: the player's death cancels pending spawns and suppresses this step's spawn pass.
+func _on_pre_spawn(result: StepResult) -> void:
+	for event: SimEvent in result.events:
+		if event.type == SimEvent.ACTOR_DIED and event.actor.equals(player):
+			dead = true
+			session.spawner().cancel_all_pending()
+			session.skip_spawn_pass()
+
+
 func _on_stepped(result: StepResult) -> void:
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ATTACK_HIT and event.actor.equals(player):
@@ -121,10 +135,7 @@ func _on_stepped(result: StepResult) -> void:
 				hit_distance_sum += me.actor.position.distance_to(target.actor.position)
 				player_hits += 1
 		elif event.type == SimEvent.ACTOR_DIED:
-			if event.actor.equals(player):
-				dead = true
-				session.spawner().cancel_all_pending()
-			else:
+			if not event.actor.equals(player):
 				kills += 1
 	var me_now: CombatantSnapshot = session.snapshot().find(player)
 	if me_now != null:
