@@ -72,6 +72,46 @@ func test_load_rejects_unknown_content_before_applying_candidate_profile() -> vo
 	candidate.session.dispose()
 
 
+func test_wrong_character_primary_falls_back_to_valid_backup() -> void:
+	var store := ProfileSaveStore.create(_save_dir)
+	var writer := MvpGame.new(store)
+	assert_eq(writer.initialize().status, SaveLoadResult.STATUS_NEW_PROFILE)
+	var first := ProfileSaveCodec.new_profile()
+	first["last_character_id"] = "player_warrior"
+	first["characters"]["player_warrior"] = {"class_id": "warrior", "level": 3, "exp": 0, "next_wave": 1, "conquest_complete": false, "area_unlocks": ["area_01"], "inventory": [], "equipment": {}, "item_counter": 0, "attempt_counter": 2, "run_seed": 9}
+	assert_true(store.save_snapshot(SaveSnapshot.create(first)).succeeded())
+	var second := first.duplicate(true)
+	second["characters"]["player_warrior"]["level"] = 7
+	assert_true(store.save_snapshot(SaveSnapshot.create(second)).succeeded())
+	var mismatched := second.duplicate(true)
+	mismatched["characters"]["player_warrior"]["class_id"] = "mage"
+	var raw := FileAccess.open(_save_dir + "/profile.json", FileAccess.WRITE)
+	raw.store_string(JSON.stringify(mismatched))
+	raw.close()
+	var recovered := MvpGame.new(ProfileSaveStore.create(_save_dir))
+	var loaded: SaveLoadResult = recovered.initialize()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_eq(recovered.get_read_model().class_id, "warrior")
+	assert_eq(recovered.get_read_model().level, 3)
+	writer.session.dispose()
+	recovered.session.dispose()
+
+
+func test_failed_load_leaves_safe_read_model_and_blocks_mutations() -> void:
+	assert_eq(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_save_dir)), OK)
+	var raw := FileAccess.open(_save_dir + "/profile.json", FileAccess.WRITE)
+	raw.store_string("not json")
+	raw.close()
+	var failed := MvpGame.new(ProfileSaveStore.create(_save_dir))
+	assert_eq(failed.initialize().status, SaveLoadResult.STATUS_FAILED)
+	assert_eq(failed.get_read_model().app_state, "MENU")
+	assert_false(failed.get_read_model().save_notice.is_empty())
+	assert_false(failed.select_character(&"mage").accepted)
+	assert_false(failed.start_run().accepted)
+	assert_false(failed.request_focus_checkpoint().succeeded())
+	failed.session.dispose()
+
+
 func test_attempt_reservation_is_saved_before_start_and_prevents_reload_reuse() -> void:
 	assert_true(_game.select_character(&"warrior").accepted)
 	_game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_write"
@@ -100,6 +140,14 @@ func test_attempt_reservation_is_saved_before_start_and_prevents_reload_reuse() 
 	assert_eq(resumed_tick.attempt_id, 2, "step event identity uses the reserved per-character attempt")
 	after_committed_reservation.session.dispose()
 	after_failed_reservation.session.dispose()
+	assert_eq(DirAccess.remove_absolute(ProjectSettings.globalize_path(_save_dir + "/profile.json")), OK)
+	var reserved_store := ProfileSaveStore.create(_save_dir)
+	reserved_store.template_slots = after_committed_reservation._template_slots()
+	var reserved_reload := MvpGame.new(reserved_store)
+	assert_eq(reserved_reload.initialize().status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_true(reserved_reload.start_run().accepted)
+	assert_eq(reserved_reload.session.attempt_id(), 3, "backup reservation also prevents attempt reuse")
+	reserved_reload.session.dispose()
 
 
 func test_start_pause_speed_stop_and_reload_lifecycle() -> void:
@@ -156,6 +204,7 @@ func test_same_tick_death_reward_exp_and_full_inventory_drop_loss_are_composed_o
 	replay.ran = true
 	replay.generation = _game.session.generation()
 	replay.attempt_id = _game.session.attempt_id()
+	replay.character_id = _game._run_character_id
 	replay.events.append(death_event)
 	_game._on_phase5_pre_spawn(replay)
 	assert_eq(_game._progression.exp_points, before, "duplicate same-attempt death cannot repeat EXP")
@@ -278,3 +327,26 @@ func test_obsolete_director_events_cannot_publish_or_mutate_active_wave() -> voi
 	_game._on_conquest_event(wrong_wave)
 	assert_eq(int(row.next_wave), 1)
 	assert_signal_not_emitted(_game, "event_published")
+
+
+func test_same_numeric_attempt_from_other_character_is_rejected_by_stamped_origin() -> void:
+	assert_true(_game.select_character(&"warrior").accepted)
+	assert_true(_game.start_run().accepted)
+	var old_event := ConquestEvent.new()
+	old_event.type = ConquestEvent.WAVE_STARTED
+	old_event.attempt_id = _game.session.attempt_id()
+	old_event.session_generation = _game.session.generation()
+	old_event.character_id = &"player_warrior"
+	old_event.event_id = 900
+	old_event.wave = 1
+	old_event.cycle = 0
+	old_event.identity = &"warrior_wave_1"
+	assert_true(_game.stop_run().accepted)
+	assert_true(_game.select_character(&"mage").accepted)
+	assert_true(_game.start_run().accepted)
+	assert_eq(_game.session.attempt_id(), old_event.attempt_id, "attempt counters are independent per character")
+	assert_ne(_game.session.generation(), old_event.session_generation)
+	watch_signals(_game)
+	_game._on_conquest_event(old_event)
+	assert_signal_not_emitted(_game, "event_published")
+	assert_false(_game._character_record(&"mage").get("conquest_complete", false))

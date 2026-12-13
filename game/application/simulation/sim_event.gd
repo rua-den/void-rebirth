@@ -8,6 +8,8 @@ const ATTACK_HIT: StringName = &"attack_hit"
 const ACTOR_DIED: StringName = &"actor_died"
 
 var attempt_id: int = 0
+## Character that owned the producing attempt, stamped by the host at start.
+var character_id: StringName = &""
 var event_id: int = 0
 var tick: int = 0
 var type: StringName = &""
@@ -18,11 +20,12 @@ var amount: int = 0
 
 static func create(
 	p_type: StringName, p_event_id: int, p_tick: int, p_actor: ActorRef, p_other: ActorRef, p_amount: int,
-	p_attempt_id: int = -1
+	p_attempt_id: int = -1, p_character_id: StringName = &""
 ) -> SimEvent:
 	var event := SimEvent.new()
 	event.type = p_type
 	event.attempt_id = p_actor.generation if p_attempt_id < 0 else p_attempt_id
+	event.character_id = p_character_id
 	event.event_id = p_event_id
 	event.tick = p_tick
 	event.actor = p_actor.duplicate_ref()
