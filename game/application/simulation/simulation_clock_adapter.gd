@@ -7,6 +7,7 @@ extends Node
 ## checkpoint_requested on focus loss and on a close request (D16; persistence is F13).
 
 signal checkpoint_requested(reason: StringName)
+signal frame_advanced(interpolation: float)
 
 const REASON_FOCUS_LOST: StringName = &"focus_lost"
 const REASON_QUIT_REQUESTED: StringName = &"quit_requested"
@@ -85,6 +86,9 @@ func _process(delta: float) -> void:
 		if _focus_flag_is_clear:
 			notify_focus_regained()
 	advance_frame(delta)
+	if frame_advanced.has_connections():
+		var interpolation := 1.0 if is_paused() else _accumulator.accumulated() / CombatConstants.DT
+		frame_advanced.emit(interpolation)
 
 
 func _notification(what: int) -> void:

@@ -187,6 +187,10 @@ func acquire_target(actor: ActorRef, policy: TargetPolicy) -> ActorRef:
 	var combatant: Combatant = _find(actor)
 	if combatant == null or not combatant.is_alive() or policy == null:
 		return ActorRef.none()
+	if policy.mode == TargetPolicy.Mode.ANY:
+		var current := _find(combatant.target)
+		if current != null and current.team != combatant.team and current.is_alive():
+			return combatant.target.duplicate_ref()
 	var candidates: Array[TargetCandidate] = []
 	for id: int in _sorted_ids():
 		var other: Combatant = _combatants[id]

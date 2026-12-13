@@ -10,6 +10,39 @@ var _selected_class: StringName = &""
 var _selected_area: StringName = &""
 
 
+func test_arena_interpolates_consecutive_ticks_and_snaps_across_generations() -> void:
+	var view := ArenaView.new()
+	var first := _moving_snapshot(1, 8, Vector2(10, 20))
+	var second := _moving_snapshot(1, 9, Vector2(18, 24))
+	var reset := _moving_snapshot(2, 1, Vector2(-40, 0))
+	view.render(first)
+	view.render(second, true)
+	view.present_frame(0.5)
+	var rig := view.get_node("PlayerStickmanRig") as StickmanRig
+	assert_eq(rig.position, Vector2(14, 22))
+	assert_eq(second.actors[0].actor.position, Vector2(18, 24), "interpolation never changes simulation data")
+	view.present_frame(1.0)
+	assert_eq(rig.position, Vector2(18, 24))
+	view.render(reset, true)
+	view.present_frame(0.0)
+	var replacement := view.get_node("PlayerStickmanRig") as StickmanRig
+	assert_eq(replacement.actor_ref.generation, 2)
+	assert_eq(replacement.position, Vector2(-40, 0))
+	view.free()
+
+
+func _moving_snapshot(generation: int, tick: int, at: Vector2) -> SimulationSnapshot:
+	var snapshot := SimulationSnapshot.new()
+	snapshot.generation = generation
+	snapshot.tick = tick
+	snapshot.running = true
+	var player := CombatantSnapshot.new()
+	player.team = Combatant.Team.PLAYER
+	player.actor = ActorSnapshot.create(ActorRef.create(generation, 1), &"warrior", &"player_warrior", at, 20, 20, 60.0)
+	snapshot.actors.append(player)
+	return snapshot
+
+
 func test_arena_geometry_is_detached_from_simulation() -> void:
 	var authored := ArenaDefinition.fixture()
 	authored.half_extents = Vector2(640.0, 360.0)

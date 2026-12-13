@@ -33,6 +33,17 @@ func _hp(ref: ActorRef) -> int:
 	return -1 if entry == null else entry.actor.hp
 
 
+func test_unrestricted_target_stays_sticky_until_the_target_dies() -> void:
+	var enemy := _add(&"grunt", Combatant.Team.ENEMY, Vector2.ZERO)
+	var original := _add(&"warrior", Combatant.Team.PLAYER, Vector2(20, 0))
+	var policy := TargetPolicy.any()
+	assert_true(_host.acquire_target(enemy, policy).equals(original))
+	var closer := _add(&"mage", Combatant.Team.PLAYER, Vector2(5, 0))
+	assert_true(_host.acquire_target(enemy, policy).equals(original))
+	_host.actor_state(original)._hp = 0
+	assert_true(_host.acquire_target(enemy, policy).equals(closer))
+
+
 func test_lifecycle_and_generation_rules() -> void:
 	var fresh := SimulationHost.new()
 	assert_false(fresh.is_running())

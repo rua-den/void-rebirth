@@ -8,6 +8,7 @@ extends IntentSource
 ## Per-actor sequences strictly increase through one counter owned by this source instance.
 
 var _sequence: int = 0
+var _target_policy := TargetPolicy.any()
 
 
 func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
@@ -16,7 +17,7 @@ func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
 		if entry.team != Combatant.Team.ENEMY or entry.actor.hp <= 0:
 			continue
 		var self_ref: ActorRef = entry.actor.actor
-		var target: ActorRef = host.acquire_target(self_ref, TargetPolicy.any())
+		var target: ActorRef = host.acquire_target(self_ref, _target_policy)
 		if target.is_none():
 			continue
 		_sequence += 1

@@ -58,6 +58,7 @@ func _ready() -> void:
 			_quit_button.text = "QUIT WITHOUT SAVING"
 	else:
 		_profile_ready = true
+		_game.clock().frame_advanced.connect(_arena_view.present_frame)
 		_game.attach_clock(self)
 		_refresh(_game.get_read_model(), true)
 
@@ -134,7 +135,7 @@ func _build_shell() -> void:
 	_arena_view = ArenaView.new()
 	_arena_view.name = "ArenaView"
 	_arena_view.position = get_viewport_rect().size * 0.5
-	_arena_view.scale = Vector2(0.72, 0.72)
+	_arena_view.scale = Vector2(0.79, 0.79)
 	add_child(_arena_view)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -204,7 +205,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if mode == "MENU" else BoxContainer.ALIGNMENT_BEGIN
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
-	_footer.add_child(_widgets._label("1×  ·  IDLE COMBAT", 12, Widgets._MUTED))
+	_footer.add_child(_widgets._label("IDLE COMBAT", 12, Widgets._MUTED))
 	_quit_button = _widgets._button("RETRY SAVE & QUIT" if _quit_retry_required else "QUIT", _attempt_checkpoint_and_quit)
 	_footer.add_child(_quit_button)
 	_update_dynamic_hud(model)
@@ -262,7 +263,7 @@ func _on_state_changed(model: Dictionary) -> void:
 
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 	if _arena_view != null:
-		_arena_view.render(snapshot)
+		_arena_view.render(snapshot, true)
 
 
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:

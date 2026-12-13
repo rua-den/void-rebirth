@@ -16,6 +16,7 @@ var _facing: float = 1.0
 var _body_anchor: Node2D
 var _head_anchor: Node2D
 var _weapon_anchor: Node2D
+var _mantle: Node2D
 var _ankle_anchors: Array[Node2D] = []
 var _links: Dictionary = {}
 var _base_angles: Dictionary = {}
@@ -31,10 +32,13 @@ var _presentation_paused: bool = false
 var _presentation_speed: int = 1
 
 
-func configure(p_actor_ref: ActorRef, p_class_id: StringName) -> void:
+func configure(p_actor_ref: ActorRef, p_class_id: StringName, use_atlas: bool = true) -> void:
 	actor_ref = p_actor_ref.duplicate_ref()
 	class_id = p_class_id
 	_build_rig()
+	if use_atlas and ResourceLoader.exists(Parts.ATLAS_PATH) and ResourceLoader.exists(Parts.ATLAS_LAYOUT):
+		var layout: Resource = load(Parts.ATLAS_LAYOUT)
+		_apply_armor_atlas(load(Parts.ATLAS_PATH) as Texture2D, layout.get_meta(&"regions", []))
 	_reset_pose()
 	_apply_facing()
 
@@ -48,9 +52,9 @@ func visual_height() -> float:
 	if _head_anchor == null or _ankle_anchors.size() < 2:
 		return body_height()
 	var top_y: float = to_local(_head_anchor.global_position).y - 14.0
-	var weapon_top_offset: float = -20.0 if class_id == &"mage" else -32.0
 	if _weapon_anchor != null:
-		top_y = minf(top_y, to_local(_weapon_anchor.global_position).y + weapon_top_offset)
+		var tip: Vector2 = Parts.WeaponGlyph.STAFF_TIP if class_id == &"mage" else Parts.WeaponGlyph.BLADE_TIP
+		top_y = minf(top_y, to_local(_weapon_anchor.to_global(tip)).y)
 	return (_feet_bottom_y() - top_y) * display_scale
 
 
@@ -176,7 +180,27 @@ func _apply_pose() -> void:
 	_links["thigh_front"].rotation = _base_angles["thigh_front"] + (-run_wave * 0.75 if running else 0.0) + (-0.5 * dash_wave if dashing else 0.0)
 	_links["calf_front"].rotation = _base_angles["calf_front"] + (maxf(0.0, run_wave) * 0.75 if running else 0.0) + (0.9 * dash_wave if dashing else 0.0)
 	_body_anchor.position.y = -41.0 + idle_wave * 0.7 + (dash_wave * 1.8 if dashing else 0.0)
+	_mantle.rotation = idle_wave * 0.04 + run_wave * 0.12 + (attack_wave * 0.17 if attack else 0.0)
 	queue_redraw()
+
+
+func _draw() -> void:
+	if current_pose not in [Pose.ATTACK, Pose.CAST] or _weapon_anchor == null:
+		return
+	var phase := clampf(_pose_elapsed / _pose_duration, 0.0, 1.0)
+	var opacity := smoothstep(0.0, 0.13, phase) * (1.0 - smoothstep(0.35, 0.8, phase))
+	if opacity <= 0.0:
+		return
+	if current_pose == Pose.ATTACK:
+		var sweep := Vector2(4, -29)
+		var angle := lerpf(-1.4, 0.65, phase)
+		draw_arc(sweep, 27, angle - 1.05, angle, 14, Color(0.91, 0.32, 0.10, opacity * 0.35), 4.5, true)
+		draw_arc(sweep, 27, angle - 0.88, angle, 14, Color(1.0, 0.76, 0.39, opacity), 1.4, true)
+	else:
+		var crystal := to_local(_weapon_anchor.to_global(Parts.WeaponGlyph.STAFF_TIP))
+		var radius := lerpf(4.0, 13.0, phase)
+		draw_circle(crystal, radius, Color(0.28, 0.52, 1.0, opacity * 0.19), true, -1.0, true)
+		draw_arc(crystal, radius, -1.5, 3.2, 16, Color(0.61, 0.91, 1.0, opacity), 1.0, true)
 
 
 func _build_rig() -> void:
@@ -195,6 +219,11 @@ func _build_rig() -> void:
 	_body_anchor.name = "BodyAnchor"
 	_body_anchor.position = Vector2(0.0, -41.0)
 	add_child(_body_anchor)
+	var mantle := Parts.MantleGlyph.new()
+	mantle.name = "Mantle"
+	mantle.class_id = class_id
+	_body_anchor.add_child(mantle)
+	_mantle = mantle
 	var torso := _create_link(_body_anchor, "Torso", Vector2.ZERO, 18.0, 8.0, PI * 0.5)
 	_links["torso"] = torso.link
 	_base_angles["torso"] = PI * 0.5
@@ -240,6 +269,21 @@ func _build_rig() -> void:
 		node.queue_redraw()
 
 
+func _apply_armor_atlas(texture: Texture2D, layout: Array) -> void:
+	if layout.size() != Parts.ATLAS_PARTS.size() * 2:
+		return
+	for child: Node in find_children("*", "Node2D", true, false):
+		if child is Parts.Glyph:
+			var slot: int = Parts.atlas_slot(child.name, class_id)
+			if slot < 0:
+				continue
+			var source: Rect2 = layout[slot]
+			child.atlas = texture
+			child.atlas_source = source
+			var local := (source.position - Parts.atlas_region(slot).position) / Parts.ATLAS_RASTER_SCALE - Parts.ATLAS_ORIGIN
+			child.atlas_destination = Rect2(local, source.size / Parts.ATLAS_RASTER_SCALE)
+
+
 func _build_leg(hip: Node2D, side: String, thigh_angle: float, calf_local_angle: float, thigh_len: float, calf_len: float, foot_direction: float) -> void:
 	var upper: Dictionary = _create_link(hip, side + "Thigh", Vector2.ZERO, thigh_len, 7.4, thigh_angle)
 	var knee: Node2D = upper.tip
@@ -251,6 +295,7 @@ func _build_leg(hip: Node2D, side: String, thigh_angle: float, calf_local_angle:
 	var foot := Parts.FootGlyph.new()
 	foot.name = side + "Foot"
 	foot.direction = foot_direction
+	foot.accent = Parts.BLUE if class_id == &"mage" else Parts.GOLD
 	ankle.add_child(foot)
 	foot.queue_redraw()
 	_links["thigh_" + side.to_lower()] = upper.link
@@ -297,6 +342,7 @@ func _create_link(parent: Node2D, link_name: String, origin: Vector2, length: fl
 	anchor.position = origin
 	parent.add_child(anchor)
 	var link := Parts.StickLink.new()
+	link.accent = Parts.BLUE if class_id == &"mage" else Parts.GOLD
 	link.name = link_name
 	link.length = length
 	link.thickness = thickness

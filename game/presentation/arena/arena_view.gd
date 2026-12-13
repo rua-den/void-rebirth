@@ -9,8 +9,15 @@ const EnemyArt = preload("res://game/presentation/enemies/enemy_art.gd")
 const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
 
-var arena: ArenaDefinition = ArenaDefinition.fixture()
+var arena: ArenaDefinition = ArenaDefinition.fixture():
+	set(value):
+		arena = value
+		_update_floor()
 var _snapshot: SimulationSnapshot = SimulationSnapshot.new()
+var _previous_snapshot: SimulationSnapshot
+var _draw_positions: Dictionary = {}
+var _previous_positions: Dictionary = {}
+var _pending_snapshot: bool = false
 var _floor_art := FloorArt.new()
 var _enemy_art := EnemyArt.new()
 var _boss_enraged: bool = false
@@ -20,16 +27,38 @@ var _presentation_paused: bool = false
 var _presentation_speed: int = 1
 
 
+func _init() -> void:
+	_floor_art.show_behind_parent = true
+	add_child(_floor_art)
+	_update_floor()
+
+
 func _ready() -> void:
 	_enemy_art.load_textures()
-	_floor_art.load_texture()
+
+
+func _update_floor() -> void:
+	_floor_art.set_bounds(Rect2(-arena.half_extents, arena.half_extents * 2.0))
 
 
 ## Stores the host's independent value snapshot and requests a redraw.
-func render(snapshot: SimulationSnapshot) -> void:
+func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
+	if interpolate and snapshot.running and _snapshot.running and snapshot.generation == _snapshot.generation and snapshot.tick == _snapshot.tick + 1:
+		_previous_snapshot = _snapshot
+	else:
+		_previous_snapshot = null
 	_snapshot = snapshot
+	_pending_snapshot = interpolate
+	if interpolate:
+		return
+	_draw_positions.clear()
+	_sync_player_rig()
+	queue_redraw()
+
+
+func _sync_player_rig() -> void:
 	var player_entry: CombatantSnapshot
-	for entry: CombatantSnapshot in snapshot.actors:
+	for entry: CombatantSnapshot in _snapshot.actors:
 		if entry.team == Combatant.Team.PLAYER:
 			player_entry = entry
 			break
@@ -44,9 +73,36 @@ func render(snapshot: SimulationSnapshot) -> void:
 			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
 			add_child(_player_rig)
-		_player_rig.observe_snapshot(player_entry.actor, snapshot.generation, snapshot.tick)
+		_player_rig.observe_snapshot(player_entry.actor, _snapshot.generation, _snapshot.tick)
 		_player_snapshot = player_entry
+
+
+## Blend completed positions inside the frame. Spawn and lifecycle boundaries snap immediately.
+func present_frame(interpolation: float) -> void:
+	if _pending_snapshot:
+		_pending_snapshot = false
+		_draw_positions.clear()
+		_sync_player_rig()
+		_previous_positions.clear()
+		if _previous_snapshot != null:
+			for entry: CombatantSnapshot in _previous_snapshot.actors:
+				_previous_positions[entry.actor.actor.actor_id] = entry.actor.position
+		queue_redraw()
+	if _previous_snapshot == null:
+		return
+	var weight := clampf(interpolation, 0.0, 1.0)
+	for entry: CombatantSnapshot in _snapshot.actors:
+		var id := entry.actor.actor.actor_id
+		var current := entry.actor.position
+		var previous: Vector2 = _previous_positions.get(id, current)
+		_draw_positions[id] = previous.lerp(current, weight)
+	if _player_rig != null and _player_snapshot != null:
+		_player_rig.position = _presented_position(_player_snapshot)
 	queue_redraw()
+
+
+func _presented_position(entry: CombatantSnapshot) -> Vector2:
+	return _draw_positions.get(entry.actor.actor.actor_id, entry.actor.position)
 
 
 func drawn_actor_count() -> int:
@@ -82,22 +138,24 @@ func _clear_player_rig() -> void:
 
 
 func _draw() -> void:
-	var rect := Rect2(-arena.half_extents, arena.half_extents * 2.0)
-	_floor_art.draw(self, rect)
 	for entry: CombatantSnapshot in _snapshot.actors:
 		if entry.team != Combatant.Team.PLAYER:
 			_draw_actor(entry)
 	if _player_snapshot != null and _player_rig != null:
-		_draw_health_bar(_player_snapshot, _player_rig.visual_height(), 36.0)
+		var at := _presented_position(_player_snapshot)
+		draw_set_transform(at, 0.0, Vector2(1.0, 0.27))
+		draw_circle(Vector2.ZERO, 19.0, Color(0.02, 0.02, 0.045, 0.56), true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
+		_draw_health_bar(_player_snapshot, maxf(70.0 * _PLAYER_RIG_SCALE, _player_rig.visual_height()), 36.0)
 
 
 func _draw_actor(entry: CombatantSnapshot) -> void:
-	var height: float = _enemy_art.draw(self, entry, _boss_enraged)
+	var height: float = _enemy_art.draw(self, entry, _presented_position(entry), _boss_enraged)
 	_draw_health_bar(entry, height)
 
 
 func _draw_health_bar(entry: CombatantSnapshot, visual_height: float, min_width: float = 24.0) -> void:
-	var pos: Vector2 = entry.actor.position
+	var pos := _presented_position(entry)
 	var bar_w: float = maxf(min_width, entry.radius * 1.7)
 	var bar_pos := Vector2(pos.x - bar_w * 0.5, pos.y - visual_height - _BAR_GAP)
 	var fraction: float = 0.0 if entry.actor.max_hp <= 0 else clampf(float(entry.actor.hp) / float(entry.actor.max_hp), 0.0, 1.0)

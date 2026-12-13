@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="24" height="24" viewBox="0 0 24 24">
-<polygon points="12,2 15,9 21,5 19,12 23,13 19,18 21,23 3,23 5,18 1,13 5,12 3,5 9,9" fill="#b3413b" stroke="#6e2622" stroke-width="1.5" stroke-linejoin="round"/>
-<circle cx="9" cy="16" r="1.8" fill="#f2efe8"/><circle cx="15" cy="16" r="1.8" fill="#f2efe8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<ellipse cx="12" cy="21.8" rx="10" ry="1.7" fill="#0a0c14"/>
+<path d="M1 19 5 13 2 9 7 10 12 4 17 10 23 8 20 14 23 20 17 18 13 21 8 19 3 22Z" fill="#413052" stroke="#0a0c14" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="m6 14 7-6 5 5-4 5-6-1Z" fill="#9673ac"/>
+<path d="m8 13 5 1 5-2-2 4-5 1Z" fill="#191222"/>
+<path d="m10 14 3 1 3-2-1 2-3 1Z" fill="#efa4ff"/>
 </svg>

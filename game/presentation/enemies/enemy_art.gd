@@ -17,8 +17,7 @@ func load_textures() -> void:
 			_textures[id] = load(path) as Texture2D
 
 
-func draw(canvas: CanvasItem, entry: CombatantSnapshot, boss_enraged: bool) -> float:
-	var pos: Vector2 = entry.actor.position
+func draw(canvas: CanvasItem, entry: CombatantSnapshot, pos: Vector2, boss_enraged: bool) -> float:
 	var id: StringName = entry.actor.definition_id
 	var texture: Texture2D = _textures.get(id)
 	var size: Vector2

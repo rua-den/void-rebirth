@@ -1,7 +1,7 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
-## Class controls and legacy portrait rendering, independent of application facade.
+## Class controls with portraits rendered from the live rig's geometry.
 static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets, select_character: Callable) -> void:
 	for class_id: String in ["warrior", "mage"]:
 		var row: HBoxContainer = HBoxContainer.new()
@@ -29,6 +29,6 @@ static func make_portrait(class_id: String, extent: float = 68.0) -> TextureRect
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var character: String = "warrior" if class_id == "warrior" else "mage"
-	var art_path: String = "res://assets/characters/%s/%s_idle_00.svg" % [character, character]
+	var art_path := "res://assets/characters/rig/%s.png" % character
 	portrait.texture = load(art_path) as Texture2D if ResourceLoader.exists(art_path) else null
 	return portrait
