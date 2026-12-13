@@ -1,5 +1,5 @@
 extends GutTest
-## F02-AC03/AC04: final-stat entry point with D08 fixture data (fixture-v1-delegated, not balance).
+## F02-AC03/AC04: final-stat entry point with D08 fixture data (versioned temporary fixture).
 
 const NO_CONTRIBUTIONS: Array[StatContribution] = []
 
@@ -16,7 +16,7 @@ func _item(id: StringName, flat: StatBlock, pct: StatBlock) -> StatContribution:
 
 
 func test_fixture_tables_are_labelled_and_valid() -> void:
-	assert_eq(FixtureStatTables.FIXTURE_LABEL, &"fixture-v1-delegated-2026-12-13")
+	assert_eq(FixtureStatTables.FIXTURE_LABEL, &"fixture-v2-d08-candidate-2026-12-13")
 	assert_eq(FixtureStatTables.profile_ids().size(), 6)
 	for id: StringName in FixtureStatTables.profile_ids():
 		var profile: ClassStatProfile = FixtureStatTables.profile(id)

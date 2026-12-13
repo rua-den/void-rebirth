@@ -1,9 +1,9 @@
 class_name FixtureStatTables
 extends RefCounted
-## D08 fixture data, label fixture-v1-delegated-2026-12-13. TEMPORARY BALANCE, not production
+## D08 fixture data, label fixture-v2-d08-candidate-2026-12-13. TEMPORARY BALANCE, not production
 ## tuning. Numbers live here as data; the calculator and health rules never embed them.
 
-const FIXTURE_LABEL: StringName = &"fixture-v1-delegated-2026-12-13"
+const FIXTURE_LABEL: StringName = &"fixture-v2-d08-candidate-2026-12-13"
 
 ## Enemy wave scaling in percent points per wave above 1 (D08 "Wave scaling").
 const ENEMY_HP_PCT_PER_WAVE: int = 4
@@ -23,7 +23,7 @@ const _ROWS: Dictionary = {
 	&"grunt": [40, 8, 0, 0, 0, 0],
 	&"swarmer": [20, 5, 0, 0, 0, 0],
 	&"brute": [140, 20, 2, 0, 0, 0],
-	&"hollow_warden": [3000, 38, 4, 0, 0, 0],
+	&"hollow_warden": [2100, 38, 4, 0, 0, 0],
 }
 
 

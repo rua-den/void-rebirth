@@ -431,7 +431,7 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 		return
 	if director.run.phase != ConquestRun.Phase.WAVE:
 		return
-	director.regenerate_player_if_due(4 if selected_class_id == &"warrior" else 3)
+	director.regenerate_player_if_due(FixtureCombatTables.player_regen_per_60_ticks(selected_class_id))
 	var level_changed: bool = false
 	for event: SimEvent in result.events:
 		if event.attempt_id != session.attempt_id() or event.actor.generation != result.generation or event.type != SimEvent.ACTOR_DIED or event.actor.equals(_player):

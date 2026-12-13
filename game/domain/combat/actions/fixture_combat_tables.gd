@@ -1,6 +1,6 @@
 class_name FixtureCombatTables
 extends RefCounted
-## D08 body/attack fixture rows (label fixture-v1-delegated-2026-12-13). TEMPORARY BALANCE.
+## D08 body, attack and regeneration fixture rows (label fixture-v2-d08-candidate-2026-12-13). TEMPORARY BALANCE.
 ## Rows: id -> [move speed units/s, radius, attack range, attack_interval_ticks].
 ## Enemy enraged values and controller radii (patrol, leash, tolerance) belong to F04/F05/F06.
 
@@ -14,6 +14,7 @@ const _ROWS: Dictionary = {
 }
 
 const _ENRAGED_ROWS: Dictionary = {&"hollow_warden": [70.0, 50]}
+const _PLAYER_REGEN_PER_60_TICKS: Dictionary = {&"warrior": 4, &"mage": 52}
 
 
 static func has_row(profile_id: StringName) -> bool:
@@ -34,6 +35,10 @@ static func attack_range(profile_id: StringName) -> float:
 
 static func attack_interval_ticks(profile_id: StringName) -> int:
 	return (_ROWS[profile_id] as Array)[3]
+
+
+static func player_regen_per_60_ticks(class_id: StringName) -> int:
+	return _PLAYER_REGEN_PER_60_TICKS[class_id]
 
 
 static func enraged_move_speed(profile_id: StringName) -> float:
