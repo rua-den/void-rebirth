@@ -1,6 +1,6 @@
 # Void Rebirth Wiki
 
-Void Rebirth is an idle-combat RPG. Pick a Warrior who pursues targets or a Mage who casts from the center. Watch them fight automatically, then use loot and equipment to prepare for harder waves.
+Void Rebirth is a 2D Stickerman idle-combat RPG. Pick a Warrior who pursues targets or a Mage who casts from the center. Watch them fight automatically, then use loot and equipment to prepare for harder waves. The flat arena and simple silhouettes keep the two classes and enemy types readable.
 
 ![Mage holding the arena center with regular enemies approaching from several directions](media/46b33bf/arena-enemies.png)
 

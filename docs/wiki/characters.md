@@ -16,7 +16,7 @@ Warrior and Mage fight automatically. Each class belongs to a separate character
 
 ![Warrior leaving the center to engage Grunts in the wave-2 arena](media/46b33bf/warrior.png)
 
-The Warrior leaves the center to chase enemies and attacks at close range. When no target is in reach, the Warrior can roam inside the patrol boundary. The melee range and shorter attack interval let the Warrior move between nearby targets quickly.
+The Warrior is a wide-stance stick figure with a gold sword. The Warrior leaves the center to chase enemies and attacks at close range. When no target is in reach, the Warrior can roam inside the patrol boundary. The melee range and shorter attack interval let the Warrior move between nearby targets quickly.
 
 - Behavior spec and implementation evidence. [F05 Warrior idle controller](../features/F05-warrior-idle.md)
 - Visual source. [Warrior art set](../../assets/characters/warrior/ASSET.md)
@@ -25,7 +25,7 @@ The Warrior leaves the center to chase enemies and attacks at close range. When 
 
 ![Mage holding the center as Grunts approach from the left and right](media/46b33bf/mage.png)
 
-The Mage holds the arena center and casts at targets from farther away. The Mage moves when recovering the center position. Each attack hits harder and is spaced farther apart than the Warrior's attacks.
+The Mage is a narrower stick figure with a pointed hood and a blue staff orb. The Mage holds the arena center and casts at targets from farther away. The Mage moves when recovering the center position. Each attack hits harder and is spaced farther apart than the Warrior's attacks.
 
 - Behavior spec and implementation evidence. [F06 Mage idle controller](../features/F06-mage-idle.md)
 - Visual source. [Mage art set](../../assets/characters/mage/ASSET.md)
