@@ -52,6 +52,12 @@
         "tests/integration/F06/test_mage_combat_behavior.gd",
         "tests/scenarios/F06/test_warrior_vs_mage_distinction.gd"
       ]
+    },
+    {
+      "id": "DEMO1",
+      "scripts": [
+        "tests/scenarios/DEMO1/test_first_combat_run.gd"
+      ]
     }
   ]
 }
