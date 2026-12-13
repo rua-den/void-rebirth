@@ -1,0 +1,33 @@
+# Playable characters
+
+[Wiki home](README.md) · [Enemies](enemies.md) · [Development log](development-log.md)
+
+Warrior and Mage fight automatically. Each class belongs to a separate character with its own progress and items. The numbers below describe the current design fixture at level 1 before equipment.
+
+| Level 1 fixture | Warrior | Mage |
+|---|---:|---:|
+| Max HP | 220 | 180 |
+| Attack | 18 | 34 |
+| Defense | 2 | 1 |
+| Attack range | 40 | 300 |
+| Attack interval | 40 ticks | 75 ticks |
+
+## Warrior
+
+![Warrior leaving the center to engage Grunts in the wave-2 arena](media/46b33bf/warrior.png)
+
+The Warrior leaves the center to chase enemies and attacks at close range. When no target is in reach, the Warrior can roam inside the patrol boundary. The melee range and shorter attack interval let the Warrior move between nearby targets quickly.
+
+- Behavior spec and implementation evidence. [F05 Warrior idle controller](../features/F05-warrior-idle.md)
+- Visual source. [Warrior art set](../../assets/characters/warrior/ASSET.md)
+
+## Mage
+
+![Mage holding the center as Grunts approach from the left and right](media/46b33bf/mage.png)
+
+The Mage holds the arena center and casts at targets from farther away. The Mage moves when recovering the center position. Each attack hits harder and is spaced farther apart than the Warrior's attacks.
+
+- Behavior spec and implementation evidence. [F06 Mage idle controller](../features/F06-mage-idle.md)
+- Visual source. [Mage art set](../../assets/characters/mage/ASSET.md)
+
+Balance values can change during playtesting. [Current balance fixture](../decisions/DELEGATED-2026-12-13.md#player-classes-level-1-base-growth-per-level-above-1)

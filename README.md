@@ -6,6 +6,8 @@ Repository documents are English. Owner conversation may be Vietnamese. Start wi
 
 ## Quick start
 
+See the [game wiki](docs/wiki/README.md) for character designs, enemies, gameplay screenshots, and the development log.
+
 Prerequisites: Git, Python 3.12, and Windows x64 or Linux x86_64. From this checkout:
 
 ```text

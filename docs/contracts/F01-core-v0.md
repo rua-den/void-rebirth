@@ -91,4 +91,3 @@ Owner of all surfaces: F01 contract custodian (Orchestrator-assigned). Version `
 | `ActorDefinition` Resource, `DefinitionCatalog` (`game/content/definitions/`) — atomic `try_replace`, deep copies, `create_snapshot` | `tests/integration/F01/` | F02/F04–F06 |
 
 Deferred (no invented behavior): damage/heal/stats, Move/Attack/Cast payloads and execution, host/clock, waves, rewards, inventory, save DTOs. [Delegated decision D11-e](../decisions/DELEGATED-2026-12-13.md) retypes HP fields to `int` under the F02 assignment; that is a reviewed `core-v2` change with F01 retest.
-
