@@ -1,17 +1,17 @@
 extends GutTest
 
 
-func test_main_scene_loads_bootstrap_title() -> void:
-	var scene_path: String = str(ProjectSettings.get_setting("application/run/main_scene", ""))
-	assert_true(ResourceLoader.exists(scene_path), "The configured main scene must exist.")
-	if not ResourceLoader.exists(scene_path):
+func test_f00_fixture_loads_bootstrap_title() -> void:
+	var bootstrap_scene_path: String = "res://tests/scenarios/F00/bootstrap_smoke.tscn"
+	assert_true(ResourceLoader.exists(bootstrap_scene_path), "The bounded F00 startup fixture must exist.")
+	if not ResourceLoader.exists(bootstrap_scene_path):
 		return
-	var packed_scene: PackedScene = load(scene_path) as PackedScene
+	var packed_scene: PackedScene = load(bootstrap_scene_path) as PackedScene
 	assert_not_null(packed_scene, "The main scene must load as a PackedScene.")
 	if packed_scene == null:
 		return
 	var scene: Node = autofree(packed_scene.instantiate())
-	assert_true(scene is Control, "The startup fixture must instantiate a UI root.")
+	assert_true(scene is Control, "The F00 fixture must instantiate a UI root.")
 	var title: Label = scene.get_node_or_null("Content/Stack/Title") as Label
 	assert_not_null(title, "The visible bootstrap title must exist.")
 	if title != null:

@@ -63,6 +63,25 @@
       ]
     },
     {
+      "id": "F13",
+      "scripts": [
+        "tests/unit/F13/test_profile_save_codec.gd",
+        "tests/integration/F13/test_profile_save_store.gd"
+      ]
+    },
+    {
+      "id": "F14",
+      "scripts": [
+        "tests/unit/F14/test_launch_configuration.gd"
+      ]
+    },
+    {
+      "id": "F15",
+      "scripts": [
+        "tests/integration/F15/test_mvp_game_facade.gd"
+      ]
+    },
+    {
       "id": "DEMO1",
       "scripts": [
         "tests/scenarios/DEMO1/test_first_combat_run.gd"
@@ -91,8 +110,25 @@
       "scripts": [
         "tests/unit/F07/test_wave_schedule.gd",
         "tests/unit/F07/test_conquest_run.gd",
-        "tests/integration/F07/test_conquest_director.gd",
+        "tests/integration/F07/test_conquest_director.gd"
+      ]
+    },
+    {
+      "id": "F07_CANONICAL",
+      "scripts": [
         "tests/scenarios/F07/test_canonical_conquest.gd"
+      ]
+    },
+    {
+      "id": "F08",
+      "scripts": [
+        "tests/unit/F08/test_world_selection.gd"
+      ]
+    },
+    {
+      "id": "F09",
+      "scripts": [
+        "tests/unit/F09/test_farm_entry_policy.gd"
       ]
     }
   ]

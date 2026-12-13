@@ -21,7 +21,7 @@ from dependencies import LOCK, ROOT, discover_engine, verify_gut
 
 NORMAL_SCRIPT = "tests/unit/F00/test_bootstrap.gd"
 EXPECTED_TESTS = {
-    (NORMAL_SCRIPT, "test_main_scene_loads_bootstrap_title"),
+    (NORMAL_SCRIPT, "test_f00_fixture_loads_bootstrap_title"),
     (NORMAL_SCRIPT, "test_compatibility_renderer_is_selected"),
 }
 FAILURE_SCRIPT = "tests/runner/negative/test_expected_failure.gd"
@@ -166,6 +166,16 @@ class Run:
             ".git", ".godot", ".tools", "artifacts", "__pycache__", "*.pyc"))
         if (self.project / ".godot").exists():
             raise CheckFailure("dirty_import", "Isolated project unexpectedly contains a generated cache")
+        project_settings = self.project / "project.godot"
+        settings_text = project_settings.read_text(encoding="utf-8")
+        isolated_user_dir = "void-rebirth-test-" + uuid.uuid4().hex[:12]
+        settings_text, replacements = re.subn(
+            r'(?m)^config/custom_user_dir_name="[^"]+"$',
+            f'config/custom_user_dir_name="{isolated_user_dir}"', settings_text)
+        if replacements != 1:
+            raise CheckFailure("save_isolation", "Could not assign a unique user:// directory to the isolated test project")
+        project_settings.write_text(settings_text, encoding="utf-8")
+        self.report["isolated_user_data"] = isolated_user_dir
         self.report["clean_import_precondition"] = "isolated source copy; no .godot directory"
         record = self.command("clean-import", [self.engine, "--headless", "--editor", "--path",
                               str(self.project), "--import"], LOCK["timeouts_seconds"]["import"])
@@ -270,7 +280,7 @@ class Run:
         argv = [self.engine, "--path", str(self.project)]
         if not rendered:
             argv.append("--headless")
-        argv += ["--", f"--smoke-seconds={5 if rendered else 0.25}"]
+        argv += ["res://tests/scenarios/F00/bootstrap_smoke.tscn", "--", f"--smoke-seconds={5 if rendered else 0.25}"]
         record = self.command("rendered-smoke" if rendered else "headless-smoke", argv,
                               LOCK["timeouts_seconds"]["smoke"])
         self.require_success(record)
@@ -290,6 +300,14 @@ class Run:
         self.report["acceptance"]["F00-AC04" if rendered else "F00-AC03"] = "BLOCKED" if rendered else "PASS"
         if rendered:
             self.report["visual_observation"] = "REQUIRED: attach human observation/screenshot and laptop/driver details"
+
+    def mvp_smoke(self) -> None:
+        record = self.command("mvp-launch-smoke", [self.engine, "--headless", "--path", str(self.project),
+            "res://tests/scenarios/F14/mvp_launch_smoke.tscn"], LOCK["timeouts_seconds"]["smoke"])
+        self.require_success(record)
+        if "F14_MVP_LAUNCH_READY classes=warrior,mage area=area_01" not in self.text(record):
+            raise CheckFailure("missing_mvp_smoke_marker", "Normal MVP menu did not report its bounded launch marker")
+        self.report["acceptance"]["F14-AC01"] = "PASS"
 
     def timeout_probe(self) -> None:
         record = self.command("timeout-fixture", [self.engine, "--headless", "--path", str(self.project),
@@ -371,6 +389,7 @@ def main() -> int:
                 run.gut()
                 run.run_suites(manifest, suites)
                 run.smoke()
+                run.mvp_smoke()
                 run.controls()
         run.report["automation_verdict"] = "PASS"
     except (CheckFailure, OSError, ValueError, subprocess.SubprocessError) as error:

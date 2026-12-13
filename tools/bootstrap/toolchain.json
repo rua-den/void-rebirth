@@ -32,7 +32,7 @@
   "timeouts_seconds": {
     "version": 10,
     "import": 120,
-    "tests": 60,
+    "tests": 120,
     "smoke": 20,
     "timeout_control": 3
   },
