@@ -189,10 +189,12 @@ func _set_profile_mode(value: bool) -> void:
                 pivot.x = float(part["rect"][2]) - pivot.x
             sprite.position = -pivot
 
-func get_visual_bounds(feet_only: bool = false) -> Rect2:
+func get_visual_bounds(feet_only: bool = false, part_id: String = "") -> Rect2:
     var low := Vector2(INF, INF)
     var high := Vector2(-INF, -INF)
     for id: String in _sprites:
+        if not part_id.is_empty() and id != part_id:
+            continue
         if feet_only and not id.begins_with("foot_"):
             continue
         var sprite: Sprite2D = _sprites[id]
@@ -206,12 +208,42 @@ func get_visual_bounds(feet_only: bool = false) -> Rect2:
             high = Vector2(maxf(high.x, point.x), maxf(high.y, point.y))
     return Rect2(low, high - low)
 
+func get_run_preview_time() -> float:
+    if player == null or player.assigned_animation != &"run":
+        return 0.0
+    var cycle := float(_clips["run"]["contact"]["cycle_seconds"])
+    var t := fposmod(player.current_animation_position, cycle)
+    # Animation resources may store their length at float precision.
+    if cycle - t < 0.00001:
+        return 0.0
+    if absf(t - cycle * 0.5) < 0.00001:
+        return cycle * 0.5
+    return t
+
+func get_run_preview_speed() -> float:
+    return float(_clips["run"]["contact"]["preview_speed"])
+
+func get_run_cycle_seconds() -> float:
+    return float(_clips["run"]["contact"]["cycle_seconds"])
+
+func get_run_contact_side() -> String:
+    if player == null or player.assigned_animation != &"run":
+        return ""
+    var half := get_run_cycle_seconds() * 0.5
+    var t := get_run_preview_time()
+    if fposmod(t, half) > float(_clips["run"]["contact"]["stance_seconds"]) + 0.000001:
+        return ""
+    return "r" if t < half else "l"
+
 func sync_ground() -> void:
-    # Grounded preview treadmill, including the entire fallen silhouette.
-    # Correct only the presentation skeleton translation, never a keyed bone.
+    # Non-run clips retain their V0.2 grounding. Run has authored support
+    # and flight intervals; do not pull airborne poses down to the floor.
     _skeleton.position = Vector2.ZERO
     var bounds := get_visual_bounds()
-    _skeleton.position.y = -bounds.end.y
+    if player != null and player.assigned_animation == &"run" and get_run_contact_side().is_empty():
+        _skeleton.position.y = minf(0.0, -bounds.end.y)
+    else:
+        _skeleton.position.y = -bounds.end.y
 
 func get_slot_position(id: String) -> Vector2:
     var marker: Marker2D = _markers[id]

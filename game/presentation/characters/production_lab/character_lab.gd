@@ -11,6 +11,7 @@ var _ui: Control
 var _state: Label
 var _pause: CheckButton
 var _pose: StringName = &"idle"
+var _facing_left := false
 var _requested_zoom := 1.9
 const SAFE_CLOSEUP_ZOOM := 1.75
 var _zoom_status: Label
@@ -32,7 +33,7 @@ func _ready() -> void:
     _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(_ui)
     _label("VOID REBIRTH  /  CHARACTER LAB", Vector2(82, 35), 38, INK)
-    _label("MAIN STICKMAN CORE  /  V0.2 DIRECTIONAL RIG EXPERIMENT", Vector2(84, 91), 19, MUTED)
+    _label("MAIN STICKMAN CORE  /  V0.3 RUN-ONLY TRIAL", Vector2(84, 91), 19, MUTED)
     _label("LIVE SKELETAL PREVIEW", Vector2(103, 175), 23, INK)
     _label("14 art parts  |  15 bones  |  8 attachment markers", Vector2(103, 208), 17, MUTED)
     _label("ANIMATION STATES", Vector2(1260, 170), 25, INK)
@@ -104,6 +105,7 @@ func _set_pose(pose: StringName) -> void:
     _small.play_pose(pose)
     _state.text = "STATE: " + String(pose).to_upper()
     _fit_closeup()
+    queue_redraw()
 
 func _replay() -> void:
     _set_pose(_pose)
@@ -116,8 +118,10 @@ func _set_paused(value: bool) -> void:
             rig.player.play()
 
 func _set_facing(value: bool) -> void:
+    _facing_left = value
     _hero.set_facing_left(value)
     _small.set_facing_left(value)
+    queue_redraw()
 
 func _set_speed(value: float) -> void:
     _hero.player.speed_scale = value
@@ -136,6 +140,24 @@ func _fit_closeup() -> void:
     var scale_limit := minf(_requested_zoom, SAFE_CLOSEUP_ZOOM)
     _hero.scale = Vector2.ONE * scale_limit
     _zoom_status.text = "Requested %.2fx | fitted %.2fx" % [_requested_zoom, scale_limit]
+
+func _process(_delta: float) -> void:
+    if _pose == &"run":
+        queue_redraw()
+
+func _draw_run_belt(rig: CoreRig, left: float, right: float) -> void:
+    # Local in-place motion is judged against a virtual moving floor.
+    # Four repeating marks per cycle keep the belt continuous at wrap.
+    var spacing := rig.get_run_preview_speed() * rig.get_run_cycle_seconds() * rig.scale.x / 4.0
+    var direction := -1.0 if _facing_left else 1.0
+    var offset := fposmod(-direction * rig.get_run_preview_speed() * rig.get_run_preview_time() * rig.scale.x, spacing)
+    var x := rig.position.x - floorf((rig.position.x - left) / spacing) * spacing + offset - spacing
+    while x < right:
+        var a := maxf(left, x)
+        var b := minf(right, x + spacing * 0.22)
+        if a < b:
+            draw_line(Vector2(a, rig.position.y + 5.0), Vector2(b, rig.position.y + 5.0), Color("b18be3"), 2.0)
+        x += spacing
 
 func _input(event: InputEvent) -> void:
     # Reserve both edges of Space before GUI focus can turn it into ui_accept.
@@ -166,3 +188,7 @@ func _draw() -> void:
         draw_line(Vector2(100, y), Vector2(1160, y), Color("302a3b"))
     draw_line(Vector2(100, 850), Vector2(1160, 850), Color("8e68bc"), 2.0)
     draw_line(Vector2(1260, 958), Vector2(1810, 958), Color("8e68bc"), 2.0)
+
+    if _pose == &"run" and is_instance_valid(_hero) and is_instance_valid(_small):
+        _draw_run_belt(_hero, 100.0, 1160.0)
+        _draw_run_belt(_small, 1260.0, 1810.0)

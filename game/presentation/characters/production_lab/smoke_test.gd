@@ -18,6 +18,8 @@ func _run() -> void:
     await process_frame
     _expect(rig.get_joint_count() == 15 and rig.get_attachment_count() == 8, "Rig hierarchy")
     var sampled := 0
+    var max_flight := 0.0
+    var max_contact_slip := 0.0
     for pose: StringName in CoreRig.POSES:
         _expect(rig.player.has_animation(pose), "Missing animation " + String(pose))
         if not rig.player.has_animation(pose):
@@ -37,11 +39,36 @@ func _run() -> void:
                 var t := minf(float(n) / 60.0, clip.length)
                 rig.sample_pose(t)
                 var bounds := rig.get_visual_bounds()
-                _expect(absf(bounds.end.y) <= 0.15, "Ground projection %s %.3f" % [pose, t])
                 _expect(rig.get_slot_position("vfx_feet").length() <= 0.01, "Ground marker moved")
-                if pose == &"run":
-                    _expect(absf(rig.get_visual_bounds(true).end.y) <= 0.15, "Run has no foot contact %.3f" % t)
+                if pose != &"run":
+                    _expect(absf(bounds.end.y) <= 0.15, "Ground projection %s %.3f" % [pose, t])
+                else:
+                    # Test against the authored contract, not only the rig's
+                    # own support decision. Mirror changes X, not foot ID.
+                    var run_t := fposmod(t, 0.72)
+                    if 0.72 - run_t < 0.00001:
+                        run_t = 0.0
+                    if absf(run_t - 0.36) < 0.00001:
+                        run_t = 0.36
+                    var phase := fposmod(run_t, 0.36)
+                    var side := "r" if run_t < 0.36 else "l"
+                    _expect(bounds.end.y <= 0.15, "Run penetrates floor %.3f" % t)
+                    if phase <= 0.220001:
+                        _expect(rig.get_run_contact_side() == side, "Wrong support foot %.3f" % t)
+                        _expect(absf(rig.get_visual_bounds(false, "foot_" + side).end.y) <= 0.15, "Declared foot not grounded %.3f" % t)
+                        var signed_x := rig.get_bone_position("foot_" + side).x * (-1.0 if mirror else 1.0)
+                        var expected_x := (53.5 if side == "r" else 23.5) - 350.0 * phase
+                        var slip := absf(signed_x - expected_x)
+                        max_contact_slip = maxf(max_contact_slip, slip)
+                        _expect(slip <= 0.3, "Run virtual belt ankle drift %.3f: %.3f" % [t, slip])
+                    else:
+                        _expect(rig.get_run_contact_side().is_empty(), "Flight incorrectly grounded %.3f" % t)
+                        max_flight = maxf(max_flight, -bounds.end.y)
+                        if phase > 0.255 and phase < 0.32:
+                            _expect(bounds.end.y < -2.0, "Missing visible flight %.3f" % t)
                 sampled += 1
+    _expect(max_flight >= 7.0 and max_flight <= 14.0, "Run flight envelope")
+    print("RUN belt ankle drift %.4f logical px; flight peak %.4f" % [max_contact_slip, max_flight])
     rig.set_facing_left(false)
     rig.play_pose(&"attack")
     rig.sample_pose(0.22)
@@ -56,7 +83,7 @@ func _run() -> void:
     rig.play_pose(&"run")
     rig.sample_pose(0.0)
     _expect(rig.get_bone_position("foot_r").x - rig.get_bone_position("foot_l").x > 45.0, "Run contact A")
-    rig.sample_pose(0.32)
+    rig.sample_pose(0.36)
     _expect(rig.get_bone_position("foot_l").x - rig.get_bone_position("foot_r").x > 25.0, "Run contact B")
     rig.play_pose(&"death")
     rig.player.advance(1.5)

@@ -41,3 +41,7 @@ The imported art-branch specification proposes 90–105 px neutral height at 192
 - Reproducible structural and offline geometry check (requires Pillow): `python .claude/skills/void-production-art/scripts/validate_layout.py assets/characters/production_core/core_layout.json assets/characters/production_core/core_atlas.webp`.
 - Run the expanded smoke script in the pinned Godot. It tests actual imported sprites, ground contact, hand direction, stride exchange, marker mirroring, focused/unfocused input, playback, and stage fit. Record all failures. Capture continuous motion at 98px and close-up and compare to the unchanged owner original before visual sign-off.
 - The independent V0.1 report is historical; it does not verify this candidate. See [candidate record](../../../../docs/visual/reviews/character-lab-v02/CANDIDATE.md).
+
+## V0.3 Run-only trial
+
+Only Run motion is replaced. The `contact` metadata defines a 0.72 s cycle, alternating support and short flight, with moving floor markers as a preview reference. Other animation data and original artwork are unchanged. The 350 logical px/s belt is not gameplay speed. Use key 2, normal/0.25x speed and both facing directions. See [run candidate](../../../../docs/visual/reviews/run-loop-v03/CANDIDATE.md). No visual approval until rendered evidence and owner review.
