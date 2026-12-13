@@ -9,8 +9,8 @@ const CORRUPT_NAME := "profile.corrupt.json"
 const UNSUPPORTED_NAME := "profile.unsupported.json"
 
 var save_directory: String = "user://saves/"
-## Optional validated catalog projection: template_id -> slot. Empty means F15 will
-## resolve references while restoring through Equipment.restore and report its notices.
+## Validated catalog projection: template_id -> slot. Set from ItemCatalog before load/save;
+## missing templates reject inventory candidates and invalid equipment is dropped with a notice.
 var template_slots: Dictionary = {}
 ## Optional deterministic fault hook for F13 storage-boundary tests. Signature: (phase: String) -> bool.
 ## A true return simulates interruption at that durable protocol boundary.
@@ -28,6 +28,7 @@ func load_snapshot() -> SaveLoadResult:
 	if not FileAccess.file_exists(primary) and not FileAccess.file_exists(backup):
 		result.status = SaveLoadResult.STATUS_NEW_PROFILE
 		result.snapshot = SaveSnapshot.create(ProfileSaveCodec.new_profile())
+		result.notices.append("No save file found; started a new profile.")
 		return result
 	for path: String in [primary, backup]:
 		if not FileAccess.file_exists(path):
@@ -44,18 +45,21 @@ func load_snapshot() -> SaveLoadResult:
 			result.status = SaveLoadResult.STATUS_LOADED if path == primary else SaveLoadResult.STATUS_RECOVERED_BACKUP
 			result.snapshot = SaveSnapshot.create(decoded["data"])
 			result.source_path = path
-			result.notices = decoded.get("notices", [])
+			if path == backup:
+				result.notices.append("Primary save was unavailable; recovered the backup.")
+			result.notices.append_array(decoded.get("notices", []))
 			return result
 		var version_parser := JSON.new()
 		var version_error := version_parser.parse(text)
 		var version: Variant = version_parser.data if version_error == OK else null
 		var future := version is Dictionary and ProfileSaveCodec._is_integer(version.get("save_version", 0)) and int(version["save_version"]) > ProfileSaveCodec.SAVE_VERSION
-		var quarantine_path := save_directory + (UNSUPPORTED_NAME if future else CORRUPT_NAME)
-		if FileAccess.file_exists(quarantine_path):
+		var quarantine_path := _next_unsupported_path() if future else save_directory + CORRUPT_NAME
+		if not future and FileAccess.file_exists(quarantine_path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(quarantine_path))
 		if not DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(quarantine_path)) == OK:
 			result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", path, "Invalid candidate could not be quarantined.")
 		result.diagnostics.merge(diagnostics)
+		result.notices.append("Invalid save candidate quarantined: %s" % quarantine_path)
 	result.status = SaveLoadResult.STATUS_FAILED
 	return result
 
@@ -125,6 +129,17 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 
 func _interrupt(phase: String) -> bool:
 	return fault_hook.is_valid() and bool(fault_hook.call(phase))
+
+
+func _next_unsupported_path() -> String:
+	var base := save_directory + UNSUPPORTED_NAME
+	if not FileAccess.file_exists(base):
+		return base
+	var stem := UNSUPPORTED_NAME.trim_suffix(".json")
+	var suffix := 1
+	while FileAccess.file_exists(save_directory + "%s.%d.json" % [stem, suffix]):
+		suffix += 1
+	return save_directory + "%s.%d.json" % [stem, suffix]
 
 
 func _io_failure(result: SaveResult, path: String, message: String) -> SaveResult:
