@@ -1,0 +1,62 @@
+VOID REBIRTH V0.5 verification receipt
+Candidate: f417f718f2a5add70829ddf6a989cccc40ede09b
+Base for full candidate diff: 1110329b98457029681fd78172d18f6d06aaf81d
+Repository: rua-den/void-rebirth, feature/production-character-lab
+Godot 4.7.2.stable.official.ed1daf0bf, Linux, X11, OpenGL Compatibility (Mesa llvmpipe LLVM 19.1.7). Separate XDG data/config/cache, no personal save.
+Read AGENTS, REVIEW_HANDOFF, candidate notes, V0.3/V0.4 reviews, all six lab files and complete seven-file candidate diff.
+
+Commands (fresh detached checkout and isolated evidence paths):
+  godot --version                                                            0
+  godot --headless --path . --editor --import --quit                          0
+  godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v05/smoke_test.gd  0
+  godot --headless --path . res://game/presentation/characters/production_lab/motion_v05/motion_lab.tscn --quit-after 120  0
+  godot --headless --path . --quit-after 120                                  0 (normal F5 entry)
+  python tools/bootstrap/setup.py                                            0 (locked GUT)
+  python tools/bootstrap/check.py --godot /usr/local/bin/godot --output /isolated/canonical-clean  0; clean exact SHA
+  godot --headless --fixed-fps 50 --path . -s /scratch/controls.gd             0
+  godot --headless --path . -s /scratch/sockets.gd                            0
+  godot --headless --path . -s /scratch/independent-geometry.gd               0
+  godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 50 -s /scratch/capture.gd -- /scratch/output fresh       0
+  Same graphical command with "comparison" final argument after optional exact PNG import    0
+Raw optional PNG manually added only after fresh-clone evidence, exact SHA verified. Final render successful after a scratch volume capacity retry; incomplete raw first recording was discarded.
+Capture procedure: copy graphical_capture.gd.txt to a scratch .gd. Run under an available X11 display. The harness opens the actual motion_lab.tscn, applies its control handlers and seek timeline, and saves frames after Godot frame_post_draw, using fixed clip-time increments. No modified asset or gameplay code; no wall-time performance claim. Concatenated speed/facing conditions are separate blocks with no internal cut. Fixed-step phase captures are checked separately from real UI controls.
+Encode RGB dumps at 800x450 with ffmpeg -f rawvideo -pixel_format rgb24 -video_size 800x450 -framerate <fps> -i file.rgb -c:v libx264 -crf 25 -pix_fmt yuv420p output.mp4. Run clips: 25 fps; action: 50 fps. Godot original comparison and clone captures were 1920x1080, saved as JPEG for review. Key sheets are crops/layouts of the actual rendered frames.
+Run-1x: 792 frames, four 198-frame blocks, each 11 cycles/7.92 seconds. Run-quarter: 3168 frames, four 792-frame blocks, each 11 cycles/31.68 seconds. Action-and-Mirror: 1725 frames, 34.5 seconds, block times described in ACTION_ANALYSIS.md. Each decoded successfully.
+Geometry: actual engine samples, independently analyzed, not reusing the smoke oracle. Action local contacting soles/finite-difference wrap do not imply gameplay floor or root movement. Software-rendered VSync warning is host-specific. Native Windows, target GPU performance, owner approval and expanded equipment are NOT_RUN.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+MOTION V0.5 samples=3606 flight=10.8772802352905 failures=0
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+UI PASS Space pause freezes phase
+UI PASS Space resume advances phase
+UI PASS Visible timeline mouse seek pauses and samples
+UI PASS Step + click advances 1/60 s
+UI PASS Step - click reverses 1/60 s
+UI PASS Actual mouse toggle: Mirror
+UI PASS Actual mouse toggle: Sword
+UI PASS Actual mouse toggle: Joints
+UI PASS Actual mouse toggle: Run belt
+UI PASS Actual mouse toggle: Action sequence
+UI PASS Speed selector signal and phase multiplier 0.25
+UI PASS Speed selector signal and phase multiplier 0.5
+UI PASS Speed selector signal and phase multiplier 1.0
+UI PASS Speed selector signal and phase multiplier 2.0
+UI PASS Speed selector signal and phase multiplier 4.0
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SOCKETS PASS 15 registered Bone2D, 8 named Marker2D; max expected residual=0.0000359877813 max mirror residual=0.0 ; samples both facings=602
+a7fa5d27bab969d2b17af4c960f6317f6d19b31f0da784fd2086ac260a793c05  Action-and-Mirror.mp4
+368836f9b5012d655d35110f8adcfe0c4807530f6f30b7bda421d8ad6b9553cb  Run-1x.mp4
+0fa69a7fadd45dd69bda2dddd8f0be221f5b761cddb55e08527269b1641b0e7a  Run-quarter.mp4
+18c98b544b3ab99c8e60e54982519d1cc71f2b524a22c04d362b94ecce7e004d  Action-Contact-Sheet.jpg
+9e18b4615a603ab90bf938c442eccdc006e844c8efde6add9ee25873529464d0  Fresh-Clone-Godot.jpg
+afa2b04cda0985d6cb8bb14d696cff1ec2956fd4f0b54ffa815c2c8e037d048e  Run-Contact-Sheet.jpg
+06d7df24ce7cef397e163ad9957109015f70b977983a333b23547c7212e3d476  Run-Godot-Comparison.jpg
+d6b2b0ee89a80c17494862931849e8cd558e2f93a0b04a21e02706c1e7e7dd1d  Run-Godot-Skeleton.jpg
+ce7cfe013e6e5b57f18a3e58742cd8a784ab8224d32835813b6b4db83e6c1feb  Sword-Occlusion.jpg
+def82696330443151ac322942b768ddc3b048977838a04a585ed71cea339b957  controls_probe.gd.txt
+7638ee4db81d15949d0210d116cdbd33e07379dfd131d00af6a152f8fbbf7d57  graphical_capture.gd.txt
+76820697571635f0696f9c17cc0019d831ecdae3569598ead0d8a654c426b595  independent_geometry.gd.txt
+f9ce93d50d1bd7fd3eec2389bbd96632fcfa0d1dd74c954fdecc866d74079f43  sockets_probe.gd.txt
+d662791000f9f39fb20764a91dd1be30519e40099ec82033af02b8336ffae2ef  geometry-results.txt

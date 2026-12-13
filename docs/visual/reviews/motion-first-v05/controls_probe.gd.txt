@@ -1,0 +1,70 @@
+extends SceneTree
+const LAB=preload("res://game/presentation/characters/production_lab/motion_v05/motion_lab.tscn")
+var lab: Node2D
+var fails:=0
+func _initialize() -> void: call_deferred("_go")
+func verify(ok: bool, description: String) -> void:
+ print("UI ", "PASS " if ok else "FAIL ", description)
+ if not ok: fails+=1
+func space() -> void:
+ for down: bool in [true,false]:
+  var e:=InputEventKey.new()
+  e.keycode=KEY_SPACE
+  e.pressed=down
+  Input.parse_input_event(e)
+  await process_frame
+func click(p: Vector2) -> void:
+ for down: bool in [true,false]:
+  var e:=InputEventMouseButton.new()
+  e.position=p
+  e.global_position=p
+  e.button_index=MOUSE_BUTTON_LEFT
+  e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+  e.pressed=down
+  root.push_input(e)
+  await process_frame
+func c(name_wanted: String) -> Control:
+ for n in lab._ui.get_children():
+  if n is BaseButton and n.text==name_wanted:
+   return n
+ return null
+func _go() -> void:
+ root.size=Vector2i(1920,1080)
+ root.content_scale_size=Vector2i(1920,1080)
+ lab=LAB.instantiate()
+ root.add_child(lab)
+ await process_frame
+ await space()
+ var frozen: float=lab._time
+ await process_frame
+ await process_frame
+ verify(lab._paused and is_equal_approx(frozen,lab._time),"Space pause freezes phase")
+ await space()
+ await process_frame
+ verify(not lab._paused and not is_equal_approx(frozen,lab._time),"Space resume advances phase")
+ await click(Vector2(1560,105))
+ verify(lab._paused and absf(lab._time-0.24)<0.02,"Visible timeline mouse seek pauses and samples")
+ var start: float=lab._time
+ await click(c("Step +").get_global_rect().get_center())
+ verify(absf(lab._time-start-1.0/60)<0.0001,"Step + click advances 1/60 s")
+ await click(c("Step -").get_global_rect().get_center())
+ verify(absf(lab._time-start)<0.0001,"Step - click reverses 1/60 s")
+ for pair in [["Mirror","_left"],["Sword","_armed"],["Joints","_debug"],["Run belt","_belt"],["Action sequence","_action"]]:
+  var cnode: Control=c(pair[0])
+  var obj: Node=lab._new[0] if pair[0]=="Joints" else lab
+  var before: bool=obj.get(pair[1])
+  await click(cnode.get_global_rect().get_center())
+  verify(obj.get(pair[1])==not before,"Actual mouse toggle: "+pair[0])
+ var opt: OptionButton
+ for node in lab._ui.get_children():
+  if node is OptionButton: opt=node
+ for i in 5:
+  var speeds: Array[float]=[0.25,0.5,1.0,2.0,4.0]
+  opt.select(i)
+  opt.item_selected.emit(i)
+  lab._set_pause(false)
+  lab._time=0.3
+  lab._process(0.1)
+  lab._set_pause(true)
+  verify(is_equal_approx(lab._time,0.3+0.1*speeds[i]),"Speed selector signal and phase multiplier "+str(speeds[i]))
+ quit(0 if fails==0 else 1)

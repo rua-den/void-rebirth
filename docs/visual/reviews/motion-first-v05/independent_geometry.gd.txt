@@ -1,0 +1,34 @@
+extends SceneTree
+const Motion := preload("res://game/presentation/characters/production_lab/motion_v05/motion.gd")
+const Stick := preload("res://game/presentation/characters/production_lab/motion_v05/stickman.gd")
+const IDS := ["hip","neck","head","r_shoulder","r_elbow","r_wrist","r_knee","r_ankle","l_elbow","l_wrist","l_knee","l_ankle"]
+const LEFT := ["l","r"]
+func _initialize() -> void:
+    call_deferred("_run")
+func _run() -> void:
+    var node := Stick.new()
+    root.add_child(node)
+    await process_frame
+    for mode: String in ["unarmed","armed","sequence"]:
+        for flip: bool in [false,true]:
+            node.set_facing_left(flip)
+            var timer: Array[float] = []
+            var n := 3001 if mode == "sequence" else 721
+            for i in n: timer.append(float(i)/1000.0)
+            for b: float in ([0.,1.44,1.62,1.82,1.94,2.10,2.28,3.] if mode == "sequence" else [0.,0.06,0.14,0.22,0.36,0.72]):
+                for dt: float in [-0.0002,-0.0001,0.,0.0001,0.0002]: timer.append(b+dt)
+            for t: float in timer:
+                if mode == "sequence": node.sample_sequence(t)
+                else: node.sample_run(t, mode == "armed")
+                var q := node.get_pose_data()
+                var vals := [mode, str(flip), "%.6f"%t]
+                for id: String in IDS:
+                    var v := node.get_joint(id)
+                    vals.append("%.8f"%v.x); vals.append("%.8f"%v.y)
+                for key: String in ["r_heel","r_toe","l_heel","l_toe"]:
+                    var v: Vector2 = q[key]
+                    vals.append("%.8f"%(-v.x if flip else v.x)); vals.append("%.8f"%v.y)
+                for v: Vector2 in [node.get_slot("main_hand"), node.get_weapon_tip(), node.get_node("Skeleton/pelvis/torso/upper_arm_r/forearm_r/hand_r/main_hand/WeaponForeground").global_position]:
+                    vals.append("%.8f"%v.x); vals.append("%.8f"%v.y)
+                print(",".join(vals))
+    quit()

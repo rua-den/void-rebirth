@@ -1,0 +1,32 @@
+extends SceneTree
+const R=preload("res://game/presentation/characters/production_lab/motion_v05/stickman.gd")
+const names=["shoulder_r","shoulder_l","main_hand","off_hand","head_slot","back_slot","vfx_body","vfx_feet"]
+func _initialize() -> void: call_deferred("_go")
+func _go() -> void:
+ var rig=R.new()
+ root.add_child(rig)
+ await process_frame
+ assert(rig._skeleton.get_bone_count()==15 and rig.get_bone_count()==15 and rig.get_slot_count()==8)
+ var max_mirror:=0.0
+ var max_expected:=0.0
+ for i in 301:
+  rig.set_facing_left(false)
+  rig.sample_sequence(float(i)/100.0)
+  var pose: Dictionary = rig.get_pose_data()
+  var head: Vector2 = pose["head"]
+  var neck: Vector2 = pose["neck"]
+  var hip: Vector2 = pose["hip"]
+  var f: Vector2 = (neck-hip).normalized()
+  var expected=[pose["shoulder"],pose["shoulder"],pose["r_wrist"],pose["l_wrist"],head+(head-neck).normalized()*40.0,hip+f*46.0,hip+f*40.0,Vector2.ZERO]
+  var slots: Array[Vector2]=[]
+  for j in names.size():
+   var q: Vector2=rig.get_slot(names[j])
+   max_expected=maxf(max_expected,q.distance_to(expected[j]))
+   slots.append(q)
+  rig.set_facing_left(true)
+  for j in names.size():
+   var q: Vector2=rig.get_slot(names[j])
+   max_mirror=maxf(max_mirror,q.distance_to(Vector2(-slots[j].x,slots[j].y)))
+ assert(max_expected<0.001 and max_mirror<0.001)
+ print("SOCKETS PASS 15 registered Bone2D, 8 named Marker2D; max expected residual=",max_expected," max mirror residual=",max_mirror," ; samples both facings=602")
+ quit()
