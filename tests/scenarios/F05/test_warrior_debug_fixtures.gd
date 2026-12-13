@@ -4,6 +4,7 @@ extends GutTest
 
 const FIXTURE_VERSION: StringName = &"fixture-v1-delegated-2026-12-13"
 
+## Depends on the shared test rig in tests/integration/F05/support/.
 var _rig: F05Rig
 
 
@@ -24,7 +25,7 @@ func test_one_enemy_fixture_exact_trace() -> void:
 	assert_eq(_rig.hit_ticks_by(_rig.warrior), [19, 59, 99] as Array[int], "first attack on first tick in reach, 40-tick cadence")
 	assert_eq(_rig.death_ids(), [grunt.actor_id])
 	assert_eq(_rig.events_of(SimEvent.ATTACK_HIT)[0].amount, 18)
-	assert_eq(_rig.rejections.size(), 0)
+	assert_eq(_rig.unexpected_rejections().size(), 0)
 
 
 func test_multi_enemy_fixture_is_deterministic_across_runs() -> void:

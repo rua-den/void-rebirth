@@ -68,3 +68,13 @@ func death_ids() -> Array[int]:
 
 func finish() -> void:
 	host.stop()
+
+
+## Rejections other than OUT_OF_REACH: the controller always offers the attack and F03 decides
+## reach at resolution, so out-of-reach probes are expected and side-effect free (D15-c).
+func unexpected_rejections() -> Array[IntentRejection]:
+	var found: Array[IntentRejection] = []
+	for rejection: IntentRejection in rejections:
+		if rejection.code != IntentRejection.OUT_OF_REACH:
+			found.append(rejection)
+	return found

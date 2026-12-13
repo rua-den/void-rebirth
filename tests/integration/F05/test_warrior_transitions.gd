@@ -19,7 +19,7 @@ func test_no_target_returns_toward_center_and_stops_at_home_radius_without_attac
 	assert_almost_eq(_rig.me().actor.position.x, 10.0, 0.0001, "idle inside the home radius")
 	assert_true(_rig.me().target.is_none())
 	assert_eq(_rig.events_of(SimEvent.ATTACK_HIT).size(), 0)
-	assert_eq(_rig.rejections.size(), 0)
+	assert_eq(_rig.unexpected_rejections().size(), 0)
 
 
 func test_target_exactly_at_leash_is_selected_and_pursuit_stops_at_patrol_bound() -> void:
@@ -30,7 +30,7 @@ func test_target_exactly_at_leash_is_selected_and_pursuit_stops_at_patrol_bound(
 	_rig.run(120)
 	assert_almost_eq(_rig.me().actor.position.x, 220.0, 0.0001, "clamped to the patrol disc")
 	assert_eq(_rig.events_of(SimEvent.ATTACK_HIT).size(), 0, "distance 60 > reach 52: leash and patrol stay distinct")
-	assert_eq(_rig.rejections.size(), 0)
+	assert_eq(_rig.unexpected_rejections().size(), 0)
 
 
 func test_target_just_outside_leash_is_ignored() -> void:
@@ -115,7 +115,7 @@ func test_chained_kills_do_not_force_a_center_return() -> void:
 	assert_gt(first_death_tick, 0)
 	assert_eq(_rig.death_ids(), [a.actor_id, b.actor_id, c.actor_id] as Array[int])
 	assert_gt(x_after_first_death, 27.9, "kept advancing to the next target instead of heading home")
-	assert_eq(_rig.rejections.size(), 0, "sequences stay valid and no wasted intents")
+	assert_eq(_rig.unexpected_rejections().size(), 0, "no rejection other than out-of-reach attack probes")
 	assert_lt(_rig.me().actor.position.length(), 10.0 + 0.001, "returns home only when no target remains")
 
 
@@ -215,3 +215,31 @@ func _two_warrior_run(reverse: bool) -> Array:
 		trace.append([entry.actor.actor.actor_id, entry.actor.position, entry.actor.hp, entry.cooldown_ticks])
 	host.stop()
 	return trace
+
+
+func test_enemy_walking_into_reach_of_a_closing_warrior_is_hit_on_the_first_legal_tick() -> void:
+	_rig = F05Rig.make()
+	var enemy: ActorRef = _rig.add_enemy(&"grunt", Vector2(129, 0))
+	_add_walker(enemy)
+	_rig.run(40)
+	# After tick t's movement distance = 129 - 3.5 * (t + 1); <= 52 first at t = 21 (exactly 52).
+	assert_eq(_rig.hit_ticks_by(_rig.warrior)[0], 21, "F03 sees post-movement positions of both actors")
+	assert_eq(_rig.unexpected_rejections().size(), 0)
+
+
+func test_enemy_walking_into_reach_of_a_warrior_clamped_at_the_bound_is_hit_on_the_first_legal_tick() -> void:
+	_rig = F05Rig.make(Vector2(220, 0))
+	var enemy: ActorRef = _rig.add_enemy(&"grunt", Vector2(279, 0))  # inside the leash
+	_add_walker(enemy)
+	_rig.run(20)
+	# Warrior stays at 220; enemy closes 1/tick: distance 59 - (t + 1) <= 52 first at t = 6.
+	assert_eq(_rig.hit_ticks_by(_rig.warrior)[0], 6)
+	assert_almost_eq(_rig.me().actor.position.x, 220.0, 0.0001)
+	assert_eq(_rig.unexpected_rejections().size(), 0)
+
+
+func _add_walker(enemy: ActorRef) -> void:
+	var walker := F05WalkerSource.new()
+	walker.walker = enemy
+	walker.destination_actor = _rig.warrior
+	_rig.host.add_source(walker)

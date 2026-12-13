@@ -6,11 +6,13 @@ extends IntentSource
 ## (sticky, nearest, lowest id, leash = patrol_radius + leash_margin) and emits Move/Attack
 ## intents. It holds no clock and no RNG and never mutates the simulation.
 ##
-## States (derived each tick, not stored): attack (target in predicted reach and cooldown 0),
-## approach (target eligible), search/retarget (target dead or ineligible: the host picks the next
+## States (derived each tick, not stored): attack (cooldown 0 and a target; F03 decides reach at resolution),
+## approach (target eligible, move emitted every tick), search/retarget (target dead or ineligible: the host picks the next
 ## one in the same phase 1, no forced center return) and return-home (no eligible target: move
 ## toward center, stop within home_idle_radius, never attack). Patrol is bounded by the
 ## position clamp |pos| <= patrol_radius; the controller needs no random wandering.
+##
+## One controller per actor per generation: the sequence counter starts at 1 and is never reseeded.
 ##
 ## The F03 clamp disc is centered on the arena origin, so `center` must be Vector2.ZERO.
 
@@ -64,19 +66,14 @@ func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
 	var target_ref: ActorRef = host.acquire_target(_actor, TargetPolicy.leash(_center, _params.leash_limit()))
 	var target: CombatantSnapshot = null if target_ref.is_none() else snapshot.find(target_ref)
 	if target == null:
+		# No eligible target (or a ref the snapshot cannot resolve): fall back to return-home.
 		_return_home(batch, me)
 		return batch
-	var start: Vector2 = me.actor.position
-	var reach: float = me.attack_range + target.radius
-	var moved: Vector2 = MovementRules.clamp_to_disc(
-		MovementRules.step_toward(start, target.actor.position, me.actor.move_speed_units_per_second, reach),
-		_params.patrol_radius
-	)
-	if moved != start:
-		batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
-	# The attack is only emitted when it can be valid after this tick's move; F03 still
-	# revalidates liveness, reach and cooldown at resolution.
-	if me.cooldown_ticks == 0 and moved.distance_to(target.actor.position) <= reach + CombatConstants.EPS:
+	# Pursue and attack whenever possible; F03 owns movement, clamp and reach authority. The
+	# attack is validated at phase 3 against post-movement positions of every actor, and a
+	# failed validation changes nothing (cooldown kept, D15-c).
+	batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
+	if me.cooldown_ticks == 0:
 		batch.attacks.append(AttackIntent.create(_take_sequence(), _actor, target_ref))
 	return batch
 

@@ -32,7 +32,9 @@ func test_factory_rejects_bad_input_with_diagnostics() -> void:
 	assert_true(diag2.has_issue(ValidationResult.CODE_OUT_OF_RANGE, "center"))
 	var bad := WarriorControllerParams.new()
 	bad.leash_margin = -5.0
-	assert_null(WarriorController.create(ActorRef.create(1, 1), Vector2.ZERO, bad))
+	var diag3 := ValidationResult.new()
+	assert_null(WarriorController.create(ActorRef.create(1, 1), Vector2.ZERO, bad, diag3))
+	assert_true(diag3.has_issue(ValidationResult.CODE_NEGATIVE, "leash_margin"))
 
 
 func test_controller_copies_params_and_actor() -> void:
