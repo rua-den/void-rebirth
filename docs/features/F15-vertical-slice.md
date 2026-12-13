@@ -1,6 +1,6 @@
 # F15 — Vertical slice integration
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: BLOCKED for acceptance. The runtime is implemented on the integration candidate. Normal seed-1 progression did not finish for either class. See the [MVP acceptance checklist](../MVP_ACCEPTANCE.md) for evidence and pending coverage.
 
 ## Goal and non-goals
 Goal: Compose approved features into complete canonical MVP; cross-system regression and manual playtest.
@@ -39,7 +39,7 @@ Shared composition changes are serialized. T03 verifies the combined T02/T04/T05
 
 Every policy-dependent row is BLOCKED until its approved oracle exists. Report results per row and for the exact integration SHA; no feature-wide PASS with missing required evidence.
 
-## Test plan (not executed)
+## Test plan
 Same-step boss/player death; repeated/reordered and obsolete-run events; full inventory plus EXP; equipment/level HP effects; each checkpoint crash point; reload and valid backup recovery; locked/placeholder selection; both classes; long farm; pause/suspend policy. Run affected regressions again on the integrated candidate after conflict resolution or rebase.
 
 Include relevant unit tests, boundary integration tests, and rerun affected dependency regression cases; document applicability and the actual command once F00 establishes runner. Capture base/head SHA, seed/fixture, exact command, exit status and observed result. No PASS without execution.

@@ -16,6 +16,16 @@ Use this checklist for a candidate that is going to `main`. The individual featu
 | F15 · First-session playtest | On the candidate, observe whether players can distinguish the classes, tell which attack they saw, explain a death, equip a useful item, retry, and recognize the area placeholder. | Manual participant observations are pending. Record their inputs and outcomes, including the cause of any unclear death or rejected action. |
 | F16 · Balance and target-device performance | Run the [D08 matrix](decisions/DELEGATED-2026-12-13.md#tuning-clause-important-so-agents-do-not-stop) for seeds 1–5, including early-wave retry limits, the gearless boss control and simulated duration. On target Windows, record frame timing, hitches, sustained farm retention, and save latency under the approved load. | Full seed matrix, gearless control, and measured target-device workload are pending. Fix the seed-1 progression blockers first. Agree representative/worst workloads and sample duration before assigning a performance verdict. |
 
+## Reproduce the normal combat baseline
+
+After bootstrap setup and import, run the [normal progression scenario](../tests/scenarios/F15/test_canonical_bot.gd) separately from the supervised regression suites. It uses its own save directory and ordinary class stats, drops, and equipment. Allow at least three minutes for the two seed-1 cases on the current target laptop.
+
+```powershell
+.tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --script addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/scenarios/F15/test_canonical_bot.gd -gexit
+```
+
+The initial run at `6dda40b` exited 1 after approximately 168 seconds. Warrior reached wave 30 at level 24 in 52,741 simulation steps. Mage reached wave 18 at level 19 in 44,738 steps. Both used ordinary equipment and reached five failures at the blocking wave. Repeat this observation after tuning and extend it to the rest of the D08 matrix.
+
 ## Evidence for a merge
 
 1. Record the destination `main` SHA and candidate SHA. List the included changes and any superseded work. Run `git diff --check` on the candidate against `main`.

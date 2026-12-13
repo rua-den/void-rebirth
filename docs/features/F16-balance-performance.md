@@ -1,6 +1,6 @@
 # F16 — Balance and performance
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: acceptance pending. The initial D08 seed-1 progression observation failed for both classes. The full seed matrix and rendered performance measurements remain pending. [MVP acceptance checklist](../MVP_ACCEPTANCE.md)
 
 ## Goal and non-goals
 Goal: Tune authored values and profile against approved budgets, with repeatable baseline/candidate evidence.
