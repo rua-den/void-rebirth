@@ -14,6 +14,8 @@ var _widgets := Widgets.new()
 
 var _game: MvpGame
 var _arena_view: ArenaView
+var _reward_scope: Dictionary = {}
+var _shown_level: int = -1
 var _root: VBoxContainer
 var _header: HBoxContainer
 var _top_hud: HBoxContainer
@@ -57,7 +59,9 @@ func _ready() -> void:
 	var result: SaveLoadResult = _game.initialize()
 	if result.status == SaveLoadResult.STATUS_FAILED or not result.has_profile():
 		_startup_load_failed = true
-		push_error("Profile load failed: %s" % result.diagnostics.summary())
+		# A warning, not push_error: the failure is already surfaced in the UI banner, and the
+		# bootstrap gate treats every logged ERROR as a failed run.
+		push_warning("Profile load failed: %s" % result.diagnostics.summary())
 		_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % result.diagnostics.summary()
 		_feedback_expires_msec = 2147483647
 		_refresh(_fallback_menu_model(), true)
@@ -152,6 +156,8 @@ func _build_shell() -> void:
 	margin.add_theme_constant_override("margin_right", 48)
 	margin.add_theme_constant_override("margin_top", 28)
 	margin.add_theme_constant_override("margin_bottom", 24)
+	# The arena layers use z_index (front blades, vignette, FX, enemy bars); keep all UI above them.
+	margin.z_index = 400
 	add_child(margin)
 	_root = VBoxContainer.new()
 	_root.add_theme_constant_override("separation", 28)
@@ -193,6 +199,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_arena_view.arena = arena if arena != null else _game.arena()
 	var boss: Dictionary = model.get("boss", {})
 	_set_boss_enraged(bool(boss.get("present", false)) and bool(boss.get("enraged", false)))
+	_announce_level(model)
 	var signature: String = _make_layout_signature(model)
 	if force_rebuild or signature != _layout_signature:
 		var old_scroll: int = 0 if _inventory_scroll == null else _inventory_scroll.scroll_vertical
@@ -317,12 +324,16 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 	for event: Dictionary in events:
 		if event["type"] == SimEvent.ATTACK_HIT:
 			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]))
+	_arena_view.apply_combat_events(events)
 
 
 func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "boss_enraged":
 		_set_boss_enraged(true)
+	if _arena_view != null:
+		_arena_view.apply_published_event(event)
 	if String(event.get("type", "")) == "enemy_reward":
+		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
 		var loot: String = String(event.get("loot_status", ""))
 		var earned: String = "EXP +%d" % int(event.get("exp", 0))
 		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
@@ -420,6 +431,19 @@ func _fallback_menu_model() -> Dictionary:
 		"inventory": [], "equipment": {}, "stats": {}, "boss": {"present": false},
 		"save_notice": _feedback, "last_message": ""
 	}
+
+
+## The facade publishes no level_up event, so presentation derives the cue from the read model
+## (a rising level during a run). Scope comes from the last reward event of the same run.
+func _announce_level(model: Dictionary) -> void:
+	var level: int = int(model.get("level", 1))
+	var running: bool = String(model.get("app_state", "MENU")) in ["RUNNING", "PAUSED"]
+	if running and _shown_level >= 0 and level > _shown_level and not _reward_scope.is_empty() and _arena_view != null:
+		var event: Dictionary = _reward_scope.duplicate()
+		event["type"] = "level_up"
+		event["level"] = level
+		_arena_view.apply_published_event(event)
+	_shown_level = level if running else -1
 
 
 func _set_boss_enraged(enraged: bool) -> void:

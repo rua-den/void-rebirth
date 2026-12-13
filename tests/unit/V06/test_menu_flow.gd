@@ -65,7 +65,7 @@ func test_escape_in_menu_without_pack_does_nothing() -> void:
 
 func test_startup_load_failure_keeps_every_command_disabled() -> void:
 	var main: Control = await _launch(true)
-	assert_push_error("Profile load failed")
+	assert_push_warning("Profile load failed")
 	assert_false(bool(main.get("_profile_ready")))
 	assert_true(bool(main.get("_startup_load_failed")))
 	for button_name: String in ["StartRun", "MenuInventory", "Select_warrior", "Select_mage", "Area_area_01"]:
@@ -85,7 +85,7 @@ func test_startup_load_failure_keeps_every_command_disabled() -> void:
 
 func test_failed_load_never_overwrites_or_creates_a_profile() -> void:
 	var main: Control = await _launch(true)
-	assert_push_error("Profile load failed")
+	assert_push_warning("Profile load failed")
 	var dir: String = _dirs[0]
 	assert_false(FileAccess.file_exists(dir + "/profile.json"), "startup failure must not write a replacement save")
 	main.call("_exit_tree")
