@@ -1,0 +1,67 @@
+{
+  "status": "PASS new clip body geometry only",
+  "note": "Pure original JS equivalent equations, not Godot. Extra gear and armor polygon behavior not covered by this oracle.",
+  "count": 5386,
+  "results": [
+    {
+      "id": "shield_ready",
+      "reach": 130.92,
+      "ground": 0,
+      "weaponY": null,
+      "height": 297.693,
+      "width": 103.142,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "shield_bash",
+      "reach": 133.754,
+      "ground": 0,
+      "weaponY": null,
+      "height": 296.163,
+      "width": 164.467,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "bow_ready",
+      "reach": 135.823,
+      "ground": 0,
+      "weaponY": null,
+      "height": 306.673,
+      "width": 105.581,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "bow_shot",
+      "reach": 134.852,
+      "ground": 0,
+      "weaponY": null,
+      "height": 305.791,
+      "width": 123.446,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "fists_ready",
+      "reach": 130.92,
+      "ground": 0,
+      "weaponY": null,
+      "height": 297.42,
+      "width": 81.955,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "fist_punch",
+      "reach": 134.659,
+      "ground": 0,
+      "weaponY": null,
+      "height": 295.941,
+      "width": 163.115,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    }
+  ]
+}
