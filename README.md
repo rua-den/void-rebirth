@@ -2,7 +2,7 @@
 
 A 2D Stickerman idle RPG built in Godot. Choose a Warrior who pursues enemies in melee or a Mage who casts from the center of the arena. The first conquest spans 30 waves and ends with the Hollow Warden.
 
-See the [game wiki](docs/wiki/README.md) for character designs, enemies, screenshots, and the development log. The [feature index](docs/features/INDEX.md) and [MVP checklist](docs/decisions/DELEGATED-2026-12-13.md#mvp-playable-definition-morning-acceptance) track implementation and acceptance.
+See the [game wiki](docs/wiki/README.md) for character designs, enemies, screenshots, and the development log. The [feature index](docs/features/INDEX.md) and [MVP acceptance checklist](docs/MVP_ACCEPTANCE.md) track implementation, merge evidence, and open checks.
 
 ## Quick start
 

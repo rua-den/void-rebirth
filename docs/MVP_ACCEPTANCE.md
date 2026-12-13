@@ -2,6 +2,10 @@
 
 Use this checklist for a candidate that is going to `main`. The individual feature specifications remain the source for detailed acceptance criteria. Record the exact executable revision and evidence for each row. Current approved rules are in the [delegated decisions](decisions/DELEGATED-2026-12-13.md).
 
+## Consolidation scope
+
+The local candidate is `codex/mvp-integration`. It combines the foundation, combat and wave work, world and farm flow, progression and save recovery, normal MVP HUD, and the shared Godot rig with its combat event feed. The standalone progression scenario is included for repeatable acceptance testing. Selected UI and save fixes were cherry-picked from their worktrees. The temporary alternate art atlas was superseded by the approved Stickerman direction. Main and the remote are outside this local commit handoff.
+
 ## Acceptance checklist
 
 | Area | What must be demonstrated | Existing evidence and remaining work |
