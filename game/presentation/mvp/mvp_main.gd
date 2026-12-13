@@ -42,10 +42,14 @@ var _profile_ready: bool = false
 var _pending_actions: Dictionary = {}
 var _render_accumulator: float = 0.0
 var _quit_checkpointed: bool = false
+var _startup_load_failed: bool = false
+var _quit_retry_required: bool = false
+var _quit_button: Button
 var _button_serial: int = 0
 
 
 func _ready() -> void:
+	_configure_quit_policy(get_tree())
 	_game = MvpGame.new()
 	_game.state_changed.connect(_on_state_changed)
 	_game.simulation_advanced.connect(_on_simulation_advanced)
@@ -56,10 +60,13 @@ func _ready() -> void:
 	_build_shell()
 	var result: SaveLoadResult = _game.initialize()
 	if result.status == SaveLoadResult.STATUS_FAILED or not result.has_profile():
+		_startup_load_failed = true
 		push_error("Profile load failed: %s" % result.diagnostics.summary())
-		_feedback = "PROFILE LOAD FAILED  ·  %s" % result.diagnostics.summary()
+		_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % result.diagnostics.summary()
 		_feedback_expires_msec = 2147483647
 		_refresh(_fallback_menu_model(), true)
+		if _quit_button != null:
+			_quit_button.text = "QUIT WITHOUT SAVING"
 	else:
 		_profile_ready = true
 		_game.attach_clock(self)
@@ -87,9 +94,18 @@ func _notification(what: int) -> void:
 		_attempt_checkpoint_and_quit()
 
 
+func _configure_quit_policy(tree: SceneTree) -> void:
+	if tree != null:
+		tree.auto_accept_quit = false
+
+
 func _attempt_checkpoint_and_quit() -> void:
 	if not _profile_ready:
-		_set_feedback("PROFILE UNAVAILABLE  ·  CANNOT SAVE BEFORE QUIT")
+		if _startup_load_failed:
+			_quit_checkpointed = true
+			get_tree().quit()
+		else:
+			_set_feedback("PROFILE UNAVAILABLE  ·  CANNOT SAVE BEFORE QUIT")
 		return
 	var result: SaveResult = _game.request_quit_checkpoint()
 	if result.succeeded():
@@ -97,8 +113,16 @@ func _attempt_checkpoint_and_quit() -> void:
 		get_tree().quit()
 	else:
 		_quit_checkpointed = false
-		_feedback = "SAVE FAILED  ·  RETRY SAVE & QUIT"
+		_quit_retry_required = true
+		var detail: String = String(_last_model.get("save_notice", ""))
+		if detail.is_empty():
+			detail = result.diagnostics.summary()
+		if detail.is_empty():
+			detail = "Persistence did not confirm the save"
+		_feedback = "SAVE FAILED  ·  %s  ·  RETRY SAVE & QUIT" % detail
 		_feedback_expires_msec = 2147483647
+		if _quit_button != null:
+			_quit_button.text = "RETRY SAVE & QUIT"
 		_update_status(_last_model)
 
 
@@ -194,8 +218,8 @@ func _build_presentation(model: Dictionary) -> void:
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
 	_footer.add_child(_label("1×  ·  IDLE COMBAT", 12, _MUTED))
-	var quit := _button("QUIT", _attempt_checkpoint_and_quit)
-	_footer.add_child(quit)
+	_quit_button = _button("RETRY SAVE & QUIT" if _quit_retry_required else "QUIT", _attempt_checkpoint_and_quit)
+	_footer.add_child(_quit_button)
 	_update_dynamic_hud(model)
 	_update_status(model)
 

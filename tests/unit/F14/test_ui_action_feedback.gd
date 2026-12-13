@@ -61,3 +61,13 @@ func test_failed_profile_blocks_actions_and_shows_unavailable_message() -> void:
 	assert_true(String(ui.get("_feedback")).contains("PROFILE UNAVAILABLE"))
 	ui.free()
 	status.free()
+
+
+func test_normal_ui_disables_scene_tree_auto_accept_quit() -> void:
+	var ui: Control = UI_SCRIPT.new() as Control
+	var tree: SceneTree = get_tree()
+	tree.auto_accept_quit = true
+	ui.call("_configure_quit_policy", tree)
+	assert_false(tree.auto_accept_quit, "native close must reach the checkpoint handler")
+	tree.auto_accept_quit = true
+	ui.free()
