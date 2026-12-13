@@ -1,0 +1,21 @@
+# V0.6 external motion — developer candidate
+
+Role: Developer. Status: REVIEW / runtime NOT_RUN. Base `2ca19c9ad0a7d168bfb9481feab011cf0b8ff642`. Owner authorized integrating the Stableimage modular animation reference; independent tester executes the prepared implementation and reports evidence, not design or feature implementation.
+
+## Implemented
+- Narrow Node standard-library Adobe Animate compiler: list clips, handle abbreviated/verbose keys, master or single timeline, preserve source frame rate/duration, validate explicit 13-layer topology and matrices, reconstruct source directions, normalize onto the existing fixed-length V0.5 rig, emit local normalized motion and optional single native clip. Default mapping is proven on the upstream examples, not on the unavailable itch demo. A mapping override is explicit; no automatic anatomical guessing.
+- Exact upstream MIT runtime-only code pinned to `f51542e76e5f5442ac66c7ec7a3863eecb1fb24d`; no plugin enabled, no licensed examples or vendor assets committed. Local pinned example download command with Git blob verification, and a local owner-supplied source path.
+- Three-way Godot lab and thin retarget subclass; no changes to original V0.5 renderer, skeleton, IK solver, gait, equipment, other experiments, main, project settings, or combat. Original imported motion is shown where possible, alongside retargeted pose. Weapon is only a socket trial; native and target proportions differ, and source floor is estimated.
+- Synthetic and prepared-source smoke checks actual bones, lengths, mirrored wrist/tip, malformed data and lab startup. Native playback, UI, continuous motion and regression remain to be executed by the tester.
+
+## Executed checks
+The author retrieved three exact upstream example JSONs from the pinned GitHub commit and executed the same pure JavaScript compiler functions against them. Results in [OFFLINE_RESULTS.json](OFFLINE_RESULTS.json): Walk 40 frames at 60 FPS (0.6667 s), Punch 120 and Push with Kick 120 (2 s each). Mapping passed linked-axis checks, source endpoints closed, fixed segment error <=2.2e-14 logical px. Empty layer and duplicate binding negative tests rejected. These are upstream sample data, not the Stableimage demo, and numerical tests do not establish visual quality. No source JSON or derived poses included in evidence. The CLI file/IO and runtime Godot paths are not covered by this pure-function check.
+
+## Required retest (independent)
+1. Use the exact commit. Run the prepared `--sample walk` command, record tool versions/hash results, pinned Godot import, `--require-source` smoke and live lab. Capture original versus retarget at 1x and 0.25x and gameplay scale. Confirm the difference is the source motion, not a replacement sprite.
+2. With the owner-supplied free demo (if accessible), inspect its actual clip inventory and prepare the available Run clip; if rejected, report the actual schema or mapping blocker to the developer, do not implement a fix as tester. Capture actual playback, compare with V0.5 and record source version/hash, no raw or derived licensed assets in repository.
+3. Test one-shot sample Punch/Kick and mirrored attachment; do not infer sword attacks or gameplay state transitions. Test actual Run first, then the next approved action. Evaluate weight, speed, foot sliding due to fixed-length retarget, seam/velocity, skin and weapon feasibility. No approval from geometry alone.
+4. Run canonical regression suite, record exact engine/exit codes, visual evidence and blockers. Ensure local asset directory remains ignored. No merge or purchase.
+
+## Blockers
+The author container cannot resolve stableimage.itch.io and has no pinned Godot executable. Actual demo import and Run mapping, local CLI IO/download, Godot import/smoke/render, action continuity, target Windows performance, regressions and owner approval NOT_RUN. The upstream sample is a fallback validation source, not a claim that the paid pack has been obtained. The asset license permits project use but forbids standalone redistribution; no licensed artwork or motion payload is pushed. Any shareable footage should be ordinary rendered evaluation, not an extractable pack. No full production animation architecture decision yet.
