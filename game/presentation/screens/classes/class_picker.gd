@@ -9,7 +9,7 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		var item: Dictionary = _character_entry(model, class_id)
 		var name := "WARRIOR" if class_id == "warrior" else "MAGE"
 		var level: int = int(item.get("level", 1))
-		row.add_child(portrait(class_id))
+		row.add_child(make_portrait(class_id))
 		var pick := widgets._button("%s   ·   LV %d%s" % [name, level, "  ✓" if String(model.get("class_id", "")) == class_id else ""], func(): select_character.call(StringName(class_id)))
 		pick.name = "Select_%s" % class_id
 		pick.disabled = not profile_ready
@@ -22,7 +22,7 @@ static func _character_entry(model: Dictionary, class_id: String) -> Dictionary:
 		if String(entry.get("class_id", "")) == class_id: return entry
 	return {}
 
-static func portrait(class_id: String, extent: float = 68.0) -> TextureRect:
+static func make_portrait(class_id: String, extent: float = 68.0) -> TextureRect:
 	var portrait := TextureRect.new()
 	portrait.custom_minimum_size = Vector2(extent, extent)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

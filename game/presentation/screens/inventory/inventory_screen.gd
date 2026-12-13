@@ -3,7 +3,7 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
 ## Inventory controls consume committed data. All commands and confirmation ownership stay outside.
 static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets, actions: Dictionary) -> Dictionary:
-	var unequip: Callable = actions["unequip"]
+	var request_unequip: Callable = actions["unequip"]
 	var equip: Callable = actions["equip"]
 	var discard: Callable = actions["discard"]
 	var panel := widgets._panel()
@@ -21,7 +21,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		panel.add_child(line)
 		line.add_child(widgets._label("%s  %s" % [slot.to_upper(), String(equipped.get("template_id", "EMPTY"))], 12, Widgets._INK))
 		if not equipped.is_empty():
-			var unequip := widgets._button("UNEQUIP", func(): unequip.call(StringName(slot)))
+			var unequip := widgets._button("UNEQUIP", func(): request_unequip.call(StringName(slot)))
 			unequip.name = "Unequip_%s" % slot
 			unequip.disabled = not profile_ready or String(model.get("app_state", "")) == "FAILED"
 			line.add_child(unequip)

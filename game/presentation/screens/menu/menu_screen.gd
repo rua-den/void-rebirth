@@ -32,7 +32,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	preview_row.add_theme_constant_override("separation", 14)
 	help.add_child(preview_row)
 	var selected_class: String = String(model.get("class_id", "warrior"))
-	var portrait := Classes.portrait(selected_class, 160.0)
+	var portrait := Classes.make_portrait(selected_class, 160.0)
 	preview_row.add_child(portrait)
 	var profile := VBoxContainer.new()
 	profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL

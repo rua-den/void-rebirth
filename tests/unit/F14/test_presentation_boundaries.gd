@@ -76,3 +76,59 @@ func test_legacy_rig_uses_same_anchors_and_rejects_stale_ref() -> void:
 	assert_true(rig.play_combat_action(actor))
 	assert_eq(rig.current_pose, StickmanRig.Pose.ATTACK)
 	rig.free()
+
+
+func test_inventory_builder_routes_real_item_and_slot_ids() -> void:
+	var calls: Array[String] = []
+	var widgets := Widgets.new()
+	var actions := {
+		"unequip": func(slot: StringName): calls.append("unequip:" + String(slot)),
+		"equip": func(item_id: String): calls.append("equip:" + item_id),
+		"discard": func(item_id: String): calls.append("discard:" + item_id),
+		"confirm_discard": func(): calls.append("confirm"),
+		"cancel_discard": func(): calls.append("cancel"),
+	}
+	var model := {"app_state": "RUNNING", "equipment": {"weapon": {"template_id": "rusted_blade"}}, "inventory": [{"template_id": "patched_hide", "item_instance_id": "player_warrior#1"}]}
+	var built: Dictionary = InventoryScreen.build(model, true, 12, widgets, actions)
+	var panel: VBoxContainer = built["panel"]
+	for button_name: String in ["Unequip_weapon", "Equip_player_warrior#1", "Discard_player_warrior#1", "ConfirmDiscard", "CancelDiscard"]:
+		var button := panel.find_child(button_name, true, false) as Button
+		assert_not_null(button, button_name)
+		if button != null:
+			button.pressed.emit()
+	assert_eq(calls, ["unequip:weapon", "equip:player_warrior#1", "discard:player_warrior#1", "confirm", "cancel"])
+	panel.free()
+
+
+func test_hud_updates_only_view_controls() -> void:
+	var content := HBoxContainer.new()
+	var widgets := Widgets.new()
+	var model := {"app_state": "RUNNING", "player": {"hp": 100, "max_hp": 200}, "level": 2, "inventory": []}
+	var controls: Dictionary = Hud.build_status(content, model, true, false, widgets, func(): pass)
+	var bar: ProgressBar = controls["player_hp_bar"]
+	assert_eq(bar.value, 0.5)
+	model["player"]["hp"] = 50
+	Hud.update(model, controls, null, false, false)
+	assert_eq(bar.value, 0.25)
+	assert_eq(model["player"]["hp"], 50)
+	content.free()
+
+
+func test_live_facade_emits_only_projected_resolved_events() -> void:
+	var game := MvpGame.new(ProfileSaveStore.create("user://f14_observer_%d" % Time.get_ticks_usec()))
+	var observed: Array[Dictionary] = []
+	game.combat_events_resolved.connect(func(batch: Array[Dictionary]): observed.append_array(batch))
+	assert_true(game.initialize().has_profile())
+	assert_true(game.start_run().accepted)
+	for index: int in range(1500):
+		var result: StepResult = game.step()
+		if result == null:
+			break
+		var expected: Array[Dictionary] = MvpGame._resolved_visual_events(result)
+		if not expected.is_empty():
+			assert_eq(observed, expected, "observer matches the first actual resolved event batch")
+			break
+	assert_true(not observed.is_empty(), "normal combat must produce a resolved event")
+	if game.app_state != MvpGame.AppState.MENU:
+		game.stop_run()
+	game.session.dispose()

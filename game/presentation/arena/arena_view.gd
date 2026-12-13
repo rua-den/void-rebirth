@@ -21,6 +21,9 @@ var _player_snapshot: CombatantSnapshot
 func _ready() -> void:
 	_enemy_art.load_textures()
 	_floor_art.load_texture()
+
+
+## Stores the host's independent value snapshot and requests a redraw.
 func render(snapshot: SimulationSnapshot) -> void:
 	_snapshot = snapshot
 	var player_entry: CombatantSnapshot
