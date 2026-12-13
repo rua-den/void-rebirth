@@ -13,6 +13,8 @@ const _ROWS: Dictionary = {
 	&"hollow_warden": [50.0, 40.0, 50.0, 70],
 }
 
+const _ENRAGED_ROWS: Dictionary = {&"hollow_warden": [70.0, 50]}
+
 
 static func has_row(profile_id: StringName) -> bool:
 	return _ROWS.has(profile_id)
@@ -32,3 +34,11 @@ static func attack_range(profile_id: StringName) -> float:
 
 static func attack_interval_ticks(profile_id: StringName) -> int:
 	return (_ROWS[profile_id] as Array)[3]
+
+
+static func enraged_move_speed(profile_id: StringName) -> float:
+	return (_ENRAGED_ROWS[profile_id] as Array)[0]
+
+
+static func enraged_attack_interval_ticks(profile_id: StringName) -> int:
+	return (_ENRAGED_ROWS[profile_id] as Array)[1]
