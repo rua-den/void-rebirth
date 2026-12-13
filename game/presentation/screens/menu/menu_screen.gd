@@ -27,7 +27,7 @@ class Ornament extends Control:
 
 
 class HeroStage extends Control:
-	## Class portrait on a lit floor disc. Decorative; the live rig preview belongs to V07.
+	## Class portrait on a lit floor disc. Decorative; the live rig preview (V07) stands on it.
 	var accent: Color = VoidTokens.WARRIOR_ACCENT
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,13 +100,13 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	stage.accent = Classes.accent(selected_class)
 	stage.custom_minimum_size = Vector2(0.0, 270.0)
 	hero_panel.add_child(stage)
-	var portrait := Classes.make_portrait(selected_class, 270.0)
+	var portrait: Control = Classes.make_preview(selected_class, model, 270.0, true, true)
 	portrait.name = "HeroPortrait"
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	portrait.offset_left = -135.0
-	portrait.offset_right = 135.0
-	portrait.offset_top = 0.0
+	portrait.offset_left = -170.0
+	portrait.offset_right = 170.0
+	portrait.offset_top = -10.0
 	portrait.offset_bottom = 270.0
 	stage.add_child(portrait)
 	var identity := widgets.styled_label(Classes.class_name_of(selected_class), &"HeadingLabel")
