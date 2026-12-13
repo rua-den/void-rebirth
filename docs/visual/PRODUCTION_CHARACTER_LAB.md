@@ -15,3 +15,7 @@ Structural atlas and pivot validation PASS; neutral cutout inspected outside God
 ## Concept branch alignment
 
 Preserve all five documentation/import-tool additions from `art/visual-concept-lock-v1` at `62e45abc351ef52197bf196156830492b3693bf7`. The small preview is adjusted to approximately 98 px, within the draft 90–105 px target. The concept branch manifest still marks original PNG imports pending; the chat-derived cutout is not asserted to be byte-identical to `00-main-stickman.png`. The art branch itself and main remain unchanged. Godot validation remains NOT_RUN.
+
+## V0.2 candidate — owner requested upgrade before concept replacement
+
+See [candidate and retest record](reviews/character-lab-v02/CANDIDATE.md). The V0.1 review remains tied to 4433509. The V0.2 candidate has offline geometry checks but requires fresh pinned-engine and visual verification; no concept files have been changed.

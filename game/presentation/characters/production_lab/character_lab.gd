@@ -11,8 +11,12 @@ var _ui: Control
 var _state: Label
 var _pause: CheckButton
 var _pose: StringName = &"idle"
+var _requested_zoom := 1.9
+const SAFE_CLOSEUP_ZOOM := 1.75
+var _zoom_status: Label
 
 func _ready() -> void:
+    process_priority = 200
     _hero = CoreScene.instantiate() as CoreRig
     _hero.position = Vector2(610, 850)
     _hero.scale = Vector2.ONE * 1.9
@@ -28,7 +32,7 @@ func _ready() -> void:
     _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(_ui)
     _label("VOID REBIRTH  /  CHARACTER LAB", Vector2(82, 35), 38, INK)
-    _label("MAIN STICKMAN CORE  -  OWNER REFERENCE CUTOUT  /  PROTOTYPE", Vector2(84, 91), 19, MUTED)
+    _label("MAIN STICKMAN CORE  /  V0.2 DIRECTIONAL RIG EXPERIMENT", Vector2(84, 91), 19, MUTED)
     _label("LIVE SKELETAL PREVIEW", Vector2(103, 175), 23, INK)
     _label("14 art parts  |  15 bones  |  8 attachment markers", Vector2(103, 208), 17, MUTED)
     _label("ANIMATION STATES", Vector2(1260, 170), 25, INK)
@@ -57,10 +61,11 @@ func _ready() -> void:
     joints.toggled.connect(_hero.set_show_joints)
     _label("Speed (0.25x - 2x)", Vector2(1260, 605), 19, MUTED)
     _slider(Vector2(1260, 638), 0.25, 2.0, 0.25, 1.0).value_changed.connect(_set_speed)
-    _label("Close-up scale (0.6x - 2.1x)", Vector2(1260, 690), 19, MUTED)
+    _label("Requested zoom (0.6x - 2.1x)", Vector2(1260, 690), 19, MUTED)
     _slider(Vector2(1260, 723), 0.6, 2.1, 0.1, 1.9).value_changed.connect(_set_zoom)
+    _zoom_status = _label("Zoom: fixed safe fit", Vector2(1260, 756), 16, MUTED)
     _label("GAME-SCALE CHECK  /  ~98 PX", Vector2(1260, 792), 19, INK)
-    _label("Front cutout only. Polish and owner sign-off pending.", Vector2(1260, 1001), 17, MUTED)
+    _label("Profile head from owner sheet; body polish pending.", Vector2(1260, 1001), 17, MUTED)
     _set_pose(&"idle")
 
 func _label(value: String, pos: Vector2, font: int, tint: Color) -> Label:
@@ -98,6 +103,7 @@ func _set_pose(pose: StringName) -> void:
     _hero.play_pose(pose)
     _small.play_pose(pose)
     _state.text = "STATE: " + String(pose).to_upper()
+    _fit_closeup()
 
 func _replay() -> void:
     _set_pose(_pose)
@@ -118,17 +124,34 @@ func _set_speed(value: float) -> void:
     _small.player.speed_scale = value
 
 func _set_zoom(value: float) -> void:
-    _hero.scale = Vector2.ONE * value
+    _requested_zoom = value
+    _fit_closeup()
 
-func _unhandled_key_input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo:
+func _fit_closeup() -> void:
+    if _hero == null or _zoom_status == null:
+        return
+    # Constant scale for the entire clip set. The offline opaque-pixel support
+    # envelope was 326.38 high and 228.97 half-width on the committed atlas.
+    # Leave margin for sampling, texture rounding and the optional RGBA atlas.
+    var scale_limit := minf(_requested_zoom, SAFE_CLOSEUP_ZOOM)
+    _hero.scale = Vector2.ONE * scale_limit
+    _zoom_status.text = "Requested %.2fx | fitted %.2fx" % [_requested_zoom, scale_limit]
+
+func _input(event: InputEvent) -> void:
+    # Reserve both edges of Space before GUI focus can turn it into ui_accept.
+    # Enter, Tab and arrow keys retain normal UI navigation.
+    if _pause == null or not event is InputEventKey:
+        return
+    if event.keycode == KEY_SPACE:
+        if event.pressed and not event.echo:
+            _pause.button_pressed = not _pause.button_pressed
+        get_viewport().set_input_as_handled()
+        return
+    if event.pressed and not event.echo:
         var keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
         var idx := keys.find(event.keycode)
         if idx >= 0:
             _set_pose(CoreRig.POSES[idx])
-            get_viewport().set_input_as_handled()
-        elif event.keycode == KEY_SPACE:
-            _pause.button_pressed = not _pause.button_pressed
             get_viewport().set_input_as_handled()
 
 func _draw() -> void:
