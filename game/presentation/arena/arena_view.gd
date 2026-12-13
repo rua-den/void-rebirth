@@ -13,13 +13,15 @@ const _TEX_PATHS: Dictionary = {
 	&"hollow_warden": "res://assets/enemies/hollow_warden/hollow_warden_idle_00.svg",
 }
 const _FLOOR_PATH: String = "res://assets/tiles/arena_floor/arena_floor.svg"
-## Art is drawn 32 px per 12 world-unit radius (grunt art is 32x32 at radius 12).
-const _ART_PER_RADIUS: float = 32.0 / 12.0
+## Retain the original SVG proportions and enlarge them slightly for the 0.78 DEMO1 view scale.
+const _ART_SCALE: float = 1.15
+const _BAR_GAP: float = 4.0
 
 var arena: ArenaDefinition = ArenaDefinition.fixture()
 var _snapshot: SimulationSnapshot = SimulationSnapshot.new()
 var _textures: Dictionary = {}
 var _floor: Texture2D
+var _boss_enraged: bool = false
 
 
 func _ready() -> void:
@@ -41,6 +43,14 @@ func drawn_actor_count() -> int:
 	return _snapshot.actors.size()
 
 
+## Presentation-only D15-j mood for the Hollow Warden.
+func set_boss_enraged(enraged: bool) -> void:
+	if _boss_enraged == enraged:
+		return
+	_boss_enraged = enraged
+	queue_redraw()
+
+
 func _draw() -> void:
 	var rect := Rect2(-arena.half_extents, arena.half_extents * 2.0)
 	if _floor != null:
@@ -55,14 +65,20 @@ func _draw() -> void:
 func _draw_actor(entry: CombatantSnapshot) -> void:
 	var pos: Vector2 = entry.actor.position
 	var id: StringName = entry.actor.definition_id
-	var size: float = entry.radius * _ART_PER_RADIUS
-	if _textures.has(id):
-		draw_texture_rect(_textures[id], Rect2(pos - Vector2(size, size) * 0.5, Vector2(size, size)), false)
+	var texture: Texture2D = _textures.get(id)
+	var size: Vector2
+	if texture != null:
+		size = texture.get_size() * _ART_SCALE
+		# Actor positions are ground points; preserve each original SVG's aspect and baseline.
+		var sprite_rect := Rect2(Vector2(pos.x - size.x * 0.5, pos.y - size.y), size)
+		var tint := Color(1.0, 0.68, 0.68) if id == &"hollow_warden" and _boss_enraged else Color.WHITE
+		draw_texture_rect(texture, sprite_rect, false, tint)
 	else:
+		size = Vector2.ONE * entry.radius * 2.0
 		var tint := Color("4aa3df") if entry.team == Combatant.Team.PLAYER else Color("b3413b")
-		draw_circle(pos, entry.radius, tint)
-	var bar_w: float = maxf(24.0, entry.radius * 2.0)
-	var bar_pos := Vector2(pos.x - bar_w * 0.5, pos.y - size * 0.5 - 8.0)
+		draw_circle(pos - Vector2(0.0, entry.radius), entry.radius, tint)
+	var bar_w: float = maxf(24.0, entry.radius * 1.7)
+	var bar_pos := Vector2(pos.x - bar_w * 0.5, pos.y - size.y - _BAR_GAP)
 	var fraction: float = 0.0 if entry.actor.max_hp <= 0 else clampf(float(entry.actor.hp) / float(entry.actor.max_hp), 0.0, 1.0)
-	draw_rect(Rect2(bar_pos, Vector2(bar_w, 4.0)), Color(0.0, 0.0, 0.0, 0.7))
-	draw_rect(Rect2(bar_pos, Vector2(bar_w * fraction, 4.0)), Color("4fd16a") if entry.team == Combatant.Team.PLAYER else Color("ff5a4f"))
+	draw_rect(Rect2(bar_pos, Vector2(bar_w, 3.0)), Color(0.0, 0.0, 0.0, 0.7))
+	draw_rect(Rect2(bar_pos, Vector2(bar_w * fraction, 3.0)), Color("4fd16a") if entry.team == Combatant.Team.PLAYER else Color("ff5a4f"))
