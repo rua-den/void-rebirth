@@ -1,6 +1,6 @@
 # F05 — Warrior idle controller
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at 7f927e1 under owner delegation 2026-12-13 (decisions DELEGATED, pending owner review). Evidence: [F04-F06 verification](../verification/F04-F06-arena-controllers.md).
 
 ## Goal and non-goals
 Goal: Bounded patrol, approach, attack and chain nearby targets; first playable debug prototype.

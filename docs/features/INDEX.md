@@ -8,9 +8,9 @@ Status: Phase 00 OWNER-AUTHORIZED on 2026-12-13. F00 and F01 are VERIFIED (not y
 | F01 | [Content IDs and domain contracts](F01-content-contracts.md) | F00 | VERIFIED (AC01–AC04); not integrated into main |
 | F02 | [HP, stats, damage and death](F02-combat-health.md) | F01 | VERIFIED (delegated decisions; [evidence](../verification/F02-F03-first-combat-core.md)) |
 | F03 | [Targeting, movement and attack timing](F03-targeting-movement.md) | F02 | VERIFIED (delegated decisions; [evidence](../verification/F02-F03-first-combat-core.md)) |
-| F04 | [Arena and enemy spawn](F04-arena-spawn.md) | F02, F03 | DRAFT |
-| F05 | [Warrior idle controller](F05-warrior-idle.md) | F03, F04 | DRAFT |
-| F06 | [Mage idle controller](F06-mage-idle.md) | F03, F04 | DRAFT |
+| F04 | [Arena and enemy spawn](F04-arena-spawn.md) | F02, F03 | VERIFIED (delegated decisions; [evidence](../verification/F04-F06-arena-controllers.md)) |
+| F05 | [Warrior idle controller](F05-warrior-idle.md) | F03, F04 | VERIFIED (delegated decisions; [evidence](../verification/F04-F06-arena-controllers.md)) |
+| F06 | [Mage idle controller](F06-mage-idle.md) | F03, F04 | VERIFIED (T05 comparison pending DEMO1) (delegated decisions; [evidence](../verification/F04-F06-arena-controllers.md)) |
 | F07 | [Wave and boss state machine](F07-conquest-waves.md) | F04, F02 | DRAFT |
 | F08 | [World selection and unlock](F08-world-selection.md) | F07 | DRAFT |
 | F09 | [Endless farm](F09-endless-farm.md) | F07, F08 | DRAFT |

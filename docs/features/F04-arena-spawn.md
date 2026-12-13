@@ -1,6 +1,6 @@
 # F04 — Arena and enemy spawn
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at d1ab671 under owner delegation 2026-12-13 (decisions DELEGATED, pending owner review). Evidence: [F04-F06 verification](../verification/F04-F06-arena-controllers.md).
 
 ## Goal and non-goals
 Goal: Create flat arena shell, edge spawning, enemy approach and baseline attacks through F03's application host; deliver the first executable combat composition increment.
