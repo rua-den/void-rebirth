@@ -47,6 +47,7 @@ var _hud_controls: Dictionary = {}
 
 
 func _ready() -> void:
+	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
 	_game = MvpGame.new(profile_store)
@@ -78,6 +79,7 @@ func _ready() -> void:
 		_game.clock().frame_advanced.connect(_arena_view.present_frame)
 		_game.attach_clock(self)
 		_refresh(_game.get_read_model(), true)
+		print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
 
 
 func _process(delta: float) -> void:
@@ -199,6 +201,8 @@ func _build_shell() -> void:
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
+	if _arena_view != null:
+		_arena_view.set_player_equipment(model.get("equipment", {}))
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
@@ -304,6 +308,7 @@ func _begin_discard(item_id: String) -> void:
 func _on_state_changed(model: Dictionary) -> void:
 	var previous_state: String = String(_last_model.get("app_state", ""))
 	var previous_character: String = String(_last_model.get("selected_character_id", ""))
+	var previous_equipment: Variant = _last_model.get("equipment", {})
 	var previous_mode: String = String(_last_model.get("run_mode", ""))
 	_last_model = model.duplicate(true)
 	var current_state: String = String(model.get("app_state", ""))
@@ -312,7 +317,16 @@ func _on_state_changed(model: Dictionary) -> void:
 	var profile_boundary: bool = previous_character != current_character
 	var run_boundary: bool = previous_mode != current_mode or previous_state in ["MENU", "FAILED"] or current_state in ["MENU", "FAILED"]
 	if (profile_boundary or run_boundary) and _arena_view != null and _game != null:
-		_arena_view.render(_game.snapshot())
+		print("[PLAYTEST][LIFECYCLE] cleanup boundary=state:%s->%s character=%s generation=%d attempt=%d" % [previous_state, current_state, current_character, int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
+		# Keep the FAILED terminal rig/effect visible until Retry or Leave; a terminal snapshot is
+		# intentionally emitted before the facade stops its authoritative session.
+		if current_state != "FAILED":
+			_arena_view.clear_presentation()
+			if _audio != null:
+				_audio.clear()
+			_arena_view.render(_game.snapshot())
+		else:
+			print("[PLAYTEST][LIFECYCLE] terminal_hold state=FAILED")
 	if profile_boundary or run_boundary:
 		if _confirm_action >= 0 and _profile_ready: _game.cancel_discard(_confirm_action)
 		_confirm_action = -1
@@ -320,6 +334,8 @@ func _on_state_changed(model: Dictionary) -> void:
 		_inventory_open = false
 		if current_state != "MENU" or profile_boundary:
 			_menu_inventory_open = false
+	if previous_character != current_character or previous_equipment != model.get("equipment", {}):
+		print("[PLAYTEST][EQUIPMENT] committed character=%s equipment=%s generation=%d attempt=%d" % [current_character, JSON.stringify(model.get("equipment", {})), int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
 	_refresh(_last_model)
 
 
@@ -329,11 +345,23 @@ func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 
 
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
+	var accepted: Array[Dictionary] = []
+	var current_generation: int = int(_last_model.get("generation", -1))
+	var current_attempt: int = int(_last_model.get("attempt_id", -1))
 	for event: Dictionary in events:
-		if event["type"] == SimEvent.ATTACK_HIT:
+		if int(event.get("generation", -1)) != current_generation or int(event.get("attempt_id", -1)) != current_attempt:
+			continue
+		accepted.append(event)
+		if event.get("type", &"") == SimEvent.ATTACK_HIT:
 			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]))
-	_arena_view.apply_combat_events(events)
-	if _audio != null: _audio.apply_events(events)
+	if accepted.is_empty():
+		return
+	_arena_view.apply_combat_events(accepted)
+	if _audio != null: _audio.apply_events(accepted)
+	for event: Dictionary in accepted:
+		var event_type: StringName = StringName(str(event.get("type", "")))
+		if event_type == SimEvent.ATTACK_HIT or event_type == SimEvent.ACTOR_DIED:
+			print("[PLAYTEST][COMBAT] type=%s generation=%d attempt=%d tick=%d actor=%d target=%d" % [String(event_type), int(event.get("generation", -1)), int(event.get("attempt_id", -1)), int(event.get("tick", -1)), int(event.get("actor_id", -1)), int(event.get("target_id", -1))])
 
 
 func _on_event(event: Dictionary) -> void:

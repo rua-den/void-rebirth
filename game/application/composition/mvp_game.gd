@@ -152,6 +152,7 @@ func get_read_model() -> Dictionary:
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
 		"presentation_paused": presentation_paused(),
+		"generation": session.generation(), "attempt_id": session.attempt_id(),
 	}
 
 

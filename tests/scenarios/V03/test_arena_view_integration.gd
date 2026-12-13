@@ -91,3 +91,27 @@ func test_pause_through_the_view_freezes_motion_and_resume_continues() -> void:
 	view.set_presentation_clock(false, 2)
 	rig._process(0.05)
 	assert_almost_eq(rig.action_elapsed(), elapsed + 0.1, 0.0001, "2x scales the presentation clock only")
+
+
+func test_normal_entry_projects_committed_gear_and_holds_terminal_death_until_boundary() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	view.set_player_equipment({"weapon": {"template_id": "warden_edge"}})
+	view.render(_snapshot(7, 4, Vector2(12, 18)))
+	var rig: StickmanRig = _rig(view)
+	assert_eq(rig.gear_entry(&"weapon").template_id, &"warden_edge")
+
+	var death: Dictionary = {
+		"type": SimEvent.ACTOR_DIED, "generation": 7, "attempt_id": 3,
+		"character_id": "player_warrior", "event_id": 9, "tick": 5,
+		"actor_id": 1, "actor_position": Vector2(12, 18),
+	}
+	view.apply_combat_events([death])
+	assert_true(rig.is_dead(), "resolved player death reaches the live arena rig")
+	var terminal := _snapshot(7, 5, Vector2(12, 18))
+	terminal.running = false
+	terminal.actors.clear()
+	view.render(terminal)
+	assert_true(is_instance_valid(_rig(view)), "terminal empty snapshot does not erase the death presentation")
+	assert_true(_rig(view).is_dead())
+	view.clear_presentation()
+	assert_eq(view.get_node_or_null("PlayerStickmanRig"), null, "retry/leave boundary clears terminal rig")

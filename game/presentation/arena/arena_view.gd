@@ -29,6 +29,7 @@ var _player_rig: StickmanRig
 var _player_snapshot: CombatantSnapshot
 var _presentation_paused: bool = false
 var _presentation_speed: int = 1
+var _player_equipment: Dictionary = {}
 
 
 func _init() -> void:
@@ -72,13 +73,17 @@ func _sync_player_rig() -> void:
 			player_entry = entry
 			break
 	if player_entry == null:
-		_clear_player_rig()
+		# A FAILED terminal snapshot is intentionally empty after the authoritative session stops.
+		# Keep the last live rig so the resolved death can remain visible until Retry/Leave.
+		if _snapshot.running:
+			_clear_player_rig()
 	else:
 		if _player_rig == null or not _player_rig.actor_ref.equals(player_entry.actor.actor) or _player_rig.class_id != player_entry.actor.definition_id:
 			_clear_player_rig()
 			_player_rig = StickmanRig.new()
 			_player_rig.name = "PlayerStickmanRig"
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
+			_player_rig.apply_equipment(_player_equipment)
 			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
 			add_child(_player_rig)
@@ -143,6 +148,17 @@ func set_boss_enraged(enraged: bool) -> void:
 func apply_combat_events(rows: Array[Dictionary]) -> void:
 	_enemy_layer.apply_events(rows)
 	_fx_layer.apply_events(rows)
+	if _player_rig == null:
+		return
+	for row: Dictionary in rows:
+		var event_type: StringName = StringName(str(row.get("type", "")))
+		var generation: int = int(row.get("generation", -1))
+		var actor_id: int = int(row.get("actor_id", -1))
+		var ref := ActorRef.create(generation, actor_id)
+		if event_type == SimEvent.ACTOR_DIED and actor_id == _player_rig.actor_ref.actor_id:
+			_player_rig.play_death(ref)
+		elif event_type == SimEvent.ATTACK_HIT and int(row.get("target_id", -1)) == _player_rig.actor_ref.actor_id:
+			_player_rig.play_hurt(ActorRef.create(generation, _player_rig.actor_ref.actor_id))
 
 
 ## Published reward events (EXP, loot) and the proposed level-up cue; anchored at the player.
@@ -155,6 +171,30 @@ func apply_published_event(event: Dictionary) -> void:
 
 func set_reduced_effects(enabled: bool) -> void:
 	_fx_layer.set_reduced_effects(enabled)
+
+
+## Committed facade read-model projection. Presentation never mutates this dictionary.
+func set_player_equipment(equipment: Dictionary) -> void:
+	_player_equipment = equipment.duplicate(true)
+	if _player_rig != null:
+		_player_rig.apply_equipment(_player_equipment)
+
+
+## Clears transient presentation state at a new run/profile boundary. Terminal death is retained
+## until the caller explicitly starts the next generation or leaves the run.
+func clear_presentation() -> void:
+	_fx_layer.clear()
+	_enemy_layer.clear()
+	_fx_player_id = -1
+	_fx_boss_id = -1
+	_previous_snapshot = null
+	_previous_positions.clear()
+	_pending_snapshot = false
+	_draw_positions.clear()
+	_boss_enraged = false
+	if _player_rig != null:
+		_clear_player_rig()
+	queue_redraw()
 
 
 func fx_layer() -> FxLayer:
@@ -203,7 +243,7 @@ func _clear_player_rig() -> void:
 
 
 func _draw() -> void:
-	if _player_snapshot != null and _player_rig != null:
+	if _player_snapshot != null and _player_rig != null and not _player_rig.is_dead():
 		var at := _presented_position(_player_snapshot)
 		draw_set_transform(at, 0.0, Vector2(1.0, 0.27))
 		draw_circle(Vector2.ZERO, 19.0, Color(0.02, 0.02, 0.045, 0.56), true, -1.0, true)
