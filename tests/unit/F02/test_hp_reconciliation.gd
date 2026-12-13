@@ -43,7 +43,7 @@ func test_equip_then_unequip_roundtrip_applies_each_change_once() -> void:
 	assert_eq(state.final_stats().defense, 3)
 	assert_eq(equip.hp_after, 200)
 	var unequip: StatChangeResult = state.change_stat_inputs(1, NO_CONTRIBUTIONS)
-	assert_eq([state.max_hp(), state.hp()], [220, 200], "delta < 0: hp = min(200, 220), no heal and no loss")
+	assert_eq([state.max_hp(), state.hp()], [220, 170], "delta -30: missing 50 HP preserved, no heal")
 	assert_eq(unequip.hp_before, 200)
 
 
@@ -53,7 +53,7 @@ func test_decrease_clamps_to_new_max_and_never_kills() -> void:
 	state.change_stat_inputs(1, items)
 	assert_eq(state.hp(), 250, "full HP preserved at full after increase")
 	state.change_stat_inputs(1, NO_CONTRIBUTIONS)
-	assert_eq(state.hp(), 220, "hp = min(hp, new_max)")
+	assert_eq(state.hp(), 220, "full HP stays full: clamp(250 - 30, 1, 220)")
 	var tiny: ClassStatProfile = ClassStatProfile.create(&"tiny", &"t", StatBlock.create(10, 1, 0), StatBlock.new())
 	var diag := ValidationResult.new()
 	var big: Array[StatContribution] = [StatContribution.create(&"big", StatBlock.create(90, 0, 0), StatBlock.new())]
@@ -65,7 +65,7 @@ func test_decrease_clamps_to_new_max_and_never_kills() -> void:
 	assert_eq(living.hp(), 1)
 	var shrink: StatChangeResult = living.change_stat_inputs(1, NO_CONTRIBUTIONS)  # max 100 -> 10, hp 1
 	assert_true(shrink.accepted)
-	assert_eq(living.hp(), 1, "min(1, 10) stays 1, stays alive")
+	assert_eq(living.hp(), 1, "clamp(1 - 90, 1, 10) = 1, stays alive")
 	assert_true(living.is_alive())
 
 
@@ -130,3 +130,34 @@ func test_damage_uses_stats_current_at_resolution() -> void:
 	state.change_stat_inputs(1, items)
 	var after: DamageResult = state.apply_damage(DamageRequest.create(ActorRef.create(1, 9), state.actor(), 10))
 	assert_eq(after.damage, 7, "equip in phase 0 affects that tick's damage")
+
+
+func test_roundtrip_is_neutral_for_injured_actor() -> void:
+	var state: ActorCombatState = _warrior()
+	_hit(state, 102)  # 120/220
+	var plate: Array[StatContribution] = [
+		StatContribution.create(&"plate", StatBlock.create(165, 0, 0), StatBlock.new())
+	]
+	state.change_stat_inputs(1, plate)
+	assert_eq([state.hp(), state.max_hp()], [285, 385])
+	state.change_stat_inputs(1, NO_CONTRIBUTIONS)
+	assert_eq([state.hp(), state.max_hp()], [120, 220], "not healed")
+	for i: int in 3:
+		state.change_stat_inputs(1, plate)
+		state.change_stat_inputs(1, NO_CONTRIBUTIONS)
+	assert_eq(state.hp(), 120, "repeated roundtrips grant no healing")
+
+
+func test_unequip_below_one_floors_at_one_and_reequip_adds_delta() -> void:
+	var state: ActorCombatState = _warrior()
+	var plate: Array[StatContribution] = [
+		StatContribution.create(&"plate", StatBlock.create(165, 0, 0), StatBlock.new())
+	]
+	state.change_stat_inputs(1, plate)
+	_hit(state, 287)  # 285 damage -> 100/385
+	assert_eq(state.hp(), 100)
+	state.change_stat_inputs(1, NO_CONTRIBUTIONS)
+	assert_eq([state.hp(), state.max_hp()], [1, 220], "100 - 165 < 1 floors at 1")
+	assert_true(state.is_alive())
+	state.change_stat_inputs(1, plate)
+	assert_eq([state.hp(), state.max_hp()], [166, 385])

@@ -77,6 +77,14 @@
         "tests/unit/F10/test_inventory.gd",
         "tests/integration/F10/test_loot_delivery.gd"
       ]
+    },
+    {
+      "id": "F11",
+      "scripts": [
+        "tests/unit/F11/test_equipment_transactions.gd",
+        "tests/unit/F11/test_modifier_contributions.gd",
+        "tests/integration/F11/test_equipment_stat_hp.gd"
+      ]
     }
   ]
 }
