@@ -20,6 +20,8 @@ var _pending_snapshot: bool = false
 var _floor_art := FloorArt.new()
 var _enemy_layer := EnemyLayer.new()
 var _fx_layer := FxLayer.new()
+## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
+var audio: AudioDirector
 var _fx_player_id: int = -1
 var _fx_boss_id: int = -1
 var _boss_enraged: bool = false
@@ -177,10 +179,14 @@ func _sync_fx_bindings() -> void:
 		_fx_player_id = player_id
 		if player_id >= 0:
 			_fx_layer.bind_player(player_id, class_id)
+			if audio != null:
+				audio.bind_player(player_id, class_id)
 	if boss_id != _fx_boss_id:
 		_fx_boss_id = boss_id
 		if boss_id >= 0:
 			_fx_layer.bind_boss(boss_id)
+			if audio != null:
+				audio.bind_boss(boss_id)
 
 
 ## F14 calls this on ATTACK_HIT; only the live player reference can animate the rig.

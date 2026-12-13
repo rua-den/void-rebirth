@@ -138,7 +138,8 @@
       "scripts": [
         "tests/unit/V01/test_rig_scenes.gd",
         "tests/unit/V01/test_rig_structure.gd",
-        "tests/scenarios/V01/test_rig_in_scene_tree.gd"
+        "tests/scenarios/V01/test_rig_in_scene_tree.gd",
+        "tests/unit/V01/test_rig_polish.gd"
       ]
     },
     {
@@ -161,7 +162,8 @@
       "scripts": [
         "tests/unit/V04/test_enemy_layer.gd",
         "tests/unit/V04/test_enemy_view.gd",
-        "tests/scenarios/V04/test_preview_smoke.gd"
+        "tests/scenarios/V04/test_preview_smoke.gd",
+        "tests/unit/V04/test_enemy_scenes.gd"
       ]
     },
     {
@@ -191,13 +193,34 @@
       "id": "V09",
       "scripts": [
         "tests/unit/V09/test_fx_layer.gd",
-        "tests/scenarios/V09/test_fx_projection.gd"
+        "tests/scenarios/V09/test_fx_projection.gd",
+        "tests/unit/V09/test_fx_polish.gd"
       ]
     },
     {
       "id": "V11",
       "scripts": [
         "tests/unit/V11/test_world_cards.gd"
+      ]
+    },
+    {
+      "id": "V07",
+      "scripts": [
+        "tests/unit/V07/test_class_preview.gd"
+      ]
+    },
+    {
+      "id": "V10",
+      "scripts": [
+        "tests/unit/V10/test_inventory_screen.gd"
+      ]
+    },
+    {
+      "id": "V14",
+      "scripts": [
+        "tests/unit/V14/test_audio_director.gd",
+        "tests/unit/V14/test_audio_synth.gd",
+        "tests/scenarios/V14/test_audio_scenarios.gd"
       ]
     }
   ]

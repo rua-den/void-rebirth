@@ -14,6 +14,7 @@ var _widgets := Widgets.new()
 
 var _game: MvpGame
 var _arena_view: ArenaView
+var _audio: AudioDirector
 var _reward_scope: Dictionary = {}
 var _shown_level: int = -1
 var _root: VBoxContainer
@@ -56,6 +57,11 @@ func _ready() -> void:
 	_game.action_rejected.connect(_on_rejected)
 	_game.action_completed.connect(_on_action_completed)
 	_build_shell()
+	_audio = AudioDirector.new()
+	_audio.name = "AudioDirector"
+	add_child(_audio)
+	_arena_view.audio = _audio
+	get_viewport().gui_focus_changed.connect(_on_gui_focus_changed)
 	var result: SaveLoadResult = _game.initialize()
 	if result.status == SaveLoadResult.STATUS_FAILED or not result.has_profile():
 		_startup_load_failed = true
@@ -77,6 +83,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _profile_ready:
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
+		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
 		_refresh(_current_read_model())
@@ -200,6 +207,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	var boss: Dictionary = model.get("boss", {})
 	_set_boss_enraged(bool(boss.get("present", false)) and bool(boss.get("enraged", false)))
 	_announce_level(model)
+	if _audio != null: _audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
 	var signature: String = _make_layout_signature(model)
 	if force_rebuild or signature != _layout_signature:
 		var old_scroll: int = 0 if _inventory_scroll == null else _inventory_scroll.scroll_vertical
@@ -325,6 +333,7 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 		if event["type"] == SimEvent.ATTACK_HIT:
 			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]))
 	_arena_view.apply_combat_events(events)
+	if _audio != null: _audio.apply_events(events)
 
 
 func _on_event(event: Dictionary) -> void:
@@ -332,6 +341,7 @@ func _on_event(event: Dictionary) -> void:
 		_set_boss_enraged(true)
 	if _arena_view != null:
 		_arena_view.apply_published_event(event)
+	if _audio != null: _audio.apply_reward(event)
 	if String(event.get("type", "")) == "enemy_reward":
 		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
 		var loot: String = String(event.get("loot_status", ""))
@@ -366,6 +376,7 @@ func _dispatch(action: Callable, success_message: String) -> void:
 		return
 	var result: Dictionary = action.call()
 	if bool(result.get("accepted", false)):
+		if _audio != null: _audio.play_ui(&"confirm")
 		if String(result.get("reason", "")) == "queued_for_step":
 			_pending_actions[int(result.get("action_id", -1))] = {"success_message": success_message}
 			_set_pending_feedback()
@@ -435,6 +446,11 @@ func _fallback_menu_model() -> Dictionary:
 
 ## The facade publishes no level_up event, so presentation derives the cue from the read model
 ## (a rising level during a run). Scope comes from the last reward event of the same run.
+func _on_gui_focus_changed(control: Control) -> void:
+	if control is BaseButton and _audio != null:
+		if _audio != null: _audio.play_ui(&"focus")
+
+
 func _announce_level(model: Dictionary) -> void:
 	var level: int = int(model.get("level", 1))
 	var running: bool = String(model.get("app_state", "MENU")) in ["RUNNING", "PAUSED"]
@@ -443,6 +459,7 @@ func _announce_level(model: Dictionary) -> void:
 		event["type"] = "level_up"
 		event["level"] = level
 		_arena_view.apply_published_event(event)
+		if _audio != null: _audio.apply_reward(event)
 	_shown_level = level if running else -1
 
 
