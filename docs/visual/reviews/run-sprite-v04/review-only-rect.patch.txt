@@ -1,0 +1,13 @@
+diff --git a/game/presentation/characters/production_lab/sprite_run.gd b/game/presentation/characters/production_lab/sprite_run.gd
+index 172e408..11866b1 100644
+--- a/game/presentation/characters/production_lab/sprite_run.gd
++++ b/game/presentation/characters/production_lab/sprite_run.gd
+@@ -48,7 +48,7 @@ func _ready() -> void:
+     for i: int in COUNT:
+         var data: Dictionary = _frames[i]
+         var rect: Array = data["rect"]
+-        if int(data["index"]) != i or rect != [i % 4 * 384, floori(float(i) / 4.0) * 384, 384, 384]:
++        if int(data["index"]) != i or rect.size() != 4 or float(rect[0]) != float(i % 4 * 384) or float(rect[1]) != float(floori(float(i) / 4.0) * 384) or float(rect[2]) != 384.0 or float(rect[3]) != 384.0:
+             load_status = "Frame order or rect mismatch."
+             return
+         var cell := AtlasTexture.new()
