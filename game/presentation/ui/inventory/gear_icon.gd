@@ -1,0 +1,181 @@
+extends Control
+## Procedural, original vector icon for one GearDisplay entry. Pure drawing: it reads the entry's
+## icon_key and colours, owns no state beyond presentation and never alters inventory data.
+## Glyphs are authored on a 100x100 canvas and scaled to the control size.
+
+const TIER_COLORS: Array[Color] = [Color("6b7685"), Color("b4bcc8"), Color("6a9ad8"), Color("b48cff")]
+
+var entry: GearDisplay.Entry
+## Dimmed silhouette used for an empty equipment slot.
+var ghost: bool = false
+var equipped: bool = false
+
+
+static func tier_color(tier: int) -> Color:
+	return TIER_COLORS[clampi(tier, 0, TIER_COLORS.size() - 1)]
+
+
+static func tier_name(tier: int) -> String:
+	return ["Starter", "Tier I", "Tier II", "Tier III"][clampi(tier, 0, 3)]
+
+
+static func create(for_entry: GearDisplay.Entry, extent: float, is_ghost: bool = false) -> Control:
+	var icon: Control = (load("res://game/presentation/ui/inventory/gear_icon.gd") as GDScript).new()
+	icon.set("entry", for_entry)
+	icon.set("ghost", is_ghost)
+	icon.custom_minimum_size = Vector2(extent, extent)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+
+func _draw() -> void:
+	if entry == null:
+		return
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("0d121a")
+	plate.border_color = tier_color(entry.tier) if not ghost else Color("2a3340")
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(8)
+	draw_style_box(plate, Rect2(Vector2.ZERO, size))
+	if entry.tier >= 2 and not ghost:
+		var glow: Color = entry.accent
+		glow.a = 0.14 if entry.tier == 2 else 0.24
+		draw_circle(size * 0.5, size.x * 0.42, glow)
+	draw_set_transform(Vector2.ZERO, 0.0, size / 100.0)
+	_glyph()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _tint(c: Color) -> Color:
+	if not ghost:
+		return c
+	return Color(0.32, 0.38, 0.46, 0.55)
+
+
+func _poly(points: PackedVector2Array, fill: Color, edge: Color = Color("07090d")) -> void:
+	draw_colored_polygon(points, _tint(fill))
+	var loop: PackedVector2Array = points.duplicate()
+	loop.append(points[0])
+	draw_polyline(loop, _tint(edge) if not ghost else _tint(fill), 2.0)
+
+
+func _glyph() -> void:
+	var p: Color = entry.primary
+	var s: Color = entry.secondary
+	var a: Color = entry.accent
+	match String(entry.icon_key):
+		"weapon_rusted": _sword(p, s, a, 0.9, 5.0, false, true)
+		"weapon_falchion": _falchion(p, s, a)
+		"weapon_warden": _sword(p, s, a, 1.0, 8.0, true, false)
+		"weapon_plain": _sword(p, s, a, 0.7, 4.0, false, false)
+		"armor_hide": _armor(p, s, a, 0)
+		"armor_mail": _armor(p, s, a, 1)
+		"armor_hollow": _armor(p, s, a, 2)
+		"armor_plain": _armor(p, s, a, 3)
+		"trinket_bone": _bone(p, s, a)
+		"trinket_ember": _ember(p, s, a)
+		"trinket_void": _shard(p, s, a)
+		_: _dashed_ring()
+
+
+## Diagonal blade from lower-left hilt to upper-right tip.
+func _sword(blade: Color, guard: Color, accent: Color, length: float, width: float, glow: bool, notched: bool) -> void:
+	var hilt := Vector2(28.0, 74.0)
+	var tip: Vector2 = hilt + Vector2(46.0, -50.0) * length
+	var dir: Vector2 = (tip - hilt).normalized()
+	var nrm := Vector2(-dir.y, dir.x)
+	var base: Vector2 = hilt + dir * 10.0
+	if glow:
+		draw_line(base, tip, _tint(Color(accent, 0.35)), width * 2.6)
+	var body: PackedVector2Array = [base + nrm * width, tip - dir * 8.0 + nrm * width * 0.6, tip, tip - dir * 8.0 - nrm * width * 0.6, base - nrm * width]
+	_poly(body, blade)
+	draw_line(base + dir * 4.0, tip - dir * 8.0, _tint(accent), 1.5)
+	if notched:
+		for t: float in [0.35, 0.55, 0.72]:
+			var at: Vector2 = base.lerp(tip, t)
+			draw_circle(at + nrm * width * 0.5, 2.2, _tint(guard))
+		draw_line(base + dir * 14.0 - nrm * width, base + dir * 14.0 + nrm * width, _tint(guard), 3.0)
+	var g: Vector2 = hilt + dir * 8.0
+	draw_line(g - nrm * 12.0, g + nrm * 12.0, _tint(guard), 5.0)
+	draw_line(hilt + dir * 8.0, hilt - dir * 4.0, _tint(Color("4a3324")), 5.0)
+	draw_circle(hilt - dir * 6.0, 3.6, _tint(accent))
+
+
+func _falchion(blade: Color, guard: Color, accent: Color) -> void:
+	var pts := PackedVector2Array()
+	var back := PackedVector2Array()
+	for i: int in range(0, 11):
+		var t: float = float(i) / 10.0
+		var c := Vector2(30.0 + 44.0 * t, 70.0 - 52.0 * t) + Vector2(-1.0, -1.0).normalized().rotated(PI * 0.5) * sin(t * PI) * -8.0
+		pts.append(c + Vector2(4.5 * (1.0 - t * 0.6), 4.5 * (1.0 - t * 0.6)))
+		back.append(c - Vector2(4.5 * (1.0 - t * 0.8), 4.5 * (1.0 - t * 0.8)))
+	back.reverse()
+	pts.append_array(back)
+	_poly(pts, blade)
+	draw_line(Vector2(34.0, 66.0), Vector2(68.0, 24.0), _tint(accent), 1.5)
+	draw_line(Vector2(20.0, 62.0), Vector2(40.0, 80.0), _tint(guard), 5.0)
+	draw_arc(Vector2(30.0, 71.0), 11.0, PI * 0.55, PI * 1.6, 12, _tint(guard), 3.0)
+	draw_line(Vector2(30.0, 72.0), Vector2(22.0, 84.0), _tint(Color("4a3324")), 5.0)
+	draw_circle(Vector2(21.0, 85.0), 3.4, _tint(accent))
+
+
+func _armor(main: Color, trim: Color, accent: Color, kind: int) -> void:
+	var torso: PackedVector2Array = [Vector2(34, 22), Vector2(42, 16), Vector2(58, 16), Vector2(66, 22),
+		Vector2(78, 30), Vector2(72, 46), Vector2(68, 44), Vector2(68, 84), Vector2(32, 84), Vector2(32, 44),
+		Vector2(28, 46), Vector2(22, 30)]
+	if kind == 3:
+		torso = [Vector2(38, 18), Vector2(62, 18), Vector2(76, 30), Vector2(70, 42), Vector2(68, 82), Vector2(32, 82), Vector2(30, 42), Vector2(24, 30)]
+	_poly(torso, main)
+	_poly([Vector2(42, 16), Vector2(50, 28), Vector2(58, 16)], trim)
+	match kind:
+		0:
+			for y: float in [44.0, 56.0, 68.0]:
+				draw_line(Vector2(38, y), Vector2(62, y), _tint(accent), 1.6)
+				for x: float in [41.0, 50.0, 59.0]:
+					draw_line(Vector2(x, y - 3.0), Vector2(x, y + 3.0), _tint(accent), 1.4)
+		1:
+			_poly([Vector2(18, 26), Vector2(34, 20), Vector2(36, 34), Vector2(22, 38)], trim)
+			_poly([Vector2(82, 26), Vector2(66, 20), Vector2(64, 34), Vector2(78, 38)], trim)
+			for p: Vector2 in [Vector2(40, 40), Vector2(60, 40), Vector2(40, 56), Vector2(60, 56), Vector2(50, 70)]:
+				draw_circle(p, 2.4, _tint(accent))
+			draw_line(Vector2(32, 76), Vector2(68, 76), _tint(accent), 2.0)
+		2:
+			draw_polyline(PackedVector2Array([Vector2(50, 28), Vector2(46, 44), Vector2(54, 58), Vector2(48, 80)]), _tint(Color(accent, 0.9)), 3.0)
+			draw_polyline(PackedVector2Array([Vector2(36, 36), Vector2(42, 50)]), _tint(accent), 2.0)
+			draw_polyline(PackedVector2Array([Vector2(64, 36), Vector2(58, 50)]), _tint(accent), 2.0)
+		_:
+			draw_line(Vector2(50, 28), Vector2(50, 80), _tint(accent), 1.5)
+
+
+func _bone(bone: Color, shade: Color, cord: Color) -> void:
+	draw_arc(Vector2(50, 30), 16.0, PI * 1.05, PI * 1.95, 14, _tint(shade), 2.0)
+	draw_line(Vector2(30, 76), Vector2(70, 40), _tint(shade), 9.0)
+	draw_line(Vector2(30, 76), Vector2(70, 40), _tint(bone), 6.0)
+	for end: Vector2 in [Vector2(28, 70), Vector2(34, 80), Vector2(66, 36), Vector2(72, 46)]:
+		draw_circle(end, 6.0, _tint(shade))
+		draw_circle(end, 4.6, _tint(bone))
+	draw_circle(Vector2(50, 58), 2.0, _tint(cord))
+
+
+func _ember(main: Color, deep: Color, bright: Color) -> void:
+	draw_circle(Vector2(50, 52), 30.0, _tint(Color(main, 0.18)))
+	draw_circle(Vector2(50, 52), 24.0, _tint(deep))
+	draw_arc(Vector2(50, 52), 24.0, 0.0, TAU, 28, _tint(bright), 2.0)
+	var flame: PackedVector2Array = [Vector2(50, 30), Vector2(62, 52), Vector2(56, 70), Vector2(44, 70), Vector2(38, 52), Vector2(46, 44)]
+	_poly(flame, main, deep)
+	_poly([Vector2(50, 46), Vector2(56, 60), Vector2(52, 68), Vector2(46, 68), Vector2(44, 58)], bright, main)
+
+
+func _shard(main: Color, deep: Color, bright: Color) -> void:
+	draw_circle(Vector2(50, 50), 32.0, _tint(Color(bright, 0.14)))
+	var crystal: PackedVector2Array = [Vector2(50, 12), Vector2(66, 40), Vector2(58, 84), Vector2(42, 84), Vector2(34, 40)]
+	_poly(crystal, main, deep)
+	_poly([Vector2(50, 12), Vector2(58, 40), Vector2(50, 84), Vector2(42, 84), Vector2(34, 40)], deep, deep)
+	draw_line(Vector2(50, 18), Vector2(50, 76), _tint(bright), 1.6)
+	draw_line(Vector2(34, 40), Vector2(66, 40), _tint(bright), 1.2)
+
+
+func _dashed_ring() -> void:
+	for i: int in range(12):
+		var a0: float = TAU * float(i) / 12.0
+		draw_arc(Vector2(50, 50), 24.0, a0, a0 + TAU / 24.0, 4, _tint(Color("46505e")), 3.0)
