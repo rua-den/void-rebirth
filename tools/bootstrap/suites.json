@@ -36,6 +36,16 @@
         "tests/integration/F06/test_mage_combat_behavior.gd",
         "tests/scenarios/F06/test_warrior_vs_mage_distinction.gd"
       ]
+    },
+    {
+      "id": "F10",
+      "scripts": [
+        "tests/unit/F10/test_item_catalog.gd",
+        "tests/unit/F10/test_loot_roller.gd",
+        "tests/unit/F10/test_entitlement_ledger.gd",
+        "tests/unit/F10/test_inventory.gd",
+        "tests/integration/F10/test_loot_delivery.gd"
+      ]
     }
   ]
 }
