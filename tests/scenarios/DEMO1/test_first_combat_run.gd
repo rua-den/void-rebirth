@@ -122,7 +122,7 @@ func test_dead_overlay_line_and_zero_hp() -> void:
 	_run_until_dead(_run)
 	assert_true(_run.dead)
 	var text: String = _run.overlay_text(1, false)
-	assert_string_contains(text, "DEAD - press R to retry / Esc to quit")
+	assert_string_contains(text, "FAILED - R retry")
 	assert_string_contains(text, "HP: 0/")
 
 
