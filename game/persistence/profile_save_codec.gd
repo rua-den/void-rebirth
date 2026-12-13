@@ -82,20 +82,26 @@ static func _validate_character(id: String, rec: Dictionary, path: String, out: 
 	for key: String in ["level", "exp", "next_wave", "item_counter", "attempt_counter", "run_seed"]:
 		if rec.has(key) and not _is_safe_integer(rec[key]):
 			out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + "." + key, "Must be an integer within the exact JSON-safe range.")
-	if _is_integer(rec.get("level", 0)) and (int(rec["level"]) < 1 or int(rec["level"]) > MAX_LEVEL):
+	var level_is_integer: bool = _is_safe_integer(rec.get("level", null))
+	var exp_is_integer: bool = _is_safe_integer(rec.get("exp", null))
+	var item_counter_is_integer: bool = _is_safe_integer(rec.get("item_counter", null))
+	if level_is_integer and (int(rec["level"]) < 1 or int(rec["level"]) > MAX_LEVEL):
 		out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".level", "Must be in 1..30.")
-	if _is_integer(rec.get("exp", 0)) and int(rec["exp"]) < 0:
+	if exp_is_integer and int(rec["exp"]) < 0:
 		out.add(ValidationResult.CODE_NEGATIVE, id, path + ".exp", "Must be nonnegative.")
-	if int(rec.get("level", 0)) == MAX_LEVEL and int(rec.get("exp", -1)) != 0:
-		out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".exp", "Must be zero at level 30.")
-	elif int(rec.get("level", 0)) >= 1 and int(rec.get("level", 0)) < MAX_LEVEL and _is_integer(rec.get("exp", null)):
-		var threshold: int = 15 + 8 * int(rec["level"]) + int(rec["level"]) * int(rec["level"])
-		if int(rec["exp"]) >= threshold:
-			out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".exp", "EXP must be below the D10 threshold for this level.")
-	if _is_integer(rec.get("next_wave", 0)) and (int(rec["next_wave"]) < 1 or int(rec["next_wave"]) > 30):
+	if level_is_integer and exp_is_integer:
+		var level: int = int(rec["level"])
+		var exp: int = int(rec["exp"])
+		if level == MAX_LEVEL and exp != 0:
+			out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".exp", "Must be zero at level 30.")
+		elif level >= 1 and level < MAX_LEVEL:
+			var threshold: int = 15 + 8 * level + level * level
+			if exp >= threshold:
+				out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".exp", "EXP must be below the D10 threshold for this level.")
+	if _is_safe_integer(rec.get("next_wave", null)) and (int(rec["next_wave"]) < 1 or int(rec["next_wave"]) > 30):
 		out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".next_wave", "Must be in 1..30.")
 	for key: String in ["item_counter", "attempt_counter"]:
-		if _is_integer(rec.get(key, 0)) and int(rec[key]) < 0:
+		if _is_safe_integer(rec.get(key, null)) and int(rec[key]) < 0:
 			out.add(ValidationResult.CODE_NEGATIVE, id, path + "." + key, "Must be nonnegative.")
 	if typeof(rec.get("conquest_complete", false)) != TYPE_BOOL:
 		out.add(ValidationResult.CODE_NULL_VALUE, id, path + ".conquest_complete", "Must be boolean.")
@@ -112,7 +118,7 @@ static func _validate_character(id: String, rec: Dictionary, path: String, out: 
 	# Current D07 records use character ids as inventory ID prefixes. Preserve independent identity.
 	for item_id: Variant in seen:
 		var suffix := str(item_id).trim_prefix(id + "#")
-		if not str(item_id).begins_with(id + "#") or not suffix.is_valid_int() or int(suffix) < 1 or int(suffix) > int(rec.get("item_counter", -1)):
+		if not str(item_id).begins_with(id + "#") or not suffix.is_valid_int() or int(suffix) < 1 or not item_counter_is_integer or int(suffix) > int(rec["item_counter"]):
 			out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".item_counter", "Item ids must be character_id#n within item_counter.")
 
 
@@ -131,7 +137,7 @@ static func _check_exact_keys(data: Dictionary, expected: Array, path: String, o
 
 
 static func _normalize(value: Variant) -> Variant:
-	if typeof(value) == TYPE_FLOAT and _is_integer(value):
+	if typeof(value) == TYPE_FLOAT and _is_safe_integer(value):
 		return int(value)
 	if value is Array:
 		var array: Array = []
@@ -211,6 +217,8 @@ static func _sanitize_equipment(profile: Dictionary, template_slots: Dictionary,
 		if not rec is Dictionary or not rec.get("equipment") is Dictionary:
 			continue
 		var equipment: Dictionary = rec["equipment"]
+		var item_counter_is_integer: bool = _is_safe_integer(rec.get("item_counter", null))
+		var item_counter: int = int(rec["item_counter"]) if item_counter_is_integer else -1
 		var inventory_ids: Dictionary = {}
 		if rec.get("inventory") is Array:
 			for item: Variant in rec["inventory"]:
@@ -232,7 +240,7 @@ static func _sanitize_equipment(profile: Dictionary, template_slots: Dictionary,
 				var suffix := item_id.trim_prefix(id + "#")
 				if template_id == "" or item_id == "" or inventory_ids.has(item_id) or equipment_ids.has(item_id):
 					reason = "duplicate or empty equipment identity"
-				elif not item_id.begins_with(id + "#") or not suffix.is_valid_int() or int(suffix) < 1 or int(suffix) > int(rec.get("item_counter", -1)):
+				elif not item_id.begins_with(id + "#") or not suffix.is_valid_int() or int(suffix) < 1 or not item_counter_is_integer or int(suffix) > item_counter:
 					reason = "equipment identity outside character counter"
 				elif not template_slots.has(template_id) or str(template_slots[template_id]) != slot:
 					reason = "unknown template or template slot mismatch"

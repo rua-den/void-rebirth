@@ -26,6 +26,15 @@ func _write_json(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 	file.close()
 
+func _write_text(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+func _read_candidate_level(path: String) -> int:
+	var decoded: Dictionary = ProfileSaveCodec.decode(FileAccess.open(path, FileAccess.READ).get_as_text())
+	return int(decoded["data"]["characters"]["mage_1"]["level"])
+
 func test_missing_save_returns_default_new_profile_and_first_checkpoint_writes() -> void:
 	var store := ProfileSaveStore.create(DIR)
 	var loaded := store.load_snapshot()
@@ -69,6 +78,32 @@ func test_corrupt_primary_is_quarantined_and_valid_backup_recovered() -> void:
 	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
 	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["level"], 5)
 	assert_true(FileAccess.file_exists(DIR + "profile.corrupt.json"))
+
+func test_failed_primary_quarantine_keeps_valid_backup_across_load_and_save() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(6)).succeeded())
+	_write_text(DIR + "profile.json", "{truncated-primary")
+	store.fault_hook = func(phase: String) -> bool:
+		return phase == "before_candidate_quarantine" or phase == "before_primary_quarantine"
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_true(loaded.diagnostics.has_code(ValidationResult.CODE_NULL_VALUE), "quarantine failure is retained with the primary diagnostics")
+	assert_true(loaded.notices.any(func(notice: String) -> bool: return notice.contains("could not be quarantined")))
+	assert_eq(FileAccess.open(DIR + "profile.json", FileAccess.READ).get_as_text(), "{truncated-primary")
+	var failed_save: SaveResult = store.save_snapshot(_snapshot(7))
+	assert_eq(failed_save.status, SaveResult.STATUS_IO_ERROR)
+	assert_true(FileAccess.file_exists(DIR + "profile.json.bak"), "the verified usable backup is never replaced by the invalid primary")
+	assert_eq(_read_candidate_level(DIR + "profile.json.bak"), 5)
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_primary_quarantine"
+	assert_eq(store.save_snapshot(_snapshot(7)).status, SaveResult.STATUS_IO_ERROR)
+	assert_false(FileAccess.file_exists(DIR + "profile.json"))
+	assert_eq(_read_candidate_level(DIR + "profile.json.bak"), 5, "backup survives interruption after invalid primary quarantine")
+	assert_eq(store.load_snapshot().status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	store.fault_hook = Callable()
+	assert_true(store.save_snapshot(_snapshot(7)).succeeded())
+	assert_eq(_read_candidate_level(DIR + "profile.json.bak"), 5)
+	assert_eq(store.load_snapshot().snapshot.data["characters"]["mage_1"]["level"], 7)
 
 func test_interruption_before_rotation_keeps_old_primary_and_after_rotation_recovers_backup() -> void:
 	var store := ProfileSaveStore.create(DIR)

@@ -101,3 +101,24 @@ func test_inventory_template_must_exist_in_validated_catalog() -> void:
 	var profile := _profile()
 	profile["characters"][CHAR_ID]["inventory"][0]["template_id"] = "missing_template"
 	assert_true(ProfileSaveCodec.validate(profile, TEMPLATES).has_issue(ValidationResult.CODE_UNKNOWN_KIND, "characters.warrior_1.inventory[0].template_id"))
+
+
+func test_malformed_or_missing_integer_fields_return_diagnostics_without_cast_errors() -> void:
+	var profile := _profile()
+	profile["characters"][CHAR_ID].erase("level")
+	var decoded: Dictionary = ProfileSaveCodec.decode(JSON.stringify(profile), TEMPLATES)
+	assert_false(decoded["diagnostics"].is_valid())
+	assert_true(decoded["diagnostics"].has_issue(ValidationResult.CODE_NULL_VALUE, "characters.warrior_1.level"))
+
+	profile = _profile()
+	profile["characters"][CHAR_ID]["level"] = {"bad": 4}
+	profile["characters"][CHAR_ID]["item_counter"] = {"bad": 2}
+	decoded = ProfileSaveCodec.decode(JSON.stringify(profile), TEMPLATES)
+	assert_false(decoded["diagnostics"].is_valid())
+	assert_true(decoded["diagnostics"].has_issue(ValidationResult.CODE_OUT_OF_RANGE, "characters.warrior_1.level"))
+	assert_true(decoded["diagnostics"].has_issue(ValidationResult.CODE_OUT_OF_RANGE, "characters.warrior_1.item_counter"))
+
+	profile = _profile()
+	profile["characters"][CHAR_ID]["run_seed"] = 1e100
+	decoded = ProfileSaveCodec.decode(JSON.stringify(profile), TEMPLATES)
+	assert_false(decoded["diagnostics"].is_valid(), "unsafe finite JSON numbers must not be converted to integers")
