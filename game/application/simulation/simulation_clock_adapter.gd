@@ -64,12 +64,9 @@ func notify_focus_regained() -> void:
 		_accumulator.clear()
 
 
-## OS minimize: checkpoint the current focus-loss cycle and auto-pause.
+## OS minimize: auto-pause. A real focus-out notification owns the checkpoint.
 func notify_minimized() -> void:
 	_was_minimized = true
-	if not _focus_checkpointed:
-		checkpoint_requested.emit(REASON_FOCUS_LOST)
-		_focus_checkpointed = true
 	_auto_pause = true
 	_accumulator.clear()
 
@@ -77,9 +74,8 @@ func notify_minimized() -> void:
 ## OS restore: clear minimize pause only when the window is focused.
 func notify_window_restored() -> void:
 	_was_minimized = false
-	if _focus_flag_is_clear:
-		_auto_pause = false
-		_accumulator.clear()
+	_auto_pause = false
+	_accumulator.clear()
 
 
 ## One rendered frame. Returns the number of host steps run (0 while paused or not running).
@@ -102,12 +98,14 @@ func advance_frame(frame_delta: float) -> int:
 
 func _process(delta: float) -> void:
 	var minimized: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
+	var restored_this_frame := false
 	if minimized and not _was_minimized:
 		_was_minimized = true
 		notify_minimized()
 	elif not minimized and _was_minimized:
 		notify_window_restored()
-	advance_frame(delta)
+		restored_this_frame = true
+	advance_frame(0.0 if restored_this_frame else delta)
 	if frame_advanced.has_connections():
 		var interpolation := 1.0 if is_paused() else _accumulator.accumulated() / CombatConstants.DT
 		frame_advanced.emit(interpolation)
@@ -118,7 +116,6 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			notify_focus_lost()
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
-			if not _was_minimized:
-				notify_focus_regained()
+			notify_focus_regained()
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			checkpoint_requested.emit(REASON_QUIT_REQUESTED)

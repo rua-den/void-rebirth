@@ -71,18 +71,23 @@ func test_focus_loss_checkpoints_once_and_simulation_continues() -> void:
 	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1)
 
 
-func test_minimize_pauses_and_restore_while_unfocused_stays_paused_until_focus_returns() -> void:
+func test_minimize_pauses_and_restore_resumes_without_catch_up_in_any_focus_order() -> void:
 	watch_signals(_adapter)
+	assert_eq(_adapter.advance_frame(0.01), 0)
 	_adapter.notify_minimized()
 	assert_true(_adapter.is_paused())
-	assert_signal_emitted_with_parameters(_adapter, "checkpoint_requested", [SimulationClockAdapter.REASON_FOCUS_LOST])
 	_adapter.notify_focus_lost()
-	assert_true(_adapter.is_paused(), "restore while unfocused does not resume")
+	assert_signal_emitted_with_parameters(_adapter, "checkpoint_requested", [SimulationClockAdapter.REASON_FOCUS_LOST])
 	_adapter.notify_window_restored()
-	assert_true(_adapter.is_paused(), "restore remains paused while focus is absent")
+	assert_false(_adapter.is_paused(), "restore resumes once no longer minimized")
+	assert_eq(_adapter.advance_frame(0.0), 0, "restore frame discards its delta")
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1, "next frame resumes normally")
+
+	_adapter.notify_minimized()
 	_adapter.notify_focus_regained()
+	_adapter.notify_window_restored()
 	assert_false(_adapter.is_paused())
-	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1, "resume has no catch-up")
+	assert_eq(_adapter.advance_frame(0.0), 0, "focus-in-before-restore still discards restore delta")
 
 
 func test_manual_pause_survives_focus_regain() -> void:
