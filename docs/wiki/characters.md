@@ -6,6 +6,8 @@ Warrior and Mage fight automatically. Each class belongs to a separate character
 
 The visual direction uses thick Stickerman limbs, bent-knee combat poses, and a few angular gear shapes. The silhouette and weapon identify the class at arena scale. Gold marks melee gear, and blue marks casting gear.
 
+The current plan gives both classes one articulated Godot rig with shared arm and leg joints, feet aligned to the actor position, and attachment points for class gear. [Rig design and scale target](../GAME_DESIGN.md#stickerman-rig-and-framing)
+
 | Level 1 fixture | Warrior | Mage |
 |---|---:|---:|
 | Max HP | 220 | 180 |

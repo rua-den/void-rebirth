@@ -1,6 +1,6 @@
 # Execution roadmap — proposed
 
-Status: Phase 00 OWNER-AUTHORIZED (2026-12-13); implementation/verification state is tracked below and in the [feature index](features/INDEX.md). Later phases remain proposals. A milestone is a testable increment, not a date estimate or authorization for additional scope.
+Status: Phase 00 was owner-authorized on 2026-12-13. MVP execution follows the [owner's delegated decisions](decisions/DELEGATED-2026-12-13.md). Implementation and verification state are tracked in the [feature index](features/INDEX.md).
 
 | Phase | Features | Visible output / gate |
 |---|---|---|
@@ -8,7 +8,7 @@ Status: Phase 00 OWNER-AUTHORIZED (2026-12-13); implementation/verification stat
 | 01 First combat | F02 -> F03 -> F04 -> F05 | F03 delivers the minimal simulation host; F04 wires the shared composition increment. Launch Warrior debug combat, chase/attack/kill/death; record smoke, early profile and readability observations. |
 | 02 Arena and classes | F06, F07 | Mage behavior visibly distinct; short debug wave fixture and canonical 30-wave/boss state machine. |
 | 03 RPG progression | F10/F12 -> F11 (F11 depends on F10) | Observe loot, EXP/level and manual equipment through developer harnesses. Final HUD deferred to F14. |
-| 04 Complete MVP | F08 -> F09 -> F13 -> F14 -> F15 | World selection, stable farm, versioned save, minimal HUD, both classes, full 30-wave integration and manual playtest. |
+| 04 Complete MVP | F08 -> F09 -> F13 -> F14 -> F15 | World selection, stable farm, versioned save, minimal HUD, a shared Godot Stickerman rig with live class animation and readable 1080p framing, full 30-wave integration, and manual playtest. |
 | 05 Validation | F16 | Approved numeric balance and performance evidence; fix regressions, not scope creep. |
 | Later / separate approval | No MVP IDs | Character evolution, visual polish beyond MVP, builds, rebirth, more classes/maps, offline/action mode. |
 

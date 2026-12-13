@@ -326,14 +326,14 @@ Numbers above are first guesses and were **not simulated**. F15/F16 agents may c
 The owner can, in a normal launch of the project (main scene set; no editor tweaks):
 
 1. Start the game and see a menu: pick **Warrior** or **Mage** (character created lazily on first pick), see level, and press Continue/Start; `area_01` is selectable.
-2. Watch idle combat with no input: Warrior leaves center and chains targets; Mage holds center and casts; enemies spawn at edges and chase; HP bars, damage numbers or at least HP bars, wave number `n/30` visible.
+2. Watch idle combat with no input. Warrior leaves center, runs, and swings at targets. Mage holds center and casts. Both classes use the larger [Godot Stickerman rig](../GAME_DESIGN.md#stickerman-rig-and-framing). Enemies enter from the edges and chase. HP bars and wave number `n/30` stay visible.
 3. Progress through waves automatically with intermissions; gain EXP and level-ups; receive items automatically (first drop within the first minute) with inventory-full messages.
 4. Open an inventory/equipment panel: equip, swap, unequip, discard (two-step confirm); stats visibly change.
 5. Die and press Retry (same wave) or Leave; progress and loot kept.
 6. Reach and fight the wave-30 boss (visibly large, enrage flash), conquer it, see the "Area conquered, area_02 unlocked (Coming soon)" notice, and continue into endless farm.
 7. Pause, change speed (x1/x2/x4), Stop to menu, quit; relaunch and Continue with level, inventory, equipment and conquest state intact (restart at the saved wave).
 
-Acceptable simplifications: placeholder SVG/primitive-shape art (stick figures or colored shapes), minimal HUD with text and bars, no audio, no animations beyond movement/flash, no settings menu, no tutorial, simple list-style inventory UI, no damage-number polish, debug text for events. Not acceptable: requiring editor intervention, a crash on missing save, or a stuck state without a way out (every state has Retry/Leave/Stop).
+Simple enemy and terrain art, a text-and-bar HUD, a list inventory, and minimal damage feedback are acceptable. The two player classes require the Godot rig and live animation described above. Play starts from normal launch, a missing save opens a new profile, and every run provides the appropriate Retry, Leave, or Stop action.
 
 ## Out of delegated scope
 

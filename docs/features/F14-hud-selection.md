@@ -1,6 +1,6 @@
 # F14 — HUD, selection and feedback
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: OWNER-AUTHORIZED for the delegated MVP. Integrated verification of the larger Godot Stickerman rig and target-screen readability is pending.
 
 ## Goal and non-goals
 Goal: Minimal readable class/area selection, combat status, wave/farm, loot/equipment/EXP and save feedback.
@@ -19,7 +19,7 @@ Non-goals: No final art, store or advanced menu systems.
 
 ## Tasks
 - F14-T01 — Freeze applicable decisions, contract and task ownership; document acceptance fixtures.
-- F14-T02 — Bind read-only combat/progression HUD state: HP, wave/mode, rewards, stats, unlock and save outcome.
+- F14-T02 — Bind read-only combat and progression state to the HUD and shared Stickerman rig. Use snapshots for locomotion, resolved combat events for Attack and Cast, and stable rig anchors for class gear. Provide a Dash pose in the rig preview.
 - F14-T03 — Implement feature-specific checks, report commands and reproducible evidence; independent Tester verifies acceptance.
 - F14-T04 — Add class/area selection and retry/stop commands through application validation; cover locked and placeholder destinations.
 - F14-T05 — Add approved inventory/equipment interaction and rejection/overflow feedback; perform target-resolution and supported-input usability checks.
@@ -32,7 +32,7 @@ Freeze shared read models first. Assign screens/files narrowly for T02/T04/T05 a
 | F14-AC01 | Select class/area, retry, stop or equip | UI sends intents; application validates legality. HUD never mutates domain directly; locked/unplayable placeholder cannot launch. |
 | F14-AC02 | Repeated click or stale screen after death/mode/profile change | Commands cannot duplicate reward/unlock or apply to an obsolete actor/profile. Approved D02/D05/D07 lifecycle supplies the expected state. |
 | F14-AC03 | Full inventory, rejected equip, storage failure | Show the actual domain/storage result. Do not display saved/received/equipped success for a rejected operation; follow D06/D07/D14 for available recovery actions. |
-| F14-AC04 | Rendered play at target 1080p and declared supported inputs | HP, death/retry, farm state, inventory capacity and placeholder status remain understandable without overlap or unreadable text. Record manual observations; headless scene smoke alone cannot pass usability. |
+| F14-AC04 | Rendered play at target 1080p and declared supported inputs | HP, death/retry, farm state, inventory capacity, and placeholder status remain readable. Both classes use the same articulated rig with distinct gear, clear locomotion and Attack/Cast poses, and about 90–105 visible pixels of body height in the neutral pose using the default arena view. Record manual observations, actual captures, and the observed character size. |
 | F14-AC05 | Pause/focus/minimize/suspend and resume | HUD and command availability match D16; no assumed background-time policy. BLOCKED until D16 defines the expected behavior. |
 
 The approved input/window-size support matrix must be recorded before claiming F14 complete. Policy-dependent checks remain BLOCKED until their decisions are resolved.

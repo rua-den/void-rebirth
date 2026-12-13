@@ -32,7 +32,7 @@ The full loop above is the product direction. The one-playable-area MVP cannot v
 
 ## MVP scope
 
-One playable area; Warrior and Mage; enemy spawning, targeting, movement, HP/damage/death; first conquest of 30 waves with boss; endless farm at stable difficulty; basic loot, inventory, equipment, EXP/leveling; minimal HUD and world map; versioned local save/load of progression. Next area is an unlocked placeholder, not playable content. Placeholder art is acceptable. Upgrade systems beyond equip/level are later scope. Persistence scope is a proposed clarification (D07) to reconcile the original optional wording with F13.
+One playable area; Warrior and Mage; enemy spawning, targeting, movement, HP/damage/death; first conquest of 30 waves with boss; endless farm at stable difficulty; basic loot, inventory, equipment, EXP/leveling; minimal HUD and world map; versioned local save/load of progression. The next area is an unlocked placeholder. The two playable classes use an animated Godot Stickerman rig. Simple enemy and arena art is acceptable. Progression upgrades beyond equipment and level are later scope.
 
 Warrior and Mage must behave observably differently under the same test arena conditions. Exact attack ranges, damage, crowd control, patrol radius, health, movement, casting and class power ratios are balance variables, not hard-coded design decisions. Warrior melee / Mage ranged are the starting identities; AoE, survival differences and later class identities are hypotheses.
 
@@ -44,7 +44,15 @@ A debug short-run scenario (proposed five waves or smaller) may speed iteration 
 
 Run small manual observation sessions when Warrior/Mage combat is available and again when equipment is available, using feature-local debug views. Ask whether the player can identify targets and damage, explain a death, describe how a gear/level change affected combat, and choose a different supported approach on retry. For this MVP, the farm/advance question is conceptual feedback only. Record participants, build, scenario, observed behavior and limitations; define pass/fail thresholds with the owner under D08. Do not report retention, class balance or fun as verified from a seeded completion test. The wave-30 boss needs an approved behavior/readability fixture; a stat-only boss remains an option, not an implicit default.
 
-Art direction proposal: silhouette-first 2D, clear telegraphs, limited effects, high contrast, readable HUD. Validate 1080p/60 FPS on the target Windows laptop (RTX A1000 Mobile 4 GB VRAM, 32 GB RAM); this is a proposed target, not measured capability. Scale enemy counts and effects during profiling; no paid tools or complex 3D pipeline required for MVP.
+Art direction uses silhouette-first 2D, clear telegraphs, limited effects, high contrast, and a readable HUD. Validate the 1080p/60 FPS target on the Windows laptop (RTX A1000 Mobile 4 GB VRAM, 32 GB RAM). Scale effects during profiling within the approved combat fixture.
+
+## Stickerman rig and framing
+
+The owner approved a larger on-screen Stickerman silhouette and a shared articulated 2D rig drawn in Godot on 2026-12-13. Warrior and Mage share the body hierarchy through the head, hips, shoulders, elbows, wrists, knees, and feet. Class gear mounts at stable points on the rig. Warrior has a sword and helmet with gold accents. Mage has a hood and crystal staff with blue accents.
+
+The rig plays Idle and Run from the actor's live state, Warrior Attack on a resolved melee attack, and Mage Cast on a resolved cast. The rig preview also exposes Dash as a pose for animation review. Run and combat cues come from simulation snapshots and events. The rig anchors to the actor's world position at its feet. Presentation size leaves simulation radii, reach, timing, and movement rules under the existing gameplay contracts.
+
+Aim for roughly 90–105 visible pixels from head to feet in a neutral pose at the default 1920 × 1080 arena view. Inspect both classes in the live arena and check that their silhouettes, weapons, health bars, and attack or cast poses read clearly during play. Record reference captures and the build in the [character wiki](wiki/characters.md) and [development log](wiki/development-log.md). [F14 acceptance](features/F14-hud-selection.md#acceptance-criteria)
 
 ## Later scope / non-goals
 
