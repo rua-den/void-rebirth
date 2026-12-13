@@ -11,14 +11,16 @@ const SLOT_ORDER: Array[StringName] = [
 
 var _inventory: Inventory
 var _catalog: ItemCatalog
+var _character_id: StringName = &""
 ## slot -> {"item_instance_id": String, "template_id": StringName}
 var _equipped: Dictionary = {}
 
 
-static func create(p_inventory: Inventory, p_catalog: ItemCatalog) -> Equipment:
-	if p_inventory == null or p_catalog == null:
+static func create(p_inventory: Inventory, p_catalog: ItemCatalog, p_character_id: StringName) -> Equipment:
+	if p_inventory == null or p_catalog == null or p_character_id == &"":
 		return null
 	var equipment := Equipment.new()
+	equipment._character_id = p_character_id
 	equipment._inventory = p_inventory
 	equipment._catalog = p_catalog
 	return equipment
@@ -89,6 +91,7 @@ func equip(item_instance_id: String, slot: StringName = &"") -> EquipmentResult:
 			"item_instance_id": old["item_instance_id"], "template_id": String(old["template_id"])
 		}
 		result.replaced_item_instance_id = old["item_instance_id"]
+	# Defensive: the splice is built from a valid snapshot, so this should be unreachable.
 	if not _inventory.restore(data).is_valid():
 		result.replaced_item_instance_id = ""
 		result.error = EquipmentResult.ERROR_INVENTORY_REJECTED
@@ -139,53 +142,63 @@ func apply_to(state: ActorCombatState, level: int) -> StatChangeResult:
 	return state.change_stat_inputs(level, contributions())
 
 
-## D07 shape {"equipment": {slot: item_instance_id}}. `equipped_templates` carries template ids
-## because the D07 inventory array no longer lists equipped items (gap reported to the Orchestrator).
+## D07 addendum shape: {"equipment": {slot: {"item_instance_id", "template_id"}}}, occupied slots only.
 func snapshot() -> Dictionary:
 	var equipment: Dictionary = {}
-	var templates: Dictionary = {}
 	for slot: StringName in SLOT_ORDER:
 		if _equipped.has(slot):
-			equipment[String(slot)] = _equipped[slot]["item_instance_id"]
-			templates[_equipped[slot]["item_instance_id"]] = String(_equipped[slot]["template_id"])
-	return {"equipment": equipment, "equipped_templates": templates}
+			equipment[String(slot)] = {
+				"item_instance_id": _equipped[slot]["item_instance_id"],
+				"template_id": String(_equipped[slot]["template_id"]),
+			}
+	return {"equipment": equipment}
 
 
-## Validates against the catalog and inventory ownership; on any issue nothing changes.
-func restore(data: Dictionary) -> ValidationResult:
-	var result := ValidationResult.new()
-	var source: String = "equipment"
-	if not data.get("equipment") is Dictionary or not data.get("equipped_templates") is Dictionary:
-		result.add(ValidationResult.CODE_NULL_VALUE, source, "equipment", "Needs equipment and equipped_templates.")
+## Call after Inventory.restore (ownership uniqueness and the item counter are checked against the
+## restored inventory). An invalid entry is dropped with a notice and the rest are kept; a
+## malformed container changes nothing (loaded == false).
+func restore(data: Dictionary) -> EquipmentRestoreResult:
+	var result := EquipmentRestoreResult.new()
+	if not data.get("equipment") is Dictionary:
+		result.notices.add(ValidationResult.CODE_NULL_VALUE, "equipment", "equipment", "Missing equipment object.")
 		return result
 	var staged: Dictionary = {}
 	var seen: Dictionary = {}
-	var counter: int = _inventory.item_counter()
 	for key: Variant in data["equipment"]:
 		var slot := StringName(str(key))
 		var path: String = "equipment.%s" % slot
-		if not ItemTemplate.KNOWN_SLOTS.has(slot):
-			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, path, "Unknown slot.")
+		var reason: String = _entry_problem(slot, data["equipment"][key], seen)
+		if reason != "":
+			result.notices.add(ValidationResult.CODE_OUT_OF_RANGE, "equipment", path, reason)
+			result.dropped_slots.append(slot)
 			continue
-		var id: String = str(data["equipment"][key])
-		var template_id := StringName(str(data["equipped_templates"].get(id, "")))
-		var template: ItemTemplate = _catalog.find_template(template_id)
-		if template == null:
-			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, path, "Unknown or missing template for item.")
-		elif template.slot != slot:
-			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, path, "Item template belongs to another slot.")
-		if seen.has(id):
-			result.add(ValidationResult.CODE_DUPLICATE_ID, source, path, "Item equipped in two slots.")
+		var entry: Dictionary = data["equipment"][key]
+		var id: String = str(entry["item_instance_id"])
 		seen[id] = true
-		if _inventory.has_item(id):
-			result.add(ValidationResult.CODE_DUPLICATE_ID, source, path, "Item is also in the inventory.")
-		var parts: PackedStringArray = id.rsplit("#", true, 1)
-		if parts.size() != 2 or parts[0] == "" or not parts[1].is_valid_int() or int(parts[1]) < 1 or int(parts[1]) > counter:
-			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, path, "Id must be character#n with 1 <= n <= item_counter.")
-		staged[slot] = {"item_instance_id": id, "template_id": template_id}
-	if result.is_valid():
-		_equipped = staged
+		staged[slot] = {"item_instance_id": id, "template_id": StringName(str(entry["template_id"]))}
+	_equipped = staged
+	result.loaded = true
 	return result
+
+
+func _entry_problem(slot: StringName, entry: Variant, seen: Dictionary) -> String:
+	if not ItemTemplate.KNOWN_SLOTS.has(slot):
+		return "Unknown slot."
+	if not entry is Dictionary or not entry.has("item_instance_id") or not entry.has("template_id"):
+		return "Entry needs item_instance_id and template_id."
+	var id: String = str(entry["item_instance_id"])
+	var template: ItemTemplate = _catalog.find_template(StringName(str(entry["template_id"])))
+	if template == null:
+		return "Unknown template."
+	if template.slot != slot:
+		return "Item template belongs to another slot."
+	if seen.has(id) or _inventory.has_item(id):
+		return "Item id is not unique across inventory and equipment."
+	var prefix: String = "%s#" % _character_id
+	var suffix: String = id.trim_prefix(prefix)
+	if not id.begins_with(prefix) or not suffix.is_valid_int() or int(suffix) < 1 or int(suffix) > _inventory.item_counter():
+		return "Id must be character#n with 1 <= n <= item_counter."
+	return ""
 
 
 func _on_actor(state: ActorCombatState, level: int, action: Callable) -> EquipmentResult:
@@ -204,6 +217,8 @@ func _on_actor(state: ActorCombatState, level: int, action: Callable) -> Equipme
 		_equipped = equipped_before
 		result.ok = false
 		result.error = EquipmentResult.ERROR_STAT_REJECTED
+		result.replaced_item_instance_id = ""
+		result.stat_change = change
 		return result
 	result.stat_change = change
 	return result

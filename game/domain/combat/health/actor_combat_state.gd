@@ -142,8 +142,8 @@ static func resolve_deaths(
 
 
 ## Replaces the stat inputs (level and/or equipment contributions) atomically, then reconciles
-## HP once per D15-h from the max-HP delta: increase adds the delta (no full heal); decrease
-## is min(hp, new_max) with hp >= 1. Re-applying identical inputs changes nothing. A dead
+## HP once per D15-h addendum from the max-HP delta: hp = clamp(hp + delta, 1, new_max), so missing
+## HP is preserved both ways (equip/unequip roundtrips are neutral). Re-applying identical inputs changes nothing. A dead
 ## actor (hp 0) is rejected. Callers invoke this only in D11-b phase 0 or 5(c).
 func change_stat_inputs(new_level: int, new_contributions: Array[StatContribution]) -> StatChangeResult:
 	var result := StatChangeResult.new()
@@ -160,11 +160,7 @@ func change_stat_inputs(new_level: int, new_contributions: Array[StatContributio
 		result.diagnostics.add(CODE_ACTOR_DEAD, _actor.label(), "hp", "Dead actors cannot change stats.")
 		return result
 	var delta: int = stats.max_hp - _final_stats.max_hp
-	var new_hp: int = _hp
-	if delta > 0:
-		new_hp = _hp + delta
-	elif delta < 0:
-		new_hp = maxi(1, mini(_hp, stats.max_hp))
+	var new_hp: int = clampi(_hp + delta, 1, stats.max_hp)
 	_level = new_level
 	_contributions = _copy_contributions(new_contributions)
 	_final_stats = stats

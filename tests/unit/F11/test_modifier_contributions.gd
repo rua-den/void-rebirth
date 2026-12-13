@@ -9,7 +9,7 @@ var _eq: Equipment
 func before_each() -> void:
 	_catalog = ItemCatalog.fixture()
 	_inv = Inventory.create(&"hero", _catalog)
-	_eq = Equipment.create(_inv, _catalog)
+	_eq = Equipment.create(_inv, _catalog, &"hero")
 
 
 func _equip(template: StringName) -> String:

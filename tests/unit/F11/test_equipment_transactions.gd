@@ -9,7 +9,7 @@ var _eq: Equipment
 func before_each() -> void:
 	_catalog = ItemCatalog.fixture()
 	_inv = Inventory.create(&"hero", _catalog)
-	_eq = Equipment.create(_inv, _catalog)
+	_eq = Equipment.create(_inv, _catalog, &"hero")
 
 
 func _add(template: StringName) -> String:
@@ -21,8 +21,9 @@ func _state() -> Array:
 
 
 func test_create_validates() -> void:
-	assert_null(Equipment.create(null, _catalog))
-	assert_null(Equipment.create(_inv, null))
+	assert_null(Equipment.create(null, _catalog, &"hero"))
+	assert_null(Equipment.create(_inv, null, &"hero"))
+	assert_null(Equipment.create(_inv, _catalog, &""))
 	assert_eq(_eq.item_in(&"weapon"), "")
 
 
@@ -81,7 +82,7 @@ func test_unequip_returns_item_to_inventory_end() -> void:
 
 func test_unequip_with_full_inventory_fails_with_no_change() -> void:
 	var small: Inventory = Inventory.create(&"hero", _catalog, 2)
-	var eq: Equipment = Equipment.create(small, _catalog)
+	var eq: Equipment = Equipment.create(small, _catalog, &"hero")
 	var blade: String = small.admit(&"rusted_blade").item_instance_id
 	eq.equip(blade)
 	small.admit(&"bone_charm")
@@ -111,7 +112,7 @@ func test_swap_is_atomic_and_old_item_takes_new_items_position() -> void:
 
 func test_swap_works_with_a_completely_full_inventory() -> void:
 	var small: Inventory = Inventory.create(&"hero", _catalog, 2)
-	var eq: Equipment = Equipment.create(small, _catalog)
+	var eq: Equipment = Equipment.create(small, _catalog, &"hero")
 	var a: String = small.admit(&"rusted_blade").item_instance_id
 	eq.equip(a)
 	var b: String = small.admit(&"iron_falchion").item_instance_id
@@ -155,35 +156,76 @@ func test_discard_guard_blocks_equipped_and_allows_unequipped() -> void:
 	assert_true(_inv.discard(blade, _eq.equipped_query()).ok)
 
 
-func test_snapshot_restore_roundtrip_matches_d07_shape() -> void:
+func test_snapshot_restore_roundtrip_matches_d07_addendum_shape() -> void:
 	var blade: String = _add(&"warden_edge")
 	var plate: String = _add(&"hollow_plate")
 	_eq.equip(blade)
 	_eq.equip(plate)
 	var data: Dictionary = _eq.snapshot()
-	assert_eq(data["equipment"], {"weapon": blade, "armor": plate})
+	assert_eq(
+		data["equipment"],
+		{
+			"weapon": {"item_instance_id": blade, "template_id": "warden_edge"},
+			"armor": {"item_instance_id": plate, "template_id": "hollow_plate"},
+		}
+	)
+	assert_eq(Equipment.create(_inv, _catalog, &"hero").snapshot(), {"equipment": {}})
 	var inv2: Inventory = Inventory.create(&"hero", _catalog)
-	assert_true(inv2.restore(_inv.snapshot()).is_valid())
-	var eq2: Equipment = Equipment.create(inv2, _catalog)
-	assert_true(eq2.restore(data).is_valid())
+	assert_true(inv2.restore(_inv.snapshot()).is_valid())  # Inventory first, then Equipment
+	var eq2: Equipment = Equipment.create(inv2, _catalog, &"hero")
+	var restored: EquipmentRestoreResult = eq2.restore(data)
+	assert_true(restored.loaded)
+	assert_true(restored.notices.is_valid())
 	assert_eq(eq2.snapshot(), data)
 	assert_eq(eq2.contributions().size(), 2)
 
 
-func test_restore_rejects_bad_data_without_changes() -> void:
-	var blade: String = _add(&"warden_edge")
-	var charm: String = _add(&"bone_charm")
+func _rec(id: String, template: String) -> Dictionary:
+	return {"item_instance_id": id, "template_id": template}
+
+
+func test_restore_drops_invalid_entries_with_notice_and_keeps_valid_ones() -> void:
+	var in_inventory: String = _add(&"bone_charm")  # hero#1
+	_add(&"rusted_blade")  # counter 2
+	_add(&"rusted_blade")  # counter 3
+	var cases: Dictionary = {
+		"helmet": _rec("hero#2", "rusted_blade"),
+		"armor": _rec("hero#2", "rusted_blade"),  # wrong slot
+		"trinket": _rec(in_inventory, "bone_charm"),  # also in inventory
+	}
+	var data: Dictionary = {"equipment": cases}
+	data["equipment"]["weapon"] = _rec("other#1", "rusted_blade")  # foreign character (R1)
+	var result: EquipmentRestoreResult = _eq.restore(data)
+	assert_true(result.loaded)
+	assert_eq(result.dropped_slots.size(), 4)
+	assert_eq(result.notices.issues.size(), 4)
+	assert_eq(_eq.snapshot(), {"equipment": {}})
+	assert_true(_inv.discard("hero#2", _eq.equipped_query()).ok)
+	assert_true(_inv.discard("hero#3", _eq.equipped_query()).ok)
+	var mixed: Dictionary = {
+		"equipment":
+		{
+			"weapon": _rec("hero#2", "rusted_blade"),
+			"armor": _rec("hero#9", "hollow_plate"),  # beyond counter
+			"trinket": _rec("hero#3", "unknown_thing"),
+		}
+	}
+	var partial: EquipmentRestoreResult = _eq.restore(mixed)
+	assert_true(partial.loaded)
+	assert_eq(partial.dropped_slots, [&"armor", &"trinket"])
+	assert_eq(_eq.item_in(&"weapon"), "hero#2")
+	assert_false(_eq.restore({"equipment": {"weapon": _rec("hero#2", "rusted_blade"), "armor": _rec("hero#2", "hollow_plate")}}).dropped_slots.is_empty(), "duplicate id across slots dropped")
+
+
+func test_restore_rejects_malformed_container_without_changes() -> void:
+	_add(&"rusted_blade")
+	_eq.equip("hero#1")
 	var before: Dictionary = _eq.snapshot()
-	var bad_cases: Array[Dictionary] = [
-		{},
-		{"equipment": {"helmet": blade}, "equipped_templates": {blade: "warden_edge"}},
-		{"equipment": {"weapon": blade}, "equipped_templates": {blade: "warden_edge"}},  # still in inventory
-		{"equipment": {"armor": "hero#2"}, "equipped_templates": {"hero#2": "warden_edge"}},  # wrong slot
-		{"equipment": {"weapon": "hero#9"}, "equipped_templates": {"hero#9": "warden_edge"}},  # beyond counter
-		{"equipment": {"weapon": "hero#1"}, "equipped_templates": {}},  # missing template
-		{"equipment": {"weapon": "x"}, "equipped_templates": {"x": "warden_edge"}},  # bad id
-	]
-	for data: Dictionary in bad_cases:
-		assert_false(_eq.restore(data).is_valid(), str(data))
+	for data: Dictionary in [{}, {"equipment": []}, {"equipment": null}]:
+		var result: EquipmentRestoreResult = _eq.restore(data)
+		assert_false(result.loaded)
+		assert_false(result.notices.is_valid())
 		assert_eq(_eq.snapshot(), before)
-	assert_true(_inv.has_item(charm))
+	var bad_entry: EquipmentRestoreResult = _eq.restore({"equipment": {"weapon": "hero#1"}})
+	assert_true(bad_entry.loaded)
+	assert_eq(bad_entry.dropped_slots, [&"weapon"])
