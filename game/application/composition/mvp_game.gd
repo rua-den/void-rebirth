@@ -422,7 +422,7 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 		else:
 			director.begin(_player, run_seed, int(_character_record(selected_class_id).next_wave), WaveFixture.FINAL_WAVE)
 	if combat_events_resolved.has_connections():
-		_visual_positions = _visual_actor_positions()
+		_visual_positions = _visual_actor_positions(session.snapshot())
 	return true
 
 
@@ -480,38 +480,47 @@ func _on_stepped(result: StepResult) -> void:
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ACTOR_DIED:
 			state_requires_refresh = true
-	var visual_events: Array[Dictionary] = _prepare_visual_events(result, director.is_failed())
-	if director.is_failed():
+	var terminal := director.is_failed()
+	var visual_events: Array[Dictionary] = []
+	if terminal:
+		visual_events = _prepare_visual_events(result, true)
 		session.stop()
 		director.detach()
 	if state_requires_refresh:
 		_publish_state()
-	simulation_advanced.emit(session.snapshot())
+	var resolved_snapshot := session.snapshot()
+	if not terminal:
+		visual_events = _prepare_visual_events(result, false, resolved_snapshot)
+	simulation_advanced.emit(resolved_snapshot)
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ATTACK_HIT and event.attempt_id == session.attempt_id() and event.actor.generation == result.generation:
 			combat_action_requested.emit(event.actor.duplicate_ref())
 	run_progressed.emit(director.run.tick, director.run.wave, director.run.cycle, _run_phase_name(), director.run.intermission_left)
 	# Legacy signals retain their ordering. Terminal rows own their anchors after cleanup.
-	if not visual_events.is_empty() and result.generation == session.generation() and result.attempt_id == session.attempt_id() and result.character_id == _run_character_id:
+	if not visual_events.is_empty() and _matches_visual_attempt(result):
 		combat_events_resolved.emit(visual_events)
 
 
-func _prepare_visual_events(result: StepResult, terminal: bool) -> Array[Dictionary]:
+func _matches_visual_attempt(result: StepResult) -> bool:
+	return result.generation == session.generation() and result.attempt_id == session.attempt_id() and result.character_id == _run_character_id
+
+
+func _prepare_visual_events(result: StepResult, terminal: bool, snapshot: SimulationSnapshot = null) -> Array[Dictionary]:
 	if not combat_events_resolved.has_connections():
 		_visual_positions.clear()
 		return []
-	if result.tick <= _last_visual_tick:
+	if result.tick <= _last_visual_tick or not _matches_visual_attempt(result):
 		return []
 	_last_visual_tick = result.tick
-	var positions: Dictionary = _visual_actor_positions()
+	var positions: Dictionary = _visual_actor_positions(session.snapshot() if snapshot == null else snapshot)
 	var rows: Array[Dictionary] = _resolved_visual_events(result, positions, _visual_positions)
 	_visual_positions = {} if terminal else positions
 	return rows
 
 
-func _visual_actor_positions() -> Dictionary:
+func _visual_actor_positions(snapshot: SimulationSnapshot) -> Dictionary:
 	var positions: Dictionary = {}
-	for entry: CombatantSnapshot in session.snapshot().actors:
+	for entry: CombatantSnapshot in snapshot.actors:
 		positions[entry.actor.actor.actor_id] = entry.actor.position
 	return positions
 
