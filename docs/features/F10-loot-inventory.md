@@ -1,6 +1,6 @@
 # F10 — Loot and inventory
 
-Status: DRAFT — owner approval required. No implementation or verified tests yet.
+Status: VERIFIED at 9a3b7b4 (pure domain; not yet wired into combat) under owner delegation 2026-12-13. Evidence: [DEMO1, F12 and F10 verification](../verification/DEMO1-F12.md).
 
 ## Goal and non-goals
 Goal: Seeded loot selection, authoritative valid-kill entitlement and transactional inventory delivery.

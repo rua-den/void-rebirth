@@ -37,3 +37,13 @@ Keys: `1` Warrior, `2` Mage (restart with that class), `R` retry (new attempt), 
 
 - `f119876`: `*.import text eol=lf`, because CRLF checkouts made every `--import` dirty the asset metadata.
 - Manifest merges (`tools/bootstrap/suites.json`) are mechanical unions; the integrated `check.py` passed after each merge (`4d2a6cd`: suites F01-F06, F12, DEMO1).
+
+## F10 — loot, entitlements and inventory (pure domain)
+
+| Field | Value |
+|---|---|
+| Base / verified head | `b701b0e` / `9a3b7b422ba6354acfe1ea5fdbc048f5e0441fb5` (round 1; merge `45172d8`) |
+| Note | Drafted by an interrupted developer; a second developer reviewed the draft against the decisions and committed it unchanged |
+| Tester | PASS: items, tables (tier1 9, tier2 8, tier3 9, boss 3) and drop % (grunt 12, swarmer 6, brute 30) equal D08; every pick roll 1..total of every table checked with the real RNG; tier by wave 10/11/20/21/farm; starter drop (one draw, no drop roll); boss always from the boss table; full inventory rejects with `loot_rejected` and the RNG stream stays identical to a non-full run over 400 mixed deliveries; duplicate key draws nothing; new attempt re-grants; discard atomic; snapshot/restore round-trip; SUITE-F10 48/48 |
+| Reviewer | PASS, no must-fix. Nits: roller should reject an empty table before drawing; `restore` accepts non-canonical id suffixes; more restore negative cases; the full-vs-roomy test depends on seed 123 (behaviour proven by the Tester's seed-independent probe); entitlement ledger grows within one endless-farm attempt |
+| Integration status | Not wired into combat yet (F15 composes loot with kill events; F11 owns equipment) |

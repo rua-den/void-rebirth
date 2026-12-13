@@ -14,7 +14,7 @@ Status: Phase 00 OWNER-AUTHORIZED on 2026-12-13. F00 and F01 are VERIFIED (not y
 | F07 | [Wave and boss state machine](F07-conquest-waves.md) | F04, F02 | DRAFT |
 | F08 | [World selection and unlock](F08-world-selection.md) | F07 | DRAFT |
 | F09 | [Endless farm](F09-endless-farm.md) | F07, F08 | DRAFT |
-| F10 | [Loot and inventory](F10-loot-inventory.md) | F01, F02 | DRAFT |
+| F10 | [Loot and inventory](F10-loot-inventory.md) | F01, F02 | VERIFIED domain only, not yet wired into combat (delegated decisions; [evidence](../verification/DEMO1-F12.md)) |
 | F11 | [Equipment and stat modifiers](F11-equipment.md) | F02, F10 | DRAFT |
 | F12 | [EXP and leveling](F12-exp-leveling.md) | F02, F01 | VERIFIED domain only, not yet wired into combat (delegated decisions; [evidence](../verification/DEMO1-F12.md)) |
 | F13 | [Save and load](F13-persistence.md) | F07, F08, F09, F10, F11, F12 | DRAFT |
