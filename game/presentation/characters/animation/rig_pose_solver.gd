@@ -247,13 +247,26 @@ static func _death_track(class_id: StringName) -> Array[RigKey]:
 		Ch.B_FOOT_X: 9.0, Ch.B_FOOT_LIFT: 2.5, Ch.B_FOOT_PITCH: -0.2,
 		Ch.F_FOOT_X: 16.0, Ch.F_FOOT_LIFT: 4.0, Ch.F_FOOT_PITCH: -0.3,
 		Ch.F_ARM: -1.2, Ch.F_FORE: 0.2, Ch.B_ARM: 1.05, Ch.B_FORE: 0.3,
-		Ch.WEAPON: 3.0,
+		Ch.WEAPON: 3.3,
 	}), RigKey.Ease.IN))
 	keys.append(RigKey.at(DEATH_DURATION, RigPose.derive(n, {
 		Ch.LEAN: -1.5, Ch.HEAD_TILT: 0.1, Ch.PELVIS_X: -15.5, Ch.HIP_H: 5.2, Ch.SHOULDER_X: 0.0, Ch.SHOULDER_Y: 0.0,
 		Ch.B_FOOT_X: 9.5, Ch.B_FOOT_LIFT: 1.5, Ch.B_FOOT_PITCH: -0.2,
 		Ch.F_FOOT_X: 16.5, Ch.F_FOOT_LIFT: 3.0, Ch.F_FOOT_PITCH: -0.3,
 		Ch.F_ARM: -1.25, Ch.F_FORE: 0.15, Ch.B_ARM: 1.1, Ch.B_FORE: 0.25,
-		Ch.WEAPON: 3.05,
+		Ch.WEAPON: PI + 0.02,
 	}), RigKey.Ease.OUT))
+	_settle_weapon(keys)
 	return keys
+
+
+## The weapon channel is the absolute blade angle, so a plain lerp from "raised" to "on the ground"
+## swings the blade through the floor. Keep the tip above the ground while the hand drops: the
+## blade trails back and flat, bounces once and comes to rest with its tip touching the floor.
+static func _settle_weapon(keys: Array[RigKey]) -> void:
+	var track: Array[RigKey] = keys.duplicate()
+	for entry: Array in [[0.6, 2.2], [0.7, 3.55], [0.9, PI + 0.07]]:
+		var pose: RigPose = RigKey.sample(track, float(entry[0]))
+		pose.v[Ch.WEAPON] = float(entry[1])
+		keys.append(RigKey.at(float(entry[0]), pose, RigKey.Ease.LINEAR))
+	keys.sort_custom(func(x: RigKey, y: RigKey) -> bool: return x.t < y.t)

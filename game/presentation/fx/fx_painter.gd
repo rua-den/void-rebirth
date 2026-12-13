@@ -9,9 +9,12 @@ const FONT_NUMBER: int = 24
 const FONT_TEXT: int = 20
 const FONT_BANNER: int = 28
 const _CHEST: float = 42.0
+const DEFAULT_TOP: float = 150.0
 
 
 static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, font: Font) -> void:
+	if e.age < 0.0:
+		return
 	match e.kind:
 		FxEffect.Kind.SLASH:
 			_slash(canvas, e, glow, reduced)
@@ -109,33 +112,46 @@ static func _arc_strip(canvas: CanvasItem, center: Vector2, radius: float, tail:
 
 # --- melee -----------------------------------------------------------------------------------
 
+## Arc radius and centre of a slash: the arc's apex (angle = attacker-to-target direction) is `e.to`.
+static func slash_radius(e: FxEffect) -> float:
+	return clampf((e.to - e.pos).length() * 0.7, 50.0, 76.0) * e.size
+
+
+static func slash_center(e: FxEffect) -> Vector2:
+	var axis: Vector2 = e.to - e.pos
+	var dir: Vector2 = Vector2.RIGHT if axis.length() < 0.001 else axis.normalized()
+	return e.to - dir * slash_radius(e)
+
+
+## Crescent that sweeps THROUGH the target: its apex sits on the target chest and its horns curve
+## back toward the attacker, so the cut reads on the enemy and follows the swing direction.
 static func _slash(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -> void:
 	var p: float = e.progress()
 	var to_target: Vector2 = e.to - e.pos
 	var dist: float = to_target.length()
 	var dir: Vector2 = Vector2.RIGHT if dist < 0.001 else to_target / dist
 	var swing: float = 1.0 if e.variant % 2 == 0 else -1.0
-	var span: float = deg_to_rad(150.0)
+	var span: float = deg_to_rad(125.0)
 	var base: float = dir.angle() - swing * span * 0.5
-	var head_t: float = ease_out(minf(1.0, p / 0.5))
+	var head_t: float = ease_out(minf(1.0, p / 0.45))
 	var head: float = base + swing * span * head_t
-	var tail: float = lerpf(base, head, ease_in(clampf((p - 0.12) / 0.88, 0.0, 1.0)))
+	var tail: float = lerpf(base, head, ease_in(clampf((p - 0.1) / 0.9, 0.0, 1.0)))
 	var alpha: float = fade_out(p, 0.5)
 	if alpha <= 0.0 or absf(head - tail) < 0.02:
 		return
-	var radius: float = clampf(dist * 0.85, 52.0, 88.0) * e.size
-	var center: Vector2 = e.pos - dir * 8.0
+	var radius: float = slash_radius(e)
+	var center: Vector2 = slash_center(e)
 	var steps: int = 14
 	if glow:
-		_arc_strip(canvas, center, radius, tail, head, 40.0 * e.size, with_alpha(VoidTokens.GOLD_DEEP, 0.0), with_alpha(VoidTokens.GOLD, 0.55 * alpha), steps)
+		_arc_strip(canvas, center, radius, tail, head, 38.0 * e.size, with_alpha(VoidTokens.GOLD_DEEP, 0.0), with_alpha(VoidTokens.GOLD, 0.6 * alpha), steps)
 		return
-	_arc_strip(canvas, center, radius, tail, head, 18.0 * e.size, with_alpha(VoidTokens.GOLD, 0.0), with_alpha(VoidTokens.GOLD_BRIGHT, alpha), steps)
-	_arc_strip(canvas, center, radius + 3.0, lerpf(tail, head, 0.45), head, 7.0 * e.size, with_alpha(VoidTokens.INK, 0.0), with_alpha(VoidTokens.INK, alpha * (0.7 if reduced else 1.0)), steps)
+	_arc_strip(canvas, center, radius, tail, head, 16.0 * e.size, with_alpha(VoidTokens.GOLD, 0.0), with_alpha(VoidTokens.GOLD_BRIGHT, alpha), steps)
+	_arc_strip(canvas, center, radius + 3.0, lerpf(tail, head, 0.45), head, 6.0 * e.size, with_alpha(VoidTokens.INK, 0.0), with_alpha(VoidTokens.INK, alpha * (0.7 if reduced else 1.0)), steps)
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	for i: int in 9:
 		var f: float = float(i) / 8.0
-		pts.append(center + Vector2.from_angle(lerpf(tail, head, f)) * (radius + 9.0 * e.size * f))
+		pts.append(center + Vector2.from_angle(lerpf(tail, head, f)) * (radius + 8.0 * e.size * f))
 		cols.append(with_alpha(VoidTokens.INK, alpha * f))
 	canvas.draw_polyline_colors(pts, cols, 2.0, true)
 
@@ -282,23 +298,36 @@ static func _death(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -
 
 # --- text ------------------------------------------------------------------------------------
 
-static func _centered(canvas: CanvasItem, font: Font, at: Vector2, text: String, size: int, color: Color, scale: float) -> void:
+static func _centered(canvas: CanvasItem, font: Font, at: Vector2, text: String, size: int, color: Color, scale: float, plate: float = 0.0) -> void:
 	if font == null:
 		return
 	canvas.draw_set_transform(at, 0.0, Vector2(scale, scale))
+	if plate > 0.0:
+		# Dark pill behind the glyphs keeps light digits readable on pale hit glows and keeps
+		# dark-red ones readable on the stone floor and the dark HUD edge.
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x * 0.5 + 9.0
+		var h: float = float(size)
+		var rect := Rect2(-w, -h * 0.82, w * 2.0, h * 1.08)
+		canvas.draw_rect(rect, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, 0.55 * plate * color.a), true)
 	canvas.draw_string_outline(font, Vector2(-180.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 360.0, size, 6, with_alpha(VoidTokens.OUTLINE, color.a))
 	canvas.draw_string(font, Vector2(-180.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 360.0, size, color)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## Where a floating number is drawn at its current age (lane offset in e.to, then the rise).
+static func number_position(e: FxEffect) -> Vector2:
+	var p: float = e.progress()
+	var life: float = p * e.ttl
+	var rise: float = 44.0 * ease_out(minf(1.0, life / 0.5))
+	return e.pos + e.to + Vector2((hash01(e.seed_value, 1) - 0.5) * 8.0 * ease_out(p), -rise)
+
+
 static func _number(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
 	var p: float = e.progress()
 	var life: float = p * e.ttl
-	var rise: float = 52.0 * ease_out(minf(1.0, life / 0.45))
-	var drift: float = (hash01(e.seed_value, 1) - 0.5) * 30.0 * ease_out(p)
-	var pop: float = 1.0 + 0.4 * (1.0 - ease_out(minf(1.0, life / 0.12)))
-	var at: Vector2 = e.pos + Vector2(drift, -rise - float(e.variant) * 17.0)
-	_centered(canvas, font, at, e.text, FONT_NUMBER, with_alpha(e.color, fade_out(p, 0.55)), pop * e.size)
+	var pop: float = 1.0 + 0.35 * (1.0 - ease_out(minf(1.0, life / 0.12)))
+	var color: Color = e.color.lightened(0.18)
+	_centered(canvas, font, number_position(e), e.text, FONT_NUMBER, with_alpha(color, fade_out(p, 0.6)), pop * e.size, 1.0)
 
 
 static func _text(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
@@ -307,7 +336,7 @@ static func _text(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
 	var pop: float = 1.0 + 0.25 * (1.0 - ease_out(minf(1.0, p * e.ttl / 0.14)))
 	var at: Vector2 = e.pos + Vector2(0.0, -rise)
 	var color: Color = with_alpha(e.color, fade_out(p, 0.7) * minf(1.0, p * 14.0 + 0.2))
-	_centered(canvas, font, at, e.text, FONT_TEXT, color, pop)
+	_centered(canvas, font, at, e.text, FONT_TEXT, color, pop, 0.8)
 	if e.variant == 1 and font != null:
 		# Loot gem marker left of the label (a small faceted diamond).
 		var half: float = font.get_string_size(e.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_TEXT).x * 0.5 * pop
@@ -317,31 +346,41 @@ static func _text(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
 
 # --- milestones ------------------------------------------------------------------------------
 
+## Level-up: a clean expanding ground ring plus rising motes on both flanks. Nothing is filled or
+## drawn down the middle, so the character sprite stays fully visible. `e.size` scales to the
+## player's measured height.
 static func _level(canvas: CanvasItem, e: FxEffect, glow: bool, font: Font) -> void:
 	var p: float = e.progress()
 	var a: float = fade_out(p, 0.55)
+	var k: float = maxf(e.size, 0.5)
 	if glow:
-		var beam_h: float = 150.0 * ease_out(minf(1.0, p * 3.0))
-		var half_w: float = 22.0 * (1.0 - 0.6 * p)
-		var bottom: Color = with_alpha(VoidTokens.GOLD_BRIGHT, 0.3 * a)
-		var top: Color = with_alpha(VoidTokens.GOLD, 0.0)
-		canvas.draw_polygon(PackedVector2Array([e.pos + Vector2(-half_w, 0.0), e.pos + Vector2(half_w, 0.0), e.pos + Vector2(half_w * 0.5, -beam_h), e.pos + Vector2(-half_w * 0.5, -beam_h)]), PackedColorArray([bottom, bottom, top, top]))
-		_ellipse_disc(canvas, e.pos, 38.0 * (1.0 - 0.3 * p), 0.4, with_alpha(VoidTokens.GOLD, 0.35 * a))
-		_ellipse_arc(canvas, e.pos, 18.0 + 92.0 * ease_out(p), 0.42, with_alpha(VoidTokens.GOLD_BRIGHT, a), 2.0 + 5.0 * (1.0 - p))
-		var second: float = clampf((p - 0.18) / 0.82, 0.0, 1.0)
+		_ellipse_arc(canvas, e.pos, (16.0 + 90.0 * ease_out(p)) * k, 0.38, with_alpha(VoidTokens.GOLD_BRIGHT, a), 2.0 + 4.0 * (1.0 - p))
+		var second: float = clampf((p - 0.16) / 0.84, 0.0, 1.0)
 		if second > 0.0:
-			_ellipse_arc(canvas, e.pos, 14.0 + 62.0 * ease_out(second), 0.42, with_alpha(VoidTokens.INK, a * 0.8), 1.5 + 2.0 * (1.0 - second))
+			_ellipse_arc(canvas, e.pos, (12.0 + 56.0 * ease_out(second)) * k, 0.38, with_alpha(VoidTokens.GOLD, a * 0.6), 1.2 + 1.8 * (1.0 - second))
+		var rise_t: float = clampf(p / 0.7, 0.0, 1.0)
+		if rise_t < 1.0:
+			# Thin hoop rising from the feet past the head: a line, never a fill.
+			_ellipse_arc(canvas, e.pos + Vector2(0.0, -DEFAULT_TOP * 0.95 * k * ease_out(rise_t)), 30.0 * k, 0.3, with_alpha(VoidTokens.GOLD_BRIGHT, 0.75 * sin(PI * rise_t)), 2.0)
+		for i: int in 14:
+			var phase: float = hash01(e.seed_value + 3, i)
+			var f: float = fposmod(p * 1.25 + phase, 1.0)
+			var side: float = -1.0 if i % 2 == 0 else 1.0
+			var cx: float = side * (24.0 + 24.0 * hash01(e.seed_value + 5, i + 20)) * k
+			var cy: float = -(10.0 + 120.0 * ease_out(f)) * k
+			var ca: float = a * sin(PI * f)
+			_diamond(canvas, e.pos + Vector2(cx, cy), -PI * 0.5, (6.0 + 4.0 * hash01(e.seed_value, i)) * (1.0 - 0.4 * f), 2.3, with_alpha(VoidTokens.GOLD_BRIGHT, ca))
 		return
-	for i: int in 3:
-		var f: float = fposmod(p * 1.4 + float(i) / 3.0, 1.0)
-		var cx: float = float(i - 1) * 24.0
-		var cy: float = -18.0 - 110.0 * f
-		var ca: float = a * sin(PI * f)
-		var col: Color = with_alpha(VoidTokens.GOLD_BRIGHT, ca)
-		canvas.draw_polyline(PackedVector2Array([e.pos + Vector2(cx - 9.0, cy + 6.0), e.pos + Vector2(cx, cy - 4.0), e.pos + Vector2(cx + 9.0, cy + 6.0)]), col, 3.0, true)
+	for i: int in 6:
+		var phase: float = hash01(e.seed_value + 3, i * 2)
+		var f: float = fposmod(p * 1.25 + phase, 1.0)
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var cx: float = side * (24.0 + 24.0 * hash01(e.seed_value + 5, i * 2 + 20)) * k
+		var cy: float = -(10.0 + 120.0 * ease_out(f)) * k
+		canvas.draw_circle(e.pos + Vector2(cx, cy), 2.0, with_alpha(VoidTokens.INK, a * sin(PI * f)), true, -1.0, true)
 	var title_rise: float = 12.0 * ease_out(p)
 	var pop: float = 1.0 + 0.35 * (1.0 - ease_out(minf(1.0, p * e.ttl / 0.16)))
-	_centered(canvas, font, e.pos + Vector2(0.0, -215.0 - title_rise), e.text, FONT_BANNER, with_alpha(VoidTokens.GOLD_BRIGHT, a), pop)
+	_centered(canvas, font, e.pos + Vector2(0.0, -(DEFAULT_TOP + 45.0) * k - title_rise), e.text, FONT_BANNER, with_alpha(VoidTokens.GOLD_BRIGHT, a), pop, 0.8)
 
 
 static func _enrage(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, font: Font) -> void:

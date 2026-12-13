@@ -19,6 +19,12 @@ func _draw() -> void:
 			_draw_shard()
 
 func _draw_bone() -> void:
+	# Drawn 1.5x so the charm reads at gameplay scale; the cord is anchored at the belt.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.5, 1.5))
+	_bone_shape()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _bone_shape() -> void:
 	draw_line(Vector2(-4.4, -3.0), Vector2(-5.0 - sway * 2.0, 1.4), VoidTokens.OUTLINE, 2.0, true)
 	draw_line(Vector2(-4.4, -3.0), Vector2(-5.0 - sway * 2.0, 1.4), Color("c9b48a"), 0.8, true)
 	var c: Vector2 = Vector2(-5.4 - sway * 3.0, 5.6)

@@ -24,7 +24,7 @@ func build(p_class_id: StringName) -> PlayerRig:
 	var mantle: Node2D = _glyph(_torso, RigCapeGlyph.new(), "Mantle", RigSpec.Z_CAPE)
 	mantle.position = Vector2(-3.2, RigSpec.SHOULDER_Y + 0.5)
 	_armor(_torso, "BodyGear", &"body", RigSpec.Z_GEAR)
-	_glyph(trinket_anchor, RigTrinketGlyph.new(), "TrinketGear", RigSpec.Z_GEAR)
+	_glyph(trinket_anchor, RigTrinketGlyph.new(), "TrinketGear", RigSpec.Z_HEAD)
 	_build_arm("Back", RigSpec.Z_BACK_ARM, -RigSpec.SHOULDER_DEPTH)
 	_build_leg("Front", RigSpec.Z_FRONT_LEG)
 	var neck: Node2D = _node(_torso, "NeckAnchor", Vector2(0.0, -RigSpec.TORSO))

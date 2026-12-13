@@ -20,7 +20,7 @@ func _draw() -> void:
 		upper = look.primary
 		trim = look.accent
 	if far_side:
-		upper = upper.darkened(0.35)
+		upper = upper.darkened(0.12).lerp(LIMB_FAR_RIM, 0.22)
 	plate(PackedVector2Array([
 		Vector2(-3.0, -4.0), Vector2(2.6, -4.0), Vector2(3.6, 0.2), Vector2(8.8, 1.2),
 		Vector2(9.0, 3.2), Vector2(-3.4, 3.2),
