@@ -44,6 +44,8 @@ var _startup_load_failed: bool = false
 var _quit_retry_required: bool = false
 var _quit_button: Button
 var _hud_controls: Dictionary = {}
+var _playtest_event_logs: int = 0
+const _PLAYTEST_EVENT_LOG_CAP: int = 32
 
 
 func _ready() -> void:
@@ -309,17 +311,24 @@ func _on_state_changed(model: Dictionary) -> void:
 	var previous_state: String = String(_last_model.get("app_state", ""))
 	var previous_character: String = String(_last_model.get("selected_character_id", ""))
 	var previous_equipment: Variant = _last_model.get("equipment", {})
+	var previous_generation: int = int(_last_model.get("generation", -1))
+	var previous_attempt: int = int(_last_model.get("attempt_id", -1))
 	var previous_mode: String = String(_last_model.get("run_mode", ""))
 	_last_model = model.duplicate(true)
 	var current_state: String = String(model.get("app_state", ""))
 	var current_character: String = String(model.get("selected_character_id", ""))
 	var current_mode: String = String(model.get("run_mode", ""))
-	var profile_boundary: bool = previous_character != current_character
-	var run_boundary: bool = previous_mode != current_mode or previous_state in ["MENU", "FAILED"] or current_state in ["MENU", "FAILED"]
-	if (profile_boundary or run_boundary) and _arena_view != null and _game != null:
+	var profile_boundary: bool = not previous_state.is_empty() and previous_character != current_character
+	var identity_boundary: bool = previous_generation >= 0 and (previous_generation != int(model.get("generation", -1)) or previous_attempt != int(model.get("attempt_id", -1)))
+	var menu_boundary: bool = (previous_state in ["RUNNING", "PAUSED", "FAILED"] and current_state == "MENU") or (previous_state == "MENU" and current_state in ["RUNNING", "PAUSED", "FAILED"])
+	var run_boundary: bool = profile_boundary or identity_boundary or menu_boundary
+	var terminal_transition: bool = current_state == "FAILED" and previous_state in ["RUNNING", "PAUSED"]
+	if terminal_transition and _arena_view != null:
+		_arena_view.retain_terminal_presentation()
+	if run_boundary and _arena_view != null and _game != null:
 		print("[PLAYTEST][LIFECYCLE] cleanup boundary=state:%s->%s character=%s generation=%d attempt=%d" % [previous_state, current_state, current_character, int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
-		# Keep the FAILED terminal rig/effect visible until Retry or Leave; a terminal snapshot is
-		# intentionally emitted before the facade stops its authoritative session.
+		# Keep the FAILED terminal rig/effect visible until Retry or Leave; the public
+		# simulation_advanced signal still delivers the terminal empty snapshot after stop.
 		if current_state != "FAILED":
 			_arena_view.clear_presentation()
 			if _audio != null:
@@ -327,6 +336,8 @@ func _on_state_changed(model: Dictionary) -> void:
 			_arena_view.render(_game.snapshot())
 		else:
 			print("[PLAYTEST][LIFECYCLE] terminal_hold state=FAILED")
+		_playtest_event_logs = 0
+		_reward_scope.clear()
 	if profile_boundary or run_boundary:
 		if _confirm_action >= 0 and _profile_ready: _game.cancel_discard(_confirm_action)
 		_confirm_action = -1
@@ -345,11 +356,15 @@ func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 
 
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
+	var current_state: String = String(_last_model.get("app_state", ""))
+	if current_state not in ["RUNNING", "PAUSED", "FAILED"]:
+		return
 	var accepted: Array[Dictionary] = []
 	var current_generation: int = int(_last_model.get("generation", -1))
 	var current_attempt: int = int(_last_model.get("attempt_id", -1))
+	var current_character: String = String(_last_model.get("selected_character_id", ""))
 	for event: Dictionary in events:
-		if int(event.get("generation", -1)) != current_generation or int(event.get("attempt_id", -1)) != current_attempt:
+		if int(event.get("generation", -1)) != current_generation or int(event.get("attempt_id", -1)) != current_attempt or String(event.get("character_id", "")) != current_character:
 			continue
 		accepted.append(event)
 		if event.get("type", &"") == SimEvent.ATTACK_HIT:
@@ -358,13 +373,21 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 		return
 	_arena_view.apply_combat_events(accepted)
 	if _audio != null: _audio.apply_events(accepted)
+	var live_rig: PlayerRig = _arena_view.get_node_or_null("PlayerStickmanRig") as PlayerRig
+	var live_player_id: int = -1 if live_rig == null else live_rig.actor_ref.actor_id
 	for event: Dictionary in accepted:
 		var event_type: StringName = StringName(str(event.get("type", "")))
-		if event_type == SimEvent.ATTACK_HIT or event_type == SimEvent.ACTOR_DIED:
-			print("[PLAYTEST][COMBAT] type=%s generation=%d attempt=%d tick=%d actor=%d target=%d" % [String(event_type), int(event.get("generation", -1)), int(event.get("attempt_id", -1)), int(event.get("tick", -1)), int(event.get("actor_id", -1)), int(event.get("target_id", -1))])
+		var is_player_hurt: bool = event_type == SimEvent.ATTACK_HIT and int(event.get("target_id", -1)) == live_player_id
+		var is_player_death: bool = event_type == SimEvent.ACTOR_DIED and int(event.get("actor_id", -1)) == live_player_id
+		if is_player_death or is_player_hurt:
+			if is_player_death or _playtest_event_logs < _PLAYTEST_EVENT_LOG_CAP:
+				print("[PLAYTEST][COMBAT] type=%s generation=%d attempt=%d tick=%d actor=%d target=%d" % ["PLAYER_DEATH" if is_player_death else "PLAYER_HURT", int(event.get("generation", -1)), int(event.get("attempt_id", -1)), int(event.get("tick", -1)), int(event.get("actor_id", -1)), int(event.get("target_id", -1))])
+				if not is_player_death: _playtest_event_logs += 1
 
 
 func _on_event(event: Dictionary) -> void:
+	if not _scoped_presentation_event(event):
+		return
 	if String(event.get("type", "")) == "boss_enraged":
 		_set_boss_enraged(true)
 	if _arena_view != null:
@@ -377,6 +400,15 @@ func _on_event(event: Dictionary) -> void:
 		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
 		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
 		_set_feedback(earned)
+
+
+func _scoped_presentation_event(event: Dictionary) -> bool:
+	var state: String = String(_last_model.get("app_state", ""))
+	if state not in ["RUNNING", "PAUSED", "FAILED"]:
+		return false
+	return int(event.get("session_generation", event.get("generation", -1))) == int(_last_model.get("generation", -1)) \
+		and int(event.get("attempt_id", -1)) == int(_last_model.get("attempt_id", -1)) \
+		and String(event.get("character_id", "")) == String(_last_model.get("selected_character_id", ""))
 
 
 func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:

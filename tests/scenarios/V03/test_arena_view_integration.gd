@@ -107,6 +107,7 @@ func test_normal_entry_projects_committed_gear_and_holds_terminal_death_until_bo
 	}
 	view.apply_combat_events([death])
 	assert_true(rig.is_dead(), "resolved player death reaches the live arena rig")
+	view.retain_terminal_presentation()
 	var terminal := _snapshot(7, 5, Vector2(12, 18))
 	terminal.running = false
 	terminal.actors.clear()

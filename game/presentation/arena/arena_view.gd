@@ -30,6 +30,7 @@ var _player_snapshot: CombatantSnapshot
 var _presentation_paused: bool = false
 var _presentation_speed: int = 1
 var _player_equipment: Dictionary = {}
+var _terminal_retained: bool = false
 
 
 func _init() -> void:
@@ -75,7 +76,7 @@ func _sync_player_rig() -> void:
 	if player_entry == null:
 		# A FAILED terminal snapshot is intentionally empty after the authoritative session stops.
 		# Keep the last live rig so the resolved death can remain visible until Retry/Leave.
-		if _snapshot.running:
+		if _snapshot.running or not _terminal_retained:
 			_clear_player_rig()
 	else:
 		if _player_rig == null or not _player_rig.actor_ref.equals(player_entry.actor.actor) or _player_rig.class_id != player_entry.actor.definition_id:
@@ -156,6 +157,9 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 		var actor_id: int = int(row.get("actor_id", -1))
 		var ref := ActorRef.create(generation, actor_id)
 		if event_type == SimEvent.ACTOR_DIED and actor_id == _player_rig.actor_ref.actor_id:
+			var terminal_anchor: Variant = row.get("actor_position", null)
+			if terminal_anchor is Vector2 and (terminal_anchor as Vector2).is_finite():
+				_player_rig.position = terminal_anchor
 			_player_rig.play_death(ref)
 		elif event_type == SimEvent.ATTACK_HIT and int(row.get("target_id", -1)) == _player_rig.actor_ref.actor_id:
 			_player_rig.play_hurt(ActorRef.create(generation, _player_rig.actor_ref.actor_id))
@@ -175,6 +179,8 @@ func set_reduced_effects(enabled: bool) -> void:
 
 ## Committed facade read-model projection. Presentation never mutates this dictionary.
 func set_player_equipment(equipment: Dictionary) -> void:
+	if _player_equipment == equipment:
+		return
 	_player_equipment = equipment.duplicate(true)
 	if _player_rig != null:
 		_player_rig.apply_equipment(_player_equipment)
@@ -183,6 +189,7 @@ func set_player_equipment(equipment: Dictionary) -> void:
 ## Clears transient presentation state at a new run/profile boundary. Terminal death is retained
 ## until the caller explicitly starts the next generation or leaves the run.
 func clear_presentation() -> void:
+	_terminal_retained = false
 	_fx_layer.clear()
 	_enemy_layer.clear()
 	_fx_player_id = -1
@@ -191,10 +198,14 @@ func clear_presentation() -> void:
 	_previous_positions.clear()
 	_pending_snapshot = false
 	_draw_positions.clear()
-	_boss_enraged = false
+	set_boss_enraged(false)
 	if _player_rig != null:
 		_clear_player_rig()
 	queue_redraw()
+
+
+func retain_terminal_presentation() -> void:
+	_terminal_retained = true
 
 
 func fx_layer() -> FxLayer:
