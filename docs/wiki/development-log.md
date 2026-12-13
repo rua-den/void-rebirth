@@ -2,6 +2,13 @@
 
 [Wiki home](README.md) · [Characters](characters.md) · [Enemies](enemies.md)
 
+## 2026-12-13 · Stickerman arena readability
+
+Build `e27245075dac7104472e291caf69a86fe6a8b663`.
+
+- Adjusted how the existing Stickerman sprites and health bars are drawn. The Warrior keeps the gold sword, the Mage keeps the blue staff, and the Hollow Warden gains a warm enrage tint.
+- Captured four frames from the running Godot Compatibility viewport on the Windows RTX A1000. The shots opened the selected waves directly for composition and character comparison. [Warrior, wave 2](media/e272450/warrior.png) · [Mage, wave 4](media/e272450/mage.png) · [Regular enemies, wave 8](media/e272450/arena-enemies.png) · [Hollow Warden, wave 30](media/e272450/hollow-warden.png)
+
 ## 2026-12-13 · First conquest prototype
 
 Build `46b33bf530b523e0205c6004f70e917524501baa` on `feature/phase01-first-combat`.

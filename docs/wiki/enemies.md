@@ -4,9 +4,9 @@
 
 Regular enemies enter from arena edges and chase the active character. The wave schedule adds faster and tougher enemies as conquest progresses.
 
-![The Mage surrounded by Grunts, a Swarmer, and a Brute during wave 8](media/46b33bf/arena-enemies.png)
+![The Warrior among Grunts, Swarmers, and a Brute during wave 8](media/e272450/arena-enemies.png)
 
-*The nearest small enemy left of the Mage is a Swarmer. The large red enemy to the right is a Brute. The other red enemies are Grunts.*
+*A Swarmer is immediately left of the Warrior, the Brute is at lower left, and the upright red enemies are Grunts.*
 
 | Enemy | First appearance | Role | Base HP / attack |
 |---|---|---|---:|
@@ -19,6 +19,6 @@ Base stats are from the current design fixture. Regular enemy health and attack 
 
 ## Hollow Warden
 
-![A purple Hollow Warden with a full-width enemy health bar towers over the Warrior during wave 30](media/46b33bf/hollow-warden.png)
+![The purple Hollow Warden towers over the Mage during wave 30](media/e272450/hollow-warden.png)
 
 The Warden spawns at the top edge at the start of wave 30. At half health it enrages once and summons four adds. Conquest completes after the required enemies are cleared with the player alive. [Conquest wave spec](../features/F07-conquest-waves.md)

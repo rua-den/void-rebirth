@@ -2,9 +2,9 @@
 
 Void Rebirth is a 2D Stickerman idle-combat RPG. Pick a Warrior who pursues targets or a Mage who casts from the center. Watch them fight automatically, then use loot and equipment to prepare for harder waves. The flat arena and simple silhouettes keep the two classes and enemy types readable.
 
-![Mage holding the arena center with regular enemies approaching from several directions](media/46b33bf/arena-enemies.png)
+![Stickerman Warrior among Grunts, Swarmers, and a Brute in the wave-8 arena](media/e272450/arena-enemies.png)
 
-*In-game capture from wave 8 in the first conquest prototype.*
+*Godot viewport capture from wave 8, with the original Stickerman sprites.*
 
 The first area is a 30-wave conquest that ends with the Hollow Warden. Clearing it unlocks the next-area placeholder and leads into endless farm in the same arena. Warrior and Mage each have their own levels, equipment, inventory, and conquest progress.
 

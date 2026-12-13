@@ -14,7 +14,7 @@ Warrior and Mage fight automatically. Each class belongs to a separate character
 
 ## Warrior
 
-![Warrior leaving the center to engage Grunts in the wave-2 arena](media/46b33bf/warrior.png)
+![Stickerman Warrior leaving the center to engage Grunts in the wave-2 arena](media/e272450/warrior.png)
 
 The Warrior is a wide-stance stick figure with a gold sword. The Warrior leaves the center to chase enemies and attacks at close range. When no target is in reach, the Warrior can roam inside the patrol boundary. The melee range and shorter attack interval let the Warrior move between nearby targets quickly.
 
@@ -23,7 +23,7 @@ The Warrior is a wide-stance stick figure with a gold sword. The Warrior leaves 
 
 ## Mage
 
-![Mage holding the center as Grunts approach from the left and right](media/46b33bf/mage.png)
+![Stickerman Mage holding the center as Grunts approach in wave 4](media/e272450/mage.png)
 
 The Mage is a narrower stick figure with a pointed hood and a blue staff orb. The Mage holds the arena center and casts at targets from farther away. The Mage moves when recovering the center position. Each attack hits harder and is spaced farther apart than the Warrior's attacks.
 
