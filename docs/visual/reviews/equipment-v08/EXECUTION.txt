@@ -1,0 +1,347 @@
+VOID REBIRTH V0.8 / independent execution
+Candidate 4b5aaa4ab3aa311731ddc94b73be51e7131bad49; frozen baseline 167a9b6360f32077dc8a7a71b8ff3fc979241474.
+Branch dispatch ecffbb1 changed docs/visual/MILO_HANDOFF.md only relative to candidate.
+Clean Git worktree used for bootstrap; separate isolated worktree on identical SHA for import, smokes and capture. The documented Windows target remains NOT_RUN.
+
+Environment: Godot 4.7.2.stable.official.ed1daf0bf, Linux x86_64, X11 OpenGL Compatibility with Mesa llvmpipe for rendering; Godot headless for oracles.
+No implementation, project setup, normal game entry, core combat, gameplay rules, saves, motion_v05 or motion_v07 changes made by review. Runtime only.
+
+Reproduction commands (tagged paths below are placeholders):
+git worktree add --detach <checkout> 4b5aaa4ab3aa311731ddc94b73be51e7131bad49
+python3 tools/bootstrap/setup.py --gut-archive <verified gut-v9.7.1.zip>
+python3 tools/bootstrap/check.py --godot "$(command -v godot)" --output <fresh-run>
+godot --headless --path <checkout> --editor --import --quit
+for s in smoke_test polish_smoke heroic_smoke cast_smoke; do godot --headless --path <checkout> -s res://game/presentation/characters/production_lab/motion_v07/$s.gd; done
+godot --headless --path <checkout> -s res://game/presentation/characters/production_lab/equipment_v08/equipment_smoke.gd
+godot --path <checkout> --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --disable-vsync --audio-driver Dummy --quit-after 90 res://game/presentation/characters/production_lab/equipment_v08/equipment_lab.tscn
+Capture review driver launches the exact same lab in an isolated Xvfb 1920x1080 window with --fixed-fps 60. It advances one scene sample per 1/60 s of output, scaled to 1x / 0.25x; capture after RenderingServer.frame_post_draw. The scene, animations, renderer and outputs are not retouched. Repeated identical terminal frames hold the exact last scene render. No repeated-motion frames synthesized or tweened outside Godot. Native 0.32x pane. H.264 yuv420p libx264 -preset veryfast -tune animation -crf 28, +faststart, no audio (lab is silent). Progress and phase map are in manifest.json.
+Xvfb driver reports VSync mode selection unsupported; deterministic fixed sampling bypasses it.
+
+[EXIT CODES]
+import:0
+smoke_test:0
+polish_smoke:0
+heroic_smoke:0
+cast_smoke:0
+equipment_smoke:0
+
+[BOOTSTRAP] exit 0; clean exact SHA; automation PASS, feature gate BLOCKED solely for independent target Windows acceptance.
+F00 unit: 2/2. Canonical: 428/428.
+F01: 45/45 (exit 0)
+F02: 32/32 (exit 0)
+F03: 62/62 (exit 0)
+F04: 29/29 (exit 0)
+F05: 22/22 (exit 0)
+F06: 21/21 (exit 0)
+F12: 22/22 (exit 0)
+F13: 25/25 (exit 0)
+F14: 16/16 (exit 0)
+F15: 14/14 (exit 0)
+DEMO1: 11/11 (exit 0)
+F10: 48/48 (exit 0)
+F11: 36/36 (exit 0)
+F07: 34/34 (exit 0)
+F07_CANONICAL: 2/2 (exit 0)
+F08: 5/5 (exit 0)
+F09: 4/4 (exit 0)
+Negative intentional-failure: detector PASS; child exit 1; test_failure
+Negative zero-tests: detector PASS; child exit 1; zero_tests
+Negative timeout: detector PASS; child exit 1; timeout
+Negative missing-engine: detector PASS; child exit 1; missing_engine
+Negative wrong-engine: detector PASS; child exit 1; wrong_version
+Negative suite-mismatch: detector PASS; child exit 1; suite_missing_script
+
+[regression/headless-smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F00_ENVIRONMENT {"active_rendering_driver":"opengl3","active_rendering_method":"gl_compatibility","adapter_api_version":"","adapter_name":"","adapter_vendor":"","configured_renderer":"gl_compatibility","display_server":"headless","engine":"4.7.2-stable (official)","os":"Linux","smoke_seconds":0.25}
+F00_SMOKE_READY
+F00_SMOKE_COMPLETE elapsed_seconds=0.237
+
+[regression/mvp-launch-smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F14_MVP_LAUNCH_READY classes=warrior,mage area=area_01
+
+[smoke_test.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ORIGINAL MOTION V0.7 samples=12346 failures=0
+
+[polish_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+POLISH smoke weapon samples=2484 failures=0
+
+[heroic_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC SLASH V0.7.2 failures=0
+
+[cast_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC CAST samples=1442 min_free=4.5224781036377 release_gap=131.665451049805 failures=0
+
+[equipment_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+EQUIPMENT V0.8 cases=202 samples=19988 armor_floor_max=0.0 failures=0
+
+[direct-lab.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+[Capture 0] completed: DONE clip--idle frames=2524, DONE clip--walk frames=1734, DONE clip--run_start frames=318, DONE clip--jump frames=720, DONE clip--dash frames=400, DONE clip--slash_2 frames=581, DONE clip--thrust frames=581, DONE clip--block frames=430, DONE clip--cast_release frames=741, DONE clip--knockdown frames=414, DONE clip--dead_hold frames=1804, DONE clip--warrior_drill frames=2561, DONE clip--shield_bash frames=629, DONE clip--fists_ready frames=2045, SHARD DONE 0
+
+[Capture 1] completed: DONE clip--combat_idle frames=2253, DONE clip--run frames=3844, DONE clip--run_stop frames=378, DONE clip--fall frames=1014, DONE clip--dodge frames=414, DONE clip--slash_3 frames=657, DONE clip--combo_3 frames=1186, DONE clip--cast frames=732, DONE clip--hit frames=310, DONE clip--get_up frames=546, DONE clip--victory frames=720, DONE clip--mage_drill frames=4588, DONE clip--bow_ready frames=2661, DONE clip--fist_punch frames=514, SHARD DONE 1
+
+[Capture 2] completed: DONE clip--mage_idle frames=3273, DONE clip--sprint frames=1014, DONE clip--crouch frames=2348, DONE clip--land frames=318, DONE clip--slash_1 frames=564, DONE clip--heavy_slash frames=867, DONE clip--guard frames=2045, DONE clip--channel frames=1841, DONE clip--stagger frames=510, DONE clip--death frames=640, DONE clip--spawn frames=450, DONE clip--shield_ready frames=2453, DONE clip--bow_shot frames=816, SHARD DONE 2
+
+[Capture fits] completed: DONE fit--warrior frames=1332, DONE fit--mage frames=1503, DONE fit--guardian frames=1159, DONE fit--ranger frames=1252, DONE fit--brawler frames=1086, SHARD DONE fits
+
+[Capture matrix] completed: MATRIX 101, SHARD DONE matrix
+
+[Review-only capture driver, save as capture.gd outside source checkout]
+extends SceneTree
+const LAB=preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_lab.tscn")
+const GEARS=["auto","none","sword","staff","sword_shield","bow","gauntlets"]
+const LOADOUTS={
+ "warrior":{"g":2,"a":["combat_idle","slash_1","heavy_slash","block"]},
+ "mage":{"g":3,"a":["mage_idle","cast","channel","cast_release"]},
+ "guardian":{"g":4,"a":["shield_ready","shield_bash"]},
+ "ranger":{"g":5,"a":["bow_ready","bow_shot"]},
+ "brawler":{"g":6,"a":["fists_ready","fist_punch"]}}
+var lab: Node2D
+var out: String
+var stream: FileAccess
+var trace: FileAccess
+var running_fps:=60.0
+var iframe: int
+var finished: Dictionary = {}
+func _initialize() -> void:
+ call_deferred("_go")
+func options(id: String, gear_index: int, speed_index: int, face: bool, armor: bool, body: bool) -> void:
+ lab._select_clip(id)
+ lab._gear.select(gear_index)
+ lab._set_gear(gear_index)
+ for c in lab._ui.get_children():
+  if c is OptionButton and c.item_count==5:c.select(speed_index)
+  if c is CheckButton:
+   match c.text:
+    "Mirror":c.set_pressed_no_signal(face)
+    "Armor fit":c.set_pressed_no_signal(armor)
+    "Body only":c.set_pressed_no_signal(body)
+ lab._set_speed(speed_index)
+ lab._set_mirror(face)
+ lab._set_armor(armor)
+ lab._set_body_only(body)
+ lab._set_pause(true)
+ lab._pause.set_pressed_no_signal(true)
+func frame_format() -> Image:
+ var im:=root.get_texture().get_image()
+ assert(im.get_size()==Vector2i(1920,1080))
+ im.convert(Image.FORMAT_RGB8)
+ return im
+func start(job: String) -> Dictionary:
+ var path:=out+"/"+job+".partial.mp4"
+ var p:=OS.execute_with_pipe("/usr/bin/ffmpeg",PackedStringArray(["-nostdin","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s","1920x1080","-r","60","-i","pipe:0","-an","-c:v","libx264","-threads","2","-preset","veryfast","-tune","animation","-crf","28","-pix_fmt","yuv420p","-movflags","+faststart",path]),true)
+ assert(p.has("stdio") and p.has("pid"))
+ stream=p["stdio"]
+ iframe=0
+ return p
+func stop(p: Dictionary,job: String) -> void:
+ stream.close()
+ var pid: int=p["pid"]
+ while OS.is_process_running(pid):
+  OS.delay_msec(15)
+ var code:=OS.get_process_exit_code(pid)
+ if code!=0:print("ENCODER_ERROR ",p["stderr"].get_as_text())
+ assert(code==0)
+ assert(DirAccess.rename_absolute(out+"/"+job+".partial.mp4",out+"/"+job+".mp4")==OK)
+ print("DONE ",job," frames=",iframe)
+func capture_segment(job: String,id: String,gear: int,si: int,left: bool,armor: bool,body: bool,cycles: int) -> void:
+ options(id,gear,si,left,armor,body)
+ var dur: float=lab._library.duration(id)
+ var loop: bool=lab._library.loops(id)
+ var speed: float=lab._speed
+ var motion:=ceili((dur*(float(cycles) if loop else 1.0)/speed)*running_fps)
+ var frames:=motion+1+(0 if loop else 24)
+ var active:=iframe
+ var previous: PackedByteArray
+ for i: int in frames:
+  if i<=motion:
+   var t:=float(i)*speed/running_fps
+   lab._time=fposmod(t,dur) if loop else minf(t,dur)
+   lab._sample()
+   await RenderingServer.frame_post_draw
+   var im:=frame_format()
+   previous=im.get_data()
+  assert(stream.store_buffer(previous))
+  iframe+=1
+ var gearname: String=lab._library.get_gear(id,GEARS[gear])
+ trace.store_line(JSON.stringify({"job":job,"id":id,"label":lab._library.get_label(id),"group":lab._library.get_group(id),"gear":gearname,"speed":speed,"left":left,"armor":armor,"body":body,"duration":dur,"loop":loop,"cycles":cycles if loop else 0,"start_frame":active,"frames":frames}))
+ trace.flush()
+ print("SEG ",job," ",id," ",active,"+",frames)
+func write_sheet(stem: String, phases: Array, keys: Array, id: String, gear: int, armor: bool, body: bool) -> void:
+ var dur: float=lab._library.duration(id)
+ for left: bool in [false,true]:
+  options(id,gear,2,left,armor,body)
+  for j: int in phases.size():
+   var t: float=clampf(float(phases[j])*dur,0.0,dur)
+   lab._seek(t)
+   await RenderingServer.frame_post_draw
+   var frame:=frame_format()
+   # Both are framebuffer crops; the small pane is kept pixel-for-pixel.
+   var close:=frame.get_region(Rect2i(180,320,840,566))
+   close.resize(315,212,Image.INTERPOLATE_LANCZOS)
+   var game:=frame.get_region(Rect2i(1442,505,196,151))
+   var tile:=Image.create(511,212,false,Image.FORMAT_RGB8)
+   tile.fill(Color("#b8b8bd"))
+   tile.blit_rect(close,Rect2i(0,0,315,212),Vector2i.ZERO)
+   tile.blit_rect(game,Rect2i(0,0,196,151),Vector2i(315,30))
+   var nm:=stem+"--"+("left" if left else "right")+"--"+str(keys[j])+".jpg"
+   assert(tile.save_jpg(out+"/stills/"+nm,.88)==OK)
+func motion(id: String) -> void:
+ var job:="clip--"+id
+ var gear: String=lab._library.get_gear(id)
+ if not finished.has(job):
+  var p:=start(job)
+  for si: int in [2,0]:
+   for face: bool in [false,true]:
+    await capture_segment(job,id,0,si,face,false,false,10 if id=="run" else 3)
+  if gear!="none" and not lab._library.supports_gear_override(id):
+   await capture_segment(job,id,0,0,false,false,true,1)
+  stop(p,job)
+ else:
+  print("REUSED ",job)
+ var phases: Array=[0.0,0.35,0.7,1.0]
+ if id=="bow_shot":phases=[0.0,.28/.82,.32/.82,.36/.82,1.0]
+ var keys: Array=[]
+ for i: int in phases.size():keys.append(str(i))
+ await write_sheet("motion--"+id,phases,keys,id,0,false,false)
+ if gear!="none" and not lab._library.supports_gear_override(id):
+  await write_sheet("body--"+id,[.35,.7],["1","2"],id,0,false,true)
+func fit(name: String) -> void:
+ var job:="fit--"+name
+ if finished.has(job):
+  print("REUSED ",job)
+  return
+ var p:=start(job)
+ var which: Dictionary=LOADOUTS[name]
+ var g: int=which.g
+ for id: String in ["idle","walk","run","sprint","jump","dash"]+which.a:
+  var gi:=g if lab._library.supports_gear_override(id) else 0
+  await capture_segment(job,id,gi,2,false,false,false,1)
+  await capture_segment(job,id,gi,2,true,true,false,1)
+ var id: String=which.a[-1]
+ await capture_segment(job,id,0,0,false,true,false,1)
+ stop(p,job)
+func matrix() -> void:
+ var n:=0
+ for id: String in lab._ids:
+  var gs: Array=[0]
+  if lab._library.supports_gear_override(id):gs=[1,2,3,4,5,6]
+  for g: int in gs:
+   var phases: Array=[0.0,.33,.66]
+   if id=="bow_shot":phases=[.28/.82,.32/.82,.36/.82]
+   await write_sheet("fit--"+id+"--"+GEARS[g],phases,["0","1","2"],id,g,true,false)
+   n+=1
+   trace.store_line(JSON.stringify({"case":id,"override":GEARS[g],"gear":lab._library.get_gear(id,GEARS[g]),"duration":lab._library.duration(id),"phases":phases,"armor":true,"facings":["right","left"]}))
+   trace.flush()
+ assert(n==101)
+ print("MATRIX 101")
+func diagnostic() -> void:
+ var tests: Dictionary={
+  "combo_3":[.036,.046,.055,.175,.180,.183,.192,.225],
+  "warrior_drill":[.854,.866,.878,.992,1.000,1.003,1.008,1.033],
+  "slash_3":[.18,.208,.233,.250,.267,.283,.300],
+  "cast_release":[.058,.100,.130,.160,.175,.192,.217,.280],
+  "mage_drill":[2.878,2.920,2.950,2.980,3.000,3.012,3.037,3.100],
+  "heavy_slash":[.194,.208,.226,.240,.257,.267,.318,.390],
+  "shield_bash":[.100,.140,.175,.200,.220,.280,.430,.660],
+  "bow_shot":[.180,.280,.320,.360,.398,.440,.500],
+  "fist_punch":[.090,.107,.133,.153,.180,.245,.345]}
+ for id: String in tests:
+  var phases: Array=[]
+  var keys: Array=[]
+  var d: float=lab._library.duration(id)
+  for t: float in tests[id]:
+   phases.append(t/d)
+   keys.append("%.3f"%t)
+  await write_sheet("diagnostic--"+id,phases,keys,id,0,false,false)
+  trace.store_line(JSON.stringify({"id":id,"pose_seconds":tests[id],"facings":["right","left"]}))
+  trace.flush()
+ print("DIAGNOSTIC DONE")
+func armor_compare() -> void:
+ for nm: String in LOADOUTS:
+  var g: int=LOADOUTS[nm].g
+  await write_sheet("armor--"+nm+"--off",[0.20/0.64],["compare"],"run",g,false,false)
+  await write_sheet("armor--"+nm+"--on",[0.20/0.64],["compare"],"run",g,true,false)
+ print("ARMOR SAME-PHASE 20 FRAME CHECK")
+func _go() -> void:
+ var args:=OS.get_cmdline_user_args()
+ out=args[0]
+ var mode:=args[1]
+ root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ root.content_scale_size=Vector2i(1920,1080)
+ root.size=Vector2i(1920,1080)
+ lab=LAB.instantiate()
+ root.add_child(lab)
+ await process_frame
+ assert(lab._started and lab._ids.size()==41 and lab._rigs.size()==2)
+ lab.set_process(false)
+ var lp:=out+"/capture-"+mode+".jsonl"
+ var keep: Array[String]=[]
+ if mode!="matrix" and FileAccess.file_exists(lp):
+  for line in FileAccess.get_file_as_string(lp).split("\n",false):
+   var o: Variant=JSON.parse_string(line)
+   if o is Dictionary and o.has("job") and FileAccess.file_exists(out+"/"+str(o.job)+".mp4"):
+    finished[o.job]=true
+    keep.append(line)
+ trace=FileAccess.open(lp,FileAccess.WRITE)
+ assert(trace!=null)
+ for line: String in keep:trace.store_line(line)
+ trace.flush()
+ print("RENDER ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name()," ",lab._ids)
+ if mode=="matrix":await matrix()
+ elif mode=="diagnostic":await diagnostic()
+ elif mode=="armor":await armor_compare()
+ elif mode=="fits":
+  for name: String in LOADOUTS:await fit(name)
+ else:
+  var i:=int(mode)
+  for q: int in lab._ids.size():
+   if q%3==i:await motion(lab._ids[q])
+ trace.close()
+ print("SHARD DONE ",mode)
+ quit()
+
+
+[FINAL COVERAGE] 41 individual recordings + 5 object-fit reels, native 1920x1080 H.264 60 fps. Full decode --exit-on-error: PASS for all 46. 101 actual matrix cases, 606 pose crops.
+[INDEPENDENT RUNTIME GEOMETRY]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Independent equipment trace variants=101
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+combat_idle sword min_head_gap=50.7369537353516 at_ms=0 overlap_ms=
+mage_idle staff min_head_gap=34.8177108764648 at_ms=0 overlap_ms=
+slash_1 sword min_head_gap=47.4109725952148 at_ms=121 overlap_ms=
+slash_2 sword min_head_gap=14.4978904724121 at_ms=340 overlap_ms=
+slash_3 sword min_head_gap=2.56426239013672 at_ms=180 overlap_ms=
+heavy_slash sword min_head_gap=-3.29719924926758 at_ms=240 overlap_ms=208-257
+thrust sword min_head_gap=50.7369537353516 at_ms=0 overlap_ms=
+combo_3 sword min_head_gap=-9.34445190429688 at_ms=46 overlap_ms=40-51,180-185
+guard sword min_head_gap=26.9070129394531 at_ms=499 overlap_ms=
+block sword min_head_gap=1.30196380615234 at_ms=90 overlap_ms=
+cast staff min_head_gap=34.8177108764648 at_ms=0 overlap_ms=
+channel staff min_head_gap=15.924488067627 at_ms=0 overlap_ms=
+cast_release staff min_head_gap=-39.1100224256516 at_ms=160 overlap_ms=58-200
+warrior_drill sword min_head_gap=-9.34445190429688 at_ms=866 overlap_ms=860-871,1000-1005
+mage_drill staff min_head_gap=-39.1100224256516 at_ms=2980 overlap_ms=2878-3020
+shield_ready sword_shield min_head_gap=79.1964950561523 at_ms=599 overlap_ms=
+shield_bash sword_shield min_head_gap=79.4329833984375 at_ms=0 overlap_ms=
+PASS: offline gallery JS: all 41 cards, 5 reels, search/filter and relative video selection.
