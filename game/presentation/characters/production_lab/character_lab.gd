@@ -19,7 +19,7 @@ func _ready() -> void:
     add_child(_hero)
     _small = CoreScene.instantiate() as CoreRig
     _small.position = Vector2(1530, 958)
-    _small.scale = Vector2.ONE * 0.43
+    _small.scale = Vector2.ONE * 0.30
     add_child(_small)
     var layer := CanvasLayer.new()
     add_child(layer)
@@ -59,7 +59,7 @@ func _ready() -> void:
     _slider(Vector2(1260, 638), 0.25, 2.0, 0.25, 1.0).value_changed.connect(_set_speed)
     _label("Close-up scale (0.6x - 2.1x)", Vector2(1260, 690), 19, MUTED)
     _slider(Vector2(1260, 723), 0.6, 2.1, 0.1, 1.9).value_changed.connect(_set_zoom)
-    _label("GAME-SCALE CHECK  /  ~141 PX", Vector2(1260, 792), 19, INK)
+    _label("GAME-SCALE CHECK  /  ~98 PX", Vector2(1260, 792), 19, INK)
     _label("Front cutout only. Polish and owner sign-off pending.", Vector2(1260, 1001), 17, MUTED)
     _set_pose(&"idle")
 

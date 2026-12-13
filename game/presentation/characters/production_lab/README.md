@@ -2,7 +2,7 @@
 
 **Owner-requested isolated visual prototype. Not gameplay integration.**
 
-Open `game/presentation/characters/production_lab/character_lab.tscn` in the repository's pinned Godot editor and press **F6** (Run Current Scene). F5 remains the normal game. The preview shows the same cutout rig at close-up and at ~141 px, not an image of a concept board. Use the six state buttons or keys 1–6, Space or Pause, Replay, Mirror, Show joints / slots, speed and close-up scale.
+Open `game/presentation/characters/production_lab/character_lab.tscn` in the repository's pinned Godot editor and press **F6** (Run Current Scene). F5 remains the normal game. The preview shows the same cutout rig at close-up and at ~98 px, not an image of a concept board. Use the six state buttons or keys 1–6, Space or Pause, Replay, Mirror, Show joints / slots, speed and close-up scale.
 
 ## What is real
 
@@ -28,3 +28,7 @@ Inspect stderr and exit codes; an engine error is not a pass even if the process
 - Structural check: 14 part rectangles/pivots/alpha PASS for full-resolution RGBA and compact WebP, using Pillow; neutral assembled PNG visually inspected outside engine.
 - Godot import, smoke, rendered Windows preview, animation quality, regression: **NOT_RUN**; author container has no Godot executable. No performance or visual approval claimed.
 - Owner visual sign-off, full-res redraw, final rig contract, additional facing views, class/evolution assets and gameplay integration: pending.
+
+## Concept V1 alignment
+
+The imported art-branch specification proposes 90–105 px neutral height at 1920×1080. The small preview uses approximately 98 px. See `docs/visual/concept-v1/README.md`. Its eleven original PNG imports remain pending; the owner-chat cutout used here is a separate source until exact hashes are reconciled. No class/evolution approval is implied.

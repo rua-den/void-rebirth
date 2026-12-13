@@ -11,3 +11,7 @@ Base: `b6f416f5e9aa31d82505ac6656f99f7299fb5b84` (main at start). Scope: isolate
 - Existing gameplay rig, normal game entry, domain contracts, timing, collision, save and balance untouched. Do not confuse preview attack/dash/hit timings with simulation. No V01/V03 acceptance status changed.
 
 Structural atlas and pivot validation PASS; neutral cutout inspected outside Godot. Engine import/smoke/render, independent reviewer and target laptop evidence NOT_RUN. No production asset or gameplay acceptance claimed.
+
+## Concept branch alignment
+
+Preserve all five documentation/import-tool additions from `art/visual-concept-lock-v1` at `62e45abc351ef52197bf196156830492b3693bf7`. The small preview is adjusted to approximately 98 px, within the draft 90–105 px target. The concept branch manifest still marks original PNG imports pending; the chat-derived cutout is not asserted to be byte-identical to `00-main-stickman.png`. The art branch itself and main remain unchanged. Godot validation remains NOT_RUN.
