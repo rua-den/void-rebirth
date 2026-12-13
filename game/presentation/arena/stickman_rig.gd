@@ -27,6 +27,8 @@ var _pose_elapsed: float = 0.0
 var _pose_duration: float = 0.0
 var _clock: float = 0.0
 var _preview_mode: bool = false
+var _presentation_paused: bool = false
+var _presentation_speed: int = 1
 
 
 func configure(p_actor_ref: ActorRef, p_class_id: StringName) -> void:
@@ -108,7 +110,15 @@ func preview_pose(pose_name: StringName) -> bool:
 	return true
 
 
-func _process(delta: float) -> void:
+func set_presentation_clock(paused: bool, speed: int) -> void:
+	_presentation_paused = paused
+	_presentation_speed = speed
+
+
+func _process(frame_delta: float) -> void:
+	if _presentation_paused:
+		return
+	var delta: float = frame_delta * _presentation_speed
 	_clock += delta
 	if not _preview_mode:
 		_move_hold = maxf(0.0, _move_hold - delta)

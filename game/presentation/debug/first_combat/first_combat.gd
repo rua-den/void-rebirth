@@ -18,7 +18,7 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--demo-quit-after="):
 			_quit_after = int(arg.get_slice("=", 1))
-	_view.arena = run.session.arena()
+	_view.arena = run.session.arena().duplicate_definition()
 	_view.position = Vector2(480.0, 280.0)
 	_view.scale = Vector2(VIEW_SCALE, VIEW_SCALE)
 	add_child(_view)

@@ -16,6 +16,8 @@ var _enemy_art := EnemyArt.new()
 var _boss_enraged: bool = false
 var _player_rig: StickmanRig
 var _player_snapshot: CombatantSnapshot
+var _presentation_paused: bool = false
+var _presentation_speed: int = 1
 
 
 func _ready() -> void:
@@ -40,6 +42,7 @@ func render(snapshot: SimulationSnapshot) -> void:
 			_player_rig.name = "PlayerStickmanRig"
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
 			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
+			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
 			add_child(_player_rig)
 		_player_rig.observe_snapshot(player_entry.actor, snapshot.generation, snapshot.tick)
 		_player_snapshot = player_entry
@@ -48,6 +51,13 @@ func render(snapshot: SimulationSnapshot) -> void:
 
 func drawn_actor_count() -> int:
 	return _snapshot.actors.size()
+
+
+func set_presentation_clock(paused: bool, speed: int) -> void:
+	_presentation_paused = paused
+	_presentation_speed = speed
+	if _player_rig != null:
+		_player_rig.set_presentation_clock(paused, speed)
 
 
 ## Presentation-only D15-j mood for the Hollow Warden.

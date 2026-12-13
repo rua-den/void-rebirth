@@ -19,7 +19,7 @@ var _frames: int = 0
 
 
 func _ready() -> void:
-	_view.arena = _session.arena()
+	_view.arena = _session.arena().duplicate_definition()
 	_view.position = Vector2(480.0, 270.0)
 	_view.scale = Vector2(VIEW_SCALE, VIEW_SCALE)
 	add_child(_view)

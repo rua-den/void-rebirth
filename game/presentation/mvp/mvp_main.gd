@@ -42,7 +42,7 @@ func _ready() -> void:
 	_game = MvpGame.new()
 	_game.state_changed.connect(_on_state_changed)
 	_game.simulation_advanced.connect(_on_simulation_advanced)
-	_game.combat_action_requested.connect(_on_combat_action_requested)
+	_game.combat_events_resolved.connect(_on_combat_events_resolved)
 	_game.event_published.connect(_on_event)
 	_game.action_rejected.connect(_on_rejected)
 	_game.action_completed.connect(_on_action_completed)
@@ -63,6 +63,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _profile_ready:
+		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
 		_refresh(_current_read_model())
@@ -263,9 +265,10 @@ func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 		_arena_view.render(snapshot)
 
 
-func _on_combat_action_requested(actor_ref: ActorRef) -> void:
-	if _arena_view != null and _arena_view.has_method("play_combat_action"):
-		_arena_view.call("play_combat_action", actor_ref)
+func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
+	for event: Dictionary in events:
+		if event["type"] == SimEvent.ATTACK_HIT:
+			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]))
 
 
 func _on_event(event: Dictionary) -> void:
@@ -400,13 +403,21 @@ func _screen_actions() -> Dictionary:
 
 
 func _confirm_discard_command() -> void:
-	_dispatch(func(): return _game.confirm_discard(_confirm_action), "Item discarded")
+	if _confirm_action < 0:
+		return
+	var action_id := _confirm_action
 	_confirm_action = -1
+	_dispatch(func(): return _game.confirm_discard(action_id), "Item discarded")
+	_refresh(_current_read_model())
 
 
 func _cancel_discard_command() -> void:
-	_dispatch(func(): return _game.cancel_discard(_confirm_action), "Discard cancelled")
+	if _confirm_action < 0:
+		return
+	var action_id := _confirm_action
 	_confirm_action = -1
+	_dispatch(func(): return _game.cancel_discard(action_id), "Discard cancelled")
+	_refresh(_current_read_model())
 
 
 func _show_menu(model: Dictionary) -> void:

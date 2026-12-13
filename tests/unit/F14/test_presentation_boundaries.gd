@@ -84,7 +84,8 @@ func test_resolved_observer_projection_preserves_order_and_scope() -> void:
 		assert_false(rows[0].has("applied_damage"))
 		assert_eq(rows[1]["type"], SimEvent.ACTOR_DIED)
 		assert_false(rows[1].has("formula_damage"))
-		rows[0]["formula_damage"] = 0
+		assert_true(rows.is_read_only())
+		assert_true(rows[0].is_read_only())
 		assert_eq(result.events[0].amount, 17)
 
 
@@ -149,9 +150,81 @@ func test_live_facade_emits_only_projected_resolved_events() -> void:
 			break
 		var expected: Array[Dictionary] = MvpGame._resolved_visual_events(result)
 		if not expected.is_empty():
-			assert_eq(observed, expected, "observer matches the first actual resolved event batch")
+			assert_eq(observed.size(), expected.size())
+			for event_index: int in range(mini(observed.size(), expected.size())):
+				for field: String in expected[event_index]:
+					assert_eq(observed[event_index][field], expected[event_index][field], field)
 			break
 	assert_true(not observed.is_empty(), "normal combat must produce a resolved event")
 	if game.app_state != MvpGame.AppState.MENU:
 		game.stop_run()
+	game.session.dispose()
+
+
+func test_terminal_events_keep_actor_anchors_once_and_reset_on_retry() -> void:
+	var game := MvpGame.new(ProfileSaveStore.create("user://f14_terminal_%d" % Time.get_ticks_usec()))
+	var observed: Array[Dictionary] = []
+	game.combat_events_resolved.connect(func(batch: Array[Dictionary]): observed.append_array(batch))
+	assert_true(game.initialize().has_profile())
+	assert_true(game.start_run().accepted)
+	for index: int in range(120):
+		game.step()
+		if game.snapshot().actors.size() >= 2:
+			break
+	var snapshot := game.snapshot()
+	assert_gte(snapshot.actors.size(), 2)
+	if snapshot.actors.size() >= 2:
+		var victims: Array[CombatantSnapshot] = [snapshot.actors[0], snapshot.actors[1]]
+		for victim: CombatantSnapshot in victims:
+			game.session.host().actor_state(victim.actor.actor)._hp = 0
+		observed.clear()
+		var result := game.step()
+		assert_eq(game.app_state, MvpGame.AppState.FAILED)
+		assert_eq(game.snapshot().actors.size(), 0)
+		var deaths: Array[Dictionary] = observed.filter(func(row: Dictionary) -> bool: return row["type"] == SimEvent.ACTOR_DIED)
+		assert_eq(deaths.size(), 2)
+		if deaths.size() == 2:
+			for index: int in range(2):
+				assert_eq(deaths[index]["actor_id"], victims[index].actor.actor.actor_id)
+				assert_eq(deaths[index]["actor_position"], victims[index].actor.position)
+				assert_eq(deaths[index]["actor_position_source"], &"last_known_snapshot")
+			assert_lt(deaths[0]["event_id"], deaths[1]["event_id"])
+		assert_true(game._prepare_visual_events(result, true).is_empty())
+		assert_true(game.retry().accepted)
+		observed.clear()
+		game._on_stepped(result)
+		assert_true(observed.is_empty(), "the old attempt cannot emit after retry")
+		assert_true(game.stop_run().accepted)
+		assert_true(game.select_character(&"mage").accepted)
+		assert_true(game._visual_positions.is_empty())
+	game.session.dispose()
+
+
+func test_effective_focus_pause_and_speed_drive_only_the_rig_clock() -> void:
+	var game := MvpGame.new(ProfileSaveStore.create("user://f14_pause_%d" % Time.get_ticks_usec()))
+	assert_true(game.initialize().has_profile())
+	assert_true(game.start_run().accepted)
+	var view := ArenaView.new()
+	view.render(game.snapshot())
+	var rig: StickmanRig = view.get_node("PlayerStickmanRig")
+	var tick := game.snapshot().tick
+	game.clock().notify_focus_lost()
+	assert_false(game.get_read_model()["paused"], "focus pause stays distinct from manual intent")
+	assert_true(game.get_read_model()["presentation_paused"])
+	view.set_presentation_clock(game.presentation_paused(), game.time_scale)
+	rig._process(0.1)
+	assert_eq(rig._clock, 0.0)
+	assert_true(game.set_paused(true).accepted)
+	game.clock().notify_focus_regained()
+	assert_true(game.presentation_paused(), "manual pause survives focus regain")
+	assert_true(game.set_paused(false).accepted)
+	assert_false(game.presentation_paused())
+	for speed: int in [1, 2, 4]:
+		assert_true(game.set_time_scale(speed).accepted)
+		view.set_presentation_clock(game.presentation_paused(), game.time_scale)
+		var previous := rig._clock
+		rig._process(0.1)
+		assert_almost_eq(rig._clock - previous, 0.1 * speed, 0.0001)
+	assert_eq(game.snapshot().tick, tick, "presentation cannot advance authoritative time")
+	view.free()
 	game.session.dispose()

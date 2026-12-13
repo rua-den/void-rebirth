@@ -54,6 +54,8 @@ var _pending_checkpoint: bool = false
 var _paused: bool = false
 var _quit_checkpoint_frame: int = -1
 var _quit_checkpoint_result: SaveResult
+var _visual_positions: Dictionary = {}
+var _last_visual_tick: int = -1
 
 
 func _init(
@@ -149,6 +151,7 @@ func get_read_model() -> Dictionary:
 		"equipment": _equipment.snapshot().get("equipment", {}),
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
+		"presentation_paused": presentation_paused(),
 	}
 
 
@@ -162,6 +165,10 @@ func snapshot() -> SimulationSnapshot:
 
 func clock() -> SimulationClockAdapter:
 	return session.clock()
+
+
+func presentation_paused() -> bool:
+	return clock().is_paused()
 
 
 func attach_clock(parent: Node) -> bool:
@@ -414,6 +421,8 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 			director.start_farm(_player, run_seed)
 		else:
 			director.begin(_player, run_seed, int(_character_record(selected_class_id).next_wave), WaveFixture.FINAL_WAVE)
+	if combat_events_resolved.has_connections():
+		_visual_positions = _visual_actor_positions()
 	return true
 
 
@@ -471,6 +480,7 @@ func _on_stepped(result: StepResult) -> void:
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ACTOR_DIED:
 			state_requires_refresh = true
+	var visual_events: Array[Dictionary] = _prepare_visual_events(result, director.is_failed())
 	if director.is_failed():
 		session.stop()
 		director.detach()
@@ -481,15 +491,33 @@ func _on_stepped(result: StepResult) -> void:
 		if event.type == SimEvent.ATTACK_HIT and event.attempt_id == session.attempt_id() and event.actor.generation == result.generation:
 			combat_action_requested.emit(event.actor.duplicate_ref())
 	run_progressed.emit(director.run.tick, director.run.wave, director.run.cycle, _run_phase_name(), director.run.intermission_left)
-	# Legacy signals above retain their ordering. No observer work when unused.
-	if combat_events_resolved.has_connections() and result.generation == session.generation() and result.attempt_id == session.attempt_id() and result.character_id == _run_character_id:
-		var visual_events: Array[Dictionary] = _resolved_visual_events(result)
-		if not visual_events.is_empty():
-			combat_events_resolved.emit(visual_events)
+	# Legacy signals retain their ordering. Terminal rows own their anchors after cleanup.
+	if not visual_events.is_empty() and result.generation == session.generation() and result.attempt_id == session.attempt_id() and result.character_id == _run_character_id:
+		combat_events_resolved.emit(visual_events)
+
+
+func _prepare_visual_events(result: StepResult, terminal: bool) -> Array[Dictionary]:
+	if not combat_events_resolved.has_connections():
+		_visual_positions.clear()
+		return []
+	if result.tick <= _last_visual_tick:
+		return []
+	_last_visual_tick = result.tick
+	var positions: Dictionary = _visual_actor_positions()
+	var rows: Array[Dictionary] = _resolved_visual_events(result, positions, _visual_positions)
+	_visual_positions = {} if terminal else positions
+	return rows
+
+
+func _visual_actor_positions() -> Dictionary:
+	var positions: Dictionary = {}
+	for entry: CombatantSnapshot in session.snapshot().actors:
+		positions[entry.actor.actor.actor_id] = entry.actor.position
+	return positions
 
 
 ## Projection only: no mutable ActorRef, SimEvent or domain state escapes through this signal.
-static func _resolved_visual_events(result: StepResult) -> Array[Dictionary]:
+static func _resolved_visual_events(result: StepResult, positions: Dictionary = {}, previous_positions: Dictionary = {}) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if result == null:
 		return rows
@@ -511,11 +539,24 @@ static func _resolved_visual_events(result: StepResult) -> Array[Dictionary]:
 			"tick": event.tick,
 			"actor_id": event.actor.actor_id,
 		}
+		_add_visual_anchor(row, "actor", event.actor.actor_id, positions, previous_positions)
 		if event.type == SimEvent.ATTACK_HIT:
 			row["target_id"] = event.other_actor.actor_id
 			row["formula_damage"] = event.amount
+			_add_visual_anchor(row, "target", event.other_actor.actor_id, positions, previous_positions)
+		row.make_read_only()
 		rows.append(row)
+	rows.make_read_only()
 	return rows
+
+
+static func _add_visual_anchor(row: Dictionary, subject: String, actor_id: int, positions: Dictionary, previous_positions: Dictionary) -> void:
+	if positions.has(actor_id):
+		row[subject + "_position"] = positions[actor_id]
+		row[subject + "_position_source"] = &"resolved_snapshot"
+	elif previous_positions.has(actor_id):
+		row[subject + "_position"] = previous_positions[actor_id]
+		row[subject + "_position_source"] = &"last_known_snapshot"
 
 
 func _on_conquest_event(event: ConquestEvent) -> void:
@@ -706,6 +747,8 @@ func _next_action() -> int:
 
 
 func _stop_session() -> void:
+	_visual_positions.clear()
+	_last_visual_tick = -1
 	session.clock().set_manual_pause(false)
 	if session.is_running():
 		session.stop()
