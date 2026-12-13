@@ -1,12 +1,10 @@
 # VOID REBIRTH
 
-A 2D Godot idle RPG in foundation development. The owner authorized **Phase 00 only** on 2026-12-13. This branch provides the F00 bootstrap candidate and the gated F01 contract plan; it does not contain a playable combat loop.
+A 2D Godot idle RPG. Choose a Warrior who pursues enemies in melee or a Mage who casts from the center of the arena. The first conquest spans 30 waves and ends with the Hollow Warden.
 
-Repository documents are English. Owner conversation may be Vietnamese. Start with [current feature status](docs/features/INDEX.md), [owner decisions](docs/DECISIONS.md#owner-approval--2026-12-13), and [Phase 00 execution](docs/PHASE00_EXECUTION.md).
+See the [game wiki](docs/wiki/README.md) for character designs, enemies, screenshots, and the development log. The [feature index](docs/features/INDEX.md) and [MVP checklist](docs/decisions/DELEGATED-2026-12-13.md#mvp-playable-definition-morning-acceptance) track implementation and acceptance.
 
 ## Quick start
-
-See the [game wiki](docs/wiki/README.md) for character designs, enemies, gameplay screenshots, and the development log.
 
 Prerequisites: Git, Python 3.12, and Windows x64 or Linux x86_64. From this checkout:
 
@@ -25,8 +23,12 @@ python tools/bootstrap/check.py --rendered
 
 A 960x540 window should show the VOID REBIRTH bootstrap title, readable startup details and colored panels, then close automatically after about five seconds. Keep the generated result/log and record the actual visible outcome, GPU driver and display details. Automated exit success alone does not complete this human observation.
 
-## Current boundaries
+## Debug arena
 
-Warrior and Mage will have separate character identities and progression ownership in this base. Same-character class switching is a recorded future preference. Combat, progression systems, persistence and monetization are not implemented by Phase 00.
+Launch the development arena directly on Windows after setup:
 
-F00 is [verified](docs/verification/F00-bootstrap.md), including the rendered smoke on the target Windows laptop; F01 executable work awaits Orchestrator dispatch. The [F01 core plan](docs/contracts/F01-core-v0.md) prepares the next bounded task. [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) share the same workflow and checks.
+```powershell
+.tools\godot\Godot_v4.7.2-stable_win64_console.exe --path . res://game/presentation/debug/first_combat/first_combat.tscn
+```
+
+Use `1` for Warrior, `2` for Mage, `R` to retry, `Space` to pause, and `F` to change speed. [Prototype evidence](docs/verification/DEMO1-F12.md)
