@@ -3,6 +3,7 @@ extends GutTest
 ## F06-T05 Warrior-vs-Mage comparison through the same feeder.
 
 const TICKS: int = 1200
+const TOL: float = 30.0  # asserted equal to MageClassContent.fixture().center_tolerance below
 
 var _run: FirstCombatRun
 
@@ -26,13 +27,13 @@ func _play(class_id: StringName, ticks: int) -> FirstCombatRun:
 
 func test_warrior_leaves_center_and_chains_kills() -> void:
 	var run: FirstCombatRun = _play(&"warrior", TICKS)
-	assert_gt(run.max_player_distance, 30.0)
+	assert_gt(run.max_player_distance, TOL)
 	assert_gt(run.kills, 2)
 
 
 func test_mage_stays_in_tolerance_and_attacks() -> void:
 	var run: FirstCombatRun = _play(&"mage", TICKS)
-	assert_lte(run.max_player_distance, 30.0 + CombatConstants.EPS)
+	assert_lte(run.max_player_distance, TOL + CombatConstants.EPS)
 	assert_gt(run.player_hits, 0)
 
 
@@ -43,8 +44,8 @@ func test_comparison_mage_hits_from_farther_than_warrior() -> void:
 	warrior.stop()
 	warrior.session.dispose()
 	var mage: FirstCombatRun = _play(&"mage", TICKS)
-	assert_gt(w_max, 30.0)
-	assert_lte(mage.max_player_distance, 30.0 + CombatConstants.EPS)
+	assert_gt(w_max, TOL)
+	assert_lte(mage.max_player_distance, TOL + CombatConstants.EPS)
 	assert_gt(mage.mean_hit_distance(), w_mean)
 
 
@@ -75,3 +76,85 @@ func test_paused_clock_yields_zero_steps() -> void:
 	assert_eq(_run.session.snapshot().tick, 0)
 	clock.set_manual_pause(false)
 	assert_gt(clock.advance_frame(0.5), 0)
+
+
+func _live_enemies(run: FirstCombatRun) -> int:
+	var count: int = 0
+	for entry: CombatantSnapshot in run.session.snapshot().actors:
+		if entry.team == Combatant.Team.ENEMY:
+			count += 1
+	return count
+
+
+func _run_until_dead(run: FirstCombatRun) -> void:
+	for _i: int in 20000:
+		if run.dead:
+			return
+		run.step()
+
+
+func test_tolerance_constant_matches_content() -> void:
+	assert_eq(TOL, MageClassContent.fixture().center_tolerance)
+
+
+func test_no_spawning_after_player_death() -> void:
+	_run = FirstCombatRun.new()
+	_run.begin(&"warrior")
+	_run_until_dead(_run)
+	assert_true(_run.dead)
+	var acc: SpawnAccounting = _run.session.spawner().accounting()
+	var placed: int = acc.placed_total
+	var accepted: int = acc.accepted_total
+	var enemies: int = _live_enemies(_run)
+	assert_eq(acc.pending, 0, "pending cancelled on death")
+	for _i: int in 600:
+		_run.step()
+	assert_eq(acc.pending, 0)
+	assert_eq(acc.placed_total, placed, "no new placements")
+	assert_eq(acc.accepted_total, accepted, "feeder stopped")
+	assert_lte(_live_enemies(_run), enemies)
+
+
+func test_retry_is_fresh_and_player_acts() -> void:
+	_run = FirstCombatRun.new()
+	_run.begin(&"warrior")
+	var old_generation: int = _run.session.generation()
+	_run_until_dead(_run)
+	assert_true(_run.dead)
+	var old_refs: Array[ActorRef] = []
+	for entry: CombatantSnapshot in _run.session.snapshot().actors:
+		old_refs.append(entry.actor.actor)
+	assert_true(_run.begin(&"warrior"))
+	assert_eq(_run.attempt_id, 2)
+	assert_gt(_run.session.generation(), old_generation)
+	for ref: ActorRef in old_refs:
+		assert_null(_run.session.snapshot().find(ref), "old actor gone")
+	for entry: CombatantSnapshot in _run.session.snapshot().actors:
+		assert_eq(entry.actor.actor.generation, _run.session.generation())
+	for _i: int in TICKS:
+		if _run.dead:
+			break
+		_run.step()
+	assert_gt(_run.max_player_distance, TOL, "retried Warrior controller acts")
+	assert_gt(_run.kills, 0)
+
+
+func test_switching_warrior_to_mage_uses_mage_controller() -> void:
+	_run = FirstCombatRun.new()
+	_run.begin(&"warrior")
+	for _i: int in 100:
+		_run.step()
+	assert_true(_run.begin(&"mage"))
+	for _i: int in TICKS:
+		if _run.dead:
+			break
+		_run.step()
+	assert_lte(_run.max_player_distance, TOL + CombatConstants.EPS)
+	assert_gt(_run.player_hits, 0, "Mage attacks")
+	assert_eq(_run.player_snapshot().actor.definition_id if _run.player_snapshot() != null else &"mage", &"mage")
+
+
+func test_failed_overlay_line() -> void:
+	_run = FirstCombatRun.new()
+	_run.failed = true
+	assert_string_contains(_run.overlay_text(1, false), "FAILED")

@@ -33,6 +33,7 @@ func _ready() -> void:
 
 func _begin(class_id: StringName) -> void:
 	run.begin(class_id)
+	run.session.clock().set_manual_pause(false)
 	run.session.clock().set_time_scale(SPEEDS[_speed_index])
 	_refresh()
 
@@ -71,6 +72,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	_frames += 1
+	_refresh()  # after the clock's steps, so DEAD/kills are never one step late
 	if _quit_after > 0 and _frames >= _quit_after:
 		get_tree().quit()
 

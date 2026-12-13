@@ -88,6 +88,8 @@ func overlay_text(time_scale: int, paused: bool) -> String:
 		],
 		"1 Warrior  2 Mage  R retry  Space pause  F speed",
 	]
+	if failed:
+		lines.append("RUN FAILED TO START - see Output for diagnostics")
 	if dead:
 		lines.append("DEAD - press R to retry / Esc to quit")
 	return "\n".join(lines)
