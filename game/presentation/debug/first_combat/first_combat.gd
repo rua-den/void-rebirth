@@ -47,6 +47,7 @@ func _retry() -> void:
 
 func _refresh() -> void:
 	_view.render(run.session.snapshot())
+	_view.set_boss_enraged(run.director.last_enrage_message)
 	_label.text = run.overlay_text(SPEEDS[_speed_index], run.session.clock().is_paused())
 
 
