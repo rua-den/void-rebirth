@@ -17,6 +17,8 @@ var _native_facing: Array[Node2D] = []
 var _available := false
 var _started := false
 var _time := 0.0
+# Separate bounded clock: source loop boundaries must not reset V0.5 gait.
+var _reference_phase := 0.0
 var _speed := 1.0
 var _paused := false
 var _armed := false
@@ -29,7 +31,8 @@ var _native_status: Label
 var _source_status: Label
 
 func _ready() -> void:
-    _available = _clip.load_local()
+    # A preconfigured clip supports deterministic, license-free lab fixtures.
+    _available = _clip.duration > 0.0 or _clip.load_local()
     for i: int in 2:
         var y := 710.0 if i == 0 else 952.0
         var s := CLOSE if i == 0 else SMALL
@@ -54,7 +57,7 @@ func _ready() -> void:
     _label("V0.5  /  PROCEDURAL RUN",Vector2(44,172),23)
     _label("AATTAAI  /  ORIGINAL IMPORT",Vector2(684,172),23)
     _label("V0.6  /  RETARGETED STICKMAN",Vector2(1324,172),23)
-    _label("Reference only; original cadence",Vector2(44,210),17)
+    _label("Independent Run clock / 0.72 s cycle",Vector2(44,210),17)
     _native_status = _label("Native import unavailable",Vector2(684,210),17)
     _source_status = _label("No source prepared",Vector2(1324,210),17)
     for x: int in [44,684,1324]:
@@ -134,6 +137,11 @@ func _build_native() -> void:
         # Runtime supports a single animation JSON. Explicit FPS prevents
         # loss of the master's metadata. Native floor is an estimate.
         native.set("fps_override",roundi(_clip.fps))
+        # Pinned runtime sets AnimationPlayer.autoplay after scene entry
+        # only when auto_play is empty. Opt out; the lab owns playback.
+        # No paths or player existed at native._ready(), so this is not
+        # a request to play an animation with this sentinel name.
+        native.set("auto_play","__external_lab_manual_clock__")
         await native.call("build",LOCAL+"spritemap1.json",LOCAL+"native_animation.json",LOCAL+"spritemap1.png","",true,false,"Linear","Linear")
         var player := native.get_node_or_null("AnimationPlayer") as AnimationPlayer
         if player == null or player.get_animation_list().is_empty():
@@ -150,7 +158,7 @@ func _build_native() -> void:
             face.queue_free()
             _native_status.text = "Native duration mismatch"
             return
-        player.autoplay = ""
+        animation.loop_mode = Animation.LOOP_LINEAR if _clip.loops else Animation.LOOP_NONE
         player.play(names[0])
         player.pause()
         _native.append(player)
@@ -185,6 +193,12 @@ func _button(value: String,pos: Vector2,direction: int) -> void:
     _ui.add_child(b)
 
 func _set_pause(value: bool) -> void:
+    # Both button and Space replay an ended one-shot from its initial pose.
+    if not value and _available and not _clip.loops and _time >= _period():
+        _time = 0.0
+        _reference_phase = 0.0
+        if _started:
+            _sample()
     _paused = value
 
 func _set_mirror(value: bool) -> void:
@@ -212,31 +226,48 @@ func _seek(value: float) -> void:
     _paused = true
     _pause.set_pressed_no_signal(true)
     _time = clampf(value,0.0,_period())
+    # Explicit absolute scrub deliberately realigns both previews to the
+    # selected source-local elapsed time. Normal playback never realigns.
+    _reference_phase = fposmod(_time,M.CYCLE)
     if _started:
         _sample()
 
 func _step(direction: int) -> void:
-    _seek(clampf(_time+float(direction)/(_clip.fps if _available else 60.0),0.0,_period()))
+    _paused = true
+    _pause.set_pressed_no_signal(true)
+    var target := clampf(_time+float(direction)/(_clip.fps if _available else 60.0),0.0,_period())
+    # Relative steps preserve the current independent reference phase,
+    # including after multiple source cycles. Keep the old endpoint clamp.
+    _reference_phase = fposmod(_reference_phase+target-_time,M.CYCLE)
+    _time = target
+    if _started:
+        _sample()
 
 func _sample() -> void:
     for stick: Stick in _baseline:
-        stick.sample_run(fposmod(_time,M.CYCLE),false)
+        stick.sample_run(_reference_phase,false)
     if _available:
         var pose := _clip.sample(_time)
         for stick: Retarget in _retarget:
             stick.sample_external(pose,_armed)
+        var source_time := fposmod(_time,_clip.duration) if _clip.loops else minf(_time,_clip.duration-0.000001)
         for player: AnimationPlayer in _native:
-            player.seek(minf(_time,_clip.duration-0.000001),true)
-        _status.text = "%s   |   %.3f / %.3f s   |   %.2fx   |   Sword socket is a trial, not an authored attack" % [String(_clip.data["clip"]),_time,_period(),_speed]
+            player.seek(source_time,true)
+        _status.text = "%s | source %.3f / %.3f s | reference %.3f / %.2f s | %.2fx | sword socket trial" % [String(_clip.data["clip"]),_time,_period(),_reference_phase,M.CYCLE,_speed]
     else:
         _status.text = _clip.error+"   |   V0.5 reference remains available"
     _scrub.set_value_no_signal(_time)
 
-func _process(delta: float) -> void:
-    if not _started or _paused:
-        return
-    _time += delta*_speed
-    if not _available or _clip.loops:
+func _advance_preview(delta: float) -> void:
+    var amount := maxf(0.0,delta)*_speed
+    var looping := not _available or _clip.loops
+    if not looping:
+        amount = minf(amount,maxf(0.0,_period()-_time))
+    # Advance by the SAME elapsed interval, not the source's wrapped phase.
+    # Separate modulo keeps both clocks bounded without long-run precision loss.
+    _reference_phase = fposmod(_reference_phase+amount,M.CYCLE)
+    _time += amount
+    if looping:
         _time = fposmod(_time,_period())
     elif _time >= _period():
         _time = _period()
@@ -244,12 +275,15 @@ func _process(delta: float) -> void:
         _pause.set_pressed_no_signal(true)
     _sample()
 
+func _process(delta: float) -> void:
+    if not _started or _paused:
+        return
+    _advance_preview(delta)
+
 func _input(event: InputEvent) -> void:
     if not _started or not event is InputEventKey or event.keycode != KEY_SPACE:
         return
     if event.pressed and not event.echo:
-        if _available and not _clip.loops and _time >= _period():
-            _time = 0.0
         _pause.button_pressed = not _pause.button_pressed
     get_viewport().set_input_as_handled()
 
