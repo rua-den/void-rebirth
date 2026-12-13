@@ -30,6 +30,14 @@
       ]
     },
     {
+      "id": "F05",
+      "scripts": [
+        "tests/unit/F05/test_warrior_params_and_factory.gd",
+        "tests/integration/F05/test_warrior_transitions.gd",
+        "tests/scenarios/F05/test_warrior_debug_fixtures.gd"
+      ]
+    },
+    {
       "id": "F06",
       "scripts": [
         "tests/unit/F06/test_mage_content_and_create.gd",
