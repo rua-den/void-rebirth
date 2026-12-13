@@ -272,7 +272,8 @@ static func hp_color(fraction: float) -> Color:
 static func hostiles_text(model: Dictionary) -> String:
 	if String(model.get("run_phase", "")) == "INTERMISSION":
 		return "NEXT WAVE PREPARING"
-	return "%d HOSTILES" % model.get("enemies", []).size()
+	var count: int = model.get("enemies", []).size()
+	return "%d HOSTILE" % count if count == 1 else "%d HOSTILES" % count
 
 
 static func _mark_speed(buttons: Dictionary, active: int) -> void:
