@@ -1,13 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="32" height="64" viewBox="0 0 32 64">
-<line x1="26" y1="60" x2="26" y2="6" stroke="#e8e4dc" stroke-width="2" stroke-linecap="round"/>
-<polyline points="15,23 15,42" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="15,27 10,33 12,38" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="15,27 21,32 26,34" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="15,42 13,53 12,62" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="15,42 17,53 19,62" fill="none" stroke="#e8e4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="15" cy="17" r="5.5" fill="none" stroke="#e8e4dc" stroke-width="3"/>
-<polygon points="15,2 7,20 23,20" fill="#5fa8ff" stroke="#5fa8ff" stroke-width="1.5" stroke-linejoin="round"/>
-<circle cx="15" cy="18" r="3.5" fill="none" stroke="#e8e4dc" stroke-width="2"/>
-<circle cx="26" cy="6" r="3.5" fill="#5fa8ff" stroke="#5fa8ff" stroke-width="1.5"/>
-
+<!-- Narrow, grounded caster stance with an original cut-crystal staff. -->
+<g fill="none" stroke="#101218" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="16,40 12,48 13,55 10,61"/>
+  <polyline points="17,40 21,48 20,55 24,61"/>
+  <polyline points="15,26 11,29 8,31"/>
+  <polyline points="17,26 22,29 25,34"/>
+  <polyline points="15,23 16,41"/>
+</g>
+<g fill="none" stroke="#8d929d" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="16,40 12,48 13,55 10,61"/>
+  <polyline points="17,40 21,48 20,55 24,61"/>
+  <polyline points="15,26 11,29 8,31"/>
+  <polyline points="17,26 22,29 25,34"/>
+  <polyline points="15,23 16,41"/>
+</g>
+<!-- Staff stays behind the hand and figure -->
+<path d="M5 60 L8 13" fill="none" stroke="#101218" stroke-width="4" stroke-linecap="round"/>
+<path d="M5 60 L8 13" fill="none" stroke="#5fa8ff" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M8 2 L12 7 L9 13 L4 14 L1 9 L4 4 Z" fill="#5fa8ff" stroke="#101218" stroke-width="2" stroke-linejoin="round"/>
+<path d="M8 3 L9 8 L5 11 L3 9 Z" fill="#b8ddff"/>
+<circle cx="7" cy="17" r="2.5" fill="#b8ddff" stroke="#101218" stroke-width="1.5"/>
+<!-- Hooded head and short shoulder mantle -->
+<circle cx="17" cy="17" r="6.2" fill="#101218"/>
+<path d="M10 18 L10 13 L14 7 L21 8 L25 14 L23 20 L20 16 L15 16 Z" fill="#101218" stroke="#5fa8ff" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M14 15 L19 13 L21 18 L17 21 L14 19 Z" fill="#e8e4dc"/>
+<circle cx="19" cy="17" r="0.9" fill="#101218"/>
+<path d="M12 23 L18 22 L22 26 L20 31 L13 31 L10 27 Z" fill="#101218" stroke="#5fa8ff" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M12 24 L9 27 L12 31 L15 30 Z" fill="#5fa8ff" stroke="#101218" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M16 28 L18 36" fill="none" stroke="#5fa8ff" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="8" cy="31" r="2.6" fill="#101218" stroke="#5fa8ff" stroke-width="1.4"/>
+<path d="M23 33 L26 34" fill="none" stroke="#5fa8ff" stroke-width="2.5" stroke-linecap="round"/>
 </svg>
