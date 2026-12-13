@@ -213,6 +213,43 @@ func test_phase5_regeneration_api_fires_on_upcoming_sixtieth_wave_tick() -> void
 	assert_eq(_h.director.regenerate_player_if_due(4), 4)
 
 
+func test_farm_cycles_retire_scope_history_and_reject_old_replay() -> void:
+	# Final wave 1 makes this a short state-machine fixture; later farm cycles stay canonical wave 20.
+	_h.start(1, 1, 1, 900, 1000000)
+	var completed_waves: int = 0
+	var previous_completed: int = 0
+	var max_spawn_history: int = 0
+	var max_director_history: int = 0
+	for _tick: int in 10000:
+		_h.session.step()
+		var spawn_sizes: Dictionary = _h.session.spawner().scope_bookkeeping_sizes()
+		var director_sizes: Dictionary = _h.director.bookkeeping_sizes()
+		max_spawn_history = maxi(max_spawn_history, int(spawn_sizes["seen_ids"]))
+		max_director_history = maxi(max_director_history, int(director_sizes["profile_by_spawn"]))
+		completed_waves = _h.count(ConquestEvent.WAVE_COMPLETED)
+		if completed_waves > previous_completed:
+			previous_completed = completed_waves
+			assert_eq(spawn_sizes["active_scope_rank"], -1, "completed scope retired after rewards and cleanup")
+			assert_eq(spawn_sizes["seen_ids"], 0)
+			assert_eq(spawn_sizes["spawn_to_actor"], 0)
+			assert_eq(director_sizes["profile_by_spawn"], 0)
+			assert_eq(director_sizes["scale_wave_by_spawn"], 0)
+			assert_eq(director_sizes["wave_spawn_ids"], 0)
+		if _h.director.run.farm and _h.director.run.cycle >= 4 and _h.director.run.phase == ConquestRun.Phase.WAVE:
+			break
+	assert_true(_h.director.run.farm)
+	assert_gte(completed_waves, 4, "boss completion and three farm waves exercised")
+	assert_lt(max_spawn_history, 30, "only the active wave IDs remain in SpawnService")
+	assert_lt(max_director_history, 30, "only the active wave metadata remains in director")
+	var old_request: SpawnRequest = _h.session.make_request(&"w1c0boss", &"hollow_warden")
+	var pending_before: int = _h.session.spawner().pending_count()
+	var replay: SpawnResult = _h.session.spawner().enqueue(old_request)
+	assert_eq(replay.outcome, SpawnResult.Outcome.REJECTED)
+	assert_eq(replay.reason, SpawnService.REASON_RETIRED_SCOPE)
+	assert_eq(_h.session.spawner().pending_count(), pending_before, "late replay cannot become a fresh spawn")
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 1, "one logical conquest event across farm")
+
+
 func test_intermission_gap_between_wave_completed_and_next_wave_started() -> void:
 	_h.start(1, 1, 30, 900, 100000)
 	var completed_tick: int = -1

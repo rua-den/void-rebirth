@@ -18,6 +18,7 @@ var _boss_id: StringName = &""
 var _boss_ref: ActorRef = ActorRef.none()
 var _scale_wave_by_spawn: Dictionary = {}  # spawn_id -> int wave
 var _profile_by_spawn: Dictionary = {}  # spawn_id -> StringName
+var _wave_spawn_ids: Array[StringName] = []
 var _delivered: Dictionary = {}  # identity -> true (duplicate delivery guard)
 var _wired: bool = false
 ## Test seam: when non-empty replaces the built schedule of the next wave start.
@@ -80,6 +81,15 @@ func regenerate_player_if_due(amount: int) -> int:
 	return session.host().heal_actor(player, amount)
 
 
+func bookkeeping_sizes() -> Dictionary:
+	return {
+		"delivered": _delivered.size(),
+		"wave_spawn_ids": _wave_spawn_ids.size(),
+		"scale_wave_by_spawn": _scale_wave_by_spawn.size(),
+		"profile_by_spawn": _profile_by_spawn.size(),
+	}
+
+
 ## Breaks the session <-> director reference cycle. Call before dropping the director; a later
 ## begin()/retry() re-wires.
 func detach() -> void:
@@ -130,6 +140,8 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	_boss_ref = ActorRef.none()
 	_scale_wave_by_spawn.clear()
 	_profile_by_spawn.clear()
+	_wave_spawn_ids.clear()
+	session.spawner().enable_bounded_scopes()
 	last_enrage_message = false
 
 
@@ -158,7 +170,9 @@ func _on_pre_spawn(result: StepResult) -> void:
 
 func _handle(events: Array[ConquestEvent]) -> void:
 	for event: ConquestEvent in events:
-		if _delivered.has(event.identity) and event.type != ConquestEvent.WAVE_STARTED:
+		if event.attempt_id != run.attempt_id or event.wave != run.wave or event.cycle != run.cycle:
+			continue
+		if _delivered.has(event.identity):
 			continue
 		_delivered[event.identity] = true
 		match event.type:
@@ -166,10 +180,12 @@ func _handle(events: Array[ConquestEvent]) -> void:
 				session.spawner().cancel_all_pending()
 				session.skip_spawn_pass()
 				_clear_remaining_enemies()
+				_retire_scope(event.wave, event.cycle)
 			ConquestEvent.WAVE_COMPLETED:
 				if run.is_boss_wave():
 					_clear_remaining_enemies()
 				_heal_player_for_wave()
+				_retire_scope(event.wave, event.cycle)
 				last_enrage_message = false
 			ConquestEvent.BOSS_ENRAGED:
 				last_enrage_message = true
@@ -183,6 +199,7 @@ func _handle(events: Array[ConquestEvent]) -> void:
 				_enqueue(WaveSchedule.build_enrage_adds(run.wave))
 			ConquestEvent.WAVE_STARTED:
 				last_enrage_message = false
+				_prune_delivered_for_wave(event.identity)
 				conquest_event.emit(event)
 				_start_wave()
 				continue
@@ -198,6 +215,25 @@ func _clear_remaining_enemies() -> void:
 	session.spawner().refresh_live(session.host())
 
 
+func _retire_scope(wave: int, cycle: int) -> void:
+	var rank: int = SpawnService.scope_rank_for_wave(wave, cycle)
+	if not session.spawner().retire_scope(rank, session.host()):
+		report_error.call("ConquestDirector: cannot retire completed spawn scope wave=%d cycle=%d" % [wave, cycle])
+		return
+	for spawn_id: StringName in _wave_spawn_ids:
+		_scale_wave_by_spawn.erase(spawn_id)
+		_profile_by_spawn.erase(spawn_id)
+	_wave_spawn_ids.clear()
+
+
+func _prune_delivered_for_wave(start_identity: StringName) -> void:
+	var retained := {start_identity: true}
+	var completed: ConquestEvent = run.completed_event()
+	if completed != null:
+		retained[completed.identity] = true
+	_delivered = retained
+
+
 func _heal_player_for_wave() -> void:
 	var snapshot: CombatantSnapshot = session.snapshot().find(player)
 	if snapshot == null or snapshot.actor.hp <= 0:
@@ -207,6 +243,14 @@ func _heal_player_for_wave() -> void:
 
 
 func _start_wave() -> void:
+	var scope_rank: int = SpawnService.scope_rank_for_wave(run.wave, run.cycle)
+	if not session.spawner().begin_scope(scope_rank):
+		report_error.call("ConquestDirector: cannot open spawn scope wave=%d cycle=%d" % [run.wave, run.cycle])
+		_handle(run.fail(&"spawn_scope_failed"))
+		return
+	_wave_spawn_ids.clear()
+	_scale_wave_by_spawn.clear()
+	_profile_by_spawn.clear()
 	var rng: RandomNumberGenerator = session.spawner().spawn_rng()
 	var entries: Array[WaveEntry]
 	if run.is_boss_wave():
@@ -232,6 +276,7 @@ func _enqueue(entries: Array[WaveEntry]) -> void:
 		if entry.scale_wave > 1:
 			_scale_wave_by_spawn[entry.spawn_id] = entry.scale_wave
 		_profile_by_spawn[entry.spawn_id] = entry.profile_id
+		_wave_spawn_ids.append(entry.spawn_id)
 		requests.append(request)
 	var results: Array[SpawnResult] = session.enqueue_spawns(requests)
 	for result: SpawnResult in results:
