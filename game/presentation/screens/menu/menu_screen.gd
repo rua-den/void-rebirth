@@ -1,51 +1,171 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const Areas = preload("res://game/presentation/screens/world/area_picker.gd")
 
-const _CHOICE_WIDTH: float = 500.0
-const _PREVIEW_WIDTH: float = 520.0
+const COLUMN_GAP: int = 72
+const CLASS_WIDTH: float = 470.0
+const WORLD_WIDTH: float = 500.0
+const HERO_WIDTH: float = 520.0
+const TITLE_SIZE: int = 92
 
-## Builds the original menu controls; the composition root owns navigation and inventory state.
-static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, actions: Dictionary) -> Button:
-	var menu_panel := widgets._panel()
-	menu_panel.custom_minimum_size.x = _CHOICE_WIDTH
-	menu_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	content.add_child(menu_panel)
-	menu_panel.add_child(widgets._label("CHOOSE YOUR VANGUARD", 17, Widgets._ACCENT))
-	menu_panel.add_child(widgets._label("Select a class to continue your chronicle.", 13, Widgets._MUTED))
-	Classes.add_choices(menu_panel, model, profile_ready, widgets, actions["select_character"])
-	menu_panel.add_child(widgets._divider())
-	Areas.add_choices(menu_panel, model, profile_ready, widgets, actions["select_area"])
-	menu_panel.add_child(widgets._divider())
-	menu_panel.add_child(widgets._label("LEVEL %02d     EXP  %d / %d" % [int(model.get("level", 1)), int(model.get("exp", 0)), int(model.get("exp_to_next", 24))], 14, Widgets._INK))
-	menu_panel.add_child(widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), Color("6a9ad8"), 10.0))
+
+class Ornament extends Control:
+	## Gold rule with a centre diamond under the title.
+	func _init() -> void:
+		custom_minimum_size = Vector2(0.0, 22.0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var middle: Vector2 = Vector2(size.x * 0.5, size.y * 0.5)
+		var half: float = minf(size.x * 0.5, 300.0)
+		var gap: float = 20.0
+		var line: Color = VoidTokens.GOLD_DEEP
+		draw_line(middle - Vector2(half, 0.0), middle - Vector2(gap, 0.0), line, 2.0)
+		draw_line(middle + Vector2(gap, 0.0), middle + Vector2(half, 0.0), line, 2.0)
+		draw_colored_polygon(PackedVector2Array([middle + Vector2(0.0, -8.0), middle + Vector2(8.0, 0.0), middle + Vector2(0.0, 8.0), middle + Vector2(-8.0, 0.0)]), VoidTokens.GOLD)
+
+
+class HeroStage extends Control:
+	## Class portrait on a lit floor disc. Decorative; the live rig preview belongs to V07.
+	var accent: Color = VoidTokens.WARRIOR_ACCENT
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var base: Vector2 = Vector2(size.x * 0.5, size.y * 0.86)
+		var glow_radius: float = minf(size.x, size.y) * 0.62
+		draw_texture_rect(Glow.radial(Color(accent.r, accent.g, accent.b, 0.30), 256, 0.0), Rect2(base - Vector2(glow_radius, glow_radius * 1.25), Vector2(glow_radius, glow_radius) * 2.0), false)
+		var points := PackedVector2Array()
+		for step: int in range(49):
+			var angle: float = TAU * float(step) / 48.0
+			points.append(base + Vector2(cos(angle) * size.x * 0.34, sin(angle) * size.y * 0.075))
+		draw_colored_polygon(points, Color(0.0, 0.0, 0.0, 0.35))
+		draw_polyline(points, Color(accent.r, accent.g, accent.b, 0.55), 2.0, true)
+
+
+## Builds the title composition into `content` (an HBoxContainer the shell keeps centred). The
+## composition owns no navigation state: every command arrives through `actions`.
+static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, actions: Dictionary, pack_panel: Control = null) -> Button:
+	var composition := VBoxContainer.new()
+	composition.name = "MenuComposition"
+	composition.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	composition.add_theme_constant_override("separation", 40)
+	content.add_child(composition)
+	composition.add_child(_title_block(widgets))
+
+	var columns := HBoxContainer.new()
+	columns.name = "MenuColumns"
+	columns.add_theme_constant_override("separation", COLUMN_GAP)
+	columns.alignment = BoxContainer.ALIGNMENT_CENTER
+	composition.add_child(columns)
+
+	var selected_class: String = String(model.get("class_id", "warrior"))
+	# Tree order is the keyboard order: class, world, then the launch controls.
+	var class_panel := _column(widgets, CLASS_WIDTH)
+	columns.add_child(class_panel)
+	class_panel.add_child(widgets.styled_label("VANGUARD", &"EyebrowLabel"))
+	Classes.add_choices(class_panel, model, profile_ready, widgets, actions["select_character"])
+	class_panel.add_child(_spacer())
+	class_panel.add_child(widgets._divider())
+	var progress_row := HBoxContainer.new()
+	class_panel.add_child(progress_row)
+	var level_label := widgets.styled_label("LEVEL %02d" % int(model.get("level", 1)), &"HeadingLabel")
+	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress_row.add_child(level_label)
+	progress_row.add_child(widgets.styled_label("EXP  %d / %d" % [int(model.get("exp", 0)), int(model.get("exp_to_next", 24))], &"MutedLabel"))
+	var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
+	exp_bar.name = "MenuExpBar"
+	class_panel.add_child(exp_bar)
+
+	if pack_panel != null:
+		# The open pack takes the world column's place so nothing leaves the screen; Escape or the
+		# pack button closes it again.
+		pack_panel.custom_minimum_size.x = WORLD_WIDTH
+		pack_panel.size_flags_vertical = Control.SIZE_FILL
+		columns.add_child(pack_panel)
+	else:
+		var world_panel := _column(widgets, WORLD_WIDTH)
+		columns.add_child(world_panel)
+		Areas.add_choices(world_panel, model, profile_ready, widgets, actions["select_area"])
+		world_panel.add_child(_spacer())
+		world_panel.add_child(widgets._divider())
+		var promise := widgets._wrapped_label("Each run keeps earned levels, equipment and discoveries.", 12, VoidTokens.INK_MUTED, WORLD_WIDTH - 20.0)
+		world_panel.add_child(promise)
+
+	var hero_panel := _column(widgets, HERO_WIDTH)
+	columns.add_child(hero_panel)
+	hero_panel.add_child(widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel"))
+	var stage := HeroStage.new()
+	stage.name = "HeroStage"
+	stage.accent = Classes.accent(selected_class)
+	stage.custom_minimum_size = Vector2(0.0, 270.0)
+	hero_panel.add_child(stage)
+	var portrait := Classes.make_portrait(selected_class, 270.0)
+	portrait.name = "HeroPortrait"
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	portrait.offset_left = -135.0
+	portrait.offset_right = 135.0
+	portrait.offset_top = 0.0
+	portrait.offset_bottom = 270.0
+	stage.add_child(portrait)
+	var identity := widgets.styled_label(Classes.class_name_of(selected_class), &"HeadingLabel")
+	identity.add_theme_color_override("font_color", Classes.accent(selected_class))
+	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_panel.add_child(identity)
+	var role := widgets._wrapped_label(Classes.role_text(selected_class), 13, VoidTokens.INK, HERO_WIDTH - 20.0)
+	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_panel.add_child(role)
+	hero_panel.add_child(_spacer())
+	if not profile_ready:
+		var banner := widgets.chip("PROFILE UNAVAILABLE  ·  COMMANDS DISABLED", &"ChipDanger")
+		banner.name = "ProfileBanner"
+		hero_panel.add_child(banner)
 	var start_button := widgets._button("CONTINUE  /  START", actions["start"], true)
 	start_button.name = "StartRun"
-	start_button.disabled = not profile_ready
-	menu_panel.add_child(start_button)
+	start_button.custom_minimum_size.y = 62.0
+	Widgets.set_disabled(start_button, not profile_ready)
+	hero_panel.add_child(start_button)
 	var menu_inventory_button := widgets._button("%s PACK  ·  %d / 24" % ["CLOSE" if inventory_open else "OPEN", model.get("inventory", []).size()], actions["toggle_menu_inventory"])
 	menu_inventory_button.name = "MenuInventory"
-	menu_inventory_button.disabled = not profile_ready
-	menu_panel.add_child(menu_inventory_button)
-
-	var help := widgets._panel()
-	help.custom_minimum_size.x = _PREVIEW_WIDTH
-	help.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	content.add_child(help)
-	help.add_child(widgets._label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), 17, Widgets._INK))
-	var selected_class: String = String(model.get("class_id", "warrior"))
-	var portrait := Classes.make_portrait(selected_class, 260.0)
-	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	help.add_child(portrait)
-	var identity := widgets._label("WARRIOR" if selected_class == "warrior" else "MAGE", 22, Widgets._ACCENT)
-	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help.add_child(identity)
-	var role := widgets._wrapped_label("Close-range pursuit, strong defense." if selected_class == "warrior" else "Long-range casting, steadfast at center.", 15, Widgets._INK, _PREVIEW_WIDTH)
-	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help.add_child(role)
-	help.add_child(widgets._divider())
-	var promise := widgets._wrapped_label("Each run keeps earned levels, equipment and discoveries.", 13, Widgets._MUTED, _PREVIEW_WIDTH)
-	promise.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help.add_child(promise)
+	Widgets.set_disabled(menu_inventory_button, not profile_ready)
+	hero_panel.add_child(menu_inventory_button)
 	return menu_inventory_button
+
+
+static func _title_block(widgets: Widgets) -> VBoxContainer:
+	var block := VBoxContainer.new()
+	block.name = "TitleBlock"
+	block.add_theme_constant_override("separation", 6)
+	var title := widgets.styled_label("VOID REBIRTH", &"TitleLabel")
+	title.name = "Title"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", TITLE_SIZE)
+	var spaced := FontVariation.new()
+	spaced.base_font = ThemeDB.fallback_font
+	spaced.spacing_glyph = 12
+	title.add_theme_font_override("font", spaced)
+	block.add_child(title)
+	block.add_child(Ornament.new())
+	var tagline := widgets.styled_label("IDLE COMBAT", &"MutedLabel")
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var tag_font := FontVariation.new()
+	tag_font.base_font = ThemeDB.fallback_font
+	tag_font.spacing_glyph = 8
+	tagline.add_theme_font_override("font", tag_font)
+	block.add_child(tagline)
+	return block
+
+
+static func _column(widgets: Widgets, width: float) -> VBoxContainer:
+	var column := widgets._panel()
+	column.custom_minimum_size.x = width
+	column.size_flags_vertical = Control.SIZE_FILL
+	return column
+
+
+static func _spacer() -> Control:
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return spacer

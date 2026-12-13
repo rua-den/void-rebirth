@@ -1,0 +1,132 @@
+extends GutTest
+## V11: world cards come from the read model only; locked and coming-soon areas never select.
+
+const Fx = preload("res://tests/unit/V06/ui_fixtures.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Areas = preload("res://game/presentation/screens/world/area_picker.gd")
+
+var _selected: Array[StringName] = []
+
+
+func _record(id: StringName) -> void:
+	_selected.append(id)
+
+
+func _panel(model: Dictionary, profile_ready: bool = true) -> VBoxContainer:
+	_selected.clear()
+	var panel := VBoxContainer.new()
+	var host: Control = Fx.host()
+	add_child_autofree(host)
+	host.get_node("Margin/Column").add_child(panel)
+	Areas.add_choices(panel, model, profile_ready, Widgets.new(), _record)
+	return panel
+
+
+func test_playable_selected_card_is_enabled_and_marked() -> void:
+	var panel := _panel(Fx.menu_model())
+	var card := panel.find_child("Area_area_01", true, false) as Button
+	assert_not_null(card)
+	assert_false(card.disabled)
+	assert_eq(card.get_meta("card_state"), &"selected")
+	assert_true(card.text.contains("PLAYABLE") and card.text.contains("SELECTED"))
+	assert_eq(card.theme_type_variation, &"SelectedCardButton", "selection is a theme state, text carries the check mark too")
+	assert_true(card.text.contains("✓"), "selection does not rely on colour alone")
+	card.pressed.emit()
+	assert_eq(_selected, [&"area_01"])
+
+
+func test_playable_but_unselected_card_is_a_plain_card() -> void:
+	var model := Fx.menu_model({"area_id": "area_02"})
+	model["areas"][1] = {"area_id": "area_02", "display_name": "Other", "unlocked": true, "selectable": true, "playable": true}
+	var panel := _panel(model)
+	var other := panel.find_child("Area_area_01", true, false) as Button
+	assert_eq((panel.find_child("Area_area_02", true, false) as Button).get_meta("card_state"), &"selected")
+	assert_eq(other.get_meta("card_state"), &"playable")
+	assert_eq(other.text, "PLAYABLE")
+	assert_eq(other.theme_type_variation, &"CardButton")
+
+
+func test_locked_coming_soon_card_is_disabled_and_never_selects() -> void:
+	var panel := _panel(Fx.menu_model())
+	var locked := panel.find_child("Area_area_02", true, false) as Button
+	assert_true(locked.disabled)
+	assert_eq(locked.focus_mode, Control.FOCUS_NONE, "keyboard skips an inert card")
+	assert_eq(locked.get_meta("card_state"), &"locked_coming_soon")
+	assert_true(locked.text.contains("LOCKED") and locked.text.contains("COMING SOON"))
+	locked.pressed.emit()
+	assert_eq(_selected, [], "the guard also blocks a forced press")
+	assert_not_null(locked.find_child("*", true, false))
+	var has_lock_icon: bool = false
+	for child: Node in locked.get_children():
+		if child is TextureRect and (child as TextureRect).texture != null:
+			has_lock_icon = true
+	assert_true(has_lock_icon, "locked state is text plus icon")
+
+
+func test_unlocked_area_two_stays_coming_soon_and_not_playable() -> void:
+	var model := Fx.menu_model()
+	model["areas"][1] = {"area_id": "area_02", "display_name": "Coming soon", "unlocked": true, "selectable": false, "playable": false}
+	var panel := _panel(model)
+	var card := panel.find_child("Area_area_02", true, false) as Button
+	assert_eq(card.get_meta("card_state"), &"unlocked_coming_soon")
+	assert_true(card.text.contains("UNLOCKED") and card.text.contains("COMING SOON"))
+	assert_true(card.disabled, "legitimate unlock never makes area_02 playable")
+	card.pressed.emit()
+	assert_eq(_selected, [])
+
+
+func test_failed_profile_disables_even_the_playable_card() -> void:
+	var panel := _panel(Fx.menu_model(), false)
+	assert_true((panel.find_child("Area_area_01", true, false) as Button).disabled)
+	assert_true((panel.find_child("Area_area_02", true, false) as Button).disabled)
+
+
+func test_conquest_and_farm_status_come_from_the_read_model() -> void:
+	var conquest := _panel(Fx.menu_model({"wave_total": 30}))
+	assert_true(_chip_text(conquest.find_child("Area_area_01", true, false)).contains("CONQUEST"))
+	assert_true(_chip_text(conquest.find_child("Area_area_01", true, false)).contains("30"))
+	var farm := _panel(Fx.menu_model({"run_mode": "FARM", "farm_cycle": 4}))
+	var text: String = _chip_text(farm.find_child("Area_area_01", true, false))
+	assert_true(text.contains("FARM") and text.contains("4"), text)
+	assert_false(text.contains("CONQUEST"))
+
+
+func test_card_carries_no_map_nodes_or_nested_buttons() -> void:
+	var panel := _panel(Fx.menu_model())
+	for card: Button in [panel.find_child("Area_area_01", true, false), panel.find_child("Area_area_02", true, false)]:
+		for child: Node in card.get_children():
+			assert_false(child is BaseButton, "a card is one control, never a hidden second target")
+		assert_eq(card.get_meta("area_id"), StringName(card.name.trim_prefix("Area_")))
+	assert_eq(panel.find_children("Area_*", "Button", true, false).size(), 2, "exactly the areas of the read model, no invented nodes")
+
+
+func test_cards_follow_the_read_model_count() -> void:
+	var model := Fx.menu_model()
+	model["areas"] = [model["areas"][0]]
+	var panel := _panel(model)
+	assert_eq(panel.find_children("Area_*", "Button", true, false).size(), 1)
+
+
+func test_select_area_is_menu_only_through_the_real_router() -> void:
+	var game := MvpGame.new(ProfileSaveStore.create("user://v11_router_%d" % Time.get_ticks_usec()))
+	assert_true(game.initialize().has_profile())
+	var rows: Array = game.get_read_model()["areas"]
+	assert_eq(rows.size(), 2)
+	assert_true(bool(rows[0]["selectable"]) and bool(rows[0]["playable"]))
+	assert_false(bool(rows[1]["selectable"]) or bool(rows[1]["playable"]))
+	var rejected_area: Dictionary = game.select_area(&"area_02")
+	assert_false(bool(rejected_area.get("accepted", true)), "area_02 is rejected by the router")
+	assert_true(game.select_area(&"area_01").accepted)
+	assert_true(game.start_run().accepted)
+	var mid_run: Dictionary = game.select_area(&"area_01")
+	assert_false(bool(mid_run.get("accepted", true)))
+	assert_eq(mid_run.get("reason"), &"not_menu", "mid-run selection is rejected")
+	assert_true(game.stop_run().accepted)
+	game.session.dispose()
+
+
+func _chip_text(card: Button) -> String:
+	for child: Node in card.get_children():
+		if child is PanelContainer:
+			return ((child as PanelContainer).get_child(0) as Label).text
+	return ""

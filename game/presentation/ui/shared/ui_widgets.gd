@@ -19,8 +19,20 @@ const PANEL_BLEED := Vector2(22.0, 16.0)
 class SurfaceStack extends VBoxContainer:
 	var surface: StyleBoxFlat
 	func _draw() -> void:
-		if surface != null:
-			draw_style_box(surface, Rect2(-PANEL_BLEED, size + PANEL_BLEED * 2.0))
+		if surface == null:
+			return
+		var area := Rect2(-PANEL_BLEED, size + PANEL_BLEED * 2.0)
+		draw_style_box(surface, area)
+		# Gold corner brackets give every plate the same quiet identity as the arena frame.
+		var edge: Color = VoidTokens.GOLD_DEEP
+		var span: float = 16.0
+		var inset: float = 6.0
+		var a: Vector2 = area.position + Vector2(inset, inset)
+		var b: Vector2 = area.end - Vector2(inset, inset)
+		draw_polyline(PackedVector2Array([Vector2(a.x, a.y + span), a, Vector2(a.x + span, a.y)]), edge, 2.0)
+		draw_polyline(PackedVector2Array([Vector2(b.x - span, a.y), Vector2(b.x, a.y), Vector2(b.x, a.y + span)]), edge, 2.0)
+		draw_polyline(PackedVector2Array([Vector2(a.x, b.y - span), Vector2(a.x, b.y), Vector2(a.x + span, b.y)]), edge, 2.0)
+		draw_polyline(PackedVector2Array([Vector2(b.x - span, b.y), b, Vector2(b.x, b.y - span)]), edge, 2.0)
 
 var _button_serial: int = 0
 
@@ -40,43 +52,74 @@ func _panel() -> VBoxContainer:
 	return panel
 
 
-## `primary` marks the single main action of a screen.
+## `primary` marks the single main action of a screen. Look comes from the Theme variations.
 func _button(caption: String, action: Callable, primary: bool = false) -> Button:
 	var button := Button.new()
 	_button_serial += 1
 	button.name = "ActionButton_%03d" % _button_serial
 	button.text = caption
-	button.custom_minimum_size.y = 50
-	button.add_theme_font_size_override("font_size", BUTTON_FONT_SIZE)
-	if primary:
-		button.add_theme_color_override("font_color", Color("1b1408"))
-		button.add_theme_color_override("font_hover_color", Color("000000"))
-		button.add_theme_color_override("font_pressed_color", Color("000000"))
-		button.add_theme_color_override("font_disabled_color", Color("5b5545"))
-		button.add_theme_stylebox_override("normal", _stylebox(_ACCENT, 8))
-		button.add_theme_stylebox_override("hover", _stylebox(Color("e6c27c"), 8))
-		button.add_theme_stylebox_override("pressed", _stylebox(_ACCENT_DEEP, 8))
-		button.add_theme_stylebox_override("disabled", _stylebox(Color("2a2a26"), 8))
-	else:
-		button.add_theme_color_override("font_color", _INK)
-		button.add_theme_color_override("font_hover_color", Color("ffffff"))
-		button.add_theme_color_override("font_disabled_color", Color("69727f"))
-		button.add_theme_stylebox_override("normal", _stylebox(Color("212b38"), 8))
-		button.add_theme_stylebox_override("hover", _stylebox(Color("364353"), 8))
-		button.add_theme_stylebox_override("pressed", _stylebox(Color("47556a"), 8))
-		button.add_theme_stylebox_override("disabled", _stylebox(Color("151b23"), 8))
-	button.add_theme_stylebox_override("focus", _outline(Color("ffffff"), 8))
+	button.custom_minimum_size.y = VoidTokens.BUTTON_HEIGHT
+	button.theme_type_variation = &"PrimaryButton" if primary else &"Button"
 	button.pressed.connect(action)
 	return button
 
 
+## Compact icon + caption control for the combat HUD.
+func hud_button(caption: String, icon_name: String, action: Callable) -> Button:
+	var button := _button(caption, action)
+	button.theme_type_variation = &"HudButton"
+	button.custom_minimum_size.y = 44
+	if not icon_name.is_empty():
+		button.icon = icon(icon_name)
+	return button
+
+
+## Disabled commands are skipped by keyboard focus as well as ignoring clicks.
+static func set_disabled(button: Button, disabled: bool) -> void:
+	button.disabled = disabled
+	button.focus_mode = Control.FOCUS_NONE if disabled else Control.FOCUS_ALL
+
+
 ## Marks a choice button as the current selection without changing its behavior.
 func mark_selected(button: Button) -> void:
-	var chosen := _stylebox(Color("2b3646"), 8)
-	chosen.border_color = _ACCENT
-	chosen.set_border_width_all(2)
-	button.add_theme_stylebox_override("normal", chosen)
-	button.add_theme_color_override("font_color", Color("ffffff"))
+	var variation: String = String(button.theme_type_variation)
+	button.theme_type_variation = StringName("Selected" + (variation if variation != "" and variation != "Button" else "Button"))
+
+
+static func icon(icon_name: String) -> Texture2D:
+	var path := "res://assets/ui/icons/icon_%s.svg" % icon_name
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+func icon_rect(icon_name: String, extent: float, tint: Color = Color.WHITE) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = icon(icon_name)
+	rect.custom_minimum_size = Vector2(extent, extent)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.modulate = tint
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+## Themed label for the typography ladder: HeadingLabel, EyebrowLabel, MutedLabel, BodyLabel, ValueLabel.
+func styled_label(caption: String, variation: StringName) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.theme_type_variation = variation
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return label
+
+
+## Small status pill. `kind` is one of Chip, ChipGold, ChipDanger. Returns the PanelContainer; the
+## caption label is its first child.
+func chip(caption: String, kind: StringName = &"Chip") -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.theme_type_variation = kind
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := styled_label(caption, &"ChipLabel")
+	pill.add_child(label)
+	return pill
 
 
 func _label(caption: String, size: int, color: Color) -> Label:
@@ -110,9 +153,16 @@ func _bar(fraction: float, color: Color, height: float = 16.0) -> ProgressBar:
 	bar.max_value = 1.0
 	bar.value = clampf(fraction, 0.0, 1.0)
 	bar.show_percentage = false
-	bar.add_theme_stylebox_override("background", _stylebox(Color("070a0e"), 6))
-	bar.add_theme_stylebox_override("fill", _stylebox(color, 6))
+	set_bar_fill(bar, color)
 	return bar
+
+
+## Each bar owns its fill box, so recolouring one bar never affects another.
+static func set_bar_fill(bar: ProgressBar, color: Color) -> void:
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("fill", fill)
 
 
 func _stylebox(color: Color, radius: int) -> StyleBoxFlat:

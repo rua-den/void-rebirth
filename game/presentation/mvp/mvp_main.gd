@@ -6,7 +6,10 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
+const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 
+## Optional isolated profile store for harnesses and tests; null uses the default profile.
+var profile_store: ProfileSaveStore = null
 var _widgets := Widgets.new()
 
 var _game: MvpGame
@@ -17,6 +20,8 @@ var _top_hud: HBoxContainer
 var _content: HBoxContainer
 var _footer: HBoxContainer
 var _status: Label
+var _status_toast: PanelContainer
+var _backdrop: Control
 var _inventory_panel: VBoxContainer
 var _inventory_scroll: ScrollContainer
 var _inventory_toggle_button: Button
@@ -41,7 +46,7 @@ var _hud_controls: Dictionary = {}
 func _ready() -> void:
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
-	_game = MvpGame.new()
+	_game = MvpGame.new(profile_store)
 	_game.state_changed.connect(_on_state_changed)
 	_game.simulation_advanced.connect(_on_simulation_advanced)
 	_game.combat_events_resolved.connect(_on_combat_events_resolved)
@@ -123,6 +128,11 @@ func _attempt_checkpoint_and_quit() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not (event as InputEventKey).pressed or (event as InputEventKey).echo:
 		return
+	# Back navigation in the menu: Escape closes the open pack before anything else.
+	if (event as InputEventKey).keycode == KEY_ESCAPE and _menu_inventory_open and String(_last_model.get("app_state", "")) == "MENU":
+		_toggle_menu_inventory()
+		get_viewport().set_input_as_handled()
+		return
 	if (event as InputEventKey).keycode == KEY_ESCAPE and String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]:
 		var paused: bool = String(_last_model.get("app_state", "")) == "PAUSED"
 		_dispatch(func(): return _game.set_paused(not paused), "Resumed" if paused else "Paused")
@@ -130,10 +140,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _build_shell() -> void:
-	var background := ColorRect.new()
-	background.color = Color("0b1017")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	_backdrop = MenuBackdrop.new()
+	add_child(_backdrop)
 	_arena_view = ArenaView.new()
 	_arena_view.name = "ArenaView"
 	_arena_view.position = get_viewport_rect().size * 0.5
@@ -142,13 +150,15 @@ func _build_shell() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
 	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_top", 32)
-	margin.add_theme_constant_override("margin_bottom", 28)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 24)
 	add_child(margin)
 	_root = VBoxContainer.new()
-	_root.add_theme_constant_override("separation", 44)
+	_root.add_theme_constant_override("separation", 28)
 	margin.add_child(_root)
+	# The header is kept for layout compatibility; the title now lives in the menu composition.
 	_header = HBoxContainer.new()
+	_header.visible = false
 	_root.add_child(_header)
 	_top_hud = HBoxContainer.new()
 	_top_hud.add_theme_constant_override("separation", 56)
@@ -159,16 +169,26 @@ func _build_shell() -> void:
 	_content.resized.connect(_fit_arena)
 	_root.add_child(_content)
 	_footer = HBoxContainer.new()
+	_footer.add_theme_constant_override("separation", 28)
 	_root.add_child(_footer)
+	_status_toast = PanelContainer.new()
+	_status_toast.theme_type_variation = &"Toast"
+	_status_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_toast.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_footer.add_child(_status_toast)
 	_status = Label.new()
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.add_theme_color_override("font_color", Widgets._MUTED)
-	_footer.add_child(_status)
+	_status.theme_type_variation = &"ValueLabel"
+	_status.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 1)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size.x = 320.0
+	_status_toast.add_child(_status)
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
+	if _backdrop != null:
+		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
 	var arena: ArenaDefinition = model.get("arena")
 	_arena_view.arena = arena if arena != null else _game.arena()
 	var boss: Dictionary = model.get("boss", {})
@@ -184,6 +204,8 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 			_inventory_scroll.set_deferred("scroll_vertical", old_scroll)
 		if not focus_name.is_empty():
 			call_deferred("_restore_focus", focus_name)
+		else:
+			call_deferred("_focus_default")
 	else:
 		_update_dynamic_hud(model)
 	_update_status(model)
@@ -196,25 +218,27 @@ func _build_presentation(model: Dictionary) -> void:
 	for child: Node in _top_hud.get_children(): child.queue_free()
 	for child: Node in _content.get_children(): child.queue_free()
 	for child: Node in _footer.get_children():
-		if child != _status: child.queue_free()
+		if child != _status_toast: child.queue_free()
 	_inventory_scroll = null
 	_inventory_panel = null
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
-	var title := _widgets._label("VOID REBIRTH", 25, Widgets._INK)
-	_header.add_child(title)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header.add_child(spacer)
-	_header.add_child(_widgets._label("AREA 01  /  %s" % String(model.get("area_name", "THE ASHEN GATE")).to_upper(), 13, Widgets._ACCENT))
 	var mode := String(model.get("app_state", "MENU"))
 	_top_hud.visible = mode != "MENU"
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if mode == "MENU" else BoxContainer.ALIGNMENT_BEGIN
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
-	_footer.add_child(_widgets._label("IDLE COMBAT", 12, Widgets._MUTED))
-	_quit_button = _widgets._button("RETRY SAVE & QUIT" if _quit_retry_required else "QUIT", _attempt_checkpoint_and_quit)
-	_footer.add_child(_quit_button)
+	var tail := HBoxContainer.new()
+	tail.add_theme_constant_override("separation", 14)
+	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tail.alignment = BoxContainer.ALIGNMENT_END
+	tail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
+	_quit_button = _widgets._button("RETRY SAVE & QUIT" if _quit_retry_required else ("QUIT WITHOUT SAVING" if _startup_load_failed else "QUIT"), _attempt_checkpoint_and_quit)
+	_quit_button.name = "QuitButton"
+	_quit_button.custom_minimum_size.x = 130.0
+	tail.add_child(_quit_button)
+	_footer.add_child(tail)
 	_update_dynamic_hud(model)
 	_update_status(model)
 	call_deferred("_fit_arena")
@@ -230,7 +254,8 @@ func _fit_arena() -> void:
 		return
 	var extent: Vector2 = _arena_view.arena.half_extents * 2.0
 	var fitted: float = minf(zone.size.x / extent.x, zone.size.y / extent.y)
-	_arena_view.scale = Vector2.ONE * clampf(fitted, 0.5, 2.0)
+	## The arena never grows past native size: actor proportions are tuned for scale 1.0 (art bible).
+	_arena_view.scale = Vector2.ONE * clampf(fitted, 0.5, 1.0)
 	_arena_view.position = zone.get_center()
 
 
@@ -352,13 +377,14 @@ func _make_layout_signature(model: Dictionary) -> String:
 	var shape: Dictionary = {}
 	for key: String in [
 		"app_state", "selected_character_id", "class_id", "area_id", "area_name", "areas",
-		"available_characters", "run_mode", "wave", "wave_total", "farm_cycle", "run_phase",
-		"time_scale", "inventory", "equipment", "stats"
+		"available_characters", "run_mode", "inventory", "equipment", "stats"
 	]:
 		shape[key] = model.get(key)
-	var boss: Dictionary = model.get("boss", {})
-	shape["boss_present"] = bool(boss.get("present", false))
-	shape["boss_enraged"] = bool(boss.get("enraged", false))
+	# Wave, cycle, phase, speed and boss values are pushed into the existing HUD nodes by
+	# CombatHud.update, so they deliberately stay out of the rebuild signature.
+	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
+	shape["menu_level"] = int(model.get("level", 1)) if in_menu else 0
+	shape["menu_exp"] = int(model.get("exp", 0)) if in_menu else 0
 	shape["menu_inventory_open"] = _menu_inventory_open
 	shape["inventory_open"] = _inventory_open
 	shape["confirm_action"] = _confirm_action
@@ -368,6 +394,8 @@ func _make_layout_signature(model: Dictionary) -> String:
 func _update_status(model: Dictionary) -> void:
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
+	var alarm: bool = _startup_load_failed or _quit_retry_required
+	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
 	_status.text = Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else (message if not message.is_empty() else "LOCAL PROFILE  ·  READY")))
 
 
@@ -401,8 +429,26 @@ func _set_boss_enraged(enraged: bool) -> void:
 
 
 func _restore_focus(control_name: String) -> void:
-	var target: Control = find_child(control_name, true, false) as Control
-	if target != null and target.is_visible_in_tree(): target.grab_focus()
+	# A rebuild leaves the previous (queued for deletion) nodes in the tree until the frame ends.
+	for candidate: Node in find_children(control_name, "Control", true, false):
+		var target := candidate as Control
+		if target.is_queued_for_deletion() or not target.is_visible_in_tree():
+			continue
+		if target is BaseButton and (target as BaseButton).disabled:
+			continue
+		target.grab_focus()
+		return
+
+
+## Keyboard users land on the primary action; a failed profile lands on the only usable control.
+func _focus_default() -> void:
+	if get_viewport() == null or get_viewport().gui_get_focus_owner() != null:
+		return
+	var mode: String = String(_last_model.get("app_state", ""))
+	if mode == "MENU" and _profile_ready:
+		_restore_focus("StartRun")
+	elif mode == "MENU" and _quit_button != null:
+		_quit_button.grab_focus()
 
 
 ## Screen builders have no facade reference. Only this composition root wires named commands.
@@ -444,11 +490,9 @@ func _cancel_discard_command() -> void:
 
 
 func _show_menu(model: Dictionary) -> void:
-	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready, _menu_inventory_open, _widgets, _screen_actions())
 	if _menu_inventory_open:
 		_inventory_panel = _build_inventory_panel(model)
-		_inventory_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_content.add_child(_inventory_panel)
+	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready, _menu_inventory_open, _widgets, _screen_actions(), _inventory_panel)
 
 
 func _show_combat(model: Dictionary) -> void:
@@ -456,8 +500,13 @@ func _show_combat(model: Dictionary) -> void:
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	_inventory_panel = _build_inventory_panel(model)
 	_inventory_panel.visible = _inventory_open and String(model.get("app_state", "")) != "FAILED"
+	# The pack opens at the right edge so the arena centre and spawn edges stay clear.
+	var edge_spacer := Control.new()
+	edge_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edge_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.add_child(edge_spacer)
 	_content.add_child(_inventory_panel)
-	CombatHud.build_controls(_top_hud, model, _widgets, _screen_actions())
+	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
 
 
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
