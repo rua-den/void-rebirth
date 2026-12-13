@@ -100,12 +100,14 @@ static func _validate_character(id: String, rec: Dictionary, path: String, out: 
 	if typeof(rec.get("conquest_complete", false)) != TYPE_BOOL:
 		out.add(ValidationResult.CODE_NULL_VALUE, id, path + ".conquest_complete", "Must be boolean.")
 	_validate_areas(rec.get("area_unlocks"), id, path, out)
+	if rec.get("area_unlocks") is Array and not rec["area_unlocks"].has("area_01"):
+		out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".area_unlocks", "area_01 must always be unlocked.")
 	if rec.get("area_unlocks") is Array and typeof(rec.get("conquest_complete")) == TYPE_BOOL:
 		var has_second_area: bool = rec["area_unlocks"].has("area_02")
 		if bool(rec["conquest_complete"]) != has_second_area:
 			out.add(ValidationResult.CODE_OUT_OF_RANGE, id, path + ".area_unlocks", "area_02 unlock and conquest_complete must agree (D05).")
 	var seen: Dictionary = {}
-	_validate_items(rec.get("inventory"), id, path + ".inventory", MAX_INVENTORY, seen, out)
+	_validate_items(rec.get("inventory"), id, path + ".inventory", MAX_INVENTORY, seen, out, template_slots)
 	_validate_equipment(rec.get("equipment"), id, path + ".equipment", seen, out, template_slots)
 	# Current D07 records use character ids as inventory ID prefixes. Preserve independent identity.
 	for item_id: Variant in seen:
@@ -115,7 +117,7 @@ static func _validate_character(id: String, rec: Dictionary, path: String, out: 
 
 
 static func _is_integer(value: Variant) -> bool:
-	return typeof(value) == TYPE_INT or (typeof(value) == TYPE_FLOAT and is_finite(value) and is_equal_approx(value, roundf(value)))
+	return typeof(value) == TYPE_INT or (typeof(value) == TYPE_FLOAT and is_finite(value) and value == roundf(value))
 
 
 static func _is_safe_integer(value: Variant) -> bool:
@@ -158,7 +160,7 @@ static func _validate_areas(value: Variant, id: String, path: String, out: Valid
 		seen[area] = true
 
 
-static func _validate_items(value: Variant, id: String, path: String, limit: int, seen: Dictionary, out: ValidationResult) -> void:
+static func _validate_items(value: Variant, id: String, path: String, limit: int, seen: Dictionary, out: ValidationResult, template_slots: Dictionary) -> void:
 	if not value is Array:
 		out.add(ValidationResult.CODE_NULL_VALUE, id, path, "Must be an array.")
 		return
@@ -171,8 +173,11 @@ static func _validate_items(value: Variant, id: String, path: String, limit: int
 			out.add(ValidationResult.CODE_NULL_VALUE, id, entry_path, "Needs item_instance_id and template_id.")
 			continue
 		var item_id := str(entry["item_instance_id"])
+		var template_id := str(entry["template_id"])
 		if item_id == "" or seen.has(item_id):
 			out.add(ValidationResult.CODE_DUPLICATE_ID, id, entry_path + ".item_instance_id", "Item id must be unique and nonempty.")
+		if not template_slots.has(template_id):
+			out.add(ValidationResult.CODE_UNKNOWN_KIND, id, entry_path + ".template_id", "Template id is missing from the validated item catalog.")
 		seen[item_id] = true
 
 
@@ -192,7 +197,7 @@ static func _validate_equipment(value: Variant, id: String, path: String, seen: 
 		var item_id := str(entry["item_instance_id"])
 		if item_id == "" or seen.has(item_id):
 			out.add(ValidationResult.CODE_DUPLICATE_ID, id, entry_path + ".item_instance_id", "Item id must be unique across inventory and equipment.")
-		if not template_slots.is_empty() and (not template_slots.has(str(entry["template_id"])) or str(template_slots[str(entry["template_id"])]) != slot):
+		if not template_slots.has(str(entry["template_id"])) or str(template_slots[str(entry["template_id"])]) != slot:
 			out.add(ValidationResult.CODE_UNKNOWN_KIND, id, entry_path + ".template_id", "Template must exist and belong to this slot.")
 		seen[item_id] = true
 
@@ -229,7 +234,7 @@ static func _sanitize_equipment(profile: Dictionary, template_slots: Dictionary,
 					reason = "duplicate or empty equipment identity"
 				elif not item_id.begins_with(id + "#") or not suffix.is_valid_int() or int(suffix) < 1 or int(suffix) > int(rec.get("item_counter", -1)):
 					reason = "equipment identity outside character counter"
-				elif not template_slots.is_empty() and (not template_slots.has(template_id) or str(template_slots[template_id]) != slot):
+				elif not template_slots.has(template_id) or str(template_slots[template_id]) != slot:
 					reason = "unknown template or template slot mismatch"
 				else:
 					equipment_ids[item_id] = true

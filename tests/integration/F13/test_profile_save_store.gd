@@ -21,10 +21,16 @@ func _snapshot(level: int) -> SaveSnapshot:
 	}
 	return SaveSnapshot.create(profile)
 
+func _write_json(path: String, data: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+
 func test_missing_save_returns_default_new_profile_and_first_checkpoint_writes() -> void:
 	var store := ProfileSaveStore.create(DIR)
 	var loaded := store.load_snapshot()
 	assert_eq(loaded.status, SaveLoadResult.STATUS_NEW_PROFILE)
+	assert_eq(loaded.notices.size(), 1)
 	assert_true(ProfileSaveCodec.validate(loaded.snapshot.data).is_valid())
 	assert_true(store.save_snapshot(loaded.snapshot).succeeded())
 	assert_eq(store.load_snapshot().status, SaveLoadResult.STATUS_LOADED)
@@ -82,3 +88,41 @@ func test_future_version_quarantined_and_never_applied_or_overwritten() -> void:
 	assert_eq(loaded.status, SaveLoadResult.STATUS_FAILED)
 	assert_null(loaded.snapshot)
 	assert_true(FileAccess.file_exists(DIR + "profile.unsupported.json"))
+	var first_archived := FileAccess.open(DIR + "profile.unsupported.json", FileAccess.READ).get_as_text()
+	file = FileAccess.open(DIR + "profile.json", FileAccess.WRITE)
+	file.store_string("{\"save_version\":3,\"last_character_id\":\"\",\"characters\":{}}")
+	file.close()
+	loaded = store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_FAILED)
+	assert_true(FileAccess.file_exists(DIR + "profile.unsupported.1.json"))
+	assert_eq(FileAccess.open(DIR + "profile.unsupported.json", FileAccess.READ).get_as_text(), first_archived)
+
+func test_bad_primary_inventory_template_falls_back_and_returns_diagnostics_and_notices() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	store.template_slots = {"oak_blade": "weapon"}
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(6)).succeeded())
+	var backup_profile := ProfileSaveCodec.new_profile()
+	backup_profile["last_character_id"] = "mage_1"
+	backup_profile["characters"]["mage_1"] = {
+		"class_id": "mage", "level": 5, "exp": 0, "next_wave": 1,
+		"conquest_complete": false, "area_unlocks": ["area_01"],
+		"inventory": [], "equipment": {"weapon": {"item_instance_id": "mage_1#1", "template_id": "removed_item"}},
+		"item_counter": 1, "attempt_counter": 4, "run_seed": 12
+	}
+	_write_json(DIR + "profile.json.bak", backup_profile)
+	var primary_profile := ProfileSaveCodec.new_profile()
+	primary_profile["last_character_id"] = "mage_1"
+	primary_profile["characters"]["mage_1"] = {
+		"class_id": "mage", "level": 6, "exp": 0, "next_wave": 1,
+		"conquest_complete": false, "area_unlocks": ["area_01"],
+		"inventory": [{"item_instance_id": "mage_1#1", "template_id": "removed_item"}], "equipment": {},
+		"item_counter": 1, "attempt_counter": 5, "run_seed": 12
+	}
+	_write_json(DIR + "profile.json", primary_profile)
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["level"], 5)
+	assert_true(loaded.diagnostics.has_code(ValidationResult.CODE_UNKNOWN_KIND), "Primary inventory template failure is retained.")
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["equipment"], {}, "Invalid equipment is salvaged per addendum.")
+	assert_true(loaded.notices.size() >= 3, "Recovery and equipment-salvage notices are propagated.")
