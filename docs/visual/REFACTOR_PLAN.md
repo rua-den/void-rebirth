@@ -1,6 +1,6 @@
 # Presentation isolation refactor — owner-authorized narrow foundation
 
-Status: IN_PROGRESS; owner requested plan, solo implementation and self-review. This authorizes architecture extraction, not V00–V15 art implementation, balance changes or main merge. Base `cab7b30edd284cd2cef53f7f1f555c502d4173ea`, target feature/visual-ux-overhaul. Preserve existing visuals and gameplay behavior. See [visual execution contract](EXECUTION_PLAN.md) and [canonical handoff](../REVIEW_HANDOFF.md).
+Status: REVIEW — implementation candidate written; static self-review complete, runtime verification BLOCKED. See [self-review](REFACTOR_SELF_REVIEW.md). owner requested plan, solo implementation and self-review. This authorizes architecture extraction, not V00–V15 art implementation, balance changes or main merge. Base `cab7b30edd284cd2cef53f7f1f555c502d4173ea`, target feature/visual-ux-overhaul. Preserve existing visuals and gameplay behavior. See [visual execution contract](EXECUTION_PLAN.md) and [canonical handoff](../REVIEW_HANDOFF.md).
 
 ## Work packages (serial, one developer)
 - R00: baseline inventory, existing F14 private test seams, normal launch, facade signal order. Keep project settings, assets, domain, controller, simulation host, persistence and balance unchanged. Runtime verification required before declaring VERIFIED.
