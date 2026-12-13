@@ -143,9 +143,9 @@ func test_failed_enrage_add_cancellation_skips_later_bypass_requests_in_same_pas
 	assert_eq(spawner.pending_count(), 0)
 	assert_eq(spawner.accounting().cancelled_total, 3)
 	assert_eq(host.snapshot().actors.size(), 0)
+	assert_false(spawner.failed.is_connected(cancel_on_failure), "one-shot callback must auto-disconnect after failure")
 	if spawner.failed.is_connected(cancel_on_failure):
 		spawner.failed.disconnect(cancel_on_failure)
-	assert_false(spawner.failed.is_connected(cancel_on_failure), "one-shot cancellation callback must release its capture")
 	host.stop()
 
 
