@@ -9,3 +9,5 @@
 *.yml text eol=lf
 # Captured target-device evidence: keep exact bytes so recorded SHA-256 values stay valid.
 docs/verification/F00-windows/** -text
+# Godot rewrites import metadata with LF; keep it LF in every checkout.
+*.import text eol=lf
