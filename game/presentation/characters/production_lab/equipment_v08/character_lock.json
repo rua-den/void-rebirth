@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "version": "0.8.1",
+  "status": "owner-authorized design lock candidate; independent engine verification pending",
+  "baseline_review": "a7fe1c2fe7f0f95a55b2f8828350fb937258f1ba",
+  "body": {
+    "style": "original articulated stickman; no external assets",
+    "primary": "#17171C",
+    "far_limb": "#29292F",
+    "head_radius_px": 40,
+    "torso_length_px": 86,
+    "neck_head_length_px": 41,
+    "upper_arm_px": 56,
+    "forearm_px": 50,
+    "thigh_px": 76,
+    "shin_px": 76,
+    "torso_width_px": 21,
+    "upper_arm_width_px": 15,
+    "forearm_width_px": 14,
+    "thigh_width_px": 18,
+    "shin_width_px": 16,
+    "hand_radius_px": 9,
+    "foot_contact_radius_px": 8,
+    "bare_foot": "continuous rounded shin tip, no horizontal foot or decorative boot stripe; hidden heel/toe floor envelope retained",
+    "mirror": "reflect pose and attachments without recoloring",
+    "armor_default": false
+  },
+  "rig": {
+    "bones": 15,
+    "legacy_slots": 8,
+    "mount_ids": [
+      "main_hand",
+      "off_hand",
+      "shoulder_r",
+      "shoulder_l",
+      "head_slot",
+      "back_slot",
+      "vfx_body",
+      "vfx_feet",
+      "chest",
+      "waist",
+      "helmet_center",
+      "forearm_r",
+      "forearm_l",
+      "leg_r",
+      "leg_l",
+      "boot_r",
+      "boot_l"
+    ],
+    "coordinate_space": "logical pixels; +X forward, +Y down; x-mirror preserves anatomical side and slot names",
+    "render_scale": 0.32
+  },
+  "loadouts": [
+    {
+      "archetype": "Warrior",
+      "gear": "sword",
+      "mounts": [
+        "main_hand"
+      ]
+    },
+    {
+      "archetype": "Mage",
+      "gear": "staff",
+      "mounts": [
+        "main_hand"
+      ]
+    },
+    {
+      "archetype": "Guardian",
+      "gear": "sword_shield",
+      "mounts": [
+        "main_hand",
+        "off_hand"
+      ]
+    },
+    {
+      "archetype": "Ranger",
+      "gear": "bow",
+      "mounts": [
+        "off_hand",
+        "main_hand (draw)"
+      ]
+    },
+    {
+      "archetype": "Brawler",
+      "gear": "gauntlets",
+      "mounts": [
+        "main_hand",
+        "off_hand"
+      ]
+    }
+  ],
+  "motion": {
+    "clip_count": 39,
+    "drill_count": 2,
+    "base_rate": 1,
+    "channels": [
+      "attack_speed",
+      "cast_speed",
+      "move_speed",
+      "fixed"
+    ],
+    "authority": "presentation consumes resolved authoritative phase; no damage/events or gameplay stats emitted by animation",
+    "clips": {
+      "idle": {
+        "duration": 1.4,
+        "loop": true,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "combat_idle": {
+        "duration": 1.1,
+        "loop": true,
+        "gear": "sword",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "mage_idle": {
+        "duration": 1.6,
+        "loop": true,
+        "gear": "staff",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "walk": {
+        "duration": 0.96,
+        "loop": true,
+        "gear": "none",
+        "channel": "move_speed",
+        "reference_stride_px": 144,
+        "kind": "clip"
+      },
+      "run": {
+        "duration": 0.64,
+        "loop": true,
+        "gear": "none",
+        "channel": "move_speed",
+        "reference_stride_px": 332.8,
+        "kind": "clip"
+      },
+      "sprint": {
+        "duration": 0.56,
+        "loop": true,
+        "gear": "none",
+        "channel": "move_speed",
+        "reference_stride_px": 375.20000000000005,
+        "kind": "clip"
+      },
+      "run_start": {
+        "duration": 0.36,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "run_stop": {
+        "duration": 0.46,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "crouch": {
+        "duration": 1.3,
+        "loop": true,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "jump": {
+        "duration": 1.03,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "fall": {
+        "duration": 0.56,
+        "loop": true,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "land": {
+        "duration": 0.36,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "dash": {
+        "duration": 0.5,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "dodge": {
+        "duration": 0.52,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "slash_1": {
+        "duration": 0.52,
+        "loop": false,
+        "gear": "sword",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "slash_2": {
+        "duration": 0.54,
+        "loop": false,
+        "gear": "sword",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "slash_3": {
+        "duration": 0.63,
+        "loop": false,
+        "gear": "sword",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "heavy_slash": {
+        "duration": 0.88,
+        "loop": false,
+        "gear": "sword",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "thrust": {
+        "duration": 0.54,
+        "loop": false,
+        "gear": "sword",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "combo_3": {
+        "duration": 1.26,
+        "loop": false,
+        "gear": "sword",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "guard": {
+        "duration": 1,
+        "loop": true,
+        "gear": "sword",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "block": {
+        "duration": 0.36,
+        "loop": false,
+        "gear": "sword",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "cast": {
+        "duration": 0.72,
+        "loop": false,
+        "gear": "staff",
+        "channel": "cast_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "channel": {
+        "duration": 0.9,
+        "loop": true,
+        "gear": "staff",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "cast_release": {
+        "duration": 0.73,
+        "loop": false,
+        "gear": "staff",
+        "channel": "cast_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "hit": {
+        "duration": 0.35,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "stagger": {
+        "duration": 0.68,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "knockdown": {
+        "duration": 0.52,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "get_up": {
+        "duration": 0.74,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "death": {
+        "duration": 0.9,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "dead_hold": {
+        "duration": 1,
+        "loop": true,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "victory": {
+        "duration": 1.03,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "spawn": {
+        "duration": 0.58,
+        "loop": false,
+        "gear": "none",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "warrior_drill": {
+        "duration": 2.9,
+        "loop": false,
+        "gear": "sword",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "drill"
+      },
+      "mage_drill": {
+        "duration": 5.3100000000000005,
+        "loop": false,
+        "gear": "staff",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "drill"
+      },
+      "shield_ready": {
+        "duration": 1.2,
+        "loop": true,
+        "gear": "sword_shield",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "shield_bash": {
+        "duration": 0.6,
+        "loop": false,
+        "gear": "sword_shield",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "bow_ready": {
+        "duration": 1.3,
+        "loop": true,
+        "gear": "bow",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "bow_shot": {
+        "duration": 0.82,
+        "loop": false,
+        "gear": "bow",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "fists_ready": {
+        "duration": 1,
+        "loop": true,
+        "gear": "gauntlets",
+        "channel": "fixed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      },
+      "fist_punch": {
+        "duration": 0.46,
+        "loop": false,
+        "gear": "gauntlets",
+        "channel": "attack_speed",
+        "reference_stride_px": 0,
+        "kind": "clip"
+      }
+    },
+    "changed_pose_entries": [
+      "cast_release",
+      "combo_3",
+      "heavy_slash",
+      "mage_drill",
+      "warrior_drill"
+    ]
+  },
+  "deferred": [
+    "final class names and balance",
+    "final weapon and armor art / occlusion",
+    "item stat modifiers, stacking, caps and tick rounding",
+    "actual jump/dash/guard/arrow mechanics",
+    "gameplay animation adapter and authoritative phase event binding",
+    "target Windows rendering/performance",
+    "owner per-action visual acceptance and V1.0 integration"
+  ]
+}

@@ -4,6 +4,7 @@ const Rig = preload("res://game/presentation/characters/production_lab/equipment
 const Base = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
 const LAB: PackedScene = preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_lab.tscn")
 const LEGACY := ["main_hand","off_hand","shoulder_r","shoulder_l","head_slot","back_slot","vfx_body","vfx_feet"]
+const REVISED := ["cast_release","combo_3","heavy_slash","mage_drill","warrior_drill"]
 const EXTRA := ["chest","waist","helmet_center","forearm_r","forearm_l","leg_r","leg_l","boot_r","boot_l"]
 var failures := 0
 var samples := 0
@@ -71,7 +72,10 @@ func _run() -> void:
         _expect(absf(lib.duration(id)-old.duration(id))<0.000001,"Frozen duration "+id)
         for i: int in range(ceili(old.duration(id)*120.0)+1):
             var t := minf(float(i)/120.0,old.duration(id))
-            _expect(_equal(lib.sample_pose(id,t),old.sample_pose(id,t)),"Frozen default motion "+id)
+            # Exact parity for all unchanged entries. Revised tracks/drills
+            # retain their endpoint and duration contract.
+            if not (id in REVISED) or i==0 or i==ceili(old.duration(id)*120.0):
+                _expect(_equal(lib.sample_pose(id,t),old.sample_pose(id,t)),"Frozen default motion "+id)
     var rig := Rig.new()
     root.add_child(rig)
     await process_frame
@@ -174,5 +178,5 @@ func _run() -> void:
         lab.call("_set_speed",0)
         lab.call("_process",4.0)
         _expect(bool(lab.get("_paused")) and absf(float(lab.get("_time"))-0.82)<0.0001,"Quarter-speed hold")
-    print("EQUIPMENT V0.8 cases=",cases," samples=",samples," armor_floor_max=",armor_floor_max," failures=",failures)
+    print("EQUIPMENT V0.8.1 cases=",cases," samples=",samples," armor_floor_max=",armor_floor_max," failures=",failures)
     quit(0 if failures==0 else 1)

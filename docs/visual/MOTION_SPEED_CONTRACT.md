@@ -1,6 +1,6 @@
 # Motion speed contract — proposed for later item integration
 
-Status: DESIGN PROPOSAL / not implemented. Owner asked whether items can later change animation speed. This note preserves the intended seam without changing approved simulation, item rules, or authored clip timing.
+Status: presentation seam implemented in V0.8.1 lock candidate; gameplay item modifiers and balance NOT implemented. Owner asked whether items can later change animation speed. This note preserves the intended seam without changing approved simulation, item rules, or authored clip timing.
 
 ## Existing implementation
 
@@ -22,3 +22,7 @@ Status: DESIGN PROPOSAL / not implemented. Owner asked whether items can later c
 Test no-item parity; increased/decreased rates; fixed-tick rounding; item swap at legal boundaries; independent attack/cast/move rates; cooldown versus action duration; hit/release event uniqueness; cancellations/death; combo transition and foot-contact quality at allowed extrema; deterministic replay; migration of existing equipment/stat data. Preserve F02/F03/F05/F06/F11 and canonical regressions. Confirm owner-approved balance and mechanics before implementation.
 
 V0.7.3 implements only Cast pose polish. This proposal changes no game code or item behavior.
+
+## V0.8.1 owner-authorized presentation contract
+
+See `game/presentation/characters/production_lab/equipment_v08/character_lock.json`, `motion_rate.gd` and `equipment_library.gd`. Every stable clip ID has authored duration, loop flag, neutral rate 1.0, gear and channel. Attacks (including combo, shield bash, bow shot, punch) use attack_speed; cast and charged release use cast_speed; only walk/run/sprint use move_speed and expose reference stride. All ready/idle/guard/channel/reaction/lifecycle, jump/dash/dodge/transitions and composite drills stay fixed by default; any later channel/recovery/phase-specific policy requires gameplay design. `sample_phase` consumes normalized authoritative phase, `phase_from_elapsed` and `phase_from_distance` validate timing input, and `preview_duration` models independent rates only. Actual attack_interval_ticks, StatBlock, ItemModifier, hitboxes, saves and class rules remain unchanged. No cap/stacking/tick rounding or damage timing policy has been approved here.

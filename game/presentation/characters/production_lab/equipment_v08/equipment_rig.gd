@@ -1,6 +1,8 @@
 extends "res://game/presentation/characters/production_lab/motion_v07/original_rig.gd"
 ## Equipment-only extension of the reviewed rig. Legacy 8 slots / 15 bones
 ## unchanged. New mounts follow existing bone transforms.
+const BODY_PRIMARY := Color("17171c")
+const BODY_DEPTH := Color("29292f")
 var _mounts: Dictionary = {}
 var _armor_parts: Array[Node2D] = []
 var _shield: Node2D
@@ -29,7 +31,8 @@ func _ready() -> void:
     _line(_bow,[Vector2(-24,-61),Vector2(-3,-47),Vector2(10,-25),Vector2(0,0),Vector2(10,25),Vector2(-3,47),Vector2(-24,61)],8.0,Color("695135"))
     _line(_bow,[Vector2(-24,-61),Vector2(-3,-47),Vector2(10,-25),Vector2(0,0),Vector2(10,25),Vector2(-3,47),Vector2(-24,61)],3.0,Color("d6ad72"))
     _poly(_bow,[Vector2(-6,-12),Vector2(6,-12),Vector2(6,12),Vector2(-6,12)],Color("45404a"))
-    _string = _line(_bow,[Vector2(-24,-61),Vector2(-24,0),Vector2(-24,61)],2.0,Color("ece2c9"))
+    # Dark, slightly thicker string reads at native 0.32x. No nock shift.
+    _string = _line(_bow,[Vector2(-24,-61),Vector2(-24,0),Vector2(-24,61)],3.5,Color("594b36"))
     for slot: String in ["main_hand","off_hand"]:
         var glove := _part("Gauntlet",slot)
         _poly(glove,[Vector2(-18,-9),Vector2(5,-13),Vector2(13,-7),Vector2(13,7),Vector2(5,13),Vector2(-18,9)],Color("584777"))
@@ -42,7 +45,8 @@ func _ready() -> void:
     for s: String in ["r","l"]:
         _armor_poly("Bracer","forearm_"+s,[Vector2(-13,-7),Vector2(12,-8),Vector2(12,8),Vector2(-13,7)],Color("786a9b"))
         _armor_poly("Leg armor","leg_"+s,[Vector2(-22,-8),Vector2(25,-8),Vector2(25,8),Vector2(-22,8)],Color("56566b"))
-        _armor_poly("Boot","boot_"+s,[Vector2(-10,-5),Vector2(16,-5),Vector2(16,5),Vector2(-10,5)],Color("9276ba"))
+        # A separate neutral boot shell; no decorative purple bar baked into the foot.
+        _armor_poly("Boot","boot_"+s,[Vector2(-10,-5),Vector2(8,-6),Vector2(16,-3),Vector2(16,5),Vector2(-10,5)],Color("35313f"))
         _armor_poly("Shoulder","shoulder_"+s,[Vector2(-8,-13),Vector2(17,-11),Vector2(17,11),Vector2(-8,13)],Color("67617c"))
     _set_visibility()
 
@@ -155,3 +159,37 @@ func visible_extra_floor_y() -> float:
                 for point: Vector2 in child.points:
                     maximum = maxf(maximum,to_local(child.to_global(point)).y+child.width*0.5)
     return maximum
+
+## V0.8.1 visual identity only. Hidden heel/toe controls and every bone,
+## ankle, socket and prop transform still follow the original solved pose.
+func get_body_palette() -> Dictionary:
+    return {"primary":BODY_PRIMARY,"far_limb":BODY_DEPTH}
+
+func bare_tip(side: String) -> Vector2:
+    var ankle: Vector2 = _pose[side+"_ankle"]
+    var heel: Vector2 = _pose[side+"_heel"]
+    var toe: Vector2 = _pose[side+"_toe"]
+    # Continuous round leg end reaches the old sole floor envelope, without
+    # drawing the horizontal shoe bar. X contact appearance may differ
+    # from the hidden physical heel/toe pivot; verify native gait visually.
+    return Vector2(ankle.x,maxf(ankle.y,maxf(heel.y,toe.y)))
+
+func _leg_draw(side: String,color: Color) -> void:
+    _capsule(_pose["hip"],_pose[side+"_knee"],18.0,color)
+    _capsule(_pose[side+"_knee"],bare_tip(side),16.0,color)
+
+func _draw() -> void:
+    if _pose.is_empty():
+        return
+    draw_set_transform(Vector2.ZERO,0.0,Vector2(-1.0 if _left else 1.0,1.0))
+    _leg_draw("l",BODY_DEPTH)
+    _arm_draw("l",BODY_DEPTH)
+    _capsule(_pose["hip"],_pose["neck"],21.0,BODY_PRIMARY)
+    _capsule(_pose["neck"],_pose["head"],15.0,BODY_PRIMARY)
+    _leg_draw("r",BODY_PRIMARY)
+    _arm_draw("r",BODY_PRIMARY)
+    draw_circle(_pose["head"],Motion.HEAD_RADIUS,BODY_PRIMARY,true,-1.0,true)
+    if _debug:
+        for id: String in ["hip","neck","head","shoulder","r_elbow","l_elbow","r_wrist","l_wrist","r_knee","l_knee","r_ankle","l_ankle"]:
+            draw_circle(_pose[id],4.0,Color("45b2cf"),false,1.5,true)
+    draw_set_transform(Vector2.ZERO)

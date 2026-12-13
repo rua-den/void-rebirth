@@ -31,7 +31,7 @@ func _ready() -> void:
     _ui.size = Vector2(1920,1080)
     _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     canvas.add_child(_ui)
-    _label("VOID REBIRTH / V0.8 EQUIPMENT / ALL ACTION AUDITION",Vector2(42,20),35)
+    _label("VOID REBIRTH / V0.8.1 CHARACTER BASE / ANIMATION LOCK",Vector2(42,20),35)
     if not _library.load_library():
         _label(_library.error,Vector2(42,100),24)
         return
@@ -86,10 +86,10 @@ func _ready() -> void:
     _label("CLOSE-UP / ORIGINAL PROCEDURAL BODY",Vector2(48,215),24)
     _label("GAME SCALE / 0.32x",Vector2(1208,215),24)
     _label("39 individual clips + 2 action drills",Vector2(1208,730),22)
-    _label("Original 35 + shield / bow / gauntlet trials",Vector2(1208,765),18)
+    _label("Bare body default / armor fit optional",Vector2(1208,765),18)
     _label("17 attachment points / 5 weapon loadouts",Vector2(1208,798),18)
     _label("Space: pause or replay. Use timeline to inspect a pose.",Vector2(1208,831),18)
-    _label("Preview choreography only; no damage or movement authority.",Vector2(48,950),20)
+    _label("Preview speed only / item rates will consume authoritative phase.",Vector2(48,950),20)
     _status = _label("",Vector2(48,1006),22)
     _started = true
     _select_clip("run")
@@ -199,7 +199,8 @@ func _sample() -> void:
         rig.set_armor(_armor)
         rig.set_body_only(_body_only)
     _scrub.set_value_no_signal(_time)
-    _status.text = "%s | %.3f / %.3f s | %s | %.2fx | %s" % [_library.get_label(_id),_time,_library.duration(_id),"LOOP" if _library.loops(_id) else "ONE SHOT",_speed,gear.to_upper()]
+    var stats := _library.get_animation_stats(_id,_override)
+    _status.text = "%s | %.3f / %.3f s | %s | %.2fx | %s | %s" % [_library.get_label(_id),_time,_library.duration(_id),"LOOP" if _library.loops(_id) else "ONE SHOT",_speed,gear.to_upper(),String(stats["channel"])]
     queue_redraw()
 
 func _process(delta: float) -> void:

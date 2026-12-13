@@ -1,16 +1,18 @@
 extends RefCounted
-## Two libraries; V0.7.3 is loaded unmodified. Extra equipment trials have
+## Frozen V0.7.3 source plus validated visual-only V0.8.1 overrides. Extra trials have
 ## no authoritative state, damage, movement, save or item-stat integration.
 const Base = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
+const Locked = preload("res://game/presentation/characters/production_lab/equipment_v08/locked_motion.gd")
+const Rate = preload("res://game/presentation/characters/production_lab/equipment_v08/motion_rate.gd")
 const TRIALS := "res://game/presentation/characters/production_lab/equipment_v08/equipment_clips.json"
 const LOADOUTS := ["auto","none","sword","staff","sword_shield","bow","gauntlets"]
 const TRIAL_GEARS := {"shield_ready":"sword_shield","shield_bash":"sword_shield","bow_ready":"bow","bow_shot":"bow","fists_ready":"gauntlets","fist_punch":"gauntlets"}
-var _base := Base.new()
+var _base := Locked.new()
 var _trials := Base.new()
 var error := ""
 
 func load_library() -> bool:
-    if not _base.load_library() or not _trials.load_library(TRIALS):
+    if not _base.load_locked_library() or not _trials.load_library(TRIALS):
         error = _base.error+" "+_trials.error
         return false
     return true
@@ -82,3 +84,15 @@ func draw_weight(id: String,t: float) -> float:
     if t<=0.36:
         return 1.0
     return 1.0-smoothstep(0.36,0.44,t)
+
+func get_animation_stats(id: String,override: String="auto") -> Dictionary:
+    if not get_ids().has(id):
+        return {}
+    return {"id":id,"duration":duration(id),"loop":loops(id),"gear":get_gear(id,override),
+        "channel":Rate.channel(id),"reference_stride_px":belt_speed(id)*duration(id) if is_gait(id) else 0.0}
+
+func sample_phase(id: String,phase: float,override: String="auto") -> Dictionary:
+    if not is_finite(phase) or phase<0.0 or not get_ids().has(id):
+        return {}
+    var t := fposmod(phase,1.0) if loops(id) else clampf(phase,0.0,1.0)
+    return sample_pose(id,t*duration(id),override)
