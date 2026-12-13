@@ -1,0 +1,45 @@
+extends Control
+## Small original scene strip for a world card, drawn in layers from VoidTokens. It is a picture of
+## the place, not a map: no nodes, paths or traversal. Locked areas are drawn dark and hatched.
+
+const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
+
+var locked: bool = false
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true
+
+
+func _draw() -> void:
+	var box := Rect2(Vector2.ZERO, size)
+	if locked:
+		draw_rect(box, Color("0f141c"))
+		var hatch: Color = Color(1.0, 1.0, 1.0, 0.05)
+		var step: float = 18.0
+		var x: float = -size.y
+		while x < size.x:
+			draw_line(Vector2(x, size.y), Vector2(x + size.y, 0.0), hatch, 2.0)
+			x += step
+		draw_texture_rect(Glow.vignette(Color(0.0, 0.0, 0.0, 0.7), 0.3), box, false)
+		return
+	draw_texture_rect(Glow.vertical(Color("101722"), Color("1d2635")), box, false)
+	var ground: float = size.y * 0.72
+	draw_rect(Rect2(0.0, ground, size.x, size.y - ground), Color("151b26"))
+	draw_line(Vector2(0.0, ground), Vector2(size.x, ground), Color(1.0, 1.0, 1.0, 0.07), 2.0)
+	# Pillar and lantern glow on the left, crystals on the right.
+	var lantern: Vector2 = Vector2(size.x * 0.16, size.y * 0.3)
+	draw_texture_rect(Glow.radial(Color(VoidTokens.LANTERN_AMBER.r, VoidTokens.LANTERN_AMBER.g, VoidTokens.LANTERN_AMBER.b, 0.45), 128, 0.05), Rect2(lantern - Vector2(70, 70), Vector2(140, 140)), false)
+	draw_rect(Rect2(size.x * 0.16 - 9.0, size.y * 0.18, 18.0, size.y), Color("222b39"))
+	draw_rect(Rect2(lantern.x - 6.0, lantern.y - 8.0, 12.0, 18.0), VoidTokens.LANTERN_AMBER)
+	for shard: Vector3 in [Vector3(0.8, 0.5, 11.0), Vector3(0.86, 0.34, 15.0), Vector3(0.92, 0.55, 9.0)]:
+		var foot: Vector2 = Vector2(size.x * shard.x, ground + 6.0)
+		var height: float = size.y * shard.y
+		var half: float = shard.z
+		var apex: Vector2 = foot + Vector2(2.0, -height)
+		draw_colored_polygon(PackedVector2Array([foot + Vector2(-half, 0.0), foot + Vector2(-half * 0.9, -height * 0.7), apex, foot]), VoidTokens.CRYSTAL_DEEP)
+		draw_colored_polygon(PackedVector2Array([foot, apex, foot + Vector2(half * 0.9, -height * 0.65), foot + Vector2(half, 0.0)]), VoidTokens.CRYSTAL_VIOLET)
+	draw_texture_rect(Glow.vignette(Color(0.0, 0.0, 0.0, 0.55), 0.4), box, false)
+	# Scrim so the title stays readable over any art.
+	draw_texture_rect(Glow.vertical(Color(0.04, 0.05, 0.08, 0.0), Color(0.04, 0.05, 0.08, 0.88)), Rect2(0.0, size.y * 0.35, size.x, size.y * 0.65), false)

@@ -1,25 +1,54 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
-## Class controls with portraits rendered from the live rig's geometry.
+const _ROLE_TEXT: Dictionary = {
+	"warrior": "Close-range pursuit, strong defense.",
+	"mage": "Long-range casting, steadfast at center.",
+}
+
+## Class controls with portraits rendered from the live rig's geometry. Each class is one card
+## button (`Select_<class>`); portrait and level chip are decorative children of that button.
 static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets, select_character: Callable) -> void:
 	for class_id: String in ["warrior", "mage"]:
-		var row: HBoxContainer = HBoxContainer.new()
-		panel.add_child(row)
 		var item: Dictionary = _character_entry(model, class_id)
-		var name := "WARRIOR" if class_id == "warrior" else "MAGE"
 		var level: int = int(item.get("level", 1))
-		row.add_theme_constant_override("separation", 12)
-		row.add_child(make_portrait(class_id, 84.0))
 		var chosen: bool = String(model.get("class_id", "")) == class_id
-		var pick := widgets._button("%s   ·   LV %d%s" % [name, level, "  ✓" if chosen else ""], func(): select_character.call(StringName(class_id)))
+		var pick := widgets._button("%s%s" % [class_name_of(class_id), "  ✓" if chosen else ""], func(): select_character.call(StringName(class_id)))
 		pick.name = "Select_%s" % class_id
-		pick.disabled = not profile_ready
+		pick.theme_type_variation = &"ClassCardButton"
+		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		pick.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING)
+		pick.custom_minimum_size = Vector2(0.0, 168.0)
+		Widgets.set_disabled(pick, not profile_ready)
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pick.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		if chosen:
 			widgets.mark_selected(pick)
-		row.add_child(pick)
+		var portrait := make_portrait(class_id, 140.0)
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		portrait.offset_left = 14.0
+		portrait.offset_right = 156.0
+		portrait.offset_top = 8.0
+		portrait.offset_bottom = -8.0
+		pick.add_child(portrait)
+		var chip := widgets.chip("LV %d" % level, &"ChipGold" if chosen else &"Chip")
+		chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
+		chip.offset_right = -16.0
+		chip.offset_left = chip.offset_right - 64.0
+		pick.add_child(chip)
+		panel.add_child(pick)
+
+
+static func class_name_of(class_id: String) -> String:
+	return "WARRIOR" if class_id == "warrior" else "MAGE"
+
+
+static func role_text(class_id: String) -> String:
+	return String(_ROLE_TEXT.get(class_id, _ROLE_TEXT["warrior"]))
+
+
+static func accent(class_id: String) -> Color:
+	return VoidTokens.MAGE_ACCENT if class_id == "mage" else VoidTokens.WARRIOR_ACCENT
 
 
 static func _character_entry(model: Dictionary, class_id: String) -> Dictionary:

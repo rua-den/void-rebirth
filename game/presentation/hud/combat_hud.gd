@@ -1,89 +1,203 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
+const ProgressTrack = preload("res://game/presentation/hud/progress_track.gd")
 
-const _CELL_GAP: int = 36
+const BOSS_ID: String = "hollow_warden"
+const SPEEDS: Array[int] = [1, 2, 4]
+const INVENTORY_CAPACITY: int = 24
 
-## Read-only combat status controls. No knowledge of MvpGame or simulation commands.
-## Layout: one horizontal status card for the top bar; the arena keeps the full width below it.
+## Read-only combat status. Top row: player plate (upper left), area and wave plate (upper centre),
+## inventory plate (upper right). Run controls live in a compact bottom bar. The builder has no
+## facade reference; `update` pushes new values into the same nodes, so a tick never rebuilds the
+## tree and never disturbs focus or scroll.
 static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable) -> Dictionary:
-	var exp_label: Label
-	var exp_bar: ProgressBar
-	var player_hp_label: Label
-	var player_hp_bar: ProgressBar
-	var boss_hp_label: Label
-	var boss_hp_bar: ProgressBar
-	var hostiles_label: Label
-	var inventory_toggle_button: Button
-	var combat_panel := widgets._panel()
-	combat_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(combat_panel)
-	var cells := HBoxContainer.new()
-	cells.add_theme_constant_override("separation", _CELL_GAP)
-	combat_panel.add_child(cells)
+	var controls: Dictionary = {}
+	var class_id: String = String(model.get("class_id", "warrior"))
 
-	# Progress through the run.
-	var run_cell := _cell(cells, 300.0)
-	var mode: String = String(model.get("run_mode", "CONQUEST"))
-	var wave: int = int(model.get("wave", 1))
-	var total: int = maxi(1, int(model.get("wave_total", 30)))
-	run_cell.add_child(widgets._label("FARM  ·  CYCLE %d" % int(model.get("farm_cycle", 0)) if mode == "FARM" else "CONQUEST  ·  WAVE %02d / %02d" % [wave, total], 15, Widgets._ACCENT))
-	var progress: float = 1.0 if mode == "FARM" else float(wave - 1) / float(total)
-	run_cell.add_child(widgets._bar(progress, Widgets._ACCENT, 10.0))
-	run_cell.add_child(widgets._label("INTERMISSION  ·  NEXT WAVE PREPARING" if String(model.get("run_phase", "")) == "INTERMISSION" else "", 12, Widgets._MUTED))
+	# --- Upper left: portrait, class, level, HP, EXP --------------------------------------------
+	var player_plate := widgets._panel()
+	player_plate.name = "PlayerPlate"
+	player_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	player_plate.size_flags_stretch_ratio = 1.0
+	player_plate.size_flags_vertical = Control.SIZE_FILL
+	player_plate.alignment = BoxContainer.ALIGNMENT_CENTER
+	player_plate.custom_minimum_size.x = 470.0
+	content.add_child(player_plate)
+	var player_row := HBoxContainer.new()
+	player_row.add_theme_constant_override("separation", 16)
+	player_plate.add_child(player_row)
+	var frame := PanelContainer.new()
+	frame.theme_type_variation = &"ChipGold"
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var portrait := Classes.make_portrait(class_id, 84.0)
+	portrait.name = "HudPortrait"
+	frame.add_child(portrait)
+	player_row.add_child(frame)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 6)
+	player_row.add_child(info)
 
-	# Level and experience.
-	var level_cell := _cell(cells, 260.0)
-	exp_label = widgets._label(_exp_text(model), 15, Widgets._INK)
-	level_cell.add_child(exp_label)
-	exp_bar = widgets._bar(_exp_fraction(model), Color("6a9ad8"), 10.0)
-	level_cell.add_child(exp_bar)
-	hostiles_label = widgets._label("%d HOSTILES" % model.get("enemies", []).size(), 12, Widgets._MUTED)
-	level_cell.add_child(hostiles_label)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 12)
+	info.add_child(name_row)
+	var class_label := widgets.styled_label(Classes.class_name_of(class_id), &"HeadingLabel")
+	class_label.add_theme_color_override("font_color", Classes.accent(class_id))
+	name_row.add_child(class_label)
+	var level_chip := widgets.chip(_level_text(model), &"ChipGold")
+	level_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_row.add_child(level_chip)
 
-	# Player health.
-	var hp_cell := _cell(cells, 320.0)
-	hp_cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hp_row := HBoxContainer.new()
+	hp_row.add_theme_constant_override("separation", 8)
+	info.add_child(hp_row)
+	hp_row.add_child(widgets.icon_rect("hp", 22.0))
 	var player: Dictionary = model.get("player", {})
-	if not player.is_empty():
-		player_hp_label = widgets._label(_hp_text(model, player), 15, Widgets._INK)
-		hp_cell.add_child(player_hp_label)
-		player_hp_bar = widgets._bar(float(player.get("hp", 0)) / maxf(1.0, float(player.get("max_hp", 1))), Widgets._GOOD, 14.0)
-		hp_cell.add_child(player_hp_bar)
-	var boss: Dictionary = model.get("boss", {})
-	if bool(boss.get("present", false)):
-		boss_hp_label = widgets._label("HOLLOW WARDEN%s" % ("  ·  ENRAGED" if bool(boss.get("enraged", false)) else ""), 14, Widgets._DANGER)
-		hp_cell.add_child(boss_hp_label)
-		boss_hp_bar = widgets._bar(float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1))), Color("d77750"), 12.0)
-		hp_cell.add_child(boss_hp_bar)
+	var player_hp_bar := widgets._bar(_hp_fraction(player), VoidTokens.HP_GOOD, 20.0)
+	player_hp_bar.name = "PlayerHpBar"
+	player_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	player_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hp_row.add_child(player_hp_bar)
+	var player_hp_label := widgets.styled_label(_hp_text(model, player), &"ValueLabel")
+	player_hp_label.custom_minimum_size.x = 132.0
+	player_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hp_row.add_child(player_hp_label)
 
-	inventory_toggle_button = widgets._button("%s INVENTORY  ·  %d / 24" % ["CLOSE" if inventory_open else "OPEN", model.get("inventory", []).size()], toggle_inventory)
+	var exp_row := HBoxContainer.new()
+	exp_row.add_theme_constant_override("separation", 8)
+	info.add_child(exp_row)
+	exp_row.add_child(widgets.icon_rect("exp", 22.0))
+	var exp_bar := widgets._bar(_exp_fraction(model), VoidTokens.EXP_BLUE, 12.0)
+	exp_bar.name = "ExpBar"
+	exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	exp_row.add_child(exp_bar)
+	var exp_label := widgets.styled_label(_exp_text(model), &"MutedLabel")
+	exp_label.custom_minimum_size.x = 132.0
+	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	exp_row.add_child(exp_label)
+
+	# --- Upper centre: area, wave progress, boss ------------------------------------------------
+	var wave_plate := widgets._panel()
+	wave_plate.name = "WavePlate"
+	wave_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wave_plate.size_flags_stretch_ratio = 1.3
+	wave_plate.size_flags_vertical = Control.SIZE_FILL
+	wave_plate.alignment = BoxContainer.ALIGNMENT_CENTER
+	wave_plate.custom_minimum_size.x = 560.0
+	wave_plate.add_theme_constant_override("separation", 6)
+	content.add_child(wave_plate)
+	var area_label := widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel")
+	area_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wave_plate.add_child(area_label)
+	var title_row := HBoxContainer.new()
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", 14)
+	wave_plate.add_child(title_row)
+	var wave_label := widgets.styled_label(_wave_text(model), &"HeadingLabel")
+	title_row.add_child(wave_label)
+	var state_chip := widgets.chip("", &"Chip")
+	state_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(state_chip)
+	var wave_track: Control = ProgressTrack.new()
+	wave_track.name = "WaveTrack"
+	wave_plate.add_child(wave_track)
+	# One fixed-height slot holds either the hostile count or the boss bar, so the plate never jumps.
+	var slot := VBoxContainer.new()
+	slot.custom_minimum_size.y = 44.0
+	slot.alignment = BoxContainer.ALIGNMENT_CENTER
+	wave_plate.add_child(slot)
+	var hostiles_label := widgets.styled_label("", &"MutedLabel")
+	hostiles_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot.add_child(hostiles_label)
+	var boss_box := VBoxContainer.new()
+	boss_box.add_theme_constant_override("separation", 4)
+	slot.add_child(boss_box)
+	var boss_hp_label := widgets.styled_label("", &"BossLabel")
+	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_box.add_child(boss_hp_label)
+	var boss_hp_bar := widgets._bar(0.0, VoidTokens.DANGER, 14.0)
+	boss_hp_bar.name = "BossHpBar"
+	boss_box.add_child(boss_hp_bar)
+
+	# --- Upper right: inventory access ---------------------------------------------------------
+	var side_plate := widgets._panel()
+	side_plate.name = "InventoryPlate"
+	side_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_plate.size_flags_stretch_ratio = 0.62
+	side_plate.custom_minimum_size.x = 300.0
+	side_plate.size_flags_vertical = Control.SIZE_FILL
+	side_plate.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_child(side_plate)
+	var auto_chip := widgets.chip("AUTO COMBAT  ·  IDLE", &"Chip")
+	auto_chip.size_flags_horizontal = Control.SIZE_SHRINK_END
+	side_plate.add_child(auto_chip)
+	var inventory_toggle_button := widgets.hud_button(_inventory_text(model, inventory_open), "", toggle_inventory)
 	inventory_toggle_button.name = "CombatInventory"
-	inventory_toggle_button.disabled = not profile_ready or String(model.get("app_state", "")) == "FAILED"
-	inventory_toggle_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cells.add_child(inventory_toggle_button)
-	return {"exp_label": exp_label, "exp_bar": exp_bar, "player_hp_label": player_hp_label, "player_hp_bar": player_hp_bar, "boss_hp_label": boss_hp_label, "boss_hp_bar": boss_hp_bar, "hostiles_label": hostiles_label, "inventory_toggle_button": inventory_toggle_button}
+	Widgets.set_disabled(inventory_toggle_button, not profile_ready or String(model.get("app_state", "")) == "FAILED")
+	inventory_toggle_button.custom_minimum_size.y = 52.0
+	side_plate.add_child(inventory_toggle_button)
+
+	controls = {
+		"exp_label": exp_label, "exp_bar": exp_bar, "player_hp_label": player_hp_label, "player_hp_bar": player_hp_bar,
+		"boss_hp_label": boss_hp_label, "boss_hp_bar": boss_hp_bar, "hostiles_label": hostiles_label,
+		"inventory_toggle_button": inventory_toggle_button, "level_chip": level_chip, "wave_label": wave_label,
+		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
+	}
+	update(model, controls, null, inventory_open, false)
+	return controls
 
 
-static func build_controls(content: HBoxContainer, model: Dictionary, widgets: Widgets, commands: Dictionary) -> void:
+## Compact bottom run bar. Adds the new button nodes to `controls` so `update` can reuse them.
+static func build_controls(content: HBoxContainer, model: Dictionary, widgets: Widgets, commands: Dictionary, controls: Dictionary = {}) -> Dictionary:
 	var pause: Callable = commands["pause"]
 	var speed: Callable = commands["speed"]
-	var actions := widgets._panel()
-	content.add_child(actions)
+	var bar := widgets._panel()
+	bar.name = "RunControls"
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	content.add_child(bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	actions.add_child(row)
+	bar.add_child(row)
 	var failed: bool = String(model.get("app_state", "")) == "FAILED"
 	if failed:
-		row.add_child(widgets._button("RETRY WAVE", commands["retry"], true))
+		var retry := widgets._button("RETRY WAVE", commands["retry"], true)
+		retry.name = "RetryWave"
+		retry.icon = Widgets.icon("retry")
+		row.add_child(retry)
+		var leave := widgets.hud_button("LEAVE RUN", "leave", commands["leave"])
+		leave.name = "LeaveRun"
+		row.add_child(leave)
+		controls["retry_button"] = retry
+		return controls
 	var paused: bool = String(model.get("app_state", "")) == "PAUSED"
-	row.add_child(widgets._button("RESUME" if paused else "PAUSE", func(): pause.call(not paused)))
-	var scale: int = int(model.get("time_scale", 1))
-	var next_scale: int = 2 if scale == 1 else (4 if scale == 2 else 1)
-	row.add_child(widgets._button("SPEED  ×%d" % scale, func(): speed.call(next_scale)))
-	if failed:
-		row.add_child(widgets._button("LEAVE RUN", commands["leave"]))
-	else:
-		row.add_child(widgets._button("STOP  ·  SAVE & MENU", commands["stop"]))
+	var pause_button := widgets.hud_button("RESUME" if paused else "PAUSE", "play" if paused else "pause", func(): pass)
+	pause_button.name = "PauseResume"
+	pause_button.set_meta("paused", paused)
+	pause_button.custom_minimum_size.x = 130.0
+	pause_button.pressed.connect(func(): pause.call(not bool(pause_button.get_meta("paused"))))
+	row.add_child(pause_button)
+	var speed_group := HBoxContainer.new()
+	speed_group.name = "SpeedGroup"
+	speed_group.add_theme_constant_override("separation", 4)
+	row.add_child(speed_group)
+	var speed_icon := widgets.icon_rect("speed", 24.0)
+	speed_group.add_child(speed_icon)
+	var speed_buttons: Dictionary = {}
+	for scale: int in SPEEDS:
+		var button := widgets.hud_button("%d×" % scale, "", func(): speed.call(scale))
+		button.name = "Speed_%d" % scale
+		button.custom_minimum_size.x = 64.0
+		speed_group.add_child(button)
+		speed_buttons[scale] = button
+	var stop := widgets.hud_button("STOP  ·  SAVE & MENU", "leave", commands["stop"])
+	stop.name = "StopRun"
+	row.add_child(stop)
+	controls["pause_button"] = pause_button
+	controls["speed_buttons"] = speed_buttons
+	_mark_speed(speed_buttons, int(model.get("time_scale", 1)))
+	return controls
 
 
 static func update(model: Dictionary, controls: Dictionary, menu_inventory_button: Button, inventory_open: bool, menu_inventory_open: bool) -> void:
@@ -95,50 +209,128 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var boss_hp_bar: ProgressBar = controls.get("boss_hp_bar")
 	var hostiles_label: Label = controls.get("hostiles_label")
 	var inventory_toggle_button: Button = controls.get("inventory_toggle_button")
+	var level_chip: PanelContainer = controls.get("level_chip")
+	var wave_label: Label = controls.get("wave_label")
+	var wave_track: Control = controls.get("wave_track")
+	var state_chip: PanelContainer = controls.get("state_chip")
+	var boss_box: Control = controls.get("boss_box")
+	var pause_button: Button = controls.get("pause_button")
+	var speed_buttons: Dictionary = controls.get("speed_buttons", {})
 	if exp_label != null:
 		exp_label.text = _exp_text(model)
 	if exp_bar != null:
 		exp_bar.value = _exp_fraction(model)
+	if level_chip != null:
+		(level_chip.get_child(0) as Label).text = _level_text(model)
 	var player: Dictionary = model.get("player", {})
 	if player_hp_label != null:
-		if player.is_empty():
-			player_hp_label.text = "%s  ·  DEFEATED" % _class_name(model)
-			if player_hp_bar != null: player_hp_bar.value = 0.0
-		else:
-			player_hp_label.text = _hp_text(model, player)
-			if player_hp_bar != null: player_hp_bar.value = float(player.get("hp", 0)) / maxf(1.0, float(player.get("max_hp", 1)))
+		player_hp_label.text = _hp_text(model, player)
+	if player_hp_bar != null:
+		player_hp_bar.value = _hp_fraction(player)
+		Widgets.set_bar_fill(player_hp_bar, hp_color(_hp_fraction(player)))
+	var run_mode: String = String(model.get("run_mode", "CONQUEST"))
+	if wave_label != null:
+		wave_label.text = _wave_text(model)
+	if wave_track != null:
+		wave_track.call("set_progress", int(model.get("wave_total", 30)), int(model.get("wave", 1)), run_mode == "FARM")
 	var boss: Dictionary = model.get("boss", {})
-	if boss_hp_label != null and bool(boss.get("present", false)):
-		boss_hp_label.text = "HOLLOW WARDEN%s" % ("  ·  ENRAGED" if bool(boss.get("enraged", false)) else "")
-		if boss_hp_bar != null: boss_hp_bar.value = float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1)))
+	var boss_present: bool = bool(boss.get("present", false))
+	var enraged: bool = boss_present and bool(boss.get("enraged", false))
+	if boss_box != null:
+		boss_box.visible = boss_present
 	if hostiles_label != null:
-		hostiles_label.text = "%d HOSTILES" % model.get("enemies", []).size()
+		hostiles_label.visible = not boss_present
+		hostiles_label.text = hostiles_text(model)
+	if boss_hp_label != null:
+		boss_hp_label.text = "%s%s" % [Widgets.humanize(BOSS_ID).to_upper(), "  ·  ENRAGED" if enraged else ""]
+	if boss_hp_bar != null and boss_present:
+		boss_hp_bar.value = float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1)))
+		Widgets.set_bar_fill(boss_hp_bar, VoidTokens.ENEMY_ENRAGED if enraged else VoidTokens.DANGER)
+	if state_chip != null:
+		_update_state_chip(state_chip, model)
 	if inventory_toggle_button != null:
-		inventory_toggle_button.text = "%s INVENTORY  ·  %d / 24" % ["CLOSE" if inventory_open else "OPEN", model.get("inventory", []).size()]
+		inventory_toggle_button.text = _inventory_text(model, inventory_open)
 	if menu_inventory_button != null:
-		menu_inventory_button.text = "%s PACK  ·  %d / 24" % ["CLOSE" if menu_inventory_open else "OPEN", model.get("inventory", []).size()]
+		menu_inventory_button.text = "%s PACK  ·  %d / %d" % ["CLOSE" if menu_inventory_open else "OPEN", model.get("inventory", []).size(), INVENTORY_CAPACITY]
+	if pause_button != null:
+		var paused: bool = String(model.get("app_state", "")) == "PAUSED"
+		pause_button.set_meta("paused", paused)
+		pause_button.text = "RESUME" if paused else "PAUSE"
+		pause_button.icon = Widgets.icon("play" if paused else "pause")
+	if not speed_buttons.is_empty():
+		_mark_speed(speed_buttons, int(model.get("time_scale", 1)))
 
 
-static func _cell(parent: HBoxContainer, minimum_width: float) -> VBoxContainer:
-	var cell := VBoxContainer.new()
-	cell.custom_minimum_size.x = minimum_width
-	cell.add_theme_constant_override("separation", 6)
-	parent.add_child(cell)
-	return cell
+static func hp_color(fraction: float) -> Color:
+	if fraction <= 0.25:
+		return VoidTokens.HP_CRITICAL
+	if fraction <= 0.5:
+		return VoidTokens.HP_LOW
+	return VoidTokens.HP_GOOD
+
+
+static func hostiles_text(model: Dictionary) -> String:
+	if String(model.get("run_phase", "")) == "INTERMISSION":
+		return "NEXT WAVE PREPARING"
+	return "%d HOSTILES" % model.get("enemies", []).size()
+
+
+static func _mark_speed(buttons: Dictionary, active: int) -> void:
+	for scale: int in buttons:
+		var button: Button = buttons[scale]
+		button.theme_type_variation = &"SelectedButton" if scale == active else &"HudButton"
+
+
+static func _update_state_chip(chip: PanelContainer, model: Dictionary) -> void:
+	var state: String = String(model.get("app_state", ""))
+	var label: Label = chip.get_child(0)
+	var caption: String = ""
+	var kind: StringName = &"Chip"
+	if state == "FAILED":
+		caption = "DEFEATED"
+		kind = &"ChipDanger"
+	elif state == "PAUSED":
+		caption = "PAUSED"
+		kind = &"ChipGold"
+	elif bool(model.get("presentation_paused", false)):
+		caption = "AUTO-PAUSED"
+		kind = &"ChipGold"
+	elif String(model.get("run_phase", "")) == "INTERMISSION":
+		caption = "INTERMISSION"
+	chip.visible = not caption.is_empty()
+	chip.theme_type_variation = kind
+	label.text = caption
+
+
+static func _wave_text(model: Dictionary) -> String:
+	if String(model.get("run_mode", "CONQUEST")) == "FARM":
+		return "FARM  ·  CYCLE %d" % int(model.get("farm_cycle", 0))
+	return "CONQUEST  ·  WAVE %02d / %02d" % [int(model.get("wave", 1)), maxi(1, int(model.get("wave_total", 30)))]
+
+
+static func _inventory_text(model: Dictionary, open: bool) -> String:
+	return "%s INVENTORY  ·  %d / %d" % ["CLOSE" if open else "OPEN", model.get("inventory", []).size(), INVENTORY_CAPACITY]
+
+
+static func _level_text(model: Dictionary) -> String:
+	return "LV %02d" % int(model.get("level", 1))
 
 
 static func _exp_text(model: Dictionary) -> String:
-	return "LEVEL %02d    EXP %d / %d" % [int(model.get("level", 1)), int(model.get("exp", 0)), int(model.get("exp_to_next", 24))]
+	return "EXP %d / %d" % [int(model.get("exp", 0)), int(model.get("exp_to_next", 24))]
 
 
 static func _exp_fraction(model: Dictionary) -> float:
 	return float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24))))
 
 
-static func _class_name(model: Dictionary) -> String:
-	var class_id: String = String(model.get("class_id", ""))
-	return class_id.to_upper() if not class_id.is_empty() else "VANGUARD"
+static func _hp_fraction(player: Dictionary) -> float:
+	if player.is_empty():
+		return 0.0
+	return float(player.get("hp", 0)) / maxf(1.0, float(player.get("max_hp", 1)))
 
 
-static func _hp_text(model: Dictionary, player: Dictionary) -> String:
-	return "%s   %d / %d HP" % [_class_name(model), int(player.get("hp", 0)), int(player.get("max_hp", 1))]
+static func _hp_text(_model: Dictionary, player: Dictionary) -> String:
+	if player.is_empty():
+		return "DEFEATED"
+	return "%d / %d HP" % [int(player.get("hp", 0)), int(player.get("max_hp", 1))]
