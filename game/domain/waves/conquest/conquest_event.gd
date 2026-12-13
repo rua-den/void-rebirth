@@ -13,6 +13,10 @@ const BOSS_ENRAGED: StringName = &"boss_enraged"
 
 var type: StringName = &""
 var attempt_id: int = 0
+## Ephemeral host-generation authority; distinct from persisted per-character attempt_id.
+var session_generation: int = 0
+## Character that owned the producing session, stamped by the director at event creation.
+var character_id: StringName = &""
 var event_id: int = 0
 var tick: int = 0
 var wave: int = 0

@@ -12,6 +12,9 @@ var save_directory: String = "user://saves/"
 ## Validated catalog projection: template_id -> slot. Set from ItemCatalog before load/save;
 ## missing templates reject inventory candidates and invalid equipment is dropped with a notice.
 var template_slots: Dictionary = {}
+## Optional application-specific check run before a decoded candidate can win over its backup.
+## Signature: (profile: Dictionary) -> ValidationResult.
+var candidate_validator: Callable
 ## Optional deterministic fault hook for F13 storage-boundary tests. Signature: (phase: String) -> bool.
 ## A true return simulates interruption at that durable protocol boundary.
 var fault_hook: Callable
@@ -41,6 +44,13 @@ func load_snapshot() -> SaveLoadResult:
 		opened.close()
 		var decoded := ProfileSaveCodec.decode(text, template_slots)
 		var diagnostics: ValidationResult = decoded["diagnostics"]
+		if diagnostics.is_valid() and candidate_validator.is_valid():
+			var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"])
+			if candidate_issues == null or not candidate_issues.is_valid():
+				if candidate_issues != null:
+					diagnostics.merge(candidate_issues)
+				else:
+					diagnostics.add(ValidationResult.CODE_NULL_VALUE, "application", path, "Candidate validator returned no result.")
 		if diagnostics.is_valid():
 			result.status = SaveLoadResult.STATUS_LOADED if path == primary else SaveLoadResult.STATUS_RECOVERED_BACKUP
 			result.snapshot = SaveSnapshot.create(decoded["data"])

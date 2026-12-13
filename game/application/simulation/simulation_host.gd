@@ -19,6 +19,7 @@ const MAX_PENDING_BOUNDARY_ACTIONS: int = 32
 var _running: bool = false
 var _generation: int = 0
 var _attempt_id: int = 0
+var _character_id: StringName = &""
 var _last_generation: int = -1
 var _tick: int = 0
 var _next_actor_id: int = 1
@@ -35,7 +36,7 @@ var _sources: Array[IntentSource] = []
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
 ## old command can never match a new run. Any running generation is stopped first.
-func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1) -> bool:
+func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"") -> bool:
 	if generation < 0:
 		diagnostics.add(ValidationResult.CODE_NEGATIVE, "simulation_host", "generation", "Generation must be nonnegative.")
 		return false
@@ -53,6 +54,7 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 	stop()
 	_generation = generation
 	_attempt_id = generation if attempt_identity < 0 else attempt_identity
+	_character_id = character_identity
 	_last_generation = generation
 	_tick = 0
 	_next_actor_id = 1
@@ -281,6 +283,7 @@ func step() -> StepResult:
 	result.ran = true
 	result.generation = _generation
 	result.attempt_id = _attempt_id
+	result.character_id = _character_id
 	result.tick = _tick
 	_phase_commands(result)
 	_phase_cooldowns_and_intents(result)
@@ -294,7 +297,7 @@ func step() -> StepResult:
 	var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
 	result.rejections.append_array(attack_result.rejections)
 	for hit: AttackHit in attack_result.hits:
-		result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id))
+		result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id, _character_id))
 		_next_event_id += 1
 	_delivered_hit_keys.clear()  # keys only guard repeats within one tick
 	_phase_deaths(result)
@@ -360,7 +363,7 @@ func _phase_deaths(result: StepResult) -> void:
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
 	for death: DeathEvent in ActorCombatState.resolve_deaths(states, _tick, _next_event_id):
-		result.events.append(SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor, ActorRef.none(), 0, _attempt_id))
+		result.events.append(SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor, ActorRef.none(), 0, _attempt_id, _character_id))
 		_next_event_id = death.event_id + 1
 		_combatants.erase(death.actor.actor_id)
 		_last_sequence.erase(death.actor.actor_id)

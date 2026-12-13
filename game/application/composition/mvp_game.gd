@@ -65,6 +65,7 @@ func _init(
 	session = CombatSession.new(arena_definition)
 	director = ConquestDirector.new(session)
 	profile_store.template_slots = _template_slots()
+	profile_store.candidate_validator = _validate_profile_references
 	session.phase5_pre_spawn.connect(_on_phase5_pre_spawn)
 	session.stepped.connect(_on_stepped)
 	session.host().boundary_action_completed.connect(_on_boundary_action_completed)
@@ -77,6 +78,14 @@ func _init(
 func initialize() -> SaveLoadResult:
 	var result: SaveLoadResult = profile_store.load_snapshot()
 	if result.status == SaveLoadResult.STATUS_FAILED or result.snapshot == null:
+		_profile = ProfileSaveCodec.new_profile()
+		selected_class_id = &"warrior"
+		_select_character_runtime(selected_class_id)
+		save_notice = result.diagnostics.summary()
+		if save_notice.is_empty() and not result.notices.is_empty():
+			save_notice = "; ".join(result.notices)
+		last_message = save_notice
+		_publish_state()
 		return result
 	var candidate: Dictionary = result.snapshot.duplicate_data()
 	var reference_issues: ValidationResult = _validate_profile_references(candidate)
@@ -158,6 +167,8 @@ func attach_clock(parent: Node) -> bool:
 
 
 func select_character(class_id: StringName) -> Dictionary:
+	if not _require_initialized(&"select_character"):
+		return _last_rejection()
 	if app_state != AppState.MENU:
 		return _reject(&"select_character", &"not_menu")
 	if not CLASS_IDS.has(class_id):
@@ -176,6 +187,8 @@ func select_character(class_id: StringName) -> Dictionary:
 
 
 func select_area(area_id: StringName) -> Dictionary:
+	if not _require_initialized(&"select_area"):
+		return _last_rejection()
 	if app_state != AppState.MENU:
 		return _reject(&"select_area", &"not_menu")
 	var result: WorldSelectionService.Result = _world_selection.select(area_id)
@@ -359,8 +372,10 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	_stop_session()
 	_reward_ledger = RewardEntitlementLedger.new()
 	_exp_ledger = ExpLedger.new()
+	_last_conquest_event_attempt = -1
+	_last_conquest_event_id = 0
 	_loot_rng.seed = hash("%d|%d|loot" % [run_seed, attempt_id])
-	var initial: bool = session.start(attempt_id, run_seed, diagnostics)
+	var initial: bool = session.start(attempt_id, run_seed, diagnostics, _character_id(selected_class_id))
 	if not initial:
 		return false
 	session.clock().set_manual_pause(false)
@@ -390,7 +405,7 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 
 
 func _on_phase5_pre_spawn(result: StepResult) -> void:
-	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or _run_character_id != _character_id(selected_class_id):
+	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
 		return
 	if director.run.phase != ConquestRun.Phase.WAVE:
 		return
@@ -425,7 +440,7 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 
 
 func _on_stepped(result: StepResult) -> void:
-	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or _run_character_id != _character_id(selected_class_id):
+	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
 		return
 	var checkpoint_processed: bool = _pending_checkpoint
 	if director.is_failed():
@@ -452,7 +467,7 @@ func _on_stepped(result: StepResult) -> void:
 func _on_conquest_event(event: ConquestEvent) -> void:
 	if event == null:
 		return
-	if event.attempt_id != session.attempt_id() or event.attempt_id != director.run.attempt_id or _run_character_id != _character_id(selected_class_id):
+	if event.session_generation != session.generation() or event.character_id != _run_character_id or event.character_id != _character_id(selected_class_id) or event.attempt_id != session.attempt_id() or event.attempt_id != director.run.attempt_id or _run_character_id != _character_id(selected_class_id):
 		return
 	if event.wave != director.run.wave or event.cycle != director.run.cycle:
 		return
@@ -475,7 +490,7 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 	if event.event_id <= _last_conquest_event_id:
 		return
 	_last_conquest_event_id = event.event_id
-	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "session_generation": session.generation(), "character_id": String(_run_character_id), "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
+	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "session_generation": event.session_generation, "character_id": String(event.character_id), "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
 	if event.type == ConquestEvent.WAVE_COMPLETED:
 		var row: Dictionary = _character_record(selected_class_id)
 		if not director.run.farm:
@@ -708,13 +723,16 @@ func _on_boundary_action_completed(action_id: int, result: Variant) -> void:
 func _validate_profile_references(profile: Dictionary) -> ValidationResult:
 	var result := ValidationResult.new()
 	var characters: Dictionary = profile.get("characters", {})
+	var last_character: String = String(profile.get("last_character_id", ""))
+	if not last_character.is_empty() and not characters.has(last_character):
+		result.add(ValidationResult.CODE_UNKNOWN_CLASS, "profile", "last_character_id", "Selected character must exist in the profile.")
 	for id_variant: Variant in characters:
 		var id: String = String(id_variant)
 		var row: Variant = characters[id_variant]
 		if not row is Dictionary:
 			continue
 		var class_id: String = String(row.get("class_id", ""))
-		if id != String(_character_id(StringName(class_id))):
+		if not CLASS_IDS.has(StringName(class_id)) or id != String(_character_id(StringName(class_id))):
 			result.add(ValidationResult.CODE_UNKNOWN_CLASS, id, "class_id", "Character key must match its independent class identity.")
 		for index: int in row.get("inventory", []).size():
 			var item: Dictionary = row.inventory[index]
@@ -732,6 +750,10 @@ func _reserve_attempt(class_id: StringName) -> Dictionary:
 		row["attempt_counter"] = attempt_id
 		_pending_attempt_reservations[character_id] = attempt_id
 	var saved: SaveResult = _checkpoint("attempt_reservation")
+	if not saved.succeeded():
+		return {"ok": false, "attempt_id": attempt_id}
+	# Both recoverable copies retain the reserved high-water mark before combat starts.
+	saved = _checkpoint("attempt_reservation_backup")
 	if not saved.succeeded():
 		return {"ok": false, "attempt_id": attempt_id}
 	_pending_attempt_reservations.erase(character_id)

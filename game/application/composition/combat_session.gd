@@ -38,10 +38,10 @@ func _init(arena: ArenaDefinition = null) -> void:
 
 ## Starts a new generation (a strictly increasing host generation per start). Returns false and
 ## fills `diagnostics` on failure. Anything from a previous start is stopped/cancelled first.
-func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult) -> bool:
+func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult, character_id: StringName = &"") -> bool:
 	_last_start_cancelled = stop()
 	_generation_counter += 1
-	if not _host.start(_generation_counter, diagnostics, attempt_id):
+	if not _host.start(_generation_counter, diagnostics, attempt_id, character_id):
 		return false
 	_attempt_id = attempt_id
 	_spawner.begin(_generation_counter, attempt_id, run_seed)

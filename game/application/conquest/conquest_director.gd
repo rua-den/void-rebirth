@@ -14,6 +14,7 @@ var player: ActorRef = ActorRef.none()
 var run_seed: int = 0
 var last_enrage_message: bool = false
 var _generation: int = -1
+var _character_id: StringName = &""
 var _boss_id: StringName = &""
 var _boss_ref: ActorRef = ActorRef.none()
 var _scale_wave_by_spawn: Dictionary = {}  # spawn_id -> int wave
@@ -136,6 +137,8 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	player = p_player.duplicate_ref()
 	run_seed = p_run_seed
 	_generation = session.generation()
+	var player_snapshot: CombatantSnapshot = session.snapshot().find(player)
+	_character_id = &"" if player_snapshot == null else player_snapshot.actor.character_id
 	_boss_id = &""
 	_boss_ref = ActorRef.none()
 	_scale_wave_by_spawn.clear()
@@ -172,6 +175,8 @@ func _handle(events: Array[ConquestEvent]) -> void:
 	for event: ConquestEvent in events:
 		if event.attempt_id != run.attempt_id or event.wave != run.wave or event.cycle != run.cycle:
 			continue
+		event.session_generation = session.generation()
+		event.character_id = _character_id
 		if _delivered.has(event.identity):
 			continue
 		_delivered[event.identity] = true
