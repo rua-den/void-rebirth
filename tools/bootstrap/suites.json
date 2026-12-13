@@ -61,6 +61,12 @@
         "tests/unit/F12/test_thresholds_and_awards.gd",
         "tests/integration/F12/test_level_payoff.gd"
       ]
+    },
+    {
+      "id": "DEMO1",
+      "scripts": [
+        "tests/scenarios/DEMO1/test_first_combat_run.gd"
+      ]
     }
   ]
 }
