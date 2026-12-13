@@ -36,3 +36,9 @@ godot --path . res://game/presentation/characters/production_lab/motion_v07/orig
 Or open `original_lab.tscn` and press F6. Select clip/drill, auto gear or unarmed/sword/staff for locomotion, normal or 0.25–4×, pause, mirror, joint overlay, gait belt, frame step, scrub and replay. Both scales use the same pose. V0.5 remains available as its independent baseline. Use `node tools/art/original_motion/verify.mjs` to reproduce the offline geometry oracle; Node CLI execution on developer machine has not been verified (pure JS oracle executed in author tool).
 
 Read [candidate report](../../../../../docs/visual/reviews/original-motion-v07/CANDIDATE.md) before reviewing. Check actual motion at game scale, not just sample counts. Owner must approve the motion before any production integration.
+
+## V0.7.1 three-clip polish
+
+Only `run`, `slash_1`, and `cast` control tracks changed. Run retains its exact foot paths and 0.64 s period; the optional `weight_shift` profile is [pelvis height offset, horizontal shift amplitude, torso counter-lean amplitude]. Its correction is zero at phase zero. Slash I and Cast retain their original durations and ready endpoints. All other clip definitions and the renderer/rig are unchanged; the Warrior drill naturally consumes the polished Run. `polish_baseline.json` contains the three exact original control tracks from ddcc7f1 for comparison, not a new motion set.
+
+Open `polish_lab.tscn` (F6) to compare both versions side by side, same rig, close-up and 0.32x, shared clock. Select Run, Slash I or Cast, use Replay, 1x/0.25x and pause/scrub/step. The loop counter supports 10 uninterrupted Run cycles; one-shots hold their final pose. Run gear may be selected identically on both sides. Run original smoke and new `polish_smoke.gd`. See [polish report](../../../../../docs/visual/reviews/original-motion-v071/CANDIDATE.md).

@@ -18,8 +18,8 @@ func _fail(reason: String) -> bool:
     _drills.clear()
     return false
 
-func load_library() -> bool:
-    var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+func load_library(source_path: String = DATA) -> bool:
+    var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(source_path))
     if not raw is Dictionary or int(raw.get("schema_version",0)) != 1 or raw.get("controls") != KEYS:
         return _fail("Invalid original motion schema")
     var clips: Variant = raw.get("clips")
@@ -32,6 +32,13 @@ func load_library() -> bool:
             return _fail("Invalid duration or loop: "+id)
         if not (String(c.get("gear","")) in ["none","sword","staff"]):
             return _fail("Invalid gear: "+id)
+        if c.has("weight_shift"):
+            var weight: Variant = c["weight_shift"]
+            if id!="run" or not c.has("gait") or not weight is Array or weight.size()!=3:
+                return _fail("Invalid run weight profile")
+            for n: Variant in weight:
+                if not _num(n) or absf(float(n))>12.0:
+                    return _fail("Invalid run weight coefficient")
         if c.has("gait"):
             var g: Variant = c["gait"]
             if not g is Array or g.size()!=9:
@@ -151,10 +158,19 @@ static func _gait(c: Dictionary,t: float) -> Dictionary:
     var r := _foot(t,period,g)
     var l := _foot(t+period*0.5,period,g)
     var wave := cos(phase-0.25)
-    return {"h":float(g[4])+float(g[5])*cos(2.0*phase+1.0),"lean":float(g[6])+2.5*cos(2.0*phase),"head":4.0+1.5*sin(2.0*phase),
+    var pose := {"h":float(g[4])+float(g[5])*cos(2.0*phase+1.0),"lean":float(g[6])+2.5*cos(2.0*phase),"head":4.0+1.5*sin(2.0*phase),
         "rx":r.x,"rl":r.y,"rf":r.z,"lx":l.x,"ll":l.y,"lf":l.z,
         "ru":-2.0-float(g[7])*wave,"rlow":79.0-float(g[8])*wave,"lu":-2.0+float(g[7])*wave,"llow":79.0+float(g[8])*wave,
         "sword":22.0,"x":0.0,"rise":0.0}
+    # Run-only authored correction: preserve foot paths and exact phase-zero
+    # pose; use a C1 periodic pelvis shift and counter-lean rather than bobbing
+    # the head. Walk/Sprint and the archived reference have no correction.
+    if c.has("weight_shift"):
+        var weight: Array = c["weight_shift"]
+        pose["h"] = float(pose["h"])+float(weight[0])*(1.0-cos(2.0*phase))
+        pose["x"] = float(weight[1])*sin(2.0*phase)
+        pose["lean"] = float(pose["lean"])+float(weight[2])*sin(2.0*phase)
+    return pose
 
 static func _slope(a: float,b: float,dt1: float,dt2: float) -> float:
     # Weighted harmonic slope. Flat/reversing segments do not overshoot.
