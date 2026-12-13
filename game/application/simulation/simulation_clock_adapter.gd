@@ -2,8 +2,8 @@ class_name SimulationClockAdapter
 extends Node
 ## Godot clock adapter: the sole normal step source for the SimulationHost (F03-AC03). It only
 ## converts frame deltas into fixed steps (FixedStepAccumulator, D16) and applies the pause
-## policy: manual pause stays until cleared; focus loss or minimize auto-pauses and focus regain
-## resumes without catch-up. Paused frames run no steps and clear the accumulator. Emits
+## policy: manual pause stays until cleared; ordinary focus loss checkpoints but keeps simulation
+## running. OS minimize auto-pauses and restores without catch-up. Paused frames run no steps and clear the accumulator. Emits
 ## checkpoint_requested on focus loss and on a close request (D16; persistence is F13).
 
 signal checkpoint_requested(reason: StringName)
@@ -18,6 +18,7 @@ var _manual_pause: bool = false
 var _auto_pause: bool = false
 var _focus_flag_is_clear: bool = true
 var _was_minimized: bool = false
+var _focus_checkpointed: bool = false
 
 
 func bind_host(host: SimulationHost) -> void:
@@ -43,18 +44,42 @@ func time_scale() -> int:
 	return _accumulator.time_scale()
 
 
-## Window focus lost or minimized.
+## Ordinary window focus loss: checkpoint once for the loss, but keep simulation running.
 func notify_focus_lost() -> void:
-	if not _auto_pause:
+	_focus_flag_is_clear = false
+	if not _focus_checkpointed:
 		checkpoint_requested.emit(REASON_FOCUS_LOST)
+		_focus_checkpointed = true
+
+
+## Focus regained: a minimized window remains auto-paused until it is restored.
+func notify_focus_regained() -> void:
+	_focus_flag_is_clear = true
+	_focus_checkpointed = false
+	if _was_minimized:
+		return
+	var was_auto_paused := _auto_pause
+	_auto_pause = false
+	if was_auto_paused:
+		_accumulator.clear()
+
+
+## OS minimize: checkpoint the current focus-loss cycle and auto-pause.
+func notify_minimized() -> void:
+	_was_minimized = true
+	if not _focus_checkpointed:
+		checkpoint_requested.emit(REASON_FOCUS_LOST)
+		_focus_checkpointed = true
 	_auto_pause = true
 	_accumulator.clear()
 
 
-## Focus regained: auto-pause ends; a manual pause stays.
-func notify_focus_regained() -> void:
-	_auto_pause = false
-	_accumulator.clear()
+## OS restore: clear minimize pause only when the window is focused.
+func notify_window_restored() -> void:
+	_was_minimized = false
+	if _focus_flag_is_clear:
+		_auto_pause = false
+		_accumulator.clear()
 
 
 ## One rendered frame. Returns the number of host steps run (0 while paused or not running).
@@ -79,12 +104,9 @@ func _process(delta: float) -> void:
 	var minimized: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
 	if minimized and not _was_minimized:
 		_was_minimized = true
-		if not _auto_pause:
-			notify_focus_lost()
+		notify_minimized()
 	elif not minimized and _was_minimized:
-		_was_minimized = false
-		if _focus_flag_is_clear:
-			notify_focus_regained()
+		notify_window_restored()
 	advance_frame(delta)
 	if frame_advanced.has_connections():
 		var interpolation := 1.0 if is_paused() else _accumulator.accumulated() / CombatConstants.DT
@@ -94,10 +116,8 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-			_focus_flag_is_clear = false
 			notify_focus_lost()
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
-			_focus_flag_is_clear = true
 			if not _was_minimized:
 				notify_focus_regained()
 		NOTIFICATION_WM_CLOSE_REQUEST:

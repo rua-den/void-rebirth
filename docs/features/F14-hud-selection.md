@@ -33,7 +33,7 @@ Freeze shared read models first. Assign screens/files narrowly for T02/T04/T05 a
 | F14-AC02 | Repeated click or stale screen after death/mode/profile change | Commands cannot duplicate reward/unlock or apply to an obsolete actor/profile. Approved D02/D05/D07 lifecycle supplies the expected state. |
 | F14-AC03 | Full inventory, rejected equip, storage failure | Show the actual domain/storage result. Do not display saved/received/equipped success for a rejected operation; follow D06/D07/D14 for available recovery actions. |
 | F14-AC04 | Rendered play at target 1080p and declared supported inputs | HP, death/retry, farm state, inventory capacity, and placeholder status remain readable. Both classes use the same articulated rig with distinct gear, clear locomotion and Attack/Cast poses, and about 90–105 visible pixels of body height in the neutral pose using the default arena view. Record manual observations, actual captures, and the observed character size. |
-| F14-AC05 | Pause/focus/minimize/suspend and resume | HUD and command availability match D16; no assumed background-time policy. BLOCKED until D16 defines the expected behavior. |
+| F14-AC05 | Pause/focus/minimize/suspend and resume | HUD and command availability match D16: Alt-Tab keeps the idle simulation running and checkpoints once per focus loss; OS minimize auto-pauses and restores without catch-up once focused; manual Pause remains explicit. |
 
 The approved input/window-size support matrix must be recorded before claiming F14 complete. Policy-dependent checks remain BLOCKED until their decisions are resolved.
 

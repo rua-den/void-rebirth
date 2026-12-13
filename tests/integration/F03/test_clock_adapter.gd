@@ -59,16 +59,30 @@ func test_manual_pause_runs_nothing_and_clears_accumulator() -> void:
 	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1, "resume has no catch-up and no stale remainder")
 
 
-func test_focus_loss_auto_pauses_and_focus_regain_resumes() -> void:
+func test_focus_loss_checkpoints_once_and_simulation_continues() -> void:
 	watch_signals(_adapter)
-	_adapter.notify_focus_lost()
+	_adapter.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	assert_signal_emitted_with_parameters(_adapter, "checkpoint_requested", [SimulationClockAdapter.REASON_FOCUS_LOST])
-	assert_eq(_adapter.advance_frame(1.0), 0)
-	_adapter.notify_focus_lost()
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1)
+	_adapter.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	assert_signal_emit_count(_adapter, "checkpoint_requested", 1, "repeated loss does not re-request")
-	_adapter.notify_focus_regained()
+	_adapter.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_false(_adapter.is_paused())
 	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1)
+
+
+func test_minimize_pauses_and_restore_while_unfocused_stays_paused_until_focus_returns() -> void:
+	watch_signals(_adapter)
+	_adapter.notify_minimized()
+	assert_true(_adapter.is_paused())
+	assert_signal_emitted_with_parameters(_adapter, "checkpoint_requested", [SimulationClockAdapter.REASON_FOCUS_LOST])
+	_adapter.notify_focus_lost()
+	assert_true(_adapter.is_paused(), "restore while unfocused does not resume")
+	_adapter.notify_window_restored()
+	assert_true(_adapter.is_paused(), "restore remains paused while focus is absent")
+	_adapter.notify_focus_regained()
+	assert_false(_adapter.is_paused())
+	assert_eq(_adapter.advance_frame(1.0 / 60.0), 1, "resume has no catch-up")
 
 
 func test_manual_pause_survives_focus_regain() -> void:

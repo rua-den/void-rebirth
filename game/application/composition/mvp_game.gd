@@ -778,6 +778,7 @@ func _template_slots() -> Dictionary:
 
 
 func _on_clock_checkpoint(reason: StringName) -> void:
+	print("[PLAYTEST][CHECKPOINT] reason=%s tick=%d" % [String(reason), session.host().tick()])
 	var result: SaveResult = request_quit_checkpoint() if reason == &"quit_requested" else _checkpoint(String(reason))
 	if not result.succeeded():
 		last_message = save_notice
