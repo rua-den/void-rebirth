@@ -42,7 +42,7 @@ Related: [decision register](../DECISIONS.md), [F01 core plan](../contracts/F01-
 
 ### D11-c Event identity
 
-- **Decision**: Domain events are immutable records: `{attempt_id:int, event_id:int, tick:int, type:StringName, actor_ref, other_actor_ref?, amount?, key?}`. `event_id` starts at 1 per attempt and increments in emission order (so phase/ID order above defines it). Actor refs use F01's generation+ID pair; the **generation is the `attempt_id`**. Presentation, HUD and logs only consume events/snapshots and never mutate simulation state.
+- **Decision**: Domain events are immutable records. `event_id` starts at 1 per attempt and increments in emission order. Combat actor references use F01's generation and actor ID pair within the producing session. The generation identifies a live simulation scope. The persisted `attempt_id` identifies an attempt for one character and can differ from the generation after reload or class selection. The application checks the producing session, generation, character and attempt before accepting an event that can change progression. Presentation, HUD and logs only consume events and snapshots.
 - **Spawn identity**: every enemy has a deterministic `spawn_id: StringName`: `"w{wave}c{cycle}s{index}"` where `index` is the 0-based position in that wave's final (post-shuffle) schedule; boss is `"w30c0boss"`, boss adds `"w30c0add{i}"`. Conquest uses `cycle = 0`; farm uses `cycle = 1,2,3...`.
 - **Reward entitlement key**: `(character_id, attempt_id, spawn_id)`. A key may be granted at most once; a second `actor_died` for the same key is ignored (duplicate). A new attempt (retry, new run start) has a new `attempt_id`, hence legitimately new keys.
 - **`attempt_id`**: per-character monotonic int, incremented at every run start, every retry, and every farm-cycle restart after death; **not** incremented between waves/cycles of one uninterrupted run. Persisted counter (D07) so it never repeats.
@@ -51,6 +51,7 @@ Related: [decision register](../DECISIONS.md), [F01 core plan](../contracts/F01-
 - **Rationale**: Satisfies the D02/D06 requirement to distinguish a duplicate event from a legitimate new attempt with minimal state.
 - **Consumers**: F04, F07, F09, F10, F12, F13.
 - **Owner-review note**: Unspent ledger is in-memory per attempt, not persisted (attempts never span a save/load).
+- **2026-12-13 integration clarification (DELEGATED)**: Session generation and persistent attempt identity are distinct in the executable contract. Warrior attempt 1 and Mage attempt 1 have separate reward keys, and switching characters retires the previous character's live event source. This preserves F01/F04 stale-reference checks and the existing per-character save format.
 
 ### D11-d Seed streams
 

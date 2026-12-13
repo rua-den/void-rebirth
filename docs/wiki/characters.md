@@ -4,6 +4,8 @@
 
 Warrior and Mage fight automatically. Each class belongs to a separate character with its own progress and items. The numbers below describe the current design fixture at level 1 before equipment.
 
+The visual direction uses thick Stickerman limbs, bent-knee combat poses, and a few angular gear shapes. The silhouette and weapon identify the class at arena scale. Gold marks melee gear, and blue marks casting gear.
+
 | Level 1 fixture | Warrior | Mage |
 |---|---:|---:|
 | Max HP | 220 | 180 |
