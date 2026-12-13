@@ -105,6 +105,32 @@ func test_failed_primary_quarantine_keeps_valid_backup_across_load_and_save() ->
 	assert_eq(_read_candidate_level(DIR + "profile.json.bak"), 5)
 	assert_eq(store.load_snapshot().snapshot.data["characters"]["mage_1"]["level"], 7)
 
+func test_future_primary_recovered_from_backup_is_archived_as_unsupported_on_next_save() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(6)).succeeded())
+	_write_text(DIR + "profile.json", "{\"save_version\":99,\"last_character_id\":\"\",\"characters\":{}}")
+	store.fault_hook = func(phase: String) -> bool: return phase == "before_candidate_quarantine"
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_true(FileAccess.file_exists(DIR + "profile.json"), "injected quarantine failure leaves future primary for retry")
+	assert_false(FileAccess.file_exists(DIR + "profile.unsupported.json"))
+	store.fault_hook = Callable()
+	assert_true(store.save_snapshot(_snapshot(7)).succeeded())
+	assert_true(FileAccess.file_exists(DIR + "profile.unsupported.json"), "future primary is archived as unsupported, not corrupt")
+	assert_false(FileAccess.file_exists(DIR + "profile.corrupt.json"))
+	assert_eq(_read_candidate_level(DIR + "profile.json.bak"), 5, "usable backup stays intact")
+	assert_eq(store.load_snapshot().snapshot.data["characters"]["mage_1"]["level"], 7)
+
+func test_corrupt_archive_is_bounded_to_one_file() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	_write_text(DIR + "profile.json", "{first-corruption")
+	assert_eq(store.load_snapshot().status, SaveLoadResult.STATUS_FAILED)
+	_write_text(DIR + "profile.json", "{second-corruption")
+	assert_eq(store.load_snapshot().status, SaveLoadResult.STATUS_FAILED)
+	assert_eq(FileAccess.open(DIR + "profile.corrupt.json", FileAccess.READ).get_as_text(), "{second-corruption")
+	assert_false(FileAccess.file_exists(DIR + "profile.corrupt.1.json"), "corrupt-save quarantine remains bounded")
+
 func test_interruption_before_rotation_keeps_old_primary_and_after_rotation_recovers_backup() -> void:
 	var store := ProfileSaveStore.create(DIR)
 	assert_true(store.save_snapshot(_snapshot(5)).succeeded())

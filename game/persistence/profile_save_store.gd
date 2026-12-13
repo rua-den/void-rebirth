@@ -59,12 +59,13 @@ func load_snapshot() -> SaveLoadResult:
 				result.notices.append("Primary save was unavailable; recovered the backup.")
 			result.notices.append_array(decoded.get("notices", []))
 			return result
-		var version_parser := JSON.new()
-		var version_error := version_parser.parse(text)
-		var version: Variant = version_parser.data if version_error == OK else null
-		var future := version is Dictionary and ProfileSaveCodec._is_integer(version.get("save_version", 0)) and int(version["save_version"]) > ProfileSaveCodec.SAVE_VERSION
-		var quarantine_path := _next_unsupported_path() if future else _next_corrupt_path()
-		var quarantine_error: int = ERR_CANT_CREATE if _interrupt("before_candidate_quarantine") else DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(quarantine_path))
+		var future: bool = _is_future_version_text(text)
+		var quarantine_path: String = _quarantine_path(future)
+		var quarantine_error: int = ERR_CANT_CREATE if _interrupt("before_candidate_quarantine") else OK
+		if quarantine_error == OK and not future and FileAccess.file_exists(quarantine_path):
+			quarantine_error = DirAccess.remove_absolute(ProjectSettings.globalize_path(quarantine_path))
+		if quarantine_error == OK:
+			quarantine_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(quarantine_path))
 		if quarantine_error != OK:
 			result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", path, "Invalid candidate could not be quarantined: %s" % error_string(quarantine_error))
 			result.notices.append("Invalid save candidate could not be quarantined: %s" % path)
@@ -117,7 +118,9 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 	var abs_primary := ProjectSettings.globalize_path(primary)
 	var abs_backup := ProjectSettings.globalize_path(backup)
 	var abs_temp := ProjectSettings.globalize_path(temp)
-	if FileAccess.file_exists(primary) and _candidate_is_usable(primary):
+	var primary_exists: bool = FileAccess.file_exists(primary)
+	var primary_inspection: Dictionary = _inspect_candidate(primary) if primary_exists else {"usable": false, "future": false}
+	if primary_exists and bool(primary_inspection.usable):
 		if FileAccess.file_exists(backup):
 			DirAccess.remove_absolute(abs_backup)
 		if DirAccess.rename_absolute(abs_primary, abs_backup) != OK:
@@ -126,12 +129,15 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 			return result
 		if _interrupt("after_primary_to_backup"):
 			return _io_failure(result, backup, "Injected interruption after backup rotation.")
-	elif FileAccess.file_exists(primary):
+	elif primary_exists:
 		# Never rotate an invalid or unreadable primary over a usable backup. Retire it only
 		# after the replacement temp has passed validation, then leave the backup untouched.
-		var quarantine_path := _next_corrupt_path()
+		var quarantine_path: String = _quarantine_path(bool(primary_inspection.future))
 		if _interrupt("before_primary_quarantine"):
 			return _io_failure(result, primary, "Injected failure before invalid primary quarantine; existing backup retained.")
+		if not bool(primary_inspection.future) and FileAccess.file_exists(quarantine_path):
+			if DirAccess.remove_absolute(ProjectSettings.globalize_path(quarantine_path)) != OK:
+				return _io_failure(result, quarantine_path, "Previous corrupt save could not be removed; existing backup retained.")
 		if DirAccess.rename_absolute(abs_primary, ProjectSettings.globalize_path(quarantine_path)) != OK:
 			return _io_failure(result, primary, "Invalid primary could not be quarantined; existing backup retained.")
 		if _interrupt("after_primary_quarantine"):
@@ -163,30 +169,35 @@ func _next_unsupported_path() -> String:
 	return save_directory + "%s.%d.json" % [stem, suffix]
 
 
-func _next_corrupt_path() -> String:
-	var base := save_directory + CORRUPT_NAME
-	if not FileAccess.file_exists(base):
-		return base
-	var stem := CORRUPT_NAME.trim_suffix(".json")
-	var suffix := 1
-	while FileAccess.file_exists(save_directory + "%s.%d.json" % [stem, suffix]):
-		suffix += 1
-	return save_directory + "%s.%d.json" % [stem, suffix]
+func _quarantine_path(future: bool) -> String:
+	return _next_unsupported_path() if future else save_directory + CORRUPT_NAME
 
 
-func _candidate_is_usable(path: String) -> bool:
+func _is_future_version_text(text: String) -> bool:
+	var parser := JSON.new()
+	if parser.parse(text) != OK or not parser.data is Dictionary:
+		return false
+	var version: Variant = parser.data.get("save_version", null)
+	return ProfileSaveCodec._is_safe_integer(version) and int(version) > ProfileSaveCodec.SAVE_VERSION
+
+
+func _inspect_candidate(path: String) -> Dictionary:
 	var opened := FileAccess.open(path, FileAccess.READ)
 	if opened == null:
-		return false
-	var decoded := ProfileSaveCodec.decode(opened.get_as_text(), template_slots)
+		return {"usable": false, "future": false}
+	var text: String = opened.get_as_text()
 	opened.close()
+	var future: bool = _is_future_version_text(text)
+	if future:
+		return {"usable": false, "future": true}
+	var decoded := ProfileSaveCodec.decode(text, template_slots)
 	var diagnostics: ValidationResult = decoded["diagnostics"]
 	if not diagnostics.is_valid():
-		return false
+		return {"usable": false, "future": false}
 	if candidate_validator.is_valid():
 		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"])
-		return candidate_issues != null and candidate_issues.is_valid()
-	return true
+		return {"usable": candidate_issues != null and candidate_issues.is_valid(), "future": false}
+	return {"usable": true, "future": false}
 
 
 func _io_failure(result: SaveResult, path: String, message: String) -> SaveResult:
