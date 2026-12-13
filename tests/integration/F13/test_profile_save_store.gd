@@ -31,8 +31,16 @@ func _write_text(path: String, text: String) -> void:
 	file.store_string(text)
 	file.close()
 
+func _read_text(path: String) -> String:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	var text: String = file.get_as_text()
+	file.close()
+	return text
+
 func _read_candidate_level(path: String) -> int:
-	var decoded: Dictionary = ProfileSaveCodec.decode(FileAccess.open(path, FileAccess.READ).get_as_text())
+	var decoded: Dictionary = ProfileSaveCodec.decode(_read_text(path))
 	return int(decoded["data"]["characters"]["mage_1"]["level"])
 
 func test_missing_save_returns_default_new_profile_and_first_checkpoint_writes() -> void:
@@ -121,6 +129,74 @@ func test_future_primary_recovered_from_backup_is_archived_as_unsupported_on_nex
 	assert_false(FileAccess.file_exists(DIR + "profile.corrupt.json"))
 	assert_eq(_read_candidate_level(DIR + "profile.json.bak"), 5, "usable backup stays intact")
 	assert_eq(store.load_snapshot().snapshot.data["characters"]["mage_1"]["level"], 7)
+
+func test_supported_primary_archives_future_backup_before_rotation() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(6)).succeeded())
+	var primary_bytes: String = _read_text(DIR + "profile.json")
+	var future_backup := "{\"save_version\":99,\"preserve_me\":\"future-backup-bytes\"}"
+	_write_text(DIR + "profile.json.bak", future_backup)
+	store.fault_hook = func(phase: String) -> bool: return phase == "before_backup_quarantine"
+	assert_eq(store.save_snapshot(_snapshot(7)).status, SaveResult.STATUS_IO_ERROR)
+	assert_eq(_read_text(DIR + "profile.json"), primary_bytes)
+	assert_eq(_read_text(DIR + "profile.json.bak"), future_backup, "future backup remains in place if archival fails")
+	store.fault_hook = Callable()
+	assert_true(store.save_snapshot(_snapshot(7)).succeeded())
+	assert_eq(_read_text(DIR + "profile.unsupported.json"), future_backup)
+	assert_eq(_read_candidate_level(DIR + "profile.json.bak"), 6, "supported primary becomes the recoverable backup")
+	assert_eq(_read_candidate_level(DIR + "profile.json"), 7)
+
+func test_oversized_future_primary_is_archived_verbatim_and_backup_falls_back() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(6)).succeeded())
+	var future_primary := "{\"save_version\":999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999,\"preserve_me\":\"raw-future-bytes\"}"
+	_write_text(DIR + "profile.json", future_primary)
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["level"], 5)
+	assert_true(loaded.diagnostics.has_code(ValidationResult.CODE_OUT_OF_RANGE))
+	assert_eq(_read_text(DIR + "profile.unsupported.json"), future_primary, "oversized integer version bytes are preserved exactly")
+
+func test_unclassified_existing_primary_or_backup_blocks_save_without_replacing_bytes() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	assert_true(store.save_snapshot(_snapshot(5)).succeeded())
+	assert_true(store.save_snapshot(_snapshot(6)).succeeded())
+	var primary_bytes: String = _read_text(DIR + "profile.json")
+	var backup_bytes: String = _read_text(DIR + "profile.json.bak")
+	var unclassified_backup := "{\"save_version\":\"99\",\"preserve_me\":\"unknown-backup\"}"
+	_write_text(DIR + "profile.json.bak", unclassified_backup)
+	var failed: SaveResult = store.save_snapshot(_snapshot(7))
+	assert_eq(failed.status, SaveResult.STATUS_IO_ERROR)
+	assert_true(failed.diagnostics.summary().contains("unclassified"))
+	assert_eq(_read_text(DIR + "profile.json"), primary_bytes)
+	assert_eq(_read_text(DIR + "profile.json.bak"), unclassified_backup)
+
+	_write_text(DIR + "profile.json.bak", backup_bytes)
+	var unclassified_primary := "{\"save_version\":\"1\",\"preserve_me\":\"unknown-primary\"}"
+	_write_text(DIR + "profile.json", unclassified_primary)
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_eq(_read_text(DIR + "profile.json"), unclassified_primary, "unknown primary bytes are not quarantined over the backup")
+	failed = store.save_snapshot(_snapshot(8))
+	assert_eq(failed.status, SaveResult.STATUS_IO_ERROR)
+	assert_eq(_read_text(DIR + "profile.json"), unclassified_primary)
+	assert_eq(_read_text(DIR + "profile.json.bak"), backup_bytes)
+
+	_write_text(DIR + "profile.json", primary_bytes)
+	store.fault_hook = func(phase: String) -> bool: return phase == "before_candidate_read_primary"
+	failed = store.save_snapshot(_snapshot(8))
+	assert_eq(failed.status, SaveResult.STATUS_IO_ERROR)
+	assert_true(failed.diagnostics.summary().contains("unreadable"))
+	assert_eq(_read_text(DIR + "profile.json"), primary_bytes)
+	assert_eq(_read_text(DIR + "profile.json.bak"), backup_bytes)
+	store.fault_hook = func(phase: String) -> bool: return phase == "before_candidate_read_backup"
+	failed = store.save_snapshot(_snapshot(8))
+	assert_eq(failed.status, SaveResult.STATUS_IO_ERROR)
+	assert_true(failed.diagnostics.summary().contains("unreadable"))
+	assert_eq(_read_text(DIR + "profile.json"), primary_bytes)
+	assert_eq(_read_text(DIR + "profile.json.bak"), backup_bytes)
 
 func test_corrupt_archive_is_bounded_to_one_file() -> void:
 	var store := ProfileSaveStore.create(DIR)
