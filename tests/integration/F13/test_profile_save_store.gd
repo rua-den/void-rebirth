@@ -35,6 +35,20 @@ func test_missing_save_returns_default_new_profile_and_first_checkpoint_writes()
 	assert_true(store.save_snapshot(loaded.snapshot).succeeded())
 	assert_eq(store.load_snapshot().status, SaveLoadResult.STATUS_LOADED)
 
+func test_nonempty_inventory_and_equipment_save_roundtrip_uses_template_slots() -> void:
+	var store := ProfileSaveStore.create(DIR)
+	store.template_slots = {"oak_blade": "weapon", "hide_vest": "armor"}
+	var snapshot := _snapshot(5)
+	var record: Dictionary = snapshot.data["characters"]["mage_1"]
+	record["inventory"] = [{"item_instance_id": "mage_1#1", "template_id": "oak_blade"}]
+	record["equipment"] = {"armor": {"item_instance_id": "mage_1#2", "template_id": "hide_vest"}}
+	record["item_counter"] = 2
+	assert_true(store.save_snapshot(snapshot).succeeded())
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["inventory"].size(), 1)
+	assert_eq(loaded.snapshot.data["characters"]["mage_1"]["equipment"]["armor"]["template_id"], "hide_vest")
+
 func test_second_checkpoint_rotates_previous_valid_snapshot_to_backup() -> void:
 	var store := ProfileSaveStore.create(DIR)
 	assert_true(store.save_snapshot(_snapshot(2)).succeeded())

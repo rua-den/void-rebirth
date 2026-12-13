@@ -92,7 +92,7 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		result.status = SaveResult.STATUS_IO_ERROR
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", temp, "Unable to read back temp file.")
 		return result
-	var verify := ProfileSaveCodec.decode(verify_file.get_as_text())
+	var verify := ProfileSaveCodec.decode(verify_file.get_as_text(), template_slots)
 	verify_file.close()
 	if not verify["diagnostics"].is_valid() or verify["data"] != data:
 		result.status = SaveResult.STATUS_IO_ERROR
