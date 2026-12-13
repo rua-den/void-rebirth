@@ -1,0 +1,126 @@
+class_name CombatSession
+extends RefCounted
+## First composition root (F04-T05): wires SimulationHost + SpawnService + EnemyChaseSource +
+## SimulationClockAdapter for one combat attempt at a time. Plain object, no autoloads.
+##
+## Later features plug in here: F05/F06 call register_player() with a Warrior/Mage spawn and
+## their IntentSource; F07 calls enqueue_spawns() / spawner() for wave schedules; F15 extends
+## this session rather than creating another run loop. The session's own `stepped` signal
+## survives restarts (the host's connections are dropped by host.stop(), so the session
+## re-subscribes after every start()).
+##
+## Per step, D11-b phase 5(e) runs after the host step: spawns due for the next tick.
+
+signal stepped(result: StepResult)
+
+var _arena: ArenaDefinition
+var _host := SimulationHost.new()
+var _spawner: SpawnService
+var _clock := SimulationClockAdapter.new()
+var _generation_counter: int = 0
+var _attempt_id: int = 0
+
+
+func _init(arena: ArenaDefinition = null) -> void:
+	_arena = arena if arena != null else ArenaDefinition.fixture()
+	_spawner = SpawnService.new(_arena)
+
+
+## Starts a new generation (a strictly increasing host generation per start). Returns false and
+## fills `diagnostics` on failure. Anything from a previous start is stopped/cancelled first.
+func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult) -> bool:
+	stop()
+	_generation_counter += 1
+	if not _host.start(_generation_counter, diagnostics):
+		return false
+	_attempt_id = attempt_id
+	_spawner.begin(_generation_counter, attempt_id, run_seed)
+	_host.stepped.connect(_on_host_stepped)
+	_host.add_source(EnemyChaseSource.new())
+	_clock.bind_host(_host)
+	_spawner.process(_host)
+	return true
+
+
+## Cancels pending spawns (returned, never silently lost), stops the host and unbinds the clock.
+func stop() -> Array[SpawnResult]:
+	var cancelled: Array[SpawnResult] = _spawner.stop()
+	_host.stop()
+	_clock.bind_host(null)
+	return cancelled
+
+
+## Releases the clock Node when the session owns the tree attachment (call after stop()).
+func dispose() -> void:
+	stop()
+	if is_instance_valid(_clock):
+		if _clock.get_parent() != null:
+			_clock.get_parent().remove_child(_clock)
+		_clock.free()
+
+
+func is_running() -> bool:
+	return _host.is_running()
+
+
+func generation() -> int:
+	return _generation_counter
+
+
+func attempt_id() -> int:
+	return _attempt_id
+
+
+func host() -> SimulationHost:
+	return _host
+
+
+func spawner() -> SpawnService:
+	return _spawner
+
+
+func arena() -> ArenaDefinition:
+	return _arena
+
+
+## Add to the scene tree to run the session from frames (SimulationClockAdapter._process).
+func clock() -> SimulationClockAdapter:
+	return _clock
+
+
+func snapshot() -> SimulationSnapshot:
+	return _host.snapshot()
+
+
+## One explicit step (headless tests/tools). Same path as the clock adapter.
+func step() -> StepResult:
+	return _host.step()
+
+
+## Registers a player-team actor (first registered = actor 1) and optionally its controller
+## (F05/F06). Returns ActorRef.none() with diagnostics on failure. Controllers must be
+## order-independent; they are dropped by stop().
+func register_player(spawn: ActorSpawn, source: IntentSource, diagnostics: ValidationResult) -> ActorRef:
+	var ref: ActorRef = _host.register_actor(spawn, diagnostics)
+	if ref == null:
+		return ActorRef.none()
+	if source != null:
+		_host.add_source(source)
+	return ref
+
+
+## Feeds spawn requests (F07 schedules or a temporary debug list) and places anything due now.
+func enqueue_spawns(requests: Array[SpawnRequest]) -> Array[SpawnResult]:
+	var results: Array[SpawnResult] = _spawner.enqueue_list(requests)
+	_spawner.process(_host)
+	return results
+
+
+## Convenience: a request scoped to the current generation.
+func make_request(spawn_id: StringName, profile_id: StringName, level: int = 1) -> SpawnRequest:
+	return SpawnRequest.create(_generation_counter, spawn_id, profile_id, level)
+
+
+func _on_host_stepped(result: StepResult) -> void:
+	_spawner.process(_host)
+	stepped.emit(result)

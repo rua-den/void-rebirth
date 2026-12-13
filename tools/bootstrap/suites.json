@@ -30,6 +30,14 @@
       ]
     },
     {
+      "id": "F04",
+      "scripts": [
+        "tests/unit/F04/test_arena_and_spawning.gd",
+        "tests/integration/F04/test_combat_session.gd",
+        "tests/scenarios/F04/test_first_combat_scenario.gd"
+      ]
+    },
+    {
       "id": "F05",
       "scripts": [
         "tests/unit/F05/test_warrior_params_and_factory.gd",
