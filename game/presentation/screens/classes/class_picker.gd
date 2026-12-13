@@ -9,11 +9,16 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		var item: Dictionary = _character_entry(model, class_id)
 		var name := "WARRIOR" if class_id == "warrior" else "MAGE"
 		var level: int = int(item.get("level", 1))
-		row.add_child(make_portrait(class_id))
-		var pick := widgets._button("%s   ·   LV %d%s" % [name, level, "  ✓" if String(model.get("class_id", "")) == class_id else ""], func(): select_character.call(StringName(class_id)))
+		row.add_theme_constant_override("separation", 12)
+		row.add_child(make_portrait(class_id, 84.0))
+		var chosen: bool = String(model.get("class_id", "")) == class_id
+		var pick := widgets._button("%s   ·   LV %d%s" % [name, level, "  ✓" if chosen else ""], func(): select_character.call(StringName(class_id)))
 		pick.name = "Select_%s" % class_id
 		pick.disabled = not profile_ready
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if chosen:
+			widgets.mark_selected(pick)
 		row.add_child(pick)
 
 

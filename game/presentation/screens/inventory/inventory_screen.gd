@@ -8,10 +8,10 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var discard: Callable = actions["discard"]
 	var panel := widgets._panel()
 	panel.name = "PackAndEquipment"
-	panel.custom_minimum_size.x = 420
+	panel.custom_minimum_size.x = 460
 	if String(model.get("app_state", "MENU")) != "MENU":
 		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_child(widgets._label("PACK & EQUIPMENT", 15, Widgets._ACCENT))
+	panel.add_child(widgets._label("PACK & EQUIPMENT", 16, Widgets._ACCENT))
 	var stats: Dictionary = model.get("stats", {})
 	panel.add_child(widgets._label("HP %d    ATK %d    DEF %d" % [stats.get("max_hp", 0), stats.get("attack", 0), stats.get("defense", 0)], 12, Widgets._INK))
 	var equipment: Dictionary = model.get("equipment", {})
@@ -19,7 +19,10 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		var equipped: Dictionary = equipment.get(slot, {})
 		var line := HBoxContainer.new()
 		panel.add_child(line)
-		line.add_child(widgets._label("%s  %s" % [slot.to_upper(), String(equipped.get("template_id", "EMPTY"))], 12, Widgets._INK))
+		var equipped_name: String = Widgets.humanize(String(equipped.get("template_id", ""))) if not equipped.is_empty() else "Empty"
+		var slot_label := widgets._label("%s   %s" % [slot.to_upper(), equipped_name], 13, Widgets._INK if not equipped.is_empty() else Widgets._MUTED)
+		slot_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(slot_label)
 		if not equipped.is_empty():
 			var unequip := widgets._button("UNEQUIP", func(): request_unequip.call(StringName(slot)))
 			unequip.name = "Unequip_%s" % slot
@@ -37,7 +40,9 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	for entry: Dictionary in inventory:
 		var row := HBoxContainer.new()
 		inventory_rows.add_child(row)
-		row.add_child(widgets._label(String(entry.get("template_id", "item")), 12, Widgets._INK))
+		var item_label := widgets._label(Widgets.humanize(String(entry.get("template_id", "item"))), 13, Widgets._INK)
+		item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(item_label)
 		var item_id: String = String(entry.get("item_instance_id", ""))
 		var equip_button := widgets._button("EQUIP", func(): equip.call(item_id))
 		equip_button.name = "Equip_%s" % item_id

@@ -13,6 +13,7 @@ var _game: MvpGame
 var _arena_view: ArenaView
 var _root: VBoxContainer
 var _header: HBoxContainer
+var _top_hud: HBoxContainer
 var _content: HBoxContainer
 var _footer: HBoxContainer
 var _status: Label
@@ -135,23 +136,26 @@ func _build_shell() -> void:
 	_arena_view = ArenaView.new()
 	_arena_view.name = "ArenaView"
 	_arena_view.position = get_viewport_rect().size * 0.5
-	_arena_view.scale = Vector2(0.79, 0.79)
 	add_child(_arena_view)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 30)
-	margin.add_theme_constant_override("margin_right", 30)
-	margin.add_theme_constant_override("margin_top", 22)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.add_theme_constant_override("margin_left", 48)
+	margin.add_theme_constant_override("margin_right", 48)
+	margin.add_theme_constant_override("margin_top", 32)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	add_child(margin)
 	_root = VBoxContainer.new()
-	_root.add_theme_constant_override("separation", 14)
+	_root.add_theme_constant_override("separation", 44)
 	margin.add_child(_root)
 	_header = HBoxContainer.new()
 	_root.add_child(_header)
+	_top_hud = HBoxContainer.new()
+	_top_hud.add_theme_constant_override("separation", 56)
+	_root.add_child(_top_hud)
 	_content = HBoxContainer.new()
 	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content.add_theme_constant_override("separation", 16)
+	_content.add_theme_constant_override("separation", 56)
+	_content.resized.connect(_fit_arena)
 	_root.add_child(_content)
 	_footer = HBoxContainer.new()
 	_root.add_child(_footer)
@@ -188,6 +192,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_widgets.reset()
 	_hud_controls = {}
 	for child: Node in _header.get_children(): child.queue_free()
+	for child: Node in _top_hud.get_children(): child.queue_free()
 	for child: Node in _content.get_children(): child.queue_free()
 	for child: Node in _footer.get_children():
 		if child != _status: child.queue_free()
@@ -202,6 +207,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_header.add_child(spacer)
 	_header.add_child(_widgets._label("AREA 01  /  %s" % String(model.get("area_name", "THE ASHEN GATE")).to_upper(), 13, Widgets._ACCENT))
 	var mode := String(model.get("app_state", "MENU"))
+	_top_hud.visible = mode != "MENU"
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if mode == "MENU" else BoxContainer.ALIGNMENT_BEGIN
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
@@ -210,6 +216,21 @@ func _build_presentation(model: Dictionary) -> void:
 	_footer.add_child(_quit_button)
 	_update_dynamic_hud(model)
 	_update_status(model)
+	call_deferred("_fit_arena")
+
+
+## Scales the arena to the free area between the top HUD bar and the footer, so combat reads at
+## its largest size without any panel covering the spawn edges.
+func _fit_arena() -> void:
+	if _arena_view == null or _content == null or not _arena_view.visible:
+		return
+	var zone: Rect2 = _content.get_global_rect()
+	if zone.size.x <= 1.0 or zone.size.y <= 1.0 or _arena_view.arena == null:
+		return
+	var extent: Vector2 = _arena_view.arena.half_extents * 2.0
+	var fitted: float = minf(zone.size.x / extent.x, zone.size.y / extent.y)
+	_arena_view.scale = Vector2.ONE * clampf(fitted, 0.5, 2.0)
+	_arena_view.position = zone.get_center()
 
 
 func _toggle_inventory() -> void:
@@ -278,8 +299,8 @@ func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "enemy_reward":
 		var loot: String = String(event.get("loot_status", ""))
 		var earned: String = "EXP +%d" % int(event.get("exp", 0))
-		if loot == "admitted": earned += "  ·  FOUND " + String(event.get("loot_template_id", "ITEM")).to_upper()
-		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % String(event.get("loot_template_id", "LOOT")).to_upper()
+		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
+		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
 		_set_feedback(earned)
 
 
@@ -319,7 +340,7 @@ func _dispatch(action: Callable, success_message: String) -> void:
 func _set_feedback(message: String) -> void:
 	_feedback = message
 	_feedback_expires_msec = Time.get_ticks_msec() + 4000 if _pending_actions.is_empty() else 2147483647
-	if _status != null: _status.text = _feedback
+	if _status != null: _status.text = Widgets.humanize_message(_feedback)
 
 
 func _set_pending_feedback() -> void:
@@ -346,7 +367,7 @@ func _make_layout_signature(model: Dictionary) -> String:
 func _update_status(model: Dictionary) -> void:
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
-	_status.text = notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else (message if not message.is_empty() else "LOCAL PROFILE  ·  READY"))
+	_status.text = Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else (message if not message.is_empty() else "LOCAL PROFILE  ·  READY")))
 
 
 func _current_read_model() -> Dictionary:
@@ -430,12 +451,12 @@ func _show_menu(model: Dictionary) -> void:
 
 
 func _show_combat(model: Dictionary) -> void:
-	_hud_controls = CombatHud.build_status(_content, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory)
+	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory)
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	_inventory_panel = _build_inventory_panel(model)
 	_inventory_panel.visible = _inventory_open and String(model.get("app_state", "")) != "FAILED"
 	_content.add_child(_inventory_panel)
-	CombatHud.build_controls(_content, model, _widgets, _screen_actions())
+	CombatHud.build_controls(_top_hud, model, _widgets, _screen_actions())
 
 
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
