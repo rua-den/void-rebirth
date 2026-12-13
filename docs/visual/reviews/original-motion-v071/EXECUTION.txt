@@ -1,0 +1,46 @@
+VOID REBIRTH V0.7.1 independent execution
+candidate: 89941f0b762814a8b11e6c2d269fa8f26ac6064b
+baseline : ddcc7f1ce53316f6a57348e1799e97a2ca7f33be
+environment: Linux x86-64, Godot 4.7.2.stable.official.ed1daf0bf
+visible renderer: X11 / Compatibility / Mesa 25.0.7 llvmpipe / OpenGL 4.5
+
+From the detached candidate with isolated user directories:
+godot --version
+godot --headless --path . --editor --import --quit
+  Exit 0. Initial invocation emitted a local ObjectDB snapshot directory
+  diagnostic. The canonical check's fresh isolated import exited 0 with
+  zero diagnostic errors; see canonical run below. No source fix applied.
+godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v07/smoke_test.gd
+  Exit 0. ORIGINAL MOTION V0.7 samples=12346 failures=0
+godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v07/polish_smoke.gd
+  Exit 0. POLISH smoke weapon samples=2484 failures=0
+node tools/art/original_motion/verify.mjs
+  Exit 0. count=50800. Corroborating oracle only.
+
+Canonical gameplay and F00:
+python tools/bootstrap/setup.py
+  Exit 0. Verified GUT 9.7.1 lock (259 files).
+python tools/bootstrap/check.py --godot <pinned Godot executable> --output <new isolated output>
+  Primary execution: PASS, exit 0, 17 suites / 428 gameplay cases, F00 2/2.
+  Candidate tracked source was clean; source worktree had untracked editor
+  .uid/.import/.translation sidecars. The bootstrap created an isolated
+  cache-free project with separate user data and ran its own clean import.
+  Both startup scenes passed. All six negative controls were detected.
+
+Rendered launch and capture:
+godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --quit-after 120 res://game/presentation/characters/production_lab/motion_v07/polish_lab.tscn
+  Exit 0. No script or runtime errors. The software driver warned that
+  changing V-Sync is unsupported, so no live FPS claim is made.
+  Same scene instantiated by an external capture-only driver with a common
+  deterministic 60 FPS frame clock. The driver selected speed, gear and
+  mirror and called the scene sampler; captured ViewportTexture after
+  RenderingServer.frame_post_draw. No tracked files modified.
+  Native viewport stills: 1920x1080. Video: 1280x720 at 60 fps.
+  Run 1x 385 frames; Run .25x 1537 frames; Slash 1x 58 frames;
+  Slash .25x mirrored 151 frames; Cast 1x 70 frames;
+  Cast .25x mirrored 199 frames; sword Run 1x mirrored 385 frames.
+  Ten continuous cycles are included for each recorded Run condition.
+  One-shots include the terminal ready pose plus >=0.42 s video hold.
+  FFmpeg H.264 encode, concatenation and full decode: exit 0.
+  MP4: 2785 frames, 46.416667 s, 3,212,764 bytes.
+  SHA-256: 1352957eb194d3a2682303f44a306cd8a2ebec5fd3377de0d627509701cccce7
