@@ -37,6 +37,11 @@ func arena() -> ArenaDefinition:
 	return _arena
 
 
+## The attempt's D11-d spawn stream is shared with F07 schedule shuffling.
+func spawn_rng() -> RandomNumberGenerator:
+	return _rng
+
+
 func is_active() -> bool:
 	return _active
 
@@ -140,6 +145,12 @@ func spawn_id_of(actor: ActorRef) -> StringName:
 	if actor == null or actor.generation != _generation:
 		return &""
 	return _actor_to_spawn.get(actor.actor_id, &"")
+
+
+## Reconciles accounting after an application-owned bulk removal that suppresses process().
+func refresh_live(host: SimulationHost) -> void:
+	if _active and host != null and host.is_running() and host.generation() == _generation:
+		_acc.live = _count_live(host)
 
 
 ## D11-b phase 5(e). Reads the host's current tick (the next tick to run) and places what is due.

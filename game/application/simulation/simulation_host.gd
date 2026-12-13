@@ -132,6 +132,24 @@ func remove_actor(ref: ActorRef) -> bool:
 	return true
 
 
+## Application phase-5 heal hook (D01); stale/dead actors and nonpositive amounts restore zero.
+func heal_actor(ref: ActorRef, amount: int) -> int:
+	var combatant: Combatant = _find(ref)
+	if combatant == null:
+		return 0
+	return combatant.state.heal(amount)
+
+
+## Updates enemy movement and attack cadence at the D15-j enrage transition.
+func set_actor_combat_params(ref: ActorRef, move_speed: float, attack_interval_ticks: int) -> bool:
+	var combatant: Combatant = _find(ref)
+	if combatant == null or not is_finite(move_speed) or move_speed < 0.0 or attack_interval_ticks < 1:
+		return false
+	combatant.move_speed = move_speed
+	combatant.attack_interval_ticks = attack_interval_ticks
+	return true
+
+
 ## Registers a controller called in phase 1 of every step. Cleared by stop().
 func add_source(source: IntentSource) -> void:
 	if _running and source != null:

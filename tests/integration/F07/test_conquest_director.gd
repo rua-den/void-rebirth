@@ -61,6 +61,28 @@ func test_wave_scaling_applied_to_enemy_stats() -> void:
 	assert_eq([scaled.max_hp, scaled.attack], [54, 10])
 
 
+func test_reward_metadata_survives_phase_four_actor_removal() -> void:
+	_h.start(1, 10, 30, 0, 100000)
+	var actor: ActorRef = _h.session.spawner().actor_for(&"w10c0s0")
+	assert_false(actor.is_none())
+	var metadata: Dictionary = _h.director.reward_metadata(actor)
+	assert_eq(metadata["spawn_id"], &"w10c0s0")
+	assert_true([&"grunt", &"swarmer", &"brute"].has(metadata["profile_id"]))
+	assert_eq(metadata["scale_wave"], 10)
+	assert_true(_h.session.host().remove_actor(actor))
+	assert_eq(_h.director.reward_metadata(actor)["spawn_id"], &"w10c0s0")
+
+
+func test_schedule_shuffle_consumes_authoritative_spawn_rng_before_placement() -> void:
+	_h.start(1, 10, 30, 0, 100000)
+	var expected_rng := RandomNumberGenerator.new()
+	expected_rng.seed = hash("%d|%d|%s" % [_h.seed_value, 1, "spawn"])
+	WaveSchedule.build_ordinary(10, 0, expected_rng)
+	var edge: int = expected_rng.randi_range(0, ArenaDefinition.EDGE_COUNT - 1)
+	var t: float = expected_rng.randf()
+	assert_eq(_h.placed_positions[&"w10c0s0"], _h.session.arena().edge_position(edge, t))
+
+
 func _bad_entry(id: StringName) -> WaveEntry:
 	return WaveEntry.create(id, &"no_such_profile", 0)
 
@@ -109,6 +131,18 @@ func test_player_death_fails_clears_pending_and_stops_spawning() -> void:
 	assert_eq(_h.director.hud_text(), "FAILED - R retry")
 
 
+func test_failure_removes_all_live_enemies_without_death_events() -> void:
+	_h.start(1, 1, 30, 0, 100000)
+	assert_gt(_h.live_enemies(), 0)
+	var run_failed_before: int = _h.count(ConquestEvent.RUN_FAILED)
+	_h.director._handle(_h.director.run.fail(&"test_failure"))
+	assert_eq(_h.live_enemies(), 0)
+	assert_eq(_h.session.spawner().pending_count(), 0)
+	assert_eq(_h.session.spawner().accounting().live, 0)
+	assert_eq(_h.count(ConquestEvent.RUN_FAILED), run_failed_before + 1)
+	assert_eq(_h.session.step().events.size(), 0, "cleanup emits no actor death/reward event")
+
+
 func test_retry_restarts_same_wave_with_new_attempt_and_ignores_stale_events() -> void:
 	_h.start(1, 30, 30, 0, 0)
 	_h.step_until(6000, ConquestEvent.RUN_FAILED)
@@ -125,11 +159,20 @@ func test_retry_restarts_same_wave_with_new_attempt_and_ignores_stale_events() -
 
 func test_boss_wave_pinned_enrage_once_with_four_adds_and_single_conquest() -> void:
 	# 996 damage per hit: boss 3000 -> 2004 -> 1008 (enrage) -> dead on the third hit.
+	var enrage_observation := {"speed": -1.0, "interval": -1}
+	_h.director.conquest_event.connect(func(event: ConquestEvent) -> void:
+		if event.type == ConquestEvent.BOSS_ENRAGED:
+			var snapshot: CombatantSnapshot = _h.session.snapshot().find(_h.director._boss_ref)
+			enrage_observation["speed"] = snapshot.actor.move_speed_units_per_second
+			enrage_observation["interval"] = snapshot.attack_interval_ticks
+	)
 	_h.start(1, 30, 30, 982, 1000000)
 	var ticks: int = _h.step_until(6000, ConquestEvent.CONQUEST_COMPLETED)
 	assert_gt(ticks, 0)
 	assert_eq(_h.placed_positions[&"w30c0boss"], Vector2(0.0, -330.0))
 	assert_eq(_h.count(ConquestEvent.BOSS_ENRAGED), 1)
+	assert_eq(enrage_observation["speed"], 70.0)
+	assert_eq(enrage_observation["interval"], 50)
 	for index: int in 4:
 		assert_true(_h.placed_positions.has(StringName("w30c0add%d" % index)), "add%d" % index)
 	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 1)
@@ -143,6 +186,31 @@ func test_boss_wave_pinned_enrage_once_with_four_adds_and_single_conquest() -> v
 		_h.session.step()
 	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 1, "one terminal identity")
 	assert_eq(_h.director.run.completed_event().identity, &"conquest_completed|a1|w30")
+
+
+func test_failed_wave_applies_d01_heal_before_intermission() -> void:
+	_h.start(1, 1, 30, 900, 100000)
+	var player: Combatant = _h.session.host()._find(_h.player)
+	var damage: DamageResult = player.state.apply_damage(DamageRequest.create(_h.player, _h.player, 100))
+	assert_true(damage.accepted)
+	var wounded_hp: int = player.state.hp()
+	var expected: int = mini(player.state.max_hp(), wounded_hp + player.state.max_hp() * WaveFixture.HEAL_PCT / 100)
+	for _i: int in 3000:
+		_h.session.step()
+		if _h.count(ConquestEvent.WAVE_COMPLETED) > 0:
+			break
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 1)
+	assert_eq(player.state.hp(), expected)
+
+
+func test_phase5_regeneration_api_fires_on_upcoming_sixtieth_wave_tick() -> void:
+	_h.start(1, 5, 30, 0, 100000)
+	var player: ActorCombatState = _h.session.host()._find(_h.player).state
+	player.apply_damage(DamageRequest.create(_h.player, _h.player, 50))
+	_h.director.run.wave_tick = 58
+	assert_eq(_h.director.regenerate_player_if_due(4), 0)
+	_h.director.run.wave_tick = 59
+	assert_eq(_h.director.regenerate_player_if_due(4), 4)
 
 
 func test_intermission_gap_between_wave_completed_and_next_wave_started() -> void:

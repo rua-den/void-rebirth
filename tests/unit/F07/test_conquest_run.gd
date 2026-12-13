@@ -111,6 +111,15 @@ func test_farm_cycle_wave_completion_does_not_reconquer() -> void:
 	assert_eq([run.wave, run.cycle], [20, 2])
 
 
+func test_fresh_persisted_conquest_can_start_farm_cycle_one() -> void:
+	var run := ConquestRun.new()
+	var started: Array[ConquestEvent] = run.begin_farm(7)
+	assert_eq(_types(started), [ConquestEvent.WAVE_STARTED])
+	assert_eq([run.attempt_id, run.wave, run.cycle, run.farm], [7, 20, 1, true])
+	assert_true(run.conquered(), "restored farm represents an already persisted conquest")
+	assert_null(run.completed_event(), "restore does not fabricate a new completion event")
+
+
 func test_enrage_once_at_half_hp_boss_wave_only() -> void:
 	var run: ConquestRun = _run(1)
 	assert_eq(run.check_enrage(1501, 3000).size(), 0)

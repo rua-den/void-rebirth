@@ -223,6 +223,22 @@ func test_ticks_and_event_ids_per_generation() -> void:
 	assert_eq(event.attempt_id, 2)
 
 
+func test_application_heal_and_combat_param_hooks_validate_and_clamp() -> void:
+	var warrior: ActorRef = _add(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO)
+	var state: ActorCombatState = _host._find(warrior).state
+	state.apply_damage(DamageRequest.create(warrior, warrior, 50))
+	assert_eq(_host.heal_actor(warrior, 10), 10)
+	assert_eq(_host.heal_actor(warrior, 10000), 38)
+	assert_eq(_host.heal_actor(warrior, 1), 0, "clamped at max HP")
+	assert_true(_host.set_actor_combat_params(warrior, 70.0, 50))
+	var snapshot: CombatantSnapshot = _host.snapshot().find(warrior)
+	assert_eq(snapshot.actor.move_speed_units_per_second, 70.0)
+	assert_eq(snapshot.attack_interval_ticks, 50)
+	assert_eq(_host.heal_actor(ActorRef.create(0, 1), 100), 0, "stale ref")
+	assert_false(_host.set_actor_combat_params(warrior, -1.0, 0), "invalid parameters rejected")
+	assert_false(_host.set_actor_combat_params(warrior, NAN, 1), "nonfinite speed rejected")
+
+
 func test_stop_and_restart_invalidate_commands_targets_and_subscriptions() -> void:
 	var pair: Array[ActorRef] = _warrior_and_grunt(10.0)
 	var calls: Array[int] = [0]

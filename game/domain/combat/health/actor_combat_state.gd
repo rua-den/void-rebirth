@@ -69,6 +69,15 @@ func is_alive() -> bool:
 	return _hp > 0
 
 
+## Applies a nonnegative heal, clamped to max HP. Returns the actual HP restored.
+func heal(amount: int) -> int:
+	if amount <= 0 or not is_alive():
+		return 0
+	var before: int = _hp
+	_hp = mini(_final_stats.max_hp, _hp + amount)
+	return _hp - before
+
+
 ## True when HP reached 0 but the one-time death event has not been consumed yet.
 func is_death_pending() -> bool:
 	return _hp <= 0 and not _death_emitted
