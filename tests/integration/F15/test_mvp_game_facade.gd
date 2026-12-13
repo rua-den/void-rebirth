@@ -184,6 +184,9 @@ func test_same_tick_death_reward_exp_and_full_inventory_drop_loss_are_composed_o
 	for _i: int in 24:
 		_game._inventory.admit(&"bone_charm")
 	var loot_content: LootContent = LootContent.fixture()
+	# The normal drop must still consume its roll and be rejected by the full inventory,
+	# while this one-entry table makes the rolled item identity deterministic.
+	loot_content.tables[LootContent.TABLE_TIER1] = {"ids": [&"bone_charm"], "weights": [1]}
 	loot_content.drop_pct_by_enemy[&"grunt"] = 100
 	_game.loot_roller = LootRoller.create(loot_content)
 	_game.director.schedule_override = [WaveEntry.create(&"w1c0s0", &"grunt", 1)]
