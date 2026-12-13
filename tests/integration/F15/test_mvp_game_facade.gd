@@ -168,3 +168,29 @@ func test_same_tick_player_death_keeps_enemy_rewards_before_failed_run_resolutio
 	assert_false(_game.session.is_running(), "failed attempts stop further simulation steps")
 	assert_true(_game.retry().accepted)
 	assert_eq(_game.director.run.wave, 1, "retry restarts the same wave")
+
+
+func test_obsolete_director_events_cannot_publish_or_mutate_active_wave() -> void:
+	assert_true(_game.start_run().accepted)
+	var row: Dictionary = _game._character_record(&"warrior")
+	assert_eq(int(row.next_wave), 1)
+	watch_signals(_game)
+	var obsolete := ConquestEvent.new()
+	obsolete.type = ConquestEvent.WAVE_COMPLETED
+	obsolete.attempt_id = _game.session.attempt_id() - 1
+	obsolete.event_id = 999
+	obsolete.wave = 1
+	obsolete.cycle = 0
+	obsolete.identity = &"completed|old_attempt"
+	_game._on_conquest_event(obsolete)
+	assert_eq(int(row.next_wave), 1)
+	assert_signal_not_emitted(_game, "event_published")
+	var wrong_wave := ConquestEvent.new()
+	wrong_wave.type = ConquestEvent.WAVE_COMPLETED
+	wrong_wave.attempt_id = _game.session.attempt_id()
+	wrong_wave.event_id = 999
+	wrong_wave.wave = 2
+	wrong_wave.cycle = 0
+	_game._on_conquest_event(wrong_wave)
+	assert_eq(int(row.next_wave), 1)
+	assert_signal_not_emitted(_game, "event_published")

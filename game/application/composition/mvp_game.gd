@@ -42,6 +42,8 @@ var _exp_ledger := ExpLedger.new()
 var _action_id: int = 0
 var _discard_confirmation: Dictionary = {}
 var _pending_action_names: Dictionary = {}
+var _last_conquest_event_attempt: int = -1
+var _last_conquest_event_id: int = 0
 var _initialized: bool = false
 var _pending_checkpoint: bool = false
 var _paused: bool = false
@@ -432,6 +434,29 @@ func _on_stepped(result: StepResult) -> void:
 func _on_conquest_event(event: ConquestEvent) -> void:
 	if event == null:
 		return
+	if event.attempt_id != session.attempt_id() or event.attempt_id != director.run.attempt_id:
+		return
+	if event.wave != director.run.wave or event.cycle != director.run.cycle:
+		return
+	match event.type:
+		ConquestEvent.WAVE_STARTED:
+			if director.run.phase != ConquestRun.Phase.WAVE:
+				return
+		ConquestEvent.WAVE_COMPLETED, ConquestEvent.CONQUEST_COMPLETED:
+			if director.run.phase != ConquestRun.Phase.INTERMISSION:
+				return
+		ConquestEvent.RUN_FAILED:
+			if director.run.phase != ConquestRun.Phase.FAILED:
+				return
+		ConquestEvent.BOSS_ENRAGED:
+			if not director.run.enraged:
+				return
+	if _last_conquest_event_attempt != event.attempt_id:
+		_last_conquest_event_attempt = event.attempt_id
+		_last_conquest_event_id = 0
+	if event.event_id <= _last_conquest_event_id:
+		return
+	_last_conquest_event_id = event.event_id
 	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
 	if event.type == ConquestEvent.WAVE_COMPLETED:
 		var row: Dictionary = _character_record(selected_class_id)
