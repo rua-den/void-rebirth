@@ -1,0 +1,356 @@
+{
+  "status": "PASS offline only",
+  "count": 50800,
+  "results": [
+    {
+      "id": "idle",
+      "reach": 139.086,
+      "ground": 0,
+      "weaponY": -108.083,
+      "height": 311.791,
+      "width": 126.009,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "combat_idle",
+      "reach": 132.257,
+      "ground": 0,
+      "weaponY": -118.219,
+      "height": 296.445,
+      "width": 136.253,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "mage_idle",
+      "reach": 136.565,
+      "ground": 0,
+      "weaponY": -97.154,
+      "height": 307.529,
+      "width": 109.195,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "walk",
+      "reach": 135.463,
+      "ground": 0,
+      "weaponY": -98.162,
+      "height": 305.861,
+      "width": 129.187,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "run",
+      "reach": 140.767,
+      "ground": 0,
+      "weaponY": -88.974,
+      "height": 298.069,
+      "width": 161.352,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "sprint",
+      "reach": 142.498,
+      "ground": 0,
+      "weaponY": -78.053,
+      "height": 293.008,
+      "width": 158.839,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "run_start",
+      "reach": 137.574,
+      "ground": 0,
+      "weaponY": -82.314,
+      "height": 309.882,
+      "width": 148.272,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "run_stop",
+      "reach": 137.574,
+      "ground": 0,
+      "weaponY": -89.32,
+      "height": 309.882,
+      "width": 148.722,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "crouch",
+      "reach": 96.664,
+      "ground": 0,
+      "weaponY": -53.126,
+      "height": 254.942,
+      "width": 151.707,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "jump",
+      "reach": 137.117,
+      "ground": 0,
+      "weaponY": -57.116,
+      "height": 388.072,
+      "width": 147.346,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "fall",
+      "reach": 123.762,
+      "ground": -41,
+      "weaponY": -131.481,
+      "height": 333.941,
+      "width": 133.206,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "land",
+      "reach": 137.117,
+      "ground": 0,
+      "weaponY": -63.781,
+      "height": 314.941,
+      "width": 154.543,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "dash",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": -52.778,
+      "height": 295.121,
+      "width": 180.554,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "dodge",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": -69.175,
+      "height": 298.447,
+      "width": 128.039,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "slash_1",
+      "reach": 144.931,
+      "ground": 0,
+      "weaponY": -71.657,
+      "height": 340.171,
+      "width": 293.643,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "slash_2",
+      "reach": 133.825,
+      "ground": 0,
+      "weaponY": -27.575,
+      "height": 390.453,
+      "width": 265.678,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "slash_3",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": -1.43,
+      "height": 382.174,
+      "width": 284.09,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "heavy_slash",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": -46.877,
+      "height": 374.64,
+      "width": 295.519,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "thrust",
+      "reach": 130.161,
+      "ground": 0,
+      "weaponY": -115.072,
+      "height": 295.121,
+      "width": 288.099,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "combo_3",
+      "reach": 133.825,
+      "ground": 0,
+      "weaponY": -1.43,
+      "height": 390.096,
+      "width": 284.064,
+      "segmentError": 3.552713678800501e-14,
+      "bad": []
+    },
+    {
+      "id": "guard",
+      "reach": 128.316,
+      "ground": 0,
+      "weaponY": -167.614,
+      "height": 314.551,
+      "width": 94.765,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "block",
+      "reach": 126.463,
+      "ground": 0,
+      "weaponY": -163.334,
+      "height": 311.625,
+      "width": 90.679,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "cast",
+      "reach": 136.015,
+      "ground": 0,
+      "weaponY": -97.154,
+      "height": 318.492,
+      "width": 232.125,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "channel",
+      "reach": 126.846,
+      "ground": 0,
+      "weaponY": -117.095,
+      "height": 312.35,
+      "width": 100.477,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "cast_release",
+      "reach": 134.618,
+      "ground": 0,
+      "weaponY": -97.154,
+      "height": 321.442,
+      "width": 210.08,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "hit",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": null,
+      "height": 295.443,
+      "width": 100.048,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "stagger",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": null,
+      "height": 295.122,
+      "width": 139.309,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "knockdown",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": null,
+      "height": 295.535,
+      "width": 207.639,
+      "segmentError": 2.842170943040401e-14,
+      "bad": []
+    },
+    {
+      "id": "get_up",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": null,
+      "height": 295.121,
+      "width": 207.639,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "death",
+      "reach": 129.692,
+      "ground": 0,
+      "weaponY": null,
+      "height": 295.697,
+      "width": 207.639,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "dead_hold",
+      "reach": 112.579,
+      "ground": 0,
+      "weaponY": null,
+      "height": 95.973,
+      "width": 207.639,
+      "segmentError": 1.4210854715202004e-14,
+      "bad": []
+    },
+    {
+      "id": "victory",
+      "reach": 137.117,
+      "ground": 0,
+      "weaponY": null,
+      "height": 310.718,
+      "width": 116.835,
+      "segmentError": 3.552713678800501e-14,
+      "bad": []
+    },
+    {
+      "id": "spawn",
+      "reach": 137.117,
+      "ground": 0,
+      "weaponY": null,
+      "height": 309.882,
+      "width": 118.706,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "warrior_drill",
+      "reach": 140.767,
+      "ground": 0,
+      "weaponY": -1.43,
+      "height": 390.096,
+      "width": 284.064,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    },
+    {
+      "id": "mage_drill",
+      "reach": 136.565,
+      "ground": 0,
+      "weaponY": -97.154,
+      "height": 321.442,
+      "width": 210.08,
+      "segmentError": 4.263256414560601e-14,
+      "bad": []
+    }
+  ]
+}

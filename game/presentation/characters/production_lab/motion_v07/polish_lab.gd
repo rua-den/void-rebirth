@@ -2,7 +2,7 @@ extends Node2D
 ## Same renderer, same scale, same clock, no new animation state.
 const Library = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
 const Rig = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
-const BEFORE := "res://game/presentation/characters/production_lab/motion_v07/polish_baseline.json"
+const BEFORE := "res://game/presentation/characters/production_lab/motion_v07/heroic_baseline.json"
 const IDS := ["run","slash_1","cast"]
 const GEARS := ["auto","none","sword","staff"]
 const SPEEDS := [0.25,0.5,1.0,2.0,4.0]
@@ -18,6 +18,7 @@ var _speed := 1.0
 var _paused := false
 var _left := false
 var _belt := true
+var _body_only := false
 var _started := false
 var _ui: Control
 var _picker: OptionButton
@@ -33,7 +34,7 @@ func _ready() -> void:
     _ui.size = Vector2(1920,1080)
     _ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     canvas.add_child(_ui)
-    _label("VOID REBIRTH / V0.7.1 MOTION POLISH A/B",Vector2(44,20),34)
+    _label("VOID REBIRTH / V0.7.2 HEROIC SLASH A/B",Vector2(44,20),34)
     if not _before.load_library(BEFORE) or not _after.load_library():
         _label("Load failed: "+_before.error+" "+_after.error,Vector2(44,100),22)
         return
@@ -48,8 +49,8 @@ func _ready() -> void:
             rig.scale = Vector2.ONE*(CLOSE if row==0 else GAME)
             add_child(rig)
             _rigs.append(rig)
-    _label("BEFORE / ddcc7f1",Vector2(48,205),25)
-    _label("AFTER / V0.7.1",Vector2(1008,205),25)
+    _label("BEFORE / V0.7.1 (89941f0)",Vector2(48,205),25)
+    _label("AFTER / V0.7.2",Vector2(1008,205),25)
     for x: int in [48,1008]:
         _label("GAME SCALE / 0.32x",Vector2(x,758),20)
     _picker = _option(Vector2(44,78),300.0,["Run","Slash I","Cast"],0,_select_index)
@@ -61,6 +62,7 @@ func _ready() -> void:
     var belt := _check("Gait belt",Vector2(1140,87),_set_belt)
     belt.set_pressed_no_signal(true)
     _button("Replay",Vector2(1340,78),120.0,_replay)
+    _check("Body only",Vector2(1480,87),_set_body_only)
     _button("Step -",Vector2(44,143),105.0,_step.bind(-1))
     _button("Step +",Vector2(162,143),105.0,_step.bind(1))
     _scrub = HSlider.new()
@@ -153,6 +155,10 @@ func _set_joints(value: bool) -> void:
     for rig: Rig in _rigs:
         rig.set_debug(value)
 
+func _set_body_only(value: bool) -> void:
+    _body_only = value
+    _sample()
+
 func _set_belt(value: bool) -> void:
     _belt = value
     queue_redraw()
@@ -180,6 +186,10 @@ func _sample() -> void:
     var gear := _after.get_gear(_id,_override)
     for i: int in _rigs.size():
         _rigs[i].sample_original(a if i<2 else b,gear)
+        # Hide only the prop after posing; identical body and grip transforms.
+        if _body_only:
+            var prop: Node2D = _rigs[i].get("_weapon")
+            prop.visible = false
     _scrub.set_value_no_signal(t)
     var cycles := ""
     if _after.loops(_id):
