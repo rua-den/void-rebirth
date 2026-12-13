@@ -20,8 +20,15 @@ func _ready() -> void:
 	var start_found: bool = _has_button_text(root, "CONTINUE  /  START")
 	var area_one: Button = _find_area_button(root, "area_01")
 	var area_two: Button = _find_area_button(root, "area_02")
-	if not warrior_found or not mage_found or not start_found or area_one == null or area_two == null or area_one.disabled or not area_two.disabled:
-		push_error("F14_SMOKE_FAILED: class, playable area, placeholder, or start action missing")
+	var arena: Node2D = root.get("_arena_view") as Node2D
+	var content: HBoxContainer = root.get("_content") as HBoxContainer
+	var menu_inventory: Button = root.find_child("MenuInventory", true, false) as Button
+	if not warrior_found or not mage_found or not start_found or area_one == null or area_two == null or area_one.disabled or not area_two.disabled or not String(area_two.text).contains("LOCKED"):
+		push_error("F14_SMOKE_FAILED: class, playable area, or locked placeholder missing")
+		get_tree().quit(1)
+		return
+	if arena == null or arena.visible or content == null or content.alignment != BoxContainer.ALIGNMENT_CENTER or bool(root.get("_inventory_open")) or menu_inventory == null:
+		push_error("F14_SMOKE_FAILED: menu layout, hidden arena, or inventory access is incorrect")
 		get_tree().quit(1)
 		return
 	print("F14_MVP_LAUNCH_READY classes=warrior,mage area=area_01")
