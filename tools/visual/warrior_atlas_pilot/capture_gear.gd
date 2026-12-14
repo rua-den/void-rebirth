@@ -2,6 +2,7 @@ extends SceneTree
 const AtlasRig := preload("res://tools/visual/warrior_atlas_pilot/atlas_rig.gd")
 const GearAtlasRig := preload("res://tools/visual/warrior_atlas_pilot/gear_atlas_rig.gd")
 const Locked := preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_library.gd")
+const EDGE := preload("res://tools/visual/warrior_atlas_pilot/gear_edge_candidate.png")
 var libs := Locked.new()
 var rigs: Array[Node2D] = []
 var out: String
@@ -32,6 +33,7 @@ func panel(parent: Node, at: Vector2, size: Vector2, color: String) -> void:
 func capture() -> void:
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
+	var edge_ab := args.has("--edge-ab")
 	if DisplayServer.get_name() == "headless" or not libs.load_library():
 		push_error("Expected native renderer and locked motion")
 		quit(2)
@@ -43,14 +45,16 @@ func capture() -> void:
 	for y: int in [88,480]:
 		for x: int in [55,1005]:
 			panel(stage,Vector2(x,y),Vector2(860,340 if y==88 else 420),"#232035")
-	label(stage,"VOID REBIRTH  /  GEAR ATLAS SWAP",Vector2(55,30),31)
-	label(stage,"A  /  ORIGINAL GEAR ART",Vector2(80,108),26)
-	label(stage,"B  /  NEW ATLAS GEAR",Vector2(1030,108),26)
+	label(stage,"VOID REBIRTH  /  SWORD EDGE LOCK" if edge_ab else "VOID REBIRTH  /  GEAR ATLAS SWAP",Vector2(55,30),31)
+	label(stage,"A  /  EXISTING ATLAS EDGE" if edge_ab else "A  /  ORIGINAL GEAR ART",Vector2(80,108),26)
+	label(stage,"B  /  BRIGHTER EDGE ONLY" if edge_ab else "B  /  NEW ATLAS GEAR",Vector2(1030,108),26)
 	label(stage,"GAMEPLAY SCALE",Vector2(80,505),25)
 	label(stage,"GAMEPLAY SCALE",Vector2(1030,505),25)
 	var caption := label(stage,"",Vector2(55,940),27)
 	for i in 4:
-		var rig: Node2D = AtlasRig.new() if i%2==0 else GearAtlasRig.new()
+		var rig: Node2D = AtlasRig.new() if i%2==0 and not edge_ab else GearAtlasRig.new()
+		if edge_ab and i%2==1:
+			rig.gear_texture = EDGE
 		rig.position = Vector2(483 if i%2==0 else 1433,386 if i<2 else 765)
 		rig.scale = Vector2.ONE*(0.77 if i<2 else 0.32)
 		stage.add_child(rig)
@@ -71,6 +75,8 @@ func capture() -> void:
 		["BOW / DRAW → RELEASE → RECOVERY","bow_shot","bow",false,&""],
 		["BOW MIRRORED / DRAW → RELEASE → RECOVERY","bow_shot","bow",true,&""],
 	]
+	if edge_ab:
+		trials = [trials[0],["SWORD MIRRORED / RUN → COMBO → RUN","warrior_drill","sword",true,&"iron_falchion"]]
 	for trial in trials:
 		var id: String = trial[1]
 		var gear: String = trial[2]
@@ -106,5 +112,5 @@ func capture() -> void:
 			count += 1
 		print("GEAR_SEGMENT ",gear," left=",trial[3]," end_frame=",count)
 	print("ATLAS_GRIP_MAX ",max_grip)
-	print("WARRIOR_ATLAS frames=",count," mismatch=",failures," unready_draws=",draw_failures," max_mount=",max_anchor_delta," max_tip=",max_tip_delta," fps=30 gear_states=2 draws=26 renderer=",RenderingServer.get_video_adapter_name())
+	print("GEAR_ATLAS frames=",count," mismatch=",failures," unready_draws=",draw_failures," max_mount=",max_anchor_delta," fps=30 body_atlas_draws=26 renderer=",RenderingServer.get_video_adapter_name())
 	quit(int(failures>0 or draw_failures>0 or max_grip>0.001))

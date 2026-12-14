@@ -2,6 +2,7 @@ extends "res://tools/visual/warrior_atlas_pilot/atlas_rig.gd"
 ## Visual-only re-skin of the existing sword, bow and gauntlet sockets.
 const GEAR := preload("res://tools/visual/warrior_atlas_pilot/new_gear.png")
 const GEAR_MAP := "res://tools/visual/warrior_atlas_pilot/new_gear.json"
+var gear_texture: Texture2D = GEAR
 var _gear_sprites: Dictionary = {}
 var _gear_data: Dictionary
 var _string_top: Vector2
@@ -36,7 +37,7 @@ func _mount_sprite(key: String, host: Node2D) -> void:
 	var grip: Array = data["grip"]
 	var factor: Array = data["scale"]
 	var tex := AtlasTexture.new()
-	tex.atlas = GEAR
+	tex.atlas = gear_texture
 	tex.region = Rect2(rect[0], rect[1], rect[2], rect[3])
 	tex.filter_clip = true
 	var piece := Sprite2D.new()
