@@ -108,6 +108,7 @@ func test_closed_combat_inventory_loot_does_not_rebuild_hud_signature() -> void:
 	var after: Dictionary = before.duplicate(true)
 	after["inventory"] = [{"id": "earned"}]
 	after["stats"] = {"attack": 11}
+	after["available_characters"] = [{"class_id": "warrior", "level": 2}]
 	assert_eq(ui.call("_make_layout_signature", before), ui.call("_make_layout_signature", after))
 	ui.set("_inventory_open", true)
 	assert_ne(ui.call("_make_layout_signature", before), ui.call("_make_layout_signature", after), "visible inventory still refreshes")

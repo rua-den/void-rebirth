@@ -117,7 +117,7 @@ func _sample_performance() -> void:
 		return
 	var now: int = Time.get_ticks_usec()
 	var running: bool = String(_last_model.get("app_state", "")) == "RUNNING" and not _game.presentation_paused()
-	var scope: String = "%s:%d:%s" % [String(_last_model.get("selected_character_id", "")), _game.time_scale, String(_last_model.get("run_mode", ""))]
+	var scope: String = "%s:%d:%s:g%d:a%d" % [String(_last_model.get("selected_character_id", "")), _game.time_scale, String(_last_model.get("run_mode", "")), int(_last_model.get("generation", 0)), int(_last_model.get("attempt_id", 0))]
 	if not running or scope != _perf_scope:
 		_flush_performance()
 		_perf_scope = scope if running else ""
@@ -147,8 +147,8 @@ func _flush_performance() -> void:
 	var p95: float = _perf_samples[clampi(ceili(0.95 * n) - 1, 0, n - 1)]
 	var p99: float = _perf_samples[clampi(ceili(0.99 * n) - 1, 0, n - 1)]
 	var window_size: Vector2i = DisplayServer.window_get_size()
-	print("[PERF] scope=%s window=%dx%d viewport=%s frames=%d seconds=%.2f mean_fps=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f hitches_over_33ms=%d draw_calls=%d nodes=%d enemies=%d dying=%d fx=%d contact_queue=%d contact_fallbacks=%d" % [
-		_perf_scope, window_size.x, window_size.y, str(get_viewport_rect().size), n, elapsed_ms / 1000.0, 1000.0 * n / maxf(0.001, elapsed_ms),
+	print("[PERF] scope=%s window=%dx%d viewport=%s end_wave=%d end_tick=%d frames=%d seconds=%.2f mean_fps=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f hitches_over_33ms=%d draw_calls=%d nodes=%d enemies=%d dying=%d fx=%d contact_queue=%d contact_fallbacks=%d" % [
+		_perf_scope, window_size.x, window_size.y, str(get_viewport_rect().size), int(_last_model.get("wave", 0)), int(_last_model.get("tick", 0)), n, elapsed_ms / 1000.0, 1000.0 * n / maxf(0.001, elapsed_ms),
 		p95, p99, _perf_samples[n - 1], hitches, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), _arena_view.enemy_layer().live_count(),
 		_arena_view.enemy_layer().dying_count(), _arena_view.fx_layer().live_count(), _arena_view.live_contact_count(), _arena_view.live_contact_fallbacks()
@@ -183,6 +183,7 @@ func _attempt_checkpoint_and_quit() -> void:
 		return
 	var result: SaveResult = _game.request_quit_checkpoint()
 	if result.succeeded():
+		_flush_performance()
 		_quit_checkpointed = true
 		get_tree().quit()
 	else:
@@ -364,6 +365,8 @@ func _fit_arena() -> void:
 func _toggle_inventory() -> void:
 	# Keep the pack closed during normal combat so the central arena stays visible.
 	_inventory_open = not _inventory_open
+	if _inventory_panel != null and not _inventory_open:
+		_inventory_panel.hide()
 	# Closed inventory content can be stale by design; rebuild from the
 	# current committed model only when the player opens/closes the panel.
 	_refresh(_current_read_model(), true)
@@ -535,14 +538,16 @@ func _set_pending_feedback() -> void:
 func _make_layout_signature(model: Dictionary) -> String:
 	var shape: Dictionary = {}
 	for key: String in [
-		"app_state", "selected_character_id", "class_id", "area_id", "area_name", "areas",
-		"available_characters", "run_mode"
+		"app_state", "selected_character_id", "class_id", "area_id", "area_name", "run_mode"
 	]:
 		shape[key] = model.get(key)
 	# The dynamic HUD already handles HP, EXP, level and inventory count.
 	# Loot/stat changes must not rebuild the portrait, controls and hidden
 	# inventory in the middle of a fast fight.
 	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
+	if in_menu:
+		shape["available_characters"] = model.get("available_characters")
+		shape["areas"] = model.get("areas")
 	if in_menu or _inventory_open:
 		for key: String in ["inventory", "equipment", "stats"]:
 			shape[key] = model.get(key)

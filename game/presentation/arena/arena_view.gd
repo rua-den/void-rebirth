@@ -51,6 +51,10 @@ func _init() -> void:
 	set_process(false)
 
 
+func _ready() -> void:
+	set_process(not _live_contacts.is_empty())
+
+
 func _update_floor() -> void:
 	_floor_art.set_bounds(Rect2(-arena.half_extents, arena.half_extents * 2.0))
 
@@ -385,6 +389,12 @@ func play_combat_action(actor_ref: ActorRef, target_position: Vector2 = Vector2.
 
 
 func _clear_player_rig() -> void:
+	# Administrative disappearance may occur in the same generation. Never
+	# strand a body in the held-death state when dropping an old cue.
+	for bundle: Dictionary in _live_contacts:
+		for row: Dictionary in bundle["rows"]:
+			if row.get("type") == SimEvent.ACTOR_DIED:
+				_enemy_layer.release_death_contact(int(row.get("generation", -1)), int(row.get("actor_id", -1)))
 	_live_contacts.clear()
 	set_process(false)
 	_player_snapshot = null

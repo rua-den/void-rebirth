@@ -289,7 +289,7 @@ func pool_capacity() -> int:
 
 func effective_capacity() -> int:
 	var normal: int = POOL_SIZE_4X if _speed >= 4 else POOL_SIZE
-	return normal / 2 if _reduced else normal
+	return (normal >> 1) if _reduced else normal
 
 
 ## Diagnostic snapshot of live effects (kind, text, pos, age, ttl, actor_id) for tests and tools.

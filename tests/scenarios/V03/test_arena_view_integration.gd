@@ -439,3 +439,35 @@ func test_live_contact_retains_removed_enemy_and_releases_only_at_visible_key() 
 		assert_eq(view.fx_layer().count_kind(FxEffect.Kind.CAST if class_id==&"mage" else FxEffect.Kind.SLASH), 1)
 		view.clear_presentation()
 		assert_eq(view.live_contact_count(), 0)
+
+
+func test_live_contact_queue_is_bounded_and_terminal_death_clears_pending() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	view.render(_snapshot(2, 1, Vector2.ZERO, &"warrior"))
+	for i: int in range(ArenaView.LIVE_CONTACT_QUEUE_CAP + 3):
+		var hit: Array[Dictionary] = [{"type": SimEvent.ATTACK_HIT, "generation": 2, "attempt_id": 1, "character_id": "p", "event_id": i+1, "tick": i+1, "actor_id": 1, "target_id": 2+i, "actor_position": Vector2.ZERO, "target_position": Vector2(60, 0), "formula_damage": 10}]
+		view.apply_live_combat_events(hit)
+	assert_lte(view.live_contact_count(), ArenaView.LIVE_CONTACT_QUEUE_CAP)
+	assert_gt(view.live_contact_fallbacks(), 0, "overflow is explicit, never unbounded")
+	var terminal: Array[Dictionary] = [{"type": SimEvent.ACTOR_DIED, "generation": 2, "attempt_id": 1, "character_id": "p", "event_id": 99, "tick": 99, "actor_id": 1, "actor_position": Vector2.ZERO}]
+	view.apply_live_combat_events(terminal)
+	assert_true(_rig(view).is_dead())
+	assert_eq(view.live_contact_count(), 0, "terminal death never waits for the visual queue")
+
+
+func test_live_contact_protects_the_short_strike_from_same_frame_hurt() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	view.render(_snapshot(1, 1, Vector2.ZERO, &"warrior"))
+	var rows: Array[Dictionary] = [
+		{"type": SimEvent.ATTACK_HIT, "generation": 1, "attempt_id": 1, "character_id": "p", "event_id": 1, "tick": 1, "actor_id": 1, "target_id": 2, "actor_position": Vector2.ZERO, "target_position": Vector2(60, 0), "formula_damage": 10},
+		{"type": SimEvent.ATTACK_HIT, "generation": 1, "attempt_id": 1, "character_id": "p", "event_id": 2, "tick": 1, "actor_id": 3, "target_id": 1, "actor_position": Vector2(-20, 0), "target_position": Vector2.ZERO, "formula_damage": 5}
+	]
+	view.apply_live_combat_events(rows)
+	var player := _rig(view) as LiveRig
+	assert_eq(player.current_pose, PlayerRig.Pose.ATTACK, "confirmed contact is not cancelled before its lead frame")
+	player._process(0.016)
+	player._process(0.12)
+	assert_true(player.live_contact_ready())
+	view.advance_live_contacts(0.016)
+	assert_eq(view.live_contact_count(), 0)
+	assert_eq(player.current_pose, PlayerRig.Pose.HURT, "deferred cosmetic flinch plays after contact")
