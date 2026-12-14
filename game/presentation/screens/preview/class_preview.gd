@@ -4,6 +4,7 @@ extends Control
 ## SubViewport world, never touches the simulation, host or any save, and frees everything with
 ## itself. Where no renderer exists (headless) it shows the static baked portrait instead.
 
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const SUPERSAMPLE: float = 2.0
 const FIT_HEIGHT: float = 0.86
 const FEET_LINE: float = 0.91
@@ -60,7 +61,7 @@ func _build_live(equipment: Dictionary) -> void:
 	viewport.gui_disable_input = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
-	rig = PlayerRig.new()
+	rig = LiveRig.new()
 	rig.name = "PreviewRig"
 	rig.configure(ActorRef.create(1, 1), class_id)
 	rig.apply_equipment(equipment)
@@ -79,10 +80,12 @@ func _build_live(equipment: Dictionary) -> void:
 
 func _fit_rig(side: float) -> void:
 	rig.set_display_scale(1.0)
-	var height: float = maxf(1.0, rig.visual_height())
-	var factor: float = side * FIT_HEIGHT / height
+	# Fit the idle AND action envelope so the new long sword/staff never
+	# requires enlarging the viewport or changing the actor's proportions.
+	var bounds: Rect2 = (rig as LiveRig).preview_bounds()
+	var factor: float = minf(side * FIT_HEIGHT / maxf(1.0, bounds.size.y), side * 0.92 / maxf(1.0, bounds.size.x))
 	rig.set_display_scale(factor)
-	rig.position = Vector2(side * 0.5, side * FEET_LINE)
+	rig.position = Vector2(side * 0.5 - bounds.get_center().x * factor, side * FEET_LINE)
 
 
 func _build_fallback() -> void:

@@ -1,0 +1,211 @@
+{
+  "status": "PASS offline",
+  "method": "Equivalent original JS solver and control blends; grid 8 idle phases, 16 gait phases, 5 weights, 41 time samples for each class/pose case. Exact sword/staff polygons, all visible armor proxy parts, trinket fit geometry. Not runtime, not a visual-quality test.",
+  "count": 314880,
+  "rows": [
+    {
+      "gear": "sword",
+      "clip": "idle",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": -121.67439661535542,
+      "minHead": 32.93112488459566,
+      "maxArmor": -3,
+      "maxTrinket": -108,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "sword",
+      "clip": "run",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": -121.67439661535542,
+      "minHead": 32.93112488459566,
+      "maxArmor": -3,
+      "maxTrinket": -108,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "sword",
+      "clip": "slash_1",
+      "maxReach": 144.6005404156013,
+      "maxBody": 1.7763568394002505e-15,
+      "maxWeapon": -72.40400092650245,
+      "minHead": 32.93112488459566,
+      "maxArmor": -3,
+      "maxTrinket": -96.01732654545455,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "sword",
+      "clip": "hit",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": -111.18264519795333,
+      "minHead": 32.93112488459566,
+      "maxArmor": -3,
+      "maxTrinket": -96.00869750976562,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "sword",
+      "clip": "death",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": null,
+      "minHead": null,
+      "maxArmor": -3,
+      "maxTrinket": -21,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "sword",
+      "clip": "dash",
+      "maxReach": 129.6919426949878,
+      "maxBody": 0,
+      "maxWeapon": null,
+      "minHead": null,
+      "maxArmor": -3,
+      "maxTrinket": -83.22415952988338,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "staff",
+      "clip": "idle",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": -93.80151625377536,
+      "minHead": 25.819245079410706,
+      "maxArmor": -3,
+      "maxTrinket": -108.10970310634474,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "staff",
+      "clip": "run",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": -93.80151625377536,
+      "minHead": 25.819245079410706,
+      "maxArmor": -3,
+      "maxTrinket": -108.10970310634474,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "staff",
+      "clip": "cast",
+      "maxReach": 139.71321372006375,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": -83.81427954624544,
+      "minHead": 25.819245079410706,
+      "maxArmor": -3,
+      "maxTrinket": -108.10970310634474,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "staff",
+      "clip": "hit",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": -64.88989289386575,
+      "minHead": 25.819245079410706,
+      "maxArmor": -3,
+      "maxTrinket": -96.00869750976562,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "staff",
+      "clip": "death",
+      "maxReach": 139.4786513327344,
+      "maxBody": 8.881784197001252e-16,
+      "maxWeapon": null,
+      "minHead": null,
+      "maxArmor": -3,
+      "maxTrinket": -21,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    },
+    {
+      "gear": "staff",
+      "clip": "dash",
+      "maxReach": 129.6919426949878,
+      "maxBody": 0,
+      "maxWeapon": null,
+      "minHead": null,
+      "maxArmor": -3,
+      "maxTrinket": -83.22415952988338,
+      "armorAt": {
+        "i": 0,
+        "j": 0,
+        "k": 0,
+        "time": 0
+      },
+      "first": null
+    }
+  ]
+}

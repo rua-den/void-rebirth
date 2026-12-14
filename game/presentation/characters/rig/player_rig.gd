@@ -151,7 +151,7 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
 		var distance: float = displacement.length()
 		var seconds: float = float(tick - _last_tick) / SIM_TICKS_PER_SECOND
 		if distance > RigSpec.MOVE_EPSILON and not _dead:
-			_phase = fposmod(_phase + distance / (display_scale * RigSpec.CYCLE_LENGTH), 1.0)
+			_phase = fposmod(_phase + distance / stride_length_world(), 1.0)
 			_move_hold = RUN_HOLD
 			_speed = lerpf(_speed, distance / seconds, 0.5)
 			if absf(displacement.x) > 0.01 and absf(displacement.x) > 0.1 * absf(displacement.y):
@@ -207,6 +207,11 @@ func action_elapsed() -> float:
 
 func hurt_elapsed() -> float:
 	return _hurt_t if _hurt_active else 0.0
+
+
+## Presentation gait length; the locked live adapter supplies its authored stride.
+func stride_length_world() -> float:
+	return display_scale * RigSpec.CYCLE_LENGTH
 
 
 func stride_phase() -> float:
@@ -355,7 +360,7 @@ func _reset_pose() -> void:
 func _step(delta: float) -> void:
 	var run_target: float = 0.0
 	if _preview_mode and _preview_kind == &"run":
-		_phase = fposmod(_phase + PREVIEW_RUN_SPEED * delta / (display_scale * RigSpec.CYCLE_LENGTH), 1.0)
+		_phase = fposmod(_phase + PREVIEW_RUN_SPEED * delta / stride_length_world(), 1.0)
 		_speed = PREVIEW_RUN_SPEED
 		run_target = 1.0
 	elif not _dead:

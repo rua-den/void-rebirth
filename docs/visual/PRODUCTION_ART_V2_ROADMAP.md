@@ -26,3 +26,7 @@ V0.8.1 [character design](CHARACTER_BASE_LOCK.md) and [motion rate seam](MOTION_
 Main supplies four existing enemy scenes and source definitions (Grunt, Swarmer, Brute, Hollow Warden), with five basic actions and Warden enrage. Use those, not duplicate rigs. Preserve actual encounter mechanics and existing 30-wave/farm rules; art work must not grant new attacks, spawns, stats, damage or timing. V2 remains a first-area presentation goal, not a promise of all content or five playable classes.
 
 Follow [canonical review workflow](../REVIEW_HANDOFF.md), [V15 integration spec](features/V15-integration.md), and [F00 verification](../verification/F00-bootstrap.md). Any gameplay change requires actual defect evidence and a matching acceptance rule. Owner controls reverse merge and release naming. Do not treat previous PASS or a static merge as current engine proof.
+
+## V0.9 follow-up — live player adoption
+
+The owner authorized live character adoption after Milo's exercised Linux combat PASS on e23571e. The new adapter candidate uses the locked body in normal ArenaView and rendered ClassPreview while preserving the authoritative combat. See [live integration candidate](reviews/integration-v09-character/CANDIDATE.md). This supersedes the earlier statement that the new body is audition-only for this candidate; custom weapons and additional classes remain preview-only. Same-SHA runtime, parity, owner acceptance and any final reverse merge are still pending. V1.0 remains after main merge only.

@@ -1,6 +1,7 @@
 extends GutTest
 ## V07: live rig preview in the class picker and hero card. Presentation only.
 
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const Fx = preload("res://tests/unit/V06/ui_fixtures.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
@@ -37,6 +38,7 @@ func test_live_preview_instances_the_real_rig_idling_with_gear() -> void:
 	await wait_process_frames(2)
 	assert_true(preview.live)
 	assert_not_null(preview.rig)
+	assert_true(preview.rig is LiveRig,"menu and arena use the same locked renderer")
 	assert_eq(preview.rig.class_id, &"warrior")
 	assert_eq(preview.rig.current_pose, PlayerRig.Pose.IDLE)
 	assert_eq(preview.rig.gear_entry(&"weapon").template_id, &"iron_falchion", "gear applied from the read model")

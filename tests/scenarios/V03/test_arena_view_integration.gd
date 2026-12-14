@@ -2,6 +2,8 @@ extends GutTest
 ## V03/V01 scenario through the real ArenaView: snapshot-driven locomotion, resolved events,
 ## stale-event rejection, retry/generation boundaries and presentation-clock pause.
 
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
+const Source = preload("res://game/presentation/characters/production_lab/equipment_v08/locked_motion.gd")
 const Support = preload("res://tests/unit/V01/rig_support.gd")
 
 
@@ -32,7 +34,8 @@ func test_snapshots_drive_distance_based_running_and_events_drive_actions() -> v
 		view.render(_snapshot(1, tick, at))
 		rig._process(Support.DT)
 	assert_eq(rig.current_pose, PlayerRig.Pose.RUN)
-	assert_almost_eq(rig.stride_phase(), fposmod(150.0 / (2.0 * RigSpec.CYCLE_LENGTH), 1.0), 0.001, "60 ticks of travel = distance / stride length")
+	assert_almost_eq(rig.stride_length_world(), 2.0 * 0.2 * 520.0 * 0.64, 0.0001, "locked run stride in world units")
+	assert_almost_eq(rig.stride_phase(), fposmod(150.0 / (2.0 * 0.2 * 520.0 * 0.64), 1.0), 0.001, "60 ticks of travel = distance / locked stride length")
 	assert_eq(rig.position, at)
 
 	assert_true(view.play_combat_action(ActorRef.create(1, 1)), "the resolved event of the live player animates the rig")
@@ -149,7 +152,7 @@ func test_batched_snapshots_preserve_gait_distance_across_reversal() -> void:
 	view.render(_snapshot(1, 2, Vector2(2.5, 0)), true)
 	view.render(_snapshot(1, 3, Vector2.ZERO), true)
 	view.present_frame(0.5)
-	var expected := fposmod(initial_phase + 5.0 / (rig.display_scale * RigSpec.CYCLE_LENGTH), 1.0)
+	var expected := fposmod(initial_phase + 5.0 / (rig.display_scale * 0.2 * 520.0 * 0.64), 1.0)
 	assert_almost_eq(rig.stride_phase(), expected, 0.001, "both simulation segments contribute, not just net displacement")
 	assert_almost_eq(rig.position.x, 1.25, 0.001, "display still blends the last two completed positions")
 	var phase_after := rig.stride_phase()
@@ -170,3 +173,95 @@ func test_stale_death_row_cannot_move_replacement_player() -> void:
 	view.apply_combat_events([stale])
 	assert_false(rig.is_dead(), "stale event cannot kill a new generation")
 	assert_eq(rig.position, at, "stale event must not move its visual anchor either")
+
+
+## V0.9 live character adoption. Prove actual node/pose, not a preview
+## screenshot or a hidden second rig with the old player still rendering.
+func test_normal_arena_instantiates_one_locked_body_for_both_classes() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	for i: int in 2:
+		var class_id: StringName = &"warrior" if i==0 else &"mage"
+		view.render(_snapshot(i+1,1,Vector2(12,18),class_id))
+		var rig := _rig(view) as LiveRig
+		assert_not_null(rig, "normal ArenaView uses the locked adapter")
+		if rig==null:
+			return
+		var body := rig.body_renderer()
+		assert_not_null(body)
+		assert_eq(rig.get_child_count(),1,"one renderer, no hidden legacy scene")
+		assert_eq(body.get_bone_count(),15)
+		assert_eq(body.get_mount_ids().size(),17)
+		assert_eq(body.get_body_palette()["primary"],Color("17171c"))
+		assert_eq(body.get_body_palette()["far_limb"],Color("29292f"))
+		assert_eq(body.equipped_armor_tier(),0,"no baked armor")
+		assert_eq(body.get_loadout(),"sword" if i==0 else "staff")
+		assert_eq(rig.rendered_motion_id(),"combat_idle" if i==0 else "mage_idle")
+		assert_not_null(rig.anchor(&"WeaponAnchor"))
+		assert_eq(rig.position,Vector2(12,18))
+
+
+func _assert_locked_pose(actual: Dictionary,expected: Dictionary,label: String) -> void:
+	assert_false(actual.is_empty(),label)
+	for id: String in expected:
+		if expected[id] is Vector2:
+			var point: Vector2 = actual[id]
+			assert_almost_eq(point.distance_to(expected[id]),0.0,0.03,label+" "+id)
+
+
+func test_resolved_hit_drives_exact_locked_slash_and_cast_and_target_facing() -> void:
+	var source := Source.new()
+	assert_true(source.load_locked_library())
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	for i: int in 2:
+		var class_id: StringName = &"warrior" if i==0 else &"mage"
+		var clip := "slash_1" if i==0 else "cast"
+		var moment := 0.225 if i==0 else 0.320
+		var generation := i+1
+		var at := Vector2(20,10)
+		view.render(_snapshot(generation,1,at,class_id))
+		var rig := _rig(view) as LiveRig
+		assert_not_null(rig)
+		if rig==null:
+			return
+		assert_false(view.play_combat_action(ActorRef.create(generation+1,1),Vector2(-200,10)),"stale event must not animate or turn")
+		assert_true(view.play_combat_action(ActorRef.create(generation,1),Vector2(-200,10)))
+		rig._process(moment)
+		assert_eq(rig.rendered_motion_id(),clip)
+		var expected := source.sample_pose(clip,moment)
+		_assert_locked_pose(rig.rendered_pose(),expected,clip)
+		var body := rig.body_renderer()
+		_assert_locked_pose(body.get_pose_data(),expected,"actual renderer "+clip)
+		var wrist: Vector2 = expected["r_wrist"]
+		assert_almost_eq(body.get_slot("main_hand").distance_to(Vector2(-wrist.x,wrist.y)),0.0,0.04,"resolved left-facing real grip")
+		assert_eq(rig.position,at,"presentation never moves authoritative actor")
+		view.set_presentation_clock(true,4)
+		var held := rig.rendered_pose()
+		rig._process(0.25)
+		_assert_locked_pose(rig.rendered_pose(),held,"paused actual pose")
+		view.set_presentation_clock(false,1)
+
+
+func test_locked_death_holds_pose_and_retry_restores_bare_live_body() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	view.render(_snapshot(3,1,Vector2(20,10),&"mage"))
+	var rig := _rig(view) as LiveRig
+	assert_not_null(rig)
+	if rig==null:
+		return
+	assert_true(rig.play_death(ActorRef.create(3,1)))
+	rig._process(1.0)
+	assert_eq(rig.rendered_motion_id(),"death")
+	assert_false(rig.body_renderer().is_armed(),"authored death has no held prop")
+	var held := rig.rendered_pose()
+	rig._process(1.0)
+	_assert_locked_pose(rig.rendered_pose(),held,"terminal pose")
+	assert_eq(rig.position,Vector2(20,10))
+	view.render(_snapshot(4,1,Vector2(0,0),&"mage"))
+	var fresh := _rig(view) as LiveRig
+	assert_not_null(fresh)
+	if fresh==null:
+		return
+	assert_false(fresh.is_dead())
+	assert_eq(fresh.rendered_motion_id(),"mage_idle")
+	assert_true(fresh.body_renderer().is_armed())
+	assert_eq(fresh.body_renderer().equipped_armor_tier(),0)

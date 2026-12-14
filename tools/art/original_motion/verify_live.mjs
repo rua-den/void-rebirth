@@ -1,0 +1,53 @@
+// Reproduce live adapter blend matrix using the original equation oracle.
+// No Godot or external dependencies. This is not an engine acceptance test.
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const here=path.dirname(fileURLToPath(import.meta.url));
+const root=path.resolve(here,"../../..");
+const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));
+const data=read("game/presentation/characters/production_lab/motion_v07/library.json");
+Object.assign(data.clips,read("game/presentation/characters/production_lab/equipment_v08/lock_overrides.json").clips);
+const result=(()=>{
+const K=data.controls,C=data.clips,drills=data.drills,pi=Math.PI,rad=d=>d*pi/180,mod=(a,b)=>((a%b)+b)%b,clamp=(a,l,h)=>Math.min(h,Math.max(l,a)),sm=u=>{u=clamp(u,0,1);return u*u*(3-2*u)},lerp=(a,b,u)=>a+(b-a)*u;
+function foot(t,T,g){const [s,v,front,lift]=g;const q=mod(t,T);const pitch0=-13,pitch1=32,roll=p=>-(p<0?-12:18)*(Math.cos(rad(p))-1);let pitch,x,y;
+if(q<=s){pitch=q<s*.28?lerp(pitch0,0,sm(q/(s*.28))):lerp(0,pitch1,sm((q-s*.65)/(s*.35)));x=front-v*q+roll(pitch);y=0;}else{const u=(q-s)/(T-s),u2=u*u,u3=u2*u,m=-v*(T-s),off=front-v*s+roll(pitch1),touch=front+roll(pitch0),arc=Math.sin(pi*u)**2;x=(2*u3-3*u2+1)*off+(u3-2*u2+u)*m+(-2*u3+3*u2)*touch+(u3-u2)*m;y=lift*arc;pitch=lerp(pitch1,pitch0,sm(u))-24*arc;}return [x,y,pitch]}
+function gait(c,t){const T=c.duration,g=c.gait,phase=2*pi*t/T,r=foot(t,T,g),l=foot(t+T/2,T,g),w=Math.cos(phase-.25);const p={h:g[4]+g[5]*Math.cos(2*phase+1),lean:g[6]+2.5*Math.cos(2*phase),head:4+1.5*Math.sin(2*phase),rx:r[0],rl:r[1],rf:r[2],lx:l[0],ll:l[1],lf:l[2],ru:-2-g[7]*w,rlow:79-g[8]*w,lu:-2+g[7]*w,llow:79+g[8]*w,sword:22,x:0,rise:0};if(c.weight_shift){const [h,x,l]=c.weight_shift;p.h+=h*(1-Math.cos(2*phase));p.x+=x*Math.sin(2*phase);p.lean+=l*Math.sin(2*phase)}return p}
+function slope(a,b,dt1,dt2){if(a*b<=0)return 0;const w1=2*dt2+dt1,w2=dt2+2*dt1;return (w1+w2)/(w1/a+w2/b)}
+function keys(c,t){const r=c.keys;let i=0;while(i<r.length-2&&t>=r[i+1][0])i++;const a=r[i],b=r[i+1],d=b[0]-a[0],u=clamp((t-a[0])/d,0,1),u2=u*u,u3=u2*u;const out={};for(let j=0;j<K.length;j++){const x=a[1][j],y=b[1][j],sec=(y-x)/d;let m0=0,m1=0;if(i>0){const prev=r[i-1],dt=a[0]-prev[0];m0=slope((x-prev[1][j])/dt,sec,dt,d)}else if(c.loop&&r.length>2){const prev=r[r.length-2],dt=c.duration-prev[0];m0=slope((x-prev[1][j])/dt,sec,dt,d)}if(i+2<r.length){const next=r[i+2],dt=next[0]-b[0];m1=slope(sec,(next[1][j]-y)/dt,d,dt)}else if(c.loop&&r.length>2){const next=r[1],dt=next[0];m1=slope(sec,(next[1][j]-y)/dt,d,dt)}out[K[j]]=(2*u3-3*u2+1)*x+(u3-2*u2+u)*d*m0+(-2*u3+3*u2)*y+(u3-u2)*d*m1;}return out}
+function sample(id,time,gear="auto"){const c=C[id],t=c.loop?mod(time,c.duration):clamp(time,0,c.duration);const p=c.gait?gait(c,t):keys(c,t);gear=gear==="auto"?c.gear:gear;if(c.group==="Locomotion"&&gear!=="none"){if(gear==="staff")Object.assign(p,{ru:31+5*Math.sin(2*pi*t/c.duration),rlow:99,sword:5});else Object.assign(p,{ru:10+10*Math.sin(2*pi*t/c.duration),rlow:95,sword:25});}return p}
+const plus=(a,b)=>[a[0]+b[0],a[1]+b[1]],minus=(a,b)=>[a[0]-b[0],a[1]-b[1]],scale=(a,s)=>[a[0]*s,a[1]*s],dist=(a,b)=>Math.hypot(...minus(a,b)),up=a=>[Math.sin(rad(a)),-Math.cos(rad(a))],down=a=>[Math.sin(rad(a)),Math.cos(rad(a))];
+function solve(p){const hip=[p.x,-p.h-p.rise],neck=plus(hip,scale(up(p.lean),86)),head=plus(neck,scale(up(p.head),41)),shoulder=plus(hip,scale(minus(neck,hip),.88)),o={hip,neck,head,shoulder,sword:up(p.sword)};for(const s of ["r","l"]){const a=rad(p[s+"f"]),ax=[Math.cos(a),Math.sin(a)],ankle=[p[s+"x"],-8-Math.max(-12*ax[1],18*ax[1])-p[s+"l"]-p.rise],d=dist(hip,ankle),dir=scale(minus(ankle,hip),1/d),knee=plus(plus(hip,scale(dir,d/2)),scale([dir[1],-dir[0]],Math.sqrt(Math.max(0,76**2-d*d/4)))),elbow=plus(shoulder,scale(down(p[s+"u"]),56)),wrist=plus(elbow,scale(down(p[s+"low"]),50));Object.assign(o,{[s+"_knee"]:knee,[s+"_ankle"]:ankle,[s+"_heel"]:plus(ankle,scale(ax,-12)),[s+"_toe"]:plus(ankle,scale(ax,18)),[s+"_elbow"]:elbow,[s+"_wrist"]:wrist,[s+"_reach"]:d})}return o}
+function inspect(o,gear){let reach=0,ground=-Infinity,tip=-Infinity,height=0,width=0,err=0;for(const s of ["r","l"]){reach=Math.max(reach,o[s+"_reach"]);err=Math.max(err,Math.abs(dist(o.hip,o[s+"_knee"])-76),Math.abs(dist(o[s+"_knee"],o[s+"_ankle"])-76),Math.abs(dist(o.shoulder,o[s+"_elbow"])-56),Math.abs(dist(o[s+"_elbow"],o[s+"_wrist"])-50));ground=Math.max(ground,o[s+"_heel"][1]+8,o[s+"_toe"][1]+8,o[s+"_knee"][1]+9,o[s+"_wrist"][1]+9,o[s+"_elbow"][1]+8,o[s+"_ankle"][1]+8)}ground=Math.max(ground,o.head[1]+40,o.hip[1]+10.5,o.neck[1]+10.5);for(const [k,v] of Object.entries(o)){if(!Array.isArray(v)||k==="sword")continue;const r=k==="head"?40:12;height=Math.max(height,-v[1]+r);width=Math.max(width,Math.abs(v[0])+r)}if(gear!=="none"){const len=gear==="staff"?110:124,back=gear==="staff"?-64:-15;for(const [l,r] of [[len,gear==="staff"?10:0],[back,5]]){const v=plus(o.r_wrist,scale(o.sword,l));tip=Math.max(tip,v[1]+r);height=Math.max(height,-v[1]+r);width=Math.max(width,Math.abs(v[0])+r)}}return {reach,ground,tip,height,width,err}}
+function drill(id,time){const d=drills[id];let t=clamp(time,0,d.duration);for(let i=0;i<d.ids.length;i++){const id=d.ids[i],dur=C[id].duration;if(t<=dur||i===d.ids.length-1)return sample(id,t,d.gear);t-=dur;if(t<=d.bridge){const a=sample(id,dur,d.gear),b=sample(d.ids[i+1],0,d.gear),w=sm(t/d.bridge);return Object.fromEntries(K.map(k=>[k,lerp(a[k],b[k],w)]))}t-=d.bridge;}throw Error("drill")}
+function verify(){const results=[];let count=0;for(const [id,c] of [...Object.entries(C),...Object.entries(drills)]){let reach=0,ground=-Infinity,tip=-Infinity,height=0,width=0,err=0;let bad=[];for(const gear of c.group==="Locomotion"?["none","sword","staff"]:[c.gear])for(let n=0;n<=Math.ceil(c.duration*1000);n++){const t=Math.min(n/1000,c.duration),o=solve(drills[id]?drill(id,t):sample(id,t,gear)),a=inspect(o,gear);count++;reach=Math.max(reach,a.reach);ground=Math.max(ground,a.ground);tip=Math.max(tip,a.tip);height=Math.max(height,a.height);width=Math.max(width,a.width);err=Math.max(err,a.err);if((a.reach>=151.95||a.ground>.03||a.tip>.03||a.err>1e-6)&&bad.length<2)bad.push({t,gear,reach:a.reach,ground:a.ground,tip:a.tip===-Infinity?null:a.tip})}results.push({id,reach:+reach.toFixed(3),ground:+ground.toFixed(3),weaponY:tip===-Infinity?null:+tip.toFixed(3),height:+height.toFixed(3),width:+width.toFixed(3),segmentError:err,bad})}return {count,results}}
+
+
+const sword=[[[-15,-5],[18,-5],[18,5],[-15,5]],[[12,-14],[19,-14],[23,0],[19,14],[12,14]],[[19,-9],[102,-9],[124,0],[102,9],[19,9]],[[22,-2],[118,0],[22,4]],[[-6,-5],[7,-5],[7,5],[-6,5]]];
+const staff=[[[-64,-4],[98,-4],[104,0],[98,4],[-64,4]],[[-62,-1],[99,-1],[99,1],[-62,1]],[[92,-9],[110,-10],[120,0],[110,10],[92,9],[99,0]],[[100,0],[110,-8],[118,0],[110,8]],[[-9,-6],[9,-6],[9,6],[-9,6]]];
+const unit=v=>scale(v,1/Math.hypot(...v));
+function polygon(v,origin,axis){const n=[-axis[1],axis[0]];return v.map(([x,y])=>plus(origin,plus(scale(axis,x),scale(n,y))))}
+function polyDist(p,v){let inside=false,m=Infinity;for(let i=0,j=v.length-1;i<v.length;j=i++){const a=v[j],b=v[i],d=minus(b,a),q=minus(p,a),u=clamp((q[0]*d[0]+q[1]*d[1])/(d[0]*d[0]+d[1]*d[1]),0,1);m=Math.min(m,dist(p,plus(a,scale(d,u))));if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside?0:m}
+const chest=[[-30,-15],[25,-23],[35,-12],[35,12],[25,23],[-30,15]],belt=[[-15,-5],[15,-5],[15,5],[-15,5]],bracer=[[-13,-7],[12,-8],[12,8],[-13,7]],leg=[[-22,-8],[25,-8],[25,8],[-22,8]],boot=[[-10,-5],[8,-6],[16,-3],[16,5],[-10,5]],shoulder=[[-8,-13],[17,-11],[17,11],[-8,13]];
+const bone=[[-8,2],[-1,2],[0,12],[4,18],[-2,22],[-9,18],[-5,12]],ember=[[-10,0],[0,-8],[10,0],[0,8]],shard=[[-9,0],[0,-7],[12,0],[0,7]];
+const mix=(a,b,w)=>Object.fromEntries(K.map(k=>[k,lerp(a[k],b[k],w)]));
+function live(gear,clock,phase,weight,clip,t){let p=sample(gear==="staff"?"mage_idle":"combat_idle",clock);if(weight>0)p=mix(p,sample("run",phase*C.run.duration,gear),weight);if(clip==="death")p=mix(p,sample(clip,t),sm(t/.05));else if(clip==="hit"||clip==="slash_1"||clip==="cast"){const fade=clip==="hit"?[.025,.09]:[.05,.12];p=mix(p,sample(clip,t),sm(t/fade[0])*(1-sm((t-C[clip].duration+fade[1])/fade[1])))}else if(clip==="dash")p=sample(clip,t);return solve(p)}
+const rows=[];let count=0;
+for(const gear of ["sword","staff"])for(const clip of ["idle","run",gear==="sword"?"slash_1":"cast","hit","death","dash"]){
+let maxReach=0,maxBody=-Infinity,maxWeapon=-Infinity,minHead=Infinity,maxArmor=-Infinity,maxTrinket=-Infinity,armorAt=null,first=null;
+for(let i=0;i<8;i++)for(let j=0;j<16;j++)for(let k=0;k<=4;k++)for(let n=0;n<=40;n++){
+ const time=(C[clip]?.duration||C[gear==="staff"?"mage_idle":"combat_idle"].duration)*n/40, o=live(gear,i*(gear==="staff"?1.6:1.1)/8,j/16,k/4,clip,time),g=inspect(o,"none");
+ const torso=unit(minus(o.neck,o.hip));const y=v=>Math.max(...v.map(p=>p[1]));let armor=Math.max(y(polygon(chest,plus(o.hip,scale(torso,43)),torso)),y(polygon(belt,o.hip,[1,0])));
+ for(const side of ["r","l"]){let upper=unit(minus(o[side+"_elbow"],o.shoulder)),fore=unit(minus(o[side+"_wrist"],o[side+"_elbow"])),thigh=unit(minus(o[side+"_knee"],o.hip)),footAxis=unit(minus(o[side+"_toe"],o[side+"_ankle"]));armor=Math.max(armor,y(polygon(bracer,plus(o[side+"_elbow"],scale(fore,32)),fore)),y(polygon(leg,plus(o.hip,scale(thigh,36)),thigh)),y(polygon(boot,o[side+"_ankle"],footAxis)),y(polygon(shoulder,o.shoulder,upper)))}
+ const shardOrigin=plus(o.hip,plus(scale(torso,68),scale([-torso[1],torso[0]],18)));
+ const trinket=Math.max(y(polygon(bone,o.hip,[1,0])),y(polygon(ember,plus(o.hip,scale(torso,43)),torso)),y(polygon(shard,shardOrigin,torso)));
+ let weapon=-Infinity,clear=Infinity;if(!["death","dash"].includes(clip)){const polys=(gear==="sword"?sword:staff).map(v=>polygon(v,o.r_wrist,o.sword));weapon=Math.max(...polys.map(y));clear=Math.min(...polys.map(v=>polyDist(o.head,v)))-40}
+ maxReach=Math.max(maxReach,g.reach);maxBody=Math.max(maxBody,g.ground);maxWeapon=Math.max(maxWeapon,weapon);minHead=Math.min(minHead,clear);if(armor>maxArmor){maxArmor=armor;armorAt={i,j,k,time}}maxTrinket=Math.max(maxTrinket,trinket);if(!first&&(g.reach>=151.95||g.ground>.03||weapon>.03||clear<0||armor>.03||trinket>.03))first={i,j,k,time,reach:g.reach,body:g.ground,weapon,clear,armor,trinket};count++
+}
+rows.push({gear,clip,maxReach,maxBody,maxWeapon:Number.isFinite(maxWeapon)?maxWeapon:null,minHead:Number.isFinite(minHead)?minHead:null,maxArmor,maxTrinket,armorAt,first})
+}
+return {count,rows};
+
+})();
+console.log(JSON.stringify(result,null,2));
+if(result.rows.some(row=>row.first))process.exitCode=1;

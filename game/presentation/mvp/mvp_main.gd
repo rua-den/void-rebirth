@@ -368,7 +368,9 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 			continue
 		accepted.append(event)
 		if event.get("type", &"") == SimEvent.ATTACK_HIT:
-			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]))
+			var target: Variant = event.get("target_position", Vector2.INF)
+			var aim: Vector2 = target if target is Vector2 else Vector2.INF
+			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]), aim)
 	if accepted.is_empty():
 		return
 	_arena_view.apply_combat_events(accepted)

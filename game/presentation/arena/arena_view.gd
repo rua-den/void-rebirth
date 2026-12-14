@@ -4,6 +4,7 @@ extends Node2D
 ## back, never moves an actor): render(snapshot) stores a copy and redraws. Placeholder v0 SVGs
 ## from assets/ by definition id; colored circles when a texture is missing.
 
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const FloorArt = preload("res://game/presentation/environment/arena_floor_art.gd")
 const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
@@ -84,7 +85,7 @@ func _sync_player_rig() -> void:
 	else:
 		if _player_rig == null or not _player_rig.actor_ref.equals(player_entry.actor.actor) or _player_rig.class_id != player_entry.actor.definition_id:
 			_clear_player_rig()
-			_player_rig = StickmanRig.new()
+			_player_rig = LiveRig.new()
 			_player_rig.name = "PlayerStickmanRig"
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
 			_player_rig.apply_equipment(_player_equipment)
@@ -245,8 +246,13 @@ func _sync_fx_bindings() -> void:
 
 
 ## F14 calls this on ATTACK_HIT; only the live player reference can animate the rig.
-func play_combat_action(actor_ref: ActorRef) -> bool:
-	return _player_rig != null and _player_rig.play_combat_action(actor_ref)
+func play_combat_action(actor_ref: ActorRef, target_position: Vector2 = Vector2.INF) -> bool:
+	if _player_rig == null or not _player_rig.actor_ref.equals(actor_ref) or _player_rig.is_dead():
+		return false
+	# The resolved target anchor is presentation information, never an aim intent.
+	if _player_rig is LiveRig:
+		(_player_rig as LiveRig).face_resolved_target(target_position)
+	return _player_rig.play_combat_action(actor_ref)
 
 
 func _clear_player_rig() -> void:
