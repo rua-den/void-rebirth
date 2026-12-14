@@ -7,3 +7,8 @@ addons/gut/
 artifacts/
 __pycache__/
 *.pyc
+# Documentation and review media are not runtime resources (see docs/.gdignore).
+# Ignore only generated sidecars in docs; keep game/asset UIDs and import settings.
+/docs/**/*.import
+/docs/**/*.translation
+/docs/**/*.uid
