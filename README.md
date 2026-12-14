@@ -40,3 +40,15 @@ Launch the development arena directly on Windows after setup:
 ```
 
 Use `1` for Warrior, `2` for Mage, `R` to retry, `Space` to pause, and `F` to change speed. [Prototype evidence](docs/verification/DEMO1-F12.md)
+
+## Windows release candidate
+
+For an isolated Win64 export from an exact clean commit (not the developer checkout's editor cache):
+
+```powershell
+python tools/release/test_build_windows.py
+python tools/release/build_windows.py --check-only
+python tools/release/build_windows.py
+```
+
+See the [release candidate build and device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md). The build downloads the checksum-pinned Godot Standard export templates (~1.28 GB) unless supplied with `--templates-archive`. Only the generated game ZIP is distributable; keep audit logs separate. This workflow is a candidate pending independent execution and Windows acceptance, not a published V1.0 build.
