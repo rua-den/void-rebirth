@@ -1,0 +1,294 @@
+{
+  "candidate": "7f1c8ee2f3b61541cea985bbe04f73c0ebc053eb",
+  "parity_baseline": "e23571efee8c96d283bf4a2c2f76344e4cef7627",
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "manifest": {
+    "file": "suites.json",
+    "suite_count": 29
+  },
+  "cases": 704,
+  "commands_exit": {
+    "engine-version": 0,
+    "clean-import": 0,
+    "normal": 0,
+    "suite-F01": 0,
+    "suite-F02": 0,
+    "suite-F03": 0,
+    "suite-F04": 0,
+    "suite-F05": 0,
+    "suite-F06": 0,
+    "suite-F12": 0,
+    "suite-F13": 0,
+    "suite-F14": 0,
+    "suite-F15": 0,
+    "suite-DEMO1": 0,
+    "suite-F10": 0,
+    "suite-F11": 0,
+    "suite-F07": 0,
+    "suite-F07_CANONICAL": 0,
+    "suite-F08": 0,
+    "suite-F09": 0,
+    "suite-V01": 0,
+    "suite-V02": 0,
+    "suite-V03": 0,
+    "suite-V04": 0,
+    "suite-V05": 0,
+    "suite-V06": 0,
+    "suite-V08": 0,
+    "suite-V09": 0,
+    "suite-V11": 0,
+    "suite-V07": 0,
+    "suite-V10": 0,
+    "suite-V14": 0,
+    "headless-smoke": 0,
+    "mvp-launch-smoke": 0,
+    "control-intentional-failure": 1,
+    "control-zero-tests": 1,
+    "control-timeout": 1,
+    "control-missing-engine": 1,
+    "control-wrong-engine": 1,
+    "control-suite-mismatch": 1
+  },
+  "controls": [
+    {
+      "control": "intentional-failure",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "test_failure",
+      "evidence": "control-intentional-failure/result.json"
+    },
+    {
+      "control": "zero-tests",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "zero_tests",
+      "evidence": "control-zero-tests/result.json"
+    },
+    {
+      "control": "timeout",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "timeout",
+      "evidence": "control-timeout/result.json"
+    },
+    {
+      "control": "missing-engine",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "missing_engine",
+      "evidence": "control-missing-engine/result.json"
+    },
+    {
+      "control": "wrong-engine",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "wrong_version",
+      "evidence": "control-wrong-engine/result.json"
+    },
+    {
+      "control": "suite-mismatch",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "suite_missing_script",
+      "evidence": "control-suite-mismatch/result.json"
+    }
+  ],
+  "traces": {
+    "parity/warrior-1": {
+      "candidate_sha256": "ef112a77723076652ada79481713775e2fd29de7318f066d454a4cdad2ead3ca",
+      "previous_sha256": "ef112a77723076652ada79481713775e2fd29de7318f066d454a4cdad2ead3ca",
+      "rows": {
+        "publication": 18,
+        "tick": 2400,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/warrior-2": {
+      "candidate_sha256": "57097aab432866ae7194837bde93e6dde2c13cd11a0c31968ebd715b9fedd380",
+      "previous_sha256": "57097aab432866ae7194837bde93e6dde2c13cd11a0c31968ebd715b9fedd380",
+      "rows": {
+        "publication": 18,
+        "tick": 2400,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/warrior-4": {
+      "candidate_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "previous_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "rows": {
+        "publication": 18,
+        "tick": 2401,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/mage-1": {
+      "candidate_sha256": "cfd0c2b237456230a2391264cfd1bf68253d0ae084691e5e426304d1f154fb0f",
+      "previous_sha256": "cfd0c2b237456230a2391264cfd1bf68253d0ae084691e5e426304d1f154fb0f",
+      "rows": {
+        "publication": 23,
+        "tick": 2400,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/mage-2": {
+      "candidate_sha256": "b12c7130ec265228c8f9141e0e450c4b7bfc251a378dee85915e9a1c42721c50",
+      "previous_sha256": "b12c7130ec265228c8f9141e0e450c4b7bfc251a378dee85915e9a1c42721c50",
+      "rows": {
+        "publication": 23,
+        "tick": 2400,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/mage-4": {
+      "candidate_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "previous_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "rows": {
+        "publication": 23,
+        "tick": 2401,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "presentation-parity/warrior-4": {
+      "candidate_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "previous_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "rows": {
+        "publication": 18,
+        "tick": 2401,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "presentation-parity/mage-4": {
+      "candidate_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "previous_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "rows": {
+        "publication": 23,
+        "tick": 2401,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    }
+  },
+  "recordings": {
+    "normal-warrior.mp4": {
+      "sha256": "8914038d533e29a3f467cf81bf531dc3ee06c465333e1d19a5be95d57646c0cd",
+      "bytes": 4334676
+    },
+    "normal-mage.mp4": {
+      "sha256": "128ed96ffef49a0fff9fff21221879a9bffed4b1b28801e1ee2fd72ceb28c800",
+      "bytes": 4340449
+    },
+    "warden-death-retry.mp4": {
+      "sha256": "3a4e7bb597b2f0a935129f08c5c8d1866917e5b8b87af38458cc6e927e3f3f03",
+      "bytes": 6157663
+    },
+    "real-retry.mp4": {
+      "sha256": "23e171546dd07811305b19fbf4fccf1f1864aac8cac6ab58d0d9a808ce5e5ff0",
+      "bytes": 4022329
+    },
+    "v09-live-stickman-farm.mp4": {
+      "sha256": "84c1eac2db94b2b09c3e0f26249eccf67d3c3880fb0b5c6bc86b73a2d3f23b21",
+      "bytes": 1577537
+    },
+    "VOID-V09-Live-Character-Godot.mp4": {
+      "sha256": "b289a77c06345f981dc40e2c81e3c67992f953ec8703d8db8056c34fe89e6cf8",
+      "bytes": 3034689
+    }
+  },
+  "natural_facing": [
+    {
+      "end_wave": 8,
+      "hit_rows": 83,
+      "pending_facing_changes": 0,
+      "prior_action_active": 0,
+      "role": "warrior",
+      "starting_wave": 1
+    },
+    {
+      "end_wave": 20,
+      "hit_rows": 16,
+      "pending_facing_changes": 3,
+      "prior_action_active": 0,
+      "role": "warrior",
+      "starting_wave": 20
+    },
+    {
+      "end_wave": 30,
+      "hit_rows": 14,
+      "pending_facing_changes": 0,
+      "prior_action_active": 0,
+      "role": "warrior",
+      "starting_wave": 30
+    },
+    {
+      "end_wave": 8,
+      "hit_rows": 64,
+      "pending_facing_changes": 1,
+      "prior_action_active": 0,
+      "role": "mage",
+      "starting_wave": 1
+    },
+    {
+      "end_wave": 20,
+      "hit_rows": 17,
+      "pending_facing_changes": 5,
+      "prior_action_active": 0,
+      "role": "mage",
+      "starting_wave": 20
+    },
+    {
+      "end_wave": 30,
+      "hit_rows": 11,
+      "pending_facing_changes": 0,
+      "prior_action_active": 0,
+      "role": "mage",
+      "starting_wave": 30
+    }
+  ]
+}
