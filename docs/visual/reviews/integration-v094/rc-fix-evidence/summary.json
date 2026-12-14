@@ -1,0 +1,39 @@
+{
+  "source_sha": "06758273a69d48ada0e4af5a1d865305b467b5a6",
+  "status": "EXPORT_AND_SAME_PRESET_AUDIT_PASS_WINDOWS_RUNTIME_NOT_RUN",
+  "godot_version": "4.7.2.stable.official.ed1daf0bf",
+  "template_archive_sha256": "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011",
+  "resource_audit_sha256": "154437b0b59f968a4d673f98c9affd0dcb6161a51c00ed5efb0cb65994f8d0eb",
+  "package_sha256": "4efde73db8dc463b3fd33fc0712981e83aee29a0354ee4865832d10aa1f5d8b7",
+  "payload_sha256": {
+    "PLAY.txt": "e4074c3c8c539a89b67e338e122f66761513a994d4034b2d343c4bba64e92eaf",
+    "VOID-REBIRTH.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "VOID-REBIRTH.pck": "7907a42fd3ef969e4707be1a438a8a5c1dabd6505a89e22a09341a11f44e44df"
+  },
+  "same_preset_resource_zip": {
+    "file_count": 422,
+    "live_motion_sha256": {
+      "game/presentation/characters/production_lab/equipment_v08/lock_overrides.json": "42f0ed32e90441246d459418fea0f25a79514c6713fb8b9b9a1f02fc4669e55d",
+      "game/presentation/characters/production_lab/motion_v07/library.json": "40348b5e9a3db26827ecfacdfe216b7717b73010a350f7faf58151ce364e22cb"
+    }
+  },
+  "windows_runtime": "NOT_RUN",
+  "linux_pack_verified": {
+    "write": [
+      "WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.",
+      "PACKED write warrior slash_1 armor=2 bones=15",
+      "PACKED write mage cast armor=2 bones=15",
+      "PACKAGE_QA_OK write",
+      "WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details)."
+    ],
+    "read": [
+      "WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.",
+      "PACKED read warrior slash_1 armor=2 bones=15",
+      "PACKED read mage cast armor=2 bones=15",
+      "PACKAGE_QA_OK read",
+      "WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details)."
+    ]
+  },
+  "package_bytes": 38810595,
+  "source_qa": "Historical 709/709 on 6ae869a. Frozen game/asset/project/test blobs byte-identical. Final integration CI not run."
+}
