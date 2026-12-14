@@ -1,0 +1,750 @@
+{
+  "720": {
+    "menu_warrior": {
+      "frame_pixels_diff_gt5": 973
+    },
+    "menu_action_warrior": {
+      "frame_pixels_diff_gt5": 1038
+    },
+    "warrior_w1_s1_left": {
+      "frame_pixels_diff_gt5": 338,
+      "local_pixels_diff_gt5": 267,
+      "17171C": [
+        768,
+        790
+      ],
+      "29292F": [
+        263,
+        277
+      ],
+      "6B6078": [
+        25,
+        46
+      ]
+    },
+    "warrior_w1_s1_right": {
+      "frame_pixels_diff_gt5": 338,
+      "local_pixels_diff_gt5": 267,
+      "17171C": [
+        768,
+        790
+      ],
+      "29292F": [
+        263,
+        277
+      ],
+      "6B6078": [
+        25,
+        46
+      ],
+      "hidden_rig_pixels_diff_gt5": 71,
+      "hero_pixels_diff_gt5": [
+        2984,
+        3034
+      ]
+    },
+    "warrior_w1_s1_right-edge": {
+      "frame_pixels_diff_gt5": 315,
+      "local_pixels_diff_gt5": 244,
+      "17171C": [
+        378,
+        394
+      ],
+      "29292F": [
+        260,
+        280
+      ],
+      "6B6078": [
+        27,
+        27
+      ]
+    },
+    "warrior_w1_s4_left": {
+      "frame_pixels_diff_gt5": 316,
+      "local_pixels_diff_gt5": 245,
+      "17171C": [
+        757,
+        788
+      ],
+      "29292F": [
+        228,
+        245
+      ],
+      "6B6078": [
+        26,
+        27
+      ],
+      "hidden_rig_pixels_diff_gt5": 71,
+      "hero_pixels_diff_gt5": [
+        2025,
+        2066
+      ]
+    },
+    "warrior_w1_s4_right": {
+      "frame_pixels_diff_gt5": 338,
+      "local_pixels_diff_gt5": 267,
+      "17171C": [
+        768,
+        790
+      ],
+      "29292F": [
+        264,
+        278
+      ],
+      "6B6078": [
+        25,
+        46
+      ]
+    },
+    "warrior_w30_s1_left": {
+      "frame_pixels_diff_gt5": 204,
+      "local_pixels_diff_gt5": 133,
+      "17171C": [
+        407,
+        429
+      ],
+      "29292F": [
+        114,
+        117
+      ],
+      "6B6078": [
+        15,
+        14
+      ]
+    },
+    "warrior_w30_s1_right": {
+      "frame_pixels_diff_gt5": 214,
+      "local_pixels_diff_gt5": 143,
+      "17171C": [
+        417,
+        429
+      ],
+      "29292F": [
+        145,
+        152
+      ],
+      "6B6078": [
+        16,
+        20
+      ],
+      "hidden_rig_pixels_diff_gt5": 71,
+      "hero_pixels_diff_gt5": [
+        2863,
+        2893
+      ]
+    },
+    "warrior_w30_s1_right-edge": {
+      "frame_pixels_diff_gt5": 218,
+      "local_pixels_diff_gt5": 147,
+      "17171C": [
+        414,
+        426
+      ],
+      "29292F": [
+        140,
+        152
+      ],
+      "6B6078": [
+        16,
+        24
+      ]
+    },
+    "warrior_w30_s4_left": {
+      "frame_pixels_diff_gt5": 200,
+      "local_pixels_diff_gt5": 129,
+      "17171C": [
+        416,
+        430
+      ],
+      "29292F": [
+        140,
+        143
+      ],
+      "6B6078": [
+        10,
+        25
+      ],
+      "hidden_rig_pixels_diff_gt5": 71,
+      "hero_pixels_diff_gt5": [
+        24441,
+        24469
+      ]
+    },
+    "warrior_w30_s4_right": {
+      "frame_pixels_diff_gt5": 214,
+      "local_pixels_diff_gt5": 143,
+      "17171C": [
+        417,
+        429
+      ],
+      "29292F": [
+        162,
+        169
+      ],
+      "6B6078": [
+        16,
+        20
+      ]
+    },
+    "menu_mage": {
+      "frame_pixels_diff_gt5": 1215
+    },
+    "menu_action_mage": {
+      "frame_pixels_diff_gt5": 1200
+    },
+    "mage_w1_s1_left": {
+      "frame_pixels_diff_gt5": 300,
+      "local_pixels_diff_gt5": 236,
+      "17171C": [
+        754,
+        778
+      ],
+      "29292F": [
+        175,
+        185
+      ],
+      "6B6078": [
+        17,
+        30
+      ]
+    },
+    "mage_w1_s1_right": {
+      "frame_pixels_diff_gt5": 277,
+      "local_pixels_diff_gt5": 213,
+      "17171C": [
+        749,
+        774
+      ],
+      "29292F": [
+        190,
+        197
+      ],
+      "6B6078": [
+        26,
+        34
+      ],
+      "hidden_rig_pixels_diff_gt5": 64,
+      "hero_pixels_diff_gt5": [
+        1546,
+        1583
+      ]
+    },
+    "mage_w1_s1_right-edge": {
+      "frame_pixels_diff_gt5": 265,
+      "local_pixels_diff_gt5": 201,
+      "17171C": [
+        368,
+        382
+      ],
+      "29292F": [
+        189,
+        200
+      ],
+      "6B6078": [
+        9,
+        28
+      ]
+    },
+    "mage_w1_s4_left": {
+      "frame_pixels_diff_gt5": 295,
+      "local_pixels_diff_gt5": 231,
+      "17171C": [
+        746,
+        770
+      ],
+      "29292F": [
+        187,
+        196
+      ],
+      "6B6078": [
+        23,
+        29
+      ],
+      "hidden_rig_pixels_diff_gt5": 64,
+      "hero_pixels_diff_gt5": [
+        36714,
+        36756
+      ]
+    },
+    "mage_w1_s4_right": {
+      "frame_pixels_diff_gt5": 277,
+      "local_pixels_diff_gt5": 213,
+      "17171C": [
+        749,
+        774
+      ],
+      "29292F": [
+        218,
+        225
+      ],
+      "6B6078": [
+        26,
+        34
+      ]
+    },
+    "mage_w30_s1_left": {
+      "frame_pixels_diff_gt5": 182,
+      "local_pixels_diff_gt5": 118,
+      "17171C": [
+        172,
+        178
+      ],
+      "29292F": [
+        81,
+        84
+      ],
+      "6B6078": [
+        10,
+        19
+      ]
+    },
+    "mage_w30_s1_right": {
+      "frame_pixels_diff_gt5": 167,
+      "local_pixels_diff_gt5": 103,
+      "17171C": [
+        173,
+        180
+      ],
+      "29292F": [
+        80,
+        84
+      ],
+      "6B6078": [
+        7,
+        17
+      ],
+      "hidden_rig_pixels_diff_gt5": 64,
+      "hero_pixels_diff_gt5": [
+        6852,
+        6861
+      ]
+    },
+    "mage_w30_s1_right-edge": {
+      "frame_pixels_diff_gt5": 184,
+      "local_pixels_diff_gt5": 120,
+      "17171C": [
+        401,
+        417
+      ],
+      "29292F": [
+        99,
+        104
+      ],
+      "6B6078": [
+        14,
+        13
+      ]
+    },
+    "mage_w30_s4_left": {
+      "frame_pixels_diff_gt5": 184,
+      "local_pixels_diff_gt5": 120,
+      "17171C": [
+        190,
+        195
+      ],
+      "29292F": [
+        99,
+        103
+      ],
+      "6B6078": [
+        10,
+        14
+      ],
+      "hidden_rig_pixels_diff_gt5": 64,
+      "hero_pixels_diff_gt5": [
+        15559,
+        15569
+      ]
+    },
+    "mage_w30_s4_right": {
+      "frame_pixels_diff_gt5": 167,
+      "local_pixels_diff_gt5": 103,
+      "17171C": [
+        188,
+        193
+      ],
+      "29292F": [
+        84,
+        89
+      ],
+      "6B6078": [
+        8,
+        17
+      ]
+    }
+  },
+  "1080": {
+    "menu_warrior": {
+      "frame_pixels_diff_gt5": 2166
+    },
+    "menu_action_warrior": {
+      "frame_pixels_diff_gt5": 2309
+    },
+    "warrior_w1_s1_left": {
+      "frame_pixels_diff_gt5": 852,
+      "local_pixels_diff_gt5": 640,
+      "17171C": [
+        1714,
+        1779
+      ],
+      "29292F": [
+        589,
+        630
+      ],
+      "6B6078": [
+        56,
+        87
+      ]
+    },
+    "warrior_w1_s1_right": {
+      "frame_pixels_diff_gt5": 852,
+      "local_pixels_diff_gt5": 640,
+      "17171C": [
+        1714,
+        1779
+      ],
+      "29292F": [
+        589,
+        629
+      ],
+      "6B6078": [
+        56,
+        87
+      ],
+      "hidden_rig_pixels_diff_gt5": 212,
+      "hero_pixels_diff_gt5": [
+        6668,
+        6787
+      ]
+    },
+    "warrior_w1_s1_right-edge": {
+      "frame_pixels_diff_gt5": 789,
+      "local_pixels_diff_gt5": 577,
+      "17171C": [
+        837,
+        893
+      ],
+      "29292F": [
+        588,
+        629
+      ],
+      "6B6078": [
+        45,
+        68
+      ]
+    },
+    "warrior_w1_s4_left": {
+      "frame_pixels_diff_gt5": 770,
+      "local_pixels_diff_gt5": 558,
+      "17171C": [
+        1707,
+        1779
+      ],
+      "29292F": [
+        523,
+        551
+      ],
+      "6B6078": [
+        39,
+        75
+      ],
+      "hidden_rig_pixels_diff_gt5": 212,
+      "hero_pixels_diff_gt5": [
+        4550,
+        4648
+      ]
+    },
+    "warrior_w1_s4_right": {
+      "frame_pixels_diff_gt5": 852,
+      "local_pixels_diff_gt5": 640,
+      "17171C": [
+        1714,
+        1779
+      ],
+      "29292F": [
+        589,
+        629
+      ],
+      "6B6078": [
+        56,
+        87
+      ]
+    },
+    "warrior_w30_s1_left": {
+      "frame_pixels_diff_gt5": 509,
+      "local_pixels_diff_gt5": 297,
+      "17171C": [
+        932,
+        964
+      ],
+      "29292F": [
+        254,
+        269
+      ],
+      "6B6078": [
+        34,
+        48
+      ]
+    },
+    "warrior_w30_s1_right": {
+      "frame_pixels_diff_gt5": 560,
+      "local_pixels_diff_gt5": 348,
+      "17171C": [
+        925,
+        969
+      ],
+      "29292F": [
+        324,
+        339
+      ],
+      "6B6078": [
+        34,
+        54
+      ],
+      "hidden_rig_pixels_diff_gt5": 212,
+      "hero_pixels_diff_gt5": [
+        6443,
+        6518
+      ]
+    },
+    "warrior_w30_s1_right-edge": {
+      "frame_pixels_diff_gt5": 535,
+      "local_pixels_diff_gt5": 323,
+      "17171C": [
+        931,
+        972
+      ],
+      "29292F": [
+        325,
+        343
+      ],
+      "6B6078": [
+        37,
+        55
+      ]
+    },
+    "warrior_w30_s4_left": {
+      "frame_pixels_diff_gt5": 510,
+      "local_pixels_diff_gt5": 298,
+      "17171C": [
+        928,
+        962
+      ],
+      "29292F": [
+        286,
+        296
+      ],
+      "6B6078": [
+        29,
+        43
+      ],
+      "hidden_rig_pixels_diff_gt5": 212,
+      "hero_pixels_diff_gt5": [
+        55024,
+        55069
+      ]
+    },
+    "warrior_w30_s4_right": {
+      "frame_pixels_diff_gt5": 560,
+      "local_pixels_diff_gt5": 348,
+      "17171C": [
+        925,
+        969
+      ],
+      "29292F": [
+        325,
+        340
+      ],
+      "6B6078": [
+        34,
+        54
+      ]
+    },
+    "menu_mage": {
+      "frame_pixels_diff_gt5": 2732
+    },
+    "menu_action_mage": {
+      "frame_pixels_diff_gt5": 2626
+    },
+    "mage_w1_s1_left": {
+      "frame_pixels_diff_gt5": 700,
+      "local_pixels_diff_gt5": 521,
+      "17171C": [
+        1682,
+        1748
+      ],
+      "29292F": [
+        405,
+        422
+      ],
+      "6B6078": [
+        50,
+        73
+      ]
+    },
+    "mage_w1_s1_right": {
+      "frame_pixels_diff_gt5": 684,
+      "local_pixels_diff_gt5": 505,
+      "17171C": [
+        1674,
+        1741
+      ],
+      "29292F": [
+        421,
+        444
+      ],
+      "6B6078": [
+        55,
+        82
+      ],
+      "hidden_rig_pixels_diff_gt5": 179,
+      "hero_pixels_diff_gt5": [
+        3513,
+        3601
+      ]
+    },
+    "mage_w1_s1_right-edge": {
+      "frame_pixels_diff_gt5": 636,
+      "local_pixels_diff_gt5": 457,
+      "17171C": [
+        805,
+        866
+      ],
+      "29292F": [
+        421,
+        444
+      ],
+      "6B6078": [
+        41,
+        66
+      ]
+    },
+    "mage_w1_s4_left": {
+      "frame_pixels_diff_gt5": 690,
+      "local_pixels_diff_gt5": 511,
+      "17171C": [
+        1682,
+        1742
+      ],
+      "29292F": [
+        423,
+        445
+      ],
+      "6B6078": [
+        39,
+        72
+      ],
+      "hidden_rig_pixels_diff_gt5": 179,
+      "hero_pixels_diff_gt5": [
+        82643,
+        82747
+      ]
+    },
+    "mage_w1_s4_right": {
+      "frame_pixels_diff_gt5": 684,
+      "local_pixels_diff_gt5": 505,
+      "17171C": [
+        1674,
+        1741
+      ],
+      "29292F": [
+        421,
+        444
+      ],
+      "6B6078": [
+        55,
+        82
+      ]
+    },
+    "mage_w30_s1_left": {
+      "frame_pixels_diff_gt5": 447,
+      "local_pixels_diff_gt5": 268,
+      "17171C": [
+        402,
+        425
+      ],
+      "29292F": [
+        176,
+        191
+      ],
+      "6B6078": [
+        25,
+        30
+      ]
+    },
+    "mage_w30_s1_right": {
+      "frame_pixels_diff_gt5": 441,
+      "local_pixels_diff_gt5": 262,
+      "17171C": [
+        396,
+        408
+      ],
+      "29292F": [
+        181,
+        196
+      ],
+      "6B6078": [
+        17,
+        28
+      ],
+      "hidden_rig_pixels_diff_gt5": 179,
+      "hero_pixels_diff_gt5": [
+        15365,
+        15398
+      ]
+    },
+    "mage_w30_s1_right-edge": {
+      "frame_pixels_diff_gt5": 443,
+      "local_pixels_diff_gt5": 264,
+      "17171C": [
+        908,
+        945
+      ],
+      "29292F": [
+        231,
+        243
+      ],
+      "6B6078": [
+        27,
+        29
+      ]
+    },
+    "mage_w30_s4_left": {
+      "frame_pixels_diff_gt5": 463,
+      "local_pixels_diff_gt5": 284,
+      "17171C": [
+        415,
+        432
+      ],
+      "29292F": [
+        179,
+        194
+      ],
+      "6B6078": [
+        13,
+        23
+      ],
+      "hidden_rig_pixels_diff_gt5": 179,
+      "hero_pixels_diff_gt5": [
+        34993,
+        35024
+      ]
+    },
+    "mage_w30_s4_right": {
+      "frame_pixels_diff_gt5": 444,
+      "local_pixels_diff_gt5": 265,
+      "17171C": [
+        408,
+        421
+      ],
+      "29292F": [
+        193,
+        206
+      ],
+      "6B6078": [
+        14,
+        26
+      ]
+    }
+  }
+}
