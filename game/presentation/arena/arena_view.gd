@@ -134,6 +134,11 @@ func _presented_position(entry: CombatantSnapshot) -> Vector2:
 	return _draw_positions.get(entry.actor.actor.actor_id, entry.actor.position)
 
 
+## Presentation identity only; callers need not inspect the concrete rig node name.
+func player_actor_id() -> int:
+	return -1 if _player_rig == null else _player_rig.actor_ref.actor_id
+
+
 func drawn_actor_count() -> int:
 	return _snapshot.actors.size()
 

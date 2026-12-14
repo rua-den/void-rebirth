@@ -478,27 +478,14 @@ func _on_state_changed(model: Dictionary) -> void:
 
 
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
-	if _arena_view != null:
-		_arena_view.render(snapshot, true)
+	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
 
 
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
-	var current_state: String = String(_last_model.get("app_state", ""))
-	if current_state not in ["RUNNING", "PAUSED", "FAILED"]:
-		return
-	var accepted: Array[Dictionary] = []
-	var current_generation: int = int(_last_model.get("generation", -1))
-	var current_attempt: int = int(_last_model.get("attempt_id", -1))
-	var current_character: String = String(_last_model.get("selected_character_id", ""))
-	for event: Dictionary in events:
-		if int(event.get("generation", -1)) != current_generation or int(event.get("attempt_id", -1)) != current_attempt or String(event.get("character_id", "")) != current_character:
-			continue
-		accepted.append(event)
+	var accepted: Array[Dictionary] = CombatPresentationBridge.apply_resolved(_arena_view, events, _last_model)
 	if accepted.is_empty():
 		return
-	_arena_view.apply_live_combat_events(accepted)
-	var live_rig: PlayerRig = _arena_view.get_node_or_null("PlayerStickmanRig") as PlayerRig
-	var live_player_id: int = -1 if live_rig == null else live_rig.actor_ref.actor_id
+	var live_player_id: int = _arena_view.player_actor_id()
 	for event: Dictionary in accepted:
 		var event_type: StringName = StringName(str(event.get("type", "")))
 		var is_player_hurt: bool = event_type == SimEvent.ATTACK_HIT and int(event.get("target_id", -1)) == live_player_id
@@ -527,13 +514,7 @@ func _on_event(event: Dictionary) -> void:
 
 
 func _scoped_presentation_event(event: Dictionary) -> bool:
-	var state: String = String(_last_model.get("app_state", ""))
-	if state not in ["RUNNING", "PAUSED", "FAILED"]:
-		return false
-	return int(event.get("session_generation", event.get("generation", -1))) == int(_last_model.get("generation", -1)) \
-		and int(event.get("attempt_id", -1)) == int(_last_model.get("attempt_id", -1)) \
-		and String(event.get("character_id", "")) == String(_last_model.get("selected_character_id", ""))
-
+	return CombatPresentationBridge.matches_published(event, _last_model)
 
 func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	_set_feedback("%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()])
