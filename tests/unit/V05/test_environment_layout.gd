@@ -94,3 +94,55 @@ func test_depth_sorts_by_foot_y_and_is_visual_only() -> void:
 	assert_eq(node.z_index, 120)
 	assert_eq(node.position, before, "depth never moves the node")
 	node.free()
+
+
+func test_local_stone_treatment_is_bounded_static_and_leaves_layout_unchanged() -> void:
+	for low: bool in [false, true]:
+		var l := EnvironmentLayout.build(B, 77, low)
+		var sig := l.signature()
+		var cells := EnvironmentPainter.playfield_stone_cells(l)
+		assert_eq(cells.size(), 9, "ordinary bounds use a single nine-cell treatment")
+		if cells.size() != 9:
+			continue
+		var core := B.grow_individual(32.0, 128.0, 32.0, 24.0).intersection(l.ground)
+		var outer := core.grow(EnvironmentPainter.PLAYFIELD_STONE_FADE).intersection(l.ground)
+		var inner_points: PackedVector2Array = cells[4]["points"]
+		var inner_rect := Rect2(inner_points[0], inner_points[2] - inner_points[0])
+		assert_eq(inner_rect, core, "quiet zone covers the playfield and visible body above the feet")
+		assert_true(inner_rect.encloses(B))
+		for cell: Dictionary in cells:
+			var pts: PackedVector2Array = cell["points"]
+			var cols: PackedColorArray = cell["colors"]
+			assert_eq(pts.size(), 4)
+			assert_eq(cols.size(), 4)
+			for i: int in range(pts.size()):
+				var pt := pts[i]
+				var color := cols[i]
+				assert_true(outer.grow(0.01).has_point(pt), "no treatment outside local stone bounds")
+				assert_true(l.ground.grow(0.01).has_point(pt), "no drawing beyond ground")
+				assert_between(color.a, 0.0, EnvironmentPainter.PLAYFIELD_STONE_ALPHA + 0.00001)
+				if is_equal_approx(pt.x, outer.position.x) or is_equal_approx(pt.x, outer.end.x) or is_equal_approx(pt.y, outer.position.y) or is_equal_approx(pt.y, outer.end.y):
+					assert_almost_eq(color.a, 0.0, 0.00001, "perimeter fades to unchanged stone")
+		var inner_colors: PackedColorArray = cells[4]["colors"]
+		for color: Color in inner_colors:
+			assert_almost_eq(color.a, EnvironmentPainter.PLAYFIELD_STONE_ALPHA, 0.00001)
+		assert_eq(l.signature(), sig, "painter does not modify the deterministic layout")
+		assert_eq(EnvironmentPainter.playfield_stone_cells(l), cells, "no per-frame or actor-dependent change")
+	assert_eq(EnvironmentPainter.playfield_stone_cells(EnvironmentLayout.build(Rect2(), 1, false)).size(), 0)
+
+
+func test_local_stone_treatment_lifts_dark_mortar_and_quiets_seam_contrast() -> void:
+	# Ideal solid color alpha compositing; this is not a screenshot/luminance measurement.
+	var tint := EnvironmentPainter.PLAYFIELD_STONE_TINT
+	var alpha := EnvironmentPainter.PLAYFIELD_STONE_ALPHA
+	var old_dark := VoidTokens.STONE_MORTAR
+	var old_light := VoidTokens.STONE_FLOOR_LIGHT
+	var new_dark := old_dark.lerp(tint, alpha)
+	var new_light := old_light.lerp(tint, alpha)
+	assert_gt(new_dark.r, old_dark.r)
+	assert_gt(new_dark.g, old_dark.g)
+	assert_gt(new_dark.b, old_dark.b)
+	assert_gt(new_dark.g, Color("29292f").g, "lift dark floor above far-limb green channel")
+	assert_lt(new_light.r - new_dark.r, old_light.r - old_dark.r)
+	assert_lt(new_light.g - new_dark.g, old_light.g - old_dark.g)
+	assert_lt(new_light.b - new_dark.b, old_light.b - old_dark.b)

@@ -126,6 +126,7 @@ func draw_op_estimate() -> int:
 		ops += d.polys.size() + 1
 	for d: FloorDecal in chips:
 		ops += d.polys.size()
+	ops += 9 # bounded V0.9.3 local stone treatment (up to nine static polygons)
 	ops += 2 + (24 if low else 48) # ring, ticks, runes, brackets
 	for p: Prop in props:
 		ops += _prop_ops(p)

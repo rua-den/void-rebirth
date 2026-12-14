@@ -4,6 +4,11 @@ extends RefCounted
 ## primitives (vertex-coloured polygons, polylines) from VoidTokens colours; no external art.
 
 const _RIM := Color(0.62, 0.7, 0.85, 0.09)
+# V0.9.3: quieter, lifted local stone behind the playable silhouettes.
+# A fixed ground-only treatment, not a character light or screen-space filter.
+const PLAYFIELD_STONE_TINT := Color("5c5e6a")
+const PLAYFIELD_STONE_ALPHA: float = 0.65
+const PLAYFIELD_STONE_FADE: float = 100.0
 
 
 static func _shade(c: Color, k: float) -> Color:
@@ -52,8 +57,39 @@ static func draw_ground(ci: CanvasItem, l: EnvironmentLayout) -> void:
 	for d: EnvironmentLayout.FloorDecal in l.chips:
 		for i: int in range(d.polys.size()):
 			ci.draw_colored_polygon(d.polys[i], d.colors[i])
+	# Reduce the contrast of stone seams, cracks, grit and patches together.
+	# Draw before the ring/edge marks, props, glows and actors: those remain unchanged.
+	for cell: Dictionary in playfield_stone_cells(l):
+		ci.draw_polygon(cell["points"], cell["colors"])
 	_draw_ring(ci, l)
 	_draw_edge_marks(ci, l.bounds)
+
+
+## Static nine-cell vertex-alpha wash: opaque stone detail remains underneath,
+## with a constant-strength inner zone and a soft perimeter fade. Extend the
+## inner zone above the feet bounds so a player at the top edge also reads.
+## Clip to the existing ground; no layout/position or RNG mutation.
+static func playfield_stone_cells(l: EnvironmentLayout) -> Array[Dictionary]:
+	var cells: Array[Dictionary] = []
+	if l.is_empty():
+		return cells
+	var core := l.bounds.grow_individual(32.0, 128.0, 32.0, 24.0).intersection(l.ground)
+	if not core.has_area():
+		return cells
+	var outer := core.grow(PLAYFIELD_STONE_FADE).intersection(l.ground)
+	var xs: Array[float] = [outer.position.x, core.position.x, core.end.x, outer.end.x]
+	var ys: Array[float] = [outer.position.y, core.position.y, core.end.y, outer.end.y]
+	var weights: Array[float] = [0.0, 1.0, 1.0, 0.0]
+	for y: int in range(3):
+		for x: int in range(3):
+			if xs[x+1] <= xs[x] or ys[y+1] <= ys[y]:
+				continue
+			var pts := PackedVector2Array([Vector2(xs[x],ys[y]), Vector2(xs[x+1],ys[y]), Vector2(xs[x+1],ys[y+1]), Vector2(xs[x],ys[y+1])])
+			var cols := PackedColorArray()
+			for corner: Vector2i in [Vector2i(x,y), Vector2i(x+1,y), Vector2i(x+1,y+1), Vector2i(x,y+1)]:
+				cols.append(Color(PLAYFIELD_STONE_TINT, PLAYFIELD_STONE_ALPHA * weights[corner.x] * weights[corner.y]))
+			cells.append({"points": pts, "colors": cols})
+	return cells
 
 
 static func _draw_ring(ci: CanvasItem, l: EnvironmentLayout) -> void:
