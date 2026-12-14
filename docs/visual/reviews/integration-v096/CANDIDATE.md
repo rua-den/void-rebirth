@@ -48,8 +48,9 @@ cause. The 4x clock also processes more steps. Further profiling is required.
    including synchronous callbacks; expose last steps and microseconds, with
    no changes to fixed-step policy, cap or pause semantics. Add PERF_WORK
    summaries (mean/peak pipeline time, steps per second, mean/peak draw calls,
-   HUD rebuild count, cache state/revision and direct estimate, texture-memory
-   monitor). Existing PERF stays compatible. Measurements are not GPU timings.
+   HUD rebuild count, cache state/revision and direct estimate, total texture-memory
+   monitor). Flush when the window/viewport changes to avoid mixing display
+   sizes in one sample. Existing PERF stays compatible. Measurements are not GPU timings.
    Do not call the last-frame draw-call count an average.
 5. Preserve V0.9.5 contact behavior and FX fixes as candidate, not a PASS.
    No domain rules, actor counts, animation keys, floor style or resolution

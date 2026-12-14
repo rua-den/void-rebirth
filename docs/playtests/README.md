@@ -29,6 +29,7 @@ unreviewed change in resolution or simulation cadence to improve FPS.
 `[PERF]` retains wall-frame intervals and FPS; `[PERF_WORK]` includes mean and
 peak main-thread simulation-step pipeline wall time (including callbacks), total
 steps executed and mean/peak draw-call monitor samples. These are separate
-observations, not pure simulation or GPU timings. Scope boundaries, partial
-windows and last-frame counters must be distinguished. `[PERF_CONFIG]`
+observations, not pure simulation or GPU timings. Scope or reported window/viewport size changes flush the previous window
+before starting a new one; partial windows and last-frame counters must be
+distinguished. `[PERF_CONFIG]`
 identifies the cache variant. See the current Milo handoff for native QA.
