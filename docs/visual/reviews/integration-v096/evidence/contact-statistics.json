@@ -1,0 +1,110 @@
+[
+  {
+    "action_seconds": 0.125,
+    "contact_seconds": 0.225,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "warrior-1x-lead",
+    "ready": false
+  },
+  {
+    "action_seconds": 0.225,
+    "contact_seconds": 0.225,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "warrior-1x-contact-key",
+    "ready": true
+  },
+  {
+    "action_seconds": 0.225,
+    "contact_seconds": 0.225,
+    "fallbacks": 0,
+    "fx": 5,
+    "held_victim": false,
+    "name": "warrior-1x-released",
+    "ready": false
+  },
+  {
+    "action_seconds": 0.125,
+    "contact_seconds": 0.225,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "warrior-4x-lead",
+    "ready": false
+  },
+  {
+    "action_seconds": 0.225,
+    "contact_seconds": 0.225,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "warrior-4x-contact-key",
+    "ready": true
+  },
+  {
+    "action_seconds": 0.225,
+    "contact_seconds": 0.225,
+    "fallbacks": 0,
+    "fx": 5,
+    "held_victim": false,
+    "name": "warrior-4x-released",
+    "ready": false
+  },
+  {
+    "action_seconds": 0.2,
+    "contact_seconds": 0.32,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "mage-1x-lead",
+    "ready": false
+  },
+  {
+    "action_seconds": 0.32,
+    "contact_seconds": 0.32,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "mage-1x-contact-key",
+    "ready": true
+  },
+  {
+    "action_seconds": 0.32,
+    "contact_seconds": 0.32,
+    "fallbacks": 0,
+    "fx": 6,
+    "held_victim": false,
+    "name": "mage-1x-released",
+    "ready": false
+  },
+  {
+    "action_seconds": 0.2,
+    "contact_seconds": 0.32,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "mage-4x-lead",
+    "ready": false
+  },
+  {
+    "action_seconds": 0.32,
+    "contact_seconds": 0.32,
+    "fallbacks": 0,
+    "fx": 0,
+    "held_victim": true,
+    "name": "mage-4x-contact-key",
+    "ready": true
+  },
+  {
+    "action_seconds": 0.32,
+    "contact_seconds": 0.32,
+    "fallbacks": 0,
+    "fx": 6,
+    "held_victim": false,
+    "name": "mage-4x-released",
+    "ready": false
+  }
+]

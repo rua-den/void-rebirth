@@ -1,0 +1,210 @@
+=== suite-cand ===
+{
+  "head_sha": "42bec974cdaa207b1cd1ece8159e87608cf3ed48",
+  "automation_verdict": "FAIL",
+  "exit_code": 1,
+  "clean_import_precondition": "isolated source copy; no .godot directory",
+  "suites": [
+    {
+      "id": "F01",
+      "declared_tests": 45,
+      "executed_tests": 45,
+      "exit_code": 0
+    },
+    {
+      "id": "F02",
+      "declared_tests": 32,
+      "executed_tests": 32,
+      "exit_code": 0
+    },
+    {
+      "id": "F03",
+      "declared_tests": 65,
+      "executed_tests": 65,
+      "exit_code": 0
+    },
+    {
+      "id": "F04",
+      "declared_tests": 29,
+      "executed_tests": 29,
+      "exit_code": 0
+    },
+    {
+      "id": "F05",
+      "declared_tests": 22,
+      "executed_tests": 22,
+      "exit_code": 0
+    },
+    {
+      "id": "F06",
+      "declared_tests": 21,
+      "executed_tests": 21,
+      "exit_code": 0
+    },
+    {
+      "id": "F12",
+      "declared_tests": 22,
+      "executed_tests": 22,
+      "exit_code": 0
+    },
+    {
+      "id": "F13",
+      "declared_tests": 25,
+      "executed_tests": 25,
+      "exit_code": 0
+    },
+    {
+      "id": "F14",
+      "declared_tests": 18,
+      "executed_tests": 18,
+      "exit_code": 0
+    },
+    {
+      "id": "F15",
+      "declared_tests": 14,
+      "executed_tests": 14,
+      "exit_code": 0
+    },
+    {
+      "id": "DEMO1",
+      "declared_tests": 11,
+      "executed_tests": 11,
+      "exit_code": 0
+    },
+    {
+      "id": "F10",
+      "declared_tests": 48,
+      "executed_tests": 48,
+      "exit_code": 0
+    },
+    {
+      "id": "F11",
+      "declared_tests": 36,
+      "executed_tests": 36,
+      "exit_code": 0
+    },
+    {
+      "id": "F07",
+      "declared_tests": 34,
+      "executed_tests": 34,
+      "exit_code": 0
+    },
+    {
+      "id": "F07_CANONICAL",
+      "declared_tests": 2,
+      "executed_tests": 2,
+      "exit_code": 0
+    },
+    {
+      "id": "F08",
+      "declared_tests": 5,
+      "executed_tests": 5,
+      "exit_code": 0
+    },
+    {
+      "id": "F09",
+      "declared_tests": 4,
+      "executed_tests": 4,
+      "exit_code": 0
+    },
+    {
+      "id": "V01",
+      "declared_tests": 25,
+      "executed_tests": 25,
+      "exit_code": 0
+    },
+    {
+      "id": "V02",
+      "declared_tests": 16,
+      "executed_tests": 16,
+      "exit_code": 0
+    },
+    {
+      "id": "V03",
+      "declared_tests": 43,
+      "executed_tests": 43,
+      "exit_code": 0
+    },
+    {
+      "id": "V04",
+      "declared_tests": 50,
+      "executed_tests": 50,
+      "exit_code": 0
+    },
+    {
+      "id": "V05",
+      "declared_tests": 28,
+      "executed_tests": 28,
+      "exit_code": 0
+    },
+    {
+      "id": "V06",
+      "declared_tests": 21,
+      "executed_tests": 21,
+      "exit_code": 0
+    },
+    {
+      "id": "V08",
+      "declared_tests": 17,
+      "executed_tests": 17,
+      "exit_code": 1
+    }
+  ]
+}
+=== remaining ===
+{
+  "head_sha": "42bec974cdaa207b1cd1ece8159e87608cf3ed48",
+  "automation_verdict": "PASS",
+  "exit_code": 0,
+  "clean_import_precondition": "isolated source copy; no .godot directory",
+  "suites": [
+    {
+      "id": "V09",
+      "declared_tests": 34,
+      "executed_tests": 34,
+      "exit_code": 0
+    },
+    {
+      "id": "V11",
+      "declared_tests": 9,
+      "executed_tests": 9,
+      "exit_code": 0
+    },
+    {
+      "id": "V07",
+      "declared_tests": 10,
+      "executed_tests": 10,
+      "exit_code": 0
+    },
+    {
+      "id": "V10",
+      "declared_tests": 10,
+      "executed_tests": 10,
+      "exit_code": 0
+    },
+    {
+      "id": "V14",
+      "declared_tests": 24,
+      "executed_tests": 24,
+      "exit_code": 0
+    }
+  ]
+}
+=== V08 assertion ===
+* test_layout_signature_ignores_ticking_values_but_not_structure
+    [Failed]:  ["{"app_state":"RUNNING","area_id":"area_01","area_name":"The Hollow Reach","class_id":"warrior","confirm_action":-1,"inventory_open":false,"menu_exp":0,"menu_inventory_open":false,"menu_level":0,"run_mode":"CONQUEST","selected_character_id":"player_warrior"}"] expected to not equal ["{"app_state":"RUNNING","area_id":"area_01","area_name":"The Hollow Reach","class_id":"warrior","confirm_action":-1,"inventory_open":false,"menu_exp":0,"menu_inventory_open":false,"menu_level":0,"run_mode":"CONQUEST","selected_character_id":"player_warrior"}"]:  pack contents still rebuild the pack panel
+- test_layout_signature_ignores_ticking_values_but_not_structure
+    [Failed]:  ["{"app_state":"RUNNING","area_id":"area_01","area_name":"The Hollow Reach","class_id":"warrior","confirm_action":-1,"inventory_open":false,"menu_exp":0,"menu_inventory_open":false,"menu_level":0,"run_mode":"CONQUEST","selected_character_id":"player_warrior"}"] expected to not equal ["{"app_state":"RUNNING","area_id":"area_01","area_name":"The Hollow Reach","class_id":"warrior","confirm_action":-1,"inventory_open":false,"menu_exp":0,"menu_inventory_open":false,"menu_level":0,"run_mode":"CONQUEST","selected_character_id":"player_warrior"}"]:  pack contents still rebuild the pack panel
+Failing Tests         1
+=== SHA-256 of byte-equal trace pairs ===
+ef112a77723076652ada79481713775e2fd29de7318f066d454a4cdad2ead3ca  trace-parity/cand/warrior-1/trace.jsonl
+57097aab432866ae7194837bde93e6dde2c13cd11a0c31968ebd715b9fedd380  trace-parity/cand/warrior-2/trace.jsonl
+9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df  trace-parity/cand/warrior-4/trace.jsonl
+cfd0c2b237456230a2391264cfd1bf68253d0ae084691e5e426304d1f154fb0f  trace-parity/cand/mage-1/trace.jsonl
+b12c7130ec265228c8f9141e0e450c4b7bfc251a378dee85915e9a1c42721c50  trace-parity/cand/mage-2/trace.jsonl
+b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51  trace-parity/cand/mage-4/trace.jsonl
+9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df  trace-presentation_parity/cand/warrior-4/trace.jsonl
+b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51  trace-presentation_parity/cand/mage-4/trace.jsonl
+=== Pack smoke ===
+render-exact-pck/write.log:PACKAGE_QA_OK write
+render-exact-pck/read.log:PACKAGE_QA_OK read
