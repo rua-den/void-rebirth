@@ -2,6 +2,10 @@
 
 **ACTIVE ASSIGNMENT | 2026-12-14:** Independently review the Windows functional and software-rendered Farm evidence. Recommend the next release gate. This is a review handoff, not permission to change production, merge, tag, or approve release. Older assignments below are retained only as historical protocols.
 
+## Art pipeline proposal for owner review
+
+[Scalable 2D art pipeline](SCALABLE_2D_ART_PIPELINE.md) combines the measured VOID tests with Godot 4.7 rendering guidance. Keep the current rig for authoring, test atlas-backed articulated parts on one existing Grunt first, and consider baked full-body frames for that one asset only if the measured bottleneck remains. The plan lists art and combat invariants, same-host A/B and cold-load/peak-wave gates, and separate iGPU/dGPU/software-only evidence. This is a proposal; do not start production conversion or invent a minimum spec.
+
 ## Latest independent finding — Windows software profiler complete
 
 See [PERFORMANCE_ROOT_CAUSE](reviews/integration-v098/windows-rc/PERFORMANCE_ROOT_CAUSE.md) and [durable measurements](reviews/integration-v098/windows-rc/root-cause-vm-profiler-metrics.json), CI run `49345146301` at exact package source `0c32a60295c02c640a72317fcd20315882290c39`. Adding ten frozen enemy bodies without bars/FX or simulation raised mean draw calls **263 → 2242** and median frame interval **59.37 → 87.27 ms** at a 1920×1080 client in Windows ANGLE software rendering. Repeat agreed. Exported runtime is unchanged. Detaching the designated scene presentation callbacks in matched 1,600-tick runs preserved the normalized traces and changed mean step time by only ~0.040 ms/tick Warrior and ~0.015 ms/tick Mage; this did not isolate every CPU cost. Cache disabling hurt both frozen and live runs, so keep the cache and ink.
