@@ -265,3 +265,119 @@ func test_locked_death_holds_pose_and_retry_restores_bare_live_body() -> void:
 	assert_eq(fresh.rendered_motion_id(),"mage_idle")
 	assert_true(fresh.body_renderer().is_armed())
 	assert_eq(fresh.body_renderer().equipped_armor_tier(),0)
+
+
+# V09-LIVE-01: two resolved presentation cues must not mirror the active pose.
+# Assert actual mirrored socket as well as facing, preserving the original queue/TTL policy.
+func _assert_live_facing(rig: LiveRig, direction: float, label: String) -> void:
+	assert_eq(rig.facing_direction(), direction, label)
+	var wrist: Vector2 = rig.rendered_pose()["r_wrist"]
+	assert_almost_eq(rig.body_renderer().get_slot("main_hand").distance_to(Vector2(direction * wrist.x, wrist.y)), 0.0, 0.04, label + " actual grip")
+
+
+func test_queued_resolved_action_does_not_mirror_active_pose_or_bypass_pause() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	var source := Source.new()
+	assert_true(source.load_locked_library())
+	var generation := 0
+	for class_id: StringName in [&"warrior", &"mage"]:
+		for direction: float in [1.0, -1.0]:
+			generation += 1
+			var ref := ActorRef.create(generation, 1)
+			view.render(_snapshot(generation, 1, Vector2.ZERO, class_id))
+			var rig := _rig(view) as LiveRig
+			var clip: String = "slash_1" if class_id == &"warrior" else "cast"
+			var duration: float = source.duration(clip)
+			assert_true(view.play_combat_action(ref, Vector2(direction * 100.0, 0)))
+			rig._process(0.17)
+			var early_pose := rig.rendered_pose()
+			assert_true(view.play_combat_action(ref, Vector2(-direction * 100.0, 0)))
+			assert_true(rig.has_pending_action())
+			assert_almost_eq(rig.action_elapsed(), 0.17, 0.0001)
+			_assert_locked_pose(rig.rendered_pose(), early_pose, "Milo's 0.17-second reproduction")
+			_assert_live_facing(rig, direction, "early queued cue does not turn")
+			rig._process(duration * 0.54 - 0.17)
+			var elapsed := rig.action_elapsed()
+			var held := rig.rendered_pose()
+			assert_true(view.play_combat_action(ref, Vector2(-direction * 100.0, 0)))
+			assert_true(rig.has_pending_action())
+			assert_eq(rig.action_elapsed(), elapsed, "queued cue does not restart the active animation")
+			_assert_locked_pose(rig.rendered_pose(), held, "queued cue preserves pose")
+			_assert_live_facing(rig, direction, "queued action retains facing")
+			view.render(_snapshot(generation, 2, Vector2(-direction * 2.5, 0), class_id))
+			_assert_live_facing(rig, direction, "movement cannot turn active action")
+			assert_false(view.play_combat_action(ActorRef.create(generation + 1, 1), Vector2(direction * 100.0, 0)))
+			view.set_presentation_clock(true, 4)
+			rig._process(1.0)
+			assert_eq(rig.action_elapsed(), elapsed)
+			assert_true(rig.has_pending_action())
+			_assert_live_facing(rig, direction, "pause freezes facing and pending timer")
+			view.set_presentation_clock(false, 1)
+			# Warrior's remaining 0.2392 s fits the original 0.3 s queue TTL.
+			# Mage's remaining 0.3312 s does not; expiry must not turn the pose.
+			rig._process(duration - elapsed + 0.001)
+			assert_false(rig.has_pending_action())
+			if class_id == &"warrior":
+				assert_eq(rig.current_pose, PlayerRig.Pose.ATTACK)
+				_assert_live_facing(rig, -direction, "queued sword action starts in its own direction")
+			else:
+				assert_ne(rig.current_pose, PlayerRig.Pose.CAST)
+				_assert_live_facing(rig, direction, "expired cast cue cannot turn the character")
+
+
+func test_hurt_latches_facing_until_newest_pending_action_begins() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	var source := Source.new()
+	assert_true(source.load_locked_library())
+	var generation := 0
+	for class_id: StringName in [&"warrior", &"mage"]:
+		for direction: float in [1.0, -1.0]:
+			generation += 1
+			var ref := ActorRef.create(generation, 1)
+			view.render(_snapshot(generation, 1, Vector2.ZERO, class_id))
+			var rig := _rig(view) as LiveRig
+			assert_true(view.play_combat_action(ref, Vector2(direction * 100.0, 0)))
+			rig._process(0.17)
+			assert_true(rig.play_hurt(ref))
+			rig._process(source.duration("hit") - 0.05)
+			var elapsed := rig.hurt_elapsed()
+			assert_true(view.play_combat_action(ref, Vector2(direction * 100.0, 0)))
+			assert_true(view.play_combat_action(ref, Vector2(-direction * 100.0, 0)))
+			assert_true(rig.has_pending_action())
+			assert_eq(rig.hurt_elapsed(), elapsed)
+			_assert_live_facing(rig, direction, "pending cue does not mirror hurt")
+			view.render(_snapshot(generation, 2, Vector2(-direction * 2.5, 0), class_id))
+			_assert_live_facing(rig, direction, "movement does not mirror hurt")
+			rig._process(0.06)
+			assert_false(rig.has_pending_action())
+			assert_eq(rig.current_pose, PlayerRig.Pose.CAST if class_id == &"mage" else PlayerRig.Pose.ATTACK)
+			_assert_live_facing(rig, -direction, "newest queued direction applies at transition")
+			# Death clears a new pending cue, including its direction.
+			rig._process(0.05)
+			assert_true(view.play_combat_action(ref, Vector2(direction * 100.0, 0)))
+			assert_true(rig.has_pending_action())
+			assert_true(rig.play_death(ref))
+			assert_false(rig.has_pending_action())
+			rig._process(1.0)
+			_assert_live_facing(rig, -direction, "death holds facing and discards pending action")
+			assert_false(view.play_combat_action(ref, Vector2(direction * 100.0, 0)))
+
+
+func test_expired_pending_direction_is_not_reused_by_next_action() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	view.render(_snapshot(1, 1, Vector2.ZERO))
+	var rig := _rig(view) as LiveRig
+	var ref := ActorRef.create(1, 1)
+	assert_true(view.play_combat_action(ref, Vector2(100, 0)))
+	rig._process(0.05)
+	assert_true(view.play_combat_action(ref, Vector2(-100, 0)))
+	assert_true(rig.has_pending_action())
+	rig._process(0.31)
+	assert_false(rig.has_pending_action())
+	_assert_live_facing(rig, 1.0, "expiry does not turn active pose")
+	rig._process(0.18)
+	assert_ne(rig.current_pose, PlayerRig.Pose.ATTACK)
+	view.render(_snapshot(1, 2, Vector2(-2.5, 0)))
+	_assert_live_facing(rig, -1.0, "locomotion may face again after the action")
+	assert_true(view.play_combat_action(ref, Vector2(100, 0)))
+	_assert_live_facing(rig, 1.0, "new cue uses its own direction")

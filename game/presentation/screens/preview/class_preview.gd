@@ -17,6 +17,7 @@ static var force_live: bool = false
 var class_id: StringName = &"warrior"
 var live: bool = false
 var loop_actions: bool = false
+var still: bool = false
 var rig: PlayerRig
 var viewport: SubViewport
 var _clock: float = 0.0
@@ -29,10 +30,11 @@ static func can_render() -> bool:
 
 
 ## `equipment` is the read-model equipment dictionary (slot -> entry).
-static func create(p_class_id: StringName, equipment: Dictionary, extent: float, p_loop_actions: bool = false) -> ClassPreview:
+static func create(p_class_id: StringName, equipment: Dictionary, extent: float, p_loop_actions: bool = false, p_still: bool = false) -> ClassPreview:
 	var preview := ClassPreview.new()
 	preview.class_id = p_class_id
-	preview.loop_actions = p_loop_actions
+	preview.still = p_still
+	preview.loop_actions = p_loop_actions and not p_still
 	preview._extent = extent
 	preview.custom_minimum_size = Vector2(extent, extent)
 	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -46,7 +48,7 @@ static func create(p_class_id: StringName, equipment: Dictionary, extent: float,
 
 ## One attack (Warrior) or cast (Mage) swing; ignored by the fallback portrait.
 func play_action() -> void:
-	if rig != null and is_instance_valid(rig):
+	if not still and rig != null and is_instance_valid(rig):
 		rig.play_combat_action(rig.actor_ref)
 
 
@@ -59,7 +61,7 @@ func _build_live(equipment: Dictionary) -> void:
 	viewport.transparent_bg = true
 	viewport.disable_3d = true
 	viewport.gui_disable_input = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE if still else SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
 	rig = LiveRig.new()
 	rig.name = "PreviewRig"
@@ -67,6 +69,10 @@ func _build_live(equipment: Dictionary) -> void:
 	rig.apply_equipment(equipment)
 	viewport.add_child(rig)
 	_fit_rig(float(side))
+	if still:
+		# HUD portrait is a neutral frame, not a second continuously animated character.
+		rig.set_presentation_clock(true, 1)
+		rig.set_process(false)
 	var view := TextureRect.new()
 	view.name = "PreviewImage"
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -82,10 +88,14 @@ func _fit_rig(side: float) -> void:
 	rig.set_display_scale(1.0)
 	# Fit the idle AND action envelope so the new long sword/staff never
 	# requires enlarging the viewport or changing the actor's proportions.
-	var bounds: Rect2 = (rig as LiveRig).preview_bounds()
+	var live_rig := rig as LiveRig
+	var bounds: Rect2 = live_rig.neutral_bounds() if still else live_rig.preview_bounds()
 	var factor: float = minf(side * FIT_HEIGHT / maxf(1.0, bounds.size.y), side * 0.92 / maxf(1.0, bounds.size.x))
 	rig.set_display_scale(factor)
-	rig.position = Vector2(side * 0.5 - bounds.get_center().x * factor, side * FEET_LINE)
+	if still:
+		rig.position = Vector2.ONE * side * 0.5 - bounds.get_center() * factor
+	else:
+		rig.position = Vector2(side * 0.5 - bounds.get_center().x * factor, side * FEET_LINE)
 
 
 func _build_fallback() -> void:

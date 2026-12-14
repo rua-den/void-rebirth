@@ -44,6 +44,11 @@ var _startup_load_failed: bool = false
 var _quit_retry_required: bool = false
 var _quit_button: Button
 var _hud_controls: Dictionary = {}
+var _boss_safe_fit: bool = false
+# Conservative presentation envelope for the Warden silhouette, raised blade and enrage plume.
+const _BOSS_VISUAL_SIDE: float = 180.0
+const _BOSS_VISUAL_TOP: float = 350.0
+const _BOSS_VISUAL_BOTTOM: float = 40.0
 var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
 
@@ -211,7 +216,16 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	var arena: ArenaDefinition = model.get("arena")
 	_arena_view.arena = arena if arena != null else _game.arena()
 	var boss: Dictionary = model.get("boss", {})
-	_set_boss_enraged(bool(boss.get("present", false)) and bool(boss.get("enraged", false)))
+	var boss_present: bool = bool(boss.get("present", false))
+	# Reserve the envelope from the final wave's intermission, before the reveal,
+	# so the boss appearing does not cause a second camera/layout jump.
+	var wave_total: int = maxi(1, int(model.get("wave_total", 30)))
+	var final_conquest_wave: bool = String(model.get("run_mode", "")) == "CONQUEST" and int(model.get("wave", 1)) >= wave_total
+	var needs_boss_fit: bool = _arena_view.visible and (boss_present or final_conquest_wave)
+	if needs_boss_fit != _boss_safe_fit:
+		_boss_safe_fit = needs_boss_fit
+		call_deferred("_fit_arena")
+	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
 	_announce_level(model)
 	if _audio != null: _audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
 	var signature: String = _make_layout_signature(model)
@@ -274,10 +288,19 @@ func _fit_arena() -> void:
 	if zone.size.x <= 1.0 or zone.size.y <= 1.0 or _arena_view.arena == null:
 		return
 	var extent: Vector2 = _arena_view.arena.half_extents * 2.0
-	var fitted: float = minf(zone.size.x / extent.x, zone.size.y / extent.y)
+	var visual_bounds := Rect2(-extent * 0.5, extent)
+	if _boss_safe_fit:
+		# Feet can be at the upper spawn edge; fitting only ground bounds
+		# leaves the tall boss behind the top HUD. Transform the complete view
+		# instead of moving the boss or changing the authoritative arena.
+		visual_bounds = visual_bounds.grow_individual(_BOSS_VISUAL_SIDE, _BOSS_VISUAL_TOP, _BOSS_VISUAL_SIDE, _BOSS_VISUAL_BOTTOM)
+		if zone.size.x > 16.0 and zone.size.y > 16.0:
+			zone = zone.grow(-8.0)
+	var fitted: float = minf(zone.size.x / visual_bounds.size.x, zone.size.y / visual_bounds.size.y)
 	## The arena never grows past native size: actor proportions are tuned for scale 1.0 (art bible).
-	_arena_view.scale = Vector2.ONE * clampf(fitted, 0.5, 1.0)
-	_arena_view.position = zone.get_center()
+	var factor: float = clampf(fitted, 0.01 if _boss_safe_fit else 0.5, 1.0)
+	_arena_view.scale = Vector2.ONE * factor
+	_arena_view.position = zone.get_center() - visual_bounds.get_center() * factor
 
 
 func _toggle_inventory() -> void:

@@ -84,3 +84,41 @@ func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:
 	assert_eq((controls["player_hp_label"] as Label).text, "%d / %d HP" % [int(model["player"]["hp"]), int(model["player"]["max_hp"])], "label matches the facade sample")
 	assert_eq((controls["wave_label"] as Label).text, "CONQUEST  ·  WAVE %02d / %02d" % [int(model["wave"]), int(model["wave_total"])])
 	game.stop_run()
+
+
+func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
+	var main: Control = await _running_main()
+	var portrait := main.find_child("HudPortrait", true, false) as ClassPreview
+	assert_not_null(portrait, "normal and defeated HUD use the still-preview path")
+	if portrait != null:
+		assert_true(portrait.still)
+	var original: Dictionary = (main.get("_last_model") as Dictionary).duplicate(true)
+	var model: Dictionary = original.duplicate(true)
+	model["wave"] = model.get("wave_total", 30)
+	model["boss"] = {"present": false}
+	main.call("_refresh", model)
+	main.call("_fit_arena")
+	var view := main.get("_arena_view") as Node2D
+	var zone: Rect2 = (main.get("_content") as Control).get_global_rect()
+	var ground := _arena_rect(main)
+	var silhouette := ground.grow_individual(180.0 * view.scale.x, 350.0 * view.scale.y, 180.0 * view.scale.x, 40.0 * view.scale.y)
+	assert_true(zone.grow(1.0).encloses(silhouette), "boss visual envelope fits above the spawn feet without HUD overlap")
+	assert_lte(view.scale.x, 1.0)
+	var reveal_position := view.position
+	var reveal_scale := view.scale
+	model["boss"] = {"present": true, "hp": 300, "max_hp": 600, "enraged": true}
+	main.call("_refresh", model)
+	main.call("_fit_arena")
+	assert_eq(view.position, reveal_position, "no second jump at boss reveal")
+	assert_eq(view.scale, reveal_scale)
+	model["run_mode"] = "FARM"
+	model["wave"] = int(model.get("wave_total", 30)) + 1
+	model["boss"] = {"present": false}
+	main.call("_refresh", model)
+	main.call("_fit_arena")
+	assert_false(bool(main.get("_boss_safe_fit")), "boss-free farm does not inherit the conquest margin")
+	main.call("_refresh", original)
+	main.call("_fit_arena")
+	assert_false(bool(main.get("_boss_safe_fit")), "ordinary wave restores ordinary fit")
+	assert_true(zone.grow(1.0).encloses(_arena_rect(main)))
+	(main.get("_game") as MvpGame).stop_run()

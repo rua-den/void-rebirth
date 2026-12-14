@@ -30,7 +30,9 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var frame := PanelContainer.new()
 	frame.theme_type_variation = &"ChipGold"
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var portrait := Classes.make_portrait(class_id, 84.0)
+	# One neutral render of the same locked rig, including the correct class prop.
+	# Headless retains the existing fallback; no live viewport updates every frame.
+	var portrait := ClassPreview.create(StringName(class_id), {}, 84.0, false, true)
 	portrait.name = "HudPortrait"
 	frame.add_child(portrait)
 	player_row.add_child(frame)

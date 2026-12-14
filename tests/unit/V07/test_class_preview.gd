@@ -162,3 +162,21 @@ func test_fixed_viewport_is_never_shared_with_the_main_world() -> void:
 	var preview: ClassPreview = ClassPreview.create(&"warrior", {}, 140.0)
 	add_child_autofree(preview)
 	assert_ne(preview.viewport.world_2d, get_viewport().world_2d)
+
+
+func test_hud_still_uses_locked_neutral_pose_without_continuous_rendering() -> void:
+	for class_id: StringName in [&"warrior", &"mage"]:
+		var preview: ClassPreview = ClassPreview.create(class_id, {}, 84.0, false, true)
+		add_child_autofree(preview)
+		await wait_process_frames(2)
+		assert_true(preview.still)
+		assert_true(preview.rig is LiveRig)
+		assert_eq(preview.rig.current_pose, PlayerRig.Pose.IDLE)
+		assert_true(preview.viewport.render_target_update_mode in [SubViewport.UPDATE_ONCE, SubViewport.UPDATE_DISABLED])
+		var rig := preview.rig as LiveRig
+		var held := rig.rendered_pose()
+		preview.play_action()
+		rig._process(0.5)
+		assert_eq(rig.current_pose, PlayerRig.Pose.IDLE)
+		assert_eq(rig.rendered_pose(), held, "portrait remains the same neutral still")
+		assert_eq(rig.body_renderer().get_loadout(), "staff" if class_id == &"mage" else "sword")

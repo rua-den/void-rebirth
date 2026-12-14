@@ -249,9 +249,11 @@ func _sync_fx_bindings() -> void:
 func play_combat_action(actor_ref: ActorRef, target_position: Vector2 = Vector2.INF) -> bool:
 	if _player_rig == null or not _player_rig.actor_ref.equals(actor_ref) or _player_rig.is_dead():
 		return false
-	# The resolved target anchor is presentation information, never an aim intent.
+	# Carry the direction with the cue instead of mirroring the current pose
+	# before the rig determines whether the new action starts or queues.
 	if _player_rig is LiveRig:
-		(_player_rig as LiveRig).face_resolved_target(target_position)
+		var direction: float = (_player_rig as LiveRig).resolved_target_facing(target_position)
+		return _player_rig.play_combat_action(actor_ref, direction)
 	return _player_rig.play_combat_action(actor_ref)
 
 

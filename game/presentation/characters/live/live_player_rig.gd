@@ -78,14 +78,22 @@ func _apply_facing() -> void:
     if is_instance_valid(_body) and _body.is_node_ready():
         _body.set_facing_left(_facing<0.0)
 
-func face_resolved_target(target: Vector2) -> void:
+## Compute the direction without mutating the displayed pose. PlayerRig applies this
+## value only when the associated visual action actually begins.
+func resolved_target_facing(target: Vector2) -> float:
     if not target.is_finite() or _dead:
-        return
+        return _facing
     var origin := _last_position if _has_last_position else position
     var dx := target.x-origin.x
     if absf(dx)>0.01:
-        _facing = -1.0 if dx<0.0 else 1.0
-        _apply_facing()
+        return -1.0 if dx<0.0 else 1.0
+    return _facing
+
+func facing_direction() -> float:
+    return _facing
+
+func _allows_movement_facing() -> bool:
+    return not (_action_active or _hurt_active or _dead or _presentation_paused)
 
 func _apply_gear() -> void:
     if is_instance_valid(_body) and _body.is_node_ready() and _gear.has(GearDisplay.SLOT_WEAPON):
@@ -168,6 +176,10 @@ func body_height() -> float:
 
 func visual_height() -> float:
     return maxf(1.0,-_bounds(_render_pose,_render_gear).position.y)*LOGICAL_TO_RIG*display_scale
+
+func neutral_bounds() -> Rect2:
+    var box := _bounds(_render_pose,_render_gear)
+    return Rect2(box.position*LOGICAL_TO_RIG,box.size*LOGICAL_TO_RIG)
 
 func preview_bounds() -> Rect2:
     # Includes entire approved action and neutral breathing cycle. Used only
