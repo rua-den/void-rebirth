@@ -1,0 +1,102 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 596.72 - Compatibility - Using Device: NVIDIA - NVIDIA RTX A1000 Laptop GPU
+
+[PLAYTEST][LIFECYCLE] startup normal_launch
+[PERF_CONFIG] static_cache_requested=true active=true editor=true target=1920x1080
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#30","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_warrior#25","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_warrior#35","template_id":"warden_edge"}} generation=0 attempt=0
+[PLAYTEST][LIFECYCLE] profile_ready character=player_warrior
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_mage generation=0 attempt=0
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={} generation=0 attempt=0
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->RUNNING character=player_mage generation=1 attempt=1
+[PERF] scope=player_mage:1:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=1 end_tick=112 frames=112 seconds=1.82 mean_fps=61.46 p95_ms=17.41 p99_ms=17.57 max_ms=20.54 hitches_over_33ms=0 draw_calls=795 nodes=421 enemies=3 dying=0 fx=1 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=player_mage:1:CONQUEST:g1:a1 frames=112 step_pipeline_mean_ms=0.738 step_pipeline_peak_ms=1.526 steps=111 steps_per_sec=60.91 draw_calls_mean=696.2 draw_calls_peak=830 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=102967699
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=4 end_tick=2506 frames=599 seconds=10.01 mean_fps=59.87 p95_ms=17.00 p99_ms=17.37 max_ms=60.40 hitches_over_33ms=1 draw_calls=615 nodes=388 enemies=1 dying=1 fx=4 contact_queue=1 contact_fallbacks=0
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=599 step_pipeline_mean_ms=2.337 step_pipeline_peak_ms=52.056 steps=2405 steps_per_sec=240.37 draw_calls_mean=720.8 draw_calls_peak=1431 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103491987
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"weapon":{"item_instance_id":"player_mage#1","template_id":"rusted_blade"}} generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#2","template_id":"patched_hide"},"weapon":{"item_instance_id":"player_mage#1","template_id":"rusted_blade"}} generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#2","template_id":"patched_hide"},"weapon":{"item_instance_id":"player_mage#3","template_id":"iron_falchion"}} generation=1 attempt=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=8 end_tick=4897 frames=600 seconds=10.01 mean_fps=59.96 p95_ms=17.28 p99_ms=36.27 max_ms=44.05 hitches_over_33ms=10 draw_calls=697 nodes=452 enemies=2 dying=0 fx=2 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=600 step_pipeline_mean_ms=2.996 step_pipeline_peak_ms=26.691 steps=2408 steps_per_sec=240.63 draw_calls_mean=976.3 draw_calls_peak=1994 ui_rebuilds=11 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#2","template_id":"patched_hide"},"trinket":{"item_instance_id":"player_mage#4","template_id":"bone_charm"},"weapon":{"item_instance_id":"player_mage#3","template_id":"iron_falchion"}} generation=1 attempt=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=5664 actor=48 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=5851 actor=51 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=6770 actor=57 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=6782 actor=60 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=6842 actor=60 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=6916 actor=62 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7053 actor=61 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7143 actor=61 target=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=9 end_tick=7265 frames=600 seconds=10.01 mean_fps=59.96 p95_ms=17.33 p99_ms=19.89 max_ms=45.83 hitches_over_33ms=2 draw_calls=615 nodes=388 enemies=2 dying=0 fx=1 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=600 step_pipeline_mean_ms=3.665 step_pipeline_peak_ms=28.190 steps=2400 steps_per_sec=239.83 draw_calls_mean=1263.7 draw_calls_peak=2463 ui_rebuilds=3 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7823 actor=71 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7877 actor=72 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7921 actor=63 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7973 actor=67 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7981 actor=63 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=7999 actor=66 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8033 actor=67 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8059 actor=66 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8061 actor=73 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8119 actor=66 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8121 actor=73 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8145 actor=75 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8179 actor=66 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8205 actor=75 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8265 actor=75 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8303 actor=74 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8393 actor=74 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=8483 actor=74 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=9350 actor=82 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=9406 actor=86 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=9437 actor=87 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=9497 actor=87 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=9659 actor=88 target=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=11 end_tick=9696 frames=598 seconds=10.01 mean_fps=59.76 p95_ms=18.13 p99_ms=20.27 max_ms=24.28 hitches_over_33ms=0 draw_calls=489 nodes=365 enemies=1 dying=0 fx=3 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=598 step_pipeline_mean_ms=3.998 step_pipeline_peak_ms=14.207 steps=2399 steps_per_sec=239.74 draw_calls_mean=1348.4 draw_calls_peak=2490 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=10579 actor=97 target=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=13 end_tick=12115 frames=591 seconds=10.01 mean_fps=59.06 p95_ms=19.65 p99_ms=22.99 max_ms=27.04 hitches_over_33ms=0 draw_calls=1704 nodes=573 enemies=6 dying=1 fx=6 contact_queue=1 contact_fallbacks=0
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=591 step_pipeline_mean_ms=4.680 step_pipeline_peak_ms=14.789 steps=2395 steps_per_sec=239.33 draw_calls_mean=1569.8 draw_calls_peak=2524 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=14 end_tick=14475 frames=599 seconds=10.01 mean_fps=59.86 p95_ms=18.10 p99_ms=21.87 max_ms=23.18 hitches_over_33ms=0 draw_calls=486 nodes=365 enemies=1 dying=0 fx=3 contact_queue=1 contact_fallbacks=2
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=599 step_pipeline_mean_ms=3.828 step_pipeline_peak_ms=12.327 steps=2408 steps_per_sec=240.63 draw_calls_mean=1494.4 draw_calls_peak=2846 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=16 end_tick=16884 frames=588 seconds=10.01 mean_fps=58.76 p95_ms=20.10 p99_ms=24.19 max_ms=25.70 hitches_over_33ms=0 draw_calls=2283 nodes=672 enemies=10 dying=0 fx=5 contact_queue=0 contact_fallbacks=2
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=588 step_pipeline_mean_ms=4.583 step_pipeline_peak_ms=14.710 steps=2397 steps_per_sec=239.55 draw_calls_mean=1607.2 draw_calls_peak=2699 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=17 end_tick=19299 frames=586 seconds=10.01 mean_fps=58.57 p95_ms=20.24 p99_ms=23.88 max_ms=25.98 hitches_over_33ms=0 draw_calls=2503 nodes=705 enemies=10 dying=1 fx=14 contact_queue=1 contact_fallbacks=4
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=586 step_pipeline_mean_ms=5.403 step_pipeline_peak_ms=13.422 steps=2403 steps_per_sec=240.16 draw_calls_mean=1843.1 draw_calls_peak=2699 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=18 end_tick=21677 frames=580 seconds=10.01 mean_fps=57.95 p95_ms=21.29 p99_ms=23.71 max_ms=27.63 hitches_over_33ms=0 draw_calls=2357 nodes=682 enemies=9 dying=1 fx=12 contact_queue=0 contact_fallbacks=5
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=580 step_pipeline_mean_ms=5.031 step_pipeline_peak_ms=12.655 steps=2402 steps_per_sec=239.99 draw_calls_mean=1758.7 draw_calls_peak=2741 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=19 end_tick=24090 frames=582 seconds=10.01 mean_fps=58.15 p95_ms=20.80 p99_ms=24.19 max_ms=29.63 hitches_over_33ms=0 draw_calls=2168 nodes=649 enemies=9 dying=0 fx=11 contact_queue=0 contact_fallbacks=5
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=582 step_pipeline_mean_ms=4.774 step_pipeline_peak_ms=15.124 steps=2401 steps_per_sec=239.89 draw_calls_mean=1670.5 draw_calls_peak=2736 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#9","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_mage#4","template_id":"bone_charm"},"weapon":{"item_instance_id":"player_mage#3","template_id":"iron_falchion"}} generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#9","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#3","template_id":"iron_falchion"}} generation=1 attempt=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=20 end_tick=26494 frames=540 seconds=10.01 mean_fps=53.96 p95_ms=24.91 p99_ms=49.08 max_ms=74.11 hitches_over_33ms=8 draw_calls=2798 nodes=952 enemies=10 dying=1 fx=12 contact_queue=1 contact_fallbacks=5
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=540 step_pipeline_mean_ms=5.458 step_pipeline_peak_ms=40.240 steps=2400 steps_per_sec=239.82 draw_calls_mean=1835.0 draw_calls_peak=3062 ui_rebuilds=7 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=21 end_tick=28884 frames=545 seconds=10.01 mean_fps=54.47 p95_ms=22.94 p99_ms=27.87 max_ms=66.39 hitches_over_33ms=4 draw_calls=2500 nodes=939 enemies=9 dying=1 fx=12 contact_queue=1 contact_fallbacks=5
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=545 step_pipeline_mean_ms=5.928 step_pipeline_peak_ms=31.607 steps=2400 steps_per_sec=239.86 draw_calls_mean=2063.9 draw_calls_peak=3053 ui_rebuilds=3 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#9","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"}} generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"}} generation=1 attempt=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=22 end_tick=31292 frames=580 seconds=10.01 mean_fps=57.93 p95_ms=20.60 p99_ms=29.63 max_ms=68.61 hitches_over_33ms=5 draw_calls=2820 nodes=1031 enemies=10 dying=2 fx=15 contact_queue=1 contact_fallbacks=6
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=580 step_pipeline_mean_ms=5.416 step_pipeline_peak_ms=38.519 steps=2404 steps_per_sec=240.13 draw_calls_mean=2049.6 draw_calls_peak=2975 ui_rebuilds=4 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#7","template_id":"iron_falchion"}} generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#8","template_id":"iron_falchion"}} generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#5","template_id":"patched_hide"},"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#8","template_id":"iron_falchion"}} generation=1 attempt=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=23 end_tick=33697 frames=576 seconds=10.01 mean_fps=57.56 p95_ms=21.34 p99_ms=25.23 max_ms=106.58 hitches_over_33ms=3 draw_calls=2928 nodes=1035 enemies=10 dying=2 fx=7 contact_queue=2 contact_fallbacks=6
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=576 step_pipeline_mean_ms=5.516 step_pipeline_peak_ms=57.363 steps=2394 steps_per_sec=239.22 draw_calls_mean=1996.4 draw_calls_peak=2947 ui_rebuilds=4 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=103500171
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:RUNNING->MENU character=player_mage generation=1 attempt=1
+[PERF] scope=player_mage:4:CONQUEST:g1:a1 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=23 end_tick=34717 frames=233 seconds=4.08 mean_fps=57.10 p95_ms=22.86 p99_ms=27.19 max_ms=37.16 hitches_over_33ms=1 draw_calls=490 nodes=421 enemies=0 dying=0 fx=0 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=player_mage:4:CONQUEST:g1:a1 frames=233 step_pipeline_mean_ms=4.326 step_pipeline_peak_ms=12.704 steps=985 steps_per_sec=241.39 draw_calls_mean=1738.5 draw_calls_peak=3173 ui_rebuilds=2 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106853419
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_warrior generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#30","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_warrior#25","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_warrior#35","template_id":"warden_edge"}} generation=1 attempt=1
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_mage generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#5","template_id":"patched_hide"},"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#8","template_id":"iron_falchion"}} generation=1 attempt=1
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_warrior generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#30","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_warrior#25","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_warrior#35","template_id":"warden_edge"}} generation=1 attempt=1
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_mage generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#5","template_id":"patched_hide"},"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#8","template_id":"iron_falchion"}} generation=1 attempt=1
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_warrior generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#30","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_warrior#25","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_warrior#35","template_id":"warden_edge"}} generation=1 attempt=1
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_mage generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#5","template_id":"patched_hide"},"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#8","template_id":"iron_falchion"}} generation=1 attempt=1
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_warrior generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#30","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_warrior#25","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_warrior#35","template_id":"warden_edge"}} generation=1 attempt=1
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->MENU character=player_mage generation=1 attempt=1
+[PLAYTEST][EQUIPMENT] committed character=player_mage equipment={"armor":{"item_instance_id":"player_mage#5","template_id":"patched_hide"},"trinket":{"item_instance_id":"player_mage#13","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_mage#8","template_id":"iron_falchion"}} generation=1 attempt=1
