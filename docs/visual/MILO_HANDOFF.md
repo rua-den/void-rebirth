@@ -1,4 +1,74 @@
-# Milo — V0.9.6 performance and development log gate
+# Milo — V0.9.8 native Win64 release-candidate gate
+
+**ACTIVE ASSIGNMENT (2026-12-14): independent Windows device qualification only. Retain V0.9.8; freeze production source and art. V1.0 release HOLD until evidence and owner approval.** This section supersedes all historical assignments below. Do not start another refactor, visual iteration or feature.
+
+## Exact source and prerequisite evidence
+
+- Repository `rua-den/void-rebirth`, branch `feature/production-character-lab`. V0.9.8 implementation `9eface988f2f76f03e344130ab045959dd6e5181`; independent review head `c5972a9578d3b15f19444beb17c9a983710e9e7a`; main baseline `029915647a2eb513ce675f76816e5087f088eeca`. At handoff, main is an ancestor (ahead 97, behind 0). Re-fetch remote refs before testing; do not test a moving ref. This handoff is a documentation-only descendant. Verify any newer commits and pin the exact clean checkout used to build; if runtime inputs differ from the reviewed candidate, requalify affected gates.
+- [Independent review](reviews/integration-v098/INDEPENDENT_REVIEW.md), [execution summary](reviews/integration-v098/EXECUTION_SUMMARY.json), [native A/B metrics](reviews/integration-v098/native-ab-metrics.json), [ordinary screenshots](reviews/integration-v098/godot-1080p-native-ab.png), [Warden screenshots](reviews/integration-v098/godot-1080p-warden-ab.png), [motion samples](reviews/integration-v098/godot-1080p-motion-ab.mp4). Existing evidence: 721/721 canonical tests (29 suites), six negative controls, eight byte-identical V0.9.4 combat trace pairs, V03 17/17, sampled native Linux visual PASS, Win64 export/audit PASS, actual packaged PCK equip/save/quit/relaunch on Linux PASS. Historical package SHA-256 `2ac73d95b8a1ef29b3164b3aacd0c205b02eecfbb629f97d5ba9e8c160a06b57` belongs to that exact reviewed build only. It does not authenticate a new build.
+- V0.9.8 Line2D gear ink improves sampled readability; Polygon2D AA alone changed zero pixels in matched samples. Heavy/action draw calls 542 to 562, Warden 748 to 768 in Linux fixtures, not Windows GPU timings. Minor diagonal stepping is deferred unless it is a genuine owner acceptance issue.
+- [Latest tracked F5 log](../playtests/latest.log) is from pre-AA V0.9.6 commit `037ed3ab9d3c710bee3b2eb789eee935a1216b61`, Godot 4.7 editor, RTX A1000/596.72. Warrior 1x 59.88 FPS across two sizes; 4x Farm 51.48 FPS over 46.50s at 1860x1046 (239.91 steps/s; 32 hitches >33ms; interval P95 24.05–33.74ms, P99 27.13–43.51ms; peak 81.39ms; four cumulative contact fallbacks). Earlier Mage 4x 58.22 FPS at 1860x1046. Neither is an exact V0.9.8 standalone native Full HD PASS.
+- No open integration PR or check run was found at the handoff HEAD. CI and final integration remain separate release gates.
+
+## 1. Environment and exact package
+
+Use the owner's actual Windows x64 laptop, NVIDIA RTX A1000 Laptop GPU (4 GB VRAM), 32 GB RAM, physical 1920x1080 output, GL Compatibility. Record Windows version, GPU driver, power/AC state, monitor native resolution, display scaling/refresh rate, VSync/FPS cap, actual drawable size and renderer. Pinned Godot 4.7.2 Standard and GUT 9.7.1; do not substitute an editor build or software renderer for device evidence. If Milo cannot access this hardware, mark native checks NOT_RUN/BLOCKED, ask the owner or a local Windows runner to execute this protocol, and independently analyze the returned evidence. Linux, VM, remote rendering and F5 may be supplemental but do not close this gate.
+
+Read [the existing Windows RC build/device checklist](reviews/integration-v094/WINDOWS_RC.md), [playtest logging](../playtests/README.md) and [review workflow](../REVIEW_HANDOFF.md). Build from a clean exact committed checkout using the existing pinned release scripts. Record commands, exit codes and source SHA; preserve the original receipt and audit logs. No new packager or allowlist changes.
+
+```powershell
+git fetch origin
+git switch feature/production-character-lab
+git pull --ff-only
+git rev-parse HEAD
+git status --porcelain
+python tools/release/test_build_windows.py
+python tools/release/build_windows.py --check-only
+python tools/release/build_windows.py
+```
+
+Use Python 3.12. Stop if source is dirty, the branch advanced unexpectedly, the engine/template check fails, or the export/audit fails. For a separate test checkout, use a detached worktree at the verified SHA if preferred. The output is `artifacts/release/<exact-source-sha>/VOID-REBIRTH-win64.zip` plus `receipt.json` and audit logs. If the output already exists, preserve/move it before rebuilding. Verify ZIP, EXE and adjacent PCK SHA-256 against the new receipt using `Get-FileHash -Algorithm SHA256`. Extract the entire distributable into a fresh directory outside the repo. Use a dedicated Windows test account or back up the existing profile and use isolated test saves; never delete or overwrite owner data. Do not commit saves or release binaries.
+
+## 2. Native Windows execution and matched performance matrix
+
+Launch the actual exported `VOID-REBIRTH.exe` with its PCK/DLLs alongside it, not Godot editor. Use a fresh absolute evidence directory outside the game package. Example from extracted package directory (create the evidence directory first):
+
+```powershell
+$evidence = 'C:\VoidRebirth-QA\v098'
+New-Item -ItemType Directory -Force $evidence
+& .\VOID-REBIRTH.exe --fullscreen --resolution 1920x1080 --log-file "$evidence\warrior-ink-on.log"
+# Quit normally; restore the identical isolated starting state before A/B.
+& .\VOID-REBIRTH.exe --fullscreen --resolution 1920x1080 --log-file "$evidence\warrior-ink-off.log" -- --no-player-ink
+```
+
+Use unique log filenames for every class/variant/repetition; verify logs really exist and include actual `[PERF]` / `[PERF_WORK]` telemetry. If the GUI executable detaches, wait for normal exit before the next launch. If arguments are not honored, document actual settings and use the normal user data logs (`user://logs/godot.log`), copying them before the next run. Do not overwrite `docs/playtests/latest.log` with RC evidence or mistake logical viewport size for the physical drawable. Capture display settings and native screenshots; a resized 1860x1046 window is not Full HD.
+
+| Scenario | Required observations |
+|---|---|
+| Warrior and Mage, ink ON (shipping default) | Normal menu, real arena, 1x/2x/4x ordinary and dense Farm, late waves 24–30 and Warden including enrage; record whether each was earned or checkpoint-based. |
+| Warrior and Mage, ink OFF (diagnostic) | Matched 1x and dense 4x Farm against default; same seed, class, gear, starting save/checkpoint, wave, camera, display, power conditions and observation window. No gameplay changes. |
+| Functional and lifecycle | Class distinction, Run/Slash/Cast, hit/contact/death timing, equip/unequip and inventory, pause/resume, death/retry, leave, normal quit, relaunch, independent class saves, audible SFX/music, alt-tab/minimize/restore. |
+| Sustained use | Representative dense farm on each class; observe prolonged pacing, node/queue growth, memory trends, errors and persistence. Clearly identify any unexercised cases. |
+
+Proposed measurement protocol (not a new acceptance threshold): after warmup, capture at least 120 seconds of steady dense 4x Farm per class and variant, repeat matched runs if feasible, and collect stable 1x/2x segments plus late-wave/boss samples. Log actual durations and coverage; separate transition/loading/focus-lost intervals rather than silently discarding hitches. Run matched variants from the same starting state, preferably alternate run order. The project targets approximately 60 FPS with stable pacing at native Full HD; do not invent an allowable FPS regression or numeric percentile cutoff. If performance misses the target or a meaningful regression is observed, mark FAIL/OPEN and provide measurements for owner decision. No resolution, enemy population, simulation accuracy or speed downgrade is authorized.
+
+For each segment report actual drawable resolution, class, speed, wave/state, gear, seed/fixture, frames, elapsed seconds, weighted FPS (total frames / elapsed seconds), per-window P95/P99, max interval, count and rate of >33ms hitches, average/peak draw calls, sampled node/enemy/dying/FX counts, step pipeline mean/peak time, measured simulation throughput (nominal 60/120/240 steps/s), UI rebuilds, contact queue and cumulative fallback delta, render/runtime errors and cache status. Do not average percentiles into a fake aggregate; use raw frame intervals if available, otherwise show per-window ranges. Distinguish sampled counters from peaks and CPU work from GPU timing. Confirm 4x remains authoritative and contact queues remain bounded. Record visible hit/death synchronization and real audio with human observation; log silence is not proof of correct audio or visuals.
+
+## 3. Evidence, disposition and release boundary
+
+Write English evidence under `docs/visual/reviews/integration-v098/windows-rc/`: `INDEPENDENT_WINDOWS_REVIEW.md`, `EXECUTION_SUMMARY.json`, sanitized raw per-run logs, package receipt/audit evidence, and a small number of native screenshots or linked video evidence as needed. Include exact tested build SHA, review/handoff SHA, main SHA, receipt/EXE/PCK/ZIP hashes, commands and exit codes, device details, raw log paths, per-class matched table, criterion-level PASS/FAIL/NOT_RUN/BLOCKED, reproducible findings and owner observations. Preserve previous review evidence; do not commit personal saves, editor caches, generated metadata or distributable binaries. Do not claim unavailable tests ran. If there is a real defect, report it with severity, repro, smallest proposed fix and required retest; implementation agent owns fixes.
+
+- Default decision: retain V0.9.8 if device results and owner visual/performance acceptance support it. Do not disable ink simply to inflate FPS. If matched testing demonstrates a significant ink regression, recommend the narrow reversible rollback, not another redesign. Any runtime source change invalidates affected verification and needs a new exact-SHA handoff.
+- Independently check integration PR/CI if available; otherwise report OPEN (do not substitute the bootstrap workflow for the canonical 721-test suite). Do not open or merge PRs, change main, tag, delete branches, or expand V2 scope under this Windows-only assignment.
+- Return a concise GO/HOLD recommendation with remaining must-fix versus deferred items. No V1.0 declaration until owner approval, integration into main, and final exact integrated-main build and verification. Device qualification of the lab candidate is necessary, not sufficient.
+
+**Current status:** Windows EXE, native 1080p device performance, audible playback, Windows save/relaunch, owner release approval and integration verification are OPEN/NOT_RUN. This handoff author did not execute Windows or build a new package.
+
+---
+
+# Historical handoffs (retained for traceability; superseded by the active section above)
+
+## Milo — V0.9.6 performance and development log gate
 
 **Active assignment: owner 1080p performance FAIL on V0.9.5. No V1 merge.**
 - Exact implementation `f7cbd4fbae12c056701aa1c8e7d2326a89a94409`; documentation-only descendant acceptable if actual SHA recorded.
