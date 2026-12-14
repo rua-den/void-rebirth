@@ -15,7 +15,7 @@ signal run_progressed(tick: int, wave: int, cycle: int, phase: StringName, inter
 
 enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
-const CLASS_IDS: Array[StringName] = [&"warrior", &"mage"]
+const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const TIME_SCALES: Array[int] = [1, 2, 4]
 
 var profile_store: ProfileSaveStore
@@ -104,8 +104,9 @@ func initialize() -> SaveLoadResult:
 		return result
 	_profile = candidate
 	_initialized = true
-	var last_id: String = String(_profile.get("last_character_id", ""))
-	selected_class_id = &"mage" if last_id == "player_mage" else &"warrior"
+	var last_id := StringName(_profile.get("last_character_id", ""))
+	var restored_class: StringName = V1Roster.class_for_character(last_id)
+	selected_class_id = &"warrior" if restored_class == &"" else restored_class
 	_select_character_runtime(selected_class_id)
 	if not result.notices.is_empty():
 		save_notice = "; ".join(result.notices)
@@ -179,6 +180,11 @@ func attach_clock(parent: Node) -> bool:
 		return false
 	parent.add_child(session.clock())
 	return true
+
+
+## ID-based selection for future roster UIs. The current class-button API stays compatible.
+func select_character_id(character_id: StringName) -> Dictionary:
+	return select_character(V1Roster.class_for_character(character_id))
 
 
 func select_character(class_id: StringName) -> Dictionary:
@@ -610,12 +616,11 @@ func _character_record(class_id: StringName) -> Dictionary:
 func _new_character(class_id: StringName) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var id: String = String(_character_id(class_id))
 	return {"class_id": String(class_id), "level": 1, "exp": 0, "next_wave": 1, "conquest_complete": false, "area_unlocks": ["area_01"], "inventory": [], "equipment": {}, "item_counter": 0, "attempt_counter": 0, "run_seed": rng.randi()}
 
 
 func _character_id(class_id: StringName) -> StringName:
-	return StringName("player_%s" % class_id)
+	return V1Roster.character_id_for_class(class_id)
 
 
 func _checkpoint(reason: String) -> SaveResult:
@@ -793,7 +798,7 @@ func _validate_profile_references(profile: Dictionary) -> ValidationResult:
 		if not row is Dictionary:
 			continue
 		var class_id: String = String(row.get("class_id", ""))
-		if not CLASS_IDS.has(StringName(class_id)) or id != String(_character_id(StringName(class_id))):
+		if not V1Roster.matches(StringName(id), StringName(class_id)):
 			result.add(ValidationResult.CODE_UNKNOWN_CLASS, id, "class_id", "Character key must match its independent class identity.")
 		for index: int in row.get("inventory", []).size():
 			var item: Dictionary = row.inventory[index]

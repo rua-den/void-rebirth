@@ -243,3 +243,18 @@ func test_frame_work_metrics_preserve_step_and_pause_policy() -> void:
 	_adapter.process_window_frame(1.0 / 60.0, false)
 	assert_eq(_adapter.last_frame_steps(), 4)
 	assert_eq(_host.tick(), 8)
+
+
+func test_foundation_platform_observation_is_injectable() -> void:
+	var platform_state := {"minimized": true}
+	var adapter := SimulationClockAdapter.new(func() -> bool: return bool(platform_state["minimized"]))
+	adapter.bind_host(_host)
+	var initial: int = _host.tick()
+	adapter._process(1.0)
+	assert_eq(_host.tick(), initial, "platform minimized freezes the authoritative clock")
+	platform_state["minimized"] = false
+	adapter._process(1.0)
+	assert_eq(_host.tick(), initial, "restore discards the suspended delta")
+	adapter._process(1.0 / 60.0)
+	assert_eq(_host.tick(), initial + 1)
+	adapter.free()

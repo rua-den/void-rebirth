@@ -21,6 +21,13 @@ var _focus_loss_active: bool = false
 # stepped observers, not just the pure combat core. Never changes step policy.
 var _last_frame_steps: int = 0
 var _last_frame_work_us: int = 0
+var _minimized_query: Callable
+
+
+## The platform may supply its own window/suspend observation. The default
+## preserves desktop behavior; no OS state is required by explicit-step tests.
+func _init(minimized_query: Callable = Callable()) -> void:
+	_minimized_query = minimized_query
 
 
 func last_frame_steps() -> int:
@@ -97,7 +104,7 @@ func advance_frame(frame_delta: float) -> int:
 
 
 func _process(delta: float) -> void:
-	var minimized: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
+	var minimized: bool = bool(_minimized_query.call()) if _minimized_query.is_valid() else DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
 	process_window_frame(delta, minimized)
 
 
@@ -117,6 +124,11 @@ func process_window_frame(delta: float, minimized: bool) -> void:
 		frame_advanced.emit(interpolation)
 
 
+## Semantic close request; platform adapters do not touch the save store directly.
+func notify_close_requested() -> void:
+	checkpoint_requested.emit(REASON_QUIT_REQUESTED)
+
+
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
@@ -124,4 +136,4 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
 			notify_focus_regained()
 		NOTIFICATION_WM_CLOSE_REQUEST:
-			checkpoint_requested.emit(REASON_QUIT_REQUESTED)
+			notify_close_requested()

@@ -240,14 +240,14 @@ func _attempt_checkpoint_and_quit() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not (event as InputEventKey).pressed or (event as InputEventKey).echo:
+	if not DesktopInputAdapter.is_cancel_pressed(event):
 		return
 	# Back navigation in the menu: Escape closes the open pack before anything else.
-	if (event as InputEventKey).keycode == KEY_ESCAPE and _menu_inventory_open and String(_last_model.get("app_state", "")) == "MENU":
+	if _menu_inventory_open and String(_last_model.get("app_state", "")) == "MENU":
 		_toggle_menu_inventory()
 		get_viewport().set_input_as_handled()
 		return
-	if (event as InputEventKey).keycode == KEY_ESCAPE and String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]:
+	if String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]:
 		var paused: bool = String(_last_model.get("app_state", "")) == "PAUSED"
 		_dispatch(func(): return _game.set_paused(not paused), "Resumed" if paused else "Paused")
 		get_viewport().set_input_as_handled()

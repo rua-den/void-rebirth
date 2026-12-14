@@ -406,3 +406,19 @@ func test_foundation_can_inject_one_player_source_without_a_renderer() -> void:
 	assert_eq(calls.size(), 2, "new attempt gets a fresh source")
 	game.stop_run()
 	game.session.dispose()
+
+
+func test_foundation_roster_ids_are_explicit_and_save_v1_compatible() -> void:
+	assert_eq(V1Roster.character_id_for_class(&"warrior"), &"player_warrior")
+	assert_eq(V1Roster.character_id_for_class(&"mage"), &"player_mage")
+	assert_eq(V1Roster.character_id_for_class(&"unknown"), &"")
+	assert_false(V1Roster.matches(&"player_warrior", &"mage"))
+	assert_true(_game.select_character_id(&"player_mage").accepted)
+	assert_eq(_game.get_read_model().selected_character_id, "player_mage")
+	assert_false(_game.select_character_id(&"unknown_character").accepted)
+	assert_eq(_game.get_read_model().selected_character_id, "player_mage")
+	var reloaded := MvpGame.new(ProfileSaveStore.create(_save_dir))
+	assert_true(reloaded.initialize().has_profile())
+	assert_eq(reloaded.get_read_model().selected_character_id, "player_mage")
+	assert_eq(reloaded.get_read_model().class_id, "mage")
+	reloaded.session.dispose()

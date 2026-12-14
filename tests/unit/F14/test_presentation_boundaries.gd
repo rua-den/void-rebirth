@@ -272,3 +272,19 @@ func test_foundation_bridge_rejects_wrong_attempt_and_menu_events() -> void:
 	event["attempt_id"] = 8
 	model["app_state"] = "MENU"
 	assert_false(CombatPresentationBridge.matches_published(event, model))
+
+
+func test_foundation_desktop_cancel_maps_only_non_repeat_escape() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	assert_true(DesktopInputAdapter.is_cancel_pressed(key))
+	key.echo = true
+	assert_false(DesktopInputAdapter.is_cancel_pressed(key))
+	key.echo = false
+	key.pressed = false
+	assert_false(DesktopInputAdapter.is_cancel_pressed(key))
+	key.pressed = true
+	key.keycode = KEY_W
+	assert_false(DesktopInputAdapter.is_cancel_pressed(key))
+	assert_false(DesktopInputAdapter.is_cancel_pressed(InputEventMouseButton.new()))
