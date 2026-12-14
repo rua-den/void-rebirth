@@ -1,6 +1,48 @@
-# Milo — V0.9.8 native Win64 release-candidate gate
+# VOID REBIRTH V0.9.8 — Release QA handoff
 
-**ACTIVE ASSIGNMENT (2026-12-14): independent Windows device qualification only. Retain V0.9.8; freeze production source and art. V1.0 release HOLD until evidence and owner approval.** This section supersedes all historical assignments below. Do not start another refactor, visual iteration or feature.
+**ACTIVE ASSIGNMENT | 2026-12-14:** Independently review the Windows functional and software-rendered Farm evidence. Recommend the next release gate. This is a review handoff, not permission to change production, merge, tag, or approve release. Older assignments below are retained only as historical protocols.
+
+## Pin these before reviewing
+
+| Ref | Verified value before this documentation update |
+|---|---|
+| Repository | `rua-den/void-rebirth` |
+| Active branch | `feature/production-character-lab` |
+| V0.9.8 implementation | `9eface988f2f76f03e344130ab045959dd6e5181` |
+| Exact source built on Windows | `0c32a60295c02c640a72317fcd20315882290c39` (docs-only descendant of the implementation) |
+| Evidence head before this handoff | `200ff675c51995cbce4cba7d6e6b35c9d2a1364f` |
+| Main | `029915647a2eb513ce675f76816e5087f088eeca` (ancestor, 110 ahead / 0 behind before this handoff) |
+
+Fetch refs again and inspect any intervening changes. Keep a tested build SHA separate from the evidence commit. If code, assets, packaging, or runtime settings changed, requalify the affected checks.
+
+## Evidence and status
+
+- **Windows functional PASS, bounded scope.** The actual exported EXE booted and quit cleanly in headless mode and opened its normal graphical menu on Windows Server 2025. The VM used ANGLE/Microsoft Basic Render Driver and Dummy audio for the clean graphical diagnostic. A separate scripted run loaded the exact exported PCK using the pinned Windows Godot binary: Warrior Slash I, Mage Cast, equip, quit, relaunch and both class saves passed at fixed 1× pose sampling. The earlier Mage pose failure used a 4× presentation multiplier during sampling; it did not reproduce at controlled 1×. This is not a human playthrough or real-audio test. Full canonical Windows wrapper also passed, including the 30-wave boss-to-Farm fixture. Read the [Windows arena evidence and exact scope](reviews/integration-v098/windows-rc/WINDOWS_ARENA_QA.md).
+- **Software-only Farm performance FAIL against 60 FPS / 240 steps/s on these VMs.** Four ~60 s windows after warmup, actual 1920×1080 render/client and images, virtual monitor 1024×768, 60 FPS cap, seeded level-23 Farm fixture, tier-2 gear. Measured from verified Windows export PCK in pinned Godot with external benchmark script, not a stock-EXE benchmark. ON/OFF were paired on the same VM for each class, but Warrior and Mage used different VM hosts. Peak rendered live count was 10; this was not the worst-case swarm.
+  
+  | Class | Ink ON FPS | Ink OFF FPS | ON P95 / P99 frame time | ON sim steps/s (goal 240) |
+  |---|---:|---:|---:|---:|
+  | Warrior | 6.50 | 6.63 | 227.85 / 415.37 ms | 128.67 |
+  | Mage | 10.05 | 9.91 | 136.10 / 177.33 ms | 194.81 |
+
+- **No case for removing ink.** Single paired runs show small, opposite FPS deltas. Both classes missed 4× throughput on software rendering. The clock permits up to 20 steps per frame at 4×, so 240 steps/s needs at least 12 FPS; neither ON sample met that. This explains the throughput ceiling here, not the complete cause of slow frames. Do not raise catch-up limits, cap enemy populations, change timing, downgrade resolution silently, or strip ink to manufacture a pass.
+- **Native target performance and real audio NOT_RUN.** The owner requested using the available VM while his laptop was off. The VM result is not an RTX A1000 forecast. Integration CI for the final main SHA, final integrated build verification and owner release approval are OPEN. **GO for bounded Windows functionality; HOLD an unconditional V1.0 release.**
+
+Start with the [Farm report, receipt and artifact links](reviews/integration-v098/windows-rc/WINDOWS_SOFTWARE_FARM_4X.md), [raw telemetry and hashes](reviews/integration-v098/windows-rc/software-farm-summary-full.json), [Warrior raw frame CSV](reviews/integration-v098/windows-rc/software-farm-warrior-frames.csv) and [Mage raw frame CSV](reviews/integration-v098/windows-rc/software-farm-mage-frames.csv). Earlier Linux regressions, visual A/Bs and evidence remain in the [V0.9.8 independent review](reviews/integration-v098/INDEPENDENT_REVIEW.md).
+
+## What the next reviewer should do
+
+1. Recompute weighted FPS, P95/P99, >33.333 ms counts and steps/s from each raw window and its start/end ticks. Check client sizes, duration, active Farm cycles, enemy density, focus, the fresh receipt/ZIP/EXE/PCK linkage and whether ON/OFF are comparable within each class. Rank findings as **PASS / FAIL / NOT_RUN** and keep function, visuals, audio, performance and release separate.
+2. Ask the owner to decide the actual product target before proposing changes: **hardware-accelerated Windows** or **playable software-only rendering**. For hardware-accelerated release, keep V0.9.8 frozen; run the existing [native Windows device procedure](reviews/integration-v098/windows-rc/INDEPENDENT_WINDOWS_REVIEW.md) at 1080p on a representative Windows GPU, starting with Warrior dense Farm 4×, then Mage, and listen for SFX/music. Capture raw logs and audible/manual observations. If software-only matters, profile a matched resolution sweep and draw/render cost before proposing the smallest fix; leave gameplay and ink untouched unless evidence or owner direction changes.
+3. Put conclusions, remaining blockers, and the exact tested SHA in the existing review directory and push **docs/evidence only** to the lab branch. Do not open/merge a PR, touch main, tag V1.0 or begin a redesign on this handoff. Rebuild and rerun affected checks from the final integrated SHA only after explicit approval.
+
+---
+
+# Historical handoff: native Win64 qualification protocol
+
+The following text is retained for traceability. Its dated status and assignment are superseded by the section above.
+
+**Original assignment (2026-12-14): independent Windows device qualification only. Retain V0.9.8; freeze production source and art. V1.0 release HOLD until evidence and owner approval.** This section supersedes all historical assignments below. Do not start another refactor, visual iteration or feature.
 
 ## Exact source and prerequisite evidence
 
