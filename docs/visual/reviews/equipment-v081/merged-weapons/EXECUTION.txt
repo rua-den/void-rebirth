@@ -1,0 +1,20 @@
+Runtime input: 88a28536007d022c6e3187da68d6055469ff001d, from the merge of the weapon lab.
+Pinned player implementation reference f512b98549ed7dfe36be6e94c669aa3e7d45a7dc.
+Independently inspected docs-only branch head f1cd6a13002beb7c47405acfda1e91bd6d74fa6a.
+Linux X11, OpenGL Compatibility, Mesa llvmpipe. 1920×1080 and 60 fps output.
+No GPU/frame timing claim, no Windows result. Each run used isolated XDG/user files.
+Initial diagnostic driver used mismatched coordinate spaces for the nock comparison; the accepted harness normalizes local coordinates while leaving the candidate unchanged.
+
+Commands executed in a clean exact git checkout (summarized):
+  godot --version
+  python3 tools/bootstrap/setup.py --gut-archive <verified gut-v9.7.1.zip>
+  godot --headless --path . --editor --import --quit
+  for s in smoke_test polish_smoke heroic_smoke cast_smoke; do godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v07/$s.gd; done
+  for s in equipment_smoke base_lock_smoke; do godot --headless --path . -s res://game/presentation/characters/production_lab/equipment_v08/$s.gd; done
+  node tools/art/original_motion/verify_lock.mjs
+  python3 tools/bootstrap/check.py --godot "$(command -v godot)" --output <isolated receipt dir>
+  godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1920x1080 <weapon or gauntlet lab> -- --capture
+  godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1920x1080 --fixed-fps 60 -s <native-probe.gd> -- <output dir> <weapon|gauntlet>
+
+Global assertions: exact branch source parity, asset scope, script errors must be absent in accepted logs, transform observations in JSON.
+Both custom and built-in captures wait for RenderingServer.frame_post_draw. Output verified using ffprobe stream metadata and complete ffmpeg -xerror decode.

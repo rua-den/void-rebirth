@@ -1,0 +1,152 @@
+extends SceneTree
+const WL=preload("res://game/presentation/characters/production_lab/weapon_silhouette/weapon_lab.tscn")
+const GL=preload("res://game/presentation/characters/production_lab/weapon_silhouette/gauntlet_v2/gauntlet_lab.tscn")
+var dir:String
+var mode:String
+var scene:Node2D
+var ff:FileAccess
+var rows:Array[Dictionary]=[]
+func _initialize() -> void:
+ call_deferred("_go")
+func shot(name:String) -> void:
+ await RenderingServer.frame_post_draw
+ var im:=root.get_texture().get_image()
+ assert(im.get_size()==Vector2i(1920,1080))
+ assert(im.save_png(dir+"/"+name+".png")==OK)
+ print("PNG ",name)
+func key(code:Key) -> void:
+ var e:=InputEventKey.new()
+ e.keycode=code
+ e.pressed=true
+ scene._unhandled_key_input(e)
+func set_time(t:float) -> void:
+ scene._time=t
+ scene._sample()
+func vec(v:Vector2) -> Array[float]:
+ return [v.x,v.y]
+func measure(t:float,left:bool) -> void:
+ var size:int=scene._rigs.size()
+ for j:int in range(0,size,2):
+  var rig:Node2D=scene._rigs[j]
+  var gear:String=rig.get_loadout()
+  var vs:Dictionary={"mode":mode,"t":t,"left":left,"panel":j/2,"gear":gear,"mount_count":rig.get_mount_ids().size()}
+  assert(vs.mount_count==17)
+  assert(rig.get_body_palette().primary==Color("17171c") and rig.get_body_palette().far_limb==Color("29292f"))
+  if gear=="gauntlets":
+   var errors:Array[float]=[]
+   for k in 2:
+    var glove:Node2D=rig._gloves[k]
+    var parent:=glove.get_parent() as Node2D
+    errors.append(glove.global_position.distance_to(parent.global_position))
+    assert(glove.visible and glove.position.length()<0.0001)
+   vs.attach_px=errors
+   if mode=="gauntlet":
+    var p:Node2D=scene._rigs[0]
+    if j==2:
+     # Normalize placement before comparing the entire frame at same authored phase.
+     for id:String in p.get_mount_ids():
+      var q:Vector2=p.get_mount(id)-rig.get_mount(id)
+      assert(q.length()<0.001)
+  elif gear=="bow":
+   var b:Node2D=rig._bow
+   var line:Line2D=rig._string
+   assert(line.get_point_count()==3 and b.visible)
+   var w:float=scene._library.draw_weight("bow_shot",fposmod(t,scene._library.duration("bow_shot")))
+   var pt:Vector2=rig.to_local(line.to_global(line.get_point_position(1)))
+   var n:Vector2=rig.get_nock()
+   assert(n.distance_to(pt) < 0.001)
+   var actual_hand:Vector2=rig.get_mount("main_hand")
+   vs.nock_to_draw_hand_px=n.distance_to(actual_hand)
+   vs.weight=w
+   vs.color=line.default_color.to_html(false)
+   vs.width=line.width
+   if w>0.999:assert(n.distance_to(actual_hand)<0.001)
+  else:
+   var s:Node2D=rig._scythe
+   assert(gear=="scythe" and s.visible and s.position.length()<0.0001)
+   vs.mount_error_px=s.global_position.distance_to((s.get_parent() as Node2D).global_position)
+   vs.pommel=vec(rig.to_local(s.to_global(Vector2(-76,0))))
+  rows.append(vs)
+func recording(name:String,len_sec:float,speed:float) -> void:
+ var f:=dir+"/"+name+".mp4"
+ var a:=PackedStringArray(["-nostdin","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s","1920x1080","-r","60","-i","pipe:0","-an","-c:v","libx264","-threads","2","-preset","veryfast","-crf","26","-pix_fmt","yuv420p","-movflags","+faststart",f])
+ var p:=OS.execute_with_pipe("/usr/bin/ffmpeg",a,true)
+ var pipe:FileAccess=p["stdio"]
+ var count:=ceili(len_sec/speed*60.0)
+ for i in range(count+18):
+  set_time(minf((count-1)*speed/60.0,float(i)*speed/60.0))
+  await RenderingServer.frame_post_draw
+  var im:=root.get_texture().get_image()
+  im.convert(Image.FORMAT_RGB8)
+  pipe.store_buffer(im.get_data())
+ pipe.close()
+ while OS.is_process_running(p["pid"]): OS.delay_msec(10)
+ assert(OS.get_process_exit_code(p["pid"])==0)
+ print("VIDEO ",name," frames ",count+18," speed ",speed)
+func _go() -> void:
+ var args:=OS.get_cmdline_user_args()
+ dir=args[0]
+ mode=args[1]
+ root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ root.content_scale_size=Vector2i(1920,1080)
+ root.size=Vector2i(1920,1080)
+ scene=WL.instantiate() if mode=="weapon" else GL.instantiate()
+ root.add_child(scene)
+ scene.set_process(false)
+ await process_frame
+ assert(scene._ready_ok)
+ await shot(mode+"_ready_R")
+ key(KEY_M)
+ await shot(mode+"_ready_L")
+ key(KEY_B)
+ await shot(mode+"_body_L")
+ for rig:Node2D in scene._rigs:
+  assert(rig._hidden and not rig._bow.visible and not rig._gloves[0].visible and not rig._gloves[1].visible and not rig._scythe.visible)
+ key(KEY_B)
+ key(KEY_M)
+ if mode=="weapon":
+  key(KEY_SPACE)
+  var duration:float=scene._library.duration("walk")
+  for left:bool in [false,true]:
+   if left:key(KEY_M)
+   var side:="L" if left else "R"
+   for j in range(ceili(duration*120)+1):
+    var t:=minf(float(j)/120.0,duration-0.00001)
+    set_time(t)
+    measure(t,left)
+   set_time(0.7916667)
+   await shot("scythe_pommel_"+side)
+   var best:=0.0
+   for j in range(ceili(scene._library.duration("bow_shot")*120)):
+    var t:=float(j)/120.0
+    if scene._library.draw_weight("bow_shot",t)>scene._library.draw_weight("bow_shot",best):best=t
+   set_time(best)
+   await shot("bow_draw_"+side)
+   if not left:await recording("weapon_motion_R_1x",duration*2,1.0)
+   else:await recording("weapon_motion_L_025x",duration,0.25)
+ else:
+  key(KEY_P)
+  var duration:float=scene._library.duration("fist_punch")
+  for left:bool in [false,true]:
+   if left:key(KEY_M)
+   var side:="L" if left else "R"
+   for j in range(ceili(duration*120)+1):
+    var t:=minf(float(j)/120.0,duration-0.00001)
+    set_time(t)
+    measure(t,left)
+   set_time(0.0583333)
+   await shot("gauntlet_windup_light_"+side)
+   key(KEY_D)
+   await shot("gauntlet_windup_dark_"+side)
+   set_time(0.18)
+   await shot("gauntlet_cold_impact_"+side)
+   key(KEY_H)
+   await shot("gauntlet_hot_impact_"+side)
+   key(KEY_H)
+   await recording("gauntlet_"+side+("_025x" if left else "_1x"),duration,0.25 if left else 1.0)
+   key(KEY_D)
+ var output:=FileAccess.open(dir+"/"+mode+"-trace.json",FileAccess.WRITE)
+ output.store_string(JSON.stringify(rows," "))
+ output.close()
+ print("PASS ",mode," ",rows.size()," native transform samples")
+ quit()

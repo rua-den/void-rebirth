@@ -1,0 +1,182 @@
+{
+  "head_sha": "88a28536007d022c6e3187da68d6055469ff001d",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "engine": {
+    "executable": "/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64",
+    "version": "4.7.2.stable.official.ed1daf0bf"
+  },
+  "automation_verdict": "PASS",
+  "feature_verdict": "BLOCKED",
+  "feature_blocker": "Target Windows visual evidence and independent criterion-level verification required",
+  "exit_code": 0,
+  "acceptance": {
+    "F00-AC01": "PASS",
+    "SUITE-F01": "PASS",
+    "SUITE-F02": "PASS",
+    "SUITE-F03": "PASS",
+    "SUITE-F04": "PASS",
+    "SUITE-F05": "PASS",
+    "SUITE-F06": "PASS",
+    "SUITE-F12": "PASS",
+    "SUITE-F13": "PASS",
+    "SUITE-F14": "PASS",
+    "SUITE-F15": "PASS",
+    "SUITE-DEMO1": "PASS",
+    "SUITE-F10": "PASS",
+    "SUITE-F11": "PASS",
+    "SUITE-F07": "PASS",
+    "SUITE-F07_CANONICAL": "PASS",
+    "SUITE-F08": "PASS",
+    "SUITE-F09": "PASS",
+    "F00-AC03": "PASS",
+    "F14-AC01": "PASS",
+    "F00-AC02": "PASS",
+    "F00-AC04": "NOT_RUN"
+  },
+  "post_import_untracked_only": true,
+  "untracked_import_metadata_count": 165,
+  "suites": [
+    {
+      "id": "F01",
+      "declared_tests": 45,
+      "executed_tests": 45,
+      "exit_code": 0
+    },
+    {
+      "id": "F02",
+      "declared_tests": 32,
+      "executed_tests": 32,
+      "exit_code": 0
+    },
+    {
+      "id": "F03",
+      "declared_tests": 62,
+      "executed_tests": 62,
+      "exit_code": 0
+    },
+    {
+      "id": "F04",
+      "declared_tests": 29,
+      "executed_tests": 29,
+      "exit_code": 0
+    },
+    {
+      "id": "F05",
+      "declared_tests": 22,
+      "executed_tests": 22,
+      "exit_code": 0
+    },
+    {
+      "id": "F06",
+      "declared_tests": 21,
+      "executed_tests": 21,
+      "exit_code": 0
+    },
+    {
+      "id": "F12",
+      "declared_tests": 22,
+      "executed_tests": 22,
+      "exit_code": 0
+    },
+    {
+      "id": "F13",
+      "declared_tests": 25,
+      "executed_tests": 25,
+      "exit_code": 0
+    },
+    {
+      "id": "F14",
+      "declared_tests": 16,
+      "executed_tests": 16,
+      "exit_code": 0
+    },
+    {
+      "id": "F15",
+      "declared_tests": 14,
+      "executed_tests": 14,
+      "exit_code": 0
+    },
+    {
+      "id": "DEMO1",
+      "declared_tests": 11,
+      "executed_tests": 11,
+      "exit_code": 0
+    },
+    {
+      "id": "F10",
+      "declared_tests": 48,
+      "executed_tests": 48,
+      "exit_code": 0
+    },
+    {
+      "id": "F11",
+      "declared_tests": 36,
+      "executed_tests": 36,
+      "exit_code": 0
+    },
+    {
+      "id": "F07",
+      "declared_tests": 34,
+      "executed_tests": 34,
+      "exit_code": 0
+    },
+    {
+      "id": "F07_CANONICAL",
+      "declared_tests": 2,
+      "executed_tests": 2,
+      "exit_code": 0
+    },
+    {
+      "id": "F08",
+      "declared_tests": 5,
+      "executed_tests": 5,
+      "exit_code": 0
+    },
+    {
+      "id": "F09",
+      "declared_tests": 4,
+      "executed_tests": 4,
+      "exit_code": 0
+    }
+  ],
+  "negative_controls": [
+    {
+      "control": "intentional-failure",
+      "probe_exit": 1,
+      "detector_verdict": "PASS",
+      "failure_kind": "test_failure"
+    },
+    {
+      "control": "zero-tests",
+      "probe_exit": 1,
+      "detector_verdict": "PASS",
+      "failure_kind": "zero_tests"
+    },
+    {
+      "control": "timeout",
+      "probe_exit": 1,
+      "detector_verdict": "PASS",
+      "failure_kind": "timeout"
+    },
+    {
+      "control": "missing-engine",
+      "probe_exit": 1,
+      "detector_verdict": "PASS",
+      "failure_kind": "missing_engine"
+    },
+    {
+      "control": "wrong-engine",
+      "probe_exit": 1,
+      "detector_verdict": "PASS",
+      "failure_kind": "wrong_version"
+    },
+    {
+      "control": "suite-mismatch",
+      "probe_exit": 1,
+      "detector_verdict": "PASS",
+      "failure_kind": "suite_missing_script"
+    }
+  ],
+  "f00_normal_tests": 2,
+  "canonical_total": 428
+}

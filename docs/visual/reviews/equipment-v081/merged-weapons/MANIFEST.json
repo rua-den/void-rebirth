@@ -1,0 +1,180 @@
+{
+  "runtime_sha": "88a28536007d022c6e3187da68d6055469ff001d",
+  "fps": 60,
+  "renderer": "Godot 4.7.2 X11 Compatibility Mesa llvmpipe",
+  "files": [
+    {
+      "path": "EXECUTION.txt",
+      "bytes": 1923,
+      "sha256": "efa927d19d9a6e80ab0cd8cff19dcd39e1f5ead96ef9718c16ed8465b87fe1aa"
+    },
+    {
+      "path": "INDEPENDENT_REVIEW.md",
+      "bytes": 5525,
+      "sha256": "f0210af21566399127563b3b91e43837cf1263223c2c92470930bc3fd1ee5981"
+    },
+    {
+      "path": "evidence/base-to-merged.txt",
+      "bytes": 2861,
+      "sha256": "3fe8c1a54210fcac1df67dc667c5ab05f0ef01747f1ab03dba170a3fe98d60bd"
+    },
+    {
+      "path": "evidence/bootstrap-summary.json",
+      "bytes": 3911,
+      "sha256": "f6f9438496c99d653175192818ef28ff1dd8bf873892c82492e13ccf9a0eded8"
+    },
+    {
+      "path": "evidence/bow_draw_R.png",
+      "bytes": 110288,
+      "sha256": "743a50de79c3358b90d97b4e4d0f4c38044eed1beb8dfccefcbb2a539a1597ee"
+    },
+    {
+      "path": "evidence/gauntlet-trace.json",
+      "bytes": 36760,
+      "sha256": "2f259717afd49e3122a5a9be3bfb6811632eafe81eaabfbcc0623bcc17492d0d"
+    },
+    {
+      "path": "evidence/gauntlet_body_L.png",
+      "bytes": 145187,
+      "sha256": "a65929e8f3a15381169bf4df4c83be962590c09460220fc8ec7720f54efa425b"
+    },
+    {
+      "path": "evidence/gauntlet_windup_dark_R.png",
+      "bytes": 155046,
+      "sha256": "a215a54cb83f84398630381e10635e0a1c6232d1775a237b6cbc5ccf2b4a2ec4"
+    },
+    {
+      "path": "evidence/keyframes.jpg",
+      "bytes": 102515,
+      "sha256": "862153a87cf73a24eb98d75a9c04d554f608068958c717066b5abf7580c77f19"
+    },
+    {
+      "path": "evidence/merged-to-branch.txt",
+      "bytes": 8172,
+      "sha256": "04a29ec76884fe63376cca452ecc7019a57e03fed52bcad71d5bc155cbbfba54"
+    },
+    {
+      "path": "evidence/native-probe-alternate.gd.txt",
+      "bytes": 5965,
+      "sha256": "d775edaa5d2b32b2be4dae8cee429881c1dbb41ff6ca15ad3ecccb0878c8618d"
+    },
+    {
+      "path": "evidence/native-probe.gd.txt",
+      "bytes": 5969,
+      "sha256": "6d8f2733efaf7905e266ee1d94fac1e6695e282963fcc6e9fc3e3f0328a62c88"
+    },
+    {
+      "path": "evidence/overview.jpg",
+      "bytes": 242173,
+      "sha256": "eb5aaad395d739f9919c052bc36bd2e08436915fd92af4bac803fb1a46fce763"
+    },
+    {
+      "path": "evidence/palette-count.json",
+      "bytes": 1461,
+      "sha256": "0ce82e35ac3786ced40c408bb64590bc5d07b8d5442d1ccc9ab6359c4a36b363"
+    },
+    {
+      "path": "evidence/scythe_pommel_R.png",
+      "bytes": 110202,
+      "sha256": "02076160c819ffb410a5e72da6da9d0bc46aa3397f31ef6b824692ec2ccd1a79"
+    },
+    {
+      "path": "evidence/weapon-trace.json",
+      "bytes": 135966,
+      "sha256": "93120543eaea1031656d76eae848a6a63ce3d9e0f93e43145aacf9279e520bad"
+    },
+    {
+      "path": "evidence/weapon_body_L.png",
+      "bytes": 105091,
+      "sha256": "caeb1ca210a073d6489dd6553942eace84b90bee24b19bdb68f7339a5232512c"
+    },
+    {
+      "path": "video/gauntlet_L_025x.mp4",
+      "bytes": 135614,
+      "sha256": "d696e29b3deeaeeee27456028752e8d0019549dcb8620ad2d655d2ab51e27222",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "129"
+      }
+    },
+    {
+      "path": "video/gauntlet_L_1x.mp4",
+      "bytes": 78050,
+      "sha256": "99a429b9aedf074bc4a7f0d7237d730e92b6d4122104d2a5b36292e105162dd2",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "46"
+      }
+    },
+    {
+      "path": "video/gauntlet_R_025x.mp4",
+      "bytes": 138050,
+      "sha256": "09aa161c34bbf2b92072553d4fc81e43a83ba4d352dfb74dbe4520557c5fe3fa",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "129"
+      }
+    },
+    {
+      "path": "video/gauntlet_R_1x.mp4",
+      "bytes": 78793,
+      "sha256": "39d6cc79688787dec5240e4c19a14a341dd365e53ad82ae98cd6cdd69eb87fe5",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "46"
+      }
+    },
+    {
+      "path": "video/weapon_motion_L_025x.mp4",
+      "bytes": 295917,
+      "sha256": "cda205868e52ef4f564d147ffed0aee4f318e62b2ff742328ce6ca420972c3ad",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "249"
+      }
+    },
+    {
+      "path": "video/weapon_motion_L_1x.mp4",
+      "bytes": 250297,
+      "sha256": "b6a1eee6aa5bd24707c0ea37f4b8b5a9222c2f3c17d283473605eb0b9fb8d516",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "134"
+      }
+    },
+    {
+      "path": "video/weapon_motion_R_025x.mp4",
+      "bytes": 298324,
+      "sha256": "4fad0e48269ac1d8142c1fa721055bc51538fec604146014899630ba1c19c626",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "249"
+      }
+    },
+    {
+      "path": "video/weapon_motion_R_1x.mp4",
+      "bytes": 250410,
+      "sha256": "ca771e1406e63ed83c81cfa819d1cf9659979d4341e21b45471af73d726a9945",
+      "stream": {
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "60/1",
+        "nb_frames": "134"
+      }
+    }
+  ]
+}
