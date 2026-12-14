@@ -175,6 +175,7 @@ func _trim_dying_visuals() -> void:
 			released -= 1
 		var oldest: EnemyView = _dying[index]
 		_dying.remove_at(index)
+		oldest.hide()
 		oldest.queue_free()
 
 
@@ -189,9 +190,14 @@ func defer_death_contact(row: Dictionary) -> bool:
 
 
 func release_death_contact(generation: int, actor_id: int) -> void:
-	for view: EnemyView in _dying:
-		if view.actor_ref.generation == generation and view.actor_ref.actor_id == actor_id:
+	for i: int in _dying.size():
+		var view: EnemyView = _dying[i]
+		if view.actor_ref.generation == generation and view.actor_ref.actor_id == actor_id and view.death_waiting_for_contact():
 			view.release_death_contact()
+			# A just-released body is the newest visible collapse even if
+			# its authoritative death was claimed earlier. Do not cull it first.
+			_dying.remove_at(i)
+			_dying.append(view)
 			_trim_dying_visuals()
 			return
 

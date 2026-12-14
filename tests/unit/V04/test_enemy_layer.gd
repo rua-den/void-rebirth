@@ -314,3 +314,4 @@ func test_reduced_cosmetic_corpse_cap_keeps_bodies_waiting_for_contact() -> void
 	assert_false(held.is_queued_for_deletion(), "a waiting victim cannot disappear before contact")
 	layer.release_death_contact(GEN, 1)
 	assert_eq(layer.dying_count(), EnemyLayer.MAX_RELEASED_DYING_REDUCED)
+	assert_false(held.is_queued_for_deletion(), "the newest visible collapse gets priority")

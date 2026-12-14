@@ -220,7 +220,10 @@ func apply_live_combat_events(rows: Array[Dictionary]) -> void:
 		else:
 			immediate.append(row)
 	while _live_contacts.size() >= LIVE_CONTACT_QUEUE_CAP:
-		_release_contact_front(true)
+		# Protect a strike that has already begun; coalesce the oldest
+		# waiting bundle instead of killing its active victim prematurely.
+		var overflow_index: int = 1 if bool(_live_contacts[0]["started"]) and _live_contacts.size() > 1 else 0
+		_release_contact_at(overflow_index, true)
 	var target: Variant = first_hit.get("target_position", Vector2.INF)
 	var aim: Vector2 = target if target is Vector2 else Vector2.INF
 	var direction: float = (_player_rig as LiveRig).resolved_target_facing(aim)
@@ -267,16 +270,23 @@ func advance_live_contacts(delta: float) -> void:
 	var front: Dictionary = _live_contacts[0]
 	if bool(front["started"]) and (_player_rig as LiveRig).live_contact_ready():
 		_release_contact_front(false)
-	elif float(front["age"]) >= LIVE_CONTACT_MAX_WAIT:
+	elif not bool(front["started"]) and float(front["age"]) >= LIVE_CONTACT_MAX_WAIT:
 		_release_contact_front(true)
-	# Bound overdue feedback during a hitch instead of replaying stale attacks.
-	while not _live_contacts.is_empty() and float(_live_contacts[0]["age"]) >= LIVE_CONTACT_MAX_WAIT:
+	# A started cue is bounded by its latched lead/contact frames, not a
+	# wall-clock deadline that could expire before the next rendered frame.
+	# Only waiting cues expire after a long hitch.
+	while not _live_contacts.is_empty() and not bool(_live_contacts[0]["started"]) and float(_live_contacts[0]["age"]) >= LIVE_CONTACT_MAX_WAIT:
 		_release_contact_front(true)
 	_try_start_contact()
 
 
 func _release_contact_front(fallback: bool) -> void:
-	var bundle: Dictionary = _live_contacts.pop_front()
+	_release_contact_at(0, fallback)
+
+
+func _release_contact_at(index: int, fallback: bool) -> void:
+	var bundle: Dictionary = _live_contacts[index]
+	_live_contacts.remove_at(index)
 	var rows: Array[Dictionary] = bundle["rows"]
 	for row: Dictionary in rows:
 		if row.get("type") == SimEvent.ACTOR_DIED:
