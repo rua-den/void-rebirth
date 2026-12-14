@@ -7,14 +7,14 @@ extends IntentSource
 var _sequence: int = 0
 
 
-func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	var batch := IntentBatch.new()
 	for entry: CombatantSnapshot in snapshot.actors:
 		var self_ref: ActorRef = entry.actor.actor
 		var policy: TargetPolicy = (
 			TargetPolicy.leash(Vector2.ZERO, 280.0) if entry.team == Combatant.Team.PLAYER else TargetPolicy.any()
 		)
-		var target: ActorRef = host.acquire_target(self_ref, policy)
+		var target: ActorRef = query.acquire_target(self_ref, policy)
 		if target.is_none():
 			continue
 		_sequence += 1

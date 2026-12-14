@@ -72,12 +72,12 @@ class EnemyAttackAll:
 	func _init(p_actor: ActorRef) -> void:
 		actor = p_actor
 
-	func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+	func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 		var batch := IntentBatch.new()
 		var me: CombatantSnapshot = snapshot.find(actor)
 		if me == null:
 			return batch
-		var target: ActorRef = host.acquire_target(actor, TargetPolicy.reach())
+		var target: ActorRef = query.acquire_target(actor, TargetPolicy.reach())
 		if not target.is_none() and me.cooldown_ticks == 0:
 			batch.attacks.append(AttackIntent.create(snapshot.tick + 1, actor, target))
 		return batch
@@ -92,12 +92,12 @@ class PursuitReference:
 	func _init(p_actor: ActorRef) -> void:
 		actor = p_actor
 
-	func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+	func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 		var batch := IntentBatch.new()
 		var me: CombatantSnapshot = snapshot.find(actor)
 		if me == null:
 			return batch
-		var target: ActorRef = host.acquire_target(actor, TargetPolicy.leash(Vector2.ZERO, leash))
+		var target: ActorRef = query.acquire_target(actor, TargetPolicy.leash(Vector2.ZERO, leash))
 		if target.is_none():
 			return batch
 		batch.moves.append(MoveIntent.toward_target(snapshot.tick * 2 + 1, actor, target, patrol_radius))

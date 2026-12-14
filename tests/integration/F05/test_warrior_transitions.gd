@@ -67,6 +67,7 @@ func test_target_removed_between_intent_and_resolution_gives_no_extra_hit_then_r
 	var far: ActorRef = _rig.add_enemy(&"grunt", Vector2(-100, 0))
 	var remover := F05RemoverSource.new()
 	remover.victim = near
+	remover.remove_actor_for_test = _rig.host.remove_actor
 	remover.at_tick = 0
 	_rig.host.add_source(remover)
 	_rig.run(1)
@@ -131,7 +132,7 @@ func test_player_death_with_queued_attack_stops_all_further_intents() -> void:
 	assert_null(_rig.me(), "player died in phase 4")
 	assert_eq(_rig.hit_ticks_by(_rig.warrior), [0] as Array[int], "its queued attack resolved simultaneously (D11-b)")
 	var grunt_hp: int = _rig.snap(grunt).actor.hp
-	var batch: IntentBatch = _rig.controller.produce(_rig.host, _rig.host.snapshot())
+	var batch: IntentBatch = _rig.controller.produce(_rig.host.controller_query(), _rig.host.snapshot())
 	assert_eq(batch.moves.size() + batch.attacks.size(), 0)
 	_rig.run(100)
 	for rejection: IntentRejection in _rig.rejections:
@@ -171,7 +172,7 @@ func test_stale_controller_emits_nothing_after_restart_and_new_one_works() -> vo
 		ActorSpawn.from_fixture(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO), diag
 	)
 	_rig.host.register_actor(ActorSpawn.from_fixture(&"grunt", Combatant.Team.ENEMY, Vector2(100, 0)), diag)
-	var stale: IntentBatch = old_controller.produce(_rig.host, _rig.host.snapshot())
+	var stale: IntentBatch = old_controller.produce(_rig.host.controller_query(), _rig.host.snapshot())
 	assert_eq(stale.moves.size() + stale.attacks.size(), 0, "bound to generation 1")
 	_rig.host.add_source(old_controller)
 	_rig.host.step()
@@ -189,7 +190,7 @@ func test_controller_is_order_independent_and_does_not_advance_combat() -> void:
 	_rig.add_enemy(&"grunt", Vector2(150, 0))
 	var tick_before: int = _rig.host.tick()
 	var hp_before: int = _rig.me().actor.hp
-	_rig.controller.produce(_rig.host, _rig.host.snapshot())
+	_rig.controller.produce(_rig.host.controller_query(), _rig.host.snapshot())
 	assert_eq(_rig.host.tick(), tick_before)
 	assert_eq(_rig.me().actor.hp, hp_before)
 	assert_eq(_rig.me().actor.position, Vector2(100, 0))

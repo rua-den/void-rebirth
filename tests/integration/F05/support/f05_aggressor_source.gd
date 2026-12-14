@@ -7,7 +7,7 @@ var victim: ActorRef
 var _sequence: int = 1
 
 
-func produce(_host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+func produce(_query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	var batch := IntentBatch.new()
 	if snapshot.find(victim) == null:
 		return batch

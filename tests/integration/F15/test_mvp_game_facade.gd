@@ -361,3 +361,48 @@ func test_same_numeric_attempt_from_other_character_is_rejected_by_stamped_origi
 	_game._on_conquest_event(old_event)
 	assert_signal_not_emitted(_game, "event_published")
 	assert_false(_game._character_record(&"mage").get("conquest_complete", false))
+
+
+# Synthetic control uses the exact existing movement and attack intents.
+class FoundationScriptedSource:
+	extends IntentSource
+	var actor: ActorRef
+
+	func _init(p_actor: ActorRef) -> void:
+		actor = p_actor.duplicate_ref()
+
+	func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
+		var batch := IntentBatch.new()
+		var me := snapshot.find(actor)
+		if me == null or me.actor.hp <= 0:
+			return batch
+		batch.moves.append(MoveIntent.toward_point(snapshot.tick * 2 + 1, actor, Vector2(100, 0), 0.0))
+		var target := query.acquire_target(actor, TargetPolicy.reach())
+		if not target.is_none() and me.cooldown_ticks == 0:
+			batch.attacks.append(AttackIntent.create(snapshot.tick * 2 + 2, actor, target))
+		return batch
+
+
+func test_foundation_can_inject_one_player_source_without_a_renderer() -> void:
+	var calls: Array[ActorRef] = []
+	var factory := func(_class_id: StringName, actor: ActorRef, _diagnostics: ValidationResult) -> IntentSource:
+		calls.append(actor.duplicate_ref())
+		return FoundationScriptedSource.new(actor)
+	var game := MvpGame.new(ProfileSaveStore.create(_save_dir + "_control"), null, null, factory)
+	assert_true(game.initialize().has_profile())
+	assert_true(game.start_run().accepted)
+	assert_eq(calls.size(), 1)
+	if calls.size() == 1:
+		var actor: ActorRef = calls[0]
+		var before: Vector2 = game.snapshot().find(actor).actor.position
+		assert_false(game.session.bind_player_source(FoundationScriptedSource.new(actor)), "one player source per attempt")
+		game.step()
+		assert_gt(game.snapshot().find(actor).actor.position.x, before.x, "injected movement is resolved by the same host")
+		var query := game.session.host().controller_query()
+		query.close()
+		assert_true(query.acquire_target(actor, TargetPolicy.any()).is_none(), "expired query cannot update target")
+	game.stop_run()
+	assert_true(game.start_run().accepted)
+	assert_eq(calls.size(), 2, "new attempt gets a fresh source")
+	game.stop_run()
+	game.session.dispose()

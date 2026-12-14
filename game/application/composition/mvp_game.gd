@@ -56,13 +56,16 @@ var _quit_checkpoint_frame: int = -1
 var _quit_checkpoint_result: SaveResult
 var _visual_positions: Dictionary = {}
 var _last_visual_tick: int = -1
+var _player_source_factory: Callable
 
 
 func _init(
 	p_profile_store: ProfileSaveStore = null,
 	p_world_catalog: WorldCatalog = null,
-	p_arena: ArenaDefinition = null
+	p_arena: ArenaDefinition = null,
+	p_player_source_factory: Callable = Callable()
 ) -> void:
+	_player_source_factory = p_player_source_factory if p_player_source_factory.is_valid() else IdlePlayerSourceFactory.create
 	profile_store = p_profile_store if p_profile_store != null else ProfileSaveStore.create()
 	world_catalog = p_world_catalog if p_world_catalog != null else WorldCatalog.mvp_fixture()
 	arena_definition = p_arena if p_arena != null else ArenaDefinition.fixture()
@@ -410,10 +413,10 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	_player = session.register_player(spawn, null, diagnostics)
 	if _player.is_none():
 		return false
-	var controller: IntentSource = MageController.create(_player, Vector2.ZERO, null, diagnostics) if selected_class_id == &"mage" else WarriorController.create(_player, Vector2.ZERO, null, diagnostics)
-	if controller == null:
+	var controller: IntentSource = _player_source_factory.call(selected_class_id, _player.duplicate_ref(), diagnostics) as IntentSource
+	if not session.bind_player_source(controller):
+		_stop_session()
 		return false
-	session.host().add_source(controller)
 	if is_retry:
 		if not director.retry(_player):
 			return false

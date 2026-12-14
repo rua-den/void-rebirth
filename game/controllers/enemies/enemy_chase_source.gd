@@ -11,13 +11,13 @@ var _sequence: int = 0
 var _target_policy := TargetPolicy.any()
 
 
-func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	var batch := IntentBatch.new()
 	for entry: CombatantSnapshot in snapshot.actors:
 		if entry.team != Combatant.Team.ENEMY or entry.actor.hp <= 0:
 			continue
 		var self_ref: ActorRef = entry.actor.actor
-		var target: ActorRef = host.acquire_target(self_ref, _target_policy)
+		var target: ActorRef = query.acquire_target(self_ref, _target_policy)
 		if target.is_none():
 			continue
 		_sequence += 1
