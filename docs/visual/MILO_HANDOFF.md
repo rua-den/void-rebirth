@@ -2,6 +2,18 @@
 
 **ACTIVE ASSIGNMENT | 2026-12-14:** Independently review the Windows functional and software-rendered Farm evidence. Recommend the next release gate. This is a review handoff, not permission to change production, merge, tag, or approve release. Older assignments below are retained only as historical protocols.
 
+## Latest scope correction — ordinary laptops without discrete graphics
+
+The owner challenged treating a GPU-equipped developer laptop as the entire product audience. RTX A1000 is the existing reference performance device, **not an approved minimum hardware specification**. Do not interpret hardware acceleration as requiring a dedicated GPU. A Windows laptop with Intel/AMD integrated graphics and a working graphics driver is a separate target from a CPU-only software renderer such as Microsoft Basic Render Driver. The previous [evidence recheck](reviews/integration-v098/windows-rc/HANDOFF_EVIDENCE_RECHECK.md) remains valid for the measurements, but its exclusion of further low-end investigation is superseded by this clarification.
+
+**Next investigation (read-only QA/profiling; no implementation authorization):**
+- Keep the original 1080p RTX A1000 gate. In addition, seek a representative Windows laptop with integrated graphics and no discrete GPU; record actual adapter, CPU, RAM, driver and renderer. Benchmark the same stock Win64 release and representative 1x/2x/4x Farm fixtures, with both classes. If no actual iGPU device is available, report NOT_RUN; do not substitute a software VM and call it iGPU evidence.
+- Keep the existing software-rendered FAIL visible. On the available software VM, run a small controlled diagnostic matrix to separate presentation/render cost from simulation/observer cost: same pinned source/PCK, same starting profile, matched 1080p runs, real elapsed time and raw intervals; compare 1x/4x and existing diagnostic switches, including static cache A/B where useful. Optional headless control or diagnostic resolution sweep must be labeled separately, never a replacement for native 1080p qualification. Measure pipeline, draw counts, step throughput, queue/fallbacks, and identify whether hotspots are CPU-side work, rendering or both before proposing a fix. Do not equate software VM performance with physical laptop performance.
+- Propose a practical minimum-spec/quality matrix for owner approval, distinguishing integrated GPU, dedicated GPU and true software fallback. No minimum GPU model, FPS floor, alternative quality tier, or requirement for fully CPU-only rendering has yet been approved. No unsupported compatibility claim.
+- Preserve combat rules, authoritative simulation cadence, enemy density, character art and the existing 1080p gate. No new quality setting, reduced resolution or cap as a shipping workaround without explicit owner approval. Report measured narrow optimization opportunities only.
+
+Return a short report with raw measurements, limitations, recommended minimum-spec criteria and prioritized fixes if supported by evidence. V0.9.8 remains the candidate; release HOLD. No source changes, main merge or tag.
+
 ## Pin these before reviewing
 
 | Ref | Verified value before this documentation update |
@@ -33,7 +45,7 @@ Start with the [Farm report, receipt and artifact links](reviews/integration-v09
 ## What the next reviewer should do
 
 1. Recompute weighted FPS, P95/P99, >33.333 ms counts and steps/s from each raw window and its start/end ticks. Check client sizes, duration, active Farm cycles, enemy density, focus, the fresh receipt/ZIP/EXE/PCK linkage and whether ON/OFF are comparable within each class. Rank findings as **PASS / FAIL / NOT_RUN** and keep function, visuals, audio, performance and release separate.
-2. Ask the owner to decide the actual product target before proposing changes: **hardware-accelerated Windows** or **playable software-only rendering**. For hardware-accelerated release, keep V0.9.8 frozen; run the existing [native Windows device procedure](reviews/integration-v098/windows-rc/INDEPENDENT_WINDOWS_REVIEW.md) at 1080p on a representative Windows GPU, starting with Warrior dense Farm 4×, then Mage, and listen for SFX/music. Capture raw logs and audible/manual observations. If software-only matters, profile a matched resolution sweep and draw/render cost before proposing the smallest fix; leave gameplay and ink untouched unless evidence or owner direction changes.
+2. Follow the latest scope correction above: include integrated-GPU laptops as a distinct test tier, retain the original native RTX gate, and use software-rendered VM results only as a low-end diagnostic. Propose minimum-spec and software-fallback requirements for owner approval; do not assume them. Keep gameplay and ink untouched pending evidence.
 3. Put conclusions, remaining blockers, and the exact tested SHA in the existing review directory and push **docs/evidence only** to the lab branch. Do not open/merge a PR, touch main, tag V1.0 or begin a redesign on this handoff. Rebuild and rerun affected checks from the final integrated SHA only after explicit approval.
 
 ---
