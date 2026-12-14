@@ -30,3 +30,7 @@ Follow [canonical review workflow](../REVIEW_HANDOFF.md), [V15 integration spec]
 ## V0.9 follow-up — live player adoption
 
 The owner authorized live character adoption after Milo's exercised Linux combat PASS on e23571e. The new adapter candidate uses the locked body in normal ArenaView and rendered ClassPreview while preserving the authoritative combat. See [live integration candidate](reviews/integration-v09-character/CANDIDATE.md). This supersedes the earlier statement that the new body is audition-only for this candidate; custom weapons and additional classes remain preview-only. Same-SHA runtime, parity, owner acceptance and any final reverse merge are still pending. V1.0 remains after main merge only.
+
+## V0.9.2 — bounded polish before owner merge decision
+
+V0.9.1 live player integration and presentation fixes passed Milo's exercised Linux review (709/709 tests and eight byte-identical combat traces). See [V0.9.1 review](reviews/integration-v091/INDEPENDENT_REVIEW.md). Remaining P2 dark-floor readability and P3 no-op HUD processing are the only V0.9.2 code scope, per owner request. See [V0.9.2 candidate](reviews/integration-v092/CANDIDATE.md) and [active handoff](MILO_HANDOFF.md). New runtime review pending; no main merge or V1.0 declaration. New playable classes, weapon/enemy/boss redesign and map overhaul remain outside this slice.

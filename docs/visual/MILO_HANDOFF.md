@@ -1,24 +1,19 @@
-# Milo — V0.9.1 live presentation fix verification
+# Milo — V0.9.2 bounded presentation polish
 
-**REVIEW / new runtime NOT_RUN.** Owner approved fixing all four findings from the V0.9 live review. ChatGPT implemented; Milo independently tests and reviews. Do not edit implementation/test expectations, add gameplay, reverse merge or declare V1.0.
+**REVIEW / new runtime NOT_RUN.** Owner requested continuing the two remaining polish findings from the V0.9.1 independent review before considering a main merge. No new art redesign or gameplay features. Developer has edited source; Milo independently tests and reviews. No reverse merge, V1.0 declaration or test-expectation changes.
 
 - Branch: `feature/production-character-lab`
-- Exact new implementation candidate: `0ae4f393413dc452b25586441e0276be4af791e4`
-- Base: `b2bb1e9c3f9823eed9d9aae3a0e5cf74df7b0cd3` (independent report and evidence for implementation `7f1c8ee2f3b61541cea985bbe04f73c0ebc053eb`, 704/704 historical PASS)
+- Exact implementation: `2d22a5e9c36ee573e90f4d946866cae89c8c1a50`
+- Review base: `8143b02642e9f8f2ba77e09d3d40ad8a50ea68e7` (V0.9.1 verified implementation `0ae4f393413dc452b25586441e0276be4af791e4`, Linux 709/709; eight matched traces; no open must-fix).
 - Main must remain `029915647a2eb513ce675f76816e5087f088eeca`.
-- Read [V0.9.1 candidate](reviews/integration-v091/CANDIDATE.md), [V0.9 live independent review](reviews/integration-v09-character/INDEPENDENT_REVIEW.md), [canonical workflow](../REVIEW_HANDOFF.md).
-- Test exact candidate or docs-only descendant after confirming implementation parity. Preserve prior evidence. Author verified the 11-path diff allowlist only; no Godot binary or target Windows GPU in author environment. All new runtime tests NOT_RUN.
+- Read [V0.9.2 candidate](reviews/integration-v092/CANDIDATE.md), [V0.9.1 review](reviews/integration-v091/INDEPENDENT_REVIEW.md) and [workflow](../REVIEW_HANDOFF.md).
+- Test exact implementation or a documentation-only descendant after verifying parity. Author confirmed allowlist of five changed files, no combat/asset lock changes, and no Godot executable locally. Runtime NOT_RUN; earlier PASS not transferable.
 
-## Required closure
+## Scope and acceptance
 
-1. **V09-LIVE-01:** controlled two-cue right→left and left→right at 0.17 s for Warrior/Mage; active action/hurt direction, actual socket transforms, elapsed time and pose unchanged while queued. Newest pending cue owns its direction, only apply on promotion/immediate action start; expire at existing TTL without a flip, clear on death/retry, reject stale actor/generation; movement snapshots cannot mirror active action/hurt, and pause freezes the pending timer. Reproduce seed-1 natural 4× Mage wave 8 / tick 5714 and inspect surrounding native frames. Verify active and new action transitions, and preserve gait distance and event/FX timing.
-2. **V09-LIVE-02:** subtle live-only rim under original body fills, no color/proportions/bare foot/gear lock changes. Native normal menu (both cards and hero) and arena at 1×/4×, both facings; review against dark floor and any rim artifact or new foot stripe. Actual normal and defeated HUD must show a neutral still from the locked rig (correct class weapon, no continuous animation/update), not baked armored art. Headless fallback remains separate.
-3. **Warden P2:** verify actual wave-30 pre-reveal/reveal, boss and health bar not under HUD; raised blade and enrage if reproducible. Check conservative fit against actual visual extent, native legibility, no unnecessary jump on reveal and ordinary waves/boss-free farm return to prior fit. Arena camera fit may shrink only boss-wave presentation; no spawn/actor-coordinate change.
-4. **Regression:** pinned clean Godot 4.7.2/GUT, full canonical 29 suites/77 scripts (five new tests, expected 709 if previous count unchanged; actual count authoritative), F00 negative controls, F14 normal launch, all six motion/equipment smokes and custom weapons. Repeat the six matching seed-1 Warrior/Mage ×1/2/4 traces and both actual ArenaView ×4 traces against verified 7f1c8ee baseline, plus 30-wave earned progression and boss/farm. Compare ordered events, movement, damage/cooldown/HP, equipment, rewards, save/reload, pause/retry and class switch. No combat/core changes expected. Confirm audio/FX projection remains intact.
-5. Capture native 1920×1080 Godot video/stills and exact-SHA commands, logs, counts and trace hashes. Windows RTX A1000 4GB and target FPS remain NOT_RUN unless actually exercised.
+1. **P2 — readability:** live rim changes only from #50495c to #6b6078; original 3 logical px underlay width/draw count, body fills #17171c/#29292f, 15 bones, 17 mounts, bare feet, pose and gear remain unchanged. Capture same-frame before/after comparisons with V0.9.1: dark floor, Warrior/Mage both directions and 1x/4x, unselected/selected menu cards and Warden's smaller fit. Native 1920x1080 and 1280x720. Accept only useful separation without neon outline, recolor, added sole stripe or shape change. If not improved, keep P2 open with evidence.
+2. **P3 — HUD callback:** after actual scene-tree entry both still ClassPreview and its private PlayerRig must report is_processing() == false, including normal/defeated/retry HUD and both classes, after multiple frames. One-shot texture and correct prop remain static; test-only rig relocation must not update pixels. Animated menu hover/loop and ArenaView must keep processing; headless fallback and rebuild cleanup remain functional.
+3. **Regression:** clean pinned Godot 4.7.2/GUT 9.7.1 import, 29 suites/77 scripts, expected 709 tests (existing V03/V07 tests strengthened; actual count authoritative), F00 positive/negative controls, F14 normal launch, affected lab smokes. Re-run all eight matching traces against 0ae4f39 (six facade at 1x/2x/4x, two actual ArenaView at 4x), queue/facing/TTL/hurt/pause, gear, save/reload, retry, Warden reveal/enrage/farm. Record full earned wave-29-to-30 pre-reveal if feasible; distinguish fixture from earned capture. No changes to combat, spawn, fit, timing or balance.
+4. Return exact-SHA native footage, matched before/after images, test counts, trace digests and evidence paths in `docs/visual/reviews/integration-v092/`. Include verdict for P2/P3 and residual issues. Windows RTX A1000 4GB FPS and audible playback remain NOT_RUN unless directly tested.
 
-Return independent technical and visual verdict + evidence to `docs/visual/reviews/integration-v091/`. Owner acceptance PENDING. Do not reuse earlier PASS. No main merge or V1.0 until reviewed and owner-approved.
-
-## Previous dispatch (historical)
-
-The preceding V0.9 handoff remains available at [its reviewed branch commit](https://github.com/rua-den/void-rebirth/blob/b2bb1e9c3f9823eed9d9aae3a0e5cf74df7b0cd3/docs/visual/MILO_HANDOFF.md).
+No merge or release until independent review and owner decision. Retain all historical evidence. Prior handoff is preserved [at the reviewed base](https://github.com/rua-den/void-rebirth/blob/8143b02642e9f8f2ba77e09d3d40ad8a50ea68e7/docs/visual/MILO_HANDOFF.md).
