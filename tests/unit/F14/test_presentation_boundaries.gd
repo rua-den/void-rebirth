@@ -233,7 +233,7 @@ func test_terminal_events_keep_actor_anchors_once_and_reset_on_retry() -> void:
 	game.session.dispose()
 
 
-func test_effective_focus_pause_and_speed_drive_only_the_rig_clock() -> void:
+func test_focus_keeps_authoritative_time_running_while_manual_pause_stays_distinct() -> void:
 	var game := MvpGame.new(ProfileSaveStore.create("user://f14_pause_%d" % Time.get_ticks_usec()))
 	assert_true(game.initialize().has_profile())
 	assert_true(game.start_run().accepted)
@@ -242,11 +242,11 @@ func test_effective_focus_pause_and_speed_drive_only_the_rig_clock() -> void:
 	var rig: StickmanRig = view.get_node("PlayerStickmanRig")
 	var tick := game.snapshot().tick
 	game.clock().notify_focus_lost()
-	assert_false(game.get_read_model()["paused"], "focus pause stays distinct from manual intent")
-	assert_true(game.get_read_model()["presentation_paused"])
+	assert_false(game.get_read_model()["paused"], "focus loss stays distinct from manual pause intent")
+	assert_false(game.get_read_model()["presentation_paused"])
 	view.set_presentation_clock(game.presentation_paused(), game.time_scale)
 	rig._process(0.1)
-	assert_eq(rig._clock, 0.0)
+	assert_gt(rig._clock, 0.0)
 	assert_true(game.set_paused(true).accepted)
 	game.clock().notify_focus_regained()
 	assert_true(game.presentation_paused(), "manual pause survives focus regain")

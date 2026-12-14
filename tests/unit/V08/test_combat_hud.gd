@@ -1,0 +1,263 @@
+extends GutTest
+## V08: HUD values come from the read model, update in place and never rebuild per tick.
+
+const Fx = preload("res://tests/unit/V06/ui_fixtures.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Hud = preload("res://game/presentation/hud/combat_hud.gd")
+const UI_SCRIPT: Script = preload("res://game/presentation/mvp/mvp_main.gd")
+
+var _log: Array[String] = []
+
+
+func _build(model: Dictionary, with_controls: bool = true) -> Dictionary:
+	_log.clear()
+	var host: Control = Fx.host()
+	add_child_autofree(host)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 56)
+	host.get_node("Margin/Column").add_child(top)
+	var bottom := HBoxContainer.new()
+	host.get_node("Margin/Column").add_child(bottom)
+	var widgets := Widgets.new()
+	var controls: Dictionary = Hud.build_status(top, model, true, false, widgets, func(): _log.append("inventory"))
+	if with_controls:
+		Hud.build_controls(bottom, model, widgets, Fx.commands(_log), controls)
+	await wait_process_frames(2)
+	return {"host": host, "top": top, "bottom": bottom, "controls": controls}
+
+
+func _node_ids(root: Node, into: Array[int] = []) -> Array[int]:
+	into.append(root.get_instance_id())
+	for child: Node in root.get_children():
+		_node_ids(child, into)
+	return into
+
+
+func test_values_come_only_from_the_read_model() -> void:
+	var built: Dictionary = await _build(Fx.combat_model({"player": {"hp": 7, "max_hp": 9}, "level": 5, "exp": 11, "exp_to_next": 40, "wave": 3, "wave_total": 30}))
+	var controls: Dictionary = built["controls"]
+	assert_eq((controls["player_hp_label"] as Label).text, "7 / 9 HP")
+	assert_almost_eq((controls["player_hp_bar"] as ProgressBar).value, 7.0 / 9.0, 0.01)
+	assert_eq((controls["exp_label"] as Label).text, "EXP 11 / 40")
+	assert_almost_eq((controls["exp_bar"] as ProgressBar).value, 11.0 / 40.0, 0.01)
+	assert_eq(((controls["level_chip"] as PanelContainer).get_child(0) as Label).text, "LV 05")
+	assert_eq((controls["wave_label"] as Label).text, "CONQUEST  ·  WAVE 03 / 30")
+	assert_eq((controls["wave_track"] as Control).call("segment_state"), {"total": 30, "wave": 3, "farm": false})
+	assert_eq((controls["hostiles_label"] as Label).text, "3 HOSTILES")
+
+
+func test_update_keeps_every_node_and_child_count() -> void:
+	var model: Dictionary = Fx.combat_model()
+	var built: Dictionary = await _build(model)
+	var host: Control = built["host"]
+	var before: Array[int] = _node_ids(host)
+	var bar_before: ProgressBar = built["controls"]["player_hp_bar"]
+	for tick: int in range(40):
+		model["player"]["hp"] = 200 - tick * 4
+		model["wave"] = 12 + tick / 10
+		model["exp"] = tick % 24
+		model["run_phase"] = "INTERMISSION" if tick % 7 == 0 else "WAVE"
+		model["time_scale"] = [1, 2, 4][tick % 3]
+		model["boss"] = {"present": tick > 20, "hp": 600 - tick * 5, "max_hp": 600, "enraged": tick > 30}
+		model["enemies"] = [{}, {}]
+		Hud.update(model, built["controls"], null, false, false)
+	assert_eq(_node_ids(host), before, "no node was created, freed or replaced by 40 updates")
+	assert_same(built["controls"]["player_hp_bar"], bar_before)
+	assert_almost_eq(bar_before.value, (200.0 - 39 * 4) / 200.0, 0.001)
+
+
+func test_update_does_not_move_keyboard_focus() -> void:
+	var model: Dictionary = Fx.combat_model()
+	var built: Dictionary = await _build(model)
+	var inventory: Button = built["controls"]["inventory_toggle_button"]
+	inventory.grab_focus()
+	assert_true(inventory.has_focus())
+	for tick: int in range(10):
+		model["player"]["hp"] -= 5
+		Hud.update(model, built["controls"], null, false, false)
+	assert_true(inventory.has_focus(), "in-place updates leave focus alone")
+
+
+func test_hp_bar_colour_follows_thresholds_with_a_numeric_label() -> void:
+	assert_eq(Hud.hp_color(0.9), VoidTokens.HP_GOOD)
+	assert_eq(Hud.hp_color(0.5), VoidTokens.HP_LOW)
+	assert_eq(Hud.hp_color(0.26), VoidTokens.HP_LOW)
+	assert_eq(Hud.hp_color(0.25), VoidTokens.HP_CRITICAL)
+	assert_eq(Hud.hp_color(0.0), VoidTokens.HP_CRITICAL)
+	var model: Dictionary = Fx.combat_model({"player": {"hp": 20, "max_hp": 200}})
+	var built: Dictionary = await _build(model)
+	var fill := (built["controls"]["player_hp_bar"] as ProgressBar).get_theme_stylebox("fill") as StyleBoxFlat
+	assert_eq(fill.bg_color, VoidTokens.HP_CRITICAL, "the first build already shows the right colour")
+	model["player"]["hp"] = 190
+	Hud.update(model, built["controls"], null, false, false)
+	fill = (built["controls"]["player_hp_bar"] as ProgressBar).get_theme_stylebox("fill") as StyleBoxFlat
+	assert_eq(fill.bg_color, VoidTokens.HP_GOOD)
+	model["player"]["hp"] = 20
+	Hud.update(model, built["controls"], null, false, false)
+	fill = (built["controls"]["player_hp_bar"] as ProgressBar).get_theme_stylebox("fill") as StyleBoxFlat
+	assert_eq(fill.bg_color, VoidTokens.HP_CRITICAL)
+	assert_eq((built["controls"]["player_hp_label"] as Label).text, "20 / 200 HP", "colour never carries meaning alone")
+
+
+func test_boss_and_enrage_appear_in_place() -> void:
+	var model: Dictionary = Fx.combat_model()
+	var built: Dictionary = await _build(model)
+	var controls: Dictionary = built["controls"]
+	Hud.update(model, controls, null, false, false)
+	assert_false((controls["boss_box"] as Control).visible, "no boss, no boss bar")
+	assert_true((controls["hostiles_label"] as Control).visible)
+	model["boss"] = {"present": true, "hp": 300, "max_hp": 600, "enraged": false}
+	Hud.update(model, controls, null, false, false)
+	assert_true((controls["boss_box"] as Control).visible)
+	assert_false((controls["hostiles_label"] as Control).visible)
+	assert_eq((controls["boss_hp_label"] as Label).text, "HOLLOW WARDEN")
+	assert_almost_eq((controls["boss_hp_bar"] as ProgressBar).value, 0.5, 0.001)
+	model["boss"]["enraged"] = true
+	Hud.update(model, controls, null, false, false)
+	assert_eq((controls["boss_hp_label"] as Label).text, "HOLLOW WARDEN  ·  ENRAGED")
+	assert_eq(((controls["boss_hp_bar"] as ProgressBar).get_theme_stylebox("fill") as StyleBoxFlat).bg_color, VoidTokens.ENEMY_ENRAGED)
+	model["boss"] = {"present": false}
+	Hud.update(model, controls, null, false, false)
+	assert_false((controls["boss_box"] as Control).visible)
+
+
+func test_farm_cycle_intermission_paused_and_failed_states() -> void:
+	var model: Dictionary = Fx.combat_model()
+	var built: Dictionary = await _build(model)
+	var controls: Dictionary = built["controls"]
+	var chip: PanelContainer = controls["state_chip"]
+	Hud.update(model, controls, null, false, false)
+	assert_false(chip.visible, "plain combat shows no state chip")
+	model["run_phase"] = "INTERMISSION"
+	Hud.update(model, controls, null, false, false)
+	assert_true(chip.visible)
+	assert_eq((chip.get_child(0) as Label).text, "INTERMISSION")
+	assert_eq((controls["hostiles_label"] as Label).text, "NEXT WAVE PREPARING")
+	model["run_mode"] = "FARM"
+	model["farm_cycle"] = 3
+	Hud.update(model, controls, null, false, false)
+	assert_eq((controls["wave_label"] as Label).text, "FARM  ·  CYCLE 3")
+	assert_true((controls["wave_track"] as Control).call("segment_state")["farm"])
+	model["app_state"] = "PAUSED"
+	Hud.update(model, controls, null, false, false)
+	assert_eq((chip.get_child(0) as Label).text, "PAUSED")
+	model["app_state"] = "FAILED"
+	model["player"] = {}
+	Hud.update(model, controls, null, false, false)
+	assert_eq((chip.get_child(0) as Label).text, "DEFEATED")
+	assert_eq(chip.theme_type_variation, &"ChipDanger")
+	assert_eq((controls["player_hp_label"] as Label).text, "DEFEATED")
+	assert_eq((controls["player_hp_bar"] as ProgressBar).value, 0.0)
+	model["app_state"] = "RUNNING"
+	model["run_phase"] = "WAVE"
+	model["presentation_paused"] = true
+	Hud.update(model, controls, null, false, false)
+	assert_eq((chip.get_child(0) as Label).text, "AUTO-PAUSED", "minimize pause is shown distinct from manual pause")
+
+
+func test_running_controls_route_only_real_commands() -> void:
+	var built: Dictionary = await _build(Fx.combat_model())
+	var bottom: Control = built["bottom"]
+	for button_name: String in ["PauseResume", "Speed_1", "Speed_2", "Speed_4", "StopRun"]:
+		assert_not_null(bottom.find_child(button_name, true, false), button_name)
+	assert_null(bottom.find_child("RetryWave", true, false), "retry is a failure-only affordance")
+	(bottom.find_child("PauseResume", true, false) as Button).pressed.emit()
+	(bottom.find_child("Speed_4", true, false) as Button).pressed.emit()
+	(bottom.find_child("Speed_2", true, false) as Button).pressed.emit()
+	(bottom.find_child("StopRun", true, false) as Button).pressed.emit()
+	(built["controls"]["inventory_toggle_button"] as Button).pressed.emit()
+	assert_eq(_log, ["pause:true", "speed:4", "speed:2", "stop", "inventory"])
+
+
+func test_paused_controls_resume_and_pause_command_tracks_state_in_place() -> void:
+	var model: Dictionary = Fx.combat_model({"app_state": "PAUSED"})
+	var built: Dictionary = await _build(model)
+	var pause := (built["bottom"] as Control).find_child("PauseResume", true, false) as Button
+	assert_eq(pause.text, "RESUME")
+	pause.pressed.emit()
+	assert_eq(_log, ["pause:false"])
+	model["app_state"] = "RUNNING"
+	Hud.update(model, built["controls"], null, false, false)
+	assert_eq(pause.text, "PAUSE")
+	pause.pressed.emit()
+	assert_eq(_log, ["pause:false", "pause:true"], "the same button now pauses; no stale closure")
+
+
+func test_speed_selection_is_marked_in_place() -> void:
+	var model: Dictionary = Fx.combat_model({"time_scale": 2})
+	var built: Dictionary = await _build(model)
+	var buttons: Dictionary = built["controls"]["speed_buttons"]
+	assert_eq((buttons[2] as Button).theme_type_variation, &"SelectedButton")
+	assert_eq((buttons[1] as Button).theme_type_variation, &"HudButton")
+	model["time_scale"] = 4
+	Hud.update(model, built["controls"], null, false, false)
+	assert_eq((buttons[4] as Button).theme_type_variation, &"SelectedButton")
+	assert_eq((buttons[2] as Button).theme_type_variation, &"HudButton")
+
+
+func test_failed_controls_offer_only_retry_and_leave() -> void:
+	var built: Dictionary = await _build(Fx.combat_model({"app_state": "FAILED", "player": {}}))
+	var bottom: Control = built["bottom"]
+	assert_not_null(bottom.find_child("RetryWave", true, false))
+	assert_not_null(bottom.find_child("LeaveRun", true, false))
+	assert_null(bottom.find_child("PauseResume", true, false), "no pause on a defeated run")
+	assert_null(bottom.find_child("Speed_2", true, false))
+	assert_true((built["controls"]["inventory_toggle_button"] as Button).disabled, "pack is closed while defeated")
+	(bottom.find_child("RetryWave", true, false) as Button).pressed.emit()
+	(bottom.find_child("LeaveRun", true, false) as Button).pressed.emit()
+	assert_eq(_log, ["retry", "leave"])
+
+
+func test_no_currencies_skills_quests_or_joystick_in_the_hud() -> void:
+	var built: Dictionary = await _build(Fx.combat_model())
+	var banned := RegEx.create_from_string("\\b(GOLD|GEMS?|SKILLS?|QUESTS?|POTIONS?|JOYSTICK|REBIRTH|SHOP)\\b")
+	for control: Control in Fx.all_controls(built["host"]):
+		var text: String = ""
+		if control is Label: text = (control as Label).text
+		elif control is Button: text = (control as Button).text
+		assert_null(banned.search(text.to_upper()), "unapproved element in '%s'" % text)
+
+
+func test_layout_signature_ignores_ticking_values_but_not_structure() -> void:
+	var ui: Control = UI_SCRIPT.new() as Control
+	var base: Dictionary = Fx.combat_model()
+	var signature: String = ui.call("_make_layout_signature", base)
+	var ticking: Dictionary = base.duplicate(true)
+	ticking["player"]["hp"] = 1
+	ticking["wave"] = 29
+	ticking["run_phase"] = "INTERMISSION"
+	ticking["time_scale"] = 4
+	ticking["farm_cycle"] = 9
+	ticking["boss"] = {"present": true, "hp": 1, "max_hp": 600, "enraged": true}
+	ticking["exp"] = 20
+	assert_eq(ui.call("_make_layout_signature", ticking), signature, "values the HUD pushes in place never force a rebuild")
+	var paused: Dictionary = base.duplicate(true)
+	paused["app_state"] = "PAUSED"
+	assert_ne(ui.call("_make_layout_signature", paused), signature, "a state change swaps the control set")
+	var mage: Dictionary = base.duplicate(true)
+	mage["class_id"] = "mage"
+	assert_ne(ui.call("_make_layout_signature", mage), signature)
+	var loot: Dictionary = base.duplicate(true)
+	loot["inventory"] = []
+	assert_ne(ui.call("_make_layout_signature", loot), signature, "pack contents still rebuild the pack panel")
+	ui.free()
+
+
+func test_feedback_ids_are_humanized() -> void:
+	assert_eq(Widgets.humanize("bone_charm"), "Bone Charm")
+	assert_eq(Widgets.humanize("hollow_warden"), "Hollow Warden")
+	assert_eq(Widgets.humanize_message("Equipped rusted_blade in weapon slot"), "Equipped Rusted Blade in weapon slot")
+	var ui: Control = UI_SCRIPT.new() as Control
+	var status := Label.new()
+	ui.set("_status", status)
+	ui.set("_last_model", {"app_state": "RUNNING", "generation": 4, "attempt_id": 8, "selected_character_id": "player_warrior"})
+	ui.call("_on_event", {"type": "enemy_reward", "session_generation": 4, "attempt_id": 8, "character_id": "player_warrior", "exp": 6, "loot_status": "admitted", "loot_template_id": "bone_charm"})
+	assert_true(String(ui.get("_feedback")).contains("BONE CHARM"), String(ui.get("_feedback")))
+	assert_false(String(ui.get("_feedback")).contains("bone_charm"))
+	ui.call("_on_event", {"type": "enemy_reward", "session_generation": 4, "attempt_id": 8, "character_id": "player_warrior", "exp": 2, "loot_status": "rejected", "loot_template_id": "patched_hide"})
+	assert_true(String(ui.get("_feedback")).contains("INVENTORY FULL") and String(ui.get("_feedback")).contains("PATCHED HIDE"))
+	var feedback_before_stale: String = String(ui.get("_feedback"))
+	ui.call("_on_event", {"type": "enemy_reward", "session_generation": 3, "attempt_id": 7, "character_id": "player_warrior", "exp": 99, "loot_status": "admitted", "loot_template_id": "void_shard"})
+	assert_eq(String(ui.get("_feedback")), feedback_before_stale, "stale reward cannot replace active feedback")
+	ui.free()
+	status.free()

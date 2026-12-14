@@ -5,7 +5,6 @@ extends Node2D
 ## from assets/ by definition id; colored circles when a texture is missing.
 
 const FloorArt = preload("res://game/presentation/environment/arena_floor_art.gd")
-const EnemyArt = preload("res://game/presentation/enemies/enemy_art.gd")
 const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
 
@@ -19,22 +18,30 @@ var _draw_positions: Dictionary = {}
 var _previous_positions: Dictionary = {}
 var _pending_snapshot: bool = false
 var _floor_art := FloorArt.new()
-var _enemy_art := EnemyArt.new()
+var _enemy_layer := EnemyLayer.new()
+var _fx_layer := FxLayer.new()
+## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
+var audio: AudioDirector
+var _fx_player_id: int = -1
+var _fx_boss_id: int = -1
 var _boss_enraged: bool = false
 var _player_rig: StickmanRig
 var _player_snapshot: CombatantSnapshot
 var _presentation_paused: bool = false
 var _presentation_speed: int = 1
+var _player_equipment: Dictionary = {}
+var _terminal_retained: bool = false
 
 
 func _init() -> void:
 	_floor_art.show_behind_parent = true
 	add_child(_floor_art)
+	_enemy_layer.name = "EnemyLayer"
+	add_child(_enemy_layer)
+	_fx_layer.name = "FxLayer"
+	_fx_layer.z_index = 100
+	add_child(_fx_layer)
 	_update_floor()
-
-
-func _ready() -> void:
-	_enemy_art.load_textures()
 
 
 func _update_floor() -> void:
@@ -49,6 +56,10 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 		_previous_snapshot = null
 	_snapshot = snapshot
 	_pending_snapshot = interpolate
+	# Views and FX bindings follow the newest snapshot immediately: the facade emits the resolved
+	# combat rows right after this call, so a freshly spawned enemy must already have a view.
+	_enemy_layer.render(snapshot, _previous_snapshot != null)
+	_sync_fx_bindings()
 	if interpolate:
 		return
 	_draw_positions.clear()
@@ -63,13 +74,17 @@ func _sync_player_rig() -> void:
 			player_entry = entry
 			break
 	if player_entry == null:
-		_clear_player_rig()
+		# A FAILED terminal snapshot is intentionally empty after the authoritative session stops.
+		# Keep the last live rig so the resolved death can remain visible until Retry/Leave.
+		if _snapshot.running or not _terminal_retained:
+			_clear_player_rig()
 	else:
 		if _player_rig == null or not _player_rig.actor_ref.equals(player_entry.actor.actor) or _player_rig.class_id != player_entry.actor.definition_id:
 			_clear_player_rig()
 			_player_rig = StickmanRig.new()
 			_player_rig.name = "PlayerStickmanRig"
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
+			_player_rig.apply_equipment(_player_equipment)
 			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
 			add_child(_player_rig)
@@ -91,6 +106,7 @@ func present_frame(interpolation: float) -> void:
 	if _previous_snapshot == null:
 		return
 	var weight := clampf(interpolation, 0.0, 1.0)
+	_enemy_layer.present_frame(weight)
 	for entry: CombatantSnapshot in _snapshot.actors:
 		var id := entry.actor.actor.actor_id
 		var current := entry.actor.position
@@ -114,6 +130,9 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 	_presentation_speed = speed
 	if _player_rig != null:
 		_player_rig.set_presentation_clock(paused, speed)
+	_enemy_layer.set_presentation_clock(paused, speed)
+	_fx_layer.set_presentation_clock(paused, speed)
+	_floor_art.set_presentation_clock(paused, speed)
 
 
 ## Presentation-only D15-j mood for the Hollow Warden.
@@ -121,7 +140,104 @@ func set_boss_enraged(enraged: bool) -> void:
 	if _boss_enraged == enraged:
 		return
 	_boss_enraged = enraged
+	_enemy_layer.set_boss_enraged(enraged)
+	_floor_art.set_boss_enraged(enraged)
 	queue_redraw()
+
+
+## Resolved combat rows from the facade: enemy swings, flinches and deaths, then FX.
+func apply_combat_events(rows: Array[Dictionary]) -> void:
+	_enemy_layer.apply_events(rows)
+	_fx_layer.apply_events(rows)
+	if _player_rig == null:
+		return
+	for row: Dictionary in rows:
+		var event_type: StringName = StringName(str(row.get("type", "")))
+		var generation: int = int(row.get("generation", -1))
+		var actor_id: int = int(row.get("actor_id", -1))
+		var ref := ActorRef.create(generation, actor_id)
+		if event_type == SimEvent.ACTOR_DIED and actor_id == _player_rig.actor_ref.actor_id:
+			var terminal_anchor: Variant = row.get("actor_position", null)
+			if terminal_anchor is Vector2 and (terminal_anchor as Vector2).is_finite():
+				_player_rig.position = terminal_anchor
+			_player_rig.play_death(ref)
+		elif event_type == SimEvent.ATTACK_HIT and int(row.get("target_id", -1)) == _player_rig.actor_ref.actor_id:
+			_player_rig.play_hurt(ActorRef.create(generation, _player_rig.actor_ref.actor_id))
+
+
+## Published reward events (EXP, loot) and the proposed level-up cue; anchored at the player.
+func apply_published_event(event: Dictionary) -> void:
+	var anchor: Vector2 = FxLayer.NO_ANCHOR
+	if _player_snapshot != null:
+		anchor = _presented_position(_player_snapshot)
+	_fx_layer.apply_reward(event, anchor)
+
+
+func set_reduced_effects(enabled: bool) -> void:
+	_fx_layer.set_reduced_effects(enabled)
+
+
+## Committed facade read-model projection. Presentation never mutates this dictionary.
+func set_player_equipment(equipment: Dictionary) -> void:
+	if _player_equipment == equipment:
+		return
+	_player_equipment = equipment.duplicate(true)
+	if _player_rig != null:
+		_player_rig.apply_equipment(_player_equipment)
+
+
+## Clears transient presentation state at a new run/profile boundary. Terminal death is retained
+## until the caller explicitly starts the next generation or leaves the run.
+func clear_presentation() -> void:
+	_terminal_retained = false
+	_fx_layer.clear()
+	_enemy_layer.clear()
+	_fx_player_id = -1
+	_fx_boss_id = -1
+	_previous_snapshot = null
+	_previous_positions.clear()
+	_pending_snapshot = false
+	_draw_positions.clear()
+	set_boss_enraged(false)
+	if _player_rig != null:
+		_clear_player_rig()
+	queue_redraw()
+
+
+func retain_terminal_presentation() -> void:
+	_terminal_retained = true
+
+
+func fx_layer() -> FxLayer:
+	return _fx_layer
+
+
+func enemy_layer() -> EnemyLayer:
+	return _enemy_layer
+
+
+func _sync_fx_bindings() -> void:
+	var player_id: int = -1
+	var boss_id: int = -1
+	var class_id: StringName = &""
+	for entry: CombatantSnapshot in _snapshot.actors:
+		if entry.team == Combatant.Team.PLAYER:
+			player_id = entry.actor.actor.actor_id
+			class_id = entry.actor.definition_id
+		elif entry.actor.definition_id == &"hollow_warden":
+			boss_id = entry.actor.actor.actor_id
+	if player_id != _fx_player_id:
+		_fx_player_id = player_id
+		if player_id >= 0:
+			_fx_layer.bind_player(player_id, class_id)
+			if audio != null:
+				audio.bind_player(player_id, class_id)
+	if boss_id != _fx_boss_id:
+		_fx_boss_id = boss_id
+		if boss_id >= 0:
+			_fx_layer.bind_boss(boss_id)
+			if audio != null:
+				audio.bind_boss(boss_id)
 
 
 ## F14 calls this on ATTACK_HIT; only the live player reference can animate the rig.
@@ -138,20 +254,12 @@ func _clear_player_rig() -> void:
 
 
 func _draw() -> void:
-	for entry: CombatantSnapshot in _snapshot.actors:
-		if entry.team != Combatant.Team.PLAYER:
-			_draw_actor(entry)
-	if _player_snapshot != null and _player_rig != null:
+	if _player_snapshot != null and _player_rig != null and not _player_rig.is_dead():
 		var at := _presented_position(_player_snapshot)
 		draw_set_transform(at, 0.0, Vector2(1.0, 0.27))
 		draw_circle(Vector2.ZERO, 19.0, Color(0.02, 0.02, 0.045, 0.56), true, -1.0, true)
 		draw_set_transform(Vector2.ZERO)
 		_draw_health_bar(_player_snapshot, maxf(70.0 * _PLAYER_RIG_SCALE, _player_rig.visual_height()), 36.0)
-
-
-func _draw_actor(entry: CombatantSnapshot) -> void:
-	var height: float = _enemy_art.draw(self, entry, _presented_position(entry), _boss_enraged)
-	_draw_health_bar(entry, height)
 
 
 func _draw_health_bar(entry: CombatantSnapshot, visual_height: float, min_width: float = 24.0) -> void:

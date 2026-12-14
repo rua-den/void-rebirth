@@ -3,6 +3,12 @@ extends Control
 ## it does not claim rendered readability or gameplay balance.
 
 
+func _enter_tree() -> void:
+	var main: Node = get_node_or_null("MvpMain")
+	if main != null:
+		main.set("profile_store", ProfileSaveStore.create("user://f14_smoke_%d" % Time.get_ticks_usec()))
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	var main_scene: String = str(ProjectSettings.get_setting("application/run/main_scene", ""))
@@ -29,6 +35,43 @@ func _ready() -> void:
 		return
 	if arena == null or arena.visible or content == null or content.alignment != BoxContainer.ALIGNMENT_CENTER or bool(root.get("_inventory_open")) or menu_inventory == null:
 		push_error("F14_SMOKE_FAILED: menu layout, hidden arena, or inventory access is incorrect")
+		get_tree().quit(1)
+		return
+	var game: MvpGame = root.get("_game") as MvpGame
+	if not game.start_run().accepted:
+		push_error("F14_SMOKE_FAILED: normal facade route did not accept committed equipment")
+		get_tree().quit(1)
+		return
+	var admitted: InventoryAdmitResult = game._inventory.admit(&"warden_edge")
+	if not admitted.is_accepted() or not game.equip(admitted.item_instance_id).accepted:
+		push_error("F14_SMOKE_FAILED: normal facade route did not accept committed equipment")
+		get_tree().quit(1)
+		return
+	game.step()
+	await get_tree().process_frame
+	var rig: PlayerRig = (arena.get_node_or_null("PlayerStickmanRig") as PlayerRig)
+	if rig == null or rig.gear_entry(&"weapon").template_id != &"warden_edge":
+		push_error("F14_SMOKE_FAILED: committed equipment did not reach live arena rig")
+		get_tree().quit(1)
+		return
+	var current_model: Dictionary = game.get_read_model()
+	var active_hit: Array[Dictionary] = [{"type": SimEvent.ATTACK_HIT, "generation": int(current_model.get("generation", -1)), "attempt_id": int(current_model.get("attempt_id", -1)), "character_id": String(current_model.get("selected_character_id", "")), "event_id": 77, "tick": int(current_model.get("tick", 0)), "actor_id": 1, "target_id": 1, "actor_position": rig.position, "target_position": rig.position, "formula_damage": 1}]
+	root.call("_on_combat_events_resolved", active_hit)
+	if arena.fx_layer().live_count() <= 0:
+		push_error("F14_SMOKE_FAILED: active scoped resolved hit did not create FX")
+		get_tree().quit(1)
+		return
+	var old_generation: int = int(game.get_read_model().get("generation", -1))
+	var old_attempt: int = int(game.get_read_model().get("attempt_id", -1))
+	if not game.stop_run().accepted:
+		push_error("F14_SMOKE_FAILED: normal facade stop rejected")
+		get_tree().quit(1)
+		return
+	root.call("_on_event", {"type": "enemy_reward", "session_generation": old_generation, "attempt_id": old_attempt, "character_id": "player_warrior", "spawn_id": "stale", "exp": 99, "loot_status": "admitted", "loot_template_id": "warden_edge"})
+	var stale_events: Array[Dictionary] = [{"type": SimEvent.ACTOR_DIED, "generation": old_generation, "attempt_id": old_attempt, "character_id": "player_warrior", "event_id": 999, "tick": 9, "actor_id": 1, "actor_position": Vector2(321, 123)}]
+	root.call("_on_combat_events_resolved", stale_events)
+	if arena.fx_layer().live_count() != 0:
+		push_error("F14_SMOKE_FAILED: stale reward survived MENU cleanup")
 		get_tree().quit(1)
 		return
 	print("F14_MVP_LAUNCH_READY classes=warrior,mage area=area_01")

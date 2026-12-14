@@ -152,6 +152,7 @@ func get_read_model() -> Dictionary:
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
 		"presentation_paused": presentation_paused(),
+		"generation": session.generation(), "attempt_id": session.attempt_id(),
 	}
 
 
@@ -778,6 +779,7 @@ func _template_slots() -> Dictionary:
 
 func _on_clock_checkpoint(reason: StringName) -> void:
 	var result: SaveResult = request_quit_checkpoint() if reason == &"quit_requested" else _checkpoint(String(reason))
+	print("[PLAYTEST][CHECKPOINT] reason=%s tick=%d status=%s" % [String(reason), session.host().tick(), String(result.status)])
 	if not result.succeeded():
 		last_message = save_notice
 		_publish_state()

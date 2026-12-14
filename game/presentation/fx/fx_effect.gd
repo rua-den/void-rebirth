@@ -1,0 +1,60 @@
+class_name FxEffect
+extends RefCounted
+## One pooled cosmetic effect record. Pure presentation data: never read by simulation code.
+
+enum Kind {
+	NONE,
+	SLASH,
+	CLAW,
+	SPARK,
+	HIT_FLASH,
+	CAST,
+	BOLT,
+	ARCANE_IMPACT,
+	DEATH_BURST,
+	NUMBER,
+	TEXT,
+	LEVEL_RING,
+	ENRAGE_WAVE,
+}
+
+var kind: Kind = Kind.NONE
+var active: bool = false
+var age: float = 0.0
+var ttl: float = 0.0
+var pos: Vector2 = Vector2.ZERO
+## Second anchor (target chest for slash/bolt) or a unit direction for sparks.
+var to: Vector2 = Vector2.ZERO
+var color: Color = Color.WHITE
+var accent: Color = Color.WHITE
+var text: String = ""
+var seed_value: int = 0
+var size: float = 1.0
+var actor_id: int = -1
+var intensity: float = 1.0
+var tier: int = 1
+var serial: int = 0
+var variant: int = 0
+
+
+func progress() -> float:
+	return 1.0 if ttl <= 0.0 else clampf(age / ttl, 0.0, 1.0)
+
+
+func reset() -> void:
+	kind = Kind.NONE
+	active = false
+	age = 0.0
+	ttl = 0.0
+	pos = Vector2.ZERO
+	to = Vector2.ZERO
+	color = Color.WHITE
+	accent = Color.WHITE
+	text = ""
+	seed_value = 0
+	size = 1.0
+	actor_id = -1
+	intensity = 1.0
+	tier = 1
+	serial = 0
+	variant = 0

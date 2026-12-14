@@ -2,8 +2,8 @@ class_name SimulationClockAdapter
 extends Node
 ## Godot clock adapter: the sole normal step source for the SimulationHost (F03-AC03). It only
 ## converts frame deltas into fixed steps (FixedStepAccumulator, D16) and applies the pause
-## policy: manual pause stays until cleared; focus loss or minimize auto-pauses and focus regain
-## resumes without catch-up. Paused frames run no steps and clear the accumulator. Emits
+## policy: manual pause stays until cleared; ordinary focus loss checkpoints but keeps simulation
+## running. OS minimize auto-pauses and restores without catch-up. Paused frames run no steps and clear the accumulator. Emits
 ## checkpoint_requested on focus loss and on a close request (D16; persistence is F13).
 
 signal checkpoint_requested(reason: StringName)
@@ -15,9 +15,8 @@ const REASON_QUIT_REQUESTED: StringName = &"quit_requested"
 var _host: SimulationHost
 var _accumulator := FixedStepAccumulator.new()
 var _manual_pause: bool = false
-var _auto_pause: bool = false
-var _focus_flag_is_clear: bool = true
-var _was_minimized: bool = false
+var _minimized: bool = false
+var _focus_loss_active: bool = false
 
 
 func bind_host(host: SimulationHost) -> void:
@@ -26,7 +25,7 @@ func bind_host(host: SimulationHost) -> void:
 
 
 func is_paused() -> bool:
-	return _manual_pause or _auto_pause
+	return _manual_pause or _minimized
 
 
 func set_manual_pause(paused: bool) -> void:
@@ -43,17 +42,27 @@ func time_scale() -> int:
 	return _accumulator.time_scale()
 
 
-## Window focus lost or minimized.
+## Ordinary window focus loss: checkpoint once for the loss, but keep simulation running.
 func notify_focus_lost() -> void:
-	if not _auto_pause:
+	if not _focus_loss_active:
 		checkpoint_requested.emit(REASON_FOCUS_LOST)
-	_auto_pause = true
+		_focus_loss_active = true
+
+
+## Focus regained: focus bookkeeping only; minimized state controls auto-pause.
+func notify_focus_regained() -> void:
+	_focus_loss_active = false
+
+
+## OS minimize: auto-pause. A real focus-out notification owns the checkpoint.
+func notify_minimized() -> void:
+	_minimized = true
 	_accumulator.clear()
 
 
-## Focus regained: auto-pause ends; a manual pause stays.
-func notify_focus_regained() -> void:
-	_auto_pause = false
+## OS restore: clear minimize pause regardless of which window currently has focus.
+func notify_window_restored() -> void:
+	_minimized = false
 	_accumulator.clear()
 
 
@@ -77,15 +86,18 @@ func advance_frame(frame_delta: float) -> int:
 
 func _process(delta: float) -> void:
 	var minimized: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
-	if minimized and not _was_minimized:
-		_was_minimized = true
-		if not _auto_pause:
-			notify_focus_lost()
-	elif not minimized and _was_minimized:
-		_was_minimized = false
-		if _focus_flag_is_clear:
-			notify_focus_regained()
-	advance_frame(delta)
+	process_window_frame(delta, minimized)
+
+
+## Processes one window state transition. Kept explicit so restore-frame backlog policy is testable.
+func process_window_frame(delta: float, minimized: bool) -> void:
+	var restored_this_frame := false
+	if minimized and not _minimized:
+		notify_minimized()
+	elif not minimized and _minimized:
+		notify_window_restored()
+		restored_this_frame = true
+	advance_frame(0.0 if restored_this_frame else delta)
 	if frame_advanced.has_connections():
 		var interpolation := 1.0 if is_paused() else _accumulator.accumulated() / CombatConstants.DT
 		frame_advanced.emit(interpolation)
@@ -94,11 +106,8 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-			_focus_flag_is_clear = false
 			notify_focus_lost()
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
-			_focus_flag_is_clear = true
-			if not _was_minimized:
-				notify_focus_regained()
+			notify_focus_regained()
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			checkpoint_requested.emit(REASON_QUIT_REQUESTED)

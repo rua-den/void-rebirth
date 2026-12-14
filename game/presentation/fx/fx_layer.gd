@@ -1,0 +1,754 @@
+class_name FxLayer
+extends Node2D
+## V09 combat feedback layer. Purely cosmetic: it consumes the facade's resolved combat rows and
+## published reward/boss events, owns a bounded pool of effect records and draws them on two
+## fixed child canvases (additive glow + normal shapes). It never reads or writes simulation
+## state, never delays damage, never touches Engine.time_scale and uses no global RNG.
+##
+## Row contract (MvpGame._resolved_visual_events, read-only): type (attack_hit | actor_died),
+## generation, attempt_id, character_id, event_id, tick, actor_id, actor_position?,
+## actor_position_source?; ATTACK_HIT also target_id, formula_damage, target_position?,
+## target_position_source?. A position is used only if present; an effect that needs a missing
+## anchor is omitted, never guessed. `*_position_source` (resolved_snapshot | last_known_snapshot)
+## is accepted either way: last_known is exactly what lets a removed victim still burst.
+##
+## Published-event contract (MvpGame._publish_event), keys relied on:
+##   enemy_reward : type, attempt_id, session_generation, character_id, spawn_id, exp (int),
+##                  loot_status ("admitted" | "rejected" | other = no loot cue), loot_template_id
+##   boss_enraged : type, attempt_id, session_generation, character_id, event_id
+##   level_up     : PROPOSAL, not emitted by MvpGame today. type, attempt_id, session_generation,
+##                  character_id, level (int, optional). Integration may publish it or call
+##                  apply_reward with a locally built dictionary.
+## These carry no positions; the caller passes an anchor, else the layer falls back to the last
+## anchor seen in combat rows for the bound player (EXP, loot, level-up) or boss (enrage).
+
+signal hit_flash_requested(actor_id: int, color: Color, intensity: float, duration: float)
+signal shake_requested(amplitude: float, duration: float)
+
+const NO_ANCHOR: Vector2 = Vector2(INF, INF)
+const POOL_SIZE: int = 96
+const POOL_SIZE_4X: int = 48
+const SEEN_CAP: int = 1024
+const ANCHOR_CAP: int = 64
+const BATCH_ROWS: int = 32
+const BATCH_ROWS_4X: int = 12
+const MAX_FRAME_DELTA: float = 0.1
+const CHEST_LIFT: float = 42.0
+## Used when no rig/enemy height is known (tests, headless layers without an ArenaView parent).
+const DEFAULT_PLAYER_HEIGHT: float = 150.0
+const CHEST_FRACTION: float = 0.52
+## Candidate (x, y) offsets for a new floating number, tried in order until one is free.
+const _NUMBER_LANES: Array[Vector2] = [
+	Vector2(0.0, 0.0), Vector2(-34.0, -8.0), Vector2(34.0, -8.0), Vector2(0.0, -24.0),
+	Vector2(-38.0, -30.0), Vector2(38.0, -30.0), Vector2(0.0, -48.0), Vector2(-60.0, -18.0), Vector2(60.0, -18.0),
+]
+const FLASH_INTENSITY: float = 0.55
+const FLASH_INTENSITY_REDUCED: float = 0.16
+const _KIND_CAPS: Dictionary = {
+	FxEffect.Kind.SLASH: 12, FxEffect.Kind.CLAW: 8, FxEffect.Kind.SPARK: 16, FxEffect.Kind.HIT_FLASH: 14,
+	FxEffect.Kind.CAST: 8, FxEffect.Kind.BOLT: 8, FxEffect.Kind.ARCANE_IMPACT: 10, FxEffect.Kind.DEATH_BURST: 10,
+	FxEffect.Kind.NUMBER: 24, FxEffect.Kind.TEXT: 10, FxEffect.Kind.LEVEL_RING: 2, FxEffect.Kind.ENRAGE_WAVE: 2,
+}
+const _TTL: Dictionary = {
+	FxEffect.Kind.SLASH: 0.24, FxEffect.Kind.CLAW: 0.26, FxEffect.Kind.SPARK: 0.2, FxEffect.Kind.HIT_FLASH: 0.13,
+	FxEffect.Kind.CAST: 0.24, FxEffect.Kind.BOLT: 0.2, FxEffect.Kind.ARCANE_IMPACT: 0.32, FxEffect.Kind.DEATH_BURST: 0.7,
+	FxEffect.Kind.NUMBER: 0.8, FxEffect.Kind.TEXT: 1.2, FxEffect.Kind.LEVEL_RING: 1.0, FxEffect.Kind.ENRAGE_WAVE: 0.9,
+}
+const _TIER: Dictionary = {
+	FxEffect.Kind.SPARK: 1, FxEffect.Kind.HIT_FLASH: 1, FxEffect.Kind.CAST: 1,
+	FxEffect.Kind.SLASH: 2, FxEffect.Kind.CLAW: 2, FxEffect.Kind.BOLT: 2, FxEffect.Kind.ARCANE_IMPACT: 2, FxEffect.Kind.NUMBER: 2,
+	FxEffect.Kind.TEXT: 3, FxEffect.Kind.DEATH_BURST: 4, FxEffect.Kind.LEVEL_RING: 5, FxEffect.Kind.ENRAGE_WAVE: 5,
+}
+
+## Floating numbers show the row's formula_damage only. False hides every number.
+var show_numbers: bool = true
+
+var _pool: Array[FxEffect] = []
+var _glow: Node2D = Node2D.new()
+var _shapes: Node2D = Node2D.new()
+var _reduced: bool = false
+var _paused: bool = false
+var _speed: int = 1
+var _serial: int = 0
+var _clock: float = 0.0
+var _shake_amp: float = 0.0
+var _shake_left: float = 0.0
+var _shake_total: float = 0.0
+var _seen: Dictionary = {}
+var _seen_order: Array[String] = []
+var _anchors: Dictionary = {}
+var _scope_valid: bool = false
+var _scope_locked: bool = false
+var _scope_generation: int = 0
+var _scope_character: String = ""
+var _scope_attempt: int = 0
+var _player_id: int = -1
+var _player_class: StringName = &""
+var _boss_id: int = -1
+var _stat_dropped: int = 0
+var _stat_duplicates: int = 0
+var _stat_omitted: int = 0
+var _stat_evicted: int = 0
+var _batch_numbers: Dictionary = {}
+var _heights: Dictionary = {}
+var _was_live: bool = false
+
+
+func _init() -> void:
+	z_index = 80
+	for i: int in POOL_SIZE:
+		_pool.append(FxEffect.new())
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow.material = additive
+	add_child(_glow)
+	add_child(_shapes)
+	_glow.draw.connect(_paint_pass.bind(_glow, true))
+	_shapes.draw.connect(_paint_pass.bind(_shapes, false))
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+# --- public API ------------------------------------------------------------------------------
+
+## Tells the layer which actor is the local player (and its class) so melee, cast and enemy hits
+## read differently. Rows carry no class, so without a binding every hit is a neutral spark.
+## Cleared by clear(); rebind after each stop/retry/class change.
+func bind_player(actor_id: int, class_id: StringName) -> void:
+	_player_id = actor_id
+	_player_class = class_id
+
+
+func bind_boss(actor_id: int) -> void:
+	_boss_id = actor_id
+
+
+## Optional explicit visual height (feet to head top, layer pixels) for an actor. Without it the
+## layer asks its parent for the rig / enemy view height, and finally falls back to fixed offsets.
+func set_actor_height(actor_id: int, height_px: float) -> void:
+	if height_px > 1.0 and is_finite(height_px):
+		_remember_height(actor_id, height_px)
+
+
+## Optional hard scope: rows/events of any other (generation, character, attempt) are dropped.
+## Without it the layer adopts the newest scope it sees and purges when that scope changes.
+func set_scope(generation: int, character_id: StringName, attempt_id: int) -> void:
+	if _scope_valid and not _scope_matches(generation, String(character_id), attempt_id):
+		_purge_effects()
+	_adopt_scope(generation, String(character_id), attempt_id)
+	_scope_locked = true
+
+
+## Stop/retry/class-change purge: no live effect, dedupe key, anchor, binding or scope survives.
+func clear() -> void:
+	_purge_effects()
+	_anchors.clear()
+	_scope_valid = false
+	_scope_locked = false
+	_player_id = -1
+	_player_class = &""
+	_boss_id = -1
+	_heights.clear()
+	_stat_dropped = 0
+	_stat_duplicates = 0
+	_stat_omitted = 0
+	_stat_evicted = 0
+	_request_redraw()
+
+
+## Maps the presentation clock: paused freezes lifetimes; speed 4 halves the pool and batch
+## budgets (coalescing) so cosmetics never queue behind a fast simulation.
+func set_presentation_clock(paused: bool, speed: int) -> void:
+	_paused = paused
+	_speed = clampi(speed, 1, 4)
+
+
+## Reduced mode: no shake, hit flashes capped to a low luminance change, shorter glows, fewer particles.
+func set_reduced_effects(enabled: bool) -> void:
+	_reduced = enabled
+	if enabled:
+		_shake_left = 0.0
+	_request_redraw()
+
+
+func is_reduced() -> bool:
+	return _reduced
+
+
+## Applies resolved combat rows; returns how many were accepted (not duplicate/foreign/malformed).
+func apply_events(rows: Array[Dictionary]) -> int:
+	_batch_numbers.clear()
+	var budget: int = BATCH_ROWS_4X if _speed >= 4 else BATCH_ROWS
+	var accepted: int = 0
+	# Deaths first so a burst is never starved by a hit flood; row order is otherwise kept.
+	for pass_index: int in 2:
+		for row: Dictionary in rows:
+			var is_death: bool = _row_type(row) == SimEvent.ACTOR_DIED
+			if is_death != (pass_index == 0):
+				continue
+			var status: int = _admit_row(row)
+			if status == 0:
+				continue
+			accepted += 1
+			if budget <= 0:
+				_stat_dropped += 1
+				continue
+			budget -= 1
+			if is_death:
+				_spawn_death(row)
+			else:
+				_spawn_hit(row)
+	return accepted
+
+
+## Applies one published event (enemy_reward / boss_enraged / level_up). `anchor` is a feet
+## position in this layer's space; NO_ANCHOR selects the row-anchor fallback described above.
+## Returns the number of effects spawned.
+func apply_reward(event: Dictionary, anchor: Vector2 = NO_ANCHOR) -> int:
+	var type: String = String(event.get("type", ""))
+	if type != "enemy_reward" and type != "level_up" and type != "boss_enraged":
+		return 0
+	if not (event.has("attempt_id") and event.has("session_generation") and event.has("character_id")):
+		return 0
+	var generation: int = int(event["session_generation"])
+	var character: String = String(event["character_id"])
+	var attempt: int = int(event["attempt_id"])
+	if not _admit_scope(generation, character, attempt):
+		return 0
+	var key: String
+	match type:
+		"enemy_reward":
+			key = "r:%d:%s:%d:%s" % [generation, character, attempt, String(event.get("spawn_id", ""))]
+		"level_up":
+			key = "l:%d:%s:%d:%d" % [generation, character, attempt, int(event.get("level", 0))]
+		_:
+			key = "c:%d:%s:%d:%d" % [generation, character, attempt, int(event.get("event_id", 0))]
+	if _seen.has(key):
+		_stat_duplicates += 1
+		return 0
+	_remember(key)
+	var at: Vector2 = anchor
+	if not at.is_finite():
+		var fallback_id: int = _boss_id if type == "boss_enraged" else _player_id
+		at = _anchors.get(fallback_id, NO_ANCHOR)
+	if not at.is_finite():
+		_stat_omitted += 1
+		return 0
+	match type:
+		"enemy_reward":
+			return _spawn_reward(event, at)
+		"level_up":
+			return _spawn_level_up(event, at)
+	return _spawn_enrage(event, at)
+
+
+## Advances lifetimes by `delta` seconds of presentation time. Called from _process; tests call
+## it directly. No-op while paused. At 4x time runs 1.75x (not 4x) so effects stay readable.
+func advance(delta: float) -> void:
+	if _paused:
+		return
+	var dt: float = minf(maxf(delta, 0.0), MAX_FRAME_DELTA) * _time_scale()
+	_clock += dt
+	if _shake_left > 0.0:
+		_shake_left = maxf(0.0, _shake_left - dt)
+	var any_live: bool = false
+	for e: FxEffect in _pool:
+		if not e.active:
+			continue
+		e.age += dt
+		if e.age >= e.ttl:
+			e.reset()
+		else:
+			any_live = true
+	if any_live or _was_live:
+		_request_redraw()
+	_was_live = any_live
+
+
+func live_count() -> int:
+	var n: int = 0
+	for e: FxEffect in _pool:
+		if e.active:
+			n += 1
+	return n
+
+
+func pool_capacity() -> int:
+	return POOL_SIZE
+
+
+func effective_capacity() -> int:
+	return POOL_SIZE_4X if _speed >= 4 else POOL_SIZE
+
+
+## Diagnostic snapshot of live effects (kind, text, pos, age, ttl, actor_id) for tests and tools.
+func live_effects() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: FxEffect in _pool:
+		if e.active:
+			out.append({"kind": e.kind, "text": e.text, "pos": e.pos, "to": e.to, "age": e.age, "ttl": e.ttl, "actor_id": e.actor_id, "intensity": e.intensity})
+	return out
+
+
+func count_kind(kind: FxEffect.Kind) -> int:
+	var n: int = 0
+	for e: FxEffect in _pool:
+		if e.active and e.kind == kind:
+			n += 1
+	return n
+
+
+func stats() -> Dictionary:
+	return {"dropped": _stat_dropped, "duplicates": _stat_duplicates, "omitted": _stat_omitted, "evicted": _stat_evicted, "seen": _seen.size()}
+
+
+## Modulate the arena integration may apply to the enemy/player view of `actor_id` while its hit
+## flash is live (Color.WHITE otherwise). Values above 1 brighten; reduced mode caps the change.
+func flash_modulate_for(actor_id: int) -> Color:
+	var k: float = 0.0
+	for e: FxEffect in _pool:
+		if e.active and e.kind == FxEffect.Kind.HIT_FLASH and e.actor_id == actor_id:
+			k = maxf(k, e.intensity * pow(1.0 - e.progress(), 2.0))
+	return Color(1.0 + k * 0.9, 1.0 + k * 0.9, 1.0 + k * 0.8, 1.0)
+
+
+## Deterministic decaying offset the integration may add to a camera/arena root. Zero in reduced mode.
+func current_shake() -> Vector2:
+	if _reduced or _shake_left <= 0.0 or _shake_total <= 0.0:
+		return Vector2.ZERO
+	var falloff: float = _shake_left / _shake_total
+	return Vector2(sin(_clock * 83.0), cos(_clock * 71.0)) * _shake_amp * falloff
+
+
+# --- admission -------------------------------------------------------------------------------
+
+func _row_type(row: Dictionary) -> StringName:
+	var raw: Variant = row.get("type", &"")
+	if typeof(raw) != TYPE_STRING_NAME and typeof(raw) != TYPE_STRING:
+		return &""
+	return StringName(raw)
+
+
+## 0 = rejected (malformed, foreign scope, duplicate); 1 = accepted and now remembered.
+func _admit_row(row: Dictionary) -> int:
+	var type: StringName = _row_type(row)
+	if type != SimEvent.ATTACK_HIT and type != SimEvent.ACTOR_DIED:
+		return 0
+	for field: String in ["generation", "attempt_id", "character_id", "event_id", "actor_id"]:
+		if not row.has(field):
+			return 0
+	if type == SimEvent.ATTACK_HIT and not row.has("target_id"):
+		return 0
+	var generation: int = int(row["generation"])
+	var character: String = String(row["character_id"])
+	var attempt: int = int(row["attempt_id"])
+	if not _admit_scope(generation, character, attempt):
+		return 0
+	var key: String = "s:%d:%s:%d:%d" % [generation, character, attempt, int(row["event_id"])]
+	if _seen.has(key):
+		_stat_duplicates += 1
+		return 0
+	_remember(key)
+	return 1
+
+
+func _scope_matches(generation: int, character: String, attempt: int) -> bool:
+	return generation == _scope_generation and character == _scope_character and attempt == _scope_attempt
+
+
+func _adopt_scope(generation: int, character: String, attempt: int) -> void:
+	_scope_valid = true
+	_scope_generation = generation
+	_scope_character = character
+	_scope_attempt = attempt
+
+
+func _admit_scope(generation: int, character: String, attempt: int) -> bool:
+	if _scope_valid and _scope_matches(generation, character, attempt):
+		return true
+	if _scope_locked:
+		return false
+	if _scope_valid:
+		_purge_effects()
+	_adopt_scope(generation, character, attempt)
+	return true
+
+
+func _remember(key: String) -> void:
+	_seen[key] = true
+	_seen_order.append(key)
+	while _seen_order.size() > SEEN_CAP:
+		_seen.erase(_seen_order.pop_front())
+
+
+func _purge_effects() -> void:
+	for e: FxEffect in _pool:
+		e.reset()
+	_seen.clear()
+	_seen_order.clear()
+	_shake_left = 0.0
+	_shake_total = 0.0
+	_anchors.clear()
+
+
+# --- spawning --------------------------------------------------------------------------------
+
+func _anchor_of(row: Dictionary, subject: String) -> Vector2:
+	var raw: Variant = row.get(subject + "_position")
+	if typeof(raw) != TYPE_VECTOR2:
+		return NO_ANCHOR
+	var p: Vector2 = raw
+	return p if p.is_finite() else NO_ANCHOR
+
+
+func _note_anchor(actor_id: int, at: Vector2) -> void:
+	if not _anchors.has(actor_id) and _anchors.size() >= ANCHOR_CAP:
+		_anchors.erase(_anchors.keys()[0])
+	_anchors[actor_id] = at
+
+
+func _remember_height(actor_id: int, height_px: float) -> void:
+	if not _heights.has(actor_id) and _heights.size() >= ANCHOR_CAP:
+		_heights.erase(_heights.keys()[0])
+	_heights[actor_id] = height_px
+
+
+## Visual height of an actor: explicit value, else the sibling PlayerRig / EnemyView measurement
+## (PlayerRig.body_height, EnemyView.silhouette_bounds), else -1 (unknown).
+func _height_of(actor_id: int, generation: int) -> float:
+	if _heights.has(actor_id) and actor_id != _player_id:
+		return float(_heights[actor_id])
+	var parent: Node = get_parent()
+	if parent == null:
+		return float(_heights.get(actor_id, -1.0))
+	if actor_id == _player_id:
+		for child: Node in parent.get_children():
+			var rig: PlayerRig = child as PlayerRig
+			if rig != null and rig.actor_ref.actor_id == actor_id:
+				var h: float = rig.body_height()
+				if h > 1.0:
+					return h
+		return float(_heights.get(actor_id, -1.0))
+	if parent.has_method(&"enemy_layer"):
+		var layer: EnemyLayer = parent.call(&"enemy_layer") as EnemyLayer
+		var view: EnemyView = layer.view_for(ActorRef.create(generation, actor_id)) if layer != null else null
+		if view != null:
+			var h: float = -view.silhouette_bounds().position.y
+			if h > 1.0:
+				_remember_height(actor_id, h)
+				return h
+	return -1.0
+
+
+## Chest anchor offset above the feet.
+func _lift(actor_id: int, generation: int = 0) -> Vector2:
+	var h: float = _height_of(actor_id, generation)
+	if h > 1.0:
+		return Vector2(0.0, -h * CHEST_FRACTION)
+	return Vector2(0.0, -CHEST_LIFT * (1.5 if actor_id == _boss_id and _boss_id >= 0 else 1.0))
+
+
+## Head-top height of the bound player (reward / level-up text stacks above it).
+func _player_top() -> float:
+	var h: float = _height_of(_player_id, _scope_generation)
+	return h if h > 1.0 else DEFAULT_PLAYER_HEIGHT
+
+
+func _spawn_hit(row: Dictionary) -> void:
+	var actor_id: int = int(row["actor_id"])
+	var target_id: int = int(row["target_id"])
+	var event_id: int = int(row["event_id"])
+	var target_ground: Vector2 = _anchor_of(row, "target")
+	var actor_ground: Vector2 = _anchor_of(row, "actor")
+	if actor_ground.is_finite():
+		_note_anchor(actor_id, actor_ground)
+	if not target_ground.is_finite():
+		_stat_omitted += 1
+		return
+	_note_anchor(target_id, target_ground)
+	var generation: int = int(row["generation"])
+	var target_pos: Vector2 = target_ground + _lift(target_id, generation)
+	var has_actor: bool = actor_ground.is_finite()
+	var actor_pos: Vector2 = actor_ground + _lift(actor_id, generation) if has_actor else NO_ANCHOR
+	var dir: Vector2 = Vector2.RIGHT
+	if has_actor and actor_pos.distance_to(target_pos) > 0.5:
+		dir = (target_pos - actor_pos).normalized()
+	var seed_value: int = (int(row["generation"]) * 7919 + event_id * 104729 + actor_id * 31 + target_id) & 0x7fffffff
+	var flash_color: Color = VoidTokens.INK
+	var number_color: Color = VoidTokens.INK
+	var player_attacks: bool = _player_id >= 0 and actor_id == _player_id
+	var enemy_attacks: bool = _player_id >= 0 and actor_id != _player_id
+	if player_attacks and _player_class == &"mage":
+		number_color = VoidTokens.MAGE_GLOW
+		flash_color = VoidTokens.MAGE_GLOW
+		if has_actor:
+			var cast: FxEffect = _spawn(FxEffect.Kind.CAST, actor_pos)
+			if cast != null:
+				cast.seed_value = seed_value
+			var bolt: FxEffect = _spawn(FxEffect.Kind.BOLT, actor_pos)
+			if bolt != null:
+				bolt.to = target_pos
+				bolt.seed_value = seed_value
+		var impact: FxEffect = _spawn(FxEffect.Kind.ARCANE_IMPACT, target_pos)
+		if impact != null:
+			impact.seed_value = seed_value
+	elif player_attacks:
+		number_color = VoidTokens.GOLD_BRIGHT
+		flash_color = VoidTokens.GOLD_BRIGHT
+		if has_actor:
+			var slash: FxEffect = _spawn(FxEffect.Kind.SLASH, actor_pos)
+			if slash != null:
+				slash.to = target_pos
+				slash.variant = event_id
+				slash.seed_value = seed_value
+		_spawn_spark(target_pos, dir, VoidTokens.GOLD_BRIGHT, VoidTokens.INK, seed_value)
+	elif enemy_attacks:
+		number_color = VoidTokens.HP_CRITICAL
+		flash_color = VoidTokens.DANGER
+		var claw: FxEffect = _spawn(FxEffect.Kind.CLAW, target_pos)
+		if claw != null:
+			claw.seed_value = seed_value
+		_spawn_spark(target_pos, dir, VoidTokens.ENEMY_EYE, VoidTokens.INK, seed_value)
+	else:
+		_spawn_spark(target_pos, dir, VoidTokens.INK, VoidTokens.INK, seed_value)
+	_spawn_flash(target_id, target_pos, flash_color)
+	_spawn_number(row, target_id, target_pos, number_color, seed_value)
+
+
+func _spawn_spark(at: Vector2, dir: Vector2, color: Color, accent: Color, seed_value: int) -> void:
+	var spark: FxEffect = _spawn(FxEffect.Kind.SPARK, at)
+	if spark != null:
+		spark.to = dir
+		spark.color = color
+		spark.accent = accent
+		spark.seed_value = seed_value
+
+
+func _spawn_flash(target_id: int, at: Vector2, color: Color) -> void:
+	var intensity: float = FLASH_INTENSITY_REDUCED if _reduced else FLASH_INTENSITY
+	var flash: FxEffect = _spawn(FxEffect.Kind.HIT_FLASH, at)
+	var duration: float = 0.13 * (0.7 if _reduced else 1.0)
+	if flash != null:
+		flash.actor_id = target_id
+		flash.intensity = intensity
+		flash.color = color
+		flash.accent = VoidTokens.INK
+		duration = flash.ttl
+	hit_flash_requested.emit(target_id, color, intensity, duration)
+
+
+func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, seed_value: int) -> void:
+	if not show_numbers or not row.has("formula_damage"):
+		return
+	var raw: Variant = row["formula_damage"]
+	if typeof(raw) != TYPE_INT or int(raw) < 0:
+		return
+	var per_target: int = int(_batch_numbers.get(target_id, 0))
+	if per_target >= (1 if _speed >= 4 else 2):
+		_stat_dropped += 1
+		return
+	_batch_numbers[target_id] = per_target + 1
+	var stacked: int = 0
+	for e: FxEffect in _pool:
+		if e.active and e.kind == FxEffect.Kind.NUMBER and e.actor_id == target_id and e.age < 0.25:
+			stacked += 1
+	if stacked >= (1 if _speed >= 4 else 3):
+		_stat_dropped += 1
+		return
+	var base: Vector2 = at + Vector2(0.0, -26.0)
+	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, base)
+	if number != null:
+		number.text = str(int(raw))
+		number.color = color
+		number.actor_id = target_id
+		number.seed_value = seed_value
+		number.variant = mini(stacked, 3)
+		number.to = _free_number_lane(number, base)
+
+
+## Picks the first lane offset whose number box does not overlap a number still on screen, so
+## simultaneous hits (4x bursts, cleave) fan out instead of printing on top of each other.
+func _free_number_lane(fresh: FxEffect, base: Vector2) -> Vector2:
+	var best: Vector2 = _NUMBER_LANES[0]
+	var best_hits: int = 1 << 20
+	for lane: Vector2 in _NUMBER_LANES:
+		var hits: int = 0
+		var spot: Vector2 = base + lane
+		for e: FxEffect in _pool:
+			if not e.active or e.kind != FxEffect.Kind.NUMBER or e == fresh:
+				continue
+			var other: Vector2 = FxPainter.number_position(e)
+			if absf(other.x - spot.x) < 52.0 and absf(other.y - spot.y) < 24.0:
+				hits += 1
+		if hits < best_hits:
+			best_hits = hits
+			best = lane
+		if hits == 0:
+			break
+	return best
+
+
+func _spawn_death(row: Dictionary) -> void:
+	var actor_id: int = int(row["actor_id"])
+	var ground: Vector2 = _anchor_of(row, "actor")
+	if not ground.is_finite():
+		_stat_omitted += 1
+		return
+	_note_anchor(actor_id, ground)
+	var is_player: bool = _player_id >= 0 and actor_id == _player_id
+	var is_boss: bool = _boss_id >= 0 and actor_id == _boss_id
+	var burst: FxEffect = _spawn(FxEffect.Kind.DEATH_BURST, ground + _lift(actor_id, int(row["generation"])) * 0.8)
+	if burst != null:
+		burst.seed_value = (int(row["generation"]) * 7919 + int(row["event_id"]) * 104729 + actor_id) & 0x7fffffff
+		burst.color = VoidTokens.ENEMY_RIM
+		burst.accent = VoidTokens.ENEMY_EYE
+		if is_player:
+			var accent: Color = VoidTokens.MAGE_ACCENT if _player_class == &"mage" else VoidTokens.WARRIOR_ACCENT
+			burst.variant = 1
+			burst.color = accent
+			burst.accent = VoidTokens.INK
+			burst.size = 1.2
+		elif is_boss:
+			burst.size = 1.8
+	if is_player or is_boss:
+		_request_shake(7.0 if is_boss else 5.0, 0.32)
+
+
+func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
+	var spawned: int = 0
+	var exp_amount: int = int(event.get("exp", 0))
+	if exp_amount > 0:
+		var exp_text: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 10.0))
+		if exp_text != null:
+			exp_text.text = "+%d EXP" % exp_amount
+			exp_text.color = VoidTokens.EXP_BLUE
+			spawned += 1
+	var status: String = String(event.get("loot_status", ""))
+	var item: String = humanize(String(event.get("loot_template_id", "")))
+	if status == "admitted" or status == "rejected":
+		var loot: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 38.0))
+		if loot != null:
+			if status == "admitted":
+				loot.text = item
+				loot.color = VoidTokens.GOLD_BRIGHT
+				loot.accent = VoidTokens.GOLD
+				loot.variant = 1
+			else:
+				loot.text = "Pack full: %s lost" % item
+				loot.color = VoidTokens.DANGER
+			spawned += 1
+	return spawned
+
+
+func _spawn_level_up(event: Dictionary, ground: Vector2) -> int:
+	var ring: FxEffect = _spawn(FxEffect.Kind.LEVEL_RING, ground)
+	if ring == null:
+		return 0
+	var level: int = int(event.get("level", 0))
+	ring.text = "LEVEL %d" % level if level > 0 else "LEVEL UP"
+	ring.size = _player_top() / DEFAULT_PLAYER_HEIGHT
+	ring.seed_value = level
+	return 1
+
+
+func _spawn_enrage(event: Dictionary, ground: Vector2) -> int:
+	var wave: FxEffect = _spawn(FxEffect.Kind.ENRAGE_WAVE, ground)
+	if wave == null:
+		return 0
+	wave.text = "ENRAGED"
+	wave.seed_value = int(event.get("event_id", 0)) & 0x7fffffff
+	_request_shake(5.0, 0.35)
+	return 1
+
+
+func _request_shake(amplitude: float, duration: float) -> void:
+	if _reduced:
+		return
+	_shake_amp = amplitude
+	_shake_left = duration
+	_shake_total = duration
+	shake_requested.emit(amplitude, duration)
+
+
+## Humanizes a template id for cue text ("iron_sword" -> "Iron Sword"); blank becomes "Item".
+static func humanize(template_id: String) -> String:
+	var words: String = template_id.replace("_", " ").strip_edges().capitalize()
+	return "Item" if words.is_empty() else words
+
+
+# --- pool ------------------------------------------------------------------------------------
+
+func _time_scale() -> float:
+	return 1.0 if _speed <= 1 else (1.25 if _speed == 2 else 1.75)
+
+
+func _kind_cap(kind: FxEffect.Kind) -> int:
+	var cap: int = int(_KIND_CAPS[kind])
+	return cap if _speed < 4 else maxi(1, ceili(float(cap) * 0.5))
+
+
+## Returns a reset, active record or null when the new effect is not worth displacing anything.
+func _spawn(kind: FxEffect.Kind, at: Vector2) -> FxEffect:
+	var tier: int = int(_TIER[kind])
+	var live_kind: int = 0
+	var total: int = 0
+	var oldest_same: FxEffect
+	var victim: FxEffect
+	var free_slot: FxEffect
+	for e: FxEffect in _pool:
+		if not e.active:
+			if free_slot == null:
+				free_slot = e
+			continue
+		total += 1
+		if e.kind == kind:
+			live_kind += 1
+			if oldest_same == null or e.serial < oldest_same.serial:
+				oldest_same = e
+		if e.tier <= tier and (victim == null or e.tier < victim.tier or (e.tier == victim.tier and e.serial < victim.serial)):
+			victim = e
+	var slot: FxEffect = free_slot
+	if live_kind >= _kind_cap(kind):
+		slot = oldest_same
+		_stat_evicted += 1
+	elif total >= effective_capacity() or free_slot == null:
+		if victim == null:
+			_stat_dropped += 1
+			return null
+		slot = victim
+		_stat_evicted += 1
+	slot.reset()
+	slot.active = true
+	slot.kind = kind
+	slot.tier = tier
+	slot.serial = _serial
+	_serial += 1
+	slot.pos = at
+	var ttl: float = float(_TTL[kind])
+	if _reduced and kind != FxEffect.Kind.NUMBER and kind != FxEffect.Kind.TEXT:
+		ttl *= 0.7
+	slot.ttl = ttl
+	slot.color = VoidTokens.INK
+	slot.accent = VoidTokens.INK
+	_request_redraw()
+	return slot
+
+
+# --- drawing ---------------------------------------------------------------------------------
+
+func _request_redraw() -> void:
+	_glow.queue_redraw()
+	_shapes.queue_redraw()
+
+
+func _paint_pass(canvas: Node2D, glow: bool) -> void:
+	var live: Array[FxEffect] = []
+	for e: FxEffect in _pool:
+		if e.active:
+			live.append(e)
+	live.sort_custom(func(a: FxEffect, b: FxEffect) -> bool: return a.tier < b.tier or (a.tier == b.tier and a.serial < b.serial))
+	var font: Font = ThemeDB.fallback_font
+	for e: FxEffect in live:
+		FxPainter.paint(canvas, e, glow, _reduced, font)

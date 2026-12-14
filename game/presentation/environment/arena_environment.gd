@@ -1,0 +1,244 @@
+class_name ArenaEnvironment
+extends Node2D
+## Layered, atmospheric environment for The Hollow Reach (V05). Presentation only: it never moves
+## actors, changes spawn points or arena geometry, and has no collision.
+##
+## Layers (back to front):
+##   Ground (flagstones, cracks, masonry decals, gold ring motif)  -> behind actors
+##   Props  (pillars, lanterns, crystals, foliage, foot-Y sorted)  -> behind actors
+##   Glow   (additive lantern / crystal light, flicker)            -> behind actors
+##   Front  (z_index FRONT_Z: soft dark foreground blades, vignette, boss-enraged edge tint). It
+##          only covers area outside the playfield (see EnvironmentLayout), so feet and health
+##          bars are never hidden.
+##
+## The host must place this node behind its actors (ArenaView does via show_behind_parent).
+##
+## Quality: FULL draws bevelled stones, fine cracks, all glows with flicker and detailed props.
+## LOW (the cheap variant) uses larger stones without bevels, fewer decals, lantern glows only,
+## no flicker and fewer blades. Both use only gl_compatibility features (polygons, polylines,
+## additive CanvasItemMaterial, GradientTexture2D).
+
+enum Quality { FULL, LOW }
+
+const DEFAULT_SEED: int = 20261213
+const FRONT_Z: int = 10
+const _RAGE_ALPHA: float = 0.10
+const _RAGE_EASE_PER_SECOND: float = 1.5
+
+var _bounds: Rect2 = Rect2()
+var _seed: int = DEFAULT_SEED
+var _quality: Quality = Quality.FULL
+var _layout: EnvironmentLayout = EnvironmentLayout.new()
+var _paused: bool = false
+var _speed: int = 1
+var _time: float = 0.0
+var _boss_enraged: bool = false
+var _enrage_toggles: int = 0
+var _enrage_amount: float = 0.0
+var _ground: EnvironmentCanvas
+var _props: EnvironmentCanvas
+var _glow_root: Node2D
+var _front: Node2D
+var _front_canvas: EnvironmentCanvas
+var _vignette: Sprite2D
+var _rage_edge: Sprite2D
+var _glow_sprites: Array[Sprite2D] = []
+var _additive: CanvasItemMaterial = CanvasItemMaterial.new()
+
+
+func _init() -> void:
+	_additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_ground = _canvas("Ground", func(ci: CanvasItem) -> void: EnvironmentPainter.draw_ground(ci, _layout))
+	_props = _canvas("Props", func(ci: CanvasItem) -> void: EnvironmentPainter.draw_props(ci, _layout.props, _layout.low))
+	_glow_root = Node2D.new()
+	_glow_root.name = "Glow"
+	add_child(_glow_root)
+	_front = Node2D.new()
+	_front.name = "Front"
+	_front.z_index = FRONT_Z
+	add_child(_front)
+	_front_canvas = EnvironmentCanvas.new()
+	_front_canvas.name = "Blades"
+	_front_canvas.painter = func(ci: CanvasItem) -> void: EnvironmentPainter.draw_props(ci, _layout.front_props, _layout.low)
+	_front.add_child(_front_canvas)
+	_vignette = Sprite2D.new()
+	_vignette.name = "Vignette"
+	_vignette.texture = EnvironmentTextures.vignette()
+	_front.add_child(_vignette)
+	_rage_edge = Sprite2D.new()
+	_rage_edge.name = "RageEdge"
+	_rage_edge.texture = EnvironmentTextures.edge_glow()
+	_rage_edge.material = _additive
+	_rage_edge.modulate = Color(VoidTokens.ENEMY_ENRAGED, 0.0)
+	_front.add_child(_rage_edge)
+	_update_processing()
+
+
+func _canvas(node_name: String, painter: Callable) -> EnvironmentCanvas:
+	var c := EnvironmentCanvas.new()
+	c.name = node_name
+	c.painter = painter
+	add_child(c)
+	return c
+
+
+## The playfield (ArenaView passes Rect2(-half_extents, half_extents * 2)). Dressing extends well
+## beyond it. Identical bounds are a no-op; changed bounds rebuild everything deterministically.
+func set_bounds(rect: Rect2) -> void:
+	if rect == _bounds:
+		return
+	_bounds = rect
+	_rebuild()
+
+
+func set_seed(value: int) -> void:
+	if value == _seed:
+		return
+	_seed = value
+	_rebuild()
+
+
+## Cheap quality switch (see class comment). Rebuilds the layout for the new quality.
+func set_quality(value: Quality) -> void:
+	if value == _quality:
+		return
+	_quality = value
+	_rebuild()
+	_update_processing()
+
+
+func quality() -> Quality:
+	return _quality
+
+
+## Presentation-only boss mood: a subtle red shift of lantern light and the scene edge. Calling it
+## with the current value is a no-op, so the shift starts once per change.
+func set_boss_enraged(enraged: bool) -> void:
+	if enraged == _boss_enraged:
+		return
+	_boss_enraged = enraged
+	_enrage_toggles += 1
+	_update_processing()
+
+
+func boss_enraged() -> bool:
+	return _boss_enraged
+
+
+## Number of times the enraged state actually changed.
+func enrage_toggle_count() -> int:
+	return _enrage_toggles
+
+
+## 0..1 eased ambient shift (moves only while the presentation clock runs).
+func enrage_amount() -> float:
+	return _enrage_amount
+
+
+## Flicker and ambient motion freeze while paused; speed (1, 2, ...) scales the motion.
+func set_presentation_clock(paused: bool, speed: int) -> void:
+	_paused = paused
+	_speed = maxi(speed, 1)
+
+
+func layout_signature() -> String:
+	return _layout.signature()
+
+
+func layout() -> EnvironmentLayout:
+	return _layout
+
+
+func bounds() -> Rect2:
+	return _bounds
+
+
+## Draw commands plus light sprites; the number the quality switch lowers.
+func draw_object_count() -> int:
+	return _layout.draw_op_estimate() + _glow_sprites.size() + 2
+
+
+func back_layer_nodes() -> Array[Node]:
+	return [_ground, _props, _glow_root]
+
+
+func front_layer() -> Node2D:
+	return _front
+
+
+func glow_sprites() -> Array[Sprite2D]:
+	return _glow_sprites
+
+
+func _process(delta: float) -> void:
+	advance_presentation(delta)
+
+
+## Advances flicker and the enraged ease. _process calls this; tests may call it directly.
+func advance_presentation(delta: float) -> void:
+	if _paused:
+		return
+	var step := delta * float(_speed)
+	_time += step
+	var target: float = 1.0 if _boss_enraged else 0.0
+	var eased := false
+	if not is_equal_approx(_enrage_amount, target):
+		_enrage_amount = move_toward(_enrage_amount, target, _RAGE_EASE_PER_SECOND * step)
+		eased = true
+	if _quality == Quality.FULL or eased:
+		_apply_ambient()
+	_update_processing()
+
+
+static func flicker(time: float, phase: float, amount: float) -> float:
+	return 1.0 + amount * (0.55 * sin(time * 7.1 + phase * TAU) + 0.3 * sin(time * 13.7 + phase * 3.1) + 0.15 * sin(time * 3.3 + phase))
+
+
+func _update_processing() -> void:
+	set_process(_quality == Quality.FULL or not is_equal_approx(_enrage_amount, 1.0 if _boss_enraged else 0.0))
+
+
+func _rebuild() -> void:
+	_layout = EnvironmentLayout.build(_bounds, _seed, _quality == Quality.LOW)
+	for s: Sprite2D in _glow_sprites:
+		_glow_root.remove_child(s)
+		s.free()
+	_glow_sprites.clear()
+	for g: EnvironmentLayout.Glow in _layout.glows:
+		var s := Sprite2D.new()
+		s.texture = EnvironmentTextures.glow()
+		s.material = _additive
+		s.position = g.pos
+		s.scale = g.radii * 2.0 / float(EnvironmentTextures.SIZE)
+		_glow_root.add_child(s)
+		_glow_sprites.append(s)
+	if _layout.is_empty():
+		_vignette.visible = false
+		_rage_edge.visible = false
+	else:
+		var ctr := _layout.ground.get_center()
+		var sc := _layout.ground.size / float(EnvironmentTextures.SIZE)
+		for s: Sprite2D in [_vignette, _rage_edge]:
+			s.visible = true
+			s.position = ctr
+			s.scale = sc
+	_apply_ambient()
+	_ground.queue_redraw()
+	_props.queue_redraw()
+	_front_canvas.queue_redraw()
+
+
+func _apply_ambient() -> void:
+	for i: int in range(_glow_sprites.size()):
+		var g := _layout.glows[i]
+		var amount := g.flicker if _quality == Quality.FULL else 0.0
+		var k := 1.0
+		if amount > 0.0:
+			if g.kind == EnvironmentLayout.GlowKind.CRYSTAL_POOL or g.kind == EnvironmentLayout.GlowKind.CRYSTAL_BLOOM:
+				k = 1.0 + amount * sin(_time * 1.6 + g.phase * TAU)
+			else:
+				k = flicker(_time, g.phase, amount)
+		var c := g.color
+		var tinted := c.lerp(VoidTokens.ENEMY_ENRAGED, _enrage_amount * 0.35)
+		_glow_sprites[i].modulate = Color(tinted.r, tinted.g, tinted.b, c.a * k)
+	_rage_edge.modulate = Color(VoidTokens.ENEMY_ENRAGED, _RAGE_ALPHA * _enrage_amount)
