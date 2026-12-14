@@ -2,8 +2,10 @@ extends "res://game/presentation/characters/production_lab/equipment_v08/equipme
 ## The reviewed body/rig remains the only body renderer. This extension
 ## projects the committed MVP item look onto separate existing fit geometry.
 ## It does not change the lock, bone lengths, gear stats or item definitions.
-# Live scene contrast only. The locked lab fills, proportions and sockets are unchanged.
-const LIVE_RIM := Color("50495c")
+# Live scene contrast only. Slightly lighter muted violet for the dark floor
+# and the smaller Warden fit. Keep the same silhouette width, draw count,
+# locked body fills, proportions and sockets.
+const LIVE_RIM := Color("6b6078")
 const LIVE_RIM_WIDTH: float = 3.0
 var _original_colors: Dictionary = {}
 var _trinkets: Dictionary = {}

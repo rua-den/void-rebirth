@@ -44,6 +44,7 @@ func test_live_preview_instances_the_real_rig_idling_with_gear() -> void:
 	assert_eq(preview.rig.gear_entry(&"weapon").template_id, &"iron_falchion", "gear applied from the read model")
 	assert_true(preview.viewport.transparent_bg)
 	assert_eq(preview.viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+	assert_true(preview.rig.is_processing(), "animated menu rig must still process")
 	assert_eq(preview.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_gt(preview.rig.display_scale, 0.5, "rig is scaled to fill the frame")
 
@@ -67,6 +68,8 @@ func test_looping_preview_plays_actions_periodically() -> void:
 	var preview: ClassPreview = ClassPreview.create(&"mage", {}, 140.0, true)
 	add_child_autofree(preview)
 	await wait_seconds(ClassPreview.FIRST_ACTION_DELAY + 0.3)
+	assert_true(preview.is_processing(), "looping menu preview still drives actions")
+	assert_true(preview.rig.is_processing(), "looping menu rig still animates")
 	assert_eq(preview.rig.current_pose, PlayerRig.Pose.CAST)
 
 
@@ -171,6 +174,8 @@ func test_hud_still_uses_locked_neutral_pose_without_continuous_rendering() -> v
 		await wait_process_frames(2)
 		assert_true(preview.still)
 		assert_true(preview.rig is LiveRig)
+		assert_false(preview.is_processing(), "mounted HUD wrapper must not run a no-op process callback")
+		assert_false(preview.rig.is_processing(), "mounted HUD rig must not run a paused no-op callback")
 		assert_eq(preview.rig.current_pose, PlayerRig.Pose.IDLE)
 		assert_true(preview.viewport.render_target_update_mode in [SubViewport.UPDATE_ONCE, SubViewport.UPDATE_DISABLED])
 		var rig := preview.rig as LiveRig

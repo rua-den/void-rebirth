@@ -3,6 +3,7 @@ extends GutTest
 ## stale-event rejection, retry/generation boundaries and presentation-clock pause.
 
 const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
+const LiveBody = preload("res://game/presentation/characters/live/live_equipment_rig.gd")
 const Source = preload("res://game/presentation/characters/production_lab/equipment_v08/locked_motion.gd")
 const Support = preload("res://tests/unit/V01/rig_support.gd")
 
@@ -193,6 +194,9 @@ func test_normal_arena_instantiates_one_locked_body_for_both_classes() -> void:
 		assert_eq(body.get_mount_ids().size(),17)
 		assert_eq(body.get_body_palette()["primary"],Color("17171c"))
 		assert_eq(body.get_body_palette()["far_limb"],Color("29292f"))
+		assert_eq(LiveBody.LIVE_RIM, Color("6b6078"), "live-only contrast tint")
+		assert_eq(LiveBody.LIVE_RIM_WIDTH, 3.0, "no silhouette expansion")
+		assert_true(rig.is_processing(), "actual arena rig remains animated")
 		assert_eq(body.equipped_armor_tier(),0,"no baked armor")
 		assert_eq(body.get_loadout(),"sword" if i==0 else "staff")
 		assert_eq(rig.rendered_motion_id(),"combat_idle" if i==0 else "mage_idle")

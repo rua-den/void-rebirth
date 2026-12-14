@@ -46,6 +46,16 @@ static func create(p_class_id: StringName, equipment: Dictionary, extent: float,
 	return preview
 
 
+func _ready() -> void:
+	if still:
+		# The engine auto-enables scripts that implement _process on tree entry.
+		# At parent ready, the mounted rig is already ready: disable both
+		# no-op callbacks after registration, not only during construction.
+		if is_instance_valid(rig):
+			rig.set_process(false)
+		set_process(false)
+
+
 ## One attack (Warrior) or cast (Mage) swing; ignored by the fallback portrait.
 func play_action() -> void:
 	if not still and rig != null and is_instance_valid(rig):
@@ -70,9 +80,9 @@ func _build_live(equipment: Dictionary) -> void:
 	viewport.add_child(rig)
 	_fit_rig(float(side))
 	if still:
-		# HUD portrait is a neutral frame, not a second continuously animated character.
+		# Freeze immediately, before mounting; _ready disables engine processing
+		# after scene-tree entry. Keep UPDATE_ONCE for the neutral image.
 		rig.set_presentation_clock(true, 1)
-		rig.set_process(false)
 	var view := TextureRect.new()
 	view.name = "PreviewImage"
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
