@@ -3,6 +3,8 @@ extends StickmanRig
 ## bounded pending action, snapshot identity, pause and presentation clock.
 ## It builds ONE locked renderer instead of instancing a hidden legacy rig.
 const Body = preload("res://game/presentation/characters/live/live_equipment_rig.gd")
+const ATLAS_FLAG := "--warrior-body-atlas"
+const ATLAS_BODY_PATH := "res://game/presentation/characters/live/live_atlas_body.gd"
 const MotionSampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
 const LOGICAL_TO_RIG := 0.2
 const ANCHOR_MOUNTS := {
@@ -47,10 +49,21 @@ func _build_rig() -> void:
     if not _motion_ready:
         push_error("Locked player motion load failed: "+_motion.library.error)
         return
-    _body = Body.new()
+    _body = _build_body_renderer()
     _body.name = "LockedCharacterBody"
     _body.scale = Vector2.ONE*LOGICAL_TO_RIG
     add_child(_body)
+
+# Keep the stock renderer and asset load path for the default or Mage.
+func _build_body_renderer() -> Body:
+    if class_id==&"warrior" and OS.get_cmdline_user_args().has(ATLAS_FLAG) and ResourceLoader.exists(ATLAS_BODY_PATH):
+        var atlas_script := load(ATLAS_BODY_PATH) as Script
+        if atlas_script!=null and atlas_script.can_instantiate():
+            var atlas_renderer := atlas_script.new() as Body
+            if atlas_renderer!=null:
+                return atlas_renderer
+    return Body.new()
+
 
 func _class_gear() -> String:
     return "staff" if class_id==&"mage" else "sword"

@@ -1,0 +1,261 @@
+{
+  "size": [
+    512,
+    512
+  ],
+  "cell": [
+    128,
+    128
+  ],
+  "orientation": "distal +Y",
+  "parts": [
+    {
+      "id": "head",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "distal": [
+        64.0,
+        64.0
+      ],
+      "length": 0,
+      "width": 80
+    },
+    {
+      "id": "torso",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        21.0
+      ],
+      "distal": [
+        64.0,
+        107.0
+      ],
+      "length": 86,
+      "width": 22.575
+    },
+    {
+      "id": "neck",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        43.5
+      ],
+      "distal": [
+        64.0,
+        84.5
+      ],
+      "length": 41,
+      "width": 16.125
+    },
+    {
+      "id": "upper_arm_r",
+      "rect": [
+        384,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        36.0
+      ],
+      "distal": [
+        64.0,
+        92.0
+      ],
+      "length": 56,
+      "width": 16.125
+    },
+    {
+      "id": "forearm_r",
+      "rect": [
+        0,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        39.0
+      ],
+      "distal": [
+        64.0,
+        89.0
+      ],
+      "length": 50,
+      "width": 15.05
+    },
+    {
+      "id": "hand_r",
+      "rect": [
+        128,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "distal": [
+        64.0,
+        64.0
+      ],
+      "length": 0,
+      "width": 18
+    },
+    {
+      "id": "upper_arm_l",
+      "rect": [
+        256,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        36.0
+      ],
+      "distal": [
+        64.0,
+        92.0
+      ],
+      "length": 56,
+      "width": 16.125
+    },
+    {
+      "id": "forearm_l",
+      "rect": [
+        384,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        39.0
+      ],
+      "distal": [
+        64.0,
+        89.0
+      ],
+      "length": 50,
+      "width": 15.05
+    },
+    {
+      "id": "hand_l",
+      "rect": [
+        0,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        64.0
+      ],
+      "distal": [
+        64.0,
+        64.0
+      ],
+      "length": 0,
+      "width": 18
+    },
+    {
+      "id": "thigh_r",
+      "rect": [
+        128,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "length": 76,
+      "width": 19.35
+    },
+    {
+      "id": "shin_r",
+      "rect": [
+        256,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "length": 76,
+      "width": 17.2
+    },
+    {
+      "id": "thigh_l",
+      "rect": [
+        384,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "length": 76,
+      "width": 19.35
+    },
+    {
+      "id": "shin_l",
+      "rect": [
+        0,
+        384,
+        128,
+        128
+      ],
+      "pivot": [
+        64.0,
+        26.0
+      ],
+      "distal": [
+        64.0,
+        102.0
+      ],
+      "length": 76,
+      "width": 17.2
+    }
+  ],
+  "note": "Separate parts have individual outlines; use fill overlay or silhouette rim if internal seams are unwanted."
+}
