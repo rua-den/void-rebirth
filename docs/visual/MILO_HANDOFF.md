@@ -2,6 +2,10 @@
 
 **ACTIVE ASSIGNMENT | 2026-12-14:** Independently review the Windows functional and software-rendered Farm evidence. Recommend the next release gate. This is a review handoff, not permission to change production, merge, tag, or approve release. Older assignments below are retained only as historical protocols.
 
+## Opt-in Grunt atlas pilot — results are in
+
+Owner authorized only one Grunt prototype. Code `8c4d3c3f1732cfb6e2883575ffe39ec866ed17dd` and [review, raw data, Godot video](reviews/grunt-atlas-pilot/REVIEW.md) are on this branch. Baseline remains the default; launch with `-- --grunt-part-atlas` to enable only Grunt, using the original rig and original hit-flash fallback. Frozen ten-Grunt test: 1,861 → 41 draw calls on both software renderers. A single matched mixed 1080p Windows VM Warrior Farm 4× window: 9.92 → 11.94 FPS and 186.78 → 213.40 steps/s; still below nominal 240. Both targeted modes passed 84/84 and the 150-frame pose/anchor traces matched. This is a lab PASS, not a release or physical iGPU performance PASS. No other enemy conversions or default-on changes approved. On actual iGPU next, repeat the same A/B and check visual parity at normal zoom, then decide whether to extend the experiment.
+
 ## Art pipeline proposal for owner review
 
 [Scalable 2D art pipeline](SCALABLE_2D_ART_PIPELINE.md) combines the measured VOID tests with Godot 4.7 rendering guidance. Keep the current rig for authoring, test atlas-backed articulated parts on one existing Grunt first, and consider baked full-body frames for that one asset only if the measured bottleneck remains. The plan lists art and combat invariants, same-host A/B and cold-load/peak-wave gates, and separate iGPU/dGPU/software-only evidence. This is a proposal; do not start production conversion or invent a minimum spec.
