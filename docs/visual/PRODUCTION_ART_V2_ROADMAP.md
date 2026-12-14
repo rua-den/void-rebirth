@@ -58,3 +58,7 @@ Owner's Windows playtest overrides the previous candidate's release readiness: s
 ## V0.9.6 — owner native performance remains blocking
 
 Owner Windows [V0.9.5 log](reviews/integration-v095/windows/godot.log) establishes a severe Full HD throughput problem (approximately 14.62 FPS at 4x, last sample resized; no device PASS). [V0.9.6 candidate](reviews/integration-v096/CANDIDATE.md) caches existing static environment painter output without changing its art, removes closed inventory allocation, instruments step pipeline/render monitor costs, and adds F5 logging to [docs/playtests/latest.log](../playtests/README.md). Author has not run Godot. Native cache A/B, source parity, actual combat animation, owner performance retest and release-package qualification remain mandatory. V1 blocked; no merge/tag. Environment redesign stays V2.
+
+## V0.9.6 — owner experience improved; freeze scope for final review
+
+[Owner playtest](reviews/integration-v096/OWNER_PLAYTEST.md) records Mage 4x 58.22 weighted FPS over 144.22s at a reported 1860x1046 window, ~239.92 steps/s and no logged renderer errors. Owner reports both classes feel acceptable; the latest log only establishes Mage combat. Native 1080p sustained/late-wave, Warrior, release-package and independent technical acceptance remain separate. The owner explicitly defers UI/UX polish. Freeze source/art scope and seek one final Milo verdict, not another cosmetic iteration. Keep performance and correctness blockers reviewable, document residuals and owner decision, no main merge or tag before approval.
