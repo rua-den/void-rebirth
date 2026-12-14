@@ -25,6 +25,50 @@ const FRONT_Z: int = 10
 const _RAGE_ALPHA: float = 0.10
 const _RAGE_EASE_PER_SECOND: float = 1.5
 
+# The original procedural art is static until bounds/seed/quality changes.
+# Preserve it as two native logical-resolution render targets rather than
+# replaying its thousands of canvas commands every displayed frame.
+const CACHE_MAX_SIDE: int = 4096
+const CACHE_MAX_PIXELS: int = 12000000
+
+
+class StaticPaintCache extends Node2D:
+	var target: SubViewport
+	var canvas: EnvironmentCanvas
+	var image: Sprite2D
+
+	func _init() -> void:
+		target = SubViewport.new()
+		target.name = "StaticTarget"
+		target.size = Vector2i(2, 2)
+		target.world_2d = World2D.new()
+		target.disable_3d = true
+		target.transparent_bg = true
+		target.gui_disable_input = true
+		target.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(target)
+		canvas = EnvironmentCanvas.new()
+		target.add_child(canvas)
+		image = Sprite2D.new()
+		image.name = "CachedArt"
+		image.centered = false
+		image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		# The transparent viewport accumulates premultiplied color.
+		var blend := CanvasItemMaterial.new()
+		blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+		image.material = blend
+		image.texture = target.get_texture()
+		add_child(image)
+
+	func rebuild(rect: Rect2, painter: Callable) -> void:
+		# Rects are pixel-aligned and the target uses exactly 1 px/world unit.
+		target.size = Vector2i(rect.size)
+		canvas.position = -rect.position
+		canvas.painter = painter
+		canvas.queue_redraw()
+		image.position = rect.position
+		target.render_target_update_mode = SubViewport.UPDATE_ONCE
+
 var _bounds: Rect2 = Rect2()
 var _seed: int = DEFAULT_SEED
 var _quality: Quality = Quality.FULL
@@ -44,6 +88,10 @@ var _vignette: Sprite2D
 var _rage_edge: Sprite2D
 var _glow_sprites: Array[Sprite2D] = []
 var _additive: CanvasItemMaterial = CanvasItemMaterial.new()
+var _static_cache_requested: bool = false
+var _back_cache: StaticPaintCache
+var _front_cache: StaticPaintCache
+var _cache_revision: int = 0
 
 
 func _init() -> void:
@@ -80,6 +128,98 @@ func _canvas(node_name: String, painter: Callable) -> EnvironmentCanvas:
 	c.painter = painter
 	add_child(c)
 	return c
+
+
+func _ready() -> void:
+	_sync_static_cache()
+
+
+## Only the normal live host opts in. Labs and headless keep direct drawing.
+func set_static_cache_enabled(enabled: bool) -> void:
+	if enabled == _static_cache_requested:
+		return
+	_static_cache_requested = enabled
+	_sync_static_cache()
+
+
+func static_cache_active() -> bool:
+	return is_instance_valid(_back_cache) and is_instance_valid(_front_cache)
+
+
+func static_cache_revision() -> int:
+	return _cache_revision
+
+
+static func _pixel_rect(rect: Rect2) -> Rect2:
+	var origin: Vector2 = rect.position.floor()
+	return Rect2(origin, rect.end.ceil() - origin)
+
+
+## Include art outside the ground rectangle: overhanging stones, crack walks,
+## shadow/foliage extents, and foreground blades. Never scale down to fit.
+static func static_cache_rects(layout_data: EnvironmentLayout) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	if layout_data == null or layout_data.is_empty():
+		return result
+	var back: Rect2 = layout_data.ground.grow(416.0)
+	for p: EnvironmentLayout.Prop in layout_data.props:
+		back = back.merge(p.rect.grow(64.0))
+	var front: Rect2 = layout_data.ground
+	for p: EnvironmentLayout.Prop in layout_data.front_props:
+		var reach: float = p.size + p.height + 64.0
+		front = front.merge(Rect2(p.foot - Vector2.ONE * reach, Vector2.ONE * reach * 2.0))
+	back = _pixel_rect(back)
+	front = _pixel_rect(front)
+	if maxf(back.size.x, back.size.y) > CACHE_MAX_SIDE or maxf(front.size.x, front.size.y) > CACHE_MAX_SIDE:
+		return result
+	if back.get_area() + front.get_area() > CACHE_MAX_PIXELS:
+		return result
+	result.assign([back, front])
+	return result
+
+
+func _drop_static_cache() -> void:
+	if is_instance_valid(_back_cache):
+		remove_child(_back_cache)
+		_back_cache.free()
+		_back_cache = null
+	if is_instance_valid(_front_cache):
+		_front.remove_child(_front_cache)
+		_front_cache.free()
+		_front_cache = null
+	_ground.show()
+	_props.show()
+	_front_canvas.show()
+
+
+func _sync_static_cache() -> void:
+	if not _static_cache_requested or not is_inside_tree() or DisplayServer.get_name() == "headless":
+		_drop_static_cache()
+		return
+	var rects: Array[Rect2] = static_cache_rects(_layout)
+	if rects.size() != 2:
+		# Oversized/empty layouts keep the original vector rendering.
+		_drop_static_cache()
+		return
+	if not static_cache_active():
+		_back_cache = StaticPaintCache.new()
+		_back_cache.name = "StaticBackCache"
+		add_child(_back_cache)
+		move_child(_back_cache, _glow_root.get_index())
+		_front_cache = StaticPaintCache.new()
+		_front_cache.name = "StaticFrontCache"
+		_front.add_child(_front_cache)
+		_front.move_child(_front_cache, _vignette.get_index())
+	_back_cache.rebuild(rects[0], func(ci: CanvasItem) -> void:
+		EnvironmentPainter.draw_ground(ci, _layout)
+		ci.draw_set_transform(Vector2.ZERO)
+		EnvironmentPainter.draw_props(ci, _layout.props, _layout.low))
+	_front_cache.rebuild(rects[1], func(ci: CanvasItem) -> void:
+		EnvironmentPainter.draw_props(ci, _layout.front_props, _layout.low))
+	_ground.hide()
+	_props.hide()
+	_front_canvas.hide()
+	_cache_revision += 1
 
 
 ## The playfield (ArenaView passes Rect2(-half_extents, half_extents * 2)). Dressing extends well
@@ -226,6 +366,7 @@ func _rebuild() -> void:
 	_ground.queue_redraw()
 	_props.queue_redraw()
 	_front_canvas.queue_redraw()
+	_sync_static_cache()
 
 
 func _apply_ambient() -> void:

@@ -55,6 +55,7 @@ func test_arena_edges_and_centre_are_never_covered_by_hud_plates() -> void:
 
 func test_open_pack_keeps_the_arena_centre_clear() -> void:
 	var main: Control = await _running_main()
+	assert_null(main.find_child("PackAndEquipment", true, false), "closed pack is not instantiated")
 	main.call("_toggle_inventory")
 	await wait_process_frames(2)
 	var panel := main.find_child("PackAndEquipment", true, false) as Control
@@ -64,6 +65,8 @@ func test_open_pack_keeps_the_arena_centre_clear() -> void:
 	assert_false(panel.get_global_rect().has_point(centre), "the pack opens at the edge, not over the fight")
 	main.call("_toggle_inventory")
 	assert_false(panel.visible)
+	await wait_process_frames(2)
+	assert_null(main.find_child("PackAndEquipment", true, false), "closed pack is freed")
 
 
 func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:

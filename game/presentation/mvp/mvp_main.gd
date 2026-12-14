@@ -59,6 +59,12 @@ var _perf_samples := PackedFloat32Array()
 var _perf_last_us: int = 0
 var _perf_start_us: int = 0
 var _perf_scope: String = ""
+var _perf_steps: int = 0
+var _perf_step_us_total: int = 0
+var _perf_step_us_max: int = 0
+var _perf_draw_calls_total: int = 0
+var _perf_draw_calls_peak: int = 0
+var _perf_ui_rebuilds: int = 0
 
 
 func _ready() -> void:
@@ -126,15 +132,34 @@ func _sample_performance() -> void:
 		return
 	if _perf_last_us > 0 and _perf_samples.size() < _PERF_MAX_SAMPLES:
 		_perf_samples.append(float(now - _perf_last_us) / 1000.0)
+		# The clock is a child processed after this root: these are the
+		# previous frame's measured step pipeline and render-monitor values.
+		var clock: SimulationClockAdapter = _game.clock()
+		_perf_steps += clock.last_frame_steps()
+		_perf_step_us_total += clock.last_frame_work_us()
+		_perf_step_us_max = maxi(_perf_step_us_max, clock.last_frame_work_us())
+		var draw_calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		_perf_draw_calls_total += draw_calls
+		_perf_draw_calls_peak = maxi(_perf_draw_calls_peak, draw_calls)
 	_perf_last_us = now
 	if now - _perf_start_us >= _PERF_WINDOW_US or _perf_samples.size() >= _PERF_MAX_SAMPLES:
 		_flush_performance()
 		_perf_start_us = now
 
 
+func _reset_perf_window() -> void:
+	_perf_samples.clear()
+	_perf_steps = 0
+	_perf_step_us_total = 0
+	_perf_step_us_max = 0
+	_perf_draw_calls_total = 0
+	_perf_draw_calls_peak = 0
+	_perf_ui_rebuilds = 0
+
+
 func _flush_performance() -> void:
 	if _perf_samples.size() < 2:
-		_perf_samples.clear()
+		_reset_perf_window()
 		return
 	var elapsed_ms: float = 0.0
 	var hitches: int = 0
@@ -153,7 +178,13 @@ func _flush_performance() -> void:
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), _arena_view.enemy_layer().live_count(),
 		_arena_view.enemy_layer().dying_count(), _arena_view.fx_layer().live_count(), _arena_view.live_contact_count(), _arena_view.live_contact_fallbacks()
 	])
-	_perf_samples.clear()
+	print("[PERF_WORK] scope=%s frames=%d step_pipeline_mean_ms=%.3f step_pipeline_peak_ms=%.3f steps=%d steps_per_sec=%.2f draw_calls_mean=%.1f draw_calls_peak=%d ui_rebuilds=%d cache_active=%s cache_revision=%d direct_environment_ops_est=%d static_mem_monitor_bytes=%d" % [
+		_perf_scope, n, float(_perf_step_us_total) / n / 1000.0, float(_perf_step_us_max) / 1000.0, _perf_steps,
+		1000.0 * _perf_steps / maxf(0.001, elapsed_ms), float(_perf_draw_calls_total) / n, _perf_draw_calls_peak, _perf_ui_rebuilds,
+		str(_arena_view.static_environment_cache_active()), _arena_view.static_environment_cache_revision(), _arena_view.environment_draw_op_estimate(),
+		int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+	])
+	_reset_perf_window()
 
 
 func _exit_tree() -> void:
@@ -225,6 +256,11 @@ func _build_shell() -> void:
 	# Owner target: Full HD responsiveness. Use the existing cheap cosmetic
 	# mode for live gameplay, not lower resolution or fewer combat actors.
 	_arena_view.set_reduced_effects(true)
+	var requested_cache: bool = not OS.get_cmdline_user_args().has("--no-static-cache")
+	_arena_view.set_static_environment_cache(requested_cache)
+	print("[PERF_CONFIG] static_cache_requested=%s active=%s editor=%s target=1920x1080" % [
+		str(requested_cache), str(_arena_view.static_environment_cache_active()), str(OS.has_feature("editor"))
+	])
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
@@ -306,6 +342,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 
 
 func _build_presentation(model: Dictionary) -> void:
+	_perf_ui_rebuilds += 1
 	_widgets.reset()
 	_hud_controls = {}
 	for child: Node in _header.get_children(): child.queue_free()
@@ -686,14 +723,17 @@ func _show_menu(model: Dictionary) -> void:
 func _show_combat(model: Dictionary) -> void:
 	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory)
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
-	_inventory_panel = _build_inventory_panel(model)
-	_inventory_panel.visible = _inventory_open and String(model.get("app_state", "")) != "FAILED"
+	# Do not instantiate hundreds of hidden item/detail controls at run
+	# entry. Build committed inventory only when it is actually opened.
+	if _inventory_open and String(model.get("app_state", "")) != "FAILED":
+		_inventory_panel = _build_inventory_panel(model)
 	# The pack opens at the right edge so the arena centre and spawn edges stay clear.
 	var edge_spacer := Control.new()
 	edge_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edge_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(edge_spacer)
-	_content.add_child(_inventory_panel)
+	if _inventory_panel != null:
+		_content.add_child(_inventory_panel)
 	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
 
 

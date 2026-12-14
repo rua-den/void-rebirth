@@ -316,6 +316,22 @@ func apply_published_event(event: Dictionary) -> void:
 	_fx_layer.apply_reward(event, anchor)
 
 
+func set_static_environment_cache(enabled: bool) -> void:
+	_floor_art.set_static_cache_enabled(enabled)
+
+
+func static_environment_cache_active() -> bool:
+	return _floor_art.static_cache_active()
+
+
+func static_environment_cache_revision() -> int:
+	return _floor_art.static_cache_revision()
+
+
+func environment_draw_op_estimate() -> int:
+	return _floor_art.draw_object_count()
+
+
 func set_reduced_effects(enabled: bool) -> void:
 	_fx_layer.set_reduced_effects(enabled)
 	_enemy_layer.set_reduced_cosmetics(enabled)

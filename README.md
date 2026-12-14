@@ -52,3 +52,11 @@ python tools/release/build_windows.py
 ```
 
 See the [release candidate build and device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md). The build downloads the checksum-pinned Godot Standard export templates (~1.28 GB) unless supplied with `--templates-archive`. Only the generated game ZIP is distributable; keep audit logs separate. This workflow is a candidate pending independent execution and Windows acceptance, not a published V1.0 build.
+
+## Development log (F5)
+
+The tracked editor run arguments write the latest engine log straight into
+[docs/playtests/](docs/playtests/README.md). After exiting the game, stage
+`docs/playtests/latest.log` and commit/push. No manual AppData copying is needed.
+Exported games keep their normal user-data log location. See that README for
+the direct-versus-cached render comparison.

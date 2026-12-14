@@ -17,6 +17,18 @@ var _accumulator := FixedStepAccumulator.new()
 var _manual_pause: bool = false
 var _minimized: bool = false
 var _focus_loss_active: bool = false
+# Measurements from the last process_window_frame call. Includes synchronous
+# stepped observers, not just the pure combat core. Never changes step policy.
+var _last_frame_steps: int = 0
+var _last_frame_work_us: int = 0
+
+
+func last_frame_steps() -> int:
+	return _last_frame_steps
+
+
+func last_frame_work_us() -> int:
+	return _last_frame_work_us
 
 
 func bind_host(host: SimulationHost) -> void:
@@ -97,7 +109,9 @@ func process_window_frame(delta: float, minimized: bool) -> void:
 	elif not minimized and _minimized:
 		notify_window_restored()
 		restored_this_frame = true
-	advance_frame(0.0 if restored_this_frame else delta)
+	var start_us: int = Time.get_ticks_usec()
+	_last_frame_steps = advance_frame(0.0 if restored_this_frame else delta)
+	_last_frame_work_us = Time.get_ticks_usec() - start_us
 	if frame_advanced.has_connections():
 		var interpolation := 1.0 if is_paused() else _accumulator.accumulated() / CombatConstants.DT
 		frame_advanced.emit(interpolation)

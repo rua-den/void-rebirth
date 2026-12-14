@@ -227,3 +227,19 @@ func test_combat_trace_is_identical_at_all_supported_speeds_and_pause() -> void:
 		for tick: int in mini(trace.size(), reference.size()):
 			assert_eq(trace[tick], reference[tick], "%dx tick %d" % [rate, tick + 1])
 		host.stop()
+
+
+func test_frame_work_metrics_preserve_step_and_pause_policy() -> void:
+	assert_true(_adapter.set_time_scale(4))
+	_adapter.process_window_frame(1.0 / 60.0, false)
+	assert_eq(_adapter.last_frame_steps(), 4)
+	assert_eq(_host.tick(), 4)
+	assert_gte(_adapter.last_frame_work_us(), 0)
+	_adapter.process_window_frame(1.0, true)
+	assert_eq(_adapter.last_frame_steps(), 0)
+	assert_eq(_host.tick(), 4)
+	_adapter.process_window_frame(1.0, false)
+	assert_eq(_adapter.last_frame_steps(), 0, "restored frame still drops its delta")
+	_adapter.process_window_frame(1.0 / 60.0, false)
+	assert_eq(_adapter.last_frame_steps(), 4)
+	assert_eq(_host.tick(), 8)

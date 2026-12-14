@@ -17,6 +17,10 @@ window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
 
+[editor]
+
+run/main_run_args="--log-file docs/playtests/latest.log"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
