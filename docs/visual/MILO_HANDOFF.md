@@ -1,22 +1,24 @@
-# Milo — V1 source release candidate packaging gate (no further art iteration)
+# Milo — RC audit fix verification (no gameplay or art changes)
 
-Owner requested processing the new V0.9.4 review. Freeze the lean V0.9.4 silhouette and original floor; no more width, rim, card or environment changes in V0.9. Defer residual Warden floor/card contrast to V2. **Independent source QA passed; packaging implementation and Windows runtime are NOT_RUN. Owner art acceptance and main merge remain PENDING.**
+**Previous packaging FAIL, corrected policy tests PASS in isolated author harness, actual corrected export NOT_RUN.** Owner reported the packaging failure. Fix only the generated asset-import metadata audit. Freeze V0.9.4 game/character/floor and defer V2 art work. No main merge or tag.
 
 - Branch: `feature/production-character-lab`
-- Game implementation reviewed: `3a832b04fbfc8bb05b2431bf439cbbe8cc467413` — [709/709 Linux, eight identical traces, bounded visual PASS](reviews/integration-v094/INDEPENDENT_REVIEW.md).
-- Packaging implementation: `e3b265dd547828397cce49cfe510c4b4e50f9261`; a docs-only descendant is acceptable for packaging if its actual exact SHA is recorded in the receipt.
-- Main must remain `029915647a2eb513ce675f76816e5087f088eeca`. Confirm ancestry again before any owner-approved integration.
-- Read [Windows RC instructions and checklist](reviews/integration-v094/WINDOWS_RC.md), [release handoff](reviews/integration-v094/RELEASE_HANDOFF.md), [canonical workflow](../REVIEW_HANDOFF.md).
+- Exact fix: `091ed70a1f57da9b9d01eac5189167221f1ea0f9`; doc-only descendant acceptable if actual build SHA recorded.
+- Failed reviewed head: `6ae869a6386e9461c7ff0541fcd6e1f22187ae9c`; [RC independent review](reviews/integration-v094/RC_INDEPENDENT_REVIEW.md).
+- Reviewed game: `3a832b04fbfc8bb05b2431bf439cbbe8cc467413`; 709/709 source QA and eight exact traces. Main remains `029915647a2eb513ce675f76816e5087f088eeca`.
+- Read [Windows RC build instructions](reviews/integration-v094/WINDOWS_RC.md).
 
-## Independent verification tasks
+## Change and author evidence
 
-1. Review the five-path packaging commit; no game, asset, character lock, project settings, test suite or save change. Run Python offline policy tests and real committed source staging check:
-   - `python tools/release/test_build_windows.py`
-   - `python tools/release/build_windows.py --check-only`
-   Author independently counted 401 selected source blobs from the committed tree and verified all eleven required paths exist, no docs/test/tool/addon root admitted. This was a connector-side inventory check only; neither Python command was executed by the author.
-2. Run `python tools/release/build_windows.py` using the pinned Standard Godot 4.7.2 toolchain. Standard export template TPZ digest is pinned from the official release API; use an existing verified archive if available (download ~1.28 GB). Validate fresh stage, clean import, no parse/missing-resource errors, release Win64 x86_64 PE, separate PCK, and same-preset resource ZIP audit. Confirm both live motion JSON hashes match source and QA/docs/lab entries are excluded. Keep logs, receipt and exact ZIP/EXE/PCK hashes. If an existing needed runtime dependency is excluded, report exact path; do not fix by broadening to docs or changing gameplay. A resource-audit ZIP is not proof of actual PCK byte identity or Windows execution.
-3. If a Linux build is possible, additionally launch the actual exported PCK outside the source tree with the pinned Linux Godot and isolated user data, confirm actual rig initialization/Slash/Cast and save profile. Do not call it a Windows executable test. If a build fails, keep failure logs and mark FAIL or BLOCKED; do not claim an artifact exists unless built.
-4. Owner Windows device gate: exact unsigned EXE/PCK package outside the repo, fresh and copied test saves, Warrior/Mage, combat, equip/unequip, retry, relaunch/class switching, ordinary/Warden at 720p/1080p 1x/4x, actual frame times on RTX A1000 4GB, focus/minimize/restore/pause and human audio. If Windows unavailable, leave target gates NOT_RUN and give the owner exact build/package instructions. Do not modify real owner saves. Preserve QA separately from distributable.
-5. Report source QA separately from pack QA and device QA, exact commands/exit codes/SHA and artifact locations under `docs/visual/reviews/integration-v094/`. Do not commit large executable/template archives to Git. Source regression history remains intact; re-run source tests on final approved integration SHA. No merge, tag, version declaration or new art changes until explicit owner decision.
+The previous actual Win64 PE/PCK and native resource ZIP export succeeded but audit rejected weapon_preview.svg.import, core_atlas.webp.import and profile_head.webp.import. Fix checks a final .import suffix against the exact selected, runtime-eligible source path and an explicit importer-backed extension list. No new staged inputs. Raw live JSON checks, other remap rules and exclusions unchanged. Tests cover all three observed sidecars and reject orphan metadata (even if the sidecar itself is selected), case/path mismatch, excluded docs/tests, scripts and live JSON sidecars.
 
-Author cannot execute Godot or clone the repository in the current runtime; packaging tests/build are NOT_RUN. Preserve the reviewed V0.9.4 evidence, and keep the V0.9.3 floor study for V2.
+Author executed all six policy tests in an isolated Python 3.13.5 harness, using the candidate's exact build-script prefix through audit_zip (8800 characters, FNV-1a 0xcda67673) and full test file (5844 characters, FNV-1a 0x59814edb). Bootstrap engine operations were stubbed to fail if invoked; no full checkout, actual inventory or engine export was exercised. Six passed in 0.019 s. The source prefix and tests were checked against candidate fingerprints. Godot is unavailable and direct GitHub DNS fails in author container. This is limited offline policy proof, not a completed export or Windows test.
+
+## Required closure
+
+1. Clean exact committed checkout; execute the unmodified `python tools/release/test_build_windows.py` (expected 6/6), `python tools/release/build_windows.py --check-only` (expected 401 source files), and `python tools/release/build_windows.py --godot <pinned Godot>`. Reuse official hash-verified TPZ if available. No manual normalization or monkeypatches. Preserve actual commands and exit codes. Require completed receipt, PE/PCK, resource audit, valid game ZIP and all recorded hashes; report failure with logs if any.
+2. Verify both raw JSON hashes inside actual PCK, not just audit ZIP, and launch that exact pack outside repo on Linux with isolated data: Warrior/Mage Slash/Cast, equipment, normal Quit, reload and class switch. Preserve real rendered evidence and separate target-device status. Do not distribute the prior diagnostic ZIP or inherit its PASS.
+3. Confirm no source/game/assets/project/test suites changed relative to reviewed V0.9.4; keep source QA distinct from package QA. Source regression again on final integration SHA. Record result in `docs/visual/reviews/integration-v094/RC_FIX_REVIEW.md` with exact SHA, logs and artifact identities; keep executable/template archives out of Git.
+4. Win64 executable launch, native FPS/audio/focus/minimize and copied save on owner RTX A1000 laptop remain NOT_RUN unless actually tested. Owner art/integration approval pending. After packaging PASS, present the verified candidate for owner decision; use an owner-approved PR and exact integration CI before merge, then final-SHA package/device acceptance before tagging/shipping. Do not merge or tag proactively.
+
+Prior review and all evidence remain intact.
