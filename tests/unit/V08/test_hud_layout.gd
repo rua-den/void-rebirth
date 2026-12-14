@@ -183,14 +183,24 @@ func test_closed_pack_loot_updates_count_and_first_open_and_equip_use_committed_
 	assert_eq(String(committed["equipment"].get("weapon", {}).get("item_instance_id", "")), item.item_instance_id)
 	assert_eq(String(committed["equipment"].get("weapon", {}).get("template_id", "")), "iron_falchion")
 	assert_eq(committed["inventory"].size(), before_count)
-	panel = main.find_child("PackAndEquipment", true, false) as Control
+	# The replaced panel can have an auto-generated name while the old
+	# sibling awaits queue_free(). Inspect the actual active panel.
+	assert_false(is_instance_valid(panel), "the pre-equip panel is freed")
+	panel = main.get("_inventory_panel") as Control
 	assert_not_null(panel, "the open pack remains mounted after the committed equip")
-	if panel != null:
+	if is_instance_valid(panel):
+		assert_true(bool(main.get("_inventory_open")))
+		assert_true(panel.is_inside_tree())
+		assert_same(panel.get_parent(), main.get("_content"))
 		assert_true(panel.is_visible_in_tree())
+		assert_false(panel.is_queued_for_deletion())
 		assert_null(panel.find_child("Equip_%s" % item.item_instance_id, true, false), "equipped item leaves the pack rows")
 		assert_not_null(panel.find_child("Unequip_weapon", true, false), "committed weapon appears in its slot")
 		assert_eq(((panel.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "%d / 24" % before_count)
 		main.call("_toggle_inventory")
+		assert_false(bool(main.get("_inventory_open")))
+		assert_null(main.get("_inventory_panel"), "closing clears the active pack reference")
+		assert_false(panel.visible, "closing immediately hides the active pack")
 		await wait_process_frames(2)
-		assert_null(main.find_child("PackAndEquipment", true, false), "closing frees the refreshed pack")
+		assert_false(is_instance_valid(panel), "closing frees the actual refreshed pack")
 	game.stop_run()
