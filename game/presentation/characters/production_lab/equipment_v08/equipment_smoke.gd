@@ -1,7 +1,7 @@
 extends SceneTree
 const Lib = preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_library.gd")
-const Rig = preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_rig.gd")
-const Base = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
+const Rig = preload("res://game/presentation/characters/runtime/rig/equipment_rig.gd")
+const Base = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
 const LAB: PackedScene = preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_lab.tscn")
 const LEGACY := ["main_hand","off_hand","shoulder_r","shoulder_l","head_slot","back_slot","vfx_body","vfx_feet"]
 const REVISED := ["cast_release","combo_3","heavy_slash","mage_drill","warrior_drill"]

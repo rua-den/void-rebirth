@@ -1,8 +1,8 @@
 extends RefCounted
 ## Original authored controls and procedural locomotion. No vendor motion,
 ## artwork, importer, root-motion authority, or gameplay event dependency.
-const M = preload("res://game/presentation/characters/production_lab/motion_v05/motion.gd")
-const DATA := "res://game/presentation/characters/production_lab/motion_v07/library.json"
+const M = preload("res://game/presentation/characters/runtime/motion/motion.gd")
+const DATA := "res://game/presentation/characters/runtime/data/library.json"
 const KEYS := ["h","lean","head","rx","rl","rf","lx","ll","lf","ru","rlow","lu","llow","sword","x","rise"]
 const ANGLES := ["lean","head","rf","lf","ru","rlow","lu","llow","sword"]
 var _clips: Dictionary = {}

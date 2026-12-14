@@ -1,6 +1,6 @@
 extends SceneTree
 const Lib = preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_library.gd")
-const Rig = preload("res://game/presentation/characters/production_lab/equipment_v08/equipment_rig.gd")
+const Rig = preload("res://game/presentation/characters/runtime/rig/equipment_rig.gd")
 const Rate = preload("res://game/presentation/characters/production_lab/equipment_v08/motion_rate.gd")
 const LOCK := "res://game/presentation/characters/production_lab/equipment_v08/character_lock.json"
 const REVISED := ["cast_release","combo_3","heavy_slash","mage_drill","warrior_drill"]

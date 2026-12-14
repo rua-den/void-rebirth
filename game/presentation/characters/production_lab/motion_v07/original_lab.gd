@@ -1,7 +1,7 @@
 extends Node2D
 ## Asset-independent audition lab; no authoritative simulation or state changes.
-const Library = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
-const Rig = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
+const Library = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+const Rig = preload("res://game/presentation/characters/runtime/rig/original_rig.gd")
 const CLOSE := 1.30
 const GAME := 0.32
 var _library := Library.new()

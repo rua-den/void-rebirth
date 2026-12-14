@@ -4,7 +4,7 @@ extends GutTest
 
 const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const LiveBody = preload("res://game/presentation/characters/live/live_equipment_rig.gd")
-const Source = preload("res://game/presentation/characters/production_lab/equipment_v08/locked_motion.gd")
+const Source = preload("res://game/presentation/characters/runtime/motion/locked_motion.gd")
 const Support = preload("res://tests/unit/V01/rig_support.gd")
 
 

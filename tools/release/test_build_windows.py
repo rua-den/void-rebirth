@@ -5,18 +5,20 @@ import tempfile
 import unittest
 import zipfile
 
-from build_windows import LAB, LIVE_JSON, REQUIRED, audit_zip, runtime_path, stage_source, source_name
+from build_windows import LAB, CHARACTER_RUNTIME, LIVE_JSON, REQUIRED, audit_zip, runtime_path, stage_source, source_name
 
 
 class ReleasePolicyTests(unittest.TestCase):
     def test_runtime_allowlist(self):
         for name in REQUIRED | {"game/presentation/mvp/mvp_main.gd",
                                  "assets/characters/rig/warrior.png", "assets/ui/theme/void_theme.tres",
-                                 LAB + "motion_v05/stickman.gd.uid"}:
+                                 CHARACTER_RUNTIME + "rig/stickman.gd.uid"}:
             self.assertTrue(runtime_path(name), name)
         for name in ("docs/review/evidence.mp4", "tests/smoke.gd", "addons/gut/gut.gd",
                      "assets/characters/rig/ASSET.md", "tools/release/build_windows.py",
                      LAB + "equipment_v08/equipment_lab.tscn",
+                     LAB + "motion_v05/stickman.gd",
+                     LAB + "motion_v07/library.json",
                      LAB + "equipment_v08/base_lock_smoke.gd",
                      LAB + "weapon_silhouette/weapon_rig.gd",
                      "game/presentation/debug/first_combat/first_combat.tscn",

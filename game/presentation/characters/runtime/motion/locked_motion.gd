@@ -1,8 +1,8 @@
-extends "res://game/presentation/characters/production_lab/motion_v07/motion_library.gd"
+extends "res://game/presentation/characters/runtime/motion/motion_library.gd"
 ## Validated, narrowly scoped V0.8.1 overlay. Original data and old labs
 ## remain reproducible. Existing drills consume the revised source tracks.
-const Baseline = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
-const PATCH := "res://game/presentation/characters/production_lab/equipment_v08/lock_overrides.json"
+const Baseline = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+const PATCH := "res://game/presentation/characters/runtime/data/lock_overrides.json"
 const EDITED := ["cast_release","combo_3","heavy_slash"]
 
 func load_locked_library() -> bool:

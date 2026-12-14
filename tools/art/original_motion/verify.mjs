@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-const data=JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../../game/presentation/characters/production_lab/motion_v07/library.json"),"utf8"));
+const data=JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../../game/presentation/characters/runtime/data/library.json"),"utf8"));
 const K=data.controls,C=data.clips,drills=data.drills,pi=Math.PI,rad=d=>d*pi/180,mod=(a,b)=>((a%b)+b)%b,clamp=(a,l,h)=>Math.min(h,Math.max(l,a)),sm=u=>{u=clamp(u,0,1);return u*u*(3-2*u)},lerp=(a,b,u)=>a+(b-a)*u;
 function foot(t,T,g){const [s,v,front,lift]=g;const q=mod(t,T);const pitch0=-13,pitch1=32,roll=p=>-(p<0?-12:18)*(Math.cos(rad(p))-1);let pitch,x,y;
 if(q<=s){pitch=q<s*.28?lerp(pitch0,0,sm(q/(s*.28))):lerp(0,pitch1,sm((q-s*.65)/(s*.35)));x=front-v*q+roll(pitch);y=0;}else{const u=(q-s)/(T-s),u2=u*u,u3=u2*u,m=-v*(T-s),off=front-v*s+roll(pitch1),touch=front+roll(pitch0),arc=Math.sin(pi*u)**2;x=(2*u3-3*u2+1)*off+(u3-2*u2+u)*m+(-2*u3+3*u2)*touch+(u3-u2)*m;y=lift*arc;pitch=lerp(pitch1,pitch0,sm(u))-24*arc;}return [x,y,pitch]}

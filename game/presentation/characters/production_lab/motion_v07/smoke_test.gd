@@ -1,7 +1,7 @@
 extends SceneTree
-const Library = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
-const Rig = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
-const M = preload("res://game/presentation/characters/production_lab/motion_v05/motion.gd")
+const Library = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+const Rig = preload("res://game/presentation/characters/runtime/rig/original_rig.gd")
+const M = preload("res://game/presentation/characters/runtime/motion/motion.gd")
 const LAB: PackedScene = preload("res://game/presentation/characters/production_lab/motion_v07/original_lab.tscn")
 var failures := 0
 var samples := 0

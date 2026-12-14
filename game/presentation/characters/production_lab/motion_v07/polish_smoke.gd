@@ -1,8 +1,8 @@
 extends SceneTree
 ## Runtime assertions supplement the existing full V0.7 smoke; they do not
 ## replace the independent reviewer's continuous Godot footage.
-const Lib = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
-const Rig = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
+const Lib = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+const Rig = preload("res://game/presentation/characters/runtime/rig/original_rig.gd")
 const LAB: PackedScene = preload("res://game/presentation/characters/production_lab/motion_v07/polish_lab.tscn")
 const BASE := "res://game/presentation/characters/production_lab/motion_v07/polish_baseline.json"
 var failures := 0

@@ -27,17 +27,18 @@ from dependencies import LOCK, archive_for, discover_engine, install_engine, sha
 PIN = json.loads(Path(__file__).with_name("windows_templates.json").read_text(encoding="utf-8"))
 PRESET = "Windows Desktop"
 LAB = "game/presentation/characters/production_lab/"
+CHARACTER_RUNTIME = "game/presentation/characters/runtime/"
 LIVE_JSON = {
-    LAB + "motion_v07/library.json",
-    LAB + "equipment_v08/lock_overrides.json",
+    CHARACTER_RUNTIME + "data/library.json",
+    CHARACTER_RUNTIME + "data/lock_overrides.json",
 }
-LAB_RUNTIME = LIVE_JSON | {
-    LAB + "motion_v05/motion.gd",
-    LAB + "motion_v05/stickman.gd",
-    LAB + "motion_v07/motion_library.gd",
-    LAB + "motion_v07/original_rig.gd",
-    LAB + "equipment_v08/equipment_rig.gd",
-    LAB + "equipment_v08/locked_motion.gd",
+LOCKED_CHARACTER_RUNTIME = LIVE_JSON | {
+    CHARACTER_RUNTIME + "motion/motion.gd",
+    CHARACTER_RUNTIME + "rig/stickman.gd",
+    CHARACTER_RUNTIME + "motion/motion_library.gd",
+    CHARACTER_RUNTIME + "rig/original_rig.gd",
+    CHARACTER_RUNTIME + "rig/equipment_rig.gd",
+    CHARACTER_RUNTIME + "motion/locked_motion.gd",
 }
 # Runtime roots retain all authored asset formats and ordinary game resources,
 # including dynamically loaded gear, portraits and legacy dependencies.
@@ -59,7 +60,7 @@ DEV_STEMS = {
     "game/presentation/fx/fx_preview",
 }
 REQUIRED = {"project.godot", "export_presets.cfg",
-            "game/presentation/mvp/mvp_main.tscn"} | LAB_RUNTIME
+            "game/presentation/mvp/mvp_main.tscn"} | LOCKED_CHARACTER_RUNTIME
 GODOT_ERROR = re.compile(r"(?m)^\s*(?:ERROR:|SCRIPT ERROR:|Parse Error:)")
 
 
@@ -82,8 +83,7 @@ def runtime_path(name: str) -> bool:
     if not name.startswith(("game/", "assets/")):
         return False
     if name.startswith(LAB):
-        return name in LAB_RUNTIME or (
-            name.endswith(".gd.uid") and name[:-4] in LAB_RUNTIME)
+        return False
     if name.startswith(DEV_PREFIXES):
         return False
     if any(name == stem + ext for stem in DEV_STEMS
@@ -128,7 +128,7 @@ def stage_source(archive: Path, stage: Path) -> dict[str, str]:
             if PurePosixPath(name).suffix not in {".gd", ".tscn", ".tres", ".godot"}:
                 continue
             for ref in references.findall((stage / name).read_text(encoding="utf-8")):
-                if ref in seen and ref not in selected:
+                if ref.startswith(LAB) or (ref in seen and ref not in selected):
                     raise ValueError(f"Excluded referenced input: {name} -> {ref}")
     return dict(sorted(selected.items()))
 

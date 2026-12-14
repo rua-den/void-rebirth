@@ -2,8 +2,8 @@ extends RefCounted
 ## Original control interpolation plus the locked IK solver; no world movement
 ## or animation callbacks into combat. Blend controls before solving so limb
 ## lengths are never interpolated as arbitrary independent joint positions.
-const Source = preload("res://game/presentation/characters/production_lab/equipment_v08/locked_motion.gd")
-const Solver = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
+const Source = preload("res://game/presentation/characters/runtime/motion/locked_motion.gd")
+const Solver = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
 const ACTION_FADE := Vector2(0.05,0.12)
 const HURT_FADE := Vector2(0.025,0.09)
 var library := Source.new()

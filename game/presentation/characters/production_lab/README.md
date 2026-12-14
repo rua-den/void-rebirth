@@ -45,3 +45,7 @@ The imported art-branch specification proposes 90–105 px neutral height at 192
 ## V0.3 Run-only trial
 
 Only Run motion is replaced. The `contact` metadata defines a 0.72 s cycle, alternating support and short flight, with moving floor markers as a preview reference. Other animation data and original artwork are unchanged. The 350 logical px/s belt is not gameplay speed. Use key 2, normal/0.25x speed and both facing directions. See [run candidate](../../../../docs/visual/reviews/run-loop-v03/CANDIDATE.md). No visual approval until rendered evidence and owner review.
+
+## V1 runtime boundary
+
+The locked production rig and motion assets now live in `../runtime/`. Laboratory scenes import those shared runtime modules; experimental tools and scenes remain here and are excluded from release staging. Historical review paths are preserved at their recorded commit SHAs.

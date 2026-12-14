@@ -1,7 +1,7 @@
 extends Node2D
 ## Same renderer, same scale, same clock, no new animation state.
-const Library = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
-const Rig = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
+const Library = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+const Rig = preload("res://game/presentation/characters/runtime/rig/original_rig.gd")
 const BEFORE := "res://game/presentation/characters/production_lab/motion_v07/cast_baseline.json"
 const IDS := ["run","slash_1","cast"]
 const GEARS := ["auto","none","sword","staff"]

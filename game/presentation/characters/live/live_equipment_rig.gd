@@ -1,4 +1,4 @@
-extends "res://game/presentation/characters/production_lab/equipment_v08/equipment_rig.gd"
+extends "res://game/presentation/characters/runtime/rig/equipment_rig.gd"
 ## The reviewed body/rig remains the only body renderer. This extension
 ## projects the committed MVP item look onto separate existing fit geometry.
 ## It does not change the lock, bone lengths, gear stats or item definitions.

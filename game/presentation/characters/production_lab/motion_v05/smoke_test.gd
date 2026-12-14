@@ -1,7 +1,7 @@
 extends SceneTree
 ## Runtime geometry, actual bone hierarchy, grip, mirror and transitions.
-const M = preload("res://game/presentation/characters/production_lab/motion_v05/motion.gd")
-const Stick = preload("res://game/presentation/characters/production_lab/motion_v05/stickman.gd")
+const M = preload("res://game/presentation/characters/runtime/motion/motion.gd")
+const Stick = preload("res://game/presentation/characters/runtime/rig/stickman.gd")
 const LabScene: PackedScene = preload("res://game/presentation/characters/production_lab/motion_v05/motion_lab.tscn")
 var _failures := 0
 var _samples := 0

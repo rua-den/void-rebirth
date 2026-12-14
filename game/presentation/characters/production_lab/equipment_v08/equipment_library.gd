@@ -1,8 +1,8 @@
 extends RefCounted
 ## Frozen V0.7.3 source plus validated visual-only V0.8.1 overrides. Extra trials have
 ## no authoritative state, damage, movement, save or item-stat integration.
-const Base = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
-const Locked = preload("res://game/presentation/characters/production_lab/equipment_v08/locked_motion.gd")
+const Base = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+const Locked = preload("res://game/presentation/characters/runtime/motion/locked_motion.gd")
 const Rate = preload("res://game/presentation/characters/production_lab/equipment_v08/motion_rate.gd")
 const TRIALS := "res://game/presentation/characters/production_lab/equipment_v08/equipment_clips.json"
 const LOADOUTS := ["auto","none","sword","staff","sword_shield","bow","gauntlets"]

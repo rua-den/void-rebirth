@@ -6,8 +6,8 @@ import {fileURLToPath} from "node:url";
 const here=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(here,"../../..");
 const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),"utf8"));
-const data=read("game/presentation/characters/production_lab/motion_v07/library.json");
-Object.assign(data.clips,read("game/presentation/characters/production_lab/equipment_v08/lock_overrides.json").clips);
+const data=read("game/presentation/characters/runtime/data/library.json");
+Object.assign(data.clips,read("game/presentation/characters/runtime/data/lock_overrides.json").clips);
 const result=(()=>{
 const K=data.controls,C=data.clips,drills=data.drills,pi=Math.PI,rad=d=>d*pi/180,mod=(a,b)=>((a%b)+b)%b,clamp=(a,l,h)=>Math.min(h,Math.max(l,a)),sm=u=>{u=clamp(u,0,1);return u*u*(3-2*u)},lerp=(a,b,u)=>a+(b-a)*u;
 function foot(t,T,g){const [s,v,front,lift]=g;const q=mod(t,T);const pitch0=-13,pitch1=32,roll=p=>-(p<0?-12:18)*(Math.cos(rad(p))-1);let pitch,x,y;

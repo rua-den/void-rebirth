@@ -1,7 +1,7 @@
 extends Node2D
 ## Three-way reference lab. New rig works from a fresh clone without PNGs.
-const Motion = preload("res://game/presentation/characters/production_lab/motion_v05/motion.gd")
-const Stick = preload("res://game/presentation/characters/production_lab/motion_v05/stickman.gd")
+const Motion = preload("res://game/presentation/characters/runtime/motion/motion.gd")
+const Stick = preload("res://game/presentation/characters/runtime/rig/stickman.gd")
 const CoreRig = preload("res://game/presentation/characters/production_lab/core_rig.gd")
 const CoreScene: PackedScene = preload("res://game/presentation/characters/production_lab/core_rig.tscn")
 const OPTIONAL_ATLAS := "res://assets/characters/production_core/run_v04/run_atlas.png"

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Heroic-pose scope, exact ready/contact parity, silhouette proxies and A/B.
-const Lib = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
-const Rig = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
+const Lib = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+const Rig = preload("res://game/presentation/characters/runtime/rig/original_rig.gd")
 const LAB: PackedScene = preload("res://game/presentation/characters/production_lab/motion_v07/polish_lab.tscn")
 const BASE := "res://game/presentation/characters/production_lab/motion_v07/heroic_baseline.json"
 var failures := 0

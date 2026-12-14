@@ -1,7 +1,7 @@
 extends SceneTree
 const AtlasRig := preload("res://tools/visual/warrior_atlas_pilot/atlas_rig.gd")
 const BEFORE_RIM := preload("res://tools/visual/warrior_atlas_pilot/warrior_rim_before.png")
-const Locked := preload("res://game/presentation/characters/production_lab/equipment_v08/locked_motion.gd")
+const Locked := preload("res://game/presentation/characters/runtime/motion/locked_motion.gd")
 var libs := Locked.new()
 var rigs: Array[Node2D] = []
 var out: String

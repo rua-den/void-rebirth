@@ -1,4 +1,4 @@
-extends "res://game/presentation/characters/production_lab/motion_v05/stickman.gd"
+extends "res://game/presentation/characters/runtime/rig/stickman.gd"
 ## Reuse our 15 bones and eight sockets. The new staff is original procedural
 ## geometry; weapon layers remain independent of the character body.
 var _equipment := "none"

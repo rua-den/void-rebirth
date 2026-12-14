@@ -1,7 +1,7 @@
 extends Node2D
 ## Actual articulated Skeleton2D plus procedural rounded segments.
 ## Body and equipment share the solved pose; no generated body images.
-const Motion = preload("res://game/presentation/characters/production_lab/motion_v05/motion.gd")
+const Motion = preload("res://game/presentation/characters/runtime/motion/motion.gd")
 const NEAR := Color("17171c")
 const FAR := Color("47474f")
 var _skeleton: Skeleton2D

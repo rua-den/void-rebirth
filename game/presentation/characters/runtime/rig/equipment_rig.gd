@@ -1,4 +1,4 @@
-extends "res://game/presentation/characters/production_lab/motion_v07/original_rig.gd"
+extends "res://game/presentation/characters/runtime/rig/original_rig.gd"
 ## Equipment-only extension of the reviewed rig. Legacy 8 slots / 15 bones
 ## unchanged. New mounts follow existing bone transforms.
 const BODY_PRIMARY := Color("17171c")
