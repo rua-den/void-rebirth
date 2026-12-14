@@ -1,6 +1,12 @@
 # V1 source release candidate — Windows x64 export and target-device gate
 
-Status: **source reviewed, release tooling candidate; export and Windows run NOT_RUN**.
+Status: **source reviewed; original packaging audit FAIL, narrow fix awaiting native export rerun; Windows run NOT_RUN**.
+See [RC independent review](RC_INDEPENDENT_REVIEW.md) for the reproducible failure.
+The official template, cold import, Win64 PE/PCK and resource ZIP export worked;
+the original script rejected three generated asset .import sidecars. The
+corrected audit requires each sidecar's exact source to be selected and its
+extension to be importer-backed. No runtime allowlist expansion, gameplay
+change, or approval of the diagnostic binary. A new committed-build pass is required.
 Freeze V0.9.4 character dimensions, original floor and combat. No release tag,
 owner approval or merge is implied. V0.9.4 independent review (709/709,
 eight identical traces) is historical evidence for the game code, not for the

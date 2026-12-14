@@ -61,6 +61,47 @@ class ReleasePolicyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage_source(archive, root / "stage2")
 
+    def test_generated_import_metadata_for_selected_assets_is_accepted(self):
+        # Exact paths from the failed native V1 RC audit.
+        assets = {
+            "assets/characters/production_core/run_v04/weapon_preview.svg",
+            "assets/characters/production_core/core_atlas.webp",
+            "assets/characters/production_core/profile_head.webp",
+        }
+        selected = {name: hashlib.sha256(b"{}").hexdigest() for name in LIVE_JSON | assets}
+        with tempfile.TemporaryDirectory() as temp:
+            archive = Path(temp) / "audit.zip"
+            with zipfile.ZipFile(archive, "w") as z:
+                z.writestr("project.binary", "example")
+                for name in LIVE_JSON:
+                    z.writestr(name, "{}")
+                for name in assets:
+                    z.writestr(name + ".import", "generated metadata")
+            result = audit_zip(archive, selected)
+            self.assertEqual(result["file_count"], 1 + len(LIVE_JSON) + len(assets))
+            self.assertEqual(result["live_motion_sha256"], {p: selected[p] for p in LIVE_JSON})
+
+    def test_import_metadata_cannot_bypass_source_allowlist(self):
+        selected_asset = "assets/characters/production_core/core_atlas.webp"
+        orphan = "assets/characters/production_core/orphan.webp.import"
+        excluded = "docs/visual/review.png"
+        script = "game/presentation/mvp/mvp_main.gd"
+        selected = {name: hashlib.sha256(b"{}").hexdigest()
+                    for name in LIVE_JSON | {selected_asset, orphan, excluded, script}}
+        for name in (orphan, selected_asset.upper() + ".import",
+                     "assets/other/core_atlas.webp.import", excluded + ".import",
+                     "tests/fixture.png.import", script + ".import",
+                     sorted(LIVE_JSON)[0] + ".import"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
+                archive = Path(temp) / "audit.zip"
+                with zipfile.ZipFile(archive, "w") as z:
+                    z.writestr("project.binary", "example")
+                    for motion in LIVE_JSON:
+                        z.writestr(motion, "{}")
+                    z.writestr(name, "unapproved metadata")
+                with self.assertRaisesRegex(ValueError, "Unapproved exported resource:"):
+                    audit_zip(archive, selected)
+
     def test_export_remaps(self):
         self.assertEqual(source_name("game/foo.gd.remap"), "game/foo.gd")
         self.assertEqual(source_name("game/foo.gdc"), "game/foo.gd")

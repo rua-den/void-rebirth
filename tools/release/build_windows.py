@@ -46,6 +46,12 @@ RESOURCE_EXT = {
     ".png", ".jpg", ".jpeg", ".svg", ".webp", ".wav", ".ogg", ".mp3",
     ".ttf", ".otf", ".import", ".json", ".tga", ".glb", ".csv",
 }
+# Only importer-backed asset types may gain an untracked generated sidecar.
+# Raw JSON, scripts, scenes, documents and arbitrary files are not covered.
+IMPORTER_ASSET_EXT = {
+    ".png", ".jpg", ".jpeg", ".svg", ".webp", ".wav", ".ogg", ".mp3",
+    ".ttf", ".otf", ".tga", ".glb", ".csv",
+}
 DEV_PREFIXES = ("game/presentation/debug/", "game/presentation/environment/preview/")
 DEV_STEMS = {
     "game/presentation/arena/debug_arena",
@@ -177,7 +183,15 @@ def audit_zip(path: Path, selected: dict[str, str]) -> dict:
             names[name] = entry
             if name in {"project.binary", "project.godot"} or name.startswith(".godot/"):
                 continue
-            if source_name(name) not in selected:
+            if name.endswith(".import"):
+                # Godot generates source-relative import metadata in the fresh
+                # staging project even when that sidecar was not committed.
+                # Require the exact selected source, not just a suffix/root match.
+                source = name[:-len(".import")]
+                if (PurePosixPath(source).suffix.lower() not in IMPORTER_ASSET_EXT
+                        or source not in selected or not runtime_path(source)):
+                    raise ValueError(f"Unapproved exported resource: {name}")
+            elif source_name(name) not in selected:
                 raise ValueError(f"Unapproved exported resource: {name}")
         for name in LIVE_JSON:
             if name not in names or hashlib.sha256(z.read(names[name])).hexdigest() != selected[name]:
