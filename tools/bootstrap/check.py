@@ -372,6 +372,12 @@ def main() -> int:
     exit_code = 0
     try:
         run.preflight(args.godot)
+        if args.probe is None and not args.rendered:
+            foundation = run.command("foundation-static", [sys.executable, str(ROOT / "tools/release/check_foundation.py")], 60)
+            run.require_success(foundation)
+            run.report["acceptance"]["FOUNDATION-STATIC"] = "PASS"
+            release_policy = run.command("release-policy", [sys.executable, str(ROOT / "tools/release/test_build_windows.py")], 60)
+            run.require_success(release_policy)
         manifest = MISMATCH_MANIFEST if args.probe == "suite-mismatch" else Path(args.suites or SUITES_MANIFEST)
         suites = load_suites(manifest) if args.probe in (None, "suite-mismatch") and not args.rendered else []
         if args.probe != "preflight":

@@ -1,4 +1,4 @@
-extends "res://game/presentation/characters/production_lab/equipment_v08/equipment_rig.gd"
+extends "res://game/presentation/characters/runtime/rig/equipment_rig.gd"
 ## Visual-only variant. Reuses the V0.8 body, real wrist markers and draw string.
 const GOLD := Color("ffbf35")
 const GOLD_LIGHT := Color("ffe49b")

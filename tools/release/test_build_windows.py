@@ -6,6 +6,7 @@ import unittest
 import zipfile
 
 from build_windows import LAB, CHARACTER_RUNTIME, LIVE_JSON, REQUIRED, audit_zip, runtime_path, stage_source, source_name
+from check_foundation import inspect_source
 
 
 class ReleasePolicyTests(unittest.TestCase):
@@ -103,6 +104,14 @@ class ReleasePolicyTests(unittest.TestCase):
                     z.writestr(name, "unapproved metadata")
                 with self.assertRaisesRegex(ValueError, "Unapproved exported resource:"):
                     audit_zip(archive, selected)
+
+    def test_foundation_rejects_runtime_lab_and_controller_host_access(self):
+        lab_path = LAB + "motion_v07/library.json"
+        self.assertTrue(inspect_source("game/presentation/live.gd", 'const X = "res://' + lab_path + '"'))
+        self.assertTrue(inspect_source("game/controllers/manual.gd", "func produce(host: SimulationHost): pass"))
+        self.assertTrue(inspect_source("game/domain/rule.gd", 'var x = load("res://game/presentation/arena.gd")'))
+        self.assertFalse(inspect_source("game/controllers/idle.gd", "func produce(query: ControllerTargetQuery): pass"))
+        self.assertFalse(inspect_source("game/presentation/characters/production_lab/demo.gd", 'const X = "res://game/presentation/characters/runtime/data/library.json"'))
 
     def test_export_remaps(self):
         self.assertEqual(source_name("game/foo.gd.remap"), "game/foo.gd")
