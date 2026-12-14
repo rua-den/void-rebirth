@@ -61,6 +61,10 @@ func _run() -> void:
     var palette := rig.get_body_palette()
     _expect(palette["primary"]==Color("17171c") and palette["far_limb"]==Color("29292f"),"Body palette")
     _expect(palette["primary"]==Color(String(raw["body"]["primary"])) and palette["far_limb"]==Color(String(raw["body"]["far_limb"])),"Manifest palette")
+    var body_contract: Dictionary = raw["body"]
+    for spec: Array in [[21.0,"torso_width_px"],[15.0,"upper_arm_width_px"],[14.0,"forearm_width_px"],[18.0,"thigh_width_px"],[16.0,"shin_width_px"],[15.0,"neck_width_px"]]:
+        _expect(absf(rig.body_stroke_width(float(spec[0]))-float(body_contract[spec[1]]))<0.00001,"Rendered stroke width "+String(spec[1]))
+    _expect(absf(Rig.BODY_WIDTH_SCALE-float(body_contract["body_width_scale"]))<0.00001,"Shared width scale")
     var armor: Array = rig.get("_armor_parts")
     for part: Node2D in armor:
         _expect(not part.is_visible_in_tree(),"Armor default OFF")
@@ -98,6 +102,8 @@ func _run() -> void:
                     var toe: Vector2 = p[side+"_toe"]
                     _expect(absf(tip.x-ankle.x)<0.001,"No horizontal bare foot")
                     _expect(absf(tip.y-maxf(ankle.y,maxf(heel.y,toe.y)))<0.001 and tip.y+8.0<=0.06,"Bare sole envelope "+id)
+                    var draw_tip := rig.bare_draw_tip(side)
+                    _expect(absf(draw_tip.x-tip.x)<0.001 and absf(draw_tip.y+rig.body_stroke_width(16.0)*0.5-(tip.y+8.0))<0.001,"Wider visible cap preserves the solved sole envelope "+id)
                 if id in REVISED:
                     var clear := _head_clearance(rig)
                     min_clear = minf(min_clear,clear)

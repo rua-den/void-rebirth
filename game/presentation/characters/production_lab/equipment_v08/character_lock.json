@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "version": "0.8.1",
-  "status": "owner-authorized design lock candidate; independent engine verification pending",
+  "version": "0.9.4",
+  "status": "owner-authorized bounded silhouette revision candidate; native visual and independent engine acceptance pending",
   "baseline_review": "a7fe1c2fe7f0f95a55b2f8828350fb937258f1ba",
   "body": {
     "style": "original articulated stickman; no external assets",
@@ -14,16 +14,22 @@
     "forearm_px": 50,
     "thigh_px": 76,
     "shin_px": 76,
-    "torso_width_px": 21,
-    "upper_arm_width_px": 15,
-    "forearm_width_px": 14,
-    "thigh_width_px": 18,
-    "shin_width_px": 16,
+    "torso_width_px": 22.575,
+    "upper_arm_width_px": 16.125,
+    "forearm_width_px": 15.05,
+    "thigh_width_px": 19.35,
+    "shin_width_px": 17.2,
     "hand_radius_px": 9,
     "foot_contact_radius_px": 8,
-    "bare_foot": "continuous rounded shin tip, no horizontal foot or decorative boot stripe; hidden heel/toe floor envelope retained",
+    "bare_foot": "continuous rounded shin tip; visible cap radius 8.6 and draw-only Y offset -0.6 retain original 8 px sole envelope; no horizontal foot or decorative stripe; hidden heel/toe math unchanged",
     "mirror": "reflect pose and attachments without recoloring",
-    "armor_default": false
+    "armor_default": false,
+    "neck_width_px": 16.125,
+    "body_width_scale": 1.075,
+    "bare_shin_cap_radius_px": 8.6,
+    "bare_shin_draw_center_y_offset_px": -0.6,
+    "live_rim_color": "#6B6078",
+    "live_rim_extra_width_px": 3.3
   },
   "rig": {
     "bones": 15,
@@ -447,5 +453,6 @@
     "gameplay animation adapter and authoritative phase event binding",
     "target Windows rendering/performance",
     "owner per-action visual acceptance and V1.0 integration"
-  ]
+  ],
+  "owner_revision_base": "0f7ff7874ab9f7204803650b76d411c2099f7d77"
 }

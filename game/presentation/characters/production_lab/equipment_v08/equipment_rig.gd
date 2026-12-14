@@ -3,6 +3,10 @@ extends "res://game/presentation/characters/production_lab/motion_v07/original_r
 ## unchanged. New mounts follow existing bone transforms.
 const BODY_PRIMARY := Color("17171c")
 const BODY_DEPTH := Color("29292f")
+# V0.9.4 owner-authorized silhouette candidate. Shared by production
+# equipment, live arena/menu/HUD, and weapon/gauntlet audition rigs.
+# Drawing only: never scale the Skeleton2D, solved pose or mount transforms.
+const BODY_WIDTH_SCALE: float = 1.075
 var _mounts: Dictionary = {}
 var _armor_parts: Array[Node2D] = []
 var _shield: Node2D
@@ -174,9 +178,25 @@ func bare_tip(side: String) -> Vector2:
     # from the hidden physical heel/toe pivot; verify native gait visually.
     return Vector2(ankle.x,maxf(ankle.y,maxf(heel.y,toe.y)))
 
+## Widths are nominal V0.8.1 capsule diameters, not lengths.
+func body_stroke_width(nominal: float) -> float:
+    return nominal*BODY_WIDTH_SCALE
+
+## Retain the solved bare_tip() contact and rounded end. Compensate only the
+## visible shin cap centre for its increased radius, so the lowest fill pixel
+## has the same geometric Y envelope as the original 8 px radius.
+func bare_draw_tip(side: String) -> Vector2:
+    return bare_tip(side)-Vector2(0.0,(body_stroke_width(16.0)-16.0)*0.5)
+
 func _leg_draw(side: String,color: Color) -> void:
-    _capsule(_pose["hip"],_pose[side+"_knee"],18.0,color)
-    _capsule(_pose[side+"_knee"],bare_tip(side),16.0,color)
+    _capsule(_pose["hip"],_pose[side+"_knee"],body_stroke_width(18.0),color)
+    _capsule(_pose[side+"_knee"],bare_draw_tip(side),body_stroke_width(16.0),color)
+
+func _arm_draw(side: String,color: Color) -> void:
+    _capsule(_pose["shoulder"],_pose[side+"_elbow"],body_stroke_width(15.0),color)
+    _capsule(_pose[side+"_elbow"],_pose[side+"_wrist"],body_stroke_width(14.0),color)
+    # Keep the grip silhouette and hand radius at the original 9 px.
+    draw_circle(_pose[side+"_wrist"],9.0,color,true,-1.0,true)
 
 func _draw() -> void:
     if _pose.is_empty():
@@ -184,8 +204,8 @@ func _draw() -> void:
     draw_set_transform(Vector2.ZERO,0.0,Vector2(-1.0 if _left else 1.0,1.0))
     _leg_draw("l",BODY_DEPTH)
     _arm_draw("l",BODY_DEPTH)
-    _capsule(_pose["hip"],_pose["neck"],21.0,BODY_PRIMARY)
-    _capsule(_pose["neck"],_pose["head"],15.0,BODY_PRIMARY)
+    _capsule(_pose["hip"],_pose["neck"],body_stroke_width(21.0),BODY_PRIMARY)
+    _capsule(_pose["neck"],_pose["head"],body_stroke_width(15.0),BODY_PRIMARY)
     _leg_draw("r",BODY_PRIMARY)
     _arm_draw("r",BODY_PRIMARY)
     draw_circle(_pose["head"],Motion.HEAD_RADIUS,BODY_PRIMARY,true,-1.0,true)

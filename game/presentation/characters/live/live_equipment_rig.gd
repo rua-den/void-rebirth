@@ -2,11 +2,10 @@ extends "res://game/presentation/characters/production_lab/equipment_v08/equipme
 ## The reviewed body/rig remains the only body renderer. This extension
 ## projects the committed MVP item look onto separate existing fit geometry.
 ## It does not change the lock, bone lengths, gear stats or item definitions.
-# Live scene contrast only. Slightly lighter muted violet for the dark floor
-# and the smaller Warden fit. Keep the same silhouette width, draw count,
-# locked body fills, proportions and sockets.
+# Keep V0.9.2 muted violet, with the owner's bounded +10% underlay width.
+# Body mass is shared in equipment_rig; do not scale skeleton or mounts.
 const LIVE_RIM := Color("6b6078")
-const LIVE_RIM_WIDTH: float = 3.0
+const LIVE_RIM_WIDTH: float = 3.3
 var _original_colors: Dictionary = {}
 var _trinkets: Dictionary = {}
 var _armor_tier: int = 0
@@ -93,20 +92,20 @@ func equipped_armor_tier() -> int:
 func equipped_trinket_key() -> StringName:
     return _trinket_key
 
-# A thin silhouette underlay, then the exact inherited body draw. No light/shader,
-# palette tint, new body node, boot stripe or changes to locked joint geometry.
+# A thin silhouette underlay matched to the shared production fill geometry.
+# No light/shader, new body node, boot stripe or changes to solved joints.
 func _draw() -> void:
     if _pose.is_empty():
         return
     draw_set_transform(Vector2.ZERO,0.0,Vector2(-1.0 if _left else 1.0,1.0))
     for side: String in ["l","r"]:
-        _capsule(_pose["hip"],_pose[side+"_knee"],18.0+LIVE_RIM_WIDTH,LIVE_RIM)
-        _capsule(_pose[side+"_knee"],bare_tip(side),16.0+LIVE_RIM_WIDTH,LIVE_RIM)
-        _capsule(_pose["shoulder"],_pose[side+"_elbow"],15.0+LIVE_RIM_WIDTH,LIVE_RIM)
-        _capsule(_pose[side+"_elbow"],_pose[side+"_wrist"],14.0+LIVE_RIM_WIDTH,LIVE_RIM)
+        _capsule(_pose["hip"],_pose[side+"_knee"],body_stroke_width(18.0)+LIVE_RIM_WIDTH,LIVE_RIM)
+        _capsule(_pose[side+"_knee"],bare_draw_tip(side),body_stroke_width(16.0)+LIVE_RIM_WIDTH,LIVE_RIM)
+        _capsule(_pose["shoulder"],_pose[side+"_elbow"],body_stroke_width(15.0)+LIVE_RIM_WIDTH,LIVE_RIM)
+        _capsule(_pose[side+"_elbow"],_pose[side+"_wrist"],body_stroke_width(14.0)+LIVE_RIM_WIDTH,LIVE_RIM)
         draw_circle(_pose[side+"_wrist"],9.0+LIVE_RIM_WIDTH*0.5,LIVE_RIM,true,-1.0,true)
-    _capsule(_pose["hip"],_pose["neck"],21.0+LIVE_RIM_WIDTH,LIVE_RIM)
-    _capsule(_pose["neck"],_pose["head"],15.0+LIVE_RIM_WIDTH,LIVE_RIM)
+    _capsule(_pose["hip"],_pose["neck"],body_stroke_width(21.0)+LIVE_RIM_WIDTH,LIVE_RIM)
+    _capsule(_pose["neck"],_pose["head"],body_stroke_width(15.0)+LIVE_RIM_WIDTH,LIVE_RIM)
     draw_circle(_pose["head"],Motion.HEAD_RADIUS+LIVE_RIM_WIDTH*0.5,LIVE_RIM,true,-1.0,true)
     draw_set_transform(Vector2.ZERO)
     super._draw()

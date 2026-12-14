@@ -25,3 +25,12 @@ Use get_animation_stats, sample_phase and motion_rate.gd for normalized presenta
 V0.8.1 uses a validated overlay for cast_release, combo_3, heavy_slash; existing drills consume corrected source motion. Run, Heroic Slash I, Heroic Cast and all other sources unchanged. No timing/ID changes, no new states.
 
 Remaining gates: exact-SHA engine verification, both-facing framebuffer palette and bare-foot contact, remaining visual findings, full owner action review, final class naming/gear art, actual gameplay/stat integration, target Windows. Owner-authorized design lock does not certify these. No main merge.
+
+## V0.9.4 — owner-authorized bounded thickness revision (candidate)
+
+The owner explicitly defers environment/map art to V2 and requests a 5–10% fuller character and slightly thicker outline, not a redesign. This narrow drawing revision supersedes only the V0.8.1 stroke widths in the current production equipment renderer and its live/weapon descendants; the original motion_v05/v07 baselines and source clips remain unchanged. The canonical JSON records the new candidate widths. Native visual acceptance remains pending.
+
+- Shared body stroke multiplier 1.075: torso 22.575, neck/upper arm 16.125, forearm 15.05, thigh 19.35, shin 17.2 logical px. Head radius 40 and hand radius 9 unchanged. Bone lengths, 17 mounts, poses, color fills, gear transforms and animation clocks unchanged.
+- Bare shin visual cap radius 8.6; shift only its draw centre up 0.6 logical px to preserve the original 8 px contact envelope. Hidden heel/toe and bare_tip() remain untouched. No shoe bar or stripe.
+- Live-only rim remains #6B6078, added capsule diameter 3.3 logical px (+10% from 3.0). No new draw calls or nodes. The body width plus rim increase stays under 10% for the changed limb/torso strokes; no overall character scale change.
+- Keep original floor from V0.9.2. V0.9.3 floor experiment is deferred with evidence, not shipped to V1.0. Review native gameplay, menu/HUD, original-pixel Warden fit, gear fit and labs before final owner lock. If not visually accepted, report rather than silently widen further.
