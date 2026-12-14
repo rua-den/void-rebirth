@@ -2,6 +2,12 @@
 
 **ACTIVE ASSIGNMENT | 2026-12-14:** Independently review the Windows functional and software-rendered Farm evidence. Recommend the next release gate. This is a review handoff, not permission to change production, merge, tag, or approve release. Older assignments below are retained only as historical protocols.
 
+## Latest independent finding — Windows software profiler complete
+
+See [PERFORMANCE_ROOT_CAUSE](reviews/integration-v098/windows-rc/PERFORMANCE_ROOT_CAUSE.md) and [durable measurements](reviews/integration-v098/windows-rc/root-cause-vm-profiler-metrics.json), CI run `49345146301` at exact package source `0c32a60295c02c640a72317fcd20315882290c39`. Adding ten frozen enemy bodies without bars/FX or simulation raised mean draw calls **263 → 2242** and median frame interval **59.37 → 87.27 ms** at a 1920×1080 client in Windows ANGLE software rendering. Repeat agreed. Exported runtime is unchanged. Detaching the designated scene presentation callbacks in matched 1,600-tick runs preserved the normalized traces and changed mean step time by only ~0.040 ms/tick Warrior and ~0.015 ms/tick Mage; this did not isolate every CPU cost. Cache disabling hurt both frozen and live runs, so keep the cache and ink.
+
+**Next decision for owner review:** Start with a narrowly scoped comparison for one existing Grunt (cached textured articulated parts first, optionally baked frames from the same original rig). Do not implement a general sprite conversion or alter combat cadence, hitboxes or gameplay. Define visual/motion/trace parity and measured timing/draw-call gates before implementation. Physical integrated graphics and RTX A1000 remain separate NOT_RUN gates; software VM failure does not establish an iGPU minimum. Keep V1.0 on HOLD. No implementation, merge or tag was authorized or performed.
+
 ## Latest scope correction — ordinary laptops without discrete graphics
 
 The owner challenged treating a GPU-equipped developer laptop as the entire product audience. RTX A1000 is the existing reference performance device, **not an approved minimum hardware specification**. Do not interpret hardware acceleration as requiring a dedicated GPU. A Windows laptop with Intel/AMD integrated graphics and a working graphics driver is a separate target from a CPU-only software renderer such as Microsoft Basic Render Driver. The previous [evidence recheck](reviews/integration-v098/windows-rc/HANDOFF_EVIDENCE_RECHECK.md) remains valid for the measurements, but its exclusion of further low-end investigation is superseded by this clarification.
