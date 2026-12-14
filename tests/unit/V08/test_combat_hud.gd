@@ -239,7 +239,11 @@ func test_layout_signature_ignores_ticking_values_but_not_structure() -> void:
 	assert_ne(ui.call("_make_layout_signature", mage), signature)
 	var loot: Dictionary = base.duplicate(true)
 	loot["inventory"] = []
-	assert_ne(ui.call("_make_layout_signature", loot), signature, "pack contents still rebuild the pack panel")
+	assert_eq(ui.call("_make_layout_signature", loot), signature, "closed pack contents update the HUD count without rebuilding the tree")
+	ui.set("_inventory_open", true)
+	var open_signature: String = ui.call("_make_layout_signature", base)
+	assert_ne(open_signature, signature, "opening the pack is a structural change")
+	assert_ne(ui.call("_make_layout_signature", loot), open_signature, "open pack contents still rebuild the visible pack panel")
 	ui.free()
 
 

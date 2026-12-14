@@ -125,3 +125,72 @@ func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 	assert_false(bool(main.get("_boss_safe_fit")), "ordinary wave restores ordinary fit")
 	assert_true(zone.grow(1.0).encloses(_arena_rect(main)))
 	(main.get("_game") as MvpGame).stop_run()
+
+
+func test_closed_pack_loot_updates_count_and_first_open_and_equip_use_committed_data() -> void:
+	var main: Control = await _running_main()
+	var game: MvpGame = main.get("_game")
+	# Keep this composition test deterministic; explicit game.step() still
+	# follows the normal authoritative boundary action path.
+	game.clock().set_process(false)
+	var button := main.find_child("CombatInventory", true, false) as Button
+	assert_not_null(button)
+	if button == null:
+		game.stop_run()
+		return
+	button.grab_focus()
+	assert_true(button.has_focus())
+	var signature: String = String(main.get("_layout_signature"))
+	var bar: ProgressBar = (main.get("_hud_controls") as Dictionary)["player_hp_bar"]
+	var before_count: int = game.get_read_model()["inventory"].size()
+	assert_null(main.find_child("PackAndEquipment", true, false))
+	# Deterministic loot admission fixture in the isolated profile; no
+	# dependence on RNG, enemy drops or synthetic replacement UI models.
+	var item: InventoryAdmitResult = game._inventory.admit(&"iron_falchion")
+	assert_true(item.is_accepted())
+	if not item.is_accepted():
+		game.stop_run()
+		return
+	main.call("_refresh", game.get_read_model())
+	assert_eq(button.text, "OPEN INVENTORY  ·  %d / 24" % (before_count + 1))
+	assert_eq(String(main.get("_layout_signature")), signature)
+	assert_same((main.get("_hud_controls") as Dictionary)["player_hp_bar"], bar)
+	assert_same(main.find_child("CombatInventory", true, false), button)
+	assert_true(button.has_focus(), "closed-pack loot does not steal focus")
+	assert_null(main.find_child("PackAndEquipment", true, false), "no hidden pack allocated")
+
+	button.pressed.emit()
+	await wait_process_frames(2)
+	var panel := main.find_child("PackAndEquipment", true, false) as Control
+	assert_not_null(panel, "first open constructs the current pack")
+	if panel == null:
+		game.stop_run()
+		return
+	assert_true(panel.is_visible_in_tree())
+	var equip := panel.find_child("Equip_%s" % item.item_instance_id, true, false) as Button
+	assert_not_null(equip, "newly admitted item is available on first open")
+	if equip == null:
+		game.stop_run()
+		return
+	assert_false(equip.disabled)
+	assert_eq(((panel.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "%d / 24" % (before_count + 1))
+	assert_true(game.get_read_model()["equipment"].get("weapon", {}).is_empty())
+	equip.pressed.emit()
+	assert_true(game.get_read_model()["equipment"].get("weapon", {}).is_empty(), "queued equip is not an early commit")
+	assert_true(game.step().ran)
+	await wait_process_frames(2)
+	var committed: Dictionary = game.get_read_model()
+	assert_eq(String(committed["equipment"].get("weapon", {}).get("item_instance_id", "")), item.item_instance_id)
+	assert_eq(String(committed["equipment"].get("weapon", {}).get("template_id", "")), "iron_falchion")
+	assert_eq(committed["inventory"].size(), before_count)
+	panel = main.find_child("PackAndEquipment", true, false) as Control
+	assert_not_null(panel, "the open pack remains mounted after the committed equip")
+	if panel != null:
+		assert_true(panel.is_visible_in_tree())
+		assert_null(panel.find_child("Equip_%s" % item.item_instance_id, true, false), "equipped item leaves the pack rows")
+		assert_not_null(panel.find_child("Unequip_weapon", true, false), "committed weapon appears in its slot")
+		assert_eq(((panel.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "%d / 24" % before_count)
+		main.call("_toggle_inventory")
+		await wait_process_frames(2)
+		assert_null(main.find_child("PackAndEquipment", true, false), "closing frees the refreshed pack")
+	game.stop_run()
