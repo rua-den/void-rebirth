@@ -38,3 +38,9 @@ V0.9.1 live player integration and presentation fixes passed Milo's exercised Li
 ## V0.9.3 — isolated arena readability experiment
 
 V0.9.2 [independent review](reviews/integration-v092/INDEPENDENT_REVIEW.md) confirms 709/709 candidate tests, eight identical traces, HUD P3 closed and continuous earned Warden/Farm coverage. P2 remains partial, especially the 720p Warden fit. Follow Milo's proposed ground-only A/B: [V0.9.3 candidate](reviews/integration-v093/CANDIDATE.md). Menu card changes are separate and deferred; character lock, combat and boss fit remain unchanged. New independent verification, Windows/performance and owner acceptance pending; no main merge.
+
+## V0.9.4 — owner direction: character only; environment at V2
+
+The V0.9.3 floor wash passed sampled silhouette readability and 711/711 tests but altered stone depth. The owner explicitly defers all environment/map art work to V2. Preserve the [floor A/B evidence](reviews/integration-v093/INDEPENDENT_REVIEW.md); revert the experimental floor/test files to the verified V0.9.2 originals for V1.0. Do not tune the wash to 0.45 on this branch.
+
+The owner authorizes 5–10% thicker character strokes and rim, not a redesign. [V0.9.4 candidate](reviews/integration-v094/CANDIDATE.md): +7.5% shared body strokes and +10% live outline, same head/hand radius, colors, rounded bare contact envelope, animation, bones, mounts, gear, camera and combat. The updated [character lock](CHARACTER_BASE_LOCK.md) is a candidate pending native review/owner acceptance. Test in actual gameplay, menu, HUD and current equipment/weapon labs. No further cosmetic scope without owner direction. V2 includes environment overhaul with floor materials/contrast, enemies, boss and gear art; prior wash experiment is research, not a locked map design. No merge or V1.0 declaration before owner decision.
