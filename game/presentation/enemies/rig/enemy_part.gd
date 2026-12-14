@@ -13,6 +13,7 @@ enum Shape { NONE, POLY, LIMB, DISC, EYE, LINE, FLAME, GLOW }
 const LIGHT_DIR: Vector2 = Vector2(-0.55, -0.83)
 const OUTLINE_PAD: float = 3.8
 const OUTLINE_MIN: float = 1.9
+const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atlas.gd")
 
 @export var shape: Shape = Shape.NONE:
 	set(value):
@@ -81,11 +82,13 @@ const OUTLINE_MIN: float = 1.9
 var _rig: EnemyRig
 var _rig_checked: bool = false
 var _lit_side: float = -1.0
+var _grunt_atlas_path: String = ""
 
 
 func _enter_tree() -> void:
 	_rig = null
 	_rig_checked = false
+	_grunt_atlas_path = ""
 
 
 func rig() -> EnemyRig:
@@ -124,6 +127,8 @@ func _scale_factor() -> float:
 func _draw() -> void:
 	if shape == Shape.NONE:
 		return
+	if GruntAtlas.try_load() and _draw_grunt_atlas():
+		return
 	var enr: float = _enrage()
 	var fade: float = 1.0
 	if enrage_only:
@@ -150,6 +155,17 @@ func _draw() -> void:
 			_draw_flame(col, fade)
 		Shape.GLOW:
 			_draw_glow(col)
+
+
+func _draw_grunt_atlas() -> bool:
+	var r: EnemyRig = rig()
+	# Keep the original procedural hit flash and every non-Grunt untouched.
+	if r == null or r.enemy_id != &"grunt" or r.flash != 0.0 or r.enrage != 0.0:
+		return false
+	if _grunt_atlas_path.is_empty():
+		_grunt_atlas_path = String(r.get_path_to(self))
+	var side: int = int(_lit_side) if shape == Shape.LIMB and rim.a > 0.0 else 0
+	return GruntAtlas.draw_part(self,GruntAtlas.key(_grunt_atlas_path,r.tone,r.hue,side))
 
 
 # --- drawing -------------------------------------------------------------------------------------
