@@ -206,6 +206,30 @@ func test_normal_arena_instantiates_one_locked_body_for_both_classes() -> void:
 		assert_true(rig.is_processing(), "actual arena rig remains animated")
 		assert_eq(body.equipped_armor_tier(),0,"no baked armor")
 		assert_eq(body.get_loadout(),"sword" if i==0 else "staff")
+		var polygons: Array[Node] = body.find_children("*","Polygon2D",true,false)
+		assert_gt(polygons.size(),10,"existing sword/staff and gear geometry")
+		var default_aa: bool = not OS.get_cmdline_user_args().has(LiveBody.EQUIPMENT_AA_OPT_OUT)
+		var vertices: Dictionary = {}
+		var transforms: Dictionary = {}
+		var colors: Dictionary = {}
+		var visibility: Dictionary = {}
+		for node: Node in polygons:
+			var poly := node as Polygon2D
+			assert_eq(poly.antialiased,default_aa)
+			vertices[poly] = poly.polygon
+			transforms[poly] = poly.transform
+			colors[poly] = poly.color
+			visibility[poly] = poly.visible
+		for enabled: bool in [false,true,default_aa]:
+			body.set_equipment_antialiasing(enabled)
+			for node: Node in polygons:
+				var poly := node as Polygon2D
+				assert_eq(poly.antialiased,enabled)
+				assert_eq(poly.polygon,vertices[poly])
+				assert_eq(poly.transform,transforms[poly])
+				assert_eq(poly.color,colors[poly])
+				assert_eq(poly.visible,visibility[poly])
+			assert_eq(body.find_children("*","Polygon2D",true,false).size(),polygons.size(),"AA adds no nodes")
 		assert_eq(rig.rendered_motion_id(),"combat_idle" if i==0 else "mage_idle")
 		assert_not_null(rig.anchor(&"WeaponAnchor"))
 		assert_eq(rig.position,Vector2(12,18))

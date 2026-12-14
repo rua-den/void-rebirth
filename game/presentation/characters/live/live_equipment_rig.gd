@@ -6,6 +6,8 @@ extends "res://game/presentation/characters/production_lab/equipment_v08/equipme
 # Body mass is shared in equipment_rig; do not scale skeleton or mounts.
 const LIVE_RIM := Color("6b6078")
 const LIVE_RIM_WIDTH: float = 3.3
+# Live equipment only: body strokes and circles already use AA.
+const EQUIPMENT_AA_OPT_OUT: String = "--no-player-polygon-aa"
 var _original_colors: Dictionary = {}
 var _trinkets: Dictionary = {}
 var _armor_tier: int = 0
@@ -29,7 +31,15 @@ func _ready() -> void:
     _poly(shard,[Vector2(-9,0),Vector2(0,-7),Vector2(12,0),Vector2(0,7)],Color.WHITE)
     _poly(shard,[Vector2(-5,0),Vector2(0,-3),Vector2(7,0),Vector2(0,3)],Color.WHITE)
     _trinkets = {&"trinket_bone":bone,&"trinket_ember":ember,&"trinket_void":shard}
+    set_equipment_antialiasing(not OS.get_cmdline_user_args().has(EQUIPMENT_AA_OPT_OUT))
     _set_visibility()
+
+## Set once after construction, including gear hidden until equip.
+## No new nodes, per-frame traversal, or global renderer changes.
+func set_equipment_antialiasing(enabled: bool) -> void:
+    for node: Node in find_children("*","Polygon2D",true,false):
+        var poly := node as Polygon2D
+        poly.antialiased = enabled
 
 func _recolor(parts: Array,colors: Array[Color]) -> void:
     for i: int in mini(parts.size(),colors.size()):

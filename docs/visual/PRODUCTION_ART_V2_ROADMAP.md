@@ -62,3 +62,7 @@ Owner Windows [V0.9.5 log](reviews/integration-v095/windows/godot.log) establish
 ## V0.9.6 — owner experience improved; freeze scope for final review
 
 [Owner playtest](reviews/integration-v096/OWNER_PLAYTEST.md) records Mage 4x 58.22 weighted FPS over 144.22s at a reported 1860x1046 window, ~239.92 steps/s and no logged renderer errors. Owner reports both classes feel acceptable; the latest log only establishes Mage combat. Native 1080p sustained/late-wave, Warrior, release-package and independent technical acceptance remain separate. The owner explicitly defers UI/UX polish. Freeze source/art scope and seek one final Milo verdict, not another cosmetic iteration. Keep performance and correctness blockers reviewable, document residuals and owner decision, no main merge or tag before approval.
+
+## V0.9.7 — reversible equipment AA
+
+Owner approved a bounded live-equipment AA trial after V0.9.6 canonical PASS. [Candidate](reviews/integration-v097/CANDIDATE.md), baseline `037ed3ab9d3c710bee3b2eb789eee935a1216b61`. No redesign or global renderer change. Native visual/pacing and exact-source review pending. Revert the single commit if needed; retain V2 art/UI scope and the device acceptance gate.
