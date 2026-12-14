@@ -8,6 +8,19 @@ const LIVE_RIM := Color("6b6078")
 const LIVE_RIM_WIDTH: float = 3.3
 # Live equipment only: body strokes and circles already use AA.
 const EQUIPMENT_AA_OPT_OUT: String = "--no-player-polygon-aa"
+# V0.9.8: use the enemy art's dark ink for gear, and keep the locked
+# graphite body readable with a slightly wider muted contrast rim.
+# The fill widths, palette and sole/grip geometry are not changed.
+const PLAYER_INK_OPT_OUT: String = "--no-player-ink"
+const READABLE_RIM_WIDTH: float = 5.5
+const GEAR_INK := VoidTokens.OUTLINE
+const GEAR_INK_MIN: float = 2.0
+const GEAR_INK_MAX: float = 4.5
+const GEAR_HIGHLIGHT_WIDTH: float = 2.0
+const GEAR_LIGHT := Vector2(-0.55, -0.83)
+var _player_ink_enabled: bool = true
+var _gear_ink_lines: Array[Line2D] = []
+var _gear_highlights: Dictionary = {}
 var _original_colors: Dictionary = {}
 var _trinkets: Dictionary = {}
 var _armor_tier: int = 0
@@ -32,6 +45,8 @@ func _ready() -> void:
     _poly(shard,[Vector2(-5,0),Vector2(0,-3),Vector2(7,0),Vector2(0,3)],Color.WHITE)
     _trinkets = {&"trinket_bone":bone,&"trinket_ember":ember,&"trinket_void":shard}
     set_equipment_antialiasing(not OS.get_cmdline_user_args().has(EQUIPMENT_AA_OPT_OUT))
+    _build_gear_ink()
+    set_player_ink_enabled(not OS.get_cmdline_user_args().has(PLAYER_INK_OPT_OUT))
     _set_visibility()
 
 ## Set once after construction, including gear hidden until equip.
@@ -40,6 +55,119 @@ func set_equipment_antialiasing(enabled: bool) -> void:
     for node: Node in find_children("*","Polygon2D",true,false):
         var poly := node as Polygon2D
         poly.antialiased = enabled
+
+## Ink is a child of the existing fill polygon, so it inherits gear
+## visibility, mounting, mirroring and layering. Never insert a sibling
+## into the ordered weapon/staff/armor arrays used by recoloring and fit.
+func _build_gear_ink() -> void:
+    # Existing blade/guard and shaft/crystal housing only. Their authored
+    # inner highlights and grips remain untouched.
+    for index: int in [1,2]:
+        _ink_polygon(_sword_parts[index] as Polygon2D,false)
+    for index: int in [0,2]:
+        _ink_polygon(_staff.get_child(index) as Polygon2D,false)
+    for part: Node2D in _armor_parts:
+        _ink_polygon(part.get_child(0) as Polygon2D,true)
+    for part: Node2D in _trinkets.values():
+        _ink_polygon(part.get_child(0) as Polygon2D,false)
+
+
+static func gear_ink_width(points: PackedVector2Array) -> float:
+    if points.size()<3:
+        return 0.0
+    var bounds := Rect2(points[0],Vector2.ZERO)
+    for point: Vector2 in points:
+        bounds = bounds.expand(point)
+    return clampf(minf(bounds.size.x,bounds.size.y)*0.25,GEAR_INK_MIN,GEAR_INK_MAX)
+
+
+## A single short inset bevel on an armor face, selected in local space.
+## No per-frame lighting or geometry changes. Small faces omit the bevel.
+static func gear_highlight_points(points: PackedVector2Array, ink_width: float) -> PackedVector2Array:
+    if points.size()<3:
+        return PackedVector2Array()
+    var bounds := Rect2(points[0],Vector2.ZERO)
+    var area: float = 0.0
+    for i: int in points.size():
+        bounds = bounds.expand(points[i])
+        area += points[i].cross(points[(i+1)%points.size()])
+    if absf(area)<0.001 or minf(bounds.size.x,bounds.size.y)<12.0:
+        return PackedVector2Array()
+    var winding: float = 1.0 if area>0.0 else -1.0
+    var best: float = 0.0
+    var result := PackedVector2Array()
+    for i: int in points.size():
+        var a: Vector2 = points[i]
+        var b: Vector2 = points[(i+1)%points.size()]
+        var edge: Vector2 = b-a
+        if edge.length()<12.0:
+            continue
+        var outward: Vector2 = Vector2(edge.y,-edge.x).normalized()*winding
+        var facing: float = outward.dot(GEAR_LIGHT.normalized())
+        if facing<0.35:
+            continue
+        var score: float = facing*edge.length()
+        if score<=best:
+            continue
+        var inset: Vector2 = -outward*(ink_width*0.5+1.5)
+        var p0: Vector2 = a.lerp(b,0.22)+inset
+        var p1: Vector2 = a.lerp(b,0.78)+inset
+        # Keep the bevel inside even on tapered/concave faces.
+        if not Geometry2D.is_point_in_polygon(p0,points) or not Geometry2D.is_point_in_polygon(p1,points) or not Geometry2D.is_point_in_polygon((p0+p1)*0.5,points):
+            continue
+        best = score
+        result = PackedVector2Array([p0,p1])
+    return result
+
+
+func _ink_polygon(poly: Polygon2D, with_highlight: bool) -> void:
+    if poly==null or poly.polygon.size()<3:
+        return
+    var width: float = gear_ink_width(poly.polygon)
+    var ink := Line2D.new()
+    ink.name = "LiveGearInk"
+    ink.points = poly.polygon
+    ink.closed = true
+    ink.width = width
+    ink.default_color = GEAR_INK
+    ink.joint_mode = Line2D.LINE_JOINT_ROUND
+    ink.antialiased = true
+    poly.add_child(ink)
+    _gear_ink_lines.append(ink)
+    if with_highlight:
+        var bevel: PackedVector2Array = gear_highlight_points(poly.polygon,width)
+        if bevel.size()==2:
+            var highlight := Line2D.new()
+            highlight.name = "LiveGearBevel"
+            highlight.points = bevel
+            highlight.width = GEAR_HIGHLIGHT_WIDTH
+            highlight.default_color = poly.color.lightened(0.35)
+            highlight.begin_cap_mode = Line2D.LINE_CAP_ROUND
+            highlight.end_cap_mode = Line2D.LINE_CAP_ROUND
+            highlight.antialiased = true
+            poly.add_child(highlight)
+            _gear_highlights[poly] = highlight
+            _gear_ink_lines.append(highlight)
+
+
+func set_player_ink_enabled(enabled: bool) -> void:
+    _player_ink_enabled = enabled
+    for line: Line2D in _gear_ink_lines:
+        line.visible = enabled
+    queue_redraw()
+
+
+func player_ink_enabled() -> bool:
+    return _player_ink_enabled
+
+
+func live_rim_width() -> float:
+    return READABLE_RIM_WIDTH if _player_ink_enabled else LIVE_RIM_WIDTH
+
+
+func gear_ink_lines() -> Array[Line2D]:
+    return _gear_ink_lines.duplicate()
+
 
 func _recolor(parts: Array,colors: Array[Color]) -> void:
     for i: int in mini(parts.size(),colors.size()):
@@ -72,6 +200,11 @@ func apply_looks(looks: Dictionary) -> void:
             var poly := part.get_child(i) as Polygon2D
             if poly != null:
                 poly.color = trinket.primary if i==0 else trinket.accent
+    # Existing fill colors remain authoritative. Recolor the bevel only
+    # at the same equipment update boundary, not on animation frames.
+    for poly: Polygon2D in _gear_highlights:
+        var highlight: Line2D = _gear_highlights[poly]
+        highlight.default_color = poly.color.lightened(0.35)
     set_armor(_armor_tier>0)
 
 func _set_visibility() -> void:
@@ -102,20 +235,21 @@ func equipped_armor_tier() -> int:
 func equipped_trinket_key() -> StringName:
     return _trinket_key
 
-# A thin silhouette underlay matched to the shared production fill geometry.
+# A muted silhouette underlay matched to the shared production fill geometry.
 # No light/shader, new body node, boot stripe or changes to solved joints.
 func _draw() -> void:
     if _pose.is_empty():
         return
+    var rim_width: float = live_rim_width()
     draw_set_transform(Vector2.ZERO,0.0,Vector2(-1.0 if _left else 1.0,1.0))
     for side: String in ["l","r"]:
-        _capsule(_pose["hip"],_pose[side+"_knee"],body_stroke_width(18.0)+LIVE_RIM_WIDTH,LIVE_RIM)
-        _capsule(_pose[side+"_knee"],bare_draw_tip(side),body_stroke_width(16.0)+LIVE_RIM_WIDTH,LIVE_RIM)
-        _capsule(_pose["shoulder"],_pose[side+"_elbow"],body_stroke_width(15.0)+LIVE_RIM_WIDTH,LIVE_RIM)
-        _capsule(_pose[side+"_elbow"],_pose[side+"_wrist"],body_stroke_width(14.0)+LIVE_RIM_WIDTH,LIVE_RIM)
-        draw_circle(_pose[side+"_wrist"],9.0+LIVE_RIM_WIDTH*0.5,LIVE_RIM,true,-1.0,true)
-    _capsule(_pose["hip"],_pose["neck"],body_stroke_width(21.0)+LIVE_RIM_WIDTH,LIVE_RIM)
-    _capsule(_pose["neck"],_pose["head"],body_stroke_width(15.0)+LIVE_RIM_WIDTH,LIVE_RIM)
-    draw_circle(_pose["head"],Motion.HEAD_RADIUS+LIVE_RIM_WIDTH*0.5,LIVE_RIM,true,-1.0,true)
+        _capsule(_pose["hip"],_pose[side+"_knee"],body_stroke_width(18.0)+rim_width,LIVE_RIM)
+        _capsule(_pose[side+"_knee"],bare_draw_tip(side),body_stroke_width(16.0)+rim_width,LIVE_RIM)
+        _capsule(_pose["shoulder"],_pose[side+"_elbow"],body_stroke_width(15.0)+rim_width,LIVE_RIM)
+        _capsule(_pose[side+"_elbow"],_pose[side+"_wrist"],body_stroke_width(14.0)+rim_width,LIVE_RIM)
+        draw_circle(_pose[side+"_wrist"],9.0+rim_width*0.5,LIVE_RIM,true,-1.0,true)
+    _capsule(_pose["hip"],_pose["neck"],body_stroke_width(21.0)+rim_width,LIVE_RIM)
+    _capsule(_pose["neck"],_pose["head"],body_stroke_width(15.0)+rim_width,LIVE_RIM)
+    draw_circle(_pose["head"],Motion.HEAD_RADIUS+rim_width*0.5,LIVE_RIM,true,-1.0,true)
     draw_set_transform(Vector2.ZERO)
     super._draw()

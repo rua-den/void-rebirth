@@ -195,7 +195,8 @@ func test_normal_arena_instantiates_one_locked_body_for_both_classes() -> void:
 		assert_eq(body.get_body_palette()["primary"],Color("17171c"))
 		assert_eq(body.get_body_palette()["far_limb"],Color("29292f"))
 		assert_eq(LiveBody.LIVE_RIM, Color("6b6078"), "live-only contrast tint")
-		assert_almost_eq(LiveBody.LIVE_RIM_WIDTH, 3.3, 0.00001, "owner-authorized ten percent rim lift")
+		assert_almost_eq(LiveBody.LIVE_RIM_WIDTH, 3.3, 0.00001, "unchanged V0.9.7 diagnostic baseline rim")
+		assert_almost_eq(LiveBody.READABLE_RIM_WIDTH, 5.5, 0.00001, "bounded live rim, not a fill width change")
 		assert_almost_eq(body.body_stroke_width(21.0), 22.575, 0.00001, "shared seven and a half percent torso stroke")
 		assert_almost_eq(body.body_stroke_width(16.0), 17.2, 0.00001, "shared shin stroke")
 		for side: String in ["l","r"]:
@@ -230,6 +231,40 @@ func test_normal_arena_instantiates_one_locked_body_for_both_classes() -> void:
 				assert_eq(poly.color,colors[poly])
 				assert_eq(poly.visible,visibility[poly])
 			assert_eq(body.find_children("*","Polygon2D",true,false).size(),polygons.size(),"AA adds no nodes")
+		var default_ink: bool = not OS.get_cmdline_user_args().has(LiveBody.PLAYER_INK_OPT_OUT)
+		assert_eq(body.player_ink_enabled(),default_ink)
+		var ink_lines: Array[Line2D] = body.gear_ink_lines()
+		assert_gt(ink_lines.size(),10,"live equipment outlines and armor bevels exist")
+		var visible_edges: int = 0
+		for line: Line2D in ink_lines:
+			assert_true(line.get_parent() is Polygon2D,"ink inherits the original fill transform and visibility")
+			assert_true(line.antialiased)
+			assert_eq(line.visible,default_ink)
+			if line.closed:
+				assert_eq(line.default_color,VoidTokens.OUTLINE)
+				assert_eq(line.points,(line.get_parent() as Polygon2D).polygon)
+				assert_gte(line.width,LiveBody.GEAR_INK_MIN)
+				assert_lte(line.width,LiveBody.GEAR_INK_MAX)
+				if default_ink and line.is_visible_in_tree():
+					visible_edges += 1
+			else:
+				assert_eq(line.points.size(),2)
+				assert_almost_eq(line.width,LiveBody.GEAR_HIGHLIGHT_WIDTH,0.00001)
+		if default_ink:
+			assert_eq(visible_edges,2,"only active bare sword/staff outer edges are visible")
+		for enabled: bool in [false,true,default_ink]:
+			body.set_player_ink_enabled(enabled)
+			assert_eq(body.player_ink_enabled(),enabled)
+			assert_almost_eq(body.live_rim_width(),5.5 if enabled else 3.3,0.00001)
+			for line: Line2D in ink_lines:
+				assert_eq(line.visible,enabled)
+			for node: Node in polygons:
+				var poly := node as Polygon2D
+				assert_eq(poly.polygon,vertices[poly])
+				assert_eq(poly.transform,transforms[poly])
+				assert_eq(poly.color,colors[poly])
+				assert_eq(poly.visible,visibility[poly])
+			assert_eq(body.gear_ink_lines().size(),ink_lines.size(),"toggling never allocates more ink")
 		assert_eq(rig.rendered_motion_id(),"combat_idle" if i==0 else "mage_idle")
 		assert_not_null(rig.anchor(&"WeaponAnchor"))
 		assert_eq(rig.position,Vector2(12,18))

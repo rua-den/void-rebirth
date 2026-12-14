@@ -66,3 +66,7 @@ Owner Windows [V0.9.5 log](reviews/integration-v095/windows/godot.log) establish
 ## V0.9.7 — reversible equipment AA
 
 Owner approved a bounded live-equipment AA trial after V0.9.6 canonical PASS. [Candidate](reviews/integration-v097/CANDIDATE.md), baseline `037ed3ab9d3c710bee3b2eb789eee935a1216b61`. No redesign or global renderer change. Native visual/pacing and exact-source review pending. Revert the single commit if needed; retain V2 art/UI scope and the device acceptance gate.
+
+## V0.9.8 — bounded live player ink
+
+Owner authorizes correcting player outline clarity relative to enemies after V0.9.7. [Candidate](reviews/integration-v098/CANDIDATE.md): live-only rim, gear ink and short bevels; locked body fill and polygons untouched. Native visual and pacing acceptance pending; reversible without history rewrite. No UI/map/enemy redesign or release declaration. See active handoff.
