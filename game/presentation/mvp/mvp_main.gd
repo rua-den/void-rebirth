@@ -51,6 +51,14 @@ const _BOSS_VISUAL_TOP: float = 350.0
 const _BOSS_VISUAL_BOTTOM: float = 40.0
 var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
+# Bounded, low-rate diagnostic summaries; frame intervals are CPU/wall
+# observations, not GPU timings. F5 and exported builds use the same logger.
+const _PERF_WINDOW_US: int = 10000000
+const _PERF_MAX_SAMPLES: int = 20000
+var _perf_samples := PackedFloat32Array()
+var _perf_last_us: int = 0
+var _perf_start_us: int = 0
+var _perf_scope: String = ""
 
 
 func _ready() -> void:
@@ -93,6 +101,7 @@ func _process(delta: float) -> void:
 	if _profile_ready:
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
+	_sample_performance()
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
 		_refresh(_current_read_model())
@@ -103,7 +112,53 @@ func _process(delta: float) -> void:
 		_refresh(_current_read_model())
 
 
+func _sample_performance() -> void:
+	if not _profile_ready or _arena_view == null:
+		return
+	var now: int = Time.get_ticks_usec()
+	var running: bool = String(_last_model.get("app_state", "")) == "RUNNING" and not _game.presentation_paused()
+	var scope: String = "%s:%d:%s" % [String(_last_model.get("selected_character_id", "")), _game.time_scale, String(_last_model.get("run_mode", ""))]
+	if not running or scope != _perf_scope:
+		_flush_performance()
+		_perf_scope = scope if running else ""
+		_perf_start_us = now if running else 0
+		_perf_last_us = now if running else 0
+		return
+	if _perf_last_us > 0 and _perf_samples.size() < _PERF_MAX_SAMPLES:
+		_perf_samples.append(float(now - _perf_last_us) / 1000.0)
+	_perf_last_us = now
+	if now - _perf_start_us >= _PERF_WINDOW_US or _perf_samples.size() >= _PERF_MAX_SAMPLES:
+		_flush_performance()
+		_perf_start_us = now
+
+
+func _flush_performance() -> void:
+	if _perf_samples.size() < 2:
+		_perf_samples.clear()
+		return
+	var elapsed_ms: float = 0.0
+	var hitches: int = 0
+	for ms: float in _perf_samples:
+		elapsed_ms += ms
+		if ms > 33.333:
+			hitches += 1
+	_perf_samples.sort()
+	var n: int = _perf_samples.size()
+	var p95: float = _perf_samples[clampi(ceili(0.95 * n) - 1, 0, n - 1)]
+	var p99: float = _perf_samples[clampi(ceili(0.99 * n) - 1, 0, n - 1)]
+	var window_size: Vector2i = DisplayServer.window_get_size()
+	print("[PERF] scope=%s window=%dx%d viewport=%s frames=%d seconds=%.2f mean_fps=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f hitches_over_33ms=%d draw_calls=%d nodes=%d enemies=%d dying=%d fx=%d contact_queue=%d contact_fallbacks=%d" % [
+		_perf_scope, window_size.x, window_size.y, str(get_viewport_rect().size), n, elapsed_ms / 1000.0, 1000.0 * n / maxf(0.001, elapsed_ms),
+		p95, p99, _perf_samples[n - 1], hitches, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), _arena_view.enemy_layer().live_count(),
+		_arena_view.enemy_layer().dying_count(), _arena_view.fx_layer().live_count(), _arena_view.live_contact_count(), _arena_view.live_contact_fallbacks()
+	])
+	_perf_samples.clear()
+
+
 func _exit_tree() -> void:
+	if _arena_view != null and is_instance_valid(_arena_view) and _arena_view.is_inside_tree():
+		_flush_performance()
 	if _game != null and _profile_ready and not _quit_checkpointed:
 		_game.request_quit_checkpoint()
 
@@ -166,6 +221,9 @@ func _build_shell() -> void:
 	_arena_view.name = "ArenaView"
 	_arena_view.position = get_viewport_rect().size * 0.5
 	add_child(_arena_view)
+	# Owner target: Full HD responsiveness. Use the existing cheap cosmetic
+	# mode for live gameplay, not lower resolution or fewer combat actors.
+	_arena_view.set_reduced_effects(true)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
@@ -306,10 +364,9 @@ func _fit_arena() -> void:
 func _toggle_inventory() -> void:
 	# Keep the pack closed during normal combat so the central arena stays visible.
 	_inventory_open = not _inventory_open
-	if _inventory_panel != null: _inventory_panel.visible = _inventory_open and String(_last_model.get("app_state", "")) != "FAILED"
-	if _inventory_toggle_button != null:
-		_inventory_toggle_button.text = "%s INVENTORY  ·  %d / 24" % ["CLOSE" if _inventory_open else "OPEN", _last_model.get("inventory", []).size()]
-	_layout_signature = _make_layout_signature(_last_model)
+	# Closed inventory content can be stale by design; rebuild from the
+	# current committed model only when the player opens/closes the panel.
+	_refresh(_current_read_model(), true)
 
 
 func _toggle_menu_inventory() -> void:
@@ -390,14 +447,9 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 		if int(event.get("generation", -1)) != current_generation or int(event.get("attempt_id", -1)) != current_attempt or String(event.get("character_id", "")) != current_character:
 			continue
 		accepted.append(event)
-		if event.get("type", &"") == SimEvent.ATTACK_HIT:
-			var target: Variant = event.get("target_position", Vector2.INF)
-			var aim: Vector2 = target if target is Vector2 else Vector2.INF
-			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]), aim)
 	if accepted.is_empty():
 		return
-	_arena_view.apply_combat_events(accepted)
-	if _audio != null: _audio.apply_events(accepted)
+	_arena_view.apply_live_combat_events(accepted)
 	var live_rig: PlayerRig = _arena_view.get_node_or_null("PlayerStickmanRig") as PlayerRig
 	var live_player_id: int = -1 if live_rig == null else live_rig.actor_ref.actor_id
 	for event: Dictionary in accepted:
@@ -484,12 +536,17 @@ func _make_layout_signature(model: Dictionary) -> String:
 	var shape: Dictionary = {}
 	for key: String in [
 		"app_state", "selected_character_id", "class_id", "area_id", "area_name", "areas",
-		"available_characters", "run_mode", "inventory", "equipment", "stats"
+		"available_characters", "run_mode"
 	]:
 		shape[key] = model.get(key)
-	# Wave, cycle, phase, speed and boss values are pushed into the existing HUD nodes by
-	# CombatHud.update, so they deliberately stay out of the rebuild signature.
+	# The dynamic HUD already handles HP, EXP, level and inventory count.
+	# Loot/stat changes must not rebuild the portrait, controls and hidden
+	# inventory in the middle of a fast fight.
 	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
+	if in_menu or _inventory_open:
+		for key: String in ["inventory", "equipment", "stats"]:
+			shape[key] = model.get(key)
+	# Wave, cycle, phase, speed and boss values are pushed into existing HUD nodes.
 	shape["menu_level"] = int(model.get("level", 1)) if in_menu else 0
 	shape["menu_exp"] = int(model.get("exp", 0)) if in_menu else 0
 	shape["menu_inventory_open"] = _menu_inventory_open

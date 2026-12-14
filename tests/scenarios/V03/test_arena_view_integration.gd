@@ -392,3 +392,50 @@ func test_expired_pending_direction_is_not_reused_by_next_action() -> void:
 	_assert_live_facing(rig, -1.0, "locomotion may face again after the action")
 	assert_true(view.play_combat_action(ref, Vector2(100, 0)))
 	_assert_live_facing(rig, 1.0, "new cue uses its own direction")
+
+
+func test_live_contact_retains_removed_enemy_and_releases_only_at_visible_key() -> void:
+	for class_id: StringName in [&"warrior", &"mage"]:
+		var view: ArenaView = add_child_autofree(ArenaView.new())
+		var player_ref := ActorRef.create(1, 1)
+		var enemy_ref := ActorRef.create(1, 2)
+		var snap := _snapshot(1, 1, Vector2.ZERO, class_id)
+		var enemy := CombatantSnapshot.new()
+		enemy.team = Combatant.Team.ENEMY
+		enemy.actor = ActorSnapshot.create(enemy_ref, &"grunt", &"enemy", Vector2(60, 0), 10, 10, 30.0)
+		snap.actors.append(enemy)
+		view.render(snap)
+		var victim: EnemyView = view.enemy_layer().view_for(enemy_ref)
+		assert_not_null(victim)
+		view.render(_snapshot(1, 2, Vector2.ZERO, class_id))
+		var rows: Array[Dictionary] = [
+			{"type": SimEvent.ATTACK_HIT, "generation": 1, "attempt_id": 1, "character_id": "p", "event_id": 1, "tick": 2, "actor_id": 1, "target_id": 2, "actor_position": Vector2.ZERO, "target_position": Vector2(60, 0), "formula_damage": 10},
+			{"type": SimEvent.ACTOR_DIED, "generation": 1, "attempt_id": 1, "character_id": "p", "event_id": 2, "tick": 2, "actor_id": 2, "actor_position": Vector2(60, 0)}
+		]
+		view.apply_live_combat_events(rows)
+		var player := _rig(view) as LiveRig
+		assert_eq(view.enemy_layer().live_count(), 0, "authoritative death is never delayed")
+		assert_true(victim.death_waiting_for_contact())
+		assert_eq(view.live_contact_count(), 1)
+		assert_eq(view.fx_layer().live_count(), 0, "hit and death feedback wait for the visible contact")
+		assert_true(player.actor_ref.equals(player_ref))
+		assert_lt(player.action_elapsed(), player.live_contact_time())
+		victim.advance(1.0)
+		assert_false(victim.death_finished(), "held body cannot fade before strike")
+		view.set_presentation_clock(true, 4)
+		view.advance_live_contacts(1.0)
+		player._process(1.0)
+		assert_true(victim.death_waiting_for_contact(), "pause freezes the choreography")
+		view.set_presentation_clock(false, 4)
+		player._process(0.016)
+		player._process(0.1)
+		assert_true(player.live_contact_ready(), "slow frame clamps to the authored contact key")
+		assert_almost_eq(player.action_elapsed(), player.live_contact_time(), 0.00001)
+		view.advance_live_contacts(0.016)
+		assert_false(victim.death_waiting_for_contact())
+		assert_eq(view.live_contact_count(), 0)
+		assert_eq(view.live_contact_fallbacks(), 0)
+		assert_eq(view.fx_layer().count_kind(FxEffect.Kind.DEATH_BURST), 1)
+		assert_eq(view.fx_layer().count_kind(FxEffect.Kind.CAST if class_id==&"mage" else FxEffect.Kind.SLASH), 1)
+		view.clear_presentation()
+		assert_eq(view.live_contact_count(), 0)

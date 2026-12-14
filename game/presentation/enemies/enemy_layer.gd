@@ -136,13 +136,15 @@ func _live(generation: int, actor_id: int) -> EnemyView:
 	return _views.get(key_of(generation, actor_id)) as EnemyView
 
 
-func _kill(generation: int, actor_id: int) -> bool:
+func _kill(generation: int, actor_id: int, wait_for_contact: bool = false, anchor: Vector2 = Vector2.INF) -> bool:
 	var key: int = key_of(generation, actor_id)
 	var view: EnemyView = _views.get(key) as EnemyView
 	if view == null:
 		view = _limbo.get(key) as EnemyView
-	if view == null or not view.play_death(view.actor_ref):
+	if view == null or not view.play_death(view.actor_ref, wait_for_contact):
 		return false
+	if anchor.is_finite():
+		view.position = anchor
 	_views.erase(key)
 	_limbo.erase(key)
 	view.visible = true
@@ -151,6 +153,36 @@ func _kill(generation: int, actor_id: int) -> bool:
 		var oldest: EnemyView = _dying.pop_front()
 		oldest.queue_free()
 	return true
+
+
+## Claim removed bodies before the next snapshot flushes limbo. They are
+## excluded from live_count and bars immediately; only the death visual waits.
+func defer_death_contact(row: Dictionary) -> bool:
+	var generation: int = int(row.get("generation", -1))
+	if generation != _generation or row.get("type") != SimEvent.ACTOR_DIED:
+		return false
+	var anchor: Variant = row.get("actor_position", Vector2.INF)
+	return _kill(generation, int(row.get("actor_id", -1)), true, anchor if anchor is Vector2 else Vector2.INF)
+
+
+func release_death_contact(generation: int, actor_id: int) -> void:
+	for view: EnemyView in _dying:
+		if view.actor_ref.generation == generation and view.actor_ref.actor_id == actor_id:
+			view.release_death_contact()
+			return
+
+
+## Feedback may still use the measured height of a removed/deferred victim.
+func feedback_view_for(ref: ActorRef) -> EnemyView:
+	var key: int = key_of(ref.generation, ref.actor_id)
+	var view: EnemyView = _views.get(key) as EnemyView
+	if view == null:
+		view = _limbo.get(key) as EnemyView
+	if view == null:
+		for dying: EnemyView in _dying:
+			if dying.actor_ref.equals(ref):
+				return dying
+	return view
 
 
 ## Frees every removed actor that no death row claimed (administrative despawn).

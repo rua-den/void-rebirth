@@ -19,6 +19,7 @@ var _tracks: Dictionary[StringName, PackedInt32Array] = {}
 var _targets: Array[Node2D] = []
 var _props: Array[StringName] = []
 var _vector: Array[bool] = []
+var _last_values: Array = []
 
 
 static func bind(p_rig: EnemyRig) -> EnemyAnimator:
@@ -54,6 +55,7 @@ static func bind(p_rig: EnemyRig) -> EnemyAnimator:
 			if idx >= 0:
 				map[idx] = i
 		a._tracks[clip] = map
+	a._last_values.resize(a._targets.size())
 	return a
 
 
@@ -70,14 +72,19 @@ func track_count() -> int:
 	return _targets.size()
 
 
+func _clip_time(clip: StringName, time: float) -> float:
+	var anim: Animation = _clips.get(clip)
+	if anim == null:
+		return 0.0
+	if anim.loop_mode == Animation.LOOP_LINEAR and anim.length > 0.0:
+		time = fposmod(time, anim.length)
+	return clampf(time, 0.0, anim.length)
+
+
 func _sample(clip: StringName, i: int, time: float) -> Variant:
 	var anim: Animation = _clips[clip]
 	var track: int = _tracks[clip][i]
-	if track < 0:
-		return null
-	if anim.loop_mode == Animation.LOOP_LINEAR and anim.length > 0.0:
-		time = fposmod(time, anim.length)
-	return anim.value_track_interpolate(track, clampf(time, 0.0, anim.length))
+	return null if track < 0 else anim.value_track_interpolate(track, time)
 
 
 func _mix(a: Variant, b: Variant, weight: float, is_vector: bool) -> Variant:
@@ -91,7 +98,7 @@ func _mix(a: Variant, b: Variant, weight: float, is_vector: bool) -> Variant:
 ## Writes the pose. `walk_phase` is 0..1 per stride, `attack_t` / `burst_t` are 0..1 progress (or
 ## below 0 when inactive), `hurt_t` is 0..1 progress, `death_time` is seconds since death (-1 alive).
 func apply(clock: float, walk_phase: float, moving: float, attack_t: float, hurt_t: float, burst_t: float, death_time: float) -> void:
-	var idle_len: float = clip_length(&"idle")
+	var idle_time: float = _clip_time(&"idle", clock)
 	var attack_w: float = 0.0
 	if attack_t >= 0.0 and has_clip(&"attack"):
 		attack_w = EnemyDef.env(attack_t, ATTACK_FADE.x, ATTACK_FADE.y)
@@ -105,25 +112,35 @@ func apply(clock: float, walk_phase: float, moving: float, attack_t: float, hurt
 	if death_time >= 0.0 and has_clip(&"death"):
 		death_w = smoothstep(0.0, DEATH_FADE_IN, death_time)
 	var walk_w: float = moving if has_clip(&"walk") else 0.0
-	var walk_time: float = walk_phase * clip_length(&"walk")
+	# Clip-time wrapping and length lookups are identical for every track.
+	# Compute them once per pose, not hundreds of times per enemy.
+	var walk_time: float = _clip_time(&"walk", walk_phase * clip_length(&"walk"))
+	var attack_time: float = _clip_time(&"attack", attack_t * clip_length(&"attack"))
+	var hurt_time: float = _clip_time(&"hurt", hurt_t * clip_length(&"hurt"))
+	var burst_time: float = _clip_time(&"enrage", burst_t * clip_length(&"enrage"))
+	var death_sample: float = _clip_time(&"death", death_time)
 	for i in _targets.size():
 		var vec: bool = _vector[i]
 		var v: Variant = null
 		if walk_w >= 0.999:
 			v = _sample(&"walk", i, walk_time)
 		if v == null:
-			v = _sample(&"idle", i, clock)
+			v = _sample(&"idle", i, idle_time)
 			if v == null:
 				continue
 			if walk_w > 0.001:
 				v = _mix(v, _sample(&"walk", i, walk_time), walk_w, vec)
 		if attack_w > 0.001:
-			v = _mix(v, _sample(&"attack", i, attack_t * clip_length(&"attack")), attack_w, vec)
+			v = _mix(v, _sample(&"attack", i, attack_time), attack_w, vec)
 		if hurt_w > 0.001:
-			v = _mix(v, _sample(&"hurt", i, hurt_t * clip_length(&"hurt")), hurt_w, vec)
+			v = _mix(v, _sample(&"hurt", i, hurt_time), hurt_w, vec)
 		if burst_w > 0.001:
-			v = _mix(v, _sample(&"enrage", i, burst_t * clip_length(&"enrage")), burst_w, vec)
+			v = _mix(v, _sample(&"enrage", i, burst_time), burst_w, vec)
 		if death_w > 0.0:
-			v = _mix(v, _sample(&"death", i, death_time), death_w, vec)
-		_targets[i].set(_props[i], v)
+			v = _mix(v, _sample(&"death", i, death_sample), death_w, vec)
+		# The animator exclusively writes these tracks. Static keys do not
+		# need to invalidate the same Node2D transform every rendered frame.
+		if _last_values[i] != v:
+			_targets[i].set(_props[i], v)
+			_last_values[i] = v
 	rig.refresh_light()

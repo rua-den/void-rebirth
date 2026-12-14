@@ -8,6 +8,9 @@ const LiveRig = preload("res://game/presentation/characters/live/live_player_rig
 const FloorArt = preload("res://game/presentation/environment/arena_floor_art.gd")
 const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
+# Real-time visual queue only: never feeds back to simulation or rewards.
+const LIVE_CONTACT_QUEUE_CAP: int = 6
+const LIVE_CONTACT_MAX_WAIT: float = 0.45
 
 var arena: ArenaDefinition = ArenaDefinition.fixture():
 	set(value):
@@ -32,6 +35,8 @@ var _presentation_paused: bool = false
 var _presentation_speed: int = 1
 var _player_equipment: Dictionary = {}
 var _terminal_retained: bool = false
+var _live_contacts: Array[Dictionary] = []
+var _contact_fallbacks: int = 0
 
 
 func _init() -> void:
@@ -43,6 +48,7 @@ func _init() -> void:
 	_fx_layer.z_index = 100
 	add_child(_fx_layer)
 	_update_floor()
+	set_process(false)
 
 
 func _update_floor() -> void:
@@ -170,6 +176,124 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 			_player_rig.play_hurt(ActorRef.create(generation, _player_rig.actor_ref.actor_id))
 
 
+## Normal gameplay only: the authoritative hit is already resolved, but
+## outgoing feedback and linked enemy deaths wait for a visible attack key.
+## Keep legacy immediate apply_combat_events for debug/direct projection.
+func apply_live_combat_events(rows: Array[Dictionary]) -> void:
+	if not (_player_rig is LiveRig) or _player_rig.is_dead():
+		_deliver_live_rows(rows)
+		return
+	var player_id: int = _player_rig.actor_ref.actor_id
+	var generation: int = _player_rig.actor_ref.generation
+	var targets: Dictionary = {}
+	var first_hit: Dictionary = {}
+	for row: Dictionary in rows:
+		if int(row.get("generation", -1)) != generation:
+			continue
+		if row.get("type") == SimEvent.ACTOR_DIED and int(row.get("actor_id", -1)) == player_id:
+			# Death of the player is terminal and must not wait on a strike.
+			while not _live_contacts.is_empty():
+				_release_contact_front(true)
+			_deliver_live_rows(rows)
+			return
+		if row.get("type") == SimEvent.ATTACK_HIT and int(row.get("actor_id", -1)) == player_id and int(row.get("target_id", -1)) != player_id:
+			targets[int(row.get("target_id", -1))] = true
+			if first_hit.is_empty():
+				first_hit = row
+	if first_hit.is_empty():
+		_deliver_live_rows(rows)
+		return
+	var delayed: Array[Dictionary] = []
+	var immediate: Array[Dictionary] = []
+	for row: Dictionary in rows:
+		var same_gen: bool = int(row.get("generation", -1)) == generation
+		var outgoing: bool = same_gen and row.get("type") == SimEvent.ATTACK_HIT and int(row.get("actor_id", -1)) == player_id and targets.has(int(row.get("target_id", -1)))
+		var linked_death: bool = same_gen and row.get("type") == SimEvent.ACTOR_DIED and targets.has(int(row.get("actor_id", -1)))
+		if linked_death:
+			_enemy_layer.defer_death_contact(row)
+		if outgoing or linked_death:
+			delayed.append(row)
+		else:
+			immediate.append(row)
+	while _live_contacts.size() >= LIVE_CONTACT_QUEUE_CAP:
+		_release_contact_front(true)
+	var target: Variant = first_hit.get("target_position", Vector2.INF)
+	var aim: Vector2 = target if target is Vector2 else Vector2.INF
+	var direction: float = (_player_rig as LiveRig).resolved_target_facing(aim)
+	_live_contacts.append({"rows": delayed, "age": 0.0, "direction": direction, "generation": generation, "started": false})
+	set_process(true)
+	_try_start_contact()
+	# Incoming hits still resolve immediately; the live rig may hold only its
+	# cosmetic flinch during the brief protected outgoing contact.
+	_deliver_live_rows(immediate)
+
+
+func _deliver_live_rows(rows: Array[Dictionary]) -> void:
+	if rows.is_empty():
+		return
+	apply_combat_events(rows)
+	if audio != null:
+		audio.apply_events(rows)
+
+
+func _try_start_contact() -> void:
+	if _live_contacts.is_empty() or _presentation_paused or not (_player_rig is LiveRig):
+		return
+	var front: Dictionary = _live_contacts[0]
+	if bool(front["started"]) or int(front["generation"]) != _player_rig.actor_ref.generation:
+		return
+	front["started"] = (_player_rig as LiveRig).begin_live_contact(float(front["direction"]))
+
+
+func _process(delta: float) -> void:
+	advance_live_contacts(delta)
+
+
+## The parent observes the contact latched by the child's previous rendered
+## pose. This is not a timer that guesses when the animation will land.
+func advance_live_contacts(delta: float) -> void:
+	if _presentation_paused or _live_contacts.is_empty():
+		return
+	for bundle: Dictionary in _live_contacts:
+		bundle["age"] = float(bundle["age"]) + maxf(0.0, delta)
+	if not (_player_rig is LiveRig) or _player_rig.is_dead():
+		while not _live_contacts.is_empty():
+			_release_contact_front(true)
+		return
+	var front: Dictionary = _live_contacts[0]
+	if bool(front["started"]) and (_player_rig as LiveRig).live_contact_ready():
+		_release_contact_front(false)
+	elif float(front["age"]) >= LIVE_CONTACT_MAX_WAIT:
+		_release_contact_front(true)
+	# Bound overdue feedback during a hitch instead of replaying stale attacks.
+	while not _live_contacts.is_empty() and float(_live_contacts[0]["age"]) >= LIVE_CONTACT_MAX_WAIT:
+		_release_contact_front(true)
+	_try_start_contact()
+
+
+func _release_contact_front(fallback: bool) -> void:
+	var bundle: Dictionary = _live_contacts.pop_front()
+	var rows: Array[Dictionary] = bundle["rows"]
+	for row: Dictionary in rows:
+		if row.get("type") == SimEvent.ACTOR_DIED:
+			_enemy_layer.release_death_contact(int(row.get("generation", -1)), int(row.get("actor_id", -1)))
+	_deliver_live_rows(rows)
+	if bool(bundle["started"]) and _player_rig is LiveRig:
+		(_player_rig as LiveRig).finish_live_contact()
+	if fallback:
+		_contact_fallbacks += 1
+	if _live_contacts.is_empty():
+		set_process(false)
+
+
+func live_contact_count() -> int:
+	return _live_contacts.size()
+
+
+func live_contact_fallbacks() -> int:
+	return _contact_fallbacks
+
+
 ## Published reward events (EXP, loot) and the proposed level-up cue; anchored at the player.
 func apply_published_event(event: Dictionary) -> void:
 	var anchor: Vector2 = FxLayer.NO_ANCHOR
@@ -195,6 +319,9 @@ func set_player_equipment(equipment: Dictionary) -> void:
 ## until the caller explicitly starts the next generation or leaves the run.
 func clear_presentation() -> void:
 	_terminal_retained = false
+	_live_contacts.clear()
+	_contact_fallbacks = 0
+	set_process(false)
 	_fx_layer.clear()
 	_enemy_layer.clear()
 	_fx_player_id = -1
@@ -258,6 +385,8 @@ func play_combat_action(actor_ref: ActorRef, target_position: Vector2 = Vector2.
 
 
 func _clear_player_rig() -> void:
+	_live_contacts.clear()
+	set_process(false)
 	_player_snapshot = null
 	if _player_rig != null:
 		remove_child(_player_rig)

@@ -22,6 +22,16 @@ var _motion_ready := false
 var _render_pose: Dictionary = {}
 var _render_clip := ""
 var _render_gear := "none"
+# Live resolved strikes have a short authored anticipation and a latched
+# contact key. Preview and legacy play_combat_action retain their full clips.
+const LIVE_SLASH_LEAD: float = 0.125
+const LIVE_SLASH_CONTACT: float = 0.225
+const LIVE_CAST_LEAD: float = 0.20
+const LIVE_CAST_CONTACT: float = 0.32
+var _live_contact_active := false
+var _live_contact_reached := false
+var _live_contact_first_frame := false
+var _live_hurt_pending := false
 
 func _ready() -> void:
     _apply_gear()
@@ -67,9 +77,76 @@ func _process(frame_delta: float) -> void:
     if _presentation_paused or not _motion_ready:
         return
     var delta := frame_delta*_presentation_speed
+    if _live_contact_active and not _dead:
+        # Show the anticipation and the exact contact even if a slow frame
+        # or 4x clock would otherwise jump over both keys.
+        if _live_contact_first_frame:
+            _live_contact_first_frame = false
+            return
+        if _live_contact_reached:
+            return
+        delta = minf(delta, maxf(0.0, live_contact_time()-_action_t))
     _clock += delta
     _step(delta)
     _apply_pose()
+    if _live_contact_active and _action_active and _action_t >= live_contact_time()-0.00001:
+        _live_contact_reached = true
+
+
+func live_contact_time() -> float:
+    return LIVE_CAST_CONTACT if class_id==&"mage" else LIVE_SLASH_CONTACT
+
+
+## Start only after the previous action's protected first 55% or hurt has
+## ended. The arena queues acknowledged feedback separately, with a deadline.
+func begin_live_contact(direction: float) -> bool:
+    if not _motion_ready or _dead or _hurt_active or _live_contact_active or _presentation_paused:
+        return false
+    if _action_active and _action_t < _clip_length(action_clip())*0.55:
+        return false
+    _preview_mode = false
+    _begin_action(direction)
+    _action_t = LIVE_CAST_LEAD if class_id==&"mage" else LIVE_SLASH_LEAD
+    _live_contact_active = true
+    _live_contact_reached = false
+    _live_contact_first_frame = true
+    _live_hurt_pending = false
+    _refresh_pose()
+    _apply_pose()
+    return true
+
+
+func live_contact_ready() -> bool:
+    return _live_contact_active and _live_contact_reached and not _dead
+
+
+func finish_live_contact() -> void:
+    _live_contact_active = false
+    _live_contact_reached = false
+    _live_contact_first_frame = false
+    var hurt := _live_hurt_pending
+    _live_hurt_pending = false
+    if hurt and not _dead:
+        super.play_hurt(actor_ref)
+
+
+func play_hurt(p_actor_ref: ActorRef) -> bool:
+    # A confirmed strike already in its short anticipation may reach its
+    # contact before the cosmetic flinch; terminal death still wins.
+    if _live_contact_active and not _dead and actor_ref.equals(p_actor_ref):
+        _live_hurt_pending = true
+        return true
+    return super.play_hurt(p_actor_ref)
+
+
+func play_death(p_actor_ref: ActorRef) -> bool:
+    var accepted := super.play_death(p_actor_ref)
+    if accepted:
+        _live_contact_active = false
+        _live_contact_reached = false
+        _live_contact_first_frame = false
+        _live_hurt_pending = false
+    return accepted
 
 func _apply_facing() -> void:
     # The child owns mirror for both its procedural drawing and Skeleton2D.

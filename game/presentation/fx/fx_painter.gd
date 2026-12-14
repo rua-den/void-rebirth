@@ -13,7 +13,7 @@ const DEFAULT_TOP: float = 150.0
 
 
 static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, font: Font) -> void:
-	if e.age < 0.0:
+	if e.age < 0.0 or e.ttl <= 0.0 or e.age >= e.ttl:
 		return
 	match e.kind:
 		FxEffect.Kind.SLASH:
@@ -75,10 +75,28 @@ static func fade_out(p: float, start: float) -> float:
 	return 1.0 - smoothstep(start, 1.0, p)
 
 
-static func _diamond(canvas: CanvasItem, center: Vector2, angle: float, length: float, width: float, color: Color) -> void:
+## Tiny, non-finite or collapsed particles have no visible footprint and must
+## never reach the renderer's triangulator (owner Windows death-burst log).
+static func diamond_vertices(center: Vector2, angle: float, length: float, width: float) -> PackedVector2Array:
+	if not center.is_finite() or not is_finite(angle) or not is_finite(length) or not is_finite(width) or length < 0.25 or width < 0.25:
+		return PackedVector2Array()
 	var d: Vector2 = Vector2.from_angle(angle)
 	var n: Vector2 = d.orthogonal()
-	canvas.draw_colored_polygon(PackedVector2Array([center + d * length, center + n * width, center - d * length * 0.55, center - n * width]), color)
+	var points := PackedVector2Array([center + d * length, center + n * width, center - d * length * 0.55, center - n * width])
+	for point: Vector2 in points:
+		if not point.is_finite():
+			return PackedVector2Array()
+	if absf((points[1] - points[0]).cross(points[2] - points[0])) < 0.0001 or absf((points[2] - points[0]).cross(points[3] - points[0])) < 0.0001:
+		return PackedVector2Array()
+	return points
+
+
+static func _diamond(canvas: CanvasItem, center: Vector2, angle: float, length: float, width: float, color: Color) -> void:
+	if color.a <= 0.003:
+		return
+	var points := diamond_vertices(center, angle, length, width)
+	if not points.is_empty():
+		canvas.draw_colored_polygon(points, color)
 
 
 static func _ellipse_arc(canvas: CanvasItem, center: Vector2, radius: float, squash: float, color: Color, width: float) -> void:
@@ -107,7 +125,12 @@ static func _arc_strip(canvas: CanvasItem, center: Vector2, radius: float, tail:
 		var quad := PackedVector2Array([center + d0 * (radius + w0), center + d1 * (radius + w1), center + d1 * (radius - w1), center + d0 * (radius - w0)])
 		var c0: Color = tail_color.lerp(head_color, f0)
 		var c1: Color = tail_color.lerp(head_color, f1)
-		canvas.draw_polygon(quad, PackedColorArray([c0, c1, c1, c0]))
+		# At the tapered tail w0 is exactly zero: the first wedge is a
+		# triangle, not a quad with duplicated first/last vertices.
+		if i == 0:
+			canvas.draw_polygon(PackedVector2Array([quad[0], quad[1], quad[2]]), PackedColorArray([c0, c1, c1]))
+		else:
+			canvas.draw_polygon(quad, PackedColorArray([c0, c1, c1, c0]))
 
 
 # --- melee -----------------------------------------------------------------------------------
@@ -141,7 +164,7 @@ static func _slash(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -
 		return
 	var radius: float = slash_radius(e)
 	var center: Vector2 = slash_center(e)
-	var steps: int = 14
+	var steps: int = 8 if reduced else 14
 	if glow:
 		_arc_strip(canvas, center, radius, tail, head, 38.0 * e.size, with_alpha(VoidTokens.GOLD_DEEP, 0.0), with_alpha(VoidTokens.GOLD, 0.6 * alpha), steps)
 		return
@@ -253,7 +276,7 @@ static func _arcane(canvas: CanvasItem, e: FxEffect, reduced: bool) -> void:
 	canvas.draw_circle(e.pos, (12.0 + 18.0 * p) * e.size, with_alpha(VoidTokens.MAGE_GLOW, 0.55 * pow(1.0 - p, 2.0)), true, -1.0, true)
 	canvas.draw_arc(e.pos, (6.0 + 32.0 * grow) * e.size, 0.0, TAU, 40, with_alpha(VoidTokens.MAGE_ACCENT, a), 1.5 + 3.5 * (1.0 - p), true)
 	var inner: float = clampf((p - 0.12) / 0.88, 0.0, 1.0)
-	if inner > 0.0:
+	if inner > 0.0 and not reduced:
 		canvas.draw_arc(e.pos, (4.0 + 20.0 * ease_out(inner)) * e.size, 0.0, TAU, 32, with_alpha(VoidTokens.MAGE_GLOW, a * 0.8), 1.5, true)
 	var rays: int = 4 if reduced else 6
 	for i: int in rays:
@@ -273,13 +296,15 @@ static func _death(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -
 	var p: float = e.progress()
 	var life: float = p * e.ttl
 	var a: float = fade_out(p, 0.35)
+	if a <= 0.003:
+		return
 	if glow:
 		var burst_t: float = minf(1.0, p * 3.2)
 		canvas.draw_circle(e.pos, (6.0 + 20.0 * ease_out(burst_t)) * e.size, with_alpha(e.accent, 0.6 * (1.0 - burst_t)), true, -1.0, true)
 		_ellipse_arc(canvas, e.pos + Vector2(0.0, 26.0 * e.size), (14.0 + 58.0 * ease_out(p)) * e.size, 0.42, with_alpha(e.color, a * 0.85), 2.0 + 4.0 * (1.0 - p))
-		var count: int = 10 if reduced else 20
+		var count: int = 6 if reduced else 20
 		if e.size > 1.4:
-			count += 8
+			count += 4 if reduced else 8
 		for i: int in count:
 			var ang: float = hash01(e.seed_value, i) * TAU
 			var speed: float = (70.0 + hash01(e.seed_value, i + 50) * 170.0) * e.size
@@ -290,7 +315,8 @@ static func _death(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -
 			var col: Color = palette[i % 4] if e.variant == 0 else (e.color if i % 2 == 0 else e.accent)
 			_diamond(canvas, at, ang, (5.0 + hash01(e.seed_value, i + 90) * 6.5) * shrink * e.size, (2.2 + hash01(e.seed_value, i + 70) * 2.4) * shrink, with_alpha(col, minf(1.0, a * 1.4)))
 		return
-	for i: int in 3:
+	var smoke_count: int = 1 if reduced else 3
+	for i: int in smoke_count:
 		var drift: Vector2 = Vector2((hash01(e.seed_value, i + 120) - 0.5) * 26.0, -34.0 * ease_out(p))
 		var puff: float = (6.0 + 12.0 * p) * e.size
 		canvas.draw_circle(e.pos + drift, puff, with_alpha(VoidTokens.ENEMY_BODY, 0.45 * (1.0 - p)), true, -1.0, true)

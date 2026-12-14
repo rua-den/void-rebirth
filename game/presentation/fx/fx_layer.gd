@@ -92,6 +92,8 @@ var _stat_evicted: int = 0
 var _batch_numbers: Dictionary = {}
 var _heights: Dictionary = {}
 var _was_live: bool = false
+var _draw_order: Array[FxEffect] = []
+var _draw_order_dirty: bool = true
 
 
 func _init() -> void:
@@ -162,14 +164,20 @@ func clear() -> void:
 ## budgets (coalescing) so cosmetics never queue behind a fast simulation.
 func set_presentation_clock(paused: bool, speed: int) -> void:
 	_paused = paused
-	_speed = clampi(speed, 1, 4)
+	var next_speed: int = clampi(speed, 1, 4)
+	if next_speed != _speed:
+		_speed = next_speed
+		_trim_to_budget()
 
 
 ## Reduced mode: no shake, hit flashes capped to a low luminance change, shorter glows, fewer particles.
 func set_reduced_effects(enabled: bool) -> void:
+	if _reduced == enabled:
+		return
 	_reduced = enabled
 	if enabled:
 		_shake_left = 0.0
+	_trim_to_budget()
 	_request_redraw()
 
 
@@ -280,7 +288,8 @@ func pool_capacity() -> int:
 
 
 func effective_capacity() -> int:
-	return POOL_SIZE_4X if _speed >= 4 else POOL_SIZE
+	var normal: int = POOL_SIZE_4X if _speed >= 4 else POOL_SIZE
+	return normal / 2 if _reduced else normal
 
 
 ## Diagnostic snapshot of live effects (kind, text, pos, age, ttl, actor_id) for tests and tools.
@@ -433,9 +442,9 @@ func _height_of(actor_id: int, generation: int) -> float:
 		return float(_heights.get(actor_id, -1.0))
 	if parent.has_method(&"enemy_layer"):
 		var layer: EnemyLayer = parent.call(&"enemy_layer") as EnemyLayer
-		var view: EnemyView = layer.view_for(ActorRef.create(generation, actor_id)) if layer != null else null
+		var view: EnemyView = layer.feedback_view_for(ActorRef.create(generation, actor_id)) if layer != null else null
 		if view != null:
-			var h: float = -view.silhouette_bounds().position.y
+			var h: float = view.feedback_height()
 			if h > 1.0:
 				_remember_height(actor_id, h)
 				return h
@@ -686,7 +695,30 @@ func _time_scale() -> float:
 
 func _kind_cap(kind: FxEffect.Kind) -> int:
 	var cap: int = int(_KIND_CAPS[kind])
-	return cap if _speed < 4 else maxi(1, ceili(float(cap) * 0.5))
+	if _speed >= 4:
+		cap = maxi(1, ceili(float(cap) * 0.5))
+	return maxi(1, ceili(float(cap) * 0.5)) if _reduced else cap
+
+
+## Called only at quality/speed transitions, not per frame. Preserve the
+## newest high-priority cues and immediately enforce the new pool limits.
+func _trim_to_budget() -> void:
+	var live: Array[FxEffect] = []
+	for e: FxEffect in _pool:
+		if e.active:
+			live.append(e)
+	live.sort_custom(func(a: FxEffect, b: FxEffect) -> bool: return a.tier > b.tier or (a.tier == b.tier and a.serial > b.serial))
+	var counts: Dictionary = {}
+	var retained: int = 0
+	for e: FxEffect in live:
+		var count: int = int(counts.get(e.kind, 0))
+		if retained >= effective_capacity() or count >= _kind_cap(e.kind):
+			e.reset()
+			_stat_evicted += 1
+		else:
+			counts[e.kind] = count + 1
+			retained += 1
+	_request_redraw()
 
 
 ## Returns a reset, active record or null when the new effect is not worth displacing anything.
@@ -739,16 +771,20 @@ func _spawn(kind: FxEffect.Kind, at: Vector2) -> FxEffect:
 # --- drawing ---------------------------------------------------------------------------------
 
 func _request_redraw() -> void:
+	_draw_order_dirty = true
 	_glow.queue_redraw()
 	_shapes.queue_redraw()
 
 
 func _paint_pass(canvas: Node2D, glow: bool) -> void:
-	var live: Array[FxEffect] = []
-	for e: FxEffect in _pool:
-		if e.active:
-			live.append(e)
-	live.sort_custom(func(a: FxEffect, b: FxEffect) -> bool: return a.tier < b.tier or (a.tier == b.tier and a.serial < b.serial))
+	# Both canvases share one sorted active list for the same redraw state.
+	if _draw_order_dirty:
+		_draw_order.clear()
+		for e: FxEffect in _pool:
+			if e.active:
+				_draw_order.append(e)
+		_draw_order.sort_custom(func(a: FxEffect, b: FxEffect) -> bool: return a.tier < b.tier or (a.tier == b.tier and a.serial < b.serial))
+		_draw_order_dirty = false
 	var font: Font = ThemeDB.fallback_font
-	for e: FxEffect in live:
+	for e: FxEffect in _draw_order:
 		FxPainter.paint(canvas, e, glow, _reduced, font)
