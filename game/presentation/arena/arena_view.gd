@@ -308,6 +308,7 @@ func apply_published_event(event: Dictionary) -> void:
 
 func set_reduced_effects(enabled: bool) -> void:
 	_fx_layer.set_reduced_effects(enabled)
+	_enemy_layer.set_reduced_cosmetics(enabled)
 
 
 ## Committed facade read-model projection. Presentation never mutates this dictionary.

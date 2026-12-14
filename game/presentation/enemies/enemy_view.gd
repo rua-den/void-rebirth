@@ -58,6 +58,7 @@ var _attack_t: float = -1.0
 var _hurt_t: float = 0.0
 var _death_t: float = -1.0
 var _death_waiting: bool = false
+var _reduced_cosmetics: bool = false
 var _enrage_blend: float = 0.0
 var _burst_t: float = -1.0
 var _paused: bool = false
@@ -118,6 +119,10 @@ func death_waiting_for_contact() -> bool:
 ## re-sample all animation tracks just to locate a chest anchor.
 func feedback_height() -> float:
 	return _head_top
+
+
+func set_reduced_cosmetics(enabled: bool) -> void:
+	_reduced_cosmetics = enabled
 
 
 func is_attacking() -> bool:
@@ -339,6 +344,10 @@ func _apply_pose() -> void:
 	var hurt_progress: float = 1.0 - hurt_amount() if _hurt_t > 0.0 else -1.0
 	_anim.apply(_clock, phase, _moving, attack, hurt_progress, _burst_t, _death_t)
 	var flash: float = maxf(0.0, hurt_amount() - 0.35) * 1.45 if not is_dying() else maxf(0.0, 1.0 - _death_t / 0.18) * 0.7
+	# Flash would otherwise rebuild every piece's procedural geometry at
+	# every frame of a flinch. Reduced live mode uses six brightness steps.
+	if _reduced_cosmetics:
+		flash = roundf(flash * 6.0) / 6.0
 	_rig.set_look(flash, _enrage_blend, _rig.tone, _rig.hue)
 	_rig.scale = Vector2(facing, 1.0)
 	modulate.a = 1.0 - smoothstep(0.62, 1.0, _death_t / _anim.clip_length(&"death")) if _death_t >= 0.0 else 1.0
@@ -392,7 +401,8 @@ func _draw_burst(canvas: Node2D) -> void:
 func _draw_motes(canvas: Node2D, death: float) -> void:
 	var h: float = _height
 	var col: Color = VoidTokens.ENEMY_EYE.lerp(VoidTokens.ENEMY_ENRAGED, _enrage_blend)
-	for k in _dying_motes.size():
+	var count: int = mini(3, _dying_motes.size()) if _reduced_cosmetics else _dying_motes.size()
+	for k in count:
 		var m: Vector2 = _dying_motes[k]
 		var rise: float = death * (h * 0.5 + k * 4.0)
 		var p := Vector2(m.x * h * 0.28 * (0.4 + death), -h * 0.12 - m.y * h * 0.1 - rise)
