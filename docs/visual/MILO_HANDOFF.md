@@ -1,19 +1,20 @@
-# Milo — V0.9.2 bounded presentation polish
+# Milo — V0.9.3 local stone readability A/B
 
-**REVIEW / new runtime NOT_RUN.** Owner requested continuing the two remaining polish findings from the V0.9.1 independent review before considering a main merge. No new art redesign or gameplay features. Developer has edited source; Milo independently tests and reviews. No reverse merge, V1.0 declaration or test-expectation changes.
+**REVIEW / runtime NOT_RUN by author.** Continuing the owner's V0.9 instruction to follow the independent review before deciding on main merge. V0.9.2 technical PASS and P3 closure stand as historical evidence; P2 partial. This is the single floor-treatment experiment suggested by Milo. No new gameplay, character changes, map redesign, reverse merge or V1.0 declaration.
 
 - Branch: `feature/production-character-lab`
-- Exact implementation: `2d22a5e9c36ee573e90f4d946866cae89c8c1a50`
-- Review base: `8143b02642e9f8f2ba77e09d3d40ad8a50ea68e7` (V0.9.1 verified implementation `0ae4f393413dc452b25586441e0276be4af791e4`, Linux 709/709; eight matched traces; no open must-fix).
-- Main must remain `029915647a2eb513ce675f76816e5087f088eeca`.
-- Read [V0.9.2 candidate](reviews/integration-v092/CANDIDATE.md), [V0.9.1 review](reviews/integration-v091/INDEPENDENT_REVIEW.md) and [workflow](../REVIEW_HANDOFF.md).
-- Test exact implementation or a documentation-only descendant after verifying parity. Author confirmed allowlist of five changed files, no combat/asset lock changes, and no Godot executable locally. Runtime NOT_RUN; earlier PASS not transferable.
+- Exact implementation: `1338f995ba1bb0751f6a5d2fd4ba3967908e6561`
+- Reviewed base: `59dbda581a7b2a3a2dc30699e953323dd0eab38e`; V0.9.2 implementation `2d22a5e9c36ee573e90f4d946866cae89c8c1a50`
+- Main remains `029915647a2eb513ce675f76816e5087f088eeca`.
+- Read [candidate](reviews/integration-v093/CANDIDATE.md), [V0.9.2 review](reviews/integration-v092/INDEPENDENT_REVIEW.md) and [workflow](../REVIEW_HANDOFF.md).
+- Author verified the four-path allowlist. No Godot available locally; fresh runtime, pixels and FPS NOT_RUN. Test the exact implementation or a docs-only descendant after confirming parity.
 
-## Scope and acceptance
+## Acceptance
 
-1. **P2 — readability:** live rim changes only from #50495c to #6b6078; original 3 logical px underlay width/draw count, body fills #17171c/#29292f, 15 bones, 17 mounts, bare feet, pose and gear remain unchanged. Capture same-frame before/after comparisons with V0.9.1: dark floor, Warrior/Mage both directions and 1x/4x, unselected/selected menu cards and Warden's smaller fit. Native 1920x1080 and 1280x720. Accept only useful separation without neon outline, recolor, added sole stripe or shape change. If not improved, keep P2 open with evidence.
-2. **P3 — HUD callback:** after actual scene-tree entry both still ClassPreview and its private PlayerRig must report is_processing() == false, including normal/defeated/retry HUD and both classes, after multiple frames. One-shot texture and correct prop remain static; test-only rig relocation must not update pixels. Animated menu hover/loop and ArenaView must keep processing; headless fallback and rebuild cleanup remain functional.
-3. **Regression:** clean pinned Godot 4.7.2/GUT 9.7.1 import, 29 suites/77 scripts, expected 709 tests (existing V03/V07 tests strengthened; actual count authoritative), F00 positive/negative controls, F14 normal launch, affected lab smokes. Re-run all eight matching traces against 0ae4f39 (six facade at 1x/2x/4x, two actual ArenaView at 4x), queue/facing/TTL/hurt/pause, gear, save/reload, retry, Warden reveal/enrage/farm. Record full earned wave-29-to-30 pre-reveal if feasible; distinguish fixture from earned capture. No changes to combat, spawn, fit, timing or balance.
-4. Return exact-SHA native footage, matched before/after images, test counts, trace digests and evidence paths in `docs/visual/reviews/integration-v092/`. Include verdict for P2/P3 and residual issues. Windows RTX A1000 4GB FPS and audible playback remain NOT_RUN unless directly tested.
+1. **Floor A/B only:** on the actual arena, compare V0.9.2 with the new static slate wash at matched seed/tick/pose/facing/equipment/FX/scale. Native 720p and 1080p, 1x/4x, both classes/directions, ordinary arena and Warden fit, dark tiles, top edge, moving Warrior, Mage cast flash, enrage and farm. Include real-speed footage, same-size full frames and original-pixel crops. Judge torso and far-leg readability at actual scale, and whether masonry seam/detail contrast is quieter without washing out environment or other enemies/FX. No new outline, sole stripe, body/rig/pose, Warden fit or exterior lighting changes. Ring/props/glows and scene vignette remain intact; verify fade boundary does not appear as an abrupt rectangle. Report P2 still open if insufficient.
+2. **Static geometry and cost:** two new V05 tests: bounded treatment, alpha and layout immutability, full/low/empty, ideal contrast math. Up to nine static ground polygons, no new nodes, shaders, textures, continuous redraw or per-frame callbacks. Confirm unchanged layout geometry and no new leaks. Do not infer measured GPU FPS from draw-op count.
+3. **Regression:** pinned Godot 4.7.2 / GUT 9.7.1, clean import, canonical 29 suites / 77 scripts (expected 711 tests; actual count authoritative), F00 negative controls, F14 normal launch and affected labs. Do not run both full suites concurrently if that risks the V0.9.2 baseline timeout. Run all eight fresh trace pairs against 2d22a5e; preserve facing, pose/grip, TTL, P3 HUD lifecycle, gear/save/retry, Warden/Enrage/Farm. Capture continuous earned transition where feasible. Do not alter implementation, fixtures' expectations or gameplay to pass.
+4. **Menu is explicitly isolated:** report unselected card readability separately; do not change the menu or character while testing this floor hypothesis. If still necessary, propose a card-only backplate iteration.
+5. Return independent verdict, exact-SHA logs, native A/B images/video, trace digests and artifact identities to `docs/visual/reviews/integration-v093/`. Windows RTX A1000 4GB target FPS and human audio remain NOT_RUN unless directly exercised. Owner acceptance and merge pending.
 
-No merge or release until independent review and owner decision. Retain all historical evidence. Prior handoff is preserved [at the reviewed base](https://github.com/rua-den/void-rebirth/blob/8143b02642e9f8f2ba77e09d3d40ad8a50ea68e7/docs/visual/MILO_HANDOFF.md).
+Historical dispatch at [V0.9.2 reviewed base](https://github.com/rua-den/void-rebirth/blob/59dbda581a7b2a3a2dc30699e953323dd0eab38e/docs/visual/MILO_HANDOFF.md).

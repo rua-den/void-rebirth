@@ -34,3 +34,7 @@ The owner authorized live character adoption after Milo's exercised Linux combat
 ## V0.9.2 — bounded polish before owner merge decision
 
 V0.9.1 live player integration and presentation fixes passed Milo's exercised Linux review (709/709 tests and eight byte-identical combat traces). See [V0.9.1 review](reviews/integration-v091/INDEPENDENT_REVIEW.md). Remaining P2 dark-floor readability and P3 no-op HUD processing are the only V0.9.2 code scope, per owner request. See [V0.9.2 candidate](reviews/integration-v092/CANDIDATE.md) and [active handoff](MILO_HANDOFF.md). New runtime review pending; no main merge or V1.0 declaration. New playable classes, weapon/enemy/boss redesign and map overhaul remain outside this slice.
+
+## V0.9.3 — isolated arena readability experiment
+
+V0.9.2 [independent review](reviews/integration-v092/INDEPENDENT_REVIEW.md) confirms 709/709 candidate tests, eight identical traces, HUD P3 closed and continuous earned Warden/Farm coverage. P2 remains partial, especially the 720p Warden fit. Follow Milo's proposed ground-only A/B: [V0.9.3 candidate](reviews/integration-v093/CANDIDATE.md). Menu card changes are separate and deferred; character lock, combat and boss fit remain unchanged. New independent verification, Windows/performance and owner acceptance pending; no main merge.
