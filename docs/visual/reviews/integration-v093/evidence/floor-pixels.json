@@ -1,0 +1,782 @@
+{
+  "720": {
+    "menu_warrior": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "menu_action_warrior": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "warrior_w1_s1_left": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 7278,
+      "frame_percent_delta_gt5": 51.89,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "warrior_w1_s1_right": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.973,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 964,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.57
+    },
+    "warrior_w1_s1_right-edge": {
+      "crop": [
+        398,
+        81,
+        562,
+        209
+      ],
+      "arena_scale": 1.0
+    },
+    "warrior_w1_s4_left": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.901,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 901,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.57
+    },
+    "warrior_w1_s4_right": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.916,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "warrior_w30_s1_left": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 777,
+      "frame_percent_delta_gt5": 30.486,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0
+      }
+    },
+    "warrior_w30_s1_right": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.485,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 528,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 36.22
+    },
+    "warrior_w30_s1_right-edge": {
+      "crop": [
+        440,
+        213,
+        604,
+        341
+      ],
+      "arena_scale": 0.737142860889435
+    },
+    "warrior_w30_s4_left": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.49,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 501,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 36.22
+    },
+    "warrior_w30_s4_right": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.482,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "menu_mage": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "menu_action_mage": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "mage_w1_s1_left": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 150284,
+      "frame_percent_delta_gt5": 51.909,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.68
+      }
+    },
+    "mage_w1_s1_right": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.986,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 858,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.57
+    },
+    "mage_w1_s1_right-edge": {
+      "crop": [
+        398,
+        81,
+        562,
+        209
+      ],
+      "arena_scale": 1.0
+    },
+    "mage_w1_s4_left": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.907,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 834,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.57
+    },
+    "mage_w1_s4_right": {
+      "crop": [
+        558,
+        291,
+        722,
+        419
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.93,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "mage_w30_s1_left": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 787,
+      "frame_percent_delta_gt5": 30.462,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.68
+      }
+    },
+    "mage_w30_s1_right": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.461,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 234,
+      "median_floor_minus_silhouette_baseline": 20.16,
+      "median_floor_minus_silhouette_candidate": 54.72,
+      "median_local_ground_lift": 36.22
+    },
+    "mage_w30_s1_right-edge": {
+      "crop": [
+        440,
+        213,
+        604,
+        341
+      ],
+      "arena_scale": 0.737142860889435
+    },
+    "mage_w30_s4_left": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.478,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 239,
+      "median_floor_minus_silhouette_baseline": 19.79,
+      "median_floor_minus_silhouette_candidate": 54.72,
+      "median_local_ground_lift": 36.22
+    },
+    "mage_w30_s4_right": {
+      "crop": [
+        558,
+        367,
+        722,
+        495
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.479,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    }
+  },
+  "1080": {
+    "menu_warrior": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "menu_action_warrior": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "warrior_w1_s1_left": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 18041,
+      "frame_percent_delta_gt5": 51.876,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "warrior_w1_s1_right": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.957,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 2182,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.49
+    },
+    "warrior_w1_s1_right-edge": {
+      "crop": [
+        625,
+        132,
+        815,
+        299
+      ],
+      "arena_scale": 1.0
+    },
+    "warrior_w1_s4_left": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.885,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 2047,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.49
+    },
+    "warrior_w1_s4_right": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.897,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "warrior_w30_s1_left": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 2038,
+      "frame_percent_delta_gt5": 30.489,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0
+      }
+    },
+    "warrior_w30_s1_right": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.484,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 1187,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.85
+    },
+    "warrior_w30_s1_right-edge": {
+      "crop": [
+        688,
+        329,
+        878,
+        496
+      ],
+      "arena_scale": 0.737142860889435
+    },
+    "warrior_w30_s4_left": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.49,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 1107,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.85
+    },
+    "warrior_w30_s4_right": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.486,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "menu_mage": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "menu_action_mage": {
+      "changed_pixels": 0,
+      "max_channel_delta": 0
+    },
+    "mage_w1_s1_left": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 341982,
+      "frame_percent_delta_gt5": 51.892,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.68
+      }
+    },
+    "mage_w1_s1_right": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.971,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 1976,
+      "median_floor_minus_silhouette_baseline": 21.16,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.49
+    },
+    "mage_w1_s1_right-edge": {
+      "crop": [
+        625,
+        132,
+        815,
+        299
+      ],
+      "arena_scale": 1.0
+    },
+    "mage_w1_s4_left": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.892,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 1917,
+      "median_floor_minus_silhouette_baseline": 21.57,
+      "median_floor_minus_silhouette_candidate": 55.0,
+      "median_local_ground_lift": 35.49
+    },
+    "mage_w1_s4_right": {
+      "crop": [
+        865,
+        446,
+        1055,
+        613
+      ],
+      "arena_scale": 1.0,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 51.911,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": false,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    },
+    "mage_w30_s1_left": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 2055,
+      "frame_percent_delta_gt5": 30.467,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.68
+      }
+    },
+    "mage_w30_s1_right": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.466,
+      "state": {
+        "tick": 1,
+        "rate": 1,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      },
+      "dark_silhouette_px": 526,
+      "median_floor_minus_silhouette_baseline": 19.79,
+      "median_floor_minus_silhouette_candidate": 54.72,
+      "median_local_ground_lift": 35.85
+    },
+    "mage_w30_s1_right-edge": {
+      "crop": [
+        688,
+        329,
+        878,
+        496
+      ],
+      "arena_scale": 0.737142860889435
+    },
+    "mage_w30_s4_left": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.48,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": -1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.0425
+      },
+      "dark_silhouette_px": 524,
+      "median_floor_minus_silhouette_baseline": 20.09,
+      "median_floor_minus_silhouette_candidate": 54.72,
+      "median_local_ground_lift": 35.85
+    },
+    "mage_w30_s4_right": {
+      "crop": [
+        865,
+        560,
+        1055,
+        727
+      ],
+      "arena_scale": 0.737142860889435,
+      "outside_wash_changed_gt1": 0,
+      "frame_percent_delta_gt5": 30.481,
+      "state": {
+        "tick": 1,
+        "rate": 4,
+        "direction": 1.0,
+        "boss_present": true,
+        "floor_sig": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+        "action_seconds": 0.17
+      }
+    }
+  }
+}
