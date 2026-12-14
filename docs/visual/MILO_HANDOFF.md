@@ -14,6 +14,38 @@ The owner challenged treating a GPU-equipped developer laptop as the entire prod
 
 Return a short report with raw measurements, limitations, recommended minimum-spec criteria and prioritized fixes if supported by evidence. V0.9.8 remains the candidate; release HOLD. No source changes, main merge or tag.
 
+## Active performance investigation — establish root cause before changing renderer
+
+The owner specifically requested root-cause isolation before deciding whether sprites should replace any procedural rendering. Do not start sprite conversion or a broad refactor. The following source inspection and raw-data reanalysis at `e26c63ff94b6e6ec6c864628e4bc0373e4d8504c` establish priorities, not measured subsystem attribution.
+
+### Evidence already established
+
+From the existing Windows software Farm CSV files, ink ON only, grouped by sampled live enemy count (not controlled matched poses; dying actors, effects, wave and timing may covary):
+
+| Class | Live enemies | Frames | Mean draw calls | Mean nodes | Mean frame ms | Mean step-pipeline ms |
+|---|---|---:|---:|---:|---:|---:|
+| Warrior | 0–2 | 76 | 773 | 470 | 106.54 | 13.38 |
+| Warrior | 3–6 | 69 | 1467 | 589 | 124.52 | 35.61 |
+| Warrior | 7–10 | 246 | 2553 | 775 | 176.71 | 75.71 |
+| Mage | 0–2 | 131 | 788 | 468 | 78.26 | 6.75 |
+| Mage | 3–6 | 122 | 1477 | 587 | 89.74 | 18.97 |
+| Mage | 7–10 | 350 | 2445 | 753 | 110.89 | 40.45 |
+
+Draw-call/live-enemy Pearson r = 0.959 Warrior, 0.981 Mage. Correlation is descriptive, not isolated per-enemy cost. Source scenes Grunt/Swarmer/Brute contain 31/31/41 nodes respectively and 20/24/18 authored idle animation tracks. Their EnemyPart painter submits polygons, antialiased outlines, multiple circles and highlights; a limb can issue seven drawing operations and an eye five. EnemyAnimator samples/mixes animation tracks per rendered frame, refreshes lighting every third pose and avoids unchanged transform writes; EnemyRig queues part redraws only on look changes, and limb lighting redraws on side changes. Do not claim every part is rebuilt every tick. Spawn constructs a new rig/overlay, binds clips, samples pose and calculates bounds; death/free churn is another candidate.
+
+The simulation adapter measures synchronous host steps including stepped callbacks, not pure combat math. MvpGame._on_stepped creates a full value snapshot, visual anchor map and emits simulation_advanced on every step. MvpMain._on_simulation_advanced calls ArenaView.render(snapshot, true); that performs EnemyLayer.render, FX identity scanning and player rig observation before every step's combat event delivery. EnemyLayer builds a seen dictionary and mirrors each actor. This is nominally up to 240 observer passes/s at 4x, not 60. Final interpolation is separately once per rendered frame. The per-tick contract preserves identity, gait, reversals and contact-event anchors; blindly dropping intermediate snapshots risks regressions. The VM pipeline mean for dense groups is 75.71/40.45 ms per rendered frame; on the earlier RTX Warrior 4x log, per-window means are 5.68–8.97 ms. Both rendering and step/observer work deserve profiling. Do not subtract pipeline from wall interval and label the remainder GPU time.
+
+V0.9.6 already demonstrated a matched Linux static-cache improvement of 1909→416 and 2116→623 draw calls; live VM/owner logs report cache_active=true. direct_environment_ops_est is an estimate of the original painter, not measured uncached draw calls. Ink ON/OFF has only small opposite FPS deltas. FX/corpse budgets and closed inventory lazy construction already exist. UI rebuild counts in the latest old Warrior run are low. No evidence to prioritize ink rollback or another broad UI/floor rewrite.
+
+### Narrow diagnostic matrix (QA-only, no product edits)
+
+Use exact reviewed source/PCK, an isolated seeded fixture, same gear/pose/seed, native 1920x1080 and both speed 1x/4x. Where possible run on actual integrated graphics, RTX and existing software VM separately. Use matched 0/1/5/10 enemy fixtures (and Warden separately), then representative Farm. Artificial counts are profiling fixtures, not a shipping cap or performance acceptance. Keep independent raw evidence and record exact device/adapter, counts, focus and frame intervals.
+
+1. Render-only matched frozen pose fixtures: full scene, backdrop/environment, player only, add enemies, add health bars, add FX/corpses. Isolate visibility by harness; measure incremental draw calls, CPU process/render submission and actual GPU timing only if supported. Frozen fixtures must not be presented as gameplay FPS. Compare existing static-cache and player-ink switches on the same fixture; warm caches first.
+2. Same simulation scenario with real presentation, then headless/domain-only or carefully disconnected presentation observers as diagnostic controls. Use identical fixed tick/event traces for comparison; headless also changes the render environment and cannot alone isolate GPU cost. Split host phase, synchronous stepped callbacks, snapshot/projection, EnemyLayer/render observation, event dispatch, animation, painter redraw, spawn/free, FX, UI/read-model/save cost with bounded counters/timers or profiler. Do not modify production to skip events or reduce cadence. Report time per step as well as per frame, throughput, counts and actual trace parity.
+3. Prioritize the largest reproducible costs. If enemy vector rendering dominates, propose a small A/B prototype for one existing enemy: bake original locked rig into a texture atlas/sprite animation or cache articulated part textures, preserving pose/timing, colors/facing/anchors/hit semantics and existing visual design. If observer work dominates, propose an event-safe per-frame visual projection seam that retains all authoritative ticks and event anchors. Keep player equipment modular; do not commit to a sprite redesign before comparing native quality, frame time, draw calls, CPU, memory and asset complexity.
+4. Return a ranked root-cause report with measurements, profiler method, raw evidence, limits and smallest proposed fix. No new production code, global quality downgrade, main merge or tag. Existing performance and release gates remain OPEN.
+
 ## Pin these before reviewing
 
 | Ref | Verified value before this documentation update |
