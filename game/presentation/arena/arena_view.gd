@@ -56,14 +56,17 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 		_previous_snapshot = null
 	_snapshot = snapshot
 	_pending_snapshot = interpolate
-	# Views and FX bindings follow the newest snapshot immediately: the facade emits the resolved
-	# combat rows right after this call, so a freshly spawned enemy must already have a view.
+	# Every completed simulation tick updates view identity and gait distance before
+	# its resolved combat rows. Only the displayed interpolation is deferred.
+	# Coalescing player observation at frame end would lose a reversal inside
+	# a multi-step frame and could route an event to the previous generation.
 	_enemy_layer.render(snapshot, _previous_snapshot != null)
 	_sync_fx_bindings()
+	if not interpolate or _previous_snapshot == null:
+		_draw_positions.clear()
+	_sync_player_rig()
 	if interpolate:
 		return
-	_draw_positions.clear()
-	_sync_player_rig()
 	queue_redraw()
 
 
@@ -97,7 +100,6 @@ func present_frame(interpolation: float) -> void:
 	if _pending_snapshot:
 		_pending_snapshot = false
 		_draw_positions.clear()
-		_sync_player_rig()
 		_previous_positions.clear()
 		if _previous_snapshot != null:
 			for entry: CombatantSnapshot in _previous_snapshot.actors:
@@ -156,7 +158,9 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 		var generation: int = int(row.get("generation", -1))
 		var actor_id: int = int(row.get("actor_id", -1))
 		var ref := ActorRef.create(generation, actor_id)
-		if event_type == SimEvent.ACTOR_DIED and actor_id == _player_rig.actor_ref.actor_id:
+		if event_type == SimEvent.ACTOR_DIED and _player_rig.actor_ref.equals(ref):
+			# Validate the full generation-scoped identity before changing even
+			# the visual anchor. play_death rejecting a stale ref is too late.
 			var terminal_anchor: Variant = row.get("actor_position", null)
 			if terminal_anchor is Vector2 and (terminal_anchor as Vector2).is_finite():
 				_player_rig.position = terminal_anchor

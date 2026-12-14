@@ -117,3 +117,56 @@ func test_normal_entry_projects_committed_gear_and_holds_terminal_death_until_bo
 	assert_true(_rig(view).is_dead())
 	view.clear_presentation()
 	assert_eq(view.get_node_or_null("PlayerStickmanRig"), null, "retry/leave boundary clears terminal rig")
+
+
+## V0.9 regression: a newly observed actor must exist before the resolved
+## event delivered immediately after render(snapshot, true), not next frame.
+func test_interpolated_snapshot_binds_player_before_event() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	var ref := ActorRef.create(7, 1)
+	view.render(_snapshot(7, 1, Vector2(25, 30), &"mage"), true)
+	assert_true(view.play_combat_action(ref), "same-tick resolved cast reaches the freshly bound player")
+	view.present_frame(0.5)
+	var rig: StickmanRig = _rig(view)
+	assert_eq(rig.actor_ref.generation, 7)
+	assert_eq(rig.current_pose, PlayerRig.Pose.CAST)
+	# The next generation must receive its own action immediately, too.
+	view.render(_snapshot(8, 1, Vector2(5, 10)), true)
+	assert_false(view.play_combat_action(ref), "old generation cannot animate a replacement")
+	assert_true(view.play_combat_action(ActorRef.create(8, 1)))
+	view.present_frame(0.5)
+	assert_eq(_rig(view).actor_ref.generation, 8)
+	assert_eq(_rig(view).current_pose, PlayerRig.Pose.ATTACK)
+
+
+## Equal start/end positions do not mean zero path length. At 2x/4x the
+## clock can emit several completed snapshots before one frame interpolation.
+func test_batched_snapshots_preserve_gait_distance_across_reversal() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	view.render(_snapshot(1, 1, Vector2.ZERO))
+	var rig: StickmanRig = _rig(view)
+	var initial_phase: float = rig.stride_phase()
+	view.render(_snapshot(1, 2, Vector2(2.5, 0)), true)
+	view.render(_snapshot(1, 3, Vector2.ZERO), true)
+	view.present_frame(0.5)
+	var expected := fposmod(initial_phase + 5.0 / (rig.display_scale * RigSpec.CYCLE_LENGTH), 1.0)
+	assert_almost_eq(rig.stride_phase(), expected, 0.001, "both simulation segments contribute, not just net displacement")
+	assert_almost_eq(rig.position.x, 1.25, 0.001, "display still blends the last two completed positions")
+	var phase_after := rig.stride_phase()
+	view.present_frame(0.75)
+	assert_almost_eq(rig.stride_phase(), phase_after, 0.000001, "display-only interpolation does not advance gait a second time")
+
+
+func test_stale_death_row_cannot_move_replacement_player() -> void:
+	var view: ArenaView = add_child_autofree(ArenaView.new())
+	var at := Vector2(12, 18)
+	view.render(_snapshot(8, 1, at))
+	var rig: StickmanRig = _rig(view)
+	var stale: Dictionary = {
+		"type": SimEvent.ACTOR_DIED, "generation": 7, "attempt_id": 3,
+		"character_id": "player_warrior", "event_id": 9, "tick": 5,
+		"actor_id": 1, "actor_position": Vector2(120, 180),
+	}
+	view.apply_combat_events([stale])
+	assert_false(rig.is_dead(), "stale event cannot kill a new generation")
+	assert_eq(rig.position, at, "stale event must not move its visual anchor either")

@@ -178,3 +178,52 @@ func test_same_inputs_give_identical_outcomes_regardless_of_frame_cadence() -> v
 		for tick: int in SCENARIO_TICKS:
 			assert_eq(log[tick], reference[tick], "%s tick %d" % [label, tick])
 		host.stop()
+
+
+## V0.9 stabilization: presentation batching and global speed cannot
+## change combat outcomes at equal simulation ticks. Use the existing
+## real combat fixture and per-tick state/event/rejection fingerprint.
+func test_combat_trace_is_identical_at_all_supported_speeds_and_pause() -> void:
+	var reference_host := SimulationHost.new()
+	assert_true(reference_host.start(1, ValidationResult.new()))
+	_scenario(reference_host)
+	var reference: Array[String] = []
+	_record(reference_host, reference)
+	for index: int in SCENARIO_TICKS:
+		reference_host.step()
+	reference_host.stop()
+	assert_eq(reference.size(), SCENARIO_TICKS)
+	var saw_hit := false
+	for line: String in reference:
+		if "attack_hit" in line:
+			saw_hit = true
+	assert_true(saw_hit, "exercise actual combat, not an empty trace")
+	for rate: int in [1, 2, 4]:
+		var host := SimulationHost.new()
+		assert_true(host.start(1, ValidationResult.new()))
+		_scenario(host)
+		var trace: Array[String] = []
+		_record(host, trace)
+		var adapter: SimulationClockAdapter = autofree(SimulationClockAdapter.new())
+		adapter.bind_host(host)
+		assert_true(adapter.set_time_scale(rate))
+		var frame := 0
+		var paused_once := false
+		while host.tick() < SCENARIO_TICKS and frame < SCENARIO_TICKS * 4:
+			adapter.advance_frame(1.0 / 60.0)
+			if not paused_once and host.tick() >= 120:
+				var held_tick := host.tick()
+				var held_count := trace.size()
+				adapter.set_manual_pause(true)
+				assert_eq(adapter.advance_frame(2.0), 0, "pause executes no combat")
+				assert_eq(host.tick(), held_tick)
+				assert_eq(trace.size(), held_count, "pause emits no simulation events")
+				adapter.set_manual_pause(false)
+				paused_once = true
+			frame += 1
+		assert_true(paused_once, "pause exercised at %dx" % rate)
+		assert_eq(host.tick(), SCENARIO_TICKS, "matched authoritative tick count at %dx" % rate)
+		assert_eq(trace.size(), reference.size(), "matched trace length at %dx" % rate)
+		for tick: int in mini(trace.size(), reference.size()):
+			assert_eq(trace[tick], reference[tick], "%dx tick %d" % [rate, tick + 1])
+		host.stop()
