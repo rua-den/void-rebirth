@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "asset_id": "warrior_t1_bronze_sword_sunedge",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "warrior",
+  "tier": 1,
+  "family_id": "sword",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "c0d821a9e68c5aa139d44d89172f379a9fd39b25",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Historical gameplay and exact pinned master viewed. Exact lab geometry PASS; formal normal-camera both-facing style and Godot fit remain NOT_RUN."
+  },
+  "weapon_geometry": {
+    "route": "EXACT_LAB_VARIANT",
+    "rationale": "Exact lab variant target. Uniform source texture normalized and clipped/extended within extracted actual master alpha mask; 4px pad clips bottom row only. No changed mount or render scale.",
+    "extracted_mask_comparison": {
+      "master_git_blob": "bf4a4f610a5af84e53d22b5a3d702a03312043dc",
+      "master_pixels": 14126,
+      "candidate_pixels": 14118,
+      "alpha_threshold": 64,
+      "iou": 0.9994336684128557,
+      "bbox_delta_px": 1,
+      "reference_bbox": [
+        9,
+        8,
+        119,
+        302
+      ],
+      "candidate_bbox": [
+        9,
+        8,
+        119,
+        301
+      ],
+      "method": "Confirmed against byte-identical pinned GitHub master PNG by official v3.4 check_weapon_lock.py; exact template and gear_lock.json verified by Git blob SHA."
+    },
+    "lock_sha256": "21c0d4ef65cbb5a63e8ca79c7e1575e2f6ba3d9b9eb7cb959bd28f42fc6eb6ca",
+    "parts": [
+      {
+        "part": "sword",
+        "iou": 0.9994336684128557,
+        "bbox_delta": 1,
+        "template_sha256": "b304bc9d4568c4ca0b9a23627f8309178ae3a8a2ef3e5f7dad94479988369334"
+      }
+    ]
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_sha256": "1c16f0376f0b28c4690b94b0789cbb0a366e9f7c5de1de45ccce6795560e78b1",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}
