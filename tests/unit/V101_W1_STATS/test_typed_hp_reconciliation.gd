@@ -2,7 +2,6 @@ extends GutTest
 ## C03/C07/R01: typed rows use existing HP authority and one D15-h reconciliation.
 
 const NO_TYPED: Array[TypedStatContribution] = []
-const NO_LEGACY: Array[StatContribution] = []
 
 
 func _profile() -> ClassStatProfile:
@@ -112,19 +111,23 @@ func test_shrink_to_one_uses_existing_floor_rule() -> void:
 
 
 func test_stat_contract_cannot_change_mid_attempt() -> void:
-	var state := _spawn()
-	var denied := state.change_stat_inputs(2, NO_LEGACY)
+	# Construct each typed empty array at runtime; distinct typed constants with
+	# identical empty literals were observed to alias the wrong element type in CI.
+	var no_legacy: Array[StatContribution] = []
+	var no_typed: Array[TypedStatContribution] = []
+	var state := _spawn(no_typed)
+	var denied := state.change_stat_inputs(2, no_legacy)
 	assert_false(denied.accepted)
 	assert_true(denied.diagnostics.has_code(ActorCombatState.CODE_STAT_CONTRACT_MISMATCH))
 	assert_eq(state.final_stats().attack_speed, 10000)
 	var diag := ValidationResult.new()
-	var legacy := ActorCombatState.create(ActorRef.create(1, 2), _profile(), 1, NO_LEGACY, diag)
+	var legacy := ActorCombatState.create(ActorRef.create(1, 2), _profile(), 1, no_legacy, diag)
 	assert_true(diag.is_valid(), diag.summary())
-	denied = legacy.change_stat_inputs_v101(2, NO_TYPED)
+	denied = legacy.change_stat_inputs_v101(2, no_typed)
 	assert_false(denied.accepted)
 	assert_true(denied.diagnostics.has_code(ActorCombatState.CODE_STAT_CONTRACT_MISMATCH))
 	assert_eq(legacy.level(), 1)
-	assert_true(legacy.change_stat_inputs(2, NO_LEGACY).accepted)
+	assert_true(legacy.change_stat_inputs(2, no_legacy).accepted)
 	assert_eq(legacy.max_hp(), 105)
 
 
