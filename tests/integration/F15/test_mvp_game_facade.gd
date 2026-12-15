@@ -367,6 +367,8 @@ func test_same_numeric_attempt_from_other_character_is_rejected_by_stamped_origi
 class FoundationScriptedSource:
 	extends IntentSource
 	var actor: ActorRef
+	var observed_query: ControllerTargetQuery
+	var acquired_target: ActorRef = ActorRef.none()
 
 	func _init(p_actor: ActorRef) -> void:
 		actor = p_actor.duplicate_ref()
@@ -377,7 +379,9 @@ class FoundationScriptedSource:
 		if me == null or me.actor.hp <= 0:
 			return batch
 		batch.moves.append(MoveIntent.toward_point(snapshot.tick * 2 + 1, actor, Vector2(100, 0), 0.0))
+		observed_query = query
 		var target := query.acquire_target(actor, TargetPolicy.reach())
+		acquired_target = target.duplicate_ref()
 		if not target.is_none() and me.cooldown_ticks == 0:
 			batch.attacks.append(AttackIntent.create(snapshot.tick * 2 + 2, actor, target))
 		return batch
@@ -385,22 +389,39 @@ class FoundationScriptedSource:
 
 func test_foundation_can_inject_one_player_source_without_a_renderer() -> void:
 	var calls: Array[ActorRef] = []
+	var sources: Array[FoundationScriptedSource] = []
 	var factory := func(_class_id: StringName, actor: ActorRef, _diagnostics: ValidationResult) -> IntentSource:
 		calls.append(actor.duplicate_ref())
-		return FoundationScriptedSource.new(actor)
+		var source := FoundationScriptedSource.new(actor)
+		sources.append(source)
+		return source
 	var game := MvpGame.new(ProfileSaveStore.create(_save_dir + "_control"), null, null, factory)
 	assert_true(game.initialize().has_profile())
+	game.director.schedule_override = [WaveEntry.create(&"w1c0s0", &"grunt", 1)]
+	game.director.schedule_override[0].edge = ArenaDefinition.EDGE_TOP
+	game.director.schedule_override[0].t = 0.5
 	assert_true(game.start_run().accepted)
 	assert_eq(calls.size(), 1)
 	if calls.size() == 1:
 		var actor: ActorRef = calls[0]
 		var before: Vector2 = game.snapshot().find(actor).actor.position
 		assert_false(game.session.bind_player_source(FoundationScriptedSource.new(actor)), "one player source per attempt")
-		game.step()
-		assert_gt(game.snapshot().find(actor).actor.position.x, before.x, "injected movement is resolved by the same host")
-		var query := game.session.host().controller_query()
-		query.close()
-		assert_true(query.acquire_target(actor, TargetPolicy.any()).is_none(), "expired query cannot update target")
+		var enemy: ActorRef = game.session.spawner().actor_for(&"w1c0s0")
+		assert_false(enemy.is_none())
+		if not enemy.is_none():
+			game.session.host()._find(enemy).position = Vector2(20, 0)
+			var result: StepResult = game.step()
+			assert_gt(game.snapshot().find(actor).actor.position.x, before.x, "injected movement uses the same host")
+			var hits: Array[SimEvent] = result.events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.ATTACK_HIT and event.actor.equals(actor))
+			assert_eq(hits.size(), 1, "injected attack resolves through authoritative combat")
+			if hits.size() == 1:
+				assert_eq(hits[0].amount, 18)
+				assert_true(hits[0].other_actor.equals(enemy))
+			assert_eq(game.snapshot().find(enemy).actor.hp, 22, "normal warrior damage, no alternate combat engine")
+			assert_true(sources[0].acquired_target.equals(enemy), "query worked inside the phase")
+			assert_not_null(sources[0].observed_query)
+			if sources[0].observed_query != null:
+				assert_true(sources[0].observed_query.acquire_target(actor, TargetPolicy.any()).is_none(), "host closes the actual phase capability")
 	game.stop_run()
 	assert_true(game.start_run().accepted)
 	assert_eq(calls.size(), 2, "new attempt gets a fresh source")

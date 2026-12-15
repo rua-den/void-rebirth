@@ -254,6 +254,8 @@ func start_run() -> Dictionary:
 		return _reject(&"start_run", &"area_unavailable")
 	if not _start_attempt(run_seed, next_attempt, false):
 		_world_selection.stop_or_leave()
+		last_message = "Could not start run. Try again."
+		_publish_state()
 		return _reject(&"start_run", &"simulation_start_failed")
 	app_state = AppState.RUNNING
 	_publish_state()
@@ -272,6 +274,10 @@ func retry() -> Dictionary:
 	var next_attempt: int = int(reservation.attempt_id)
 	_world_selection.active_attempt_id = next_attempt
 	if not _start_attempt(int(row["run_seed"]), next_attempt, true):
+		# The failed run remains retryable; the new reservation is never reused.
+		_world_selection.active_attempt_id = director.run.attempt_id
+		last_message = "Could not retry run. Retry or Leave."
+		_publish_state()
 		return _reject(&"retry", &"simulation_start_failed")
 	app_state = AppState.RUNNING
 	_publish_state()
@@ -406,34 +412,47 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	_loot_rng.seed = hash("%d|%d|loot" % [run_seed, attempt_id])
 	var initial: bool = session.start(attempt_id, run_seed, diagnostics, _character_id(selected_class_id))
 	if not initial:
-		return false
+		return _abort_attempt_start()
 	session.clock().set_manual_pause(false)
 	_paused = false
 	var spawn: ActorSpawn = ActorSpawn.from_fixture(selected_class_id, Combatant.Team.PLAYER, arena_definition.player_start, _progression.level)
 	if spawn == null:
-		return false
+		return _abort_attempt_start()
 	spawn.character_id = _character_id(selected_class_id)
 	_run_character_id = spawn.character_id
 	spawn.contributions = _equipment.contributions()
 	_player = session.register_player(spawn, null, diagnostics)
 	if _player.is_none():
-		return false
-	var controller: IntentSource = _player_source_factory.call(selected_class_id, _player.duplicate_ref(), diagnostics) as IntentSource
-	if not session.bind_player_source(controller):
-		_stop_session()
-		return false
+		return _abort_attempt_start()
+	if not _player_source_factory.is_valid():
+		return _abort_attempt_start()
+	var candidate: Variant = _player_source_factory.call(selected_class_id, _player.duplicate_ref(), diagnostics)
+	if not candidate is IntentSource or not diagnostics.is_valid():
+		return _abort_attempt_start()
+	if not session.bind_player_source(candidate as IntentSource):
+		return _abort_attempt_start()
 	if is_retry:
 		if not director.retry(_player):
-			return false
+			return _abort_attempt_start()
 	else:
 		if _world_selection.active_run_mode == WorldSelectionService.RunMode.FARM:
 			director.start_farm(_player, run_seed)
 		else:
 			director.begin(_player, run_seed, int(_character_record(selected_class_id).next_wave), WaveFixture.FINAL_WAVE)
+	# begin()/retry() may synchronously fail while opening the first spawn scope.
+	if director.is_failed() or not session.is_running():
+		return _abort_attempt_start()
 	if combat_events_resolved.has_connections():
 		_visual_projection.prime(session.snapshot())
 	return true
 
+
+## Abort only construction, not the durable reservation or failed run's wave/cycle.
+## All partially attached controllers, actors, spawns and clocks are discarded.
+func _abort_attempt_start() -> bool:
+	_stop_session()
+	_pending_checkpoint = false
+	return false
 
 func _on_phase5_pre_spawn(result: StepResult) -> void:
 	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
