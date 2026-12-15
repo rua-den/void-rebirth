@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "asset_id": "brawler_t1_bronze_gauntlets_emberguard",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "brawler",
+  "tier": 1,
+  "family_id": "gloves",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "c0d821a9e68c5aa139d44d89172f379a9fd39b25",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Pinned historical gameplay and master viewed; no exact normal-camera both-facing Godot or overlay evidence. Paired art separated into independent cells; off-hand occlusion, cuff fit and fist orientation must be checked in Godot."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "New Brawler paired geometry; explicit anatomical R/L, one logical weapon slot; provisional cuff-to-wrist anchors.",
+    "legacy_deviation": true
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_sha256": "96aec68244d3ee2624f7bcb4541dfdd1adefa6ba4f182c06228258510f81d62b",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}
