@@ -1,0 +1,109 @@
+class_name V101ItemInstance
+extends RefCounted
+## C04 durable identity and rolls. Only profile owner allocates IDs and locations.
+## No reroll, no owner prefix, no template Resource alias. Factory validates and copies.
+
+const ROLL_SCHEMA_VERSION: int = 1
+
+var _instance_id: StringName = &""
+var _template_id: StringName = &""
+var _quality_id: StringName = &""
+var _roll_schema_version: int = ROLL_SCHEMA_VERSION
+var _main_stats: Array[ItemRolledValue] = []
+var _affixes: Array[ItemRolledValue] = []
+
+
+static func create(id: StringName, template: V101ItemTemplate, quality: StringName,
+		schema_version: int, main: Array[ItemRolledValue], affixes: Array[ItemRolledValue],
+		diagnostics: ValidationResult) -> V101ItemInstance:
+	if template == null or not V101ItemTemplate.valid_id(id) or schema_version != ROLL_SCHEMA_VERSION:
+		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "instance", "Invalid ID, template or roll schema.")
+		return null
+	var issues := template.validate()
+	if not issues.is_valid() or not template.allowed_quality_ids.has(quality):
+		diagnostics.merge(issues)
+		diagnostics.add(ValidationResult.CODE_UNKNOWN_KIND, String(id), "quality_id", "Invalid template or unsupported quality.")
+		return null
+	var required_main: int = 0
+	for rule: ItemRollRule in template.main_roll_rules:
+		if rule.quality_id == quality:
+			required_main += 1
+	if main.size() != required_main or affixes.size() != int(V101ItemTemplate.QUALITY_COUNTS[quality]):
+		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "rolls", "Wrong main/affix count.")
+		return null
+	_validate_rows(id, quality, main, template.main_roll_rules, false, issues)
+	_validate_rows(id, quality, affixes, template.affix_rules, true, issues)
+	if not issues.is_valid():
+		diagnostics.merge(issues)
+		return null
+	var item := V101ItemInstance.new()
+	item._instance_id = id
+	item._template_id = template.template_id
+	item._quality_id = quality
+	item._roll_schema_version = schema_version
+	item._main_stats = _copy_rows(main)
+	item._affixes = _copy_rows(affixes)
+	return item
+
+
+static func _validate_rows(id: StringName, quality: StringName, rows: Array[ItemRolledValue],
+		rules: Array[ItemRollRule], affix: bool, issues: ValidationResult) -> void:
+	var seen: Dictionary = {}
+	for row: ItemRolledValue in rows:
+		if row == null:
+			issues.add(ValidationResult.CODE_NULL_VALUE, String(id), "rolls", "Null rolled value.")
+			continue
+		var key: String = String(row.affix_id) if affix else "%s:%s" % [row.stat_id, row.kind]
+		if seen.has(key):
+			issues.add(ValidationResult.CODE_DUPLICATE_ID, String(id), "rolls", "Repeated roll identity.")
+		seen[key] = true
+		issues.merge(row.contribution(id).validate("rolls"))
+		var matched: bool = false
+		for rule: ItemRollRule in rules:
+			if rule.matches(quality, row):
+				matched = true
+				break
+		if not matched:
+			issues.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "rolls", "Roll outside authored rules.")
+
+
+static func _copy_rows(rows: Array[ItemRolledValue]) -> Array[ItemRolledValue]:
+	var copy: Array[ItemRolledValue] = []
+	for row: ItemRolledValue in rows:
+		copy.append(row.duplicate_value())
+	return copy
+
+
+func instance_id() -> StringName:
+	return _instance_id
+
+
+func template_id() -> StringName:
+	return _template_id
+
+
+func quality_id() -> StringName:
+	return _quality_id
+
+
+func roll_schema_version() -> int:
+	return _roll_schema_version
+
+
+func main_stats() -> Array[ItemRolledValue]:
+	return _copy_rows(_main_stats)
+
+
+func affixes() -> Array[ItemRolledValue]:
+	return _copy_rows(_affixes)
+
+
+## Profile/equipment caller supplies only eligible equipped items once, in slot order.
+## Returned rows detached; same calculator as passive/attribute modifiers.
+func contributions() -> Array[TypedStatContribution]:
+	var rows: Array[TypedStatContribution] = []
+	for row: ItemRolledValue in _main_stats:
+		rows.append(row.contribution(_instance_id))
+	for row: ItemRolledValue in _affixes:
+		rows.append(row.contribution(_instance_id))
+	return rows
