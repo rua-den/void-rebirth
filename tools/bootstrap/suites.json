@@ -19,6 +19,12 @@
       ]
     },
     {
+      "id": "V101_W1_STATS",
+      "scripts": [
+        "tests/unit/V101_W1_STATS/test_typed_stats.gd"
+      ]
+    },
+    {
       "id": "F03",
       "scripts": [
         "tests/unit/F03/test_target_selection.gd",
