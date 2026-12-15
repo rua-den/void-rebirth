@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "status": "synthetic W1 reference only; never production balance or runtime save",
+  "ruleset_id": "idle_v1",
+  "tick_rate": 60,
+  "bounds": {
+    "max_hp": [
+      1,
+      1000000
+    ],
+    "attack_defense": [
+      0,
+      1000000
+    ],
+    "speed_bps": [
+      5000,
+      20000
+    ],
+    "cooldown_reduction_bps": [
+      0,
+      5000
+    ],
+    "move_speed_units_s": [
+      0,
+      1000
+    ],
+    "flat": [
+      -1000000,
+      1000000
+    ],
+    "percent_bps": [
+      -10000,
+      10000
+    ],
+    "personal_inventory_capacity": 24,
+    "shared_stash_capacity": 24,
+    "queue_capacity": 1
+  },
+  "stat_vectors": [
+    {
+      "channel": "physical",
+      "base": 100,
+      "flat": 20,
+      "percent_bps": 1000,
+      "final": 132,
+      "target_defense": 32,
+      "coefficient_bps": 10000,
+      "damage": 100
+    },
+    {
+      "channel": "magic",
+      "base": 80,
+      "flat": 20,
+      "percent_bps": 0,
+      "final": 100,
+      "target_magic_defense": 15,
+      "target_physical_defense": 80,
+      "coefficient_bps": 10000,
+      "damage": 85
+    }
+  ],
+  "families": [
+    {
+      "id": "sword",
+      "normal": {
+        "id": "fixture_sword_normal",
+        "delivery": "melee",
+        "channel": "physical",
+        "windup_ticks": 12,
+        "recovery_ticks": 18,
+        "range": 30,
+        "coefficient_bps": 10000,
+        "cooldown_ticks": 30,
+        "cost": 0
+      },
+      "active": {
+        "id": "fixture_sword_active",
+        "delivery": "melee",
+        "channel": "physical",
+        "windup_ticks": 12,
+        "recovery_ticks": 18,
+        "range": 30,
+        "coefficient_bps": 15000,
+        "cooldown_ticks": 60,
+        "cost": 0
+      },
+      "passive": {
+        "id": "fixture_sword_passive",
+        "stat_id": "physical_atk",
+        "kind": "flat",
+        "value": 5
+      }
+    },
+    {
+      "id": "wand",
+      "normal": {
+        "id": "fixture_wand_normal",
+        "delivery": "projectile",
+        "channel": "magic",
+        "windup_ticks": 12,
+        "recovery_ticks": 18,
+        "range": 90,
+        "projectile_speed_units_s": 300,
+        "hit_radius": 8,
+        "expiry_ticks": 60,
+        "coefficient_bps": 10000,
+        "cooldown_ticks": 30,
+        "cost": 0
+      },
+      "active": {
+        "id": "fixture_wand_active",
+        "delivery": "projectile",
+        "channel": "magic",
+        "windup_ticks": 12,
+        "recovery_ticks": 18,
+        "range": 90,
+        "projectile_speed_units_s": 300,
+        "hit_radius": 8,
+        "expiry_ticks": 60,
+        "coefficient_bps": 15000,
+        "cooldown_ticks": 60,
+        "cost": 0
+      },
+      "passive": {
+        "id": "fixture_wand_passive",
+        "stat_id": "magic_atk",
+        "kind": "flat",
+        "value": 5
+      }
+    }
+  ],
+  "timing": {
+    "start_tick": 100,
+    "windup_ticks": 12,
+    "melee_hit_tick": 112,
+    "projectile_release_tick": 112,
+    "projectile_distance": 90,
+    "projectile_speed_units_s": 300,
+    "projectile_impact_tick": 130,
+    "recovery_ticks": 18,
+    "ordinary_next_action_tick": 130,
+    "cancel_before_tick": 105,
+    "cancel_after_tick": 115,
+    "sword_fixture_cancel_windows": [
+      {
+        "start_offset": 5,
+        "end_offset_exclusive": 6
+      },
+      {
+        "start_offset": 15,
+        "end_offset_exclusive": 16
+      }
+    ]
+  },
+  "class_active": {
+    "id": "fixture_class_active",
+    "rank": "rank_1",
+    "synthetic": true,
+    "delivery": "instant",
+    "channel": "magic",
+    "target": "valid_enemy",
+    "range": 90,
+    "coefficient_bps": 10000,
+    "windup_ticks": 0,
+    "recovery_ticks": 1,
+    "cooldown_ticks": 60,
+    "resource_id": "fixture_resource",
+    "capacity": 100,
+    "initial": 30,
+    "cost": 20,
+    "regen_per_60_ticks": 1
+  },
+  "equipment_fixture": {
+    "base_character_level": 1,
+    "rank": "base",
+    "tier": 1,
+    "quality": "bronze",
+    "second_quality": "silver",
+    "slot_main_stats": {
+      "weapon": {
+        "stat_id": "physical_atk",
+        "value": 20
+      },
+      "helmet": {
+        "stat_id": "physical_def",
+        "value": 3
+      },
+      "chest": {
+        "stat_id": "max_hp",
+        "value": 20
+      },
+      "pants": {
+        "stat_id": "physical_def",
+        "value": 4
+      },
+      "gloves": {
+        "stat_id": "attack_speed",
+        "value": 500
+      },
+      "boots": {
+        "stat_id": "move_speed",
+        "value": 5
+      },
+      "necklace": {
+        "stat_id": "magic_def",
+        "value": 4
+      },
+      "ring": {
+        "stat_id": "magic_atk",
+        "value": 3
+      }
+    },
+    "bronze_affix": {
+      "affix_id": "fixture_hp",
+      "stat_id": "max_hp",
+      "kind": "flat",
+      "value": 2
+    },
+    "silver_extra_affix": {
+      "affix_id": "fixture_def",
+      "stat_id": "physical_def",
+      "kind": "flat",
+      "value": 1
+    },
+    "alternate_wand_weapon": {
+      "stat_id": "magic_atk",
+      "value": 20
+    },
+    "notes": "Each equipped template has a distinct instance ID and one bronze affix or two distinct silver affix IDs. Flat main values. Stat vectors above are isolated, not full eight-slot totals."
+  }
+}

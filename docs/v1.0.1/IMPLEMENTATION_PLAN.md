@@ -28,6 +28,7 @@ Status: proposed sequencing, docs only. Owner approved D01–D39, not a blank ch
 Exact per-file ownership and worktree branching must be recorded for each slice before starting parallel agents; overlaps in table are dependency boundaries, not permission for concurrent writers. Use current main, not stale feature branches. No broad engine rewrite, no new mode-specific combat engines. Tests belong alongside existing GUT organization; preserve compatible foundation tests and replace only intentionally superseded oracles with explicit V101-D references.
 
 ## First coding packet after approval
+See [W1 starter packet](W1_PACKET.md) and [synthetic fixture](contracts/W1_FIXTURE.json) for the selected pilot engineering defaults. [Skill handoff](SKILL_HANDOFF.md) specifies mandatory design inputs, runtime outputs and asset outputs; no new agent role framework.
 Freeze W0 schema and acceptance fixtures; W1 must prove an actual eight-slot loadout changes authoritative physical and magic stats, triggers timed attack/action and cancel correctly, persists stable rolled item and transfers through stash across two Base characters. Reuse existing stock art/placeholder icons and approved body lock. No production art needed to start W1. End with reproducible commands, exact SHA and independent review before expanding.
 
 ## Quantitative and visual verification

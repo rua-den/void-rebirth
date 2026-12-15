@@ -14,6 +14,8 @@ Read [V1.0.1 master scope](docs/v1.0.1/MASTER_SPEC.md) and [owner decision lock 
 ## V1.0.1 W0 contract lock
 Read [technical data contract](docs/v1.0.1/DATA_CONTRACT_LOCK.md), [asset/animation contract](docs/v1.0.1/ASSET_ANIMATION_LOCK.md), [vocabulary fixture](docs/v1.0.1/contracts/LOCK_V1.json) and [W0 review](docs/v1.0.1/W0_REVIEW.md). These freeze W1 integration boundaries and pilot technical defaults; final tuning and implementation remain separate. No agent may silently change an ID, unit, mount, asset registration, clock or ownership rule.
 
+Read [W1 starter packet](docs/v1.0.1/W1_PACKET.md), [synthetic fixture](docs/v1.0.1/contracts/W1_FIXTURE.json), and [skill design/runtime/art handoff](docs/v1.0.1/SKILL_HANDOFF.md) for pilot and content assignments. These are documentation-only engineering defaults, not final balance. Use the existing Orchestrator/Developer/Tester/Reviewer/Artist workflow.
+
 ## Workflow and authorization
 Follow [docs/REVIEW_HANDOFF.md](docs/REVIEW_HANDOFF.md) for every coding agent, including independent verification and exact task/result fields. Owner-approved V1 integration does not authorize every later feature. Obtain explicit scope and applicable decisions for new implementation, balance, migrations, art lock changes, tag/release or branch cleanup. Do not ask again for already authorized work or infer a public release from CI. Documentation synchronization may proceed within the owner's requested scope.
 
