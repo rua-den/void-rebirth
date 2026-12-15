@@ -1,0 +1,15 @@
+class_name ActionImpact
+extends RefCounted
+## Detached outcome of impact index zero. The host projects events and grants
+## rewards through existing authorities; neither this value nor a cue grants loot.
+var action: ActionInstance
+var tick: int
+var miss_reason: StringName = &""
+var damage: DamageResult
+
+
+static func create(release: ActionInstance, p_tick: int) -> ActionImpact:
+	var result := ActionImpact.new()
+	result.action = release.duplicate_instance()
+	result.tick = p_tick
+	return result

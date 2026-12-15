@@ -1,0 +1,153 @@
+class_name ActionDelivery
+extends RefCounted
+## Attempt-local delivery/impact phase for the existing fixed-step host.
+## Input is the trusted scheduler output for this tick, never controller/user input.
+## Freeze eligibility for the entire batch before calling the existing HP authority.
+## Host resolves deaths/rewards after this phase; do not also run legacy AttackPhase.
+const INVALID_RELEASE: StringName = &"invalid_action_release"
+const DUPLICATE_RELEASE: StringName = &"duplicate_action_release"
+const FLIGHT_EXPIRED: StringName = &"projectile_expired"
+const ENDPOINT_MISS: StringName = &"projectile_endpoint_miss"
+const FLIGHT_LIMIT: StringName = &"projectile_capacity"
+const MAX_FLIGHTS: int = 4096
+
+var _generation: int = -1
+var _attempt_id: int = -1
+var _last_tick: int = -1
+# Retain consumed release sequences for the entire attempt, not merely this tick.
+# Scheduler sequences are unique across actors; a pilot action has only impact 0.
+var _seen: Dictionary = {}
+var _flights: Dictionary = {}
+
+
+static func create(generation: int, attempt_id: int) -> ActionDelivery:
+	if generation < 0 or attempt_id < 0:
+		return null
+	var delivery := ActionDelivery.new()
+	delivery._generation = generation
+	delivery._attempt_id = attempt_id
+	return delivery
+
+
+func advance(
+	tick: int, releases: Array[ActionInstance], combatants: Dictionary, diagnostics: ValidationResult
+) -> Array[ActionImpact]:
+	var outcomes: Array[ActionImpact] = []
+	if _generation < 0 or tick < 0 or tick > ActionScheduler.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
+		diagnostics.add(ActionScheduler.INVALID_TICK, "delivery", "tick", "Expected next host tick.")
+		return outcomes
+	_last_tick = tick
+	# Collect due projectiles before admitting new flights. A full flight set can
+	# release its due slots on this tick; no retroactive damage on expiry.
+	for sequence: int in _flights.keys():
+		var flight: ActionFlight = _flights[sequence]
+		if flight.due_tick() != tick:
+			continue
+		_flights.erase(sequence)
+		var impact := ActionImpact.create(flight.action, tick)
+		if flight.arrival_tick > flight.expiry_tick:
+			impact.miss_reason = FLIGHT_EXPIRED
+		else:
+			impact.miss_reason = _target_status(flight.action, combatants, true)
+		outcomes.append(impact)
+	for release: ActionInstance in releases:
+		if not _valid_release(release, tick):
+			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
+			continue
+		if _seen.has(release.sequence):
+			diagnostics.add(DUPLICATE_RELEASE, "delivery", "sequence", "Release already consumed.")
+			continue
+		_seen[release.sequence] = true
+		var impact := ActionImpact.create(release, tick)
+		impact.miss_reason = _target_status(release, combatants, false)
+		if release.definition.delivery_kind == ActionDef.PROJECTILE and impact.miss_reason == &"":
+			var flight := ActionFlight.create(release)
+			if flight == null:
+				impact.miss_reason = INVALID_RELEASE
+			elif _flights.size() >= MAX_FLIGHTS:
+				impact.miss_reason = FLIGHT_LIMIT
+				diagnostics.add(FLIGHT_LIMIT, "delivery", "flights", "Pilot flight limit reached.")
+			else:
+				_flights[release.sequence] = flight
+				continue
+		outcomes.append(impact)
+	# Stable order across due flights and new contact/instant releases. Every
+	# eligibility check above completed before any HP write, preserving mutual kills.
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return a.action.sequence < b.action.sequence)
+	for impact: ActionImpact in outcomes:
+		if impact.miss_reason != &"":
+			continue
+		var action := impact.action
+		var request := DamageRequest.create_v101(
+			action.source, action.target, action.source_stats,
+			action.definition.damage_channel, action.definition.coefficient_bps
+		)
+		var target := _find(action.target, combatants)
+		impact.damage = target.state.apply_damage(request)
+		if not impact.damage.accepted:
+			diagnostics.merge(impact.damage.diagnostics)
+	return outcomes
+
+
+func flight_count() -> int:
+	return _flights.size()
+
+
+func _valid_release(release: ActionInstance, tick: int) -> bool:
+	if release == null or release.source == null or release.target == null or release.definition == null or release.source_stats == null:
+		return false
+	if not release.released or release.sequence <= 0 or release.attempt_id != _attempt_id or release.release_tick != tick:
+		return false
+	if release.start_tick < 0 or release.start_tick > tick or release.end_tick < tick:
+		return false
+	if release.source.generation != _generation or release.target.generation != _generation or release.source.equals(release.target):
+		return false
+	if not release.release_origin.is_finite() or not release.release_target.is_finite() or not release.definition.validate().is_valid():
+		return false
+	if release.release_origin.distance_to(release.release_target) > release.definition.range_units + CombatConstants.EPS:
+		return false
+	var speed: int = release.source_stats.projectile_speed
+	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
+		return false
+	var request := DamageRequest.create_v101(
+		release.source, release.target, release.source_stats,
+		release.definition.damage_channel, release.definition.coefficient_bps
+	)
+	return request.validate().is_valid()
+
+
+## At release, verify both actors and current contact range. At projectile impact,
+## the source may be dead/removed; its original family and attack snapshot remain.
+## Team membership and actor ID non-reuse within an attempt are host invariants.
+static func _target_status(release: ActionInstance, combatants: Dictionary, in_flight: bool) -> StringName:
+	var target := _find(release.target, combatants)
+	if target == null:
+		return IntentRejection.TARGET_MISSING
+	if not target.is_alive():
+		return IntentRejection.TARGET_DEAD
+	if not target.state.uses_typed_stats() or not target.position.is_finite():
+		return IntentRejection.INVALID_PAYLOAD
+	if in_flight:
+		if target.position.distance_to(release.release_target) > release.definition.projectile_hit_radius + CombatConstants.EPS:
+			return ENDPOINT_MISS
+		return &""
+	var source := _find(release.source, combatants)
+	if source == null or not source.is_alive():
+		return IntentRejection.ACTOR_DEAD
+	if source.team == target.team:
+		return IntentRejection.TARGET_FRIENDLY
+	if not source.state.uses_typed_stats() or not source.position.is_finite():
+		return IntentRejection.INVALID_PAYLOAD
+	if source.position.distance_to(target.position) > release.definition.range_units + CombatConstants.EPS:
+		return IntentRejection.OUT_OF_REACH
+	# Both phases consume the same post-movement position snapshot.
+	if source.position != release.release_origin or target.position != release.release_target:
+		return INVALID_RELEASE
+	return &""
+
+
+static func _find(ref: ActorRef, combatants: Dictionary) -> Combatant:
+	var actor: Combatant = combatants.get(ref.actor_id)
+	if actor == null or actor.state == null or not actor.actor().equals(ref):
+		return null
+	return actor
