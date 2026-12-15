@@ -11,5 +11,14 @@
   "material_label": "Bronze-inspired provisional art",
   "base_sha": null,
   "rights_status": "original_candidate",
-  "style": {"status": "NOT_RUN", "references": [], "notes": "Replace with actual pinned reference comparison and visual observations."}
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Replace with actual pinned reference comparison and visual observations."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Synthetic new geometry example only. Existing Warrior Sword defaults to EXACT_LAB_VARIANT; record actual lock_sha256 and parts from check_weapon_lock.py.",
+    "legacy_deviation": true
+  }
 }

@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from PIL import Image
 from pack_asset import pack, digest, key, need
+from check_weapon_lock import check as check_weapon_lock
 
 COMMON = set("manifest.json registration.json preview.png validation.json handoff.json README.md PROVENANCE.md prompt.md VALIDATION_REPORT.md".split())
 OPTIONAL = {"source_registration.json", "style_review.md", "style_preview.png", "SHA256SUMS.txt"}
@@ -70,14 +71,34 @@ def validate(folder, publish=False, lock=None, reference_root=None, base_sha=Non
             need(s == "weapon" and f in families, "family/class mismatch")
         if c == "base" and tier is not None:
             need(tier == vocab["base_tier"], "Base tier mismatch")
+    if kind == "equipment" and meta["slot_id"] == "weapon":
+        geometry = meta.get("weapon_geometry", {})
+        route = geometry.get("route")
+        if publish or geometry:
+            need(route in {"EXACT_LAB_VARIANT", "NEW_GEOMETRY"}, "weapon geometry route required")
+            need(isinstance(geometry.get("rationale"), str) and geometry["rationale"].strip(), "weapon geometry rationale required")
+            if route == "EXACT_LAB_VARIANT":
+                need(meta["family_id"] in {"sword", "bow", "gloves"}, "no known legacy master for this family")
+                if publish:
+                    lock_dir = reference_root / "tools/visual/warrior_atlas_pilot/lock"
+                    actual = check_weapon_lock(folder, lock_dir)
+                    need(geometry.get("lock_sha256") == actual["lock_sha256"], "legacy lock hash mismatch")
+                    need(geometry.get("parts") == actual["parts"], "legacy template evidence mismatch")
+            else:
+                need(reg.get("registration_status") == "candidate", "new geometry is provisional only")
+                need(gates.get("runtime_integration") != "PASS", "new geometry cannot claim integrated at intake")
+                if meta["family_id"] in {"sword", "bow", "gloves"}:
+                    need(geometry.get("legacy_deviation") is True, "legacy family needs explicit geometry deviation")
     need(gates.get("structure") == "PASS", "structural gate not PASS")
     for name in ("godot_import", "rig_fit", "visual_approval", "runtime_integration"):
         need(gates.get(name) in STATES, f"missing/invalid gate: {name}")
-        need(gates[name] not in {"FAIL", "BLOCKED"}, f"failed gate: {name}")
     style = meta.get("style", {})
-    need(style.get("status") in {"PASS", "NOT_RUN"}, "style failure or missing review")
-    if publish:
-        need(style["status"] == "PASS", "publication requires style PASS")
+    need(style.get("status") in STATES, "missing/invalid style status")
+    need(isinstance(style.get("notes"), str) and style["notes"].strip(), "style status needs observations or limitation")
+    if gates["visual_approval"] == "PASS":
+        approval = meta.get("owner_visual_approval", {})
+        need(approval.get("status") == "PASS" and isinstance(approval.get("evidence"), str) and approval["evidence"].strip(), "owner approval needs explicit evidence")
+        need(approval.get("preview_sha256") == digest(folder / "preview.png"), "owner approval preview mismatch")
     if style["status"] == "PASS":
         refs = style.get("references", [])
         need(hexid(meta["base_sha"], 40) and isinstance(refs, list) and {r.get("kind") for r in refs} >= {"gameplay", "rig_or_gear"}, "style needs pinned gameplay and rig/gear refs")
@@ -136,6 +157,6 @@ if __name__ == "__main__":
     a = ap.parse_args()
     try:
         files = validate(a.folder, a.publish, a.lock, a.reference_root, a.base_sha)
-        print(json.dumps({"file_set": "PASS", "files": files, "note": "Declared style/fit are not independently verified by this tool."}))
+        print(json.dumps({"file_set": "PASS", "files": files, "delivery_status": "REVIEW_ONLY", "note": "Candidate intake only; declared style/fit/approval are not independently verified; not promotion approval."}))
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
         ap.exit(1, f"FAIL: {exc}\n")

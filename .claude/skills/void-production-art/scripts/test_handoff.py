@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 from pack_asset import pack, digest
 from validate_handoff import validate
 from zip_handoff import archive
+from check_weapon_lock import check as check_weapon_lock
 
 
 class HandoffTests(unittest.TestCase):
@@ -57,6 +58,8 @@ class HandoffTests(unittest.TestCase):
         out = self.root / "candidate"
         pack(source / "reg.json", out)
         meta = {"schema_version": 1, "asset_id": "fixture", "kind": kind, "revision": "r01", "class_id": "warrior" if kind == "equipment" else None, "tier": 1 if kind == "equipment" else None, "family_id": "sword" if kind == "equipment" else None, "slot_id": "weapon" if kind == "equipment" else None, "quality_id": None, "material_label": "Synthetic", "base_sha": self.base if style else None, "rights_status": "original_candidate", "style": {"status": "PASS" if style else "NOT_RUN", "references": copy.deepcopy(self.references) if style else [], "notes": "Synthetic, not art proof"}}
+        if kind == "equipment":
+            meta["weapon_geometry"] = {"route": "NEW_GEOMETRY", "rationale": "Synthetic fixture", "legacy_deviation": True}
         self.write(out / "handoff.json", meta)
         for name in ("README.md", "PROVENANCE.md", "prompt.md", "VALIDATION_REPORT.md"):
             (out / name).write_text("Synthetic fixture only\n", encoding="utf-8")
@@ -88,9 +91,78 @@ class HandoffTests(unittest.TestCase):
     def test_publish_with_pinned_refs(self):
         self.assertIn("style_preview.png", self.publish(self.fixture(style=True)))
 
-    def test_no_style_no_publish(self):
+    def test_no_style_can_publish_candidate(self):
+        out = self.fixture()
+        self.change(out, "handoff.json", "base_sha", self.base)
+        self.assertIn("atlas.png", self.publish(out))
+
+    def test_weapon_geometry_route_required(self):
+        out = self.fixture()
+        self.change(out, "handoff.json", "base_sha", self.base)
+        self.change(out, "handoff.json", "weapon_geometry", {})
+        with self.assertRaisesRegex(ValueError, "geometry route"):
+            self.publish(out)
+
+    def test_legacy_deviation_must_be_explicit(self):
+        out = self.fixture()
+        self.change(out, "handoff.json", "base_sha", self.base)
+        self.change(out, "handoff.json", "weapon_geometry", {"route": "NEW_GEOMETRY", "rationale": "Synthetic"})
+        with self.assertRaisesRegex(ValueError, "explicit geometry deviation"):
+            self.publish(out)
+
+    def test_exact_sword_registration_gate(self):
+        # Synthetic master, not the actual VOID PNG; exercises the same pinned-lock checks.
+        out = self.fixture()
+        lock_dir = self.refs / "tools/visual/warrior_atlas_pilot/lock"
+        (lock_dir / "templates").mkdir(parents=True)
+        self.image(lock_dir / "templates/sword.png")
+        self.write(lock_dir / "gear_lock.json", {
+            "items": {"sword": {"rect": [0, 0, 128, 128], "grip": [64, 64], "rotation": 90, "scale": [0.32, 0.523]}},
+            "criteria": {"alpha_silhouette_threshold": 64, "max_bbox_delta_px": 5, "min_alpha_iou": 0.78}
+        })
+        reg = json.loads((out / "registration.json").read_text())
+        reg["parts"][0].update(part_id="sword", rotation_deg=90, scale=[0.32, 0.523])
+        self.write(out / "registration.json", reg)
+        evidence = check_weapon_lock(out, lock_dir)
+        self.assertEqual(evidence["parts"][0]["iou"], 1.0)
+        for field, value in (("pivot_px", [64, 65]), ("size", [128, 127]), ("scale", [0.5, 0.5]), ("rotation_deg", 0)):
+            changed = copy.deepcopy(reg)
+            changed["parts"][0][field] = value
+            self.write(out / "registration.json", changed)
+            with self.assertRaisesRegex(ValueError, "registration mismatch"):
+                check_weapon_lock(out, lock_dir)
+        self.write(out / "registration.json", reg)
+        im = Image.new("RGBA", (128, 128))
+        ImageDraw.Draw(im).rectangle((62, 16, 66, 111), fill=(150, 105, 55, 255))
+        im.save(out / "sprites/part.png")
+        with self.assertRaisesRegex(ValueError, "alpha silhouette mismatch"):
+            check_weapon_lock(out, lock_dir)
+
+    def test_no_pinned_lock_no_publish(self):
+        out = self.fixture()
+        self.change(out, "handoff.json", "base_sha", self.base)
+        self.lock.unlink()
         with self.assertRaises(ValueError):
-            self.publish(self.fixture())
+            self.publish(out)
+
+    def test_owner_approval_requires_evidence_and_matching_preview(self):
+        out = self.fixture()
+        self.change(out, "handoff.json", "base_sha", self.base)
+        self.change(out, "validation.json", "visual_approval", "PASS")
+        with self.assertRaises(ValueError):
+            self.publish(out)
+        self.change(out, "handoff.json", "owner_visual_approval", {"status": "PASS", "evidence": "Synthetic explicit owner approval", "preview_sha256": "0" * 64})
+        with self.assertRaises(ValueError):
+            self.publish(out)
+        self.change(out, "handoff.json", "owner_visual_approval", {"status": "PASS", "evidence": "Synthetic explicit owner approval", "preview_sha256": digest(out / "preview.png")})
+        self.assertIn("atlas.png", self.publish(out))
+
+    def test_structure_failure_blocks_candidate(self):
+        out = self.fixture()
+        self.change(out, "handoff.json", "base_sha", self.base)
+        self.change(out, "validation.json", "structure", "FAIL")
+        with self.assertRaises(ValueError):
+            self.publish(out)
 
     def test_missing_icon(self):
         with self.assertRaises(ValueError):
@@ -144,15 +216,15 @@ class HandoffTests(unittest.TestCase):
 
     def test_style_failed(self):
         out = self.fixture()
-        self.change(out, "handoff.json", "style", {"status": "FAIL"})
-        with self.assertRaises(ValueError):
-            validate(out)
+        self.change(out, "handoff.json", "base_sha", self.base)
+        self.change(out, "handoff.json", "style", {"status": "FAIL", "notes": "Synthetic style failure; not promotable"})
+        self.assertIn("atlas.png", self.publish(out))
 
     def test_failed_fit(self):
         out = self.fixture()
+        self.change(out, "handoff.json", "base_sha", self.base)
         self.change(out, "validation.json", "rig_fit", "FAIL")
-        with self.assertRaises(ValueError):
-            validate(out)
+        self.assertIn("atlas.png", self.publish(out))
 
     def test_unresolved_rights(self):
         out = self.fixture(style=True)

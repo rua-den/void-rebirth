@@ -1,3 +1,12 @@
 interface:
-  display_name: "VOID Production Art"
-  short_description: "Turn references into registered Godot sprites and atlases"
+  display_name: VOID Production Art
+  short_description: Turn references into registered Godot sprites and atlases
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
