@@ -2,6 +2,9 @@
 
 Status: owner-approved design direction, documentation and planning only. No runtime implementation or release authorization. [Decision lock](DECISIONS.md) V101-D01–D39 supersedes earlier next-scope proposals, not historical V1 acceptance evidence. Review baseline main `d4f3710eec68325db0142a9e957aef50f25fd09b` (foundation runtime merge `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`). Closed Beta reset; public V1.0 release remains HOLD.
 
+## W0 technical lock
+Read [data contract C01–C16](DATA_CONTRACT_LOCK.md), [asset/animation A01–A08](ASSET_ANIMATION_LOCK.md), [vocabulary fixture](contracts/LOCK_V1.json) and [W0 review](W0_REVIEW.md). These are the W1 technical integration baseline, not runtime implementation or final tuning. Conflicting illustrative draft fields in older plans defer to these contracts.
+
 ## Player loop
 Create unique character -> Base level 1 -> try five weapon families -> equip eight slots / allocate STR AGI VIT INT / grow mastery -> level 30 + Foundation Boss -> permanent profession Rank I -> learn and slot class skills / develop all three family options -> sequential areas / target farm -> level 80 + Infinite Farming / bounded EXP Reserve. Five professions, fifteen families, eight equipment slots, two current qualities. Rank II threshold 80 and Rank III threshold 150 are designed extension points, not playable here.
 

@@ -1,0 +1,29 @@
+# W0 contract review — 2026-12-15
+
+Reviewed baseline `cc18779963f148058a2f491cbea053ade4bf370b` and the D01–D39 lock, static source and existing art metadata. Result: **GO for contract documentation and W1 packet preparation; W1 code not started or authorized by this review.** W0 integration interface defined in [data contract](DATA_CONTRACT_LOCK.md), [asset contract](ASSET_ANIMATION_LOCK.md) and [vocabulary fixture](contracts/LOCK_V1.json). Exact owner-approved balance/content remains open. No Godot import, geometry validator, tests, native benchmark or asset generation executed in this review.
+
+| Severity | Finding | Disposition / blocker |
+|---|---|---|
+| P0 | Existing StatBlock and ItemModifier expose 3 stats; current speed/range separate. | C03 fixes vocabulary and units; W1 freeze typed registry with fixture bounds and actual coefficients before agent writes. Preserve one calculator and HP reconciliation. |
+| P0 | AttackIntent immediate; host has tick-local hit keys only and projection only attack_hit/actor_died, formula damage. | C06/C07/C12 define long-lived action/impact identity and semantic projection; W1 map tick phases, collision/target rules and applied-damage event tests. Existing controller/clock unchanged; no animator callbacks. |
+| P0 | Inventory ID validates owner prefix; transfer incompatible. | C01/C04/C11 profile-global item identity and one ownership location; explicit new namespace v2, test rollback/restore. |
+| P0 | Eight equipment slots, affixes and save changes touch shared stats/host/facade simultaneously. | Freeze contracts before split; assign single writers for shared files, integrator owns end-to-end W1. |
+| P1 | GearDisplay maps 3 slots/9 items and two class looks; rig has fixed existing mounts, not 8-slot production art. | A04 pilot mapping; test layered segmented armor/weapon, no bone/socket moves to fix image drift. |
+| P1 | Body atlas actual registration exists; gear lab has exact four cells, no Wand or seven-slot kit. | A02–A05 keep current pilot registration, define new per-part registration. New manifest/validator and native fit gate still needed. |
+| P1 | Motion lock supports normalized sampling but combat speed integration is not implemented. | A06 and C03/C06 tie domain phase snapshots to motion; fixed channels not globally accelerated, movement by distance. |
+| P1 | Public V1 release remains HOLD and native atlas performance unproven on target hardware. | Stock default, separate opt-ins, pinned V1 evidence and future exact-build native checks. No new release claim. |
+
+## Completeness checklist
+- D01–D39 preserved; canonical IDs 5 classes + Base, 15 families, five trial families, eight equipment slots, four allocated attributes; locked existing mounts (17), body and 39+2 clips. 
+- C01–C16 and A01–A08 are the W0 lock set. Separate owner decisions, engineering defaults, fixture examples and unresolved balance. JSON is docs-only, not runtime code or asset manifest.
+- Verified source facts: [60 Hz constant](../../game/domain/combat/actions/combat_constants.gd), [fixed-step driver](../../game/application/simulation/fixed_step_accumulator.gd), [host](../../game/application/simulation/simulation_host.gd), [event](../../game/application/simulation/sim_event.gd), [HP state](../../game/domain/combat/health/actor_combat_state.gd), [existing save directory/recovery](../../game/persistence/profile_save_store.gd), [rig mount definitions](../../game/presentation/characters/runtime/rig/equipment_rig.gd), [body atlas](../../assets/characters/warrior_body_atlas/manifest.json), [gear lab validator](../../tools/visual/warrior_atlas_pilot/lock/validate_and_pack.py).
+
+## W1 entry packet still required (engineering work, not 40 new owner questions)
+1. Typed stat registry with bounds and concrete fixture defaults; define attack/cast/proj speed and cooldown caps, fixture resource/collision rules and overflow handling. No production balance commitment. Review deviations from D01–D39 with owner; do not guess a missing product rule if it changes scope.
+2. Exact wire DTO/codec field types and test vectors; item uniqueness/ID allocation, safe numeric ranges, reward claims and save/relaunch boundary. Validate old save untouched. 
+3. Define two representative family profiles, Sword and Wand, concrete action phase/cancel/resource fixture data, all eight slot templates and rolled items; explicit normal attack + active/passive test. W1 can use temporary assets; not five full class trees.
+4. Freeze exact file ownership for Stats, Equipment, Action, Persistence and integrator; sequence shared host/facade/codec edits. Ensure W1 minimum functional screen/commands (or normal-launch debug fixture plus real command integration), no UI redesign.
+5. Art W1 registration of one Sword, one Wand and one non-weapon kit; manifest, pivot/layer/alpha import, motion/phase fixture and normal Godot fit capture. This can run alongside core after contracts, not a prerequisite for pure-domain unit tests. Batch art HOLD until fit passes.
+
+## Not locked / not implemented
+Final stat coefficients and formula balancing, item tier-to-rank bands, loot and quality ranges, skill book rules/rates/skill names, resource identities and amounts, mastery thresholds, Area counts, inventory capacity, EXP Reserve limit, final asset counts and actual new cell registrations. Keep configurable in data and review content slice; no invented owner approval. W1 pilot fixture policies (starting 0 attribute points, no active-battle swaps, snapshot source offensive stats, one pending action, new icon sizes/page budget, v2 namespace/IDs) are explicitly selected technical defaults for verification; can be changed in reviewed contract revision. No user data deletion, new game implementation, asset generation, merge of runtime branches or release/tag.

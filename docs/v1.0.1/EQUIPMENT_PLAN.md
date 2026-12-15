@@ -2,6 +2,8 @@
 
 Status: proposed implementation/content plan under accepted V101-D06–D14, D17, D35–D37. The eight slots and Bronze/Silver affix counts are locked; stat assignments, mount choices, template counts, tier/rank bands and all numeric values below are proposals for review, not balance decisions.
 
+The [W0 technical contract](DATA_CONTRACT_LOCK.md) now owns stable slot IDs, item identity, units and pilot transaction policy; [asset lock](ASSET_ANIMATION_LOCK.md) owns format and fit. Earlier illustrative DTOs below are subordinate to C01–C04/C11. Remaining affix and tier balance is not locked.
+
 ## Slot catalog (initial design)
 | Slot ID (proposed) | Primary stat direction (candidate) | Secondary affix candidates | Presentation binding |
 |---|---|---|---|

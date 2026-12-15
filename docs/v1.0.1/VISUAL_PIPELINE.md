@@ -2,6 +2,8 @@
 
 Status: recommendation, not production asset authorization. The goal is functional, sharp, readable 2D gameplay on Godot Compatibility renderer, with the locked stickman body and gear-driven silhouette progression. Do not create static artwork as a substitute for working gameplay. See [character lock](../visual/CHARACTER_BASE_LOCK.md) and [presentation bridge](../visual/PRESENTATION_BRIDGE.md).
 
+The [W0 asset and animation lock](ASSET_ANIMATION_LOCK.md) now owns PNG, registration, manifest, mount, motion/timing and pilot acceptance contracts. This earlier plan remains the production sequence; exact new cell registrations still need Godot validation.
+
 ## Distinct deliverables
 | Asset type | Depends on | Runtime use |
 |---|---|---|

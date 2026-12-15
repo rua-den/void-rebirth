@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "status": "W0 documentation contract; not runtime content or balance",
+  "decision_namespace": "V101",
+  "tick_rate_hz": 60,
+  "time_scales": [
+    1,
+    2,
+    4
+  ],
+  "class_ids": [
+    "base",
+    "warrior",
+    "archer",
+    "wizard",
+    "brawler",
+    "assassin"
+  ],
+  "rank_ids": [
+    "base",
+    "rank_1",
+    "rank_2",
+    "rank_3"
+  ],
+  "playable_ranks": [
+    "base",
+    "rank_1"
+  ],
+  "rank_level_caps": {
+    "base": 30,
+    "rank_1": 80,
+    "rank_2": 150
+  },
+  "attribute_points_per_level": {
+    "base": 5,
+    "rank_1": 7,
+    "rank_2": 10
+  },
+  "weapon_families": {
+    "warrior": [
+      "sword",
+      "saber",
+      "hammer"
+    ],
+    "archer": [
+      "slingshot",
+      "bow",
+      "crossbow"
+    ],
+    "wizard": [
+      "wand",
+      "rod",
+      "spellbook"
+    ],
+    "brawler": [
+      "gloves",
+      "knuckle_dusters",
+      "claws"
+    ],
+    "assassin": [
+      "dagger",
+      "curved_sword",
+      "dual_blades"
+    ]
+  },
+  "trial_weapon_families": [
+    "sword",
+    "slingshot",
+    "wand",
+    "gloves",
+    "dagger"
+  ],
+  "equipment_slots": [
+    "weapon",
+    "helmet",
+    "chest",
+    "pants",
+    "gloves",
+    "boots",
+    "necklace",
+    "ring"
+  ],
+  "item_categories": [
+    "equipment",
+    "skill_book",
+    "material"
+  ],
+  "quality_affix_counts": {
+    "bronze": 1,
+    "silver": 2
+  },
+  "base_tier": 1,
+  "allocated_attributes": [
+    "str",
+    "agi",
+    "vit",
+    "int"
+  ],
+  "stat_ids": [
+    "max_hp",
+    "physical_atk",
+    "magic_atk",
+    "physical_def",
+    "magic_def",
+    "attack_speed",
+    "cast_speed",
+    "cooldown_reduction",
+    "projectile_speed",
+    "move_speed"
+  ],
+  "modifier_kinds": [
+    "flat",
+    "percent_bps"
+  ],
+  "basis_points_one": 10000,
+  "damage_channels": [
+    "physical",
+    "magic"
+  ],
+  "delivery_kinds": [
+    "melee",
+    "projectile",
+    "magic",
+    "instant"
+  ],
+  "action_phase_ids": [
+    "windup",
+    "release",
+    "impact",
+    "recovery",
+    "complete",
+    "cancelled"
+  ],
+  "class_active_slots": {
+    "base": 0,
+    "rank_1": 2,
+    "rank_2": 3,
+    "rank_3": 4
+  },
+  "tactical_ids": [
+    "aggressive",
+    "balanced",
+    "defensive"
+  ],
+  "mode_ids": [
+    "idle",
+    "action",
+    "pvp"
+  ],
+  "implemented_mode_target": "idle",
+  "ruleset_id": "idle_v1",
+  "save": {
+    "version": 2,
+    "directory": "user://saves_v101/",
+    "legacy_directory": "user://saves/",
+    "file": "profile.json",
+    "migration": "clean_reset_no_import",
+    "character_id_prefix": "char_",
+    "item_id_prefix": "item_"
+  },
+  "events": [
+    "action_started",
+    "action_phase_changed",
+    "action_cancelled",
+    "projectile_released",
+    "attack_hit",
+    "action_completed",
+    "actor_died",
+    "stats_changed",
+    "resource_changed",
+    "cooldown_changed",
+    "equipment_changed"
+  ],
+  "visual": {
+    "manifest_schema_version": 1,
+    "source_format": "RGBA8 PNG",
+    "color_space": "sRGB",
+    "alpha": "straight",
+    "coordinate_space": "logical px +X forward +Y down; atlas rect/pivot in texels; body part local distal +Y",
+    "bone_count": 15,
+    "mount_ids": [
+      "main_hand",
+      "off_hand",
+      "shoulder_r",
+      "shoulder_l",
+      "head_slot",
+      "back_slot",
+      "vfx_body",
+      "vfx_feet",
+      "chest",
+      "waist",
+      "helmet_center",
+      "forearm_r",
+      "forearm_l",
+      "leg_r",
+      "leg_l",
+      "boot_r",
+      "boot_l"
+    ],
+    "existing_clip_count": 39,
+    "existing_drill_count": 2,
+    "stock_default": true,
+    "atlas_flags": [
+      "--warrior-body-atlas",
+      "--grunt-part-atlas"
+    ],
+    "body_atlas_pilot_size": [
+      512,
+      512
+    ],
+    "body_atlas_pilot_cell": [
+      128,
+      128
+    ],
+    "gear_atlas_lab_pilot_size": [
+      1024,
+      384
+    ],
+    "new_ui_icon_default_size": [
+      128,
+      128
+    ],
+    "new_ui_icon_min_padding_px": 8,
+    "new_gear_cell_min_padding_px": 4,
+    "new_page_budget_px": [
+      2048,
+      2048
+    ]
+  }
+}
