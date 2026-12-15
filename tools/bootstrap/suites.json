@@ -240,6 +240,12 @@
         "tests/unit/V14/test_audio_synth.gd",
         "tests/scenarios/V14/test_audio_scenarios.gd"
       ]
+    },
+    {
+      "id": "V101_W1_ACTIONS",
+      "scripts": [
+        "tests/unit/V101_W1_ACTIONS/test_damage_and_timing.gd"
+      ]
     }
   ]
 }

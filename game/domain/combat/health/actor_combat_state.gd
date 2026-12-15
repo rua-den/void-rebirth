@@ -129,7 +129,8 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 			ValidationResult.CODE_NULL_VALUE, "damage", "request", "Request must not be null."
 		)
 		return result
-	result.target = request.target.duplicate_ref()
+	if request.target != null:
+		result.target = request.target.duplicate_ref()
 	result.diagnostics.merge(request.validate())
 	if not result.diagnostics.is_valid():
 		return result
@@ -141,8 +142,12 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 	if _death_emitted:
 		result.diagnostics.add(CODE_TARGET_DEAD, _actor.label(), "target", "Actor is already dead.")
 		return result
+	if request.typed and not _uses_v101_stats:
+		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "damage", "Typed damage requires typed actor stats.")
+		return result
 	result.accepted = true
-	result.damage = DamageFormula.compute(request.attack, _final_stats.defense)
+	var defense: int = _final_stats.magic_def if request.damage_channel == DamageRequest.MAGIC else _final_stats.physical_def
+	result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps)
 	result.applied = mini(result.damage, _hp)
 	var was_alive: bool = _hp > 0
 	_hp -= result.applied

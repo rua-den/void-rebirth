@@ -5,6 +5,15 @@ extends RefCounted
 ## target's own final stats at resolution time. Attack validation (range, cooldown, liveness
 ## at phase start) belongs to F03/F05/F06, not here.
 
+const PHYSICAL: StringName = &"physical"
+const MAGIC: StringName = &"magic"
+# Pilot arithmetic guard, not a production balance cap.
+const MAX_COEFFICIENT_BPS: int = 1000000
+
+var damage_channel: StringName = PHYSICAL
+var coefficient_bps: int = StatRegistry.BPS
+var typed: bool = false
+
 var source: ActorRef = ActorRef.none()
 var target: ActorRef = ActorRef.none()
 var attack: int = 0
@@ -18,9 +27,43 @@ static func create(p_source: ActorRef, p_target: ActorRef, p_attack: int) -> Dam
 	return request
 
 
+## Snapshot attack at accepted action start; delivery supplies its scoped target.
+## The scheduler owns entitlement, eligibility and timing; this value does not.
+static func create_v101(
+	p_source: ActorRef, p_target: ActorRef, snapshot: StatBlock,
+	channel: StringName, coefficient: int
+) -> DamageRequest:
+	var request := DamageRequest.new()
+	request.source = p_source.duplicate_ref() if p_source != null else ActorRef.none()
+	request.target = p_target.duplicate_ref() if p_target != null else ActorRef.none()
+	request.typed = true
+	request.damage_channel = channel
+	request.coefficient_bps = coefficient
+	request.attack = -1 if snapshot == null else (
+		snapshot.magic_atk if channel == MAGIC else snapshot.physical_atk
+	)
+	return request
+
+
 func validate() -> ValidationResult:
-	var result: ValidationResult = source.validate("damage_request", "source")
+	var result := ValidationResult.new()
+	if source == null or target == null:
+		result.add(ValidationResult.CODE_NULL_VALUE, "damage_request", "refs", "Source and target required.")
+		return result
+	result.merge(source.validate("damage_request", "source"))
 	result.merge(target.validate("damage_request", "target"))
-	if attack < 1:
-		result.add(ValidationResult.CODE_NOT_POSITIVE, "damage_request", "attack", "Attack must be >= 1.")
+	if typed:
+		if source.generation != target.generation:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "generation", "Cross-attempt damage is invalid.")
+		if damage_channel != PHYSICAL and damage_channel != MAGIC:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, "damage_request", "damage_channel", "Unknown damage channel.")
+		if attack < 0 or attack > StatRegistry.MAX_VALUE:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "attack", "Attack outside pilot bounds.")
+		if coefficient_bps <= 0 or coefficient_bps > MAX_COEFFICIENT_BPS:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "coefficient_bps", "Coefficient outside pilot bounds.")
+	else:
+		if attack < 1:
+			result.add(ValidationResult.CODE_NOT_POSITIVE, "damage_request", "attack", "Attack must be >= 1.")
+		if damage_channel != PHYSICAL or coefficient_bps != StatRegistry.BPS:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, "damage_request", "damage_channel", "Legacy damage must be unscaled physical.")
 	return result
