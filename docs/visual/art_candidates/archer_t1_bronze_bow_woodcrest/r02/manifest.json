@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_bronze_bow_woodcrest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New Archer geometry; measured grip and independent string attachments. Legacy bow scale used only as proposed render reference.",
+  "provenance": "Original ImageGen source created for VOID from earlier owner-directed design; subsequent normalization uses pinned VOID geometry where stated. No external reference artwork pixels copied.",
+  "visual_key": "archer_t1_bronze_bow_woodcrest",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    111,
+    300
+  ],
+  "atlas_sha256": "04ace53190cc14a7f54ad7271b8032754892a9b0b0be09af03219d9b4d654deb",
+  "parts": [
+    {
+      "part_id": "bow",
+      "role": "gear",
+      "file": "sprites/bow.png",
+      "size": [
+        111,
+        300
+      ],
+      "pivot_px": [
+        36.2,
+        142.51
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        -0.4,
+        0.47
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "string_tip_local_px": [
+        [
+          82.29,
+          43.72
+        ],
+        [
+          82.29,
+          258.18
+        ]
+      ],
+      "string_mode": "procedural_separate_candidate",
+      "source_sha256": "04ace53190cc14a7f54ad7271b8032754892a9b0b0be09af03219d9b4d654deb",
+      "rect": [
+        0,
+        0,
+        111,
+        300
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "04ace53190cc14a7f54ad7271b8032754892a9b0b0be09af03219d9b4d654deb"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "2a8d4fe4c5f327be1840e7ce5c5e93d2d6506ed42fd3828affb85b0819614c30",
+      "sha256": "2a8d4fe4c5f327be1840e7ce5c5e93d2d6506ed42fd3828affb85b0819614c30"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Owner-directed Tier 1 archer bow. Adapt previous design for VOID graphite silhouette with bronze-inspired angular gear and restrained accents. Keep exact master transform where applicable; isolated transparent parts. Source generated in preceding turn; no new generation claimed in this step.
