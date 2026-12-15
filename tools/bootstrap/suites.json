@@ -22,7 +22,8 @@
       "id": "V101_W1_STATS",
       "scripts": [
         "tests/unit/V101_W1_STATS/test_typed_stats.gd",
-        "tests/unit/V101_W1_STATS/test_attribute_allocation.gd"
+        "tests/unit/V101_W1_STATS/test_attribute_allocation.gd",
+        "tests/unit/V101_W1_STATS/test_typed_hp_reconciliation.gd"
       ]
     },
     {
