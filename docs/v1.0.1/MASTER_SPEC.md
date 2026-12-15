@@ -5,6 +5,8 @@ Status: owner-approved design direction, documentation and planning only. No run
 ## W0 technical lock
 Read [data contract C01–C16](DATA_CONTRACT_LOCK.md), [asset/animation A01–A08](ASSET_ANIMATION_LOCK.md), [vocabulary fixture](contracts/LOCK_V1.json) and [W0 review](W0_REVIEW.md). These are the W1 technical integration baseline, not runtime implementation or final tuning. Conflicting illustrative draft fields in older plans defer to these contracts.
 
+Mandatory [reuse architecture lock](REUSE_ARCHITECTURE_LOCK.md): data-driven skills and weapons, shared typed effect primitives, single authority and dependency/growth gates. No separate battle implementation per class or game mode.
+
 ## Player loop
 Create unique character -> Base level 1 -> try five weapon families -> equip eight slots / allocate STR AGI VIT INT / grow mastery -> level 30 + Foundation Boss -> permanent profession Rank I -> learn and slot class skills / develop all three family options -> sequential areas / target farm -> level 80 + Infinite Farming / bounded EXP Reserve. Five professions, fifteen families, eight equipment slots, two current qualities. Rank II threshold 80 and Rank III threshold 150 are designed extension points, not playable here.
 

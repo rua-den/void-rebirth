@@ -5,6 +5,8 @@ Status: W0 production interface lock under V101-D01/D17–D29/D38. No final skil
 ## Existing references and role reuse
 Checked all 17 visible branch heads at baseline `386081bdebfe5239a534280ccf06cd63299b601e` for skill/ability/VFX-named paths outside .claude/.agents; no dedicated combat skill catalog branch was identified. This does not prove that an older/deleted branch or a differently named document never contained skill research. Existing [Warrior F05](../features/F05-warrior-idle.md) and [Mage F06](../features/F06-mage-idle.md) describe melee patrol vs ranged center casting, not advanced skill trees. [Game design baseline](../GAME_DESIGN.md) records the starting identities. [Production character lab roadmap](../visual/PRODUCTION_ART_V2_ROADMAP.md) records motion/weapon auditions, not playable skill definitions. Reuse [canonical role workflow](../REVIEW_HANDOFF.md), [assignment template](../../.claude/skills/orchestrate/references/assignment-template.md), [Claude entrypoint](../../CLAUDE.md) and [agent entrypoint](../../AGENTS.md). Do not duplicate tool-specific workflow or import old branch gameplay blindly.
 
+The [reuse architecture lock](REUSE_ARCHITECTURE_LOCK.md) governs all skill implementation: compose typed effect primitives and existing authorities, no per-skill execution script. Design input must identify reused effect kinds and typed parameters; a genuinely new mechanic requires separate primitive contract/tests before skill authoring. Status lifecycle and triggers are shared when needed, not one Timer/script per skill.
+
 ## S01 — Skill authoring packet (one row/definition per stable skill ID)
 Required DESIGN INPUT before handing work to developer or artist:
 | Field group | Required data |

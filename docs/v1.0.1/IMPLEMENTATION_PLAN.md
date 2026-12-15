@@ -11,6 +11,8 @@ Status: proposed sequencing, docs only. Owner approved D01–D39, not a blank ch
 | W4 Presentation promotion and functional UX | Icon/atlas/weapon/equipment fit, actual motion and skill cues; eight-slot equip/stash, attributes, skill setup, area and character creation screens wired to real commands. Art pilot may run during W1/W2 after mount/visual-key contract. Batch production only after W2/W3 action and visual fit checks; no menu redesign. | Presentation owners cannot edit core rules to match art; runtime captures, render parity and performance gates. |
 | W5 Qualification | Regression, deterministic traces, normal launch/relaunch, all five professions/15 families, area/boss/80 cap, actual asset fit, exact Win64 exports and native performance QA. | Independent reviewer; exact base/head/commands/exits/artifacts/NOT RUN. Public release remains distinct and HOLD until approved. |
 
+[Reuse architecture lock](REUSE_ARCHITECTURE_LOCK.md) R01–R08 gates each wave. W1 proves shared damage/modify and a data-only variant; W3 adds status/effect primitives only when approved skill content requires them. No extra framework.
+
 ## Proposed feature owners (not assignments to spawned agents)
 | Feature | Primary paths / seam | Dependency / test oracle |
 |---|---|---|

@@ -16,6 +16,9 @@ Read [technical data contract](docs/v1.0.1/DATA_CONTRACT_LOCK.md), [asset/animat
 
 Read [W1 starter packet](docs/v1.0.1/W1_PACKET.md), [synthetic fixture](docs/v1.0.1/contracts/W1_FIXTURE.json), and [skill design/runtime/art handoff](docs/v1.0.1/SKILL_HANDOFF.md) for pilot and content assignments. These are documentation-only engineering defaults, not final balance. Use the existing Orchestrator/Developer/Tester/Reviewer/Artist workflow.
 
+## Reuse / technical-debt gate
+For V1.0.1 gameplay, follow [reuse architecture lock](docs/v1.0.1/REUSE_ARCHITECTURE_LOCK.md) R01–R08. Skill/class/weapon content composes shared action, targeting, delivery, typed effects and stat contributions. No per-skill/class combat engines or dynamic field mutation; new mechanics require a shared primitive and explicit tests. W1 must demonstrate a data-only skill variant and shared damage/modifier paths. Do not prebuild unused status/network systems. One writer per shared path, independent review and growth/dependency checks.
+
 ## Workflow and authorization
 Follow [docs/REVIEW_HANDOFF.md](docs/REVIEW_HANDOFF.md) for every coding agent, including independent verification and exact task/result fields. Owner-approved V1 integration does not authorize every later feature. Obtain explicit scope and applicable decisions for new implementation, balance, migrations, art lock changes, tag/release or branch cleanup. Do not ask again for already authorized work or infer a public release from CI. Documentation synchronization may proceed within the owner's requested scope.
 

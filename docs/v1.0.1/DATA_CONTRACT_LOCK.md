@@ -4,6 +4,8 @@
 
 Baseline: main `cc18779963f148058a2f491cbea053ade4bf370b`. Reuse existing fixed-step host, stat authority, transactional equipment, reward entitlement, persistence/recovery and presentation bridge. [Source review](REVIEW.md) and [W0 review](W0_REVIEW.md) explain remaining gates.
 
+[Reuse architecture lock R01–R08](REUSE_ARCHITECTURE_LOCK.md) extends C03/C05–C09/C12/C14–C16 with shared typed effect and dependency gates; it clarifies preservation of the existing simultaneous eligible-impact batch. D01–D39 unchanged; no new mechanic or code approval.
+
 ## Lock register
 | ID | Contract | Fixed boundary | Still configurable / deferred |
 |---|---|---|---|
