@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "warrior_t1_bronze_sword_sunedge",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proposed new silhouette. 125x305 cell inspired by lab sword; independently located leather grip, uniform scale 0.50, rotation 90, main_hand. No exact legacy compatibility claimed.",
+  "provenance": "Original ImageGen candidate derived from owner-supplied visual inspiration; no external source pixels in delivery.",
+  "visual_key": "warrior_t1_bronze_sword_sunedge",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    125,
+    305
+  ],
+  "atlas_sha256": "94ed8f4b131f0aa36a5768bb1c595ec66de647b326ece5481660032712e4ef64",
+  "parts": [
+    {
+      "part_id": "sword",
+      "role": "gear",
+      "file": "sprites/sword.png",
+      "size": [
+        125,
+        305
+      ],
+      "pivot_px": [
+        62,
+        256
+      ],
+      "mount_id": "main_hand",
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "rotation_deg": 90,
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "grip_required": true,
+      "source_sha256": "db7ab877a080194188dc64639af711f50d3a7acac5880d76770e0266521017ea",
+      "rect": [
+        0,
+        0,
+        125,
+        305
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "db7ab877a080194188dc64639af711f50d3a7acac5880d76770e0266521017ea"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "e050123d7c51fc8e5936619dd13f5786fb5e0cc00b067d7c6c3476caf5238e5d",
+      "sha256": "e050123d7c51fc8e5936619dd13f5786fb5e0cc00b067d7c6c3476caf5238e5d"
+    }
+  ]
+}
