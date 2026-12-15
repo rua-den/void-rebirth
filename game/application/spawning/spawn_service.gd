@@ -108,6 +108,13 @@ func retire_scope(rank: int, host: SimulationHost) -> bool:
 	return true
 
 
+## The last scope has already been fully retired, with no successor opened.
+## Allows the director to recognize terminal cleanup during an intermission.
+## retire_scope itself remains strict about active scope and actor/pending ownership.
+func is_last_retired_scope(rank: int) -> bool:
+	return _active and _bounded_scopes_enabled and rank >= 0 and _active_scope_rank == -1 and _retired_scope_through == rank and _pending.is_empty()
+
+
 func scope_bookkeeping_sizes() -> Dictionary:
 	return {
 		"active_scope_rank": _active_scope_rank,

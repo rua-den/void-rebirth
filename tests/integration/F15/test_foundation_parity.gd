@@ -48,6 +48,7 @@ func _record_trace(class_id: StringName, speed: int, observe: bool) -> Dictionar
 	assert_eq(trace.size(), COMBAT_TICKS)
 	assert_true(published.any(func(event: Dictionary) -> bool: return event.get("type") == "enemy_reward"), "real kill and reward before the forced terminal")
 	assert_true(trace.any(func(line: String) -> bool: return "attack_hit" in line), "real authoritative attack")
+	assert_eq(game.director.run.phase, ConquestRun.Phase.INTERMISSION, "forced terminal exercises already-completed scope cleanup")
 	var player: ActorCombatState = game._player_state()
 	assert_not_null(player)
 	if player != null:

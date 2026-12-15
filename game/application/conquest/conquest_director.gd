@@ -222,6 +222,10 @@ func _clear_remaining_enemies() -> void:
 
 func _retire_scope(wave: int, cycle: int) -> void:
 	var rank: int = SpawnService.scope_rank_for_wave(wave, cycle)
+	# WAVE_COMPLETED already retired this exact scope. A later terminal failure
+	# in the intermission must not retire it twice or mask any live successor.
+	if session.spawner().is_last_retired_scope(rank):
+		return
 	if not session.spawner().retire_scope(rank, session.host()):
 		report_error.call("ConquestDirector: cannot retire completed spawn scope wave=%d cycle=%d" % [wave, cycle])
 		return
