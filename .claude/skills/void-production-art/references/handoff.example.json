@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "asset_id": "example_sword_candidate",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "warrior",
+  "tier": 1,
+  "family_id": "sword",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": null,
+  "rights_status": "original_candidate",
+  "style": {"status": "NOT_RUN", "references": [], "notes": "Replace with actual pinned reference comparison and visual observations."}
+}
