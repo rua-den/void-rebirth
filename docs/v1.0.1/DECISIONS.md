@@ -1,0 +1,67 @@
+# V1.0.1 — Owner decision lock (D01–D39)
+
+Captured 2026-12-15 from the owner's sequential design review. Use **V101-Dxx** in code/tests to avoid collision with the existing foundation Dxx/ADR identifiers. This is the canonical cross-thread handoff, not proof of implementation. All 39 decisions below are accepted design direction. Examples, thresholds and implementation recommendations are not owner-approved tuning unless explicitly stated. Scope: Closed Beta, no public release approval.
+
+| ID | Accepted decision |
+|---|---|
+| V101-D01 | New Base character can equip Tier 1 Bronze/Silver gear and try exactly five trial weapon families: Sword, Slingshot, Wand, Gloves, Dagger. Each equipped family grants its normal attack, one weapon active and one weapon passive. Class selection unlocks class-specific skill tree and two additional weapon families; detailed unlock requirements remain data. |
+| V101-D02 | Permanent profession choice per character. Create another Base character for another profession; no class switching or rebirth exception. |
+| V101-D03 | First advancement requires level and Foundation Boss defeat; no mandatory mastery of all five trial weapons. |
+| V101-D04 | Base to Rank I at level 30 plus Foundation Boss defeat. |
+| V101-D05 | Continuous Character Level across ranks; no reset or separate Class Level. |
+| V101-D06 | Equipment eligibility checks Character Level, Class Rank and class/weapon restrictions; eligible lower-tier items remain usable. Base is Tier 1. Rank-to-tier mapping beyond Base and required levels are TBD. |
+| V101-D07 | Individual item instances have rolled stats, with quality-specific ranges. |
+| V101-D08 | Main stat values and secondary affix types/values are random. Roll once on creation; persisted item instance does not reroll on equip/load/transfer. |
+| V101-D09 | Bronze: one secondary affix; Silver: two. Tier and quality are distinct. Additional qualities are future scope. |
+| V101-D10 | Exactly eight equipment slots: Weapon, Helmet, Chest, Pants, Gloves, Boots, Necklace, Ring. |
+| V101-D11 | HP shared; separate Physical ATK, Magic ATK, Physical DEF, Magic DEF. |
+| V101-D12 | Automatic baseline class growth plus manually allocated attribute points on leveling. |
+| V101-D13 | Four primary attributes STR, AGI, VIT, INT; DEX is not separate. Coefficients are TBD. |
+| V101-D14 | Hybrid scaling: class determines base growth; weapon family determines attack attribute scaling. |
+| V101-D15 | Refund allocated attribute points free at successful class advancement; preserve level and legitimate progression. Ordinary respec policy TBD. |
+| V101-D16 | Attribute points per level: Base +5, Rank I +7, Rank II +10. Initial point grant and boundary implementation documented separately as proposals. |
+| V101-D17 | Weapon skill effectiveness combines equipment tier and per-character, per-family Weapon Mastery. Swapping to another item in same family retains mastery. |
+| V101-D18 | Mastery EXP derived from earned Character EXP while using the relevant weapon; separate grant, not deducted from Character EXP. Ratio TBD. |
+| V101-D19 | Weapon skill evolves at mastery milestones; no extra independent mastery skill tree. Specific stages, cap and effects TBD. |
+| V101-D20 | Class skills use Skill Points and Skill Books (or book fragments for special unlocks); ordinary skills learned with points. |
+| V101-D21 | Skill Points from level-ups plus special one-time boss/milestone rewards. Rates and thresholds TBD. |
+| V101-D22 | Weapon active has dedicated slot. Base 0 class-active slots, Rank I 2, Rank II 3, Rank III 4. Learned eligible passives active; equipped weapon passive only for the current family. |
+| V101-D23 | Weapon active uses cooldown only; Class Active uses cooldown and class-specific resource. |
+| V101-D24 | Every class has baseline time-based resource regeneration plus class-specific combat generation. Proposed resource names/mechanics are not yet locked. |
+| V101-D25 | Smart Auto Battle default plus player-configurable conditions/priorities. |
+| V101-D26 | Movement policy combines class, weapon and selectable tactical preference (Aggressive/Balanced/Defensive). |
+| V101-D27 | Damage timing varies by action type (melee contact, projectile travel/impact, spell cast/release/impact, instant effects). Battle domain owns damage, not visuals. |
+| V101-D28 | Independent Attack Speed, Cast Speed, Cooldown Reduction, Projectile Speed. Do not couple all four to AGI. |
+| V101-D29 | Action Queue + Cancel Window; legal transitions are authoritative and defined per action. |
+| V101-D30 | Rank II requires level, advancement boss, Gear Score and Class Fragments; no mandatory mastery gate. Future implementation. |
+| V101-D31 | Rank I unlock at level 30, Rank II at 80, Rank III at 150. |
+| V101-D32 | Rank-level cap plus bounded EXP Reserve released after successful advancement. Mastery continues on original battle EXP at cap; reserve release cannot grant duplicate mastery. |
+| V101-D33 | V1.0.1 playable through Rank I level 80: five professions, fifteen families and progression/battle systems. Rank II/III gameplay, Action/PvP and menu/visual overhaul deferred. Minimum functional UI and presentation integration are required. |
+| V101-D34 | Sequential Area unlocking, level/boss gates, return to prior maps, Infinite Farming after boss. Area count and exact level bands TBD. |
+| V101-D35 | Smart Loot prioritizes current profession; off-class drops allowed. Target Farming via authored area/enemy/boss tables. |
+| V101-D36 | Personal Inventory plus profile-wide Shared Stash; transfer retains item instance ID and rolled stats, equip still checks eligibility. |
+| V101-D37 | Closed Beta clean reset of all V1.0 progression, items and characters. No migration or legacy gameplay mode; everyone starts Base in a new save namespace/schema. Do not destructively erase old files as part of implementation; old data is ignored, not imported. |
+| V101-D38 | One shared Battle Core, mode-specific Balance Rulesets. V1.0.1 implements Idle only; future Action/PvP consume the same authoritative rules with mode-specific tuning. |
+| V101-D39 | Balanced progression targets: level 30 in 2–3 hours, level 80 in 20–30 hours cumulative farm time. Targets, not hard guarantees. |
+
+## Locked roster
+| Profession | Trial family (Base) | Additional profession families |
+|---|---|---|
+| Warrior | Sword (Kiếm) | Saber (Đao), Hammer (Búa) |
+| Archer | Slingshot (Súng cao su) | Bow (Cung), Crossbow (Nỏ) |
+| Wizard | Wand | Rod, Spellbook (Sách phép) |
+| Brawler | Gloves (Bao tay) | Knuckle dusters, Claws (Móng vuốt) |
+| Assassin | Dagger (Dao găm) | Curved sword (Kiếm cong), Dual blades (Song đao) |
+
+Wizard is the new design name; the existing V1 mage identity is historical. Class/weapon/content IDs must be explicitly frozen before adding production content. Trial access is not a second profession; after permanent specialization, weapon eligibility follows chosen class. Previously earned mastery records may be retained but not used to bypass class restrictions (recommended preservation policy).
+
+## Open tuning / policy (do not silently treat as approved)
+- Starting allocation, exact growth and weapon coefficients, HP reconciliation and combat stat clamps; proposed level boundary: Base earns points through reaching 30, Rank I for 31–80, advancement refunds without increasing the earned total; no duplicate grant from reserve.
+- Weapon mastery curve, ratio, evolution stages and maximum; attribution at delayed impact or weapon change must be stable and testable.
+- Skill point rate, book/fragment loot and consumption, skill tree sizes/ranks, passives stacking, resource names/capacity/regeneration and action definitions.
+- Damage/crit/accuracy/dodge formulas, projectile collision and cancellation policy, allowed stat modifiers, combat speed caps and tick quantization.
+- Gear tier-to-rank mapping, item levels, slot stat/affix whitelist, roll ranges, duplicate-affix policy, inventory/stash capacities, loot overflow and access restrictions; Gear Score/Rank II fragments remain future.
+- Area names/count/level bands, boss difficulty, farming/loot probabilities, offline rewards (not approved), shop/salvage/enhancement (not approved).
+- Production art quantities, additional qualities, Rank II/III advancement implementation, Action controls/network/server/PvP are not authorized by the current design lock.
+
+See [master scope](MASTER_SPEC.md), [review](REVIEW.md), [equipment plan](EQUIPMENT_PLAN.md), [execution plan](IMPLEMENTATION_PLAN.md), [visual pipeline](VISUAL_PIPELINE.md).

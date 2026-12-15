@@ -8,7 +8,7 @@ Status (2026-12-15): **V1 Foundation merged; architecture GO; development GO; pu
 |---|---|
 | V1 Foundation | COMPLETE for development. Preserve the merged architecture and implemented MVP. No new broad refactor. |
 | Public V1.0 | HOLD. Exact Win64 build/audit, cross-revision parity, physical Windows iGPU and RTX qualification, save/relaunch/audio, remaining F15/F16 acceptance. |
-| Next features | PROPOSED; separate owner approval. Worktree from current main; integrate reviewed slices rather than old V0.9 branches. |
+| V1.0.1 | DESIGN LOCKED (39 decisions); implementation plan proposed, no code authorization yet. Worktree from current main; integrate reviewed slices. |
 | Foundation tag | Requested but not created at synchronization. Intended v1.0-foundation at exact foundation merge SHA, not public v1.0.0. |
 
 Release qualification can stay pinned to the foundation revision while approved feature development advances on main. Milo owns physical Windows iGPU QA. Stock is default and Warrior/Grunt atlas flags independent opt-ins. Do not claim native 60 FPS from CI.
@@ -16,18 +16,11 @@ Release qualification can stay pinned to the foundation revision while approved 
 ## Integrated phases
 F00–F15 provide tooling, validated content, combat/idle sources, waves/boss/farm, loot/equipment/EXP, independent saves, normal UI and live presentation. F16 validation and approved tuning remain open. Historical phases 00–04 are not tasks to redo.
 
-## Next work candidates — not authorization
-The following is a proposal; version labels, scope and order beyond Foundation are not locked.
+## Next milestone — V1.0.1 (design locked, implementation planning)
 
-| Candidate slice | Existing base to reuse | Minimum useful deliverable |
-|---|---|---|
-| Equipment and asset pipeline (V02) | Nine item templates, three tiers, GearDisplay, LiveEquipmentRig, sockets, atlas cell lock | One approved Warrior/Mage set in real gameplay with committed equip/reload mapping and parity; then expand existing tiers. |
-| UI/UX polish (V06–V11) | Existing menu, class preview, HUD, inventory, world picker, read model and callbacks | Functional menu/HUD/pack polish, real item values, 1080p and 720p readability, unchanged quit/save feedback. Can author in parallel with gear after freezing icon mapping. |
-| Evolution (V13) | Locked body, mounts and motion library | Design alternatives first; approve form count, unlock, stats, save and preview before code. |
-| Enemy/boss and area presentation (V04/V05/V09/V14) | Four live enemy rigs, cached floor, cues/audio | Visual/readability polish with matched load and native performance; no invented attacks or map mechanics. Environment redesign deferred to next presentation milestone per owner direction. |
-| Smith and expanded content (V12/future IDs) | Item identity, catalog, progression and persistence | Decide economy, enhancement and migration before implementation. New maps/classes, rebirth and manual control require separate approvals. |
+Owner-approved scope: [Character Progression & Battle Core Expansion](v1.0.1/MASTER_SPEC.md), [V101-D01–D39](v1.0.1/DECISIONS.md). Base to permanent profession at Lv.30, five professions / fifteen weapon families, eight-slot rolled equipment, class skills/resources/mastery, tactical Idle AI, sequential areas to Lv.80, shared stash and Closed Beta reset. Shared Battle Core; Idle ruleset only. Rank II/III, Action/PvP, menu redesign and broad visual overhaul deferred.
 
-A later V2 first-area presentation milestone may combine approved slices. No new scope, date, budget, market or retention claim.
+[Source review](v1.0.1/REVIEW.md) identifies contract changes and reuse seams. Proposed [execution plan](v1.0.1/IMPLEMENTATION_PLAN.md): freeze stats/item/action/save contracts, integrate battle and [eight-slot equipment](v1.0.1/EQUIPMENT_PLAN.md) pilot, complete Base, expand Rank I, promote [skill/item/weapon assets](v1.0.1/VISUAL_PIPELINE.md) after real fit tests, qualify. Authorize individual implementation waves separately. Historical earlier equipment/UI-first candidates are superseded; see pinned [prior roadmap](https://github.com/rua-den/void-rebirth/blob/d4f3710eec68325db0142a9e957aef50f25fd09b/docs/ROADMAP.md).
 
 ## Execution
 Read [architecture](ARCHITECTURE.md), [decision register](DECISIONS.md), [visual implementation status](VISUAL_UX_OVERHAUL.md) and [canonical workflow](REVIEW_HANDOFF.md). One narrow writer per shared path; independent test/review at candidate SHA; actual normal-launch Godot evidence. No combat rule, save schema, locked body/motion or default renderer changes for presentation-only tasks. An approved gameplay change requires a new decision, acceptance oracle and targeted regression. Preserve historical evidence at exact SHA.

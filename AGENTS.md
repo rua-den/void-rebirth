@@ -8,6 +8,9 @@ V1 Foundation merged into main at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` ([P
 
 Read [roadmap](docs/ROADMAP.md), [acceptance ledger](docs/MVP_ACCEPTANCE.md), [feature index](docs/features/INDEX.md), [architecture](docs/ARCHITECTURE.md), [visual status](docs/VISUAL_UX_OVERHAUL.md) and applicable specs. These current status pages supersede dated pre-integration status headers, not their acceptance criteria or historical evidence.
 
+## Next approved design direction
+Read [V1.0.1 master scope](docs/v1.0.1/MASTER_SPEC.md) and [owner decision lock V101-D01–D39](docs/v1.0.1/DECISIONS.md) before planning new gameplay. The owner approved design through Rank I (Lv.80), a clean Closed Beta reset and one shared Battle Core with mode-specific balance. [Source review](docs/v1.0.1/REVIEW.md), [execution plan](docs/v1.0.1/IMPLEMENTATION_PLAN.md), [equipment plan](docs/v1.0.1/EQUIPMENT_PLAN.md) and [visual pipeline](docs/v1.0.1/VISUAL_PIPELINE.md) are planning documents; proposed tuning and implementation order are not blanket code approval. V1.0.1 decisions supersede conflicting old next-scope proposals, not foundation release evidence.
+
 ## Workflow and authorization
 Follow [docs/REVIEW_HANDOFF.md](docs/REVIEW_HANDOFF.md) for every coding agent, including independent verification and exact task/result fields. Owner-approved V1 integration does not authorize every later feature. Obtain explicit scope and applicable decisions for new implementation, balance, migrations, art lock changes, tag/release or branch cleanup. Do not ask again for already authorized work or infer a public release from CI. Documentation synchronization may proceed within the owner's requested scope.
 
