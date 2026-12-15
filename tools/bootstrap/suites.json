@@ -246,7 +246,8 @@
       "scripts": [
         "tests/unit/V101_W1_ACTIONS/test_damage_and_timing.gd",
         "tests/unit/V101_W1_ACTIONS/test_action_scheduler.gd",
-        "tests/unit/V101_W1_ACTIONS/test_action_delivery.gd"
+        "tests/unit/V101_W1_ACTIONS/test_action_delivery.gd",
+        "tests/unit/V101_W1_ACTIONS/test_class_action_resource.gd"
       ]
     }
   ]

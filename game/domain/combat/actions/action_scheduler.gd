@@ -17,6 +17,7 @@ var _next_sequence: int = 1
 var _pending: Dictionary = {}
 var _active: Dictionary = {}
 var _cooldowns: Dictionary = {}
+var _class_actions: Dictionary = {}
 
 
 static func create(generation: int, attempt_id: int) -> ActionScheduler:
@@ -26,6 +27,33 @@ static func create(generation: int, attempt_id: int) -> ActionScheduler:
 	scheduler._generation = generation
 	scheduler._attempt_id = attempt_id
 	return scheduler
+
+
+## Trusted attempt setup only: host resolves learned/eligible class skill IDs to
+## action IDs and supplies authored resource values. Never expose this to intents.
+## No replacement/refill during an attempt. Base uses no class-action registration.
+func register_class_actions(
+	source: ActorRef, rank_id: StringName, action_ids: Array[StringName], resource_id: StringName,
+	capacity: int, initial: int, regen_amount: int, interval_ticks: int
+) -> bool:
+	if _generation < 0 or _last_tick >= 0 or source == null or source.generation != _generation:
+		return false
+	if source.actor_id <= 0 or _class_actions.has(source.actor_id):
+		return false
+	var state := ClassActionState.create(
+		rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks
+	)
+	if state == null:
+		return false
+	_class_actions[source.actor_id] = state
+	return true
+
+
+func resource_amount(source: ActorRef) -> int:
+	if source == null or source.generation != _generation:
+		return -1
+	var state: ClassActionState = _class_actions.get(source.actor_id)
+	return state.amount() if state != null else -1
 
 
 ## One pending request per actor; successful enqueue is not action acceptance.
@@ -82,6 +110,14 @@ func advance(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -
 		return releases
 	_last_tick = tick
 	_prune_cooldowns(tick)
+	# Independent from animation, driver speed and number of intents submitted.
+	for id: int in _sorted_ids(_class_actions):
+		var actor := _find(ActorRef.create(_generation, id), combatants)
+		if actor == null or not actor.is_alive():
+			_class_actions.erase(id)
+			continue
+		var pool: ClassActionState = _class_actions[id]
+		pool.advance_tick(tick)
 	for id: int in _sorted_ids(_active):
 		var action: ActionInstance = _active[id]
 		var source := _find(action.source, combatants)
@@ -114,10 +150,6 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var code := _validate_target(source, target, action.definition)
 	if code != &"":
 		return code
-	# Cost authority is deliberately not invented in this increment. A later
-	# resource slice must validate/debit atomically with start and cooldown.
-	if action.definition.resource_cost != 0:
-		return RESOURCE_PENDING
 	if cooldown_ready_tick(action.source, action.definition.cooldown_group) > tick:
 		return IntentRejection.ON_COOLDOWN
 	var stats := source.state.final_stats()
@@ -127,6 +159,15 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var cooldown := ActionTiming.cooldown_ticks(action.definition.cooldown_ticks, stats.cooldown_reduction)
 	if windup < 0 or recovery < 0 or cooldown < 0:
 		return IntentRejection.INVALID_PAYLOAD
+	# All potentially failing target/timing/cooldown checks are complete.
+	# No mutation on rejection; a successful debit commits with action start.
+	if action.definition.category == ActionDef.CLASS_ACTIVE:
+		var pool: ClassActionState = _class_actions.get(action.source.actor_id)
+		if pool == null:
+			return RESOURCE_PENDING
+		code = pool.try_debit(action.definition)
+		if code != &"":
+			return code
 	action.sequence = _next_sequence
 	_next_sequence += 1
 	action.attempt_id = _attempt_id
@@ -178,6 +219,7 @@ func forget_actor(source: ActorRef) -> void:
 	_active.erase(source.actor_id)
 	_pending.erase(source.actor_id)
 	_cooldowns.erase(source.actor_id)
+	_class_actions.erase(source.actor_id)
 
 
 func _prune_cooldowns(tick: int) -> void:
