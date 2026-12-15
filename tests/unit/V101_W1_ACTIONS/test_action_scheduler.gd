@@ -1,0 +1,227 @@
+extends GutTest
+## W1.04b timeline tests; no delivery, HP or normal-launch claim.
+
+func _actor(id: int, team: Combatant.Team, pos: Vector2, generation: int = 1) -> Combatant:
+	var base := StatBlock.create(300, 132, 32)
+	base.magic_atk = 100
+	base.magic_def = 15
+	base.attack_speed = 10000
+	base.cast_speed = 10000
+	base.projectile_speed = 10000
+	var profile := ClassStatProfile.create(&"fixture", &"w1", base, StatBlock.new())
+	var rows: Array[TypedStatContribution] = []
+	var diag := ValidationResult.new()
+	var actor := Combatant.new()
+	actor.state = ActorCombatState.create_v101(ActorRef.create(generation, id), profile, 1, rows, diag)
+	actor.team = team
+	actor.position = pos
+	assert_true(diag.is_valid(), diag.summary())
+	return actor
+
+
+func _actors() -> Dictionary:
+	return {1: _actor(1, Combatant.Team.PLAYER, Vector2.ZERO), 2: _actor(2, Combatant.Team.ENEMY, Vector2(30, 0))}
+
+
+func _sword() -> ActionDef:
+	var def := ActionDef.new()
+	def.action_id = &"fixture_sword_normal"
+	def.origin_family_id = &"sword"
+	def.cooldown_group = &"sword_normal"
+	def.range_units = 30.0
+	def.windup_ticks = 12
+	def.recovery_ticks = 18
+	def.cooldown_ticks = 30
+	def.cancel_windows = [Vector2i(5, 6), Vector2i(15, 16)]
+	def.cancel_successors = [ActionDef.NO_SUCCESSOR, ActionDef.WEAPON_ACTIVE]
+	return def
+
+
+func _wand() -> ActionDef:
+	var def := _sword()
+	def.action_id = &"fixture_wand_normal"
+	def.origin_family_id = &"wand"
+	def.cooldown_group = &"wand_normal"
+	def.delivery_kind = ActionDef.PROJECTILE
+	def.damage_channel = DamageRequest.MAGIC
+	def.speed_channel = StatRegistry.CAST_SPEED
+	def.range_units = 90.0
+	def.projectile_speed_units_s = 300.0
+	def.projectile_hit_radius = 8.0
+	def.projectile_expiry_ticks = 60
+	return def
+
+
+func _advance(scheduler: ActionScheduler, actors: Dictionary, first: int, last: int) -> Array[ActionInstance]:
+	var out: Array[ActionInstance] = []
+	for tick: int in range(first, last + 1):
+		var diag := ValidationResult.new()
+		out.append_array(scheduler.advance(tick, actors, diag))
+		assert_true(diag.is_valid(), diag.summary())
+	return out
+
+
+func test_sword_timeline_snapshot_and_single_release() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 9)
+	var source: Combatant = actors[1]
+	var target: Combatant = actors[2]
+	var def := _sword()
+	assert_eq(scheduler.submit(source.actor(), target.actor(), def), &"")
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), def.cooldown_group), 0)
+	def.coefficient_bps = 99999
+	assert_eq(_advance(scheduler, actors, 100, 111).size(), 0)
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), def.cooldown_group), 130)
+	var rows: Array[TypedStatContribution] = [TypedStatContribution.create(&"buff", &"physical_atk", &"flat", 50)]
+	assert_true(source.state.change_stat_inputs_v101(1, rows).accepted)
+	var releases := _advance(scheduler, actors, 112, 112)
+	assert_eq(releases.size(), 1)
+	assert_eq(releases[0].source_stats.physical_atk, 132)
+	assert_eq(releases[0].definition.coefficient_bps, 10000)
+	assert_eq(releases[0].release_tick, 112)
+	assert_eq(releases[0].end_tick, 130)
+	assert_eq(releases[0].impact_key(), "1/9/1/0/1/2")
+	releases[0].source_stats.physical_atk = 0
+	assert_eq(scheduler.active_snapshot(source.actor()).source_stats.physical_atk, 132)
+	assert_eq(_advance(scheduler, actors, 113, 130).size(), 0)
+	assert_null(scheduler.active_snapshot(source.actor()))
+	assert_eq(target.state.hp(), 300, "Release does not mutate HP.")
+
+
+func test_queue_capacity_and_next_action_start_at_recovery_end() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 1)
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), &"")
+	assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), ActionScheduler.QUEUE_FULL)
+	_advance(scheduler, actors, 100, 100)
+	assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), &"")
+	assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), ActionScheduler.QUEUE_FULL)
+	assert_eq(_advance(scheduler, actors, 101, 129).size(), 1)
+	assert_eq(scheduler.active_snapshot(a.actor()).sequence, 1)
+	assert_eq(_advance(scheduler, actors, 130, 130).size(), 0)
+	assert_eq(scheduler.active_snapshot(a.actor()).start_tick, 130)
+	assert_eq(scheduler.active_snapshot(a.actor()).sequence, 2)
+
+
+func test_cancel_before_and_after_release_does_not_refund_cooldown() -> void:
+	var actors := _actors()
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	for cancel_tick: int in [105, 115]:
+		var scheduler := ActionScheduler.create(1, 1)
+		assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), &"")
+		var prior := _advance(scheduler, actors, 100, cancel_tick - 1)
+		assert_eq(prior.size(), 0 if cancel_tick == 105 else 1)
+		assert_eq(scheduler.cancel(a.actor(), cancel_tick), &"")
+		assert_eq(scheduler.cooldown_ready_tick(a.actor(), &"sword_normal"), 130)
+		assert_eq(_advance(scheduler, actors, cancel_tick, 129).size(), 0)
+
+
+func test_cancel_window_and_actual_successor_category() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 1)
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	scheduler.submit(a.actor(), b.actor(), _sword())
+	_advance(scheduler, actors, 100, 103)
+	assert_eq(scheduler.cancel(a.actor(), 104), ActionScheduler.CANCEL_DENIED)
+	_advance(scheduler, actors, 104, 104)
+	scheduler.submit(a.actor(), b.actor(), _sword())
+	assert_eq(scheduler.cancel(a.actor(), 105), ActionScheduler.CANCEL_DENIED)
+	assert_eq(_advance(scheduler, actors, 105, 112).size(), 1)
+
+
+func test_queued_target_revalidation_and_contact_miss() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 1)
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	scheduler.submit(a.actor(), b.actor(), _sword())
+	_advance(scheduler, actors, 100, 110)
+	scheduler.submit(a.actor(), b.actor(), _sword())
+	b.position = Vector2(31, 0)
+	assert_eq(_advance(scheduler, actors, 111, 129).size(), 0)
+	var diag := ValidationResult.new()
+	assert_eq(scheduler.advance(130, actors, diag).size(), 0)
+	assert_true(diag.has_code(IntentRejection.OUT_OF_REACH))
+	assert_null(scheduler.active_snapshot(a.actor()))
+	assert_eq(scheduler.cooldown_ready_tick(a.actor(), &"sword_normal"), 0)
+
+
+func test_wand_release_and_data_only_variant_use_same_scheduler() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 7)
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	b.position = Vector2(90, 0)
+	var def := _wand()
+	scheduler.submit(a.actor(), b.actor(), def)
+	var first := _advance(scheduler, actors, 100, 112)
+	assert_eq(first.size(), 1)
+	assert_eq(first[0].definition.damage_channel, DamageRequest.MAGIC)
+	assert_eq(first[0].release_target, Vector2(90, 0))
+	assert_eq(first[0].definition.projectile_speed_units_s, 300.0)
+	def.action_id = &"fixture_third_variant"
+	def.coefficient_bps = 15000
+	def.windup_ticks = 3
+	scheduler.submit(a.actor(), b.actor(), def)
+	var second := _advance(scheduler, actors, 113, 133)
+	assert_eq(second.size(), 1)
+	assert_eq(second[0].definition.action_id, &"fixture_third_variant")
+	assert_eq(second[0].definition.coefficient_bps, 15000)
+	assert_eq(second[0].release_tick, 133)
+
+
+func test_same_tick_releases_are_sorted_and_stale_scope_rejected() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 2)
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	assert_eq(scheduler.submit(ActorRef.create(2, 1), b.actor(), _sword()), IntentRejection.GENERATION_MISMATCH)
+	scheduler.submit(b.actor(), a.actor(), _sword())
+	scheduler.submit(a.actor(), b.actor(), _sword())
+	var releases := _advance(scheduler, actors, 100, 112)
+	assert_eq(releases.size(), 2)
+	assert_eq(releases[0].source.actor_id, 1)
+	assert_eq(releases[1].source.actor_id, 2)
+	assert_ne(releases[0].impact_key(), releases[1].impact_key())
+	var diag := ValidationResult.new()
+	assert_eq(scheduler.advance(112, actors, diag).size(), 0)
+	assert_true(diag.has_code(ActionScheduler.INVALID_TICK))
+	assert_eq(_advance(scheduler, actors, 113, 113).size(), 0)
+
+
+func test_invalid_def_and_resource_pending_do_not_consume_cooldown() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 1)
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	var bad := _sword()
+	bad.damage_channel = &"unknown"
+	assert_eq(scheduler.submit(a.actor(), b.actor(), bad), IntentRejection.INVALID_PAYLOAD)
+	bad = _sword()
+	bad.cancel_windows = [Vector2i(6, 5)]
+	assert_eq(scheduler.submit(a.actor(), b.actor(), bad), IntentRejection.INVALID_PAYLOAD)
+	var class_def := _sword()
+	class_def.category = ActionDef.CLASS_ACTIVE
+	class_def.resource_id = &"fixture_resource"
+	class_def.resource_cost = 20
+	assert_eq(scheduler.submit(a.actor(), b.actor(), class_def), &"")
+	var diag := ValidationResult.new()
+	assert_eq(scheduler.advance(100, actors, diag).size(), 0)
+	assert_true(diag.has_code(ActionScheduler.RESOURCE_PENDING))
+	assert_eq(scheduler.cooldown_ready_tick(a.actor(), class_def.cooldown_group), 0)
+
+
+func test_attempt_actor_removal_drops_unreleased_action() -> void:
+	var actors := _actors()
+	var scheduler := ActionScheduler.create(1, 1)
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	scheduler.submit(a.actor(), b.actor(), _sword())
+	_advance(scheduler, actors, 100, 104)
+	scheduler.forget_actor(a.actor())
+	assert_eq(_advance(scheduler, actors, 105, 130).size(), 0)
+	assert_null(scheduler.active_snapshot(a.actor()))

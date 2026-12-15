@@ -1,0 +1,227 @@
+class_name ActionScheduler
+extends RefCounted
+## W1 candidate timeline owner, called by the existing host's fixed-step clock.
+## No HP writes, no independent timer, no controller calls. Produces detached
+## release values for the single future delivery/impact batch. Legacy AttackPhase
+## remains the normal-launch path until W1.06; never run both for a typed actor.
+const QUEUE_FULL: StringName = &"action_queue_full"
+const INVALID_TICK: StringName = &"action_tick_invalid"
+const RESOURCE_PENDING: StringName = &"action_resource_not_wired"
+const CANCEL_DENIED: StringName = &"action_cancel_denied"
+const MAX_TICK: int = 1000000000000
+
+var _generation: int = -1
+var _attempt_id: int = -1
+var _last_tick: int = -1
+var _next_sequence: int = 1
+var _pending: Dictionary = {}
+var _active: Dictionary = {}
+var _cooldowns: Dictionary = {}
+
+
+static func create(generation: int, attempt_id: int) -> ActionScheduler:
+	if generation < 0 or attempt_id < 0:
+		return null
+	var scheduler := ActionScheduler.new()
+	scheduler._generation = generation
+	scheduler._attempt_id = attempt_id
+	return scheduler
+
+
+## One pending request per actor; successful enqueue is not action acceptance.
+## Caller owns definition catalog/skill eligibility. Revalidate target, cooldown,
+## source stats and actor scope only at execution; never reserve cost on enqueue.
+func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
+	if _generation < 0:
+		return IntentRejection.NOT_RUNNING
+	if source == null or target == null or def == null:
+		return IntentRejection.INVALID_PAYLOAD
+	if source.generation != _generation or target.generation != _generation:
+		return IntentRejection.GENERATION_MISMATCH
+	if source.actor_id <= 0 or target.actor_id <= 0 or source.equals(target) or not def.validate().is_valid():
+		return IntentRejection.INVALID_PAYLOAD
+	if _pending.has(source.actor_id):
+		return QUEUE_FULL
+	_pending[source.actor_id] = ActionInstance.pending(source, target, def)
+	return &""
+
+
+## Cancel is an explicit pre-tick command. A queued successor's actual category
+## must be allowed by the authored window; otherwise no cancellation occurs.
+## Never refund cooldown, erase prior releases, or issue a second impact.
+func cancel(source: ActorRef, tick: int) -> StringName:
+	if not _valid_next_tick(tick):
+		return INVALID_TICK
+	if source == null or source.generation != _generation:
+		return IntentRejection.GENERATION_MISMATCH
+	var action: ActionInstance = _active.get(source.actor_id)
+	if action == null or not action.source.equals(source) or tick >= action.end_tick:
+		return CANCEL_DENIED
+	var successor: ActionInstance = _pending.get(source.actor_id)
+	var category: StringName = ActionDef.NO_SUCCESSOR if successor == null else successor.definition.category
+	if not action.definition.cancel_successors.has(category):
+		return CANCEL_DENIED
+	var offset: int = tick - action.start_tick
+	for window: Vector2i in action.definition.cancel_windows:
+		var lower := ActionTiming.duration_ticks(window.x, action.speed_bps)
+		var upper := ActionTiming.duration_ticks(window.y, action.speed_bps)
+		if offset >= lower and offset < upper:
+			_active.erase(source.actor_id)
+			return &""
+	return CANCEL_DENIED
+
+
+## Consume a single contiguous host tick. The pilot receives the host's current
+## positions; production phase split (start before movement, release after movement)
+## is a W1.06 integration gate. Old releases and new zero-windup releases are
+## collected before any HP mutation, then sorted by stable action sequence.
+func advance(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -> Array[ActionInstance]:
+	var releases: Array[ActionInstance] = []
+	if not _valid_next_tick(tick):
+		diagnostics.add(INVALID_TICK, "actions", "tick", "Expected next host tick in attempt.")
+		return releases
+	_last_tick = tick
+	_prune_cooldowns(tick)
+	for id: int in _sorted_ids(_active):
+		var action: ActionInstance = _active[id]
+		var source := _find(action.source, combatants)
+		if source == null or not source.is_alive():
+			_active.erase(id)
+			continue
+		_collect_release(action, tick, combatants, releases)
+		if tick >= action.end_tick:
+			_active.erase(id)
+	for id: int in _sorted_ids(_pending):
+		if _active.has(id):
+			continue
+		var action: ActionInstance = _pending[id]
+		_pending.erase(id)
+		var code := _start(action, tick, combatants)
+		if code != &"":
+			diagnostics.add(code, action.source.label(), "action_start", String(action.definition.action_id))
+			continue
+		_collect_release(action, tick, combatants, releases)
+		# Even a zero-duration action starts at most once per actor per tick.
+		if tick < action.end_tick:
+			_active[id] = action
+	releases.sort_custom(func(a: ActionInstance, b: ActionInstance) -> bool: return a.sequence < b.sequence)
+	return releases
+
+
+func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> StringName:
+	var source := _find(action.source, combatants)
+	var target := _find(action.target, combatants)
+	var code := _validate_target(source, target, action.definition)
+	if code != &"":
+		return code
+	# Cost authority is deliberately not invented in this increment. A later
+	# resource slice must validate/debit atomically with start and cooldown.
+	if action.definition.resource_cost != 0:
+		return RESOURCE_PENDING
+	if cooldown_ready_tick(action.source, action.definition.cooldown_group) > tick:
+		return IntentRejection.ON_COOLDOWN
+	var stats := source.state.final_stats()
+	var speed: int = stats.get_integer(action.definition.speed_channel)
+	var windup := ActionTiming.duration_ticks(action.definition.windup_ticks, speed)
+	var recovery := ActionTiming.duration_ticks(action.definition.recovery_ticks, speed)
+	var cooldown := ActionTiming.cooldown_ticks(action.definition.cooldown_ticks, stats.cooldown_reduction)
+	if windup < 0 or recovery < 0 or cooldown < 0:
+		return IntentRejection.INVALID_PAYLOAD
+	action.sequence = _next_sequence
+	_next_sequence += 1
+	action.attempt_id = _attempt_id
+	action.source_stats = stats
+	action.start_tick = tick
+	action.release_tick = tick + windup
+	action.end_tick = action.release_tick + recovery
+	action.speed_bps = speed
+	if cooldown > 0:
+		var groups: Dictionary = _cooldowns.get(action.source.actor_id, {})
+		groups[action.definition.cooldown_group] = tick + cooldown
+		_cooldowns[action.source.actor_id] = groups
+	return &""
+
+
+func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary, out: Array[ActionInstance]) -> void:
+	if action.released or tick != action.release_tick:
+		return
+	# Consume the scheduled impact even when the target moved/died. Never retry.
+	action.released = true
+	var source := _find(action.source, combatants)
+	var target := _find(action.target, combatants)
+	if _validate_target(source, target, action.definition) != &"":
+		return
+	action.release_origin = source.position
+	action.release_target = target.position
+	out.append(action.duplicate_instance())
+
+
+func cooldown_ready_tick(source: ActorRef, group: StringName) -> int:
+	if source == null or source.generation != _generation:
+		return -1
+	var groups: Dictionary = _cooldowns.get(source.actor_id, {})
+	return int(groups.get(group, 0))
+
+
+func active_snapshot(source: ActorRef) -> ActionInstance:
+	if source == null or source.generation != _generation:
+		return null
+	var action: ActionInstance = _active.get(source.actor_id)
+	return action.duplicate_instance() if action != null else null
+
+
+## Host calls this on actor removal; released copies belong to delivery, not
+## this scheduler. Host discards the whole scheduler on attempt stop/retry.
+func forget_actor(source: ActorRef) -> void:
+	if source == null or source.generation != _generation:
+		return
+	_active.erase(source.actor_id)
+	_pending.erase(source.actor_id)
+	_cooldowns.erase(source.actor_id)
+
+
+func _prune_cooldowns(tick: int) -> void:
+	for id: int in _cooldowns.keys():
+		var groups: Dictionary = _cooldowns[id]
+		for group: StringName in groups.keys():
+			if int(groups[group]) <= tick:
+				groups.erase(group)
+		if groups.is_empty():
+			_cooldowns.erase(id)
+
+
+func _valid_next_tick(tick: int) -> bool:
+	return _generation >= 0 and tick >= 0 and tick <= MAX_TICK and (_last_tick < 0 or tick == _last_tick + 1)
+
+
+static func _find(ref: ActorRef, combatants: Dictionary) -> Combatant:
+	var actor: Combatant = combatants.get(ref.actor_id)
+	if actor == null or actor.state == null or not actor.actor().equals(ref):
+		return null
+	return actor
+
+
+static func _validate_target(source: Combatant, target: Combatant, def: ActionDef) -> StringName:
+	if source == null or not source.is_alive():
+		return IntentRejection.ACTOR_DEAD
+	if target == null:
+		return IntentRejection.TARGET_MISSING
+	if not target.is_alive():
+		return IntentRejection.TARGET_DEAD
+	if target.team == source.team:
+		return IntentRejection.TARGET_FRIENDLY
+	if not source.state.uses_typed_stats() or not target.state.uses_typed_stats():
+		return IntentRejection.INVALID_PAYLOAD
+	if not source.position.is_finite() or not target.position.is_finite():
+		return IntentRejection.INVALID_PAYLOAD
+	if source.position.distance_to(target.position) > def.range_units + CombatConstants.EPS:
+		return IntentRejection.OUT_OF_REACH
+	return &""
+
+
+static func _sorted_ids(values: Dictionary) -> Array[int]:
+	var ids: Array[int] = []
+	for id: int in values:
+		ids.append(id)
+	ids.sort()
+	return ids

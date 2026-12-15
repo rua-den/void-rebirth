@@ -91,6 +91,11 @@ func max_hp() -> int:
 	return _final_stats.max_hp
 
 
+## Read-only spawn contract query for typed action eligibility.
+func uses_typed_stats() -> bool:
+	return _uses_v101_stats
+
+
 func final_stats() -> StatBlock:
 	return _final_stats.duplicate_block()
 
