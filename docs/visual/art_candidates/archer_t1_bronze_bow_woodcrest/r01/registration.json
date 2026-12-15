@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_bronze_bow_woodcrest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proposed Woodcrest registration, informed by legacy bow cell 111x300, not exact legacy geometry; uniform normalization; original pivot and tip points measured from generated pixels. Runtime transform provisional.",
+  "provenance": "Original ImageGen artwork inspired by owner-supplied bow image; no reference pixels retained.",
+  "parts": [
+    {
+      "part_id": "bow",
+      "role": "gear",
+      "file": "sprites/bow.png",
+      "size": [
+        111,
+        300
+      ],
+      "pivot_px": [
+        15.27,
+        147.14
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        -0.4,
+        0.47
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "string_tip_local_px": [
+        [
+          100.05,
+          9.13
+        ],
+        [
+          99.26,
+          290.68
+        ]
+      ],
+      "string_mode": "procedural_separate_candidate"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}
