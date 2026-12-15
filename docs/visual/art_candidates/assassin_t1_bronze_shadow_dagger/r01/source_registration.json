@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "assassin_t1_bronze_shadow_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proposed single dagger registration; no approved dagger master cell available. Tip up, hand grip sampled at generated source (625,970), clockwise 90 degrees maps blade to rig +X. Uniform scale 0.58 proposed; no rig changes.",
+  "provenance": "Original AI-generated adaptation of owner-supplied AI concept; reference pixels not copied.",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        47.51,
+        148.41
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "mirror_policy": "rig_once",
+      "layer_role": "weapon_front",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "asset_id": "assassin_t1_bronze_shadow_dagger",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "assassin",
+  "tier": 1,
+  "family_id": "dagger",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "912f2f72ddf4334425fbc7a8aa1f1facea68af88",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Pinned warrior/mage rig images and historical integration-v094 live-fit-crops inspected via GitHub. Broad facets, graphite, restrained violet jewel and bronze planes adapted to existing aesthetic. No actual both-facing rig overlay or current native camera; style not certified."
+  },
+  "source_sha256": "42844f6961c3e19b34eeaa228ecff5f25fbed796dfaca4d0722cff029be33e99",
+  "owner_reference_sha256": "20f546b08d9dff5fb8d80458c4ae4250d341e7d9727c9dd62a6653f5c2460b0c",
+  "delivery_status": "REVIEW_ONLY"
+}
