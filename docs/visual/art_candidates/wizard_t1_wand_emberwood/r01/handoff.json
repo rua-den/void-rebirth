@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "asset_id": "wizard_t1_wand_emberwood",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "wizard",
+  "tier": 1,
+  "family_id": "wand",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional dark wood, bronze fittings, violet inset",
+  "base_sha": "912f2f72ddf4334425fbc7a8aa1f1facea68af88",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Inspected pinned assets/characters/rig/mage.png via GitHub connector and reviewed generated sprite and icon. No both-facing normal-scale composite or current Godot gameplay image comparison; original reference has a long thin silhouette and this candidate may be hard to read at gameplay scale."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "performance": "NOT_RUN",
+  "animation": "NOT_RUN",
+  "publication": "BLOCKED: local Git DNS failure; connector has blob API but no direct container-byte bridge established."
+}
