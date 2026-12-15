@@ -147,6 +147,15 @@ func validate_eligibility(character: StringName, class_id: StringName, rank_id: 
 	return true
 
 
+## Derived from the equipped instance, never from an external command or art key.
+func weapon_family(character: StringName) -> StringName:
+	var slots := equipment(character)
+	if not slots.has(&"weapon"):
+		return &""
+	var stored: V101ItemInstance = _items[slots[&"weapon"]]
+	return _template(stored.template_id()).weapon_family_id
+
+
 func contributions(character: StringName) -> Array[TypedStatContribution]:
 	var rows: Array[TypedStatContribution] = []
 	var slots := equipment(character)
