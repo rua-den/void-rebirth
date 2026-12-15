@@ -29,7 +29,8 @@
     {
       "id": "V101_W1_ITEMS",
       "scripts": [
-        "tests/unit/V101_W1_ITEMS/test_item_roll_contract.gd"
+        "tests/unit/V101_W1_ITEMS/test_item_roll_contract.gd",
+        "tests/unit/V101_W1_ITEMS/test_profile_items.gd"
       ]
     },
     {
