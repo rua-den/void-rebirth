@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "wizard_t1_wand_emberwood",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New Wand geometry, wider crystal head and readable shaft, uniform art scale. Grip on lower shaft, no legacy staff registration claimed.",
+  "provenance": "Original ImageGen source created for VOID from earlier owner-directed design; subsequent normalization uses pinned VOID geometry where stated. No external reference artwork pixels copied.",
+  "visual_key": "wizard_t1_wand_emberwood",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    96,
+    320
+  ],
+  "atlas_sha256": "c7faff55fe65e5ba59f0e221a3dd760200a6a08c4573f7434fddc9caff7fa3e9",
+  "parts": [
+    {
+      "part_id": "wand",
+      "role": "gear",
+      "file": "sprites/wand.png",
+      "size": [
+        96,
+        320
+      ],
+      "pivot_px": [
+        47.03,
+        232.99
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.35,
+        0.35
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "c7faff55fe65e5ba59f0e221a3dd760200a6a08c4573f7434fddc9caff7fa3e9",
+      "rect": [
+        0,
+        0,
+        96,
+        320
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "c7faff55fe65e5ba59f0e221a3dd760200a6a08c4573f7434fddc9caff7fa3e9"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "d5680bd0545c13067241a8059ee6f14ed51e14f206a9e65950d831eb00c3818d",
+      "sha256": "d5680bd0545c13067241a8059ee6f14ed51e14f206a9e65950d831eb00c3818d"
+    }
+  ]
+}

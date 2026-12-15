@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "wizard_t1_wand_emberwood",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New Wand geometry, wider crystal head and readable shaft, uniform art scale. Grip on lower shaft, no legacy staff registration claimed.",
+  "provenance": "Original ImageGen source created for VOID from earlier owner-directed design; subsequent normalization uses pinned VOID geometry where stated. No external reference artwork pixels copied.",
+  "parts": [
+    {
+      "part_id": "wand",
+      "role": "gear",
+      "file": "wand.png",
+      "size": [
+        96,
+        320
+      ],
+      "pivot_px": [
+        47.03,
+        232.99
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.35,
+        0.35
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}
