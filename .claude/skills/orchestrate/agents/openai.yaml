@@ -1,0 +1,3 @@
+interface:
+  display_name: "VOID Orchestrator"
+  short_description: "Coordinate safe parallel development"

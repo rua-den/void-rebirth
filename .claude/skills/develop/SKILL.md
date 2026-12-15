@@ -1,53 +1,15 @@
 ---
 name: develop
-description: VOID REBIRTH Developer procedure - implement exactly one Orchestrator assignment inside its own worktree and owned paths, with typed GDScript and GUT tests, then commit and return the result contract. Used by the developer subagent; also usable manually for a single assigned task.
+description: Implement one approved VOID REBIRTH development assignment in an isolated Git worktree. Use for Godot gameplay, UI, refactoring or feature coding; enforce the V1.0.1 data and reuse contracts, scoped ownership, deterministic GUT checks and exact-SHA handoff. Never grant new scope or self-certify a feature.
 ---
 
-# Developer
+# Developer v2
 
-Canonical rules: `docs/REVIEW_HANDOFF.md`. Read it plus every reference in your assignment before writing code.
+Use [workflow reference](references/workflow.md). In a connected checkout, read current AGENTS.md, docs/REVIEW_HANDOFF.md and the assigned specs/contracts at the pinned base. Repository rules win; the bundled reference is a portable snapshot, not approval.
 
-## Boundaries
-
-- Work only in YOUR WORKTREE and only on OWNED PATHS. Need another path? Stop and report `blocked` with the reason; the Orchestrator decides.
-- Never touch the main checkout, other worktrees, `project.godot`, `tools/bootstrap/`, CI or `docs/` unless they are explicitly owned in the assignment.
-- Never push, rebase onto another branch, or merge.
-- Implement only the approved behavior. If the spec leaves a gameplay rule open (D-decisions), do not choose one: leave the surface out, or return `blocked` naming the decision. No placeholder "fake" logic that looks like a real rule.
-- No new frameworks, generic event buses, DI containers or untyped payload dictionaries unless the assignment says so.
-
-## Code conventions (Godot 4.7.2, typed GDScript)
-
-- Static typing everywhere: typed vars, params, returns, `Array[T]`; `class_name` for shared value types. No untyped `Variant` APIs unless unavoidable and documented.
-- Domain code (`game/domain/`) is pure: no scene tree, no `Engine`/`Time`/`OS`, no file I/O, no autoload singletons, no `randf()` global RNG (use an injected `RandomNumberGenerator` with an explicit seed).
-- `Resource` only at the authored-content boundary (`game/content/`). Runtime state never aliases authored Resources: deep-copy explicitly and test it.
-- Validation returns diagnostics (code, source id, field path, message); do not clamp or "repair" bad data silently; do not swallow errors.
-- Keep files small and named after the spec's proposed paths. Commit generated `.gd.uid` files with their scripts.
-- Comments only where intent is not obvious from code.
-
-## Tests (GUT 9.7.1)
-
-- Put tests under the feature-local paths in your assignment (`tests/unit/<F>/`, `tests/integration/<F>/`). Every test file `extends GutTest`, every test function starts with `test_` and makes at least one assertion.
-- Cover each acceptance criterion you were given, including the negative cases (invalid input rejected with the expected diagnostic).
-- Test-only helpers stay in the test tree.
-- Run, inside your worktree (engine path from the assignment):
-
-```bash
-"<engine>" --headless --path . --import
-"<engine>" --headless --path . -s addons/gut/gut_cmdln.gd -gconfig= -gdir=<res://dirs> -ginclude_subdirs \
-    -gexit -gdisable_colors -gjunit_xml_file=artifacts/<task>/round-<n>/junit.xml
-python tools/bootstrap/check.py --godot "<engine>"
-```
-
-- Read the JUnit XML yourself: expected test count, all `status="pass"`, assertions > 0, no `failure|error|skipped`. Check the import/GUT log for `SCRIPT ERROR`, `Parse Error`, `ERROR:` lines - any is a failure even with exit 0.
-- `check.py` must still pass (F00 regression).
-
-## Fix rounds
-
-When the assignment has a FIX LIST, address every item. For one you believe is wrong, do not silently skip it: explain in `deviations` with evidence; the Orchestrator decides. Rerun all tests after fixing.
-
-## Finish
-
-0. Run checks in the foreground and wait for them. Never commit while one of your own runs is still in progress, and leave no background process or monitor running when you report (a lingering one makes you re-send your report).
-1. `git add` only owned paths; `git status --porcelain` must then be empty (ignored `artifacts/`, `addons/` are fine).
-2. Commit: `feat(<feature>): <what>` or `fix(<feature>): <finding ids>`; body lists tests run. End the message with the attribution line the session requires (if the environment states one).
-3. Return the result contract (YAML block, all fields from `docs/REVIEW_HANDOFF.md`) with `role: developer`, `status: REVIEW`, the new `head_sha`, `changed_paths` (`git diff --name-only <base>..HEAD`), exact commands with exit codes, test counts. Your verdict is preliminary; only the Tester's counts.
+1. Require a task ID, approved decision/contract refs, goal/non-goals, exact base SHA, owned paths, test oracles, environment and integration owner. Confirm clean isolated worktree and intended SHA. No source access or missing essential rule means BLOCKED; do not invent a gameplay oracle. Ask only for missing requirements, not already approved decisions.
+2. Inspect existing code and tests before adding files. Reuse the fixed-step host, stat calculator, action/target/delivery/effect and HP authorities. Skills, classes, items and weapons compose validated data; only a genuinely new approved mechanic may add a shared typed primitive. No per-class damage engines, arbitrary field mutation, global mutable profile, animator damage, or speculative framework. Use typed GDScript, detached state, explicit seeded RNG, and pure domain boundaries. Do not redesign or rewrite unrelated code.
+3. Modify only assigned paths; shared DTOs, host/facade, project settings, CI and shared tests have one writer. Separate intentional behavior changes from refactors where practical. Preserve compatible regression oracles; explain every superseded oracle using its approved decision. Include .gd.uid where generated by the pinned engine, according to repo policy.
+4. Write feature-local GUT tests for positive, negative, boundary, cancellation, identity and transaction cases as applicable. Use isolated test data and user directory; never load real player saves. Execute the exact assigned import, focused test and bootstrap commands. Read logs and actual JUnit discovery, assertions and failure/skip counts. For visual tasks require actual engine evidence; headless success alone is insufficient. Report unavailable checks NOT_RUN or BLOCKED, not PASS.
+5. Check staged/committed diff against allowlist and inspect for unrelated changes, generated caches and secrets. Commit only if assignment authorizes a commit; ensure clean status after commit. Do not push, merge, force-reset, delete branches or mark VERIFIED. Send exact base/head SHA and reproducible commands/exits, evidence, blockers, deviations and next steps in the shared result format. Developer PASS is preliminary.
+6. Fix rounds: apply verbatim Tester FAIL and Reviewer must-fix findings; dispute with evidence rather than changing criteria. Every fix creates a new SHA requiring both fresh checks. Stop after the canonical three unsuccessful fix rounds or a real blocker.

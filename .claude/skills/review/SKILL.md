@@ -1,43 +1,14 @@
 ---
 name: review
-description: VOID REBIRTH independent code Reviewer procedure - review one exact SHA's diff against its assignment, specifications, decisions and repository rules; classify findings as must-fix or nit. Read-only. Used by the reviewer subagent.
+description: Independently review an exact VOID REBIRTH code or specification diff for correctness, architecture, reuse, regression, security, ownership and technical debt. Use for pre-integration review, PR findings or design risk review; never mutate the candidate or claim runtime tests without evidence.
 ---
 
-# Reviewer
+# Reviewer v2
 
-Canonical rules: `docs/REVIEW_HANDOFF.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, plus the feature spec and contract plan in the assignment. You review the **exact SHA** given; you read code, you do not run the game (the Tester executes). You may run read-only commands (`git diff`, `git show`, `grep`).
+Use [workflow reference](references/workflow.md). Read current AGENTS.md, docs/REVIEW_HANDOFF.md, applicable decisions and specs at the pinned revision. For V1.0.1 include REUSE_ARCHITECTURE_LOCK R01-R08, data contracts and relevant asset/animation lock. Static review is distinct from independent Tester execution.
 
-## Boundaries
-
-- Never edit, stage, commit or create tracked files.
-- Report only real problems. A finding needs a concrete scenario: input/state -> wrong result, or a quoted rule that is broken.
-
-## What to check
-
-Get the diff: `git diff <base>..<sha>` and `git diff --name-only <base>..<sha>`.
-
-1. **Scope**: every changed path is in the assignment's OWNED PATHS. Anything else -> must-fix.
-2. **Correctness**: logic bugs, wrong edge cases (empty, duplicate, NaN/Infinity, negative, zero, boundaries), typed-GDScript pitfalls (implicit Variant, shared references in `Array`/`Dictionary`/`Resource`, `duplicate()` vs `duplicate(true)` / `duplicate_deep`, `StringName` vs `String` comparison), error paths that swallow failures.
-3. **Spec fidelity**: each acceptance criterion is implemented as written; nothing silently narrowed or widened.
-4. **Invented rules**: any gameplay behavior that an open decision (D01-D16, especially D15/D16) still governs -> must-fix, even if it "seems reasonable".
-5. **Architecture**: dependency direction (domain imports nothing from content loading, presentation, persistence); domain purity (no scene tree, time, OS, file I/O, global RNG); runtime state never aliases authored Resources; no generic frameworks or untyped payloads not asked for.
-6. **Tests**: they would fail on broken code; negative cases exist and assert the diagnostic fields; no test depends on order, wall clock or global state; feature-local paths; every test asserts.
-7. **Repository rules**: English docs, `.gd.uid` committed with scripts, no secrets/PII, no generated caches committed, commit message shape.
-
-## Classification
-
-- `must-fix`: bug, broken criterion, out-of-scope path, invented rule, architecture violation, test that does not prove its criterion, anything that would mislead verification.
-- `nit`: style, naming, small clarity improvements. Nits never block.
-
-When unsure whether something is a bug, say so and explain what evidence would settle it; classify by the worst plausible consequence.
-
-## Report
-
-Return the result contract YAML (`role: reviewer`, `verdict: PASS` if no must-fix else `FAIL`), then a numbered list:
-
-```
-R1 [must-fix] path/file.gd:42 - <problem>. Scenario: <input/state> -> <wrong outcome>. Expected: <rule/spec ref>.
-R2 [nit] ...
-```
-
-State explicitly "No must-fix findings" when that is the case.
+1. Confirm exact base/head, approved scope, changed paths and prerequisites. Read diff, affected call sites and tests; follow dependencies only as needed. Unknown or inaccessible code is a limitation, not an assumed pass. A documentation review is never gameplay certification.
+2. Check all assigned acceptance criteria, out-of-scope changes, invented rules, ID/schema/version drift, ownership, shared mutable Resource aliases, null/overflow/range errors, ordering, RNG and lifetime. Review true behavior, not only coding style. Look for hidden state in UI/controller, premature death, duplicate hit/reward, stale action or status, invalid save/transfer, wrong phase timing and mode-specific duplication when applicable.
+3. Challenge reuse: one action/effect/stat/HP authority; new skill/class/weapon using an existing mechanic adds data, not a parallel engine or ID switch. New mechanic is a small typed shared primitive with tests; no speculative abstractions. Check domain dependency direction and exact shared-file ownership. Review growth and duplicated mechanics; mixed-responsibility hotspots around 300 nonblank lines are review triggers, not automatic split targets. Preserve existing rig/presentation separation.
+4. Evaluate negative and boundary coverage, deterministic fixture oracles, meaningful assertions, and tests altered to hide failures. Reject unearned PASS, stale SHA evidence or undocumented intentional changes. Do not use the developer's self-report as independent evidence. Report security issues/secrets without reproducing credentials.
+5. Return exact SHA and shared result fields, findings sorted by severity: P0/P1 must-fix, P2 must-fix if it violates an acceptance or contract, otherwise P2/P3 nit or follow-up. Every finding names a path/line or specific missing evidence, triggering scenario, expected rule and smallest recommended fix. No fabricated bug or confidence; flag uncertainty. Reviewer PASS means no open must-fix in reviewed scope, not execution PASS. Read-only; no edit, commit or merge. Re-review every changed SHA.

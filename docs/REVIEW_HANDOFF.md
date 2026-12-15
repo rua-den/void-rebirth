@@ -77,9 +77,9 @@ A task is **done (VERIFIED)** only after the full loop: **develop → test → r
 
 Concurrency: at most **five** role agents (Developer, Tester, Reviewer, Artist) run at the same time. A task blocked on an unapproved decision is skipped; the Orchestrator continues other authorized tasks and reports collected questions to the owner once. Rendered Windows checks may be executed by a Tester on the target laptop, but the visual observation still comes from the owner.
 
-## Claude Code role skills
+## Shared role skills for Claude Code and Codex
 
-Claude Code packages these procedures as project skills and subagents; they apply this document and add no rule of their own: `/orchestrate` (`.claude/skills/orchestrate/`), `develop`, `verify` (Tester), `review` and `draw-asset`, with matching subagents in `.claude/agents/`. If a skill and this document disagree, this document wins and the skill must be corrected. Codex equivalents are not provided yet; Codex follows this document manually.
+Claude Code packages these procedures as project skills and subagents; they apply this document and add no rule of their own: `/orchestrate` (`.claude/skills/orchestrate/`), `develop`, `verify` (Tester), `review` and `draw-asset`, with matching subagents in `.claude/agents/`. If a skill and this document disagree, this document wins and the skill must be corrected. The V2 role procedures are canonical under `.claude/skills/`; `.agents/skills/` provides thin Codex entry points for `develop`, `verify`, `review`, `orchestrate`, and production art. The worktree helper creates exact-SHA isolated worktrees only; use separately verified bootstrap and test commands, and never force-delete worktrees. Standalone web packages may contain a dated portable workflow snapshot; current repository contracts win. Actual CLI skill discovery, independent execution and cross-tool parity remain NOT_RUN until verified.
 
 Official instruction-loading references, consulted 2026-12-13: [OpenAI AGENTS.md guide](https://developers.openai.com/codex/guides/agents-md/) and [Claude Code memory/instruction guide](https://code.claude.com/docs/en/memory). These explain discovery/imports; they are not evidence that this repository has been exercised in both tools.
 

@@ -1,0 +1,3 @@
+interface:
+  display_name: "VOID Reviewer"
+  short_description: "Review correctness and technical debt"

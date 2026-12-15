@@ -1,0 +1,3 @@
+# Canonical workflow reference
+
+Read [AGENTS.md](../../../../AGENTS.md), [REVIEW_HANDOFF.md](../../../../docs/REVIEW_HANDOFF.md) and the applicable [V1.0.1 scope](../../../../docs/v1.0.1/MASTER_SPEC.md), [data contract](../../../../docs/v1.0.1/DATA_CONTRACT_LOCK.md), [reuse lock](../../../../docs/v1.0.1/REUSE_ARCHITECTURE_LOCK.md), [asset lock](../../../../docs/v1.0.1/ASSET_ANIMATION_LOCK.md), [skill handoff](../../../../docs/v1.0.1/SKILL_HANDOFF.md) and [W1 packet](../../../../docs/v1.0.1/W1_PACKET.md). Pin the actual task SHA. These are the sole repository authority; standalone ZIP distributions bundle a dated portable summary instead of requiring these paths. Do not treat the summary as new approval.

@@ -19,6 +19,9 @@ Read [W1 starter packet](docs/v1.0.1/W1_PACKET.md), [synthetic fixture](docs/v1.
 ## Reuse / technical-debt gate
 For V1.0.1 gameplay, follow [reuse architecture lock](docs/v1.0.1/REUSE_ARCHITECTURE_LOCK.md) R01–R08. Skill/class/weapon content composes shared action, targeting, delivery, typed effects and stat contributions. No per-skill/class combat engines or dynamic field mutation; new mechanics require a shared primitive and explicit tests. W1 must demonstrate a data-only skill variant and shared damage/modifier paths. Do not prebuild unused status/network systems. One writer per shared path, independent review and growth/dependency checks.
 
+## Role skills
+Use the canonical [develop](.claude/skills/develop/SKILL.md), [verify](.claude/skills/verify/SKILL.md), [review](.claude/skills/review/SKILL.md), [orchestrate](.claude/skills/orchestrate/SKILL.md) and [void-production-art](.claude/skills/void-production-art/SKILL.md) procedures. Codex shims under `.agents/skills/` refer to the same source. Skills do not grant scope or replace actual verification. No automatic branch cleanup or force removal.
+
 ## Workflow and authorization
 Follow [docs/REVIEW_HANDOFF.md](docs/REVIEW_HANDOFF.md) for every coding agent, including independent verification and exact task/result fields. Owner-approved V1 integration does not authorize every later feature. Obtain explicit scope and applicable decisions for new implementation, balance, migrations, art lock changes, tag/release or branch cleanup. Do not ask again for already authorized work or infer a public release from CI. Documentation synchronization may proceed within the owner's requested scope.
 

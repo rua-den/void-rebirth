@@ -1,0 +1,3 @@
+interface:
+  display_name: "VOID Tester"
+  short_description: "Independently verify exact-SHA evidence"
