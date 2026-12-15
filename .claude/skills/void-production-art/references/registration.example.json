@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "asset_id": "example_sword_candidate",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Illustrative only: replace size, pivot and transform with reviewed reference registration",
+  "provenance": "Owner drawing or original redesign from documented reference; confirm usage rights",
+  "parts": [
+    {"part_id":"blade","role":"gear","file":"blade.png","size":[128,320],"pivot_px":[64,260],"mount_id":"main_hand","rotation_deg":90,"scale":[0.32,0.32],"layer_role":"weapon_front","mirror_policy":"rig_once","grip_required":true},
+    {"part_id":"icon","role":"icon","file":"icon.png","size":[128,128]}
+  ]
+}

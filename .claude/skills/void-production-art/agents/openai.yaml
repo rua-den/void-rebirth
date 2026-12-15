@@ -1,3 +1,3 @@
 interface:
-  display_name: "Void Production Art"
-  short_description: "Turn approved concepts into modular Godot 4 cutout rigs and test their live animation."
+  display_name: "VOID Production Art"
+  short_description: "Turn references into registered Godot sprites and atlases"

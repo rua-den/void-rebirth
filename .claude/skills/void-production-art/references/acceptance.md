@@ -1,15 +1,15 @@
-# Production cutout acceptance
+# Production asset acceptance
 
 ## Deliverables
-- Original owner reference (or accessible immutable evidence), source and derived SHA-256, provenance and usage authorization; proposed vs approved visual lock.
-- Editable art source, transparent RGBA PNG parts or atlas, layout manifest, neutral assembled preview, asset notes; optional explicitly marked compressed prototype variants.
-- Rig scene with stable part IDs, bone hierarchy, rest transforms, pivots, anchors, layer order and animation state library; isolated preview scene.
-- Evidence from actual engine: import/parse exit code, preview run, state controls, screenshots at neutral/attack/game scale, continuous animation recording, regression checks if gameplay integration occurred.
+- Actual owner reference or immutable evidence, source and derived hashes, provenance and usage authorization; proposed versus approved registration.
+- Original prompt/source (if available), transparent RGBA PNG cells, icon where applicable, deterministic atlas and manifest, offline preview and validation report. Keep editable source and non-runtime guide separately. Candidate package is not an automatic import or promotion.
+- For a new body or motion task: rig/pose manifest, approved bone/part IDs, rest transforms, pivots, anchors, layer order, motion IDs and phase mapping; isolated preview scene only as authorized.
+- For VFX: ordered frames, cue key, anchor, layer, scale, durations and phase binding; no implied hitbox or damage.
 
-## Check gates
-1. Source: exact reference accessible; art rights and provenance documented; no substitute stock or third-party character.
-2. Structure: all part regions inside atlas, valid pivots, transparent pixels at silhouettes, no stale references, stable attachment IDs. For a production atlas require padding/extrusion and clean alpha edges; a prototype may disclose limitations.
-3. Fidelity: compare head/body ratio, shape, palette, lighting, hand/foot design, eyes and silhouette to owner reference. Compare at final game size as well as zoom; do not promise pixel identity after pose changes.
-4. Motion: cycle idle/run/attack/dash/hit/death; inspect elbows, knees, shoulders, wrist, ankle, overlap, silhouette, ground contact and recovery. No detached limbs, baked background, or motion only from translating a single static image.
-5. Boundary: no change to project main scene, simulation, collisions, save, combat timing or balance in the isolated lab. Confirm exact changed-path list.
-6. Handoff: record base/head, tool versions, commands, exit codes, PASS/FAIL/BLOCKED/NOT_RUN per criterion, evidence, limitations and owner decision. Owner approves actual appearance before expanding or merging.
+## Gates
+1. Source: exact reference accessible where required; art rights/provenance documented. Original design rather than unauthorized reuse of another game's asset.
+2. Structure: strict PNG RGBA, dimensions and alpha margins, valid pivots/mounts, nonoverlapping in-bounds rectangles and no dangling paths. For new production atlas review extrusion/filtering; existing lock validators remain required for legacy registrations. Geometry does not prove painted grip or style.
+3. Fidelity: compare locked silhouette/palette/pose/grip at actual game size and close-up. Verify paired pieces, semantic grip, clipping and layering. No unsupported claim of exact fidelity.
+4. Engine: pinned Godot import and real preview with idle/run/attack/cast/recovery/cancel and both facings; no foot slip, detached hands, occluded eyes, mismatched contact. Check 1080p/720p and actual cue trace. Native performance separate, not implied by offline preview.
+5. Boundary: no gameplay changes or scene/default-renderer change in art-only task. Validate changed-path allowlist. Preserve shared rig and action authority; don't copy legacy lab into runtime.
+6. Handoff: base/head when applicable, hashes, tool versions, commands/exits, PASS/FAIL/BLOCKED/NOT_RUN per gate, evidence and limitations. When web has no Godot or repo, return structural candidate with native fit and owner approval NOT_RUN. Owner approves real appearance before batch/promotion.
