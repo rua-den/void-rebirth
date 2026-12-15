@@ -229,7 +229,7 @@ func test_terminal_events_keep_actor_anchors_once_and_reset_on_retry() -> void:
 		assert_true(observed.is_empty(), "the old attempt cannot emit after retry")
 		assert_true(game.stop_run().accepted)
 		assert_true(game.select_character(&"mage").accepted)
-		assert_true(game._visual_positions.is_empty())
+		assert_true(game._visual_projection.positions_empty())
 	game.session.dispose()
 
 
@@ -261,3 +261,30 @@ func test_focus_keeps_authoritative_time_running_while_manual_pause_stays_distin
 	assert_eq(game.snapshot().tick, tick, "presentation cannot advance authoritative time")
 	view.free()
 	game.session.dispose()
+
+
+func test_foundation_bridge_rejects_wrong_attempt_and_menu_events() -> void:
+	var model := {"app_state": "RUNNING", "generation": 5, "attempt_id": 8, "selected_character_id": "player_warrior"}
+	var event := {"session_generation": 5, "attempt_id": 8, "character_id": "player_warrior"}
+	assert_true(CombatPresentationBridge.matches_published(event, model))
+	event["attempt_id"] = 7
+	assert_false(CombatPresentationBridge.matches_published(event, model))
+	event["attempt_id"] = 8
+	model["app_state"] = "MENU"
+	assert_false(CombatPresentationBridge.matches_published(event, model))
+
+
+func test_foundation_desktop_cancel_maps_only_non_repeat_escape() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	assert_true(DesktopInputAdapter.is_cancel_pressed(key))
+	key.echo = true
+	assert_false(DesktopInputAdapter.is_cancel_pressed(key))
+	key.echo = false
+	key.pressed = false
+	assert_false(DesktopInputAdapter.is_cancel_pressed(key))
+	key.pressed = true
+	key.keycode = KEY_W
+	assert_false(DesktopInputAdapter.is_cancel_pressed(key))
+	assert_false(DesktopInputAdapter.is_cancel_pressed(InputEventMouseButton.new()))

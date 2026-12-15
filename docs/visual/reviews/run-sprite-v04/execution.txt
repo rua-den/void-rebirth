@@ -1,0 +1,53 @@
+Run Sprite V0.4 independent receipt
+Exact candidate: b843b70609296f8e30188c00a02091229d9f8c9c
+Original V0.3 reference implementation: bf7a2041546962986c14191ced4117379667f138
+Environment: Godot 4.7.2.stable.official.ed1daf0bf, Linux, Compatibility OpenGL/X11, Mesa llvmpipe. Fresh import cache, isolated engine data.
+Input ZIP SHA-256: 23d2c3327e48f6961d9df2d5bc71646eada019e9618952bfe5a462eb494f2b46.
+Atlas SHA-256: 9c4ea0dd04a849c9587bd8e6cc55d4cd64ab0b591db6d4621919ab159bc9b6ff.
+Two allowlisted ZIP members; CRC and extraction tested. Numeric logical_scale spelling differs (1.0 vs 1); retained tracked manifest. Original art, ZIP and PNG are not published by this review.
+Exact commands:
+  godot --headless --editor --path . --import                      exit=0; no errors/warnings in final clean run
+  godot --headless --path . -s res://game/presentation/characters/production_lab/sprite_run_smoke.gd
+                                                                    exit=1 exact; exit=0 with diagnostic rect-only diff
+  godot --headless --path . --quit-after 120                         exit=0 exact normal game entry
+  godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy -s /scratch/unmodified.gd
+                                                                    exit=0 capture harness; lab unavailable, not a lab PASS
+  godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 50 -s /scratch/capture.gd -- /scratch/output
+                                                                    exit=0 with review-only rect comparison; do not apply diagnostic to production
+Diagnostic harness: copy graphical_capture.gd.txt to a scratch .gd file. Supply a writable output directory and display, e.g. fixed 50 FPS. It opens the actual tscn, calls the shared seek/speed/mirror/weapon methods and captures the viewport after frame_post_draw. UI buttons are not clicked by the harness; the pose clock is driven deterministically so capture performance cannot add dropped source poses. “Pause” reflects deterministic seeking rather than real-time wall-clock playback. Stage compositions remain unchanged. Only review label added to the overlay. Convert each regular raw RGB file with:
+  ffmpeg -f rawvideo -pixel_format rgb24 -video_size 960x540 -framerate 50 -i input.rgb -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart output.mp4
+A/B speeds both 11 uninterrupted loops: 396 frames/7.92 s at 1x; 1,584 frames/31.68 s at 0.25x. Mirror sword 288 frames/5.76 s at 0.25x, 2 loops. ffprobe exact counts; all three decode without errors. Independent audit verified every frame-transition index and compared the raw rendered character panels frame-for-frame against the first cycle for all repetitions (byte-identical). All 12 source poses and closure/landings inspected in rendered output. X11 VSync unsupported by software renderer; no performance claim.
+The diagnostic edit was removed after rendering. Clean tracked tree restored. No edits to candidate/source were published, no ordinary gameplay regressions or new action states claimed.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+actual=[0.0, 0.0, 384.0, 384.0] types=["float", "float", "float", "float"]; expected=[0, 0, 384, 384] types=["int", "int", "int", "int"]; equal=false
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WARNING: Loaded resource as image file, this will not work on export: 'res://assets/characters/production_core/run_v04/run_atlas.png'. Instead, import the image file as an Image resource and load it normally as a resource.
+     at: load_from_file (core/io/image.cpp:2780)
+     GDScript backtrace (most recent call first):
+         [0] _ready (res://game/presentation/characters/production_lab/sprite_run.gd:39)
+         [1] _run (res://game/presentation/characters/production_lab/sprite_run_smoke.gd:15)
+ERROR: Frame order or rect mismatch.
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _run (res://game/presentation/characters/production_lab/sprite_run_smoke.gd:18)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WARNING: Loaded resource as image file, this will not work on export: 'res://assets/characters/production_core/run_v04/run_atlas.png'. Instead, import the image file as an Image resource and load it normally as a resource.
+     at: load_from_file (core/io/image.cpp:2780)
+     GDScript backtrace (most recent call first):
+         [0] _ready (res://game/presentation/characters/production_lab/sprite_run.gd:39)
+         [1] _run (res://game/presentation/characters/production_lab/sprite_run_smoke.gd:15)
+SPRITE RUN SMOKE: failures=0
+f2b9be86bb1ce2ae153bce11978e8a00968148959f33dc65df900d2458f7159c  AB-1x.mp4
+b5bde387ade50405c876c5b42c8f0a101b9a8f50a200ac2632a72246fb55a3cd  AB-quarter.mp4
+de34b8bab22135c91d60d0c5a3140d6a5dfe331998884d29ab985aa84e0ce865  Sword-quarter-mirror.mp4
+a3a226270cb02ddbd8e2d172dc72dcfa2c75624e51a2cdc667b58f696424ac60  Candidate-unmodified.png
+b4633d0961a5115d5cef251b5b2a06cd419508efc51e6532b94bcbd3bf61cc18  Diagnostic-armed-F05.png
+7f260abb8531e1f6609150cf1d8cbd7bb2a9c4d3905abf670bd5606312b91ae9  Diagnostic-unarmed-F04.png
+89de52f834ee11b4f7cd72df75a6c25867b6dc638bbcd562774942c46ebef4a3  AB-12f.jpg
+c6a49aeeb8baaa0df6358f5cd55777997c5a38f4809ebcf393abeaa1cd25a8b8  Sword-grip-12f.jpg
+204d4b5f57396c3d983e8c6df540bc8294be582b6d100fbdec51a15d408eef84  Frame-audit.csv
+34aecc8a873672c5da27b4af2c96014858911e03aecde2b9b967b378b66019a3  graphical_capture.gd.txt
+917ed57818ccabad75720c89be1e38ee67c253968b3a5c65412870c0b9695cdf  review-only-rect.patch.txt

@@ -153,3 +153,18 @@ class FakeArena extends Node2D:
 
 	func enemy_layer() -> EnemyLayer:
 		return layer
+
+
+func test_death_diamond_vertices_skip_degenerate_and_keep_normal_triangles() -> void:
+	var center := Vector2(450.0, -200.0)
+	assert_eq(FxPainter.diamond_vertices(center, 0.0, 0.0, 0.0).size(), 0)
+	assert_eq(FxPainter.diamond_vertices(center, 0.0, 0.12, 0.06).size(), 0)
+	assert_eq(FxPainter.diamond_vertices(center, NAN, 4.0, 2.0).size(), 0)
+	assert_eq(FxPainter.diamond_vertices(Vector2.INF, 0.0, 4.0, 2.0).size(), 0)
+	for p: float in [0.0, 0.5, 0.9, 0.99, 0.9999, 1.0]:
+		var shrink: float = pow(1.0-p, 0.8)
+		var points := FxPainter.diamond_vertices(center, 1.23, 6.0*shrink, 3.0*shrink)
+		if not points.is_empty():
+			assert_eq(Geometry2D.triangulate_polygon(points).size(), 6, "visible diamond is triangulable")
+		else:
+			assert_lt(3.0*shrink, 0.25)

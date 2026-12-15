@@ -1,0 +1,70 @@
+unarmed frame-count per face 721 mirror 0.0
+segment max residual 4.575898272918266e-05
+max reach 142.92347935827152 grip main to actual weapon origin 0.0 main wrist to grip 0.0 tip grip dist residual 2.5237710616465847e-05 tip lowest X Y -12.84217072
+max sole penetration 9.500000004436515e-07 peak common flight 10.87727928
+stance point residual max r 3.3599999937905523e-06
+stance point residual max l 3.3599999937905523e-06
+edge 0.0 pos delta±0.1ms ('r_ankle', np.float64(0.09195329139106995))
+edge 0.22 pos delta±0.1ms ('tip', np.float64(0.2430651881011687))
+edge 0.36 pos delta±0.1ms ('l_ankle', np.float64(0.09195329139106995))
+edge 0.72 pos delta±0.1ms ('r_ankle', np.float64(0.09195329139106995))
+armed frame-count per face 721 mirror 0.0
+segment max residual 5.304183153498343e-05
+max reach 142.92347935827152 grip main to actual weapon origin 0.0 main wrist to grip 0.0 tip grip dist residual 2.6445571108979493e-05 tip lowest X Y -230.82131958
+max sole penetration 9.500000004436515e-07 peak common flight 10.87727928
+stance point residual max r 3.3599999937905523e-06
+stance point residual max l 3.3599999937905523e-06
+edge 0.0 pos delta±0.1ms ('r_ankle', np.float64(0.09195329139106995))
+edge 0.22 pos delta±0.1ms ('l_ankle', np.float64(0.10098103549368853))
+edge 0.36 pos delta±0.1ms ('l_ankle', np.float64(0.09195329139106995))
+edge 0.72 pos delta±0.1ms ('r_ankle', np.float64(0.09195329139106995))
+sequence frame-count per face 3001 mirror 0.0
+segment max residual 5.304183153498343e-05
+max reach 142.92347935827152 grip main to actual weapon origin 0.0 main wrist to grip 0.0 tip grip dist residual 3.0097808178197738e-05 tip lowest X Y -61.5102005
+max sole penetration 9.500000004436515e-07 peak common flight 10.87727928
+r 1.44-1.62 x displacement 0.28923034999999686 X range 0.28923034999999686 clearance endpoints/max 0.0 0.0 0.0
+r 1.62-2.10 x displacement 0.0 X range 1.5259999997851992e-05 clearance endpoints/max 0.0 0.0 0.0
+r 2.10-2.28 x displacement -0.28923034999999686 X range 0.28923034999999686 clearance endpoints/max 0.0 0.0 0.0
+l 1.44-1.62 x displacement -1.8486442600000004 X range 1.8486442600000004 clearance endpoints/max 35.62144089 0.0 35.62144089
+l 1.62-2.10 x displacement 0.0 X range 2.288000000305601e-05 clearance endpoints/max 0.0 0.0 0.0
+l 2.10-2.28 x displacement 1.8486442600000004 X range 1.8486442600000004 clearance endpoints/max 0.0 35.62144089 35.62144089
+edge 0.0 pos delta±0.1ms ('r_ankle', np.float64(0.09195329139106995))
+r_ankle [-460.053   -0.038] -> [-459.881   -0.038] jump 0.17170006541034197
+l_ankle [ 334.015 -291.061] -> [ 334.282 -291.119] jump 0.2731770486281799
+tip [236.587 125.351] -> [237.122 126.267] jump 1.0600942647299938
+edge 1.44 pos delta±0.1ms ('r_ankle', np.float64(0.04595947569517378))
+hip [  0.    115.051] -> [ 0.    -0.153] jump 115.20390000001157
+head [ 12.693 116.425] -> [-0.048 -0.458] jump 117.57478921604975
+r_wrist [134.735  47.913] -> [ 0.153 -0.229] jump 142.93370730657102
+l_wrist [52.033 -8.85 ] -> [-0.076  0.   ] jump 52.85498592825937
+r_ankle [-460.053   -0.038] -> [ 0.076 -0.038] jump 460.1289499998873
+l_ankle [ 334.015 -291.061] -> [0.153 0.057] jump 442.960644810588
+tip [236.587 125.351] -> [2.823 1.984] jump 264.3205311913616
+edge 1.62 pos delta±0.1ms ('l_wrist', np.float64(0.00013323905171035407))
+r_ankle [ 0.    -0.114] -> [ 0.    -0.038] jump 0.0763000000247871
+l_ankle [ 0.114 -0.019] -> [ 0.038 -0.038] jump 0.07859367017961083
+tip [-0.153  0.916] -> [-0.153  0.61 ] jump 0.3052500005651382
+edge 1.82 pos delta±0.1ms ('r_wrist', np.float64(9.650322741302222e-05))
+r_ankle [0.038 0.   ] -> [0.134 0.   ] jump 0.09539999997087989
+l_ankle [0. 0.] -> [-0.038  0.019] jump 0.042641822184798346
+tip [ 0.305 -0.687] -> [ 0.153 -2.518] jump 1.8372068508976747
+edge 1.94 pos delta±0.1ms ('r_wrist', np.float64(0.00014067614792251317))
+r_ankle [0.019 0.267] -> [ 0.076 -0.382] jump 0.6510631498019647
+l_ankle [ 0.229 -0.229] -> [-0.114  0.076] jump 0.4590671084078941
+tip [0.153 0.   ] -> [-0.153  0.076] jump 0.31456872063726454
+edge 2.1 pos delta±0.1ms ('tip', np.float64(0.0003479455803736738))
+r_ankle [0.    0.038] -> [ 0.    -0.076] jump 0.11445000001497618
+l_ankle [0.019 0.   ] -> [-0.229 -0.019] jump 0.24843915257698654
+tip [-1.984 -1.755] -> [0.839 0.153] jump 3.406867834043154
+edge 2.28 pos delta±0.1ms ('r_ankle', np.float64(0.045993815695896445))
+hip [0.    0.076] -> [  0.   114.67] jump 114.5935000002396
+head [-0.067  0.   ] -> [ 12.884 115.967] jump 116.68771665299823
+r_wrist [-0.038  0.076] -> [134.735  48.447] jump 143.19051823288467
+l_wrist [-0.153 -0.076] -> [52.109 -9.308] jump 53.07024741797896
+r_ankle [-0.076  0.038] -> [-459.881   -0.038] jump 459.8044563307359
+l_ankle [-0.133 -0.057] -> [ 334.282 -291.119] jump 443.34012361864245
+tip [0.076 0.153] -> [237.122 126.267] jump 268.5055866192209
+edge 3.0 pos delta±0.1ms ('r_ankle', np.float64(0.09195329139106995))
+r_ankle [-460.053   -0.038] -> [-459.881   -0.038] jump 0.17170006541034197
+l_ankle [ 334.015 -291.061] -> [ 334.282 -291.119] jump 0.2731770486281799
+tip [236.587 125.351] -> [237.122 126.267] jump 1.0600942647299938

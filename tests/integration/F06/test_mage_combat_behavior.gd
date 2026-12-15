@@ -157,7 +157,7 @@ func test_pause_and_stop_restart_are_safe() -> void:
 	var gen2: ActorRef = h.add(&"mage", Combatant.Team.PLAYER, Vector2.ZERO)
 	h.host.add_source(MageController.create(gen2, Vector2.ZERO))
 	var target: ActorRef = h.add(&"grunt", Combatant.Team.ENEMY, Vector2(100, 0))
-	var stale: IntentBatch = old_controller.produce(h.host, h.host.snapshot())
+	var stale: IntentBatch = old_controller.produce(h.host.controller_query(), h.host.snapshot())
 	assert_eq(stale.moves.size() + stale.attacks.size(), 0, "generation-1 controller emits nothing in generation 2")
 	h.log.clear()
 	h.rejections.clear()

@@ -28,6 +28,7 @@ var _clock := SimulationClockAdapter.new()
 var _generation_counter: int = 0
 var _attempt_id: int = 0
 var _skip_spawn_pass: bool = false
+var _player_source_bound: bool = false
 var _last_start_cancelled: Array[SpawnResult] = []
 
 
@@ -54,6 +55,7 @@ func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult, charac
 
 ## Cancels pending spawns (returned, never silently lost), stops the host and unbinds the clock.
 func stop() -> Array[SpawnResult]:
+	_player_source_bound = false
 	var cancelled: Array[SpawnResult] = _spawner.stop()
 	_host.stop()
 	if is_instance_valid(_clock):
@@ -115,9 +117,19 @@ func register_player(spawn: ActorSpawn, source: IntentSource, diagnostics: Valid
 	var ref: ActorRef = _host.register_actor(spawn, diagnostics)
 	if ref == null:
 		return ActorRef.none()
-	if source != null:
-		_host.add_source(source)
+	if source != null and not bind_player_source(source):
+		_host.remove_actor(ref)
+		return ActorRef.none()
 	return ref
+
+
+## One player source per attempt. Enemy and fixture sources are separate.
+func bind_player_source(source: IntentSource) -> bool:
+	if not is_running() or source == null or _player_source_bound:
+		return false
+	_player_source_bound = true
+	_host.add_source(source)
+	return true
 
 
 ## Feeds spawn requests (F07 schedules or a temporary debug list) and places anything due now.

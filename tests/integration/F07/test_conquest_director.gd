@@ -304,3 +304,22 @@ func test_stale_generation_result_is_ignored() -> void:
 	var before: int = _h.events.size()
 	_h.director._on_pre_spawn(stale)
 	assert_eq(_h.events.size(), before)
+
+
+func test_terminal_failure_after_wave_completion_does_not_retire_scope_twice() -> void:
+	_h.director.report_error = func(message: String) -> void: _errors.append(message)
+	_h.start(1, 1, 30, 900, 100000)
+	assert_gt(_h.step_until(3000, ConquestEvent.WAVE_COMPLETED), 0)
+	assert_eq(_h.director.run.phase, ConquestRun.Phase.INTERMISSION)
+	var spawner: SpawnService = _h.session.spawner()
+	var rank: int = SpawnService.scope_rank_for_wave(1, 0)
+	assert_true(spawner.is_last_retired_scope(rank))
+	assert_false(spawner.retire_scope(rank, _h.session.host()), "strict service API still rejects repeated retirement")
+	_h.session.host().actor_state(_h.player)._hp = 0
+	_h.session.step()
+	assert_true(_h.director.is_failed())
+	assert_eq(_h.count(ConquestEvent.WAVE_COMPLETED), 1)
+	assert_eq(_h.count(ConquestEvent.RUN_FAILED), 1)
+	assert_true(spawner.is_last_retired_scope(rank))
+	assert_eq(spawner.pending_count(), 0)
+	assert_true(_errors.is_empty(), "director recognizes an already closed scope without hiding real scope mismatches")

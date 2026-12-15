@@ -1,0 +1,46 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 596.72 - Compatibility - Using Device: NVIDIA - NVIDIA RTX A1000 Laptop GPU
+
+[PLAYTEST][LIFECYCLE] startup normal_launch
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#30","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_warrior#25","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_warrior#35","template_id":"warden_edge"}} generation=0 attempt=0
+[PLAYTEST][LIFECYCLE] profile_ready character=player_warrior
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->RUNNING character=player_warrior generation=1 attempt=9
+[PERF] scope=player_warrior:1:CONQUEST:g1:a9 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=24 end_tick=133 frames=83 seconds=2.08 mean_fps=39.95 p95_ms=32.87 p99_ms=37.75 max_ms=37.75 hitches_over_33ms=4 draw_calls=3098 nodes=844 enemies=7 dying=0 fx=0 contact_queue=0 contact_fallbacks=0
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=393 actor=7 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=433 actor=3 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=470 actor=11 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=512 actor=8 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=650 actor=4 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=673 actor=10 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=733 actor=12 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=746 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=791 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=800 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=836 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=860 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=906 actor=15 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=917 actor=20 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=989 actor=19 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1031 actor=13 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1057 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1105 actor=16 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1113 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1158 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1181 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1283 actor=21 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1287 actor=25 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1328 actor=30 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1347 actor=25 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1373 actor=30 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1407 actor=25 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1465 actor=29 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1475 actor=24 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1530 actor=31 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1571 actor=26 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=9 tick=1624 actor=27 target=1
+[PERF] scope=player_warrior:4:CONQUEST:g1:a9 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=24 end_tick=1848 frames=123 seconds=10.02 mean_fps=12.27 p95_ms=154.51 p99_ms=174.71 max_ms=264.60 hitches_over_33ms=83 draw_calls=1995 nodes=656 enemies=0 dying=1 fx=6 contact_queue=1 contact_fallbacks=11
+[PERF] scope=player_warrior:4:CONQUEST:g1:a9 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=25 end_tick=3810 frames=157 seconds=10.05 mean_fps=15.62 p95_ms=148.98 p99_ms=201.53 max_ms=212.86 hitches_over_33ms=98 draw_calls=2358 nodes=722 enemies=3 dying=0 fx=1 contact_queue=0 contact_fallbacks=26
+[PERF] scope=player_warrior:4:CONQUEST:g1:a9 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=26 end_tick=5752 frames=145 seconds=10.00 mean_fps=14.49 p95_ms=134.65 p99_ms=172.45 max_ms=186.74 hitches_over_33ms=87 draw_calls=2134 nodes=679 enemies=2 dying=0 fx=2 contact_queue=0 contact_fallbacks=41
+[PLAYTEST][CHECKPOINT] reason=focus_lost tick=7122 status=ok
+[PERF] scope=player_warrior:4:CONQUEST:g1:a9 window=1860x1046 viewport=(1920.0, 1080.0) end_wave=28 end_tick=7722 frames=144 seconds=8.85 mean_fps=16.26 p95_ms=113.16 p99_ms=122.57 max_ms=129.18 hitches_over_33ms=96 draw_calls=2330 nodes=712 enemies=3 dying=0 fx=0 contact_queue=0 contact_fallbacks=56
+[PLAYTEST][CHECKPOINT] reason=quit_requested tick=7740 status=ok

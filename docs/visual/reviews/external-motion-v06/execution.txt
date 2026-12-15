@@ -1,0 +1,16 @@
+Candidate 03b7ce0002a5c2bca3c567f6f1208e82ecef396e; Godot 4.7.2.stable.official.ed1daf0bf, Node 24.24.0, Linux x86-64 Compatibility/OpenGL Mesa llvmpipe.
+Clean detached source, ignored local data and isolated XDG directories. Tested exact branch; no implementation or main changes.
+
+Executed commands / exits
+godot --headless --path . --editor --import --quit    0
+godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v06/smoke_test.gd    0; 16 samples, prepared source correctly NOT_RUN
+node tools/art/external_motion/prepare.mjs --list <exact demo Animation.json>    0, 4 clips, no Run
+node tools/art/external_motion/prepare.mjs --prepare <demo Animation.json> --clip stickman/action_pack_1/stick_man_walk --loop --atlas-dir <local source>    0
+node tools/art/external_motion/prepare.mjs --prepare <demo Animation.json> --clip stickman/action_pack_1/stick_man_punch --once --atlas-dir <local source>    0
+node tools/art/external_motion/prepare.mjs --sample walk|punch|kick    0 for each separate command; pinned download and blob verification
+godot --headless --path . -s res://game/presentation/characters/production_lab/motion_v06/smoke_test.gd -- --require-source    0 for each of five preparations (demo Walk 258 / Punch 498; upstream Walk 178 / Punch 498 / Kick 498; no failures)
+godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 -s <independent graphical capture harness>    0 in all five cases. Actual external_lab.tscn instanced, native and retarget active, frame_post_draw viewport captures. Fixed capture phase, no GPU throughput claim. Native autoplay setter warning; no script/parse error in the final observed captures.
+Demo Walk proof: 1250 frames, 800x450, 25 fps, 50s (10 x 1-second cycles at 1x, then 10 x 4-second cycles mirrored at .25x), SHA-256 1c0711a4aa45545b4e1966825154c5032dd7cec8ac6b80fcb293d590623df045.
+Demo Punch proof: 316 frames, 800x450, 30 fps, 10.533s (normal and mirrored quarter-speed), SHA-256 652e91461f1f4e97bc843c634871e008ed3e41badd7573e4b69de2f63e0686ac. Both MP4s fully decoded without errors. Render evidence privately delivered; do not distribute source data.
+External control probe: 60 Hz step, seek pause, all five speed multipliers, native two scales, mirror, one-shot terminal hold and Space replay PASS. Independent 1000-sample sword check: tip max y=-7.86224, 0/1000 below reference, zero grip residual, max mirror residual 0.000122.
+python tools/bootstrap/setup.py; python tools/bootstrap/check.py --godot <pinned binary> --output <isolated receipt>    0; 17 suites, 47 scripts, 428/428, F00 2/2, six negative detectors. Exact SHA, dirty=false. Result SHA-256 68d4073753e982acff12f4940f4776e1a023cade41b521c6330490f270d338c1. Automation PASS; canonical feature remains BLOCKED on target Windows/criterion evidence.

@@ -1,0 +1,110 @@
+VOID REBIRTH / Character Lab V0.2 independent verification
+candidate=1876fe8b2820fc83ef986b95ebabfdeb7cd8e4cf
+previous_review=4433509412117cde281d877178bc3fbd55d486c8
+godot=4.7.2.stable.official.ed1daf0bf
+Linux x86-64, graphical GL Compatibility via Mesa llvmpipe, separate clean worktrees and XDG directories.
+Asset/manifest validate exit=0, Pillow: 14 parts, 15 bones, 8 slots, 6 clips, 30 authored frames.
+Fresh editor import exit=0; no error lines.
+Provided smoke exit=0; CORE LAB sampled 780 poses; failures=0.
+Normal main scene --quit-after 120 exit=0; no error lines.
+Graphical audit exit=0; native normal capture exit=0; quarter-speed capture exit=0.
+Virtual display V-Sync warning only. Movie capture is not a benchmark.
+Locked GUT 9.7.1 setup exit=0; canonical check exit=0.
+17 manifest suites, 47 scripts, 428 passed, 0 failed, 6137 asserts; F00 2 passed, 7 asserts separately.
+Bootstrap and MVP launch smoke PASS. Deliberate failure/zero/timeout/missing or wrong engine/suite mismatch all rejected.
+Canonical result.json SHA-256 7b57d897f924fb6238bc20242c2b008d7506f3c0c6cbc3713faeb3462079740c
+Independent focused-Space differential: exact V0.1 Idle→Run (playing); exact V0.2 Idle→Idle (paused); both probe processes exit 0.
+Supplemental D08 normal seed-1: Godot GUT tests/scenarios/F15/test_canonical_bot.gd, exit 0, 2/2 and 22 asserts; Warrior and Mage clear wave 30.
+Canonical feature_verdict remains BLOCKED for target-device proof, not a technical failure.
+
+Graphical transcript (selected):
+CHECK PASS exact committed WebP resource
+CHECK PASS close-up 1.75, compact 0.30
+CHECK PASS tracks Idle
+CHECK PASS tracks Run
+CHECK PASS tracks Attack
+CHECK PASS tracks Dash
+CHECK PASS tracks Hit
+CHECK PASS tracks Death
+CHECK PASS 15 bones / 8 slots / 14 parts / 6 clips / 30 frames
+CHECK PASS focused Space pauses (press+echo+release) without activating Run
+CHECK PASS focused Space resumes
+CHECK PASS unfocused Space pauses
+CHECK PASS numeric key and both rigs Idle
+CHECK PASS numeric key and both rigs Run
+CHECK PASS numeric key and both rigs Attack
+CHECK PASS numeric key and both rigs Dash
+CHECK PASS numeric key and both rigs Hit
+CHECK PASS numeric key and both rigs Death
+CHECK PASS requested zoom 0.6
+CHECK PASS requested zoom 2.1
+CHECK PASS requested zoom 1.9
+SPEED 0.25 elapsed_at_5_frames=0.04166666666667
+CHECK PASS speed 0.25
+SPEED 0.5 elapsed_at_5_frames=0.08333333333333
+CHECK PASS speed 0.5
+CHECK PASS full slow pass Idle
+CHECK PASS full slow pass Run
+CHECK PASS full slow pass Attack
+CHECK PASS full slow pass Dash
+CHECK PASS full slow pass Hit
+CHECK PASS full slow pass Death
+SPEED 1.0 elapsed_at_5_frames=0.16666666666667
+CHECK PASS speed 1.0
+SPEED 2.0 elapsed_at_5_frames=0.33333333333333
+CHECK PASS speed 2.0
+DENSE_SAMPLES 768 worst_floor=0.00006103515625 height=326.382385253906 extent=228.968566894531 clear_ui_margin=39.9998931884766
+CHECK PASS runtime bounds: floor & reserved UI
+CHECK PASS Death ends both finite clips
+CHECK PASS Death holds terminal bounds
+CHECK PASS Replay resets Death
+CHECK PASS main-hand attachment reflects X / keeps Y
+CHECK PASS joint/slot overlay
+CHECK PASS PNG mirror-joints
+CHECK PASS PNG idle-000
+CHECK PASS PNG run-000
+CHECK PASS PNG run-016
+CHECK PASS PNG run-032
+CHECK PASS PNG attack-022
+CHECK PASS PNG attack-034
+CHECK PASS PNG attack-048
+CHECK PASS PNG dash-028
+CHECK PASS PNG hit-010
+CHECK PASS PNG death-055
+CHECK PASS PNG death-082
+CHECK PASS PNG death-120
+TOTAL FAILURES 0
+
+Independent geometry:counts(parts,bones,slots,clips,times): (14, 15, 8, 6, 30)
+60Hz (390 samples): H=326.38241164, +/-X=228.96858185, run foot-gap=0.000000000, projection Y span=16.787965
+1000Hz (6396 samples): H=326.38228963, +/-X=228.96858185, run foot-gap=0.000000000, projection Y span=17.468591
+Strike delta X / lead over offhand 138.8368100566966 126.67245271224913
+Run 0 foot_r contact x 35.38085106342602 68.71418439675936 R-L bone X delta 141.42487435860198
+Run 0.16 foot_r contact x 0.11889551374129681 33.45222884707463 R-L bone X delta 75.5599584833472
+Run 0.32 foot_l contact x 6.373928628224743 74.37392862822475 R-L bone X delta -81.41076972934994
+Run 0.48 foot_l contact x -28.89068782691655 39.10931217308345 R-L bone X delta -15.541350428203874
+
+Continuous recording timeline (frames per segment):
+movie.log:MOVIE Idle mirror=false speed=1.0 frames=60
+movie.log:MOVIE Run mirror=false speed=1.0 frames=35
+movie.log:MOVIE Attack mirror=false speed=1.0 frames=50
+movie.log:MOVIE Dash mirror=false speed=1.0 frames=44
+movie.log:MOVIE Hit mirror=false speed=1.0 frames=42
+movie.log:MOVIE Death mirror=false speed=1.0 frames=53
+movie.log:MOVIE Idle mirror=true speed=1.0 frames=60
+movie.log:MOVIE Run mirror=true speed=1.0 frames=35
+movie.log:MOVIE Attack mirror=true speed=1.0 frames=50
+movie.log:MOVIE Dash mirror=true speed=1.0 frames=44
+movie.log:MOVIE Hit mirror=true speed=1.0 frames=42
+movie.log:MOVIE Death mirror=true speed=1.0 frames=53
+movie.log:569 frames at 30 FPS (movie length: 00:00:18:29)
+slow.log:MOVIE Run mirror=false speed=0.25 frames=92
+slow.log:MOVIE Attack mirror=false speed=0.25 frames=153
+slow.log:246 frames at 30 FPS (movie length: 00:00:08:06)
+
+Evidence file SHA-256:
+4ffafcc4c875f6be88401f384c4e8c4360966b4972545d8304f6647b6ce436b1  V01-vs-V02.jpg
+2e683c0b7245bb805a649182551a9053a3b0d9ade52de0eea464836abc37148c  V02-joint-closeups.jpg
+3a97a25e1a4d66789d0df858fb33a2d7da78a650a2047ef8e15edf8bc47d431b  V02-keyframes.jpg
+bae820b0b74b7c34e4d0848ea9d8f7305afeae93f6ad521fae85e3381d6f8012  V02-full.mp4
+7e670a9c5a3a1157a183fe15f12c597874f4479ebab9db949f23af0ed19356db  V02-slow.mp4

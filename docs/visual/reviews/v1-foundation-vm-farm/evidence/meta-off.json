@@ -1,0 +1,19 @@
+{
+  "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "cache_active": true,
+  "class": "warrior",
+  "end_tick": 6140,
+  "fallback_begin": 1,
+  "fallback_end": 43,
+  "first_tick": 600,
+  "fps_cap": 60,
+  "logical_viewport": "(1920.0, 1080.0)",
+  "reason": "duration",
+  "renderer": "gl_compatibility",
+  "requested_seconds": 45.0,
+  "screen": "(1920, 1080)",
+  "variant": "off",
+  "vsync": 0,
+  "warmup_seconds": 5.0,
+  "window": "(1920, 1080)"
+}

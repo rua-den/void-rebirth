@@ -292,3 +292,26 @@ func test_layer_never_alters_actor_positions_or_counts() -> void:
 	for entry: CombatantSnapshot in snap.actors:
 		assert_eq(layer.view_for(entry.actor.actor).position, entry.actor.position)
 		assert_eq(entry.actor.position, Vector2((entry.actor.actor.actor_id - 1) * 17.5, -(entry.actor.actor.actor_id - 1) * 9.25))
+
+
+func test_reduced_cosmetic_corpse_cap_keeps_bodies_waiting_for_contact() -> void:
+	var layer: EnemyLayer = _layer()
+	layer.set_reduced_cosmetics(true)
+	var actors: Array[CombatantSnapshot] = []
+	for i: int in 12:
+		actors.append(Support.actor(i+1, &"swarmer", Vector2(i*20, 0)))
+	layer.render(Support.snapshot(actors, 1))
+	assert_eq(layer.live_count(), 12, "the profile never caps live enemies")
+	var held: EnemyView = layer.view_for(ActorRef.create(GEN, 1))
+	layer.render(Support.snapshot(_acts([]), 2))
+	assert_true(layer.defer_death_contact(Support.died_row(1)))
+	var rows: Array[Dictionary] = []
+	for i: int in range(2, 13):
+		rows.append(Support.died_row(i))
+	layer.apply_events(rows)
+	assert_eq(layer.dying_count(), EnemyLayer.MAX_RELEASED_DYING_REDUCED + 1)
+	assert_true(held.death_waiting_for_contact())
+	assert_false(held.is_queued_for_deletion(), "a waiting victim cannot disappear before contact")
+	layer.release_death_contact(GEN, 1)
+	assert_eq(layer.dying_count(), EnemyLayer.MAX_RELEASED_DYING_REDUCED)
+	assert_false(held.is_queued_for_deletion(), "the newest visible collapse gets priority")

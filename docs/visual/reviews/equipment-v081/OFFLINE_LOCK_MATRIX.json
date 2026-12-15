@@ -1,0 +1,1017 @@
+{
+  "status": "PASS offline only",
+  "method": "Original JS equivalent pose equations and sampled actual authored prop polygons, bow line envelope, new bare tip and boot proxy; all 101 combinations at 1ms. Not Godot. Other armor parts unchanged; full visual appearance, mirror rendering and game runtime unverified.",
+  "count": 82172,
+  "rows": [
+    {
+      "id": "idle",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 139.08630414242808,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -151.5718187429456,
+      "maxReach": 139.08630414242808,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -112.734235230098,
+      "maxReach": 139.08630414242808,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -121.72707326283262,
+      "maxReach": 139.08630414242808,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -105.6618208515493,
+      "maxReach": 139.08630414242808,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -100.04259065874413,
+      "maxReach": 139.08630414242808,
+      "first": null
+    },
+    {
+      "id": "combat_idle",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -121.67439661535542,
+      "maxReach": 132.2573249389235,
+      "first": null
+    },
+    {
+      "id": "mage_idle",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -101.87509960012966,
+      "maxReach": 136.56500283747664,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "none",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 135.46253944205438,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "sword",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -141.8208663585388,
+      "maxReach": 135.46253944205438,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "staff",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -102.81384449902399,
+      "maxReach": 135.46253944205438,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "sword_shield",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -112.30257851486027,
+      "maxReach": 135.46253944205438,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "bow",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -96.23732610357695,
+      "maxReach": 135.46253944205438,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "gauntlets",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -113.82254274989056,
+      "maxReach": 135.46253944205438,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "none",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 140.76739517150932,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "sword",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -132.44770868601375,
+      "maxReach": 140.76739517150932,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "staff",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -93.62583569593042,
+      "maxReach": 140.76739517150932,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "sword_shield",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -102.89579382040864,
+      "maxReach": 140.76739517150932,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "bow",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -86.83054140912532,
+      "maxReach": 140.76739517150932,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "gauntlets",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -106.7620874901983,
+      "maxReach": 140.76739517150932,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "none",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 142.4983252489488,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "sword",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -121.6413995933762,
+      "maxReach": 142.4983252489488,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "staff",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -82.7044637077353,
+      "maxReach": 142.4983252489488,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "sword_shield",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -92.11697908019295,
+      "maxReach": 142.4983252489488,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "bow",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -76.05172666890962,
+      "maxReach": 142.4983252489488,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "gauntlets",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -96.7026480163364,
+      "maxReach": 142.4983252489488,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "none",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "sword",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -125.45595755006272,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "staff",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -86.96533686278028,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "sword_shield",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -95.70627196423857,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "bow",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -79.64101955295524,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "gauntlets",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -97.56845537457801,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "none",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "sword",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -131.55401790192323,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "staff",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -93.97105978235149,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "sword_shield",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -98.89904368884652,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "bow",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -82.8337912775632,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "gauntlets",
+      "maxBody": 8.881784197001252e-16,
+      "maxBare": 8.881784197001252e-16,
+      "maxBoot": -3,
+      "maxProp": -89.49438668034122,
+      "maxReach": 137.57364152025178,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 96.66436778875656,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -96.95734610544403,
+      "maxReach": 96.66436778875656,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -57.77772597242587,
+      "maxReach": 96.66436778875656,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -67.32006418622093,
+      "maxReach": 96.66436778875656,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -51.254811774937636,
+      "maxReach": 96.66436778875656,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -64.48068862898378,
+      "maxReach": 96.66436778875656,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -99.30004273682884,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -61.76782681271733,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -67.32006418622093,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -51.254811774937636,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -63.25914526850255,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "none",
+      "maxBody": -41,
+      "maxBare": -41,
+      "maxBoot": -44,
+      "maxProp": null,
+      "maxReach": 123.76186811776881,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "sword",
+      "maxBody": -41,
+      "maxBare": -41,
+      "maxBoot": -44,
+      "maxProp": -175.3983326393697,
+      "maxReach": 123.76186811776881,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "staff",
+      "maxBody": -41,
+      "maxBare": -41,
+      "maxBoot": -44,
+      "maxProp": -136.13242662663592,
+      "maxReach": 123.76186811776881,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "sword_shield",
+      "maxBody": -41,
+      "maxBare": -41,
+      "maxBoot": -44,
+      "maxProp": -145.89904368884652,
+      "maxReach": 123.76186811776881,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "bow",
+      "maxBody": -41,
+      "maxBare": -41,
+      "maxBoot": -44,
+      "maxProp": -129.8337912775632,
+      "maxReach": 123.76186811776881,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "gauntlets",
+      "maxBody": -41,
+      "maxBare": -41,
+      "maxBoot": -44,
+      "maxProp": -161.39171801031966,
+      "maxReach": 123.76186811776881,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -106.04802568303974,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -68.43242134207307,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -73.1715234965274,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -57.1062710852441,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -78.7395815506268,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -95.01696997575198,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -57.429540355438334,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -62.34344918468669,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -46.278196773403394,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -59.950625018190394,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -111.43480562101965,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -73.82673750662545,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -78.61279138288158,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -62.547538971598286,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -95.37734456894594,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "slash_1",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -71.65730238089574,
+      "maxReach": 144.9310180741169,
+      "first": null
+    },
+    {
+      "id": "slash_2",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -27.57505114501521,
+      "maxReach": 133.82451195502264,
+      "first": null
+    },
+    {
+      "id": "slash_3",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -1.4302107388168537,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "heavy_slash",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -46.87670295790782,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "thrust",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -116.99032238122594,
+      "maxReach": 130.16137166067688,
+      "first": null
+    },
+    {
+      "id": "combo_3",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -1.4302287420096178,
+      "maxReach": 144.9310180741169,
+      "first": null
+    },
+    {
+      "id": "guard",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -172.09121393103143,
+      "maxReach": 128.3160161476345,
+      "first": null
+    },
+    {
+      "id": "block",
+      "gear": "sword",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -167.4199643861732,
+      "maxReach": 126.46343345014796,
+      "first": null
+    },
+    {
+      "id": "cast",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -83.76898443911375,
+      "maxReach": 139.7175722663402,
+      "first": null
+    },
+    {
+      "id": "channel",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -122.09530899547383,
+      "maxReach": 126.84636376341263,
+      "first": null
+    },
+    {
+      "id": "cast_release",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -83.73765148169358,
+      "maxReach": 139.17614738165443,
+      "first": null
+    },
+    {
+      "id": "hit",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "stagger",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "knockdown",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "get_up",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "death",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 129.6919426949878,
+      "first": null
+    },
+    {
+      "id": "dead_hold",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 112.57886124845999,
+      "first": null
+    },
+    {
+      "id": "victory",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 137.1167385843173,
+      "first": null
+    },
+    {
+      "id": "spawn",
+      "gear": "none",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": null,
+      "maxReach": 137.11673858431726,
+      "first": null
+    },
+    {
+      "id": "shield_ready",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -114.30214725268837,
+      "maxReach": 130.91982279242515,
+      "first": null
+    },
+    {
+      "id": "shield_bash",
+      "gear": "sword_shield",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -99.57460509089493,
+      "maxReach": 133.75350462698165,
+      "first": null
+    },
+    {
+      "id": "bow_ready",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -96.91474962565422,
+      "maxReach": 135.82341477079717,
+      "first": null
+    },
+    {
+      "id": "bow_shot",
+      "gear": "bow",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -96.91474962565422,
+      "maxReach": 134.85177047410244,
+      "first": null
+    },
+    {
+      "id": "fists_ready",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -172.53976619379978,
+      "maxReach": 130.91982279242515,
+      "first": null
+    },
+    {
+      "id": "fist_punch",
+      "gear": "gauntlets",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -156.88999564463793,
+      "maxReach": 134.65882815471105,
+      "first": null
+    },
+    {
+      "id": "warrior_drill",
+      "gear": "sword",
+      "maxBody": 1.7763568394002505e-15,
+      "maxBare": 1.7763568394002505e-15,
+      "maxBoot": -3,
+      "maxProp": -1.4302287420095894,
+      "maxReach": 144.9310180741169,
+      "first": null
+    },
+    {
+      "id": "mage_drill",
+      "gear": "staff",
+      "maxBody": 0,
+      "maxBare": 0,
+      "maxBoot": -3,
+      "maxProp": -83.73765148169358,
+      "maxReach": 139.17614738165443,
+      "first": null
+    }
+  ]
+}

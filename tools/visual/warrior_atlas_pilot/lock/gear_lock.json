@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "status": "approval candidate; lab only",
+  "atlas_size": [
+    1024,
+    384
+  ],
+  "reference_sha256": "10a4635dc343f2a151b5dc557d308af86c6617d4dbd9daaeff2e1f55772da664",
+  "locked_body": {
+    "near": "#17171C",
+    "far": "#29292F",
+    "rim": "#6B6078",
+    "rim_mask_radius_texels": 3
+  },
+  "items": {
+    "glove_r": {
+      "rect": [
+        8,
+        8,
+        165,
+        213
+      ],
+      "grip": [
+        66,
+        58
+      ],
+      "rotation": -90,
+      "scale": [
+        0.16,
+        0.17
+      ]
+    },
+    "glove_l": {
+      "rect": [
+        264,
+        8,
+        165,
+        213
+      ],
+      "grip": [
+        92,
+        58
+      ],
+      "rotation": -90,
+      "scale": [
+        0.16,
+        0.17
+      ]
+    },
+    "sword": {
+      "rect": [
+        520,
+        8,
+        125,
+        305
+      ],
+      "grip": [
+        65,
+        237
+      ],
+      "rotation": 90,
+      "scale": [
+        0.32,
+        0.523
+      ]
+    },
+    "bow": {
+      "rect": [
+        776,
+        8,
+        111,
+        300
+      ],
+      "grip": [
+        30,
+        154
+      ],
+      "rotation": 0,
+      "scale": [
+        -0.4,
+        0.47
+      ],
+      "string_tip_offsets": [
+        [
+          -25.2,
+          -54.5
+        ],
+        [
+          -25.2,
+          47.0
+        ]
+      ]
+    }
+  },
+  "criteria": {
+    "min_alpha_iou": 0.78,
+    "max_bbox_delta_px": 5,
+    "alpha_silhouette_threshold": 64
+  },
+  "bow_string_tip_offsets": [
+    [
+      -25.2,
+      -54.5
+    ],
+    [
+      -25.2,
+      47.0
+    ]
+  ],
+  "bow_blank_string_corridor": [
+    85,
+    48,
+    111,
+    254
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "note": "Executed pure converter functions in JS against exact upstream JSON fetched via GitHub connector. No source frames included. Node CLI and Godot NOT_RUN.",
+  "upstream": "f51542e76e5f5442ac66c7ec7a3863eecb1fb24d",
+  "checks": [
+    {
+      "file": "walk.json",
+      "clip": "stick_man walk fast",
+      "fps": 60,
+      "duration": 0.6666666666666666,
+      "diagnostics": {
+        "source_frames": 40,
+        "source_layers": 13,
+        "max_axis_mismatch_rad": 0.005832256033912575,
+        "max_segment_error": 2.1316282072803006e-14,
+        "max_adjacent_angle_rad": 0.07383938316528793,
+        "loop_seam_angle_rad": 0,
+        "loop_seam_root_px": 0,
+        "min_ground_clearance_px": -2.7533531010703882e-14,
+        "max_ground_clearance_px": 6.8493821153277
+      }
+    },
+    {
+      "file": "punch.json",
+      "clip": "stick_man punch",
+      "fps": 60,
+      "duration": 2,
+      "diagnostics": {
+        "source_frames": 120,
+        "source_layers": 13,
+        "max_axis_mismatch_rad": 0.25344942617045163,
+        "max_segment_error": 2.1316282072803006e-14,
+        "max_adjacent_angle_rad": 0.4157359788129038,
+        "loop_seam_angle_rad": 0,
+        "loop_seam_root_px": 0,
+        "min_ground_clearance_px": 0,
+        "max_ground_clearance_px": 0.5832966144926957
+      }
+    },
+    {
+      "file": "kick.json",
+      "clip": "stick_man push w kick",
+      "fps": 60,
+      "duration": 2,
+      "diagnostics": {
+        "source_frames": 120,
+        "source_layers": 13,
+        "max_axis_mismatch_rad": 0.050442411394088234,
+        "max_segment_error": 2.1316282072803006e-14,
+        "max_adjacent_angle_rad": 0.09213804879998466,
+        "loop_seam_angle_rad": 0,
+        "loop_seam_root_px": 0,
+        "min_ground_clearance_px": -2.842170943040401e-14,
+        "max_ground_clearance_px": 1.5042384892722396
+      }
+    }
+  ],
+  "negative_cases": {
+    "empty_symbol_rejected": true,
+    "duplicate_mapping_rejected": true
+  }
+}

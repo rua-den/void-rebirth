@@ -135,6 +135,42 @@ func test_front_layer_sits_above_actors_and_stays_outside_playfield() -> void:
 	e.free()
 
 
+func test_static_cache_rects_cover_art_at_native_scale_and_bound_allocation() -> void:
+	var e := _env()
+	var signature: String = e.layout_signature()
+	var rects: Array[Rect2] = ArenaEnvironment.static_cache_rects(e.layout())
+	assert_eq(rects.size(), 2)
+	if rects.size() == 2:
+		assert_true(rects[0].encloses(e.layout().ground))
+		assert_eq(rects[0].position, rects[0].position.floor())
+		assert_eq(rects[0].size, rects[0].size.ceil())
+		for prop: EnvironmentLayout.Prop in e.layout().props:
+			assert_true(rects[0].encloses(prop.rect))
+		for prop: EnvironmentLayout.Prop in e.layout().front_props:
+			assert_true(rects[1].encloses(prop.rect))
+		assert_lte(rects[0].get_area() + rects[1].get_area(), float(ArenaEnvironment.CACHE_MAX_PIXELS))
+	assert_eq(e.layout_signature(), signature, "caching never mutates authored layout")
+	var huge := EnvironmentLayout.new()
+	huge.ground = Rect2(-5000, -5000, 10000, 10000)
+	assert_eq(ArenaEnvironment.static_cache_rects(huge).size(), 0, "oversize direct-render fallback")
+	assert_eq(ArenaEnvironment.static_cache_rects(EnvironmentLayout.new()).size(), 0)
+	e.free()
+
+
+func test_static_cache_unmounted_and_headless_leave_direct_renderer() -> void:
+	var e := _env()
+	e.set_static_cache_enabled(true)
+	assert_false(e.static_cache_active())
+	if DisplayServer.get_name() == "headless":
+		add_child_autofree(e)
+		assert_false(e.static_cache_active())
+		assert_eq(e.static_cache_revision(), 0)
+		for layer: Node in e.back_layer_nodes():
+			assert_true((layer as Node2D).visible)
+	else:
+		e.free()
+
+
 func test_flicker_function_stays_within_amount() -> void:
 	for i: int in range(200):
 		var k := ArenaEnvironment.flicker(float(i) * 0.13, 0.3, 0.14)

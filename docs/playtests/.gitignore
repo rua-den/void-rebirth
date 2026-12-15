@@ -1,0 +1,3 @@
+# Only the intentionally shared latest playtest log belongs in Git.
+*.log
+!latest.log

@@ -56,14 +56,14 @@ func actor() -> ActorRef:
 	return _actor.duplicate_ref()
 
 
-func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	var batch := IntentBatch.new()
-	if host == null or snapshot == null or not snapshot.running or snapshot.generation != _actor.generation:
+	if query == null or snapshot == null or not snapshot.running or snapshot.generation != _actor.generation:
 		return batch
 	var me: CombatantSnapshot = snapshot.find(_actor)
 	if me == null or me.actor.hp <= 0:
 		return batch  # D02: a dead player issues no intents
-	var target_ref: ActorRef = host.acquire_target(_actor, TargetPolicy.leash(_center, _params.leash_limit()))
+	var target_ref: ActorRef = query.acquire_target(_actor, TargetPolicy.leash(_center, _params.leash_limit()))
 	var target: CombatantSnapshot = null if target_ref.is_none() else snapshot.find(target_ref)
 	if target == null:
 		# No eligible target (or a ref the snapshot cannot resolve): fall back to return-home.

@@ -1,6 +1,7 @@
 extends GutTest
 ## V07: live rig preview in the class picker and hero card. Presentation only.
 
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const Fx = preload("res://tests/unit/V06/ui_fixtures.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
@@ -37,11 +38,13 @@ func test_live_preview_instances_the_real_rig_idling_with_gear() -> void:
 	await wait_process_frames(2)
 	assert_true(preview.live)
 	assert_not_null(preview.rig)
+	assert_true(preview.rig is LiveRig,"menu and arena use the same locked renderer")
 	assert_eq(preview.rig.class_id, &"warrior")
 	assert_eq(preview.rig.current_pose, PlayerRig.Pose.IDLE)
 	assert_eq(preview.rig.gear_entry(&"weapon").template_id, &"iron_falchion", "gear applied from the read model")
 	assert_true(preview.viewport.transparent_bg)
 	assert_eq(preview.viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+	assert_true(preview.rig.is_processing(), "animated menu rig must still process")
 	assert_eq(preview.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_gt(preview.rig.display_scale, 0.5, "rig is scaled to fill the frame")
 
@@ -65,6 +68,8 @@ func test_looping_preview_plays_actions_periodically() -> void:
 	var preview: ClassPreview = ClassPreview.create(&"mage", {}, 140.0, true)
 	add_child_autofree(preview)
 	await wait_seconds(ClassPreview.FIRST_ACTION_DELAY + 0.3)
+	assert_true(preview.is_processing(), "looping menu preview still drives actions")
+	assert_true(preview.rig.is_processing(), "looping menu rig still animates")
 	assert_eq(preview.rig.current_pose, PlayerRig.Pose.CAST)
 
 
@@ -160,3 +165,23 @@ func test_fixed_viewport_is_never_shared_with_the_main_world() -> void:
 	var preview: ClassPreview = ClassPreview.create(&"warrior", {}, 140.0)
 	add_child_autofree(preview)
 	assert_ne(preview.viewport.world_2d, get_viewport().world_2d)
+
+
+func test_hud_still_uses_locked_neutral_pose_without_continuous_rendering() -> void:
+	for class_id: StringName in [&"warrior", &"mage"]:
+		var preview: ClassPreview = ClassPreview.create(class_id, {}, 84.0, false, true)
+		add_child_autofree(preview)
+		await wait_process_frames(2)
+		assert_true(preview.still)
+		assert_true(preview.rig is LiveRig)
+		assert_false(preview.is_processing(), "mounted HUD wrapper must not run a no-op process callback")
+		assert_false(preview.rig.is_processing(), "mounted HUD rig must not run a paused no-op callback")
+		assert_eq(preview.rig.current_pose, PlayerRig.Pose.IDLE)
+		assert_true(preview.viewport.render_target_update_mode in [SubViewport.UPDATE_ONCE, SubViewport.UPDATE_DISABLED])
+		var rig := preview.rig as LiveRig
+		var held := rig.rendered_pose()
+		preview.play_action()
+		rig._process(0.5)
+		assert_eq(rig.current_pose, PlayerRig.Pose.IDLE)
+		assert_eq(rig.rendered_pose(), held, "portrait remains the same neutral still")
+		assert_eq(rig.body_renderer().get_loadout(), "staff" if class_id == &"mage" else "sword")

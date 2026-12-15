@@ -1,0 +1,47 @@
+VOID REBIRTH | Independent acceptance evidence
+Tested head 4433509412117cde281d877178bc3fbd55d486c8
+Environment: Linux Godot 4.7.2 stable ed1daf0bf, Compatibility Mesa llvmpipe
+Clean editor import exit=0; error count 0
+Provided smoke exit=0; error count 0
+Normal F5 entry headless 120 frames exit=0; error count 0
+Graphical Character Lab + Movie Maker exit=0; error count 0
+Supplemental focused-space / exact pose graphical probe exit=0
+Atlas WebP structural validator exit=0
+Driver warning: V-Sync mode not supported by this virtual display
+Capture: Godot frame sequence at 1920x1080 30 fps; no performance claim
+AUDIT PASS atlas=res://assets/characters/production_core/core_atlas.webp bones=15; part pivot/parents=14; slot parents=8
+AUDIT PASS keyboard 2; continuous playback beginning
+FRAME idle n=0 actual animation t=0.03333333333333
+AUDIT PASS idle start=0.0 end=0.66666666666667 playing=true
+FRAME run n=10 actual animation t=0.36666666666667
+AUDIT PASS run start=0.0 end=0.24666666666667 playing=true
+FRAME attack n=7 actual animation t=0.26666666666667
+FRAME attack n=10 actual animation t=0.36666666666667
+FRAME attack n=14 actual animation t=0.5
+AUDIT PASS attack start=0.0 end=1.01666666666667 playing=true
+FRAME dash n=10 actual animation t=0.36666666666667
+AUDIT PASS dash start=0.0 end=0.26666666666667 playing=true
+FRAME hit n=7 actual animation t=0.26666666666667
+AUDIT PASS hit start=0.0 end=0.36666666666667 playing=true
+FRAME death n=20 actual animation t=0.7
+FRAME death n=45 actual animation t=1.25
+AUDIT PASS death start=0.0 end=1.25 playing=false
+AUDIT PASS speed 0.25 actual delta=0.04166666666667
+AUDIT PASS speed 2.0 actual delta=0.33333333333333
+AUDIT PASS pause/resume, replay, zoom endpoints, mirror of slot, overlay
+419 frames at 30 FPS (movie length: 00:00:13:29)
+FOCUS SPACE assigned=run playing=true focus=@Button@13
+NO FOCUS SPACE assigned=run playing=false
+EXACT POSE [&"attack", 0.22] feet marker in rig space=(-7.0, 7.000031)
+EXACT POSE [&"attack", 0.34] feet marker in rig space=(20.0, 1.0)
+EXACT POSE [&"attack", 0.48] feet marker in rig space=(13.0, 2.999969)
+EXACT POSE [&"death", 0.55] feet marker in rig space=(89.66324, 4.13681)
+EXACT POSE [&"death", 0.82] feet marker in rig space=(97.00003, -31.00003)
+EXACT POSE [&"run", 0.0] feet marker in rig space=(0.0, -4.0)
+EXACT POSE [&"run", 0.32] feet marker in rig space=(0.0, -4.0)
+EXACT POSE [&"dash", 0.28] feet marker in rig space=(32.0, -9.0)
+
+Delivered evidence SHA-256:
+49444b73166506ceeb287eab97c5d344d169b629c4548d1057cc46caad21dc30  VOID-Core-Lab-4433509.mp4
+5e9ddeabf2f4bf12d5c9e01ba9efe0aab4126cf6e0ed081497eb4944a91c3b20  VOID-Core-Lab-4433509-frames.jpg
+fdc2d6d1578b217f80334f9e340170cfc752c1157495b1353420d2bd44fbdd89  critical-inspection.jpg

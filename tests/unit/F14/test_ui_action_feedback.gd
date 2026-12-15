@@ -100,3 +100,16 @@ func test_run_lifecycle_state_refresh_renders_authoritative_snapshot_immediately
 	ui.free()
 	status.free()
 	arena_view.free()
+
+
+func test_closed_combat_inventory_loot_does_not_rebuild_hud_signature() -> void:
+	var ui: Control = UI_SCRIPT.new() as Control
+	var before: Dictionary = {"app_state": "RUNNING", "class_id": "warrior", "inventory": [], "stats": {"attack": 10}, "equipment": {}}
+	var after: Dictionary = before.duplicate(true)
+	after["inventory"] = [{"id": "earned"}]
+	after["stats"] = {"attack": 11}
+	after["available_characters"] = [{"class_id": "warrior", "level": 2}]
+	assert_eq(ui.call("_make_layout_signature", before), ui.call("_make_layout_signature", after))
+	ui.set("_inventory_open", true)
+	assert_ne(ui.call("_make_layout_signature", before), ui.call("_make_layout_signature", after), "visible inventory still refreshes")
+	ui.free()

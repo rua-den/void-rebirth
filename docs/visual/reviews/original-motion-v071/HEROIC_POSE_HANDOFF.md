@@ -1,0 +1,33 @@
+# V0.7.1 follow-up — commanding poses before more motion polish
+
+**Start here for the next animation pass.** Branch: `feature/production-character-lab`. Animation baseline: `89941f0b762814a8b11e6c2d269fa8f26ac6064b`. Read [independent review](INDEPENDENT_REVIEW.md), then use [native gameplay-size frames](Godot-native-gameplay-scale.jpg) and the [A/B footage](VOID-V071-Godot-AB.mp4) to reproduce the observations. The owner finds the poses timid rather than heroic. This is an art-direction correction, not a contradiction of the earlier technical pass. No animation implementation has been changed in this handoff.
+
+## What to take from real animation references
+
+The timestamps below are local to the linked reference clips, **not** timing targets for Void. View only; do not copy/import assets, motion data, poses frame-for-frame, silhouettes, or effects.
+
+| Reference inspected | Observation | Inference for the side-view stickman |
+|---|---|---|
+| Reallusion's [Iconic Hero Motions, performed mocap showcase](https://www.reallusion.com/ContentStore/iClone/pack/Iconic-Hero-Motions/default.html), [embedded preview](https://www.reallusion.com/ContentStore/iClone/pack/Iconic-Hero-Motions/382144138_Featue1_HEROES.mp4) | Around **7.5–9.0 s**, the silhouette gets low but still feels strong: it has a broad base, uneven leg shapes, and a torso that reads separately from the limbs. | **Low is not the problem.** Keep contrast between a brief compression and a longer, more open action silhouette. Do not make every key upright or drop into the same guarded shape repeatedly. Judge the separation from our camera, not from the 3D clip's camera. |
+| Riot's [Riven ability preview](https://www.leagueoflegends.com/en-us/champions/riven/), [Broken Wings](https://lol.dyn.riotcdn.net/x/videos/champion-abilities/0092/ability_0092_Q1.mp4) | Around **0.9–1.7 s**, there is a clear tall gather shape, a sharp directional action, then a distinct lower shape. The move has root travel and effects; those are not part of our target. | Build three recognizable shapes: gather, long directional line, and a stable settle. The character's body should telegraph the direction even before the blade changes angle. Don't reproduce the leap or trail. |
+| Riot's [Veigar ability preview](https://www.leagueoflegends.com/en-us/champions/veigar/), [Baleful Strike](https://lol.dyn.riotcdn.net/x/videos/champion-abilities/0045/ability_0045_Q1.mp4) | Around **0.20–0.56 s**, the free hand stays out from the body as the staff moves onto a separate line. The two gestures can be distinguished before the projectile dominates. | Mage can look in control with an extended directing gesture and an independent staff line. Keep the off-hand visible; do not take Veigar's proportions, takeoff or effects. |
+
+[Animation Mentor's posing breakdown](https://www.animationmentor.com/blog/tutorial-building-appealing-character-poses-for-animation/) is the blocking reference: check intention, silhouette, torso line and opposing angles before smoothing curves. Apply it with the camera locked at native gameplay size.
+
+## What is actually wrong in V0.7.1
+
+- **Slash I, 0.075–0.125 s:** an upright sword in front and a close off-arm read as *covering up*. Around **0.225–0.290 s** the blade now travels well, but the body falls back into a similar two-knee shape instead of showing a more decisive line. All Slash keys use the same projected foot anchors; the pelvis already moves, so the issue is not “no weight shift,” but that the key silhouettes do not communicate it clearly. Keep the improved grip, smooth sweep, and head clearance.
+- **Cast, 0.200–0.265 s:** the back-lean and gathering hands read as bracing. At **0.317–0.350 s** the wrists project into almost the same point, so release looks like the character shoves the staff rather than directing magic. Primary grip is not broken. Around **0.390–0.490 s**, give staff and off-arm separate recovery shapes.
+- **Run is the control for this pass.** Relevant mocap lesson is to separate limbs without making the head bounce harder. Revisit only if the owner explicitly expands the task. Do not carry either attack's stance into Run.
+
+## Implementation scope for Codex
+
+1. Start with **Slash I only**. In `game/presentation/characters/production_lab/motion_v07/library.json`, block three silhouettes before touching interpolation: **load** around existing 0.125 s, **extension** around 0.225 s, and **settle** around 0.340 s. Create A/B draft keys in the existing lab. Keep the ground contacts stable initially and let one leg visibly carry the shape while the other extends. Make the torso line deliberate and keep a small open triangle on the free-arm side. Don't force straight knees or simply widen all frames. The most useful test: hide sword and see if the body still reads as load → action → recovery.
+2. Once Slash reads, block **Cast** using the existing 0.200 / 0.320 / 0.490 s beats. Use a tall readable body line with a brief gather, then give the free hand its own projected space at release rather than moving it toward the gripping wrist. Try separating it up or out in the camera's plane, whichever keeps the head and staff clear; no forced two-handed hold. Let the free arm and staff relax separately back into the exact ready pose.
+3. Preserve clip lengths (0.52 / 0.72 s), current cue timing, endpoints, character scale, procedural rig, held equipment, gameplay files, hitboxes, and unrelated states. Do not retarget mocap, replace assets, use root travel, add effects, or merge main. No canned “PASS” without evidence.
+
+## What to return to this branch
+
+- In the existing `polish_lab.tscn`, show V0.7.1 versus the new candidate at **the same native 0.32× scale**, camera and timing. Show each complete one-shot at 1× / 0.25× through recovery, in both directions. Include a body-only silhouette board for load / action / recovery and a second board with the props visible; full footage remains prop-on.
+- At game scale, a viewer should tell which action is happening from the body before relying on the prop. Up close and mirrored: no prop/head crossing, no obvious sliding on the grounded pose, no wrist detachment, no new elbow reversal. For Cast, the free hand should be distinguishable across the release window, not only in a single still. Check both directions, not just an enlarged still.
+- Re-run both V0.7 smokes and canonical gameplay regressions; report technical results separately from visuals and owner acceptance. Save footage and short, timestamped feedback on the **same branch**, including biggest remaining defect and the next small fix. Update neither main nor old review evidence. Keep owner approval pending until the owner sees the A/B.

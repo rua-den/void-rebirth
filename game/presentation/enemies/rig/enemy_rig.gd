@@ -63,7 +63,8 @@ func set_look(p_flash: float, p_enrage: float, p_tone: float, p_hue: float) -> v
 	tone = p_tone
 	hue = p_hue
 	for part: EnemyPart in parts():
-		part.queue_redraw()
+		if part.shape != EnemyPart.Shape.NONE:
+			part.queue_redraw()
 
 
 ## Called after a pose was written to the joints: re-lights swinging limbs.

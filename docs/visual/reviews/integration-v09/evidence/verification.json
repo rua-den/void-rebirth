@@ -1,0 +1,373 @@
+{
+  "version": "4.7.2.stable.official.ed1daf0bf",
+  "suites": {
+    "base": {
+      "sha": "029915647a2eb513ce675f76816e5087f088eeca",
+      "manifest": {
+        "file": "suites.json",
+        "suite_count": 29
+      },
+      "exit": 0,
+      "tests": 696,
+      "controls": [
+        {
+          "control": "intentional-failure",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "test_failure",
+          "evidence": "control-intentional-failure/result.json"
+        },
+        {
+          "control": "zero-tests",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "zero_tests",
+          "evidence": "control-zero-tests/result.json"
+        },
+        {
+          "control": "timeout",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "timeout",
+          "evidence": "control-timeout/result.json"
+        },
+        {
+          "control": "missing-engine",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "missing_engine",
+          "evidence": "control-missing-engine/result.json"
+        },
+        {
+          "control": "wrong-engine",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "wrong_version",
+          "evidence": "control-wrong-engine/result.json"
+        },
+        {
+          "control": "suite-mismatch",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "suite_missing_script",
+          "evidence": "control-suite-mismatch/result.json"
+        }
+      ],
+      "acceptance": {
+        "F00-AC01": "PASS",
+        "SUITE-F01": "PASS",
+        "SUITE-F02": "PASS",
+        "SUITE-F03": "PASS",
+        "SUITE-F04": "PASS",
+        "SUITE-F05": "PASS",
+        "SUITE-F06": "PASS",
+        "SUITE-F12": "PASS",
+        "SUITE-F13": "PASS",
+        "SUITE-F14": "PASS",
+        "SUITE-F15": "PASS",
+        "SUITE-DEMO1": "PASS",
+        "SUITE-F10": "PASS",
+        "SUITE-F11": "PASS",
+        "SUITE-F07": "PASS",
+        "SUITE-F07_CANONICAL": "PASS",
+        "SUITE-F08": "PASS",
+        "SUITE-F09": "PASS",
+        "SUITE-V01": "PASS",
+        "SUITE-V02": "PASS",
+        "SUITE-V03": "PASS",
+        "SUITE-V04": "PASS",
+        "SUITE-V05": "PASS",
+        "SUITE-V06": "PASS",
+        "SUITE-V08": "PASS",
+        "SUITE-V09": "PASS",
+        "SUITE-V11": "PASS",
+        "SUITE-V07": "PASS",
+        "SUITE-V10": "PASS",
+        "SUITE-V14": "PASS",
+        "F00-AC03": "PASS",
+        "F14-AC01": "PASS",
+        "F00-AC02": "PASS",
+        "F00-AC04": "NOT_RUN"
+      }
+    },
+    "cand": {
+      "sha": "e23571efee8c96d283bf4a2c2f76344e4cef7627",
+      "manifest": {
+        "file": "suites.json",
+        "suite_count": 29
+      },
+      "exit": 0,
+      "tests": 700,
+      "controls": [
+        {
+          "control": "intentional-failure",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "test_failure",
+          "evidence": "control-intentional-failure/result.json"
+        },
+        {
+          "control": "zero-tests",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "zero_tests",
+          "evidence": "control-zero-tests/result.json"
+        },
+        {
+          "control": "timeout",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "timeout",
+          "evidence": "control-timeout/result.json"
+        },
+        {
+          "control": "missing-engine",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "missing_engine",
+          "evidence": "control-missing-engine/result.json"
+        },
+        {
+          "control": "wrong-engine",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "wrong_version",
+          "evidence": "control-wrong-engine/result.json"
+        },
+        {
+          "control": "suite-mismatch",
+          "detector_verdict": "PASS",
+          "probe_exit": 1,
+          "failure_kind": "suite_missing_script",
+          "evidence": "control-suite-mismatch/result.json"
+        }
+      ],
+      "acceptance": {
+        "F00-AC01": "PASS",
+        "SUITE-F01": "PASS",
+        "SUITE-F02": "PASS",
+        "SUITE-F03": "PASS",
+        "SUITE-F04": "PASS",
+        "SUITE-F05": "PASS",
+        "SUITE-F06": "PASS",
+        "SUITE-F12": "PASS",
+        "SUITE-F13": "PASS",
+        "SUITE-F14": "PASS",
+        "SUITE-F15": "PASS",
+        "SUITE-DEMO1": "PASS",
+        "SUITE-F10": "PASS",
+        "SUITE-F11": "PASS",
+        "SUITE-F07": "PASS",
+        "SUITE-F07_CANONICAL": "PASS",
+        "SUITE-F08": "PASS",
+        "SUITE-F09": "PASS",
+        "SUITE-V01": "PASS",
+        "SUITE-V02": "PASS",
+        "SUITE-V03": "PASS",
+        "SUITE-V04": "PASS",
+        "SUITE-V05": "PASS",
+        "SUITE-V06": "PASS",
+        "SUITE-V08": "PASS",
+        "SUITE-V09": "PASS",
+        "SUITE-V11": "PASS",
+        "SUITE-V07": "PASS",
+        "SUITE-V10": "PASS",
+        "SUITE-V14": "PASS",
+        "F00-AC03": "PASS",
+        "F14-AC01": "PASS",
+        "F00-AC02": "PASS",
+        "F00-AC04": "NOT_RUN"
+      }
+    }
+  },
+  "baseline_overlay": {
+    "test_snapshots_drive_distance_based_running_and_events_drive_actions": "pass",
+    "test_retry_generation_boundary_replaces_the_dead_rig_with_a_fresh_one": "pass",
+    "test_class_switch_rebuilds_with_the_same_rig_script": "pass",
+    "test_pause_through_the_view_freezes_motion_and_resume_continues": "pass",
+    "test_normal_entry_projects_committed_gear_and_holds_terminal_death_until_boundary": "pass",
+    "test_interpolated_snapshot_binds_player_before_event": "fail",
+    "test_batched_snapshots_preserve_gait_distance_across_reversal": "fail",
+    "test_stale_death_row_cannot_move_replacement_player": "fail"
+  },
+  "traces": {
+    "parity/warrior-1": {
+      "baseline_sha256": "ef112a77723076652ada79481713775e2fd29de7318f066d454a4cdad2ead3ca",
+      "candidate_sha256": "ef112a77723076652ada79481713775e2fd29de7318f066d454a4cdad2ead3ca",
+      "rows": {
+        "publication": 18,
+        "tick": 2400,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/warrior-2": {
+      "baseline_sha256": "57097aab432866ae7194837bde93e6dde2c13cd11a0c31968ebd715b9fedd380",
+      "candidate_sha256": "57097aab432866ae7194837bde93e6dde2c13cd11a0c31968ebd715b9fedd380",
+      "rows": {
+        "publication": 18,
+        "tick": 2400,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/warrior-4": {
+      "baseline_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "candidate_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "rows": {
+        "publication": 18,
+        "tick": 2401,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/mage-1": {
+      "baseline_sha256": "cfd0c2b237456230a2391264cfd1bf68253d0ae084691e5e426304d1f154fb0f",
+      "candidate_sha256": "cfd0c2b237456230a2391264cfd1bf68253d0ae084691e5e426304d1f154fb0f",
+      "rows": {
+        "publication": 23,
+        "tick": 2400,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/mage-2": {
+      "baseline_sha256": "b12c7130ec265228c8f9141e0e450c4b7bfc251a378dee85915e9a1c42721c50",
+      "candidate_sha256": "b12c7130ec265228c8f9141e0e450c4b7bfc251a378dee85915e9a1c42721c50",
+      "rows": {
+        "publication": 23,
+        "tick": 2400,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "parity/mage-4": {
+      "baseline_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "candidate_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "rows": {
+        "publication": 23,
+        "tick": 2401,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "presentation-parity/warrior-4": {
+      "baseline_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "candidate_sha256": "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df",
+      "rows": {
+        "publication": 18,
+        "tick": 2401,
+        "hitch": 1,
+        "combat": 47,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    },
+    "presentation-parity/mage-4": {
+      "baseline_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "candidate_sha256": "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51",
+      "rows": {
+        "publication": 23,
+        "tick": 2401,
+        "combat": 36,
+        "hitch": 1,
+        "equip_command": 1,
+        "before_leave": 1,
+        "leave": 1,
+        "reload": 1,
+        "switch": 1
+      }
+    }
+  },
+  "normal_loot": {
+    "base": [
+      "D08 BOT class=warrior seed=1 complete=true next_wave=30 level=24 exp=724 equipment={ \"weapon\": { \"item_instance_id\": \"player_warrior#10\", \"template_id\": \"iron_falchion\" }, \"armor\": { \"item_instance_id\": \"player_warrior#17\", \"template_id\": \"ironbound_mail\" }, \"trinket\": { \"item_instance_id\": \"player_warrior#16\", \"template_id\": \"ember_sigil\" } } steps=52632 attempts=9 per_wave={ 23: 1, 25: 1, 26: 1, 29: 1, 30: 4 }",
+      "D08 BOT class=mage seed=1 complete=true next_wave=30 level=23 exp=286 equipment={ \"weapon\": { \"item_instance_id\": \"player_mage#10\", \"template_id\": \"iron_falchion\" }, \"armor\": { \"item_instance_id\": \"player_mage#14\", \"template_id\": \"ironbound_mail\" }, \"trinket\": { \"item_instance_id\": \"player_mage#11\", \"template_id\": \"ember_sigil\" } } steps=52902 attempts=1 per_wave={  }"
+    ],
+    "cand": [
+      "D08 BOT class=warrior seed=1 complete=true next_wave=30 level=24 exp=724 equipment={ \"weapon\": { \"item_instance_id\": \"player_warrior#10\", \"template_id\": \"iron_falchion\" }, \"armor\": { \"item_instance_id\": \"player_warrior#17\", \"template_id\": \"ironbound_mail\" }, \"trinket\": { \"item_instance_id\": \"player_warrior#16\", \"template_id\": \"ember_sigil\" } } steps=52632 attempts=9 per_wave={ 23: 1, 25: 1, 26: 1, 29: 1, 30: 4 }",
+      "D08 BOT class=mage seed=1 complete=true next_wave=30 level=23 exp=286 equipment={ \"weapon\": { \"item_instance_id\": \"player_mage#10\", \"template_id\": \"iron_falchion\" }, \"armor\": { \"item_instance_id\": \"player_mage#14\", \"template_id\": \"ironbound_mail\" }, \"trinket\": { \"item_instance_id\": \"player_mage#11\", \"template_id\": \"ember_sigil\" } } steps=52902 attempts=1 per_wave={  }"
+    ]
+  },
+  "media": {
+    "v09-warrior-combat.mp4": {
+      "bytes": 4034092,
+      "sha256": "9b964dbd69b53b7ed09b157010f02f93cd46fa768769407350b651d65a7690f5"
+    },
+    "v09-mage-combat.mp4": {
+      "bytes": 3847548,
+      "sha256": "e5c24f5ea800cc9f8996fe1fa94e05ebe5408495af45bf92a4da303ad3a54524"
+    },
+    "v09-warden-forced-wave30.mp4": {
+      "bytes": 3277471,
+      "sha256": "3141b5e0d86b9643941ef267c1adf0226f048c2b362272cb49b417abc575d7f0"
+    },
+    "v09-earned-farm.mp4": {
+      "bytes": 2002718,
+      "sha256": "c53bd9d0f0a39a1ee45f571a9064f7bef9cb0a1a6b3f01d7b94e3970667273bf"
+    },
+    "VOID-V09-Godot-Gameplay.mp4": {
+      "bytes": 566722,
+      "sha256": "21c41904e4b17a3361efdb5e52912c9722fa9e5574a33843084cea0feae4e556"
+    },
+    "warden-hud-main-vs-v09.jpg": {
+      "bytes": 82517,
+      "sha256": "1ed684ba873468348d0d5a88534bf2c15eee626b511fa84c56366ea19d21fafd"
+    }
+  },
+  "weapon_spotchecks": {
+    "weapon": {
+      "samples": 702,
+      "sha256": "93120543eaea1031656d76eae848a6a63ce3d9e0f93e43145aacf9279e520bad"
+    },
+    "gauntlet": {
+      "samples": 228,
+      "sha256": "2f259717afd49e3122a5a9be3bfb6811632eafe81eaabfbcc0623bcc17492d0d"
+    },
+    "bow_draw_R.png": {
+      "v09_sha256": "743a50de79c3358b90d97b4e4d0f4c38044eed1beb8dfccefcbb2a539a1597ee",
+      "v081_sha256": "743a50de79c3358b90d97b4e4d0f4c38044eed1beb8dfccefcbb2a539a1597ee"
+    },
+    "scythe_pommel_R.png": {
+      "v09_sha256": "02076160c819ffb410a5e72da6da9d0bc46aa3397f31ef6b824692ec2ccd1a79",
+      "v081_sha256": "02076160c819ffb410a5e72da6da9d0bc46aa3397f31ef6b824692ec2ccd1a79"
+    },
+    "gauntlet_cold_impact_R.png": {
+      "v09_sha256": "6cbe6710bbbb4621e08f218cb96e58a0cf7587b80c63b3c14758ebd15eeabdd0",
+      "v081_sha256": "6cbe6710bbbb4621e08f218cb96e58a0cf7587b80c63b3c14758ebd15eeabdd0"
+    }
+  }
+}

@@ -1,0 +1,8660 @@
+[
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.6996364593506,
+  "panel": 1,
+  "t": 0.0,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.0184326171875,
+   -107.035827636719
+  ],
+  "t": 0.0
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.00833333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.7942390441895,
+  "panel": 1,
+  "t": 0.00833333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.2269287109375,
+   -106.892944335938
+  ],
+  "t": 0.00833333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0166666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.0587253570557,
+  "panel": 1,
+  "t": 0.0166666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.3956298828125,
+   -106.741821289062
+  ],
+  "t": 0.0166666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.025
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.4692459106445,
+  "panel": 1,
+  "t": 0.025,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.5244140625,
+   -106.585601806641
+  ],
+  "t": 0.025
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0333333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.0065612792969,
+  "panel": 1,
+  "t": 0.0333333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.6146240234375,
+   -106.426788330078
+  ],
+  "t": 0.0333333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0416666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.6501846313477,
+  "panel": 1,
+  "t": 0.0416666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.6661376953125,
+   -106.268585205078
+  ],
+  "t": 0.0416666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.05
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.3822383880615,
+  "panel": 1,
+  "t": 0.05,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.6806640625,
+   -106.114013671875
+  ],
+  "t": 0.05
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0583333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.1808795928955,
+  "panel": 1,
+  "t": 0.0583333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.66015625,
+   -105.965270996094
+  ],
+  "t": 0.0583333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0666666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.0230865478516,
+  "panel": 1,
+  "t": 0.0666666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.6060791015625,
+   -105.825714111328
+  ],
+  "t": 0.0666666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.075
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.8781776428223,
+  "panel": 1,
+  "t": 0.075,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.5216064453125,
+   -105.697265625
+  ],
+  "t": 0.075
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0833333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.7152080535889,
+  "panel": 1,
+  "t": 0.0833333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.409912109375,
+   -105.582244873047
+  ],
+  "t": 0.0833333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0916666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.4938869476318,
+  "panel": 1,
+  "t": 0.0916666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.2723388671875,
+   -105.4833984375
+  ],
+  "t": 0.0916666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.1
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.1687393188477,
+  "panel": 1,
+  "t": 0.1,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.11328125,
+   -105.402435302734
+  ],
+  "t": 0.1
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.108333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.6855545043945,
+  "panel": 1,
+  "t": 0.108333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.9351806640625,
+   -105.341705322266
+  ],
+  "t": 0.108333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.116666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.9853248596191,
+  "panel": 1,
+  "t": 0.116666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.7442626953125,
+   -105.301147460938
+  ],
+  "t": 0.116666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.125
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 33.0189552307129,
+  "panel": 1,
+  "t": 0.125,
+  "weight": 0.00286865234375,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.5426025390625,
+   -105.283386230469
+  ],
+  "t": 0.125
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.133333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.8533248901367,
+  "panel": 1,
+  "t": 0.133333333333333,
+  "weight": 0.0196759259259259,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.3338623046875,
+   -105.289367675781
+  ],
+  "t": 0.133333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.141666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.5390281677246,
+  "panel": 1,
+  "t": 0.141666666666667,
+  "weight": 0.0500465675636574,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.120361328125,
+   -105.321014404297
+  ],
+  "t": 0.141666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.15
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.0863609313965,
+  "panel": 1,
+  "t": 0.15,
+  "weight": 0.0922851562499999,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.90966796875,
+   -105.376251220703
+  ],
+  "t": 0.15
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.158333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.471118927002,
+  "panel": 1,
+  "t": 0.158333333333333,
+  "weight": 0.144696270978009,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.7032470703125,
+   -105.457244873047
+  ],
+  "t": 0.158333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.166666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.6452293395996,
+  "panel": 1,
+  "t": 0.166666666666667,
+  "weight": 0.205584490740741,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.5068359375,
+   -105.562042236328
+  ],
+  "t": 0.166666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.175
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.5458889007568,
+  "panel": 1,
+  "t": 0.175,
+  "weight": 0.27325439453125,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.3197021484375,
+   -105.692840576172
+  ],
+  "t": 0.175
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.183333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.1125087738037,
+  "panel": 1,
+  "t": 0.183333333333333,
+  "weight": 0.346010561342592,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.1468505859375,
+   -105.847717285156
+  ],
+  "t": 0.183333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.191666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.2962207794189,
+  "panel": 1,
+  "t": 0.191666666666667,
+  "weight": 0.422157570167824,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.9932861328125,
+   -106.024627685547
+  ],
+  "t": 0.191666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.2
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.0771064758301,
+  "panel": 1,
+  "t": 0.2,
+  "weight": 0.5,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.8587646484375,
+   -106.223419189453
+  ],
+  "t": 0.2
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.208333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 21.4682750701904,
+  "panel": 1,
+  "t": 0.208333333333333,
+  "weight": 0.577842429832176,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.7469482421875,
+   -106.441650390625
+  ],
+  "t": 0.208333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.216666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 18.522855758667,
+  "panel": 1,
+  "t": 0.216666666666667,
+  "weight": 0.653989438657407,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.66015625,
+   -106.677062988281
+  ],
+  "t": 0.216666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.225
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 15.3343849182129,
+  "panel": 1,
+  "t": 0.225,
+  "weight": 0.72674560546875,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.598388671875,
+   -106.928192138672
+  ],
+  "t": 0.225
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.233333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 12.0340890884399,
+  "panel": 1,
+  "t": 0.233333333333333,
+  "weight": 0.794415509259259,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.56298828125,
+   -107.191436767578
+  ],
+  "t": 0.233333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.241666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 8.785719871521,
+  "panel": 1,
+  "t": 0.241666666666667,
+  "weight": 0.855303729021991,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.5555419921875,
+   -107.464080810547
+  ],
+  "t": 0.241666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.25
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 5.77682781219482,
+  "panel": 1,
+  "t": 0.25,
+  "weight": 0.90771484375,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.57373046875,
+   -107.744018554688
+  ],
+  "t": 0.25
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.258333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 3.20840978622437,
+  "panel": 1,
+  "t": 0.258333333333333,
+  "weight": 0.949953432436343,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.6197509765625,
+   -108.026184082031
+  ],
+  "t": 0.258333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.266666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 1.28270936012268,
+  "panel": 1,
+  "t": 0.266666666666667,
+  "weight": 0.980324074074074,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.69140625,
+   -108.308074951172
+  ],
+  "t": 0.266666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.275
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.188774824142456,
+  "panel": 1,
+  "t": 0.275,
+  "weight": 0.99713134765625,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.789794921875,
+   -108.584777832031
+  ],
+  "t": 0.275
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.283333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0,
+  "panel": 1,
+  "t": 0.283333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.91064453125,
+   -108.853820800781
+  ],
+  "t": 0.283333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.291666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0,
+  "panel": 1,
+  "t": 0.291666666666667,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.052978515625,
+   -109.111053466797
+  ],
+  "t": 0.291666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.3
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0,
+  "panel": 1,
+  "t": 0.3,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.2137451171875,
+   -109.353118896484
+  ],
+  "t": 0.3
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.308333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0,
+  "panel": 1,
+  "t": 0.308333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.392578125,
+   -109.5751953125
+  ],
+  "t": 0.308333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.316666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0,
+  "panel": 1,
+  "t": 0.316666666666667,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.584228515625,
+   -109.775207519531
+  ],
+  "t": 0.316666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.325
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.000030517578125,
+  "panel": 1,
+  "t": 0.325,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.7867431640625,
+   -109.949005126953
+  ],
+  "t": 0.325
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.333333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0,
+  "panel": 1,
+  "t": 0.333333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.995361328125,
+   -110.094421386719
+  ],
+  "t": 0.333333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.341666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0,
+  "panel": 1,
+  "t": 0.341666666666667,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.20654296875,
+   -110.209289550781
+  ],
+  "t": 0.341666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.35
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.000030517578125,
+  "panel": 1,
+  "t": 0.35,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.41748046875,
+   -110.2900390625
+  ],
+  "t": 0.35
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.358333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.000030517578125,
+  "panel": 1,
+  "t": 0.358333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.6248779296875,
+   -110.335083007812
+  ],
+  "t": 0.358333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.366666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 1.30102598667145,
+  "panel": 1,
+  "t": 0.366666666666667,
+  "weight": 0.980324074074074,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.821533203125,
+   -110.344757080078
+  ],
+  "t": 0.366666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.375
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 6.18038368225098,
+  "panel": 1,
+  "t": 0.375,
+  "weight": 0.90771484375,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.0087890625,
+   -110.315002441406
+  ],
+  "t": 0.375
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.383333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 14.0303058624268,
+  "panel": 1,
+  "t": 0.383333333333333,
+  "weight": 0.794415509259259,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.178955078125,
+   -110.247802734375
+  ],
+  "t": 0.383333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.391666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.1343669891357,
+  "panel": 1,
+  "t": 0.391666666666667,
+  "weight": 0.653989438657407,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.330078125,
+   -110.142059326172
+  ],
+  "t": 0.391666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.4
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 35.6492004394531,
+  "panel": 1,
+  "t": 0.4,
+  "weight": 0.5,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.45703125,
+   -109.999328613281
+  ],
+  "t": 0.4
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.408333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 47.5640716552734,
+  "panel": 1,
+  "t": 0.408333333333333,
+  "weight": 0.346010561342593,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.5592041015625,
+   -109.818450927734
+  ],
+  "t": 0.408333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.416666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 58.7148475646973,
+  "panel": 1,
+  "t": 0.416666666666667,
+  "weight": 0.20558449074074,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.6324462890625,
+   -109.602294921875
+  ],
+  "t": 0.416666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.425
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 67.8382263183594,
+  "panel": 1,
+  "t": 0.425,
+  "weight": 0.0922851562500001,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.6732177734375,
+   -109.352508544922
+  ],
+  "t": 0.425
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.433333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 73.6388778686523,
+  "panel": 1,
+  "t": 0.433333333333333,
+  "weight": 0.0196759259259258,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.68017578125,
+   -109.070526123047
+  ],
+  "t": 0.433333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.441666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 74.9634094238281,
+  "panel": 1,
+  "t": 0.441666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.650146484375,
+   -108.760009765625
+  ],
+  "t": 0.441666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.45
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 74.3623886108398,
+  "panel": 1,
+  "t": 0.45,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.583984375,
+   -108.422149658203
+  ],
+  "t": 0.45
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.458333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 73.4361572265625,
+  "panel": 1,
+  "t": 0.458333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.47900390625,
+   -108.060546875
+  ],
+  "t": 0.458333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.466666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 72.2306518554688,
+  "panel": 1,
+  "t": 0.466666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.3321533203125,
+   -107.680145263672
+  ],
+  "t": 0.466666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.475
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 70.780632019043,
+  "panel": 1,
+  "t": 0.475,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.1490478515625,
+   -107.280914306641
+  ],
+  "t": 0.475
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.483333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 69.1132583618164,
+  "panel": 1,
+  "t": 0.483333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.922607421875,
+   -106.870819091797
+  ],
+  "t": 0.483333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.491666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 67.252082824707,
+  "panel": 1,
+  "t": 0.491666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.660400390625,
+   -106.449066162109
+  ],
+  "t": 0.491666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.5
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 65.2220458984375,
+  "panel": 1,
+  "t": 0.5,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.35888671875,
+   -106.022430419922
+  ],
+  "t": 0.5
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.508333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 63.0528335571289,
+  "panel": 1,
+  "t": 0.508333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.020751953125,
+   -105.593994140625
+  ],
+  "t": 0.508333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.516666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 60.7784271240234,
+  "panel": 1,
+  "t": 0.516666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.6488037109375,
+   -105.166748046875
+  ],
+  "t": 0.516666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.525
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 58.441967010498,
+  "panel": 1,
+  "t": 0.525,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.24560546875,
+   -104.744567871094
+  ],
+  "t": 0.525
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.533333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 56.0926628112793,
+  "panel": 1,
+  "t": 0.533333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.8123779296875,
+   -104.331756591797
+  ],
+  "t": 0.533333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.541666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 53.7852821350098,
+  "panel": 1,
+  "t": 0.541666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.3543701171875,
+   -103.931030273438
+  ],
+  "t": 0.541666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.55
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 51.5812149047852,
+  "panel": 1,
+  "t": 0.55,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   50.8724365234375,
+   -103.546325683594
+  ],
+  "t": 0.55
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.558333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 49.5444831848145,
+  "panel": 1,
+  "t": 0.558333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   50.372314453125,
+   -103.180633544922
+  ],
+  "t": 0.558333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.566666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 47.7394676208496,
+  "panel": 1,
+  "t": 0.566666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   49.8585205078125,
+   -102.836517333984
+  ],
+  "t": 0.566666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.575
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 46.2321434020996,
+  "panel": 1,
+  "t": 0.575,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   49.333984375,
+   -102.517456054688
+  ],
+  "t": 0.575
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.583333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 45.0525970458984,
+  "panel": 1,
+  "t": 0.583333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   48.802978515625,
+   -102.226165771484
+  ],
+  "t": 0.583333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.591666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 43.9371070861816,
+  "panel": 1,
+  "t": 0.591666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   48.272216796875,
+   -101.964080810547
+  ],
+  "t": 0.591666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.6
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 42.8177146911621,
+  "panel": 1,
+  "t": 0.6,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   47.744384765625,
+   -101.734100341797
+  ],
+  "t": 0.6
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.608333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 41.6992530822754,
+  "panel": 1,
+  "t": 0.608333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   47.2254638671875,
+   -101.537506103516
+  ],
+  "t": 0.608333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.616666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 40.585521697998,
+  "panel": 1,
+  "t": 0.616666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   46.718994140625,
+   -101.376861572266
+  ],
+  "t": 0.616666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.625
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 39.4808082580566,
+  "panel": 1,
+  "t": 0.625,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   46.2315673828125,
+   -101.251739501953
+  ],
+  "t": 0.625
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.633333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 38.3896217346191,
+  "panel": 1,
+  "t": 0.633333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   45.7677001953125,
+   -101.163421630859
+  ],
+  "t": 0.633333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.641666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 37.31591796875,
+  "panel": 1,
+  "t": 0.641666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   45.330322265625,
+   -101.113464355469
+  ],
+  "t": 0.641666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.65
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 36.264575958252,
+  "panel": 1,
+  "t": 0.65,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   44.9232177734375,
+   -101.101806640625
+  ],
+  "t": 0.65
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.658333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 35.240062713623,
+  "panel": 1,
+  "t": 0.658333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   44.5533447265625,
+   -101.126892089844
+  ],
+  "t": 0.658333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.666666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 34.2465553283691,
+  "panel": 1,
+  "t": 0.666666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   44.220947265625,
+   -101.189971923828
+  ],
+  "t": 0.666666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.675
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 33.2873420715332,
+  "panel": 1,
+  "t": 0.675,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.9288330078125,
+   -101.290283203125
+  ],
+  "t": 0.675
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.683333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.3664779663086,
+  "panel": 1,
+  "t": 0.683333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.6844482421875,
+   -101.424072265625
+  ],
+  "t": 0.683333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.691666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.4885311126709,
+  "panel": 1,
+  "t": 0.691666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.4849853515625,
+   -101.592437744141
+  ],
+  "t": 0.691666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.7
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.6555347442627,
+  "panel": 1,
+  "t": 0.7,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.33642578125,
+   -101.791290283203
+  ],
+  "t": 0.7
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.708333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.8712291717529,
+  "panel": 1,
+  "t": 0.708333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.237060546875,
+   -102.019989013672
+  ],
+  "t": 0.708333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.716666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.1377830505371,
+  "panel": 1,
+  "t": 0.716666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.191162109375,
+   -102.273590087891
+  ],
+  "t": 0.716666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.725
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.4581336975098,
+  "panel": 1,
+  "t": 0.725,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.1956787109375,
+   -102.551330566406
+  ],
+  "t": 0.725
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.733333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.8320388793945,
+  "panel": 1,
+  "t": 0.733333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.25341796875,
+   -102.848266601562
+  ],
+  "t": 0.733333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.741666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.262638092041,
+  "panel": 1,
+  "t": 0.741666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.362548828125,
+   -103.16162109375
+  ],
+  "t": 0.741666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.75
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.7497386932373,
+  "panel": 1,
+  "t": 0.75,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.5205078125,
+   -103.488555908203
+  ],
+  "t": 0.75
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.758333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.2943496704102,
+  "panel": 1,
+  "t": 0.758333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.728271484375,
+   -103.823760986328
+  ],
+  "t": 0.758333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.766666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.8954658508301,
+  "panel": 1,
+  "t": 0.766666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   43.9832763671875,
+   -104.163452148438
+  ],
+  "t": 0.766666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.775
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.5543251037598,
+  "panel": 1,
+  "t": 0.775,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   44.2822265625,
+   -104.504302978516
+  ],
+  "t": 0.775
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.783333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.2695446014404,
+  "panel": 1,
+  "t": 0.783333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   44.6246337890625,
+   -104.841033935547
+  ],
+  "t": 0.783333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.791666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.0423927307129,
+  "panel": 1,
+  "t": 0.791666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   45.00244140625,
+   -105.172546386719
+  ],
+  "t": 0.791666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.8
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.8716678619385,
+  "panel": 1,
+  "t": 0.8,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   45.4154052734375,
+   -105.492797851562
+  ],
+  "t": 0.8
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.808333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.7586479187012,
+  "panel": 1,
+  "t": 0.808333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   45.858154296875,
+   -105.799652099609
+  ],
+  "t": 0.808333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.816666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.7045879364014,
+  "panel": 1,
+  "t": 0.816666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   46.3267822265625,
+   -106.089294433594
+  ],
+  "t": 0.816666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.825
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.7347221374512,
+  "panel": 1,
+  "t": 0.825,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   46.8189697265625,
+   -106.357879638672
+  ],
+  "t": 0.825
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.833333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.933780670166,
+  "panel": 1,
+  "t": 0.833333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   47.328125,
+   -106.603790283203
+  ],
+  "t": 0.833333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.841666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.2885208129883,
+  "panel": 1,
+  "t": 0.841666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   47.8482666015625,
+   -106.82568359375
+  ],
+  "t": 0.841666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.85
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.7777309417725,
+  "panel": 1,
+  "t": 0.85,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   48.3778076171875,
+   -107.019958496094
+  ],
+  "t": 0.85
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.858333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.381233215332,
+  "panel": 1,
+  "t": 0.858333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   48.909423828125,
+   -107.186340332031
+  ],
+  "t": 0.858333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.866666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.0799083709717,
+  "panel": 1,
+  "t": 0.866666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   49.4390869140625,
+   -107.323699951172
+  ],
+  "t": 0.866666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.875
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.8548030853271,
+  "panel": 1,
+  "t": 0.875,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   49.9609375,
+   -107.432464599609
+  ],
+  "t": 0.875
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.883333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.6821136474609,
+  "panel": 1,
+  "t": 0.883333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   50.4739990234375,
+   -107.510101318359
+  ],
+  "t": 0.883333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.891666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.5358753204346,
+  "panel": 1,
+  "t": 0.891666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   50.969970703125,
+   -107.559600830078
+  ],
+  "t": 0.891666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.9
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.384765625,
+  "panel": 1,
+  "t": 0.9,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.446533203125,
+   -107.580627441406
+  ],
+  "t": 0.9
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.908333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.1921119689941,
+  "panel": 1,
+  "t": 0.908333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   51.900634765625,
+   -107.573852539062
+  ],
+  "t": 0.908333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.916666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.9145889282227,
+  "panel": 1,
+  "t": 0.916666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.3280029296875,
+   -107.541412353516
+  ],
+  "t": 0.916666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.925
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.5010643005371,
+  "panel": 1,
+  "t": 0.925,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   52.7257080078125,
+   -107.485076904297
+  ],
+  "t": 0.925
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.933333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.895622253418,
+  "panel": 1,
+  "t": 0.933333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.091796875,
+   -107.406097412109
+  ],
+  "t": 0.933333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.941666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 33.0335960388184,
+  "panel": 1,
+  "t": 0.941666666666667,
+  "weight": 0.000323260271990756,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.42138671875,
+   -107.308532714844
+  ],
+  "t": 0.941666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.95
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.9390525817871,
+  "panel": 1,
+  "t": 0.95,
+  "weight": 0.01123046875,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.717529296875,
+   -107.192077636719
+  ],
+  "t": 0.95
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.958333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.6814002990723,
+  "panel": 1,
+  "t": 0.958333333333333,
+  "weight": 0.0363792136863429,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   53.970947265625,
+   -107.063720703125
+  ],
+  "t": 0.958333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.95999
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.6142616271973,
+  "panel": 1,
+  "t": 0.95999,
+  "weight": 0.042927743164551,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": false,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   54.01806640625,
+   -107.0361328125
+  ],
+  "t": 0.95999
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.6995849609375,
+  "panel": 1,
+  "t": 0.0,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.0186767578125,
+   -107.035858154297
+  ],
+  "t": 0.0
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.00833333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.794319152832,
+  "panel": 1,
+  "t": 0.00833333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.22705078125,
+   -106.892791748047
+  ],
+  "t": 0.00833333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0166666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.058744430542,
+  "panel": 1,
+  "t": 0.0166666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.39501953125,
+   -106.742309570312
+  ],
+  "t": 0.0166666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.025
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.4696292877197,
+  "panel": 1,
+  "t": 0.025,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.525634765625,
+   -106.585021972656
+  ],
+  "t": 0.025
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0333333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.0064430236816,
+  "panel": 1,
+  "t": 0.0333333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.6153564453125,
+   -106.426300048828
+  ],
+  "t": 0.0333333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0416666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.650053024292,
+  "panel": 1,
+  "t": 0.0416666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.66650390625,
+   -106.268463134766
+  ],
+  "t": 0.0416666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.05
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.3822612762451,
+  "panel": 1,
+  "t": 0.05,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.681884765625,
+   -106.113433837891
+  ],
+  "t": 0.05
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0583333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.1817264556885,
+  "panel": 1,
+  "t": 0.0583333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.6612548828125,
+   -105.964813232422
+  ],
+  "t": 0.0583333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0666666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.0230007171631,
+  "panel": 1,
+  "t": 0.0666666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.60791015625,
+   -105.824798583984
+  ],
+  "t": 0.0666666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.075
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.8781871795654,
+  "panel": 1,
+  "t": 0.075,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.5224609375,
+   -105.696807861328
+  ],
+  "t": 0.075
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0833333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.7151794433594,
+  "panel": 1,
+  "t": 0.0833333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.41064453125,
+   -105.581787109375
+  ],
+  "t": 0.0833333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.0916666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.4938583374023,
+  "panel": 1,
+  "t": 0.0916666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.2730712890625,
+   -105.48291015625
+  ],
+  "t": 0.0916666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.1
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.1681785583496,
+  "panel": 1,
+  "t": 0.1,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.11328125,
+   -105.402435302734
+  ],
+  "t": 0.1
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.108333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.6854972839355,
+  "panel": 1,
+  "t": 0.108333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.93603515625,
+   -105.341186523438
+  ],
+  "t": 0.108333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.116666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.9851722717285,
+  "panel": 1,
+  "t": 0.116666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.7452392578125,
+   -105.300720214844
+  ],
+  "t": 0.116666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.125
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 33.0186309814453,
+  "panel": 1,
+  "t": 0.125,
+  "weight": 0.00286865234375,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.540283203125,
+   -105.284790039062
+  ],
+  "t": 0.125
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.133333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.8534278869629,
+  "panel": 1,
+  "t": 0.133333333333333,
+  "weight": 0.0196759259259259,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.3333740234375,
+   -105.289733886719
+  ],
+  "t": 0.133333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.141666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.5396385192871,
+  "panel": 1,
+  "t": 0.141666666666667,
+  "weight": 0.0500465675636574,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.1221923828125,
+   -105.319915771484
+  ],
+  "t": 0.141666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.15
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.0862121582031,
+  "panel": 1,
+  "t": 0.15,
+  "weight": 0.0922851562499999,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.9107666015625,
+   -105.375854492188
+  ],
+  "t": 0.15
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.158333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.4710788726807,
+  "panel": 1,
+  "t": 0.158333333333333,
+  "weight": 0.144696270978009,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.703125,
+   -105.457366943359
+  ],
+  "t": 0.158333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.166666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.6450176239014,
+  "panel": 1,
+  "t": 0.166666666666667,
+  "weight": 0.205584490740741,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.5062255859375,
+   -105.562438964844
+  ],
+  "t": 0.166666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.175
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.546106338501,
+  "panel": 1,
+  "t": 0.175,
+  "weight": 0.27325439453125,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.3197021484375,
+   -105.692840576172
+  ],
+  "t": 0.175
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.183333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.1121997833252,
+  "panel": 1,
+  "t": 0.183333333333333,
+  "weight": 0.346010561342592,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.1485595703125,
+   -105.846801757812
+  ],
+  "t": 0.183333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.191666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.2964515686035,
+  "panel": 1,
+  "t": 0.191666666666667,
+  "weight": 0.422157570167824,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.992919921875,
+   -106.024810791016
+  ],
+  "t": 0.191666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.2
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.0770797729492,
+  "panel": 1,
+  "t": 0.2,
+  "weight": 0.5,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.859619140625,
+   -106.222961425781
+  ],
+  "t": 0.2
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.208333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 21.4682865142822,
+  "panel": 1,
+  "t": 0.208333333333333,
+  "weight": 0.577842429832176,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.745849609375,
+   -106.442443847656
+  ],
+  "t": 0.208333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.216666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 18.5228443145752,
+  "panel": 1,
+  "t": 0.216666666666667,
+  "weight": 0.653989438657407,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.6602783203125,
+   -106.677032470703
+  ],
+  "t": 0.216666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.225
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 15.3343353271484,
+  "panel": 1,
+  "t": 0.225,
+  "weight": 0.72674560546875,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.598388671875,
+   -106.928192138672
+  ],
+  "t": 0.225
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.233333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 12.034065246582,
+  "panel": 1,
+  "t": 0.233333333333333,
+  "weight": 0.794415509259259,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.5640869140625,
+   -107.190856933594
+  ],
+  "t": 0.233333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.241666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 8.78566646575928,
+  "panel": 1,
+  "t": 0.241666666666667,
+  "weight": 0.855303729021991,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.5538330078125,
+   -107.465301513672
+  ],
+  "t": 0.241666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.25
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 5.77683448791504,
+  "panel": 1,
+  "t": 0.25,
+  "weight": 0.90771484375,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.573974609375,
+   -107.743957519531
+  ],
+  "t": 0.25
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.258333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 3.20841574668884,
+  "panel": 1,
+  "t": 0.258333333333333,
+  "weight": 0.949953432436343,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.61865234375,
+   -108.026916503906
+  ],
+  "t": 0.258333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.266666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 1.28271484375,
+  "panel": 1,
+  "t": 0.266666666666667,
+  "weight": 0.980324074074074,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.6932373046875,
+   -108.307220458984
+  ],
+  "t": 0.266666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.275
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.1887147128582,
+  "panel": 1,
+  "t": 0.275,
+  "weight": 0.99713134765625,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.7877197265625,
+   -108.585906982422
+  ],
+  "t": 0.275
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.283333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.000030517578125,
+  "panel": 1,
+  "t": 0.283333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.90966796875,
+   -108.854461669922
+  ],
+  "t": 0.283333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.291666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0000682393801980652,
+  "panel": 1,
+  "t": 0.291666666666667,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.0545654296875,
+   -109.110260009766
+  ],
+  "t": 0.291666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.3
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.000030517578125,
+  "panel": 1,
+  "t": 0.3,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.21533203125,
+   -109.352416992188
+  ],
+  "t": 0.3
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.308333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0000682393801980652,
+  "panel": 1,
+  "t": 0.308333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.3927001953125,
+   -109.575164794922
+  ],
+  "t": 0.308333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.316666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.000030517578125,
+  "panel": 1,
+  "t": 0.316666666666667,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.5841064453125,
+   -109.775207519531
+  ],
+  "t": 0.316666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.325
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0001220703125,
+  "panel": 1,
+  "t": 0.325,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.7860107421875,
+   -109.949462890625
+  ],
+  "t": 0.325
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.333333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0000682393801980652,
+  "panel": 1,
+  "t": 0.333333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.994873046875,
+   -110.095001220703
+  ],
+  "t": 0.333333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.341666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.00006103515625,
+  "panel": 1,
+  "t": 0.341666666666667,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.2054443359375,
+   -110.209686279297
+  ],
+  "t": 0.341666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.35
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.0000682393801980652,
+  "panel": 1,
+  "t": 0.35,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.4171142578125,
+   -110.290405273438
+  ],
+  "t": 0.35
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.358333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 0.000030517578125,
+  "panel": 1,
+  "t": 0.358333333333333,
+  "weight": 1.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.6243896484375,
+   -110.335479736328
+  ],
+  "t": 0.358333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.366666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 1.30095541477203,
+  "panel": 1,
+  "t": 0.366666666666667,
+  "weight": 0.980324074074074,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.8214111328125,
+   -110.344879150391
+  ],
+  "t": 0.366666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.375
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 6.18037843704224,
+  "panel": 1,
+  "t": 0.375,
+  "weight": 0.90771484375,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.0078125,
+   -110.315673828125
+  ],
+  "t": 0.375
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.383333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 14.0302610397339,
+  "panel": 1,
+  "t": 0.383333333333333,
+  "weight": 0.794415509259259,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.178466796875,
+   -110.248138427734
+  ],
+  "t": 0.383333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.391666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.1342754364014,
+  "panel": 1,
+  "t": 0.391666666666667,
+  "weight": 0.653989438657407,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.3302001953125,
+   -110.142150878906
+  ],
+  "t": 0.391666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.4
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 35.6492309570312,
+  "panel": 1,
+  "t": 0.4,
+  "weight": 0.5,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.458251953125,
+   -109.998565673828
+  ],
+  "t": 0.4
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.408333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 47.5639572143555,
+  "panel": 1,
+  "t": 0.408333333333333,
+  "weight": 0.346010561342593,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.5599365234375,
+   -109.818206787109
+  ],
+  "t": 0.408333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.416666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 58.7148399353027,
+  "panel": 1,
+  "t": 0.416666666666667,
+  "weight": 0.20558449074074,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.632568359375,
+   -109.602233886719
+  ],
+  "t": 0.416666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.425
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 67.8381500244141,
+  "panel": 1,
+  "t": 0.425,
+  "weight": 0.0922851562500001,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.6734619140625,
+   -109.352264404297
+  ],
+  "t": 0.425
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.433333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 73.6386871337891,
+  "panel": 1,
+  "t": 0.433333333333333,
+  "weight": 0.0196759259259258,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.68017578125,
+   -109.070617675781
+  ],
+  "t": 0.433333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.441666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 74.96337890625,
+  "panel": 1,
+  "t": 0.441666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.651123046875,
+   -108.759490966797
+  ],
+  "t": 0.441666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.45
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 74.3626556396484,
+  "panel": 1,
+  "t": 0.45,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.583984375,
+   -108.421997070312
+  ],
+  "t": 0.45
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.458333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 73.4359893798828,
+  "panel": 1,
+  "t": 0.458333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.4783935546875,
+   -108.060913085938
+  ],
+  "t": 0.458333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.466666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 72.2306823730469,
+  "panel": 1,
+  "t": 0.466666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.331298828125,
+   -107.680633544922
+  ],
+  "t": 0.466666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.475
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 70.7806091308594,
+  "panel": 1,
+  "t": 0.475,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.1463623046875,
+   -107.282531738281
+  ],
+  "t": 0.475
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.483333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 69.1132125854492,
+  "panel": 1,
+  "t": 0.483333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.921875,
+   -106.871215820312
+  ],
+  "t": 0.483333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.491666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 67.2517700195312,
+  "panel": 1,
+  "t": 0.491666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.660400390625,
+   -106.449127197266
+  ],
+  "t": 0.491666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.5
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 65.2222518920898,
+  "panel": 1,
+  "t": 0.5,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.359619140625,
+   -106.02197265625
+  ],
+  "t": 0.5
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.508333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 63.0526008605957,
+  "panel": 1,
+  "t": 0.508333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.021728515625,
+   -105.593322753906
+  ],
+  "t": 0.508333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.516666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 60.7788467407227,
+  "panel": 1,
+  "t": 0.516666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.6502685546875,
+   -105.165985107422
+  ],
+  "t": 0.516666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.525
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 58.4423599243164,
+  "panel": 1,
+  "t": 0.525,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.24658203125,
+   -104.744079589844
+  ],
+  "t": 0.525
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.533333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 56.0926055908203,
+  "panel": 1,
+  "t": 0.533333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.812744140625,
+   -104.331604003906
+  ],
+  "t": 0.533333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.541666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 53.7853507995605,
+  "panel": 1,
+  "t": 0.541666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.3519287109375,
+   -103.932250976562
+  ],
+  "t": 0.541666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.55
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 51.581127166748,
+  "panel": 1,
+  "t": 0.55,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -50.8714599609375,
+   -103.546875
+  ],
+  "t": 0.55
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.558333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 49.5445213317871,
+  "panel": 1,
+  "t": 0.558333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -50.3724365234375,
+   -103.180633544922
+  ],
+  "t": 0.558333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.566666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 47.7395553588867,
+  "panel": 1,
+  "t": 0.566666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -49.858642578125,
+   -102.836486816406
+  ],
+  "t": 0.566666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.575
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 46.2317276000977,
+  "panel": 1,
+  "t": 0.575,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -49.33349609375,
+   -102.517913818359
+  ],
+  "t": 0.575
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.583333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 45.0525283813477,
+  "panel": 1,
+  "t": 0.583333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -48.801025390625,
+   -102.227355957031
+  ],
+  "t": 0.583333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.591666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 43.9368858337402,
+  "panel": 1,
+  "t": 0.591666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -48.2724609375,
+   -101.963806152344
+  ],
+  "t": 0.591666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.6
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 42.8177833557129,
+  "panel": 1,
+  "t": 0.6,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -47.744384765625,
+   -101.734130859375
+  ],
+  "t": 0.6
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.608333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 41.6991500854492,
+  "panel": 1,
+  "t": 0.608333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -47.2254638671875,
+   -101.53759765625
+  ],
+  "t": 0.608333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.616666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 40.5855102539062,
+  "panel": 1,
+  "t": 0.616666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -46.720703125,
+   -101.375885009766
+  ],
+  "t": 0.616666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.625
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 39.4808921813965,
+  "panel": 1,
+  "t": 0.625,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -46.2325439453125,
+   -101.251281738281
+  ],
+  "t": 0.625
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.633333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 38.3897552490234,
+  "panel": 1,
+  "t": 0.633333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -45.766845703125,
+   -101.1640625
+  ],
+  "t": 0.633333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.641666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 37.3161506652832,
+  "panel": 1,
+  "t": 0.641666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -45.328857421875,
+   -101.114196777344
+  ],
+  "t": 0.641666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.65
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 36.2652015686035,
+  "panel": 1,
+  "t": 0.65,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -44.921875,
+   -101.102569580078
+  ],
+  "t": 0.65
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.658333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 35.240161895752,
+  "panel": 1,
+  "t": 0.658333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -44.5526123046875,
+   -101.127166748047
+  ],
+  "t": 0.658333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.666666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 34.2463302612305,
+  "panel": 1,
+  "t": 0.666666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -44.220458984375,
+   -101.190368652344
+  ],
+  "t": 0.666666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.675
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 33.2869682312012,
+  "panel": 1,
+  "t": 0.675,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.9298095703125,
+   -101.289794921875
+  ],
+  "t": 0.675
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.683333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.3663444519043,
+  "panel": 1,
+  "t": 0.683333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.68212890625,
+   -101.425384521484
+  ],
+  "t": 0.683333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.691666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.4877948760986,
+  "panel": 1,
+  "t": 0.691666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.4859619140625,
+   -101.592071533203
+  ],
+  "t": 0.691666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.7
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.6558151245117,
+  "panel": 1,
+  "t": 0.7,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.3358154296875,
+   -101.791625976562
+  ],
+  "t": 0.7
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.708333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.8716526031494,
+  "panel": 1,
+  "t": 0.708333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.2369384765625,
+   -102.020050048828
+  ],
+  "t": 0.708333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.716666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.1384735107422,
+  "panel": 1,
+  "t": 0.716666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.18994140625,
+   -102.274261474609
+  ],
+  "t": 0.716666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.725
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.457160949707,
+  "panel": 1,
+  "t": 0.725,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.197265625,
+   -102.550506591797
+  ],
+  "t": 0.725
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.733333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.8323955535889,
+  "panel": 1,
+  "t": 0.733333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.2529296875,
+   -102.848602294922
+  ],
+  "t": 0.733333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.741666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.2625732421875,
+  "panel": 1,
+  "t": 0.741666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.3621826171875,
+   -103.161895751953
+  ],
+  "t": 0.741666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.75
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.749885559082,
+  "panel": 1,
+  "t": 0.75,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.5223388671875,
+   -103.487640380859
+  ],
+  "t": 0.75
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.758333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.2948226928711,
+  "panel": 1,
+  "t": 0.758333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.728759765625,
+   -103.823516845703
+  ],
+  "t": 0.758333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.766666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.8951110839844,
+  "panel": 1,
+  "t": 0.766666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -43.9840087890625,
+   -104.163238525391
+  ],
+  "t": 0.766666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.775
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.5542964935303,
+  "panel": 1,
+  "t": 0.775,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -44.283447265625,
+   -104.503692626953
+  ],
+  "t": 0.775
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.783333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.269645690918,
+  "panel": 1,
+  "t": 0.783333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -44.6219482421875,
+   -104.842590332031
+  ],
+  "t": 0.783333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.791666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.0427169799805,
+  "panel": 1,
+  "t": 0.791666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -45.0045166015625,
+   -105.171264648438
+  ],
+  "t": 0.791666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.8
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.8713798522949,
+  "panel": 1,
+  "t": 0.8,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -45.4149169921875,
+   -105.493133544922
+  ],
+  "t": 0.8
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.808333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.7586669921875,
+  "panel": 1,
+  "t": 0.808333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -45.8568115234375,
+   -105.800384521484
+  ],
+  "t": 0.808333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.816666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.7045993804932,
+  "panel": 1,
+  "t": 0.816666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -46.326416015625,
+   -106.089660644531
+  ],
+  "t": 0.816666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.825
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.7345123291016,
+  "panel": 1,
+  "t": 0.825,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -46.8199462890625,
+   -106.357391357422
+  ],
+  "t": 0.825
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.833333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 24.934045791626,
+  "panel": 1,
+  "t": 0.833333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -47.3284912109375,
+   -106.603729248047
+  ],
+  "t": 0.833333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.841666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.2894115447998,
+  "panel": 1,
+  "t": 0.841666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -47.85009765625,
+   -106.824676513672
+  ],
+  "t": 0.841666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.85
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 25.7778778076172,
+  "panel": 1,
+  "t": 0.85,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -48.3775634765625,
+   -107.019866943359
+  ],
+  "t": 0.85
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.858333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 26.3813972473145,
+  "panel": 1,
+  "t": 0.858333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -48.9080810546875,
+   -107.187103271484
+  ],
+  "t": 0.858333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.866666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.079891204834,
+  "panel": 1,
+  "t": 0.866666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -49.4395751953125,
+   -107.323516845703
+  ],
+  "t": 0.866666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.875
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 27.8554992675781,
+  "panel": 1,
+  "t": 0.875,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -49.9619140625,
+   -107.431884765625
+  ],
+  "t": 0.875
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.883333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 28.6829261779785,
+  "panel": 1,
+  "t": 0.883333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -50.4736328125,
+   -107.510223388672
+  ],
+  "t": 0.883333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.891666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 29.5365829467773,
+  "panel": 1,
+  "t": 0.891666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -50.97021484375,
+   -107.559387207031
+  ],
+  "t": 0.891666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.9
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 30.3847923278809,
+  "panel": 1,
+  "t": 0.9,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.4466552734375,
+   -107.58056640625
+  ],
+  "t": 0.9
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.908333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.1919498443604,
+  "panel": 1,
+  "t": 0.908333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -51.9024658203125,
+   -107.573059082031
+  ],
+  "t": 0.908333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.916666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 31.9146404266357,
+  "panel": 1,
+  "t": 0.916666666666667,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.3287353515625,
+   -107.541015625
+  ],
+  "t": 0.916666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.925
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.501350402832,
+  "panel": 1,
+  "t": 0.925,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -52.725830078125,
+   -107.484924316406
+  ],
+  "t": 0.925
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.933333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.8954429626465,
+  "panel": 1,
+  "t": 0.933333333333333,
+  "weight": 0.0,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.0909423828125,
+   -107.406524658203
+  ],
+  "t": 0.933333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.941666666666667
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 33.0339164733887,
+  "panel": 1,
+  "t": 0.941666666666667,
+  "weight": 0.000323260271990756,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.4215087890625,
+   -107.308532714844
+  ],
+  "t": 0.941666666666667
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.95
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.9392013549805,
+  "panel": 1,
+  "t": 0.95,
+  "weight": 0.01123046875,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.716064453125,
+   -107.192901611328
+  ],
+  "t": 0.95
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.958333333333333
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.6814384460449,
+  "panel": 1,
+  "t": 0.958333333333333,
+  "weight": 0.0363792136863429,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -53.9720458984375,
+   -107.063354492188
+  ],
+  "t": 0.958333333333333
+ },
+ {
+  "attach_px": [
+   0.0,
+   0.0
+  ],
+  "gear": "gauntlets",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "panel": 0,
+  "t": 0.95999
+ },
+ {
+  "color": "9cecff",
+  "gear": "bow",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "nock_to_draw_hand_px": 32.6137580871582,
+  "panel": 1,
+  "t": 0.95999,
+  "weight": 0.042927743164551,
+  "width": 2.0
+ },
+ {
+  "gear": "scythe",
+  "left": true,
+  "mode": "weapon",
+  "mount_count": 17,
+  "mount_error_px": 0.0,
+  "panel": 2,
+  "pommel": [
+   -54.0189208984375,
+   -107.035705566406
+  ],
+  "t": 0.95999
+ }
+]

@@ -180,6 +180,11 @@ func add_source(source: IntentSource) -> void:
 		_sources.append(source)
 
 
+## Narrow capability for controller observation (also used by isolated tests).
+func controller_query() -> ControllerTargetQuery:
+	return ControllerTargetQuery.new(acquire_target)
+
+
 ## Selection query (D15-e/f/g): picks among living opponents of `actor` under `policy`, keeps
 ## the current target while it stays eligible (sticky), stores the result as the actor's
 ## target and returns it. Returns ActorRef.none() when nothing is eligible.
@@ -348,8 +353,9 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 	if _sources.is_empty():
 		return
 	var view: SimulationSnapshot = snapshot()
+	var query: ControllerTargetQuery = controller_query()
 	for source: IntentSource in _sources:
-		var batch: IntentBatch = source.produce(self, view)
+		var batch: IntentBatch = source.produce(query, view)
 		if batch == null:
 			continue
 		for move: MoveIntent in batch.moves:
@@ -360,6 +366,8 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 			var attack_code: StringName = submit_attack(attack)
 			if attack_code != &"":
 				result.rejections.append(IntentRejection.create(0 if attack == null else attack.header.sequence, ActorRef.none() if attack == null else attack.header.actor, attack_code))
+
+	query.close()
 
 
 func _phase_deaths(result: StepResult) -> void:

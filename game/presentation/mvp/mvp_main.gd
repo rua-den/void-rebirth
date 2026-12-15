@@ -44,9 +44,14 @@ var _startup_load_failed: bool = false
 var _quit_retry_required: bool = false
 var _quit_button: Button
 var _hud_controls: Dictionary = {}
+var _boss_safe_fit: bool = false
+# Conservative presentation envelope for the Warden silhouette, raised blade and enrage plume.
+const _BOSS_VISUAL_SIDE: float = 180.0
+const _BOSS_VISUAL_TOP: float = 350.0
+const _BOSS_VISUAL_BOTTOM: float = 40.0
 var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
-
+var _performance := PlaytestPerformanceSampler.new()
 
 func _ready() -> void:
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
@@ -88,6 +93,7 @@ func _process(delta: float) -> void:
 	if _profile_ready:
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
+	_sample_performance()
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
 		_refresh(_current_read_model())
@@ -98,7 +104,19 @@ func _process(delta: float) -> void:
 		_refresh(_current_read_model())
 
 
+func _sample_performance() -> void:
+	if not _profile_ready or _arena_view == null:
+		return
+	var running: bool = String(_last_model.get("app_state", "")) == "RUNNING" and not _game.presentation_paused()
+	_performance.sample(_last_model, running, _game.time_scale, _game.clock(), _arena_view, get_viewport_rect().size)
+
+
+func _flush_performance() -> void:
+	_performance.flush(_last_model, _arena_view)
+
 func _exit_tree() -> void:
+	if _arena_view != null and is_instance_valid(_arena_view) and _arena_view.is_inside_tree():
+		_flush_performance()
 	if _game != null and _profile_ready and not _quit_checkpointed:
 		_game.request_quit_checkpoint()
 
@@ -123,6 +141,7 @@ func _attempt_checkpoint_and_quit() -> void:
 		return
 	var result: SaveResult = _game.request_quit_checkpoint()
 	if result.succeeded():
+		_flush_performance()
 		_quit_checkpointed = true
 		get_tree().quit()
 	else:
@@ -141,14 +160,14 @@ func _attempt_checkpoint_and_quit() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not (event as InputEventKey).pressed or (event as InputEventKey).echo:
+	if not DesktopInputAdapter.is_cancel_pressed(event):
 		return
 	# Back navigation in the menu: Escape closes the open pack before anything else.
-	if (event as InputEventKey).keycode == KEY_ESCAPE and _menu_inventory_open and String(_last_model.get("app_state", "")) == "MENU":
+	if _menu_inventory_open and String(_last_model.get("app_state", "")) == "MENU":
 		_toggle_menu_inventory()
 		get_viewport().set_input_as_handled()
 		return
-	if (event as InputEventKey).keycode == KEY_ESCAPE and String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]:
+	if String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]:
 		var paused: bool = String(_last_model.get("app_state", "")) == "PAUSED"
 		_dispatch(func(): return _game.set_paused(not paused), "Resumed" if paused else "Paused")
 		get_viewport().set_input_as_handled()
@@ -161,6 +180,14 @@ func _build_shell() -> void:
 	_arena_view.name = "ArenaView"
 	_arena_view.position = get_viewport_rect().size * 0.5
 	add_child(_arena_view)
+	# Owner target: Full HD responsiveness. Use the existing cheap cosmetic
+	# mode for live gameplay, not lower resolution or fewer combat actors.
+	_arena_view.set_reduced_effects(true)
+	var requested_cache: bool = not OS.get_cmdline_user_args().has("--no-static-cache")
+	_arena_view.set_static_environment_cache(requested_cache)
+	print("[PERF_CONFIG] static_cache_requested=%s active=%s editor=%s target=1920x1080" % [
+		str(requested_cache), str(_arena_view.static_environment_cache_active()), str(OS.has_feature("editor"))
+	])
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
@@ -211,7 +238,16 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	var arena: ArenaDefinition = model.get("arena")
 	_arena_view.arena = arena if arena != null else _game.arena()
 	var boss: Dictionary = model.get("boss", {})
-	_set_boss_enraged(bool(boss.get("present", false)) and bool(boss.get("enraged", false)))
+	var boss_present: bool = bool(boss.get("present", false))
+	# Reserve the envelope from the final wave's intermission, before the reveal,
+	# so the boss appearing does not cause a second camera/layout jump.
+	var wave_total: int = maxi(1, int(model.get("wave_total", 30)))
+	var final_conquest_wave: bool = String(model.get("run_mode", "")) == "CONQUEST" and int(model.get("wave", 1)) >= wave_total
+	var needs_boss_fit: bool = _arena_view.visible and (boss_present or final_conquest_wave)
+	if needs_boss_fit != _boss_safe_fit:
+		_boss_safe_fit = needs_boss_fit
+		call_deferred("_fit_arena")
+	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
 	_announce_level(model)
 	if _audio != null: _audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
 	var signature: String = _make_layout_signature(model)
@@ -233,6 +269,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 
 
 func _build_presentation(model: Dictionary) -> void:
+	_performance.note_ui_rebuild()
 	_widgets.reset()
 	_hud_controls = {}
 	for child: Node in _header.get_children(): child.queue_free()
@@ -274,19 +311,29 @@ func _fit_arena() -> void:
 	if zone.size.x <= 1.0 or zone.size.y <= 1.0 or _arena_view.arena == null:
 		return
 	var extent: Vector2 = _arena_view.arena.half_extents * 2.0
-	var fitted: float = minf(zone.size.x / extent.x, zone.size.y / extent.y)
+	var visual_bounds := Rect2(-extent * 0.5, extent)
+	if _boss_safe_fit:
+		# Feet can be at the upper spawn edge; fitting only ground bounds
+		# leaves the tall boss behind the top HUD. Transform the complete view
+		# instead of moving the boss or changing the authoritative arena.
+		visual_bounds = visual_bounds.grow_individual(_BOSS_VISUAL_SIDE, _BOSS_VISUAL_TOP, _BOSS_VISUAL_SIDE, _BOSS_VISUAL_BOTTOM)
+		if zone.size.x > 16.0 and zone.size.y > 16.0:
+			zone = zone.grow(-8.0)
+	var fitted: float = minf(zone.size.x / visual_bounds.size.x, zone.size.y / visual_bounds.size.y)
 	## The arena never grows past native size: actor proportions are tuned for scale 1.0 (art bible).
-	_arena_view.scale = Vector2.ONE * clampf(fitted, 0.5, 1.0)
-	_arena_view.position = zone.get_center()
+	var factor: float = clampf(fitted, 0.01 if _boss_safe_fit else 0.5, 1.0)
+	_arena_view.scale = Vector2.ONE * factor
+	_arena_view.position = zone.get_center() - visual_bounds.get_center() * factor
 
 
 func _toggle_inventory() -> void:
 	# Keep the pack closed during normal combat so the central arena stays visible.
 	_inventory_open = not _inventory_open
-	if _inventory_panel != null: _inventory_panel.visible = _inventory_open and String(_last_model.get("app_state", "")) != "FAILED"
-	if _inventory_toggle_button != null:
-		_inventory_toggle_button.text = "%s INVENTORY  ·  %d / 24" % ["CLOSE" if _inventory_open else "OPEN", _last_model.get("inventory", []).size()]
-	_layout_signature = _make_layout_signature(_last_model)
+	if _inventory_panel != null and not _inventory_open:
+		_inventory_panel.hide()
+	# Closed inventory content can be stale by design; rebuild from the
+	# current committed model only when the player opens/closes the panel.
+	_refresh(_current_read_model(), true)
 
 
 func _toggle_menu_inventory() -> void:
@@ -351,30 +398,14 @@ func _on_state_changed(model: Dictionary) -> void:
 
 
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
-	if _arena_view != null:
-		_arena_view.render(snapshot, true)
+	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
 
 
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
-	var current_state: String = String(_last_model.get("app_state", ""))
-	if current_state not in ["RUNNING", "PAUSED", "FAILED"]:
-		return
-	var accepted: Array[Dictionary] = []
-	var current_generation: int = int(_last_model.get("generation", -1))
-	var current_attempt: int = int(_last_model.get("attempt_id", -1))
-	var current_character: String = String(_last_model.get("selected_character_id", ""))
-	for event: Dictionary in events:
-		if int(event.get("generation", -1)) != current_generation or int(event.get("attempt_id", -1)) != current_attempt or String(event.get("character_id", "")) != current_character:
-			continue
-		accepted.append(event)
-		if event.get("type", &"") == SimEvent.ATTACK_HIT:
-			_arena_view.play_combat_action(ActorRef.create(event["generation"], event["actor_id"]))
+	var accepted: Array[Dictionary] = CombatPresentationBridge.apply_resolved(_arena_view, events, _last_model)
 	if accepted.is_empty():
 		return
-	_arena_view.apply_combat_events(accepted)
-	if _audio != null: _audio.apply_events(accepted)
-	var live_rig: PlayerRig = _arena_view.get_node_or_null("PlayerStickmanRig") as PlayerRig
-	var live_player_id: int = -1 if live_rig == null else live_rig.actor_ref.actor_id
+	var live_player_id: int = _arena_view.player_actor_id()
 	for event: Dictionary in accepted:
 		var event_type: StringName = StringName(str(event.get("type", "")))
 		var is_player_hurt: bool = event_type == SimEvent.ATTACK_HIT and int(event.get("target_id", -1)) == live_player_id
@@ -403,13 +434,7 @@ func _on_event(event: Dictionary) -> void:
 
 
 func _scoped_presentation_event(event: Dictionary) -> bool:
-	var state: String = String(_last_model.get("app_state", ""))
-	if state not in ["RUNNING", "PAUSED", "FAILED"]:
-		return false
-	return int(event.get("session_generation", event.get("generation", -1))) == int(_last_model.get("generation", -1)) \
-		and int(event.get("attempt_id", -1)) == int(_last_model.get("attempt_id", -1)) \
-		and String(event.get("character_id", "")) == String(_last_model.get("selected_character_id", ""))
-
+	return CombatPresentationBridge.matches_published(event, _last_model)
 
 func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	_set_feedback("%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()])
@@ -458,13 +483,20 @@ func _set_pending_feedback() -> void:
 func _make_layout_signature(model: Dictionary) -> String:
 	var shape: Dictionary = {}
 	for key: String in [
-		"app_state", "selected_character_id", "class_id", "area_id", "area_name", "areas",
-		"available_characters", "run_mode", "inventory", "equipment", "stats"
+		"app_state", "selected_character_id", "class_id", "area_id", "area_name", "run_mode"
 	]:
 		shape[key] = model.get(key)
-	# Wave, cycle, phase, speed and boss values are pushed into the existing HUD nodes by
-	# CombatHud.update, so they deliberately stay out of the rebuild signature.
+	# The dynamic HUD already handles HP, EXP, level and inventory count.
+	# Loot/stat changes must not rebuild the portrait, controls and hidden
+	# inventory in the middle of a fast fight.
 	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
+	if in_menu:
+		shape["available_characters"] = model.get("available_characters")
+		shape["areas"] = model.get("areas")
+	if in_menu or _inventory_open:
+		for key: String in ["inventory", "equipment", "stats"]:
+			shape[key] = model.get(key)
+	# Wave, cycle, phase, speed and boss values are pushed into existing HUD nodes.
 	shape["menu_level"] = int(model.get("level", 1)) if in_menu else 0
 	shape["menu_exp"] = int(model.get("exp", 0)) if in_menu else 0
 	shape["menu_inventory_open"] = _menu_inventory_open
@@ -599,14 +631,17 @@ func _show_menu(model: Dictionary) -> void:
 func _show_combat(model: Dictionary) -> void:
 	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory)
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
-	_inventory_panel = _build_inventory_panel(model)
-	_inventory_panel.visible = _inventory_open and String(model.get("app_state", "")) != "FAILED"
+	# Do not instantiate hundreds of hidden item/detail controls at run
+	# entry. Build committed inventory only when it is actually opened.
+	if _inventory_open and String(model.get("app_state", "")) != "FAILED":
+		_inventory_panel = _build_inventory_panel(model)
 	# The pack opens at the right edge so the arena centre and spawn edges stay clear.
 	var edge_spacer := Control.new()
 	edge_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edge_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(edge_spacer)
-	_content.add_child(_inventory_panel)
+	if _inventory_panel != null:
+		_content.add_child(_inventory_panel)
 	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
 
 

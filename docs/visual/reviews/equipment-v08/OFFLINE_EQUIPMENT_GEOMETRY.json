@@ -1,0 +1,1019 @@
+{
+  "method": "Pure JS equivalent body equations and added prop polygons/line envelope at 1ms; not Godot, armor excluded. Existing sword/staff continue prior runtime verification; no visual overlap acceptance implied.",
+  "count": 82172,
+  "rows": [
+    {
+      "id": "idle",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 139.08630414242808,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 139.08630414242808,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 139.08630414242808,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "sword_shield",
+      "floor": -121.72707326283262,
+      "at": 0,
+      "reach": 139.08630414242808,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "bow",
+      "floor": -105.6618208515493,
+      "at": 0,
+      "reach": 139.08630414242808,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "idle",
+      "gear": "gauntlets",
+      "floor": -100.04259065874413,
+      "at": 0,
+      "reach": 139.08630414242808,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "combat_idle",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 132.2573249389235,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "mage_idle",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 136.56500283747664,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 135.46253944205438,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 135.46253944205438,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 135.46253944205438,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "sword_shield",
+      "floor": -112.30257851486027,
+      "at": 0.154,
+      "reach": 135.46253944205438,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "bow",
+      "floor": -96.23732610357695,
+      "at": 0.154,
+      "reach": 135.46253944205438,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "walk",
+      "gear": "gauntlets",
+      "floor": -113.82254274989056,
+      "at": 0.087,
+      "reach": 135.46253944205438,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 140.76739517150932,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 140.76739517150932,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 140.76739517150932,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "sword_shield",
+      "floor": -102.89579382040864,
+      "at": 0.086,
+      "reach": 140.76739517150932,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "bow",
+      "floor": -86.83054140912532,
+      "at": 0.086,
+      "reach": 140.76739517150932,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run",
+      "gear": "gauntlets",
+      "floor": -106.7620874901983,
+      "at": 0.095,
+      "reach": 140.76739517150932,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 142.4983252489488,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 142.4983252489488,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 142.4983252489488,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "sword_shield",
+      "floor": -92.11697908019295,
+      "at": 0.087,
+      "reach": 142.4983252489488,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "bow",
+      "floor": -76.05172666890962,
+      "at": 0.087,
+      "reach": 142.4983252489488,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "sprint",
+      "gear": "gauntlets",
+      "floor": -96.7026480163364,
+      "at": 0.096,
+      "reach": 142.4983252489488,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "sword_shield",
+      "floor": -95.70627196423857,
+      "at": 0.203,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "bow",
+      "floor": -79.64101955295524,
+      "at": 0.203,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_start",
+      "gear": "gauntlets",
+      "floor": -97.56845537457801,
+      "at": 0.07,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "sword_shield",
+      "floor": -98.89904368884652,
+      "at": 0.14,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "bow",
+      "floor": -82.8337912775632,
+      "at": 0.14,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "run_stop",
+      "gear": "gauntlets",
+      "floor": -89.49438668034122,
+      "at": 0.207,
+      "reach": 137.57364152025178,
+      "body": 8.881784197001252e-16,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 96.66436778875656,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 96.66436778875656,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 96.66436778875656,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "sword_shield",
+      "floor": -67.32006418622093,
+      "at": 0,
+      "reach": 96.66436778875656,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "bow",
+      "floor": -51.254811774937636,
+      "at": 0,
+      "reach": 96.66436778875656,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "crouch",
+      "gear": "gauntlets",
+      "floor": -64.48068862898378,
+      "at": 0,
+      "reach": 96.66436778875656,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "sword_shield",
+      "floor": -67.32006418622093,
+      "at": 0.13,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "bow",
+      "floor": -51.254811774937636,
+      "at": 0.13,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "jump",
+      "gear": "gauntlets",
+      "floor": -63.25914526850255,
+      "at": 0.118,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 123.76186811776881,
+      "body": -41,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 123.76186811776881,
+      "body": -41,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 123.76186811776881,
+      "body": -41,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "sword_shield",
+      "floor": -145.89904368884652,
+      "at": 0,
+      "reach": 123.76186811776881,
+      "body": -41,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "bow",
+      "floor": -129.8337912775632,
+      "at": 0,
+      "reach": 123.76186811776881,
+      "body": -41,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "fall",
+      "gear": "gauntlets",
+      "floor": -161.39171801031966,
+      "at": 0,
+      "reach": 123.76186811776881,
+      "body": -41,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "sword_shield",
+      "floor": -73.1715234965274,
+      "at": 0.09,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "bow",
+      "floor": -57.1062710852441,
+      "at": 0.09,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "land",
+      "gear": "gauntlets",
+      "floor": -78.7395815506268,
+      "at": 0.118,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "sword_shield",
+      "floor": -62.34344918468669,
+      "at": 0.098,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "bow",
+      "floor": -46.278196773403394,
+      "at": 0.098,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dash",
+      "gear": "gauntlets",
+      "floor": -59.950625018190394,
+      "at": 0.089,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "sword_shield",
+      "floor": -78.61279138288158,
+      "at": 0.116,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "bow",
+      "floor": -62.547538971598286,
+      "at": 0.116,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dodge",
+      "gear": "gauntlets",
+      "floor": -95.37734456894594,
+      "at": 0.382,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "slash_1",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 144.9310180741169,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "slash_2",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 133.82451195502264,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "slash_3",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "heavy_slash",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "thrust",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 130.16137166067688,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "combo_3",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 133.82451195502264,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "guard",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 128.3160161476345,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "block",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 126.46343345014796,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "cast",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 139.7175722663402,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "channel",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 126.84636376341263,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "cast_release",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 134.61797799699713,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "hit",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "stagger",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "knockdown",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "get_up",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "death",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 129.6919426949878,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "dead_hold",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 112.57886124845999,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "victory",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 137.1167385843173,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "spawn",
+      "gear": "none",
+      "floor": null,
+      "at": 0,
+      "reach": 137.11673858431726,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "shield_ready",
+      "gear": "sword_shield",
+      "floor": -114.30214725268837,
+      "at": 0,
+      "reach": 130.91982279242515,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "shield_bash",
+      "gear": "sword_shield",
+      "floor": -99.57460509089493,
+      "at": 0.296,
+      "reach": 133.75350462698165,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "bow_ready",
+      "gear": "bow",
+      "floor": -96.91474962565422,
+      "at": 0,
+      "reach": 135.82341477079717,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "bow_shot",
+      "gear": "bow",
+      "floor": -96.91474962565422,
+      "at": 0,
+      "reach": 134.85177047410244,
+      "body": 0,
+      "nockRange": [
+        -88.9014388638337,
+        -88.90143886383368
+      ],
+      "first": null
+    },
+    {
+      "id": "fists_ready",
+      "gear": "gauntlets",
+      "floor": -172.53976619379978,
+      "at": 0,
+      "reach": 130.91982279242515,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "fist_punch",
+      "gear": "gauntlets",
+      "floor": -156.88999564463793,
+      "at": 0.125,
+      "reach": 134.65882815471105,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "warrior_drill",
+      "gear": "sword",
+      "floor": null,
+      "at": 0,
+      "reach": 140.76739517150932,
+      "body": 1.7763568394002505e-15,
+      "nockRange": null,
+      "first": null
+    },
+    {
+      "id": "mage_drill",
+      "gear": "staff",
+      "floor": null,
+      "at": 0,
+      "reach": 136.56500283747664,
+      "body": 0,
+      "nockRange": null,
+      "first": null
+    }
+  ]
+}

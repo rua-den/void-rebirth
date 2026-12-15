@@ -1,0 +1,86 @@
+extends SceneTree
+const SCENE=preload("res://game/presentation/characters/production_lab/motion_v05/motion_lab.tscn")
+var lab: Node2D
+var out: String
+var mode: String
+func _initialize() -> void:
+ call_deferred("_go")
+func set_check(text_value: String, value: bool) -> void:
+ for c in lab._ui.get_children():
+  if c is CheckButton and c.text == text_value:
+   c.set_pressed_no_signal(value)
+func setup(left: bool, armed: bool, joints: bool, belt: bool, action: bool, speed_i: int) -> void:
+ lab._set_action(action)
+ lab._set_weapon(armed or action)
+ lab._set_mirror(left)
+ lab._set_joints(joints)
+ lab._set_belt(belt)
+ lab._set_speed(speed_i)
+ for pair in [["Sword",armed or action],["Mirror",left],["Joints",joints],["Run belt",belt],["Action sequence",action]]:
+  set_check(pair[0],pair[1])
+ for c in lab._ui.get_children():
+  if c is OptionButton:
+   c.select(speed_i)
+func shot(name: String, phase: float) -> void:
+ lab._seek(phase)
+ await RenderingServer.frame_post_draw
+ assert(root.get_texture().get_image().save_png(out+"/"+name+".png")==OK)
+func segment(file: FileAccess, speed_i: int, count: int, fps: float) -> void:
+ var dims:=root.size
+ var total_bytes:=0
+ var speed: float = [0.25,0.5,1.0,2.0,4.0][speed_i]
+ for i: int in count:
+  var phase:=fposmod(float(i)/fps*speed,lab._period())
+  lab._seek(phase)
+  await RenderingServer.frame_post_draw
+  var im := root.get_texture().get_image()
+  assert(im.get_size()==dims)
+  im.convert(Image.FORMAT_RGB8)
+  var b := im.get_data()
+  file.store_buffer(b)
+  assert(file.get_error()==OK)
+  total_bytes+=b.size()
+ print("CAPTURE ",count," frames at ",fps," fps; speed ",speed,"; action ",lab._action,"; left ",lab._left,"; armed ",lab._armed,"; bytes ",total_bytes)
+func _go() -> void:
+ var args:=OS.get_cmdline_user_args()
+ out=args[0]; mode=args[1]
+ root.content_scale_size=Vector2i(1920,1080)
+ root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ root.size=Vector2i(1920,1080)
+ lab=SCENE.instantiate()
+ root.add_child(lab)
+ lab._set_pause(true)
+ print("GODOT VIEW ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name(),"; optional=",lab._cells.size(),"; bones=",lab._new[0].get_bone_count(),"; slots=",lab._new[0].get_slot_count())
+ if mode=="fresh":
+  assert(lab._cells.is_empty())
+  setup(false,false,true,true,false,2)
+  await shot("Fresh-Clone-Godot",0.15)
+  quit()
+  return
+ assert(lab._cells.size()==12)
+ setup(false,false,false,true,false,2)
+ await shot("Run-Godot-Comparison",0.17)
+ setup(true,true,true,true,false,0)
+ await shot("Run-Godot-Skeleton",0.42)
+ setup(false,true,false,false,true,2)
+ var tags:=["Run","Anticipation","Strike-A","Strike-B","Follow","Recovery","Reentry","Run-after"]
+ var phases:=[1.30,1.60,1.68,1.76,1.89,2.04,2.25,2.48]
+ for j: int in tags.size():
+  await shot("Action-"+tags[j],phases[j])
+ root.size=Vector2i(800,450)
+ await process_frame
+ await RenderingServer.frame_post_draw
+ for i: int in [2,0]:
+  var label: String="Run-1x" if i==2 else "Run-quarter"
+  var raw:=FileAccess.open(out+"/"+label+".rgb",FileAccess.WRITE)
+  assert(raw != null)
+  for combo in [[false,false,false,true],[true,false,false,false],[false,true,true,true],[true,true,false,true]]:
+   setup(combo[0],combo[1],combo[2],combo[3],false,i)
+   await segment(raw,i,198 if i==2 else 792,25.0)
+  raw.close()
+ var fight:=FileAccess.open(out+"/Action-and-Mirror.rgb",FileAccess.WRITE)
+ for combo in [[false,2,450],[false,3,225],[false,4,150],[true,2,300],[true,0,600]]:
+  setup(combo[0],true,false,false,true,combo[1])
+  await segment(fight,combo[1],combo[2],50.0)
+ fight.close()
+ quit()

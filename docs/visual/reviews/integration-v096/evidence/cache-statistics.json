@@ -1,0 +1,104 @@
+{
+  "cases": [
+    {
+      "cache": true,
+      "calls": 416,
+      "name": "warrior-w1-1x-cached",
+      "revision": 1,
+      "scale": 1.0,
+      "signature": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+      "texture_mem_monitor_bytes": 106315993,
+      "viewport_modes": [
+        1,
+        1
+      ]
+    },
+    {
+      "cache": false,
+      "calls": 1909,
+      "name": "warrior-w1-1x-direct",
+      "revision": 1,
+      "scale": 1.0,
+      "signature": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+      "texture_mem_monitor_bytes": 28150489,
+      "viewport_modes": []
+    },
+    {
+      "cache": true,
+      "calls": 416,
+      "name": "warrior-w1-1x-rebaked",
+      "revision": 2,
+      "scale": 1.0,
+      "signature": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+      "texture_mem_monitor_bytes": 106315993,
+      "viewport_modes": [
+        1,
+        1
+      ]
+    },
+    {
+      "cache": true,
+      "calls": 623,
+      "name": "mage-w30-4x-cached",
+      "revision": 2,
+      "scale": 0.737142860889435,
+      "signature": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+      "texture_mem_monitor_bytes": 106665517,
+      "viewport_modes": [
+        1,
+        1
+      ]
+    },
+    {
+      "cache": false,
+      "calls": 2116,
+      "name": "mage-w30-4x-direct",
+      "revision": 2,
+      "scale": 0.737142860889435,
+      "signature": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+      "texture_mem_monitor_bytes": 28500013,
+      "viewport_modes": []
+    },
+    {
+      "cache": true,
+      "calls": 623,
+      "name": "mage-w30-4x-rebaked",
+      "revision": 3,
+      "scale": 0.737142860889435,
+      "signature": "a94e9c3abd761a374aaad1163feeab9bd32f02461df0dbb4f09d26cd8476759a",
+      "texture_mem_monitor_bytes": 106665517,
+      "viewport_modes": [
+        1,
+        1
+      ]
+    }
+  ],
+  "pixel_diff": {
+    "warrior-w1-1x": {
+      "cached": {
+        "mean_max_channel_delta": 0.4381626157407407,
+        "pixels_gt10": 1138,
+        "pixels_gt20": 755
+      },
+      "rebaked": {
+        "mean_max_channel_delta": 0.44540653935185187,
+        "pixels_gt10": 1373,
+        "pixels_gt20": 959
+      },
+      "rebake_pixels_equal": false
+    },
+    "mage-w30-4x": {
+      "cached": {
+        "mean_max_channel_delta": 0.7750376157407407,
+        "pixels_gt10": 24651,
+        "pixels_gt20": 10149
+      },
+      "rebaked": {
+        "mean_max_channel_delta": 0.6437384259259259,
+        "pixels_gt10": 20860,
+        "pixels_gt20": 6583
+      },
+      "rebake_pixels_equal": false
+    }
+  }
+}

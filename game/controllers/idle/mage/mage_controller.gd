@@ -39,7 +39,7 @@ static func create(
 	return controller
 
 
-func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	var batch := IntentBatch.new()
 	var self_view: CombatantSnapshot = snapshot.find(_actor)
 	# D02: a dead (removed) or 0-HP player issues no intents.
@@ -49,7 +49,7 @@ func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
 	var position: Vector2 = self_view.actor.position
 	if position.distance_to(_center) > _tolerance + CombatConstants.EPS:
 		batch.moves.append(MoveIntent.toward_point(tick_base + 1, _actor, _center, _tolerance))
-	var target: ActorRef = host.acquire_target(_actor, TargetPolicy.reach())
+	var target: ActorRef = query.acquire_target(_actor, TargetPolicy.reach())
 	if not target.is_none() and self_view.cooldown_ticks == 0:
 		batch.attacks.append(AttackIntent.create(tick_base + 2, _actor, target))
 	return batch

@@ -50,7 +50,7 @@ func _ready() -> void:
 	game.step()
 	await get_tree().process_frame
 	var rig: PlayerRig = (arena.get_node_or_null("PlayerStickmanRig") as PlayerRig)
-	if rig == null or rig.gear_entry(&"weapon").template_id != &"warden_edge":
+	if rig == null or rig.get_node_or_null("LockedCharacterBody") == null or rig.gear_entry(&"weapon").template_id != &"warden_edge":
 		push_error("F14_SMOKE_FAILED: committed equipment did not reach live arena rig")
 		get_tree().quit(1)
 		return

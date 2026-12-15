@@ -1,0 +1,429 @@
+{
+  "runtime_sha": "88a28536007d022c6e3187da68d6055469ff001d",
+  "prior_player_sha": "f512b98549ed7dfe36be6e94c669aa3e7d45a7dc",
+  "renderer": "Godot 4.7.2.stable.official.ed1daf0bf / X11 Compatibility / Mesa llvmpipe",
+  "action_clips": 41,
+  "fit_reels": 5,
+  "matrix_cases": 101,
+  "matrix_frames": 606,
+  "matrix_byte_identical_frames": 606,
+  "identical_video_count": 46,
+  "owner": "PENDING",
+  "windows": "NOT_RUN",
+  "videos": [
+    {
+      "name": "clip--block.mp4",
+      "videos_git_path": "../videos/block.mp4",
+      "sha256": "d16655e5c1d58708080dac5d47eccbb75bab4a3a1cb01c86e6b43b80a99392c0",
+      "historical_sha256": "d16655e5c1d58708080dac5d47eccbb75bab4a3a1cb01c86e6b43b80a99392c0",
+      "byte_identical": true,
+      "bytes": 190433,
+      "frames": 430
+    },
+    {
+      "name": "clip--bow_ready.mp4",
+      "videos_git_path": "../videos/bow_ready.mp4",
+      "sha256": "6986df72c546781097ca4ea37df95553a718843885c7be1e4e3cc9c1f1306788",
+      "historical_sha256": "6986df72c546781097ca4ea37df95553a718843885c7be1e4e3cc9c1f1306788",
+      "byte_identical": true,
+      "bytes": 903204,
+      "frames": 2661
+    },
+    {
+      "name": "clip--bow_shot.mp4",
+      "videos_git_path": "../videos/bow_shot.mp4",
+      "sha256": "0ab69f876d79f494bf94acd40dcaf27e2e59b07a617c51f9d76a5b363f99dcf7",
+      "historical_sha256": "0ab69f876d79f494bf94acd40dcaf27e2e59b07a617c51f9d76a5b363f99dcf7",
+      "byte_identical": true,
+      "bytes": 368603,
+      "frames": 816
+    },
+    {
+      "name": "clip--cast.mp4",
+      "videos_git_path": "../videos/cast.mp4",
+      "sha256": "7a63fc0fc562c6050532be232b944a5d285683b8ddf397d7e1d8dec41d0c1c29",
+      "historical_sha256": "7a63fc0fc562c6050532be232b944a5d285683b8ddf397d7e1d8dec41d0c1c29",
+      "byte_identical": true,
+      "bytes": 356982,
+      "frames": 732
+    },
+    {
+      "name": "clip--cast_release.mp4",
+      "videos_git_path": "../videos/cast_release.mp4",
+      "sha256": "e6ba1990ed030e412fd48c6091beeaa7af383bbcb699a46930ab3c34f2151bb9",
+      "historical_sha256": "e6ba1990ed030e412fd48c6091beeaa7af383bbcb699a46930ab3c34f2151bb9",
+      "byte_identical": true,
+      "bytes": 364969,
+      "frames": 741
+    },
+    {
+      "name": "clip--channel.mp4",
+      "videos_git_path": "../videos/channel.mp4",
+      "sha256": "567fe58439e3fb309b2e46d2859408ca2e63bf33bfe83bcdf93f21a7e918f683",
+      "historical_sha256": "567fe58439e3fb309b2e46d2859408ca2e63bf33bfe83bcdf93f21a7e918f683",
+      "byte_identical": true,
+      "bytes": 659961,
+      "frames": 1841
+    },
+    {
+      "name": "clip--combat_idle.mp4",
+      "videos_git_path": "../videos/combat_idle.mp4",
+      "sha256": "f5c240cb2a1e1fe9c07b48677819effd7589c08d12e1fa5974bea8004b9004d8",
+      "historical_sha256": "f5c240cb2a1e1fe9c07b48677819effd7589c08d12e1fa5974bea8004b9004d8",
+      "byte_identical": true,
+      "bytes": 750115,
+      "frames": 2253
+    },
+    {
+      "name": "clip--combo_3.mp4",
+      "videos_git_path": "../videos/combo_3.mp4",
+      "sha256": "958558503e9cb802873e2dd893ddf842beb59688411b6b51ff67d7dcabca73c8",
+      "historical_sha256": "958558503e9cb802873e2dd893ddf842beb59688411b6b51ff67d7dcabca73c8",
+      "byte_identical": true,
+      "bytes": 696953,
+      "frames": 1186
+    },
+    {
+      "name": "clip--crouch.mp4",
+      "videos_git_path": "../videos/crouch.mp4",
+      "sha256": "162f36e31437bc0dbc76027506b2afb5d77462159f85b4030d39cbec23e18ea1",
+      "historical_sha256": "162f36e31437bc0dbc76027506b2afb5d77462159f85b4030d39cbec23e18ea1",
+      "byte_identical": true,
+      "bytes": 699110,
+      "frames": 2348
+    },
+    {
+      "name": "clip--dash.mp4",
+      "videos_git_path": "../videos/dash.mp4",
+      "sha256": "dd22f9184cb32fbc2137a3d7ea9517eff4bc71d0faa9b5fd2d731dc24e9e4ef6",
+      "historical_sha256": "dd22f9184cb32fbc2137a3d7ea9517eff4bc71d0faa9b5fd2d731dc24e9e4ef6",
+      "byte_identical": true,
+      "bytes": 193801,
+      "frames": 400
+    },
+    {
+      "name": "clip--dead_hold.mp4",
+      "videos_git_path": "../videos/dead_hold.mp4",
+      "sha256": "a0fa4cad72f85eec0d3ee3026d91a346bce4c4cda31c4e82015f9e5b4a271ad3",
+      "historical_sha256": "a0fa4cad72f85eec0d3ee3026d91a346bce4c4cda31c4e82015f9e5b4a271ad3",
+      "byte_identical": true,
+      "bytes": 514261,
+      "frames": 1804
+    },
+    {
+      "name": "clip--death.mp4",
+      "videos_git_path": "../videos/death.mp4",
+      "sha256": "2d6483fd9c9aebfdd630e14c7afffdb9b6359ceba016b2f98e1c7e5cae9aaf84",
+      "historical_sha256": "2d6483fd9c9aebfdd630e14c7afffdb9b6359ceba016b2f98e1c7e5cae9aaf84",
+      "byte_identical": true,
+      "bytes": 294429,
+      "frames": 640
+    },
+    {
+      "name": "clip--dodge.mp4",
+      "videos_git_path": "../videos/dodge.mp4",
+      "sha256": "0823df52492768c1c05353083c51347fa84b2c4fafdee98c3b591b5a2d4320fe",
+      "historical_sha256": "0823df52492768c1c05353083c51347fa84b2c4fafdee98c3b591b5a2d4320fe",
+      "byte_identical": true,
+      "bytes": 193407,
+      "frames": 414
+    },
+    {
+      "name": "clip--fall.mp4",
+      "videos_git_path": "../videos/fall.mp4",
+      "sha256": "1d5f6e99f8b5520de4f2eb6bb200da5914fcb981875c910918ea9e3b7563ee56",
+      "historical_sha256": "1d5f6e99f8b5520de4f2eb6bb200da5914fcb981875c910918ea9e3b7563ee56",
+      "byte_identical": true,
+      "bytes": 370928,
+      "frames": 1014
+    },
+    {
+      "name": "clip--fist_punch.mp4",
+      "videos_git_path": "../videos/fist_punch.mp4",
+      "sha256": "e3719113772eaf47f36ed8a284adfd44cb6633b7b22d801764563f16a6ea2869",
+      "historical_sha256": "e3719113772eaf47f36ed8a284adfd44cb6633b7b22d801764563f16a6ea2869",
+      "byte_identical": true,
+      "bytes": 266539,
+      "frames": 514
+    },
+    {
+      "name": "clip--fists_ready.mp4",
+      "videos_git_path": "../videos/fists_ready.mp4",
+      "sha256": "61fa938da78a9823fa03078ad6d8011c41d0d05daf8752027ab45299f48816ac",
+      "historical_sha256": "61fa938da78a9823fa03078ad6d8011c41d0d05daf8752027ab45299f48816ac",
+      "byte_identical": true,
+      "bytes": 691907,
+      "frames": 2045
+    },
+    {
+      "name": "clip--get_up.mp4",
+      "videos_git_path": "../videos/get_up.mp4",
+      "sha256": "dc1099b4090bb19b1cedff46e06aa4bc916e294e8bc9b0c4be65bf94283d068e",
+      "historical_sha256": "dc1099b4090bb19b1cedff46e06aa4bc916e294e8bc9b0c4be65bf94283d068e",
+      "byte_identical": true,
+      "bytes": 293886,
+      "frames": 546
+    },
+    {
+      "name": "clip--guard.mp4",
+      "videos_git_path": "../videos/guard.mp4",
+      "sha256": "8ec9d50a6b4bb5d2c1fdd3b00bd43e2d976864299fdf469dfe4efbc89698d623",
+      "historical_sha256": "8ec9d50a6b4bb5d2c1fdd3b00bd43e2d976864299fdf469dfe4efbc89698d623",
+      "byte_identical": true,
+      "bytes": 683145,
+      "frames": 2045
+    },
+    {
+      "name": "clip--heavy_slash.mp4",
+      "videos_git_path": "../videos/heavy_slash.mp4",
+      "sha256": "f282f4f6d017f79c4e6ab6f1fb05d58a27633e9334368e6071e975b883d6d2eb",
+      "historical_sha256": "f282f4f6d017f79c4e6ab6f1fb05d58a27633e9334368e6071e975b883d6d2eb",
+      "byte_identical": true,
+      "bytes": 460786,
+      "frames": 867
+    },
+    {
+      "name": "clip--hit.mp4",
+      "videos_git_path": "../videos/hit.mp4",
+      "sha256": "7345ae9bda6eedb462a02d7b706f30edefc5d0ee1234f3b64634edf1e3571693",
+      "historical_sha256": "7345ae9bda6eedb462a02d7b706f30edefc5d0ee1234f3b64634edf1e3571693",
+      "byte_identical": true,
+      "bytes": 151371,
+      "frames": 310
+    },
+    {
+      "name": "clip--idle.mp4",
+      "videos_git_path": "../videos/idle.mp4",
+      "sha256": "da48428148e36858bb4ed6d21e607e70a24ea8fcf257e11e0ad85c201794071a",
+      "historical_sha256": "da48428148e36858bb4ed6d21e607e70a24ea8fcf257e11e0ad85c201794071a",
+      "byte_identical": true,
+      "bytes": 777745,
+      "frames": 2524
+    },
+    {
+      "name": "clip--jump.mp4",
+      "videos_git_path": "../videos/jump.mp4",
+      "sha256": "740f59c89ad81d3fb7a79be2383732c2f9c9abf4648d2221f85b9049b2271b9d",
+      "historical_sha256": "740f59c89ad81d3fb7a79be2383732c2f9c9abf4648d2221f85b9049b2271b9d",
+      "byte_identical": true,
+      "bytes": 359950,
+      "frames": 720
+    },
+    {
+      "name": "clip--knockdown.mp4",
+      "videos_git_path": "../videos/knockdown.mp4",
+      "sha256": "6c5b7d058ea40fc4322eab6cf12d2e526d4cb4da80f8090330b4a4f6b28014a9",
+      "historical_sha256": "6c5b7d058ea40fc4322eab6cf12d2e526d4cb4da80f8090330b4a4f6b28014a9",
+      "byte_identical": true,
+      "bytes": 220491,
+      "frames": 414
+    },
+    {
+      "name": "clip--land.mp4",
+      "videos_git_path": "../videos/land.mp4",
+      "sha256": "6dda8877bca665e2e666e874633202fbbbc1b031da775126f8147cd3ad78e1cd",
+      "historical_sha256": "6dda8877bca665e2e666e874633202fbbbc1b031da775126f8147cd3ad78e1cd",
+      "byte_identical": true,
+      "bytes": 155298,
+      "frames": 318
+    },
+    {
+      "name": "clip--mage_drill.mp4",
+      "videos_git_path": "../videos/mage_drill.mp4",
+      "sha256": "51e15c2704c3ad2a481fb7badf2ef2f7c81565841d80a770075a18a4d7d38e09",
+      "historical_sha256": "51e15c2704c3ad2a481fb7badf2ef2f7c81565841d80a770075a18a4d7d38e09",
+      "byte_identical": true,
+      "bytes": 1582516,
+      "frames": 4588
+    },
+    {
+      "name": "clip--mage_idle.mp4",
+      "videos_git_path": "../videos/mage_idle.mp4",
+      "sha256": "074d8080a5e690d970afcbd65057c8b7bf405d7a9ac2c16da5db15c20bb36ae2",
+      "historical_sha256": "074d8080a5e690d970afcbd65057c8b7bf405d7a9ac2c16da5db15c20bb36ae2",
+      "byte_identical": true,
+      "bytes": 1054747,
+      "frames": 3273
+    },
+    {
+      "name": "clip--run.mp4",
+      "videos_git_path": "../videos/run.mp4",
+      "sha256": "c4ece48bbc3761f5a94258892442dadd350649284da7a4eca133afee8826b3fa",
+      "historical_sha256": "c4ece48bbc3761f5a94258892442dadd350649284da7a4eca133afee8826b3fa",
+      "byte_identical": true,
+      "bytes": 2667574,
+      "frames": 3844
+    },
+    {
+      "name": "clip--run_start.mp4",
+      "videos_git_path": "../videos/run_start.mp4",
+      "sha256": "019659ea8e0d06e9621003ebe2b9c69bd79d24c94af1ddcee7a55e6d04f18099",
+      "historical_sha256": "019659ea8e0d06e9621003ebe2b9c69bd79d24c94af1ddcee7a55e6d04f18099",
+      "byte_identical": true,
+      "bytes": 151660,
+      "frames": 318
+    },
+    {
+      "name": "clip--run_stop.mp4",
+      "videos_git_path": "../videos/run_stop.mp4",
+      "sha256": "e419fd72d7dd4efef927237a9ec96d2b45215a9fe43eac93be83267f3f9403d2",
+      "historical_sha256": "e419fd72d7dd4efef927237a9ec96d2b45215a9fe43eac93be83267f3f9403d2",
+      "byte_identical": true,
+      "bytes": 171995,
+      "frames": 378
+    },
+    {
+      "name": "clip--shield_bash.mp4",
+      "videos_git_path": "../videos/shield_bash.mp4",
+      "sha256": "0896c83c94aee76448f6cde0e9ceb198864f1575e03b515c57513412dac37ade",
+      "historical_sha256": "0896c83c94aee76448f6cde0e9ceb198864f1575e03b515c57513412dac37ade",
+      "byte_identical": true,
+      "bytes": 323978,
+      "frames": 629
+    },
+    {
+      "name": "clip--shield_ready.mp4",
+      "videos_git_path": "../videos/shield_ready.mp4",
+      "sha256": "60f758a02cd5ed7e4f7b7a66980be5837253034304f350fef8bbf9a77c643fb4",
+      "historical_sha256": "60f758a02cd5ed7e4f7b7a66980be5837253034304f350fef8bbf9a77c643fb4",
+      "byte_identical": true,
+      "bytes": 812480,
+      "frames": 2453
+    },
+    {
+      "name": "clip--slash_1.mp4",
+      "videos_git_path": "../videos/slash_1.mp4",
+      "sha256": "2524c712eb3e8bbfda1fad2ddd4188eb79d4b5475f9ee97db10f455399e29507",
+      "historical_sha256": "2524c712eb3e8bbfda1fad2ddd4188eb79d4b5475f9ee97db10f455399e29507",
+      "byte_identical": true,
+      "bytes": 349302,
+      "frames": 564
+    },
+    {
+      "name": "clip--slash_2.mp4",
+      "videos_git_path": "../videos/slash_2.mp4",
+      "sha256": "e11d0c543e0e0a4502ddf2732ba0442b8c965418096098f8af39489f9b5cfde5",
+      "historical_sha256": "e11d0c543e0e0a4502ddf2732ba0442b8c965418096098f8af39489f9b5cfde5",
+      "byte_identical": true,
+      "bytes": 322736,
+      "frames": 581
+    },
+    {
+      "name": "clip--slash_3.mp4",
+      "videos_git_path": "../videos/slash_3.mp4",
+      "sha256": "b07432a937eee89cd6e1f8cf89122f4f412e3dc47073b21337fa57cc05a4f20d",
+      "historical_sha256": "b07432a937eee89cd6e1f8cf89122f4f412e3dc47073b21337fa57cc05a4f20d",
+      "byte_identical": true,
+      "bytes": 372439,
+      "frames": 657
+    },
+    {
+      "name": "clip--spawn.mp4",
+      "videos_git_path": "../videos/spawn.mp4",
+      "sha256": "87d1abe818517c6076ccec6056f52cd8c91947aaa6943ef80457bb1408b98b58",
+      "historical_sha256": "87d1abe818517c6076ccec6056f52cd8c91947aaa6943ef80457bb1408b98b58",
+      "byte_identical": true,
+      "bytes": 175498,
+      "frames": 450
+    },
+    {
+      "name": "clip--sprint.mp4",
+      "videos_git_path": "../videos/sprint.mp4",
+      "sha256": "05ccfa06ac3f4fa5be6fedc145338cb573b3fd22da6377e9115b1a7ab6e6b80a",
+      "historical_sha256": "05ccfa06ac3f4fa5be6fedc145338cb573b3fd22da6377e9115b1a7ab6e6b80a",
+      "byte_identical": true,
+      "bytes": 761228,
+      "frames": 1014
+    },
+    {
+      "name": "clip--stagger.mp4",
+      "videos_git_path": "../videos/stagger.mp4",
+      "sha256": "8348e074338ef3122c891a7911ab162707135098781f1f61bf62742ec9f7368a",
+      "historical_sha256": "8348e074338ef3122c891a7911ab162707135098781f1f61bf62742ec9f7368a",
+      "byte_identical": true,
+      "bytes": 254762,
+      "frames": 510
+    },
+    {
+      "name": "clip--thrust.mp4",
+      "videos_git_path": "../videos/thrust.mp4",
+      "sha256": "fedc91dea1c283cee330ae6f1886117c2a5a3397c56c60f7ecc6f9b465ba75ef",
+      "historical_sha256": "fedc91dea1c283cee330ae6f1886117c2a5a3397c56c60f7ecc6f9b465ba75ef",
+      "byte_identical": true,
+      "bytes": 314860,
+      "frames": 581
+    },
+    {
+      "name": "clip--victory.mp4",
+      "videos_git_path": "../videos/victory.mp4",
+      "sha256": "a46b488732cbba57829e5d2e3d115d5c19192e6b8c318090052eebe10a9cb695",
+      "historical_sha256": "a46b488732cbba57829e5d2e3d115d5c19192e6b8c318090052eebe10a9cb695",
+      "byte_identical": true,
+      "bytes": 246458,
+      "frames": 720
+    },
+    {
+      "name": "clip--walk.mp4",
+      "videos_git_path": "../videos/walk.mp4",
+      "sha256": "1cab6d4006a768086f42b2b971cb60eec25104913c45f1bd5c2abc4f867cbaa0",
+      "historical_sha256": "1cab6d4006a768086f42b2b971cb60eec25104913c45f1bd5c2abc4f867cbaa0",
+      "byte_identical": true,
+      "bytes": 861124,
+      "frames": 1734
+    },
+    {
+      "name": "clip--warrior_drill.mp4",
+      "videos_git_path": "../videos/warrior_drill.mp4",
+      "sha256": "6a418a1a553dd875625a0cfca926eab93338bc23ba67ab613f01a74f238423c2",
+      "historical_sha256": "6a418a1a553dd875625a0cfca926eab93338bc23ba67ab613f01a74f238423c2",
+      "byte_identical": true,
+      "bytes": 1504781,
+      "frames": 2561
+    },
+    {
+      "name": "fit--brawler.mp4",
+      "videos_git_path": "../loadouts/brawler.mp4",
+      "sha256": "ddae9ecfeafd5c040a19008e6510204e9ccc2061f800a23908cac1f4fb5f196f",
+      "historical_sha256": "ddae9ecfeafd5c040a19008e6510204e9ccc2061f800a23908cac1f4fb5f196f",
+      "byte_identical": true,
+      "bytes": 765364,
+      "frames": 1086
+    },
+    {
+      "name": "fit--guardian.mp4",
+      "videos_git_path": "../loadouts/guardian.mp4",
+      "sha256": "021c7a42677e481d236af1a0ab0287450f47212b48f92899bec0a4be78c11a71",
+      "historical_sha256": "021c7a42677e481d236af1a0ab0287450f47212b48f92899bec0a4be78c11a71",
+      "byte_identical": true,
+      "bytes": 790121,
+      "frames": 1159
+    },
+    {
+      "name": "fit--mage.mp4",
+      "videos_git_path": "../loadouts/mage.mp4",
+      "sha256": "82836eff06cb253d3b48959316d24b7615a94bf60533f2cd979445003087d449",
+      "historical_sha256": "82836eff06cb253d3b48959316d24b7615a94bf60533f2cd979445003087d449",
+      "byte_identical": true,
+      "bytes": 1021029,
+      "frames": 1503
+    },
+    {
+      "name": "fit--ranger.mp4",
+      "videos_git_path": "../loadouts/ranger.mp4",
+      "sha256": "5db16e078c8716099ddbaf0fe89ee9c7e2e8d5bfd4caf7aded1a052e8724dae4",
+      "historical_sha256": "5db16e078c8716099ddbaf0fe89ee9c7e2e8d5bfd4caf7aded1a052e8724dae4",
+      "byte_identical": true,
+      "bytes": 821295,
+      "frames": 1252
+    },
+    {
+      "name": "fit--warrior.mp4",
+      "videos_git_path": "../loadouts/warrior.mp4",
+      "sha256": "b7597325d488d5657941f4f23e6912562c6905ea08b77dfcf25ecf24d8097b09",
+      "historical_sha256": "b7597325d488d5657941f4f23e6912562c6905ea08b77dfcf25ecf24d8097b09",
+      "byte_identical": true,
+      "bytes": 923766,
+      "frames": 1332
+    }
+  ]
+}

@@ -1,0 +1,257 @@
+Independent reviewer: gauMilo, Linux x86_64 / Compatibility (OpenGL 4.5, Mesa llvmpipe).
+Candidate b597106732db7a3752028e7aa96138b202b081bc. Animation baseline 590a825965087db38c28578e8e5d0424156fc84a.
+Dispatch 55e98e2a87e6f69af45c7ff74a4f8636240bd112 changed only docs/visual/MILO_HANDOFF.md.
+Exact source and log paths shortened to make reproduction portable.
+No source changes. Windows rendered acceptance remains NOT_RUN.
+
+COMMANDS (candidate root unless noted)
+git worktree add --detach <checkout> b597106732db7a3752028e7aa96138b202b081bc
+python3 tools/bootstrap/setup.py --gut-archive <approved gut-v9.7.1.zip>  # exit 0; verifies pin
+python3 tools/bootstrap/check.py --godot "$(command -v godot)" --output <fresh-output>  # exit 0
+godot --version  # 4.7.2.stable.official.ed1daf0bf
+godot --headless --path . --editor --import --quit  # exit 0
+for script in smoke_test polish_smoke heroic_smoke cast_smoke; do godot --headless --path . -s "res://game/presentation/characters/production_lab/motion_v07/$script.gd"; done
+godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --quit-after 120 res://game/presentation/characters/production_lab/motion_v07/polish_lab.tscn  # exit 0
+godot --path . --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 -s <capture.gd> -- <output>  # exit 0
+godot --headless --path . -s <trace.gd> -- <trace.csv>  # exit 0
+ffmpeg -f rawvideo -pix_fmt rgb24 -s:v 1920x1080 -framerate 60 -i <segment.rgb> -an -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p <segment.mp4>
+ffmpeg -f concat -safe 0 -i <segments.txt> -c copy -movflags +faststart Godot-V073-Cast-AB.mp4
+ffmpeg -v error -xerror -i Godot-V073-Cast-AB.mp4 -f null -  # full decode, exit 0
+
+SETUP NOTES
+The first bootstrap preflight failed before tests because the pinned GUT archive had not been installed into addons/gut. Used the repository installer to unpack/verify the pin and reran into a fresh directory. The standalone editor's first run also warned that the isolated user:// ObjectDB snapshot folder did not exist. Created the local user-data directory and re-ran import with no errors. Xvfb reports VSync mode selection unavailable; it does not affect deterministic framebuffer sampling.
+
+CANONICAL BOOTSTRAP final: automation PASS; feature gate BLOCKED only for Windows/owner evidence.
+HEAD exact b597106732db7a3752028e7aa96138b202b081bc; dirty=false; exit 0
+428/428 canonical, plus 2/2 F00.
+F01: 45/45; exit=0
+F02: 32/32; exit=0
+F03: 62/62; exit=0
+F04: 29/29; exit=0
+F05: 22/22; exit=0
+F06: 21/21; exit=0
+F12: 22/22; exit=0
+F13: 25/25; exit=0
+F14: 16/16; exit=0
+F15: 14/14; exit=0
+DEMO1: 11/11; exit=0
+F10: 48/48; exit=0
+F11: 36/36; exit=0
+F07: 34/34; exit=0
+F07_CANONICAL: 2/2; exit=0
+F08: 5/5; exit=0
+F09: 4/4; exit=0
+
+Negative control intentional-failure: detector PASS; probe exit 1; test_failure
+Negative control zero-tests: detector PASS; probe exit 1; zero_tests
+Negative control timeout: detector PASS; probe exit 1; timeout
+Negative control missing-engine: detector PASS; probe exit 1; missing_engine
+Negative control wrong-engine: detector PASS; probe exit 1; wrong_version
+Negative control suite-mismatch: detector PASS; probe exit 1; suite_missing_script
+
+[regression/headless-smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F00_ENVIRONMENT {"active_rendering_driver":"opengl3","active_rendering_method":"gl_compatibility","adapter_api_version":"","adapter_name":"","adapter_vendor":"","configured_renderer":"gl_compatibility","display_server":"headless","engine":"4.7.2-stable (official)","os":"Linux","smoke_seconds":0.25}
+F00_SMOKE_READY
+F00_SMOKE_COMPLETE elapsed_seconds=0.180
+
+[regression/mvp-launch-smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F14_MVP_LAUNCH_READY classes=warrior,mage area=area_01
+
+[exits]
+import:0
+smoke_test:0
+polish_smoke:0
+heroic_smoke:0
+cast_smoke:0
+
+[smoke_test.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ORIGINAL MOTION V0.7 samples=12346 failures=0
+
+[polish_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+POLISH smoke weapon samples=2484 failures=0
+
+[heroic_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC SLASH V0.7.2 failures=0
+
+[cast_smoke.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HEROIC CAST samples=1442 min_free=4.5224781036377 release_gap=131.665451049805 failures=0
+
+[capture.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+RENDER gl_compatibility llvmpipe (LLVM 19.1.7, 256 bits)
+CAPTURE 01-Cast-right-1x size=(1920, 1080) fps=60 frames=70 duration=0.72 speed=1.0 phase=0.72 complete_loops=0 mirror=false
+CAPTURE 02-Cast-right-quarter size=(1920, 1080) fps=60 frames=199 duration=0.72 speed=0.25 phase=0.72 complete_loops=0 mirror=false
+CAPTURE 03-Cast-left-1x size=(1920, 1080) fps=60 frames=70 duration=0.72 speed=1.0 phase=0.72 complete_loops=0 mirror=true
+CAPTURE 04-Cast-left-quarter size=(1920, 1080) fps=60 frames=199 duration=0.72 speed=0.25 phase=0.72 complete_loops=0 mirror=true
+CAPTURE 05-Cast-right-body-quarter size=(1920, 1080) fps=60 frames=199 duration=0.72 speed=0.25 phase=0.72 complete_loops=0 mirror=false
+CAPTURE 06-Cast-left-body-quarter size=(1920, 1080) fps=60 frames=199 duration=0.72 speed=0.25 phase=0.72 complete_loops=0 mirror=true
+
+[trace.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Independent Cast trace: 721 samples per version
+
+[encode.log]
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "r_frame_rate": "60/1",
+            "duration": "15.600000",
+            "nb_frames": "936"
+        }
+    ]
+}
+
+Evidence bytes / SHA-256:
+Godot-Cast-left-poses.jpg	278846	a5690c23dfa5cf339aa0b59ba53462bdcfaf1c349f368460483d0487bdba96e4
+Godot-Cast-left-release-native.png	83945	99a83b4afed3d9dfae8d39f45ce3df6f28752f2e1fcc8768abf436afb88dc245
+Godot-Cast-right-body-native.png	81471	aac7d30f4a8188196472fd5e3962c9d9596e6063a2c5be024ae6da63a4e238f0
+Godot-Cast-right-poses.jpg	278409	c1926219095dfbe99a8787b29a611b05ef9dde40a107da3c514f428f1e55ef4a
+Godot-Cast-right-release-native.png	82827	50cdafa6407463df20a0e66818ef7470711eb7681722c449e9993a33f6b9145e
+Godot-V073-Cast-AB.mp4	790570	32d440deccd115cb115f4f9b6a2d7febaf2dd24d38aaf11b5c5e47152eaf5760
+INDEPENDENT_REVIEW.md	5922	a3105ce20f0a85a1784ba2886d44971ac799adff241d62fd6f8c0e19f26c919b
+
+[review-only driver: capture.gd]
+extends SceneTree
+const LAB=preload("res://game/presentation/characters/production_lab/motion_v07/polish_lab.tscn")
+const FPS=60
+var lab: Node2D
+var out: String
+func _initialize() -> void:
+ call_deferred("_go")
+func segment(name: String, id: int, speed_i: int, mirror: bool, gear: int, loops: int, size: Vector2i) -> void:
+ lab._select_index(id)
+ lab._set_speed(speed_i)
+ for c in lab._ui.get_children():
+  if c is OptionButton and c.item_count==5: c.select(speed_i)
+  if c is CheckButton and c.text=="Mirror": c.button_pressed=mirror
+ lab._set_mirror(mirror)
+ lab._gear.select(gear)
+ lab._set_gear(gear)
+ lab._set_pause(true)
+ lab._pause.set_pressed_no_signal(true)
+ var d: float=lab._period()
+ var speed: float=lab._speed
+ var file:=FileAccess.open(out+"/"+name+".rgb",FileAccess.WRITE)
+ assert(file!=null)
+ var frames:=ceili((d*loops)/speed*FPS)+1 if loops>0 else ceili((d/speed+0.42)*FPS)+1
+ for i: int in frames:
+  lab._elapsed=float(i)*speed/float(FPS) if loops>0 else minf(float(i)*speed/float(FPS),d)
+  lab._sample()
+  await RenderingServer.frame_post_draw
+  var im:=root.get_texture().get_image()
+  assert(im.get_size()==size)
+  if i==0 or i==frames-1:
+   assert(im.save_png(out+"/"+name+("-opening.png" if i==0 else "-ending.png"))==OK)
+  im.convert(Image.FORMAT_RGB8)
+  file.store_buffer(im.get_data())
+  assert(file.get_error()==OK)
+ file.close()
+ print("CAPTURE ",name," size=",size," fps=",FPS," frames=",frames," duration=",d," speed=",speed," phase=",lab._phase()," complete_loops=",floori(lab._elapsed/d) if loops>0 else 0, " mirror=",mirror)
+func _go() -> void:
+ out=OS.get_cmdline_user_args()[0]
+ root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ root.content_scale_size=Vector2i(1920,1080)
+ root.size=Vector2i(1920,1080)
+ lab=LAB.instantiate()
+ root.add_child(lab)
+ assert(lab._started and lab._rigs.size()==4)
+ print("RENDER ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name())
+ var size:=Vector2i(1920,1080)
+ await segment("01-Cast-right-1x",2,2,false,0,0,size)
+ await segment("02-Cast-right-quarter",2,0,false,0,0,size)
+ await segment("03-Cast-left-1x",2,2,true,0,0,size)
+ await segment("04-Cast-left-quarter",2,0,true,0,0,size)
+ lab._set_body_only(true)
+ for c in lab._ui.get_children():
+  if c is CheckButton and c.text=="Body only": c.button_pressed=true
+ await segment("05-Cast-right-body-quarter",2,0,false,0,0,size)
+ await segment("06-Cast-left-body-quarter",2,0,true,0,0,size)
+ root.size=Vector2i(1920,1080)
+ await process_frame
+ for left in [false,true]:
+  for body in [false,true]:
+   for phase: float in [0.110,0.200,0.221,0.265,0.320,0.390,0.426,0.490,0.720]:
+    lab._select_index(2)
+    lab._set_speed(0)
+    for c in lab._ui.get_children():
+     if c is OptionButton and c.item_count==5: c.select(0)
+     if c is CheckButton and c.text=="Mirror": c.button_pressed=left
+     if c is CheckButton and c.text=="Body only": c.button_pressed=body
+    lab._set_mirror(left)
+    lab._set_body_only(body)
+    lab._seek(phase)
+    await RenderingServer.frame_post_draw
+    var im:=root.get_texture().get_image()
+    assert(im.get_size()==Vector2i(1920,1080))
+    assert(im.save_png(out+"/native-%s-%s-%0.3f.png"%["left" if left else "right","body" if body else "prop",phase])==OK)
+ quit()
+
+[review-only driver: trace.gd]
+extends SceneTree
+const LIB = preload("res://game/presentation/characters/production_lab/motion_v07/motion_library.gd")
+const RIG = preload("res://game/presentation/characters/production_lab/motion_v07/original_rig.gd")
+func _initialize() -> void:
+ call_deferred("_go")
+func distance(rig: Node2D,p: Vector2) -> float:
+ var staff: Node2D = rig.get("_staff")
+ var nearest := INF
+ for child: Polygon2D in staff.get_children():
+  var pts:=PackedVector2Array()
+  for q: Vector2 in child.polygon:
+   pts.append(rig.to_local(child.to_global(q)))
+  if Geometry2D.is_point_in_polygon(p,pts):return 0.0
+  for k: int in pts.size():
+   nearest=minf(nearest,p.distance_to(Geometry2D.get_closest_point_to_segment(p,pts[k],pts[(k+1)%pts.size()])))
+ return nearest
+func _go() -> void:
+ var out := FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
+ assert(out!=null)
+ var rig := RIG.new()
+ root.add_child(rig)
+ await process_frame
+ out.store_csv_line(PackedStringArray(["version","ms","head_x","head_y","hip_x","hip_y","main_x","main_y","free_x","free_y","tip_x","tip_y","grip_error","wrist_gap","staff_free_center","staff_head_center","staff_floor_y"]))
+ for v: int in 2:
+  var lib:=LIB.new()
+  var ok:=lib.load_library("res://game/presentation/characters/production_lab/motion_v07/cast_baseline.json") if v==0 else lib.load_library()
+  assert(ok)
+  for ms: int in 721:
+   var p:=lib.sample_pose("cast",float(ms)*.001)
+   rig.sample_original(p,"staff")
+   var h:=rig.get_joint("head")
+   var m:=rig.get_joint("r_wrist")
+   var f:=rig.get_joint("l_wrist")
+   var tip:=rig.get_weapon_tip()
+   var hip: Vector2=p.hip
+   var row:=PackedStringArray([str(v),str(ms)])
+   for x: float in [h.x,h.y,hip.x,hip.y,m.x,m.y,f.x,f.y,tip.x,tip.y,rig.get_slot("main_hand").distance_to(m),m.distance_to(f),distance(rig,f),distance(rig,h),rig.visible_weapon_floor_y()]:
+    row.append("%.6f"%x)
+   out.store_csv_line(row)
+ out.close()
+ print("Independent Cast trace: 721 samples per version")
+ quit()

@@ -1,0 +1,251 @@
+{
+  "tested_head": "8b6336ad7762d9256e4b19044fb36bffab8d5f92",
+  "dirty": false,
+  "automation_verdict": "PASS",
+  "feature_verdict": "BLOCKED",
+  "canonical_test_count": 721,
+  "suites": [
+    {
+      "id": "F01",
+      "declared_tests": 45,
+      "executed_tests": 45,
+      "exit_code": 0
+    },
+    {
+      "id": "F02",
+      "declared_tests": 32,
+      "executed_tests": 32,
+      "exit_code": 0
+    },
+    {
+      "id": "F03",
+      "declared_tests": 65,
+      "executed_tests": 65,
+      "exit_code": 0
+    },
+    {
+      "id": "F04",
+      "declared_tests": 29,
+      "executed_tests": 29,
+      "exit_code": 0
+    },
+    {
+      "id": "F05",
+      "declared_tests": 22,
+      "executed_tests": 22,
+      "exit_code": 0
+    },
+    {
+      "id": "F06",
+      "declared_tests": 21,
+      "executed_tests": 21,
+      "exit_code": 0
+    },
+    {
+      "id": "F12",
+      "declared_tests": 22,
+      "executed_tests": 22,
+      "exit_code": 0
+    },
+    {
+      "id": "F13",
+      "declared_tests": 25,
+      "executed_tests": 25,
+      "exit_code": 0
+    },
+    {
+      "id": "F14",
+      "declared_tests": 18,
+      "executed_tests": 18,
+      "exit_code": 0
+    },
+    {
+      "id": "F15",
+      "declared_tests": 14,
+      "executed_tests": 14,
+      "exit_code": 0
+    },
+    {
+      "id": "DEMO1",
+      "declared_tests": 11,
+      "executed_tests": 11,
+      "exit_code": 0
+    },
+    {
+      "id": "F10",
+      "declared_tests": 48,
+      "executed_tests": 48,
+      "exit_code": 0
+    },
+    {
+      "id": "F11",
+      "declared_tests": 36,
+      "executed_tests": 36,
+      "exit_code": 0
+    },
+    {
+      "id": "F07",
+      "declared_tests": 34,
+      "executed_tests": 34,
+      "exit_code": 0
+    },
+    {
+      "id": "F07_CANONICAL",
+      "declared_tests": 2,
+      "executed_tests": 2,
+      "exit_code": 0
+    },
+    {
+      "id": "F08",
+      "declared_tests": 5,
+      "executed_tests": 5,
+      "exit_code": 0
+    },
+    {
+      "id": "F09",
+      "declared_tests": 4,
+      "executed_tests": 4,
+      "exit_code": 0
+    },
+    {
+      "id": "V01",
+      "declared_tests": 25,
+      "executed_tests": 25,
+      "exit_code": 0
+    },
+    {
+      "id": "V02",
+      "declared_tests": 16,
+      "executed_tests": 16,
+      "exit_code": 0
+    },
+    {
+      "id": "V03",
+      "declared_tests": 43,
+      "executed_tests": 43,
+      "exit_code": 0
+    },
+    {
+      "id": "V04",
+      "declared_tests": 50,
+      "executed_tests": 50,
+      "exit_code": 0
+    },
+    {
+      "id": "V05",
+      "declared_tests": 28,
+      "executed_tests": 28,
+      "exit_code": 0
+    },
+    {
+      "id": "V06",
+      "declared_tests": 21,
+      "executed_tests": 21,
+      "exit_code": 0
+    },
+    {
+      "id": "V08",
+      "declared_tests": 18,
+      "executed_tests": 18,
+      "exit_code": 0
+    },
+    {
+      "id": "V09",
+      "declared_tests": 34,
+      "executed_tests": 34,
+      "exit_code": 0
+    },
+    {
+      "id": "V11",
+      "declared_tests": 9,
+      "executed_tests": 9,
+      "exit_code": 0
+    },
+    {
+      "id": "V07",
+      "declared_tests": 10,
+      "executed_tests": 10,
+      "exit_code": 0
+    },
+    {
+      "id": "V10",
+      "declared_tests": 10,
+      "executed_tests": 10,
+      "exit_code": 0
+    },
+    {
+      "id": "V14",
+      "declared_tests": 24,
+      "executed_tests": 24,
+      "exit_code": 0
+    }
+  ],
+  "negative_controls": [
+    {
+      "control": "intentional-failure",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "test_failure"
+    },
+    {
+      "control": "zero-tests",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "zero_tests"
+    },
+    {
+      "control": "timeout",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "timeout"
+    },
+    {
+      "control": "missing-engine",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "missing_engine"
+    },
+    {
+      "control": "wrong-engine",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "wrong_version"
+    },
+    {
+      "control": "suite-mismatch",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "suite_missing_script"
+    }
+  ],
+  "win64_sha256": "8f0d9f049f9f22b083efcc9c0e3f6e44bff04b8b13a679bf639d0a2696984252",
+  "windows_runtime": "NOT_RUN",
+  "payload_sha256": {
+    "PLAY.txt": "0aaa9872190a577f5079aaabd9e3dab95883906a28e6598a2aa05f9fd53cae49",
+    "VOID-REBIRTH.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "VOID-REBIRTH.pck": "73ed2065b96a6f204381cf26d95a4da063cbb95416c2b41938efc6f3dd5ff5f5"
+  },
+  "packed_resource_count": {
+    "file_count": 422,
+    "live_motion_sha256": {
+      "game/presentation/characters/production_lab/equipment_v08/lock_overrides.json": "42f0ed32e90441246d459418fea0f25a79514c6713fb8b9b9a1f02fc4669e55d",
+      "game/presentation/characters/production_lab/motion_v07/library.json": "40348b5e9a3db26827ecfacdfe216b7717b73010a350f7faf58151ce364e22cb"
+    }
+  },
+  "source_allowlist_file_count": 413,
+  "source_allowlist_matches_26fb4e4": true,
+  "pck_smoke": [
+    "write: PASS",
+    "read: PASS"
+  ],
+  "equal_trace_sha256": [
+    "57097aab432866ae7194837bde93e6dde2c13cd11a0c31968ebd715b9fedd380  proof/parity/warrior-2/trace.jsonl",
+    "ef112a77723076652ada79481713775e2fd29de7318f066d454a4cdad2ead3ca  proof/parity/warrior-1/trace.jsonl",
+    "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df  proof/parity/warrior-4/trace.jsonl",
+    "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51  proof/parity/mage-4/trace.jsonl",
+    "cfd0c2b237456230a2391264cfd1bf68253d0ae084691e5e426304d1f154fb0f  proof/parity/mage-1/trace.jsonl",
+    "b12c7130ec265228c8f9141e0e450c4b7bfc251a378dee85915e9a1c42721c50  proof/parity/mage-2/trace.jsonl",
+    "9f2f2be1d7ec0ab61384cf49292e8dc5b0ce41ef28257814403e4a60752d58df  proof/presentation_parity/warrior-4/trace.jsonl",
+    "b4a821a4fa66b4ec7e10a5bbadb1ab1bd281c521a4f8a8d6ea20608ef4b58f51  proof/presentation_parity/mage-4/trace.jsonl"
+  ]
+}

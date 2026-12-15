@@ -1,0 +1,248 @@
+{
+  "clips": {
+    "fist_punch": {
+      "duration_s": 0.46,
+      "samples_per_facing": 57
+    },
+    "fists_ready": {
+      "duration_s": 1.0,
+      "samples_per_facing": 121
+    }
+  },
+  "failures": [],
+  "fill_polygons": {
+    "cold": 22,
+    "flame": 3
+  },
+  "floor_max_world_y": {
+    "cold": -140.139373779297,
+    "heated": -120.574066162109
+  },
+  "max_bone_local_basis_delta": 7.32436747057363e-05,
+  "max_bone_local_pos_delta_px": 0.00103580090217292,
+  "max_bone_position_delta_px": 0.00103580090217292,
+  "max_glove_version_origin_delta_px": 0.000818872533272952,
+  "max_hand_axis_error_px": 0.0,
+  "max_mirror_error_px": 0.000880261533893645,
+  "max_wrist_error_px": 0.0,
+  "mount_checks": 1424,
+  "overlap": {
+    "fist_punch:flame_vs_head": {
+      "peak_single_fill_px2": 0.0,
+      "samples_over_1px2": 0
+    },
+    "fist_punch:flame_vs_l_lower": {
+      "left": false,
+      "peak_single_fill_px2": 450.525207519531,
+      "samples_over_1px2": 114,
+      "time_s": 0.133333333333333
+    },
+    "fist_punch:flame_vs_l_upper": {
+      "left": false,
+      "peak_single_fill_px2": 453.648658752441,
+      "samples_over_1px2": 114,
+      "time_s": 0.0583333333333333
+    },
+    "fist_punch:flame_vs_neck": {
+      "peak_single_fill_px2": 0.0,
+      "samples_over_1px2": 0
+    },
+    "fist_punch:flame_vs_r_lower": {
+      "left": false,
+      "peak_single_fill_px2": 444.853290557861,
+      "samples_over_1px2": 114,
+      "time_s": 0.125
+    },
+    "fist_punch:flame_vs_r_upper": {
+      "left": false,
+      "peak_single_fill_px2": 454.168045043945,
+      "samples_over_1px2": 114,
+      "time_s": 0.0583333333333333
+    },
+    "fist_punch:flame_vs_torso": {
+      "left": false,
+      "peak_single_fill_px2": 754.61506652832,
+      "samples_over_1px2": 114,
+      "time_s": 0.0583333333333333
+    },
+    "fist_punch:solid_glove_vs_glove": {
+      "left": true,
+      "peak_single_fill_px2": 2581.36749267578,
+      "samples_over_1px2": 74,
+      "time_s": 0.0583333333333333
+    },
+    "fist_punch:solid_vs_head": {
+      "left": false,
+      "peak_single_fill_px2": 516.9912109375,
+      "samples_over_1px2": 112,
+      "time_s": 0.183333333333333
+    },
+    "fist_punch:solid_vs_l_lower": {
+      "left": true,
+      "peak_single_fill_px2": 585.665100097656,
+      "samples_over_1px2": 30,
+      "time_s": 0.108333333333333
+    },
+    "fist_punch:solid_vs_l_upper": {
+      "left": true,
+      "peak_single_fill_px2": 635.283203125,
+      "samples_over_1px2": 114,
+      "time_s": 0.075
+    },
+    "fist_punch:solid_vs_neck": {
+      "left": false,
+      "peak_single_fill_px2": 318.61328125,
+      "samples_over_1px2": 94,
+      "time_s": 0.183333333333333
+    },
+    "fist_punch:solid_vs_r_lower": {
+      "left": true,
+      "peak_single_fill_px2": 435.087585449219,
+      "samples_over_1px2": 96,
+      "time_s": 0.0583333333333333
+    },
+    "fist_punch:solid_vs_r_upper": {
+      "left": false,
+      "peak_single_fill_px2": 829.52587890625,
+      "samples_over_1px2": 114,
+      "time_s": 0.166666666666667
+    },
+    "fist_punch:solid_vs_torso": {
+      "left": true,
+      "peak_single_fill_px2": 761.287048339844,
+      "samples_over_1px2": 114,
+      "time_s": 0.1
+    },
+    "fist_punch:v1_glove_vs_glove": {
+      "left": false,
+      "peak_single_fill_px2": 1352.66522216797,
+      "samples_over_1px2": 32,
+      "time_s": 0.0583333333333333
+    },
+    "fist_punch:v1_solid_vs_head": {
+      "left": false,
+      "peak_single_fill_px2": 13.0634765625,
+      "samples_over_1px2": 76,
+      "time_s": 0.183333333333333
+    },
+    "fist_punch:v1_solid_vs_neck": {
+      "left": true,
+      "peak_single_fill_px2": 74.4248046875,
+      "samples_over_1px2": 82,
+      "time_s": 0.183333333333333
+    },
+    "fist_punch:v1_solid_vs_torso": {
+      "left": false,
+      "peak_single_fill_px2": 569.802978515625,
+      "samples_over_1px2": 106,
+      "time_s": 0.0
+    },
+    "fists_ready:flame_vs_head": {
+      "peak_single_fill_px2": 0.0,
+      "samples_over_1px2": 0
+    },
+    "fists_ready:flame_vs_l_lower": {
+      "left": true,
+      "peak_single_fill_px2": 369.913848876953,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:flame_vs_l_upper": {
+      "left": false,
+      "peak_single_fill_px2": 416.293159484863,
+      "samples_over_1px2": 242,
+      "time_s": 0.0
+    },
+    "fists_ready:flame_vs_neck": {
+      "peak_single_fill_px2": 0.0,
+      "samples_over_1px2": 0
+    },
+    "fists_ready:flame_vs_r_lower": {
+      "left": true,
+      "peak_single_fill_px2": 367.90185546875,
+      "samples_over_1px2": 242,
+      "time_s": 0.0
+    },
+    "fists_ready:flame_vs_r_upper": {
+      "left": false,
+      "peak_single_fill_px2": 416.009521484375,
+      "samples_over_1px2": 242,
+      "time_s": 0.0
+    },
+    "fists_ready:flame_vs_torso": {
+      "left": true,
+      "peak_single_fill_px2": 689.949096679688,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:solid_glove_vs_glove": {
+      "left": false,
+      "peak_single_fill_px2": 550.9091796875,
+      "samples_over_1px2": 242,
+      "time_s": 0.0
+    },
+    "fists_ready:solid_vs_head": {
+      "left": false,
+      "peak_single_fill_px2": 594.9560546875,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:solid_vs_l_lower": {
+      "peak_single_fill_px2": 0.0,
+      "samples_over_1px2": 0
+    },
+    "fists_ready:solid_vs_l_upper": {
+      "left": false,
+      "peak_single_fill_px2": 459.745300292969,
+      "samples_over_1px2": 242,
+      "time_s": 0.491666666666667
+    },
+    "fists_ready:solid_vs_neck": {
+      "left": true,
+      "peak_single_fill_px2": 334.158996582031,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:solid_vs_r_lower": {
+      "left": true,
+      "peak_single_fill_px2": 99.090087890625,
+      "samples_over_1px2": 242,
+      "time_s": 0.0
+    },
+    "fists_ready:solid_vs_r_upper": {
+      "left": true,
+      "peak_single_fill_px2": 551.755310058594,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:solid_vs_torso": {
+      "left": true,
+      "peak_single_fill_px2": 754.441986083984,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:v1_glove_vs_glove": {
+      "peak_single_fill_px2": 0.0,
+      "samples_over_1px2": 0
+    },
+    "fists_ready:v1_solid_vs_head": {
+      "left": false,
+      "peak_single_fill_px2": 34.90478515625,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:v1_solid_vs_neck": {
+      "left": true,
+      "peak_single_fill_px2": 66.59912109375,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    },
+    "fists_ready:v1_solid_vs_torso": {
+      "left": true,
+      "peak_single_fill_px2": 581.150604248047,
+      "samples_over_1px2": 242,
+      "time_s": 0.5
+    }
+  },
+  "sample_rate_hz": 120.0
+}

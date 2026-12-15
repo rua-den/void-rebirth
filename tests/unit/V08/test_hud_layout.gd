@@ -55,6 +55,7 @@ func test_arena_edges_and_centre_are_never_covered_by_hud_plates() -> void:
 
 func test_open_pack_keeps_the_arena_centre_clear() -> void:
 	var main: Control = await _running_main()
+	assert_null(main.find_child("PackAndEquipment", true, false), "closed pack is not instantiated")
 	main.call("_toggle_inventory")
 	await wait_process_frames(2)
 	var panel := main.find_child("PackAndEquipment", true, false) as Control
@@ -64,6 +65,8 @@ func test_open_pack_keeps_the_arena_centre_clear() -> void:
 	assert_false(panel.get_global_rect().has_point(centre), "the pack opens at the edge, not over the fight")
 	main.call("_toggle_inventory")
 	assert_false(panel.visible)
+	await wait_process_frames(2)
+	assert_null(main.find_child("PackAndEquipment", true, false), "closed pack is freed")
 
 
 func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:
@@ -83,4 +86,121 @@ func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:
 	var model: Dictionary = game.get_read_model()
 	assert_eq((controls["player_hp_label"] as Label).text, "%d / %d HP" % [int(model["player"]["hp"]), int(model["player"]["max_hp"])], "label matches the facade sample")
 	assert_eq((controls["wave_label"] as Label).text, "CONQUEST  ·  WAVE %02d / %02d" % [int(model["wave"]), int(model["wave_total"])])
+	game.stop_run()
+
+
+func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
+	var main: Control = await _running_main()
+	var portrait := main.find_child("HudPortrait", true, false) as ClassPreview
+	assert_not_null(portrait, "normal and defeated HUD use the still-preview path")
+	if portrait != null:
+		assert_true(portrait.still)
+	var original: Dictionary = (main.get("_last_model") as Dictionary).duplicate(true)
+	var model: Dictionary = original.duplicate(true)
+	model["wave"] = model.get("wave_total", 30)
+	model["boss"] = {"present": false}
+	main.call("_refresh", model)
+	main.call("_fit_arena")
+	var view := main.get("_arena_view") as Node2D
+	var zone: Rect2 = (main.get("_content") as Control).get_global_rect()
+	var ground := _arena_rect(main)
+	var silhouette := ground.grow_individual(180.0 * view.scale.x, 350.0 * view.scale.y, 180.0 * view.scale.x, 40.0 * view.scale.y)
+	assert_true(zone.grow(1.0).encloses(silhouette), "boss visual envelope fits above the spawn feet without HUD overlap")
+	assert_lte(view.scale.x, 1.0)
+	var reveal_position := view.position
+	var reveal_scale := view.scale
+	model["boss"] = {"present": true, "hp": 300, "max_hp": 600, "enraged": true}
+	main.call("_refresh", model)
+	main.call("_fit_arena")
+	assert_eq(view.position, reveal_position, "no second jump at boss reveal")
+	assert_eq(view.scale, reveal_scale)
+	model["run_mode"] = "FARM"
+	model["wave"] = int(model.get("wave_total", 30)) + 1
+	model["boss"] = {"present": false}
+	main.call("_refresh", model)
+	main.call("_fit_arena")
+	assert_false(bool(main.get("_boss_safe_fit")), "boss-free farm does not inherit the conquest margin")
+	main.call("_refresh", original)
+	main.call("_fit_arena")
+	assert_false(bool(main.get("_boss_safe_fit")), "ordinary wave restores ordinary fit")
+	assert_true(zone.grow(1.0).encloses(_arena_rect(main)))
+	(main.get("_game") as MvpGame).stop_run()
+
+
+func test_closed_pack_loot_updates_count_and_first_open_and_equip_use_committed_data() -> void:
+	var main: Control = await _running_main()
+	var game: MvpGame = main.get("_game")
+	# Keep this composition test deterministic; explicit game.step() still
+	# follows the normal authoritative boundary action path.
+	game.clock().set_process(false)
+	var button := main.find_child("CombatInventory", true, false) as Button
+	assert_not_null(button)
+	if button == null:
+		game.stop_run()
+		return
+	button.grab_focus()
+	assert_true(button.has_focus())
+	var signature: String = String(main.get("_layout_signature"))
+	var bar: ProgressBar = (main.get("_hud_controls") as Dictionary)["player_hp_bar"]
+	var before_count: int = game.get_read_model()["inventory"].size()
+	assert_null(main.find_child("PackAndEquipment", true, false))
+	# Deterministic loot admission fixture in the isolated profile; no
+	# dependence on RNG, enemy drops or synthetic replacement UI models.
+	var item: InventoryAdmitResult = game._inventory.admit(&"iron_falchion")
+	assert_true(item.is_accepted())
+	if not item.is_accepted():
+		game.stop_run()
+		return
+	main.call("_refresh", game.get_read_model())
+	assert_eq(button.text, "OPEN INVENTORY  ·  %d / 24" % (before_count + 1))
+	assert_eq(String(main.get("_layout_signature")), signature)
+	assert_same((main.get("_hud_controls") as Dictionary)["player_hp_bar"], bar)
+	assert_same(main.find_child("CombatInventory", true, false), button)
+	assert_true(button.has_focus(), "closed-pack loot does not steal focus")
+	assert_null(main.find_child("PackAndEquipment", true, false), "no hidden pack allocated")
+
+	button.pressed.emit()
+	await wait_process_frames(2)
+	var panel := main.find_child("PackAndEquipment", true, false) as Control
+	assert_not_null(panel, "first open constructs the current pack")
+	if panel == null:
+		game.stop_run()
+		return
+	assert_true(panel.is_visible_in_tree())
+	var equip := panel.find_child("Equip_%s" % item.item_instance_id, true, false) as Button
+	assert_not_null(equip, "newly admitted item is available on first open")
+	if equip == null:
+		game.stop_run()
+		return
+	assert_false(equip.disabled)
+	assert_eq(((panel.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "%d / 24" % (before_count + 1))
+	assert_true(game.get_read_model()["equipment"].get("weapon", {}).is_empty())
+	equip.pressed.emit()
+	assert_true(game.get_read_model()["equipment"].get("weapon", {}).is_empty(), "queued equip is not an early commit")
+	assert_true(game.step().ran)
+	await wait_process_frames(2)
+	var committed: Dictionary = game.get_read_model()
+	assert_eq(String(committed["equipment"].get("weapon", {}).get("item_instance_id", "")), item.item_instance_id)
+	assert_eq(String(committed["equipment"].get("weapon", {}).get("template_id", "")), "iron_falchion")
+	assert_eq(committed["inventory"].size(), before_count)
+	# The replaced panel can have an auto-generated name while the old
+	# sibling awaits queue_free(). Inspect the actual active panel.
+	assert_false(is_instance_valid(panel), "the pre-equip panel is freed")
+	panel = main.get("_inventory_panel") as Control
+	assert_not_null(panel, "the open pack remains mounted after the committed equip")
+	if is_instance_valid(panel):
+		assert_true(bool(main.get("_inventory_open")))
+		assert_true(panel.is_inside_tree())
+		assert_same(panel.get_parent(), main.get("_content"))
+		assert_true(panel.is_visible_in_tree())
+		assert_false(panel.is_queued_for_deletion())
+		assert_null(panel.find_child("Equip_%s" % item.item_instance_id, true, false), "equipped item leaves the pack rows")
+		assert_not_null(panel.find_child("Unequip_weapon", true, false), "committed weapon appears in its slot")
+		assert_eq(((panel.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "%d / 24" % before_count)
+		main.call("_toggle_inventory")
+		assert_false(bool(main.get("_inventory_open")))
+		assert_null(main.get("_inventory_panel"), "closing clears the active pack reference")
+		assert_false(panel.visible, "closing immediately hides the active pack")
+		await wait_process_frames(2)
+		assert_false(is_instance_valid(panel), "closing frees the actual refreshed pack")
 	game.stop_run()

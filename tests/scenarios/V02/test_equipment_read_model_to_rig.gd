@@ -2,6 +2,7 @@ extends GutTest
 ## V02 scenario: the rig mirrors only the committed facade read-model equipment. A queued (paused)
 ## equip command never changes the appearance; completion, unequip and reload do.
 
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const Support = preload("res://tests/unit/V01/rig_support.gd")
 
 var _game: MvpGame
@@ -64,3 +65,52 @@ func test_a_reloaded_profile_restores_the_same_look_for_a_fresh_rig() -> void:
 	assert_eq(rig.gear_entry(&"weapon").template_id, &"iron_falchion")
 	assert_eq(rig.find_child("WeaponGear", true, false).look.form_for(&"mage"), "iron-forked crystal staff", "the mage keeps a staff for the shared weapon id")
 	reloaded.session.dispose()
+
+
+func test_committed_equipment_changes_actual_locked_renderer_and_unequip_clears_it() -> void:
+	assert_true(_game.select_character(&"mage").accepted)
+	var weapon: InventoryAdmitResult = _game._inventory.admit(&"iron_falchion")
+	var armor: InventoryAdmitResult = _game._inventory.admit(&"ironbound_mail")
+	var charm: InventoryAdmitResult = _game._inventory.admit(&"ember_sigil")
+	assert_true(_game.start_run().accepted)
+	var rig := LiveRig.new()
+	rig.configure(ActorRef.create(1,1),&"mage")
+	add_child_autofree(rig)
+	rig.apply_equipment(_game.get_read_model()["equipment"])
+	var body := rig.body_renderer()
+	assert_eq(body.get_loadout(),"staff")
+	assert_eq(body.equipped_armor_tier(),0)
+	assert_eq(body.equipped_trinket_key(),&"")
+	var staff: Node2D = body.get("_staff")
+	var shaft := staff.get_child(0) as Polygon2D
+	var default_color := shaft.color
+	assert_true(_game.set_paused(true).accepted)
+	for item: InventoryAdmitResult in [weapon,armor,charm]:
+		assert_true(_game.equip(item.item_instance_id).accepted)
+	rig.apply_equipment(_game.get_read_model()["equipment"])
+	assert_eq(shaft.color,default_color,"uncommitted gear must not recolor")
+	assert_eq(body.equipped_armor_tier(),0)
+	assert_true(_game.set_paused(false).accepted)
+	assert_true(_game.step().ran)
+	rig.apply_equipment(_game.get_read_model()["equipment"])
+	assert_eq(rig.gear_entry(&"weapon").template_id,&"iron_falchion")
+	assert_eq(body.get_loadout(),"staff","same item ID remains class-correct staff")
+	assert_eq(shaft.color,GearDisplay.describe(&"iron_falchion").secondary.darkened(0.25))
+	assert_eq(body.equipped_armor_tier(),2)
+	assert_eq(body.equipped_trinket_key(),&"trinket_ember")
+	var parts: Array = body.get("_armor_parts")
+	var visible_count := 0
+	for part: Node2D in parts:
+		if part.is_visible_in_tree():
+			visible_count+=1
+	assert_gt(visible_count,0,"armor is a real equipped layer")
+	assert_eq(body.get_body_palette()["primary"],Color("17171c"))
+	for slot: StringName in [&"weapon",&"armor",&"trinket"]:
+		assert_true(_game.unequip(slot).accepted)
+	assert_true(_game.step().ran)
+	rig.apply_equipment(_game.get_read_model()["equipment"])
+	assert_eq(shaft.color,default_color,"default prop restored")
+	assert_eq(body.equipped_armor_tier(),0)
+	assert_eq(body.equipped_trinket_key(),&"")
+	for part: Node2D in parts:
+		assert_false(part.is_visible_in_tree(),"no permanent outfit after unequip")

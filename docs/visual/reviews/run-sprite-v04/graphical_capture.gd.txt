@@ -1,0 +1,77 @@
+extends SceneTree
+const LAB = preload("res://game/presentation/characters/production_lab/run_sprite_lab.tscn")
+var lab: Node2D
+var out: String
+var shot: FileAccess
+var cvs: FileAccess
+
+func _initialize() -> void:
+ call_deferred("_run")
+
+func capture(path: String) -> void:
+ await RenderingServer.frame_post_draw
+ var im := root.get_texture().get_image()
+ if im.save_png(path) != OK:
+  push_error("save failed: " + path)
+  quit(2)
+
+func stream(tag: String, speed: float, left: bool, armed: bool, n: int) -> void:
+ lab._set_facing(left)
+ lab._set_weapon(armed)
+ lab._set_speed(0 if speed == 0.25 else 2)
+ var sz := root.size
+ var pipe := FileAccess.open(out + "/" + tag + ".rgb", FileAccess.WRITE)
+ assert(pipe != null)
+ var previous := -1
+ for i: int in n:
+  lab._seek(fposmod(float(i) / 50.0 * speed, 0.72))
+  var index: int = lab._sprites[0].get_frame_index()
+  if index != previous:
+   cvs.store_line("%s,%d,%d,%.6f" % [tag, i, index + 1, lab._time])
+   previous = index
+  await RenderingServer.frame_post_draw
+  var im := root.get_texture().get_image()
+  if im.get_size() != sz:
+   push_error("capture resolution changed")
+   quit(2)
+   return
+  im.convert(Image.FORMAT_RGB8)
+  pipe.store_buffer(im.get_data())
+ pipe.close()
+ print("CAPTURE ", tag, " ", n, " frames at 50 FPS, ", sz, " speed ", speed)
+
+func _run() -> void:
+ out = OS.get_cmdline_user_args()[0]
+ root.content_scale_size = Vector2i(1920, 1080)
+ root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ root.size = Vector2i(1920, 1080)
+ lab = LAB.instantiate()
+ root.add_child(lab)
+ lab._paused = true
+ if not lab._sprites[0].available:
+  push_error(lab._sprites[0].load_status)
+  quit(3)
+  return
+ var stamp: Label = lab._label("REVIEW ONLY  |  LOCAL RECT TYPE FIX; NOT ORIGINAL BUILD", Vector2(1000, 28), 18)
+ stamp.modulate = Color("ffd38a")
+ print("RENDERER ", RenderingServer.get_current_rendering_method(), " ", RenderingServer.get_video_adapter_name())
+ print("SCALES ", lab._skeletons[0].scale, " / ", lab._sprites[0].scale, " & ", lab._skeletons[1].scale, " / ", lab._sprites[1].scale)
+ for direction: int in 2:
+  lab._set_facing(direction == 1)
+  for armed: int in 2:
+   lab._set_weapon(armed == 1)
+   for i: int in 12:
+    lab._seek(i * 0.06 + 0.001)
+    assert(lab._sprites[0].get_frame_index() == i)
+    await capture("%s/frame-%d-%d-%02d.png" % [out, direction, armed, i+1])
+ root.size = Vector2i(960, 540)
+ await process_frame
+ await RenderingServer.frame_post_draw
+ cvs = FileAccess.open(out + "/frame-transitions.csv", FileAccess.WRITE)
+ cvs.store_line("capture,output_frame,sprite_frame,phase_seconds")
+ await stream("AB-1x", 1.0, false, false, 396)
+ await stream("AB-quarter", 0.25, false, false, 1584)
+ await stream("Sword-quarter-mirror", 0.25, true, true, 288)
+ cvs.close()
+ quit(0)
+

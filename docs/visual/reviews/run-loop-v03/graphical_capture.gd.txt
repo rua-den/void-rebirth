@@ -1,0 +1,161 @@
+extends SceneTree
+const LAB=preload("res://game/presentation/characters/production_lab/character_lab.tscn")
+const RIG=preload("res://game/presentation/characters/production_lab/core_rig.tscn")
+var OUT:=OS.get_environment("VOID_RUN_REVIEW_OUTPUT")+"/"
+var lab:Node2D
+var h:Node2D
+var s:Node2D
+var player:AnimationPlayer
+var sp:AnimationPlayer
+var ui:Control
+var candidate:bool
+var fails:=0
+
+class NeutralStage extends Node2D:
+    func _draw()->void:
+        draw_rect(Rect2(0,0,1920,1080),Color("15131c"))
+        draw_rect(Rect2(72,150,1115,830),Color("252130"))
+        draw_rect(Rect2(1233,150,610,830),Color("211e2b"))
+        draw_line(Vector2(100,850),Vector2(1160,850),Color("8e68bc"),2)
+        draw_line(Vector2(1260,958),Vector2(1810,958),Color("8e68bc"),2)
+        for i:int in range(150,1110,55):
+            draw_line(Vector2(i,250),Vector2(i,850),Color("302a3b"))
+        for j:int in range(250,850,55):
+            draw_line(Vector2(100,j),Vector2(1160,j),Color("302a3b"))
+func _initialize()->void: call_deferred("run")
+func verdict(ok:bool,name:String)->void:
+    print("CHECK ","PASS" if ok else "FAIL"," ",name)
+    if not ok: fails+=1
+func b(name:String)->BaseButton:
+    for child:Node in ui.get_children():
+        if child is BaseButton and child.text==name:return child
+    return null
+func frames(n:int)->void:
+    for i:int in range(n): await process_frame
+func shot(n:String)->void:
+    await process_frame
+    await RenderingServer.frame_post_draw
+    var im:=root.get_texture().get_image()
+    verdict(im.get_size()==Vector2i(1920,1080) and im.save_png(OUT+n+".png")==OK,"PNG "+n)
+func key(down:bool)->void:
+    var e:=InputEventKey.new()
+    e.keycode=KEY_SPACE
+    e.pressed=down
+    Input.parse_input_event(e)
+    Input.flush_buffered_events()
+func label(n:String,p:Vector2,owner:Node)->void:
+    var l:=Label.new()
+    l.text=n
+    l.position=p
+    l.add_theme_font_size_override("font_size",31)
+    owner.add_child(l)
+func native_movie()->void:
+    var opts=OS.get_cmdline_user_args()
+    if opts.has("slow"):
+        b("Show joints / slots").button_pressed=true
+        lab.call("_set_speed",0.25)
+        for m:bool in [false,true]:
+            b("Mirror facing").button_pressed=m
+            b("Run").pressed.emit()
+            await frames(270)
+        quit(fails);return
+    for m:bool in [false,true]:
+        b("Mirror facing").button_pressed=m
+        b("Run").pressed.emit()
+        print("PRIMARY face_left=",m," framed_span=246 @30fps"," cycle=",player.current_animation_length," scale=",s.scale)
+        await frames(246)
+    quit(fails)
+func neutral_movie()->void:
+    lab.free()
+    var stage:=NeutralStage.new()
+    root.add_child(stage)
+    var big:=RIG.instantiate() as Node2D
+    var compact:=RIG.instantiate() as Node2D
+    big.position=Vector2(610,850)
+    compact.position=Vector2(1530,958)
+    big.scale=Vector2.ONE*1.75
+    compact.scale=Vector2.ONE*0.30
+    stage.add_child(big)
+    stage.add_child(compact)
+    label("V0.3 | actual unmodified Godot rig | static floor, no belt",Vector2(95,55),stage)
+    label("~98 PX / normal 1x",Vector2(1270,175),stage)
+    for m:bool in [false,true]:
+        big.call("set_facing_left",m)
+        compact.call("set_facing_left",m)
+        big.call("play_pose",&"run")
+        compact.call("play_pose",&"run")
+        await frames(246)
+    quit(fails)
+func audit()->void:
+    b("Run").pressed.emit()
+    verdict(absf(player.current_animation_length-0.72)<0.00001,"0.72 s")
+    verdict(player.get_animation(&"run").track_get_key_count(0)==37,"37 authored frames")
+    var margins:Dictionary={}
+    for m:bool in [false,true]:
+        b("Mirror facing").button_pressed=m
+        b("Pause").button_pressed=true
+        for part in [[0.0,0.22],[0.36,0.58]]:
+            var t0:float=part[0]
+            var t1:float=part[1]
+            var foot: String= "foot_r" if t0==0.0 else "foot_l"
+            h.call("sample_pose",t0)
+            var x0:Vector2=h.call("get_bone_position",foot)
+            var maxerr:=0.0
+            for i in range(220):
+                var t:=t0+float(i)/1000.0
+                h.call("sample_pose",t)
+                var actual:Vector2=h.call("get_bone_position",foot)
+                maxerr=maxf(maxerr,absf(actual.x-x0.x+(t-t0)*350.0*(-1.0 if m else 1.0)))
+            print("RUNTIME_BELT_ANKLE left=",m," foot=",foot," phase=",t0,"..",t1," error=",maxerr)
+        var positive:=0
+        var low:=0.0
+        for i in range(720):
+            h.call("sample_pose",float(i)/1000.0)
+            var box:Rect2=h.call("get_visual_bounds")
+            if box.end.y < -0.10: positive+=1
+            low=minf(low,box.end.y)
+        print("RUNTIME_SUPPORT left=",m," frames_airborne_above_0.1=",positive," peak_lift=",absf(low))
+        h.call("sample_pose",0.32)
+        s.call("sample_pose",0.32)
+        if m:
+            b("Show joints / slots").button_pressed=true
+            await shot("mirror-overlay")
+            b("Show joints / slots").button_pressed=false
+    b("Mirror facing").button_pressed=false
+    b("Run").grab_focus()
+    b("Pause").button_pressed=false
+    key(true);key(false);await process_frame
+    var start:=player.current_animation_position
+    var belt:float=h.call("get_run_preview_time")
+    await frames(7)
+    verdict(not player.is_playing() and absf(player.current_animation_position-start)<0.000001 and absf(float(h.call("get_run_preview_time"))-belt)<0.000001,"paused playback and belt freeze")
+    key(true);key(false);await frames(3)
+    verdict(player.is_playing() and absf(player.current_animation_position-start)>0.001,"focused Space resumes same Run")
+    for rate:float in [0.25,1.0,2.0]:
+        lab.call("_set_speed",rate)
+        b("Run").pressed.emit()
+        await frames(5)
+        verdict(absf(player.current_animation_position-rate*5.0/30.0)<0.04 and sp.speed_scale==rate,"speed "+str(rate))
+    b("Run").pressed.emit()
+    b("Pause").button_pressed=true
+    for phase in [["touchdown",0.0],["compression",0.08],["push-off",0.21],["flight",0.29],["recovery",0.49],["second-touchdown",0.36],["second-flight",0.65]]:
+        h.call("sample_pose",phase[1])
+        s.call("sample_pose",phase[1])
+        await shot(phase[0])
+    quit(fails)
+func run()->void:
+    root.size=Vector2i(1920,1080)
+    candidate=OS.get_cmdline_user_args().has("candidate")
+    lab=LAB.instantiate()
+    root.add_child(lab)
+    await process_frame
+    h=lab.get("_hero")
+    s=lab.get("_small")
+    ui=lab.get("_ui")
+    player=h.get("player")
+    sp=s.get("player")
+    print("RESOURCE ",(h.get("_atlas") as Texture2D).resource_path," compact=",s.scale," close=",h.scale)
+    var args:=OS.get_cmdline_user_args()
+    if args.has("neutral"): await neutral_movie()
+    elif args.has("audit"):await audit()
+    else:await native_movie()

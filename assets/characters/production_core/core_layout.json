@@ -1,0 +1,407 @@
+{
+  "atlas_size": [
+    256,
+    340
+  ],
+  "parts": {
+    "head": {
+      "rect": [
+        2,
+        2,
+        116,
+        112
+      ],
+      "pivot": [
+        58,
+        107
+      ],
+      "joint": [
+        105,
+        118
+      ],
+      "parent": "body",
+      "layer": 6,
+      "profile_layer": 6,
+      "profile_flip_h": false
+    },
+    "body": {
+      "rect": [
+        120,
+        2,
+        64,
+        108
+      ],
+      "pivot": [
+        31,
+        100
+      ],
+      "joint": [
+        105,
+        216
+      ],
+      "parent": "pelvis",
+      "layer": 4,
+      "profile_layer": 4,
+      "profile_flip_h": false
+    },
+    "upper_arm_l": {
+      "rect": [
+        186,
+        2,
+        44,
+        55
+      ],
+      "pivot": [
+        34,
+        13
+      ],
+      "joint": [
+        73,
+        141
+      ],
+      "parent": "body",
+      "layer": 2,
+      "profile_layer": 0,
+      "profile_flip_h": false
+    },
+    "forearm_l": {
+      "rect": [
+        2,
+        116,
+        38,
+        46
+      ],
+      "pivot": [
+        24,
+        9
+      ],
+      "joint": [
+        53,
+        174
+      ],
+      "parent": "upper_arm_l",
+      "layer": 3,
+      "profile_layer": 0,
+      "profile_flip_h": false
+    },
+    "hand_l": {
+      "rect": [
+        42,
+        116,
+        55,
+        69
+      ],
+      "pivot": [
+        37,
+        24
+      ],
+      "joint": [
+        46,
+        207
+      ],
+      "parent": "forearm_l",
+      "layer": 5,
+      "profile_layer": 1,
+      "profile_flip_h": false
+    },
+    "upper_arm_r": {
+      "rect": [
+        99,
+        116,
+        43,
+        57
+      ],
+      "pivot": [
+        8,
+        13
+      ],
+      "joint": [
+        137,
+        141
+      ],
+      "parent": "body",
+      "layer": 2,
+      "profile_layer": 2,
+      "profile_flip_h": false
+    },
+    "forearm_r": {
+      "rect": [
+        144,
+        116,
+        37,
+        45
+      ],
+      "pivot": [
+        13,
+        8
+      ],
+      "joint": [
+        157,
+        174
+      ],
+      "parent": "upper_arm_r",
+      "layer": 3,
+      "profile_layer": 3,
+      "profile_flip_h": false
+    },
+    "hand_r": {
+      "rect": [
+        183,
+        116,
+        55,
+        69
+      ],
+      "pivot": [
+        19,
+        24
+      ],
+      "joint": [
+        164,
+        207
+      ],
+      "parent": "forearm_r",
+      "layer": 5,
+      "profile_layer": 5,
+      "profile_flip_h": false
+    },
+    "upper_leg_l": {
+      "rect": [
+        2,
+        187,
+        49,
+        77
+      ],
+      "pivot": [
+        37,
+        15
+      ],
+      "joint": [
+        90,
+        216
+      ],
+      "parent": "pelvis",
+      "layer": 1,
+      "profile_layer": 0,
+      "profile_flip_h": false
+    },
+    "shin_l": {
+      "rect": [
+        53,
+        187,
+        59,
+        73
+      ],
+      "pivot": [
+        45,
+        10
+      ],
+      "joint": [
+        75,
+        261
+      ],
+      "parent": "upper_leg_l",
+      "layer": 2,
+      "profile_layer": 0,
+      "profile_flip_h": false
+    },
+    "foot_l": {
+      "rect": [
+        114,
+        187,
+        70,
+        37
+      ],
+      "pivot": [
+        49,
+        6
+      ],
+      "joint": [
+        63,
+        307
+      ],
+      "parent": "shin_l",
+      "layer": 3,
+      "profile_layer": 1,
+      "profile_flip_h": true
+    },
+    "upper_leg_r": {
+      "rect": [
+        186,
+        187,
+        48,
+        77
+      ],
+      "pivot": [
+        11,
+        15
+      ],
+      "joint": [
+        120,
+        216
+      ],
+      "parent": "pelvis",
+      "layer": 1,
+      "profile_layer": 1,
+      "profile_flip_h": false
+    },
+    "shin_r": {
+      "rect": [
+        2,
+        266,
+        56,
+        72
+      ],
+      "pivot": [
+        15,
+        10
+      ],
+      "joint": [
+        135,
+        261
+      ],
+      "parent": "upper_leg_r",
+      "layer": 2,
+      "profile_layer": 2,
+      "profile_flip_h": false
+    },
+    "foot_r": {
+      "rect": [
+        60,
+        266,
+        69,
+        36
+      ],
+      "pivot": [
+        22,
+        5
+      ],
+      "joint": [
+        147,
+        307
+      ],
+      "parent": "shin_r",
+      "layer": 3,
+      "profile_layer": 3,
+      "profile_flip_h": false
+    }
+  },
+  "schema_version": 2,
+  "root": {
+    "id": "pelvis",
+    "joint": [
+      105,
+      216
+    ],
+    "ground": [
+      105,
+      337
+    ]
+  },
+  "part_order": [
+    "body",
+    "head",
+    "upper_arm_l",
+    "forearm_l",
+    "hand_l",
+    "upper_arm_r",
+    "forearm_r",
+    "hand_r",
+    "upper_leg_l",
+    "shin_l",
+    "foot_l",
+    "upper_leg_r",
+    "shin_r",
+    "foot_r"
+  ],
+  "slots": {
+    "head_slot": {
+      "parent": "head",
+      "offset": [
+        0,
+        -100
+      ]
+    },
+    "shoulder_l": {
+      "parent": "upper_arm_l",
+      "offset": [
+        0,
+        0
+      ]
+    },
+    "shoulder_r": {
+      "parent": "upper_arm_r",
+      "offset": [
+        0,
+        0
+      ]
+    },
+    "main_hand": {
+      "parent": "hand_r",
+      "offset": [
+        9,
+        26
+      ]
+    },
+    "off_hand": {
+      "parent": "hand_l",
+      "offset": [
+        -9,
+        26
+      ]
+    },
+    "back_slot": {
+      "parent": "body",
+      "offset": [
+        0,
+        -70
+      ]
+    },
+    "vfx_body": {
+      "parent": "body",
+      "offset": [
+        0,
+        -53
+      ]
+    },
+    "vfx_feet": {
+      "parent": "rig",
+      "offset": [
+        0,
+        0
+      ]
+    }
+  },
+  "variants": {
+    "core_atlas.webp": {
+      "size": [
+        192,
+        255
+      ],
+      "sha256": "c8bfc70c3df427abad7184d8cbefee45cb57f38101f2a1a893df25c3340e8bf5"
+    },
+    "core_atlas.png": {
+      "size": [
+        256,
+        340
+      ],
+      "sha256": "8bcd333643a81b267b3a12b6fdb888819c12dcb97c23dcb77f1f659b2685d4de",
+      "optional": true
+    }
+  },
+  "profile_head": {
+    "file": "profile_head.webp",
+    "size": [
+      87,
+      84
+    ],
+    "logical_size": [
+      116,
+      112
+    ],
+    "pivot": [
+      58,
+      107
+    ],
+    "sha256": "f602595a1961d78bfce903d3620e103690f7418d6c5a9eb39caaef535951ffa2"
+  }
+}

@@ -1,0 +1,3 @@
+# Retired external-motion experiment (historical only)
+
+The owner directed that the third-party animation pack be a visual reference only, not a dependency or source of motion. V0.7 is an independently authored library. The V0.6 converter, lab, and third-party runtime have been removed from the active tree. No history was rewritten. The prior code, MIT notice and reports remain at commit `2a9d14379bbc6ede6fe2bb44a1a442a3d7d5bd4a`. Local ignore guards remain to keep any already-downloaded licensed source out of version control. Do not reuse, force-add, or distribute that source. See [original V0.7](../motion_v07/README.md).

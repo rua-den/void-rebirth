@@ -1,0 +1,62 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+[PLAYTEST][LIFECYCLE] startup normal_launch
+[PERF_CONFIG] static_cache_requested=true active=true editor=true target=1920x1080
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={} generation=0 attempt=0
+[PLAYTEST][LIFECYCLE] profile_ready character=player_warrior
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"weapon":{"item_instance_id":"player_warrior#1","template_id":"iron_falchion"}} generation=0 attempt=0
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#2","template_id":"ironbound_mail"},"weapon":{"item_instance_id":"player_warrior#1","template_id":"iron_falchion"}} generation=0 attempt=0
+[PLAYTEST][EQUIPMENT] committed character=player_warrior equipment={"armor":{"item_instance_id":"player_warrior#2","template_id":"ironbound_mail"},"trinket":{"item_instance_id":"player_warrior#3","template_id":"ember_sigil"},"weapon":{"item_instance_id":"player_warrior#1","template_id":"iron_falchion"}} generation=0 attempt=0
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->RUNNING character=player_warrior generation=1 attempt=1
+FARM_QA_WARM class=warrior variant=off tick=0
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=270 actor=7 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=360 actor=6 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=474 actor=10 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=530 actor=4 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=543 actor=11 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=588 actor=11 target=1
+[PERF] scope=player_warrior:4:FARM:g1:a1 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=595 frames=29 seconds=5.15 mean_fps=5.63 p95_ms=213.11 p99_ms=300.14 max_ms=300.14 hitches_over_33ms=29 draw_calls=2716 nodes=823 enemies=10 dying=3 fx=11 contact_queue=2 contact_fallbacks=1
+[PERF_WORK] scope=player_warrior:4:FARM:g1:a1 frames=29 step_pipeline_mean_ms=30.080 step_pipeline_peak_ms=59.040 steps=580 steps_per_sec=112.57 draw_calls_mean=2224.7 draw_calls_peak=2714 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106709209
+FARM_QA_BEGIN class=warrior variant=off tick=600 screen=(1920, 1080) client=(1920, 1080) viewport=(1920.0, 1080.0) cap=60 vsync=0 adapter=llvmpipe (LLVM 19.1.7, 256 bits)
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=629 actor=9 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=730 actor=16 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=771 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=791 actor=19 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=825 actor=20 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=898 actor=5 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=941 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=979 actor=15 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=986 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=991 actor=13 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1030 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1039 actor=15 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1051 actor=13 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1090 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1099 actor=15 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1134 actor=24 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1179 actor=24 target=1
+[PERF] scope=player_warrior:4:FARM:g1:a1 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=1160 frames=30 seconds=4.98 mean_fps=6.02 p95_ms=188.73 p99_ms=193.11 max_ms=193.11 hitches_over_33ms=30 draw_calls=1935 nodes=691 enemies=6 dying=3 fx=12 contact_queue=2 contact_fallbacks=6
+[PERF_WORK] scope=player_warrior:4:FARM:g1:a1 frames=30 step_pipeline_mean_ms=30.182 step_pipeline_peak_ms=43.244 steps=600 steps_per_sec=120.47 draw_calls_mean=2580.2 draw_calls_peak=2924 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106709209
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1204 actor=21 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1233 actor=25 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1294 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1384 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1418 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1467 actor=26 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1890 actor=30 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1902 actor=32 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=1 tick=1931 actor=36 target=1
+[PERF] scope=player_warrior:4:FARM:g1:a1 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=2440 frames=64 seconds=10.09 mean_fps=6.34 p95_ms=189.90 p99_ms=217.30 max_ms=217.30 hitches_over_33ms=64 draw_calls=2719 nodes=823 enemies=10 dying=3 fx=12 contact_queue=2 contact_fallbacks=17
+[PERF_WORK] scope=player_warrior:4:FARM:g1:a1 frames=64 step_pipeline_mean_ms=22.815 step_pipeline_peak_ms=55.524 steps=1280 steps_per_sec=126.87 draw_calls_mean=1880.2 draw_calls_peak=3115 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106709209
+[PERF] scope=player_warrior:4:FARM:g1:a1 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=3680 frames=62 seconds=10.06 mean_fps=6.16 p95_ms=192.81 p99_ms=220.49 max_ms=220.49 hitches_over_33ms=62 draw_calls=2644 nodes=813 enemies=10 dying=3 fx=6 contact_queue=2 contact_fallbacks=24
+[PERF_WORK] scope=player_warrior:4:FARM:g1:a1 frames=62 step_pipeline_mean_ms=20.330 step_pipeline_peak_ms=70.720 steps=1240 steps_per_sec=123.28 draw_calls_mean=1762.8 draw_calls_peak=2902 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106709209
+[PERF] scope=player_warrior:4:FARM:g1:a1 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=4940 frames=63 seconds=10.09 mean_fps=6.24 p95_ms=194.65 p99_ms=254.58 max_ms=254.58 hitches_over_33ms=63 draw_calls=2017 nodes=671 enemies=9 dying=0 fx=0 contact_queue=0 contact_fallbacks=35
+[PERF_WORK] scope=player_warrior:4:FARM:g1:a1 frames=63 step_pipeline_mean_ms=22.913 step_pipeline_peak_ms=86.902 steps=1260 steps_per_sec=124.85 draw_calls_mean=1928.7 draw_calls_peak=2967 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=107015043
+[PERF] scope=player_warrior:4:FARM:g1:a1 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=6120 frames=58 seconds=9.94 mean_fps=5.84 p95_ms=207.72 p99_ms=232.51 max_ms=232.51 hitches_over_33ms=58 draw_calls=1503 nodes=615 enemies=4 dying=3 fx=11 contact_queue=2 contact_fallbacks=43
+[PERF_WORK] scope=player_warrior:4:FARM:g1:a1 frames=58 step_pipeline_mean_ms=32.781 step_pipeline_peak_ms=54.538 steps=1160 steps_per_sec=116.75 draw_calls_mean=2480.8 draw_calls_peak=2937 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=107015043
+FARM_QA_END {"adapter":"llvmpipe (LLVM 19.1.7, 256 bits)","cache_active":true,"class":"warrior","end_tick":6140,"fallback_begin":1,"fallback_end":43,"first_tick":600,"fps_cap":60,"logical_viewport":"(1920.0, 1080.0)","reason":"duration","renderer":"gl_compatibility","requested_seconds":45.0,"screen":"(1920, 1080)","variant":"off","vsync":0,"warmup_seconds":5.0,"window":"(1920, 1080)"}
+FARM_QA_SCREENSHOT (1920, 1080) status=0
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:PAUSED->MENU character=player_warrior generation=1 attempt=1

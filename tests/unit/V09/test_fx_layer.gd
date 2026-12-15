@@ -255,3 +255,17 @@ func test_malformed_rows_are_rejected_without_error() -> void:
 	var bad: Dictionary = {"type": SimEvent.ATTACK_HIT, "generation": 1}
 	assert_eq(_fx.apply_events(FxTestRows.rows([bad, {"type": &"unknown"}, {}])), 0)
 	assert_eq(_fx.live_count(), 0)
+
+
+func test_reduced_live_budget_and_speed_switch_trim_existing_pool() -> void:
+	var items: Array[Dictionary] = []
+	for i: int in 20:
+		items.append(FxTestRows.hit(i+1, 1, i+2, 10))
+	_fx.apply_events(items)
+	_fx.set_reduced_effects(true)
+	assert_eq(_fx.effective_capacity(), 48)
+	assert_lte(_fx.live_count(), 48)
+	_fx.set_presentation_clock(false, 4)
+	assert_eq(_fx.effective_capacity(), 24)
+	assert_lte(_fx.live_count(), 24)
+	assert_lte(_fx.count_kind(FxEffect.Kind.NUMBER), 6)

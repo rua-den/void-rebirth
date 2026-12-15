@@ -5,9 +5,11 @@ extends IntentSource
 
 var victim: ActorRef
 var at_tick: int = 0
+# Test-only fault injection; production controller context cannot remove actors.
+var remove_actor_for_test: Callable
 
 
-func produce(host: SimulationHost, snapshot: SimulationSnapshot) -> IntentBatch:
+func produce(_query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	if snapshot.tick == at_tick:
-		host.remove_actor(victim)
+		remove_actor_for_test.call(victim)
 	return IntentBatch.new()

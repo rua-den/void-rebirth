@@ -1,0 +1,288 @@
+extends StickmanRig
+## Normal-launch V0.9 adapter. Reuses the existing PlayerRig event priority,
+## bounded pending action, snapshot identity, pause and presentation clock.
+## It builds ONE locked renderer instead of instancing a hidden legacy rig.
+const Body = preload("res://game/presentation/characters/live/live_equipment_rig.gd")
+const ATLAS_FLAG := "--warrior-body-atlas"
+const ATLAS_BODY_PATH := "res://game/presentation/characters/live/live_atlas_body.gd"
+const MotionSampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
+const LOGICAL_TO_RIG := 0.2
+const ANCHOR_MOUNTS := {
+    &"BodyAnchor":"chest",&"TrinketAnchor":"waist",
+    &"BackShoulderAnchor":"shoulder_l",&"FrontShoulderAnchor":"shoulder_r",
+    &"BackHand":"off_hand",&"FrontHand":"main_hand",
+    &"BackAnkleAnchor":"boot_l",&"FrontAnkleAnchor":"boot_r"
+}
+const ANCHOR_JOINTS := {
+    &"HipAnchor":"hip",&"NeckAnchor":"neck",&"HeadAnchor":"head",
+    &"BackElbowAnchor":"l_elbow",&"FrontElbowAnchor":"r_elbow",
+    &"BackKneeAnchor":"l_knee",&"FrontKneeAnchor":"r_knee"
+}
+var _motion := MotionSampler.new()
+var _body: Body
+var _motion_ready := false
+var _render_pose: Dictionary = {}
+var _render_clip := ""
+var _render_gear := "none"
+# Live resolved strikes have a short authored anticipation and a latched
+# contact key. Preview and legacy play_combat_action retain their full clips.
+const LIVE_SLASH_LEAD: float = 0.125
+const LIVE_SLASH_CONTACT: float = 0.225
+const LIVE_CAST_LEAD: float = 0.20
+const LIVE_CAST_CONTACT: float = 0.32
+var _live_contact_active := false
+var _live_contact_reached := false
+var _live_contact_first_frame := false
+var _live_hurt_pending := false
+
+func _ready() -> void:
+    _apply_gear()
+    _apply_facing()
+    _sync_body()
+
+func _build_rig() -> void:
+    for child: Node in get_children():
+        remove_child(child)
+        child.free()
+    _render_pose.clear()
+    _motion_ready = _motion.load_library()
+    if not _motion_ready:
+        push_error("Locked player motion load failed: "+_motion.library.error)
+        return
+    _body = _build_body_renderer()
+    _body.name = "LockedCharacterBody"
+    _body.scale = Vector2.ONE*LOGICAL_TO_RIG
+    add_child(_body)
+
+# Keep the stock renderer and asset load path for the default or Mage.
+func _build_body_renderer() -> Body:
+    if class_id==&"warrior" and OS.get_cmdline_user_args().has(ATLAS_FLAG) and ResourceLoader.exists(ATLAS_BODY_PATH):
+        var atlas_script := load(ATLAS_BODY_PATH) as Script
+        if atlas_script!=null and atlas_script.can_instantiate():
+            var atlas_renderer := atlas_script.new() as Body
+            if atlas_renderer!=null:
+                return atlas_renderer
+    return Body.new()
+
+
+func _class_gear() -> String:
+    return "staff" if class_id==&"mage" else "sword"
+
+func _clip_length(clip: StringName) -> float:
+    if not _motion_ready:
+        return 1.0
+    match clip:
+        &"attack":
+            return _motion.duration("slash_1")
+        &"hurt":
+            return _motion.duration("hit")
+        &"idle":
+            return _motion.duration(_motion.idle_id(_class_gear()))
+        _:
+            return _motion.duration(String(clip))
+
+func stride_length_world() -> float:
+    if not _motion_ready:
+        return super.stride_length_world()
+    return maxf(0.001,display_scale*LOGICAL_TO_RIG*_motion.stride())
+
+func _process(frame_delta: float) -> void:
+    if _presentation_paused or not _motion_ready:
+        return
+    var delta := frame_delta*_presentation_speed
+    if _live_contact_active and not _dead:
+        # Show the anticipation and the exact contact even if a slow frame
+        # or 4x clock would otherwise jump over both keys.
+        if _live_contact_first_frame:
+            _live_contact_first_frame = false
+            return
+        if _live_contact_reached:
+            return
+        delta = minf(delta, maxf(0.0, live_contact_time()-_action_t))
+    _clock += delta
+    _step(delta)
+    _apply_pose()
+    if _live_contact_active and _action_active and _action_t >= live_contact_time()-0.00001:
+        _live_contact_reached = true
+
+
+func live_contact_time() -> float:
+    return LIVE_CAST_CONTACT if class_id==&"mage" else LIVE_SLASH_CONTACT
+
+
+## Start only after the previous action's protected first 55% or hurt has
+## ended. The arena queues acknowledged feedback separately, with a deadline.
+func begin_live_contact(direction: float) -> bool:
+    if not _motion_ready or _dead or _hurt_active or _live_contact_active or _presentation_paused:
+        return false
+    if _action_active and _action_t < _clip_length(action_clip())*0.55:
+        return false
+    _preview_mode = false
+    _begin_action(direction)
+    _action_t = LIVE_CAST_LEAD if class_id==&"mage" else LIVE_SLASH_LEAD
+    _live_contact_active = true
+    _live_contact_reached = false
+    _live_contact_first_frame = true
+    _live_hurt_pending = false
+    _refresh_pose()
+    _apply_pose()
+    return true
+
+
+func live_contact_ready() -> bool:
+    return _live_contact_active and _live_contact_reached and not _dead
+
+
+func finish_live_contact() -> void:
+    _live_contact_active = false
+    _live_contact_reached = false
+    _live_contact_first_frame = false
+    var hurt := _live_hurt_pending
+    _live_hurt_pending = false
+    if hurt and not _dead:
+        super.play_hurt(actor_ref)
+
+
+func play_hurt(p_actor_ref: ActorRef) -> bool:
+    # A confirmed strike already in its short anticipation may reach its
+    # contact before the cosmetic flinch; terminal death still wins.
+    if _live_contact_active and not _dead and actor_ref.equals(p_actor_ref):
+        _live_hurt_pending = true
+        return true
+    return super.play_hurt(p_actor_ref)
+
+
+func play_death(p_actor_ref: ActorRef) -> bool:
+    var accepted := super.play_death(p_actor_ref)
+    if accepted:
+        _live_contact_active = false
+        _live_contact_reached = false
+        _live_contact_first_frame = false
+        _live_hurt_pending = false
+    return accepted
+
+func _apply_facing() -> void:
+    # The child owns mirror for both its procedural drawing and Skeleton2D.
+    # Never also reflect the outer node: that would double-mirror equipment.
+    scale = Vector2.ONE*display_scale
+    if is_instance_valid(_body) and _body.is_node_ready():
+        _body.set_facing_left(_facing<0.0)
+
+## Compute the direction without mutating the displayed pose. PlayerRig applies this
+## value only when the associated visual action actually begins.
+func resolved_target_facing(target: Vector2) -> float:
+    if not target.is_finite() or _dead:
+        return _facing
+    var origin := _last_position if _has_last_position else position
+    var dx := target.x-origin.x
+    if absf(dx)>0.01:
+        return -1.0 if dx<0.0 else 1.0
+    return _facing
+
+func facing_direction() -> float:
+    return _facing
+
+func _allows_movement_facing() -> bool:
+    return not (_action_active or _hurt_active or _dead or _presentation_paused)
+
+func _apply_gear() -> void:
+    if is_instance_valid(_body) and _body.is_node_ready() and _gear.has(GearDisplay.SLOT_WEAPON):
+        _body.apply_looks(_gear)
+
+func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
+    if not _motion_ready:
+        return
+    var gear := _class_gear()
+    var clip := _motion.idle_id(gear)
+    var time := _clock
+    if _dead:
+        clip = "death"
+        time = _death_t
+    elif _hurt_active:
+        clip = "hit"
+        time = _hurt_t
+    elif _action_active:
+        clip = _motion.attack_id(gear)
+        time = _action_t
+    elif _preview_mode and _preview_kind==&"dash":
+        clip = "dash"
+        time = _clock
+    elif _run_weight>0.5:
+        clip = "run"
+    _render_clip = clip
+    _render_gear = "none" if clip in ["death","dash"] else gear
+    _render_pose = _motion.sample(gear,_clock,_phase,_run_weight,clip,time)
+    _sync_body()
+
+func _sync_body() -> void:
+    if is_instance_valid(_body) and _body.is_node_ready() and not _render_pose.is_empty():
+        _body.sample_equipment(_render_pose,_render_gear)
+
+func body_renderer() -> Body:
+    return _body
+
+func rendered_motion_id() -> String:
+    return _render_clip
+
+func rendered_pose() -> Dictionary:
+    return _render_pose.duplicate(true)
+
+func anchor(anchor_name: StringName) -> Node2D:
+    if not is_instance_valid(_body) or not _body.is_node_ready():
+        return null
+    if anchor_name==&"WeaponAnchor":
+        return _body.weapon_node()
+    if ANCHOR_MOUNTS.has(anchor_name):
+        return _body.mount_node(ANCHOR_MOUNTS[anchor_name])
+    if ANCHOR_JOINTS.has(anchor_name):
+        return _body.joint_node(ANCHOR_JOINTS[anchor_name])
+    return null
+
+func rig_local(node: Node2D,offset: Vector2 = Vector2.ZERO) -> Vector2:
+    var point := super.rig_local(node,offset)
+    point.x *= _facing
+    return point
+
+func _bounds(p: Dictionary,gear: String) -> Rect2:
+    if p.is_empty():
+        return Rect2(Vector2(-1,-1),Vector2(2,2))
+    var head: Vector2 = p["head"]
+    var box := Rect2(head-Vector2(40,40),Vector2(80,80))
+    for id: String in ["hip","neck","r_elbow","l_elbow","r_wrist","l_wrist","r_knee","l_knee","r_ankle","l_ankle","r_heel","l_heel","r_toe","l_toe"]:
+        var point: Vector2 = p[id]
+        # Conservative visual bounds for body, armor and trinket fit parts.
+        box = box.expand(point-Vector2(18,18)).expand(point+Vector2(18,18))
+    if gear!="none":
+        var grip: Vector2 = p["r_wrist"]
+        var direction: Vector2 = p["sword"]
+        var back := -64.0 if gear=="staff" else -15.0
+        var front := 120.0 if gear=="staff" else 124.0
+        for point: Vector2 in [grip+direction*back,grip+direction*front]:
+            box = box.expand(point-Vector2(15,15)).expand(point+Vector2(15,15))
+    return box
+
+func body_height() -> float:
+    return _bounds(_render_pose,"none").size.y*LOGICAL_TO_RIG*display_scale
+
+func visual_height() -> float:
+    return maxf(1.0,-_bounds(_render_pose,_render_gear).position.y)*LOGICAL_TO_RIG*display_scale
+
+func neutral_bounds() -> Rect2:
+    var box := _bounds(_render_pose,_render_gear)
+    return Rect2(box.position*LOGICAL_TO_RIG,box.size*LOGICAL_TO_RIG)
+
+func preview_bounds() -> Rect2:
+    # Includes entire approved action and neutral breathing cycle. Used only
+    # by menu SubViewport fit, never by authoritative world bounds/hitboxes.
+    if not _motion_ready:
+        return Rect2(Vector2(-20,-60),Vector2(40,60))
+    var gear := _class_gear()
+    var clip := _motion.attack_id(gear)
+    var box := _bounds(_motion.sample(gear,0.0,0.0,0.0,"",0.0),gear)
+    for i: int in range(33):
+        var t := float(i)/32.0
+        box = box.merge(_bounds(_motion.sample(gear,0.0,0.0,0.0,clip,t*_motion.duration(clip)),gear))
+    for i: int in range(9):
+        var t := float(i)/8.0
+        box = box.merge(_bounds(_motion.sample(gear,t*_motion.duration(_motion.idle_id(gear)),0.0,0.0,"",0.0),gear))
+    return Rect2(box.position*LOGICAL_TO_RIG,box.size*LOGICAL_TO_RIG)

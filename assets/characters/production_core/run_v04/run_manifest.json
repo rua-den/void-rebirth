@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "source_sha256": "00cdcb5fc8c10179a76fd115effc557247b2312ce9670b0d29f64cdbae75b7fd",
+  "atlas_sha256": "9c4ea0dd04a849c9587bd8e6cc55d4cd64ab0b591db6d4621919ab159bc9b6ff",
+  "atlas_size": [
+    1536,
+    1152
+  ],
+  "cell_size": 384,
+  "root": [
+    192,
+    356
+  ],
+  "logical_scale": 1,
+  "cycle_seconds": 0.72,
+  "fps": 16.666666666666668,
+  "frames": [
+    {
+      "index": 0,
+      "source_cell": [
+        0,
+        0
+      ],
+      "rect": [
+        0,
+        0,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        274,
+        218
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 0
+    },
+    {
+      "index": 1,
+      "source_cell": [
+        1,
+        0
+      ],
+      "rect": [
+        384,
+        0,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        267,
+        237
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 0
+    },
+    {
+      "index": 2,
+      "source_cell": [
+        2,
+        0
+      ],
+      "rect": [
+        768,
+        0,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        271,
+        210
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 0
+    },
+    {
+      "index": 3,
+      "source_cell": [
+        3,
+        0
+      ],
+      "rect": [
+        1152,
+        0,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        287,
+        188
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 0
+    },
+    {
+      "index": 4,
+      "source_cell": [
+        0,
+        1
+      ],
+      "rect": [
+        0,
+        384,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        303,
+        189
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 50
+    },
+    {
+      "index": 5,
+      "source_cell": [
+        1,
+        1
+      ],
+      "rect": [
+        384,
+        384,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        282,
+        217
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 7
+    },
+    {
+      "index": 6,
+      "source_cell": [
+        2,
+        1
+      ],
+      "rect": [
+        768,
+        384,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        280,
+        221
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 0
+    },
+    {
+      "index": 7,
+      "source_cell": [
+        3,
+        1
+      ],
+      "rect": [
+        1152,
+        384,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        277,
+        232
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 0
+    },
+    {
+      "index": 8,
+      "source_cell": [
+        0,
+        2
+      ],
+      "rect": [
+        0,
+        768,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        286,
+        207
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 2
+    },
+    {
+      "index": 9,
+      "source_cell": [
+        1,
+        2
+      ],
+      "rect": [
+        384,
+        768,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        284,
+        189
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 1
+    },
+    {
+      "index": 10,
+      "source_cell": [
+        2,
+        2
+      ],
+      "rect": [
+        768,
+        768,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        309,
+        185
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 50
+    },
+    {
+      "index": 11,
+      "source_cell": [
+        3,
+        2
+      ],
+      "rect": [
+        1152,
+        768,
+        384,
+        384
+      ],
+      "root": [
+        192,
+        356
+      ],
+      "main_hand": [
+        276,
+        204
+      ],
+      "grip_angle_deg": 0,
+      "weapon_layer": "foreground",
+      "ground_clearance": 1
+    }
+  ],
+  "notes": "Owner source row-major. Hand anchors manually estimated; grip angle is a placeholder, not production equipment approval. No other clip altered."
+}

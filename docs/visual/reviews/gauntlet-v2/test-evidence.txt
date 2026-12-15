@@ -1,0 +1,101 @@
+Solar Forge V2 — candidate 9bcee9e4d24a0512b8b9651ba34c8c9984f7d539
+
+Commands were run from the pinned sparse executable worktree (Linux x86-64; pinned Godot 4.7.2, separate XDG profiles).
+BASE=e44e8796862f0361ad63facf2490728d0fe8cf78
+LAB=game/presentation/characters/production_lab
+SCENE=res://$LAB/weapon_silhouette/gauntlet_v2/gauntlet_lab.tscn
+
+Scope: git diff --name-status "$BASE" HEAD (exit 0, five additions in the lab)
+Engine: godot --version (exit 0)
+Import: godot --headless --path . --editor --import --quit (exit 0; no errors)
+Canonical capture: godot --path . --audio-driver Dummy --resolution 1920x1080 --position 0,0 "$SCENE" -- --capture (exit 0)
+Matched stills and frame stream: godot --path . --audio-driver Dummy --resolution 1920x1080 --position 0,0 --max-fps 120 --script <capture_driver.gd> -- <output dir> <stills|clips> (both exit 0).
+  Driver is stored at evidence/capture_driver.gd.txt; copy to temporary .gd file to run. It does not modify project files. Separate exact capture input uses the Xorg display, not headless.
+  Native extension is the selected 0.180 s authored pose, not a hit event.
+1x: ffmpeg -framerate 120 -i frame_%04d.png -an -vf fps=60,format=yuv420p -c:v libx264 -preset fast -crf 24 -movflags +faststart gauntlet_v2_1x.mp4 (exit 0)
+0.25x: ffmpeg -framerate 30 -i frame_%04d.png -an -vf fps=30,format=yuv420p -c:v libx264 -preset fast -crf 24 -movflags +faststart gauntlet_v2_025x.mp4 (exit 0)
+Full-file decode: ffmpeg -v error -i <each MP4> -f null - (both exit 0).
+Bootstrap, probe commands, counts and technical smokes: see evidence/.
+ 
+HTML gallery: relative links and every media target verified offline. Browser visual check NOT_RUN (local Chromium wrapper's binary unavailable).
+ 
+Sanitized original frame and encode output follows. Only local path prefixes are redacted.
+
+--- capture.log ---
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Gauntlet V2 framebuffer: user://gauntlet_v2_ready_right.png (1920, 1080) result=0
+Gauntlet V2 framebuffer: user://gauntlet_v2_punch_right.png (1920, 1080) result=0
+Gauntlet V2 framebuffer: user://gauntlet_v2_dark_right.png (1920, 1080) result=0
+Gauntlet V2 framebuffer: user://gauntlet_v2_ready_left.png (1920, 1080) result=0
+Gauntlet V2 framebuffer: user://gauntlet_v2_punch_left.png (1920, 1080) result=0
+Gauntlet V2 framebuffer: user://gauntlet_v2_dark_left.png (1920, 1080) result=0
+
+--- driver-stills.log ---
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+FRAMEBUFFER total=9 errors=0 renderer=gl_compatibility adapter=llvmpipe (LLVM 19.1.7, 256 bits)
+
+--- driver-clips.log ---
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+CAPTURE clip=fists_ready duration=1.0 facing=right cumulative_frames=120
+CAPTURE clip=fist_punch duration=0.46 facing=right cumulative_frames=177
+CAPTURE clip=fists_ready duration=1.0 facing=left cumulative_frames=297
+CAPTURE clip=fist_punch duration=0.46 facing=left cumulative_frames=354
+FRAMEBUFFER total=354 errors=0 renderer=gl_compatibility adapter=llvmpipe (LLVM 19.1.7, 256 bits)
+
+--- video-1x.json ---
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "avg_frame_rate": "60/1",
+            "nb_frames": "177"
+        }
+    ],
+    "format": {
+        "duration": "2.950000",
+        "size": "292505"
+    }
+}
+
+--- video-025x.json ---
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "avg_frame_rate": "30/1",
+            "nb_frames": "354"
+        }
+    ],
+    "format": {
+        "duration": "11.800000",
+        "size": "651328"
+    }
+}

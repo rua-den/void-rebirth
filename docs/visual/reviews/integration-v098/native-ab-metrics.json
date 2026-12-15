@@ -1,0 +1,830 @@
+{
+  "base1080__on1080": {
+    "warrior-bare": {
+      "changed_pixels": 617,
+      "diff_bbox": [
+        925,
+        440,
+        999,
+        561
+      ],
+      "draw_calls": [
+        2025,
+        2027
+      ],
+      "ink_visible": [
+        0,
+        2
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-light": {
+      "changed_pixels": 857,
+      "diff_bbox": [
+        925,
+        440,
+        999,
+        561
+      ],
+      "draw_calls": [
+        535,
+        545
+      ],
+      "ink_visible": [
+        0,
+        10
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-heavy": {
+      "changed_pixels": 1084,
+      "diff_bbox": [
+        925,
+        440,
+        999,
+        561
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-action": {
+      "changed_pixels": 1153,
+      "diff_bbox": [
+        925,
+        443,
+        1066,
+        561
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-death": {
+      "changed_pixels": 784,
+      "diff_bbox": [
+        865,
+        521,
+        992,
+        561
+      ],
+      "draw_calls": [
+        537,
+        555
+      ],
+      "ink_visible": [
+        0,
+        18
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-bare": {
+      "changed_pixels": 324,
+      "diff_bbox": [
+        938,
+        464,
+        982,
+        556
+      ],
+      "draw_calls": [
+        530,
+        532
+      ],
+      "ink_visible": [
+        0,
+        2
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-light": {
+      "changed_pixels": 464,
+      "diff_bbox": [
+        938,
+        464,
+        982,
+        556
+      ],
+      "draw_calls": [
+        535,
+        545
+      ],
+      "ink_visible": [
+        0,
+        10
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-heavy": {
+      "changed_pixels": 578,
+      "diff_bbox": [
+        938,
+        464,
+        982,
+        556
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-action": {
+      "changed_pixels": 599,
+      "diff_bbox": [
+        900,
+        463,
+        964,
+        556
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-death": {
+      "changed_pixels": 425,
+      "diff_bbox": [
+        919,
+        526,
+        1013,
+        556
+      ],
+      "draw_calls": [
+        537,
+        555
+      ],
+      "ink_visible": [
+        0,
+        18
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    }
+  },
+  "base1080__off1080": {
+    "warrior-bare": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        2025,
+        2025
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-light": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        535,
+        535
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-heavy": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-action": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-death": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        537,
+        537
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-bare": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        530,
+        530
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-light": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        535,
+        535
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-heavy": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-action": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-death": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        537,
+        537
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    }
+  },
+  "off1080__offboth1080": {
+    "warrior-bare": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        2025,
+        2025
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-light": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        535,
+        535
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-heavy": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-action": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-death": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        537,
+        537
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-bare": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        530,
+        530
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-light": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        535,
+        535
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-heavy": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-action": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        542,
+        542
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-death": {
+      "changed_pixels": 0,
+      "diff_bbox": null,
+      "draw_calls": [
+        537,
+        537
+      ],
+      "ink_visible": [
+        0,
+        0
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    }
+  },
+  "base720__on720": {
+    "warrior-bare": {
+      "changed_pixels": 279,
+      "diff_bbox": [
+        617,
+        294,
+        666,
+        374
+      ],
+      "draw_calls": [
+        2025,
+        2027
+      ],
+      "ink_visible": [
+        0,
+        2
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-light": {
+      "changed_pixels": 380,
+      "diff_bbox": [
+        617,
+        294,
+        666,
+        374
+      ],
+      "draw_calls": [
+        535,
+        545
+      ],
+      "ink_visible": [
+        0,
+        10
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-heavy": {
+      "changed_pixels": 491,
+      "diff_bbox": [
+        617,
+        294,
+        666,
+        374
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-action": {
+      "changed_pixels": 525,
+      "diff_bbox": [
+        617,
+        295,
+        711,
+        374
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "warrior-death": {
+      "changed_pixels": 351,
+      "diff_bbox": [
+        576,
+        347,
+        661,
+        374
+      ],
+      "draw_calls": [
+        537,
+        555
+      ],
+      "ink_visible": [
+        0,
+        18
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-bare": {
+      "changed_pixels": 125,
+      "diff_bbox": [
+        626,
+        309,
+        654,
+        371
+      ],
+      "draw_calls": [
+        530,
+        532
+      ],
+      "ink_visible": [
+        0,
+        2
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-light": {
+      "changed_pixels": 185,
+      "diff_bbox": [
+        626,
+        309,
+        654,
+        371
+      ],
+      "draw_calls": [
+        535,
+        545
+      ],
+      "ink_visible": [
+        0,
+        10
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-heavy": {
+      "changed_pixels": 238,
+      "diff_bbox": [
+        626,
+        309,
+        654,
+        371
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-action": {
+      "changed_pixels": 248,
+      "diff_bbox": [
+        600,
+        309,
+        643,
+        371
+      ],
+      "draw_calls": [
+        542,
+        562
+      ],
+      "ink_visible": [
+        0,
+        20
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    },
+    "mage-death": {
+      "changed_pixels": 195,
+      "diff_bbox": [
+        613,
+        352,
+        675,
+        371
+      ],
+      "draw_calls": [
+        537,
+        555
+      ],
+      "ink_visible": [
+        0,
+        18
+      ],
+      "same_fill_and_transform": true,
+      "same_pose": true,
+      "fallbacks": [
+        0,
+        0
+      ]
+    }
+  }
+}

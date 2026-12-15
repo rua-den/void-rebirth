@@ -1,0 +1,56 @@
+VOID REBIRTH / Run V0.3 — execution receipt
+candidate=bf7a2041546962986c14191ced4117379667f138
+baseline=28125be9191d0825b14d0af56df4d252963e5090
+godot=4.7.2.stable.official.ed1daf0bf
+Linux x86_64, GL Compatibility via Mesa llvmpipe; no player save.
+Import baseline and candidate exit=0; candidate fresh headless lab smoke exit=0, 790 poses, zero failures; sampled flight peak 9.5491, ankle drift 0.0818. Normal candidate entry 120 frames exit=0.
+Pillow manifest/asset validator exit=0, 1071 total samples.
+Independent clipped-texel corner convex hull and matrix FK at 1 kHz exit=0: 721 samples (443 stance/278 flight), support gap=0, preprojection correction=0.18637309, stance ankle drift=0.08183224, flight peak=10.03736205, stage H=311.17133866 and half-width=147.54424231. Sole centroid belt-relative span R=0.14014/L=0.13856 logical px.
+Runtime 120 Hz non-Run parity comparison exit=0, 1390 poses per revision; exact matches across both facings.
+Canonical runner and locked GUT setup exit=0. 17 suites, 47 scripts, 428/428 tests, 6137 assertions; F00 separate 2/2 and 7 assertions. Deliberate invalid-case controls rejected as expected.
+Canonical result.json SHA-256 4eb05225bbbb810dbe5acbf3ac532a75204eefc4f3de8b25a9ab14ca74b2c60f (worktree dirty flag solely engine-generated untracked UID/import metadata; tracked code unchanged; canonical isolated copy used no .godot cache). Feature verdict BLOCKED at the native-target/approval gate, not a regression failure.
+Graphical audit, V0.2 comparison render, V0.3 1x native, V0.3 quarter speed and V0.3 static floor all exit=0. No engine errors in observed paths; isolated display driver issued V-Sync warning only. MP4 full decode verified for all four files.
+RESOURCE res://assets/characters/production_core/core_atlas.webp compact=(0.3, 0.3) close=(1.75, 1.75)
+CHECK PASS 0.72 s
+CHECK PASS 37 authored frames
+RUNTIME_BELT_ANKLE left=false foot=foot_r phase=0.0..0.22 error=0.08184814453125
+RUNTIME_BELT_ANKLE left=false foot=foot_l phase=0.36..0.58 error=0.08081054687501
+RUNTIME_SUPPORT left=false frames_airborne_above_0.1=262 peak_lift=10.037353515625
+RUNTIME_BELT_ANKLE left=true foot=foot_r phase=0.0..0.22 error=0.08184814453125
+RUNTIME_BELT_ANKLE left=true foot=foot_l phase=0.36..0.58 error=0.08081054687501
+RUNTIME_SUPPORT left=true frames_airborne_above_0.1=262 peak_lift=10.037353515625
+CHECK PASS PNG mirror-overlay
+CHECK PASS paused playback and belt freeze
+CHECK PASS focused Space resumes same Run
+CHECK PASS speed 0.25
+CHECK PASS speed 1.0
+CHECK PASS speed 2.0
+CHECK PASS PNG touchdown
+CHECK PASS PNG compression
+CHECK PASS PNG push-off
+CHECK PASS PNG flight
+CHECK PASS PNG recovery
+CHECK PASS PNG second-touchdown
+CHECK PASS PNG second-flight
+
+Recording (not a target-device benchmark):
+baseline
+PRIMARY face_left=false framed_span=246 @30fps cycle=0.64 scale=(0.3, 0.3)
+PRIMARY face_left=true framed_span=246 @30fps cycle=0.64 scale=(0.3, 0.3)
+493 frames at 30 FPS (movie length: 00:00:16:13)
+normal
+PRIMARY face_left=false framed_span=246 @30fps cycle=0.72 scale=(0.3, 0.3)
+PRIMARY face_left=true framed_span=246 @30fps cycle=0.72 scale=(0.3, 0.3)
+493 frames at 30 FPS (movie length: 00:00:16:13)
+slow
+541 frames at 30 FPS (movie length: 00:00:18:01)
+neutral
+493 frames at 30 FPS (movie length: 00:00:16:13)
+
+Evidence SHA-256:
+a805f531745eff918c2c71964dbc74adffef2ffb3fdcc3efdd2e7fd180b9fb98  Run-V02-vs-V03.mp4
+ef66f01cd92183c1d3d5f37e5ca2a1ce262426c551a90bd15afe942867498ce1  Run-V03-98px.png
+32003fdb2b527aa6f0548abb4e920825b8a4c76e5e7c7a82dd055827dcf1c521  Run-V03-contact.jpg
+687c6bf8083a4e2fd6b618011b874dabc47017e09784c8f3c822765053e52ae2  Run-V03-native.mp4
+7e1ef9bb01c0609f44cb89454741130a7b015e56864a5a6767228d39e1f194e4  Run-V03-quarter-skeleton.mp4
+27857324e498639ebfcb3a4a2bf5f924dc47c2734fa65deadef4acf862d8349d  Run-V03-static-floor.mp4

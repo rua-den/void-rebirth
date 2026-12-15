@@ -1,0 +1,109 @@
+"""Independent reviewer geometry: full atlas texel boxes; SciPy hull, NumPy FK."""
+import bisect
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+import numpy as np
+from PIL import Image
+from scipy.spatial import ConvexHull
+
+p = Path(sys.argv[1]) / "assets/characters/production_core"
+layout = json.loads((p / "core_layout.json").read_text())
+motions = json.loads((p / "core_motion.json").read_text())["clips"]
+parts = layout["parts"]
+root = layout["root"]
+joints = {root["id"]: np.array(root["joint"]),
+          **{n: np.array(v["joint"]) for n, v in parts.items()}}
+specs = {"core_atlas.webp": layout["variants"]["core_atlas.webp"],
+         "profile_head.webp": layout["profile_head"]}
+atlases = {}
+for name, spec in specs.items():
+    digest = hashlib.sha256((p / name).read_bytes()).hexdigest()
+    assert digest == spec["sha256"]
+    im = Image.open(p / name).convert("RGBA")
+    assert list(im.size) == spec["size"]
+    atlases[name] = np.asarray(im)[:, :, 3]
+    print(name, im.size, digest)
+
+def hull(file, roi):
+    image = atlases[file]
+    x, y, w, h = roi
+    pts = []
+    for iy in range(math.floor(y), math.ceil(y + h)):
+        for ix in range(math.floor(x), math.ceil(x+w)):
+            if image[iy, ix] >= 31:
+                pts.extend((max(x, min(u, x+w))-x, max(y, min(v, y+h))-y)
+                           for u, v in ((ix, iy), (ix+1, iy), (ix, iy+1), (ix+1, iy+1)))
+    a = np.asarray(pts)
+    return a[ConvexHull(a).vertices]
+
+scale = atlases["core_atlas.webp"].shape[1] / layout["atlas_size"][0]
+hulls = {n: hull("core_atlas.webp", np.array(v["rect"]) * scale) / scale for n, v in parts.items()}
+profile = layout["profile_head"]
+hulls["profile"] = hull("profile_head.webp", [0,0,*profile["size"]]) * (
+    np.array(profile["logical_size"]) / profile["size"])
+
+def R(angle):
+    c, s = np.cos(np.deg2rad(angle)), np.sin(np.deg2rad(angle))
+    return np.array([[c, -s], [s, c]])
+
+def pose(name, t):
+    clip = motions[name]
+    frames = clip["frames"]
+    i = min(len(frames)-2, bisect.bisect_right([a["t"] for a in frames], t)-1)
+    a, b = frames[i:i+2]
+    u = (t-a["t"])/(b["t"]-a["t"])
+    blend = lambda x, y: (1-u)*np.asarray(x)+u*np.asarray(y)
+    key = {j: blend(a["r"].get(j, 0), b["r"].get(j, 0)) for j in joints}
+    pid = root["id"]
+    position = {pid: blend(a["p"], b["p"]) + joints[pid] - root["ground"]}
+    angle = {pid: key[pid]}
+    shapes = {}
+    for name in layout["part_order"]:
+        part = parts[name]
+        par = part["parent"]
+        position[name] = position[par] + R(angle[par]) @ (joints[name]-joints[par])
+        angle[name] = angle[par] + key[name]
+        if clip["profile"] and name == "head":
+            xy = hulls["profile"] - profile["pivot"]
+        else:
+            xy = hulls[name] - part["pivot"]
+            if clip["profile"] and part["profile_flip_h"]:
+                xy = xy * [-1,1]
+        shapes[name] = xy @ R(angle[name]).T + position[name]
+    slots = {k: position[s["parent"]] + R(angle[s["parent"]]) @ s["offset"]
+             for k,s in layout["slots"].items() if s["parent"] != "rig"}
+    return np.concatenate(list(shapes.values())), shapes, position, slots
+
+counts = (len(parts),len(joints),len(layout["slots"]),len(motions),sum(len(c["frames"]) for c in motions.values()))
+assert counts == (14,15,8,6,30)
+print("counts(parts,bones,slots,clips,times):",counts)
+for hz in (60,1000):
+    metrics = []
+    for n, clip in motions.items():
+        dur = clip["frames"][-1]["t"]
+        for i in range(math.ceil(hz*dur)+1):
+            t = min(i/hz,dur)
+            allpts, s, _, _ = pose(n,t)
+            bot = allpts[:,1].max()
+            l,r = s["foot_l"][:,1].max(), s["foot_r"][:,1].max()
+            metrics.append((n,t,np.ptp(allpts[:,1]),np.abs(allpts[:,0]).max(),bot,max(l,r),l>=r))
+    h = max(a[2] for a in metrics)
+    w = max(a[3] for a in metrics)
+    r = [a for a in metrics if a[0]=="run"]
+    gap = max(a[4]-a[5] for a in r)
+    dy = float(np.ptp([a[4] for a in r]))
+    print(f"{hz}Hz ({len(metrics)} samples): H={h:.8f}, +/-X={w:.8f}, run foot-gap={gap:.9f}, projection Y span={dy:.6f}")
+    assert abs(h-326.3824) < .01 and abs(w-228.9686) < .01 and abs(gap) < .001
+    assert sum(a[6]!=b[6] for a,b in zip(r,r[1:])) == 2
+wind = pose("attack", .22)[3]
+strike = pose("attack", .34)[3]
+print("Strike delta X / lead over offhand", strike["main_hand"][0]-wind["main_hand"][0], strike["main_hand"][0]-strike["off_hand"][0])
+for t in [0,.16,.32,.48]:
+    _, feet, p, _ = pose("run",t)
+    side = max(["foot_l","foot_r"],key=lambda s:feet[s][:,1].max())
+    xy=feet[side]
+    contact = xy[np.abs(xy[:,1]-xy[:,1].max()) < .15,0]
+    print("Run",t,side,"contact x",float(contact.min()),float(contact.max()),"R-L bone X delta",float(p["foot_r"][0]-p["foot_l"][0]))

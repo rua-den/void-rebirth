@@ -15,7 +15,7 @@ signal run_progressed(tick: int, wave: int, cycle: int, phase: StringName, inter
 
 enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
-const CLASS_IDS: Array[StringName] = [&"warrior", &"mage"]
+const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const TIME_SCALES: Array[int] = [1, 2, 4]
 
 var profile_store: ProfileSaveStore
@@ -54,15 +54,17 @@ var _pending_checkpoint: bool = false
 var _paused: bool = false
 var _quit_checkpoint_frame: int = -1
 var _quit_checkpoint_result: SaveResult
-var _visual_positions: Dictionary = {}
-var _last_visual_tick: int = -1
+var _visual_projection := CombatVisualProjection.new()
+var _player_source_factory: Callable
 
 
 func _init(
 	p_profile_store: ProfileSaveStore = null,
 	p_world_catalog: WorldCatalog = null,
-	p_arena: ArenaDefinition = null
+	p_arena: ArenaDefinition = null,
+	p_player_source_factory: Callable = Callable()
 ) -> void:
+	_player_source_factory = p_player_source_factory if p_player_source_factory.is_valid() else IdlePlayerSourceFactory.create
 	profile_store = p_profile_store if p_profile_store != null else ProfileSaveStore.create()
 	world_catalog = p_world_catalog if p_world_catalog != null else WorldCatalog.mvp_fixture()
 	arena_definition = p_arena if p_arena != null else ArenaDefinition.fixture()
@@ -102,8 +104,9 @@ func initialize() -> SaveLoadResult:
 		return result
 	_profile = candidate
 	_initialized = true
-	var last_id: String = String(_profile.get("last_character_id", ""))
-	selected_class_id = &"mage" if last_id == "player_mage" else &"warrior"
+	var last_id := StringName(_profile.get("last_character_id", ""))
+	var restored_class: StringName = V1Roster.class_for_character(last_id)
+	selected_class_id = &"warrior" if restored_class == &"" else restored_class
 	_select_character_runtime(selected_class_id)
 	if not result.notices.is_empty():
 		save_notice = "; ".join(result.notices)
@@ -179,6 +182,11 @@ func attach_clock(parent: Node) -> bool:
 	return true
 
 
+## ID-based selection for future roster UIs. The current class-button API stays compatible.
+func select_character_id(character_id: StringName) -> Dictionary:
+	return select_character(V1Roster.class_for_character(character_id))
+
+
 func select_character(class_id: StringName) -> Dictionary:
 	if not _require_initialized(&"select_character"):
 		return _last_rejection()
@@ -246,6 +254,8 @@ func start_run() -> Dictionary:
 		return _reject(&"start_run", &"area_unavailable")
 	if not _start_attempt(run_seed, next_attempt, false):
 		_world_selection.stop_or_leave()
+		last_message = "Could not start run. Try again."
+		_publish_state()
 		return _reject(&"start_run", &"simulation_start_failed")
 	app_state = AppState.RUNNING
 	_publish_state()
@@ -264,6 +274,10 @@ func retry() -> Dictionary:
 	var next_attempt: int = int(reservation.attempt_id)
 	_world_selection.active_attempt_id = next_attempt
 	if not _start_attempt(int(row["run_seed"]), next_attempt, true):
+		# The failed run remains retryable; the new reservation is never reused.
+		_world_selection.active_attempt_id = director.run.attempt_id
+		last_message = "Could not retry run. Retry or Leave."
+		_publish_state()
 		return _reject(&"retry", &"simulation_start_failed")
 	app_state = AppState.RUNNING
 	_publish_state()
@@ -398,34 +412,47 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	_loot_rng.seed = hash("%d|%d|loot" % [run_seed, attempt_id])
 	var initial: bool = session.start(attempt_id, run_seed, diagnostics, _character_id(selected_class_id))
 	if not initial:
-		return false
+		return _abort_attempt_start()
 	session.clock().set_manual_pause(false)
 	_paused = false
 	var spawn: ActorSpawn = ActorSpawn.from_fixture(selected_class_id, Combatant.Team.PLAYER, arena_definition.player_start, _progression.level)
 	if spawn == null:
-		return false
+		return _abort_attempt_start()
 	spawn.character_id = _character_id(selected_class_id)
 	_run_character_id = spawn.character_id
 	spawn.contributions = _equipment.contributions()
 	_player = session.register_player(spawn, null, diagnostics)
 	if _player.is_none():
-		return false
-	var controller: IntentSource = MageController.create(_player, Vector2.ZERO, null, diagnostics) if selected_class_id == &"mage" else WarriorController.create(_player, Vector2.ZERO, null, diagnostics)
-	if controller == null:
-		return false
-	session.host().add_source(controller)
+		return _abort_attempt_start()
+	if not _player_source_factory.is_valid():
+		return _abort_attempt_start()
+	var candidate: Variant = _player_source_factory.call(selected_class_id, _player.duplicate_ref(), diagnostics)
+	if not candidate is IntentSource or not diagnostics.is_valid():
+		return _abort_attempt_start()
+	if not session.bind_player_source(candidate as IntentSource):
+		return _abort_attempt_start()
 	if is_retry:
 		if not director.retry(_player):
-			return false
+			return _abort_attempt_start()
 	else:
 		if _world_selection.active_run_mode == WorldSelectionService.RunMode.FARM:
 			director.start_farm(_player, run_seed)
 		else:
 			director.begin(_player, run_seed, int(_character_record(selected_class_id).next_wave), WaveFixture.FINAL_WAVE)
+	# begin()/retry() may synchronously fail while opening the first spawn scope.
+	if director.is_failed() or not session.is_running():
+		return _abort_attempt_start()
 	if combat_events_resolved.has_connections():
-		_visual_positions = _visual_actor_positions(session.snapshot())
+		_visual_projection.prime(session.snapshot())
 	return true
 
+
+## Abort only construction, not the durable reservation or failed run's wave/cycle.
+## All partially attached controllers, actors, spawns and clocks are discarded.
+func _abort_attempt_start() -> bool:
+	_stop_session()
+	_pending_checkpoint = false
+	return false
 
 func _on_phase5_pre_spawn(result: StepResult) -> void:
 	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
@@ -489,10 +516,13 @@ func _on_stepped(result: StepResult) -> void:
 		director.detach()
 	if state_requires_refresh:
 		_publish_state()
-	var resolved_snapshot := session.snapshot()
+	var resolved_snapshot: SimulationSnapshot
+	if simulation_advanced.has_connections() or (not terminal and combat_events_resolved.has_connections()):
+		resolved_snapshot = session.snapshot()
 	if not terminal:
 		visual_events = _prepare_visual_events(result, false, resolved_snapshot)
-	simulation_advanced.emit(resolved_snapshot)
+	if simulation_advanced.has_connections():
+		simulation_advanced.emit(resolved_snapshot)
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ATTACK_HIT and event.attempt_id == session.attempt_id() and event.actor.generation == result.generation:
 			combat_action_requested.emit(event.actor.duplicate_ref())
@@ -508,66 +538,15 @@ func _matches_visual_attempt(result: StepResult) -> bool:
 
 func _prepare_visual_events(result: StepResult, terminal: bool, snapshot: SimulationSnapshot = null) -> Array[Dictionary]:
 	if not combat_events_resolved.has_connections():
-		_visual_positions.clear()
+		_visual_projection.clear_positions()
 		return []
-	if result.tick <= _last_visual_tick or not _matches_visual_attempt(result):
+	if not _matches_visual_attempt(result):
 		return []
-	_last_visual_tick = result.tick
-	var positions: Dictionary = _visual_actor_positions(session.snapshot() if snapshot == null else snapshot)
-	var rows: Array[Dictionary] = _resolved_visual_events(result, positions, _visual_positions)
-	_visual_positions = {} if terminal else positions
-	return rows
+	return _visual_projection.prepare(result, terminal, session.snapshot() if snapshot == null else snapshot)
 
-
-func _visual_actor_positions(snapshot: SimulationSnapshot) -> Dictionary:
-	var positions: Dictionary = {}
-	for entry: CombatantSnapshot in snapshot.actors:
-		positions[entry.actor.actor.actor_id] = entry.actor.position
-	return positions
-
-
-## Projection only: no mutable ActorRef, SimEvent or domain state escapes through this signal.
+# Compatibility for existing headless evidence fixtures. New consumers use the projector.
 static func _resolved_visual_events(result: StepResult, positions: Dictionary = {}, previous_positions: Dictionary = {}) -> Array[Dictionary]:
-	var rows: Array[Dictionary] = []
-	if result == null:
-		return rows
-	for event: SimEvent in result.events:
-		if event == null or event.actor == null or event.actor.is_none():
-			continue
-		if event.attempt_id != result.attempt_id or event.character_id != result.character_id or event.actor.generation != result.generation:
-			continue
-		if event.type != SimEvent.ATTACK_HIT and event.type != SimEvent.ACTOR_DIED:
-			continue
-		if event.type == SimEvent.ATTACK_HIT and (event.other_actor == null or event.other_actor.is_none() or event.other_actor.generation != result.generation):
-			continue
-		var row: Dictionary = {
-			"type": event.type,
-			"generation": result.generation,
-			"attempt_id": event.attempt_id,
-			"character_id": event.character_id,
-			"event_id": event.event_id,
-			"tick": event.tick,
-			"actor_id": event.actor.actor_id,
-		}
-		_add_visual_anchor(row, "actor", event.actor.actor_id, positions, previous_positions)
-		if event.type == SimEvent.ATTACK_HIT:
-			row["target_id"] = event.other_actor.actor_id
-			row["formula_damage"] = event.amount
-			_add_visual_anchor(row, "target", event.other_actor.actor_id, positions, previous_positions)
-		row.make_read_only()
-		rows.append(row)
-	rows.make_read_only()
-	return rows
-
-
-static func _add_visual_anchor(row: Dictionary, subject: String, actor_id: int, positions: Dictionary, previous_positions: Dictionary) -> void:
-	if positions.has(actor_id):
-		row[subject + "_position"] = positions[actor_id]
-		row[subject + "_position_source"] = &"resolved_snapshot"
-	elif previous_positions.has(actor_id):
-		row[subject + "_position"] = previous_positions[actor_id]
-		row[subject + "_position_source"] = &"last_known_snapshot"
-
+	return CombatVisualProjection.resolved_events(result, positions, previous_positions)
 
 func _on_conquest_event(event: ConquestEvent) -> void:
 	if event == null:
@@ -656,12 +635,11 @@ func _character_record(class_id: StringName) -> Dictionary:
 func _new_character(class_id: StringName) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var id: String = String(_character_id(class_id))
 	return {"class_id": String(class_id), "level": 1, "exp": 0, "next_wave": 1, "conquest_complete": false, "area_unlocks": ["area_01"], "inventory": [], "equipment": {}, "item_counter": 0, "attempt_counter": 0, "run_seed": rng.randi()}
 
 
 func _character_id(class_id: StringName) -> StringName:
-	return StringName("player_%s" % class_id)
+	return V1Roster.character_id_for_class(class_id)
 
 
 func _checkpoint(reason: String) -> SaveResult:
@@ -757,8 +735,7 @@ func _next_action() -> int:
 
 
 func _stop_session() -> void:
-	_visual_positions.clear()
-	_last_visual_tick = -1
+	_visual_projection.clear()
 	session.clock().set_manual_pause(false)
 	if session.is_running():
 		session.stop()
@@ -840,7 +817,7 @@ func _validate_profile_references(profile: Dictionary) -> ValidationResult:
 		if not row is Dictionary:
 			continue
 		var class_id: String = String(row.get("class_id", ""))
-		if not CLASS_IDS.has(StringName(class_id)) or id != String(_character_id(StringName(class_id))):
+		if not V1Roster.matches(StringName(id), StringName(class_id)):
 			result.add(ValidationResult.CODE_UNKNOWN_CLASS, id, "class_id", "Character key must match its independent class identity.")
 		for index: int in row.get("inventory", []).size():
 			var item: Dictionary = row.inventory[index]

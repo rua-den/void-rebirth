@@ -1,0 +1,154 @@
+{
+  "head_sha": "9bcee9e4d24a0512b8b9651ba34c8c9984f7d539",
+  "dirty": false,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "gut": {
+    "version": "9.7.1",
+    "commit": "aeb5d4f3f7f0a6c9b5e178876d6c99b791fda605",
+    "sha256": "14969aa46adc84aa08cdd21b9f6d1a64addd92ae60b36f02d0521ed305aa4086",
+    "verified_files": 259
+  },
+  "acceptance": {
+    "F00-AC01": "PASS",
+    "SUITE-F01": "PASS",
+    "SUITE-F02": "PASS",
+    "SUITE-F03": "PASS",
+    "SUITE-F04": "PASS",
+    "SUITE-F05": "PASS",
+    "SUITE-F06": "PASS",
+    "SUITE-F12": "PASS",
+    "SUITE-F13": "PASS",
+    "SUITE-F14": "PASS",
+    "SUITE-F15": "PASS",
+    "SUITE-DEMO1": "PASS",
+    "SUITE-F10": "PASS",
+    "SUITE-F11": "PASS",
+    "SUITE-F07": "PASS",
+    "SUITE-F07_CANONICAL": "PASS",
+    "SUITE-F08": "PASS",
+    "SUITE-F09": "PASS",
+    "F00-AC03": "PASS",
+    "F14-AC01": "PASS",
+    "F00-AC02": "PASS",
+    "F00-AC04": "NOT_RUN"
+  },
+  "negative_controls": [
+    {
+      "control": "intentional-failure",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "test_failure"
+    },
+    {
+      "control": "zero-tests",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "zero_tests"
+    },
+    {
+      "control": "timeout",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "timeout"
+    },
+    {
+      "control": "missing-engine",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "missing_engine"
+    },
+    {
+      "control": "wrong-engine",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "wrong_version"
+    },
+    {
+      "control": "suite-mismatch",
+      "detector_verdict": "PASS",
+      "probe_exit": 1,
+      "failure_kind": "suite_missing_script"
+    }
+  ],
+  "automation_verdict": "PASS",
+  "feature_verdict": "BLOCKED",
+  "mode": "headless-suite",
+  "command": "python tools/bootstrap/check.py --godot <pinned 4.7.2 binary> --output <isolated evidence dir>",
+  "exit_code": 0,
+  "tests": 430,
+  "failures": 0,
+  "junit_case_counts": {
+    "normal": {
+      "tests": 2,
+      "failures": 0
+    },
+    "suite-DEMO1": {
+      "tests": 11,
+      "failures": 0
+    },
+    "suite-F01": {
+      "tests": 45,
+      "failures": 0
+    },
+    "suite-F02": {
+      "tests": 32,
+      "failures": 0
+    },
+    "suite-F03": {
+      "tests": 62,
+      "failures": 0
+    },
+    "suite-F04": {
+      "tests": 29,
+      "failures": 0
+    },
+    "suite-F05": {
+      "tests": 22,
+      "failures": 0
+    },
+    "suite-F06": {
+      "tests": 21,
+      "failures": 0
+    },
+    "suite-F07": {
+      "tests": 34,
+      "failures": 0
+    },
+    "suite-F07_CANONICAL": {
+      "tests": 2,
+      "failures": 0
+    },
+    "suite-F08": {
+      "tests": 5,
+      "failures": 0
+    },
+    "suite-F09": {
+      "tests": 4,
+      "failures": 0
+    },
+    "suite-F10": {
+      "tests": 48,
+      "failures": 0
+    },
+    "suite-F11": {
+      "tests": 36,
+      "failures": 0
+    },
+    "suite-F12": {
+      "tests": 22,
+      "failures": 0
+    },
+    "suite-F13": {
+      "tests": 25,
+      "failures": 0
+    },
+    "suite-F14": {
+      "tests": 16,
+      "failures": 0
+    },
+    "suite-F15": {
+      "tests": 14,
+      "failures": 0
+    }
+  }
+}

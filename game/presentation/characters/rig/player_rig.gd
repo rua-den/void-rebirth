@@ -45,6 +45,7 @@ var _action_active: bool = false
 var _action_t: float = 0.0
 var _pending_action: bool = false
 var _pending_age: float = 0.0
+var _pending_facing: float = 0.0
 var _hurt_active: bool = false
 var _hurt_t: float = 0.0
 var _dead: bool = false
@@ -151,10 +152,10 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
 		var distance: float = displacement.length()
 		var seconds: float = float(tick - _last_tick) / SIM_TICKS_PER_SECOND
 		if distance > RigSpec.MOVE_EPSILON and not _dead:
-			_phase = fposmod(_phase + distance / (display_scale * RigSpec.CYCLE_LENGTH), 1.0)
+			_phase = fposmod(_phase + distance / stride_length_world(), 1.0)
 			_move_hold = RUN_HOLD
 			_speed = lerpf(_speed, distance / seconds, 0.5)
-			if absf(displacement.x) > 0.01 and absf(displacement.x) > 0.1 * absf(displacement.y):
+			if _allows_movement_facing() and absf(displacement.x) > 0.01 and absf(displacement.x) > 0.1 * absf(displacement.y):
 				var facing: float = -1.0 if displacement.x < 0.0 else 1.0
 				if facing != _facing:
 					_facing = facing
@@ -164,12 +165,18 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
 	_has_last_position = true
 
 
+## Legacy rigs retain movement-facing behavior; the live adapter latches active actions/hurt.
+func _allows_movement_facing() -> bool:
+	return true
+
+
 ## Resolved attack (Warrior) or cast (Mage) by this actor. Stale references are rejected.
-func play_combat_action(p_actor_ref: ActorRef) -> bool:
+## Optional direction is a presentation cue, never a simulation aim or timing command.
+func play_combat_action(p_actor_ref: ActorRef, requested_facing: float = 0.0) -> bool:
 	if not _accepts(p_actor_ref):
 		return false
 	_preview_mode = false
-	_request_action()
+	_request_action(requested_facing)
 	_refresh_pose()
 	_apply_pose()
 	return true
@@ -207,6 +214,11 @@ func action_elapsed() -> float:
 
 func hurt_elapsed() -> float:
 	return _hurt_t if _hurt_active else 0.0
+
+
+## Presentation gait length; the locked live adapter supplies its authored stride.
+func stride_length_world() -> float:
+	return display_scale * RigSpec.CYCLE_LENGTH
 
 
 func stride_phase() -> float:
@@ -281,6 +293,8 @@ func _clear_actions() -> void:
 	_action_active = false
 	_action_t = 0.0
 	_pending_action = false
+	_pending_age = 0.0
+	_pending_facing = 0.0
 	_hurt_active = false
 	_hurt_t = 0.0
 	_dead = false
@@ -290,20 +304,27 @@ func _clear_actions() -> void:
 	_slash.clear()
 
 
-func _request_action() -> void:
-	if _hurt_active:
-		_pending_action = true
-		_pending_age = 0.0
-		return
+func _request_action(requested_facing: float = 0.0) -> void:
 	var duration: float = _clip_length(action_clip())
-	if _action_active and _action_t < duration * 0.55:
+	if _hurt_active or (_action_active and _action_t < duration * 0.55):
 		_pending_action = true
 		_pending_age = 0.0
+		# The newest acknowledged action replaces the previous pending cue, including its direction.
+		_pending_facing = requested_facing
 		return
+	_begin_action(requested_facing)
+
+
+func _begin_action(requested_facing: float) -> void:
 	_pending_action = false
+	_pending_age = 0.0
+	_pending_facing = 0.0
 	_action_active = true
 	_action_t = 0.0
 	_slash.clear()
+	if is_finite(requested_facing) and not is_zero_approx(requested_facing):
+		_facing = -1.0 if requested_facing < 0.0 else 1.0
+		_apply_facing()
 
 
 func _start_hurt() -> void:
@@ -326,6 +347,8 @@ func _start_death() -> void:
 	_hurt_active = false
 	_action_active = false
 	_pending_action = false
+	_pending_age = 0.0
+	_pending_facing = 0.0
 	_slash.clear()
 
 
@@ -355,7 +378,7 @@ func _reset_pose() -> void:
 func _step(delta: float) -> void:
 	var run_target: float = 0.0
 	if _preview_mode and _preview_kind == &"run":
-		_phase = fposmod(_phase + PREVIEW_RUN_SPEED * delta / (display_scale * RigSpec.CYCLE_LENGTH), 1.0)
+		_phase = fposmod(_phase + PREVIEW_RUN_SPEED * delta / stride_length_world(), 1.0)
 		_speed = PREVIEW_RUN_SPEED
 		run_target = 1.0
 	elif not _dead:
@@ -369,6 +392,8 @@ func _step(delta: float) -> void:
 		_pending_age += delta
 		if _pending_age > PENDING_TTL and (_hurt_active or _action_active):
 			_pending_action = false
+			_pending_age = 0.0
+			_pending_facing = 0.0
 	if _action_active:
 		_action_t += delta
 		if _action_t >= _clip_length(action_clip()):
@@ -376,17 +401,14 @@ func _step(delta: float) -> void:
 			_action_t = 0.0
 			_slash.clear()
 			if _pending_action:
-				_pending_action = false
-				_action_active = true
+				_begin_action(_pending_facing)
 	if _hurt_active:
 		_hurt_t += delta
 		if _hurt_t >= _clip_length(&"hurt"):
 			_hurt_active = false
 			_hurt_t = 0.0
 			if _pending_action:
-				_pending_action = false
-				_action_active = true
-				_action_t = 0.0
+				_begin_action(_pending_facing)
 	if _dead:
 		_death_t += delta
 	if _preview_mode:

@@ -80,7 +80,9 @@
     {
       "id": "F15",
       "scripts": [
-        "tests/integration/F15/test_mvp_game_facade.gd"
+        "tests/integration/F15/test_mvp_game_facade.gd",
+        "tests/integration/F15/test_foundation_lifecycle.gd",
+        "tests/integration/F15/test_foundation_parity.gd"
       ]
     },
     {

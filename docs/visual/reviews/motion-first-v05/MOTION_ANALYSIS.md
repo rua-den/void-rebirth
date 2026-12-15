@@ -1,0 +1,9 @@
+# V0.5 Run — motion, not art
+
+**Result:** keep this Run as the baseline, not a release lock. At identical lab transform factors (1.05× and 0.32×, not an artificial per-frame body-pixel normalization) V0.5 reads as genuinely jointed motion. The references use the same 0.72 s phase and static floors. The moving guide in the right column is V0.5's independent visual belt; use the static block for an equal-reference visual comparison.
+
+The forward lean holds direction without the old torso seam; the trailing heel rises, the knee gathers and the new leading foot rolls from landing into a flat stance. The left/right alternation reads in silhouette, with visible opposing arm swing when unarmed. Unlike V0.3, stride cadence is materially symmetric; unlike V0.4's 12 stepped poses and 50 px apex, it does not repeatedly pop down on landing. Head nod is modest; there is still little secondary shoulder/pelvis rotation, and the armed carry is relatively rigid. The plain stick head is not a defect. At small scale the near and far legs remain readable, though there is a short stacked silhouette at crossover.
+
+In the exact native probe (1 kHz, both facings), largest segment-length residual was 0.0000531 logical px, max hip-to-ankle reach 142.9235 / 152 px; lowest sole penetration <0.000001 px. The two 0.22 s support intervals and 0.14 s intervening flights alternate each cycle. Peak simultaneous clearance is 10.87728 px. The active heel/toe rolling point matched the 460 logical px/s belt within 0.00000336 px. This is canonical local preview geometry, not viewport anti-alias contact, game speed or gameplay-world locomotion. The seam shows no bounce or location teleport at 1× or 0.25×. Carry mode preserves the gait but visually puts the hands too close for part of the cycle; see the weapon finding.
+
+[1× Godot capture](Run-1x.mp4) · [quarter speed](Run-quarter.mp4) · [key poses](Run-Contact-Sheet.jpg).

@@ -1,0 +1,11 @@
+# V0.9.7 — reversible live equipment edge smoothing
+
+Owner authorized the narrow anti-aliasing change with rollback if needed. Pre-AA baseline `037ed3ab9d3c710bee3b2eb789eee935a1216b61` preserves the [V0.9.6 final review](../integration-v096/V08_FINAL_VERIFICATION.md): 721/721 canonical tests, eight exact traces, Win64 export/audit and Linux PCK smoke PASS on reviewed source 8b6336a. Windows EXE execution remains unverified.
+
+Owner's latest Warrior Farm [F5 log](https://github.com/rua-den/void-rebirth/blob/037ed3ab9d3c710bee3b2eb789eee935a1216b61/docs/playtests/latest.log): 59.88 weighted FPS at 1x (22.51s, mixed 1920x1080/1860x1046); 51.48 FPS at 4x (46.50s at 1860x1046, range 44.95–54.82), ~239.91 steps/s, 32 intervals >33ms at 4x, four cumulative fallbacks, no logged errors. Not a sustained native 1080p EXE PASS.
+
+Only existing live equipment Polygon2D.antialiased flags are enabled once at ready, including hidden future gear. Body strokes/circles already use AA; no geometry, colors, poses, nodes, mounts, contact, camera, renderer, resolution, gameplay, UI or map changes. No global MSAA, supersampling or per-frame traversal. Diagnostic user arg `-- --no-player-polygon-aa` restores the original polygon flags for matched A/B. [Godot 4.7 API](https://docs.godotengine.org/en/4.7/classes/class_polygon2d.html#class-polygon2d-property-antialiased). Actual visual benefit and cost must be measured; the flag alone does not prove the head/body sampling artifacts are gone.
+
+Existing both-class V03 test now verifies default/toggled flags and unchanged vertices, transforms, colors, visibility and polygon count; expected 721 tests unchanged. Author source inspection only, runtime NOT_RUN.
+
+Milo: run complete canonical wrapper, eight parity traces, native before/after render at matched 1080p and 720p, ordinary/Warden fit, both classes/directions/speeds, bare and equipped, HUD/menu. Compare 1:1 edge crops and real pacing at the same seed/wave/gear/window; report FPS, p95/p99, hitches, fallbacks and draw calls. Reject halos/seams or meaningful regression, not a new art pass. Revert this single commit if needed, retaining later log history. Rebuild/audit final exact Win64 package; target device gate remains open. No main merge/tag yet. UI/UX deferred.

@@ -9,6 +9,7 @@ extends Node2D
 ## administrative despawn (wave clear, retry, stop) and disappears without a death.
 
 const MAX_DYING: int = 24
+const MAX_RELEASED_DYING_REDUCED: int = 8
 const BAR_HEIGHT: float = 6.0
 const BAR_GAP: float = 2.0
 
@@ -40,6 +41,7 @@ var _generation: int = -1
 var _enraged: bool = false
 var _paused: bool = false
 var _speed: int = 1
+var _reduced_cosmetics: bool = false
 var _bars: Bars
 
 
@@ -96,6 +98,7 @@ func _spawn_view(entry: CombatantSnapshot) -> EnemyView:
 	view.name = "Enemy_%d_%d" % [entry.actor.actor.generation, entry.actor.actor.actor_id]
 	view.configure(entry.actor.actor, entry.actor.definition_id)
 	view.set_presentation_clock(_paused, _speed)
+	view.set_reduced_cosmetics(_reduced_cosmetics)
 	view.set_enraged(_enraged, false)
 	add_child(view)
 	return view
@@ -136,21 +139,80 @@ func _live(generation: int, actor_id: int) -> EnemyView:
 	return _views.get(key_of(generation, actor_id)) as EnemyView
 
 
-func _kill(generation: int, actor_id: int) -> bool:
+func _kill(generation: int, actor_id: int, wait_for_contact: bool = false, anchor: Vector2 = Vector2.INF) -> bool:
 	var key: int = key_of(generation, actor_id)
 	var view: EnemyView = _views.get(key) as EnemyView
 	if view == null:
 		view = _limbo.get(key) as EnemyView
-	if view == null or not view.play_death(view.actor_ref):
+	if view == null or not view.play_death(view.actor_ref, wait_for_contact):
 		return false
+	if anchor.is_finite():
+		view.position = anchor
 	_views.erase(key)
 	_limbo.erase(key)
 	view.visible = true
 	_dying.append(view)
-	while _dying.size() > MAX_DYING:
-		var oldest: EnemyView = _dying.pop_front()
-		oldest.queue_free()
+	_trim_dying_visuals()
 	return true
+
+
+func _trim_dying_visuals() -> void:
+	# Keep the existing hard cap. Prefer discarding an older released
+	# corpse over a body still waiting for its confirmed contact.
+	var released: int = 0
+	for view: EnemyView in _dying:
+		if not view.death_waiting_for_contact():
+			released += 1
+	while _dying.size() > MAX_DYING or (_reduced_cosmetics and released > MAX_RELEASED_DYING_REDUCED):
+		var index: int = -1
+		for i: int in _dying.size():
+			if not _dying[i].death_waiting_for_contact():
+				index = i
+				break
+		if index < 0:
+			index = 0
+		else:
+			released -= 1
+		var oldest: EnemyView = _dying[index]
+		_dying.remove_at(index)
+		oldest.hide()
+		oldest.queue_free()
+
+
+## Claim removed bodies before the next snapshot flushes limbo. They are
+## excluded from live_count and bars immediately; only the death visual waits.
+func defer_death_contact(row: Dictionary) -> bool:
+	var generation: int = int(row.get("generation", -1))
+	if generation != _generation or row.get("type") != SimEvent.ACTOR_DIED:
+		return false
+	var anchor: Variant = row.get("actor_position", Vector2.INF)
+	return _kill(generation, int(row.get("actor_id", -1)), true, anchor if anchor is Vector2 else Vector2.INF)
+
+
+func release_death_contact(generation: int, actor_id: int) -> void:
+	for i: int in _dying.size():
+		var view: EnemyView = _dying[i]
+		if view.actor_ref.generation == generation and view.actor_ref.actor_id == actor_id and view.death_waiting_for_contact():
+			view.release_death_contact()
+			# A just-released body is the newest visible collapse even if
+			# its authoritative death was claimed earlier. Do not cull it first.
+			_dying.remove_at(i)
+			_dying.append(view)
+			_trim_dying_visuals()
+			return
+
+
+## Feedback may still use the measured height of a removed/deferred victim.
+func feedback_view_for(ref: ActorRef) -> EnemyView:
+	var key: int = key_of(ref.generation, ref.actor_id)
+	var view: EnemyView = _views.get(key) as EnemyView
+	if view == null:
+		view = _limbo.get(key) as EnemyView
+	if view == null:
+		for dying: EnemyView in _dying:
+			if dying.actor_ref.equals(ref):
+				return dying
+	return view
 
 
 ## Frees every removed actor that no death row claimed (administrative despawn).
@@ -199,6 +261,21 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 		view.set_presentation_clock(paused, speed)
 	for view: EnemyView in _dying:
 		view.set_presentation_clock(paused, speed)
+
+
+## The reduced-FX live profile also limits already-released cosmetic
+## corpses and their draw work; never reduce the number of live enemies.
+func set_reduced_cosmetics(enabled: bool) -> void:
+	if _reduced_cosmetics == enabled:
+		return
+	_reduced_cosmetics = enabled
+	for view: EnemyView in _views.values():
+		view.set_reduced_cosmetics(enabled)
+	for view: EnemyView in _limbo.values():
+		view.set_reduced_cosmetics(enabled)
+	for view: EnemyView in _dying:
+		view.set_reduced_cosmetics(enabled)
+	_trim_dying_visuals()
 
 
 # --- Introspection ----------------------------------------------------------------------------
