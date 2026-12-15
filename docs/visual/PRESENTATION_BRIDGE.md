@@ -1,6 +1,6 @@
 # Presentation bridge version 1
 
-Status: review candidate. The presentation boundary tests exercise this contract. The visual reference, target Windows evidence, and feature approval gates remain in the execution plan.
+Status: integrated at V1 Foundation `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [Architecture](../ARCHITECTURE.md) · [acceptance ledger](../MVP_ACCEPTANCE.md). Application `game/application/projection/combat_visual_projection.gd` owns ordered read-only cue projection with previous positions. Presentation `game/presentation/bridge/combat_presentation_bridge.gd` routes snapshots and filters cues by generation, attempt and selected character in active RUNNING/PAUSED/FAILED states. Neither has damage/reward authority. ArenaView remains a concrete live rig/per-tick observer, not frame-only rendering. Canonical headless tests pass; native visual/audio/performance sign-off remains separate.
 
 | Interface | Contract |
 |---|---|

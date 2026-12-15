@@ -1,5 +1,7 @@
 # VOID REBIRTH — Scalable 2D art pipeline and performance gates
 
+**Current status:** Warrior body and Grunt part atlas pilots are integrated in V1 Foundation as independent opt-ins; stock default. The measured proposal below is authoring/performance guidance, not blanket conversion approval or native iGPU proof. Preserve locked body/motion and Compatibility. See [roadmap](../ROADMAP.md) and [release ledger](../MVP_ACCEPTANCE.md) for approved next work.
+
 **Status: proposed, not implementation approval.** Keep Godot 4.7.2 Compatibility, the V0.9.8 art identity and combat contract. Do not globally replace rigs, open a production refactor, lower shipping quality or tag a release from this document. The scope is a repeatable way to add richer art while controlling cost, plus one measured prototype proposal.
 
 ## What the measurements actually tell us

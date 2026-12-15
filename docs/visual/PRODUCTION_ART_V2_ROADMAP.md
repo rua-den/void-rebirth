@@ -1,5 +1,7 @@
 # Production art and integration roadmap — V0.9 owner revision
 
+**Current status — 2026-12-15:** V0.9 reverse merge is superseded by owner-approved V1 Foundation on main `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`, [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) PASS. Architecture/development GO, public release HOLD. Live player adoption and existing gear/enemy/UI base integrated. Do not restart lab merge or V0.9 cosmetic cycle. [Current roadmap](../ROADMAP.md) and [acceptance ledger](../MVP_ACCEPTANCE.md) separate release qualification from next features. Gear/UI polish, enemy/boss/environment art and design-only evolution/Smith remain candidates for separately approved slices on main. Version names/order beyond Foundation are proposals. Sections below retain historical decisions/evidence, not active assignments.
+
 **Current target V0.9: synchronize main into the lab, fix verified integration/combat defects, then qualify a reverse merge. Do not start or declare V1.0 on the lab branch.** Owner explicitly revised the previous V2 staging plan on 2026-12-14. Historical roadmap and reviews remain in Git history.
 
 ## Current checkpoint

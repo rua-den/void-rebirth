@@ -1,5 +1,7 @@
 # VOID REBIRTH — V1 foundation independent merge handoff
 
+**Completed development handoff (2026-12-15):** Reviewed head `9db15bcda3f9fb00d18f476b4228f308c2ba70eb` merged at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` with identical tree; [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) PASS. Architecture/development GO; public release HOLD. Original review procedure/pins below are historical. See [acceptance ledger](../MVP_ACCEPTANCE.md), [roadmap](../ROADMAP.md) and [Milo QA](../visual/MILO_HANDOFF.md) for remaining qualification. No new broad refactor requested.
+
 ## Assignment
 
 Act as an independent senior Godot 4 engineer and release reviewer, not the implementation agent. Owner wants to finish V1 as a stable, extensible game foundation and move on to actual game features. Do not restart broad refactoring, visual redesign, atlas production or new gameplay work. Review PR #1 and decide **MERGE GO / HOLD** independently. Report **V1.0 public release GO / HOLD** separately. A merge into development main is not a release tag or an assertion that the device/performance gate passed. Owner approval is required for actual merge/tag/delete; this task authorizes review only.

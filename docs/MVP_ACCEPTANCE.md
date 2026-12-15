@@ -1,46 +1,44 @@
-# MVP acceptance and integration
+# V1 Foundation — acceptance and release ledger
 
-Use this checklist for a candidate that is going to `main`. The individual feature specifications remain the source for detailed acceptance criteria. Record the exact executable revision and evidence for each row. Current approved rules are in the [delegated decisions](decisions/DELEGATED-2026-12-13.md).
+Updated 2026-12-15 against owner-approved merged source `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. This is the current status ledger; older reports and specs retain their original evidence and criteria. See [PR #1](https://github.com/rua-den/void-rebirth/pull/1) and [branch/ref audit](https://github.com/rua-den/void-rebirth/pull/1#issuecomment-7723792259).
 
-## Consolidation scope
+| Gate | Verdict |
+|---|---|
+| Architecture foundation | GO — bounded P1 issues resolved; no confirmed open P0/P1 from merge review |
+| Development integration | GO — merged main, identical reviewed tree, post-merge CI success |
+| Public V1.0 release | HOLD — device, package and acceptance evidence incomplete |
 
-The local candidate is `codex/mvp-integration`. It combines the foundation, combat and wave work, world and farm flow, progression and save recovery, normal MVP HUD, and the shared Godot rig with its combat event feed. The standalone progression scenario is included for repeatable acceptance testing. Selected UI and save fixes were cherry-picked from their worktrees. The temporary alternate art atlas was superseded by the approved Stickerman direction. Main and the remote are outside this local commit handoff.
+## Source and verified automated evidence
+- Merged main: `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`; reviewed PR head `9db15bcda3f9fb00d18f476b4228f308c2ba70eb`. Identical Git tree `3c0322f365c223512e67a5ae145366c6a665de24`.
+- Pre-hardening comparison baseline `40379bdf2a51bb21e9d7c88fd1d7bf83fb51710f`; final runtime-changing commit `a3d4bd11083b39981659344ec44c5169793d9475`. These are comparison pins, not current main.
+- [Post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) / [artifact](https://github.com/rua-den/void-rebirth/actions/runs/49465088821/artifacts/16844412011): ZIP SHA-256 `fd32673bc1410487292f915ca5ce5584765bfabb51c9caeb1a4fef9b7f0021cf`; checksum and CRC verified. Root result reports exact clean main, Linux, Godot 4.7.2, GUT 9.7.1. 731 canonical executions across 29 suites + 2 F00 = 733, zero failures/errors/skips in root JUnit. Static foundation guard (369 tracked executable/resource text files), 8 release-policy tests, clean import, headless bootstrap and normal-launch smoke PASS. Six expected-negative-control detectors PASS. Runner reports automation PASS and feature BLOCKED pending target Windows visual evidence and independent criterion-level verification.
+- F15 same-candidate trace comparison for both classes, 1x/2x/4x and observer on/off: PASS, 121 ticks, seed 648371. Warrior SHA-256 `5a9308b64d7a5e8364e909dce1f16c3a774eccce654823559bc8e48d02b74fcf`; Mage `70f78f2d7d8301f9fee61feb6797e9bf3ec35735c0acb80d794aaf78bf2b361b`. Not cross-revision parity. Domain and persistence blobs unchanged by hardening relative to RC; static comparison is not executable parity.
+- F07 canonical 30-wave/boss/farm fixture passes. Do not confuse this with ordinary progression matrix. Earlier [V0.9.1 review](visual/reviews/integration-v091/INDEPENDENT_REVIEW.md) contains earned progression/rendered evidence at its own SHA. Seed-1 retry failures in the [original acceptance ledger](https://github.com/rua-den/void-rebirth/blob/3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158/docs/MVP_ACCEPTANCE.md) are historical, not proven current blockers or proven closed by this CI.
 
-## Acceptance checklist
+## Implementation versus full acceptance
 
-| Area | What must be demonstrated | Existing evidence and remaining work |
+| Area | Integrated / exercised | Remaining criterion evidence |
 |---|---|---|
-| F00–F01 · Launch and shared contracts | Pinned import, positive and negative runner controls, normal game launch, and target Windows rendered smoke. Run from a fresh copy with isolated saves. | Foundation and contract evidence exists. Rerun the complete regression suite and both launch checks on the combined revision. |
-| F02–F07 · Combat rules | Target selection and movement stay deterministic in fixtures. Warrior pursues and attacks in melee. Mage holds center and casts at range. Waves advance once, wave 30 contains the boss, death stops the fight, Retry restarts the same wave, and the Warden visibly enrages. | Combat and wave tests cover the shared mechanics. The debug-strength 30-wave scenario verifies scheduling. Normal progression and visual readability have separate checks below. |
-| F08–F09 · Area selection and farm | Clear conquest, unlock the Coming Soon area once, and transition to fixed-difficulty farm in the cleared area. Verify Stop, retry after death, and reopening from a saved conquest. | Domain and short farm-cycle tests exist. Run the complete unlock-to-farm-to-reload path and the sustained farm check. |
-| F10–F12 · Progression and equipment | First kill gives starter loot, kills award EXP, and the player can equip, swap, unequip, and confirm discard. Full inventory rejects loot while awarding EXP. HP and stats reconcile in the correct step. | Domain and integrated facade tests exist. Confirm live controls, visible rewards and equipment feedback in the normal game. |
-| F13 · Persistence and recovery | Use separate Warrior and Mage saves. Verify new profile, checkpoints, quit/reload, same-wave resume, invalid primary and valid backup, future version, and interrupted writes. Rewards, unlocks, and attempt identity stay consistent in each recovered snapshot. | Codec, store and facade regressions cover recovery and selected interruptions. Complete the runtime crash points across death, reward, unlock and checkpoint in [F15-AC04](features/F15-vertical-slice.md#acceptance-criteria). |
-| F14 · HUD and articulated Stickerman | Open the normal menu and exercise class selection, arena, inventory, Pause, Retry, Leave, and Stop at default 1920 × 1080. Warrior and Mage use the same joint rig with distinct gear, about 90–105 visible body pixels in the neutral pose, and recognizable Idle, Run, Attack and Cast in play. Dash is available in the rig preview. | Settings, launch and action-feedback checks exist. Record a rendered session and owner observations on the combined build. Verify that health bars, actor poses, and the inventory remain readable. [Rig and framing](GAME_DESIGN.md#stickerman-rig-and-framing) |
-| F15 · Normal 30-wave loop | Use each standard class with ordinary drops and the approved equipment strategy. Record levels, loot, deaths, retries, terminal outcomes, one unlock and the farm transition. Cover simultaneous death and late events in the combined runtime. | Seed 1 exposed two progression blockers. Warrior reached wave 30 and Mage reached wave 18. Both reached the five-failure retry limit at their blocking wave. Diagnose those encounters, rerun seed 1, then verify the remaining seeds. |
-| F15 · First-session playtest | On the candidate, observe whether players can distinguish the classes, tell which attack they saw, explain a death, equip a useful item, retry, and recognize the area placeholder. | Manual participant observations are pending. Record their inputs and outcomes, including the cause of any unclear death or rejected action. |
-| F16 · Balance and target-device performance | Run the [D08 matrix](decisions/DELEGATED-2026-12-13.md#tuning-clause-important-so-agents-do-not-stop) for seeds 1–5, including early-wave retry limits, the gearless boss control and simulated duration. On target Windows, record frame timing, hitches, sustained farm retention, and save latency under the approved load. | Full seed matrix, gearless control, and measured target-device workload are pending. Fix the seed-1 progression blockers first. Agree representative/worst workloads and sample duration before assigning a performance verdict. |
+| F00–F06 | Toolchain, contracts, combat, targeting, movement, session and both idle sources; tests pass | Target Windows rendered launch and observations |
+| F07–F09 | Conquest, boss/enrage, retry, world placeholder and farm; canonical/boundary tests pass | Ordinary seed matrix, sustained native farm/reload |
+| F10–F12 | Loot, 24-item pack, 3 equipment slots, EXP/level | Actual item/level feedback and approved balance matrix |
+| F13 | Independent profiles, save recovery/checkpoints; regression passes | Full crash matrix, exact package reload and actual old-profile compatibility |
+| F14 / V01–V11,V14 | Normal UI, live rig, gear, enemies, environment, audio and cues; tests pass | Owner criterion-level visual acceptance, native 1080p/720p, audio |
+| F15 | Integrated facade, lifecycle/source and same-candidate trace tests pass | Cross-revision trace, ordinary conquest for both classes/seeds, remaining crash and first-session observations |
+| F16 | Profiling, telemetry and prior tuning exist | Approved balance and target-device performance matrix |
 
-## Reproduce the normal combat baseline
+See [feature index](features/INDEX.md) and [visual implementation status](VISUAL_UX_OVERHAUL.md).
 
-After bootstrap setup and import, run the [normal progression scenario](../tests/scenarios/F15/test_canonical_bot.gd) separately from the supervised regression suites. It uses its own save directory and ordinary class stats, drops, and equipment. Allow at least three minutes for the two seed-1 cases on the current target laptop.
+## Native evidence and limitations
+- [Owner editor log](https://github.com/rua-den/void-rebirth/blob/0474a7e39254deb5a967a3378d93f6e3f041c819/docs/playtests/latest.log): RTX A1000 laptop, Compatibility, 1920x1080, Warrior Farm 4x. Weighted 45.24 FPS, 238.94 steps/s over 472.70 s; hitches above 33 ms 10.06%. Owner reported playable, not explicit acceptance of a revised performance floor. Not exact final EXE or sustained both-class matrix.
+- [Software VM report](visual/reviews/v1-foundation-vm-farm/REVIEW.md): llvmpipe, common-window stock vs opt-in Grunt FPS about 6.14 vs 6.37, draw calls 2059.83 vs 1135.68. Atlas-on exit warned of six ObjectDB instances leaked. Not physical iGPU evidence or stock gameplay leak proof.
+- Keep stock default; `--grunt-part-atlas` and `--warrior-body-atlas` independent opt-ins. Preserve logical 1920x1080, speed/tick contract and matched workloads. No dedicated GPU minimum requirement.
 
-```powershell
-.tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --script addons/gut/gut_cmdln.gd -gconfig= -gtest=res://tests/scenarios/F15/test_canonical_bot.gd -gexit
-```
+## Smallest remaining release actions
+1. Pin clean foundation revision unless explicitly reselected. Use [Win64 packager](../tools/release/build_windows.py); verify actual ZIP/PCK, resource audit, hashes, required atlas resources and exclusion of labs/docs/tools/tests. Final export/audit NOT RUN in merge review; old RC hashes are not the final package.
+2. Execute matched pre-hardening vs selected final runtime traces with identical engine/fixtures/seeds, both classes, 1x/2x/4x, lifecycle, rewards/save. Document intentional duplicate-retirement fix separately. NOT RUN for this baseline pair.
+3. Milo: physical Windows iGPU exact EXE stock first. Owner/QA: native RTX lane. Both classes 1x/2x/4x, 1080p reference and separate 720p readability lane; repeat steady farm lanes at least 120 s after warm-up. Record actual client size, GPU/driver, frame intervals/FPS/P95, simulation steps, live enemies, audio and save/relaunch. Exact final native device gate NOT RUN.
+4. Complete remaining D08 ordinary progression/balance, representative/worst workload, crash/recovery and first-session observations. Owner explicitly accepts a revised performance floor or meet existing target.
+5. Record exact release source/package hashes and independent criterion verdict. Owner approval for public release; development need not wait.
 
-The initial run at `6dda40b` exited 1 after approximately 168 seconds. Warrior reached wave 30 at level 24 in 52,741 simulation steps. Mage reached wave 18 at level 19 in 44,738 steps. Both used ordinary equipment and reached five failures at the blocking wave. Repeat this observation after tuning and extend it to the rest of the D08 matrix.
-
-## Evidence for a merge
-
-1. Record the destination `main` SHA and candidate SHA. List the included changes and any superseded work. Run `git diff --check` on the candidate against `main`.
-2. Run `python tools/bootstrap/check.py` on the candidate and preserve its `result.json`. Run the target Windows rendered check and attach the in-game capture and observations for the normal game, including the shared player rig.
-3. Run the normal 30-wave progression scenario separately from the debug fixture. Preserve per-class and per-seed results. Record incomplete cases as FAIL, BLOCKED or NOT_RUN as applicable.
-4. Pair the test outputs with the independent review of the same executable revision. Record any remaining must-fix findings and the owner observations required by the feature criteria. Use [the review handoff](REVIEW_HANDOFF.md) for the exact evidence fields.
-5. Advance `main` after the required merge checks pass. Verify the destination SHA on GitHub. Record the MVP acceptance verdict separately from the Git operation.
-
-## Work still needed
-
-1. Capture both playable classes with the integrated rig at 1080p. Check Run, melee Attack, Mage Cast, hit readability, and the menu and inventory after Stop or Retry.
-2. Trace enemy damage, player uptime, gear and HP going into Mage wave 18 and Warrior wave 30. Adjust approved fixture values if appropriate, then rerun the canonical matrix.
-3. Execute the lifecycle crash matrix, a sustained conquest-to-farm session with save/reload, and the manual first-session playtest.
-4. Measure the representative and approved worst-case rendered workloads on the target laptop and compare them against the approved budgets.
+Requested foundation tag `v1.0-foundation` is not created as of this update; no public release. [Roadmap](ROADMAP.md) / [active QA handoff](visual/MILO_HANDOFF.md). This docs synchronization does not execute additional gameplay/native tests.

@@ -1,73 +1,57 @@
-# Architecture proposal V2
+# VOID REBIRTH — implemented V1 foundation architecture
 
-Status: proposed gameplay boundaries with approved Phase 00 foundation scope. D11 tooling is pinned to Godot 4.7.2 Standard, typed GDScript, Compatibility and GUT 9.7.1. The [owner record](DECISIONS.md#owner-approval--2026-12-13) approves independent-character ownership; the [F01 core plan](contracts/F01-core-v0.md) prepares the initial data boundaries. Proposed gameplay APIs are not implemented by bootstrap.
+Architecture GO for owner-approved development main `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` (2026-12-15), [PR #1](https://github.com/rua-den/void-rebirth/pull/1); public release HOLD. This describes the integrated seams, not a request to restart refactoring. [Pre-hardening review](architecture/V1_FOUNDATION_REVIEW.md) and [merge handoff](architecture/V1_MERGE_HANDOFF.md) are historical. [Acceptance ledger](MVP_ACCEPTANCE.md) separates evidence from residual work.
 
-Keep `CharacterId` separate from authored `ClassId`. Warrior and Mage have independent progression ownership in this base; class/content definitions may be shared read-only. Same-character class switching is a recorded future preference, not a Phase 00 operation or reason to build a migration framework.
+## Runtime structure and authority
 
-## Dependency direction and responsibilities
+```mermaid
+flowchart TD
+  INPUT["DesktopInputAdapter / future input source"] --> UI["MvpMain: screens / lifecycle"]
+  UI -->|commands| APP["MvpGame facade"]
+  APP --> SESSION["CombatSession / ConquestDirector / SpawnService"]
+  SESSION --> HOST["SimulationHost: fixed-step authority"]
+  HOST -->|phase-scoped query and snapshot| CTRL["IntentSource: Warrior / Mage / enemy AI"]
+  CTRL -->|IntentBatch| HOST
+  HOST --> RULES["Domain: movement / attacks / HP / stats"]
+  APP --> PROG["Rewards / equipment / EXP / world"]
+  APP --> SAVE["ProfileSaveStore / codec"]
+  APP --> CONTENT["Catalogs / V1Roster"]
+  HOST -->|ordered step results| APP
+  APP --> PROJ["CombatVisualProjection: detached value rows"]
+  PROJ --> BRIDGE["CombatPresentationBridge: scope filter"]
+  APP -->|read model / snapshots| UI
+  UI --> BRIDGE
+  BRIDGE --> ARENA["ArenaView / contact queue"]
+  ARENA --> RIG["LivePlayerRig / enemy rigs / opt-in atlas"]
+  RIG --> MOTION["Runtime rig / locked motion JSON"]
+  UI --> HUD["Menu / class preview / HUD / inventory / world"]
+  UI --> TELEMETRY["PlaytestPerformanceSampler"]
+```
 
-- **Content:** authored Godot Resources, stable IDs, validation. Treat definitions as read-only during simulation. Runtime instances have distinct state; do not mutate shared Resource data.
-- **Domain:** combat/HP/stats/death, targeting and movement rules, wave/farm state, reward eligibility, inventory, progression. Domain owns authoritative gameplay state; no scene tree, frame rendering, input, file I/O or global mutable singleton dependencies in pure rule tests.
-- **Application:** composes systems, accepts explicit simulation steps, routes commands and domain events, selects areas and orchestrates run lifecycle. A small Godot clock adapter supplies steps in the game; pure tests supply steps directly. Keep composition simple and explicit; no generic event bus or DI framework required.
-- **Controllers:** idle Warrior/Mage produce intentions through the same application command boundary that a future manual controller could use. Do not implement manual mode now.
-- **Presentation:** Godot scenes, animations, VFX, HUD, audio. Observe snapshots/events and send intents; never independently award loot, modify HP, unlock areas or decide wave success.
-- **Persistence:** versioned local save DTO mapping and storage. Application owns checkpoint timing. Validate before replacing live state; no client clock dependence for any future competitive economy.
+Arrows show runtime calls and data flow, not permission for inward code to import presentation. One authoritative simulation; visual positions/contact timing never feed back into damage, cooldowns, movement, reward or unlock rules.
 
-Dependencies point inward: presentation/controllers/persistence adapters -> application -> domain and content contracts. Domain must not import adapters. Content loading may occur in application; inject validated definition data. Avoid an ECS, network architecture, generic plugin system, or custom deterministic physics framework until a demonstrated need.
-
-## Contract slices (proposed; freeze before their consumers)
-
-F01 initially delivers only contracts needed by F02–F06. It does not require complete economy, wave or save schemas before first combat. Record each slice's owner, version, approved decision references, consumers and fixture; later additions are reviewed changes to F01-owned shared files, not permission to guess unresolved mechanics.
-
-| Slice | First consumers | Decision gate and minimum deliverable |
-|---|---|---|
-| First combat | F02–F06 | D11 domain/units/order and applicable D15 combat semantics: content/runtime separation, actor identity, stats, intents, snapshots and explicit step input. |
-| Conquest/farm lifecycle | F07–F09 | D01–D05 and applicable D16: run/attempt/wave/cycle identity, active/pending counts, completion/stop and stale-event handling. |
-| Rewards and progression | F10–F12 | D02/D06/D07/D09/D10/D14/D15 as applicable: entitlement, inventory results, stat contributions and mutation/commit boundaries. |
-| Durable checkpoint | F13 | D07 plus approved reward/run rules: consistent snapshot, commit/recovery and identity retention. F01 requires only the minimum profile/class identity and ownership/data slice; complete save fields and serialization wait until needed. |
-
-The following is an inventory of eventual surfaces, not a requirement to implement every surface in Phase 00. Names are illustrative until the relevant slice is approved.
-
-| Surface | Required responsibilities |
+| Layer | Actual source and responsibility |
 |---|---|
-| Definition | ClassId, EnemyId, ItemId, AreaId; uniqueness, schema validation, missing-reference failures. |
-| Runtime | Actor/target instance ID, HP/max HP, position, cooldown and run/attempt/wave identifiers. Runtime state never aliases definitions. |
-| Command | Move/Attack/Cast intent, actor/target ID, simulation step; validate target/range/cooldown. |
-| Simulation step | Explicit timestep, stable event processing order, bounded updates; input/AI decisions before resolution and presentation observes results afterward. Exact simultaneous-death ordering via D03. |
-| Event | EnemyDied, PlayerDied, WaveCompleted, BossDefeated, RewardGranted, AreaUnlocked; stable entitlement/event identity and idempotent consumers. Names illustrative until contract freeze. |
-| Progression | Inventory transaction result, equipment modifiers, EXP/level, unlocked area, safe checkpoint snapshot. |
-| Randomness | Seeded, explicitly owned streams for test fixtures; isolate reward RNG from presentation. Capture seed and step/inputs in test evidence. |
-| Save | Version, profile/class ownership, committed progression and checkpoint; malformed/unsupported data policy and atomic storage (D07). |
+| Content | `game/content/` validated read-only authored definitions; `classes/v1_roster.gd` maps warrior/mage to player_warrior/player_mage. CharacterId is distinct from ClassId. Preserve save/item identities. |
+| Domain | `game/domain/` authoritative pure combat, inventory, progression and stat rules. No scene/file-I/O dependency. |
+| Application | `game/application/composition/mvp_game.gd`, `combat_session.gd`, spawning/conquest/world services and simulation host/clock; commands, run lifecycle, rewards and checkpoint scheduling. |
+| Controllers | `game/application/simulation/intent_source.gd`, `controller_target_query.gd`, `game/controllers/idle/idle_player_source_factory.gd`, idle/enemy sources. Player source per attempt; query valid only during intent-production phase. |
+| Projection | `game/application/projection/combat_visual_projection.gd` ordered detached read-only value rows, scoped identity and optional last-known anchors. |
+| Platform | `game/platform/input/desktop_input_adapter.gd`; existing clock/window policies. Not completed manual/touch/gamepad combat. |
+| Presentation | `game/presentation/mvp/`, `bridge/combat_presentation_bridge.gd`, `arena/`, `screens/`, `hud/`, `characters/`, `enemies/`, `environment/`, `audio/`, `telemetry/playtest_performance_sampler.gd`. Read models, snapshots, events; callback commands. |
+| Persistence | `game/persistence/` versioned save mapping/store and backup/recovery. Checkpoint timing owned by application. Preserve schema and stable IDs unless approved migration is tested. |
+| Art/runtime package | `game/presentation/characters/runtime/rig/`, `runtime/motion/`, `runtime/data/library.json`, `lock_overrides.json`. Live rig consumes promoted runtime modules. Labs are authoring only; `tools/release/build_windows.py` stages explicit runtime allowlist. |
 
-Damage/loot/unlock mutations have one authoritative owner. Event delivery can be repeated, but economic mutations must not duplicate. Use stable run/attempt/spawn identity and define legitimate retry entitlement separately. Death, final kill, rewards, checkpoint writes and area unlock must have explicit ordering and recovery tests. Fixed step and seeded RNG support reproducibility on pinned environment; do not promise bit-exact cross-platform physics or replay until proven.
+## Stable seams
+- Input: supply an attempt-scoped player IntentSource factory via existing composition. Idle remains default. Future manual input translates approved actions into legal intents; do not duplicate host, clock or attack rules. Query closes after phase; reject stale attempts.
+- Gameplay: one stat/HP/reward authority, stable explicit fixed-step order, seeded RNG, scoped generation/attempt/actor identities and durable entitlement. Change catalog/rules only with approved decision, acceptance fixture and migration if needed. See [delegated decisions](decisions/DELEGATED-2026-12-13.md).
+- Presentation: consume committed read model, detached snapshots and ordered cues via [presentation bridge](visual/PRESENTATION_BRIDGE.md); render-only effects do not create/retime damage. Frame interpolation must preserve per-tick reversals/spawn/death/contact cues. Gear uses committed template ID, not a second stat calculator.
+- Lifecycle: Start/Retry failure disposes transient work without reusing durable attempt identity. Terminal intermission recognizes only the exact already-retired scope with no active successor; retain strict general SpawnService validation. F07/F15 regressions cover these.
+- Persistence: validate before replacing live state; independent character ownership, stable committed progression and recovery. No implicit class switching, transfer or offline rewards.
+- Art: preserve [body/mount/motion lock](visual/CHARACTER_BASE_LOCK.md). Runtime imports cannot depend on production_lab/tools/docs. Stock default, independent Warrior/Grunt atlas opt-ins; no global renderer/engine changes.
 
-## Runtime authority and lifecycle
+## Deliberately deferred
+No general renderer factory, arbitrary roster, frame-only presentation or completed action/mobile platform. ArenaView still binds concrete live rig and observes ticks. Manual combat, touch, new skills/classes/maps, Smith/evolution, speed modifiers and save migration need feature-specific approval. Introduce only the seam required by that feature, not a speculative foundation refactor.
 
-- F02 owns the authoritative HP state and final stat calculation entry point. F11 equipment and F12 leveling contribute approved inputs; they do not maintain competing final-stat caches or recalculate HP independently. D09/D10/D15 must settle precedence, rounding, clamps, current-HP reconciliation and same-step mutation rules before those inputs are integrated.
-- F03 delivers the minimal application simulation host and command boundary in `game/application/simulation/`, alongside pure targeting/movement/action rules. Controllers submit intents through this host; presentation cannot call damage or reward mutations directly. Unit tests call pure rules/explicit steps without a live scene tree. The clock adapter is the only normal game-loop step source; no controller, timer or animation independently advances combat.
-- D11/D15 must identify one authority for positions, collision/range queries and attack delivery. If approved mechanics require Godot physics, isolate the engine-facing adapter and define how its results enter the authoritative step. Do not run a second independent movement simulation in a scene or invent a custom physics engine to satisfy pure tests.
-- D16 must settle pause, loss of focus/minimize, suspend/resume and excessive elapsed-time behavior. Bound catch-up and queued work according to the approved policy; do not infer offline rewards or simulate an arbitrarily large backlog. Compare simulation step counts and outcomes as well as rendered FPS.
-- Run/attempt identity scopes commands, actors, pending spawns, delayed attacks and event subscriptions. Stop/restart must dispose transient work and reject stale events from the prior generation. A reused scene or node is not sufficient proof that an event belongs to the current run.
-- Application owns the consistency boundary between reward effects, consumed entitlements, unlocks and checkpoint snapshots. Atomic file replacement alone does not establish a consistent gameplay transaction. Before F10/F12/F13 integration, document which effects commit together and test interruption between each effect, entitlement update and checkpoint. Outcomes remain conditional on D02/D06/D07; neither item rejection nor a retry may silently invent an EXP rule.
-- Endless farm requires bounded live actors, pending work, diagnostic history, dedupe history and save growth. Define entitlement retention/compaction only with an approved replay and checkpoint policy; do not prune records while they can still be validly replayed. No lifetime event journal is required by this proposal.
-
-## Proposed layout and ownership
-
-    game/domain/{combat,stats,waves,rewards,inventory,progression}/
-    game/application/
-    game/controllers/idle/
-    game/presentation/{arena,debug,hud,world_map}/
-    game/persistence/
-    game/content/
-    assets/
-    tests/{unit,integration,scenarios,fixtures}/
-    tools/
-    docs/{features,contracts,adr}/
-
-Use only directories needed by actual work; this is not an instruction to create empty scaffolding. Individual feature specs own proposed file/subtree paths. Composition root, project.godot, shared contracts, fixtures and CI edits are serialized by Orchestrator; avoid overlapping broad directory ownership. Tests for each feature live under its feature ID. Shared contracts changes require explicit review and dependent retest.
-
-F03's simulation host is available before F04's arena integration. F04 delivers the first minimal composition increment in `game/application/composition/` through a single delegated writer, so Phase 01 has an executable debug arena. Orchestrator retains coordination of that shared path; F05/F06 use the accepted host/composition rather than introducing their own. F15 extends and verifies composition across the MVP; it is not the first feature to create it. Each later edit needs an exact owned-path assignment and affected regression plan, not concurrent subtree ownership.
-
-## Gates and evidence
-
-F00 must record reproducible headless import, test and scene-smoke commands for pinned engine. F01 must document the accepted contract slices with fixtures and dependency rules. Every feature has relevant unit/integration/regression cases and an explicit no-render test where applicable; full conquest/farm and save roundtrip at F15. Capture base/head SHA, commands, exit status, environment, seed/fixture and logs. Establish performance observations during F04/F05/F06/F07, not only F16; F16 verifies approved budgets and balance against repeatable scenarios. Proposed target is 1080p/60 FPS on target Windows laptop; no benchmark exists yet. Headless functional evidence cannot verify GPU/frame-time targets: rendered target-machine measurements must also record simulation progress, workload, CPU/GPU configuration, RAM/VRAM and long-run state/save growth. Save atomically with versioning, previous-valid-save recovery policy, and failure handling. No networking or anti-cheat infrastructure in MVP.
+## Ownership and regression
+Use [canonical workflow](REVIEW_HANDOFF.md) with exact shared-path assignment. Serialize facade, MvpMain, ArenaView, simulation contracts, project settings and CI. Pinned Godot 4.7.2 Standard, GUT 9.7.1, Compatibility; `python tools/bootstrap/check.py` covers static guard, import, canonical suites and smoke. [Post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed 733 root JUnit executions. Cross-revision traces and native qualification remain separate. No claim of 60 FPS or final balance. Historical contract slices and original proposal: [pre-sync architecture](https://github.com/rua-den/void-rebirth/blob/3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158/docs/ARCHITECTURE.md); preserve their invariants and individual feature acceptance criteria.

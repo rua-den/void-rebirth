@@ -1,5 +1,7 @@
 # V01/V03 experiment — owner-requested production cutout base
 
+**Historical prototype record (2026-12-15):** Live adoption and runtime promotion are integrated at foundation main `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. The lab remains authoring/preview only; not a runtime dependency. [Character lock](CHARACTER_BASE_LOCK.md), [architecture](../ARCHITECTURE.md) and [visual status](../VISUAL_UX_OVERHAUL.md) supersede original isolated candidate instructions. Old render/verification statements below are historical.
+
 Status: **REVIEW / prototype only**. Explicitly requested by owner on 2026-12-13, not approval of the full visual overhaul.
 
 Base: `b6f416f5e9aa31d82505ac6656f99f7299fb5b84` (main at start). Scope: isolated prototype assets, rig, Character Lab and reusable production-art skill. No existing files changed, no main merge. This does not supersede the existing V00–V15 specifications or approval gates.

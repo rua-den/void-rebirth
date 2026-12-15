@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-15 · V1 Foundation integration
+
+Build `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` ([PR #1](https://github.com/rua-den/void-rebirth/pull/1)). Owner-approved foundation freeze and [post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) PASS, 733 root JUnit test executions. Integrated Warrior/Mage, conquest/farm, inventory/progression/save, locked live rig and resolved presentation bridge, controller query/factory seam and runtime asset promotion. Stock default; atlas modes opt-in. [Acceptance ledger](../MVP_ACCEPTANCE.md). Public release and native performance qualification remain open. No new screenshots claimed for this exact revision.
+
 [Wiki home](README.md) · [Characters](characters.md) · [Enemies](enemies.md)
 
 ## 2026-12-13 · Stickerman arena readability

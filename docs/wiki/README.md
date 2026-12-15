@@ -1,5 +1,7 @@
 # Void Rebirth Wiki
 
+**Development checkpoint — 2026-12-15:** V1 Foundation merged at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`, [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) PASS. [Roadmap](../ROADMAP.md) · [architecture](../ARCHITECTURE.md) · [release status](../MVP_ACCEPTANCE.md). Early sprite captures below are historical, not the current live rig.
+
 Void Rebirth is a 2D Stickerman idle-combat RPG. Pick a Warrior who pursues targets or a Mage who casts from the center. Watch them fight automatically, then use loot and equipment to prepare for harder waves. The flat arena and simple silhouettes keep the two classes and enemy types readable.
 
 ![Stickerman Warrior among Grunts, Swarmers, and a Brute in the wave-8 arena](media/e272450/arena-enemies.png)

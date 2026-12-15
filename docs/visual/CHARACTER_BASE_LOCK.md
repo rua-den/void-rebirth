@@ -1,6 +1,6 @@
 # Character Base & Animation Contract — V0.8.1
 
-Status: OWNER-AUTHORIZED DESIGN LOCK candidate; independent Godot verification and final visual acceptance pending. Not production integration or V1.0.
+Status (2026-12-15): integrated V1 body/motion design lock at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. Preserve the body/mount/motion contract; this is not final owner art or native release acceptance. [Authoring lock JSON](../../game/presentation/characters/production_lab/equipment_v08/character_lock.json) remains a reference. Runtime uses [promoted rig](../../game/presentation/characters/runtime/rig/), [motion](../../game/presentation/characters/runtime/motion/), [library](../../game/presentation/characters/runtime/data/library.json) and [overrides](../../game/presentation/characters/runtime/data/lock_overrides.json). Do not import lab into runtime or redesign body to fit new gear. V0.9.4 bounded stroke/rim and later live-only ink are documented adjustments; preserve proportions, fills, sole/grip envelope and mounts. Stock default; optional atlas is not a new body lock.
 
 Canonical machine-readable contract: [character_lock.json](../../game/presentation/characters/production_lab/equipment_v08/character_lock.json). Future agents must not redesign the body to fit equipment or silently change locked fields. Keep the existing original V0.5 solver and V0.7.3 source library intact.
 

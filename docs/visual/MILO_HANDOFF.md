@@ -1,5 +1,15 @@
 # VOID REBIRTH V0.9.8 — Release QA handoff
 
+## ACTIVE — V1 Foundation native release qualification (2026-12-15)
+
+Foundation main `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` is merged; [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) PASS. Architecture/development GO; public V1.0 HOLD. Milo owns physical Windows iGPU qualification. Use the [current acceptance ledger](../MVP_ACCEPTANCE.md), not older V0.9 assignments below.
+
+- Pin exact clean foundation export (or separately approved replacement SHA); audit Win64 ZIP/PCK resources and record hashes. Stock default, atlas flags independently opt-in. Previous package hashes are not final release evidence.
+- Physical Windows iGPU exact EXE: Warrior and Mage at 1x/2x/4x, 1080p reference and separate 720p readability; steady Farm repeats at least 120 s after warm-up. Record GPU/driver, client size, raw frame intervals, FPS/P95, steps/s, live enemy workload, native audio and save/relaunch. Owner/QA runs RTX lane separately. Software VM is not iGPU.
+- Report PASS/FAIL/NOT_RUN per criterion against existing performance target; owner explicitly accepts any revised floor. If optional atlas fails, keep stock and investigate separately. Cross-revision traces and remaining F15/F16 acceptance stay in ledger.
+
+The following older assignments/measurements are historical evidence at their exact source/package; not current release or implementation authorization.
+
 **ACTIVE ASSIGNMENT | 2026-12-14:** Independently review the Windows functional and software-rendered Farm evidence. Recommend the next release gate. This is a review handoff, not permission to change production, merge, tag, or approve release. Older assignments below are retained only as historical protocols.
 
 ## Opt-in Grunt atlas pilot — results are in

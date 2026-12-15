@@ -1,5 +1,7 @@
 # Enemies of the first area
 
+**Current baseline:** Four live enemy rigs under [presentation/enemies](../../game/presentation/enemies/) (Grunt, Swarmer, Brute, Hollow Warden). Stock rendering default; Grunt part atlas opt-in. Earlier captures are historical; fixture values are not final balance. See [acceptance ledger](../MVP_ACCEPTANCE.md).
+
 [Wiki home](README.md) · [Characters](characters.md) · [Development log](development-log.md)
 
 Regular enemies enter from arena edges and chase the active character. The wave schedule adds faster and tougher enemies as conquest progresses.

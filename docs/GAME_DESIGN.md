@@ -1,6 +1,6 @@
 # VOID REBIRTH — Game design baseline V2
 
-Status: gameplay design remains under review; Phase 00 foundation scope and independent-character ownership were explicitly approved on 2026-12-13. Other proposed mechanics and numerical targets remain unapproved. See [DECISIONS](DECISIONS.md), [ROADMAP](ROADMAP.md) and [feature index](features/INDEX.md).
+Status (2026-12-15): V1 Foundation integrated at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. Existing behavior follows [delegated decisions](decisions/DELEGATED-2026-12-13.md) and current source. Fixture numbers are not final balance; public V1.0 release HOLD. New mechanics and numerical changes require separate approval. [DECISIONS](DECISIONS.md) · [ROADMAP](ROADMAP.md) · [feature index](features/INDEX.md) · [acceptance ledger](MVP_ACCEPTANCE.md).
 
 For the current base, Warrior and Mage are separate characters with independent level/EXP, inventory, equipment, map unlock progress and checkpoint ownership. The owner prefers the possibility of one character changing class later; that preference is deferred and does not authorize a class-switch mechanic or shared progression now. The commercial goal does not add monetization systems to Phase 00.
 
@@ -24,7 +24,7 @@ Long-term identity hypothesis: character evolution changes silhouette, animation
 
 ## Core loop
 
-Select class and area -> auto combat -> earn rewards -> equip gear / gain levels -> defeat boss -> unlock next area -> choose farm or advance. Death interrupts combat. Conquest and farm are distinct run states. The rules for death recovery, wave completion, boss retry, farming and reward delivery are unresolved; see D01–D06.
+Select class and area -> auto combat -> earn rewards -> equip gear / gain levels -> defeat boss -> unlock next area -> choose farm or advance. Death interrupts combat. Conquest and farm are distinct run states. The implemented death recovery, wave completion, boss retry, farming and reward delivery rules follow delegated D01–D06. The next area is currently a non-playable placeholder.
 
 Player choices proposed for validation: choose gear, change between unlocked areas at a safe boundary, and weigh farm versus progression. No skill tree, randomized affix system or automation policy beyond the MVP decisions is implied.
 
@@ -36,7 +36,7 @@ One playable area; Warrior and Mage; enemy spawning, targeting, movement, HP/dam
 
 Warrior and Mage must behave observably differently under the same test arena conditions. Exact attack ranges, damage, crowd control, patrol radius, health, movement, casting and class power ratios are balance variables, not hard-coded design decisions. Warrior melee / Mage ranged are the starting identities; AoE, survival differences and later class identities are hypotheses.
 
-Before the affected features are READY, resolve the following existing-loop gaps through the decision register: a legal recovery path when first conquest fails (D02/D03/D06); inventory turnover after capacity is reached (D14); level/equipment benefits, current-HP changes and combat semantics (D09/D10/D15); D07 durability/checkpoint rules beyond the approved independent-character ownership slice; and background/pause/suspend behavior without unapproved offline rewards (D16). These remaining mechanics are pending decisions.
+The integrated recovery, inventory turnover, stat reconciliation, persistence and lifecycle rules follow delegated D02/D03/D06/D07/D09/D10/D14/D15/D16. Full acceptance and tuning remain separate. Current content has two independent characters, nine templates over three tiers, weapon/armor/trinket slots and a 24-item pack. Evolution, Smith, additional classes/maps and manual combat are not implemented gameplay.
 
 ## Experience and balance validation
 
@@ -48,7 +48,7 @@ Art direction uses silhouette-first 2D, clear telegraphs, limited effects, high 
 
 ## Stickerman rig and framing
 
-The owner approved a larger on-screen Stickerman silhouette and a shared articulated 2D rig drawn in Godot on 2026-12-13. Warrior and Mage share the body hierarchy through the head, hips, shoulders, elbows, wrists, knees, and feet. Class gear mounts at stable points on the rig. Warrior has a sword and helmet with gold accents. Mage has a hood and crystal staff with blue accents.
+The shared articulated stickman direction was approved on 2026-12-13. The integrated live body now uses the later locked graphite rig and promoted runtime motion library (15 bones, 17 mounts, 39 clips + two drills). Warrior and Mage retain distinct sword and casting staff silhouettes. Gear appearance derives from committed template IDs. See [character lock](visual/CHARACTER_BASE_LOCK.md) and [presentation bridge](visual/PRESENTATION_BRIDGE.md); old sprite captures are historical.
 
 The rig plays Idle and Run from the actor's live state, Warrior Attack on a resolved melee attack, and Mage Cast on a resolved cast. The rig preview also exposes Dash as a pose for animation review. Run and combat cues come from simulation snapshots and events. The rig anchors to the actor's world position at its feet. Presentation size leaves simulation radii, reach, timing, and movement rules under the existing gameplay contracts.
 

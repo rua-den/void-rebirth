@@ -1,5 +1,7 @@
 # Presentation isolation refactor — owner-authorized narrow foundation
 
+**Historical plan:** Presentation isolation and V1 hardening integrated at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. Architecture/development GO; public release HOLD. Do not dispatch the original refactor tasks again. See [current architecture](../ARCHITECTURE.md) and [acceptance ledger](../MVP_ACCEPTANCE.md). Original REVIEW/BLOCKED statements refer only to the historical candidate.
+
 Status: REVIEW — implementation candidate written; static self-review complete, runtime verification BLOCKED. See [self-review](REFACTOR_SELF_REVIEW.md). owner requested plan, solo implementation and self-review. This authorizes architecture extraction, not V00–V15 art implementation, balance changes or main merge. Base `cab7b30edd284cd2cef53f7f1f555c502d4173ea`, target feature/visual-ux-overhaul. Preserve existing visuals and gameplay behavior. See [visual execution contract](EXECUTION_PLAN.md) and [canonical handoff](../REVIEW_HANDOFF.md).
 
 ## Work packages (serial, one developer)

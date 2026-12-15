@@ -1,6 +1,6 @@
 # Decision register
 
-Status: PARTIAL OWNER APPROVAL — Phase 00 scope, D11 tooling and the D07 independent-character ownership slice are approved in the [2026-12-13 owner record](#owner-approval--2026-12-13). Other proposed slices remain candidates, not permission to implement. Record date, owner, selected rule and linked feature/ADR when resolved; never silently change the agreed baseline.
+Status (2026-12-15): V1 Foundation integrated and approved for development. The [2026-12-13 approval](#owner-approval--2026-12-13) and [delegated decision record](decisions/DELEGATED-2026-12-13.md) are historical authorization sources; delegated MVP rules are binding for the integrated baseline until explicitly revised. The candidate table preserves original questions, not a claim that every MVP rule is still unresolved. Release acceptance, final balance and post-MVP decisions remain separate. See [roadmap](ROADMAP.md) and [acceptance ledger](MVP_ACCEPTANCE.md).
 
 ## Preserved baseline
 
@@ -8,7 +8,7 @@ B01: 2D Godot/GDScript dark fantasy stickman idle RPG; flat arena, edge spawns, 
 B02: Warrior bounded patrol/chained nearby targets; Mage center-based casts.
 B03: 30-wave first conquest, boss at wave 30, unlock next area once, stable endless farm, default stay.
 B04: one playable area and two classes; next area unlock placeholder; no networking/3D/action mode in MVP.
-B05: documentation-only until owner approval. No agent can promote a draft by inference. The explicit approval below now authorizes Phase 00 only.
+B05: explicit owner approval for new scope. V1 Foundation is integrated; no agent can promote a future draft by inference. Earlier Phase 00-only approval is superseded by the later delegation and integration approval below.
 
 ## Decision candidates
 
@@ -68,3 +68,7 @@ All remaining gameplay decisions stay pending for their actual consumers. D13 mo
 ## Owner delegation — 2026-12-13
 
 The owner instructed the Orchestrator to build toward a playable MVP overnight and to "decide yourself and continue". Open MVP decisions (D01–D12, D14–D16 slices) may therefore be decided by the Orchestrator's **Advisor** role and are recorded in [delegated decisions](decisions/DELEGATED-2026-12-13.md) as `DELEGATED` (owner-review pending). They are binding for implementation until the owner revises them; a revision is a normal contract change with dependent retest. Out of delegated scope: D13 (monetization, rebirth, wings, offline progression, action mode), class switching, additional classes/maps and anything post-MVP. Budget/time limits for the run: pause when the 5-hour usage window reaches 100% (resume 07:10), stop at 98% of the 7-day window, hard stop 08:57 local.
+
+## Owner decision — 2026-12-15: V1 Foundation development freeze
+
+The owner approved direct merge of [PR #1](https://github.com/rua-den/void-rebirth/pull/1) at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`, preserving reviewed architecture, stock default and atlas opt-in. Architecture/development GO, public V1.0 HOLD; stop broad foundation refactoring. [Post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Requested checkpoint tag and branch cleanup were not executed by the connector. New feature development starts from main with separate scope approval; no new classes, action combat, Smith/evolution rules, balance changes or public release implied. Milo owns physical Windows iGPU qualification. The delegated-run usage/time limits above apply to that historical run, not the current schedule. See [acceptance ledger](MVP_ACCEPTANCE.md).

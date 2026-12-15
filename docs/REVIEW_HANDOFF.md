@@ -1,6 +1,6 @@
 # Independent review and multi-agent handoff V2
 
-Status: canonical workflow with Phase 00 owner approval recorded on 2026-12-13. The earlier review was documentation-only. [DECISIONS](DECISIONS.md#owner-approval--2026-12-13) and [execution handoff](PHASE00_EXECUTION.md) now authorize the F00 bootstrap and gated initial F01 slice on a feature branch. Later gameplay and unresolved mechanics remain unapproved; do not treat scope authorization as verification or merge approval.
+Status: canonical multi-agent workflow after owner-approved V1 Foundation merge (2026-12-15). Foundation checkpoint `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`; fetch current main for new tasks. Architecture/development GO; public release HOLD. Read [roadmap](ROADMAP.md) and [acceptance ledger](MVP_ACCEPTANCE.md), not historical Phase 00 status. Owner approval for new scope and same-SHA independent evidence remain required.
 
 For a full design review, read [GAME_DESIGN](GAME_DESIGN.md), [ARCHITECTURE](ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [FEATURE_BREAKDOWN](FEATURE_BREAKDOWN.md), [ROADMAP](ROADMAP.md), the historical [REVIEW_REPORT](REVIEW_REPORT.md), [INDEPENDENT_REVIEW](INDEPENDENT_REVIEW.md) and every specification in the [feature index](features/INDEX.md). For a narrow task, read its applicable sources and dependencies. Review contradictions, edge cases, scope, testability, and proposed assumptions. Current feature states are authoritative in the index; a review alone cannot approve mechanics.
 
@@ -73,7 +73,7 @@ A task is **done (VERIFIED)** only after the full loop: **develop → test → r
 3. Any Tester FAIL or Reviewer `must-fix` returns the task to the Developer. Any fix produces a new SHA and **invalidates both earlier reports**; test and review run again on the new SHA.
 4. The task is VERIFIED only when the Tester reports PASS for every applicable criterion and the Reviewer reports no open `must-fix`, both at the identical SHA. Either report missing means not done.
 5. After three fix rounds without passing, the task becomes BLOCKED and the Orchestrator reports the cause to the owner instead of looping.
-6. The Orchestrator integrates VERIFIED tasks in dependency order into the phase branch, reruns the affected regression on the integrated tree and records that SHA (INTEGRATED). It commits but never pushes and never merges into `main`; the owner pushes and merges.
+6. The Orchestrator integrates VERIFIED tasks in dependency order into the phase branch, reruns the affected regression on the integrated tree and records that SHA (INTEGRATED). It commits and hands off by default; pushes and merges into `main` only with explicit owner authorization. The approved PR #1 integration is recorded in the current ledger.
 
 Concurrency: at most **five** role agents (Developer, Tester, Reviewer, Artist) run at the same time. A task blocked on an unapproved decision is skipped; the Orchestrator continues other authorized tasks and reports collected questions to the owner once. Rendered Windows checks may be executed by a Tester on the target laptop, but the visual observation still comes from the owner.
 

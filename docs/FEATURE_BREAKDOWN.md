@@ -1,6 +1,6 @@
 # Feature breakdown V2 — review required
 
-Status: Phase 00 (F00 and the initial F01 slice) is owner-authorized; later features remain DRAFT. The 17 original feature IDs are preserved; current status, detailed scope, ownership, tasks, acceptance criteria, test plans and open questions are in [features/INDEX.md](features/INDEX.md). See the [Phase 00 assignments](PHASE00_EXECUTION.md) for the active narrow write boundaries.
+Status: original F00–F16 breakdown retained for dependencies and acceptance context. F00–F15 implementation is integrated at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`; F16 balance/device qualification remains open. [Feature index](features/INDEX.md) and [acceptance ledger](MVP_ACCEPTANCE.md) supersede old status headers. [Roadmap](ROADMAP.md) governs next approved slices; do not dispatch already implemented tasks.
 
 | ID | Feature | Direct dependencies |
 |---|---|---|

@@ -1,5 +1,7 @@
 # V1 foundation architecture review — preserve combat, decouple presentation and control
 
+**Historical review, superseded status:** Bounded hardening implemented, independently reviewed and owner-approved merge `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` landed on 2026-12-15. Architecture/development GO; public release HOLD. See [implemented architecture](../ARCHITECTURE.md) and [acceptance ledger](../MVP_ACCEPTANCE.md). Original findings/HOLD/pins below concern the pre-hardening tree; do not reopen this refactor as an active task.
+
 **Status: PROPOSED FOUNDATION HARDENING; implementation requires owner approval. Architecture gate HOLD for the proposed V1 foundation until the P1 boundaries below are accepted or explicitly deferred.** This is not a new game, renderer rewrite, change to the V1 game rules, or hardware signoff. Milo owns the existing physical Windows iGPU qualification. The owner's RTX laptop is reported playable; the reviewer did not execute that test.
 
 ## Baseline and evidence

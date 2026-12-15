@@ -1,5 +1,7 @@
 # Visual overhaul execution contract and dependency plan
 
+**Current status (2026-12-15):** Original G0/G1 and W0–W5 plan below is historical, not an active dispatch queue. V1 Foundation merged at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [Visual status](../VISUAL_UX_OVERHAUL.md) tracks implemented features; [presentation bridge](PRESENTATION_BRIDGE.md) describes existing interfaces; [roadmap](../ROADMAP.md) governs new approved slices. Do not repeat G1 or completed waves. Preserve original acceptance criteria, shared-file ownership and evidence rules. Old DRAFT/baseline statements apply to original scope; native qualification is separate in [acceptance ledger](../MVP_ACCEPTANCE.md).
+
 Status: **DRAFT**; reviewed base `a4de372f257a4d0a5f0f29756074bacb64e8ca4f`. Governed by [canonical handoff](../REVIEW_HANDOFF.md), [AGENTS](../../AGENTS.md), [delegated rules](../decisions/DELEGATED-2026-12-13.md) and [review findings](REVIEW_REPORT.md). Owner approval required before any implementation. No F status edits.
 
 ## G0 and G1 — serialized gates

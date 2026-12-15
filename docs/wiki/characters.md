@@ -1,5 +1,7 @@
 # Playable characters
 
+**Current baseline:** Both playable classes use the later graphite locked shared rig, stable mounts and promoted motion library. Gear follows committed item templates. See [body lock](../visual/CHARACTER_BASE_LOCK.md) and [live player rig](../../game/presentation/characters/live/live_player_rig.gd). Early sprite captures and fixture descriptions below are historical reference. Warrior/Mage have independent profiles. Bow/gauntlet and other lab weapons do not add playable classes.
+
 [Wiki home](README.md) · [Enemies](enemies.md) · [Development log](development-log.md)
 
 Warrior and Mage fight automatically. Each class belongs to a separate character with its own progress and items. The numbers below describe the current design fixture at level 1 before equipment.

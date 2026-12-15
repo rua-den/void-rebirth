@@ -1,5 +1,7 @@
 # Motion speed contract — proposed for later item integration
 
+**Current status:** Locked motion sampling is integrated in V1 Foundation. Promoted runtime [motion_library.gd](../../game/presentation/characters/runtime/motion/motion_library.gd) and [library.json](../../game/presentation/characters/runtime/data/library.json) replace production-lab runtime dependencies. Legacy lab paths below are authoring history. Gameplay item attack/cast/move speed modifiers remain NOT IMPLEMENTED/proposed. Do not alter combat timing or item rules to match visual clips; new speed stats, stacking and saves require separate approval.
+
 Status: presentation seam implemented in V0.8.1 lock candidate; gameplay item modifiers and balance NOT implemented. Owner asked whether items can later change animation speed. This note preserves the intended seam without changing approved simulation, item rules, or authored clip timing.
 
 ## Existing implementation

@@ -2,6 +2,8 @@
 
 A 2D Stickerman idle RPG built in Godot. Choose a Warrior who pursues enemies in melee or a Mage who casts from the center of the arena. The first conquest spans 30 waves and ends with the Hollow Warden.
 
+**Development checkpoint (2026-12-15): V1 Foundation merged into main** at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Architecture and development GO; public V1.0 release HOLD. Stock renderer remains default; atlas flags are opt-in. Start with [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), and [acceptance ledger](docs/MVP_ACCEPTANCE.md). This is a development baseline, not a published release.
+
 See the [game wiki](docs/wiki/README.md) for character designs, enemies, screenshots, and the development log. The [feature index](docs/features/INDEX.md) and [MVP acceptance checklist](docs/MVP_ACCEPTANCE.md) track implementation, merge evidence, and open checks.
 
 ## Quick start
@@ -51,7 +53,7 @@ python tools/release/build_windows.py --check-only
 python tools/release/build_windows.py
 ```
 
-See the [release candidate build and device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md). The build downloads the checksum-pinned Godot Standard export templates (~1.28 GB) unless supplied with `--templates-archive`. Only the generated game ZIP is distributable; keep audit logs separate. This workflow is a candidate pending independent execution and Windows acceptance, not a published V1.0 build.
+See the [release candidate build and device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md). The build downloads the checksum-pinned Godot Standard export templates (~1.28 GB) unless supplied with `--templates-archive`. Only the generated game ZIP is distributable; keep audit logs separate. Packager and policy tests are integrated; the exact foundation Win64 export, resource audit and native device acceptance remain release qualification work. Do not distribute an older RC as the current V1 build. See the [current ledger](docs/MVP_ACCEPTANCE.md).
 
 ## Development log (F5)
 

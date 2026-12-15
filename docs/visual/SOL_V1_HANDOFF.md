@@ -1,5 +1,7 @@
 # VOID REBIRTH V1.0 — Sol release decision handoff
 
+**Historical handoff — completed development merge:** Owner approved PR #1 into main `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` on 2026-12-15; [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) PASS. Original RC review preserved at its pins; do not follow old pre-merge instructions or use old package hashes as final release evidence. Public release HOLD. See [acceptance ledger](../MVP_ACCEPTANCE.md) and [active Milo QA](MILO_HANDOFF.md).
+
 **Decision requested:** recommend GO or HOLD, name the exact candidate, and explain why. Current recommendation is **HOLD on native target validation**, not on item art. Do not merge, tag, delete branches, or turn atlas on by default as part of this review.
 
 ## Pin the decision, not a moving branch
