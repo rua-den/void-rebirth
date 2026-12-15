@@ -1,8 +1,8 @@
-# Delivery contract v3
+# Delivery contract v3.1
 
 ## Modes and authority
-- `deliver=zip` (default): produce and verify one complete asset ZIP. Prompt-only requests are exempt. If image bytes are unavailable, report generation/packaging BLOCKED; do not fabricate links.
-- `deliver=repo` or explicit generate-and-push request: ZIP is still mandatory, then publish the authorized candidate and minimal handoff code/docs on a new branch of `rua-den/void-rebirth`. Do not ask again for permission already given for that scope. The skill itself does not confer persistent write permission; check actual tool access and current authorization. Never merge, force-push, modify main, or change runtime defaults automatically.
+- `deliver=zip` (default outside the configured compact asset fast path; also `zip only` or `no push`): produce and verify one complete asset ZIP. Prompt-only requests are exempt. If image bytes are unavailable, report generation/packaging BLOCKED; do not fabricate links.
+- `deliver=repo`, explicit generate-and-push request, or the selected skill's image + tier + class fast path: ZIP is still mandatory, then publish the authorized candidate and minimal handoff code/docs on a new branch of `rua-den/void-rebirth`. Do not ask again for permission already given for that scope. The configured fast path requests ZIP plus candidate branch by default; the skill itself does not confer persistent write permission; check actual tool access and current authorization. Never merge, force-push, modify main, or change runtime defaults automatically.
 - A FAIL in structure or visual style stops candidate publication; deliver the ZIP as rejected evidence if possible and label it FAIL. A native fit NOT_RUN may be pushed as a candidate, never as VERIFIED. Owner-rejected art is not eligible unless explicitly requested as evidence-only. If required access is missing, deliver ZIP plus exact blocker and local integration handoff.
 
 ## Mandatory archive
