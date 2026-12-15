@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "brawler_t1_bronze_gauntlets_emberguard",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New silhouette; lab glove cell size 165x213 and -90 degree orientation used as starting points. Uniform scale 0.17; independently proposed cuff pivots; explicit anatomical R/L derived by reflection; no legacy compatibility claimed.",
+  "provenance": "Original ImageGen design inspired by owner image; no reference pixels distributed.",
+  "parts": [
+    {
+      "part_id": "glove_r",
+      "role": "gear",
+      "file": "glove_r.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        89,
+        69
+      ],
+      "mount_id": "main_hand",
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "grip_required": true
+    },
+    {
+      "part_id": "glove_l",
+      "role": "gear",
+      "file": "glove_l.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        75,
+        69
+      ],
+      "mount_id": "off_hand",
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}
