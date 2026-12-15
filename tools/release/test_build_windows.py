@@ -113,6 +113,21 @@ class ReleasePolicyTests(unittest.TestCase):
         self.assertFalse(inspect_source("game/controllers/idle.gd", "func produce(query: ControllerTargetQuery): pass"))
         self.assertFalse(inspect_source("game/presentation/characters/production_lab/demo.gd", 'const X = "res://game/presentation/characters/runtime/data/library.json"'))
 
+    def test_foundation_blocks_direct_global_class_dependencies(self):
+        for name, code in (
+            ("game/presentation/view.gd", "var host = SimulationHost.new()"),
+            ("game/application/projector.gd", "func attach(view: ArenaView): pass"),
+            ("game/domain/rule.gd", "var host: SimulationHost"),
+            ("game/controllers/idle.gd", "var view = EnemyLayer.new()"),
+            ("game/application/session.gd", "var adapter = DesktopInputAdapter.new()"),
+        ):
+            with self.subTest(name=name, code=code):
+                self.assertTrue(inspect_source(name, code))
+        self.assertFalse(inspect_source("game/presentation/view.gd", "var snapshot: SimulationSnapshot"))
+        self.assertFalse(inspect_source("game/application/projection.gd", "var snapshot: SimulationSnapshot"))
+        self.assertFalse(inspect_source("game/application/projection.gd", 'print("ArenaView") # SimulationHost'))
+        self.assertFalse(inspect_source("game/controllers/idle.gd", "var query: ControllerTargetQuery"))
+
     def test_export_remaps(self):
         self.assertEqual(source_name("game/foo.gd.remap"), "game/foo.gd")
         self.assertEqual(source_name("game/foo.gdc"), "game/foo.gd")

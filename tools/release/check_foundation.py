@@ -11,6 +11,14 @@ from build_windows import ROOT, LAB, runtime_path
 REF = re.compile(r"res://([a-zA-Z0-9_./-]+\.[a-zA-Z0-9_]+)")
 ENGINE_SIDE_EFFECT = re.compile(r"\b(?:Input|DisplayServer|RenderingServer|FileAccess|DirAccess|SceneTree|Node2D|OS)\s*\.")
 HOST_ACCESS = re.compile(r"\bSimulationHost\b|\.host\s*\(")
+# Named global classes are a direct dependency even without a res:// import.
+# Keep this bounded to V1's actual presentation/platform seam (not a full parser).
+OUTWARD_CLASS_ACCESS = re.compile(
+    r"\b(?:ArenaView|MvpMain|CombatPresentationBridge|PlayerRig|StickmanRig|"
+    r"EnemyView|EnemyLayer|FxLayer|AudioDirector|DesktopInputAdapter|"
+    r"PlaytestPerformanceSampler)\b"
+)
+CODE_TEXT = re.compile(r""" "(?:\\.|[^"\\])*" | '(?:\\.|[^'\\])*' | \#.*$ """, re.X)
 MOVED = tuple(LAB + p for p in (
     "motion_v05/motion.gd", "motion_v05/stickman.gd",
     "motion_v07/motion_library.gd", "motion_v07/original_rig.gd",
@@ -27,6 +35,7 @@ def inspect_source(name: str, source: str) -> list[str]:
         if line.lstrip().startswith("#"):
             continue
         if shipping:
+            code = CODE_TEXT.sub("", line)
             for ref in REF.findall(line):
                 if ref.startswith((LAB, "tests/", "tools/")):
                     errors.append(f"{name}:{line_number}: runtime reference to {ref}")
@@ -34,12 +43,16 @@ def inspect_source(name: str, source: str) -> list[str]:
                     errors.append(f"{name}:{line_number}: forbidden outward dependency {ref}")
                 elif name.startswith("game/domain/") and ref.startswith(("game/application/", "game/controllers/", "game/persistence/")):
                     errors.append(f"{name}:{line_number}: domain dependency on {ref}")
-            if name.startswith("game/domain/") and ENGINE_SIDE_EFFECT.search(line):
+            if name.startswith("game/domain/") and ENGINE_SIDE_EFFECT.search(code):
                 errors.append(f"{name}:{line_number}: engine side effect in domain")
-            if name.startswith("game/controllers/") and HOST_ACCESS.search(line):
+            if name.startswith("game/controllers/") and HOST_ACCESS.search(code):
                 errors.append(f"{name}:{line_number}: controller receives mutable host")
-            if name.startswith("game/presentation/") and re.search(r"\.host\s*\(", line):
+            if name.startswith("game/presentation/") and HOST_ACCESS.search(code):
                 errors.append(f"{name}:{line_number}: view reaches simulation host")
+            if name.startswith(("game/domain/", "game/application/", "game/controllers/")) and OUTWARD_CLASS_ACCESS.search(code):
+                errors.append(f"{name}:{line_number}: inner layer references presentation/platform class")
+            if name.startswith("game/domain/") and HOST_ACCESS.search(code):
+                errors.append(f"{name}:{line_number}: domain reaches simulation host")
         # Lab and test code may use lab assets, but must follow the promoted files.
         if name != "tools/release/check_foundation.py" and any(path in line for path in MOVED):
             errors.append(f"{name}:{line_number}: stale promoted runtime path")
