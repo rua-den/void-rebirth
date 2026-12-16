@@ -15,6 +15,8 @@ const FIRST_LOOT_LEGACY_UNKNOWN: String = "legacy_unknown"
 const WALLET_SCHEMA: String = "gold_cogs_u53_v1"
 const CODE_WALLET_WIRE: StringName = &"v101_wallet_wire_incompatible"
 const WALLET_FIELDS: Array[String] = ["gold", "cogs"]
+
+enum WalletKeyScope { OTHER, ROOT, SETTINGS, CHARACTERS, CHARACTER, WALLET }
 const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
 	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
 const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
@@ -63,6 +65,10 @@ static func decode(json_text: String, catalog: Dictionary,
 	var parser := JSON.new()
 	if parser.parse(json_text) != OK or not parser.data is Dictionary:
 		_problem(diag, "$", "Expected a valid JSON profile object.")
+		return {"data": {}, "diagnostics": diag}
+	var duplicate := _duplicate_wallet_key(json_text)
+	if not duplicate.is_empty():
+		_wallet_problem(diag, "wallet." + duplicate, "Repeated wallet key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
 	_validate_envelope(normalized, skill_catalog, diag, true)
@@ -199,6 +205,86 @@ static func _zero_wallet() -> Dictionary:
 
 static func _wallet_problem(diag: ValidationResult, path: String, message: String) -> void:
 	diag.add(CODE_WALLET_WIRE, "v101_profile", path, message)
+
+
+## Godot verifies the JSON grammar above, but its Dictionary discards earlier
+## duplicate keys. Inspect key tokens only along wallet paths before trusting it.
+## A repeated ancestor can otherwise hide an entire wallet. Wallet-free legacy
+## graphs and unrelated keys retain their existing behavior.
+static func _duplicate_wallet_key(raw: String) -> String:
+	var scopes: Array[int] = []
+	var keys: Array[Dictionary] = []
+	var child_scope := WalletKeyScope.OTHER
+	var wallet_seen := false
+	var duplicate := ""
+	var at := 0
+	while at < raw.length():
+		match raw.unicode_at(at):
+			34: # Quoted text; only a token followed by a colon can be a key.
+				var start := at
+				at = _json_quote_end(raw, at)
+				if scopes.is_empty() or scopes.back() == WalletKeyScope.OTHER:
+					continue
+				var next := at
+				while next < raw.length() and _json_space(raw.unicode_at(next)):
+					next += 1
+				if next >= raw.length() or raw.unicode_at(next) != 58:
+					continue
+				var key: String = JSON.parse_string(raw.substr(start, at - start))
+				child_scope = WalletKeyScope.OTHER
+				var tracked := true
+				match scopes.back():
+					WalletKeyScope.ROOT:
+						tracked = key == "settings" or key == "characters"
+						if tracked:
+							child_scope = WalletKeyScope.SETTINGS if key == "settings" else WalletKeyScope.CHARACTERS
+					WalletKeyScope.SETTINGS:
+						tracked = key == "wallet_schema"
+						wallet_seen = wallet_seen or tracked
+					WalletKeyScope.CHARACTERS:
+						child_scope = WalletKeyScope.CHARACTER
+					WalletKeyScope.CHARACTER:
+						tracked = key == "wallet"
+						if tracked:
+							child_scope = WalletKeyScope.WALLET
+							wallet_seen = true
+				if tracked:
+					var members := keys.back() as Dictionary
+					if members.has(key) and duplicate.is_empty():
+						duplicate = key
+					members[key] = true
+			123, 91: # Object or array; only object members have a wallet path.
+				if raw.unicode_at(at) == 91:
+					scopes.append(WalletKeyScope.OTHER)
+				else:
+					scopes.append(WalletKeyScope.ROOT if scopes.is_empty() else child_scope)
+				keys.append({})
+				child_scope = WalletKeyScope.OTHER
+				at += 1
+			125, 93:
+				scopes.pop_back()
+				keys.pop_back()
+				child_scope = WalletKeyScope.OTHER
+				at += 1
+			_:
+				at += 1
+		if wallet_seen and not duplicate.is_empty():
+			return duplicate
+	return ""
+
+
+static func _json_quote_end(raw: String, start: int) -> int:
+	var at := start + 1
+	while at < raw.length():
+		match raw.unicode_at(at):
+			34: return at + 1
+			92: at += 2 # The escaped character never terminates its token.
+			_: at += 1
+	return at
+
+
+static func _json_space(code: int) -> bool:
+	return code == 32 or code == 9 or code == 10 or code == 13
 
 
 ## JSON parses raw numbers as floating-point values. Check the entire decimal

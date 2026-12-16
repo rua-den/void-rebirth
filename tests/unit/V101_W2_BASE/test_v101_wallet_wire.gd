@@ -81,3 +81,38 @@ func test_only_known_valid_wallet_free_profiles_get_detached_zeros() -> void:
 	var corrupt := _decode(old)
 	assert_false(corrupt.diagnostics.is_valid())
 	assert_true(corrupt.data.is_empty(), "Wallet compatibility cannot rescue unknown prior ownership.")
+
+
+func test_raw_duplicate_wallet_keys_and_escaped_aliases_reject_before_json_overwrite() -> void:
+	var profile := _profile()
+	profile["characters"]["char_1"]["wallet"]["gold"] = "6"
+	var raw := JSON.stringify(profile)
+	var catalog := V101W1BattleContent.item_catalog()
+	var marker := '"wallet_schema":"' + V101ProfileSaveCodec.WALLET_SCHEMA + '"'
+	var bad: Array[String] = [
+		raw.replace('"gold":"6"', '"gold":"bad","gold":"6"'),
+		raw.replace('"gold":"6"', '"gold":"bad","g\\u006fld":"6"'),
+		raw.replace('"cogs":"0"', '"cogs":null,"co\\u0067s":"0"'),
+		raw.replace('"wallet":{', '"wallet":null,"w\\u0061llet":{'),
+		raw.replace(marker, '"wallet_schema":"future",' + marker.replace("wallet_schema", "wallet\\u005fschema")),
+		raw.replace('"settings":{', '"settings":{"wallet_schema":"future"},"s\\u0065ttings":{'),
+		raw.replace('"characters":{', '"characters":{"char_1":{"wallet":{"gold":"bad"}}},"c\\u0068aracters":{'),
+		raw.replace('"characters":{"char_1":{', '"characters":{"char_1":{"wallet":null},"cha\\u0072_1":{'),
+	]
+	for fixture: String in bad:
+		assert_ne(fixture, raw, "The raw duplicate fixture must be injected.")
+		assert_true(V101ProfileSaveCodec.decode(fixture, catalog).diagnostics.has_code(
+			V101ProfileSaveCodec.CODE_WALLET_WIRE))
+	var escaped := raw.replace('"gold":"6"', '"g\\u006fld":"6"')
+	assert_eq(V101ProfileSaveCodec.decode(escaped, catalog).data, profile, "A single valid escaped key is not a duplicate.")
+
+
+func test_raw_wallet_duplicate_guard_does_not_change_known_wallet_free_legacy() -> void:
+	var old := _profile()
+	old["settings"].erase("wallet_schema")
+	for row: Dictionary in old["characters"].values():
+		row.erase("wallet")
+	var raw := JSON.stringify(old)
+	var legacy := raw.replace('"exp":0', '"exp":0,"exp":0')
+	assert_ne(legacy, raw)
+	assert_eq(V101ProfileSaveCodec.decode(legacy, V101W1BattleContent.item_catalog()).data, _profile())

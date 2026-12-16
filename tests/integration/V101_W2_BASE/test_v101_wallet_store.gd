@@ -126,3 +126,29 @@ func test_any_wallet_incompatibility_blocks_read_and_rotation_for_either_file() 
 			assert_false(retry.succeeded(), where)
 			assert_true(retry.diagnostics.has_code(V101ProfileSaveCodec.CODE_WALLET_WIRE), retry.diagnostics.summary())
 			assert_eq(_hashes(DIR), before, "No temporary save or rotation even when the invalid wallet is only in the backup.")
+
+
+func test_raw_duplicate_wallet_keys_block_both_recovery_copies_before_rotation() -> void:
+	var profile := _profile()
+	profile["characters"]["char_1"]["wallet"]["gold"] = "6"
+	var good := JSON.stringify(profile)
+	var marker := '"wallet_schema":"' + V101ProfileSaveCodec.WALLET_SCHEMA + '"'
+	var variants: Array[String] = [
+		good.replace('"gold":"6"', '"gold":"bad","gold":"6"'),
+		good.replace('"gold":"6"', '"gold":"bad","g\\u006fld":"6"'),
+		good.replace(marker, '"wallet_schema":"future",' + marker.replace("wallet_schema", "wallet\\u005fschema")),
+	]
+	for raw: String in variants:
+		assert_ne(raw, good)
+		for where: String in ["primary", "backup", "both"]:
+			_write(DIR + PRIMARY, good if where == "backup" else raw)
+			_write(DIR + BACKUP, good if where == "primary" else raw)
+			var before := _hashes(DIR)
+			var opened := _store().load_snapshot()
+			assert_false(opened.has_profile(), where)
+			assert_true(opened.diagnostics.has_code(V101ProfileSaveCodec.CODE_WALLET_WIRE), opened.diagnostics.summary())
+			assert_eq(_hashes(DIR), before)
+			var written := _store().save_snapshot(SaveSnapshot.create(profile))
+			assert_false(written.succeeded(), where)
+			assert_true(written.diagnostics.has_code(V101ProfileSaveCodec.CODE_WALLET_WIRE), written.diagnostics.summary())
+			assert_eq(_hashes(DIR), before, "No overwrite, temporary save, rotation or quarantine.")
