@@ -28,24 +28,9 @@ static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionar
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "ownership", "Counter or stash capacity invalid.")
 		return null
 	var out := V101ProfileItems.new()
-	# Validate every entry, including unused definitions. Copy nested authored
-	# values once; staging never exposes or clones these private definitions.
-	for raw_key: Variant in catalog:
-		var value: Variant = catalog[raw_key]
-		if not _is_id(raw_key) or not value is V101ItemTemplate:
-			_problem(diag, ValidationResult.CODE_UNKNOWN_KIND, "catalog", "Invalid catalog entry.")
-			return null
-		var key := StringName(raw_key)
-		var definition: V101ItemTemplate = value
-		if definition.template_id != key or out._catalog.has(key):
-			_problem(diag, ValidationResult.CODE_DUPLICATE_ID, "catalog", "Catalog key/identity mismatch.")
-			return null
-		var issues := definition.validate()
-		if not issues.is_valid():
-			diag.merge(issues)
-			return null
-		out._catalog[key] = definition.duplicate_template()
-	out._catalog.make_read_only()
+	out._catalog = detach_catalog(catalog, diag)
+	if not diag.is_valid():
+		return null
 	out._next_item_counter = next_counter
 	for raw_id: Variant in items:
 		if not _is_id(raw_id) or not items[raw_id] is V101ItemInstance:
@@ -333,3 +318,27 @@ static func _item_number(id: StringName) -> int:
 
 static func _problem(diag: ValidationResult, code: StringName, path: String, message: String) -> void:
 	diag.add(code, "profile_items", path, message)
+
+
+## Import a private authored snapshot once; never expose it to gameplay callers.
+static func detach_catalog(catalog: Dictionary, diag: ValidationResult) -> Dictionary:
+	var detached: Dictionary = {}
+	# Validate every entry, including unused definitions. Copy nested authored
+	# values once; staging never exposes or clones these private definitions.
+	for raw_key: Variant in catalog:
+		var value: Variant = catalog[raw_key]
+		if not _is_id(raw_key) or not value is V101ItemTemplate:
+			_problem(diag, ValidationResult.CODE_UNKNOWN_KIND, "catalog", "Invalid catalog entry.")
+			return {}
+		var key := StringName(raw_key)
+		var definition: V101ItemTemplate = value
+		if definition.template_id != key or detached.has(key):
+			_problem(diag, ValidationResult.CODE_DUPLICATE_ID, "catalog", "Catalog key/identity mismatch.")
+			return {}
+		var issues := definition.validate()
+		if not issues.is_valid():
+			diag.merge(issues)
+			return {}
+		detached[key] = definition.duplicate_template()
+	detached.make_read_only()
+	return detached

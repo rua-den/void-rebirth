@@ -51,11 +51,11 @@ static func encode_location(owner: V101ProfileItems, character: StringName) -> D
 ## This adapter validates consumed wire fields independently and delegates ownership,
 ## roll rules and equipped eligibility to the existing domain owners.
 static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationResult) -> V101ProfileItems:
-	if not ProfileSaveCodec._is_safe_integer(profile.get("save_version")) \
+	if not SaveWireNumbers.is_safe_integer(profile.get("save_version")) \
 			or int(profile["save_version"]) != SAVE_VERSION:
 		_problem(diag, "save_version", "Only version 2 is accepted.")
 		return null
-	if not ProfileSaveCodec._is_safe_integer(profile.get("next_item_counter")) \
+	if not SaveWireNumbers.is_safe_integer(profile.get("next_item_counter")) \
 			or not profile.get("item_instances") is Dictionary \
 			or not profile.get("characters") is Dictionary \
 			or not profile.get("shared_stash") is Array:
@@ -80,7 +80,7 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 		var rec: Dictionary = characters[key]
 		if not rec.get("inventory") is Array or not rec.get("equipment") is Dictionary \
 				or not rec.get("class_id") is String or not rec.get("rank_id") is String \
-				or not ProfileSaveCodec._is_safe_integer(rec.get("level")):
+				or not SaveWireNumbers.is_safe_integer(rec.get("level")):
 			_problem(diag, "characters." + key, "Invalid location or eligibility field types.")
 			return null
 		var bag: Array[StringName] = _decode_ids(rec["inventory"], "inventory", diag)
@@ -114,7 +114,7 @@ static func _decode_item(id: String, rec: Dictionary, catalog: Dictionary,
 	if not _exact_keys(rec, ITEM_FIELDS) or not rec.get("instance_id") is String \
 			or rec["instance_id"] != id or not rec.get("template_id") is String \
 			or not rec.get("quality_id") is String \
-			or not ProfileSaveCodec._is_safe_integer(rec.get("roll_schema_version")) \
+			or not SaveWireNumbers.is_safe_integer(rec.get("roll_schema_version")) \
 			or not rec.get("main_stats") is Array or not rec.get("affixes") is Array:
 		_problem(diag, "item_instances." + id, "Invalid closed item record.")
 		return null
@@ -141,7 +141,7 @@ static func _decode_rows(raw: Array, affix: bool, diag: ValidationResult) -> Arr
 		var rec: Dictionary = entry
 		if not _exact_keys(rec, AFFIX_FIELDS if affix else MAIN_FIELDS) \
 				or not rec.get("stat_id") is String or not rec.get("kind") is String \
-				or not ProfileSaveCodec._is_safe_integer(rec.get("value")) \
+				or not SaveWireNumbers.is_safe_integer(rec.get("value")) \
 				or (affix and not rec.get("affix_id") is String):
 			_problem(diag, "rolls", "Invalid closed roll record.")
 			rows.clear()

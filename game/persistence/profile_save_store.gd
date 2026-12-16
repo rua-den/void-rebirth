@@ -9,6 +9,11 @@ const CORRUPT_NAME := "profile.corrupt.json"
 const UNSUPPORTED_NAME := "profile.unsupported.json"
 
 var save_directory: String = "user://saves/"
+const V101_DIRECTORY := "user://saves_v101/"
+var _wire_version: int = ProfileSaveCodec.SAVE_VERSION
+var _v101_directory: String = ""
+var _v101_catalog: Dictionary = {}
+var _v101_skill_catalog: Dictionary = {}
 ## Validated catalog projection: template_id -> slot. Set from ItemCatalog before load/save;
 ## missing templates reject inventory candidates and invalid equipment is dropped with a notice.
 var template_slots: Dictionary = {}
@@ -24,13 +29,46 @@ static func create(directory: String = "user://saves/") -> ProfileSaveStore:
 	store.save_directory = directory.trim_suffix("/") + "/"
 	return store
 
+## Same durable protocol, separate closed v2 namespace. Subdirectories are for isolated tests.
+static func create_v101(catalog: Dictionary, diag: ValidationResult,
+		directory: String = V101_DIRECTORY, skill_catalog: Dictionary = {}) -> ProfileSaveStore:
+	var normalized := directory.trim_suffix("/") + "/"
+	if not normalized.begins_with(V101_DIRECTORY) or ".." in normalized or "\\" in normalized:
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "storage", directory, "v2 requires its own save namespace.")
+		return null
+	var detached := V101ProfileItems.detach_catalog(catalog, diag)
+	if not diag.is_valid():
+		return null
+	var store := ProfileSaveStore.new()
+	store._wire_version = V101ProfileSaveCodec.SAVE_VERSION
+	store._v101_directory = normalized
+	store.save_directory = normalized
+	store._v101_catalog = detached
+	store._v101_skill_catalog = skill_catalog.duplicate(true)
+	return store
+
+
+func _directory_valid() -> bool:
+	return _wire_version == ProfileSaveCodec.SAVE_VERSION or save_directory == _v101_directory
+
+
+func _decode_wire(json_text: String) -> Dictionary:
+	if _wire_version == V101ProfileSaveCodec.SAVE_VERSION:
+		return V101ProfileSaveCodec.decode(json_text, _v101_catalog, _v101_skill_catalog)
+	return ProfileSaveCodec.decode(json_text, template_slots)
+
+
 func load_snapshot() -> SaveLoadResult:
 	var result := SaveLoadResult.new()
+	if not _directory_valid():
+		result.status = SaveLoadResult.STATUS_FAILED
+		result.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "storage", save_directory, "v2 namespace changed.")
+		return result
 	var primary := save_directory + FILE_NAME
 	var backup := save_directory + BACKUP_NAME
 	if not FileAccess.file_exists(primary) and not FileAccess.file_exists(backup):
 		result.status = SaveLoadResult.STATUS_NEW_PROFILE
-		result.snapshot = SaveSnapshot.create(ProfileSaveCodec.new_profile())
+		result.snapshot = SaveSnapshot.create(V101ProfileSaveCodec.new_profile() if _wire_version == V101ProfileSaveCodec.SAVE_VERSION else ProfileSaveCodec.new_profile())
 		result.notices.append("No save file found; started a new profile.")
 		return result
 	for path: String in [primary, backup]:
@@ -64,11 +102,23 @@ func load_snapshot() -> SaveLoadResult:
 
 func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 	var result := SaveResult.new()
+	if not _directory_valid():
+		return _io_failure(result, save_directory, "v2 namespace changed.")
 	if snapshot == null:
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "profile", "$", "Snapshot is null.")
 		return result
 	var data := snapshot.duplicate_data()
-	result.diagnostics = ProfileSaveCodec.validate(data, template_slots)
+	if _wire_version == V101ProfileSaveCodec.SAVE_VERSION:
+		data = SaveWireNumbers.normalize(data)
+		result.diagnostics = V101ProfileSaveCodec.validate(data, _v101_catalog, _v101_skill_catalog)
+		if result.diagnostics.is_valid() and candidate_validator.is_valid():
+			var issues: ValidationResult = candidate_validator.call(data.duplicate(true))
+			if issues == null:
+				result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "application", "checkpoint", "Candidate validator returned no result.")
+			else:
+				result.diagnostics.merge(issues)
+	else:
+		result.diagnostics = ProfileSaveCodec.validate(data, template_slots)
 	if not result.diagnostics.is_valid():
 		return result
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_directory)) != OK:
@@ -91,7 +141,7 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		result.status = SaveResult.STATUS_IO_ERROR
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", temp, "Unable to read back temp file.")
 		return result
-	var verify := ProfileSaveCodec.decode(verify_file.get_as_text(), template_slots)
+	var verify := _decode_wire(verify_file.get_as_text())
 	verify_file.close()
 	if not verify["diagnostics"].is_valid() or verify["data"] != data:
 		result.status = SaveResult.STATUS_IO_ERROR
@@ -146,7 +196,10 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		result.status = SaveResult.STATUS_IO_ERROR
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", temp, "Could not promote temp save; prior save retained where possible.")
 		return result
-	if _interrupt("after_temp_to_primary"):
+	# Promotion is the v2 commit point. A post-commit notification cannot
+	# return a rejection to a live application which would retain the old profile.
+	# A real process interruption here recovers the new primary on restart.
+	if _interrupt("after_temp_to_primary") and _wire_version == ProfileSaveCodec.SAVE_VERSION:
 		return _io_failure(result, primary, "Injected interruption after primary replacement.")
 	result.status = SaveResult.STATUS_OK
 	return result
@@ -201,28 +254,28 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 	var parser := JSON.new()
 	var parse_error: int = parser.parse(text)
 	if parse_error != OK:
-		var corrupt_decoded := ProfileSaveCodec.decode(text, template_slots)
+		var corrupt_decoded := _decode_wire(text)
 		return {"classification": &"corrupt", "diagnostics": corrupt_decoded.diagnostics, "data": {}, "notices": []}
 	if not parser.data is Dictionary:
 		var root_failure := ValidationResult.new()
 		root_failure.add(ValidationResult.CODE_NULL_VALUE, "profile", source, "Root is not a versioned profile object; bytes retained for recovery.")
 		return {"classification": &"unclassified", "diagnostics": root_failure, "data": {}, "notices": []}
 	var version: Variant = parser.data.get("save_version", null)
-	if not ProfileSaveCodec._is_integer(version):
+	if not SaveWireNumbers.is_integer(version):
 		var version_failure := ValidationResult.new()
 		version_failure.add(ValidationResult.CODE_NULL_VALUE, "profile", source + ".save_version", "Version is missing or not an integer; bytes retained for recovery.")
 		return {"classification": &"unclassified", "diagnostics": version_failure, "data": {}, "notices": []}
 	# Compare the parsed integer-valued number directly. Future-version classification must
 	# not narrow oversized values through int(), which could destroy the original bytes.
-	if version > ProfileSaveCodec.SAVE_VERSION:
+	if version > _wire_version:
 		var future_failure := ValidationResult.new()
 		future_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Future save version is unsupported and will be preserved.")
 		return {"classification": &"future", "diagnostics": future_failure, "data": {}, "notices": []}
-	if version != ProfileSaveCodec.SAVE_VERSION:
+	if version != _wire_version:
 		var version_failure := ValidationResult.new()
 		version_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Older or unsupported save version is unclassified and retained.")
 		return {"classification": &"unclassified", "diagnostics": version_failure, "data": {}, "notices": []}
-	var decoded := ProfileSaveCodec.decode(text, template_slots)
+	var decoded := _decode_wire(text)
 	var diagnostics: ValidationResult = decoded["diagnostics"]
 	if not diagnostics.is_valid():
 		return {"classification": &"corrupt", "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}

@@ -1,0 +1,238 @@
+class_name V101ProfileSaveCodec
+extends RefCounted
+## C11 closed W1 envelope. Ownership/roll validation delegates to V101ItemWireCodec.
+## No repairs, file I/O, gameplay mutation, migration or derived stats.
+
+const SAVE_VERSION: int = 2
+const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
+	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
+const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
+	"exp_reserve", "earned_attribute_points", "attribute_allocations", "unspent_attribute_points",
+	"skill_points", "learned_skills", "skill_loadout", "mastery_by_family", "world_progress",
+	"inventory", "equipment", "tactical_rules", "attempt_counter", "run_seed", "reward_claim_ids"]
+
+
+static func new_profile() -> Dictionary:
+	return {"save_version": SAVE_VERSION, "profile_id": "profile_local",
+		"next_character_counter": 1, "next_item_counter": 1, "last_character_id": "",
+		"characters": {}, "item_instances": {}, "shared_stash": [], "settings": {}}
+
+
+## Initial value only: application owner allocates the ID and chooses the seed.
+static func new_character(id: String, seed: int) -> Dictionary:
+	return {"character_id": id, "class_id": "base", "rank_id": "base", "level": 1,
+		"exp": 0, "exp_reserve": 0, "earned_attribute_points": 0,
+		"attribute_allocations": {"str": 0, "agi": 0, "vit": 0, "int": 0},
+		"unspent_attribute_points": 0, "skill_points": 0, "learned_skills": {},
+		"skill_loadout": [], "mastery_by_family": {},
+		"world_progress": {"next_wave": 1, "conquest_complete": false, "area_unlocks": ["area_01"]},
+		"inventory": [], "equipment": {},
+		"tactical_rules": {"preference": "balanced", "custom_rules": []},
+		"attempt_counter": 0, "run_seed": seed, "reward_claim_ids": []}
+
+
+## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
+## W1 has no production class-skill catalog; default rejects unknown learned skills.
+static func validate(profile: Dictionary, catalog: Dictionary,
+		skill_catalog: Dictionary = {}) -> ValidationResult:
+	var diag := ValidationResult.new()
+	var normalized: Dictionary = SaveWireNumbers.normalize(profile)
+	_validate_envelope(normalized, skill_catalog, diag)
+	if diag.is_valid():
+		V101ItemWireCodec.decode(normalized, catalog, diag)
+	return diag
+
+
+static func decode(json_text: String, catalog: Dictionary,
+		skill_catalog: Dictionary = {}) -> Dictionary:
+	var diag := ValidationResult.new()
+	var parser := JSON.new()
+	if parser.parse(json_text) != OK or not parser.data is Dictionary:
+		_problem(diag, "$", "Expected a valid JSON profile object.")
+		return {"data": {}, "diagnostics": diag}
+	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
+	_validate_envelope(normalized, skill_catalog, diag)
+	var items: V101ProfileItems
+	if diag.is_valid():
+		items = V101ItemWireCodec.decode(normalized, catalog, diag)
+	return {"data": normalized if diag.is_valid() and items != null else {},
+		"diagnostics": diag, "items": items}
+
+
+static func _validate_envelope(p: Dictionary, skills: Dictionary, diag: ValidationResult) -> void:
+	if not _exact_keys(p, ROOT_FIELDS) or not _nonnegative(p.get("save_version")) \
+			or int(p["save_version"]) != SAVE_VERSION or not _valid_id(p.get("profile_id")):
+		_problem(diag, "$", "Invalid closed v2 root, version or profile identity.")
+		return
+	for field: String in ["next_character_counter", "next_item_counter"]:
+		if not _nonnegative(p.get(field)) or int(p[field]) < 1:
+			_problem(diag, field, "Positive safe counter required.")
+			return
+	if not p.get("characters") is Dictionary or not p.get("last_character_id") is String \
+			or not p.get("settings") is Dictionary or not p["settings"].is_empty():
+		_problem(diag, "$", "Invalid character map, selection or reserved W1 settings.")
+		return
+	var chars: Dictionary = p["characters"]
+	var last: String = p["last_character_id"]
+	if last != "" and not chars.has(last):
+		_problem(diag, "last_character_id", "Selected character does not exist.")
+		return
+	for id: Variant in chars:
+		if not id is String or not _counter_id(id, int(p["next_character_counter"])) \
+				or not chars[id] is Dictionary:
+			_problem(diag, "characters", "Invalid character identity or counter.")
+			return
+		_validate_character(id, chars[id], skills, diag)
+		if not diag.is_valid():
+			return
+
+
+static func _validate_character(id: String, r: Dictionary, skills: Dictionary, diag: ValidationResult) -> void:
+	if not _exact_keys(r, CHARACTER_FIELDS) or not r.get("character_id") is String \
+			or r["character_id"] != id or not r.get("class_id") is String or not r.get("rank_id") is String:
+		_problem(diag, id, "Invalid closed character or identity.")
+		return
+	for field: String in ["level", "exp", "exp_reserve", "earned_attribute_points",
+			"unspent_attribute_points", "skill_points", "attempt_counter", "run_seed"]:
+		if not _nonnegative(r.get(field)):
+			_problem(diag, id + "." + field, "Nonnegative safe integer required.")
+			return
+	var level: int = r["level"]
+	var rank := StringName(r["rank_id"])
+	var profession := StringName(r["class_id"])
+	var earned := AttributeAllocation.earned_for(level, rank)
+	if earned < 0 or not V101ItemTemplate.CLASSES.has(profession) \
+			or ((rank == &"base") != (profession == &"base")):
+		_problem(diag, id, "Invalid class/rank/level combination.")
+		return
+	var cap := AttributeAllocation.BASE_CAP if rank == &"base" else AttributeAllocation.RANK_1_CAP
+	if level == cap and int(r["exp"]) != 0:
+		_problem(diag, id + ".exp", "At cap, EXP progress must be zero; reserve is separate.")
+		return
+	if not r.get("attribute_allocations") is Dictionary:
+		_problem(diag, id + ".attribute_allocations", "Four allocated values required.")
+		return
+	if AttributeAllocation.restore(level, rank, int(r["earned_attribute_points"]),
+			r["attribute_allocations"], int(r["unspent_attribute_points"]), diag) == null:
+		return
+	if not _validate_skills(r, profession, rank, skills) or not _validate_mastery(r, profession):
+		_problem(diag, id, "Invalid learned skill/loadout or mastery progression.")
+		return
+	if not _validate_world(r.get("world_progress")) or not _validate_tactics(r.get("tactical_rules")):
+		_problem(diag, id, "Invalid world or tactical record.")
+		return
+	if not _validate_claims(r.get("reward_claim_ids"), id, int(r["attempt_counter"])):
+		_problem(diag, id + ".reward_claim_ids", "Duplicate or invalid scoped reward claim.")
+
+
+static func _validate_skills(r: Dictionary, profession: StringName, rank: StringName, skills: Dictionary) -> bool:
+	if not r.get("learned_skills") is Dictionary or not r.get("skill_loadout") is Array:
+		return false
+	var learned: Dictionary = r["learned_skills"]
+	var slots: Array = r["skill_loadout"]
+	if rank == &"base":
+		return learned.is_empty() and slots.is_empty()
+	if slots.size() > 2:
+		return false
+	for key: Variant in learned:
+		var def: Variant = skills.get(key)
+		if not _valid_id(key) or not _nonnegative(learned[key]) or not def is Dictionary:
+			return false
+		if not def.get("class_id") is String or StringName(def["class_id"]) != profession \
+				or typeof(def.get("active")) != TYPE_BOOL:
+			return false
+	var seen: Dictionary = {}
+	for key: Variant in slots:
+		if not _valid_id(key) or not learned.has(key) or seen.has(key) or not skills[key]["active"]:
+			return false
+		seen[key] = true
+	return true
+
+
+static func _validate_mastery(r: Dictionary, profession: StringName) -> bool:
+	if not r.get("mastery_by_family") is Dictionary:
+		return false
+	var mastery: Dictionary = r["mastery_by_family"]
+	for key: Variant in mastery:
+		if not _valid_id(key) or not _nonnegative(mastery[key]):
+			return false
+		var family := StringName(key)
+		# Retain previously earned trial mastery after permanent specialization.
+		if not V101ItemTemplate.TRIAL_FAMILIES.has(family) \
+				and (profession == &"base" or V101ItemTemplate.FAMILY_CLASSES.get(family) != profession):
+			return false
+	return true
+
+
+static func _validate_world(value: Variant) -> bool:
+	if not value is Dictionary or not _exact_keys(value, ["next_wave", "conquest_complete", "area_unlocks"]):
+		return false
+	if not _nonnegative(value.get("next_wave")) or int(value["next_wave"]) < 1 or int(value["next_wave"]) > 30 \
+			or typeof(value.get("conquest_complete")) != TYPE_BOOL or not value.get("area_unlocks") is Array:
+		return false
+	var areas: Array = value["area_unlocks"]
+	if areas.size() < 1 or areas.size() > 2 or not areas.has("area_01"):
+		return false
+	for area: Variant in areas:
+		if not area is String or area not in ["area_01", "area_02"] or areas.count(area) != 1:
+			return false
+	return areas.has("area_02") == value["conquest_complete"]
+
+
+static func _validate_tactics(value: Variant) -> bool:
+	# W1 has no authored custom-condition grammar; reject rather than persist
+	# an unvalidated rule. Preference IDs are already locked by C08/D26.
+	return value is Dictionary and _exact_keys(value, ["preference", "custom_rules"]) \
+		and value.get("preference") is String and value["preference"] in ["aggressive", "balanced", "defensive"] \
+		and value.get("custom_rules") is Array and value["custom_rules"].is_empty()
+
+
+static func _validate_claims(value: Variant, character: String, attempt_counter: int) -> bool:
+	if not value is Array:
+		return false
+	var seen: Dictionary = {}
+	for key: Variant in value:
+		if not key is String or seen.has(key):
+			return false
+		var parts: PackedStringArray = key.split("|")
+		if parts.size() != 3 or parts[0] != character or not _valid_id(parts[2]) \
+				or not parts[1].is_valid_int() or parts[1].length() > 16:
+			return false
+		var attempt := int(parts[1])
+		if attempt < 1 or attempt > attempt_counter or parts[1] != str(attempt):
+			return false
+		if RewardEntitlementKey.create(StringName(character), attempt, StringName(parts[2])).to_string_key() != key:
+			return false
+		seen[key] = true
+	return true
+
+
+static func _counter_id(id: String, counter: int) -> bool:
+	if not id.begins_with("char_"):
+		return false
+	var suffix := id.trim_prefix("char_")
+	if suffix.length() > 16 or not suffix.is_valid_int():
+		return false
+	var n := int(suffix)
+	return n > 0 and n < counter and id == "char_" + str(n)
+
+
+static func _valid_id(value: Variant) -> bool:
+	return value is String and V101ItemTemplate.valid_id(StringName(value))
+
+
+static func _nonnegative(value: Variant) -> bool:
+	return SaveWireNumbers.is_safe_integer(value) and int(value) >= 0
+
+
+static func _exact_keys(rec: Dictionary, fields: Array) -> bool:
+	if rec.size() != fields.size():
+		return false
+	for key: Variant in rec:
+		if not key is String or not fields.has(key):
+			return false
+	return true
+
+
+static func _problem(diag: ValidationResult, path: String, message: String) -> void:
+	diag.add(ValidationResult.CODE_UNKNOWN_KIND, "profile_v101", path, message)

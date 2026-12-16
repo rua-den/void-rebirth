@@ -17,3 +17,13 @@
 - Linux Godot 4.7.2 / GUT 9.7.1; pinned dependency setup, static checks, release policy, clean import, F00/F01/F02 passed. Bootstrap exit 1 at V101_W1_STATS: 16/21 tests, 165/182 assertions. Five HP reconciliation tests still used legacy DamageRequest.create against typed actors, which F01 now correctly rejects. Later suites were not reached. Source scan found another typed HP helper using legacy request in test_loadout_transaction.gd.
 - Migrate these two fixture helpers to typed physical DamageRequest.create_v101 with the identical attack amount/neutral coefficient. No expected values, assertions, production code, suite discovery, owner lock, or legacy actor oracles changed. This is an intentional input-contract migration rather than weakening a regression.
 - Fresh CI required on this commit. G01–G03 still open. No local or independent verification claimed.
+
+## Verified automation at F01–F03 fix head
+
+- PR head `7fa63864b530a502046ffa3e4f5bd3e336ea64e2`, tree `30e5d3ce0979a35ba455164e171f24e2ef274707`; CI checkout merge SHA `e7ac29fbc3aaa6be81453406ad1b5c16c987c6a3` has identical tree and expected main/PR parents.
+- [CI run 49689045109](https://github.com/rua-den/void-rebirth/actions/runs/49689045109), artifact 16948887884; actual result.json and JUnit inspected. Pinned setup and check exit 0; 811/811 registered tests, 33 suites, zero failures/skips; W1 stats 21, items 20, actions 33, persistence 6. Static, clean import, normal, headless/MVP smoke and six negative-control detectors passed. Engine 4.7.2, GUT 9.7.1. Independent criterion verification and Windows rendered F00-AC04 remain NOT_RUN.
+- Later G02 changes require a fresh run. This is historical exact-tree evidence, not a blanket approval of later HEAD.
+
+## G02 checkpoint candidate
+
+Full W1 v2 envelope uses C11 root/character fields; exact nested world fields (next_wave/conquest_complete/area_unlocks), tactical preference with empty reserved custom rules, empty reserved settings, scoped reward_claim_ids. Profile ID default profile_local; W1 single local profile. Skills require an authored class/active catalog projection; W2 tuning/skill rank caps, EXP curve/reserve limits and custom-rule grammar remain deferred. No legacy import. Shared numeric helper and same temp/backup protocol; v2 promotion is the commit point (a post-promotion fault notification does not return rejection). Before promotion, load prior primary/backup. No claims about power-loss fsync or process relaunch from store-reopen tests. Not wired into normal-launch facade; G01/G03 still open. No art registration.

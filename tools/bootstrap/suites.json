@@ -253,7 +253,8 @@
     {
       "id": "V101_W1_PERSISTENCE",
       "scripts": [
-        "tests/unit/V101_W1_PERSISTENCE/test_item_wire_codec.gd"
+        "tests/unit/V101_W1_PERSISTENCE/test_item_wire_codec.gd",
+        "tests/integration/V101_W1_PERSISTENCE/test_profile_v2_store.gd"
       ]
     }
   ]

@@ -123,12 +123,10 @@ static func _validate_character(id: String, rec: Dictionary, path: String, out: 
 
 
 static func _is_integer(value: Variant) -> bool:
-	return typeof(value) == TYPE_INT or (typeof(value) == TYPE_FLOAT and is_finite(value) and value == roundf(value))
-
+	return SaveWireNumbers.is_integer(value)
 
 static func _is_safe_integer(value: Variant) -> bool:
-	return _is_integer(value) and abs(float(value)) <= float(MAX_SAFE_INTEGER)
-
+	return SaveWireNumbers.is_safe_integer(value)
 
 static func _check_exact_keys(data: Dictionary, expected: Array, path: String, out: ValidationResult) -> void:
 	for key: Variant in data:
@@ -137,20 +135,7 @@ static func _check_exact_keys(data: Dictionary, expected: Array, path: String, o
 
 
 static func _normalize(value: Variant) -> Variant:
-	if typeof(value) == TYPE_FLOAT and _is_safe_integer(value):
-		return int(value)
-	if value is Array:
-		var array: Array = []
-		for entry: Variant in value:
-			array.append(_normalize(entry))
-		return array
-	if value is Dictionary:
-		var dictionary: Dictionary = {}
-		for key: Variant in value:
-			dictionary[key] = _normalize(value[key])
-		return dictionary
-	return value
-
+	return SaveWireNumbers.normalize(value)
 
 static func _validate_areas(value: Variant, id: String, path: String, out: ValidationResult) -> void:
 	if not value is Array:
