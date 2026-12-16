@@ -3,147 +3,154 @@ OpenGL API 3.3.0 NVIDIA 596.72 - Compatibility - Using Device: NVIDIA - NVIDIA R
 
 [PLAYTEST][LIFECYCLE] startup normal_launch
 [PERF_CONFIG] static_cache_requested=true active=true editor=true target=1920x1080
-[PLAYTEST][EQUIPMENT] committed character=char_1 equipment={"weapon":{"item_instance_id":"item_1","quality_id":"bronze","slot_id":"weapon","template_id":"w1_starter_sword","tier":1,"weapon_family":"sword"}} generation=0 attempt=0
+[PLAYTEST][EQUIPMENT] committed character=char_1 equipment={"weapon":{"item_instance_id":"item_25","quality_id":"bronze","slot_id":"weapon","template_id":"w1_starter_wand","tier":1,"weapon_family":"wand"}} generation=0 attempt=0
 [PLAYTEST][LIFECYCLE] profile_ready character=char_1
-[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->RUNNING character=char_1 generation=1 attempt=2
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=131 actor=3 target=1
-[PERF] scope=char_1:1:CONQUEST:g1:a2 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=15 end_tick=138 frames=135 seconds=2.21 mean_fps=61.14 p95_ms=17.23 p99_ms=21.56 max_ms=55.47 hitches_over_33ms=1 draw_calls=1866 nodes=891 enemies=6 dying=1 fx=9 contact_queue=0 contact_fallbacks=0
-[PERF_WORK] scope=char_1:1:CONQUEST:g1:a2 frames=135 step_pipeline_mean_ms=1.367 step_pipeline_peak_ms=13.522 steps=137 steps_per_sec=62.05 draw_calls_mean=1129.4 draw_calls_peak=1849 ui_rebuilds=1 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106713301
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=314 actor=9 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=384 actor=2 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=475 actor=4 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=522 actor=6 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=588 actor=12 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=609 actor=13 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=641 actor=10 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=644 actor=7 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=735 actor=11 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=762 actor=5 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=792 actor=8 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=849 actor=16 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=894 actor=18 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=925 actor=15 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1004 actor=17 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1033 actor=14 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1116 actor=19 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1558 actor=28 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1577 actor=22 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1582 actor=25 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1688 actor=21 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1702 actor=27 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1756 actor=26 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1780 actor=20 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1806 actor=23 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1853 actor=32 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1910 actor=33 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1927 actor=30 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1957 actor=24 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=1995 actor=31 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=2 tick=2036 actor=39 target=1
-[PLAYTEST][COMBAT] type=PLAYER_DEATH generation=1 attempt=2 tick=2433 actor=1 target=-1
-[PERF] scope=char_1:4:CONQUEST:g1:a2 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=16 end_tick=2434 frames=419 seconds=9.57 mean_fps=43.79 p95_ms=48.83 p99_ms=87.61 max_ms=114.84 hitches_over_33ms=59 draw_calls=627 nodes=445 enemies=0 dying=1 fx=9 contact_queue=0 contact_fallbacks=0
-[PERF_WORK] scope=char_1:4:CONQUEST:g1:a2 frames=419 step_pipeline_mean_ms=10.742 step_pipeline_peak_ms=98.601 steps=2292 steps_per_sec=239.55 draw_calls_mean=1739.6 draw_calls_peak=2971 ui_rebuilds=3 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=107016071
-[PLAYTEST][LIFECYCLE] cleanup boundary=state:FAILED->RUNNING character=char_1 generation=2 attempt=3
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=140 actor=2 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=280 actor=5 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=366 actor=3 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=382 actor=6 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=426 actor=7 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=441 actor=9 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=496 actor=8 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=654 actor=10 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=686 actor=11 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=701 actor=12 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=743 actor=17 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=768 actor=4 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=831 actor=16 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=860 actor=15 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=893 actor=13 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=966 actor=21 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1010 actor=20 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1094 actor=14 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1104 actor=18 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1164 actor=18 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1205 actor=19 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1482 actor=22 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1491 actor=25 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1695 actor=26 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1716 actor=32 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1739 actor=27 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1771 actor=29 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1808 actor=23 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1879 actor=28 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1895 actor=34 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1967 actor=24 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=3 tick=1987 actor=33 target=1
-[PLAYTEST][COMBAT] type=PLAYER_DEATH generation=2 attempt=3 tick=2389 actor=1 target=-1
-[PERF] scope=char_1:4:CONQUEST:g2:a3 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=17 end_tick=2390 frames=445 seconds=9.86 mean_fps=45.13 p95_ms=40.57 p99_ms=54.43 max_ms=87.06 hitches_over_33ms=55 draw_calls=616 nodes=501 enemies=0 dying=1 fx=16 contact_queue=0 contact_fallbacks=0
-[PERF_WORK] scope=char_1:4:CONQUEST:g2:a3 frames=445 step_pipeline_mean_ms=10.638 step_pipeline_peak_ms=49.023 steps=2386 steps_per_sec=241.96 draw_calls_mean=1836.4 draw_calls_peak=2967 ui_rebuilds=4 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=107016071
-[PLAYTEST][LIFECYCLE] cleanup boundary=state:FAILED->RUNNING character=char_1 generation=3 attempt=4
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=4 tick=170 actor=5 target=1
-[PLAYTEST][LIFECYCLE] cleanup boundary=state:RUNNING->MENU character=char_1 generation=3 attempt=4
-[PERF] scope=char_1:4:CONQUEST:g3:a4 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=17 end_tick=223 frames=50 seconds=0.85 mean_fps=58.74 p95_ms=23.39 p99_ms=33.22 max_ms=33.22 hitches_over_33ms=0 draw_calls=2223 nodes=374 enemies=0 dying=0 fx=0 contact_queue=0 contact_fallbacks=0
-[PERF_WORK] scope=char_1:4:CONQUEST:g3:a4 frames=50 step_pipeline_mean_ms=6.715 step_pipeline_peak_ms=20.193 steps=218 steps_per_sec=256.10 draw_calls_mean=1508.6 draw_calls_peak=2431 ui_rebuilds=1 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=109741087
-[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->RUNNING character=char_1 generation=4 attempt=5
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=281 actor=3 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=327 actor=11 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=393 actor=7 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=431 actor=2 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=464 actor=8 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=500 actor=13 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=524 actor=9 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=551 actor=16 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=609 actor=12 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=635 actor=6 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=669 actor=10 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=678 actor=5 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=734 actor=15 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=755 actor=20 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=804 actor=4 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=838 actor=17 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=931 actor=18 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=957 actor=19 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=1022 actor=14 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=5 tick=1090 actor=21 target=1
-[PERF] scope=char_1:4:CONQUEST:g4:a5 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=17 end_tick=1120 frames=208 seconds=4.54 mean_fps=45.86 p95_ms=40.88 p99_ms=49.95 max_ms=68.60 hitches_over_33ms=25 draw_calls=976 nodes=773 enemies=0 dying=2 fx=11 contact_queue=0 contact_fallbacks=0
-[PERF_WORK] scope=char_1:4:CONQUEST:g4:a5 frames=208 step_pipeline_mean_ms=10.426 step_pipeline_peak_ms=38.110 steps=1117 steps_per_sec=246.27 draw_calls_mean=1783.7 draw_calls_peak=2838 ui_rebuilds=2 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106975445
-[PLAYTEST][LIFECYCLE] cleanup boundary=state:PAUSED->MENU character=char_1 generation=4 attempt=5
-[PLAYTEST][EQUIPMENT] committed character=char_1 equipment={"weapon":{"item_instance_id":"item_2","quality_id":"bronze","slot_id":"weapon","template_id":"w1_starter_wand","tier":1,"weapon_family":"wand"}} generation=4 attempt=5
-[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->RUNNING character=char_1 generation=5 attempt=6
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=497 actor=2 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=549 actor=10 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=615 actor=3 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=639 actor=4 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=741 actor=8 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=749 actor=9 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=870 actor=12 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=870 actor=14 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1038 actor=11 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1064 actor=15 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1087 actor=17 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1109 actor=15 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1118 actor=19 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1122 actor=18 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1132 actor=17 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1163 actor=19 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1167 actor=18 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1198 actor=13 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1208 actor=19 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1215 actor=20 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1258 actor=13 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1307 actor=24 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1334 actor=22 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1440 actor=21 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1914 actor=29 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=1965 actor=26 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=2023 actor=27 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=2117 actor=28 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=2161 actor=31 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=2232 actor=30 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=2352 actor=33 target=1
-[PLAYTEST][COMBAT] type=PLAYER_HURT generation=5 attempt=6 tick=2355 actor=32 target=1
-[PERF] scope=char_1:4:CONQUEST:g5:a6 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=19 end_tick=2394 frames=457 seconds=10.01 mean_fps=45.66 p95_ms=40.11 p99_ms=46.76 max_ms=54.98 hitches_over_33ms=48 draw_calls=2608 nodes=770 enemies=10 dying=2 fx=15 contact_queue=0 contact_fallbacks=0
-[PERF_WORK] scope=char_1:4:CONQUEST:g5:a6 frames=457 step_pipeline_mean_ms=10.636 step_pipeline_peak_ms=40.350 steps=2412 steps_per_sec=241.01 draw_calls_mean=1792.0 draw_calls_peak=2763 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106975445
-[PLAYTEST][COMBAT] type=PLAYER_DEATH generation=5 attempt=6 tick=2560 actor=1 target=-1
-[PERF] scope=char_1:4:CONQUEST:g5:a6 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=19 end_tick=2561 frames=18 seconds=0.61 mean_fps=29.29 p95_ms=45.29 p99_ms=45.29 max_ms=45.29 hitches_over_33ms=7 draw_calls=608 nodes=762 enemies=0 dying=2 fx=16 contact_queue=0 contact_fallbacks=0
-[PERF_WORK] scope=char_1:4:CONQUEST:g5:a6 frames=18 step_pipeline_mean_ms=20.649 step_pipeline_peak_ms=27.873 steps=148 steps_per_sec=240.85 draw_calls_mean=2625.6 draw_calls_peak=2796 ui_rebuilds=1 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106972381
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:MENU->RUNNING character=char_1 generation=1 attempt=10
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=264 actor=3 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=370 actor=6 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=420 actor=2 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=453 actor=8 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=463 actor=7 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=493 actor=11 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=498 actor=8 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=502 actor=12 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=543 actor=8 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=562 actor=12 target=1
+[PERF] scope=char_1:1:CONQUEST:g1:a10 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=606 frames=604 seconds=10.02 mean_fps=60.30 p95_ms=16.90 p99_ms=26.73 max_ms=44.91 hitches_over_33ms=2 draw_calls=2431 nodes=746 enemies=10 dying=1 fx=6 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:1:CONQUEST:g1:a10 frames=604 step_pipeline_mean_ms=2.336 step_pipeline_peak_ms=31.580 steps=608 steps_per_sec=60.70 draw_calls_mean=2124.0 draw_calls_peak=2945 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PERF] scope=char_1:1:CONQUEST:g1:a10 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=664 frames=55 seconds=0.92 mean_fps=60.00 p95_ms=17.00 p99_ms=18.02 max_ms=18.02 hitches_over_33ms=0 draw_calls=2214 nodes=713 enemies=10 dying=0 fx=1 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:1:CONQUEST:g1:a10 frames=55 step_pipeline_mean_ms=2.614 step_pipeline_peak_ms=3.461 steps=55 steps_per_sec=60.00 draw_calls_mean=2342.1 draw_calls_peak=2448 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=666 actor=5 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=680 actor=4 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=725 actor=10 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=762 actor=9 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=762 actor=16 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=807 actor=16 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=822 actor=9 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=855 actor=15 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=879 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=953 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=1040 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=1067 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=1130 actor=19 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=1135 actor=13 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=1262 actor=21 target=1
+[PERF] scope=char_1:3:CONQUEST:g1:a10 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=1295 frames=188 seconds=3.53 mean_fps=53.28 p95_ms=26.49 p99_ms=37.40 max_ms=38.28 hitches_over_33ms=5 draw_calls=1410 nodes=571 enemies=5 dying=1 fx=7 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:3:CONQUEST:g1:a10 frames=188 step_pipeline_mean_ms=7.845 step_pipeline_peak_ms=21.962 steps=628 steps_per_sec=177.96 draw_calls_mean=2110.9 draw_calls_peak=2877 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=1 attempt=10 tick=1319 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_DEATH generation=1 attempt=10 tick=1319 actor=1 target=-1
+[PERF] scope=char_1:2:CONQUEST:g1:a10 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=1320 frames=12 seconds=0.20 mean_fps=60.83 p95_ms=16.99 p99_ms=16.99 max_ms=16.99 hitches_over_33ms=0 draw_calls=576 nodes=566 enemies=0 dying=1 fx=10 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g1:a10 frames=12 step_pipeline_mean_ms=2.779 step_pipeline_peak_ms=3.211 steps=24 steps_per_sec=121.66 draw_calls_mean=1412.4 draw_calls_peak=1424 ui_rebuilds=1 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:FAILED->RUNNING character=char_1 generation=2 attempt=11
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=134 actor=2 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=231 actor=6 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=334 actor=11 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=385 actor=3 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=425 actor=4 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=492 actor=7 target=1
+[PLAYTEST][CHECKPOINT] reason=focus_lost tick=579 status=ok
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=654 actor=13 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=731 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=840 actor=10 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=856 actor=16 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=901 actor=16 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1029 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1050 actor=12 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1075 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1086 actor=21 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1089 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1117 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1121 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1131 actor=21 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1135 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1149 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1162 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1166 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1195 actor=17 target=1
+[PERF] scope=char_1:2:CONQUEST:g2:a11 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=1198 frames=597 seconds=10.01 mean_fps=59.64 p95_ms=19.70 p99_ms=31.68 max_ms=47.96 hitches_over_33ms=3 draw_calls=1885 nodes=647 enemies=7 dying=1 fx=19 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g2:a11 frames=597 step_pipeline_mean_ms=4.798 step_pipeline_peak_ms=18.995 steps=1209 steps_per_sec=120.77 draw_calls_mean=2254.1 draw_calls_peak=2797 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1209 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1243 actor=19 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1255 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1272 actor=25 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=2 attempt=11 tick=1412 actor=20 target=1
+[PLAYTEST][COMBAT] type=PLAYER_DEATH generation=2 attempt=11 tick=1412 actor=1 target=-1
+[PERF] scope=char_1:2:CONQUEST:g2:a11 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=1413 frames=101 seconds=1.68 mean_fps=60.00 p95_ms=16.94 p99_ms=21.30 max_ms=23.23 hitches_over_33ms=0 draw_calls=382 nodes=477 enemies=0 dying=0 fx=10 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g2:a11 frames=101 step_pipeline_mean_ms=2.825 step_pipeline_peak_ms=13.293 steps=202 steps_per_sec=120.00 draw_calls_mean=1338.8 draw_calls_peak=1889 ui_rebuilds=1 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:FAILED->RUNNING character=char_1 generation=3 attempt=12
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=181 actor=2 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=208 actor=5 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=364 actor=9 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=436 actor=3 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=519 actor=10 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=584 actor=4 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=636 actor=6 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=653 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=658 actor=7 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=737 actor=13 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=809 actor=11 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=810 actor=12 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=885 actor=15 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=937 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1029 actor=19 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1049 actor=20 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1074 actor=19 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1142 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1172 actor=21 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1197 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1210 actor=24 target=1
+[PERF] scope=char_1:2:CONQUEST:g3:a12 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=20 end_tick=1205 frames=604 seconds=10.01 mean_fps=60.35 p95_ms=17.39 p99_ms=26.71 max_ms=28.32 hitches_over_33ms=0 draw_calls=1834 nodes=634 enemies=6 dying=1 fx=16 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g3:a12 frames=604 step_pipeline_mean_ms=4.418 step_pipeline_peak_ms=14.551 steps=1211 steps_per_sec=120.99 draw_calls_mean=2151.5 draw_calls_peak=2817 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1239 actor=25 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1242 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1284 actor=25 target=1
+[PLAYTEST][CHECKPOINT] reason=periodic tick=1387 status=ok
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1420 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1606 actor=26 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=1966 actor=28 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=2121 actor=27 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=2176 actor=33 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=2183 actor=32 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=2219 actor=31 target=1
+[PERF] scope=char_1:2:CONQUEST:g3:a12 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=21 end_tick=2389 frames=601 seconds=10.02 mean_fps=60.00 p95_ms=17.37 p99_ms=28.38 max_ms=45.18 hitches_over_33ms=2 draw_calls=2558 nodes=766 enemies=10 dying=1 fx=6 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g3:a12 frames=601 step_pipeline_mean_ms=3.200 step_pipeline_peak_ms=38.707 steps=1202 steps_per_sec=120.00 draw_calls_mean=1434.6 draw_calls_peak=2750 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=3 attempt=12 tick=2462 actor=35 target=1
+[PLAYTEST][COMBAT] type=PLAYER_DEATH generation=3 attempt=12 tick=2725 actor=1 target=-1
+[PERF] scope=char_1:2:CONQUEST:g3:a12 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=21 end_tick=2726 frames=155 seconds=2.67 mean_fps=58.13 p95_ms=22.83 p99_ms=32.62 max_ms=32.91 hitches_over_33ms=0 draw_calls=376 nodes=728 enemies=0 dying=0 fx=10 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g3:a12 frames=155 step_pipeline_mean_ms=5.571 step_pipeline_peak_ms=17.226 steps=312 steps_per_sec=117.00 draw_calls_mean=2524.7 draw_calls_peak=2804 ui_rebuilds=1 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:FAILED->RUNNING character=char_1 generation=4 attempt=13
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=237 actor=4 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=371 actor=2 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=486 actor=11 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=546 actor=3 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=602 actor=9 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=604 actor=10 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=609 actor=6 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=639 actor=8 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=649 actor=10 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=669 actor=6 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=699 actor=8 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=708 actor=7 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=712 actor=5 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=759 actor=8 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=768 actor=7 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=806 actor=12 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=913 actor=18 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=917 actor=20 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1031 actor=13 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1126 actor=15 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1137 actor=14 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1168 actor=19 target=1
+[PERF] scope=char_1:2:CONQUEST:g4:a13 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=21 end_tick=1213 frames=603 seconds=10.01 mean_fps=60.24 p95_ms=17.32 p99_ms=27.31 max_ms=29.42 hitches_over_33ms=0 draw_calls=2285 nodes=713 enemies=8 dying=2 fx=11 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g4:a13 frames=603 step_pipeline_mean_ms=4.463 step_pipeline_peak_ms=16.003 steps=1215 steps_per_sec=121.38 draw_calls_mean=2232.7 draw_calls_peak=2908 ui_rebuilds=0 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=106710237
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1302 actor=22 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1336 actor=21 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1369 actor=23 target=1
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1424 actor=25 target=1
+[PLAYTEST][CHECKPOINT] reason=periodic tick=1442 status=ok
+[PLAYTEST][COMBAT] type=PLAYER_HURT generation=4 attempt=13 tick=1515 actor=17 target=1
+[PLAYTEST][COMBAT] type=PLAYER_DEATH generation=4 attempt=13 tick=1515 actor=1 target=-1
+[PERF] scope=char_1:2:CONQUEST:g4:a13 window=1920x1080 viewport=(1920.0, 1080.0) end_wave=21 end_tick=1516 frames=149 seconds=2.50 mean_fps=59.60 p95_ms=17.17 p99_ms=33.57 max_ms=72.78 hitches_over_33ms=2 draw_calls=370 nodes=477 enemies=0 dying=0 fx=8 contact_queue=0 contact_fallbacks=0
+[PERF_WORK] scope=char_1:2:CONQUEST:g4:a13 frames=149 step_pipeline_mean_ms=3.456 step_pipeline_peak_ms=62.590 steps=299 steps_per_sec=119.60 draw_calls_mean=1478.2 draw_calls_peak=2097 ui_rebuilds=1 cache_active=true cache_revision=1 direct_environment_ops_est=2138 texture_mem_monitor_bytes=107016071
+[PLAYTEST][LIFECYCLE] cleanup boundary=state:FAILED->MENU character=char_1 generation=4 attempt=13
+[PLAYTEST][CHECKPOINT] reason=quit_requested tick=1516 status=ok
