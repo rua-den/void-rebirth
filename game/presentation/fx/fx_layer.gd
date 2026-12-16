@@ -206,8 +206,9 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			if status == 0:
 				continue
 			accepted += 1
+			var flight_lift := NO_ANCHOR
 			if type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and _is_typed_projectile(row):
-				_retire_typed_flight(int(row.get("action_instance_id", 0)))
+				flight_lift = _retire_typed_flight(int(row.get("action_instance_id", 0)))
 			if type == SimEvent.ACTION_MISSED:
 				continue
 			if budget <= 0:
@@ -219,7 +220,7 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			elif type == SimEvent.PROJECTILE_RELEASED:
 				_spawn_typed_flight(row)
 			else:
-				_spawn_hit(row)
+				_spawn_hit(row, flight_lift)
 	return accepted
 
 
@@ -322,6 +323,15 @@ func sample_typed_flights(tick: int, interpolation: float = 0.0,
 			effect.to = effect.flight_previous.lerp(effect.flight_current, blend)
 			effect.age = maxf(0.0, sample_tick - float(effect.flight_launch_tick)) / float(CombatConstants.TICK_RATE)
 			_typed_bolts_possible = true
+		elif effect.flight_first_body:
+			var terminal_tick := mini(effect.flight_arrival_tick, effect.flight_expiry_tick)
+			# The snapshot precedes its terminal row. Retain the captured
+			# lift through that tick; a missing row still cannot leak the pool.
+			if tick <= terminal_tick:
+				_sample_typed_bolt(effect, minf(sample_tick, float(terminal_tick)))
+				_typed_bolts_possible = true
+			else:
+				effect.reset()
 		elif tick >= mini(effect.flight_arrival_tick, effect.flight_expiry_tick):
 			effect.reset()
 		else:
@@ -415,6 +425,10 @@ static func _is_typed_release(row: Dictionary) -> bool:
 	var arrival: Variant = path.get("arrival_tick")
 	var expiry: Variant = path.get("expiry_tick")
 	var launch: Variant = row.get("release_tick")
+	if path.get("contact_policy") == ActionDef.FIRST_ELIGIBLE_CONTACT:
+		var duration: Variant = path.get("travel_ticks_exact")
+		if not (duration is float and is_finite(duration) and duration > 0.0):
+			return false
 	return (from is Vector2 and from.is_finite() and endpoint is Vector2 and endpoint.is_finite()
 		and typeof(launch) == TYPE_INT and row.get("tick") == launch and int(row.get("action_instance_id", 0)) > 0
 		and typeof(arrival) == TYPE_INT and arrival > launch
@@ -578,14 +592,16 @@ static func _sample_typed_bolt(effect: FxEffect, sample_tick: float) -> void:
 	effect.to = effect.flight_origin.lerp(effect.flight_endpoint, head)
 
 
-func _retire_typed_flight(sequence: int) -> void:
+func _retire_typed_flight(sequence: int) -> Vector2:
 	if not _typed_bolts_possible or sequence <= 0:
-		return
+		return NO_ANCHOR
 	for effect: FxEffect in _pool:
 		if effect.active and effect.flight_launch_tick >= 0 and effect.flight_action_id == sequence:
+			var lift := effect.flight_start_lift if effect.flight_first_body else NO_ANCHOR
 			effect.reset()
 			_request_redraw()
-			return
+			return lift
+	return NO_ANCHOR
 
 
 func _spawn_typed_flight(row: Dictionary) -> void:
@@ -595,8 +611,11 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	var target_id := int(row.get("target_id", -1))
 	# Existing body-height offsets are purely visual; both ground endpoints
 	# and travel interval came from the single simulated flight.
+	var first_body: bool = path.get("contact_policy") == ActionDef.FIRST_ELIGIBLE_CONTACT
 	var from_lift := _lift(actor_id, generation)
-	var to_lift := _lift(target_id, generation)
+	# Untethered arrows keep their launch lift. The aim actor's body
+	# no longer informs their path once released.
+	var to_lift := from_lift if first_body else _lift(target_id, generation)
 	var origin: Vector2 = path["origin"] + from_lift
 	var endpoint: Vector2 = path["endpoint"] + to_lift
 	var effect := _spawn(FxEffect.Kind.BOLT, origin)
@@ -610,11 +629,16 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	effect.flight_origin = origin
 	effect.flight_endpoint = endpoint
 	effect.flight_guided = path.get("guidance", &"") == ActionDef.TRACK_LOCKED_TARGET
+	effect.flight_first_body = first_body
+	effect.flight_start_lift = from_lift
 	var visual_end := effect.flight_expiry_tick if effect.flight_guided else effect.flight_arrival_tick
-	effect.ttl = float(visual_end - effect.flight_launch_tick) / float(CombatConstants.TICK_RATE)
+	# Straight first-body travel uses the true fractional last interval,
+	# not the rounded endpoint tick. Terminal rows retire it on contact.
+	var travel_ticks := (float(path["travel_ticks_exact"]) if first_body
+		else float(visual_end - effect.flight_launch_tick))
+	effect.ttl = travel_ticks / float(CombatConstants.TICK_RATE)
 	effect.seed_value = int(row["event_id"])
 	if effect.flight_guided:
-		effect.flight_start_lift = from_lift
 		effect.flight_end_lift = to_lift
 		effect.flight_previous = origin
 		effect.flight_current = origin
@@ -627,7 +651,7 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 		cast.seed_value = effect.seed_value
 
 
-func _spawn_hit(row: Dictionary) -> void:
+func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var typed: bool = bool(row.get("typed", false))
 	if typed and int(row.get("applied_damage", 0)) <= 0:
 		return
@@ -655,7 +679,18 @@ func _spawn_hit(row: Dictionary) -> void:
 	var player_attacks: bool = _player_id >= 0 and actor_id == _player_id
 	var enemy_attacks: bool = _player_id >= 0 and actor_id != _player_id
 	var cast_style: bool = row.get("origin_family_id", &"") == &"wand" if typed else _player_class == &"mage"
-	if player_attacks and cast_style:
+	var point: Variant = row.get("projectile_contact_point")
+	if _is_typed_projectile(row) and point is Vector2 and point.is_finite():
+		# Flash/number belong to the actual victim. The projectile spark
+		# uses the contact point, not the original aim or a fake slash.
+		var contact: Vector2 = point
+		var contact_dir := contact.direction_to(target_ground)
+		number_color = VoidTokens.GOLD_BRIGHT if player_attacks else VoidTokens.HP_CRITICAL
+		flash_color = VoidTokens.GOLD_BRIGHT if player_attacks else VoidTokens.DANGER
+		var lift := flight_lift if flight_lift.is_finite() else _lift(actor_id, generation)
+		_spawn_spark(contact + lift, contact_dir if contact_dir != Vector2.ZERO else dir,
+			number_color, VoidTokens.INK, seed_value)
+	elif player_attacks and cast_style:
 		number_color = VoidTokens.MAGE_GLOW
 		flash_color = VoidTokens.MAGE_GLOW
 		# The typed arrival owns only impact. It must not launch another bolt after damage.

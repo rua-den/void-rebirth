@@ -100,6 +100,10 @@ static func _valid_trajectory(event: SimEvent) -> bool:
 	var endpoint: Variant = path.get("endpoint")
 	var arrival: Variant = path.get("arrival_tick")
 	var expiry: Variant = path.get("expiry_tick")
+	if path.get("contact_policy") == ActionDef.FIRST_ELIGIBLE_CONTACT:
+		var duration: Variant = path.get("travel_ticks_exact")
+		if not (duration is float and is_finite(duration) and duration > 0.0):
+			return false
 	return (event.delivery_kind == ActionDef.PROJECTILE and event.action_sequence > 0
 		and event.tick == event.release_tick and origin is Vector2 and origin.is_finite()
 		and endpoint is Vector2 and endpoint.is_finite() and typeof(arrival) == TYPE_INT
@@ -128,6 +132,8 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 				# snapshot. Use the center seen by the authoritative contact tick.
 				row["target_position"] = event.swept_target_center
 				row["target_position_source"] = &"resolved_swept_contact"
+			if event.projectile_contact_point.is_finite():
+				row["projectile_contact_point"] = event.projectile_contact_point
 		SimEvent.ACTION_MISSED:
 			row["miss_reason"] = event.miss_reason
 		SimEvent.PROJECTILE_RELEASED:

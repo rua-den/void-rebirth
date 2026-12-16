@@ -6,6 +6,9 @@ var action: ActionInstance
 var tick: int
 var miss_reason: StringName = &""
 var swept_target_center: Vector2 = Vector2.INF
+## A first-body hit can resolve against someone other than its launch aim.
+var contact_target: ActorRef = null
+var projectile_contact_point: Vector2 = Vector2.INF
 var damage: DamageResult
 
 

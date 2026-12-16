@@ -9,6 +9,7 @@ const DUPLICATE_RELEASE: StringName = &"duplicate_action_release"
 const FLIGHT_EXPIRED: StringName = &"projectile_expired"
 const ENDPOINT_MISS: StringName = &"projectile_endpoint_miss"
 const SELECTED_TARGET_MISS: StringName = &"projectile_selected_target_miss"
+const FIRST_CONTACT_MISS: StringName = &"projectile_first_contact_miss"
 const FLIGHT_LIMIT: StringName = &"projectile_capacity"
 const MAX_FLIGHTS: int = 4096
 
@@ -20,6 +21,7 @@ var _last_tick: int = -1
 # by the host within this generation; retirement drops only this watermark.
 var _released_by_source: Dictionary = {}
 var _flights: Dictionary = {}
+var _first_contact_flight_count: int = 0
 
 
 static func create(generation: int, attempt_id: int) -> ActionDelivery:
@@ -31,22 +33,36 @@ static func create(generation: int, attempt_id: int) -> ActionDelivery:
 	return delivery
 
 
-func advance(
-	tick: int, releases: Array[ActionInstance], combatants: Dictionary, diagnostics: ValidationResult
-) -> Array[ActionImpact]:
+## Capture only for admitted arrows, immediately before the shared movement phase.
+func centers_before_movement(combatants: Dictionary) -> Dictionary[int, Vector2]:
+	var centers: Dictionary[int, Vector2] = {}
+	if _first_contact_flight_count > 0:
+		for id: int in combatants:
+			var body: Combatant = combatants[id]
+			if body.position.is_finite():
+				centers[id] = body.position
+	return centers
+
+
+func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
+		diagnostics: ValidationResult, previous_centers: Dictionary[int, Vector2] = {}) -> Array[ActionImpact]:
 	var outcomes: Array[ActionImpact] = []
 	if _generation < 0 or tick < 0 or tick > ActionScheduler.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		diagnostics.add(ActionScheduler.INVALID_TICK, "delivery", "tick", "Expected next host tick.")
 		return outcomes
 	_last_tick = tick
 	var reserved_this_tick: Dictionary = {}
-	# Resolve existing flights before admitting new ones. A selected-target
-	# sweep can free its slot earlier; either policy retains one terminal.
+	# Resolve existing flights before admitting new ones, one terminal each.
 	for sequence: int in _flights.keys():
-		var impact := _resolve_flight(_flights[sequence], tick, combatants)
+		var flight: ActionFlight = _flights[sequence]
+		var first := flight.action.definition.first_eligible_contact()
+		var impact := (_resolve_first_contact(flight, tick, combatants, previous_centers) if first
+			else _resolve_flight(flight, tick, combatants))
 		if impact == null:
 			continue
 		_flights.erase(sequence)
+		if first:
+			_first_contact_flight_count -= 1
 		reserved_this_tick[sequence] = true
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
@@ -65,7 +81,7 @@ func advance(
 		var impact := ActionImpact.create(release, tick)
 		impact.miss_reason = _target_status(release, combatants, false)
 		if release.definition.delivery_kind == ActionDef.PROJECTILE and impact.miss_reason == &"":
-			var flight := ActionFlight.create(release)
+			var flight := ActionFlight.create(release, source.team)
 			if flight == null:
 				impact.miss_reason = INVALID_RELEASE
 			elif _flights.size() >= MAX_FLIGHTS:
@@ -73,6 +89,8 @@ func advance(
 				diagnostics.add(FLIGHT_LIMIT, "delivery", "flights", "Pilot flight limit reached.")
 			else:
 				_flights[release.sequence] = flight
+				if release.definition.first_eligible_contact():
+					_first_contact_flight_count += 1
 				continue
 		outcomes.append(impact)
 	# Stable order across due flights and new contact/instant releases. Every
@@ -82,15 +100,57 @@ func advance(
 		if impact.miss_reason != &"":
 			continue
 		var action := impact.action
+		var victim := impact.contact_target if impact.contact_target != null else action.target
 		var request := DamageRequest.create_v101(
-			action.source, action.target, action.source_stats,
+			action.source, victim, action.source_stats,
 			action.definition.damage_channel, action.definition.coefficient_bps
 		)
-		var target := _find(action.target, combatants)
+		var target := _find(victim, combatants)
 		impact.damage = target.state.apply_damage(request)
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
 	return outcomes
+
+
+func _resolve_first_contact(flight: ActionFlight, tick: int, combatants: Dictionary,
+		previous_centers: Dictionary[int, Vector2]) -> ActionImpact:
+	var span := flight.first_contact_step_span(tick)
+	if span > 0.0:
+		var p0 := flight.position_at(tick - 1)
+		var p1 := flight.position_at(tick)
+		var best := INF
+		var winner: ActorRef = null
+		var center := Vector2.INF
+		for id: int in combatants:
+			var body: Combatant = combatants[id]
+			var ref := body.actor()
+			if (ref.generation != _generation or body.team == flight.source_team
+					or not previous_centers.has(id) or _eligible_target_status(body) != &""):
+				continue
+			var t0: Vector2 = previous_centers[id]
+			var t1 := t0.lerp(body.position, span)
+			var radius := flight.action.definition.projectile_hit_radius + body.radius + CombatConstants.EPS
+			var fraction := ActionFlight.first_contact_fraction(p0 - t0, p1 - t1, radius)
+			if fraction < 0.0 or fraction > best:
+				continue
+			# All refs here share a generation. At the same exact contact time,
+			# stable ActorRef order wins, not combatant dictionary order.
+			if fraction == best and winner != null and ref.actor_id >= winner.actor_id:
+				continue
+			best = fraction
+			winner = ref
+			center = t0.lerp(t1, fraction)
+		if winner != null:
+			var hit := ActionImpact.create(flight.action, tick)
+			hit.contact_target = winner.duplicate_ref()
+			hit.swept_target_center = center
+			hit.projectile_contact_point = p0.lerp(p1, best)
+			return hit
+	if tick != flight.due_tick():
+		return null
+	var miss := ActionImpact.create(flight.action, tick)
+	miss.miss_reason = FLIGHT_EXPIRED if flight.arrival_tick > flight.expiry_tick else FIRST_CONTACT_MISS
+	return miss
 
 
 func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) -> ActionImpact:
@@ -154,10 +214,13 @@ func admitted_trajectory(release: ActionInstance) -> Dictionary:
 			or flight.action.attempt_id != release.attempt_id or not flight.action.source.equals(release.source)
 			or not flight.action.target.equals(release.target)):
 		return {}
-	var data := {"origin": flight.action.release_origin, "endpoint": flight.action.release_target,
+	var data := {"origin": flight.action.release_origin, "endpoint": flight.spatial_endpoint,
 		"arrival_tick": flight.arrival_tick, "expiry_tick": flight.expiry_tick}
 	if flight.is_guided():
 		data["guidance"] = ActionDef.TRACK_LOCKED_TARGET
+	elif flight.action.definition.first_eligible_contact():
+		data["contact_policy"] = ActionDef.FIRST_ELIGIBLE_CONTACT
+		data["travel_ticks_exact"] = flight.travel_ticks_exact
 	data.make_read_only()
 	return data
 

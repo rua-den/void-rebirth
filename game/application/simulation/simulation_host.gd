@@ -554,15 +554,17 @@ func step() -> StepResult:
 	moves.sort_custom(_move_before)
 	attacks.sort_custom(_attack_before)
 	var action_diag := ValidationResult.new()
+	var previous_centers: Dictionary[int, Vector2] = {}
 	if _typed_attempt:
 		for action: ActionInstance in _scheduler.take_cancelled():
 			_emit_action_event(result, SimEvent.ACTION_CANCELLED, action)
 		_scheduler.begin_tick(_tick, _combatants, action_diag)
 		for action: ActionInstance in _scheduler.take_started():
 			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
+		previous_centers = _delivery.centers_before_movement(_combatants)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
 	if _typed_attempt:
-		_phase_typed_impacts(result, action_diag)
+		_phase_typed_impacts(result, action_diag, previous_centers)
 	else:
 		var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
 		result.rejections.append_array(attack_result.rejections)
@@ -577,10 +579,11 @@ func step() -> StepResult:
 	return result
 
 
-func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
+func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
+		previous_centers: Dictionary[int, Vector2]) -> void:
 	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
 	var outcomes := _scheduler.take_missed()
-	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag))
+	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers))
 	for action: ActionInstance in releases:
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
 			continue
@@ -594,6 +597,9 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
 			event.applied_damage = outcome.damage.applied
 			event.killed = outcome.damage.killed
 			event.swept_target_center = outcome.swept_target_center
+			if outcome.contact_target != null:
+				event.other_actor = outcome.contact_target.duplicate_ref()
+				event.projectile_contact_point = outcome.projectile_contact_point
 		else:
 			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
 			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD

@@ -114,3 +114,364 @@ func test_trial_profiles_reject_outside_reach_before_spending_or_releasing() -> 
 		assert_eq(host.actor_state(target).hp(), 500)
 		assert_eq(host.bookkeeping_sizes().typed_flights, 0)
 		host.stop()
+
+
+# Test-only data. The 280 normal reach is owner-locked; contact geometry,
+# velocity, timing, travel limit, and TTL below exercise the primitive only.
+func _first_contact_def(travel: float = 280.0, expiry: int = 61) -> ActionDef:
+	var action := Fixture.normal(&"slingshot")
+	action.range_units = 280.0
+	action.windup_ticks = 2
+	action.recovery_ticks = 3
+	action.projectile_hit_radius = 1.0
+	action.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
+	action.projectile_travel_limit_units = travel
+	action.projectile_expiry_ticks = expiry
+	return action
+
+
+func _first_contact_host(normal: ActionDef) -> Dictionary:
+	var host := SimulationHost.new()
+	var diag := ValidationResult.new()
+	assert_true(host.start(1, diag, 61, &"char_1", true))
+	var compiled := Definitions.compile(&"slingshot", normal, Fixture.active(&"slingshot"),
+		Fixture.passive(&"slingshot"), Fixture.main_rules(), Fixture.affix_rules(), diag)
+	assert_not_null(compiled, diag.summary())
+	if compiled == null:
+		return {"host": host, "source": ActorRef.none()}
+	var seed := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, [compiled.family_passive()])
+	seed.action_definitions = compiled.actions()
+	seed.normal_action_id = normal.action_id
+	var source := host.register_actor(seed, diag)
+	assert_false(source.is_none(), diag.summary())
+	return {"host": host, "source": source}
+
+
+func _body(host: SimulationHost, position: Vector2, radius: float = 0.0,
+		team: Combatant.Team = Combatant.Team.ENEMY, speed: float = 0.0) -> ActorRef:
+	var seed := V101W1BattleContent.enemy_spawn(&"grunt", position, 1)
+	seed.radius = radius
+	seed.team = team
+	seed.profile.base.max_hp = 500
+	seed.profile.base.move_speed = speed
+	var diag := ValidationResult.new()
+	var ref := host.register_actor(seed, diag)
+	assert_not_null(ref, diag.summary())
+	return ref
+
+
+func _until(host: SimulationHost, end_tick: int, arena: ArenaView = null) -> Array[SimEvent]:
+	var events: Array[SimEvent] = []
+	while host.tick() <= end_tick:
+		var step := host.step()
+		events.append_array(step.events)
+		if arena != null:
+			var positions := CombatVisualProjection.actor_positions(host.snapshot())
+			arena.apply_typed_combat_events(CombatVisualProjection.resolved_events(step, positions))
+	return events
+
+
+func _events_of(events: Array[SimEvent], kind: StringName) -> Array[SimEvent]:
+	return events.filter(func(event: SimEvent) -> bool: return event.type == kind)
+
+
+func test_first_contact_is_an_explicit_unguided_mode_with_explicit_finite_travel() -> void:
+	var legal := _first_contact_def()
+	assert_true(legal.validate().is_valid())
+	assert_false(legal.sweeps_selected_target())
+	assert_true(legal.duplicate_def().first_eligible_contact())
+	for invalid: float in [0.0, -1.0, INF, NAN, StatRegistry.MAX_MOVE_SPEED + 1.0]:
+		assert_false(_first_contact_def(invalid).validate().is_valid())
+	var guided := legal.duplicate_def()
+	guided.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	assert_false(guided.validate().is_valid())
+	var old := Fixture.normal(&"slingshot")
+	old.projectile_travel_limit_units = 280.0
+	assert_false(old.validate().is_valid())
+	assert_true(Fixture.normal(&"slingshot").validate().is_valid(), "No implicit first-body default.")
+	var melee := Fixture.normal(&"gloves")
+	melee.projectile_travel_limit_units = 1.0
+	assert_false(melee.validate().is_valid())
+
+
+func test_first_contact_uses_earliest_intersection_not_aim_or_actor_order_and_projects_actual_fx() -> void:
+	var setup := _first_contact_host(_first_contact_def())
+	var host: SimulationHost = setup.host
+	var player: ActorRef = setup.source
+	var friendly := _body(host, Vector2(6, 0), 2.0, Combatant.Team.PLAYER)
+	var decoy := _body(host, Vector2(20, 3), 1.0)
+	var later := _body(host, Vector2(61, 0), 1.0)
+	var earlier := _body(host, Vector2(60, 0), 1.0)
+	var aim := _body(host, Vector2(200, 0))
+	var arena := ArenaView.new()
+	add_child_autofree(arena)
+	arena.fx_layer().set_scope(1, &"char_1", 61)
+	arena.fx_layer().bind_player(player.actor_id, &"base")
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+	var launched_count := 0
+	var hits: Array[SimEvent] = []
+	for t in 80:
+		var step := host.step()
+		var positions := CombatVisualProjection.actor_positions(host.snapshot())
+		var rows := CombatVisualProjection.resolved_events(step, positions)
+		arena.apply_typed_combat_events(rows)
+		for row: Dictionary in rows:
+			if row.type == SimEvent.PROJECTILE_RELEASED:
+				launched_count += 1
+				assert_eq(row.target_id, aim.actor_id, "Launch still records the aim reference.")
+				assert_eq(row.trajectory.endpoint, Vector2(280, 0), "Travel budget is distinct from distance to aim.")
+				assert_eq(row.trajectory.contact_policy, ActionDef.FIRST_ELIGIBLE_CONTACT)
+			elif row.type == SimEvent.ATTACK_HIT:
+				assert_eq(row.target_id, earlier.actor_id)
+				assert_eq(row.target_position, Vector2(60, 0))
+				assert_almost_eq(row.projectile_contact_point.x, 57.999, 0.002)
+				var effects := arena.fx_layer().live_effects()
+				assert_false(effects.any(func(e: Dictionary) -> bool:
+					return e.kind == FxEffect.Kind.BOLT or e.kind == FxEffect.Kind.SLASH))
+				var sparks := effects.filter(func(e: Dictionary) -> bool: return e.kind == FxEffect.Kind.SPARK)
+				assert_eq(sparks.size(), 1)
+				if not sparks.is_empty():
+					assert_almost_eq((sparks[0].pos as Vector2).x, 57.999, 0.002)
+		hits.append_array(_events_of(step.events, SimEvent.ATTACK_HIT))
+	assert_eq(launched_count, 1)
+	assert_eq(hits.size(), 1, "One nonpiercing contact, no later arrival-as-hit.")
+	if not hits.is_empty():
+		assert_true(hits[0].other_actor.equals(earlier))
+		assert_eq(hits[0].tick, 14)
+		assert_eq(hits[0].origin_family_id, &"slingshot")
+		assert_eq(host.actor_state(earlier).hp(), 500 - hits[0].applied_damage)
+	for other: ActorRef in [friendly, decoy, later, aim]:
+		assert_eq(host.actor_state(other).hp(), 500)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+	host.stop()
+
+
+func test_first_contact_keeps_launch_lift_through_a_real_expiry_or_travel_cap_hit() -> void:
+	for expires_first: bool in [true, false]:
+		var setup := _first_contact_host(_first_contact_def(32.0, 5 if expires_first else 61))
+		var host: SimulationHost = setup.host
+		var player: ActorRef = setup.source
+		var victim := _body(host, Vector2(25.5 if expires_first else 32.5, 0), 1.0)
+		var aim := _body(host, Vector2(120, 0))
+		var arena := ArenaView.new()
+		add_child_autofree(arena)
+		var fx := arena.fx_layer()
+		fx.set_scope(1, &"char_1", 61)
+		fx.bind_player(player.actor_id, &"base")
+		fx.set_actor_height(player.actor_id, 80.0)
+		fx.set_actor_height(victim.actor_id, 120.0)
+		fx.set_actor_height(aim.actor_id, 160.0)
+		assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+		assert_eq(_events_of(_until(host, 2, arena), SimEvent.PROJECTILE_RELEASED).size(), 1)
+		# Subsequent view changes must not alter the detached flight's visual lift.
+		fx.set_actor_height(player.actor_id, 140.0)
+		var hit: Dictionary = {}
+		while host.tick() <= (7 if expires_first else 9):
+			var step := host.step()
+			# Match MvpGame ordering: completed snapshot sampled before resolved rows.
+			fx.sample_typed_flights(step.tick)
+			var bolts := fx.live_effects().filter(func(e: Dictionary) -> bool: return e.kind == FxEffect.Kind.BOLT)
+			assert_eq(bolts.size(), 1, "Keep the pooled path until the same-tick terminal row.")
+			if not bolts.is_empty():
+				assert_almost_eq((bolts[0].to as Vector2).y, -41.6, 0.001)
+			var rows := CombatVisualProjection.resolved_events(step, CombatVisualProjection.actor_positions(host.snapshot()))
+			arena.apply_typed_combat_events(rows)
+			for row: Dictionary in rows:
+				if row.type == SimEvent.ATTACK_HIT:
+					hit = row
+		assert_false(hit.is_empty())
+		if not hit.is_empty():
+			assert_eq(hit.tick, 7 if expires_first else 9)
+			assert_eq(hit.target_id, victim.actor_id)
+			var contact: Vector2 = hit.projectile_contact_point
+			var effects := fx.live_effects()
+			var sparks := effects.filter(func(e: Dictionary) -> bool: return e.kind == FxEffect.Kind.SPARK)
+			var flashes := effects.filter(func(e: Dictionary) -> bool: return e.kind == FxEffect.Kind.HIT_FLASH)
+			assert_eq(sparks.size(), 1)
+			assert_eq(flashes.size(), 1)
+			if not sparks.is_empty():
+				assert_eq(sparks[0].pos, contact + Vector2(0.0, -41.6))
+			if not flashes.is_empty():
+				assert_eq(flashes[0].actor_id, victim.actor_id)
+				assert_eq(flashes[0].pos, hit.target_position + Vector2(0.0, -62.4))
+		assert_eq(fx.count_kind(FxEffect.Kind.BOLT), 0)
+		assert_eq(host.actor_state(aim).hp(), 500)
+		assert_gt(500, host.actor_state(victim).hp())
+		host.stop()
+
+
+func test_first_contact_resolves_equal_fraction_by_actor_ref_and_survives_lost_aim_and_source() -> void:
+	var setup := _first_contact_host(_first_contact_def())
+	var host: SimulationHost = setup.host
+	var player: ActorRef = setup.source
+	var first := _body(host, Vector2(60, 1), 1.0)
+	var second := _body(host, Vector2(60, -1), 1.0)
+	var aim := _body(host, Vector2(100, 0))
+	# Fixture-only reorder: give the larger ActorRef the earlier iteration.
+	var bodies: Dictionary = host.get("_combatants")
+	var prior: Combatant = bodies[first.actor_id]
+	bodies.erase(first.actor_id)
+	bodies[first.actor_id] = prior
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+	var launched := _events_of(_until(host, 2), SimEvent.PROJECTILE_RELEASED)
+	assert_eq(launched.size(), 1)
+	assert_true(host.remove_actor(aim))
+	assert_true(host.remove_actor(player))
+	var hits := _events_of(_until(host, 75), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 1)
+	if not hits.is_empty():
+		assert_true(hits[0].actor.equals(player), "Detached source keeps original ActorRef after retirement.")
+		assert_true(hits[0].other_actor.equals(first), "Equal-time symmetry breaks by stable ActorRef.")
+	assert_lt(host.actor_state(first).hp(), 500)
+	assert_eq(host.actor_state(second).hp(), 500)
+	host.stop()
+
+
+func test_first_contact_detects_same_time_between_tick_crossing_and_clips_final_interval() -> void:
+	for mode: StringName in [&"moving_contact", &"too_late", &"before_cap"]:
+		var shortened := mode != &"moving_contact"
+		var setup := _first_contact_host(_first_contact_def(32.0 if shortened else 280.0))
+		var host: SimulationHost = setup.host
+		var player: ActorRef = setup.source
+		var x := 32.0 if mode == &"too_late" else (31.0 if shortened else 97.5)
+		var y := -9.0 if mode == &"too_late" else (-2.0 if shortened else -6.0)
+		var cross := _body(host, Vector2(x, y), 0.0, Combatant.Team.ENEMY, 720.0)
+		var aim := _body(host, Vector2(200, 0))
+		var arena := ArenaView.new()
+		add_child_autofree(arena)
+		arena.fx_layer().set_scope(1, &"char_1", 61)
+		arena.fx_layer().bind_player(player.actor_id, &"base")
+		assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+		var crossing_tick := 9 if shortened else 22
+		var early := _until(host, crossing_tick - 1, arena)
+		assert_eq(_events_of(early, SimEvent.PROJECTILE_RELEASED).size(), 1)
+		assert_true(_events_of(early, SimEvent.ATTACK_HIT).is_empty())
+		if shortened:
+			arena.fx_layer().sample_typed_flights(8, 0.2)
+			var bolts := arena.fx_layer().live_effects().filter(func(e: Dictionary) -> bool: return e.kind == FxEffect.Kind.BOLT)
+			assert_eq(bolts.size(), 1)
+			if not bolts.is_empty():
+				assert_almost_eq((bolts[0].to as Vector2).x, 31.0, 0.001,
+					"View uses the exact flight duration, not the rounded endpoint tick.")
+		assert_eq(host.submit_move(MoveIntent.toward_point(1, cross, Vector2(x, y + 12.0), 0.0)), &"")
+		var step := host.step()
+		var snap := host.snapshot().find(cross)
+		assert_almost_eq(snap.actor.position.y, y + 12.0, 0.001)
+		if mode == &"too_late":
+			var missed := _events_of(step.events, SimEvent.ACTION_MISSED)
+			assert_eq(missed.size(), 1)
+			if not missed.is_empty():
+				assert_eq(missed[0].miss_reason, ActionDelivery.FIRST_CONTACT_MISS)
+			assert_eq(host.actor_state(cross).hp(), 500, "Crossing the bolt line after the fractional cap cannot hit.")
+		else:
+			var hits := _events_of(step.events, SimEvent.ATTACK_HIT)
+			assert_eq(hits.size(), 1, "Both integral target positions are outside radius, but simultaneous swept contact is legal.")
+			if not hits.is_empty():
+				assert_true(hits[0].other_actor.equals(cross))
+				assert_almost_eq(hits[0].projectile_contact_point.y, 0.0, 0.001)
+				assert_gt(hits[0].projectile_contact_point.x, 30.0 if shortened else 95.0)
+				assert_lt(hits[0].projectile_contact_point.x, 32.0 if shortened else 100.0)
+			assert_lt(host.actor_state(cross).hp(), 500)
+		assert_true(_events_of(_until(host, 75), SimEvent.ATTACK_HIT).is_empty())
+		host.stop()
+
+
+func test_first_contact_launch_revalidates_280_but_body_can_intersect_at_far_segment_edge() -> void:
+	for x: float in [280.0, 280.0005, 280.002]:
+		var setup := _first_contact_host(_first_contact_def())
+		var host: SimulationHost = setup.host
+		var player: ActorRef = setup.source
+		var aim := _body(host, Vector2(x, 0), 1.0)
+		var outer := _body(host, Vector2(280.5, 0), 1.0)
+		assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+		var began := host.step()
+		var past_reach := x > 280.001
+		assert_eq(_events_of(began.events, SimEvent.ACTION_STARTED).size(), 0 if past_reach else 1)
+		var flight := _events_of(_until(host, 2), SimEvent.PROJECTILE_RELEASED)
+		assert_eq(flight.size(), 0 if past_reach else 1)
+		assert_true(host.remove_actor(aim))
+		var hits := _events_of(_until(host, 70), SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), 0 if past_reach else 1)
+		if not hits.is_empty():
+			assert_true(hits[0].other_actor.equals(outer), "Body overlaps the legal flight even though its center cannot serve as an aim.")
+			assert_gt(hits[0].swept_target_center.x, 280.0)
+			assert_lt(hits[0].projectile_contact_point.x, 280.0)
+		assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+		host.stop()
+
+	var moving := _first_contact_host(_first_contact_def())
+	var host: SimulationHost = moving.host
+	var player: ActorRef = moving.source
+	var aim := _body(host, Vector2(280, 0), 1.0, Combatant.Team.ENEMY, 120.0)
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+	assert_eq(_events_of(host.step().events, SimEvent.ACTION_STARTED).size(), 1)
+	assert_eq(host.submit_move(MoveIntent.toward_point(1, aim, Vector2(295, 0), 0.0)), &"")
+	var after := _until(host, 4)
+	assert_true(_events_of(after, SimEvent.PROJECTILE_RELEASED).is_empty())
+	var fizzles := _events_of(after, SimEvent.ACTION_MISSED)
+	assert_eq(fizzles.size(), 1)
+	if not fizzles.is_empty():
+		assert_eq(fizzles[0].miss_reason, IntentRejection.OUT_OF_REACH)
+	host.stop()
+
+
+func test_first_contact_preserves_old_family_after_real_phase_zero_rebind_and_clears_on_new_scope() -> void:
+	var setup := _first_contact_host(_first_contact_def())
+	var host: SimulationHost = setup.host
+	var player: ActorRef = setup.source
+	var actual := _body(host, Vector2(120, 0), 1.0)
+	var aim := _body(host, Vector2(220, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+	assert_eq(_events_of(_until(host, 4), SimEvent.PROJECTILE_RELEASED).size(), 1)
+	var sword := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, [])
+	var switched := {"ok": false}
+	assert_eq(host.queue_boundary_action(player, 1, func() -> void:
+		var ticket := host.prepare_weapon_rebind(player, sword.action_definitions, sword.normal_action_id)
+		switched.ok = host.commit_weapon_rebind(player, ticket)
+	), &"")
+	host.step()
+	assert_true(switched.ok)
+	assert_eq(host.snapshot().find(player).attack_range, 30.0)
+	var hit := _events_of(_until(host, 62), SimEvent.ATTACK_HIT)
+	assert_eq(hit.size(), 1)
+	if not hit.is_empty():
+		assert_true(hit[0].other_actor.equals(actual))
+		assert_eq(hit[0].origin_family_id, &"slingshot")
+		assert_eq(hit[0].attempt_id, 61)
+	host.stop()
+
+	var live := _first_contact_host(_first_contact_def())
+	var live_host: SimulationHost = live.host
+	var old_player: ActorRef = live.source
+	var old_aim := _body(live_host, Vector2(180, 0))
+	assert_eq(live_host.submit_attack(AttackIntent.create(1, old_player, old_aim)), &"")
+	assert_eq(_events_of(_until(live_host, 2), SimEvent.PROJECTILE_RELEASED).size(), 1)
+	assert_eq(live_host.bookkeeping_sizes().typed_flights, 1)
+	assert_true(live_host.start(2, ValidationResult.new(), 62, &"char_1", true))
+	_body(live_host, Vector2(-120, 0))
+	var new_scope_actor := _body(live_host, Vector2(120, 0))
+	assert_eq(new_scope_actor.actor_id, old_aim.actor_id)
+	assert_ne(new_scope_actor.generation, old_aim.generation)
+	assert_eq(live_host.submit_attack(AttackIntent.create(2, old_player, old_aim)), IntentRejection.GENERATION_MISMATCH)
+	assert_true(_until(live_host, 62).is_empty())
+	assert_eq(live_host.actor_state(new_scope_actor).hp(), 500)
+	live_host.stop()
+
+
+func test_first_contact_expires_without_ever_reopening_after_the_ttl() -> void:
+	var setup := _first_contact_host(_first_contact_def(280.0, 5))
+	var host: SimulationHost = setup.host
+	var player: ActorRef = setup.source
+	var aim := _body(host, Vector2(30, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, aim)), &"")
+	var events := _until(host, 30)
+	assert_eq(_events_of(events, SimEvent.PROJECTILE_RELEASED).size(), 1)
+	assert_true(_events_of(events, SimEvent.ATTACK_HIT).is_empty())
+	var end := _events_of(events, SimEvent.ACTION_MISSED)
+	assert_eq(end.size(), 1)
+	if not end.is_empty():
+		assert_eq(end[0].tick, 7)
+		assert_eq(end[0].miss_reason, ActionDelivery.FLIGHT_EXPIRED)
+	assert_eq(host.actor_state(aim).hp(), 500)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+	host.stop()
