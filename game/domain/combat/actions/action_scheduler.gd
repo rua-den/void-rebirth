@@ -18,6 +18,8 @@ var _pending: Dictionary = {}
 var _active: Dictionary = {}
 var _cooldowns: Dictionary = {}
 var _class_actions: Dictionary = {}
+# Accepted cancellations constrain any later submission before the next host tick.
+var _cancel_successors: Dictionary = {}
 
 
 static func create(generation: int, attempt_id: int) -> ActionScheduler:
@@ -70,12 +72,16 @@ func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 		return IntentRejection.INVALID_PAYLOAD
 	if _pending.has(source.actor_id):
 		return QUEUE_FULL
+	if _cancel_successors.has(source.actor_id) and not _cancel_successors[source.actor_id].has(def.category):
+		return CANCEL_DENIED
 	_pending[source.actor_id] = ActionInstance.pending(source, target, def)
 	return &""
 
 
 ## Cancel is an explicit pre-tick command. A queued successor's actual category
 ## must be allowed by the authored window; otherwise no cancellation occurs.
+## Later submissions in the same pre-tick boundary must also satisfy the window.
+## A successor that fails start validation does not undo an accepted cancellation.
 ## Never refund cooldown, erase prior releases, or issue a second impact.
 func cancel(source: ActorRef, tick: int) -> StringName:
 	if not _valid_next_tick(tick):
@@ -94,6 +100,7 @@ func cancel(source: ActorRef, tick: int) -> StringName:
 		var lower := ActionTiming.duration_ticks(window.x, action.speed_bps)
 		var upper := ActionTiming.duration_ticks(window.y, action.speed_bps)
 		if offset >= lower and offset < upper:
+			_cancel_successors[source.actor_id] = action.definition.cancel_successors.duplicate()
 			_active.erase(source.actor_id)
 			return &""
 	return CANCEL_DENIED
@@ -109,6 +116,9 @@ func advance(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -
 		diagnostics.add(INVALID_TICK, "actions", "tick", "Expected next host tick in attempt.")
 		return releases
 	_last_tick = tick
+	# All commands for this boundary have been consumed. A denied submission
+	# never entered the queue; a failed start does not resurrect the old action.
+	_cancel_successors.clear()
 	_prune_cooldowns(tick)
 	# Independent from animation, driver speed and number of intents submitted.
 	for id: int in _sorted_ids(_class_actions):
@@ -220,6 +230,7 @@ func forget_actor(source: ActorRef) -> void:
 	_pending.erase(source.actor_id)
 	_cooldowns.erase(source.actor_id)
 	_class_actions.erase(source.actor_id)
+	_cancel_successors.erase(source.actor_id)
 
 
 func _prune_cooldowns(tick: int) -> void:

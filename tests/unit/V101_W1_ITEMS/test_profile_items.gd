@@ -214,3 +214,51 @@ func test_staged_swap_supplies_complete_item_contributions_in_slot_order() -> vo
 	assert_eq(after.physical_atk, 100)
 	assert_eq(after.magic_atk, 103)
 	assert_eq(after.max_hp, before.max_hp)
+
+func test_catalog_is_detached_once_including_nested_rules_and_staged_owners() -> void:
+	var catalog := _catalog()
+	var sword: V101ItemTemplate = catalog[&"fixture_sword"]
+	var equipped := _equip(_admit(_empty(catalog)), &"item_1")
+	var diag := ValidationResult.new()
+	var before := V101ItemWireCodec.encode_item_fields(equipped, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	sword.template_id = &"changed"
+	sword.slot_id = &"ring"
+	sword.weapon_family_id = &""
+	sword.main_roll_rules[0].maximum = 1
+	sword.affix_rules[0].minimum = 100
+	sword.class_eligibility.clear()
+	catalog.clear()
+	assert_true(equipped.validate_eligibility(&"char_1", &"base", &"base", 1, diag))
+	assert_eq(equipped.weapon_family(&"char_1"), &"sword")
+	assert_eq(equipped.item(&"item_1").main_stats()[0].value, 20)
+	var unequipped := equipped.stage_unequip(&"char_1", &"weapon", true, diag)
+	assert_not_null(unequipped)
+	var stash := unequipped.stage_transfer(&"char_1", &"item_1", true, true, diag)
+	assert_not_null(stash)
+	assert_eq(stash.item(&"item_1").affixes()[0].value, 2)
+	var reequipped := _equip(_admit(equipped), &"item_2")
+	assert_eq(reequipped.weapon_family(&"char_1"), &"sword")
+	assert_eq(V101ItemWireCodec.encode_item_fields(equipped, diag), before)
+	assert_true(diag.is_valid(), diag.summary())
+
+
+func test_restore_rejects_invalid_even_unused_catalog_definitions() -> void:
+	var stash: Array[StringName] = []
+	var catalog := _catalog()
+	var sword: V101ItemTemplate = catalog[&"fixture_sword"]
+	sword.main_roll_rules[0].maximum = 1
+	var diag := ValidationResult.new()
+	assert_null(V101ProfileItems.restore(catalog, {}, _locations(), stash, 1, diag))
+	assert_false(diag.is_valid())
+	catalog = _catalog()
+	sword = catalog[&"fixture_sword"]
+	sword.template_id = &"wrong_key"
+	diag = ValidationResult.new()
+	assert_null(V101ProfileItems.restore(catalog, {}, _locations(), stash, 1, diag))
+	assert_false(diag.is_valid())
+	catalog = _catalog()
+	catalog[&"not_a_template"] = 1
+	diag = ValidationResult.new()
+	assert_null(V101ProfileItems.restore(catalog, {}, _locations(), stash, 1, diag))
+	assert_false(diag.is_valid())

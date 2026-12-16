@@ -12,7 +12,7 @@ const CODE_FULL: StringName = &"inventory_full"
 const CODE_BOUNDARY: StringName = &"unsafe_boundary"
 const CODE_INELIGIBLE: StringName = &"ineligible_item"
 
-var _catalog: Dictionary = {} # validated authored definitions, read-only by contract
+var _catalog: Dictionary = {} # private detached catalog, shared only between staged owners
 var _items: Dictionary = {}
 var _locations: Dictionary = {}
 var _stash: Array[StringName] = []
@@ -28,7 +28,24 @@ static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionar
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "ownership", "Counter or stash capacity invalid.")
 		return null
 	var out := V101ProfileItems.new()
-	out._catalog = catalog.duplicate()
+	# Validate every entry, including unused definitions. Copy nested authored
+	# values once; staging never exposes or clones these private definitions.
+	for raw_key: Variant in catalog:
+		var value: Variant = catalog[raw_key]
+		if not _is_id(raw_key) or not value is V101ItemTemplate:
+			_problem(diag, ValidationResult.CODE_UNKNOWN_KIND, "catalog", "Invalid catalog entry.")
+			return null
+		var key := StringName(raw_key)
+		var definition: V101ItemTemplate = value
+		if definition.template_id != key or out._catalog.has(key):
+			_problem(diag, ValidationResult.CODE_DUPLICATE_ID, "catalog", "Catalog key/identity mismatch.")
+			return null
+		var issues := definition.validate()
+		if not issues.is_valid():
+			diag.merge(issues)
+			return null
+		out._catalog[key] = definition.duplicate_template()
+	out._catalog.make_read_only()
 	out._next_item_counter = next_counter
 	for raw_id: Variant in items:
 		if not _is_id(raw_id) or not items[raw_id] is V101ItemInstance:
@@ -79,7 +96,8 @@ static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionar
 				return null
 			var id := StringName(raw_item)
 			var item: V101ItemInstance = out._items[id]
-			if out._template(item.template_id()).slot_id != StringName(raw_slot):
+			var definition := out._template(item.template_id())
+			if definition == null or definition.slot_id != StringName(raw_slot):
 				_problem(diag, CODE_INELIGIBLE, "equipment", "Template slot mismatch.")
 				return null
 			equipment[StringName(raw_slot)] = id
@@ -139,9 +157,11 @@ func validate_eligibility(character: StringName, class_id: StringName, rank_id: 
 			or not V101ItemTemplate.CLASSES.has(class_id) or ((rank_id == &"base") != (class_id == &"base")):
 		_problem(diag, CODE_INELIGIBLE, "character", "Invalid character eligibility context.")
 		return false
-	for id: StringName in equipment(character).values():
-		var stored: V101ItemInstance = _items[id]
-		if not _template(stored.template_id()).is_eligible(class_id, rank_id, level):
+	var slots := equipment(character)
+	for slot: StringName in slots:
+		var stored: V101ItemInstance = _items.get(slots[slot])
+		var definition := _template(stored.template_id()) if stored != null else null
+		if definition == null or definition.slot_id != slot or not definition.is_eligible(class_id, rank_id, level):
 			_problem(diag, CODE_INELIGIBLE, "equipment", "Equipped item is not eligible.")
 			return false
 	return true
@@ -152,8 +172,9 @@ func weapon_family(character: StringName) -> StringName:
 	var slots := equipment(character)
 	if not slots.has(&"weapon"):
 		return &""
-	var stored: V101ItemInstance = _items[slots[&"weapon"]]
-	return _template(stored.template_id()).weapon_family_id
+	var stored: V101ItemInstance = _items.get(slots[&"weapon"])
+	var definition := _template(stored.template_id()) if stored != null else null
+	return definition.weapon_family_id if definition != null and definition.slot_id == &"weapon" else &""
 
 
 func contributions(character: StringName) -> Array[TypedStatContribution]:
@@ -200,7 +221,7 @@ func stage_equip(character: StringName, id: StringName, class_id: StringName,
 		return null
 	var stored: V101ItemInstance = _items[id]
 	var template := _template(stored.template_id())
-	if not template.is_eligible(class_id, rank_id, level):
+	if template == null or not template.is_eligible(class_id, rank_id, level):
 		_problem(diag, CODE_INELIGIBLE, "equipment", "Item is not eligible.")
 		return null
 	var out := _stage()
@@ -258,7 +279,7 @@ func stage_transfer(character: StringName, id: StringName, to_stash: bool,
 
 func _stage() -> V101ProfileItems:
 	var out := V101ProfileItems.new()
-	out._catalog = _catalog.duplicate()
+	out._catalog = _catalog # detached, private, read-only dictionary
 	# Validated durable item values are immutable and not exposed; stage copies only
 	# the ownership map and containers, not every roll for every transaction.
 	out._items = _items.duplicate()

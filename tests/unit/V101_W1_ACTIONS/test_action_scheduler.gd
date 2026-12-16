@@ -225,3 +225,80 @@ func test_attempt_actor_removal_drops_unreleased_action() -> void:
 	scheduler.forget_actor(a.actor())
 	assert_eq(_advance(scheduler, actors, 105, 130).size(), 0)
 	assert_null(scheduler.active_snapshot(a.actor()))
+
+func _successor() -> ActionDef:
+	var def := _sword()
+	def.action_id = &"fixture_successor"
+	def.cooldown_group = &"successor"
+	def.category = ActionDef.WEAPON_ACTIVE
+	return def
+
+
+func test_cancel_successor_allowed_in_both_command_orders() -> void:
+	for cancel_first: bool in [true, false]:
+		var actors := _actors()
+		var scheduler := ActionScheduler.create(1, 1)
+		var a: Combatant = actors[1]
+		var b: Combatant = actors[2]
+		assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), &"")
+		_advance(scheduler, actors, 100, 104)
+		if cancel_first:
+			assert_eq(scheduler.cancel(a.actor(), 105), &"")
+			assert_eq(scheduler.submit(a.actor(), b.actor(), _successor()), &"")
+		else:
+			assert_eq(scheduler.submit(a.actor(), b.actor(), _successor()), &"")
+			assert_eq(scheduler.cancel(a.actor(), 105), &"")
+		assert_eq(_advance(scheduler, actors, 105, 105).size(), 0)
+		assert_eq(scheduler.active_snapshot(a.actor()).start_tick, 105)
+		assert_eq(scheduler.active_snapshot(a.actor()).definition.category, ActionDef.WEAPON_ACTIVE)
+		assert_eq(scheduler.cooldown_ready_tick(a.actor(), &"sword_normal"), 130)
+
+
+func test_cancel_cannot_transition_to_forbidden_successor_in_either_order() -> void:
+	for cancel_first: bool in [true, false]:
+		var actors := _actors()
+		var scheduler := ActionScheduler.create(1, 1)
+		var a: Combatant = actors[1]
+		var b: Combatant = actors[2]
+		var def := _sword()
+		def.cancel_successors = [ActionDef.NO_SUCCESSOR]
+		assert_eq(scheduler.submit(a.actor(), b.actor(), def), &"")
+		_advance(scheduler, actors, 100, 104)
+		if cancel_first:
+			assert_eq(scheduler.cancel(a.actor(), 105), &"")
+			assert_eq(scheduler.submit(a.actor(), b.actor(), _successor()), ActionScheduler.CANCEL_DENIED)
+			assert_eq(_advance(scheduler, actors, 105, 105).size(), 0)
+			assert_null(scheduler.active_snapshot(a.actor()))
+			# Restriction is consumed at tick 105, not a permanent category ban.
+			assert_eq(scheduler.submit(a.actor(), b.actor(), _successor()), &"")
+			_advance(scheduler, actors, 106, 106)
+			assert_eq(scheduler.active_snapshot(a.actor()).start_tick, 106)
+		else:
+			assert_eq(scheduler.submit(a.actor(), b.actor(), _successor()), &"")
+			assert_eq(scheduler.cancel(a.actor(), 105), ActionScheduler.CANCEL_DENIED)
+			_advance(scheduler, actors, 105, 105)
+			assert_eq(scheduler.active_snapshot(a.actor()).start_tick, 100)
+
+
+func test_cancel_remains_accepted_when_allowed_successor_fails_start() -> void:
+	for cancel_first: bool in [true, false]:
+		var actors := _actors()
+		var scheduler := ActionScheduler.create(1, 1)
+		var a: Combatant = actors[1]
+		var b: Combatant = actors[2]
+		assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), &"")
+		_advance(scheduler, actors, 100, 104)
+		if cancel_first:
+			assert_eq(scheduler.cancel(a.actor(), 105), &"")
+			assert_eq(scheduler.submit(a.actor(), b.actor(), _successor()), &"")
+		else:
+			assert_eq(scheduler.submit(a.actor(), b.actor(), _successor()), &"")
+			assert_eq(scheduler.cancel(a.actor(), 105), &"")
+		b.position = Vector2(31, 0)
+		var diag := ValidationResult.new()
+		assert_eq(scheduler.advance(105, actors, diag).size(), 0)
+		assert_true(diag.has_code(IntentRejection.OUT_OF_REACH))
+		assert_null(scheduler.active_snapshot(a.actor()))
+		assert_eq(scheduler.cooldown_ready_tick(a.actor(), &"successor"), 0)
+		assert_eq(scheduler.cooldown_ready_tick(a.actor(), &"sword_normal"), 130)
+		assert_eq(_advance(scheduler, actors, 106, 112).size(), 0)

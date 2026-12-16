@@ -147,8 +147,8 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 	if _death_emitted:
 		result.diagnostics.add(CODE_TARGET_DEAD, _actor.label(), "target", "Actor is already dead.")
 		return result
-	if request.typed and not _uses_v101_stats:
-		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "damage", "Typed damage requires typed actor stats.")
+	if request.typed != _uses_v101_stats:
+		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "damage", "Damage request contract must match actor spawn contract.")
 		return result
 	result.accepted = true
 	var defense: int = _final_stats.magic_def if request.damage_channel == DamageRequest.MAGIC else _final_stats.physical_def

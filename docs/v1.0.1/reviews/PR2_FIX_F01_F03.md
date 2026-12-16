@@ -1,0 +1,12 @@
+# PR #2 developer fix candidate — F01–F03
+
+- Role: Developer/integrator, serialized connector-only changes.
+- Base: `c82d830552c28d0a941b19802b41a0caecc0d97d` (independent review commit; reviewed code `811af363e177f820aa1ff48ffbf5f6fb3addab6b`).
+- Status: REVIEW candidate / runtime verdict NOT_RUN. This file travels in the fix commit; the Git commit containing it identifies the candidate SHA.
+- Scope: PR2-F01–F03, C03/C04/C06/C07, D29, R01/R04/R05. No owner decision, tuning, production art, save schema, host or CI change.
+- F01: enforce symmetric request/actor contract at the existing HP owner; regression covers nonlethal/lethal legacy request rejection and pending death; legacy/typed existing positive oracles unchanged.
+- F02: retain per-actor allowed successor categories through the next pre-tick command boundary. A forbidden late submit is rejected and never queued. A cancel without a queued successor requires NO_SUCCESSOR; if not authored, enqueue an allowed successor first. Accepted cancellation remains accepted when an allowed queued successor fails start validation; no cooldown refund or retry. Tests cover both orderings, allowed/forbidden transitions, next-tick reset and rejected start.
+- F03: validate all catalog entries (including unused ones), explicitly deep-copy templates and nested rules on restore, keep the dictionary private and read-only, share it only with staged owners. Defend equipped slot/definition lookup. Tests mutate caller-owned definitions/rules/catalog after restore, then stage/admit/equip/encode; reject invalid unused definitions.
+- Seven existing code/test paths changed; six additional GUT methods in existing registered suites. No generated UIDs, new test registrations, or previous test oracle changes.
+- Local checkout/import/bootstrap/individual GUT execution NOT_RUN: git ls-remote failed (DNS resolution), no Godot executable found. Required commands: `python tools/bootstrap/setup.py --engine`, `python tools/bootstrap/check.py`. Existing PR CI can run on push; check exact checkout SHA/tree, job logs, JUnit discovery/assertions and exits before reporting any PASS. Independent Tester/Reviewer, native Windows and actual normal launch NOT_RUN.
+- Remaining merge blockers: G01 exact profile/HP/checkpoint transaction; G02 full closed v2 envelope and recovery; G03 single normal-launch host/projection and deterministic parity; long-run capacity audit. Do not merge or mark VERIFIED.

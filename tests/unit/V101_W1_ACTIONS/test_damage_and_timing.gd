@@ -139,3 +139,22 @@ func test_action_timing_rejects_invalid_bounds() -> void:
 	assert_eq(ActionTiming.cooldown_ticks(60, -1), -1)
 	assert_eq(ActionTiming.cooldown_ticks(60, 5001), -1)
 	assert_eq(ActionTiming.cooldown_ticks(-1, 0), -1)
+
+func test_legacy_damage_rejects_typed_target_without_hp_or_death_mutation() -> void:
+	var attacker := _actor(1)
+	var target := _actor(2)
+	for attack: int in [132, 1000]:
+		var denied := target.apply_damage(DamageRequest.create(attacker.actor(), target.actor(), attack))
+		assert_false(denied.accepted)
+		assert_true(denied.diagnostics.has_code(ActorCombatState.CODE_STAT_CONTRACT_MISMATCH))
+		assert_eq(denied.applied, 0)
+		assert_false(denied.killed)
+		assert_eq(target.hp(), 300)
+		assert_false(target.is_death_pending())
+		assert_false(target.has_death_emitted())
+	assert_true(target.apply_damage(_request(attacker, target, DamageRequest.PHYSICAL, 50000)).killed)
+	var denied_pending := target.apply_damage(DamageRequest.create(attacker.actor(), target.actor(), 132))
+	assert_false(denied_pending.accepted)
+	assert_true(target.is_death_pending())
+	assert_not_null(target.consume_death(130, 1))
+	assert_null(target.consume_death(130, 2))

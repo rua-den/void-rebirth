@@ -115,3 +115,27 @@ func is_eligible(class_id: StringName, rank_id: StringName, level: int) -> bool:
 	if rank_id != &"rank_1" or class_id == &"base" or level < 30 or level > 80:
 		return false
 	return slot_id != &"weapon" or FAMILY_CLASSES.get(weapon_family_id) == class_id
+
+## Called once when importing a validated authored catalog into an owner.
+## No reference to the caller's arrays or roll-rule objects is retained.
+func duplicate_template() -> V101ItemTemplate:
+	var copy := V101ItemTemplate.new()
+	copy.template_id = template_id
+	copy.category = category
+	copy.slot_id = slot_id
+	copy.weapon_family_id = weapon_family_id
+	copy.class_eligibility = class_eligibility.duplicate()
+	copy.tier = tier
+	copy.min_character_level = min_character_level
+	copy.min_class_rank = min_class_rank
+	copy.allowed_quality_ids = allowed_quality_ids.duplicate()
+	copy.affix_pool_id = affix_pool_id
+	copy.visual_key = visual_key
+	copy.icon_key = icon_key
+	for rule: ItemRollRule in main_roll_rules:
+		copy.main_roll_rules.append(ItemRollRule.create(rule.quality_id, rule.affix_id,
+			rule.stat_id, rule.kind, rule.minimum, rule.maximum))
+	for rule: ItemRollRule in affix_rules:
+		copy.affix_rules.append(ItemRollRule.create(rule.quality_id, rule.affix_id,
+			rule.stat_id, rule.kind, rule.minimum, rule.maximum))
+	return copy
