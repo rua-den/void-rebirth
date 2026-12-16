@@ -1,0 +1,175 @@
+class_name V101ProfileRuntime
+extends RefCounted
+## Single selected V2 profile/ownership publisher for the existing application.
+## No current-entry activation, simulation loop, live HP mutation or alternate save store.
+
+var _store: ProfileSaveStore
+var _catalog: Dictionary
+var _profile: Dictionary = {}
+var _items: V101ProfileItems
+var _revision: int = 0
+
+
+## Composition injects the same validated item catalog it used to bind the store.
+static func create(store: ProfileSaveStore, catalog: Dictionary, diag: ValidationResult) -> V101ProfileRuntime:
+	if store == null or store.wire_version() != V101ProfileSaveCodec.SAVE_VERSION or catalog.is_empty():
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "binding", "V2 store and item catalog required.")
+		return null
+	var frozen := V101ProfileItems.detach_catalog(catalog, diag)
+	if not diag.is_valid():
+		return null
+	var runtime := V101ProfileRuntime.new()
+	runtime._store = store
+	runtime._catalog = frozen
+	return runtime
+
+
+func initialize(initial_seed: int) -> SaveLoadResult:
+	if is_ready():
+		var existing := SaveLoadResult.new()
+		existing.status = SaveLoadResult.STATUS_LOADED
+		existing.snapshot = SaveSnapshot.create(_profile)
+		return existing
+	var loaded := V101ProfileBootstrap.initialize(_store, initial_seed, _catalog)
+	if not loaded.has_profile():
+		return loaded
+	var candidate := loaded.snapshot.duplicate_data()
+	var ownership_diag := ValidationResult.new()
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, ownership_diag)
+	if owner == null or not ownership_diag.is_valid():
+		loaded.diagnostics.merge(ownership_diag)
+		loaded.snapshot = null
+		loaded.status = SaveLoadResult.STATUS_FAILED
+		return loaded
+	_publish(candidate, owner, 1)
+	return loaded
+
+
+func is_ready() -> bool:
+	return _items != null
+
+
+func revision() -> int:
+	return _revision
+
+
+func selected_id() -> StringName:
+	return StringName(_profile.get("last_character_id", ""))
+
+
+func snapshot() -> Dictionary:
+	return _profile.duplicate(true)
+
+
+func inventory_ids() -> Array[StringName]:
+	var empty: Array[StringName] = []
+	return _items.inventory(selected_id()) if is_ready() else empty
+
+
+func equipped_items() -> Dictionary:
+	return _items.equipment(selected_id()) if is_ready() else {}
+
+
+func stash_ids() -> Array[StringName]:
+	var empty: Array[StringName] = []
+	return _items.shared_stash() if is_ready() else empty
+
+
+func item(id: StringName) -> V101ItemInstance:
+	return _items.item(id) if is_ready() else null
+
+
+func weapon_family() -> StringName:
+	return _items.weapon_family(selected_id()) if is_ready() else &""
+
+
+func selected_row() -> Dictionary:
+	var row: Dictionary = _profile.get("characters", {}).get(String(selected_id()), {})
+	return row.duplicate(true)
+
+
+func select_character(id: StringName, expected_revision: int, safe_boundary: bool,
+		diag: ValidationResult) -> bool:
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	if not _items.character_ids().has(id):
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "selected_character_id",
+			"Character is not in the current profile.")
+		return false
+	if id == selected_id():
+		return true
+	var candidate := _profile.duplicate(true)
+	candidate["last_character_id"] = String(id)
+	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return false
+	_publish(candidate, _items, _revision + 1)
+	return true
+
+
+func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
+		safe_boundary: bool, diag: ValidationResult) -> bool:
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	var context := _context(diag)
+	if context == null:
+		return false
+	var result := V101LoadoutTransaction.checkpoint_menu_command(_items, _profile, _revision,
+		expected_revision, context, V101W1BattleContent.base_profile(), operation, id, safe_boundary, _store, diag)
+	if result.is_empty():
+		return false
+	_publish(result.profile, result.items, result.revision)
+	return true
+
+
+## The current snapshot drives both menu stat read models and future actor spawn.
+## Both return detached inputs; only a SimulationHost actor owns live stats and HP.
+func contributions(diag: ValidationResult) -> Array[TypedStatContribution]:
+	var context := _context(diag)
+	var rows: Array[TypedStatContribution] = []
+	return V101LoadoutTransaction.resolve(_items, context, diag) if context != null else rows
+
+
+func menu_stats(diag: ValidationResult) -> StatBlock:
+	var rows := contributions(diag)
+	if not diag.is_valid():
+		return null
+	return StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), int(selected_row()["level"]), rows, diag)
+
+
+func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	if not diag.is_valid():
+		return false
+	if not safe_boundary:
+		diag.add(V101ProfileItems.CODE_BOUNDARY, "v101_profile_runtime", "menu", "Requires a safe menu boundary.")
+		return false
+	if not is_ready() or expected_revision != _revision or _revision >= V101ProfileItems.MAX_SAFE_COUNTER:
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "revision", "Unavailable profile or stale menu command.")
+		return false
+	return true
+
+
+func _context(diag: ValidationResult) -> V101LoadoutContext:
+	var row := selected_row()
+	if not is_ready() or row.get("class_id") != "base" or row.get("rank_id") != "base":
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "selected_character", "A selected Base character is required for W1.")
+		return null
+	var context := V101LoadoutContext.new()
+	context.character_id = selected_id()
+	context.level = int(row["level"])
+	context.allocation = AttributeAllocation.restore(context.level, context.rank_id,
+		int(row["earned_attribute_points"]), row["attribute_allocations"],
+		int(row["unspent_attribute_points"]), diag)
+	if context.allocation == null:
+		return null
+	for family: StringName in V101W1BattleContent.FAMILIES:
+		context.family_rules[family] = []
+	context.family_passives = V101W1BattleContent.family_passives()
+	return context
+
+
+func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int) -> void:
+	_profile = profile
+	_items = items
+	_revision = next_revision

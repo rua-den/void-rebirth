@@ -119,26 +119,13 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 		current_revision: int, expected_revision: int, state: ActorCombatState,
 		context: V101LoadoutContext, operation: StringName, id: StringName,
 		safe_boundary: bool, store: ProfileSaveStore, diag: ValidationResult) -> Dictionary:
-	if store == null or current_revision < 0 or current_revision >= V101ProfileItems.MAX_SAFE_COUNTER \
-			or current_revision != expected_revision:
-		diag.add(CODE_SCOPE, "loadout", "revision", "Stale command or unavailable checkpoint.")
+	if not _checkpoint_scope(store, current_revision, expected_revision, diag):
 		return {}
 	if not _check_scope(current, state, context, safe_boundary, diag):
 		return {}
 	if not _match_profile(current, profile, context, diag):
 		return {}
-	var staged: V101ProfileItems
-	match operation:
-		&"equip":
-			staged = current.stage_equip(context.character_id, id, context.class_id,
-				context.rank_id, context.level, safe_boundary, diag)
-		&"unequip":
-			staged = current.stage_unequip(context.character_id, id, safe_boundary, diag)
-		&"deposit", &"withdraw":
-			staged = current.stage_transfer(context.character_id, id, operation == &"deposit", safe_boundary, diag)
-		_:
-			diag.add(ValidationResult.CODE_UNKNOWN_KIND, "loadout", "operation", "Unknown inventory command.")
-			return {}
+	var staged := _stage_operation(current, context, operation, id, diag)
 	if staged == null or not diag.is_valid():
 		return {}
 	var rows := resolve(staged, context, diag)
@@ -148,10 +135,7 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	diag.merge(preview.diagnostics)
 	if not preview.accepted:
 		return {}
-	var candidate := profile.duplicate(true)
-	candidate.merge(V101ItemWireCodec.encode_item_fields(staged, diag), true)
-	candidate["characters"][String(context.character_id)].merge(
-		V101ItemWireCodec.encode_location(staged, context.character_id), true)
+	var candidate := _profile_with_items(profile, staged, context.character_id, diag)
 	if not diag.is_valid():
 		return {}
 	# No live mutation before durable promotion. Reconciliation after successful
@@ -165,6 +149,74 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	# exclusively owns the boundary and storage hooks never mutate actor/profile.
 	assert(change.accepted and change.hp_after == preview.hp_after and change.new_max_hp == preview.new_max_hp)
 	return {"profile": candidate, "items": staged, "revision": current_revision + 1, "stat_change": change}
+
+
+## Menu transaction: no live actor exists. Validate detached inputs with the
+## same StatCalculator, then checkpoint before returning publishable values.
+static func checkpoint_menu_command(current: V101ProfileItems, profile: Dictionary,
+		current_revision: int, expected_revision: int, context: V101LoadoutContext,
+		base_stats: ClassStatProfile, operation: StringName, id: StringName,
+		safe_boundary: bool, store: ProfileSaveStore, diag: ValidationResult) -> Dictionary:
+	if not _checkpoint_scope(store, current_revision, expected_revision, diag):
+		return {}
+	if not safe_boundary:
+		diag.add(V101ProfileItems.CODE_BOUNDARY, "loadout", "command", "Requires a safe menu boundary.")
+		return {}
+	if current == null or context == null:
+		diag.add(ValidationResult.CODE_NULL_VALUE, "loadout", "inputs", "Current ownership and selection scope required.")
+		return {}
+	if not _match_profile(current, profile, context, diag):
+		return {}
+	var staged := _stage_operation(current, context, operation, id, diag)
+	if staged == null or not diag.is_valid():
+		return {}
+	var rows := resolve(staged, context, diag)
+	if not diag.is_valid() or StatCalculator.calculate_v101(base_stats, context.level, rows, diag) == null:
+		return {}
+	var candidate := _profile_with_items(profile, staged, context.character_id, diag)
+	if not diag.is_valid():
+		return {}
+	var saved := store.save_snapshot(SaveSnapshot.create(candidate))
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return {}
+	return {"profile": candidate, "items": staged, "revision": current_revision + 1}
+
+
+static func _checkpoint_scope(store: ProfileSaveStore, current_revision: int,
+		expected_revision: int, diag: ValidationResult) -> bool:
+	if not diag.is_valid():
+		return false
+	if store == null or store.wire_version() != V101ProfileSaveCodec.SAVE_VERSION \
+			or current_revision < 0 or current_revision >= V101ProfileItems.MAX_SAFE_COUNTER \
+			or current_revision != expected_revision:
+		diag.add(CODE_SCOPE, "loadout", "revision", "Stale command or unavailable checkpoint.")
+		return false
+	return true
+
+
+static func _stage_operation(current: V101ProfileItems, context: V101LoadoutContext,
+		operation: StringName, id: StringName, diag: ValidationResult) -> V101ProfileItems:
+	match operation:
+		&"equip":
+			return current.stage_equip(context.character_id, id, context.class_id,
+				context.rank_id, context.level, true, diag)
+		&"unequip":
+			return current.stage_unequip(context.character_id, id, true, diag)
+		&"deposit", &"withdraw":
+			return current.stage_transfer(context.character_id, id, operation == &"deposit", true, diag)
+		_:
+			diag.add(ValidationResult.CODE_UNKNOWN_KIND, "loadout", "operation", "Unknown inventory command.")
+			return null
+
+
+static func _profile_with_items(profile: Dictionary, staged: V101ProfileItems,
+		character_id: StringName, diag: ValidationResult) -> Dictionary:
+	var candidate := profile.duplicate(true)
+	candidate.merge(V101ItemWireCodec.encode_item_fields(staged, diag), true)
+	candidate["characters"][String(character_id)].merge(
+		V101ItemWireCodec.encode_location(staged, character_id), true)
+	return candidate
 
 
 static func _match_profile(current: V101ProfileItems, profile: Dictionary,

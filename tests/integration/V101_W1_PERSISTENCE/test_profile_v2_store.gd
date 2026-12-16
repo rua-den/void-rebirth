@@ -351,3 +351,226 @@ func test_malformed_primary_is_not_moved_when_backup_template_is_missing() -> vo
 	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.FILE_NAME))
 	assert_eq(FileAccess.get_file_as_string(DIRECTORY + ProfileSaveStore.CORRUPT_NAME), malformed)
 	assert_eq(FileAccess.get_sha256(DIRECTORY + ProfileSaveStore.BACKUP_NAME), hashes[ProfileSaveStore.BACKUP_NAME])
+
+
+func _w1_runtime_store(catalog: Dictionary) -> ProfileSaveStore:
+	var diag := ValidationResult.new()
+	var store := ProfileSaveStore.create_v101(catalog, diag, DIRECTORY)
+	assert_not_null(store, diag.summary())
+	return store
+
+
+func _w1_profile_runtime(store: ProfileSaveStore, catalog: Dictionary) -> V101ProfileRuntime:
+	var diag := ValidationResult.new()
+	var profile := V101ProfileRuntime.create(store, catalog, diag)
+	assert_not_null(profile, diag.summary())
+	return profile
+
+
+func test_w1_runtime_first_checkpoint_is_atomic_and_grants_two_starters_once() -> void:
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := _w1_runtime_store(catalog)
+	var runtime := _w1_profile_runtime(store, catalog)
+	DirAccess.make_dir_recursive_absolute("user://saves/")
+	var legacy := FileAccess.open(LEGACY_TEST, FileAccess.WRITE)
+	legacy.store_string("isolated legacy sentinel")
+	legacy.close()
+	var legacy_hash := FileAccess.get_sha256(LEGACY_TEST)
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	var failed := runtime.initialize(123)
+	assert_eq(failed.status, SaveLoadResult.STATUS_FAILED)
+	assert_false(runtime.is_ready())
+	assert_eq(runtime.snapshot(), {})
+	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.FILE_NAME))
+	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.BACKUP_NAME))
+
+	store.fault_hook = Callable()
+	assert_eq(runtime.initialize(123).status, SaveLoadResult.STATUS_NEW_PROFILE)
+	assert_eq(runtime.selected_id(), &"char_1")
+	assert_eq(runtime.inventory_ids(), [&"item_1", &"item_2"])
+	assert_eq(runtime.item(&"item_1").template_id(), V101W1BattleContent.starter_id(&"sword"))
+	assert_eq(runtime.item(&"item_2").template_id(), V101W1BattleContent.starter_id(&"wand"))
+	var committed := runtime.snapshot()
+	assert_eq(committed["next_item_counter"], 3)
+	var reopened := _w1_profile_runtime(_w1_runtime_store(catalog), catalog)
+	assert_eq(reopened.initialize(999).status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(reopened.snapshot(), committed)
+	assert_eq(reopened.inventory_ids(), [&"item_1", &"item_2"])
+	assert_eq(FileAccess.get_sha256(LEGACY_TEST), legacy_hash)
+
+
+func test_w1_runtime_menu_equips_durably_and_rejects_invalid_or_stale_commands() -> void:
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := _w1_runtime_store(catalog)
+	var runtime := _w1_profile_runtime(store, catalog)
+	assert_eq(runtime.initialize(123).status, SaveLoadResult.STATUS_NEW_PROFILE)
+	var diag := ValidationResult.new()
+	var revision_before_equip := runtime.revision()
+	assert_true(runtime.menu_loadout(&"equip", &"item_1", revision_before_equip, true, diag), diag.summary())
+	assert_eq(runtime.weapon_family(), &"sword")
+	assert_eq(runtime.menu_stats(diag).physical_atk, 125)
+	assert_eq(runtime.menu_stats(diag).magic_atk, 80)
+	var revision := runtime.revision()
+	var committed := runtime.snapshot()
+	var hashes := _save_file_hashes()
+
+	diag = ValidationResult.new()
+	assert_false(runtime.menu_loadout(&"equip", &"item_2", revision_before_equip, true, diag))
+	assert_true(diag.has_code(V101LoadoutTransaction.CODE_SCOPE))
+	diag = ValidationResult.new()
+	assert_false(runtime.menu_loadout(&"equip", &"item_2", revision, false, diag))
+	assert_true(diag.has_code(V101ProfileItems.CODE_BOUNDARY))
+	diag = ValidationResult.new()
+	assert_false(runtime.select_character(&"char_99", revision, true, diag))
+	assert_true(diag.has_code(V101LoadoutTransaction.CODE_SCOPE))
+	assert_eq(runtime.snapshot(), committed)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_save_file_hashes(), hashes)
+
+	diag = ValidationResult.new()
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(runtime.menu_loadout(&"equip", &"item_2", revision, true, diag))
+	assert_eq(runtime.snapshot(), committed)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(runtime.weapon_family(), &"sword")
+	for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		assert_eq(FileAccess.get_sha256(DIRECTORY + name), hashes[name])
+	store.fault_hook = Callable()
+
+	diag = ValidationResult.new()
+	assert_true(runtime.menu_loadout(&"equip", &"item_2", revision, true, diag), diag.summary())
+	assert_eq(runtime.weapon_family(), &"wand")
+	assert_eq(runtime.menu_stats(diag).physical_atk, 100)
+	assert_eq(runtime.menu_stats(diag).magic_atk, 105)
+	assert_eq(runtime.revision(), revision + 1)
+	var reopened := _w1_profile_runtime(_w1_runtime_store(catalog), catalog)
+	assert_eq(reopened.initialize(999).status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(reopened.snapshot(), runtime.snapshot())
+	assert_eq(reopened.weapon_family(), &"wand")
+	assert_eq(reopened.item(&"item_1").main_stats()[0].value, 20)
+
+
+func test_w1_runtime_menu_transfers_same_item_and_restores_all_eight_slots() -> void:
+	var catalog := V101W1BattleContent.item_catalog()
+	for slot: StringName in V101ItemTemplate.SLOT_ORDER:
+		if slot == &"weapon":
+			continue
+		var template := V101ItemTemplate.new()
+		template.template_id = StringName("test_" + String(slot))
+		template.slot_id = slot
+		template.class_eligibility = [&"base"]
+		template.affix_pool_id = &"eight_slot_test"
+		var quality: StringName = &"silver" if slot == &"helmet" else &"bronze"
+		template.allowed_quality_ids = [quality]
+		template.main_roll_rules = [ItemRollRule.create(quality, &"", StatRegistry.MAX_HP, StatRegistry.FLAT, 2, 2)]
+		template.affix_rules = [ItemRollRule.create(quality, &"add_attack", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 1, 1)]
+		if quality == &"silver":
+			template.affix_rules.append(ItemRollRule.create(quality, &"add_magic", StatRegistry.MAGIC_ATK, StatRegistry.FLAT, 1, 1))
+		catalog[template.template_id] = template
+
+	var store := _w1_runtime_store(catalog)
+	var boot := V101ProfileBootstrap.initialize(store, 456, catalog)
+	assert_true(boot.has_profile(), boot.diagnostics.summary())
+	var seed := boot.snapshot.duplicate_data()
+	seed["characters"]["char_2"] = V101ProfileSaveCodec.new_character("char_2", 789)
+	seed["next_character_counter"] = 3
+	var diag := ValidationResult.new()
+	var owner := V101ItemWireCodec.decode(seed, catalog, diag)
+	var equipment_ids: Array[StringName] = []
+	for slot: StringName in V101ItemTemplate.SLOT_ORDER:
+		if slot == &"weapon":
+			continue
+		var quality: StringName = &"silver" if slot == &"helmet" else &"bronze"
+		var affixes: Array[ItemRolledValue] = [
+			ItemRolledValue.create(&"add_attack", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 1)]
+		if quality == &"silver":
+			affixes.append(ItemRolledValue.create(&"add_magic", StatRegistry.MAGIC_ATK, StatRegistry.FLAT, 1))
+		equipment_ids.append(StringName("item_%d" % owner.next_item_counter()))
+		owner = owner.stage_admit(&"char_2", StringName("test_" + String(slot)), quality,
+			[ItemRolledValue.create(&"", StatRegistry.MAX_HP, StatRegistry.FLAT, 2)], affixes, diag)
+		assert_not_null(owner, diag.summary())
+		if owner == null:
+			return
+	seed.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+	seed["characters"]["char_2"].merge(V101ItemWireCodec.encode_location(owner, &"char_2"), true)
+	assert_true(store.save_snapshot(SaveSnapshot.create(seed)).succeeded())
+
+	var runtime := _w1_profile_runtime(store, catalog)
+	assert_eq(runtime.initialize(999).status, SaveLoadResult.STATUS_LOADED)
+	var wand_before: Dictionary = runtime.snapshot()["item_instances"]["item_2"]
+	assert_true(runtime.menu_loadout(&"deposit", &"item_2", runtime.revision(), true, diag), diag.summary())
+	assert_eq(runtime.stash_ids(), [&"item_2"])
+	assert_true(runtime.select_character(&"char_2", runtime.revision(), true, diag), diag.summary())
+	assert_true(runtime.menu_loadout(&"withdraw", &"item_2", runtime.revision(), true, diag), diag.summary())
+	assert_true(runtime.menu_loadout(&"equip", &"item_2", runtime.revision(), true, diag), diag.summary())
+	for id: StringName in equipment_ids:
+		assert_true(runtime.menu_loadout(&"equip", id, runtime.revision(), true, diag), diag.summary())
+	assert_eq(runtime.equipped_items().size(), 8)
+	assert_eq(runtime.stash_ids(), [])
+	assert_eq(runtime.snapshot()["item_instances"]["item_2"], wand_before)
+	assert_eq(runtime.item(equipment_ids[0]).quality_id(), &"silver")
+	assert_eq(runtime.item(equipment_ids[0]).affixes().size(), 2)
+	assert_eq(runtime.item(equipment_ids[1]).quality_id(), &"bronze")
+	assert_eq(runtime.item(equipment_ids[1]).affixes().size(), 1)
+	var stats := runtime.menu_stats(diag)
+	assert_eq(stats.max_hp, 238)
+	assert_eq(stats.physical_atk, 107)
+	assert_eq(stats.magic_atk, 106)
+
+	var reopened := _w1_profile_runtime(_w1_runtime_store(catalog), catalog)
+	assert_eq(reopened.initialize(999).status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(reopened.selected_id(), &"char_2")
+	assert_eq(reopened.equipped_items(), runtime.equipped_items())
+	assert_eq(reopened.snapshot(), runtime.snapshot())
+
+
+func test_w1_runtime_restores_compatible_backup_after_malformed_primary() -> void:
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := _w1_runtime_store(catalog)
+	var boot := V101ProfileBootstrap.initialize(store, 123, catalog)
+	assert_true(boot.has_profile())
+	var profile := boot.snapshot.duplicate_data()
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var primary := FileAccess.open(DIRECTORY + ProfileSaveStore.FILE_NAME, FileAccess.WRITE)
+	primary.store_string("{broken primary")
+	primary.close()
+	var reopened := _w1_profile_runtime(_w1_runtime_store(catalog), catalog)
+	assert_eq(reopened.initialize(999).status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	assert_true(reopened.is_ready())
+	assert_eq(reopened.snapshot(), profile)
+	assert_eq(reopened.inventory_ids(), [&"item_1", &"item_2"])
+
+
+func test_w1_runtime_full_stash_rejects_transfer_without_a_checkpoint() -> void:
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := _w1_runtime_store(catalog)
+	var boot := V101ProfileBootstrap.initialize(store, 123, catalog)
+	assert_true(boot.has_profile(), boot.diagnostics.summary())
+	var profile := boot.snapshot.duplicate_data()
+	var diag := ValidationResult.new()
+	var owner := V101ItemWireCodec.decode(profile, catalog, diag)
+	assert_not_null(owner, diag.summary())
+	if owner == null:
+		return
+	for index: int in V101ProfileItems.CAPACITY:
+		var id := StringName("item_%d" % owner.next_item_counter())
+		owner = owner.stage_admit(&"char_1", V101W1BattleContent.starter_id(&"sword"), &"bronze",
+			V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
+		if owner != null:
+			owner = owner.stage_transfer(&"char_1", id, true, true, diag)
+		assert_not_null(owner, diag.summary())
+		if owner == null:
+			return
+	profile.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(owner, &"char_1"), true)
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var runtime := _w1_profile_runtime(store, catalog)
+	assert_eq(runtime.initialize(999).status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(runtime.stash_ids().size(), V101ProfileItems.CAPACITY)
+	var revision := runtime.revision()
+	var hashes := _save_file_hashes()
+	assert_false(runtime.menu_loadout(&"deposit", &"item_1", revision, true, diag))
+	assert_true(diag.has_code(V101ProfileItems.CODE_FULL), diag.summary())
+	assert_eq(runtime.revision(), revision)
+	assert_eq(runtime.snapshot(), profile)
+	assert_eq(_save_file_hashes(), hashes)
