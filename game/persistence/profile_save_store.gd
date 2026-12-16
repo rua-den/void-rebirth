@@ -48,8 +48,15 @@ static func create_v101(catalog: Dictionary, diag: ValidationResult,
 	return store
 
 
+## Composition must select its compatible profile contract before any I/O.
+func wire_version() -> int:
+	return _wire_version
+
+
 func _directory_valid() -> bool:
-	return _wire_version == ProfileSaveCodec.SAVE_VERSION or save_directory == _v101_directory
+	if _wire_version == ProfileSaveCodec.SAVE_VERSION:
+		return not (save_directory.trim_suffix("/") + "/").begins_with(V101_DIRECTORY)
+	return _wire_version == V101ProfileSaveCodec.SAVE_VERSION and save_directory == _v101_directory
 
 
 func _decode_wire(json_text: String) -> Dictionary:
@@ -62,11 +69,15 @@ func load_snapshot() -> SaveLoadResult:
 	var result := SaveLoadResult.new()
 	if not _directory_valid():
 		result.status = SaveLoadResult.STATUS_FAILED
-		result.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "storage", save_directory, "v2 namespace changed.")
+		result.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "storage", save_directory, "Incompatible save namespace.")
 		return result
 	var primary := save_directory + FILE_NAME
 	var backup := save_directory + BACKUP_NAME
 	if not FileAccess.file_exists(primary) and not FileAccess.file_exists(backup):
+		# Do not silently create a new v2 profile over a failed recovery.
+		if _wire_version == V101ProfileSaveCodec.SAVE_VERSION and _has_v101_archives():
+			result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", save_directory, "Archived v2 candidates require recovery before initialization.")
+			return result
 		result.status = SaveLoadResult.STATUS_NEW_PROFILE
 		result.snapshot = SaveSnapshot.create(V101ProfileSaveCodec.new_profile() if _wire_version == V101ProfileSaveCodec.SAVE_VERSION else ProfileSaveCodec.new_profile())
 		result.notices.append("No save file found; started a new profile.")
@@ -103,7 +114,7 @@ func load_snapshot() -> SaveLoadResult:
 func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 	var result := SaveResult.new()
 	if not _directory_valid():
-		return _io_failure(result, save_directory, "v2 namespace changed.")
+		return _io_failure(result, save_directory, "Incompatible save namespace.")
 	if snapshot == null:
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "profile", "$", "Snapshot is null.")
 		return result
@@ -209,11 +220,20 @@ func _interrupt(phase: String) -> bool:
 	return fault_hook.is_valid() and bool(fault_hook.call(phase))
 
 
-func _next_unsupported_path() -> String:
-	var base := save_directory + UNSUPPORTED_NAME
+func _has_v101_archives() -> bool:
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(save_directory)):
+		return false
+	for filename: String in DirAccess.get_files_at(save_directory):
+		if filename.begins_with("profile.corrupt.") or filename.begins_with("profile.unsupported."):
+			return true
+	return false
+
+
+func _next_archive_path(filename: String) -> String:
+	var base := save_directory + filename
 	if not FileAccess.file_exists(base):
 		return base
-	var stem := UNSUPPORTED_NAME.trim_suffix(".json")
+	var stem := filename.trim_suffix(".json")
 	var suffix := 1
 	while FileAccess.file_exists(save_directory + "%s.%d.json" % [stem, suffix]):
 		suffix += 1
@@ -221,13 +241,19 @@ func _next_unsupported_path() -> String:
 
 
 func _quarantine_path(classification: StringName) -> String:
-	return _next_unsupported_path() if classification == &"future" else save_directory + CORRUPT_NAME
+	if classification == &"future":
+		return _next_archive_path(UNSUPPORTED_NAME)
+	# V1 deliberately retains one bounded corrupt archive; v2 never replaces
+	# one candidate's evidence with another's.
+	return _next_archive_path(CORRUPT_NAME) if _wire_version == V101ProfileSaveCodec.SAVE_VERSION else save_directory + CORRUPT_NAME
 
 
 func _quarantine_file(source_path: String, destination_path: String, classification: StringName, fault_phase: String) -> int:
 	if _interrupt(fault_phase):
 		return ERR_CANT_CREATE
-	if classification == &"corrupt" and FileAccess.file_exists(destination_path):
+	if FileAccess.file_exists(destination_path):
+		if _wire_version == V101ProfileSaveCodec.SAVE_VERSION or classification != &"corrupt":
+			return ERR_ALREADY_EXISTS
 		var remove_error: int = DirAccess.remove_absolute(ProjectSettings.globalize_path(destination_path))
 		if remove_error != OK:
 			return remove_error
@@ -280,13 +306,16 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 	if not diagnostics.is_valid():
 		return {"classification": &"corrupt", "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	if candidate_validator.is_valid():
-		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"])
+		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"].duplicate(true))
 		if candidate_issues == null or not candidate_issues.is_valid():
 			if candidate_issues != null:
 				diagnostics.merge(candidate_issues)
 			else:
 				diagnostics.add(ValidationResult.CODE_NULL_VALUE, "application", source, "Candidate validator returned no result.")
-			return {"classification": &"corrupt", "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
+			# Wire-valid v2 data rejected by application composition is not corruption.
+			# Existing unclassified handling preserves it on load AND checkpoint.
+			var classification: StringName = &"unclassified" if _wire_version == V101ProfileSaveCodec.SAVE_VERSION else &"corrupt"
+			return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	return {"classification": &"valid", "diagnostics": diagnostics, "data": decoded["data"], "notices": decoded.get("notices", [])}
 
 

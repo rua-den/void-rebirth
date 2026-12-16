@@ -163,3 +163,96 @@ func test_backup_recovery_and_legacy_namespace_unchanged() -> void:
 	store.save_directory = "user://saves/"
 	assert_false(store.save_snapshot(SaveSnapshot.create(p)).succeeded())
 	assert_eq(FileAccess.get_file_as_string(LEGACY_TEST), "legacy-sentinel")
+
+## PR2-F04: the legacy facade must refuse v2 before any disk access or validator binding.
+func test_f04_incompatible_facade_preserves_both_valid_v2_snapshots() -> void:
+	var store := _store()
+	var old := _profile()
+	var next := old.duplicate(true)
+	next["last_character_id"] = "char_2"
+	next["shared_stash"] = []
+	next["characters"]["char_2"]["inventory"] = ["item_1"]
+	assert_true(store.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	assert_true(store.save_snapshot(SaveSnapshot.create(next)).succeeded())
+	var primary := DIRECTORY + ProfileSaveStore.FILE_NAME
+	var backup := DIRECTORY + ProfileSaveStore.BACKUP_NAME
+	var hashes := [FileAccess.get_sha256(primary), FileAccess.get_sha256(backup)]
+	var reads: Array[String] = []
+	store.fault_hook = func(phase: String) -> bool:
+		reads.append(phase)
+		return false
+	var game := MvpGame.new(store)
+	assert_false(store.candidate_validator.is_valid())
+	assert_eq(game.initialize().status, SaveLoadResult.STATUS_FAILED)
+	assert_false(game.start_run().accepted)
+	assert_false(game.request_focus_checkpoint().succeeded())
+	assert_true(reads.is_empty(), "No candidate read, write or rotation.")
+	assert_eq([FileAccess.get_sha256(primary), FileAccess.get_sha256(backup)], hashes)
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), next)
+	game.session.dispose()
+
+
+func test_f04_wire_valid_application_rejection_is_non_destructive() -> void:
+	var store := _store()
+	var old := _profile()
+	var next := old.duplicate(true)
+	next["last_character_id"] = "char_2"
+	assert_true(store.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	assert_true(store.save_snapshot(SaveSnapshot.create(next)).succeeded())
+	var primary := DIRECTORY + ProfileSaveStore.FILE_NAME
+	var backup := DIRECTORY + ProfileSaveStore.BACKUP_NAME
+	var hashes := [FileAccess.get_sha256(primary), FileAccess.get_sha256(backup)]
+	store.candidate_validator = func(_p: Dictionary) -> ValidationResult:
+		var diag := ValidationResult.new()
+		diag.add(ValidationResult.CODE_UNKNOWN_CLASS, "application", "class_id", "Incompatible validator.")
+		return diag
+	assert_eq(store.load_snapshot().status, SaveLoadResult.STATUS_FAILED)
+	assert_false(store.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	assert_eq([FileAccess.get_sha256(primary), FileAccess.get_sha256(backup)], hashes)
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), next)
+
+
+func test_f04_distinct_corrupt_v2_candidates_are_archived_and_not_reset() -> void:
+	for filename: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		var file := FileAccess.open(DIRECTORY + filename, FileAccess.WRITE)
+		file.store_string("{broken-" + filename)
+		file.close()
+	assert_eq(_store().load_snapshot().status, SaveLoadResult.STATUS_FAILED)
+	assert_eq(FileAccess.get_file_as_string(DIRECTORY + "profile.corrupt.json"), "{broken-" + ProfileSaveStore.FILE_NAME)
+	assert_eq(FileAccess.get_file_as_string(DIRECTORY + "profile.corrupt.1.json"), "{broken-" + ProfileSaveStore.BACKUP_NAME)
+	assert_eq(V101ProfileBootstrap.initialize(_store(), 123).status, SaveLoadResult.STATUS_FAILED)
+	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.FILE_NAME))
+
+
+func test_f04_v2_initialization_creates_base_and_restores_saved_selection() -> void:
+	var loaded := V101ProfileBootstrap.initialize(_store(), 456)
+	assert_eq(loaded.status, SaveLoadResult.STATUS_NEW_PROFILE)
+	var fresh := loaded.snapshot.duplicate_data()
+	assert_eq(fresh["last_character_id"], "char_1")
+	assert_eq(fresh["next_character_counter"], 2)
+	assert_eq(fresh["characters"]["char_1"], V101ProfileSaveCodec.new_character("char_1", 456))
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), fresh)
+	var p := _profile()
+	p["last_character_id"] = "char_2"
+	p["shared_stash"] = []
+	p["characters"]["char_2"]["inventory"] = ["item_1"]
+	assert_true(_store().save_snapshot(SaveSnapshot.create(p)).succeeded())
+	var primary := DIRECTORY + ProfileSaveStore.FILE_NAME
+	var backup := DIRECTORY + ProfileSaveStore.BACKUP_NAME
+	var hashes := [FileAccess.get_sha256(primary), FileAccess.get_sha256(backup)]
+	var restored := V101ProfileBootstrap.initialize(_store(), 999)
+	assert_eq(restored.status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(restored.snapshot.duplicate_data(), p)
+	assert_eq([FileAccess.get_sha256(primary), FileAccess.get_sha256(backup)], hashes)
+
+
+func test_f04_initial_checkpoint_failure_and_wrong_store_fail_closed() -> void:
+	var store := _store()
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	var failed := V101ProfileBootstrap.initialize(store, 123)
+	assert_eq(failed.status, SaveLoadResult.STATUS_FAILED)
+	assert_false(failed.has_profile())
+	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.FILE_NAME))
+	assert_eq(V101ProfileBootstrap.initialize(ProfileSaveStore.create(DIRECTORY), 123).status, SaveLoadResult.STATUS_FAILED)
+	assert_eq(ProfileSaveStore.create(DIRECTORY).load_snapshot().status, SaveLoadResult.STATUS_FAILED)
+	assert_eq(V101ProfileBootstrap.initialize(_store(), 123).status, SaveLoadResult.STATUS_NEW_PROFILE)

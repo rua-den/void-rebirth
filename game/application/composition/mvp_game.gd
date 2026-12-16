@@ -73,8 +73,9 @@ func _init(
 	leveling_table = ExpFixtureData.table()
 	session = CombatSession.new(arena_definition)
 	director = ConquestDirector.new(session)
-	profile_store.template_slots = _template_slots()
-	profile_store.candidate_validator = _validate_profile_references
+	if profile_store.wire_version() == ProfileSaveCodec.SAVE_VERSION:
+		profile_store.template_slots = _template_slots()
+		profile_store.candidate_validator = _validate_profile_references
 	session.phase5_pre_spawn.connect(_on_phase5_pre_spawn)
 	session.stepped.connect(_on_stepped)
 	session.host().boundary_action_completed.connect(_on_boundary_action_completed)
@@ -85,6 +86,19 @@ func _init(
 ## Loads the profile once. An empty save is a valid new profile; characters are still created
 ## lazily when selected.
 func initialize() -> SaveLoadResult:
+	# Until W1.06 binds the Base roster and real v2 commands, this facade is V1.
+	# Do not read, rotate, quarantine or attach a V1 validator to a v2 store.
+	if profile_store.wire_version() != ProfileSaveCodec.SAVE_VERSION:
+		var rejected := SaveLoadResult.new()
+		rejected.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "application", "save_version", "V1 facade cannot initialize a v2 profile; use V101ProfileBootstrap.")
+		_initialized = false
+		_profile = ProfileSaveCodec.new_profile()
+		selected_class_id = &"warrior"
+		_select_character_runtime(selected_class_id)
+		save_notice = rejected.diagnostics.summary()
+		last_message = save_notice
+		_publish_state()
+		return rejected
 	var result: SaveLoadResult = profile_store.load_snapshot()
 	if result.status == SaveLoadResult.STATUS_FAILED or result.snapshot == null:
 		_profile = ProfileSaveCodec.new_profile()
