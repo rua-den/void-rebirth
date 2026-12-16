@@ -395,11 +395,16 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	game.clock().set_process(false)
 	assert_eq(game.get_read_model()["run_mode"], "CONQUEST")
 	assert_eq(game.get_read_model()["wave"], 30)
-	var intervening_focuses: Array[Dictionary] = []
+	var before_unlock: Array[Dictionary] = []
+	var facade: WeakRef = weakref(game)
 	game.event_published.connect(func(event: Dictionary) -> void:
 		if event.type == String(ConquestEvent.CONQUEST_COMPLETED):
-			assert_true(game.request_focus_checkpoint().succeeded())
-			intervening_focuses.append(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]))
+			var hashes := _hashes()
+			var focus := (facade.get_ref() as MvpGame).request_focus_checkpoint()
+			assert_false(focus.succeeded())
+			assert_true(focus.diagnostics.has_code(&"checkpoint_busy"))
+			assert_eq(_hashes(), hashes, "The external focus request cannot write an uncommitted boss frontier.")
+			before_unlock.append(runtime.selected_row()))
 	var boss := ActorRef.none()
 	for tick: int in 30:
 		game.step()
@@ -416,10 +421,10 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	assert_eq(rewards.size(), 1)
 	if not rewards.is_empty():
 		assert_eq(rewards[0].loot_template_id, "w1_starter_sword")
-	assert_eq(intervening_focuses.size(), 1)
-	if intervening_focuses.size() == 1:
-		assert_false(intervening_focuses[0]["world_progress"]["conquest_complete"])
-		assert_eq(intervening_focuses[0]["reward_claim_ids"].size(), 1, "No boss trim before committed unlock.")
+	assert_eq(before_unlock.size(), 1)
+	if before_unlock.size() == 1:
+		assert_false(before_unlock[0]["world_progress"]["conquest_complete"])
+		assert_eq(before_unlock[0]["reward_claim_ids"].size(), 1, "No boss trim before committed unlock.")
 	assert_eq(runtime.selected_row()["reward_claim_ids"], [])
 	var expected_world := {"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
 	assert_eq(runtime.selected_row()["world_progress"], expected_world)

@@ -1384,6 +1384,63 @@ func test_return_and_nested_saves_are_busy_during_standalone_checkpoint() -> voi
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 
 
+func test_public_focus_and_quit_wait_until_wave_completion_unwinds() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var facade: WeakRef = weakref(game)
+	var observations: Dictionary = {}
+	var writes: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_verify":
+			writes[0] += 1
+		return false
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if StringName(event.type) != ConquestEvent.WAVE_COMPLETED or not observations.is_empty():
+			return
+		var live: MvpGame = facade.get_ref()
+		var primary := DEFAULT_V2 + ProfileSaveStore.FILE_NAME
+		var backup := DEFAULT_V2 + ProfileSaveStore.BACKUP_NAME
+		observations.frame = Engine.get_process_frames()
+		observations.before = [writes[0], live.get("_quit_checkpoint_frame"), live.get("_quit_checkpoint_result"),
+			FileAccess.get_sha256(primary), FileAccess.get_sha256(backup), live.save_notice]
+		observations.focus = live.request_focus_checkpoint()
+		observations.quit = live.request_quit_checkpoint()
+		live.clock().checkpoint_requested.emit(SimulationClockAdapter.REASON_FOCUS_LOST)
+		live.clock().checkpoint_requested.emit(SimulationClockAdapter.REASON_QUIT_REQUESTED)
+		observations.after = [writes[0], live.get("_quit_checkpoint_frame"), live.get("_quit_checkpoint_result"),
+			FileAccess.get_sha256(primary), FileAccess.get_sha256(backup), live.save_notice])
+	for _tick: int in 3000:
+		if not observations.is_empty() or not game.session.is_running():
+			break
+		game.clock().advance_frame(CombatConstants.DT)
+	assert_false(observations.is_empty())
+	if observations.is_empty():
+		return
+	assert_eq(observations.after, observations.before, "No external midstep write, notice, or quit memo mutation.")
+	for key: String in ["focus", "quit"]:
+		var result: SaveResult = observations[key]
+		assert_false(result.succeeded())
+		assert_true(result.diagnostics.has_code(&"checkpoint_busy"))
+	assert_eq(writes[0], int(observations.before[0]) + 1, "Internal completed-wave save still runs.")
+	var durable := _store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data()
+	assert_eq(int(durable.characters.char_1.world_progress.next_wave), 2)
+	assert_eq(Engine.get_process_frames(), int(observations.frame), "Exercise the potentially poisoned quit cache in the very same frame.")
+	var post_step_writes := writes[0]
+	assert_true(game.request_focus_checkpoint().succeeded())
+	var quit := game.request_quit_checkpoint()
+	assert_true(quit.succeeded())
+	assert_eq(writes[0], post_step_writes + 2, "Both complete-step requests can now save.")
+	assert_true(game.request_quit_checkpoint() == quit)
+	assert_eq(writes[0], post_step_writes + 2, "Only the real same-frame quit is memoized.")
+	await get_tree().process_frame
+	assert_true(game.request_quit_checkpoint().succeeded())
+	assert_eq(writes[0], post_step_writes + 3, "A new frame may checkpoint again.")
+	assert_true(game.session.is_running())
+	game.profile_store.fault_hook = Callable()
+
+
 ## Use normal authored startup/player selection; control only the real scheduled
 ## enemy's position and remove its controller for deterministic reach witnesses.
 func _wand_sight_fixture(game: MvpGame, target_x: float, player_x: float = 0.0) -> Dictionary:

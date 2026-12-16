@@ -877,7 +877,8 @@ func _character_id(class_id: StringName) -> StringName:
 
 
 func _external_checkpoint_busy() -> bool:
-	return _v101 != null and (_v101_run_command_in_progress or _v101_checkpoint_in_progress)
+	return _v101 != null and (_v101_run_command_in_progress or _v101_checkpoint_in_progress
+		or not session.host().is_quiescent())
 
 
 func _busy_checkpoint_result() -> SaveResult:
