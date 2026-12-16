@@ -326,7 +326,8 @@ func start_run(expected_revision: int = -1) -> Dictionary:
 	var run_seed: int = int(row["run_seed"])
 	var next_attempt: int = int(reservation.attempt_id)
 	var selection_result: WorldSelectionService.Result
-	if _v101 == null and bool(row["conquest_complete"]):
+	var world: Dictionary = row.get("world_progress", {}) if _v101 != null else row
+	if bool(world.get("conquest_complete", false)):
 		selection_result = _world_selection.start_farm(next_attempt, true)
 	else:
 		selection_result = _world_selection.start(next_attempt)
@@ -713,7 +714,8 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "session_generation": event.session_generation, "character_id": String(event.character_id), "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
 	if _v101 != null:
 		if _v101.has_reward_pilot() and event.type == ConquestEvent.WAVE_COMPLETED:
-			_v101.note_conquest_completion(event.attempt_id, event.wave)
+			if not director.run.farm:
+				_v101.note_conquest_completion(event.attempt_id, event.wave)
 			_pending_checkpoint = true
 		elif (_v101.has_reward_pilot() and event.type == ConquestEvent.CONQUEST_COMPLETED
 				and director.run.conquered() and director.run.is_boss_wave()

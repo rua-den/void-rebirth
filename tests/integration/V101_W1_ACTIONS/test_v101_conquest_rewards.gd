@@ -24,17 +24,20 @@ func _clear_fixture() -> void:
 		DirAccess.remove_absolute(DIRECTORY + file)
 
 
-func _store() -> ProfileSaveStore:
+func _store(skills: Dictionary = {}) -> ProfileSaveStore:
 	var diag := ValidationResult.new()
-	var store := ProfileSaveStore.create_v101(V101W1BattleContent.item_catalog(), diag, DIRECTORY)
+	var store := ProfileSaveStore.create_v101(V101W1BattleContent.item_catalog(), diag, DIRECTORY, skills)
 	assert_not_null(store, diag.summary())
 	return store
 
 
-func _pilot() -> V101ConquestRewards.Pilot:
+func _pilot(distinct_farm_table: bool = false) -> V101ConquestRewards.Pilot:
 	var content := LootContent.fixture()
 	for table: StringName in content.tables:
 		content.tables[table] = {"ids": [&"w1_starter_wand"], "weights": [1]}
+	if distinct_farm_table:
+		content.tables[LootContent.TABLE_TIER2] = {"ids": [&"w1_starter_sword"], "weights": [1]}
+		content.tables[LootContent.TABLE_BOSS] = {"ids": [&"w1_starter_sword"], "weights": [1]}
 	content.drop_pct_by_enemy = {&"grunt": 100, &"swarmer": 100, &"brute": 100}
 	var diag := ValidationResult.new()
 	var pilot := V101ConquestRewards.create_pilot(content, 10000, V101W1BattleContent.item_catalog(), diag)
@@ -324,3 +327,124 @@ func test_real_delayed_wand_awards_level_on_mutual_death_without_reviving_base()
 		assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
 		return
 	fail_test("No eligible genuine Wand delivery to validate same-tick defeat.")
+
+
+func test_real_base_reward_accepts_other_rank_with_bound_skill_catalog() -> void:
+	var skills := {"fixture_warrior_skill": {"class_id": "warrior", "active": true}}
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := _store(skills)
+	var seed := V101ProfileRuntime.create(store, catalog, ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var before := seed.snapshot()
+	var rank := V101ProfileSaveCodec.new_character("char_2", 915)
+	rank.merge({"class_id": "warrior", "rank_id": "rank_1", "level": 30,
+		"earned_attribute_points": 145, "unspent_attribute_points": 145,
+		"learned_skills": {"fixture_warrior_skill": 1}, "skill_loadout": ["fixture_warrior_skill"]}, true)
+	before["characters"]["char_2"] = rank
+	before["next_character_counter"] = 3
+	assert_true(store.save_snapshot(SaveSnapshot.create(before)).succeeded())
+
+	var main := _open(store, _pilot())
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var earned := false
+	for tick: int in 1400:
+		for event: SimEvent in game.step().events:
+			earned = earned or (event.killed and event.origin_family_id == &"sword")
+		if earned:
+			break
+	assert_true(earned, "Real selected Base has killed the enemy.")
+	assert_eq(runtime.selected_row()["exp"], 6)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 6})
+	assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
+	assert_eq(runtime.snapshot()["characters"]["char_2"], rank)
+	assert_true(game.request_focus_checkpoint().succeeded())
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+	assert_true(game.stop_run().accepted)
+	await get_tree().process_frame
+
+
+func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_loot_table() -> void:
+	var store := _store()
+	var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var profile := seed.snapshot()
+	profile["characters"]["char_1"]["world_progress"]["next_wave"] = 30
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var pilot := _pilot(true)
+	var main := _open(store, pilot)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var rewards: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			rewards.append(event))
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	assert_eq(game.get_read_model()["run_mode"], "CONQUEST")
+	assert_eq(game.get_read_model()["wave"], 30)
+	var boss := ActorRef.none()
+	for tick: int in 30:
+		game.step()
+		for entry: CombatantSnapshot in game.snapshot().actors:
+			if entry.actor.definition_id == WaveFixture.BOSS_PROFILE:
+				boss = entry.actor.actor
+		if not boss.is_none():
+			break
+	assert_false(boss.is_none())
+	if boss.is_none():
+		return
+	assert_true(_fixture_lethal(game, boss), "Controlled boss kill through the existing HP owner.")
+	game.step()
+	assert_eq(rewards.size(), 1)
+	if not rewards.is_empty():
+		assert_eq(rewards[0].loot_template_id, "w1_starter_sword")
+	var expected_world := {"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
+	assert_eq(runtime.selected_row()["world_progress"], expected_world)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], expected_world)
+	assert_eq(game.get_read_model()["area_unlocks"], expected_world.area_unlocks)
+
+	for tick: int in 3300:
+		if game.director.run.farm:
+			for entry: CombatantSnapshot in game.snapshot().actors:
+				if entry.team == Combatant.Team.ENEMY:
+					_fixture_lethal(game, entry.actor.actor)
+		if game.step() == null or (game.director.run.farm and
+				game.director.run.phase == ConquestRun.Phase.INTERMISSION):
+			break
+	assert_eq(game.get_read_model()["run_mode"], "FARM")
+	assert_eq(game.get_read_model()["wave"], WaveFixture.FARM_WAVE)
+	assert_eq(game.director.run.phase, ConquestRun.Phase.INTERMISSION)
+	assert_gt(rewards.size(), 1)
+	if rewards.size() > 1:
+		assert_eq(rewards[1].loot_template_id, "w1_starter_wand", "Farm uses the Tier 3 fixture, not wave-20 Tier 2.")
+	assert_eq(runtime.selected_row()["world_progress"], expected_world)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], expected_world)
+	assert_true(game.stop_run().accepted)
+	main.queue_free()
+	await get_tree().process_frame
+
+	var reopened := _open(_store(), pilot)
+	await get_tree().process_frame
+	var loaded: MvpGame = reopened.get("_game")
+	var loaded_runtime: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_true(loaded.start_run(loaded_runtime.revision()).accepted)
+	loaded.clock().set_process(false)
+	assert_eq(loaded.get_read_model()["run_mode"], "FARM")
+	assert_eq(loaded.get_read_model()["wave"], WaveFixture.FARM_WAVE)
+	assert_eq(loaded.director.run.cycle, 1)
+	assert_eq(loaded_runtime.selected_row()["world_progress"], expected_world)
+	assert_true(loaded.stop_run().accepted)
+	await get_tree().process_frame
+
+
+func _fixture_lethal(game: MvpGame, target: ActorRef) -> bool:
+	var request := DamageRequest.create_v101(_hero(game), target, StatBlock.create(1, 10000, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	return game.session.host().actor_state(target).apply_damage(request).killed

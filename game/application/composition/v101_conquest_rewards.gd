@@ -56,7 +56,8 @@ static func collect(step: StepResult, director: ConquestDirector,
 		if not metadata.is_empty() and metadata.get("attempt_id") == step.attempt_id:
 			claims.append({"actor_id": event.actor.actor_id, "character_id": step.character_id,
 				"attempt_id": step.attempt_id, "spawn_id": metadata.spawn_id, "profile_id": metadata.profile_id,
-				"scale_wave": metadata.scale_wave, "origin_family": origins.get(event.actor.actor_id, &"")})
+				"scale_wave": metadata.scale_wave, "farm": director.run.farm,
+				"origin_family": origins.get(event.actor.actor_id, &"")})
 	claims.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.actor_id < b.actor_id)
 	return claims
 
@@ -117,7 +118,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 				var family := String(origin)
 				row["mastery_by_family"][family] = int(row["mastery_by_family"].get(family, 0)) + credit
 		var rolled := pilot.roller.roll_boss(staged_rng) if table.is_boss(enemy) else (
-			pilot.roller.roll_normal(enemy, wave, false, false, staged_rng))
+			pilot.roller.roll_normal(enemy, wave, bool(claim.get("farm", false)), false, staged_rng))
 		if not rolled.is_ok():
 			_problem(diag, "batch.loot", "Pilot loot roll failed.")
 			return {}

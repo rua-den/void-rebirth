@@ -222,7 +222,7 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 	if staged.is_empty():
 		return none
 	var candidate: Dictionary = staged.profile
-	diag.merge(V101ProfileSaveCodec.validate(candidate, _catalog))
+	diag.merge(_store.validate_v101_candidate(candidate))
 	if not diag.is_valid():
 		return none
 	var context := _context(diag, candidate)

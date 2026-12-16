@@ -115,6 +115,23 @@ func load_snapshot() -> SaveLoadResult:
 	result.status = SaveLoadResult.STATUS_FAILED
 	return result
 
+## No disk I/O: in-memory reward commits and durable writes use the same
+## V2 catalog binding and application-specific checks. Supply normalized wire values.
+func validate_v101_candidate(data: Dictionary) -> ValidationResult:
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
+		var wrong_binding := ValidationResult.new()
+		wrong_binding.add(ValidationResult.CODE_UNKNOWN_KIND, "storage", "checkpoint", "Expected a bound V2 store.")
+		return wrong_binding
+	var diagnostics := V101ProfileSaveCodec.validate(data, _v101_catalog, _v101_skill_catalog)
+	if diagnostics.is_valid() and candidate_validator.is_valid():
+		var issues: ValidationResult = candidate_validator.call(data.duplicate(true))
+		if issues == null:
+			diagnostics.add(ValidationResult.CODE_NULL_VALUE, "application", "checkpoint", "Candidate validator returned no result.")
+		else:
+			diagnostics.merge(issues)
+	return diagnostics
+
+
 func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 	var result := SaveResult.new()
 	if not _directory_valid():
@@ -125,13 +142,7 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 	var data := snapshot.duplicate_data()
 	if _wire_version == V101ProfileSaveCodec.SAVE_VERSION:
 		data = SaveWireNumbers.normalize(data)
-		result.diagnostics = V101ProfileSaveCodec.validate(data, _v101_catalog, _v101_skill_catalog)
-		if result.diagnostics.is_valid() and candidate_validator.is_valid():
-			var issues: ValidationResult = candidate_validator.call(data.duplicate(true))
-			if issues == null:
-				result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "application", "checkpoint", "Candidate validator returned no result.")
-			else:
-				result.diagnostics.merge(issues)
+		result.diagnostics = validate_v101_candidate(data)
 	else:
 		result.diagnostics = ProfileSaveCodec.validate(data, template_slots)
 	if not result.diagnostics.is_valid():
