@@ -5,6 +5,7 @@ const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 ## Real pack capacity (same figure the HUD and menu captions show); the screen never enforces it.
 const PACK_CAPACITY: int = 24
 const SLOT_TITLES: Dictionary = {"weapon": "WEAPON", "armor": "ARMOR", "trinket": "TRINKET"}
+const LOADOUT_LOCK_MESSAGE := "Gear is locked during a run. Use Stop · Save & Menu, or Leave Run after defeat, then open Pack."
 
 ## Inventory controls consume committed data. All commands and confirmation ownership stay outside.
 static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets, actions: Dictionary) -> Dictionary:
@@ -48,10 +49,26 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	panel.add_child(stat_row)
 
 	var notice: String = String(model.get("last_message", ""))
-	if notice.to_lower().contains("inventory full"):
+	var lost_drop: bool = notice.to_lower().contains("inventory full")
+	if typed and (lost_drop or full):
+		var intro: String = "Pack full. The last drop was lost." if lost_drop else "Pack full. New drops can be lost."
+		panel.add_child(_notice(widgets, intro + " Use EQUIP to fill an empty slot or SWAP in place; UNEQUIP needs space.", true))
+	elif lost_drop:
 		panel.add_child(_notice(widgets, "Pack full. The last drop was lost; discard something to make room.", true))
 	elif full:
 		panel.add_child(_notice(widgets, "Pack full. New drops will be lost until you discard or equip something.", true))
+	var loadout_feedback: Label
+	var lock_hint: String = LOADOUT_LOCK_MESSAGE if String(model.get("app_state", "")) != "MENU" else "Select an available Base character to change gear."
+	if typed:
+		var guide_text := "Use SWAP to replace equipped gear. The old item goes back to Pack." if can_act else lock_hint
+		var guide := _notice(widgets, guide_text, not can_act)
+		guide.get_child(0).name = "PackLoadoutGuide"
+		panel.add_child(guide)
+		loadout_feedback = widgets.styled_label("", &"BodyLabel")
+		loadout_feedback.name = "PackLoadoutFeedback"
+		loadout_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		loadout_feedback.hide()
+		panel.add_child(loadout_feedback)
 
 	if confirm_action >= 0:
 		var confirm_box := PanelContainer.new()
@@ -106,6 +123,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 			unequip.name = "Unequip_%s" % slot
 			_compact(unequip)
 			Widgets.set_disabled(unequip, not can_act)
+			if typed and not can_act:
+				unequip.tooltip_text = lock_hint
 			_bind_detail(unequip, show_detail, look)
 			side.add_child(unequip)
 		slot_container.add_child(card)
@@ -140,8 +159,11 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		var item_id: String = String(entry.get("item_instance_id", ""))
 		row.name = "Item_%s" % item_id
 		var side: HBoxContainer = row.get_meta("side")
-		var equip_button := widgets._button("EQUIP", func(): equip.call(item_id), true)
+		var replaces := typed and equipment.has(String(look.slot))
+		var equip_button := widgets._button("SWAP" if replaces else "EQUIP", func(): equip.call(item_id), true)
 		equip_button.name = "Equip_%s" % item_id
+		if typed:
+			equip_button.tooltip_text = lock_hint if not can_act else ("Replace equipped gear and return it to Pack." if replaces else "Equip in the empty slot.")
 		_compact(equip_button)
 		_bind_detail(equip_button, show_detail, look)
 		Widgets.set_disabled(equip_button, not can_act)
@@ -157,7 +179,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		if inventory.find(entry) == 0:
 			first_detail = look
 	show_detail.call(first_detail)
-	return {"panel": panel, "scroll": inventory_scroll}
+	return {"panel": panel, "scroll": inventory_scroll, "loadout_feedback": loadout_feedback}
 
 
 ## Stock icons only; V2 slot, name and tier come from the committed projection.

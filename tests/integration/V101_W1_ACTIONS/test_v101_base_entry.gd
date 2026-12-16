@@ -672,10 +672,10 @@ func _write_default_fixture(path: String, wire: String) -> bool:
 	return true
 
 
-func _open_default() -> Control:
+func _open_default(parent: Node = null) -> Control:
 	var main := MAIN.instantiate() as Control
 	_default_mains.append(main)
-	add_child(main)
+	(self if parent == null else parent).add_child(main)
 	return main
 
 
@@ -865,3 +865,96 @@ func test_normal_entry_refuses_invalid_dependencies_and_allows_no_save_close() -
 	await get_tree().process_frame
 	assert_eq(_hashes(DEFAULT_V1), stock_hashes)
 	assert_eq(_hashes(DEFAULT_V2), typed_hashes)
+
+
+## Drive the viewport input path instead of calling Button.pressed directly.
+func _mouse_click(main: Control, name: String) -> void:
+	var button := _button(main, name)
+	if button == null:
+		return
+	var point := button.get_global_rect().get_center()
+	assert_true(main.get_viewport_rect().has_point(point), name + " center is inside the viewport.")
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	main.get_viewport().push_input(motion, true)
+	await get_tree().process_frame
+	for pressed: bool in [true, false]:
+		var mouse := InputEventMouseButton.new()
+		mouse.position = point
+		mouse.global_position = point
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.pressed = pressed
+		mouse.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		main.get_viewport().push_input(mouse, true)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func test_normal_entry_pack_explains_lock_and_pointer_swaps_after_stop() -> void:
+	if not _prepare_default_test():
+		return
+	# The GUT overlay lives on the root viewport and can consume pointer input.
+	# Use the real main scene at gameplay layout in its own input viewport.
+	var input_view := SubViewport.new()
+	input_view.size = Vector2i(1920, 1080)
+	add_child_autofree(input_view)
+	var main := _open_default(input_view)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	await _mouse_click(main, "MenuInventory")
+	await _mouse_click(main, "Equip_item_1")
+	assert_eq(runtime.weapon_family(), &"sword", "Initial Sword button receives the actual click.")
+	var menu_swap := _button(main, "Equip_item_2")
+	if menu_swap == null:
+		return
+	assert_eq(menu_swap.text, "SWAP")
+	var stale: Callable = main.call("_screen_actions")["equip"]
+	await _mouse_click(main, "StartRun")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	await _mouse_click(main, "CombatInventory")
+	var after_start := _hashes(DEFAULT_V2)
+	var locked := _button(main, "Equip_item_2")
+	if locked == null:
+		return
+	assert_true(locked.disabled)
+	assert_true(locked.tooltip_text.contains("Save & Menu"))
+	var guide := main.find_child("PackLoadoutGuide", true, false) as Label
+	assert_not_null(guide)
+	if guide != null:
+		assert_true(guide.is_visible_in_tree() and guide.text.contains("Leave Run"))
+	await _mouse_click(main, "Equip_item_2")
+	assert_eq(runtime.weapon_family(), &"sword")
+	assert_eq(_hashes(DEFAULT_V2), after_start)
+	await _mouse_click(main, "PauseResume")
+	assert_eq(game.app_state, MvpGame.AppState.PAUSED)
+	assert_true(_button(main, "Equip_item_2").disabled)
+	await _mouse_click(main, "Equip_item_2")
+	assert_eq(runtime.weapon_family(), &"sword")
+	assert_eq(_hashes(DEFAULT_V2), after_start)
+	await _mouse_click(main, "StopRun")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	await _mouse_click(main, "MenuInventory")
+	await _mouse_click(main, "Equip_item_2")
+	assert_eq(runtime.weapon_family(), &"wand", "A legal pointer swap needs no separate unequip.")
+	assert_eq(runtime.selected_row()["equipment"], {"weapon": "item_2"})
+	assert_eq(runtime.selected_row()["inventory"], ["item_1"])
+	var swapped := runtime.snapshot()
+	var committed := _hashes(DEFAULT_V2)
+	stale.call("item_1")
+	assert_eq(runtime.snapshot(), swapped)
+	assert_eq(_hashes(DEFAULT_V2), committed)
+	var feedback := main.find_child("PackLoadoutFeedback", true, false) as Label
+	assert_not_null(feedback)
+	if feedback != null:
+		assert_true(feedback.is_visible_in_tree() and feedback.text.contains("Pack changed"))
+	main.queue_free()
+	await get_tree().process_frame
+	var reopened := _open_default()
+	await get_tree().process_frame
+	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_eq(loaded.snapshot(), swapped, "Exact instance IDs, rolls and weapon selection survive reopen.")

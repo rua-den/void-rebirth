@@ -29,6 +29,7 @@ var _status_toast: PanelContainer
 var _backdrop: Control
 var _inventory_panel: VBoxContainer
 var _inventory_scroll: ScrollContainer
+var _inventory_feedback: Label
 var _inventory_toggle_button: Button
 var _menu_inventory_button: Button
 var _last_model: Dictionary = {}
@@ -317,6 +318,7 @@ func _build_presentation(model: Dictionary) -> void:
 		if child != _status_toast: child.queue_free()
 	_inventory_scroll = null
 	_inventory_panel = null
+	_inventory_feedback = null
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
 	var mode := String(model.get("app_state", "MENU"))
@@ -484,6 +486,13 @@ func _scoped_presentation_event(event: Dictionary) -> bool:
 	return CombatPresentationBridge.matches_published(event, _last_model)
 
 func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
+	if bool(_last_model.get("v101", false)) and command in [&"equip", &"unequip"]:
+		if reason == V101ProfileItems.CODE_BOUNDARY:
+			_set_feedback(InventoryScreen.LOADOUT_LOCK_MESSAGE)
+			return
+		if reason == V101LoadoutTransaction.CODE_SCOPE:
+			_set_feedback("Pack changed. Pick the item again to change gear.")
+			return
 	_set_feedback("%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()])
 
 
@@ -502,7 +511,7 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	_set_feedback(completion)
 
 
-func _dispatch(action: Callable, success_message: String) -> void:
+func _dispatch(action: Callable, success_message: String, show_in_pack: bool = false) -> void:
 	if not _profile_ready:
 		_set_feedback("PROFILE UNAVAILABLE  ·  ACTION NOT SENT")
 		return
@@ -515,6 +524,11 @@ func _dispatch(action: Callable, success_message: String) -> void:
 		else:
 			var save_notice: String = String(_last_model.get("save_notice", ""))
 			_set_feedback(save_notice if not save_notice.is_empty() else success_message)
+	if show_in_pack and is_instance_valid(_inventory_feedback):
+		_inventory_feedback.text = _feedback
+		_inventory_feedback.add_theme_color_override("font_color",
+			VoidTokens.INK if bool(result.get("accepted", false)) else VoidTokens.DANGER)
+		_inventory_feedback.show()
 
 
 func _set_feedback(message: String) -> void:
@@ -658,8 +672,8 @@ func _screen_actions() -> Dictionary:
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
 		"stop": func(): _dispatch(_game.stop_run, "Returned to menu · progress saved"),
-		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated"),
-		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated"),
+		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),
+		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated", true),
 		"discard": _begin_discard,
 		"confirm_discard": _confirm_discard_command,
 		"cancel_discard": _cancel_discard_command,
@@ -714,6 +728,7 @@ func _show_combat(model: Dictionary) -> void:
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	var result: Dictionary = InventoryScreen.build(model, _profile_ready, _confirm_action, _widgets, _screen_actions())
 	_inventory_scroll = result["scroll"]
+	_inventory_feedback = result["loadout_feedback"]
 	return result["panel"]
 
 
