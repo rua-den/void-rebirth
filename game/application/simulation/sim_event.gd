@@ -21,6 +21,8 @@ var actor: ActorRef = ActorRef.none()
 var other_actor: ActorRef = ActorRef.none()
 var amount: int = 0
 var applied_damage: int = 0
+## Authoritative HP crossed to zero on this typed impact; not a visual cue.
+var killed: bool = false
 var action_sequence: int = 0
 var action_def_id: StringName = &""
 var origin_family_id: StringName = &""

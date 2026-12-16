@@ -579,12 +579,21 @@ func _abort_attempt_start() -> bool:
 	return false
 
 func _on_phase5_pre_spawn(result: StepResult) -> void:
-	if _v101 != null:
-		# M4 binds V2 rewards/progression. A typed attempt must never award via V1.
-		return
 	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
 		return
 	if director.run.phase != ConquestRun.Phase.WAVE:
+		return
+	if _v101 != null:
+		if not _v101.has_reward_pilot() or not result.events.any(func(event: SimEvent) -> bool:
+			return event.type == SimEvent.ACTOR_DIED and not event.actor.equals(_player)):
+			return
+		var diag := ValidationResult.new()
+		for reward: Dictionary in _v101.apply_conquest_rewards(result, director, _player, leveling_table, _loot_rng, diag):
+			reward.merge({"type": "enemy_reward", "attempt_id": result.attempt_id,
+				"session_generation": result.generation, "character_id": String(result.character_id)}, true)
+			_publish_event(reward)
+		if not diag.is_valid():
+			last_message = "Reward rejected: %s" % diag.summary()
 		return
 	director.regenerate_player_if_due(FixtureCombatTables.player_regen_per_60_ticks(selected_class_id))
 	var level_changed: bool = false
@@ -703,7 +712,16 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 	_last_conquest_event_id = event.event_id
 	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "session_generation": event.session_generation, "character_id": String(event.character_id), "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
 	if _v101 != null:
-		# Do not mutate the legacy profile/reward ledgers on a typed attempt.
+		if _v101.has_reward_pilot() and event.type == ConquestEvent.WAVE_COMPLETED:
+			_v101.note_conquest_completion(event.attempt_id, event.wave)
+			_pending_checkpoint = true
+		elif (_v101.has_reward_pilot() and event.type == ConquestEvent.CONQUEST_COMPLETED
+				and director.run.conquered() and director.run.is_boss_wave()
+				and _world_selection.consume_conquest_completed(event) == WorldSelectionService.Result.OK):
+			_v101.note_conquest_completion(event.attempt_id, event.wave, _world_state.snapshot())
+			_pending_checkpoint = true
+		elif event.type == ConquestEvent.RUN_FAILED:
+			_pending_checkpoint = true
 		return
 	if event.type == ConquestEvent.WAVE_COMPLETED:
 		var row: Dictionary = _character_record(selected_class_id)

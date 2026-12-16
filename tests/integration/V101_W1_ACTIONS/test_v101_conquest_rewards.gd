@@ -1,0 +1,326 @@
+extends GutTest
+## Explicit W1 fixture balance on the actual MvpMain / Director / shared host.
+## No project launch policy, external save, or production balance is changed.
+
+const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const DIRECTORY := "user://saves_v101/w1_conquest_reward_test/"
+var _quit_policy: bool
+
+
+func before_each() -> void:
+	_quit_policy = get_tree().auto_accept_quit
+	DirAccess.make_dir_recursive_absolute(DIRECTORY)
+	_clear_fixture()
+
+
+func after_each() -> void:
+	get_tree().auto_accept_quit = _quit_policy
+	_clear_fixture()
+	DirAccess.remove_absolute(DIRECTORY)
+
+
+func _clear_fixture() -> void:
+	for file: String in DirAccess.get_files_at(DIRECTORY):
+		DirAccess.remove_absolute(DIRECTORY + file)
+
+
+func _store() -> ProfileSaveStore:
+	var diag := ValidationResult.new()
+	var store := ProfileSaveStore.create_v101(V101W1BattleContent.item_catalog(), diag, DIRECTORY)
+	assert_not_null(store, diag.summary())
+	return store
+
+
+func _pilot() -> V101ConquestRewards.Pilot:
+	var content := LootContent.fixture()
+	for table: StringName in content.tables:
+		content.tables[table] = {"ids": [&"w1_starter_wand"], "weights": [1]}
+	content.drop_pct_by_enemy = {&"grunt": 100, &"swarmer": 100, &"brute": 100}
+	var diag := ValidationResult.new()
+	var pilot := V101ConquestRewards.create_pilot(content, 10000, V101W1BattleContent.item_catalog(), diag)
+	assert_not_null(pilot, diag.summary())
+	return pilot
+
+
+func _open(store: ProfileSaveStore, pilot: V101ConquestRewards.Pilot) -> Control:
+	var main := MAIN.instantiate() as Control
+	var diag := ValidationResult.new()
+	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag, pilot)
+	assert_not_null(runtime, diag.summary())
+	assert_true(runtime.initialize(123).has_profile())
+	main.set("profile_store", store)
+	main.set("v101_profile_runtime", runtime)
+	add_child_autofree(main)
+	return main
+
+
+func _hero(game: MvpGame) -> ActorRef:
+	for snapshot: CombatantSnapshot in game.snapshot().actors:
+		if snapshot.team == Combatant.Team.PLAYER:
+			return snapshot.actor.actor
+	return ActorRef.none()
+
+
+func _enemy(game: MvpGame) -> ActorRef:
+	for snapshot: CombatantSnapshot in game.snapshot().actors:
+		if snapshot.team == Combatant.Team.ENEMY:
+			return snapshot.actor.actor
+	return ActorRef.none()
+
+
+func _hashes() -> Dictionary:
+	var result: Dictionary = {}
+	for file: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		result[file] = FileAccess.get_sha256(DIRECTORY + file)
+	return result
+
+
+func test_typed_immediate_and_delayed_hits_preserve_one_actual_lethal_origin_in_either_order() -> void:
+	for first: StringName in [&"wand", &"sword"]:
+		var host := SimulationHost.new()
+		var diag := ValidationResult.new()
+		assert_true(host.start(1, diag, 7, &"char_1", true), diag.summary())
+		var heroes: Dictionary = {}
+		var second := &"sword" if first == &"wand" else &"wand"
+		for family: StringName in [first, second]:
+			var spawn := V101W1BattleContent.player_spawn(&"char_1", family, 1, Vector2.ZERO, [])
+			if family == &"wand":
+				spawn.action_definitions[0].windup_ticks = 6
+			heroes[family] = host.register_actor(spawn, diag)
+		var grunt := V101W1BattleContent.enemy_spawn(&"grunt", Vector2(30, 0), 1)
+		grunt.profile.base.max_hp = 10
+		var target := host.register_actor(grunt, diag)
+		assert_true(diag.is_valid(), diag.summary())
+		assert_eq(host.submit_attack(AttackIntent.create(1, heroes[second], target)), &"")
+		assert_eq(host.submit_attack(AttackIntent.create(1, heroes[first], target)), &"")
+		var hits: Array[SimEvent] = []
+		var deaths: Array[SimEvent] = []
+		for tick: int in 14:
+			for event: SimEvent in host.step().events:
+				if event.type == SimEvent.ATTACK_HIT:
+					hits.append(event)
+				elif event.type == SimEvent.ACTOR_DIED:
+					deaths.append(event)
+		assert_eq(hits.size(), 2)
+		assert_eq(deaths.size(), 1)
+		if hits.size() == 2 and deaths.size() == 1:
+			assert_eq(hits[0].tick, 12)
+			assert_eq(hits[1].tick, 12)
+			assert_eq(hits[0].origin_family_id, first)
+			assert_eq(hits[1].origin_family_id, second)
+			assert_eq(hits[0].applied_damage, 10)
+			assert_eq(hits[1].applied_damage, 0)
+			assert_true(hits[0].killed)
+			assert_false(hits[1].killed)
+			assert_true(deaths[0].actor.equals(target))
+		host.stop()
+
+
+func test_real_conquest_awards_before_checkpoint_then_retries_without_reroll_and_reopens() -> void:
+	var pilot := _pilot()
+	var store := _store()
+	var main := _open(store, pilot)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	var rewards: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			rewards.append(event))
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var hashes_before := _hashes()
+	var hero := _hero(game)
+	assert_false(hero.is_none())
+	for tick: int in 1400:
+		game.step()
+		if not rewards.is_empty():
+			break
+	assert_eq(rewards.size(), 1)
+	if rewards.is_empty():
+		fail_test("No authoritative kill in the real Wave 1.")
+		return
+	assert_eq(rewards[0].exp, 6)
+	assert_eq(rewards[0].origin_family, "sword")
+	assert_eq(rewards[0].loot_status, LootDelivery.STATUS_ADMITTED)
+	assert_eq(runtime.selected_row()["exp"], 6)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 6})
+	assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
+	assert_eq(runtime.item(&"item_3").template_id(), &"w1_starter_wand")
+	assert_eq(_hashes(), hashes_before, "No disk writes on the kill tick.")
+	var credited := runtime.snapshot()
+	var live_rng: RandomNumberGenerator = game.get("_loot_rng")
+	var after_roll := live_rng.state
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(game.request_focus_checkpoint().succeeded())
+	assert_true(game.save_notice.begins_with("Save failed"))
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_true(game.step() != null, "Save failure cannot pause the shared simulation.")
+	assert_eq(runtime.snapshot(), credited)
+	assert_eq(live_rng.state, after_roll)
+	assert_eq(_hashes(), hashes_before, "Neither recoverable copy is replaced by an interrupted temp write.")
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["exp"], 0)
+	store.fault_hook = Callable()
+	assert_true(game.request_focus_checkpoint().succeeded())
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), credited)
+	assert_eq(rewards.size(), 1)
+	assert_eq(live_rng.state, after_roll)
+	assert_eq(game.save_notice, "")
+
+	for tick: int in 4000:
+		game.step()
+		if runtime.selected_row()["level"] == 2 and not _enemy(game).is_none():
+			break
+	assert_eq(runtime.selected_row()["level"], 2)
+	assert_eq(runtime.selected_row()["earned_attribute_points"], 5)
+	assert_eq(runtime.selected_row()["unspent_attribute_points"], 5)
+	assert_eq(game.session.host().actor_state(hero).level(), 2)
+	assert_gt(int(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"]["next_wave"]), 1)
+	var enemy := _enemy(game)
+	assert_false(enemy.is_none())
+	if enemy.is_none():
+		return
+	# Controlled lethal setup on the same live HP owner; Director processes the actual death.
+	var lethal := DamageRequest.create_v101(enemy, hero, StatBlock.create(1, 10000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(game.session.host().actor_state(hero).apply_damage(lethal).killed)
+	game.step()
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_true(game.director.is_failed())
+	assert_false(game.session.is_running())
+	var after_death := runtime.snapshot()
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), after_death)
+	assert_true(game.retry().accepted)
+	game.clock().set_process(false)
+	assert_eq(game.session.attempt_id(), 2)
+	assert_eq(game.session.host().actor_state(_hero(game)).level(), 2)
+	assert_eq(runtime.snapshot()["item_instances"], after_death["item_instances"])
+	assert_eq(runtime.selected_row()["reward_claim_ids"], after_death["characters"]["char_1"]["reward_claim_ids"])
+	var previous_count := rewards.size()
+	for tick: int in 1600:
+		game.step()
+		if rewards.size() > previous_count:
+			break
+	assert_eq(rewards.size(), previous_count + 1)
+	if rewards.size() > previous_count:
+		assert_eq(rewards[-1].attempt_id, 2)
+		assert_eq(runtime.selected_row()["reward_claim_ids"].size(), previous_count + 1)
+	assert_true(game.stop_run().accepted)
+	assert_true(game.request_quit_checkpoint().succeeded())
+	var persisted := runtime.snapshot()
+	main.queue_free()
+	await get_tree().process_frame
+	var reopened := _open(_store(), pilot)
+	await get_tree().process_frame
+	var restored: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_eq(restored.snapshot(), persisted)
+	assert_eq(restored.selected_row()["mastery_by_family"], runtime.selected_row()["mastery_by_family"])
+
+
+func test_replayed_entitlement_and_rejected_batch_preserve_rerolled_items_and_rng() -> void:
+	var catalog := V101W1BattleContent.item_catalog()
+	var diag := ValidationResult.new()
+	var runtime := V101ProfileRuntime.create(_store(), catalog, diag, _pilot())
+	assert_not_null(runtime, diag.summary())
+	assert_true(runtime.initialize(123).has_profile())
+	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, diag), diag.summary())
+	assert_eq(runtime.reserve_attempt(runtime.revision(), true, diag), 1)
+	var original := runtime.snapshot()
+	var items := V101ItemWireCodec.decode(original, catalog, diag)
+	assert_not_null(items, diag.summary())
+	var table := ExpFixtureData.table()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var seed_state := rng.state
+	var pilot := _pilot()
+	var first := {"actor_id": 2, "character_id": "char_1", "attempt_id": 1,
+		"spawn_id": "w1c0g1", "profile_id": "grunt", "scale_wave": 1, "origin_family": "wand"}
+	var late := {"actor_id": 3, "character_id": "char_1", "attempt_id": 2,
+		"spawn_id": "w1c0g2", "profile_id": "grunt", "scale_wave": 1, "origin_family": "sword"}
+	assert_true(V101ConquestRewards.stage(original, items, [first, late], table, pilot, rng, diag).is_empty())
+	assert_false(diag.is_valid())
+	assert_eq(rng.state, seed_state)
+	assert_eq(runtime.snapshot(), original)
+	diag = ValidationResult.new()
+	var initial := V101ConquestRewards.stage(original, items, [first], table, pilot, rng, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_false(initial.is_empty())
+	if initial.is_empty():
+		return
+	assert_eq(initial.profile["characters"]["char_1"]["mastery_by_family"], {"wand": 6})
+	assert_ne(initial.rng_state, seed_state)
+	rng.state = initial.rng_state
+	assert_true(V101ConquestRewards.stage(initial.profile, initial.items, [first], table, pilot, rng, diag).is_empty())
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(rng.state, initial.rng_state)
+	assert_eq(initial.items.inventory(&"char_1"), [&"item_2", &"item_3"])
+	var capped := original.duplicate(true)
+	capped["characters"]["char_1"].merge({"level": 30, "earned_attribute_points": 145,
+		"unspent_attribute_points": 145}, true)
+	var reserve := V101ConquestRewards.stage(capped, items, [first], table, pilot, rng, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_false(reserve.is_empty())
+	if not reserve.is_empty():
+		var row: Dictionary = reserve.profile["characters"]["char_1"]
+		assert_eq(row.level, 30)
+		assert_eq(row.exp, 0)
+		assert_eq(row.exp_reserve, 6)
+		assert_eq(row.mastery_by_family, {"wand": 6})
+		assert_eq(row.earned_attribute_points, 145)
+
+
+func test_real_delayed_wand_awards_level_on_mutual_death_without_reviving_base() -> void:
+	var store := _store()
+	var catalog := V101W1BattleContent.item_catalog()
+	var seed := V101ProfileRuntime.create(store, catalog, ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var before := seed.snapshot()
+	before["characters"]["char_1"]["exp"] = 18
+	assert_true(store.save_snapshot(SaveSnapshot.create(before)).succeeded())
+	var main := _open(store, _pilot())
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_2", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var hero := _hero(game)
+	var host := game.session.host()
+	var hp_owner := host.actor_state(hero)
+	var delivery: ActionDelivery = host.get("_delivery")
+	for tick: int in 1600:
+		var due: ActionFlight
+		var pending: Dictionary = delivery.get("_flights")
+		for flight: ActionFlight in pending.values():
+			if flight.due_tick() != host.tick() or not flight.action.source.equals(hero):
+				continue
+			for target: CombatantSnapshot in game.snapshot().actors:
+				if (target.actor.actor.equals(flight.action.target)
+						and target.actor.position.distance_to(flight.action.release_target) <= 6.0):
+					due = flight
+					break
+		if due == null:
+			var step := game.step()
+			if step == null:
+				break
+			continue
+		# The already launched real projectile has reached its scheduled arrival.
+		# Set the same authoritative player HP to zero before that exact tick.
+		var hostile := due.action.target
+		var lethal := DamageRequest.create_v101(hostile, hero, StatBlock.create(1, 10000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
+		assert_true(hp_owner.apply_damage(lethal).killed)
+		var resolved := game.step()
+		var deaths: Array[int] = []
+		for event: SimEvent in resolved.events:
+			if event.type == SimEvent.ACTOR_DIED:
+				deaths.append(event.actor.actor_id)
+		assert_eq(deaths, [hero.actor_id, hostile.actor_id])
+		assert_eq(game.app_state, MvpGame.AppState.FAILED)
+		assert_false(hp_owner.is_alive())
+		assert_eq(hp_owner.level(), 1, "Do not reconcile stats onto a corpse.")
+		assert_eq(runtime.selected_row()["level"], 2)
+		assert_eq(runtime.selected_row()["mastery_by_family"], {"wand": 6})
+		assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
+		assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+		return
+	fail_test("No eligible genuine Wand delivery to validate same-tick defeat.")

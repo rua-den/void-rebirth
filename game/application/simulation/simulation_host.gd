@@ -466,6 +466,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
 		if outcome.damage != null and outcome.damage.accepted:
 			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
 			event.applied_damage = outcome.damage.applied
+			event.killed = outcome.damage.killed
 		else:
 			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
 			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD

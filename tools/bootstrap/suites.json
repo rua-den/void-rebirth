@@ -250,7 +250,8 @@
         "tests/unit/V101_W1_ACTIONS/test_class_action_resource.gd",
         "tests/integration/V101_W1_ACTIONS/test_typed_simulation_host.gd",
         "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd",
-        "tests/integration/V101_W1_ACTIONS/test_v101_conquest_scaling.gd"
+        "tests/integration/V101_W1_ACTIONS/test_v101_conquest_scaling.gd",
+        "tests/integration/V101_W1_ACTIONS/test_v101_conquest_rewards.gd"
       ]
     },
     {
