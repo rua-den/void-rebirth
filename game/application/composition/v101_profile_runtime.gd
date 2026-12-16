@@ -53,6 +53,10 @@ func revision() -> int:
 	return _revision
 
 
+func bound_store() -> ProfileSaveStore:
+	return _store
+
+
 func selected_id() -> StringName:
 	return StringName(_profile.get("last_character_id", ""))
 
@@ -92,9 +96,9 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 		diag: ValidationResult) -> bool:
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
-	if not _items.character_ids().has(id):
+	if not _items.character_ids().has(id) or not _is_base(_profile["characters"].get(String(id), {})):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "selected_character_id",
-			"Character is not in the current profile.")
+			"An existing Base character is required for W1 selection.")
 		return false
 	if id == selected_id():
 		return true
@@ -136,6 +140,85 @@ func menu_stats(diag: ValidationResult) -> StatBlock:
 	if not diag.is_valid():
 		return null
 	return StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), int(selected_row()["level"]), rows, diag)
+
+
+func has_selected_base() -> bool:
+	return is_ready() and _is_base(selected_row())
+
+
+func can_start_conquest() -> bool:
+	return has_selected_base() and V101W1BattleContent.FAMILIES.has(weapon_family())
+
+
+## Presentation consumes detached values. No runtime actor or item owner escapes.
+func menu_projection() -> Dictionary:
+	var roster: Array[Dictionary] = []
+	var characters: Dictionary = _profile.get("characters", {})
+	var ids := characters.keys()
+	ids.sort()
+	for id: String in ids:
+		var row: Dictionary = characters[id]
+		if _is_base(row):
+			roster.append({"character_id": id, "class_id": "base", "ready": true,
+				"level": int(row["level"]), "selected": String(selected_id()) == id})
+	var pack: Array[Dictionary] = []
+	var gear: Dictionary = {}
+	if has_selected_base():
+		for id: StringName in inventory_ids():
+			pack.append(_item_row(id))
+		var slots := equipped_items()
+		for slot: StringName in V101ItemTemplate.SLOT_ORDER:
+			if slots.has(slot):
+				gear[String(slot)] = _item_row(slots[slot])
+	return {"available_characters": roster, "inventory": pack, "equipment": gear,
+		"equipment_slots": V101ItemTemplate.SLOT_ORDER.duplicate(),
+		"weapon_family": String(weapon_family()) if has_selected_base() else ""}
+
+
+## Reserve the high-water mark in both recoverable copies before combat starts.
+## A successful first promotion consumes the ID even if backup replication fails.
+func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> int:
+	if not _check_menu(expected_revision, safe_boundary, diag) or not can_start_conquest():
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attempt", "Select Base and equip a W1 weapon.")
+		return 0
+	var attempt := int(selected_row()["attempt_counter"]) + 1
+	if not SaveWireNumbers.is_safe_integer(attempt):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attempt", "Attempt counter exhausted.")
+		return 0
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(selected_id())]["attempt_counter"] = attempt
+	var primary := _store.save_snapshot(SaveSnapshot.create(candidate))
+	diag.merge(primary.diagnostics)
+	if not primary.succeeded():
+		return 0
+	_publish(candidate, _items, _revision + 1)
+	var backup := _store.save_snapshot(SaveSnapshot.create(_profile))
+	diag.merge(backup.diagnostics)
+	return attempt if backup.succeeded() else 0
+
+
+## Unsupported selection is a readable preservation state, never a write target.
+func checkpoint_current() -> SaveResult:
+	if has_selected_base():
+		return _store.save_snapshot(SaveSnapshot.create(_profile))
+	var no_change := SaveResult.new()
+	no_change.status = SaveResult.STATUS_OK
+	return no_change
+
+
+func _item_row(id: StringName) -> Dictionary:
+	var stored := item(id)
+	var template: V101ItemTemplate = _catalog.get(stored.template_id()) if stored != null else null
+	if template == null:
+		return {}
+	return {"item_instance_id": String(id), "template_id": String(stored.template_id()),
+		"slot_id": String(template.slot_id), "tier": template.tier,
+		"quality_id": String(stored.quality_id()), "weapon_family": String(template.weapon_family_id)}
+
+
+static func _is_base(row: Dictionary) -> bool:
+	return row.get("class_id") == "base" and row.get("rank_id") == "base"
 
 
 func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:

@@ -12,7 +12,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var equip: Callable = actions["equip"]
 	var discard: Callable = actions["discard"]
 	var failed: bool = String(model.get("app_state", "")) == "FAILED"
-	var can_act: bool = profile_ready and not failed
+	var typed: bool = bool(model.get("v101", false))
+	var can_act: bool = profile_ready and not failed and bool(model.get("equipment_editable", true))
 	var panel := widgets._panel()
 	panel.name = "PackAndEquipment"
 	panel.custom_minimum_size.x = 500
@@ -36,7 +37,10 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var stat_row := HBoxContainer.new()
 	stat_row.name = "StatRow"
 	stat_row.add_theme_constant_override("separation", 8)
-	for pair: Array in [["HP", "max_hp"], ["ATK", "attack"], ["DEF", "defense"]]:
+	var pairs: Array = [["HP", "max_hp"], ["P ATK", "physical_atk"], ["M ATK", "magic_atk"],
+		["P DEF", "physical_def"], ["M DEF", "magic_def"]] if typed else [
+			["HP", "max_hp"], ["ATK", "attack"], ["DEF", "defense"]]
+	for pair: Array in pairs:
 		var chip := widgets.chip("%s  %d" % [pair[0], int(stats.get(pair[1], 0))])
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(chip.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -77,9 +81,23 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var equipment: Dictionary = model.get("equipment", {})
 	var looks: Dictionary[StringName, GearDisplay.Entry] = GearDisplay.from_equipment(equipment)
 	var first_detail: GearDisplay.Entry = null
-	for slot: String in ["weapon", "armor", "trinket"]:
+	var slot_names: Array = model.get("equipment_slots", []) if typed else ["weapon", "armor", "trinket"]
+	var slot_container: VBoxContainer = panel
+	if typed:
+		var slot_scroll := ScrollContainer.new()
+		slot_scroll.name = "EquipmentSlotsScroll"
+		slot_scroll.custom_minimum_size.y = 260.0
+		slot_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		slot_scroll.follow_focus = true
+		panel.add_child(slot_scroll)
+		slot_container = VBoxContainer.new()
+		slot_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_scroll.add_child(slot_container)
+	for slot_key: Variant in slot_names:
+		var slot := String(slot_key)
 		var equipped: Dictionary = equipment.get(slot, {})
-		var card := _card(looks[StringName(slot)], not equipped.is_empty(), slot, true)
+		var look: GearDisplay.Entry = _typed_look(equipped, slot) if typed else looks[StringName(slot)]
+		var card := _card(look, not equipped.is_empty(), slot, true)
 		card.name = "Slot_%s" % slot
 		var column: VBoxContainer = card.get_meta("text")
 		var side: HBoxContainer = card.get_meta("side")
@@ -88,11 +106,11 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 			unequip.name = "Unequip_%s" % slot
 			_compact(unequip)
 			Widgets.set_disabled(unequip, not can_act)
-			_bind_detail(unequip, show_detail, looks[StringName(slot)])
+			_bind_detail(unequip, show_detail, look)
 			side.add_child(unequip)
-		panel.add_child(card)
+		slot_container.add_child(card)
 		if first_detail == null and not equipped.is_empty():
-			first_detail = looks[StringName(slot)]
+			first_detail = look
 
 	panel.add_child(detail["box"])
 	panel.add_child(widgets.styled_label("PACK", &"MutedLabel"))
@@ -114,8 +132,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		inventory_rows.add_child(empty)
 	for entry: Dictionary in inventory:
 		var template_id: StringName = StringName(String(entry.get("template_id", "item")))
-		var look: GearDisplay.Entry = GearDisplay.describe(template_id)
-		if not look.known:
+		var look: GearDisplay.Entry = _typed_look(entry, String(entry.get("slot_id", ""))) if typed else GearDisplay.describe(template_id)
+		if not typed and not look.known:
 			look.display_name = Widgets.humanize(String(template_id))
 			look.description = ""
 		var row := _card(look, false, String(look.slot))
@@ -128,17 +146,30 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		_bind_detail(equip_button, show_detail, look)
 		Widgets.set_disabled(equip_button, not can_act)
 		side.add_child(equip_button)
-		var discard_button := widgets._button("DISCARD", func(): discard.call(item_id))
-		discard_button.name = "Discard_%s" % item_id
-		_compact(discard_button)
-		_bind_detail(discard_button, show_detail, look)
-		Widgets.set_disabled(discard_button, not can_act)
-		side.add_child(discard_button)
+		if not typed:
+			var discard_button := widgets._button("DISCARD", func(): discard.call(item_id))
+			discard_button.name = "Discard_%s" % item_id
+			_compact(discard_button)
+			_bind_detail(discard_button, show_detail, look)
+			Widgets.set_disabled(discard_button, not can_act)
+			side.add_child(discard_button)
 		inventory_rows.add_child(row)
 		if inventory.find(entry) == 0:
 			first_detail = look
 	show_detail.call(first_detail)
 	return {"panel": panel, "scroll": inventory_scroll}
+
+
+## Stock icons only; V2 slot, name and tier come from the committed projection.
+static func _typed_look(row: Dictionary, slot: String) -> GearDisplay.Entry:
+	var id := StringName(row.get("template_id", ""))
+	var look := GearDisplay.describe(id, StringName(slot))
+	if not row.is_empty():
+		look.display_name = Widgets.humanize(String(id).trim_prefix("w1_"))
+		look.tier = int(row.get("tier", 0))
+		look.description = String(row.get("quality_id", "")).capitalize()
+		look.known = true
+	return look
 
 
 ## One gear card: icon, slot and tier caption, tier-coloured name, description. Buttons go in meta "side".

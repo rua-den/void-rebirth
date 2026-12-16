@@ -17,6 +17,7 @@ enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
 const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const TIME_SCALES: Array[int] = [1, 2, 4]
+const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"mage"}
 
 var profile_store: ProfileSaveStore
 var world_catalog: WorldCatalog
@@ -34,6 +35,8 @@ var last_message: String = ""
 var save_notice: String = ""
 
 var _profile: Dictionary = {}
+var _v101: V101ProfileRuntime
+var _v101_store_conflict: bool = false
 var _inventory: Inventory
 var _equipment: Equipment
 var _progression: ProgressionRecord
@@ -62,10 +65,16 @@ func _init(
 	p_profile_store: ProfileSaveStore = null,
 	p_world_catalog: WorldCatalog = null,
 	p_arena: ArenaDefinition = null,
-	p_player_source_factory: Callable = Callable()
+	p_player_source_factory: Callable = Callable(),
+	p_v101: V101ProfileRuntime = null
 ) -> void:
 	_player_source_factory = p_player_source_factory if p_player_source_factory.is_valid() else IdlePlayerSourceFactory.create
-	profile_store = p_profile_store if p_profile_store != null else ProfileSaveStore.create()
+	_v101 = p_v101
+	if _v101 != null:
+		profile_store = _v101.bound_store()
+		_v101_store_conflict = p_profile_store != null and p_profile_store != profile_store
+	else:
+		profile_store = p_profile_store if p_profile_store != null else ProfileSaveStore.create()
 	world_catalog = p_world_catalog if p_world_catalog != null else WorldCatalog.mvp_fixture()
 	arena_definition = p_arena if p_arena != null else ArenaDefinition.fixture()
 	item_catalog = ItemCatalog.fixture()
@@ -73,7 +82,7 @@ func _init(
 	leveling_table = ExpFixtureData.table()
 	session = CombatSession.new(arena_definition)
 	director = ConquestDirector.new(session)
-	if profile_store.wire_version() == ProfileSaveCodec.SAVE_VERSION:
+	if _v101 == null and profile_store.wire_version() == ProfileSaveCodec.SAVE_VERSION:
 		profile_store.template_slots = _template_slots()
 		profile_store.candidate_validator = _validate_profile_references
 	session.phase5_pre_spawn.connect(_on_phase5_pre_spawn)
@@ -86,8 +95,9 @@ func _init(
 ## Loads the profile once. An empty save is a valid new profile; characters are still created
 ## lazily when selected.
 func initialize() -> SaveLoadResult:
-	# Until W1.06 binds the Base roster and real v2 commands, this facade is V1.
-	# Do not read, rotate, quarantine or attach a V1 validator to a v2 store.
+	if _v101 != null:
+		return _initialize_v101()
+	# A raw v2 store cannot be opened by the V1 composition.
 	if profile_store.wire_version() != ProfileSaveCodec.SAVE_VERSION:
 		var rejected := SaveLoadResult.new()
 		rejected.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "application", "save_version", "V1 facade cannot initialize a v2 profile; use V101ProfileBootstrap.")
@@ -128,7 +138,27 @@ func initialize() -> SaveLoadResult:
 	return result
 
 
+func _initialize_v101() -> SaveLoadResult:
+	selected_class_id = &"base"
+	_select_v101_area()
+	if _v101_store_conflict:
+		var rejected := SaveLoadResult.new()
+		rejected.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "application", "profile_store",
+			"Conflicting stores for the bound V2 profile.")
+		return rejected
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var result := _v101.initialize(rng.randi())
+	_initialized = result.has_profile()
+	_select_v101_area()
+	save_notice = "; ".join(result.notices) if _initialized else result.diagnostics.summary()
+	last_message = _v101_menu_notice() if _initialized else save_notice
+	_publish_state()
+	return result
+
+
 func get_read_model() -> Dictionary:
+	var typed: bool = _v101 != null
 	var row: Dictionary = _character_record(selected_class_id)
 	var run: ConquestRun = director.run
 	var snap: SimulationSnapshot = session.snapshot()
@@ -144,19 +174,22 @@ func get_read_model() -> Dictionary:
 		else:
 			enemies.append(item)
 	var characters: Array[Dictionary] = []
-	for class_id: StringName in CLASS_IDS:
-		var character: Dictionary = _profile.get("characters", {}).get(String(_character_id(class_id)), {})
-		characters.append({"class_id": String(class_id), "character_id": _character_id(class_id), "ready": not character.is_empty(), "level": int(character.get("level", 1)), "selected": class_id == selected_class_id})
+	if not typed:
+		for class_id: StringName in CLASS_IDS:
+			var character: Dictionary = _profile.get("characters", {}).get(String(_character_id(class_id)), {})
+			characters.append({"class_id": String(class_id), "character_id": _character_id(class_id), "ready": not character.is_empty(), "level": int(character.get("level", 1)), "selected": class_id == selected_class_id})
 	var unlocked: Array[StringName] = _world_state.snapshot()
 	var area_rows: Array[Dictionary] = []
 	for area: AreaDefinition in world_catalog.areas:
 		area_rows.append({"area_id": String(area.id), "display_name": area.display_name, "unlocked": unlocked.has(area.id), "playable": area.playable, "selectable": _world_selection.can_select(area.id), "status": "playable" if area.playable else "Coming soon"})
 	var selected_area: AreaDefinition = world_catalog.find(selected_area_id)
-	return {
+	var level: int = (int(row.get("level", 1)) if _v101.has_selected_base() else 1) if typed else _progression.level
+	var exp: int = (int(row.get("exp", 0)) if _v101.has_selected_base() else 0) if typed else _progression.exp_points
+	var model := {
 		"app_state": _state_name(), "selected_character_id": String(_character_id(selected_class_id)),
 		"class_id": String(selected_class_id), "available_characters": characters,
-		"level": _progression.level, "exp": _progression.exp_points,
-		"exp_to_next": leveling_table.exp_to_next(_progression.level),
+		"level": level, "exp": exp,
+		"exp_to_next": leveling_table.exp_to_next(level),
 		"area_id": String(selected_area_id), "area_name": "" if selected_area == null else selected_area.display_name,
 		"area_unlocks": unlocked.map(func(id: StringName) -> String: return String(id)), "areas": area_rows,
 		"area_status": "playable" if selected_area != null and selected_area.playable else "Coming soon",
@@ -164,13 +197,22 @@ func get_read_model() -> Dictionary:
 		"wave": run.wave, "wave_total": run.final_wave, "farm_cycle": run.cycle,
 		"run_phase": _run_phase_name(), "tick": snap.tick, "arena": arena(),
 		"player": {} if player_view == null else _actor_read_model(player_view), "enemies": enemies,
-		"boss": boss, "inventory": _inventory.snapshot().get("inventory", []),
-		"equipment": _equipment.snapshot().get("equipment", {}),
+		"boss": boss, "inventory": [] if typed else _inventory.snapshot().get("inventory", []),
+		"equipment": {} if typed else _equipment.snapshot().get("equipment", {}),
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
 		"presentation_paused": presentation_paused(),
 		"generation": session.generation(), "attempt_id": session.attempt_id(),
 	}
+	if typed:
+		model.merge(_v101.menu_projection(), true)
+		model["v101"] = true
+		model["profile_revision"] = _v101.revision()
+		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
+		model["can_start"] = _initialized and _v101.can_start_conquest()
+		if app_state == AppState.MENU and not model["can_start"]:
+			model["last_message"] = _v101_menu_notice()
+	return model
 
 
 func arena() -> ArenaDefinition:
@@ -197,11 +239,24 @@ func attach_clock(parent: Node) -> bool:
 
 
 ## ID-based selection for future roster UIs. The current class-button API stays compatible.
-func select_character_id(character_id: StringName) -> Dictionary:
-	return select_character(V1Roster.class_for_character(character_id))
+func select_character_id(character_id: StringName, expected_revision: int = -1) -> Dictionary:
+	if _v101 == null:
+		return select_character(V1Roster.class_for_character(character_id))
+	if not _require_initialized(&"select_character"):
+		return _last_rejection()
+	var diag := ValidationResult.new()
+	if not _v101.select_character(character_id, expected_revision, app_state == AppState.MENU, diag):
+		return _v101_rejection(&"select_character", diag)
+	_select_v101_area()
+	save_notice = ""
+	last_message = _v101_menu_notice()
+	_publish_state()
+	return _accept()
 
 
 func select_character(class_id: StringName) -> Dictionary:
+	if _v101 != null:
+		return _reject(&"select_character", &"base_character_id_required")
 	if not _require_initialized(&"select_character"):
 		return _last_rejection()
 	if app_state != AppState.MENU:
@@ -226,6 +281,8 @@ func select_area(area_id: StringName) -> Dictionary:
 		return _last_rejection()
 	if app_state != AppState.MENU:
 		return _reject(&"select_area", &"not_menu")
+	if _v101 != null and not _v101.has_selected_base():
+		return _reject(&"select_area", &"base_selection_required")
 	var result: WorldSelectionService.Result = _world_selection.select(area_id)
 	if result != WorldSelectionService.Result.OK:
 		var reason: StringName = &"unknown_area"
@@ -249,6 +306,8 @@ func start_run() -> Dictionary:
 		return _last_rejection()
 	if app_state != AppState.MENU:
 		return _reject(&"start_run", &"not_menu")
+	if _v101 != null and not _v101.can_start_conquest():
+		return _reject(&"start_run", &"base_and_w1_weapon_required")
 	var row: Dictionary = _character_record(selected_class_id)
 	if row.is_empty():
 		row = _new_character(selected_class_id)
@@ -263,7 +322,11 @@ func start_run() -> Dictionary:
 		return _reject(&"start_run", &"save_failed")
 	var run_seed: int = int(row["run_seed"])
 	var next_attempt: int = int(reservation.attempt_id)
-	var selection_result: WorldSelectionService.Result = _world_selection.start_farm(next_attempt, bool(row["conquest_complete"])) if bool(row["conquest_complete"]) else _world_selection.start(next_attempt)
+	var selection_result: WorldSelectionService.Result
+	if _v101 == null and bool(row["conquest_complete"]):
+		selection_result = _world_selection.start_farm(next_attempt, true)
+	else:
+		selection_result = _world_selection.start(next_attempt)
 	if selection_result != WorldSelectionService.Result.OK:
 		return _reject(&"start_run", &"area_unavailable")
 	if not _start_attempt(run_seed, next_attempt, false):
@@ -332,7 +395,9 @@ func set_time_scale(multiplier: int) -> Dictionary:
 	return _accept()
 
 
-func equip(item_instance_id: String) -> Dictionary:
+func equip(item_instance_id: String, expected_revision: int = -1) -> Dictionary:
+	if _v101 != null:
+		return _v101_menu_loadout(&"equip", StringName(item_instance_id), expected_revision)
 	if app_state not in [AppState.MENU, AppState.RUNNING, AppState.PAUSED]:
 		return _reject(&"equip", &"invalid_state")
 	if app_state == AppState.MENU:
@@ -345,7 +410,9 @@ func equip(item_instance_id: String) -> Dictionary:
 	return _queue_boundary_action(&"equip", Callable(self, "_apply_equip").bind(item_instance_id))
 
 
-func unequip(slot: StringName) -> Dictionary:
+func unequip(slot: StringName, expected_revision: int = -1) -> Dictionary:
+	if _v101 != null:
+		return _v101_menu_loadout(&"unequip", slot, expected_revision)
 	if app_state not in [AppState.MENU, AppState.RUNNING, AppState.PAUSED]:
 		return _reject(&"unequip", &"invalid_state")
 	if app_state == AppState.MENU:
@@ -358,7 +425,32 @@ func unequip(slot: StringName) -> Dictionary:
 	return _queue_boundary_action(&"unequip", Callable(self, "_apply_unequip").bind(slot))
 
 
+func transfer_stash(item_id: StringName, deposit: bool, expected_revision: int) -> Dictionary:
+	if _v101 == null:
+		return _reject(&"stash", &"v101_profile_required")
+	return _v101_menu_loadout(&"deposit" if deposit else &"withdraw", item_id, expected_revision)
+
+
+func _v101_menu_loadout(operation: StringName, id: StringName, expected_revision: int) -> Dictionary:
+	if not _require_initialized(operation):
+		return _last_rejection()
+	var diag := ValidationResult.new()
+	if not _v101.menu_loadout(operation, id, expected_revision, app_state == AppState.MENU, diag):
+		return _v101_rejection(operation, diag)
+	save_notice = ""
+	last_message = "Equipment updated"
+	_publish_state()
+	return _accept()
+
+
+func _v101_rejection(operation: StringName, diag: ValidationResult) -> Dictionary:
+	var reason: StringName = &"profile_command_failed" if diag.is_valid() else diag.issues[0].code
+	return _reject(operation, reason)
+
+
 func discard(item_instance_id: String) -> Dictionary:
+	if _v101 != null:
+		return _reject(&"discard", &"not_available")
 	if app_state not in [AppState.MENU, AppState.RUNNING, AppState.PAUSED]:
 		return _reject(&"discard", &"invalid_state")
 	if _equipment.is_equipped(item_instance_id):
@@ -424,23 +516,36 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	_last_conquest_event_attempt = -1
 	_last_conquest_event_id = 0
 	_loot_rng.seed = hash("%d|%d|loot" % [run_seed, attempt_id])
-	var initial: bool = session.start(attempt_id, run_seed, diagnostics, _character_id(selected_class_id))
+	var enemy_builder: Callable = V101W1BattleContent.enemy_spawn if _v101 != null else Callable()
+	var initial: bool = session.start(attempt_id, run_seed, diagnostics,
+		_character_id(selected_class_id), enemy_builder)
 	if not initial:
 		return _abort_attempt_start()
 	session.clock().set_manual_pause(false)
 	_paused = false
-	var spawn: ActorSpawn = ActorSpawn.from_fixture(selected_class_id, Combatant.Team.PLAYER, arena_definition.player_start, _progression.level)
-	if spawn == null:
+	var spawn: ActorSpawn
+	var controller_policy: StringName = selected_class_id
+	if _v101 != null:
+		var family := _v101.weapon_family()
+		controller_policy = _W1_IDLE_POLICY.get(family, &"")
+		var rows := _v101.contributions(diagnostics)
+		spawn = V101W1BattleContent.player_spawn(_v101.selected_id(), family,
+			int(_v101.selected_row().get("level", 1)), arena_definition.player_start, rows)
+	else:
+		spawn = ActorSpawn.from_fixture(selected_class_id, Combatant.Team.PLAYER,
+			arena_definition.player_start, _progression.level)
+		if spawn != null:
+			spawn.character_id = _character_id(selected_class_id)
+			spawn.contributions = _equipment.contributions()
+	if spawn == null or not diagnostics.is_valid():
 		return _abort_attempt_start()
-	spawn.character_id = _character_id(selected_class_id)
 	_run_character_id = spawn.character_id
-	spawn.contributions = _equipment.contributions()
 	_player = session.register_player(spawn, null, diagnostics)
 	if _player.is_none():
 		return _abort_attempt_start()
 	if not _player_source_factory.is_valid():
 		return _abort_attempt_start()
-	var candidate: Variant = _player_source_factory.call(selected_class_id, _player.duplicate_ref(), diagnostics)
+	var candidate: Variant = _player_source_factory.call(controller_policy, _player.duplicate_ref(), diagnostics)
 	if not candidate is IntentSource or not diagnostics.is_valid():
 		return _abort_attempt_start()
 	if not session.bind_player_source(candidate as IntentSource):
@@ -452,7 +557,9 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 		if _world_selection.active_run_mode == WorldSelectionService.RunMode.FARM:
 			director.start_farm(_player, run_seed)
 		else:
-			director.begin(_player, run_seed, int(_character_record(selected_class_id).next_wave), WaveFixture.FINAL_WAVE)
+			var row := _character_record(selected_class_id)
+			var progress: Dictionary = row.get("world_progress", {}) if _v101 != null else row
+			director.begin(_player, run_seed, int(progress.get("next_wave", 1)), WaveFixture.FINAL_WAVE)
 	# begin()/retry() may synchronously fail while opening the first spawn scope.
 	if director.is_failed() or not session.is_running():
 		return _abort_attempt_start()
@@ -469,6 +576,9 @@ func _abort_attempt_start() -> bool:
 	return false
 
 func _on_phase5_pre_spawn(result: StepResult) -> void:
+	if _v101 != null:
+		# M4 binds V2 rewards/progression. A typed attempt must never award via V1.
+		return
 	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
 		return
 	if director.run.phase != ConquestRun.Phase.WAVE:
@@ -589,6 +699,9 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 		return
 	_last_conquest_event_id = event.event_id
 	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "session_generation": event.session_generation, "character_id": String(event.character_id), "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
+	if _v101 != null:
+		# Do not mutate the legacy profile/reward ledgers on a typed attempt.
+		return
 	if event.type == ConquestEvent.WAVE_COMPLETED:
 		var row: Dictionary = _character_record(selected_class_id)
 		if not director.run.farm:
@@ -642,7 +755,28 @@ func _select_character_runtime(class_id: StringName) -> void:
 		selected_area_id = &"area_01"
 
 
+func _select_v101_area() -> void:
+	var world: Dictionary = _v101.selected_row().get("world_progress", {}) if _v101.has_selected_base() else {}
+	var ids: Array[StringName] = []
+	for id: Variant in world.get("area_unlocks", ["area_01"]):
+		ids.append(StringName(id))
+	_world_state = WorldProgressionState.from_snapshot(ids, world_catalog)
+	if _world_state == null:
+		_world_state = WorldProgressionState.initial()
+	_world_selection = WorldSelectionService.new(world_catalog, _world_state)
+	selected_area_id = &"area_01"
+	_world_selection.select(selected_area_id)
+
+
+func _v101_menu_notice() -> String:
+	if not _v101.has_selected_base():
+		return "Select an existing Base character." if not _v101.menu_projection()["available_characters"].is_empty() else "No playable Base character. Profile preserved."
+	return "Open Pack and equip a Sword or Wand." if not _v101.can_start_conquest() else ""
+
+
 func _character_record(class_id: StringName) -> Dictionary:
+	if _v101 != null:
+		return _v101.selected_row()
 	return _profile.get("characters", {}).get(String(_character_id(class_id)), {})
 
 
@@ -653,10 +787,14 @@ func _new_character(class_id: StringName) -> Dictionary:
 
 
 func _character_id(class_id: StringName) -> StringName:
-	return V1Roster.character_id_for_class(class_id)
+	return _v101.selected_id() if _v101 != null else V1Roster.character_id_for_class(class_id)
 
 
 func _checkpoint(reason: String) -> SaveResult:
+	if _v101 != null:
+		var saved := _v101.checkpoint_current()
+		save_notice = "" if saved.succeeded() else "Save failed: %s" % saved.diagnostics.summary()
+		return saved
 	if not _initialized and reason != "character_created":
 		var failed := SaveResult.new()
 		failed.status = SaveResult.STATUS_INVALID
@@ -693,6 +831,14 @@ func _actor_read_model(actor: CombatantSnapshot) -> Dictionary:
 
 
 func _stats_read_model(actor: CombatantSnapshot) -> Dictionary:
+	if _v101 != null:
+		var state := _player_state() if actor != null else null
+		var stats := state.final_stats() if state != null else _v101.menu_stats(ValidationResult.new())
+		if stats == null:
+			return {}
+		return {"max_hp": stats.max_hp, "attack": stats.physical_atk, "defense": stats.physical_def,
+			"physical_atk": stats.physical_atk, "magic_atk": stats.magic_atk,
+			"physical_def": stats.physical_def, "magic_def": stats.magic_def}
 	var profile: ClassStatProfile = FixtureStatTables.profile(selected_class_id)
 	var stats: StatBlock = StatCalculator.calculate(profile, _progression.level, _equipment.contributions(), ValidationResult.new())
 	if actor != null:
@@ -841,6 +987,11 @@ func _validate_profile_references(profile: Dictionary) -> ValidationResult:
 
 
 func _reserve_attempt(class_id: StringName) -> Dictionary:
+	if _v101 != null:
+		var diag := ValidationResult.new()
+		var reserved := _v101.reserve_attempt(_v101.revision(), app_state in [AppState.MENU, AppState.FAILED], diag)
+		save_notice = "" if reserved > 0 else "Save failed: %s" % diag.summary()
+		return {"ok": reserved > 0, "attempt_id": reserved}
 	var row: Dictionary = _character_record(class_id)
 	var character_id: String = String(_character_id(class_id))
 	var attempt_id: int = int(_pending_attempt_reservations.get(character_id, 0))

@@ -10,6 +10,8 @@ const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop
 
 ## Optional isolated profile store for harnesses and tests; null uses the default profile.
 var profile_store: ProfileSaveStore = null
+## Bound V2 context for the same scene; no public launch option or alternate scene.
+var v101_profile_runtime: V101ProfileRuntime = null
 var _widgets := Widgets.new()
 
 var _game: MvpGame
@@ -57,7 +59,7 @@ func _ready() -> void:
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
-	_game = MvpGame.new(profile_store)
+	_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
 	_game.state_changed.connect(_on_state_changed)
 	_game.simulation_advanced.connect(_on_simulation_advanced)
 	_game.combat_events_resolved.connect(_on_combat_events_resolved)
@@ -491,6 +493,8 @@ func _make_layout_signature(model: Dictionary) -> String:
 	# inventory in the middle of a fast fight.
 	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
 	if in_menu:
+		shape["can_start"] = model.get("can_start")
+		shape["profile_revision"] = model.get("profile_revision")
 		shape["available_characters"] = model.get("available_characters")
 		shape["areas"] = model.get("areas")
 	if in_menu or _inventory_open:
@@ -586,8 +590,12 @@ func _focus_default() -> void:
 
 ## Screen builders have no facade reference. Only this composition root wires named commands.
 func _screen_actions() -> Dictionary:
+	var revision: int = int(_last_model.get("profile_revision", -1))
+	var choose: Callable = _game.select_character
+	if revision >= 0:
+		choose = func(id: StringName): _game.select_character_id(id, revision)
 	return {
-		"select_character": _game.select_character,
+		"select_character": choose,
 		"select_area": _game.select_area,
 		"start": func(): _dispatch(_game.start_run, "Run started"),
 		"toggle_menu_inventory": _toggle_menu_inventory,
@@ -596,8 +604,8 @@ func _screen_actions() -> Dictionary:
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
 		"stop": func(): _dispatch(_game.stop_run, "Returned to menu · progress saved"),
-		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id), "Equipment updated"),
-		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot), "Equipment updated"),
+		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated"),
+		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated"),
 		"discard": _begin_discard,
 		"confirm_discard": _confirm_discard_command,
 		"cancel_discard": _cancel_discard_command,
@@ -626,6 +634,10 @@ func _show_menu(model: Dictionary) -> void:
 	if _menu_inventory_open:
 		_inventory_panel = _build_inventory_panel(model)
 	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready, _menu_inventory_open, _widgets, _screen_actions(), _inventory_panel)
+	if model.has("can_start"):
+		var start := _menu_inventory_button.get_parent().get_node_or_null("StartRun") as Button
+		if start != null:
+			Widgets.set_disabled(start, not _profile_ready or not bool(model["can_start"]))
 
 
 func _show_combat(model: Dictionary) -> void:

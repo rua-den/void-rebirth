@@ -248,7 +248,8 @@
         "tests/unit/V101_W1_ACTIONS/test_action_scheduler.gd",
         "tests/unit/V101_W1_ACTIONS/test_action_delivery.gd",
         "tests/unit/V101_W1_ACTIONS/test_class_action_resource.gd",
-        "tests/integration/V101_W1_ACTIONS/test_typed_simulation_host.gd"
+        "tests/integration/V101_W1_ACTIONS/test_typed_simulation_host.gd",
+        "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd"
       ]
     },
     {
