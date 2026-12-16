@@ -1,9 +1,9 @@
 extends GutTest
 ## C11 full-envelope and actual filesystem protocol regressions.
 
-func _catalog() -> Dictionary:
+func _catalog(template_id: StringName = &"fixture_sword") -> Dictionary:
 	var t := V101ItemTemplate.new()
-	t.template_id = &"fixture_sword"
+	t.template_id = template_id
 	t.slot_id = &"weapon"
 	t.weapon_family_id = &"sword"
 	t.class_eligibility = [&"base", &"warrior"]
@@ -52,9 +52,9 @@ func after_each() -> void:
 	DirAccess.remove_absolute(LEGACY_TEST)
 
 
-func _store() -> ProfileSaveStore:
+func _store(template_id: StringName = &"fixture_sword") -> ProfileSaveStore:
 	var diag := ValidationResult.new()
-	var store := ProfileSaveStore.create_v101(_catalog(), diag, DIRECTORY)
+	var store := ProfileSaveStore.create_v101(_catalog(template_id), diag, DIRECTORY)
 	assert_true(diag.is_valid(), diag.summary())
 	return store
 
@@ -256,3 +256,98 @@ func test_f04_initial_checkpoint_failure_and_wrong_store_fail_closed() -> void:
 	assert_eq(V101ProfileBootstrap.initialize(ProfileSaveStore.create(DIRECTORY), 123).status, SaveLoadResult.STATUS_FAILED)
 	assert_eq(ProfileSaveStore.create(DIRECTORY).load_snapshot().status, SaveLoadResult.STATUS_FAILED)
 	assert_eq(V101ProfileBootstrap.initialize(_store(), 123).status, SaveLoadResult.STATUS_NEW_PROFILE)
+
+
+func _item_free_profile(selected: String) -> Dictionary:
+	var p := _profile()
+	p["last_character_id"] = selected
+	p["shared_stash"] = []
+	p["item_instances"] = {}
+	return p
+
+
+func _save_file_hashes() -> Dictionary:
+	var hashes: Dictionary = {}
+	for filename: String in DirAccess.get_files_at(DIRECTORY):
+		hashes[filename] = FileAccess.get_sha256(DIRECTORY + filename)
+	return hashes
+
+
+func _assert_incompatible_load_preserves_files(hashes: Dictionary) -> void:
+	var failed := V101ProfileBootstrap.initialize(_store(&"alternate_sword"), 999)
+	assert_eq(failed.status, SaveLoadResult.STATUS_FAILED)
+	assert_false(failed.has_profile())
+	assert_true(failed.diagnostics.has_code(&"v101_item_template_missing"), failed.diagnostics.summary())
+	assert_eq(_save_file_hashes(), hashes, "Preserve both original paths and bytes; create no archives.")
+
+
+func test_missing_template_in_both_snapshots_preserves_exact_latest_profile() -> void:
+	var store := _store()
+	var old := _profile()
+	var latest := old.duplicate(true)
+	latest["last_character_id"] = "char_2"
+	assert_true(store.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	assert_true(store.save_snapshot(SaveSnapshot.create(latest)).succeeded())
+	var hashes := _save_file_hashes()
+	_assert_incompatible_load_preserves_files(hashes)
+	var restored := V101ProfileBootstrap.initialize(_store(), 999)
+	assert_eq(restored.status, SaveLoadResult.STATUS_LOADED)
+	if restored.has_profile():
+		assert_eq(restored.snapshot.duplicate_data(), latest, "Exact selected character and rolled item.")
+	assert_eq(_save_file_hashes(), hashes)
+
+
+func test_missing_template_in_primary_does_not_fall_back_to_compatible_backup() -> void:
+	var store := _store()
+	var latest := _profile()
+	latest["last_character_id"] = "char_2"
+	assert_true(store.save_snapshot(SaveSnapshot.create(_item_free_profile("char_1"))).succeeded())
+	assert_true(store.save_snapshot(SaveSnapshot.create(latest)).succeeded())
+	var hashes := _save_file_hashes()
+	_assert_incompatible_load_preserves_files(hashes)
+	var restored := V101ProfileBootstrap.initialize(_store(), 999)
+	assert_eq(restored.status, SaveLoadResult.STATUS_LOADED)
+	if restored.has_profile():
+		assert_eq(restored.snapshot.duplicate_data(), latest)
+	assert_eq(_save_file_hashes(), hashes)
+
+
+func test_missing_template_in_backup_blocks_compatible_load_and_checkpoint() -> void:
+	var store := _store()
+	var current := _item_free_profile("char_2")
+	var proposed := _item_free_profile("char_1")
+	assert_true(store.save_snapshot(SaveSnapshot.create(_profile())).succeeded())
+	assert_true(store.save_snapshot(SaveSnapshot.create(current)).succeeded())
+	var alternate := _catalog(&"alternate_sword")
+	assert_true(V101ProfileSaveCodec.validate(current, alternate).is_valid())
+	assert_true(V101ProfileSaveCodec.validate(proposed, alternate).is_valid())
+	var hashes := _save_file_hashes()
+	_assert_incompatible_load_preserves_files(hashes)
+	var failed := _store(&"alternate_sword").save_snapshot(SaveSnapshot.create(proposed))
+	assert_false(failed.succeeded())
+	assert_true(failed.diagnostics.has_code(&"v101_item_template_missing"), failed.diagnostics.summary())
+	assert_eq(_save_file_hashes(), hashes, "Do not rotate the valid primary over the incompatible backup.")
+	var restored := V101ProfileBootstrap.initialize(_store(), 999)
+	assert_eq(restored.status, SaveLoadResult.STATUS_LOADED)
+	if restored.has_profile():
+		assert_eq(restored.snapshot.duplicate_data(), current)
+
+
+func test_malformed_primary_is_not_moved_when_backup_template_is_missing() -> void:
+	var store := _store()
+	var backup := _profile()
+	assert_true(store.save_snapshot(SaveSnapshot.create(backup)).succeeded())
+	assert_true(store.save_snapshot(SaveSnapshot.create(_item_free_profile("char_2"))).succeeded())
+	var malformed := "{broken primary"
+	var primary := FileAccess.open(DIRECTORY + ProfileSaveStore.FILE_NAME, FileAccess.WRITE)
+	primary.store_string(malformed)
+	primary.close()
+	var hashes := _save_file_hashes()
+	_assert_incompatible_load_preserves_files(hashes)
+	var restored := V101ProfileBootstrap.initialize(_store(), 999)
+	assert_eq(restored.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	if restored.has_profile():
+		assert_eq(restored.snapshot.duplicate_data(), backup)
+	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.FILE_NAME))
+	assert_eq(FileAccess.get_file_as_string(DIRECTORY + ProfileSaveStore.CORRUPT_NAME), malformed)
+	assert_eq(FileAccess.get_sha256(DIRECTORY + ProfileSaveStore.BACKUP_NAME), hashes[ProfileSaveStore.BACKUP_NAME])

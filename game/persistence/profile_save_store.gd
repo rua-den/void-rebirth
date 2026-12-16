@@ -7,6 +7,7 @@ const TEMP_NAME := "profile.json.tmp"
 const BACKUP_NAME := "profile.json.bak"
 const CORRUPT_NAME := "profile.corrupt.json"
 const UNSUPPORTED_NAME := "profile.unsupported.json"
+const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
 
 var save_directory: String = "user://saves/"
 const V101_DIRECTORY := "user://saves_v101/"
@@ -82,11 +83,14 @@ func load_snapshot() -> SaveLoadResult:
 		result.snapshot = SaveSnapshot.create(V101ProfileSaveCodec.new_profile() if _wire_version == V101ProfileSaveCodec.SAVE_VERSION else ProfileSaveCodec.new_profile())
 		result.notices.append("No save file found; started a new profile.")
 		return result
+	var v101_inspections := _preflight_v101(primary, backup, result.diagnostics)
+	if not result.diagnostics.is_valid():
+		return result
 	for path: String in [primary, backup]:
-		if not FileAccess.file_exists(path):
-			continue
-		var inspected: Dictionary = _inspect_candidate(path)
+		var inspected: Dictionary = v101_inspections[path] if v101_inspections.has(path) else _inspect_existing(path)
 		var classification: StringName = inspected.classification
+		if classification == &"missing":
+			continue
 		var diagnostics: ValidationResult = inspected.diagnostics
 		if classification == &"valid":
 			result.status = SaveLoadResult.STATUS_LOADED if path == primary else SaveLoadResult.STATUS_RECOVERED_BACKUP
@@ -132,6 +136,11 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		result.diagnostics = ProfileSaveCodec.validate(data, template_slots)
 	if not result.diagnostics.is_valid():
 		return result
+	var primary := save_directory + FILE_NAME
+	var backup := save_directory + BACKUP_NAME
+	var v101_inspections := _preflight_v101(primary, backup, result.diagnostics)
+	if not result.diagnostics.is_valid():
+		return result
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_directory)) != OK:
 		result.status = SaveResult.STATUS_IO_ERROR
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", save_directory, "Unable to create save directory.")
@@ -161,15 +170,13 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		return result
 	if _interrupt("after_temp_verify"):
 		return _io_failure(result, temp, "Injected interruption after temp verification.")
-	var primary := save_directory + FILE_NAME
-	var backup := save_directory + BACKUP_NAME
 	var abs_primary := ProjectSettings.globalize_path(primary)
 	var abs_backup := ProjectSettings.globalize_path(backup)
 	var abs_temp := ProjectSettings.globalize_path(temp)
-	var primary_exists: bool = FileAccess.file_exists(primary)
-	var backup_exists: bool = FileAccess.file_exists(backup)
-	var primary_inspection: Dictionary = _inspect_candidate(primary) if primary_exists else {"classification": &"missing", "diagnostics": ValidationResult.new()}
-	var backup_inspection: Dictionary = _inspect_candidate(backup) if backup_exists else {"classification": &"missing", "diagnostics": ValidationResult.new()}
+	var primary_inspection: Dictionary = v101_inspections[primary] if v101_inspections.has(primary) else _inspect_existing(primary)
+	var backup_inspection: Dictionary = v101_inspections[backup] if v101_inspections.has(backup) else _inspect_existing(backup)
+	var primary_exists: bool = primary_inspection.classification != &"missing"
+	var backup_exists: bool = backup_inspection.classification != &"missing"
 	for candidate_path: String in [primary, backup]:
 		var inspection: Dictionary = primary_inspection if candidate_path == primary else backup_inspection
 		if StringName(inspection.classification) == &"unclassified":
@@ -260,6 +267,26 @@ func _quarantine_file(source_path: String, destination_path: String, classificat
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(source_path), ProjectSettings.globalize_path(destination_path))
 
 
+## Missing authored content is not corrupt data. Inspect both v2 snapshots
+## before any write, quarantine or fallback, including a backup not otherwise used.
+func _preflight_v101(primary: String, backup: String, diag: ValidationResult) -> Dictionary:
+	var inspections: Dictionary = {}
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
+		return inspections
+	for path: String in [primary, backup]:
+		var inspected := _inspect_existing(path)
+		inspections[path] = inspected
+		if inspected.classification == _CONTENT_UNAVAILABLE:
+			diag.merge(inspected.diagnostics)
+	return inspections
+
+
+func _inspect_existing(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"classification": &"missing", "diagnostics": ValidationResult.new()}
+	return _inspect_candidate(path)
+
+
 func _inspect_candidate(path: String) -> Dictionary:
 	var label: String = "primary" if path == save_directory + FILE_NAME else "backup"
 	if _interrupt("before_candidate_read_" + label):
@@ -304,7 +331,10 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 	var decoded := _decode_wire(text)
 	var diagnostics: ValidationResult = decoded["diagnostics"]
 	if not diagnostics.is_valid():
-		return {"classification": &"corrupt", "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
+		var classification: StringName = &"corrupt"
+		if _wire_version == V101ProfileSaveCodec.SAVE_VERSION and diagnostics.has_code(V101ItemWireCodec.CODE_MISSING_TEMPLATE):
+			classification = _CONTENT_UNAVAILABLE
+		return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	if candidate_validator.is_valid():
 		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"].duplicate(true))
 		if candidate_issues == null or not candidate_issues.is_valid():

@@ -7,6 +7,7 @@ extends RefCounted
 ## No sanitizing, reroll, gameplay mutation, file I/O or legacy import.
 
 const SAVE_VERSION: int = 2
+const CODE_MISSING_TEMPLATE: StringName = &"v101_item_template_missing"
 const ITEM_FIELDS: Array[String] = ["instance_id", "template_id", "quality_id",
 	"roll_schema_version", "main_stats", "affixes"]
 const MAIN_FIELDS: Array[String] = ["stat_id", "kind", "value"]
@@ -119,13 +120,17 @@ static func _decode_item(id: String, rec: Dictionary, catalog: Dictionary,
 		_problem(diag, "item_instances." + id, "Invalid closed item record.")
 		return null
 	var template_id := StringName(rec["template_id"])
-	var template: Variant = catalog.get(template_id)
-	if not template is V101ItemTemplate or template.template_id != template_id:
-		_problem(diag, "item_instances." + id, "Unknown template.")
+	if not V101ItemTemplate.valid_id(template_id):
+		_problem(diag, "item_instances." + id + ".template_id", "Invalid template ID.")
 		return null
 	var main := _decode_rows(rec["main_stats"], false, diag)
 	var affixes := _decode_rows(rec["affixes"], true, diag)
 	if not diag.is_valid():
+		return null
+	var template: Variant = catalog.get(template_id)
+	if not template is V101ItemTemplate or template.template_id != template_id:
+		diag.add(CODE_MISSING_TEMPLATE, "v101_item_wire", "item_instances." + id + ".template_id",
+			"Saved item requires template '%s', unavailable in the bound catalog." % template_id)
 		return null
 	return V101ItemInstance.create(StringName(id), template, StringName(rec["quality_id"]),
 		int(rec["roll_schema_version"]), main, affixes, diag)
