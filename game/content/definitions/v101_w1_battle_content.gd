@@ -30,6 +30,17 @@ static func item_catalog() -> Dictionary:
 	return catalog
 
 
+## The temporary W1 sample changes only the items behind the four logical
+## tables. Reuse the existing approved odds and wave/Farm bands. Warden's
+## Tier 1 pilot pool is a W1 exception, not a change to stock D06 Tier 3.
+static func representative_loot() -> LootContent:
+	var content := LootContent.fixture()
+	for table_id: StringName in [LootContent.TABLE_TIER1, LootContent.TABLE_TIER2,
+			LootContent.TABLE_TIER3, LootContent.TABLE_BOSS]:
+		content.tables[table_id] = {"ids": [starter_id(&"sword"), starter_id(&"wand")], "weights": [1, 1]}
+	return content
+
+
 static func starter_id(family: StringName) -> StringName:
 	return StringName("w1_starter_" + String(family)) if FAMILIES.has(family) else &""
 

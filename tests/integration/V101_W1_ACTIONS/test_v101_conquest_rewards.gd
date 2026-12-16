@@ -799,3 +799,193 @@ func test_real_menu_and_brute_reward_toast_show_fractional_points_without_rescal
 func _owner_claim(i: int, enemy: StringName, wave: int, family: String) -> Dictionary:
 	return {"actor_id": i + 2, "character_id": "char_1", "attempt_id": 1,
 		"spawn_id": "owner_xp_%d" % i, "profile_id": enemy, "scale_wave": wave, "origin_family": family}
+
+
+func test_representative_w1_loot_keeps_logical_routes_chances_and_rng_walk() -> void:
+	var content := V101W1BattleContent.representative_loot()
+	var stock := LootContent.fixture()
+	var catalog := V101W1BattleContent.item_catalog()
+	var ids := [&"w1_starter_sword", &"w1_starter_wand"]
+	var roller := LootRoller.create(content)
+	assert_eq(content.drop_pct_by_enemy, {&"grunt": 12, &"swarmer": 6, &"brute": 30})
+	assert_eq(content.drop_pct_by_enemy, stock.drop_pct_by_enemy)
+	assert_eq(content.tier1_max_wave, 10)
+	assert_eq(content.tier2_max_wave, 20)
+	assert_true(content.validate(null).is_valid())
+	assert_eq(content.tables.size(), 4)
+	for table_id: StringName in [LootContent.TABLE_TIER1, LootContent.TABLE_TIER2,
+			LootContent.TABLE_TIER3, LootContent.TABLE_BOSS]:
+		assert_eq(content.tables[table_id]["ids"], ids)
+		assert_eq(content.tables[table_id]["weights"], [1, 1])
+		assert_eq(roller.template_for_roll(table_id, 1), ids[0])
+		assert_eq(roller.template_for_roll(table_id, 2), ids[1])
+		assert_eq(roller.template_for_roll(table_id, 0), &"")
+		assert_eq(roller.template_for_roll(table_id, 3), &"")
+	for id: StringName in ids:
+		var template: V101ItemTemplate = catalog[id]
+		assert_eq(template.tier, 1)
+		assert_eq(template.allowed_quality_ids, [&"bronze"])
+	assert_eq(stock.tables[LootContent.TABLE_BOSS]["ids"], [&"warden_edge", &"hollow_plate", &"void_shard"])
+	# Mutating one caller's pool cannot affect another logical table, a new
+	# factory call, or the old stock fixture.
+	content.tables[LootContent.TABLE_TIER1]["weights"][0] = 9
+	assert_eq(content.tables[LootContent.TABLE_TIER2]["weights"], [1, 1])
+	content = V101W1BattleContent.representative_loot()
+	roller = LootRoller.create(content)
+	assert_eq(content.tables[LootContent.TABLE_TIER1]["weights"], [1, 1])
+	for witness: Array in [[10, false, LootContent.TABLE_TIER1], [11, false, LootContent.TABLE_TIER2],
+			[20, false, LootContent.TABLE_TIER2], [21, false, LootContent.TABLE_TIER3],
+			[1, true, LootContent.TABLE_TIER3], [20, true, LootContent.TABLE_TIER3]]:
+		assert_eq(roller.table_for_wave(witness[0], witness[1]), witness[2])
+		for enemy: StringName in content.drop_pct_by_enemy:
+			var threshold: int = content.drop_pct_by_enemy[enemy]
+			for drop_roll: int in [threshold, threshold + 1]:
+				var seed := _seed_for_exact_drop(drop_roll)
+				assert_gte(seed, 0)
+				if seed < 0:
+					continue
+				var rng := RandomNumberGenerator.new()
+				rng.seed = seed
+				var reference := RandomNumberGenerator.new()
+				reference.seed = seed
+				assert_eq(reference.randi_range(1, 100), drop_roll)
+				var expected_pick := reference.randi_range(1, 2) if drop_roll == threshold else 0
+				var actual := roller.roll_normal(enemy, witness[0], witness[1], false, rng)
+				assert_true(actual.is_ok())
+				assert_eq(actual.source, LootRollResult.SOURCE_NORMAL)
+				assert_eq(actual.table_id, witness[2])
+				assert_eq(actual.drop_roll, drop_roll)
+				assert_eq(actual.pick_roll, expected_pick)
+				assert_eq(actual.draws_consumed, 2 if expected_pick > 0 else 1)
+				assert_eq(actual.template_id, ids[expected_pick - 1] if expected_pick > 0 else &"")
+				assert_eq(rng.state, reference.state)
+	var boss_rng := RandomNumberGenerator.new()
+	boss_rng.seed = 123
+	var boss_reference := RandomNumberGenerator.new()
+	boss_reference.seed = 123
+	var boss_pick := boss_reference.randi_range(1, 2)
+	var boss := roller.roll_boss(boss_rng)
+	assert_eq(boss.source, LootRollResult.SOURCE_BOSS)
+	assert_eq(boss.table_id, LootContent.TABLE_BOSS)
+	assert_eq(boss.drop_roll, 0)
+	assert_eq(boss.pick_roll, boss_pick)
+	assert_eq(boss.draws_consumed, 1)
+	assert_eq(boss.template_id, ids[boss_pick - 1])
+	assert_eq(boss_rng.state, boss_reference.state)
+
+
+func test_representative_pilot_real_warden_then_farm_matches_rng_and_keeps_existing_rolls_on_reopen() -> void:
+	var store := _store()
+	var catalog := V101W1BattleContent.item_catalog()
+	var diag := ValidationResult.new()
+	var seed := V101ProfileRuntime.create(store, catalog, diag)
+	assert_true(seed.initialize(123).has_profile())
+	var profile := seed.snapshot()
+	var prior_owner := V101ItemWireCodec.decode(profile, catalog, diag)
+	prior_owner = prior_owner.stage_admit(&"char_1", &"w1_starter_wand", &"bronze",
+		V101W1BattleContent.starter_main_rolls(&"wand"), V101W1BattleContent.starter_affix_rolls(), diag)
+	assert_not_null(prior_owner, diag.summary())
+	if prior_owner == null:
+		return
+	profile.merge(V101ItemWireCodec.encode_item_fields(prior_owner, diag), true)
+	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(prior_owner, &"char_1"), true)
+	profile["characters"]["char_1"]["world_progress"]["next_wave"] = 30
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var prior_rows: Dictionary = profile["item_instances"]
+	assert_eq(prior_rows.size(), 3, "This profile has a previously accepted rolled item, not only the starters.")
+	var pilot := V101ConquestRewards.create_pilot(V101W1BattleContent.representative_loot(),
+		ExpFixtureData.W1_MASTERY_RATIO_BPS, catalog, diag)
+	assert_not_null(pilot, diag.summary())
+	var main := _open(store, pilot)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var actual: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			actual.append(event))
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var rng: RandomNumberGenerator = game.get("_loot_rng")
+	var reference := RandomNumberGenerator.new()
+	reference.seed = hash("123|1|loot")
+	assert_eq(rng.state, reference.state)
+	var ids := ["w1_starter_sword", "w1_starter_wand"]
+	var expected_boss: String = ids[reference.randi_range(1, 2) - 1]
+	var boss := ActorRef.none()
+	for tick: int in 30:
+		game.step()
+		for entry: CombatantSnapshot in game.snapshot().actors:
+			if entry.actor.definition_id == WaveFixture.BOSS_PROFILE:
+				boss = entry.actor.actor
+		if not boss.is_none():
+			break
+	assert_false(boss.is_none())
+	if boss.is_none():
+		return
+	assert_true(_fixture_lethal(game, boss))
+	game.step()
+	assert_eq(actual.size(), 1, "Real Warden yields exactly one award, never a second starter pick.")
+	if actual.size() != 1:
+		return
+	assert_eq(actual[0].loot_template_id, expected_boss)
+	assert_eq(actual[0].loot_status, LootDelivery.STATUS_ADMITTED)
+	assert_eq(actual[0].exp, 400)
+	assert_eq(rng.state, reference.state)
+	assert_eq(runtime.item(&"item_4").template_id(), StringName(expected_boss))
+	var expected: Array[Dictionary] = []
+	var chances := {&"grunt": 12, &"swarmer": 6, &"brute": 30}
+	var xp := {&"grunt": 100, &"swarmer": 100, &"brute": 150}
+	var drops := 0
+	var misses := 0
+	for tick: int in 3300:
+		if game.director.run.farm:
+			var victims: Array[CombatantSnapshot] = []
+			for entry: CombatantSnapshot in game.snapshot().actors:
+				if entry.team == Combatant.Team.ENEMY:
+					victims.append(entry)
+			victims.sort_custom(func(a: CombatantSnapshot, b: CombatantSnapshot) -> bool:
+				return a.actor.actor.actor_id < b.actor.actor.actor_id)
+			for entry: CombatantSnapshot in victims:
+				var enemy := entry.actor.definition_id
+				var dropped := reference.randi_range(1, 100) <= int(chances[enemy])
+				if dropped:
+					drops += 1
+				else:
+					misses += 1
+				expected.append({"spawn_id": String(game.session.spawner().spawn_id_of(entry.actor.actor)),
+					"exp": xp[enemy], "status": LootDelivery.STATUS_ADMITTED if dropped else LootDelivery.STATUS_NO_DROP,
+					"template": ids[reference.randi_range(1, 2) - 1] if dropped else ""})
+				assert_true(_fixture_lethal(game, entry.actor.actor))
+		if game.step() == null or (game.director.run.farm and game.director.run.phase == ConquestRun.Phase.INTERMISSION):
+			break
+	assert_eq(game.director.run.cycle, 1, "Use the real automatic Farm transition.")
+	assert_gt(drops, 0)
+	assert_gt(misses, 0)
+	var observed: Array[Dictionary] = []
+	for award: Dictionary in actual.slice(1):
+		observed.append({"spawn_id": award.spawn_id, "exp": award.exp,
+			"status": award.loot_status, "template": award.loot_template_id})
+	assert_eq(observed, expected)
+	assert_eq(rng.state, reference.state, "Normal failed/successful draws and boss pick advance the service stream exactly.")
+	var keep := runtime.snapshot()
+	assert_eq(keep["item_instances"].size(), prior_rows.size() + 1 + drops)
+	for id: String in prior_rows:
+		assert_eq(keep["item_instances"][id], prior_rows[id])
+	assert_true(game.stop_run().accepted)
+	main.queue_free()
+	await get_tree().process_frame
+	var reopened := _open(_store(), pilot)
+	await get_tree().process_frame
+	var restored: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_eq(restored.snapshot(), keep, "Open a fresh scene and store; all item IDs/rolls and progression remain exact.")
+
+
+func _seed_for_exact_drop(roll: int) -> int:
+	var probe := RandomNumberGenerator.new()
+	for seed: int in 5000:
+		probe.seed = seed
+		if probe.randi_range(1, 100) == roll:
+			return seed
+	return -1
