@@ -249,6 +249,12 @@
         "tests/unit/V101_W1_ACTIONS/test_action_delivery.gd",
         "tests/unit/V101_W1_ACTIONS/test_class_action_resource.gd"
       ]
+    },
+    {
+      "id": "V101_W1_PERSISTENCE",
+      "scripts": [
+        "tests/unit/V101_W1_PERSISTENCE/test_item_wire_codec.gd"
+      ]
     }
   ]
 }
