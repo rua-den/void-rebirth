@@ -73,7 +73,7 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 	var me: CombatantSnapshot = snapshot.find(_actor)
 	if me == null or me.actor.hp <= 0:
 		return batch  # D02: a dead player issues no intents
-	var target_ref: ActorRef = query.acquire_target(_actor, TargetPolicy.leash(_center, _params.leash_limit()))
+	var target_ref: ActorRef = query.acquire_target(_actor, TargetPolicy.leash(_center, _params.leash_limit(), _hold_at_typed_reach))
 	var target: CombatantSnapshot = null if target_ref.is_none() else snapshot.find(target_ref)
 	if target == null:
 		# No eligible target (or a ref the snapshot cannot resolve): fall back to return-home.
@@ -83,7 +83,8 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 	var attack := me.cooldown_ticks == 0
 	if _hold_at_typed_reach:
 		# The same sticky bounded target is used for pursuit and casting. Typed reach
-		# is center-to-center; F03 still owns movement, start and release validation.
+		# is center-to-center. Outside the pursuit disc a target is eligible
+		# only while already in range, so it cannot start a chase.
 		var in_reach := TargetSelector.within_reach(me.actor.position, target.actor.position, me.attack_range)
 		approach = not in_reach
 		attack = attack and in_reach

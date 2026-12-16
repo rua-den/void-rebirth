@@ -4,13 +4,16 @@ extends RefCounted
 ## current target stays eligible. Linear scan only (no all-pairs).
 
 
-## Filters living candidates to those within `limit` of `center` (inclusive, no tolerance).
+## Keeps the inclusive arena pursuit disc. Optional actor-centered cast reach adds
+## only targets that already satisfy the shared typed range predicate.
 static func eligible_within_leash(
-	center: Vector2, limit: float, candidates: Array[TargetCandidate]
+	center: Vector2, limit: float, candidates: Array[TargetCandidate], cast_origin: Vector2 = Vector2.ZERO,
+	cast_reach: float = -1.0
 ) -> Array[TargetCandidate]:
 	var result: Array[TargetCandidate] = []
 	for candidate: TargetCandidate in candidates:
-		if candidate.alive and candidate.position.distance_to(center) <= limit:
+		if candidate.alive and (candidate.position.distance_to(center) <= limit
+				or (cast_reach >= 0.0 and within_reach(cast_origin, candidate.position, cast_reach))):
 			result.append(candidate)
 	return result
 

@@ -173,10 +173,11 @@ static func _normal_weapon_action(family: StringName) -> ActionDef:
 		normal.delivery_kind = ActionDef.PROJECTILE
 		normal.damage_channel = DamageRequest.MAGIC
 		normal.speed_channel = StatRegistry.CAST_SPEED
-		normal.range_units = 150.0
+		normal.range_units = 300.0
 		normal.projectile_speed_units_s = 300.0
 		normal.projectile_hit_radius = 8.0
-		normal.projectile_expiry_ticks = 60
+		# A range-tolerant shot just past 300 can ceil to 61 ticks.
+		normal.projectile_expiry_ticks = 61
 	else:
 		normal.cancel_windows = [Vector2i(5, 6), Vector2i(15, 16)]
 		normal.cancel_successors = [ActionDef.NO_SUCCESSOR]

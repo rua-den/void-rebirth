@@ -288,7 +288,9 @@ func acquire_target(actor: ActorRef, policy: TargetPolicy) -> ActorRef:
 	var eligible: Array[TargetCandidate] = candidates
 	match policy.mode:
 		TargetPolicy.Mode.LEASH:
-			eligible = TargetSelector.eligible_within_leash(policy.center, policy.leash_limit, candidates)
+			var cast_reach := combatant.attack_range if policy.include_typed_reach and combatant.state.uses_typed_stats() else -1.0
+			eligible = TargetSelector.eligible_within_leash(policy.center, policy.leash_limit, candidates,
+				combatant.position, cast_reach)
 		TargetPolicy.Mode.REACH:
 			eligible = TargetSelector.eligible_within_reach(combatant.position, combatant.attack_range, candidates, combatant.state.uses_typed_stats())
 	var chosen: ActorRef = TargetSelector.select(combatant.target, combatant.position, eligible)
