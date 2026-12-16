@@ -20,6 +20,11 @@ var _cooldowns: Dictionary = {}
 var _class_actions: Dictionary = {}
 # Accepted cancellations constrain any later submission before the next host tick.
 var _cancel_successors: Dictionary = {}
+var _tick_open: bool = false
+var _due: Array[ActionInstance] = []
+var _started: Array[ActionInstance] = []
+var _cancelled: Array[ActionInstance] = []
+var _missed: Array[ActionImpact] = []
 
 
 static func create(generation: int, attempt_id: int) -> ActionScheduler:
@@ -64,6 +69,8 @@ func resource_amount(source: ActorRef) -> int:
 func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 	if _generation < 0:
 		return IntentRejection.NOT_RUNNING
+	if _tick_open:
+		return INVALID_TICK
 	if source == null or target == null or def == null:
 		return IntentRejection.INVALID_PAYLOAD
 	if source.generation != _generation or target.generation != _generation:
@@ -101,26 +108,32 @@ func cancel(source: ActorRef, tick: int) -> StringName:
 		var upper := ActionTiming.duration_ticks(window.y, action.speed_bps)
 		if offset >= lower and offset < upper:
 			_cancel_successors[source.actor_id] = action.definition.cancel_successors.duplicate()
+			_cancelled.append(action.duplicate_instance())
 			_active.erase(source.actor_id)
 			return &""
 	return CANCEL_DENIED
 
 
-## Consume a single contiguous host tick. The pilot receives the host's current
-## positions; production phase split (start before movement, release after movement)
-## is a W1.06 integration gate. Old releases and new zero-windup releases are
-## collected before any HP mutation, then sorted by stable action sequence.
+## Compatibility wrapper for isolated callers. The host uses the two phases below.
 func advance(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -> Array[ActionInstance]:
-	var releases: Array[ActionInstance] = []
+	if not begin_tick(tick, combatants, diagnostics):
+		return []
+	return finish_tick(tick, combatants, diagnostics)
+
+
+## Phase 1: validate starts, snapshot stats and debit resources before movement.
+## No release position is sampled here.
+func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -> bool:
 	if not _valid_next_tick(tick):
 		diagnostics.add(INVALID_TICK, "actions", "tick", "Expected next host tick in attempt.")
-		return releases
+		return false
 	_last_tick = tick
-	# All commands for this boundary have been consumed. A denied submission
-	# never entered the queue; a failed start does not resurrect the old action.
+	_tick_open = true
+	_due.clear()
+	_started.clear()
+	_missed.clear()
 	_cancel_successors.clear()
 	_prune_cooldowns(tick)
-	# Independent from animation, driver speed and number of intents submitted.
 	for id: int in _sorted_ids(_class_actions):
 		var actor := _find(ActorRef.create(_generation, id), combatants)
 		if actor == null or not actor.is_alive():
@@ -134,7 +147,8 @@ func advance(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -
 		if source == null or not source.is_alive():
 			_active.erase(id)
 			continue
-		_collect_release(action, tick, combatants, releases)
+		if not action.released and action.release_tick == tick:
+			_due.append(action)
 		if tick >= action.end_tick:
 			_active.erase(id)
 	for id: int in _sorted_ids(_pending):
@@ -146,12 +160,44 @@ func advance(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -
 		if code != &"":
 			diagnostics.add(code, action.source.label(), "action_start", String(action.definition.action_id))
 			continue
-		_collect_release(action, tick, combatants, releases)
-		# Even a zero-duration action starts at most once per actor per tick.
+		_started.append(action.duplicate_instance())
+		if action.release_tick == tick:
+			_due.append(action)
 		if tick < action.end_tick:
 			_active[id] = action
+	return true
+
+
+## Phase 3: collect the single scheduled release against post-movement positions.
+func finish_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -> Array[ActionInstance]:
+	var releases: Array[ActionInstance] = []
+	if not _tick_open or tick != _last_tick:
+		diagnostics.add(INVALID_TICK, "actions", "tick", "No matching open tick.")
+		return releases
+	for action: ActionInstance in _due:
+		_collect_release(action, tick, combatants, releases)
+	_due.clear()
+	_tick_open = false
 	releases.sort_custom(func(a: ActionInstance, b: ActionInstance) -> bool: return a.sequence < b.sequence)
 	return releases
+
+
+func take_started() -> Array[ActionInstance]:
+	var out: Array[ActionInstance] = _started.duplicate()
+	_started.clear()
+	return out
+
+
+func take_cancelled() -> Array[ActionInstance]:
+	var out: Array[ActionInstance] = _cancelled.duplicate()
+	_cancelled.clear()
+	return out
+
+
+func take_missed() -> Array[ActionImpact]:
+	var out: Array[ActionImpact] = _missed.duplicate()
+	_missed.clear()
+	return out
 
 
 func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> StringName:
@@ -200,7 +246,11 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 	action.released = true
 	var source := _find(action.source, combatants)
 	var target := _find(action.target, combatants)
-	if _validate_target(source, target, action.definition) != &"":
+	var reason := _validate_target(source, target, action.definition)
+	if reason != &"":
+		var missed := ActionImpact.create(action, tick)
+		missed.miss_reason = reason
+		_missed.append(missed)
 		return
 	action.release_origin = source.position
 	action.release_target = target.position
@@ -244,7 +294,7 @@ func _prune_cooldowns(tick: int) -> void:
 
 
 func _valid_next_tick(tick: int) -> bool:
-	return _generation >= 0 and tick >= 0 and tick <= MAX_TICK and (_last_tick < 0 or tick == _last_tick + 1)
+	return not _tick_open and _generation >= 0 and tick >= 0 and tick <= MAX_TICK and (_last_tick < 0 or tick == _last_tick + 1)
 
 
 static func _find(ref: ActorRef, combatants: Dictionary) -> Combatant:

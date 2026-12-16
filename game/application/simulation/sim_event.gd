@@ -6,6 +6,10 @@ extends RefCounted
 
 const ATTACK_HIT: StringName = &"attack_hit"
 const ACTOR_DIED: StringName = &"actor_died"
+const ACTION_STARTED: StringName = &"action_started"
+const ACTION_CANCELLED: StringName = &"action_cancelled"
+const PROJECTILE_RELEASED: StringName = &"projectile_released"
+const ACTION_MISSED: StringName = &"action_missed"
 
 var attempt_id: int = 0
 ## Character that owned the producing attempt, stamped by the host at start.
@@ -16,6 +20,13 @@ var type: StringName = &""
 var actor: ActorRef = ActorRef.none()
 var other_actor: ActorRef = ActorRef.none()
 var amount: int = 0
+var applied_damage: int = 0
+var action_sequence: int = 0
+var action_def_id: StringName = &""
+var origin_family_id: StringName = &""
+var release_tick: int = -1
+var end_tick: int = -1
+var miss_reason: StringName = &""
 
 
 static func create(

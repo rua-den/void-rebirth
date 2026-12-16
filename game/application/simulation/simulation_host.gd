@@ -32,11 +32,17 @@ var _pending_attacks: Array[AttackIntent] = []
 var _pending_stat_changes: Array[StatChangeCommand] = []
 var _pending_boundary_actions: Array[Dictionary] = []
 var _sources: Array[IntentSource] = []
+# Attempt-wide contract: legacy AttackPhase and typed scheduler/delivery are mutually exclusive.
+var _typed_attempt: bool = false
+var _scheduler: ActionScheduler
+var _delivery: ActionDelivery
+var _bound_actions: Dictionary = {}
+var _normal_actions: Dictionary = {}
 
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
 ## old command can never match a new run. Any running generation is stopped first.
-func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"") -> bool:
+func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"", typed_attempt: bool = false) -> bool:
 	if generation < 0:
 		diagnostics.add(ValidationResult.CODE_NEGATIVE, "simulation_host", "generation", "Generation must be nonnegative.")
 		return false
@@ -59,6 +65,10 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 	_tick = 0
 	_next_actor_id = 1
 	_next_event_id = 1
+	_typed_attempt = typed_attempt
+	if _typed_attempt:
+		_scheduler = ActionScheduler.create(_generation, _attempt_id)
+		_delivery = ActionDelivery.create(_generation, _attempt_id)
 	_running = true
 	return true
 
@@ -79,6 +89,11 @@ func stop() -> void:
 	_pending_stat_changes.clear()
 	_pending_boundary_actions.clear()
 	_sources.clear()
+	_bound_actions.clear()
+	_normal_actions.clear()
+	_scheduler = null
+	_delivery = null
+	_typed_attempt = false
 	for connection: Dictionary in stepped.get_connections():
 		stepped.disconnect(connection["callable"] as Callable)
 
@@ -128,7 +143,18 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		diagnostics.merge(spawn_check)
 		return null
 	var ref: ActorRef = ActorRef.create(_generation, _next_actor_id)
-	var state: ActorCombatState = ActorCombatState.create(ref, spawn.profile, spawn.level, spawn.contributions, diagnostics)
+	var definitions: Dictionary = {}
+	var state: ActorCombatState
+	if _typed_attempt:
+		definitions = _validate_bound_actions(spawn, diagnostics)
+		if not diagnostics.is_valid():
+			return null
+		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions, diagnostics)
+	else:
+		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty():
+			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Typed spawn cannot enter a legacy attempt.")
+			return null
+		state = ActorCombatState.create(ref, spawn.profile, spawn.level, spawn.contributions, diagnostics)
 	if state == null:
 		return null
 	var combatant := Combatant.new()
@@ -141,9 +167,39 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	combatant.move_speed = spawn.move_speed
 	combatant.attack_range = spawn.attack_range
 	combatant.attack_interval_ticks = spawn.attack_interval_ticks
+	if _typed_attempt:
+		_bound_actions[ref.actor_id] = definitions
+		_normal_actions[ref.actor_id] = spawn.normal_action_id
+		var normal: ActionDef = definitions[spawn.normal_action_id]
+		combatant.move_speed = state.final_stats().move_speed
+		combatant.attack_range = normal.range_units
 	_combatants[_next_actor_id] = combatant
 	_next_actor_id += 1
 	return ref.duplicate_ref()
+
+
+## Only trusted spawn composition supplies the allowed action catalog. The host
+## stores detached values and resolves intent IDs inside this actor's binding.
+func _validate_bound_actions(spawn: ActorSpawn, diag: ValidationResult) -> Dictionary:
+	var definitions: Dictionary = {}
+	if not spawn.contributions.is_empty():
+		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Legacy contributions in typed attempt.")
+		return definitions
+	for def: ActionDef in spawn.action_definitions:
+		if def == null or definitions.has(def.action_id):
+			diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Null or duplicate action.")
+			return {}
+		diag.merge(def.validate())
+		definitions[def.action_id] = def.duplicate_def()
+	var normal: ActionDef = definitions.get(spawn.normal_action_id)
+	if normal == null or normal.category != ActionDef.NORMAL:
+		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Bound normal action required.")
+		return {}
+	for def: ActionDef in definitions.values():
+		if def.category != ActionDef.CLASS_ACTIVE and def.origin_family_id != normal.origin_family_id:
+			diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Weapon family differs from bound normal.")
+			return {}
+	return definitions
 
 
 ## Removes an actor without a death event or rewards (for example boss-wave cleanup, D01).
@@ -153,6 +209,7 @@ func remove_actor(ref: ActorRef) -> bool:
 		return false
 	_combatants.erase(ref.actor_id)
 	_last_sequence.erase(ref.actor_id)
+	_forget_typed_actor(ref)
 	return true
 
 
@@ -167,7 +224,7 @@ func heal_actor(ref: ActorRef, amount: int) -> int:
 ## Updates enemy movement and attack cadence at the D15-j enrage transition.
 func set_actor_combat_params(ref: ActorRef, move_speed: float, attack_interval_ticks: int) -> bool:
 	var combatant: Combatant = _find(ref)
-	if combatant == null or not is_finite(move_speed) or move_speed < 0.0 or attack_interval_ticks < 1:
+	if combatant == null or _typed_attempt or not is_finite(move_speed) or move_speed < 0.0 or attack_interval_ticks < 1:
 		return false
 	combatant.move_speed = move_speed
 	combatant.attack_interval_ticks = attack_interval_ticks
@@ -231,9 +288,44 @@ func submit_attack(intent: AttackIntent) -> StringName:
 	var code: StringName = _check_intent(intent.header, IntentHeader.Kind.ATTACK, ValidationResult.new(), true)
 	if code != &"":
 		return code
+	if _typed_attempt:
+		var actor_id := intent.header.actor.actor_id
+		var definitions: Dictionary = _bound_actions.get(actor_id, {})
+		var action_id := intent.action_id if intent.action_id != &"" else StringName(_normal_actions.get(actor_id, &""))
+		var def: ActionDef = definitions.get(action_id)
+		if def == null:
+			return IntentRejection.INVALID_PAYLOAD
+		var queued := _scheduler.submit(intent.header.actor, intent.header.target, def)
+		if queued != &"":
+			return queued
+	else:
+		if intent.action_id != &"":
+			return IntentRejection.INVALID_PAYLOAD
+		_pending_attacks.append(intent)
 	_record_sequence(intent.header)
-	_pending_attacks.append(intent)
 	return &""
+
+
+func cancel_action(actor: ActorRef) -> StringName:
+	if not _running or not _typed_attempt:
+		return IntentRejection.NOT_RUNNING
+	if _find(actor) == null:
+		return IntentRejection.UNKNOWN_ACTOR
+	return _scheduler.cancel(actor, _tick)
+
+
+## Trusted attempt setup only; class skill IDs must already be present in the
+## actor's detached spawn binding.
+func register_class_actions(actor: ActorRef, rank_id: StringName, action_ids: Array[StringName],
+		resource_id: StringName, capacity: int, initial: int, regen_amount: int, interval_ticks: int) -> bool:
+	if not _running or not _typed_attempt or _find(actor) == null:
+		return false
+	var definitions: Dictionary = _bound_actions.get(actor.actor_id, {})
+	for id: StringName in action_ids:
+		var def: ActionDef = definitions.get(id)
+		if def == null or def.category != ActionDef.CLASS_ACTIVE or def.resource_id != resource_id:
+			return false
+	return _scheduler.register_class_actions(actor, rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks)
 
 
 ## Queues a phase-0 stat change. Same acceptance rules as intents (generation, liveness).
@@ -247,6 +339,8 @@ func queue_stat_change(
 	var combatant: Combatant = _find(actor)
 	if combatant == null:
 		return IntentRejection.UNKNOWN_ACTOR
+	if _typed_attempt:
+		return IntentRejection.INVALID_PAYLOAD
 	var command := StatChangeCommand.new()
 	command.actor = actor.duplicate_ref()
 	command.level = level
@@ -302,17 +396,67 @@ func step() -> StepResult:
 	_pending_attacks.clear()
 	moves.sort_custom(_move_before)
 	attacks.sort_custom(_attack_before)
+	var action_diag := ValidationResult.new()
+	if _typed_attempt:
+		for action: ActionInstance in _scheduler.take_cancelled():
+			_emit_action_event(result, SimEvent.ACTION_CANCELLED, action)
+		_scheduler.begin_tick(_tick, _combatants, action_diag)
+		for action: ActionInstance in _scheduler.take_started():
+			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
-	var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
-	result.rejections.append_array(attack_result.rejections)
-	for hit: AttackHit in attack_result.hits:
-		result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id, _character_id))
-		_next_event_id += 1
-	_delivered_hit_keys.clear()  # keys only guard repeats within one tick
+	if _typed_attempt:
+		_phase_typed_impacts(result, action_diag)
+	else:
+		var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
+		result.rejections.append_array(attack_result.rejections)
+		for hit: AttackHit in attack_result.hits:
+			result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id, _character_id))
+			_next_event_id += 1
+		_delivered_hit_keys.clear()  # keys only guard repeats within one tick
 	_phase_deaths(result)
 	_tick += 1
 	stepped.emit(result)
 	return result
+
+
+func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
+	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
+	for action: ActionInstance in releases:
+		if action.definition.delivery_kind == ActionDef.PROJECTILE:
+			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action)
+	var outcomes := _scheduler.take_missed()
+	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag))
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return a.action.sequence < b.action.sequence)
+	for outcome: ActionImpact in outcomes:
+		if outcome.damage != null and outcome.damage.accepted:
+			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
+			event.applied_damage = outcome.damage.applied
+		else:
+			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
+			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD
+	if not diag.is_valid():
+		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
+		rejection.diagnostics = diag
+		result.rejections.append(rejection)
+
+
+func _emit_action_event(result: StepResult, kind: StringName, action: ActionInstance, amount: int = 0) -> SimEvent:
+	var event := SimEvent.create(kind, _next_event_id, _tick, action.source, action.target, amount, _attempt_id, _character_id)
+	event.action_sequence = action.sequence
+	event.action_def_id = action.definition.action_id
+	event.origin_family_id = action.definition.origin_family_id
+	event.release_tick = action.release_tick
+	event.end_tick = action.end_tick
+	result.events.append(event)
+	_next_event_id += 1
+	return event
+
+
+func _forget_typed_actor(actor: ActorRef) -> void:
+	if _typed_attempt:
+		_scheduler.forget_actor(actor)
+		_bound_actions.erase(actor.actor_id)
+		_normal_actions.erase(actor.actor_id)
 
 
 func _phase_commands(result: StepResult) -> void:
@@ -349,7 +493,13 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 	for id: int in _sorted_ids():
 		var combatant: Combatant = _combatants[id]
 		if combatant.is_alive():
-			combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
+			if _typed_attempt:
+				var definitions: Dictionary = _bound_actions[id]
+				var normal: ActionDef = definitions[_normal_actions[id]]
+				combatant.move_speed = combatant.state.final_stats().move_speed
+				combatant.cooldown_ticks = maxi(0, _scheduler.cooldown_ready_tick(combatant.actor(), normal.cooldown_group) - _tick)
+			else:
+				combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
 	if _sources.is_empty():
 		return
 	var view: SimulationSnapshot = snapshot()
@@ -379,6 +529,7 @@ func _phase_deaths(result: StepResult) -> void:
 		_next_event_id = death.event_id + 1
 		_combatants.erase(death.actor.actor_id)
 		_last_sequence.erase(death.actor.actor_id)
+		_forget_typed_actor(death.actor)
 
 
 func _check_intent(

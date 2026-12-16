@@ -34,7 +34,7 @@ func is_alive() -> bool:
 
 ## D15-d: reach against a target is attack_range + target.radius.
 func reach_against(other: Combatant) -> float:
-	return attack_range + other.radius
+	return attack_range if state.uses_typed_stats() else attack_range + other.radius
 
 
 func in_reach_of(other: Combatant) -> bool:
