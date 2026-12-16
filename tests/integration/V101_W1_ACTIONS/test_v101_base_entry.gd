@@ -27,6 +27,15 @@ class RefusedDefault extends "res://game/presentation/mvp/mvp_main.gd":
 		quit_requests += 1
 
 
+class RenderFpsSample extends "res://game/presentation/mvp/mvp_main.gd":
+	var sample: int = 0
+	var samples: int = 0
+
+	func _read_render_fps() -> int:
+		samples += 1
+		return sample
+
+
 func before_each() -> void:
 	_previous_force_live = ClassPreview.force_live
 	_quit_policy = get_tree().auto_accept_quit
@@ -636,6 +645,7 @@ func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 		assert_true(_has_heading(main, expected), "Legacy HP plate retains " + expected)
 		assert_false(_has_heading(main, "Kane"))
 		assert_null(main.find_child("Speed_3", true, false), "Stock HUD retains 1×/2×/4×.")
+		assert_null(main.find_child("RenderFps", true, false), "Stock HUD does not gain the V2 render readout.")
 		for control_name: String in ["PauseResume", "StopRun", "QuitButton"]:
 			assert_not_null(main.find_child(control_name, true, false), "The stock HUD keeps " + control_name)
 		assert_null(main.find_child("ReturnToMenu", true, false))
@@ -928,6 +938,10 @@ func test_normal_entry_play_speed_pointer_uses_exact_fixed_tick_scales() -> void
 	# The headless window may otherwise report minimized while testing real input.
 	game.clock().process_window_frame(0.0, false)
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	var actual_fps := main.find_child("RenderFps", true, false) as Label
+	assert_not_null(actual_fps)
+	if actual_fps != null and DisplayServer.get_name() == "headless":
+		assert_eq(actual_fps.text, "FPS —", "Production provider reports no rendered FPS in true headless.")
 	var start_scope := [game.session.generation(), game.session.attempt_id(), game.director.run.wave]
 	var committed := _hashes(DEFAULT_V2)
 	var group := main.find_child("SpeedGroup", true, false)
@@ -963,6 +977,87 @@ func test_normal_entry_play_speed_pointer_uses_exact_fixed_tick_scales() -> void
 	assert_true(game.stop_run().accepted)
 	main.queue_free()
 	await get_tree().process_frame
+
+
+func test_v2_running_render_fps_is_bounded_and_independent_of_combat_speed() -> void:
+	if not _prepare_default_test():
+		return
+	var input_view := _live_pack_viewport(Vector2i(1280, 720))
+	var main := MAIN.instantiate() as Control
+	main.set_script(RenderFpsSample)
+	_default_mains.append(main)
+	input_view.add_child(main)
+	# Godot enables _process on tree entry; drive only our fake presentation frames.
+	main.set_process(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_null(main.find_child("RenderFps", true, false))
+	main.call("_process", 0.30)
+	assert_eq(main.get("samples"), 0, "No polling in the menu.")
+	await _mouse_click(main, "MenuInventory")
+	await _mouse_click(main, "Equip_item_1")
+	await _mouse_click(main, "StartRun")
+	var game: MvpGame = main.get("_game")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	var fps := main.find_child("RenderFps", true, false) as Label
+	assert_not_null(fps, "V2 running HUD exposes the render FPS readout by default.")
+	if fps == null:
+		return
+	assert_eq(fps.text, "FPS —")
+	assert_true(fps.is_visible_in_tree())
+	assert_eq(fps.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	var placeholder_bounds := fps.get_global_rect()
+	var stock := _hashes(DEFAULT_V1)
+	var saved := _hashes(DEFAULT_V2)
+	var tick := game.snapshot().tick
+	main.set("sample", 59)
+	main.call("_process", 0.249)
+	assert_eq(main.get("samples"), 0)
+	assert_eq(fps.text, "FPS —")
+	main.call("_process", 0.002)
+	assert_eq(main.get("samples"), 1)
+	assert_eq(fps.text, "FPS 59")
+	assert_true(main.find_child("RenderFps", true, false) == fps, "Sampling the label cannot rebuild the layout.")
+	assert_true(game.set_time_scale(4).accepted)
+	main.set("sample", 1000)
+	main.call("_process", 0.25)
+	await get_tree().process_frame
+	assert_eq(main.get("samples"), 2)
+	assert_eq(fps.text, "FPS 1000", "Display render rate, not fixed ticks or a multiple of combat speed.")
+	assert_eq(fps.get_global_rect(), placeholder_bounds, "A changing number does not resize the HUD.")
+	assert_eq(game.snapshot().tick, tick)
+	assert_eq(_hashes(DEFAULT_V2), saved)
+	var draws := int(main.get("samples"))
+	await _mouse_click(main, "CombatInventory")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	fps = main.find_child("RenderFps", true, false) as Label
+	assert_not_null(fps)
+	if fps == null:
+		return
+	assert_eq(fps.text, "FPS 1000")
+	assert_eq(main.get("samples"), draws, "Rebuilding Pack does not pull a new FPS sample.")
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		input_view.size = size
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var bounds := fps.get_global_rect()
+		assert_true(main.get_viewport_rect().encloses(bounds))
+		assert_false(bounds.intersects(_button(main, "CombatInventory").get_global_rect()))
+		var pack := main.find_child("PackAndEquipment", true, false) as Control
+		assert_not_null(pack)
+		if pack != null:
+			assert_false(bounds.intersects(pack.get_global_rect()))
+	main.set("sample", -1)
+	main.call("_process", 0.25)
+	assert_eq(fps.text, "FPS —", "Unavailable data is not presented as measured zero or a stale number.")
+	assert_eq(_hashes(DEFAULT_V1), stock)
+	await _mouse_click(main, "ReturnToMenu")
+	await get_tree().process_frame
+	assert_null(main.find_child("RenderFps", true, false))
+	main.call("_process", 1.0)
+	assert_eq(main.get("samples"), draws + 1, "No sampling after leaving battle.")
 
 
 func _push_escape(main: Control) -> void:

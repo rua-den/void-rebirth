@@ -42,6 +42,7 @@ var _menu_inventory_open: bool = false
 var _profile_ready: bool = false
 var _pending_actions: Dictionary = {}
 var _render_accumulator: float = 0.0
+var _render_fps_text: String = CombatHud.RENDER_FPS_UNAVAILABLE
 var _quit_checkpointed: bool = false
 var _startup_load_failed: bool = false
 var _quit_retry_required: bool = false
@@ -135,7 +136,23 @@ func _process(delta: float) -> void:
 	_render_accumulator += delta
 	if _render_accumulator >= 0.25:
 		_render_accumulator = 0.0
+		_update_render_fps()
 		_refresh(_current_read_model())
+
+
+## This is a local render reading, not a simulation or telemetry sample.
+func _read_render_fps() -> int:
+	return 0 if DisplayServer.get_name() == "headless" else Engine.get_frames_per_second()
+
+
+func _update_render_fps() -> void:
+	var label: Label = _hud_controls.get("render_fps")
+	if label == null:
+		return
+	var fps := _read_render_fps()
+	_render_fps_text = "FPS %d" % fps if fps > 0 else CombatHud.RENDER_FPS_UNAVAILABLE
+	if label.text != _render_fps_text:
+		label.text = _render_fps_text
 
 
 func _sample_performance() -> void:
@@ -276,6 +293,8 @@ func _build_shell() -> void:
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
+	if String(model.get("app_state", "")) != "RUNNING":
+		_render_fps_text = CombatHud.RENDER_FPS_UNAVAILABLE
 	if _arena_view != null:
 		_bind_player_visuals(model)
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
@@ -782,7 +801,7 @@ func _show_menu(model: Dictionary) -> void:
 
 
 func _show_combat(model: Dictionary) -> void:
-	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory)
+	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text)
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	# Do not instantiate hundreds of hidden item/detail controls at run
 	# entry. Build committed inventory only when it is actually opened.

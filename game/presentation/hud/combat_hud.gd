@@ -6,12 +6,13 @@ const ProgressTrack = preload("res://game/presentation/hud/progress_track.gd")
 const BOSS_ID: String = "hollow_warden"
 const SPEEDS: Array[int] = [1, 2, 4]
 const INVENTORY_CAPACITY: int = 24
+const RENDER_FPS_UNAVAILABLE := "FPS —"
 
 ## Read-only combat status. Top row: player plate (upper left), area and wave plate (upper centre),
 ## inventory plate (upper right). Run controls live in a compact bottom bar. The builder has no
 ## facade reference; `update` pushes new values into the same nodes, so a tick never rebuilds the
 ## tree and never disturbs focus or scroll.
-static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable) -> Dictionary:
+static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE) -> Dictionary:
 	var controls: Dictionary = {}
 	var class_id: String = String(model.get("class_id", "warrior"))
 
@@ -131,6 +132,16 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var auto_chip := widgets.chip("AUTO COMBAT  ·  IDLE", &"Chip")
 	auto_chip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	side_plate.add_child(auto_chip)
+	var render_fps: Label
+	if bool(model.get("v101", false)) and String(model.get("app_state", "")) == "RUNNING":
+		render_fps = widgets.styled_label(render_fps_text, &"ValueLabel")
+		render_fps.name = "RenderFps"
+		render_fps.custom_minimum_size.x = 128.0
+		render_fps.size_flags_horizontal = Control.SIZE_SHRINK_END
+		render_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		render_fps.clip_text = true
+		render_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side_plate.add_child(render_fps)
 	var inventory_toggle_button := widgets.hud_button(_inventory_text(model, inventory_open), "", toggle_inventory)
 	inventory_toggle_button.name = "CombatInventory"
 	Widgets.set_disabled(inventory_toggle_button, not profile_ready or String(model.get("app_state", "")) == "FAILED")
@@ -143,6 +154,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"inventory_toggle_button": inventory_toggle_button, "level_chip": level_chip, "wave_label": wave_label,
 		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
 		"portrait_frame": frame, "portrait_family": StringName(model.get("weapon_family", "")),
+		"render_fps": render_fps,
 	}
 	update(model, controls, null, inventory_open, false)
 	return controls
