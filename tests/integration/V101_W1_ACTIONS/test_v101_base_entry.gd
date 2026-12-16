@@ -595,11 +595,11 @@ func _seeded_scene_matrix_trial(family: StringName, fps: int, scale: int, observ
 	return result
 
 
-func test_real_seeded_sword_and_wand_keep_same_actions_rewards_and_hp_across_3_by_3_driver() -> void:
+func test_real_seeded_sword_and_wand_keep_same_actions_rewards_and_hp_at_all_four_speeds() -> void:
 	for family: StringName in [&"sword", &"wand"]:
 		var baseline: Dictionary = await _seeded_scene_matrix_trial(family, 60, 1, false)
 		for fps: int in [30, 60, 120]:
-			for scale: int in [1, 2, 4]:
+			for scale: int in [1, 2, 3, 4]:
 				var with_view: Dictionary = await _seeded_scene_matrix_trial(family, fps, scale, true)
 				assert_eq(with_view, baseline, "%s / %d simulated render fps / %dx scale" % [family, fps, scale])
 
@@ -627,6 +627,9 @@ func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 		assert_eq(game.get_read_model()["selected_character_id"], String(character_id))
 		assert_true(_has_heading(main, expected), "Legacy HP plate retains " + expected)
 		assert_false(_has_heading(main, "Kane"))
+		assert_null(main.find_child("Speed_3", true, false), "Stock HUD retains 1×/2×/4×.")
+		assert_false(game.set_time_scale(3).accepted)
+		assert_eq(game.clock().time_scale(), 1)
 		assert_true(game.stop_run().accepted)
 		await get_tree().process_frame
 	main.queue_free()
@@ -888,6 +891,60 @@ func _mouse_click(main: Control, name: String) -> void:
 		mouse.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 		main.get_viewport().push_input(mouse, true)
 		await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func test_normal_entry_play_speed_pointer_uses_exact_fixed_tick_scales() -> void:
+	if not _prepare_default_test():
+		return
+	var input_view := SubViewport.new()
+	input_view.size = Vector2i(1920, 1080)
+	add_child_autofree(input_view)
+	var main := _open_default(input_view)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	await _mouse_click(main, "MenuInventory")
+	await _mouse_click(main, "Equip_item_1")
+	await _mouse_click(main, "StartRun")
+	game.clock().set_process(false)
+	# The headless window may otherwise report minimized while testing real input.
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	var start_scope := [game.session.generation(), game.session.attempt_id(), game.director.run.wave]
+	var committed := _hashes(DEFAULT_V2)
+	var group := main.find_child("SpeedGroup", true, false)
+	assert_not_null(group)
+	if group == null:
+		return
+	var choices: Array[String] = []
+	for child: Node in group.get_children():
+		if child is Button:
+			choices.append(child.text)
+	assert_eq(choices, ["1×", "2×", "3×", "4×"])
+	for scale: int in [2, 3, 4, 1]:
+		var node_name := "Speed_%d" % scale
+		await _mouse_click(main, node_name)
+		assert_eq(game.get_read_model()["time_scale"], scale)
+		assert_eq(game.clock().time_scale(), scale)
+		var active := group.get_node_or_null(node_name) as Button
+		if active != null:
+			assert_eq(active.theme_type_variation, &"SelectedButton")
+		var before := game.snapshot().tick
+		assert_eq(game.clock().advance_frame(CombatConstants.DT), scale)
+		assert_eq(game.snapshot().tick, before + scale, "Speed schedules existing 60 Hz steps.")
+	assert_true(game.set_time_scale(3).accepted)
+	for invalid: int in [0, 5]:
+		assert_false(game.set_time_scale(invalid).accepted)
+		assert_eq(game.get_read_model()["time_scale"], 3)
+		assert_eq(game.clock().time_scale(), 3)
+	assert_eq([game.session.generation(), game.session.attempt_id(), game.director.run.wave], start_scope)
+	var cap_start_tick := game.snapshot().tick
+	assert_eq(game.clock().advance_frame(0.25), 15, "3× retains the existing bounded five-step budget per scale.")
+	assert_eq(game.snapshot().tick, cap_start_tick + 15)
+	assert_eq(_hashes(DEFAULT_V2), committed, "Rate changes are not progress writes.")
+	assert_true(game.stop_run().accepted)
+	main.queue_free()
 	await get_tree().process_frame
 
 

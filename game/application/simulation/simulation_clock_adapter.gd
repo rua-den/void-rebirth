@@ -53,8 +53,8 @@ func set_manual_pause(paused: bool) -> void:
 		_accumulator.clear()
 
 
-func set_time_scale(scale: int) -> bool:
-	return _accumulator.set_time_scale(scale)
+func set_time_scale(scale: int, w1: bool = false) -> bool:
+	return _accumulator.set_time_scale(scale, w1)
 
 
 func time_scale() -> int:

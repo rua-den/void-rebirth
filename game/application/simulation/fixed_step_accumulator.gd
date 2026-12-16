@@ -7,6 +7,7 @@ extends RefCounted
 const MAX_FRAME_DELTA: float = 0.25
 const BASE_MAX_STEPS_PER_FRAME: int = 5
 const ALLOWED_TIME_SCALES: Array[int] = [1, 2, 4]
+const W1_TIME_SCALES: Array[int] = [1, 2, 3, 4]
 
 var _accumulator: float = 0.0
 var _time_scale: int = 1
@@ -16,9 +17,14 @@ func time_scale() -> int:
 	return _time_scale
 
 
-## Returns false (unchanged) when the scale is not one of {1, 2, 4}.
-func set_time_scale(scale: int) -> bool:
-	if not ALLOWED_TIME_SCALES.has(scale):
+## W1 has an additional 3× playback choice; stock clocks still use {1, 2, 4}.
+static func supported_time_scales(w1: bool = false) -> Array[int]:
+	return W1_TIME_SCALES.duplicate() if w1 else ALLOWED_TIME_SCALES.duplicate()
+
+
+## Returns false (unchanged) when the selected playback policy does not allow the scale.
+func set_time_scale(scale: int, w1: bool = false) -> bool:
+	if not supported_time_scales(w1).has(scale):
 		return false
 	_time_scale = scale
 	return true

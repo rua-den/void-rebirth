@@ -16,7 +16,6 @@ signal run_progressed(tick: int, wave: int, cycle: int, phase: StringName, inter
 enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
 const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
-const TIME_SCALES: Array[int] = [1, 2, 4]
 const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
 
 var profile_store: ProfileSaveStore
@@ -207,6 +206,7 @@ func get_read_model() -> Dictionary:
 	if typed:
 		model.merge(_v101.menu_projection(), true)
 		model["v101"] = true
+		model["time_scale_options"] = FixedStepAccumulator.supported_time_scales(true)
 		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
 		model["profile_revision"] = _v101.revision()
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
@@ -392,10 +392,9 @@ func set_paused(paused: bool) -> Dictionary:
 
 
 func set_time_scale(multiplier: int) -> Dictionary:
-	if not TIME_SCALES.has(multiplier):
+	if not session.clock().set_time_scale(multiplier, _v101 != null):
 		return _reject(&"set_time_scale", &"invalid_speed")
 	time_scale = multiplier
-	session.clock().set_time_scale(multiplier)
 	_publish_state()
 	return _accept()
 

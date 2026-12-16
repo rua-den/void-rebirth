@@ -187,7 +187,7 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 	var speed_icon := widgets.icon_rect("speed", 24.0)
 	speed_group.add_child(speed_icon)
 	var speed_buttons: Dictionary = {}
-	for scale: int in SPEEDS:
+	for scale: int in model.get("time_scale_options", SPEEDS):
 		var button := widgets.hud_button("%d×" % scale, "", func(): speed.call(scale))
 		button.name = "Speed_%d" % scale
 		button.custom_minimum_size.x = 64.0
