@@ -4,6 +4,7 @@ extends "res://game/presentation/characters/runtime/rig/equipment_rig.gd"
 ## It does not change the lock, bone lengths, gear stats or item definitions.
 # Keep V0.9.2 muted violet, with the owner's bounded +10% underlay width.
 # Body mass is shared in equipment_rig; do not scale skeleton or mounts.
+const W1WeaponLooks := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
 const LIVE_RIM := Color("6b6078")
 const LIVE_RIM_WIDTH: float = 3.3
 # Live equipment only: body strokes and circles already use AA.
@@ -25,6 +26,9 @@ var _original_colors: Dictionary = {}
 var _trinkets: Dictionary = {}
 var _armor_tier: int = 0
 var _trinket_key: StringName = &""
+var _r02_sprite: Sprite2D
+var _r02_template_id: StringName = &""
+var _r02_loadout: String = ""
 
 func _ready() -> void:
     super._ready()
@@ -179,7 +183,8 @@ func apply_looks(looks: Dictionary) -> void:
     var weapon: GearDisplay.Entry = looks[GearDisplay.SLOT_WEAPON]
     var armor: GearDisplay.Entry = looks[GearDisplay.SLOT_ARMOR]
     var trinket: GearDisplay.Entry = looks[GearDisplay.SLOT_TRINKET]
-    # Keep the tested sword/staff polygon envelope; tier colors follow
+    _apply_registered_weapon(weapon.template_id)
+    # Keep the tested sword/staff polygon envelope as fallback; tier colors follow
     # GearDisplay. Detailed tier silhouettes remain a separate art pass.
     for node: Polygon2D in _original_colors:
         node.color = _original_colors[node]
@@ -207,8 +212,48 @@ func apply_looks(looks: Dictionary) -> void:
         highlight.default_color = poly.color.lightened(0.35)
     set_armor(_armor_tier>0)
 
+func _apply_registered_weapon(template_id: StringName) -> void:
+    if template_id == _r02_template_id:
+        return
+    _r02_template_id = template_id
+    var look := W1WeaponLooks.find_look(template_id)
+    _r02_loadout = String(look.get("loadout", ""))
+    if look.is_empty():
+        if _r02_sprite != null:
+            _r02_sprite.texture = null
+        return
+    if _r02_sprite == null:
+        _r02_sprite = Sprite2D.new()
+        _r02_sprite.name = "W1RegisteredWeapon"
+        _r02_sprite.centered = false
+        _r02_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        _weapon.add_child(_r02_sprite)
+        _weapon.move_child(_r02_sprite, 0) # Draw under the original front hand cap.
+    var pixels := AtlasTexture.new()
+    pixels.atlas = look["atlas"]
+    pixels.region = look["region"]
+    pixels.filter_clip = true
+    _r02_sprite.texture = pixels
+    _r02_sprite.offset = -Vector2(look["pivot"])
+    _r02_sprite.rotation_degrees = look["rotation_degrees"]
+    _r02_sprite.scale = look["scale"]
+
+
+func registered_weapon_sprite() -> Sprite2D:
+    return _r02_sprite
+
+
 func _set_visibility() -> void:
     super._set_visibility()
+    if _r02_sprite != null:
+        var show_registered := _weapon.visible and _r02_sprite.texture != null and _loadout == _r02_loadout
+        _r02_sprite.visible = show_registered
+        if _loadout == "sword":
+            for i: int in range(_sword_parts.size() - 1):
+                _sword_parts[i].visible = not show_registered
+        for i: int in range(_staff.get_child_count() - 1):
+            var stock_part := _staff.get_child(i) as CanvasItem
+            stock_part.visible = not (show_registered and _loadout == "staff")
     # MVP armor is one existing slot, not a newly invented helmet/boot item.
     # Hide the fitting helmet; leather has a light kit, heavier armor has
     # separate leg/boot/shoulder geometry. Bare character remains unpainted.

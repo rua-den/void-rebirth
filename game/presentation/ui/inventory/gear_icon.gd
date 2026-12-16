@@ -1,7 +1,9 @@
 extends Control
-## Procedural, original vector icon for one GearDisplay entry. Pure drawing: it reads the entry's
-## icon_key and colours, owns no state beyond presentation and never alters inventory data.
+## Registered W1 weapon icon or original procedural glyph for one GearDisplay entry.
+## Reads presentation only; never alters inventory data.
 ## Glyphs are authored on a 100x100 canvas and scaled to the control size.
+
+const W1WeaponLooks := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
 
 const TIER_COLORS: Array[Color] = [Color("6b7685"), Color("b4bcc8"), Color("6a9ad8"), Color("b48cff")]
 
@@ -28,6 +30,12 @@ static func create(for_entry: GearDisplay.Entry, extent: float, is_ghost: bool =
 	return icon
 
 
+func registered_icon_texture() -> Texture2D:
+	if entry == null or ghost or not entry.known or entry.slot != GearDisplay.SLOT_WEAPON:
+		return null
+	return W1WeaponLooks.find_look(entry.template_id).get("icon") as Texture2D
+
+
 func _draw() -> void:
 	if entry == null:
 		return
@@ -37,6 +45,10 @@ func _draw() -> void:
 	plate.set_border_width_all(2)
 	plate.set_corner_radius_all(8)
 	draw_style_box(plate, Rect2(Vector2.ZERO, size))
+	var registered := registered_icon_texture()
+	if registered != null:
+		draw_texture_rect(registered, Rect2(size * 0.06, size * 0.88), false)
+		return
 	if entry.tier >= 2 and not ghost:
 		var glow: Color = entry.accent
 		glow.a = 0.14 if entry.tier == 2 else 0.24

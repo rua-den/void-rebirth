@@ -92,12 +92,12 @@ static func _character_entry(model: Dictionary, class_id: String) -> Dictionary:
 
 ## Live rig preview (static portrait where nothing can render). Gear only applies to the chosen
 ## class: the read model carries the equipment of the selected profile alone.
-static func make_preview(class_id: String, model: Dictionary, extent: float, chosen: bool, loop_actions: bool = false) -> Control:
+static func make_preview(class_id: String, model: Dictionary, extent: float, chosen: bool, loop_actions: bool = false, still: bool = false) -> Control:
 	var equipment: Dictionary = model.get("equipment", {}) if chosen else {}
 	var art_class := StringName(class_id)
 	if class_id == "base":
-		art_class = &"mage" if chosen and model.get("weapon_family") == "wand" else &"warrior"
-	return Preview.create(art_class, equipment, extent, loop_actions)
+		art_class = &"mage" if chosen and StringName(model.get("weapon_family", "")) == &"wand" else &"warrior"
+	return Preview.create(art_class, equipment, extent, loop_actions, still)
 
 
 static func make_portrait(class_id: String, extent: float = 68.0) -> TextureRect:

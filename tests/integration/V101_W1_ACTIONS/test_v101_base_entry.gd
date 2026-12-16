@@ -13,6 +13,7 @@ const DEFAULT_V2 := ProfileSaveStore.V101_DIRECTORY
 var _quit_policy: bool
 var _owns_default_fixtures := false
 var _default_mains: Array[Control] = []
+var _previous_force_live: bool
 
 
 class RefusedDefault extends "res://game/presentation/mvp/mvp_main.gd":
@@ -27,6 +28,7 @@ class RefusedDefault extends "res://game/presentation/mvp/mvp_main.gd":
 
 
 func before_each() -> void:
+	_previous_force_live = ClassPreview.force_live
 	_quit_policy = get_tree().auto_accept_quit
 	for directory: String in [DIRECTORY, OTHER_DIRECTORY, STOCK_DISPLAY_DIRECTORY]:
 		DirAccess.make_dir_recursive_absolute(directory)
@@ -34,6 +36,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	ClassPreview.force_live = _previous_force_live
 	for main: Control in _default_mains:
 		if is_instance_valid(main):
 			main.free()
@@ -2419,6 +2422,117 @@ func _live_pack_viewport(size: Vector2i = Vector2i(1920, 1080)) -> SubViewport:
 	return input_view
 
 
+func _assert_w1_registered_pack_icon(main: Control, row_name: String, stem: String) -> void:
+	var card := main.find_child(row_name, true, false)
+	assert_not_null(card)
+	if card == null:
+		return
+	var icon := card.get_child(0).get_child(0)
+	assert_true(icon.has_method("registered_icon_texture"), "The actual Pack row owns the registered icon.")
+	if not icon.has_method("registered_icon_texture"):
+		return
+	var texture := icon.call("registered_icon_texture") as Texture2D
+	assert_not_null(texture)
+	if texture != null:
+		assert_eq(texture.get_size(), Vector2(128, 128))
+		assert_eq(texture.resource_path, "res://assets/characters/equipment/w1_r02/%s_icon.png" % stem)
+
+
+func _assert_w1_registered_held(rig: Node2D, stem: String, region: Rect2, pivot: Vector2, scale: Vector2) -> void:
+	var body := rig.get_node("LockedCharacterBody") as Node2D
+	assert_true(body.has_method("registered_weapon_sprite"), "The actual live rig owns the registered held sprite.")
+	if not body.has_method("registered_weapon_sprite"):
+		return
+	var held := body.call("registered_weapon_sprite") as Sprite2D
+	assert_not_null(held)
+	if held == null:
+		return
+	assert_true(held.is_visible_in_tree())
+	assert_eq(held.get_parent(), body.call("weapon_node"))
+	assert_eq(held.get_parent().get_parent(), body.call("mount_node", "main_hand"))
+	assert_eq(held.get_index(), 0, "Existing hand cap remains in front of the mounted sprite.")
+	assert_eq(held.position, Vector2.ZERO)
+	assert_eq(held.offset, -pivot)
+	assert_eq(held.scale, scale)
+	assert_almost_eq(held.rotation_degrees, 90.0, 0.001)
+	assert_false(held.centered)
+	assert_false(held.flip_h, "The existing mirrored rig already reflects the hand.")
+	var atlas := held.texture as AtlasTexture
+	assert_not_null(atlas)
+	if atlas != null:
+		assert_true(atlas.filter_clip)
+		assert_eq(atlas.region, region)
+		assert_eq(atlas.atlas.resource_path, "res://assets/characters/equipment/w1_r02/%s_atlas.png" % stem)
+
+
+func _assert_w1_preview(main: Control, node_name: String, wand: bool) -> void:
+	var preview := main.find_child(node_name, true, false) as ClassPreview
+	assert_not_null(preview)
+	if preview == null:
+		return
+	assert_eq(preview.class_id, &"mage" if wand else &"warrior", "Preview motion follows the committed family, not Base's default prop.")
+	assert_not_null(preview.rig)
+	if preview.rig != null:
+		if wand:
+			_assert_w1_registered_held(preview.rig, "emberwood", Rect2(0, 0, 96, 320), Vector2(47.03, 232.99), Vector2(0.35, 0.35))
+		else:
+			_assert_w1_registered_held(preview.rig, "sunedge", Rect2(0, 0, 125, 305), Vector2(65, 237), Vector2(0.32, 0.523))
+
+
+func test_w1_weapon_previews_follow_committed_family_through_closed_pack_and_cold_reopen() -> void:
+	if not _prepare_default_test():
+		return
+	ClassPreview.force_live = true # Exercise the actual preview nodes even without native window pixels.
+	var input_view := _live_pack_viewport(Vector2i(1280, 720))
+	var main := _open_default(input_view)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var stock := _hashes(DEFAULT_V1)
+	var game: MvpGame = main.get("_game")
+	await _mouse_click(main, "MenuInventory")
+	_assert_w1_registered_pack_icon(main, "Item_item_1", "sunedge")
+	_assert_w1_registered_pack_icon(main, "Item_item_2", "emberwood")
+	await _mouse_click(main, "Equip_item_1")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_assert_w1_preview(main, "HeroPortrait", false)
+	await _mouse_click(main, "StartRun")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_not_null(_live_wave_body(game, 24.0))
+	var strike := _first_typed_start(game, &"sword")
+	assert_not_null(strike)
+	if strike == null:
+		return
+	var outcomes := _watch_live_swaps(game)
+	await _mouse_click(main, "CombatInventory")
+	await _mouse_click(main, "Equip_item_2")
+	await _mouse_click(main, "CombatInventory")
+	assert_false(bool(main.get("_inventory_open")))
+	assert_eq(outcomes.size(), 0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_assert_w1_preview(main, "HudPortrait", false)
+	var hp_bar := main.find_child("PlayerHpBar", true, false)
+	_step_to_live_outcome(game, outcomes)
+	assert_true(outcomes.size() == 1 and outcomes[0].accepted)
+	await get_tree().process_frame
+	_assert_w1_preview(main, "HudPortrait", true)
+	assert_true(main.find_child("PlayerHpBar", true, false) == hp_bar, "Only the frozen portrait is refreshed.")
+	assert_true(game.return_to_menu().accepted)
+	main.free()
+	var cold := _open_default(input_view)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_assert_w1_preview(cold, "HeroPortrait", true)
+	await _mouse_click(cold, "MenuInventory")
+	_assert_w1_registered_pack_icon(cold, "Slot_weapon", "emberwood")
+	_assert_w1_registered_pack_icon(cold, "Item_item_1", "sunedge")
+	var reopened: V101ProfileRuntime = cold.get("v101_profile_runtime")
+	assert_eq(reopened.weapon_family(), &"wand")
+	assert_eq(_hashes(DEFAULT_V1), stock)
+
+
 func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_run() -> void:
 	if not _prepare_default_test():
 		return
@@ -2445,6 +2559,9 @@ func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_r
 	var confirms_before: int = int(count_confirms.call())
 	await get_tree().process_frame
 	await _mouse_click(main, "CombatInventory")
+	_assert_w1_registered_pack_icon(main, "Slot_weapon", "sunedge")
+	_assert_w1_registered_pack_icon(main, "Item_item_2", "emberwood")
+	_assert_w1_registered_held(rig, "sunedge", Rect2(0, 0, 125, 305), Vector2(65, 237), Vector2(0.32, 0.523))
 	var swap := _button(main, "Equip_item_2")
 	assert_false(swap.disabled, "Normal in-battle Pack must expose legal Weapon SWAP without leaving.")
 	assert_eq(swap.text, "SWAP")
@@ -2472,6 +2589,7 @@ func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_r
 	assert_eq(game.get_read_model().live_weapon_epoch, queued_epoch)
 	assert_eq(count_confirms.call(), confirms_before)
 	assert_eq(runtime.weapon_family(), &"sword")
+	_assert_w1_registered_held(rig, "sunedge", Rect2(0, 0, 125, 305), Vector2(65, 237), Vector2(0.32, 0.523))
 	assert_eq(_hashes(DEFAULT_V2), saved_before)
 	assert_eq(outcome.size(), 0)
 	assert_false(game.clock().is_paused())
@@ -2502,6 +2620,9 @@ func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_r
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_true(String(main.find_child("PackLoadoutFeedback", true, false).text).to_lower().contains("swapped"))
+	_assert_w1_registered_pack_icon(main, "Slot_weapon", "emberwood")
+	_assert_w1_registered_pack_icon(main, "Item_item_1", "sunedge")
+	_assert_w1_registered_held(rig, "emberwood", Rect2(0, 0, 96, 320), Vector2(47.03, 232.99), Vector2(0.35, 0.35))
 	assert_false(_button(main, "Equip_item_1").disabled)
 	assert_true(_button(main, "Unequip_weapon").disabled)
 	assert_not_null(_live_wave_body(game, 90.0))
@@ -2555,6 +2676,7 @@ func test_live_pack_pointer_wand_to_sword_keeps_original_flight_audio_and_stale_
 	assert_true(settled[0].accepted)
 	assert_eq(settled[0].tick, old.end_tick + 1)
 	assert_eq(runtime.weapon_family(), &"sword")
+	_assert_w1_registered_held(rig, "sunedge", Rect2(0, 0, 125, 305), Vector2(65, 237), Vector2(0.32, 0.523))
 	assert_eq(runtime.selected_row().mastery_by_family.get("wand"), 10)
 	assert_eq(game.session.host().bookkeeping_sizes().typed_flights, 0)
 	var hit_cues := audio.recent_requests().filter(func(req: Dictionary) -> bool: return req.get("source") == "hit")
