@@ -9,6 +9,7 @@ var _catalog: Dictionary
 var _profile: Dictionary = {}
 var _items: V101ProfileItems
 var _revision: int = 0
+var _durable_revision: int = 0
 var _reward_pilot: V101ConquestRewards.Pilot
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
@@ -48,7 +49,7 @@ func initialize(initial_seed: int) -> SaveLoadResult:
 		loaded.snapshot = null
 		loaded.status = SaveLoadResult.STATUS_FAILED
 		return loaded
-	_publish(candidate, owner, 1)
+	_publish(candidate, owner, 1, true)
 	return loaded
 
 
@@ -58,6 +59,19 @@ func is_ready() -> bool:
 
 func revision() -> int:
 	return _revision
+
+
+func durable_revision() -> int:
+	return _durable_revision
+
+
+func has_checkpoint_changes() -> bool:
+	return is_ready() and (_revision != _durable_revision or _closed_receipt_prefix > 0)
+
+
+func selected_attempt_counter() -> int:
+	var row: Dictionary = _profile.get("characters", {}).get(String(selected_id()), {})
+	return int(row.get("attempt_counter", 0))
 
 
 func bound_store() -> ProfileSaveStore:
@@ -115,7 +129,7 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
 		return false
-	_publish(candidate, _items, _revision + 1)
+	_publish(candidate, _items, _revision + 1, true)
 	return true
 
 
@@ -130,7 +144,7 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 		expected_revision, context, V101W1BattleContent.base_profile(), operation, id, safe_boundary, _store, diag)
 	if result.is_empty():
 		return false
-	_publish(result.profile, result.items, result.revision)
+	_publish(result.profile, result.items, result.revision, true)
 	return true
 
 
@@ -199,7 +213,7 @@ func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: Validati
 	diag.merge(primary.diagnostics)
 	if not primary.succeeded():
 		return 0
-	_publish(candidate, _items, _revision + 1)
+	_publish(candidate, _items, _revision + 1, true)
 	# All receipts from the first publication belong to older, non-reusable
 	# attempts. The second publication rotates the new high-water to backup
 	# before committing their removal in primary. Do not adopt it on failure.
@@ -319,7 +333,10 @@ func _receipt_count() -> int:
 
 func _checkpoint_receipt_prefix(count: int) -> SaveResult:
 	if count <= 0 or count > _receipt_count():
-		return _store.save_snapshot(SaveSnapshot.create(_profile))
+		var full := _store.save_snapshot(SaveSnapshot.create(_profile))
+		if full.succeeded():
+			_durable_revision = _revision
+		return full
 	var candidate := _profile.duplicate(true)
 	var row: Dictionary = candidate["characters"][String(selected_id())]
 	var claims: Array = row["reward_claim_ids"]
@@ -330,6 +347,7 @@ func _checkpoint_receipt_prefix(count: int) -> SaveResult:
 		# whole in-memory graph/frontier untouched for the next checkpoint.
 		_profile = candidate
 		_closed_receipt_prefix = 0
+		_durable_revision = _revision
 	return saved
 
 
@@ -379,9 +397,11 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101Loa
 	return context
 
 
-func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int) -> void:
+func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int, durable: bool = false) -> void:
 	if StringName(profile.get("last_character_id", "")) != selected_id():
 		_closed_receipt_prefix = 0
 	_profile = profile
 	_items = items
 	_revision = next_revision
+	if durable:
+		_durable_revision = _revision

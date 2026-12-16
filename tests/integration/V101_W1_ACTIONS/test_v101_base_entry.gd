@@ -290,6 +290,10 @@ func test_real_main_never_starts_until_both_attempt_reservation_copies_commit() 
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	assert_false(game.session.is_running())
 	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["attempt_counter"], 1)
+	var failed_wall: Array[int] = [0]
+	_bind_autosave_wall(game, failed_wall)
+	_auto_frame(game, failed_wall, 60_000)
+	assert_eq(writes, [2], "A failed backup reservation never starts periodic writes from the menu.")
 	store.fault_hook = Callable()
 	assert_true(game.start_run(game.get_read_model()["profile_revision"]).accepted)
 	game.clock().set_process(false)
@@ -527,6 +531,7 @@ func _seeded_scene_matrix_trial(family: StringName, fps: int, scale: int, observ
 	var main := _open(_store(), 123, _matrix_pilot())
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
+	_bind_autosave_wall(game, [0])  # Rendering/tick parity must not depend on the runner duration.
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	var arena: ArenaView = main.get("_arena_view")
 	var releases_in_view: Array[int] = []
@@ -633,6 +638,12 @@ func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 		assert_null(main.find_child("ReturnToMenu", true, false))
 		assert_false(game.set_time_scale(3).accepted)
 		assert_eq(game.clock().time_scale(), 1)
+		var stock_hashes := _hashes(STOCK_DISPLAY_DIRECTORY)
+		var wall: Array[int] = [0]
+		_bind_autosave_wall(game, wall)
+		_auto_frame(game, wall, 100)
+		_auto_frame(game, wall, 30_100)
+		assert_eq(_hashes(STOCK_DISPLAY_DIRECTORY), stock_hashes, "Stock V1 never runs the V2 periodic writer.")
 		assert_true(game.stop_run().accepted)
 		await get_tree().process_frame
 	main.queue_free()
@@ -1439,6 +1450,215 @@ func test_public_focus_and_quit_wait_until_wave_completion_unwinds() -> void:
 	assert_eq(writes[0], post_step_writes + 3, "A new frame may checkpoint again.")
 	assert_true(game.session.is_running())
 	game.profile_store.fault_hook = Callable()
+
+
+func _bind_autosave_wall(game: MvpGame, wall: Array[int]) -> void:
+	# Without the new driver the predecessor still reaches the behavioral red assertions.
+	if game.get_property_list().any(func(property: Dictionary) -> bool:
+		return property.name == "_v101_autosave_time_source"):
+		game.set("_v101_autosave_time_source", func() -> int: return wall[0])
+
+
+func _auto_frame(game: MvpGame, wall: Array[int], now_msec: int, delta: float = 0.0) -> void:
+	wall[0] = now_msec
+	game.clock().process_window_frame(delta, false)
+
+
+func test_timed_autosave_is_dirty_only_wall_time_and_retries_at_bounded_deadline() -> void:
+	if not _prepare_default_test():
+		return
+	var stock := _hashes(DEFAULT_V1)
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var wall: Array[int] = [0]
+	_bind_autosave_wall(game, wall)
+	var attempts: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		attempts[0] += 1
+		return attempts[0] == 1
+	var before := _hashes(DEFAULT_V2)
+	_auto_frame(game, wall, 100)
+	_auto_frame(game, wall, 50_100)
+	assert_eq(attempts, [0], "Even a long clean interval cannot enter the writer.")
+	assert_eq(_hashes(DEFAULT_V2), before)
+	var reward := _drive_default_reward(game, &"sword", false)
+	assert_false(reward.is_empty())
+	assert_eq(attempts, [0], "The authoritative kill tick does not save.")
+	_auto_frame(game, wall, 50_200)
+	assert_true(game.set_time_scale(3).accepted)
+	var prior_tick := game.snapshot().tick
+	_auto_frame(game, wall, 60_199, CombatConstants.DT)
+	assert_eq(game.snapshot().tick, prior_tick + 3)
+	assert_eq(attempts, [0], "3× does not accelerate ten real seconds.")
+	var earned := runtime.snapshot()
+	var attempt := game.session.attempt_id()
+	_auto_frame(game, wall, 60_200)
+	assert_eq(attempts, [1])
+	assert_true(game.save_notice.contains("Injected interruption"))
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_eq(runtime.snapshot(), earned)
+	for key: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		assert_eq(_hashes(DEFAULT_V2).get(key), before[key])
+	_auto_frame(game, wall, 70_199)
+	assert_eq(attempts, [1], "An I/O fault cannot cause a hot retry.")
+	_auto_frame(game, wall, 70_200)
+	assert_eq(attempts, [2])
+	assert_eq(game.save_notice, "")
+	assert_eq(game.session.attempt_id(), attempt)
+	assert_eq(game.snapshot().tick, prior_tick + 3)
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), earned)
+	var settled := _hashes(DEFAULT_V2)
+	_auto_frame(game, wall, 100_000)
+	assert_eq(attempts, [2], "The successful write settles the timer until genuinely dirty again.")
+	assert_eq(_hashes(DEFAULT_V2), settled)
+	assert_eq(_hashes(DEFAULT_V1), stock)
+	game.profile_store.fault_hook = Callable()
+
+
+func test_timed_autosave_coalesces_existing_focus_and_wave_checkpoints() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var wall: Array[int] = [0]
+	_bind_autosave_wall(game, wall)
+	var writes: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_verify":
+			writes[0] += 1
+		return false
+	assert_false(_drive_default_reward(game, &"sword", false).is_empty())
+	_auto_frame(game, wall, 1000)
+	_auto_frame(game, wall, 6000)
+	assert_true(game.request_focus_checkpoint().succeeded())
+	_auto_frame(game, wall, 25_000)
+	assert_eq(writes, [1], "Accepted focus save consumes all pending progress.")
+	for _tick: int in 2400:
+		if game.director.run.wave == 2 and game.director.run.phase == ConquestRun.Phase.WAVE:
+			break
+		if game.step() == null:
+			break
+	assert_eq(game.director.run.wave, 2)
+	assert_eq(writes, [2], "Existing immediate Wave 1 completion checkpoint still runs once.")
+	_auto_frame(game, wall, 50_000)
+	assert_eq(writes, [2], "No duplicate timed save after the wave checkpoint.")
+	assert_false(_drive_default_reward(game, &"sword", false).is_empty())
+	_auto_frame(game, wall, 50_100)
+	_auto_frame(game, wall, 60_099)
+	assert_eq(writes, [2])
+	_auto_frame(game, wall, 60_100)
+	assert_eq(writes, [3], "New Wave 2 progress starts its own window.")
+	game.profile_store.fault_hook = Callable()
+
+
+func test_failed_death_checkpoint_is_retried_only_while_its_progress_is_dirty() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var wall: Array[int] = [0]
+	_bind_autosave_wall(game, wall)
+	assert_false(_drive_default_reward(game, &"sword", false).is_empty())
+	var earned := runtime.snapshot()
+	var writes: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		writes[0] += 1
+		return writes[0] == 1
+	_force_return_scene_defeat(game)
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(writes, [1], "The existing immediate death checkpoint is not delayed.")
+	assert_false(game.session.is_running())
+	assert_eq(runtime.snapshot(), earned)
+	var tick := game.snapshot().tick
+	var attempt := game.session.attempt_id()
+	_auto_frame(game, wall, 100)
+	_auto_frame(game, wall, 10_099)
+	assert_eq(writes, [1])
+	_auto_frame(game, wall, 10_100)
+	assert_eq(writes, [2])
+	var saved := earned.duplicate(true)
+	assert_eq(saved.characters.char_1.reward_claim_ids.size(), 1)
+	saved.characters.char_1.reward_claim_ids = []  # The verified failed Wave 1 scope is retired.
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), saved)
+	assert_eq(runtime.snapshot(), saved, "Trim only the proven retired claim, not any earned data.")
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_false(game.session.is_running())
+	assert_eq(game.snapshot().tick, tick)
+	assert_eq(game.session.attempt_id(), attempt)
+	_auto_frame(game, wall, 50_000)
+	assert_eq(writes, [2])
+	game.profile_store.fault_hook = Callable()
+
+
+func test_timed_autosave_never_reuses_failed_host_after_new_primary_attempt_is_consumed() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var wall: Array[int] = [0]
+	_bind_autosave_wall(game, wall)
+	assert_false(_drive_default_reward(game, &"sword", false).is_empty())
+	var writes: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		writes[0] += 1
+		return writes[0] in [1, 3]  # Fail the death checkpoint and Retry's second copy.
+	_force_return_scene_defeat(game)
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	_auto_frame(game, wall, 1000)
+	assert_false(game.retry().accepted)
+	assert_eq(writes, [3])
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(game.session.attempt_id(), 1)
+	assert_eq(runtime.selected_row()["attempt_counter"], 2)
+	var disk := _store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data()
+	assert_eq(disk, runtime.snapshot(), "The first accepted primary included all current awards and consumed attempt 2.")
+	assert_eq(disk.characters.char_1.reward_claim_ids.size(), 1, "The failed second copy has not retired the old receipt yet.")
+	var before := _hashes(DEFAULT_V2)
+	_auto_frame(game, wall, 11_001)
+	_auto_frame(game, wall, 31_001)
+	assert_eq(writes, [3], "Periodic save cannot use the old failed attempt's scope with newer durable high-water.")
+	assert_eq(_hashes(DEFAULT_V2), before)
+	assert_false(game.session.is_running())
+	game.profile_store.fault_hook = Callable()
+
+
+func test_legacy_v2_read_only_normalization_does_not_arm_periodic_menu_save() -> void:
+	if not _prepare_default_test():
+		return
+	var store := _store(DEFAULT_V2)
+	var loaded := V101ProfileBootstrap.initialize(store, 123, V101W1BattleContent.item_catalog())
+	assert_true(loaded.has_profile())
+	var wire := loaded.snapshot.duplicate_data()
+	wire["settings"] = {}
+	for row: Dictionary in wire["characters"].values():
+		row.erase("first_loot_state")
+	var encoded := JSON.stringify(wire)
+	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.FILE_NAME, encoded))
+	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.BACKUP_NAME, encoded + "\n"))
+	var before := _hashes(DEFAULT_V2)
+	var main := _open_default()
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(runtime.is_ready())
+	assert_eq(runtime.snapshot()["settings"]["progression_units"], "points_x100")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	game.clock().set_process(false)
+	var wall: Array[int] = [0]
+	_bind_autosave_wall(game, wall)
+	for now: int in [100, 10_100, 30_000, 80_000]:
+		_auto_frame(game, wall, now)
+	assert_eq(_hashes(DEFAULT_V2), before, "Read-only normalization must not arm a menu timer.")
 
 
 ## Use normal authored startup/player selection; control only the real scheduled

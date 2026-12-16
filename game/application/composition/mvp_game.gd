@@ -17,6 +17,7 @@ enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
 const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
+const _W1_AUTOSAVE_INTERVAL_MS: int = 10_000
 
 var profile_store: ProfileSaveStore
 var world_catalog: WorldCatalog
@@ -54,6 +55,10 @@ var _last_conquest_event_id: int = 0
 var _initialized: bool = false
 var _v101_run_command_in_progress: bool = false
 var _v101_checkpoint_in_progress: bool = false
+var _v101_death_checkpoint_failed: bool = false
+var _v101_autosave_observed_ms: int = -1
+var _v101_autosave_observed_revision: int = -1
+var _v101_autosave_time_source: Callable = Callable(Time, &"get_ticks_msec")
 var _pending_checkpoint: bool = false
 var _paused: bool = false
 var _quit_checkpoint_frame: int = -1
@@ -90,6 +95,8 @@ func _init(
 	session.stepped.connect(_on_stepped)
 	session.host().boundary_action_completed.connect(_on_boundary_action_completed)
 	session.clock().checkpoint_requested.connect(_on_clock_checkpoint)
+	if _v101 != null:
+		session.clock().frame_advanced.connect(_on_v101_autosave_frame)
 	director.conquest_event.connect(_on_conquest_event)
 
 
@@ -700,7 +707,9 @@ func _on_stepped(result: StepResult) -> void:
 		_pending_checkpoint = true
 	if _pending_checkpoint:
 		_pending_checkpoint = false
-		_checkpoint("step_boundary")
+		var saved := _checkpoint("step_boundary")
+		if _v101 != null and app_state == AppState.FAILED:
+			_v101_death_checkpoint_failed = not saved.succeeded()
 	var state_requires_refresh: bool = app_state == AppState.FAILED or checkpoint_processed
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ACTOR_DIED:
@@ -898,8 +907,11 @@ func _checkpoint(reason: String) -> SaveResult:
 			save_notice = rejected.diagnostics.summary()
 			return rejected
 		_v101_checkpoint_in_progress = true
+		_v101_autosave_observed_ms = -1
 		var saved := _v101.checkpoint_current()
 		_v101_checkpoint_in_progress = false
+		if saved.succeeded():
+			_v101_death_checkpoint_failed = false
 		save_notice = "" if saved.succeeded() else "Save failed: %s" % saved.diagnostics.summary()
 		return saved
 	if not _initialized and reason != "character_created":
@@ -1002,6 +1014,8 @@ func _next_action() -> int:
 
 
 func _stop_session() -> void:
+	_v101_autosave_observed_ms = -1
+	_v101_death_checkpoint_failed = false
 	_visual_projection.clear()
 	session.clock().set_manual_pause(false)
 	if session.is_running():
@@ -1019,6 +1033,46 @@ func _template_slots() -> Dictionary:
 		if template != null:
 			result[String(template.template_id)] = String(template.slot)
 	return result
+
+
+## A real monotonic deadline, sampled after all fixed steps in this frame.
+## No game-clock or reward rule depends on the wall clock.
+func _on_v101_autosave_frame(_interpolation: float) -> void:
+	if not _initialized or _v101_store_conflict or not _v101.has_checkpoint_changes():
+		_v101_autosave_observed_ms = -1
+		return
+	if _external_checkpoint_busy() or not _v101_autosave_scope_matches():
+		return
+	var stored_revision := _v101.durable_revision()
+	var now_ms := int(_v101_autosave_time_source.call())
+	if stored_revision != _v101_autosave_observed_revision or _v101_autosave_observed_ms < 0 \
+			or now_ms < _v101_autosave_observed_ms:
+		_v101_autosave_observed_revision = stored_revision
+		_v101_autosave_observed_ms = now_ms
+		return
+	if now_ms - _v101_autosave_observed_ms < _W1_AUTOSAVE_INTERVAL_MS:
+		return
+	var previous_notice := save_notice
+	var saved := _checkpoint("periodic")
+	print("[PLAYTEST][CHECKPOINT] reason=periodic tick=%d status=%s" % [session.host().tick(), String(saved.status)])
+	if not saved.succeeded():
+		_v101_autosave_observed_ms = now_ms
+		last_message = save_notice
+		_publish_state()
+	elif not previous_notice.is_empty():
+		if last_message == previous_notice:
+			last_message = "Progress saved automatically."
+		_publish_state()
+
+
+func _v101_autosave_scope_matches() -> bool:
+	var attempt := session.attempt_id()
+	if _run_character_id == &"" or _run_character_id != _v101.selected_id() or attempt <= 0 \
+			or attempt != director.run.attempt_id or attempt != _v101.selected_attempt_counter():
+		return false
+	if app_state == AppState.RUNNING:
+		return session.is_running()
+	return app_state == AppState.FAILED and _v101_death_checkpoint_failed and not session.is_running()
 
 
 func _on_clock_checkpoint(reason: StringName) -> void:
