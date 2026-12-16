@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "wizard_t1_wand_emberwood",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proposed new wand registration; no approved wand cell found in reviewed contract. Uniform scale; tip upward, 90 degrees clockwise maps to +X forward. Grip center manually selected at (32,252). Scale is a proposed visual transform, not combat reach.",
+  "provenance": "Original AI-generated artwork inspired by user supplied drawing; reference pixels not included.",
+  "parts": [
+    {
+      "part_id": "wand",
+      "role": "gear",
+      "file": "wand.png",
+      "size": [
+        64,
+        320
+      ],
+      "pivot_px": [
+        32,
+        252
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.4,
+        0.4
+      ],
+      "mirror_policy": "rig_once",
+      "layer_role": "weapon_front",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

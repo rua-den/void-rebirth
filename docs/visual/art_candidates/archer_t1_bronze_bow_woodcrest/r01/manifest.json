@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_bronze_bow_woodcrest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proposed Woodcrest registration, informed by legacy bow cell 111x300, not exact legacy geometry; uniform normalization; original pivot and tip points measured from generated pixels. Runtime transform provisional.",
+  "provenance": "Original ImageGen artwork inspired by owner-supplied bow image; no reference pixels retained.",
+  "visual_key": "archer_t1_bronze_bow_woodcrest",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    111,
+    300
+  ],
+  "atlas_sha256": "b79dcea00c0cfd2257fb98a4fe077ce145b2f2104b3a59d6c08ca7e2d4c40f5f",
+  "parts": [
+    {
+      "part_id": "bow",
+      "role": "gear",
+      "file": "sprites/bow.png",
+      "size": [
+        111,
+        300
+      ],
+      "pivot_px": [
+        15.27,
+        147.14
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        -0.4,
+        0.47
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "string_tip_local_px": [
+        [
+          100.05,
+          9.13
+        ],
+        [
+          99.26,
+          290.68
+        ]
+      ],
+      "string_mode": "procedural_separate_candidate",
+      "source_sha256": "735ccb1004518ab3f6e4abf0659a2bfd2b7d98ecde3d1fb9b234323f34286e05",
+      "rect": [
+        0,
+        0,
+        111,
+        300
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "735ccb1004518ab3f6e4abf0659a2bfd2b7d98ecde3d1fb9b234323f34286e05"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "097a1afa11ade0220e9ba912d9670e06e0a38aed1f568ccc0839a4cf1c919641",
+      "sha256": "097a1afa11ade0220e9ba912d9670e06e0a38aed1f568ccc0839a4cf1c919641"
+    }
+  ]
+}

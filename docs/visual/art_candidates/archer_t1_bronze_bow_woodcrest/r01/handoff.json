@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_bronze_bow_woodcrest",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "archer",
+  "tier": 1,
+  "family_id": "bow",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired walnut and bronze provisional art",
+  "base_sha": "912f2f72ddf4334425fbc7a8aa1f1facea68af88",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Generated to established graphite/bronze angular game-art direction. Historical reference inspected in earlier turn at same main; formal both-facing normal-camera comparison not performed."
+  },
+  "eligibility": "Bow is an Archer family, not a Base trial family. Tier 1 eligibility and catalog assignment are not approved. REVIEW_ONLY.",
+  "source_sha256": "620f3d2cebb69c016cf5052db833339c9217fab32112a4b582b72442cf8a8fb2",
+  "reference_sha256": "066237418390788b50d1a9daf9ab9765ff5ab5249930133b8bb057e1874fb230"
+}

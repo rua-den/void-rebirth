@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "brawler_t1_bronze_gauntlets_emberguard",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New Brawler paired geometry; explicit anatomical R/L, one logical weapon slot; provisional cuff-to-wrist anchors.",
+  "provenance": "Original ImageGen source created for VOID from earlier owner-directed design; subsequent normalization uses pinned VOID geometry where stated. No external reference artwork pixels copied.",
+  "parts": [
+    {
+      "part_id": "glove_r",
+      "role": "gear",
+      "file": "glove_r.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        74.55,
+        99.74
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "glove_l",
+      "role": "gear",
+      "file": "glove_l.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        90.0,
+        99.44
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

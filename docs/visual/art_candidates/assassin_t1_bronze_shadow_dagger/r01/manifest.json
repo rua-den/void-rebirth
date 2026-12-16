@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "assassin_t1_bronze_shadow_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proposed single dagger registration; no approved dagger master cell available. Tip up, hand grip sampled at generated source (625,970), clockwise 90 degrees maps blade to rig +X. Uniform scale 0.58 proposed; no rig changes.",
+  "provenance": "Original AI-generated adaptation of owner-supplied AI concept; reference pixels not copied.",
+  "visual_key": "assassin_t1_bronze_shadow_dagger",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    96,
+    192
+  ],
+  "atlas_sha256": "68bef8027e5e7cce1606ed891e68cbd8d8f19a86e5941f44b1ab3504660f67f9",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "sprites/dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        47.51,
+        148.41
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "mirror_policy": "rig_once",
+      "layer_role": "weapon_front",
+      "grip_required": true,
+      "source_sha256": "8fa2814d7fcdceb26794cd97cb4967a36f89345540c3aca5d6383a6f8bc8a234",
+      "rect": [
+        0,
+        0,
+        96,
+        192
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "8fa2814d7fcdceb26794cd97cb4967a36f89345540c3aca5d6383a6f8bc8a234"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2",
+      "sha256": "10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2"
+    }
+  ]
+}

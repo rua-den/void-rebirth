@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "asset_id": "brawler_t1_bronze_gauntlets_emberguard",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "brawler",
+  "tier": 1,
+  "family_id": "gloves",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "912f2f72ddf4334425fbc7a8aa1f1facea68af88",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Graphite/bronze and violet rim informed by same pinned VOID rig and historical gameplay inspected for preceding sword. No exact current both-facing fit comparison. Mirror-derived left piece is proposed."
+  },
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

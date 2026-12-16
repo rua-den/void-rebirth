@@ -1,0 +1,9 @@
+{
+  "structure": "PASS",
+  "godot_import": "NOT_RUN",
+  "rig_fit": "NOT_RUN",
+  "visual_approval": "NOT_RUN",
+  "runtime_integration": "NOT_RUN",
+  "rights_verified": false,
+  "notes": "Original generated adaptation, no external shipping pixels. Structural PNG/padding/pivot checks only. New registration; style, owner approval, import, rig fit, animation, performance and integration NOT_RUN. No extrusion. Publication blocked: local Git DNS failure; connector has blob API but no verified container binary bridge."
+}

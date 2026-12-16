@@ -1,0 +1,11 @@
+{
+  "structure": "PASS",
+  "godot_import": "NOT_RUN",
+  "rig_fit": "NOT_RUN",
+  "visual_approval": "NOT_RUN",
+  "runtime_integration": "NOT_RUN",
+  "rights_verified": false,
+  "notes": "Skill v3.4 offline exact-template and structure validation. Native Godot fit, owner approval, animation, performance, style and runtime integration NOT_RUN. Original pinned master and contract Git blob hashes verified.",
+  "legacy_mask_comparison": "PASS",
+  "legacy_exact_template_gate": "PASS"
+}
