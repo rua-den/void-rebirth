@@ -350,6 +350,41 @@ func queue_stat_change(
 	return &""
 
 
+## Typed stats and an optional enemy normal cadence commit together in phase 0.
+## Already-submitted/started actions keep their detached definitions and timings.
+func queue_stat_change_v101(actor: ActorRef, level: int,
+		contributions: Array[TypedStatContribution], normal_cadence_ticks: int = 0) -> StringName:
+	if not _running:
+		return IntentRejection.NOT_RUNNING
+	if actor == null or actor.generation != _generation:
+		return IntentRejection.GENERATION_MISMATCH
+	var combatant := _find(actor)
+	if combatant == null:
+		return IntentRejection.UNKNOWN_ACTOR
+	if not _typed_attempt:
+		return IntentRejection.INVALID_PAYLOAD
+	var command := StatChangeCommand.new()
+	command.actor = actor.duplicate_ref()
+	command.level = level
+	for contribution: TypedStatContribution in contributions:
+		if contribution == null:
+			return IntentRejection.INVALID_PAYLOAD
+		command.typed_contributions.append(contribution.duplicate_contribution())
+	if normal_cadence_ticks != 0:
+		if normal_cadence_ticks < 1 or combatant.team != Combatant.Team.ENEMY:
+			return IntentRejection.INVALID_PAYLOAD
+		var definitions: Dictionary = _bound_actions[actor.actor_id]
+		var current: ActionDef = definitions[_normal_actions[actor.actor_id]]
+		var replacement := current.duplicate_def()
+		replacement.cooldown_ticks = normal_cadence_ticks
+		replacement.recovery_ticks = normal_cadence_ticks - replacement.windup_ticks
+		if not replacement.validate().is_valid():
+			return IntentRejection.INVALID_PAYLOAD
+		command.typed_normal_action = replacement
+	_pending_stat_changes.append(command)
+	return &""
+
+
 ## Queue one application-owned transaction for phase 0 of this generation. The callback is
 ## invoked only while its actor remains registered and alive.
 func queue_boundary_action(actor: ActorRef, action_id: int, callback: Callable) -> StringName:
@@ -467,7 +502,14 @@ func _phase_commands(result: StepResult) -> void:
 		if combatant == null:
 			result.rejections.append(IntentRejection.create(0, command.actor, IntentRejection.UNKNOWN_ACTOR))
 			continue
-		var change: StatChangeResult = combatant.state.change_stat_inputs(command.level, command.contributions)
+		var change: StatChangeResult
+		if _typed_attempt:
+			change = combatant.state.change_stat_inputs_v101(command.level, command.typed_contributions)
+			if change.accepted and command.typed_normal_action != null:
+				var definitions: Dictionary = _bound_actions[command.actor.actor_id]
+				definitions[command.typed_normal_action.action_id] = command.typed_normal_action
+		else:
+			change = combatant.state.change_stat_inputs(command.level, command.contributions)
 		if not change.accepted:
 			var code: StringName = (
 				IntentRejection.ACTOR_DEAD

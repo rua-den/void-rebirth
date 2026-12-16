@@ -115,6 +115,36 @@ static func enemy_spawn(profile_id: StringName, position: Vector2, level: int) -
 	return spawn
 
 
+## Complete enemy phase inputs, derived from the same stock wave/phase data.
+## The Warden itself is unscaled; its scheduled escorts supply their scale wave.
+static func enemy_phase_rows(profile_id: StringName, wave: int, enraged: bool,
+		diag: ValidationResult) -> Array[TypedStatContribution]:
+	var rows: Array[TypedStatContribution] = []
+	if not ENEMIES.has(profile_id) or wave < 1 or wave > WaveFixture.FINAL_WAVE \
+			or (profile_id == WaveFixture.BOSS_PROFILE and wave != 1) \
+			or (enraged and profile_id != WaveFixture.BOSS_PROFILE):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "w1_enemy", "phase", "Invalid scheduled enemy/wave/phase.")
+		return rows
+	var base := FixtureStatTables.profile(profile_id).base
+	if wave > 1:
+		var scaled := StatCalculator.scale_for_wave(base, wave, FixtureStatTables.ENEMY_HP_PCT_PER_WAVE,
+			FixtureStatTables.ENEMY_ATTACK_PCT_PER_WAVE, diag)
+		if scaled == null:
+			return rows
+		rows.append(TypedStatContribution.create(&"wave_scaling", StatRegistry.MAX_HP,
+			StatRegistry.FLAT, scaled.max_hp - base.max_hp))
+		rows.append(TypedStatContribution.create(&"wave_scaling", StatRegistry.PHYSICAL_ATK,
+			StatRegistry.FLAT, scaled.physical_atk - base.physical_atk))
+	if enraged:
+		var speed_delta := FixtureCombatTables.enraged_move_speed(profile_id) - FixtureCombatTables.move_speed(profile_id)
+		if not is_equal_approx(speed_delta, roundf(speed_delta)):
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "w1_enemy", "enraged_speed", "Expected a whole flat speed change.")
+			return rows
+		rows.append(TypedStatContribution.create(&"boss_enrage", StatRegistry.MOVE_SPEED,
+			StatRegistry.FLAT, int(speed_delta)))
+	return rows
+
+
 static func _normal_weapon_action(family: StringName) -> ActionDef:
 	var normal := ActionDef.new()
 	normal.action_id = StringName("w1_%s_normal" % family)
