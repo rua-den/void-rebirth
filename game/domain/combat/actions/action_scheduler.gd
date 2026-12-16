@@ -317,7 +317,7 @@ static func _validate_target(source: Combatant, target: Combatant, def: ActionDe
 		return IntentRejection.INVALID_PAYLOAD
 	if not source.position.is_finite() or not target.position.is_finite():
 		return IntentRejection.INVALID_PAYLOAD
-	if source.position.distance_to(target.position) > def.range_units + CombatConstants.EPS:
+	if not TargetSelector.within_reach(source.position, target.position, def.range_units):
 		return IntentRejection.OUT_OF_REACH
 	return &""
 

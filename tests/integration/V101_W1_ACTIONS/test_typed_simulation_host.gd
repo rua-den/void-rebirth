@@ -25,7 +25,7 @@ func _def(projectile: bool) -> ActionDef:
 
 
 func _spawn(host: SimulationHost, team: Combatant.Team, pos: Vector2,
-		projectile: bool = false, hp: int = 300) -> ActorRef:
+		projectile: bool = false, hp: int = 300, radius: float = 0.0) -> ActorRef:
 	var base := StatBlock.create(hp, 132, 32)
 	base.magic_atk = 100
 	base.magic_def = 15
@@ -38,6 +38,7 @@ func _spawn(host: SimulationHost, team: Combatant.Team, pos: Vector2,
 	spawn.definition_id = &"fixture"
 	spawn.team = team
 	spawn.position = pos
+	spawn.radius = radius
 	var normal := _def(projectile)
 	var third := normal.duplicate_def()
 	third.action_id = &"fixture_third_variant"
@@ -167,3 +168,76 @@ func test_seedless_fixed_fixture_trace_equal_across_frame_rates_and_driver_scale
 	for fps: int in [30, 60, 120]:
 		for scale: int in [1, 2, 4]:
 			assert_eq(_trace(fps, scale), baseline, "%d FPS / %dx" % [fps, scale])
+
+## PR2-F05. The exact review scenario: a far target with radius 10 must not
+## become sticky; the closer target receives the same four hits as radius zero.
+func test_f05_mage_retargets_unreachable_far_enemy_with_nonzero_radius() -> void:
+	for radius: float in [0.0, 10.0]:
+		var host := _host()
+		var player := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, true, 1000)
+		var far := _spawn(host, Combatant.Team.ENEMY, Vector2(95, 0), false, 1000, radius)
+		host.add_source(MageController.create(player, Vector2.ZERO))
+		host.step()
+		var near := _spawn(host, Combatant.Team.ENEMY, Vector2(60, 0), false, 1000, 10.0)
+		var hits := 0
+		var rejected := 0
+		for i: int in 120:
+			var result := host.step()
+			for event: SimEvent in result.events:
+				if event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(near):
+					hits += 1
+			for rejection: IntentRejection in result.rejections:
+				if rejection.code == IntentRejection.OUT_OF_REACH or rejection.diagnostics.has_code(IntentRejection.OUT_OF_REACH):
+					rejected += 1
+		assert_eq(hits, 4, "radius %s" % radius)
+		assert_eq(rejected, 0, "radius %s" % radius)
+		assert_eq(host.actor_state(far).hp(), 1000)
+		assert_eq(host.actor_state(near).hp(), 660)
+		host.stop()
+
+
+func test_f05_typed_selection_start_and_release_agree_at_reach_boundaries() -> void:
+	for projectile: bool in [false, true]:
+		var reach: float = _def(projectile).range_units
+		for offset: float in [-0.25, 0.0, 0.25]:
+			var host := _host()
+			var player := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, projectile)
+			var enemy := _spawn(host, Combatant.Team.ENEMY, Vector2(reach + offset, 0), false, 300, 10.0)
+			var eligible := offset <= 0.0
+			var chosen := host.acquire_target(player, TargetPolicy.reach())
+			assert_eq(chosen.equals(enemy), eligible)
+			assert_eq(host.submit_attack(AttackIntent.create(1, player, enemy)), &"")
+			var started := host.step()
+			var start_count := 0
+			for event: SimEvent in started.events:
+				if event.type == SimEvent.ACTION_STARTED:
+					start_count += 1
+			assert_eq(start_count, 1 if eligible else 0)
+			_advance(host, 32)
+			var expected_hp := 300 - (85 if projectile else 100) if eligible else 300
+			assert_eq(host.actor_state(enemy).hp(), expected_hp)
+			host.stop()
+
+
+func test_f05_typed_approach_stops_at_center_reach_not_target_radius() -> void:
+	var host := _host()
+	var player := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO)
+	var enemy := _spawn(host, Combatant.Team.ENEMY, Vector2(35, 0), false, 300, 10.0)
+	for sequence: int in range(1, 5):
+		assert_eq(host.submit_move(MoveIntent.toward_target(sequence, player, enemy)), &"")
+		host.step()
+	var position: Vector2 = host.snapshot().find(player).actor.position
+	assert_almost_eq(position.x, 5.0, 0.001)
+	assert_true(host.acquire_target(player, TargetPolicy.reach()).equals(enemy))
+	assert_eq(host.submit_attack(AttackIntent.create(5, player, enemy)), &"")
+	_advance(host, 20)
+	assert_eq(host.actor_state(enemy).hp(), 200)
+	host.stop()
+
+
+func test_f05_legacy_target_query_keeps_radius_inclusive_semantics() -> void:
+	var candidates: Array[TargetCandidate] = [
+		TargetCandidate.create(ActorRef.create(1, 1), Vector2(95, 0), 10.0),
+	]
+	assert_eq(TargetSelector.eligible_within_reach(Vector2.ZERO, 90.0, candidates).size(), 1)
+	assert_eq(TargetSelector.eligible_within_reach(Vector2.ZERO, 90.0, candidates, true).size(), 0)

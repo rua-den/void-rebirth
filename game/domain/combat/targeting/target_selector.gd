@@ -15,17 +15,22 @@ static func eligible_within_leash(
 	return result
 
 
-## Filters living candidates to those with distance <= attack_range + radius + EPS (inclusive).
+## V1 includes target radius. C06/W1 typed actions use inclusive center distance.
+## Use the same effective distance for movement, normal-action queries and action checks.
+static func effective_reach(attack_range: float, target_radius: float, typed: bool) -> float:
+	return attack_range if typed else attack_range + target_radius
+
+
+static func within_reach(origin: Vector2, target: Vector2, reach: float) -> bool:
+	return origin.distance_to(target) <= reach + CombatConstants.EPS
+
+
 static func eligible_within_reach(
-	origin: Vector2, attack_range: float, candidates: Array[TargetCandidate]
+	origin: Vector2, attack_range: float, candidates: Array[TargetCandidate], typed: bool = false
 ) -> Array[TargetCandidate]:
 	var result: Array[TargetCandidate] = []
 	for candidate: TargetCandidate in candidates:
-		if (
-			candidate.alive
-			and origin.distance_to(candidate.position)
-			<= attack_range + candidate.radius + CombatConstants.EPS
-		):
+		if candidate.alive and within_reach(origin, candidate.position, effective_reach(attack_range, candidate.radius, typed)):
 			result.append(candidate)
 	return result
 

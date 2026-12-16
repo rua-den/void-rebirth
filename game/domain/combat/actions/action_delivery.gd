@@ -104,7 +104,7 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 		return false
 	if not release.release_origin.is_finite() or not release.release_target.is_finite() or not release.definition.validate().is_valid():
 		return false
-	if release.release_origin.distance_to(release.release_target) > release.definition.range_units + CombatConstants.EPS:
+	if not TargetSelector.within_reach(release.release_origin, release.release_target, release.definition.range_units):
 		return false
 	var speed: int = release.source_stats.projectile_speed
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
@@ -138,7 +138,7 @@ static func _target_status(release: ActionInstance, combatants: Dictionary, in_f
 		return IntentRejection.TARGET_FRIENDLY
 	if not source.state.uses_typed_stats() or not source.position.is_finite():
 		return IntentRejection.INVALID_PAYLOAD
-	if source.position.distance_to(target.position) > release.definition.range_units + CombatConstants.EPS:
+	if not TargetSelector.within_reach(source.position, target.position, release.definition.range_units):
 		return IntentRejection.OUT_OF_REACH
 	# Both phases consume the same post-movement position snapshot.
 	if source.position != release.release_origin or target.position != release.release_target:

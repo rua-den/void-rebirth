@@ -263,7 +263,7 @@ func acquire_target(actor: ActorRef, policy: TargetPolicy) -> ActorRef:
 		TargetPolicy.Mode.LEASH:
 			eligible = TargetSelector.eligible_within_leash(policy.center, policy.leash_limit, candidates)
 		TargetPolicy.Mode.REACH:
-			eligible = TargetSelector.eligible_within_reach(combatant.position, combatant.attack_range, candidates)
+			eligible = TargetSelector.eligible_within_reach(combatant.position, combatant.attack_range, candidates, combatant.state.uses_typed_stats())
 	var chosen: ActorRef = TargetSelector.select(combatant.target, combatant.position, eligible)
 	combatant.target = chosen
 	return chosen.duplicate_ref()
