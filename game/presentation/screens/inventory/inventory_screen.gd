@@ -65,7 +65,9 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		var how := (" Return to Menu to store an item in Shared Stash. Weapon SWAP still works in place." if live
 			else " Store an item in Shared Stash to make space." if show_stash and not stash_full
 			else " Shared Stash is also full." if show_stash else "")
-		panel.add_child(_notice(widgets, intro + how, true))
+		var hint := _notice(widgets, intro + how, true)
+		hint.name = "TypedPackCapacityHint"
+		panel.add_child(hint)
 	elif lost_drop:
 		panel.add_child(_notice(widgets, "Pack full. The last drop was lost; discard something to make room.", true))
 	elif full:
@@ -172,8 +174,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		if not typed and not look.known:
 			look.display_name = Widgets.humanize(String(template_id))
 			look.description = ""
-		var row := _card(look, false, String(look.slot))
 		var item_id: String = String(entry.get("item_instance_id", ""))
+		var row := _card(look, false, String(look.slot), false, item_id if typed else "")
 		row.name = "Item_%s" % item_id
 		if typed and not item_id.is_empty() and item_id == new_pack_item:
 			var badge := widgets.chip("NEW", &"ChipGold")
@@ -241,8 +243,8 @@ static func _build_stash(panel: VBoxContainer, stash: Array, action: Callable, c
 	scroll.add_child(rows)
 	for entry: Dictionary in stash:
 		var look := _typed_look(entry, String(entry.get("slot_id", "")))
-		var row := _card(look, false, String(look.slot))
 		var id := String(entry.get("item_instance_id", ""))
+		var row := _card(look, false, String(look.slot), false, id)
 		row.name = "StashItem_%s" % id
 		var withdraw := _stash_button(widgets, action, id, false, can_act and not pack_full)
 		if pack_full:
@@ -275,7 +277,8 @@ static func _typed_look(row: Dictionary, slot: String) -> GearDisplay.Entry:
 
 
 ## One gear card: icon, slot and tier caption, tier-coloured name, description. Buttons go in meta "side".
-static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot: bool = false) -> PanelContainer:
+static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot: bool = false,
+		instance_id: String = "") -> PanelContainer:
 	var tier_color: Color = GearIcon.tier_color(look.tier)
 	var card := PanelContainer.new()
 	var box := StyleBoxFlat.new()
@@ -307,6 +310,13 @@ static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot
 	caption.theme_type_variation = &"MutedLabel"
 	caption.add_theme_color_override("font_color", tier_color)
 	caption_row.add_child(caption)
+	# Stable copy number stays useful even after NEW is gone or the game reopens.
+	if instance_id.begins_with("item_") and instance_id.trim_prefix("item_").is_valid_int():
+		var copy_label := Label.new()
+		copy_label.name = "ItemCopyNumber"
+		copy_label.theme_type_variation = &"MutedLabel"
+		copy_label.text = "#" + instance_id.trim_prefix("item_")
+		caption_row.add_child(copy_label)
 	if equipped:
 		var tag := PanelContainer.new()
 		tag.theme_type_variation = &"ChipGold"
