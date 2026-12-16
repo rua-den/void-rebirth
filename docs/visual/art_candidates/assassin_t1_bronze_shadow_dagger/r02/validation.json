@@ -1,0 +1,9 @@
+{
+  "structure": "PASS",
+  "godot_import": "NOT_RUN",
+  "rig_fit": "NOT_RUN",
+  "visual_approval": "NOT_RUN",
+  "runtime_integration": "NOT_RUN",
+  "rights_verified": false,
+  "notes": "Skill v3.4 offline pack and handoff validation only. Native Godot fit, owner approval, animation, performance and integration NOT_RUN. Short world footprint compared with sword; guard is ornate for Tier 1, inspect hand silhouette in actual game."
+}

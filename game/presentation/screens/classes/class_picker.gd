@@ -3,6 +3,7 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Preview = preload("res://game/presentation/screens/preview/class_preview.gd")
 
 const _ROLE_TEXT: Dictionary = {
+	"base": "Your equipped weapon defines your combat style.",
 	"warrior": "Close-range pursuit, strong defense.",
 	"mage": "Long-range casting, steadfast at center.",
 }
@@ -10,12 +11,18 @@ const _ROLE_TEXT: Dictionary = {
 ## Class controls with portraits rendered from the live rig's geometry. Each class is one card
 ## button (`Select_<class>`); portrait and level chip are decorative children of that button.
 static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets, select_character: Callable) -> void:
-	for class_id: String in ["warrior", "mage"]:
-		var item: Dictionary = _character_entry(model, class_id)
+	var typed: bool = bool(model.get("v101", false))
+	var entries: Array = model.get("available_characters", []) if typed else [
+		_character_entry(model, "warrior").merged({"class_id": "warrior"}),
+		_character_entry(model, "mage").merged({"class_id": "mage"})]
+	for item: Dictionary in entries:
+		var class_id := String(item.get("class_id", "base"))
+		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
 		var level: int = int(item.get("level", 1))
-		var chosen: bool = String(model.get("class_id", "")) == class_id
-		var pick := widgets._button("%s%s" % [class_name_of(class_id), "  ✓" if chosen else ""], func(): select_character.call(StringName(class_id)))
-		pick.name = "Select_%s" % class_id
+		var chosen: bool = bool(item.get("selected", false)) if typed else String(model.get("class_id", "")) == class_id
+		var caption := class_name_of(class_id) + ("  " + String(choice) if typed and entries.size() > 1 else "")
+		var pick := widgets._button("%s%s" % [caption, "  ✓" if chosen else ""], func(): select_character.call(choice))
+		pick.name = "Select_%s" % choice
 		pick.theme_type_variation = &"ClassCardButton"
 		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pick.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING)
@@ -45,7 +52,29 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 
 
 static func class_name_of(class_id: String) -> String:
+	if class_id == "base":
+		return "BASE"
 	return "WARRIOR" if class_id == "warrior" else "MAGE"
+
+
+## Player heading only; class cards, actor identity and save ownership are unchanged.
+static func player_display_name(model: Dictionary) -> String:
+	var class_id := String(model.get("class_id", "warrior"))
+	var fallback := class_name_of(class_id)
+	if not bool(model.get("v101", false)) or class_id != "base":
+		return fallback
+	# The facade's class_id can still say Base when an incompatible Rank I is
+	# selected. The ready, selected roster row proves it is an actual Base.
+	var selected := String(model.get("selected_character_id", ""))
+	for entry: Dictionary in model.get("available_characters", []):
+		if (String(entry.get("character_id", "")) == selected
+				and String(entry.get("class_id", "")) == "base"
+				and bool(entry.get("selected", false)) and bool(entry.get("ready", false))):
+			var supplied: Variant = model.get("player_display_name")
+			if supplied is String and not supplied.strip_edges().is_empty():
+				return supplied
+			return "Kane" if selected == "char_1" else fallback
+	return fallback
 
 
 static func role_text(class_id: String) -> String:
@@ -63,9 +92,12 @@ static func _character_entry(model: Dictionary, class_id: String) -> Dictionary:
 
 ## Live rig preview (static portrait where nothing can render). Gear only applies to the chosen
 ## class: the read model carries the equipment of the selected profile alone.
-static func make_preview(class_id: String, model: Dictionary, extent: float, chosen: bool, loop_actions: bool = false) -> Control:
+static func make_preview(class_id: String, model: Dictionary, extent: float, chosen: bool, loop_actions: bool = false, still: bool = false) -> Control:
 	var equipment: Dictionary = model.get("equipment", {}) if chosen else {}
-	return Preview.create(StringName(class_id), equipment, extent, loop_actions)
+	var art_class := StringName(class_id)
+	if class_id == "base":
+		art_class = &"mage" if chosen and StringName(model.get("weapon_family", "")) == &"wand" else &"warrior"
+	return Preview.create(art_class, equipment, extent, loop_actions, still)
 
 
 static func make_portrait(class_id: String, extent: float = 68.0) -> TextureRect:

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_bronze_bow_woodcrest",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "archer",
+  "tier": 1,
+  "family_id": "bow",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "c0d821a9e68c5aa139d44d89172f379a9fd39b25",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Pinned historical gameplay and master viewed; no exact normal-camera both-facing Godot or overlay evidence. Bow string removed from weapon sprite, render procedural string from provisional endpoints; Rank I family, not Base Slingshot."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "New Archer geometry; measured grip and independent string attachments. Legacy bow scale used only as proposed render reference.",
+    "legacy_deviation": true
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_sha256": "4faf9fa3dcfad1996ccaaf118aef8fc5c669556cb243bdb8edbc5d2979bbb437",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}

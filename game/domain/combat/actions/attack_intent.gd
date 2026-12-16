@@ -6,7 +6,12 @@ extends RefCounted
 var header: IntentHeader = IntentHeader.create(0, ActorRef.none(), IntentHeader.Kind.ATTACK)
 
 
-static func create(p_sequence: int, p_actor: ActorRef, p_target: ActorRef) -> AttackIntent:
+## Empty means the actor's bound normal action in a typed attempt.
+var action_id: StringName = &""
+
+
+static func create(p_sequence: int, p_actor: ActorRef, p_target: ActorRef, p_action_id: StringName = &"") -> AttackIntent:
 	var intent := AttackIntent.new()
 	intent.header = IntentHeader.create(p_sequence, p_actor, IntentHeader.Kind.ATTACK, p_target)
+	intent.action_id = p_action_id
 	return intent

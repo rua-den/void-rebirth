@@ -1,0 +1,1 @@
+Original ImageGen output, source SHA256 db63fc1536562ec85399a1c893ff75a6ea11354fcbebfdbfc86ab3c4ed2e2a22. Normalization: {'source_bbox': (137, 21, 650, 1960), 'uniform_scale': 0.1588447653429603, 'paste': (7, 6)}. No external shipping pixels. Rights verification remains open.

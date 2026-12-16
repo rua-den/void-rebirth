@@ -9,5 +9,7 @@ static func create(class_id: StringName, actor: ActorRef, diagnostics: Validatio
 			return WarriorController.create(actor, Vector2.ZERO, null, diagnostics)
 		&"mage":
 			return MageController.create(actor, Vector2.ZERO, null, diagnostics)
+		&"w1_wand":
+			return WarriorController.create(actor, Vector2.ZERO, null, diagnostics, true)
 		_:
 			return null

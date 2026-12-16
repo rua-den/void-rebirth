@@ -10,17 +10,20 @@ enum Mode { ANY, LEASH, REACH }
 var mode: Mode = Mode.ANY
 var center: Vector2 = Vector2.ZERO
 var leash_limit: float = 0.0
+## Typed Wand may fire at already reachable actors outside the pursuit disc.
+var include_typed_reach: bool = false
 
 
 static func any() -> TargetPolicy:
 	return TargetPolicy.new()
 
 
-static func leash(p_center: Vector2, p_leash_limit: float) -> TargetPolicy:
+static func leash(p_center: Vector2, p_leash_limit: float, p_include_typed_reach: bool = false) -> TargetPolicy:
 	var policy := TargetPolicy.new()
 	policy.mode = Mode.LEASH
 	policy.center = p_center
 	policy.leash_limit = p_leash_limit
+	policy.include_typed_reach = p_include_typed_reach
 	return policy
 
 

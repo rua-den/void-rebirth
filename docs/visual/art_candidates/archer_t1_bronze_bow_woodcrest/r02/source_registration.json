@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_bronze_bow_woodcrest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New Archer geometry; measured grip and independent string attachments. Legacy bow scale used only as proposed render reference.",
+  "provenance": "Original ImageGen source created for VOID from earlier owner-directed design; subsequent normalization uses pinned VOID geometry where stated. No external reference artwork pixels copied.",
+  "parts": [
+    {
+      "part_id": "bow",
+      "role": "gear",
+      "file": "bow.png",
+      "size": [
+        111,
+        300
+      ],
+      "pivot_px": [
+        36.2,
+        142.51
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        -0.4,
+        0.47
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "string_tip_local_px": [
+        [
+          82.29,
+          43.72
+        ],
+        [
+          82.29,
+          258.18
+        ]
+      ],
+      "string_mode": "procedural_separate_candidate"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

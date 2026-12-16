@@ -19,6 +19,22 @@
       ]
     },
     {
+      "id": "V101_W1_STATS",
+      "scripts": [
+        "tests/unit/V101_W1_STATS/test_typed_stats.gd",
+        "tests/unit/V101_W1_STATS/test_attribute_allocation.gd",
+        "tests/unit/V101_W1_STATS/test_typed_hp_reconciliation.gd"
+      ]
+    },
+    {
+      "id": "V101_W1_ITEMS",
+      "scripts": [
+        "tests/unit/V101_W1_ITEMS/test_item_roll_contract.gd",
+        "tests/unit/V101_W1_ITEMS/test_profile_items.gd",
+        "tests/unit/V101_W1_ITEMS/test_loadout_transaction.gd"
+      ]
+    },
+    {
       "id": "F03",
       "scripts": [
         "tests/unit/F03/test_target_selection.gd",
@@ -223,6 +239,26 @@
         "tests/unit/V14/test_audio_director.gd",
         "tests/unit/V14/test_audio_synth.gd",
         "tests/scenarios/V14/test_audio_scenarios.gd"
+      ]
+    },
+    {
+      "id": "V101_W1_ACTIONS",
+      "scripts": [
+        "tests/unit/V101_W1_ACTIONS/test_damage_and_timing.gd",
+        "tests/unit/V101_W1_ACTIONS/test_action_scheduler.gd",
+        "tests/unit/V101_W1_ACTIONS/test_action_delivery.gd",
+        "tests/unit/V101_W1_ACTIONS/test_class_action_resource.gd",
+        "tests/integration/V101_W1_ACTIONS/test_typed_simulation_host.gd",
+        "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd",
+        "tests/integration/V101_W1_ACTIONS/test_v101_conquest_scaling.gd",
+        "tests/integration/V101_W1_ACTIONS/test_v101_conquest_rewards.gd"
+      ]
+    },
+    {
+      "id": "V101_W1_PERSISTENCE",
+      "scripts": [
+        "tests/unit/V101_W1_PERSISTENCE/test_item_wire_codec.gd",
+        "tests/integration/V101_W1_PERSISTENCE/test_profile_v2_store.gd"
       ]
     }
   ]

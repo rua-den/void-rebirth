@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "asset_id": "wizard_t1_wand_emberwood",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "wizard",
+  "tier": 1,
+  "family_id": "wand",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "c0d821a9e68c5aa139d44d89172f379a9fd39b25",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Pinned historical gameplay and master viewed; no exact normal-camera both-facing Godot or overlay evidence. Crystal is intentionally visible at small sizes but may look too ornate for Tier 1; review actual camera before promotion."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "New Wand geometry, wider crystal head and readable shaft, uniform art scale. Grip on lower shaft, no legacy staff registration claimed."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_sha256": "db63fc1536562ec85399a1c893ff75a6ea11354fcbebfdbfc86ab3c4ed2e2a22",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}

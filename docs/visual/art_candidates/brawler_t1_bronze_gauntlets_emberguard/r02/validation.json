@@ -1,0 +1,9 @@
+{
+  "structure": "PASS",
+  "godot_import": "NOT_RUN",
+  "rig_fit": "NOT_RUN",
+  "visual_approval": "NOT_RUN",
+  "runtime_integration": "NOT_RUN",
+  "rights_verified": false,
+  "notes": "Skill v3.4 offline pack and handoff validation only. Native Godot fit, owner approval, animation, performance and integration NOT_RUN. Paired art separated into independent cells; off-hand occlusion, cuff fit and fist orientation must be checked in Godot."
+}

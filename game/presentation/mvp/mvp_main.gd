@@ -7,9 +7,12 @@ const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd"
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
+const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
 
-## Optional isolated profile store for harnesses and tests; null uses the default profile.
+## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
 var profile_store: ProfileSaveStore = null
+## Bound V2 context for the same scene; no public launch option or alternate scene.
+var v101_profile_runtime: V101ProfileRuntime = null
 var _widgets := Widgets.new()
 
 var _game: MvpGame
@@ -27,6 +30,7 @@ var _status_toast: PanelContainer
 var _backdrop: Control
 var _inventory_panel: VBoxContainer
 var _inventory_scroll: ScrollContainer
+var _inventory_feedback: Label
 var _inventory_toggle_button: Button
 var _menu_inventory_button: Button
 var _last_model: Dictionary = {}
@@ -39,6 +43,7 @@ var _menu_inventory_open: bool = false
 var _profile_ready: bool = false
 var _pending_actions: Dictionary = {}
 var _render_accumulator: float = 0.0
+var _render_fps_text: String = CombatHud.RENDER_FPS_UNAVAILABLE
 var _quit_checkpointed: bool = false
 var _startup_load_failed: bool = false
 var _quit_retry_required: bool = false
@@ -52,41 +57,75 @@ const _BOSS_VISUAL_BOTTOM: float = 40.0
 var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
 var _performance := PlaytestPerformanceSampler.new()
+var _projectile_trace: ProjectileTrace
 
 func _ready() -> void:
+	if OS.has_feature("editor"):
+		_projectile_trace = ProjectileTrace.new(_write_playtest_projectile)
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
-	_game = MvpGame.new(profile_store)
-	_game.state_changed.connect(_on_state_changed)
-	_game.simulation_advanced.connect(_on_simulation_advanced)
-	_game.combat_events_resolved.connect(_on_combat_events_resolved)
-	_game.event_published.connect(_on_event)
-	_game.action_rejected.connect(_on_rejected)
-	_game.action_completed.connect(_on_action_completed)
+	var binding := ValidationResult.new()
+	if profile_store == null and v101_profile_runtime == null:
+		v101_profile_runtime = _bind_default_w1(binding)
+	if profile_store != null or v101_profile_runtime != null:
+		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
+		_game.state_changed.connect(_on_state_changed)
+		_game.simulation_advanced.connect(_on_simulation_advanced)
+		_game.combat_events_resolved.connect(_on_combat_events_resolved)
+		_game.event_published.connect(_on_event)
+		_game.action_rejected.connect(_on_rejected)
+		_game.action_completed.connect(_on_action_completed)
 	_build_shell()
 	_audio = AudioDirector.new()
 	_audio.name = "AudioDirector"
 	add_child(_audio)
 	_arena_view.audio = _audio
 	get_viewport().gui_focus_changed.connect(_on_gui_focus_changed)
+	if _game == null:
+		_show_startup_failure(binding)
+		return
 	var result: SaveLoadResult = _game.initialize()
 	if result.status == SaveLoadResult.STATUS_FAILED or not result.has_profile():
-		_startup_load_failed = true
-		# A warning, not push_error: the failure is already surfaced in the UI banner, and the
-		# bootstrap gate treats every logged ERROR as a failed run.
-		push_warning("Profile load failed: %s" % result.diagnostics.summary())
-		_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % result.diagnostics.summary()
-		_feedback_expires_msec = 2147483647
-		_refresh(_fallback_menu_model(), true)
-		if _quit_button != null:
-			_quit_button.text = "QUIT WITHOUT SAVING"
-	else:
-		_profile_ready = true
-		_game.clock().frame_advanced.connect(_arena_view.present_frame)
-		_game.attach_clock(self)
-		_refresh(_game.get_read_model(), true)
-		print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+		_show_startup_failure(result.diagnostics)
+		return
+	_profile_ready = true
+	_game.clock().frame_advanced.connect(_arena_view.present_frame)
+	_game.attach_clock(self)
+	_refresh(_game.get_read_model(), true)
+	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+
+
+## Composition only: no local stock fallback or profile I/O if W1 content cannot bind.
+func _bind_default_w1(diag: ValidationResult) -> V101ProfileRuntime:
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := ProfileSaveStore.create_v101(catalog, diag)
+	if store == null:
+		return null
+	var pilot := V101ConquestRewards.create_representative_pilot(catalog, diag)
+	if pilot == null:
+		return null
+	return V101ProfileRuntime.create(store, catalog, diag, pilot)
+
+
+func _uses_v101_profile() -> bool:
+	return v101_profile_runtime != null or profile_store == null \
+		or profile_store.wire_version() == V101ProfileSaveCodec.SAVE_VERSION
+
+
+func _show_startup_failure(diag: ValidationResult) -> void:
+	_startup_load_failed = true
+	if _game != null and _uses_v101_profile():
+		# A refused V2 facade allocated its clock before loading, but never attached it.
+		_game.session.dispose()
+		_game = null
+	# A warning, not push_error: the refusal is surfaced in the disabled menu.
+	var detail := diag.summary()
+	push_warning("Profile load failed: %s" % detail)
+	_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % detail
+	_feedback_expires_msec = 2147483647
+	_refresh(_fallback_menu_model(), true)
+	_quit_button.text = "QUIT WITHOUT SAVING"
 
 
 func _process(delta: float) -> void:
@@ -101,7 +140,23 @@ func _process(delta: float) -> void:
 	_render_accumulator += delta
 	if _render_accumulator >= 0.25:
 		_render_accumulator = 0.0
+		_update_render_fps()
 		_refresh(_current_read_model())
+
+
+## This is a local render reading, not a simulation or telemetry sample.
+func _read_render_fps() -> int:
+	return 0 if DisplayServer.get_name() == "headless" else Engine.get_frames_per_second()
+
+
+func _update_render_fps() -> void:
+	var label: Label = _hud_controls.get("render_fps")
+	if label == null:
+		return
+	var fps := _read_render_fps()
+	_render_fps_text = "FPS %d" % fps if fps > 0 else CombatHud.RENDER_FPS_UNAVAILABLE
+	if label.text != _render_fps_text:
+		label.text = _render_fps_text
 
 
 func _sample_performance() -> void:
@@ -115,6 +170,8 @@ func _flush_performance() -> void:
 	_performance.flush(_last_model, _arena_view)
 
 func _exit_tree() -> void:
+	if _projectile_trace != null:
+		_projectile_trace.clear(&"scene_exit")
 	if _arena_view != null and is_instance_valid(_arena_view) and _arena_view.is_inside_tree():
 		_flush_performance()
 	if _game != null and _profile_ready and not _quit_checkpointed:
@@ -122,7 +179,7 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and _game != null:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and (_game != null or _startup_load_failed):
 		_attempt_checkpoint_and_quit()
 
 
@@ -135,7 +192,7 @@ func _attempt_checkpoint_and_quit() -> void:
 	if not _profile_ready:
 		if _startup_load_failed:
 			_quit_checkpointed = true
-			get_tree().quit()
+			_quit_application()
 		else:
 			_set_feedback("PROFILE UNAVAILABLE  ·  CANNOT SAVE BEFORE QUIT")
 		return
@@ -143,7 +200,7 @@ func _attempt_checkpoint_and_quit() -> void:
 	if result.succeeded():
 		_flush_performance()
 		_quit_checkpointed = true
-		get_tree().quit()
+		_quit_application()
 	else:
 		_quit_checkpointed = false
 		_quit_retry_required = true
@@ -152,11 +209,18 @@ func _attempt_checkpoint_and_quit() -> void:
 			detail = result.diagnostics.summary()
 		if detail.is_empty():
 			detail = "Persistence did not confirm the save"
-		_feedback = "SAVE FAILED  ·  %s  ·  RETRY SAVE & QUIT" % detail
+		var retry_caption := "RETRY SAVE & QUIT"
+		if bool(_last_model.get("v101", false)):
+			retry_caption = "TRY CLOSING AGAIN" if _quit_button == null else "RETRY QUIT"
+		_feedback = "SAVE FAILED  ·  %s  ·  %s" % [detail, retry_caption]
 		_feedback_expires_msec = 2147483647
 		if _quit_button != null:
-			_quit_button.text = "RETRY SAVE & QUIT"
+			_quit_button.text = retry_caption
 		_update_status(_last_model)
+
+
+func _quit_application() -> void:
+	get_tree().quit()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -167,8 +231,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_menu_inventory()
 		get_viewport().set_input_as_handled()
 		return
-	if String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]:
-		var paused: bool = String(_last_model.get("app_state", "")) == "PAUSED"
+	var state := String(_last_model.get("app_state", ""))
+	if bool(_last_model.get("v101", false)) and state in ["RUNNING", "PAUSED", "FAILED"]:
+		if _inventory_open and state != "FAILED":
+			_toggle_inventory()
+		get_viewport().set_input_as_handled()
+	elif state in ["RUNNING", "PAUSED"]:
+		var paused: bool = state == "PAUSED"
 		_dispatch(func(): return _game.set_paused(not paused), "Resumed" if paused else "Paused")
 		get_viewport().set_input_as_handled()
 
@@ -230,13 +299,16 @@ func _build_shell() -> void:
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
+	if String(model.get("app_state", "")) != "RUNNING":
+		_render_fps_text = CombatHud.RENDER_FPS_UNAVAILABLE
 	if _arena_view != null:
-		_arena_view.set_player_equipment(model.get("equipment", {}))
+		_bind_player_visuals(model)
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
 	var arena: ArenaDefinition = model.get("arena")
-	_arena_view.arena = arena if arena != null else _game.arena()
+	if arena != null or _game != null:
+		_arena_view.arena = arena if arena != null else _game.arena()
 	var boss: Dictionary = model.get("boss", {})
 	var boss_present: bool = bool(boss.get("present", false))
 	# Reserve the envelope from the final wave's intermission, before the reveal,
@@ -279,6 +351,7 @@ func _build_presentation(model: Dictionary) -> void:
 		if child != _status_toast: child.queue_free()
 	_inventory_scroll = null
 	_inventory_panel = null
+	_inventory_feedback = null
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
 	var mode := String(model.get("app_state", "MENU"))
@@ -292,10 +365,15 @@ func _build_presentation(model: Dictionary) -> void:
 	tail.alignment = BoxContainer.ALIGNMENT_END
 	tail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
-	_quit_button = _widgets._button("RETRY SAVE & QUIT" if _quit_retry_required else ("QUIT WITHOUT SAVING" if _startup_load_failed else "QUIT"), _attempt_checkpoint_and_quit)
-	_quit_button.name = "QuitButton"
-	_quit_button.custom_minimum_size.x = 130.0
-	tail.add_child(_quit_button)
+	var typed: bool = bool(model.get("v101", false))
+	_quit_button = null
+	if mode == "MENU" or not typed:
+		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
+		var quit_caption := "QUIT WITHOUT SAVING" if _startup_load_failed else "QUIT"
+		_quit_button = _widgets._button(retry_caption if _quit_retry_required else quit_caption, _attempt_checkpoint_and_quit)
+		_quit_button.name = "QuitButton"
+		_quit_button.custom_minimum_size.x = 130.0
+		tail.add_child(_quit_button)
 	_footer.add_child(tail)
 	_update_dynamic_hud(model)
 	_update_status(model)
@@ -355,6 +433,8 @@ func _begin_discard(item_id: String) -> void:
 
 
 func _on_state_changed(model: Dictionary) -> void:
+	if _projectile_trace != null:
+		_projectile_trace.observe_model(model)
 	var previous_state: String = String(_last_model.get("app_state", ""))
 	var previous_character: String = String(_last_model.get("selected_character_id", ""))
 	var previous_equipment: Variant = _last_model.get("equipment", {})
@@ -374,12 +454,15 @@ func _on_state_changed(model: Dictionary) -> void:
 		_menu_inventory_open = false
 	if run_boundary and _arena_view != null and _game != null:
 		print("[PLAYTEST][LIFECYCLE] cleanup boundary=state:%s->%s character=%s generation=%d attempt=%d" % [previous_state, current_state, current_character, int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
-		# Keep the FAILED terminal rig/effect visible until Retry or Leave; the public
+		if current_state == "MENU" and bool(model.get("v101", false)):
+			_quit_retry_required = false
+		# Keep the FAILED terminal rig/effect visible until Retry or exiting the run; the public
 		# simulation_advanced signal still delivers the terminal empty snapshot after stop.
 		if current_state != "FAILED":
 			_arena_view.clear_presentation()
 			if _audio != null:
 				_audio.clear()
+			_bind_player_visuals(model)
 			_arena_view.render(_game.snapshot())
 		else:
 			print("[PLAYTEST][LIFECYCLE] terminal_hold state=FAILED")
@@ -397,18 +480,31 @@ func _on_state_changed(model: Dictionary) -> void:
 	_refresh(_last_model)
 
 
+func _bind_player_visuals(model: Dictionary) -> void:
+	_arena_view.set_typed_player_family(StringName(model.get("weapon_family", "")) if model.get("v101", false) else &"")
+	_arena_view.set_player_equipment(model.get("equipment", {}))
+
+
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
 
 
+func _write_playtest_projectile(row: Dictionary) -> void:
+	print("[PLAYTEST][PROJECTILE] " + JSON.stringify(row))
+
+
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
+	if _projectile_trace != null:
+		_projectile_trace.observe_events(events)
 	var accepted: Array[Dictionary] = CombatPresentationBridge.apply_resolved(_arena_view, events, _last_model)
 	if accepted.is_empty():
 		return
 	var live_player_id: int = _arena_view.player_actor_id()
 	for event: Dictionary in accepted:
 		var event_type: StringName = StringName(str(event.get("type", "")))
-		var is_player_hurt: bool = event_type == SimEvent.ATTACK_HIT and int(event.get("target_id", -1)) == live_player_id
+		var is_player_hurt: bool = (event_type == SimEvent.ATTACK_HIT
+			and int(event.get("target_id", -1)) == live_player_id
+			and (not event.get("typed", false) or int(event.get("applied_damage", 0)) > 0))
 		var is_player_death: bool = event_type == SimEvent.ACTOR_DIED and int(event.get("actor_id", -1)) == live_player_id
 		if is_player_death or is_player_hurt:
 			if is_player_death or _playtest_event_logs < _PLAYTEST_EVENT_LOG_CAP:
@@ -427,7 +523,8 @@ func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "enemy_reward":
 		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
 		var loot: String = String(event.get("loot_status", ""))
-		var earned: String = "EXP +%d" % int(event.get("exp", 0))
+		var earned: String = "EXP +%s" % Widgets.progression_points(
+			int(event.get("exp", 0)), int(event.get("exp_scale", 1)))
 		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
 		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
 		_set_feedback(earned)
@@ -437,6 +534,20 @@ func _scoped_presentation_event(event: Dictionary) -> bool:
 	return CombatPresentationBridge.matches_published(event, _last_model)
 
 func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
+	if command == &"live_weapon_swap":
+		# Immediate rejection is handled by the captured command; its settled
+		# failure is handled exactly once by action_completed below.
+		return
+	if command == &"return_to_menu" and reason == &"save_failed":
+		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
+		return
+	if bool(_last_model.get("v101", false)) and command in [&"equip", &"unequip"]:
+		if reason == V101ProfileItems.CODE_BOUNDARY:
+			_set_feedback(InventoryScreen.LOADOUT_LOCK_MESSAGE)
+			return
+		if reason == V101LoadoutTransaction.CODE_SCOPE:
+			_set_feedback("Pack changed. Pick the item again to change gear.")
+			return
 	_set_feedback("%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()])
 
 
@@ -444,6 +555,14 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	var pending: Dictionary = _pending_actions.get(action_id, {})
 	if pending.is_empty(): return
 	_pending_actions.erase(action_id)
+	if command == &"live_weapon_swap":
+		if succeeded and _audio != null:
+			_audio.play_ui(&"confirm")
+		var newer_save_notice: String = String(_last_model.get("save_notice", ""))
+		_set_feedback(("Weapon swapped." if newer_save_notice.is_empty() else newer_save_notice)
+			if succeeded else _live_weapon_rejection(reason))
+		_show_pack_feedback(succeeded)
+		return
 	var completion: String = ""
 	if succeeded:
 		var save_notice: String = String(_last_model.get("save_notice", ""))
@@ -455,7 +574,41 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	_set_feedback(completion)
 
 
-func _dispatch(action: Callable, success_message: String) -> void:
+## Called by the row builder, never again at click time. Only this control
+## owns the detached, exact view it originally displayed.
+func _capture_live_weapon_swap(item_id: String) -> Callable:
+	var view := _game.live_weapon_swap_view(StringName(item_id))
+	return Callable() if view.is_empty() else _request_live_weapon_swap.bind(view.duplicate())
+
+
+func _request_live_weapon_swap(view: Dictionary) -> void:
+	var result := _game.request_live_weapon_swap(view)
+	var queued: bool = bool(result.get("accepted", false))
+	if queued:
+		# The existing completion consumer needs a nonempty pending receipt.
+		_pending_actions[int(result.action_id)] = {"success_message": "Weapon swapped."}
+		_set_feedback(InventoryScreen.LIVE_SWAP_QUEUED)
+		_refresh(_current_read_model())
+	else:
+		_set_feedback(_live_weapon_rejection(StringName(result.get("reason", ""))))
+	_show_pack_feedback(queued)
+
+
+func _live_weapon_rejection(reason: StringName) -> String:
+	match reason:
+		&"stale_weapon_view":
+			return "Pack changed. Pick the weapon again."
+		&"weapon_swap_pending":
+			return InventoryScreen.LIVE_SWAP_QUEUED
+		&"actor_unavailable":
+			return "Swap cancelled. The run ended."
+		&"run_transition_busy":
+			return "Swap unavailable. Try again."
+		_:
+			return "Weapon swap failed. Try again."
+
+
+func _dispatch(action: Callable, success_message: String, show_in_pack: bool = false) -> void:
 	if not _profile_ready:
 		_set_feedback("PROFILE UNAVAILABLE  ·  ACTION NOT SENT")
 		return
@@ -468,6 +621,15 @@ func _dispatch(action: Callable, success_message: String) -> void:
 		else:
 			var save_notice: String = String(_last_model.get("save_notice", ""))
 			_set_feedback(save_notice if not save_notice.is_empty() else success_message)
+	if show_in_pack:
+		_show_pack_feedback(bool(result.get("accepted", false)))
+
+
+func _show_pack_feedback(accepted: bool) -> void:
+	if is_instance_valid(_inventory_feedback):
+		_inventory_feedback.text = _feedback
+		_inventory_feedback.add_theme_color_override("font_color", VoidTokens.INK if accepted else VoidTokens.DANGER)
+		_inventory_feedback.show()
 
 
 func _set_feedback(message: String) -> void:
@@ -491,10 +653,15 @@ func _make_layout_signature(model: Dictionary) -> String:
 	# inventory in the middle of a fast fight.
 	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
 	if in_menu:
+		shape["can_start"] = model.get("can_start")
+		shape["profile_revision"] = model.get("profile_revision")
 		shape["available_characters"] = model.get("available_characters")
 		shape["areas"] = model.get("areas")
 	if in_menu or _inventory_open:
 		for key: String in ["inventory", "equipment", "stats"]:
+			shape[key] = model.get(key)
+	if _inventory_open and bool(model.get("v101", false)):
+		for key: String in ["live_weapon_enabled", "live_weapon_pending_item", "live_weapon_epoch"]:
 			shape[key] = model.get(key)
 	# Wave, cycle, phase, speed and boss values are pushed into existing HUD nodes.
 	shape["menu_level"] = int(model.get("level", 1)) if in_menu else 0
@@ -518,7 +685,7 @@ func _current_read_model() -> Dictionary:
 
 
 func _fallback_menu_model() -> Dictionary:
-	return {
+	var model := {
 		"app_state": "MENU", "selected_character_id": "player_warrior", "class_id": "warrior",
 		"available_characters": [
 			{"class_id": "warrior", "level": 1}, {"class_id": "mage", "level": 1}
@@ -534,6 +701,10 @@ func _fallback_menu_model() -> Dictionary:
 		"inventory": [], "equipment": {}, "stats": {}, "boss": {"present": false},
 		"save_notice": _feedback, "last_message": ""
 	}
+	if _uses_v101_profile():
+		model.merge({"v101": true, "selected_character_id": "", "class_id": "base",
+			"can_start": false, "available_characters": []}, true)
+	return model
 
 
 func _on_gui_focus_changed(control: Control) -> void:
@@ -586,18 +757,29 @@ func _focus_default() -> void:
 
 ## Screen builders have no facade reference. Only this composition root wires named commands.
 func _screen_actions() -> Dictionary:
+	if not _profile_ready:
+		var ignore_choice := func(_id: StringName): pass
+		var ignore_action := func(): pass
+		return {"select_character": ignore_choice, "select_area": ignore_choice,
+			"start": ignore_action, "toggle_menu_inventory": ignore_action}
+	var revision: int = int(_last_model.get("profile_revision", -1))
+	var choose: Callable = _game.select_character
+	if revision >= 0:
+		choose = func(id: StringName): _game.select_character_id(id, revision)
 	return {
-		"select_character": _game.select_character,
+		"select_character": choose,
 		"select_area": _game.select_area,
-		"start": func(): _dispatch(_game.start_run, "Run started"),
+		"start": func(): _dispatch(func(): return _game.start_run(revision), "Run started"),
 		"toggle_menu_inventory": _toggle_menu_inventory,
 		"pause": func(paused: bool): _dispatch(func(): return _game.set_paused(paused), "Paused" if paused else "Resumed"),
 		"speed": func(scale: int): _dispatch(func(): return _game.set_time_scale(scale), "Speed set to ×%d" % scale),
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),
+		"return_to_menu": func(): _dispatch(_game.return_to_menu, "Returned to menu. Progress saved automatically."),
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
 		"stop": func(): _dispatch(_game.stop_run, "Returned to menu · progress saved"),
-		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id), "Equipment updated"),
-		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot), "Equipment updated"),
+		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),
+		"capture_live_weapon_swap": _capture_live_weapon_swap,
+		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated", true),
 		"discard": _begin_discard,
 		"confirm_discard": _confirm_discard_command,
 		"cancel_discard": _cancel_discard_command,
@@ -626,10 +808,14 @@ func _show_menu(model: Dictionary) -> void:
 	if _menu_inventory_open:
 		_inventory_panel = _build_inventory_panel(model)
 	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready, _menu_inventory_open, _widgets, _screen_actions(), _inventory_panel)
+	if model.has("can_start"):
+		var start := _menu_inventory_button.get_parent().get_node_or_null("StartRun") as Button
+		if start != null:
+			Widgets.set_disabled(start, not _profile_ready or not bool(model["can_start"]))
 
 
 func _show_combat(model: Dictionary) -> void:
-	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory)
+	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text)
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	# Do not instantiate hundreds of hidden item/detail controls at run
 	# entry. Build committed inventory only when it is actually opened.
@@ -648,6 +834,7 @@ func _show_combat(model: Dictionary) -> void:
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	var result: Dictionary = InventoryScreen.build(model, _profile_ready, _confirm_action, _widgets, _screen_actions())
 	_inventory_scroll = result["scroll"]
+	_inventory_feedback = result["loadout_feedback"]
 	return result["panel"]
 
 

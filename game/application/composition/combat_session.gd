@@ -39,13 +39,22 @@ func _init(arena: ArenaDefinition = null) -> void:
 
 ## Starts a new generation (a strictly increasing host generation per start). Returns false and
 ## fills `diagnostics` on failure. Anything from a previous start is stopped/cancelled first.
-func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult, character_id: StringName = &"") -> bool:
+## Supplying an enemy builder selects the typed contract for the entire attempt.
+## Default callers keep the stock spawn fixture and the V1 host contract.
+func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult,
+		character_id: StringName = &"", typed_enemy_builder: Callable = Callable()) -> bool:
+	if _host.weapon_rebind_in_progress():
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "combat_session", "start", "A prepared weapon transaction holds this attempt.")
+		return false
 	_last_start_cancelled = stop()
+	if not typed_enemy_builder.is_null() and not typed_enemy_builder.is_valid():
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "combat_session", "enemy_builder", "Invalid typed enemy builder.")
+		return false
 	_generation_counter += 1
-	if not _host.start(_generation_counter, diagnostics, attempt_id, character_id):
+	if not _host.start(_generation_counter, diagnostics, attempt_id, character_id, typed_enemy_builder.is_valid()):
 		return false
 	_attempt_id = attempt_id
-	_spawner.begin(_generation_counter, attempt_id, run_seed)
+	_spawner.begin(_generation_counter, attempt_id, run_seed, typed_enemy_builder)
 	_host.stepped.connect(_on_host_stepped)
 	_host.add_source(EnemyChaseSource.new())
 	_clock.bind_host(_host)
@@ -55,6 +64,8 @@ func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult, charac
 
 ## Cancels pending spawns (returned, never silently lost), stops the host and unbinds the clock.
 func stop() -> Array[SpawnResult]:
+	if _host.weapon_rebind_in_progress():
+		return []
 	_player_source_bound = false
 	var cancelled: Array[SpawnResult] = _spawner.stop()
 	_host.stop()
@@ -65,6 +76,8 @@ func stop() -> Array[SpawnResult]:
 
 ## Releases the clock Node when the session owns the tree attachment (call after stop()).
 func dispose() -> void:
+	if _host.weapon_rebind_in_progress():
+		return
 	stop()
 	if is_instance_valid(_clock):
 		if _clock.get_parent() != null:
@@ -101,8 +114,8 @@ func clock() -> SimulationClockAdapter:
 	return _clock
 
 
-func snapshot() -> SimulationSnapshot:
-	return _host.snapshot()
+func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
+	return _host.snapshot(include_projectile_visuals)
 
 
 ## One explicit step (headless tests/tools). Same path as the clock adapter.

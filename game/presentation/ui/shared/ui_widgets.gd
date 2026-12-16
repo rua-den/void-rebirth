@@ -37,6 +37,27 @@ class SurfaceStack extends VBoxContainer:
 var _button_serial: int = 0
 
 
+## Format exact integer numerators; do not use floating-point division for text.
+@warning_ignore("integer_division")
+static func progression_points(amount: int, scale: int = 1) -> String:
+	if scale != ProgressionRecord.POINTS_X100_SCALE:
+		return str(amount)
+	var magnitude := absi(amount)
+	var digits := magnitude % scale
+	var whole := "%s%d" % ["-" if amount < 0 else "", magnitude / scale]
+	if digits == 0:
+		return whole
+	return whole + "." + ("%02d" % digits).trim_suffix("0")
+
+
+static func progression_fraction_text(model: Dictionary) -> String:
+	var scale := int(model.get("exp_scale", 1))
+	var goal := int(model.get("exp_to_next", 24))
+	if scale == ProgressionRecord.POINTS_X100_SCALE and goal < 0:
+		return "MAX"
+	return "%s / %s" % [progression_points(int(model.get("exp", 0)), scale), progression_points(goal, scale)]
+
+
 func reset() -> void:
 	_button_serial = 0
 

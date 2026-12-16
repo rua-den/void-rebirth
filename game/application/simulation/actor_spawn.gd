@@ -6,6 +6,10 @@ extends RefCounted
 var profile: ClassStatProfile
 var level: int = 1
 var contributions: Array[StatContribution] = []
+## Trusted typed-attempt composition only; intent payloads never contain definitions.
+var typed_contributions: Array[TypedStatContribution] = []
+var action_definitions: Array[ActionDef] = []
+var normal_action_id: StringName = &""
 var team: Combatant.Team = Combatant.Team.ENEMY
 var definition_id: StringName = &""
 var character_id: StringName = ActorSnapshot.NO_CHARACTER

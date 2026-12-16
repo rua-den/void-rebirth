@@ -34,6 +34,7 @@ var _player_snapshot: CombatantSnapshot
 var _presentation_paused: bool = false
 var _presentation_speed: int = 1
 var _player_equipment: Dictionary = {}
+var _typed_player_family: StringName = &""
 var _terminal_retained: bool = false
 var _live_contacts: Array[Dictionary] = []
 var _contact_fallbacks: int = 0
@@ -73,6 +74,8 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 	# a multi-step frame and could route an event to the previous generation.
 	_enemy_layer.render(snapshot, _previous_snapshot != null)
 	_sync_fx_bindings()
+	if _typed_player_family != &"" and snapshot.running:
+		_fx_layer.sample_typed_flights(snapshot.tick - 1, 0.0, snapshot.guided_projectiles)
 	if not interpolate or _previous_snapshot == null:
 		_draw_positions.clear()
 	_sync_player_rig()
@@ -98,6 +101,7 @@ func _sync_player_rig() -> void:
 			_player_rig = LiveRig.new()
 			_player_rig.name = "PlayerStickmanRig"
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
+			(_player_rig as LiveRig).set_typed_weapon_family(_typed_player_family)
 			_player_rig.apply_equipment(_player_equipment)
 			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
@@ -108,6 +112,8 @@ func _sync_player_rig() -> void:
 
 ## Blend completed positions inside the frame. Spawn and lifecycle boundaries snap immediately.
 func present_frame(interpolation: float) -> void:
+	if _typed_player_family != &"" and _snapshot.running:
+		_fx_layer.sample_typed_flights(_snapshot.tick - 1, interpolation)
 	if _pending_snapshot:
 		_pending_snapshot = false
 		_draw_positions.clear()
@@ -183,6 +189,37 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 			_player_rig.play_death(ref)
 		elif event_type == SimEvent.ATTACK_HIT and int(row.get("target_id", -1)) == _player_rig.actor_ref.actor_id:
 			_player_rig.play_hurt(ActorRef.create(generation, _player_rig.actor_ref.actor_id))
+
+
+## Typed strikes begin at their scoped start event, never from a hit queued for
+## a later cosmetic contact. Arrivals/deaths use the already resolved output.
+func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
+	var rig := _player_rig as LiveRig
+	var feedback: Array[Dictionary] = []
+	var retire_only: Array[Dictionary] = []
+	for row: Dictionary in rows:
+		match row.get("type"):
+			SimEvent.ACTION_STARTED, SimEvent.ACTION_CANCELLED:
+				if rig != null:
+					rig.apply_typed_action_event(row)
+			SimEvent.PROJECTILE_RELEASED:
+				if not _terminal_retained:
+					feedback.append(row)
+			SimEvent.ACTION_MISSED:
+				if row.get("delivery_kind") == ActionDef.PROJECTILE:
+					feedback.append(row)
+			SimEvent.ATTACK_HIT:
+				if int(row.get("applied_damage", 0)) > 0:
+					feedback.append(row)
+				elif row.get("delivery_kind") == ActionDef.PROJECTILE:
+					# A simultaneous impact can consume the flight with no HP left
+					# to subtract. Clear its bolt without hurt, sound or number.
+					retire_only.append(row)
+			SimEvent.ACTOR_DIED:
+				feedback.append(row)
+	_deliver_live_rows(feedback)
+	if not retire_only.is_empty():
+		_fx_layer.apply_events(retire_only)
 
 
 ## Normal gameplay only: the authoritative hit is already resolved, but
@@ -342,6 +379,16 @@ func set_reduced_effects(enabled: bool) -> void:
 	_enemy_layer.set_reduced_cosmetics(enabled)
 
 
+## Only the typed visual binding changes. Gameplay definition stays Base.
+func set_typed_player_family(family: StringName) -> void:
+	if family == _typed_player_family:
+		return
+	_typed_player_family = family
+	_fx_player_id = -1
+	if _player_rig is LiveRig:
+		(_player_rig as LiveRig).set_typed_weapon_family(family)
+
+
 ## Committed facade read-model projection. Presentation never mutates this dictionary.
 func set_player_equipment(equipment: Dictionary) -> void:
 	if _player_equipment == equipment:
@@ -374,6 +421,8 @@ func clear_presentation() -> void:
 
 func retain_terminal_presentation() -> void:
 	_terminal_retained = true
+	if _typed_player_family != &"":
+		_fx_layer.clear_typed_flights()
 
 
 func fx_layer() -> FxLayer:
@@ -392,6 +441,10 @@ func _sync_fx_bindings() -> void:
 		if entry.team == Combatant.Team.PLAYER:
 			player_id = entry.actor.actor.actor_id
 			class_id = entry.actor.definition_id
+			if class_id == &"base":
+				match _typed_player_family:
+					&"wand": class_id = &"mage"
+					&"sword": class_id = &"warrior"
 		elif entry.actor.definition_id == &"hollow_warden":
 			boss_id = entry.actor.actor.actor_id
 	if player_id != _fx_player_id:

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "warrior_t1_bronze_sword_sunedge",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proposed new silhouette. 125x305 cell inspired by lab sword; independently located leather grip, uniform scale 0.50, rotation 90, main_hand. No exact legacy compatibility claimed.",
+  "provenance": "Original ImageGen candidate derived from owner-supplied visual inspiration; no external source pixels in delivery.",
+  "parts": [
+    {
+      "part_id": "sword",
+      "role": "gear",
+      "file": "sprites/sword.png",
+      "size": [
+        125,
+        305
+      ],
+      "pivot_px": [
+        62,
+        256
+      ],
+      "mount_id": "main_hand",
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "rotation_deg": 90,
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

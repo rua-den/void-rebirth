@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "assassin_t1_bronze_shadow_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New dagger geometry. Rotated blade-up then uniformly normalized. Measured grip; no master exists.",
+  "provenance": "Original ImageGen source created for VOID from earlier owner-directed design; subsequent normalization uses pinned VOID geometry where stated. No external reference artwork pixels copied.",
+  "visual_key": "assassin_t1_bronze_shadow_dagger",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    96,
+    192
+  ],
+  "atlas_sha256": "ce612a2d897f9104382e202c0250a062802c3dddde5382d8ab8720febe135468",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "sprites/dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        48.14,
+        145.95
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "ce612a2d897f9104382e202c0250a062802c3dddde5382d8ab8720febe135468",
+      "rect": [
+        0,
+        0,
+        96,
+        192
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "ce612a2d897f9104382e202c0250a062802c3dddde5382d8ab8720febe135468"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "f4e84a76829d50829ca59f09081b0283e027940e2772b548e5a3703558736cee",
+      "sha256": "f4e84a76829d50829ca59f09081b0283e027940e2772b548e5a3703558736cee"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "asset_id": "assassin_t1_bronze_shadow_dagger",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "assassin",
+  "tier": 1,
+  "family_id": "dagger",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "c0d821a9e68c5aa139d44d89172f379a9fd39b25",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Pinned historical gameplay and master viewed; no exact normal-camera both-facing Godot or overlay evidence. Short world footprint compared with sword; guard is ornate for Tier 1, inspect hand silhouette in actual game."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "New dagger geometry. Rotated blade-up then uniformly normalized. Measured grip; no master exists."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_sha256": "6c69b32568889298dce0a517cabd236dde150167a4be1d1b4485faee14f1885c",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}

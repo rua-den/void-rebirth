@@ -17,9 +17,10 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
-from dependencies import LOCK, ROOT, discover_engine, verify_gut
+from dependencies import LOCK, ROOT, discover_engine, sha256, verify_gut
 
 NORMAL_SCRIPT = "tests/unit/F00/test_bootstrap.gd"
+W1_ENTRY_SCRIPT = "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd"
 EXPECTED_TESTS = {
     (NORMAL_SCRIPT, "test_f00_fixture_loads_bootstrap_title"),
     (NORMAL_SCRIPT, "test_compatibility_renderer_is_selected"),
@@ -110,6 +111,7 @@ class Run:
             "acceptance": {},
         }
         self.engine = ""
+        self.isolated_user_root: Path | None = None
 
     def command(self, label: str, argv: list[str], timeout: float) -> dict:
         started = time.monotonic()
@@ -172,8 +174,18 @@ class Run:
         settings_text, replacements = re.subn(
             r'(?m)^config/custom_user_dir_name="[^"]+"$',
             f'config/custom_user_dir_name="{isolated_user_dir}"', settings_text)
-        if replacements != 1:
+        if replacements != 1 or not re.search(r"(?m)^config/use_custom_user_dir=true$", settings_text):
             raise CheckFailure("save_isolation", "Could not assign a unique user:// directory to the isolated test project")
+        platform_name = platform.system()
+        if platform_name == "Darwin":
+            isolated_home = self.output / "userdata" / "home"
+            isolated_home.mkdir()
+            self.env["HOME"] = str(isolated_home)
+            user_data = isolated_home / "Library" / "Application Support"
+        else:
+            user_data = Path(self.env["APPDATA" if platform_name == "Windows" else "XDG_DATA_HOME"])
+        self.isolated_user_root = user_data / isolated_user_dir
+        self.env["VOID_BOOTSTRAP_ISOLATED_USER"] = str(self.isolated_user_root)
         project_settings.write_text(settings_text, encoding="utf-8")
         self.report["isolated_user_data"] = isolated_user_dir
         self.report["clean_import_precondition"] = "isolated source copy; no .godot directory"
@@ -309,6 +321,64 @@ class Run:
             raise CheckFailure("missing_mvp_smoke_marker", "Normal MVP menu did not report its bounded launch marker")
         self.report["acceptance"]["F14-AC01"] = "PASS"
 
+    def v101_normal_launch_smoke(self) -> None:
+        # This process must run the configured entry (no scene, script or game flag).
+        root = self.isolated_user_root
+        if root is None or not root.resolve().is_relative_to(self.output / "userdata") or not re.fullmatch(
+                r"void-rebirth-test-[0-9a-f]{12}", root.name):
+            raise CheckFailure("save_isolation", "W1 normal-launch smoke requires the allocated test user directory")
+        entry_suite = next((row for row in self.report.get("suites", []) if W1_ENTRY_SCRIPT in row["scripts"]), None)
+        if entry_suite is None:
+            # A deliberately narrowed --suites manifest may skip the independent
+            # GUT path guard; never guess where a writer would actually run.
+            self.report["acceptance"]["W1.06-NORMAL-ENTRY"] = "NOT_RUN"
+            return
+        if self.report["acceptance"].get(f"SUITE-{entry_suite['id']}") != "PASS":
+            raise CheckFailure("save_isolation", "The isolated W1 entry guard suite did not pass")
+        suite_lines = (self.output / entry_suite["log"]).read_text(encoding="utf-8", errors="replace").splitlines()
+        if f"W1_ISOLATED_USER_ROOT {root.as_posix()}" not in suite_lines:
+            raise CheckFailure("save_isolation", "Godot did not confirm the exact scratch path used by the entry tests")
+        stock = root / "saves"
+        typed = root / "saves_v101"
+        if any(path.is_file() for folder in (stock, typed) for path in folder.glob("profile*")):
+            raise CheckFailure("save_isolation", "W1 normal-launch smoke requires both disposable profiles to be fresh")
+        stock.mkdir(parents=True, exist_ok=True)
+        sentinel = stock / "profile.json"
+        with sentinel.open("x", encoding="utf-8") as stream:
+            json.dump({"save_version": 1, "last_character_id": "", "characters": {}}, stream)
+            stream.write("\n")
+        expected_stock = {sentinel.name: sha256(sentinel)}
+
+        record = self.command("v101-normal-launch-smoke", [self.engine, "--headless", "--path",
+            str(self.project), "--quit-after", "20"], LOCK["timeouts_seconds"]["smoke"])
+        self.require_success(record)
+        record["verified_isolated_user"] = {"witness_log": entry_suite["log"], "actual_user_root": root.as_posix()}
+        stock_after = {path.name: sha256(path) for path in stock.glob("profile*") if path.is_file()}
+        record["v1_sentinel"] = {"before": expected_stock, "after": stock_after}
+        if stock_after != expected_stock:
+            raise CheckFailure("save_isolation", "W1 normal entry changed or rotated the stock V1 profile")
+        if "[PLAYTEST][LIFECYCLE] profile_ready character=char_1" not in self.text(record).splitlines():
+            raise CheckFailure("missing_v101_entry_marker", "Configured entry did not ready Base char_1")
+        try:
+            primary = typed / "profile.json"
+            profile = json.loads(primary.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys)
+            row = profile["characters"]["char_1"]
+            items = profile["item_instances"]
+            if (profile["save_version"], profile["last_character_id"], row["class_id"],
+                    row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
+                    2, "char_1", "base", 0, {}, "eligible"):
+                raise ValueError("unexpected first-boot profile")
+            if row["inventory"] != ["item_1", "item_2"] or set(items) != {"item_1", "item_2"} or [
+                    (items[item]["template_id"], items[item]["quality_id"]) for item in row["inventory"]
+            ] != [("w1_starter_sword", "bronze"), ("w1_starter_wand", "bronze")]:
+                raise ValueError("expected exactly two canonical Base starter instances")
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise CheckFailure("missing_v101_profile", f"W1 normal entry did not persist its V2 Base: {error}") from error
+        record["v101_initial_profile"] = {"primary_sha256": sha256(primary),
+                                          "reserved_directory": typed.name,
+                                          "character_id": "char_1", "starter_instance_ids": row["inventory"]}
+        self.report["acceptance"]["W1.06-NORMAL-ENTRY"] = "PASS"
+
     def timeout_probe(self) -> None:
         record = self.command("timeout-fixture", [self.engine, "--headless", "--path", str(self.project),
             "-s", "tests/runner/timeout/hang.gd"], LOCK["timeouts_seconds"]["timeout_control"])
@@ -396,6 +466,7 @@ def main() -> int:
                 run.run_suites(manifest, suites)
                 run.smoke()
                 run.mvp_smoke()
+                run.v101_normal_launch_smoke()
                 run.controls()
         run.report["automation_verdict"] = "PASS"
     except (CheckFailure, OSError, ValueError, subprocess.SubprocessError) as error:

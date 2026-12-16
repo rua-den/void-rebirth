@@ -32,10 +32,10 @@ func is_alive() -> bool:
 	return state.is_alive()
 
 
-## D15-d: reach against a target is attack_range + target.radius.
+## V1 radius-inclusive / W1 typed center-distance rule. Movement uses this stop distance.
 func reach_against(other: Combatant) -> float:
-	return attack_range + other.radius
+	return TargetSelector.effective_reach(attack_range, other.radius, state.uses_typed_stats())
 
 
 func in_reach_of(other: Combatant) -> bool:
-	return position.distance_to(other.position) <= reach_against(other) + CombatConstants.EPS
+	return TargetSelector.within_reach(position, other.position, reach_against(other))

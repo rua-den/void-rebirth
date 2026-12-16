@@ -34,6 +34,10 @@ var _live_contact_active := false
 var _live_contact_reached := false
 var _live_contact_first_frame := false
 var _live_hurt_pending := false
+var _typed_family: StringName = &""
+var _typed_action: Dictionary = {}
+var _last_typed_action_id: int = 0
+var _resolved_tick: int = -1
 
 func _ready() -> void:
     _apply_gear()
@@ -66,7 +70,76 @@ func _build_body_renderer() -> Body:
 
 
 func _class_gear() -> String:
-    return "staff" if class_id==&"mage" else "sword"
+    return "staff" if class_id==&"mage" or _typed_family==&"wand" else "sword"
+
+
+## Visual-only binding from the committed menu/run loadout. Base keeps its actor/class identity.
+func set_typed_weapon_family(family: StringName) -> void:
+    var next := family if class_id==&"base" and family in [&"sword", &"wand"] else &""
+    if next==_typed_family:
+        return
+    _typed_family = next
+    _typed_action = {}
+    # The sequence fence belongs to this actor/rig, not to equipped art.
+    # ArenaView creates a new rig on a different actor or attempt.
+    finish_live_contact()
+    # Prepare the stored pose even before this rig enters the tree; _ready
+    # uses that pose on its very first draw, without showing the old gear once.
+    _apply_pose()
+
+
+func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
+    var was_active := not _typed_action.is_empty()
+    if _typed_family!=&"" and actor!=null and actor_ref.equals(actor.actor) and generation==actor_ref.generation:
+        # The host increments before it publishes its snapshot. It names the next tick.
+        _resolved_tick = maxi(_resolved_tick, tick-1)
+        if was_active and resolved_action_pose_time()<0.0:
+            _typed_action = {}
+    super.observe_snapshot(actor,generation,tick)
+    if was_active and not _dead:
+        _apply_pose()
+
+
+## Keep at most one detached action cue for this rig; no timer, hit feedback or
+## presentation frame is allowed to begin a typed strike.
+func apply_typed_action_event(row: Dictionary) -> bool:
+    if (_typed_family==&"" or _dead or not row.get("typed",false)
+            or int(row.get("actor_id",-1))!=actor_ref.actor_id
+            or int(row.get("generation",-1))!=actor_ref.generation
+            or int(row.get("tick",-1))!=_resolved_tick):
+        return false
+    var sequence := int(row.get("action_instance_id",0))
+    if row.get("type")==SimEvent.ACTION_CANCELLED:
+        if _typed_action.is_empty() or sequence!=int(_typed_action.action_instance_id):
+            return false
+        _typed_action = {}
+        _apply_pose()
+        return true
+    if (row.get("type")!=SimEvent.ACTION_STARTED or sequence<=_last_typed_action_id
+            or StringName(row.get("origin_family_id",""))!=_typed_family):
+        return false
+    var start := int(row.get("start_tick",-1))
+    var release := int(row.get("release_tick",-1))
+    var end := int(row.get("end_tick",-1))
+    if start!=_resolved_tick or release<start or end<release:
+        return false
+    _last_typed_action_id = sequence
+    _typed_action = row.duplicate()
+    var aim: Variant = row.get("target_position",Vector2.INF)
+    if aim is Vector2:
+        _facing = resolved_target_facing(aim)
+        _apply_facing()
+    _apply_pose()
+    return true
+
+
+func resolved_action_pose_time() -> float:
+    if _typed_action.is_empty() or _dead:
+        return -1.0
+    var gear := _class_gear()
+    var marker := LIVE_CAST_CONTACT if gear=="staff" else LIVE_SLASH_CONTACT
+    return MotionSampler.resolved_action_time(_resolved_tick,int(_typed_action.start_tick),
+        int(_typed_action.release_tick),int(_typed_action.end_tick),marker,_motion.duration(_motion.attack_id(gear)))
 
 func _clip_length(clip: StringName) -> float:
     if not _motion_ready:
@@ -155,6 +228,7 @@ func play_hurt(p_actor_ref: ActorRef) -> bool:
 func play_death(p_actor_ref: ActorRef) -> bool:
     var accepted := super.play_death(p_actor_ref)
     if accepted:
+        _typed_action = {}
         _live_contact_active = false
         _live_contact_reached = false
         _live_contact_first_frame = false
@@ -183,7 +257,7 @@ func facing_direction() -> float:
     return _facing
 
 func _allows_movement_facing() -> bool:
-    return not (_action_active or _hurt_active or _dead or _presentation_paused)
+    return not (_action_active or not _typed_action.is_empty() or _hurt_active or _dead or _presentation_paused)
 
 func _apply_gear() -> void:
     if is_instance_valid(_body) and _body.is_node_ready() and _gear.has(GearDisplay.SLOT_WEAPON):
@@ -195,9 +269,13 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     var gear := _class_gear()
     var clip := _motion.idle_id(gear)
     var time := _clock
+    var typed_time := resolved_action_pose_time()
     if _dead:
         clip = "death"
         time = _death_t
+    elif typed_time>=0.0 and (not _hurt_active or _resolved_tick<=int(_typed_action.release_tick)):
+        clip = _motion.attack_id(gear)
+        time = typed_time
     elif _hurt_active:
         clip = "hit"
         time = _hurt_t

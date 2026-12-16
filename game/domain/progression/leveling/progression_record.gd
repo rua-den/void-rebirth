@@ -3,6 +3,9 @@ extends RefCounted
 ## Per-character level and EXP: plain data owned by F12 and persisted by F13 (D07 `level`,
 ## `exp`). `exp` is progress inside the current level; it is 0 at max level.
 
+## V2's explicit fixed-point denomination; stock V1 still uses whole points.
+const POINTS_X100_SCALE: int = 100
+
 var level: int = 1
 var exp_points: int = 0
 

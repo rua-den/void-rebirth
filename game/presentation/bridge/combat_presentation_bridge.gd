@@ -13,11 +13,15 @@ static func apply_resolved(view: ArenaView, events: Array[Dictionary], model: Di
 	var accepted: Array[Dictionary] = []
 	if view == null or not _active(model):
 		return accepted
+	var typed: bool = bool(model.get("v101", false))
 	for event: Dictionary in events:
-		if _matches(event, model, false):
+		if _matches(event, model, false) and bool(event.get("typed", false)) == typed:
 			accepted.append(event)
 	if not accepted.is_empty():
-		view.apply_live_combat_events(accepted)
+		if typed:
+			view.apply_typed_combat_events(accepted)
+		else:
+			view.apply_live_combat_events(accepted)
 	return accepted
 
 

@@ -196,11 +196,16 @@ func _handle(events: Array[ConquestEvent]) -> void:
 				last_enrage_message = true
 				var boss: CombatantSnapshot = session.snapshot().find(_boss_ref)
 				if boss != null:
-					session.host().set_actor_combat_params(
-						_boss_ref,
-						FixtureCombatTables.enraged_move_speed(boss.actor.definition_id),
-						FixtureCombatTables.enraged_attack_interval_ticks(boss.actor.definition_id)
-					)
+					var state := session.host().actor_state(_boss_ref)
+					if state != null and state.uses_typed_stats():
+						_queue_typed_enemy_phase(_boss_ref, boss.actor.definition_id,
+							int(_scale_wave_by_spawn.get(_boss_id, 1)), true)
+					else:
+						session.host().set_actor_combat_params(
+							_boss_ref,
+							FixtureCombatTables.enraged_move_speed(boss.actor.definition_id),
+							FixtureCombatTables.enraged_attack_interval_ticks(boss.actor.definition_id)
+						)
 				_enqueue(WaveSchedule.build_enrage_adds(run.wave))
 			ConquestEvent.WAVE_STARTED:
 				last_enrage_message = false
@@ -316,6 +321,10 @@ func _on_placed(result: SpawnResult) -> void:
 	var snap: CombatantSnapshot = session.snapshot().find(result.actor)
 	if snap == null:
 		return
+	var state := session.host().actor_state(result.actor)
+	if state != null and state.uses_typed_stats():
+		_queue_typed_enemy_phase(result.actor, snap.actor.definition_id, wave, false)
+		return
 	var profile: ClassStatProfile = FixtureStatTables.profile(snap.actor.definition_id)
 	var diagnostics := ValidationResult.new()
 	var scaled: StatBlock = StatCalculator.scale_for_wave(
@@ -328,3 +337,18 @@ func _on_placed(result: SpawnResult) -> void:
 	var contribution := StatContribution.create(&"wave_scaling", flat, StatBlock.new())
 	var contributions: Array[StatContribution] = [contribution]
 	session.host().queue_stat_change(result.actor, 1, contributions)
+
+
+func _queue_typed_enemy_phase(actor: ActorRef, definition_id: StringName, wave: int, enraged: bool) -> void:
+	var state := session.host().actor_state(actor)
+	if state == null:
+		return
+	var diag := ValidationResult.new()
+	var rows := V101W1BattleContent.enemy_phase_rows(definition_id, wave, enraged, diag)
+	if not diag.is_valid():
+		report_error.call("ConquestDirector: invalid typed enemy phase: %s" % diag.summary())
+		return
+	var cadence: int = FixtureCombatTables.enraged_attack_interval_ticks(definition_id) if enraged else 0
+	var code := session.host().queue_stat_change_v101(actor, state.level(), rows, cadence)
+	if code != &"":
+		report_error.call("ConquestDirector: typed enemy phase rejected: %s" % code)

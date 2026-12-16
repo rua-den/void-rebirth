@@ -6,3 +6,6 @@ extends RefCounted
 var actor: ActorRef = ActorRef.none()
 var level: int = 1
 var contributions: Array[StatContribution] = []
+var typed_contributions: Array[TypedStatContribution] = []
+## Optional validated replacement for future enemy normal submissions.
+var typed_normal_action: ActionDef

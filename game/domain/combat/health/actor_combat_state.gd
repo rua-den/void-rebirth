@@ -7,6 +7,7 @@ extends RefCounted
 const CODE_TARGET_DEAD: StringName = &"target_dead"
 const CODE_TARGET_MISMATCH: StringName = &"target_mismatch"
 const CODE_ACTOR_DEAD: StringName = &"actor_dead"
+const CODE_STAT_CONTRACT_MISMATCH: StringName = &"stat_contract_mismatch"
 
 var _actor: ActorRef
 var _profile: ClassStatProfile
@@ -15,6 +16,8 @@ var _contributions: Array[StatContribution]
 var _final_stats: StatBlock
 var _hp: int
 var _death_emitted: bool = false
+# Chosen once at spawn; callers cannot accidentally switch stat contracts mid-attempt.
+var _uses_v101_stats: bool = false
 
 
 ## Spawns an actor at full HP. Returns null with diagnostics on invalid input.
@@ -25,21 +28,48 @@ static func create(
 	contributions: Array[StatContribution],
 	diagnostics: ValidationResult
 ) -> ActorCombatState:
-	if actor == null:
-		diagnostics.add(ValidationResult.CODE_NULL_VALUE, "actor_state", "actor", "Actor must not be null.")
-		return null
-	var actor_check: ValidationResult = actor.validate("actor_state", "actor")
-	if not actor_check.is_valid():
-		diagnostics.merge(actor_check)
+	if not _validate_actor(actor, diagnostics):
 		return null
 	var stats: StatBlock = StatCalculator.calculate(profile, level, contributions, diagnostics)
 	if stats == null:
 		return null
+	var state := _spawn_calculated(actor, profile, level, stats)
+	state._contributions = _copy_contributions(contributions)
+	return state
+
+
+## Typed pilot spawn. This is the same HP owner, not a parallel combat state.
+## Inputs are detached by the calculator/profile copy. No live references to rows retained.
+static func create_v101(
+	actor: ActorRef, profile: ClassStatProfile, level: int,
+	contributions: Array[TypedStatContribution], diagnostics: ValidationResult
+) -> ActorCombatState:
+	if not _validate_actor(actor, diagnostics):
+		return null
+	var stats := StatCalculator.calculate_v101(profile, level, contributions, diagnostics)
+	if stats == null:
+		return null
+	var state := _spawn_calculated(actor, profile, level, stats)
+	state._uses_v101_stats = true
+	return state
+
+
+static func _validate_actor(actor: ActorRef, diagnostics: ValidationResult) -> bool:
+	if actor == null:
+		diagnostics.add(ValidationResult.CODE_NULL_VALUE, "actor_state", "actor", "Actor must not be null.")
+		return false
+	var actor_check := actor.validate("actor_state", "actor")
+	diagnostics.merge(actor_check)
+	return actor_check.is_valid()
+
+
+static func _spawn_calculated(
+	actor: ActorRef, profile: ClassStatProfile, level: int, stats: StatBlock
+) -> ActorCombatState:
 	var state := ActorCombatState.new()
 	state._actor = actor.duplicate_ref()
 	state._profile = profile.duplicate_profile()
 	state._level = level
-	state._contributions = _copy_contributions(contributions)
 	state._final_stats = stats
 	state._hp = stats.max_hp
 	return state
@@ -59,6 +89,11 @@ func hp() -> int:
 
 func max_hp() -> int:
 	return _final_stats.max_hp
+
+
+## Read-only spawn contract query for typed action eligibility.
+func uses_typed_stats() -> bool:
+	return _uses_v101_stats
 
 
 func final_stats() -> StatBlock:
@@ -99,7 +134,8 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 			ValidationResult.CODE_NULL_VALUE, "damage", "request", "Request must not be null."
 		)
 		return result
-	result.target = request.target.duplicate_ref()
+	if request.target != null:
+		result.target = request.target.duplicate_ref()
 	result.diagnostics.merge(request.validate())
 	if not result.diagnostics.is_valid():
 		return result
@@ -111,8 +147,12 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 	if _death_emitted:
 		result.diagnostics.add(CODE_TARGET_DEAD, _actor.label(), "target", "Actor is already dead.")
 		return result
+	if request.typed != _uses_v101_stats:
+		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "damage", "Damage request contract must match actor spawn contract.")
+		return result
 	result.accepted = true
-	result.damage = DamageFormula.compute(request.attack, _final_stats.defense)
+	var defense: int = _final_stats.magic_def if request.damage_channel == DamageRequest.MAGIC else _final_stats.physical_def
+	result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps)
 	result.applied = mini(result.damage, _hp)
 	var was_alive: bool = _hp > 0
 	_hp -= result.applied
@@ -155,29 +195,82 @@ static func resolve_deaths(
 ## HP is preserved both ways (equip/unequip roundtrips are neutral). Re-applying identical inputs changes nothing. A dead
 ## actor (hp 0) is rejected. Callers invoke this only in D11-b phase 0 or 5(c).
 func change_stat_inputs(new_level: int, new_contributions: Array[StatContribution]) -> StatChangeResult:
+	var result := _new_stat_change()
+	if _uses_v101_stats:
+		_reject_contract(result)
+		return result
+	var stats := StatCalculator.calculate(_profile, new_level, new_contributions, result.diagnostics)
+	_commit_stat_change(new_level, stats, result)
+	if result.accepted:
+		_contributions = _copy_contributions(new_contributions)
+	return result
+
+
+## Full replacement of typed contributions, not incremental mutation. Caller owns safe
+## boundary checks and commits staged equipment/attribute changes only on acceptance.
+## Profile changes at advancement remain W2; this method updates level and source rows.
+func change_stat_inputs_v101(
+	new_level: int, new_contributions: Array[TypedStatContribution]
+) -> StatChangeResult:
+	var result := _new_stat_change()
+	if not _uses_v101_stats:
+		_reject_contract(result)
+		return result
+	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
+	_commit_stat_change(new_level, stats, result)
+	return result
+
+
+## Preflight for a serialized application checkpoint. Uses the same calculator
+## and HP floor as the actual commit, without touching authoritative actor state.
+## Caller must prevent intervening simulation steps/mutations before committing.
+func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution]) -> StatChangeResult:
+	var result := _new_stat_change()
+	if not _uses_v101_stats:
+		_reject_contract(result)
+		return result
+	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
+	_preview_stat_change(stats, result)
+	return result
+
+
+func _new_stat_change() -> StatChangeResult:
 	var result := StatChangeResult.new()
 	result.old_max_hp = _final_stats.max_hp
 	result.new_max_hp = _final_stats.max_hp
 	result.hp_before = _hp
 	result.hp_after = _hp
-	var stats: StatBlock = StatCalculator.calculate(
-		_profile, new_level, new_contributions, result.diagnostics
+	return result
+
+
+func _reject_contract(result: StatChangeResult) -> void:
+	result.diagnostics.add(
+		CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "contributions",
+		"Stat input contract must match actor spawn contract."
 	)
+
+
+## One commit point for legacy and typed calculation results. Retains D15-h floor
+## behavior when a reduction would put a living actor below one HP.
+func _preview_stat_change(stats: StatBlock, result: StatChangeResult) -> void:
 	if stats == null:
-		return result
+		return
 	if _hp <= 0:
 		result.diagnostics.add(CODE_ACTOR_DEAD, _actor.label(), "hp", "Dead actors cannot change stats.")
-		return result
+		return
 	var delta: int = stats.max_hp - _final_stats.max_hp
-	var new_hp: int = clampi(_hp + delta, 1, stats.max_hp)
-	_level = new_level
-	_contributions = _copy_contributions(new_contributions)
-	_final_stats = stats
-	_hp = new_hp
 	result.accepted = true
 	result.new_max_hp = stats.max_hp
-	result.hp_after = _hp
-	return result
+	result.hp_after = clampi(_hp + delta, 1, stats.max_hp)
+
+
+func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult) -> void:
+	_preview_stat_change(stats, result)
+	if not result.accepted:
+		return
+	_level = new_level
+	_final_stats = stats
+	_hp = result.hp_after
 
 
 ## Independent value snapshot for presentation/tests; mutating it never affects this state.

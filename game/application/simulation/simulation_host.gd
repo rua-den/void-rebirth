@@ -17,6 +17,7 @@ signal boundary_action_completed(action_id: int, value: Variant)
 const MAX_PENDING_BOUNDARY_ACTIONS: int = 32
 
 var _running: bool = false
+var _dispatch_depth: int = 0
 var _generation: int = 0
 var _attempt_id: int = 0
 var _character_id: StringName = &""
@@ -32,11 +33,21 @@ var _pending_attacks: Array[AttackIntent] = []
 var _pending_stat_changes: Array[StatChangeCommand] = []
 var _pending_boundary_actions: Array[Dictionary] = []
 var _sources: Array[IntentSource] = []
+# Attempt-wide contract: legacy AttackPhase and typed scheduler/delivery are mutually exclusive.
+var _typed_attempt: bool = false
+var _scheduler: ActionScheduler
+var _delivery: ActionDelivery
+var _bound_actions: Dictionary = {}
+var _normal_actions: Dictionary = {}
+var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
 ## old command can never match a new run. Any running generation is stopped first.
-func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"") -> bool:
+func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"", typed_attempt: bool = false) -> bool:
+	if weapon_rebind_in_progress():
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "generation", "A prepared weapon transaction holds this attempt.")
+		return false
 	if generation < 0:
 		diagnostics.add(ValidationResult.CODE_NEGATIVE, "simulation_host", "generation", "Generation must be nonnegative.")
 		return false
@@ -59,6 +70,10 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 	_tick = 0
 	_next_actor_id = 1
 	_next_event_id = 1
+	_typed_attempt = typed_attempt
+	if _typed_attempt:
+		_scheduler = ActionScheduler.create(_generation, _attempt_id)
+		_delivery = ActionDelivery.create(_generation, _attempt_id)
 	_running = true
 	return true
 
@@ -68,7 +83,11 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 ## WARNING: ALL `stepped` connections are disconnected, including long-lived ones (a HUD).
 ## Composition (F04/F15) must re-subscribe after every start() (each Retry/new generation).
 func stop() -> void:
+	if weapon_rebind_in_progress():
+		return
+	_dispatch_depth += 1
 	_running = false
+	_weapon_boundary.clear()
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
 	_combatants.clear()
@@ -79,14 +98,22 @@ func stop() -> void:
 	_pending_stat_changes.clear()
 	_pending_boundary_actions.clear()
 	_sources.clear()
+	_bound_actions.clear()
+	_normal_actions.clear()
+	_scheduler = null
+	_delivery = null
+	_typed_attempt = false
 	for connection: Dictionary in stepped.get_connections():
 		stepped.disconnect(connection["callable"] as Callable)
+	_dispatch_depth -= 1
 
 
 ## Sizes of per-generation bookkeeping, for boundedness tests.
 func bookkeeping_sizes() -> Dictionary:
 	return {
 		"delivered_hit_keys": _delivered_hit_keys.size(),
+		"typed_release_sources": _delivery.retained_source_count() if _delivery != null else 0,
+		"typed_flights": _delivery.flight_count() if _delivery != null else 0,
 		"last_sequence": _last_sequence.size(),
 		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size() + _pending_boundary_actions.size(),
 	}
@@ -94,6 +121,12 @@ func bookkeeping_sizes() -> Dictionary:
 
 func is_running() -> bool:
 	return _running
+
+
+## Synchronous stepped listeners include the application's phase 5 and
+## publication. The host is likewise not quiescent during stop callbacks.
+func is_quiescent() -> bool:
+	return _dispatch_depth == 0
 
 
 func generation() -> int:
@@ -128,7 +161,18 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		diagnostics.merge(spawn_check)
 		return null
 	var ref: ActorRef = ActorRef.create(_generation, _next_actor_id)
-	var state: ActorCombatState = ActorCombatState.create(ref, spawn.profile, spawn.level, spawn.contributions, diagnostics)
+	var definitions: Dictionary = {}
+	var state: ActorCombatState
+	if _typed_attempt:
+		definitions = _validate_bound_actions(spawn, diagnostics)
+		if not diagnostics.is_valid():
+			return null
+		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions, diagnostics)
+	else:
+		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty():
+			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Typed spawn cannot enter a legacy attempt.")
+			return null
+		state = ActorCombatState.create(ref, spawn.profile, spawn.level, spawn.contributions, diagnostics)
 	if state == null:
 		return null
 	var combatant := Combatant.new()
@@ -141,23 +185,63 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	combatant.move_speed = spawn.move_speed
 	combatant.attack_range = spawn.attack_range
 	combatant.attack_interval_ticks = spawn.attack_interval_ticks
+	if _typed_attempt:
+		_bound_actions[ref.actor_id] = definitions
+		_normal_actions[ref.actor_id] = spawn.normal_action_id
+		var normal: ActionDef = definitions[spawn.normal_action_id]
+		combatant.move_speed = state.final_stats().move_speed
+		combatant.attack_range = normal.range_units
 	_combatants[_next_actor_id] = combatant
 	_next_actor_id += 1
 	return ref.duplicate_ref()
 
 
+## Only trusted spawn composition supplies the allowed action catalog. The host
+## stores detached values and resolves intent IDs inside this actor's binding.
+func _validate_bound_actions(spawn: ActorSpawn, diag: ValidationResult) -> Dictionary:
+	if not spawn.contributions.is_empty():
+		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Legacy contributions in typed attempt.")
+		return {}
+	return _detach_bound_actions(spawn.action_definitions, spawn.normal_action_id, diag)
+
+
+func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, diag: ValidationResult) -> Dictionary:
+	var definitions: Dictionary = {}
+	for def: ActionDef in actions:
+		if def == null or definitions.has(def.action_id):
+			diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Null or duplicate action.")
+			return {}
+		diag.merge(def.validate())
+		definitions[def.action_id] = def.duplicate_def()
+	var normal: ActionDef = definitions.get(normal_id)
+	if normal == null or normal.category != ActionDef.NORMAL:
+		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Bound normal action required.")
+		return {}
+	for def: ActionDef in definitions.values():
+		if def.category != ActionDef.CLASS_ACTIVE and def.origin_family_id != normal.origin_family_id:
+			diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Weapon family differs from bound normal.")
+			return {}
+	return definitions
+
+
 ## Removes an actor without a death event or rewards (for example boss-wave cleanup, D01).
 func remove_actor(ref: ActorRef) -> bool:
+	if _weapon_writer_holds_actor(ref):
+		return false
 	var combatant: Combatant = _find(ref)
 	if combatant == null:
 		return false
 	_combatants.erase(ref.actor_id)
 	_last_sequence.erase(ref.actor_id)
+	_forget_typed_actor(ref)
 	return true
 
 
-## Application phase-5 heal hook (D01); stale/dead actors and nonpositive amounts restore zero.
+## Application phase-5 heal hook (D01). In a prepared, active Weapon callback
+## the protected actor's already previewed HP must not change before commit.
 func heal_actor(ref: ActorRef, amount: int) -> int:
+	if _weapon_writer_holds_actor(ref):
+		return 0
 	var combatant: Combatant = _find(ref)
 	if combatant == null:
 		return 0
@@ -167,7 +251,7 @@ func heal_actor(ref: ActorRef, amount: int) -> int:
 ## Updates enemy movement and attack cadence at the D15-j enrage transition.
 func set_actor_combat_params(ref: ActorRef, move_speed: float, attack_interval_ticks: int) -> bool:
 	var combatant: Combatant = _find(ref)
-	if combatant == null or not is_finite(move_speed) or move_speed < 0.0 or attack_interval_ticks < 1:
+	if combatant == null or _typed_attempt or not is_finite(move_speed) or move_speed < 0.0 or attack_interval_ticks < 1:
 		return false
 	combatant.move_speed = move_speed
 	combatant.attack_interval_ticks = attack_interval_ticks
@@ -204,9 +288,11 @@ func acquire_target(actor: ActorRef, policy: TargetPolicy) -> ActorRef:
 	var eligible: Array[TargetCandidate] = candidates
 	match policy.mode:
 		TargetPolicy.Mode.LEASH:
-			eligible = TargetSelector.eligible_within_leash(policy.center, policy.leash_limit, candidates)
+			var cast_reach := combatant.attack_range if policy.include_typed_reach and combatant.state.uses_typed_stats() else -1.0
+			eligible = TargetSelector.eligible_within_leash(policy.center, policy.leash_limit, candidates,
+				combatant.position, cast_reach)
 		TargetPolicy.Mode.REACH:
-			eligible = TargetSelector.eligible_within_reach(combatant.position, combatant.attack_range, candidates)
+			eligible = TargetSelector.eligible_within_reach(combatant.position, combatant.attack_range, candidates, combatant.state.uses_typed_stats())
 	var chosen: ActorRef = TargetSelector.select(combatant.target, combatant.position, eligible)
 	combatant.target = chosen
 	return chosen.duplicate_ref()
@@ -231,9 +317,44 @@ func submit_attack(intent: AttackIntent) -> StringName:
 	var code: StringName = _check_intent(intent.header, IntentHeader.Kind.ATTACK, ValidationResult.new(), true)
 	if code != &"":
 		return code
+	if _typed_attempt:
+		var actor_id := intent.header.actor.actor_id
+		var definitions: Dictionary = _bound_actions.get(actor_id, {})
+		var action_id := intent.action_id if intent.action_id != &"" else StringName(_normal_actions.get(actor_id, &""))
+		var def: ActionDef = definitions.get(action_id)
+		if def == null:
+			return IntentRejection.INVALID_PAYLOAD
+		var queued := _scheduler.submit(intent.header.actor, intent.header.target, def)
+		if queued != &"":
+			return queued
+	else:
+		if intent.action_id != &"":
+			return IntentRejection.INVALID_PAYLOAD
+		_pending_attacks.append(intent)
 	_record_sequence(intent.header)
-	_pending_attacks.append(intent)
 	return &""
+
+
+func cancel_action(actor: ActorRef) -> StringName:
+	if not _running or not _typed_attempt:
+		return IntentRejection.NOT_RUNNING
+	if _find(actor) == null:
+		return IntentRejection.UNKNOWN_ACTOR
+	return _scheduler.cancel(actor, _tick)
+
+
+## Trusted attempt setup only; class skill IDs must already be present in the
+## actor's detached spawn binding.
+func register_class_actions(actor: ActorRef, rank_id: StringName, action_ids: Array[StringName],
+		resource_id: StringName, capacity: int, initial: int, regen_amount: int, interval_ticks: int) -> bool:
+	if not _running or not _typed_attempt or _find(actor) == null:
+		return false
+	var definitions: Dictionary = _bound_actions.get(actor.actor_id, {})
+	for id: StringName in action_ids:
+		var def: ActionDef = definitions.get(id)
+		if def == null or def.category != ActionDef.CLASS_ACTIVE or def.resource_id != resource_id:
+			return false
+	return _scheduler.register_class_actions(actor, rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks)
 
 
 ## Queues a phase-0 stat change. Same acceptance rules as intents (generation, liveness).
@@ -247,11 +368,48 @@ func queue_stat_change(
 	var combatant: Combatant = _find(actor)
 	if combatant == null:
 		return IntentRejection.UNKNOWN_ACTOR
+	if _typed_attempt:
+		return IntentRejection.INVALID_PAYLOAD
 	var command := StatChangeCommand.new()
 	command.actor = actor.duplicate_ref()
 	command.level = level
 	for contribution: StatContribution in contributions:
 		command.contributions.append(contribution.duplicate_contribution())
+	_pending_stat_changes.append(command)
+	return &""
+
+
+## Typed stats and an optional enemy normal cadence commit together in phase 0.
+## Already-submitted/started actions keep their detached definitions and timings.
+func queue_stat_change_v101(actor: ActorRef, level: int,
+		contributions: Array[TypedStatContribution], normal_cadence_ticks: int = 0) -> StringName:
+	if not _running:
+		return IntentRejection.NOT_RUNNING
+	if actor == null or actor.generation != _generation:
+		return IntentRejection.GENERATION_MISMATCH
+	var combatant := _find(actor)
+	if combatant == null:
+		return IntentRejection.UNKNOWN_ACTOR
+	if not _typed_attempt:
+		return IntentRejection.INVALID_PAYLOAD
+	var command := StatChangeCommand.new()
+	command.actor = actor.duplicate_ref()
+	command.level = level
+	for contribution: TypedStatContribution in contributions:
+		if contribution == null:
+			return IntentRejection.INVALID_PAYLOAD
+		command.typed_contributions.append(contribution.duplicate_contribution())
+	if normal_cadence_ticks != 0:
+		if normal_cadence_ticks < 1 or combatant.team != Combatant.Team.ENEMY:
+			return IntentRejection.INVALID_PAYLOAD
+		var definitions: Dictionary = _bound_actions[actor.actor_id]
+		var current: ActionDef = definitions[_normal_actions[actor.actor_id]]
+		var replacement := current.duplicate_def()
+		replacement.cooldown_ticks = normal_cadence_ticks
+		replacement.recovery_ticks = normal_cadence_ticks - replacement.windup_ticks
+		if not replacement.validate().is_valid():
+			return IntentRejection.INVALID_PAYLOAD
+		command.typed_normal_action = replacement
 	_pending_stat_changes.append(command)
 	return &""
 
@@ -273,11 +431,103 @@ func queue_boundary_action(actor: ActorRef, action_id: int, callback: Callable) 
 	return &""
 
 
-func snapshot() -> SimulationSnapshot:
+## Only the running actor's trusted boundary callback may stage a weapon
+## binding, never a controller intent, completion listener or external caller.
+func can_prepare_weapon_rebind(actor: ActorRef) -> bool:
+	return not _weapon_boundary.has("token") and _can_rebind_weapon_at_boundary(actor)
+
+
+func _can_rebind_weapon_at_boundary(actor: ActorRef) -> bool:
+	if not _running or not _typed_attempt or _dispatch_depth != 1 or _weapon_boundary.is_empty() or actor == null:
+		return false
+	var owner: ActorRef = _weapon_boundary.actor
+	if not owner.equals(actor) or _weapon_boundary.attempt != _attempt_id or _weapon_boundary.tick != _tick:
+		return false
+	var combatant := _find(actor)  # validates current generation and lifetime
+	return (combatant != null and combatant.team == Combatant.Team.PLAYER and combatant.is_alive()
+		and _scheduler.can_rebind_weapon(actor, _tick))
+
+
+## Prepare once per callback. The token exposes no mutable definitions and can
+## only be consumed before this exact callback returns.
+func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName,
+		keep_binding: bool = false) -> RefCounted:
+	if not can_prepare_weapon_rebind(actor):
+		return null
+	var diag := ValidationResult.new()
+	var detached := _detach_bound_actions(actions, normal_id, diag)
+	if not diag.is_valid():
+		return null
+	var installed: Dictionary = _bound_actions[actor.actor_id]
+	var current_normal: StringName = _normal_actions[actor.actor_id]
+	var lanes := _weapon_rebind_lanes(detached, normal_id)
+	if lanes.is_empty() or lanes != _weapon_rebind_lanes(installed, current_normal):
+		return null
+	if keep_binding:
+		if normal_id != current_normal:
+			return null
+		for id: StringName in detached:
+			if not installed.has(id):
+				return null
+	var token := RefCounted.new()
+	_weapon_boundary["token"] = token
+	_weapon_boundary["actions"] = detached
+	_weapon_boundary["normal_id"] = normal_id
+	_weapon_boundary["keep_binding"] = keep_binding
+	return token
+
+
+## While a trusted synchronous writer holds this ticket, no public step or
+## lifetime command may invalidate the already validated commit boundary.
+func weapon_rebind_in_progress() -> bool:
+	return _weapon_boundary.get("token") != null
+
+
+func _weapon_writer_holds_actor(ref: ActorRef) -> bool:
+	return weapon_rebind_in_progress() and (_weapon_boundary.actor as ActorRef).equals(ref)
+
+
+func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
+	if token == null or not _can_rebind_weapon_at_boundary(actor) or token != _weapon_boundary.get("token"):
+		return false
+	if _weapon_boundary.keep_binding:
+		# A different rolled item of the same authored family preserves the
+		# exact binding, including any compatible unstarted request.
+		_weapon_boundary["token"] = null
+		return true
+	# All checks precede the first mutation. The host and scheduler stay in
+	# the same tick/lifetime; old admitted flights own their detached data.
+	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick):
+		return false
+	var detached: Dictionary = _weapon_boundary.actions
+	var normal: ActionDef = detached[_weapon_boundary.normal_id]
+	_bound_actions[actor.actor_id] = detached
+	_normal_actions[actor.actor_id] = normal.action_id
+	_find(actor).attack_range = normal.range_units
+	_weapon_boundary["token"] = null  # keep the slot spent until the callback exits
+	return true
+
+
+## The current narrow pilot can replace one normal and one weapon active.
+## Refuse other catalogs rather than replacing unrelated class actions or
+## changing either category's ready-at history.
+func _weapon_rebind_lanes(definitions: Dictionary, normal_id: StringName) -> Array[StringName]:
+	var normal: ActionDef = definitions.get(normal_id)
+	if definitions.size() != 2 or normal == null or normal.category != ActionDef.NORMAL:
+		return []
+	for def: ActionDef in definitions.values():
+		if def.category == ActionDef.WEAPON_ACTIVE and def.cooldown_group != normal.cooldown_group:
+			return [normal.cooldown_group, def.cooldown_group]
+	return []
+
+
+func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
 	var result := SimulationSnapshot.new()
 	result.generation = _generation
 	result.tick = _tick
 	result.running = _running
+	if include_projectile_visuals and _typed_attempt:
+		result.guided_projectiles = _delivery.guided_segments()
 	for id: int in _sorted_ids():
 		result.actors.append(CombatantSnapshot.from_combatant(_combatants[id]))
 	return result
@@ -287,8 +537,9 @@ func snapshot() -> SimulationSnapshot:
 ## host is not running.
 func step() -> StepResult:
 	var result := StepResult.new()
-	if not _running:
+	if not _running or weapon_rebind_in_progress():
 		return result
+	_dispatch_depth += 1
 	result.ran = true
 	result.generation = _generation
 	result.attempt_id = _attempt_id
@@ -302,17 +553,77 @@ func step() -> StepResult:
 	_pending_attacks.clear()
 	moves.sort_custom(_move_before)
 	attacks.sort_custom(_attack_before)
+	var action_diag := ValidationResult.new()
+	if _typed_attempt:
+		for action: ActionInstance in _scheduler.take_cancelled():
+			_emit_action_event(result, SimEvent.ACTION_CANCELLED, action)
+		_scheduler.begin_tick(_tick, _combatants, action_diag)
+		for action: ActionInstance in _scheduler.take_started():
+			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
-	var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
-	result.rejections.append_array(attack_result.rejections)
-	for hit: AttackHit in attack_result.hits:
-		result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id, _character_id))
-		_next_event_id += 1
-	_delivered_hit_keys.clear()  # keys only guard repeats within one tick
+	if _typed_attempt:
+		_phase_typed_impacts(result, action_diag)
+	else:
+		var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
+		result.rejections.append_array(attack_result.rejections)
+		for hit: AttackHit in attack_result.hits:
+			result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id, _character_id))
+			_next_event_id += 1
+		_delivered_hit_keys.clear()  # keys only guard repeats within one tick
 	_phase_deaths(result)
 	_tick += 1
 	stepped.emit(result)
+	_dispatch_depth -= 1
 	return result
+
+
+func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
+	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
+	var outcomes := _scheduler.take_missed()
+	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag))
+	for action: ActionInstance in releases:
+		if action.definition.delivery_kind != ActionDef.PROJECTILE:
+			continue
+		var trajectory := _delivery.admitted_trajectory(action)
+		if not trajectory.is_empty():
+			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action).trajectory = trajectory
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return a.action.sequence < b.action.sequence)
+	for outcome: ActionImpact in outcomes:
+		if outcome.damage != null and outcome.damage.accepted:
+			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
+			event.applied_damage = outcome.damage.applied
+			event.killed = outcome.damage.killed
+			event.swept_target_center = outcome.swept_target_center
+		else:
+			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
+			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD
+	if not diag.is_valid():
+		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
+		rejection.diagnostics = diag
+		result.rejections.append(rejection)
+
+
+func _emit_action_event(result: StepResult, kind: StringName, action: ActionInstance, amount: int = 0) -> SimEvent:
+	var event := SimEvent.create(kind, _next_event_id, _tick, action.source, action.target, amount, _attempt_id, _character_id)
+	event.typed = true
+	event.action_sequence = action.sequence
+	event.action_def_id = action.definition.action_id
+	event.origin_family_id = action.definition.origin_family_id
+	event.delivery_kind = action.definition.delivery_kind
+	event.start_tick = action.start_tick
+	event.release_tick = action.release_tick
+	event.end_tick = action.end_tick
+	result.events.append(event)
+	_next_event_id += 1
+	return event
+
+
+func _forget_typed_actor(actor: ActorRef) -> void:
+	if _typed_attempt:
+		_scheduler.forget_actor(actor)
+		_delivery.forget_source(actor)
+		_bound_actions.erase(actor.actor_id)
+		_normal_actions.erase(actor.actor_id)
 
 
 func _phase_commands(result: StepResult) -> void:
@@ -323,7 +634,14 @@ func _phase_commands(result: StepResult) -> void:
 		if combatant == null:
 			result.rejections.append(IntentRejection.create(0, command.actor, IntentRejection.UNKNOWN_ACTOR))
 			continue
-		var change: StatChangeResult = combatant.state.change_stat_inputs(command.level, command.contributions)
+		var change: StatChangeResult
+		if _typed_attempt:
+			change = combatant.state.change_stat_inputs_v101(command.level, command.typed_contributions)
+			if change.accepted and command.typed_normal_action != null:
+				var definitions: Dictionary = _bound_actions[command.actor.actor_id]
+				definitions[command.typed_normal_action.action_id] = command.typed_normal_action
+		else:
+			change = combatant.state.change_stat_inputs(command.level, command.contributions)
 		if not change.accepted:
 			var code: StringName = (
 				IntentRejection.ACTOR_DEAD
@@ -341,7 +659,10 @@ func _phase_commands(result: StepResult) -> void:
 		if int(action.generation) != _generation or actor == null or not actor.state.is_alive():
 			boundary_action_completed.emit(int(action.action_id), null)
 			continue
+		if _typed_attempt and actor.team == Combatant.Team.PLAYER:
+			_weapon_boundary = {"actor": owner, "attempt": _attempt_id, "tick": _tick}
 		var value: Variant = (action.callback as Callable).call()
+		_weapon_boundary.clear()
 		boundary_action_completed.emit(int(action.action_id), value)
 
 
@@ -349,7 +670,13 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 	for id: int in _sorted_ids():
 		var combatant: Combatant = _combatants[id]
 		if combatant.is_alive():
-			combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
+			if _typed_attempt:
+				var definitions: Dictionary = _bound_actions[id]
+				var normal: ActionDef = definitions[_normal_actions[id]]
+				combatant.move_speed = combatant.state.final_stats().move_speed
+				combatant.cooldown_ticks = maxi(0, _scheduler.cooldown_ready_tick(combatant.actor(), normal.cooldown_group) - _tick)
+			else:
+				combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
 	if _sources.is_empty():
 		return
 	var view: SimulationSnapshot = snapshot()
@@ -375,10 +702,14 @@ func _phase_deaths(result: StepResult) -> void:
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
 	for death: DeathEvent in ActorCombatState.resolve_deaths(states, _tick, _next_event_id):
-		result.events.append(SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor, ActorRef.none(), 0, _attempt_id, _character_id))
+		var event := SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor,
+			ActorRef.none(), 0, _attempt_id, _character_id)
+		event.typed = _typed_attempt
+		result.events.append(event)
 		_next_event_id = death.event_id + 1
 		_combatants.erase(death.actor.actor_id)
 		_last_sequence.erase(death.actor.actor_id)
+		_forget_typed_actor(death.actor)
 
 
 func _check_intent(

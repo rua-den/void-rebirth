@@ -6,12 +6,13 @@ const ProgressTrack = preload("res://game/presentation/hud/progress_track.gd")
 const BOSS_ID: String = "hollow_warden"
 const SPEEDS: Array[int] = [1, 2, 4]
 const INVENTORY_CAPACITY: int = 24
+const RENDER_FPS_UNAVAILABLE := "FPS —"
 
 ## Read-only combat status. Top row: player plate (upper left), area and wave plate (upper centre),
 ## inventory plate (upper right). Run controls live in a compact bottom bar. The builder has no
 ## facade reference; `update` pushes new values into the same nodes, so a tick never rebuilds the
 ## tree and never disturbs focus or scroll.
-static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable) -> Dictionary:
+static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE) -> Dictionary:
 	var controls: Dictionary = {}
 	var class_id: String = String(model.get("class_id", "warrior"))
 
@@ -30,11 +31,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var frame := PanelContainer.new()
 	frame.theme_type_variation = &"ChipGold"
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# One neutral render of the same locked rig, including the correct class prop.
-	# Headless retains the existing fallback; no live viewport updates every frame.
-	var portrait := ClassPreview.create(StringName(class_id), {}, 84.0, false, true)
-	portrait.name = "HudPortrait"
-	frame.add_child(portrait)
+	frame.add_child(_hud_portrait(model, class_id))
 	player_row.add_child(frame)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -44,7 +41,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 12)
 	info.add_child(name_row)
-	var class_label := widgets.styled_label(Classes.class_name_of(class_id), &"HeadingLabel")
+	var class_label := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
 	class_label.add_theme_color_override("font_color", Classes.accent(class_id))
 	name_row.add_child(class_label)
 	var level_chip := widgets.chip(_level_text(model), &"ChipGold")
@@ -135,6 +132,16 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var auto_chip := widgets.chip("AUTO COMBAT  ·  IDLE", &"Chip")
 	auto_chip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	side_plate.add_child(auto_chip)
+	var render_fps: Label
+	if bool(model.get("v101", false)) and String(model.get("app_state", "")) == "RUNNING":
+		render_fps = widgets.styled_label(render_fps_text, &"ValueLabel")
+		render_fps.name = "RenderFps"
+		render_fps.custom_minimum_size.x = 128.0
+		render_fps.size_flags_horizontal = Control.SIZE_SHRINK_END
+		render_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		render_fps.clip_text = true
+		render_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side_plate.add_child(render_fps)
 	var inventory_toggle_button := widgets.hud_button(_inventory_text(model, inventory_open), "", toggle_inventory)
 	inventory_toggle_button.name = "CombatInventory"
 	Widgets.set_disabled(inventory_toggle_button, not profile_ready or String(model.get("app_state", "")) == "FAILED")
@@ -146,14 +153,41 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"boss_hp_label": boss_hp_label, "boss_hp_bar": boss_hp_bar, "hostiles_label": hostiles_label,
 		"inventory_toggle_button": inventory_toggle_button, "level_chip": level_chip, "wave_label": wave_label,
 		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
+		"portrait_frame": frame, "portrait_family": StringName(model.get("weapon_family", "")),
+		"render_fps": render_fps,
 	}
 	update(model, controls, null, inventory_open, false)
 	return controls
 
 
+## A still preview of the same committed weapon as the arena, never a live render per frame.
+static func _hud_portrait(model: Dictionary, class_id: String) -> Control:
+	var portrait: Control
+	if bool(model.get("v101", false)):
+		portrait = Classes.make_preview(class_id, model, 84.0, true, false, true)
+	else:
+		portrait = ClassPreview.create(StringName(class_id), {}, 84.0, false, true)
+	portrait.name = "HudPortrait"
+	return portrait
+
+
+static func _update_hud_portrait(model: Dictionary, controls: Dictionary) -> void:
+	var frame: PanelContainer = controls.get("portrait_frame")
+	if frame == null or not bool(model.get("v101", false)):
+		return
+	var family := StringName(model.get("weapon_family", ""))
+	if family == controls.get("portrait_family"):
+		return
+	controls["portrait_family"] = family
+	var old := frame.get_child(0)
+	frame.remove_child(old)
+	old.queue_free()
+	frame.add_child(_hud_portrait(model, String(model.get("class_id", "base"))))
+
+
 ## Compact bottom run bar. Adds the new button nodes to `controls` so `update` can reuse them.
 static func build_controls(content: HBoxContainer, model: Dictionary, widgets: Widgets, commands: Dictionary, controls: Dictionary = {}) -> Dictionary:
-	var pause: Callable = commands["pause"]
+	var typed: bool = bool(model.get("v101", false))
 	var speed: Callable = commands["speed"]
 	var bar := widgets._panel()
 	bar.name = "RunControls"
@@ -168,18 +202,19 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		retry.name = "RetryWave"
 		retry.icon = Widgets.icon("retry")
 		row.add_child(retry)
-		var leave := widgets.hud_button("LEAVE RUN", "leave", commands["leave"])
-		leave.name = "LeaveRun"
-		row.add_child(leave)
+		row.add_child(_exit_button(widgets, commands, typed, true))
 		controls["retry_button"] = retry
 		return controls
-	var paused: bool = String(model.get("app_state", "")) == "PAUSED"
-	var pause_button := widgets.hud_button("RESUME" if paused else "PAUSE", "play" if paused else "pause", func(): pass)
-	pause_button.name = "PauseResume"
-	pause_button.set_meta("paused", paused)
-	pause_button.custom_minimum_size.x = 130.0
-	pause_button.pressed.connect(func(): pause.call(not bool(pause_button.get_meta("paused"))))
-	row.add_child(pause_button)
+	if not typed:
+		var pause: Callable = commands["pause"]
+		var paused: bool = String(model.get("app_state", "")) == "PAUSED"
+		var pause_button := widgets.hud_button("RESUME" if paused else "PAUSE", "play" if paused else "pause", func(): pass)
+		pause_button.name = "PauseResume"
+		pause_button.set_meta("paused", paused)
+		pause_button.custom_minimum_size.x = 130.0
+		pause_button.pressed.connect(func(): pause.call(not bool(pause_button.get_meta("paused"))))
+		row.add_child(pause_button)
+		controls["pause_button"] = pause_button
 	var speed_group := HBoxContainer.new()
 	speed_group.name = "SpeedGroup"
 	speed_group.add_theme_constant_override("separation", 4)
@@ -187,22 +222,31 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 	var speed_icon := widgets.icon_rect("speed", 24.0)
 	speed_group.add_child(speed_icon)
 	var speed_buttons: Dictionary = {}
-	for scale: int in SPEEDS:
+	for scale: int in model.get("time_scale_options", SPEEDS):
 		var button := widgets.hud_button("%d×" % scale, "", func(): speed.call(scale))
 		button.name = "Speed_%d" % scale
 		button.custom_minimum_size.x = 64.0
 		speed_group.add_child(button)
 		speed_buttons[scale] = button
-	var stop := widgets.hud_button("STOP  ·  SAVE & MENU", "leave", commands["stop"])
-	stop.name = "StopRun"
-	row.add_child(stop)
-	controls["pause_button"] = pause_button
+	row.add_child(_exit_button(widgets, commands, typed, false))
 	controls["speed_buttons"] = speed_buttons
 	_mark_speed(speed_buttons, int(model.get("time_scale", 1)))
 	return controls
 
 
+static func _exit_button(widgets: Widgets, commands: Dictionary, typed: bool, defeated: bool) -> Button:
+	if typed:
+		var back := widgets.hud_button("RETURN TO MENU", "leave", commands["return_to_menu"])
+		back.name = "ReturnToMenu"
+		return back
+	var legacy := widgets.hud_button("LEAVE RUN" if defeated else "STOP  ·  SAVE & MENU",
+		"leave", commands["leave" if defeated else "stop"])
+	legacy.name = "LeaveRun" if defeated else "StopRun"
+	return legacy
+
+
 static func update(model: Dictionary, controls: Dictionary, menu_inventory_button: Button, inventory_open: bool, menu_inventory_open: bool) -> void:
+	_update_hud_portrait(model, controls)
 	var exp_label: Label = controls.get("exp_label")
 	var exp_bar: ProgressBar = controls.get("exp_bar")
 	var player_hp_label: Label = controls.get("player_hp_label")
@@ -320,7 +364,7 @@ static func _level_text(model: Dictionary) -> String:
 
 
 static func _exp_text(model: Dictionary) -> String:
-	return "EXP %d / %d" % [int(model.get("exp", 0)), int(model.get("exp_to_next", 24))]
+	return "EXP " + Widgets.progression_fraction_text(model)
 
 
 static func _exp_fraction(model: Dictionary) -> float:

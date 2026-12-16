@@ -7,6 +7,8 @@ var generation: int = 0
 var tick: int = 0
 var running: bool = false
 var actors: Array[CombatantSnapshot] = []
+## Optional detached [previous, current] guided segments keyed by action sequence.
+var guided_projectiles: Dictionary[int, PackedVector2Array] = {}
 
 
 func find(ref: ActorRef) -> CombatantSnapshot:

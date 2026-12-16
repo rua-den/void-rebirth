@@ -38,7 +38,13 @@ func last_frame_work_us() -> int:
 	return _last_frame_work_us
 
 
+func _weapon_writer_holds_clock() -> bool:
+	return _host != null and _host.weapon_rebind_in_progress()
+
+
 func bind_host(host: SimulationHost) -> void:
+	if _weapon_writer_holds_clock():
+		return
 	_host = host
 	_accumulator.clear()
 
@@ -48,13 +54,17 @@ func is_paused() -> bool:
 
 
 func set_manual_pause(paused: bool) -> void:
+	if _weapon_writer_holds_clock():
+		return
 	_manual_pause = paused
 	if is_paused():
 		_accumulator.clear()
 
 
-func set_time_scale(scale: int) -> bool:
-	return _accumulator.set_time_scale(scale)
+func set_time_scale(scale: int, w1: bool = false) -> bool:
+	if _weapon_writer_holds_clock():
+		return false
+	return _accumulator.set_time_scale(scale, w1)
 
 
 func time_scale() -> int:
@@ -63,31 +73,36 @@ func time_scale() -> int:
 
 ## Ordinary window focus loss: checkpoint once for the loss, but keep simulation running.
 func notify_focus_lost() -> void:
-	if not _focus_loss_active:
+	if not _focus_loss_active and not _weapon_writer_holds_clock():
 		checkpoint_requested.emit(REASON_FOCUS_LOST)
 		_focus_loss_active = true
 
 
 ## Focus regained: focus bookkeeping only; minimized state controls auto-pause.
 func notify_focus_regained() -> void:
-	_focus_loss_active = false
+	if not _weapon_writer_holds_clock():
+		_focus_loss_active = false
 
 
 ## OS minimize: auto-pause. A real focus-out notification owns the checkpoint.
 func notify_minimized() -> void:
+	if _weapon_writer_holds_clock():
+		return
 	_minimized = true
 	_accumulator.clear()
 
 
 ## OS restore: clear minimize pause regardless of which window currently has focus.
 func notify_window_restored() -> void:
+	if _weapon_writer_holds_clock():
+		return
 	_minimized = false
 	_accumulator.clear()
 
 
 ## One rendered frame. Returns the number of host steps run (0 while paused or not running).
 func advance_frame(frame_delta: float) -> int:
-	if _host == null or not _host.is_running():
+	if _host == null or not _host.is_running() or _weapon_writer_holds_clock():
 		return 0
 	if is_paused():
 		_accumulator.clear()
@@ -110,6 +125,8 @@ func _process(delta: float) -> void:
 
 ## Processes one window state transition. Kept explicit so restore-frame backlog policy is testable.
 func process_window_frame(delta: float, minimized: bool) -> void:
+	if _weapon_writer_holds_clock():
+		return
 	var restored_this_frame := false
 	if minimized and not _minimized:
 		notify_minimized()
@@ -126,7 +143,8 @@ func process_window_frame(delta: float, minimized: bool) -> void:
 
 ## Semantic close request; platform adapters do not touch the save store directly.
 func notify_close_requested() -> void:
-	checkpoint_requested.emit(REASON_QUIT_REQUESTED)
+	if not _weapon_writer_holds_clock():
+		checkpoint_requested.emit(REASON_QUIT_REQUESTED)
 
 
 func _notification(what: int) -> void:

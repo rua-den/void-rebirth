@@ -1,0 +1,126 @@
+class_name ActionDef
+extends RefCounted
+## C05/C06 W1 single-impact pilot definition. Authored data, never a live actor.
+## A validated definition is copied when queued. All durations are authored ticks.
+const MELEE: StringName = &"melee"
+const PROJECTILE: StringName = &"projectile"
+const INSTANT: StringName = &"instant"
+const NORMAL: StringName = &"normal"
+const WEAPON_ACTIVE: StringName = &"weapon_active"
+const CLASS_ACTIVE: StringName = &"class_active"
+const NO_SUCCESSOR: StringName = &"none"
+const FIXED_ENDPOINT: StringName = &"fixed_endpoint"
+const SWEPT_SELECTED_TARGET: StringName = &"swept_selected_target"
+const TRACK_LOCKED_TARGET: StringName = &"track_locked_target"
+
+var action_id: StringName = &""
+var origin_family_id: StringName = &""
+var category: StringName = NORMAL
+var delivery_kind: StringName = MELEE
+var damage_channel: StringName = DamageRequest.PHYSICAL
+var coefficient_bps: int = StatRegistry.BPS
+var range_units: float = 0.0
+var windup_ticks: int = 0
+var recovery_ticks: int = 1
+var speed_channel: StringName = StatRegistry.ATTACK_SPEED
+var cooldown_group: StringName = &""
+var cooldown_ticks: int = 0
+var resource_id: StringName = &""
+var resource_cost: int = 0
+var projectile_speed_units_s: float = 0.0
+var projectile_hit_radius: float = 0.0
+## Unset uses the shared straight-projectile sweep default.
+var projectile_collision: StringName = &""
+## Unset flies straight; only an explicitly locked action steers.
+var projectile_guidance: StringName = &""
+var projectile_expiry_ticks: int = 0
+# Half-open authored offsets from start, scaled once using action speed.
+var cancel_windows: Array[Vector2i] = []
+var cancel_successors: Array[StringName] = []
+
+
+func validate() -> ValidationResult:
+	var result := ValidationResult.new()
+	var source := String(action_id)
+	if action_id == &"" or cooldown_group == &"":
+		result.add(ValidationResult.CODE_EMPTY_ID, source, "identity", "Action and cooldown group required.")
+	if category != NORMAL and category != WEAPON_ACTIVE and category != CLASS_ACTIVE:
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "category", "Unknown action category.")
+	if category == CLASS_ACTIVE:
+		if resource_id == &"" or resource_cost <= 0 or resource_cost > StatRegistry.MAX_VALUE:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Class active requires bounded resource cost.")
+	elif origin_family_id == &"" or resource_id != &"" or resource_cost != 0:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Weapon actions need family and zero resource cost.")
+	if delivery_kind != MELEE and delivery_kind != PROJECTILE and delivery_kind != INSTANT:
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "delivery_kind", "Unknown pilot delivery.")
+	if damage_channel != DamageRequest.PHYSICAL and damage_channel != DamageRequest.MAGIC:
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "damage_channel", "Unknown damage channel.")
+	if coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "Coefficient outside pilot bounds.")
+	if not is_finite(range_units) or range_units < 0.0 or range_units > StatRegistry.MAX_MOVE_SPEED:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "range_units", "Invalid pilot range.")
+	if windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "timing", "Invalid authored duration.")
+	elif windup_ticks + recovery_ticks > ActionTiming.MAX_BASE_TICKS:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "timing", "Combined duration outside pilot bounds.")
+	if cooldown_ticks < 0 or cooldown_ticks > ActionTiming.MAX_BASE_TICKS:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "cooldown_ticks", "Invalid cooldown.")
+	if speed_channel != StatRegistry.ATTACK_SPEED and speed_channel != StatRegistry.CAST_SPEED:
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "speed_channel", "Expected attack or cast speed.")
+	if delivery_kind == PROJECTILE:
+		if projectile_collision not in [&"", FIXED_ENDPOINT, SWEPT_SELECTED_TARGET]:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_collision", "Unknown projectile collision rule.")
+		if projectile_guidance not in [&"", TRACK_LOCKED_TARGET]:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Unknown projectile guidance rule.")
+		elif projectile_guidance == TRACK_LOCKED_TARGET and not sweeps_selected_target():
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Locked-target guidance requires selected-target contact.")
+		if not is_finite(projectile_speed_units_s) or projectile_speed_units_s <= 0.0 or projectile_speed_units_s > StatRegistry.MAX_MOVE_SPEED:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_speed", "Invalid projectile velocity.")
+		if not is_finite(projectile_hit_radius) or projectile_hit_radius <= 0.0 or projectile_hit_radius > StatRegistry.MAX_MOVE_SPEED:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_hit_radius", "Invalid hit radius.")
+		if projectile_expiry_ticks <= 0 or projectile_expiry_ticks > ActionTiming.MAX_BASE_TICKS:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_expiry_ticks", "Invalid expiry.")
+	elif (projectile_speed_units_s != 0.0 or projectile_hit_radius != 0.0 or projectile_expiry_ticks != 0
+			or projectile_collision != &"" or projectile_guidance != &""):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile", "Only projectile delivery has flight data.")
+	# Guard each operand before computing the sum to avoid overflow in invalid definitions.
+	if windup_ticks >= 0 and windup_ticks <= ActionTiming.MAX_BASE_TICKS and recovery_ticks >= 0 and recovery_ticks <= ActionTiming.MAX_BASE_TICKS:
+		var previous_end: int = 0
+		for window: Vector2i in cancel_windows:
+			if window.x < previous_end or window.y <= window.x or window.y > windup_ticks + recovery_ticks:
+				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "cancel_windows", "Expected ordered nonoverlapping half-open windows.")
+			previous_end = window.y
+	for successor: StringName in cancel_successors:
+		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
+	return result
+
+
+func sweeps_selected_target() -> bool:
+	return delivery_kind == PROJECTILE and projectile_collision in [&"", SWEPT_SELECTED_TARGET]
+
+
+func duplicate_def() -> ActionDef:
+	var copy := ActionDef.new()
+	copy.action_id = action_id
+	copy.origin_family_id = origin_family_id
+	copy.category = category
+	copy.delivery_kind = delivery_kind
+	copy.damage_channel = damage_channel
+	copy.coefficient_bps = coefficient_bps
+	copy.range_units = range_units
+	copy.windup_ticks = windup_ticks
+	copy.recovery_ticks = recovery_ticks
+	copy.speed_channel = speed_channel
+	copy.cooldown_group = cooldown_group
+	copy.cooldown_ticks = cooldown_ticks
+	copy.resource_id = resource_id
+	copy.resource_cost = resource_cost
+	copy.projectile_speed_units_s = projectile_speed_units_s
+	copy.projectile_hit_radius = projectile_hit_radius
+	copy.projectile_collision = projectile_collision
+	copy.projectile_guidance = projectile_guidance
+	copy.projectile_expiry_ticks = projectile_expiry_ticks
+	copy.cancel_windows = cancel_windows.duplicate()
+	copy.cancel_successors = cancel_successors.duplicate()
+	return copy

@@ -1,11 +1,15 @@
 class_name SimEvent
 extends RefCounted
-## Immutable-by-convention domain event record (D11-c). attempt_id is the generation; event_id
-## starts at 1 per generation in emission order. For attack_hit: actor = attacker,
+## Immutable-by-convention simulation event (D11-c/C12). Generation is on the actor refs;
+## event_id starts at 1 per generation. For attack_hit: actor = attacker,
 ## other_actor = target, amount = formula damage (D15-b). For actor_died: actor only.
 
 const ATTACK_HIT: StringName = &"attack_hit"
 const ACTOR_DIED: StringName = &"actor_died"
+const ACTION_STARTED: StringName = &"action_started"
+const ACTION_CANCELLED: StringName = &"action_cancelled"
+const PROJECTILE_RELEASED: StringName = &"projectile_released"
+const ACTION_MISSED: StringName = &"action_missed"
 
 var attempt_id: int = 0
 ## Character that owned the producing attempt, stamped by the host at start.
@@ -16,6 +20,22 @@ var type: StringName = &""
 var actor: ActorRef = ActorRef.none()
 var other_actor: ActorRef = ActorRef.none()
 var amount: int = 0
+var applied_damage: int = 0
+## Authoritative HP crossed to zero on this typed impact; not a visual cue.
+var killed: bool = false
+var typed: bool = false
+var action_sequence: int = 0
+var action_def_id: StringName = &""
+var origin_family_id: StringName = &""
+var delivery_kind: StringName = &""
+var start_tick: int = -1
+var release_tick: int = -1
+var end_tick: int = -1
+var miss_reason: StringName = &""
+## Target center at the authoritative swept contact within this simulation tick.
+var swept_target_center: Vector2 = Vector2.INF
+## Detached values for an admitted flight only; its actual impact remains independent.
+var trajectory: Dictionary = {}
 
 
 static func create(
