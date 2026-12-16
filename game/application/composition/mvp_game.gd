@@ -16,6 +16,7 @@ signal run_progressed(tick: int, wave: int, cycle: int, phase: StringName, inter
 enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
 const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
+const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
 const _W1_AUTOSAVE_INTERVAL_MS: int = 10_000
 
@@ -48,6 +49,7 @@ var _reward_ledger := RewardEntitlementLedger.new()
 var _exp_ledger := ExpLedger.new()
 var _action_id: int = 0
 var _discard_confirmation: Dictionary = {}
+var _salvage_confirmation: Dictionary = {}
 var _pending_action_names: Dictionary = {}
 var _pending_attempt_reservations: Dictionary = {}
 var _last_conquest_event_attempt: int = -1
@@ -651,6 +653,74 @@ func _v101_rejection(operation: StringName, diag: ValidationResult) -> Dictionar
 	return _reject(operation, reason)
 
 
+## Read-only quote for the shown item. No preview or route exists outside the
+## selected V2 character's unequipped Pack at the actual menu boundary.
+func quote_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
+	if not _salvage_scope_matches(id, character, revision):
+		return {}
+	var owned := _v101.item(id)
+	if owned == null:
+		return {}
+	var payout := _SalvagePayouts.for_quality(owned.quality_id())
+	if payout.x <= 0 or payout.y <= 0:
+		return {}
+	return {"item_id": id, "character_id": character, "revision": revision,
+		"template_id": String(owned.template_id()), "quality_id": String(owned.quality_id()),
+		"gold": payout.x, "cogs": payout.y}
+
+
+func request_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
+	if _external_checkpoint_busy():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
+	var quote := quote_pack_salvage(id, character, revision)
+	if quote.is_empty():
+		return _reject(&"request_pack_salvage", &"salvage_stale")
+	if not _salvage_confirmation.is_empty():
+		return _reject(&"request_pack_salvage", &"salvage_pending")
+	var token := _next_action()
+	quote["action_id"] = token
+	_salvage_confirmation = quote
+	return {"action_id": token, "accepted": true, "reason": &"confirmation_required",
+		"quote": quote.duplicate(true)}
+
+
+func cancel_pack_salvage(action_id: int) -> void:
+	if action_id > 0 and action_id == _salvage_confirmation.get("action_id", -1):
+		_salvage_confirmation.clear()
+
+
+func confirm_pack_salvage(action_id: int) -> Dictionary:
+	return _run_lifecycle_command(func(): return _confirm_pack_salvage(action_id))
+
+
+func _confirm_pack_salvage(action_id: int) -> Dictionary:
+	if action_id <= 0 or action_id != _salvage_confirmation.get("action_id", -1):
+		return _reject(&"confirm_pack_salvage", &"salvage_stale")
+	var confirmation := _salvage_confirmation
+	_salvage_confirmation = {}
+	var id: StringName = confirmation["item_id"]
+	var character: StringName = confirmation["character_id"]
+	var revision: int = confirmation["revision"]
+	if not _salvage_scope_matches(id, character, revision):
+		return _reject(&"confirm_pack_salvage", &"salvage_stale")
+	var diag := ValidationResult.new()
+	if not _v101.menu_salvage_pack(id, character, revision, app_state == AppState.MENU, diag):
+		for issue: ValidationIssue in diag.issues:
+			if issue.field_path.begins_with("salvage.wallet"):
+				return _reject(&"confirm_pack_salvage", &"salvage_wallet_limit")
+		return _reject(&"confirm_pack_salvage", &"salvage_not_saved")
+	save_notice = ""
+	last_message = "Item salvaged"
+	_publish_state()
+	return _accept()
+
+
+func _salvage_scope_matches(id: StringName, character: StringName, revision: int) -> bool:
+	return _v101 != null and _initialized and not _v101_store_conflict and app_state == AppState.MENU \
+		and _v101.has_selected_base() and character == _v101.selected_id() and revision == _v101.revision() \
+		and _v101.inventory_ids().has(id)
+
+
 func discard(item_instance_id: String) -> Dictionary:
 	if _v101 != null:
 		return _reject(&"discard", &"not_available")
@@ -1125,6 +1195,9 @@ func _run_phase_name() -> String:
 
 
 func _publish_state() -> void:
+	if not _salvage_confirmation.is_empty() and not _salvage_scope_matches(
+			_salvage_confirmation["item_id"], _salvage_confirmation["character_id"], _salvage_confirmation["revision"]):
+		_salvage_confirmation.clear()
 	state_changed.emit(get_read_model())
 
 

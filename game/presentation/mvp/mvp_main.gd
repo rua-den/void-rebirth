@@ -36,6 +36,9 @@ var _menu_inventory_button: Button
 var _last_model: Dictionary = {}
 var _layout_signature: String = ""
 var _confirm_action: int = -1
+var _salvage_prompt: Dictionary = {}
+var _salvage_opener_rect := Rect2()
+var _salvage_swallow_pointer: bool = false
 var _feedback: String = ""
 var _feedback_expires_msec: int = 0
 var _inventory_open: bool = false
@@ -227,8 +230,29 @@ func _quit_application() -> void:
 	get_tree().quit()
 
 
+## Suppress the complete repeat press/release before GUI routing. The modal's
+## default keyboard action remains Cancel; the opposite action requires a
+## fresh pointer gesture away from the previous opener.
+func _input(event: InputEvent) -> void:
+	if _salvage_prompt.is_empty() or not event is InputEventMouseButton:
+		return
+	var pointer := event as InputEventMouseButton
+	if pointer.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if pointer.pressed:
+		_salvage_swallow_pointer = pointer.double_click or _salvage_opener_rect.has_point(pointer.position)
+	if _salvage_swallow_pointer or pointer.double_click or _salvage_opener_rect.has_point(pointer.position):
+		get_viewport().set_input_as_handled()
+	if not pointer.pressed:
+		_salvage_swallow_pointer = false
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not DesktopInputAdapter.is_cancel_pressed(event):
+		return
+	if not _salvage_prompt.is_empty():
+		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
+		get_viewport().set_input_as_handled()
 		return
 	# Back navigation in the menu: Escape closes the open pack before anything else.
 	if _menu_inventory_open and String(_last_model.get("app_state", "")) == "MENU":
@@ -429,6 +453,7 @@ func _toggle_menu_inventory() -> void:
 	_menu_inventory_open = not _menu_inventory_open
 	if not _menu_inventory_open:
 		_inspected_item = ""
+		_clear_pack_salvage()
 	_refresh(_current_read_model(), true)
 
 
@@ -452,6 +477,11 @@ func _on_state_changed(model: Dictionary) -> void:
 	_last_model = model.duplicate(true)
 	var current_state: String = String(model.get("app_state", ""))
 	var current_character: String = String(model.get("selected_character_id", ""))
+	if not _salvage_prompt.is_empty() and (current_state != "MENU"
+			or String(_salvage_prompt["character_id"]) != current_character
+			or int(_salvage_prompt["revision"]) != int(model.get("profile_revision", -1))
+			or not _pack_has_item(model, String(_salvage_prompt["item_id"]))):
+		_clear_pack_salvage()
 	var profile_boundary: bool = not previous_state.is_empty() and previous_character != current_character
 	if profile_boundary or (not _new_pack_item.is_empty() and not _pack_has_item(model, _new_pack_item)):
 		_new_pack_item = ""
@@ -695,6 +725,8 @@ func _make_layout_signature(model: Dictionary) -> String:
 	shape["menu_inventory_open"] = _menu_inventory_open
 	shape["inventory_open"] = _inventory_open
 	shape["confirm_action"] = _confirm_action
+	if _menu_inventory_open and bool(model.get("v101", false)):
+		shape["salvage_confirmation"] = _salvage_prompt.get("action_id", -1)
 	return JSON.stringify(shape)
 
 
@@ -865,7 +897,12 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	if _profile_ready and String(model.get("app_state", "")) == "MENU" and v101_profile_runtime != null:
 		inventory_model = model.duplicate()
 		inventory_model["stash"] = v101_profile_runtime.stash_projection()
+		inventory_model["salvage_confirmation"] = _salvage_prompt
 	var actions := _screen_actions()
+	if _profile_ready and v101_profile_runtime != null and String(model.get("app_state", "")) == "MENU":
+		actions["request_pack_salvage"] = _request_pack_salvage
+		actions["confirm_pack_salvage"] = _confirm_pack_salvage
+		actions["cancel_pack_salvage"] = _cancel_pack_salvage
 	var character := StringName(model.get("selected_character_id", ""))
 	if _profile_ready and v101_profile_runtime != null and not character.is_empty():
 		actions["inspect_item"] = _inspect_inventory_item.bind(character)
@@ -885,10 +922,77 @@ func _inspect_inventory_item(id: String, character: StringName) -> void:
 	var in_menu := String(_last_model.get("app_state", "")) == "MENU"
 	if (in_menu and not _menu_inventory_open) or (not in_menu and not _inventory_open):
 		return
+	var changed_selection := not _salvage_prompt.is_empty() and String(_salvage_prompt["item_id"]) != id
+	if changed_selection:
+		_clear_pack_salvage()
 	var detail := v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
 	_inspected_item = id if not detail.is_empty() else ""
-	# Repaint only the two detail columns, never rebuild the HUD or dispatch a command.
+	if in_menu and not detail.is_empty():
+		detail["salvage_quote"] = _game.quote_pack_salvage(StringName(id), character,
+			int(_last_model.get("profile_revision", -1)))
 	_inventory_inspection.call(detail)
+	if changed_selection:
+		_refresh(_current_read_model())
+
+
+func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:
+	if (quote.is_empty() or not _menu_inventory_open or not _salvage_prompt.is_empty()
+			or _inspected_item != String(quote.get("item_id", ""))):
+		return
+	var result := _game.request_pack_salvage(quote["item_id"], quote["character_id"], quote["revision"])
+	if not result.get("accepted", false):
+		_set_feedback("Could not open salvage. Pick the item again.")
+		_show_pack_feedback(false)
+		return
+	_salvage_prompt = result["quote"]
+	_salvage_opener_rect = opener_rect
+	_salvage_swallow_pointer = false
+	_refresh(_current_read_model())
+	# A rebuild can restore last focus first; Cancel must get the final default.
+	call_deferred("_restore_focus", "CancelPackSalvage")
+
+
+func _clear_pack_salvage() -> void:
+	if not _salvage_prompt.is_empty():
+		_game.cancel_pack_salvage(int(_salvage_prompt["action_id"]))
+		_reset_pack_salvage_prompt()
+
+
+func _reset_pack_salvage_prompt() -> void:
+	_salvage_prompt = {}
+	_salvage_opener_rect = Rect2()
+	_salvage_swallow_pointer = false
+
+
+func _cancel_pack_salvage(token: int) -> void:
+	if token != int(_salvage_prompt.get("action_id", -1)):
+		return
+	_clear_pack_salvage()
+	_refresh(_current_read_model())
+
+
+func _confirm_pack_salvage(token: int) -> void:
+	if not _menu_inventory_open or token != int(_salvage_prompt.get("action_id", -1)):
+		return
+	var quote := _salvage_prompt
+	_reset_pack_salvage_prompt()
+	var result := _game.confirm_pack_salvage(token)
+	var accepted := bool(result.get("accepted", false))
+	if not accepted:
+		_game.cancel_pack_salvage(token)
+	_refresh(_current_read_model())
+	if accepted:
+		if _audio != null:
+			_audio.play_ui(&"confirm")
+		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
+			String(quote["item_id"]).trim_prefix("item_"), quote["gold"], quote["cogs"]])
+	elif result.get("reason") == &"salvage_wallet_limit":
+		_set_feedback("Wallet has no room for the payout. Item kept.")
+	elif result.get("reason") == &"salvage_stale":
+		_set_feedback("Pack changed. Item kept; select it again.")
+	else:
+		_set_feedback("Salvage was not saved. Item kept; try again.")
+	_show_pack_feedback(accepted)
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:

@@ -112,7 +112,9 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		confirm_col.add_child(buttons)
 		panel.add_child(confirm_box)
 
-	var detail: Dictionary = _comparison_panel(widgets) if typed else _detail_panel(widgets)
+	var request_salvage: Callable = actions.get("request_pack_salvage", Callable()) if can_act else Callable()
+	var salvage_prompt: Dictionary = model.get("salvage_confirmation", {}) if request_salvage.is_valid() else {}
+	var detail: Dictionary = _comparison_panel(widgets, request_salvage) if typed else _detail_panel(widgets)
 	var show_detail: Callable = detail["show"] if not typed else Callable()
 	var equipment: Dictionary = model.get("equipment", {})
 	var looks: Dictionary[StringName, GearDisplay.Entry] = GearDisplay.from_equipment(equipment)
@@ -153,6 +155,9 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 			first_detail = look
 
 	panel.add_child(detail["box"])
+	if not salvage_prompt.is_empty():
+		(detail["box"] as Control).hide()
+		panel.add_child(_salvage_confirmation_panel(widgets, actions, salvage_prompt))
 	panel.add_child(widgets.styled_label("PACK", &"MutedLabel"))
 	var inventory_scroll := ScrollContainer.new()
 	inventory_scroll.name = "InventoryScroll"
@@ -412,7 +417,38 @@ static func _inspect_button(widgets: Widgets, inspect: Callable, id: String) -> 
 	return button
 
 
-static func _comparison_panel(widgets: Widgets) -> Dictionary:
+static func _salvage_confirmation_panel(widgets: Widgets, actions: Dictionary, quote: Dictionary) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "PackSalvageConfirmation"
+	panel.theme_type_variation = &"ChipDanger"
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	var title := Widgets.humanize(String(quote["template_id"]).trim_prefix("w1_"))
+	var copy_id := String(quote["item_id"]).trim_prefix("item_")
+	var label := widgets.styled_label("Permanently salvage %s #%s (%s)?\nReceive +%d Gold and +%d Cogs." % [
+		title, copy_id, String(quote["quality_id"]).capitalize(), quote["gold"], quote["cogs"]], &"BodyLabel")
+	label.name = "PackSalvageQuote"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(label)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	column.add_child(buttons)
+	var token: int = quote["action_id"]
+	# Keep the irreversible action on the side opposite the right-aligned
+	# detail opener. Focus is still assigned explicitly to Cancel.
+	var confirm := widgets._button("CONFIRM SALVAGE", func(): actions["confirm_pack_salvage"].call(token))
+	confirm.name = "ConfirmPackSalvage"
+	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(confirm)
+	var cancel := widgets._button("CANCEL", func(): actions["cancel_pack_salvage"].call(token))
+	cancel.name = "CancelPackSalvage"
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(cancel)
+	return panel
+
+
+static func _comparison_panel(widgets: Widgets, request_salvage: Callable) -> Dictionary:
 	var box := PanelContainer.new()
 	box.name = "ItemDetail"
 	box.theme_type_variation = &"Chip"
@@ -427,7 +463,22 @@ static func _comparison_panel(widgets: Widgets) -> Dictionary:
 	var selected := _roll_column(widgets, columns, "SelectedItemRolls")
 	var equipped := _roll_column(widgets, columns, "EquippedItemRolls")
 	columns.hide()
+	var button: Button
+	var state := {"quote": {}}
+	if request_salvage.is_valid():
+		button = widgets._button("SALVAGE", func():
+			var opener: Control = state["opener"]
+			request_salvage.call(state["quote"].duplicate(), opener.get_global_rect()))
+		state["opener"] = button
+		button.name = "OpenPackSalvage"
+		button.size_flags_horizontal = Control.SIZE_SHRINK_END
+		_compact(button)
+		root.add_child(button)
+		button.hide()
 	var show := func(detail: Dictionary) -> void:
+		if button != null:
+			state["quote"] = detail.get("salvage_quote", {})
+			button.visible = not state["quote"].is_empty()
 		prompt.visible = detail.is_empty()
 		columns.visible = not detail.is_empty()
 		if detail.is_empty():
