@@ -153,7 +153,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 
 ## Compact bottom run bar. Adds the new button nodes to `controls` so `update` can reuse them.
 static func build_controls(content: HBoxContainer, model: Dictionary, widgets: Widgets, commands: Dictionary, controls: Dictionary = {}) -> Dictionary:
-	var pause: Callable = commands["pause"]
+	var typed: bool = bool(model.get("v101", false))
 	var speed: Callable = commands["speed"]
 	var bar := widgets._panel()
 	bar.name = "RunControls"
@@ -168,18 +168,19 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		retry.name = "RetryWave"
 		retry.icon = Widgets.icon("retry")
 		row.add_child(retry)
-		var leave := widgets.hud_button("LEAVE RUN", "leave", commands["leave"])
-		leave.name = "LeaveRun"
-		row.add_child(leave)
+		row.add_child(_exit_button(widgets, commands, typed, true))
 		controls["retry_button"] = retry
 		return controls
-	var paused: bool = String(model.get("app_state", "")) == "PAUSED"
-	var pause_button := widgets.hud_button("RESUME" if paused else "PAUSE", "play" if paused else "pause", func(): pass)
-	pause_button.name = "PauseResume"
-	pause_button.set_meta("paused", paused)
-	pause_button.custom_minimum_size.x = 130.0
-	pause_button.pressed.connect(func(): pause.call(not bool(pause_button.get_meta("paused"))))
-	row.add_child(pause_button)
+	if not typed:
+		var pause: Callable = commands["pause"]
+		var paused: bool = String(model.get("app_state", "")) == "PAUSED"
+		var pause_button := widgets.hud_button("RESUME" if paused else "PAUSE", "play" if paused else "pause", func(): pass)
+		pause_button.name = "PauseResume"
+		pause_button.set_meta("paused", paused)
+		pause_button.custom_minimum_size.x = 130.0
+		pause_button.pressed.connect(func(): pause.call(not bool(pause_button.get_meta("paused"))))
+		row.add_child(pause_button)
+		controls["pause_button"] = pause_button
 	var speed_group := HBoxContainer.new()
 	speed_group.name = "SpeedGroup"
 	speed_group.add_theme_constant_override("separation", 4)
@@ -193,13 +194,21 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		button.custom_minimum_size.x = 64.0
 		speed_group.add_child(button)
 		speed_buttons[scale] = button
-	var stop := widgets.hud_button("STOP  ·  SAVE & MENU", "leave", commands["stop"])
-	stop.name = "StopRun"
-	row.add_child(stop)
-	controls["pause_button"] = pause_button
+	row.add_child(_exit_button(widgets, commands, typed, false))
 	controls["speed_buttons"] = speed_buttons
 	_mark_speed(speed_buttons, int(model.get("time_scale", 1)))
 	return controls
+
+
+static func _exit_button(widgets: Widgets, commands: Dictionary, typed: bool, defeated: bool) -> Button:
+	if typed:
+		var back := widgets.hud_button("RETURN TO MENU", "leave", commands["return_to_menu"])
+		back.name = "ReturnToMenu"
+		return back
+	var legacy := widgets.hud_button("LEAVE RUN" if defeated else "STOP  ·  SAVE & MENU",
+		"leave", commands["leave" if defeated else "stop"])
+	legacy.name = "LeaveRun" if defeated else "StopRun"
+	return legacy
 
 
 static func update(model: Dictionary, controls: Dictionary, menu_inventory_button: Button, inventory_open: bool, menu_inventory_open: bool) -> void:

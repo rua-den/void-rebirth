@@ -186,10 +186,13 @@ func _attempt_checkpoint_and_quit() -> void:
 			detail = result.diagnostics.summary()
 		if detail.is_empty():
 			detail = "Persistence did not confirm the save"
-		_feedback = "SAVE FAILED  ·  %s  ·  RETRY SAVE & QUIT" % detail
+		var retry_caption := "RETRY SAVE & QUIT"
+		if bool(_last_model.get("v101", false)):
+			retry_caption = "TRY CLOSING AGAIN" if _quit_button == null else "RETRY QUIT"
+		_feedback = "SAVE FAILED  ·  %s  ·  %s" % [detail, retry_caption]
 		_feedback_expires_msec = 2147483647
 		if _quit_button != null:
-			_quit_button.text = "RETRY SAVE & QUIT"
+			_quit_button.text = retry_caption
 		_update_status(_last_model)
 
 
@@ -205,8 +208,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_menu_inventory()
 		get_viewport().set_input_as_handled()
 		return
-	if String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]:
-		var paused: bool = String(_last_model.get("app_state", "")) == "PAUSED"
+	var state := String(_last_model.get("app_state", ""))
+	if bool(_last_model.get("v101", false)) and state in ["RUNNING", "PAUSED", "FAILED"]:
+		if _inventory_open and state != "FAILED":
+			_toggle_inventory()
+		get_viewport().set_input_as_handled()
+	elif state in ["RUNNING", "PAUSED"]:
+		var paused: bool = state == "PAUSED"
 		_dispatch(func(): return _game.set_paused(not paused), "Resumed" if paused else "Paused")
 		get_viewport().set_input_as_handled()
 
@@ -332,10 +340,15 @@ func _build_presentation(model: Dictionary) -> void:
 	tail.alignment = BoxContainer.ALIGNMENT_END
 	tail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
-	_quit_button = _widgets._button("RETRY SAVE & QUIT" if _quit_retry_required else ("QUIT WITHOUT SAVING" if _startup_load_failed else "QUIT"), _attempt_checkpoint_and_quit)
-	_quit_button.name = "QuitButton"
-	_quit_button.custom_minimum_size.x = 130.0
-	tail.add_child(_quit_button)
+	var typed: bool = bool(model.get("v101", false))
+	_quit_button = null
+	if mode == "MENU" or not typed:
+		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
+		var quit_caption := "QUIT WITHOUT SAVING" if _startup_load_failed else "QUIT"
+		_quit_button = _widgets._button(retry_caption if _quit_retry_required else quit_caption, _attempt_checkpoint_and_quit)
+		_quit_button.name = "QuitButton"
+		_quit_button.custom_minimum_size.x = 130.0
+		tail.add_child(_quit_button)
 	_footer.add_child(tail)
 	_update_dynamic_hud(model)
 	_update_status(model)
@@ -414,7 +427,9 @@ func _on_state_changed(model: Dictionary) -> void:
 		_menu_inventory_open = false
 	if run_boundary and _arena_view != null and _game != null:
 		print("[PLAYTEST][LIFECYCLE] cleanup boundary=state:%s->%s character=%s generation=%d attempt=%d" % [previous_state, current_state, current_character, int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
-		# Keep the FAILED terminal rig/effect visible until Retry or Leave; the public
+		if current_state == "MENU" and bool(model.get("v101", false)):
+			_quit_retry_required = false
+		# Keep the FAILED terminal rig/effect visible until Retry or exiting the run; the public
 		# simulation_advanced signal still delivers the terminal empty snapshot after stop.
 		if current_state != "FAILED":
 			_arena_view.clear_presentation()
@@ -486,6 +501,9 @@ func _scoped_presentation_event(event: Dictionary) -> bool:
 	return CombatPresentationBridge.matches_published(event, _last_model)
 
 func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
+	if command == &"return_to_menu" and reason == &"save_failed":
+		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
+		return
 	if bool(_last_model.get("v101", false)) and command in [&"equip", &"unequip"]:
 		if reason == V101ProfileItems.CODE_BOUNDARY:
 			_set_feedback(InventoryScreen.LOADOUT_LOCK_MESSAGE)
@@ -670,6 +688,7 @@ func _screen_actions() -> Dictionary:
 		"pause": func(paused: bool): _dispatch(func(): return _game.set_paused(paused), "Paused" if paused else "Resumed"),
 		"speed": func(scale: int): _dispatch(func(): return _game.set_time_scale(scale), "Speed set to ×%d" % scale),
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),
+		"return_to_menu": func(): _dispatch(_game.return_to_menu, "Returned to menu. Progress saved automatically."),
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
 		"stop": func(): _dispatch(_game.stop_run, "Returned to menu · progress saved"),
 		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),

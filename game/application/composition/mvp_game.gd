@@ -358,7 +358,7 @@ func retry() -> Dictionary:
 	if not _start_attempt(int(row["run_seed"]), next_attempt, true):
 		# The failed run remains retryable; the new reservation is never reused.
 		_world_selection.active_attempt_id = director.run.attempt_id
-		last_message = "Could not retry run. Retry or Leave."
+		last_message = "Could not retry the wave. Try Retry Wave or Return to Menu." if _v101 != null else "Could not retry run. Retry or Leave."
 		_publish_state()
 		return _reject(&"retry", &"simulation_start_failed")
 	app_state = AppState.RUNNING
@@ -370,15 +370,41 @@ func leave_run() -> Dictionary:
 	return stop_run()
 
 
+## V2 saves the complete durable profile before tearing down any live attempt.
+## This stores the wave frontier, not a resumable combat snapshot.
+func return_to_menu() -> Dictionary:
+	if _v101 == null:
+		return _reject(&"return_to_menu", &"v101_profile_required")
+	if not _require_initialized(&"return_to_menu"):
+		return _last_rejection()
+	if app_state == AppState.MENU:
+		return _reject(&"return_to_menu", &"not_running")
+	if not _checkpoint("return_to_menu").succeeded():
+		save_notice = "%s  ·  Try Return to Menu again." % save_notice
+		last_message = save_notice
+		_publish_state()
+		return _reject(&"return_to_menu", &"save_failed")
+	_leave_to_menu()
+	last_message = "Returned to menu. Progress saved automatically."
+	_publish_state()
+	return _accept()
+
+
 func stop_run() -> Dictionary:
+	if _v101 != null:
+		return return_to_menu()
 	if app_state == AppState.MENU:
 		return _reject(&"stop_run", &"not_running")
-	_stop_session()
-	_world_selection.stop_or_leave()
-	app_state = AppState.MENU
+	_leave_to_menu()
 	_checkpoint("stop")
 	_publish_state()
 	return _accept()
+
+
+func _leave_to_menu() -> void:
+	_stop_session()
+	_world_selection.stop_or_leave()
+	app_state = AppState.MENU
 
 
 func set_paused(paused: bool) -> Dictionary:
@@ -638,7 +664,7 @@ func _on_stepped(result: StepResult) -> void:
 	if director.is_failed():
 		app_state = AppState.FAILED
 		_discard_confirmation.clear()
-		last_message = "Run failed. Retry or Leave."
+		last_message = "Run failed. Try Retry Wave or Return to Menu." if _v101 != null else "Run failed. Retry or Leave."
 		_pending_checkpoint = true
 	if _pending_checkpoint:
 		_pending_checkpoint = false

@@ -628,6 +628,9 @@ func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 		assert_true(_has_heading(main, expected), "Legacy HP plate retains " + expected)
 		assert_false(_has_heading(main, "Kane"))
 		assert_null(main.find_child("Speed_3", true, false), "Stock HUD retains 1×/2×/4×.")
+		for control_name: String in ["PauseResume", "StopRun", "QuitButton"]:
+			assert_not_null(main.find_child(control_name, true, false), "The stock HUD keeps " + control_name)
+		assert_null(main.find_child("ReturnToMenu", true, false))
 		assert_false(game.set_time_scale(3).accepted)
 		assert_eq(game.clock().time_scale(), 1)
 		assert_true(game.stop_run().accepted)
@@ -948,7 +951,24 @@ func test_normal_entry_play_speed_pointer_uses_exact_fixed_tick_scales() -> void
 	await get_tree().process_frame
 
 
-func test_normal_entry_pack_explains_lock_and_pointer_swaps_after_stop() -> void:
+func _push_escape(main: Control) -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	main.get_viewport().push_input(key, true)
+	await get_tree().process_frame
+
+
+func _assert_typed_exit_controls(main: Control, defeated: bool = false) -> void:
+	for old_name: String in ["PauseResume", "StopRun", "LeaveRun", "QuitButton"]:
+		assert_null(main.find_child(old_name, true, false), "Typed run must not expose " + old_name)
+	var return_button := _button(main, "ReturnToMenu")
+	if return_button != null:
+		assert_eq(return_button.text, "RETURN TO MENU")
+	assert_eq(main.find_child("RetryWave", true, false) != null, defeated)
+
+
+func test_normal_entry_pack_uses_return_and_escape_only_closes_open_pack() -> void:
 	if not _prepare_default_test():
 		return
 	# The GUT overlay lives on the root viewport and can consume pointer input.
@@ -973,27 +993,31 @@ func test_normal_entry_pack_explains_lock_and_pointer_swaps_after_stop() -> void
 	game.clock().set_process(false)
 	game.clock().process_window_frame(0.0, false)
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	_assert_typed_exit_controls(main)
 	await _mouse_click(main, "CombatInventory")
 	var after_start := _hashes(DEFAULT_V2)
 	var locked := _button(main, "Equip_item_2")
 	if locked == null:
 		return
 	assert_true(locked.disabled)
-	assert_true(locked.tooltip_text.contains("Save & Menu"))
+	assert_true(locked.tooltip_text.contains("Return to Menu"))
 	var guide := main.find_child("PackLoadoutGuide", true, false) as Label
 	assert_not_null(guide)
 	if guide != null:
-		assert_true(guide.is_visible_in_tree() and guide.text.contains("Leave Run"))
+		assert_true(guide.is_visible_in_tree() and guide.text.contains("Return to Menu"))
 	await _mouse_click(main, "Equip_item_2")
 	assert_eq(runtime.weapon_family(), &"sword")
 	assert_eq(_hashes(DEFAULT_V2), after_start)
-	await _mouse_click(main, "PauseResume")
-	assert_eq(game.app_state, MvpGame.AppState.PAUSED)
-	assert_true(_button(main, "Equip_item_2").disabled)
-	await _mouse_click(main, "Equip_item_2")
-	assert_eq(runtime.weapon_family(), &"sword")
+	await _push_escape(main)
+	assert_false(bool(main.get("_inventory_open")), "Escape closes the active Pack.")
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	await _push_escape(main)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING, "Escape without a Pack is not pause or leave.")
+	assert_false(game.clock().is_paused())
 	assert_eq(_hashes(DEFAULT_V2), after_start)
-	await _mouse_click(main, "StopRun")
+	if main.find_child("ReturnToMenu", true, false) == null:
+		return
+	await _mouse_click(main, "ReturnToMenu")
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	await _mouse_click(main, "MenuInventory")
 	await _mouse_click(main, "Equip_item_2")
@@ -1015,6 +1039,164 @@ func test_normal_entry_pack_explains_lock_and_pointer_swaps_after_stop() -> void
 	await get_tree().process_frame
 	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
 	assert_eq(loaded.snapshot(), swapped, "Exact instance IDs, rolls and weapon selection survive reopen.")
+
+
+func _boot_return_scene() -> Control:
+	var input_view := SubViewport.new()
+	input_view.size = Vector2i(1920, 1080)
+	add_child_autofree(input_view)
+	var main := _open_default(input_view)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _mouse_click(main, "MenuInventory")
+	await _mouse_click(main, "Equip_item_1")
+	await _mouse_click(main, "StartRun")
+	var game: MvpGame = main.get("_game")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	return main
+
+
+func _test_return_after_interruption(phase: String) -> void:
+	if not _prepare_default_test():
+		return
+	var v1_hashes := _hashes(DEFAULT_V1)
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var prior_session := game.session
+	for _tick: int in 3600:
+		if game.director.run.wave == 2 and game.director.run.phase == ConquestRun.Phase.WAVE:
+			break
+		if game.step() == null:
+			break
+	assert_eq(game.director.run.wave, 2, "Complete real Wave 1 and enter the next persisted boundary.")
+	assert_eq(game.director.run.phase, ConquestRun.Phase.WAVE)
+	var disk := game.profile_store.load_snapshot().snapshot.duplicate_data()
+	assert_eq(disk.characters.char_1.world_progress.next_wave, 2)
+	var killed: Array[StepResult] = []
+	var player := game.director.player
+	game.session.stepped.connect(func(step: StepResult) -> void:
+		if step.events.any(func(event: SimEvent) -> bool:
+			return event.type == SimEvent.ATTACK_HIT and event.killed and event.actor.equals(player)):
+			killed.append(step))
+	var reward := _drive_default_reward(game, &"sword", false)
+	assert_false(reward.is_empty())
+	assert_eq(killed.size(), 1)
+	var earned := runtime.snapshot()
+	assert_gt(int(earned.characters.char_1.exp), int(disk.characters.char_1.exp))
+	assert_has(earned.item_instances, "item_3", "Preserve the genuinely rolled first entitlement.")
+	var scope := [game.session.generation(), game.session.attempt_id(), game.director.run.wave]
+	var tick: int = game.snapshot().tick
+	var player_hp := game.snapshot().find(game.director.player).actor.hp
+	var before := _hashes(DEFAULT_V2)
+	var faults: Array[String] = []
+	game.profile_store.fault_hook = func(at: String) -> bool:
+		if at == phase:
+			faults.append(at)
+			return true
+		return false
+	var has_return := main.find_child("ReturnToMenu", true, false) != null
+	assert_true(has_return, "Typed battle exposes Return to Menu.")
+	# On the predecessor, exercise its actual Stop control to witness the unsafe failure.
+	await _mouse_click(main, "ReturnToMenu" if has_return else "StopRun")
+	assert_eq(faults, [phase])
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING, "Rejected checkpoint must not detach the attempt.")
+	assert_true(game.session == prior_session and game.session.is_running())
+	assert_eq([game.session.generation(), game.session.attempt_id(), game.director.run.wave], scope)
+	assert_eq(game.snapshot().tick, tick)
+	assert_eq(runtime.snapshot(), earned, "Keep the exact newly earned in-memory graph for explicit retry.")
+	var status: Label = main.get("_status")
+	assert_true(status.text.to_lower().contains("try return to menu"), "Show an actionable retry, not a successful Return.")
+	assert_eq(_hashes(DEFAULT_V1), v1_hashes)
+	var interrupted := _hashes(DEFAULT_V2)
+	var recovered := _store(DEFAULT_V2).load_snapshot()
+	if phase == "after_primary_to_backup":
+		assert_false(interrupted.has(ProfileSaveStore.FILE_NAME), "Verified primary was already rotated.")
+		assert_eq(interrupted[ProfileSaveStore.BACKUP_NAME], before[ProfileSaveStore.FILE_NAME])
+		assert_eq(recovered.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	else:
+		for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+			assert_eq(interrupted[name], before[name])
+		assert_eq(recovered.status, SaveLoadResult.STATUS_LOADED)
+	assert_eq(recovered.snapshot.duplicate_data(), disk, "Temp is not a committed recovery candidate.")
+	assert_eq(_hashes(DEFAULT_V2), interrupted, "Inspect the good snapshot without mutating files.")
+	game.profile_store.fault_hook = Callable()
+	if not has_return or not game.session.is_running():
+		return
+	assert_eq(game.snapshot().find(game.director.player).actor.hp, player_hp)
+	assert_not_null(game.step(), "The same combat can advance after a rejected Return.")
+	assert_eq(game.snapshot().tick, tick + 1)
+	var accepted_graph := runtime.snapshot()
+	await _mouse_click(main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_false(game.session.is_running())
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), accepted_graph)
+	main.queue_free()
+	await get_tree().process_frame
+	var reopened := _open_default()
+	await get_tree().process_frame
+	var next: MvpGame = reopened.get("_game")
+	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_eq(loaded.snapshot(), accepted_graph, "Fresh facade reopens exact EXP, mastery, item IDs, rolls, and frontier.")
+	assert_eq(loaded.selected_row()["equipment"], {"weapon": "item_1"})
+	assert_eq(_hashes(DEFAULT_V1), v1_hashes)
+	assert_true(next.start_run(loaded.revision()).accepted)
+	next.clock().set_process(false)
+	next.clock().process_window_frame(0.0, false)
+	assert_eq(next.director.run.wave, 2)
+	assert_eq(next.snapshot().tick, 0, "Resume the durable wave, not the old combat state.")
+	assert_eq(next.session.attempt_id(), int(scope[1]) + 1)
+	assert_eq(next.snapshot().find(next.director.player).actor.hp, next.snapshot().find(next.director.player).actor.max_hp)
+	if killed.is_empty():
+		return
+	var rng: RandomNumberGenerator = next.get("_loot_rng")
+	var retained := loaded.snapshot()
+	var rng_state := rng.state
+	var diag := ValidationResult.new()
+	assert_true(loaded.apply_conquest_rewards(killed[0], next.director, next.director.player, next.leveling_table, rng, diag).is_empty())
+	assert_true(diag.has_code(V101LoadoutTransaction.CODE_SCOPE))
+	assert_eq(loaded.snapshot(), retained)
+	assert_eq(rng.state, rng_state)
+	var fresh_reward := _drive_default_reward(next, &"sword", false)
+	assert_eq(int(fresh_reward.get("attempt_id", 0)), next.session.attempt_id(),
+		"A genuinely new kill in a new attempt remains eligible.")
+
+
+func test_return_retains_active_battle_after_verified_temp_failure() -> void:
+	await _test_return_after_interruption("after_temp_verify")
+
+
+func test_return_keeps_active_battle_and_recoverable_backup_after_rotation_failure() -> void:
+	await _test_return_after_interruption("after_primary_to_backup")
+
+
+func test_defeated_typed_scene_keeps_retry_and_has_one_autosaving_return() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var actor := game.director.player
+	var hp := game.session.host().actor_state(actor)
+	var hit := DamageRequest.create_v101(actor, actor, StatBlock.create(
+		1, hp.hp() + hp.final_stats().physical_def, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(hp.apply_damage(hit).killed)
+	assert_not_null(game.step())
+	await get_tree().process_frame
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	_assert_typed_exit_controls(main, true)
+	await _push_escape(main)
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	if main.find_child("ReturnToMenu", true, false) == null:
+		return
+	var persisted := runtime.snapshot()
+	await _mouse_click(main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_false(game.session.is_running())
+	assert_not_null(main.find_child("QuitButton", true, false), "Normal quit remains available from the menu.")
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), persisted)
 
 
 ## Use normal authored startup/player selection; control only the real scheduled

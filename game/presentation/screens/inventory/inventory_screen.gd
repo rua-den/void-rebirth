@@ -5,7 +5,7 @@ const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 ## Real pack capacity (same figure the HUD and menu captions show); the screen never enforces it.
 const PACK_CAPACITY: int = 24
 const SLOT_TITLES: Dictionary = {"weapon": "WEAPON", "armor": "ARMOR", "trinket": "TRINKET"}
-const LOADOUT_LOCK_MESSAGE := "Gear is locked during a run. Use Stop · Save & Menu, or Leave Run after defeat, then open Pack."
+const LOADOUT_LOCK_MESSAGE := "Gear is locked during a run. Use Return to Menu, then open Pack."
 
 ## Inventory controls consume committed data. All commands and confirmation ownership stay outside.
 static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets, actions: Dictionary) -> Dictionary:
