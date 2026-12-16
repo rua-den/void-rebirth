@@ -271,7 +271,8 @@
     {
       "id": "V101_W2_PACK_STASH",
       "scripts": [
-        "tests/integration/V101_W2_BASE/test_v101_pack_recovery.gd"
+        "tests/integration/V101_W2_BASE/test_v101_pack_recovery.gd",
+        "tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd"
       ]
     }
   ]
