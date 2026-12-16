@@ -52,6 +52,8 @@ var _pending_attempt_reservations: Dictionary = {}
 var _last_conquest_event_attempt: int = -1
 var _last_conquest_event_id: int = 0
 var _initialized: bool = false
+var _v101_run_command_in_progress: bool = false
+var _v101_checkpoint_in_progress: bool = false
 var _pending_checkpoint: bool = false
 var _paused: bool = false
 var _quit_checkpoint_frame: int = -1
@@ -303,6 +305,10 @@ func select_area(area_id: StringName) -> Dictionary:
 
 
 func start_run(expected_revision: int = -1) -> Dictionary:
+	return _run_lifecycle_command(_start_run.bind(expected_revision))
+
+
+func _start_run(expected_revision: int) -> Dictionary:
 	if not _require_initialized(&"start_run"):
 		return _last_rejection()
 	if app_state != AppState.MENU:
@@ -345,6 +351,10 @@ func start_run(expected_revision: int = -1) -> Dictionary:
 
 
 func retry() -> Dictionary:
+	return _run_lifecycle_command(_retry)
+
+
+func _retry() -> Dictionary:
 	if app_state != AppState.FAILED or not director.is_failed():
 		return _reject(&"retry", &"not_failed")
 	var row: Dictionary = _character_record(selected_class_id)
@@ -375,6 +385,10 @@ func leave_run() -> Dictionary:
 func return_to_menu() -> Dictionary:
 	if _v101 == null:
 		return _reject(&"return_to_menu", &"v101_profile_required")
+	return _run_lifecycle_command(_return_to_menu)
+
+
+func _return_to_menu() -> Dictionary:
 	if not _require_initialized(&"return_to_menu"):
 		return _last_rejection()
 	if app_state == AppState.MENU:
@@ -399,6 +413,20 @@ func stop_run() -> Dictionary:
 	_checkpoint("stop")
 	_publish_state()
 	return _accept()
+
+
+## Typed scope changes own the whole transaction, including synchronous
+## notifications and callbacks. Refusing a busy call is not a new command:
+## do not reserve an ID or emit another signal inside the event that rejected it.
+func _run_lifecycle_command(body: Callable) -> Dictionary:
+	if _v101 == null:
+		return body.call()
+	if _v101_run_command_in_progress or _v101_checkpoint_in_progress or not session.host().is_quiescent():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
+	_v101_run_command_in_progress = true
+	var result: Dictionary = body.call()
+	_v101_run_command_in_progress = false
+	return result
 
 
 func _leave_to_menu() -> void:
@@ -517,6 +545,8 @@ func cancel_discard(action_id: int) -> Dictionary:
 
 
 func request_quit_checkpoint() -> SaveResult:
+	if _external_checkpoint_busy():
+		return _busy_checkpoint_result()
 	var frame: int = Engine.get_process_frames()
 	if _quit_checkpoint_frame == frame and _quit_checkpoint_result != null:
 		return _quit_checkpoint_result
@@ -529,6 +559,8 @@ func request_quit_checkpoint() -> SaveResult:
 
 
 func request_focus_checkpoint() -> SaveResult:
+	if _external_checkpoint_busy():
+		return _busy_checkpoint_result()
 	return _checkpoint("focus")
 
 
@@ -844,15 +876,29 @@ func _character_id(class_id: StringName) -> StringName:
 	return _v101.selected_id() if _v101 != null else V1Roster.character_id_for_class(class_id)
 
 
+func _external_checkpoint_busy() -> bool:
+	return _v101 != null and (_v101_run_command_in_progress or _v101_checkpoint_in_progress)
+
+
+func _busy_checkpoint_result() -> SaveResult:
+	var busy := SaveResult.new()
+	busy.diagnostics.add(&"checkpoint_busy", "application", "checkpoint", "A V2 lifecycle command or checkpoint is in flight.")
+	return busy
+
+
 func _checkpoint(reason: String) -> SaveResult:
 	if _v101 != null:
+		if _v101_checkpoint_in_progress:
+			return _busy_checkpoint_result()
 		if not _initialized or _v101_store_conflict:
 			var rejected := SaveResult.new()
 			rejected.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "application", "checkpoint",
 				"A successfully initialized V2 binding is required to checkpoint.")
 			save_notice = rejected.diagnostics.summary()
 			return rejected
+		_v101_checkpoint_in_progress = true
 		var saved := _v101.checkpoint_current()
+		_v101_checkpoint_in_progress = false
 		save_notice = "" if saved.succeeded() else "Save failed: %s" % saved.diagnostics.summary()
 		return saved
 	if not _initialized and reason != "character_created":
@@ -975,6 +1021,8 @@ func _template_slots() -> Dictionary:
 
 
 func _on_clock_checkpoint(reason: StringName) -> void:
+	if _external_checkpoint_busy():
+		return
 	var result: SaveResult = request_quit_checkpoint() if reason == &"quit_requested" else _checkpoint(String(reason))
 	print("[PLAYTEST][CHECKPOINT] reason=%s tick=%d status=%s" % [String(reason), session.host().tick(), String(result.status)])
 	if not result.succeeded():

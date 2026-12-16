@@ -17,6 +17,7 @@ signal boundary_action_completed(action_id: int, value: Variant)
 const MAX_PENDING_BOUNDARY_ACTIONS: int = 32
 
 var _running: bool = false
+var _dispatch_depth: int = 0
 var _generation: int = 0
 var _attempt_id: int = 0
 var _character_id: StringName = &""
@@ -78,6 +79,7 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 ## WARNING: ALL `stepped` connections are disconnected, including long-lived ones (a HUD).
 ## Composition (F04/F15) must re-subscribe after every start() (each Retry/new generation).
 func stop() -> void:
+	_dispatch_depth += 1
 	_running = false
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
@@ -96,6 +98,7 @@ func stop() -> void:
 	_typed_attempt = false
 	for connection: Dictionary in stepped.get_connections():
 		stepped.disconnect(connection["callable"] as Callable)
+	_dispatch_depth -= 1
 
 
 ## Sizes of per-generation bookkeeping, for boundedness tests.
@@ -111,6 +114,12 @@ func bookkeeping_sizes() -> Dictionary:
 
 func is_running() -> bool:
 	return _running
+
+
+## Synchronous stepped listeners include the application's phase 5 and
+## publication. The host is likewise not quiescent during stop callbacks.
+func is_quiescent() -> bool:
+	return _dispatch_depth == 0
 
 
 func generation() -> int:
@@ -420,6 +429,7 @@ func step() -> StepResult:
 	var result := StepResult.new()
 	if not _running:
 		return result
+	_dispatch_depth += 1
 	result.ran = true
 	result.generation = _generation
 	result.attempt_id = _attempt_id
@@ -453,6 +463,7 @@ func step() -> StepResult:
 	_phase_deaths(result)
 	_tick += 1
 	stepped.emit(result)
+	_dispatch_depth -= 1
 	return result
 
 

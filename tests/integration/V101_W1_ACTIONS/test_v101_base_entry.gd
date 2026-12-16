@@ -1041,7 +1041,7 @@ func test_normal_entry_pack_uses_return_and_escape_only_closes_open_pack() -> vo
 	assert_eq(loaded.snapshot(), swapped, "Exact instance IDs, rolls and weapon selection survive reopen.")
 
 
-func _boot_return_scene() -> Control:
+func _boot_return_scene(start_now: bool = true) -> Control:
 	var input_view := SubViewport.new()
 	input_view.size = Vector2i(1920, 1080)
 	add_child_autofree(input_view)
@@ -1050,6 +1050,8 @@ func _boot_return_scene() -> Control:
 	await get_tree().process_frame
 	await _mouse_click(main, "MenuInventory")
 	await _mouse_click(main, "Equip_item_1")
+	if not start_now:
+		return main
 	await _mouse_click(main, "StartRun")
 	var game: MvpGame = main.get("_game")
 	game.clock().set_process(false)
@@ -1172,18 +1174,22 @@ func test_return_keeps_active_battle_and_recoverable_backup_after_rotation_failu
 	await _test_return_after_interruption("after_primary_to_backup")
 
 
-func test_defeated_typed_scene_keeps_retry_and_has_one_autosaving_return() -> void:
-	if not _prepare_default_test():
-		return
-	var main := await _boot_return_scene()
-	var game: MvpGame = main.get("_game")
-	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+func _force_return_scene_defeat(game: MvpGame) -> void:
 	var actor := game.director.player
 	var hp := game.session.host().actor_state(actor)
 	var hit := DamageRequest.create_v101(actor, actor, StatBlock.create(
 		1, hp.hp() + hp.final_stats().physical_def, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
 	assert_true(hp.apply_damage(hit).killed)
 	assert_not_null(game.step())
+
+
+func test_defeated_typed_scene_keeps_retry_and_has_one_autosaving_return() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	_force_return_scene_defeat(game)
 	await get_tree().process_frame
 	assert_eq(game.app_state, MvpGame.AppState.FAILED)
 	_assert_typed_exit_controls(main, true)
@@ -1197,6 +1203,185 @@ func test_defeated_typed_scene_keeps_retry_and_has_one_autosaving_return() -> vo
 	assert_false(game.session.is_running())
 	assert_not_null(main.find_child("QuitButton", true, false), "Normal quit remains available from the menu.")
 	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), persisted)
+
+
+## Record an attempted Return inside real external publication, before the
+## producer resumes. Keep only a weak facade reference in its signal listener.
+func _watch_return_during(game: MvpGame, event_kind: StringName,
+		observations: Array[Dictionary], limit: int = 1) -> void:
+	var facade: WeakRef = weakref(game)
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if StringName(event.type) != event_kind or observations.size() >= limit:
+			return
+		var live: MvpGame = facade.get_ref()
+		var primary := DEFAULT_V2 + ProfileSaveStore.FILE_NAME
+		var before := [live.app_state, live.session.generation(), live.session.attempt_id(),
+			live.snapshot().tick, live.session.is_running(), FileAccess.get_sha256(primary)]
+		var observed := {"before": before}
+		observations.append(observed)
+		observed.reply = live.return_to_menu()
+		observed.after = [live.app_state, live.session.generation(), live.session.attempt_id(),
+			live.snapshot().tick, live.session.is_running(), FileAccess.get_sha256(primary)])
+
+
+func _assert_blocked_return(observed: Dictionary) -> void:
+	assert_false(bool(observed.reply.accepted))
+	assert_eq(observed.reply.reason, &"run_transition_busy")
+	assert_eq(observed.after, observed.before, "Synchronous callback must not persist, detach, or alter the attempt.")
+
+
+func _test_return_from_progress_event(kind: StringName) -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var observations: Array[Dictionary] = []
+	_watch_return_during(game, kind, observations)
+	for _tick: int in 3000:
+		if not observations.is_empty() or not game.session.is_running():
+			break
+		game.clock().advance_frame(CombatConstants.DT)
+	assert_eq(observations.size(), 1)
+	if observations.is_empty():
+		return
+	_assert_blocked_return(observations[0])
+	assert_true(game.session.is_running())
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	if not game.session.is_running():
+		return
+	var earned := runtime.snapshot()
+	assert_gt(int(earned.characters.char_1.exp), 0)
+	assert_eq(int(earned.characters.char_1.world_progress.next_wave),
+		2 if kind == ConquestEvent.WAVE_COMPLETED else 1)
+	await _mouse_click(main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+
+
+func test_return_rejects_reentry_before_wave_completion_is_committed() -> void:
+	await _test_return_from_progress_event(ConquestEvent.WAVE_COMPLETED)
+
+
+func test_return_rejects_reentry_from_a_synchronous_reward_observer() -> void:
+	await _test_return_from_progress_event(&"enemy_reward")
+
+
+func test_return_rejects_reentry_from_initial_and_retry_wave_started() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene(false)
+	var game: MvpGame = main.get("_game")
+	var observations: Array[Dictionary] = []
+	_watch_return_during(game, ConquestEvent.WAVE_STARTED, observations, 2)
+	await _mouse_click(main, "StartRun")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	_force_return_scene_defeat(game)
+	await get_tree().process_frame
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	await _mouse_click(main, "RetryWave")
+	game.clock().set_process(false)
+	assert_eq(observations.size(), 2)
+	for observed: Dictionary in observations:
+		_assert_blocked_return(observed)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_true(game.session.is_running())
+	assert_eq(game.session.attempt_id(), 2)
+
+
+func test_return_holds_latch_through_save_stop_callbacks_and_publication() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var facade: WeakRef = weakref(game)
+	var responses: Dictionary = {}
+	var saves: Array[int] = [0]
+	var rejection_signals: Array[StringName] = []
+	game.action_rejected.connect(func(_id: int, command: StringName, reason: StringName) -> void:
+		if command == &"return_to_menu" and reason == &"run_transition_busy":
+			rejection_signals.append(reason))
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_verify":
+			saves[0] += 1
+			if saves[0] == 1:
+				responses["store"] = (facade.get_ref() as MvpGame).return_to_menu()
+		return false
+	var host := game.session.host()
+	assert_eq(host.queue_boundary_action(game.director.player, 10001, func(): return null), &"")
+	host.boundary_action_completed.connect(func(id: int, _value: Variant) -> void:
+		if id == 10001 and not responses.has("stop"):
+			responses["stop"] = {}
+			responses["stop"] = (facade.get_ref() as MvpGame).return_to_menu())
+	game.state_changed.connect(func(model: Dictionary) -> void:
+		if String(model.app_state) == "MENU" and not responses.has("published"):
+			responses["published"] = {}
+			responses["published"] = (facade.get_ref() as MvpGame).return_to_menu())
+	await _mouse_click(main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_false(game.session.is_running())
+	assert_eq(saves, [1], "The outer Return makes the sole checkpoint attempt.")
+	assert_true(rejection_signals.is_empty(), "Busy callbacks must not publish a new rejection signal.")
+	for key: String in ["store", "stop", "published"]:
+		assert_has(responses, key)
+		if responses.has(key):
+			assert_false(bool(responses[key].get("accepted", true)))
+			assert_eq(responses[key].get("reason"), &"run_transition_busy")
+	game.profile_store.fault_hook = Callable()
+
+
+func test_return_and_nested_saves_are_busy_during_standalone_checkpoint() -> void:
+	if not _prepare_default_test():
+		return
+	var main := await _boot_return_scene()
+	var game: MvpGame = main.get("_game")
+	var facade: WeakRef = weakref(game)
+	var entered: Array[Dictionary] = []
+	var attempts: Array[int] = [0]
+	var in_hook: Array[bool] = [false]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		attempts[0] += 1
+		if not in_hook[0]:
+			in_hook[0] = true
+			var live: MvpGame = facade.get_ref()
+			var notice := live.save_notice
+			# Insert before trying nested actions so the red run cannot recurse forever.
+			var call := {"before_notice": notice}
+			entered.append(call)
+			call["return"] = live.return_to_menu()
+			call["focus"] = live.request_focus_checkpoint()
+			call["quit"] = live.request_quit_checkpoint()
+			call.after_notice = live.save_notice
+			in_hook[0] = false
+		return attempts[0] == 1
+	var baseline := _hashes(DEFAULT_V2)
+	assert_false(game.request_focus_checkpoint().succeeded())
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	for key: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		assert_eq(_hashes(DEFAULT_V2).get(key), baseline[key], "The previous checkpoint copy remains recoverable: " + key)
+	assert_true(game.save_notice.contains("Injected interruption"))
+	assert_true(game.request_focus_checkpoint().succeeded(), "Failure releases the checkpoint guard for a later attempt.")
+	assert_eq(game.save_notice, "")
+	assert_eq(attempts, [2], "Only the two outer focus checkpoints entered the writer.")
+	assert_eq(entered.size(), 2)
+	for call: Dictionary in entered:
+		assert_has(call, "return")
+		if not call.has("return"):
+			continue
+		assert_eq(call["return"].reason, &"run_transition_busy")
+		assert_eq(call["return"].action_id, 0)
+		for request: String in ["focus", "quit"]:
+			var blocked: SaveResult = call[request]
+			assert_false(blocked.succeeded())
+			assert_true(blocked.diagnostics.has_code(&"checkpoint_busy"))
+		assert_eq(call.after_notice, call.before_notice)
+	game.profile_store.fault_hook = Callable()
+	await _mouse_click(main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
 
 
 ## Use normal authored startup/player selection; control only the real scheduled
