@@ -6,6 +6,16 @@ extends RefCounted
 class Pilot extends RefCounted:
 	var roller: LootRoller
 	var mastery_ratio_bps: int = 0
+	var _first_loot_enabled: bool = false
+
+
+## The authored W1 sample is the only opt-in to the durable first valid pick.
+static func create_representative_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilot:
+	var pilot := create_pilot(V101W1BattleContent.representative_loot(),
+		ExpFixtureData.W1_MASTERY_RATIO_BPS, catalog, diag)
+	if pilot != null:
+		pilot._first_loot_enabled = true
+	return pilot
 
 
 ## Explicit W1 test-balance injection. There is no implicit loot or mastery rule.
@@ -76,6 +86,12 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 	if row.is_empty() or row.get("rank_id") != "base":
 		_problem(diag, "batch.selection", "Selected Base record required.")
 		return {}
+	if pilot._first_loot_enabled:
+		var settings: Variant = candidate.get("settings")
+		if (not settings is Dictionary or settings.get("first_loot_policy") != V101ProfileSaveCodec.FIRST_LOOT_POLICY
+				or not V101ProfileSaveCodec.valid_first_loot_state(row.get("first_loot_state"))):
+			_problem(diag, "batch.first_loot", "The authored pilot requires the verified first-loot policy state.")
+			return {}
 	var record := ProgressionRecord.from_dict(row, table, diag)
 	var allocation := AttributeAllocation.restore(int(row["level"]), &"base",
 		int(row["earned_attribute_points"]), row["attribute_allocations"],
@@ -117,11 +133,17 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			if credit > 0:
 				var family := String(origin)
 				row["mastery_by_family"][family] = int(row["mastery_by_family"].get(family, 0)) + credit
-		var rolled := pilot.roller.roll_boss(staged_rng) if table.is_boss(enemy) else (
-			pilot.roller.roll_normal(enemy, wave, bool(claim.get("farm", false)), false, staged_rng))
+		var first: bool = pilot._first_loot_enabled and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
+		var boss: bool = enemy == WaveFixture.BOSS_PROFILE if pilot._first_loot_enabled else table.is_boss(enemy)
+		var rolled := pilot.roller.roll_boss(staged_rng) if boss else (
+			pilot.roller.roll_normal(enemy, wave, bool(claim.get("farm", false)), first, staged_rng))
 		if not rolled.is_ok():
 			_problem(diag, "batch.loot", "Pilot loot roll failed.")
 			return {}
+		if first:
+			# The valid entitlement is spent even when a full pack loses the
+			# item. Marker, XP, item and RNG belong to one candidate graph.
+			row["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
 		var status := LootDelivery.STATUS_NO_DROP
 		if rolled.dropped:
 			status = LootDelivery.STATUS_REJECTED

@@ -2,11 +2,16 @@ class_name V101ProfileSaveCodec
 extends RefCounted
 ## C11 closed W1 envelope. Ownership/roll validation delegates to V101ItemWireCodec.
 ## No repairs, file I/O, gameplay mutation or derived stats. Decode can normalize
-## the exact known earlier experimental V2 denomination without writing a file.
+## the exact known earlier experimental V2 settings without writing a file.
 
 const SAVE_VERSION: int = 2
 const PROGRESSION_UNITS: String = "points_x100"
 const CODE_PROGRESSION_UNITS: StringName = &"v101_progression_units_incompatible"
+const FIRST_LOOT_POLICY: String = "w1_first_valid_pick_v1"
+const CODE_FIRST_LOOT_POLICY: StringName = &"v101_first_loot_policy_incompatible"
+const FIRST_LOOT_ELIGIBLE: String = "eligible"
+const FIRST_LOOT_CONSUMED: String = "consumed"
+const FIRST_LOOT_LEGACY_UNKNOWN: String = "legacy_unknown"
 const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
 	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
 const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
@@ -19,7 +24,7 @@ static func new_profile() -> Dictionary:
 	return {"save_version": SAVE_VERSION, "profile_id": "profile_local",
 		"next_character_counter": 1, "next_item_counter": 1, "last_character_id": "",
 		"characters": {}, "item_instances": {}, "shared_stash": [],
-		"settings": {"progression_units": PROGRESSION_UNITS}}
+		"settings": {"progression_units": PROGRESSION_UNITS, "first_loot_policy": FIRST_LOOT_POLICY}}
 
 
 ## Initial value only: application owner allocates the ID and chooses the seed.
@@ -32,7 +37,8 @@ static func new_character(id: String, seed: int) -> Dictionary:
 		"world_progress": {"next_wave": 1, "conquest_complete": false, "area_unlocks": ["area_01"]},
 		"inventory": [], "equipment": {},
 		"tactical_rules": {"preference": "balanced", "custom_rules": []},
-		"attempt_counter": 0, "run_seed": seed, "reward_claim_ids": []}
+		"attempt_counter": 0, "run_seed": seed, "reward_claim_ids": [],
+		"first_loot_state": FIRST_LOOT_ELIGIBLE}
 
 
 ## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
@@ -59,14 +65,17 @@ static func decode(json_text: String, catalog: Dictionary,
 	var items: V101ProfileItems
 	if diag.is_valid():
 		items = V101ItemWireCodec.decode(normalized, catalog, diag)
-	if diag.is_valid() and items != null and normalized["settings"].is_empty():
-		_upgrade_known_whole_units(normalized, diag)
+	if diag.is_valid() and items != null and not normalized["settings"].has("first_loot_policy"):
+		if normalized["settings"].is_empty():
+			_upgrade_known_whole_units(normalized, diag)
+		if diag.is_valid():
+			_upgrade_known_first_loot(normalized)
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
 
 
 static func _validate_envelope(p: Dictionary, skills: Dictionary,
-		diag: ValidationResult, allow_known_legacy_units: bool) -> void:
+		diag: ValidationResult, allow_known_legacy: bool) -> void:
 	if not _exact_keys(p, ROOT_FIELDS) or not _nonnegative(p.get("save_version")) \
 			or int(p["save_version"]) != SAVE_VERSION or not _valid_id(p.get("profile_id")):
 		_problem(diag, "$", "Invalid closed v2 root, version or profile identity.")
@@ -76,12 +85,9 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 			_problem(diag, field, "Positive safe counter required.")
 			return
 	var settings: Variant = p.get("settings")
-	if not settings is Dictionary or not (
-			(settings.is_empty() and allow_known_legacy_units)
-			or (_exact_keys(settings, ["progression_units"]) and settings["progression_units"] is String
-				and settings["progression_units"] == PROGRESSION_UNITS)):
-		_units_problem(diag, "settings.progression_units", "Expected the supported V2 points_x100 denomination.")
+	if not _validate_settings(settings, allow_known_legacy, diag):
 		return
+	var has_first_loot: bool = settings.has("first_loot_policy")
 	if not p.get("characters") is Dictionary or not p.get("last_character_id") is String:
 		_problem(diag, "$", "Invalid character map or selection.")
 		return
@@ -95,9 +101,44 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 				or not chars[id] is Dictionary:
 			_problem(diag, "characters", "Invalid character identity or counter.")
 			return
-		_validate_character(id, chars[id], skills, diag)
+		_validate_character(id, chars[id], skills, diag, has_first_loot)
 		if not diag.is_valid():
 			return
+
+
+static func _validate_settings(settings: Variant, allow_known_legacy: bool, diag: ValidationResult) -> bool:
+	if not settings is Dictionary:
+		_units_problem(diag, "settings.progression_units", "Expected the supported V2 points_x100 denomination.")
+		return false
+	if settings.is_empty() and allow_known_legacy:
+		return true
+	if not settings.get("progression_units") is String or settings["progression_units"] != PROGRESSION_UNITS:
+		_units_problem(diag, "settings.progression_units", "Expected the supported V2 points_x100 denomination.")
+		return false
+	if allow_known_legacy and _exact_keys(settings, ["progression_units"]):
+		return true
+	if (not _exact_keys(settings, ["progression_units", "first_loot_policy"])
+			or not settings["first_loot_policy"] is String or settings["first_loot_policy"] != FIRST_LOOT_POLICY):
+		_loot_policy_problem(diag, "settings.first_loot_policy", "Expected the supported versioned first-loot policy.")
+		return false
+	return true
+
+
+## Old experimental attempts could have cleared their receipts. Only a zero
+## high-water proves combat never started; do not infer prior eligibility from
+## inventory, gear, receipts or progression.
+static func _upgrade_known_first_loot(p: Dictionary) -> void:
+	for row: Dictionary in p["characters"].values():
+		row["first_loot_state"] = FIRST_LOOT_ELIGIBLE if int(row["attempt_counter"]) == 0 else FIRST_LOOT_LEGACY_UNKNOWN
+	p["settings"]["first_loot_policy"] = FIRST_LOOT_POLICY
+
+
+static func valid_first_loot_state(value: Variant) -> bool:
+	return value is String and value in [FIRST_LOOT_ELIGIBLE, FIRST_LOOT_CONSUMED, FIRST_LOOT_LEGACY_UNKNOWN]
+
+
+static func _loot_policy_problem(diag: ValidationResult, path: String, message: String) -> void:
+	diag.add(CODE_FIRST_LOOT_POLICY, "v101_profile", path, message)
 
 
 ## The only unmarked V2 shape had empty settings and whole points. It is
@@ -131,9 +172,15 @@ static func _units_problem(diag: ValidationResult, path: String, message: String
 	diag.add(CODE_PROGRESSION_UNITS, "v101_profile", path, message)
 
 
-static func _validate_character(id: String, r: Dictionary, skills: Dictionary, diag: ValidationResult) -> void:
-	if not _exact_keys(r, CHARACTER_FIELDS) or not r.get("character_id") is String \
-			or r["character_id"] != id or not r.get("class_id") is String or not r.get("rank_id") is String:
+static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
+		diag: ValidationResult, has_first_loot: bool) -> void:
+	if r.has("first_loot_state") != has_first_loot or (has_first_loot and not valid_first_loot_state(r["first_loot_state"])):
+		_loot_policy_problem(diag, id + ".first_loot_state", "Character first-loot state must match the profile policy.")
+		return
+	var expected_size := CHARACTER_FIELDS.size() + (1 if has_first_loot else 0)
+	if (r.size() != expected_size or not CHARACTER_FIELDS.all(func(field: String) -> bool: return r.has(field))
+			or not r.get("character_id") is String or r["character_id"] != id
+			or not r.get("class_id") is String or not r.get("rank_id") is String):
 		_problem(diag, id, "Invalid closed character or identity.")
 		return
 	for field: String in ["level", "exp", "exp_reserve", "earned_attribute_points",
@@ -141,6 +188,9 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary, d
 		if not _nonnegative(r.get(field)):
 			_problem(diag, id + "." + field, "Nonnegative safe integer required.")
 			return
+	if has_first_loot and r["first_loot_state"] != FIRST_LOOT_ELIGIBLE and int(r["attempt_counter"]) == 0:
+		_loot_policy_problem(diag, id + ".first_loot_state", "A settled first-loot state requires an earlier attempt.")
+		return
 	var level: int = r["level"]
 	var rank := StringName(r["rank_id"])
 	var profession := StringName(r["class_id"])

@@ -585,6 +585,8 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 	first["mastery_by_family"] = {"sword": 2, "wand": 0}
 	whole["characters"]["char_2"]["exp"] = 3
 	whole["settings"] = {}
+	for row: Dictionary in whole["characters"].values():
+		row.erase("first_loot_state")
 	_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(whole))
 	_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, JSON.stringify(whole))
 	var old_hashes := _save_file_hashes()
@@ -594,7 +596,9 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 		return
 	var normalized := loaded.snapshot.duplicate_data()
 	var expected := whole.duplicate(true)
-	expected["settings"] = {"progression_units": "points_x100"}
+	expected["settings"] = {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1"}
+	for row: Dictionary in expected["characters"].values():
+		row["first_loot_state"] = "eligible"
 	var expected_first: Dictionary = expected["characters"]["char_1"]
 	expected_first["exp"] = 100
 	expected_first["exp_reserve"] = 500
@@ -626,18 +630,19 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 	if reopened.has_profile():
 		assert_eq(reopened.snapshot.duplicate_data(), expected)
 	var decoded := JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + ProfileSaveStore.FILE_NAME)) as Dictionary
-	assert_eq(decoded.get("settings"), {"progression_units": "points_x100"})
+	assert_eq(decoded.get("settings"), {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1"})
 	assert_eq(int(decoded["characters"]["char_1"]["exp"]), 100)
 	assert_false(V101ProfileSaveCodec.validate(whole, _catalog()).is_valid(), "Only canonical marked writes are allowed.")
 
 
 func test_unknown_or_overflowing_units_preserve_either_v2_copy_before_any_fallback_or_rotation() -> void:
 	var valid := _profile()
-	valid["settings"] = {"progression_units": "points_x100"}
 	var unknown := valid.duplicate(true)
-	unknown["settings"] = {"progression_units": "unsupported_points"}
+	unknown["settings"]["progression_units"] = "unsupported_points"
 	var overflow := valid.duplicate(true)
 	overflow["settings"] = {}
+	for row: Dictionary in overflow["characters"].values():
+		row.erase("first_loot_state")
 	overflow["characters"]["char_2"]["mastery_by_family"] = {"wand": 90071992547410}
 	for bad: Dictionary in [unknown, overflow]:
 		for in_primary: bool in [true, false]:
@@ -661,3 +666,64 @@ func _write_progression_fixture(name: String, contents: String) -> void:
 	if file != null:
 		file.store_string(contents)
 		file.close()
+
+
+func test_previous_cents_wire_preserves_old_rolls_and_never_regrants_ambiguous_attempts() -> void:
+	var old := _profile()
+	old["settings"] = {"progression_units": "points_x100"}
+	for row: Dictionary in old["characters"].values():
+		row.erase("first_loot_state")
+	old["characters"]["char_1"]["attempt_counter"] = 5
+	old["characters"]["char_1"]["exp"] = 155
+	assert_true(old["characters"]["char_1"]["reward_claim_ids"].is_empty(), "Compacted prior claims don't prove eligibility.")
+	_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(old))
+	_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, JSON.stringify(old))
+	var hashes := _save_file_hashes()
+	var store := _store()
+	var loaded := store.load_snapshot()
+	assert_true(loaded.has_profile())
+	if not loaded.has_profile():
+		return
+	var expected := old.duplicate(true)
+	expected["settings"]["first_loot_policy"] = "w1_first_valid_pick_v1"
+	expected["characters"]["char_1"]["first_loot_state"] = "legacy_unknown"
+	expected["characters"]["char_2"]["first_loot_state"] = "eligible"
+	assert_eq(loaded.snapshot.duplicate_data(), expected, "Attempt-zero is unambiguous, but empty post-attempt history isn't.")
+	assert_eq(_save_file_hashes(), hashes)
+	assert_false(V101ProfileSaveCodec.validate(old, _catalog()).is_valid(), "Only canonical marked writes are legal.")
+	assert_true(store.save_snapshot(loaded.snapshot).succeeded())
+	var reopened := _store().load_snapshot()
+	assert_true(reopened.has_profile())
+	if reopened.has_profile():
+		assert_eq(reopened.snapshot.duplicate_data(), expected)
+
+
+func test_incompatible_first_loot_marker_or_row_preserves_both_copies_without_temps() -> void:
+	var good := _profile()
+	var unknown := good.duplicate(true)
+	unknown["settings"]["first_loot_policy"] = "future_loot"
+	var missing_row := good.duplicate(true)
+	missing_row["characters"]["char_2"].erase("first_loot_state")
+	var disguised := good.duplicate(true)
+	disguised["settings"].erase("first_loot_policy")
+	disguised["characters"]["char_1"]["first_loot_state"] = "consumed"
+	var unknown_row := good.duplicate(true)
+	unknown_row["characters"]["char_1"]["first_loot_state"] = "future"
+	var impossible := good.duplicate(true)
+	impossible["characters"]["char_1"]["first_loot_state"] = "consumed"  # attempt high-water is still zero
+	for bad: Dictionary in [unknown, missing_row, disguised, unknown_row, impossible]:
+		for placement: String in ["primary", "backup", "backup_mixed"]:
+			var primary := JSON.stringify(bad if placement == "primary" else good)
+			_write_progression_fixture(ProfileSaveStore.FILE_NAME,
+				"malformed primary" if placement == "backup_mixed" else primary)
+			_write_progression_fixture(ProfileSaveStore.BACKUP_NAME,
+				JSON.stringify(good if placement == "primary" else bad))
+			var hashes := _save_file_hashes()
+			var opened := _store().load_snapshot()
+			assert_false(opened.has_profile(), "Never substitute the other copy on a policy mismatch.")
+			assert_true(opened.diagnostics.has_code(&"v101_first_loot_policy_incompatible"), opened.diagnostics.summary())
+			assert_eq(_save_file_hashes(), hashes)
+			var saved := _store().save_snapshot(SaveSnapshot.create(good))
+			assert_false(saved.succeeded())
+			assert_true(saved.diagnostics.has_code(&"v101_first_loot_policy_incompatible"), saved.diagnostics.summary())
+			assert_eq(_save_file_hashes(), hashes, "No temp, quarantine, overwrite, or rotation.")

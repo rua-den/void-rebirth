@@ -893,8 +893,7 @@ func test_representative_pilot_real_warden_then_farm_matches_rng_and_keeps_exist
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	var prior_rows: Dictionary = profile["item_instances"]
 	assert_eq(prior_rows.size(), 3, "This profile has a previously accepted rolled item, not only the starters.")
-	var pilot := V101ConquestRewards.create_pilot(V101W1BattleContent.representative_loot(),
-		ExpFixtureData.W1_MASTERY_RATIO_BPS, catalog, diag)
+	var pilot := _representative_first_pilot(catalog, diag)
 	assert_not_null(pilot, diag.summary())
 	var main := _open(store, pilot)
 	await get_tree().process_frame
@@ -932,6 +931,7 @@ func test_representative_pilot_real_warden_then_farm_matches_rng_and_keeps_exist
 	assert_eq(actual[0].loot_template_id, expected_boss)
 	assert_eq(actual[0].loot_status, LootDelivery.STATUS_ADMITTED)
 	assert_eq(actual[0].exp, 400)
+	assert_eq(runtime.selected_row().get("first_loot_state"), "consumed", "The first Warden award also spends the starter.")
 	assert_eq(rng.state, reference.state)
 	assert_eq(runtime.item(&"item_4").template_id(), StringName(expected_boss))
 	var expected: Array[Dictionary] = []
@@ -989,3 +989,235 @@ func _seed_for_exact_drop(roll: int) -> int:
 		if probe.randi_range(1, 100) == roll:
 			return seed
 	return -1
+
+
+func test_actual_first_valid_normal_is_durable_independent_and_not_redrawn() -> void:
+	var store := _store()
+	var catalog := V101W1BattleContent.item_catalog()
+	var diag := ValidationResult.new()
+	var seed := V101ProfileRuntime.create(store, catalog, diag)
+	assert_true(seed.initialize(123).has_profile())
+	var profile := seed.snapshot()
+	profile["next_character_counter"] = 3
+	profile["characters"]["char_2"] = V101ProfileSaveCodec.new_character("char_2", 456)
+	var owner := V101ItemWireCodec.decode(profile, catalog, diag)
+	owner = owner.stage_admit(&"char_2", &"w1_starter_sword", &"bronze",
+		V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
+	assert_not_null(owner, diag.summary())
+	if owner == null:
+		return
+	_publish_fixture_items(profile, owner, &"char_2", diag)
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var pilot := _representative_first_pilot(catalog, diag)
+	var main := _open(store, pilot)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_eq(runtime.selected_row().get("first_loot_state"), "eligible")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var rng: RandomNumberGenerator = game.get("_loot_rng")
+	var seed_for_miss := _seed_for_exact_drop(13)
+	rng.seed = seed_for_miss
+	var reference := RandomNumberGenerator.new()
+	reference.seed = seed_for_miss
+	var expected := ["w1_starter_sword", "w1_starter_wand"][reference.randi_range(1, 2) - 1] as String
+	var rewards: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			rewards.append(event))
+	var first_enemy := _wait_for_enemy(game)
+	assert_false(first_enemy.is_none())
+	if first_enemy.is_none():
+		return
+	var sample_hp := game.session.host().actor_state(first_enemy)
+	var weak := DamageRequest.create_v101(_hero(game), first_enemy, StatBlock.create(1, 1, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_false(sample_hp.apply_damage(weak).killed)
+	game.step()
+	assert_true(rewards.is_empty(), "A nonlethal hit cannot spend the first valid kill.")
+	assert_eq(runtime.selected_row().get("first_loot_state"), "eligible")
+	var deaths: Array[StepResult] = []
+	game.session.phase5_pre_spawn.connect(func(step: StepResult) -> void:
+		if step.events.any(func(event: SimEvent) -> bool:
+			return event.type == SimEvent.ACTOR_DIED and event.actor.equals(first_enemy)):
+			deaths.append(step))
+	assert_true(_fixture_lethal(game, first_enemy))
+	game.step()
+	assert_eq(rewards.size(), 1)
+	assert_eq(deaths.size(), 1)
+	if rewards.is_empty() or deaths.is_empty():
+		return
+	assert_eq(rewards[0].exp, 100)
+	assert_eq(rewards[0].loot_status, LootDelivery.STATUS_ADMITTED)
+	assert_eq(rewards[0].loot_template_id, expected, "Seed's next normal roll would miss (13 > 12); starter picks once.")
+	assert_eq(rng.state, reference.state)
+	assert_eq(runtime.selected_row().get("first_loot_state"), "consumed")
+	var issued := runtime.snapshot()
+	assert_eq(issued["characters"]["char_2"].get("first_loot_state"), "eligible")
+	var hashes := _hashes()
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(game.request_focus_checkpoint().succeeded())
+	assert_eq(_hashes(), hashes)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"].get("first_loot_state"), "eligible")
+	game._on_phase5_pre_spawn(deaths[0])
+	assert_eq(runtime.snapshot(), issued, "Current entitlement replay cannot reissue the consumed first pick.")
+	assert_eq(rng.state, reference.state)
+	assert_eq(rewards.size(), 1)
+	store.fault_hook = Callable()
+	assert_true(game.request_focus_checkpoint().succeeded())
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), issued)
+	_finish_farm_cycle(game)
+	assert_eq(runtime.selected_row()["reward_claim_ids"], [])
+	for tick: int in 240:
+		game.step()
+		if game.director.run.wave == 2:
+			break
+	assert_eq(game.director.run.wave, 2)
+	var after_advance := runtime.snapshot()
+	var advanced_rng := rng.state
+	game._on_phase5_pre_spawn(deaths[0])
+	assert_eq(runtime.snapshot(), after_advance, "Stale prior wave is not made eligible by compacted receipts.")
+	assert_eq(rng.state, advanced_rng)
+	assert_true(game.stop_run().accepted)
+	var persisted := runtime.snapshot()
+	main.queue_free()
+	await get_tree().process_frame
+	var reopened := _open(_store(), pilot)
+	await get_tree().process_frame
+	var reopened_game: MvpGame = reopened.get("_game")
+	var restored: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_eq(restored.snapshot(), persisted)
+	assert_true(reopened_game.select_character_id(&"char_2", restored.revision()).accepted)
+	assert_eq(restored.selected_row().get("first_loot_state"), "eligible")
+	assert_true(reopened_game.equip("item_3", restored.revision()).accepted)
+	assert_true(reopened_game.start_run(restored.revision()).accepted)
+	reopened_game.clock().set_process(false)
+	var second_reward: Array[Dictionary] = []
+	reopened_game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			second_reward.append(event))
+	var second_rng: RandomNumberGenerator = reopened_game.get("_loot_rng")
+	second_rng.seed = seed_for_miss
+	var second_enemy := _wait_for_enemy(reopened_game)
+	assert_false(second_enemy.is_none())
+	if second_enemy.is_none():
+		return
+	assert_true(_fixture_lethal(reopened_game, second_enemy))
+	reopened_game.step()
+	assert_eq(second_reward.size(), 1)
+	if not second_reward.is_empty():
+		assert_eq(second_reward[0].character_id, "char_2")
+		assert_eq(second_reward[0].loot_status, LootDelivery.STATUS_ADMITTED)
+		assert_eq(second_reward[0].loot_template_id, expected)
+	assert_eq(restored.selected_row().get("first_loot_state"), "consumed")
+	assert_eq(restored.snapshot()["characters"]["char_1"], persisted["characters"]["char_1"])
+	assert_true(reopened_game.stop_run().accepted)
+
+
+func test_first_loot_order_full_pack_and_previous_policy_state_keep_rng_exact() -> void:
+	var store := _store()
+	var catalog := V101W1BattleContent.item_catalog()
+	var diag := ValidationResult.new()
+	var pilot := _representative_first_pilot(catalog, diag)
+	var runtime := V101ProfileRuntime.create(store, catalog, diag, pilot)
+	assert_true(runtime.initialize(123).has_profile())
+	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, diag))
+	assert_eq(runtime.reserve_attempt(runtime.revision(), true, diag), 1)
+	var profile := runtime.snapshot()
+	var owner := V101ItemWireCodec.decode(profile, catalog, diag)
+	var table := ExpFixtureData.w1_table()
+	var rng := RandomNumberGenerator.new()
+	var reference := RandomNumberGenerator.new()
+	var test_seed := _seed_for_exact_drop(13)
+	var ids := ["w1_starter_sword", "w1_starter_wand"]
+	for first: StringName in [&"grunt", &"hollow_warden"]:
+		var second := &"hollow_warden" if first == &"grunt" else &"grunt"
+		rng.seed = test_seed
+		reference.seed = test_seed
+		var expected_picks := [ids[reference.randi_range(1, 2) - 1], ""]
+		if second == &"hollow_warden" or reference.randi_range(1, 100) <= 12:
+			expected_picks[1] = ids[reference.randi_range(1, 2) - 1]
+		var claims: Array[Dictionary] = [_owner_claim(0, first, 30, "sword"), _owner_claim(1, second, 30, "wand")]
+		var staged := V101ConquestRewards.stage(profile, owner, claims, table, pilot, rng, diag)
+		assert_false(staged.is_empty(), diag.summary())
+		if staged.is_empty():
+			continue
+		assert_eq(staged.events.map(func(row: Dictionary) -> String: return row.loot_template_id), expected_picks)
+		assert_eq(staged.profile["characters"]["char_1"].get("first_loot_state"), "consumed")
+		assert_eq(staged.rng_state, reference.state)
+	var before_full := profile.duplicate(true)
+	while owner.inventory(&"char_1").size() < V101ProfileItems.CAPACITY:
+		owner = owner.stage_admit(&"char_1", &"w1_starter_sword", &"bronze",
+			V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
+		if owner == null:
+			fail_test(diag.summary())
+			return
+	_publish_fixture_items(before_full, owner, &"char_1", diag)
+	rng.seed = test_seed
+	reference.seed = test_seed
+	var expected_loss: String = ids[reference.randi_range(1, 2) - 1]
+	var first_claim: Array[Dictionary] = [_owner_claim(0, &"grunt", 1, "sword")]
+	var full := V101ConquestRewards.stage(before_full, owner, first_claim, table, pilot, rng, diag)
+	assert_false(full.is_empty(), diag.summary())
+	if full.is_empty():
+		return
+	assert_eq(full.events[0].loot_template_id, expected_loss)
+	assert_eq(full.events[0].loot_status, LootDelivery.STATUS_REJECTED, "A guaranteed roll does not bypass a full pack.")
+	assert_eq(full.events[0].exp, 100)
+	assert_eq(full.profile["characters"]["char_1"].get("first_loot_state"), "consumed")
+	assert_eq(full.profile["item_instances"], before_full["item_instances"])
+	assert_eq(full.profile["next_item_counter"], before_full["next_item_counter"])
+	assert_eq(full.rng_state, reference.state)
+	assert_true(store.save_snapshot(SaveSnapshot.create(full.profile)).succeeded())
+	var reopened := _store().load_snapshot()
+	assert_true(reopened.has_profile())
+	if not reopened.has_profile():
+		return
+	var durable := reopened.snapshot.duplicate_data()
+	assert_eq(durable, full.profile)
+	rng.state = int(full.rng_state)
+	assert_true(V101ConquestRewards.stage(durable, owner, first_claim, table, pilot, rng, diag).is_empty())
+	assert_eq(rng.state, reference.state)
+	var freed := owner.stage_transfer(&"char_1", &"item_2", true, true, diag)
+	assert_not_null(freed, diag.summary())
+	if freed == null:
+		return
+	_publish_fixture_items(durable, freed, &"char_1", diag)
+	var next_ordinary: Array[Dictionary] = [_owner_claim(1, &"grunt", 1, "sword")]
+	var normally_expected_rng := RandomNumberGenerator.new()
+	normally_expected_rng.seed = test_seed
+	assert_eq(normally_expected_rng.randi_range(1, 100), 13)
+	for previous_state: String in ["consumed", "legacy_unknown"]:
+		durable["characters"]["char_1"]["first_loot_state"] = previous_state
+		rng.seed = test_seed
+		var ordinary := V101ConquestRewards.stage(durable, freed, next_ordinary, table, pilot, rng, diag)
+		assert_false(ordinary.is_empty(), diag.summary())
+		if not ordinary.is_empty():
+			assert_eq(ordinary.events[0].loot_status, LootDelivery.STATUS_NO_DROP)
+			assert_eq(ordinary.rng_state, normally_expected_rng.state)
+			assert_eq(ordinary.profile["characters"]["char_1"].get("first_loot_state"), previous_state)
+			assert_eq(ordinary.profile["item_instances"], durable["item_instances"])
+
+
+func _representative_first_pilot(catalog: Dictionary, diag: ValidationResult) -> V101ConquestRewards.Pilot:
+	var pilot := V101ConquestRewards.create_representative_pilot(catalog, diag)
+	assert_not_null(pilot, diag.summary())
+	return pilot
+
+
+func _wait_for_enemy(game: MvpGame) -> ActorRef:
+	for tick: int in 120:
+		var seen := _enemy(game)
+		if not seen.is_none():
+			return seen
+		if game.step() == null:
+			break
+	return ActorRef.none()
+
+
+func _publish_fixture_items(profile: Dictionary, owner: V101ProfileItems,
+		character_id: StringName, diag: ValidationResult) -> void:
+	profile.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+	profile["characters"][String(character_id)].merge(V101ItemWireCodec.encode_location(owner, character_id), true)
