@@ -26,6 +26,12 @@ class ReleasePolicyTests(unittest.TestCase):
                      "game/presentation/fx/fx_preview.gd.uid"):
             self.assertFalse(runtime_path(name), name)
 
+    def test_application_icon_inputs(self):
+        for name in ("assets/branding/kane.png", "assets/branding/kane.ico"):
+            self.assertIn(name, REQUIRED)
+            self.assertTrue(runtime_path(name))
+        self.assertFalse(runtime_path("assets/branding/other.ico"))
+
     def test_stage_and_audit_require_both_live_json(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

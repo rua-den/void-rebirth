@@ -59,8 +59,9 @@ DEV_STEMS = {
     "game/presentation/arena/stickman_rig_preview",
     "game/presentation/fx/fx_preview",
 }
+APP_ICONS = {"assets/branding/kane.png", "assets/branding/kane.ico"}
 REQUIRED = {"project.godot", "export_presets.cfg",
-            "game/presentation/mvp/mvp_main.tscn"} | LOCKED_CHARACTER_RUNTIME
+            "game/presentation/mvp/mvp_main.tscn"} | LOCKED_CHARACTER_RUNTIME | APP_ICONS
 GODOT_ERROR = re.compile(r"(?m)^\s*(?:ERROR:|SCRIPT ERROR:|Parse Error:)")
 
 
@@ -78,7 +79,7 @@ def source_name(name: str) -> str:
 
 
 def runtime_path(name: str) -> bool:
-    if name in {"project.godot", "export_presets.cfg"}:
+    if name in APP_ICONS or name in {"project.godot", "export_presets.cfg"}:
         return True
     if not name.startswith(("game/", "assets/")):
         return False
