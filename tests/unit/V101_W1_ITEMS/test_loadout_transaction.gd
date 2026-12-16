@@ -185,3 +185,109 @@ func test_replayed_equip_and_invalid_allocation_leave_state_unchanged() -> void:
 	assert_true(diag.has_code(V101LoadoutTransaction.CODE_SCOPE))
 	assert_eq(items.weapon_family(ctx.character_id), &"sword")
 	assert_eq([state.max_hp(), state.hp(), state.final_stats().physical_atk], [108, 108, 129])
+
+
+const CHECKPOINT_DIR := "user://saves_v101/test_loadout_transaction/"
+
+
+func _clear_checkpoint() -> void:
+	DirAccess.make_dir_recursive_absolute(CHECKPOINT_DIR)
+	for file: String in DirAccess.get_files_at(CHECKPOINT_DIR):
+		DirAccess.remove_absolute(CHECKPOINT_DIR + file)
+
+
+func _checkpoint_profile(items: V101ProfileItems, context: V101LoadoutContext) -> Dictionary:
+	var p := V101ProfileSaveCodec.new_profile()
+	var char_id := String(context.character_id)
+	var rec := V101ProfileSaveCodec.new_character(char_id, 77)
+	rec["level"] = context.level
+	rec["earned_attribute_points"] = context.allocation.earned()
+	rec["unspent_attribute_points"] = context.allocation.unspent()
+	for key: StringName in AttributeAllocation.IDS:
+		rec["attribute_allocations"][String(key)] = context.allocation.points(key)
+	p["next_character_counter"] = 2
+	p["last_character_id"] = char_id
+	p["characters"][char_id] = rec
+	p.merge(V101ItemWireCodec.encode_item_fields(items, ValidationResult.new()), true)
+	rec.merge(V101ItemWireCodec.encode_location(items, context.character_id), true)
+	return p
+
+
+func _checkpoint_store() -> ProfileSaveStore:
+	var sword := _template(&"fixture_sword", &"sword", &"physical_atk")
+	var wand := _template(&"fixture_wand", &"wand", &"magic_atk")
+	var diag := ValidationResult.new()
+	var store := ProfileSaveStore.create_v101({sword.template_id: sword, wand.template_id: wand}, diag, CHECKPOINT_DIR)
+	assert_true(diag.is_valid(), diag.summary())
+	return store
+
+
+func test_checkpoint_rejection_preserves_exact_hp_floor_and_ownership() -> void:
+	_clear_checkpoint()
+	var items := _owner()
+	var ctx := _context()
+	var state := _spawn(items, ctx)
+	var diag := ValidationResult.new()
+	items = V101LoadoutTransaction.equip(items, state, ctx, &"item_1", true, diag)
+	_hurt(state, 107)
+	assert_eq([state.hp(), state.max_hp()], [1, 108])
+	var p := _checkpoint_profile(items, ctx)
+	var store := _checkpoint_store()
+	assert_true(store.save_snapshot(SaveSnapshot.create(p)).succeeded())
+	var before_stats := state.final_stats()
+	for phase: String in ["after_temp_write", "after_temp_verify", "after_primary_to_backup"]:
+		store.fault_hook = func(at: String) -> bool: return at == phase
+		diag = ValidationResult.new()
+		var rejected := V101LoadoutTransaction.checkpoint_command(items, p, 1, 1, state, ctx, &"unequip", &"weapon", true, store, diag)
+		assert_true(rejected.is_empty(), phase)
+		assert_false(diag.is_valid())
+		assert_eq([state.hp(), state.max_hp()], [1, 108], phase)
+		assert_true(state.final_stats().equals(before_stats))
+		assert_eq(items.weapon_family(ctx.character_id), &"sword")
+		assert_eq(_checkpoint_store().load_snapshot().snapshot.duplicate_data(), p)
+		# Restore a primary for the next pre-promotion fault scenario.
+		store.fault_hook = Callable()
+		assert_true(store.save_snapshot(SaveSnapshot.create(p)).succeeded())
+	store.fault_hook = Callable()
+	diag = ValidationResult.new()
+	var accepted := V101LoadoutTransaction.checkpoint_command(items, p, 1, 1, state, ctx, &"unequip", &"weapon", true, store, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_false(accepted.is_empty())
+	assert_eq(accepted["revision"], 2)
+	assert_eq([state.hp(), state.max_hp()], [1, 106])
+	assert_eq(_checkpoint_store().load_snapshot().snapshot.duplicate_data(), accepted["profile"])
+	_clear_checkpoint()
+
+
+func test_checkpoint_scope_swap_and_stash_transfer() -> void:
+	_clear_checkpoint()
+	var items := _owner()
+	var ctx := _context()
+	var state := _spawn(items, ctx)
+	var p := _checkpoint_profile(items, ctx)
+	var store := _checkpoint_store()
+	assert_true(store.save_snapshot(SaveSnapshot.create(p)).succeeded())
+	var diag := ValidationResult.new()
+	assert_true(V101LoadoutTransaction.checkpoint_command(items, p, 2, 1, state, ctx, &"equip", &"item_1", true, store, diag).is_empty())
+	var wrong := p.duplicate(true)
+	wrong["last_character_id"] = ""
+	diag = ValidationResult.new()
+	assert_true(V101LoadoutTransaction.checkpoint_command(items, wrong, 1, 1, state, ctx, &"equip", &"item_1", true, store, diag).is_empty())
+	diag = ValidationResult.new()
+	assert_true(V101LoadoutTransaction.checkpoint_command(items, p, 1, 1, state, ctx, &"equip", &"item_1", false, store, diag).is_empty())
+	assert_eq([state.hp(), state.max_hp()], [106, 106])
+	diag = ValidationResult.new()
+	var equip := V101LoadoutTransaction.checkpoint_command(items, p, 1, 1, state, ctx, &"equip", &"item_1", true, store, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	diag = ValidationResult.new()
+	assert_true(V101LoadoutTransaction.checkpoint_command(items, equip["profile"], 2, 2, state, ctx, &"equip", &"item_2", true, store, diag).is_empty(), "Stale owner")
+	diag = ValidationResult.new()
+	var swap := V101LoadoutTransaction.checkpoint_command(equip["items"], equip["profile"], 2, 2, state, ctx, &"equip", &"item_2", true, store, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq([state.final_stats().physical_atk, state.final_stats().magic_atk], [100, 105])
+	diag = ValidationResult.new()
+	var deposit := V101LoadoutTransaction.checkpoint_command(swap["items"], swap["profile"], 3, 3, state, ctx, &"deposit", &"item_1", true, store, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(deposit["profile"]["shared_stash"], ["item_1"])
+	assert_eq(_checkpoint_store().load_snapshot().snapshot.duplicate_data(), deposit["profile"])
+	_clear_checkpoint()

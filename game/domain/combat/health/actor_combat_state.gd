@@ -221,6 +221,19 @@ func change_stat_inputs_v101(
 	return result
 
 
+## Preflight for a serialized application checkpoint. Uses the same calculator
+## and HP floor as the actual commit, without touching authoritative actor state.
+## Caller must prevent intervening simulation steps/mutations before committing.
+func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution]) -> StatChangeResult:
+	var result := _new_stat_change()
+	if not _uses_v101_stats:
+		_reject_contract(result)
+		return result
+	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
+	_preview_stat_change(stats, result)
+	return result
+
+
 func _new_stat_change() -> StatChangeResult:
 	var result := StatChangeResult.new()
 	result.old_max_hp = _final_stats.max_hp
@@ -239,20 +252,25 @@ func _reject_contract(result: StatChangeResult) -> void:
 
 ## One commit point for legacy and typed calculation results. Retains D15-h floor
 ## behavior when a reduction would put a living actor below one HP.
-func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult) -> void:
+func _preview_stat_change(stats: StatBlock, result: StatChangeResult) -> void:
 	if stats == null:
 		return
 	if _hp <= 0:
 		result.diagnostics.add(CODE_ACTOR_DEAD, _actor.label(), "hp", "Dead actors cannot change stats.")
 		return
 	var delta: int = stats.max_hp - _final_stats.max_hp
-	var new_hp: int = clampi(_hp + delta, 1, stats.max_hp)
-	_level = new_level
-	_final_stats = stats
-	_hp = new_hp
 	result.accepted = true
 	result.new_max_hp = stats.max_hp
-	result.hp_after = _hp
+	result.hp_after = clampi(_hp + delta, 1, stats.max_hp)
+
+
+func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult) -> void:
+	_preview_stat_change(stats, result)
+	if not result.accepted:
+		return
+	_level = new_level
+	_final_stats = stats
+	_hp = result.hp_after
 
 
 ## Independent value snapshot for presentation/tests; mutating it never affects this state.

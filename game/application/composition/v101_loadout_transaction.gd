@@ -108,3 +108,102 @@ static func _reconcile(staged: V101ProfileItems, state: ActorCombatState,
 	var result := state.change_stat_inputs_v101(context.level, rows)
 	diag.merge(result.diagnostics)
 	return staged if result.accepted else null
+
+
+## Serialized W1.05b composition seam. All arguments except expected_revision,
+## operation and item/slot ID are supplied by the trusted application owner.
+## No yield, signals or simulation steps between preflight, checkpoint and HP commit.
+## The caller immediately publishes the returned whole profile/owner/revision together.
+## This is not the normal-launch facade; it must bind the real phase/selected actor.
+static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
+		current_revision: int, expected_revision: int, state: ActorCombatState,
+		context: V101LoadoutContext, operation: StringName, id: StringName,
+		safe_boundary: bool, store: ProfileSaveStore, diag: ValidationResult) -> Dictionary:
+	if store == null or current_revision < 0 or current_revision >= V101ProfileItems.MAX_SAFE_COUNTER \
+			or current_revision != expected_revision:
+		diag.add(CODE_SCOPE, "loadout", "revision", "Stale command or unavailable checkpoint.")
+		return {}
+	if not _check_scope(current, state, context, safe_boundary, diag):
+		return {}
+	if not _match_profile(current, profile, context, diag):
+		return {}
+	var staged: V101ProfileItems
+	match operation:
+		&"equip":
+			staged = current.stage_equip(context.character_id, id, context.class_id,
+				context.rank_id, context.level, safe_boundary, diag)
+		&"unequip":
+			staged = current.stage_unequip(context.character_id, id, safe_boundary, diag)
+		&"deposit", &"withdraw":
+			staged = current.stage_transfer(context.character_id, id, operation == &"deposit", safe_boundary, diag)
+		_:
+			diag.add(ValidationResult.CODE_UNKNOWN_KIND, "loadout", "operation", "Unknown inventory command.")
+			return {}
+	if staged == null or not diag.is_valid():
+		return {}
+	var rows := resolve(staged, context, diag)
+	if not diag.is_valid():
+		return {}
+	var preview := state.preview_stat_inputs_v101(context.level, rows)
+	diag.merge(preview.diagnostics)
+	if not preview.accepted:
+		return {}
+	var candidate := profile.duplicate(true)
+	candidate.merge(V101ItemWireCodec.encode_item_fields(staged, diag), true)
+	candidate["characters"][String(context.character_id)].merge(
+		V101ItemWireCodec.encode_location(staged, context.character_id), true)
+	if not diag.is_valid():
+		return {}
+	# No live mutation before durable promotion. Reconciliation after successful
+	# promotion is deterministic from the exact prevalidated rows and unchanged actor.
+	var saved := store.save_snapshot(SaveSnapshot.create(candidate))
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return {}
+	var change := state.change_stat_inputs_v101(context.level, rows)
+	# No fallible external work follows promotion. Invariant: application caller
+	# exclusively owns the boundary and storage hooks never mutate actor/profile.
+	assert(change.accepted and change.hp_after == preview.hp_after and change.new_max_hp == preview.new_max_hp)
+	return {"profile": candidate, "items": staged, "revision": current_revision + 1, "stat_change": change}
+
+
+static func _match_profile(current: V101ProfileItems, profile: Dictionary,
+		context: V101LoadoutContext, diag: ValidationResult) -> bool:
+	var selected := String(context.character_id)
+	if profile.get("save_version") != 2 or profile.get("last_character_id") != selected \
+			or not profile.get("characters") is Dictionary:
+		diag.add(CODE_SCOPE, "loadout", "selection", "Selected character does not match current profile.")
+		return false
+	var characters: Dictionary = profile["characters"]
+	var rec: Variant = characters.get(selected)
+	if not rec is Dictionary or rec.get("character_id") != selected \
+			or rec.get("class_id") != String(context.class_id) or rec.get("rank_id") != String(context.rank_id) \
+			or rec.get("level") != context.level or context.allocation == null \
+			or rec.get("earned_attribute_points") != context.allocation.earned() \
+			or rec.get("unspent_attribute_points") != context.allocation.unspent():
+		diag.add(CODE_SCOPE, "loadout", "character", "Profile progression and context differ.")
+		return false
+	var allocations: Variant = rec.get("attribute_allocations")
+	if not allocations is Dictionary or allocations.size() != AttributeAllocation.IDS.size():
+		diag.add(CODE_SCOPE, "loadout", "allocation", "Profile allocation missing.")
+		return false
+	for stat: StringName in AttributeAllocation.IDS:
+		if allocations.get(String(stat)) != context.allocation.points(stat):
+			diag.add(CODE_SCOPE, "loadout", "allocation", "Stale allocated points.")
+			return false
+	var graph := V101ItemWireCodec.encode_item_fields(current, diag)
+	for key: String in graph:
+		if profile.get(key) != graph[key]:
+			diag.add(CODE_SCOPE, "loadout", "ownership", "Current item owner does not match profile.")
+			return false
+	if not diag.is_valid() or characters.size() != current.character_ids().size():
+		diag.add(CODE_SCOPE, "loadout", "ownership", "Character ownership set differs.")
+		return false
+	for char_id: StringName in current.character_ids():
+		var row: Variant = characters.get(String(char_id))
+		var location := V101ItemWireCodec.encode_location(current, char_id)
+		if not row is Dictionary or row.get("inventory") != location["inventory"] \
+				or row.get("equipment") != location["equipment"]:
+			diag.add(CODE_SCOPE, "loadout", "ownership", "Character locations differ.")
+			return false
+	return true

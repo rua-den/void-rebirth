@@ -127,6 +127,13 @@ func item(id: StringName) -> V101ItemInstance:
 		stored.roll_schema_version(), stored.main_stats(), stored.affixes(), ValidationResult.new())
 
 
+func character_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	ids.assign(_locations.keys())
+	ids.sort()
+	return ids
+
+
 func item_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	ids.assign(_items.keys())
