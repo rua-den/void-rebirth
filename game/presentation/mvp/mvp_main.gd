@@ -233,7 +233,7 @@ func _build_shell() -> void:
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
 	if _arena_view != null:
-		_arena_view.set_player_equipment(model.get("equipment", {}))
+		_bind_player_visuals(model)
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
@@ -382,6 +382,7 @@ func _on_state_changed(model: Dictionary) -> void:
 			_arena_view.clear_presentation()
 			if _audio != null:
 				_audio.clear()
+			_bind_player_visuals(model)
 			_arena_view.render(_game.snapshot())
 		else:
 			print("[PLAYTEST][LIFECYCLE] terminal_hold state=FAILED")
@@ -399,6 +400,11 @@ func _on_state_changed(model: Dictionary) -> void:
 	_refresh(_last_model)
 
 
+func _bind_player_visuals(model: Dictionary) -> void:
+	_arena_view.set_typed_player_family(StringName(model.get("weapon_family", "")) if model.get("v101", false) else &"")
+	_arena_view.set_player_equipment(model.get("equipment", {}))
+
+
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
 
@@ -410,7 +416,9 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 	var live_player_id: int = _arena_view.player_actor_id()
 	for event: Dictionary in accepted:
 		var event_type: StringName = StringName(str(event.get("type", "")))
-		var is_player_hurt: bool = event_type == SimEvent.ATTACK_HIT and int(event.get("target_id", -1)) == live_player_id
+		var is_player_hurt: bool = (event_type == SimEvent.ATTACK_HIT
+			and int(event.get("target_id", -1)) == live_player_id
+			and (not event.get("typed", false) or int(event.get("applied_damage", 0)) > 0))
 		var is_player_death: bool = event_type == SimEvent.ACTOR_DIED and int(event.get("actor_id", -1)) == live_player_id
 		if is_player_death or is_player_hurt:
 			if is_player_death or _playtest_event_logs < _PLAYTEST_EVENT_LOG_CAP:

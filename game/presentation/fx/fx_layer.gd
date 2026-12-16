@@ -60,7 +60,7 @@ const _TIER: Dictionary = {
 	FxEffect.Kind.TEXT: 3, FxEffect.Kind.DEATH_BURST: 4, FxEffect.Kind.LEVEL_RING: 5, FxEffect.Kind.ENRAGE_WAVE: 5,
 }
 
-## Floating numbers show the row's formula_damage only. False hides every number.
+## Floating numbers show formula damage for legacy, or applied damage for typed. False hides all.
 var show_numbers: bool = true
 
 var _pool: Array[FxEffect] = []
@@ -466,6 +466,9 @@ func _player_top() -> float:
 
 
 func _spawn_hit(row: Dictionary) -> void:
+	var typed: bool = bool(row.get("typed", false))
+	if typed and int(row.get("applied_damage", 0)) <= 0:
+		return
 	var actor_id: int = int(row["actor_id"])
 	var target_id: int = int(row["target_id"])
 	var event_id: int = int(row["event_id"])
@@ -489,10 +492,12 @@ func _spawn_hit(row: Dictionary) -> void:
 	var number_color: Color = VoidTokens.INK
 	var player_attacks: bool = _player_id >= 0 and actor_id == _player_id
 	var enemy_attacks: bool = _player_id >= 0 and actor_id != _player_id
-	if player_attacks and _player_class == &"mage":
+	var cast_style: bool = row.get("origin_family_id", &"") == &"wand" if typed else _player_class == &"mage"
+	if player_attacks and cast_style:
 		number_color = VoidTokens.MAGE_GLOW
 		flash_color = VoidTokens.MAGE_GLOW
-		if has_actor:
+		# The typed arrival owns only impact. It must not launch another bolt after damage.
+		if has_actor and not typed:
 			var cast: FxEffect = _spawn(FxEffect.Kind.CAST, actor_pos)
 			if cast != null:
 				cast.seed_value = seed_value
@@ -549,9 +554,10 @@ func _spawn_flash(target_id: int, at: Vector2, color: Color) -> void:
 
 
 func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, seed_value: int) -> void:
-	if not show_numbers or not row.has("formula_damage"):
+	var field: String = "applied_damage" if row.get("typed", false) else "formula_damage"
+	if not show_numbers or not row.has(field):
 		return
-	var raw: Variant = row["formula_damage"]
+	var raw: Variant = row[field]
 	if typeof(raw) != TYPE_INT or int(raw) < 0:
 		return
 	var per_target: int = int(_batch_numbers.get(target_id, 0))

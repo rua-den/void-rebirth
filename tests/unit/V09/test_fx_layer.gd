@@ -269,3 +269,22 @@ func test_reduced_live_budget_and_speed_switch_trim_existing_pool() -> void:
 	assert_eq(_fx.effective_capacity(), 24)
 	assert_lte(_fx.live_count(), 24)
 	assert_lte(_fx.count_kind(FxEffect.Kind.NUMBER), 6)
+
+
+func test_typed_wand_impact_uses_applied_damage_without_launching_a_cosmetic_bolt() -> void:
+	var row := FxTestRows.hit(20, 1, 2, 85)
+	row.merge({"typed": true, "applied_damage": 20, "origin_family_id": &"wand"}, true)
+	assert_eq(_fx.apply_events(FxTestRows.rows([row])), 1)
+	assert_eq(_fx.count_kind(FxEffect.Kind.ARCANE_IMPACT), 1)
+	assert_eq(_fx.count_kind(FxEffect.Kind.CAST), 0)
+	assert_eq(_fx.count_kind(FxEffect.Kind.BOLT), 0)
+	var numbers: Array[String] = []
+	for effect: Dictionary in _fx.live_effects():
+		if effect.kind == FxEffect.Kind.NUMBER:
+			numbers.append(effect.text)
+	assert_eq(numbers, ["20"])
+	var positive_count := _fx.live_count()
+	var spent := FxTestRows.hit(21, 1, 2, 85)
+	spent.merge({"typed": true, "applied_damage": 0, "origin_family_id": &"wand"}, true)
+	assert_eq(_fx.apply_events(FxTestRows.rows([spent])), 1)
+	assert_eq(_fx.live_count(), positive_count, "Accepted zero-damage cue has no damage feedback.")

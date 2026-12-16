@@ -3,6 +3,7 @@ extends GutTest
 ## No new scene, project entry, public launch flag, or real player save.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const LIVE_RIG := preload("res://game/presentation/characters/live/live_player_rig.gd")
 const DIRECTORY := "user://saves_v101/w1_real_entry_test/"
 const OTHER_DIRECTORY := "user://saves_v101/w1_real_entry_conflicting_store/"
 var _quit_policy: bool
@@ -34,11 +35,13 @@ func _store(directory: String = DIRECTORY) -> ProfileSaveStore:
 	return store
 
 
-func _open(store: ProfileSaveStore) -> Control:
+func _open(store: ProfileSaveStore, initial_seed: int = -1) -> Control:
 	var main := MAIN.instantiate() as Control
 	var diag := ValidationResult.new()
 	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag)
 	assert_not_null(runtime, diag.summary())
+	if initial_seed >= 0:
+		assert_true(runtime.initialize(initial_seed).has_profile())
 	main.set("profile_store", store)
 	main.set("v101_profile_runtime", runtime)
 	add_child_autofree(main)
@@ -278,3 +281,163 @@ func test_failed_binding_cannot_checkpoint_even_with_a_ready_v2_authority() -> v
 	assert_eq(_hashes(), real_hashes, "No rotation or staging in the ready profile.")
 	assert_eq(_hashes(OTHER_DIRECTORY), other_hashes, "No mutation in the conflicting store.")
 	game.session.dispose()
+
+
+func _first_typed_start(game: MvpGame, family: StringName) -> SimEvent:
+	for tick: int in 1400:
+		var step := game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if event.type == SimEvent.ACTION_STARTED and event.origin_family_id == family:
+				return event
+	return null
+
+
+func _base_rig(main: Control) -> LIVE_RIG:
+	var rig := main.find_child("PlayerStickmanRig", true, false) as LIVE_RIG
+	assert_not_null(rig, "The actual main scene must create the existing live rig.")
+	return rig
+
+
+func test_real_typed_base_maps_sword_and_wand_to_stock_grip_and_exact_contact_pose() -> void:
+	var main := _open(_store(), 123)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var seen_rows: Array[Dictionary] = []
+	game.combat_events_resolved.connect(func(rows: Array[Dictionary]) -> void: seen_rows.append_array(rows))
+	var old_start: Dictionary = {}
+	for case: Array in [[&"sword", "item_1", "sword", "slash_1", 0.225], [&"wand", "item_2", "staff", "cast", 0.32]]:
+		assert_true(game.equip(case[1], runtime.revision()).accepted)
+		assert_true(game.start_run(runtime.revision()).accepted)
+		game.clock().set_process(false)
+		var rig := _base_rig(main)
+		if rig == null:
+			return
+		assert_eq(rig.class_id, &"base", "Presentation must not substitute the real class ID.")
+		assert_eq(game.get_read_model()["class_id"], "base")
+		assert_eq(rig.body_renderer().get_equipment(), case[2])
+		if not old_start.is_empty():
+			var stale_rows: Array[Dictionary] = [old_start]
+			main.call("_on_combat_events_resolved", stale_rows)
+			assert_eq(rig.resolved_action_pose_time(), -1.0, "Stale prior generation did not restart a pose.")
+		var start := _first_typed_start(game, case[0])
+		assert_not_null(start)
+		if start == null:
+			return
+		assert_eq(rig.rendered_motion_id(), case[3], "The real rig begins the clip on the START event, not on HIT.")
+		assert_eq(rig.resolved_action_pose_time(), 0.0)
+		assert_eq(start.tick, start.start_tick)
+		var marker := false
+		while game.session.host().tick() <= start.release_tick:
+			var step := game.step()
+			if step == null:
+				break
+			for event: SimEvent in step.events:
+				if (event.action_sequence == start.action_sequence and event.actor.equals(start.actor)
+						and event.type in [SimEvent.ATTACK_HIT, SimEvent.PROJECTILE_RELEASED]):
+					marker = true
+		assert_true(marker, "The unmodified host must confirm the real release/contact.")
+		assert_eq(game.session.host().tick(), start.release_tick + 1)
+		assert_eq(rig.rendered_motion_id(), case[3])
+		assert_almost_eq(rig.resolved_action_pose_time(), float(case[4]), 0.00001)
+		var weapon := rig.anchor(&"WeaponAnchor")
+		var hand := rig.anchor(&"FrontHand")
+		assert_not_null(weapon)
+		assert_not_null(hand)
+		if weapon != null and hand != null:
+			assert_lt(weapon.global_position.distance_to(hand.global_position), 0.5,
+				"Sampled stock weapon is attached to the main-hand grip.")
+		for row: Dictionary in seen_rows:
+			if (row.type == SimEvent.ACTION_STARTED and row.actor_id == start.actor.actor_id
+					and row.generation == start.actor.generation and row.action_instance_id == start.action_sequence):
+				old_start = row
+		assert_false(old_start.is_empty())
+		assert_true(game.stop_run().accepted)
+		await get_tree().process_frame
+
+
+func test_real_typed_cancel_retires_pose_and_terminal_path_cannot_restart_it() -> void:
+	var main := _open(_store(), 123)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var rig := _base_rig(main)
+	var start := _first_typed_start(game, &"sword")
+	assert_not_null(start)
+	if rig == null or start == null:
+		return
+	var host := game.session.host()
+	var target := host.actor_state(start.other_actor)
+	assert_not_null(target)
+	if target == null:
+		return
+	var before_hp := target.hp()
+	while host.tick() < start.start_tick + 5:
+		game.step()
+	assert_eq(host.cancel_action(start.actor), &"")
+	var cancelled := game.step()
+	assert_true(cancelled.events.any(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.ACTION_CANCELLED and event.action_sequence == start.action_sequence))
+	assert_eq(rig.resolved_action_pose_time(), -1.0)
+	assert_ne(rig.rendered_motion_id(), "slash_1")
+	while host.tick() <= start.release_tick:
+		var step := game.step()
+		assert_false(step.events.any(func(event: SimEvent) -> bool:
+			return event.type == SimEvent.ATTACK_HIT and event.action_sequence == start.action_sequence))
+	assert_eq(target.hp(), before_hp, "Presentation never delivers or replays a hit.")
+	var lethal := DamageRequest.create_v101(start.other_actor, start.actor, StatBlock.create(1, 10000, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(host.actor_state(start.actor).apply_damage(lethal).killed)
+	game.step()
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_true(rig.is_dead())
+	assert_eq(rig.rendered_motion_id(), "death")
+	assert_eq(rig.resolved_action_pose_time(), -1.0)
+	assert_true(game.retry().accepted)
+	game.clock().set_process(false)
+	var retry_rig := _base_rig(main)
+	assert_ne(retry_rig, rig)
+	assert_eq(retry_rig.resolved_action_pose_time(), -1.0)
+	assert_true(game.stop_run().accepted)
+	await get_tree().process_frame
+
+
+func test_w1_actual_scene_observer_does_not_change_wand_trace_or_applied_hp() -> void:
+	var traces: Array[Array] = []
+	for with_observer: bool in [false, true]:
+		var main := _open(_store(), 123)
+		await get_tree().process_frame
+		var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+		var game: MvpGame = main.get("_game")
+		if not with_observer:
+			game.combat_events_resolved.disconnect(Callable(main, "_on_combat_events_resolved"))
+			game.simulation_advanced.disconnect(Callable(main, "_on_simulation_advanced"))
+		assert_true(game.equip("item_2", runtime.revision()).accepted)
+		assert_true(game.start_run(runtime.revision()).accepted)
+		game.clock().set_process(false)
+		var trace: Array = []
+		var hit := false
+		for tick: int in 1400:
+			var step := game.step()
+			if step == null:
+				break
+			for event: SimEvent in step.events:
+				trace.append([event.type, event.tick, event.action_sequence, event.amount, event.applied_damage, event.killed])
+				if event.type == SimEvent.ATTACK_HIT and event.origin_family_id == &"wand":
+					hit = true
+					var target := game.session.host().actor_state(event.other_actor)
+					trace.append(["victim_hp", 0 if target == null else target.hp()])
+			if hit:
+				break
+		assert_true(hit, "Both real scene runs must reach Wand damage.")
+		traces.append(trace)
+		assert_true(game.stop_run().accepted)
+		main.queue_free()
+		await get_tree().process_frame
+		_clear_fixture(DIRECTORY)
+	assert_eq(traces[0], traces[1])

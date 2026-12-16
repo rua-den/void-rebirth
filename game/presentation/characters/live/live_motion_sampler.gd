@@ -17,6 +17,20 @@ func idle_id(gear: String) -> String:
 func attack_id(gear: String) -> String:
     return "cast" if gear=="staff" else "slash_1"
 
+## Sample the existing clip against the resolved integer action interval. The
+## same authored contact key is used at release regardless of frame/playback rate.
+static func resolved_action_time(tick: int, start: int, release: int, end: int,
+        contact_s: float, duration_s: float) -> float:
+    if start < 0 or release < start or end < release or tick < start or tick > end:
+        return -1.0
+    if tick == release:
+        return contact_s
+    if tick == end:
+        return -1.0
+    if tick < release:
+        return lerpf(0.0, contact_s, float(tick-start)/float(release-start))
+    return lerpf(contact_s, duration_s, float(tick-release)/float(end-release))
+
 func duration(id: String) -> float:
     return library.duration(id)
 

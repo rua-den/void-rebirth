@@ -34,6 +34,7 @@ var _player_snapshot: CombatantSnapshot
 var _presentation_paused: bool = false
 var _presentation_speed: int = 1
 var _player_equipment: Dictionary = {}
+var _typed_player_family: StringName = &""
 var _terminal_retained: bool = false
 var _live_contacts: Array[Dictionary] = []
 var _contact_fallbacks: int = 0
@@ -98,6 +99,7 @@ func _sync_player_rig() -> void:
 			_player_rig = LiveRig.new()
 			_player_rig.name = "PlayerStickmanRig"
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
+			(_player_rig as LiveRig).set_typed_weapon_family(_typed_player_family)
 			_player_rig.apply_equipment(_player_equipment)
 			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
@@ -183,6 +185,24 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 			_player_rig.play_death(ref)
 		elif event_type == SimEvent.ATTACK_HIT and int(row.get("target_id", -1)) == _player_rig.actor_ref.actor_id:
 			_player_rig.play_hurt(ActorRef.create(generation, _player_rig.actor_ref.actor_id))
+
+
+## Typed strikes begin at their scoped start event, never from a hit queued for
+## a later cosmetic contact. Arrivals/deaths use the already resolved output.
+func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
+	var rig := _player_rig as LiveRig
+	var feedback: Array[Dictionary] = []
+	for row: Dictionary in rows:
+		match row.get("type"):
+			SimEvent.ACTION_STARTED, SimEvent.ACTION_CANCELLED:
+				if rig != null:
+					rig.apply_typed_action_event(row)
+			SimEvent.ATTACK_HIT:
+				if int(row.get("applied_damage", 0)) > 0:
+					feedback.append(row)
+			SimEvent.ACTOR_DIED:
+				feedback.append(row)
+	_deliver_live_rows(feedback)
 
 
 ## Normal gameplay only: the authoritative hit is already resolved, but
@@ -342,6 +362,16 @@ func set_reduced_effects(enabled: bool) -> void:
 	_enemy_layer.set_reduced_cosmetics(enabled)
 
 
+## Only the typed visual binding changes. Gameplay definition stays Base.
+func set_typed_player_family(family: StringName) -> void:
+	if family == _typed_player_family:
+		return
+	_typed_player_family = family
+	_fx_player_id = -1
+	if _player_rig is LiveRig:
+		(_player_rig as LiveRig).set_typed_weapon_family(family)
+
+
 ## Committed facade read-model projection. Presentation never mutates this dictionary.
 func set_player_equipment(equipment: Dictionary) -> void:
 	if _player_equipment == equipment:
@@ -392,6 +422,10 @@ func _sync_fx_bindings() -> void:
 		if entry.team == Combatant.Team.PLAYER:
 			player_id = entry.actor.actor.actor_id
 			class_id = entry.actor.definition_id
+			if class_id == &"base":
+				match _typed_player_family:
+					&"wand": class_id = &"mage"
+					&"sword": class_id = &"warrior"
 		elif entry.actor.definition_id == &"hollow_warden":
 			boss_id = entry.actor.actor.actor_id
 	if player_id != _fx_player_id:
