@@ -98,8 +98,9 @@ static func player_spawn(character_id: StringName, family: StringName, level: in
 	active.action_id = StringName("w1_%s_active" % family)
 	active.cooldown_group = _BASE_ACTIVE_LANE
 	active.category = ActionDef.WEAPON_ACTIVE
-	active.coefficient_bps = 15000
-	active.cooldown_ticks = 60
+	# Same-channel terms combine before one rounding and defense check.
+	active.coefficient_bps = 18500 if family == &"wand" else 18000
+	active.cooldown_ticks = 150 if family == &"wand" else 180
 	active.cancel_windows.clear()
 	active.cancel_successors.clear()
 	spawn.normal_action_id = normal.action_id
