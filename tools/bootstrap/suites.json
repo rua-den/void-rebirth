@@ -287,6 +287,13 @@
         "tests/unit/V101_W2_BASE/test_v101_wallet_wire.gd",
         "tests/integration/V101_W2_BASE/test_v101_wallet_store.gd"
       ]
+    },
+    {
+      "id": "V101_W2_PACK_SALVAGE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd",
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage_ui.gd"
+      ]
     }
   ]
 }

@@ -271,6 +271,24 @@ func stage_transfer(character: StringName, id: StringName, to_stash: bool,
 	return out
 
 
+## Stage the removal of an exact unequipped Pack copy. The application must
+## commit the matching wallet credit with removal in one profile checkpoint.
+func stage_salvage_pack(character: StringName, id: StringName, safe_boundary: bool,
+		diag: ValidationResult) -> V101ProfileItems:
+	if not diag.is_valid() or not _check_boundary(character, safe_boundary, diag):
+		return null
+	var pack := inventory(character)
+	var index := pack.find(id)
+	if index < 0 or not _items.has(id):
+		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "salvage", "Item is not in the selected character's Pack.")
+		return null
+	var staged := _stage()
+	pack.remove_at(index)
+	staged._locations[character]["inventory"] = pack
+	staged._items.erase(id)
+	return staged
+
+
 func _stage() -> V101ProfileItems:
 	var out := V101ProfileItems.new()
 	out._catalog = _catalog # detached, private, read-only dictionary
