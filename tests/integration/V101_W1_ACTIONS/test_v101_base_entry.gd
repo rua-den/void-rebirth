@@ -35,10 +35,11 @@ func _store(directory: String = DIRECTORY) -> ProfileSaveStore:
 	return store
 
 
-func _open(store: ProfileSaveStore, initial_seed: int = -1) -> Control:
+func _open(store: ProfileSaveStore, initial_seed: int = -1,
+		pilot: V101ConquestRewards.Pilot = null) -> Control:
 	var main := MAIN.instantiate() as Control
 	var diag := ValidationResult.new()
-	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag)
+	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag, pilot)
 	assert_not_null(runtime, diag.summary())
 	if initial_seed >= 0:
 		assert_true(runtime.initialize(initial_seed).has_profile())
@@ -441,3 +442,86 @@ func test_w1_actual_scene_observer_does_not_change_wand_trace_or_applied_hp() ->
 		await get_tree().process_frame
 		_clear_fixture(DIRECTORY)
 	assert_eq(traces[0], traces[1])
+
+
+func _matrix_pilot() -> V101ConquestRewards.Pilot:
+	var loot := LootContent.fixture()
+	for table: StringName in loot.tables:
+		loot.tables[table] = {"ids": [&"w1_starter_sword", &"w1_starter_wand"], "weights": [1, 1]}
+	loot.drop_pct_by_enemy = {&"grunt": 100, &"swarmer": 100, &"brute": 100}
+	var diag := ValidationResult.new()
+	var pilot := V101ConquestRewards.create_pilot(loot, 10000, V101W1BattleContent.item_catalog(), diag)
+	assert_not_null(pilot, diag.summary())
+	return pilot
+
+
+func _seeded_scene_matrix_trial(family: StringName, fps: int, scale: int, observe: bool) -> Dictionary:
+	var main := _open(_store(), 123, _matrix_pilot())
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var arena: ArenaView = main.get("_arena_view")
+	var releases_in_view: Array[int] = []
+	if observe:
+		game.combat_events_resolved.connect(func(rows: Array[Dictionary]) -> void:
+			for row: Dictionary in rows:
+				if row.type != SimEvent.PROJECTILE_RELEASED or row.origin_family_id != &"wand":
+					continue
+				for effect: Dictionary in arena.fx_layer().live_effects():
+					if effect.kind == FxEffect.Kind.BOLT and effect.get("action_instance_id") == row.action_instance_id:
+						releases_in_view.append(int(row.tick))
+						break)
+	else:
+		game.combat_events_resolved.disconnect(Callable(main, "_on_combat_events_resolved"))
+		game.simulation_advanced.disconnect(Callable(main, "_on_simulation_advanced"))
+	var rewards: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			rewards.append(event))
+	var id := "item_2" if family == &"wand" else "item_1"
+	assert_true(game.equip(id, runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	assert_true(game.set_time_scale(scale).accepted)
+	game.clock().set_process(false)
+	var host := game.session.host()
+	var trace: Array[Array] = []
+	host.stepped.connect(func(step: StepResult) -> void:
+		for event: SimEvent in step.events:
+			trace.append([event.type, event.tick, event.event_id, event.actor.actor_id,
+				event.other_actor.actor_id, event.action_sequence, event.origin_family_id,
+				event.amount, event.applied_damage, event.killed, event.miss_reason]))
+	var horizon: int = 720
+	for frame: int in 1500:
+		if host.tick() >= horizon or not game.session.is_running():
+			break
+		game.clock().process_window_frame(1.0/float(fps), false)
+	assert_eq(host.tick(), horizon, "All scene configurations stop at the same actual logical tick.")
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_gt(rewards.size(), 0, "A trace without actual kill entitlements would not prove reward parity.")
+	assert_eq(runtime.selected_row()["reward_claim_ids"].size(), rewards.size())
+	assert_true(trace.any(func(cue: Array) -> bool: return cue[0] == SimEvent.ATTACK_HIT and cue[6] == family))
+	if observe and family == &"wand":
+		assert_gt(releases_in_view.size(), 0, "A real admitted Wand release must create pooled travel in the live scene.")
+	else:
+		assert_true(releases_in_view.is_empty())
+	var actors: Array[Array] = []
+	for entry: CombatantSnapshot in game.snapshot().actors:
+		actors.append([entry.actor.actor.actor_id, entry.actor.hp, entry.actor.max_hp])
+	var rng: RandomNumberGenerator = game.get("_loot_rng")
+	var result := {"trace": trace, "rewards": rewards, "profile": runtime.snapshot(),
+		"actors": actors, "rng": rng.state, "tick": host.tick()}
+	assert_true(game.stop_run().accepted)
+	assert_eq(arena.fx_layer().live_count(), 0, "Actual menu transition clears old scoped travel and cosmetics.")
+	main.queue_free()
+	await get_tree().process_frame
+	_clear_fixture(DIRECTORY)
+	return result
+
+
+func test_real_seeded_sword_and_wand_keep_same_actions_rewards_and_hp_across_3_by_3_driver() -> void:
+	for family: StringName in [&"sword", &"wand"]:
+		var baseline: Dictionary = await _seeded_scene_matrix_trial(family, 60, 1, false)
+		for fps: int in [30, 60, 120]:
+			for scale: int in [1, 2, 4]:
+				var with_view: Dictionary = await _seeded_scene_matrix_trial(family, fps, scale, true)
+				assert_eq(with_view, baseline, "%s / %d simulated render fps / %dx scale" % [family, fps, scale])

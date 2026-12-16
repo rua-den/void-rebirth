@@ -35,6 +35,13 @@ var intensity: float = 1.0
 var tier: int = 1
 var serial: int = 0
 var variant: int = 0
+## Optional typed flight observation. Legacy BOLT remains wall-time driven.
+var flight_action_id: int = 0
+var flight_launch_tick: int = -1
+var flight_arrival_tick: int = -1
+var flight_expiry_tick: int = -1
+var flight_origin: Vector2 = Vector2.ZERO
+var flight_endpoint: Vector2 = Vector2.ZERO
 
 
 func progress() -> float:
@@ -58,3 +65,9 @@ func reset() -> void:
 	tier = 1
 	serial = 0
 	variant = 0
+	flight_action_id = 0
+	flight_launch_tick = -1
+	flight_arrival_tick = -1
+	flight_expiry_tick = -1
+	flight_origin = Vector2.ZERO
+	flight_endpoint = Vector2.ZERO

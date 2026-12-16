@@ -74,6 +74,8 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 	# a multi-step frame and could route an event to the previous generation.
 	_enemy_layer.render(snapshot, _previous_snapshot != null)
 	_sync_fx_bindings()
+	if _typed_player_family != &"" and snapshot.running:
+		_fx_layer.sample_typed_flights(snapshot.tick - 1)
 	if not interpolate or _previous_snapshot == null:
 		_draw_positions.clear()
 	_sync_player_rig()
@@ -110,6 +112,8 @@ func _sync_player_rig() -> void:
 
 ## Blend completed positions inside the frame. Spawn and lifecycle boundaries snap immediately.
 func present_frame(interpolation: float) -> void:
+	if _typed_player_family != &"" and _snapshot.running:
+		_fx_layer.sample_typed_flights(_snapshot.tick - 1, interpolation)
 	if _pending_snapshot:
 		_pending_snapshot = false
 		_draw_positions.clear()
@@ -197,6 +201,12 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 			SimEvent.ACTION_STARTED, SimEvent.ACTION_CANCELLED:
 				if rig != null:
 					rig.apply_typed_action_event(row)
+			SimEvent.PROJECTILE_RELEASED:
+				if not _terminal_retained:
+					feedback.append(row)
+			SimEvent.ACTION_MISSED:
+				if row.get("delivery_kind") == ActionDef.PROJECTILE:
+					feedback.append(row)
 			SimEvent.ATTACK_HIT:
 				if int(row.get("applied_damage", 0)) > 0:
 					feedback.append(row)
@@ -404,6 +414,8 @@ func clear_presentation() -> void:
 
 func retain_terminal_presentation() -> void:
 	_terminal_retained = true
+	if _typed_player_family != &"":
+		_fx_layer.clear_typed_flights()
 
 
 func fx_layer() -> FxLayer:

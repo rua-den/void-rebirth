@@ -8,8 +8,9 @@ extends Node2D
 ## Row contract (MvpGame._resolved_visual_events, read-only): type (attack_hit | actor_died),
 ## generation, attempt_id, character_id, event_id, tick, actor_id, actor_position?,
 ## actor_position_source?; ATTACK_HIT also target_id, formula_damage, target_position?,
-## target_position_source?. A position is used only if present; an effect that needs a missing
-## anchor is omitted, never guessed. `*_position_source` (resolved_snapshot | last_known_snapshot)
+## target_position_source?. Typed projectile release also carries detached admitted path and ticks.
+## A position is used only if present; an effect that needs a missing anchor is omitted, never
+## guessed. `*_position_source` (resolved_snapshot | last_known_snapshot)
 ## is accepted either way: last_known is exactly what lets a removed victim still burst.
 ##
 ## Published-event contract (MvpGame._publish_event), keys relied on:
@@ -94,6 +95,8 @@ var _heights: Dictionary = {}
 var _was_live: bool = false
 var _draw_order: Array[FxEffect] = []
 var _draw_order_dirty: bool = true
+var _typed_flight_tick: int = -1
+var _typed_bolts_possible: bool = false
 
 
 func _init() -> void:
@@ -193,19 +196,26 @@ func apply_events(rows: Array[Dictionary]) -> int:
 	# Deaths first so a burst is never starved by a hit flood; row order is otherwise kept.
 	for pass_index: int in 2:
 		for row: Dictionary in rows:
-			var is_death: bool = _row_type(row) == SimEvent.ACTOR_DIED
+			var type := _row_type(row)
+			var is_death: bool = type == SimEvent.ACTOR_DIED
 			if is_death != (pass_index == 0):
 				continue
 			var status: int = _admit_row(row)
 			if status == 0:
 				continue
 			accepted += 1
+			if type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and _is_typed_projectile(row):
+				_retire_typed_flight(int(row.get("action_instance_id", 0)))
+			if type == SimEvent.ACTION_MISSED:
+				continue
 			if budget <= 0:
 				_stat_dropped += 1
 				continue
 			budget -= 1
 			if is_death:
 				_spawn_death(row)
+			elif type == SimEvent.PROJECTILE_RELEASED:
+				_spawn_typed_flight(row)
 			else:
 				_spawn_hit(row)
 	return accepted
@@ -265,6 +275,9 @@ func advance(delta: float) -> void:
 	for e: FxEffect in _pool:
 		if not e.active:
 			continue
+		if e.flight_launch_tick >= 0:
+			any_live = true
+			continue
 		e.age += dt
 		if e.age >= e.ttl:
 			e.reset()
@@ -283,6 +296,36 @@ func live_count() -> int:
 	return n
 
 
+## Existing view clock supplies the resolved integer tick plus optional
+## interpolation. No wall-delta advance for a pooled authoritative bolt.
+func sample_typed_flights(tick: int, interpolation: float = 0.0) -> void:
+	if _paused or tick < _typed_flight_tick:
+		return
+	_typed_flight_tick = tick
+	if not _typed_bolts_possible:
+		return
+	_typed_bolts_possible = false
+	var sample_tick := float(tick) + clampf(interpolation, 0.0, 1.0)
+	for effect: FxEffect in _pool:
+		if not effect.active or effect.flight_launch_tick < 0:
+			continue
+		if tick >= mini(effect.flight_arrival_tick, effect.flight_expiry_tick):
+			effect.reset()
+		else:
+			_sample_typed_bolt(effect, sample_tick)
+			_typed_bolts_possible = true
+	_request_redraw()
+
+
+func clear_typed_flights() -> void:
+	if _typed_bolts_possible:
+		for effect: FxEffect in _pool:
+			if effect.active and effect.flight_launch_tick >= 0:
+				effect.reset()
+		_request_redraw()
+	_typed_bolts_possible = false
+
+
 func pool_capacity() -> int:
 	return POOL_SIZE
 
@@ -297,7 +340,12 @@ func live_effects() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for e: FxEffect in _pool:
 		if e.active:
-			out.append({"kind": e.kind, "text": e.text, "pos": e.pos, "to": e.to, "age": e.age, "ttl": e.ttl, "actor_id": e.actor_id, "intensity": e.intensity})
+			var row := {"kind": e.kind, "text": e.text, "pos": e.pos, "to": e.to, "age": e.age,
+				"ttl": e.ttl, "actor_id": e.actor_id, "intensity": e.intensity}
+			if e.flight_launch_tick >= 0:
+				row.merge({"action_instance_id": e.flight_action_id, "release_tick": e.flight_launch_tick,
+					"arrival_tick": e.flight_arrival_tick, "expiry_tick": e.flight_expiry_tick})
+			out.append(row)
 	return out
 
 
@@ -340,10 +388,36 @@ func _row_type(row: Dictionary) -> StringName:
 	return StringName(raw)
 
 
+static func _is_typed_projectile(row: Dictionary) -> bool:
+	return bool(row.get("typed", false)) and row.get("delivery_kind") == ActionDef.PROJECTILE
+
+
+## View-only format check. The real flight was already admitted by ActionDelivery.
+static func _is_typed_release(row: Dictionary) -> bool:
+	var path: Variant = row.get("trajectory")
+	if not _is_typed_projectile(row) or not path is Dictionary:
+		return false
+	var from: Variant = path.get("origin")
+	var endpoint: Variant = path.get("endpoint")
+	var arrival: Variant = path.get("arrival_tick")
+	var expiry: Variant = path.get("expiry_tick")
+	var launch: Variant = row.get("release_tick")
+	return (from is Vector2 and from.is_finite() and endpoint is Vector2 and endpoint.is_finite()
+		and typeof(launch) == TYPE_INT and row.get("tick") == launch and int(row.get("action_instance_id", 0)) > 0
+		and typeof(arrival) == TYPE_INT and arrival > launch
+		and typeof(expiry) == TYPE_INT and expiry > launch)
+
+
 ## 0 = rejected (malformed, foreign scope, duplicate); 1 = accepted and now remembered.
 func _admit_row(row: Dictionary) -> int:
 	var type: StringName = _row_type(row)
-	if type != SimEvent.ATTACK_HIT and type != SimEvent.ACTOR_DIED:
+	if type == SimEvent.PROJECTILE_RELEASED:
+		if not _is_typed_release(row):
+			return 0
+	elif type == SimEvent.ACTION_MISSED:
+		if not _is_typed_projectile(row):
+			return 0
+	elif type != SimEvent.ATTACK_HIT and type != SimEvent.ACTOR_DIED:
 		return 0
 	for field: String in ["generation", "attempt_id", "character_id", "event_id", "actor_id"]:
 		if not row.has(field):
@@ -354,6 +428,8 @@ func _admit_row(row: Dictionary) -> int:
 	var character: String = String(row["character_id"])
 	var attempt: int = int(row["attempt_id"])
 	if not _admit_scope(generation, character, attempt):
+		return 0
+	if type == SimEvent.PROJECTILE_RELEASED and int(row["release_tick"]) < _typed_flight_tick:
 		return 0
 	var key: String = "s:%d:%s:%d:%d" % [generation, character, attempt, int(row["event_id"])]
 	if _seen.has(key):
@@ -395,6 +471,8 @@ func _remember(key: String) -> void:
 func _purge_effects() -> void:
 	for e: FxEffect in _pool:
 		e.reset()
+	_typed_bolts_possible = false
+	_typed_flight_tick = -1
 	_seen.clear()
 	_seen_order.clear()
 	_shake_left = 0.0
@@ -463,6 +541,53 @@ func _lift(actor_id: int, generation: int = 0) -> Vector2:
 func _player_top() -> float:
 	var h: float = _height_of(_player_id, _scope_generation)
 	return h if h > 1.0 else DEFAULT_PLAYER_HEIGHT
+
+
+static func _sample_typed_bolt(effect: FxEffect, sample_tick: float) -> void:
+	var elapsed := maxf(0.0, sample_tick-float(effect.flight_launch_tick))
+	effect.age = elapsed/float(CombatConstants.TICK_RATE)
+	var head := effect.progress()
+	var tail_span := 18.0 / maxf(18.0, effect.flight_origin.distance_to(effect.flight_endpoint))
+	effect.pos = effect.flight_origin.lerp(effect.flight_endpoint, maxf(0.0, head-tail_span))
+	effect.to = effect.flight_origin.lerp(effect.flight_endpoint, head)
+
+
+func _retire_typed_flight(sequence: int) -> void:
+	if not _typed_bolts_possible or sequence <= 0:
+		return
+	for effect: FxEffect in _pool:
+		if effect.active and effect.flight_launch_tick >= 0 and effect.flight_action_id == sequence:
+			effect.reset()
+			_request_redraw()
+			return
+
+
+func _spawn_typed_flight(row: Dictionary) -> void:
+	var path: Dictionary = row["trajectory"]
+	var generation := int(row["generation"])
+	var actor_id := int(row["actor_id"])
+	var target_id := int(row.get("target_id", -1))
+	# Existing body-height offsets are purely visual; both ground endpoints
+	# and travel interval came from the single simulated flight.
+	var origin: Vector2 = path["origin"] + _lift(actor_id, generation)
+	var endpoint: Vector2 = path["endpoint"] + _lift(target_id, generation)
+	var effect := _spawn(FxEffect.Kind.BOLT, origin)
+	if effect == null:
+		return
+	effect.actor_id = actor_id
+	effect.flight_action_id = int(row["action_instance_id"])
+	effect.flight_launch_tick = int(row["release_tick"])
+	effect.flight_arrival_tick = int(path["arrival_tick"])
+	effect.flight_expiry_tick = int(path["expiry_tick"])
+	effect.flight_origin = origin
+	effect.flight_endpoint = endpoint
+	effect.ttl = float(effect.flight_arrival_tick-effect.flight_launch_tick)/float(CombatConstants.TICK_RATE)
+	effect.seed_value = int(row["event_id"])
+	_sample_typed_bolt(effect, float(effect.flight_launch_tick))
+	_typed_bolts_possible = true
+	var cast := _spawn(FxEffect.Kind.CAST, origin)
+	if cast != null:
+		cast.seed_value = effect.seed_value
 
 
 func _spawn_hit(row: Dictionary) -> void:
