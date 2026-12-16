@@ -93,14 +93,21 @@ func test_wand_flight_survives_caster_removal_and_retry_drops_attempt() -> void:
 	assert_eq(host.submit_attack(AttackIntent.create(1, a, b)), &"")
 	_advance(host, 112)
 	assert_eq(host.step().events[0].type, SimEvent.PROJECTILE_RELEASED)
+	assert_eq(host.bookkeeping_sizes()["typed_release_sources"], 1)
+	assert_eq(host.bookkeeping_sizes()["typed_flights"], 1)
 	assert_true(host.remove_actor(a))
+	assert_eq(host.bookkeeping_sizes()["typed_release_sources"], 0)
+	assert_eq(host.bookkeeping_sizes()["typed_flights"], 1)
 	_advance(host, 130)
 	assert_eq(host.actor_state(b).hp(), 300)
 	var impact := host.step()
 	assert_eq(impact.events[0].tick, 130)
 	assert_eq(impact.events[0].applied_damage, 85)
 	assert_eq(host.actor_state(b).hp(), 215)
+	assert_eq(host.bookkeeping_sizes()["typed_flights"], 0)
 	assert_true(host.start(2, ValidationResult.new(), 10, &"char_1", true))
+	assert_eq(host.bookkeeping_sizes()["typed_release_sources"], 0)
+	assert_eq(host.bookkeeping_sizes()["typed_flights"], 0)
 	assert_eq(host.submit_attack(AttackIntent.create(2, a, b)), IntentRejection.GENERATION_MISMATCH)
 	assert_eq(host.step().events.size(), 0)
 	host.stop()
@@ -134,6 +141,7 @@ func test_same_tick_mutual_kills_are_resolved_once_in_host() -> void:
 	assert_eq(result.events[1].type, SimEvent.ATTACK_HIT)
 	assert_eq(result.events[2].type, SimEvent.ACTOR_DIED)
 	assert_eq(result.events[3].type, SimEvent.ACTOR_DIED)
+	assert_eq(host.bookkeeping_sizes()["typed_release_sources"], 0, "Phase-4 retirement clears both dead sources.")
 	assert_eq(host.step().events.size(), 0)
 	host.stop()
 
@@ -404,3 +412,68 @@ func test_w1_existing_enemy_profiles_keep_stock_shape_reach_cadence_and_typed_st
 		var diag := ValidationResult.new()
 		assert_not_null(StatCalculator.calculate_v101(spawn.profile, 1, spawn.typed_contributions, diag), diag.summary())
 	assert_null(V101W1BattleContent.enemy_spawn(&"mage", Vector2.ZERO, 1))
+
+
+func test_w1_delivery_history_is_bounded_across_real_host_actor_retirement() -> void:
+	var host := _host()
+	var target := _spawn(host, Combatant.Team.ENEMY, Vector2(30, 0), false, 30000)
+	var peak: int = 0
+	var after_retire: int = 0
+	var hits: int = 0
+	for index: int in 200:
+		var source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO)
+		var queued := host.submit_attack(AttackIntent.create(1, source, target))
+		assert_eq(queued, &"")
+		_advance(host, host.tick() + 12)
+		for event: SimEvent in host.step().events:
+			if event.type == SimEvent.ATTACK_HIT:
+				hits += 1
+		peak = maxi(peak, int(host.bookkeeping_sizes()["typed_release_sources"]))
+		assert_true(host.remove_actor(source))
+		after_retire = maxi(after_retire, int(host.bookkeeping_sizes()["typed_release_sources"]))
+	assert_eq(hits, 200, "Prove there were real releases; this is not an empty loop.")
+	assert_eq(host.actor_state(target).hp(), 10000)
+	assert_eq(peak, 1, "One live source delivered at most one retained sequence.")
+	assert_eq(after_retire, 0, "Historical retired sources must not accumulate.")
+	host.stop()
+
+
+func test_w1_host_uses_exact_half_open_cancel_windows_before_and_after_contact() -> void:
+	for legal_tick: int in [105, 115]:
+		var host := _host()
+		var source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO)
+		var target := _spawn(host, Combatant.Team.ENEMY, Vector2(30, 0))
+		_advance(host, 100)
+		assert_eq(host.submit_attack(AttackIntent.create(1, source, target)), &"")
+		assert_eq(host.step().events[0].type, SimEvent.ACTION_STARTED)
+		_advance(host, legal_tick - 1)
+		assert_eq(host.cancel_action(source), ActionScheduler.CANCEL_DENIED)
+		_advance(host, legal_tick)
+		assert_eq(host.cancel_action(source), &"")
+		var step := host.step()
+		assert_eq(step.events.size(), 1)
+		if not step.events.is_empty():
+			assert_eq(step.events[0].type, SimEvent.ACTION_CANCELLED)
+			assert_eq(step.events[0].tick, legal_tick)
+			assert_eq(step.events[0].release_tick, 112)
+		_advance(host, 131)
+		assert_eq(host.actor_state(target).hp(), 300 if legal_tick < 112 else 200)
+		host.stop()
+
+
+func test_w1_host_does_not_invent_window_when_speed_quantization_collapses_it() -> void:
+	var host := _host()
+	var source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _spawn(host, Combatant.Team.ENEMY, Vector2(30, 0))
+	var speed := TypedStatContribution.create(&"fixture", StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 10000)
+	var change := host.actor_state(source).change_stat_inputs_v101(1, [speed])
+	assert_true(change.accepted, change.diagnostics.summary())
+	_advance(host, 100)
+	assert_eq(host.submit_attack(AttackIntent.create(1, source, target)), &"")
+	assert_eq(host.step().events[0].release_tick, 106)
+	for tick: int in [103, 108]:
+		_advance(host, tick)
+		assert_eq(host.cancel_action(source), ActionScheduler.CANCEL_DENIED)
+	_advance(host, 117)
+	assert_eq(host.actor_state(target).hp(), 200)
+	host.stop()

@@ -102,6 +102,8 @@ func stop() -> void:
 func bookkeeping_sizes() -> Dictionary:
 	return {
 		"delivered_hit_keys": _delivered_hit_keys.size(),
+		"typed_release_sources": _delivery.retained_source_count() if _delivery != null else 0,
+		"typed_flights": _delivery.flight_count() if _delivery != null else 0,
 		"last_sequence": _last_sequence.size(),
 		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size() + _pending_boundary_actions.size(),
 	}
@@ -491,6 +493,7 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 func _forget_typed_actor(actor: ActorRef) -> void:
 	if _typed_attempt:
 		_scheduler.forget_actor(actor)
+		_delivery.forget_source(actor)
 		_bound_actions.erase(actor.actor_id)
 		_normal_actions.erase(actor.actor_id)
 

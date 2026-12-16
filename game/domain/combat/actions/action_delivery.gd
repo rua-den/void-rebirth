@@ -14,9 +14,10 @@ const MAX_FLIGHTS: int = 4096
 var _generation: int = -1
 var _attempt_id: int = -1
 var _last_tick: int = -1
-# Retain consumed release sequences for the entire attempt, not merely this tick.
-# Scheduler sequences are unique across actors; a pilot action has only impact 0.
-var _seen: Dictionary = {}
+# One active scheduled action per source makes its own release sequence monotonic.
+# Different sources can release out of sequence. A source's identity is not reused
+# by the host within this generation; retirement drops only this watermark.
+var _released_by_source: Dictionary = {}
 var _flights: Dictionary = {}
 
 
@@ -37,6 +38,7 @@ func advance(
 		diagnostics.add(ActionScheduler.INVALID_TICK, "delivery", "tick", "Expected next host tick.")
 		return outcomes
 	_last_tick = tick
+	var reserved_this_tick: Dictionary = {}
 	# Collect due projectiles before admitting new flights. A full flight set can
 	# release its due slots on this tick; no retroactive damage on expiry.
 	for sequence: int in _flights.keys():
@@ -44,6 +46,7 @@ func advance(
 		if flight.due_tick() != tick:
 			continue
 		_flights.erase(sequence)
+		reserved_this_tick[sequence] = true
 		var impact := ActionImpact.create(flight.action, tick)
 		if flight.arrival_tick > flight.expiry_tick:
 			impact.miss_reason = FLIGHT_EXPIRED
@@ -54,10 +57,15 @@ func advance(
 		if not _valid_release(release, tick):
 			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
 			continue
-		if _seen.has(release.sequence):
+		var source_id := release.source.actor_id
+		if (reserved_this_tick.has(release.sequence) or _flights.has(release.sequence)
+				or release.sequence <= int(_released_by_source.get(source_id, 0))):
 			diagnostics.add(DUPLICATE_RELEASE, "delivery", "sequence", "Release already consumed.")
 			continue
-		_seen[release.sequence] = true
+		reserved_this_tick[release.sequence] = true
+		var source := _find(release.source, combatants)
+		if source != null and source.is_alive():
+			_released_by_source[source_id] = release.sequence
 		var impact := ActionImpact.create(release, tick)
 		impact.miss_reason = _target_status(release, combatants, false)
 		if release.definition.delivery_kind == ActionDef.PROJECTILE and impact.miss_reason == &"":
@@ -87,6 +95,16 @@ func advance(
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
 	return outcomes
+
+
+## Released flights retain their own detached identities, even after source retirement.
+func forget_source(source: ActorRef) -> void:
+	if source != null and source.generation == _generation:
+		_released_by_source.erase(source.actor_id)
+
+
+func retained_source_count() -> int:
+	return _released_by_source.size()
 
 
 func flight_count() -> int:

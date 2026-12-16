@@ -200,3 +200,120 @@ func test_cancel_before_release_and_attempt_scope() -> void:
 	assert_eq(delivery.advance(113, releases, actors, diag).size(), 0)
 	assert_true(diag.has_code(ActionDelivery.INVALID_RELEASE))
 	assert_eq(b.state.hp(), 300)
+
+
+func test_interleaved_sources_keep_independent_release_order_and_reject_retimed_replay() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(3, Combatant.Team.ENEMY, Vector2(30, 0))
+	var actors := {1: a, 2: b, 3: target}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	assert_eq(scheduler.submit(a.actor(), target.actor(), _def(false)), &"")
+	assert_true(_step(scheduler, delivery, actors, 100).is_empty())
+	var fast := _def(false)
+	fast.windup_ticks = 0
+	assert_eq(scheduler.submit(b.actor(), target.actor(), fast), &"")
+	var early := _step(scheduler, delivery, actors, 101)
+	assert_eq(early.size(), 1)
+	if early.size() != 1:
+		return
+	assert_eq(early[0].action.sequence, 2)
+	assert_eq(early[0].action.source.actor_id, 2)
+	var replay := early[0].action.duplicate_instance()
+	replay.start_tick += 1
+	replay.release_tick += 1
+	replay.end_tick += 1
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(102, actors, diag)
+	releases.append(replay)
+	assert_true(delivery.advance(102, releases, actors, diag).is_empty())
+	assert_true(diag.has_code(ActionDelivery.DUPLICATE_RELEASE))
+	assert_eq(target.state.hp(), 200)
+	for tick: int in range(103, 112):
+		assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+	var late := _step(scheduler, delivery, actors, 112)
+	assert_eq(late.size(), 1)
+	if late.size() == 1:
+		assert_eq(late[0].action.sequence, 1)
+		assert_eq(late[0].action.source.actor_id, 1)
+	assert_eq(target.state.hp(), 100)
+
+
+func test_retired_and_stale_releases_cannot_recreate_history_or_replace_live_flight() -> void:
+	var caster := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(2, Combatant.Team.ENEMY, Vector2(90, 0))
+	var sword := _actor(3, Combatant.Team.PLAYER, Vector2(60, 0))
+	var actors := {1: caster, 2: target, 3: sword}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	assert_eq(scheduler.submit(caster.actor(), target.actor(), _def(true)), &"")
+	for tick: int in range(100, 112):
+		assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+	var diag := ValidationResult.new()
+	var released := scheduler.advance(112, actors, diag)
+	assert_eq(released.size(), 1)
+	if released.size() != 1:
+		return
+	var launched := released[0]
+	assert_true(delivery.advance(112, released, actors, diag).is_empty())
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(delivery.retained_source_count(), 1)
+
+	scheduler.forget_actor(caster.actor())
+	actors.erase(1)
+	delivery.forget_source(caster.actor())
+	assert_eq(delivery.retained_source_count(), 0)
+	assert_eq(delivery.flight_count(), 1)
+
+	var impossible := launched.duplicate_instance()
+	impossible.sequence += 100
+	impossible.start_tick += 1
+	impossible.release_tick += 1
+	impossible.end_tick += 1
+	released = scheduler.advance(113, actors, diag)
+	released.append(impossible)
+	var stale_source := delivery.advance(113, released, actors, diag)
+	assert_eq(stale_source.size(), 1)
+	if not stale_source.is_empty():
+		assert_eq(stale_source[0].miss_reason, IntentRejection.ACTOR_DEAD)
+	assert_eq(delivery.retained_source_count(), 0)
+	assert_true(diag.is_valid(), diag.summary())
+
+	var instant := _def(false)
+	instant.windup_ticks = 0
+	assert_eq(scheduler.submit(sword.actor(), target.actor(), instant), &"")
+	released = scheduler.advance(114, actors, diag)
+	assert_eq(released.size(), 1)
+	if released.size() != 1:
+		return
+	released[0].sequence = launched.sequence
+	impossible.release_tick = 114
+	impossible.source = ActorRef.create(2, 1)
+	released.append(impossible)
+	assert_true(delivery.advance(114, released, actors, diag).is_empty())
+	assert_true(diag.has_code(ActionDelivery.DUPLICATE_RELEASE), diag.summary())
+	assert_true(diag.has_code(ActionDelivery.INVALID_RELEASE), diag.summary())
+	assert_eq(delivery.retained_source_count(), 0)
+	assert_eq(delivery.flight_count(), 1)
+	for tick: int in range(115, 130):
+		assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+	# A due flight frees a capacity slot, but its sequence remains reserved
+	# until the existing tick's complete batch has been assembled.
+	var fourth := _actor(4, Combatant.Team.PLAYER, Vector2(60, 0))
+	actors[4] = fourth
+	assert_eq(scheduler.submit(fourth.actor(), target.actor(), instant), &"")
+	diag = ValidationResult.new()
+	released = scheduler.advance(130, actors, diag)
+	assert_eq(released.size(), 1)
+	if released.size() == 1:
+		released[0].sequence = launched.sequence
+	var impact := delivery.advance(130, released, actors, diag)
+	assert_true(diag.has_code(ActionDelivery.DUPLICATE_RELEASE), diag.summary())
+	assert_eq(impact.size(), 1)
+	if not impact.is_empty():
+		assert_eq(impact[0].action.source.actor_id, 1)
+		assert_eq(impact[0].damage.applied, 85)
+	assert_eq(target.state.hp(), 215)
+	assert_eq(delivery.flight_count(), 0)
+	assert_eq(delivery.retained_source_count(), 0)
