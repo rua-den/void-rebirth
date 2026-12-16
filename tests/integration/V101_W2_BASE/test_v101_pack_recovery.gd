@@ -1,0 +1,172 @@
+extends GutTest
+## Exercise the real V2 menu and active Pack on a suite-owned profile.
+const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const DIRECTORY := "user://saves_v101/w2_pack_recovery_test/"
+var _quit_policy: bool
+var _main: Control
+
+func before_each() -> void:
+	_quit_policy = get_tree().auto_accept_quit
+	DirAccess.make_dir_recursive_absolute(DIRECTORY)
+	for file: String in DirAccess.get_files_at(DIRECTORY):
+		DirAccess.remove_absolute(DIRECTORY + file)
+
+func after_each() -> void:
+	if is_instance_valid(_main):
+		_main.free()
+	get_tree().auto_accept_quit = _quit_policy
+	for file: String in DirAccess.get_files_at(DIRECTORY):
+		DirAccess.remove_absolute(DIRECTORY + file)
+	DirAccess.remove_absolute(DIRECTORY)
+
+func _store() -> ProfileSaveStore:
+	var diag := ValidationResult.new()
+	var store := ProfileSaveStore.create_v101(V101W1BattleContent.item_catalog(), diag, DIRECTORY)
+	assert_not_null(store, diag.summary())
+	return store
+
+func _runtime(store: ProfileSaveStore) -> V101ProfileRuntime:
+	var diag := ValidationResult.new()
+	var catalog := V101W1BattleContent.item_catalog()
+	var pilot := V101ConquestRewards.create_representative_pilot(catalog, diag)
+	assert_not_null(pilot, diag.summary())
+	var runtime := V101ProfileRuntime.create(store, catalog, diag, pilot)
+	assert_not_null(runtime, diag.summary())
+	assert_true(runtime.initialize(539316520).has_profile())
+	return runtime
+
+func _open(runtime: V101ProfileRuntime, store: ProfileSaveStore) -> Control:
+	var main := MAIN.instantiate() as Control
+	main.set("profile_store", store)
+	main.set("v101_profile_runtime", runtime)
+	add_child(main)
+	_main = main
+	return main
+
+func _button(main: Control, name: String) -> Button:
+	var node := main.find_child(name, true, false) as Button
+	assert_not_null(node, name)
+	return node
+
+func _click(main: Control, name: String) -> void:
+	# The rows are scrollable and the actual guard lives in the callback. Test
+	# the registered UI signal, including disabled state, without bypassing it.
+	var button := _button(main, name)
+	if button != null:
+		assert_false(button.disabled, name)
+		if not button.disabled:
+			button.pressed.emit()
+	await get_tree().process_frame
+
+func _fill_with_equipped_sword(store: ProfileSaveStore) -> V101ProfileRuntime:
+	var runtime := _runtime(store)
+	var diag := ValidationResult.new()
+	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, diag), diag.summary())
+	var profile := runtime.snapshot()
+	var catalog := V101W1BattleContent.item_catalog()
+	var items := V101ItemWireCodec.decode(profile, catalog, diag)
+	assert_not_null(items, diag.summary())
+	if items == null:
+		return runtime
+	while items.inventory(&"char_1").size() < V101ProfileItems.CAPACITY:
+		items = items.stage_admit(&"char_1", &"w1_starter_wand", &"bronze",
+			V101W1BattleContent.starter_main_rolls(&"wand"),
+			V101W1BattleContent.starter_affix_rolls(), diag)
+		assert_not_null(items, diag.summary())
+		if items == null:
+			return runtime
+	profile.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(items, &"char_1"), true)
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	return _runtime(store)
+
+func _save_hashes() -> Dictionary:
+	var out := {}
+	for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		var path := DIRECTORY + name
+		if FileAccess.file_exists(path):
+			out[name] = FileAccess.get_sha256(path)
+	return out
+
+
+func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> void:
+	var store := _store()
+	var runtime := _fill_with_equipped_sword(store)
+	var main := _open(runtime, store)
+	await get_tree().process_frame
+	assert_eq(runtime.inventory_ids().size(), 24)
+	var before: Dictionary = runtime.snapshot()["item_instances"]["item_2"].duplicate(true)
+	await _click(main, "MenuInventory")
+	assert_not_null(main.find_child("SharedStashHeading", true, false))
+	var stale := _button(main, "Deposit_item_3").pressed.get_connections()[0]["callable"] as Callable
+	var original_graph := runtime.snapshot().duplicate(true)
+	var original_hashes := _save_hashes()
+	assert_eq(original_hashes.size(), 2, "Both recoverable copies exist before the injected fault.")
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	await _click(main, "Deposit_item_2")
+	assert_eq(runtime.snapshot(), original_graph)
+	assert_eq(_save_hashes(), original_hashes, "Failed stash write preserves the recoverable bytes.")
+	assert_not_null(main.find_child("Item_item_2", true, false))
+	assert_null(main.find_child("StashItem_item_2", true, false))
+	store.fault_hook = Callable()
+	await _click(main, "Deposit_item_2")
+	assert_eq(runtime.inventory_ids().size(), 23)
+	assert_eq(runtime.stash_ids(), [&"item_2"])
+	assert_eq(runtime.snapshot()["item_instances"]["item_2"], before)
+	assert_null(main.find_child("NewLoot_item_2", true, false))
+	var persisted := runtime.snapshot().duplicate(true)
+	var revision := runtime.revision()
+	stale.call()
+	assert_eq(runtime.revision(), revision, "An older UI callback may not store another item.")
+	assert_eq(runtime.snapshot(), persisted)
+	assert_eq(_runtime(store).snapshot(), persisted, "Cold runtime must restore the exact instance and rolls.")
+	await _click(main, "Withdraw_item_2")
+	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_true(runtime.stash_ids().is_empty())
+	assert_eq(runtime.snapshot()["item_instances"]["item_2"], before)
+	assert_null(main.find_child("NewLoot_item_2", true, false), "Withdrawal is not a new drop.")
+	assert_eq(_runtime(store).snapshot(), runtime.snapshot())
+
+func test_actual_admitted_reward_badges_only_its_instance_in_live_pack() -> void:
+	var store := _store()
+	var runtime := _runtime(store)
+	var main := _open(runtime, store)
+	await get_tree().process_frame
+	await _click(main, "MenuInventory")
+	await _click(main, "Equip_item_1")
+	await _click(main, "StartRun")
+	var game: MvpGame = main.get("_game")
+	game.clock().set_process(false)
+	var events: Array[Dictionary] = []
+	game.event_published.connect(func(row: Dictionary):
+		if row.get("type") == "enemy_reward":
+			events.append(row))
+	for ignored in 2000:
+		if game.step() == null:
+			break
+		if not events.is_empty():
+			break
+	assert_eq(events.size(), 1, "Expected the first actual natural reward.")
+	if events.is_empty():
+		return
+	assert_eq(events[0]["loot_status"], LootDelivery.STATUS_ADMITTED)
+	var id := String(events[0].get("loot_item_instance_id", ""))
+	assert_eq(id, "item_3", "Receipt identifies the admitted copy, not the existing starter.")
+	assert_has(runtime.inventory_ids(), StringName(id))
+	await _click(main, "CombatInventory")
+	assert_not_null(main.find_child("NewLoot_" + id, true, false))
+	assert_null(main.find_child("NewLoot_item_2", true, false))
+	assert_null(main.find_child("SharedStashHeading", true, false))
+	assert_null(main.find_child("Deposit_" + id, true, false))
+	assert_null(main.find_child("Withdraw_item_2", true, false))
+	var prior := runtime.snapshot().duplicate(true)
+	var illegal := game.transfer_stash(StringName(id), true, runtime.revision())
+	assert_false(illegal.accepted)
+	assert_eq(runtime.snapshot(), prior, "The facade must still reject active stash transfer.")
+	await _click(main, "ReturnToMenu")
+	await _click(main, "MenuInventory")
+	assert_not_null(main.find_child("NewLoot_" + id, true, false), "The earned cue remains visible after Return.")
+	await _click(main, "Deposit_" + id)
+	assert_has(runtime.stash_ids(), StringName(id))
+	await _click(main, "Withdraw_" + id)
+	assert_null(main.find_child("NewLoot_" + id, true, false), "Reappearing from Stash is not a new drop.")

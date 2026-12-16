@@ -218,6 +218,16 @@ func can_start_conquest() -> bool:
 
 
 ## Presentation consumes detached values. No runtime actor or item owner escapes.
+## Menu-only stash UI asks for detached display rows separately; never scan
+## the shared stash on every combat state publication.
+func stash_projection() -> Array[Dictionary]:
+	var stash: Array[Dictionary] = []
+	if has_selected_base():
+		for id: StringName in stash_ids():
+			stash.append(_item_row(id))
+	return stash
+
+
 func menu_projection() -> Dictionary:
 	var roster: Array[Dictionary] = []
 	var characters: Dictionary = _profile.get("characters", {})

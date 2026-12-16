@@ -145,6 +145,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			# item. Marker, XP, item and RNG belong to one candidate graph.
 			row["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
 		var status := LootDelivery.STATUS_NO_DROP
+		var admitted_id := ""
 		if rolled.dropped:
 			status = LootDelivery.STATUS_REJECTED
 			if items.inventory(selected).size() < V101ProfileItems.CAPACITY:
@@ -155,10 +156,15 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 				if items == null:
 					return {}
 				status = LootDelivery.STATUS_ADMITTED
+				# A successful admission appends the new instance in the staged Pack.
+				admitted_id = String(items.inventory(selected).back())
 		row["reward_claim_ids"].append(key_text)
-		events.append({"spawn_id": String(key.spawn_id), "exp": amount,
+		var receipt := {"spawn_id": String(key.spawn_id), "exp": amount,
 			"origin_family": String(origin), "loot_status": status,
-			"loot_template_id": String(rolled.template_id)})
+			"loot_template_id": String(rolled.template_id)}
+		if not admitted_id.is_empty():
+			receipt["loot_item_instance_id"] = admitted_id
+		events.append(receipt)
 	if events.is_empty():
 		return {}
 	if record.level != original_level and not allocation.grant_levels(original_level, record.level, &"base"):

@@ -10,13 +10,16 @@ const LIVE_WEAPON_ONLY := "Only Weapon can be swapped in battle. Other gear chan
 const LIVE_SWAP_QUEUED := "Swap queued. The current action finishes first."
 
 ## Inventory controls consume committed data. All commands and confirmation ownership stay outside.
-static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets, actions: Dictionary) -> Dictionary:
+static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets,
+		actions: Dictionary, new_pack_item: String = "") -> Dictionary:
 	var request_unequip: Callable = actions["unequip"]
 	var equip: Callable = actions["equip"]
 	var discard: Callable = actions["discard"]
 	var failed: bool = String(model.get("app_state", "")) == "FAILED"
 	var typed: bool = bool(model.get("v101", false))
 	var can_act: bool = profile_ready and not failed and bool(model.get("equipment_editable", true))
+	var stash_action: Callable = actions.get("transfer_stash", Callable())
+	var show_stash: bool = typed and String(model.get("app_state", "")) == "MENU" and stash_action.is_valid()
 	var live: bool = profile_ready and typed and not failed and bool(model.get("live_weapon_enabled", false))
 	var queued_id: String = String(model.get("live_weapon_pending_item", "")) if live else ""
 	var capture_live_swap: Callable = actions.get("capture_live_weapon_swap", Callable())
@@ -28,6 +31,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var inventory: Array = model.get("inventory", [])
 	var full: bool = inventory.size() >= PACK_CAPACITY
+	var stash: Array = model.get("stash", []) if show_stash else []
+	var stash_full: bool = stash.size() >= V101ProfileItems.CAPACITY
 
 	var header := HBoxContainer.new()
 	header.name = "InventoryHeader"
@@ -57,8 +62,9 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var lost_drop: bool = notice.to_lower().contains("inventory full")
 	if typed and (lost_drop or full):
 		var intro: String = "Pack full. The last drop was lost." if lost_drop else "Pack full. New drops can be lost."
-		var how := (" Weapon SWAP still works in place." if live
-			else " Use EQUIP to fill an empty slot or SWAP in place; UNEQUIP needs space.")
+		var how := (" Return to Menu to store an item in Shared Stash. Weapon SWAP still works in place." if live
+			else " Store an item in Shared Stash to make space." if show_stash and not stash_full
+			else " Shared Stash is also full." if show_stash else "")
 		panel.add_child(_notice(widgets, intro + how, true))
 	elif lost_drop:
 		panel.add_child(_notice(widgets, "Pack full. The last drop was lost; discard something to make room.", true))
@@ -169,6 +175,10 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		var row := _card(look, false, String(look.slot))
 		var item_id: String = String(entry.get("item_instance_id", ""))
 		row.name = "Item_%s" % item_id
+		if typed and not item_id.is_empty() and item_id == new_pack_item:
+			var badge := widgets.chip("NEW", &"ChipGold")
+			badge.name = "NewLoot_%s" % item_id
+			(row.get_meta("text") as VBoxContainer).add_child(badge)
 		var side: HBoxContainer = row.get_meta("side")
 		var replaces := typed and equipment.has(String(look.slot))
 		var is_live_weapon := live and replaces and String(look.slot) == "weapon"
@@ -190,6 +200,12 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		_bind_detail(equip_button, show_detail, look)
 		Widgets.set_disabled(equip_button, not can_act and not live_action.is_valid())
 		side.add_child(equip_button)
+		if show_stash:
+			var deposit := _stash_button(widgets, stash_action, item_id, true, can_act and not stash_full)
+			if stash_full:
+				deposit.tooltip_text = "Shared Stash is full."
+			_bind_detail(deposit, show_detail, look)
+			side.add_child(deposit)
 		if not typed:
 			var discard_button := widgets._button("DISCARD", func(): discard.call(item_id))
 			discard_button.name = "Discard_%s" % item_id
@@ -200,8 +216,50 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		inventory_rows.add_child(row)
 		if inventory.find(entry) == 0:
 			first_detail = look
+	if show_stash:
+		_build_stash(panel, stash, stash_action, can_act, full, widgets, show_detail)
 	show_detail.call(first_detail)
 	return {"panel": panel, "scroll": inventory_scroll, "loadout_feedback": loadout_feedback}
+
+
+static func _build_stash(panel: VBoxContainer, stash: Array, action: Callable, can_act: bool,
+		pack_full: bool, widgets: Widgets, show_detail: Callable) -> void:
+	var heading := widgets.styled_label("SHARED STASH  %d / %d" % [stash.size(), V101ProfileItems.CAPACITY], &"MutedLabel")
+	heading.name = "SharedStashHeading"
+	panel.add_child(heading)
+	if stash.is_empty():
+		panel.add_child(_notice(widgets, "Shared Stash is empty. Store an item from Pack.", false))
+		return
+	var scroll := ScrollContainer.new()
+	scroll.name = "SharedStashScroll"
+	scroll.custom_minimum_size.y = 112.0
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	for entry: Dictionary in stash:
+		var look := _typed_look(entry, String(entry.get("slot_id", "")))
+		var row := _card(look, false, String(look.slot))
+		var id := String(entry.get("item_instance_id", ""))
+		row.name = "StashItem_%s" % id
+		var withdraw := _stash_button(widgets, action, id, false, can_act and not pack_full)
+		if pack_full:
+			withdraw.tooltip_text = "Pack is full."
+		_bind_detail(withdraw, show_detail, look)
+		(row.get_meta("side") as HBoxContainer).add_child(withdraw)
+		rows.add_child(row)
+
+
+static func _stash_button(widgets: Widgets, action: Callable, id: String, deposit: bool,
+		enabled: bool) -> Button:
+	var button := widgets._button("STORE" if deposit else "TAKE", func(): action.call(id, deposit))
+	button.name = ("Deposit_" if deposit else "Withdraw_") + id
+	button.tooltip_text = "Move to Shared Stash." if deposit else "Move to Pack."
+	_compact(button)
+	Widgets.set_disabled(button, not enabled)
+	return button
 
 
 ## Stock icons only; V2 slot, name and tier come from the committed projection.

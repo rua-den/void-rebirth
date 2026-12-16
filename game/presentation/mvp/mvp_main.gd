@@ -58,6 +58,8 @@ var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
 var _performance := PlaytestPerformanceSampler.new()
 var _projectile_trace: ProjectileTrace
+# Session-local cue for the last actual admitted reward, not a saved flag.
+var _new_pack_item := ""
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -444,6 +446,8 @@ func _on_state_changed(model: Dictionary) -> void:
 	var current_state: String = String(model.get("app_state", ""))
 	var current_character: String = String(model.get("selected_character_id", ""))
 	var profile_boundary: bool = not previous_state.is_empty() and previous_character != current_character
+	if profile_boundary or (not _new_pack_item.is_empty() and not _pack_has_item(model, _new_pack_item)):
+		_new_pack_item = ""
 	var identity_boundary: bool = previous_generation >= 0 and (previous_generation != int(model.get("generation", -1)) or previous_attempt != int(model.get("attempt_id", -1)))
 	var menu_boundary: bool = (previous_state in ["RUNNING", "PAUSED", "FAILED"] and current_state == "MENU") or (previous_state == "MENU" and current_state in ["RUNNING", "PAUSED", "FAILED"])
 	var run_boundary: bool = profile_boundary or identity_boundary or menu_boundary
@@ -512,6 +516,13 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 				if not is_player_death: _playtest_event_logs += 1
 
 
+static func _pack_has_item(model: Dictionary, id: String) -> bool:
+	for item: Dictionary in model.get("inventory", []):
+		if String(item.get("item_instance_id", "")) == id:
+			return true
+	return false
+
+
 func _on_event(event: Dictionary) -> void:
 	if not _scoped_presentation_event(event):
 		return
@@ -523,6 +534,10 @@ func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "enemy_reward":
 		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
 		var loot: String = String(event.get("loot_status", ""))
+		if loot == "admitted" and bool(_last_model.get("v101", false)):
+			var admitted_id := String(event.get("loot_item_instance_id", ""))
+			if not admitted_id.is_empty():
+				_new_pack_item = admitted_id
 		var earned: String = "EXP +%s" % Widgets.progression_points(
 			int(event.get("exp", 0)), int(event.get("exp_scale", 1)))
 		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
@@ -660,6 +675,8 @@ func _make_layout_signature(model: Dictionary) -> String:
 	if in_menu or _inventory_open:
 		for key: String in ["inventory", "equipment", "stats"]:
 			shape[key] = model.get(key)
+	if (_inventory_open or _menu_inventory_open) and bool(model.get("v101", false)):
+		shape["new_pack_item"] = _new_pack_item
 	if _inventory_open and bool(model.get("v101", false)):
 		for key: String in ["live_weapon_enabled", "live_weapon_pending_item", "live_weapon_epoch"]:
 			shape[key] = model.get(key)
@@ -780,6 +797,9 @@ func _screen_actions() -> Dictionary:
 		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),
 		"capture_live_weapon_swap": _capture_live_weapon_swap,
 		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated", true),
+		"transfer_stash": func(id: String, deposit: bool): _dispatch(
+			func(): return _game.transfer_stash(StringName(id), deposit, revision),
+			"Moved to Shared Stash" if deposit else "Moved to Pack", true),
 		"discard": _begin_discard,
 		"confirm_discard": _confirm_discard_command,
 		"cancel_discard": _cancel_discard_command,
@@ -832,7 +852,12 @@ func _show_combat(model: Dictionary) -> void:
 
 
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
-	var result: Dictionary = InventoryScreen.build(model, _profile_ready, _confirm_action, _widgets, _screen_actions())
+	var inventory_model := model
+	if _profile_ready and String(model.get("app_state", "")) == "MENU" and v101_profile_runtime != null:
+		inventory_model = model.duplicate()
+		inventory_model["stash"] = v101_profile_runtime.stash_projection()
+	var result: Dictionary = InventoryScreen.build(inventory_model, _profile_ready, _confirm_action,
+		_widgets, _screen_actions(), _new_pack_item)
 	_inventory_scroll = result["scroll"]
 	_inventory_feedback = result["loadout_feedback"]
 	return result["panel"]
