@@ -72,7 +72,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	var level_label := widgets.styled_label("LEVEL %02d" % int(model.get("level", 1)), &"HeadingLabel")
 	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_row.add_child(level_label)
-	progress_row.add_child(widgets.styled_label("EXP  %d / %d" % [int(model.get("exp", 0)), int(model.get("exp_to_next", 24))], &"MutedLabel"))
+	progress_row.add_child(widgets.styled_label("EXP  " + Widgets.progression_fraction_text(model), &"MutedLabel"))
 	var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
 	exp_bar.name = "MenuExpBar"
 	class_panel.add_child(exp_bar)

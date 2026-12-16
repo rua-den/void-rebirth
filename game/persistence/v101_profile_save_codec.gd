@@ -1,9 +1,12 @@
 class_name V101ProfileSaveCodec
 extends RefCounted
 ## C11 closed W1 envelope. Ownership/roll validation delegates to V101ItemWireCodec.
-## No repairs, file I/O, gameplay mutation, migration or derived stats.
+## No repairs, file I/O, gameplay mutation or derived stats. Decode can normalize
+## the exact known earlier experimental V2 denomination without writing a file.
 
 const SAVE_VERSION: int = 2
+const PROGRESSION_UNITS: String = "points_x100"
+const CODE_PROGRESSION_UNITS: StringName = &"v101_progression_units_incompatible"
 const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
 	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
 const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
@@ -15,7 +18,8 @@ const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", 
 static func new_profile() -> Dictionary:
 	return {"save_version": SAVE_VERSION, "profile_id": "profile_local",
 		"next_character_counter": 1, "next_item_counter": 1, "last_character_id": "",
-		"characters": {}, "item_instances": {}, "shared_stash": [], "settings": {}}
+		"characters": {}, "item_instances": {}, "shared_stash": [],
+		"settings": {"progression_units": PROGRESSION_UNITS}}
 
 
 ## Initial value only: application owner allocates the ID and chooses the seed.
@@ -37,7 +41,7 @@ static func validate(profile: Dictionary, catalog: Dictionary,
 		skill_catalog: Dictionary = {}) -> ValidationResult:
 	var diag := ValidationResult.new()
 	var normalized: Dictionary = SaveWireNumbers.normalize(profile)
-	_validate_envelope(normalized, skill_catalog, diag)
+	_validate_envelope(normalized, skill_catalog, diag, false)
 	if diag.is_valid():
 		V101ItemWireCodec.decode(normalized, catalog, diag)
 	return diag
@@ -51,15 +55,18 @@ static func decode(json_text: String, catalog: Dictionary,
 		_problem(diag, "$", "Expected a valid JSON profile object.")
 		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
-	_validate_envelope(normalized, skill_catalog, diag)
+	_validate_envelope(normalized, skill_catalog, diag, true)
 	var items: V101ProfileItems
 	if diag.is_valid():
 		items = V101ItemWireCodec.decode(normalized, catalog, diag)
-	return {"data": normalized if diag.is_valid() and items != null else {},
-		"diagnostics": diag, "items": items}
+	if diag.is_valid() and items != null and normalized["settings"].is_empty():
+		_upgrade_known_whole_units(normalized, diag)
+	var accepted := diag.is_valid() and items != null
+	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
 
 
-static func _validate_envelope(p: Dictionary, skills: Dictionary, diag: ValidationResult) -> void:
+static func _validate_envelope(p: Dictionary, skills: Dictionary,
+		diag: ValidationResult, allow_known_legacy_units: bool) -> void:
 	if not _exact_keys(p, ROOT_FIELDS) or not _nonnegative(p.get("save_version")) \
 			or int(p["save_version"]) != SAVE_VERSION or not _valid_id(p.get("profile_id")):
 		_problem(diag, "$", "Invalid closed v2 root, version or profile identity.")
@@ -68,9 +75,15 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary, diag: Validati
 		if not _nonnegative(p.get(field)) or int(p[field]) < 1:
 			_problem(diag, field, "Positive safe counter required.")
 			return
-	if not p.get("characters") is Dictionary or not p.get("last_character_id") is String \
-			or not p.get("settings") is Dictionary or not p["settings"].is_empty():
-		_problem(diag, "$", "Invalid character map, selection or reserved W1 settings.")
+	var settings: Variant = p.get("settings")
+	if not settings is Dictionary or not (
+			(settings.is_empty() and allow_known_legacy_units)
+			or (_exact_keys(settings, ["progression_units"]) and settings["progression_units"] is String
+				and settings["progression_units"] == PROGRESSION_UNITS)):
+		_units_problem(diag, "settings.progression_units", "Expected the supported V2 points_x100 denomination.")
+		return
+	if not p.get("characters") is Dictionary or not p.get("last_character_id") is String:
+		_problem(diag, "$", "Invalid character map or selection.")
 		return
 	var chars: Dictionary = p["characters"]
 	var last: String = p["last_character_id"]
@@ -85,6 +98,37 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary, diag: Validati
 		_validate_character(id, chars[id], skills, diag)
 		if not diag.is_valid():
 			return
+
+
+## The only unmarked V2 shape had empty settings and whole points. It is
+## fully validated before converting this detached JSON graph. Canonical
+## snapshots never re-enter the conversion; a failed field rejects the graph.
+static func _upgrade_known_whole_units(p: Dictionary, diag: ValidationResult) -> void:
+	for id: String in p["characters"]:
+		var row: Dictionary = p["characters"][id]
+		for field: String in ["exp", "exp_reserve"]:
+			if not _scale_whole_field(row, field, id + "." + field, diag):
+				return
+		var mastery: Dictionary = row["mastery_by_family"]
+		for family: String in mastery:
+			if not _scale_whole_field(mastery, family, id + ".mastery_by_family." + family, diag):
+				return
+	p["settings"] = {"progression_units": PROGRESSION_UNITS}
+
+
+@warning_ignore("integer_division")
+static func _scale_whole_field(values: Dictionary, key: String, path: String, diag: ValidationResult) -> bool:
+	var units := ProgressionRecord.POINTS_X100_SCALE
+	var whole: int = values[key]
+	if whole > SaveWireNumbers.MAX_SAFE_INTEGER / units:
+		_units_problem(diag, path, "Legacy whole progression is too large for exact points_x100 conversion.")
+		return false
+	values[key] = whole * units
+	return true
+
+
+static func _units_problem(diag: ValidationResult, path: String, message: String) -> void:
+	diag.add(CODE_PROGRESSION_UNITS, "v101_profile", path, message)
 
 
 static func _validate_character(id: String, r: Dictionary, skills: Dictionary, diag: ValidationResult) -> void:

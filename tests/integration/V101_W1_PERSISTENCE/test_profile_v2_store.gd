@@ -574,3 +574,90 @@ func test_w1_runtime_full_stash_rejects_transfer_without_a_checkpoint() -> void:
 	assert_eq(runtime.revision(), revision)
 	assert_eq(runtime.snapshot(), profile)
 	assert_eq(_save_file_hashes(), hashes)
+
+
+func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical_checkpoint_is_idempotent() -> void:
+	var store := _store()
+	var whole := _profile()
+	var first: Dictionary = whole["characters"]["char_1"]
+	first["exp"] = 1
+	first["exp_reserve"] = 5
+	first["mastery_by_family"] = {"sword": 2, "wand": 0}
+	whole["characters"]["char_2"]["exp"] = 3
+	whole["settings"] = {}
+	_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(whole))
+	_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, JSON.stringify(whole))
+	var old_hashes := _save_file_hashes()
+	var loaded := store.load_snapshot()
+	assert_eq(loaded.status, SaveLoadResult.STATUS_LOADED)
+	if not loaded.has_profile():
+		return
+	var normalized := loaded.snapshot.duplicate_data()
+	var expected := whole.duplicate(true)
+	expected["settings"] = {"progression_units": "points_x100"}
+	var expected_first: Dictionary = expected["characters"]["char_1"]
+	expected_first["exp"] = 100
+	expected_first["exp_reserve"] = 500
+	expected_first["mastery_by_family"] = {"sword": 200, "wand": 0}
+	expected["characters"]["char_2"]["exp"] = 300
+	assert_eq(normalized, expected, "Only denomination and raw progression numerators may change.")
+	assert_eq(_save_file_hashes(), old_hashes, "World/item/roll and both on-disk copies are exact on read.")
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(store.save_snapshot(loaded.snapshot).succeeded())
+	for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		assert_eq(FileAccess.get_sha256(DIRECTORY + name), old_hashes[name])
+	var temp_failed_reopen := _store().load_snapshot()
+	assert_eq(temp_failed_reopen.status, SaveLoadResult.STATUS_LOADED)
+	if temp_failed_reopen.has_profile():
+		assert_eq(temp_failed_reopen.snapshot.duplicate_data(), expected)
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_primary_to_backup"
+	assert_false(store.save_snapshot(loaded.snapshot).succeeded())
+	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.FILE_NAME))
+	assert_eq(FileAccess.get_sha256(DIRECTORY + ProfileSaveStore.BACKUP_NAME), old_hashes[ProfileSaveStore.FILE_NAME])
+	var fallback := _store().load_snapshot()
+	assert_eq(fallback.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
+	if not fallback.has_profile():
+		return
+	assert_eq(fallback.snapshot.duplicate_data(), expected, "Old recoverable copy is still normalized exactly once.")
+	store.fault_hook = Callable()
+	assert_true(store.save_snapshot(fallback.snapshot).succeeded())
+	var reopened := _store().load_snapshot()
+	assert_eq(reopened.status, SaveLoadResult.STATUS_LOADED)
+	if reopened.has_profile():
+		assert_eq(reopened.snapshot.duplicate_data(), expected)
+	var decoded := JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + ProfileSaveStore.FILE_NAME)) as Dictionary
+	assert_eq(decoded.get("settings"), {"progression_units": "points_x100"})
+	assert_eq(int(decoded["characters"]["char_1"]["exp"]), 100)
+	assert_false(V101ProfileSaveCodec.validate(whole, _catalog()).is_valid(), "Only canonical marked writes are allowed.")
+
+
+func test_unknown_or_overflowing_units_preserve_either_v2_copy_before_any_fallback_or_rotation() -> void:
+	var valid := _profile()
+	valid["settings"] = {"progression_units": "points_x100"}
+	var unknown := valid.duplicate(true)
+	unknown["settings"] = {"progression_units": "unsupported_points"}
+	var overflow := valid.duplicate(true)
+	overflow["settings"] = {}
+	overflow["characters"]["char_2"]["mastery_by_family"] = {"wand": 90071992547410}
+	for bad: Dictionary in [unknown, overflow]:
+		for in_primary: bool in [true, false]:
+			var other := JSON.stringify(valid) if in_primary or bad == unknown else "malformed prior primary"
+			_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(bad) if in_primary else other)
+			_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, other if in_primary else JSON.stringify(bad))
+			var hashes := _save_file_hashes()
+			var opened := _store().load_snapshot()
+			assert_false(opened.has_profile(), "Unsupported data must never fall back or be quarantined.")
+			assert_true(opened.diagnostics.has_code(&"v101_progression_units_incompatible"), opened.diagnostics.summary())
+			assert_eq(_save_file_hashes(), hashes)
+			var saved := _store().save_snapshot(SaveSnapshot.create(valid))
+			assert_false(saved.succeeded())
+			assert_true(saved.diagnostics.has_code(&"v101_progression_units_incompatible"), saved.diagnostics.summary())
+			assert_eq(_save_file_hashes(), hashes)
+
+
+func _write_progression_fixture(name: String, contents: String) -> void:
+	var file := FileAccess.open(DIRECTORY + name, FileAccess.WRITE)
+	assert_not_null(file)
+	if file != null:
+		file.store_string(contents)
+		file.close()

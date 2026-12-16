@@ -15,7 +15,7 @@ extends Node2D
 ##
 ## Published-event contract (MvpGame._publish_event), keys relied on:
 ##   enemy_reward : type, attempt_id, session_generation, character_id, spawn_id, exp (int),
-##                  loot_status ("admitted" | "rejected" | other = no loot cue), loot_template_id
+##                  exp_scale (optional typed denomination), loot_status, loot_template_id
 ##   boss_enraged : type, attempt_id, session_generation, character_id, event_id
 ##   level_up     : PROPOSAL, not emitted by MvpGame today. type, attempt_id, session_generation,
 ##                  character_id, level (int, optional). Integration may publish it or call
@@ -25,6 +25,8 @@ extends Node2D
 
 signal hit_flash_requested(actor_id: int, color: Color, intensity: float, duration: float)
 signal shake_requested(amplitude: float, duration: float)
+
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
@@ -762,7 +764,8 @@ func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 	if exp_amount > 0:
 		var exp_text: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 10.0))
 		if exp_text != null:
-			exp_text.text = "+%d EXP" % exp_amount
+			exp_text.text = "+%s EXP" % Widgets.progression_points(
+				exp_amount, int(event.get("exp_scale", 1)))
 			exp_text.color = VoidTokens.EXP_BLUE
 			spawned += 1
 	var status: String = String(event.get("loot_status", ""))

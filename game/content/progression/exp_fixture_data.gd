@@ -12,6 +12,7 @@ const THRESHOLD_LINEAR: int = 8
 const THRESHOLD_QUADRATIC: int = 1
 ## exp_scale_pct = 100 + 4*(wave-1) (D10).
 const EXP_SCALE_PCT_PER_WAVE: int = 4
+const W1_MASTERY_RATIO_BPS: int = 1000
 
 # D08 enemy base EXP (scaled per wave) and boss EXP (fixed, never scaled).
 const _BASE_EXP: Dictionary = {&"grunt": 6, &"swarmer": 3, &"brute": 20}
@@ -28,4 +29,20 @@ static func table() -> LevelingTable:
 		EXP_SCALE_PCT_PER_WAVE,
 		_BASE_EXP,
 		_BOSS_EXP
+	)
+
+
+## Owner-confirmed W1 test tuning only. Same shared curve/cap; no per-wave
+## multiplier and no changes to V1's independently authored fixture.
+static func w1_table() -> LevelingTable:
+	var units := ProgressionRecord.POINTS_X100_SCALE
+	return LevelingTable.create(
+		&"fixture-v101-w1-points-x100",
+		MAX_LEVEL,
+		THRESHOLD_CONSTANT * units,
+		THRESHOLD_LINEAR * units,
+		THRESHOLD_QUADRATIC * units,
+		0,
+		{&"grunt": 100, &"swarmer": 100, &"brute": 150},
+		{&"hollow_warden": 400}
 	)

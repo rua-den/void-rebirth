@@ -40,7 +40,7 @@ func _pilot(distinct_farm_table: bool = false) -> V101ConquestRewards.Pilot:
 		content.tables[LootContent.TABLE_BOSS] = {"ids": [&"w1_starter_sword"], "weights": [1]}
 	content.drop_pct_by_enemy = {&"grunt": 100, &"swarmer": 100, &"brute": 100}
 	var diag := ValidationResult.new()
-	var pilot := V101ConquestRewards.create_pilot(content, 10000, V101W1BattleContent.item_catalog(), diag)
+	var pilot := V101ConquestRewards.create_pilot(content, ExpFixtureData.W1_MASTERY_RATIO_BPS, V101W1BattleContent.item_catalog(), diag)
 	assert_not_null(pilot, diag.summary())
 	return pilot
 
@@ -122,6 +122,11 @@ func test_typed_immediate_and_delayed_hits_preserve_one_actual_lethal_origin_in_
 func test_real_conquest_awards_before_checkpoint_then_retries_without_reroll_and_reopens() -> void:
 	var pilot := _pilot()
 	var store := _store()
+	var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var initial := seed.snapshot()
+	initial["characters"]["char_1"]["exp"] = 2100  # Three real small kills from the exact 24-point threshold.
+	assert_true(store.save_snapshot(SaveSnapshot.create(initial)).succeeded())
 	var main := _open(store, pilot)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
@@ -144,11 +149,12 @@ func test_real_conquest_awards_before_checkpoint_then_retries_without_reroll_and
 	if rewards.is_empty():
 		fail_test("No authoritative kill in the real Wave 1.")
 		return
-	assert_eq(rewards[0].exp, 6)
+	assert_eq(rewards[0].exp, 100)
+	assert_eq(rewards[0].get("exp_scale", 1), 100)
 	assert_eq(rewards[0].origin_family, "sword")
 	assert_eq(rewards[0].loot_status, LootDelivery.STATUS_ADMITTED)
-	assert_eq(runtime.selected_row()["exp"], 6)
-	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 6})
+	assert_eq(runtime.selected_row()["exp"], 2200)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 10})
 	assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
 	assert_eq(runtime.item(&"item_3").template_id(), &"w1_starter_wand")
 	assert_eq(_hashes(), hashes_before, "No disk writes on the kill tick.")
@@ -163,7 +169,7 @@ func test_real_conquest_awards_before_checkpoint_then_retries_without_reroll_and
 	assert_eq(runtime.snapshot(), credited)
 	assert_eq(live_rng.state, after_roll)
 	assert_eq(_hashes(), hashes_before, "Neither recoverable copy is replaced by an interrupted temp write.")
-	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["exp"], 0)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["exp"], 2100)
 	store.fault_hook = Callable()
 	assert_true(game.request_focus_checkpoint().succeeded())
 	assert_eq(store.load_snapshot().snapshot.duplicate_data(), credited)
@@ -231,7 +237,7 @@ func test_replayed_entitlement_and_rejected_batch_preserve_rerolled_items_and_rn
 	var original := runtime.snapshot()
 	var items := V101ItemWireCodec.decode(original, catalog, diag)
 	assert_not_null(items, diag.summary())
-	var table := ExpFixtureData.table()
+	var table := ExpFixtureData.w1_table()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var seed_state := rng.state
@@ -250,7 +256,7 @@ func test_replayed_entitlement_and_rejected_batch_preserve_rerolled_items_and_rn
 	assert_false(initial.is_empty())
 	if initial.is_empty():
 		return
-	assert_eq(initial.profile["characters"]["char_1"]["mastery_by_family"], {"wand": 6})
+	assert_eq(initial.profile["characters"]["char_1"]["mastery_by_family"], {"wand": 10})
 	assert_ne(initial.rng_state, seed_state)
 	rng.state = initial.rng_state
 	assert_true(V101ConquestRewards.stage(initial.profile, initial.items, [first], table, pilot, rng, diag).is_empty())
@@ -267,8 +273,8 @@ func test_replayed_entitlement_and_rejected_batch_preserve_rerolled_items_and_rn
 		var row: Dictionary = reserve.profile["characters"]["char_1"]
 		assert_eq(row.level, 30)
 		assert_eq(row.exp, 0)
-		assert_eq(row.exp_reserve, 6)
-		assert_eq(row.mastery_by_family, {"wand": 6})
+		assert_eq(row.exp_reserve, 100)
+		assert_eq(row.mastery_by_family, {"wand": 10})
 		assert_eq(row.earned_attribute_points, 145)
 
 
@@ -278,7 +284,7 @@ func test_real_delayed_wand_awards_level_on_mutual_death_without_reviving_base()
 	var seed := V101ProfileRuntime.create(store, catalog, ValidationResult.new())
 	assert_true(seed.initialize(123).has_profile())
 	var before := seed.snapshot()
-	before["characters"]["char_1"]["exp"] = 18
+	before["characters"]["char_1"]["exp"] = 2300
 	assert_true(store.save_snapshot(SaveSnapshot.create(before)).succeeded())
 	var main := _open(store, _pilot())
 	await get_tree().process_frame
@@ -322,7 +328,7 @@ func test_real_delayed_wand_awards_level_on_mutual_death_without_reviving_base()
 		assert_false(hp_owner.is_alive())
 		assert_eq(hp_owner.level(), 1, "Do not reconcile stats onto a corpse.")
 		assert_eq(runtime.selected_row()["level"], 2)
-		assert_eq(runtime.selected_row()["mastery_by_family"], {"wand": 6})
+		assert_eq(runtime.selected_row()["mastery_by_family"], {"wand": 10})
 		assert_eq(runtime.selected_row()["reward_claim_ids"], [], "Terminal cleanup may retire the receipt, not the simultaneous award.")
 		assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
 		return
@@ -358,8 +364,8 @@ func test_real_base_reward_accepts_other_rank_with_bound_skill_catalog() -> void
 		if earned:
 			break
 	assert_true(earned, "Real selected Base has killed the enemy.")
-	assert_eq(runtime.selected_row()["exp"], 6)
-	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 6})
+	assert_eq(runtime.selected_row()["exp"], 100)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 10})
 	assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
 	assert_eq(runtime.snapshot()["characters"]["char_2"], rank)
 	assert_true(game.request_focus_checkpoint().succeeded())
@@ -657,3 +663,139 @@ func _fixture_lethal(game: MvpGame, target: ActorRef) -> bool:
 	var request := DamageRequest.create_v101(_hero(game), target, StatBlock.create(1, 10000, 0),
 		DamageRequest.PHYSICAL, StatRegistry.BPS)
 	return game.session.host().actor_state(target).apply_damage(request).killed
+
+
+func test_owner_exact_w1_awards_apply_same_cents_at_every_wave_and_preserve_cap() -> void:
+	var store := _store()
+	var catalog := V101W1BattleContent.item_catalog()
+	var diag := ValidationResult.new()
+	var pilot := _pilot()
+	var runtime := V101ProfileRuntime.create(store, catalog, diag, pilot)
+	assert_true(runtime.initialize(123).has_profile())
+	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, diag))
+	assert_eq(runtime.reserve_attempt(runtime.revision(), true, diag), 1)
+	var profile := runtime.snapshot()
+	var items := V101ItemWireCodec.decode(profile, catalog, diag)
+	var game := MvpGame.new(store, null, null, Callable(), runtime)
+	var table := game.leveling_table
+	assert_eq(table.exp_to_next(1), 2400)
+	assert_eq(table.max_level, 30)
+	var stock := ExpFixtureData.table()
+	assert_eq(stock.exp_to_next(1), 24)
+	assert_eq(LevelingService.exp_for_kill(stock, &"grunt", 1, diag), 6)
+	assert_eq(LevelingService.exp_for_kill(stock, &"grunt", 20, diag), 10)
+	assert_eq(LevelingService.exp_for_kill(stock, &"hollow_warden", 30, diag), 500)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var ids: Array[StringName] = [&"grunt", &"grunt", &"swarmer", &"brute", &"swarmer", &"brute", &"hollow_warden"]
+	for wave: int in [1, 12, 20, 30]:
+		var claims: Array[Dictionary] = []
+		for i: int in ids.size():
+			claims.append(_owner_claim(i, ids[i], wave, "sword" if i < 4 else "wand"))
+		var sword := V101ConquestRewards.stage(profile, items, claims.slice(0, 4), table, pilot, rng, diag)
+		assert_false(sword.is_empty(), diag.summary())
+		if sword.is_empty():
+			continue
+		var row: Dictionary = sword.profile["characters"]["char_1"]
+		assert_eq(row.exp, 450)
+		assert_eq(row.mastery_by_family, {"sword": 45})
+		var both := V101ConquestRewards.stage(profile, items, claims, table, pilot, rng, diag)
+		assert_false(both.is_empty(), diag.summary())
+		if both.is_empty():
+			continue
+		var values: Array = both.events.map(func(e: Dictionary) -> int: return e.exp)
+		assert_eq(values, [100, 100, 100, 150, 100, 150, 400])
+		row = both.profile["characters"]["char_1"]
+		assert_eq(row.exp, 1100)
+		assert_eq(row.exp - 450, 650)
+		assert_eq(row.mastery_by_family, {"sword": 45, "wand": 65})
+
+	var no_origin: Array[Dictionary] = [_owner_claim(0, &"hollow_warden", 30, "")]
+	var unattributed := V101ConquestRewards.stage(profile, items, no_origin, table, pilot, rng, diag)
+	assert_false(unattributed.is_empty(), diag.summary())
+	if not unattributed.is_empty():
+		assert_eq(unattributed.profile["characters"]["char_1"]["exp"], 400)
+		assert_eq(unattributed.profile["characters"]["char_1"]["mastery_by_family"], {})
+
+	var cap := profile.duplicate(true)
+	cap["characters"]["char_1"].merge({"level": 30, "earned_attribute_points": 145,
+		"unspent_attribute_points": 145}, true)
+	var heavy: Array[Dictionary] = [_owner_claim(0, &"brute", 20, "wand"),
+		_owner_claim(1, &"brute", 20, "wand")]
+	var capped := V101ConquestRewards.stage(cap, items, heavy, table, pilot, rng, diag)
+	assert_false(capped.is_empty(), diag.summary())
+	if not capped.is_empty():
+		var row: Dictionary = capped.profile["characters"]["char_1"]
+		assert_eq(row.exp, 0)
+		assert_eq(row.exp_reserve, 300)
+		assert_eq(row.mastery_by_family, {"wand": 30})
+		var progression_only := ProgressionRecord.create(1, 0)
+		assert_true(LevelingService.apply_exp(progression_only, table, row.exp_reserve).accepted)
+		assert_eq(progression_only.exp_points, 300)
+		assert_eq(row.mastery_by_family, {"wand": 30}, "Plain EXP application has no mastery/reward entitlement.")
+	var at_threshold := ProgressionRecord.create(1, 2250)
+	assert_true(LevelingService.apply_exp(at_threshold, table, 149).accepted)
+	assert_eq(at_threshold.level, 1)
+	assert_eq(at_threshold.exp_points, 2399)
+	assert_true(LevelingService.apply_exp(at_threshold, table, 1).accepted)
+	assert_eq(at_threshold.level, 2)
+	assert_eq(at_threshold.exp_points, 0)
+	game.session.dispose()
+
+
+func test_existing_hud_formats_typed_cents_without_altering_v1_text() -> void:
+	var hud := preload("res://game/presentation/hud/combat_hud.gd")
+	assert_eq(hud._exp_text({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), "EXP 1.5 / 24")
+	assert_eq(hud._exp_text({"exp": 1100, "exp_to_next": 2400, "exp_scale": 100}), "EXP 11 / 24")
+	assert_eq(hud._exp_text({"exp": 15, "exp_to_next": 2400, "exp_scale": 100}), "EXP 0.15 / 24")
+	assert_eq(hud._exp_text({"exp": 5, "exp_to_next": 24}), "EXP 5 / 24")
+	assert_almost_eq(hud._exp_fraction({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), 0.0625, 0.000001)
+
+
+func test_real_menu_and_brute_reward_toast_show_fractional_points_without_rescaling_bar() -> void:
+	var store := _store()
+	var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var profile := seed.snapshot()
+	var selected: Dictionary = profile["characters"]["char_1"]
+	selected["exp"] = 150
+	selected["world_progress"] = {"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var main := _open(store, _pilot())
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var labels := main.find_children("*", "Label", true, false)
+	assert_true(labels.any(func(node: Label) -> bool: return node.text == "EXP  1.5 / 24"),
+		"Check the existing normal main-menu content, not a reconstructed string.")
+	var arena: ArenaView = main.get("_arena_view")
+	var brute_toasts: Array[String] = []
+	var floating_xp: Array[String] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward" and event.get("exp", 0) == 150:
+			assert_eq(event.get("exp_scale", 1), 100)
+			brute_toasts.append(String(main.get("_feedback")))
+			for effect: Dictionary in arena.fx_layer().live_effects():
+				if effect.kind == FxEffect.Kind.TEXT and String(effect.text).ends_with(" EXP"):
+					floating_xp.append(String(effect.text)))
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	for tick: int in 2000:
+		for entry: CombatantSnapshot in game.snapshot().actors:
+			if entry.team == Combatant.Team.ENEMY:
+				_fixture_lethal(game, entry.actor.actor)
+		if game.step() == null or not brute_toasts.is_empty():
+			break
+	assert_false(brute_toasts.is_empty(), "An actual scheduled Brute death must reach the existing toast.")
+	if not brute_toasts.is_empty():
+		assert_true(brute_toasts[0].begins_with("EXP +1.5  "),
+			"Display one and a half points, not raw 150 or an integer floor.")
+	assert_has(floating_xp, "+1.5 EXP", "Existing pooled combat text: " + str(floating_xp))
+	assert_false(floating_xp.has("+150 EXP"), "No raw-cent label in the arena.")
+	assert_true(game.stop_run().accepted)
+
+
+func _owner_claim(i: int, enemy: StringName, wave: int, family: String) -> Dictionary:
+	return {"actor_id": i + 2, "character_id": "char_1", "attempt_id": 1,
+		"spawn_id": "owner_xp_%d" % i, "profile_id": enemy, "scale_wave": wave, "origin_family": family}

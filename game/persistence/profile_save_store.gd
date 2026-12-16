@@ -8,6 +8,7 @@ const BACKUP_NAME := "profile.json.bak"
 const CORRUPT_NAME := "profile.corrupt.json"
 const UNSUPPORTED_NAME := "profile.unsupported.json"
 const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
+const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailable"
 
 var save_directory: String = "user://saves/"
 const V101_DIRECTORY := "user://saves_v101/"
@@ -278,8 +279,8 @@ func _quarantine_file(source_path: String, destination_path: String, classificat
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(source_path), ProjectSettings.globalize_path(destination_path))
 
 
-## Missing authored content is not corrupt data. Inspect both v2 snapshots
-## before any write, quarantine or fallback, including a backup not otherwise used.
+## Content/denomination incompatibility is not corruption. Inspect both v2
+## snapshots before any write, quarantine or fallback, including an unused backup.
 func _preflight_v101(primary: String, backup: String, diag: ValidationResult) -> Dictionary:
 	var inspections: Dictionary = {}
 	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
@@ -287,7 +288,7 @@ func _preflight_v101(primary: String, backup: String, diag: ValidationResult) ->
 	for path: String in [primary, backup]:
 		var inspected := _inspect_existing(path)
 		inspections[path] = inspected
-		if inspected.classification == _CONTENT_UNAVAILABLE:
+		if inspected.classification in [_CONTENT_UNAVAILABLE, _PROGRESSION_UNITS_UNAVAILABLE]:
 			diag.merge(inspected.diagnostics)
 	return inspections
 
@@ -343,8 +344,11 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 	var diagnostics: ValidationResult = decoded["diagnostics"]
 	if not diagnostics.is_valid():
 		var classification: StringName = &"corrupt"
-		if _wire_version == V101ProfileSaveCodec.SAVE_VERSION and diagnostics.has_code(V101ItemWireCodec.CODE_MISSING_TEMPLATE):
-			classification = _CONTENT_UNAVAILABLE
+		if _wire_version == V101ProfileSaveCodec.SAVE_VERSION:
+			if diagnostics.has_code(V101ItemWireCodec.CODE_MISSING_TEMPLATE):
+				classification = _CONTENT_UNAVAILABLE
+			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_PROGRESSION_UNITS):
+				classification = _PROGRESSION_UNITS_UNAVAILABLE
 		return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	if candidate_validator.is_valid():
 		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"].duplicate(true))

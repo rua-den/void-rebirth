@@ -437,7 +437,8 @@ func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "enemy_reward":
 		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
 		var loot: String = String(event.get("loot_status", ""))
-		var earned: String = "EXP +%d" % int(event.get("exp", 0))
+		var earned: String = "EXP +%s" % Widgets.progression_points(
+			int(event.get("exp", 0)), int(event.get("exp_scale", 1)))
 		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
 		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
 		_set_feedback(earned)

@@ -320,7 +320,7 @@ static func _level_text(model: Dictionary) -> String:
 
 
 static func _exp_text(model: Dictionary) -> String:
-	return "EXP %d / %d" % [int(model.get("exp", 0)), int(model.get("exp_to_next", 24))]
+	return "EXP " + Widgets.progression_fraction_text(model)
 
 
 static func _exp_fraction(model: Dictionary) -> float:

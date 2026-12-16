@@ -450,7 +450,7 @@ func _matrix_pilot() -> V101ConquestRewards.Pilot:
 		loot.tables[table] = {"ids": [&"w1_starter_sword", &"w1_starter_wand"], "weights": [1, 1]}
 	loot.drop_pct_by_enemy = {&"grunt": 100, &"swarmer": 100, &"brute": 100}
 	var diag := ValidationResult.new()
-	var pilot := V101ConquestRewards.create_pilot(loot, 10000, V101W1BattleContent.item_catalog(), diag)
+	var pilot := V101ConquestRewards.create_pilot(loot, ExpFixtureData.W1_MASTERY_RATIO_BPS, V101W1BattleContent.item_catalog(), diag)
 	assert_not_null(pilot, diag.summary())
 	return pilot
 

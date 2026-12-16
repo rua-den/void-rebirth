@@ -79,7 +79,7 @@ func _init(
 	arena_definition = p_arena if p_arena != null else ArenaDefinition.fixture()
 	item_catalog = ItemCatalog.fixture()
 	loot_roller = LootRoller.create(LootContent.fixture())
-	leveling_table = ExpFixtureData.table()
+	leveling_table = ExpFixtureData.w1_table() if _v101 != null else ExpFixtureData.table()
 	session = CombatSession.new(arena_definition)
 	director = ConquestDirector.new(session)
 	if _v101 == null and profile_store.wire_version() == ProfileSaveCodec.SAVE_VERSION:
@@ -207,6 +207,7 @@ func get_read_model() -> Dictionary:
 	if typed:
 		model.merge(_v101.menu_projection(), true)
 		model["v101"] = true
+		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
 		model["profile_revision"] = _v101.revision()
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
 		model["can_start"] = _initialized and _v101.can_start_conquest()
@@ -591,7 +592,8 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 		var diag := ValidationResult.new()
 		for reward: Dictionary in _v101.apply_conquest_rewards(result, director, _player, leveling_table, _loot_rng, diag):
 			reward.merge({"type": "enemy_reward", "attempt_id": result.attempt_id,
-				"session_generation": result.generation, "character_id": String(result.character_id)}, true)
+				"session_generation": result.generation, "character_id": String(result.character_id),
+				"exp_scale": ProgressionRecord.POINTS_X100_SCALE}, true)
 			_publish_event(reward)
 		if not diag.is_valid():
 			last_message = "Reward rejected: %s" % diag.summary()
