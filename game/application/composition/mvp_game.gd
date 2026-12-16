@@ -17,7 +17,7 @@ enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
 const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const TIME_SCALES: Array[int] = [1, 2, 4]
-const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"mage"}
+const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
 
 var profile_store: ProfileSaveStore
 var world_catalog: WorldCatalog

@@ -958,3 +958,175 @@ func test_normal_entry_pack_explains_lock_and_pointer_swaps_after_stop() -> void
 	await get_tree().process_frame
 	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
 	assert_eq(loaded.snapshot(), swapped, "Exact instance IDs, rolls and weapon selection survive reopen.")
+
+
+## Use normal authored startup/player selection; control only the real scheduled
+## enemy's position and remove its controller for deterministic reach witnesses.
+func _wand_sight_fixture(game: MvpGame, target_x: float, player_x: float = 0.0) -> Dictionary:
+	assert_true(game.start_run(int(game.get_read_model()["profile_revision"])).accepted)
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	var host := game.session.host()
+	var sources: Array[IntentSource] = host.get("_sources")
+	for source: IntentSource in sources.duplicate():
+		if source is EnemyChaseSource:
+			sources.erase(source)
+	assert_eq(sources.size(), 1, "Keep only the actual production player controller.")
+	var hero := ActorRef.none()
+	var enemy := ActorRef.none()
+	for tick: int in 30:
+		for actor: CombatantSnapshot in host.snapshot().actors:
+			if actor.team == Combatant.Team.PLAYER:
+				hero = actor.actor.actor
+			elif enemy.is_none():
+				enemy = actor.actor.actor
+		if not enemy.is_none():
+			break
+		game.step()
+	assert_false(hero.is_none())
+	assert_false(enemy.is_none(), "Use the actual scheduled wave opponent.")
+	if hero.is_none() or enemy.is_none():
+		return {}
+	# Keep the other authored wave spawns at the edge and outside the leash.
+	# Killing the sampled opponent must not advance wave scaling between trials.
+	assert_eq(game.director.run.wave, 1)
+	var bodies: Dictionary = host.get("_combatants")
+	var player: Combatant = bodies[hero.actor_id]
+	var target: Combatant = bodies[enemy.actor_id]
+	assert_eq(player.attack_range, 90.0)
+	player.position = Vector2(player_x, 0)
+	target.position = Vector2(target_x, 0)
+	return {"host": host, "player": player, "hero": hero, "target": target,
+		"enemy": enemy, "start": host.tick()}
+
+
+func _wand_trace(game: MvpGame, position: float, ticks: int, speed: int = 1, player_x: float = 0.0) -> Dictionary:
+	var fixture := _wand_sight_fixture(game, position, player_x)
+	if fixture.is_empty():
+		return {}
+	var host: SimulationHost = fixture["host"]
+	var player: Combatant = fixture["player"]
+	var hero: ActorRef = fixture["hero"]
+	var first: int = fixture["start"]
+	var distance_samples: Array[float] = []
+	var actions: Array[Array] = []
+	var observe := func(step: StepResult) -> void:
+		distance_samples.append(player.position.x)
+		for event: SimEvent in step.events:
+			if event.actor.equals(hero) and event.type in [
+				SimEvent.ACTION_STARTED, SimEvent.PROJECTILE_RELEASED,
+				SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
+				actions.append([step.tick - first, event.type, event.miss_reason, event.applied_damage,
+					int(event.trajectory.get("arrival_tick", first)) - first])
+	host.stepped.connect(observe)
+	assert_true(game.set_time_scale(speed).accepted)
+	@warning_ignore("integer_division")
+	for frame: int in range(ticks / speed):
+		assert_eq(game.clock().advance_frame(CombatConstants.DT), speed)
+	host.stepped.disconnect(observe)
+	assert_eq(distance_samples.size(), ticks)
+	assert_true(game.stop_run().accepted)
+	await get_tree().process_frame
+	return {"actions": actions, "positions": distance_samples}
+
+
+func _wand_trace_first(trace: Dictionary, kind: StringName) -> int:
+	for row: Array in trace.get("actions", []):
+		if row[1] == kind:
+			return int(row[0])
+	return -1
+
+
+func test_normal_entry_wand_approaches_selected_target_at_existing_reach_and_leash() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _open_default()
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_2", runtime.revision()).accepted)
+	for case: Array in [[89.999, 0, 0.0], [90.0, 0, 0.0], [90.002, 1, 0.002]]:
+		var boundary := await _wand_trace(game, case[0], 4)
+		if boundary.is_empty() or boundary["positions"].is_empty():
+			return
+		assert_eq(_wand_trace_first(boundary, SimEvent.ACTION_STARTED), case[1])
+		assert_almost_eq(float(boundary["positions"][0]), float(case[2]), 0.0001,
+			"Stay planted in inclusive reach; outside tolerance approach only the missing distance.")
+	var normal := await _wand_trace(game, 120.0, 48)
+	var accelerated := await _wand_trace(game, 120.0, 48, 4)
+	if normal.is_empty() or normal["positions"].size() != 48:
+		return
+	assert_eq(normal, accelerated, "1×/4× advance identical positions, authoritative cues and ticks.")
+	assert_eq(float(normal["positions"][0]), 2.0)
+	assert_eq(float(normal["positions"][14]), 30.0, "Stop exactly 90 center units from the target.")
+	assert_eq(float(normal["positions"][44]), 30.0, "Do not drift or kite while in range.")
+	assert_eq(_wand_trace_first(normal, SimEvent.ACTION_STARTED), 15)
+	assert_eq(_wand_trace_first(normal, SimEvent.PROJECTILE_RELEASED), 27)
+	assert_eq(_wand_trace_first(normal, SimEvent.ATTACK_HIT), 45)
+	var edge := await _wand_trace(game, 280.0, 100, 4)
+	if edge.is_empty() or edge["positions"].is_empty():
+		return
+	assert_eq(_wand_trace_first(edge, SimEvent.ACTION_STARTED), 95, "The 280-unit target leash is inclusive.")
+	assert_eq(float(edge["positions"].back()), 190.0)
+	assert_true(edge["positions"].all(func(x: float) -> bool: return absf(x) <= 220.0))
+	var beyond := await _wand_trace(game, 281.0, 12, 4, 20.0)
+	if beyond.is_empty() or beyond["positions"].is_empty():
+		return
+	assert_eq(float(beyond["positions"].back()), 10.0, "With no eligible target, reuse the bounded return-home stop.")
+	assert_eq(_wand_trace_first(beyond, SimEvent.ACTION_STARTED), -1)
+
+
+func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint_misses() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _open_default()
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_2", runtime.revision()).accepted)
+	for after_release: bool in [false, true]:
+		var fixture := _wand_sight_fixture(game, 89.0 if not after_release else 90.0)
+		if fixture.is_empty():
+			return
+		var host: SimulationHost = fixture["host"]
+		var opponent: Combatant = fixture["target"]
+		var target_ref: ActorRef = fixture["enemy"]
+		var hero: ActorRef = fixture["hero"]
+		var start: int = fixture["start"]
+		var release: SimEvent
+		var miss: SimEvent
+		var initial_hp := opponent.state.hp()
+		for offset: int in range(31):
+			if not after_release and offset == 1:
+				# A receding target can stay outside 90 even while the player approaches.
+				opponent.position.x = 120.0
+			if release != null:
+				assert_eq(host.submit_move(MoveIntent.toward_point(1000 + offset, target_ref, Vector2(250, 0), 0.0)), &"")
+			var step := game.step()
+			if step == null:
+				break
+			for event: SimEvent in step.events:
+				if not event.actor.equals(hero):
+					continue
+				if event.type == SimEvent.PROJECTILE_RELEASED and release == null:
+					release = event
+				elif event.type == SimEvent.ACTION_MISSED:
+					miss = event
+			if miss != null:
+				break
+		assert_not_null(miss)
+		assert_eq(opponent.state.hp(), initial_hp, "A prohibited launch or missed arrival does not damage HP.")
+		if miss != null and after_release:
+			assert_not_null(release)
+			if release != null:
+				assert_eq(release.tick, start + 12)
+				assert_eq(release.trajectory["endpoint"], Vector2(90.0, 0))
+				assert_eq(miss.tick, int(release.trajectory["arrival_tick"]))
+				assert_eq(miss.miss_reason, ActionDelivery.ENDPOINT_MISS)
+				assert_gt(opponent.position.distance_to(release.trajectory["endpoint"]), 8.0)
+		elif miss != null:
+			assert_null(release, "Windup revalidates range at the real release tick.")
+			assert_eq(miss.tick, start + 12)
+			assert_eq(miss.miss_reason, IntentRejection.OUT_OF_REACH)
+		assert_true(game.stop_run().accepted)
+		await get_tree().process_frame

@@ -19,6 +19,8 @@ extends IntentSource
 var _actor: ActorRef
 var _center: Vector2
 var _params: WarriorControllerParams
+## Opt-in for the typed Base Wand only; the fixture Warrior and stock Mage retain their own rules.
+var _hold_at_typed_reach: bool = false
 var _next_sequence: int = 1
 
 
@@ -28,7 +30,8 @@ static func create(
 	actor: ActorRef,
 	center: Vector2 = Vector2.ZERO,
 	params: WarriorControllerParams = null,
-	diagnostics: ValidationResult = null
+	diagnostics: ValidationResult = null,
+	hold_at_typed_reach: bool = false
 ) -> WarriorController:
 	var sink: ValidationResult = diagnostics if diagnostics != null else ValidationResult.new()
 	var resolved: WarriorControllerParams = WarriorControllerParams.fixture() if params == null else params
@@ -49,6 +52,7 @@ static func create(
 	controller._actor = actor.duplicate_ref()
 	controller._center = center
 	controller._params = resolved.duplicate_params()
+	controller._hold_at_typed_reach = hold_at_typed_reach
 	return controller
 
 
@@ -69,11 +73,17 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 		# No eligible target (or a ref the snapshot cannot resolve): fall back to return-home.
 		_return_home(batch, me)
 		return batch
-	# Pursue and attack whenever possible; F03 owns movement, clamp and reach authority. The
-	# attack is validated at phase 3 against post-movement positions of every actor, and a
-	# failed validation changes nothing (cooldown kept, D15-c).
-	batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
-	if me.cooldown_ticks == 0:
+	var approach := true
+	var attack := me.cooldown_ticks == 0
+	if _hold_at_typed_reach:
+		# The same sticky bounded target is used for pursuit and casting. Typed reach
+		# is center-to-center; F03 still owns movement, start and release validation.
+		var in_reach := TargetSelector.within_reach(me.actor.position, target.actor.position, me.attack_range)
+		approach = not in_reach
+		attack = attack and in_reach
+	if approach:
+		batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
+	if attack:
 		batch.attacks.append(AttackIntent.create(_take_sequence(), _actor, target_ref))
 	return batch
 
