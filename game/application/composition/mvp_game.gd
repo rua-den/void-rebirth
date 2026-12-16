@@ -301,13 +301,16 @@ func select_area(area_id: StringName) -> Dictionary:
 	return _accept()
 
 
-func start_run() -> Dictionary:
+func start_run(expected_revision: int = -1) -> Dictionary:
 	if not _require_initialized(&"start_run"):
 		return _last_rejection()
 	if app_state != AppState.MENU:
 		return _reject(&"start_run", &"not_menu")
-	if _v101 != null and not _v101.can_start_conquest():
-		return _reject(&"start_run", &"base_and_w1_weapon_required")
+	if _v101 != null:
+		if expected_revision != _v101.revision():
+			return _reject(&"start_run", &"stale_profile_revision")
+		if not _v101.can_start_conquest():
+			return _reject(&"start_run", &"base_and_w1_weapon_required")
 	var row: Dictionary = _character_record(selected_class_id)
 	if row.is_empty():
 		row = _new_character(selected_class_id)
@@ -792,6 +795,12 @@ func _character_id(class_id: StringName) -> StringName:
 
 func _checkpoint(reason: String) -> SaveResult:
 	if _v101 != null:
+		if not _initialized or _v101_store_conflict:
+			var rejected := SaveResult.new()
+			rejected.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "application", "checkpoint",
+				"A successfully initialized V2 binding is required to checkpoint.")
+			save_notice = rejected.diagnostics.summary()
+			return rejected
 		var saved := _v101.checkpoint_current()
 		save_notice = "" if saved.succeeded() else "Save failed: %s" % saved.diagnostics.summary()
 		return saved

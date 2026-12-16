@@ -4,26 +4,32 @@ extends GutTest
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const DIRECTORY := "user://saves_v101/w1_real_entry_test/"
+const OTHER_DIRECTORY := "user://saves_v101/w1_real_entry_conflicting_store/"
 var _quit_policy: bool
 
 
 func before_each() -> void:
 	_quit_policy = get_tree().auto_accept_quit
-	DirAccess.make_dir_recursive_absolute(DIRECTORY)
-	for file: String in DirAccess.get_files_at(DIRECTORY):
-		DirAccess.remove_absolute(DIRECTORY + file)
+	for directory: String in [DIRECTORY, OTHER_DIRECTORY]:
+		DirAccess.make_dir_recursive_absolute(directory)
+		_clear_fixture(directory)
 
 
 func after_each() -> void:
 	get_tree().auto_accept_quit = _quit_policy
-	for file: String in DirAccess.get_files_at(DIRECTORY):
-		DirAccess.remove_absolute(DIRECTORY + file)
-	DirAccess.remove_absolute(DIRECTORY)
+	for directory: String in [DIRECTORY, OTHER_DIRECTORY]:
+		_clear_fixture(directory)
+		DirAccess.remove_absolute(directory)
 
 
-func _store() -> ProfileSaveStore:
+func _clear_fixture(directory: String) -> void:
+	for file: String in DirAccess.get_files_at(directory):
+		DirAccess.remove_absolute(directory + file)
+
+
+func _store(directory: String = DIRECTORY) -> ProfileSaveStore:
 	var diag := ValidationResult.new()
-	var store := ProfileSaveStore.create_v101(V101W1BattleContent.item_catalog(), diag, DIRECTORY)
+	var store := ProfileSaveStore.create_v101(V101W1BattleContent.item_catalog(), diag, directory)
 	assert_not_null(store, diag.summary())
 	return store
 
@@ -53,10 +59,10 @@ func _press(main: Control, name: String) -> void:
 			button.pressed.emit()
 
 
-func _hashes() -> Dictionary:
+func _hashes(directory: String = DIRECTORY) -> Dictionary:
 	var hashes: Dictionary = {}
-	for name: String in DirAccess.get_files_at(DIRECTORY):
-		hashes[name] = FileAccess.get_sha256(DIRECTORY + name)
+	for name: String in DirAccess.get_files_at(directory):
+		hashes[name] = FileAccess.get_sha256(directory + name)
 	return hashes
 
 
@@ -162,7 +168,7 @@ func test_real_main_preserves_valid_empty_profile_without_playable_base() -> voi
 	var game: MvpGame = main.get("_game")
 	assert_true(_button(main, "StartRun").disabled)
 	assert_true(String(game.get_read_model()["last_message"]).contains("No playable Base"))
-	assert_false(game.start_run().accepted)
+	assert_false(game.start_run(game.get_read_model()["profile_revision"]).accepted)
 	assert_false(game.equip("item_1", game.get_read_model()["profile_revision"]).accepted)
 	assert_true(game.request_focus_checkpoint().succeeded(), "No-write preservation result.")
 	main.queue_free()
@@ -186,7 +192,7 @@ func test_real_main_requires_explicit_base_choice_when_another_rank_is_selected(
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	assert_true(_button(main, "StartRun").disabled)
-	assert_false(game.start_run().accepted)
+	assert_false(game.start_run(game.get_read_model()["profile_revision"]).accepted)
 	assert_true(game.request_focus_checkpoint().succeeded())
 	assert_eq(_hashes(), hashes, "Boot did not replace the prior selection or save.")
 	_press(main, "Select_char_2")
@@ -208,12 +214,12 @@ func test_real_main_never_starts_until_both_attempt_reservation_copies_commit() 
 			return false
 		writes[0] += 1
 		return writes[0] == 2
-	assert_false(game.start_run().accepted)
+	assert_false(game.start_run(game.get_read_model()["profile_revision"]).accepted)
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	assert_false(game.session.is_running())
 	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["attempt_counter"], 1)
 	store.fault_hook = Callable()
-	assert_true(game.start_run().accepted)
+	assert_true(game.start_run(game.get_read_model()["profile_revision"]).accepted)
 	game.clock().set_process(false)
 	assert_eq(game.session.attempt_id(), 2)
 	for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
@@ -221,3 +227,54 @@ func test_real_main_never_starts_until_both_attempt_reservation_copies_commit() 
 		assert_eq(int(wire["characters"]["char_1"]["attempt_counter"]), 2)
 	assert_true(game.stop_run().accepted)
 	await get_tree().process_frame
+
+
+func test_real_main_stale_start_callback_cannot_reserve_an_attempt() -> void:
+	var main := _open(_store())
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	var initial_revision := runtime.revision()
+	var old_actions: Dictionary = main.call("_screen_actions")
+	var stale_start: Callable = old_actions["start"]
+	assert_true(game.equip("item_2", initial_revision).accepted)
+	var hashes := _hashes()
+	var frozen := runtime.snapshot()
+	var rejected: Array[StringName] = []
+	game.action_rejected.connect(func(_id: int, command: StringName, reason: StringName) -> void:
+		if command == &"start_run":
+			rejected.append(reason))
+	stale_start.call()
+	assert_eq(rejected, [&"stale_profile_revision"])
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_false(game.session.is_running())
+	assert_eq(runtime.selected_row()["attempt_counter"], 0)
+	assert_eq(runtime.snapshot(), frozen)
+	assert_eq(_hashes(), hashes)
+
+
+func test_failed_binding_cannot_checkpoint_even_with_a_ready_v2_authority() -> void:
+	var real_store := _store()
+	var other_store := _store(OTHER_DIRECTORY)
+	var catalog := V101W1BattleContent.item_catalog()
+	var diag := ValidationResult.new()
+	var runtime := V101ProfileRuntime.create(real_store, catalog, diag)
+	assert_true(runtime.initialize(123).has_profile())
+	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, diag))
+	assert_true(runtime.can_start_conquest())
+	var other := V101ProfileBootstrap.initialize(other_store, 999, catalog)
+	assert_true(other.has_profile())
+	assert_true(other_store.save_snapshot(other.snapshot).succeeded())
+	var real_hashes := _hashes()
+	var other_hashes := _hashes(OTHER_DIRECTORY)
+	assert_eq(real_hashes.size(), 2)
+	assert_eq(other_hashes.size(), 2)
+
+	var game := MvpGame.new(other_store, null, null, Callable(), runtime)
+	assert_eq(game.initialize().status, SaveLoadResult.STATUS_FAILED)
+	assert_false(game.request_focus_checkpoint().succeeded())
+	assert_false(game.request_quit_checkpoint().succeeded())
+	assert_eq(_hashes(), real_hashes, "No rotation or staging in the ready profile.")
+	assert_eq(_hashes(OTHER_DIRECTORY), other_hashes, "No mutation in the conflicting store.")
+	game.session.dispose()
