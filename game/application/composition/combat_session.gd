@@ -43,6 +43,9 @@ func _init(arena: ArenaDefinition = null) -> void:
 ## Default callers keep the stock spawn fixture and the V1 host contract.
 func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult,
 		character_id: StringName = &"", typed_enemy_builder: Callable = Callable()) -> bool:
+	if _host.weapon_rebind_in_progress():
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "combat_session", "start", "A prepared weapon transaction holds this attempt.")
+		return false
 	_last_start_cancelled = stop()
 	if not typed_enemy_builder.is_null() and not typed_enemy_builder.is_valid():
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "combat_session", "enemy_builder", "Invalid typed enemy builder.")
@@ -61,6 +64,8 @@ func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult,
 
 ## Cancels pending spawns (returned, never silently lost), stops the host and unbinds the clock.
 func stop() -> Array[SpawnResult]:
+	if _host.weapon_rebind_in_progress():
+		return []
 	_player_source_bound = false
 	var cancelled: Array[SpawnResult] = _spawner.stop()
 	_host.stop()
@@ -71,6 +76,8 @@ func stop() -> Array[SpawnResult]:
 
 ## Releases the clock Node when the session owns the tree attachment (call after stop()).
 func dispose() -> void:
+	if _host.weapon_rebind_in_progress():
+		return
 	stop()
 	if is_instance_valid(_clock):
 		if _clock.get_parent() != null:

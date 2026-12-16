@@ -113,12 +113,15 @@ static func _reconcile(staged: V101ProfileItems, state: ActorCombatState,
 ## Serialized W1.05b composition seam. All arguments except expected_revision,
 ## operation and item/slot ID are supplied by the trusted application owner.
 ## No yield, signals or simulation steps between preflight, checkpoint and HP commit.
+## A trusted binding preflight may hold the host boundary and return a no-fail
+## commit closure. Never call an external observer here or after promotion.
 ## The caller immediately publishes the returned whole profile/owner/revision together.
 ## This is not the normal-launch facade; it must bind the real phase/selected actor.
 static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 		current_revision: int, expected_revision: int, state: ActorCombatState,
 		context: V101LoadoutContext, operation: StringName, id: StringName,
-		safe_boundary: bool, store: ProfileSaveStore, diag: ValidationResult) -> Dictionary:
+		safe_boundary: bool, store: ProfileSaveStore, diag: ValidationResult,
+		prepare_binding: Callable = Callable()) -> Dictionary:
 	if not _checkpoint_scope(store, current_revision, expected_revision, diag):
 		return {}
 	if not _check_scope(current, state, context, safe_boundary, diag):
@@ -138,6 +141,11 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	var candidate := _profile_with_items(profile, staged, context.character_id, diag)
 	if not diag.is_valid():
 		return {}
+	var finish_binding := Callable()
+	if prepare_binding.is_valid():
+		finish_binding = prepare_binding.call(staged.weapon_family(context.character_id), diag)
+		if not diag.is_valid() or not finish_binding.is_valid():
+			return {}
 	# No live mutation before durable promotion. Reconciliation after successful
 	# promotion is deterministic from the exact prevalidated rows and unchanged actor.
 	var saved := store.save_snapshot(SaveSnapshot.create(candidate))
@@ -148,6 +156,8 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	# No fallible external work follows promotion. Invariant: application caller
 	# exclusively owns the boundary and storage hooks never mutate actor/profile.
 	assert(change.accepted and change.hp_after == preview.hp_after and change.new_max_hp == preview.new_max_hp)
+	if finish_binding.is_valid():
+		finish_binding.call()
 	return {"profile": candidate, "items": staged, "revision": current_revision + 1, "stat_change": change}
 
 

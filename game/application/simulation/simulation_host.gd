@@ -45,6 +45,9 @@ var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
 ## old command can never match a new run. Any running generation is stopped first.
 func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"", typed_attempt: bool = false) -> bool:
+	if weapon_rebind_in_progress():
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "generation", "A prepared weapon transaction holds this attempt.")
+		return false
 	if generation < 0:
 		diagnostics.add(ValidationResult.CODE_NEGATIVE, "simulation_host", "generation", "Generation must be nonnegative.")
 		return false
@@ -80,6 +83,8 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 ## WARNING: ALL `stepped` connections are disconnected, including long-lived ones (a HUD).
 ## Composition (F04/F15) must re-subscribe after every start() (each Retry/new generation).
 func stop() -> void:
+	if weapon_rebind_in_progress():
+		return
 	_dispatch_depth += 1
 	_running = false
 	_weapon_boundary.clear()
@@ -221,6 +226,8 @@ func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, dia
 
 ## Removes an actor without a death event or rewards (for example boss-wave cleanup, D01).
 func remove_actor(ref: ActorRef) -> bool:
+	if weapon_rebind_in_progress() and (_weapon_boundary.actor as ActorRef).equals(ref):
+		return false
 	var combatant: Combatant = _find(ref)
 	if combatant == null:
 		return false
@@ -438,26 +445,47 @@ func _can_rebind_weapon_at_boundary(actor: ActorRef) -> bool:
 
 ## Prepare once per callback. The token exposes no mutable definitions and can
 ## only be consumed before this exact callback returns.
-func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName) -> RefCounted:
+func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName,
+		keep_binding: bool = false) -> RefCounted:
 	if not can_prepare_weapon_rebind(actor):
 		return null
 	var diag := ValidationResult.new()
 	var detached := _detach_bound_actions(actions, normal_id, diag)
 	if not diag.is_valid():
 		return null
+	var installed: Dictionary = _bound_actions[actor.actor_id]
+	var current_normal: StringName = _normal_actions[actor.actor_id]
 	var lanes := _weapon_rebind_lanes(detached, normal_id)
-	if lanes.is_empty() or lanes != _weapon_rebind_lanes(_bound_actions[actor.actor_id], _normal_actions[actor.actor_id]):
+	if lanes.is_empty() or lanes != _weapon_rebind_lanes(installed, current_normal):
 		return null
+	if keep_binding:
+		if normal_id != current_normal:
+			return null
+		for id: StringName in detached:
+			if not installed.has(id):
+				return null
 	var token := RefCounted.new()
 	_weapon_boundary["token"] = token
 	_weapon_boundary["actions"] = detached
 	_weapon_boundary["normal_id"] = normal_id
+	_weapon_boundary["keep_binding"] = keep_binding
 	return token
+
+
+## While a trusted synchronous writer holds this ticket, no public step or
+## lifetime command may invalidate the already validated commit boundary.
+func weapon_rebind_in_progress() -> bool:
+	return _weapon_boundary.get("token") != null
 
 
 func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 	if token == null or not _can_rebind_weapon_at_boundary(actor) or token != _weapon_boundary.get("token"):
 		return false
+	if _weapon_boundary.keep_binding:
+		# A different rolled item of the same authored family preserves the
+		# exact binding, including any compatible unstarted request.
+		_weapon_boundary["token"] = null
+		return true
 	# All checks precede the first mutation. The host and scheduler stay in
 	# the same tick/lifetime; old admitted flights own their detached data.
 	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick):
@@ -498,7 +526,7 @@ func snapshot() -> SimulationSnapshot:
 ## host is not running.
 func step() -> StepResult:
 	var result := StepResult.new()
-	if not _running:
+	if not _running or weapon_rebind_in_progress():
 		return result
 	_dispatch_depth += 1
 	result.ran = true

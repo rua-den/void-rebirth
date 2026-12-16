@@ -60,6 +60,12 @@ func actor() -> ActorRef:
 	return _actor.duplicate_ref()
 
 
+## Trusted typed composition updates the policy on the existing source after
+## a verified Weapon commit; actor identity and intent sequence stay intact.
+func bind_typed_reach_policy(hold_at_reach: bool) -> void:
+	_hold_at_typed_reach = hold_at_reach
+
+
 func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	var batch := IntentBatch.new()
 	if query == null or snapshot == null or not snapshot.running or snapshot.generation != _actor.generation:

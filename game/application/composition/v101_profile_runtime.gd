@@ -148,6 +148,52 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 	return true
 
 
+## The live exception is an occupied, eligible W1 Weapon replacement, not a
+## general combat-time inventory command. The item IDs are detached values.
+func can_swap_live_weapon(outgoing: StringName, incoming: StringName) -> bool:
+	if not has_selected_base() or outgoing == &"" or incoming == &"" or outgoing == incoming:
+		return false
+	if equipped_items().get(&"weapon") != outgoing or not inventory_ids().has(incoming):
+		return false
+	var old := _item_row(outgoing)
+	var next := _item_row(incoming)
+	return (old.get("slot_id") == "weapon" and V101W1BattleContent.FAMILIES.has(StringName(old.get("weapon_family", "")))
+		and next.get("slot_id") == "weapon" and V101W1BattleContent.FAMILIES.has(StringName(next.get("weapon_family", ""))))
+
+
+## Called by the selected live actor's trusted phase-0 transaction. Use the
+## current revision/rolls/rewards, not the full profile from the old Pack view.
+func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: SimulationHost,
+		actor_ref: ActorRef, prepare_binding: Callable, diag: ValidationResult) -> bool:
+	if (host == null or host.attempt_id() != selected_attempt_counter()
+			or not host.can_prepare_weapon_rebind(actor_ref) or not prepare_binding.is_valid()
+			or not can_swap_live_weapon(outgoing, incoming)):
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Weapon or actor no longer eligible.")
+		return false
+	var context := _context(diag)
+	if context == null:
+		return false
+	var actor := host.actor_state(actor_ref)
+	context.actor_ref = actor_ref.duplicate_ref()
+	var prefix := _closed_receipt_prefix
+	var retire := prefix > 0 and prefix <= _receipt_count()
+	var staged_profile := _without_receipt_prefix(prefix) if retire else _profile
+	var guarded_prepare := func(family: StringName, binding_diag: ValidationResult) -> Callable:
+		var completed: Callable = prepare_binding.call(family, binding_diag)
+		if not host.weapon_rebind_in_progress():
+			binding_diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Prepared host ticket is required for publication.")
+			return Callable()
+		return completed
+	var result := V101LoadoutTransaction.checkpoint_command(_items, staged_profile, _revision, _revision,
+		actor, context, &"equip", incoming, true, _store, diag, guarded_prepare)
+	if result.is_empty():
+		return false
+	if retire:
+		_closed_receipt_prefix = 0
+	_publish(result.profile, result.items, result.revision, true)
+	return true
+
+
 ## The current snapshot drives both menu stat read models and future actor spawn.
 ## Both return detached inputs; only a SimulationHost actor owns live stats and HP.
 func contributions(diag: ValidationResult) -> Array[TypedStatContribution]:
@@ -337,10 +383,7 @@ func _checkpoint_receipt_prefix(count: int) -> SaveResult:
 		if full.succeeded():
 			_durable_revision = _revision
 		return full
-	var candidate := _profile.duplicate(true)
-	var row: Dictionary = candidate["characters"][String(selected_id())]
-	var claims: Array = row["reward_claim_ids"]
-	row["reward_claim_ids"] = claims.slice(count)
+	var candidate := _without_receipt_prefix(count)
 	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
 	if saved.succeeded():
 		# Same committed awards/items and no UI change. On failure leave the
@@ -349,6 +392,14 @@ func _checkpoint_receipt_prefix(count: int) -> SaveResult:
 		_closed_receipt_prefix = 0
 		_durable_revision = _revision
 	return saved
+
+
+func _without_receipt_prefix(count: int) -> Dictionary:
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(selected_id())]
+	var claims: Array = row["reward_claim_ids"]
+	row["reward_claim_ids"] = claims.slice(count)
+	return candidate
 
 
 func _item_row(id: StringName) -> Dictionary:

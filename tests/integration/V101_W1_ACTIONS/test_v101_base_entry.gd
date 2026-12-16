@@ -1849,3 +1849,490 @@ func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint
 			assert_eq(miss.miss_reason, IntentRejection.OUT_OF_REACH)
 		assert_true(game.stop_run().accepted)
 		await get_tree().process_frame
+
+
+func _start_live_weapon_scene(family: StringName) -> Control:
+	var main := _open_default()
+	var game: MvpGame = main.get("_game")
+	assert_true(game.has_method(&"request_live_weapon_swap"), "Draft must implement the real facade, not a menu or test-only swap.")
+	assert_true(game.has_method(&"live_weapon_swap_view"))
+	if not game.has_method(&"request_live_weapon_swap"):
+		return null
+	var starter := "item_1" if family == &"sword" else "item_2"
+	assert_true(game.equip(starter, int(game.get_read_model().profile_revision)).accepted)
+	assert_true(game.start_run(int(game.get_read_model().profile_revision)).accepted)
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	return main
+
+
+func _live_wave_body(game: MvpGame, distance: float) -> Combatant:
+	# Keep the real player source/clock/session and the actual scheduled actor
+	# with its reward identity. Pin only the test recipient's position/pursuit.
+	var host := game.session.host()
+	var bodies: Dictionary = host.get("_combatants")
+	var sources: Array[IntentSource] = host.get("_sources")
+	for source: IntentSource in sources.duplicate():
+		if source is EnemyChaseSource:
+			sources.erase(source)
+	for tick: int in 40:
+		for snap: CombatantSnapshot in host.snapshot().actors:
+			if snap.team == Combatant.Team.ENEMY:
+				var own: Combatant = bodies[game.director.player.actor_id]
+				var foe: Combatant = bodies[snap.actor.actor.actor_id]
+				foe.position = own.position + Vector2(distance, 0)
+				return foe
+		game.step()
+	assert_true(false, "Expected actual authored wave spawn.")
+	return null
+
+
+func _wire_live_swap(game: MvpGame, incoming: StringName) -> Dictionary:
+	return game.call(&"live_weapon_swap_view", incoming)
+
+
+func _ask_live_swap(game: MvpGame, view: Dictionary) -> Dictionary:
+	return game.call(&"request_live_weapon_swap", view)
+
+
+func _watch_live_swaps(game: MvpGame) -> Array[Dictionary]:
+	var settled: Array[Dictionary] = []
+	var facade: WeakRef = weakref(game)
+	game.action_completed.connect(func(id: int, action: StringName, accepted: bool, reason: StringName) -> void:
+		if action == &"live_weapon_swap":
+			var current: MvpGame = facade.get_ref()
+			settled.append({"id": id, "accepted": accepted, "reason": reason,
+				"family": current.get_read_model().weapon_family, "tick": current.snapshot().tick,
+				"state": current.app_state})
+	)
+	return settled
+
+
+func _step_to_live_outcome(game: MvpGame, settled: Array[Dictionary], wanted: int = 1) -> void:
+	for tick: int in 80:
+		if settled.size() >= wanted:
+			break
+		if game.step() == null:
+			break
+	assert_eq(settled.size(), wanted)
+
+
+func test_live_weapon_true_sword_recovery_keeps_reward_earned_after_request_then_cold_reopens() -> void:
+	if not _prepare_default_test():
+		return
+	var v1 := _hashes(DEFAULT_V1)
+	var main := _start_live_weapon_scene(&"sword")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var foe := _live_wave_body(game, 24.0)
+	assert_not_null(foe)
+	var started := _first_typed_start(game, &"sword")
+	assert_not_null(started)
+	if started == null:
+		return
+	var scope := [game.session.generation(), game.session.attempt_id(), game.director.run.wave, game.director.player.actor_id]
+	var host := game.session.host()
+	var actor := host.actor_state(game.director.player)
+	var source: WarriorController = (host.get("_sources") as Array)[0]
+	var initial_sequence: int = source.get("_next_sequence")
+	var seen := _watch_live_swaps(game)
+	var ticket := _wire_live_swap(game, &"item_2")
+	var before := _hashes(DEFAULT_V2)
+	assert_false(ticket.is_empty())
+	assert_true(_wire_live_swap(game, &"not_a_bag_item").is_empty())
+	assert_false(game.equip("item_2", runtime.revision()).accepted, "Generic Pack operation stays menu-only before C.")
+	var accepted := _ask_live_swap(game, ticket)
+	assert_eq(accepted.reason, &"queued_for_step")
+	assert_eq(_ask_live_swap(game, ticket).reason, &"weapon_swap_pending")
+	assert_eq(_hashes(DEFAULT_V2), before, "Click/queue must not write or change loadout.")
+	while host.tick() <= started.release_tick:
+		game.step()
+	assert_eq(seen.size(), 0, "Old genuine action recovery still owns the foreground.")
+	assert_eq(runtime.weapon_family(), &"sword")
+	var earned := runtime.snapshot()
+	assert_gt(int(earned.characters.char_1.exp), 0)
+	assert_true(earned.item_instances.has("item_3"))
+	assert_eq(_wire_live_swap(game, &"item_2"), ticket, "Unrelated XP/loot does not invalidate a displayed weapon view.")
+	assert_eq(_hashes(DEFAULT_V2), before)
+	var max_hp := actor.max_hp()
+	_step_to_live_outcome(game, seen)
+	assert_eq(seen[0].id, accepted.action_id)
+	assert_true(seen[0].accepted)
+	assert_eq(seen[0].tick, started.end_tick + 1)
+	assert_eq(seen[0].family, "wand")
+	assert_eq([game.session.generation(), game.session.attempt_id(), game.director.run.wave, game.director.player.actor_id], scope)
+	assert_true(host.actor_state(game.director.player) == actor)
+	assert_eq(actor.max_hp(), max_hp)
+	assert_eq([actor.final_stats().physical_atk, actor.final_stats().magic_atk], [100, 105])
+	assert_eq(game.snapshot().find(game.director.player).attack_range, 90.0)
+	assert_true((host.get("_sources") as Array)[0] == source)
+	assert_true(bool(source.get("_hold_at_typed_reach")))
+	assert_gte(int(source.get("_next_sequence")), initial_sequence)
+	var committed := runtime.snapshot()
+	assert_eq(committed.characters.char_1.exp, earned.characters.char_1.exp)
+	assert_eq(committed.characters.char_1.mastery_by_family, earned.characters.char_1.mastery_by_family)
+	assert_eq(committed.item_instances, earned.item_instances)
+	assert_eq(committed.characters.char_1.equipment.weapon, "item_2")
+	assert_has(committed.characters.char_1.inventory, "item_1")
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), committed)
+	assert_false(runtime.has_checkpoint_changes(), "One swap promotion coalesces already earned dirty state.")
+	assert_eq(_ask_live_swap(game, ticket).reason, &"stale_weapon_view")
+	assert_true(game.return_to_menu().accepted)
+	main.free()
+	var reopened := _open_default()
+	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_eq(loaded.snapshot(), committed)
+	assert_eq(_hashes(DEFAULT_V1), v1)
+
+
+func test_live_weapon_actual_wand_flight_kill_preserves_old_credit_after_same_tick_sword_swap() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _start_live_weapon_scene(&"wand")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var foe := _live_wave_body(game, 90.0)
+	assert_not_null(foe)
+	var old := _first_typed_start(game, &"wand")
+	assert_not_null(old)
+	if old == null:
+		return
+	var host := game.session.host()
+	while host.tick() <= old.release_tick:
+		game.step()
+	assert_eq(host.bookkeeping_sizes().typed_flights, 1)
+	var settled := _watch_live_swaps(game)
+	var witness: Array[Dictionary] = []
+	var facade: WeakRef = weakref(game)
+	game.combat_events_resolved.connect(func(rows: Array[Dictionary]) -> void:
+		for row: Dictionary in rows:
+			if StringName(row.type) == SimEvent.ATTACK_HIT and int(row.get("action_instance_id", -1)) == old.action_sequence:
+				var live: MvpGame = facade.get_ref()
+				witness.append({"row": row, "family": live.get_read_model().weapon_family})
+	)
+	var request := _ask_live_swap(game, _wire_live_swap(game, &"item_1"))
+	assert_true(request.accepted)
+	_step_to_live_outcome(game, settled)
+	assert_true(settled[0].accepted)
+	assert_eq(settled[0].tick, old.end_tick + 1)
+	assert_eq(runtime.weapon_family(), &"sword")
+	assert_eq(runtime.selected_row().mastery_by_family.get("wand"), 10)
+	assert_false(runtime.selected_row().mastery_by_family.has("sword"))
+	assert_eq(runtime.selected_row().exp, 100)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+	assert_eq(witness.size(), 1, "The post-step combat observer receives the old admitted impact.")
+	if witness.size() == 1:
+		assert_eq(witness[0].family, "sword")
+		assert_eq(witness[0].row.origin_family_id, &"wand")
+		assert_eq(witness[0].row.applied_damage, 40)
+
+
+func _test_live_weapon_checkpoint_fault(phase: String, reenter: bool) -> void:
+	if not _prepare_default_test():
+		return
+	var v1 := _hashes(DEFAULT_V1)
+	var main := _start_live_weapon_scene(&"sword")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var host := game.session.host()
+	var hero := game.director.player.duplicate_ref()
+	var actor := host.actor_state(hero)
+	var view := _wire_live_swap(game, &"item_2")
+	var seen := _watch_live_swaps(game)
+	var initial := runtime.snapshot()
+	var old_disk := _store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data()
+	var old_hashes := _hashes(DEFAULT_V2)
+	var controls := {"writes": 0, "nested": 0}
+	var cb: WeakRef = weakref(game)
+	game.profile_store.fault_hook = func(at: String) -> bool:
+		if at == "after_temp_write":
+			controls.writes += 1
+		if reenter and at == "after_temp_verify":
+			controls.nested += 1
+			var live: MvpGame = cb.get_ref()
+			var running := live.session
+			var phase_host := running.host()
+			var clock := running.clock()
+			var stamp := [phase_host.tick(), running.generation(), running.attempt_id(), clock.is_paused(), clock.last_frame_steps()]
+			assert_false(phase_host.step().ran)
+			assert_false(live.step().ran)
+			assert_eq(clock.advance_frame(CombatConstants.DT), 0)
+			clock.process_window_frame(0.25, true)
+			clock.bind_host(null)
+			clock.notify_focus_lost()
+			clock.notify_minimized()
+			clock.notify_close_requested()
+			assert_false(clock.set_time_scale(4, true))
+			clock.set_manual_pause(true)
+			assert_eq(live.set_paused(true).reason, &"run_transition_busy")
+			assert_eq(live.set_time_scale(4).reason, &"run_transition_busy")
+			assert_false(phase_host.start(running.generation() + 20, ValidationResult.new(), 99, &"char_1", true))
+			assert_false(running.start(99, 42, ValidationResult.new(), &"char_1", V101W1BattleContent.enemy_spawn))
+			phase_host.stop()
+			assert_true(running.stop().is_empty())
+			running.dispose()
+			assert_false(phase_host.remove_actor(hero))
+			assert_false(live.request_focus_checkpoint().succeeded())
+			assert_false(live.request_quit_checkpoint().succeeded())
+			assert_eq(live.return_to_menu().reason, &"run_transition_busy")
+			assert_eq(_ask_live_swap(live, view).reason, &"run_transition_busy")
+			assert_eq([phase_host.tick(), running.generation(), running.attempt_id(), clock.is_paused(), clock.last_frame_steps()], stamp)
+			assert_true(running.is_running())
+			assert_true(phase_host.actor_state(hero) == actor)
+		return at == phase
+	var req := _ask_live_swap(game, view)
+	assert_true(req.accepted)
+	_step_to_live_outcome(game, seen)
+	assert_eq(seen[0].id, req.action_id)
+	assert_eq(controls.writes, 1)
+	assert_eq(controls.nested, 1 if reenter else 0)
+	assert_true(game.session.host() == host and host.actor_state(hero) == actor)
+	assert_eq(_hashes(DEFAULT_V1), v1)
+	if phase.is_empty():
+		assert_true(seen[0].accepted)
+		assert_eq(runtime.weapon_family(), &"wand")
+		assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+	else:
+		assert_false(seen[0].accepted)
+		assert_eq(runtime.snapshot(), initial)
+		assert_eq(runtime.weapon_family(), &"sword")
+		assert_eq(_wire_live_swap(game, &"item_2"), view, "Failure does not consume gear epoch or ownership.")
+		var recovered := _store(DEFAULT_V2).load_snapshot()
+		assert_eq(recovered.snapshot.duplicate_data(), old_disk)
+		var new_hashes := _hashes(DEFAULT_V2)
+		if phase == "after_primary_to_backup":
+			assert_false(new_hashes.has(ProfileSaveStore.FILE_NAME))
+			assert_eq(new_hashes[ProfileSaveStore.BACKUP_NAME], old_hashes[ProfileSaveStore.FILE_NAME])
+		else:
+			assert_eq(new_hashes[ProfileSaveStore.FILE_NAME], old_hashes[ProfileSaveStore.FILE_NAME])
+			assert_eq(new_hashes[ProfileSaveStore.BACKUP_NAME], old_hashes[ProfileSaveStore.BACKUP_NAME])
+		game.profile_store.fault_hook = Callable()
+		assert_true(_ask_live_swap(game, view).accepted)
+		_step_to_live_outcome(game, seen, 2)
+		assert_true(seen[1].accepted)
+		assert_eq(runtime.weapon_family(), &"wand")
+	game.profile_store.fault_hook = Callable()
+
+
+func test_live_weapon_early_failure_keeps_both_verified_copies_and_retries() -> void:
+	_test_live_weapon_checkpoint_fault("after_temp_verify", false)
+
+
+func test_live_weapon_late_failure_keeps_recoverable_prior_primary_and_retries() -> void:
+	_test_live_weapon_checkpoint_fault("after_primary_to_backup", false)
+
+
+func test_live_weapon_writer_holds_tick_accumulator_actor_and_lifecycle_through_real_hook() -> void:
+	_test_live_weapon_checkpoint_fault("", true)
+
+
+func test_live_weapon_failed_return_keeps_pending_but_success_cancels_exactly_once() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _start_live_weapon_scene(&"sword")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var seen := _watch_live_swaps(game)
+	var ticket := _wire_live_swap(game, &"item_2")
+	var request := _ask_live_swap(game, ticket)
+	assert_true(request.accepted)
+	var tick := game.snapshot().tick
+	game.profile_store.fault_hook = func(at: String) -> bool: return at == "after_temp_verify"
+	assert_false(game.return_to_menu().accepted)
+	assert_eq(game.snapshot().tick, tick)
+	assert_eq(seen.size(), 0)
+	assert_eq(_ask_live_swap(game, ticket).reason, &"weapon_swap_pending")
+	game.profile_store.fault_hook = Callable()
+	assert_true(game.return_to_menu().accepted)
+	assert_eq(seen.size(), 1)
+	assert_eq(seen[0].id, request.action_id)
+	assert_false(seen[0].accepted)
+	assert_eq(seen[0].state, MvpGame.AppState.MENU)
+	assert_true(game.start_run(int(game.get_read_model().profile_revision)).accepted)
+	assert_eq(game.get_read_model().weapon_family, "sword")
+	assert_eq(_ask_live_swap(game, ticket).reason, &"stale_weapon_view")
+	assert_eq(seen.size(), 1)
+
+
+func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_old_click() -> void:
+	if not _prepare_default_test():
+		return
+	var catalog := V101W1BattleContent.item_catalog()
+	var diag := ValidationResult.new()
+	# Use an isolated test catalog solely so two genuine Sword instances can
+	# carry different rolls; the production W1 Bronze starter range is fixed.
+	var sword: V101ItemTemplate = catalog[&"w1_starter_sword"]
+	sword.main_roll_rules = [ItemRollRule.create(&"bronze", &"", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 20, 25)]
+	var store := ProfileSaveStore.create_v101(catalog, diag, DEFAULT_V2)
+	var seed := V101ProfileBootstrap.initialize(store, 123, catalog)
+	assert_true(seed.has_profile(), seed.diagnostics.summary())
+	var setup := seed.snapshot.duplicate_data()
+	var row: Dictionary = setup.characters.char_1
+	row.inventory = ["item_2"]
+	row.equipment = {"weapon": "item_1"}
+	for i: int in range(3, 26):
+		var id := "item_%d" % i
+		var item: Dictionary = setup.item_instances.item_1.duplicate(true)
+		item.instance_id = id
+		if i == 3:
+			item.main_stats[0].value = 25
+		setup.item_instances[id] = item
+		row.inventory.append(id)
+	setup.next_item_counter = 26
+	assert_eq(row.inventory.size(), V101ProfileItems.CAPACITY)
+	var saved := store.save_snapshot(SaveSnapshot.create(setup))
+	assert_true(saved.succeeded(), saved.diagnostics.summary())
+	if not saved.succeeded():
+		return
+	var main := MAIN.instantiate() as Control
+	_default_mains.append(main)
+	var runtime := V101ProfileRuntime.create(store, catalog, diag, V101ConquestRewards.create_representative_pilot(catalog, diag))
+	assert_not_null(runtime, diag.summary())
+	main.set("profile_store", store)
+	main.set("v101_profile_runtime", runtime)
+	add_child(main)
+	var game: MvpGame = main.get("_game")
+	assert_true(game.has_method(&"request_live_weapon_swap"))
+	if not game.has_method(&"request_live_weapon_swap"):
+		return
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var foe := _live_wave_body(game, 24.0)
+	assert_not_null(foe)
+	if foe == null:
+		return
+	var host := game.session.host()
+	var hero := game.director.player.duplicate_ref()
+	var source: WarriorController = (host.get("_sources") as Array)[0]
+	var view := _wire_live_swap(game, &"item_3")
+	assert_true(_ask_live_swap(game, view).accepted)
+	var scheduler: ActionScheduler = host.get("_scheduler")
+	var installed: Dictionary = host.get("_bound_actions")[hero.actor_id]
+	assert_eq(scheduler.submit(hero, foe.actor(), installed[&"w1_sword_active"]), &"")
+	var settled := _watch_live_swaps(game)
+	var step := game.step()
+	assert_eq(settled.size(), 1)
+	assert_true(settled[0].accepted)
+	assert_eq(runtime.equipped_items().get(&"weapon"), &"item_3")
+	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.CAPACITY)
+	assert_eq(runtime.inventory_ids()[1], &"item_1")
+	assert_true((host.get("_sources") as Array)[0] == source)
+	assert_eq(game.get_read_model().stats.physical_atk, 130, "Replace the rolled input and apply the Sword passive exactly once.")
+	var preserved := step.events.filter(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.ACTION_STARTED and event.action_def_id == &"w1_sword_active")
+	assert_eq(preserved.size(), 1, "Same family leaves the legitimate unstarted active selected, not the controller's normal.")
+	assert_eq(scheduler.active_snapshot(hero).source_stats.physical_atk, 130)
+	assert_eq(runtime.snapshot().item_instances, setup.item_instances)
+	var before := _wire_live_swap(game, &"item_2")
+	assert_true(_ask_live_swap(game, before).accepted)
+	_step_to_live_outcome(game, settled, 2)
+	assert_true(settled[1].accepted)
+	assert_true(_ask_live_swap(game, _wire_live_swap(game, &"item_3")).accepted)
+	_step_to_live_outcome(game, settled, 3)
+	assert_true(settled[2].accepted)
+	assert_eq(runtime.equipped_items().get(&"weapon"), &"item_3")
+	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.CAPACITY)
+	var hashes := _hashes(DEFAULT_V2)
+	assert_eq(_ask_live_swap(game, before).reason, &"stale_weapon_view")
+	assert_eq(_hashes(DEFAULT_V2), hashes, "Old click cannot replay even when both physical item IDs are back in place.")
+	assert_eq(_store_for_test_catalog(catalog).load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+
+
+func _store_for_test_catalog(catalog: Dictionary) -> ProfileSaveStore:
+	return ProfileSaveStore.create_v101(catalog, ValidationResult.new(), DEFAULT_V2)
+
+
+func test_live_weapon_pending_drops_on_real_defeat_without_a_swap_write_or_next_attempt_reuse() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _start_live_weapon_scene(&"sword")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var seen := _watch_live_swaps(game)
+	var view := _wire_live_swap(game, &"item_2")
+	var req := _ask_live_swap(game, view)
+	assert_true(req.accepted)
+	var ordered: Array[String] = []
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_verify":
+			ordered.append("checkpoint")
+		return false
+	_force_return_scene_defeat(game)
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(seen.size(), 1)
+	assert_false(seen[0].accepted)
+	assert_eq(seen[0].id, req.action_id)
+	assert_eq(seen[0].state, MvpGame.AppState.FAILED)
+	assert_eq(ordered, ["checkpoint"], "Only the existing defeat checkpoint, no swap promotion.")
+	assert_eq(runtime.weapon_family(), &"sword")
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+	assert_true(game.retry().accepted)
+	assert_eq(_ask_live_swap(game, view).reason, &"stale_weapon_view")
+	assert_eq(seen.size(), 1)
+	assert_eq(runtime.weapon_family(), &"sword")
+	game.profile_store.fault_hook = Callable()
+
+
+func test_live_weapon_one_write_consumes_proven_closed_receipts_after_failed_wave_checkpoint() -> void:
+	if not _prepare_default_test():
+		return
+	var v1 := _hashes(DEFAULT_V1)
+	var main := _start_live_weapon_scene(&"sword")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var wall: Array[int] = [0]
+	_bind_autosave_wall(game, wall)
+	var failures := [0]
+	var owner: WeakRef = weakref(game)
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		var live: MvpGame = owner.get_ref()
+		if phase == "after_temp_verify" and live.director.run.wave == 1 and live.director.run.phase == ConquestRun.Phase.INTERMISSION:
+			failures[0] += 1
+			return true
+		return false
+	for i: int in 2400:
+		if game.director.run.phase == ConquestRun.Phase.INTERMISSION:
+			break
+		game.step()
+	assert_eq(failures, [1])
+	assert_eq(game.director.run.wave, 1)
+	assert_eq(game.director.run.phase, ConquestRun.Phase.INTERMISSION)
+	var earned := runtime.snapshot()
+	var prefix: int = runtime.get("_closed_receipt_prefix")
+	assert_gt(prefix, 0)
+	assert_eq(earned.characters.char_1.reward_claim_ids.size(), prefix)
+	assert_eq(earned.characters.char_1.world_progress.next_wave, 2)
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data().characters.char_1.world_progress.next_wave, 1)
+	var writes := [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_verify":
+			writes[0] += 1
+		return false
+	var seen := _watch_live_swaps(game)
+	assert_true(_ask_live_swap(game, _wire_live_swap(game, &"item_2")).accepted)
+	_step_to_live_outcome(game, seen)
+	assert_true(seen[0].accepted)
+	assert_eq(writes, [1])
+	var persisted := _store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data()
+	assert_eq(persisted.characters.char_1.reward_claim_ids, [])
+	assert_eq(persisted.characters.char_1.exp, earned.characters.char_1.exp)
+	assert_eq(persisted.characters.char_1.mastery_by_family, earned.characters.char_1.mastery_by_family)
+	assert_eq(persisted.characters.char_1.world_progress, earned.characters.char_1.world_progress)
+	assert_eq(persisted.item_instances, earned.item_instances)
+	assert_eq(runtime.snapshot(), persisted)
+	assert_false(runtime.has_checkpoint_changes())
+	_auto_frame(game, wall, 30_000, 0.0)
+	assert_eq(writes, [1], "No second timed checkpoint for the already accepted graph or receipt prefix.")
+	assert_eq(_hashes(DEFAULT_V1), v1)
+	game.profile_store.fault_hook = Callable()

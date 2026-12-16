@@ -65,6 +65,11 @@ var _quit_checkpoint_frame: int = -1
 var _quit_checkpoint_result: SaveResult
 var _visual_projection := CombatVisualProjection.new()
 var _player_source_factory: Callable
+var _v101_live_weapon_source: WarriorController
+var _v101_weapon_epoch: int = 0
+var _v101_weapon_view_guard: RefCounted
+var _v101_live_swap: Dictionary = {}
+var _v101_live_swap_outcome: Dictionary = {}
 
 
 func _init(
@@ -405,9 +410,10 @@ func _return_to_menu() -> Dictionary:
 		last_message = save_notice
 		_publish_state()
 		return _reject(&"return_to_menu", &"save_failed")
-	_leave_to_menu()
+	var ended_swap := _leave_to_menu()
 	last_message = "Returned to menu. Progress saved automatically."
 	_publish_state()
+	_announce_live_weapon_swap(ended_swap)
 	return _accept()
 
 
@@ -436,13 +442,16 @@ func _run_lifecycle_command(body: Callable) -> Dictionary:
 	return result
 
 
-func _leave_to_menu() -> void:
-	_stop_session()
+func _leave_to_menu() -> Dictionary:
+	var ended_swap := _stop_session()
 	_world_selection.stop_or_leave()
 	app_state = AppState.MENU
+	return ended_swap
 
 
 func set_paused(paused: bool) -> Dictionary:
+	if session.host().weapon_rebind_in_progress():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
 	if app_state not in [AppState.RUNNING, AppState.PAUSED]:
 		return _reject(&"set_paused", &"not_running")
 	_paused = paused
@@ -453,6 +462,8 @@ func set_paused(paused: bool) -> Dictionary:
 
 
 func set_time_scale(multiplier: int) -> Dictionary:
+	if session.host().weapon_rebind_in_progress():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
 	if not session.clock().set_time_scale(multiplier, _v101 != null):
 		return _reject(&"set_time_scale", &"invalid_speed")
 	time_scale = multiplier
@@ -473,6 +484,129 @@ func equip(item_instance_id: String, expected_revision: int = -1) -> Dictionary:
 		_publish_state()
 		return _accept()
 	return _queue_boundary_action(&"equip", Callable(self, "_apply_equip").bind(item_instance_id))
+
+
+## Capture what the player actually sees. The opaque attempt-local guard and
+## gear epoch change on an accepted swap (including same-family rolls), not
+## on unrelated experience/loot. Passing a fresh profile revision is not a
+## substitute for the original view. The Pack consumer is a later UI slice.
+func live_weapon_swap_view(incoming: StringName) -> Dictionary:
+	if not _has_live_weapon_scope():
+		return {}
+	var outgoing: StringName = _v101.equipped_items().get(&"weapon", &"")
+	if not _v101.can_swap_live_weapon(outgoing, incoming):
+		return {}
+	return {"guard": _v101_weapon_view_guard, "epoch": _v101_weapon_epoch,
+		"character": _run_character_id, "actor": _player.actor_id, "generation": _player.generation,
+		"attempt": session.attempt_id(), "outgoing": outgoing, "incoming": incoming}
+
+
+func request_live_weapon_swap(view: Dictionary) -> Dictionary:
+	if _external_checkpoint_busy():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
+	var current := live_weapon_swap_view(_live_weapon_id(view, "incoming"))
+	if current.is_empty() or view != current:
+		return _reject(&"live_weapon_swap", &"stale_weapon_view")
+	if not _v101_live_swap.is_empty():
+		return _reject(&"live_weapon_swap", &"weapon_swap_pending")
+	var id := _next_action()
+	_v101_live_swap = {"id": id, "view": view.duplicate()}
+	var rejected := _queue_live_weapon_boundary()
+	if rejected != &"":
+		_v101_live_swap.clear()
+		action_rejected.emit(id, &"live_weapon_swap", rejected)
+		return {"action_id": id, "accepted": false, "reason": rejected}
+	return {"action_id": id, "accepted": true, "reason": &"queued_for_step"}
+
+
+func _has_live_weapon_scope() -> bool:
+	if (_v101 == null or not _initialized or _v101_store_conflict or app_state != AppState.RUNNING
+			or not session.is_running() or _player.is_none() or _v101_live_weapon_source == null
+			or _v101_weapon_view_guard == null or _run_character_id == &"" or _run_character_id != _v101.selected_id()):
+		return false
+	var attempt := session.attempt_id()
+	var actor := _player_state()
+	return (attempt == director.run.attempt_id and attempt == _v101.selected_attempt_counter()
+		and actor != null and actor.is_alive() and _v101_live_weapon_source.actor().equals(_player))
+
+
+func _live_weapon_id(view: Dictionary, key: String) -> StringName:
+	var value: Variant = view.get(key)
+	return StringName(value) if value is StringName or value is String else &""
+
+
+func _queue_live_weapon_boundary() -> StringName:
+	var id: int = _v101_live_swap.id
+	return session.host().queue_boundary_action(_player, id, _commit_live_weapon_swap.bind(id))
+
+
+func _commit_live_weapon_swap(id: int) -> Dictionary:
+	if _v101_live_swap.get("id") != id or _v101_checkpoint_in_progress:
+		return {"accepted": false, "reason": &"run_transition_busy"}
+	var view: Dictionary = _v101_live_swap.view
+	var incoming := _live_weapon_id(view, "incoming")
+	if view != live_weapon_swap_view(incoming):
+		return {"accepted": false, "reason": &"stale_weapon_view"}
+	if not session.host().can_prepare_weapon_rebind(_player):
+		return {"waiting": true}
+	var diag := ValidationResult.new()
+	var previous := _v101.weapon_family()
+	_v101_checkpoint_in_progress = true
+	var saved := _v101.checkpoint_live_weapon(_live_weapon_id(view, "outgoing"), incoming,
+		session.host(), _player, _prepare_live_weapon_binding.bind(previous), diag)
+	_v101_checkpoint_in_progress = false
+	if not saved:
+		return {"accepted": false, "reason": &"weapon_swap_failed"}
+	_v101_weapon_epoch += 1
+	_v101_weapon_view_guard = RefCounted.new()
+	_v101_autosave_observed_ms = -1
+	_v101_autosave_observed_revision = -1
+	return {"accepted": true, "reason": &"ok"}
+
+
+func _prepare_live_weapon_binding(family: StringName, diag: ValidationResult, previous: StringName) -> Callable:
+	var rows: Array[TypedStatContribution] = []
+	var host := session.host()
+	var source := _v101_live_weapon_source
+	var state := _player_state()
+	var binding := V101W1BattleContent.player_spawn(_run_character_id, family, state.level(), Vector2.ZERO, rows)
+	if binding != null and _W1_IDLE_POLICY.has(family) and source != null and source.actor().equals(_player):
+		var token := host.prepare_weapon_rebind(_player, binding.action_definitions, binding.normal_action_id, family == previous)
+		if token != null:
+			return _finish_live_weapon_binding.bind(host, _player.duplicate_ref(), token, source, family, previous)
+	diag.add(V101LoadoutTransaction.CODE_SCOPE, "application", "live_weapon", "The current actor cannot accept the authored weapon binding.")
+	return Callable()
+
+
+func _finish_live_weapon_binding(host: SimulationHost, actor: ActorRef, token: RefCounted,
+		source: WarriorController, family: StringName, previous: StringName) -> void:
+	var installed := host.commit_weapon_rebind(actor, token)
+	assert(installed, "Prepared weapon ticket must survive the verified synchronous writer.")
+	if family != previous:
+		source.bind_typed_reach_policy(_W1_IDLE_POLICY[family] == &"w1_wand")
+
+
+func _take_live_weapon_outcome(ending: bool) -> Dictionary:
+	if _v101_live_swap.is_empty():
+		return {}
+	if _v101_live_swap_outcome.is_empty():
+		var rejection: StringName = &"actor_unavailable" if ending else _queue_live_weapon_boundary()
+		if rejection == &"":
+			return {}  # Recovery was not complete; ask again on the next phase 0.
+		_v101_live_swap_outcome = {"accepted": false, "reason": rejection}
+	var result := _v101_live_swap_outcome
+	result["id"] = _v101_live_swap.id
+	_v101_live_swap_outcome = {}
+	_v101_live_swap.clear()
+	return result
+
+
+func _announce_live_weapon_swap(result: Dictionary) -> void:
+	if result.is_empty():
+		return
+	if not result.accepted:
+		action_rejected.emit(int(result.id), &"live_weapon_swap", result.reason)
+	action_completed.emit(int(result.id), &"live_weapon_swap", bool(result.accepted), result.reason)
 
 
 func unequip(slot: StringName, expected_revision: int = -1) -> Dictionary:
@@ -619,6 +753,9 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 		return _abort_attempt_start()
 	if not session.bind_player_source(candidate as IntentSource):
 		return _abort_attempt_start()
+	if _v101 != null:
+		_v101_live_weapon_source = candidate as WarriorController
+		_v101_weapon_view_guard = RefCounted.new()
 	if is_retry:
 		if not director.retry(_player):
 			return _abort_attempt_start()
@@ -720,8 +857,14 @@ func _on_stepped(result: StepResult) -> void:
 		visual_events = _prepare_visual_events(result, true)
 		session.stop()
 		director.detach()
-	if state_requires_refresh:
+		_v101_live_weapon_source = null
+		_v101_weapon_view_guard = null
+	var weapon_outcome := _take_live_weapon_outcome(terminal)
+	if not weapon_outcome.is_empty() and not terminal:
+		last_message = ("Weapon swapped." if weapon_outcome.accepted else "Weapon swap failed. Try again.")
+	if state_requires_refresh or not weapon_outcome.is_empty():
 		_publish_state()
+	_announce_live_weapon_swap(weapon_outcome)
 	var resolved_snapshot: SimulationSnapshot
 	if simulation_advanced.has_connections() or (not terminal and combat_events_resolved.has_connections()):
 		resolved_snapshot = session.snapshot()
@@ -1013,7 +1156,7 @@ func _next_action() -> int:
 	return _action_id
 
 
-func _stop_session() -> void:
+func _stop_session() -> Dictionary:
 	_v101_autosave_observed_ms = -1
 	_v101_death_checkpoint_failed = false
 	_visual_projection.clear()
@@ -1025,6 +1168,10 @@ func _stop_session() -> void:
 	_run_character_id = &""
 	_paused = false
 	_discard_confirmation.clear()
+	_v101_live_weapon_source = null
+	_v101_weapon_view_guard = null
+	_v101_weapon_epoch = 0
+	return _take_live_weapon_outcome(true)
 
 
 func _template_slots() -> Dictionary:
@@ -1113,6 +1260,12 @@ func _apply_discard(item_instance_id: String) -> InventoryDiscardResult:
 
 
 func _on_boundary_action_completed(action_id: int, result: Variant) -> void:
+	if _v101_live_swap.get("id") == action_id:
+		if not result is Dictionary:
+			_v101_live_swap_outcome = {"accepted": false, "reason": &"actor_unavailable"}
+		elif not result.get("waiting", false):
+			_v101_live_swap_outcome = result
+		return  # Publish only after the full authoritative step settles.
 	var command: StringName = _pending_action_names.get(action_id, &"progression_action")
 	_pending_action_names.erase(action_id)
 	if result is EquipmentResult or result is InventoryDiscardResult:
