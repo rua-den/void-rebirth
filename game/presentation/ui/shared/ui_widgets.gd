@@ -12,6 +12,7 @@ const _GOOD := VoidTokens.HP_GOOD
 ## The shell targets 1920x1080; authored label sizes are 1080p-relative design sizes scaled once here.
 const FONT_SCALE: float = 1.3
 const BUTTON_FONT_SIZE: int = 18
+const PACK_ICON_EXTENT: int = 30
 ## Distance the panel surface extends past its layout rectangle on each side. The layout rectangle is
 ## the content box, so children are inset from the visible edge by this amount.
 const PANEL_BLEED := Vector2(22.0, 16.0)
@@ -105,6 +106,17 @@ static func set_disabled(button: Button, disabled: bool) -> void:
 func mark_selected(button: Button) -> void:
 	var variation: String = String(button.theme_type_variation)
 	button.theme_type_variation = StringName("Selected" + (variation if variation != "" and variation != "Button" else "Button"))
+
+
+static func pack_capacity(model: Dictionary) -> int:
+	return V101ProfileItems.PACK_CAPACITY if bool(model.get("v101", false)) else Inventory.DEFAULT_CAPACITY
+
+
+## Only the existing typed Pack action gets the chest glyph; its hit target is unchanged.
+static func apply_pack_icon(button: Button, model: Dictionary) -> void:
+	if bool(model.get("v101", false)):
+		button.icon = icon("chest")
+		button.add_theme_constant_override("icon_max_width", PACK_ICON_EXTENT)
 
 
 static func icon(icon_name: String) -> Texture2D:

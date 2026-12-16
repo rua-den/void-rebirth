@@ -2,8 +2,6 @@ extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 
-## Real pack capacity (same figure the HUD and menu captions show); the screen never enforces it.
-const PACK_CAPACITY: int = 24
 const SLOT_TITLES: Dictionary = {"weapon": "WEAPON", "armor": "ARMOR", "trinket": "TRINKET"}
 const LOADOUT_LOCK_MESSAGE := "Gear is locked during a run. Use Return to Menu, then open Pack."
 const LIVE_WEAPON_ONLY := "Only Weapon can be swapped in battle. Other gear changes are in the menu."
@@ -31,16 +29,17 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	if String(model.get("app_state", "MENU")) != "MENU":
 		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var inventory: Array = model.get("inventory", [])
-	var full: bool = inventory.size() >= PACK_CAPACITY
+	var pack_limit := Widgets.pack_capacity(model)
+	var full: bool = inventory.size() >= pack_limit
 	var stash: Array = model.get("stash", []) if show_stash else []
-	var stash_full: bool = stash.size() >= V101ProfileItems.CAPACITY
+	var stash_full: bool = stash.size() >= V101ProfileItems.SHARED_STASH_CAPACITY
 
 	var header := HBoxContainer.new()
 	header.name = "InventoryHeader"
 	var title := widgets.styled_label("PACK & EQUIPMENT", &"EyebrowLabel")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	var capacity := widgets.chip("%d / %d" % [inventory.size(), PACK_CAPACITY], &"ChipDanger" if full else &"ChipGold")
+	var capacity := widgets.chip("%d / %d" % [inventory.size(), pack_limit], &"ChipDanger" if full else &"ChipGold")
 	capacity.name = "CapacityChip"
 	header.add_child(capacity)
 	panel.add_child(header)
@@ -134,7 +133,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		var slot := String(slot_key)
 		var equipped: Dictionary = equipment.get(slot, {})
 		var look: GearDisplay.Entry = _typed_look(equipped, slot) if typed else looks[StringName(slot)]
-		var card := _card(look, not equipped.is_empty(), slot, true)
+		var card := _card(look, not equipped.is_empty(), slot, true, "", typed)
 		card.name = "Slot_%s" % slot
 		var column: VBoxContainer = card.get_meta("text")
 		var side: HBoxContainer = card.get_meta("side")
@@ -178,7 +177,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 			look.display_name = Widgets.humanize(String(template_id))
 			look.description = ""
 		var item_id: String = String(entry.get("item_instance_id", ""))
-		var row := _card(look, false, String(look.slot), false, item_id if typed else "")
+		var row := _card(look, false, String(look.slot), false, item_id if typed else "", typed)
 		row.name = "Item_%s" % item_id
 		if typed and not item_id.is_empty() and item_id == new_pack_item:
 			var badge := widgets.chip("NEW", &"ChipGold")
@@ -233,7 +232,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 
 static func _build_stash(panel: VBoxContainer, stash: Array, action: Callable, can_act: bool,
 		pack_full: bool, stash_full: bool, widgets: Widgets, inspect: Callable) -> void:
-	var heading := widgets.styled_label("SHARED STASH  %d / %d" % [stash.size(), V101ProfileItems.CAPACITY], &"MutedLabel")
+	var heading := widgets.styled_label("SHARED STASH  %d / %d" % [stash.size(), V101ProfileItems.SHARED_STASH_CAPACITY], &"MutedLabel")
 	heading.name = "SharedStashHeading"
 	panel.add_child(heading)
 	if stash_full:
@@ -257,7 +256,7 @@ static func _build_stash(panel: VBoxContainer, stash: Array, action: Callable, c
 	for entry: Dictionary in stash:
 		var look := _typed_look(entry, String(entry.get("slot_id", "")))
 		var id := String(entry.get("item_instance_id", ""))
-		var row := _card(look, false, String(look.slot), false, id)
+		var row := _card(look, false, String(look.slot), false, id, true)
 		row.name = "StashItem_%s" % id
 		var withdraw := _stash_button(widgets, action, id, false, can_act and not pack_full)
 		if pack_full:
@@ -293,9 +292,12 @@ static func _typed_look(row: Dictionary, slot: String) -> GearDisplay.Entry:
 
 ## One gear card: icon, slot and tier caption, tier-coloured name, description. Buttons go in meta "side".
 static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot: bool = false,
-		instance_id: String = "") -> PanelContainer:
+		instance_id: String = "", typed: bool = false) -> PanelContainer:
 	var tier_color: Color = GearIcon.tier_color(look.tier)
 	var card := PanelContainer.new()
+	# The new icon size does not shrink the row or its separate action hit targets.
+	if typed:
+		card.custom_minimum_size.y = 72.0
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("17202b") if not equipped else Color("221d12")
 	box.border_color = VoidTokens.GOLD if equipped else VoidTokens.PANEL_EDGE
@@ -310,7 +312,9 @@ static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	card.add_child(line)
-	var icon: Control = GearIcon.create(look, 56.0, look.tier == 0 and not equipped)
+	var icon: Control = GearIcon.create(look, Widgets.PACK_ICON_EXTENT if typed else 56.0,
+		look.tier == 0 and not equipped)
+	icon.name = "ItemIcon"
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(icon)
 	var text := VBoxContainer.new()

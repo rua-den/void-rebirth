@@ -1182,7 +1182,7 @@ func test_first_loot_order_full_pack_and_previous_policy_state_keep_rng_exact() 
 		assert_eq(staged.profile["characters"]["char_1"].get("first_loot_state"), "consumed")
 		assert_eq(staged.rng_state, reference.state)
 	var before_full := profile.duplicate(true)
-	while owner.inventory(&"char_1").size() < V101ProfileItems.CAPACITY:
+	while owner.inventory(&"char_1").size() < V101ProfileItems.PACK_CAPACITY:
 		owner = owner.stage_admit(&"char_1", &"w1_starter_sword", &"bronze",
 			V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
 		if owner == null:

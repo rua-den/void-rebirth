@@ -552,7 +552,7 @@ func test_w1_runtime_full_stash_rejects_transfer_without_a_checkpoint() -> void:
 	assert_not_null(owner, diag.summary())
 	if owner == null:
 		return
-	for index: int in V101ProfileItems.CAPACITY:
+	for index: int in V101ProfileItems.SHARED_STASH_CAPACITY:
 		var id := StringName("item_%d" % owner.next_item_counter())
 		owner = owner.stage_admit(&"char_1", V101W1BattleContent.starter_id(&"sword"), &"bronze",
 			V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
@@ -566,7 +566,7 @@ func test_w1_runtime_full_stash_rejects_transfer_without_a_checkpoint() -> void:
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	var runtime := _w1_profile_runtime(store, catalog)
 	assert_eq(runtime.initialize(999).status, SaveLoadResult.STATUS_LOADED)
-	assert_eq(runtime.stash_ids().size(), V101ProfileItems.CAPACITY)
+	assert_eq(runtime.stash_ids().size(), V101ProfileItems.SHARED_STASH_CAPACITY)
 	var revision := runtime.revision()
 	var hashes := _save_file_hashes()
 	assert_false(runtime.menu_loadout(&"deposit", &"item_1", revision, true, diag))

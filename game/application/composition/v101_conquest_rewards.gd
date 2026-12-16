@@ -148,7 +148,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		var admitted_id := ""
 		if rolled.dropped:
 			status = LootDelivery.STATUS_REJECTED
-			if items.inventory(selected).size() < V101ProfileItems.CAPACITY:
+			if items.inventory(selected).size() < V101ProfileItems.PACK_CAPACITY:
 				var family := _starter_family(rolled.template_id)
 				items = items.stage_admit(selected, rolled.template_id, &"bronze",
 					V101W1BattleContent.starter_main_rolls(family),

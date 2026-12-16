@@ -58,7 +58,8 @@ func _click(main: Control, name: String) -> void:
 			button.pressed.emit()
 	await get_tree().process_frame
 
-func _fill_with_equipped_sword(store: ProfileSaveStore) -> V101ProfileRuntime:
+func _fill_with_equipped_sword(store: ProfileSaveStore,
+		target_count: int = V101ProfileItems.PACK_CAPACITY) -> V101ProfileRuntime:
 	var runtime := _runtime(store)
 	var diag := ValidationResult.new()
 	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, diag), diag.summary())
@@ -68,7 +69,7 @@ func _fill_with_equipped_sword(store: ProfileSaveStore) -> V101ProfileRuntime:
 	assert_not_null(items, diag.summary())
 	if items == null:
 		return runtime
-	while items.inventory(&"char_1").size() < V101ProfileItems.CAPACITY:
+	while items.inventory(&"char_1").size() < target_count:
 		items = items.stage_admit(&"char_1", &"w1_starter_wand", &"bronze",
 			V101W1BattleContent.starter_main_rolls(&"wand"),
 			V101W1BattleContent.starter_affix_rolls(), diag)
@@ -106,7 +107,7 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	var runtime := _fill_with_equipped_sword(store)
 	var main := _open(runtime, store)
 	await get_tree().process_frame
-	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_eq(runtime.inventory_ids().size(), 30)
 	var before: Dictionary = runtime.snapshot()["item_instances"]["item_2"].duplicate(true)
 	await _click(main, "MenuInventory")
 	assert_not_null(main.find_child("SharedStashHeading", true, false))
@@ -128,7 +129,7 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	assert_null(main.find_child("StashItem_item_2", true, false))
 	store.fault_hook = Callable()
 	await _click(main, "Deposit_item_2")
-	assert_eq(runtime.inventory_ids().size(), 23)
+	assert_eq(runtime.inventory_ids().size(), 29)
 	assert_eq(runtime.stash_ids(), [&"item_2"])
 	_assert_copy_number(main, "StashItem_item_2", "#2")
 	_assert_copy_number(main, "Item_item_3", "#3")
@@ -141,7 +142,7 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	assert_eq(runtime.snapshot(), persisted)
 	assert_eq(_runtime(store).snapshot(), persisted, "Cold runtime must restore the exact instance and rolls.")
 	await _click(main, "Withdraw_item_2")
-	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_eq(runtime.inventory_ids().size(), 30)
 	assert_true(runtime.stash_ids().is_empty())
 	assert_eq(runtime.snapshot()["item_instances"]["item_2"], before)
 	assert_null(main.find_child("NewLoot_item_2", true, false), "Withdrawal is not a new drop.")
@@ -197,3 +198,40 @@ func test_actual_admitted_reward_badges_only_its_instance_in_live_pack() -> void
 	assert_has(runtime.stash_ids(), StringName(id))
 	await _click(main, "Withdraw_" + id)
 	assert_null(main.find_child("NewLoot_" + id, true, false), "Reappearing from Stash is not a new drop.")
+
+
+func test_actual_loot_admits_exact_copy_into_thirtieth_slot() -> void:
+	var store := _store()
+	var runtime := _fill_with_equipped_sword(store, 29)
+	var before := runtime.snapshot()
+	var main := _open(runtime, store)
+	await get_tree().process_frame
+	assert_eq(runtime.inventory_ids().size(), 29)
+	await _click(main, "StartRun")
+	var game: MvpGame = main.get("_game")
+	game.clock().set_process(false)
+	var events: Array[Dictionary] = []
+	game.event_published.connect(func(row: Dictionary):
+		if row.get("type") == "enemy_reward":
+			events.append(row))
+	for ignored in 2000:
+		if not events.is_empty() or game.step() == null:
+			break
+	assert_eq(events.size(), 1, "Expected the deterministic first admitted drop.")
+	if events.is_empty():
+		return
+	var admitted := String(events[0].get("loot_item_instance_id", ""))
+	assert_eq(events[0]["loot_status"], LootDelivery.STATUS_ADMITTED)
+	assert_eq(admitted, "item_%d" % before["next_item_counter"])
+	assert_eq(runtime.inventory_ids().size(), 30)
+	assert_eq(String(runtime.inventory_ids().back()), admitted)
+	assert_eq(runtime.snapshot()["next_item_counter"], before["next_item_counter"] + 1)
+	await _click(main, "CombatInventory")
+	var cap := main.find_child("CapacityChip", true, false)
+	assert_not_null(cap)
+	if cap != null:
+		assert_eq((cap.get_child(0) as Label).text, "30 / 30")
+	assert_not_null(main.find_child("NewLoot_" + admitted, true, false))
+	var opens := _button(main, "CombatInventory")
+	if opens != null:
+		assert_string_contains(opens.text, "30 / 30")

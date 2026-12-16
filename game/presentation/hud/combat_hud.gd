@@ -5,7 +5,6 @@ const ProgressTrack = preload("res://game/presentation/hud/progress_track.gd")
 
 const BOSS_ID: String = "hollow_warden"
 const SPEEDS: Array[int] = [1, 2, 4]
-const INVENTORY_CAPACITY: int = 24
 const RENDER_FPS_UNAVAILABLE := "FPS —"
 
 ## Read-only combat status. Top row: player plate (upper left), area and wave plate (upper centre),
@@ -144,6 +143,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		side_plate.add_child(render_fps)
 	var inventory_toggle_button := widgets.hud_button(_inventory_text(model, inventory_open), "", toggle_inventory)
 	inventory_toggle_button.name = "CombatInventory"
+	Widgets.apply_pack_icon(inventory_toggle_button, model)
 	Widgets.set_disabled(inventory_toggle_button, not profile_ready or String(model.get("app_state", "")) == "FAILED")
 	inventory_toggle_button.custom_minimum_size.y = 52.0
 	side_plate.add_child(inventory_toggle_button)
@@ -297,7 +297,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	if inventory_toggle_button != null:
 		inventory_toggle_button.text = _inventory_text(model, inventory_open)
 	if menu_inventory_button != null:
-		menu_inventory_button.text = "%s PACK  ·  %d / %d" % ["CLOSE" if menu_inventory_open else "OPEN", model.get("inventory", []).size(), INVENTORY_CAPACITY]
+		menu_inventory_button.text = "%s PACK  ·  %d / %d" % ["CLOSE" if menu_inventory_open else "OPEN", model.get("inventory", []).size(), Widgets.pack_capacity(model)]
 	if pause_button != null:
 		var paused: bool = String(model.get("app_state", "")) == "PAUSED"
 		pause_button.set_meta("paused", paused)
@@ -356,7 +356,7 @@ static func _wave_text(model: Dictionary) -> String:
 
 
 static func _inventory_text(model: Dictionary, open: bool) -> String:
-	return "%s INVENTORY  ·  %d / %d" % ["CLOSE" if open else "OPEN", model.get("inventory", []).size(), INVENTORY_CAPACITY]
+	return "%s INVENTORY  ·  %d / %d" % ["CLOSE" if open else "OPEN", model.get("inventory", []).size(), Widgets.pack_capacity(model)]
 
 
 static func _level_text(model: Dictionary) -> String:

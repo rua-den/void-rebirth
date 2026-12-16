@@ -126,7 +126,10 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	start_button.custom_minimum_size.y = 62.0
 	Widgets.set_disabled(start_button, not profile_ready)
 	hero_panel.add_child(start_button)
-	var menu_inventory_button := widgets._button("%s PACK  ·  %d / 24" % ["CLOSE" if inventory_open else "OPEN", model.get("inventory", []).size()], actions["toggle_menu_inventory"])
+	var caption := "%s PACK  ·  %d / %d" % ["CLOSE" if inventory_open else "OPEN",
+		model.get("inventory", []).size(), Widgets.pack_capacity(model)]
+	var menu_inventory_button := widgets._button(caption, actions["toggle_menu_inventory"])
+	Widgets.apply_pack_icon(menu_inventory_button, model)
 	menu_inventory_button.name = "MenuInventory"
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)

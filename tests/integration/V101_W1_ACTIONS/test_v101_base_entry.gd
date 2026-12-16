@@ -2348,7 +2348,7 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 	var row: Dictionary = setup.characters.char_1
 	row.inventory = ["item_2"]
 	row.equipment = {"weapon": "item_1"}
-	for i: int in range(3, 26):
+	for i: int in range(3, V101ProfileItems.PACK_CAPACITY + 2):
 		var id := "item_%d" % i
 		var item: Dictionary = setup.item_instances.item_1.duplicate(true)
 		item.instance_id = id
@@ -2356,8 +2356,8 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 			item.main_stats[0].value = 25
 		setup.item_instances[id] = item
 		row.inventory.append(id)
-	setup.next_item_counter = 26
-	assert_eq(row.inventory.size(), V101ProfileItems.CAPACITY)
+	setup.next_item_counter = V101ProfileItems.PACK_CAPACITY + 2
+	assert_eq(row.inventory.size(), V101ProfileItems.PACK_CAPACITY)
 	var saved := store.save_snapshot(SaveSnapshot.create(setup))
 	assert_true(saved.succeeded(), saved.diagnostics.summary())
 	if not saved.succeeded():
@@ -2392,7 +2392,7 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 	assert_eq(settled.size(), 1)
 	assert_true(settled[0].accepted)
 	assert_eq(runtime.equipped_items().get(&"weapon"), &"item_3")
-	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.CAPACITY)
+	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
 	assert_eq(runtime.inventory_ids()[1], &"item_1")
 	assert_true((host.get("_sources") as Array)[0] == source)
 	assert_eq(game.get_read_model().stats.physical_atk, 130, "Replace the rolled input and apply the Sword passive exactly once.")
@@ -2409,7 +2409,7 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 	_step_to_live_outcome(game, settled, 3)
 	assert_true(settled[2].accepted)
 	assert_eq(runtime.equipped_items().get(&"weapon"), &"item_3")
-	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.CAPACITY)
+	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
 	var hashes := _hashes(DEFAULT_V2)
 	assert_eq(_ask_live_swap(game, before).reason, &"stale_weapon_view")
 	assert_eq(_hashes(DEFAULT_V2), hashes, "Old click cannot replay even when both physical item IDs are back in place.")
@@ -3204,13 +3204,13 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	var filled := seed.snapshot.duplicate_data()
 	filled.characters.char_1.equipment = {"weapon": "item_1"}
 	filled.characters.char_1.inventory = ["item_2"]
-	for i: int in range(3, 26):
+	for i: int in range(3, V101ProfileItems.PACK_CAPACITY + 2):
 		var id := "item_%d" % i
 		var item: Dictionary = filled.item_instances.item_1.duplicate(true)
 		item.instance_id = id
 		filled.item_instances[id] = item
 		filled.characters.char_1.inventory.append(id)
-	filled.next_item_counter = 26
+	filled.next_item_counter = V101ProfileItems.PACK_CAPACITY + 2
 	assert_true(store.save_snapshot(SaveSnapshot.create(filled)).succeeded())
 	var viewport := _live_pack_viewport(Vector2i(1280, 720))
 	var main := _open_default(viewport)
@@ -3223,9 +3223,9 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _mouse_click(main, "CombatInventory")
-	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_eq(runtime.inventory_ids().size(), 30)
 	var cap := main.find_child("CapacityChip", true, false)
-	assert_eq((cap.get_child(0) as Label).text, "24 / 24")
+	assert_eq((cap.get_child(0) as Label).text, "30 / 30")
 	var wand := _button(main, "Equip_item_2")
 	assert_false(wand.disabled, "Full Pack still swaps its occupied Weapon at the actual viewport pointer.")
 	assert_true(_button(main, "Unequip_weapon").disabled)
@@ -3237,7 +3237,7 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	if outcomes.is_empty():
 		return
 	assert_true(outcomes[0].accepted)
-	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_eq(runtime.inventory_ids().size(), 30)
 	assert_eq(runtime.inventory_ids()[0], &"item_1")
 	assert_eq(runtime.weapon_family(), &"wand")
 	assert_eq(runtime.snapshot().item_instances, filled.item_instances)
