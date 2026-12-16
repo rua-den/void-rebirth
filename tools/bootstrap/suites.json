@@ -274,6 +274,19 @@
         "tests/integration/V101_W2_BASE/test_v101_pack_recovery.gd",
         "tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd"
       ]
+    },
+    {
+      "id": "V101_W2_LOOT_QUALITY",
+      "scripts": [
+        "tests/unit/V101_W2_LOOT/test_equipment_quality_roll.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_WALLET",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/test_v101_wallet_wire.gd",
+        "tests/integration/V101_W2_BASE/test_v101_wallet_store.gd"
+      ]
     }
   ]
 }

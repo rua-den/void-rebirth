@@ -587,6 +587,7 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 	whole["settings"] = {}
 	for row: Dictionary in whole["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(whole))
 	_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, JSON.stringify(whole))
 	var old_hashes := _save_file_hashes()
@@ -596,15 +597,17 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 		return
 	var normalized := loaded.snapshot.duplicate_data()
 	var expected := whole.duplicate(true)
-	expected["settings"] = {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1"}
+	expected["settings"] = {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
+		"wallet_schema": V101ProfileSaveCodec.WALLET_SCHEMA}
 	for row: Dictionary in expected["characters"].values():
 		row["first_loot_state"] = "eligible"
+		row["wallet"] = {"gold": "0", "cogs": "0"}
 	var expected_first: Dictionary = expected["characters"]["char_1"]
 	expected_first["exp"] = 100
 	expected_first["exp_reserve"] = 500
 	expected_first["mastery_by_family"] = {"sword": 200, "wand": 0}
 	expected["characters"]["char_2"]["exp"] = 300
-	assert_eq(normalized, expected, "Only denomination and raw progression numerators may change.")
+	assert_eq(normalized, expected, "Only known progression, first-loot and zero-wallet fields may normalize.")
 	assert_eq(_save_file_hashes(), old_hashes, "World/item/roll and both on-disk copies are exact on read.")
 	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
 	assert_false(store.save_snapshot(loaded.snapshot).succeeded())
@@ -630,7 +633,8 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 	if reopened.has_profile():
 		assert_eq(reopened.snapshot.duplicate_data(), expected)
 	var decoded := JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + ProfileSaveStore.FILE_NAME)) as Dictionary
-	assert_eq(decoded.get("settings"), {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1"})
+	assert_eq(decoded.get("settings"), {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
+		"wallet_schema": V101ProfileSaveCodec.WALLET_SCHEMA})
 	assert_eq(int(decoded["characters"]["char_1"]["exp"]), 100)
 	assert_false(V101ProfileSaveCodec.validate(whole, _catalog()).is_valid(), "Only canonical marked writes are allowed.")
 
@@ -643,6 +647,7 @@ func test_unknown_or_overflowing_units_preserve_either_v2_copy_before_any_fallba
 	overflow["settings"] = {}
 	for row: Dictionary in overflow["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	overflow["characters"]["char_2"]["mastery_by_family"] = {"wand": 90071992547410}
 	for bad: Dictionary in [unknown, overflow]:
 		for in_primary: bool in [true, false]:
@@ -673,6 +678,7 @@ func test_previous_cents_wire_preserves_old_rolls_and_never_regrants_ambiguous_a
 	old["settings"] = {"progression_units": "points_x100"}
 	for row: Dictionary in old["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	old["characters"]["char_1"]["attempt_counter"] = 5
 	old["characters"]["char_1"]["exp"] = 155
 	assert_true(old["characters"]["char_1"]["reward_claim_ids"].is_empty(), "Compacted prior claims don't prove eligibility.")
@@ -686,6 +692,9 @@ func test_previous_cents_wire_preserves_old_rolls_and_never_regrants_ambiguous_a
 		return
 	var expected := old.duplicate(true)
 	expected["settings"]["first_loot_policy"] = "w1_first_valid_pick_v1"
+	expected["settings"]["wallet_schema"] = V101ProfileSaveCodec.WALLET_SCHEMA
+	for row: Dictionary in expected["characters"].values():
+		row["wallet"] = {"gold": "0", "cogs": "0"}
 	expected["characters"]["char_1"]["first_loot_state"] = "legacy_unknown"
 	expected["characters"]["char_2"]["first_loot_state"] = "eligible"
 	assert_eq(loaded.snapshot.duplicate_data(), expected, "Attempt-zero is unambiguous, but empty post-attempt history isn't.")

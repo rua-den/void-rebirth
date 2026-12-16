@@ -1768,6 +1768,7 @@ func test_legacy_v2_read_only_normalization_does_not_arm_periodic_menu_save() ->
 	wire["settings"] = {}
 	for row: Dictionary in wire["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	var encoded := JSON.stringify(wire)
 	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.FILE_NAME, encoded))
 	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.BACKUP_NAME, encoded + "\n"))
@@ -1778,6 +1779,7 @@ func test_legacy_v2_read_only_normalization_does_not_arm_periodic_menu_save() ->
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	assert_true(runtime.is_ready())
 	assert_eq(runtime.snapshot()["settings"]["progression_units"], "points_x100")
+	assert_eq(runtime.snapshot()["characters"]["char_1"]["wallet"], {"gold": "0", "cogs": "0"})
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	game.clock().set_process(false)
 	var wall: Array[int] = [0]

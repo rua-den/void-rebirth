@@ -10,6 +10,7 @@ const UNSUPPORTED_NAME := "profile.unsupported.json"
 const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
 const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailable"
 const _FIRST_LOOT_POLICY_UNAVAILABLE: StringName = &"first_loot_policy_unavailable"
+const _WALLET_WIRE_UNAVAILABLE: StringName = &"wallet_wire_unavailable"
 
 var save_directory: String = "user://saves/"
 const V101_DIRECTORY := "user://saves_v101/"
@@ -289,7 +290,8 @@ func _preflight_v101(primary: String, backup: String, diag: ValidationResult) ->
 	for path: String in [primary, backup]:
 		var inspected := _inspect_existing(path)
 		inspections[path] = inspected
-		if inspected.classification in [_CONTENT_UNAVAILABLE, _PROGRESSION_UNITS_UNAVAILABLE, _FIRST_LOOT_POLICY_UNAVAILABLE]:
+		if inspected.classification in [_CONTENT_UNAVAILABLE, _PROGRESSION_UNITS_UNAVAILABLE,
+				_FIRST_LOOT_POLICY_UNAVAILABLE, _WALLET_WIRE_UNAVAILABLE]:
 			diag.merge(inspected.diagnostics)
 	return inspections
 
@@ -352,6 +354,8 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 				classification = _PROGRESSION_UNITS_UNAVAILABLE
 			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_FIRST_LOOT_POLICY):
 				classification = _FIRST_LOOT_POLICY_UNAVAILABLE
+			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_WALLET_WIRE):
+				classification = _WALLET_WIRE_UNAVAILABLE
 		return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	if candidate_validator.is_valid():
 		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"].duplicate(true))

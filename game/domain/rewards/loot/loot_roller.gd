@@ -86,9 +86,14 @@ func _pick(result: LootRollResult, table_id: StringName, rng: RandomNumberGenera
 func template_for_roll(table_id: StringName, roll: int) -> StringName:
 	if not _content.tables.has(table_id) or roll < 1:
 		return &""
+	return id_for_weight_roll(_content.tables[table_id]["ids"], _content.tables[table_id]["weights"], roll)
+
+
+## Pure ordered walk; callers own validation of parallel IDs/positive weights.
+static func id_for_weight_roll(ids: Array, weights: Array, roll: int) -> StringName:
+	if roll < 1:
+		return &""
 	var remaining: int = roll
-	var ids: Array = _content.tables[table_id]["ids"]
-	var weights: Array = _content.tables[table_id]["weights"]
 	for index: int in ids.size():
 		remaining -= weights[index]
 		if remaining <= 0:
