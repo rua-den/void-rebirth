@@ -2336,3 +2336,71 @@ func test_live_weapon_one_write_consumes_proven_closed_receipts_after_failed_wav
 	assert_eq(writes, [1], "No second timed checkpoint for the already accepted graph or receipt prefix.")
 	assert_eq(_hashes(DEFAULT_V1), v1)
 	game.profile_store.fault_hook = Callable()
+
+
+func test_live_weapon_success_clears_the_failed_return_notice_after_the_pending_write() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _start_live_weapon_scene(&"sword")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var outcomes := _watch_live_swaps(game)
+	var pending := _ask_live_swap(game, _wire_live_swap(game, &"item_2"))
+	assert_true(pending.accepted)
+	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(game.return_to_menu().accepted)
+	assert_true(game.save_notice.to_lower().contains("try return"))
+	assert_eq(outcomes.size(), 0)
+	assert_eq(runtime.weapon_family(), &"sword")
+	game.profile_store.fault_hook = Callable()
+	_step_to_live_outcome(game, outcomes)
+	assert_eq(outcomes[0].id, pending.action_id)
+	assert_true(outcomes[0].accepted)
+	assert_eq(runtime.weapon_family(), &"wand")
+	assert_false(runtime.has_checkpoint_changes())
+	assert_eq(game.save_notice, "", "A completed whole-graph write clears only the earlier stale failure.")
+	assert_eq(game.last_message, "Weapon swapped.")
+
+
+func test_live_weapon_prepared_writer_cannot_heal_bound_actor_but_can_heal_other_actor() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _start_live_weapon_scene(&"sword")
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var host := game.session.host()
+	var hero := game.director.player.duplicate_ref()
+	var actor := host.actor_state(hero)
+	var foe := _live_wave_body(game, 300.0)
+	assert_not_null(foe)
+	if foe == null:
+		return
+	var enemy := foe.actor()
+	for target: ActorCombatState in [actor, foe.state]:
+		var damage := DamageRequest.create_v101(target.actor(), target.actor(),
+			StatBlock.create(1, target.final_stats().physical_def + 5, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
+		assert_eq(target.apply_damage(damage).applied, 5)
+	var player_hp := actor.hp()
+	var enemy_hp := foe.state.hp()
+	var seen := _watch_live_swaps(game)
+	var calls: Array[Vector2i] = []
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_verify":
+			var healed_player := host.heal_actor(hero, 1)
+			var healed_enemy := host.heal_actor(enemy, 1)
+			calls.append(Vector2i(healed_player, healed_enemy))
+		return false
+	var pending := _ask_live_swap(game, _wire_live_swap(game, &"item_2"))
+	assert_true(pending.accepted)
+	_step_to_live_outcome(game, seen)
+	assert_eq(calls, [Vector2i(0, 1)], "Only the actor protected by the verified ticket refuses immediate external HP changes.")
+	assert_eq(actor.hp(), player_hp)
+	assert_eq(foe.state.hp(), enemy_hp + 1)
+	assert_true(seen[0].accepted)
+	assert_eq(runtime.weapon_family(), &"wand")
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+	game.profile_store.fault_hook = Callable()

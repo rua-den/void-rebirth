@@ -226,7 +226,7 @@ func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, dia
 
 ## Removes an actor without a death event or rewards (for example boss-wave cleanup, D01).
 func remove_actor(ref: ActorRef) -> bool:
-	if weapon_rebind_in_progress() and (_weapon_boundary.actor as ActorRef).equals(ref):
+	if _weapon_writer_holds_actor(ref):
 		return false
 	var combatant: Combatant = _find(ref)
 	if combatant == null:
@@ -237,8 +237,11 @@ func remove_actor(ref: ActorRef) -> bool:
 	return true
 
 
-## Application phase-5 heal hook (D01); stale/dead actors and nonpositive amounts restore zero.
+## Application phase-5 heal hook (D01). In a prepared, active Weapon callback
+## the protected actor's already previewed HP must not change before commit.
 func heal_actor(ref: ActorRef, amount: int) -> int:
+	if _weapon_writer_holds_actor(ref):
+		return 0
 	var combatant: Combatant = _find(ref)
 	if combatant == null:
 		return 0
@@ -476,6 +479,10 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 ## lifetime command may invalidate the already validated commit boundary.
 func weapon_rebind_in_progress() -> bool:
 	return _weapon_boundary.get("token") != null
+
+
+func _weapon_writer_holds_actor(ref: ActorRef) -> bool:
+	return weapon_rebind_in_progress() and (_weapon_boundary.actor as ActorRef).equals(ref)
 
 
 func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:

@@ -561,6 +561,7 @@ func _commit_live_weapon_swap(id: int) -> Dictionary:
 	_v101_weapon_view_guard = RefCounted.new()
 	_v101_autosave_observed_ms = -1
 	_v101_autosave_observed_revision = -1
+	save_notice = ""  # This verified whole-graph write supersedes any older storage failure.
 	return {"accepted": true, "reason": &"ok"}
 
 
