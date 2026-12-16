@@ -586,6 +586,7 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 	if director.run.phase != ConquestRun.Phase.WAVE:
 		return
 	if _v101 != null:
+		director.regenerate_player_if_due(V101W1BattleContent.BASE_HP_REGEN_PER_60_WAVE_TICKS)
 		if not _v101.has_reward_pilot() or not result.events.any(func(event: SimEvent) -> bool:
 			return event.type == SimEvent.ACTOR_DIED and not event.actor.equals(_player)):
 			return

@@ -6,6 +6,7 @@ extends RefCounted
 
 const FAMILIES: Array[StringName] = [&"sword", &"wand"]
 const ENEMIES: Array[StringName] = [&"grunt", &"swarmer", &"brute", &"hollow_warden"]
+const BASE_HP_REGEN_PER_60_WAVE_TICKS: int = 2
 const _STARTER_ATTACK := 20
 const _STARTER_HP := 4
 const _STARTER_AFFIX := &"starter_hp"

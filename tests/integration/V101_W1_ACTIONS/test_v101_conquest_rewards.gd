@@ -1221,3 +1221,237 @@ func _publish_fixture_items(profile: Dictionary, owner: V101ProfileItems,
 		character_id: StringName, diag: ValidationResult) -> void:
 	profile.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
 	profile["characters"][String(character_id)].merge(V101ItemWireCodec.encode_location(owner, character_id), true)
+
+
+func test_base_regen_counts_applied_wave_ticks_across_families_farm_and_speed() -> void:
+	var reference: Array[int] = []
+	for farm: bool in [false, true]:
+		for scale: int in [1, 4]:
+			for item_id: String in ["item_1", "item_2"]:
+				var store := _store()
+				var diag := ValidationResult.new()
+				var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag)
+				assert_true(seed.initialize(123).has_profile(), diag.summary())
+				if farm:
+					var completed := seed.snapshot()
+					completed["characters"]["char_1"]["world_progress"] = {"next_wave": 30,
+						"conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
+					assert_true(store.save_snapshot(SaveSnapshot.create(completed)).succeeded())
+				# Conquest has no reward Pilot. Farm has one, but no contact/death.
+				var main := _open(store, _pilot() if farm else null)
+				await get_tree().process_frame
+				var game: MvpGame = main.get("_game")
+				var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+				_hold_regen_fixture_player(game)
+				assert_true(game.equip(item_id, runtime.revision()).accepted)
+				assert_true(game.start_run(runtime.revision()).accepted)
+				game.clock().set_process(false)
+				# A headless DisplayServer can report its window as minimized.
+				game.clock().process_window_frame(0.0, false)
+				assert_false(game.clock().is_paused())
+				assert_eq(game.get_read_model()["run_mode"], "FARM" if farm else "CONQUEST")
+				assert_true(game.set_time_scale(scale).accepted)
+				var hero := _hero(game)
+				var hp_owner := game.session.host().actor_state(hero)
+				assert_not_null(hp_owner)
+				if hp_owner == null:
+					return
+				_injure_for_regen(hero, hp_owner, 3)
+				var start_profile := runtime.snapshot()
+				var start_hashes := _hashes()
+				var samples: Array[int] = []
+				var activity: Array[StringName] = []
+				game.session.stepped.connect(func(step: StepResult) -> void:
+					samples.append(hp_owner.max_hp() - hp_owner.hp())
+					for event: SimEvent in step.events:
+						if event.type in [SimEvent.ATTACK_HIT, SimEvent.ACTOR_DIED]:
+							activity.append(event.type))
+				@warning_ignore("integer_division")
+				for frame: int in range(120 / scale):
+					if game.director.run.wave_tick == 56:
+						assert_true(game.set_paused(true).accepted)
+						for paused_frame: int in 16:
+							assert_eq(game.clock().advance_frame(0.25), 0)
+						assert_eq(game.director.run.wave_tick, 56)
+						assert_eq(hp_owner.max_hp() - hp_owner.hp(), 3)
+						assert_null(game.step())
+						assert_true(game.set_paused(false).accepted)
+					assert_eq(game.clock().advance_frame(CombatConstants.DT), scale)
+				assert_eq(game.director.run.wave_tick, 120)
+				assert_eq(samples.size(), 120)
+				if samples.size() == 120:
+					assert_eq(_sample_regen_deficits(samples), [3, 1, 1, 1, 0],
+						"Deficit at ticks 59/60/61/119/120. Pulse +2, then only +1 at cap.")
+				if reference.is_empty():
+					reference = samples.duplicate()
+				else:
+					assert_eq(samples, reference, "Same logical HP trace at 1x/4x, both modes and weapon families.")
+				assert_true(activity.is_empty(), "No hit, enemy death, reward, or level-up accounts for the changed HP.")
+				assert_eq(runtime.snapshot(), start_profile)
+				assert_eq(_hashes(), start_hashes, "A periodic hit-point update does not save the profile.")
+				assert_true(game.stop_run().accepted)
+				main.queue_free()
+				await get_tree().process_frame
+				_clear_fixture()
+
+
+func test_base_regen_does_not_cross_intermission_and_wave_clear_heal_stays_distinct() -> void:
+	var main := _open(_store(), null)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	_hold_regen_fixture_player(game)
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var hero := _hero(game)
+	var hp_owner := game.session.host().actor_state(hero)
+	if hp_owner == null:
+		fail_test("No authoritative Base HP owner.")
+		return
+	_injure_for_regen(hero, hp_owner, 100)
+	for tick: int in 45:
+		assert_not_null(game.step())
+	assert_eq(game.director.run.wave_tick, 45)
+	assert_eq(game.session.spawner().pending_count(), 0)
+	var victims := 0
+	for entry: CombatantSnapshot in game.snapshot().actors:
+		if entry.team == Combatant.Team.ENEMY:
+			assert_true(_fixture_lethal(game, entry.actor.actor))
+			victims += 1
+	assert_eq(victims, 3)
+	var before_clear := hp_owner.hp()
+	assert_not_null(game.step())
+	assert_eq(game.director.run.phase, ConquestRun.Phase.INTERMISSION)
+	assert_eq(game.director.run.wave_tick, 46)
+	@warning_ignore("integer_division")
+	var percent_heal := hp_owner.max_hp() * 30 / 100
+	assert_eq(hp_owner.hp(), before_clear + percent_heal, "Keep the existing independent 30% wave-clear heal.")
+	var after_clear := hp_owner.hp()
+	for tick: int in WaveFixture.INTERMISSION_TICKS:
+		assert_not_null(game.step())
+		assert_eq(hp_owner.hp(), after_clear, "No periodic heal on off-wave ticks or the opening transition.")
+	assert_eq(game.director.run.wave, 2)
+	assert_eq(game.director.run.wave_tick, 0)
+	for tick: int in 59:
+		assert_not_null(game.step())
+	assert_eq(hp_owner.hp(), after_clear)
+	assert_not_null(game.step())
+	assert_eq(game.director.run.wave_tick, 60)
+	assert_eq(hp_owner.hp(), after_clear + 2, "Count the new Wave's own ticks, not the total simulation ticks.")
+	assert_true(game.stop_run().accepted)
+
+
+func test_due_regen_tick_cannot_revive_base_but_launched_wand_still_rewards() -> void:
+	var store := _store()
+	var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var profile := seed.snapshot()
+	profile["characters"]["char_1"]["exp"] = 2300
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var main := _open(store, _pilot())
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	_hold_regen_fixture_player(game)
+	assert_true(game.equip("item_2", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var hero := _hero(game)
+	var host := game.session.host()
+	var hp_owner := host.actor_state(hero)
+	if hp_owner == null:
+		fail_test("No authoritative Base HP owner.")
+		return
+	# Pin controllers and spatial fixture only. The real spawner, intent,
+	# scheduler, projectile, damage, deaths and rewards still run normally.
+	var sources: Array[IntentSource] = host.get("_sources")
+	sources.clear()
+	var enemy := _wait_for_enemy(game)
+	assert_false(enemy.is_none())
+	if enemy.is_none():
+		return
+	var bodies: Dictionary = host.get("_combatants")
+	var target: Combatant = bodies[enemy.actor_id]
+	target.position = Vector2(30.0, 0.0)
+	while host.tick() < 41:
+		assert_not_null(game.step())
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, enemy)), &"")
+	var authored_arrival := -1
+	while host.tick() < 59:
+		var step := game.step()
+		assert_not_null(step)
+		if step == null:
+			return
+		for event: SimEvent in step.events:
+			if event.type == SimEvent.PROJECTILE_RELEASED and event.actor.equals(hero):
+				authored_arrival = int(event.trajectory["arrival_tick"])
+	assert_eq(authored_arrival, 59, "Real Wand projectile arrives on the due regen tick.")
+	assert_eq(game.director.run.wave_tick, 59)
+	var lethal := DamageRequest.create_v101(enemy, hero, StatBlock.create(1, 10000, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(hp_owner.apply_damage(lethal).killed)
+	var resolved := game.step()
+	var deaths: Array[int] = []
+	for event: SimEvent in resolved.events:
+		if event.type == SimEvent.ACTOR_DIED:
+			deaths.append(event.actor.actor_id)
+	assert_eq(resolved.tick, 59, "Zero-indexed host tick 59 is active Wave tick 60.")
+	assert_eq(deaths, [hero.actor_id, enemy.actor_id])
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(hp_owner.hp(), 0)
+	assert_eq(hp_owner.level(), 1, "Neither periodic heal nor reward level reconciliation can revive the old body.")
+	assert_eq(runtime.selected_row()["level"], 2)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"wand": 10})
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+
+
+func test_stock_scene_regen_keeps_warrior_four_and_mage_fifty_two() -> void:
+	var path := "user://saves/w1_regen_stock_test/"
+	DirAccess.make_dir_recursive_absolute(path)
+	for name: String in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path + name)
+	var main := MAIN.instantiate() as Control
+	main.set("profile_store", ProfileSaveStore.create(path))
+	add_child_autofree(main)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	_hold_regen_fixture_player(game)
+	for choice: Array in [[&"warrior", 4], [&"mage", 52]]:
+		assert_true(game.select_character(choice[0]).accepted)
+		assert_true(game.start_run().accepted)
+		game.clock().set_process(false)
+		var hero := _hero(game)
+		var hp_owner := game.session.host().actor_state(hero)
+		assert_not_null(hp_owner)
+		if hp_owner == null:
+			break
+		var inflicted := DamageRequest.create(hero, hero, 70 + hp_owner.final_stats().physical_def)
+		assert_eq(hp_owner.apply_damage(inflicted).applied, 70)
+		var before := hp_owner.hp()
+		for tick: int in 59:
+			assert_not_null(game.step())
+		assert_eq(hp_owner.hp(), before)
+		assert_not_null(game.step())
+		assert_eq(hp_owner.hp() - before, choice[1])
+		assert_true(game.stop_run().accepted)
+	main.queue_free()
+	await get_tree().process_frame
+	for name: String in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path + name)
+	DirAccess.remove_absolute(path)
+
+
+func _hold_regen_fixture_player(game: MvpGame) -> void:
+	game.set("_player_source_factory", func(_policy: StringName, _actor: ActorRef,
+			_diag: ValidationResult) -> IntentSource: return IntentSource.new())
+
+
+func _injure_for_regen(hero: ActorRef, state: ActorCombatState, missing: int) -> void:
+	var hit := DamageRequest.create_v101(hero, hero, StatBlock.create(1, missing + state.final_stats().physical_def, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_eq(state.apply_damage(hit).applied, missing)
+
+
+func _sample_regen_deficits(samples: Array[int]) -> Array[int]:
+	return [samples[58], samples[59], samples[60], samples[118], samples[119]]
