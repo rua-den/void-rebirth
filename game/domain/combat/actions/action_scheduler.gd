@@ -257,6 +257,27 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 	out.append(action.duplicate_instance())
 
 
+## Phase 0 may replace a weapon binding only after foreground recovery and
+## after any still-owed release. A zero-recovery release can fall at end_tick.
+func can_rebind_weapon(source: ActorRef, tick: int) -> bool:
+	if not _valid_next_tick(tick) or source == null or source.generation != _generation or source.actor_id <= 0:
+		return false
+	var active: ActionInstance = _active.get(source.actor_id)
+	return active == null or (active.source.equals(source) and active.released and tick >= active.end_tick)
+
+
+## Called only on the accepted rebind, never on prepare. Unstarted weapon
+## intents have paid nothing. Do not touch committed actions, class requests,
+## accepted cancel fences, cooldowns or the delivery's admitted flight copies.
+func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int) -> bool:
+	if not can_rebind_weapon(source, tick):
+		return false
+	var pending: ActionInstance = _pending.get(source.actor_id)
+	if pending != null and pending.definition.category in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]:
+		_pending.erase(source.actor_id)
+	return true
+
+
 func cooldown_ready_tick(source: ActorRef, group: StringName) -> int:
 	if source == null or source.generation != _generation:
 		return -1

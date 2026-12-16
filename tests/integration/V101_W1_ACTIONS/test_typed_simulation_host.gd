@@ -613,3 +613,222 @@ func test_w1_typed_projection_filters_forged_scope_and_missing_release_metadata(
 		assert_eq(rows[0].generation, 1)
 		assert_eq(rows[0].character_id, &"char_1")
 		assert_false(rows[0].has("actor_position"), "Unknown position is not guessed.")
+
+
+func _w1_stationary_actor(host: SimulationHost, family: StringName, fast_cast: bool = false) -> ActorRef:
+	var rows: Array[TypedStatContribution] = []
+	if fast_cast:
+		rows.append(TypedStatContribution.create(&"fixture_fast_cast", StatRegistry.CAST_SPEED, StatRegistry.FLAT, 10000))
+	var diag := ValidationResult.new()
+	var player := host.register_actor(V101W1BattleContent.player_spawn(&"char_1", family, 1,
+		Vector2.ZERO, rows), diag)
+	assert_not_null(player, diag.summary())
+	return player
+
+
+func _w1_flight_receiver(host: SimulationHost) -> ActorRef:
+	# Stationary typed receiver with explicit fixture stats; no enemy controller.
+	var spawn := V101W1BattleContent.enemy_spawn(&"brute", Vector2(90, 0), 1)
+	spawn.profile.base.max_hp = 300
+	spawn.profile.base.magic_def = 40
+	var diag := ValidationResult.new()
+	var target := host.register_actor(spawn, diag)
+	assert_not_null(target, diag.summary())
+	return target
+
+
+func _rebind_methods_present(host: SimulationHost) -> bool:
+	var found: bool = host.has_method(&"can_prepare_weapon_rebind") and host.has_method(&"prepare_weapon_rebind") \
+		and host.has_method(&"commit_weapon_rebind")
+	assert_true(found, "Only the actual actor-bound phase-0 capability can prepare and consume a rebind.")
+	return found
+
+
+func test_w1_authorized_phase_zero_rebind_preserves_detached_wand_impact() -> void:
+	var host := _host()
+	if not _rebind_methods_present(host):
+		host.stop()
+		return
+	var player := _w1_stationary_actor(host, &"wand")
+	var other_player := _w1_stationary_actor(host, &"wand")
+	var distant := _w1_flight_receiver(host)
+	var near := _spawn(host, Combatant.Team.ENEMY, Vector2(24, 0))
+	var rows: Array[TypedStatContribution] = []
+	var sword := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, rows)
+	var wrong_lane: Array[ActionDef] = [sword.action_definitions[0].duplicate_def(), sword.action_definitions[1].duplicate_def()]
+	wrong_lane[1].cooldown_group = &"fixture_invalid_lane"
+
+	assert_false(bool(host.call(&"can_prepare_weapon_rebind", player)))
+	assert_null(host.call(&"prepare_weapon_rebind", player, sword.action_definitions, sword.normal_action_id))
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, distant)), &"")
+	var start := host.step().events[0]
+	assert_eq([start.tick, start.release_tick, start.end_tick], [0, 12, 30])
+	assert_eq(start.action_def_id, &"w1_wand_normal")
+	_advance(host, 12)
+	var released := host.step().events[0]
+	assert_eq(released.type, SimEvent.PROJECTILE_RELEASED)
+	assert_eq(released.tick, 12)
+	assert_eq(released.trajectory.arrival_tick, 30)
+
+	assert_eq(host.queue_boundary_action(player, 1, func() -> void:
+		assert_false(bool(host.call(&"can_prepare_weapon_rebind", player)))
+		assert_null(host.call(&"prepare_weapon_rebind", player, sword.action_definitions, sword.normal_action_id))
+	), &"")
+	host.step()
+	_advance(host, 30)
+	assert_eq(host.actor_state(distant).hp(), 300)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 1)
+	assert_eq(host.submit_attack(AttackIntent.create(2, player, distant, &"w1_wand_active")), &"")
+	var witness := {"token": null, "commit": false, "publications": 0}
+	host.boundary_action_completed.connect(func(id: int, _value: Variant) -> void:
+		if id == 2:
+			witness.publications += 1
+			assert_false(bool(host.call(&"can_prepare_weapon_rebind", player)))
+			assert_false(bool(host.call(&"commit_weapon_rebind", player, witness.token)))
+	)
+	assert_eq(host.queue_boundary_action(player, 2, func() -> void:
+		assert_true(bool(host.call(&"can_prepare_weapon_rebind", player)))
+		assert_false(bool(host.call(&"can_prepare_weapon_rebind", other_player)))
+		assert_null(host.call(&"prepare_weapon_rebind", other_player, sword.action_definitions, sword.normal_action_id))
+		assert_null(host.call(&"prepare_weapon_rebind", player, wrong_lane, sword.normal_action_id))
+		assert_false(bool(host.call(&"commit_weapon_rebind", player, RefCounted.new())))
+		witness.token = host.call(&"prepare_weapon_rebind", player, sword.action_definitions, sword.normal_action_id)
+		assert_not_null(witness.token)
+		assert_false(bool(host.call(&"can_prepare_weapon_rebind", player)))
+		var prepared_id := sword.normal_action_id
+		sword.action_definitions[0].range_units = 0.0
+		sword.action_definitions[0].action_id = &"mutated_after_prepare"
+		assert_false(bool(host.call(&"commit_weapon_rebind", other_player, witness.token)))
+		assert_false(bool(host.call(&"commit_weapon_rebind", ActorRef.create(2, player.actor_id), witness.token)))
+		witness.commit = host.call(&"commit_weapon_rebind", player, witness.token)
+		if witness.commit:
+			# Change only the test actor's current stats via their existing authority.
+			# The pending delivery must not adopt these inputs after release.
+			var new_rows: Array[TypedStatContribution] = [
+				TypedStatContribution.create(&"fixture_new_magic", StatRegistry.MAGIC_ATK, StatRegistry.FLAT, -40),
+				TypedStatContribution.create(&"fixture_new_physical", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 10),
+			]
+			assert_true(host.actor_state(player).change_stat_inputs_v101(1, new_rows).accepted)
+		assert_false(bool(host.call(&"commit_weapon_rebind", player, witness.token)))
+		assert_null(host.call(&"prepare_weapon_rebind", player, sword.action_definitions, prepared_id))
+	), &"")
+	var step := host.step()
+	assert_true(witness.commit)
+	assert_eq(witness.publications, 1)
+	assert_eq(host.snapshot().find(player).attack_range, 30.0)
+	assert_eq(host.snapshot().find(other_player).attack_range, 90.0)
+	assert_eq(host.actor_state(player).hp(), 220)
+	assert_eq(host.actor_state(player).final_stats().magic_atk, 40)
+	assert_eq([host.generation(), host.attempt_id(), step.tick], [1, 9, 30])
+	assert_eq(step.events.size(), 1, "Obsolete queued Wand active did not start or spend.")
+	if step.events.size() == 1:
+		var hit := step.events[0]
+		assert_eq(hit.type, SimEvent.ATTACK_HIT)
+		assert_eq(hit.action_sequence, start.action_sequence)
+		assert_eq(hit.origin_family_id, &"wand")
+		assert_eq(hit.action_def_id, &"w1_wand_normal")
+		assert_eq(hit.applied_damage, 40)
+	assert_eq(host.actor_state(distant).hp(), 260)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+	assert_eq(host.submit_attack(AttackIntent.create(3, player, near, &"w1_wand_normal")), IntentRejection.INVALID_PAYLOAD)
+	assert_eq(host.submit_attack(AttackIntent.create(3, player, near)), &"")
+	assert_eq(host.queue_boundary_action(player, 3, func() -> void:
+		assert_false(bool(host.call(&"commit_weapon_rebind", player, witness.token)))
+	), &"")
+	var sword_start := host.step().events[0]
+	assert_eq([sword_start.tick, sword_start.release_tick, sword_start.end_tick], [31, 43, 61])
+	assert_eq(sword_start.action_def_id, &"w1_sword_normal")
+	_advance(host, 43)
+	assert_eq(host.step().events[0].applied_damage, 78)
+	assert_eq(host.actor_state(distant).hp(), 260, "Old projectile resolved only once.")
+	host.stop()
+
+
+func test_w1_weapon_rebind_preserves_per_category_ready_ticks_with_shorter_cast_recovery() -> void:
+	var rows: Array[TypedStatContribution] = []
+	var wand := V101W1BattleContent.player_spawn(&"char_1", &"wand", 1, Vector2.ZERO, rows)
+	var sword := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, rows)
+	assert_eq(wand.action_definitions[0].cooldown_group, sword.action_definitions[0].cooldown_group)
+	assert_eq(wand.action_definitions[1].cooldown_group, sword.action_definitions[1].cooldown_group)
+	assert_ne(sword.action_definitions[0].cooldown_group, sword.action_definitions[1].cooldown_group)
+	assert_eq([wand.action_definitions[0].cooldown_ticks, sword.action_definitions[0].cooldown_ticks,
+		wand.action_definitions[1].cooldown_ticks, sword.action_definitions[1].cooldown_ticks], [30, 30, 60, 60])
+	for category: int in range(2):
+		var host := _host()
+		if not _rebind_methods_present(host):
+			host.stop()
+			return
+		var player := _w1_stationary_actor(host, &"wand", true)
+		var far := _w1_flight_receiver(host)
+		var near := _spawn(host, Combatant.Team.ENEMY, Vector2(24, 0))
+		var old_def := wand.action_definitions[category]
+		var same_lane := sword.action_definitions[category]
+		var other_lane := sword.action_definitions[1 - category]
+		assert_eq(host.submit_attack(AttackIntent.create(1, player, far, old_def.action_id)), &"")
+		var started := host.step().events[0]
+		assert_eq([started.release_tick, started.end_tick], [6, 15])
+		_advance(host, 15)
+		assert_eq(host.queue_boundary_action(player, 1, func() -> void:
+			var token: RefCounted = host.call(&"prepare_weapon_rebind", player, sword.action_definitions, sword.normal_action_id)
+			assert_true(bool(host.call(&"commit_weapon_rebind", player, token)))
+			assert_eq(host.submit_attack(AttackIntent.create(2, player, near, same_lane.action_id)), &"")
+		), &"")
+		var blocked := host.step()
+		assert_eq(blocked.events.size(), 0, "The same category retains its existing cooldown at recovery end.")
+		assert_eq(blocked.rejections.size(), 1)
+		if blocked.rejections.size() == 1:
+			assert_true(blocked.rejections[0].diagnostics.has_code(IntentRejection.ON_COOLDOWN))
+		assert_eq(host.submit_attack(AttackIntent.create(3, player, near, other_lane.action_id)), &"")
+		var independent := host.step().events[0]
+		assert_eq(independent.action_def_id, other_lane.action_id)
+		_advance(host, 24)
+		var hit := host.step().events[0]
+		assert_eq([hit.action_sequence, hit.origin_family_id, hit.applied_damage],
+			[started.action_sequence, &"wand", 40 if category == 0 else 80])
+		# The opposite action recovers at 46. Only the old active lane has a
+		# ready-at deadline beyond that; its exact 59/60 boundary must survive.
+		if category == 1:
+			_advance(host, 59)
+			assert_eq(host.submit_attack(AttackIntent.create(4, player, near, same_lane.action_id)), &"")
+			var before := host.step()
+			assert_eq(before.events.size(), 0)
+			assert_true(before.rejections[0].diagnostics.has_code(IntentRejection.ON_COOLDOWN))
+			assert_eq(host.submit_attack(AttackIntent.create(5, player, near, same_lane.action_id)), &"")
+			assert_eq(host.step().events[0].action_def_id, same_lane.action_id)
+		host.stop()
+
+
+func test_w1_weapon_rebind_rejects_stock_enemy_and_unused_boundary_token() -> void:
+	var host := _host()
+	if not _rebind_methods_present(host):
+		host.stop()
+		return
+	var rows: Array[TypedStatContribution] = []
+	var sword := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, rows)
+	var player := _w1_stationary_actor(host, &"wand")
+	var enemy := _w1_flight_receiver(host)
+	var witness := {"unused": null}
+	assert_eq(host.queue_boundary_action(enemy, 1, func() -> void:
+		assert_false(bool(host.call(&"can_prepare_weapon_rebind", enemy)))
+		assert_null(host.call(&"prepare_weapon_rebind", enemy, sword.action_definitions, sword.normal_action_id))
+	), &"")
+	assert_eq(host.queue_boundary_action(player, 2, func() -> void:
+		witness.unused = host.call(&"prepare_weapon_rebind", player, sword.action_definitions, sword.normal_action_id)
+		assert_not_null(witness.unused)
+		assert_null(host.call(&"prepare_weapon_rebind", player, sword.action_definitions, sword.normal_action_id))
+	), &"")
+	assert_eq(host.queue_boundary_action(player, 3, func() -> void:
+		assert_false(bool(host.call(&"commit_weapon_rebind", player, witness.unused)))
+	), &"")
+	host.step()
+	assert_eq(host.snapshot().find(player).attack_range, 90.0)
+	assert_true(host.start(2, ValidationResult.new(), 10, &"char_1"))
+	var stock := host.register_actor(ActorSpawn.from_fixture(&"warrior", Combatant.Team.PLAYER,
+		Vector2.ZERO, 1), ValidationResult.new())
+	assert_eq(host.queue_boundary_action(stock, 4, func() -> void:
+		assert_false(bool(host.call(&"can_prepare_weapon_rebind", stock)))
+		assert_false(bool(host.call(&"commit_weapon_rebind", stock, witness.unused)))
+		assert_null(host.call(&"prepare_weapon_rebind", stock, sword.action_definitions, sword.normal_action_id))
+	), &"")
+	host.step()
+	host.stop()

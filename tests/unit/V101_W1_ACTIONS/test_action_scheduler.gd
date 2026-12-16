@@ -302,3 +302,69 @@ func test_cancel_remains_accepted_when_allowed_successor_fails_start() -> void:
 		assert_eq(scheduler.cooldown_ready_tick(a.actor(), &"successor"), 0)
 		assert_eq(scheduler.cooldown_ready_tick(a.actor(), &"sword_normal"), 130)
 		assert_eq(_advance(scheduler, actors, 106, 112).size(), 0)
+
+
+func test_weapon_rebind_waits_for_unspent_zero_recovery_release_and_drops_only_unstarted_weapon() -> void:
+	var scheduler := ActionScheduler.create(1, 9)
+	assert_true(scheduler.has_method(&"can_rebind_weapon"), "The scheduler exposes its actual safe weapon boundary.")
+	assert_true(scheduler.has_method(&"discard_unstarted_weapon_for_rebind"))
+	if not scheduler.has_method(&"can_rebind_weapon"):
+		return
+	var actors := _actors()
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	var old := _sword()
+	old.recovery_ticks = 0
+	old.cancel_windows.clear()
+	old.cancel_successors.clear()
+	assert_eq(scheduler.submit(a.actor(), b.actor(), old), &"")
+	assert_eq(_advance(scheduler, actors, 0, 11).size(), 0)
+	var next := _wand()
+	assert_eq(scheduler.submit(a.actor(), b.actor(), next), &"")
+	assert_false(bool(scheduler.call(&"can_rebind_weapon", a.actor(), 12)), "End tick still owes its release.")
+	assert_false(bool(scheduler.call(&"discard_unstarted_weapon_for_rebind", a.actor(), 12)))
+	assert_eq(scheduler.submit(a.actor(), b.actor(), next), ActionScheduler.QUEUE_FULL)
+	var diag := ValidationResult.new()
+	assert_true(scheduler.begin_tick(12, actors, diag), diag.summary())
+	assert_false(bool(scheduler.call(&"can_rebind_weapon", a.actor(), 13)), "An open tick is not a boundary.")
+	assert_eq(scheduler.finish_tick(12, actors, diag).size(), 1)
+	# At begin_tick(12) the already queued action can start. A committed successor,
+	# unlike an unstarted weapon request, must not be cut off or discarded.
+	assert_false(bool(scheduler.call(&"can_rebind_weapon", a.actor(), 13)))
+	assert_false(bool(scheduler.call(&"can_rebind_weapon", ActorRef.create(2, 1), 13)))
+	assert_eq(_advance(scheduler, actors, 13, 41).size(), 1)
+	assert_true(bool(scheduler.call(&"can_rebind_weapon", a.actor(), 42)))
+	assert_false(bool(scheduler.call(&"can_rebind_weapon", a.actor(), 43)))
+	var queued := _sword()
+	assert_eq(scheduler.submit(a.actor(), b.actor(), queued), &"")
+	assert_true(bool(scheduler.call(&"discard_unstarted_weapon_for_rebind", a.actor(), 42)))
+	assert_eq(scheduler.cooldown_ready_tick(a.actor(), queued.cooldown_group), 0)
+	assert_eq(scheduler.take_cancelled().size(), 0)
+	assert_eq(scheduler.submit(a.actor(), b.actor(), queued), &"", "The same queue is free after a committed rebind.")
+	assert_eq(_advance(scheduler, actors, 42, 42).size(), 0)
+	assert_eq(scheduler.cooldown_ready_tick(a.actor(), queued.cooldown_group), 72)
+
+
+func test_weapon_rebind_leaves_an_unrelated_queued_class_action_and_its_resource_authority() -> void:
+	var scheduler := ActionScheduler.create(1, 9)
+	assert_true(scheduler.has_method(&"discard_unstarted_weapon_for_rebind"))
+	if not scheduler.has_method(&"discard_unstarted_weapon_for_rebind"):
+		return
+	var actors := _actors()
+	var a: Combatant = actors[1]
+	var b: Combatant = actors[2]
+	var class_skill := _sword()
+	class_skill.category = ActionDef.CLASS_ACTIVE
+	class_skill.action_id = &"fixture_class_skill"
+	class_skill.cooldown_group = &"fixture_class"
+	class_skill.resource_id = &"fixture_mana"
+	class_skill.resource_cost = 3
+	var ids: Array[StringName] = [class_skill.action_id]
+	assert_true(scheduler.register_class_actions(a.actor(), &"rank_1", ids, &"fixture_mana", 10, 10, 0, 1))
+	assert_eq(scheduler.submit(a.actor(), b.actor(), class_skill), &"")
+	assert_true(bool(scheduler.call(&"discard_unstarted_weapon_for_rebind", a.actor(), 0)))
+	assert_eq(scheduler.resource_amount(a.actor()), 10)
+	assert_eq(scheduler.submit(a.actor(), b.actor(), _sword()), ActionScheduler.QUEUE_FULL)
+	assert_eq(_advance(scheduler, actors, 0, 12).size(), 1)
+	assert_eq(scheduler.resource_amount(a.actor()), 7)
+	assert_eq(scheduler.cooldown_ready_tick(a.actor(), class_skill.cooldown_group), 30)

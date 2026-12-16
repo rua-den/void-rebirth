@@ -39,6 +39,7 @@ var _scheduler: ActionScheduler
 var _delivery: ActionDelivery
 var _bound_actions: Dictionary = {}
 var _normal_actions: Dictionary = {}
+var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
@@ -81,6 +82,7 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 func stop() -> void:
 	_dispatch_depth += 1
 	_running = false
+	_weapon_boundary.clear()
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
 	_combatants.clear()
@@ -192,17 +194,21 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 ## Only trusted spawn composition supplies the allowed action catalog. The host
 ## stores detached values and resolves intent IDs inside this actor's binding.
 func _validate_bound_actions(spawn: ActorSpawn, diag: ValidationResult) -> Dictionary:
-	var definitions: Dictionary = {}
 	if not spawn.contributions.is_empty():
 		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Legacy contributions in typed attempt.")
-		return definitions
-	for def: ActionDef in spawn.action_definitions:
+		return {}
+	return _detach_bound_actions(spawn.action_definitions, spawn.normal_action_id, diag)
+
+
+func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, diag: ValidationResult) -> Dictionary:
+	var definitions: Dictionary = {}
+	for def: ActionDef in actions:
 		if def == null or definitions.has(def.action_id):
 			diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Null or duplicate action.")
 			return {}
 		diag.merge(def.validate())
 		definitions[def.action_id] = def.duplicate_def()
-	var normal: ActionDef = definitions.get(spawn.normal_action_id)
+	var normal: ActionDef = definitions.get(normal_id)
 	if normal == null or normal.category != ActionDef.NORMAL:
 		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Bound normal action required.")
 		return {}
@@ -413,6 +419,71 @@ func queue_boundary_action(actor: ActorRef, action_id: int, callback: Callable) 
 	return &""
 
 
+## Only the running actor's trusted boundary callback may stage a weapon
+## binding, never a controller intent, completion listener or external caller.
+func can_prepare_weapon_rebind(actor: ActorRef) -> bool:
+	return not _weapon_boundary.has("token") and _can_rebind_weapon_at_boundary(actor)
+
+
+func _can_rebind_weapon_at_boundary(actor: ActorRef) -> bool:
+	if not _running or not _typed_attempt or _dispatch_depth != 1 or _weapon_boundary.is_empty() or actor == null:
+		return false
+	var owner: ActorRef = _weapon_boundary.actor
+	if not owner.equals(actor) or _weapon_boundary.attempt != _attempt_id or _weapon_boundary.tick != _tick:
+		return false
+	var combatant := _find(actor)  # validates current generation and lifetime
+	return (combatant != null and combatant.team == Combatant.Team.PLAYER and combatant.is_alive()
+		and _scheduler.can_rebind_weapon(actor, _tick))
+
+
+## Prepare once per callback. The token exposes no mutable definitions and can
+## only be consumed before this exact callback returns.
+func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName) -> RefCounted:
+	if not can_prepare_weapon_rebind(actor):
+		return null
+	var diag := ValidationResult.new()
+	var detached := _detach_bound_actions(actions, normal_id, diag)
+	if not diag.is_valid():
+		return null
+	var lanes := _weapon_rebind_lanes(detached, normal_id)
+	if lanes.is_empty() or lanes != _weapon_rebind_lanes(_bound_actions[actor.actor_id], _normal_actions[actor.actor_id]):
+		return null
+	var token := RefCounted.new()
+	_weapon_boundary["token"] = token
+	_weapon_boundary["actions"] = detached
+	_weapon_boundary["normal_id"] = normal_id
+	return token
+
+
+func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
+	if token == null or not _can_rebind_weapon_at_boundary(actor) or token != _weapon_boundary.get("token"):
+		return false
+	# All checks precede the first mutation. The host and scheduler stay in
+	# the same tick/lifetime; old admitted flights own their detached data.
+	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick):
+		return false
+	var detached: Dictionary = _weapon_boundary.actions
+	var normal: ActionDef = detached[_weapon_boundary.normal_id]
+	_bound_actions[actor.actor_id] = detached
+	_normal_actions[actor.actor_id] = normal.action_id
+	_find(actor).attack_range = normal.range_units
+	_weapon_boundary["token"] = null  # keep the slot spent until the callback exits
+	return true
+
+
+## The current narrow pilot can replace one normal and one weapon active.
+## Refuse other catalogs rather than replacing unrelated class actions or
+## changing either category's ready-at history.
+func _weapon_rebind_lanes(definitions: Dictionary, normal_id: StringName) -> Array[StringName]:
+	var normal: ActionDef = definitions.get(normal_id)
+	if definitions.size() != 2 or normal == null or normal.category != ActionDef.NORMAL:
+		return []
+	for def: ActionDef in definitions.values():
+		if def.category == ActionDef.WEAPON_ACTIVE and def.cooldown_group != normal.cooldown_group:
+			return [normal.cooldown_group, def.cooldown_group]
+	return []
+
+
 func snapshot() -> SimulationSnapshot:
 	var result := SimulationSnapshot.new()
 	result.generation = _generation
@@ -548,7 +619,10 @@ func _phase_commands(result: StepResult) -> void:
 		if int(action.generation) != _generation or actor == null or not actor.state.is_alive():
 			boundary_action_completed.emit(int(action.action_id), null)
 			continue
+		if _typed_attempt and actor.team == Combatant.Team.PLAYER:
+			_weapon_boundary = {"actor": owner, "attempt": _attempt_id, "tick": _tick}
 		var value: Variant = (action.callback as Callable).call()
+		_weapon_boundary.clear()
 		boundary_action_completed.emit(int(action.action_id), value)
 
 

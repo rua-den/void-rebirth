@@ -11,6 +11,9 @@ const _STARTER_ATTACK := 20
 const _STARTER_HP := 4
 const _STARTER_AFFIX := &"starter_hp"
 const _PILOT_TAG := &"w1_battle_core"
+# Per-actor category lanes preserve accepted cooldowns across weapon families.
+const _BASE_NORMAL_LANE := &"w1_base_normal"
+const _BASE_ACTIVE_LANE := &"w1_base_weapon_active"
 
 
 static func item_catalog() -> Dictionary:
@@ -93,7 +96,7 @@ static func player_spawn(character_id: StringName, family: StringName, level: in
 	var normal := _normal_weapon_action(family)
 	var active := normal.duplicate_def()
 	active.action_id = StringName("w1_%s_active" % family)
-	active.cooldown_group = active.action_id
+	active.cooldown_group = _BASE_ACTIVE_LANE
 	active.category = ActionDef.WEAPON_ACTIVE
 	active.coefficient_bps = 15000
 	active.cooldown_ticks = 60
@@ -161,7 +164,7 @@ static func _normal_weapon_action(family: StringName) -> ActionDef:
 	var normal := ActionDef.new()
 	normal.action_id = StringName("w1_%s_normal" % family)
 	normal.origin_family_id = family
-	normal.cooldown_group = normal.action_id
+	normal.cooldown_group = _BASE_NORMAL_LANE
 	normal.range_units = 30.0
 	normal.windup_ticks = 12
 	normal.recovery_ticks = 18
