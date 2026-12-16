@@ -716,13 +716,16 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 		if _v101.has_reward_pilot() and event.type == ConquestEvent.WAVE_COMPLETED:
 			if not director.run.farm:
 				_v101.note_conquest_completion(event.attempt_id, event.wave)
+			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
 		elif (_v101.has_reward_pilot() and event.type == ConquestEvent.CONQUEST_COMPLETED
 				and director.run.conquered() and director.run.is_boss_wave()
 				and _world_selection.consume_conquest_completed(event) == WorldSelectionService.Result.OK):
 			_v101.note_conquest_completion(event.attempt_id, event.wave, _world_state.snapshot())
+			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
 		elif event.type == ConquestEvent.RUN_FAILED:
+			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
 		return
 	if event.type == ConquestEvent.WAVE_COMPLETED:

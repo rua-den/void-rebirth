@@ -475,9 +475,18 @@ func _seeded_scene_matrix_trial(family: StringName, fps: int, scale: int, observ
 		game.combat_events_resolved.disconnect(Callable(main, "_on_combat_events_resolved"))
 		game.simulation_advanced.disconnect(Callable(main, "_on_simulation_advanced"))
 	var rewards: Array[Dictionary] = []
+	var active_receipts: Array[String] = []
 	game.event_published.connect(func(event: Dictionary) -> void:
-		if event.type == "enemy_reward":
-			rewards.append(event))
+		var kind := StringName(event.type)
+		if kind == &"enemy_reward":
+			rewards.append(event)
+			active_receipts.append(RewardEntitlementKey.create(StringName(event.character_id),
+				int(event.attempt_id), StringName(event.spawn_id)).to_string_key())
+		elif kind == ConquestEvent.WAVE_STARTED:
+			assert_true(active_receipts.is_empty(), "The prior scope completed before the next started.")
+		elif (kind in [ConquestEvent.CONQUEST_COMPLETED, ConquestEvent.RUN_FAILED]
+				or (kind == ConquestEvent.WAVE_COMPLETED and not game.director.run.is_boss_wave())):
+			active_receipts.clear())
 	var id := "item_2" if family == &"wand" else "item_1"
 	assert_true(game.equip(id, runtime.revision()).accepted)
 	assert_true(game.start_run(runtime.revision()).accepted)
@@ -498,7 +507,7 @@ func _seeded_scene_matrix_trial(family: StringName, fps: int, scale: int, observ
 	assert_eq(host.tick(), horizon, "All scene configurations stop at the same actual logical tick.")
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
 	assert_gt(rewards.size(), 0, "A trace without actual kill entitlements would not prove reward parity.")
-	assert_eq(runtime.selected_row()["reward_claim_ids"].size(), rewards.size())
+	assert_eq(runtime.selected_row()["reward_claim_ids"], active_receipts, "Committed completions retire only their receipt scope.")
 	assert_true(trace.any(func(cue: Array) -> bool: return cue[0] == SimEvent.ATTACK_HIT and cue[6] == family))
 	if observe and family == &"wand":
 		assert_gt(releases_in_view.size(), 0, "A real admitted Wand release must create pooled travel in the live scene.")

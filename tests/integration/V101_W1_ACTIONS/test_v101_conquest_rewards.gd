@@ -198,7 +198,7 @@ func test_real_conquest_awards_before_checkpoint_then_retries_without_reroll_and
 	assert_eq(game.session.attempt_id(), 2)
 	assert_eq(game.session.host().actor_state(_hero(game)).level(), 2)
 	assert_eq(runtime.snapshot()["item_instances"], after_death["item_instances"])
-	assert_eq(runtime.selected_row()["reward_claim_ids"], after_death["characters"]["char_1"]["reward_claim_ids"])
+	assert_eq(runtime.selected_row()["reward_claim_ids"], [], "A successful retry retains awards, not closed attempt receipts.")
 	var previous_count := rewards.size()
 	for tick: int in 1600:
 		game.step()
@@ -207,7 +207,7 @@ func test_real_conquest_awards_before_checkpoint_then_retries_without_reroll_and
 	assert_eq(rewards.size(), previous_count + 1)
 	if rewards.size() > previous_count:
 		assert_eq(rewards[-1].attempt_id, 2)
-		assert_eq(runtime.selected_row()["reward_claim_ids"].size(), previous_count + 1)
+		assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1, "The new attempt can earn the same scheduled spawn once.")
 	assert_true(game.stop_run().accepted)
 	assert_true(game.request_quit_checkpoint().succeeded())
 	var persisted := runtime.snapshot()
@@ -323,7 +323,7 @@ func test_real_delayed_wand_awards_level_on_mutual_death_without_reviving_base()
 		assert_eq(hp_owner.level(), 1, "Do not reconcile stats onto a corpse.")
 		assert_eq(runtime.selected_row()["level"], 2)
 		assert_eq(runtime.selected_row()["mastery_by_family"], {"wand": 6})
-		assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
+		assert_eq(runtime.selected_row()["reward_claim_ids"], [], "Terminal cleanup may retire the receipt, not the simultaneous award.")
 		assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
 		return
 	fail_test("No eligible genuine Wand delivery to validate same-tick defeat.")
@@ -389,6 +389,11 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	game.clock().set_process(false)
 	assert_eq(game.get_read_model()["run_mode"], "CONQUEST")
 	assert_eq(game.get_read_model()["wave"], 30)
+	var intervening_focuses: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == String(ConquestEvent.CONQUEST_COMPLETED):
+			assert_true(game.request_focus_checkpoint().succeeded())
+			intervening_focuses.append(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]))
 	var boss := ActorRef.none()
 	for tick: int in 30:
 		game.step()
@@ -405,6 +410,11 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	assert_eq(rewards.size(), 1)
 	if not rewards.is_empty():
 		assert_eq(rewards[0].loot_template_id, "w1_starter_sword")
+	assert_eq(intervening_focuses.size(), 1)
+	if intervening_focuses.size() == 1:
+		assert_false(intervening_focuses[0]["world_progress"]["conquest_complete"])
+		assert_eq(intervening_focuses[0]["reward_claim_ids"].size(), 1, "No boss trim before committed unlock.")
+	assert_eq(runtime.selected_row()["reward_claim_ids"], [])
 	var expected_world := {"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
 	assert_eq(runtime.selected_row()["world_progress"], expected_world)
 	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], expected_world)
@@ -442,6 +452,205 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	assert_eq(loaded_runtime.selected_row()["world_progress"], expected_world)
 	assert_true(loaded.stop_run().accepted)
 	await get_tree().process_frame
+
+
+func test_farm_receipts_bound_by_retired_scope_with_failed_checkpoint_and_late_replay() -> void:
+	var store := _store()
+	var pilot := _pilot()
+	var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var profile := seed.snapshot()
+	profile["characters"]["char_1"]["world_progress"] = {
+		"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var main := _open(store, pilot)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	var rng: RandomNumberGenerator = game.get("_loot_rng")
+	var current_deaths: Array[StepResult] = []
+	game.session.phase5_pre_spawn.connect(func(step: StepResult) -> void:
+		if step.events.any(func(event: SimEvent) -> bool:
+			return event.type == SimEvent.ACTOR_DIED and not event.actor.equals(_hero(game))):
+			current_deaths.append(step))
+	var first := _kill_farm_enemy(game)
+	assert_not_null(first)
+	if first == null:
+		return
+	var committed := runtime.snapshot()
+	assert_eq(committed["characters"]["char_1"]["reward_claim_ids"].size(), 1)
+	var premature := ConquestEvent.new()
+	premature.type = ConquestEvent.WAVE_COMPLETED
+	premature.character_id = first.character_id
+	premature.attempt_id = first.attempt_id
+	premature.session_generation = first.generation
+	premature.wave = game.director.run.wave
+	premature.cycle = game.director.run.cycle
+	runtime.note_retired_reward_scope(premature, game.director)
+	assert_true(game.request_focus_checkpoint().succeeded(), "A matching event envelope alone cannot close a live scope.")
+	assert_eq(runtime.snapshot(), committed)
+	var hashes := _hashes()
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	_finish_farm_cycle(game)
+	var closed := runtime.snapshot()
+	var retired: Array = closed["characters"]["char_1"]["reward_claim_ids"]
+	assert_gt(retired.size(), 1)
+	assert_eq(_hashes(), hashes)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), committed, "Crash/reopen before retry sees the last successful graph only.")
+	assert_true(game.save_notice.begins_with("Save failed"))
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	# No fake/reset scope: tick through the existing director to the next Farm cycle,
+	# where the exact old StepResult still has matching attempt, generation and character.
+	var next := _kill_farm_enemy(game)
+	assert_not_null(next)
+	if next == null:
+		return
+	assert_eq(game.director.run.cycle, 2)
+	var pending := runtime.snapshot()
+	var pending_claims: Array = pending["characters"]["char_1"]["reward_claim_ids"]
+	assert_eq(pending_claims.size(), retired.size() + 1)
+	var rollback_rng := rng.state
+	var revision := runtime.revision()
+	runtime.note_retired_reward_scope(premature, game.director)
+	game._on_phase5_pre_spawn(first)
+	game._on_phase5_pre_spawn(next)
+	assert_eq(runtime.snapshot(), pending, "Closed-wave and active duplicate delivery cannot re-award or reroll.")
+	assert_eq(rng.state, rollback_rng)
+	assert_eq(runtime.revision(), revision)
+	# Exercise failure after real primary rotation; recoverable backup remains exact.
+	store.fault_hook = func(phase: String) -> bool: return phase == "after_primary_to_backup"
+	assert_false(game.request_focus_checkpoint().succeeded())
+	assert_eq(runtime.snapshot(), pending, "Failed compaction retains full in-memory receipts/items.")
+	assert_false(FileAccess.file_exists(DIRECTORY + ProfileSaveStore.FILE_NAME))
+	assert_eq(FileAccess.get_sha256(DIRECTORY + ProfileSaveStore.BACKUP_NAME), hashes[ProfileSaveStore.FILE_NAME])
+	var recovered := V101ProfileRuntime.create(_store(), V101W1BattleContent.item_catalog(), ValidationResult.new(), pilot)
+	assert_true(recovered.initialize(991).has_profile())
+	assert_eq(recovered.snapshot(), committed)
+	store.fault_hook = Callable()
+	assert_true(game.request_focus_checkpoint().succeeded())
+	pending["characters"]["char_1"]["reward_claim_ids"] = [pending_claims[-1]]
+	assert_eq(runtime.snapshot(), pending, "Only closed prefix may disappear; newly earned receipt/EXP/items/rolls stay.")
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), pending)
+	assert_eq(runtime.revision(), revision, "Internal bookkeeping must not stale an otherwise current UI.")
+	assert_eq(rng.state, rollback_rng)
+	game._on_phase5_pre_spawn(first)
+	game._on_phase5_pre_spawn(next)
+	assert_eq(runtime.snapshot(), pending)
+	assert_eq(rng.state, rollback_rng)
+	# Actual authored Farm cycles, step/phase boundaries and existing save store.
+	# First closes cycle 2, then 8 more genuine cycles on the same attempt.
+	for cycle: int in range(2, 11):
+		if cycle != 2:
+			assert_not_null(_kill_farm_enemy(game))
+		assert_eq(game.director.run.cycle, cycle)
+		assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
+		_finish_farm_cycle(game)
+		assert_eq(runtime.selected_row()["reward_claim_ids"], [])
+		assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+	assert_gt(current_deaths.size(), 200)
+	assert_gt(int(runtime.selected_row()["level"]), 1)
+	assert_true(runtime.selected_row()["world_progress"]["conquest_complete"])
+	assert_eq(game.session.attempt_id(), 1)
+	assert_true(game.stop_run().accepted)
+	var exact := runtime.snapshot()
+	main.queue_free()
+	await get_tree().process_frame
+	var reopened := _open(_store(), pilot)
+	await get_tree().process_frame
+	var resumed: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_eq(resumed.snapshot(), exact, "Exact progressed and rolled graph survives reopen.")
+
+
+func test_attempt_retirement_needs_both_copies_and_only_touches_selected_history() -> void:
+	var store := _store()
+	var pilot := _pilot()
+	var catalog := V101W1BattleContent.item_catalog()
+	var seed := V101ProfileRuntime.create(store, catalog, ValidationResult.new())
+	assert_true(seed.initialize(123).has_profile())
+	var profile := seed.snapshot()
+	var first: Dictionary = profile["characters"]["char_1"]
+	first["attempt_counter"] = 5
+	first["reward_claim_ids"] = ["char_1|3|historical_reward", "char_1|5|active_at_stop"]
+	var second := V101ProfileSaveCodec.new_character("char_2", 915)
+	second["attempt_counter"] = 7
+	second["reward_claim_ids"] = ["char_2|7|keep_until_this_character_reserves"]
+	profile["characters"]["char_2"] = second
+	profile["next_character_counter"] = 3
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	var main := _open(store, pilot)
+	await get_tree().process_frame
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var game: MvpGame = main.get("_game")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	var primaries: Array[int] = []
+	store.fault_hook = func(phase: String) -> bool:
+		if phase == "after_temp_verify":
+			primaries.append(1)
+			return primaries.size() == 2
+		return false
+	assert_false(game.start_run(runtime.revision()).accepted)
+	assert_false(game.session.is_running())
+	var consumed := runtime.snapshot()
+	var row: Dictionary = consumed["characters"]["char_1"]
+	assert_eq(row["attempt_counter"], 6)
+	assert_eq(row["reward_claim_ids"], first["reward_claim_ids"])
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), consumed)
+	assert_eq(_saved_copy(ProfileSaveStore.BACKUP_NAME)["characters"]["char_1"]["attempt_counter"], 5)
+	assert_eq(consumed["characters"]["char_2"], second)
+	store.fault_hook = Callable()
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	assert_eq(game.session.attempt_id(), 7, "Failed reservation high-water is consumed, never reused.")
+	var compact := runtime.snapshot()
+	consumed["characters"]["char_1"]["attempt_counter"] = 7
+	consumed["characters"]["char_1"]["reward_claim_ids"] = []
+	assert_eq(compact, consumed)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), compact)
+	var backup := _saved_copy(ProfileSaveStore.BACKUP_NAME)
+	assert_eq(backup["characters"]["char_1"]["attempt_counter"], 7)
+	assert_eq(backup["characters"]["char_1"]["reward_claim_ids"], first["reward_claim_ids"], "The first copy still preserves prior receipts.")
+	assert_eq(backup["characters"]["char_2"], second)
+	assert_true(game.request_focus_checkpoint().succeeded())
+	assert_eq(_saved_copy(ProfileSaveStore.BACKUP_NAME), compact)
+	assert_true(game.stop_run().accepted)
+	assert_true(runtime.select_character(&"char_2", runtime.revision(), true, ValidationResult.new()))
+	assert_true(runtime.checkpoint_current().succeeded())
+	assert_eq(runtime.selected_row(), second, "A prior character's frontier cannot affect a newly selected row.")
+
+
+func _saved_copy(file: String) -> Dictionary:
+	var decoded := V101ProfileSaveCodec.decode(FileAccess.get_file_as_string(DIRECTORY + file),
+		V101W1BattleContent.item_catalog())
+	assert_true(decoded.diagnostics.is_valid(), decoded.diagnostics.summary())
+	return decoded.data
+
+
+func _kill_farm_enemy(game: MvpGame) -> StepResult:
+	for tick: int in 3200:
+		var enemy := _enemy(game)
+		if not enemy.is_none():
+			assert_true(_fixture_lethal(game, enemy))
+			return game.step()
+		if game.step() == null:
+			break
+	fail_test("No enemy in the expected live Farm cycle.")
+	return null
+
+
+func _finish_farm_cycle(game: MvpGame) -> void:
+	for tick: int in 3200:
+		for entry: CombatantSnapshot in game.snapshot().actors:
+			if entry.team == Combatant.Team.ENEMY and not _fixture_lethal(game, entry.actor.actor):
+				fail_test("Controlled Farm kill did not use the live HP owner.")
+				return
+		if game.step() == null or game.director.run.phase == ConquestRun.Phase.INTERMISSION:
+			break
+	assert_eq(game.director.run.phase, ConquestRun.Phase.INTERMISSION)
+	assert_true(game.session.spawner().is_last_retired_scope(
+		SpawnService.scope_rank_for_wave(game.director.run.wave, game.director.run.cycle)))
 
 
 func _fixture_lethal(game: MvpGame, target: ActorRef) -> bool:

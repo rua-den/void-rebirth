@@ -10,6 +10,9 @@ var _profile: Dictionary = {}
 var _items: V101ProfileItems
 var _revision: int = 0
 var _reward_pilot: V101ConquestRewards.Pilot
+# The selected row appends receipts in phase 5. Only a positively retired
+# scope may mark its existing prefix; later active-wave appends stay outside it.
+var _closed_receipt_prefix: int = 0
 
 
 ## Composition injects the same validated item catalog it used to bind the store.
@@ -197,7 +200,10 @@ func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: Validati
 	if not primary.succeeded():
 		return 0
 	_publish(candidate, _items, _revision + 1)
-	var backup := _store.save_snapshot(SaveSnapshot.create(_profile))
+	# All receipts from the first publication belong to older, non-reusable
+	# attempts. The second publication rotates the new high-water to backup
+	# before committing their removal in primary. Do not adopt it on failure.
+	var backup := _checkpoint_receipt_prefix(_receipt_count())
 	diag.merge(backup.diagnostics)
 	return attempt if backup.succeeded() else 0
 
@@ -213,10 +219,14 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 	var none: Array[Dictionary] = []
 	if not has_reward_pilot() or not has_selected_base() or not diag.is_valid():
 		return none
-	if (step == null or step.character_id != selected_id() or step.attempt_id != director.session.attempt_id()
-			or step.generation != director.session.generation() or step.attempt_id != int(selected_row()["attempt_counter"])):
+	if (step == null or director == null or director.run.phase != ConquestRun.Phase.WAVE
+			or step.character_id != selected_id() or step.attempt_id != director.session.attempt_id()
+			or step.attempt_id != director.run.attempt_id or step.generation != director.session.generation()
+			or step.attempt_id != int(selected_row()["attempt_counter"])):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "reward_attempt", "Stale reward scope.")
 		return none
+	# Collection requires live scope metadata: retired spawn→actor mappings
+	# are gone, including prior waves/cycles of this same generation/attempt.
 	var claims := V101ConquestRewards.collect(step, director, player)
 	var staged := V101ConquestRewards.stage(_profile, _items, claims, table, _reward_pilot, rng, diag)
 	if staged.is_empty():
@@ -244,6 +254,40 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 	return staged.events
 
 
+## The existing director emits these only after phase-5 awards and cleanup.
+## The rank proof, not text in a receipt/spawn id, defines a closed prefix.
+func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector) -> void:
+	if (event == null or director == null or not has_reward_pilot()
+			or not has_selected_base() or event.character_id != selected_id()):
+		return
+	if (event.attempt_id != int(selected_row()["attempt_counter"])
+			or event.attempt_id != director.session.attempt_id() or event.attempt_id != director.run.attempt_id
+			or event.session_generation != director.session.generation()
+			or event.wave != director.run.wave or event.cycle != director.run.cycle):
+		return
+	var expected_phase: ConquestRun.Phase
+	match event.type:
+		ConquestEvent.WAVE_COMPLETED:
+			if director.run.is_boss_wave():
+				return  # Boss compaction waits for the accepted ConquestCompleted unlock.
+			expected_phase = ConquestRun.Phase.INTERMISSION
+		ConquestEvent.CONQUEST_COMPLETED:
+			if event != director.run.completed_event():
+				return
+			expected_phase = ConquestRun.Phase.INTERMISSION
+		ConquestEvent.RUN_FAILED:
+			expected_phase = ConquestRun.Phase.FAILED
+		_:
+			return
+	var rank := SpawnService.scope_rank_for_wave(event.wave, event.cycle)
+	if director.run.phase != expected_phase or not director.session.spawner().is_last_retired_scope(rank):
+		return
+	if director.session.snapshot().actors.any(func(actor: CombatantSnapshot) -> bool:
+		return actor.team == Combatant.Team.ENEMY):
+		return
+	_closed_receipt_prefix = _receipt_count()
+
+
 ## Durable state records the next legal Conquest entry, not transient actors or queues.
 func note_conquest_completion(attempt_id: int, wave: int,
 		confirmed_unlocks: Array[StringName] = []) -> void:
@@ -262,10 +306,31 @@ func note_conquest_completion(attempt_id: int, wave: int,
 ## Unsupported selection is a readable preservation state, never a write target.
 func checkpoint_current() -> SaveResult:
 	if has_selected_base():
-		return _store.save_snapshot(SaveSnapshot.create(_profile))
+		return _checkpoint_receipt_prefix(_closed_receipt_prefix)
 	var no_change := SaveResult.new()
 	no_change.status = SaveResult.STATUS_OK
 	return no_change
+
+
+func _receipt_count() -> int:
+	var row: Dictionary = _profile["characters"][String(selected_id())]
+	return row["reward_claim_ids"].size()
+
+
+func _checkpoint_receipt_prefix(count: int) -> SaveResult:
+	if count <= 0 or count > _receipt_count():
+		return _store.save_snapshot(SaveSnapshot.create(_profile))
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(selected_id())]
+	var claims: Array = row["reward_claim_ids"]
+	row["reward_claim_ids"] = claims.slice(count)
+	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	if saved.succeeded():
+		# Same committed awards/items and no UI change. On failure leave the
+		# whole in-memory graph/frontier untouched for the next checkpoint.
+		_profile = candidate
+		_closed_receipt_prefix = 0
+	return saved
 
 
 func _item_row(id: StringName) -> Dictionary:
@@ -315,6 +380,8 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101Loa
 
 
 func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int) -> void:
+	if StringName(profile.get("last_character_id", "")) != selected_id():
+		_closed_receipt_prefix = 0
 	_profile = profile
 	_items = items
 	_revision = next_revision
