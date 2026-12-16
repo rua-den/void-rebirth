@@ -260,6 +260,19 @@
         "tests/unit/V101_W1_PERSISTENCE/test_item_wire_codec.gd",
         "tests/integration/V101_W1_PERSISTENCE/test_profile_v2_store.gd"
       ]
+    },
+    {
+      "id": "V101_W2_WEAPON_DEFS",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/weapon_definitions/test_trial_weapon_definitions.gd",
+        "tests/integration/V101_W2_BASE/weapon_definitions/test_trial_weapon_host_binding.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_PACK_STASH",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_pack_recovery.gd"
+      ]
     }
   ]
 }
