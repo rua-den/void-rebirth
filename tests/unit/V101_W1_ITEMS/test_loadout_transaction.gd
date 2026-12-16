@@ -72,7 +72,10 @@ func _spawn(items: V101ProfileItems, ctx: V101LoadoutContext) -> ActorCombatStat
 
 
 func _hurt(state: ActorCombatState, amount: int) -> void:
-	var hit := state.apply_damage(DamageRequest.create(ActorRef.create(1, 9), state.actor(), amount + 32))
+	var snapshot := state.final_stats()
+	snapshot.physical_atk = amount + 32
+	var hit := state.apply_damage(DamageRequest.create_v101(ActorRef.create(1, 9), state.actor(),
+		snapshot, DamageRequest.PHYSICAL, 10000))
 	assert_eq(hit.applied, mini(amount, hit.hp_before))
 
 

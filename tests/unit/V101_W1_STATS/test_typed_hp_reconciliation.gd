@@ -28,8 +28,11 @@ func _row(id: StringName, stat: StringName, amount: int) -> TypedStatContributio
 
 
 func _hurt(state: ActorCombatState, amount: int) -> DamageResult:
-	# Legacy physical request still uses the shared HP path. Typed channel is W1.04.
-	return state.apply_damage(DamageRequest.create(ActorRef.create(1, 9), state.actor(), amount + 32))
+	# Typed actor fixtures must use the matching spawn contract (PR2-F01).
+	var snapshot := state.final_stats()
+	snapshot.physical_atk = amount + 32
+	return state.apply_damage(DamageRequest.create_v101(ActorRef.create(1, 9), state.actor(),
+		snapshot, DamageRequest.PHYSICAL, 10000))
 
 
 func test_equip_and_remove_preserve_missing_hp_and_reapply_is_neutral() -> void:
