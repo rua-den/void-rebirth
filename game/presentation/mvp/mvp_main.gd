@@ -8,7 +8,7 @@ const InventoryScreen = preload("res://game/presentation/screens/inventory/inven
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 
-## Optional isolated profile store for harnesses and tests; null uses the default profile.
+## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
 var profile_store: ProfileSaveStore = null
 ## Bound V2 context for the same scene; no public launch option or alternate scene.
 var v101_profile_runtime: V101ProfileRuntime = null
@@ -59,36 +59,67 @@ func _ready() -> void:
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
-	_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
-	_game.state_changed.connect(_on_state_changed)
-	_game.simulation_advanced.connect(_on_simulation_advanced)
-	_game.combat_events_resolved.connect(_on_combat_events_resolved)
-	_game.event_published.connect(_on_event)
-	_game.action_rejected.connect(_on_rejected)
-	_game.action_completed.connect(_on_action_completed)
+	var binding := ValidationResult.new()
+	if profile_store == null and v101_profile_runtime == null:
+		v101_profile_runtime = _bind_default_w1(binding)
+	if profile_store != null or v101_profile_runtime != null:
+		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
+		_game.state_changed.connect(_on_state_changed)
+		_game.simulation_advanced.connect(_on_simulation_advanced)
+		_game.combat_events_resolved.connect(_on_combat_events_resolved)
+		_game.event_published.connect(_on_event)
+		_game.action_rejected.connect(_on_rejected)
+		_game.action_completed.connect(_on_action_completed)
 	_build_shell()
 	_audio = AudioDirector.new()
 	_audio.name = "AudioDirector"
 	add_child(_audio)
 	_arena_view.audio = _audio
 	get_viewport().gui_focus_changed.connect(_on_gui_focus_changed)
+	if _game == null:
+		_show_startup_failure(binding)
+		return
 	var result: SaveLoadResult = _game.initialize()
 	if result.status == SaveLoadResult.STATUS_FAILED or not result.has_profile():
-		_startup_load_failed = true
-		# A warning, not push_error: the failure is already surfaced in the UI banner, and the
-		# bootstrap gate treats every logged ERROR as a failed run.
-		push_warning("Profile load failed: %s" % result.diagnostics.summary())
-		_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % result.diagnostics.summary()
-		_feedback_expires_msec = 2147483647
-		_refresh(_fallback_menu_model(), true)
-		if _quit_button != null:
-			_quit_button.text = "QUIT WITHOUT SAVING"
-	else:
-		_profile_ready = true
-		_game.clock().frame_advanced.connect(_arena_view.present_frame)
-		_game.attach_clock(self)
-		_refresh(_game.get_read_model(), true)
-		print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+		_show_startup_failure(result.diagnostics)
+		return
+	_profile_ready = true
+	_game.clock().frame_advanced.connect(_arena_view.present_frame)
+	_game.attach_clock(self)
+	_refresh(_game.get_read_model(), true)
+	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+
+
+## Composition only: no local stock fallback or profile I/O if W1 content cannot bind.
+func _bind_default_w1(diag: ValidationResult) -> V101ProfileRuntime:
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := ProfileSaveStore.create_v101(catalog, diag)
+	if store == null:
+		return null
+	var pilot := V101ConquestRewards.create_representative_pilot(catalog, diag)
+	if pilot == null:
+		return null
+	return V101ProfileRuntime.create(store, catalog, diag, pilot)
+
+
+func _uses_v101_profile() -> bool:
+	return v101_profile_runtime != null or profile_store == null \
+		or profile_store.wire_version() == V101ProfileSaveCodec.SAVE_VERSION
+
+
+func _show_startup_failure(diag: ValidationResult) -> void:
+	_startup_load_failed = true
+	if _game != null and _uses_v101_profile():
+		# A refused V2 facade allocated its clock before loading, but never attached it.
+		_game.session.dispose()
+		_game = null
+	# A warning, not push_error: the refusal is surfaced in the disabled menu.
+	var detail := diag.summary()
+	push_warning("Profile load failed: %s" % detail)
+	_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % detail
+	_feedback_expires_msec = 2147483647
+	_refresh(_fallback_menu_model(), true)
+	_quit_button.text = "QUIT WITHOUT SAVING"
 
 
 func _process(delta: float) -> void:
@@ -124,7 +155,7 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and _game != null:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and (_game != null or _startup_load_failed):
 		_attempt_checkpoint_and_quit()
 
 
@@ -137,7 +168,7 @@ func _attempt_checkpoint_and_quit() -> void:
 	if not _profile_ready:
 		if _startup_load_failed:
 			_quit_checkpointed = true
-			get_tree().quit()
+			_quit_application()
 		else:
 			_set_feedback("PROFILE UNAVAILABLE  ·  CANNOT SAVE BEFORE QUIT")
 		return
@@ -145,7 +176,7 @@ func _attempt_checkpoint_and_quit() -> void:
 	if result.succeeded():
 		_flush_performance()
 		_quit_checkpointed = true
-		get_tree().quit()
+		_quit_application()
 	else:
 		_quit_checkpointed = false
 		_quit_retry_required = true
@@ -159,6 +190,10 @@ func _attempt_checkpoint_and_quit() -> void:
 		if _quit_button != null:
 			_quit_button.text = "RETRY SAVE & QUIT"
 		_update_status(_last_model)
+
+
+func _quit_application() -> void:
+	get_tree().quit()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -238,7 +273,8 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
 	var arena: ArenaDefinition = model.get("arena")
-	_arena_view.arena = arena if arena != null else _game.arena()
+	if arena != null or _game != null:
+		_arena_view.arena = arena if arena != null else _game.arena()
 	var boss: Dictionary = model.get("boss", {})
 	var boss_present: bool = bool(boss.get("present", false))
 	# Reserve the envelope from the final wave's intermission, before the reveal,
@@ -531,7 +567,7 @@ func _current_read_model() -> Dictionary:
 
 
 func _fallback_menu_model() -> Dictionary:
-	return {
+	var model := {
 		"app_state": "MENU", "selected_character_id": "player_warrior", "class_id": "warrior",
 		"available_characters": [
 			{"class_id": "warrior", "level": 1}, {"class_id": "mage", "level": 1}
@@ -547,6 +583,10 @@ func _fallback_menu_model() -> Dictionary:
 		"inventory": [], "equipment": {}, "stats": {}, "boss": {"present": false},
 		"save_notice": _feedback, "last_message": ""
 	}
+	if _uses_v101_profile():
+		model.merge({"v101": true, "selected_character_id": "", "class_id": "base",
+			"can_start": false, "available_characters": []}, true)
+	return model
 
 
 func _on_gui_focus_changed(control: Control) -> void:
@@ -599,6 +639,11 @@ func _focus_default() -> void:
 
 ## Screen builders have no facade reference. Only this composition root wires named commands.
 func _screen_actions() -> Dictionary:
+	if not _profile_ready:
+		var ignore_choice := func(_id: StringName): pass
+		var ignore_action := func(): pass
+		return {"select_character": ignore_choice, "select_area": ignore_choice,
+			"start": ignore_action, "toggle_menu_inventory": ignore_action}
 	var revision: int = int(_last_model.get("profile_revision", -1))
 	var choose: Callable = _game.select_character
 	if revision >= 0:

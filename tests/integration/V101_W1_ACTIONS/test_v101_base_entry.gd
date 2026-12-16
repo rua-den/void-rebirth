@@ -1,6 +1,6 @@
 extends GutTest
-## The actual default scene with its store/authority injected by the test.
-## No new scene, project entry, public launch flag, or real player save.
+## The actual default scene, including zero-override startup in a guarded canonical scratch profile.
+## No new scene, public launch flag, or real player save.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const PICKER := preload("res://game/presentation/screens/classes/class_picker.gd")
@@ -8,7 +8,22 @@ const LIVE_RIG := preload("res://game/presentation/characters/live/live_player_r
 const DIRECTORY := "user://saves_v101/w1_real_entry_test/"
 const OTHER_DIRECTORY := "user://saves_v101/w1_real_entry_conflicting_store/"
 const STOCK_DISPLAY_DIRECTORY := "user://saves/w1_stock_display_test/"
+const DEFAULT_V1 := "user://saves/"
+const DEFAULT_V2 := ProfileSaveStore.V101_DIRECTORY
 var _quit_policy: bool
+var _owns_default_fixtures := false
+var _default_mains: Array[Control] = []
+
+
+class RefusedDefault extends "res://game/presentation/mvp/mvp_main.gd":
+	var quit_requests := 0
+
+	func _bind_default_w1(diag: ValidationResult) -> V101ProfileRuntime:
+		diag.add(ValidationResult.CODE_NULL_VALUE, "composition", "catalog", "W1 test catalog refused.")
+		return null
+
+	func _quit_application() -> void:
+		quit_requests += 1
 
 
 func before_each() -> void:
@@ -19,6 +34,14 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	for main: Control in _default_mains:
+		if is_instance_valid(main):
+			main.free()
+	_default_mains.clear()
+	if _owns_default_fixtures:
+		_clear_fixture(DEFAULT_V1)
+		_clear_fixture(DEFAULT_V2)
+		_owns_default_fixtures = false
 	get_tree().auto_accept_quit = _quit_policy
 	for directory: String in [DIRECTORY, OTHER_DIRECTORY, STOCK_DISPLAY_DIRECTORY]:
 		_clear_fixture(directory)
@@ -608,3 +631,237 @@ func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 		await get_tree().process_frame
 	main.queue_free()
 	await get_tree().process_frame
+
+
+## Never open the no-override scene against an ordinary editor/user save directory.
+## The canonical runner rewrites only its disposable project copy and passes its
+## allocated absolute user root; a direct GUT invocation without it fails before I/O.
+func _prepare_default_test() -> bool:
+	var user_dir := String(ProjectSettings.get_setting("application/config/custom_user_dir_name", ""))
+	var suffix := user_dir.trim_prefix("void-rebirth-test-")
+	var actual := ProjectSettings.globalize_path("user://").simplify_path().replace("\\", "/").trim_suffix("/")
+	var expected := OS.get_environment("VOID_BOOTSTRAP_ISOLATED_USER").simplify_path().replace("\\", "/").trim_suffix("/")
+	var safe := bool(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)) \
+		and user_dir.begins_with("void-rebirth-test-") and suffix.length() == 12 \
+		and suffix.is_valid_hex_number() and expected.is_absolute_path() \
+		and actual == expected and actual.get_file() == user_dir
+	assert_true(safe, "Use tools/bootstrap/check.py: no-override entry tests require its isolated user directory.")
+	if not safe:
+		return false
+	print("W1_ISOLATED_USER_ROOT ", actual)
+	for directory: String in [DEFAULT_V1, DEFAULT_V2]:
+		var clean := not DirAccess.dir_exists_absolute(directory) or DirAccess.get_files_at(directory).is_empty()
+		assert_true(clean, "Refusing to use an existing default-namespace save: " + directory)
+		if not clean:
+			return false
+	_owns_default_fixtures = true
+	assert_eq(DirAccess.make_dir_recursive_absolute(DEFAULT_V1), OK)
+	assert_eq(DirAccess.make_dir_recursive_absolute(DEFAULT_V2), OK)
+	var wire := ProfileSaveCodec.encode(SaveSnapshot.create(ProfileSaveCodec.new_profile()))
+	return _write_default_fixture(DEFAULT_V1 + ProfileSaveStore.FILE_NAME, wire) \
+		and _write_default_fixture(DEFAULT_V1 + ProfileSaveStore.BACKUP_NAME, wire + "\n")
+
+
+func _write_default_fixture(path: String, wire: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	assert_not_null(file, path)
+	if file == null:
+		return false
+	file.store_string(wire)
+	file.close()
+	return true
+
+
+func _open_default() -> Control:
+	var main := MAIN.instantiate() as Control
+	_default_mains.append(main)
+	add_child(main)
+	return main
+
+
+func _drive_default_reward(game: MvpGame, family: StringName, check_regen: bool) -> Dictionary:
+	var events: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			events.append(event.duplicate(true)))
+	var actor := ActorRef.none()
+	for body: CombatantSnapshot in game.snapshot().actors:
+		if body.team == Combatant.Team.PLAYER:
+			actor = body.actor.actor
+	assert_false(actor.is_none())
+	if actor.is_none():
+		return {}
+	var hp := game.session.host().actor_state(actor)
+	assert_true(hp.uses_typed_stats())
+	if check_regen:
+		var hit := DamageRequest.create_v101(actor, actor, StatBlock.create(
+			1, 3 + hp.final_stats().physical_def, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
+		assert_eq(hp.apply_damage(hit).applied, 3)
+	var lethal := false
+	for tick: int in range(1, 2001):
+		var step := game.step()
+		if step == null:
+			break
+		if check_regen and tick in [59, 60, 61]:
+			assert_eq(game.director.run.wave_tick, tick)
+			assert_eq(hp.max_hp() - hp.hp(), 3 if tick == 59 else 1)
+		for event: SimEvent in step.events:
+			if event.type == SimEvent.ATTACK_HIT and event.killed and event.actor.equals(actor):
+				lethal = event.origin_family_id == family
+		if not events.is_empty():
+			break
+	assert_true(lethal, "No actual lethal contact from the equipped family " + String(family))
+	assert_eq(events.size(), 1, "Expected one reward for the first actual typed kill in this attempt.")
+	return events[0] if events.size() == 1 else {}
+
+
+func test_normal_entry_without_overrides_plays_both_weapons_and_reopens_exact_profile() -> void:
+	if not _prepare_default_test():
+		return
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), MAIN.resource_path)
+	var stock_hashes := _hashes(DEFAULT_V1)
+	var main := _open_default()
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var context: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_not_null(context, "Normal entry must bind the authored W1 runtime, not stock V1.")
+	if context == null:
+		return
+	assert_true(context.is_ready())
+	assert_eq(game.profile_store.save_directory, DEFAULT_V2)
+	assert_eq(game.get_read_model()["selected_character_id"], "char_1")
+	assert_true(_has_heading(main, "Kane"))
+	assert_eq(context.selected_row()["inventory"], ["item_1", "item_2"])
+	assert_eq(context.selected_row()["first_loot_state"], V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE)
+	assert_true(_button(main, "StartRun").disabled)
+	_press(main, "MenuInventory")
+	await get_tree().process_frame
+	_press(main, "Equip_item_1")
+	await get_tree().process_frame
+	_press(main, "StartRun")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.get_read_model()["run_mode"], "CONQUEST")
+	assert_eq(game.get_read_model()["weapon_family"], "sword")
+	var sword := _drive_default_reward(game, &"sword", true)
+	assert_false(sword.is_empty())
+	if sword.is_empty():
+		return
+	assert_eq(sword["origin_family"], "sword")
+	assert_eq(sword["exp"], 100)
+	assert_eq(sword["exp_scale"], 100)
+	assert_eq(sword["loot_status"], LootDelivery.STATUS_ADMITTED, "Authored W1 guarantees the first valid normal pick.")
+	assert_has(["w1_starter_sword", "w1_starter_wand"], sword["loot_template_id"])
+	assert_eq(context.selected_row()["first_loot_state"], V101ProfileSaveCodec.FIRST_LOOT_CONSUMED)
+	assert_eq(context.selected_row()["mastery_by_family"], {"sword": 10})
+	assert_true(game.stop_run().accepted)
+	await get_tree().process_frame
+	_press(main, "MenuInventory")
+	await get_tree().process_frame
+	_press(main, "Equip_item_2")
+	await get_tree().process_frame
+	_press(main, "StartRun")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.get_read_model()["weapon_family"], "wand")
+	var wand := _drive_default_reward(game, &"wand", false)
+	assert_false(wand.is_empty())
+	if wand.is_empty():
+		return
+	assert_eq(wand["origin_family"], "wand")
+	assert_eq(wand["exp"], 100)
+	assert_eq(context.selected_row()["exp"], 200)
+	assert_eq(context.selected_row()["mastery_by_family"], {"sword": 10, "wand": 10})
+	assert_true(game.stop_run().accepted)
+	var saved := context.snapshot()
+	var loot: Dictionary = saved["item_instances"]["item_3"]
+	assert_eq(loot["template_id"], sword["loot_template_id"])
+	assert_eq(loot["quality_id"], "bronze")
+	main.queue_free()
+	await get_tree().process_frame
+	var typed_hashes := _hashes(DEFAULT_V2)
+	assert_has(typed_hashes, ProfileSaveStore.FILE_NAME)
+	assert_has(typed_hashes, ProfileSaveStore.BACKUP_NAME)
+	assert_eq(_hashes(DEFAULT_V1), stock_hashes)
+	var reopened := _open_default()
+	await get_tree().process_frame
+	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_not_null(loaded)
+	if loaded == null:
+		return
+	assert_eq(loaded.snapshot(), saved, "Reopen the identical rolls, progression, ownership and equipped instance.")
+	assert_eq(loaded.selected_row()["equipment"], {"weapon": "item_2"})
+	assert_eq(loaded.selected_row()["attempt_counter"], 2)
+	assert_eq(_hashes(DEFAULT_V2), typed_hashes, "Read does not checkpoint before the quit hook.")
+	assert_eq(_hashes(DEFAULT_V1), stock_hashes, "Old snapshots stay byte identical.")
+
+
+func test_normal_entry_rejects_incompatible_backup_without_touching_both_namespaces() -> void:
+	if not _prepare_default_test():
+		return
+	var valid := V101ProfileSaveCodec.new_profile()
+	valid["characters"]["char_1"] = V101ProfileSaveCodec.new_character("char_1", 19)
+	valid["last_character_id"] = "char_1"
+	valid["next_character_counter"] = 2
+	var incompatible := valid.duplicate(true)
+	incompatible["settings"]["first_loot_policy"] = "future_policy"
+	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.FILE_NAME,
+		JSON.stringify(valid, "\t", false)))
+	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.BACKUP_NAME,
+		JSON.stringify(incompatible, "\t", false)))
+	var stock_hashes := _hashes(DEFAULT_V1)
+	var typed_hashes := _hashes(DEFAULT_V2)
+	var main := _open_default()
+	await get_tree().process_frame
+	assert_false(main.get("_profile_ready"), "Do not fallback from an incompatible V2 backup to a playable V1 or V2 profile.")
+	assert_true(main.get("_startup_load_failed"))
+	assert_not_null(main.get("v101_profile_runtime"), "This case bound dependencies but the strict save refused.")
+	assert_null(main.get("_game"), "Dispose the refused facade and never attach its clock.")
+	assert_true(String(main.get("_feedback")).contains("first_loot_policy"))
+	assert_true(main.get("_last_model").get("v101", false), "Blocked is a typed menu, not a stock profile.")
+	assert_eq(main.get("_last_model").get("selected_character_id"), "")
+	assert_true(_button(main, "StartRun").disabled)
+	assert_true(_button(main, "MenuInventory").disabled)
+	assert_eq(main.get("_quit_button").text, "QUIT WITHOUT SAVING")
+	assert_false(_has_heading(main, "WARRIOR"))
+	main.queue_free()
+	await get_tree().process_frame
+	assert_eq(_hashes(DEFAULT_V2), typed_hashes, "No archive/temp/rotation even during the blocked exit.")
+	assert_eq(_hashes(DEFAULT_V1), stock_hashes, "No stock fallback or save on exit.")
+
+
+func test_normal_entry_refuses_invalid_dependencies_and_allows_no_save_close() -> void:
+	if not _prepare_default_test():
+		return
+	var wire := JSON.stringify(V101ProfileSaveCodec.new_profile(), "\t", false)
+	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.FILE_NAME, wire))
+	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.BACKUP_NAME, wire + "\n"))
+	var stock_hashes := _hashes(DEFAULT_V1)
+	var typed_hashes := _hashes(DEFAULT_V2)
+	var main := RefusedDefault.new()
+	_default_mains.append(main)
+	add_child(main)
+	await get_tree().process_frame
+	assert_null(main.get("v101_profile_runtime"))
+	assert_null(main.get("_game"), "Do not construct a fallback facade after failed dependency binding.")
+	if main.get("_game") != null:
+		return
+	assert_false(main.get("_profile_ready"))
+	assert_true(main.get("_startup_load_failed"))
+	var banner := main.find_child("ProfileBanner", true, false) as Control
+	assert_not_null(banner)
+	if banner != null:
+		assert_true(banner.is_visible_in_tree())
+	assert_true(String(main.get("_status").text).contains("W1 test catalog refused"))
+	assert_true(_button(main, "StartRun").disabled)
+	var quit := _button(main, "QuitButton")
+	assert_eq(quit.text, "QUIT WITHOUT SAVING")
+	_press(main, "QuitButton")
+	assert_eq(main.quit_requests, 1, "The actual button takes the no-save terminal route.")
+	main.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_eq(main.quit_requests, 2, "Window close takes that route even without a facade.")
+	assert_true(main.get("_quit_checkpointed"))
+	main.queue_free()
+	await get_tree().process_frame
+	assert_eq(_hashes(DEFAULT_V1), stock_hashes)
+	assert_eq(_hashes(DEFAULT_V2), typed_hashes)
