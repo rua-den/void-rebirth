@@ -12,6 +12,9 @@ const CODE_FIRST_LOOT_POLICY: StringName = &"v101_first_loot_policy_incompatible
 const FIRST_LOOT_ELIGIBLE: String = "eligible"
 const FIRST_LOOT_CONSUMED: String = "consumed"
 const FIRST_LOOT_LEGACY_UNKNOWN: String = "legacy_unknown"
+const WALLET_SCHEMA: String = "gold_cogs_u53_v1"
+const CODE_WALLET_WIRE: StringName = &"v101_wallet_wire_incompatible"
+const WALLET_FIELDS: Array[String] = ["gold", "cogs"]
 const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
 	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
 const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
@@ -24,7 +27,8 @@ static func new_profile() -> Dictionary:
 	return {"save_version": SAVE_VERSION, "profile_id": "profile_local",
 		"next_character_counter": 1, "next_item_counter": 1, "last_character_id": "",
 		"characters": {}, "item_instances": {}, "shared_stash": [],
-		"settings": {"progression_units": PROGRESSION_UNITS, "first_loot_policy": FIRST_LOOT_POLICY}}
+		"settings": {"progression_units": PROGRESSION_UNITS,
+			"first_loot_policy": FIRST_LOOT_POLICY, "wallet_schema": WALLET_SCHEMA}}
 
 
 ## Initial value only: application owner allocates the ID and chooses the seed.
@@ -38,7 +42,7 @@ static func new_character(id: String, seed: int) -> Dictionary:
 		"inventory": [], "equipment": {},
 		"tactical_rules": {"preference": "balanced", "custom_rules": []},
 		"attempt_counter": 0, "run_seed": seed, "reward_claim_ids": [],
-		"first_loot_state": FIRST_LOOT_ELIGIBLE}
+		"first_loot_state": FIRST_LOOT_ELIGIBLE, "wallet": _zero_wallet()}
 
 
 ## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
@@ -70,6 +74,12 @@ static func decode(json_text: String, catalog: Dictionary,
 			_upgrade_known_whole_units(normalized, diag)
 		if diag.is_valid():
 			_upgrade_known_first_loot(normalized)
+	if diag.is_valid() and items != null and not normalized["settings"].has("wallet_schema"):
+		# All existing envelope, ownership and historical progression gates passed.
+		# Only the detached read result changes; the caller does not checkpoint on load.
+		for row: Dictionary in normalized["characters"].values():
+			row["wallet"] = _zero_wallet()
+		normalized["settings"]["wallet_schema"] = WALLET_SCHEMA
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
 
@@ -88,6 +98,7 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 	if not _validate_settings(settings, allow_known_legacy, diag):
 		return
 	var has_first_loot: bool = settings.has("first_loot_policy")
+	var has_wallet: bool = settings.has("wallet_schema")
 	if not p.get("characters") is Dictionary or not p.get("last_character_id") is String:
 		_problem(diag, "$", "Invalid character map or selection.")
 		return
@@ -101,7 +112,7 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 				or not chars[id] is Dictionary:
 			_problem(diag, "characters", "Invalid character identity or counter.")
 			return
-		_validate_character(id, chars[id], skills, diag, has_first_loot)
+		_validate_character(id, chars[id], skills, diag, has_first_loot, has_wallet)
 		if not diag.is_valid():
 			return
 
@@ -115,11 +126,21 @@ static func _validate_settings(settings: Variant, allow_known_legacy: bool, diag
 	if not settings.get("progression_units") is String or settings["progression_units"] != PROGRESSION_UNITS:
 		_units_problem(diag, "settings.progression_units", "Expected the supported V2 points_x100 denomination.")
 		return false
+	var has_wallet: bool = settings.has("wallet_schema")
+	if has_wallet and (not settings["wallet_schema"] is String or settings["wallet_schema"] != WALLET_SCHEMA):
+		_wallet_problem(diag, "settings.wallet_schema", "Unsupported per-character wallet schema.")
+		return false
 	if allow_known_legacy and _exact_keys(settings, ["progression_units"]):
 		return true
-	if (not _exact_keys(settings, ["progression_units", "first_loot_policy"])
+	var expected := ["progression_units", "first_loot_policy"]
+	if has_wallet:
+		expected.append("wallet_schema")
+	if (not _exact_keys(settings, expected)
 			or not settings["first_loot_policy"] is String or settings["first_loot_policy"] != FIRST_LOOT_POLICY):
 		_loot_policy_problem(diag, "settings.first_loot_policy", "Expected the supported versioned first-loot policy.")
+		return false
+	if not has_wallet and not allow_known_legacy:
+		_wallet_problem(diag, "settings.wallet_schema", "Canonical writes require the supported wallet schema.")
 		return false
 	return true
 
@@ -172,12 +193,48 @@ static func _units_problem(diag: ValidationResult, path: String, message: String
 	diag.add(CODE_PROGRESSION_UNITS, "v101_profile", path, message)
 
 
+static func _zero_wallet() -> Dictionary:
+	return {"gold": "0", "cogs": "0"}
+
+
+static func _wallet_problem(diag: ValidationResult, path: String, message: String) -> void:
+	diag.add(CODE_WALLET_WIRE, "v101_profile", path, message)
+
+
+## JSON parses raw numbers as floating-point values. Check the entire decimal
+## lexeme before conversion, so fractional or overflowing data never rounds in.
+static func _valid_wallet_balance(value: Variant) -> bool:
+	if not value is String:
+		return false
+	var digits: String = value
+	var upper := str(SaveWireNumbers.MAX_SAFE_INTEGER)
+	if digits.is_empty() or digits.length() > upper.length() or (digits.length() > 1 and digits.begins_with("0")):
+		return false
+	for index: int in digits.length():
+		var code := digits.unicode_at(index)
+		if code < 48 or code > 57:
+			return false
+	return digits.length() < upper.length() or digits <= upper
+
+
 static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
-		diag: ValidationResult, has_first_loot: bool) -> void:
+		diag: ValidationResult, has_first_loot: bool, has_wallet: bool) -> void:
 	if r.has("first_loot_state") != has_first_loot or (has_first_loot and not valid_first_loot_state(r["first_loot_state"])):
 		_loot_policy_problem(diag, id + ".first_loot_state", "Character first-loot state must match the profile policy.")
 		return
-	var expected_size := CHARACTER_FIELDS.size() + (1 if has_first_loot else 0)
+	if r.has("wallet") != has_wallet:
+		_wallet_problem(diag, id + ".wallet", "Wallet presence must match the profile wallet schema.")
+		return
+	if has_wallet:
+		var wallet: Variant = r["wallet"]
+		if not wallet is Dictionary or not _exact_keys(wallet, WALLET_FIELDS):
+			_wallet_problem(diag, id + ".wallet", "Expected exactly gold and cogs.")
+			return
+		for field: String in WALLET_FIELDS:
+			if not _valid_wallet_balance(wallet[field]):
+				_wallet_problem(diag, id + ".wallet." + field, "Expected a bounded canonical nonnegative decimal integer.")
+				return
+	var expected_size := CHARACTER_FIELDS.size() + int(has_first_loot) + int(has_wallet)
 	if (r.size() != expected_size or not CHARACTER_FIELDS.all(func(field: String) -> bool: return r.has(field))
 			or not r.get("character_id") is String or r["character_id"] != id
 			or not r.get("class_id") is String or not r.get("rank_id") is String):
