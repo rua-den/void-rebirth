@@ -20,6 +20,7 @@ const REASON_SCOPE_MISMATCH: StringName = &"scope_mismatch"
 const REASON_MALFORMED_SCOPE_ID: StringName = &"malformed_scope_id"
 
 var _arena: ArenaDefinition
+var _enemy_builder: Callable
 var _active: bool = false
 var _generation: int = -1
 var _attempt_id: int = 0
@@ -56,8 +57,10 @@ func is_active() -> bool:
 
 
 ## Starts a generation: clears everything and seeds the spawn stream from run seed + attempt.
-func begin(generation: int, attempt_id: int, run_seed: int) -> void:
+## Trusted typed builder: (profile_id, position, level) -> ActorSpawn or null.
+func begin(generation: int, attempt_id: int, run_seed: int, enemy_builder: Callable = Callable()) -> void:
 	_clear()
+	_enemy_builder = enemy_builder
 	_active_scope_rank = -1
 	_retired_scope_through = -1
 	_active = true
@@ -137,6 +140,7 @@ func stop() -> Array[SpawnResult]:
 	var cancelled: Array[SpawnResult] = cancel_all_pending()
 	_active = false
 	_generation = -1
+	_enemy_builder = Callable()
 	_clear()
 	return cancelled
 
@@ -277,13 +281,26 @@ func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 	var drawn_t: float = _rng.randf()
 	var edge: int = drawn_edge if request.edge == SpawnRequest.DRAW else request.edge
 	var t: float = drawn_t if request.t == -1.0 else request.t
-	var spawn: ActorSpawn = ActorSpawn.from_fixture(request.profile_id, Combatant.Team.ENEMY, _arena.edge_position(edge, t), request.level)
+	var position := _arena.edge_position(edge, t)
+	var spawn: ActorSpawn
+	if _enemy_builder.is_null():
+		spawn = ActorSpawn.from_fixture(request.profile_id, Combatant.Team.ENEMY, position, request.level)
+	elif _enemy_builder.is_valid():
+		var built: Variant = _enemy_builder.call(request.profile_id, position, request.level)
+		if built is ActorSpawn:
+			spawn = built
 	var result: SpawnResult
 	if spawn == null:
 		result = SpawnResult.create(request.spawn_id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_UNKNOWN_PROFILE)
 		return result
 	var diagnostics := ValidationResult.new()
-	var ref: ActorRef = _register(host, spawn, diagnostics)
+	var ref: ActorRef
+	if (spawn.team != Combatant.Team.ENEMY or spawn.definition_id != request.profile_id
+			or spawn.position != position or spawn.level != request.level):
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "spawn_service", "enemy_builder",
+			"Built spawn differs from the scheduled scope.")
+	else:
+		ref = _register(host, spawn, diagnostics)
 	if ref == null:
 		result = SpawnResult.create(request.spawn_id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_HOST_REJECTED)
 		result.diagnostics = diagnostics

@@ -241,3 +241,166 @@ func test_f05_legacy_target_query_keeps_radius_inclusive_semantics() -> void:
 	]
 	assert_eq(TargetSelector.eligible_within_reach(Vector2.ZERO, 90.0, candidates).size(), 1)
 	assert_eq(TargetSelector.eligible_within_reach(Vector2.ZERO, 90.0, candidates, true).size(), 0)
+
+
+func _w1_equipped_rows(family: StringName, diag: ValidationResult) -> Array[TypedStatContribution]:
+	var empty_stash: Array[StringName] = []
+	var owner := V101ProfileItems.restore(V101W1BattleContent.item_catalog(), {},
+		{&"char_1": {"inventory": [], "equipment": {}}}, empty_stash, 1, diag)
+	var rows: Array[TypedStatContribution] = []
+	if owner == null:
+		return rows
+	owner = owner.stage_admit(&"char_1", V101W1BattleContent.starter_id(family), &"bronze",
+		V101W1BattleContent.starter_main_rolls(family), V101W1BattleContent.starter_affix_rolls(), diag)
+	if owner == null:
+		return rows
+	owner = owner.stage_equip(&"char_1", &"item_1", &"base", &"base", 1, true, diag)
+	if owner == null:
+		return rows
+	assert_eq(owner.weapon_family(&"char_1"), family)
+	var context := V101LoadoutContext.new()
+	context.character_id = &"char_1"
+	context.allocation = AttributeAllocation.new()
+	context.family_rules = {&"sword": [], &"wand": []}
+	context.family_passives = V101W1BattleContent.family_passives()
+	return V101LoadoutTransaction.resolve(owner, context, diag)
+
+
+func _w1_grunt_request(session: CombatSession) -> SpawnRequest:
+	var request := session.make_request(&"w1c0s1", &"grunt")
+	request.edge = ArenaDefinition.EDGE_TOP
+	request.t = 0.5
+	return request
+
+
+func test_w1_content_sword_and_wand_hit_real_scheduled_grunt_with_shared_host() -> void:
+	for family: StringName in [&"sword", &"wand"]:
+		var arena := ArenaDefinition.fixture()
+		arena.half_extents = Vector2(100.0, 30.0)
+		var session := CombatSession.new(arena)
+		var diag := ValidationResult.new()
+		assert_true(session.start(9, 123, diag, &"char_1", V101W1BattleContent.enemy_spawn), diag.summary())
+		var rows := _w1_equipped_rows(family, diag)
+		assert_true(diag.is_valid(), diag.summary())
+		assert_eq(rows.size(), 3, "Main, affix and exactly one weapon passive.")
+		var spec := V101W1BattleContent.player_spawn(&"char_1", family, 1, Vector2.ZERO, rows)
+		assert_not_null(spec)
+		if spec == null:
+			session.dispose()
+			continue
+		assert_eq(spec.action_definitions.size(), 2)
+		assert_eq(spec.action_definitions[1].category, ActionDef.WEAPON_ACTIVE)
+		assert_eq(spec.action_definitions[1].origin_family_id, family)
+		assert_eq(spec.action_definitions[1].resource_cost, 0)
+		var player := session.register_player(spec, null, diag)
+		var request := _w1_grunt_request(session)
+		assert_eq(session.enqueue_spawns([request])[0].outcome, SpawnResult.Outcome.ACCEPTED)
+		var grunt := session.spawner().actor_for(request.spawn_id)
+		assert_false(player.is_none(), diag.summary())
+		assert_false(grunt.is_none())
+		if player.is_none() or grunt.is_none():
+			session.dispose()
+			continue
+		var host := session.host()
+		assert_true(host.actor_state(player).uses_typed_stats())
+		assert_true(host.actor_state(grunt).uses_typed_stats())
+		assert_eq(host.actor_state(player).max_hp(), 224)
+		assert_eq(host.actor_state(grunt).hp(), 40)
+		assert_eq(session.snapshot().find(grunt).actor.definition_id, &"grunt")
+		assert_eq(session.spawner().spawn_id_of(grunt), request.spawn_id)
+		assert_eq(host.submit_attack(AttackIntent.create(1, player, grunt)), &"")
+		var wand: bool = family == &"wand"
+		# Grunt approaches from 30 to its 24-unit contact reach before release.
+		# Wand then flies ceil(24 / 300 * 60) = 5 ticks; Sword hits at release.
+		var expected_hit_tick: int = 17 if wand else 12
+		var hits: Array[SimEvent] = []
+		var releases: Array[SimEvent] = []
+		var deaths: Array[SimEvent] = []
+		for tick: int in range(expected_hit_tick + 1):
+			var step := session.step()
+			if tick < expected_hit_tick:
+				assert_eq(host.actor_state(grunt).hp(), 40, "No damage before contact or arrival.")
+			for event: SimEvent in step.events:
+				if event.actor.equals(player) and event.type == SimEvent.ATTACK_HIT:
+					hits.append(event)
+				if event.actor.equals(player) and event.type == SimEvent.PROJECTILE_RELEASED:
+					releases.append(event)
+				if event.actor.equals(grunt) and event.type == SimEvent.ACTOR_DIED:
+					deaths.append(event)
+		assert_eq(hits.size(), 1)
+		if hits.size() == 1:
+			assert_eq(hits[0].tick, expected_hit_tick)
+			assert_eq(hits[0].origin_family_id, family)
+			assert_eq(hits[0].amount, 105 if wand else 125)
+			assert_eq(hits[0].applied_damage, 40)
+		assert_eq(releases.size(), 1 if wand else 0)
+		if releases.size() == 1:
+			assert_eq(releases[0].tick, 12)
+		assert_eq(deaths.size(), 1)
+		assert_null(host.actor_state(grunt))
+		assert_eq(host.actor_state(player).hp(), 218, "Scheduled Grunt used the same HP authority.")
+		session.dispose()
+
+
+func test_w1_session_rejects_legacy_builder_payload_then_restarts_stock_without_typed_binding() -> void:
+	var session := CombatSession.new()
+	var rejected: Array[SpawnResult] = []
+	session.spawner().failed.connect(func(result: SpawnResult) -> void: rejected.append(result))
+	var legacy_builder := func(id: StringName, pos: Vector2, level: int) -> ActorSpawn:
+		return ActorSpawn.from_fixture(id, Combatant.Team.ENEMY, pos, level)
+	var diag := ValidationResult.new()
+	assert_true(session.start(9, 123, diag, &"char_1", legacy_builder), diag.summary())
+	var request := _w1_grunt_request(session)
+	session.enqueue_spawns([request])
+	assert_eq(rejected.size(), 1)
+	if rejected.size() == 1:
+		assert_eq(rejected[0].reason, SpawnResult.REASON_HOST_REJECTED)
+		assert_true(rejected[0].diagnostics.has_code(IntentRejection.INVALID_PAYLOAD))
+	assert_true(session.spawner().actor_for(request.spawn_id).is_none())
+	assert_eq(session.spawner().accounting().failed_total, 1)
+
+	var misplaced_builder := func(id: StringName, pos: Vector2, level: int) -> ActorSpawn:
+		return V101W1BattleContent.enemy_spawn(id, pos + Vector2.ONE, level)
+	assert_true(session.start(10, 124, diag, &"char_1", misplaced_builder), diag.summary())
+	request = _w1_grunt_request(session)
+	session.enqueue_spawns([request])
+	assert_eq(rejected.size(), 2)
+	if rejected.size() == 2:
+		assert_eq(rejected[1].reason, SpawnResult.REASON_HOST_REJECTED)
+		assert_true(rejected[1].diagnostics.has_code(IntentRejection.INVALID_PAYLOAD))
+	assert_true(session.spawner().actor_for(request.spawn_id).is_none())
+	assert_eq(session.spawner().accounting().placed_total, 0)
+
+	assert_true(session.start(11, 125, diag, &"player_warrior"), diag.summary())
+	var legacy_player := session.register_player(
+		ActorSpawn.from_fixture(&"warrior", Combatant.Team.PLAYER, Vector2.ZERO), null, diag)
+	assert_false(legacy_player.is_none(), diag.summary())
+	request = _w1_grunt_request(session)
+	session.enqueue_spawns([request])
+	var grunt := session.spawner().actor_for(request.spawn_id)
+	assert_false(grunt.is_none())
+	if not grunt.is_none():
+		assert_false(session.host().actor_state(grunt).uses_typed_stats())
+	assert_eq(session.spawner().accounting().placed_total, 1)
+	assert_eq(session.spawner().accounting().failed_total, 0)
+	session.dispose()
+
+
+func test_w1_existing_enemy_profiles_keep_stock_shape_reach_cadence_and_typed_stats() -> void:
+	for id: StringName in [&"grunt", &"swarmer", &"brute", &"hollow_warden"]:
+		var spawn := V101W1BattleContent.enemy_spawn(id, Vector2(25.0, 9.0), 1)
+		assert_not_null(spawn)
+		if spawn == null:
+			continue
+		var stock := FixtureStatTables.profile(id)
+		assert_eq(spawn.definition_id, id)
+		assert_eq(spawn.radius, FixtureCombatTables.radius(id))
+		assert_eq(spawn.profile.base.max_hp, stock.base.max_hp)
+		assert_eq(spawn.profile.base.physical_atk, stock.base.physical_atk)
+		assert_eq(spawn.profile.base.move_speed, FixtureCombatTables.move_speed(id))
+		assert_eq(spawn.action_definitions[0].range_units, FixtureCombatTables.attack_range(id))
+		assert_eq(spawn.action_definitions[0].cooldown_ticks, FixtureCombatTables.attack_interval_ticks(id))
+		assert_true(spawn.action_definitions[0].validate().is_valid())
+		var diag := ValidationResult.new()
+		assert_not_null(StatCalculator.calculate_v101(spawn.profile, 1, spawn.typed_contributions, diag), diag.summary())
+	assert_null(V101W1BattleContent.enemy_spawn(&"mage", Vector2.ZERO, 1))
