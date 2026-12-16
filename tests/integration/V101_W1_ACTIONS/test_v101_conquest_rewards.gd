@@ -88,7 +88,7 @@ func test_typed_immediate_and_delayed_hits_preserve_one_actual_lethal_origin_in_
 		for family: StringName in [first, second]:
 			var spawn := V101W1BattleContent.player_spawn(&"char_1", family, 1, Vector2.ZERO, [])
 			if family == &"wand":
-				spawn.action_definitions[0].windup_ticks = 6
+				spawn.action_definitions[0].windup_ticks = 7
 			heroes[family] = host.register_actor(spawn, diag)
 		var grunt := V101W1BattleContent.enemy_spawn(&"grunt", Vector2(30, 0), 1)
 		grunt.profile.base.max_hp = 10
@@ -96,14 +96,31 @@ func test_typed_immediate_and_delayed_hits_preserve_one_actual_lethal_origin_in_
 		assert_true(diag.is_valid(), diag.summary())
 		assert_eq(host.submit_attack(AttackIntent.create(1, heroes[second], target)), &"")
 		assert_eq(host.submit_attack(AttackIntent.create(1, heroes[first], target)), &"")
+		var arena := ArenaView.new()
+		add_child_autofree(arena)
+		arena.fx_layer().set_scope(1, &"char_1", 7)
+		arena.fx_layer().bind_player(heroes[&"wand"].actor_id, &"base")
+		var saw_bolt := false
 		var hits: Array[SimEvent] = []
 		var deaths: Array[SimEvent] = []
 		for tick: int in 14:
-			for event: SimEvent in host.step().events:
+			var resolved := host.step()
+			var positions := CombatVisualProjection.actor_positions(host.snapshot())
+			arena.apply_typed_combat_events(CombatVisualProjection.resolved_events(resolved, positions))
+			for effect: Dictionary in arena.fx_layer().live_effects():
+				if effect.kind == FxEffect.Kind.BOLT:
+					saw_bolt = true
+			for event: SimEvent in resolved.events:
 				if event.type == SimEvent.ATTACK_HIT:
 					hits.append(event)
 				elif event.type == SimEvent.ACTOR_DIED:
 					deaths.append(event)
+		assert_true(saw_bolt, "The admitted Wand projectile reached the real FX layer.")
+		var effects := arena.fx_layer().live_effects()
+		assert_false(effects.any(func(effect: Dictionary) -> bool: return effect.kind == FxEffect.Kind.BOLT),
+			"Real terminal rows retire the flight even if this damage application changed no HP.")
+		assert_eq(effects.any(func(effect: Dictionary) -> bool: return effect.kind == FxEffect.Kind.ARCANE_IMPACT), first == &"wand",
+			"The zero-applied Wand terminal does not create a false hit effect.")
 		assert_eq(hits.size(), 2)
 		assert_eq(deaths.size(), 1)
 		if hits.size() == 2 and deaths.size() == 1:
@@ -296,43 +313,55 @@ func test_real_delayed_wand_awards_level_on_mutual_death_without_reviving_base()
 	var hero := _hero(game)
 	var host := game.session.host()
 	var hp_owner := host.actor_state(hero)
-	var delivery: ActionDelivery = host.get("_delivery")
-	for tick: int in 1600:
-		var due: ActionFlight
-		var pending: Dictionary = delivery.get("_flights")
-		for flight: ActionFlight in pending.values():
-			if flight.due_tick() != host.tick() or not flight.action.source.equals(hero):
-				continue
-			for target: CombatantSnapshot in game.snapshot().actors:
-				if (target.actor.actor.equals(flight.action.target)
-						and target.actor.position.distance_to(flight.action.release_target) <= 6.0):
-					due = flight
-					break
-		if due == null:
-			var step := game.step()
-			if step == null:
-				break
-			continue
-		# The already launched real projectile has reached its scheduled arrival.
-		# Set the same authoritative player HP to zero before that exact tick.
-		var hostile := due.action.target
-		var lethal := DamageRequest.create_v101(hostile, hero, StatBlock.create(1, 10000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
-		assert_true(hp_owner.apply_damage(lethal).killed)
-		var resolved := game.step()
-		var deaths: Array[int] = []
-		for event: SimEvent in resolved.events:
-			if event.type == SimEvent.ACTOR_DIED:
-				deaths.append(event.actor.actor_id)
-		assert_eq(deaths, [hero.actor_id, hostile.actor_id])
-		assert_eq(game.app_state, MvpGame.AppState.FAILED)
-		assert_false(hp_owner.is_alive())
-		assert_eq(hp_owner.level(), 1, "Do not reconcile stats onto a corpse.")
-		assert_eq(runtime.selected_row()["level"], 2)
-		assert_eq(runtime.selected_row()["mastery_by_family"], {"wand": 10})
-		assert_eq(runtime.selected_row()["reward_claim_ids"], [], "Terminal cleanup may retire the receipt, not the simultaneous award.")
-		assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
+	var hostile := _wait_for_enemy(game)
+	assert_false(hostile.is_none())
+	if hostile.is_none():
 		return
-	fail_test("No eligible genuine Wand delivery to validate same-tick defeat.")
+	# Use the actual scheduled foe and auto-cast. Isolate its motion only
+	# so the lethal contact and defeat can share one known logical tick.
+	var sources: Array[IntentSource] = host.get("_sources")
+	for source: IntentSource in sources.duplicate():
+		if source is EnemyChaseSource:
+			sources.erase(source)
+	var bodies: Dictionary = host.get("_combatants")
+	var opposing: Combatant = bodies[hostile.actor_id]
+	var player: Combatant = bodies[hero.actor_id]
+	opposing.position = player.position + Vector2(95, 0)
+	var launch: SimEvent
+	for i in 30:
+		var step := game.step()
+		for event: SimEvent in step.events:
+			if event.type == SimEvent.PROJECTILE_RELEASED and event.actor.equals(hero):
+				launch = event
+		if launch != null:
+			break
+	assert_not_null(launch)
+	if launch == null:
+		return
+	var contact := launch.tick + 18
+	assert_eq(launch.trajectory["arrival_tick"], contact + 1)
+	while host.tick() < contact:
+		game.step()
+	assert_eq(host.actor_state(hostile).hp(), 40, "The moving bolt has not yet entered contact radius.")
+	var lethal := DamageRequest.create_v101(hostile, hero, StatBlock.create(1, 10000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(hp_owner.apply_damage(lethal).killed)
+	var resolved := game.step()
+	var deaths: Array[int] = []
+	var found_contact := false
+	for event: SimEvent in resolved.events:
+		if event.type == SimEvent.ACTOR_DIED:
+			deaths.append(event.actor.actor_id)
+		if event.type == SimEvent.ATTACK_HIT and event.action_sequence == launch.action_sequence:
+			found_contact = event.tick == contact and event.killed and event.origin_family_id == &"wand"
+	assert_true(found_contact, "Detached Wand contact survives its caster's same-tick death.")
+	assert_eq(deaths, [hero.actor_id, hostile.actor_id])
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_false(hp_owner.is_alive())
+	assert_eq(hp_owner.level(), 1, "Do not reconcile stats onto a corpse.")
+	assert_eq(runtime.selected_row()["level"], 2)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"wand": 10})
+	assert_eq(runtime.selected_row()["reward_claim_ids"], [], "Terminal cleanup may retire the receipt, not the simultaneous award.")
+	assert_eq(store.load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
 
 
 func test_real_base_reward_accepts_other_rank_with_bound_skill_catalog() -> void:
@@ -1379,7 +1408,7 @@ func test_due_regen_tick_cannot_revive_base_but_launched_wand_still_rewards() ->
 	var bodies: Dictionary = host.get("_combatants")
 	var target: Combatant = bodies[enemy.actor_id]
 	target.position = Vector2(30.0, 0.0)
-	while host.tick() < 41:
+	while host.tick() < 42:
 		assert_not_null(game.step())
 	assert_eq(host.submit_attack(AttackIntent.create(1, hero, enemy)), &"")
 	var authored_arrival := -1
@@ -1391,7 +1420,7 @@ func test_due_regen_tick_cannot_revive_base_but_launched_wand_still_rewards() ->
 		for event: SimEvent in step.events:
 			if event.type == SimEvent.PROJECTILE_RELEASED and event.actor.equals(hero):
 				authored_arrival = int(event.trajectory["arrival_tick"])
-	assert_eq(authored_arrival, 59, "Real Wand projectile arrives on the due regen tick.")
+	assert_eq(authored_arrival, 60, "The endpoint prediction is one tick after real swept contact.")
 	assert_eq(game.director.run.wave_tick, 59)
 	var lethal := DamageRequest.create_v101(enemy, hero, StatBlock.create(1, 10000, 0),
 		DamageRequest.PHYSICAL, StatRegistry.BPS)
@@ -1401,6 +1430,8 @@ func test_due_regen_tick_cannot_revive_base_but_launched_wand_still_rewards() ->
 	for event: SimEvent in resolved.events:
 		if event.type == SimEvent.ACTOR_DIED:
 			deaths.append(event.actor.actor_id)
+		if event.type == SimEvent.ATTACK_HIT and event.origin_family_id == &"wand":
+			assert_true(event.killed and event.other_actor.equals(enemy))
 	assert_eq(resolved.tick, 59, "Zero-indexed host tick 59 is active Wave tick 60.")
 	assert_eq(deaths, [hero.actor_id, enemy.actor_id])
 	assert_eq(game.app_state, MvpGame.AppState.FAILED)

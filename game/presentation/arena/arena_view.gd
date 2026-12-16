@@ -75,7 +75,7 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 	_enemy_layer.render(snapshot, _previous_snapshot != null)
 	_sync_fx_bindings()
 	if _typed_player_family != &"" and snapshot.running:
-		_fx_layer.sample_typed_flights(snapshot.tick - 1)
+		_fx_layer.sample_typed_flights(snapshot.tick - 1, 0.0, snapshot.guided_projectiles)
 	if not interpolate or _previous_snapshot == null:
 		_draw_positions.clear()
 	_sync_player_rig()
@@ -196,6 +196,7 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 	var rig := _player_rig as LiveRig
 	var feedback: Array[Dictionary] = []
+	var retire_only: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		match row.get("type"):
 			SimEvent.ACTION_STARTED, SimEvent.ACTION_CANCELLED:
@@ -210,9 +211,15 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 			SimEvent.ATTACK_HIT:
 				if int(row.get("applied_damage", 0)) > 0:
 					feedback.append(row)
+				elif row.get("delivery_kind") == ActionDef.PROJECTILE:
+					# A simultaneous impact can consume the flight with no HP left
+					# to subtract. Clear its bolt without hurt, sound or number.
+					retire_only.append(row)
 			SimEvent.ACTOR_DIED:
 				feedback.append(row)
 	_deliver_live_rows(feedback)
+	if not retire_only.is_empty():
+		_fx_layer.apply_events(retire_only)
 
 
 ## Normal gameplay only: the authoritative hit is already resolved, but

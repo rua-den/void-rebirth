@@ -5,6 +5,7 @@ extends RefCounted
 var action: ActionInstance
 var tick: int
 var miss_reason: StringName = &""
+var swept_target_center: Vector2 = Vector2.INF
 var damage: DamageResult
 
 

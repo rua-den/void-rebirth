@@ -237,11 +237,16 @@ static func _cast(canvas: CanvasItem, e: FxEffect) -> void:
 
 static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
 	var p: float = e.progress()
-	var a: float = fade_out(p, 0.25)
+	var a: float = 1.0 if e.flight_guided else fade_out(p, 0.25)
 	if a <= 0.0:
 		return
 	var axis: Vector2 = e.to - e.pos
 	var length: float = axis.length()
+	if e.flight_guided:
+		# At zero interpolation the segment can have zero drawn length.
+		# The moving head remains visible at the observed position.
+		var tint := with_alpha(VoidTokens.MAGE_GLOW, 0.4) if glow else VoidTokens.INK
+		canvas.draw_circle(e.to, 9.0 if glow else 2.8, tint, true, -1.0, true)
 	if length < 1.0:
 		return
 	var dir: Vector2 = axis / length

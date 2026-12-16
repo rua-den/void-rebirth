@@ -8,6 +8,7 @@ const INVALID_RELEASE: StringName = &"invalid_action_release"
 const DUPLICATE_RELEASE: StringName = &"duplicate_action_release"
 const FLIGHT_EXPIRED: StringName = &"projectile_expired"
 const ENDPOINT_MISS: StringName = &"projectile_endpoint_miss"
+const SELECTED_TARGET_MISS: StringName = &"projectile_selected_target_miss"
 const FLIGHT_LIMIT: StringName = &"projectile_capacity"
 const MAX_FLIGHTS: int = 4096
 
@@ -39,19 +40,14 @@ func advance(
 		return outcomes
 	_last_tick = tick
 	var reserved_this_tick: Dictionary = {}
-	# Collect due projectiles before admitting new flights. A full flight set can
-	# release its due slots on this tick; no retroactive damage on expiry.
+	# Resolve existing flights before admitting new ones. A selected-target
+	# sweep can free its slot earlier; either policy retains one terminal.
 	for sequence: int in _flights.keys():
-		var flight: ActionFlight = _flights[sequence]
-		if flight.due_tick() != tick:
+		var impact := _resolve_flight(_flights[sequence], tick, combatants)
+		if impact == null:
 			continue
 		_flights.erase(sequence)
 		reserved_this_tick[sequence] = true
-		var impact := ActionImpact.create(flight.action, tick)
-		if flight.arrival_tick > flight.expiry_tick:
-			impact.miss_reason = FLIGHT_EXPIRED
-		else:
-			impact.miss_reason = _target_status(flight.action, combatants, true)
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
 		if not _valid_release(release, tick):
@@ -97,6 +93,34 @@ func advance(
 	return outcomes
 
 
+func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) -> ActionImpact:
+	var due := tick == flight.due_tick()
+	if flight.action.definition.sweeps_selected_target():
+		var target := _find(flight.action.target, combatants)
+		var status := _eligible_target_status(target)
+		if status == &"":
+			var contact := flight.step_selected_target(tick, target.position)
+			if contact.is_finite():
+				var impact := ActionImpact.create(flight.action, tick)
+				impact.swept_target_center = contact
+				return impact
+		if not due and (not flight.is_guided() or status == &""):
+			return null
+		var miss := ActionImpact.create(flight.action, tick)
+		if flight.is_guided():
+			miss.miss_reason = status if status != &"" else FLIGHT_EXPIRED
+		else:
+			miss.miss_reason = (FLIGHT_EXPIRED if flight.arrival_tick > flight.expiry_tick
+				else (SELECTED_TARGET_MISS if status == &"" else status))
+		return miss
+	if not due:
+		return null
+	var outcome := ActionImpact.create(flight.action, tick)
+	outcome.miss_reason = (FLIGHT_EXPIRED if flight.arrival_tick > flight.expiry_tick
+		else _target_status(flight.action, combatants, true))
+	return outcome
+
+
 ## Released flights retain their own detached identities, even after source retirement.
 func forget_source(source: ActorRef) -> void:
 	if source != null and source.generation == _generation:
@@ -111,6 +135,18 @@ func flight_count() -> int:
 	return _flights.size()
 
 
+## Detached presentation data for guided flights only. No new combat events
+## per tick; a view consumes the same segments used for contact.
+func guided_segments() -> Dictionary[int, PackedVector2Array]:
+	var segments: Dictionary[int, PackedVector2Array] = {}
+	for sequence: int in _flights:
+		var flight: ActionFlight = _flights[sequence]
+		if flight.is_guided():
+			segments[sequence] = flight.guided_segment()
+	segments.make_read_only()
+	return segments
+
+
 ## Read-only observation of the actual admitted flight, not a second path/timer.
 func admitted_trajectory(release: ActionInstance) -> Dictionary:
 	var flight: ActionFlight = _flights.get(release.sequence)
@@ -120,6 +156,8 @@ func admitted_trajectory(release: ActionInstance) -> Dictionary:
 		return {}
 	var data := {"origin": flight.action.release_origin, "endpoint": flight.action.release_target,
 		"arrival_tick": flight.arrival_tick, "expiry_tick": flight.expiry_tick}
+	if flight.is_guided():
+		data["guidance"] = ActionDef.TRACK_LOCKED_TARGET
 	data.make_read_only()
 	return data
 
@@ -152,12 +190,9 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 ## Team membership and actor ID non-reuse within an attempt are host invariants.
 static func _target_status(release: ActionInstance, combatants: Dictionary, in_flight: bool) -> StringName:
 	var target := _find(release.target, combatants)
-	if target == null:
-		return IntentRejection.TARGET_MISSING
-	if not target.is_alive():
-		return IntentRejection.TARGET_DEAD
-	if not target.state.uses_typed_stats() or not target.position.is_finite():
-		return IntentRejection.INVALID_PAYLOAD
+	var status := _eligible_target_status(target)
+	if status != &"":
+		return status
 	if in_flight:
 		if target.position.distance_to(release.release_target) > release.definition.projectile_hit_radius + CombatConstants.EPS:
 			return ENDPOINT_MISS
@@ -174,6 +209,16 @@ static func _target_status(release: ActionInstance, combatants: Dictionary, in_f
 	# Both phases consume the same post-movement position snapshot.
 	if source.position != release.release_origin or target.position != release.release_target:
 		return INVALID_RELEASE
+	return &""
+
+
+static func _eligible_target_status(target: Combatant) -> StringName:
+	if target == null:
+		return IntentRejection.TARGET_MISSING
+	if not target.is_alive():
+		return IntentRejection.TARGET_DEAD
+	if not target.state.uses_typed_stats() or not target.position.is_finite():
+		return IntentRejection.INVALID_PAYLOAD
 	return &""
 
 

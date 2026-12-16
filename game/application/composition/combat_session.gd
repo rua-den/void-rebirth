@@ -114,8 +114,8 @@ func clock() -> SimulationClockAdapter:
 	return _clock
 
 
-func snapshot() -> SimulationSnapshot:
-	return _host.snapshot()
+func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
+	return _host.snapshot(include_projectile_visuals)
 
 
 ## One explicit step (headless tests/tools). Same path as the clock adapter.

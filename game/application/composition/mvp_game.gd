@@ -871,7 +871,7 @@ func _on_stepped(result: StepResult) -> void:
 	_announce_live_weapon_swap(weapon_outcome)
 	var resolved_snapshot: SimulationSnapshot
 	if simulation_advanced.has_connections() or (not terminal and combat_events_resolved.has_connections()):
-		resolved_snapshot = session.snapshot()
+		resolved_snapshot = session.snapshot(simulation_advanced.has_connections())
 	if not terminal:
 		visual_events = _prepare_visual_events(result, false, resolved_snapshot)
 	if simulation_advanced.has_connections():

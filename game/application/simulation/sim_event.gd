@@ -32,6 +32,8 @@ var start_tick: int = -1
 var release_tick: int = -1
 var end_tick: int = -1
 var miss_reason: StringName = &""
+## Target center at the authoritative swept contact within this simulation tick.
+var swept_target_center: Vector2 = Vector2.INF
 ## Detached values for an admitted flight only; its actual impact remains independent.
 var trajectory: Dictionary = {}
 

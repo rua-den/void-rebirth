@@ -20,13 +20,13 @@ After a normal F5 run, you can share the log without recording video. In PowerSh
 Select-String -Path docs/playtests/latest.log -SimpleMatch '[PLAYTEST][PROJECTILE]'
 ```
 
-Match a shot by `generation`, `attempt`, and `flight_sequence`. Ticks are simulation ticks (60 per simulated second), not wall time or FPS. `launch` is admission of a real flight; `release_distance` is the game-unit distance to the locked endpoint and `scheduled_arrival_tick` is only its prediction. `impact` reports authoritative applied damage. `miss` and `expired` give actual resolution reasons. `clear` lists pending IDs abandoned when the run ends, not collision results. An action that fizzles before a flight is admitted has no projectile row. If the app is force-killed, the file can end before unresolved shots are logged.
+Match a shot by `generation`, `attempt`, and `flight_sequence`. Ticks are simulation ticks (60 per simulated second), not wall time or FPS. `launch` is admission of a real flight; `release_distance` is the game-unit distance to the target at launch. Guided Wand rows provide `target_position_at_release`, `estimated_straight_arrival_tick` (a reference estimate, not where or when the guided shot must hit), and the hard `scheduled_expiry_tick`. `impact` reports the authoritative applied damage and the selected target's game-space center at contact; it is not the edge of the drawn bolt. `miss` and `expired` give actual resolution reasons. `clear` lists pending IDs abandoned when the run ends, not collision results. An action that fizzles before a flight is admitted has no projectile row. If the app is force-killed, the file can end before unresolved shots are logged.
 
 Example excerpts from an isolated live swap test (not an owner's save):
 
 ```text
-[PLAYTEST][PROJECTILE] {"event":"launch","generation":1,"attempt":1,"flight_sequence":2,"logical_tick":43,"target_id":2,"release_distance":300.0,"scheduled_arrival_tick":103,"origin_family":"wand","equipped_family":"wand"}
-[PLAYTEST][PROJECTILE] {"event":"impact","generation":1,"attempt":1,"flight_sequence":2,"logical_tick":103,"target_id":2,"applied_damage":40,"origin_family":"wand","equipped_family":"sword"}
+[PLAYTEST][PROJECTILE] {"event":"launch","generation":1,"attempt":1,"flight_sequence":2,"logical_tick":43,"target_id":2,"release_distance":300.0,"estimated_straight_arrival_tick":103,"scheduled_expiry_tick":104,"guidance":"track_locked_target","origin_family":"wand","equipped_family":"wand"}
+[PLAYTEST][PROJECTILE] {"event":"impact","generation":1,"attempt":1,"flight_sequence":2,"logical_tick":102,"target_id":2,"applied_damage":40,"origin_family":"wand","equipped_family":"sword"}
 ```
 
 The new projectile trace is available in editor runs only. Exports do not enable it.

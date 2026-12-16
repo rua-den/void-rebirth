@@ -521,11 +521,13 @@ func _weapon_rebind_lanes(definitions: Dictionary, normal_id: StringName) -> Arr
 	return []
 
 
-func snapshot() -> SimulationSnapshot:
+func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
 	var result := SimulationSnapshot.new()
 	result.generation = _generation
 	result.tick = _tick
 	result.running = _running
+	if include_projectile_visuals and _typed_attempt:
+		result.guided_projectiles = _delivery.guided_segments()
 	for id: int in _sorted_ids():
 		result.actors.append(CombatantSnapshot.from_combatant(_combatants[id]))
 	return result
@@ -591,6 +593,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
 			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
 			event.applied_damage = outcome.damage.applied
 			event.killed = outcome.damage.killed
+			event.swept_target_center = outcome.swept_target_center
 		else:
 			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
 			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD

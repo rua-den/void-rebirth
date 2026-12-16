@@ -47,6 +47,7 @@ func _wand() -> ActionDef:
 	def.speed_channel = StatRegistry.CAST_SPEED
 	def.range_units = 90.0
 	def.projectile_speed_units_s = 300.0
+	def.projectile_collision = ActionDef.FIXED_ENDPOINT
 	def.projectile_hit_radius = 8.0
 	def.projectile_expiry_ticks = 60
 	return def

@@ -1889,7 +1889,7 @@ func test_normal_entry_wand_approaches_selected_target_at_existing_reach_and_lea
 	assert_eq(float(normal["positions"][44]), -20.0, "Do not drift or kite while in range.")
 	assert_eq(_wand_trace_first(normal, SimEvent.ACTION_STARTED), 15)
 	assert_eq(_wand_trace_first(normal, SimEvent.PROJECTILE_RELEASED), 27)
-	assert_eq(_wand_trace_first(normal, SimEvent.ATTACK_HIT), 87)
+	assert_eq(_wand_trace_first(normal, SimEvent.ATTACK_HIT), 86)
 	var edge := await _wand_trace(game, 280.0, 12, 4, -24.0)
 	if edge.is_empty() or edge["positions"].is_empty():
 		return
@@ -1954,7 +1954,7 @@ func test_normal_entry_wand_sticky_target_survives_crossing_the_pursuit_edge() -
 	assert_true(game.stop_run().accepted)
 
 
-func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint_misses() -> void:
+func test_normal_entry_wand_revalidates_windup_and_tracks_original_after_release() -> void:
 	if not _prepare_default_test():
 		return
 	var main := _open_default()
@@ -1963,7 +1963,7 @@ func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	assert_true(game.equip("item_2", runtime.revision()).accepted)
 	for after_release: bool in [false, true]:
-		var fixture := _wand_sight_fixture(game, 299.0 if not after_release else 90.0)
+		var fixture := _wand_sight_fixture(game, 90.0 if after_release else 299.0)
 		if fixture.is_empty():
 			return
 		var host: SimulationHost = fixture["host"]
@@ -1972,14 +1972,15 @@ func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint
 		var hero: ActorRef = fixture["hero"]
 		var start: int = fixture["start"]
 		var release: SimEvent
-		var miss: SimEvent
+		var terminal: SimEvent
 		var initial_hp := opponent.state.hp()
-		for offset: int in range(31):
+		var arena: ArenaView = main.get("_arena_view")
+		var visible_after_estimate := false
+		for offset: int in range(80):
 			if not after_release and offset == 1:
-				# A receding target leaves reach and leash before release.
 				opponent.position.x = 340.0
 			if release != null:
-				assert_eq(host.submit_move(MoveIntent.toward_point(1000 + offset, target_ref, Vector2(250, 0), 0.0)), &"")
+				assert_eq(host.submit_move(MoveIntent.toward_point(1000 + offset, target_ref, Vector2(250, 65), 0.0)), &"")
 			var step := game.step()
 			if step == null:
 				break
@@ -1988,24 +1989,35 @@ func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint
 					continue
 				if event.type == SimEvent.PROJECTILE_RELEASED and release == null:
 					release = event
-				elif event.type == SimEvent.ACTION_MISSED:
-					miss = event
-			if miss != null:
+				elif event.type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and (release == null or event.action_sequence == release.action_sequence):
+					terminal = event
+			if release != null and step.tick > int(release.trajectory["arrival_tick"]) and terminal == null:
+				var bolts := arena.fx_layer().live_effects()
+				visible_after_estimate = visible_after_estimate or bolts.any(func(effect: Dictionary) -> bool:
+					return effect.get("action_instance_id") == release.action_sequence)
+			if terminal != null:
 				break
-		assert_not_null(miss)
-		assert_eq(opponent.state.hp(), initial_hp, "A prohibited launch or missed arrival does not damage HP.")
-		if miss != null and after_release:
+		assert_not_null(terminal)
+		if terminal != null and after_release:
 			assert_not_null(release)
 			if release != null:
 				assert_eq(release.tick, start + 12)
 				assert_eq(release.trajectory["endpoint"], Vector2(90.0, 0))
-				assert_eq(miss.tick, int(release.trajectory["arrival_tick"]))
-				assert_eq(miss.miss_reason, ActionDelivery.ENDPOINT_MISS)
-				assert_gt(opponent.position.distance_to(release.trajectory["endpoint"]), 8.0)
-		elif miss != null:
-			assert_null(release, "Windup revalidates range at the real release tick.")
-			assert_eq(miss.tick, start + 12)
-			assert_eq(miss.miss_reason, IntentRejection.OUT_OF_REACH)
+				assert_eq(release.trajectory["guidance"], ActionDef.TRACK_LOCKED_TARGET)
+				assert_eq(terminal.type, SimEvent.ATTACK_HIT)
+				assert_true(terminal.other_actor.equals(target_ref))
+				assert_gt(terminal.tick, int(release.trajectory["arrival_tick"]))
+				assert_gt(terminal.swept_target_center.y, 0.0, "Actual contact left the original straight line.")
+				assert_eq(terminal.applied_damage, initial_hp)
+				assert_true(visible_after_estimate, "The real bolt remains live beyond its initial straight ETA.")
+				assert_false(arena.fx_layer().live_effects().any(func(effect: Dictionary) -> bool:
+					return effect.get("action_instance_id") == release.action_sequence),
+					"Only the real terminal retires the guided bolt.")
+		elif terminal != null:
+			assert_null(release, "Windup still revalidates launch range.")
+			assert_eq(terminal.tick, start + 12)
+			assert_eq(terminal.miss_reason, IntentRejection.OUT_OF_REACH)
+			assert_eq(opponent.state.hp(), initial_hp)
 		assert_true(game.stop_run().accepted)
 		await get_tree().process_frame
 
@@ -2154,7 +2166,7 @@ func test_live_weapon_actual_wand_flight_kill_preserves_old_credit_after_same_ti
 		return
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
-	var foe := _live_wave_body(game, 90.0)
+	var foe := _live_wave_body(game, 95.0)
 	assert_not_null(foe)
 	var old := _first_typed_start(game, &"wand")
 	assert_not_null(old)
@@ -2798,7 +2810,7 @@ func test_live_pack_pointer_wand_to_sword_keeps_original_flight_audio_and_stale_
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	var audio: AudioDirector = main.get("_audio")
-	assert_not_null(_live_wave_body(game, 90.0))
+	assert_not_null(_live_wave_body(game, 95.0))
 	var delivered: Array[Dictionary] = []
 	game.combat_events_resolved.connect(func(rows: Array[Dictionary]) -> void:
 		for row: Dictionary in rows:
@@ -2944,7 +2956,7 @@ func test_live_pack_pointer_rebinds_effective_wand_range_then_restores_sword_in_
 		return
 	assert_eq(cast.action_def_id, &"w1_wand_normal")
 	assert_eq(release.tick - cast.tick, 12)
-	assert_eq(impact.tick - release.tick, int(expected_range / 5.0))
+	assert_eq(impact.tick - release.tick, int(expected_range / 5.0) - 1)
 	assert_eq(release.trajectory["origin"], origin)
 	assert_almost_eq(Vector2(release.trajectory["endpoint"]).distance_to(origin), expected_range, 0.001)
 	assert_eq(hero.position, origin)
@@ -3050,7 +3062,7 @@ func test_live_pack_projectile_log_joins_actual_300_hit_after_reverse_swap() -> 
 	assert_eq(launch.origin_family, &"wand")
 	assert_eq(launch.equipped_family, "wand")
 	assert_eq(launch.release_distance, 300.0)
-	assert_eq(launch.scheduled_arrival_tick, release.tick + 60)
+	assert_eq(launch.estimated_straight_arrival_tick, release.tick + 60)
 	assert_eq(launch.scheduled_expiry_tick, release.tick + 61)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -3059,7 +3071,7 @@ func test_live_pack_projectile_log_joins_actual_300_hit_after_reverse_swap() -> 
 	if settled.size() != 2:
 		return
 	assert_true(settled[1].accepted)
-	assert_lt(settled[1].tick, launch.scheduled_arrival_tick)
+	assert_lt(settled[1].tick, launch.estimated_straight_arrival_tick)
 	assert_eq(runtime.weapon_family(), &"sword")
 	var hit := _wait_wand_event(game, SimEvent.ATTACK_HIT, release.action_sequence)
 	assert_not_null(hit)
@@ -3072,6 +3084,7 @@ func test_live_pack_projectile_log_joins_actual_300_hit_after_reverse_swap() -> 
 	var impact := rows[1]
 	assert_eq(impact.event, &"impact")
 	assert_eq(impact.logical_tick, hit.tick)
+	assert_eq(impact.logical_tick, launch.estimated_straight_arrival_tick - 1)
 	assert_eq(impact.release_tick, launch.logical_tick)
 	assert_eq(impact.origin_family, &"wand")
 	assert_eq(impact.equipped_family, "sword")
@@ -3131,7 +3144,7 @@ func test_w1_projectile_log_distinguishes_miss_expiry_fizzle_and_scope_clear() -
 			assert_false(end.has("logical_tick"), "A clear has no simulated terminal tick.")
 			continue
 		if mode == &"miss":
-			foe.position.x += 9.0
+			assert_true(host.remove_actor(foe.actor()), "The old target was retired after the physical launch.")
 		var terminal := _wait_wand_event(game, SimEvent.ACTION_MISSED, release.action_sequence)
 		assert_not_null(terminal)
 		if terminal == null:
@@ -3144,8 +3157,8 @@ func test_w1_projectile_log_distinguishes_miss_expiry_fizzle_and_scope_clear() -
 			assert_eq(rows[1].logical_tick, terminal.tick)
 			assert_eq(rows[1].reason, terminal.miss_reason)
 			assert_false(rows[1].has("applied_damage"))
-			assert_eq(terminal.tick, rows[0].scheduled_expiry_tick if mode == &"expired" else rows[0].scheduled_arrival_tick)
-		assert_eq(terminal.miss_reason, ActionDelivery.FLIGHT_EXPIRED if mode == &"expired" else ActionDelivery.ENDPOINT_MISS)
+			assert_eq(terminal.tick, rows[0].scheduled_expiry_tick if mode == &"expired" else release.tick + 1)
+		assert_eq(terminal.miss_reason, ActionDelivery.FLIGHT_EXPIRED if mode == &"expired" else IntentRejection.TARGET_MISSING)
 		assert_eq(foe.state.hp(), initial_hp)
 		assert_true(game.return_to_menu().accepted)
 

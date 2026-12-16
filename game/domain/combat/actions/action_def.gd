@@ -9,6 +9,9 @@ const NORMAL: StringName = &"normal"
 const WEAPON_ACTIVE: StringName = &"weapon_active"
 const CLASS_ACTIVE: StringName = &"class_active"
 const NO_SUCCESSOR: StringName = &"none"
+const FIXED_ENDPOINT: StringName = &"fixed_endpoint"
+const SWEPT_SELECTED_TARGET: StringName = &"swept_selected_target"
+const TRACK_LOCKED_TARGET: StringName = &"track_locked_target"
 
 var action_id: StringName = &""
 var origin_family_id: StringName = &""
@@ -26,6 +29,10 @@ var resource_id: StringName = &""
 var resource_cost: int = 0
 var projectile_speed_units_s: float = 0.0
 var projectile_hit_radius: float = 0.0
+## Unset uses the shared straight-projectile sweep default.
+var projectile_collision: StringName = &""
+## Unset flies straight; only an explicitly locked action steers.
+var projectile_guidance: StringName = &""
 var projectile_expiry_ticks: int = 0
 # Half-open authored offsets from start, scaled once using action speed.
 var cancel_windows: Array[Vector2i] = []
@@ -61,13 +68,20 @@ func validate() -> ValidationResult:
 	if speed_channel != StatRegistry.ATTACK_SPEED and speed_channel != StatRegistry.CAST_SPEED:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "speed_channel", "Expected attack or cast speed.")
 	if delivery_kind == PROJECTILE:
+		if projectile_collision not in [&"", FIXED_ENDPOINT, SWEPT_SELECTED_TARGET]:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_collision", "Unknown projectile collision rule.")
+		if projectile_guidance not in [&"", TRACK_LOCKED_TARGET]:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Unknown projectile guidance rule.")
+		elif projectile_guidance == TRACK_LOCKED_TARGET and not sweeps_selected_target():
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Locked-target guidance requires selected-target contact.")
 		if not is_finite(projectile_speed_units_s) or projectile_speed_units_s <= 0.0 or projectile_speed_units_s > StatRegistry.MAX_MOVE_SPEED:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_speed", "Invalid projectile velocity.")
 		if not is_finite(projectile_hit_radius) or projectile_hit_radius <= 0.0 or projectile_hit_radius > StatRegistry.MAX_MOVE_SPEED:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_hit_radius", "Invalid hit radius.")
 		if projectile_expiry_ticks <= 0 or projectile_expiry_ticks > ActionTiming.MAX_BASE_TICKS:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_expiry_ticks", "Invalid expiry.")
-	elif projectile_speed_units_s != 0.0 or projectile_hit_radius != 0.0 or projectile_expiry_ticks != 0:
+	elif (projectile_speed_units_s != 0.0 or projectile_hit_radius != 0.0 or projectile_expiry_ticks != 0
+			or projectile_collision != &"" or projectile_guidance != &""):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile", "Only projectile delivery has flight data.")
 	# Guard each operand before computing the sum to avoid overflow in invalid definitions.
 	if windup_ticks >= 0 and windup_ticks <= ActionTiming.MAX_BASE_TICKS and recovery_ticks >= 0 and recovery_ticks <= ActionTiming.MAX_BASE_TICKS:
@@ -80,6 +94,10 @@ func validate() -> ValidationResult:
 		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
 	return result
+
+
+func sweeps_selected_target() -> bool:
+	return delivery_kind == PROJECTILE and projectile_collision in [&"", SWEPT_SELECTED_TARGET]
 
 
 func duplicate_def() -> ActionDef:
@@ -100,6 +118,8 @@ func duplicate_def() -> ActionDef:
 	copy.resource_cost = resource_cost
 	copy.projectile_speed_units_s = projectile_speed_units_s
 	copy.projectile_hit_radius = projectile_hit_radius
+	copy.projectile_collision = projectile_collision
+	copy.projectile_guidance = projectile_guidance
 	copy.projectile_expiry_ticks = projectile_expiry_ticks
 	copy.cancel_windows = cancel_windows.duplicate()
 	copy.cancel_successors = cancel_successors.duplicate()

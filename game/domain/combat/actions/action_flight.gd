@@ -1,9 +1,14 @@
 class_name ActionFlight
 extends RefCounted
-## C06: detached single-target straight-flight delivery. No node, timer or HP writes.
+## C06: detached single-target flight and contact, no node, timer or HP writes.
 var action: ActionInstance
 var arrival_tick: int
 var expiry_tick: int
+var _previous_target_position: Vector2
+var _previous_target_tick: int
+var _units_per_tick: float
+var _guided_previous: Vector2
+var _guided_position: Vector2
 
 
 static func create(release: ActionInstance) -> ActionFlight:
@@ -18,14 +23,69 @@ static func create(release: ActionInstance) -> ActionFlight:
 	flight.action = release.duplicate_instance()
 	flight.arrival_tick = release.release_tick + maxi(1, ceili(duration))
 	flight.expiry_tick = release.release_tick + release.definition.projectile_expiry_ticks
+	flight._previous_target_position = release.release_target
+	flight._previous_target_tick = release.release_tick
+	flight._units_per_tick = velocity / float(CombatConstants.TICK_RATE)
+	flight._guided_previous = release.release_origin
+	flight._guided_position = release.release_origin
 	return flight
 
 
+func is_guided() -> bool:
+	return action.definition.projectile_guidance == ActionDef.TRACK_LOCKED_TARGET
+
+
 func due_tick() -> int:
-	return mini(arrival_tick, expiry_tick)
+	return expiry_tick if is_guided() else mini(arrival_tick, expiry_tick)
+
+
+func guided_segment() -> PackedVector2Array:
+	return PackedVector2Array([_guided_previous, _guided_position])
 
 
 func position_at(tick: int) -> Vector2:
 	var progress: float = clampf(float(tick - action.release_tick) / float(arrival_tick - action.release_tick), 0.0, 1.0)
-	# Render projection can interpolate this value; collision uses the fixed endpoint.
+	# Both contact and presentation consume the same fixed-step straight line.
 	return action.release_origin.lerp(action.release_target, progress)
+
+
+## Returns the selected target's center at the earliest simultaneous contact
+## within this fixed tick, or INF. Flight guidance and contact are separate:
+## a guided step follows the same live target, never changes lifetime or speed.
+func step_selected_target(tick: int, target_position: Vector2) -> Vector2:
+	if tick <= action.release_tick or tick > due_tick():
+		return Vector2.INF
+	var p0: Vector2
+	var p1: Vector2
+	if is_guided():
+		p0 = _guided_position
+		p1 = p0.move_toward(target_position, _units_per_tick)
+		_guided_previous = p0
+		_guided_position = p1
+	else:
+		p0 = position_at(tick - 1)
+		p1 = position_at(tick)
+	var current := p1 - target_position
+	# Without two valid samples, only the current relative point is known.
+	var target_before: Vector2 = _previous_target_position if _previous_target_tick == tick - 1 else target_position
+	var previous := p0 - target_before if _previous_target_tick == tick - 1 else current
+	_previous_target_position = target_position
+	_previous_target_tick = tick
+	var fraction := _first_contact_fraction(previous, current, action.definition.projectile_hit_radius + CombatConstants.EPS)
+	return target_before.lerp(target_position, fraction) if fraction >= 0.0 else Vector2.INF
+
+
+static func _first_contact_fraction(previous: Vector2, current: Vector2, radius: float) -> float:
+	var radius_sq := radius * radius
+	if previous.length_squared() <= radius_sq:
+		return 0.0
+	var delta := current - previous
+	var length_sq := delta.length_squared()
+	if length_sq <= 0.0:
+		return -1.0
+	var line_nearest := -previous.dot(delta) / length_sq
+	var interval_nearest := previous + delta * clampf(line_nearest, 0.0, 1.0)
+	if interval_nearest.length_squared() > radius_sq:
+		return -1.0
+	var line_gap_sq := (previous + delta * line_nearest).length_squared()
+	return clampf(line_nearest - sqrt(maxf(0.0, radius_sq - line_gap_sq) / length_sq), 0.0, 1.0)

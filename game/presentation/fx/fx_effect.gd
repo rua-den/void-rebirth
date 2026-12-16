@@ -42,6 +42,11 @@ var flight_arrival_tick: int = -1
 var flight_expiry_tick: int = -1
 var flight_origin: Vector2 = Vector2.ZERO
 var flight_endpoint: Vector2 = Vector2.ZERO
+var flight_guided: bool = false
+var flight_previous: Vector2 = Vector2.ZERO
+var flight_current: Vector2 = Vector2.ZERO
+var flight_start_lift: Vector2 = Vector2.ZERO
+var flight_end_lift: Vector2 = Vector2.ZERO
 
 
 func progress() -> float:
@@ -71,3 +76,8 @@ func reset() -> void:
 	flight_expiry_tick = -1
 	flight_origin = Vector2.ZERO
 	flight_endpoint = Vector2.ZERO
+	flight_guided = false
+	flight_previous = Vector2.ZERO
+	flight_current = Vector2.ZERO
+	flight_start_lift = Vector2.ZERO
+	flight_end_lift = Vector2.ZERO

@@ -176,6 +176,7 @@ static func _normal_weapon_action(family: StringName) -> ActionDef:
 		normal.range_units = 300.0
 		normal.projectile_speed_units_s = 300.0
 		normal.projectile_hit_radius = 8.0
+		normal.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
 		# A range-tolerant shot just past 300 can ceil to 61 ticks.
 		normal.projectile_expiry_ticks = 61
 	else:

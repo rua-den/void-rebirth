@@ -71,8 +71,13 @@ func _observe_projectile(event: Dictionary, tick: int) -> void:
 		var row := _row(&"launch", event, tick, sequence)
 		row["release_distance"] = origin.distance_to(endpoint)
 		row["release_origin"] = [origin.x, origin.y]
-		row["locked_endpoint"] = [endpoint.x, endpoint.y]
-		row["scheduled_arrival_tick"] = path["arrival_tick"]
+		if path.get("guidance", &"") == ActionDef.TRACK_LOCKED_TARGET:
+			row["guidance"] = ActionDef.TRACK_LOCKED_TARGET
+			row["target_position_at_release"] = [endpoint.x, endpoint.y]
+			row["estimated_straight_arrival_tick"] = path["arrival_tick"]
+		else:
+			row["locked_endpoint"] = [endpoint.x, endpoint.y]
+			row["scheduled_arrival_tick"] = path["arrival_tick"]
 		row["scheduled_expiry_tick"] = path["expiry_tick"]
 		_write.call(row)
 	elif (kind == SimEvent.ATTACK_HIT or kind == SimEvent.ACTION_MISSED) and _pending.has(sequence):
@@ -88,6 +93,9 @@ func _observe_projectile(event: Dictionary, tick: int) -> void:
 		if hit:
 			row["applied_damage"] = event["applied_damage"]
 			row["killed"] = event["killed"]
+			if event.get("target_position_source") == &"resolved_swept_contact":
+				var center: Vector2 = event["target_position"]
+				row["target_center_at_contact"] = [center.x, center.y]
 		else:
 			row["reason"] = reason
 		_write.call(row)

@@ -123,6 +123,11 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 			row["impact_index"] = 0
 			row["applied_damage"] = event.applied_damage
 			row["killed"] = event.killed
+			if event.swept_target_center.is_finite():
+				# A lethal moving target may already be absent from the latest
+				# snapshot. Use the center seen by the authoritative contact tick.
+				row["target_position"] = event.swept_target_center
+				row["target_position_source"] = &"resolved_swept_contact"
 		SimEvent.ACTION_MISSED:
 			row["miss_reason"] = event.miss_reason
 		SimEvent.PROJECTILE_RELEASED:

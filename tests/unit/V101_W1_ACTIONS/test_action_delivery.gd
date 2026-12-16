@@ -35,6 +35,7 @@ func _def(projectile: bool) -> ActionDef:
 		def.damage_channel = DamageRequest.MAGIC
 		def.speed_channel = StatRegistry.CAST_SPEED
 		def.projectile_speed_units_s = 300.0
+		def.projectile_collision = ActionDef.FIXED_ENDPOINT
 		def.projectile_hit_radius = 8.0
 		def.projectile_expiry_ticks = 60
 	return def
@@ -317,3 +318,200 @@ func test_retired_and_stale_releases_cannot_recreate_history_or_replace_live_fli
 	assert_eq(target.state.hp(), 215)
 	assert_eq(delivery.flight_count(), 0)
 	assert_eq(delivery.retained_source_count(), 0)
+
+
+func test_default_straight_projectile_sweeps_only_its_selected_target_between_ticks() -> void:
+	for policy: StringName in [&"", ActionDef.SWEPT_SELECTED_TARGET, ActionDef.FIXED_ENDPOINT]:
+		var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+		var target := _actor(2, Combatant.Team.ENEMY, Vector2(90, 0))
+		var bystander := _actor(3, Combatant.Team.ENEMY, Vector2(20, 0))
+		var actors := {1: source, 2: target, 3: bystander}
+		var scheduler := ActionScheduler.create(1, 9)
+		var delivery := ActionDelivery.create(1, 9)
+		# No authored Wand/runtime identity drives the shared policy.
+		var def := _def(true)
+		def.action_id = &"fixture_bolt"
+		def.origin_family_id = &"fixture_ranged"
+		def.projectile_collision = policy
+		assert_eq(def.duplicate_def().projectile_collision, policy)
+		assert_eq(def.sweeps_selected_target(), policy != ActionDef.FIXED_ENDPOINT)
+		scheduler.submit(source.actor(), target.actor(), def)
+		for tick in range(100, 126):
+			assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+		assert_eq(bystander.state.hp(), 300, "Crossing a bystander never changes the locked target or damages the bystander.")
+		# The two actors are each more than 8 units apart at both tick endpoints,
+		# but their simultaneous relative segment crosses inside the hit radius.
+		target.position = Vector2(75, -12)
+		assert_true(_step(scheduler, delivery, actors, 126).is_empty())
+		target.position = Vector2(75, 12)
+		var crossing := _step(scheduler, delivery, actors, 127)
+		if policy == ActionDef.FIXED_ENDPOINT:
+			assert_true(crossing.is_empty(), "Explicit fixed-point flight never hits en route.")
+			assert_true(_step(scheduler, delivery, actors, 128).is_empty())
+			assert_true(_step(scheduler, delivery, actors, 129).is_empty())
+			var landed := _step(scheduler, delivery, actors, 130)
+			assert_eq(landed.size(), 1)
+			if not landed.is_empty():
+				assert_eq(landed[0].miss_reason, ActionDelivery.ENDPOINT_MISS)
+			assert_eq(target.state.hp(), 300)
+		else:
+			assert_eq(crossing.size(), 1)
+			if not crossing.is_empty():
+				assert_eq(crossing[0].action.definition.origin_family_id, &"fixture_ranged")
+				assert_eq(crossing[0].damage.applied, 85)
+				assert_true(crossing[0].action.target.equals(target.actor()))
+			assert_eq(target.state.hp(), 215)
+			for tick in range(128, 132):
+				assert_true(_step(scheduler, delivery, actors, tick).is_empty(), "No second impact at the old endpoint.")
+		assert_eq(bystander.state.hp(), 300)
+		assert_eq(delivery.flight_count(), 0)
+
+
+func test_swept_projectile_checks_expiry_edge_but_never_after_it() -> void:
+	for final_x: float in [33.0, 33.01]:
+		var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+		var target := _actor(2, Combatant.Team.ENEMY, Vector2(90, 0))
+		var actors := {1: source, 2: target}
+		var scheduler := ActionScheduler.create(1, 9)
+		var delivery := ActionDelivery.create(1, 9)
+		var def := _def(true)
+		def.projectile_collision = &""
+		def.projectile_expiry_ticks = 5
+		scheduler.submit(source.actor(), target.actor(), def)
+		for tick in range(100, 117):
+			assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+		target.position.x = final_x
+		var terminal := _step(scheduler, delivery, actors, 117)
+		assert_eq(terminal.size(), 1)
+		if not terminal.is_empty():
+			assert_eq(terminal[0].miss_reason, &"" if final_x == 33.0 else ActionDelivery.FLIGHT_EXPIRED)
+		assert_eq(target.state.hp(), 215 if final_x == 33.0 else 300)
+		target.position.x = 25.0
+		assert_true(_step(scheduler, delivery, actors, 118).is_empty(), "There is no post-expiry catch-up hit.")
+		assert_eq(delivery.flight_count(), 0)
+
+
+func test_swept_projectile_requires_a_future_tick_and_rejects_stale_target_identity() -> void:
+	for stale: bool in [false, true]:
+		var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+		var target := _actor(2, Combatant.Team.ENEMY, Vector2.ZERO)
+		var actors := {1: source, 2: target}
+		var scheduler := ActionScheduler.create(1, 9)
+		var delivery := ActionDelivery.create(1, 9)
+		var def := _def(true)
+		def.projectile_collision = &""
+		scheduler.submit(source.actor(), target.actor(), def)
+		for tick in range(100, 113):
+			assert_true(_step(scheduler, delivery, actors, tick).is_empty(), "Even a point-blank shot is admitted first.")
+		assert_eq(delivery.flight_count(), 1)
+		var replacement: Combatant
+		if stale:
+			replacement = _actor(2, Combatant.Team.ENEMY, Vector2.ZERO, 300, 2)
+			actors[2] = replacement
+		var terminal := _step(scheduler, delivery, actors, 113)
+		assert_eq(terminal.size(), 1)
+		if not terminal.is_empty():
+			assert_eq(terminal[0].miss_reason, IntentRejection.TARGET_MISSING if stale else &"")
+		assert_eq(target.state.hp(), 300 if stale else 215)
+		if stale:
+			assert_eq(replacement.state.hp(), 300)
+		assert_eq(delivery.flight_count(), 0)
+
+
+func test_contact_policy_validation_rejects_unknown_mode_or_non_projectiles() -> void:
+	var definition := _def(true)
+	definition.projectile_collision = &"arbitrary"
+	assert_true(definition.validate().has_code(ValidationResult.CODE_UNKNOWN_KIND))
+	definition = _def(true)
+	definition.projectile_guidance = &"arbitrary"
+	assert_true(definition.validate().has_code(ValidationResult.CODE_UNKNOWN_KIND))
+	definition.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	assert_true(definition.validate().has_code(ValidationResult.CODE_UNKNOWN_KIND), "Fixed-point and tracked modes cannot be combined.")
+	definition = _def(false)
+	assert_true(definition.validate().is_valid())
+	definition.projectile_collision = ActionDef.SWEPT_SELECTED_TARGET
+	assert_false(definition.validate().is_valid())
+
+
+func test_generic_locked_projectile_follows_only_its_original_target_after_initial_estimate() -> void:
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var original := _actor(2, Combatant.Team.ENEMY, Vector2(90, 0))
+	var decoy := _actor(3, Combatant.Team.ENEMY, Vector2(20, 18))
+	var actors := {1: source, 2: original, 3: decoy}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	var def := _def(true)
+	def.action_id = &"fixture_tracking_bolt"
+	def.origin_family_id = &"fixture_ranged"
+	def.projectile_collision = &""
+	def.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	assert_eq(def.duplicate_def().projectile_guidance, ActionDef.TRACK_LOCKED_TARGET)
+	assert_true(def.validate().is_valid())
+	scheduler.submit(source.actor(), original.actor(), def)
+	for tick in range(100, 113):
+		assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+	assert_eq(delivery.guided_segments()[1], PackedVector2Array([Vector2.ZERO, Vector2.ZERO]))
+	def.projectile_guidance = &""  # Cannot rewrite the detached admitted flight.
+	original.position = Vector2(100, 90)
+	actors.erase(1)
+	scheduler.forget_actor(source.actor())
+	var previous := Vector2.ZERO
+	for tick in range(113, 138):
+		assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+		var segments := delivery.guided_segments()
+		assert_true(segments.is_read_only())
+		var segment := segments[1]
+		assert_eq(segment[0], previous)
+		assert_almost_eq(segment[0].distance_to(segment[1]), 5.0, 0.001)
+		assert_gt(segment[1].y, 0.0, "Authoritative bolt turns away from the old y=0 aim.")
+		previous = segment[1]
+		segment[1] = Vector2.ZERO
+		assert_eq(delivery.guided_segments()[1][1], previous, "A render observer cannot change the live path.")
+	assert_eq(original.state.hp(), 300)
+	assert_eq(decoy.state.hp(), 300)
+	var hit := _step(scheduler, delivery, actors, 138)
+	assert_eq(hit.size(), 1, "Contact can occur after the forecast t130, within the same hard lifetime.")
+	if not hit.is_empty():
+		assert_eq(hit[0].damage.applied, 85)
+		assert_eq(hit[0].swept_target_center, original.position)
+		assert_eq(hit[0].action.definition.origin_family_id, &"fixture_ranged")
+		assert_true(hit[0].action.target.equals(original.actor()))
+	assert_eq(original.state.hp(), 215)
+	assert_eq(decoy.state.hp(), 300)
+	assert_true(delivery.guided_segments().is_empty())
+	assert_true(_step(scheduler, delivery, actors, 139).is_empty())
+
+
+func test_guided_last_interval_can_hit_but_receding_or_gone_target_cannot_retarget() -> void:
+	for mode: StringName in [&"last_contact", &"expire", &"missing"]:
+		var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+		var original := _actor(2, Combatant.Team.ENEMY, Vector2(90, 0))
+		var decoy := _actor(3, Combatant.Team.ENEMY, Vector2(5, 0))
+		var actors := {1: source, 2: original, 3: decoy}
+		var scheduler := ActionScheduler.create(1, 9)
+		var delivery := ActionDelivery.create(1, 9)
+		var def := _def(true)
+		def.projectile_collision = &""
+		def.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+		def.projectile_expiry_ticks = 5
+		scheduler.submit(source.actor(), original.actor(), def)
+		for tick in range(100, 113):
+			assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+		var terminal_tick := 113 if mode == &"missing" else 117
+		if mode == &"missing":
+			actors.erase(2)
+		for tick in range(113, terminal_tick):
+			assert_true(_step(scheduler, delivery, actors, tick).is_empty())
+		original.position.x = 33.0 if mode == &"last_contact" else 150.0
+		var end := _step(scheduler, delivery, actors, terminal_tick)
+		assert_eq(end.size(), 1)
+		if not end.is_empty():
+			var reason := &"" if mode == &"last_contact" else (IntentRejection.TARGET_MISSING if mode == &"missing" else ActionDelivery.FLIGHT_EXPIRED)
+			assert_eq(end[0].miss_reason, reason)
+			assert_true(end[0].action.target.equals(original.actor()))
+		assert_eq(original.state.hp(), 215 if mode == &"last_contact" else 300)
+		assert_eq(decoy.state.hp(), 300)
+		assert_eq(delivery.flight_count(), 0)
+		actors[2] = original
+		original.position.x = 25.0
+		assert_true(_step(scheduler, delivery, actors, terminal_tick + 1).is_empty())

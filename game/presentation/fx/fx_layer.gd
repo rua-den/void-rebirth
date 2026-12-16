@@ -300,7 +300,8 @@ func live_count() -> int:
 
 ## Existing view clock supplies the resolved integer tick plus optional
 ## interpolation. No wall-delta advance for a pooled authoritative bolt.
-func sample_typed_flights(tick: int, interpolation: float = 0.0) -> void:
+func sample_typed_flights(tick: int, interpolation: float = 0.0,
+		guided_segments: Dictionary[int, PackedVector2Array] = {}) -> void:
 	if _paused or tick < _typed_flight_tick:
 		return
 	_typed_flight_tick = tick
@@ -311,7 +312,17 @@ func sample_typed_flights(tick: int, interpolation: float = 0.0) -> void:
 	for effect: FxEffect in _pool:
 		if not effect.active or effect.flight_launch_tick < 0:
 			continue
-		if tick >= mini(effect.flight_arrival_tick, effect.flight_expiry_tick):
+		if effect.flight_guided:
+			# Only authoritative terminal rows clear a guided flight. Its early
+			# straight ETA cannot cut off the live guided trajectory.
+			if guided_segments.has(effect.flight_action_id):
+				_observe_guided_segment(effect, tick, guided_segments[effect.flight_action_id])
+			var blend := clampf(interpolation, 0.0, 1.0)
+			effect.pos = effect.flight_previous
+			effect.to = effect.flight_previous.lerp(effect.flight_current, blend)
+			effect.age = maxf(0.0, sample_tick - float(effect.flight_launch_tick)) / float(CombatConstants.TICK_RATE)
+			_typed_bolts_possible = true
+		elif tick >= mini(effect.flight_arrival_tick, effect.flight_expiry_tick):
 			effect.reset()
 		else:
 			_sample_typed_bolt(effect, sample_tick)
@@ -545,6 +556,19 @@ func _player_top() -> float:
 	return h if h > 1.0 else DEFAULT_PLAYER_HEIGHT
 
 
+static func _observe_guided_segment(effect: FxEffect, tick: int, segment: PackedVector2Array) -> void:
+	if segment.size() != 2:
+		return
+	# Elevation eases between the existing visual anchors using the initial
+	# estimate only; the ground movement is exclusively simulation-authored.
+	var duration := float(effect.flight_arrival_tick - effect.flight_launch_tick)
+	var elapsed := float(tick - effect.flight_launch_tick)
+	var from_lift := effect.flight_start_lift.lerp(effect.flight_end_lift, clampf((elapsed - 1.0) / duration, 0.0, 1.0))
+	var to_lift := effect.flight_start_lift.lerp(effect.flight_end_lift, clampf(elapsed / duration, 0.0, 1.0))
+	effect.flight_previous = segment[0] + from_lift
+	effect.flight_current = segment[1] + to_lift
+
+
 static func _sample_typed_bolt(effect: FxEffect, sample_tick: float) -> void:
 	var elapsed := maxf(0.0, sample_tick-float(effect.flight_launch_tick))
 	effect.age = elapsed/float(CombatConstants.TICK_RATE)
@@ -571,8 +595,10 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	var target_id := int(row.get("target_id", -1))
 	# Existing body-height offsets are purely visual; both ground endpoints
 	# and travel interval came from the single simulated flight.
-	var origin: Vector2 = path["origin"] + _lift(actor_id, generation)
-	var endpoint: Vector2 = path["endpoint"] + _lift(target_id, generation)
+	var from_lift := _lift(actor_id, generation)
+	var to_lift := _lift(target_id, generation)
+	var origin: Vector2 = path["origin"] + from_lift
+	var endpoint: Vector2 = path["endpoint"] + to_lift
 	var effect := _spawn(FxEffect.Kind.BOLT, origin)
 	if effect == null:
 		return
@@ -583,9 +609,18 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	effect.flight_expiry_tick = int(path["expiry_tick"])
 	effect.flight_origin = origin
 	effect.flight_endpoint = endpoint
-	effect.ttl = float(effect.flight_arrival_tick-effect.flight_launch_tick)/float(CombatConstants.TICK_RATE)
+	effect.flight_guided = path.get("guidance", &"") == ActionDef.TRACK_LOCKED_TARGET
+	var visual_end := effect.flight_expiry_tick if effect.flight_guided else effect.flight_arrival_tick
+	effect.ttl = float(visual_end - effect.flight_launch_tick) / float(CombatConstants.TICK_RATE)
 	effect.seed_value = int(row["event_id"])
-	_sample_typed_bolt(effect, float(effect.flight_launch_tick))
+	if effect.flight_guided:
+		effect.flight_start_lift = from_lift
+		effect.flight_end_lift = to_lift
+		effect.flight_previous = origin
+		effect.flight_current = origin
+		effect.to = origin
+	else:
+		_sample_typed_bolt(effect, float(effect.flight_launch_tick))
 	_typed_bolts_possible = true
 	var cast := _spawn(FxEffect.Kind.CAST, origin)
 	if cast != null:
