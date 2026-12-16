@@ -3,22 +3,24 @@ extends GutTest
 ## No new scene, project entry, public launch flag, or real player save.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const PICKER := preload("res://game/presentation/screens/classes/class_picker.gd")
 const LIVE_RIG := preload("res://game/presentation/characters/live/live_player_rig.gd")
 const DIRECTORY := "user://saves_v101/w1_real_entry_test/"
 const OTHER_DIRECTORY := "user://saves_v101/w1_real_entry_conflicting_store/"
+const STOCK_DISPLAY_DIRECTORY := "user://saves/w1_stock_display_test/"
 var _quit_policy: bool
 
 
 func before_each() -> void:
 	_quit_policy = get_tree().auto_accept_quit
-	for directory: String in [DIRECTORY, OTHER_DIRECTORY]:
+	for directory: String in [DIRECTORY, OTHER_DIRECTORY, STOCK_DISPLAY_DIRECTORY]:
 		DirAccess.make_dir_recursive_absolute(directory)
 		_clear_fixture(directory)
 
 
 func after_each() -> void:
 	get_tree().auto_accept_quit = _quit_policy
-	for directory: String in [DIRECTORY, OTHER_DIRECTORY]:
+	for directory: String in [DIRECTORY, OTHER_DIRECTORY, STOCK_DISPLAY_DIRECTORY]:
 		_clear_fixture(directory)
 		DirAccess.remove_absolute(directory)
 
@@ -61,6 +63,13 @@ func _press(main: Control, name: String) -> void:
 		assert_false(button.disabled, name)
 		if not button.disabled:
 			button.pressed.emit()
+
+
+func _has_heading(main: Control, text: String) -> bool:
+	for label: Label in main.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.theme_type_variation == &"HeadingLabel" and label.text == text:
+			return true
+	return false
 
 
 func _hashes(directory: String = DIRECTORY) -> Dictionary:
@@ -118,8 +127,15 @@ func test_real_main_scene_binds_base_menu_both_weapons_and_reopened_progress() -
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	assert_eq(game.get_read_model()["selected_character_id"], "char_1")
+	assert_true(_has_heading(main, "Kane"), "The actual unequipped protagonist is named in the menu.")
+	var supplied := game.get_read_model()
+	supplied["player_display_name"] = "  Explicit Name  "
+	assert_eq(PICKER.player_display_name(supplied), "  Explicit Name  ", "Keep a provided name unchanged.")
+	supplied["player_display_name"] = "   "
+	assert_eq(PICKER.player_display_name(supplied), "Kane", "Blank display text does not mask the fallback.")
 	assert_true(_button(main, "StartRun").disabled)
 	assert_false(_button(main, "Select_char_1").disabled)
+	assert_true(_button(main, "Select_char_1").text.begins_with("BASE"), "The class chooser still says BASE.")
 	_press(main, "MenuInventory")
 	await get_tree().process_frame
 	for slot: StringName in V101ItemTemplate.SLOT_ORDER:
@@ -132,6 +148,9 @@ func test_real_main_scene_binds_base_menu_both_weapons_and_reopened_progress() -
 	assert_false(game.equip("item_2", old_revision).accepted, "Stale rendered revision.")
 	_press(main, "StartRun")
 	game.clock().set_process(false)
+	await get_tree().process_frame
+	assert_true(_has_heading(main, "Kane"), "The existing Sword combat HP plate names the protagonist.")
+	assert_eq(game.get_read_model()["selected_character_id"], "char_1")
 	assert_false(game.equip("item_2", game.get_read_model()["profile_revision"]).accepted, "No live equip.")
 	_test_contact(game, &"sword")
 	assert_true(game.stop_run().accepted)
@@ -145,6 +164,8 @@ func test_real_main_scene_binds_base_menu_both_weapons_and_reopened_progress() -
 	assert_eq(game.get_read_model()["stats"]["magic_atk"], 105)
 	_press(main, "StartRun")
 	game.clock().set_process(false)
+	await get_tree().process_frame
+	assert_true(_has_heading(main, "Kane"), "Wand does not replace the protagonist with the class or gear name.")
 	_test_contact(game, &"wand")
 	assert_true(game.stop_run().accepted)
 	assert_true(game.request_quit_checkpoint().succeeded())
@@ -152,6 +173,7 @@ func test_real_main_scene_binds_base_menu_both_weapons_and_reopened_progress() -
 	var saved := context.snapshot()
 	main.queue_free()
 	await get_tree().process_frame
+	var saved_hashes := _hashes()
 
 	var reopened := _open(_store())
 	await get_tree().process_frame
@@ -161,6 +183,8 @@ func test_real_main_scene_binds_base_menu_both_weapons_and_reopened_progress() -
 	assert_eq(reopened_game.get_read_model()["weapon_family"], "wand")
 	assert_eq(reopened_context.snapshot(), saved)
 	assert_eq(reopened_context.selected_row()["attempt_counter"], 2)
+	assert_eq(_hashes(), saved_hashes, "A name on a reopened heading cannot rewrite either save copy.")
+	assert_true(_has_heading(reopened, "Kane"), "Cold mount of the same scene resolves the same display-only name.")
 
 
 func test_real_main_preserves_valid_empty_profile_without_playable_base() -> void:
@@ -189,6 +213,15 @@ func test_real_main_requires_explicit_base_choice_when_another_rank_is_selected(
 	profile["characters"] = {"char_1": rank_one, "char_2": V101ProfileSaveCodec.new_character("char_2", 456)}
 	profile["last_character_id"] = "char_1"
 	profile["next_character_counter"] = 3
+	var diag := ValidationResult.new()
+	var items := V101ItemWireCodec.decode(profile, V101W1BattleContent.item_catalog(), diag)
+	items = items.stage_admit(&"char_2", &"w1_starter_sword", &"bronze",
+		V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
+	assert_not_null(items, diag.summary())
+	if items == null:
+		return
+	profile.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+	profile["characters"]["char_2"].merge(V101ItemWireCodec.encode_location(items, &"char_2"), true)
 	var saved := store.save_snapshot(SaveSnapshot.create(profile))
 	assert_true(saved.succeeded(), saved.diagnostics.summary())
 	var hashes := _hashes()
@@ -197,6 +230,7 @@ func test_real_main_requires_explicit_base_choice_when_another_rank_is_selected(
 	var game: MvpGame = main.get("_game")
 	assert_true(_button(main, "StartRun").disabled)
 	assert_false(game.start_run(game.get_read_model()["profile_revision"]).accepted)
+	assert_false(_has_heading(main, "Kane"), "Incompatible char_1 is not the actual playable Base.")
 	assert_true(game.request_focus_checkpoint().succeeded())
 	assert_eq(_hashes(), hashes, "Boot did not replace the prior selection or save.")
 	_press(main, "Select_char_2")
@@ -204,6 +238,17 @@ func test_real_main_requires_explicit_base_choice_when_another_rank_is_selected(
 	assert_eq(game.get_read_model()["selected_character_id"], "char_2")
 	assert_eq(store.load_snapshot().snapshot.duplicate_data()["last_character_id"], "char_2")
 	assert_true(_button(main, "StartRun").disabled, "Base is selected, but there is still no equipped weapon.")
+	assert_true(_has_heading(main, "BASE"))
+	assert_false(_has_heading(main, "Kane"), "The second Base does not inherit the protagonist name.")
+	assert_true(game.equip("item_1", game.get_read_model()["profile_revision"]).accepted)
+	await get_tree().process_frame
+	_press(main, "StartRun")
+	game.clock().set_process(false)
+	await get_tree().process_frame
+	assert_eq(game.get_read_model()["selected_character_id"], "char_2")
+	assert_true(_has_heading(main, "BASE"), "The actual second Base HP plate remains BASE.")
+	assert_false(_has_heading(main, "Kane"))
+	assert_true(game.stop_run().accepted)
 
 
 func test_real_main_never_starts_until_both_attempt_reservation_copies_commit() -> void:
@@ -534,3 +579,32 @@ func test_real_seeded_sword_and_wand_keep_same_actions_rewards_and_hp_across_3_b
 			for scale: int in [1, 2, 4]:
 				var with_view: Dictionary = await _seeded_scene_matrix_trial(family, fps, scale, true)
 				assert_eq(with_view, baseline, "%s / %d simulated render fps / %dx scale" % [family, fps, scale])
+
+
+func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
+	var main := MAIN.instantiate() as Control
+	main.set("profile_store", ProfileSaveStore.create(STOCK_DISPLAY_DIRECTORY))
+	add_child_autofree(main)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	for class_id: String in ["warrior", "mage"]:
+		_press(main, "Select_" + class_id)
+		await get_tree().process_frame
+		var expected := class_id.to_upper()
+		var character_id := V1Roster.character_id_for_class(StringName(class_id))
+		assert_true(_has_heading(main, expected), "Legacy menu retains " + expected)
+		assert_false(_has_heading(main, "Kane"))
+		var legacy_model := game.get_read_model()
+		legacy_model["player_display_name"] = "Not a V1 field"
+		assert_eq(PICKER.player_display_name(legacy_model), expected)
+		_press(main, "StartRun")
+		game.clock().set_process(false)
+		await get_tree().process_frame
+		assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+		assert_eq(game.get_read_model()["selected_character_id"], String(character_id))
+		assert_true(_has_heading(main, expected), "Legacy HP plate retains " + expected)
+		assert_false(_has_heading(main, "Kane"))
+		assert_true(game.stop_run().accepted)
+		await get_tree().process_frame
+	main.queue_free()
+	await get_tree().process_frame

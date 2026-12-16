@@ -44,7 +44,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 12)
 	info.add_child(name_row)
-	var class_label := widgets.styled_label(Classes.class_name_of(class_id), &"HeadingLabel")
+	var class_label := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
 	class_label.add_theme_color_override("font_color", Classes.accent(class_id))
 	name_row.add_child(class_label)
 	var level_chip := widgets.chip(_level_text(model), &"ChipGold")

@@ -57,6 +57,26 @@ static func class_name_of(class_id: String) -> String:
 	return "WARRIOR" if class_id == "warrior" else "MAGE"
 
 
+## Player heading only; class cards, actor identity and save ownership are unchanged.
+static func player_display_name(model: Dictionary) -> String:
+	var class_id := String(model.get("class_id", "warrior"))
+	var fallback := class_name_of(class_id)
+	if not bool(model.get("v101", false)) or class_id != "base":
+		return fallback
+	# The facade's class_id can still say Base when an incompatible Rank I is
+	# selected. The ready, selected roster row proves it is an actual Base.
+	var selected := String(model.get("selected_character_id", ""))
+	for entry: Dictionary in model.get("available_characters", []):
+		if (String(entry.get("character_id", "")) == selected
+				and String(entry.get("class_id", "")) == "base"
+				and bool(entry.get("selected", false)) and bool(entry.get("ready", false))):
+			var supplied: Variant = model.get("player_display_name")
+			if supplied is String and not supplied.strip_edges().is_empty():
+				return supplied
+			return "Kane" if selected == "char_1" else fallback
+	return fallback
+
+
 static func role_text(class_id: String) -> String:
 	return String(_ROLE_TEXT.get(class_id, _ROLE_TEXT["warrior"]))
 

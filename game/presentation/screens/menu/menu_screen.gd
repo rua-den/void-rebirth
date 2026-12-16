@@ -109,7 +109,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	portrait.offset_top = -10.0
 	portrait.offset_bottom = 270.0
 	stage.add_child(portrait)
-	var identity := widgets.styled_label(Classes.class_name_of(selected_class), &"HeadingLabel")
+	var identity := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
 	identity.add_theme_color_override("font_color", Classes.accent(selected_class))
 	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero_panel.add_child(identity)
