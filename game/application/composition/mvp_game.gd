@@ -1045,8 +1045,7 @@ func _on_v101_autosave_frame(_interpolation: float) -> void:
 		return
 	var stored_revision := _v101.durable_revision()
 	var now_ms := int(_v101_autosave_time_source.call())
-	if stored_revision != _v101_autosave_observed_revision or _v101_autosave_observed_ms < 0 \
-			or now_ms < _v101_autosave_observed_ms:
+	if stored_revision != _v101_autosave_observed_revision or _v101_autosave_observed_ms < 0:
 		_v101_autosave_observed_revision = stored_revision
 		_v101_autosave_observed_ms = now_ms
 		return
@@ -1056,7 +1055,9 @@ func _on_v101_autosave_frame(_interpolation: float) -> void:
 	var saved := _checkpoint("periodic")
 	print("[PLAYTEST][CHECKPOINT] reason=periodic tick=%d status=%s" % [session.host().tick(), String(saved.status)])
 	if not saved.succeeded():
-		_v101_autosave_observed_ms = now_ms
+		# Storage is synchronous. Even a slow failure starts a fresh interval
+		# when it returns, not when this frame initially scheduled the write.
+		_v101_autosave_observed_ms = maxi(now_ms, int(_v101_autosave_time_source.call()))
 		last_message = save_notice
 		_publish_state()
 	elif not previous_notice.is_empty():

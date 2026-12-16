@@ -1478,6 +1478,8 @@ func test_timed_autosave_is_dirty_only_wall_time_and_retries_at_bounded_deadline
 		if phase != "after_temp_verify":
 			return false
 		attempts[0] += 1
+		if attempts[0] <= 2:
+			wall[0] += 12_000  # A synchronous storage operation overruns the whole normal interval.
 		return attempts[0] == 1
 	var before := _hashes(DEFAULT_V2)
 	_auto_frame(game, wall, 100)
@@ -1503,18 +1505,34 @@ func test_timed_autosave_is_dirty_only_wall_time_and_retries_at_bounded_deadline
 	assert_eq(runtime.snapshot(), earned)
 	for key: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
 		assert_eq(_hashes(DEFAULT_V2).get(key), before[key])
-	_auto_frame(game, wall, 70_199)
-	assert_eq(attempts, [1], "An I/O fault cannot cause a hot retry.")
-	_auto_frame(game, wall, 70_200)
+	assert_eq(wall[0], 72_200)
+	_auto_frame(game, wall, 72_200)
+	assert_eq(attempts, [1], "A failed writer must not retry immediately after slow I/O.")
+	_auto_frame(game, wall, 71_200)
+	assert_eq(attempts, [1], "A backward clock sample must not shorten the current retry window.")
+	_auto_frame(game, wall, 82_199)
+	assert_eq(attempts, [1], "Wait through the entire interval after failure completion.")
+	_auto_frame(game, wall, 82_200)
 	assert_eq(attempts, [2])
 	assert_eq(game.save_notice, "")
 	assert_eq(game.session.attempt_id(), attempt)
 	assert_eq(game.snapshot().tick, prior_tick + 3)
 	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), earned)
+	assert_eq(wall[0], 94_200)
 	var settled := _hashes(DEFAULT_V2)
-	_auto_frame(game, wall, 100_000)
-	assert_eq(attempts, [2], "The successful write settles the timer until genuinely dirty again.")
+	_auto_frame(game, wall, 94_200)
+	assert_eq(attempts, [2], "Even a slow successful write settles the timer until genuinely dirty again.")
 	assert_eq(_hashes(DEFAULT_V2), settled)
+	assert_false(_drive_default_reward(game, &"sword", false).is_empty())
+	var fresh := runtime.snapshot()
+	assert_gt(int(fresh.characters.char_1.exp), int(earned.characters.char_1.exp))
+	assert_eq(_hashes(DEFAULT_V2), settled, "Fresh gameplay dirties the graph but does not write on the kill tick.")
+	_auto_frame(game, wall, 94_250)
+	_auto_frame(game, wall, 104_249)
+	assert_eq(attempts, [2], "Fresh progress after slow success gets its own complete interval.")
+	_auto_frame(game, wall, 104_250)
+	assert_eq(attempts, [3])
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), fresh)
 	assert_eq(_hashes(DEFAULT_V1), stock)
 	game.profile_store.fault_hook = Callable()
 
