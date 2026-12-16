@@ -515,3 +515,136 @@ func test_guided_last_interval_can_hit_but_receding_or_gone_target_cannot_retarg
 		actors[2] = original
 		original.position.x = 25.0
 		assert_true(_step(scheduler, delivery, actors, terminal_tick + 1).is_empty())
+
+
+func _multi_melee_fixture() -> ActionDef:
+	var action := _def(false)
+	action.action_id = &"synthetic_chain"
+	action.cooldown_group = &"synthetic_chain"
+	action.category = ActionDef.WEAPON_ACTIVE
+	action.windup_ticks = 2
+	action.recovery_ticks = 4
+	action.cancel_windows.clear()
+	action.cancel_successors.clear()
+	action.impact_offsets = [2, 4, 6]
+	return action
+
+
+func test_multi_plan_rejects_invalid_authored_and_scaled_offsets_before_any_cast_spend() -> void:
+	for bad: Array in [[2], [2, 2], [2, 1], [2, 7], [3, 4], [2, 3, 4, 5], [2, 9223372036854775807]]:
+		var malformed := _multi_melee_fixture()
+		malformed.impact_offsets.assign(bad)
+		assert_false(malformed.validate().is_valid(), str(bad))
+	var unsupported := _def(true)
+	unsupported.projectile_collision = ActionDef.SWEPT_SELECTED_TARGET
+	unsupported.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	unsupported.impact_offsets = [12, 14]
+	assert_false(unsupported.validate().is_valid(), "Multi-guided rendering/identity is not part of this contract.")
+	unsupported.projectile_guidance = &""
+	unsupported.stop_on_lost_target = true
+	assert_false(unsupported.validate().is_valid(), "Only a melee chain can opt into definitive target-stop.")
+
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(2, Combatant.Team.ENEMY, Vector2(25, 0), 500)
+	var actors := {1: source, 2: target}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	var action := _multi_melee_fixture()
+	action.category = ActionDef.CLASS_ACTIVE
+	action.resource_id = &"fixture_resource"
+	action.resource_cost = 4
+	action.impact_offsets = [2, 3, 4]
+	assert_true(scheduler.register_class_actions(source.actor(), &"rank_1", [action.action_id],
+		action.resource_id, 21, 21, 0, 60))
+	assert_true(source.state.change_stat_inputs_v101(1, [
+		TypedStatContribution.create(&"fixture_fast", StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 10000)
+	]).accepted)
+	assert_eq(scheduler.submit(source.actor(), target.actor(), action), &"")
+	var diag := ValidationResult.new()
+	assert_true(scheduler.advance(100, actors, diag).is_empty())
+	assert_true(diag.has_code(IntentRejection.INVALID_PAYLOAD), "200% speed collapses [2,3,4] to [1,2,2].")
+	assert_true(scheduler.take_started().is_empty())
+	assert_eq(scheduler.resource_amount(source.actor()), 21)
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), action.cooldown_group), 0)
+	assert_null(scheduler.active_snapshot(source.actor()))
+	assert_true(source.state.change_stat_inputs_v101(1, []).accepted)
+	assert_eq(scheduler.submit(source.actor(), target.actor(), action), &"")
+	var hits: Array[ActionImpact] = []
+	for tick: int in range(101, 107):
+		hits.append_array(_step(scheduler, delivery, actors, tick))
+	var released: Array[int] = []
+	for hit: ActionImpact in hits:
+		released.append(hit.tick)
+		assert_eq(hit.action.sequence, 1, "Rejected cast consumed no sequence.")
+	assert_eq(released, [103, 104, 105])
+	assert_eq(scheduler.resource_amount(source.actor()), 17, "One resource debit for the entire accepted cast.")
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), action.cooldown_group), 131)
+	assert_eq(target.state.hp(), 200)
+
+
+func test_multi_ordinals_freeze_the_cast_and_reject_duplicate_forged_or_foreign_children() -> void:
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(2, Combatant.Team.ENEMY, Vector2(25, 0), 500)
+	var actors := {1: source, 2: target}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	var wide_sequence: int = 4294967297
+	scheduler.set("_next_sequence", wide_sequence)
+	var action := _multi_melee_fixture()
+	assert_eq(scheduler.submit(source.actor(), target.actor(), action), &"")
+	# Alter the caller's definition after queueing, not the accepted frozen plan.
+	action.impact_offsets[1] = 3
+	action.coefficient_bps = 20000
+	var seen_ticks: Array[int] = []
+	var seen_indices: Array[int] = []
+	var first: ActionInstance = null
+	for tick: int in range(100, 107):
+		if tick == 101:
+			assert_true(source.state.change_stat_inputs_v101(1, [
+				TypedStatContribution.create(&"fixture_late", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 200)
+			]).accepted)
+		if tick == 106:
+			assert_false(scheduler.can_rebind_weapon(source.actor(), tick), "A child is still owed at end_tick.")
+		var diag := ValidationResult.new()
+		var batch := scheduler.advance(tick, actors, diag)
+		assert_true(diag.is_valid(), diag.summary())
+		if not batch.is_empty():
+			assert_eq(batch.size(), 1)
+			var child := batch[0]
+			assert_eq(child.sequence, wide_sequence)
+			assert_eq(child.impact_ticks, [102, 104, 106])
+			assert_eq(child.release_tick, tick)
+			seen_ticks.append(tick)
+			seen_indices.append(child.impact_index)
+			if first == null:
+				first = child.duplicate_instance()
+			if tick == 104:
+				var forged := first.duplicate_instance()
+				forged.release_tick = tick
+				var foreign := child.duplicate_instance()
+				foreign.attempt_id += 1
+				batch.push_front(forged)
+				batch.push_front(foreign)
+			batch.append(child.duplicate_instance())
+		var outcomes := delivery.advance(tick, batch, actors, diag)
+		if batch.is_empty():
+			assert_true(diag.is_valid(), diag.summary())
+		else:
+			assert_true(diag.has_code(ActionDelivery.DUPLICATE_RELEASE))
+			assert_eq(diag.has_code(ActionDelivery.INVALID_RELEASE), tick == 104)
+			assert_eq(outcomes.size(), 1)
+			if not outcomes.is_empty():
+				assert_eq(outcomes[0].damage.applied, 100, "All children use the frozen cast attack exactly once.")
+	assert_eq(seen_ticks, [102, 104, 106])
+	assert_eq(seen_indices, [0, 1, 2])
+	assert_true(scheduler.can_rebind_weapon(source.actor(), 107))
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), action.cooldown_group), 130)
+	assert_eq(target.state.hp(), 200)
+	assert_eq(delivery.retained_source_count(), 1)
+	var sibling := first.duplicate_instance()
+	sibling.impact_index = 1
+	assert_eq(first.delivery_key(), wide_sequence)
+	assert_eq(sibling.delivery_key(), "4294967297/1")
+	var lower := sibling.duplicate_instance()
+	lower.sequence = 1
+	assert_ne(lower.delivery_key(), sibling.delivery_key(), "No 32-bit sequence truncation.")

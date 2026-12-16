@@ -1,6 +1,6 @@
 class_name ActionDef
 extends RefCounted
-## C05/C06 W1 single-impact pilot definition. Authored data, never a live actor.
+## C05/C06 authored action definition, never a live actor.
 ## A validated definition is copied when queued. All durations are authored ticks.
 const MELEE: StringName = &"melee"
 const PROJECTILE: StringName = &"projectile"
@@ -13,6 +13,7 @@ const FIXED_ENDPOINT: StringName = &"fixed_endpoint"
 const SWEPT_SELECTED_TARGET: StringName = &"swept_selected_target"
 const FIRST_ELIGIBLE_CONTACT: StringName = &"first_eligible_contact"
 const TRACK_LOCKED_TARGET: StringName = &"track_locked_target"
+const MAX_IMPACTS: int = 3
 
 var action_id: StringName = &""
 var origin_family_id: StringName = &""
@@ -40,6 +41,11 @@ var projectile_travel_limit_units: float = 0.0
 # Half-open authored offsets from start, scaled once using action speed.
 var cancel_windows: Array[Vector2i] = []
 var cancel_successors: Array[StringName] = []
+## Empty preserves the original single windup release. Otherwise absolute
+## authored offsets from cast start, with the first equal to windup.
+var impact_offsets: Array[int] = []
+## Opt-in melee only: a definitively dead/missing original target ends the plan.
+var stop_on_lost_target: bool = false
 
 
 func validate() -> ValidationResult:
@@ -101,10 +107,32 @@ func validate() -> ValidationResult:
 			if window.x < previous_end or window.y <= window.x or window.y > windup_ticks + recovery_ticks:
 				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "cancel_windows", "Expected ordered nonoverlapping half-open windows.")
 			previous_end = window.y
+	_validate_impact_plan(result, source)
 	for successor: StringName in cancel_successors:
 		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
 	return result
+
+
+func _validate_impact_plan(result: ValidationResult, source: String) -> void:
+	if impact_offsets.is_empty():
+		if stop_on_lost_target:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Target-stop requires a multi-impact melee plan.")
+		return
+	if (impact_offsets.size() < 2 or impact_offsets.size() > MAX_IMPACTS
+			or delivery_kind not in [MELEE, PROJECTILE] or projectile_guidance != &""
+			or (stop_on_lost_target and delivery_kind != MELEE)):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact plan.")
+		return
+	if (windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS
+			or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS):
+		return # The timing guard already reported the invalid operand.
+	var previous := -1
+	for offset: int in impact_offsets:
+		if offset <= previous or offset > windup_ticks + recovery_ticks or impact_offsets[0] != windup_ticks:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Require increasing offsets inside the cast, starting at windup.")
+			return
+		previous = offset
 
 
 func sweeps_selected_target() -> bool:
@@ -139,4 +167,6 @@ func duplicate_def() -> ActionDef:
 	copy.projectile_travel_limit_units = projectile_travel_limit_units
 	copy.cancel_windows = cancel_windows.duplicate()
 	copy.cancel_successors = cancel_successors.duplicate()
+	copy.impact_offsets = impact_offsets.duplicate()
+	copy.stop_on_lost_target = stop_on_lost_target
 	return copy

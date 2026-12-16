@@ -590,7 +590,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		var trajectory := _delivery.admitted_trajectory(action)
 		if not trajectory.is_empty():
 			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action).trajectory = trajectory
-	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return a.action.sequence < b.action.sequence)
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return ActionInstance.before(a.action, b.action))
 	for outcome: ActionImpact in outcomes:
 		if outcome.damage != null and outcome.damage.accepted:
 			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
@@ -613,6 +613,8 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 	var event := SimEvent.create(kind, _next_event_id, _tick, action.source, action.target, amount, _attempt_id, _character_id)
 	event.typed = true
 	event.action_sequence = action.sequence
+	if not action.impact_ticks.is_empty() and kind in [SimEvent.PROJECTILE_RELEASED, SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
+		event.impact_index = action.impact_index
 	event.action_def_id = action.definition.action_id
 	event.origin_family_id = action.definition.origin_family_id
 	event.delivery_kind = action.definition.delivery_kind

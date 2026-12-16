@@ -122,9 +122,11 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	row["start_tick"] = event.start_tick
 	row["release_tick"] = event.release_tick
 	row["end_tick"] = event.end_tick
+	if event.impact_index >= 0:
+		row["impact_index"] = event.impact_index
 	match event.type:
 		SimEvent.ATTACK_HIT:
-			row["impact_index"] = 0
+			row["impact_index"] = maxi(0, event.impact_index)
 			row["applied_damage"] = event.applied_damage
 			row["killed"] = event.killed
 			if event.swept_target_center.is_finite():

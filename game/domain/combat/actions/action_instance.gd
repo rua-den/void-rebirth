@@ -1,6 +1,6 @@
 class_name ActionInstance
 extends RefCounted
-## Pending request and accepted single-impact timeline value. Only scheduler writes
+## Pending request and accepted action timeline value. Only scheduler writes
 ## live instances; released copies are detached inputs to the future delivery phase.
 var sequence: int = 0
 var attempt_id: int = -1
@@ -12,7 +12,12 @@ var release_tick: int = -1
 var end_tick: int = -1
 var speed_bps: int = 0
 var source_stats: StatBlock
+## On the scheduled parent, true when no release remains owed.
 var released: bool = false
+var impact_ticks: Array[int] = []
+var next_impact_index: int = 0
+## Detached child ordinal; zero is also the historical single impact.
+var impact_index: int = 0
 var release_origin: Vector2 = Vector2.ZERO
 var release_target: Vector2 = Vector2.ZERO
 
@@ -35,12 +40,41 @@ func duplicate_instance() -> ActionInstance:
 	copy.speed_bps = speed_bps
 	copy.source_stats = source_stats.duplicate_block() if source_stats != null else null
 	copy.released = released
+	if not impact_ticks.is_empty():
+		copy.impact_ticks = impact_ticks.duplicate()
+		copy.impact_ticks.make_read_only()
+	copy.next_impact_index = next_impact_index
+	copy.impact_index = impact_index
 	copy.release_origin = release_origin
 	copy.release_target = release_target
 	return copy
 
 
-## Single-impact identity (impact index 0). Delivery must consume it exactly once
-## in this attempt; this string is not itself a damage authorization.
+func next_release_tick() -> int:
+	if released:
+		return -1
+	return release_tick if impact_ticks.is_empty() else impact_ticks[next_impact_index]
+
+
+func matches_planned_release() -> bool:
+	if definition.impact_offsets.is_empty():
+		return impact_index == 0 and impact_ticks.is_empty()
+	return (impact_index >= 0 and impact_index < impact_ticks.size()
+		and impact_ticks.size() == definition.impact_offsets.size()
+		and impact_ticks[impact_index] == release_tick
+		and ActionTiming.duration_ticks(definition.impact_offsets[impact_index], speed_bps) == release_tick - start_tick)
+
+
+## Attempt-local delivery key. Aim/victim is not identity; the first child
+## retains the existing int key, and siblings do not narrow the cast to 32 bits.
+func delivery_key() -> Variant:
+	return sequence if impact_index == 0 else "%d/%d" % [sequence, impact_index]
+
+
+static func before(a: ActionInstance, b: ActionInstance) -> bool:
+	return a.impact_index < b.impact_index if a.sequence == b.sequence else a.sequence < b.sequence
+
+
+## Scoped diagnostic label (includes aim), not an authorization or delivery key.
 func impact_key() -> String:
-	return "%d/%d/%d/0/%s" % [source.generation, attempt_id, sequence, target.label()]
+	return "%d/%d/%d/%d/%s" % [source.generation, attempt_id, sequence, impact_index, target.label()]

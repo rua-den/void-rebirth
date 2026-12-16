@@ -208,7 +208,7 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			accepted += 1
 			var flight_lift := NO_ANCHOR
 			if type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and _is_typed_projectile(row):
-				flight_lift = _retire_typed_flight(int(row.get("action_instance_id", 0)))
+				flight_lift = _retire_typed_flight(int(row.get("action_instance_id", 0)), int(row.get("impact_index", 0)))
 			if type == SimEvent.ACTION_MISSED:
 				continue
 			if budget <= 0:
@@ -368,6 +368,8 @@ func live_effects() -> Array[Dictionary]:
 			if e.flight_launch_tick >= 0:
 				row.merge({"action_instance_id": e.flight_action_id, "release_tick": e.flight_launch_tick,
 					"arrival_tick": e.flight_arrival_tick, "expiry_tick": e.flight_expiry_tick})
+				if e.flight_impact_index >= 0:
+					row["impact_index"] = e.flight_impact_index
 			out.append(row)
 	return out
 
@@ -451,6 +453,10 @@ func _admit_row(row: Dictionary) -> int:
 			return 0
 	if type == SimEvent.ATTACK_HIT and not row.has("target_id"):
 		return 0
+	if _is_typed_projectile(row):
+		var index: Variant = row.get("impact_index", 0)
+		if typeof(index) != TYPE_INT or index < 0 or index >= ActionDef.MAX_IMPACTS:
+			return 0
 	var generation: int = int(row["generation"])
 	var character: String = String(row["character_id"])
 	var attempt: int = int(row["attempt_id"])
@@ -592,11 +598,12 @@ static func _sample_typed_bolt(effect: FxEffect, sample_tick: float) -> void:
 	effect.to = effect.flight_origin.lerp(effect.flight_endpoint, head)
 
 
-func _retire_typed_flight(sequence: int) -> Vector2:
+func _retire_typed_flight(sequence: int, impact_index: int) -> Vector2:
 	if not _typed_bolts_possible or sequence <= 0:
 		return NO_ANCHOR
 	for effect: FxEffect in _pool:
-		if effect.active and effect.flight_launch_tick >= 0 and effect.flight_action_id == sequence:
+		if (effect.active and effect.flight_launch_tick >= 0 and effect.flight_action_id == sequence
+				and maxi(0, effect.flight_impact_index) == impact_index):
 			var lift := effect.flight_start_lift if effect.flight_first_body else NO_ANCHOR
 			effect.reset()
 			_request_redraw()
@@ -623,6 +630,7 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 		return
 	effect.actor_id = actor_id
 	effect.flight_action_id = int(row["action_instance_id"])
+	effect.flight_impact_index = int(row.get("impact_index", -1))
 	effect.flight_launch_tick = int(row["release_tick"])
 	effect.flight_arrival_tick = int(path["arrival_tick"])
 	effect.flight_expiry_tick = int(path["expiry_tick"])

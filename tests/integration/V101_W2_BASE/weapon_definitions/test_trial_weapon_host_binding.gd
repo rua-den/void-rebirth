@@ -475,3 +475,186 @@ func test_first_contact_expires_without_ever_reopening_after_the_ttl() -> void:
 	assert_eq(host.actor_state(aim).hp(), 500)
 	assert_eq(host.bookkeeping_sizes().typed_flights, 0)
 	host.stop()
+
+
+## Synthetic offsets and damage only; none of these definitions enter the runtime catalog.
+func _multi_trial_fixture(family: StringName, aim_distance: float, aim_hp: int = 500) -> Dictionary:
+	var diag := ValidationResult.new()
+	var host := SimulationHost.new()
+	assert_true(host.start(1, diag, 61, &"char_1", true))
+	var active := Fixture.active(family)
+	active.windup_ticks = 2
+	active.recovery_ticks = 4
+	active.impact_offsets = [2, 4, 6]
+	if family == &"slingshot":
+		active.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
+		active.projectile_travel_limit_units = 140.0
+		active.projectile_hit_radius = 1.0
+	else:
+		active.stop_on_lost_target = true
+	var authored := Definitions.compile(family, Fixture.normal(family), active, Fixture.passive(family),
+		Fixture.main_rules(), Fixture.affix_rules(), diag)
+	assert_not_null(authored, diag.summary())
+	if authored == null:
+		host.stop()
+		return {}
+	var seed := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, [authored.family_passive()])
+	seed.action_definitions = authored.actions()
+	seed.normal_action_id = Definitions.normal_id(family)
+	var source := host.register_actor(seed, diag)
+	var target_seed := V101W1BattleContent.enemy_spawn(&"brute", Vector2(aim_distance, 0), 1)
+	target_seed.profile.base.max_hp = aim_hp
+	var aim := host.register_actor(target_seed, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_false(source.is_none())
+	assert_false(aim.is_none())
+	return {"host": host, "source": source, "aim": aim, "active": active}
+
+
+func _multi_view_step(host: SimulationHost, arena: ArenaView) -> Dictionary:
+	var step := host.step()
+	var fx := arena.fx_layer()
+	fx.sample_typed_flights(step.tick)
+	var rows := CombatVisualProjection.resolved_events(step, CombatVisualProjection.actor_positions(host.snapshot()))
+	arena.apply_typed_combat_events(rows)
+	return {"step": step, "rows": rows}
+
+
+func test_sequential_arrow_children_keep_stable_flights_and_real_victim_after_source_retirement() -> void:
+	for simultaneous: bool in [false, true]:
+		var setup := _multi_trial_fixture(&"slingshot", 90.0)
+		if setup.is_empty():
+			continue
+		var host: SimulationHost = setup.host
+		var source: ActorRef = setup.source
+		var aim: ActorRef = setup.aim
+		var active: ActionDef = setup.active
+		var arena := ArenaView.new()
+		add_child_autofree(arena)
+		var fx := arena.fx_layer()
+		fx.set_scope(1, &"char_1", 61)
+		fx.bind_player(source.actor_id, &"base")
+		var victim := ActorRef.none()
+		if not simultaneous:
+			victim = _body(host, Vector2(60, 0), 1.0)
+		assert_eq(host.submit_attack(AttackIntent.create(1, source, aim, active.action_id)), &"")
+		var first := _multi_view_step(host, arena)
+		var cast: SimEvent = first.step.events[0]
+		assert_eq(cast.type, SimEvent.ACTION_STARTED)
+		assert_eq([cast.tick, cast.release_tick, cast.end_tick], [0, 2, 6])
+		assert_false(first.rows[0].has("impact_index"), "One cast-start cue, not a child.")
+		var sword := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, [])
+		var launched: Array[int] = []
+		var boundaries := {"checked_owed": false, "rebound": false}
+		while host.tick() <= 6:
+			if host.tick() == 3:
+				assert_eq(host.queue_stat_change_v101(source, 1, [
+					TypedStatContribution.create(&"fixture_late", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 200)
+				]), &"")
+			if host.tick() == 6:
+				assert_eq(host.queue_boundary_action(source, 1, func() -> void:
+					assert_false(bool(host.call(&"can_prepare_weapon_rebind", source)))
+					assert_null(host.call(&"prepare_weapon_rebind", source, sword.action_definitions, sword.normal_action_id))
+					boundaries.checked_owed = true
+				), &"")
+			var packet := _multi_view_step(host, arena)
+			for row: Dictionary in packet.rows:
+				assert_eq(row.type, SimEvent.PROJECTILE_RELEASED)
+				assert_eq(row.action_instance_id, cast.action_sequence)
+				assert_eq(row.origin_family_id, &"slingshot")
+				assert_eq(row.target_id, aim.actor_id)
+				assert_eq(row.release_tick, 2 + launched.size() * 2)
+				launched.append(int(row.impact_index))
+		assert_eq(launched, [0, 1, 2])
+		assert_eq(host.bookkeeping_sizes().typed_flights, 3)
+		assert_eq(fx.count_kind(FxEffect.Kind.BOLT), 3)
+		assert_true(boundaries.checked_owed, "Phase 0 saw an owed final release at the recovery boundary.")
+		if not simultaneous:
+			assert_eq(host.queue_boundary_action(source, 2, func() -> void:
+				var rebind: RefCounted = host.call(&"prepare_weapon_rebind", source, sword.action_definitions, sword.normal_action_id)
+				assert_not_null(rebind)
+				boundaries.rebound = bool(host.call(&"commit_weapon_rebind", source, rebind))
+			), &"")
+			_multi_view_step(host, arena)
+			assert_true(boundaries.rebound, "All children were admitted before an actual typed weapon rebind.")
+			assert_eq(host.submit_attack(AttackIntent.create(2, source, aim, active.action_id)), IntentRejection.INVALID_PAYLOAD)
+			assert_eq(host.bookkeeping_sizes().typed_flights, 3)
+		assert_true(host.remove_actor(source))
+		if simultaneous:
+			# A new broad body overlaps all three flight segments on this tick.
+			var broad := V101W1BattleContent.enemy_spawn(&"grunt", Vector2(34, 0), 1)
+			broad.radius = 33
+			broad.profile.base.max_hp = 5
+			victim = host.register_actor(broad, ValidationResult.new())
+			assert_false(victim.is_none())
+		var formula := DamageFormula.compute(105, host.actor_state(victim).final_stats().physical_def,
+			active.coefficient_bps)
+		var hits: Array[int] = []
+		var ticks: Array[int] = []
+		var applied: Array[int] = []
+		var deaths := 0
+		while host.tick() <= 21:
+			var packet := _multi_view_step(host, arena)
+			for row: Dictionary in packet.rows:
+				if row.type == SimEvent.ATTACK_HIT:
+					assert_eq(row.action_instance_id, cast.action_sequence)
+					assert_eq(row.origin_family_id, &"slingshot")
+					assert_eq(row.target_id, victim.actor_id, "Actual contact, not retained aim.")
+					assert_eq(row.formula_damage, formula, "Old frozen attack survives source retirement.")
+					hits.append(int(row.impact_index))
+					ticks.append(int(row.tick))
+					applied.append(int(row.applied_damage))
+				elif row.type == SimEvent.ACTOR_DIED:
+					assert_eq(row.actor_id, victim.actor_id)
+					deaths += 1
+			assert_eq(fx.count_kind(FxEffect.Kind.BOLT), 3 - hits.size(),
+				"Each terminal retires only its matching child, including zero damage in a lethal batch.")
+			assert_eq(host.bookkeeping_sizes().typed_flights, 3 - hits.size())
+		assert_eq(hits, [0, 1, 2])
+		assert_eq(ticks, [7, 7, 7] if simultaneous else [14, 16, 18])
+		assert_eq(applied, [5, 0, 0] if simultaneous else [formula, formula, formula])
+		assert_eq(deaths, 1 if simultaneous else 0)
+		assert_eq(host.actor_state(aim).hp(), 500)
+		if not simultaneous:
+			assert_eq(host.actor_state(victim).hp(), 500 - 3 * formula)
+		host.stop()
+
+
+func test_melee_chain_stays_on_original_and_ends_remaining_strikes_on_definitive_loss() -> void:
+	for mode: StringName in [&"alive", &"dead", &"removed"]:
+		var setup := _multi_trial_fixture(&"dagger", 25.0, 5 if mode == &"dead" else 500)
+		if setup.is_empty():
+			continue
+		var host: SimulationHost = setup.host
+		var source: ActorRef = setup.source
+		var aim: ActorRef = setup.aim
+		assert_eq(host.submit_attack(AttackIntent.create(1, source, aim, setup.active.action_id)), &"")
+		var early := _until(host, 2)
+		var first := _events_of(early, SimEvent.ATTACK_HIT)
+		assert_eq(first.size(), 1)
+		if not first.is_empty():
+			assert_eq(first[0].tick, 2)
+			assert_eq(first[0].impact_index, 0)
+			assert_true(first[0].other_actor.equals(aim))
+		if mode == &"removed":
+			assert_true(host.remove_actor(aim))
+		var substitute := _body(host, Vector2(24, 0))
+		var later := _until(host, 8)
+		var later_hits := _events_of(later, SimEvent.ATTACK_HIT)
+		var misses := _events_of(later, SimEvent.ACTION_MISSED)
+		assert_eq(host.actor_state(substitute).hp(), 500)
+		assert_eq(_events_of(early, SimEvent.ACTOR_DIED).size(), 1 if mode == &"dead" else 0)
+		assert_true(_events_of(later, SimEvent.ACTION_STARTED).is_empty())
+		if mode == &"alive":
+			assert_eq(later_hits.map(func(hit: SimEvent) -> int: return hit.impact_index), [1, 2])
+			for hit: SimEvent in later_hits:
+				assert_true(hit.other_actor.equals(aim))
+			assert_true(misses.is_empty())
+		else:
+			assert_true(later_hits.is_empty())
+			assert_eq(misses.size(), 1, "Report the lost original at the first next due strike, not phantom remaining hits.")
+			if not misses.is_empty():
+				assert_eq([misses[0].tick, misses[0].impact_index], [4, 1])
+				assert_true(misses[0].other_actor.equals(aim))
+				assert_has([IntentRejection.TARGET_DEAD, IntentRejection.TARGET_MISSING], misses[0].miss_reason)
+		host.stop()
