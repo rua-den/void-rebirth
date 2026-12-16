@@ -36,6 +36,14 @@ class RenderFpsSample extends "res://game/presentation/mvp/mvp_main.gd":
 		return sample
 
 
+class ProjectileLogMain extends "res://game/presentation/mvp/mvp_main.gd":
+	var projectile_log: Array[Dictionary] = []
+
+	func _write_playtest_projectile(row: Dictionary) -> void:
+		projectile_log.append(row.duplicate(true))
+		super._write_playtest_projectile(row)
+
+
 func before_each() -> void:
 	_previous_force_live = ClassPreview.force_live
 	_quit_policy = get_tree().auto_accept_quit
@@ -2965,6 +2973,211 @@ func test_live_pack_pointer_rebinds_effective_wand_range_then_restores_sword_in_
 	assert_not_null(_first_typed_start(game, &"sword"), "The same actor resumes actual Sword contact behavior.")
 	print("W1_LIVE_RANGE_WITNESS reach=%.0f cast=%d release=%d hit=%d damage=%d reverse=30 scope=%s" %
 		[expected_range, cast.tick, release.tick, impact.tick, impact.applied_damage, str(scope)])
+
+
+func _open_projectile_log_scene(parent: Node = null) -> ProjectileLogMain:
+	var main := MAIN.instantiate() as Control
+	main.set_script(ProjectileLogMain)
+	_default_mains.append(main)
+	(self if parent == null else parent).add_child(main)
+	return main as ProjectileLogMain
+
+
+func _wait_wand_event(game: MvpGame, kind: StringName, sequence: int = -1) -> SimEvent:
+	for i: int in 100:
+		var step := game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if event.origin_family_id == &"wand" and event.type == kind and (sequence < 0 or event.action_sequence == sequence):
+				return event
+	return null
+
+
+func _projectile_log_rows(main: ProjectileLogMain, first: int, sequence: int) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for i: int in range(first, main.projectile_log.size()):
+		var row := main.projectile_log[i]
+		if int(row.get("flight_sequence", -1)) == sequence:
+			rows.append(row)
+	return rows
+
+
+func test_live_pack_projectile_log_joins_actual_300_hit_after_reverse_swap() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _open_projectile_log_scene(_live_pack_viewport())
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_1", runtime.revision()).accepted)
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	var foe := _live_wave_body(game, 24.0)
+	assert_not_null(foe)
+	assert_not_null(_first_typed_start(game, &"sword"))
+	if foe == null:
+		return
+	foe.position = Vector2(500, 0)
+	var scope := [game.session.generation(), game.session.attempt_id(), game.director.run.wave, game.director.player.actor_id]
+	var settled := _watch_live_swaps(game)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _mouse_click(main, "CombatInventory")
+	await _mouse_click(main, "Equip_item_2")
+	_step_to_live_outcome(game, settled)
+	if settled.is_empty():
+		return
+	assert_true(settled[0].accepted)
+	var host := game.session.host()
+	var hero: Combatant = host.get("_combatants")[game.director.player.actor_id]
+	foe.position = hero.position + Vector2(300, 0)
+	var release := _wait_wand_event(game, SimEvent.PROJECTILE_RELEASED)
+	assert_not_null(release)
+	if release == null:
+		return
+	var rows := _projectile_log_rows(main, 0, release.action_sequence)
+	assert_eq(rows.size(), 1, "Admission alone logs the launch, not a hit.")
+	if rows.size() != 1:
+		return
+	var launch := rows[0]
+	assert_eq(launch.event, &"launch")
+	assert_eq(launch.logical_tick, release.tick)
+	assert_eq(launch.generation, scope[0])
+	assert_eq(launch.attempt, scope[1])
+	assert_eq(launch.actor_id, scope[3])
+	assert_eq(launch.target_id, foe.actor().actor_id)
+	assert_eq(launch.origin_family, &"wand")
+	assert_eq(launch.equipped_family, "wand")
+	assert_eq(launch.release_distance, 300.0)
+	assert_eq(launch.scheduled_arrival_tick, release.tick + 60)
+	assert_eq(launch.scheduled_expiry_tick, release.tick + 61)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _mouse_click(main, "Equip_item_1")
+	_step_to_live_outcome(game, settled, 2)
+	if settled.size() != 2:
+		return
+	assert_true(settled[1].accepted)
+	assert_lt(settled[1].tick, launch.scheduled_arrival_tick)
+	assert_eq(runtime.weapon_family(), &"sword")
+	var hit := _wait_wand_event(game, SimEvent.ATTACK_HIT, release.action_sequence)
+	assert_not_null(hit)
+	if hit == null:
+		return
+	rows = _projectile_log_rows(main, 0, release.action_sequence)
+	assert_eq(rows.size(), 2, "One old release and one true impact.")
+	if rows.size() != 2:
+		return
+	var impact := rows[1]
+	assert_eq(impact.event, &"impact")
+	assert_eq(impact.logical_tick, hit.tick)
+	assert_eq(impact.release_tick, launch.logical_tick)
+	assert_eq(impact.origin_family, &"wand")
+	assert_eq(impact.equipped_family, "sword")
+	assert_eq(impact.applied_damage, hit.applied_damage)
+	assert_eq(impact.killed, hit.killed)
+	assert_eq([game.session.generation(), game.session.attempt_id(), game.director.run.wave, game.director.player.actor_id], scope)
+	assert_true(game.return_to_menu().accepted)
+	assert_eq(_projectile_log_rows(main, 0, release.action_sequence).size(), 2)
+
+
+func test_w1_projectile_log_distinguishes_miss_expiry_fizzle_and_scope_clear() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _open_projectile_log_scene()
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_2", runtime.revision()).accepted)
+	for mode: StringName in [&"fizzle", &"miss", &"expired", &"clear"]:
+		assert_true(game.start_run(runtime.revision()).accepted)
+		game.clock().set_process(false)
+		game.clock().process_window_frame(0.0, false)
+		var foe := _live_wave_body(game, 300.0)
+		assert_not_null(foe)
+		if foe == null:
+			return
+		var host := game.session.host()
+		if mode == &"expired":
+			var slow: Array[TypedStatContribution] = [
+				TypedStatContribution.create(&"playtest_slow_fixture", StatRegistry.PROJECTILE_SPEED, StatRegistry.FLAT, -5000)]
+			assert_true(host.actor_state(game.director.player).change_stat_inputs_v101(1, slow).accepted)
+		var initial_hp := foe.state.hp()
+		var first := main.projectile_log.size()
+		if mode == &"fizzle":
+			var cast := _wait_wand_event(game, SimEvent.ACTION_STARTED)
+			assert_not_null(cast)
+			if cast == null:
+				return
+			foe.position.x += 12.0
+			var fizzle := _wait_wand_event(game, SimEvent.ACTION_MISSED, cast.action_sequence)
+			assert_not_null(fizzle)
+			if fizzle != null:
+				assert_eq(fizzle.miss_reason, IntentRejection.OUT_OF_REACH)
+			assert_true(_projectile_log_rows(main, first, cast.action_sequence).is_empty(), "No flight was admitted on a pre-release fizzle.")
+			assert_true(game.return_to_menu().accepted)
+			continue
+		var release := _wait_wand_event(game, SimEvent.PROJECTILE_RELEASED)
+		assert_not_null(release)
+		if release == null:
+			return
+		if mode == &"clear":
+			assert_true(game.return_to_menu().accepted)
+			assert_eq(_projectile_log_rows(main, first, release.action_sequence).size(), 1)
+			var end: Dictionary = main.projectile_log.back()
+			assert_eq(end.event, &"clear")
+			assert_eq(end.reason, &"return_to_menu")
+			assert_eq(end.unresolved_sequences, [release.action_sequence])
+			assert_false(end.has("logical_tick"), "A clear has no simulated terminal tick.")
+			continue
+		if mode == &"miss":
+			foe.position.x += 9.0
+		var terminal := _wait_wand_event(game, SimEvent.ACTION_MISSED, release.action_sequence)
+		assert_not_null(terminal)
+		if terminal == null:
+			return
+		var rows := _projectile_log_rows(main, first, release.action_sequence)
+		assert_eq(rows.size(), 2)
+		if rows.size() == 2:
+			assert_eq(rows[0].event, &"launch")
+			assert_eq(rows[1].event, mode)
+			assert_eq(rows[1].logical_tick, terminal.tick)
+			assert_eq(rows[1].reason, terminal.miss_reason)
+			assert_false(rows[1].has("applied_damage"))
+			assert_eq(terminal.tick, rows[0].scheduled_expiry_tick if mode == &"expired" else rows[0].scheduled_arrival_tick)
+		assert_eq(terminal.miss_reason, ActionDelivery.FLIGHT_EXPIRED if mode == &"expired" else ActionDelivery.ENDPOINT_MISS)
+		assert_eq(foe.state.hp(), initial_hp)
+		assert_true(game.return_to_menu().accepted)
+
+
+func test_w1_projectile_trace_preserves_final_batch_before_defeat_clear_and_ignores_replay() -> void:
+	var rows: Array[Dictionary] = []
+	var trace := preload("res://game/presentation/telemetry/playtest_projectile_trace.gd").new(rows.append)
+	var model := {"v101": true, "app_state": "RUNNING", "generation": 1, "attempt_id": 2,
+		"player": {"actor_id": 1}, "weapon_family": "wand"}
+	trace.observe_model(model)
+	var common := {"typed": true, "generation": 1, "attempt_id": 2, "actor_id": 1, "target_id": 3,
+		"action_def_id": &"w1_wand_normal", "origin_family_id": &"wand", "delivery_kind": ActionDef.PROJECTILE}
+	var first := common.merged({"type": SimEvent.PROJECTILE_RELEASED, "tick": 12, "release_tick": 12, "action_instance_id": 7,
+		"trajectory": {"origin": Vector2.ZERO, "endpoint": Vector2(300, 0), "arrival_tick": 72, "expiry_tick": 73}})
+	var other := first.merged({"tick": 42, "release_tick": 42, "action_instance_id": 9,
+		"trajectory": {"origin": Vector2.ZERO, "endpoint": Vector2(300, 0), "arrival_tick": 102, "expiry_tick": 103}}, true)
+	trace.observe_events([first, first])
+	trace.observe_events([first])
+	trace.observe_events([other])
+	assert_eq(rows.size(), 2)
+	trace.observe_model(model.merged({"app_state": "FAILED", "player": {}, "weapon_family": "sword"}, true))
+	assert_eq(rows.size(), 2, "FAILED comes before final authoritative projection; don't clear yet.")
+	var impact := common.merged({"type": SimEvent.ATTACK_HIT, "tick": 72, "release_tick": 12, "action_instance_id": 7,
+		"applied_damage": 40, "killed": true})
+	trace.observe_events([impact, impact])
+	trace.observe_events([impact])
+	assert_eq(rows.size(), 4)
+	assert_eq(rows[2].event, &"impact")
+	assert_eq(rows[2].equipped_family, "sword")
+	assert_eq(rows[3].event, &"clear")
+	assert_eq(rows[3].reason, &"run_failed")
+	assert_eq(rows[3].unresolved_sequences, [9])
 
 
 func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_locked() -> void:

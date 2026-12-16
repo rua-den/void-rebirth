@@ -7,6 +7,7 @@ const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd"
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
+const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
 
 ## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
 var profile_store: ProfileSaveStore = null
@@ -56,8 +57,11 @@ const _BOSS_VISUAL_BOTTOM: float = 40.0
 var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
 var _performance := PlaytestPerformanceSampler.new()
+var _projectile_trace: ProjectileTrace
 
 func _ready() -> void:
+	if OS.has_feature("editor"):
+		_projectile_trace = ProjectileTrace.new(_write_playtest_projectile)
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
@@ -166,6 +170,8 @@ func _flush_performance() -> void:
 	_performance.flush(_last_model, _arena_view)
 
 func _exit_tree() -> void:
+	if _projectile_trace != null:
+		_projectile_trace.clear(&"scene_exit")
 	if _arena_view != null and is_instance_valid(_arena_view) and _arena_view.is_inside_tree():
 		_flush_performance()
 	if _game != null and _profile_ready and not _quit_checkpointed:
@@ -427,6 +433,8 @@ func _begin_discard(item_id: String) -> void:
 
 
 func _on_state_changed(model: Dictionary) -> void:
+	if _projectile_trace != null:
+		_projectile_trace.observe_model(model)
 	var previous_state: String = String(_last_model.get("app_state", ""))
 	var previous_character: String = String(_last_model.get("selected_character_id", ""))
 	var previous_equipment: Variant = _last_model.get("equipment", {})
@@ -481,7 +489,13 @@ func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
 
 
+func _write_playtest_projectile(row: Dictionary) -> void:
+	print("[PLAYTEST][PROJECTILE] " + JSON.stringify(row))
+
+
 func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
+	if _projectile_trace != null:
+		_projectile_trace.observe_events(events)
 	var accepted: Array[Dictionary] = CombatPresentationBridge.apply_resolved(_arena_view, events, _last_model)
 	if accepted.is_empty():
 		return

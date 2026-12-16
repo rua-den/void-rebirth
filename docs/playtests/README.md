@@ -12,6 +12,25 @@ files. Existing historical QA logs remain in their review directories.
 Ordinary exported and command-line launches without the editor arguments keep
 the existing user://logs/godot.log behavior.
 
+## W1 Wand shots (editor F5)
+
+After a normal F5 run, you can share the log without recording video. In PowerShell:
+
+```powershell
+Select-String -Path docs/playtests/latest.log -SimpleMatch '[PLAYTEST][PROJECTILE]'
+```
+
+Match a shot by `generation`, `attempt`, and `flight_sequence`. Ticks are simulation ticks (60 per simulated second), not wall time or FPS. `launch` is admission of a real flight; `release_distance` is the game-unit distance to the locked endpoint and `scheduled_arrival_tick` is only its prediction. `impact` reports authoritative applied damage. `miss` and `expired` give actual resolution reasons. `clear` lists pending IDs abandoned when the run ends, not collision results. An action that fizzles before a flight is admitted has no projectile row. If the app is force-killed, the file can end before unresolved shots are logged.
+
+Example excerpts from an isolated live swap test (not an owner's save):
+
+```text
+[PLAYTEST][PROJECTILE] {"event":"launch","generation":1,"attempt":1,"flight_sequence":2,"logical_tick":43,"target_id":2,"release_distance":300.0,"scheduled_arrival_tick":103,"origin_family":"wand","equipped_family":"wand"}
+[PLAYTEST][PROJECTILE] {"event":"impact","generation":1,"attempt":1,"flight_sequence":2,"logical_tick":103,"target_id":2,"applied_damage":40,"origin_family":"wand","equipped_family":"sword"}
+```
+
+The new projectile trace is available in editor runs only. Exports do not enable it.
+
 ## Performance comparison
 
 Default live gameplay caches the original static arena art at 1 pixel per
