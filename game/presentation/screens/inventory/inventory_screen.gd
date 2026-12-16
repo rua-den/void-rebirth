@@ -23,6 +23,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var live: bool = profile_ready and typed and not failed and bool(model.get("live_weapon_enabled", false))
 	var queued_id: String = String(model.get("live_weapon_pending_item", "")) if live else ""
 	var capture_live_swap: Callable = actions.get("capture_live_weapon_swap", Callable())
+	var inspect: Callable = actions.get("inspect_item", Callable())
 	var panel := widgets._panel()
 	panel.name = "PackAndEquipment"
 	panel.custom_minimum_size.x = 500
@@ -112,8 +113,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		confirm_col.add_child(buttons)
 		panel.add_child(confirm_box)
 
-	var detail: Dictionary = _detail_panel(widgets)
-	var show_detail: Callable = detail["show"]
+	var detail: Dictionary = _comparison_panel(widgets) if typed else _detail_panel(widgets)
+	var show_detail: Callable = detail["show"] if not typed else Callable()
 	var equipment: Dictionary = model.get("equipment", {})
 	var looks: Dictionary[StringName, GearDisplay.Entry] = GearDisplay.from_equipment(equipment)
 	var first_detail: GearDisplay.Entry = null
@@ -145,6 +146,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 			if typed and not can_act:
 				unequip.tooltip_text = lock_hint
 			_bind_detail(unequip, show_detail, look)
+			if inspect.is_valid():
+				side.add_child(_inspect_button(widgets, inspect, String(equipped["item_instance_id"])))
 			side.add_child(unequip)
 		slot_container.add_child(card)
 		if first_detail == null and not equipped.is_empty():
@@ -182,6 +185,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 			badge.name = "NewLoot_%s" % item_id
 			(row.get_meta("text") as VBoxContainer).add_child(badge)
 		var side: HBoxContainer = row.get_meta("side")
+		if inspect.is_valid():
+			side.add_child(_inspect_button(widgets, inspect, item_id))
 		var replaces := typed and equipment.has(String(look.slot))
 		var is_live_weapon := live and replaces and String(look.slot) == "weapon"
 		var live_action := Callable()
@@ -219,16 +224,24 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		if inventory.find(entry) == 0:
 			first_detail = look
 	if show_stash:
-		_build_stash(panel, stash, stash_action, can_act, full, widgets, show_detail)
-	show_detail.call(first_detail)
-	return {"panel": panel, "scroll": inventory_scroll, "loadout_feedback": loadout_feedback}
+		_build_stash(panel, stash, stash_action, can_act, full, stash_full, widgets, inspect)
+	if show_detail.is_valid():
+		show_detail.call(first_detail)
+	return {"panel": panel, "scroll": inventory_scroll, "loadout_feedback": loadout_feedback,
+		"inspect": detail["show"] if typed else Callable()}
 
 
 static func _build_stash(panel: VBoxContainer, stash: Array, action: Callable, can_act: bool,
-		pack_full: bool, widgets: Widgets, show_detail: Callable) -> void:
+		pack_full: bool, stash_full: bool, widgets: Widgets, inspect: Callable) -> void:
 	var heading := widgets.styled_label("SHARED STASH  %d / %d" % [stash.size(), V101ProfileItems.CAPACITY], &"MutedLabel")
 	heading.name = "SharedStashHeading"
 	panel.add_child(heading)
+	if stash_full:
+		var notice := ("Shared Stash and Pack are full. TAKE needs a free Pack slot." if pack_full
+			else "Shared Stash is full. Take an item to make space.")
+		var hint := _notice(widgets, notice, true)
+		hint.name = "SharedStashFullHint"
+		panel.add_child(hint)
 	if stash.is_empty():
 		panel.add_child(_notice(widgets, "Shared Stash is empty. Store an item from Pack.", false))
 		return
@@ -249,8 +262,10 @@ static func _build_stash(panel: VBoxContainer, stash: Array, action: Callable, c
 		var withdraw := _stash_button(widgets, action, id, false, can_act and not pack_full)
 		if pack_full:
 			withdraw.tooltip_text = "Pack is full."
-		_bind_detail(withdraw, show_detail, look)
-		(row.get_meta("side") as HBoxContainer).add_child(withdraw)
+		var side: HBoxContainer = row.get_meta("side")
+		if inspect.is_valid():
+			side.add_child(_inspect_button(widgets, inspect, id))
+		side.add_child(withdraw)
 		rows.add_child(row)
 
 
@@ -385,7 +400,81 @@ static func _detail_panel(widgets: Widgets) -> Dictionary:
 	return {"box": box, "show": show}
 
 
+static func _inspect_button(widgets: Widgets, inspect: Callable, id: String) -> Button:
+	var button := widgets._button("VIEW", func(): inspect.call(id))
+	button.name = "Inspect_" + id
+	button.tooltip_text = "View this exact item's rolls and compare with its equipped slot."
+	_compact(button)
+	return button
+
+
+static func _comparison_panel(widgets: Widgets) -> Dictionary:
+	var box := PanelContainer.new()
+	box.name = "ItemDetail"
+	box.theme_type_variation = &"Chip"
+	var root := VBoxContainer.new()
+	box.add_child(root)
+	var prompt := widgets.styled_label("Select VIEW on an item to inspect its rolls.", &"MutedLabel")
+	root.add_child(prompt)
+	var columns := HBoxContainer.new()
+	columns.name = "ItemComparison"
+	columns.add_theme_constant_override("separation", 12)
+	root.add_child(columns)
+	var selected := _roll_column(widgets, columns, "SelectedItemRolls")
+	var equipped := _roll_column(widgets, columns, "EquippedItemRolls")
+	columns.hide()
+	var show := func(detail: Dictionary) -> void:
+		prompt.visible = detail.is_empty()
+		columns.visible = not detail.is_empty()
+		if detail.is_empty():
+			return
+		var left: Dictionary = detail["selected"]
+		var right: Dictionary = detail["equipped"]
+		var same: bool = left["item_instance_id"] == right.get("item_instance_id", "")
+		selected.text = _roll_text("SELECTED", left)
+		equipped.text = "ALREADY EQUIPPED" if same else _roll_text("EQUIPPED", right)
+	return {"box": box, "show": show}
+
+
+static func _roll_column(widgets: Widgets, parent: Control, node_name: String) -> Label:
+	var label := widgets.styled_label("", &"MutedLabel")
+	label.name = node_name
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 60
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(label)
+	return label
+
+
+static func _roll_text(caption: String, row: Dictionary) -> String:
+	if row.is_empty():
+		return caption + "\nEmpty slot"
+	var slot := String(row["slot_id"])
+	var look := _typed_look(row, slot)
+	var id := String(row["item_instance_id"]).trim_prefix("item_")
+	var lines := PackedStringArray([caption + " · " + Widgets.humanize(slot),
+		"%s #%s · %s" % [look.display_name, id, String(row["quality_id"]).capitalize()]])
+	for group: String in ["main_rolls", "affixes"]:
+		for roll: Dictionary in row.get(group, []):
+			var amount: int = int(roll["value"])
+			var stat := StringName(roll["stat_id"])
+			var ratio := StringName(roll["kind"]) == StatRegistry.PERCENT_BPS or stat in [
+				StatRegistry.ATTACK_SPEED, StatRegistry.CAST_SPEED, StatRegistry.PROJECTILE_SPEED,
+				StatRegistry.COOLDOWN_REDUCTION]
+			var value := Widgets.progression_points(amount, 100) + "%" if ratio else str(amount)
+			if stat == StatRegistry.MOVE_SPEED:
+				value += " units/s"
+			var name := Widgets.humanize(String(stat))
+			var affix := String(roll["affix_id"])
+			if not affix.is_empty():
+				name = "%s · %s" % [Widgets.humanize(affix), name]
+			lines.append("%s: %s%s" % [name, "+" if amount > 0 else "", value])
+	return "\n".join(lines)
+
+
 static func _bind_detail(control: Control, show_detail: Callable, look: GearDisplay.Entry) -> void:
+	if not show_detail.is_valid():
+		return
 	control.focus_entered.connect(func(): show_detail.call(look))
 	control.mouse_entered.connect(func(): show_detail.call(look))
 

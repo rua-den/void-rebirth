@@ -228,6 +228,38 @@ func stash_projection() -> Array[Dictionary]:
 	return stash
 
 
+## Read-only inspection for a visible, owned copy. Keep roll rows out of the combat model.
+func inspect_item(id: StringName, expected_character: StringName, include_stash: bool) -> Dictionary:
+	if not has_selected_base() or selected_id() != expected_character:
+		return {}
+	var gear := equipped_items()
+	if not inventory_ids().has(id) and not gear.values().has(id) and not (include_stash and stash_ids().has(id)):
+		return {}
+	var candidate := _inspection_row(id)
+	if candidate.is_empty():
+		return {}
+	var equipped_id: StringName = StringName(gear.get(StringName(candidate["slot_id"]), &""))
+	return {"selected": candidate, "equipped": _inspection_row(equipped_id) if equipped_id != &"" else {}}
+
+
+func _inspection_row(id: StringName) -> Dictionary:
+	var row := _item_row(id)
+	if row.is_empty():
+		return row
+	var stored := item(id)
+	row["main_rolls"] = _inspection_roll_rows(stored.main_stats())
+	row["affixes"] = _inspection_roll_rows(stored.affixes())
+	return row
+
+
+static func _inspection_roll_rows(rows: Array[ItemRolledValue]) -> Array[Dictionary]:
+	var detached: Array[Dictionary] = []
+	for roll: ItemRolledValue in rows:
+		detached.append({"affix_id": String(roll.affix_id), "stat_id": String(roll.stat_id),
+			"kind": String(roll.kind), "value": roll.value})
+	return detached
+
+
 func menu_projection() -> Dictionary:
 	var roster: Array[Dictionary] = []
 	var characters: Dictionary = _profile.get("characters", {})

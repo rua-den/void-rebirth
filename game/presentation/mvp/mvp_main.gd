@@ -60,6 +60,8 @@ var _performance := PlaytestPerformanceSampler.new()
 var _projectile_trace: ProjectileTrace
 # Session-local cue for the last actual admitted reward, not a saved flag.
 var _new_pack_item := ""
+var _inspected_item := ""
+var _inventory_inspection: Callable
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -354,6 +356,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_inventory_scroll = null
 	_inventory_panel = null
 	_inventory_feedback = null
+	_inventory_inspection = Callable()
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
 	var mode := String(model.get("app_state", "MENU"))
@@ -409,6 +412,8 @@ func _fit_arena() -> void:
 func _toggle_inventory() -> void:
 	# Keep the pack closed during normal combat so the central arena stays visible.
 	_inventory_open = not _inventory_open
+	if not _inventory_open:
+		_inspected_item = ""
 	if _inventory_panel != null and not _inventory_open:
 		_inventory_panel.hide()
 	# Closed inventory content can be stale by design; rebuild from the
@@ -422,6 +427,8 @@ func _toggle_menu_inventory() -> void:
 		_game.cancel_discard(_confirm_action)
 		_confirm_action = -1
 	_menu_inventory_open = not _menu_inventory_open
+	if not _menu_inventory_open:
+		_inspected_item = ""
 	_refresh(_current_read_model(), true)
 
 
@@ -475,6 +482,8 @@ func _on_state_changed(model: Dictionary) -> void:
 	if profile_boundary or run_boundary:
 		if _confirm_action >= 0 and _profile_ready: _game.cancel_discard(_confirm_action)
 		_confirm_action = -1
+	if run_boundary or terminal_transition:
+		_inspected_item = ""
 	if profile_boundary or run_boundary:
 		_inventory_open = false
 		if current_state != "MENU" or profile_boundary:
@@ -856,11 +865,30 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	if _profile_ready and String(model.get("app_state", "")) == "MENU" and v101_profile_runtime != null:
 		inventory_model = model.duplicate()
 		inventory_model["stash"] = v101_profile_runtime.stash_projection()
+	var actions := _screen_actions()
+	var character := StringName(model.get("selected_character_id", ""))
+	if _profile_ready and v101_profile_runtime != null and not character.is_empty():
+		actions["inspect_item"] = _inspect_inventory_item.bind(character)
 	var result: Dictionary = InventoryScreen.build(inventory_model, _profile_ready, _confirm_action,
-		_widgets, _screen_actions(), _new_pack_item)
+		_widgets, actions, _new_pack_item)
 	_inventory_scroll = result["scroll"]
 	_inventory_feedback = result["loadout_feedback"]
+	_inventory_inspection = result.get("inspect", Callable())
+	if _inventory_inspection.is_valid() and not _inspected_item.is_empty():
+		_inspect_inventory_item(_inspected_item, character)
 	return result["panel"]
+
+
+func _inspect_inventory_item(id: String, character: StringName) -> void:
+	if not _inventory_inspection.is_valid() or v101_profile_runtime == null:
+		return
+	var in_menu := String(_last_model.get("app_state", "")) == "MENU"
+	if (in_menu and not _menu_inventory_open) or (not in_menu and not _inventory_open):
+		return
+	var detail := v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
+	_inspected_item = id if not detail.is_empty() else ""
+	# Repaint only the two detail columns, never rebuild the HUD or dispatch a command.
+	_inventory_inspection.call(detail)
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:
