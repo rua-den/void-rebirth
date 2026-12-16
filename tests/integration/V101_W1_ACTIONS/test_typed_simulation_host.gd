@@ -626,15 +626,115 @@ func _w1_stationary_actor(host: SimulationHost, family: StringName, fast_cast: b
 	return player
 
 
-func _w1_flight_receiver(host: SimulationHost) -> ActorRef:
+func _w1_flight_receiver(host: SimulationHost, distance: float = 90.0) -> ActorRef:
 	# Stationary typed receiver with explicit fixture stats; no enemy controller.
-	var spawn := V101W1BattleContent.enemy_spawn(&"brute", Vector2(90, 0), 1)
+	var spawn := V101W1BattleContent.enemy_spawn(&"brute", Vector2(distance, 0), 1)
 	spawn.profile.base.max_hp = 300
 	spawn.profile.base.magic_def = 40
 	var diag := ValidationResult.new()
 	var target := host.register_actor(spawn, diag)
 	assert_not_null(target, diag.summary())
 	return target
+
+
+func test_w1_authored_wand_normal_and_active_share_inclusive_reach_without_retiming_delivery() -> void:
+	for active: bool in [false, true]:
+		var action_id := &"w1_wand_active" if active else &"w1_wand_normal"
+		for distance: float in [150.0, 150.0005, 150.002]:
+			var host := _host()
+			var player := _w1_stationary_actor(host, &"wand")
+			var target := _w1_flight_receiver(host, distance)
+			assert_eq(host.snapshot().find(player).attack_range, 150.0)
+			assert_eq(host.submit_attack(AttackIntent.create(1, player, target, action_id if active else &"")), &"")
+			var first := host.step()
+			if distance > 150.001:
+				assert_true(first.events.is_empty())
+				assert_true(first.rejections.any(func(rejection: IntentRejection) -> bool:
+					return rejection.code == IntentRejection.OUT_OF_REACH or rejection.diagnostics.has_code(IntentRejection.OUT_OF_REACH)))
+				_advance(host, 44)
+				assert_eq(host.actor_state(target).hp(), 300)
+				assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+			else:
+				assert_eq(first.events.size(), 1)
+				if first.events.size() == 1:
+					assert_eq(first.events[0].type, SimEvent.ACTION_STARTED)
+					assert_eq(first.events[0].action_def_id, action_id)
+					assert_eq(first.events[0].release_tick, 12)
+					assert_eq(first.events[0].end_tick, 30)
+				_advance(host, 12)
+				var released := host.step()
+				assert_eq(released.events.size(), 1)
+				if released.events.size() == 1:
+					var flight := released.events[0]
+					var arrival: int = 42 if distance == 150.0 else 43
+					assert_eq(flight.type, SimEvent.PROJECTILE_RELEASED)
+					assert_eq(flight.trajectory["arrival_tick"], arrival)
+					assert_eq(flight.trajectory["expiry_tick"], 72)
+					assert_eq(flight.trajectory["endpoint"], Vector2(distance, 0))
+					_advance(host, arrival)
+					var impact := host.step()
+					assert_eq(impact.events.size(), 1)
+					if impact.events.size() == 1:
+						assert_eq(impact.events[0].type, SimEvent.ATTACK_HIT)
+						assert_eq(impact.events[0].origin_family_id, &"wand")
+						assert_eq(impact.events[0].action_sequence, flight.action_sequence)
+					assert_lt(host.actor_state(target).hp(), 300)
+			host.stop()
+
+
+func test_w1_wand_max_reach_preserves_an_older_impact_on_the_next_release_tick() -> void:
+	var host := _host()
+	var player := _w1_stationary_actor(host, &"wand")
+	var target := _w1_flight_receiver(host, 150.0)
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target)), &"")
+	var start := host.step()
+	assert_eq(start.events.size(), 1)
+	var first_sequence: int = start.events[0].action_sequence if not start.events.is_empty() else -1
+	_advance(host, 12)
+	var first_release := host.step()
+	assert_eq(first_release.events.size(), 1)
+	if not first_release.events.is_empty():
+		assert_eq(first_release.events[0].type, SimEvent.PROJECTILE_RELEASED)
+		assert_eq(first_release.events[0].trajectory.get("arrival_tick"), 42)
+		assert_eq(first_release.events[0].action_sequence, first_sequence)
+	_advance(host, 30)
+	assert_eq(host.submit_attack(AttackIntent.create(2, player, target)), &"")
+	var next := host.step()
+	assert_eq(next.events.size(), 1)
+	if not next.events.is_empty():
+		assert_eq(next.events[0].type, SimEvent.ACTION_STARTED)
+		assert_eq(next.events[0].release_tick, 42)
+	var second_sequence: int = next.events[0].action_sequence if not next.events.is_empty() else -1
+	assert_gt(second_sequence, first_sequence)
+	_advance(host, 42)
+	assert_eq(host.actor_state(target).hp(), 300)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 1)
+	var collision := host.step()
+	assert_eq(collision.events.size(), 2, "Earlier impact and new admission both resolve at the same logical tick.")
+	var hits := collision.events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.ATTACK_HIT)
+	var releases := collision.events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.PROJECTILE_RELEASED)
+	assert_eq(hits.size(), 1)
+	assert_eq(releases.size(), 1)
+	if not hits.is_empty():
+		assert_eq(hits[0].action_sequence, first_sequence)
+		assert_eq(hits[0].origin_family_id, &"wand")
+	if not releases.is_empty():
+		assert_eq(releases[0].action_sequence, second_sequence)
+		assert_eq(releases[0].trajectory.get("arrival_tick"), 72)
+	assert_eq(host.actor_state(target).hp(), 260)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 1, "Only the newest flight remains after the earlier impact.")
+	_advance(host, 72)
+	assert_eq(host.actor_state(target).hp(), 260, "No duplicate or early impact.")
+	var last := host.step()
+	assert_eq(last.events.size(), 1)
+	if not last.events.is_empty():
+		assert_eq(last.events[0].type, SimEvent.ATTACK_HIT)
+		assert_eq(last.events[0].action_sequence, second_sequence)
+		assert_eq(last.events[0].origin_family_id, &"wand")
+	assert_eq(host.actor_state(target).hp(), 220)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+	assert_true(host.step().events.is_empty())
+	host.stop()
 
 
 func _rebind_methods_present(host: SimulationHost) -> bool:
@@ -716,7 +816,7 @@ func test_w1_authorized_phase_zero_rebind_preserves_detached_wand_impact() -> vo
 	assert_true(witness.commit)
 	assert_eq(witness.publications, 1)
 	assert_eq(host.snapshot().find(player).attack_range, 30.0)
-	assert_eq(host.snapshot().find(other_player).attack_range, 90.0)
+	assert_eq(host.snapshot().find(other_player).attack_range, 150.0)
 	assert_eq(host.actor_state(player).hp(), 220)
 	assert_eq(host.actor_state(player).final_stats().magic_atk, 40)
 	assert_eq([host.generation(), host.attempt_id(), step.tick], [1, 9, 30])
@@ -821,7 +921,7 @@ func test_w1_weapon_rebind_rejects_stock_enemy_and_unused_boundary_token() -> vo
 		assert_false(bool(host.call(&"commit_weapon_rebind", player, witness.unused)))
 	), &"")
 	host.step()
-	assert_eq(host.snapshot().find(player).attack_range, 90.0)
+	assert_eq(host.snapshot().find(player).attack_range, 150.0)
 	assert_true(host.start(2, ValidationResult.new(), 10, &"char_1"))
 	var stock := host.register_actor(ActorSpawn.from_fixture(&"warrior", Combatant.Team.PLAYER,
 		Vector2.ZERO, 1), ValidationResult.new())

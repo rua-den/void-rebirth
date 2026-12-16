@@ -173,7 +173,7 @@ static func _normal_weapon_action(family: StringName) -> ActionDef:
 		normal.delivery_kind = ActionDef.PROJECTILE
 		normal.damage_channel = DamageRequest.MAGIC
 		normal.speed_channel = StatRegistry.CAST_SPEED
-		normal.range_units = 90.0
+		normal.range_units = 150.0
 		normal.projectile_speed_units_s = 300.0
 		normal.projectile_hit_radius = 8.0
 		normal.projectile_expiry_ticks = 60

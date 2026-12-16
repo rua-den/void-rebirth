@@ -1812,7 +1812,7 @@ func _wand_sight_fixture(game: MvpGame, target_x: float, player_x: float = 0.0) 
 	var bodies: Dictionary = host.get("_combatants")
 	var player: Combatant = bodies[hero.actor_id]
 	var target: Combatant = bodies[enemy.actor_id]
-	assert_eq(player.attack_range, 90.0)
+	assert_eq(player.attack_range, 150.0)
 	player.position = Vector2(player_x, 0)
 	target.position = Vector2(target_x, 0)
 	return {"host": host, "player": player, "hero": hero, "target": target,
@@ -1864,35 +1864,57 @@ func test_normal_entry_wand_approaches_selected_target_at_existing_reach_and_lea
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	assert_true(game.equip("item_2", runtime.revision()).accepted)
-	for case: Array in [[89.999, 0, 0.0], [90.0, 0, 0.0], [90.002, 1, 0.002]]:
+	for case: Array in [[149.999, 0, 0.0], [150.0, 0, 0.0], [150.0005, 0, 0.0], [150.002, 1, 0.002]]:
 		var boundary := await _wand_trace(game, case[0], 4)
 		if boundary.is_empty() or boundary["positions"].is_empty():
 			return
 		assert_eq(_wand_trace_first(boundary, SimEvent.ACTION_STARTED), case[1])
 		assert_almost_eq(float(boundary["positions"][0]), float(case[2]), 0.0001,
 			"Stay planted in inclusive reach; outside tolerance approach only the missing distance.")
-	var normal := await _wand_trace(game, 120.0, 48)
-	var accelerated := await _wand_trace(game, 120.0, 48, 4)
-	if normal.is_empty() or normal["positions"].size() != 48:
+	var normal := await _wand_trace(game, 180.0, 64)
+	var accelerated := await _wand_trace(game, 180.0, 64, 4)
+	if normal.is_empty() or normal["positions"].size() != 64:
 		return
 	assert_eq(normal, accelerated, "1×/4× advance identical positions, authoritative cues and ticks.")
 	assert_eq(float(normal["positions"][0]), 2.0)
-	assert_eq(float(normal["positions"][14]), 30.0, "Stop exactly 90 center units from the target.")
+	assert_eq(float(normal["positions"][14]), 30.0, "Stop exactly 150 center units from the target.")
 	assert_eq(float(normal["positions"][44]), 30.0, "Do not drift or kite while in range.")
 	assert_eq(_wand_trace_first(normal, SimEvent.ACTION_STARTED), 15)
 	assert_eq(_wand_trace_first(normal, SimEvent.PROJECTILE_RELEASED), 27)
-	assert_eq(_wand_trace_first(normal, SimEvent.ATTACK_HIT), 45)
+	assert_eq(_wand_trace_first(normal, SimEvent.ATTACK_HIT), 57)
 	var edge := await _wand_trace(game, 280.0, 100, 4)
 	if edge.is_empty() or edge["positions"].is_empty():
 		return
-	assert_eq(_wand_trace_first(edge, SimEvent.ACTION_STARTED), 95, "The 280-unit target leash is inclusive.")
-	assert_eq(float(edge["positions"].back()), 190.0)
+	assert_eq(_wand_trace_first(edge, SimEvent.ACTION_STARTED), 65, "The 280-unit target leash is inclusive.")
+	assert_eq(float(edge["positions"].back()), 130.0)
 	assert_true(edge["positions"].all(func(x: float) -> bool: return absf(x) <= 220.0))
 	var beyond := await _wand_trace(game, 281.0, 12, 4, 20.0)
 	if beyond.is_empty() or beyond["positions"].is_empty():
 		return
 	assert_eq(float(beyond["positions"].back()), 10.0, "With no eligible target, reuse the bounded return-home stop.")
 	assert_eq(_wand_trace_first(beyond, SimEvent.ACTION_STARTED), -1)
+
+
+func test_normal_entry_wand_approach_does_not_change_the_player_movement_cap() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _open_default()
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.equip("item_2", runtime.revision()).accepted)
+	var fixture := _wand_sight_fixture(game, 220.0, 220.0)
+	if fixture.is_empty():
+		return
+	var player: Combatant = fixture["player"]
+	var enemy: Combatant = fixture["target"]
+	enemy.position = Vector2(220.0, 165.0) # Radius 275: eligible, but initially outside cast range.
+	assert_almost_eq(enemy.position.length(), 275.0, 0.001)
+	game.step()
+	assert_gt(player.position.y, 0.0, "Use the same shared approach along the clamp boundary.")
+	assert_lte(player.position.length(), 220.001)
+	assert_almost_eq(player.position.length(), 220.0, 0.001)
+	assert_true(game.stop_run().accepted)
 
 
 func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint_misses() -> void:
@@ -1904,7 +1926,7 @@ func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	assert_true(game.equip("item_2", runtime.revision()).accepted)
 	for after_release: bool in [false, true]:
-		var fixture := _wand_sight_fixture(game, 89.0 if not after_release else 90.0)
+		var fixture := _wand_sight_fixture(game, 149.0 if not after_release else 90.0)
 		if fixture.is_empty():
 			return
 		var host: SimulationHost = fixture["host"]
@@ -1917,8 +1939,8 @@ func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint
 		var initial_hp := opponent.state.hp()
 		for offset: int in range(31):
 			if not after_release and offset == 1:
-				# A receding target can stay outside 90 even while the player approaches.
-				opponent.position.x = 120.0
+				# A receding target can stay outside 150 even while the player approaches.
+				opponent.position.x = 190.0
 			if release != null:
 				assert_eq(host.submit_move(MoveIntent.toward_point(1000 + offset, target_ref, Vector2(250, 0), 0.0)), &"")
 			var step := game.step()
@@ -2066,7 +2088,7 @@ func test_live_weapon_true_sword_recovery_keeps_reward_earned_after_request_then
 	assert_true(host.actor_state(game.director.player) == actor)
 	assert_eq(actor.max_hp(), max_hp)
 	assert_eq([actor.final_stats().physical_atk, actor.final_stats().magic_atk], [100, 105])
-	assert_eq(game.snapshot().find(game.director.player).attack_range, 90.0)
+	assert_eq(game.snapshot().find(game.director.player).attack_range, 150.0)
 	assert_true((host.get("_sources") as Array)[0] == source)
 	assert_true(bool(source.get("_hold_at_typed_reach")))
 	assert_gte(int(source.get("_next_sequence")), initial_sequence)
