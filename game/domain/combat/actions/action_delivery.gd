@@ -111,6 +111,19 @@ func flight_count() -> int:
 	return _flights.size()
 
 
+## Read-only observation of the actual admitted flight, not a second path/timer.
+func admitted_trajectory(release: ActionInstance) -> Dictionary:
+	var flight: ActionFlight = _flights.get(release.sequence)
+	if (flight == null or flight.action.release_tick != release.release_tick
+			or flight.action.attempt_id != release.attempt_id or not flight.action.source.equals(release.source)
+			or not flight.action.target.equals(release.target)):
+		return {}
+	var data := {"origin": flight.action.release_origin, "endpoint": flight.action.release_target,
+		"arrival_tick": flight.arrival_tick, "expiry_tick": flight.expiry_tick}
+	data.make_read_only()
+	return data
+
+
 func _valid_release(release: ActionInstance, tick: int) -> bool:
 	if release == null or release.source == null or release.target == null or release.definition == null or release.source_stats == null:
 		return false

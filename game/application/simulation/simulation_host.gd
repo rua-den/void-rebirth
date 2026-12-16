@@ -458,11 +458,14 @@ func step() -> StepResult:
 
 func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
 	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
-	for action: ActionInstance in releases:
-		if action.definition.delivery_kind == ActionDef.PROJECTILE:
-			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action)
 	var outcomes := _scheduler.take_missed()
 	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag))
+	for action: ActionInstance in releases:
+		if action.definition.delivery_kind != ActionDef.PROJECTILE:
+			continue
+		var trajectory := _delivery.admitted_trajectory(action)
+		if not trajectory.is_empty():
+			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action).trajectory = trajectory
 	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return a.action.sequence < b.action.sequence)
 	for outcome: ActionImpact in outcomes:
 		if outcome.damage != null and outcome.damage.accepted:
@@ -480,9 +483,12 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult) -> void:
 
 func _emit_action_event(result: StepResult, kind: StringName, action: ActionInstance, amount: int = 0) -> SimEvent:
 	var event := SimEvent.create(kind, _next_event_id, _tick, action.source, action.target, amount, _attempt_id, _character_id)
+	event.typed = true
 	event.action_sequence = action.sequence
 	event.action_def_id = action.definition.action_id
 	event.origin_family_id = action.definition.origin_family_id
+	event.delivery_kind = action.definition.delivery_kind
+	event.start_tick = action.start_tick
 	event.release_tick = action.release_tick
 	event.end_tick = action.end_tick
 	result.events.append(event)
@@ -571,7 +577,10 @@ func _phase_deaths(result: StepResult) -> void:
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
 	for death: DeathEvent in ActorCombatState.resolve_deaths(states, _tick, _next_event_id):
-		result.events.append(SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor, ActorRef.none(), 0, _attempt_id, _character_id))
+		var event := SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor,
+			ActorRef.none(), 0, _attempt_id, _character_id)
+		event.typed = _typed_attempt
+		result.events.append(event)
 		_next_event_id = death.event_id + 1
 		_combatants.erase(death.actor.actor_id)
 		_last_sequence.erase(death.actor.actor_id)

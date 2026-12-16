@@ -25,7 +25,8 @@ func _def(projectile: bool) -> ActionDef:
 
 
 func _spawn(host: SimulationHost, team: Combatant.Team, pos: Vector2,
-		projectile: bool = false, hp: int = 300, radius: float = 0.0) -> ActorRef:
+		projectile: bool = false, hp: int = 300, radius: float = 0.0,
+		projectile_velocity: float = 300.0) -> ActorRef:
 	var base := StatBlock.create(hp, 132, 32)
 	base.magic_atk = 100
 	base.magic_def = 15
@@ -40,6 +41,8 @@ func _spawn(host: SimulationHost, team: Combatant.Team, pos: Vector2,
 	spawn.position = pos
 	spawn.radius = radius
 	var normal := _def(projectile)
+	if projectile:
+		normal.projectile_speed_units_s = projectile_velocity
 	var third := normal.duplicate_def()
 	third.action_id = &"fixture_third_variant"
 	third.windup_ticks = 3
@@ -456,6 +459,14 @@ func test_w1_host_uses_exact_half_open_cancel_windows_before_and_after_contact()
 			assert_eq(step.events[0].type, SimEvent.ACTION_CANCELLED)
 			assert_eq(step.events[0].tick, legal_tick)
 			assert_eq(step.events[0].release_tick, 112)
+		var rows := CombatVisualProjection.resolved_events(step)
+		assert_eq(rows.size(), 1)
+		if not rows.is_empty():
+			assert_eq(rows[0].phase, &"cancel")
+			assert_eq(rows[0].start_tick, 100)
+			assert_eq(rows[0].release_tick, 112)
+			assert_eq(rows[0].end_tick, 130)
+			assert_false(rows[0].has("trajectory"))
 		_advance(host, 131)
 		assert_eq(host.actor_state(target).hp(), 300 if legal_tick < 112 else 200)
 		host.stop()
@@ -477,3 +488,128 @@ func test_w1_host_does_not_invent_window_when_speed_quantization_collapses_it() 
 	_advance(host, 117)
 	assert_eq(host.actor_state(target).hp(), 200)
 	host.stop()
+
+
+func _wand_projection_trace(observe: bool, projectile_velocity: float = 300.0) -> Dictionary:
+	var host := _host()
+	var player := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, true, 300, 0.0, projectile_velocity)
+	var enemy := _spawn(host, Combatant.Team.ENEMY, Vector2(90, 0), false, 20)
+	var rows: Array[Dictionary] = []
+	var trace: Array[Array] = []
+	_advance(host, 100)
+	if observe:
+		var projection := CombatVisualProjection.new()
+		projection.prime(host.snapshot())
+		host.stepped.connect(func(step: StepResult) -> void:
+			rows.append_array(projection.prepare(step, false, host.snapshot())))
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, enemy)), &"")
+	for tick: int in range(100, 134):
+		var step := host.step()
+		for event: SimEvent in step.events:
+			trace.append([event.type, event.tick, event.event_id, event.action_sequence,
+				event.amount, event.applied_damage, event.killed])
+	var enemy_state := host.actor_state(enemy)
+	var hp := 0 if enemy_state == null else enemy_state.hp()
+	host.stop()
+	return {"rows": rows, "trace": trace, "hp": hp}
+
+
+func test_w1_admitted_wand_projects_read_only_windup_flight_impact_and_death() -> void:
+	var run := _wand_projection_trace(true)
+	var rows: Array[Dictionary] = run.rows
+	assert_eq(rows.map(func(row: Dictionary) -> StringName: return row.type),
+		[SimEvent.ACTION_STARTED, SimEvent.PROJECTILE_RELEASED, SimEvent.ATTACK_HIT, SimEvent.ACTOR_DIED])
+	if rows.size() != 4:
+		return
+	var started := rows[0]
+	var released := rows[1]
+	var hit := rows[2]
+	var death := rows[3]
+	assert_eq(started.phase, &"start")
+	assert_eq(started.action_instance_id, 1)
+	assert_eq(started.action_def_id, &"fixture_wand_normal")
+	assert_eq(started.origin_family_id, &"wand")
+	assert_eq([started.start_tick, started.release_tick, started.end_tick], [100, 112, 130])
+	assert_eq(released["tick"], 112)
+	assert_eq(released["action_instance_id"], started["action_instance_id"])
+	assert_eq(released["trajectory"], {"origin": Vector2.ZERO, "endpoint": Vector2(90, 0),
+		"arrival_tick": 130, "expiry_tick": 172})
+	var trajectory: Dictionary = released["trajectory"]
+	assert_true(trajectory.is_read_only())
+	assert_true(released.is_read_only())
+	assert_eq(hit.tick, trajectory.arrival_tick)
+	assert_eq(hit.action_instance_id, started.action_instance_id)
+	assert_eq(hit.delivery_kind, ActionDef.PROJECTILE)
+	assert_eq(hit.formula_damage, 85)
+	assert_eq(hit.applied_damage, 20)
+	assert_eq(hit.impact_index, 0)
+	assert_true(hit.killed)
+	assert_eq(death.tick, hit.tick)
+	assert_eq(death.actor_id, hit.target_id)
+	assert_eq(death.actor_position_source, &"last_known_snapshot")
+	assert_false(death.has("formula_damage"))
+	assert_false(hit.has("trajectory"))
+	assert_eq(run.hp, 0)
+
+
+func test_w1_rejected_flight_has_a_miss_but_no_phantom_release_or_damage() -> void:
+	var run := _wand_projection_trace(true, 0.000000001)
+	var rows: Array[Dictionary] = run.rows
+	assert_eq(rows.map(func(row: Dictionary) -> StringName: return row.type), [SimEvent.ACTION_STARTED, SimEvent.ACTION_MISSED])
+	if rows.size() == 2:
+		assert_eq(rows[1].tick, 112)
+		assert_eq(rows[1].action_instance_id, rows[0].action_instance_id)
+		assert_eq(rows[1].miss_reason, ActionDelivery.INVALID_RELEASE)
+		assert_false(rows[1].has("trajectory"))
+		assert_false(rows[1].has("applied_damage"))
+	assert_eq(run.hp, 20)
+	assert_eq(run.trace.size(), 2, "The host itself only emitted START and MISS.")
+
+
+func test_w1_projection_is_an_observer_and_does_not_change_impact_trace_or_hp() -> void:
+	var bare := _wand_projection_trace(false)
+	var observed := _wand_projection_trace(true)
+	assert_eq(bare.trace, observed.trace)
+	assert_eq(bare.hp, observed.hp)
+	assert_eq(observed.trace.size(), 4)
+	assert_eq(observed.rows.size(), 4)
+	assert_true(bare.rows.is_empty())
+
+
+func test_w1_typed_projection_filters_forged_scope_and_missing_release_metadata() -> void:
+	var step := StepResult.new()
+	step.tick = 112
+	step.generation = 1
+	step.attempt_id = 9
+	step.character_id = &"char_1"
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	step.events = [
+		SimEvent.create(SimEvent.ACTION_STARTED, 1, 112, actor, target, 0, 9, &"char_1"),
+		SimEvent.create(SimEvent.ACTION_STARTED, 2, 111, actor, target, 0, 9, &"char_1"),
+		SimEvent.create(SimEvent.ACTION_STARTED, 3, 112, actor, target, 0, 10, &"char_1"),
+		SimEvent.create(SimEvent.ACTION_STARTED, 4, 112, actor, target, 0, 9, &"char_2"),
+		SimEvent.create(SimEvent.ACTION_STARTED, 5, 112, actor, ActorRef.create(2, 2), 0, 9, &"char_1"),
+		SimEvent.create(SimEvent.ACTION_STARTED, 6, 112, ActorRef.create(2, 1), target, 0, 9, &"char_1"),
+		SimEvent.create(SimEvent.PROJECTILE_RELEASED, 7, 112, actor, target, 0, 9, &"char_1"),
+		SimEvent.create(SimEvent.PROJECTILE_RELEASED, 8, 112, actor, target, 0, 9, &"char_1"),
+	]
+	for event: SimEvent in step.events:
+		event.typed = true
+		event.action_sequence = 1
+		event.start_tick = 112
+		event.release_tick = 124
+		event.end_tick = 142
+	for index: int in [6, 7]:
+		step.events[index].delivery_kind = ActionDef.PROJECTILE
+		step.events[index].release_tick = 112
+	step.events[7].trajectory = {"origin": Vector2.ZERO, "endpoint": Vector2.INF,
+		"arrival_tick": 130, "expiry_tick": 172}
+	var rows := CombatVisualProjection.resolved_events(step)
+	assert_eq(rows.size(), 1)
+	if rows.size() == 1:
+		assert_eq(rows[0].event_id, 1)
+		assert_eq(rows[0].attempt_id, 9)
+		assert_eq(rows[0].generation, 1)
+		assert_eq(rows[0].character_id, &"char_1")
+		assert_false(rows[0].has("actor_position"), "Unknown position is not guessed.")

@@ -4,6 +4,15 @@ extends RefCounted
 ## The application owns attempt validation; this object has no simulation host,
 ## scene nodes, gameplay mutations or presentation timing authority.
 
+const _TYPED_PHASES := {
+	SimEvent.ACTION_STARTED: &"start",
+	SimEvent.ACTION_CANCELLED: &"cancel",
+	SimEvent.PROJECTILE_RELEASED: &"release",
+	SimEvent.ATTACK_HIT: &"impact",
+	SimEvent.ACTION_MISSED: &"miss",
+	SimEvent.ACTOR_DIED: &"death",
+}
+
 var _positions: Dictionary = {}
 var _last_tick: int = -1
 
@@ -52,9 +61,15 @@ static func resolved_events(result: StepResult, positions: Dictionary = {}, prev
 			continue
 		if event.attempt_id != result.attempt_id or event.character_id != result.character_id or event.actor.generation != result.generation:
 			continue
-		if event.type != SimEvent.ATTACK_HIT and event.type != SimEvent.ACTOR_DIED:
+		if event.typed:
+			if event.tick != result.tick or not _TYPED_PHASES.has(event.type):
+				continue
+			if event.type == SimEvent.PROJECTILE_RELEASED and not _valid_trajectory(event):
+				continue
+		elif event.type != SimEvent.ATTACK_HIT and event.type != SimEvent.ACTOR_DIED:
 			continue
-		if event.type == SimEvent.ATTACK_HIT and (event.other_actor == null or event.other_actor.is_none() or event.other_actor.generation != result.generation):
+		var has_target := event.type != SimEvent.ACTOR_DIED
+		if has_target and (event.other_actor == null or event.other_actor.is_none() or event.other_actor.generation != result.generation):
 			continue
 		var row: Dictionary = {
 			"type": event.type,
@@ -66,14 +81,54 @@ static func resolved_events(result: StepResult, positions: Dictionary = {}, prev
 			"actor_id": event.actor.actor_id,
 		}
 		_add_visual_anchor(row, "actor", event.actor.actor_id, positions, previous_positions)
-		if event.type == SimEvent.ATTACK_HIT:
+		if has_target:
 			row["target_id"] = event.other_actor.actor_id
-			row["formula_damage"] = event.amount
+			if event.type == SimEvent.ATTACK_HIT:
+				row["formula_damage"] = event.amount
 			_add_visual_anchor(row, "target", event.other_actor.actor_id, positions, previous_positions)
+		if event.typed:
+			_add_typed_fields(row, event)
 		row.make_read_only()
 		rows.append(row)
 	rows.make_read_only()
 	return rows
+
+
+static func _valid_trajectory(event: SimEvent) -> bool:
+	var path := event.trajectory
+	var origin: Variant = path.get("origin")
+	var endpoint: Variant = path.get("endpoint")
+	var arrival: Variant = path.get("arrival_tick")
+	var expiry: Variant = path.get("expiry_tick")
+	return (event.delivery_kind == ActionDef.PROJECTILE and event.action_sequence > 0
+		and event.tick == event.release_tick and origin is Vector2 and origin.is_finite()
+		and endpoint is Vector2 and endpoint.is_finite() and typeof(arrival) == TYPE_INT
+		and typeof(expiry) == TYPE_INT and arrival > event.release_tick and expiry > event.release_tick)
+
+
+static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
+	row["typed"] = true
+	row["phase"] = _TYPED_PHASES[event.type]
+	if event.type == SimEvent.ACTOR_DIED:
+		return
+	row["action_instance_id"] = event.action_sequence
+	row["action_def_id"] = event.action_def_id
+	row["origin_family_id"] = event.origin_family_id
+	row["delivery_kind"] = event.delivery_kind
+	row["start_tick"] = event.start_tick
+	row["release_tick"] = event.release_tick
+	row["end_tick"] = event.end_tick
+	match event.type:
+		SimEvent.ATTACK_HIT:
+			row["impact_index"] = 0
+			row["applied_damage"] = event.applied_damage
+			row["killed"] = event.killed
+		SimEvent.ACTION_MISSED:
+			row["miss_reason"] = event.miss_reason
+		SimEvent.PROJECTILE_RELEASED:
+			var trajectory := event.trajectory.duplicate()
+			trajectory.make_read_only()
+			row["trajectory"] = trajectory
 
 
 static func _add_visual_anchor(row: Dictionary, subject: String, actor_id: int, positions: Dictionary, previous_positions: Dictionary) -> void:
