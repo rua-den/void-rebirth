@@ -1007,16 +1007,18 @@ func test_normal_entry_pack_uses_return_and_escape_only_closes_open_pack() -> vo
 	_assert_typed_exit_controls(main)
 	await _mouse_click(main, "CombatInventory")
 	var after_start := _hashes(DEFAULT_V2)
-	var locked := _button(main, "Equip_item_2")
-	if locked == null:
+	var live_swap := _button(main, "Equip_item_2")
+	if live_swap == null:
 		return
-	assert_true(locked.disabled)
-	assert_true(locked.tooltip_text.contains("Return to Menu"))
+	# Owner superseded the temporary all-gear lock with the live Weapon-only
+	# exception. This existing Escape/Return test still does not change gear.
+	assert_false(live_swap.disabled)
+	assert_true(live_swap.tooltip_text.contains("current action"))
+	assert_true(_button(main, "Unequip_weapon").disabled)
 	var guide := main.find_child("PackLoadoutGuide", true, false) as Label
 	assert_not_null(guide)
 	if guide != null:
-		assert_true(guide.is_visible_in_tree() and guide.text.contains("Return to Menu"))
-	await _mouse_click(main, "Equip_item_2")
+		assert_true(guide.is_visible_in_tree() and guide.text.contains("Only Weapon"))
 	assert_eq(runtime.weapon_family(), &"sword")
 	assert_eq(_hashes(DEFAULT_V2), after_start)
 	await _push_escape(main)
@@ -1851,8 +1853,8 @@ func test_normal_entry_wand_approach_keeps_range_revalidation_and_fixed_endpoint
 		await get_tree().process_frame
 
 
-func _start_live_weapon_scene(family: StringName) -> Control:
-	var main := _open_default()
+func _start_live_weapon_scene(family: StringName, parent: Node = null) -> Control:
+	var main := _open_default(parent)
 	var game: MvpGame = main.get("_game")
 	assert_true(game.has_method(&"request_live_weapon_swap"), "Draft must implement the real facade, not a menu or test-only swap.")
 	assert_true(game.has_method(&"live_weapon_swap_view"))
@@ -2404,3 +2406,261 @@ func test_live_weapon_prepared_writer_cannot_heal_bound_actor_but_can_heal_other
 	assert_eq(runtime.weapon_family(), &"wand")
 	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data(), runtime.snapshot())
 	game.profile_store.fault_hook = Callable()
+
+
+func _live_pack_viewport(size: Vector2i = Vector2i(1920, 1080)) -> SubViewport:
+	var input_view := SubViewport.new()
+	input_view.size = size
+	# Mirror the project canvas configuration; the window can have fewer
+	# physical pixels while UI events still address the fixed logical canvas.
+	input_view.size_2d_override = Vector2i(1920, 1080)
+	input_view.size_2d_override_stretch = true
+	add_child_autofree(input_view)
+	return input_view
+
+
+func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_run() -> void:
+	if not _prepare_default_test():
+		return
+	var v1 := _hashes(DEFAULT_V1)
+	var main := _start_live_weapon_scene(&"sword", _live_pack_viewport())
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_not_null(_live_wave_body(game, 24.0))
+	var fore := _first_typed_start(game, &"sword")
+	assert_not_null(fore)
+	if fore == null:
+		return
+	var rig := _base_rig(main)
+	var hero := game.director.player.duplicate_ref()
+	var scope := [game.session, game.session.generation(), game.session.attempt_id(), game.director.run.wave, hero.actor_id]
+	var old_tick := game.snapshot().tick
+	var saved_before := _hashes(DEFAULT_V2)
+	var outcome := _watch_live_swaps(game)
+	var audio: AudioDirector = main.get("_audio")
+	var count_confirms := func() -> int:
+		return audio.recent_requests().filter(func(req: Dictionary) -> bool: return req.get("cue") == &"ui_confirm").size()
+	var confirms_before: int = int(count_confirms.call())
+	await get_tree().process_frame
+	await _mouse_click(main, "CombatInventory")
+	var swap := _button(main, "Equip_item_2")
+	assert_false(swap.disabled, "Normal in-battle Pack must expose legal Weapon SWAP without leaving.")
+	assert_eq(swap.text, "SWAP")
+	assert_true(_button(main, "Unequip_weapon").disabled, "Live replacement does not unlock UNEQUIP.")
+	if swap.disabled:
+		return
+	await _mouse_click(main, "Equip_item_2")
+	var queued := _button(main, "Equip_item_2")
+	assert_true(queued.disabled)
+	assert_eq(queued.text, "QUEUED")
+	assert_true(String(main.find_child("PackLoadoutGuide", true, false).text).to_lower().contains("queued"))
+	assert_false(String(main.get("_status").text).to_lower().contains("weapon swapped"))
+	var pending: Dictionary = game.get("_v101_live_swap")
+	assert_false(pending.is_empty())
+	var pending_id: int = int(pending.get("id", -1))
+	var queued_epoch: int = int(game.get_read_model().live_weapon_epoch)
+	assert_eq(count_confirms.call(), confirms_before, "A queued request does not play the success cue.")
+	await _mouse_click(main, "CombatInventory")
+	assert_false(bool(main.get("_inventory_open")))
+	await _mouse_click(main, "CombatInventory")
+	assert_true(bool(main.get("_inventory_open")))
+	assert_eq(_button(main, "Equip_item_2").text, "QUEUED")
+	assert_true(_button(main, "Equip_item_2").disabled)
+	assert_eq(game.get("_v101_live_swap").get("id"), pending_id, "Reopened Pack reuses the existing authoritative command.")
+	assert_eq(game.get_read_model().live_weapon_epoch, queued_epoch)
+	assert_eq(count_confirms.call(), confirms_before)
+	assert_eq(runtime.weapon_family(), &"sword")
+	assert_eq(_hashes(DEFAULT_V2), saved_before)
+	assert_eq(outcome.size(), 0)
+	assert_false(game.clock().is_paused())
+	while game.snapshot().tick <= fore.release_tick:
+		game.step()
+	assert_gt(game.snapshot().tick, old_tick, "The actual Pack does not pause or restart the run.")
+	assert_gt(int(runtime.selected_row().exp), 0)
+	assert_eq(outcome.size(), 0)
+	assert_eq(_button(main, "Equip_item_2").text, "QUEUED", "Real XP/loot cannot clear the pending Pack row.")
+	# Let older UI clicks naturally expire from the bounded audio pool
+	# without advancing or altering a single authoritative combat tick.
+	for i: int in 12:
+		audio.advance(0.05)
+	_step_to_live_outcome(game, outcome)
+	if outcome.is_empty():
+		return
+	assert_true(outcome[0].accepted)
+	assert_eq(outcome[0].id, pending_id)
+	assert_eq(outcome[0].tick, fore.end_tick + 1)
+	assert_eq(count_confirms.call(), confirms_before + 1, "Only the settled swap plays one confirmation.")
+	assert_eq([game.session, game.session.generation(), game.session.attempt_id(), game.director.run.wave, game.director.player.actor_id], scope)
+	assert_eq(runtime.weapon_family(), &"wand")
+	assert_true(_base_rig(main) == rig)
+	assert_eq(rig.call("_class_gear"), "staff")
+	assert_eq(int(rig.get("_last_typed_action_id")), fore.action_sequence)
+	# The old controls are queued for deletion by the rebuild. Check the
+	# inputs/labels of the newly rendered panel after the UI frame settles.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(String(main.find_child("PackLoadoutFeedback", true, false).text).to_lower().contains("swapped"))
+	assert_false(_button(main, "Equip_item_1").disabled)
+	assert_true(_button(main, "Unequip_weapon").disabled)
+	assert_not_null(_live_wave_body(game, 90.0))
+	var cast := _first_typed_start(game, &"wand")
+	assert_not_null(cast)
+	if cast != null:
+		assert_gt(cast.action_sequence, fore.action_sequence)
+		assert_eq(int(rig.get("_last_typed_action_id")), cast.action_sequence, "Real first new-family Cast reaches the original live rig.")
+		assert_gte(rig.resolved_action_pose_time(), 0.0)
+	assert_eq(_hashes(DEFAULT_V1), v1)
+
+
+func test_live_pack_pointer_wand_to_sword_keeps_original_flight_audio_and_stale_view_cannot_replay() -> void:
+	if not _prepare_default_test():
+		return
+	var main := _start_live_weapon_scene(&"wand", _live_pack_viewport())
+	if main == null:
+		return
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	var audio: AudioDirector = main.get("_audio")
+	assert_not_null(_live_wave_body(game, 90.0))
+	var delivered: Array[Dictionary] = []
+	game.combat_events_resolved.connect(func(rows: Array[Dictionary]) -> void:
+		for row: Dictionary in rows:
+			if row.type == SimEvent.ACTION_STARTED and row.get("origin_family_id") == &"wand":
+				delivered.append(row)
+	)
+	var old := _first_typed_start(game, &"wand")
+	assert_not_null(old)
+	if old == null:
+		return
+	while game.snapshot().tick <= old.release_tick:
+		game.step()
+	assert_eq(game.session.host().bookkeeping_sizes().typed_flights, 1)
+	var rig := _base_rig(main)
+	var source := game.director.player.duplicate_ref()
+	var scope := [game.session, game.session.generation(), game.session.attempt_id(), game.director.run.wave]
+	var settled := _watch_live_swaps(game)
+	await get_tree().process_frame
+	await _mouse_click(main, "CombatInventory")
+	var old_button := _button(main, "Equip_item_1")
+	assert_false(old_button.disabled, "A visible Sword Pack row is enabled in active Wand combat.")
+	if old_button.disabled:
+		return
+	var stale: Callable = old_button.pressed.get_connections()[0].callable
+	await _mouse_click(main, "Equip_item_1")
+	_step_to_live_outcome(game, settled)
+	if settled.is_empty():
+		return
+	assert_true(settled[0].accepted)
+	assert_eq(settled[0].tick, old.end_tick + 1)
+	assert_eq(runtime.weapon_family(), &"sword")
+	assert_eq(runtime.selected_row().mastery_by_family.get("wand"), 10)
+	assert_eq(game.session.host().bookkeeping_sizes().typed_flights, 0)
+	var hit_cues := audio.recent_requests().filter(func(req: Dictionary) -> bool: return req.get("source") == "hit")
+	assert_true(hit_cues.any(func(req: Dictionary) -> bool: return req.get("cue") == &"mage_bolt"),
+		"The old admitted Wand flight sounds like Wand, even with Sword equipped at impact.")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var wand_row := _button(main, "Equip_item_2")
+	assert_false(wand_row.disabled, "The finished swap made the outgoing Wand clickable again.")
+	if wand_row.disabled:
+		return
+	await _mouse_click(main, "Equip_item_2")
+	_step_to_live_outcome(game, settled, 2)
+	if settled.size() != 2:
+		return
+	assert_true(settled[1].accepted)
+	assert_eq(runtime.weapon_family(), &"wand")
+	assert_eq([game.session, game.session.generation(), game.session.attempt_id(), game.director.run.wave], scope)
+	assert_true(game.director.player.equals(source))
+	assert_true(_base_rig(main) == rig)
+	assert_eq(int(rig.get("_last_typed_action_id")), old.action_sequence)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var exact := _hashes(DEFAULT_V2)
+	stale.call()
+	assert_eq(_hashes(DEFAULT_V2), exact)
+	assert_eq(runtime.weapon_family(), &"wand")
+	assert_eq(settled.size(), 2)
+	assert_true(String(main.find_child("PackLoadoutFeedback", true, false).text).to_lower().contains("pick"))
+	assert_eq(delivered.size(), 1)
+	if not delivered.is_empty():
+		var retired: Dictionary = delivered[0].duplicate(true)
+		var logical := int(rig.get("_resolved_tick"))
+		# Current actor/tick/family are valid on purpose; only the already
+		# seen sequence makes this rewrapped old cue stale after the ABA.
+		retired["tick"] = logical
+		retired["start_tick"] = logical
+		retired["release_tick"] = logical + 12
+		retired["end_tick"] = logical + 30
+		assert_false(rig.apply_typed_action_event(retired))
+	assert_true(game.return_to_menu().accepted)
+	main.free()
+	var cold := _open_default()
+	var reopened: V101ProfileRuntime = cold.get("v101_profile_runtime")
+	assert_eq(reopened.weapon_family(), &"wand")
+	assert_eq(reopened.selected_row().mastery_by_family.get("wand"), 10)
+
+
+func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_locked() -> void:
+	if not _prepare_default_test():
+		return
+	var store := _store(DEFAULT_V2)
+	var seed := V101ProfileBootstrap.initialize(store, 288, V101W1BattleContent.item_catalog())
+	assert_true(seed.has_profile())
+	if not seed.has_profile():
+		return
+	var filled := seed.snapshot.duplicate_data()
+	filled.characters.char_1.equipment = {"weapon": "item_1"}
+	filled.characters.char_1.inventory = ["item_2"]
+	for i: int in range(3, 26):
+		var id := "item_%d" % i
+		var item: Dictionary = filled.item_instances.item_1.duplicate(true)
+		item.instance_id = id
+		filled.item_instances[id] = item
+		filled.characters.char_1.inventory.append(id)
+	filled.next_item_counter = 26
+	assert_true(store.save_snapshot(SaveSnapshot.create(filled)).succeeded())
+	var viewport := _live_pack_viewport(Vector2i(1280, 720))
+	var main := _open_default(viewport)
+	assert_eq(viewport.size, Vector2i(1280, 720))
+	assert_eq(main.get_viewport_rect().size, Vector2(1920, 1080))
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_true(game.start_run(runtime.revision()).accepted)
+	game.clock().set_process(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _mouse_click(main, "CombatInventory")
+	assert_eq(runtime.inventory_ids().size(), 24)
+	var cap := main.find_child("CapacityChip", true, false)
+	assert_eq((cap.get_child(0) as Label).text, "24 / 24")
+	var wand := _button(main, "Equip_item_2")
+	assert_false(wand.disabled, "Full Pack still swaps its occupied Weapon at the actual viewport pointer.")
+	assert_true(_button(main, "Unequip_weapon").disabled)
+	if wand.disabled:
+		return
+	var outcomes := _watch_live_swaps(game)
+	await _mouse_click(main, "Equip_item_2")
+	_step_to_live_outcome(game, outcomes)
+	if outcomes.is_empty():
+		return
+	assert_true(outcomes[0].accepted)
+	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_eq(runtime.inventory_ids()[0], &"item_1")
+	assert_eq(runtime.weapon_family(), &"wand")
+	assert_eq(runtime.snapshot().item_instances, filled.item_instances)
+	# Non-weapon condition from a detached view only. The actual W1 pilot
+	# has no chest item; it must not leak the live permission to that row.
+	var other_model := game.get_read_model()
+	other_model["inventory"] = [{"item_instance_id": "not_weapon", "template_id": "fixture_chest",
+		"slot_id": "chest", "weapon_family": "wand"}]
+	var screen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
+	var composition: Dictionary = main.call("_screen_actions")
+	var separate: Dictionary = screen.build(other_model, true, -1, main.get("_widgets"), composition)
+	var panel: Control = separate["panel"]
+	var armor := panel.find_child("Equip_not_weapon", true, false) as Button
+	assert_not_null(armor)
+	assert_true(armor.disabled)
+	panel.free()

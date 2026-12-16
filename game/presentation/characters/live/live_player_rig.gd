@@ -80,7 +80,8 @@ func set_typed_weapon_family(family: StringName) -> void:
         return
     _typed_family = next
     _typed_action = {}
-    _last_typed_action_id = 0
+    # The sequence fence belongs to this actor/rig, not to equipped art.
+    # ArenaView creates a new rig on a different actor or attempt.
     finish_live_contact()
     # Prepare the stored pose even before this rig enters the tree; _ready
     # uses that pose on its very first draw, without showing the old gear once.

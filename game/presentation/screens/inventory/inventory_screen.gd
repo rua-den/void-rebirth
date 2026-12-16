@@ -6,6 +6,8 @@ const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 const PACK_CAPACITY: int = 24
 const SLOT_TITLES: Dictionary = {"weapon": "WEAPON", "armor": "ARMOR", "trinket": "TRINKET"}
 const LOADOUT_LOCK_MESSAGE := "Gear is locked during a run. Use Return to Menu, then open Pack."
+const LIVE_WEAPON_ONLY := "Only Weapon can be swapped in battle. Other gear changes are in the menu."
+const LIVE_SWAP_QUEUED := "Swap queued. The current action finishes first."
 
 ## Inventory controls consume committed data. All commands and confirmation ownership stay outside.
 static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets, actions: Dictionary) -> Dictionary:
@@ -15,6 +17,9 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var failed: bool = String(model.get("app_state", "")) == "FAILED"
 	var typed: bool = bool(model.get("v101", false))
 	var can_act: bool = profile_ready and not failed and bool(model.get("equipment_editable", true))
+	var live: bool = profile_ready and typed and not failed and bool(model.get("live_weapon_enabled", false))
+	var queued_id: String = String(model.get("live_weapon_pending_item", "")) if live else ""
+	var capture_live_swap: Callable = actions.get("capture_live_weapon_swap", Callable())
 	var panel := widgets._panel()
 	panel.name = "PackAndEquipment"
 	panel.custom_minimum_size.x = 500
@@ -52,7 +57,9 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var lost_drop: bool = notice.to_lower().contains("inventory full")
 	if typed and (lost_drop or full):
 		var intro: String = "Pack full. The last drop was lost." if lost_drop else "Pack full. New drops can be lost."
-		panel.add_child(_notice(widgets, intro + " Use EQUIP to fill an empty slot or SWAP in place; UNEQUIP needs space.", true))
+		var how := (" Weapon SWAP still works in place." if live
+			else " Use EQUIP to fill an empty slot or SWAP in place; UNEQUIP needs space.")
+		panel.add_child(_notice(widgets, intro + how, true))
 	elif lost_drop:
 		panel.add_child(_notice(widgets, "Pack full. The last drop was lost; discard something to make room.", true))
 	elif full:
@@ -60,8 +67,12 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var loadout_feedback: Label
 	var lock_hint: String = LOADOUT_LOCK_MESSAGE if String(model.get("app_state", "")) != "MENU" else "Select an available Base character to change gear."
 	if typed:
+		if live:
+			lock_hint = LIVE_WEAPON_ONLY
 		var guide_text := "Use SWAP to replace equipped gear. The old item goes back to Pack." if can_act else lock_hint
-		var guide := _notice(widgets, guide_text, not can_act)
+		if not queued_id.is_empty():
+			guide_text = LIVE_SWAP_QUEUED
+		var guide := _notice(widgets, guide_text, not can_act and not live)
 		guide.get_child(0).name = "PackLoadoutGuide"
 		panel.add_child(guide)
 		loadout_feedback = widgets.styled_label("", &"BodyLabel")
@@ -160,13 +171,24 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		row.name = "Item_%s" % item_id
 		var side: HBoxContainer = row.get_meta("side")
 		var replaces := typed and equipment.has(String(look.slot))
-		var equip_button := widgets._button("SWAP" if replaces else "EQUIP", func(): equip.call(item_id), true)
+		var is_live_weapon := live and replaces and String(look.slot) == "weapon"
+		var live_action := Callable()
+		if is_live_weapon and queued_id.is_empty() and capture_live_swap.is_valid():
+			live_action = capture_live_swap.call(item_id)
+		var act := live_action if live_action.is_valid() else func(): equip.call(item_id)
+		var queued := is_live_weapon and queued_id == item_id
+		var caption := "QUEUED" if queued else ("SWAP" if replaces else "EQUIP")
+		var equip_button := widgets._button(caption, act, true)
 		equip_button.name = "Equip_%s" % item_id
 		if typed:
-			equip_button.tooltip_text = lock_hint if not can_act else ("Replace equipped gear and return it to Pack." if replaces else "Equip in the empty slot.")
+			var available := can_act or live_action.is_valid()
+			var tip := "Replace equipped gear and return it to Pack." if replaces else "Equip in the empty slot."
+			if is_live_weapon:
+				tip = LIVE_SWAP_QUEUED if not queued_id.is_empty() else "Swap after the current action."
+			equip_button.tooltip_text = tip if available or (is_live_weapon and not queued_id.is_empty()) else lock_hint
 		_compact(equip_button)
 		_bind_detail(equip_button, show_detail, look)
-		Widgets.set_disabled(equip_button, not can_act)
+		Widgets.set_disabled(equip_button, not can_act and not live_action.is_valid())
 		side.add_child(equip_button)
 		if not typed:
 			var discard_button := widgets._button("DISCARD", func(): discard.call(item_id))

@@ -229,3 +229,18 @@ func test_missing_positions_do_not_suppress_cues() -> void:
 	assert_false(row.has("target_position"))
 	assert_eq(_a.apply_events(AudioTestRows.rows([row])), 1)
 	assert_eq(_a.stats()["played"], 1)
+
+
+func test_typed_player_hits_route_by_committed_origin_and_not_current_visual_class() -> void:
+	_a.bind_player(1, &"base")
+	var wand := AudioTestRows.hit(101, 1, 2)
+	wand.merge({"typed": true, "origin_family_id": &"wand"}, true)
+	var sword := AudioTestRows.hit(102, 1, 2)
+	sword.merge({"typed": true, "origin_family_id": &"sword"}, true)
+	var unknown := AudioTestRows.hit(103, 1, 2)
+	unknown.merge({"typed": true, "origin_family_id": "unrecognized"}, true)
+	var typed_enemy := AudioTestRows.hit(104, 2, 1)
+	typed_enemy.merge({"typed": true, "origin_family_id": &"wand"}, true)
+	assert_eq(_a.apply_events(AudioTestRows.rows([wand, sword, unknown, typed_enemy])), 4)
+	assert_eq(_cues(), [&"mage_bolt", &"sword_slash", &"hit_soft", &"claw", &"player_hurt"] as Array[StringName])
+	assert_eq(_a.apply_events(AudioTestRows.rows([wand])), 0, "Existing cue de-duplication still applies.")

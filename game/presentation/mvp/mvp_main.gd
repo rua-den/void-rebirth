@@ -501,6 +501,10 @@ func _scoped_presentation_event(event: Dictionary) -> bool:
 	return CombatPresentationBridge.matches_published(event, _last_model)
 
 func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
+	if command == &"live_weapon_swap":
+		# Immediate rejection is handled by the captured command; its settled
+		# failure is handled exactly once by action_completed below.
+		return
 	if command == &"return_to_menu" and reason == &"save_failed":
 		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
 		return
@@ -518,6 +522,14 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	var pending: Dictionary = _pending_actions.get(action_id, {})
 	if pending.is_empty(): return
 	_pending_actions.erase(action_id)
+	if command == &"live_weapon_swap":
+		if succeeded and _audio != null:
+			_audio.play_ui(&"confirm")
+		var newer_save_notice: String = String(_last_model.get("save_notice", ""))
+		_set_feedback(("Weapon swapped." if newer_save_notice.is_empty() else newer_save_notice)
+			if succeeded else _live_weapon_rejection(reason))
+		_show_pack_feedback(succeeded)
+		return
 	var completion: String = ""
 	if succeeded:
 		var save_notice: String = String(_last_model.get("save_notice", ""))
@@ -527,6 +539,40 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 	if not _pending_actions.is_empty():
 		completion += "  ·  %d OTHER ACTION(S) PENDING" % _pending_actions.size()
 	_set_feedback(completion)
+
+
+## Called by the row builder, never again at click time. Only this control
+## owns the detached, exact view it originally displayed.
+func _capture_live_weapon_swap(item_id: String) -> Callable:
+	var view := _game.live_weapon_swap_view(StringName(item_id))
+	return Callable() if view.is_empty() else _request_live_weapon_swap.bind(view.duplicate())
+
+
+func _request_live_weapon_swap(view: Dictionary) -> void:
+	var result := _game.request_live_weapon_swap(view)
+	var queued: bool = bool(result.get("accepted", false))
+	if queued:
+		# The existing completion consumer needs a nonempty pending receipt.
+		_pending_actions[int(result.action_id)] = {"success_message": "Weapon swapped."}
+		_set_feedback(InventoryScreen.LIVE_SWAP_QUEUED)
+		_refresh(_current_read_model())
+	else:
+		_set_feedback(_live_weapon_rejection(StringName(result.get("reason", ""))))
+	_show_pack_feedback(queued)
+
+
+func _live_weapon_rejection(reason: StringName) -> String:
+	match reason:
+		&"stale_weapon_view":
+			return "Pack changed. Pick the weapon again."
+		&"weapon_swap_pending":
+			return InventoryScreen.LIVE_SWAP_QUEUED
+		&"actor_unavailable":
+			return "Swap cancelled. The run ended."
+		&"run_transition_busy":
+			return "Swap unavailable. Try again."
+		_:
+			return "Weapon swap failed. Try again."
 
 
 func _dispatch(action: Callable, success_message: String, show_in_pack: bool = false) -> void:
@@ -542,10 +588,14 @@ func _dispatch(action: Callable, success_message: String, show_in_pack: bool = f
 		else:
 			var save_notice: String = String(_last_model.get("save_notice", ""))
 			_set_feedback(save_notice if not save_notice.is_empty() else success_message)
-	if show_in_pack and is_instance_valid(_inventory_feedback):
+	if show_in_pack:
+		_show_pack_feedback(bool(result.get("accepted", false)))
+
+
+func _show_pack_feedback(accepted: bool) -> void:
+	if is_instance_valid(_inventory_feedback):
 		_inventory_feedback.text = _feedback
-		_inventory_feedback.add_theme_color_override("font_color",
-			VoidTokens.INK if bool(result.get("accepted", false)) else VoidTokens.DANGER)
+		_inventory_feedback.add_theme_color_override("font_color", VoidTokens.INK if accepted else VoidTokens.DANGER)
 		_inventory_feedback.show()
 
 
@@ -576,6 +626,9 @@ func _make_layout_signature(model: Dictionary) -> String:
 		shape["areas"] = model.get("areas")
 	if in_menu or _inventory_open:
 		for key: String in ["inventory", "equipment", "stats"]:
+			shape[key] = model.get(key)
+	if _inventory_open and bool(model.get("v101", false)):
+		for key: String in ["live_weapon_enabled", "live_weapon_pending_item", "live_weapon_epoch"]:
 			shape[key] = model.get(key)
 	# Wave, cycle, phase, speed and boss values are pushed into existing HUD nodes.
 	shape["menu_level"] = int(model.get("level", 1)) if in_menu else 0
@@ -692,6 +745,7 @@ func _screen_actions() -> Dictionary:
 		"leave": func(): _dispatch(_game.leave_run, "Returned to menu · progress saved"),
 		"stop": func(): _dispatch(_game.stop_run, "Returned to menu · progress saved"),
 		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),
+		"capture_live_weapon_swap": _capture_live_weapon_swap,
 		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated", true),
 		"discard": _begin_discard,
 		"confirm_discard": _confirm_discard_command,

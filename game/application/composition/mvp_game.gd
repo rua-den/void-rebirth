@@ -224,6 +224,9 @@ func get_read_model() -> Dictionary:
 		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
 		model["profile_revision"] = _v101.revision()
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
+		model["live_weapon_enabled"] = _has_live_weapon_scope()
+		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
+		model["live_weapon_epoch"] = _v101_weapon_epoch
 		model["can_start"] = _initialized and _v101.can_start_conquest()
 		if app_state == AppState.MENU and not model["can_start"]:
 			model["last_message"] = _v101_menu_notice()

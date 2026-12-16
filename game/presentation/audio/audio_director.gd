@@ -463,7 +463,17 @@ func _cue_hit(row: Dictionary) -> void:
 	if _player_id < 0:
 		_start(&"hit_soft", "hit")
 	elif actor_id == _player_id:
-		_start(&"mage_bolt" if _player_class == &"mage" else &"sword_slash", "hit")
+		var cue := &"mage_bolt" if _player_class == &"mage" else &"sword_slash"
+		if row.get("typed", false):
+			# A resolved old flight retains its authored family even when the
+			# live rig already holds a different weapon.
+			var origin: Variant = row.get("origin_family_id")
+			var family := StringName(origin) if origin is String or origin is StringName else &""
+			match family:
+				&"wand": cue = &"mage_bolt"
+				&"sword": cue = &"sword_slash"
+				_: cue = &"hit_soft"
+		_start(cue, "hit")
 	else:
 		var boss: bool = _boss_id >= 0 and actor_id == _boss_id
 		_start(&"claw", "hit", false, 0.8 if boss else 1.0, 2.0 if boss else 0.0)
