@@ -4,12 +4,16 @@ extends RefCounted
 ## No current-entry activation, simulation loop or alternate save store.
 ## The existing actor is the only live HP authority.
 
+const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
+const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
+
 var _store: ProfileSaveStore
 var _catalog: Dictionary
 var _profile: Dictionary = {}
 var _items: V101ProfileItems
 var _revision: int = 0
 var _durable_revision: int = 0
+var _salvage_write_pending: bool = false
 var _reward_pilot: V101ConquestRewards.Pilot
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
@@ -146,6 +150,73 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 		return false
 	_publish(result.profile, result.items, result.revision, true)
 	return true
+
+
+## Dormant W2 backend. A future menu facade must derive safe_boundary from
+## its actual app state and pass the character/revision captured at confirmation.
+## Never publish a removed item or credited wallet before the durable checkpoint.
+func menu_salvage_pack(id: StringName, expected_character: StringName, expected_revision: int,
+		safe_boundary: bool, diag: ValidationResult) -> bool:
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	var character := selected_id()
+	if character != expected_character or not has_selected_base():
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "salvage",
+			"Salvage requires the confirmed selected Base character.")
+		return false
+	var staged := _items.stage_salvage_pack(character, id, safe_boundary, diag)
+	if staged == null:
+		return false
+	var owned := _items.item(id)
+	if owned == null:
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "salvage.item",
+			"Salvage requires a validated committed item.")
+		return false
+	var payout := _SalvagePayouts.for_quality(owned.quality_id())
+	if payout.x <= 0 or payout.y <= 0:
+		diag.add(ValidationResult.CODE_UNKNOWN_KIND, "v101_profile_runtime", "salvage.quality",
+			"No salvage payout for this quality.")
+		return false
+	var wallet := _salvage_wallet_credit(selected_row().get("wallet"), payout, diag)
+	if wallet.is_empty():
+		return false
+	var fields := V101ItemWireCodec.encode_item_fields(staged, diag)
+	if not diag.is_valid():
+		return false
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(character)]
+	row.merge(V101ItemWireCodec.encode_location(staged, character), true)
+	row["wallet"] = wallet
+	candidate.merge(fields, true)
+	_salvage_write_pending = true
+	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	_salvage_write_pending = false
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return false
+	_publish(candidate, staged, expected_revision + 1, true)
+	return true
+
+
+static func _salvage_wallet_credit(raw: Variant, payout: Vector2i, diag: ValidationResult) -> Dictionary:
+	var credited := {}
+	if not raw is Dictionary or raw.size() != 2:
+		diag.add(ValidationResult.CODE_UNKNOWN_KIND, "v101_profile_runtime", "salvage.wallet", "Invalid wallet.")
+		return credited
+	for key: String in ["gold", "cogs"]:
+		var wire: Variant = raw.get(key)
+		if not wire is String or wire.length() > str(_SALVAGE_WALLET_LIMIT).length() or not wire.is_valid_int():
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "salvage.wallet." + key,
+				"Expected an exact decimal balance.")
+			return {}
+		var balance := int(wire)
+		var increment := payout.x if key == "gold" else payout.y
+		if balance < 0 or str(balance) != wire or balance > _SALVAGE_WALLET_LIMIT - increment:
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "salvage.wallet." + key,
+				"Salvage would exceed the wallet limit or use an invalid balance.")
+			return {}
+		credited[key] = str(balance + increment)
+	return credited
 
 
 ## The live exception is an occupied, eligible W1 Weapon replacement, not a
@@ -407,6 +478,11 @@ func note_conquest_completion(attempt_id: int, wave: int,
 
 ## Unsupported selection is a readable preservation state, never a write target.
 func checkpoint_current() -> SaveResult:
+	if _salvage_write_pending:
+		var busy := SaveResult.new()
+		busy.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "checkpoint",
+			"Cannot checkpoint while a salvage commit is pending.")
+		return busy
 	if has_selected_base():
 		return _checkpoint_receipt_prefix(_closed_receipt_prefix)
 	var no_change := SaveResult.new()
@@ -464,7 +540,8 @@ func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationRe
 	if not safe_boundary:
 		diag.add(V101ProfileItems.CODE_BOUNDARY, "v101_profile_runtime", "menu", "Requires a safe menu boundary.")
 		return false
-	if not is_ready() or expected_revision != _revision or _revision >= V101ProfileItems.MAX_SAFE_COUNTER:
+	if (_salvage_write_pending or not is_ready() or expected_revision != _revision
+			or _revision >= V101ProfileItems.MAX_SAFE_COUNTER):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "revision", "Unavailable profile or stale menu command.")
 		return false
 	return true
