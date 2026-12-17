@@ -1,7 +1,7 @@
 extends GutTest
 ## Positive, ordinary PvE only: use the existing reward entry, real Wave 1
 ## SpawnService and scheduled Wand/Sword damage. No constructed event/callback
-## payload, reward producer override, or Mastery credit path.
+## payload, modified actor data, or reward producer override.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const W1 = ProfileSaveStore.V101_DIRECTORY
@@ -117,42 +117,18 @@ func _click(main: Control, name: String) -> void:
 
 
 func _scheduled_foe(game: MvpGame) -> ActorRef:
-	var host := game.session.host()
 	for ignored: int in 40:
 		if not game.session.is_running():
 			break
-		_park_all(host)
-		for actor: CombatantSnapshot in host.snapshot().actors:
-			if actor.team != Combatant.Team.ENEMY:
-				continue
-			var ref := actor.actor.actor
+		var ref := game.session.spawner().actor_for(FIRST_SPAWN)
+		if not ref.is_none():
 			var metadata := game.director.reward_metadata(ref)
-			if metadata.get("spawn_id", &"") == FIRST_SPAWN:
-				assert_eq(metadata.get("profile_id"), &"grunt")
-				assert_eq(metadata.get("scale_wave"), 1)
-				return ref
+			assert_eq(metadata.get("profile_id"), &"grunt")
+			assert_eq(metadata.get("scale_wave"), 1)
+			return ref
 		game.step()
 	fail_test("No real first scheduled ordinary foe with its authoritative wave metadata.")
 	return null
-
-
-func _park_all(host: SimulationHost) -> void:
-	var bodies: Dictionary = host.get("_combatants")
-	var sources: Array[IntentSource] = host.get("_sources")
-	for item: IntentSource in sources.duplicate():
-		if item is EnemyChaseSource:
-			sources.erase(item)
-	for actor: CombatantSnapshot in host.snapshot().actors:
-		if actor.team == Combatant.Team.ENEMY:
-			var body: Combatant = bodies[actor.actor.actor.actor_id]
-			body.position = Vector2(640.0, 470.0)
-
-
-func _target_near(game: MvpGame, target: ActorRef, distance: float) -> void:
-	var bodies: Dictionary = game.session.host().get("_combatants")
-	var hero: Combatant = bodies[game.director.player.actor_id]
-	var body: Combatant = bodies[target.actor_id]
-	body.position = hero.position + Vector2(distance, 0.0)
 
 
 func _dispose_main(main: Control) -> void:
@@ -173,33 +149,48 @@ func _start(main: Control, game: MvpGame) -> void:
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
 
 
-func _seed_capped_wand() -> bool:
-	var main := _mount_editor_playtest()
-	await get_tree().process_frame
-	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
-	assert_not_null(runtime)
-	if runtime == null:
+func _seed_pre_activation(level: int, banks: Dictionary, item: StringName, reserve: int = 0) -> bool:
+	# The prior reward composer has no mastery toggle. Use the same existing
+	# trusted writer to make a disposable compatible near-threshold checkpoint.
+	# No launch of the actual test injects a runtime, actor, action or consumer.
+	var diag := ValidationResult.new()
+	var old := V101W2RewardComposer.create_approved(diag)
+	if old == null:
+		fail_test(diag.summary())
 		return false
-	await _equip_in_menu(main, 3)
-	assert_eq(runtime.weapon_family(), &"wand")
-	if runtime.weapon_family() != &"wand":
+	var opened := old.initialize(2)
+	assert_true(opened.has_profile(), opened.diagnostics.summary())
+	if not opened.has_profile():
 		return false
-	var detached := runtime.snapshot()
+	assert_eq(old.bound_store().save_directory, W2)
+	var equipped := old.menu_loadout(&"equip", item, old.revision(), true, diag)
+	assert_true(equipped, diag.summary())
+	if not equipped:
+		return false
+	var detached := old.snapshot()
 	var hero: Dictionary = detached.characters.char_1
 	hero.run_seed = 2
-	hero.level = AttributeAllocation.BASE_CAP
+	hero.level = level
 	hero.exp = 0
-	hero.exp_reserve = RESERVE_START
+	hero.exp_reserve = reserve
+	hero.mastery_by_family = banks.duplicate()
 	hero.earned_attribute_points = AttributeAllocation.earned_for(hero.level, &"base")
 	hero.unspent_attribute_points = hero.earned_attribute_points
-	var written := runtime.bound_store().save_snapshot(SaveSnapshot.create(detached))
+	var written := old.bound_store().save_snapshot(SaveSnapshot.create(detached))
 	assert_true(written.succeeded(), written.diagnostics.summary())
-	await _dispose_main(main)
 	return written.succeeded()
 
 
+func _mastery_stamp(body: ActorCombatState) -> W2MasteryCombatStamp:
+	var value := body.mastery_combat_stamp()
+	assert_not_null(value)
+	return value
+
+
 func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_capped_xp() -> void:
-	if not _guard() or not await _seed_capped_wand():
+	var before_bank := {"sword": 17, "wand": V101WeaponMasteryRules.threshold_x100(5) - 100}
+	var after_bank := {"sword": 17, "wand": V101WeaponMasteryRules.threshold_x100(5)}
+	if not _guard() or not _seed_pre_activation(AttributeAllocation.BASE_CAP, before_bank, &"item_3", RESERVE_START):
 		return
 	var main := _mount_editor_playtest()
 	await get_tree().process_frame
@@ -208,12 +199,40 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 	assert_not_null(game)
 	if game == null or runtime == null:
 		return
+	var footer := main.find_child("W2PlaytestNotice", true, false) as Label
+	assert_not_null(footer)
+	if footer != null:
+		assert_eq(footer.text, "W2 REWARD PLAYTEST · MASTERY ON")
+		assert_string_contains(footer.tooltip_text, "Rank I is off")
+	assert_eq(runtime.selected_row().mastery_by_family, before_bank)
 	await _start(main, game)
-	var foe := _scheduled_foe(game)
-	if foe == null:
-		return
 	var host := game.session.host()
 	var player := game.director.player
+	var body := host.actor_state(player)
+	assert_eq(_mastery_stamp(body).effective_level(), 4)
+	assert_eq(runtime.weapon_family(), &"wand")
+	# The closest naturally approached actor can be a later spawn ID. Follow
+	# the first actually launched Wand projectile, not schedule numbering.
+	var release: SimEvent
+	for ignored: int in 560:
+		var step := game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if (event.type == SimEvent.PROJECTILE_RELEASED and event.actor.equals(player)
+					and event.origin_family_id == &"wand"):
+				release = event
+		if release != null:
+			break
+	assert_not_null(release)
+	if release == null:
+		return
+	var foe := release.other_actor
+	var meta := game.director.reward_metadata(foe)
+	var victim_spawn := StringName(meta.get("spawn_id", ""))
+	assert_ne(victim_spawn, &"")
+	assert_eq(meta.get("profile_id"), &"grunt")
+	assert_true(runtime.selected_row().reward_claim_ids.is_empty(), "An admitted flight is not a death receipt.")
 	var observations: Array[Dictionary] = []
 	var checked_end: Array[bool] = [false]
 	var terminal_result: Array[StepResult] = []
@@ -241,23 +260,6 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 			assert_null(game.session.w2_lethal_origin_for_step(real_step, player, foe),
 				"The post-spawn subscriber is outside the entitled read window.")
 	)
-	assert_eq(runtime.weapon_family(), &"wand")
-	_target_near(game, foe, 255.0)
-	var release: SimEvent
-	for ignored: int in 70:
-		var step := game.step()
-		if step == null:
-			break
-		for event: SimEvent in step.events:
-			if (event.type == SimEvent.PROJECTILE_RELEASED and event.actor.equals(player)
-					and event.other_actor.equals(foe) and event.origin_family_id == &"wand"):
-				release = event
-		if release != null:
-			break
-	assert_not_null(release)
-	if release == null:
-		return
-	assert_true(observations.is_empty(), "An admitted flight is not a death receipt.")
 	await _click(main, "CombatInventory")
 	await _click(main, "Equip_item_1")
 	for ignored: int in 40:
@@ -267,6 +269,9 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 	assert_eq(runtime.weapon_family(), &"sword")
 	assert_true(game.director.player.equals(player), "Normal live swap keeps the existing body.")
 	assert_true(observations.is_empty(), "The actual weapon swap must commit while the Wand shot is in flight.")
+	assert_eq(runtime.selected_row().mastery_by_family, before_bank)
+	assert_eq(_mastery_stamp(body).family_id(), &"sword")
+	assert_eq(_mastery_stamp(body).effective_level(), 0, "Sword cannot borrow Wand's earned passive.")
 	if bool(main.get("_inventory_open")):
 		await _click(main, "CombatInventory")
 	var live_hit: SimEvent
@@ -296,13 +301,16 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 	assert_eq(row.player_actor_id, player.actor_id)
 	assert_eq(row.victim_actor_id, foe.actor_id)
 	assert_ne(row.victim_actor_id, row.player_actor_id)
-	assert_eq(row.spawn_id, FIRST_SPAWN)
+	assert_eq(row.spawn_id, victim_spawn)
 	assert_eq(row.generation, game.session.generation())
 	assert_eq(row.attempt_id, game.session.attempt_id())
 	assert_eq(row.character_id, runtime.selected_id())
 	assert_null(game.session.w2_lethal_origin_for_step(terminal_result[0], player, foe))
 	assert_eq(runtime.selected_row().exp_reserve, RESERVE_START + 100, "The existing award stays reserve-bound at Base cap.")
-	assert_eq(runtime.selected_row().mastery_by_family, {}, "Provenance does not award Mastery in this topic.")
+	assert_eq(runtime.selected_row().mastery_by_family, after_bank)
+	assert_eq(runtime.selected_row().reward_claim_ids, ["char_1|1|%s" % victim_spawn])
+	assert_eq(_mastery_stamp(body).family_id(), &"sword")
+	assert_eq(_mastery_stamp(body).effective_level(), 0)
 	assert_eq(runtime.weapon_family(), &"sword")
 	await _click(main, "ReturnToMenu")
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
@@ -313,7 +321,7 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 	await get_tree().process_frame
 	var reopened: V101ProfileRuntime = cold.get("v101_profile_runtime")
 	assert_eq(reopened.selected_row().exp_reserve, RESERVE_START + 100)
-	assert_eq(reopened.selected_row().mastery_by_family, {})
+	assert_eq(reopened.selected_row().mastery_by_family, after_bank)
 	assert_eq(_hashes(), before)
 
 
@@ -339,10 +347,83 @@ func test_real_w1_sword_kill_produces_no_w2_provenance() -> void:
 				assert_null(game.session.w2_lethal_origin_for_step(real_step, player, foe))
 				matched[0] = true
 	)
-	_target_near(game, foe, 24.0)
-	for ignored: int in 100:
+	for ignored: int in 560:
 		if matched[0]:
 			break
 		game.step()
 	assert_true(matched[0], "Observed an ordinary actual W1 death in phase 5.")
 	assert_eq(_hashes(), ["", ""])
+
+
+func _check_held_sword_threshold(level: int) -> void:
+	var threshold := V101WeaponMasteryRules.threshold_x100(level)
+	if not _guard() or not _seed_pre_activation(level, {"sword": threshold - 100}, &"item_1"):
+		return
+	var main := _mount_editor_playtest()
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_not_null(game)
+	if game == null or runtime == null:
+		return
+	await _start(main, game)
+	var host := game.session.host()
+	var hero := game.director.player
+	var actor := host.actor_state(hero)
+	var actions := V101W2PlaytestPolicy.actions_for_family(&"sword", ValidationResult.new())
+	var before := _mastery_stamp(actor)
+	assert_eq(before.effective_level(), level - 1)
+	assert_false(before.qualifies_for(actions[0]))
+	if level == 5:
+		assert_eq(actor.final_stats().physical_atk, 125)
+		assert_eq(actor.final_stats().magic_atk, 80)
+	var lethal: SimEvent
+	for ignored: int in 560:
+		var step := game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if (event.type == SimEvent.ATTACK_HIT and event.killed and event.actor.equals(hero)
+					and event.origin_family_id == &"sword"):
+				var victim := game.director.reward_metadata(event.other_actor)
+				if victim.get("profile_id") != &"grunt":
+					continue
+				lethal = event
+		if lethal != null:
+			break
+	assert_not_null(lethal, "A genuine auto-battle hit on the ordinary scheduled first enemy.")
+	if lethal == null:
+		return
+	var earned := runtime.selected_row()
+	assert_eq(host.actor_state(hero), actor, "Credit updates the same equipped actor, not a replacement.")
+	assert_eq(actor.level(), level)
+	assert_eq(_mastery_stamp(actor).effective_level(), level)
+	assert_eq(earned.mastery_by_family, {"sword": threshold})
+	assert_eq(earned.exp, 100)
+	var actual_spawn := game.session.spawner().spawn_id_of(lethal.other_actor)
+	assert_ne(actual_spawn, &"")
+	assert_eq(earned.reward_claim_ids, ["char_1|1|%s" % actual_spawn])
+	assert_eq(actor.final_stats().physical_atk, 137)
+	assert_eq(actor.final_stats().magic_atk, 88)
+	assert_eq(_mastery_stamp(actor).qualifies_for(actions[0]), level == 8)
+	assert_false(_mastery_stamp(actor).qualifies_for(actions[1]), "The weapon active never receives normal splash.")
+	await _click(main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	var exact := runtime.snapshot()
+	var written := _hashes()
+	await _dispose_main(main)
+	var reopened := _mount_editor_playtest()
+	await get_tree().process_frame
+	var cold: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_not_null(cold)
+	if cold != null:
+		assert_eq(cold.snapshot(), exact)
+		assert_eq(_hashes(), written)
+
+
+func test_literal_playtest_level_five_mastery_earns_dual_attack_on_the_same_character() -> void:
+	await _check_held_sword_threshold(5)
+
+
+func test_literal_playtest_level_eight_mastery_earns_normal_splash_only_on_the_same_character() -> void:
+	await _check_held_sword_threshold(8)

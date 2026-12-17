@@ -31,7 +31,8 @@ static func create_approved(diag: ValidationResult) -> V101ProfileRuntime:
 	return _compose(diag, false)
 
 
-## Isolated integration candidate. No literal launcher calls this path yet.
+## Opt-in owner reward trial only. Every existing asset and save identity is
+## shared with the prior reward trial; only its trusted Mastery bind is enabled.
 static func create_mastery_candidate(diag: ValidationResult) -> V101ProfileRuntime:
 	return _compose(diag, true)
 
