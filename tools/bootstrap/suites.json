@@ -397,6 +397,16 @@
         "tests/integration/V101_W2_BASE/test_w2_mastery_loadout_binding.gd",
         "tests/integration/V101_W2_BASE/test_w2_mastery_credit_gamepath.gd"
       ]
+    },
+    {
+      "id": "V101_W2_RANK1_ACCEPTANCE",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/test_v101_first_advancement.gd",
+        "tests/integration/V101_W2_BASE/test_w2_reward_rank1_transaction.gd",
+        "tests/integration/V101_W2_BASE/test_v101_rank_progression_status.gd",
+        "tests/integration/V101_W2_BASE/test_v101_rank_progression_menu.gd",
+        "tests/integration/V101_W2_BASE/test_w2_reward_rank1_f5.gd"
+      ]
     }
   ]
 }
