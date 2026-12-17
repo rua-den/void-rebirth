@@ -1,23 +1,23 @@
 # Development playtest log
 
-F5 from the Godot editor now runs with `--log-file docs/playtests/latest.log`.
-The command-line path is relative to the project. The engine writes normal
-stdout, warnings, errors and `[PERF]`/`[PERF_WORK]` summaries to that one file.
-No log rotation is requested for this editor-only launch argument.
+On the bugfix playtest branch, Godot Editor F5 automatically opens the W2
+reward playtest and writes `docs/playtests/playtest-local.log`. This path is
+project-relative and Git-ignored. It captures stdout, warnings, errors and
+`[PERF]`/`[PERF_WORK]` from the editor-launched game.
 
-After the run, quit normally, then commit/push just `docs/playtests/latest.log`.
-Each new F5 run replaces the previous local log; Git history retains previously
-committed runs. Do not commit player save data, editor caches or exported game
-files. Existing historical QA logs remain in their review directories.
-Ordinary exported and command-line launches without the editor arguments keep
-the existing user://logs/godot.log behavior.
+Quit normally, then attach `playtest-local.log` or paste the relevant lines in
+the bug report. Save a separate copy before another run if needed: F5 replaces
+the local log. Keep `docs/playtests/latest.log` and other tracked QA logs as
+historical evidence. Do not commit saves, caches or exported builds.
+Ordinary standalone launches still use `user://logs/godot.log` unless a log path
+is explicitly supplied.
 
 ## W1 Wand shots (editor F5)
 
 After a normal F5 run, you can share the log without recording video. In PowerShell:
 
 ```powershell
-Select-String -Path docs/playtests/latest.log -SimpleMatch '[PLAYTEST][PROJECTILE]'
+Select-String -Path docs/playtests/playtest-local.log -SimpleMatch '[PLAYTEST][PROJECTILE]'
 ```
 
 Match a shot by `generation`, `attempt`, and `flight_sequence`. Ticks are simulation ticks (60 per simulated second), not wall time or FPS. `launch` is admission of a real flight; `release_distance` is the game-unit distance to the target at launch. Guided Wand rows provide `target_position_at_release`, `estimated_straight_arrival_tick` (a reference estimate, not where or when the guided shot must hit), and the hard `scheduled_expiry_tick`. `impact` reports the authoritative applied damage and the selected target's game-space center at contact; it is not the edge of the drawn bolt. `miss` and `expired` give actual resolution reasons. `clear` lists pending IDs abandoned when the run ends, not collision results. An action that fizzles before a flight is admitted has no projectile row. If the app is force-killed, the file can end before unresolved shots are logged.
@@ -38,7 +38,7 @@ logical world unit. For a controlled direct-render A/B, run the same source and
 isolated save via CLI, with a separate log path:
 
 ```powershell
-& .tools\godot\Godot_v4.7.2-stable_win64_console.exe --path . --log-file docs/playtests/latest.log -- --no-static-cache
+& .tools\godot\Godot_v4.7.2-stable_win64_console.exe --path . --log-file docs/playtests/cache-compare-local.log -- --no-static-cache
 ```
 
 Omit the final `-- --no-static-cache` for the cached variant. Use the same gear,

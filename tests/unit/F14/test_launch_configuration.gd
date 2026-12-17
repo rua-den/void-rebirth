@@ -21,5 +21,5 @@ func test_project_launches_mvp_and_keeps_bootstrap_fixture_available() -> void:
 
 
 func test_editor_launch_log_is_repo_relative_without_overriding_release_log_path() -> void:
-	assert_eq(String(ProjectSettings.get_setting("editor/run/main_run_args", "")), "--log-file docs/playtests/latest.log -- --w2-reward-playtest")
+	assert_eq(String(ProjectSettings.get_setting("editor/run/main_run_args", "")), "--log-file docs/playtests/playtest-local.log -- --w2-reward-playtest")
 	assert_eq(String(ProjectSettings.get_setting("debug/file_logging/log_path", "user://logs/godot.log")), "user://logs/godot.log")

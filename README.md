@@ -57,8 +57,8 @@ See the [release candidate build and device checklist](docs/visual/reviews/integ
 
 ## Development log (F5)
 
-The tracked editor run arguments write the latest engine log straight into
-[docs/playtests/](docs/playtests/README.md). After exiting the game, stage
-`docs/playtests/latest.log` and commit/push. No manual AppData copying is needed.
-Exported games keep their normal user-data log location. See that README for
-the direct-versus-cached render comparison.
+On the bugfix playtest branch, F5 writes an ignored local log to
+[`docs/playtests/playtest-local.log`](docs/playtests/README.md). Quit normally,
+then attach that file or paste the relevant lines when reporting a bug.
+Do not overwrite the historical tracked `docs/playtests/latest.log`. Exported
+games keep their normal user-data log location.

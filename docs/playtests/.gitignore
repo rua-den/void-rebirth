@@ -1,3 +1,4 @@
-# Only the intentionally shared latest playtest log belongs in Git.
+# The historical playtest log remains tracked; F5 writes the local file below.
 *.log
 !latest.log
+/playtest-local.log

@@ -28,7 +28,7 @@ window/stretch/mode="canvas_items"
 
 [editor]
 
-run/main_run_args="--log-file docs/playtests/latest.log -- --w2-reward-playtest"
+run/main_run_args="--log-file docs/playtests/playtest-local.log -- --w2-reward-playtest"
 
 [rendering]
 
