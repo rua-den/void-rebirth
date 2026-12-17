@@ -230,6 +230,11 @@ func get_read_model() -> Dictionary:
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
 		model["live_weapon_epoch"] = _v101_weapon_epoch
 		model["can_start"] = _initialized and _v101.can_start_conquest()
+		if _v101.uses_w2_playtest():
+			model["w2_playtest"] = true
+			model["w2_weapon_active"] = _playtest_active_model()
+			model["w2_panel_scope"] = _playtest_active_scope()
+			model["w2_reward_mode"] = "explicit_fixture" if _v101.has_reward_pilot() else "unbound"
 		if app_state == AppState.MENU and not model["can_start"]:
 			model["last_message"] = _v101_menu_notice()
 	return model
@@ -524,6 +529,40 @@ func request_live_weapon_swap(view: Dictionary) -> Dictionary:
 	return {"action_id": id, "accepted": true, "reason": &"queued_for_step"}
 
 
+func request_playtest_weapon_active(expected_scope: Dictionary) -> Dictionary:
+	if (_v101 == null or not _v101.uses_w2_playtest() or not _has_live_weapon_scope()
+			or _paused or director.run.phase != ConquestRun.Phase.WAVE or _external_checkpoint_busy()):
+		return _reject(&"w2_weapon_active", &"playtest_active_unavailable")
+	if expected_scope.is_empty() or expected_scope != _playtest_active_scope():
+		return _reject(&"w2_weapon_active", &"stale_weapon_view")
+	var model := _playtest_active_model()
+	if model.is_empty():
+		return _reject(&"w2_weapon_active", &"playtest_active_unavailable")
+	var reason := session.host().request_equipped_weapon_active(_player)
+	if reason != &"":
+		return _reject(&"w2_weapon_active", reason)
+	# The queued request is not an ACTION_STARTED event or cooldown spend.
+	return {"accepted": true, "reason": &"queued_for_step"}
+
+
+func _playtest_active_scope() -> Dictionary:
+	if not _has_live_weapon_scope():
+		return {}
+	return {"generation": session.generation(), "attempt": session.attempt_id(), "equip_revision": _v101_weapon_epoch,
+		"family": _v101.weapon_family()}
+
+
+func _playtest_active_model() -> Dictionary:
+	if not _has_live_weapon_scope():
+		return {}
+	var state := session.host().equipped_weapon_active_status(_player)
+	if state.get("family", &"") != _v101.weapon_family():
+		return {}
+	if _paused or director.run.phase != ConquestRun.Phase.WAVE:
+		state["ready"] = false
+	return state
+
+
 func _has_live_weapon_scope() -> bool:
 	if (_v101 == null or not _initialized or _v101_store_conflict or app_state != AppState.RUNNING
 			or not session.is_running() or _player.is_none() or _v101_live_weapon_source == null
@@ -557,8 +596,10 @@ func _commit_live_weapon_swap(id: int) -> Dictionary:
 	var diag := ValidationResult.new()
 	var previous := _v101.weapon_family()
 	_v101_checkpoint_in_progress = true
+	var prepare: Callable = _prepare_live_playtest_binding.bind(previous) if _v101.uses_w2_playtest() \
+		else _prepare_live_weapon_binding.bind(previous)
 	var saved := _v101.checkpoint_live_weapon(_live_weapon_id(view, "outgoing"), incoming,
-		session.host(), _player, _prepare_live_weapon_binding.bind(previous), diag)
+		session.host(), _player, prepare, diag)
 	_v101_checkpoint_in_progress = false
 	if not saved:
 		return {"accepted": false, "reason": &"weapon_swap_failed"}
@@ -582,6 +623,29 @@ func _prepare_live_weapon_binding(family: StringName, diag: ValidationResult, pr
 			return _finish_live_weapon_binding.bind(host, _player.duplicate_ref(), token, source, family, previous)
 	diag.add(V101LoadoutTransaction.CODE_SCOPE, "application", "live_weapon", "The current actor cannot accept the authored weapon binding.")
 	return Callable()
+
+
+func _prepare_live_playtest_binding(paired: V101W2PlaytestPolicy.BoundLoadout,
+		diag: ValidationResult, previous: StringName) -> Callable:
+	var source := _v101_live_weapon_source
+	var host := session.host()
+	if paired != null and paired.actions.size() == 2 and source != null and source.actor().equals(_player):
+		var normal := paired.actions[0]
+		var token := host.prepare_weapon_rebind(_player, paired.actions, normal.action_id,
+			paired.family == previous, paired.primary, paired.final_stats)
+		if token != null:
+			return _finish_live_playtest_binding.bind(host, _player.duplicate_ref(), token, source,
+				normal.delivery_kind == ActionDef.PROJECTILE)
+	diag.add(V101LoadoutTransaction.CODE_SCOPE, "application", "live_weapon",
+		"The same actor, committed family, and paired W2 action/stats are required.")
+	return Callable()
+
+
+func _finish_live_playtest_binding(host: SimulationHost, actor: ActorRef, token: RefCounted,
+		source: WarriorController, holds_range: bool) -> void:
+	var installed := host.commit_weapon_rebind(actor, token)
+	assert(installed, "A paired weapon ticket and exact previewed stats must survive the synchronous writer.")
+	source.bind_typed_reach_policy(holds_range)
 
 
 func _finish_live_weapon_binding(host: SimulationHost, actor: ActorRef, token: RefCounted,
@@ -803,11 +867,17 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	var spawn: ActorSpawn
 	var controller_policy: StringName = selected_class_id
 	if _v101 != null:
-		var family := _v101.weapon_family()
-		controller_policy = _W1_IDLE_POLICY.get(family, &"")
-		var rows := _v101.contributions(diagnostics)
-		spawn = V101W1BattleContent.player_spawn(_v101.selected_id(), family,
-			int(_v101.selected_row().get("level", 1)), arena_definition.player_start, rows)
+		var level := int(_v101.selected_row().get("level", 1))
+		if _v101.uses_w2_playtest():
+			var paired := _v101.playtest_binding(diagnostics)
+			if paired != null:
+				spawn = paired.player_spawn(_v101.selected_id(), level, arena_definition.player_start)
+				controller_policy = &"w1_wand" if paired.actions[0].delivery_kind == ActionDef.PROJECTILE else &"warrior"
+		else:
+			var family := _v101.weapon_family()
+			controller_policy = _W1_IDLE_POLICY.get(family, &"")
+			var rows := _v101.contributions(diagnostics)
+			spawn = V101W1BattleContent.player_spawn(_v101.selected_id(), family, level, arena_definition.player_start, rows)
 	else:
 		spawn = ActorSpawn.from_fixture(selected_class_id, Combatant.Team.PLAYER,
 			arena_definition.player_start, _progression.level)
@@ -1083,6 +1153,8 @@ func _select_v101_area() -> void:
 func _v101_menu_notice() -> String:
 	if not _v101.has_selected_base():
 		return "Select an existing Base character." if not _v101.menu_projection()["available_characters"].is_empty() else "No playable Base character. Profile preserved."
+	if _v101.uses_w2_playtest():
+		return "Open Pack and equip a supplied Base trial weapon."
 	return "Open Pack and equip a Sword or Wand." if not _v101.can_start_conquest() else ""
 
 

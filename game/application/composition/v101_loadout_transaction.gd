@@ -33,22 +33,50 @@ static func unequip(current: V101ProfileItems, state: ActorCombatState,
 static func resolve(items: V101ProfileItems, context: V101LoadoutContext,
 		diag: ValidationResult) -> Array[TypedStatContribution]:
 	var rows: Array[TypedStatContribution] = []
-	if items == null or context == null or context.allocation == null:
-		diag.add(ValidationResult.CODE_NULL_VALUE, "loadout", "inputs", "Items, context and allocation required.")
+	if not _valid_inputs(items, context, diag):
 		return rows
-	if context.allocation.earned() != AttributeAllocation.earned_for(context.level, context.rank_id):
-		diag.add(CODE_SCOPE, "loadout", "allocation", "Level/rank entitlement mismatch.")
-		return rows
-	if not items.validate_eligibility(context.character_id, context.class_id, context.rank_id, context.level, diag):
-		return rows
+	var family := items.weapon_family(context.character_id)
+	if context.w2_playtest != null and family != &"":
+		var paired := resolve_playtest_binding(items, context, diag)
+		return paired.rows if paired != null else rows
 	rows = items.contributions(context.character_id)
 	rows.append_array(AttributeScalingRule.resolve(context.allocation, &"class_attributes", context.class_rules, diag))
-	var family := items.weapon_family(context.character_id)
 	if family != &"":
 		_append_family(rows, context, family, diag)
 	if not diag.is_valid():
 		rows.clear()
 	return rows
+
+
+static func _valid_inputs(items: V101ProfileItems, context: V101LoadoutContext, diag: ValidationResult) -> bool:
+	if items == null or context == null or context.allocation == null:
+		diag.add(ValidationResult.CODE_NULL_VALUE, "loadout", "inputs", "Items, context and allocation required.")
+		return false
+	if context.allocation.earned() != AttributeAllocation.earned_for(context.level, context.rank_id):
+		diag.add(CODE_SCOPE, "loadout", "allocation", "Level/rank entitlement mismatch.")
+		return false
+	return items.validate_eligibility(context.character_id, context.class_id, context.rank_id, context.level, diag)
+
+
+## The staged equipped instance supplies family, item rolls and eligibility.
+## Never extract a live family from a presentation row or the incoming request.
+static func resolve_playtest_binding(items: V101ProfileItems, context: V101LoadoutContext,
+		diag: ValidationResult) -> V101W2PlaytestPolicy.BoundLoadout:
+	if not _valid_inputs(items, context, diag) or context.w2_playtest == null:
+		return null
+	var family := items.weapon_family(context.character_id)
+	var rules: Array[AttributeScalingRule] = []
+	var authored: Variant = context.family_rules.get(family)
+	if not authored is Array:
+		diag.add(CODE_SCOPE, "loadout", "weapon_rules", "An opted-in equipped family requires explicit rules.")
+		return null
+	for value: Variant in authored:
+		if not value is AttributeScalingRule:
+			diag.add(CODE_SCOPE, "loadout", "weapon_rules", "Invalid equipped-family rule.")
+			return null
+		rules.append(value)
+	return context.w2_playtest.compile_loadout(family, context.level, context.allocation,
+		items.contributions(context.character_id), context.class_rules, rules, diag)
 
 
 static func _append_family(rows: Array[TypedStatContribution], context: V101LoadoutContext,
@@ -131,10 +159,19 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	var staged := _stage_operation(current, context, operation, id, diag)
 	if staged == null or not diag.is_valid():
 		return {}
-	var rows := resolve(staged, context, diag)
+	var paired: V101W2PlaytestPolicy.BoundLoadout = null
+	var rows: Array[TypedStatContribution] = []
+	if context.w2_playtest != null:
+		paired = resolve_playtest_binding(staged, context, diag)
+		if paired == null or not prepare_binding.is_valid():
+			return {}
+		rows = paired.rows
+	else:
+		rows = resolve(staged, context, diag)
 	if not diag.is_valid():
 		return {}
-	var preview := state.preview_stat_inputs_v101(context.level, rows)
+	var primary: EffectivePrimarySnapshot = paired.primary if paired != null else null
+	var preview := state.preview_stat_inputs_v101(context.level, rows, primary)
 	diag.merge(preview.diagnostics)
 	if not preview.accepted:
 		return {}
@@ -143,7 +180,8 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 		return {}
 	var finish_binding := Callable()
 	if prepare_binding.is_valid():
-		finish_binding = prepare_binding.call(staged.weapon_family(context.character_id), diag)
+		finish_binding = (prepare_binding.call(paired, diag) if paired != null
+			else prepare_binding.call(staged.weapon_family(context.character_id), diag))
 		if not diag.is_valid() or not finish_binding.is_valid():
 			return {}
 	# No live mutation before durable promotion. Reconciliation after successful
@@ -152,7 +190,7 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
 		return {}
-	var change := state.change_stat_inputs_v101(context.level, rows)
+	var change := state.change_stat_inputs_v101(context.level, rows, primary)
 	# No fallible external work follows promotion. Invariant: application caller
 	# exclusively owns the boundary and storage hooks never mutate actor/profile.
 	assert(change.accepted and change.hp_after == preview.hp_after and change.new_max_hp == preview.new_max_hp)

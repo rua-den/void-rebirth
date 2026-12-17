@@ -345,6 +345,71 @@ func submit_attack(intent: AttackIntent) -> StringName:
 	return &""
 
 
+## Read-only tick-based authority for the explicitly opted-in equipped active.
+## No target acquisition, UI countdown, controller sequence, or new timer.
+func equipped_weapon_active_status(actor: ActorRef) -> Dictionary:
+	var def := _primary_bound_weapon_active(actor)
+	if def == null:
+		return {}
+	var ticks := maxi(0, _scheduler.cooldown_ready_tick(actor, def.cooldown_group) - _tick)
+	return {"family": def.origin_family_id, "action_id": def.action_id, "remaining_ticks": ticks,
+		"ready": ticks == 0 and _weapon_active_target_status(_find(actor), def) == &""}
+
+
+## Trusted application request. The player chooses whether to request the
+## equipped skill, not the definition, victim, timing, or controller sequence.
+func request_equipped_weapon_active(actor: ActorRef) -> StringName:
+	if not is_quiescent() or weapon_rebind_in_progress():
+		return IntentRejection.NOT_RUNNING
+	var def := _primary_bound_weapon_active(actor)
+	if def == null:
+		return IntentRejection.INVALID_PAYLOAD
+	if _scheduler.cooldown_ready_tick(actor, def.cooldown_group) > _tick:
+		return IntentRejection.ON_COOLDOWN
+	var combatant := _find(actor)
+	var code := _weapon_active_target_status(combatant, def)
+	if code != &"":
+		return code
+	# Acceptance means one pending scheduler request, not a committed cast.
+	return _scheduler.submit(actor, combatant.target, def)
+
+
+func _primary_bound_weapon_active(actor: ActorRef) -> ActionDef:
+	if not _running or not _typed_attempt or actor == null:
+		return null
+	var combatant := _find(actor)
+	if combatant == null or not combatant.is_alive() or combatant.team != Combatant.Team.PLAYER:
+		return null
+	var defs: Dictionary = _bound_actions.get(actor.actor_id, {})
+	var normal: ActionDef = defs.get(_normal_actions.get(actor.actor_id, &""))
+	var primary := combatant.state.effective_primary_snapshot()
+	if normal == null or primary == null or primary.family_id() != normal.origin_family_id:
+		return null
+	var active: ActionDef
+	for def: ActionDef in defs.values():
+		if def.category != ActionDef.WEAPON_ACTIVE:
+			continue
+		if active != null or def.origin_family_id != primary.family_id():
+			return null
+		active = def
+	return active
+
+
+func _weapon_active_target_status(source: Combatant, def: ActionDef) -> StringName:
+	if source.target == null or source.target.is_none():
+		return IntentRejection.NO_TARGET
+	var victim := _find(source.target)
+	if victim == null:
+		return IntentRejection.TARGET_MISSING
+	if not victim.is_alive():
+		return IntentRejection.TARGET_DEAD
+	if victim.team == source.team:
+		return IntentRejection.TARGET_FRIENDLY
+	if not TargetSelector.within_reach(source.position, victim.position, def.range_units):
+		return IntentRejection.OUT_OF_REACH
+	return &""
+
+
 func cancel_action(actor: ActorRef) -> StringName:
 	if not _running or not _typed_attempt:
 		return IntentRejection.NOT_RUNNING
@@ -461,7 +526,8 @@ func _can_rebind_weapon_at_boundary(actor: ActorRef) -> bool:
 ## Prepare once per callback. The token exposes no mutable definitions and can
 ## only be consumed before this exact callback returns.
 func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName,
-		keep_binding: bool = false) -> RefCounted:
+		keep_binding: bool = false, paired_primary: EffectivePrimarySnapshot = null,
+		paired_stats: StatBlock = null) -> RefCounted:
 	if not can_prepare_weapon_rebind(actor):
 		return null
 	var diag := ValidationResult.new()
@@ -470,6 +536,16 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 		return null
 	var installed: Dictionary = _bound_actions[actor.actor_id]
 	var current_normal: StringName = _normal_actions[actor.actor_id]
+	if (paired_primary != null) != (paired_stats != null):
+		return null
+	if paired_primary != null:
+		var live_primary := _find(actor).state.effective_primary_snapshot()
+		var original: ActionDef = installed[current_normal]
+		var incoming: ActionDef = detached[normal_id]
+		if (live_primary == null or live_primary.family_id() != original.origin_family_id
+				or paired_primary.family_id() != incoming.origin_family_id
+				or not paired_primary.validate().is_valid()):
+			return null
 	var lanes := _weapon_rebind_lanes(detached, normal_id)
 	if lanes.is_empty() or lanes != _weapon_rebind_lanes(installed, current_normal):
 		return null
@@ -484,6 +560,9 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 	_weapon_boundary["actions"] = detached
 	_weapon_boundary["normal_id"] = normal_id
 	_weapon_boundary["keep_binding"] = keep_binding
+	if paired_primary != null:
+		_weapon_boundary["paired_primary"] = paired_primary.duplicate_snapshot()
+		_weapon_boundary["paired_stats"] = paired_stats.duplicate_block()
 	return token
 
 
@@ -500,13 +579,30 @@ func _weapon_writer_holds_actor(ref: ActorRef) -> bool:
 func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 	if token == null or not _can_rebind_weapon_at_boundary(actor) or token != _weapon_boundary.get("token"):
 		return false
+	# All checks precede the first mutation. The host and scheduler stay in
+	# the same tick/lifetime; old admitted flights own their detached data.
+	var actor_state := _find(actor).state
+	var live_primary := actor_state.effective_primary_snapshot()
+	if live_primary != null:
+		var staged: Dictionary = _weapon_boundary.actions
+		var staged_normal: ActionDef = staged[_weapon_boundary.normal_id]
+		if live_primary.family_id() != staged_normal.origin_family_id:
+			return false
+		var expected: EffectivePrimarySnapshot = _weapon_boundary.get("paired_primary")
+		if expected != null:
+			var expected_stats: StatBlock = _weapon_boundary.paired_stats
+			if not actor_state.final_stats().equals(expected_stats):
+				return false
+			for id: StringName in AttributeAllocation.IDS:
+				if live_primary.value_q(id) != expected.value_q(id):
+					return false
+	elif _weapon_boundary.has("paired_primary"):
+		return false
 	if _weapon_boundary.keep_binding:
 		# A different rolled item of the same authored family preserves the
 		# exact binding, including any compatible unstarted request.
 		_weapon_boundary["token"] = null
 		return true
-	# All checks precede the first mutation. The host and scheduler stay in
-	# the same tick/lifetime; old admitted flights own their detached data.
 	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick):
 		return false
 	var detached: Dictionary = _weapon_boundary.actions

@@ -1,0 +1,231 @@
+class_name V101W2PlaytestPolicy
+extends RefCounted
+## Explicit, isolated playtest inputs. This policy never infers owner tuning,
+## advances a wave, changes battle defaults or writes a profile.
+
+const LAUNCH_FLAG: String = "--w2-playtest"
+const SAVE_DIRECTORY: String = ProfileSaveStore.V101_DIRECTORY + "w2_playtest/"
+
+enum Launch { W1_DEFAULT, W2_OPT_IN, INVALID }
+
+
+class StarterRow extends RefCounted:
+	var template: V101ItemTemplate
+	var main_rolls: Array[ItemRolledValue] = []
+
+	static func create(item: V101ItemTemplate, rolls: Array[ItemRolledValue]) -> StarterRow:
+		var row := StarterRow.new()
+		row.template = item
+		row.main_rolls = rolls
+		return row
+
+
+## One detached candidate for the selected family, used for spawn, preview and
+## the serialized swap boundary. The typed host copies it again on admission.
+class BoundLoadout extends RefCounted:
+	var family: StringName = &""
+	var actions: Array[ActionDef] = []
+	var rows: Array[TypedStatContribution] = []
+	var primary: EffectivePrimarySnapshot
+	var final_stats: StatBlock
+
+	func player_spawn(character: StringName, level: int, position: Vector2) -> ActorSpawn:
+		if (not V101ItemTemplate.valid_id(character) or primary == null or primary.family_id() != family
+				or actions.size() != 2 or actions[0].origin_family_id != family or actions[1].origin_family_id != family):
+			return null
+		var spawn := ActorSpawn.new()
+		spawn.team = Combatant.Team.PLAYER
+		spawn.definition_id = &"base"
+		spawn.character_id = character
+		spawn.profile = V101W1BattleContent.base_profile()
+		spawn.level = level
+		spawn.position = position
+		spawn.radius = FixtureCombatTables.radius(&"warrior")
+		for row: TypedStatContribution in rows:
+			spawn.typed_contributions.append(row.duplicate_contribution())
+		spawn.effective_primary = primary.duplicate_snapshot()
+		spawn.normal_action_id = actions[0].action_id
+		spawn.action_definitions = [actions[0].duplicate_def(), actions[1].duplicate_def()]
+		return spawn
+
+
+var _catalog: Dictionary = {}
+var _starters: Dictionary[StringName, V101ItemInstance] = {}
+
+
+## Accept this user argument only after Godot's -- separator. No malformed or
+## duplicate opt-in may silently open the ordinary W1 profile.
+static func launch_mode(user_args: PackedStringArray, diag: ValidationResult) -> Launch:
+	var wants_w2 := false
+	for arg: String in user_args:
+		if not arg.begins_with(LAUNCH_FLAG):
+			continue
+		if arg != LAUNCH_FLAG or wants_w2:
+			_problem(diag, "launch", "Use the exact W2 playtest argument once.")
+			return Launch.INVALID
+		wants_w2 = true
+	return Launch.W2_OPT_IN if wants_w2 else Launch.W1_DEFAULT
+
+
+## Trusted authored input only. Tests may supply an explicit fixture table,
+## but there is no embedded test tuning or missing-value fallback here.
+static func create(starters: Array[StarterRow], diag: ValidationResult) -> V101W2PlaytestPolicy:
+	if not diag.is_valid():
+		return null
+	if starters.size() != V101ItemTemplate.TRIAL_FAMILIES.size():
+		_problem(diag, "starters", "Provide five deliberate schema-2 Bronze starter rows.")
+		return null
+	var catalog_rows: Dictionary = {}
+	var validated: Dictionary[StringName, V101ItemInstance] = {}
+	for row: StarterRow in starters:
+		if row == null or row.template == null:
+			_problem(diag, "starters", "Missing supplied starter template.")
+			return null
+		var item := row.template
+		var family := item.weapon_family_id
+		if (not V101ItemTemplate.TRIAL_FAMILIES.has(family) or validated.has(family)
+				or item.template_id != V101W2TrialWeaponDefinitions.schema2_template_id(family)
+				or item.roll_schema_version != V101ItemTemplate.ROLL_SCHEMA_V2 or item.slot_id != &"weapon"
+				or not item.is_eligible(&"base", &"base", 1)):
+			_problem(diag, "starters", "Expected one distinct canonical Base-eligible schema-2 weapon per family.")
+			return null
+		# This instance only validates supplied exact rows. The real owner
+		# allocates its own stable ID below, after namespace and freshness checks.
+		var starter := V101ItemInstance.create(&"fixture_validation", item, &"bronze", item.roll_schema_version,
+			row.main_rolls, [], diag)
+		if starter == null or not diag.is_valid():
+			return null
+		validated[family] = starter
+		catalog_rows[item.template_id] = item
+	var detached := V101ProfileItems.detach_catalog(catalog_rows, diag)
+	if not diag.is_valid():
+		return null
+	var policy := V101W2PlaytestPolicy.new()
+	policy._catalog = detached
+	policy._starters = validated
+	policy._starters.make_read_only()
+	return policy
+
+
+## Construction is the only route to a usable policy; never silently bind W1
+## or any caller-supplied save directory when the exact table is missing.
+func catalog(diag: ValidationResult) -> Dictionary:
+	if not _ready():
+		_problem(diag, "starters", "No approved W2 playtest starter table is bound.")
+		return {}
+	return V101ProfileItems.detach_catalog(_catalog, diag)
+
+
+func create_store(diag: ValidationResult) -> ProfileSaveStore:
+	if not _ready() or not diag.is_valid():
+		_problem(diag, "starters", "No approved W2 playtest starter table is bound.")
+		return null
+	return ProfileSaveStore.create_v101(_catalog, diag, SAVE_DIRECTORY)
+
+
+## Called only for STATUS_NEW_PROFILE by bootstrap. Ownership stays detached
+## until the whole graph succeeds; no equip choice or prior-save upgrade.
+func stage_new_starters(items: V101ProfileItems, character: StringName, diag: ValidationResult) -> V101ProfileItems:
+	if (not diag.is_valid() or not _ready() or items == null or items.character_ids() != [character]
+			or not items.item_ids().is_empty() or items.next_item_counter() != 1):
+		_problem(diag, "starters", "Starter staging requires one brand-new untouched character graph.")
+		return null
+	var staged := items
+	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		var starter: V101ItemInstance = _starters[family]
+		staged = staged.stage_admit(character, starter.template_id(), starter.quality_id(),
+			starter.main_stats(), starter.affixes(), diag)
+		if staged == null or not diag.is_valid():
+			return null
+	return staged
+
+
+## Reuse the checked old/straight actions. For a primary-bound melee active,
+## translate the existing exact authoring record into the already-reviewed
+## ActionDef fields; no timing, balancing or weapons-specific evaluation here.
+static func actions_for_family(family: StringName, diag: ValidationResult) -> Array[ActionDef]:
+	var normal := V101W2BaseWeaponContent.normal_action(family, diag)
+	var spec := V101W2BaseWeaponContent.active_spec(family, diag)
+	if normal == null or spec == null or not diag.is_valid():
+		return []
+	var active: ActionDef
+	if spec.source_attribute == &"":
+		active = V101W2BaseWeaponContent.active_action(family, diag)
+	else:
+		if spec.delivery != ActionDef.MELEE or spec.impact_ticks.is_empty():
+			_problem(diag, "binding", "Only the checked primary-bound melee authoring is supported by this slice.")
+			return []
+		active = ActionDef.new()
+		active.action_id = spec.action_id
+		active.origin_family_id = spec.family
+		active.category = ActionDef.WEAPON_ACTIVE
+		active.cooldown_group = V101W2TrialWeaponDefinitions.ACTIVE_LANE
+		active.delivery_kind = spec.delivery
+		active.damage_channel = spec.damage_channel
+		active.range_units = spec.range_units
+		active.coefficient_bps = spec.basis_points
+		active.supplemental_attribute_id = spec.source_attribute
+		active.supplemental_coefficient_bps = spec.attribute_basis_points
+		active.windup_ticks = spec.impact_ticks[0]
+		active.recovery_ticks = spec.end_tick - active.windup_ticks
+		active.cooldown_ticks = spec.cooldown_ticks
+		if spec.impact_ticks.size() > 1:
+			active.impact_offsets = spec.impact_ticks.duplicate()
+		active.split_total_pre_defense = spec.split_pre_def_total
+		active.stop_on_invalid_original_target = spec.stop_on_invalid_original_target
+	if (active == null or active.action_id == normal.action_id or normal.origin_family_id != family
+			or active.origin_family_id != family or normal.category != ActionDef.NORMAL
+			or active.category != ActionDef.WEAPON_ACTIVE or normal.cooldown_group != V101W2TrialWeaponDefinitions.NORMAL_LANE
+			or active.cooldown_group != V101W2TrialWeaponDefinitions.ACTIVE_LANE):
+		_problem(diag, "binding", "Family, action identity or cooldown lane mismatch.")
+		return []
+	diag.merge(active.validate())
+	var result: Array[ActionDef] = []
+	if diag.is_valid():
+		result.assign([normal, active])
+	return result
+
+
+func compile_loadout(family: StringName, level: int, allocation: AttributeAllocation,
+		item_rows: Array[TypedStatContribution], class_rules: Array[AttributeScalingRule],
+		family_rules: Array[AttributeScalingRule], diag: ValidationResult) -> BoundLoadout:
+	if not _ready():
+		_problem(diag, "binding", "No approved W2 playtest starter table is bound.")
+		return null
+	var actions := actions_for_family(family, diag)
+	if actions.size() != 2 or not diag.is_valid():
+		return null
+	var bound := V101W2BaseWeaponContent.resolve_equipped_passive(family, allocation, diag)
+	if bound == null or not diag.is_valid():
+		return null
+	var primary := bound.primary_snapshot()
+	if primary == null or bound.family_id() != family or primary.family_id() != family:
+		_problem(diag, "binding", "Equipped passive source did not attest to the committed family.")
+		return null
+	var combat := bound.combat_rows()
+	var rows: Array[TypedStatContribution] = []
+	rows.assign(item_rows)
+	rows.append_array(AttributeScalingRule.resolve_effective(primary, &"class_attributes", class_rules, diag))
+	rows.append_array(AttributeScalingRule.resolve_effective(
+		primary, StringName("weapon_attributes_" + String(family)), family_rules, diag))
+	rows.append_array(combat)
+	if not diag.is_valid():
+		return null
+	var stats := StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), level, rows, diag)
+	if stats == null or not diag.is_valid():
+		return null
+	var out := BoundLoadout.new()
+	out.family = family
+	out.actions = actions
+	out.rows = rows
+	out.primary = primary
+	out.final_stats = stats
+	return out
+
+
+func _ready() -> bool:
+	return _starters.size() == V101ItemTemplate.TRIAL_FAMILIES.size()
+
+
+static func _problem(diag: ValidationResult, path: String, message: String) -> void:
+	diag.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", path, message)

@@ -12,6 +12,8 @@ var rank_id: StringName = &"base"
 var level: int = 1
 var allocation: AttributeAllocation
 var class_rules: Array[AttributeScalingRule] = []
+## Present only in the isolated, explicitly bound W2 profile owner.
+var w2_playtest: V101W2PlaytestPolicy
 ## Authored maps: family_id -> Array of AttributeScalingRule / TypedStatContribution.
 ## An equipped family requires explicit entries in both maps (empty is valid).
 ## Passive rows represent the resolved eligible weapon passive, not all known skills.

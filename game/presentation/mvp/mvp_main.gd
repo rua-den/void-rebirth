@@ -11,8 +11,10 @@ const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_proj
 
 ## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
 var profile_store: ProfileSaveStore = null
-## Bound V2 context for the same scene; no public launch option or alternate scene.
+## Bound V2 context for the same scene.
 var v101_profile_runtime: V101ProfileRuntime = null
+## Explicit trusted input for the opt-in only. No starter table is invented at launch.
+var w2_playtest_policy: V101W2PlaytestPolicy = null
 var _widgets := Widgets.new()
 
 var _game: MvpGame
@@ -73,8 +75,28 @@ func _ready() -> void:
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
 	var binding := ValidationResult.new()
-	if profile_store == null and v101_profile_runtime == null:
-		v101_profile_runtime = _bind_default_w1(binding)
+	var launch := V101W2PlaytestPolicy.launch_mode(_launch_user_args(), binding)
+	match launch:
+		V101W2PlaytestPolicy.Launch.INVALID:
+			profile_store = null
+			v101_profile_runtime = null
+		V101W2PlaytestPolicy.Launch.W2_OPT_IN:
+			if profile_store != null or v101_profile_runtime != null:
+				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
+					"Conflicting profile injection. Refusing to open another save namespace.")
+				profile_store = null
+				v101_profile_runtime = null
+			else:
+				v101_profile_runtime = V101ProfileRuntime.create_playtest(
+					w2_playtest_policy, binding, _isolated_playtest_reward_fixture())
+		V101W2PlaytestPolicy.Launch.W1_DEFAULT:
+			if v101_profile_runtime != null and v101_profile_runtime.uses_w2_playtest():
+				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
+					"W2 playtest runtime requires the explicit launch option.")
+				profile_store = null
+				v101_profile_runtime = null
+			elif profile_store == null and v101_profile_runtime == null:
+				v101_profile_runtime = _bind_default_w1(binding)
 	if profile_store != null or v101_profile_runtime != null:
 		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
 		_game.state_changed.connect(_on_state_changed)
@@ -101,6 +123,16 @@ func _ready() -> void:
 	_game.attach_clock(self)
 	_refresh(_game.get_read_model(), true)
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+
+
+func _launch_user_args() -> PackedStringArray:
+	return OS.get_cmdline_user_args()
+
+
+## A fixture seam for isolated runtime proof. Normal and playtest launch do not
+## infer W2 XP, mastery or drop tables from W1.
+func _isolated_playtest_reward_fixture() -> V101ConquestRewards.Pilot:
+	return null
 
 
 ## Composition only: no local stock fallback or profile I/O if W1 content cannot bind.
@@ -890,6 +922,33 @@ func _show_combat(model: Dictionary) -> void:
 	if _inventory_panel != null:
 		_content.add_child(_inventory_panel)
 	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
+	if bool(model.get("w2_playtest", false)) and model.get("app_state") == "RUNNING":
+		var active := _widgets._button("Weapon skill", _request_w2_active)
+		active.name = "W2WeaponActive"
+		_footer.add_child(active)
+		_hud_controls["w2_active_button"] = active
+		_update_w2_active(model)
+
+
+func _request_w2_active() -> void:
+	if _game == null or not _profile_ready:
+		return
+	var view: Dictionary = _last_model.get("w2_panel_scope", {})
+	var result := _game.request_playtest_weapon_active(view)
+	if bool(result.get("accepted", false)):
+		_set_feedback("Skill queued")
+		_update_w2_active(_game.get_read_model())
+
+
+func _update_w2_active(model: Dictionary) -> void:
+	var button: Button = _hud_controls.get("w2_active_button")
+	if button == null:
+		return
+	var status: Dictionary = model.get("w2_weapon_active", {})
+	var ticks := int(status.get("remaining_ticks", 0))
+	button.text = "Weapon skill · %d ticks" % ticks if ticks > 0 else "Weapon skill"
+	button.tooltip_text = String(status.get("action_id", ""))
+	Widgets.set_disabled(button, not bool(status.get("ready", false)))
 
 
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
@@ -997,3 +1056,4 @@ func _confirm_pack_salvage(token: int) -> void:
 
 func _update_dynamic_hud(model: Dictionary) -> void:
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
+	_update_w2_active(model)

@@ -15,6 +15,7 @@ var _revision: int = 0
 var _durable_revision: int = 0
 var _salvage_write_pending: bool = false
 var _reward_pilot: V101ConquestRewards.Pilot
+var _w2_playtest: V101W2PlaytestPolicy
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
 var _closed_receipt_prefix: int = 0
@@ -36,13 +37,35 @@ static func create(store: ProfileSaveStore, catalog: Dictionary, diag: Validatio
 	return runtime
 
 
+## The policy is the only source of the catalog and store for this mode.
+## A fixture reward pilot, if explicitly injected, is not owner-facing loot.
+static func create_playtest(policy: V101W2PlaytestPolicy, diag: ValidationResult,
+		fixture_reward_pilot: V101ConquestRewards.Pilot = null) -> V101ProfileRuntime:
+	if policy == null:
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "starters",
+			"An approved five-family starter table is required. No W1 fallback.")
+		return null
+	var store := policy.create_store(diag)
+	var catalog := policy.catalog(diag)
+	if store == null or not diag.is_valid():
+		return null
+	var runtime := create(store, catalog, diag, fixture_reward_pilot)
+	if runtime != null:
+		runtime._w2_playtest = policy
+	return runtime
+
+
+func uses_w2_playtest() -> bool:
+	return _w2_playtest != null
+
+
 func initialize(initial_seed: int) -> SaveLoadResult:
 	if is_ready():
 		var existing := SaveLoadResult.new()
 		existing.status = SaveLoadResult.STATUS_LOADED
 		existing.snapshot = SaveSnapshot.create(_profile)
 		return existing
-	var loaded := V101ProfileBootstrap.initialize(_store, initial_seed, _catalog)
+	var loaded := V101ProfileBootstrap.initialize(_store, initial_seed, _catalog, _w2_playtest)
 	if not loaded.has_profile():
 		return loaded
 	var candidate := loaded.snapshot.duplicate_data()
@@ -226,10 +249,20 @@ func can_swap_live_weapon(outgoing: StringName, incoming: StringName) -> bool:
 		return false
 	if equipped_items().get(&"weapon") != outgoing or not inventory_ids().has(incoming):
 		return false
-	var old := _item_row(outgoing)
-	var next := _item_row(incoming)
-	return (old.get("slot_id") == "weapon" and V101W1BattleContent.FAMILIES.has(StringName(old.get("weapon_family", "")))
-		and next.get("slot_id") == "weapon" and V101W1BattleContent.FAMILIES.has(StringName(next.get("weapon_family", ""))))
+	return _supports_weapon(outgoing) and _supports_weapon(incoming)
+
+
+func _supports_weapon(id: StringName) -> bool:
+	var row := _item_row(id)
+	var family := StringName(row.get("weapon_family", ""))
+	if row.get("slot_id") != "weapon":
+		return false
+	if _w2_playtest == null:
+		return V101W1BattleContent.FAMILIES.has(family)
+	var stored := item(id)
+	return (stored != null and V101ItemTemplate.TRIAL_FAMILIES.has(family)
+		and stored.roll_schema_version() == V101ItemTemplate.ROLL_SCHEMA_V2
+		and stored.template_id() == V101W2TrialWeaponDefinitions.schema2_template_id(family))
 
 
 ## Called by the selected live actor's trusted phase-0 transaction. Use the
@@ -249,8 +282,8 @@ func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: Si
 	var prefix := _closed_receipt_prefix
 	var retire := prefix > 0 and prefix <= _receipt_count()
 	var staged_profile := _without_receipt_prefix(prefix) if retire else _profile
-	var guarded_prepare := func(family: StringName, binding_diag: ValidationResult) -> Callable:
-		var completed: Callable = prepare_binding.call(family, binding_diag)
+	var guarded_prepare := func(candidate: Variant, binding_diag: ValidationResult) -> Callable:
+		var completed: Callable = prepare_binding.call(candidate, binding_diag)
 		if not host.weapon_rebind_in_progress():
 			binding_diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Prepared host ticket is required for publication.")
 			return Callable()
@@ -280,12 +313,25 @@ func menu_stats(diag: ValidationResult) -> StatBlock:
 	return StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), int(selected_row()["level"]), rows, diag)
 
 
+func playtest_binding(diag: ValidationResult) -> V101W2PlaytestPolicy.BoundLoadout:
+	if not uses_w2_playtest() or not has_selected_base():
+		return null
+	var context := _context(diag)
+	if context == null:
+		return null
+	return V101LoadoutTransaction.resolve_playtest_binding(_items, context, diag)
+
+
 func has_selected_base() -> bool:
 	return is_ready() and _is_base(selected_row())
 
 
 func can_start_conquest() -> bool:
-	return has_selected_base() and V101W1BattleContent.FAMILIES.has(weapon_family())
+	if not has_selected_base():
+		return false
+	if _w2_playtest == null:
+		return V101W1BattleContent.FAMILIES.has(weapon_family())
+	return _supports_weapon(StringName(equipped_items().get(&"weapon", &"")))
 
 
 ## Presentation consumes detached values. No runtime actor or item owner escapes.
@@ -362,6 +408,10 @@ func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: Validati
 		if diag.is_valid():
 			diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attempt", "Select Base and equip a W1 weapon.")
 		return 0
+	if _w2_playtest != null and playtest_binding(diag) == null:
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "attempt", "No complete equipped W2 binding.")
+		return 0
 	var attempt := int(selected_row()["attempt_counter"]) + 1
 	if not SaveWireNumbers.is_safe_integer(attempt):
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attempt", "Attempt counter exhausted.")
@@ -411,20 +461,54 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 	var context := _context(diag, candidate)
 	if context == null:
 		return none
-	var rows := V101LoadoutTransaction.resolve(staged.items, context, diag)
-	if not diag.is_valid():
-		return none
-	var live := director.session.host().actor_state(player)
-	if live != null and live.is_alive() and live.level() != context.level:
-		var preview := live.preview_stat_inputs_v101(context.level, rows)
-		diag.merge(preview.diagnostics)
-		if not preview.accepted:
+	if _w2_playtest != null:
+		if not _checkpoint_playtest_rewards(staged, context, director.session.host(), player, diag):
 			return none
-		var changed := live.change_stat_inputs_v101(context.level, rows)
-		assert(changed.accepted and changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
-	_publish(candidate, staged.items, _revision + 1)
+	else:
+		var rows := V101LoadoutTransaction.resolve(staged.items, context, diag)
+		if not diag.is_valid():
+			return none
+		var live := director.session.host().actor_state(player)
+		if live != null and live.is_alive() and live.level() != context.level:
+			var preview := live.preview_stat_inputs_v101(context.level, rows)
+			diag.merge(preview.diagnostics)
+			if not preview.accepted:
+				return none
+			var changed := live.change_stat_inputs_v101(context.level, rows)
+			assert(changed.accepted and changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
+		_publish(candidate, staged.items, _revision + 1)
 	rng.state = int(staged.rng_state)
 	return staged.events
+
+
+## W2 opt-in policy: if a separately bound reward fixture reaches this seam,
+## promote the checked ownership/profile before reconciling the same actor.
+## No action rebind or cooldown/launch rewrite is needed merely to level.
+func _checkpoint_playtest_rewards(staged: Dictionary, context: V101LoadoutContext,
+		host: SimulationHost, player: ActorRef, diag: ValidationResult) -> bool:
+	var paired := V101LoadoutTransaction.resolve_playtest_binding(staged.items, context, diag)
+	var live := host.actor_state(player)
+	var bound := host.equipped_weapon_active_status(player)
+	if paired == null or live == null or not live.is_alive() or bound.get("family", &"") != paired.family:
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "reward_binding",
+				"Current live actor, equipped family, and committed primary must agree before promotion.")
+		return false
+	var preview: StatChangeResult = null
+	if live.level() != context.level:
+		preview = live.preview_stat_inputs_v101(context.level, paired.rows, paired.primary)
+		diag.merge(preview.diagnostics)
+		if not preview.accepted:
+			return false
+	var saved := _store.save_snapshot(SaveSnapshot.create(staged.profile))
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return false
+	if preview != null:
+		var changed := live.change_stat_inputs_v101(context.level, paired.rows, paired.primary)
+		assert(changed.accepted and changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
+	_publish(staged.profile, staged.items, _revision + 1, true)
+	return true
 
 
 ## The existing director emits these only after phase-5 awards and cleanup.
@@ -561,9 +645,14 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101Loa
 		int(row["unspent_attribute_points"]), diag)
 	if context.allocation == null:
 		return null
-	for family: StringName in V101W1BattleContent.FAMILIES:
-		context.family_rules[family] = []
-	context.family_passives = V101W1BattleContent.family_passives()
+	if _w2_playtest != null:
+		context.w2_playtest = _w2_playtest
+		for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+			context.family_rules[family] = []
+	else:
+		for family: StringName in V101W1BattleContent.FAMILIES:
+			context.family_rules[family] = []
+		context.family_passives = V101W1BattleContent.family_passives()
 	return context
 
 
