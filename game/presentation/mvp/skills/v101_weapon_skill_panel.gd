@@ -3,8 +3,6 @@ extends PanelContainer
 ## Passive projection widget. It never reads a session or handles skill input.
 
 const Model = preload("res://game/presentation/mvp/skills/v101_weapon_skill_panel_model.gd")
-const _NAME_WIDTH: float = 160.0
-const _DESCRIPTION_MIN_WIDTH: float = 256.0
 const _TEXT_COLOR := Color("#e6e1ef")
 const _MUTED := Color("#b1a5c2")
 const _VIOLET := Color("#dcc7ff")
@@ -68,6 +66,8 @@ func _sync() -> void:
 		match item.live_state:
 			Model.State.UNAVAILABLE:
 				label = "Chưa có dữ liệu hồi chiêu"
+			Model.State.NO_ACTIVE:
+				label = "Chưa gắn kỹ năng chủ động"
 			Model.State.READY:
 				label = "Sẵn sàng"
 				tint = _READY
@@ -82,11 +82,11 @@ func _sync() -> void:
 
 func _add_column_header() -> void:
 	var name_label := _label("VŨ KHÍ", 12, _MUTED)
-	name_label.custom_minimum_size.x = _NAME_WIDTH
+	name_label.custom_minimum_size.x = Model.TITLE_WIDTH
 	_columns.add_child(name_label)
 	for caption: String in ["ĐÁNH THƯỜNG", "KỸ NĂNG CHỦ ĐỘNG", "NỘI TẠI"]:
 		var heading := _label(caption, 12, _MUTED)
-		heading.custom_minimum_size.x = _DESCRIPTION_MIN_WIDTH
+		heading.custom_minimum_size.x = Model.DESCRIPTION_WIDTH
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_columns.add_child(heading)
 
@@ -100,18 +100,18 @@ func _render_row(item: Model.Row) -> Dictionary:
 	for edge: String in ["left", "right"]:
 		margins.add_theme_constant_override("margin_" + edge, 12)
 	for edge: String in ["top", "bottom"]:
-		margins.add_theme_constant_override("margin_" + edge, 5)
+		margins.add_theme_constant_override("margin_" + edge, 3)
 	row.add_child(margins)
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", 17)
 	margins.add_child(line)
 	var name_column := _column()
-	name_column.custom_minimum_size.x = _NAME_WIDTH
+	name_column.custom_minimum_size.x = Model.TITLE_WIDTH
 	line.add_child(name_column)
-	var title := _label(item.title, 18, _TEXT_COLOR)
+	var title := _label(item.title, Model.TITLE_FONT_SIZE, _TEXT_COLOR)
 	title.name = "WeaponName"
-	title.custom_minimum_size.x = _NAME_WIDTH
+	title.custom_minimum_size.x = Model.TITLE_WIDTH
 	name_column.add_child(title)
 	var badge := _label("ĐANG TRANG BỊ", 11, _VIOLET)
 	badge.name = "EquippedMarker"
@@ -123,7 +123,7 @@ func _render_row(item: Model.Row) -> Dictionary:
 	var active := _add_description(line, "ActiveText", item.active_text)
 	var base_label := _label("Hồi chiêu gốc · " + Model.seconds_vi(item.base_cooldown_ticks), 12, _MUTED)
 	base_label.name = "BaseCooldown"
-	base_label.custom_minimum_size.x = _DESCRIPTION_MIN_WIDTH
+	base_label.custom_minimum_size.x = Model.DESCRIPTION_WIDTH
 	active.add_child(base_label)
 	_add_description(line, "PassiveText", item.passive_text)
 	_entries.add_child(row)
@@ -134,10 +134,10 @@ func _add_description(line: HBoxContainer, id: String, value: String) -> VBoxCon
 	var column := _column()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(column)
-	var description := _label(value, 14, _TEXT_COLOR)
+	var description := _label(value, Model.DESCRIPTION_FONT_SIZE, _TEXT_COLOR)
 	# Prime the text width before initial layout; a near-zero first measure
 	# would inflate the minimum height and leave the parent overgrown.
-	description.custom_minimum_size.x = _DESCRIPTION_MIN_WIDTH
+	description.custom_minimum_size.x = Model.DESCRIPTION_WIDTH
 	description.name = id
 	column.add_child(description)
 	return column
@@ -152,10 +152,13 @@ func _column() -> VBoxContainer:
 
 func _label(value: String, size_pt: int, tint: Color) -> Label:
 	var label := Label.new()
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.text = value
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", Model.copy_font())
 	label.add_theme_font_size_override("font_size", size_pt)
+	label.add_theme_constant_override("line_spacing", 0)
 	label.add_theme_color_override("font_color", tint)
 	return label
 
