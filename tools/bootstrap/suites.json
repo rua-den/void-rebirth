@@ -380,7 +380,8 @@
     {
       "id": "V101_W2_ORDINARY_REWARD_PIPELINE",
       "scripts": [
-        "tests/integration/V101_W2_BASE/test_w2_ordinary_rewards_pipeline.gd"
+        "tests/integration/V101_W2_BASE/test_w2_ordinary_rewards_pipeline.gd",
+        "tests/integration/V101_W2_BASE/test_w2_reward_playtest.gd"
       ]
     }
   ]

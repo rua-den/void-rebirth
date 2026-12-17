@@ -73,7 +73,19 @@ func _hashes(directory: String = W2) -> Array[String]:
 	return out
 
 
-func _mount(args: PackedStringArray = PackedStringArray(["--w2-reward-playtest"])) -> Control:
+func _mount_editor_playtest() -> Control:
+	# The F5 preset supplies the user argument automatically. Test the
+	# user side of the same -- separator through the original main scene.
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), MAIN.resource_path)
+	var args := String(ProjectSettings.get_setting("editor/run/main_run_args", "")).split(" ", false)
+	var separator := args.find("--")
+	assert_gt(separator, 0)
+	var user_args := args.slice(separator + 1)
+	assert_eq(user_args, PackedStringArray([V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG]))
+	return _mount(user_args)
+
+
+func _mount(args: PackedStringArray) -> Control:
 	var main := MAIN.instantiate() as Control
 	main.set_script(ArgsMain)
 	main.set("user_args", args)
@@ -106,7 +118,7 @@ func _click(main: Control, name: String) -> void:
 
 
 func _prime(slot: int, full: bool, cap: bool) -> bool:
-	var menu := _mount()
+	var menu := _mount_editor_playtest()
 	await get_tree().process_frame
 	var game: MvpGame = menu.get("_game")
 	var runtime: V101ProfileRuntime = menu.get("v101_profile_runtime")
@@ -164,7 +176,7 @@ func _prime(slot: int, full: bool, cap: bool) -> bool:
 func _open(slot: int, full: bool = false, cap: bool = false) -> Dictionary:
 	if not await _prime(slot, full, cap):
 		return {}
-	var main := _mount()
+	var main := _mount_editor_playtest()
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
@@ -301,7 +313,7 @@ func _reopen(c: Dictionary, accepted: Dictionary) -> void:
 	main.set("_quit_checkpointed", true)
 	main.queue_free()
 	await get_tree().process_frame
-	var reopened := _mount()
+	var reopened := _mount_editor_playtest()
 	await get_tree().process_frame
 	var runtime: V101ProfileRuntime = reopened.get("v101_profile_runtime")
 	assert_not_null(runtime)
@@ -548,11 +560,17 @@ func test_no_flag_and_old_flag_keep_original_catalogs_and_do_not_touch_reward_st
 				assert_eq(marker.text, "W2 PLAYTEST · NO LOOT / XP")
 		else:
 			assert_null(marker)
+		# A legitimate equip persists a second copy in the old namespace.
+		await _click(main, "MenuInventory")
+		await _click(main, "Equip_item_1")
 		main.set("_quit_checkpointed", true)
 		main.free()
 	var old_files := _hashes(OWNER)
 	var w1_files := _hashes(W1)
-	var reward := _mount()
+	for files: Array in [old_files, w1_files]:
+		assert_ne(files[0], "")
+		assert_ne(files[1], "")
+	var reward := _mount_editor_playtest()
 	await get_tree().process_frame
 	assert_true(reward.get("_profile_ready"))
 	assert_eq(_hashes(OWNER), old_files)
