@@ -19,6 +19,7 @@ const _W2_REWARD_ROW_WRITES: Array[String] = ["level", "exp", "exp_reserve",
 class MemoryRewardBatch extends RefCounted:
 	var profile: Dictionary = {}
 	var receipts: Array[Dictionary] = []
+	var mastery_exp: V101ConquestRewards.W2ExpCapture
 
 
 class MemoryRewardStager extends RefCounted:
@@ -564,15 +565,16 @@ func _apply_memory_playtest_rewards(step: StepResult, director: ConquestDirector
 		_w2_reward_problem(diag, "scope", "Expected the current typed step and selected actor.")
 		return none
 	_w2_award_in_progress = true
-	var rewards := _stage_memory_reward_step(step, host, player, claims, table, rng, diag)
+	var rewards := _stage_memory_reward_step(step, director.session, player, claims, table, rng, diag)
 	_w2_award_in_progress = false
 	return rewards
 
 
-func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: ActorRef,
+func _stage_memory_reward_step(step: StepResult, session: CombatSession, player: ActorRef,
 		claims: Array[Dictionary], table: LevelingTable, rng: RandomNumberGenerator,
 		diag: ValidationResult) -> Array[Dictionary]:
 	var none: Array[Dictionary] = []
+	var host := session.host()
 	var selected := String(selected_id())
 	var current_row := selected_row()
 	var fresh: Array[Dictionary] = []
@@ -631,6 +633,12 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 		return none
 
 	var candidate := staged.profile.duplicate(true)
+	if _w2_mastery_binding_enabled:
+		# The ordinary stager is never a bank authority in the opted-in path.
+		# Use the previously accepted bank unless both exact witnesses agree.
+		var characters: Variant = candidate.get("characters")
+		if characters is Dictionary and characters.get(selected) is Dictionary:
+			characters[selected]["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
 	var receipts: Array[Dictionary] = []
 	receipts.assign(staged.receipts)  # Read proposals; never recurse into arbitrary producer metadata.
 	diag.merge(_store.validate_v101_candidate(candidate))
@@ -638,6 +646,15 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 		return none
 	if not _valid_memory_reward_delta(candidate, selected, current_row, fresh, keys, receipts, table, diag):
 		return none
+	if _w2_mastery_binding_enabled and staged.mastery_exp != null:
+		var next_row: Dictionary = candidate["characters"][selected]
+		var bank := V101W2MasteryRewardCredit.reconcile(current_row, next_row, fresh, receipts,
+			table, staged.mastery_exp, session, step, player)
+		if bank != next_row["mastery_by_family"]:
+			next_row["mastery_by_family"] = bank
+			if not _store.validate_v101_candidate(candidate).is_valid():
+				# The ordinary candidate already passed in this exact scope.
+				next_row["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
 	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
 	var context := _context(diag, candidate, step.attempt_id, player)
 	if owner == null or context == null or not diag.is_valid():

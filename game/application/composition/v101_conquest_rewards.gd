@@ -12,6 +12,27 @@ class Pilot extends RefCounted:
 	var _w2_equipment: V101W2EquipmentRewards.Policy
 
 
+## Private, one-shot output of the existing allowed W2 producer. These
+## numbers are the actual LevelingService result, never public receipt data.
+class W2AcceptedExp extends RefCounted:
+	var key: RewardEntitlementKey
+	var actor_id: int
+	var award: ExpAwardResult
+
+
+class W2ExpCapture extends RefCounted:
+	var _entries: Array[W2AcceptedExp] = []
+	var _settled: bool = false
+
+	func _settle(entries: Array[W2AcceptedExp]) -> void:
+		_entries.assign(entries)
+		_entries.make_read_only()
+		_settled = true
+
+	func entries() -> Array[W2AcceptedExp]:
+		return _entries.duplicate()
+
+
 ## The authored W1 sample opts in to its historical durable first valid pick.
 static func create_representative_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilot:
 	var pilot := create_pilot(V101W1BattleContent.representative_loot(),
@@ -102,7 +123,7 @@ static func collect(step: StepResult, director: ConquestDirector,
 
 static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Dictionary],
 		table: LevelingTable, pilot: Pilot, rng: RandomNumberGenerator,
-		diag: ValidationResult) -> Dictionary:
+		diag: ValidationResult, private_exp: W2ExpCapture = null) -> Dictionary:
 	if claims.is_empty() or diag == null:
 		return {}
 	if (items == null or pilot == null or rng == null or table == null
@@ -110,6 +131,10 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		_problem(diag, "batch", "Exactly one bound loot policy and current ownership are required.")
 		return {}
 	var equipment_policy := pilot._w2_equipment
+	if private_exp != null and (equipment_policy == null or private_exp._settled):
+		_problem(diag, "batch.private_exp", "A fresh capture belongs only to the authored W2 equipment producer.")
+		return {}
+	var captured: Array[W2AcceptedExp] = []
 	var selected := StringName(profile.get("last_character_id", ""))
 	var candidate := profile.duplicate(true)
 	var row: Dictionary = candidate.get("characters", {}).get(String(selected), {})
@@ -233,6 +258,12 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		if pilot._currency_enabled:
 			receipt["wallet_credit"] = _stage_currency(row, enemy, key)
 		events.append(receipt)
+		if private_exp != null:
+			var accepted := W2AcceptedExp.new()
+			accepted.key = key
+			accepted.actor_id = actor_id
+			accepted.award = award
+			captured.append(accepted)
 	if events.is_empty():
 		return {}
 	if record.level != original_level and not allocation.grant_levels(original_level, record.level, &"base"):
@@ -246,6 +277,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 	row.merge(V101ItemWireCodec.encode_location(items, selected), true)
 	if not diag.is_valid():
 		return {}
+	if private_exp != null:
+		private_exp._settle(captured)
 	return {"profile": candidate, "items": items, "events": events, "rng_state": staged_rng.state}
 
 
