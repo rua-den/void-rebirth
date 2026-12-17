@@ -1,0 +1,80 @@
+class_name V101W2WeaponVisuals
+extends RefCounted
+## Closed read-only identity map. It deliberately does not attach assets,
+## guess art from a family name, or replace a missing weapon with another one.
+
+const W1_LOOKS = preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
+enum Readiness { UNAVAILABLE, SEALED_W1, REVIEW_ONLY }
+
+const _V2_IDS := {
+	&"sword": &"w2_trial_v2_sword",
+	&"slingshot": &"w2_trial_v2_slingshot",
+	&"wand": &"w2_trial_v2_wand",
+	&"gloves": &"w2_trial_v2_gloves",
+	&"dagger": &"w2_trial_v2_dagger",
+}
+const _SEALED := {
+	&"sword": {"id": &"w1_starter_sword", "name": "Sunedge R02"},
+	&"wand": {"id": &"w1_starter_wand", "name": "Emberwood R02"},
+}
+# These raw paths are editor/test-only documentation inputs. No candidate
+# Texture2D is preloaded or added to the runtime/export resource graph.
+const _CANDIDATES := {
+	&"gloves": {
+		"name": "Emberguard R01",
+		"root": "res://docs/visual/art_candidates/brawler_t1_bronze_gauntlets_emberguard/r01/",
+		"asset_id": "brawler_t1_bronze_gauntlets_emberguard",
+		"manifest_sha": "3cd0dfeef20fa5f18dd7f8ce087296a0df548650e4c96de569f2c943e18c20a9",
+		"atlas_sha": "98dccf5aaf984ed6ab29ad3b5fe90322d887f4d367d414faf2b263d546c34a5d",
+		"icon_sha": "f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a",
+		"mounts": {"glove_r": ["main_hand", "weapon_front"], "glove_l": ["off_hand", "far_gear"]},
+	},
+	&"dagger": {
+		"name": "Shadow Dagger R01",
+		"root": "res://docs/visual/art_candidates/assassin_t1_bronze_shadow_dagger/r01/",
+		"asset_id": "assassin_t1_bronze_shadow_dagger",
+		"manifest_sha": "49f6cbffbe44665623f1b7df566bb87d851c958a4806f00e9cf15442584f353d",
+		"atlas_sha": "68bef8027e5e7cce1606ed891e68cbd8d8f19a86e5941f44b1ab3504660f67f9",
+		"icon_sha": "10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2",
+		"mounts": {"dagger": ["main_hand", "weapon_front"]},
+	},
+}
+
+
+class Look extends RefCounted:
+	var family_id: StringName
+	var template_id: StringName
+	var slot_id: StringName = &"weapon"
+	var readiness: Readiness = Readiness.UNAVAILABLE
+	var art_name: String = ""
+	var sealed_template_id: StringName = &""
+	var candidate: Dictionary = {}
+
+
+static func trial_template_id(family: StringName) -> StringName:
+	return _V2_IDS.get(family, &"")
+
+
+## A mismatch is not an eligible visual. A valid Slingshot identity returns
+## explicit UNAVAILABLE. Glove armor is never a weapon, regardless of its name.
+static func find_look(template_id: StringName, family: StringName, slot: StringName) -> Look:
+	var trial := trial_template_id(family)
+	if slot != &"weapon" or trial == &"":
+		return null
+	var sealed: Dictionary = _SEALED.get(family, {})
+	if template_id != trial and (sealed.is_empty() or template_id != sealed["id"]):
+		return null
+	var look := Look.new()
+	look.family_id = family
+	look.template_id = template_id
+	if not sealed.is_empty():
+		var registered := W1_LOOKS.find_look(sealed["id"])
+		if not registered.is_empty():
+			look.readiness = Readiness.SEALED_W1
+			look.art_name = sealed["name"]
+			look.sealed_template_id = sealed["id"]
+	elif _CANDIDATES.has(family):
+		look.readiness = Readiness.REVIEW_ONLY
+		look.candidate = _CANDIDATES[family].duplicate(true)
+		look.art_name = look.candidate["name"]
+	return look
