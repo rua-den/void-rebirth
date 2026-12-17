@@ -93,7 +93,7 @@ func _ready() -> void:
 				profile_store = null
 				v101_profile_runtime = null
 			else:
-				v101_profile_runtime = V101W2RewardComposer.create_approved(binding)
+				v101_profile_runtime = V101W2RewardComposer.create_mastery_candidate(binding)
 		V101W2PlaytestPolicy.Launch.W2_OPT_IN:
 			if profile_store != null or v101_profile_runtime != null:
 				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
@@ -452,9 +452,10 @@ func _build_presentation(model: Dictionary) -> void:
 	if bool(model.get("w2_playtest", false)):
 		var rewards_on: bool = model.get("w2_reward_mode") == "approved_trial"
 		var marker := _widgets.styled_label(
-			"W2 REWARD PLAYTEST · LOOT / XP ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
+			"W2 REWARD PLAYTEST · MASTERY ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
 		marker.name = "W2PlaytestNotice"
-		marker.tooltip_text = ("Isolated loot, wallet and XP trial. Mastery and Rank I are not enabled." if rewards_on
+		marker.tooltip_text = (("Loot, wallet, XP and Mastery gains are saved in this trial. "
+			+ "Mastery totals are not displayed yet; Rank I is off.") if rewards_on
 			else "Isolated five-weapon test. Loot, XP and Mastery are not enabled.")
 		tail.add_child(marker)
 	else:

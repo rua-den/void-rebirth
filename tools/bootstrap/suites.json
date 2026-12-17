@@ -389,6 +389,14 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_w2_inventory_acceptance.gd"
       ]
+    },
+    {
+      "id": "V101_W2_MASTERY_EARNED_RUNTIME",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_lethal_origin_step.gd",
+        "tests/integration/V101_W2_BASE/test_w2_mastery_loadout_binding.gd",
+        "tests/integration/V101_W2_BASE/test_w2_mastery_credit_gamepath.gd"
+      ]
     }
   ]
 }

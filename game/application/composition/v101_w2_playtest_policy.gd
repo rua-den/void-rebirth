@@ -31,9 +31,11 @@ class BoundLoadout extends RefCounted:
 	var rows: Array[TypedStatContribution] = []
 	var primary: EffectivePrimarySnapshot
 	var final_stats: StatBlock
+	var mastery: W2MasteryCombatStamp
 
 	func player_spawn(character: StringName, level: int, position: Vector2) -> ActorSpawn:
 		if (not V101ItemTemplate.valid_id(character) or primary == null or primary.family_id() != family
+				or (mastery != null and not mastery.valid_for(primary, level))
 				or actions.size() != 2 or actions[0].origin_family_id != family or actions[1].origin_family_id != family):
 			return null
 		var spawn := ActorSpawn.new()
@@ -47,6 +49,8 @@ class BoundLoadout extends RefCounted:
 		for row: TypedStatContribution in rows:
 			spawn.typed_contributions.append(row.duplicate_contribution())
 		spawn.effective_primary = primary.duplicate_snapshot()
+		if mastery != null:
+			spawn.w2_mastery = mastery.duplicate_stamp()
 		spawn.normal_action_id = actions[0].action_id
 		spawn.action_definitions = [actions[0].duplicate_def(), actions[1].duplicate_def()]
 		return spawn
@@ -215,7 +219,8 @@ static func actions_for_family(family: StringName, diag: ValidationResult) -> Ar
 
 func compile_loadout(family: StringName, level: int, allocation: AttributeAllocation,
 		item_rows: Array[TypedStatContribution], class_rules: Array[AttributeScalingRule],
-		family_rules: Array[AttributeScalingRule], diag: ValidationResult) -> BoundLoadout:
+		family_rules: Array[AttributeScalingRule], diag: ValidationResult,
+		mastery: W2MasteryCombatStamp = null) -> BoundLoadout:
 	if not _ready():
 		_problem(diag, "binding", "No approved W2 playtest starter table is bound.")
 		return null
@@ -228,6 +233,9 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 	var primary := bound.primary_snapshot()
 	if primary == null or bound.family_id() != family or primary.family_id() != family:
 		_problem(diag, "binding", "Equipped passive source did not attest to the committed family.")
+		return null
+	if mastery != null and not mastery.valid_for(primary, level):
+		_problem(diag, "mastery", "The mastery snapshot must match the resolved family and level.")
 		return null
 	var combat := bound.combat_rows()
 	var rows: Array[TypedStatContribution] = []
@@ -247,6 +255,7 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 	out.rows = rows
 	out.primary = primary
 	out.final_stats = stats
+	out.mastery = mastery.duplicate_stamp() if mastery != null else null
 	return out
 
 

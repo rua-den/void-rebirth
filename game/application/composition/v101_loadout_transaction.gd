@@ -77,24 +77,26 @@ static func resolve_playtest_binding(items: V101ProfileItems, context: V101Loado
 			return null
 		rules.append(value)
 	var rows := items.contributions(context.character_id)
-	if context.w2_mastery != null and not _append_mastery_lv5(rows, context, family, diag):
-		return null
+	var mastery: W2MasteryCombatStamp
+	if context.w2_mastery != null:
+		mastery = _append_mastery(rows, context, family, diag)
+		if mastery == null:
+			return null
 	return context.w2_playtest.compile_loadout(family, context.level, context.allocation,
-		rows, context.class_rules, rules, diag)
+		rows, context.class_rules, rules, diag, mastery)
 
 
-## Extend the existing stat inputs, not the HP, action or primary-stat owners.
-## The staged item chooses the bank; the caller must supply the current bank
-## and bind the context to its authoritative boundary before calling.
-static func _append_mastery_lv5(rows: Array[TypedStatContribution], context: V101LoadoutContext,
-		family: StringName, diag: ValidationResult) -> bool:
+## Resolve both milestones from one matching equipped-bank read. An explicit
+## Level 0 stamp is the initial typed state for an opted-in actor; null is legacy.
+static func _append_mastery(rows: Array[TypedStatContribution], context: V101LoadoutContext,
+		family: StringName, diag: ValidationResult) -> W2MasteryCombatStamp:
 	var input := context.w2_mastery
 	var scope := input.scope()
 	if (scope == null or scope.character_id != context.character_id
 			or scope.rank_id != context.rank_id or scope.character_level != context.level
 			or scope.attempt_id != context.mastery_attempt_id):
 		diag.add(CODE_SCOPE, "loadout", "w2_mastery_identity", "Mastery character, rank, level and attempt must match the current context.")
-		return false
+		return null
 	var actor := context.actor_ref
 	var scoped_actor := input.actor_ref()
 	var has_actor := actor != null and not actor.is_none()
@@ -103,22 +105,22 @@ static func _append_mastery_lv5(rows: Array[TypedStatContribution], context: V10
 			context.mastery_attempt_id < 1 or actor.generation < 0 or actor.actor_id <= 0
 			or not actor.equals(scoped_actor)))):
 		diag.add(CODE_SCOPE, "loadout", "w2_mastery_actor", "Mastery must match the current live actor and generation.")
-		return false
+		return null
 	if ((scope.rank_id == AttributeAllocation.BASE and context.class_id != &"base")
 			or (scope.rank_id == AttributeAllocation.RANK_1
 			and V101ItemTemplate.FAMILY_CLASSES.get(scope.career_family_id, &"") != context.class_id)):
 		diag.add(CODE_SCOPE, "loadout", "w2_mastery_career", "Mastery career must match the committed class.")
-		return false
+		return null
 	var bonuses := V101WeaponMasteryRules.equipped_passives(scope, input.banks(), family, diag)
 	if bonuses == null:
-		return false
+		return null
 	if bonuses.physical_atk_bonus_bps > 0:
 		rows.append(TypedStatContribution.create(MASTERY_LV5_SOURCE, StatRegistry.PHYSICAL_ATK,
 			StatRegistry.PERCENT_BPS, bonuses.physical_atk_bonus_bps))
 	if bonuses.magic_atk_bonus_bps > 0:
 		rows.append(TypedStatContribution.create(MASTERY_LV5_SOURCE, StatRegistry.MAGIC_ATK,
 			StatRegistry.PERCENT_BPS, bonuses.magic_atk_bonus_bps))
-	return diag.is_valid()
+	return W2MasteryCombatStamp.create(family, bonuses.effective_level) if diag.is_valid() else null
 
 
 static func _append_family(rows: Array[TypedStatContribution], context: V101LoadoutContext,
@@ -213,7 +215,8 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	if not diag.is_valid():
 		return {}
 	var primary: EffectivePrimarySnapshot = paired.primary if paired != null else null
-	var preview := state.preview_stat_inputs_v101(context.level, rows, primary)
+	var mastery: W2MasteryCombatStamp = paired.mastery if paired != null else null
+	var preview := state.preview_stat_inputs_v101(context.level, rows, primary, mastery)
 	diag.merge(preview.diagnostics)
 	if not preview.accepted:
 		return {}
@@ -232,7 +235,7 @@ static func checkpoint_command(current: V101ProfileItems, profile: Dictionary,
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
 		return {}
-	var change := state.change_stat_inputs_v101(context.level, rows, primary)
+	var change := state.change_stat_inputs_v101(context.level, rows, primary, mastery)
 	# No fallible external work follows promotion. Invariant: application caller
 	# exclusively owns the boundary and storage hooks never mutate actor/profile.
 	assert(change.accepted and change.hp_after == preview.hp_after and change.new_max_hp == preview.new_max_hp)

@@ -30,6 +30,8 @@ var _attempt_id: int = 0
 var _skip_spawn_pass: bool = false
 var _player_source_bound: bool = false
 var _last_start_cancelled: Array[SpawnResult] = []
+var _w2_origin_phase_step: StepResult
+var _w2_origin_phase_proofs: Dictionary[int, W2LethalOriginStep] = {}
 
 
 func _init(arena: ArenaDefinition = null) -> void:
@@ -67,6 +69,8 @@ func stop() -> Array[SpawnResult]:
 	if _host.weapon_rebind_in_progress():
 		return []
 	_player_source_bound = false
+	_w2_origin_phase_step = null
+	_w2_origin_phase_proofs.clear()
 	var cancelled: Array[SpawnResult] = _spawner.stop()
 	_host.stop()
 	if is_instance_valid(_clock):
@@ -167,9 +171,30 @@ func skip_spawn_pass() -> void:
 	_skip_spawn_pass = true
 
 
+## Available only to the synchronous pre-spawn application callback for this
+## exact step. Never accept unregistered targets or reconstituted history.
+func w2_lethal_origin_for_step(step_result: StepResult, player: ActorRef,
+		victim: ActorRef) -> W2LethalOriginStep:
+	if (step_result == null or step_result != _w2_origin_phase_step or victim == null
+			or step_result.generation != _generation_counter or step_result.attempt_id != _attempt_id
+			or not _host.is_running() or _host.is_quiescent() or step_result.tick + 1 != _host.tick()):
+		return null
+	var proof: W2LethalOriginStep = _w2_origin_phase_proofs.get(victim.actor_id)
+	if proof == null or not proof.matches(step_result, player, victim):
+		return null
+	return proof.detached_for_spawn(_spawner.spawn_id_of(victim))
+
+
 func _on_host_stepped(result: StepResult) -> void:
 	_skip_spawn_pass = false
+	var outer := _w2_origin_phase_step == null
+	if outer:
+		_w2_origin_phase_step = result
+		_w2_origin_phase_proofs = _host._take_w2_lethal_origins(result)
 	phase5_pre_spawn.emit(result)
+	if outer:
+		_w2_origin_phase_step = null
+		_w2_origin_phase_proofs.clear()
 	if not _skip_spawn_pass:
 		_spawner.process(_host)
 	stepped.emit(result)

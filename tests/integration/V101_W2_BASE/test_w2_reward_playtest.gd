@@ -16,7 +16,7 @@ const FIRST_SPAWN: StringName = &"w1c0s0"
 const CLAIM: String = "char_1|1|w1c0s0"
 const WALLET := {"gold": "3", "cogs": "1"}
 const FROZEN_MASTERY := {"sword": 15, "wand": 12}
-const NOTICE := "W2 REWARD PLAYTEST · LOOT / XP ON"
+const NOTICE := "W2 REWARD PLAYTEST · MASTERY ON"
 
 var _view: SubViewport
 var _owns: bool
@@ -279,7 +279,9 @@ func _check_acceptance(c: Dictionary, before: Dictionary, rows: Array[Dictionary
 	assert_eq(hero.wallet, {"gold": str(SaveWireNumbers.MAX_SAFE_INTEGER), "cogs": "1"} if cap else WALLET)
 	assert_eq(hero.first_loot_state, V101ProfileSaveCodec.FIRST_LOOT_CONSUMED)
 	assert_eq(hero.reward_claim_ids, [CLAIM])
-	assert_eq(hero.mastery_by_family, FROZEN_MASTERY, "This existing adapter has no mastery binding.")
+	var bank := FROZEN_MASTERY.duplicate()
+	bank[family] = int(bank.get(family, 0)) + 100
+	assert_eq(hero.mastery_by_family, bank, "The actual landed weapon earns the same ordinary 1 XP once.")
 	assert_eq(hero.level, 2)
 	assert_eq(hero.exp, 0)
 	assert_eq(hero.earned_attribute_points, 5)

@@ -16,6 +16,11 @@ signal boundary_action_completed(action_id: int, value: Variant)
 
 const MAX_PENDING_BOUNDARY_ACTIONS: int = 32
 
+
+class W2KillCandidate extends RefCounted:
+	var impact: ActionImpact
+	var hit_event_id: int
+
 var _running: bool = false
 var _dispatch_depth: int = 0
 var _generation: int = 0
@@ -43,6 +48,11 @@ var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 # Bounded one-player witness, never a second actor or retained action entry.
 var _retired_w2_player: RetiredW2PlayerStep
 var _retired_w2_step: StepResult
+# A single trusted source per attempt. Ambiguous admitted player identity
+# disables the proof only; it never changes combat or actor lifecycle.
+var _w2_origin_player_id := 0
+var _w2_lethal_result: StepResult
+var _w2_lethal_origins: Dictionary[int, W2LethalOriginStep] = {}
 
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
@@ -91,6 +101,8 @@ func stop() -> void:
 	_dispatch_depth += 1
 	_running = false
 	_clear_retired_w2_player()
+	_clear_w2_lethal_origins()
+	_w2_origin_player_id = 0
 	_weapon_boundary.clear()
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
@@ -212,6 +224,10 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		combatant.attack_range = normal.range_units
 	_combatants[_next_actor_id] = combatant
 	_next_actor_id += 1
+	if (_typed_attempt and spawn.team == Combatant.Team.PLAYER and spawn.effective_primary != null
+			and _character_id != &"" and spawn.character_id == _character_id
+			and _bound_primary_weapon_active(combatant, ref.actor_id) != null):
+		_w2_origin_player_id = ref.actor_id if _w2_origin_player_id == 0 else -1
 	return ref.duplicate_ref()
 
 
@@ -694,8 +710,9 @@ func step() -> StepResult:
 			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
 		previous_centers = _delivery.centers_before_movement(_combatants)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
+	var lethal: Dictionary[int, W2KillCandidate] = {}
 	if _typed_attempt:
-		_phase_typed_impacts(result, action_diag, previous_centers)
+		_phase_typed_impacts(result, action_diag, previous_centers, lethal)
 	else:
 		var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
 		result.rejections.append_array(attack_result.rejections)
@@ -703,20 +720,24 @@ func step() -> StepResult:
 			result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id, _character_id))
 			_next_event_id += 1
 		_delivered_hit_keys.clear()  # keys only guard repeats within one tick
-	_phase_deaths(result)
+	_phase_deaths(result, lethal)
 	_tick += 1
 	var outer_step := _dispatch_depth == 1
-	if outer_step and _retired_w2_player != null:
-		_retired_w2_step = result
+	if outer_step:
+		if _retired_w2_player != null:
+			_retired_w2_step = result
+		if not _w2_lethal_origins.is_empty():
+			_w2_lethal_result = result
 	stepped.emit(result)
 	if outer_step:
 		_clear_retired_w2_player()
+		_clear_w2_lethal_origins()
 	_dispatch_depth -= 1
 	return result
 
 
 func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
-		previous_centers: Dictionary[int, Vector2]) -> void:
+		previous_centers: Dictionary[int, Vector2], lethal: Dictionary[int, W2KillCandidate]) -> void:
 	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
 	var outcomes := _scheduler.take_missed()
 	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
@@ -741,6 +762,8 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 			if outcome.contact_target != null:
 				event.other_actor = outcome.contact_target.duplicate_ref()
 				event.projectile_contact_point = outcome.projectile_contact_point
+			if _w2_origin_player_id > 0 and _dispatch_depth == 1 and event.killed:
+				_capture_w2_lethal_impact(outcome, event.event_id, lethal)
 		else:
 			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
 			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD
@@ -887,7 +910,52 @@ func _typed_selected_death_witness(event: SimEvent) -> RetiredW2PlayerStep:
 	return RetiredW2PlayerStep.from_typed_death(event, body.state.level(), active.origin_family_id)
 
 
-func _phase_deaths(result: StepResult) -> void:
+## One handoff to the synchronous CombatSession callback, never a public event
+## field or historical lookup. The host is drained before phase 5 is entered.
+func _take_w2_lethal_origins(step_result: StepResult) -> Dictionary[int, W2LethalOriginStep]:
+	if (not _running or not _typed_attempt or _dispatch_depth != 1 or step_result == null
+			or step_result != _w2_lethal_result or step_result.tick + 1 != _tick
+			or step_result.generation != _generation or step_result.attempt_id != _attempt_id
+			or step_result.character_id != _character_id):
+		return {}
+	var handed_off := _w2_lethal_origins
+	_w2_lethal_result = null
+	_w2_lethal_origins = {}
+	return handed_off
+
+
+func _clear_w2_lethal_origins() -> void:
+	_w2_lethal_result = null
+	_w2_lethal_origins.clear()
+
+
+func _capture_w2_lethal_impact(impact: ActionImpact, hit_event_id: int,
+		lethal: Dictionary[int, W2KillCandidate]) -> void:
+	var action := impact.action
+	var damage := impact.damage
+	if (not damage.killed or damage.applied <= 0 or action.source.actor_id != _w2_origin_player_id
+			or action.source.generation != _generation or action.attempt_id != _attempt_id
+			or action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]
+			or action.definition.origin_family_id not in V101ItemTemplate.TRIAL_FAMILIES):
+		return
+	var actual: ActorRef = impact.contact_target if impact.contact_target != null else action.target
+	var victim := _find(actual)
+	if (victim == null or victim.team != Combatant.Team.ENEMY or not victim.state.uses_typed_stats()
+			or not damage.target.equals(actual)):
+		return
+	var victim_id := actual.actor_id
+	# DamageResult.killed is unique per victim by contract. Refuse ambiguous
+	# proof defensively without changing the actual death or reward outcome.
+	if lethal.has(victim_id):
+		lethal[victim_id] = null
+	else:
+		var witness := W2KillCandidate.new()
+		witness.impact = impact
+		witness.hit_event_id = hit_event_id
+		lethal[victim_id] = witness
+
+
+func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate]) -> void:
 	var retired: RetiredW2PlayerStep
 	var ambiguous := false
 	var states: Array[ActorCombatState] = []
@@ -900,6 +968,11 @@ func _phase_deaths(result: StepResult) -> void:
 		result.events.append(event)
 		_next_event_id = death.event_id + 1
 		if _dispatch_depth == 1:
+			var pair: W2KillCandidate = lethal.get(death.actor.actor_id)
+			if pair != null:
+				var origin := W2LethalOriginStep.from_resolved_kill(pair.impact, death, pair.hit_event_id, _character_id)
+				if origin != null:
+					_w2_lethal_origins[death.actor.actor_id] = origin
 			var witness := _typed_selected_death_witness(event)
 			if witness != null:
 				ambiguous = ambiguous or retired != null
