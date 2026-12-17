@@ -8,11 +8,16 @@ extends RefCounted
 const PHYSICAL: StringName = &"physical"
 const MAGIC: StringName = &"magic"
 # Pilot arithmetic guard, not a production balance cap.
-const MAX_COEFFICIENT_BPS: int = 1000000
+const MAX_DAMAGE_MULTIPLIER: int = 100
+const MAX_COEFFICIENT_BPS: int = MAX_DAMAGE_MULTIPLIER * StatRegistry.BPS
+# One channel ATK term and at most one effective-primary term.
+const MAX_PRE_DEFENSE_AMOUNT: int = 2 * MAX_DAMAGE_MULTIPLIER * StatRegistry.MAX_VALUE
 
 var damage_channel: StringName = PHYSICAL
 var coefficient_bps: int = StatRegistry.BPS
 var typed: bool = false
+## -1 is the historical attack/coefficient path, not a prepared damage amount.
+var pre_defense_amount: int = -1
 
 var source: ActorRef = ActorRef.none()
 var target: ActorRef = ActorRef.none()
@@ -61,7 +66,13 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "attack", "Attack outside pilot bounds.")
 		if coefficient_bps <= 0 or coefficient_bps > MAX_COEFFICIENT_BPS:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "coefficient_bps", "Coefficient outside pilot bounds.")
+		if pre_defense_amount < -1 or pre_defense_amount > MAX_PRE_DEFENSE_AMOUNT:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "pre_defense_amount",
+				"Prepared damage outside bounds.")
 	else:
+		if pre_defense_amount != -1:
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, "damage_request", "pre_defense_amount",
+				"Prepared damage requires a typed request.")
 		if attack < 1:
 			result.add(ValidationResult.CODE_NOT_POSITIVE, "damage_request", "attack", "Attack must be >= 1.")
 		if damage_channel != PHYSICAL or coefficient_bps != StatRegistry.BPS:

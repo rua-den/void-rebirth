@@ -21,6 +21,12 @@ var category: StringName = NORMAL
 var delivery_kind: StringName = MELEE
 var damage_channel: StringName = DamageRequest.PHYSICAL
 var coefficient_bps: int = StatRegistry.BPS
+## At most one typed effective-primary term in the W2 damage expression.
+## This does not refer to spent allocation points or a caller-supplied property.
+var supplemental_attribute_id: StringName = &""
+var supplemental_coefficient_bps: int = 0
+## Split the rounded aggregate into the consecutive owed strict melee impacts.
+var split_total_pre_defense: bool = false
 var range_units: float = 0.0
 var windup_ticks: int = 0
 var recovery_ticks: int = 1
@@ -71,6 +77,21 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "damage_channel", "Unknown damage channel.")
 	if coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "Coefficient outside pilot bounds.")
+	if supplemental_attribute_id == &"":
+		if supplemental_coefficient_bps != 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "supplemental_coefficient_bps",
+				"Supplemental coefficient needs an effective-primary ID.")
+	elif (not AttributeAllocation.IDS.has(supplemental_attribute_id) or supplemental_coefficient_bps <= 0
+			or supplemental_coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "supplemental_attribute",
+			"Expected a supported effective-primary ID and a bounded positive coefficient.")
+	if supplemental_attribute_id != &"" and not impact_offsets.is_empty() and not split_total_pre_defense:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "supplemental_attribute",
+			"Supplemental sequences must opt into the supported aggregate split.")
+	if split_total_pre_defense and (delivery_kind != MELEE or impact_offsets.size() < 2
+			or not stop_on_invalid_original_target):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "split_total_pre_defense",
+			"Aggregate splitting is only supported for strict sequential melee.")
 	if not is_finite(range_units) or range_units < 0.0 or range_units > StatRegistry.MAX_MOVE_SPEED:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "range_units", "Invalid pilot range.")
 	if windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS:
@@ -147,6 +168,10 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 		previous = offset
 
 
+func uses_pre_defense_math() -> bool:
+	return supplemental_attribute_id != &"" or split_total_pre_defense
+
+
 func sweeps_selected_target() -> bool:
 	return delivery_kind == PROJECTILE and projectile_collision in [&"", SWEPT_SELECTED_TARGET]
 
@@ -163,6 +188,9 @@ func duplicate_def() -> ActionDef:
 	copy.delivery_kind = delivery_kind
 	copy.damage_channel = damage_channel
 	copy.coefficient_bps = coefficient_bps
+	copy.supplemental_attribute_id = supplemental_attribute_id
+	copy.supplemental_coefficient_bps = supplemental_coefficient_bps
+	copy.split_total_pre_defense = split_total_pre_defense
 	copy.range_units = range_units
 	copy.windup_ticks = windup_ticks
 	copy.recovery_ticks = recovery_ticks
