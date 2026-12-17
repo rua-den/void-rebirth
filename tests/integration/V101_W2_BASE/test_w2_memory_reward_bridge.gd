@@ -40,18 +40,22 @@ class AwardFixture extends V101ProfileRuntime.MemoryRewardStager:
 			row["exp_reserve"] += award.discarded
 			var id := V101W2TrialWeaponDefinitions.schema2_template_id(&"slingshot")
 			picked = draws.randi_range(20, 25)
-			owner = owner.stage_admit(selected, id, &"bronze",
-				[ItemRolledValue.create(&"", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, picked)], [], diag)
-			if owner == null:
-				return null
-			var item := String(owner.inventory(selected).back())
+			var full := owner.inventory(selected).size() >= V101ProfileItems.PACK_CAPACITY
+			var item := ""
+			if not full:
+				owner = owner.stage_admit(selected, id, &"bronze",
+					[ItemRolledValue.create(&"", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, picked)], [], diag)
+				if owner == null:
+					return null
+				item = String(owner.inventory(selected).back())
 			var key := RewardEntitlementKey.create(selected, claim.attempt_id, claim.spawn_id)
 			row.reward_claim_ids.append(key.to_string_key())
 			row.first_loot_state = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
 			row.wallet.gold = str(int(row.wallet.gold) + 7)
 			row.wallet.cogs = str(int(row.wallet.cogs) + 2)
 			out.receipts.append({"spawn_id": String(claim.spawn_id), "origin_family": String(claim.origin_family),
-				"exp": amount, "loot_status": LootDelivery.STATUS_ADMITTED, "loot_template_id": String(id),
+				"exp": amount, "loot_status": LootDelivery.STATUS_REJECTED if full else LootDelivery.STATUS_ADMITTED,
+				"loot_template_id": String(id),
 				"loot_item_instance_id": item, "wallet_credit": {"gold": 7, "cogs": 2}})
 		if progress.level != start and not allocation.grant_levels(start, progress.level, &"base"):
 			return null
@@ -158,7 +162,7 @@ func _hashes() -> Array[String]:
 	return result
 
 
-func _start(fixture: AwardFixture) -> Dictionary:
+func _start(fixture: AwardFixture, full_pack: bool = false) -> Dictionary:
 	var policy := _fixture_policy()
 	var primer := _open(policy)
 	await get_tree().process_frame
@@ -170,6 +174,21 @@ func _start(fixture: AwardFixture) -> Dictionary:
 	assert_true(first.equip("item_4", storage.revision()).accepted)
 	var seeded := storage.snapshot()
 	seeded.characters.char_1.exp = ExpFixtureData.w1_table().exp_to_next(1) - 100
+	if full_pack:
+		var setup_diag := ValidationResult.new()
+		var owner := V101ItemWireCodec.decode(seeded, policy.catalog(setup_diag), setup_diag)
+		assert_not_null(owner, setup_diag.summary())
+		if owner == null:
+			return {}
+		while owner.inventory(&"char_1").size() < V101ProfileItems.PACK_CAPACITY:
+			owner = owner.stage_admit(&"char_1", V101W2TrialWeaponDefinitions.schema2_template_id(&"slingshot"), &"bronze",
+				[ItemRolledValue.create(&"", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 20)], [], setup_diag)
+			assert_not_null(owner, setup_diag.summary())
+			if owner == null:
+				return {}
+		seeded.merge(V101ItemWireCodec.encode_item_fields(owner, setup_diag), true)
+		seeded.characters.char_1.merge(V101ItemWireCodec.encode_location(owner, &"char_1"), true)
+		assert_true(setup_diag.is_valid(), setup_diag.summary())
 	assert_true(first.profile_store.save_snapshot(SaveSnapshot.create(seeded)).succeeded())
 	primer.set("_quit_checkpointed", true)
 	primer.queue_free()
@@ -451,3 +470,104 @@ func test_already_accepted_reward_survives_later_player_death_and_checkpoint_fai
 	assert_eq(actual.characters.char_1.inventory, accepted.characters.char_1.inventory)
 	assert_eq(game.profile_store.load_snapshot().snapshot.duplicate_data(), actual)
 	assert_false(runtime.has_checkpoint_changes())
+
+
+class ExtraReceiptFixture extends AwardFixture:
+	func stage(profile: Dictionary, owner: V101ProfileItems, claims: Array[Dictionary],
+			table: LevelingTable, draws: RandomNumberGenerator, diag: ValidationResult) -> V101ProfileRuntime.MemoryRewardBatch:
+		var staged := super.stage(profile, owner, claims, table, draws, diag)
+		if staged == null:
+			return null
+		for event: Dictionary in staged.receipts:
+			# These are invented fixture values, not a profile read or PII.
+			event["opaque_fixture_profile_fields"] = {"synthetic": true, "seed_marker": 493}
+			event["selected_profile"] = {"fixture_selected": "must_not_leave_stage"}
+			event["other_profile"] = [{"fixture_other": "must_not_leave_stage"}, RefCounted.new()]
+			event["wallet_credit"]["nested_profile"] = {"fixture_private_wallet": 53}
+			event["wallet_credit"]["object"] = RefCounted.new()
+			event["loot_family_id"] = "slingshot"
+			event["loot_quality_id"] = "bronze"
+			event["loot_first_ordinary_offer"] = true
+			if event["loot_status"] == LootDelivery.STATUS_REJECTED:
+				event["loot_rejection_reason"] = "inventory_full"
+				event["wallet_credit"]["capped_gold"] = []
+				event["wallet_credit"]["capped_cogs"] = 0
+			else:
+				event["wallet_credit"]["gold"] = SaveWireNumbers.MAX_SAFE_INTEGER + 9
+				event["wallet_credit"]["capped_gold"] = -7
+				event["wallet_credit"]["capped_cogs"] = SaveWireNumbers.MAX_SAFE_INTEGER + 31
+				event["wallet_credit"]["error"] = "synthetic_unknown_not_public"
+		return staged
+
+
+func _reward_palette_scene(full_pack: bool) -> void:
+	if not _guard():
+		return
+	var fixture := ExtraReceiptFixture.new()
+	var scope := await _start(fixture, full_pack)
+	if scope.is_empty():
+		return
+	var game: MvpGame = scope.game
+	var runtime: V101ProfileRuntime = scope.runtime
+	var original := runtime.snapshot()
+	var files := _hashes()
+	var events: Array[Dictionary] = []
+	game.event_published.connect(func(data: Dictionary) -> void:
+		if data.type == "enemy_reward":
+			events.append(data.duplicate())
+	)
+	assert_true(_finish_kill(game, scope.foe))
+	assert_eq(fixture.calls, 1)
+	assert_eq(events.size(), 1)
+	if events.is_empty():
+		return
+	var event := events[0]
+	var public_keys: Array[String] = ["type", "attempt_id", "session_generation", "character_id", "exp_scale",
+		"spawn_id", "exp", "origin_family", "loot_status", "loot_template_id", "loot_family_id",
+		"loot_quality_id", "loot_first_ordinary_offer", "wallet_credit"]
+	public_keys.append("loot_rejection_reason" if full_pack else "loot_item_instance_id")
+	var actual_keys: Array[String] = []
+	actual_keys.assign(event.keys())
+	actual_keys.sort()
+	public_keys.sort()
+	assert_eq(actual_keys, public_keys, "The actual published event must have only the scalar wire palette plus wallet.")
+	assert_false(event.has("opaque_fixture_profile_fields"))
+	assert_false(event.has("selected_profile"))
+	assert_false(event.has("other_profile"))
+	assert_eq(event["origin_family"], "gloves")
+	assert_eq(event["exp"], 100)
+	assert_eq(event["loot_family_id"], "slingshot")
+	assert_eq(event["loot_quality_id"], "bronze")
+	assert_true(bool(event["loot_first_ordinary_offer"]))
+	var expected_wallet := {"gold": 7, "cogs": 2, "capped_gold": 0,
+		"capped_cogs": 0 if full_pack else SaveWireNumbers.MAX_SAFE_INTEGER}
+	assert_eq(event["wallet_credit"], expected_wallet,
+		"Only bounded exact integers; visible paid amount cannot exceed the accepted wallet.")
+	var result := runtime.snapshot()
+	assert_eq(result.characters.char_1.wallet, {"gold": "7", "cogs": "2"},
+		"Presentation uses typed numbers; the durable profile remains decimal-string exact.")
+	assert_eq(result.characters.char_1.level, 2)
+	assert_eq(result.characters.char_1.reward_claim_ids.size(), 1)
+	assert_eq(_hashes(), files, "This is still memory-only before the normal checkpoint.")
+	if full_pack:
+		assert_false(event.has("loot_item_instance_id"))
+		assert_eq(event["loot_status"], LootDelivery.STATUS_REJECTED)
+		assert_eq(event["loot_rejection_reason"], "inventory_full")
+		assert_eq(result.next_item_counter, original.next_item_counter)
+		assert_eq(result.item_instances, original.item_instances)
+		assert_eq(result.characters.char_1.inventory.size(), V101ProfileItems.PACK_CAPACITY)
+		assert_true(String(scope.main.get("_feedback")).contains("INVENTORY FULL"))
+	else:
+		assert_eq(event["loot_status"], LootDelivery.STATUS_ADMITTED)
+		assert_eq(event["loot_item_instance_id"], "item_6")
+		assert_eq(result.next_item_counter, 7)
+		assert_eq(runtime.item(&"item_6").main_stats()[0].value, fixture.picked)
+		assert_eq(String(scope.main.get("_new_pack_item")), "item_6")
+
+
+func test_memory_palette_never_broadcasts_arbitrary_receipt_metadata() -> void:
+	await _reward_palette_scene(false)
+
+
+func test_memory_palette_preserves_actual_full_pack_notice_and_wallet_without_extra_fields() -> void:
+	await _reward_palette_scene(true)

@@ -606,7 +606,7 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 
 	var candidate := staged.profile.duplicate(true)
 	var receipts: Array[Dictionary] = []
-	receipts.assign(staged.receipts.duplicate(true))
+	receipts.assign(staged.receipts)  # Read proposals; never recurse into arbitrary producer metadata.
 	diag.merge(_store.validate_v101_candidate(candidate))
 	if not diag.is_valid():
 		return none
@@ -633,6 +633,7 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 			or not _matches_live_reward_binding(host, player, live, previous, int(current_row["level"]))):
 		_w2_reward_problem(diag, "scope", "Live state changed while validating the staged reward.")
 		return none
+	var events := _memory_reward_events(receipts, candidate, selected, current_row)
 	# Final mutation window is synchronous. No dependency, signal or IO call
 	# occurs between stat/HP authority, ownership revision and RNG publication.
 	if preview != null:
@@ -643,7 +644,98 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
 	_publish(candidate, owner, _revision + 1)
 	rng.state = draws.state
-	return receipts
+	return events
+
+
+## Staged receipts belong to the private reward dependency. Publish a fresh,
+## scalar palette instead of recursively copying or exposing that object graph.
+## The actual accepted wallet arc bounds displayed credits across the whole batch.
+func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
+		selected: String, previous: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var admitted: Dictionary = candidate["item_instances"]
+	var committed_wallet: Dictionary = candidate["characters"][selected]["wallet"]
+	var original_wallet: Dictionary = previous["wallet"]
+	var remaining := {"gold": int(committed_wallet["gold"]) - int(original_wallet["gold"]),
+		"cogs": int(committed_wallet["cogs"]) - int(original_wallet["cogs"])}
+	for draft: Dictionary in receipts:
+		var status := _public_reward_id(draft.get("loot_status"))
+		if status not in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED,
+				LootDelivery.STATUS_NO_DROP, LootDelivery.STATUS_INVALID]:
+			status = LootDelivery.STATUS_INVALID
+		var item_id := _public_reward_id(draft.get("loot_item_instance_id"))
+		var wire_item: Dictionary = admitted.get(String(item_id), {})
+		if status == LootDelivery.STATUS_ADMITTED and wire_item.is_empty():
+			status = LootDelivery.STATUS_INVALID
+		var template_id := &""
+		if status == LootDelivery.STATUS_ADMITTED:
+			template_id = _public_reward_id(wire_item.get("template_id"))
+		elif status == LootDelivery.STATUS_REJECTED:
+			template_id = _public_reward_id(draft.get("loot_template_id"))
+		var template: V101ItemTemplate = _catalog.get(template_id)
+		if template == null:
+			template_id = &""
+			if status in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED]:
+				status = LootDelivery.STATUS_INVALID
+		var event := {"spawn_id": String(draft["spawn_id"]),
+			"origin_family": String(draft["origin_family"]), "exp": _public_reward_integer(draft["exp"]),
+			"loot_status": status, "loot_template_id": String(template_id)}
+		if status == LootDelivery.STATUS_ADMITTED:
+			event["loot_item_instance_id"] = String(item_id)
+		if template != null:
+			# Optional W2 loot descriptors come from matching catalog/item
+			# values, not unchecked strings or extra producer fields.
+			if draft.has("loot_family_id"):
+				event["loot_family_id"] = String(template.weapon_family_id)
+			var quality := _public_reward_id(wire_item.get("quality_id")) if status == LootDelivery.STATUS_ADMITTED \
+				else _public_reward_id(draft.get("loot_quality_id"))
+			if draft.has("loot_quality_id") and template.allowed_quality_ids.has(quality):
+				event["loot_quality_id"] = String(quality)
+			if typeof(draft.get("loot_first_ordinary_offer")) == TYPE_BOOL:
+				event["loot_first_ordinary_offer"] = draft["loot_first_ordinary_offer"]
+		elif status == LootDelivery.STATUS_NO_DROP or status == LootDelivery.STATUS_INVALID:
+			# Existing typed producer can intentionally emit empty descriptors.
+			if draft.get("loot_family_id") == "":
+				event["loot_family_id"] = ""
+			if draft.get("loot_quality_id") == "":
+				event["loot_quality_id"] = ""
+			if typeof(draft.get("loot_first_ordinary_offer")) == TYPE_BOOL and not draft["loot_first_ordinary_offer"]:
+				event["loot_first_ordinary_offer"] = false
+		if status == LootDelivery.STATUS_REJECTED:
+			var rejection := _public_reward_id(draft.get("loot_rejection_reason"))
+			if rejection in [V101ProfileItems.CODE_FULL, &"item_counter_exhausted"]:
+				event["loot_rejection_reason"] = String(rejection)
+		elif status == LootDelivery.STATUS_INVALID:
+			var loot_error := _public_reward_id(draft.get("loot_error"))
+			if loot_error in [&"invalid_w2_equipment_claim", &"unknown_w2_equipment_group", &"w2_equipment_draw_exhausted"]:
+				event["loot_error"] = String(loot_error)
+		var raw_wallet: Variant = draft.get("wallet_credit")
+		if raw_wallet is Dictionary:
+			var wallet := {"gold": 0, "cogs": 0, "capped_gold": 0, "capped_cogs": 0}
+			for coin: String in V101ProfileSaveCodec.WALLET_FIELDS:
+				var paid := mini(remaining[coin], _public_reward_integer(raw_wallet.get(coin)))
+				remaining[coin] -= paid
+				wallet[coin] = paid
+				var capped := "capped_" + coin
+				wallet[capped] = _public_reward_integer(raw_wallet.get(capped))
+			var error := _public_reward_id(raw_wallet.get("error"))
+			if error in [V101CurrencyRoll.ERROR_UNKNOWN_GROUP, V101CurrencyRoll.ERROR_INVALID_CLAIM,
+					V101CurrencyRoll.ERROR_DRAW_EXHAUSTED]:
+				wallet["error"] = String(error)
+			event["wallet_credit"] = wallet
+		result.append(event)
+	return result
+
+
+static func _public_reward_integer(raw: Variant) -> int:
+	# Do not coerce strings, bools or floats, even if they look numeric.
+	return clampi(raw, 0, SaveWireNumbers.MAX_SAFE_INTEGER) if typeof(raw) == TYPE_INT else 0
+
+
+static func _public_reward_id(raw: Variant) -> StringName:
+	if (not raw is String and not raw is StringName) or String(raw).length() > 128:
+		return &""
+	return StringName(raw)
 
 
 func _matches_live_reward_binding(host: SimulationHost, player: ActorRef, live: ActorCombatState,
