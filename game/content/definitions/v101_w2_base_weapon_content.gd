@@ -44,6 +44,31 @@ class PrimaryPercent extends RefCounted:
 		return out
 
 
+## Detached result of resolving both sides of one authored equipped group.
+## Combat consumers receive copies, never the authored rows or a borrowed
+## primary snapshot supplied by a caller.
+class BoundEquippedPassive extends RefCounted:
+	var _family_id: StringName
+	var _source_id: StringName
+	var _primary_snapshot: EffectivePrimarySnapshot
+	var _combat: Array[TypedStatContribution] = []
+
+	func family_id() -> StringName:
+		return _family_id
+
+	func source_id() -> StringName:
+		return _source_id
+
+	func primary_snapshot() -> EffectivePrimarySnapshot:
+		return _primary_snapshot.duplicate_snapshot() if _primary_snapshot != null else null
+
+	func combat_rows() -> Array[TypedStatContribution]:
+		var out: Array[TypedStatContribution] = []
+		for row: TypedStatContribution in _combat:
+			out.append(row.duplicate_contribution())
+		return out
+
+
 ## One unit of equipped provenance, irrespective of its number of effects.
 ## Primary rows are authoring, not allocated points or generic combat stats.
 class EquippedPassive extends RefCounted:
@@ -71,6 +96,31 @@ class EquippedPassive extends RefCounted:
 			out.append(row.duplicate_contribution())
 		return out
 
+
+	## Internal bridge for a validated group from the authored compiler. Verify
+	## the source before resolving the family tag, even when every value is zero.
+	func _bind(family: StringName, allocation: AttributeAllocation,
+			diag: ValidationResult) -> BoundEquippedPassive:
+		if diag == null or not diag.is_valid():
+			return null
+		var expected_source := V101W2BaseWeaponContent._expected_passive_source(family)
+		if expected_source == &"" or _source_id != expected_source:
+			diag.add(ValidationResult.CODE_UNKNOWN_KIND, String(_source_id), "passive.source_id",
+				"Passive group source does not match the equipped family.")
+			return null
+		var terms: Array[EffectivePrimarySnapshot.PassiveTerm] = []
+		for row: PrimaryPercent in _primary:
+			terms.append(EffectivePrimarySnapshot.PassiveTerm.create(row.attribute_id, row.basis_points))
+		var primary := EffectivePrimarySnapshot.from_allocation(allocation, family, family, terms, diag)
+		if primary == null or not diag.is_valid():
+			return null
+		var out := BoundEquippedPassive.new()
+		out._family_id = family
+		out._source_id = _source_id
+		out._primary_snapshot = primary
+		for row: TypedStatContribution in _combat:
+			out._combat.append(row.duplicate_contribution())
+		return out
 
 static func normal_action(family: StringName, diag: ValidationResult) -> ActionDef:
 	if not _known_family(family, diag):
@@ -189,6 +239,25 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 			primary = [PrimaryPercent.make(AttributeAllocation.AGI, 500)]
 	return compile_passive_group(source, combat, primary, diag)
 
+
+## Select the active authored family internally, then resolve one trusted
+## allocation against that same group's primary and direct combat effects.
+static func resolve_equipped_passive(family: StringName, allocation: AttributeAllocation,
+		diag: ValidationResult) -> BoundEquippedPassive:
+	if diag == null:
+		return null
+	var group := equipped_passive(family, diag)
+	return group._bind(family, allocation, diag) if group != null else null
+
+
+static func _expected_passive_source(family: StringName) -> StringName:
+	match family:
+		&"sword":
+			return &"w1_sword_passive"
+		&"wand":
+			return &"w1_wand_passive"
+		_:
+			return V101W2TrialWeaponDefinitions.passive_id(family)
 
 ## Bounded additive compiler of one equipped passive group. Combat outputs
 ## remain ordinary shared contribution rows; primary inputs remain separate.
