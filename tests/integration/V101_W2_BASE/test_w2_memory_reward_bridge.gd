@@ -1,0 +1,453 @@
+extends GutTest
+## Real scene fixture for the dormant memory bridge. Its starter stats, drop
+## results and XP context are test input only, never owner balance/loot policy.
+
+const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
+const W2 = V101W2PlaytestPolicy.SAVE_DIRECTORY
+const W1 = ProfileSaveStore.V101_DIRECTORY
+var _view: SubViewport
+var _owns: bool = false
+
+
+class FixtureMain extends "res://game/presentation/mvp/mvp_main.gd":
+	func _launch_user_args() -> PackedStringArray:
+		return PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])
+
+
+class AwardFixture extends V101ProfileRuntime.MemoryRewardStager:
+	var calls: int = 0
+	var picked: int = 0
+	var rewrite_tactics: bool = false
+
+	func stage(profile: Dictionary, owner: V101ProfileItems, claims: Array[Dictionary],
+			table: LevelingTable, draws: RandomNumberGenerator, diag: ValidationResult) -> V101ProfileRuntime.MemoryRewardBatch:
+		calls += 1
+		var selected := StringName(profile["last_character_id"])
+		var row: Dictionary = profile.characters[String(selected)]
+		var progress := ProgressionRecord.from_dict(row, table, diag)
+		var allocation := AttributeAllocation.restore(int(row.level), &"base", int(row.earned_attribute_points),
+			row.attribute_allocations, int(row.unspent_attribute_points), diag)
+		if progress == null or allocation == null:
+			return null
+		var start := progress.level
+		var out := V101ProfileRuntime.MemoryRewardBatch.new()
+		for claim: Dictionary in claims:
+			var amount := LevelingService.exp_for_kill(table, claim.profile_id, int(claim.scale_wave), diag)
+			var award := LevelingService.apply_exp(progress, table, amount)
+			diag.merge(award.diagnostics)
+			if not award.accepted:
+				return null
+			row["exp_reserve"] += award.discarded
+			var id := V101W2TrialWeaponDefinitions.schema2_template_id(&"slingshot")
+			picked = draws.randi_range(20, 25)
+			owner = owner.stage_admit(selected, id, &"bronze",
+				[ItemRolledValue.create(&"", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, picked)], [], diag)
+			if owner == null:
+				return null
+			var item := String(owner.inventory(selected).back())
+			var key := RewardEntitlementKey.create(selected, claim.attempt_id, claim.spawn_id)
+			row.reward_claim_ids.append(key.to_string_key())
+			row.first_loot_state = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
+			row.wallet.gold = str(int(row.wallet.gold) + 7)
+			row.wallet.cogs = str(int(row.wallet.cogs) + 2)
+			out.receipts.append({"spawn_id": String(claim.spawn_id), "origin_family": String(claim.origin_family),
+				"exp": amount, "loot_status": LootDelivery.STATUS_ADMITTED, "loot_template_id": String(id),
+				"loot_item_instance_id": item, "wallet_credit": {"gold": 7, "cogs": 2}})
+		if progress.level != start and not allocation.grant_levels(start, progress.level, &"base"):
+			return null
+		row["level"] = progress.level
+		row["exp"] = progress.exp_points
+		row["earned_attribute_points"] = allocation.earned()
+		row["unspent_attribute_points"] = allocation.unspent()
+		profile.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+		row.merge(V101ItemWireCodec.encode_location(owner, selected), true)
+		if rewrite_tactics:
+			row.tactical_rules.preference = "aggressive"
+		out.profile = profile
+		return out
+
+
+func _guard() -> bool:
+	var name := String(ProjectSettings.get_setting("application/config/custom_user_dir_name", ""))
+	var suffix := name.trim_prefix("void-rebirth-test-")
+	var actual := ProjectSettings.globalize_path("user://").simplify_path().replace("\\", "/").trim_suffix("/")
+	var expected := OS.get_environment("VOID_BOOTSTRAP_ISOLATED_USER").simplify_path().replace("\\", "/").trim_suffix("/")
+	var safe := bool(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)) \
+		and name.begins_with("void-rebirth-test-") and suffix.length() == 12 \
+		and suffix.is_valid_hex_number() and expected.is_absolute_path() \
+		and actual == expected and actual.get_file() == name
+	assert_true(safe, "Expected exact disposable bootstrap namespace before all save I/O.")
+	if not safe:
+		return false
+	for directory: String in [W1, W2, "user://saves/"]:
+		var clean := not DirAccess.dir_exists_absolute(directory) or DirAccess.get_files_at(directory).is_empty()
+		assert_true(clean, "Existing namespace refused: " + directory)
+		if not clean:
+			return false
+	_owns = true
+	_view = SubViewport.new()
+	_view.size = Vector2i(1920, 1080)
+	add_child(_view)
+	return true
+
+
+func after_each() -> void:
+	if is_instance_valid(_view):
+		_view.free()
+	_view = null
+	if not _owns:
+		return
+	for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME, ProfileSaveStore.TEMP_NAME]:
+		if FileAccess.file_exists(W2 + name):
+			DirAccess.remove_absolute(W2 + name)
+	_owns = false
+
+
+func _fixture_policy() -> V101W2PlaytestPolicy:
+	var diag := ValidationResult.new()
+	var rows: Array[V101W2PlaytestPolicy.StarterRow] = []
+	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		var stat := StatRegistry.MAGIC_ATK if family == &"wand" else StatRegistry.PHYSICAL_ATK
+		var template := V101W2TrialWeaponDefinitions.compile_schema2_item(family, [&"bronze"],
+			[ItemRollRule.create(&"bronze", &"", stat, StatRegistry.FLAT, 20, 25)], [], diag)
+		assert_not_null(template, diag.summary())
+		rows.append(V101W2PlaytestPolicy.StarterRow.create(
+			template, [ItemRolledValue.create(&"", stat, StatRegistry.FLAT, 20)]))
+	var policy := V101W2PlaytestPolicy.create(rows, diag)
+	assert_not_null(policy, diag.summary())
+	return policy
+
+
+func _open(policy: V101W2PlaytestPolicy) -> Control:
+	var main := MAIN.instantiate() as Control
+	main.set_script(FixtureMain)
+	main.set("w2_playtest_policy", policy)
+	_view.add_child(main)
+	return main
+
+
+func _pointer(main: Control, button_id: String) -> void:
+	var button := main.find_child(button_id, true, false) as Button
+	assert_not_null(button, button_id)
+	if button == null:
+		return
+	assert_false(button.disabled, button_id + " is enabled")
+	var position := button.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = position
+	motion.global_position = position
+	_view.push_input(motion, true)
+	await get_tree().process_frame
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = position
+		event.global_position = position
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		event.pressed = down
+		_view.push_input(event, true)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _hashes() -> Array[String]:
+	var result: Array[String] = []
+	for part: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		var path := W2 + part
+		result.append(FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "")
+	return result
+
+
+func _start(fixture: AwardFixture) -> Dictionary:
+	var policy := _fixture_policy()
+	var primer := _open(policy)
+	await get_tree().process_frame
+	var first: MvpGame = primer.get("_game")
+	var storage: V101ProfileRuntime = primer.get("v101_profile_runtime")
+	assert_not_null(first)
+	if first == null or storage == null:
+		return {}
+	assert_true(first.equip("item_4", storage.revision()).accepted)
+	var seeded := storage.snapshot()
+	seeded.characters.char_1.exp = ExpFixtureData.w1_table().exp_to_next(1) - 100
+	assert_true(first.profile_store.save_snapshot(SaveSnapshot.create(seeded)).succeeded())
+	primer.set("_quit_checkpointed", true)
+	primer.queue_free()
+	await get_tree().process_frame
+
+	var main := _open(policy)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_not_null(game)
+	if game == null or runtime == null:
+		return {}
+	assert_false(runtime.has_reward_pilot(), "Normal isolated launch has no implicit memory or fixture producer.")
+	var diag := ValidationResult.new()
+	assert_true(runtime.bind_playtest_memory_rewards(fixture, diag), diag.summary())
+	assert_false(runtime.bind_playtest_memory_rewards(AwardFixture.new(), ValidationResult.new()))
+	await _pointer(main, "StartRun")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	if game.app_state != MvpGame.AppState.RUNNING:
+		return {}
+	var foe := _park_real_foe(game)
+	assert_false(foe.is_none(), "Use the scheduled actor with real spawn/reward metadata.")
+	if foe.is_none():
+		return {}
+	return {"policy": policy, "main": main, "game": game, "runtime": runtime, "foe": foe}
+
+
+func _park_real_foe(game: MvpGame) -> ActorRef:
+	var host := game.session.host()
+	for ignored: int in 40:
+		var combatants: Dictionary = host.get("_combatants")
+		var sources: Array[IntentSource] = host.get("_sources")
+		for source: IntentSource in sources.duplicate():
+			if source is EnemyChaseSource:
+				sources.erase(source)
+		for snap: CombatantSnapshot in host.snapshot().actors:
+			if snap.team == Combatant.Team.ENEMY:
+				var owner: Combatant = combatants[game.director.player.actor_id]
+				var foe: Combatant = combatants[snap.actor.actor.actor_id]
+				foe.position = owner.position + Vector2(24, 0)
+				return snap.actor.actor
+		game.step()
+	return ActorRef.none()
+
+
+func _finish_kill(game: MvpGame, foe: ActorRef) -> bool:
+	for ignored: int in 300:
+		var step := game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if event.type == SimEvent.ATTACK_HIT and event.killed and event.other_actor.equals(foe):
+				return event.origin_family_id == &"gloves"
+	return false
+
+
+func test_real_memory_award_never_writes_per_kill_and_failed_return_keeps_exact_accepted_batch() -> void:
+	if not _guard():
+		return
+	var fixture := AwardFixture.new()
+	var c := await _start(fixture)
+	if c.is_empty():
+		return
+	var game: MvpGame = c.game
+	var runtime: V101ProfileRuntime = c.runtime
+	var rng: RandomNumberGenerator = game.get("_loot_rng")
+	var host := game.session.host()
+	var player: ActorRef = game.director.player
+	var live := host.actor_state(player)
+	var hp := live.hp()
+	var maximum := live.max_hp()
+	var files := _hashes()
+	assert_ne(files[0], "")
+	assert_ne(files[1], "")
+	var start_revision := runtime.revision()
+	var random_before := rng.state
+	var saves: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		saves[0] += 1
+		return true
+
+	var events: Array[Dictionary] = []
+	game.event_published.connect(func(data: Dictionary) -> void:
+		if data.type == "enemy_reward":
+			events.append(data.duplicate(true))
+	)
+	var duplicated: Array[bool] = []
+	game.session.phase5_pre_spawn.connect(func(packet: StepResult) -> void:
+		if duplicated.size() > 0 or not packet.events.any(func(event: SimEvent) -> bool:
+			return event.type == SimEvent.ACTOR_DIED and event.actor.equals(c.foe)):
+			return
+		assert_eq(fixture.calls, 1, "Production callback staged this real death before the replay probe.")
+		var ready_rng := rng.state
+		var off_scope := StepResult.new()
+		off_scope.ran = true
+		off_scope.tick = packet.tick
+		off_scope.generation = packet.generation
+		off_scope.character_id = packet.character_id
+		off_scope.attempt_id = packet.attempt_id + 1
+		off_scope.events = packet.events.duplicate()
+		var invalid := ValidationResult.new()
+		assert_true(runtime.apply_conquest_rewards(off_scope, game.director, player,
+			game.leveling_table, rng, invalid).is_empty())
+		assert_true(invalid.has_issue(V101LoadoutTransaction.CODE_SCOPE, "reward_attempt"))
+		var repeated := ValidationResult.new()
+		assert_true(runtime.apply_conquest_rewards(packet, game.director, player,
+			game.leveling_table, rng, repeated).is_empty())
+		assert_true(repeated.is_valid(), repeated.summary())
+		assert_eq(rng.state, ready_rng)
+		assert_eq(fixture.calls, 1)
+		duplicated.append(true)
+	)
+	assert_true(_finish_kill(game, c.foe))
+	assert_eq(duplicated, [true])
+	assert_eq(events.size(), 1)
+	assert_eq(fixture.calls, 1)
+	assert_eq(saves[0], 0, "Exactly zero disk attempts in a real phase-5 reward callback.")
+	assert_eq(_hashes(), files)
+	assert_eq(runtime.revision(), start_revision + 1)
+	assert_eq(runtime.durable_revision(), start_revision)
+	assert_true(runtime.has_checkpoint_changes())
+	assert_ne(rng.state, random_before)
+	var accepted_rng := rng.state
+	var accepted := runtime.snapshot()
+	assert_eq(accepted.characters.char_1.level, 2)
+	assert_eq(accepted.characters.char_1.exp, 0)
+	assert_eq(live.level(), 2)
+	assert_eq(live.hp() - hp, live.max_hp() - maximum)
+	assert_eq(live.effective_primary_snapshot().family_id(), &"gloves")
+	assert_eq(accepted.characters.char_1.wallet, {"gold": "7", "cogs": "2"})
+	assert_eq(accepted.characters.char_1.reward_claim_ids.size(), 1)
+	assert_eq(accepted.characters.char_1.inventory.back(), "item_6")
+	assert_eq(accepted.next_item_counter, 7)
+	assert_eq(runtime.item(&"item_6").main_stats()[0].value, fixture.picked)
+	assert_eq(runtime.weapon_family(), &"gloves")
+
+	await _pointer(c.main, "ReturnToMenu")
+	assert_eq(saves[0], 1, "Failure is the normal Return checkpoint, not entitlement acceptance.")
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_eq(runtime.snapshot(), accepted)
+	assert_eq(_hashes(), files)
+	assert_eq(rng.state, accepted_rng)
+	assert_eq(runtime.durable_revision(), start_revision)
+	assert_eq(fixture.calls, 1)
+	game.profile_store.fault_hook = Callable()
+	await _pointer(c.main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_false(runtime.has_checkpoint_changes())
+	assert_eq(runtime.snapshot(), accepted)
+	assert_eq(game.profile_store.load_snapshot().snapshot.duplicate_data(), accepted)
+	assert_eq(fixture.calls, 1, "Return retries the same bytes; it never calls the reward stager.")
+	assert_eq(rng.state, accepted_rng)
+	var main: Control = c.main
+	main.queue_free()
+	await get_tree().process_frame
+	var reopened := _open(c.policy)
+	await get_tree().process_frame
+	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	assert_not_null(loaded)
+	if loaded != null:
+		assert_eq(loaded.snapshot(), accepted)
+		assert_false(loaded.has_reward_pilot(), "A test dependency is not resurrected from save data.")
+
+
+func test_wrong_current_family_rejects_before_staging_real_death() -> void:
+	if not _guard():
+		return
+	var fixture := AwardFixture.new()
+	var c := await _start(fixture)
+	if c.is_empty():
+		return
+	var game: MvpGame = c.game
+	var runtime: V101ProfileRuntime = c.runtime
+	var host := game.session.host()
+	var live := host.actor_state(game.director.player)
+	var pair := runtime.playtest_binding(ValidationResult.new())
+	assert_not_null(pair)
+	if pair == null:
+		return
+	var diag := ValidationResult.new()
+	var forged := EffectivePrimarySnapshot.from_allocation(AttributeAllocation.new(), &"dagger", &"dagger", [], diag)
+	assert_true(live.change_stat_inputs_v101(live.level(), pair.rows, forged).accepted)
+	var before := runtime.snapshot()
+	var files := _hashes()
+	var rng: RandomNumberGenerator = game.get("_loot_rng")
+	var old_rng := rng.state
+	assert_true(_finish_kill(game, c.foe))
+	assert_eq(fixture.calls, 0, "A wrong installed typed-primary family never gets to the stager.")
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(_hashes(), files)
+	assert_eq(rng.state, old_rng)
+	assert_true(game.last_message.contains("reward_bridge"))
+
+
+func test_valid_wire_but_unrelated_rewrite_is_refused_before_any_publish() -> void:
+	if not _guard():
+		return
+	var fixture := AwardFixture.new()
+	fixture.rewrite_tactics = true
+	var c := await _start(fixture)
+	if c.is_empty():
+		return
+	var game: MvpGame = c.game
+	var runtime: V101ProfileRuntime = c.runtime
+	var rng: RandomNumberGenerator = game.get("_loot_rng")
+	var old_rng := rng.state
+	var before := runtime.snapshot()
+	var files := _hashes()
+	var revision := runtime.revision()
+	var seen: Array[Dictionary] = []
+	game.event_published.connect(func(data: Dictionary) -> void:
+		if data.type == "enemy_reward":
+			seen.append(data.duplicate(true))
+	)
+	assert_true(_finish_kill(game, c.foe))
+	assert_eq(fixture.calls, 1)
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(_hashes(), files)
+	assert_eq(rng.state, old_rng)
+	assert_eq(runtime.revision(), revision)
+	assert_true(seen.is_empty())
+	assert_true(game.last_message.contains("tactical_rules"))
+
+func test_already_accepted_reward_survives_later_player_death_and_checkpoint_failure() -> void:
+	if not _guard():
+		return
+	var fixture := AwardFixture.new()
+	var c := await _start(fixture)
+	if c.is_empty():
+		return
+	var game: MvpGame = c.game
+	var runtime: V101ProfileRuntime = c.runtime
+	var files := _hashes()
+	assert_true(_finish_kill(game, c.foe))
+	assert_eq(fixture.calls, 1)
+	assert_eq(_hashes(), files)
+	var accepted := runtime.snapshot()
+	var writes: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		writes[0] += 1
+		return true
+	var player: ActorRef = game.director.player
+	var host := game.session.host()
+	var actor := host.actor_state(player)
+	var incoming := StatBlock.create(1, actor.hp() + actor.final_stats().physical_def, 0)
+	var killed := actor.apply_damage(DamageRequest.create_v101(
+		player, player, incoming, DamageRequest.PHYSICAL, StatRegistry.BPS))
+	assert_true(killed.killed, "A test injury causes the real host to dispatch player's death next tick.")
+	var step := game.step()
+	assert_not_null(step)
+	if step == null:
+		return
+	assert_true(step.events.any(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.ACTOR_DIED and event.actor.equals(player)))
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_null(host.actor_state(player), "No revive or level reconciliation of the retired actor.")
+	assert_eq(writes[0], 1, "The existing death boundary, not the earlier kill, attempted a checkpoint.")
+	assert_eq(runtime.snapshot(), accepted)
+	assert_eq(_hashes(), files)
+	assert_eq(fixture.calls, 1)
+	assert_true(runtime.has_checkpoint_changes())
+	game.profile_store.fault_hook = Callable()
+	await get_tree().process_frame
+	await _pointer(c.main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_eq(fixture.calls, 1)
+	var actual := runtime.snapshot()
+	assert_eq(actual.item_instances, accepted.item_instances)
+	assert_eq(actual.next_item_counter, accepted.next_item_counter)
+	assert_eq(actual.characters.char_1.wallet, accepted.characters.char_1.wallet)
+	assert_eq(actual.characters.char_1.level, accepted.characters.char_1.level)
+	assert_eq(actual.characters.char_1.exp, accepted.characters.char_1.exp)
+	assert_eq(actual.characters.char_1.inventory, accepted.characters.char_1.inventory)
+	assert_eq(game.profile_store.load_snapshot().snapshot.duplicate_data(), actual)
+	assert_false(runtime.has_checkpoint_changes())
