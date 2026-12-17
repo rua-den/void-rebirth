@@ -45,8 +45,13 @@ class HeroStage extends Control:
 
 ## Builds the title composition into `content` (an HBoxContainer the shell keeps centred). The
 ## composition owns no navigation state: every command arrives through `actions`.
-static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, actions: Dictionary, pack_panel: Control = null) -> Button:
-	var scroll_pack: bool = pack_panel != null and model.get("w2_reward_mode") == "approved_trial"
+static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool,
+		widgets: Widgets, actions: Dictionary, pack_panel: Control = null,
+		rank_panel: V101RankProgressionMenu = null) -> Button:
+	# No game caller binds this optional presentation seam yet.
+	var rank_read_only: bool = rank_panel != null and rank_panel.is_read_only()
+	var show_picker: bool = rank_panel != null and not inventory_open and pack_panel == null
+	var scroll_pack: bool = not rank_read_only and pack_panel != null and model.get("w2_reward_mode") == "approved_trial"
 	var composition := VBoxContainer.new()
 	composition.name = "MenuComposition"
 	composition.size_flags_vertical = Control.SIZE_EXPAND_FILL if scroll_pack else Control.SIZE_SHRINK_CENTER
@@ -63,24 +68,32 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		# minimum, so normal Pack rows remain visible before outer scrolling.
 		columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	composition.add_child(columns)
+	if rank_read_only:
+		_build_read_only_rank(columns, widgets, rank_panel)
+		# There is no Start or Pack button for the future caller to wire.
+		return null
 
 	var selected_class: String = String(model.get("class_id", "warrior"))
 	# Tree order is the keyboard order: class, world, then the launch controls.
 	var class_panel := _column(widgets, CLASS_WIDTH)
 	columns.add_child(class_panel)
-	class_panel.add_child(widgets.styled_label("VANGUARD", &"EyebrowLabel"))
-	Classes.add_choices(class_panel, model, profile_ready, widgets, actions["select_character"])
-	class_panel.add_child(_spacer())
-	class_panel.add_child(widgets._divider())
-	var progress_row := HBoxContainer.new()
-	class_panel.add_child(progress_row)
-	var level_label := widgets.styled_label("LEVEL %02d" % int(model.get("level", 1)), &"HeadingLabel")
-	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	progress_row.add_child(level_label)
-	progress_row.add_child(widgets.styled_label("EXP  " + Widgets.progression_fraction_text(model), &"MutedLabel"))
-	var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
-	exp_bar.name = "MenuExpBar"
-	class_panel.add_child(exp_bar)
+	if show_picker:
+		class_panel.add_child(widgets.styled_label("CHỌN NGHỀ · HẠNG I", &"EyebrowLabel"))
+		class_panel.add_child(rank_panel)
+	else:
+		class_panel.add_child(widgets.styled_label("VANGUARD", &"EyebrowLabel"))
+		Classes.add_choices(class_panel, model, profile_ready, widgets, actions["select_character"])
+		class_panel.add_child(_spacer())
+		class_panel.add_child(widgets._divider())
+		var progress_row := HBoxContainer.new()
+		class_panel.add_child(progress_row)
+		var level_label := widgets.styled_label("LEVEL %02d" % int(model.get("level", 1)), &"HeadingLabel")
+		level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		progress_row.add_child(level_label)
+		progress_row.add_child(widgets.styled_label("EXP  " + Widgets.progression_fraction_text(model), &"MutedLabel"))
+		var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
+		exp_bar.name = "MenuExpBar"
+		class_panel.add_child(exp_bar)
 
 	if pack_panel != null:
 		# Escape or the Pack button closes the middle column. In the W2 reward trial,
@@ -144,6 +157,30 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
 	return menu_inventory_button
+
+
+static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
+		rank_panel: V101RankProgressionMenu) -> void:
+	var progress := _column(widgets, CLASS_WIDTH)
+	columns.add_child(progress)
+	progress.add_child(widgets.styled_label("TIẾN TRÌNH · CHỈ XEM", &"EyebrowLabel"))
+	progress.add_child(rank_panel)
+	var world := _column(widgets, WORLD_WIDTH)
+	columns.add_child(world)
+	world.add_child(widgets.styled_label("THẾ GIỚI · CHỈ XEM", &"EyebrowLabel"))
+	var notice := widgets._wrapped_label("Chưa mở chiến đấu Hạng I trong bản thử nghiệm.",
+		14, VoidTokens.INK, WORLD_WIDTH - 20.0)
+	notice.name = "RankIWorldStatus"
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world.add_child(notice)
+	var hero := _column(widgets, HERO_WIDTH)
+	columns.add_child(hero)
+	hero.add_child(widgets.styled_label("NHÂN VẬT · HẠNG I", &"EyebrowLabel"))
+	var identity := widgets.styled_label(rank_panel.read_only_profession(), &"HeadingLabel")
+	identity.name = "RankIProfession"
+	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(identity)
 
 
 static func _scroll_pack_column(pack_panel: Control) -> ScrollContainer:
