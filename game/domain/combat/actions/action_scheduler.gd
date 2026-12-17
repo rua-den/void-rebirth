@@ -209,6 +209,13 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	if cooldown_ready_tick(action.source, action.definition.cooldown_group) > tick:
 		return IntentRejection.ON_COOLDOWN
 	var stats := source.state.final_stats()
+	var pre_defense_total := ActionDamageMath.INVALID_TOTAL
+	if action.definition.uses_pre_defense_math():
+		# Current actor snapshots contain combat stats only. An authored effective
+		# primary term fails closed here until there is an authoritative snapshot.
+		pre_defense_total = ActionDamageMath.capture_total(action.definition, stats)
+		if pre_defense_total == ActionDamageMath.INVALID_TOTAL:
+			return IntentRejection.INVALID_PAYLOAD
 	var speed: int = stats.get_integer(action.definition.speed_channel)
 	var windup := ActionTiming.duration_ticks(action.definition.windup_ticks, speed)
 	var recovery := ActionTiming.duration_ticks(action.definition.recovery_ticks, speed)
@@ -238,6 +245,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	_next_sequence += 1
 	action.attempt_id = _attempt_id
 	action.source_stats = stats
+	action.pre_defense_total = pre_defense_total
 	action.start_tick = tick
 	action.release_tick = tick + windup
 	action.end_tick = end_tick
@@ -283,7 +291,11 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 				action.release_target = target.position
 				release.frozen_heading = heading
 	if reason != &"":
-		if release.definition.stop_on_lost_target and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD]:
+		# Strict locked chains use the same target and post-movement validity
+		# check as every release. Write no HP, cooldown, identity or recovery here.
+		var stop_legacy := (release.definition.stop_on_lost_target
+			and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD])
+		if release.definition.stop_on_invalid_original_target or stop_legacy:
 			action.next_impact_index = action.impact_ticks.size()
 			action.released = true
 		var missed := ActionImpact.create(release, tick)

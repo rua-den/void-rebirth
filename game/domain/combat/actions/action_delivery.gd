@@ -107,10 +107,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			continue
 		var action := impact.action
 		var victim := impact.contact_target if impact.contact_target != null else action.target
-		var request := DamageRequest.create_v101(
-			action.source, victim, action.source_stats,
-			action.definition.damage_channel, action.definition.coefficient_bps
-		)
+		var request := _damage_request(action, victim)
 		var target := _find(victim, combatants)
 		impact.damage = target.state.apply_damage(request)
 		if not impact.damage.accepted:
@@ -259,11 +256,26 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 	var speed: int = release.source_stats.projectile_speed
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
 		return false
+	if release.definition.uses_pre_defense_math():
+		var expected := ActionDamageMath.capture_total(release.definition, release.source_stats)
+		if expected == ActionDamageMath.INVALID_TOTAL or release.pre_defense_total != expected:
+			return false
+	elif release.pre_defense_total != ActionDamageMath.INVALID_TOTAL:
+		return false
+	return _damage_request(release, release.target).validate().is_valid()
+
+
+static func _damage_request(action: ActionInstance, victim: ActorRef) -> DamageRequest:
 	var request := DamageRequest.create_v101(
-		release.source, release.target, release.source_stats,
-		release.definition.damage_channel, release.definition.coefficient_bps
+		action.source, victim, action.source_stats,
+		action.definition.damage_channel, action.definition.coefficient_bps
 	)
-	return request.validate().is_valid()
+	if action.definition.uses_pre_defense_math():
+		# Unsent or missed ordinals do not redistribute their share.
+		request.pre_defense_amount = (ActionDamageMath.impact_share(
+			action.pre_defense_total, action.impact_ticks.size(), action.impact_index)
+			if action.definition.split_total_pre_defense else action.pre_defense_total)
+	return request
 
 
 ## At release, verify both actors and current contact range. At projectile impact,

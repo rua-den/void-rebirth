@@ -152,7 +152,11 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 		return result
 	result.accepted = true
 	var defense: int = _final_stats.magic_def if request.damage_channel == DamageRequest.MAGIC else _final_stats.physical_def
-	result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps)
+	if request.pre_defense_amount >= 0:
+		# Prepared integer is already rounded; never scale it a second time.
+		result.damage = DamageFormula.compute(request.pre_defense_amount, defense)
+	else:
+		result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps)
 	result.applied = mini(result.damage, _hp)
 	var was_alive: bool = _hp > 0
 	_hp -= result.applied

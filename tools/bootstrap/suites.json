@@ -314,6 +314,25 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_v101_item_quality_contract.gd"
       ]
+    },
+    {
+      "id": "V101_W2_BASE_WEAPON_CONTENT",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_locked_weapon_content.gd",
+        "tests/integration/V101_W2_BASE/test_trial_roll_schema_identity.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_LOCKED_MELEE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_locked_melee_sequence.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_PRE_DEFENSE_MATH",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_pre_defense_action_math.gd"
+      ]
     }
   ]
 }
