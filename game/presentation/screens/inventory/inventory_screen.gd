@@ -33,6 +33,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var full: bool = inventory.size() >= pack_limit
 	var stash: Array = model.get("stash", []) if show_stash else []
 	var stash_full: bool = stash.size() >= V101ProfileItems.SHARED_STASH_CAPACITY
+	var warn_stash_at_header: bool = (show_stash and stash_full and not full
+		and model.get("w2_reward_mode") == "approved_trial")
 
 	var header := HBoxContainer.new()
 	header.name = "InventoryHeader"
@@ -43,6 +45,10 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	capacity.name = "CapacityChip"
 	header.add_child(capacity)
 	panel.add_child(header)
+	if warn_stash_at_header:
+		var stash_hint := _notice(widgets, "Shared Stash is full. Take an item to make space.", true)
+		stash_hint.name = "SharedStashFullHint"
+		panel.add_child(stash_hint)
 
 	var stats: Dictionary = model.get("stats", {})
 	var stat_row := HBoxContainer.new()
@@ -135,7 +141,8 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		var slot := String(slot_key)
 		var equipped: Dictionary = equipment.get(slot, {})
 		var look: GearDisplay.Entry = _typed_look(equipped, slot) if typed else looks[StringName(slot)]
-		var card := _card(look, not equipped.is_empty(), slot, true, "", typed)
+		var copy_id := String(equipped.get("item_instance_id", "")) if typed else ""
+		var card := _card(look, not equipped.is_empty(), slot, true, copy_id, typed)
 		card.name = "Slot_%s" % slot
 		var column: VBoxContainer = card.get_meta("text")
 		var side: HBoxContainer = card.get_meta("side")
@@ -228,7 +235,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		if inventory.find(entry) == 0:
 			first_detail = look
 	if show_stash:
-		_build_stash(panel, stash, stash_action, can_act, full, stash_full, widgets, inspect)
+		_build_stash(panel, stash, stash_action, can_act, full, stash_full and not warn_stash_at_header, widgets, inspect)
 	if show_detail.is_valid():
 		show_detail.call(first_detail)
 	return {"panel": panel, "scroll": inventory_scroll, "loadout_feedback": loadout_feedback,
@@ -236,11 +243,11 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 
 
 static func _build_stash(panel: VBoxContainer, stash: Array, action: Callable, can_act: bool,
-		pack_full: bool, stash_full: bool, widgets: Widgets, inspect: Callable) -> void:
+		pack_full: bool, show_full_notice: bool, widgets: Widgets, inspect: Callable) -> void:
 	var heading := widgets.styled_label("SHARED STASH  %d / %d" % [stash.size(), V101ProfileItems.SHARED_STASH_CAPACITY], &"MutedLabel")
 	heading.name = "SharedStashHeading"
 	panel.add_child(heading)
-	if stash_full:
+	if show_full_notice:
 		var notice := ("Shared Stash and Pack are full. TAKE needs a free Pack slot." if pack_full
 			else "Shared Stash is full. Take an item to make space.")
 		var hint := _notice(widgets, notice, true)
@@ -283,12 +290,17 @@ static func _stash_button(widgets: Widgets, action: Callable, id: String, deposi
 	return button
 
 
-## Stock icons only; V2 slot, name and tier come from the committed projection.
+static func _typed_name(id: StringName) -> String:
+	var family := GearIcon.reward_trial_family(id)
+	return String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
+
+
+## V2 slot and tier come from the committed projection; family labels use exact template IDs.
 static func _typed_look(row: Dictionary, slot: String) -> GearDisplay.Entry:
 	var id := StringName(row.get("template_id", ""))
 	var look := GearDisplay.describe(id, StringName(slot))
 	if not row.is_empty():
-		look.display_name = Widgets.humanize(String(id).trim_prefix("w1_"))
+		look.display_name = _typed_name(id)
 		look.tier = int(row.get("tier", 0))
 		look.description = String(row.get("quality_id", "")).capitalize()
 		look.known = true
@@ -424,7 +436,7 @@ static func _salvage_confirmation_panel(widgets: Widgets, actions: Dictionary, q
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
-	var title := Widgets.humanize(String(quote["template_id"]).trim_prefix("w1_"))
+	var title := _typed_name(StringName(quote["template_id"]))
 	var copy_id := String(quote["item_id"]).trim_prefix("item_")
 	var label := widgets.styled_label("Permanently salvage %s #%s (%s)?\nReceive +%d Gold and +%d Cogs." % [
 		title, copy_id, String(quote["quality_id"]).capitalize(), quote["gold"], quote["cogs"]], &"BodyLabel")

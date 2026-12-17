@@ -46,9 +46,10 @@ class HeroStage extends Control:
 ## Builds the title composition into `content` (an HBoxContainer the shell keeps centred). The
 ## composition owns no navigation state: every command arrives through `actions`.
 static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, actions: Dictionary, pack_panel: Control = null) -> Button:
+	var scroll_pack: bool = pack_panel != null and model.get("w2_reward_mode") == "approved_trial"
 	var composition := VBoxContainer.new()
 	composition.name = "MenuComposition"
-	composition.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	composition.size_flags_vertical = Control.SIZE_EXPAND_FILL if scroll_pack else Control.SIZE_SHRINK_CENTER
 	composition.add_theme_constant_override("separation", 40)
 	content.add_child(composition)
 	composition.add_child(_title_block(widgets))
@@ -57,6 +58,10 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	columns.name = "MenuColumns"
 	columns.add_theme_constant_override("separation", COLUMN_GAP)
 	columns.alignment = BoxContainer.ALIGNMENT_CENTER
+	if scroll_pack:
+		# Use the shell's available height, not the shorter portrait's
+		# minimum, so normal Pack rows remain visible before outer scrolling.
+		columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	composition.add_child(columns)
 
 	var selected_class: String = String(model.get("class_id", "warrior"))
@@ -78,11 +83,16 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	class_panel.add_child(exp_bar)
 
 	if pack_panel != null:
-		# The open pack takes the world column's place so nothing leaves the screen; Escape or the
-		# pack button closes it again.
+		# Escape or the Pack button closes the middle column. In the W2 reward trial,
+		# Compare and the full notices can make this content taller than the menu.
+		# Bound the whole column by the shell instead of growing the menu
+		# until the Stash actions leave the canvas.
 		pack_panel.custom_minimum_size.x = WORLD_WIDTH
 		pack_panel.size_flags_vertical = Control.SIZE_FILL
-		columns.add_child(pack_panel)
+		if scroll_pack:
+			columns.add_child(_scroll_pack_column(pack_panel))
+		else:
+			columns.add_child(pack_panel)
 	else:
 		var world_panel := _column(widgets, WORLD_WIDTH)
 		columns.add_child(world_panel)
@@ -134,6 +144,23 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
 	return menu_inventory_button
+
+
+static func _scroll_pack_column(pack_panel: Control) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "MenuPackScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size.x = WORLD_WIDTH + 2.0 * Widgets.PANEL_BLEED.x + 18.0
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_left", int(Widgets.PANEL_BLEED.x))
+	inset.add_theme_constant_override("margin_right", int(Widgets.PANEL_BLEED.x))
+	inset.add_theme_constant_override("margin_top", int(Widgets.PANEL_BLEED.y))
+	inset.add_theme_constant_override("margin_bottom", int(Widgets.PANEL_BLEED.y))
+	scroll.add_child(inset)
+	inset.add_child(pack_panel)
+	return scroll
 
 
 static func _title_block(widgets: Widgets) -> VBoxContainer:
