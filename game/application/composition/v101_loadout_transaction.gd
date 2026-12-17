@@ -6,6 +6,7 @@ extends RefCounted
 ## the result synchronously and exclusively; durable checkpoint composition is W1.05/06.
 
 const CODE_SCOPE: StringName = &"loadout_scope_mismatch"
+const MASTERY_LV5_SOURCE: StringName = &"w2_mastery_lv5"
 
 
 static func equip(current: V101ProfileItems, state: ActorCombatState,
@@ -75,8 +76,49 @@ static func resolve_playtest_binding(items: V101ProfileItems, context: V101Loado
 			diag.add(CODE_SCOPE, "loadout", "weapon_rules", "Invalid equipped-family rule.")
 			return null
 		rules.append(value)
+	var rows := items.contributions(context.character_id)
+	if context.w2_mastery != null and not _append_mastery_lv5(rows, context, family, diag):
+		return null
 	return context.w2_playtest.compile_loadout(family, context.level, context.allocation,
-		items.contributions(context.character_id), context.class_rules, rules, diag)
+		rows, context.class_rules, rules, diag)
+
+
+## Extend the existing stat inputs, not the HP, action or primary-stat owners.
+## The staged item chooses the bank; the caller must supply the current bank
+## and bind the context to its authoritative boundary before calling.
+static func _append_mastery_lv5(rows: Array[TypedStatContribution], context: V101LoadoutContext,
+		family: StringName, diag: ValidationResult) -> bool:
+	var input := context.w2_mastery
+	var scope := input.scope()
+	if (scope == null or scope.character_id != context.character_id
+			or scope.rank_id != context.rank_id or scope.character_level != context.level
+			or scope.attempt_id != context.mastery_attempt_id):
+		diag.add(CODE_SCOPE, "loadout", "w2_mastery_identity", "Mastery character, rank, level and attempt must match the current context.")
+		return false
+	var actor := context.actor_ref
+	var scoped_actor := input.actor_ref()
+	var has_actor := actor != null and not actor.is_none()
+	var has_scoped_actor := scoped_actor != null and not scoped_actor.is_none()
+	if (has_actor != has_scoped_actor or (has_actor and (
+			context.mastery_attempt_id < 1 or actor.generation < 0 or actor.actor_id <= 0
+			or not actor.equals(scoped_actor)))):
+		diag.add(CODE_SCOPE, "loadout", "w2_mastery_actor", "Mastery must match the current live actor and generation.")
+		return false
+	if ((scope.rank_id == AttributeAllocation.BASE and context.class_id != &"base")
+			or (scope.rank_id == AttributeAllocation.RANK_1
+			and V101ItemTemplate.FAMILY_CLASSES.get(scope.career_family_id, &"") != context.class_id)):
+		diag.add(CODE_SCOPE, "loadout", "w2_mastery_career", "Mastery career must match the committed class.")
+		return false
+	var bonuses := V101WeaponMasteryRules.equipped_passives(scope, input.banks(), family, diag)
+	if bonuses == null:
+		return false
+	if bonuses.physical_atk_bonus_bps > 0:
+		rows.append(TypedStatContribution.create(MASTERY_LV5_SOURCE, StatRegistry.PHYSICAL_ATK,
+			StatRegistry.PERCENT_BPS, bonuses.physical_atk_bonus_bps))
+	if bonuses.magic_atk_bonus_bps > 0:
+		rows.append(TypedStatContribution.create(MASTERY_LV5_SOURCE, StatRegistry.MAGIC_ATK,
+			StatRegistry.PERCENT_BPS, bonuses.magic_atk_bonus_bps))
+	return diag.is_valid()
 
 
 static func _append_family(rows: Array[TypedStatContribution], context: V101LoadoutContext,
