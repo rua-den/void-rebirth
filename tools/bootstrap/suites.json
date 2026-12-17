@@ -294,6 +294,14 @@
         "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd",
         "tests/integration/V101_W2_BASE/test_v101_pack_salvage_ui.gd"
       ]
+    },
+    {
+      "id": "V101_W2_REWARD_PILOT",
+      "scripts": [
+        "tests/unit/V101_W2_LOOT/test_v101_currency_roll.gd",
+        "tests/integration/V101_W2_BASE/test_v101_currency_awards.gd",
+        "tests/integration/V101_W2_BASE/test_v101_first_ordinary_loot.gd"
+      ]
     }
   ]
 }

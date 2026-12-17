@@ -16,9 +16,9 @@ const MAX_FLIGHTS: int = 4096
 var _generation: int = -1
 var _attempt_id: int = -1
 var _last_tick: int = -1
-# One active scheduled action per source makes its own release sequence monotonic.
-# Different sources can release out of sequence. A source's identity is not reused
-# by the host within this generation; retirement drops only this watermark.
+# One foreground action per source, with a monotonic cast/ordinal watermark.
+# Different sources can release out of order. Retirement drops this one mark,
+# not any of the source’s detached flights.
 var _released_by_source: Dictionary = {}
 var _flights: Dictionary = {}
 var _first_contact_flight_count: int = 0
@@ -53,31 +53,37 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 	_last_tick = tick
 	var reserved_this_tick: Dictionary = {}
 	# Resolve existing flights before admitting new ones, one terminal each.
-	for sequence: int in _flights.keys():
-		var flight: ActionFlight = _flights[sequence]
+	for key: Variant in _flights.keys():
+		var flight: ActionFlight = _flights[key]
 		var first := flight.action.definition.first_eligible_contact()
 		var impact := (_resolve_first_contact(flight, tick, combatants, previous_centers) if first
 			else _resolve_flight(flight, tick, combatants))
 		if impact == null:
 			continue
-		_flights.erase(sequence)
+		_flights.erase(key)
 		if first:
 			_first_contact_flight_count -= 1
-		reserved_this_tick[sequence] = true
+		reserved_this_tick[key] = true
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
 		if not _valid_release(release, tick):
 			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
 			continue
 		var source_id := release.source.actor_id
-		if (reserved_this_tick.has(release.sequence) or _flights.has(release.sequence)
-				or release.sequence <= int(_released_by_source.get(source_id, 0))):
+		var key: Variant = release.delivery_key()
+		var mark: Variant = _released_by_source.get(source_id, 0)
+		var last_cast: int = mark if mark is int else mark[0]
+		var last_index: int = 0 if mark is int else mark[1]
+		if (reserved_this_tick.has(key) or _flights.has(key) or release.sequence < last_cast
+				or (release.sequence == last_cast and release.impact_index <= last_index)):
 			diagnostics.add(DUPLICATE_RELEASE, "delivery", "sequence", "Release already consumed.")
 			continue
-		reserved_this_tick[release.sequence] = true
+		reserved_this_tick[key] = true
 		var source := _find(release.source, combatants)
 		if source != null and source.is_alive():
-			_released_by_source[source_id] = release.sequence
+			# Keep the old scalar storage when the consumed ordinal is zero.
+			_released_by_source[source_id] = (release.sequence if release.impact_index == 0
+				else PackedInt64Array([release.sequence, release.impact_index]))
 		var impact := ActionImpact.create(release, tick)
 		impact.miss_reason = _target_status(release, combatants, false)
 		if release.definition.delivery_kind == ActionDef.PROJECTILE and impact.miss_reason == &"":
@@ -88,14 +94,14 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 				impact.miss_reason = FLIGHT_LIMIT
 				diagnostics.add(FLIGHT_LIMIT, "delivery", "flights", "Pilot flight limit reached.")
 			else:
-				_flights[release.sequence] = flight
+				_flights[key] = flight
 				if release.definition.first_eligible_contact():
 					_first_contact_flight_count += 1
 				continue
 		outcomes.append(impact)
 	# Stable order across due flights and new contact/instant releases. Every
 	# eligibility check above completed before any HP write, preserving mutual kills.
-	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return a.action.sequence < b.action.sequence)
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return ActionInstance.before(a.action, b.action))
 	for impact: ActionImpact in outcomes:
 		if impact.miss_reason != &"":
 			continue
@@ -199,17 +205,17 @@ func flight_count() -> int:
 ## per tick; a view consumes the same segments used for contact.
 func guided_segments() -> Dictionary[int, PackedVector2Array]:
 	var segments: Dictionary[int, PackedVector2Array] = {}
-	for sequence: int in _flights:
-		var flight: ActionFlight = _flights[sequence]
+	for key: Variant in _flights:
+		var flight: ActionFlight = _flights[key]
 		if flight.is_guided():
-			segments[sequence] = flight.guided_segment()
+			segments[flight.action.sequence] = flight.guided_segment()
 	segments.make_read_only()
 	return segments
 
 
 ## Read-only observation of the actual admitted flight, not a second path/timer.
 func admitted_trajectory(release: ActionInstance) -> Dictionary:
-	var flight: ActionFlight = _flights.get(release.sequence)
+	var flight: ActionFlight = _flights.get(release.delivery_key())
 	if (flight == null or flight.action.release_tick != release.release_tick
 			or flight.action.attempt_id != release.attempt_id or not flight.action.source.equals(release.source)
 			or not flight.action.target.equals(release.target)):
@@ -236,7 +242,19 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 		return false
 	if not release.release_origin.is_finite() or not release.release_target.is_finite() or not release.definition.validate().is_valid():
 		return false
-	if not TargetSelector.within_reach(release.release_origin, release.release_target, release.definition.range_units):
+	if not release.matches_planned_release():
+		return false
+	if release.definition.freeze_projectile_heading:
+		if not release.frozen_heading.is_finite() or not release.frozen_heading.is_normalized():
+			return false
+		if (release.carries_frozen_heading and release.impact_index <= 0
+				or not release.carries_frozen_heading
+				and release.frozen_heading != release.release_origin.direction_to(release.release_target)):
+			return false
+	elif release.carries_frozen_heading or release.frozen_heading != Vector2.ZERO:
+		return false
+	if not release.carries_frozen_heading and not TargetSelector.within_reach(
+			release.release_origin, release.release_target, release.definition.range_units):
 		return false
 	var speed: int = release.source_stats.projectile_speed
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
@@ -252,6 +270,16 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 ## the source may be dead/removed; its original family and attack snapshot remain.
 ## Team membership and actor ID non-reuse within an attempt are host invariants.
 static func _target_status(release: ActionInstance, combatants: Dictionary, in_flight: bool) -> StringName:
+	# An opted-in continuation uses the scheduler's original validated aim.
+	# Only the caster's current post-movement origin needs validation; swept
+	# first-contact resolution still selects an actual hostile victim per arrow.
+	if release.carries_frozen_heading:
+		var caster := _find(release.source, combatants)
+		if caster == null or not caster.is_alive():
+			return IntentRejection.ACTOR_DEAD
+		if not caster.state.uses_typed_stats() or not caster.position.is_finite():
+			return IntentRejection.INVALID_PAYLOAD
+		return &"" if caster.position == release.release_origin else INVALID_RELEASE
 	var target := _find(release.target, combatants)
 	var status := _eligible_target_status(target)
 	if status != &"":

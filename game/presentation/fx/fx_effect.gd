@@ -37,6 +37,7 @@ var serial: int = 0
 var variant: int = 0
 ## Optional typed flight observation. Legacy BOLT remains wall-time driven.
 var flight_action_id: int = 0
+var flight_impact_index: int = -1
 var flight_launch_tick: int = -1
 var flight_arrival_tick: int = -1
 var flight_expiry_tick: int = -1
@@ -72,6 +73,7 @@ func reset() -> void:
 	serial = 0
 	variant = 0
 	flight_action_id = 0
+	flight_impact_index = -1
 	flight_launch_tick = -1
 	flight_arrival_tick = -1
 	flight_expiry_tick = -1

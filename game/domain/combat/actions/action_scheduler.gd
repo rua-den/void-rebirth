@@ -147,7 +147,7 @@ func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult
 		if source == null or not source.is_alive():
 			_active.erase(id)
 			continue
-		if not action.released and action.release_tick == tick:
+		if action.next_release_tick() == tick:
 			_due.append(action)
 		if tick >= action.end_tick:
 			_active.erase(id)
@@ -161,14 +161,14 @@ func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult
 			diagnostics.add(code, action.source.label(), "action_start", String(action.definition.action_id))
 			continue
 		_started.append(action.duplicate_instance())
-		if action.release_tick == tick:
+		if action.next_release_tick() == tick:
 			_due.append(action)
 		if tick < action.end_tick:
 			_active[id] = action
 	return true
 
 
-## Phase 3: collect the single scheduled release against post-movement positions.
+## Phase 3: collect this tick’s scheduled child against post-movement positions.
 func finish_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -> Array[ActionInstance]:
 	var releases: Array[ActionInstance] = []
 	if not _tick_open or tick != _last_tick:
@@ -178,7 +178,7 @@ func finish_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResul
 		_collect_release(action, tick, combatants, releases)
 	_due.clear()
 	_tick_open = false
-	releases.sort_custom(func(a: ActionInstance, b: ActionInstance) -> bool: return a.sequence < b.sequence)
+	releases.sort_custom(ActionInstance.before)
 	return releases
 
 
@@ -215,6 +215,16 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var cooldown := ActionTiming.cooldown_ticks(action.definition.cooldown_ticks, stats.cooldown_reduction)
 	if windup < 0 or recovery < 0 or cooldown < 0:
 		return IntentRejection.INVALID_PAYLOAD
+	var end_tick := tick + windup + recovery
+	var impacts: Array[int] = []
+	var previous := tick - 1
+	for authored: int in action.definition.impact_offsets:
+		var due := tick + ActionTiming.duration_ticks(authored, speed)
+		if due <= previous or due > end_tick or end_tick > MAX_TICK:
+			return IntentRejection.INVALID_PAYLOAD
+		impacts.append(due)
+		previous = due
+	impacts.make_read_only()
 	# All potentially failing target/timing/cooldown checks are complete.
 	# No mutation on rejection; a successful debit commits with action start.
 	if action.definition.category == ActionDef.CLASS_ACTIVE:
@@ -230,8 +240,9 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	action.source_stats = stats
 	action.start_tick = tick
 	action.release_tick = tick + windup
-	action.end_tick = action.release_tick + recovery
+	action.end_tick = end_tick
 	action.speed_bps = speed
+	action.impact_ticks = impacts
 	if cooldown > 0:
 		var groups: Dictionary = _cooldowns.get(action.source.actor_id, {})
 		groups[action.definition.cooldown_group] = tick + cooldown
@@ -240,21 +251,48 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 
 
 func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary, out: Array[ActionInstance]) -> void:
-	if action.released or tick != action.release_tick:
+	if tick != action.next_release_tick():
 		return
-	# Consume the scheduled impact even when the target moved/died. Never retry.
-	action.released = true
+	# An owed child is consumed once, even if post-movement validation fails.
+	var multi := not action.impact_ticks.is_empty()
+	var release := action.duplicate_instance() if multi else action
+	if multi:
+		release.release_tick = tick
+		release.impact_index = action.next_impact_index
+		action.next_impact_index += 1
+		action.released = action.next_impact_index == action.impact_ticks.size()
+	release.released = true
 	var source := _find(action.source, combatants)
-	var target := _find(action.target, combatants)
-	var reason := _validate_target(source, target, action.definition)
+	var target: Combatant = null
+	var reason: StringName = &""
+	if release.definition.freeze_projectile_heading and action.frozen_heading != Vector2.ZERO:
+		release.carries_frozen_heading = true
+		if source == null or not source.is_alive():
+			reason = IntentRejection.ACTOR_DEAD
+		elif not source.state.uses_typed_stats() or not source.position.is_finite():
+			reason = IntentRejection.INVALID_PAYLOAD
+	else:
+		target = _find(action.target, combatants)
+		reason = _validate_target(source, target, release.definition)
+		if reason == &"" and release.definition.freeze_projectile_heading:
+			var heading := source.position.direction_to(target.position)
+			if not heading.is_finite() or not heading.is_normalized():
+				reason = IntentRejection.INVALID_PAYLOAD
+			else:
+				action.frozen_heading = heading
+				action.release_target = target.position
+				release.frozen_heading = heading
 	if reason != &"":
-		var missed := ActionImpact.create(action, tick)
+		if release.definition.stop_on_lost_target and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD]:
+			action.next_impact_index = action.impact_ticks.size()
+			action.released = true
+		var missed := ActionImpact.create(release, tick)
 		missed.miss_reason = reason
 		_missed.append(missed)
 		return
-	action.release_origin = source.position
-	action.release_target = target.position
-	out.append(action.duplicate_instance())
+	release.release_origin = source.position
+	release.release_target = action.release_target if release.carries_frozen_heading else target.position
+	out.append(release if multi else release.duplicate_instance())
 
 
 ## Phase 0 may replace a weapon binding only after foreground recovery and

@@ -7,6 +7,8 @@ class Pilot extends RefCounted:
 	var roller: LootRoller
 	var mastery_ratio_bps: int = 0
 	var _first_loot_enabled: bool = false
+	var _first_loot_ordinary_only: bool = false
+	var _currency_enabled: bool = false
 
 
 ## The authored W1 sample is the only opt-in to the durable first valid pick.
@@ -15,6 +17,16 @@ static func create_representative_pilot(catalog: Dictionary, diag: ValidationRes
 		ExpFixtureData.W1_MASTERY_RATIO_BPS, catalog, diag)
 	if pilot != null:
 		pilot._first_loot_enabled = true
+	return pilot
+
+
+## W2 opt-in for wallet awards and the first ordinary Bronze offer.
+## W1 and injected fixture callers retain their behavior.
+static func create_w2_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilot:
+	var pilot := create_representative_pilot(catalog, diag)
+	if pilot != null:
+		pilot._currency_enabled = true
+		pilot._first_loot_ordinary_only = true
 	return pilot
 
 
@@ -133,8 +145,9 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			if credit > 0:
 				var family := String(origin)
 				row["mastery_by_family"][family] = int(row["mastery_by_family"].get(family, 0)) + credit
-		var first: bool = pilot._first_loot_enabled and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
 		var boss: bool = enemy == WaveFixture.BOSS_PROFILE if pilot._first_loot_enabled else table.is_boss(enemy)
+		var offer_in_scope := pilot._first_loot_enabled and (not boss or not pilot._first_loot_ordinary_only)
+		var first: bool = offer_in_scope and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
 		var rolled := pilot.roller.roll_boss(staged_rng) if boss else (
 			pilot.roller.roll_normal(enemy, wave, bool(claim.get("farm", false)), first, staged_rng))
 		if not rolled.is_ok():
@@ -164,6 +177,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			"loot_template_id": String(rolled.template_id)}
 		if not admitted_id.is_empty():
 			receipt["loot_item_instance_id"] = admitted_id
+		if pilot._currency_enabled:
+			receipt["wallet_credit"] = _stage_currency(row, enemy, key)
 		events.append(receipt)
 	if events.is_empty():
 		return {}
@@ -179,6 +194,39 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 	if not diag.is_valid():
 		return {}
 	return {"profile": candidate, "items": items, "events": events, "rng_state": staged_rng.state}
+
+
+## The already-admitted kill owns the currency payment. A currency-only roll
+## error remains in its receipt rather than discarding EXP or gear. The
+## caller validates and publishes this detached graph with the existing RNG.
+static func _stage_currency(row: Dictionary, enemy: StringName,
+		key: RewardEntitlementKey) -> Dictionary:
+	var group: StringName
+	match enemy:
+		&"grunt", &"swarmer":
+			group = V101CurrencyRoll.SMALL
+		&"brute":
+			group = V101CurrencyRoll.LARGE
+		WaveFixture.BOSS_PROFILE:
+			group = V101CurrencyRoll.BOSS
+	var rolled := V101CurrencyRoll.roll(group, int(row["run_seed"]), key)
+	var receipt := {"gold": 0, "cogs": 0, "capped_gold": 0, "capped_cogs": 0}
+	if not rolled.error.is_empty():
+		receipt["error"] = String(rolled.error)
+		return receipt
+	# The profile owner has already validated these canonical decimal strings.
+	var wallet: Dictionary = row["wallet"]
+	var gold := int(wallet["gold"])
+	var cogs := int(wallet["cogs"])
+	var paid_gold := mini(rolled.gold, SaveWireNumbers.MAX_SAFE_INTEGER - gold)
+	var paid_cogs := mini(rolled.cogs, SaveWireNumbers.MAX_SAFE_INTEGER - cogs)
+	wallet["gold"] = str(gold + paid_gold)
+	wallet["cogs"] = str(cogs + paid_cogs)
+	receipt["gold"] = paid_gold
+	receipt["cogs"] = paid_cogs
+	receipt["capped_gold"] = rolled.gold - paid_gold
+	receipt["capped_cogs"] = rolled.cogs - paid_cogs
+	return receipt
 
 
 static func _same_step(event: SimEvent, step: StepResult) -> bool:

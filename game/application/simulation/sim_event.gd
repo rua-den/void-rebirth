@@ -25,6 +25,8 @@ var applied_damage: int = 0
 var killed: bool = false
 var typed: bool = false
 var action_sequence: int = 0
+## Ordinal of an opt-in multi-impact child; absent on legacy and cast lifecycle rows.
+var impact_index: int = -1
 var action_def_id: StringName = &""
 var origin_family_id: StringName = &""
 var delivery_kind: StringName = &""
