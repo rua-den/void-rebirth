@@ -283,7 +283,11 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 				action.release_target = target.position
 				release.frozen_heading = heading
 	if reason != &"":
-		if release.definition.stop_on_lost_target and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD]:
+		# Strict locked chains use the same target and post-movement validity
+		# check as every release. Write no HP, cooldown, identity or recovery here.
+		var stop_legacy := (release.definition.stop_on_lost_target
+			and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD])
+		if release.definition.stop_on_invalid_original_target or stop_legacy:
 			action.next_impact_index = action.impact_ticks.size()
 			action.released = true
 		var missed := ActionImpact.create(release, tick)

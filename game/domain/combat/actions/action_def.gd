@@ -46,6 +46,9 @@ var cancel_successors: Array[StringName] = []
 var impact_offsets: Array[int] = []
 ## Opt-in melee only: a definitively dead/missing original target ends the plan.
 var stop_on_lost_target: bool = false
+## Stricter opt-in melee sequence: any invalid original target at a due strike
+## (including outside reach) ends unsent strikes without changing recovery.
+var stop_on_invalid_original_target: bool = false
 ## Opt-in multi-impact first-contact projectile: retain the first valid aim heading.
 var freeze_projectile_heading: bool = false
 
@@ -120,6 +123,10 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 	if freeze_projectile_heading and (impact_offsets.is_empty() or not first_eligible_contact()):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "freeze_projectile_heading",
 			"Frozen heading requires a multi-impact first-contact projectile.")
+	if stop_on_invalid_original_target and (impact_offsets.size() < 2 or delivery_kind != MELEE
+			or stop_on_lost_target or freeze_projectile_heading):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "stop_on_invalid_original_target",
+			"Strict original-target stop requires a sequential melee plan without another stop or aim policy.")
 	if impact_offsets.is_empty():
 		if stop_on_lost_target:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Target-stop requires a multi-impact melee plan.")
@@ -174,5 +181,6 @@ func duplicate_def() -> ActionDef:
 	copy.cancel_successors = cancel_successors.duplicate()
 	copy.impact_offsets = impact_offsets.duplicate()
 	copy.stop_on_lost_target = stop_on_lost_target
+	copy.stop_on_invalid_original_target = stop_on_invalid_original_target
 	copy.freeze_projectile_heading = freeze_projectile_heading
 	return copy
