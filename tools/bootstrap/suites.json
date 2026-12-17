@@ -333,6 +333,41 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_pre_defense_action_math.gd"
       ]
+    },
+    {
+      "id": "V101_W2_EFFECTIVE_PRIMARY",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_effective_primary_snapshot.gd",
+        "tests/integration/V101_W2_BASE/test_w2_bound_equipped_passive.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_OWNER_PLAYTEST",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_playtest_policy.gd",
+        "tests/integration/V101_W2_BASE/test_w2_playtest_host_guards.gd",
+        "tests/integration/V101_W2_BASE/test_w2_playtest_composition.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_MEMORY_REWARDS",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_memory_reward_bridge.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_EQUIPMENT_REWARDS",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_w2_equipment_rewards.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_MASTERY",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/test_v101_weapon_mastery_rules.gd",
+        "tests/integration/V101_W2_BASE/test_v101_w2_mastery_lv5_loadout.gd",
+        "tests/integration/V101_W2_BASE/test_w2_mastery_lv8_splash.gd"
+      ]
     }
   ]
 }

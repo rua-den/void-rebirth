@@ -7,6 +7,30 @@ extends RefCounted
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
 
+const _W2_REWARD_ROOT_WRITES: Array[String] = ["characters", "item_instances", "next_item_counter"]
+const _W2_REWARD_ROW_WRITES: Array[String] = ["level", "exp", "exp_reserve",
+	"earned_attribute_points", "unspent_attribute_points", "mastery_by_family",
+	"inventory", "reward_claim_ids", "first_loot_state", "wallet"]
+
+
+## Composition owns awarding and state publication; the injected implementation
+## provides only pure staged results on detached inputs. There is no fallback
+## reward table, live actor reference, save store or writer in this contract.
+class MemoryRewardBatch extends RefCounted:
+	var profile: Dictionary = {}
+	var receipts: Array[Dictionary] = []
+
+
+class MemoryRewardStager extends RefCounted:
+	func stage(_profile_copy: Dictionary, _owner_copy: V101ProfileItems,
+			_claims_copy: Array[Dictionary], _table_copy: LevelingTable,
+			_draws: RandomNumberGenerator, diag: ValidationResult) -> MemoryRewardBatch:
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_reward_bridge", "stage",
+			"No trusted staging implementation was supplied.")
+		return null
+
+
+
 var _store: ProfileSaveStore
 var _catalog: Dictionary
 var _profile: Dictionary = {}
@@ -16,6 +40,9 @@ var _durable_revision: int = 0
 var _salvage_write_pending: bool = false
 var _reward_pilot: V101ConquestRewards.Pilot
 var _w2_playtest: V101W2PlaytestPolicy
+var _w2_memory_rewards: MemoryRewardStager
+var _w2_reward_binding_sealed := false
+var _w2_award_in_progress := false
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
 var _closed_receipt_prefix: int = 0
@@ -53,6 +80,21 @@ static func create_playtest(policy: V101W2PlaytestPolicy, diag: ValidationResult
 	if runtime != null:
 		runtime._w2_playtest = policy
 	return runtime
+
+
+## Trusted, explicit composition can select memory-first awards once before the
+## first attempt on this runtime. A cold reopen may bind a new dependency; a live
+## scope cannot change engines. Never mix with the old disk-per-kill fixture.
+func bind_playtest_memory_rewards(stager: MemoryRewardStager, diag: ValidationResult) -> bool:
+	if not diag.is_valid():
+		return false
+	if (_w2_playtest == null or stager == null or _reward_pilot != null or _w2_memory_rewards != null
+			or _w2_reward_binding_sealed):
+		_w2_reward_problem(diag, "binding", "One explicit W2 reward stager before this runtime's first attempt is required.")
+		return false
+	_w2_memory_rewards = stager
+	return true
+
 
 
 func uses_w2_playtest() -> bool:
@@ -412,6 +454,8 @@ func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: Validati
 		if diag.is_valid():
 			diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "attempt", "No complete equipped W2 binding.")
 		return 0
+	if _w2_playtest != null:
+		_w2_reward_binding_sealed = true
 	var attempt := int(selected_row()["attempt_counter"]) + 1
 	if not SaveWireNumbers.is_safe_integer(attempt):
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attempt", "Attempt counter exhausted.")
@@ -432,7 +476,7 @@ func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: Validati
 
 
 func has_reward_pilot() -> bool:
-	return _reward_pilot != null
+	return _reward_pilot != null or _w2_memory_rewards != null
 
 
 ## D11 phase 5(b)/(c): accepted kills and any level reconciliation publish
@@ -451,6 +495,8 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 	# Collection requires live scope metadata: retired spawn→actor mappings
 	# are gone, including prior waves/cycles of this same generation/attempt.
 	var claims := V101ConquestRewards.collect(step, director, player)
+	if _w2_memory_rewards != null:
+		return _apply_memory_playtest_rewards(step, director, player, claims, table, rng, diag)
 	var staged := V101ConquestRewards.stage(_profile, _items, claims, table, _reward_pilot, rng, diag)
 	if staged.is_empty():
 		return none
@@ -479,6 +525,310 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 		_publish(candidate, staged.items, _revision + 1)
 	rng.state = int(staged.rng_state)
 	return staged.events
+
+
+## The source is this host's completed typed step, not presentation or a caller's
+## requested item/XP action. No disk operation or receipt compaction occurs here.
+func _apply_memory_playtest_rewards(step: StepResult, director: ConquestDirector, player: ActorRef,
+		claims: Array[Dictionary], table: LevelingTable, rng: RandomNumberGenerator,
+		diag: ValidationResult) -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	var host := director.session.host()
+	# The host increments its next tick before stepped/phase-5 observers.
+	if (not step.ran or step.tick + 1 != host.tick() or host.is_quiescent() or not director.session.is_running()
+			or player == null or not player.equals(director.player) or player.generation != step.generation
+			or table == null or rng == null or _w2_award_in_progress):
+		_w2_reward_problem(diag, "scope", "Expected the current typed step and selected actor.")
+		return none
+	_w2_award_in_progress = true
+	var rewards := _stage_memory_reward_step(step, host, player, claims, table, rng, diag)
+	_w2_award_in_progress = false
+	return rewards
+
+
+func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: ActorRef,
+		claims: Array[Dictionary], table: LevelingTable, rng: RandomNumberGenerator,
+		diag: ValidationResult) -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	var selected := String(selected_id())
+	var current_row := selected_row()
+	var fresh: Array[Dictionary] = []
+	var keys: Array[String] = []
+	var last_actor_id: int = 0
+	for claim: Dictionary in claims:
+		var source_id := int(claim.get("actor_id", 0))
+		var scope := RewardEntitlementKey.create(StringName(claim.get("character_id", "")),
+			int(claim.get("attempt_id", 0)), StringName(claim.get("spawn_id", "")))
+		if (source_id <= last_actor_id or not scope.is_valid() or scope.character_id != step.character_id
+				or scope.attempt_id != step.attempt_id):
+			_w2_reward_problem(diag, "claim", "Authoritative death claims must be unique and in actor order.")
+			return none
+		last_actor_id = source_id
+		var key := scope.to_string_key()
+		if current_row["reward_claim_ids"].has(key):
+			continue
+		if keys.has(key):
+			_w2_reward_problem(diag, "claim", "Multiple deaths claimed the same spawn receipt.")
+			return none
+		keys.append(key)
+		fresh.append(claim.duplicate(true))
+	if fresh.is_empty():
+		return none
+
+	var previous := playtest_binding(diag)
+	var live := host.actor_state(player)
+	if previous == null or not diag.is_valid():
+		return none
+	if not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"])):
+		_w2_reward_problem(diag, "family", "Current live actor or exact retired-family witness must match the equipped binding.")
+		return none
+	var detached_owner := V101ItemWireCodec.decode(_profile, _catalog, diag)
+	if detached_owner == null or not diag.is_valid():
+		return none
+	var draws := RandomNumberGenerator.new()
+	draws.seed = rng.seed
+	draws.state = rng.state
+	var initial_revision := _revision
+	var before_rng := rng.state
+	var source_seed := rng.seed
+	var detached_table := LevelingTable.create(table.label, table.max_level, table.threshold_constant,
+		table.threshold_linear, table.threshold_quadratic, table.exp_scale_pct_per_wave, table.base_exp, table.boss_exp)
+	var staged := _w2_memory_rewards.stage(snapshot(), detached_owner, fresh.duplicate(true), detached_table, draws, diag)
+	if staged == null or not diag.is_valid():
+		if diag.is_valid():
+			_w2_reward_problem(diag, "stage", "A fresh trusted batch requires an explicit result.")
+		return none
+	if (_revision != initial_revision or host.tick() != step.tick + 1 or host.actor_state(player) != live
+			or draws.seed != source_seed or rng.seed != source_seed or rng.state != before_rng
+			or not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"]))):
+		_w2_reward_problem(diag, "scope", "Live ownership, actor or RNG changed during staging.")
+		return none
+
+	var candidate := staged.profile.duplicate(true)
+	var receipts: Array[Dictionary] = []
+	receipts.assign(staged.receipts)  # Read proposals; never recurse into arbitrary producer metadata.
+	diag.merge(_store.validate_v101_candidate(candidate))
+	if not diag.is_valid():
+		return none
+	if not _valid_memory_reward_delta(candidate, selected, current_row, fresh, keys, receipts, table, diag):
+		return none
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
+	var context := _context(diag, candidate)
+	if owner == null or context == null or not diag.is_valid():
+		return none
+	var paired := V101LoadoutTransaction.resolve_playtest_binding(owner, context, diag)
+	if paired == null or paired.family != previous.family or not diag.is_valid():
+		if diag.is_valid():
+			_w2_reward_problem(diag, "family", "A reward cannot install a different equipped family.")
+		return none
+
+	var preview: StatChangeResult = null
+	# The exact retired player authorizes persistence for the next spawn,
+	# never level preview, HP change or resurrection of the removed body.
+	if live != null and context.level != live.level():
+		preview = live.preview_stat_inputs_v101(context.level, paired.rows, paired.primary)
+		diag.merge(preview.diagnostics)
+		if not preview.accepted:
+			return none
+	if (_revision != initial_revision or host.tick() != step.tick + 1 or host.actor_state(player) != live
+			or rng.seed != source_seed or rng.state != before_rng
+			or not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"]))):
+		_w2_reward_problem(diag, "scope", "Live state changed while validating the staged reward.")
+		return none
+	var events := _memory_reward_events(receipts, candidate, selected, current_row)
+	# Final mutation window is synchronous. No dependency, signal or IO call
+	# occurs between stat/HP authority, ownership revision and RNG publication.
+	if preview != null:
+		var changed := live.change_stat_inputs_v101(context.level, paired.rows, paired.primary)
+		if not changed.accepted:
+			diag.merge(changed.diagnostics)
+			return none
+		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
+	_publish(candidate, owner, _revision + 1)
+	rng.state = draws.state
+	return events
+
+
+## Staged receipts belong to the private reward dependency. Publish a fresh,
+## scalar palette instead of recursively copying or exposing that object graph.
+## The actual accepted wallet arc bounds displayed credits across the whole batch.
+func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
+		selected: String, previous: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var admitted: Dictionary = candidate["item_instances"]
+	var committed_wallet: Dictionary = candidate["characters"][selected]["wallet"]
+	var original_wallet: Dictionary = previous["wallet"]
+	var remaining := {"gold": int(committed_wallet["gold"]) - int(original_wallet["gold"]),
+		"cogs": int(committed_wallet["cogs"]) - int(original_wallet["cogs"])}
+	for draft: Dictionary in receipts:
+		var status := _public_reward_id(draft.get("loot_status"))
+		if status not in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED,
+				LootDelivery.STATUS_NO_DROP, LootDelivery.STATUS_INVALID]:
+			status = LootDelivery.STATUS_INVALID
+		var item_id := _public_reward_id(draft.get("loot_item_instance_id"))
+		var wire_item: Dictionary = admitted.get(String(item_id), {})
+		if status == LootDelivery.STATUS_ADMITTED and wire_item.is_empty():
+			status = LootDelivery.STATUS_INVALID
+		var template_id := &""
+		if status == LootDelivery.STATUS_ADMITTED:
+			template_id = _public_reward_id(wire_item.get("template_id"))
+		elif status == LootDelivery.STATUS_REJECTED:
+			template_id = _public_reward_id(draft.get("loot_template_id"))
+		var template: V101ItemTemplate = _catalog.get(template_id)
+		if template == null:
+			template_id = &""
+			if status in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED]:
+				status = LootDelivery.STATUS_INVALID
+		var event := {"spawn_id": String(draft["spawn_id"]),
+			"origin_family": String(draft["origin_family"]), "exp": _public_reward_integer(draft["exp"]),
+			"loot_status": status, "loot_template_id": String(template_id)}
+		if status == LootDelivery.STATUS_ADMITTED:
+			event["loot_item_instance_id"] = String(item_id)
+		if template != null:
+			# Optional W2 loot descriptors come from matching catalog/item
+			# values, not unchecked strings or extra producer fields.
+			if draft.has("loot_family_id"):
+				event["loot_family_id"] = String(template.weapon_family_id)
+			var quality := _public_reward_id(wire_item.get("quality_id")) if status == LootDelivery.STATUS_ADMITTED \
+				else _public_reward_id(draft.get("loot_quality_id"))
+			if draft.has("loot_quality_id") and template.allowed_quality_ids.has(quality):
+				event["loot_quality_id"] = String(quality)
+			if typeof(draft.get("loot_first_ordinary_offer")) == TYPE_BOOL:
+				event["loot_first_ordinary_offer"] = draft["loot_first_ordinary_offer"]
+		elif status == LootDelivery.STATUS_NO_DROP or status == LootDelivery.STATUS_INVALID:
+			# Existing typed producer can intentionally emit empty descriptors.
+			if draft.get("loot_family_id") == "":
+				event["loot_family_id"] = ""
+			if draft.get("loot_quality_id") == "":
+				event["loot_quality_id"] = ""
+			if typeof(draft.get("loot_first_ordinary_offer")) == TYPE_BOOL and not draft["loot_first_ordinary_offer"]:
+				event["loot_first_ordinary_offer"] = false
+		if status == LootDelivery.STATUS_REJECTED:
+			var rejection := _public_reward_id(draft.get("loot_rejection_reason"))
+			if rejection in [V101ProfileItems.CODE_FULL, &"item_counter_exhausted"]:
+				event["loot_rejection_reason"] = String(rejection)
+		elif status == LootDelivery.STATUS_INVALID:
+			var loot_error := _public_reward_id(draft.get("loot_error"))
+			if loot_error in [&"invalid_w2_equipment_claim", &"unknown_w2_equipment_group", &"w2_equipment_draw_exhausted"]:
+				event["loot_error"] = String(loot_error)
+		var raw_wallet: Variant = draft.get("wallet_credit")
+		if raw_wallet is Dictionary:
+			var wallet := {"gold": 0, "cogs": 0, "capped_gold": 0, "capped_cogs": 0}
+			for coin: String in V101ProfileSaveCodec.WALLET_FIELDS:
+				var paid := mini(remaining[coin], _public_reward_integer(raw_wallet.get(coin)))
+				remaining[coin] -= paid
+				wallet[coin] = paid
+				var capped := "capped_" + coin
+				wallet[capped] = _public_reward_integer(raw_wallet.get(capped))
+			var error := _public_reward_id(raw_wallet.get("error"))
+			if error in [V101CurrencyRoll.ERROR_UNKNOWN_GROUP, V101CurrencyRoll.ERROR_INVALID_CLAIM,
+					V101CurrencyRoll.ERROR_DRAW_EXHAUSTED]:
+				wallet["error"] = String(error)
+			event["wallet_credit"] = wallet
+		result.append(event)
+	return result
+
+
+static func _public_reward_integer(raw: Variant) -> int:
+	# Do not coerce strings, bools or floats, even if they look numeric.
+	return clampi(raw, 0, SaveWireNumbers.MAX_SAFE_INTEGER) if typeof(raw) == TYPE_INT else 0
+
+
+static func _public_reward_id(raw: Variant) -> StringName:
+	if (not raw is String and not raw is StringName) or String(raw).length() > 128:
+		return &""
+	return StringName(raw)
+
+
+func _matches_current_reward_binding(host: SimulationHost, step: StepResult, player: ActorRef,
+		live: ActorCombatState, pair: V101W2PlaytestPolicy.BoundLoadout, level: int) -> bool:
+	if live == null:
+		var retired := host.retired_w2_player_for_step(step, player)
+		return retired != null and retired.family_id() == pair.family and retired.level() == level
+	if not live.is_alive() or live.level() != level or not live.final_stats().equals(pair.final_stats):
+		return false
+	if host.equipped_weapon_active_status(player).get("family", &"") != pair.family:
+		return false
+	var primary := live.effective_primary_snapshot()
+	if primary == null or primary.family_id() != pair.family:
+		return false
+	for attribute: StringName in AttributeAllocation.IDS:
+		if primary.value_q(attribute) != pair.primary.value_q(attribute):
+			return false
+	return true
+
+
+func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previous: Dictionary,
+		fresh: Array[Dictionary], keys: Array[String], receipts: Array[Dictionary],
+		table: LevelingTable, diag: ValidationResult) -> bool:
+	for k: String in _profile:
+		if k not in _W2_REWARD_ROOT_WRITES and _profile[k] != candidate[k]:
+			return _w2_reward_problem(diag, k, "Awards cannot rewrite unrelated profile fields.")
+	var before_characters: Dictionary = _profile.characters
+	var after_characters: Dictionary = candidate.characters
+	if before_characters.size() != after_characters.size():
+		return _w2_reward_problem(diag, "characters", "Awards cannot create or remove characters.")
+	for id: String in before_characters:
+		if not after_characters.has(id) or (id != selected and before_characters[id] != after_characters[id]):
+			return _w2_reward_problem(diag, "characters", "Awards cannot change another character.")
+	var row: Dictionary = after_characters[selected]
+	for k: String in previous:
+		if k not in _W2_REWARD_ROW_WRITES and previous[k] != row[k]:
+			return _w2_reward_problem(diag, k, "Awards cannot rewrite unrelated selected-character fields.")
+	if (int(row["level"]) < int(previous["level"]) or int(row["exp_reserve"]) < int(previous["exp_reserve"])
+			or (row["level"] == previous["level"] and int(row["exp"]) < int(previous["exp"]))
+			or ProgressionRecord.from_dict(row, table, diag) == null):
+		return _w2_reward_problem(diag, "progression", "Invalid or decreasing accepted progression.")
+	if (row["first_loot_state"] != previous["first_loot_state"]
+			and not (previous["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
+				and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_CONSUMED)):
+		return _w2_reward_problem(diag, "first_loot_state", "An already settled first loot cannot be changed.")
+	for field: String in V101ProfileSaveCodec.WALLET_FIELDS:
+		if int(row["wallet"][field]) < int(previous["wallet"][field]):
+			return _w2_reward_problem(diag, "wallet", "A reward cannot spend currency.")
+	for family: String in previous["mastery_by_family"]:
+		if int(row["mastery_by_family"].get(family, -1)) < int(previous["mastery_by_family"][family]):
+			return _w2_reward_problem(diag, "mastery", "Previously earned mastery cannot be lost.")
+	var receipt_ids: Array = previous["reward_claim_ids"].duplicate()
+	receipt_ids.append_array(keys)
+	if receipts.size() != fresh.size() or row["reward_claim_ids"] != receipt_ids:
+		return _w2_reward_problem(diag, "receipts", "Exactly one ordered receipt per fresh authoritative death is required.")
+
+	var old_counter := int(_profile.next_item_counter)
+	var issued: Array[String] = []
+	var old_items: Dictionary = _profile.item_instances
+	var new_items: Dictionary = candidate.item_instances
+	for id: String in old_items:
+		if not new_items.has(id) or new_items[id] != old_items[id]:
+			return _w2_reward_problem(diag, "items", "A reward cannot rewrite existing item identities or rolls.")
+	for index: int in receipts.size():
+		var event := receipts[index]
+		if (event.get("spawn_id") != String(fresh[index]["spawn_id"])
+				or event.get("origin_family") != String(fresh[index]["origin_family"])
+				or typeof(event.get("exp")) != TYPE_INT or event["exp"] < 0
+				or not event.get("loot_item_instance_id", "") is String):
+			return _w2_reward_problem(diag, "receipt", "Receipt identity, origin or award data did not match its source.")
+		var admitted := String(event.get("loot_item_instance_id", ""))
+		if admitted.is_empty():
+			continue
+		if old_items.has(admitted) or admitted != "item_%d" % (old_counter + issued.size()) or not new_items.has(admitted):
+			return _w2_reward_problem(diag, "items", "A new Pack admission must own the next unique stable ID.")
+		if (event.get("loot_status") != LootDelivery.STATUS_ADMITTED
+				or event.get("loot_template_id") != new_items[admitted].get("template_id")):
+			return _w2_reward_problem(diag, "receipt", "Item receipt must match an actual admitted roll.")
+		issued.append(admitted)
+	var expected_inventory: Array = previous["inventory"].duplicate()
+	expected_inventory.append_array(issued)
+	if (row["inventory"] != expected_inventory or new_items.size() != old_items.size() + issued.size()
+			or int(candidate.next_item_counter) != old_counter + issued.size()):
+		return _w2_reward_problem(diag, "items", "Only witnessed Pack admissions may advance ownership and IDs.")
+	return true
+
+
+static func _w2_reward_problem(diag: ValidationResult, field: String, message: String) -> bool:
+	diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_reward_bridge", field, message)
+	return false
+
 
 
 ## W2 opt-in policy: if a separately bound reward fixture reaches this seam,

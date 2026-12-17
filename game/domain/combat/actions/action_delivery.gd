@@ -13,6 +13,11 @@ const FIRST_CONTACT_MISS: StringName = &"projectile_first_contact_miss"
 const FLIGHT_LIMIT: StringName = &"projectile_capacity"
 const MAX_FLIGHTS: int = 4096
 
+
+class PendingMasterySplash extends RefCounted:
+	var outcome: ActionImpact
+	var request: DamageRequest
+
 var _generation: int = -1
 var _attempt_id: int = -1
 var _last_tick: int = -1
@@ -45,7 +50,8 @@ func centers_before_movement(combatants: Dictionary) -> Dictionary[int, Vector2]
 
 
 func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
-		diagnostics: ValidationResult, previous_centers: Dictionary[int, Vector2] = {}) -> Array[ActionImpact]:
+		diagnostics: ValidationResult, previous_centers: Dictionary[int, Vector2] = {},
+		committed_family: Callable = Callable()) -> Array[ActionImpact]:
 	var outcomes: Array[ActionImpact] = []
 	if _generation < 0 or tick < 0 or tick > ActionScheduler.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		diagnostics.add(ActionScheduler.INVALID_TICK, "delivery", "tick", "Expected next host tick.")
@@ -102,6 +108,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 	# Stable order across due flights and new contact/instant releases. Every
 	# eligibility check above completed before any HP write, preserving mutual kills.
 	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return ActionInstance.before(a.action, b.action))
+	var secondary: Array[PendingMasterySplash] = []
 	for impact: ActionImpact in outcomes:
 		if impact.miss_reason != &"":
 			continue
@@ -112,7 +119,71 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		impact.damage = target.state.apply_damage(request)
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
+		elif action.source_mastery != null and impact.damage.applied > 0 and committed_family.is_valid():
+			var queued := _choose_mastery_splash(impact, target, request, combatants, committed_family)
+			if queued != null:
+				secondary.append(queued)
+	# Every primary HP write keeps its old order. Commit the already chosen
+	# secondaries before the existing death phase. No fallback if a chosen
+	# recipient died to a later primary or to an earlier secondary.
+	for queued: PendingMasterySplash in secondary:
+		var target := _find(queued.request.target, combatants)
+		if _eligible_target_status(target) != &"":
+			continue
+		var damage := target.state.apply_damage(queued.request)
+		if not damage.accepted:
+			diagnostics.merge(damage.diagnostics)
+			continue
+		queued.outcome.damage = damage
+		outcomes.append(queued.outcome)
 	return outcomes
+
+
+## Reserve exactly one distinct living hostile using the same post-movement
+## centers as the primary damage phase. A swept flight's aim/contact metadata
+## does not replace the struck body's current center or move other actors.
+func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: DamageRequest,
+		combatants: Dictionary, committed_family: Callable) -> PendingMasterySplash:
+	var action := primary.action
+	var stamp := action.source_mastery
+	var caster := _find(action.source, combatants)
+	var family := stamp.family_id()
+	if (caster == null or not caster.is_alive() or caster.team != Combatant.Team.PLAYER
+			or not stamp.qualifies_for(action.definition) or not caster.state.wears_mastery_family(family)
+			or committed_family.call(action.source) != family):
+		return null
+	var distance_cap := V101WeaponMasteryRules.SPLASH_RADIUS_WORLD_UNITS
+	var best := distance_cap * distance_cap
+	var winner: ActorRef = null
+	var center := Vector2.INF
+	for id: int in combatants:
+		var body: Combatant = combatants[id]
+		if (id == request.target.actor_id or body.team == caster.team or _eligible_target_status(body) != &""):
+			continue
+		var ref := body.actor()
+		if ref.generation != _generation:
+			continue
+		var d2 := body.position.distance_squared_to(victim.position)
+		if d2 > best or (d2 == best and winner != null and ref.actor_id >= winner.actor_id):
+			continue
+		best = d2
+		winner = ref
+		center = body.position
+	if winner == null:
+		return null
+	var pre_defense := request.pre_defense_amount
+	if pre_defense < 0:
+		pre_defense = DamageFormula.pre_defense(request.attack, request.coefficient_bps)
+	var queued := PendingMasterySplash.new()
+	queued.request = DamageRequest.create_v101(action.source, winner, action.source_stats,
+		request.damage_channel, StatRegistry.BPS)
+	queued.request.pre_defense_amount = DamageFormula.pre_defense(pre_defense,
+		V101WeaponMasteryRules.SPLASH_PRE_DEF_BPS)
+	queued.outcome = ActionImpact.create(action, primary.tick)
+	queued.outcome.mastery_secondary = true
+	queued.outcome.contact_target = winner.duplicate_ref()
+	queued.outcome.swept_target_center = center
+	return queued
 
 
 func _resolve_first_contact(flight: ActionFlight, tick: int, combatants: Dictionary,
@@ -240,6 +311,8 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 	if not release.release_origin.is_finite() or not release.release_target.is_finite() or not release.definition.validate().is_valid():
 		return false
 	if not release.matches_planned_release():
+		return false
+	if release.source_mastery != null and not release.source_mastery.qualifies_for(release.definition):
 		return false
 	if release.definition.freeze_projectile_heading:
 		if not release.frozen_heading.is_finite() or not release.frozen_heading.is_normalized():

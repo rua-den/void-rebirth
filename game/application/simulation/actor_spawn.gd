@@ -10,6 +10,8 @@ var contributions: Array[StatContribution] = []
 var typed_contributions: Array[TypedStatContribution] = []
 ## Opt-in only from trusted typed player composition, paired with contributions.
 var effective_primary: EffectivePrimarySnapshot
+## Explicit trusted W2 typed-PvE opt-in, never a command or item payload.
+var w2_mastery: W2MasteryCombatStamp
 var action_definitions: Array[ActionDef] = []
 var normal_action_id: StringName = &""
 var team: Combatant.Team = Combatant.Team.ENEMY
@@ -56,6 +58,9 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_NEGATIVE, "actor_spawn", entry[0], "Must be nonnegative.")
 	if effective_primary != null:
 		result.merge(effective_primary.validate())
+	if w2_mastery != null and (team != Combatant.Team.PLAYER or not w2_mastery.valid_for(effective_primary, level)):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, "actor_spawn", "w2_mastery",
+			"Mastery requires a typed player and the exact capped effective-primary family.")
 	if attack_interval_ticks < 1:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, "actor_spawn", "attack_interval_ticks", "Must be >= 1 tick.")
 	return result

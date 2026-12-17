@@ -40,6 +40,9 @@ var _delivery: ActionDelivery
 var _bound_actions: Dictionary = {}
 var _normal_actions: Dictionary = {}
 var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
+# Bounded one-player witness, never a second actor or retained action entry.
+var _retired_w2_player: RetiredW2PlayerStep
+var _retired_w2_step: StepResult
 
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
@@ -87,6 +90,7 @@ func stop() -> void:
 		return
 	_dispatch_depth += 1
 	_running = false
+	_clear_retired_w2_player()
 	_weapon_boundary.clear()
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
@@ -164,6 +168,11 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
 			"Effective-primary admission is reserved for trusted typed player spawns.")
 		return null
+	if spawn.w2_mastery != null and (not _typed_attempt or not V101ItemTemplate.valid_id(_character_id)
+			or spawn.character_id != _character_id):
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "w2_mastery",
+			"Mastery requires the trusted current typed player character.")
+		return null
 	var ref: ActorRef = ActorRef.create(_generation, _next_actor_id)
 	var definitions: Dictionary = {}
 	var state: ActorCombatState
@@ -177,7 +186,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 				"Effective-primary family must match the admitted normal action.")
 			return null
 		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions,
-			diagnostics, spawn.effective_primary)
+			diagnostics, spawn.effective_primary, spawn.w2_mastery)
 	else:
 		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty():
 			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Typed spawn cannot enter a legacy attempt.")
@@ -380,8 +389,12 @@ func _primary_bound_weapon_active(actor: ActorRef) -> ActionDef:
 	var combatant := _find(actor)
 	if combatant == null or not combatant.is_alive() or combatant.team != Combatant.Team.PLAYER:
 		return null
-	var defs: Dictionary = _bound_actions.get(actor.actor_id, {})
-	var normal: ActionDef = defs.get(_normal_actions.get(actor.actor_id, &""))
+	return _bound_primary_weapon_active(combatant, actor.actor_id)
+
+
+func _bound_primary_weapon_active(combatant: Combatant, actor_id: int) -> ActionDef:
+	var defs: Dictionary = _bound_actions.get(actor_id, {})
+	var normal: ActionDef = defs.get(_normal_actions.get(actor_id, &""))
 	var primary := combatant.state.effective_primary_snapshot()
 	if normal == null or primary == null or primary.family_id() != normal.origin_family_id:
 		return null
@@ -527,7 +540,7 @@ func _can_rebind_weapon_at_boundary(actor: ActorRef) -> bool:
 ## only be consumed before this exact callback returns.
 func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName,
 		keep_binding: bool = false, paired_primary: EffectivePrimarySnapshot = null,
-		paired_stats: StatBlock = null) -> RefCounted:
+		paired_stats: StatBlock = null, paired_mastery: W2MasteryCombatStamp = null) -> RefCounted:
 	if not can_prepare_weapon_rebind(actor):
 		return null
 	var diag := ValidationResult.new()
@@ -536,10 +549,17 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 		return null
 	var installed: Dictionary = _bound_actions[actor.actor_id]
 	var current_normal: StringName = _normal_actions[actor.actor_id]
+	var state := _find(actor).state
 	if (paired_primary != null) != (paired_stats != null):
 		return null
+	if (state.mastery_combat_stamp() != null) != (paired_mastery != null):
+		return null
+	# The paired typed state preview/commit validates the exact proposed level;
+	# a reward boundary can legally advance level before this ticket is spent.
+	if paired_mastery != null and not paired_mastery.valid_for(paired_primary, V101WeaponMasteryRules.MAX_MASTERY_LEVEL):
+		return null
 	if paired_primary != null:
-		var live_primary := _find(actor).state.effective_primary_snapshot()
+		var live_primary := state.effective_primary_snapshot()
 		var original: ActionDef = installed[current_normal]
 		var incoming: ActionDef = detached[normal_id]
 		if (live_primary == null or live_primary.family_id() != original.origin_family_id
@@ -563,6 +583,8 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 	if paired_primary != null:
 		_weapon_boundary["paired_primary"] = paired_primary.duplicate_snapshot()
 		_weapon_boundary["paired_stats"] = paired_stats.duplicate_block()
+	if paired_mastery != null:
+		_weapon_boundary["paired_mastery"] = paired_mastery.duplicate_stamp()
 	return token
 
 
@@ -597,6 +619,9 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 				if live_primary.value_q(id) != expected.value_q(id):
 					return false
 	elif _weapon_boundary.has("paired_primary"):
+		return false
+	var expected_mastery: W2MasteryCombatStamp = _weapon_boundary.get("paired_mastery")
+	if expected_mastery != null and not expected_mastery.equals(actor_state.mastery_combat_stamp()):
 		return false
 	if _weapon_boundary.keep_binding:
 		# A different rolled item of the same authored family preserves the
@@ -680,7 +705,12 @@ func step() -> StepResult:
 		_delivered_hit_keys.clear()  # keys only guard repeats within one tick
 	_phase_deaths(result)
 	_tick += 1
+	var outer_step := _dispatch_depth == 1
+	if outer_step and _retired_w2_player != null:
+		_retired_w2_step = result
 	stepped.emit(result)
+	if outer_step:
+		_clear_retired_w2_player()
 	_dispatch_depth -= 1
 	return result
 
@@ -689,19 +719,24 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		previous_centers: Dictionary[int, Vector2]) -> void:
 	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
 	var outcomes := _scheduler.take_missed()
-	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers))
+	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
+		_committed_normal_family))
 	for action: ActionInstance in releases:
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
 			continue
 		var trajectory := _delivery.admitted_trajectory(action)
 		if not trajectory.is_empty():
 			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action).trajectory = trajectory
-	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return ActionInstance.before(a.action, b.action))
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool:
+		if a.mastery_secondary != b.mastery_secondary:
+			return not a.mastery_secondary
+		return ActionInstance.before(a.action, b.action))
 	for outcome: ActionImpact in outcomes:
 		if outcome.damage != null and outcome.damage.accepted:
 			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
 			event.applied_damage = outcome.damage.applied
 			event.killed = outcome.damage.killed
+			event.mastery_secondary = outcome.mastery_secondary
 			event.swept_target_center = outcome.swept_target_center
 			if outcome.contact_target != null:
 				event.other_actor = outcome.contact_target.duplicate_ref()
@@ -713,6 +748,16 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
 		rejection.diagnostics = diag
 		result.rejections.append(rejection)
+
+
+## This is the host-authoritative committed normal binding, not the UI or a
+## separately edited stat snapshot. Delivery asks only for opted-in impact.
+func _committed_normal_family(actor: ActorRef) -> StringName:
+	if _find(actor) == null:
+		return &""
+	var definitions: Dictionary = _bound_actions.get(actor.actor_id, {})
+	var normal: ActionDef = definitions.get(_normal_actions.get(actor.actor_id, &""))
+	return normal.origin_family_id if normal != null else &""
 
 
 func _emit_action_event(result: StepResult, kind: StringName, action: ActionInstance, amount: int = 0) -> SimEvent:
@@ -811,7 +856,40 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 	query.close()
 
 
+## Only the actual synchronous stepped subscriber can read this detached
+## scalar proof. It is not stored in StepResult or accessible during teardown,
+## a later step, or via a reconstructed StepResult with the same numbers.
+func retired_w2_player_for_step(step_result: StepResult, player: ActorRef) -> RetiredW2PlayerStep:
+	if (not _running or not _typed_attempt or _dispatch_depth != 1 or _retired_w2_player == null
+			or step_result == null or step_result != _retired_w2_step or step_result.tick + 1 != _tick
+			or step_result.generation != _generation or step_result.attempt_id != _attempt_id
+			or step_result.character_id != _character_id or not _retired_w2_player.matches(step_result, player)
+			or _find(player) != null):
+		return null
+	return _retired_w2_player.duplicate_witness()
+
+
+func _clear_retired_w2_player() -> void:
+	_retired_w2_player = null
+	_retired_w2_step = null
+
+
+func _typed_selected_death_witness(event: SimEvent) -> RetiredW2PlayerStep:
+	if not _typed_attempt or _character_id == &"":
+		return null
+	var body := _find(event.actor)
+	if (body == null or body.team != Combatant.Team.PLAYER or body.character_id != _character_id
+			or body.is_alive() or not body.state.uses_typed_stats()):
+		return null
+	var active := _bound_primary_weapon_active(body, event.actor.actor_id)
+	if active == null:
+		return null
+	return RetiredW2PlayerStep.from_typed_death(event, body.state.level(), active.origin_family_id)
+
+
 func _phase_deaths(result: StepResult) -> void:
+	var retired: RetiredW2PlayerStep
+	var ambiguous := false
 	var states: Array[ActorCombatState] = []
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
@@ -821,9 +899,16 @@ func _phase_deaths(result: StepResult) -> void:
 		event.typed = _typed_attempt
 		result.events.append(event)
 		_next_event_id = death.event_id + 1
+		if _dispatch_depth == 1:
+			var witness := _typed_selected_death_witness(event)
+			if witness != null:
+				ambiguous = ambiguous or retired != null
+				retired = witness
 		_combatants.erase(death.actor.actor_id)
 		_last_sequence.erase(death.actor.actor_id)
 		_forget_typed_actor(death.actor)
+	if _dispatch_depth == 1:
+		_retired_w2_player = null if ambiguous else retired
 
 
 func _check_intent(

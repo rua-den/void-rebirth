@@ -9,6 +9,8 @@ var swept_target_center: Vector2 = Vector2.INF
 ## A first-body hit can resolve against someone other than its launch aim.
 var contact_target: ActorRef = null
 var projectile_contact_point: Vector2 = Vector2.INF
+## Tail hit from the same accepted action, never a new release or flight.
+var mastery_secondary: bool = false
 var damage: DamageResult
 
 

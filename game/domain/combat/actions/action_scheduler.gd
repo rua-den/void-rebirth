@@ -247,6 +247,10 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	action.attempt_id = _attempt_id
 	action.source_stats = stats
 	action.source_effective_primary = primary
+	if action.definition.category == ActionDef.NORMAL and action.definition.impact_offsets.is_empty():
+		var stamp := source.state.mastery_combat_stamp()
+		if stamp != null and stamp.qualifies_for(action.definition):
+			action.source_mastery = stamp
 	action.pre_defense_total = pre_defense_total
 	action.start_tick = tick
 	action.release_tick = tick + windup

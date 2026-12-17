@@ -23,6 +23,9 @@ var amount: int = 0
 var applied_damage: int = 0
 ## Authoritative HP crossed to zero on this typed impact; not a visual cue.
 var killed: bool = false
+## True only for an instantaneous Lv8 follow-up on a different victim. Origin
+## fields still identify the accepted primary; this is not a new cast/flight.
+var mastery_secondary: bool = false
 var typed: bool = false
 var action_sequence: int = 0
 ## Ordinal of an opt-in multi-impact child; absent on legacy and cast lifecycle rows.
