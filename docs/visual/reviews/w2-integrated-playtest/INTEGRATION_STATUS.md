@@ -1,9 +1,21 @@
-# W2 isolated integration checkpoint
+# W2 isolated integration candidate
 
-**Status: WIP; not a release, phase promotion, or native Windows verification.**
+**Status: pending unified verification; not W2 acceptance or a release.**
 
-This branch assembles the owner-approved five-weapon launch as the first parent, along with the independently checked W2 equipment-reward, memory-first reward / simultaneous-KO, and mastery foundation / Lv5 / Lv8 lanes. The KO and pure mastery histories are already included through the Lv8 parent. The new focused suites are registered once. The existing memory fixture now uses the pinned owner's test-subclass starter binder rather than the retired fixture property; its fixture rows are unchanged.
+The first parent of this branch's initial merge is the exact owner-approved five-weapon playtest. The bundle also contains the reviewed equipment reward selector, memory-first reward bridge and simultaneous-KO proof, and the standalone mastery rules and Lv5/Lv8 mechanics. The Lv8 parent already includes the KO and base mastery histories. This checkpoint adds the reviewed read-only skill panel and a normal game-path reward test. Source provenance is recorded in the merge parents; the additional reward test is byte-identical to the Dev1-scoped passing fixture (test blob `5a8852cefb5854540697f8f67965d47e0fa22e5e`).
 
-No change to the default W1 save namespace, main, or the pinned five-weapon owner branch is part of this request. The owner launch remains explicit `--w2-playtest`. Its five Bronze starters and active controls remain available. Actual earned W2 loot, XP and mastery are not yet bound to that launch; proof fixtures are not live data. The mastery reward producer is not part of this checkpoint. No review-only art is promoted.
+## Integration differences
 
-Final acceptance requires the exact integrated SHA to pass the canonical suite, separate QA and review. Genuine owner-mode controls and normal game-path fixture interactions will be identified separately from dormant or unverified combinations.
+- The only two reviewed production patches touching the same file are the owner starter entry and the skill-panel UI in `mvp_main.gd`. The three-way merge preserved both ordered source deltas, and the five approved starter rows are unchanged.
+- Existing memory and panel tests used the pre-owner fixture property. Only those tests were adapted to override the pinned owner's existing test-subclass starter binder. The game has no fallback to the fixture tables.
+- Each added test script appears once in the canonical registry. The new ordinary-reward tests use real arena deaths and owner-equivalent input controls with explicit disposable tuning.
+- The Lv8 secondary hit was being projected as another terminal of the triggering flight. The presentation now preserves an instant, tagged hit at its own victim without an extra flight, cast, or primary sound cue. The combat events, HP, death order and reward/XP authorities are unchanged.
+
+## Scope of the playtest
+
+- `--w2-playtest` is still explicit and keeps its isolated save namespace. Five Bronze starters and active controls remain available; the skill reference is collapsed unless opened. No-flag launch remains W1.
+- Existing test fixtures exercise staged loot, XP, currency, Full Pack, failed checkpoint/Return, reopen and simultaneous KO. This is not a live W2 reward configuration.
+- The owner process still has **no** earned W2 loot, XP or mastery binding. Lv5/Lv8 remain opt-in mechanics proved in fixtures. The unreviewed mastery reward producer, review-only art and unrelated rank implementation are not included.
+- Native Windows and rendered evidence are not included. Main, the W2 phase branch, and the pinned owner branch are unchanged.
+
+Do not call this integration green without the exact canonical result plus the one same-SHA independent QA and reviewer gate. The final W2 release verdict remains separate.

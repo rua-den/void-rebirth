@@ -1,7 +1,8 @@
 extends GutTest
 ## Actual typed host, authored Base actions, synthetic and explicit combat stats.
-## No profile, loot, Runtime injection, or presentation requirement.
+## No profile, loot or Runtime injection. Final case covers real presentation routing.
 
+const Trace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
 const HERO: StringName = &"char_1"
 const GENERATION: int = 5
 const ATTEMPT: int = 41
@@ -356,4 +357,84 @@ func test_only_outside_radius_or_zero_applied_primary_never_gets_a_secondary() -
 			assert_eq(final.applied_damage, 3 if early == null else 0, mode)
 		assert_eq(host.actor_state(other).hp(), 100, mode)
 		assert_eq(_splash(events).size(), 0, mode)
+		host.stop()
+
+
+func test_real_projectile_normal_projects_only_one_flight_terminal_and_distinct_secondary_feedback() -> void:
+	for family: StringName in [&"wand", &"slingshot"]:
+		var host := _host()
+		var spawn := _player(family, 8)
+		var player := _admit(host, spawn)
+		var primary := _admit(host, _enemy(Vector2(165, 0)))
+		var nearby_center := Vector2(165, 35)
+		var nearby := _admit(host, _enemy(nearby_center))
+		var aimed := primary if family == &"wand" else _admit(host, _enemy(Vector2(260, 0)))
+		var projector := CombatVisualProjection.new()
+		projector.prime(host.snapshot())
+		var trace_rows: Array[Dictionary] = []
+		var trace := Trace.new(trace_rows.append)
+		trace.observe_model({"v101": true, "app_state": "RUNNING", "generation": GENERATION,
+			"attempt_id": ATTEMPT, "weapon_family": String(family), "player": {"actor_id": player.actor_id}})
+		var fx := FxLayer.new()
+		fx.bind_player(player.actor_id, &"mage" if family == &"wand" else &"warrior")
+		fx.set_scope(GENERATION, HERO, ATTEMPT)
+		var audio := AudioDirector.new()
+		audio.bind_player(player.actor_id, &"mage" if family == &"wand" else &"warrior")
+		audio.set_scope(GENERATION, HERO, ATTEMPT)
+		var hit_rows: Array[Dictionary] = []
+		var order: Array[StringName] = []
+		_attack(host, player, aimed, spawn.normal_action_id)
+		for i: int in 110:
+			var step := host.step()
+			var rows := projector.prepare(step, false, host.snapshot())
+			trace.observe_events(rows)
+			fx.apply_events(rows)
+			audio.apply_events(rows)
+			for row: Dictionary in rows:
+				order.append(row.type)
+				if row.type == SimEvent.ATTACK_HIT:
+					hit_rows.append(row)
+		trace.clear(&"test_cleanup")
+		assert_eq(order, [SimEvent.ACTION_STARTED, SimEvent.PROJECTILE_RELEASED,
+			SimEvent.ATTACK_HIT, SimEvent.ATTACK_HIT], String(family))
+		assert_eq(hit_rows.size(), 2)
+		if hit_rows.size() == 2:
+			var direct := hit_rows[0]
+			var secondary := hit_rows[1]
+			assert_eq(direct.target_id, primary.actor_id)
+			assert_eq(direct.delivery_kind, ActionDef.PROJECTILE)
+			assert_eq(direct.impact_index, 0)
+			assert_false(direct.has("mastery_secondary"))
+			assert_eq(secondary.target_id, nearby.actor_id)
+			assert_eq(secondary.target_position, nearby_center)
+			assert_eq(secondary.target_position_source, &"resolved_mastery_secondary")
+			assert_eq(secondary.delivery_kind, ActionDef.INSTANT)
+			assert_eq(secondary.phase, &"impact")
+			assert_true(secondary.mastery_secondary)
+			assert_eq(secondary.action_instance_id, direct.action_instance_id)
+			assert_eq(secondary.tick, direct.tick)
+			assert_gt(secondary.applied_damage, 0)
+			for key: String in ["impact_index", "trajectory", "release_tick", "projectile_contact_point"]:
+				assert_false(secondary.has(key), "No second flight field: " + key)
+		assert_eq(trace_rows.size(), 2, "Exactly one real launch and one real terminal.")
+		if trace_rows.size() == 2:
+			assert_eq(trace_rows[0].event, &"launch")
+			assert_eq(trace_rows[0].target_id, aimed.actor_id)
+			assert_eq(trace_rows[1].event, &"impact")
+			assert_eq(trace_rows[1].target_id, primary.actor_id)
+			assert_eq(trace_rows[0].flight_sequence, trace_rows[1].flight_sequence)
+		assert_eq(fx.count_kind(FxEffect.Kind.CAST), 1)
+		assert_eq(fx.count_kind(FxEffect.Kind.BOLT), 0)
+		assert_eq(fx.count_kind(FxEffect.Kind.SLASH), 0)
+		var flash_victims: Array[int] = []
+		for effect: Dictionary in fx.live_effects():
+			if effect.kind == FxEffect.Kind.HIT_FLASH:
+				flash_victims.append(int(effect.actor_id))
+		assert_eq(flash_victims, [primary.actor_id, nearby.actor_id])
+		var cues: Array[StringName] = []
+		for req: Dictionary in audio.recent_requests():
+			cues.append(req.cue)
+		assert_eq(cues, [&"mage_bolt" if family == &"wand" else &"hit_soft", &"hit_soft"])
+		audio.free()
+		fx.free()
 		host.stop()

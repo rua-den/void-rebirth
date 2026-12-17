@@ -688,7 +688,12 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var enemy_attacks: bool = _player_id >= 0 and actor_id != _player_id
 	var cast_style: bool = row.get("origin_family_id", &"") == &"wand" if typed else _player_class == &"mage"
 	var point: Variant = row.get("projectile_contact_point")
-	if _is_typed_projectile(row) and point is Vector2 and point.is_finite():
+	if typed and bool(row.get("mastery_secondary", false)):
+		# A splash gets feedback at its own victim, not a second cast or slash at the actor.
+		number_color = VoidTokens.MAGE_GLOW if cast_style else VoidTokens.GOLD_BRIGHT
+		flash_color = number_color
+		_spawn_spark(target_pos, dir, number_color, VoidTokens.INK, seed_value)
+	elif _is_typed_projectile(row) and point is Vector2 and point.is_finite():
 		# Flash/number belong to the actual victim. The projectile spark
 		# uses the contact point, not the original aim or a fake slash.
 		var contact: Vector2 = point

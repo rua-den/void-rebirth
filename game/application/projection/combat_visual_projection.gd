@@ -118,6 +118,17 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	row["action_instance_id"] = event.action_sequence
 	row["action_def_id"] = event.action_def_id
 	row["origin_family_id"] = event.origin_family_id
+	if event.type == SimEvent.ATTACK_HIT and event.mastery_secondary:
+		# Keep the causal action identity, not the parent's flight/impact
+		# ordinal or contact point. This is a new instant hit at its victim.
+		row["mastery_secondary"] = true
+		row["delivery_kind"] = ActionDef.INSTANT
+		row["applied_damage"] = event.applied_damage
+		row["killed"] = event.killed
+		if event.swept_target_center.is_finite():
+			row["target_position"] = event.swept_target_center
+			row["target_position_source"] = &"resolved_mastery_secondary"
+		return
 	row["delivery_kind"] = event.delivery_kind
 	row["start_tick"] = event.start_tick
 	row["release_tick"] = event.release_tick

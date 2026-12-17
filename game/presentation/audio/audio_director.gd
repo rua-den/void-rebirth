@@ -458,6 +458,9 @@ func _remember(key: String) -> void:
 # --- routing -------------------------------------------------------------------------------
 
 func _cue_hit(row: Dictionary) -> void:
+	if bool(row.get("typed", false)) and bool(row.get("mastery_secondary", false)):
+		_start(&"hit_soft", "hit")
+		return
 	var actor_id: int = int(row["actor_id"])
 	var target_id: int = int(row["target_id"])
 	if _player_id < 0:
