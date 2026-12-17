@@ -358,7 +358,8 @@
     {
       "id": "V101_W2_EQUIPMENT_REWARDS",
       "scripts": [
-        "tests/integration/V101_W2_BASE/test_v101_w2_equipment_rewards.gd"
+        "tests/integration/V101_W2_BASE/test_v101_w2_equipment_rewards.gd",
+        "tests/integration/V101_W2_BASE/test_v101_w2_trial_reward_content.gd"
       ]
     },
     {
