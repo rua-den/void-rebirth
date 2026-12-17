@@ -1,0 +1,268 @@
+class_name V101W2BaseWeaponContent
+extends RefCounted
+## Owner-locked W2 Base combat authoring. Does not install a catalog, bind
+## player controllers or approximate a mechanic the shared host cannot represent.
+
+const CODE_PENDING_ACTION: StringName = &"w2_action_prerequisite_missing"
+const CODE_PENDING_PASSIVE: StringName = &"w2_primary_passive_prerequisite_missing"
+
+const _SLING_RANGE: float = 280.0
+const _SLING_SPEED: float = 420.0
+const _SLING_RADIUS: float = 3.0
+const _SLING_TTL: int = 81
+
+
+## Detached authoring for an active with or without a current runtime binding.
+## basis_points applies per impact unless split_pre_def_total is set. In that
+## case it and the attribute term are summed before rounding, then split by the
+## future shared primitive. Nothing in this record evaluates damage.
+class ActiveSpec extends RefCounted:
+	var action_id: StringName
+	var family: StringName
+	var damage_channel: StringName
+	var delivery: StringName
+	var range_units: float
+	var basis_points: int
+	var cooldown_ticks: int
+	var impact_ticks: Array[int] = []
+	var end_tick: int
+	var source_attribute: StringName = &""
+	var attribute_basis_points: int = 0
+	var split_pre_def_total: bool = false
+	var stop_on_invalid_original_target: bool = false
+	var freeze_projectile_heading: bool = false
+
+
+class PrimaryPercent extends RefCounted:
+	var attribute_id: StringName
+	var basis_points: int
+
+	static func make(id: StringName, bps: int) -> PrimaryPercent:
+		var out := PrimaryPercent.new()
+		out.attribute_id = id
+		out.basis_points = bps
+		return out
+
+
+## One unit of equipped provenance, irrespective of its number of effects.
+## Primary rows are authoring, not allocated points or generic combat stats.
+class EquippedPassive extends RefCounted:
+	var _source_id: StringName
+	var _combat: Array[TypedStatContribution] = []
+	var _primary: Array[PrimaryPercent] = []
+
+	func source_id() -> StringName:
+		return _source_id
+
+	func primary_rows() -> Array[PrimaryPercent]:
+		var out: Array[PrimaryPercent] = []
+		for row: PrimaryPercent in _primary:
+			out.append(PrimaryPercent.make(row.attribute_id, row.basis_points))
+		return out
+
+	## Do not silently omit a primary multiplier from an equipped group.
+	func combat_rows(diag: ValidationResult) -> Array[TypedStatContribution]:
+		var out: Array[TypedStatContribution] = []
+		if not _primary.is_empty():
+			diag.add(CODE_PENDING_PASSIVE, String(_source_id), "passive",
+				"Effective primary attribute resolver is not bound.")
+			return out
+		for row: TypedStatContribution in _combat:
+			out.append(row.duplicate_contribution())
+		return out
+
+
+static func normal_action(family: StringName, diag: ValidationResult) -> ActionDef:
+	if not _known_family(family, diag):
+		return null
+	var action: ActionDef
+	match family:
+		&"sword", &"wand":
+			action = _w1_action(family, 0)
+		&"slingshot":
+			action = _new_action(family, false, _SLING_RANGE, 8500, 12, 36, 36)
+			_set_sling_flight(action)
+		&"gloves":
+			action = _new_action(family, false, 30.0, 11000, 10, 33, 33)
+		&"dagger":
+			action = _new_action(family, false, 35.0, 8000, 8, 24, 24)
+	diag.merge(action.validate())
+	return action if diag.is_valid() else null
+
+
+static func active_spec(family: StringName, diag: ValidationResult) -> ActiveSpec:
+	if not _known_family(family, diag):
+		return null
+	var spec := ActiveSpec.new()
+	spec.family = family
+	if V101W1BattleContent.FAMILIES.has(family):
+		var action := _w1_action(family, 1)
+		spec.action_id = action.action_id
+		spec.damage_channel = action.damage_channel
+		spec.delivery = action.delivery_kind
+		spec.range_units = action.range_units
+		spec.basis_points = action.coefficient_bps
+		spec.cooldown_ticks = action.cooldown_ticks
+		spec.impact_ticks = [action.windup_ticks]
+		spec.end_tick = action.windup_ticks + action.recovery_ticks
+		return spec
+	spec.action_id = V101W2TrialWeaponDefinitions.active_id(family)
+	spec.damage_channel = DamageRequest.PHYSICAL
+	spec.delivery = ActionDef.MELEE
+	match family:
+		&"slingshot":
+			spec.delivery = ActionDef.PROJECTILE
+			spec.range_units = _SLING_RANGE
+			spec.basis_points = 11000
+			spec.cooldown_ticks = 180
+			spec.impact_ticks = [12, 20, 28]
+			spec.end_tick = 40
+			spec.freeze_projectile_heading = true
+		&"gloves":
+			spec.range_units = 30.0
+			spec.basis_points = 12000
+			spec.cooldown_ticks = 240
+			spec.impact_ticks = [12]
+			spec.end_tick = 34
+			spec.source_attribute = AttributeAllocation.STR
+			spec.attribute_basis_points = 2000
+		&"dagger":
+			spec.range_units = 35.0
+			spec.basis_points = 16000
+			spec.cooldown_ticks = 240
+			spec.impact_ticks = [8, 13, 18]
+			spec.end_tick = 28
+			spec.source_attribute = AttributeAllocation.AGI
+			spec.attribute_basis_points = 1000
+			spec.split_pre_def_total = true
+			spec.stop_on_invalid_original_target = true
+	return spec
+
+
+static func active_action(family: StringName, diag: ValidationResult) -> ActionDef:
+	var spec := active_spec(family, diag)
+	if spec == null:
+		return null
+	if spec.source_attribute != &"" or spec.split_pre_def_total or spec.stop_on_invalid_original_target:
+		diag.add(CODE_PENDING_ACTION, String(spec.action_id), "active",
+			"Shared effective-attribute damage and any required aggregate split/strict target plan must be bound.")
+		return null
+	var action: ActionDef
+	if V101W1BattleContent.FAMILIES.has(family):
+		action = _w1_action(family, 1)
+	else:
+		action = _new_action(family, true, spec.range_units, spec.basis_points,
+			spec.impact_ticks[0], spec.end_tick, spec.cooldown_ticks)
+		action.impact_offsets = spec.impact_ticks.duplicate()
+		action.freeze_projectile_heading = spec.freeze_projectile_heading
+		_set_sling_flight(action)
+	diag.merge(action.validate())
+	return action if diag.is_valid() else null
+
+
+## Full binding cannot return a valid normal plus a fake/missing active.
+static func complete_action_bundle(family: StringName, diag: ValidationResult) -> Array[ActionDef]:
+	var normal := normal_action(family, diag)
+	if normal == null:
+		return []
+	var active := active_action(family, diag)
+	if active == null:
+		return []
+	return [normal, active]
+
+
+static func equipped_passive(family: StringName, diag: ValidationResult) -> EquippedPassive:
+	if not _known_family(family, diag):
+		return null
+	var source := V101W2TrialWeaponDefinitions.passive_id(family)
+	var combat: Array[TypedStatContribution] = []
+	var primary: Array[PrimaryPercent] = []
+	match family:
+		&"sword", &"wand":
+			combat.assign(V101W1BattleContent.family_passives()[family])
+			source = combat[0].source_id
+		&"slingshot":
+			combat = [TypedStatContribution.create(source, StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 500)]
+		&"gloves":
+			primary = [PrimaryPercent.make(AttributeAllocation.VIT, 500), PrimaryPercent.make(AttributeAllocation.STR, 300)]
+		&"dagger":
+			primary = [PrimaryPercent.make(AttributeAllocation.AGI, 500)]
+	return compile_passive_group(source, combat, primary, diag)
+
+
+## Bounded additive compiler of one equipped passive group. Combat outputs
+## remain ordinary shared contribution rows; primary inputs remain separate.
+static func compile_passive_group(source: StringName, combat: Array[TypedStatContribution],
+		primary: Array[PrimaryPercent], diag: ValidationResult) -> EquippedPassive:
+	var count := combat.size() + primary.size()
+	if (not V101ItemTemplate.valid_id(source) or count == 0
+			or count > StatCalculator.MAX_V101_CONTRIBUTIONS):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, String(source), "passive", "Expected one bounded authored passive.")
+		return null
+	var seen_combat: Dictionary = {}
+	for row: TypedStatContribution in combat:
+		if row == null or row.source_id != source:
+			diag.add(ValidationResult.CODE_UNKNOWN_KIND, String(source), "passive", "Passive rows must share one source.")
+			return null
+		var key := [row.stat_id, row.modifier_kind]
+		if seen_combat.has(key):
+			diag.add(ValidationResult.CODE_DUPLICATE_ID, String(source), "passive", "Repeated combat contribution.")
+			return null
+		seen_combat[key] = true
+		diag.merge(row.validate("passive"))
+	var seen_primary: Dictionary = {}
+	for row: PrimaryPercent in primary:
+		if (row == null or not AttributeAllocation.IDS.has(row.attribute_id)
+				or row.basis_points <= 0 or row.basis_points > StatRegistry.MAX_PERCENT_BPS):
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, String(source), "passive", "Invalid bounded primary bonus.")
+			return null
+		if seen_primary.has(row.attribute_id):
+			diag.add(ValidationResult.CODE_DUPLICATE_ID, String(source), "passive", "Repeated primary contribution.")
+			return null
+		seen_primary[row.attribute_id] = true
+	if not diag.is_valid():
+		return null
+	var out := EquippedPassive.new()
+	out._source_id = source
+	for row: TypedStatContribution in combat:
+		out._combat.append(row.duplicate_contribution())
+	for row: PrimaryPercent in primary:
+		out._primary.append(PrimaryPercent.make(row.attribute_id, row.basis_points))
+	return out
+
+
+static func _known_family(family: StringName, diag: ValidationResult) -> bool:
+	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
+		diag.add(ValidationResult.CODE_UNKNOWN_KIND, String(family), "trial_family", "Expected a Base trial family.")
+		return false
+	return diag.is_valid()
+
+
+static func _w1_action(family: StringName, index: int) -> ActionDef:
+	return V101W1BattleContent.player_spawn(&"char_1", family, 1, Vector2.ZERO, []).action_definitions[index]
+
+
+static func _new_action(family: StringName, active: bool, range_units: float,
+		bps: int, windup: int, end_tick: int, cooldown: int) -> ActionDef:
+	var action := ActionDef.new()
+	action.action_id = V101W2TrialWeaponDefinitions.active_id(family) if active else (
+		V101W2TrialWeaponDefinitions.normal_id(family))
+	action.origin_family_id = family
+	action.cooldown_group = V101W2TrialWeaponDefinitions.ACTIVE_LANE if active else (
+		V101W2TrialWeaponDefinitions.NORMAL_LANE)
+	action.category = ActionDef.WEAPON_ACTIVE if active else ActionDef.NORMAL
+	action.coefficient_bps = bps
+	action.range_units = range_units
+	action.windup_ticks = windup
+	action.recovery_ticks = end_tick - windup
+	action.cooldown_ticks = cooldown
+	return action
+
+
+static func _set_sling_flight(action: ActionDef) -> void:
+	action.delivery_kind = ActionDef.PROJECTILE
+	action.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
+	action.projectile_travel_limit_units = _SLING_RANGE
+	action.projectile_speed_units_s = _SLING_SPEED
+	action.projectile_hit_radius = _SLING_RADIUS
+	action.projectile_expiry_ticks = _SLING_TTL

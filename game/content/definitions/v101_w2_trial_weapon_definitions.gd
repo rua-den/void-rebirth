@@ -27,7 +27,29 @@ class Weapon extends RefCounted:
 
 
 static func template_id(family: StringName) -> StringName:
-	return StringName("w2_trial_%s" % family) if FAMILIES.has(family) else &""
+	return schema2_template_id(family) if FAMILIES.has(family) else &""
+
+
+static func schema2_template_id(family: StringName) -> StringName:
+	return StringName("w2_trial_%s" % family) if V101ItemTemplate.TRIAL_FAMILIES.has(family) else &""
+
+
+## Explicit W2 fixture/catalog input. No tuned rolls or drop policy are inferred.
+static func compile_schema2_item(family: StringName, allowed_quality_ids: Array[StringName],
+		main_rules: Array[ItemRollRule], affix_rules: Array[ItemRollRule],
+		diagnostics: ValidationResult) -> V101ItemTemplate:
+	var id := schema2_template_id(family)
+	if diagnostics == null:
+		return null
+	if id == &"":
+		diagnostics.add(ValidationResult.CODE_UNKNOWN_KIND, String(family), "trial_family",
+			"Expected one of the five Base trial families.")
+		return null
+	var item := _item_template(family, id, main_rules, affix_rules)
+	item.roll_schema_version = V101ItemTemplate.ROLL_SCHEMA_V2
+	item.allowed_quality_ids = allowed_quality_ids
+	diagnostics.merge(item.validate())
+	return item.duplicate_template() if diagnostics.is_valid() else null
 
 
 static func normal_id(family: StringName) -> StringName:
@@ -55,16 +77,7 @@ static func compile(family: StringName, normal: ActionDef, active: ActionDef,
 			"Expected an additional W2 Base trial family.")
 		return null
 
-	var item := V101ItemTemplate.new()
-	item.template_id = template_id(family)
-	item.slot_id = &"weapon"
-	item.weapon_family_id = family
-	var profession: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
-	item.class_eligibility = [&"base", profession]
-	item.affix_pool_id = StringName("%s_affixes" % item.template_id)
-	item.main_roll_rules = main_rules
-	item.affix_rules = affix_rules
-
+	var item := _item_template(family, template_id(family), main_rules, affix_rules)
 	var issues := item.validate()
 	_validate_action(normal, family, ActionDef.NORMAL, normal_id(family), NORMAL_LANE, issues)
 	_validate_action(active, family, ActionDef.WEAPON_ACTIVE, active_id(family), ACTIVE_LANE, issues)
@@ -86,6 +99,20 @@ static func compile(family: StringName, normal: ActionDef, active: ActionDef,
 	profile._active = active.duplicate_def()
 	profile._passive = passive.duplicate_contribution()
 	return profile
+
+
+static func _item_template(family: StringName, id: StringName,
+		main_rules: Array[ItemRollRule], affix_rules: Array[ItemRollRule]) -> V101ItemTemplate:
+	var item := V101ItemTemplate.new()
+	item.template_id = id
+	item.slot_id = &"weapon"
+	item.weapon_family_id = family
+	var profession: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
+	item.class_eligibility = [&"base", profession]
+	item.affix_pool_id = StringName("%s_affixes" % item.template_id)
+	item.main_roll_rules = main_rules
+	item.affix_rules = affix_rules
+	return item
 
 
 static func _validate_action(action: ActionDef, family: StringName, category: StringName,
