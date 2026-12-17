@@ -14,6 +14,8 @@ var _profile: ClassStatProfile
 var _level: int
 var _contributions: Array[StatContribution]
 var _final_stats: StatBlock
+# Presence is selected only at trusted typed spawn and cannot change in an attempt.
+var _effective_primary: EffectivePrimarySnapshot
 var _hp: int
 var _death_emitted: bool = false
 # Chosen once at spawn; callers cannot accidentally switch stat contracts mid-attempt.
@@ -42,15 +44,23 @@ static func create(
 ## Inputs are detached by the calculator/profile copy. No live references to rows retained.
 static func create_v101(
 	actor: ActorRef, profile: ClassStatProfile, level: int,
-	contributions: Array[TypedStatContribution], diagnostics: ValidationResult
+	contributions: Array[TypedStatContribution], diagnostics: ValidationResult,
+	effective_primary: EffectivePrimarySnapshot = null
 ) -> ActorCombatState:
 	if not _validate_actor(actor, diagnostics):
 		return null
+	if effective_primary != null:
+		var check := effective_primary.validate()
+		if not check.is_valid():
+			diagnostics.merge(check)
+			return null
 	var stats := StatCalculator.calculate_v101(profile, level, contributions, diagnostics)
 	if stats == null:
 		return null
 	var state := _spawn_calculated(actor, profile, level, stats)
 	state._uses_v101_stats = true
+	if effective_primary != null:
+		state._effective_primary = effective_primary.duplicate_snapshot()
 	return state
 
 
@@ -98,6 +108,11 @@ func uses_typed_stats() -> bool:
 
 func final_stats() -> StatBlock:
 	return _final_stats.duplicate_block()
+
+
+## Detached effective primary snapshot; null means this actor did not opt in.
+func effective_primary_snapshot() -> EffectivePrimarySnapshot:
+	return _effective_primary.duplicate_snapshot() if _effective_primary != null else null
 
 
 func is_alive() -> bool:
@@ -214,28 +229,41 @@ func change_stat_inputs(new_level: int, new_contributions: Array[StatContributio
 ## boundary checks and commits staged equipment/attribute changes only on acceptance.
 ## Profile changes at advancement remain W2; this method updates level and source rows.
 func change_stat_inputs_v101(
-	new_level: int, new_contributions: Array[TypedStatContribution]
+	new_level: int, new_contributions: Array[TypedStatContribution],
+	replacement_primary: EffectivePrimarySnapshot = null
 ) -> StatChangeResult:
 	var result := _new_stat_change()
-	if not _uses_v101_stats:
-		_reject_contract(result)
+	if not _validate_typed_replacement(replacement_primary, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
-	_commit_stat_change(new_level, stats, result)
+	_commit_stat_change(new_level, stats, result, replacement_primary)
 	return result
 
 
 ## Preflight for a serialized application checkpoint. Uses the same calculator
 ## and HP floor as the actual commit, without touching authoritative actor state.
 ## Caller must prevent intervening simulation steps/mutations before committing.
-func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution]) -> StatChangeResult:
+func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution],
+		replacement_primary: EffectivePrimarySnapshot = null) -> StatChangeResult:
 	var result := _new_stat_change()
-	if not _uses_v101_stats:
-		_reject_contract(result)
+	if not _validate_typed_replacement(replacement_primary, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
 	_preview_stat_change(stats, result)
 	return result
+
+
+func _validate_typed_replacement(replacement_primary: EffectivePrimarySnapshot, result: StatChangeResult) -> bool:
+	if not _uses_v101_stats:
+		_reject_contract(result)
+		return false
+	if (_effective_primary != null) != (replacement_primary != null):
+		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "effective_primary",
+			"Effective-primary mode must match trusted spawn; supply a complete replacement when opted in.")
+		return false
+	if replacement_primary != null:
+		result.diagnostics.merge(replacement_primary.validate())
+	return result.diagnostics.is_valid()
 
 
 func _new_stat_change() -> StatChangeResult:
@@ -268,12 +296,15 @@ func _preview_stat_change(stats: StatBlock, result: StatChangeResult) -> void:
 	result.hp_after = clampi(_hp + delta, 1, stats.max_hp)
 
 
-func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult) -> void:
+func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult,
+		replacement_primary: EffectivePrimarySnapshot = null) -> void:
 	_preview_stat_change(stats, result)
 	if not result.accepted:
 		return
 	_level = new_level
 	_final_stats = stats
+	if replacement_primary != null:
+		_effective_primary = replacement_primary.duplicate_snapshot()
 	_hp = result.hp_after
 
 

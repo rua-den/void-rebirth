@@ -12,6 +12,8 @@ var release_tick: int = -1
 var end_tick: int = -1
 var speed_bps: int = 0
 var source_stats: StatBlock
+## Exactly the committed primary at accepted start for a supplemental action.
+var source_effective_primary: EffectivePrimarySnapshot
 ## Detached integer captured before spending resources/cooldown on accepted start.
 var pre_defense_total: int = ActionDamageMath.INVALID_TOTAL
 ## On the scheduled parent, true when no release remains owed.
@@ -45,6 +47,8 @@ func duplicate_instance() -> ActionInstance:
 	copy.end_tick = end_tick
 	copy.speed_bps = speed_bps
 	copy.source_stats = source_stats.duplicate_block() if source_stats != null else null
+	if source_effective_primary != null:
+		copy.source_effective_primary = source_effective_primary.duplicate_snapshot()
 	copy.pre_defense_total = pre_defense_total
 	copy.released = released
 	if not impact_ticks.is_empty():
