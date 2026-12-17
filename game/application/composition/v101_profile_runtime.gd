@@ -22,6 +22,25 @@ class MemoryRewardBatch extends RefCounted:
 	var mastery_exp: V101ConquestRewards.W2ExpCapture
 
 
+## An offer is a detached read from one exact verified primary. The
+## facade owns at most one and consumes its confirmation once.
+class FirstAdvancementOffer extends RefCounted:
+	var _plan: V101FirstAdvancement.Plan
+	var _primary: ProfileSaveStore.VerifiedV101Primary
+
+	func character_id() -> StringName:
+		return _plan.character_id
+
+	func revision() -> int:
+		return _plan.expected_revision
+
+	func values() -> Dictionary:
+		return {"character_id": String(character_id()), "profile_revision": revision(),
+			"profession": String(_plan.class_id), "rank_id": String(_plan.rank_id),
+			"level": _plan.progression().level, "refunded_points": _plan.refunded_points,
+			"reserve_released_x100": _plan.reserve_released_x100}
+
+
 class MemoryRewardStager extends RefCounted:
 	func stage(_profile_copy: Dictionary, _owner_copy: V101ProfileItems,
 			_claims_copy: Array[Dictionary], _table_copy: LevelingTable,
@@ -45,6 +64,9 @@ var _w2_memory_rewards: MemoryRewardStager
 var _w2_reward_binding_sealed := false
 var _w2_mastery_binding_enabled := false
 var _w2_award_in_progress := false
+var _w2_rank1_bound := false
+var _initialization_started := false
+var _rank1_transaction_active := false
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
 var _closed_receipt_prefix: int = 0
@@ -122,7 +144,28 @@ func uses_w2_reward_playtest() -> bool:
 		and _store.save_directory == V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 
 
+## Separate internal capability, sealed before any initialization or save
+## access. The actual F5 composer does not request it in this slice.
+func bind_reward_playtest_rank1(diag: ValidationResult) -> bool:
+	if diag == null or not diag.is_valid():
+		return false
+	if _initialization_started or _w2_rank1_bound or not uses_w2_reward_playtest():
+		return _rank1_issue(diag, &"rank1_unavailable", "binding",
+			"Rank I is available only to an explicitly initialized earned-reward trial.")
+	_w2_rank1_bound = true
+	return true
+
+
+func uses_reward_playtest_rank1() -> bool:
+	return _w2_rank1_bound and uses_w2_reward_playtest()
+
+
+func shows_readonly_rank1() -> bool:
+	return uses_reward_playtest_rank1() and is_ready() and _is_rank1(selected_row())
+
+
 func initialize(initial_seed: int) -> SaveLoadResult:
+	_initialization_started = true
 	if _store.save_directory == V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY and not uses_w2_reward_playtest():
 		var rejected := SaveLoadResult.new()
 		_w2_reward_problem(rejected.diagnostics, "binding", "The reward trial requires its memory-first stager before any save access.")
@@ -388,6 +431,111 @@ func playtest_binding(diag: ValidationResult, expected_attempt: int = -1) -> V10
 	return V101LoadoutTransaction.resolve_playtest_binding(_items, context, diag)
 
 
+## Readiness is requested on a specific menu choice, not on every render.
+## A backup-only recovery never supplies a quote or substitutes its data.
+func prepare_first_advancement(character: StringName, profession: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> FirstAdvancementOffer:
+	if not _rank1_scope(character, expected_revision, safe_boundary, diag):
+		return null
+	_rank1_transaction_active = true
+	var staged := _stage_rank1(character, profession, expected_revision, null, diag)
+	_rank1_transaction_active = false
+	return staged.get("offer")
+
+
+func confirm_first_advancement(offer: FirstAdvancementOffer, safe_boundary: bool,
+		diag: ValidationResult) -> bool:
+	if diag == null or not diag.is_valid():
+		return false
+	if offer == null or offer._plan == null or offer._primary == null:
+		return _rank1_issue(diag, &"rank1_stale", "confirmation", "A current exact quote is required.")
+	if not _rank1_scope(offer.character_id(), offer.revision(), safe_boundary, diag):
+		return false
+	_rank1_transaction_active = true
+	var staged := _stage_rank1(offer.character_id(), offer._plan.class_id,
+		offer.revision(), offer._primary, diag)
+	var accepted := false
+	if not staged.is_empty() and staged.offer.values() == offer.values():
+		var saved := _store.save_snapshot(SaveSnapshot.create(staged.profile), offer._primary)
+		diag.merge(saved.diagnostics)
+		if saved.succeeded():
+			_publish(staged.profile, staged.owner, _revision + 1, true)
+			accepted = true
+	elif diag.is_valid():
+		_rank1_issue(diag, &"rank1_stale", "confirmation", "The original quote changed.")
+	_rank1_transaction_active = false
+	return accepted
+
+
+func _rank1_scope(character: StringName, revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	if diag == null or not diag.is_valid():
+		return false
+	if not uses_reward_playtest_rank1():
+		return _rank1_issue(diag, &"rank1_unavailable", "binding", "The earned trial rank capability is not bound.")
+	if not _check_menu(revision, safe_boundary, diag):
+		return false
+	if character != selected_id() or not has_selected_base() or has_checkpoint_changes() or _durable_revision <= 0:
+		return _rank1_issue(diag, &"rank1_stale", "scope",
+			"Select the same clean, durably committed Base character.")
+	return true
+
+
+func _stage_rank1(character: StringName, profession: StringName, revision: int,
+		expected_primary: ProfileSaveStore.VerifiedV101Primary, diag: ValidationResult) -> Dictionary:
+	var primary := _store.capture_verified_v101_primary(diag)
+	if primary == null:
+		return {}
+	var candidate := primary.data()
+	if candidate != _profile or (expected_primary != null and not expected_primary.matches(primary)):
+		_rank1_issue(diag, ProfileSaveStore.CODE_V101_PRIOR_PRIMARY, "primary",
+			"The exact verified primary must still match the current profile and quote.")
+		return {}
+	var row: Dictionary = candidate["characters"][String(character)]
+	var foundation := V101FirstAdvancement.from_durable_world(
+		character, _durable_revision, row["world_progress"], diag)
+	var record := ProgressionRecord.from_dict(row, ExpFixtureData.w1_table(), diag)
+	var allocation := AttributeAllocation.restore(int(row["level"]), &"base", int(row["earned_attribute_points"]),
+		row["attribute_allocations"], int(row["unspent_attribute_points"]), diag)
+	if foundation == null or record == null or allocation == null or not diag.is_valid():
+		return {}
+	var character_input := V101FirstAdvancement.capture_character(character, revision, &"base", &"base",
+		record, allocation, int(row["exp_reserve"]), diag)
+	# No authored Rank I leveling policy is bound: leave the entire reserve banked.
+	var plan := V101FirstAdvancement.stage(character_input, foundation, profession, null, diag)
+	if plan == null:
+		return {}
+	var progress := plan.progression()
+	var refunded := plan.allocation()
+	var eligibility := ValidationResult.new()
+	if not _items.validate_eligibility(character, plan.class_id, plan.rank_id, progress.level, eligibility):
+		_rank1_issue(diag, &"rank1_equipment_incompatible", "equipment",
+			"Choose a profession compatible with the equipped item; no item will be relocated.")
+		return {}
+	row["class_id"] = String(plan.class_id)
+	row["rank_id"] = String(plan.rank_id)
+	row["level"] = progress.level
+	row["exp"] = progress.exp_points
+	row["exp_reserve"] = plan.reserve_remaining_x100
+	row["earned_attribute_points"] = refunded.earned()
+	row["unspent_attribute_points"] = refunded.unspent()
+	row["attribute_allocations"] = refunded.allocations()
+	diag.merge(_store.validate_v101_candidate(candidate))
+	if not diag.is_valid():
+		return {}
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
+	if owner == null or not diag.is_valid():
+		return {}
+	var offer := FirstAdvancementOffer.new()
+	offer._plan = plan
+	offer._primary = primary
+	return {"offer": offer, "profile": candidate, "owner": owner}
+
+
+static func _rank1_issue(diag: ValidationResult, kind: StringName, field: String, message: String) -> bool:
+	diag.add(kind, "first_advancement", field, message)
+	return false
+
+
 func has_selected_base() -> bool:
 	return is_ready() and _is_base(selected_row())
 
@@ -453,9 +601,13 @@ func menu_projection() -> Dictionary:
 		if _is_base(row):
 			roster.append({"character_id": id, "class_id": "base", "ready": true,
 				"level": int(row["level"]), "selected": String(selected_id()) == id})
+		elif uses_reward_playtest_rank1() and _is_rank1(row):
+			roster.append({"character_id": id, "class_id": row["class_id"], "rank_id": row["rank_id"],
+				"ready": false, "level": int(row["level"]), "selected": String(selected_id()) == id})
 	var pack: Array[Dictionary] = []
 	var gear: Dictionary = {}
-	if has_selected_base():
+	var visible := has_selected_base() or shows_readonly_rank1()
+	if visible:
 		for id: StringName in inventory_ids():
 			pack.append(_item_row(id))
 		var slots := equipped_items()
@@ -464,7 +616,7 @@ func menu_projection() -> Dictionary:
 				gear[String(slot)] = _item_row(slots[slot])
 	return {"available_characters": roster, "inventory": pack, "equipment": gear,
 		"equipment_slots": V101ItemTemplate.SLOT_ORDER.duplicate(),
-		"weapon_family": String(weapon_family()) if has_selected_base() else ""}
+		"weapon_family": String(weapon_family()) if visible else ""}
 
 
 ## Reserve the high-water mark in both recoverable copies before combat starts.
@@ -963,10 +1115,11 @@ func note_conquest_completion(attempt_id: int, wave: int,
 
 ## Unsupported selection is a readable preservation state, never a write target.
 func checkpoint_current() -> SaveResult:
-	if _salvage_write_pending:
+	if _salvage_write_pending or _rank1_transaction_active:
 		var busy := SaveResult.new()
-		busy.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "checkpoint",
-			"Cannot checkpoint while a salvage commit is pending.")
+		var message := "Cannot checkpoint while first advancement is pending." if _rank1_transaction_active \
+			else "Cannot checkpoint while a salvage commit is pending."
+		busy.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "checkpoint", message)
 		return busy
 	if has_selected_base():
 		return _checkpoint_receipt_prefix(_closed_receipt_prefix)
@@ -1019,13 +1172,17 @@ static func _is_base(row: Dictionary) -> bool:
 	return row.get("class_id") == "base" and row.get("rank_id") == "base"
 
 
+static func _is_rank1(row: Dictionary) -> bool:
+	return row.get("rank_id") == String(AttributeAllocation.RANK_1) 		and row.get("class_id") != "base" and V101ItemTemplate.CLASSES.has(StringName(row.get("class_id", "")))
+
+
 func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
 	if not diag.is_valid():
 		return false
 	if not safe_boundary:
 		diag.add(V101ProfileItems.CODE_BOUNDARY, "v101_profile_runtime", "menu", "Requires a safe menu boundary.")
 		return false
-	if (_salvage_write_pending or not is_ready() or expected_revision != _revision
+	if (_salvage_write_pending or _rank1_transaction_active or not is_ready() or expected_revision != _revision
 			or _revision >= V101ProfileItems.MAX_SAFE_COUNTER):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "revision", "Unavailable profile or stale menu command.")
 		return false

@@ -50,6 +50,8 @@ var _exp_ledger := ExpLedger.new()
 var _action_id: int = 0
 var _discard_confirmation: Dictionary = {}
 var _salvage_confirmation: Dictionary = {}
+var _rank1_confirmation: V101ProfileRuntime.FirstAdvancementOffer
+var _rank1_action_id: int = 0
 var _pending_action_names: Dictionary = {}
 var _pending_attempt_reservations: Dictionary = {}
 var _last_conquest_event_attempt: int = -1
@@ -198,13 +200,15 @@ func get_read_model() -> Dictionary:
 	for area: AreaDefinition in world_catalog.areas:
 		area_rows.append({"area_id": String(area.id), "display_name": area.display_name, "unlocked": unlocked.has(area.id), "playable": area.playable, "selectable": _world_selection.can_select(area.id), "status": "playable" if area.playable else "Coming soon"})
 	var selected_area: AreaDefinition = world_catalog.find(selected_area_id)
-	var level: int = (int(row.get("level", 1)) if _v101.has_selected_base() else 1) if typed else _progression.level
-	var exp: int = (int(row.get("exp", 0)) if _v101.has_selected_base() else 0) if typed else _progression.exp_points
+	var rank1_read_only: bool = typed and _v101.shows_readonly_rank1()
+	var show_progress: bool = typed and (_v101.has_selected_base() or rank1_read_only)
+	var level: int = (int(row.get("level", 1)) if show_progress else 1) if typed else _progression.level
+	var exp: int = (int(row.get("exp", 0)) if show_progress else 0) if typed else _progression.exp_points
 	var model := {
 		"app_state": _state_name(), "selected_character_id": String(_character_id(selected_class_id)),
 		"class_id": String(selected_class_id), "available_characters": characters,
 		"level": level, "exp": exp,
-		"exp_to_next": leveling_table.exp_to_next(level),
+		"exp_to_next": -1 if rank1_read_only else leveling_table.exp_to_next(level),
 		"area_id": String(selected_area_id), "area_name": "" if selected_area == null else selected_area.display_name,
 		"area_unlocks": unlocked.map(func(id: StringName) -> String: return String(id)), "areas": area_rows,
 		"area_status": "playable" if selected_area != null and selected_area.playable else "Coming soon",
@@ -225,6 +229,11 @@ func get_read_model() -> Dictionary:
 		model["time_scale_options"] = FixedStepAccumulator.supported_time_scales(true)
 		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
 		model["profile_revision"] = _v101.revision()
+		if _v101.uses_reward_playtest_rank1():
+			model["w2_rank1_read_only"] = rank1_read_only
+			model["rank_id"] = String(row.get("rank_id", ""))
+			if rank1_read_only:
+				model["class_id"] = String(row["class_id"])
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
@@ -718,6 +727,65 @@ func _v101_rejection(operation: StringName, diag: ValidationResult) -> Dictionar
 	return _reject(operation, reason)
 
 
+## Internal menu transaction: use a new quote for one deliberate choice.
+## No caller supplies Foundation, reserve policy, class stat or item state.
+func request_first_advancement(character: StringName, profession: StringName, revision: int) -> Dictionary:
+	return _run_lifecycle_command(_request_first_advancement.bind(character, profession, revision))
+
+
+func _request_first_advancement(character: StringName, profession: StringName, revision: int) -> Dictionary:
+	if not _first_advancement_menu():
+		return _reject(&"request_first_advancement", &"rank1_unavailable")
+	if _rank1_confirmation != null or not _salvage_confirmation.is_empty():
+		return _reject(&"request_first_advancement", &"menu_confirmation_pending")
+	var diag := ValidationResult.new()
+	var offer := _v101.prepare_first_advancement(character, profession, revision, true, diag)
+	if offer == null:
+		return _v101_rejection(&"request_first_advancement", diag)
+	_rank1_action_id = _next_action()
+	_rank1_confirmation = offer
+	return {"action_id": _rank1_action_id, "accepted": true, "reason": &"confirmation_required",
+		"quote": offer.values()}
+
+
+func cancel_first_advancement(action_id: int) -> void:
+	if action_id > 0 and action_id == _rank1_action_id:
+		_clear_first_advancement()
+
+
+func confirm_first_advancement(action_id: int) -> Dictionary:
+	return _run_lifecycle_command(_confirm_first_advancement.bind(action_id))
+
+
+func _confirm_first_advancement(action_id: int) -> Dictionary:
+	if action_id <= 0 or action_id != _rank1_action_id or _rank1_confirmation == null:
+		return _reject(&"confirm_first_advancement", &"rank1_stale")
+	var offer := _rank1_confirmation
+	_clear_first_advancement()  # One command consumes this offer, including a refused write.
+	if not _first_advancement_menu():
+		return _reject(&"confirm_first_advancement", &"rank1_stale")
+	var diag := ValidationResult.new()
+	if not _v101.confirm_first_advancement(offer, true, diag):
+		return _v101_rejection(&"confirm_first_advancement", diag)
+	_select_v101_area()
+	save_notice = ""
+	last_message = _v101_menu_notice()
+	_publish_state()
+	return _accept()
+
+
+func _first_advancement_menu() -> bool:
+	return (_v101 != null and _initialized and not _v101_store_conflict and _v101.uses_reward_playtest_rank1()
+		and app_state == AppState.MENU and not _paused and not _pending_checkpoint
+		and not session.is_running() and _player.is_none() and _run_character_id == &""
+		and session.host().is_quiescent())
+
+
+func _clear_first_advancement() -> void:
+	_rank1_confirmation = null
+	_rank1_action_id = 0
+
+
 ## Read-only quote for the shown item. No preview or route exists outside the
 ## selected V2 character's unequipped Pack at the actual menu boundary.
 func quote_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
@@ -740,7 +808,7 @@ func request_pack_salvage(id: StringName, character: StringName, revision: int) 
 	var quote := quote_pack_salvage(id, character, revision)
 	if quote.is_empty():
 		return _reject(&"request_pack_salvage", &"salvage_stale")
-	if not _salvage_confirmation.is_empty():
+	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
 		return _reject(&"request_pack_salvage", &"salvage_pending")
 	var token := _next_action()
 	quote["action_id"] = token
@@ -1139,7 +1207,8 @@ func _select_character_runtime(class_id: StringName) -> void:
 
 
 func _select_v101_area() -> void:
-	var world: Dictionary = _v101.selected_row().get("world_progress", {}) if _v101.has_selected_base() else {}
+	var show_world := _v101.has_selected_base() or _v101.shows_readonly_rank1()
+	var world: Dictionary = _v101.selected_row().get("world_progress", {}) if show_world else {}
 	var ids: Array[StringName] = []
 	for id: Variant in world.get("area_unlocks", ["area_01"]):
 		ids.append(StringName(id))
@@ -1152,6 +1221,8 @@ func _select_v101_area() -> void:
 
 
 func _v101_menu_notice() -> String:
+	if _v101.shows_readonly_rank1():
+		return "Rank I saved. Rank I combat is unavailable in this trial."
 	if not _v101.has_selected_base():
 		return "Select an existing Base character." if not _v101.menu_projection()["available_characters"].is_empty() else "No playable Base character. Profile preserved."
 	if _v101.uses_w2_playtest():
@@ -1268,6 +1339,10 @@ func _run_phase_name() -> String:
 
 
 func _publish_state() -> void:
+	if _rank1_confirmation != null and (not _first_advancement_menu()
+			or _rank1_confirmation.character_id() != _v101.selected_id()
+			or _rank1_confirmation.revision() != _v101.revision()):
+		_clear_first_advancement()
 	if not _salvage_confirmation.is_empty() and not _salvage_scope_matches(
 			_salvage_confirmation["item_id"], _salvage_confirmation["character_id"], _salvage_confirmation["revision"]):
 		_salvage_confirmation.clear()

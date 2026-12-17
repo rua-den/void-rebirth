@@ -11,6 +11,7 @@ const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
 const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailable"
 const _FIRST_LOOT_POLICY_UNAVAILABLE: StringName = &"first_loot_policy_unavailable"
 const _WALLET_WIRE_UNAVAILABLE: StringName = &"wallet_wire_unavailable"
+const CODE_V101_PRIOR_PRIMARY: StringName = &"verified_prior_primary_required"
 
 var save_directory: String = "user://saves/"
 const V101_DIRECTORY := "user://saves_v101/"
@@ -27,6 +28,45 @@ var candidate_validator: Callable
 ## Optional deterministic fault hook for F13 storage-boundary tests. Signature: (phase: String) -> bool.
 ## A true return simulates interruption at that durable protocol boundary.
 var fault_hook: Callable
+
+## Optional precondition for a single existing V2 writer. The reader never
+## recovers an alternate file, repairs state, or holds a writer open.
+class VerifiedV101Primary extends RefCounted:
+	var _store_id: int
+	var _path: String
+	var _digest: String
+	var _snapshot: SaveSnapshot
+
+	func data() -> Dictionary:
+		return _snapshot.duplicate_data() if _snapshot != null else {}
+
+	func matches(other: VerifiedV101Primary) -> bool:
+		return (other != null and other._store_id == _store_id and other._path == _path
+			and other._digest == _digest and other.data() == data())
+
+
+## Inspect the actual primary via the existing validated read, never via
+## load_snapshot() (which may fall back to backup or quarantine evidence).
+func capture_verified_v101_primary(diag: ValidationResult) -> VerifiedV101Primary:
+	if diag == null or not diag.is_valid():
+		return null
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION or not _directory_valid():
+		_prior_primary_issue(diag, save_directory)
+		return null
+	var path := save_directory + FILE_NAME
+	var fingerprint := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
+	var read := _inspect_existing(path)
+	if (fingerprint.is_empty() or read.classification != &"valid"
+			or not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != fingerprint):
+		_prior_primary_issue(diag, path)
+		return null
+	var proof := VerifiedV101Primary.new()
+	proof._store_id = get_instance_id()
+	proof._path = path
+	proof._digest = fingerprint
+	proof._snapshot = SaveSnapshot.create(read.data)
+	return proof
+
 
 static func create(directory: String = "user://saves/") -> ProfileSaveStore:
 	var store := ProfileSaveStore.new()
@@ -135,7 +175,7 @@ func validate_v101_candidate(data: Dictionary) -> ValidationResult:
 	return diagnostics
 
 
-func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
+func save_snapshot(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = null) -> SaveResult:
 	var result := SaveResult.new()
 	if not _directory_valid():
 		return _io_failure(result, save_directory, "Incompatible save namespace.")
@@ -154,6 +194,9 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 	var backup := save_directory + BACKUP_NAME
 	var v101_inspections := _preflight_v101(primary, backup, result.diagnostics)
 	if not result.diagnostics.is_valid():
+		return result
+	if prior_primary != null and not _matches_prior_primary(prior_primary, primary, v101_inspections.get(primary, {})):
+		_prior_primary_issue(result.diagnostics, primary)
 		return result
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_directory)) != OK:
 		result.status = SaveResult.STATUS_IO_ERROR
@@ -184,6 +227,11 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		return result
 	if _interrupt("after_temp_verify"):
 		return _io_failure(result, temp, "Injected interruption after temp verification.")
+	# For this writer only, refuse a lost/changed primary before its first
+	# rename. This is an application precondition, not a process-wide lock.
+	if prior_primary != null and not _matches_prior_primary(prior_primary, primary, v101_inspections.get(primary, {})):
+		_prior_primary_issue(result.diagnostics, primary)
+		return result
 	var abs_primary := ProjectSettings.globalize_path(primary)
 	var abs_backup := ProjectSettings.globalize_path(backup)
 	var abs_temp := ProjectSettings.globalize_path(temp)
@@ -235,6 +283,18 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		return _io_failure(result, primary, "Injected interruption after primary replacement.")
 	result.status = SaveResult.STATUS_OK
 	return result
+
+
+func _matches_prior_primary(proof: VerifiedV101Primary, path: String, inspected: Dictionary) -> bool:
+	return (_wire_version == V101ProfileSaveCodec.SAVE_VERSION
+		and proof._store_id == get_instance_id() and proof._path == path and not proof._digest.is_empty()
+		and inspected.get("classification") == &"valid" and inspected.get("data") == proof.data()
+		and FileAccess.file_exists(path) and FileAccess.get_sha256(path) == proof._digest)
+
+
+static func _prior_primary_issue(diag: ValidationResult, path: String) -> void:
+	diag.add(CODE_V101_PRIOR_PRIMARY, "storage", path,
+		"The same verified current V2 primary is required; backup recovery does not authorize this write.")
 
 
 func _interrupt(phase: String) -> bool:
