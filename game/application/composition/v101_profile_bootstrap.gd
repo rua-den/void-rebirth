@@ -10,7 +10,10 @@ static func initialize(store: ProfileSaveStore, initial_seed: int,
 	if store == null or store.wire_version() != V101ProfileSaveCodec.SAVE_VERSION:
 		rejected.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "application", "save_version", "V2 initialization requires a v2 store.")
 		return rejected
-	if (w2_playtest != null) != (store.save_directory == V101W2PlaytestPolicy.SAVE_DIRECTORY):
+	var reserved_playtest := store.save_directory in [V101W2PlaytestPolicy.SAVE_DIRECTORY,
+		V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY]
+	if (w2_playtest == null and reserved_playtest) or (w2_playtest != null
+			and store.save_directory != w2_playtest.save_directory()):
 		rejected.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "application", "playtest_namespace",
 			"A W2 playtest policy and its exclusive save namespace must be bound together.")
 		return rejected

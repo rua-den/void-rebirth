@@ -234,7 +234,8 @@ func get_read_model() -> Dictionary:
 			model["w2_playtest"] = true
 			model["w2_weapon_active"] = _playtest_active_model()
 			model["w2_panel_scope"] = _playtest_active_scope()
-			model["w2_reward_mode"] = "explicit_fixture" if _v101.has_reward_pilot() else "unbound"
+			model["w2_reward_mode"] = "approved_trial" if _v101.uses_w2_reward_playtest() \
+				else ("explicit_fixture" if _v101.has_reward_pilot() else "unbound")
 		if app_state == AppState.MENU and not model["can_start"]:
 			model["last_message"] = _v101_menu_notice()
 	return model

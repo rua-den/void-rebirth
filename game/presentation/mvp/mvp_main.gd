@@ -86,6 +86,14 @@ func _ready() -> void:
 		V101W2PlaytestPolicy.Launch.INVALID:
 			profile_store = null
 			v101_profile_runtime = null
+		V101W2PlaytestPolicy.Launch.W2_REWARD_OPT_IN:
+			if profile_store != null or v101_profile_runtime != null:
+				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_reward_playtest", "launch",
+					"Conflicting profile injection. Refusing to open another save namespace.")
+				profile_store = null
+				v101_profile_runtime = null
+			else:
+				v101_profile_runtime = V101W2RewardComposer.create_approved(binding)
 		V101W2PlaytestPolicy.Launch.W2_OPT_IN:
 			if profile_store != null or v101_profile_runtime != null:
 				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
@@ -442,9 +450,12 @@ func _build_presentation(model: Dictionary) -> void:
 	tail.alignment = BoxContainer.ALIGNMENT_END
 	tail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if bool(model.get("w2_playtest", false)):
-		var marker := _widgets.styled_label("W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
+		var rewards_on: bool = model.get("w2_reward_mode") == "approved_trial"
+		var marker := _widgets.styled_label(
+			"W2 REWARD PLAYTEST · LOOT / XP ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
 		marker.name = "W2PlaytestNotice"
-		marker.tooltip_text = "Isolated five-weapon test. Loot, XP and Mastery are not enabled."
+		marker.tooltip_text = ("Isolated loot, wallet and XP trial. Mastery and Rank I are not enabled." if rewards_on
+			else "Isolated five-weapon test. Loot, XP and Mastery are not enabled.")
 		tail.add_child(marker)
 	else:
 		tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
@@ -635,7 +646,20 @@ func _on_event(event: Dictionary) -> void:
 		var earned: String = "EXP +%s" % Widgets.progression_points(
 			int(event.get("exp", 0)), int(event.get("exp_scale", 1)))
 		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
-		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
+		elif loot == "rejected":
+			var full: bool = event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL)
+			if full or _last_model.get("w2_reward_mode") != "approved_trial":
+				earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
+			else:
+				earned += "  ·  LOOT NOT STORED"
+		if _last_model.get("w2_reward_mode") == "approved_trial":
+			var wallet: Dictionary = event.get("wallet_credit", {})
+			if int(wallet.get("gold", 0)) > 0:
+				earned += "  ·  GOLD +%d" % int(wallet["gold"])
+			if int(wallet.get("cogs", 0)) > 0:
+				earned += "  ·  COGS +%d" % int(wallet["cogs"])
+			if int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0:
+				earned += "  ·  WALLET LIMIT"
 		_set_feedback(earned)
 
 

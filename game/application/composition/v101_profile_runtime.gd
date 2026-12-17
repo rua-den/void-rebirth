@@ -101,7 +101,16 @@ func uses_w2_playtest() -> bool:
 	return _w2_playtest != null
 
 
+func uses_w2_reward_playtest() -> bool:
+	return uses_w2_playtest() and _w2_memory_rewards != null and _store != null \
+		and _store.save_directory == V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
+
+
 func initialize(initial_seed: int) -> SaveLoadResult:
+	if _store.save_directory == V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY and not uses_w2_reward_playtest():
+		var rejected := SaveLoadResult.new()
+		_w2_reward_problem(rejected.diagnostics, "binding", "The reward trial requires its memory-first stager before any save access.")
+		return rejected
 	if is_ready():
 		var existing := SaveLoadResult.new()
 		existing.status = SaveLoadResult.STATUS_LOADED

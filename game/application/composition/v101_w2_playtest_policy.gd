@@ -6,7 +6,10 @@ extends RefCounted
 const LAUNCH_FLAG: String = "--w2-playtest"
 const SAVE_DIRECTORY: String = ProfileSaveStore.V101_DIRECTORY + "w2_playtest/"
 
-enum Launch { W1_DEFAULT, W2_OPT_IN, INVALID }
+const REWARD_LAUNCH_FLAG: String = "--w2-reward-playtest"
+const REWARD_SAVE_DIRECTORY: String = ProfileSaveStore.V101_DIRECTORY + "w2_reward_playtest/"
+
+enum Launch { W1_DEFAULT, W2_OPT_IN, INVALID, W2_REWARD_OPT_IN }
 
 
 class StarterRow extends RefCounted:
@@ -49,22 +52,23 @@ class BoundLoadout extends RefCounted:
 		return spawn
 
 
+var _uses_reward_namespace := false
 var _catalog: Dictionary = {}
 var _starters: Dictionary[StringName, V101ItemInstance] = {}
 
 
-## Accept this user argument only after Godot's -- separator. No malformed or
-## duplicate opt-in may silently open the ordinary W1 profile.
+## These exact options are mutually exclusive and accepted only after Godot's
+## -- separator. A recognized malformed option cannot fall back to W1.
 static func launch_mode(user_args: PackedStringArray, diag: ValidationResult) -> Launch:
-	var wants_w2 := false
+	var selected := Launch.W1_DEFAULT
 	for arg: String in user_args:
-		if not arg.begins_with(LAUNCH_FLAG):
+		if not arg.begins_with(LAUNCH_FLAG) and not arg.begins_with("--w2-reward"):
 			continue
-		if arg != LAUNCH_FLAG or wants_w2:
-			_problem(diag, "launch", "Use the exact W2 playtest argument once.")
+		if selected != Launch.W1_DEFAULT or arg not in [LAUNCH_FLAG, REWARD_LAUNCH_FLAG]:
+			_problem(diag, "launch", "Use exactly one playtest option once.")
 			return Launch.INVALID
-		wants_w2 = true
-	return Launch.W2_OPT_IN if wants_w2 else Launch.W1_DEFAULT
+		selected = Launch.W2_OPT_IN if arg == LAUNCH_FLAG else Launch.W2_REWARD_OPT_IN
+	return selected
 
 
 ## Only the explicit playtest app path calls this owner-approved source.
@@ -73,6 +77,17 @@ static func create_owner_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
 	for starter: V101W2OwnerPlaytestStarters.Starter in V101W2OwnerPlaytestStarters.compile(diag):
 		rows.append(StarterRow.create(starter.template, [starter.roll]))
 	return create(rows, diag)
+
+
+## Construct the separate reward-trial namespace only from its authored table.
+static func create_reward_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
+	var rows: Array[StarterRow] = []
+	for starter: V101W2TrialRewardContent.Starter in V101W2TrialRewardContent.compile(diag):
+		rows.append(StarterRow.create(starter.template, [starter.roll]))
+	var policy := create(rows, diag)
+	if policy != null:
+		policy._uses_reward_namespace = true
+	return policy
 
 
 ## Trusted authored input only. Tests may supply an explicit fixture table,
@@ -128,7 +143,11 @@ func create_store(diag: ValidationResult) -> ProfileSaveStore:
 	if not _ready() or not diag.is_valid():
 		_problem(diag, "starters", "No approved W2 playtest starter table is bound.")
 		return null
-	return ProfileSaveStore.create_v101(_catalog, diag, SAVE_DIRECTORY)
+	return ProfileSaveStore.create_v101(_catalog, diag, save_directory())
+
+
+func save_directory() -> String:
+	return REWARD_SAVE_DIRECTORY if _uses_reward_namespace else SAVE_DIRECTORY
 
 
 ## Called only for STATUS_NEW_PROFILE by bootstrap. Ownership stays detached
