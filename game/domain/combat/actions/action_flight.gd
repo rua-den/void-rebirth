@@ -23,10 +23,11 @@ static func create(release: ActionInstance, shooter_team: Combatant.Team) -> Act
 	var endpoint := release.release_target
 	if release.definition.first_eligible_contact():
 		# The in-range actor is an aim reference, never the flight's victim.
-		if distance <= 0.0:
+		if not release.definition.freeze_projectile_heading and distance <= 0.0:
 			return null
+		var dir := (release.frozen_heading if release.definition.freeze_projectile_heading
+			else release.release_origin.direction_to(release.release_target))
 		var reach := release.definition.projectile_travel_limit_units
-		var dir := release.release_origin.direction_to(release.release_target)
 		endpoint = release.release_origin + dir * reach
 		duration = reach / (velocity / float(CombatConstants.TICK_RATE))
 	if not endpoint.is_finite() or not is_finite(duration) or duration > float(ActionScheduler.MAX_TICK):

@@ -244,7 +244,17 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 		return false
 	if not release.matches_planned_release():
 		return false
-	if not TargetSelector.within_reach(release.release_origin, release.release_target, release.definition.range_units):
+	if release.definition.freeze_projectile_heading:
+		if not release.frozen_heading.is_finite() or not release.frozen_heading.is_normalized():
+			return false
+		if (release.carries_frozen_heading and release.impact_index <= 0
+				or not release.carries_frozen_heading
+				and release.frozen_heading != release.release_origin.direction_to(release.release_target)):
+			return false
+	elif release.carries_frozen_heading or release.frozen_heading != Vector2.ZERO:
+		return false
+	if not release.carries_frozen_heading and not TargetSelector.within_reach(
+			release.release_origin, release.release_target, release.definition.range_units):
 		return false
 	var speed: int = release.source_stats.projectile_speed
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
@@ -260,6 +270,16 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 ## the source may be dead/removed; its original family and attack snapshot remain.
 ## Team membership and actor ID non-reuse within an attempt are host invariants.
 static func _target_status(release: ActionInstance, combatants: Dictionary, in_flight: bool) -> StringName:
+	# An opted-in continuation uses the scheduler's original validated aim.
+	# Only the caster's current post-movement origin needs validation; swept
+	# first-contact resolution still selects an actual hostile victim per arrow.
+	if release.carries_frozen_heading:
+		var caster := _find(release.source, combatants)
+		if caster == null or not caster.is_alive():
+			return IntentRejection.ACTOR_DEAD
+		if not caster.state.uses_typed_stats() or not caster.position.is_finite():
+			return IntentRejection.INVALID_PAYLOAD
+		return &"" if caster.position == release.release_origin else INVALID_RELEASE
 	var target := _find(release.target, combatants)
 	var status := _eligible_target_status(target)
 	if status != &"":

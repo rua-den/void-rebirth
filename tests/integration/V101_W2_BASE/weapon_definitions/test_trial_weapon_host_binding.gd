@@ -478,7 +478,8 @@ func test_first_contact_expires_without_ever_reopening_after_the_ttl() -> void:
 
 
 ## Synthetic offsets and damage only; none of these definitions enter the runtime catalog.
-func _multi_trial_fixture(family: StringName, aim_distance: float, aim_hp: int = 500) -> Dictionary:
+func _multi_trial_fixture(family: StringName, aim_distance: float, aim_hp: int = 500,
+		freeze_heading: bool = false) -> Dictionary:
 	var diag := ValidationResult.new()
 	var host := SimulationHost.new()
 	assert_true(host.start(1, diag, 61, &"char_1", true))
@@ -490,6 +491,7 @@ func _multi_trial_fixture(family: StringName, aim_distance: float, aim_hp: int =
 		active.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
 		active.projectile_travel_limit_units = 140.0
 		active.projectile_hit_radius = 1.0
+		active.freeze_projectile_heading = freeze_heading
 	else:
 		active.stop_on_lost_target = true
 	var authored := Definitions.compile(family, Fixture.normal(family), active, Fixture.passive(family),
@@ -658,3 +660,39 @@ func test_melee_chain_stays_on_original_and_ends_remaining_strikes_on_definitive
 				assert_true(misses[0].other_actor.equals(aim))
 				assert_has([IntentRejection.TARGET_DEAD, IntentRejection.TARGET_MISSING], misses[0].miss_reason)
 		host.stop()
+
+
+func test_frozen_salvo_host_projects_later_arrows_after_aim_dies_to_first_arrow() -> void:
+	var setup := _multi_trial_fixture(&"slingshot", 9.0, 5, true)
+	if setup.is_empty():
+		return
+	var host: SimulationHost = setup.host
+	var source: ActorRef = setup.source
+	var aim: ActorRef = setup.aim
+	assert_eq(host.submit_attack(AttackIntent.create(1, source, aim, setup.active.action_id)), &"")
+	var early := _until(host, 3)
+	var first := _events_of(early, SimEvent.ATTACK_HIT)
+	assert_eq(first.size(), 1)
+	if not first.is_empty():
+		assert_eq([first[0].tick, first[0].impact_index], [3, 0])
+		assert_true(first[0].other_actor.equals(aim))
+		assert_true(first[0].killed)
+	assert_eq(_events_of(early, SimEvent.ACTOR_DIED).size(), 1)
+	var on_path := _body(host, Vector2(60, 0))
+	var off_path := _body(host, Vector2(0, 10))
+	var later := _until(host, 22)
+	var releases := _events_of(later, SimEvent.PROJECTILE_RELEASED)
+	assert_eq(releases.map(func(shot: SimEvent) -> int: return shot.impact_index), [1, 2])
+	assert_eq(releases.map(func(shot: SimEvent) -> int: return shot.tick), [4, 6])
+	for shot: SimEvent in releases:
+		assert_true(shot.other_actor.equals(aim), "No replacement aim identity.")
+		assert_eq(shot.trajectory.get("endpoint"), Vector2(140, 0))
+	var hits := _events_of(later, SimEvent.ATTACK_HIT)
+	assert_eq(hits.map(func(hit: SimEvent) -> int: return hit.impact_index), [1, 2])
+	for hit: SimEvent in hits:
+		assert_true(hit.other_actor.equals(on_path), "The existing host damage event names the actual victim.")
+	assert_true(_events_of(later, SimEvent.ACTION_STARTED).is_empty())
+	assert_true(_events_of(later, SimEvent.ACTION_MISSED).is_empty())
+	assert_eq(host.actor_state(off_path).hp(), 500)
+	assert_eq(host.bookkeeping_sizes().typed_flights, 0)
+	host.stop()

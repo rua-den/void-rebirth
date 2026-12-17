@@ -263,8 +263,25 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		action.released = action.next_impact_index == action.impact_ticks.size()
 	release.released = true
 	var source := _find(action.source, combatants)
-	var target := _find(action.target, combatants)
-	var reason := _validate_target(source, target, release.definition)
+	var target: Combatant = null
+	var reason: StringName = &""
+	if release.definition.freeze_projectile_heading and action.frozen_heading != Vector2.ZERO:
+		release.carries_frozen_heading = true
+		if source == null or not source.is_alive():
+			reason = IntentRejection.ACTOR_DEAD
+		elif not source.state.uses_typed_stats() or not source.position.is_finite():
+			reason = IntentRejection.INVALID_PAYLOAD
+	else:
+		target = _find(action.target, combatants)
+		reason = _validate_target(source, target, release.definition)
+		if reason == &"" and release.definition.freeze_projectile_heading:
+			var heading := source.position.direction_to(target.position)
+			if not heading.is_finite() or not heading.is_normalized():
+				reason = IntentRejection.INVALID_PAYLOAD
+			else:
+				action.frozen_heading = heading
+				action.release_target = target.position
+				release.frozen_heading = heading
 	if reason != &"":
 		if release.definition.stop_on_lost_target and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD]:
 			action.next_impact_index = action.impact_ticks.size()
@@ -274,7 +291,7 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		_missed.append(missed)
 		return
 	release.release_origin = source.position
-	release.release_target = target.position
+	release.release_target = action.release_target if release.carries_frozen_heading else target.position
 	out.append(release if multi else release.duplicate_instance())
 
 

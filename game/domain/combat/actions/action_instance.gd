@@ -20,6 +20,10 @@ var next_impact_index: int = 0
 var impact_index: int = 0
 var release_origin: Vector2 = Vector2.ZERO
 var release_target: Vector2 = Vector2.ZERO
+## On an opted-in parent, the first valid aim direction; also copied to its children.
+var frozen_heading: Vector2 = Vector2.ZERO
+## A child emitted after that initial aim sample, with no new target lookup.
+var carries_frozen_heading: bool = false
 
 
 static func pending(p_source: ActorRef, p_target: ActorRef, def: ActionDef) -> ActionInstance:
@@ -47,6 +51,8 @@ func duplicate_instance() -> ActionInstance:
 	copy.impact_index = impact_index
 	copy.release_origin = release_origin
 	copy.release_target = release_target
+	copy.frozen_heading = frozen_heading
+	copy.carries_frozen_heading = carries_frozen_heading
 	return copy
 
 
