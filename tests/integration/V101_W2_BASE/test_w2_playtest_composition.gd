@@ -1,8 +1,9 @@
 extends GutTest
-## Real menu/arena controls on a disposable isolated user root. The explicit
-## five-item catalog below is an oracle, not approved owner tuning.
+## Real menu/arena controls on a disposable isolated user root. A separate
+## literal-flag test uses owner source rather than the explicit test catalog.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
+const MAIN_SCRIPT = preload("res://game/presentation/mvp/mvp_main.gd")
 const V1 = "user://saves/"
 const W1 = ProfileSaveStore.V101_DIRECTORY
 const W2 = V101W2PlaytestPolicy.SAVE_DIRECTORY
@@ -11,8 +12,14 @@ var _fixture_view: SubViewport
 
 
 class OptInMain extends "res://game/presentation/mvp/mvp_main.gd":
+	var fixture_policy: V101W2PlaytestPolicy
+	var stock_w1_args: bool = false
+
 	func _launch_user_args() -> PackedStringArray:
-		return PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])
+		return PackedStringArray() if stock_w1_args else PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])
+
+	func _bind_owner_w2_starters(_diag: ValidationResult) -> V101W2PlaytestPolicy:
+		return fixture_policy
 
 
 func _fixture_policy() -> V101W2PlaytestPolicy:
@@ -84,9 +91,9 @@ func _hashes(directory: String) -> Array[String]:
 
 func _mount(view: SubViewport, opt_in: bool, policy: V101W2PlaytestPolicy = null) -> Control:
 	var main := MAIN.instantiate() as Control
-	if opt_in:
-		main.set_script(OptInMain)
-		main.set("w2_playtest_policy", policy)
+	main.set_script(OptInMain)
+	main.set("fixture_policy", policy)
+	main.set("stock_w1_args", not opt_in)
 	view.add_child(main)
 	return main
 
@@ -237,10 +244,22 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 	refused.queue_free()
 	await get_tree().process_frame
 
-	var policy := _fixture_policy()
-	if policy == null:
-		return
-	var main := _mount(view, true, policy)
+	# The standard suite uses a separate explicit fixture. The literal-flag
+	# second run instead instantiates the original unmodified main scene and
+	# never manufactures or passes a StarterRow to it.
+	var use_real_args := OS.get_cmdline_user_args().has(V101W2PlaytestPolicy.LAUNCH_FLAG)
+	var policy: V101W2PlaytestPolicy
+	var main: Control
+	if use_real_args:
+		main = MAIN.instantiate() as Control
+		assert_eq(main.get_script(), MAIN_SCRIPT)
+		view.add_child(main)
+		print("W2_OWNER_LITERAL_ARGS_NO_POLICY_INJECTION ", OS.get_cmdline_user_args())
+	else:
+		policy = _fixture_policy()
+		if policy == null:
+			return
+		main = _mount(view, true, policy)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
@@ -250,7 +269,30 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 	assert_eq(game.profile_store.save_directory, W2)
 	assert_true(runtime.is_ready())
 	assert_eq(runtime.selected_row().inventory, ["item_1", "item_2", "item_3", "item_4", "item_5"])
+	assert_eq(runtime.snapshot().next_item_counter, 6)
+	assert_true(runtime.equipped_items().is_empty(), "No implied equip choice.")
+	var notice := main.find_child("W2PlaytestNotice", true, false) as Label
+	assert_not_null(notice)
+	if notice != null:
+		assert_eq(notice.text, "W2 PLAYTEST · NO LOOT / XP")
 	assert_eq(game.get_read_model().w2_reward_mode, "unbound")
+	if use_real_args:
+		for index: int in V101ItemTemplate.TRIAL_FAMILIES.size():
+			var family: StringName = V101ItemTemplate.TRIAL_FAMILIES[index]
+			var id := StringName("item_%d" % (index + 1))
+			var instance := runtime.item(id)
+			assert_not_null(instance)
+			if instance == null:
+				return
+			assert_eq(instance.template_id(), V101W2TrialWeaponDefinitions.schema2_template_id(family))
+			assert_eq(instance.quality_id(), &"bronze")
+			assert_eq(instance.roll_schema_version(), V101ItemTemplate.ROLL_SCHEMA_V2)
+			assert_true(instance.affixes().is_empty())
+			assert_eq(instance.main_stats().size(), 1)
+			assert_eq(instance.main_stats()[0].stat_id,
+				StatRegistry.MAGIC_ATK if family == &"wand" else StatRegistry.PHYSICAL_ATK)
+			assert_eq(instance.main_stats()[0].kind, StatRegistry.FLAT)
+			assert_eq(instance.main_stats()[0].value, 20)
 	await _click(main, "MenuInventory")
 	await _click(main, "Equip_item_1")
 	await _click(main, "StartRun")
@@ -366,13 +408,21 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	main.queue_free()
 	await get_tree().process_frame
-	var reopened := _mount(view, true, policy)
+	var reopened: Control
+	if use_real_args:
+		reopened = MAIN.instantiate() as Control
+		assert_eq(reopened.get_script(), MAIN_SCRIPT)
+		view.add_child(reopened)
+	else:
+		reopened = _mount(view, true, policy)
 	await get_tree().process_frame
 	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
 	assert_not_null(loaded)
 	if loaded != null:
 		assert_eq(loaded.snapshot(), durable)
 		assert_eq(loaded.weapon_family(), &"dagger")
+		assert_eq(loaded.snapshot().next_item_counter, 6, "Cold open does not re-admit the starter kit.")
+		assert_eq(loaded.snapshot().item_instances.size(), 5)
 	assert_eq(_hashes(W1), baseline, "W2 and even failed opt-in cannot write W1.")
 	assert_eq(_hashes(V1), legacy, "W2 and even failed opt-in cannot write V1.")
 
@@ -435,7 +485,7 @@ func _level_boundary_oracle(force_failure: bool) -> void:
 
 	var main := MAIN.instantiate() as Control
 	main.set_script(LevelOracleMain)
-	main.set("w2_playtest_policy", policy)
+	main.set("fixture_policy", policy)
 	view.add_child(main)
 	await get_tree().process_frame
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")

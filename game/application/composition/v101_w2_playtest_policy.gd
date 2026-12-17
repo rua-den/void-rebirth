@@ -67,6 +67,14 @@ static func launch_mode(user_args: PackedStringArray, diag: ValidationResult) ->
 	return Launch.W2_OPT_IN if wants_w2 else Launch.W1_DEFAULT
 
 
+## Only the explicit playtest app path calls this owner-approved source.
+static func create_owner_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
+	var rows: Array[StarterRow] = []
+	for starter: V101W2OwnerPlaytestStarters.Starter in V101W2OwnerPlaytestStarters.compile(diag):
+		rows.append(StarterRow.create(starter.template, [starter.roll]))
+	return create(rows, diag)
+
+
 ## Trusted authored input only. Tests may supply an explicit fixture table,
 ## but there is no embedded test tuning or missing-value fallback here.
 static func create(starters: Array[StarterRow], diag: ValidationResult) -> V101W2PlaytestPolicy:

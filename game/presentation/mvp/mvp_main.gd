@@ -13,8 +13,6 @@ const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_proj
 var profile_store: ProfileSaveStore = null
 ## Bound V2 context for the same scene.
 var v101_profile_runtime: V101ProfileRuntime = null
-## Explicit trusted input for the opt-in only. No starter table is invented at launch.
-var w2_playtest_policy: V101W2PlaytestPolicy = null
 var _widgets := Widgets.new()
 
 var _game: MvpGame
@@ -88,7 +86,7 @@ func _ready() -> void:
 				v101_profile_runtime = null
 			else:
 				v101_profile_runtime = V101ProfileRuntime.create_playtest(
-					w2_playtest_policy, binding, _isolated_playtest_reward_fixture())
+					_bind_owner_w2_starters(binding), binding, _isolated_playtest_reward_fixture())
 		V101W2PlaytestPolicy.Launch.W1_DEFAULT:
 			if v101_profile_runtime != null and v101_profile_runtime.uses_w2_playtest():
 				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
@@ -127,6 +125,12 @@ func _ready() -> void:
 
 func _launch_user_args() -> PackedStringArray:
 	return OS.get_cmdline_user_args()
+
+
+## Actual explicit launch uses the approved immutable starter catalog.
+## Test subclasses may replace this method, not mutate running owner data.
+func _bind_owner_w2_starters(diag: ValidationResult) -> V101W2PlaytestPolicy:
+	return V101W2PlaytestPolicy.create_owner_kit(diag)
 
 
 ## A fixture seam for isolated runtime proof. Normal and playtest launch do not
@@ -425,7 +429,13 @@ func _build_presentation(model: Dictionary) -> void:
 	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tail.alignment = BoxContainer.ALIGNMENT_END
 	tail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
+	if bool(model.get("w2_playtest", false)):
+		var marker := _widgets.styled_label("W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
+		marker.name = "W2PlaytestNotice"
+		marker.tooltip_text = "Isolated five-weapon test. Loot, XP and Mastery are not enabled."
+		tail.add_child(marker)
+	else:
+		tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
 	var typed: bool = bool(model.get("v101", false))
 	_quit_button = null
 	if mode == "MENU" or not typed:
