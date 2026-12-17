@@ -7,7 +7,7 @@ class Pilot extends RefCounted:
 	var roller: LootRoller
 	var mastery_ratio_bps: int = 0
 	var _first_loot_enabled: bool = false
-
+	var _first_loot_ordinary_only: bool = false
 	var _currency_enabled: bool = false
 
 
@@ -20,11 +20,13 @@ static func create_representative_pilot(catalog: Dictionary, diag: ValidationRes
 	return pilot
 
 
-## W2 currency opt-in. W1 and injected fixture callers retain their behavior.
+## W2 opt-in for wallet awards and the first ordinary Bronze offer.
+## W1 and injected fixture callers retain their behavior.
 static func create_w2_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilot:
 	var pilot := create_representative_pilot(catalog, diag)
 	if pilot != null:
 		pilot._currency_enabled = true
+		pilot._first_loot_ordinary_only = true
 	return pilot
 
 
@@ -143,8 +145,9 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			if credit > 0:
 				var family := String(origin)
 				row["mastery_by_family"][family] = int(row["mastery_by_family"].get(family, 0)) + credit
-		var first: bool = pilot._first_loot_enabled and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
 		var boss: bool = enemy == WaveFixture.BOSS_PROFILE if pilot._first_loot_enabled else table.is_boss(enemy)
+		var offer_in_scope := pilot._first_loot_enabled and (not boss or not pilot._first_loot_ordinary_only)
+		var first: bool = offer_in_scope and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
 		var rolled := pilot.roller.roll_boss(staged_rng) if boss else (
 			pilot.roller.roll_normal(enemy, wave, bool(claim.get("farm", false)), first, staged_rng))
 		if not rolled.is_ok():
