@@ -68,6 +68,14 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.add_child(note)
+	if valid:
+		var warning := widgets.styled_label(
+			"Trong bản thử này, chọn nghề xong nhân vật chỉ xem được, không thể vào trận hoặc mở Túi đồ. Bấm Hủy để tiếp tục chơi Base.",
+			&"BodyLabel")
+		warning.name = "FirstAdvancementReadOnlyWarning"
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		copy.add_child(warning)
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 12)
 	copy.add_child(controls)

@@ -1,0 +1,378 @@
+extends GutTest
+## Actual F5 scene with its approved user argument. The disposable starting
+## save is pre-clear; a full-health Wave 30 Warden must die to scheduled PvE.
+
+const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
+const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.V101_DIRECTORY, "user://saves/"]
+const DESIGN := Vector2i(1920, 1080)
+const WARNING := "Trong bản thử này, chọn nghề xong nhân vật chỉ xem được, không thể vào trận hoặc mở Túi đồ. Bấm Hủy để tiếp tục chơi Base."
+
+var _view: SubViewport
+var _main: Control
+var _game: MvpGame
+var _runtime: V101ProfileRuntime
+var _owns := false
+var _quit_policy := true
+
+
+class ArgsMain extends "res://game/presentation/mvp/mvp_main.gd":
+	var user_args: PackedStringArray
+
+	func _launch_user_args() -> PackedStringArray:
+		return user_args
+
+
+func _guard() -> bool:
+	var name := String(ProjectSettings.get_setting("application/config/custom_user_dir_name", ""))
+	var suffix := name.trim_prefix("void-rebirth-test-")
+	var actual := ProjectSettings.globalize_path("user://").simplify_path().trim_suffix("/")
+	var expected := OS.get_environment("VOID_BOOTSTRAP_ISOLATED_USER").simplify_path().trim_suffix("/")
+	var safe := bool(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)) \
+		and name.begins_with("void-rebirth-test-") and suffix.length() == 12 and suffix.is_valid_hex_number() \
+		and expected.is_absolute_path() and actual == expected and actual.get_file() == name
+	assert_true(safe, "Use only the bootstrap runner's disposable user root.")
+	if not safe:
+		return false
+	for dir: String in DIRS:
+		if DirAccess.dir_exists_absolute(dir) and not DirAccess.get_files_at(dir).is_empty():
+			fail_test("Existing profile directory: " + dir)
+			return false
+	_owns = true
+	_quit_policy = get_tree().auto_accept_quit
+	_view = SubViewport.new()
+	_view.size = Vector2i(1280, 720)
+	_view.size_2d_override = DESIGN
+	_view.size_2d_override_stretch = true
+	add_child(_view)
+	return true
+
+
+func after_each() -> void:
+	await _unmount()
+	if is_instance_valid(_view):
+		_view.free()
+	_view = null
+	if _owns:
+		for dir: String in DIRS:
+			for file: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME, ProfileSaveStore.TEMP_NAME]:
+				if FileAccess.file_exists(dir + file):
+					DirAccess.remove_absolute(dir + file)
+		get_tree().auto_accept_quit = _quit_policy
+	_owns = false
+
+
+func _mount(args: PackedStringArray) -> bool:
+	_main = MAIN.instantiate() as Control
+	_main.set_script(ArgsMain)
+	_main.set("user_args", args)
+	_view.add_child(_main)
+	await _settle()
+	_game = _main.get("_game")
+	_runtime = _main.get("v101_profile_runtime")
+	assert_not_null(_game)
+	assert_not_null(_runtime)
+	if _game == null or _runtime == null:
+		return false
+	_game.clock().set_process(false)
+	return _runtime.is_ready()
+
+
+func _unmount() -> void:
+	if is_instance_valid(_main):
+		_main.set("_quit_checkpointed", true)
+		_main.queue_free()
+		await _settle()
+	if _game != null:
+		_game.session.dispose()
+	_game = null
+	_runtime = null
+	_main = null
+
+
+func _settle() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _editor_args() -> PackedStringArray:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), MAIN.resource_path)
+	var args := String(ProjectSettings.get_setting("editor/run/main_run_args", "")).split(" ", false)
+	var split_at := args.find("--")
+	assert_gt(split_at, 0)
+	return args.slice(split_at + 1) if split_at >= 0 else PackedStringArray()
+
+
+func _hashes(dir: String = DIRECTORY) -> Array[String]:
+	var hashes: Array[String] = []
+	for file: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME]:
+		var path := dir + file
+		hashes.append(FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "")
+	return hashes
+
+
+func _control(node_name: String) -> Control:
+	for node: Node in _main.find_children(node_name, "Control", true, false):
+		if not node.is_queued_for_deletion() and (node as Control).is_visible_in_tree():
+			return node as Control
+	return null
+
+
+func _click(node_name: String) -> bool:
+	var button := _control(node_name) as Button
+	assert_not_null(button, node_name)
+	if button == null:
+		return false
+	var center := button.get_global_rect().get_center()
+	var physical := _view.get_stretch_transform() * center
+	var onscreen := Rect2(Vector2.ZERO, Vector2(_view.size)).has_point(physical)
+	assert_true(onscreen and not button.disabled, "%s at %s in %s" % [node_name, physical, _view.size])
+	if not onscreen or button.disabled:
+		return false
+	var hover := InputEventMouseMotion.new()
+	hover.position = center
+	hover.global_position = center
+	_view.push_input(hover, true)
+	await _settle()
+	for down: bool in [true, false]:
+		var pointer := InputEventMouseButton.new()
+		pointer.position = center
+		pointer.global_position = center
+		pointer.button_index = MOUSE_BUTTON_LEFT
+		pointer.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		pointer.pressed = down
+		_view.push_input(pointer, true)
+		await _settle()
+	return true
+
+
+func _assert_visible_warning(physical_size: Vector2i) -> void:
+	assert_eq(_view.size, physical_size)
+	assert_eq(_main.get_viewport_rect().size, Vector2(DESIGN))
+	var warning := _control("FirstAdvancementReadOnlyWarning") as Label
+	assert_not_null(warning)
+	if warning == null:
+		return
+	assert_eq(warning.text, WARNING)
+	assert_gt(warning.get_line_count(), 0)
+	assert_eq(warning.get_visible_line_count(), warning.get_line_count(), "Full translated warning fits.")
+	for name: String in ["FirstAdvancementReadOnlyWarning", "CancelFirstAdvancement", "ConfirmFirstAdvancement"]:
+		var control := _control(name)
+		assert_not_null(control, name)
+		if control != null:
+			var physical := _view.get_stretch_transform() * control.get_global_rect()
+			assert_true(Rect2(Vector2.ZERO, Vector2(physical_size)).encloses(physical), str(physical))
+	assert_eq(_view.gui_get_focus_owner(), _control("CancelFirstAdvancement"))
+
+
+func _seed() -> bool:
+	var diag := ValidationResult.new()
+	var prior := V101W2RewardComposer.create_mastery_candidate(diag)
+	assert_not_null(prior, diag.summary())
+	if prior == null:
+		return false
+	var old := MvpGame.new(null, null, null, Callable(), prior)
+	var loaded := old.initialize()
+	assert_true(loaded.has_profile(), loaded.diagnostics.summary())
+	if not loaded.has_profile():
+		old.session.dispose()
+		return false
+	var equip := old.equip(&"item_1", prior.revision())
+	assert_true(equip.get("accepted", false), str(equip))
+	var data := prior.snapshot()
+	var hero: Dictionary = data.characters.char_1
+	hero.run_seed = 2
+	hero.level = 30
+	hero.exp = 0
+	hero.exp_reserve = 12500
+	hero.earned_attribute_points = 145
+	hero.unspent_attribute_points = 126
+	hero.attribute_allocations = {"str": 7, "agi": 5, "vit": 4, "int": 3}
+	hero.world_progress.next_wave = 30
+	hero.wallet = {"gold": "21", "cogs": "8"}
+	hero.mastery_by_family = {"sword": 52000, "wand": 23}
+	var other := V101ProfileSaveCodec.new_character("char_2", 789)
+	other.wallet = {"gold": "34", "cogs": "13"}
+	data["characters"]["char_2"] = other
+	data.next_character_counter = 3
+	var seeded := old.profile_store.save_snapshot(SaveSnapshot.create(data))
+	old.session.dispose()
+	assert_true(seeded.succeeded(), seeded.diagnostics.summary())
+	return seeded.succeeded() and equip.get("accepted", false)
+
+
+func _defeat_scheduled_warden() -> bool:
+	var warden: ActorRef
+	for ignored: int in 120:
+		for foe: CombatantSnapshot in _game.session.snapshot().actors:
+			if foe.team == Combatant.Team.ENEMY and foe.actor.definition_id == WaveFixture.BOSS_PROFILE:
+				warden = foe.actor.actor
+				break
+		if warden != null or _game.step() == null:
+			break
+	assert_not_null(warden, "Actual Wave 30 Warden must spawn.")
+	if warden == null:
+		return false
+	var host := _game.session.host()
+	var boss := host.actor_state(warden)
+	assert_eq(boss.hp(), boss.max_hp(), "No synthetic damage or completion.")
+	assert_gte(boss.max_hp(), 2000)
+	var sources: Array[IntentSource] = host.get("_sources")
+	for source: IntentSource in sources.duplicate():
+		if source is EnemyChaseSource:
+			sources.erase(source)
+	var bodies: Dictionary = host.get("_combatants")
+	var hero: Combatant = bodies[_game.director.player.actor_id]
+	for ignored: int in 1240:
+		# Same legal deterministic fixture as Rank A: bound positions only.
+		for body: Combatant in bodies.values():
+			if body.team == Combatant.Team.ENEMY:
+				body.position = hero.position + Vector2(24, 0) if body.state.actor().equals(warden) else Vector2(640, 450)
+		var step := _game.step()
+		if step == null:
+			return false
+		for event: SimEvent in step.events:
+			if (event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(warden)
+					and event.action_def_id == &"w1_sword_normal" and event.killed):
+				return true
+	return false
+
+
+func _open_offer() -> bool:
+	if not await _click("OpenFirstAdvancement") or not await _click("FirstAdvancement_warrior"):
+		return false
+	return await _click("OpenFirstAdvancementConfirmation")
+
+
+func _assert_rank_readonly() -> void:
+	var model := _game.get_read_model()
+	assert_eq(model["class_id"], "warrior")
+	assert_eq(model["rank_id"], "rank_1")
+	assert_eq(model["level"], 30)
+	assert_eq(model["exp_to_next"], -1)
+	assert_false(model["can_start"])
+	assert_false(model["equipment_editable"])
+	for name: String in ["StartRun", "MenuInventory", "OpenFirstAdvancement", "FirstAdvancementProfessions"]:
+		assert_null(_control(name), name)
+	var class_label := _control("RankIProfession") as Label
+	assert_not_null(class_label)
+	if class_label != null:
+		assert_eq(class_label.text, "Chiến binh")
+
+
+func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() -> void:
+	if not _guard() or not _seed():
+		return
+	var args := _editor_args()
+	assert_eq(args, PackedStringArray([V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG]))
+	if not await _mount(args):
+		return
+	assert_true(_runtime.uses_reward_playtest_rank1())
+	assert_eq(_game.profile_store.save_directory, DIRECTORY)
+	assert_false(_runtime.selected_row().world_progress.conquest_complete)
+	var initial_hashes := _hashes()
+	var stamp: Dictionary = _game.get_read_model()["w2_rank1_scope"]
+	var stale := stamp.duplicate()
+	stale["generation"] = int(stale["generation"]) + 1
+	assert_eq(_game.first_advancement_status(stale), {})
+	assert_eq(_game.first_advancement_status(stamp)["foundation"], &"not_cleared")
+	assert_not_null(_control("StartRun"))
+	assert_not_null(_control("MenuInventory"))
+	if not await _click("MenuInventory"):
+		return
+	assert_not_null(_control("MenuPackScroll"))
+	assert_null(_control("OpenFirstAdvancement"))
+	await _click("MenuInventory")
+	if not await _click("OpenFirstAdvancement") or not await _click("FirstAdvancement_warrior"):
+		return
+	var begin := _control("OpenFirstAdvancementConfirmation") as Button
+	assert_not_null(begin)
+	if begin != null:
+		assert_true(begin.disabled)
+	await _click("CloseFirstAdvancement")
+	assert_eq(_hashes(), initial_hashes)
+	if not await _click("StartRun"):
+		return
+	_game.clock().process_window_frame(0.0, false)
+	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)
+	assert_eq(_game.director.run.wave, 30)
+	assert_eq(_game.first_advancement_status(stamp), {})
+	var cleared := _defeat_scheduled_warden()
+	assert_true(cleared, "A real typed Sword impact must kill the scheduled Warden.")
+	if not cleared:
+		return
+	await _settle()
+	assert_true(_runtime.selected_row().world_progress.conquest_complete)
+	if not await _click("ReturnToMenu"):
+		return
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	assert_eq(_runtime.durable_revision(), _runtime.revision())
+	await _unmount()
+	if not await _mount(args):
+		return
+	var base_disk := _hashes()
+	var base := _runtime.snapshot()
+	var hero: Dictionary = base.characters.char_1
+	assert_eq(hero.exp_reserve, 12900)
+	assert_eq(hero.mastery_by_family, {"sword": 52400, "wand": 23})
+	assert_gt(int(hero.wallet.gold), 21)
+	assert_gt(int(hero.wallet.cogs), 8)
+	var ready_stamp: Dictionary = _game.get_read_model()["w2_rank1_scope"]
+	var read := _game.first_advancement_status(ready_stamp)
+	assert_eq(read["verified_primary"], true)
+	assert_eq(read["foundation"], &"durable_clear")
+	assert_eq(read["professions"][&"warrior"], &"eligible")
+	assert_eq(read["professions"][&"archer"], &"equipment_incompatible")
+	if not await _open_offer():
+		return
+	_assert_visible_warning(Vector2i(1280, 720))
+	assert_eq(_hashes(), base_disk)
+	if not await _click("CancelFirstAdvancement"):
+		return
+	assert_null(_control("FirstAdvancementConfirmation"))
+	assert_not_null(_control("StartRun"))
+	assert_not_null(_control("MenuInventory"))
+	assert_eq(_hashes(), base_disk)
+	assert_eq(_runtime.snapshot(), base)
+	_view.size = Vector2i(1920, 1080)
+	await _settle()
+	if not await _open_offer():
+		return
+	_assert_visible_warning(Vector2i(1920, 1080))
+	assert_eq(_hashes(), base_disk)
+	if not await _click("ConfirmFirstAdvancement"):
+		return
+	_assert_rank_readonly()
+	var committed := _hashes()
+	assert_ne(committed[0], base_disk[0])
+	assert_eq(committed[1], base_disk[0], "The exact prior Base primary is the backup.")
+	var expected := base.duplicate(true)
+	expected.characters.char_1.class_id = "warrior"
+	expected.characters.char_1.rank_id = "rank_1"
+	expected.characters.char_1.unspent_attribute_points = 145
+	expected.characters.char_1.attribute_allocations = {"str": 0, "agi": 0, "vit": 0, "int": 0}
+	assert_eq(_runtime.snapshot(), expected, "No wallet/owner/bank/reserve/level or other-character changes.")
+	await _unmount()
+	if not await _mount(args):
+		return
+	_assert_rank_readonly()
+	assert_eq(_hashes(), committed, "Cold read-only view must not touch either valid save.")
+	assert_eq(_runtime.snapshot(), expected)
+	for path: String in DIRS:
+		if path != DIRECTORY:
+			assert_eq(_hashes(path), ["", ""], path)
+
+
+func test_stock_and_old_kit_keep_ordinary_menu_without_rank_picker() -> void:
+	if not _guard():
+		return
+	for args: PackedStringArray in [PackedStringArray(), PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])]:
+		if not await _mount(args):
+			return
+		assert_false(_runtime.uses_reward_playtest_rank1())
+		assert_eq(_game.first_advancement_status({}), {})
+		assert_not_null(_control("StartRun"))
+		assert_not_null(_control("MenuInventory"))
+		assert_null(_control("OpenFirstAdvancement"))
+		await _unmount()
+	assert_eq(_hashes(), ["", ""], "Neither stock nor old kit opens earned save.")

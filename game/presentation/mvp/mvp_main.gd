@@ -8,6 +8,8 @@ const InventoryScreen = preload("res://game/presentation/screens/inventory/inven
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
+const RankMenu = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_menu.gd")
+const RankConfirmation = preload("res://game/presentation/mvp/rank_progression/v101_rank_profession_confirmation.gd")
 const SkillProjection = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
 
 ## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
@@ -73,6 +75,10 @@ var _w2_skill_sample: SkillProjection.CapturedRead
 var _w2_skill_last_view: V101WeaponSkillPanelModel
 var _w2_skill_scope: Array[int] = []
 var _w2_skill_open: bool = false
+var _rank_picker_scope: Dictionary = {}
+var _rank_choice: StringName
+var _rank_confirmation: V101RankProfessionConfirmation
+var _rank_offer_id: int = -1
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -93,7 +99,7 @@ func _ready() -> void:
 				profile_store = null
 				v101_profile_runtime = null
 			else:
-				v101_profile_runtime = V101W2RewardComposer.create_mastery_candidate(binding)
+				v101_profile_runtime = V101W2RewardComposer.create_rank1_candidate(binding)
 		V101W2PlaytestPolicy.Launch.W2_OPT_IN:
 			if profile_store != null or v101_profile_runtime != null:
 				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
@@ -229,6 +235,8 @@ func _flush_performance() -> void:
 	_performance.flush(_last_model, _arena_view)
 
 func _exit_tree() -> void:
+	if _rank_offer_id > 0 and _game != null:
+		_game.cancel_first_advancement(_rank_offer_id)
 	if _projectile_trace != null:
 		_projectile_trace.clear(&"scene_exit")
 	if _arena_view != null and is_instance_valid(_arena_view) and _arena_view.is_inside_tree():
@@ -304,6 +312,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if not _salvage_prompt.is_empty():
 		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
+		get_viewport().set_input_as_handled()
+		return
+	if not _rank_picker_scope.is_empty():
+		_close_rank_picker()
 		get_viewport().set_input_as_handled()
 		return
 	# Back navigation in the menu: Escape closes the open pack before anything else.
@@ -455,7 +467,8 @@ func _build_presentation(model: Dictionary) -> void:
 			"W2 REWARD PLAYTEST · MASTERY ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
 		marker.name = "W2PlaytestNotice"
 		marker.tooltip_text = (("Loot, wallet, XP and Mastery gains are saved in this trial. "
-			+ "Mastery totals are not displayed yet; Rank I is off.") if rewards_on
+			+ ("Rank I is off for combat and Pack; eligible Base characters can choose a profession in the menu."
+				if v101_profile_runtime.uses_reward_playtest_rank1() else "Rank I is off.")) if rewards_on
 			else "Isolated five-weapon test. Loot, XP and Mastery are not enabled.")
 		tail.add_child(marker)
 	else:
@@ -512,7 +525,8 @@ func _toggle_inventory() -> void:
 
 
 func _toggle_menu_inventory() -> void:
-	if not _profile_ready: return
+	if not _profile_ready or bool(_last_model.get("w2_rank1_read_only", false)): return
+	_reset_rank_picker()
 	if _confirm_action >= 0:
 		_game.cancel_discard(_confirm_action)
 		_confirm_action = -1
@@ -543,6 +557,9 @@ func _on_state_changed(model: Dictionary) -> void:
 	_last_model = model.duplicate(true)
 	var current_state: String = String(model.get("app_state", ""))
 	var current_character: String = String(model.get("selected_character_id", ""))
+	var current_rank_scope: Dictionary = model.get("w2_rank1_scope", {})
+	if not _rank_picker_scope.is_empty() and not RankMenu.matches_scope(current_rank_scope, _rank_picker_scope):
+		_reset_rank_picker()
 	if not _salvage_prompt.is_empty() and (current_state != "MENU"
 			or String(_salvage_prompt["character_id"]) != current_character
 			or int(_salvage_prompt["revision"]) != int(model.get("profile_revision", -1))
@@ -788,6 +805,8 @@ func _make_layout_signature(model: Dictionary) -> String:
 	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
 	if in_menu:
 		shape["can_start"] = model.get("can_start")
+		shape["rank_picker"] = not _rank_picker_scope.is_empty()
+		shape["rank_read_only"] = model.get("w2_rank1_read_only", false)
 		shape["profile_revision"] = model.get("profile_revision")
 		shape["available_characters"] = model.get("available_characters")
 		shape["areas"] = model.get("areas")
@@ -950,13 +969,106 @@ func _cancel_discard_command() -> void:
 
 
 func _show_menu(model: Dictionary) -> void:
-	if _menu_inventory_open:
+	var rank_panel: V101RankProgressionMenu
+	var rank_scope: Dictionary = model.get("w2_rank1_scope", {})
+	var rank_read_only := bool(model.get("w2_rank1_read_only", false))
+	var picker := RankMenu.matches_scope(_rank_picker_scope, rank_scope) and not rank_read_only
+	if _menu_inventory_open and not rank_read_only:
 		_inventory_panel = _build_inventory_panel(model)
-	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready, _menu_inventory_open, _widgets, _screen_actions(), _inventory_panel)
+	elif rank_read_only or picker:
+		# Read once for visible Rank UI only, absent from the live/read-model hot path.
+		var status := _game.first_advancement_status(rank_scope) if _game != null else {}
+		rank_panel = RankMenu.create(rank_scope, status, _rank_choice, picker, _pick_rank,
+			_request_rank_confirmation)
+		if picker:
+			var back := _widgets._button("Về menu Base", _close_rank_picker)
+			back.name = "CloseFirstAdvancement"
+			rank_panel.add_child(back)
+	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready,
+		_menu_inventory_open and not rank_read_only, _widgets, _screen_actions(), _inventory_panel, rank_panel)
+	if _menu_inventory_button == null:
+		return  # Rank I/recovery has no Start or Pack control.
+	var actions_column := _menu_inventory_button.get_parent()
 	if model.has("can_start"):
-		var start := _menu_inventory_button.get_parent().get_node_or_null("StartRun") as Button
+		var start := actions_column.get_node_or_null("StartRun") as Button
 		if start != null:
 			Widgets.set_disabled(start, not _profile_ready or not bool(model["can_start"]))
+	if _profile_ready and not _menu_inventory_open and not picker and not rank_scope.is_empty():
+		var button := _widgets._button("Chọn nghề Hạng I", _open_rank_picker)
+		button.name = "OpenFirstAdvancement"
+		actions_column.add_child(button)
+
+
+func _open_rank_picker() -> void:
+	if not _profile_ready or _menu_inventory_open or is_instance_valid(_rank_confirmation):
+		return
+	var current := _current_read_model()
+	var scope: Dictionary = current.get("w2_rank1_scope", {})
+	if scope.is_empty() or bool(current.get("w2_rank1_read_only", false)):
+		return
+	_rank_picker_scope = scope.duplicate()
+	_rank_choice = &""
+	_refresh(current)
+	call_deferred("_restore_focus", "FirstAdvancement_warrior")
+
+
+func _pick_rank(profession: StringName) -> void:
+	_rank_choice = profession
+
+
+func _request_rank_confirmation(profession: StringName, opener: Rect2, scope: Dictionary) -> void:
+	if not _profile_ready or _menu_inventory_open or is_instance_valid(_rank_confirmation):
+		return
+	var current := _current_read_model()
+	if not RankMenu.matches_scope(scope, current.get("w2_rank1_scope", {})) \
+			or not RankMenu.matches_scope(scope, _rank_picker_scope):
+		_close_rank_picker()
+		return
+	var requested := _game.request_first_advancement(StringName(scope["character_id"]), profession,
+		int(scope["profile_revision"]))
+	if not requested.get("accepted", false):
+		_set_feedback("Chưa thể xác nhận chọn nghề. Vui lòng kiểm tra lại điều kiện.")
+		_refresh(_current_read_model(), true)
+		return
+	var quote: Dictionary = requested["quote"]
+	var token: int = requested["action_id"]
+	_rank_offer_id = token
+	_rank_confirmation = RankConfirmation.create(profession, int(quote["refunded_points"]), opener,
+		_finish_rank_confirmation.bind(token, true), _finish_rank_confirmation.bind(token, false))
+	add_child(_rank_confirmation)
+
+
+func _finish_rank_confirmation(token: int, confirm: bool) -> void:
+	if token <= 0 or token != _rank_offer_id:
+		return
+	var current := _current_read_model()
+	var verified_scope := RankMenu.matches_scope(_rank_picker_scope, current.get("w2_rank1_scope", {}))
+	_reset_rank_picker(not confirm or not verified_scope)
+	if confirm and verified_scope:
+		var result := _game.confirm_first_advancement(token)
+		_set_feedback("Đã chọn nghề Hạng I. Nhân vật chỉ xem trong bản thử này."
+			if result.get("accepted", false) else "Không lưu được thay đổi. Hồ sơ chưa chọn nghề.")
+	else:
+		call_deferred("_restore_focus", "OpenFirstAdvancement")
+	_refresh(_current_read_model())
+
+
+func _close_rank_picker() -> void:
+	_reset_rank_picker()
+	_refresh(_current_read_model())
+	call_deferred("_restore_focus", "OpenFirstAdvancement")
+
+
+func _reset_rank_picker(cancel_offer: bool = true) -> void:
+	if cancel_offer and _rank_offer_id > 0 and _game != null:
+		_game.cancel_first_advancement(_rank_offer_id)
+	_rank_offer_id = -1
+	_rank_picker_scope = {}
+	_rank_choice = &""
+	if is_instance_valid(_rank_confirmation):
+		_rank_confirmation.hide()
+		_rank_confirmation.queue_free()
+	_rank_confirmation = null
 
 
 func _show_combat(model: Dictionary) -> void:

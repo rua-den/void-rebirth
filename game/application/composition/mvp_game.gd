@@ -232,6 +232,8 @@ func get_read_model() -> Dictionary:
 		if _v101.uses_reward_playtest_rank1():
 			model["w2_rank1_read_only"] = rank1_read_only
 			model["rank_id"] = String(row.get("rank_id", ""))
+			if _first_advancement_menu():
+				model["w2_rank1_scope"] = _first_advancement_scope()
 			if rank1_read_only:
 				model["class_id"] = String(row["class_id"])
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
@@ -725,6 +727,25 @@ func _v101_menu_loadout(operation: StringName, id: StringName, expected_revision
 func _v101_rejection(operation: StringName, diag: ValidationResult) -> Dictionary:
 	var reason: StringName = &"profile_command_failed" if diag.is_valid() else diag.issues[0].code
 	return _reject(operation, reason)
+
+
+func _first_advancement_scope() -> Dictionary:
+	return {"character_id": _v101.selected_id(), "profile_revision": _v101.revision(),
+		"generation": session.generation(), "attempt": session.attempt_id()}
+
+
+## Off the combat tick path. Only the current menu stamp may request
+## a detached verified-primary status read.
+func first_advancement_status(expected_scope: Dictionary) -> Dictionary:
+	if not _first_advancement_menu():
+		return {}
+	var current := _first_advancement_scope()
+	if not current.recursive_equal(expected_scope, 2):
+		return {}
+	var status := _v101.first_advancement_status()
+	if not status.is_empty():
+		status.merge(current)
+	return status
 
 
 ## Internal menu transaction: use a new quote for one deliberate choice.

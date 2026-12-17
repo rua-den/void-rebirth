@@ -431,6 +431,55 @@ func playtest_binding(diag: ValidationResult, expected_attempt: int = -1) -> V10
 	return V101LoadoutTransaction.resolve_playtest_binding(_items, context, diag)
 
 
+## Detached menu evidence only. It does not mint an offer or authorize
+## a save; prepare/confirm still verify their own exact primary.
+func first_advancement_status() -> Dictionary:
+	if not uses_reward_playtest_rank1() or not is_ready():
+		return {}
+	var row := selected_row()
+	var out := {"class_id": StringName(row["class_id"]), "rank_id": StringName(row["rank_id"]),
+		"level": int(row["level"]), "reserve_x100": int(row["exp_reserve"]),
+		"verified_primary": false, "foundation": &"unknown", "durable_revision": 0,
+		"reason": &"unavailable", "professions": {}}
+	var changed := has_checkpoint_changes()
+	var world: Dictionary = row["world_progress"]
+	if changed:
+		out.reason = &"pending"
+		if world.get("conquest_complete", false):
+			out.foundation = &"pending_save"
+		return out
+	var diag := ValidationResult.new()
+	var primary := _store.capture_verified_v101_primary(diag)
+	if primary == null or primary.data() != _profile or _durable_revision <= 0:
+		out.reason = &"recovery_only"
+		return out
+	out.verified_primary = true
+	if not world.get("conquest_complete", false):
+		out.foundation = &"not_cleared"
+	elif V101FirstAdvancement.from_durable_world(selected_id(), _durable_revision, world, diag) != null:
+		out.foundation = &"durable_clear"
+		out.durable_revision = _durable_revision
+	if _is_rank1(row):
+		out.reason = &"already_specialized"
+	elif _is_base(row):
+		if int(row["level"]) < AttributeAllocation.BASE_CAP:
+			out.reason = &"level_insufficient"
+		elif out.foundation != &"durable_clear":
+			out.reason = &"pending"
+		else:
+			out.reason = &"equipment_incompatible"
+			for profession: StringName in V101ItemTemplate.CLASSES:
+				if profession == &"base":
+					continue
+				var eligibility := ValidationResult.new()
+				var allowed := _items.validate_eligibility(selected_id(), profession,
+					AttributeAllocation.RANK_1, int(row["level"]), eligibility)
+				out.professions[profession] = &"eligible" if allowed else &"equipment_incompatible"
+				if allowed:
+					out.reason = &"eligible"
+	return out
+
+
 ## Readiness is requested on a specific menu choice, not on every render.
 ## A backup-only recovery never supplies a quote or substitutes its data.
 func prepare_first_advancement(character: StringName, profession: StringName,

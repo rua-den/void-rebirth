@@ -37,6 +37,12 @@ static func create_mastery_candidate(diag: ValidationResult) -> V101ProfileRunti
 	return _compose(diag, true)
 
 
+## Candidate F5 route adds only the earned namespace's read-only Rank I menu.
+static func create_rank1_candidate(diag: ValidationResult) -> V101ProfileRuntime:
+	var runtime := _compose(diag, true)
+	return runtime if runtime != null and runtime.bind_reward_playtest_rank1(diag) else null
+
+
 static func _compose(diag: ValidationResult, enable_mastery: bool) -> V101ProfileRuntime:
 	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
 	if policy == null:
