@@ -123,6 +123,16 @@ func _click(node_name: String) -> bool:
 	assert_not_null(button, node_name)
 	if button == null:
 		return false
+	var ancestor := button.get_parent()
+	while is_instance_valid(ancestor) and ancestor != _main:
+		if ancestor is ScrollContainer:
+			(ancestor as ScrollContainer).ensure_control_visible(button)
+			await _settle()
+			var contained := (ancestor as ScrollContainer).get_global_rect().has_point(button.get_global_rect().get_center())
+			assert_true(contained, "Button inside clipped viewport: " + node_name)
+			if not contained:
+				return false
+		ancestor = ancestor.get_parent()
 	var center := button.get_global_rect().get_center()
 	var physical := _view.get_stretch_transform() * center
 	var onscreen := Rect2(Vector2.ZERO, Vector2(_view.size)).has_point(physical)
@@ -238,6 +248,65 @@ func _defeat_scheduled_warden() -> bool:
 	return false
 
 
+func _prepare_playable_base_alternate() -> bool:
+	# Existing real menu transfers keep the same authored Wand instance.
+	if not await _click("MenuInventory") or not await _click("Deposit_item_3"):
+		return false
+	if not await _click("Select_char_2") or not await _click("MenuInventory"):
+		return false
+	if not await _click("Withdraw_item_3") or not await _click("Equip_item_3"):
+		return false
+	assert_eq(_runtime.selected_id(), &"char_2")
+	assert_eq(_runtime.weapon_family(), &"wand")
+	assert_true(_game.get_read_model().can_start)
+	if not await _click("Select_char_1"):
+		return false
+	assert_eq(_runtime.selected_id(), &"char_1")
+	return _control("OpenFirstAdvancement") != null
+
+
+func _use_base_alternate(promoted: Dictionary, passive_hashes: Array[String]) -> void:
+	_assert_rank_readonly()
+	var choice := _control("Select_char_2") as Button
+	assert_not_null(choice, "Rank read-only must not strand existing playable Base.")
+	assert_null(_control("Select_char_1"), "The Rank character is not a Base alternative.")
+	assert_eq(_hashes(), passive_hashes)
+	assert_eq(_runtime.snapshot(), promoted)
+	if choice == null or not await _click("Select_char_2"):
+		return
+	assert_eq(_runtime.selected_id(), &"char_2")
+	var selected := promoted.duplicate(true)
+	selected["last_character_id"] = "char_2"
+	assert_eq(_runtime.snapshot(), selected, "The explicit switch changes only the selected ID.")
+	var switched := _hashes()
+	assert_ne(switched[0], passive_hashes[0])
+	assert_eq(switched[1], passive_hashes[0], "Ordinary selection rotates the previously valid Rank primary.")
+	assert_null(_control("Select_char_1"), "Base roster must not offer an unreachable Rank card.")
+	assert_not_null(_control("MenuInventory"))
+	assert_true(_game.get_read_model().can_start)
+	if not await _click("StartRun"):
+		return
+	_game.clock().process_window_frame(0.0, false)
+	var landed := false
+	for i: int in 270:
+		var step := _game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if (event.character_id == &"char_2" and event.type == SimEvent.ATTACK_HIT
+					and event.origin_family_id == &"wand" and event.actor.equals(_game.director.player)):
+				landed = true
+				break
+		if landed:
+			break
+	assert_true(landed, "Actual ordinary Wand attack on the selected Base.")
+	if not await _click("ReturnToMenu"):
+		return
+	assert_eq(_runtime.snapshot().characters.char_1, promoted.characters.char_1)
+	assert_eq(_runtime.snapshot().characters.char_2.equipment, promoted.characters.char_2.equipment)
+	assert_not_null(_control("MenuInventory"))
+
+
 func _open_offer() -> bool:
 	if not await _click("OpenFirstAdvancement") or not await _click("FirstAdvancement_warrior"):
 		return false
@@ -265,7 +334,7 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 		return
 	var args := _editor_args()
 	assert_eq(args, PackedStringArray([V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG]))
-	if not await _mount(args):
+	if not await _mount(args) or not await _prepare_playable_base_alternate():
 		return
 	assert_true(_runtime.uses_reward_playtest_rank1())
 	assert_eq(_game.profile_store.save_directory, DIRECTORY)
@@ -361,6 +430,29 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	for path: String in DIRS:
 		if path != DIRECTORY:
 			assert_eq(_hashes(path), ["", ""], path)
+	assert_eq(_view.size, Vector2i(1920, 1080))
+	await _use_base_alternate(expected, committed)
+
+
+func test_hot_rank1_can_switch_to_a_playable_base_at_720p() -> void:
+	if not _guard() or not _seed():
+		return
+	if not await _mount(_editor_args()) or not await _prepare_playable_base_alternate():
+		return
+	if not await _click("StartRun"):
+		return
+	_game.clock().process_window_frame(0.0, false)
+	var cleared := _defeat_scheduled_warden()
+	assert_true(cleared)
+	if not cleared:
+		return
+	await _settle()
+	if not await _click("ReturnToMenu") or not await _open_offer():
+		return
+	_assert_visible_warning(Vector2i(1280, 720))
+	if not await _click("ConfirmFirstAdvancement"):
+		return
+	await _use_base_alternate(_runtime.snapshot(), _hashes())
 
 
 func test_stock_and_old_kit_keep_ordinary_menu_without_rank_picker() -> void:

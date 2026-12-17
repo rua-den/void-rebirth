@@ -48,7 +48,6 @@ class HeroStage extends Control:
 static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool,
 		widgets: Widgets, actions: Dictionary, pack_panel: Control = null,
 		rank_panel: V101RankProgressionMenu = null) -> Button:
-	# No game caller binds this optional presentation seam yet.
 	var rank_read_only: bool = rank_panel != null and rank_panel.is_read_only()
 	var show_picker: bool = rank_panel != null and not inventory_open and pack_panel == null
 	var scroll_pack: bool = not rank_read_only and pack_panel != null and model.get("w2_reward_mode") == "approved_trial"
@@ -69,8 +68,9 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	composition.add_child(columns)
 	if rank_read_only:
-		_build_read_only_rank(columns, widgets, rank_panel)
-		# There is no Start or Pack button for the future caller to wire.
+		_build_read_only_rank(columns, widgets, rank_panel, model,
+			actions.get("select_ready_base_from_rank", Callable()) if profile_ready else Callable())
+		# No combat or Pack commands while the Rank character is selected.
 		return null
 
 	var selected_class: String = String(model.get("class_id", "warrior"))
@@ -160,7 +160,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 
 
 static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
-		rank_panel: V101RankProgressionMenu) -> void:
+		rank_panel: V101RankProgressionMenu, model: Dictionary, select_base: Callable) -> void:
 	var progress := _column(widgets, CLASS_WIDTH)
 	columns.add_child(progress)
 	progress.add_child(widgets.styled_label("TIẾN TRÌNH · CHỈ XEM", &"EyebrowLabel"))
@@ -181,6 +181,33 @@ static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
 	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	identity.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero.add_child(identity)
+	if select_base.is_valid():
+		_add_rank_base_roster(hero, widgets, Classes.ready_base_entries(model, true), select_base)
+
+
+static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
+		entries: Array[Dictionary], select_base: Callable) -> void:
+	if entries.is_empty():
+		return
+	panel.add_child(widgets.styled_label("NHÂN VẬT BASE", &"EyebrowLabel"))
+	var scroll := ScrollContainer.new()
+	scroll.name = "RankBaseRoster"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size.y = minf(160.0, 45.0 * entries.size() + 5.0 * (entries.size() - 1))
+	panel.add_child(scroll)
+	var choices := VBoxContainer.new()
+	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choices.add_theme_constant_override("separation", 5)
+	scroll.add_child(choices)
+	for entry: Dictionary in entries:
+		var id := StringName(entry["character_id"])
+		var button := widgets._button("Chọn Base · %s · Cấp %d" % [id, int(entry["level"])], select_base.bind(id))
+		button.name = "Select_%s" % id
+		button.add_theme_font_size_override("font_size", 17)
+		button.custom_minimum_size.y = 45.0
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choices.add_child(button)
 
 
 static func _scroll_pack_column(pack_panel: Control) -> ScrollContainer:

@@ -973,11 +973,18 @@ func _show_menu(model: Dictionary) -> void:
 	var rank_scope: Dictionary = model.get("w2_rank1_scope", {})
 	var rank_read_only := bool(model.get("w2_rank1_read_only", false))
 	var picker := RankMenu.matches_scope(_rank_picker_scope, rank_scope) and not rank_read_only
+	var actions := _screen_actions()
 	if _menu_inventory_open and not rank_read_only:
 		_inventory_panel = _build_inventory_panel(model)
 	elif rank_read_only or picker:
 		# Read once for visible Rank UI only, absent from the live/read-model hot path.
 		var status := _game.first_advancement_status(rank_scope) if _game != null else {}
+		if (rank_read_only and status.get("verified_primary") == true
+				and status.get("reason") == &"already_specialized"
+				and RankMenu.matches_scope(rank_scope, status)):
+			# Navigation only through the existing revision-bound Base selector.
+			# A recovery-only Rank display offers no write/navigation action.
+			actions["select_ready_base_from_rank"] = actions["select_character"]
 		rank_panel = RankMenu.create(rank_scope, status, _rank_choice, picker, _pick_rank,
 			_request_rank_confirmation)
 		if picker:
@@ -985,7 +992,7 @@ func _show_menu(model: Dictionary) -> void:
 			back.name = "CloseFirstAdvancement"
 			rank_panel.add_child(back)
 	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready,
-		_menu_inventory_open and not rank_read_only, _widgets, _screen_actions(), _inventory_panel, rank_panel)
+		_menu_inventory_open and not rank_read_only, _widgets, actions, _inventory_panel, rank_panel)
 	if _menu_inventory_button == null:
 		return  # Rank I/recovery has no Start or Pack control.
 	var actions_column := _menu_inventory_button.get_parent()

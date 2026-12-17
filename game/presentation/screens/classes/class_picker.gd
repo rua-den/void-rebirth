@@ -15,6 +15,10 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 	var entries: Array = model.get("available_characters", []) if typed else [
 		_character_entry(model, "warrior").merged({"class_id": "warrior"}),
 		_character_entry(model, "mage").merged({"class_id": "mage"})]
+	# Only the earned Rank I trial can show unavailable specialized rows
+	# alongside Base. Don't advertise one as a playable class button.
+	if typed and model.get("w2_reward_mode") == "approved_trial" and model.has("w2_rank1_read_only"):
+		entries = ready_base_entries(model)
 	for item: Dictionary in entries:
 		var class_id := String(item.get("class_id", "base"))
 		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
@@ -49,6 +53,19 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		chip.offset_left = chip.offset_right - 64.0
 		pick.add_child(chip)
 		panel.add_child(pick)
+
+
+## A detached display filter for the existing roster; selection and save
+## authority stay in the usual facade command.
+static func ready_base_entries(model: Dictionary, exclude_selected: bool = false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var selected := String(model.get("selected_character_id", ""))
+	for entry: Dictionary in model.get("available_characters", []):
+		var id := String(entry.get("character_id", ""))
+		if (entry.get("class_id") == "base" and entry.get("ready") == true
+				and V101ItemTemplate.valid_id(StringName(id)) and (not exclude_selected or id != selected)):
+			out.append(entry)
+	return out
 
 
 static func class_name_of(class_id: String) -> String:
