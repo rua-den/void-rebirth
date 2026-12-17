@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_wooden_slingshot_candidate",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "archer",
+  "tier": 1,
+  "family_id": "slingshot",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-capped walnut, provisional Tier 1 art",
+  "base_sha": "c3dc43ffde18727b6369dd94c065bf68a0f69021",
+  "original_delivery_baseline": "912f2f72ddf4334425fbc7a8aa1f1facea68af88",
+  "rights_status": "original_candidate",
+  "source_sha256": "ef26638c729d77388fb24d44c9d05603d1699e227653fe97cf70c87b2d3bd51a",
+  "original_manifest_sha256": "55b2ff5bd1cb64163a95cc186a93b47be8ea0fd0e2eb5839e5a1b0446e4affa4",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/rig/warrior.png",
+        "sha256": "0b5bbeeef9d24dc9fbdf46a5d3e3ac2511c529c8de136f4a528b113a38e51e2d"
+      }
+    ],
+    "notes": "Offline art and historical pinned references viewed. Bronze collars and upright Y silhouette read independently of Rank I Bow. Leather grip is dark against stock body and thin elastic remains a normal-camera risk. No rendered comparison of this candidate."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "First Slingshot registration: no Slingshot in the pinned visual master. Restore original separate fork/elastic/pouch cells, measured painted grip and endpoints; candidate transform only. This is not a Bow variant."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}
