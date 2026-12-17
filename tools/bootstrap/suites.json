@@ -302,6 +302,18 @@
         "tests/integration/V101_W2_BASE/test_v101_currency_awards.gd",
         "tests/integration/V101_W2_BASE/test_v101_first_ordinary_loot.gd"
       ]
+    },
+    {
+      "id": "V101_W2_PROJECTILE_TRACE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_projectile_trace.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_ITEM_QUALITY_CONTRACT",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_item_quality_contract.gd"
+      ]
     }
   ]
 }

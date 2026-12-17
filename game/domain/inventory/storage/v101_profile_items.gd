@@ -192,8 +192,9 @@ func stage_admit(character: StringName, template_id: StringName, quality: String
 		_problem(diag, CODE_FULL, "inventory", "Inventory full.")
 		return null
 	var id := StringName("item_%d" % _next_item_counter)
-	var created := V101ItemInstance.create(id, _template(template_id), quality,
-		V101ItemInstance.ROLL_SCHEMA_VERSION, main, affixes, diag)
+	var template := _template(template_id)
+	var schema_version := template.roll_schema_version if template != null else V101ItemInstance.ROLL_SCHEMA_VERSION
+	var created := V101ItemInstance.create(id, template, quality, schema_version, main, affixes, diag)
 	if created == null:
 		return null
 	var out := _stage()

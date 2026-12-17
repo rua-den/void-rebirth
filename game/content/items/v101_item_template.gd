@@ -7,7 +7,11 @@ extends RefCounted
 const SLOT_ORDER: Array[StringName] = [
 	&"weapon", &"helmet", &"chest", &"pants", &"gloves", &"boots", &"necklace", &"ring",
 ]
+const ROLL_SCHEMA_V1: int = 1
+const ROLL_SCHEMA_V2: int = 2
+const W2_TEMPLATE_PREFIX: String = "w2_"
 const QUALITY_COUNTS: Dictionary = {&"bronze": 1, &"silver": 2}
+const _W2_QUALITY_COUNTS: Dictionary = {&"bronze": 0, &"silver": 1, &"gold": 2}
 const FAMILY_CLASSES: Dictionary = {
 	&"sword": &"warrior", &"saber": &"warrior", &"hammer": &"warrior",
 	&"slingshot": &"archer", &"bow": &"archer", &"crossbow": &"archer",
@@ -26,6 +30,9 @@ var class_eligibility: Array[StringName] = []
 var tier: int = 1
 var min_character_level: int = 1
 var min_class_rank: StringName = &"base"
+## Every template ID binds one immutable roll schema. W2 templates use new IDs
+## so a legacy catalog refuses them rather than attempting to reinterpret them.
+var roll_schema_version: int = ROLL_SCHEMA_V1
 var allowed_quality_ids: Array[StringName] = [&"bronze", &"silver"]
 var main_roll_rules: Array[ItemRollRule] = []
 var affix_pool_id: StringName = &""
@@ -49,9 +56,24 @@ static func valid_id(id: StringName) -> bool:
 	return true
 
 
+## Exact persisted secondary count, or -1 for a quality outside this schema.
+## Gold source eligibility belongs to the reward producer, not this contract.
+func required_affix_count(quality: StringName) -> int:
+	match roll_schema_version:
+		ROLL_SCHEMA_V1:
+			return QUALITY_COUNTS.get(quality, -1)
+		ROLL_SCHEMA_V2:
+			return _W2_QUALITY_COUNTS.get(quality, -1)
+	return -1
+
+
 func validate() -> ValidationResult:
 	var result := ValidationResult.new()
 	var source := String(template_id)
+	if (roll_schema_version != ROLL_SCHEMA_V1 and (roll_schema_version != ROLL_SCHEMA_V2
+			or not source.begins_with(W2_TEMPLATE_PREFIX))):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "roll_schema_version",
+			"Unsupported schema or schema 2 template without a distinct W2 ID.")
 	if not valid_id(template_id) or not valid_id(affix_pool_id):
 		result.add(ValidationResult.CODE_EMPTY_ID, source, "ids", "Stable template/pool IDs required.")
 	if category != &"equipment" or not SLOT_ORDER.has(slot_id):
@@ -73,13 +95,14 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_EMPTY_ID, source, "allowed_quality_ids", "Quality required.")
 	var qualities_seen: Dictionary = {}
 	for quality: StringName in allowed_quality_ids:
-		if not QUALITY_COUNTS.has(quality) or qualities_seen.has(quality):
+		var required_affixes := required_affix_count(quality)
+		if required_affixes < 0 or qualities_seen.has(quality):
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "allowed_quality_ids", "Unknown or repeated quality.")
 			continue
 		qualities_seen[quality] = true
 		var main_count := _validate_rules(main_roll_rules, quality, false, result)
 		var affix_count := _validate_rules(affix_rules, quality, true, result)
-		if main_count < 1 or affix_count < int(QUALITY_COUNTS[quality]):
+		if main_count < 1 or affix_count < required_affixes:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, String(quality), "Insufficient main/affix rules.")
 	for rows: Array in [main_roll_rules, affix_rules]:
 		for rule: ItemRollRule in rows:
@@ -128,6 +151,7 @@ func duplicate_template() -> V101ItemTemplate:
 	copy.tier = tier
 	copy.min_character_level = min_character_level
 	copy.min_class_rank = min_class_rank
+	copy.roll_schema_version = roll_schema_version
 	copy.allowed_quality_ids = allowed_quality_ids.duplicate()
 	copy.affix_pool_id = affix_pool_id
 	copy.visual_key = visual_key
