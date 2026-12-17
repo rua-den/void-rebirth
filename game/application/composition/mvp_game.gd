@@ -633,7 +633,7 @@ func _prepare_live_playtest_binding(paired: V101W2PlaytestPolicy.BoundLoadout,
 	if paired != null and paired.actions.size() == 2 and source != null and source.actor().equals(_player):
 		var normal := paired.actions[0]
 		var token := host.prepare_weapon_rebind(_player, paired.actions, normal.action_id,
-			paired.family == previous, paired.primary, paired.final_stats)
+			paired.family == previous, paired.primary, paired.final_stats, paired.mastery)
 		if token != null:
 			return _finish_live_playtest_binding.bind(host, _player.duplicate_ref(), token, source,
 				normal.delivery_kind == ActionDef.PROJECTILE)
@@ -870,7 +870,7 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	if _v101 != null:
 		var level := int(_v101.selected_row().get("level", 1))
 		if _v101.uses_w2_playtest():
-			var paired := _v101.playtest_binding(diagnostics)
+			var paired := _v101.playtest_binding(diagnostics, session.attempt_id())
 			if paired != null:
 				spawn = paired.player_spawn(_v101.selected_id(), level, arena_definition.player_start)
 				controller_policy = &"w1_wand" if paired.actions[0].delivery_kind == ActionDef.PROJECTILE else &"warrior"

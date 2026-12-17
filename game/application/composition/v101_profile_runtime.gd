@@ -42,6 +42,7 @@ var _reward_pilot: V101ConquestRewards.Pilot
 var _w2_playtest: V101W2PlaytestPolicy
 var _w2_memory_rewards: MemoryRewardStager
 var _w2_reward_binding_sealed := false
+var _w2_mastery_binding_enabled := false
 var _w2_award_in_progress := false
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
@@ -95,6 +96,20 @@ func bind_playtest_memory_rewards(stager: MemoryRewardStager, diag: ValidationRe
 	_w2_memory_rewards = stager
 	return true
 
+
+
+## Internal composition opt-in for the earned trial only. This binds no
+## producer and never grants mastery XP. The literal owner entry does not
+## request it. A future verified composition must opt in before its first run.
+func bind_playtest_mastery(stager: MemoryRewardStager, diag: ValidationResult) -> bool:
+	if not diag.is_valid():
+		return false
+	if (not uses_w2_reward_playtest() or stager == null or stager != _w2_memory_rewards
+			or _w2_reward_binding_sealed or _w2_mastery_binding_enabled):
+		return _w2_reward_problem(diag, "mastery_binding",
+			"Mastery loadout binding requires the exact earned-trial stager before the first attempt.")
+	_w2_mastery_binding_enabled = true
+	return true
 
 
 func uses_w2_playtest() -> bool:
@@ -325,11 +340,10 @@ func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: Si
 			or not can_swap_live_weapon(outgoing, incoming)):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Weapon or actor no longer eligible.")
 		return false
-	var context := _context(diag)
+	var context := _context(diag, {}, host.attempt_id(), actor_ref)
 	if context == null:
 		return false
 	var actor := host.actor_state(actor_ref)
-	context.actor_ref = actor_ref.duplicate_ref()
 	var prefix := _closed_receipt_prefix
 	var retire := prefix > 0 and prefix <= _receipt_count()
 	var staged_profile := _without_receipt_prefix(prefix) if retire else _profile
@@ -364,10 +378,10 @@ func menu_stats(diag: ValidationResult) -> StatBlock:
 	return StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), int(selected_row()["level"]), rows, diag)
 
 
-func playtest_binding(diag: ValidationResult) -> V101W2PlaytestPolicy.BoundLoadout:
+func playtest_binding(diag: ValidationResult, expected_attempt: int = -1) -> V101W2PlaytestPolicy.BoundLoadout:
 	if not uses_w2_playtest() or not has_selected_base():
 		return null
-	var context := _context(diag)
+	var context := _context(diag, {}, expected_attempt)
 	if context == null:
 		return null
 	return V101LoadoutTransaction.resolve_playtest_binding(_items, context, diag)
@@ -584,8 +598,11 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 	if fresh.is_empty():
 		return none
 
-	var previous := playtest_binding(diag)
 	var live := host.actor_state(player)
+	var old_context := _context(diag, {}, step.attempt_id, player)
+	if old_context == null:
+		return none
+	var previous := V101LoadoutTransaction.resolve_playtest_binding(_items, old_context, diag)
 	if previous == null or not diag.is_valid():
 		return none
 	if not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"])):
@@ -622,7 +639,7 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 	if not _valid_memory_reward_delta(candidate, selected, current_row, fresh, keys, receipts, table, diag):
 		return none
 	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
-	var context := _context(diag, candidate)
+	var context := _context(diag, candidate, step.attempt_id, player)
 	if owner == null or context == null or not diag.is_valid():
 		return none
 	var paired := V101LoadoutTransaction.resolve_playtest_binding(owner, context, diag)
@@ -634,8 +651,10 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 	var preview: StatChangeResult = null
 	# The exact retired player authorizes persistence for the next spawn,
 	# never level preview, HP change or resurrection of the removed body.
-	if live != null and context.level != live.level():
-		preview = live.preview_stat_inputs_v101(context.level, paired.rows, paired.primary)
+	if live != null and (context.level != live.level()
+			or not live.final_stats().equals(paired.final_stats)
+			or not _matches_mastery_stamp(live, paired.mastery)):
+		preview = live.preview_stat_inputs_v101(context.level, paired.rows, paired.primary, paired.mastery)
 		diag.merge(preview.diagnostics)
 		if not preview.accepted:
 			return none
@@ -648,7 +667,7 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 	# Final mutation window is synchronous. No dependency, signal or IO call
 	# occurs between stat/HP authority, ownership revision and RNG publication.
 	if preview != null:
-		var changed := live.change_stat_inputs_v101(context.level, paired.rows, paired.primary)
+		var changed := live.change_stat_inputs_v101(context.level, paired.rows, paired.primary, paired.mastery)
 		if not changed.accepted:
 			diag.merge(changed.diagnostics)
 			return none
@@ -754,7 +773,8 @@ func _matches_current_reward_binding(host: SimulationHost, step: StepResult, pla
 	if live == null:
 		var retired := host.retired_w2_player_for_step(step, player)
 		return retired != null and retired.family_id() == pair.family and retired.level() == level
-	if not live.is_alive() or live.level() != level or not live.final_stats().equals(pair.final_stats):
+	if (not live.is_alive() or live.level() != level or not live.final_stats().equals(pair.final_stats)
+			or not _matches_mastery_stamp(live, pair.mastery)):
 		return false
 	if host.equipped_weapon_active_status(player).get("family", &"") != pair.family:
 		return false
@@ -765,6 +785,11 @@ func _matches_current_reward_binding(host: SimulationHost, step: StepResult, pla
 		if primary.value_q(attribute) != pair.primary.value_q(attribute):
 			return false
 	return true
+
+
+static func _matches_mastery_stamp(live: ActorCombatState, expected: W2MasteryCombatStamp) -> bool:
+	var installed := live.mastery_combat_stamp()
+	return installed == null if expected == null else expected.equals(installed)
 
 
 func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previous: Dictionary,
@@ -990,7 +1015,8 @@ func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationRe
 	return true
 
 
-func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101LoadoutContext:
+func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_attempt: int = -1,
+		actor: ActorRef = null) -> V101LoadoutContext:
 	var row: Dictionary = selected_row() if snapshot_data.is_empty() else (
 		snapshot_data.get("characters", {}).get(String(selected_id()), {}))
 	if not is_ready() or row.get("class_id") != "base" or row.get("rank_id") != "base":
@@ -998,6 +1024,7 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101Loa
 		return null
 	var context := V101LoadoutContext.new()
 	context.character_id = selected_id()
+	context.actor_ref = actor.duplicate_ref() if actor != null else null
 	context.level = int(row["level"])
 	context.allocation = AttributeAllocation.restore(context.level, context.rank_id,
 		int(row["earned_attribute_points"]), row["attribute_allocations"],
@@ -1006,6 +1033,18 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101Loa
 		return null
 	if _w2_playtest != null:
 		context.w2_playtest = _w2_playtest
+		if _w2_mastery_binding_enabled:
+			var attempt := int(row["attempt_counter"])
+			if ((expected_attempt >= 0 and attempt != expected_attempt)
+					or (actor != null and (expected_attempt <= 0 or actor.is_none() or actor.generation < 0))
+					or row.get("character_id") != String(context.character_id)
+					or not row.get("mastery_by_family") is Dictionary):
+				_w2_reward_problem(diag, "mastery_scope", "The mastery bank requires the same committed character and attempt.")
+				return null
+			context.mastery_attempt_id = attempt
+			var scope := V101WeaponMasteryRules.Scope.create(context.character_id, attempt,
+				context.rank_id, context.level)
+			context.w2_mastery = V101LoadoutContext.MasteryInput.create(scope, row["mastery_by_family"], actor)
 		for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
 			context.family_rules[family] = []
 	else:
