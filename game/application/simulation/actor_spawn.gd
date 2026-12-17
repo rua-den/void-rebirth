@@ -8,6 +8,8 @@ var level: int = 1
 var contributions: Array[StatContribution] = []
 ## Trusted typed-attempt composition only; intent payloads never contain definitions.
 var typed_contributions: Array[TypedStatContribution] = []
+## Opt-in only from trusted typed player composition, paired with contributions.
+var effective_primary: EffectivePrimarySnapshot
 var action_definitions: Array[ActionDef] = []
 var normal_action_id: StringName = &""
 var team: Combatant.Team = Combatant.Team.ENEMY
@@ -52,6 +54,8 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_NOT_FINITE, "actor_spawn", entry[0], "Must be finite.")
 		elif value < 0.0:
 			result.add(ValidationResult.CODE_NEGATIVE, "actor_spawn", entry[0], "Must be nonnegative.")
+	if effective_primary != null:
+		result.merge(effective_primary.validate())
 	if attack_interval_ticks < 1:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, "actor_spawn", "attack_interval_ticks", "Must be >= 1 tick.")
 	return result

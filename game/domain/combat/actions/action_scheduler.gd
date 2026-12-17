@@ -210,10 +210,11 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		return IntentRejection.ON_COOLDOWN
 	var stats := source.state.final_stats()
 	var pre_defense_total := ActionDamageMath.INVALID_TOTAL
+	var primary: EffectivePrimarySnapshot = null
 	if action.definition.uses_pre_defense_math():
-		# Current actor snapshots contain combat stats only. An authored effective
-		# primary term fails closed here until there is an authoritative snapshot.
-		pre_defense_total = ActionDamageMath.capture_total(action.definition, stats)
+		if action.definition.supplemental_attribute_id != &"":
+			primary = source.state.effective_primary_snapshot()
+		pre_defense_total = ActionDamageMath.capture_authoritative_total(action.definition, stats, primary)
 		if pre_defense_total == ActionDamageMath.INVALID_TOTAL:
 			return IntentRejection.INVALID_PAYLOAD
 	var speed: int = stats.get_integer(action.definition.speed_channel)
@@ -245,6 +246,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	_next_sequence += 1
 	action.attempt_id = _attempt_id
 	action.source_stats = stats
+	action.source_effective_primary = primary
 	action.pre_defense_total = pre_defense_total
 	action.start_tick = tick
 	action.release_tick = tick + windup

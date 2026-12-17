@@ -160,6 +160,10 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	if not spawn_check.is_valid():
 		diagnostics.merge(spawn_check)
 		return null
+	if spawn.effective_primary != null and (not _typed_attempt or spawn.team != Combatant.Team.PLAYER):
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
+			"Effective-primary admission is reserved for trusted typed player spawns.")
+		return null
 	var ref: ActorRef = ActorRef.create(_generation, _next_actor_id)
 	var definitions: Dictionary = {}
 	var state: ActorCombatState
@@ -167,7 +171,13 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		definitions = _validate_bound_actions(spawn, diagnostics)
 		if not diagnostics.is_valid():
 			return null
-		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions, diagnostics)
+		var bound_normal: ActionDef = definitions[spawn.normal_action_id]
+		if spawn.effective_primary != null and spawn.effective_primary.family_id() != bound_normal.origin_family_id:
+			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
+				"Effective-primary family must match the admitted normal action.")
+			return null
+		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions,
+			diagnostics, spawn.effective_primary)
 	else:
 		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty():
 			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Typed spawn cannot enter a legacy attempt.")

@@ -27,9 +27,31 @@ static func resolve(
 	allocation: AttributeAllocation, source: StringName, rules: Array[AttributeScalingRule],
 	diagnostics: ValidationResult
 ) -> Array[TypedStatContribution]:
+	return _resolve(allocation, null, source, rules, diagnostics)
+
+
+## W2 bridge: uses the same effective snapshot as action preparation. Convert
+## each signed rule to native contribution units by truncating toward zero.
+static func resolve_effective(
+	snapshot: EffectivePrimarySnapshot, source: StringName, rules: Array[AttributeScalingRule],
+	diagnostics: ValidationResult
+) -> Array[TypedStatContribution]:
+	if snapshot != null:
+		var check := snapshot.validate()
+		if not check.is_valid():
+			diagnostics.merge(check)
+			return []
+	return _resolve(null, snapshot, source, rules, diagnostics)
+
+
+@warning_ignore("integer_division")
+static func _resolve(
+	allocation: AttributeAllocation, snapshot: EffectivePrimarySnapshot,
+	source: StringName, rules: Array[AttributeScalingRule], diagnostics: ValidationResult
+) -> Array[TypedStatContribution]:
 	var issues := ValidationResult.new()
 	var rows: Array[TypedStatContribution] = []
-	if allocation == null or source == &"":
+	if (allocation == null and snapshot == null) or source == &"":
 		diagnostics.add(ValidationResult.CODE_NULL_VALUE, "attribute_scaling", "inputs", "Allocation and source required.")
 		return rows
 	if rules.size() > StatCalculator.MAX_V101_CONTRIBUTIONS:
@@ -56,9 +78,9 @@ static func resolve(
 			issues.add(ValidationResult.CODE_DUPLICATE_ID, String(source), path, "Duplicate attribute/stat/kind rule.")
 			continue
 		seen[key] = true
-		var row := TypedStatContribution.create(
-			source, rule.stat_id, rule.modifier_kind, rule.per_point * allocation.points(rule.attribute_id)
-		)
+		var value := (rule.per_point * allocation.points(rule.attribute_id) if allocation != null
+			else rule.per_point * snapshot.value_q(rule.attribute_id) / EffectivePrimarySnapshot.SCALE)
+		var row := TypedStatContribution.create(source, rule.stat_id, rule.modifier_kind, value)
 		issues.merge(row.validate(path))
 		if row.value != 0:
 			rows.append(row)

@@ -257,10 +257,11 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
 		return false
 	if release.definition.uses_pre_defense_math():
-		var expected := ActionDamageMath.capture_total(release.definition, release.source_stats)
+		var expected := ActionDamageMath.capture_authoritative_total(
+			release.definition, release.source_stats, release.source_effective_primary)
 		if expected == ActionDamageMath.INVALID_TOTAL or release.pre_defense_total != expected:
 			return false
-	elif release.pre_defense_total != ActionDamageMath.INVALID_TOTAL:
+	elif release.pre_defense_total != ActionDamageMath.INVALID_TOTAL or release.source_effective_primary != null:
 		return false
 	return _damage_request(release, release.target).validate().is_valid()
 
