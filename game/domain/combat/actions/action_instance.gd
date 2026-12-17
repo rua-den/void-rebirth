@@ -14,6 +14,8 @@ var speed_bps: int = 0
 var source_stats: StatBlock
 ## Exactly the committed primary at accepted start for a supplemental action.
 var source_effective_primary: EffectivePrimarySnapshot
+## Qualified normal action only, detached before cooldown/flight.
+var source_mastery: W2MasteryCombatStamp
 ## Detached integer captured before spending resources/cooldown on accepted start.
 var pre_defense_total: int = ActionDamageMath.INVALID_TOTAL
 ## On the scheduled parent, true when no release remains owed.
@@ -49,6 +51,8 @@ func duplicate_instance() -> ActionInstance:
 	copy.source_stats = source_stats.duplicate_block() if source_stats != null else null
 	if source_effective_primary != null:
 		copy.source_effective_primary = source_effective_primary.duplicate_snapshot()
+	if source_mastery != null:
+		copy.source_mastery = source_mastery.duplicate_stamp()
 	copy.pre_defense_total = pre_defense_total
 	copy.released = released
 	if not impact_ticks.is_empty():

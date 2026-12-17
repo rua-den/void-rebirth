@@ -16,6 +16,8 @@ var _contributions: Array[StatContribution]
 var _final_stats: StatBlock
 # Presence is selected only at trusted typed spawn and cannot change in an attempt.
 var _effective_primary: EffectivePrimarySnapshot
+# Selected once at the trusted spawn, then replaced only with a complete stat pair.
+var _w2_mastery: W2MasteryCombatStamp
 var _hp: int
 var _death_emitted: bool = false
 # Chosen once at spawn; callers cannot accidentally switch stat contracts mid-attempt.
@@ -45,7 +47,7 @@ static func create(
 static func create_v101(
 	actor: ActorRef, profile: ClassStatProfile, level: int,
 	contributions: Array[TypedStatContribution], diagnostics: ValidationResult,
-	effective_primary: EffectivePrimarySnapshot = null
+	effective_primary: EffectivePrimarySnapshot = null, w2_mastery: W2MasteryCombatStamp = null
 ) -> ActorCombatState:
 	if not _validate_actor(actor, diagnostics):
 		return null
@@ -54,6 +56,8 @@ static func create_v101(
 		if not check.is_valid():
 			diagnostics.merge(check)
 			return null
+	if not _check_mastery_pair(w2_mastery, effective_primary, level, diagnostics):
+		return null
 	var stats := StatCalculator.calculate_v101(profile, level, contributions, diagnostics)
 	if stats == null:
 		return null
@@ -61,6 +65,8 @@ static func create_v101(
 	state._uses_v101_stats = true
 	if effective_primary != null:
 		state._effective_primary = effective_primary.duplicate_snapshot()
+	if w2_mastery != null:
+		state._w2_mastery = w2_mastery.duplicate_stamp()
 	return state
 
 
@@ -113,6 +119,15 @@ func final_stats() -> StatBlock:
 ## Detached effective primary snapshot; null means this actor did not opt in.
 func effective_primary_snapshot() -> EffectivePrimarySnapshot:
 	return _effective_primary.duplicate_snapshot() if _effective_primary != null else null
+
+
+func mastery_combat_stamp() -> W2MasteryCombatStamp:
+	return _w2_mastery.duplicate_stamp() if _w2_mastery != null else null
+
+
+func wears_mastery_family(family: StringName) -> bool:
+	return (_w2_mastery != null and _effective_primary != null
+		and _w2_mastery.family_id() == family and _effective_primary.family_id() == family)
 
 
 func is_alive() -> bool:
@@ -230,13 +245,14 @@ func change_stat_inputs(new_level: int, new_contributions: Array[StatContributio
 ## Profile changes at advancement remain W2; this method updates level and source rows.
 func change_stat_inputs_v101(
 	new_level: int, new_contributions: Array[TypedStatContribution],
-	replacement_primary: EffectivePrimarySnapshot = null
+	replacement_primary: EffectivePrimarySnapshot = null,
+	replacement_mastery: W2MasteryCombatStamp = null
 ) -> StatChangeResult:
 	var result := _new_stat_change()
-	if not _validate_typed_replacement(replacement_primary, result):
+	if not _validate_typed_replacement(replacement_primary, replacement_mastery, new_level, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
-	_commit_stat_change(new_level, stats, result, replacement_primary)
+	_commit_stat_change(new_level, stats, result, replacement_primary, replacement_mastery)
 	return result
 
 
@@ -244,16 +260,18 @@ func change_stat_inputs_v101(
 ## and HP floor as the actual commit, without touching authoritative actor state.
 ## Caller must prevent intervening simulation steps/mutations before committing.
 func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution],
-		replacement_primary: EffectivePrimarySnapshot = null) -> StatChangeResult:
+		replacement_primary: EffectivePrimarySnapshot = null,
+		replacement_mastery: W2MasteryCombatStamp = null) -> StatChangeResult:
 	var result := _new_stat_change()
-	if not _validate_typed_replacement(replacement_primary, result):
+	if not _validate_typed_replacement(replacement_primary, replacement_mastery, new_level, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
 	_preview_stat_change(stats, result)
 	return result
 
 
-func _validate_typed_replacement(replacement_primary: EffectivePrimarySnapshot, result: StatChangeResult) -> bool:
+func _validate_typed_replacement(replacement_primary: EffectivePrimarySnapshot,
+		replacement_mastery: W2MasteryCombatStamp, new_level: int, result: StatChangeResult) -> bool:
 	if not _uses_v101_stats:
 		_reject_contract(result)
 		return false
@@ -263,7 +281,21 @@ func _validate_typed_replacement(replacement_primary: EffectivePrimarySnapshot, 
 		return false
 	if replacement_primary != null:
 		result.diagnostics.merge(replacement_primary.validate())
-	return result.diagnostics.is_valid()
+	if (_w2_mastery != null) != (replacement_mastery != null):
+		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "w2_mastery",
+			"Mastery mode must match trusted spawn; submit the whole paired loadout.")
+		return false
+	return _check_mastery_pair(replacement_mastery, replacement_primary, new_level, result.diagnostics) \
+		and result.diagnostics.is_valid()
+
+
+static func _check_mastery_pair(stamp: W2MasteryCombatStamp, primary: EffectivePrimarySnapshot,
+		level: int, diag: ValidationResult) -> bool:
+	if stamp == null or stamp.valid_for(primary, level):
+		return true
+	diag.add(CODE_STAT_CONTRACT_MISMATCH, "actor_state", "w2_mastery",
+		"Mastery must match the effective-primary family and character level.")
+	return false
 
 
 func _new_stat_change() -> StatChangeResult:
@@ -297,7 +329,8 @@ func _preview_stat_change(stats: StatBlock, result: StatChangeResult) -> void:
 
 
 func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult,
-		replacement_primary: EffectivePrimarySnapshot = null) -> void:
+		replacement_primary: EffectivePrimarySnapshot = null,
+		replacement_mastery: W2MasteryCombatStamp = null) -> void:
 	_preview_stat_change(stats, result)
 	if not result.accepted:
 		return
@@ -305,6 +338,8 @@ func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeRes
 	_final_stats = stats
 	if replacement_primary != null:
 		_effective_primary = replacement_primary.duplicate_snapshot()
+	if replacement_mastery != null:
+		_w2_mastery = replacement_mastery.duplicate_stamp()
 	_hp = result.hp_after
 
 

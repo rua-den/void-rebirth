@@ -168,6 +168,11 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
 			"Effective-primary admission is reserved for trusted typed player spawns.")
 		return null
+	if spawn.w2_mastery != null and (not _typed_attempt or not V101ItemTemplate.valid_id(_character_id)
+			or spawn.character_id != _character_id):
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "w2_mastery",
+			"Mastery requires the trusted current typed player character.")
+		return null
 	var ref: ActorRef = ActorRef.create(_generation, _next_actor_id)
 	var definitions: Dictionary = {}
 	var state: ActorCombatState
@@ -181,7 +186,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 				"Effective-primary family must match the admitted normal action.")
 			return null
 		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions,
-			diagnostics, spawn.effective_primary)
+			diagnostics, spawn.effective_primary, spawn.w2_mastery)
 	else:
 		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty():
 			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Typed spawn cannot enter a legacy attempt.")
@@ -535,7 +540,7 @@ func _can_rebind_weapon_at_boundary(actor: ActorRef) -> bool:
 ## only be consumed before this exact callback returns.
 func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName,
 		keep_binding: bool = false, paired_primary: EffectivePrimarySnapshot = null,
-		paired_stats: StatBlock = null) -> RefCounted:
+		paired_stats: StatBlock = null, paired_mastery: W2MasteryCombatStamp = null) -> RefCounted:
 	if not can_prepare_weapon_rebind(actor):
 		return null
 	var diag := ValidationResult.new()
@@ -544,10 +549,17 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 		return null
 	var installed: Dictionary = _bound_actions[actor.actor_id]
 	var current_normal: StringName = _normal_actions[actor.actor_id]
+	var state := _find(actor).state
 	if (paired_primary != null) != (paired_stats != null):
 		return null
+	if (state.mastery_combat_stamp() != null) != (paired_mastery != null):
+		return null
+	# The paired typed state preview/commit validates the exact proposed level;
+	# a reward boundary can legally advance level before this ticket is spent.
+	if paired_mastery != null and not paired_mastery.valid_for(paired_primary, V101WeaponMasteryRules.MAX_MASTERY_LEVEL):
+		return null
 	if paired_primary != null:
-		var live_primary := _find(actor).state.effective_primary_snapshot()
+		var live_primary := state.effective_primary_snapshot()
 		var original: ActionDef = installed[current_normal]
 		var incoming: ActionDef = detached[normal_id]
 		if (live_primary == null or live_primary.family_id() != original.origin_family_id
@@ -571,6 +583,8 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 	if paired_primary != null:
 		_weapon_boundary["paired_primary"] = paired_primary.duplicate_snapshot()
 		_weapon_boundary["paired_stats"] = paired_stats.duplicate_block()
+	if paired_mastery != null:
+		_weapon_boundary["paired_mastery"] = paired_mastery.duplicate_stamp()
 	return token
 
 
@@ -605,6 +619,9 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 				if live_primary.value_q(id) != expected.value_q(id):
 					return false
 	elif _weapon_boundary.has("paired_primary"):
+		return false
+	var expected_mastery: W2MasteryCombatStamp = _weapon_boundary.get("paired_mastery")
+	if expected_mastery != null and not expected_mastery.equals(actor_state.mastery_combat_stamp()):
 		return false
 	if _weapon_boundary.keep_binding:
 		# A different rolled item of the same authored family preserves the
@@ -702,19 +719,24 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		previous_centers: Dictionary[int, Vector2]) -> void:
 	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
 	var outcomes := _scheduler.take_missed()
-	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers))
+	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
+		_committed_normal_family))
 	for action: ActionInstance in releases:
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
 			continue
 		var trajectory := _delivery.admitted_trajectory(action)
 		if not trajectory.is_empty():
 			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action).trajectory = trajectory
-	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return ActionInstance.before(a.action, b.action))
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool:
+		if a.mastery_secondary != b.mastery_secondary:
+			return not a.mastery_secondary
+		return ActionInstance.before(a.action, b.action))
 	for outcome: ActionImpact in outcomes:
 		if outcome.damage != null and outcome.damage.accepted:
 			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
 			event.applied_damage = outcome.damage.applied
 			event.killed = outcome.damage.killed
+			event.mastery_secondary = outcome.mastery_secondary
 			event.swept_target_center = outcome.swept_target_center
 			if outcome.contact_target != null:
 				event.other_actor = outcome.contact_target.duplicate_ref()
@@ -726,6 +748,16 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
 		rejection.diagnostics = diag
 		result.rejections.append(rejection)
+
+
+## This is the host-authoritative committed normal binding, not the UI or a
+## separately edited stat snapshot. Delivery asks only for opted-in impact.
+func _committed_normal_family(actor: ActorRef) -> StringName:
+	if _find(actor) == null:
+		return &""
+	var definitions: Dictionary = _bound_actions.get(actor.actor_id, {})
+	var normal: ActionDef = definitions.get(_normal_actions.get(actor.actor_id, &""))
+	return normal.origin_family_id if normal != null else &""
 
 
 func _emit_action_event(result: StepResult, kind: StringName, action: ActionInstance, amount: int = 0) -> SimEvent:
