@@ -3,7 +3,7 @@ extends RefCounted
 ## C04 durable identity and rolls. Only profile owner allocates IDs and locations.
 ## No reroll, no owner prefix, no template Resource alias. Factory validates and copies.
 
-const ROLL_SCHEMA_VERSION: int = 1
+const ROLL_SCHEMA_VERSION: int = V101ItemTemplate.ROLL_SCHEMA_V1
 
 var _instance_id: StringName = &""
 var _template_id: StringName = &""
@@ -16,7 +16,7 @@ var _affixes: Array[ItemRolledValue] = []
 static func create(id: StringName, template: V101ItemTemplate, quality: StringName,
 		schema_version: int, main: Array[ItemRolledValue], affixes: Array[ItemRolledValue],
 		diagnostics: ValidationResult) -> V101ItemInstance:
-	if template == null or not V101ItemTemplate.valid_id(id) or schema_version != ROLL_SCHEMA_VERSION:
+	if template == null or not V101ItemTemplate.valid_id(id) or schema_version != template.roll_schema_version:
 		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "instance", "Invalid ID, template or roll schema.")
 		return null
 	var issues := template.validate()
@@ -28,7 +28,7 @@ static func create(id: StringName, template: V101ItemTemplate, quality: StringNa
 	for rule: ItemRollRule in template.main_roll_rules:
 		if rule.quality_id == quality:
 			required_main += 1
-	if main.size() != required_main or affixes.size() != int(V101ItemTemplate.QUALITY_COUNTS[quality]):
+	if main.size() != required_main or affixes.size() != template.required_affix_count(quality):
 		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "rolls", "Wrong main/affix count.")
 		return null
 	_validate_rows(id, quality, main, template.main_roll_rules, false, issues)
