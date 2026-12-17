@@ -162,7 +162,7 @@ func _hashes() -> Array[String]:
 	return result
 
 
-func _start(fixture: AwardFixture, full_pack: bool = false) -> Dictionary:
+func _start(fixture: AwardFixture, full_pack: bool = false, starter_id: String = "item_4") -> Dictionary:
 	var policy := _fixture_policy()
 	var primer := _open(policy)
 	await get_tree().process_frame
@@ -171,7 +171,7 @@ func _start(fixture: AwardFixture, full_pack: bool = false) -> Dictionary:
 	assert_not_null(first)
 	if first == null or storage == null:
 		return {}
-	assert_true(first.equip("item_4", storage.revision()).accepted)
+	assert_true(first.equip(starter_id, storage.revision()).accepted)
 	var seeded := storage.snapshot()
 	seeded.characters.char_1.exp = ExpFixtureData.w1_table().exp_to_next(1) - 100
 	if full_pack:
@@ -571,3 +571,227 @@ func test_memory_palette_never_broadcasts_arbitrary_receipt_metadata() -> void:
 
 func test_memory_palette_preserves_actual_full_pack_notice_and_wallet_without_extra_fields() -> void:
 	await _reward_palette_scene(true)
+
+
+func _arm_same_tick_wand_ko(scope: Dictionary) -> ActorCombatState:
+	var game: MvpGame = scope.game
+	var host := game.session.host()
+	var hero := game.director.player
+	var foe: ActorRef = scope.foe
+	var player_state := host.actor_state(hero)
+	assert_not_null(player_state)
+	if player_state == null:
+		return null
+	# Deterministic positioning and controller isolation only. The ordinary
+	# scheduled enemy, authored normal, projectile and deaths are still real.
+	var sources: Array[IntentSource] = host.get("_sources")
+	sources.clear()
+	var bodies: Dictionary = host.get("_combatants")
+	var target: Combatant = bodies[foe.actor_id]
+	var player_body: Combatant = bodies[hero.actor_id]
+	target.position = player_body.position + Vector2(30, 0)
+	while host.tick() < 42:
+		assert_not_null(game.step())
+	var prior_intents: Dictionary = host.get("_last_sequence")
+	var next := int(prior_intents.get(hero.actor_id, 0)) + 1
+	assert_eq(host.submit_attack(AttackIntent.create(next, hero, foe)), &"")
+	var arrival := -1
+	while host.tick() < 59:
+		var packet := game.step()
+		assert_not_null(packet)
+		if packet == null:
+			return null
+		for event: SimEvent in packet.events:
+			if event.type == SimEvent.PROJECTILE_RELEASED and event.actor.equals(hero):
+				assert_eq(event.origin_family_id, &"wand")
+				arrival = int(event.trajectory["arrival_tick"])
+	assert_eq(arrival, 60, "Actual contact will occur on the previous tick.")
+	assert_eq(game.director.run.wave_tick, 59)
+	return player_state
+
+
+func _same_tick_deaths(step: StepResult, hero: ActorRef, foe: ActorRef) -> void:
+	assert_not_null(step)
+	if step == null:
+		return
+	assert_eq(step.tick, 59)
+	var deaths: Array[int] = []
+	var hit := false
+	for event: SimEvent in step.events:
+		if event.type == SimEvent.ACTOR_DIED:
+			deaths.append(event.actor.actor_id)
+		if event.type == SimEvent.ATTACK_HIT and event.killed and event.other_actor.equals(foe):
+			hit = event.origin_family_id == &"wand"
+	assert_eq(deaths, [hero.actor_id, foe.actor_id],
+		"Both typed actors must really retire from the same step, in existing host order.")
+	assert_true(hit, "The already-admitted authored Wand flight caused the other death.")
+
+
+func test_first_simultaneous_w2_ko_accepts_posthumous_wand_award_on_actual_witness_and_retries_checkpoint() -> void:
+	if not _guard():
+		return
+	var fixture := AwardFixture.new()
+	var c := await _start(fixture, false, "item_3")
+	if c.is_empty():
+		return
+	var game: MvpGame = c.game
+	var runtime: V101ProfileRuntime = c.runtime
+	var host := game.session.host()
+	var hero := game.director.player
+	var foe: ActorRef = c.foe
+	var dead := _arm_same_tick_wand_ko(c)
+	if dead == null:
+		return
+	var files := _hashes()
+	var tries: Array[int] = [0]
+	game.profile_store.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		tries[0] += 1
+		return true
+	var reward_events: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.type == "enemy_reward":
+			reward_events.append(event.duplicate(true))
+	)
+	var witness_seen: Array[int] = []
+	game.session.phase5_pre_spawn.connect(func(packet: StepResult) -> void:
+		if packet.tick != 59:
+			return
+		assert_null(host.actor_state(hero), "The player is erased before the reward-facing callback.")
+		var retired := host.retired_w2_player_for_step(packet, hero)
+		assert_not_null(retired)
+		if retired == null:
+			return
+		assert_eq(retired.family_id(), &"wand")
+		assert_eq(retired.level(), 1)
+		assert_true(retired.death_event_id() > 0)
+		var copied := StepResult.new()
+		copied.ran = true
+		copied.tick = packet.tick
+		copied.generation = packet.generation
+		copied.attempt_id = packet.attempt_id
+		copied.character_id = packet.character_id
+		copied.events = packet.events.duplicate()
+		assert_null(host.retired_w2_player_for_step(copied, hero), "Same data is not the exact host packet.")
+		assert_null(host.retired_w2_player_for_step(packet, foe), "Enemy is not a retired selected player.")
+		assert_null(host.retired_w2_player_for_step(packet, ActorRef.create(hero.generation + 1, hero.actor_id)),
+			"Another generation cannot claim the same actor integer.")
+		# Test data only: mutating an exported detached hint must not touch Host.
+		retired.set("_family", &"sword")
+		var fresh := host.retired_w2_player_for_step(packet, hero)
+		assert_not_null(fresh)
+		if fresh != null:
+			assert_eq(fresh.family_id(), &"wand")
+		witness_seen.append(retired.death_event_id())
+		var rng: RandomNumberGenerator = game.get("_loot_rng")
+		var accepted_rng := rng.state
+		var replay_diag := ValidationResult.new()
+		assert_true(runtime.apply_conquest_rewards(packet, game.director, hero,
+			game.leveling_table, rng, replay_diag).is_empty())
+		assert_true(replay_diag.is_valid() or replay_diag.has_issue(V101LoadoutTransaction.CODE_SCOPE, "reward_attempt"),
+			replay_diag.summary())  # Director may already close WAVE before this late observer.
+		assert_eq(fixture.calls, 1, "The same live callback cannot re-stage the accepted retired claim.")
+		assert_eq(rng.state, accepted_rng)
+	)
+	var incoming := DamageRequest.create_v101(foe, hero, StatBlock.create(1, 10000, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(dead.apply_damage(incoming).killed)
+	var simultaneous := game.step()
+	_same_tick_deaths(simultaneous, hero, foe)
+	assert_eq(witness_seen.size(), 1)
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(tries[0], 1, "The normal defeat save fails after memory acceptance; no per-kill write.")
+	assert_eq(_hashes(), files)
+	assert_eq(dead.hp(), 0)
+	assert_eq(dead.level(), 1)
+	assert_null(host.actor_state(hero))
+	assert_null(host.retired_w2_player_for_step(simultaneous, hero), "Witness immediately expires on signal return.")
+	assert_eq(fixture.calls, 1)
+	assert_eq(reward_events.size(), 1)
+	if not reward_events.is_empty():
+		assert_eq(reward_events[0].origin_family, "wand")
+	var earned := runtime.snapshot()
+	assert_eq(earned.characters.char_1.level, 2)
+	assert_eq(earned.characters.char_1.exp, 0)
+	assert_eq(earned.characters.char_1.wallet, {"gold": "7", "cogs": "2"})
+	assert_eq(earned.characters.char_1.inventory.back(), "item_6")
+	assert_eq(earned.characters.char_1.reward_claim_ids.size(), 1)
+	assert_eq(earned.next_item_counter, 7)
+	assert_true(runtime.has_checkpoint_changes())
+	assert_eq(earned.characters.char_1.world_progress.next_wave, 1, "Death does not promote conquest progress.")
+
+	await get_tree().process_frame
+	await _pointer(c.main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.FAILED)
+	assert_eq(tries[0], 2)
+	assert_eq(runtime.snapshot(), earned)
+	assert_eq(_hashes(), files)
+	assert_eq(fixture.calls, 1)
+
+	game.profile_store.fault_hook = Callable()
+	await _pointer(c.main, "ReturnToMenu")
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	assert_false(runtime.has_checkpoint_changes())
+	var saved := runtime.snapshot()
+	assert_eq(game.profile_store.load_snapshot().snapshot.duplicate_data(), saved)
+	assert_eq(saved.characters.char_1.wallet, earned.characters.char_1.wallet)
+	assert_eq(saved.item_instances, earned.item_instances)
+	assert_eq(saved.next_item_counter, earned.next_item_counter)
+	await _pointer(c.main, "StartRun")
+	game.clock().set_process(false)
+	game.clock().process_window_frame(0.0, false)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	var new_hero := game.director.player
+	var respawned := game.session.host().actor_state(new_hero)
+	assert_not_null(respawned)
+	if respawned != null:
+		assert_eq(respawned.level(), 2)
+		assert_eq(respawned.hp(), respawned.max_hp(), "Only a fresh generation spawns a live body.")
+	assert_false(new_hero.equals(hero))
+	assert_eq(fixture.calls, 1, "Repeated persistence and new life never reroll the old death.")
+	assert_null(host.retired_w2_player_for_step(simultaneous, hero))
+
+
+func test_first_simultaneous_ko_with_wrong_typed_family_cannot_mint_reward_provenance() -> void:
+	if not _guard():
+		return
+	var fixture := AwardFixture.new()
+	var c := await _start(fixture, false, "item_3")
+	if c.is_empty():
+		return
+	var game: MvpGame = c.game
+	var runtime: V101ProfileRuntime = c.runtime
+	var host := game.session.host()
+	var hero := game.director.player
+	var foe: ActorRef = c.foe
+	var dead := _arm_same_tick_wand_ko(c)
+	if dead == null:
+		return
+	var pair := runtime.playtest_binding(ValidationResult.new())
+	assert_not_null(pair)
+	if pair == null:
+		return
+	var bad := EffectivePrimarySnapshot.from_allocation(AttributeAllocation.new(), &"gloves", &"gloves", [], ValidationResult.new())
+	assert_true(dead.change_stat_inputs_v101(dead.level(), pair.rows, bad).accepted,
+		"Test fixture corrupts only the typed snapshot, after the real projectile has launched.")
+	var watched: Array[bool] = []
+	game.session.phase5_pre_spawn.connect(func(packet: StepResult) -> void:
+		if packet.tick == 59:
+			watched.append(true)
+			assert_null(host.retired_w2_player_for_step(packet, hero))
+	)
+	var before := runtime.snapshot()
+	var files := _hashes()
+	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	var lethal := DamageRequest.create_v101(foe, hero, StatBlock.create(1, 10000, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(dead.apply_damage(lethal).killed)
+	_same_tick_deaths(game.step(), hero, foe)
+	assert_eq(watched, [true])
+	assert_eq(fixture.calls, 0)
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(_hashes(), files)
+	assert_eq(dead.hp(), 0)
+	assert_eq(dead.level(), 1)
+	game.profile_store.fault_hook = Callable()

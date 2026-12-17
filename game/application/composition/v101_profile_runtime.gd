@@ -579,8 +579,8 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 	var live := host.actor_state(player)
 	if previous == null or not diag.is_valid():
 		return none
-	if not _matches_live_reward_binding(host, player, live, previous, int(current_row["level"])):
-		_w2_reward_problem(diag, "family", "Current live actor, stats, primary and equipped family must agree.")
+	if not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"])):
+		_w2_reward_problem(diag, "family", "Current live actor or exact retired-family witness must match the equipped binding.")
 		return none
 	var detached_owner := V101ItemWireCodec.decode(_profile, _catalog, diag)
 	if detached_owner == null or not diag.is_valid():
@@ -600,7 +600,7 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 		return none
 	if (_revision != initial_revision or host.tick() != step.tick + 1 or host.actor_state(player) != live
 			or draws.seed != source_seed or rng.seed != source_seed or rng.state != before_rng
-			or not _matches_live_reward_binding(host, player, live, previous, int(current_row["level"]))):
+			or not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"]))):
 		_w2_reward_problem(diag, "scope", "Live ownership, actor or RNG changed during staging.")
 		return none
 
@@ -623,14 +623,16 @@ func _stage_memory_reward_step(step: StepResult, host: SimulationHost, player: A
 		return none
 
 	var preview: StatChangeResult = null
-	if context.level != live.level():
+	# The exact retired player authorizes persistence for the next spawn,
+	# never level preview, HP change or resurrection of the removed body.
+	if live != null and context.level != live.level():
 		preview = live.preview_stat_inputs_v101(context.level, paired.rows, paired.primary)
 		diag.merge(preview.diagnostics)
 		if not preview.accepted:
 			return none
 	if (_revision != initial_revision or host.tick() != step.tick + 1 or host.actor_state(player) != live
 			or rng.seed != source_seed or rng.state != before_rng
-			or not _matches_live_reward_binding(host, player, live, previous, int(current_row["level"]))):
+			or not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"]))):
 		_w2_reward_problem(diag, "scope", "Live state changed while validating the staged reward.")
 		return none
 	var events := _memory_reward_events(receipts, candidate, selected, current_row)
@@ -738,9 +740,12 @@ static func _public_reward_id(raw: Variant) -> StringName:
 	return StringName(raw)
 
 
-func _matches_live_reward_binding(host: SimulationHost, player: ActorRef, live: ActorCombatState,
-		pair: V101W2PlaytestPolicy.BoundLoadout, level: int) -> bool:
-	if live == null or not live.is_alive() or live.level() != level or not live.final_stats().equals(pair.final_stats):
+func _matches_current_reward_binding(host: SimulationHost, step: StepResult, player: ActorRef,
+		live: ActorCombatState, pair: V101W2PlaytestPolicy.BoundLoadout, level: int) -> bool:
+	if live == null:
+		var retired := host.retired_w2_player_for_step(step, player)
+		return retired != null and retired.family_id() == pair.family and retired.level() == level
+	if not live.is_alive() or live.level() != level or not live.final_stats().equals(pair.final_stats):
 		return false
 	if host.equipped_weapon_active_status(player).get("family", &"") != pair.family:
 		return false

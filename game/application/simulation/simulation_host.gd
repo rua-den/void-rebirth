@@ -40,6 +40,9 @@ var _delivery: ActionDelivery
 var _bound_actions: Dictionary = {}
 var _normal_actions: Dictionary = {}
 var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
+# Bounded one-player witness, never a second actor or retained action entry.
+var _retired_w2_player: RetiredW2PlayerStep
+var _retired_w2_step: StepResult
 
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
@@ -87,6 +90,7 @@ func stop() -> void:
 		return
 	_dispatch_depth += 1
 	_running = false
+	_clear_retired_w2_player()
 	_weapon_boundary.clear()
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
@@ -380,8 +384,12 @@ func _primary_bound_weapon_active(actor: ActorRef) -> ActionDef:
 	var combatant := _find(actor)
 	if combatant == null or not combatant.is_alive() or combatant.team != Combatant.Team.PLAYER:
 		return null
-	var defs: Dictionary = _bound_actions.get(actor.actor_id, {})
-	var normal: ActionDef = defs.get(_normal_actions.get(actor.actor_id, &""))
+	return _bound_primary_weapon_active(combatant, actor.actor_id)
+
+
+func _bound_primary_weapon_active(combatant: Combatant, actor_id: int) -> ActionDef:
+	var defs: Dictionary = _bound_actions.get(actor_id, {})
+	var normal: ActionDef = defs.get(_normal_actions.get(actor_id, &""))
 	var primary := combatant.state.effective_primary_snapshot()
 	if normal == null or primary == null or primary.family_id() != normal.origin_family_id:
 		return null
@@ -680,7 +688,12 @@ func step() -> StepResult:
 		_delivered_hit_keys.clear()  # keys only guard repeats within one tick
 	_phase_deaths(result)
 	_tick += 1
+	var outer_step := _dispatch_depth == 1
+	if outer_step and _retired_w2_player != null:
+		_retired_w2_step = result
 	stepped.emit(result)
+	if outer_step:
+		_clear_retired_w2_player()
 	_dispatch_depth -= 1
 	return result
 
@@ -811,7 +824,40 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 	query.close()
 
 
+## Only the actual synchronous stepped subscriber can read this detached
+## scalar proof. It is not stored in StepResult or accessible during teardown,
+## a later step, or via a reconstructed StepResult with the same numbers.
+func retired_w2_player_for_step(step_result: StepResult, player: ActorRef) -> RetiredW2PlayerStep:
+	if (not _running or not _typed_attempt or _dispatch_depth != 1 or _retired_w2_player == null
+			or step_result == null or step_result != _retired_w2_step or step_result.tick + 1 != _tick
+			or step_result.generation != _generation or step_result.attempt_id != _attempt_id
+			or step_result.character_id != _character_id or not _retired_w2_player.matches(step_result, player)
+			or _find(player) != null):
+		return null
+	return _retired_w2_player.duplicate_witness()
+
+
+func _clear_retired_w2_player() -> void:
+	_retired_w2_player = null
+	_retired_w2_step = null
+
+
+func _typed_selected_death_witness(event: SimEvent) -> RetiredW2PlayerStep:
+	if not _typed_attempt or _character_id == &"":
+		return null
+	var body := _find(event.actor)
+	if (body == null or body.team != Combatant.Team.PLAYER or body.character_id != _character_id
+			or body.is_alive() or not body.state.uses_typed_stats()):
+		return null
+	var active := _bound_primary_weapon_active(body, event.actor.actor_id)
+	if active == null:
+		return null
+	return RetiredW2PlayerStep.from_typed_death(event, body.state.level(), active.origin_family_id)
+
+
 func _phase_deaths(result: StepResult) -> void:
+	var retired: RetiredW2PlayerStep
+	var ambiguous := false
 	var states: Array[ActorCombatState] = []
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
@@ -821,9 +867,16 @@ func _phase_deaths(result: StepResult) -> void:
 		event.typed = _typed_attempt
 		result.events.append(event)
 		_next_event_id = death.event_id + 1
+		if _dispatch_depth == 1:
+			var witness := _typed_selected_death_witness(event)
+			if witness != null:
+				ambiguous = ambiguous or retired != null
+				retired = witness
 		_combatants.erase(death.actor.actor_id)
 		_last_sequence.erase(death.actor.actor_id)
 		_forget_typed_actor(death.actor)
+	if _dispatch_depth == 1:
+		_retired_w2_player = null if ambiguous else retired
 
 
 func _check_intent(
