@@ -30,10 +30,39 @@ static func create(for_entry: GearDisplay.Entry, extent: float, is_ghost: bool =
 	return icon
 
 
+## Exact canonical schema-2 trial IDs only. W1 and historical fixtures retain their old looks.
+static func reward_trial_family(template_id: StringName) -> StringName:
+	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		if template_id == V101W2TrialWeaponDefinitions.schema2_template_id(family):
+			return family
+	return &""
+
+
 func registered_icon_texture() -> Texture2D:
 	if entry == null or ghost or not entry.known or entry.slot != GearDisplay.SLOT_WEAPON:
 		return null
-	return W1WeaponLooks.find_look(entry.template_id).get("icon") as Texture2D
+	var family := reward_trial_family(entry.template_id)
+	if family == &"":
+		return W1WeaponLooks.find_look(entry.template_id).get("icon") as Texture2D
+	if family != &"sword" and family != &"wand":
+		return null
+	var look := V101W2WeaponVisuals.find_look(entry.template_id, family, entry.slot)
+	if look == null or look.readiness != V101W2WeaponVisuals.Readiness.SEALED_W1:
+		return null
+	return W1WeaponLooks.find_look(look.sealed_template_id).get("icon") as Texture2D
+
+
+## A missing approved icon falls back to its family label, never to another weapon.
+func placeholder_text() -> String:
+	if entry == null or ghost or not entry.known or entry.slot != GearDisplay.SLOT_WEAPON:
+		return ""
+	match reward_trial_family(entry.template_id):
+		&"sword": return "SWD" if registered_icon_texture() == null else ""
+		&"wand": return "WND" if registered_icon_texture() == null else ""
+		&"slingshot": return "SLG"
+		&"gloves": return "GLV"
+		&"dagger": return "DGR"
+	return ""
 
 
 func _draw() -> void:
@@ -48,6 +77,15 @@ func _draw() -> void:
 	var registered := registered_icon_texture()
 	if registered != null:
 		draw_texture_rect(registered, Rect2(size * 0.06, size * 0.88), false)
+		return
+	var marker := placeholder_text()
+	if not marker.is_empty():
+		var font := ThemeDB.fallback_font
+		var font_size := maxi(9, roundi(size.y * 0.30))
+		var text_width := font.get_string_size(marker, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var baseline := (size.y + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+		draw_string(font, Vector2((size.x - text_width) * 0.5, baseline), marker,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("dce4ef"))
 		return
 	if entry.tier >= 2 and not ghost:
 		var glow: Color = entry.accent

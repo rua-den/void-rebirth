@@ -383,6 +383,12 @@
         "tests/integration/V101_W2_BASE/test_w2_ordinary_rewards_pipeline.gd",
         "tests/integration/V101_W2_BASE/test_w2_reward_playtest.gd"
       ]
+    },
+    {
+      "id": "V101_W2_INVENTORY_ACCEPTANCE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_inventory_acceptance.gd"
+      ]
     }
   ]
 }
