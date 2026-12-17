@@ -59,6 +59,9 @@ func _ready() -> void:
 ## One attack (Warrior) or cast (Mage) swing; ignored by the fallback portrait.
 func play_action() -> void:
 	if not still and rig != null and is_instance_valid(rig):
+		var body := (rig as LiveRig).body_renderer()
+		if body != null and body.uses_neutral_w2_weapon():
+			return # Do not audition a Sword swing for a weapon with no approved look.
 		rig.play_combat_action(rig.actor_ref)
 
 

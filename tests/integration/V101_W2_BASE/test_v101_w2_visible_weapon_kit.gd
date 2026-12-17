@@ -4,6 +4,8 @@ extends GutTest
 const Looks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const Kit = preload("res://tests/integration/V101_W2_BASE/visible_kit/w2_weapon_visible_test_kit.tscn")
 const Model = preload("res://game/presentation/mvp/skills/v101_weapon_skill_panel_model.gd")
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
+const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const FAMILIES: Array[StringName] = [&"sword", &"slingshot", &"wand", &"gloves", &"dagger"]
 
 
@@ -195,3 +197,133 @@ func test_editor_kit_fits_two_unscaled_viewports_and_never_claims_live_cooldown(
 		print("visible kit viewport=", size_px, " stage=", stage.get_global_rect(),
 			" skills=", skill_panel.get_global_rect(), " one isolated body, authored copy only")
 		await get_tree().process_frame
+
+
+func _equipment(template: StringName, family: StringName, row_slot: String = "weapon",
+		equip_slot: String = "weapon") -> Dictionary:
+	return {equip_slot: {"template_id": String(template), "weapon_family": String(family), "slot_id": row_slot}}
+
+
+func _assert_live_seal(rig: LiveRig, family: StringName) -> void:
+	var body := rig.body_renderer()
+	var weapon: Node2D = body.weapon_node()
+	var held: Sprite2D = body.registered_weapon_sprite()
+	assert_false(body.uses_neutral_w2_weapon())
+	assert_not_null(held)
+	if held == null:
+		return
+	assert_true(held.is_visible_in_tree())
+	assert_eq(held.get_parent(), weapon)
+	assert_eq(weapon.get_parent(), body.mount_node("main_hand"))
+	assert_eq(held.get_index(), 0, "Registered sprite layers behind the original grip cap.")
+	assert_eq(held.position, Vector2.ZERO)
+	assert_false(held.centered)
+	assert_false(held.flip_h, "The skeleton, not the sprite, mirrors.")
+	var sword := family == &"sword"
+	assert_eq(held.offset, -Vector2(65.0, 237.0) if sword else -Vector2(47.03, 232.99))
+	assert_eq(held.scale, Vector2(0.32, 0.523) if sword else Vector2(0.35, 0.35))
+	assert_almost_eq(held.rotation_degrees, 90.0, 0.001)
+	var atlas := held.texture as AtlasTexture
+	assert_not_null(atlas)
+	if atlas != null:
+		assert_true(atlas.filter_clip)
+		assert_eq(atlas.atlas.resource_path, "res://assets/characters/equipment/w1_r02/%s_atlas.png"
+			% ("sunedge" if sword else "emberwood"))
+		assert_eq(atlas.region, Rect2(0, 0, 125, 305) if sword else Rect2(0, 0, 96, 320))
+	var cap_parent: Node = weapon if sword else weapon.get_node("Staff")
+	var cap := cap_parent.get_child(5 if sword else cap_parent.get_child_count() - 1) as CanvasItem
+	assert_true(cap.is_visible_in_tree(), "Original front hand cap remains visible.")
+	assert_true(held.get_global_transform().determinant() > 0.0)
+	body.set_facing_left(true)
+	assert_true(held.get_global_transform().determinant() < 0.0)
+	assert_true(held.global_position.is_equal_approx(body.mount_node("main_hand").global_position))
+	body.set_facing_left(false)
+
+
+func _assert_neutral_on_live_body(rig: LiveRig) -> void:
+	var body := rig.body_renderer()
+	assert_true(body.uses_neutral_w2_weapon())
+	assert_false(body.weapon_node().is_visible_in_tree(), "No borrowed sword, staff or previous sprite.")
+	assert_true(body.mount_node("main_hand").is_visible_in_tree(), "The original hand mount remains visible.")
+	var sprite: Sprite2D = body.registered_weapon_sprite()
+	assert_true(sprite == null or (sprite.texture == null and not sprite.is_visible_in_tree()))
+
+
+func test_exact_w2_weapon_equipment_updates_the_existing_live_body_without_cross_family_props() -> void:
+	var rig := LiveRig.new()
+	rig.configure(ActorRef.create(1, 1), &"base")
+	rig.set_typed_weapon_family(&"sword")
+	rig.apply_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
+	add_child_autofree(rig)
+	_assert_live_seal(rig, &"sword")
+	var body := rig.body_renderer()
+	var first_sprite := body.registered_weapon_sprite()
+
+	# Stagger the two arena setters to check neither transitional frame can borrow a prop.
+	rig.apply_equipment(_equipment(Looks.trial_template_id(&"wand"), &"wand"))
+	assert_false(body.weapon_node().is_visible_in_tree(), "While the old pose holds, the new weapon waits.")
+	rig.set_typed_weapon_family(&"wand")
+	_assert_live_seal(rig, &"wand")
+	assert_same(body.registered_weapon_sprite(), first_sprite)
+
+	for family: StringName in [&"slingshot", &"gloves", &"dagger"]:
+		rig.set_typed_weapon_family(family)
+		rig.apply_equipment(_equipment(Looks.trial_template_id(family), family))
+		_assert_neutral_on_live_body(rig)
+		await get_tree().process_frame
+		_assert_neutral_on_live_body(rig)
+		assert_same(rig.body_renderer(), body)
+		assert_eq(body.get_bone_count(), 15)
+		assert_eq(body.get_mount_ids().size(), 17)
+
+	rig.set_typed_weapon_family(&"sword")
+	rig.apply_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
+	_assert_live_seal(rig, &"sword")
+	assert_same(body.registered_weapon_sprite(), first_sprite)
+
+	# Invalid identity must not opt into the W2 look or neutral rule. W1 and legacy stay unchanged.
+	for rejected: Dictionary in [
+		_equipment(Looks.trial_template_id(&"sword"), &"wand"),
+		_equipment(Looks.trial_template_id(&"wand"), &"wand", "gloves"),
+		_equipment(Looks.trial_template_id(&"gloves"), &"gloves", "weapon", "gloves"),
+		_equipment(&"w2_trial_sword", &"sword"),
+		{"weapon": {"template_id": String(Looks.trial_template_id(&"sword"))}},
+		_equipment(&"rusted_blade", &""),
+		_equipment(&"not_an_item", &""),
+	]:
+		rig.apply_equipment(rejected)
+		assert_false(body.uses_neutral_w2_weapon())
+		assert_true(body.weapon_node().is_visible_in_tree(), "The existing default/legacy preview stays available.")
+		assert_null(first_sprite.texture)
+	rig.apply_equipment({"weapon": {"template_id": "w1_starter_sword"}})
+	_assert_live_seal(rig, &"sword")
+
+
+func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> void:
+	var prior: bool = ClassPreview.force_live
+	ClassPreview.force_live = true
+	for family: StringName in FAMILIES:
+		var model := {"weapon_family": String(family),
+			"equipment": _equipment(Looks.trial_template_id(family), family)}
+		var preview: ClassPreview = Classes.make_preview("base", model, 160.0, true, true)
+		add_child_autofree(preview)
+		var rig := preview.rig as LiveRig
+		assert_not_null(rig)
+		if rig == null:
+			continue
+		if family in [&"sword", &"wand"]:
+			_assert_live_seal(rig, family)
+		else:
+			_assert_neutral_on_live_body(rig)
+			preview.play_action()
+			assert_eq(rig.rendered_motion_id(), "combat_idle", "Do not preview a false Sword strike.")
+	var unselected := Classes.make_preview("base",
+		{"weapon_family": "dagger", "equipment": _equipment(Looks.trial_template_id(&"dagger"), &"dagger")},
+		160.0, false) as ClassPreview
+	add_child_autofree(unselected)
+	var stock := unselected.rig as LiveRig
+	assert_not_null(stock)
+	if stock != null:
+		assert_false(stock.body_renderer().uses_neutral_w2_weapon())
+		assert_true(stock.body_renderer().weapon_node().is_visible_in_tree())
+	ClassPreview.force_live = prior

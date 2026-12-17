@@ -55,6 +55,13 @@ static func trial_template_id(family: StringName) -> StringName:
 	return _V2_IDS.get(family, &"")
 
 
+## Only the exact typed schema-2 weapon row may opt out of the legacy look.
+static func find_trial_look(template_id: StringName, family: StringName, slot: StringName) -> Look:
+	if template_id == &"" or template_id != trial_template_id(family):
+		return null
+	return find_look(template_id, family, slot)
+
+
 ## A mismatch is not an eligible visual. A valid Slingshot identity returns
 ## explicit UNAVAILABLE. Glove armor is never a weapon, regardless of its name.
 static func find_look(template_id: StringName, family: StringName, slot: StringName) -> Look:

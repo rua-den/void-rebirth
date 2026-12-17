@@ -5,6 +5,7 @@ extends "res://game/presentation/characters/runtime/rig/equipment_rig.gd"
 # Keep V0.9.2 muted violet, with the owner's bounded +10% underlay width.
 # Body mass is shared in equipment_rig; do not scale skeleton or mounts.
 const W1WeaponLooks := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
+const W2WeaponLooks := preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const LIVE_RIM := Color("6b6078")
 const LIVE_RIM_WIDTH: float = 3.3
 # Live equipment only: body strokes and circles already use AA.
@@ -29,6 +30,7 @@ var _trinket_key: StringName = &""
 var _r02_sprite: Sprite2D
 var _r02_template_id: StringName = &""
 var _r02_loadout: String = ""
+var _exact_w2_weapon: bool = false
 
 func _ready() -> void:
     super._ready()
@@ -183,8 +185,12 @@ func apply_looks(looks: Dictionary) -> void:
     var weapon: GearDisplay.Entry = looks[GearDisplay.SLOT_WEAPON]
     var armor: GearDisplay.Entry = looks[GearDisplay.SLOT_ARMOR]
     var trinket: GearDisplay.Entry = looks[GearDisplay.SLOT_TRINKET]
-    _apply_registered_weapon(weapon.template_id)
-    # Keep the tested sword/staff polygon envelope as fallback; tier colors follow
+    var w2 := W2WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot)
+    _exact_w2_weapon = w2 != null
+    # Reuse the sealed W1 sprite and hand layer; candidate art never reaches the live rig.
+    var registered_id := weapon.template_id if w2 == null else w2.sealed_template_id
+    _apply_registered_weapon(registered_id)
+    # Keep the legacy sword/staff polygon envelope as fallback; tier colors follow
     # GearDisplay. Detailed tier silhouettes remain a separate art pass.
     for node: Polygon2D in _original_colors:
         node.color = _original_colors[node]
@@ -243,8 +249,16 @@ func registered_weapon_sprite() -> Sprite2D:
     return _r02_sprite
 
 
+func uses_neutral_w2_weapon() -> bool:
+    return _exact_w2_weapon and _r02_loadout.is_empty()
+
+
 func _set_visibility() -> void:
     super._set_visibility()
+    # Missing art or a not-yet-matched family/pose must never show a different weapon.
+    # This hides only the held prop container, not the body wrist, hands or other mounts.
+    if _exact_w2_weapon and (uses_neutral_w2_weapon() or _loadout != _r02_loadout):
+        _weapon.hide()
     if _r02_sprite != null:
         var show_registered := _weapon.visible and _r02_sprite.texture != null and _loadout == _r02_loadout
         _r02_sprite.visible = show_registered
