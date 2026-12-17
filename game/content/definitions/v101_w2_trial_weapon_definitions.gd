@@ -26,12 +26,17 @@ class Weapon extends RefCounted:
 		return _passive.duplicate_contribution()
 
 
+## Historical A01 schema-1 fixture ID. Never reuse it for a schema-2 template.
 static func template_id(family: StringName) -> StringName:
-	return schema2_template_id(family) if FAMILIES.has(family) else &""
+	if not FAMILIES.has(family):
+		return &""
+	return StringName(V101ItemTemplate.W2_TRIAL_TEMPLATE_PREFIX + String(family))
 
 
 static func schema2_template_id(family: StringName) -> StringName:
-	return StringName("w2_trial_%s" % family) if V101ItemTemplate.TRIAL_FAMILIES.has(family) else &""
+	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
+		return &""
+	return StringName(V101ItemTemplate.W2_TRIAL_SCHEMA2_TEMPLATE_PREFIX + String(family))
 
 
 ## Explicit W2 fixture/catalog input. No tuned rolls or drop policy are inferred.

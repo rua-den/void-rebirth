@@ -147,7 +147,7 @@ func test_explicit_schema2_fixture_templates_never_change_w1_catalog_or_guess_ro
 		assert_not_null(template, diag.summary())
 		if template == null:
 			continue
-		assert_eq(template.template_id, StringName("w2_trial_%s" % family))
+		assert_eq(template.template_id, StringName("w2_trial_v2_%s" % family))
 		assert_eq(template.roll_schema_version, 2)
 		assert_eq(template.required_affix_count(&"bronze"), 0)
 		assert_eq(template.weapon_family_id, family)

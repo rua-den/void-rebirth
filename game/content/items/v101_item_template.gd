@@ -10,6 +10,8 @@ const SLOT_ORDER: Array[StringName] = [
 const ROLL_SCHEMA_V1: int = 1
 const ROLL_SCHEMA_V2: int = 2
 const W2_TEMPLATE_PREFIX: String = "w2_"
+const W2_TRIAL_TEMPLATE_PREFIX: String = "w2_trial_"
+const W2_TRIAL_SCHEMA2_TEMPLATE_PREFIX: String = "w2_trial_v2_"
 const QUALITY_COUNTS: Dictionary = {&"bronze": 1, &"silver": 2}
 const _W2_QUALITY_COUNTS: Dictionary = {&"bronze": 0, &"silver": 1, &"gold": 2}
 const FAMILY_CLASSES: Dictionary = {
@@ -74,6 +76,12 @@ func validate() -> ValidationResult:
 			or not source.begins_with(W2_TEMPLATE_PREFIX))):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "roll_schema_version",
 			"Unsupported schema or schema 2 template without a distinct W2 ID.")
+	# Retain A01 fixture IDs, but never let either trial namespace mean a second schema.
+	if source.begins_with(W2_TRIAL_TEMPLATE_PREFIX):
+		var trial_schema := ROLL_SCHEMA_V2 if source.begins_with(W2_TRIAL_SCHEMA2_TEMPLATE_PREFIX) else ROLL_SCHEMA_V1
+		if roll_schema_version != trial_schema:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "roll_schema_version",
+				"Trial template ID is reserved for another roll schema.")
 	if not valid_id(template_id) or not valid_id(affix_pool_id):
 		result.add(ValidationResult.CODE_EMPTY_ID, source, "ids", "Stable template/pool IDs required.")
 	if category != &"equipment" or not SLOT_ORDER.has(slot_id):
