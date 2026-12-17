@@ -8,6 +8,7 @@ const InventoryScreen = preload("res://game/presentation/screens/inventory/inven
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
+const SkillProjection = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
 
 ## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
 var profile_store: ProfileSaveStore = null
@@ -67,6 +68,13 @@ var _projectile_trace: ProjectileTrace
 var _new_pack_item := ""
 var _inspected_item := ""
 var _inventory_inspection: Callable
+var _w2_skill_reference: V101WeaponSkillPanel
+var _w2_skill_disclosure: Button
+var _w2_skill_projection: SkillProjection
+var _w2_skill_sample: SkillProjection.CapturedRead
+var _w2_skill_last_view: V101WeaponSkillPanelModel
+var _w2_skill_scope: Array[int] = []
+var _w2_skill_open: bool = false
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -404,6 +412,10 @@ func _build_presentation(model: Dictionary) -> void:
 	_performance.note_ui_rebuild()
 	_widgets.reset()
 	_hud_controls = {}
+	if is_instance_valid(_w2_skill_disclosure):
+		remove_child(_w2_skill_disclosure)
+		_w2_skill_disclosure.queue_free()
+		_w2_skill_disclosure = null
 	for child: Node in _header.get_children(): child.queue_free()
 	for child: Node in _top_hud.get_children(): child.queue_free()
 	for child: Node in _content.get_children(): child.queue_free()
@@ -552,6 +564,7 @@ func _on_state_changed(model: Dictionary) -> void:
 			_menu_inventory_open = false
 	if previous_character != current_character or previous_equipment != model.get("equipment", {}):
 		print("[PLAYTEST][EQUIPMENT] committed character=%s equipment=%s generation=%d attempt=%d" % [current_character, JSON.stringify(model.get("equipment", {})), int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
+	_capture_w2_skill_sample(model)  # Authoritative state_changed(get_read_model()) only.
 	_refresh(_last_model)
 
 
@@ -771,7 +784,11 @@ func _update_status(model: Dictionary) -> void:
 
 
 func _current_read_model() -> Dictionary:
-	return _game.get_read_model() if _profile_ready else _fallback_menu_model()
+	if not _profile_ready:
+		return _fallback_menu_model()
+	var current := _game.get_read_model()
+	_capture_w2_skill_sample(current)
+	return current
 
 
 func _fallback_menu_model() -> Dictionary:
@@ -928,6 +945,15 @@ func _show_combat(model: Dictionary) -> void:
 		_footer.add_child(active)
 		_hud_controls["w2_active_button"] = active
 		_update_w2_active(model)
+		# Attach the disclosure outside every layout container. Its existence
+		# must not shrink Pack, shift the cast button or alter the arena fit.
+		_w2_skill_disclosure = _widgets._button("5 kỹ năng", _toggle_w2_skill_reference)
+		_w2_skill_disclosure.name = "W2SkillReferenceToggle"
+		_w2_skill_disclosure.tooltip_text = "Chỉ xem: đánh thường, chủ động, nội tại và hồi chiêu."
+		_w2_skill_disclosure.z_index = 401
+		_w2_skill_disclosure.hide()
+		add_child(_w2_skill_disclosure)
+		active.item_rect_changed.connect(_place_w2_skill_reference, CONNECT_DEFERRED)
 
 
 func _request_w2_active() -> void:
@@ -949,6 +975,124 @@ func _update_w2_active(model: Dictionary) -> void:
 	button.text = "Weapon skill · %d ticks" % ticks if ticks > 0 else "Weapon skill"
 	button.tooltip_text = String(status.get("action_id", ""))
 	Widgets.set_disabled(button, not bool(status.get("ready", false)))
+
+
+func _capture_w2_skill_sample(official: Dictionary) -> void:
+	# Never capture in _refresh(): that method can receive a retained display
+	# model. Capture only at an actual facade read/state signal once, then
+	# independently match the stored source to the current display.
+	_w2_skill_sample = SkillProjection.capture(official) if _w2_skill_open else null
+
+
+func _toggle_w2_skill_reference() -> void:
+	if _w2_skill_open:
+		_close_w2_skill_reference()
+		_sync_w2_skill_reference(_last_model)
+		return
+	var current := _current_read_model()
+	if not _offer_w2_skill_reference(current):
+		return
+	var diag := ValidationResult.new()
+	if _w2_skill_projection == null:
+		_w2_skill_projection = SkillProjection.create(diag)
+	if _w2_skill_projection == null or not diag.is_valid():
+		return
+	_w2_skill_open = true
+	_w2_skill_scope.assign([int(current["generation"]), int(current["attempt_id"])])
+	_capture_w2_skill_sample(current)
+	_sync_w2_skill_reference(current)
+
+
+func _offer_w2_skill_reference(model: Dictionary) -> bool:
+	return (_profile_ready and not _inventory_open and model.get("w2_playtest") == true
+		and model.get("app_state") == "RUNNING" and int(model.get("attempt_id", 0)) > 0)
+
+
+func _close_w2_skill_reference() -> void:
+	_w2_skill_open = false
+	_w2_skill_scope.clear()
+	_w2_skill_sample = null
+	_w2_skill_last_view = null
+	if is_instance_valid(_w2_skill_reference):
+		_w2_skill_reference.hide()
+		_w2_skill_reference.queue_free()
+	_w2_skill_reference = null
+
+
+func _sync_w2_skill_reference(model: Dictionary) -> void:
+	var disclosure := _w2_skill_disclosure
+	var available := _offer_w2_skill_reference(model)
+	if _w2_skill_open and (not available
+			or [int(model.get("generation", -1)), int(model.get("attempt_id", -1))] != _w2_skill_scope):
+		_close_w2_skill_reference()
+	if disclosure != null:
+		disclosure.text = "Đóng kỹ năng" if _w2_skill_open else "5 kỹ năng"
+		Widgets.set_disabled(disclosure, not available)
+		if not available:
+			disclosure.hide()
+		else:
+			call_deferred("_place_w2_skill_reference")
+	if not _w2_skill_open or _w2_skill_projection == null:
+		return
+	var diag := ValidationResult.new()
+	var view := _w2_skill_projection.present(model, _w2_skill_sample, diag)
+	if view == null or not diag.is_valid():
+		_close_w2_skill_reference()
+		if disclosure != null:
+			disclosure.text = "5 kỹ năng"
+		return
+	if not is_instance_valid(_w2_skill_reference):
+		var scene := load("res://game/presentation/mvp/skills/v101_weapon_skill_panel.tscn") as PackedScene
+		_w2_skill_reference = scene.instantiate() as V101WeaponSkillPanel
+		# Above the arena, beneath the real controls (z 400). The panel and
+		# descendants ignore pointers and never take keyboard focus.
+		_w2_skill_reference.z_index = 399
+		# Preserve the reviewed prefab type metrics, not HUD-specific theme spacing.
+		_w2_skill_reference.theme = Theme.new()
+		_w2_skill_reference.hide()
+		_w2_skill_reference.resized.connect(_place_w2_skill_reference, CONNECT_DEFERRED)
+		add_child(_w2_skill_reference)
+		if not resized.is_connected(_place_w2_skill_reference):
+			resized.connect(_place_w2_skill_reference, CONNECT_DEFERRED)
+	if view != _w2_skill_last_view:
+		_w2_skill_last_view = view
+		_w2_skill_reference.show_snapshot(view)
+	call_deferred("_place_w2_skill_reference")
+
+
+func _place_w2_skill_reference() -> void:
+	var disclosure := _w2_skill_disclosure
+	var active: Button = _hud_controls.get("w2_active_button")
+	if not is_instance_valid(disclosure) or disclosure.disabled or not is_instance_valid(active):
+		return
+	var viewport_size := get_viewport_rect().size
+	var active_rect := active.get_global_rect()
+	var active_top := active_rect.position.y - get_global_rect().position.y
+	disclosure.size = disclosure.get_combined_minimum_size()
+	# A deferred footer sort may briefly expose a rectangle below the
+	# design canvas. Keep this independently mounted control on screen.
+	var max_y := maxf(8.0, viewport_size.y - disclosure.size.y - 96.0)
+	disclosure.position = Vector2(clampf(active_rect.get_center().x - get_global_rect().position.x - disclosure.size.x * 0.5,
+		8.0, viewport_size.x - disclosure.size.x - 8.0),
+		clampf(active_top - disclosure.size.y - 8.0, 8.0, max_y))
+	disclosure.show()
+	var panel := _w2_skill_reference
+	if not _w2_skill_open or not is_instance_valid(panel):
+		return
+	var bounds := panel.get_combined_minimum_size()
+	# Preserve the entire authored copy above both independent controls.
+	var max_bottom := disclosure.position.y - 8.0
+	var width := maxf(bounds.x, minf(1080.0, viewport_size.x - 32.0))
+	var downscale := minf(1.0, minf((viewport_size.x - 32.0) / width, (max_bottom - 8.0) / maxf(1.0, bounds.y)))
+	if downscale < 0.8:
+		panel.hide()
+		return
+	panel.size = Vector2(width, bounds.y)
+	panel.scale = Vector2.ONE * downscale
+	var fitted := panel.size * downscale
+	var y := clampf((viewport_size.y - fitted.y) * 0.5, 8.0, max_bottom - fitted.y)
+	panel.position = Vector2((viewport_size.x - fitted.x) * 0.5, y)
+	panel.show()
 
 
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
@@ -1057,3 +1201,4 @@ func _confirm_pack_salvage(token: int) -> void:
 func _update_dynamic_hud(model: Dictionary) -> void:
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
 	_update_w2_active(model)
+	_sync_w2_skill_reference(model)
