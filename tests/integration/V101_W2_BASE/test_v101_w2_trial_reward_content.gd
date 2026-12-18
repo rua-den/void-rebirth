@@ -88,7 +88,7 @@ func test_owner_packet_has_five_equal_families_and_exact_bounded_authoring() -> 
 	assert_true(Content.compile(null).is_empty())
 
 
-func test_one_catalog_accepts_unchanged_old_starters_and_genuine_new_rolls() -> void:
+func test_canonical_starter_wire_values_match_the_mechanics_fixture_and_accept_reward_rolls() -> void:
 	var diag := ValidationResult.new()
 	var old := V101W2PlaytestPolicy.create_owner_kit(diag)
 	var trial := _bind(diag)
@@ -106,6 +106,8 @@ func test_one_catalog_accepts_unchanged_old_starters_and_genuine_new_rolls() -> 
 	if old_starters == null or new_starters == null:
 		return
 	var original := _item_fields(profile, old_starters, diag)
+	# Compare canonical item data only. Directory and profile-lane policy are
+	# outside this codec fixture; these matching rows do not authorize a move.
 	assert_eq(_item_fields(profile, new_starters, diag), original, "All five starter wire rows and ownership stay exact.")
 	var restored := V101ItemWireCodec.decode(original, catalog, diag)
 	assert_not_null(restored, diag.summary())
@@ -144,6 +146,30 @@ func test_one_catalog_accepts_unchanged_old_starters_and_genuine_new_rolls() -> 
 		"The old narrow catalog cannot read earned Gold; no shared save namespace rollback is implied.")
 	assert_false(old_diag.is_valid())
 	assert_true(diag.is_valid(), diag.summary())
+
+
+func test_reward_catalog_rejects_known_schema1_only_template_ids() -> void:
+	var diag := ValidationResult.new()
+	var trial := _bind(diag)
+	assert_not_null(trial, diag.summary())
+	if trial == null:
+		return
+	var catalog := trial.catalog(diag)
+	var profile := _profile()
+	var starter_items := trial.stage_new_starters(V101ItemWireCodec.decode(profile, catalog, diag), HERO, diag)
+	assert_not_null(starter_items, diag.summary())
+	if starter_items == null:
+		return
+	var starter_wire := _item_fields(profile, starter_items, diag)
+	for old_id: String in ["w1_starter_sword", "w1_starter_wand", "w2_trial_slingshot",
+			"w2_trial_gloves", "w2_trial_dagger"]:
+		assert_false(catalog.has(StringName(old_id)))
+		var wire := starter_wire.duplicate(true)
+		wire["item_instances"]["item_1"]["template_id"] = old_id
+		wire["item_instances"]["item_1"]["roll_schema_version"] = 1
+		var rejected := ValidationResult.new()
+		assert_null(V101ItemWireCodec.decode(wire, catalog, rejected), old_id)
+		assert_true(rejected.has_code(V101ItemWireCodec.CODE_MISSING_TEMPLATE), rejected.summary())
 
 
 func _values(rolls: Array[ItemRolledValue]) -> Array:

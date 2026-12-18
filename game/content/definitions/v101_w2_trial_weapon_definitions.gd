@@ -4,6 +4,14 @@ extends RefCounted
 ## No default tuning, catalog registration, spawn, loot, or save writes here.
 
 const FAMILIES: Array[StringName] = [&"slingshot", &"gloves", &"dagger"]
+const SCHEMA2_STARTER_ATTACK: int = 20
+const _SCHEMA2_STARTER_STATS: Dictionary[StringName, StringName] = {
+	&"sword": StatRegistry.PHYSICAL_ATK,
+	&"slingshot": StatRegistry.PHYSICAL_ATK,
+	&"wand": StatRegistry.MAGIC_ATK,
+	&"gloves": StatRegistry.PHYSICAL_ATK,
+	&"dagger": StatRegistry.PHYSICAL_ATK,
+}
 # Stable W1 category lanes. Keeping them preserves ready-at ticks on live swap.
 const NORMAL_LANE: StringName = &"w1_base_normal"
 const ACTIVE_LANE: StringName = &"w1_base_weapon_active"
@@ -37,6 +45,17 @@ static func schema2_template_id(family: StringName) -> StringName:
 	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
 		return &""
 	return StringName(V101ItemTemplate.W2_TRIAL_SCHEMA2_TEMPLATE_PREFIX + String(family))
+
+
+## Canonical schema-2 starter roll, independent of any playtest catalog.
+## Return a detached value and never infer the stat for a new/unknown family.
+static func schema2_starter_roll(family: StringName) -> ItemRolledValue:
+	if schema2_template_id(family) == &"":
+		return null
+	var stat: StringName = _SCHEMA2_STARTER_STATS.get(family, &"")
+	if stat not in [StatRegistry.PHYSICAL_ATK, StatRegistry.MAGIC_ATK]:
+		return null
+	return ItemRolledValue.create(&"", stat, StatRegistry.FLAT, SCHEMA2_STARTER_ATTACK)
 
 
 ## Explicit W2 fixture/catalog input. No tuned rolls or drop policy are inferred.

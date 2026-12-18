@@ -5,15 +5,8 @@ extends RefCounted
 
 const LEVEL: int = 1
 const TIER: int = 1
-const MAIN_VALUE: int = 20
+const MAIN_VALUE: int = V101W2TrialWeaponDefinitions.SCHEMA2_STARTER_ATTACK
 const QUALITY: StringName = &"bronze"
-const _STATS: Dictionary[StringName, StringName] = {
-	&"sword": StatRegistry.PHYSICAL_ATK,
-	&"slingshot": StatRegistry.PHYSICAL_ATK,
-	&"wand": StatRegistry.MAGIC_ATK,
-	&"gloves": StatRegistry.PHYSICAL_ATK,
-	&"dagger": StatRegistry.PHYSICAL_ATK,
-}
 
 
 class Starter extends RefCounted:
@@ -25,15 +18,12 @@ static func compile(diag: ValidationResult) -> Array[Starter]:
 	var rows: Array[Starter] = []
 	if not diag.is_valid():
 		return rows
-	if _STATS.size() != V101ItemTemplate.TRIAL_FAMILIES.size():
-		_problem(diag, "The authored starter table must match all five Base trial families.")
-		return rows
 	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
-		var stat: StringName = _STATS.get(family, &"")
-		if stat not in [StatRegistry.PHYSICAL_ATK, StatRegistry.MAGIC_ATK]:
+		var roll := V101W2TrialWeaponDefinitions.schema2_starter_roll(family)
+		if roll == null:
 			_problem(diag, "Missing or invalid main-stat channel for %s." % family)
 			return []
-		var rule := ItemRollRule.create(QUALITY, &"", stat, StatRegistry.FLAT, MAIN_VALUE, MAIN_VALUE)
+		var rule := ItemRollRule.create(QUALITY, &"", roll.stat_id, roll.kind, MAIN_VALUE, MAIN_VALUE)
 		var template := V101W2TrialWeaponDefinitions.compile_schema2_item(family, [QUALITY], [rule], [], diag)
 		if (template == null or template.tier != TIER or template.min_character_level != LEVEL
 				or template.roll_schema_version != V101ItemTemplate.ROLL_SCHEMA_V2
@@ -43,7 +33,7 @@ static func compile(diag: ValidationResult) -> Array[Starter]:
 			return []
 		var row := Starter.new()
 		row.template = template
-		row.roll = ItemRolledValue.create(&"", stat, StatRegistry.FLAT, MAIN_VALUE)
+		row.roll = roll
 		rows.append(row)
 	return rows
 
