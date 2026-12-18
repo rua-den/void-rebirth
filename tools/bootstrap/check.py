@@ -21,6 +21,10 @@ from dependencies import LOCK, ROOT, discover_engine, sha256, verify_gut
 
 NORMAL_SCRIPT = "tests/unit/F00/test_bootstrap.gd"
 W1_ENTRY_SCRIPT = "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd"
+W2_ENTRY_ACCEPTANCE = "W2-PRODUCT-ENTRY"
+W2_PRODUCT_SAVE_DIR = "saves_v101/w2_reward_playtest"
+LEGACY_SAVE_DIRS = ("saves", "saves_v101", "saves_v101/w2_playtest")
+W2_STARTER_FAMILIES = ("sword", "slingshot", "wand", "gloves", "dagger")
 EXPECTED_TESTS = {
     (NORMAL_SCRIPT, "test_f00_fixture_loads_bootstrap_title"),
     (NORMAL_SCRIPT, "test_compatibility_renderer_is_selected"),
@@ -321,63 +325,101 @@ class Run:
             raise CheckFailure("missing_mvp_smoke_marker", "Normal MVP menu did not report its bounded launch marker")
         self.report["acceptance"]["F14-AC01"] = "PASS"
 
-    def v101_normal_launch_smoke(self) -> None:
-        # This process must run the configured entry (no scene, script or game flag).
+    def w2_product_launch_smoke(self) -> None:
+        # Run the configured entry without a scene, script, or game-mode argument.
         root = self.isolated_user_root
         if root is None or not root.resolve().is_relative_to(self.output / "userdata") or not re.fullmatch(
                 r"void-rebirth-test-[0-9a-f]{12}", root.name):
-            raise CheckFailure("save_isolation", "W1 normal-launch smoke requires the allocated test user directory")
+            raise CheckFailure("save_isolation", "W2 product smoke requires the allocated test user directory")
         entry_suite = next((row for row in self.report.get("suites", []) if W1_ENTRY_SCRIPT in row["scripts"]), None)
         if entry_suite is None:
-            # A deliberately narrowed --suites manifest may skip the independent
-            # GUT path guard; never guess where a writer would actually run.
-            self.report["acceptance"]["W1.06-NORMAL-ENTRY"] = "NOT_RUN"
+            # The established GUT guard independently attests the in-engine user:// path.
+            self.report["acceptance"][W2_ENTRY_ACCEPTANCE] = "NOT_RUN"
             return
         if self.report["acceptance"].get(f"SUITE-{entry_suite['id']}") != "PASS":
             raise CheckFailure("save_isolation", "The isolated W1 entry guard suite did not pass")
         suite_lines = (self.output / entry_suite["log"]).read_text(encoding="utf-8", errors="replace").splitlines()
         if f"W1_ISOLATED_USER_ROOT {root.as_posix()}" not in suite_lines:
             raise CheckFailure("save_isolation", "Godot did not confirm the exact scratch path used by the entry tests")
-        stock = root / "saves"
-        typed = root / "saves_v101"
-        if any(path.is_file() for folder in (stock, typed) for path in folder.glob("profile*")):
-            raise CheckFailure("save_isolation", "W1 normal-launch smoke requires both disposable profiles to be fresh")
-        stock.mkdir(parents=True, exist_ok=True)
-        sentinel = stock / "profile.json"
-        with sentinel.open("x", encoding="utf-8") as stream:
-            json.dump({"save_version": 1, "last_character_id": "", "characters": {}}, stream)
-            stream.write("\n")
-        expected_stock = {sentinel.name: sha256(sentinel)}
 
-        record = self.command("v101-normal-launch-smoke", [self.engine, "--headless", "--path",
+        def profile_hashes(directory: str) -> dict[str, str]:
+            folder = root / directory
+            if folder.is_symlink() or not folder.resolve().is_relative_to(root.resolve()):
+                raise CheckFailure("save_isolation", f"Profile directory escapes the disposable root: {directory}")
+            hashes = {}
+            for path in sorted(folder.glob("profile*")):
+                if path.is_symlink() or not path.is_file():
+                    raise CheckFailure("save_isolation", f"Unexpected profile entry in {directory}: {path.name}")
+                hashes[path.name] = sha256(path)
+            return hashes
+
+        if any(profile_hashes(directory) for directory in (*LEGACY_SAVE_DIRS, W2_PRODUCT_SAVE_DIR)):
+            raise CheckFailure("save_isolation", "W2 product smoke requires fresh disposable profile directories")
+
+        # Valid, distinguishable old envelopes. Different byte shapes for each
+        # primary/backup expose a replacement, rotation, archive, or temp file.
+        legacy_v1 = {"save_version": 1, "last_character_id": "", "characters": {}}
+        legacy_v2 = {"save_version": 2, "profile_id": "smoke_legacy",
+                     "next_character_counter": 1, "next_item_counter": 1, "last_character_id": "",
+                     "characters": {}, "item_instances": {}, "shared_stash": [],
+                     "settings": {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
+                                  "wallet_schema": "gold_cogs_u53_v1"}}
+        for index, directory in enumerate(LEGACY_SAVE_DIRS):
+            folder = root / directory
+            folder.mkdir(parents=True, exist_ok=True)
+            for copy, name in enumerate(("profile.json", "profile.json.bak"), start=1):
+                with (folder / name).open("x", encoding="utf-8") as stream:
+                    json.dump(legacy_v1 if directory == "saves" else legacy_v2, stream)
+                    stream.write("\n" * (2 * index + copy))
+        expected_legacy = {directory: profile_hashes(directory) for directory in LEGACY_SAVE_DIRS}
+
+        record = self.command("w2-product-launch-smoke", [self.engine, "--headless", "--path",
             str(self.project), "--quit-after", "20"], LOCK["timeouts_seconds"]["smoke"])
-        self.require_success(record)
         record["verified_isolated_user"] = {"witness_log": entry_suite["log"], "actual_user_root": root.as_posix()}
-        stock_after = {path.name: sha256(path) for path in stock.glob("profile*") if path.is_file()}
-        record["v1_sentinel"] = {"before": expected_stock, "after": stock_after}
-        if stock_after != expected_stock:
-            raise CheckFailure("save_isolation", "W1 normal entry changed or rotated the stock V1 profile")
+        legacy_after = {directory: profile_hashes(directory) for directory in LEGACY_SAVE_DIRS}
+        record["v1_sentinel"] = {"before": expected_legacy["saves"], "after": legacy_after["saves"]}
+        record["legacy_profile_sentinels"] = {"before": expected_legacy, "after": legacy_after}
+        if legacy_after != expected_legacy:
+            raise CheckFailure("save_isolation", "W2 product entry changed files in a retired save directory")
+        self.require_success(record)
         if "[PLAYTEST][LIFECYCLE] profile_ready character=char_1" not in self.text(record).splitlines():
             raise CheckFailure("missing_v101_entry_marker", "Configured entry did not ready Base char_1")
+        active = profile_hashes(W2_PRODUCT_SAVE_DIR)
+        if "profile.json" not in active or active.keys() - {"profile.json", "profile.json.bak"}:
+            raise CheckFailure("missing_v101_profile", "W2 product entry did not leave a clean rewarded profile")
         try:
-            primary = typed / "profile.json"
-            profile = json.loads(primary.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys)
+            profiles = []
+            for name in active:
+                path = root / W2_PRODUCT_SAVE_DIR / name
+                profiles.append(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys))
+            profile = profiles[0]
+            if any(candidate != profile for candidate in profiles[1:]):
+                raise ValueError("first-boot save copies disagree")
             row = profile["characters"]["char_1"]
             items = profile["item_instances"]
-            if (profile["save_version"], profile["last_character_id"], row["class_id"],
-                    row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
-                    2, "char_1", "base", 0, {}, "eligible"):
-                raise ValueError("unexpected first-boot profile")
-            if row["inventory"] != ["item_1", "item_2"] or set(items) != {"item_1", "item_2"} or [
-                    (items[item]["template_id"], items[item]["quality_id"]) for item in row["inventory"]
-            ] != [("w1_starter_sword", "bronze"), ("w1_starter_wand", "bronze")]:
-                raise ValueError("expected exactly two canonical Base starter instances")
+            if (profile["save_version"], profile["last_character_id"], profile["next_character_counter"],
+                    set(profile["characters"]), row["class_id"], row["rank_id"], row["level"], row["exp"],
+                    row["exp_reserve"], row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
+                    2, "char_1", 2, {"char_1"}, "base", "base", 1, 0, 0, 0, {}, "eligible"):
+                raise ValueError("unexpected first-boot Base profile")
+            inventory = [f"item_{index}" for index in range(1, len(W2_STARTER_FAMILIES) + 1)]
+            if (row["inventory"] != inventory or set(items) != set(inventory)
+                    or profile["next_item_counter"] != len(inventory) + 1):
+                raise ValueError("expected exactly five unequipped Base starter instances")
+            for item, family in zip(inventory, W2_STARTER_FAMILIES, strict=True):
+                attack_stat = "magic_atk" if family == "wand" else "physical_atk"
+                if items[item] != {"instance_id": item, "template_id": f"w2_trial_v2_{family}",
+                                   "quality_id": "bronze", "roll_schema_version": 2,
+                                   "main_stats": [{"stat_id": attack_stat, "kind": "flat", "value": 20}],
+                                   "affixes": []}:
+                    raise ValueError(f"starter {item} is not the canonical +20 Bronze {family} row")
         except (OSError, ValueError, KeyError, TypeError) as error:
-            raise CheckFailure("missing_v101_profile", f"W1 normal entry did not persist its V2 Base: {error}") from error
-        record["v101_initial_profile"] = {"primary_sha256": sha256(primary),
-                                          "reserved_directory": typed.name,
-                                          "character_id": "char_1", "starter_instance_ids": row["inventory"]}
-        self.report["acceptance"]["W1.06-NORMAL-ENTRY"] = "PASS"
+            raise CheckFailure("missing_v101_profile", f"W2 product entry did not persist its Base: {error}") from error
+        record["v101_initial_profile"] = {"primary_sha256": active["profile.json"],
+                                          "reserved_directory": W2_PRODUCT_SAVE_DIR,
+                                          "character_id": "char_1", "starter_instance_ids": inventory}
+        self.report["acceptance"][W2_ENTRY_ACCEPTANCE] = "PASS"
+
 
     def timeout_probe(self) -> None:
         record = self.command("timeout-fixture", [self.engine, "--headless", "--path", str(self.project),
@@ -466,7 +508,7 @@ def main() -> int:
                 run.run_suites(manifest, suites)
                 run.smoke()
                 run.mvp_smoke()
-                run.v101_normal_launch_smoke()
+                run.w2_product_launch_smoke()
                 run.controls()
         run.report["automation_verdict"] = "PASS"
     except (CheckFailure, OSError, ValueError, subprocess.SubprocessError) as error:

@@ -1,12 +1,20 @@
 extends Control
-## Bounded scene-level check for the normal MVP menu. This is headless launch evidence only;
-## it does not claim rendered readability or gameplay balance.
+## Historical stock scene regression, not the configured W2 product launch.
+## The production scene is kept intact; only this test supplies a stock V1 store.
+
+const StockFixture := preload("res://tests/support/v101_mvp_scene_fixture.gd")
+var _stock_fixture_installed := false
 
 
 func _enter_tree() -> void:
 	var main: Node = get_node_or_null("MvpMain")
-	if main != null:
-		main.set("profile_store", ProfileSaveStore.create("user://f14_smoke_%d" % Time.get_ticks_usec()))
+	if main == null:
+		return
+	# The parent enters first. The child fixture must bind before it enters.
+	main.set_script(StockFixture)
+	if main.get_script() == StockFixture:
+		_stock_fixture_installed = bool(main.call("inject_fixture",
+			ProfileSaveStore.create("user://f14_smoke_%d" % Time.get_ticks_usec()), null))
 
 
 func _ready() -> void:
@@ -17,8 +25,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var root: Node = get_node_or_null("MvpMain")
-	if root == null:
-		push_error("F14_SMOKE_FAILED: MVP root was not instantiated")
+	if root == null or not _stock_fixture_installed or not bool(root.get("_profile_ready")):
+		push_error("F14_SMOKE_FAILED: stock fixture was not initialized in the disposable test root")
 		get_tree().quit(1)
 		return
 	var warrior_found: bool = _has_button_text(root, "WARRIOR")
@@ -38,8 +46,12 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var game: MvpGame = root.get("_game") as MvpGame
+	if game == null or game.profile_store.wire_version() != ProfileSaveCodec.SAVE_VERSION:
+		push_error("F14_SMOKE_FAILED: expected the explicit stock V1 facade")
+		get_tree().quit(1)
+		return
 	if not game.start_run().accepted:
-		push_error("F14_SMOKE_FAILED: normal facade route did not accept committed equipment")
+		push_error("F14_SMOKE_FAILED: stock facade route did not start")
 		get_tree().quit(1)
 		return
 	var admitted: InventoryAdmitResult = game._inventory.admit(&"warden_edge")
