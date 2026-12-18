@@ -4,6 +4,7 @@ extends GutTest
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 
 
 func _actions(calls: Array[String]) -> Dictionary:
@@ -132,10 +133,347 @@ func test_every_gear_icon_key_draws_without_error() -> void:
 	assert_eq(GearIcon.tier_color(9), GearIcon.TIER_COLORS[3], "tier is clamped")
 
 
+# --- Typed Pack popup: fixed 6 x 5 Pack grid, 6 x 4 Shared Stash grid, select-then-act --------
+
+func _typed_items(count: int, first_id: int = 1) -> Array:
+	var items: Array = []
+	for index: int in count:
+		var family := "sword" if index % 2 == 0 else "wand"
+		items.append({"item_instance_id": "item_%d" % (first_id + index),
+			"template_id": "w1_starter_" + family, "slot_id": "weapon", "tier": 1,
+			"quality_id": "bronze", "weapon_family": family})
+	return items
+
+
+func _typed_model(pack: int, stash: int = 0, state: String = "MENU") -> Dictionary:
+	return {"v101": true, "app_state": state, "equipment_editable": state == "MENU", "inventory": _typed_items(pack),
+		"stash": _typed_items(stash, 100), "equipment": {}, "equipment_slots": V101ItemTemplate.SLOT_ORDER.duplicate(),
+		"stats": {"max_hp": 100, "physical_atk": 20, "magic_atk": 0, "physical_def": 5, "magic_def": 4}}
+
+
+func _detail(id: String, equipped: Dictionary = {}, quote: Dictionary = {}) -> Dictionary:
+	var family := "sword" if int(id.trim_prefix("item_")) % 2 == 1 else "wand"
+	var row := {"item_instance_id": id, "template_id": "w1_starter_" + family, "slot_id": "weapon", "tier": 1,
+		"quality_id": "bronze", "weapon_family": family, "affixes": [],
+		"main_rolls": [{"affix_id": "", "stat_id": "physical_atk", "kind": "flat", "value": 21}]}
+	var detail := {"selected": row, "equipped": equipped}
+	if not quote.is_empty():
+		detail["salvage_quote"] = quote
+	return detail
+
+
+## Wires a fake composition root: selecting a cell asks `inspect_item`, which answers through the popup.
+func _popup(model: Dictionary, calls: Array[String], extra: Dictionary = {}, ready: bool = true) -> Dictionary:
+	var holder := {}
+	var actions := {
+		"unequip": func(slot: StringName): calls.append("unequip:" + String(slot)),
+		"equip": func(id: String): calls.append("equip:" + id),
+		"transfer_stash": func(id: String, deposit: bool): calls.append(("store:" if deposit else "take:") + id),
+		"close_pack": func(): calls.append("close"),
+		"request_pack_salvage": func(_quote: Dictionary, _opener: Rect2): calls.append("salvage?"),
+		"inspect_item": func(id: String):
+			calls.append("inspect:" + id)
+			holder["present"].call(extra.get("detail_for", func(item: String) -> Dictionary: return _detail(item)).call(id)),
+	}
+	actions.merge(extra.get("actions", {}), true)
+	var built: Dictionary = PackPopup.build(model, ready, Widgets.new(), actions)
+	holder["present"] = built["inspect"]
+	add_child_autofree(built["root"])
+	return built
+
+
+func _chip_text(root: Node, chip_name: String) -> String:
+	return ((root.find_child(chip_name, true, false) as Control).get_child(0) as Label).text
+
+
+func test_pack_grid_is_always_six_columns_by_five_rows_of_thirty_cells() -> void:
+	assert_eq(PackPopup.COLUMNS, 6)
+	assert_eq(PackPopup.PACK_CELLS, 30)
+	assert_eq(PackPopup.PACK_CELLS, V101ProfileItems.PACK_CAPACITY)
+	assert_eq(PackPopup.STASH_CELLS, V101ProfileItems.SHARED_STASH_CAPACITY)
+	for count: int in [0, 1, 7, 29, 30]:
+		var calls: Array[String] = []
+		var root: Control = _popup(_typed_model(count), calls)["root"]
+		var grid := root.find_child("PackGrid", true, false) as GridContainer
+		assert_eq(grid.columns, 6, "%d items" % count)
+		assert_eq(grid.get_child_count(), 30, "%d items always draw 30 cells" % count)
+		assert_eq(root.find_children("Item_*", "Button", true, false).size(), count)
+		assert_eq(root.find_children("EmptyCell_*", "PanelContainer", true, false).size(), 30 - count)
+		assert_eq(_chip_text(root, "CapacityChip"), "%d / 30" % count)
+
+
+func test_cells_are_larger_pointer_targets_around_a_thirty_pixel_icon() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(3), calls)["root"]
+	await wait_process_frames(2)
+	var cell := root.find_child("Item_item_2", true, false) as Button
+	var icon := cell.find_child("ItemIcon", true, false) as Control
+	assert_gte(cell.size.x, 48.0)
+	assert_gte(cell.size.y, 48.0)
+	assert_eq(icon.custom_minimum_size, Vector2(30, 30))
+	assert_eq(icon.size, Vector2(30, 30), "The visible icon is exactly 30 logical px inside the larger target.")
+	assert_true(cell.get_global_rect().encloses(icon.get_global_rect()))
+	assert_eq(cell.focus_mode, Control.FOCUS_ALL)
+
+
+func test_cells_show_copy_number_quality_tint_and_only_the_newest_marker() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(3)
+	model["inventory"][0]["quality_id"] = "gold"
+	var built: Dictionary = PackPopup.build(model, true, Widgets.new(), {"unequip": Callable(), "equip": Callable()}, "item_3")
+	var root: Control = built["root"]
+	add_child_autofree(root)
+	for id: String in ["item_1", "item_2", "item_3"]:
+		var copy := root.find_child(id.replace("item_", "Item_item_"), true, false).find_child("ItemCopyNumber", true, false) as Label
+		assert_eq(copy.text, "#" + id.trim_prefix("item_"))
+	assert_eq(root.find_children("NewLoot_*", "Control", true, false).size(), 1)
+	assert_not_null(root.find_child("NewLoot_item_3", true, false))
+	assert_null(root.find_child("NewLoot_item_1", true, false))
+	var gold := (root.find_child("Item_item_1", true, false).get_theme_stylebox("normal") as StyleBoxFlat).border_color
+	var bronze := (root.find_child("Item_item_2", true, false).get_theme_stylebox("normal") as StyleBoxFlat).border_color
+	assert_ne(gold, bronze, "Quality tints the cell frame.")
+	assert_eq(calls, [])
+
+
+func test_empty_cells_are_faint_outlines_that_never_take_focus_or_pointer() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(2), calls)["root"]
+	var empty := root.find_child("EmptyCell_3", true, false) as PanelContainer
+	assert_not_null(empty)
+	assert_eq(empty.focus_mode, Control.FOCUS_NONE)
+	assert_eq(empty.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_lt((empty.get_theme_stylebox("panel") as StyleBoxFlat).border_color.a, 0.2, "A faint outline, not a button.")
+
+
+func test_stash_is_a_six_by_four_grid_only_in_the_menu() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(2, 5), calls)["root"]
+	var grid := root.find_child("StashGrid", true, false) as GridContainer
+	assert_eq(grid.columns, 6)
+	assert_eq(grid.get_child_count(), 24)
+	assert_eq(root.find_children("StashItem_*", "Button", true, false).size(), 5)
+	assert_string_contains((root.find_child("SharedStashHeading", true, false) as Label).text, "5 / 24")
+	var battle: Control = _popup(_typed_model(2, 5, "RUNNING"), calls)["root"]
+	assert_null(battle.find_child("StashGrid", true, false), "Stash is menu-only.")
+	assert_null(battle.find_child("SharedStashHeading", true, false))
+
+
+func test_selecting_a_cell_shows_the_same_slot_compare_and_actions_for_that_item() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(3)
+	model["equipment"] = {"weapon": _typed_items(1, 9)[0]}
+	var equipped: Dictionary = _detail("item_9")["selected"]
+	var built := _popup(model, calls, {"detail_for": func(id: String) -> Dictionary:
+		return _detail(id, equipped, {"item_id": id, "gold": 1, "cogs": 1, "keep_weapon": false})},
+		)
+	var root: Control = built["root"]
+	assert_null(root.find_child("Equip_item_2", true, false), "Nothing is selected yet.")
+	assert_false((root.find_child("ItemActions", true, false) as Control).visible)
+	(root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	assert_eq(calls, ["inspect:item_2"])
+	assert_string_contains((root.find_child("SelectedItemRolls", true, false) as Label).text, "#2")
+	assert_string_contains((root.find_child("EquippedItemRolls", true, false) as Label).text, "#9")
+	var equip := root.find_child("Equip_item_2", true, false) as Button
+	assert_eq(equip.text, "SWAP", "An occupied slot swaps.")
+	assert_not_null(root.find_child("Deposit_item_2", true, false))
+	assert_true((root.find_child("OpenPackSalvage", true, false) as Button).visible)
+	assert_null(root.find_child("Equip_item_1", true, false), "Only the selected item has actions.")
+	equip.pressed.emit()
+	(root.find_child("Deposit_item_2", true, false) as Button).pressed.emit()
+	assert_eq(calls, ["inspect:item_2", "equip:item_2", "store:item_2"])
+	# Focusing the same selected cell again does not ask the read-only inspection twice.
+	(root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	assert_eq(calls.size(), 3)
+	(root.find_child("Item_item_3", true, false) as Button).pressed.emit()
+	assert_null(root.find_child("Equip_item_2", true, false))
+	assert_not_null(root.find_child("Equip_item_3", true, false))
+
+
+func test_last_weapon_guard_replaces_salvage_with_a_disabled_keep_caption() -> void:
+	var calls: Array[String] = []
+	var built := _popup(_typed_model(1), calls, {"detail_for": func(id: String) -> Dictionary:
+		return _detail(id, {}, {"item_id": id, "gold": 1, "cogs": 1, "keep_weapon": true})})
+	var root: Control = built["root"]
+	(root.find_child("Item_item_1", true, false) as Button).pressed.emit()
+	var salvage := root.find_child("OpenPackSalvage", true, false) as Button
+	assert_eq(salvage.text, "KEEP LAST WEAPON")
+	assert_true(salvage.disabled)
+	assert_eq(salvage.focus_mode, Control.FOCUS_NONE)
+
+
+func test_salvage_request_carries_the_exact_selected_quote_and_confirmation_replaces_the_card() -> void:
+	var calls: Array[String] = []
+	var quote := {"item_id": "item_2", "gold": 1, "cogs": 1, "keep_weapon": false}
+	var requests: Array = []
+	var built := _popup(_typed_model(2), calls, {
+		"detail_for": func(id: String) -> Dictionary: return _detail(id, {}, {"item_id": id, "gold": 1, "cogs": 1, "keep_weapon": false}),
+		"actions": {"request_pack_salvage": func(selected: Dictionary, opener: Rect2) -> void: requests.append([selected, opener])}})
+	var root: Control = built["root"]
+	(root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	(root.find_child("OpenPackSalvage", true, false) as Button).pressed.emit()
+	assert_eq(requests.size(), 1)
+	assert_eq(requests[0][0]["item_id"], quote["item_id"])
+	var prompt_model := _typed_model(2)
+	prompt_model["salvage_confirmation"] = {"item_id": "item_2", "template_id": "w1_starter_wand", "quality_id": "bronze",
+		"gold": 1, "cogs": 1, "action_id": 5}
+	var confirming: Control = _popup(prompt_model, calls, {"actions": {"request_pack_salvage": func(_q: Dictionary, _r: Rect2): pass,
+		"confirm_pack_salvage": func(token: int): calls.append("confirm:%d" % token),
+		"cancel_pack_salvage": func(token: int): calls.append("cancel:%d" % token)}})["root"]
+	assert_not_null(confirming.find_child("PackSalvageConfirmation", true, false))
+	assert_false((confirming.find_child("ItemDetail", true, false) as Control).visible)
+	assert_string_contains((confirming.find_child("PackSalvageQuote", true, false) as Label).text, "#2")
+	(confirming.find_child("CancelPackSalvage", true, false) as Button).pressed.emit()
+	(confirming.find_child("ConfirmPackSalvage", true, false) as Button).pressed.emit()
+	assert_eq(calls.slice(-2), ["cancel:5", "confirm:5"])
+
+
+func test_a_selected_stash_cell_offers_take_and_a_full_pack_blocks_it() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(2, 3), calls)["root"]
+	(root.find_child("StashItem_item_100", true, false) as Button).pressed.emit()
+	var take := root.find_child("Withdraw_item_100", true, false) as Button
+	assert_false(take.disabled)
+	take.pressed.emit()
+	assert_eq(calls, ["inspect:item_100", "take:item_100"])
+	assert_null(root.find_child("Deposit_item_100", true, false))
+	var full: Control = _popup(_typed_model(30, 3), calls)["root"]
+	(full.find_child("StashItem_item_100", true, false) as Button).pressed.emit()
+	var blocked := full.find_child("Withdraw_item_100", true, false) as Button
+	assert_true(blocked.disabled)
+	assert_eq(blocked.tooltip_text, "Pack is full.")
+	assert_eq(blocked.focus_mode, Control.FOCUS_NONE)
+
+
+func test_full_pack_and_full_stash_keep_their_exact_notices() -> void:
+	var calls: Array[String] = []
+	var full_pack: Control = _popup(_typed_model(30), calls)["root"]
+	assert_eq(full_pack.find_child("CapacityChip", true, false).theme_type_variation, &"ChipDanger")
+	assert_string_contains(((full_pack.find_child("TypedPackCapacityHint", true, false) as Control).get_child(0) as Label).text,
+		"Pack full. New drops can be lost. Store an item in Shared Stash to make space.")
+	var both: Control = _popup(_typed_model(30, 24), calls)["root"]
+	assert_string_contains(((both.find_child("TypedPackCapacityHint", true, false) as Control).get_child(0) as Label).text,
+		"Shared Stash is also full.")
+	assert_string_contains(((both.find_child("SharedStashFullHint", true, false) as Control).get_child(0) as Label).text,
+		"Shared Stash and Pack are full. TAKE needs a free Pack slot.")
+	var stash_only := _typed_model(5, 24)
+	var hint_root: Control = _popup(stash_only, calls)["root"]
+	assert_string_contains(((hint_root.find_child("SharedStashFullHint", true, false) as Control).get_child(0) as Label).text,
+		"Shared Stash is full. Take an item to make space.")
+	(hint_root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	var store := hint_root.find_child("Deposit_item_2", true, false) as Button
+	assert_true(store.disabled)
+	assert_eq(store.tooltip_text, "Shared Stash is full.")
+	var reward: Dictionary = _typed_model(5, 24)
+	reward["w2_reward_mode"] = "approved_trial"
+	var header_hint: Control = _popup(reward, calls)["root"]
+	assert_eq(header_hint.find_children("SharedStashFullHint", "Control", true, false).size(), 1)
+	assert_eq(header_hint.find_child("SharedStashFullHint", true, false).get_parent().name, "PackAndEquipment",
+		"With Pack room the reward trial warns at the header, not twice.")
+
+
+func test_live_battle_swap_exposes_only_weapon_swap_with_exact_queued_state() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(2, 0, "RUNNING")
+	model["equipment"] = {"weapon": _typed_items(1, 9)[0]}
+	model["live_weapon_enabled"] = true
+	var swaps: Array[String] = []
+	var actions := {"capture_live_weapon_swap": func(id: String) -> Callable: return func(): swaps.append(id)}
+	var root: Control = _popup(model, calls, {"actions": actions})["root"]
+	assert_null(root.find_child("StashGrid", true, false))
+	(root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	assert_null(root.find_child("Deposit_item_2", true, false), "Store is menu-only.")
+	var swap := root.find_child("Equip_item_2", true, false) as Button
+	assert_eq(swap.text, "SWAP")
+	assert_false(swap.disabled)
+	assert_eq(swap.tooltip_text, "Swap after the current action.")
+	swap.pressed.emit()
+	assert_eq(swaps, ["item_2"], "The captured live action runs, not the menu equip.")
+	assert_false(calls.has("equip:item_2"))
+	assert_string_contains(((root.find_child("PackLoadoutGuide", true, false) as Label)).text, "Only Weapon")
+	var queued_model := model.duplicate(true)
+	queued_model["live_weapon_pending_item"] = "item_2"
+	var queued_root: Control = _popup(queued_model, calls, {"actions": actions})["root"]
+	(queued_root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	var queued := queued_root.find_child("Equip_item_2", true, false) as Button
+	assert_eq(queued.text, "QUEUED")
+	assert_true(queued.disabled)
+	assert_string_contains((queued_root.find_child("PackLoadoutGuide", true, false) as Label).text, "Swap queued")
+	# Non-weapon gear cannot change in battle.
+	model["inventory"][1]["slot_id"] = "armor"
+	var armor_root: Control = _popup(model, calls, {"actions": actions})["root"]
+	(armor_root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	var locked := armor_root.find_child("Equip_item_2", true, false) as Button
+	assert_true(locked.disabled)
+	assert_eq(locked.tooltip_text, InventoryScreen.LIVE_WEAPON_ONLY)
+
+
+func test_commands_are_disabled_when_the_profile_is_not_ready_but_cells_still_exist() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(2), calls, {}, false)["root"]
+	assert_eq(root.find_child("PackGrid", true, false).get_child_count(), 30)
+	(root.find_child("Item_item_1", true, false) as Button).pressed.emit()
+	var equip := root.find_child("Equip_item_1", true, false) as Button
+	assert_true(equip.disabled)
+	assert_eq(equip.focus_mode, Control.FOCUS_NONE)
+
+
+func test_close_button_and_default_focus() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(3), calls)["root"]
+	assert_eq(PackPopup.default_focus(root), root.find_child("Item_item_1", true, false))
+	(root.find_child("PackClose", true, false) as Button).pressed.emit()
+	assert_eq(calls, ["close"])
+	var empty: Control = _popup(_typed_model(0), calls)["root"]
+	assert_eq(PackPopup.default_focus(empty), empty.find_child("PackClose", true, false))
+	assert_eq(empty.find_child("PackScrim", true, false).mouse_filter, Control.MOUSE_FILTER_STOP, "The scrim blocks the screen behind it.")
+
+
+func _tab(shift: bool = false) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = KEY_TAB
+	event.physical_keycode = KEY_TAB
+	event.shift_pressed = shift
+	event.pressed = true
+	return event
+
+
+func test_tab_moves_between_zones_and_arrows_walk_the_grid() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(6, 2), calls)["root"]
+	await wait_process_frames(2)
+	var first := root.find_child("Item_item_1", true, false) as Button
+	first.grab_focus()
+	assert_true(first.has_focus())
+	first.gui_input.emit(_tab())
+	assert_eq(get_viewport().gui_get_focus_owner(), root.find_child("StashItem_item_100", true, false),
+		"Tab leaves the Pack grid for the Stash grid in one press.")
+	get_viewport().gui_get_focus_owner().gui_input.emit(_tab())
+	assert_eq(get_viewport().gui_get_focus_owner(), root.find_child("Withdraw_item_100", true, false),
+		"Then to the selected item's action.")
+	get_viewport().gui_get_focus_owner().gui_input.emit(_tab(true))
+	assert_eq(get_viewport().gui_get_focus_owner(), root.find_child("StashItem_item_100", true, false))
+	get_viewport().gui_get_focus_owner().gui_input.emit(_tab(true))
+	assert_eq(get_viewport().gui_get_focus_owner(), root.find_child("Item_item_1", true, false), "Back to the Pack grid.")
+	get_viewport().gui_get_focus_owner().gui_input.emit(_tab(true))
+	assert_eq(get_viewport().gui_get_focus_owner(), root.find_child("PackClose", true, false))
+	# Arrow navigation reaches every filled cell of the grid by direction.
+	first.grab_focus()
+	var walked: Array[String] = [String(first.name)]
+	for step: int in 5:
+		var next := get_viewport().gui_get_focus_owner().find_valid_focus_neighbor(SIDE_RIGHT)
+		assert_not_null(next)
+		next.grab_focus()
+		walked.append(String(next.name))
+	assert_eq(walked, ["Item_item_1", "Item_item_2", "Item_item_3", "Item_item_4", "Item_item_5", "Item_item_6"])
+
+
 func test_w2_stat_chips_keep_numeric_labels_and_distinct_semantic_icons() -> void:
 	var stats := {"max_hp": 217, "physical_atk": 54, "magic_atk": 17, "physical_def": 26, "magic_def": 13}
-	var panel: Control = _build({"v101": true, "w2_playtest": true, "stats": stats})["panel"]
-	var row := panel.get_node("StatRow") as HBoxContainer
+	var model := _typed_model(0)
+	model.merge({"w2_playtest": true, "stats": stats}, true)
+	var calls: Array[String] = []
+	var panel: Control = _popup(model, calls)["panel"]
+	var row := panel.find_child("StatRow", true, false) as HBoxContainer
 	assert_eq(row.get_child_count(), 5)
 	var expected := {
 		"max_hp": ["HP  217", "hp"],
@@ -156,17 +494,17 @@ func test_w2_stat_chips_keep_numeric_labels_and_distinct_semantic_icons() -> voi
 		assert_eq(icon.focus_mode, Control.FOCUS_NONE)
 
 
-func test_w2_combat_stat_strip_preserves_item_height_in_the_pack() -> void:
+func test_w2_combat_stat_strip_is_compact_and_all_eight_slot_cards_exist() -> void:
 	var stats := {"max_hp": 1850, "physical_atk": 420, "magic_atk": 375, "physical_def": 113, "magic_def": 90}
-	var panel: Control = _build({"app_state": "RUNNING", "v101": true, "w2_playtest": true, "stats": stats})["panel"]
+	var model := _typed_model(0, 0, "RUNNING")
+	model.merge({"w2_playtest": true, "stats": stats}, true)
+	var calls: Array[String] = []
+	var panel: Control = _popup(model, calls)["panel"]
 	panel.theme = preload("res://assets/ui/theme/void_theme.tres")
-	var row := panel.get_node("StatRow") as HBoxContainer
+	var row := panel.find_child("StatRow", true, false) as HBoxContainer
 	assert_eq(row.get_child_count(), 5)
-	assert_lte(row.get_combined_minimum_size().y, 28.0, "Do not push item actions down with a second stats line.")
-	assert_lte(row.get_combined_minimum_size().x, 500.0, "Keep the stat strip inside the Pack column.")
+	assert_lte(row.get_combined_minimum_size().y, 28.0, "Keep the stat strip to one line.")
 	var physical := row.get_node("Stat_physical_atk") as Control
-	var label := physical.find_child("Value", true, false) as Label
-	var icon := physical.find_child("Icon", true, false) as TextureRect
-	assert_eq(label.text, "P ATK 420")
-	assert_not_null(icon.texture)
-	assert_gte(icon.custom_minimum_size.x, 19.0)
+	assert_eq((physical.find_child("Value", true, false) as Label).text, "P ATK 420")
+	assert_gte((physical.find_child("Icon", true, false) as TextureRect).custom_minimum_size.x, 19.0)
+	assert_eq(panel.find_children("Slot_*", "PanelContainer", true, false).size(), V101ItemTemplate.SLOT_ORDER.size())

@@ -4,6 +4,7 @@ extends GutTest
 ## All reward observations come from normal game signals; the test never constructs
 ## a callback packet, calls the reward consumer directly, or replaces its phase order.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const Equipment = preload("res://game/domain/rewards/loot/v101_w2_equipment_rewards.gd")
@@ -120,7 +121,15 @@ func _mount(policy: V101W2PlaytestPolicy = null) -> Control:
 	return main
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		if step == "PackClose":
+			await get_tree().process_frame  # A step may have just rebuilt the modal; let it lay out.
+		await _click_step(main, step)
+
+
+func _click_step(main: Control, name: String) -> void:
 	var button := main.find_child(name, true, false) as Button
 	assert_not_null(button, name)
 	if button == null:

@@ -3,6 +3,7 @@ extends GutTest
 ## SpawnService and scheduled Wand/Sword damage. No constructed event/callback
 ## payload, modified actor data, or reward producer override.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const W1 = ProfileSaveStore.V101_DIRECTORY
@@ -100,7 +101,15 @@ func _mount_w1_fixture() -> Control:
 	return main
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		if step == "PackClose":
+			await get_tree().process_frame  # A step may have just rebuilt the modal; let it lay out.
+		await _click_step(main, step)
+
+
+func _click_step(main: Control, name: String) -> void:
 	var button := main.find_child(name, true, false) as Button
 	assert_not_null(button, name)
 	if button == null:

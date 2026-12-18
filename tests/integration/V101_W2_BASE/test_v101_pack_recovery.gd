@@ -1,5 +1,6 @@
 extends GutTest
 ## Exercise the real V2 menu and active Pack on a suite-owned profile.
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := "user://saves_v101/w2_pack_recovery_test/"
@@ -50,7 +51,13 @@ func _button(main: Control, name: String) -> Button:
 	assert_not_null(node, name)
 	return node
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		await _click_step(main, step)
+
+
+func _click_step(main: Control, name: String) -> void:
 	# The rows are scrollable and the actual guard lives in the callback. Test
 	# the registered UI signal, including disabled state, without bypassing it.
 	var button := _button(main, name)
@@ -119,6 +126,7 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	assert_not_null(hint)
 	if hint != null:
 		assert_string_contains((hint.get_child(0) as Label).text, "Store an item in Shared Stash")
+	await _click(main, "Item_item_3")  # Item actions belong to the selected cell.
 	var stale := _button(main, "Deposit_item_3").pressed.get_connections()[0]["callable"] as Callable
 	var original_graph := runtime.snapshot().duplicate(true)
 	var original_hashes := _save_hashes()

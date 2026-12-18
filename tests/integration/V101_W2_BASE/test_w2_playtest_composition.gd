@@ -2,6 +2,7 @@ extends GutTest
 ## Real menu/arena controls on a disposable root with explicit historical
 ## fixture composition. Product routing is covered separately.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const V1 = "user://saves/"
@@ -97,7 +98,15 @@ func _button(main: Control, node_name: String) -> Button:
 	return button
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(main: Control, node_name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, node_name):
+		if step == "PackClose":
+			await get_tree().process_frame  # A step may have just rebuilt the modal; let it lay out.
+		await _click_step(main, step)
+
+
+func _click_step(main: Control, node_name: String) -> void:
 	var button := _button(main, node_name)
 	if button == null:
 		return

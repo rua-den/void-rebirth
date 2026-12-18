@@ -125,8 +125,9 @@ func test_exact_copy_compares_same_slot_and_inspection_does_not_save() -> void:
 		assert_not_null(glyph)
 		if glyph != null:
 			assert_eq(glyph.custom_minimum_size, Vector2(30, 30))
-		assert_gte(row.size.y, 72.0)
-	await _press("Inspect_item_3")
+		assert_gte(row.size.x, 48.0, "The 30 px icon sits inside a larger pointer target.")
+		assert_gte(row.size.y, 48.0, "The 30 px icon sits inside a larger pointer target.")
+	await _press("Item_item_3")
 	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
 	assert_string_contains(_text("SelectedItemRolls"), "+33")
 	assert_string_contains(_text("SelectedItemRolls"), "+3.5%")
@@ -134,7 +135,9 @@ func test_exact_copy_compares_same_slot_and_inspection_does_not_save() -> void:
 	assert_eq(runtime.snapshot(), before)
 	assert_eq(runtime.revision(), revision)
 	assert_eq(_files(), bytes)
+	await _press("Item_item_2")
 	await _press("Equip_item_2")
+	await _press("Item_item_3")
 	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
 	assert_string_contains(_text("EquippedItemRolls"), "Starter Wand #2")
 	assert_string_contains(_text("EquippedItemRolls"), "+20")
@@ -153,16 +156,103 @@ func test_full_stash_reports_capacity_when_pack_has_room_and_can_inspect_owned_c
 	assert_eq(runtime.stash_ids().size(), V101ProfileItems.SHARED_STASH_CAPACITY)
 	assert_not_null(_main.find_child("SharedStashFullHint", true, false))
 	assert_null(_main.find_child("TypedPackCapacityHint", true, false))
+	await _press("Item_item_2")
 	var deposit := _main.find_child("Deposit_item_2", true, false) as Button
 	assert_not_null(deposit)
 	if deposit != null:
 		assert_true(deposit.disabled)
 		assert_eq(deposit.tooltip_text, "Shared Stash is full.")
-	await _press("Inspect_item_3")
+	await _press("StashItem_item_3")
 	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
 	assert_string_contains(_text("SelectedItemRolls"), "+33")
 	assert_string_contains(_text("SelectedItemRolls"), "+3.5%")
+	assert_not_null(_main.find_child("Withdraw_item_3", true, false), "A Stash copy offers TAKE.")
 	assert_true(runtime.inspect_item(&"item_3", &"char_1", false).is_empty())
+
+
+func _cancel_key() -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = KEY_ESCAPE
+	event.physical_keycode = KEY_ESCAPE
+	event.pressed = true
+	return event
+
+
+func test_pack_opens_as_a_centered_modal_with_title_capacity_close_and_fixed_grids() -> void:
+	var runtime := _with_extra_wands(0)
+	await _open(runtime)
+	await get_tree().process_frame
+	var popup := _main.find_child("PackPopup", true, false) as Control
+	assert_not_null(popup)
+	var scrim := _main.find_child("PackScrim", true, false) as Control
+	assert_eq(scrim.get_global_rect(), _main.get_viewport_rect(), "The scrim covers the whole screen.")
+	assert_eq(scrim.mouse_filter, Control.MOUSE_FILTER_STOP)
+	var chest := _main.find_child("MenuInventory", true, false) as Control
+	assert_true(scrim.get_global_rect().encloses(chest.get_global_rect()), "The opener sits behind the scrim.")
+	assert_gt(popup.z_index, 400, "Above the UI margin layer.")
+	var panel := _main.find_child("PackAndEquipment", true, false) as Control
+	var viewport := _main.get_viewport_rect()
+	assert_true(viewport.encloses(panel.get_global_rect()), "The popup fits the canvas.")
+	assert_lt(panel.get_global_rect().get_center().distance_to(viewport.get_center()), 40.0, "The popup is centred.")
+	assert_eq((_main.find_child("PackTitle", true, false) as Label).text, "PACK & EQUIPMENT")
+	assert_eq(((_main.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "3 / 30")
+	assert_not_null(_main.find_child("PackClose", true, false))
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_child_count(), 30)
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).columns, 6)
+	assert_eq((_main.find_child("StashGrid", true, false) as GridContainer).get_child_count(), 24)
+	assert_eq(_main.find_children("EmptyCell_*", "PanelContainer", true, false).size(), 27)
+	_press("PackClose")
+	await get_tree().process_frame
+	assert_null(_main.find_child("PackPopup", true, false))
+	assert_false(bool(_main.get("_menu_inventory_open")))
+
+
+func test_escape_closes_the_modal_and_returns_focus_to_the_opener() -> void:
+	var runtime := _with_extra_wands(0)
+	await _open(runtime)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var focused := get_viewport().gui_get_focus_owner()
+	assert_not_null(focused)
+	assert_true((_main.find_child("PackPopup", true, false) as Control).is_ancestor_of(focused),
+		"Opening moves keyboard focus into the popup.")
+	_main.call("_unhandled_key_input", _cancel_key())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_null(_main.find_child("PackPopup", true, false))
+	assert_eq(get_viewport().gui_get_focus_owner(), _main.find_child("MenuInventory", true, false),
+		"Focus returns to the control that opened the Pack.")
+	assert_not_null(_main.find_child("StartRun", true, false), "The menu behind is intact.")
+
+
+func test_keyboard_focus_cannot_leave_the_open_modal() -> void:
+	var runtime := _with_extra_wands(0)
+	await _open(runtime)
+	await get_tree().process_frame
+	var popup := _main.find_child("PackPopup", true, false) as Control
+	var behind := _main.find_child("StartRun", true, false) as Button
+	assert_not_null(behind)
+	behind.focus_mode = Control.FOCUS_ALL
+	behind.grab_focus()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var focused := get_viewport().gui_get_focus_owner()
+	assert_true(focused != null and popup.is_ancestor_of(focused), "Focus on a control behind the scrim is pulled back.")
+
+
+func test_selecting_a_cell_shows_exact_compare_and_item_actions_without_saving() -> void:
+	var runtime := _with_extra_wands(0)
+	await _open(runtime)
+	var before := runtime.snapshot()
+	var bytes := _files()
+	await _press("Item_item_3")
+	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
+	assert_not_null(_main.find_child("Equip_item_3", true, false))
+	assert_not_null(_main.find_child("Deposit_item_3", true, false))
+	assert_not_null(_main.find_child("OpenPackSalvage", true, false))
+	assert_null(_main.find_child("Equip_item_2", true, false), "Only the selected item has actions.")
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(_files(), bytes, "Selecting is read-only.")
 
 
 # The pre-increase and expanded profiles use the same closed V2 wire shape.

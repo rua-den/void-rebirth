@@ -233,7 +233,7 @@ func test_post_rank_world_is_static_and_localizes_all_five_professions() -> void
 		var world_status := _node("RankIWorldStatus")
 		assert_true(_root.get_viewport_rect().encloses(world_status.get_global_rect()))
 		for optional: String in ["StartRun", "MenuInventory", "HeroPortrait", "MenuExpBar",
-				"FirstAdvancementProfessions", "MenuPackScroll"]:
+				"FirstAdvancementProfessions", "PackPopup"]:
 			assert_null(_node(optional), optional + " is absent")
 	assert_eq(_picks, [])
 	assert_eq(_requests, [])

@@ -3,6 +3,7 @@ extends GutTest
 ## and existing save writer. Only CLI args and deterministic fixture state
 ## are supplied to product entry; legacy comparison uses explicit test fixtures.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const W1 = ProfileSaveStore.V101_DIRECTORY
@@ -98,7 +99,15 @@ func _mount(args: PackedStringArray, fixture: V101ProfileRuntime = null) -> Cont
 	return main
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		if step == "PackClose":
+			await get_tree().process_frame  # A step may have just rebuilt the modal; let it lay out.
+		await _click_step(main, step)
+
+
+func _click_step(main: Control, name: String) -> void:
 	var button := main.find_child(name, true, false) as Button
 	assert_not_null(button, name)
 	if button == null:
@@ -377,16 +386,12 @@ func test_reward_flag_real_ordinary_kill_stages_once_and_return_fault_does_not_r
 	assert_eq(runtime.item(&"item_1").main_stats()[0].value, 20)
 	var after_return := _hashes()
 	await _click(c.main, "MenuInventory")
-	var scroll := c.main.find_child("InventoryScroll", true, false) as ScrollContainer
-	var view_drop := c.main.find_child("Inspect_item_6", true, false) as Control
-	assert_not_null(scroll)
+	var view_drop := c.main.find_child("Item_item_6", true, false) as Control
 	assert_not_null(view_drop)
-	if scroll != null and view_drop != null:
-		scroll.ensure_control_visible(view_drop)
-		await get_tree().process_frame
-		assert_true(scroll.get_global_rect().has_point(view_drop.get_global_rect().get_center()),
-			"Scroll the real inspection control into the visible Pack before clicking.")
-	await _click(c.main, "Inspect_item_6")
+	if view_drop != null:
+		assert_true(c.main.get_viewport_rect().has_point(view_drop.get_global_rect().get_center()),
+			"The new drop is a visible Pack cell; no scrolling is needed before clicking.")
+	await _click(c.main, "Item_item_6")
 	var selected := c.main.find_child("SelectedItemRolls", true, false) as Label
 	var equipped := c.main.find_child("EquippedItemRolls", true, false) as Label
 	assert_not_null(selected)
@@ -695,19 +700,21 @@ func test_keyboard_only_pack_equip_start_four_times_and_return() -> void:
 		return
 	await _send_keyboard_key(KEY_ENTER)
 	assert_not_null(main.find_child("PackAndEquipment", true, false))
-	if not await _tab_to("Inspect_item_1"):
-		return
+	assert_eq(_view.gui_get_focus_owner(), main.find_child("Item_item_1", true, false),
+		"Opening the modal Pack lands keyboard focus on its first item.")
 	await _send_keyboard_key(KEY_ENTER)
-	if not await _tab_to("Equip_item_1"):
+	if not await _tab_to("Equip_item_1", 2):
 		return
 	await _send_keyboard_key(KEY_ENTER)
 	var equipped: Dictionary = game.get_read_model().equipment.get("weapon", {})
 	assert_eq(equipped.get("item_instance_id"), "item_1")
 	assert_true(game.get_read_model().can_start)
-	if not await _tab_to("MenuInventory"):
-		return
-	await _send_keyboard_key(KEY_ENTER)
+	assert_true(main.find_child("PackPopup", true, false).is_ancestor_of(_view.gui_get_focus_owner()),
+		"Equipping keeps a live focus inside the open modal.")
+	await _send_keyboard_key(KEY_ESCAPE)
 	assert_null(main.find_child("PackAndEquipment", true, false))
+	assert_eq(_view.gui_get_focus_owner(), main.find_child("MenuInventory", true, false),
+		"Escape returns focus to the control that opened the Pack.")
 	if not await _tab_to("StartRun"):
 		return
 	await _send_keyboard_key(KEY_ENTER)

@@ -2,6 +2,7 @@ extends GutTest
 ## Actual Godot scene/control proof. Synthetic roster and targets are isolated
 ## test inputs; no new owner starter data or viewport pixel claims.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const Projector = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
@@ -153,7 +154,15 @@ func _button(main: Control, key: String) -> Button:
 	return button
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(main: Control, key: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, key):
+		if step == "PackClose":
+			await get_tree().process_frame  # A step may have just rebuilt the modal; let it lay out.
+		await _click_step(main, step)
+
+
+func _click_step(main: Control, key: String) -> void:
 	var button := _button(main, key)
 	if button == null:
 		return

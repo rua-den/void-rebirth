@@ -2,6 +2,7 @@ extends GutTest
 ## The actual default scene, including zero-override startup in a guarded canonical scratch profile.
 ## No new scene, public launch flag, or real player save.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const PICKER := preload("res://game/presentation/screens/classes/class_picker.gd")
@@ -100,7 +101,13 @@ func _button(main: Control, name: String) -> Button:
 	return button
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _press(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		_press_step(main, step)
+
+
+func _press_step(main: Control, name: String) -> void:
 	var button := _button(main, name)
 	if button != null:
 		assert_false(button.disabled, name)
@@ -914,6 +921,11 @@ func test_normal_entry_refuses_invalid_dependencies_and_allows_no_save_close() -
 
 ## Drive the viewport input path instead of calling Button.pressed directly.
 func _mouse_click(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		await _mouse_click_step(main, step)
+
+
+func _mouse_click_step(main: Control, name: String) -> void:
 	var button := _button(main, name)
 	if button == null:
 		return

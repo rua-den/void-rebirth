@@ -5,6 +5,7 @@ extends Control
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
+const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
@@ -32,6 +33,8 @@ var _status: Label
 var _status_toast: PanelContainer
 var _backdrop: Control
 var _inventory_panel: VBoxContainer
+## Typed (V2) Pack and Shared Stash: one centred modal mounted over the whole screen.
+var _pack_popup: Control
 var _inventory_scroll: ScrollContainer
 var _inventory_feedback: Label
 var _inventory_toggle_button: Button
@@ -416,6 +419,10 @@ func _build_presentation(model: Dictionary) -> void:
 		remove_child(_w2_skill_disclosure)
 		_w2_skill_disclosure.queue_free()
 		_w2_skill_disclosure = null
+	if is_instance_valid(_pack_popup):
+		remove_child(_pack_popup)
+		_pack_popup.queue_free()
+	_pack_popup = null
 	for child: Node in _header.get_children(): child.queue_free()
 	for child: Node in _top_hud.get_children(): child.queue_free()
 	for child: Node in _content.get_children(): child.queue_free()
@@ -432,6 +439,8 @@ func _build_presentation(model: Dictionary) -> void:
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if mode == "MENU" else BoxContainer.ALIGNMENT_BEGIN
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
+	if _pack_popup != null:
+		add_child(_pack_popup)
 	var tail := HBoxContainer.new()
 	tail.add_theme_constant_override("separation", 14)
 	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -496,9 +505,12 @@ func _toggle_inventory() -> void:
 		_inspected_item = ""
 	if _inventory_panel != null and not _inventory_open:
 		_inventory_panel.hide()
+	if _pack_popup != null and not _inventory_open:
+		_pack_popup.hide()
 	# Closed inventory content can be stale by design; rebuild from the
 	# current committed model only when the player opens/closes the panel.
 	_refresh(_current_read_model(), true)
+	_settle_pack_focus(_inventory_open, "CombatInventory")
 
 
 func _toggle_menu_inventory() -> void:
@@ -512,6 +524,25 @@ func _toggle_menu_inventory() -> void:
 		_inspected_item = ""
 		_clear_pack_salvage()
 	_refresh(_current_read_model(), true)
+	_settle_pack_focus(_menu_inventory_open, "MenuInventory")
+
+
+## The typed Pack is a modal: opening moves keyboard focus into it and closing returns it to the
+## control that opened it. Deferred so it runs after the rebuild's own focus restoration.
+func _settle_pack_focus(opened: bool, opener: String) -> void:
+	if opened:
+		if _pack_popup != null:
+			call_deferred("_focus_pack_popup")
+	else:
+		call_deferred("_restore_focus", opener)
+
+
+func _focus_pack_popup() -> void:
+	if not is_instance_valid(_pack_popup):
+		return
+	var target := PackPopup.default_focus(_pack_popup)
+	if target != null and _can_focus(target):
+		target.grab_focus()
 
 
 func _begin_discard(item_id: String) -> void:
@@ -851,6 +882,9 @@ func _fallback_menu_model() -> Dictionary:
 func _on_gui_focus_changed(control: Control) -> void:
 	if control is BaseButton and _audio != null:
 		_audio.play_ui(&"focus")
+	# Keyboard focus cannot leave the modal Pack for the screen behind its scrim.
+	if is_instance_valid(_pack_popup) and control != null and not _pack_popup.is_ancestor_of(control):
+		call_deferred("_focus_pack_popup")
 
 
 ## The facade publishes no level_up event, so presentation derives the cue from the read model
@@ -891,6 +925,8 @@ func _can_focus(target: Control) -> bool:
 	if (not target.is_visible_in_tree() or target.focus_mode == Control.FOCUS_NONE
 			or (target is BaseButton and (target as BaseButton).disabled)):
 		return false
+	if is_instance_valid(_pack_popup) and not _pack_popup.is_ancestor_of(target):
+		return false
 	# Children of a retiring layout still exist until the frame ends.
 	var ancestor: Node = target
 	while ancestor != null and ancestor != self:
@@ -907,6 +943,11 @@ func _focus_default() -> void:
 		return
 	var current := viewport.gui_get_focus_owner()
 	if current != null and _can_focus(current):
+		return
+	if is_instance_valid(_pack_popup):
+		if not _salvage_prompt.is_empty() and _restore_focus("CancelPackSalvage"):
+			return
+		_focus_pack_popup()
 		return
 	var mode := String(_last_model.get("app_state", ""))
 	var preferred: Array[String] = []
@@ -1015,7 +1056,8 @@ func _show_menu(model: Dictionary) -> void:
 			back.name = "CloseFirstAdvancement"
 			rank_panel.add_child(back)
 	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready,
-		_menu_inventory_open and not rank_read_only, _widgets, actions, _inventory_panel, rank_panel)
+		_menu_inventory_open and not rank_read_only and _pack_popup == null, _widgets, actions,
+		_inventory_panel, rank_panel)
 	if _menu_inventory_button == null:
 		return  # Rank I/recovery has no Start or Pack control.
 	var actions_column := _menu_inventory_button.get_parent()
@@ -1286,14 +1328,23 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	var character := StringName(model.get("selected_character_id", ""))
 	if _profile_ready and v101_profile_runtime != null and not character.is_empty():
 		actions["inspect_item"] = _inspect_inventory_item.bind(character)
-	var result: Dictionary = InventoryScreen.build(inventory_model, _profile_ready, _confirm_action,
-		_widgets, actions, _new_pack_item)
+	var typed := bool(model.get("v101", false))
+	var result: Dictionary
+	if typed:
+		actions["close_pack"] = _toggle_menu_inventory if String(model.get("app_state", "")) == "MENU" \
+			else _toggle_inventory
+		result = PackPopup.build(inventory_model, _profile_ready, _widgets, actions, _new_pack_item)
+		_pack_popup = result["root"]
+	else:
+		result = InventoryScreen.build(inventory_model, _profile_ready, _confirm_action,
+			_widgets, actions, _new_pack_item)
 	_inventory_scroll = result["scroll"]
 	_inventory_feedback = result["loadout_feedback"]
 	_inventory_inspection = result.get("inspect", Callable())
 	if _inventory_inspection.is_valid() and not _inspected_item.is_empty():
 		_inspect_inventory_item(_inspected_item, character)
-	return result["panel"]
+	# A typed Pack is mounted by _build_presentation as a modal, not into the layout.
+	return null if typed else result["panel"]
 
 
 func _inspect_inventory_item(id: String, character: StringName) -> void:

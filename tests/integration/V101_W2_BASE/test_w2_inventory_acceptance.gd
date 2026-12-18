@@ -5,6 +5,7 @@ extends GutTest
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const ART := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const W2 := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const SIBLINGS := ["user://saves/", ProfileSaveStore.V101_DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY]
 const DESIGN := Vector2i(1920, 1080)
@@ -135,7 +136,14 @@ func _button(node_name: String) -> Button:
 	return button if visible else null
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(node_name: String, disabled: bool = false) -> void:
+	var plan := PackPopupPlan.click_plan(_main, node_name)
+	for index: int in plan.size():
+		await _click_step(plan[index], disabled and index == plan.size() - 1)
+
+
+func _click_step(node_name: String, disabled: bool = false) -> void:
 	var button := await _button(node_name)
 	if button == null:
 		return
@@ -223,7 +231,8 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 	assert_not_null(row, node_name)
 	if row == null:
 		return
-	assert_string_contains(_label_text(row), family)
+	# A grid cell has no room for a name; its tooltip carries the family and copy number.
+	assert_string_contains(_label_text(row) + (row as Button).tooltip_text if row is Button else _label_text(row), family)
 	assert_eq(_text("ItemCopyNumber", row), "#" + number)
 	var icon := _control("ItemIcon", row)
 	assert_not_null(icon)
@@ -265,11 +274,15 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_eq(_text("CapacityChip"), "24 / 30")
 	assert_string_contains(_text("SharedStashFullHint"), "Shared Stash is full.")
 	var stash_hint := _control("SharedStashFullHint")
-	var pack_scroll := _control("MenuPackScroll")
-	assert_not_null(pack_scroll)
-	if stash_hint != null and pack_scroll != null:
-		assert_true(pack_scroll.get_global_rect().has_point(stash_hint.get_global_rect().get_center()),
+	var popup := _control("PackAndEquipment")
+	assert_not_null(popup)
+	assert_null(_control("MenuPackScroll"), "The typed Pack is a modal, not a scrolled menu column.")
+	if stash_hint != null and popup != null:
+		assert_true(_main.get_viewport_rect().encloses(popup.get_global_rect()), "The whole popup fits the 1920x1080 canvas.")
+		assert_true(_main.get_viewport_rect().has_point(stash_hint.get_global_rect().get_center()),
 			"Full Stash notice is visible on open, before scrolling.")
+	assert_eq(_control("PackGrid").get_child_count(), 30, "Pack is exactly 30 cells.")
+	assert_eq(_control("StashGrid").get_child_count(), 24, "Shared Stash is exactly 24 cells.")
 	var saved := _hashes()
 	var prior := _runtime.snapshot()
 	var full := _game.transfer_stash(&"item_3", true, _runtime.revision())
@@ -284,7 +297,7 @@ func _capacity_case(size: Vector2i) -> void:
 	_row("Item_item_4", "4", "Gloves", "", &"w2_trial_v2_gloves")
 	_row("Item_item_5", "5", "Dagger", "", &"w2_trial_v2_dagger")
 
-	var view := await _button("Inspect_item_3")
+	var view := await _button("Item_item_3")
 	if view != null:
 		view.grab_focus()
 		assert_eq(_view.gui_get_focus_owner(), view)

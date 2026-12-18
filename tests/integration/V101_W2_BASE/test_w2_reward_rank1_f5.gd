@@ -2,6 +2,7 @@ extends GutTest
 ## Actual F5 scene with its approved user argument. The disposable starting
 ## save is pre-clear; a full-health Wave 30 Warden must die to scheduled PvE.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
@@ -123,7 +124,16 @@ func _control(node_name: String) -> Control:
 	return null
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _click(node_name: String) -> bool:
+	var plan := PackPopupPlan.click_plan(_main, node_name)
+	for step: String in plan:
+		if not await _click_step(step):
+			return false
+	return true
+
+
+func _click_step(node_name: String) -> bool:
 	var button := _control(node_name) as Button
 	assert_not_null(button, node_name)
 	if button == null:
@@ -257,9 +267,10 @@ func _prepare_playable_base_alternate() -> bool:
 	# Existing real menu transfers keep the same authored Wand instance.
 	if not await _click("MenuInventory") or not await _click("Deposit_item_3"):
 		return false
-	if not await _click("Select_char_2") or not await _click("MenuInventory"):
+	# The Pack is a modal: switch character only after closing it.
+	if not await _click("PackClose") or not await _click("Select_char_2") or not await _click("MenuInventory"):
 		return false
-	if not await _click("Withdraw_item_3") or not await _click("Equip_item_3"):
+	if not await _click("Withdraw_item_3") or not await _click("Equip_item_3") or not await _click("PackClose"):
 		return false
 	assert_eq(_runtime.selected_id(), &"char_2")
 	assert_eq(_runtime.weapon_family(), &"wand")
@@ -354,7 +365,7 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	assert_not_null(_control("MenuInventory"))
 	if not await _click("MenuInventory"):
 		return
-	assert_not_null(_control("MenuPackScroll"))
+	assert_not_null(_control("PackAndEquipment"))
 	assert_null(_control("OpenFirstAdvancement"))
 	await _click("MenuInventory")
 	if not await _click("OpenFirstAdvancement") or not await _click("FirstAdvancement_warrior"):
