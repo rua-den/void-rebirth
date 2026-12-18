@@ -233,7 +233,13 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 	assert_eq(icon.size, Vector2(30, 30), "Visible icon is 30 logical pixels.")
 	assert_eq(icon.call("placeholder_text"), placeholder)
 	var texture: Texture2D = icon.call("registered_icon_texture")
-	if sealed == &"":
+	if sealed == &"w2_trial_v2_dagger":
+		assert_not_null(texture, "The canonical Dagger uses its own R01 icon.")
+		if texture != null:
+			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png")
+			assert_eq(FileAccess.get_sha256(texture.resource_path),
+				"10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2")
+	elif sealed == &"":
 		assert_null(texture, "No other family's artwork is substituted.")
 	else:
 		var approved: Texture2D = ART.find_look(sealed).get("icon")
@@ -270,7 +276,7 @@ func _capacity_case(size: Vector2i) -> void:
 	_row("Item_item_2", "2", "Slingshot", "SLG")
 	_row("Item_item_3", "3", "Wand", "", &"w1_starter_wand")
 	_row("Item_item_4", "4", "Gloves", "GLV")
-	_row("Item_item_5", "5", "Dagger", "DGR")
+	_row("Item_item_5", "5", "Dagger", "", &"w2_trial_v2_dagger")
 
 	var view := await _button("Inspect_item_3")
 	if view != null:
@@ -318,6 +324,20 @@ func _capacity_case(size: Vector2i) -> void:
 	await _click("MenuInventory")
 	assert_eq(_text("CapacityChip"), "30 / 30")
 	assert_string_contains(_text("SharedStashHeading"), "18 / 24")
+
+
+func test_real_pack_equip_keeps_the_canonical_dagger_name_and_r01_icon() -> void:
+	if not await _boot(Vector2i(1920, 1080)):
+		return
+	await _click("MenuInventory")
+	_row("Item_item_5", "5", "Dagger", "", &"w2_trial_v2_dagger")
+	await _click("Equip_item_5")
+	var model := _game.get_read_model()
+	var equipped: Dictionary = model.get("equipment", {}).get("weapon", {})
+	assert_eq(equipped.get("item_instance_id"), "item_5")
+	assert_eq(equipped.get("template_id"), "w2_trial_v2_dagger")
+	assert_eq(model.get("weapon_family"), "dagger")
+	_row("Slot_weapon", "5", "Dagger", "", &"w2_trial_v2_dagger")
 
 
 func test_inventory_720p_real_menu_paths() -> void:

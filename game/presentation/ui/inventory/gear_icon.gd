@@ -1,5 +1,5 @@
 extends Control
-## Registered W1 weapon icon or original procedural glyph for one GearDisplay entry.
+## Registered weapon icon or original procedural glyph for one GearDisplay entry.
 ## Reads presentation only; never alters inventory data.
 ## Glyphs are authored on a 100x100 canvas and scaled to the control size.
 
@@ -44,6 +44,9 @@ func registered_icon_texture() -> Texture2D:
 	var family := reward_trial_family(entry.template_id)
 	if family == &"":
 		return W1WeaponLooks.find_look(entry.template_id).get("icon") as Texture2D
+	if family == &"dagger":
+		var dagger := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		return V101W2WeaponVisuals.registered_dagger(dagger).get("icon") as Texture2D
 	if family != &"sword" and family != &"wand":
 		return null
 	var look := V101W2WeaponVisuals.find_look(entry.template_id, family, entry.slot)
@@ -61,7 +64,7 @@ func placeholder_text() -> String:
 		&"wand": return "WND" if registered_icon_texture() == null else ""
 		&"slingshot": return "SLG"
 		&"gloves": return "GLV"
-		&"dagger": return "DGR"
+		&"dagger": return "DGR" if registered_icon_texture() == null else ""
 	return ""
 
 

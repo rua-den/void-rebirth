@@ -321,6 +321,8 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 			_assert_live_seal(rig, family)
 		elif family == &"dagger":
 			_assert_live_dagger(rig)
+			preview.play_action()
+			assert_eq(rig.rendered_motion_id(), "combat_idle", "Only actual Dagger receipts authorize strikes.")
 		else:
 			_assert_neutral_on_live_body(rig)
 			preview.play_action()
@@ -373,11 +375,11 @@ func _assert_live_dagger(rig: LiveRig) -> void:
 
 func test_live_dagger_normal_and_active_follow_real_arena_receipts() -> void:
 	var normal := _witness_dagger_arena(false, false, false, 1.0)
-	assert_eq(normal.get("ordinals", []), [0])
+	assert_eq(normal.get("ordinals", []), [0], "One real Dagger normal key.")
 	var active := _witness_dagger_arena(true, false, true, -1.0)
-	assert_eq(active.get("ordinals", []), [0, 1, 2])
+	assert_eq(active.get("ordinals", []), [0, 1, 2], "Three real left-facing scaled Dagger keys.")
 	var axes: Array = active.get("axes", [])
-	assert_eq(axes.size(), 3)
+	assert_eq(axes.size(), 3, "An observed blade axis for each real contact.")
 	if axes.size() == 3:
 		assert_gt(absf((axes[0] as Vector2).angle_to(axes[2])), 0.9, "Short crossing vs. committed downward finish.")
 
@@ -389,14 +391,15 @@ func test_live_dagger_original_loss_recovers_without_a_fake_beat_or_retarget() -
 
 
 func _witness_dagger_arena(active: bool, lose_target: bool, scaled: bool, facing: float) -> Dictionary:
+	var context := "Dagger Arena active=%s loss=%s scaled=%s facing=%+.0f" % [active, lose_target, scaled, facing]
 	var diag := ValidationResult.new()
 	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
 	assert_not_null(policy, diag.summary())
 	if policy == null:
 		return {}
 	var allocation := AttributeAllocation.new()
-	assert_true(allocation.grant_levels(1, 2, AttributeAllocation.BASE))
-	assert_true(allocation.allocate(AttributeAllocation.AGI, 5))
+	assert_true(allocation.grant_levels(1, 2, AttributeAllocation.BASE), context + ": grant levels")
+	assert_true(allocation.allocate(AttributeAllocation.AGI, 5), context + ": allocate AGI")
 	var boost: Array[TypedStatContribution] = []
 	if scaled:
 		boost.append(TypedStatContribution.create(&"dagger_cue_fixture_as", StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 2500))
@@ -405,7 +408,7 @@ func _witness_dagger_arena(active: bool, lose_target: bool, scaled: bool, facing
 	if loadout == null:
 		return {}
 	var host := SimulationHost.new()
-	assert_true(host.start(1, diag, 61, &"char_1", true))
+	assert_true(host.start(1, diag, 61, &"char_1", true), context + ": start host")
 	var player := host.register_actor(loadout.player_spawn(&"char_1", 2, Vector2.ZERO), diag)
 	var target := host.register_actor(_dagger_test_foe(Vector2(24.0 * facing, 0.0)), diag)
 	var decoy := host.register_actor(_dagger_test_foe(Vector2(21.0 * facing, 0.0)), diag)
@@ -423,13 +426,13 @@ func _witness_dagger_arena(active: bool, lose_target: bool, scaled: bool, facing
 	view.render(initial, true)
 	project.prime(initial)
 	var rig := view.get_node_or_null("PlayerStickmanRig") as LiveRig
-	assert_not_null(rig)
+	assert_not_null(rig, context + ": actual Arena LiveRig")
 	if rig == null:
 		host.stop()
 		return {}
 	var action := loadout.actions[1 if active else 0]
 	var fx := view.fx_layer()
-	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, action.action_id)), &"")
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, action.action_id)), &"", context + ": admit attack")
 	var ordinals: Array[int] = []
 	var landed_ticks: Array[int] = []
 	var missing_indices: Array[int] = []
@@ -454,10 +457,10 @@ func _witness_dagger_arena(active: bool, lose_target: bool, scaled: bool, facing
 					elapsed_start = step.tick
 					if active:
 						plan.assign(row.get("planned_impact_ticks", []))
-						assert_eq(plan.size(), 3)
+						assert_eq(plan.size(), 3, context + ": three scheduler impacts")
 						if plan.size() == 3:
-							assert_eq(plan[0], row.release_tick)
-							assert_true(row.planned_impact_ticks.is_read_only())
+							assert_eq(plan[0], row.release_tick, context + ": first frozen plan tick equals release")
+							assert_true(row.planned_impact_ticks.is_read_only(), context + ": deep read-only plan")
 					else:
 						assert_false(row.has("planned_impact_ticks"), "Single-impact events keep their existing contract.")
 				SimEvent.ATTACK_HIT:
@@ -471,38 +474,40 @@ func _witness_dagger_arena(active: bool, lose_target: bool, scaled: bool, facing
 			assert_false(rig.apply_typed_action_event(incorrect), "Another victim cannot authorize the Dagger key.")
 		CombatPresentationBridge.apply_resolved(view, rows, model)
 		if not hit.is_empty():
-			assert_eq(hit.target_id, target.actor_id)
-			assert_gt(int(hit.applied_damage), 0)
-			assert_eq(rig.dagger_contact_index(), hit.impact_index)
-			assert_eq(rig.facing_direction(), facing)
-			assert_eq(rig.rendered_motion_id(), "dagger_active" if active else "dagger_normal")
+			var receipt := "%s tick=%d index=%d" % [context, step.tick, hit.impact_index]
+			assert_eq(hit.target_id, target.actor_id, receipt + ": original target")
+			assert_gt(int(hit.applied_damage), 0, receipt + ": applied HP reduction")
+			assert_eq(rig.dagger_contact_index(), hit.impact_index, receipt + ": matching live contact")
+			assert_eq(rig.facing_direction(), facing, receipt + ": aim-facing sign")
+			assert_eq(rig.rendered_motion_id(), "dagger_active" if active else "dagger_normal", receipt + ": exact live motion")
 			var expected_phase: float = [0.165, 0.55, 0.92][hit.impact_index] if active else 0.38
-			assert_almost_eq(rig.resolved_action_pose_time(), expected_phase, 0.00001)
+			assert_almost_eq(rig.resolved_action_pose_time(), expected_phase, 0.00001, receipt + ": exact motion key phase")
 			ordinals.append(hit.impact_index)
 			landed_ticks.append(step.tick)
 			axes.append(rig.rendered_pose()["sword"])
-			assert_eq(fx.count_kind(FxEffect.Kind.SLASH), 0)
+			assert_eq(fx.count_kind(FxEffect.Kind.SLASH), 0, receipt + ": no borrowed Sword arc")
 			assert_eq(fx.live_count(), effect_count + 3, "Victim spark, flash and number, no borrowed Sword effect.")
 			assert_false(rig.apply_typed_action_event(hit), "A replay cannot authorize the same index twice.")
 			CombatPresentationBridge.apply_resolved(view, rows, model)
 			assert_eq(fx.live_count(), effect_count + 3, "Shared FX admission deduplicates the same event.")
 		if not miss.is_empty():
 			missing_indices.append(miss.impact_index)
-			assert_eq(miss.miss_reason, IntentRejection.TARGET_MISSING)
-			assert_eq(rig.dagger_contact_index(), -1)
-			assert_eq(rig.rendered_motion_id(), "dagger_recovery")
+			assert_eq(miss.miss_reason, IntentRejection.TARGET_MISSING, context + ": true original target loss")
+			assert_eq(rig.dagger_contact_index(), -1, context + ": no live key on miss")
+			assert_eq(rig.rendered_motion_id(), "dagger_recovery", context + ": cancel remainder into recovery")
 			assert_eq(fx.live_count(), effect_count, "A missed contact creates no damage feedback.")
 		if lose_target and not removed and ordinals.size() == 1:
 			removed = host.remove_actor(target)
-			assert_true(removed)
+			assert_true(removed, context + ": remove original target only")
 	assert_eq(host.actor_state(decoy).hp(), 500, "Same original target only.")
 	assert_eq(rig.rendered_motion_id(), "combat_idle", "Original recovery end settles the still-held Dagger.")
 	if active and scaled and not lose_target:
 		assert_eq(landed_ticks, plan, "Only the real scheduler plan can predict exact ordinal ticks.")
-		assert_ne(landed_ticks.map(func(tick: int) -> int: return tick - elapsed_start), [8, 13, 18])
+		var offsets := landed_ticks.map(func(tick: int) -> int: return tick - elapsed_start)
+		assert_ne(offsets, [8, 13, 18], "%s: scaled offsets=%s plan=%s" % [context, offsets, plan])
 	view.set_typed_player_family(&"sword")
 	view.set_player_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
-	assert_eq(rig.dagger_contact_index(), -1)
+	assert_eq(rig.dagger_contact_index(), -1, context + ": swap drops a Dagger contact")
 	_assert_live_seal(rig, &"sword")
 	host.stop()
 	return {"ordinals": ordinals, "axes": axes, "missed": missing_indices}
