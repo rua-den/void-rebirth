@@ -12,9 +12,9 @@ const RankMenu = preload("res://game/presentation/mvp/rank_progression/v101_rank
 const RankConfirmation = preload("res://game/presentation/mvp/rank_progression/v101_rank_profession_confirmation.gd")
 const SkillProjection = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
 
-## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
+## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
-## Bound V2 context for the same scene.
+## Bound V2 context for the original scene.
 var v101_profile_runtime: V101ProfileRuntime = null
 var _widgets := Widgets.new()
 
@@ -87,37 +87,8 @@ func _ready() -> void:
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
 	var binding := ValidationResult.new()
-	var launch := V101W2PlaytestPolicy.launch_mode(_launch_user_args(), binding)
-	match launch:
-		V101W2PlaytestPolicy.Launch.INVALID:
-			profile_store = null
-			v101_profile_runtime = null
-		V101W2PlaytestPolicy.Launch.W2_REWARD_OPT_IN:
-			if profile_store != null or v101_profile_runtime != null:
-				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_reward_playtest", "launch",
-					"Conflicting profile injection. Refusing to open another save namespace.")
-				profile_store = null
-				v101_profile_runtime = null
-			else:
-				v101_profile_runtime = V101W2RewardComposer.create_rank1_candidate(binding)
-		V101W2PlaytestPolicy.Launch.W2_OPT_IN:
-			if profile_store != null or v101_profile_runtime != null:
-				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
-					"Conflicting profile injection. Refusing to open another save namespace.")
-				profile_store = null
-				v101_profile_runtime = null
-			else:
-				v101_profile_runtime = V101ProfileRuntime.create_playtest(
-					_bind_owner_w2_starters(binding), binding, _isolated_playtest_reward_fixture())
-		V101W2PlaytestPolicy.Launch.W1_DEFAULT:
-			if v101_profile_runtime != null and v101_profile_runtime.uses_w2_playtest():
-				binding.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_playtest", "launch",
-					"W2 playtest runtime requires the explicit launch option.")
-				profile_store = null
-				v101_profile_runtime = null
-			elif profile_store == null and v101_profile_runtime == null:
-				v101_profile_runtime = _bind_default_w1(binding)
-	if profile_store != null or v101_profile_runtime != null:
+	_bind_entry_profile(binding)
+	if binding.is_valid() and (profile_store != null or v101_profile_runtime != null):
 		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
 		_game.state_changed.connect(_on_state_changed)
 		_game.simulation_advanced.connect(_on_simulation_advanced)
@@ -149,28 +120,21 @@ func _launch_user_args() -> PackedStringArray:
 	return OS.get_cmdline_user_args()
 
 
-## Actual explicit launch uses the approved immutable starter catalog.
-## Test subclasses may replace this method, not mutate running owner data.
-func _bind_owner_w2_starters(diag: ValidationResult) -> V101W2PlaytestPolicy:
-	return V101W2PlaytestPolicy.create_owner_kit(diag)
-
-
-## A fixture seam for isolated runtime proof. Normal and playtest launch do not
-## infer W2 XP, mastery or drop tables from W1.
-func _isolated_playtest_reward_fixture() -> V101ConquestRewards.Pilot:
-	return null
-
-
-## Composition only: no local stock fallback or profile I/O if W1 content cannot bind.
-func _bind_default_w1(diag: ValidationResult) -> V101ProfileRuntime:
-	var catalog := V101W1BattleContent.item_catalog()
-	var store := ProfileSaveStore.create_v101(catalog, diag)
-	if store == null:
-		return null
-	var pilot := V101ConquestRewards.create_representative_pilot(catalog, diag)
-	if pilot == null:
-		return null
-	return V101ProfileRuntime.create(store, catalog, diag, pilot)
+## Product entry: validated W2 only. A subclass in the excluded test tree can
+## replace this binding explicitly; no startup flag or setting selects a fixture.
+func _bind_entry_profile(diag: ValidationResult) -> void:
+	var launch := V101W2PlaytestPolicy.launch_mode(_launch_user_args(), diag)
+	if launch != V101W2PlaytestPolicy.Launch.W2_REWARD_OPT_IN or not diag.is_valid():
+		profile_store = null
+		v101_profile_runtime = null
+		return
+	if profile_store != null or v101_profile_runtime != null:
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_reward_playtest", "launch",
+			"Conflicting profile injection. Refusing to open another save namespace.")
+		profile_store = null
+		v101_profile_runtime = null
+		return
+	v101_profile_runtime = V101W2RewardComposer.create_rank1_candidate(diag)
 
 
 func _uses_v101_profile() -> bool:
