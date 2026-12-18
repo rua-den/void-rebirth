@@ -124,9 +124,10 @@ func test_exact_copy_compares_same_slot_and_inspection_does_not_save() -> void:
 		var glyph := row.find_child("ItemIcon", true, false) as Control
 		assert_not_null(glyph)
 		if glyph != null:
-			assert_eq(glyph.custom_minimum_size, Vector2(30, 30))
-		assert_gte(row.size.x, 48.0, "The 30 px icon sits inside a larger pointer target.")
-		assert_gte(row.size.y, 48.0, "The 30 px icon sits inside a larger pointer target.")
+			assert_gte(glyph.size.x, 48.0, "The icon is large inside its cell.")
+			assert_true(row.get_global_rect().encloses(glyph.get_global_rect()))
+		assert_gte(row.size.x, 48.0, "The cell is a generous pointer target.")
+		assert_gte(row.size.y, 48.0, "The cell is a generous pointer target.")
 	await _press("Item_item_3")
 	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
 	assert_string_contains(_text("SelectedItemRolls"), "+33")
@@ -197,10 +198,10 @@ func test_pack_opens_as_a_centered_modal_with_title_capacity_close_and_fixed_gri
 	assert_eq((_main.find_child("PackTitle", true, false) as Label).text, "PACK & EQUIPMENT")
 	assert_eq(((_main.find_child("CapacityChip", true, false) as Control).get_child(0) as Label).text, "3 / 30")
 	assert_not_null(_main.find_child("PackClose", true, false))
-	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_child_count(), 30)
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_meta("slots"), 30)
 	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).columns, 6)
-	assert_eq((_main.find_child("StashGrid", true, false) as GridContainer).get_child_count(), 24)
-	assert_eq(_main.find_children("EmptyCell_*", "PanelContainer", true, false).size(), 27)
+	assert_eq((_main.find_child("StashGrid", true, false) as GridContainer).get_meta("slots"), 24)
+	assert_eq((_main.find_child("PackGrid", true, false) as GridContainer).get_child_count(), 3, "Only filled cells are nodes.")
 	_press("PackClose")
 	await get_tree().process_frame
 	assert_null(_main.find_child("PackPopup", true, false))

@@ -125,7 +125,7 @@ func test_full_pack_can_store_and_take_same_instance_in_actual_safe_menu() -> vo
 	var hint := main.find_child("TypedPackCapacityHint", true, false)
 	assert_not_null(hint)
 	if hint != null:
-		assert_string_contains((hint.get_child(0) as Label).text, "Store an item in Shared Stash")
+		assert_string_contains((hint as Control).tooltip_text, "Store an item in Shared Stash")
 	await _click(main, "Item_item_3")  # Item actions belong to the selected cell.
 	var stale := _button(main, "Deposit_item_3").pressed.get_connections()[0]["callable"] as Callable
 	var original_graph := runtime.snapshot().duplicate(true)

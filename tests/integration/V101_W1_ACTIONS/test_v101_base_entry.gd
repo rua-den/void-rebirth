@@ -1069,10 +1069,13 @@ func test_v2_running_render_fps_is_bounded_and_independent_of_combat_speed() -> 
 		var bounds := fps.get_global_rect()
 		assert_true(main.get_viewport_rect().encloses(bounds))
 		assert_false(bounds.intersects(_button(main, "CombatInventory").get_global_rect()))
+		# The Pack popup is a modal that covers 85-90% of the screen by owner request (it supersedes
+		# the older small popup), so it now sits above this HUD readout by design: the readout stays
+		# mounted, unchanged and on screen, and the scrim dims it with the rest of the HUD.
 		var pack := main.find_child("PackAndEquipment", true, false) as Control
 		assert_not_null(pack)
 		if pack != null:
-			assert_false(bounds.intersects(pack.get_global_rect()))
+			assert_true(main.get_viewport_rect().encloses(pack.get_global_rect()))
 	main.set("sample", -1)
 	main.call("_process", 0.25)
 	assert_eq(fps.text, "FPS —", "Unavailable data is not presented as measured zero or a stale number.")
@@ -2612,7 +2615,10 @@ func _assert_w1_registered_pack_icon(main: Control, row_name: String, stem: Stri
 	assert_not_null(card)
 	if card == null:
 		return
-	var icon := card.get_child(0).get_child(0)
+	var icon := card.find_child("ItemIcon", true, false)
+	assert_not_null(icon, "The actual Pack cell or slot owns an item icon.")
+	if icon == null:
+		return
 	assert_true(icon.has_method("registered_icon_texture"), "The actual Pack row owns the registered icon.")
 	if not icon.has_method("registered_icon_texture"):
 		return

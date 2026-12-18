@@ -182,6 +182,10 @@ func _popup(model: Dictionary, calls: Array[String], extra: Dictionary = {}, rea
 	return built
 
 
+func _notice_text(notice: Control) -> String:
+	return ((notice.get_child(0) as Control).get_child(1) as Label).text
+
+
 func _chip_text(root: Node, chip_name: String) -> String:
 	return ((root.find_child(chip_name, true, false) as Control).get_child(0) as Label).text
 
@@ -196,24 +200,91 @@ func test_pack_grid_is_always_six_columns_by_five_rows_of_thirty_cells() -> void
 		var root: Control = _popup(_typed_model(count), calls)["root"]
 		var grid := root.find_child("PackGrid", true, false) as GridContainer
 		assert_eq(grid.columns, 6, "%d items" % count)
-		assert_eq(grid.get_child_count(), 30, "%d items always draw 30 cells" % count)
+		assert_eq(grid.get_meta("slots"), 30, "%d items always show 30 cells" % count)
+		assert_eq((root.find_child("PackGridSlots", true, false) as Control).get("slots"), 30)
+		assert_eq(grid.get_child_count(), count, "Only filled cells are nodes; one backdrop draws all 30 frames.")
 		assert_eq(root.find_children("Item_*", "Button", true, false).size(), count)
-		assert_eq(root.find_children("EmptyCell_*", "PanelContainer", true, false).size(), 30 - count)
 		assert_eq(_chip_text(root, "CapacityChip"), "%d / 30" % count)
 
 
-func test_cells_are_larger_pointer_targets_around_a_thirty_pixel_icon() -> void:
+## The popup in a SubViewport of an exact size, as the real screen lays it out.
+func _in_viewport(size: Vector2i, model: Dictionary, calls: Array[String]) -> Dictionary:
+	var viewport := SubViewport.new()
+	viewport.size = size
+	viewport.disable_3d = true
+	add_child_autofree(viewport)
+	var holder := {}
+	var actions := {
+		"unequip": func(_slot: StringName): pass, "equip": func(_id: String): pass,
+		"transfer_stash": func(id: String, deposit: bool): calls.append(("store:" if deposit else "take:") + id),
+		"close_pack": func(): calls.append("close"),
+	}
+	var built: Dictionary = PackPopup.build(model, true, Widgets.new(), actions)
+	viewport.add_child(built["root"])
+	await wait_process_frames(3)
+	built["viewport"] = viewport
+	return built
+
+
+func test_cells_are_large_targets_with_a_large_icon_at_1080() -> void:
 	var calls: Array[String] = []
-	var root: Control = _popup(_typed_model(3), calls)["root"]
-	await wait_process_frames(2)
+	var built := await _in_viewport(Vector2i(1920, 1080), _typed_model(3, 2), calls)
+	var root: Control = built["root"]
 	var cell := root.find_child("Item_item_2", true, false) as Button
 	var icon := cell.find_child("ItemIcon", true, false) as Control
-	assert_gte(cell.size.x, 48.0)
-	assert_gte(cell.size.y, 48.0)
-	assert_eq(icon.custom_minimum_size, Vector2(30, 30))
-	assert_eq(icon.size, Vector2(30, 30), "The visible icon is exactly 30 logical px inside the larger target.")
+	assert_gte(cell.size.x, 80.0, "A cell is about 80-96 px, not the old 60 px.")
+	assert_lte(cell.size.x, 96.0)
+	assert_eq(cell.size.x, cell.size.y, "Cells are square.")
+	assert_gte(icon.size.x, 50.0, "The icon is clearly larger than the old 30 px.")
+	assert_eq(icon.size.x, roundf(cell.size.x * 0.64), "Whole-pixel icon inside the cell.")
 	assert_true(cell.get_global_rect().encloses(icon.get_global_rect()))
 	assert_eq(cell.focus_mode, Control.FOCUS_ALL)
+	assert_gte((cell.find_child("ItemCopyNumber", true, false) as Label).label_settings.font_size, 18,
+		"The #N copy number stays readable.")
+
+
+func test_popup_covers_most_of_the_viewport_and_fits_both_resolutions() -> void:
+	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		for state: String in ["MENU", "RUNNING"]:
+			var calls: Array[String] = []
+			var built := await _in_viewport(size, _typed_model(30, 24, state), calls)
+			var view_rect := Rect2(Vector2.ZERO, Vector2(size))
+			var panel := built["panel"] as Control
+			var surface := panel.get_global_rect().grow_individual(22.0, 16.0, 22.0, 16.0)
+			var label := "%s %s" % [size, state]
+			assert_true(view_rect.encloses(surface), "The whole surface is on screen at " + label)
+			assert_gte(surface.size.x, size.x * 0.85, "At least 85% wide at " + label)
+			assert_lte(surface.size.x, size.x * 0.90, "At most 90% wide at " + label)
+			assert_gte(surface.size.y, size.y * 0.85, "At least 85% tall at " + label)
+			assert_lt(surface.get_center().distance_to(view_rect.get_center()), 4.0, "Centred at " + label)
+			var cell := (built["root"] as Control).find_child("Item_item_2", true, false) as Control
+			assert_true(view_rect.encloses(cell.get_global_rect()), "Cells are on screen at " + label)
+			var last := (built["root"] as Control).find_child("Item_item_30", true, false) as Control
+			assert_true(view_rect.encloses(last.get_global_rect()), "The 30th cell is on screen at " + label)
+			if state == "MENU":
+				var stash_last := (built["root"] as Control).find_child("StashItem_item_123", true, false) as Control
+				assert_true(view_rect.encloses(stash_last.get_global_rect()), "The 24th Stash cell is on screen at " + label)
+			# Nothing inside may overhang the popup: columns and the whole body stay within the content box.
+			var body := (built["root"] as Control).find_child("PackBody", true, false) as Control
+			assert_true(panel.get_global_rect().grow(1.0).encloses(body.get_global_rect()), "Body inside the popup at " + label)
+			if size.x == 1920:
+				assert_gte(cell.size.x, 80.0 if state == "MENU" else 90.0, "Large cells at 1080p " + label)
+
+
+func test_layout_rule_is_pure_and_monotonic() -> void:
+	var big := PackPopup.layout_for(Vector2(1920, 1080), true)
+	var small := PackPopup.layout_for(Vector2(1280, 720), true)
+	var battle := PackPopup.layout_for(Vector2(1920, 1080), false)
+	assert_gte(big["cell"], 80.0)
+	assert_lte(big["cell"], PackPopup.CELL_MAX)
+	assert_gte(small["cell"], PackPopup.CELL_MIN)
+	assert_lt(small["cell"], big["cell"], "A smaller viewport shrinks cells instead of overflowing.")
+	assert_gte(battle["cell"], big["cell"], "Battle has no Stash and may use larger cells.")
+	assert_eq(PackPopup.layout_for(Vector2(1920, 1080), true), big, "Same input, same geometry.")
+	for geometry: Dictionary in [big, small, battle]:
+		var content: Vector2 = geometry["content"]
+		var columns: float = geometry["grid_width"] + geometry["equipment_width"] + PackPopup.MIDDLE_MIN_WIDTH + 2.0 * PackPopup.COLUMN_GAP
+		assert_lte(columns, content.x, "Three columns fit the content box.")
 
 
 func test_cells_show_copy_number_quality_tint_and_only_the_newest_marker() -> void:
@@ -227,22 +298,26 @@ func test_cells_show_copy_number_quality_tint_and_only_the_newest_marker() -> vo
 		var copy := root.find_child(id.replace("item_", "Item_item_"), true, false).find_child("ItemCopyNumber", true, false) as Label
 		assert_eq(copy.text, "#" + id.trim_prefix("item_"))
 	assert_eq(root.find_children("NewLoot_*", "Control", true, false).size(), 1)
+	assert_eq((root.find_child("NewLoot_item_3", true, false) as Label).text, "NEW")
 	assert_not_null(root.find_child("NewLoot_item_3", true, false))
 	assert_null(root.find_child("NewLoot_item_1", true, false))
-	var gold := (root.find_child("Item_item_1", true, false).get_theme_stylebox("normal") as StyleBoxFlat).border_color
-	var bronze := (root.find_child("Item_item_2", true, false).get_theme_stylebox("normal") as StyleBoxFlat).border_color
+	var gold: Color = root.find_child("Item_item_1", true, false).get("tint")
+	var bronze: Color = root.find_child("Item_item_2", true, false).get("tint")
 	assert_ne(gold, bronze, "Quality tints the cell frame.")
+	var frames: Dictionary = (root.find_child("PackGridSlots", true, false) as Control).get("frames")
+	assert_ne(frames[0], frames[1], "The backdrop draws a different frame for each quality.")
 	assert_eq(calls, [])
 
 
-func test_empty_cells_are_faint_outlines_that_never_take_focus_or_pointer() -> void:
+func test_empty_slots_are_one_backdrop_that_never_takes_focus_or_pointer() -> void:
 	var calls: Array[String] = []
 	var root: Control = _popup(_typed_model(2), calls)["root"]
-	var empty := root.find_child("EmptyCell_3", true, false) as PanelContainer
-	assert_not_null(empty)
-	assert_eq(empty.focus_mode, Control.FOCUS_NONE)
-	assert_eq(empty.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	assert_lt((empty.get_theme_stylebox("panel") as StyleBoxFlat).border_color.a, 0.2, "A faint outline, not a button.")
+	var backdrop := root.find_child("PackGridSlots", true, false) as Control
+	assert_not_null(backdrop)
+	assert_eq(backdrop.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(backdrop.focus_mode, Control.FOCUS_NONE)
+	assert_eq(root.find_child("PackGrid", true, false).get_child_count(), 2, "No placeholder node per empty slot.")
+	assert_null(root.find_child("EmptyCell_3", true, false))
 
 
 func test_stash_is_a_six_by_four_grid_only_in_the_menu() -> void:
@@ -250,7 +325,9 @@ func test_stash_is_a_six_by_four_grid_only_in_the_menu() -> void:
 	var root: Control = _popup(_typed_model(2, 5), calls)["root"]
 	var grid := root.find_child("StashGrid", true, false) as GridContainer
 	assert_eq(grid.columns, 6)
-	assert_eq(grid.get_child_count(), 24)
+	assert_eq(grid.get_meta("slots"), 24)
+	assert_eq((root.find_child("StashGridSlots", true, false) as Control).get("slots"), 24)
+	assert_eq(grid.get_child_count(), 5)
 	assert_eq(root.find_children("StashItem_*", "Button", true, false).size(), 5)
 	assert_string_contains((root.find_child("SharedStashHeading", true, false) as Label).text, "5 / 24")
 	var battle: Control = _popup(_typed_model(2, 5, "RUNNING"), calls)["root"]
@@ -348,17 +425,20 @@ func test_full_pack_and_full_stash_keep_their_exact_notices() -> void:
 	var calls: Array[String] = []
 	var full_pack: Control = _popup(_typed_model(30), calls)["root"]
 	assert_eq(full_pack.find_child("CapacityChip", true, false).theme_type_variation, &"ChipDanger")
-	assert_string_contains(((full_pack.find_child("TypedPackCapacityHint", true, false) as Control).get_child(0) as Label).text,
-		"Pack full. New drops can be lost. Store an item in Shared Stash to make space.")
+	var pack_hint := full_pack.find_child("TypedPackCapacityHint", true, false) as Control
+	assert_eq(_notice_text(pack_hint), "Pack full. Drops can be lost.", "The on-screen notice is one short line.")
+	assert_string_contains(pack_hint.tooltip_text, "Pack full. New drops can be lost. Store an item in Shared Stash to make space.")
 	var both: Control = _popup(_typed_model(30, 24), calls)["root"]
-	assert_string_contains(((both.find_child("TypedPackCapacityHint", true, false) as Control).get_child(0) as Label).text,
+	assert_string_contains((both.find_child("TypedPackCapacityHint", true, false) as Control).tooltip_text,
 		"Shared Stash is also full.")
-	assert_string_contains(((both.find_child("SharedStashFullHint", true, false) as Control).get_child(0) as Label).text,
-		"Shared Stash and Pack are full. TAKE needs a free Pack slot.")
+	var both_hint := both.find_child("SharedStashFullHint", true, false) as Control
+	assert_eq(_notice_text(both_hint), "Shared Stash and Pack are full.")
+	assert_string_contains(both_hint.tooltip_text, "TAKE needs a free Pack slot.")
 	var stash_only := _typed_model(5, 24)
 	var hint_root: Control = _popup(stash_only, calls)["root"]
-	assert_string_contains(((hint_root.find_child("SharedStashFullHint", true, false) as Control).get_child(0) as Label).text,
-		"Shared Stash is full. Take an item to make space.")
+	var stash_hint := hint_root.find_child("SharedStashFullHint", true, false) as Control
+	assert_eq(_notice_text(stash_hint), "Shared Stash is full.")
+	assert_string_contains(stash_hint.tooltip_text, "Take an item to make space.")
 	(hint_root.find_child("Item_item_2", true, false) as Button).pressed.emit()
 	var store := hint_root.find_child("Deposit_item_2", true, false) as Button
 	assert_true(store.disabled)
@@ -410,7 +490,7 @@ func test_live_battle_swap_exposes_only_weapon_swap_with_exact_queued_state() ->
 func test_commands_are_disabled_when_the_profile_is_not_ready_but_cells_still_exist() -> void:
 	var calls: Array[String] = []
 	var root: Control = _popup(_typed_model(2), calls, {}, false)["root"]
-	assert_eq(root.find_child("PackGrid", true, false).get_child_count(), 30)
+	assert_eq(root.find_child("PackGrid", true, false).get_meta("slots"), 30)
 	(root.find_child("Item_item_1", true, false) as Button).pressed.emit()
 	var equip := root.find_child("Equip_item_1", true, false) as Button
 	assert_true(equip.disabled)
@@ -467,44 +547,185 @@ func test_tab_moves_between_zones_and_arrows_walk_the_grid() -> void:
 	assert_eq(walked, ["Item_item_1", "Item_item_2", "Item_item_3", "Item_item_4", "Item_item_5", "Item_item_6"])
 
 
-func test_w2_stat_chips_keep_numeric_labels_and_distinct_semantic_icons() -> void:
+func test_stat_strip_keeps_numbers_and_distinct_semantic_icons() -> void:
 	var stats := {"max_hp": 217, "physical_atk": 54, "magic_atk": 17, "physical_def": 26, "magic_def": 13}
 	var model := _typed_model(0)
 	model.merge({"w2_playtest": true, "stats": stats}, true)
 	var calls: Array[String] = []
 	var panel: Control = _popup(model, calls)["panel"]
-	var row := panel.find_child("StatRow", true, false) as HBoxContainer
-	assert_eq(row.get_child_count(), 5)
-	var expected := {
-		"max_hp": ["HP  217", "hp"],
-		"physical_atk": ["P ATK  54", "sword"],
-		"magic_atk": ["M ATK  17", "staff"],
-		"physical_def": ["P DEF  26", "shield_physical"],
-		"magic_def": ["M DEF  13", "shield_magic"],
-	}
+	var strip := panel.find_child("StatRow", true, false) as Control
+	assert_eq(strip.get("values"), [["max_hp", 217], ["physical_atk", 54], ["magic_atk", 17],
+		["physical_def", 26], ["magic_def", 13]])
+	assert_string_contains(strip.tooltip_text, "P ATK 54")
+	var expected := {"max_hp": "hp", "physical_atk": "sword", "magic_atk": "staff",
+		"physical_def": "shield_physical", "magic_def": "shield_magic"}
+	var seen: Dictionary = {}
 	for stat_id: String in expected:
-		var chip := row.get_node("Stat_" + stat_id) as Control
-		var label := chip.find_child("Value", true, false) as Label
-		var icon := chip.find_child("Icon", true, false) as TextureRect
-		assert_eq(label.text, expected[stat_id][0])
-		assert_not_null(icon.texture, stat_id)
-		if icon.texture != null:
-			assert_eq(icon.texture.resource_path.get_file(), "icon_%s.svg" % expected[stat_id][1])
-		assert_gte(icon.custom_minimum_size.x, 22.0)
-		assert_eq(icon.focus_mode, Control.FOCUS_NONE)
+		assert_eq(PackPopup.STAT_ICONS[stat_id], expected[stat_id])
+		var texture := Widgets.icon(String(PackPopup.STAT_ICONS[stat_id]))
+		assert_not_null(texture, stat_id)
+		if texture != null:
+			assert_eq(texture.resource_path.get_file(), "icon_%s.svg" % expected[stat_id])
+		seen[expected[stat_id]] = true
+	assert_eq(seen.size(), 5, "Five different glyphs.")
+	assert_eq(strip.mouse_filter, Control.MOUSE_FILTER_PASS)
 
 
-func test_w2_combat_stat_strip_is_compact_and_all_eight_slot_cards_exist() -> void:
+func test_combat_popup_has_the_stat_strip_and_all_eight_slot_cards() -> void:
 	var stats := {"max_hp": 1850, "physical_atk": 420, "magic_atk": 375, "physical_def": 113, "magic_def": 90}
 	var model := _typed_model(0, 0, "RUNNING")
 	model.merge({"w2_playtest": true, "stats": stats}, true)
 	var calls: Array[String] = []
 	var panel: Control = _popup(model, calls)["panel"]
-	panel.theme = preload("res://assets/ui/theme/void_theme.tres")
-	var row := panel.find_child("StatRow", true, false) as HBoxContainer
-	assert_eq(row.get_child_count(), 5)
-	assert_lte(row.get_combined_minimum_size().y, 28.0, "Keep the stat strip to one line.")
-	var physical := row.get_node("Stat_physical_atk") as Control
-	assert_eq((physical.find_child("Value", true, false) as Label).text, "P ATK 420")
-	assert_gte((physical.find_child("Icon", true, false) as TextureRect).custom_minimum_size.x, 19.0)
+	var strip := panel.find_child("StatRow", true, false) as Control
+	assert_lte(strip.get_combined_minimum_size().y, 56.0, "Keep the stat strip to one line.")
+	assert_eq(strip.get("values")[1], ["physical_atk", 420])
 	assert_eq(panel.find_children("Slot_*", "PanelContainer", true, false).size(), V101ItemTemplate.SLOT_ORDER.size())
+
+
+func _walk(node: Node, found: Array[Node]) -> void:
+	found.append(node)
+	for child: Node in node.get_children():
+		_walk(child, found)
+
+
+func test_popup_is_light_no_per_cell_panels_theme_overrides_or_per_frame_work() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(30, 24), calls)["root"]
+	var nodes: Array[Node] = []
+	_walk(root, nodes)
+	# 54 cells at most one node for the cell, one icon and one number; plus the fixed chrome.
+	assert_lt(nodes.size(), 54 * 3 + 120, "Node budget for a full Pack and Stash.")
+	var empty: Control = _popup(_typed_model(5, 0), calls)["root"]
+	var empty_nodes: Array[Node] = []
+	_walk(empty, empty_nodes)
+	assert_lt(empty_nodes.size(), 130, "A typical Pack of five items.")
+	var cell := root.find_child("Item_item_1", true, false) as Button
+	assert_false(cell.has_theme_stylebox_override("normal"), "No per-cell normal/hover/pressed boxes.")
+	assert_false(cell.has_theme_stylebox_override("hover"))
+	assert_true(cell.flat)
+	assert_eq(cell.get_theme_stylebox("focus"), (root.find_child("Item_item_2", true, false) as Button).get_theme_stylebox("focus"),
+		"Cells share one focus box.")
+	assert_eq(cell.get_child_count(), 2, "A cell is the button, its icon and its number only.")
+	for node: Node in nodes:
+		assert_false(node.is_processing() or node.is_physics_processing(), "No per-frame work: " + String(node.name))
+
+
+func test_selection_restyles_in_place_without_rebuilding_cells() -> void:
+	var calls: Array[String] = []
+	var built := _popup(_typed_model(6), calls)
+	var root: Control = built["root"]
+	var first := root.find_child("Item_item_1", true, false) as Button
+	var second := root.find_child("Item_item_2", true, false) as Button
+	var backdrop := root.find_child("PackGridSlots", true, false) as Control
+	var before: Dictionary = backdrop.get("frames").duplicate()
+	first.pressed.emit()
+	var frames: Dictionary = backdrop.get("frames")
+	assert_ne(frames[0], before.get(0), "The selected cell gets the gold frame.")
+	second.pressed.emit()
+	assert_true(is_instance_valid(first) and root.find_child("Item_item_1", true, false) == first, "Same cell nodes.")
+	assert_eq(backdrop.get("frames")[0], before[0], "The previous selection returns to its quality frame.")
+	assert_ne(backdrop.get("frames")[1], before[1])
+
+
+
+
+# --- Item icons: every registered weapon family draws its real icon, the Slingshot included -----
+
+const FAMILY_ICONS: Dictionary = {
+	&"sword": "res://assets/characters/equipment/w1_r02/sunedge_icon.png",
+	&"wand": "res://assets/characters/equipment/w1_r02/emberwood_icon.png",
+	&"gloves": "res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png",
+	&"dagger": "res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png",
+	&"slingshot": "res://assets/characters/equipment/w2_r01/wooden_slingshot_icon.png",
+}
+
+
+func _trial_look(family: StringName) -> GearDisplay.Entry:
+	var id := V101W2TrialWeaponDefinitions.schema2_template_id(family)
+	var look := GearDisplay.describe(id, &"weapon")
+	look.known = true
+	look.tier = 1
+	return look
+
+
+func test_every_trial_family_icon_resolves_to_its_registered_texture_and_none_falls_back_to_text() -> void:
+	for family: StringName in FAMILY_ICONS:
+		var icon: Control = GearIcon.create(_trial_look(family), 56.0)
+		add_child_autofree(icon)
+		var texture: Texture2D = icon.call("registered_icon_texture")
+		assert_not_null(texture, "%s has a registered icon" % family)
+		if texture != null:
+			assert_eq(texture.resource_path, FAMILY_ICONS[family], String(family))
+			assert_eq(texture.get_size(), Vector2(128, 128))
+		assert_eq(icon.call("placeholder_text"), "", "%s shows art, not a text marker" % family)
+
+
+func test_a_missing_slingshot_registration_fails_closed_to_its_own_marker_not_another_weapon() -> void:
+	var ghost: Control = GearIcon.create(_trial_look(&"slingshot"), 56.0, true)
+	add_child_autofree(ghost)
+	assert_null(ghost.call("registered_icon_texture"), "An empty-slot ghost never shows an item's art.")
+	var unknown := _trial_look(&"slingshot")
+	unknown.known = false
+	var other: Control = GearIcon.create(unknown, 56.0)
+	add_child_autofree(other)
+	assert_null(other.call("registered_icon_texture"))
+
+
+func test_slingshot_icon_is_drawn_in_the_pack_grid_stash_and_equipment_slot() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(2, 1)
+	var slingshot := {"item_instance_id": "item_7", "template_id": "w2_trial_v2_slingshot", "slot_id": "weapon",
+		"tier": 1, "quality_id": "bronze", "weapon_family": "slingshot"}
+	model["inventory"][1] = slingshot.duplicate()
+	model["inventory"][1]["item_instance_id"] = "item_2"
+	model["stash"][0] = slingshot.duplicate()
+	model["stash"][0]["item_instance_id"] = "item_100"
+	model["equipment"] = {"weapon": slingshot}
+	var root: Control = _popup(model, calls)["root"]
+	for holder: String in ["Item_item_2", "StashItem_item_100", "Slot_weapon"]:
+		var icon := root.find_child(holder, true, false).find_child("ItemIcon", true, false) as Control
+		var texture: Texture2D = icon.call("registered_icon_texture")
+		assert_not_null(texture, holder)
+		if texture != null:
+			assert_eq(texture.resource_path, FAMILY_ICONS[&"slingshot"], holder)
+		assert_eq(icon.call("placeholder_text"), "", holder)
+	# The selected-item detail and the compare column draw the same icon.
+	(root.find_child("Item_item_2", true, false) as Button).pressed.emit()
+	var selected := root.find_child("SelectedItemRolls", true, false)
+	assert_not_null(selected.find_child("DetailIcon", true, false))
+
+
+func test_shared_plate_and_frame_resources_are_reused() -> void:
+	assert_eq(GearIcon.plate_box(Color("6a9ad8")), GearIcon.plate_box(Color("6a9ad8")))
+	assert_ne(GearIcon.plate_box(Color("6a9ad8")), GearIcon.plate_box(Color("b48cff")))
+	var one := GearIcon.frame_box(Color("17202b"), Color("c98a4b"), 8, 2)
+	assert_eq(one, GearIcon.frame_box(Color("17202b"), Color("c98a4b"), 8, 2))
+	assert_not_null(one.texture)
+	assert_eq(one.texture_margin_left, 12.0)
+
+
+func test_compare_marks_better_and_worse_rolls_and_keeps_the_complete_text() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(3)
+	var equipped: Dictionary = _detail("item_9")["selected"]
+	equipped["main_rolls"] = [{"affix_id": "", "stat_id": "physical_atk", "kind": "flat", "value": 30}]
+	model["equipment"] = {"weapon": equipped}
+	var built := _popup(model, calls, {"detail_for": func(id: String) -> Dictionary: return _detail(id, equipped)})
+	var root: Control = built["root"]
+	(root.find_child("Item_item_1", true, false) as Button).pressed.emit()
+	var selected := root.find_child("SelectedItemRolls", true, false) as Label
+	var rows: Array = selected.get("rows")
+	assert_eq(rows.size(), 1)
+	assert_eq(rows[0]["delta"], -1, "21 against the equipped 30 is worse.")
+	assert_string_contains(selected.text, "Physical Atk: +21")
+	assert_string_contains(selected.text, "SELECTED")
+	assert_eq(selected.lines_skipped, 2, "The two header lines are drawn as icon and title instead.")
+	var worn := root.find_child("EquippedItemRolls", true, false) as Label
+	assert_eq((worn.get("rows") as Array)[0]["delta"], 0, "The equipped side has no marks.")
+	equipped["main_rolls"][0]["value"] = 10
+	built["inspect"].call(_detail("item_3", equipped))
+	assert_eq((selected.get("rows") as Array)[0]["delta"], 1, "21 against 10 is better.")
+	built["inspect"].call({})
+	assert_true(root.find_child("ItemPrompt", true, false).visible)
+	assert_false(root.find_child("ItemComparison", true, false).visible)

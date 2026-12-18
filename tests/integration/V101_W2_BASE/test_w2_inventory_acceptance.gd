@@ -238,8 +238,8 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 	assert_not_null(icon)
 	if icon == null:
 		return
-	assert_eq(icon.custom_minimum_size, Vector2(30, 30))
-	assert_eq(icon.size, Vector2(30, 30), "Visible icon is 30 logical pixels.")
+	assert_gte(icon.size.x, 40.0, "The icon is large, not the old 30 px.")
+	assert_almost_eq(icon.size.x, icon.size.y, 0.01, "The icon is square.")
 	assert_eq(icon.call("placeholder_text"), placeholder)
 	var texture: Texture2D = icon.call("registered_icon_texture")
 	if sealed == &"w2_trial_v2_dagger":
@@ -254,6 +254,12 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png")
 			assert_eq(FileAccess.get_sha256(texture.resource_path),
 				"f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a")
+	elif sealed == &"w2_trial_v2_slingshot":
+		assert_not_null(texture, "The canonical Slingshot uses its registered R01 icon, not the SLG text.")
+		if texture != null:
+			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/wooden_slingshot_icon.png")
+			assert_eq(FileAccess.get_sha256(texture.resource_path),
+				"d49f7dabe0d55b44cafc5fa52c6672d8e1c89bb756409df0d5e6cbf924f52487")
 	elif sealed == &"":
 		assert_null(texture, "No other family's artwork is substituted.")
 	else:
@@ -281,8 +287,9 @@ func _capacity_case(size: Vector2i) -> void:
 		assert_true(_main.get_viewport_rect().encloses(popup.get_global_rect()), "The whole popup fits the 1920x1080 canvas.")
 		assert_true(_main.get_viewport_rect().has_point(stash_hint.get_global_rect().get_center()),
 			"Full Stash notice is visible on open, before scrolling.")
-	assert_eq(_control("PackGrid").get_child_count(), 30, "Pack is exactly 30 cells.")
-	assert_eq(_control("StashGrid").get_child_count(), 24, "Shared Stash is exactly 24 cells.")
+	assert_eq(_control("PackGrid").get_meta("slots"), 30, "Pack is exactly 30 cells.")
+	assert_eq(_control("StashGrid").get_meta("slots"), 24, "Shared Stash is exactly 24 cells.")
+	assert_eq(_control("PackGrid").get_child_count(), 24, "Only the 24 filled Pack cells are nodes.")
 	var saved := _hashes()
 	var prior := _runtime.snapshot()
 	var full := _game.transfer_stash(&"item_3", true, _runtime.revision())
@@ -292,7 +299,7 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_eq(_hashes(), saved)
 
 	_row("Slot_weapon", "1", "Sword", "", &"w1_starter_sword")
-	_row("Item_item_2", "2", "Slingshot", "SLG")
+	_row("Item_item_2", "2", "Slingshot", "", &"w2_trial_v2_slingshot")
 	_row("Item_item_3", "3", "Wand", "", &"w1_starter_wand")
 	_row("Item_item_4", "4", "Gloves", "", &"w2_trial_v2_gloves")
 	_row("Item_item_5", "5", "Dagger", "", &"w2_trial_v2_dagger")
