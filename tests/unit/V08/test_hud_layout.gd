@@ -2,7 +2,7 @@ extends GutTest
 ## V08 through the real composition root (isolated store): combat centre and spawn edges stay clear,
 ## and a simulation tick updates the HUD without rebuilding it.
 
-const MAIN: Script = preload("res://game/presentation/mvp/mvp_main.gd")
+const StockFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 
 var _dirs: Array[String] = []
 
@@ -18,14 +18,29 @@ func after_each() -> void:
 
 func _running_main() -> Control:
 	var dir := "user://v08_test_%d" % Time.get_ticks_usec()
+	var store := ProfileSaveStore.create(dir)
+	var safe := StockFixture._isolated_store(store) and not DirAccess.dir_exists_absolute(dir)
+	assert_true(safe, "Refuse writes outside a fresh disposable bootstrap fixture.")
+	if not safe:
+		return null
+	var main := StockFixture.new()
+	var injected := main.inject_fixture(store, null)
+	assert_true(injected, "Bind the same stock scene and store through the test-only adapter.")
+	if not injected:
+		main.free()
+		return null
 	_dirs.append(dir)
-	var main := MAIN.new() as Control
-	main.set("profile_store", ProfileSaveStore.create(dir))
 	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child_autofree(main)
 	await wait_process_frames(3)
 	var game: MvpGame = main.get("_game")
-	assert_true(game.start_run().accepted)
+	assert_not_null(game)
+	if game == null:
+		return null
+	var accepted: bool = game.start_run().accepted
+	assert_true(accepted)
+	if not accepted:
+		return null
 	await wait_process_frames(4)
 	return main
 
@@ -39,6 +54,8 @@ func _arena_rect(main: Control) -> Rect2:
 
 func test_arena_edges_and_centre_are_never_covered_by_hud_plates() -> void:
 	var main: Control = await _running_main()
+	if main == null:
+		return
 	assert_eq(String((main.get("_last_model") as Dictionary).get("app_state", "")), "RUNNING")
 	var arena: Rect2 = _arena_rect(main)
 	assert_gt(arena.size.x, 400.0)
@@ -55,6 +72,8 @@ func test_arena_edges_and_centre_are_never_covered_by_hud_plates() -> void:
 
 func test_open_pack_keeps_the_arena_centre_clear() -> void:
 	var main: Control = await _running_main()
+	if main == null:
+		return
 	assert_null(main.find_child("PackAndEquipment", true, false), "closed pack is not instantiated")
 	main.call("_toggle_inventory")
 	await wait_process_frames(2)
@@ -71,6 +90,8 @@ func test_open_pack_keeps_the_arena_centre_clear() -> void:
 
 func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:
 	var main: Control = await _running_main()
+	if main == null:
+		return
 	var controls: Dictionary = (main.get("_hud_controls") as Dictionary).duplicate()
 	var bar: ProgressBar = controls["player_hp_bar"]
 	var signature: String = String(main.get("_layout_signature"))
@@ -91,6 +112,8 @@ func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:
 
 func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 	var main: Control = await _running_main()
+	if main == null:
+		return
 	var portrait := main.find_child("HudPortrait", true, false) as ClassPreview
 	assert_not_null(portrait, "normal and defeated HUD use the still-preview path")
 	if portrait != null:
@@ -129,6 +152,8 @@ func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 
 func test_closed_pack_loot_updates_count_and_first_open_and_equip_use_committed_data() -> void:
 	var main: Control = await _running_main()
+	if main == null:
+		return
 	var game: MvpGame = main.get("_game")
 	# Keep this composition test deterministic; explicit game.step() still
 	# follows the normal authoritative boundary action path.
