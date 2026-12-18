@@ -36,14 +36,14 @@ func _node_ids(root: Node, into: Array[int] = []) -> Array[int]:
 func test_values_come_only_from_the_read_model() -> void:
 	var built: Dictionary = await _build(Fx.combat_model({"player": {"hp": 7, "max_hp": 9}, "level": 5, "exp": 11, "exp_to_next": 40, "wave": 3, "wave_total": 30}))
 	var controls: Dictionary = built["controls"]
-	assert_eq((controls["player_hp_label"] as Label).text, "7 / 9 HP")
+	assert_eq((controls["player_hp_label"] as Label).text, "7 / 9")
 	assert_almost_eq((controls["player_hp_bar"] as ProgressBar).value, 7.0 / 9.0, 0.01)
-	assert_eq((controls["exp_label"] as Label).text, "EXP 11 / 40")
+	assert_eq((controls["exp_label"] as Label).text, "11 / 40")
 	assert_almost_eq((controls["exp_bar"] as ProgressBar).value, 11.0 / 40.0, 0.01)
 	assert_eq(((controls["level_chip"] as PanelContainer).get_child(0) as Label).text, "LV 05")
-	assert_eq((controls["wave_label"] as Label).text, "CONQUEST  ·  WAVE 03 / 30")
+	assert_eq((controls["wave_label"] as Label).text, "WAVE 03 / 30")
 	assert_eq((controls["wave_track"] as Control).call("segment_state"), {"total": 30, "wave": 3, "farm": false})
-	assert_eq((controls["hostiles_label"] as Label).text, "3 HOSTILES")
+	assert_eq((controls["hostiles_label"] as Label).text, "3")
 
 
 func test_update_keeps_every_node_and_child_count() -> void:
@@ -96,7 +96,7 @@ func test_hp_bar_colour_follows_thresholds_with_a_numeric_label() -> void:
 	Hud.update(model, built["controls"], null, false, false)
 	fill = (built["controls"]["player_hp_bar"] as ProgressBar).get_theme_stylebox("fill") as StyleBoxFlat
 	assert_eq(fill.bg_color, VoidTokens.HP_CRITICAL)
-	assert_eq((built["controls"]["player_hp_label"] as Label).text, "20 / 200 HP", "colour never carries meaning alone")
+	assert_eq((built["controls"]["player_hp_label"] as Label).text, "20 / 200", "colour never carries meaning alone")
 
 
 func test_boss_and_enrage_appear_in_place() -> void:
@@ -132,11 +132,11 @@ func test_farm_cycle_intermission_paused_and_failed_states() -> void:
 	Hud.update(model, controls, null, false, false)
 	assert_true(chip.visible)
 	assert_eq((chip.get_child(0) as Label).text, "INTERMISSION")
-	assert_eq((controls["hostiles_label"] as Label).text, "NEXT WAVE PREPARING")
+	assert_eq((controls["hostiles_label"] as Label).text, "NEXT WAVE")
 	model["run_mode"] = "FARM"
 	model["farm_cycle"] = 3
 	Hud.update(model, controls, null, false, false)
-	assert_eq((controls["wave_label"] as Label).text, "FARM  ·  CYCLE 3")
+	assert_eq((controls["wave_label"] as Label).text, "CYCLE 3")
 	assert_true((controls["wave_track"] as Control).call("segment_state")["farm"])
 	model["app_state"] = "PAUSED"
 	Hud.update(model, controls, null, false, false)
@@ -282,16 +282,16 @@ func test_w2_hud_updates_attacks_and_defenses_in_place() -> void:
 	assert_eq(row.get_child_count(), 4, "HP is shown in the existing bar, not duplicated.")
 	var before := _node_ids(row)
 	var labels: Dictionary = controls["stat_values"]
-	assert_eq((labels["physical_atk"] as Label).text, "P ATK  33")
-	assert_eq((labels["magic_atk"] as Label).text, "M ATK  12")
-	assert_eq((labels["physical_def"] as Label).text, "P DEF  19")
-	assert_eq((labels["magic_def"] as Label).text, "M DEF  8")
+	assert_eq((labels["physical_atk"] as Label).text, "33")
+	assert_eq((labels["magic_atk"] as Label).text, "12")
+	assert_eq((labels["physical_def"] as Label).text, "19")
+	assert_eq((labels["magic_def"] as Label).text, "8")
 	model["stats"]["physical_atk"] = 12
 	model["stats"]["magic_atk"] = 44
 	model["stats"]["magic_def"] = 11
 	Hud.update(model, controls, null, false, false)
 	assert_eq(_node_ids(row), before, "A committed stat change does not rebuild the HUD.")
-	assert_eq((labels["physical_atk"] as Label).text, "P ATK  12")
-	assert_eq((labels["magic_atk"] as Label).text, "M ATK  44")
-	assert_eq((labels["physical_def"] as Label).text, "P DEF  19")
-	assert_eq((labels["magic_def"] as Label).text, "M DEF  11")
+	assert_eq((labels["physical_atk"] as Label).text, "12")
+	assert_eq((labels["magic_atk"] as Label).text, "44")
+	assert_eq((labels["physical_def"] as Label).text, "19")
+	assert_eq((labels["magic_def"] as Label).text, "11")

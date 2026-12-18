@@ -95,7 +95,7 @@ func test_ready_profile_has_no_failure_banner_and_start_enabled() -> void:
 	var root: Control = built["root"]
 	assert_null(root.find_child("ProfileBanner", true, false))
 	assert_false((root.find_child("StartRun", true, false) as Button).disabled)
-	assert_eq((root.find_child("StartRun", true, false) as Button).text, "CONTINUE  /  START")
+	assert_eq((root.find_child("StartRun", true, false) as Button).text, "START")
 
 
 func test_open_pack_replaces_world_column_and_stays_on_screen() -> void:

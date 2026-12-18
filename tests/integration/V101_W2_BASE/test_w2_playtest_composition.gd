@@ -321,7 +321,7 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 		var active_button := _button(main, "W2WeaponActive")
 		if active_button == null:
 			return
-		assert_eq(active_button.tooltip_text, String(defs[1].action_id))
+		assert_string_contains(active_button.tooltip_text, String(family).capitalize(), "The icon button names its weapon in the tooltip.")
 		await _click(main, "W2WeaponActive")
 		assert_eq(game.get_read_model().w2_weapon_active.remaining_ticks, 0)
 		var start := _event(game, defs[1].action_id, SimEvent.ACTION_STARTED, foe)

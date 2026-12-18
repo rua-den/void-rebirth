@@ -31,7 +31,7 @@ func _ready() -> void:
 		return
 	var warrior_found: bool = _has_button_text(root, "WARRIOR")
 	var mage_found: bool = _has_button_text(root, "MAGE")
-	var start_found: bool = _has_button_text(root, "CONTINUE  /  START")
+	var start_found: bool = _has_button_text(root, "START")
 	var area_one: Button = _find_area_button(root, "area_01")
 	var area_two: Button = _find_area_button(root, "area_02")
 	var arena: Node2D = root.get("_arena_view") as Node2D

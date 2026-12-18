@@ -1097,7 +1097,8 @@ func _assert_typed_exit_controls(main: Control, defeated: bool = false) -> void:
 		assert_null(main.find_child(old_name, true, false), "Typed run must not expose " + old_name)
 	var return_button := _button(main, "ReturnToMenu")
 	if return_button != null:
-		assert_eq(return_button.text, "RETURN TO MENU")
+		assert_eq(return_button.text, "", "Return is an icon button; its name lives in the tooltip.")
+		assert_eq(return_button.tooltip_text, "Return to menu")
 	assert_eq(main.find_child("RetryWave", true, false) != null, defeated)
 
 

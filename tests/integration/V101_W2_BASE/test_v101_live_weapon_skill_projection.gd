@@ -7,6 +7,7 @@ const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const Projector = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
 const Model = preload("res://game/presentation/mvp/skills/v101_weapon_skill_panel_model.gd")
+const SkillCooldownModel = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const V1 = "user://saves/"
 const W1 = ProfileSaveStore.V101_DIRECTORY
 const W2 = V101W2PlaytestPolicy.SAVE_DIRECTORY
@@ -249,36 +250,23 @@ func _refresh_now(main: Control) -> Dictionary:
 	return model
 
 
-func _visible_panel(main: Control) -> V101WeaponSkillPanel:
-	var panel: V101WeaponSkillPanel = main.get("_w2_skill_reference")
-	assert_not_null(panel)
-	if panel != null:
-		assert_true(panel.is_visible_in_tree(), "Panel visible: rect=%s min=%s target=%s" % [
-			panel.get_global_rect(), panel.get_combined_minimum_size(), _view.size])
-		var surface := Rect2(Vector2.ZERO, Vector2(_view.size))
-		var pixels := _view.get_stretch_transform() * panel.get_global_rect()
-		assert_true(surface.encloses(pixels), "Complete measured panel inside target viewport: %s" % pixels)
-		var active := _button(main, "W2WeaponActive")
-		var disclosure := _button(main, "W2SkillReferenceToggle")
-		if active != null and disclosure != null:
-			assert_true(active.get_parent() == main.get("_footer"), "Original Active stays in its existing footer.")
-			assert_true(disclosure.get_parent() == main, "Disclosure never participates in the combat/Pack layout.")
-			assert_false(panel.get_global_rect().intersects(active.get_global_rect()), "Active control stays unoccluded.")
-			assert_false(panel.get_global_rect().intersects(disclosure.get_global_rect()), "Closing stays available with the panel open.")
-			print("live skill reference target=%s panel=%s toggle=%s active=%s" % [_view.size, pixels,
-				_view.get_stretch_transform() * disclosure.get_global_rect(), _view.get_stretch_transform() * active.get_global_rect()])
-	return panel
+func _cluster(main: Control) -> Dictionary:
+	var root := main.find_child("SkillCluster", true, false) as Control
+	assert_not_null(root, "The skill cluster is part of the W2 combat footer.")
+	if root == null:
+		return {}
+	var button := root.find_child("W2WeaponActive", true, false) as Button
+	assert_not_null(button)
+	var surface := Rect2(Vector2.ZERO, Vector2(_view.size))
+	for node: Control in [root, button]:
+		var pixels := _view.get_stretch_transform() * node.get_global_rect()
+		assert_true(surface.encloses(pixels), "%s inside the target viewport: %s" % [node.name, pixels])
+	assert_true(root.get_parent() == main.get("_footer"), "Skills sit in the existing footer, not over the arena.")
+	return {"root": root, "button": button, "normal": root.find_child("SkillNormal", true, false),
+		"passive": root.find_child("SkillPassive", true, false)}
 
 
-func _row_clock(panel: V101WeaponSkillPanel, family: StringName) -> Label:
-	if panel == null:
-		return null
-	var row := panel.find_child("Family_" + String(family), true, false)
-	assert_not_null(row)
-	return row.find_child("LiveCooldown", true, false) as Label if row != null else null
-
-
-func _exercise_layout(width: int, height: int, run_lifecycle: bool) -> void:
+func _exercise_cluster(width: int, height: int, run_lifecycle: bool) -> void:
 	if not _guard(Vector2i(width, height)):
 		return
 	var main := _mount(true)
@@ -287,48 +275,35 @@ func _exercise_layout(width: int, height: int, run_lifecycle: bool) -> void:
 	if notice != null:
 		assert_eq(notice.text, "W2 PLAYTEST · NO LOOT / XP")
 	assert_eq(main.get_viewport_rect().size, Vector2(_view.size_2d_override), "Game sees project design canvas.")
-	assert_eq(_view.get_stretch_transform() * Vector2(_view.size_2d_override), Vector2(width, height))
 	var game := await _start(main)
 	if game == null:
 		return
 	_park_for_clock(game)
 	var before := _refresh_now(main)
-	assert_null(main.get("_w2_skill_reference"), "Collapsed by default, not an invisible allocated panel.")
-	assert_true(bool(before.w2_weapon_active.ready), "Fresh before opening: %s" % before.w2_weapon_active)
-	await _click(main, "W2SkillReferenceToggle")
 	await get_tree().process_frame
-	await get_tree().process_frame
-	var panel := _visible_panel(main)
-	if panel == null:
+	assert_true(bool(before.w2_weapon_active.ready), "Fresh before the cluster is read: %s" % before.w2_weapon_active)
+	assert_null(main.find_child("W2SkillReferenceToggle", true, false), "The five-row reference toggle is gone.")
+	assert_null(main.find_child("V101WeaponSkillPanel", true, false), "No Vietnamese five-row table is mounted.")
+	var cluster := _cluster(main)
+	if cluster.is_empty():
 		return
-	assert_eq(int(game.get_read_model().tick), int(before.tick), "Disclosure is not a combat action or extra timer.")
-	var sword := _row_clock(panel, &"sword")
-	assert_not_null(sword)
-	if sword != null:
-		assert_eq(sword.text, "Sẵn sàng")
-	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
-		var row := panel.find_child("Family_" + String(family), true, false)
-		assert_not_null(row)
-		if row == null:
-			return
-		for label: String in ["NormalText", "ActiveText", "PassiveText", "BaseCooldown"]:
-			var text_node := row.find_child(label, true, false) as Label
-			assert_not_null(text_node)
-			if text_node != null:
-				assert_false(text_node.text.is_empty())
-				assert_true(panel.get_global_rect().encloses(text_node.get_global_rect()))
-		if family != &"sword":
-			assert_false(_row_clock(panel, family).visible, "No other weapon gets the live clock.")
+	var button: Button = cluster["button"]
+	assert_eq(button.family(), &"sword")
+	assert_false(button.disabled, "A ready, targeted active is actionable.")
+	assert_eq(int(button.view["state"]), SkillCooldownModel.State.READY)
+	assert_string_contains(button.tooltip_text, "Sword")
+	assert_string_contains(button.tooltip_text, "3s cooldown")
+	assert_false((cluster["normal"] as Control).number_text.is_empty(), "Normal tile shows its authored number.")
+	assert_false((cluster["passive"] as Control).number_text.is_empty(), "Passive tile shows its authored number.")
+	assert_eq(int(game.get_read_model().tick), int(before.tick), "Reading the cluster is not a combat action or timer.")
 	if not run_lifecycle:
-		await _click(main, "W2SkillReferenceToggle")
-		assert_null(main.get("_w2_skill_reference"))
 		for i: int in 20:
 			var stepped := game.step()
 			assert_not_null(stepped)
 			if stepped != null:
 				assert_false(stepped.events.any(func(event: SimEvent) -> bool:
 					return event.type == SimEvent.ACTION_STARTED and event.action_def_id == &"w1_sword_active"),
-					"Opening and closing never schedules the active weapon action.")
+					"Rendering the cluster never schedules the active weapon action.")
 		return
 
 	await _click(main, "W2WeaponActive")
@@ -341,14 +316,16 @@ func _exercise_layout(width: int, height: int, run_lifecycle: bool) -> void:
 			started = true
 			break
 	assert_true(started, "Original active control still reaches the authoritative action scheduler.")
-	var old_sword := _refresh_now(main)
-	assert_gt(int(old_sword.w2_weapon_active.remaining_ticks), 0)
-	var old_sample: Projector.CapturedRead = main.get("_w2_skill_sample")
-	if sword != null:
-		assert_true(sword.text.begins_with("Đang hồi"), "Live Sword cooldown: %s / %s" % [sword.text, old_sword.w2_weapon_active])
+	var cooling := _refresh_now(main)
+	assert_gt(int(cooling.w2_weapon_active.remaining_ticks), 0)
+	assert_eq(int(button.view["state"]), SkillCooldownModel.State.COOLDOWN, "A real cooldown draws the sweep, not a dim.")
+	assert_true(button.disabled)
+	assert_eq(int(button.view["remaining_ticks"]), int(cooling.w2_weapon_active.remaining_ticks))
+	assert_gt(float(button.view["fraction"]), 0.0)
+	assert_lte(float(button.view["fraction"]), 1.0)
+	assert_string_contains(button.tooltip_text, "Ready in")
 	for swap: Array in [["Equip_item_3", &"wand"], ["Equip_item_1", &"sword"]]:
 		await _click(main, "CombatInventory")
-		assert_null(main.get("_w2_skill_reference"), "Pack takes precedence over reference overlay.")
 		await _click(main, swap[0])
 		for ignored: int in 160:
 			if game.get_read_model().weapon_family == String(swap[1]):
@@ -359,23 +336,16 @@ func _exercise_layout(width: int, height: int, run_lifecycle: bool) -> void:
 		if bool(main.get("_inventory_open")):
 			await _click(main, "CombatInventory")
 		_refresh_now(main)
-		await _click(main, "W2SkillReferenceToggle")
-		await get_tree().process_frame
-		var now_panel := _visible_panel(main)
-		var held := _row_clock(now_panel, swap[1])
-		if held != null:
-			assert_true(held.visible, "Only newest equipped family shows a live badge: %s" % swap[1])
+		var swapped := _cluster(main)
+		if swapped.is_empty():
+			return
+		assert_eq((swapped["button"] as Button).family(), swap[1], "The icon cluster follows the committed weapon.")
+		assert_string_contains((swapped["normal"] as Control).tooltip_text, String(swap[1]).capitalize())
 	var fresh := _refresh_now(main)
-	var adapter: Projector = main.get("_w2_skill_projection")
-	assert_eq(fresh.weapon_family, old_sword.weapon_family)
-	assert_gt(int(fresh.live_weapon_epoch), int(old_sword.live_weapon_epoch))
-	assert_eq(_row(adapter.present(fresh, old_sample, ValidationResult.new()), &"sword").live_state, Model.State.UNAVAILABLE)
-	var mixed := fresh.duplicate(true)
-	mixed["w2_weapon_active"] = old_sword["w2_weapon_active"].duplicate(true)
-	main.call("_refresh", mixed)
-	var stale_display := _row_clock(main.get("_w2_skill_reference"), &"sword")
-	if stale_display != null:
-		assert_eq(stale_display.text, "Chưa có dữ liệu hồi chiêu", "A current ABA header cannot re-stamp old optional numbers.")
+	assert_gt(int(fresh.live_weapon_epoch), int(cooling.live_weapon_epoch))
+	var stale_scope: Dictionary = cooling.w2_panel_scope.duplicate()
+	assert_eq(game.request_playtest_weapon_active(stale_scope).get("reason"), &"stale_weapon_view",
+		"An old scope token is still refused; the button keeps the same request path.")
 
 	var hero := game.director.player
 	var source := game.session.host().actor_state(hero)
@@ -383,33 +353,30 @@ func _exercise_layout(width: int, height: int, run_lifecycle: bool) -> void:
 		StatBlock.create(1, 10000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)).killed)
 	game.step()
 	assert_eq(game.app_state, MvpGame.AppState.FAILED)
-	assert_null(main.get("_w2_skill_reference"))
 	await get_tree().process_frame
+	assert_null(main.find_child("W2WeaponActive", true, false), "No skill control on a defeated run.")
 	await _click(main, "RetryWave")
 	game.clock().set_process(false)
 	game.clock().process_window_frame(0.0, false)
 	var retry := _refresh_now(main)
 	assert_gt(int(retry.attempt_id), int(fresh.attempt_id))
-	assert_eq(_row(adapter.present(retry, old_sample, ValidationResult.new()), &"sword").live_state, Model.State.UNAVAILABLE)
-	assert_null(main.get("_w2_skill_reference"))
-	await _click(main, "W2SkillReferenceToggle")
 	await get_tree().process_frame
-	_visible_panel(main)
+	_cluster(main)
 	await _click(main, "ReturnToMenu")
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
-	assert_null(main.get("_w2_skill_reference"))
-	assert_null(main.find_child("W2SkillReferenceToggle", true, false))
+	assert_null(main.find_child("W2WeaponActive", true, false))
+	assert_null(main.find_child("SkillCluster", true, false))
 
 
-func test_real_w2_scene_720_layout_cooldown_aba_retry_return_and_same_active_button() -> void:
-	await _exercise_layout(1280, 720, true)
+func test_real_w2_scene_720_layout_cooldown_swap_retry_return_and_same_active_button() -> void:
+	await _exercise_cluster(1280, 720, true)
 
 
-func test_real_w2_scene_1080_layout_opens_and_closes_without_action() -> void:
-	await _exercise_layout(1920, 1080, false)
+func test_real_w2_scene_1080_layout_renders_cluster_without_action() -> void:
+	await _exercise_cluster(1920, 1080, false)
 
 
-func test_explicit_w1_fixture_combat_has_no_reference_panel_or_toggle() -> void:
+func test_explicit_w1_fixture_combat_has_no_skill_cluster_or_reference() -> void:
 	if not _guard(Vector2i(1280, 720)):
 		return
 	var main := _mount(false)
@@ -419,4 +386,5 @@ func test_explicit_w1_fixture_combat_has_no_reference_panel_or_toggle() -> void:
 	assert_false(bool(game.get_read_model().get("w2_playtest", false)))
 	assert_null(main.find_child("W2SkillReferenceToggle", true, false))
 	assert_null(main.find_child("V101WeaponSkillPanel", true, false))
-	assert_null(main.get("_w2_skill_projection"))
+	assert_null(main.find_child("SkillCluster", true, false))
+	assert_null(main.find_child("W2WeaponActive", true, false))

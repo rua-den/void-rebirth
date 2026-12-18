@@ -12,7 +12,12 @@ const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop
 const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
 const RankMenu = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_menu.gd")
 const RankConfirmation = preload("res://game/presentation/mvp/rank_progression/v101_rank_profession_confirmation.gd")
-const SkillProjection = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
+const SkillCluster = preload("res://game/presentation/hud/skill_cluster.gd")
+const SkillCooldownModel = preload("res://game/presentation/hud/skill_cooldown_model.gd")
+const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+const ToastStrip = preload("res://game/presentation/hud/toast_strip.gd")
+const ToastChips = preload("res://game/presentation/hud/toast_chips.gd")
+const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
@@ -73,13 +78,14 @@ var _projectile_trace: ProjectileTrace
 var _new_pack_item := ""
 var _inspected_item := ""
 var _inventory_inspection: Callable
-var _w2_skill_reference: V101WeaponSkillPanel
-var _w2_skill_disclosure: Button
-var _w2_skill_projection: SkillProjection
-var _w2_skill_sample: SkillProjection.CapturedRead
-var _w2_skill_last_view: V101WeaponSkillPanelModel
-var _w2_skill_scope: Array[int] = []
-var _w2_skill_open: bool = false
+## Fixed-size toast slot. `_status` is its plain-text line (also the accessibility fallback).
+var _toast_strip: Control
+var _toast_chips := ToastChips.new()
+var _feedback_chips: bool = false
+var _shown_chip_revision: int = -1
+var _skill_cooldown: SkillCooldownModel
+var _skill_controls: Dictionary = {}
+var _trace_skill_state: String = ""
 var _rank_picker_scope: Dictionary = {}
 var _rank_choice: StringName
 var _rank_confirmation: V101RankProfessionConfirmation
@@ -408,15 +414,13 @@ func _build_shell() -> void:
 	_root.add_child(_footer)
 	_status_toast = PanelContainer.new()
 	_status_toast.theme_type_variation = &"Toast"
-	_status_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Fixed size: no message or chip change may resize the footer, the arena zone or its neighbours.
+	_status_toast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_status_toast.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_footer.add_child(_status_toast)
-	_status = Label.new()
-	_status.theme_type_variation = &"ValueLabel"
-	_status.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 1)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.custom_minimum_size.x = 320.0
-	_status_toast.add_child(_status)
+	_toast_strip = ToastStrip.new()
+	_status_toast.add_child(_toast_strip)
+	_status = _toast_strip.text_label
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
@@ -465,10 +469,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_performance.note_ui_rebuild()
 	_widgets.reset()
 	_hud_controls = {}
-	if is_instance_valid(_w2_skill_disclosure):
-		remove_child(_w2_skill_disclosure)
-		_w2_skill_disclosure.queue_free()
-		_w2_skill_disclosure = null
+	_skill_controls = {}
 	if is_instance_valid(_pack_popup):
 		remove_child(_pack_popup)
 		_pack_popup.queue_free()
@@ -664,7 +665,6 @@ func _on_state_changed(model: Dictionary) -> void:
 			_menu_inventory_open = false
 	if previous_character != current_character or previous_equipment != model.get("equipment", {}):
 		print("[PLAYTEST][EQUIPMENT] committed character=%s equipment=%s generation=%d attempt=%d" % [current_character, JSON.stringify(model.get("equipment", {})), int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
-	_capture_w2_skill_sample(model)  # Authoritative state_changed(get_read_model()) only.
 	_refresh(_last_model)
 
 
@@ -739,7 +739,31 @@ func _on_event(event: Dictionary) -> void:
 				earned += "  ·  COGS +%d" % int(wallet["cogs"])
 			if int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0:
 				earned += "  ·  WALLET LIMIT"
-		_set_feedback(earned)
+		_set_feedback(earned, true)
+		_toast_reward(event, loot)
+
+
+## Reward chips: EXP, gold, cogs and the found weapon as icons in the fixed toast slot. Rapid kills
+## coalesce; the plain-text form stays in `_status` and the tooltip.
+func _toast_reward(event: Dictionary, loot: String) -> void:
+	var rewards_on: bool = _last_model.get("w2_reward_mode") == "approved_trial"
+	var wallet: Dictionary = event.get("wallet_credit", {}) if rewards_on else {}
+	var template := String(event.get("loot_template_id", ""))
+	var item := {}
+	var warn: StringName = &""
+	if loot == "admitted":
+		var item_id := String(event.get("loot_item_instance_id", ""))
+		item = {"id": item_id if not item_id.is_empty() else template,
+			"family": IconRegistry.family_of_template(template), "name": Widgets.humanize(template)}
+	elif loot == "rejected":
+		warn = ToastChips.WARN_FULL if event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
+			or not rewards_on else ToastChips.WARN_NOT_STORED
+	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
+		warn = ToastChips.WARN_WALLET
+	_toast_chips.push_reward(Time.get_ticks_msec(), int(event.get("exp", 0)), int(event.get("exp_scale", 1)),
+		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn)
+	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
+	_update_status(_last_model)
 
 
 func _scoped_presentation_event(event: Dictionary) -> bool:
@@ -844,11 +868,14 @@ func _show_pack_feedback(accepted: bool) -> void:
 		_inventory_feedback.show()
 
 
-func _set_feedback(message: String) -> void:
+func _set_feedback(message: String, as_chips: bool = false) -> void:
 	_feedback = message
+	_feedback_chips = as_chips
 	PlaytestTrace.event("feedback", {"text": message})
 	_feedback_expires_msec = Time.get_ticks_msec() + 4000 if _pending_actions.is_empty() else 2147483647
 	if _status != null: _status.text = Widgets.humanize_message(_feedback)
+	if not as_chips:
+		_present_toast_text(_status.text if _status != null else "")
 
 
 func _set_pending_feedback() -> void:
@@ -898,16 +925,38 @@ func _update_status(model: Dictionary) -> void:
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
 	if _quit_stale_profile:
 		_status.text = "SAVE CHANGED · CLOSE AGAIN WITHOUT SAVING, THEN REOPEN THE GAME"
+		_present_toast_text(_status.text)
 		return
-	_status.text = Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else (message if not message.is_empty() else "LOCAL PROFILE  ·  READY")))
+	var plain := Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else message))
+	_status.text = plain
+	if _feedback_chips and not _feedback.is_empty() and notice.is_empty():
+		_present_toast_chips()
+	else:
+		_present_toast_text(plain)
+
+
+## Plain messages are one clipped line in the fixed slot; empty text hides the toast.
+func _present_toast_text(plain: String) -> void:
+	if _toast_strip == null:
+		return
+	_shown_chip_revision = -1
+	_toast_strip.call("show_text", plain)
+
+
+## Chips are pushed to the strip once per coalesced update; a periodic refresh never restarts the fade.
+func _present_toast_chips() -> void:
+	if _toast_strip == null or _toast_chips.revision() == _shown_chip_revision:
+		return
+	_shown_chip_revision = _toast_chips.revision()
+	var now := Time.get_ticks_msec()
+	_toast_strip.call("show_chips", _toast_chips.view(now), _toast_chips.plain_text(),
+		float(ToastChips.HOLD_MSEC) / 1000.0)
 
 
 func _current_read_model() -> Dictionary:
 	if not _profile_ready:
 		return _fallback_menu_model()
-	var current := _game.get_read_model()
-	_capture_w2_skill_sample(current)
-	return current
+	return _game.get_read_model()
 
 
 func _fallback_menu_model() -> Dictionary:
@@ -1211,22 +1260,23 @@ func _show_combat(model: Dictionary) -> void:
 	_content.add_child(edge_spacer)
 	if _inventory_panel != null:
 		_content.add_child(_inventory_panel)
+	# The run controls and skills share the middle of the footer; the fixed toast stays at the left.
+	var footer_gap := Control.new()
+	footer_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_footer.add_child(footer_gap)
 	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
 	if bool(model.get("w2_playtest", false)) and model.get("app_state") == "RUNNING":
-		var active := _widgets._button("Weapon skill", _request_w2_active)
-		active.name = "W2WeaponActive"
-		_footer.add_child(active)
-		_hud_controls["w2_active_button"] = active
+		# Icon skill cluster: normal and passive tiles around the equipped weapon's active button.
+		_skill_cooldown = SkillCooldownModel.new()
+		var cluster_gap := Control.new()
+		cluster_gap.custom_minimum_size.x = 18.0
+		cluster_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_footer.add_child(cluster_gap)
+		_skill_controls = SkillCluster.build(_footer, StringName(model.get("weapon_family", "")), _request_w2_active)
+		_hud_controls["w2_active_button"] = _skill_controls["active"]
+		_hud_controls["skill_cluster"] = _skill_controls
 		_update_w2_active(model)
-		# Attach the disclosure outside every layout container. Its existence
-		# must not shrink Pack, shift the cast button or alter the arena fit.
-		_w2_skill_disclosure = _widgets._button("5 kỹ năng", _toggle_w2_skill_reference)
-		_w2_skill_disclosure.name = "W2SkillReferenceToggle"
-		_w2_skill_disclosure.tooltip_text = "Chỉ xem: đánh thường, chủ động, nội tại và hồi chiêu."
-		_w2_skill_disclosure.z_index = 401
-		_w2_skill_disclosure.hide()
-		add_child(_w2_skill_disclosure)
-		active.item_rect_changed.connect(_place_w2_skill_reference, CONNECT_DEFERRED)
 
 
 func _request_w2_active() -> void:
@@ -1234,143 +1284,36 @@ func _request_w2_active() -> void:
 		return
 	var view: Dictionary = _last_model.get("w2_panel_scope", {})
 	var result := _game.request_playtest_weapon_active(view)
-	PlaytestTrace.event("weapon_active_request", {"accepted": bool(result.get("accepted", false)), "reason": String(result.get("reason", ""))})
+	PlaytestTrace.event("weapon_active_request", {"accepted": bool(result.get("accepted", false)), "reason": String(result.get("reason", "")), "button_state": _trace_skill_state})
 	if bool(result.get("accepted", false)):
 		_set_feedback("Skill queued")
 		_update_w2_active(_game.get_read_model())
 
 
+## Drives the icon skill button from the authoritative status. A real cooldown draws the sweep; busy
+## (remaining 0 while another action runs) is only a soft dim, so the button never flickers.
 func _update_w2_active(model: Dictionary) -> void:
 	var button: Button = _hud_controls.get("w2_active_button")
-	if button == null:
+	if button == null or _skill_cooldown == null:
 		return
+	var family := StringName(model.get("weapon_family", ""))
+	if _skill_controls.get("family") != family:
+		SkillCluster.set_family(_skill_controls, family)
 	var status: Dictionary = model.get("w2_weapon_active", {})
 	var ticks := int(status.get("remaining_ticks", 0))
-	button.text = "Weapon skill · %d ticks" % ticks if ticks > 0 else "Weapon skill"
-	button.tooltip_text = String(status.get("action_id", ""))
 	var ready: bool = bool(status.get("ready", false))
 	if ready != _trace_skill_ready:
 		_trace_skill_ready = ready
 		PlaytestTrace.event("weapon_active_ready", {"ready": ready, "remaining_ticks": ticks, "family": String(status.get("family", "")), "action": String(status.get("action_id", ""))})
-	Widgets.set_disabled(button, not ready)
-
-
-func _capture_w2_skill_sample(official: Dictionary) -> void:
-	# Never capture in _refresh(): that method can receive a retained display
-	# model. Capture only at an actual facade read/state signal once, then
-	# independently match the stored source to the current display.
-	_w2_skill_sample = SkillProjection.capture(official) if _w2_skill_open else null
-
-
-func _toggle_w2_skill_reference() -> void:
-	if _w2_skill_open:
-		_close_w2_skill_reference()
-		_sync_w2_skill_reference(_last_model)
-		return
-	var current := _current_read_model()
-	if not _offer_w2_skill_reference(current):
-		return
-	var diag := ValidationResult.new()
-	if _w2_skill_projection == null:
-		_w2_skill_projection = SkillProjection.create(diag)
-	if _w2_skill_projection == null or not diag.is_valid():
-		return
-	_w2_skill_open = true
-	_w2_skill_scope.assign([int(current["generation"]), int(current["attempt_id"])])
-	_capture_w2_skill_sample(current)
-	_sync_w2_skill_reference(current)
-
-
-func _offer_w2_skill_reference(model: Dictionary) -> bool:
-	return (_profile_ready and not _inventory_open and model.get("w2_playtest") == true
-		and model.get("app_state") == "RUNNING" and int(model.get("attempt_id", 0)) > 0)
-
-
-func _close_w2_skill_reference() -> void:
-	_w2_skill_open = false
-	_w2_skill_scope.clear()
-	_w2_skill_sample = null
-	_w2_skill_last_view = null
-	if is_instance_valid(_w2_skill_reference):
-		_w2_skill_reference.hide()
-		_w2_skill_reference.queue_free()
-	_w2_skill_reference = null
-
-
-func _sync_w2_skill_reference(model: Dictionary) -> void:
-	var disclosure := _w2_skill_disclosure
-	var available := _offer_w2_skill_reference(model)
-	if _w2_skill_open and (not available
-			or [int(model.get("generation", -1)), int(model.get("attempt_id", -1))] != _w2_skill_scope):
-		_close_w2_skill_reference()
-	if disclosure != null:
-		disclosure.text = "Đóng kỹ năng" if _w2_skill_open else "5 kỹ năng"
-		Widgets.set_disabled(disclosure, not available)
-		if not available:
-			disclosure.hide()
-		else:
-			call_deferred("_place_w2_skill_reference")
-	if not _w2_skill_open or _w2_skill_projection == null:
-		return
-	var diag := ValidationResult.new()
-	var view := _w2_skill_projection.present(model, _w2_skill_sample, diag)
-	if view == null or not diag.is_valid():
-		_close_w2_skill_reference()
-		if disclosure != null:
-			disclosure.text = "5 kỹ năng"
-		return
-	if not is_instance_valid(_w2_skill_reference):
-		var scene := load("res://game/presentation/mvp/skills/v101_weapon_skill_panel.tscn") as PackedScene
-		_w2_skill_reference = scene.instantiate() as V101WeaponSkillPanel
-		# Above the arena, beneath the real controls (z 400). The panel and
-		# descendants ignore pointers and never take keyboard focus.
-		_w2_skill_reference.z_index = 399
-		# Preserve the reviewed prefab type metrics, not HUD-specific theme spacing.
-		_w2_skill_reference.theme = Theme.new()
-		_w2_skill_reference.hide()
-		_w2_skill_reference.resized.connect(_place_w2_skill_reference, CONNECT_DEFERRED)
-		add_child(_w2_skill_reference)
-		if not resized.is_connected(_place_w2_skill_reference):
-			resized.connect(_place_w2_skill_reference, CONNECT_DEFERRED)
-	if view != _w2_skill_last_view:
-		_w2_skill_last_view = view
-		_w2_skill_reference.show_snapshot(view)
-	call_deferred("_place_w2_skill_reference")
-
-
-func _place_w2_skill_reference() -> void:
-	var disclosure := _w2_skill_disclosure
-	var active: Button = _hud_controls.get("w2_active_button")
-	if not is_instance_valid(disclosure) or disclosure.disabled or not is_instance_valid(active):
-		return
-	var viewport_size := get_viewport_rect().size
-	var active_rect := active.get_global_rect()
-	var active_top := active_rect.position.y - get_global_rect().position.y
-	disclosure.size = disclosure.get_combined_minimum_size()
-	# A deferred footer sort may briefly expose a rectangle below the
-	# design canvas. Keep this independently mounted control on screen.
-	var max_y := maxf(8.0, viewport_size.y - disclosure.size.y - 96.0)
-	disclosure.position = Vector2(clampf(active_rect.get_center().x - get_global_rect().position.x - disclosure.size.x * 0.5,
-		8.0, viewport_size.x - disclosure.size.x - 8.0),
-		clampf(active_top - disclosure.size.y - 8.0, 8.0, max_y))
-	disclosure.show()
-	var panel := _w2_skill_reference
-	if not _w2_skill_open or not is_instance_valid(panel):
-		return
-	var bounds := panel.get_combined_minimum_size()
-	# Preserve the entire authored copy above both independent controls.
-	var max_bottom := disclosure.position.y - 8.0
-	var width := maxf(bounds.x, minf(1080.0, viewport_size.x - 32.0))
-	var downscale := minf(1.0, minf((viewport_size.x - 32.0) / width, (max_bottom - 8.0) / maxf(1.0, bounds.y)))
-	if downscale < 0.8:
-		panel.hide()
-		return
-	panel.size = Vector2(width, bounds.y)
-	panel.scale = Vector2.ONE * downscale
-	var fitted := panel.size * downscale
-	var y := clampf((viewport_size.y - fitted.y) * 0.5, 8.0, max_bottom - fitted.y)
-	panel.position = Vector2((viewport_size.x - fitted.x) * 0.5, y)
-	panel.show()
+	var authored: int = int(SkillFacts.for_family(family)["active"]["cooldown_ticks"])
+	var view := _skill_cooldown.observe(status, family, authored)
+	var running: bool = not bool(model.get("paused", false)) and not bool(model.get("presentation_paused", false))
+	var rate: float = float(SkillCooldownModel.TICKS_PER_SECOND * maxi(1, int(model.get("time_scale", 1)))) if running else 0.0
+	button.call("apply_view", view, SkillCluster.active_tooltip(family, view), rate)
+	var state_name := SkillCooldownModel.state_name(view["state"])
+	if state_name != _trace_skill_state:
+		PlaytestTrace.event("skill_button", {"from": _trace_skill_state, "to": state_name, "remaining_ticks": int(view["remaining_ticks"]), "total_ticks": int(view["total_ticks"]), "family": String(family)})
+		_trace_skill_state = state_name
 
 
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
@@ -1490,4 +1433,3 @@ func _confirm_pack_salvage(token: int) -> void:
 func _update_dynamic_hud(model: Dictionary) -> void:
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
 	_update_w2_active(model)
-	_sync_w2_skill_reference(model)

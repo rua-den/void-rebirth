@@ -202,6 +202,7 @@
       "scripts": [
         "tests/unit/V06/test_menu_flow.gd",
         "tests/unit/V06/test_menu_screen.gd",
+        "tests/unit/V06/test_icon_registry.gd",
         "tests/unit/V06/test_visual_tokens.gd"
       ]
     },
@@ -209,7 +210,11 @@
       "id": "V08",
       "scripts": [
         "tests/unit/V08/test_combat_hud.gd",
-        "tests/unit/V08/test_hud_layout.gd"
+        "tests/unit/V08/test_hud_layout.gd",
+        "tests/unit/V08/test_skill_cooldown_model.gd",
+        "tests/unit/V08/test_skill_button.gd",
+        "tests/unit/V08/test_skill_facts.gd",
+        "tests/unit/V08/test_toast_chips.gd"
       ]
     },
     {

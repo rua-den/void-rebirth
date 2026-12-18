@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared visual widget factory; owns only local control styling and button naming.
+const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const _ACCENT := VoidTokens.GOLD
 const _ACCENT_DEEP := VoidTokens.GOLD_DEEP
 const _INK := VoidTokens.INK
@@ -127,9 +128,9 @@ static func apply_pack_icon(button: Button, model: Dictionary) -> void:
 		button.add_theme_constant_override("icon_max_width", PACK_ICON_EXTENT)
 
 
+## Resolves a semantic icon id through the registry (real art, then placeholder, then generic).
 static func icon(icon_name: String) -> Texture2D:
-	var path := "res://assets/ui/icons/icon_%s.svg" % icon_name
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return Registry.texture(icon_name)
 
 
 func icon_rect(icon_name: String, extent: float, tint: Color = Color.WHITE) -> TextureRect:
@@ -141,6 +142,37 @@ func icon_rect(icon_name: String, extent: float, tint: Color = Color.WHITE) -> T
 	rect.modulate = tint
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rect
+
+
+## Icon-only command button. The tooltip is the only caption, so keep it short.
+func icon_button(icon_id: String, tooltip: String, action: Callable, extent: float = 28.0, variation: StringName = &"HudButton") -> Button:
+	var button := _button("", action)
+	button.theme_type_variation = variation
+	button.icon = icon(icon_id)
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", int(extent))
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.tooltip_text = tooltip
+	button.custom_minimum_size = Vector2(maxf(52.0, extent + 24.0), maxf(44.0, extent + 16.0))
+	return button
+
+
+## Small pill with an icon and a short value. `label` is stored in the chip's `label` meta.
+func icon_chip(icon_id: String, caption: String, kind: StringName = &"Chip", tooltip: String = "") -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.theme_type_variation = kind
+	pill.mouse_filter = Control.MOUSE_FILTER_PASS if not tooltip.is_empty() else Control.MOUSE_FILTER_IGNORE
+	pill.tooltip_text = tooltip
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(row)
+	row.add_child(icon_rect(icon_id, 20.0))
+	var label := styled_label(caption, &"ChipLabel")
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(label)
+	pill.set_meta("label", label)
+	return pill
 
 
 ## Themed label for the typography ladder: HeadingLabel, EyebrowLabel, MutedLabel, BodyLabel, ValueLabel.
@@ -166,7 +198,7 @@ func chip(caption: String, kind: StringName = &"Chip") -> PanelContainer:
 ## Stack icons by default. The live Pack uses one line to preserve the height
 ## available to the scrollable item actions.
 func build_stat_chips(row: HBoxContainer, stats: Dictionary, include_max_hp: bool,
-		compact: bool = false) -> Dictionary:
+		compact: bool = false, icons_only: bool = false) -> Dictionary:
 	row.add_theme_constant_override("separation", 3 if compact else 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var compact_style: StyleBoxFlat
@@ -185,7 +217,9 @@ func build_stat_chips(row: HBoxContainer, stats: Dictionary, include_max_hp: boo
 		pill.name = "Stat_" + stat_id
 		pill.theme_type_variation = &"Chip"
 		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.mouse_filter = Control.MOUSE_FILTER_PASS if icons_only else Control.MOUSE_FILTER_IGNORE
+		if icons_only:
+			pill.tooltip_text = String(mark[0])
 		if compact:
 			pill.add_theme_stylebox_override("panel", compact_style)
 		var contents: BoxContainer = HBoxContainer.new() if compact else VBoxContainer.new()
@@ -201,6 +235,8 @@ func build_stat_chips(row: HBoxContainer, stats: Dictionary, include_max_hp: boo
 		label.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL if compact else 16)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if icons_only:
+			label.set_meta("icons_only", true)
 		contents.add_child(label)
 		row.add_child(pill)
 		labels[stat_id] = label
@@ -214,7 +250,10 @@ static func update_stat_chips(labels: Dictionary, stats: Dictionary, compact: bo
 		var amount := int(stats.get(stat_id, 0))
 		if label.has_meta("stat_value") and int(label.get_meta("stat_value")) == amount:
 			continue
-		label.text = ("%s %d" if compact else "%s  %d") % [STAT_MARKS[stat_id][0], amount]
+		if bool(label.get_meta("icons_only", false)):
+			label.text = str(amount)
+		else:
+			label.text = ("%s %d" if compact else "%s  %d") % [STAT_MARKS[stat_id][0], amount]
 		label.set_meta("stat_value", amount)
 
 

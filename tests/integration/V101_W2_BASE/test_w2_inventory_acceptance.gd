@@ -388,7 +388,11 @@ func _loot_case(full: bool) -> void:
 	assert_not_null(status, "Real HUD toast shows the loot disposition.")
 	if status == null:
 		return
-	assert_true(status.is_visible_in_tree())
+	var toast_strip := _main.get("_toast_strip") as Control
+	assert_not_null(toast_strip, "The reward toast is the fixed chip strip.")
+	if toast_strip != null:
+		assert_true(toast_strip.is_visible_in_tree())
+		assert_eq(toast_strip.call("mode"), &"chips", "Reward feedback shows as icon chips.")
 	var feedback := status.text
 	if full:
 		assert_string_contains(feedback, "INVENTORY FULL")

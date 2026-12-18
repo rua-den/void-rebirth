@@ -105,8 +105,8 @@ func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:
 	assert_eq(String(main.get("_layout_signature")), signature, "no rebuild was triggered")
 	assert_true(focus_target.has_focus(), "focus survived the ticks")
 	var model: Dictionary = game.get_read_model()
-	assert_eq((controls["player_hp_label"] as Label).text, "%d / %d HP" % [int(model["player"]["hp"]), int(model["player"]["max_hp"])], "label matches the facade sample")
-	assert_eq((controls["wave_label"] as Label).text, "CONQUEST  ·  WAVE %02d / %02d" % [int(model["wave"]), int(model["wave_total"])])
+	assert_eq((controls["player_hp_label"] as Label).text, "%d / %d" % [int(model["player"]["hp"]), int(model["player"]["max_hp"])], "label matches the facade sample")
+	assert_eq((controls["wave_label"] as Label).text, "WAVE %02d / %02d" % [int(model["wave"]), int(model["wave_total"])])
 	game.stop_run()
 
 
@@ -177,7 +177,7 @@ func test_closed_pack_loot_updates_count_and_first_open_and_equip_use_committed_
 		game.stop_run()
 		return
 	main.call("_refresh", game.get_read_model())
-	assert_eq(button.text, "OPEN INVENTORY  ·  %d / 24" % (before_count + 1))
+	assert_eq(button.text, "%d / 24" % (before_count + 1))
 	assert_eq(String(main.get("_layout_signature")), signature)
 	assert_same((main.get("_hud_controls") as Dictionary)["player_hp_bar"], bar)
 	assert_same(main.find_child("CombatInventory", true, false), button)

@@ -780,10 +780,10 @@ func test_owner_exact_w1_awards_apply_same_cents_at_every_wave_and_preserve_cap(
 
 func test_existing_hud_formats_typed_cents_without_altering_v1_text() -> void:
 	var hud := preload("res://game/presentation/hud/combat_hud.gd")
-	assert_eq(hud._exp_text({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), "EXP 1.5 / 24")
-	assert_eq(hud._exp_text({"exp": 1100, "exp_to_next": 2400, "exp_scale": 100}), "EXP 11 / 24")
-	assert_eq(hud._exp_text({"exp": 15, "exp_to_next": 2400, "exp_scale": 100}), "EXP 0.15 / 24")
-	assert_eq(hud._exp_text({"exp": 5, "exp_to_next": 24}), "EXP 5 / 24")
+	assert_eq(hud._exp_text({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), "1.5 / 24")
+	assert_eq(hud._exp_text({"exp": 1100, "exp_to_next": 2400, "exp_scale": 100}), "11 / 24")
+	assert_eq(hud._exp_text({"exp": 15, "exp_to_next": 2400, "exp_scale": 100}), "0.15 / 24")
+	assert_eq(hud._exp_text({"exp": 5, "exp_to_next": 24}), "5 / 24")
 	assert_almost_eq(hud._exp_fraction({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), 0.0625, 0.000001)
 
 
@@ -801,7 +801,7 @@ func test_real_menu_and_brute_reward_toast_show_fractional_points_without_rescal
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	var labels := main.find_children("*", "Label", true, false)
-	assert_true(labels.any(func(node: Label) -> bool: return node.text == "EXP  1.5 / 24"),
+	assert_true(labels.any(func(node: Label) -> bool: return node.text == "1.5 / 24"),
 		"Check the existing normal main-menu content, not a reconstructed string.")
 	var arena: ArenaView = main.get("_arena_view")
 	var brute_toasts: Array[String] = []
