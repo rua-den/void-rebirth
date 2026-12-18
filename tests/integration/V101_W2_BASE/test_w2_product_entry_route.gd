@@ -10,20 +10,25 @@ const ALIAS := V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG
 
 class ArgsMain extends "res://game/presentation/mvp/mvp_main.gd":
 	var arguments := PackedStringArray()
+	var engine_arguments := PackedStringArray()
 
 	func _launch_user_args() -> PackedStringArray:
 		return arguments
 
+	func _launch_engine_args() -> PackedStringArray:
+		return engine_arguments
 
-func _entry(args: PackedStringArray) -> Control:
+
+func _entry(args: PackedStringArray, engine_args: PackedStringArray = PackedStringArray()) -> Control:
 	var scene := MAIN.instantiate() as Control
 	scene.set_script(ArgsMain)
 	scene.set("arguments", args)
+	scene.set("engine_arguments", engine_args)
 	return scene
 
 
-func _assert_product(args: PackedStringArray) -> void:
-	var scene := _entry(args)
+func _assert_product(args: PackedStringArray, engine_args: PackedStringArray = PackedStringArray()) -> void:
+	var scene := _entry(args, engine_args)
 	var diag := ValidationResult.new()
 	scene.call("_bind_entry_profile", diag)
 	assert_true(diag.is_valid(), diag.summary())
@@ -53,6 +58,7 @@ func test_ordinary_render_options_and_f5_alias_bind_the_same_reward_entry() -> v
 	_assert_product(PackedStringArray(["--warrior-body-atlas", "--no-static-cache"]))
 	_assert_product(f5)
 	_assert_product(PackedStringArray(["--grunt-part-atlas", ALIAS, "--no-static-cache"]))
+	_assert_product(PackedStringArray(), PackedStringArray(["--rendering-method", "gl_compatibility"]))
 
 
 func test_retired_malformed_and_conflicting_w2_options_never_bind_a_store() -> void:
@@ -77,6 +83,24 @@ func test_retired_malformed_and_conflicting_w2_options_never_bind_a_store() -> v
 		assert_null(scene.get("profile_store"), str(args))
 		assert_null(scene.get("v101_profile_runtime"), str(args))
 		assert_null(scene.get("_game"), str(args))
+		scene.free()
+
+
+func test_misplaced_w2_flags_are_not_silently_treated_as_no_arguments() -> void:
+	var cases := [
+		[PackedStringArray(), PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])],
+		[PackedStringArray(), PackedStringArray([ALIAS])],
+		[PackedStringArray([ALIAS]), PackedStringArray([ALIAS])],
+		[PackedStringArray([ALIAS]), PackedStringArray(["--W2-unknown"])],
+	]
+	for entry: Array in cases:
+		var scene := _entry(entry[0], entry[1])
+		var diag := ValidationResult.new()
+		scene.call("_bind_entry_profile", diag)
+		assert_false(diag.is_valid(), str(entry))
+		assert_null(scene.get("profile_store"))
+		assert_null(scene.get("v101_profile_runtime"))
+		assert_null(scene.get("_game"))
 		scene.free()
 
 
