@@ -137,7 +137,7 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	player = p_player.duplicate_ref()
 	run_seed = p_run_seed
 	_generation = session.generation()
-	var player_snapshot: CombatantSnapshot = session.snapshot().find(player)
+	var player_snapshot: CombatantSnapshot = session.host().actor_snapshot(player)
 	_character_id = &"" if player_snapshot == null else player_snapshot.actor.character_id
 	_boss_id = &""
 	_boss_ref = ActorRef.none()
@@ -151,23 +151,21 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 func _on_pre_spawn(result: StepResult) -> void:
 	if result.generation != _generation or run.attempt_id != session.attempt_id():
 		return  # stale generation: never alters the current attempt
-	var snap: SimulationSnapshot = session.snapshot()
-	var player_alive: bool = snap.find(player) != null
+	var host: SimulationHost = session.host()
+	var player_alive: bool = host.actor_state(player) != null
+	# Enrage can publish synchronously. Preserve the actor facts observed before its listeners run.
+	var live: int = host.actor_count(Combatant.Team.ENEMY)
 	var boss_dead: bool = false
 	if _boss_id != &"":
 		if _boss_ref.is_none():
 			_boss_ref = session.spawner().actor_for(_boss_id)
 		if not _boss_ref.is_none():
-			var boss: CombatantSnapshot = snap.find(_boss_ref)
+			var boss: ActorCombatState = host.actor_state(_boss_ref)
 			boss_dead = boss == null
 			if boss != null and player_alive:
-				var enrage: Array[ConquestEvent] = run.check_enrage(boss.actor.hp, boss.actor.max_hp)
+				var enrage: Array[ConquestEvent] = run.check_enrage(boss.hp(), boss.max_hp())
 				if not enrage.is_empty():
 					_handle(enrage)
-	var live: int = 0
-	for entry: CombatantSnapshot in snap.actors:
-		if entry.team == Combatant.Team.ENEMY:
-			live += 1
 	_handle(run.step(player_alive, session.spawner().pending_count(), live, boss_dead))
 
 
@@ -194,7 +192,7 @@ func _handle(events: Array[ConquestEvent]) -> void:
 				last_enrage_message = false
 			ConquestEvent.BOSS_ENRAGED:
 				last_enrage_message = true
-				var boss: CombatantSnapshot = session.snapshot().find(_boss_ref)
+				var boss: CombatantSnapshot = session.host().actor_snapshot(_boss_ref)
 				if boss != null:
 					var state := session.host().actor_state(_boss_ref)
 					if state != null and state.uses_typed_stats():
@@ -249,10 +247,10 @@ func _prune_delivered_for_wave(start_identity: StringName) -> void:
 
 
 func _heal_player_for_wave() -> void:
-	var snapshot: CombatantSnapshot = session.snapshot().find(player)
-	if snapshot == null or snapshot.actor.hp <= 0:
+	var state: ActorCombatState = session.host().actor_state(player)
+	if state == null or state.hp() <= 0:
 		return
-	var amount: int = snapshot.actor.max_hp * WaveFixture.HEAL_PCT / 100
+	var amount: int = state.max_hp() * WaveFixture.HEAL_PCT / 100
 	session.host().heal_actor(player, amount)
 
 
@@ -318,7 +316,7 @@ func _on_placed(result: SpawnResult) -> void:
 	var wave: int = _scale_wave_by_spawn.get(result.spawn_id, 0)
 	if wave <= 1:
 		return
-	var snap: CombatantSnapshot = session.snapshot().find(result.actor)
+	var snap: CombatantSnapshot = session.host().actor_snapshot(result.actor)
 	if snap == null:
 		return
 	var state := session.host().actor_state(result.actor)

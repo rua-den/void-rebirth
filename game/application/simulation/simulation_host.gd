@@ -159,6 +159,22 @@ func actor_state(actor: ActorRef) -> ActorCombatState:
 	return null if combatant == null else combatant.state
 
 
+## Single detached actor view, with the same generation scope as a full snapshot.
+func actor_snapshot(actor: ActorRef) -> CombatantSnapshot:
+	var combatant: Combatant = _find(actor)
+	return null if combatant == null else CombatantSnapshot.from_combatant(combatant)
+
+
+## Counts registered team members without sorting or copying their simulation state.
+func actor_count(team: Combatant.Team) -> int:
+	var count: int = 0
+	for id: int in _combatants:
+		var combatant: Combatant = _combatants[id]
+		if combatant.team == team:
+			count += 1
+	return count
+
+
 func tick() -> int:
 	return _tick
 

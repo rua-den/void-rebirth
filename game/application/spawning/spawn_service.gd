@@ -107,7 +107,7 @@ func retire_scope(rank: int, host: SimulationHost) -> bool:
 	_scope_spawn_ids.clear()
 	_active_scope_rank = -1
 	_retired_scope_through = maxi(_retired_scope_through, rank)
-	_acc.live = _count_live(host)
+	_acc.live = host.actor_count(Combatant.Team.ENEMY)
 	return true
 
 
@@ -232,7 +232,7 @@ func spawn_id_of(actor: ActorRef) -> StringName:
 ## Reconciles accounting after an application-owned bulk removal that suppresses process().
 func refresh_live(host: SimulationHost) -> void:
 	if _active and host != null and host.is_running() and host.generation() == _generation:
-		_acc.live = _count_live(host)
+		_acc.live = host.actor_count(Combatant.Team.ENEMY)
 
 
 ## D11-b phase 5(e). Reads the host's current tick (the next tick to run) and places what is due.
@@ -242,7 +242,7 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 	if not _active or host == null or not host.is_running() or host.generation() != _generation:
 		return outcomes
 	var tick: int = host.tick()
-	var live: int = _count_live(host)
+	var live: int = host.actor_count(Combatant.Team.ENEMY)
 	var placed_normal: bool = false
 	for request: SpawnRequest in _pending.duplicate():
 		# Signal listeners may cancel the remaining batch (for example, F07 fails the
@@ -383,14 +383,6 @@ static func _scope_rank_from_id(spawn_id: StringName) -> int:
 	if not suffix_valid:
 		return -1
 	return scope_rank_for_wave(wave_text.to_int(), digits.to_int())
-
-
-func _count_live(host: SimulationHost) -> int:
-	var count: int = 0
-	for entry: CombatantSnapshot in host.snapshot().actors:
-		if entry.team == Combatant.Team.ENEMY:
-			count += 1
-	return count
 
 
 func _clear() -> void:

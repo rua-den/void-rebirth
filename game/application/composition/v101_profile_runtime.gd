@@ -1195,8 +1195,7 @@ func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector)
 	var rank := SpawnService.scope_rank_for_wave(event.wave, event.cycle)
 	if director.run.phase != expected_phase or not director.session.spawner().is_last_retired_scope(rank):
 		return
-	if director.session.snapshot().actors.any(func(actor: CombatantSnapshot) -> bool:
-		return actor.team == Combatant.Team.ENEMY):
+	if director.session.host().actor_count(Combatant.Team.ENEMY) > 0:
 		return
 	_closed_receipt_prefix = _receipt_count()
 

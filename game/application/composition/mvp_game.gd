@@ -180,16 +180,7 @@ func get_read_model() -> Dictionary:
 	var run: ConquestRun = director.run
 	var snap: SimulationSnapshot = session.snapshot()
 	var player_view: CombatantSnapshot = snap.find(_player) if not _player.is_none() else null
-	var enemies: Array[Dictionary] = []
-	var boss: Dictionary = {"present": false, "hp": 0, "max_hp": 0, "enraged": false, "position": Vector2.ZERO}
-	for actor: CombatantSnapshot in snap.actors:
-		if actor.team != Combatant.Team.ENEMY:
-			continue
-		var item: Dictionary = _actor_read_model(actor)
-		if actor.actor.definition_id == &"hollow_warden":
-			boss = {"present": true, "hp": actor.actor.hp, "max_hp": actor.actor.max_hp, "enraged": run.enraged, "position": actor.actor.position}
-		else:
-			enemies.append(item)
+	var combat := MvpCombatReadModel.actors(snap, player_view, run.enraged)
 	var characters: Array[Dictionary] = []
 	if not typed:
 		for class_id: StringName in CLASS_IDS:
@@ -215,8 +206,8 @@ func get_read_model() -> Dictionary:
 		"run_mode": "FARM" if run.farm else ("CONQUEST" if app_state != AppState.MENU else "NONE"),
 		"wave": run.wave, "wave_total": run.final_wave, "farm_cycle": run.cycle,
 		"run_phase": _run_phase_name(), "tick": snap.tick, "arena": arena(),
-		"player": {} if player_view == null else _actor_read_model(player_view), "enemies": enemies,
-		"boss": boss, "inventory": [] if typed else _inventory.snapshot().get("inventory", []),
+		"player": combat.player, "enemies": combat.enemies,
+		"boss": combat.boss, "inventory": [] if typed else _inventory.snapshot().get("inventory", []),
 		"equipment": {} if typed else _equipment.snapshot().get("equipment", {}),
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
@@ -1353,28 +1344,16 @@ func _player_state() -> ActorCombatState:
 	return session.host().actor_state(_player)
 
 
-func _actor_read_model(actor: CombatantSnapshot) -> Dictionary:
-	return {"actor_id": actor.actor.actor.actor_id, "generation": actor.actor.actor.generation, "definition_id": String(actor.actor.definition_id), "hp": actor.actor.hp, "max_hp": actor.actor.max_hp, "position": actor.actor.position, "team": "enemy" if actor.team == Combatant.Team.ENEMY else "player"}
-
-
 func _stats_read_model(actor: CombatantSnapshot) -> Dictionary:
 	if _v101 != null:
 		var state := _player_state() if actor != null else null
 		var stats := state.final_stats() if state != null else _v101.menu_stats(ValidationResult.new())
-		if stats == null:
-			return {}
-		return {"max_hp": stats.max_hp, "attack": stats.physical_atk, "defense": stats.physical_def,
-			"physical_atk": stats.physical_atk, "magic_atk": stats.magic_atk,
-			"physical_def": stats.physical_def, "magic_def": stats.magic_def}
-	var profile: ClassStatProfile = FixtureStatTables.profile(selected_class_id)
-	var stats: StatBlock = StatCalculator.calculate(profile, _progression.level, _equipment.contributions(), ValidationResult.new())
-	if actor != null:
-		stats.max_hp = actor.actor.max_hp
-		var state: ActorCombatState = session.host().actor_state(actor.actor.actor)
-		if state != null:
-			stats.attack = state.final_stats().attack
-			stats.defense = state.final_stats().defense
-	return {"max_hp": stats.max_hp, "attack": stats.attack, "defense": stats.defense}
+		return MvpCombatReadModel.typed_stats(stats)
+	var profile := FixtureStatTables.profile(selected_class_id)
+	var menu := StatCalculator.calculate(profile, _progression.level,
+		_equipment.contributions(), ValidationResult.new())
+	var state := session.host().actor_state(actor.actor.actor) if actor != null else null
+	return MvpCombatReadModel.legacy_stats(menu, actor, state.final_stats() if state != null else null)
 
 
 func _state_name() -> String:

@@ -30,6 +30,55 @@ func test_menu_exposes_area_rows_and_rejects_locked_area_with_action_id() -> voi
 	assert_eq(_game.get_read_model().area_id, "area_01")
 
 
+func test_combat_hud_projects_ordered_detached_rows_and_a_separate_boss() -> void:
+	var menu := _game.get_read_model()
+	assert_eq(menu.player, {})
+	assert_eq(menu.enemies.size(), 0)
+	assert_false(menu.boss.present)
+	assert_true(_game.select_character(&"warrior").accepted)
+	var entry := WaveEntry.create(&"w1c0s0", &"grunt", 1)
+	entry.edge = ArenaDefinition.EDGE_TOP
+	entry.t = 0.5
+	_game.director.schedule_override = [entry]
+	assert_true(_game.start_run().accepted)
+	var grunt := _game.session.spawner().actor_for(entry.spawn_id)
+	assert_false(grunt.is_none())
+	var host := _game.session.host()
+	var diag := ValidationResult.new()
+	var boss_position := Vector2(140, -20)
+	var boss := host.register_actor(ActorSpawn.from_fixture(&"hollow_warden", Combatant.Team.ENEMY,
+		boss_position), diag)
+	var swarmer := host.register_actor(ActorSpawn.from_fixture(&"swarmer", Combatant.Team.ENEMY,
+		Vector2(-100, 0)), diag)
+	assert_true(diag.is_valid(), diag.summary())
+	if not diag.is_valid():
+		return
+	_game.director.run.enraged = true
+
+	var hud := _game.get_read_model()
+	var player := _game._player_state()
+	var stats := player.final_stats()
+	assert_eq(hud.player.actor_id, _game._player.actor_id)
+	assert_eq(hud.player.generation, _game.session.generation())
+	assert_eq(hud.player.hp, player.hp())
+	assert_eq(hud.stats, {"max_hp": stats.max_hp, "attack": stats.attack, "defense": stats.defense})
+	assert_eq(hud.enemies.map(func(row: Dictionary) -> int: return row.actor_id),
+		[grunt.actor_id, swarmer.actor_id])
+	var boss_state := host.actor_state(boss)
+	assert_eq(hud.boss, {"present": true, "hp": boss_state.hp(),
+		"max_hp": boss_state.final_stats().max_hp, "enraged": true, "position": boss_position})
+
+	var expected := hud.duplicate(true)
+	hud.player.hp = -1
+	hud.stats.attack = -1
+	hud.enemies[0].definition_id = "edited"
+	hud.enemies.clear()
+	hud.boss.hp = -1
+	var fresh := _game.get_read_model()
+	for field: String in ["player", "stats", "enemies", "boss"]:
+		assert_eq(fresh[field], expected[field], "%s is detached from the next HUD read." % field)
+
+
 func test_character_creation_is_lazy_and_class_records_are_independent() -> void:
 	assert_eq(_game.get_read_model().available_characters.size(), 2)
 	assert_false(_game.get_read_model().available_characters[0].ready)
