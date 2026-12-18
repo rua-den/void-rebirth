@@ -141,6 +141,69 @@ func test_precommit_faults_recover_exact_prior_profile_and_postcommit_is_success
 	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), next)
 
 
+func test_stale_session_cannot_rotate_either_newer_save_copy() -> void:
+	var first := _store()
+	var second := _store()
+	var old := _profile()
+	assert_true(first.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	var stale := second.load_snapshot()
+	assert_true(stale.has_profile())
+	var newer := old.duplicate(true)
+	newer["characters"]["char_1"]["attempt_counter"] = 1
+	assert_true(first.save_snapshot(SaveSnapshot.create(newer)).succeeded())
+	assert_true(first.save_snapshot(SaveSnapshot.create(newer)).succeeded(), "Start publishes twice.")
+	var hashes := _save_file_hashes()
+	for _retry: int in range(2):
+		var save := second.save_snapshot(stale.snapshot)
+		assert_false(save.succeeded())
+		assert_true(save.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_CHANGED), save.diagnostics.summary())
+		assert_eq(_save_file_hashes(), hashes, "Refuse before touching the temp, primary or backup.")
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), newer)
+
+
+func test_active_v2_checkpoint_excludes_a_second_reader_and_writer() -> void:
+	var first := _store()
+	var second := _store()
+	var old := _profile()
+	assert_true(first.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	var stale := second.load_snapshot()
+	assert_true(stale.has_profile())
+	var newer := old.duplicate(true)
+	newer["last_character_id"] = "char_2"
+	var checked: Array[bool] = []
+	first.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		var during := _save_file_hashes()
+		var blocked_load := second.load_snapshot()
+		assert_false(blocked_load.has_profile())
+		assert_true(blocked_load.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_BUSY))
+		var blocked_save := second.save_snapshot(stale.snapshot)
+		assert_false(blocked_save.succeeded())
+		assert_true(blocked_save.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_BUSY))
+		assert_eq(_save_file_hashes(), during, "Do not share another writer's verified temp.")
+		checked.append(true)
+		return false
+	assert_true(first.save_snapshot(SaveSnapshot.create(newer)).succeeded())
+	assert_eq(checked, [true])
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), newer)
+
+
+func test_same_writer_can_retry_after_its_own_backup_rotation() -> void:
+	var writer := _store()
+	var old := _profile()
+	assert_true(writer.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	var newer := old.duplicate(true)
+	newer["last_character_id"] = "char_2"
+	writer.fault_hook = func(phase: String) -> bool: return phase == "after_primary_to_backup"
+	assert_false(writer.save_snapshot(SaveSnapshot.create(newer)).succeeded())
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), old)
+	writer.fault_hook = Callable()
+	var retried := writer.save_snapshot(SaveSnapshot.create(newer))
+	assert_true(retried.succeeded(), retried.diagnostics.summary())
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), newer)
+
+
 func test_backup_recovery_and_legacy_namespace_unchanged() -> void:
 	var p := _profile()
 	var store := _store()

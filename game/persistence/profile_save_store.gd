@@ -12,6 +12,10 @@ const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailab
 const _FIRST_LOOT_POLICY_UNAVAILABLE: StringName = &"first_loot_policy_unavailable"
 const _WALLET_WIRE_UNAVAILABLE: StringName = &"wallet_wire_unavailable"
 const CODE_V101_PRIOR_PRIMARY: StringName = &"verified_prior_primary_required"
+const CODE_V101_SAVE_BUSY: StringName = &"v101_save_busy"
+const CODE_V101_SAVE_CHANGED: StringName = &"v101_save_changed"
+const _LEASE_PORT_START := 24576
+const _LEASE_PORT_COUNT := 8192
 
 var save_directory: String = "user://saves/"
 const V101_DIRECTORY := "user://saves_v101/"
@@ -19,6 +23,8 @@ var _wire_version: int = ProfileSaveCodec.SAVE_VERSION
 var _v101_directory: String = ""
 var _v101_catalog: Dictionary = {}
 var _v101_skill_catalog: Dictionary = {}
+var _v101_has_observed_files := false
+var _v101_observed_hashes: Array[String] = []
 ## Validated catalog projection: template_id -> slot. Set from ItemCatalog before load/save;
 ## missing templates reject inventory candidates and invalid equipment is dropped with a notice.
 var template_slots: Dictionary = {}
@@ -115,6 +121,19 @@ func load_snapshot() -> SaveLoadResult:
 		result.status = SaveLoadResult.STATUS_FAILED
 		result.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "storage", save_directory, "Incompatible save namespace.")
 		return result
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
+		return _load_candidate(result)
+	var lease := _try_v101_lease(result.diagnostics)
+	if lease == null:
+		return result
+	var loaded := _load_candidate(result)
+	if loaded.has_profile():
+		_observe_v101_files()
+	lease.close()
+	return loaded
+
+
+func _load_candidate(result: SaveLoadResult) -> SaveLoadResult:
 	var primary := save_directory + FILE_NAME
 	var backup := save_directory + BACKUP_NAME
 	if not FileAccess.file_exists(primary) and not FileAccess.file_exists(backup):
@@ -190,6 +209,18 @@ func save_snapshot(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = 
 		result.diagnostics = ProfileSaveCodec.validate(data, template_slots)
 	if not result.diagnostics.is_valid():
 		return result
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
+		return _checkpoint_candidate(data, prior_primary, result)
+	var lease := _try_v101_lease(result.diagnostics)
+	if lease == null:
+		result.status = SaveResult.STATUS_IO_ERROR
+		return result
+	var saved := _checkpoint_candidate(data, prior_primary, result)
+	lease.close()
+	return saved
+
+
+func _checkpoint_candidate(data: Dictionary, prior_primary: VerifiedV101Primary, result: SaveResult) -> SaveResult:
 	var primary := save_directory + FILE_NAME
 	var backup := save_directory + BACKUP_NAME
 	var v101_inspections := _preflight_v101(primary, backup, result.diagnostics)
@@ -198,6 +229,14 @@ func save_snapshot(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = 
 	if prior_primary != null and not _matches_prior_primary(prior_primary, primary, v101_inspections.get(primary, {})):
 		_prior_primary_issue(result.diagnostics, primary)
 		return result
+	var is_v101 := _wire_version == V101ProfileSaveCodec.SAVE_VERSION
+	var before: Array[String] = []
+	if is_v101:
+		before = _v101_file_hashes()
+		if before.is_empty():
+			return _io_failure(result, save_directory, "Unable to verify the existing save files.")
+		if _v101_has_observed_files and before != _v101_observed_hashes:
+			return _v101_save_changed(result)
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_directory)) != OK:
 		result.status = SaveResult.STATUS_IO_ERROR
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", save_directory, "Unable to create save directory.")
@@ -227,11 +266,27 @@ func save_snapshot(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = 
 		return result
 	if _interrupt("after_temp_verify"):
 		return _io_failure(result, temp, "Injected interruption after temp verification.")
-	# For this writer only, refuse a lost/changed primary before its first
-	# rename. This is an application precondition, not a process-wide lock.
+	# The lease serializes cooperating processes. Recheck the exact bytes
+	# after temp verification in case the files were changed out of band.
 	if prior_primary != null and not _matches_prior_primary(prior_primary, primary, v101_inspections.get(primary, {})):
 		_prior_primary_issue(result.diagnostics, primary)
 		return result
+	if is_v101:
+		var current := _v101_file_hashes()
+		if current.is_empty():
+			return _io_failure(result, save_directory, "Unable to verify the existing save files.")
+		if before != current:
+			return _v101_save_changed(result)
+	var promoted := _promote_verified_temp(primary, backup, temp, v101_inspections, result)
+	if is_v101:
+		# A failed promotion may leave the observed profile in backup only.
+		# Record that layout while still holding the lease so a retry is safe.
+		_observe_v101_files()
+	return promoted
+
+
+func _promote_verified_temp(primary: String, backup: String, temp: String,
+		v101_inspections: Dictionary, result: SaveResult) -> SaveResult:
 	var abs_primary := ProjectSettings.globalize_path(primary)
 	var abs_backup := ProjectSettings.globalize_path(backup)
 	var abs_temp := ProjectSettings.globalize_path(temp)
@@ -282,6 +337,45 @@ func save_snapshot(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = 
 	if _interrupt("after_temp_to_primary") and _wire_version == ProfileSaveCodec.SAVE_VERSION:
 		return _io_failure(result, primary, "Injected interruption after primary replacement.")
 	result.status = SaveResult.STATUS_OK
+	return result
+
+
+## A non-sharing loopback bind gives load/recovery and checkpoint one
+## OS-owned lease. It releases on process death and carries no game traffic.
+func _try_v101_lease(diag: ValidationResult) -> PacketPeerUDP:
+	var path := ProjectSettings.globalize_path(save_directory).simplify_path().trim_suffix("/")
+	if OS.has_feature("windows"):
+		path = path.to_lower()
+	var port := _LEASE_PORT_START + path.hash() % _LEASE_PORT_COUNT
+	var lease := PacketPeerUDP.new()
+	if lease.bind(port, "127.0.0.1") == OK:
+		return lease
+	diag.add(CODE_V101_SAVE_BUSY, "storage", save_directory,
+		"Could not reserve this save. If another game instance is using it, finish there and retry.")
+	return null
+
+
+func _v101_file_hashes() -> Array[String]:
+	var hashes: Array[String] = []
+	for filename: String in [FILE_NAME, BACKUP_NAME]:
+		var path := save_directory + filename
+		var digest := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "missing"
+		if digest.is_empty():
+			hashes.clear()
+			return hashes
+		hashes.append(digest)
+	return hashes
+
+
+func _observe_v101_files() -> void:
+	_v101_has_observed_files = true
+	_v101_observed_hashes = _v101_file_hashes()
+
+
+func _v101_save_changed(result: SaveResult) -> SaveResult:
+	result.status = SaveResult.STATUS_IO_ERROR
+	result.diagnostics.add(CODE_V101_SAVE_CHANGED, "storage", save_directory,
+		"Save files changed. Reopen the profile before making another checkpoint.")
 	return result
 
 

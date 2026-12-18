@@ -344,3 +344,45 @@ func test_repeated_pointer_cannot_click_through_salvage_at_720() -> void:
 
 func test_repeated_pointer_cannot_click_through_salvage_at_1080() -> void:
 	await _verify_fresh_pointer_salvage(Vector2i(1920, 1080))
+
+
+func test_enter_retains_a_live_focus_through_pack_equip_start_and_return() -> void:
+	await _open(Vector2i(1280, 720))
+	assert_eq(_viewport.gui_get_focus_owner(), _control("MenuInventory"), "Start is initially disabled.")
+	await _key(KEY_ENTER)
+	assert_not_null(_control("Equip_item_1"))
+	assert_eq(_viewport.gui_get_focus_owner(), _control("MenuInventory"))
+	_control("Equip_item_1").grab_focus()
+	await _key(KEY_ENTER)
+	assert_true(_runtime.can_start_conquest())
+	assert_eq(_viewport.gui_get_focus_owner(), _control("MenuInventory"))
+	await _key(KEY_ENTER)
+	assert_null(_control("Equip_item_1"))
+	assert_eq(_viewport.gui_get_focus_owner(), _control("MenuInventory"))
+	_control("StartRun").grab_focus()
+	await _key(KEY_ENTER)
+	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)
+	assert_eq(_viewport.gui_get_focus_owner(), _control("Speed_1"))
+	_control("Speed_4").grab_focus()
+	await _key(KEY_ENTER)
+	assert_eq(_game.time_scale, 4)
+	assert_eq(_viewport.gui_get_focus_owner(), _control("Speed_4"))
+	_control("ReturnToMenu").grab_focus()
+	await _key(KEY_ENTER)
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	assert_eq(_viewport.gui_get_focus_owner(), _control("StartRun"))
+
+
+func test_the_final_weapon_shows_a_disabled_salvage_action() -> void:
+	await _open(Vector2i(1280, 720))
+	await _select_wand()
+	await _click("OpenPackSalvage")
+	await _click("ConfirmPackSalvage")
+	await _click("Inspect_item_1")
+	var button := _control("OpenPackSalvage") as Button
+	assert_not_null(button)
+	if button != null:
+		assert_true(button.is_visible_in_tree() and button.disabled)
+		assert_eq(button.text, "KEEP LAST WEAPON")
+	assert_false(_game.request_pack_salvage(&"item_1", &"char_1", _runtime.revision()).accepted)
+	assert_eq(_runtime.inventory_ids(), [&"item_1"])

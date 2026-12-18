@@ -33,9 +33,14 @@ FAILURE_SCRIPT = "tests/runner/negative/test_expected_failure.gd"
 FAILURE_TEST = (FAILURE_SCRIPT, "test_intentional_failure_returns_nonzero")
 SUITES_MANIFEST = ROOT / "tools" / "bootstrap" / "suites.json"
 MISMATCH_MANIFEST = ROOT / "tests" / "runner" / "suites" / "mismatch.json"
+REQUIRED_CASE_SUITE = "F07_CANONICAL"
+REQUIRED_CASE_SCRIPT = "tests/scenarios/F07/test_canonical_conquest.gd"
+OMITTED_CASE = "test_canonical_30_waves_with_boss_then_farm_cycle_1"
+REMAINING_CASE = "test_short_run_conquest_wave_count_3_is_non_acceptance"
 SUITE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 SUITE_SCRIPT = re.compile(r"^tests/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.gd$")
 INNER_CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+TEST_NAME = re.compile(r"test_[A-Za-z0-9_]+")
 ERROR_LINES = re.compile(r"^(?:SCRIPT ERROR:|ERROR:|Parse Error:)", re.MULTILINE)
 ANSI_CODES = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -70,8 +75,8 @@ def load_suites(path: Path) -> list[dict]:
     ids: set[str] = set()  # casefolded: evidence names must stay unique on case-insensitive filesystems
     seen_scripts: set[str] = set()
     for suite in data["suites"]:
-        if not isinstance(suite, dict) or set(suite) != {"id", "scripts"}:
-            raise invalid('each suite must be an object with exactly "id" and "scripts"')
+        if not isinstance(suite, dict) or set(suite) not in ({"id", "scripts"}, {"id", "scripts", "required_cases"}):
+            raise invalid('each suite needs "id" and "scripts", with optional "required_cases"')
         if not isinstance(suite["id"], str) or not SUITE_ID.fullmatch(suite["id"]):
             raise invalid(f"invalid suite id {suite['id']!r}")
         if suite["id"].casefold() in ids:
@@ -86,6 +91,17 @@ def load_suites(path: Path) -> list[dict]:
             if script in seen_scripts:
                 raise invalid(f"script {script!r} is listed more than once")
             seen_scripts.add(script)
+        required_cases = suite.get("required_cases", {})
+        if not isinstance(required_cases, dict):
+            raise invalid(f"suite {suite['id']} required_cases must map JUnit class names to test names")
+        for classname, cases in required_cases.items():
+            if not any(classname == script or (classname.startswith(script + ".")
+                       and INNER_CLASS.fullmatch(classname[len(script) + 1:])) for script in scripts):
+                raise invalid(f"suite {suite['id']} required case class {classname!r} is outside the listed scripts")
+            if (not isinstance(cases, list) or not cases
+                    or any(not isinstance(case, str) or not TEST_NAME.fullmatch(case) for case in cases)
+                    or len(set(cases)) != len(cases)):
+                raise invalid(f"suite {suite['id']} class {classname!r} needs distinct test method names")
     return data["suites"]
 
 
@@ -235,7 +251,7 @@ class Run:
             raise CheckFailure("test_failure", "JUnit contains a failed, errored or skipped testcase")
         self.require_success(record)
 
-    def run_suites(self, manifest: Path, suites: list[dict]) -> None:
+    def run_suites(self, manifest: Path, suites: list[dict], case_filter: str | None = None) -> None:
         self.report["suites_manifest"] = {"file": manifest.name, "suite_count": len(suites)}
         results = self.report.setdefault("suites", [])
         for suite in suites:
@@ -246,11 +262,13 @@ class Run:
             xml_path = self.output / f"suite-{name}.xml"
             if xml_path.exists() or (self.output / f"suite-{name}.log").exists():
                 raise CheckFailure("evidence_collision", f"Suite {name}: evidence files already exist")
-            record = self.command(f"suite-{name}", [self.engine, "--headless", "--path", str(self.project),
+            argv = [self.engine, "--headless", "--path", str(self.project),
                 "-s", "addons/gut/gut_cmdln.gd", "-gconfig=",
                 "-gtest=" + ",".join(f"res://{script}" for script in scripts),
-                "-gexit", "-gdisable_colors", f"-gjunit_xml_file={xml_path.as_posix()}"],
-                LOCK["timeouts_seconds"]["tests"])
+                "-gexit", "-gdisable_colors", f"-gjunit_xml_file={xml_path.as_posix()}"]
+            if case_filter is not None:
+                argv.append(f"-gunit_test_name={case_filter}")
+            record = self.command(f"suite-{name}", argv, LOCK["timeouts_seconds"]["tests"])
             entry = {"id": name, "scripts": scripts, "log": record["log"], "junit": xml_path.name,
                      "exit_code": record["exit_code"]}
             results.append(entry)
@@ -288,6 +306,12 @@ class Run:
             if any(report.findall(f".//{tag}") for tag in ("failure", "error", "skipped")):
                 raise CheckFailure("test_failure", f"Suite {name}: JUnit contains a failed, errored or skipped testcase")
             self.require_success(record)
+            required = {(classname, case) for classname, cases in suite.get("required_cases", {}).items()
+                        for case in cases}
+            missing = sorted(required.difference(identities))
+            if missing:
+                entry["missing_required_cases"] = missing
+                raise CheckFailure("suite_missing_case", f"Suite {name}: required cases did not execute: {missing}")
             self.report["acceptance"][f"SUITE-{name}"] = "PASS"
 
     def smoke(self, rendered: bool = False) -> None:
@@ -434,7 +458,8 @@ class Run:
                     ("timeout", "timeout", self.engine),
                     ("missing-engine", "missing_engine", str(self.output / "nonexistent-godot")),
                     ("wrong-engine", "wrong_version", sys.executable),
-                    ("suite-mismatch", "suite_missing_script", self.engine)]
+                    ("suite-mismatch", "suite_missing_script", self.engine),
+                    ("suite-missing-case", "suite_missing_case", self.engine)]
         results = []
         for label, expected, engine in controls:
             child_output = self.output / f"control-{label}"
@@ -451,6 +476,12 @@ class Run:
                 ran = (child.get("suites") or [{}])[0]
                 if ran.get("executed_tests") != 1 or ran.get("exit_code") != 0:
                     raise CheckFailure("control_mismatch", "suite-mismatch did not reach GUT; it proves nothing")
+            if label == "suite-missing-case":
+                ran = (child.get("suites") or [{}])[0]
+                if (ran.get("testcases") != [[REQUIRED_CASE_SCRIPT, REMAINING_CASE]]
+                        or ran.get("exit_code") != 0
+                        or ran.get("missing_required_cases") != [[REQUIRED_CASE_SCRIPT, OMITTED_CASE]]):
+                    raise CheckFailure("control_mismatch", "suite-missing-case did not execute only the passing sibling")
             results.append({"control": label, "detector_verdict": "PASS", "probe_exit": record["exit_code"],
                             "failure_kind": child["failure_kind"], "evidence": f"{child_output.name}/result.json"})
         self.report["negative_controls"] = results
@@ -462,7 +493,8 @@ def main() -> int:
     parser.add_argument("--godot", help="Explicit engine path; invalid choices never fall back")
     parser.add_argument("--rendered", action="store_true", help="Target Windows smoke, followed by human observation")
     parser.add_argument("--output", help="New evidence directory; must not already exist")
-    parser.add_argument("--probe", choices=["preflight", "intentional-failure", "zero-tests", "timeout", "suite-mismatch"],
+    parser.add_argument("--probe", choices=["preflight", "intentional-failure", "zero-tests", "timeout",
+                                            "suite-mismatch", "suite-missing-case"],
                         help="Diagnostic control; intentional faults must return nonzero")
     parser.add_argument("--suites", help="Alternate suite manifest (default tools/bootstrap/suites.json)")
     args = parser.parse_args()
@@ -491,7 +523,8 @@ def main() -> int:
             release_policy = run.command("release-policy", [sys.executable, str(ROOT / "tools/release/test_build_windows.py")], 60)
             run.require_success(release_policy)
         manifest = MISMATCH_MANIFEST if args.probe == "suite-mismatch" else Path(args.suites or SUITES_MANIFEST)
-        suites = load_suites(manifest) if args.probe in (None, "suite-mismatch") and not args.rendered else []
+        suite_probes = ("suite-mismatch", "suite-missing-case")
+        suites = load_suites(manifest) if args.probe in (None, *suite_probes) and not args.rendered else []
         if args.probe != "preflight":
             run.clean_import()
             if args.probe == "timeout":
@@ -499,6 +532,10 @@ def main() -> int:
             elif args.probe == "suite-mismatch":
                 run.run_suites(manifest, suites)
                 raise CheckFailure("control_mismatch", "Mismatched suite manifest was accepted")
+            elif args.probe == "suite-missing-case":
+                canonical = [suite for suite in suites if suite["id"] == REQUIRED_CASE_SUITE]
+                run.run_suites(manifest, canonical, case_filter=REMAINING_CASE)
+                raise CheckFailure("control_mismatch", "A suite without the required case was accepted")
             elif args.probe:
                 run.gut(args.probe)
             elif args.rendered:

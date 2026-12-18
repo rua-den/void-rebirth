@@ -6,6 +6,7 @@ extends RefCounted
 
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
+const CODE_LAST_PLAYABLE_WEAPON: StringName = &"salvage_last_playable_weapon"
 
 const _W2_REWARD_ROOT_WRITES: Array[String] = ["characters", "item_instances", "next_item_counter"]
 const _W2_REWARD_ROW_WRITES: Array[String] = ["level", "exp", "exp_reserve",
@@ -57,7 +58,7 @@ var _profile: Dictionary = {}
 var _items: V101ProfileItems
 var _revision: int = 0
 var _durable_revision: int = 0
-var _salvage_write_pending: bool = false
+var _menu_write_pending: bool = false
 var _reward_pilot: V101ConquestRewards.Pilot
 var _w2_playtest: V101W2PlaytestPolicy
 var _w2_memory_rewards: MemoryRewardStager
@@ -285,8 +286,52 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 	return true
 
 
-## Dormant W2 backend. A future menu facade must derive safe_boundary from
-## its actual app state and pass the character/revision captured at confirmation.
+## Spend one earned point at the same durable boundary as other Base menu edits.
+func menu_allocate_attribute(attribute: StringName, expected_character: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	if not uses_w2_reward_playtest() or expected_character != selected_id():
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attributes",
+			"Allocation requires the selected Base character in the rewarded playtest.")
+		return false
+	var context := _context(diag)
+	if context == null:
+		return false
+	if not context.allocation.allocate(attribute, 1):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attributes",
+			"A supported attribute and one unspent point are required.")
+		return false
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(expected_character)]
+	row["attribute_allocations"] = context.allocation.allocations()
+	row["unspent_attribute_points"] = context.allocation.unspent()
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
+## An equipped/Pack weapon on any playable Base, or a withdrawable Stash weapon,
+## keeps an entry into Conquest. Read the same catalog as the Start boundary.
+func protects_last_weapon(id: StringName) -> bool:
+	if not _supports_weapon(id):
+		return false
+	var stash := stash_ids()
+	for character: StringName in _items.character_ids():
+		var row: Dictionary = _profile["characters"][String(character)]
+		if not _is_base(row):
+			continue
+		var candidates := _items.inventory(character)
+		candidates.erase(id)
+		if candidates.size() < V101ProfileItems.PACK_CAPACITY:
+			candidates.append_array(stash)
+		candidates.append(StringName(_items.equipment(character).get(&"weapon", &"")))
+		for alternative: StringName in candidates:
+			if _supports_weapon(alternative):
+				var template: V101ItemTemplate = _catalog[_items.item(alternative).template_id()]
+				if template.is_eligible(&"base", &"base", int(row["level"])):
+					return false
+	return true
+
+
 ## Never publish a removed item or credited wallet before the durable checkpoint.
 func menu_salvage_pack(id: StringName, expected_character: StringName, expected_revision: int,
 		safe_boundary: bool, diag: ValidationResult) -> bool:
@@ -296,6 +341,10 @@ func menu_salvage_pack(id: StringName, expected_character: StringName, expected_
 	if character != expected_character or not has_selected_base():
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "salvage",
 			"Salvage requires the confirmed selected Base character.")
+		return false
+	if _items.inventory(character).has(id) and protects_last_weapon(id):
+		diag.add(CODE_LAST_PLAYABLE_WEAPON, "v101_profile_runtime", "salvage.item",
+			"Keep at least one weapon that a playable Base character can equip.")
 		return false
 	var staged := _items.stage_salvage_pack(character, id, safe_boundary, diag)
 	if staged == null:
@@ -321,9 +370,14 @@ func menu_salvage_pack(id: StringName, expected_character: StringName, expected_
 	row.merge(V101ItemWireCodec.encode_location(staged, character), true)
 	row["wallet"] = wallet
 	candidate.merge(fields, true)
-	_salvage_write_pending = true
+	return _commit_menu_update(candidate, staged, expected_revision, diag)
+
+
+func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
+		expected_revision: int, diag: ValidationResult) -> bool:
+	_menu_write_pending = true
 	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
-	_salvage_write_pending = false
+	_menu_write_pending = false
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
 		return false
@@ -1164,10 +1218,10 @@ func note_conquest_completion(attempt_id: int, wave: int,
 
 ## Unsupported selection is a readable preservation state, never a write target.
 func checkpoint_current() -> SaveResult:
-	if _salvage_write_pending or _rank1_transaction_active:
+	if _menu_write_pending or _rank1_transaction_active:
 		var busy := SaveResult.new()
 		var message := "Cannot checkpoint while first advancement is pending." if _rank1_transaction_active \
-			else "Cannot checkpoint while a salvage commit is pending."
+			else "Cannot checkpoint while a menu commit is pending."
 		busy.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "checkpoint", message)
 		return busy
 	if has_selected_base():
@@ -1231,7 +1285,7 @@ func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationRe
 	if not safe_boundary:
 		diag.add(V101ProfileItems.CODE_BOUNDARY, "v101_profile_runtime", "menu", "Requires a safe menu boundary.")
 		return false
-	if (_salvage_write_pending or _rank1_transaction_active or not is_ready() or expected_revision != _revision
+	if (_menu_write_pending or _rank1_transaction_active or not is_ready() or expected_revision != _revision
 			or _revision >= V101ProfileItems.MAX_SAFE_COUNTER):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "revision", "Unavailable profile or stale menu command.")
 		return false

@@ -236,6 +236,9 @@ func get_read_model() -> Dictionary:
 				model["w2_rank1_scope"] = _first_advancement_scope()
 			if rank1_read_only:
 				model["class_id"] = String(row["class_id"])
+		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_base():
+			model["attribute_allocations"] = row["attribute_allocations"]
+			model["unspent_attribute_points"] = row["unspent_attribute_points"]
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
@@ -724,6 +727,25 @@ func _v101_menu_loadout(operation: StringName, id: StringName, expected_revision
 	return _accept()
 
 
+func allocate_base_attribute(attribute: StringName, character: StringName, revision: int) -> Dictionary:
+	return _run_lifecycle_command(func(): return _allocate_base_attribute(attribute, character, revision))
+
+
+func _allocate_base_attribute(attribute: StringName, character: StringName, revision: int) -> Dictionary:
+	const COMMAND := &"allocate_base_attribute"
+	if _v101 == null or _v101_store_conflict or not _initialized:
+		return _reject(COMMAND, &"not_available")
+	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
+		return _reject(COMMAND, &"confirmation_pending")
+	var diag := ValidationResult.new()
+	if not _v101.menu_allocate_attribute(attribute, character, revision, app_state == AppState.MENU, diag):
+		return _v101_rejection(COMMAND, diag)
+	save_notice = ""
+	last_message = "Attribute point allocated"
+	_publish_state()
+	return _accept()
+
+
 func _v101_rejection(operation: StringName, diag: ValidationResult) -> Dictionary:
 	var reason: StringName = &"profile_command_failed" if diag.is_valid() else diag.issues[0].code
 	return _reject(operation, reason)
@@ -820,7 +842,7 @@ func quote_pack_salvage(id: StringName, character: StringName, revision: int) ->
 		return {}
 	return {"item_id": id, "character_id": character, "revision": revision,
 		"template_id": String(owned.template_id()), "quality_id": String(owned.quality_id()),
-		"gold": payout.x, "cogs": payout.y}
+		"gold": payout.x, "cogs": payout.y, "keep_weapon": _v101.protects_last_weapon(id)}
 
 
 func request_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
@@ -829,6 +851,8 @@ func request_pack_salvage(id: StringName, character: StringName, revision: int) 
 	var quote := quote_pack_salvage(id, character, revision)
 	if quote.is_empty():
 		return _reject(&"request_pack_salvage", &"salvage_stale")
+	if quote["keep_weapon"]:
+		return _reject(&"request_pack_salvage", V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON)
 	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
 		return _reject(&"request_pack_salvage", &"salvage_pending")
 	var token := _next_action()
@@ -860,6 +884,8 @@ func _confirm_pack_salvage(action_id: int) -> Dictionary:
 	var diag := ValidationResult.new()
 	if not _v101.menu_salvage_pack(id, character, revision, app_state == AppState.MENU, diag):
 		for issue: ValidationIssue in diag.issues:
+			if issue.code == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
+				return _reject(&"confirm_pack_salvage", issue.code)
 			if issue.field_path.begins_with("salvage.wallet"):
 				return _reject(&"confirm_pack_salvage", &"salvage_wallet_limit")
 		return _reject(&"confirm_pack_salvage", &"salvage_not_saved")

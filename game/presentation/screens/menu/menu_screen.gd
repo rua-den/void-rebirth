@@ -94,6 +94,8 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
 		exp_bar.name = "MenuExpBar"
 		class_panel.add_child(exp_bar)
+		if not inventory_open and actions.has("allocate_attribute"):
+			_add_base_attributes(class_panel, model, widgets, actions["allocate_attribute"])
 
 	if pack_panel != null:
 		# Escape or the Pack button closes the middle column. In the W2 reward trial,
@@ -157,6 +159,26 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
 	return menu_inventory_button
+
+
+static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widgets: Widgets,
+		allocate: Callable) -> void:
+	var remaining := int(model["unspent_attribute_points"])
+	var allocations: Dictionary = model["attribute_allocations"]
+	var summary := widgets.styled_label("UNSPENT ATTRIBUTE POINTS  ·  %d" % remaining, &"MutedLabel")
+	summary.name = "UnspentAttributePoints"
+	panel.add_child(summary)
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	for attribute: StringName in AttributeAllocation.IDS:
+		var label := String(attribute).to_upper()
+		var button := widgets._button("%s %d +" % [label, int(allocations[attribute])],
+			allocate.bind(attribute))
+		button.name = "Allocate_%s" % attribute
+		button.tooltip_text = "Spend one point on %s" % label
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Widgets.set_disabled(button, remaining == 0)
+		row.add_child(button)
 
 
 static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,

@@ -53,6 +53,7 @@ var _render_fps_text: String = CombatHud.RENDER_FPS_UNAVAILABLE
 var _quit_checkpointed: bool = false
 var _startup_load_failed: bool = false
 var _quit_retry_required: bool = false
+var _quit_stale_profile: bool = false
 var _quit_button: Button
 var _hud_controls: Dictionary = {}
 var _boss_safe_fit: bool = false
@@ -224,6 +225,11 @@ func _configure_quit_policy(tree: SceneTree) -> void:
 
 
 func _attempt_checkpoint_and_quit() -> void:
+	if _quit_stale_profile:
+		_flush_performance()
+		_quit_checkpointed = true
+		_quit_application()
+		return
 	if not _profile_ready:
 		if _startup_load_failed:
 			_quit_checkpointed = true
@@ -236,6 +242,11 @@ func _attempt_checkpoint_and_quit() -> void:
 		_flush_performance()
 		_quit_checkpointed = true
 		_quit_application()
+	elif result.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_CHANGED):
+		_quit_stale_profile = true
+		if _quit_button != null:
+			_quit_button.text = "QUIT WITHOUT SAVING"
+		_update_status(_last_model)
 	else:
 		_quit_checkpointed = false
 		_quit_retry_required = true
@@ -391,10 +402,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		_build_presentation(model)
 		if _inventory_scroll != null:
 			_inventory_scroll.set_deferred("scroll_vertical", old_scroll)
-		if not focus_name.is_empty():
-			call_deferred("_restore_focus", focus_name)
-		else:
-			call_deferred("_focus_default")
+		call_deferred("_restore_after_rebuild", focus_name)
 	else:
 		_update_dynamic_hud(model)
 	_update_status(model)
@@ -445,8 +453,9 @@ func _build_presentation(model: Dictionary) -> void:
 	_quit_button = null
 	if mode == "MENU" or not typed:
 		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
-		var quit_caption := "QUIT WITHOUT SAVING" if _startup_load_failed else "QUIT"
-		_quit_button = _widgets._button(retry_caption if _quit_retry_required else quit_caption, _attempt_checkpoint_and_quit)
+		var quit_caption := "QUIT WITHOUT SAVING" if _startup_load_failed or _quit_stale_profile else "QUIT"
+		_quit_button = _widgets._button(retry_caption if _quit_retry_required and not _quit_stale_profile
+			else quit_caption, _attempt_checkpoint_and_quit)
 		_quit_button.name = "QuitButton"
 		_quit_button.custom_minimum_size.x = 130.0
 		tail.add_child(_quit_button)
@@ -800,8 +809,11 @@ func _make_layout_signature(model: Dictionary) -> String:
 func _update_status(model: Dictionary) -> void:
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
-	var alarm: bool = _startup_load_failed or _quit_retry_required
+	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
+	if _quit_stale_profile:
+		_status.text = "SAVE CHANGED · CLOSE AGAIN WITHOUT SAVING, THEN REOPEN THE GAME"
+		return
 	_status.text = Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else (message if not message.is_empty() else "LOCAL PROFILE  ·  READY")))
 
 
@@ -861,26 +873,63 @@ func _set_boss_enraged(enraged: bool) -> void:
 		_arena_view.call("set_boss_enraged", enraged)
 
 
-func _restore_focus(control_name: String) -> void:
-	# A rebuild leaves the previous (queued for deletion) nodes in the tree until the frame ends.
+func _restore_after_rebuild(control_name: String) -> void:
+	if control_name.is_empty() or not _restore_focus(control_name):
+		_focus_default()
+
+
+func _restore_focus(control_name: String) -> bool:
 	for candidate: Node in find_children(control_name, "Control", true, false):
 		var target := candidate as Control
-		if target.is_queued_for_deletion() or not target.is_visible_in_tree():
-			continue
-		if target is BaseButton and (target as BaseButton).disabled:
-			continue
-		target.grab_focus()
-		return
+		if _can_focus(target):
+			target.grab_focus()
+			return true
+	return false
 
 
-## Keyboard users land on the primary action; a failed profile lands on the only usable control.
+func _can_focus(target: Control) -> bool:
+	if (not target.is_visible_in_tree() or target.focus_mode == Control.FOCUS_NONE
+			or (target is BaseButton and (target as BaseButton).disabled)):
+		return false
+	# Children of a retiring layout still exist until the frame ends.
+	var ancestor: Node = target
+	while ancestor != null and ancestor != self:
+		if ancestor.is_queued_for_deletion():
+			return false
+		ancestor = ancestor.get_parent()
+	return true
+
+
+## Preserve a valid focus owner before choosing a visible action on the new screen.
 func _focus_default() -> void:
-	if get_viewport() == null or get_viewport().gui_get_focus_owner() != null:
+	var viewport := get_viewport()
+	if viewport == null:
 		return
-	var mode: String = String(_last_model.get("app_state", ""))
-	if mode == "MENU" and _profile_ready:
-		_restore_focus("StartRun")
-	elif mode == "MENU" and _quit_button != null:
+	var current := viewport.gui_get_focus_owner()
+	if current != null and _can_focus(current):
+		return
+	var mode := String(_last_model.get("app_state", ""))
+	var preferred: Array[String] = []
+	if mode == "MENU":
+		if not _salvage_prompt.is_empty():
+			preferred.append("CancelPackSalvage")
+		if _menu_inventory_open:
+			preferred.append("MenuInventory")
+		preferred.append_array(["CloseFirstAdvancement", "StartRun", "MenuInventory"])
+	elif mode == "FAILED":
+		preferred.append_array(["RetryWave", "ReturnToMenu", "LeaveRun"])
+	else:
+		preferred.append_array(["Speed_%d" % int(_last_model.get("time_scale", 1)),
+			"ReturnToMenu", "StopRun"])
+	for control_name: String in preferred:
+		if _restore_focus(control_name):
+			return
+	for candidate: Node in _content.find_children("*", "Button", true, false):
+		var button := candidate as Button
+		if _can_focus(button):
+			button.grab_focus()
+			return
+	if _quit_button != null and _can_focus(_quit_button):
 		_quit_button.grab_focus()
 
 
@@ -942,6 +991,12 @@ func _show_menu(model: Dictionary) -> void:
 	var rank_read_only := bool(model.get("w2_rank1_read_only", false))
 	var picker := RankMenu.matches_scope(_rank_picker_scope, rank_scope) and not rank_read_only
 	var actions := _screen_actions()
+	if _profile_ready and model.has("attribute_allocations"):
+		var character := StringName(model["selected_character_id"])
+		var revision := int(model["profile_revision"])
+		actions["allocate_attribute"] = func(attribute: StringName):
+			_dispatch(func(): return _game.allocate_base_attribute(attribute, character, revision),
+				"Attribute point allocated")
 	if _menu_inventory_open and not rank_read_only:
 		_inventory_panel = _build_inventory_panel(model)
 	elif rank_read_only or picker:
@@ -1311,6 +1366,8 @@ func _confirm_pack_salvage(token: int) -> void:
 			_audio.play_ui(&"confirm")
 		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
 			String(quote["item_id"]).trim_prefix("item_"), quote["gold"], quote["cogs"]])
+	elif result.get("reason") == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
+		_set_feedback("Keep a weapon that a Base character can equip.")
 	elif result.get("reason") == &"salvage_wallet_limit":
 		_set_feedback("Wallet has no room for the payout. Item kept.")
 	elif result.get("reason") == &"salvage_stale":

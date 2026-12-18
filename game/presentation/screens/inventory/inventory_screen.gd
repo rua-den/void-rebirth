@@ -491,6 +491,10 @@ static func _comparison_panel(widgets: Widgets, request_salvage: Callable) -> Di
 		if button != null:
 			state["quote"] = detail.get("salvage_quote", {})
 			button.visible = not state["quote"].is_empty()
+			var guarded := bool(state["quote"].get("keep_weapon", false))
+			button.text = "KEEP LAST WEAPON" if guarded else "SALVAGE"
+			button.tooltip_text = "Keep a weapon that a Base character can equip." if guarded else ""
+			Widgets.set_disabled(button, guarded)
 		prompt.visible = detail.is_empty()
 		columns.visible = not detail.is_empty()
 		if detail.is_empty():

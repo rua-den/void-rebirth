@@ -137,7 +137,12 @@
       "id": "F07_CANONICAL",
       "scripts": [
         "tests/scenarios/F07/test_canonical_conquest.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/scenarios/F07/test_canonical_conquest.gd": [
+          "test_canonical_30_waves_with_boss_then_farm_cycle_1"
+        ]
+      }
     },
     {
       "id": "F08",
@@ -252,14 +257,26 @@
         "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd",
         "tests/integration/V101_W1_ACTIONS/test_v101_conquest_scaling.gd",
         "tests/integration/V101_W1_ACTIONS/test_v101_conquest_rewards.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd": [
+          "test_live_pack_projectile_log_joins_actual_300_hit_after_reverse_swap",
+          "test_live_weapon_true_sword_recovery_keeps_reward_earned_after_request_then_cold_reopens"
+        ]
+      }
     },
     {
       "id": "V101_W1_PERSISTENCE",
       "scripts": [
         "tests/unit/V101_W1_PERSISTENCE/test_item_wire_codec.gd",
         "tests/integration/V101_W1_PERSISTENCE/test_profile_v2_store.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_W1_PERSISTENCE/test_profile_v2_store.gd": [
+          "test_stale_session_cannot_rotate_either_newer_save_copy",
+          "test_active_v2_checkpoint_excludes_a_second_reader_and_writer"
+        ]
+      }
     },
     {
       "id": "V101_W2_WEAPON_DEFS",
@@ -293,7 +310,15 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd",
         "tests/integration/V101_W2_BASE/test_v101_pack_salvage_ui.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd": [
+          "test_last_starter_is_kept_until_an_equip_eligible_replacement_is_accessible"
+        ],
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage_ui.gd": [
+          "test_enter_retains_a_live_focus_through_pack_equip_start_and_return"
+        ]
+      }
     },
     {
       "id": "V101_W2_REWARD_PILOT",
@@ -390,7 +415,12 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_w2_ordinary_rewards_pipeline.gd",
         "tests/integration/V101_W2_BASE/test_w2_reward_playtest.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_W2_BASE/test_w2_reward_playtest.gd": [
+          "test_earned_base_point_commits_from_the_menu_and_survives_cold_launch"
+        ]
+      }
     },
     {
       "id": "V101_W2_INVENTORY_ACCEPTANCE",
@@ -414,7 +444,12 @@
         "tests/integration/V101_W2_BASE/test_v101_rank_progression_status.gd",
         "tests/integration/V101_W2_BASE/test_v101_rank_progression_menu.gd",
         "tests/integration/V101_W2_BASE/test_w2_reward_rank1_f5.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_W2_BASE/test_w2_reward_rank1_transaction.gd": [
+          "test_real_full_health_warden_then_earned_profile_rank1_confirm_write_and_cold_reopen"
+        ]
+      }
     }
   ]
 }

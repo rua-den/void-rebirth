@@ -315,7 +315,7 @@ func _check_acceptance(c: Dictionary, before: Dictionary, rows: Array[Dictionary
 	return accepted
 
 
-func _reopen(c: Dictionary, accepted: Dictionary) -> void:
+func _reopen(c: Dictionary, accepted: Dictionary) -> Control:
 	var main: Control = c.main
 	main.set("_quit_checkpointed", true)
 	main.queue_free()
@@ -332,6 +332,7 @@ func _reopen(c: Dictionary, accepted: Dictionary) -> void:
 		assert_not_null(marker)
 		if marker != null:
 			assert_eq(marker.text, NOTICE)
+	return reopened
 
 
 func test_reward_flag_real_ordinary_kill_stages_once_and_return_fault_does_not_reroll() -> void:
@@ -595,3 +596,59 @@ func test_historical_fixtures_keep_their_catalogs_and_no_args_product_opens_only
 	assert_eq(_hashes(OWNER), old_files)
 	assert_eq(_hashes(W1), w1_files)
 	assert_ne(_hashes(W2)[0], "")
+
+
+func test_earned_base_point_commits_from_the_menu_and_survives_cold_launch() -> void:
+	if not _guard():
+		return
+	var c := await _open(1)
+	if c.is_empty():
+		return
+	var game: MvpGame = c.game
+	var runtime: V101ProfileRuntime = c.runtime
+	_target_near(game, c.foe, 24.0)
+	assert_not_null(_find_hit(game, c.foe, &"w1_sword_normal", true))
+	assert_eq(runtime.selected_row().unspent_attribute_points, 5)
+	var in_combat := game.allocate_base_attribute(&"str", runtime.selected_id(), runtime.revision())
+	assert_false(in_combat.accepted)
+	await _click(c.main, "ReturnToMenu")
+	var revision := runtime.revision()
+	var before := runtime.snapshot()
+	var files := _hashes()
+	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	await _click(c.main, "Allocate_str")
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(runtime.revision(), revision)
+	assert_eq(_hashes(), files)
+	game.profile_store.fault_hook = Callable()
+	await _click(c.main, "Allocate_str")
+	var expected := before.duplicate(true)
+	expected.characters.char_1.attribute_allocations.str = 1
+	expected.characters.char_1.unspent_attribute_points = 4
+	assert_eq(runtime.snapshot(), expected)
+	assert_eq(runtime.revision(), revision + 1)
+	var label := c.main.find_child("UnspentAttributePoints", true, false) as Label
+	assert_not_null(label)
+	if label != null:
+		assert_string_contains(label.text, "4")
+	assert_false(game.allocate_base_attribute(&"agi", runtime.selected_id(), revision).accepted)
+	assert_false(game.allocate_base_attribute(&"agi", &"char_2", runtime.revision()).accepted)
+	assert_eq(runtime.snapshot(), expected)
+	var reopened := await _reopen(c, expected)
+	var cold_game: MvpGame = reopened.get("_game")
+	var cold_runtime: V101ProfileRuntime = reopened.get("v101_profile_runtime")
+	if cold_game == null or cold_runtime == null:
+		return
+	# Gloves applies its existing +3% STR to the allocated point on actual entry.
+	assert_true(cold_game.equip("item_4", cold_runtime.revision()).accepted)
+	await _click(reopened, "StartRun")
+	assert_eq(cold_game.app_state, MvpGame.AppState.RUNNING)
+	var actor := cold_game.session.host().actor_state(cold_game.get("_player"))
+	assert_not_null(actor)
+	if actor == null:
+		return
+	var primary := actor.effective_primary_snapshot()
+	assert_not_null(primary)
+	if primary != null:
+		assert_eq(primary.family_id(), &"gloves")
+		assert_eq(primary.value_q(AttributeAllocation.STR), 10300)

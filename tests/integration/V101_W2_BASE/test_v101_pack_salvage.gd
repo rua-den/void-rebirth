@@ -253,3 +253,30 @@ func test_exact_upper_balance_is_reachable_without_wrap_or_rounding() -> void:
 	assert_false(runtime.menu_salvage_pack(&"item_3", &"char_1", runtime.revision(), true, ValidationResult.new()))
 	assert_eq(runtime.snapshot(), expected)
 	assert_eq(_hashes(), hashes)
+
+
+func test_last_starter_is_kept_until_an_equip_eligible_replacement_is_accessible() -> void:
+	var runtime := _runtime(_store)
+	var first := runtime.revision()
+	assert_true(runtime.menu_salvage_pack(&"item_1", &"char_1", first, true, ValidationResult.new()))
+	var before := runtime.snapshot()
+	var hashes := _hashes()
+	var diag := ValidationResult.new()
+	assert_false(runtime.menu_salvage_pack(&"item_2", &"char_1", runtime.revision(), true, diag))
+	assert_true(diag.has_code(V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON), diag.summary())
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(_hashes(), hashes)
+
+	var cold := _runtime(_new_store())
+	assert_eq(cold.snapshot(), before)
+	assert_true(cold.menu_loadout(&"equip", &"item_2", cold.revision(), true, ValidationResult.new()))
+	assert_true(cold.can_start_conquest())
+
+
+func test_last_pack_weapon_can_be_salvaged_when_stash_has_a_replacement() -> void:
+	var runtime := _runtime(_store)
+	assert_true(runtime.menu_loadout(&"deposit", &"item_1", runtime.revision(), true, ValidationResult.new()))
+	assert_true(runtime.menu_salvage_pack(&"item_2", &"char_1", runtime.revision(), true, ValidationResult.new()))
+	assert_true(runtime.menu_loadout(&"withdraw", &"item_1", runtime.revision(), true, ValidationResult.new()))
+	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, ValidationResult.new()))
+	assert_true(runtime.can_start_conquest())
