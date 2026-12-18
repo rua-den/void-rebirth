@@ -733,3 +733,375 @@ func _witness_gloves_arena(active: bool, lose_target: bool, facing: float) -> Ar
 		assert_false(cuff.is_visible_in_tree(), "Committed Sword swap removes both R01 cuffs.")
 	host.stop()
 	return [hits, misses]
+
+func test_slingshot_own_start_turns_both_ways_and_preserves_real_first_body_contact() -> void:
+	_exercise_both_sling_starts(-1.0)
+
+
+func test_slingshot_normal_right_and_active_left_also_own_their_starts() -> void:
+	_exercise_both_sling_starts(1.0)
+
+
+func _exercise_both_sling_starts(normal_facing: float) -> void:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+	assert_not_null(policy, diag.summary())
+	if policy == null:
+		return
+	var loadout := policy.compile_loadout(&"slingshot", 1, AttributeAllocation.new(), [], [], [], diag)
+	assert_not_null(loadout, diag.summary())
+	if loadout == null:
+		return
+	var host := SimulationHost.new()
+	assert_true(host.start(1, diag, 61, &"char_1", true), diag.summary())
+	var player := host.register_actor(loadout.player_spawn(&"char_1", 1, Vector2.ZERO), diag)
+	var normal_aim := host.register_actor(_dagger_test_foe(Vector2(105 * normal_facing, 0)), diag)
+	var first_body := host.register_actor(_dagger_test_foe(Vector2(45 * normal_facing, 0)), diag)
+	var active_aim := host.register_actor(_dagger_test_foe(Vector2(-105 * normal_facing, 0)), diag)
+	assert_true(diag.is_valid() and not player.is_none() and not normal_aim.is_none()
+		and not first_body.is_none() and not active_aim.is_none(), diag.summary())
+	if player.is_none() or normal_aim.is_none() or first_body.is_none() or active_aim.is_none():
+		host.stop()
+		return
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	var sling_row := _equipment(Looks.trial_template_id(&"slingshot"), &"slingshot")
+	view.set_typed_player_family(&"slingshot")
+	view.set_player_equipment(sling_row)
+	var model := {"v101": true, "app_state": "RUNNING", "generation": 1, "attempt_id": 61, "selected_character_id": "char_1"}
+	var projection := CombatVisualProjection.new()
+	projection.prime(host.snapshot())
+	CombatPresentationBridge.observe_snapshot(view, host.snapshot())
+	var rig := view.get_node_or_null("PlayerStickmanRig") as LiveRig
+	assert_not_null(rig)
+	if rig == null:
+		host.stop()
+		return
+	_assert_neutral_on_live_body(rig)
+	assert_false(view.play_combat_action(player, Vector2(-105, 0)), "The legacy attack path cannot turn or swing typed Sling.")
+	assert_eq(rig.facing_direction(), 1.0)
+	if normal_facing > 0.0:
+		# Real ordinary locomotion supplies the opposite initial pose, never a borrowed action.
+		assert_eq(host.submit_move(MoveIntent.toward_point(1, player, Vector2(-8, 0), 0.0)), &"")
+		var move := host.step()
+		var moved := host.snapshot()
+		CombatPresentationBridge.observe_snapshot(view, moved)
+		CombatPresentationBridge.apply_resolved(view, projection.prepare(move, false, moved), model)
+		assert_lt(moved.find(player).actor.position.x, 0.0)
+	var stationary := host.snapshot().find(player).actor.position
+	var grip := rig.body_renderer().mount_node("main_hand")
+	for shot: int in 2:
+		var facing := normal_facing if shot == 0 else -normal_facing
+		var requested := normal_aim if shot == 0 else active_aim
+		var contact := first_body if shot == 0 else active_aim
+		var action := loadout.actions[shot]
+		var hp_before: int = host.actor_state(contact).hp()
+		assert_eq(rig.facing_direction(), -facing, "The prior stance is genuinely opposite, without Wand setup.")
+		assert_eq(host.submit_attack(AttackIntent.create(shot + 2, player, requested, action.action_id)), &"")
+		var start: Dictionary = {}
+		var releases: Array[int] = []
+		var hits: Array[int] = []
+		var applied := 0
+		var displaced := false
+		var move_restored := false
+		for i: int in 85:
+			var step := host.step()
+			var snapshot := host.snapshot()
+			var rows := projection.prepare(step, false, snapshot)
+			if (not start.is_empty() and ((shot == 0 and step.tick == int(start.start_tick) + 1)
+				or (shot == 1 and step.tick == int(start.release_tick) + 1)) and step.tick <= int(start.end_tick)):
+				# Controlled opposite displacement of Arena's detached view only.
+				# Projection and the actual combat actor still use the unaltered host snapshot.
+				var view_snapshot := host.snapshot()
+				view_snapshot.find(player).actor.position += Vector2(-4 * facing, 0)
+				CombatPresentationBridge.observe_snapshot(view, view_snapshot)
+				assert_eq(host.snapshot().find(player).actor.position, stationary)
+				assert_eq(rig.facing_direction(), facing, "Opposite movement cannot undo START inside the action, including after the first active release.")
+				displaced = true
+			elif shot == 1 and not start.is_empty() and step.tick == int(start.end_tick) + 1:
+				var view_snapshot := host.snapshot()
+				view_snapshot.find(player).actor.position += Vector2(-4 * facing, 0)
+				CombatPresentationBridge.observe_snapshot(view, view_snapshot)
+				assert_eq(rig.facing_direction(), -facing, "Ordinary locomotion can turn again after the authored end.")
+				move_restored = true
+			else:
+				CombatPresentationBridge.observe_snapshot(view, snapshot)
+			for row: Dictionary in rows:
+				if row.get("type") == SimEvent.ACTION_STARTED and row.get("action_def_id") == action.action_id:
+					assert_true(start.is_empty())
+					start = row
+					assert_eq(row.target_id, requested.actor_id)
+					assert_eq(rig.facing_direction(), -facing, "Snapshot alone does not turn a stationary Sling.")
+					_check_rejected_slingshot_starts(view, rig, row, model, -facing)
+					if shot == 0:
+						view.set_player_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
+						CombatPresentationBridge.apply_resolved(view, [row], model)
+						assert_eq(rig.facing_direction(), -facing, "An outer Sling family cannot override the wrong committed row.")
+						view.set_player_equipment(sling_row)
+			CombatPresentationBridge.apply_resolved(view, rows, model)
+			assert_eq(rig.resolved_action_pose_time(), -1.0, "Sling START never activates the stock Sword pose sampler.")
+			assert_ne(rig.rendered_motion_id(), "slash_1")
+			assert_eq(view.fx_layer().count_kind(FxEffect.Kind.SLASH), 0)
+			for row: Dictionary in rows:
+				if row.get("action_def_id") != action.action_id:
+					continue
+				assert_false(start.is_empty())
+				if start.is_empty():
+					continue
+				assert_eq(row.action_instance_id, start.action_instance_id)
+				match row.type:
+					SimEvent.ACTION_STARTED:
+						assert_eq(rig.facing_direction(), facing, "Own real START turns before release.")
+						assert_eq(signf(grip.global_transform.determinant()), facing, "Original skeleton mirrors exactly once.")
+						var duplicate := row.duplicate()
+						duplicate["target_position"] = -row.target_position
+						duplicate.make_read_only()
+						CombatPresentationBridge.apply_resolved(view, [duplicate], model)
+						assert_eq(rig.facing_direction(), facing, "A replay with different aim cannot turn the rig.")
+					SimEvent.PROJECTILE_RELEASED:
+						var flight: Dictionary = row.trajectory
+						var delta: Vector2 = flight.endpoint - flight.origin
+						assert_eq(signf(delta.x), facing, "Independent actual flight heading matches START in this fixture.")
+						assert_eq(flight.contact_policy, ActionDef.FIRST_ELIGIBLE_CONTACT)
+						assert_eq(rig.facing_direction(), facing)
+						if releases.is_empty():
+							assert_eq(step.tick, start.release_tick)
+						releases.append(int(row.get("impact_index", 0)))
+					SimEvent.ATTACK_HIT:
+						assert_eq(row.target_id, contact.actor_id, "Actual first body, not the authored aim ID.")
+						assert_gt(int(row.applied_damage), 0)
+						applied += int(row.applied_damage)
+						hits.append(int(row.impact_index))
+		assert_false(start.is_empty(), "Bounded real arena delivered the tagged START.")
+		var wanted: Array[int] = [0]
+		if shot == 1:
+			wanted.append(1)
+			wanted.append(2)
+		assert_eq(releases, wanted, "Real normal then real three-child opposite-facing active release.")
+		assert_eq(hits, wanted, "Same action and ordinal for every actual primary contact.")
+		assert_eq(host.actor_state(contact).hp(), hp_before - applied, "Single combat owner still resolves HP.")
+		assert_eq(host.actor_state(normal_aim).hp(), 500, "The normal\u0027s aimed enemy never receives the intercepted shot.")
+		assert_eq(view.get_node_or_null("PlayerStickmanRig"), rig, "No rig replacement or manual facing.")
+		assert_true(displaced, "The real START movement fence was exercised for both actions.")
+		if shot == 1:
+			assert_true(move_restored, "Ownership ends with the action, not the latest projectile contact.")
+	host.stop()
+
+
+func _check_rejected_slingshot_starts(view: ArenaView, rig: LiveRig, start: Dictionary, model: Dictionary, facing: float) -> void:
+	CombatPresentationBridge.apply_resolved(view, [start.duplicate()], model)
+	assert_eq(rig.facing_direction(), facing, "A mutable row cannot claim facing even with copied scope.")
+	var changed := {
+		"attempt_id": 62, "character_id": &"char_other", "generation": 2, "actor_id": start.target_id,
+		"tick": int(start.tick) - 1, "start_tick": int(start.tick) - 1, "target_id": start.actor_id,
+		"origin_family_id": &"wand", "action_def_id": &"w1_wand_normal", "delivery_kind": ActionDef.MELEE,
+		"actor_position_source": &"last_known_snapshot", "target_position_source": &"last_known_snapshot",
+		"target_position": Vector2.INF,
+	}
+	for key: String in changed:
+		var row := start.duplicate()
+		row[key] = changed[key]
+		row.make_read_only()
+		CombatPresentationBridge.apply_resolved(view, [row], model)
+		assert_eq(rig.facing_direction(), facing, "Rejected start field: " + key)
+	for event: StringName in [SimEvent.PROJECTILE_RELEASED, SimEvent.ATTACK_HIT]:
+		var row := start.duplicate()
+		row["type"] = event
+		row.make_read_only()
+		assert_false(rig.apply_typed_action_event(row), "A non-START cannot masquerade as a new facing.")
+		assert_eq(rig.facing_direction(), facing)
+
+
+func test_typed_sword_and_wand_still_turn_and_sample_their_original_attacks() -> void:
+	for family: StringName in [&"sword", &"wand"]:
+		var diag := ValidationResult.new()
+		var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+		assert_not_null(policy, diag.summary())
+		if policy == null:
+			return
+		var loadout := policy.compile_loadout(family, 1, AttributeAllocation.new(), [], [], [], diag)
+		assert_not_null(loadout, diag.summary())
+		if loadout == null:
+			return
+		var host := SimulationHost.new()
+		assert_true(host.start(1, diag, 61, &"char_1", true), diag.summary())
+		var player := host.register_actor(loadout.player_spawn(&"char_1", 1, Vector2.ZERO), diag)
+		var target := host.register_actor(_dagger_test_foe(Vector2(-20, 0)), diag)
+		assert_true(diag.is_valid() and not player.is_none() and not target.is_none(), diag.summary())
+		var view := ArenaView.new()
+		add_child_autofree(view)
+		view.set_typed_player_family(family)
+		view.set_player_equipment(_equipment(Looks.trial_template_id(family), family))
+		var model := {"v101": true, "app_state": "RUNNING", "generation": 1, "attempt_id": 61, "selected_character_id": "char_1"}
+		CombatPresentationBridge.observe_snapshot(view, host.snapshot())
+		var rig := view.get_node_or_null("PlayerStickmanRig") as LiveRig
+		assert_not_null(rig)
+		if rig != null:
+			assert_eq(host.submit_attack(AttackIntent.create(1, player, target, loadout.actions[0].action_id)), &"")
+			var step := host.step()
+			var snapshot := host.snapshot()
+			CombatPresentationBridge.observe_snapshot(view, snapshot)
+			var rows := CombatVisualProjection.resolved_events(step, CombatVisualProjection.actor_positions(snapshot))
+			CombatPresentationBridge.apply_resolved(view, rows, model)
+			assert_eq(rig.facing_direction(), -1.0, "%s still turns on its genuine start." % family)
+			assert_eq(rig.rendered_motion_id(), "slash_1" if family == &"sword" else "cast")
+			_assert_live_seal(rig, family)
+		host.stop()
+
+func test_slingshot_owned_facing_releases_only_on_scoped_cancel_swap_or_death() -> void:
+	for mode: StringName in [&"cancel", &"swap", &"death"]:
+		_witness_slingshot_lifecycle(mode)
+
+
+func _witness_slingshot_lifecycle(mode: StringName) -> void:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+	assert_not_null(policy, diag.summary())
+	if policy == null:
+		return
+	var allocation := AttributeAllocation.new()
+	var sling := policy.compile_loadout(&"slingshot", 1, allocation, [], [], [], diag)
+	var sword := policy.compile_loadout(&"sword", 1, allocation, [], [], [], diag)
+	assert_true(sling != null and sword != null, diag.summary())
+	if sling == null or sword == null:
+		return
+	var host := SimulationHost.new()
+	assert_true(host.start(1, diag, 61, &"char_1", true), diag.summary())
+	var spawn := sling.player_spawn(&"char_1", 1, Vector2.ZERO)
+	if mode == &"cancel":
+		assert_true(spawn.action_definitions[0].cancel_windows.is_empty())
+		# Stock Sling has no permitted cancel window. Here only a detached
+		# fixture admits one so the real scheduler emits its ordinary receipt.
+		var cancel_fixture := spawn.action_definitions[0].duplicate_def()
+		cancel_fixture.cancel_windows.assign([Vector2i(2, 4)])
+		cancel_fixture.cancel_successors.assign([ActionDef.NO_SUCCESSOR])
+		spawn.action_definitions[0] = cancel_fixture
+	var player := host.register_actor(spawn, diag)
+	var target := host.register_actor(_dagger_test_foe(Vector2(-260, 0)), diag)
+	var attacker: ActorRef
+	if mode == &"death":
+		var lethal_fixture := _dagger_test_foe(Vector2(12, 0))
+		lethal_fixture.profile.base.physical_atk = 1000
+		attacker = host.register_actor(lethal_fixture, diag)
+	assert_true(diag.is_valid() and player != null and target != null, diag.summary())
+	if player == null or target == null or (mode == &"death" and attacker == null):
+		host.stop()
+		return
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	view.set_typed_player_family(&"slingshot")
+	view.set_player_equipment(_equipment(Looks.trial_template_id(&"slingshot"), &"slingshot"))
+	var model := {"v101": true, "app_state": "RUNNING", "generation": 1, "attempt_id": 61, "selected_character_id": "char_1"}
+	var projection := CombatVisualProjection.new()
+	projection.prime(host.snapshot())
+	CombatPresentationBridge.observe_snapshot(view, host.snapshot())
+	var rig := view.get_node("PlayerStickmanRig") as LiveRig
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, sling.actions[0].action_id)), &"")
+	var step := host.step()
+	var snapshot := host.snapshot()
+	CombatPresentationBridge.observe_snapshot(view, snapshot)
+	var rows := projection.prepare(step, false, snapshot)
+	CombatPresentationBridge.apply_resolved(view, rows, model)
+	assert_eq(rows.size(), 1, "One admitted Sling start before each lifecycle boundary.")
+	if rows.size() != 1 or rig == null:
+		host.stop()
+		return
+	var start: Dictionary = rows[0]
+	var seq := int(start.action_instance_id)
+	assert_eq(start.type, SimEvent.ACTION_STARTED)
+	assert_eq(rig.facing_direction(), -1.0)
+	assert_ne(host.cancel_action(player), &"", "Stock policy (and the test-only window before its opening) refuses cancel.")
+	# Premature rebind is a genuine host rejection, not a forced product equip.
+	var refused := {"checked": false, "allowed": true}
+	assert_eq(host.queue_boundary_action(player, 2, func() -> void:
+		refused.checked = true
+		refused.allowed = host.can_prepare_weapon_rebind(player)
+	), &"")
+	step = host.step()
+	snapshot = host.snapshot()
+	CombatPresentationBridge.observe_snapshot(view, snapshot)
+	CombatPresentationBridge.apply_resolved(view, projection.prepare(step, false, snapshot), model)
+	assert_true(refused.checked and not refused.allowed)
+	var cancel_count := 0
+	var death_count := 0
+	var release_count := 0
+	var late_hit := false
+	var rebind := {"accepted": false}
+	var probe_rejoined := false
+	if mode == &"cancel":
+		var foreign_cancel := start.duplicate()
+		foreign_cancel["type"] = SimEvent.ACTION_CANCELLED
+		foreign_cancel["tick"] = step.tick
+		foreign_cancel["action_instance_id"] = seq + 1
+		foreign_cancel.make_read_only()
+		CombatPresentationBridge.apply_resolved(view, [foreign_cancel], model)
+		assert_eq(host.cancel_action(player), &"", "Actual fixture-defined cancel accepted at the host.")
+	elif mode == &"death":
+		assert_eq(host.submit_attack(AttackIntent.create(1, attacker, player)), &"")
+	for i: int in 65:
+		if mode == &"swap" and host.tick() == int(start.end_tick):
+			assert_eq(host.queue_boundary_action(player, 3, func() -> void:
+				var token := host.prepare_weapon_rebind(player, sword.actions, sword.actions[0].action_id,
+					false, sword.primary, sword.final_stats, sword.mastery)
+				if token != null and host.actor_state(player).change_stat_inputs_v101(1, sword.rows, sword.primary, sword.mastery).accepted:
+					rebind.accepted = host.commit_weapon_rebind(player, token)
+			), &"")
+		step = host.step()
+		snapshot = host.snapshot()
+		var this_death := mode == &"death" and snapshot.find(player) == null and death_count == 0
+		rows = projection.prepare(step, this_death, snapshot)
+		if this_death:
+			view.retain_terminal_presentation()
+			# Match the terminal app's retained-Arena shape using its detached snapshot.
+			snapshot.running = false
+			model["app_state"] = "FAILED"
+		if mode == &"swap" and step.tick == int(start.end_tick):
+			assert_true(rebind.accepted, "Visible rebind follows a legally committed phase-zero host token.")
+			if rebind.accepted:
+				view.set_typed_player_family(&"sword")
+				view.set_player_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
+				snapshot.find(player).actor.position += Vector2(4, 0)
+		elif mode == &"cancel" and step.tick in [int(start.start_tick) + 2, int(start.start_tick) + 3]:
+			snapshot.find(player).actor.position += Vector2(4.0 * float(step.tick), 0)
+		# Do not replace the retained terminal rig with an intentionally running empty snapshot.
+		if death_count == 0:
+			CombatPresentationBridge.observe_snapshot(view, snapshot)
+		if mode == &"cancel" and step.tick == int(start.start_tick) + 2:
+			assert_eq(rig.facing_direction(), -1.0, "Wrong sequence did not release the movement latch.")
+		if mode == &"cancel" and step.tick == int(start.start_tick) + 3:
+			assert_eq(rig.facing_direction(), 1.0, "Movement resumes after the actual exact cancel receipt.")
+			probe_rejoined = true
+		if mode == &"swap" and step.tick == int(start.end_tick):
+			assert_eq(rig.facing_direction(), 1.0, "Committed rebind clears Sling facing, even on the inclusive end tick.")
+			assert_eq(view.get_node_or_null("PlayerStickmanRig"), rig)
+			_assert_live_seal(rig, &"sword")
+			probe_rejoined = true
+		var facing_before_feedback := rig.facing_direction()
+		CombatPresentationBridge.apply_resolved(view, rows, model)
+		for row: Dictionary in rows:
+			if row.get("type") == SimEvent.ACTOR_DIED and row.actor_id == player.actor_id:
+				death_count += 1
+				assert_true(rig.is_dead(), "The scoped terminal Arena path retires the originally latched rig.")
+				assert_eq(rig.rendered_motion_id(), "death")
+				assert_false(rig.apply_typed_action_event(start), "A stale start cannot revive or turn a dead Sling.")
+			if row.get("actor_id") != player.actor_id or int(row.get("action_instance_id", 0)) != seq:
+				continue
+			match row.type:
+				SimEvent.ACTION_CANCELLED:
+					cancel_count += 1
+					assert_eq(row.start_tick, start.start_tick)
+				SimEvent.PROJECTILE_RELEASED:
+					release_count += 1
+				SimEvent.ATTACK_HIT:
+					late_hit = rebind.accepted and step.tick > int(start.end_tick)
+					assert_gt(int(row.applied_damage), 0)
+					assert_eq(rig.facing_direction(), facing_before_feedback, "Detached old flight feedback cannot turn the new Sword.")
+					assert_ne(rig.rendered_motion_id(), "slash_1", "An already released Sling shot cannot animate the new Sword.")
+					assert_eq(view.fx_layer().count_kind(FxEffect.Kind.SLASH), 0)
+	assert_eq(cancel_count, 1 if mode == &"cancel" else 0, String(mode))
+	assert_eq(death_count, 1 if mode == &"death" else 0, String(mode))
+	assert_eq(release_count, 1 if mode == &"swap" else 0, "Cancel/death cannot fabricate a later flight.")
+	assert_eq(late_hit, mode == &"swap", "Only the real in-flight projectile survives the new committed family.")
+	if mode != &"death":
+		assert_true(probe_rejoined, "The lifecycle movement check actually ran.")
+	host.stop()
