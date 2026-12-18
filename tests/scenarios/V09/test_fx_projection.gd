@@ -61,15 +61,31 @@ func _assert_authored_melee_feedback(family: StringName, active: bool, impact: i
 	var diag := ValidationResult.new()
 	var host := SimulationHost.new()
 	assert_true(host.start(1, diag, 61, &"char_1", true), diag.summary())
-	var bundle := V101W2BaseWeaponContent.complete_action_bundle(family, diag)
-	assert_eq(bundle.size(), 2, diag.summary())
-	if bundle.size() != 2:
+	# Use the actual reward-mode binder, including STR for the Gloves active.
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+	assert_not_null(policy, diag.summary())
+	if policy == null:
 		host.stop()
 		return
-	# Bind the unmodified authored actions to a neutral combat host, without a save.
-	var source := V101W1BattleContent.player_spawn(&"char_1", &"sword", 1, Vector2.ZERO, [])
-	source.action_definitions = bundle
-	source.normal_action_id = bundle[0].action_id
+	var allocation := AttributeAllocation.new()
+	assert_true(allocation.grant_levels(1, 2, AttributeAllocation.BASE))
+	assert_true(allocation.allocate(AttributeAllocation.STR, 5))
+	var loadout := policy.compile_loadout(family, 2, allocation, [], [], [], diag)
+	assert_not_null(loadout, diag.summary())
+	if loadout == null:
+		host.stop()
+		return
+	assert_eq(loadout.primary.family_id(), family)
+	var bundle := loadout.actions
+	if active and family == &"gloves":
+		assert_eq(bundle[1].supplemental_attribute_id, AttributeAllocation.STR)
+		assert_gt(loadout.primary.value_q(AttributeAllocation.STR), 0)
+		assert_eq(bundle[1].cooldown_ticks, 240)
+	var source := loadout.player_spawn(&"char_1", 2, Vector2.ZERO)
+	assert_not_null(source)
+	if source == null:
+		host.stop()
+		return
 	var enemy := V101W1BattleContent.enemy_spawn(&"grunt", Vector2(20.0, 0.0), 1)
 	enemy.radius = 1.0
 	enemy.profile.base.max_hp = 500
