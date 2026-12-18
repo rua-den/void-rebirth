@@ -2,6 +2,7 @@ extends GutTest
 ## W2 opt-in at the same profile reward authority used by the real scene.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := "user://saves_v101/w2_currency_awards_test/"
 const CAP: int = SaveWireNumbers.MAX_SAFE_INTEGER
 # All three real wave-one spawn IDs pay under this deterministic seed.
@@ -195,8 +196,8 @@ func test_real_wave_full_pack_pays_once_and_failed_checkpoint_can_retry_then_reo
 	var runtime := V101ProfileRuntime.create(store, catalog, diag, pilot)
 	assert_true(runtime.initialize(LIVE_SEED).has_profile())
 	var main := MAIN.instantiate() as Control
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	main.set_script(Fixture)
+	assert_true(bool(main.call("inject_fixture", null, runtime)))
 	add_child_autofree(main)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")

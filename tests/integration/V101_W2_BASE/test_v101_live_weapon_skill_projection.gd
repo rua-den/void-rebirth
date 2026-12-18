@@ -3,7 +3,7 @@ extends GutTest
 ## test inputs; no new owner starter data or viewport pixel claims.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
-const MAIN_SCRIPT = preload("res://game/presentation/mvp/mvp_main.gd")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const Projector = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
 const Model = preload("res://game/presentation/mvp/skills/v101_weapon_skill_panel_model.gd")
 const V1 = "user://saves/"
@@ -11,16 +11,6 @@ const W1 = ProfileSaveStore.V101_DIRECTORY
 const W2 = V101W2PlaytestPolicy.SAVE_DIRECTORY
 var _view: SubViewport
 var _has_safe_root: bool = false
-
-
-class TestPlaytestMain extends "res://game/presentation/mvp/mvp_main.gd":
-	var fixture_policy: V101W2PlaytestPolicy
-
-	func _launch_user_args() -> PackedStringArray:
-		return PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])
-
-	func _bind_owner_w2_starters(_diag: ValidationResult) -> V101W2PlaytestPolicy:
-		return fixture_policy
 
 
 func _test_model(epoch: int = 0, tick: int = 9, attempt: int = 1, generation: int = 1,
@@ -146,13 +136,13 @@ func _fixture_policy() -> V101W2PlaytestPolicy:
 
 func _mount(w2: bool) -> Control:
 	var main := MAIN.instantiate() as Control
-	if w2:
-		if OS.get_cmdline_user_args() == PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG]):
-			assert_eq(main.get_script(), MAIN_SCRIPT, "Literal owner flag must use the unmodified entry scene.")
-			print("W2_OWNER_PANEL_LITERAL_ARGS_NO_POLICY_INJECTION ", OS.get_cmdline_user_args())
-		else:
-			main.set_script(TestPlaytestMain)
-			main.set("fixture_policy", _fixture_policy())
+	main.set_script(Fixture)
+	var diag := ValidationResult.new()
+	var policy := _fixture_policy() if w2 else null
+	var runtime := Fixture.make_w1(diag) if not w2 else (
+		Fixture.make_legacy_w2(null, diag, policy) if policy != null else null)
+	assert_not_null(runtime, diag.summary())
+	assert_true(bool(main.call("inject_fixture", null, runtime)), diag.summary())
 	_view.add_child(main)
 	return main
 
@@ -410,7 +400,7 @@ func test_real_w2_scene_1080_layout_opens_and_closes_without_action() -> void:
 	await _exercise_layout(1920, 1080, false)
 
 
-func test_real_default_w1_combat_has_no_reference_panel_or_toggle() -> void:
+func test_explicit_w1_fixture_combat_has_no_reference_panel_or_toggle() -> void:
 	if not _guard(Vector2i(1280, 720)):
 		return
 	var main := _mount(false)

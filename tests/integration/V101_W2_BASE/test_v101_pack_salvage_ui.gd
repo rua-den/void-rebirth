@@ -1,6 +1,7 @@
 extends GutTest
 ## Drive the actual rendered layout's InputEvents, not Button.pressed callbacks.
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIR := "user://saves_v101/w2_salvage_ui_test/"
 const STOCK := "user://saves/w2_salvage_ui_test/"
 var _main: Control
@@ -46,8 +47,8 @@ func _open(size: Vector2i, stock: bool = false) -> void:
 		var pilot := V101ConquestRewards.create_representative_pilot(_catalog, diag)
 		_runtime = V101ProfileRuntime.create(_store, _catalog, diag, pilot)
 		assert_not_null(_runtime, diag.summary())
-		_main.set("v101_profile_runtime", _runtime)
-	_main.set("profile_store", _store)
+	_main.set_script(Fixture)
+	assert_true(bool(_main.call("inject_fixture", _store if stock else null, _runtime if not stock else null)))
 	_viewport.add_child(_main)
 	_game = _main.get("_game")
 	_game.clock().set_process(false)

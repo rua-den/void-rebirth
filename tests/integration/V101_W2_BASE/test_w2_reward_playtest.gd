@@ -1,9 +1,10 @@
 extends GutTest
 ## Exercises the real launch dispatcher, approved tables, normal combat,
 ## and existing save writer. Only CLI args and deterministic fixture state
-## are supplied; there is no injected runtime, stager or reward event.
+## are supplied to product entry; legacy comparison uses explicit test fixtures.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const W1 = ProfileSaveStore.V101_DIRECTORY
 const W2 = V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const OWNER = V101W2PlaytestPolicy.SAVE_DIRECTORY
@@ -85,10 +86,14 @@ func _mount_editor_playtest() -> Control:
 	return _mount(user_args)
 
 
-func _mount(args: PackedStringArray) -> Control:
+func _mount(args: PackedStringArray, fixture: V101ProfileRuntime = null) -> Control:
 	var main := MAIN.instantiate() as Control
-	main.set_script(ArgsMain)
-	main.set("user_args", args)
+	if fixture != null:
+		main.set_script(Fixture)
+		assert_true(bool(main.call("inject_fixture", null, fixture)))
+	else:
+		main.set_script(ArgsMain)
+		main.set("user_args", args)
 	_view.add_child(main)
 	return main
 
@@ -522,6 +527,7 @@ func test_mode_conflict_bad_option_and_unbound_reward_store_refuse_before_save_i
 	var controls := [[V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG, V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG],
 		[V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG, V101W2PlaytestPolicy.LAUNCH_FLAG],
 		[V101W2PlaytestPolicy.LAUNCH_FLAG, V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG],
+		[V101W2PlaytestPolicy.LAUNCH_FLAG],
 		[V101W2PlaytestPolicy.REWARD_LAUNCH_FLAG + "=wrong"], ["--w2-reward-playtes"]]
 	for args: Array in controls:
 		var refused := _mount(PackedStringArray(args))
@@ -539,12 +545,16 @@ func test_mode_conflict_bad_option_and_unbound_reward_store_refuse_before_save_i
 	assert_eq(DirAccess.dir_exists_absolute(W2), dir_existed)
 
 
-func test_no_flag_and_old_flag_keep_original_catalogs_and_do_not_touch_reward_store() -> void:
+func test_historical_fixtures_keep_their_catalogs_and_no_args_product_opens_only_reward_store() -> void:
 	if not _guard():
 		return
 	for old_opt_in: bool in [false, true]:
-		var args := PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG]) if old_opt_in else PackedStringArray()
-		var main := _mount(args)
+		var diag := ValidationResult.new()
+		var fixture := Fixture.make_legacy_w2(null, diag) if old_opt_in else Fixture.make_w1(diag)
+		assert_not_null(fixture, diag.summary())
+		if fixture == null:
+			return
+		var main := _mount(PackedStringArray(), fixture)
 		await get_tree().process_frame
 		var game: MvpGame = main.get("_game")
 		var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
@@ -572,9 +582,16 @@ func test_no_flag_and_old_flag_keep_original_catalogs_and_do_not_touch_reward_st
 	for files: Array in [old_files, w1_files]:
 		assert_ne(files[0], "")
 		assert_ne(files[1], "")
-	var reward := _mount_editor_playtest()
+	assert_eq(_hashes(W2), ["", ""], "Explicit historical fixtures do not open the earned save.")
+	var reward := _mount(PackedStringArray())
 	await get_tree().process_frame
 	assert_true(reward.get("_profile_ready"))
+	var rewarded: V101ProfileRuntime = reward.get("v101_profile_runtime")
+	assert_not_null(rewarded)
+	if rewarded != null:
+		assert_true(rewarded.uses_reward_playtest_rank1())
+		assert_eq(rewarded.bound_store().save_directory, W2)
+		assert_eq(rewarded.snapshot().item_instances.size(), 5)
 	assert_eq(_hashes(OWNER), old_files)
 	assert_eq(_hashes(W1), w1_files)
 	assert_ne(_hashes(W2)[0], "")

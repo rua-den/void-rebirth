@@ -27,14 +27,15 @@ func _fresh(catalog: Dictionary, diag: ValidationResult) -> V101ProfileItems:
 	return V101ItemWireCodec.decode(profile, catalog, diag)
 
 
-func test_only_a_single_exact_user_option_selects_w2_and_malformed_options_refuse() -> void:
-	var diag := ValidationResult.new()
-	assert_eq(V101W2PlaytestPolicy.launch_mode([], diag), V101W2PlaytestPolicy.Launch.W1_DEFAULT)
-	assert_eq(V101W2PlaytestPolicy.launch_mode(["--other"], diag), V101W2PlaytestPolicy.Launch.W1_DEFAULT)
-	assert_eq(V101W2PlaytestPolicy.launch_mode(["--other", "--w2-playtest"], diag), V101W2PlaytestPolicy.Launch.W2_OPT_IN)
-	assert_true(diag.is_valid())
-	for args: Array in [["--w2-playtest=1"], ["--w2-playtest-alt"], ["--w2-playtest", "--w2-playtest"]]:
-		diag = ValidationResult.new()
+func test_default_and_exact_alias_select_rewarded_w2_and_retired_or_malformed_options_refuse() -> void:
+	for args: Array in [[], ["--other"], ["--other", "--w2-reward-playtest"]]:
+		var diag := ValidationResult.new()
+		assert_eq(V101W2PlaytestPolicy.launch_mode(PackedStringArray(args), diag),
+			V101W2PlaytestPolicy.Launch.W2_REWARD_OPT_IN)
+		assert_true(diag.is_valid())
+	for args: Array in [["--w2-playtest"], ["--w2-playtest=1"], ["--w2-playtest-alt"],
+			["--w2-playtest", "--w2-playtest"], ["--w2-reward-playtest", "--w2-reward-playtest"]]:
+		var diag := ValidationResult.new()
 		assert_eq(V101W2PlaytestPolicy.launch_mode(PackedStringArray(args), diag), V101W2PlaytestPolicy.Launch.INVALID)
 		assert_false(diag.is_valid())
 

@@ -3,20 +3,11 @@ extends GutTest
 ## results and XP context are test input only, never owner balance/loot policy.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const W2 = V101W2PlaytestPolicy.SAVE_DIRECTORY
 const W1 = ProfileSaveStore.V101_DIRECTORY
 var _view: SubViewport
 var _owns: bool = false
-
-
-class FixtureMain extends "res://game/presentation/mvp/mvp_main.gd":
-	var fixture_policy: V101W2PlaytestPolicy
-
-	func _launch_user_args() -> PackedStringArray:
-		return PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])
-
-	func _bind_owner_w2_starters(_diag: ValidationResult) -> V101W2PlaytestPolicy:
-		return fixture_policy
 
 
 class AwardFixture extends V101ProfileRuntime.MemoryRewardStager:
@@ -129,8 +120,11 @@ func _fixture_policy() -> V101W2PlaytestPolicy:
 
 func _open(policy: V101W2PlaytestPolicy) -> Control:
 	var main := MAIN.instantiate() as Control
-	main.set_script(FixtureMain)
-	main.set("fixture_policy", policy)
+	main.set_script(Fixture)
+	var diag := ValidationResult.new()
+	var runtime := Fixture.make_legacy_w2(null, diag, policy) if policy != null else null
+	assert_not_null(runtime, diag.summary())
+	assert_true(bool(main.call("inject_fixture", null, runtime)), diag.summary())
 	_view.add_child(main)
 	return main
 
@@ -206,7 +200,7 @@ func _start(fixture: AwardFixture, full_pack: bool = false, starter_id: String =
 	assert_not_null(game)
 	if game == null or runtime == null:
 		return {}
-	assert_false(runtime.has_reward_pilot(), "Normal isolated launch has no implicit memory or fixture producer.")
+	assert_false(runtime.has_reward_pilot(), "The explicit no-loot fixture starts with no memory or fixture producer.")
 	var diag := ValidationResult.new()
 	assert_true(runtime.bind_playtest_memory_rewards(fixture, diag), diag.summary())
 	assert_false(runtime.bind_playtest_memory_rewards(AwardFixture.new(), ValidationResult.new()))

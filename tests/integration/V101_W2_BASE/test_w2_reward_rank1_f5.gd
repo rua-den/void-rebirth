@@ -3,6 +3,7 @@ extends GutTest
 ## save is pre-clear; a full-health Wave 30 Warden must die to scheduled PvE.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.V101_DIRECTORY, "user://saves/"]
 const DESIGN := Vector2i(1920, 1080)
@@ -62,10 +63,14 @@ func after_each() -> void:
 	_owns = false
 
 
-func _mount(args: PackedStringArray) -> bool:
+func _mount(args: PackedStringArray, fixture: V101ProfileRuntime = null) -> bool:
 	_main = MAIN.instantiate() as Control
-	_main.set_script(ArgsMain)
-	_main.set("user_args", args)
+	if fixture != null:
+		_main.set_script(Fixture)
+		assert_true(bool(_main.call("inject_fixture", null, fixture)))
+	else:
+		_main.set_script(ArgsMain)
+		_main.set("user_args", args)
 	_view.add_child(_main)
 	await _settle()
 	_game = _main.get("_game")
@@ -455,11 +460,14 @@ func test_hot_rank1_can_switch_to_a_playable_base_at_720p() -> void:
 	await _use_base_alternate(_runtime.snapshot(), _hashes())
 
 
-func test_stock_and_old_kit_keep_ordinary_menu_without_rank_picker() -> void:
+func test_explicit_w1_and_old_kit_fixtures_keep_ordinary_menu_without_rank_picker() -> void:
 	if not _guard():
 		return
-	for args: PackedStringArray in [PackedStringArray(), PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])]:
-		if not await _mount(args):
+	for legacy_w2: bool in [false, true]:
+		var diag := ValidationResult.new()
+		var fixture := Fixture.make_legacy_w2(null, diag) if legacy_w2 else Fixture.make_w1(diag)
+		assert_not_null(fixture, diag.summary())
+		if fixture == null or not await _mount(PackedStringArray(), fixture):
 			return
 		assert_false(_runtime.uses_reward_playtest_rank1())
 		assert_eq(_game.first_advancement_status({}), {})
@@ -467,4 +475,4 @@ func test_stock_and_old_kit_keep_ordinary_menu_without_rank_picker() -> void:
 		assert_not_null(_control("MenuInventory"))
 		assert_null(_control("OpenFirstAdvancement"))
 		await _unmount()
-	assert_eq(_hashes(), ["", ""], "Neither stock nor old kit opens earned save.")
+	assert_eq(_hashes(), ["", ""], "Neither explicit historical fixture opens earned save.")

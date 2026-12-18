@@ -1,6 +1,7 @@
 extends GutTest
 ## Exercise the real V2 menu and active Pack on a suite-owned profile.
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := "user://saves_v101/w2_pack_recovery_test/"
 var _quit_policy: bool
 var _main: Control
@@ -37,8 +38,9 @@ func _runtime(store: ProfileSaveStore) -> V101ProfileRuntime:
 
 func _open(runtime: V101ProfileRuntime, store: ProfileSaveStore) -> Control:
 	var main := MAIN.instantiate() as Control
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	main.set_script(Fixture)
+	assert_eq(runtime.bound_store(), store)
+	assert_true(bool(main.call("inject_fixture", null, runtime)))
 	add_child(main)
 	_main = main
 	return main

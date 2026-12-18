@@ -1,10 +1,11 @@
 extends GutTest
-## Real W2 entry + typed ordinary death + existing loot stager + memory publisher.
+## Explicit historical scene fixture + typed ordinary death + existing loot stager and publisher.
 ## This fixture's weights, stat distributions and injury are not owner tuning or CLI defaults.
 ## All reward observations come from normal game signals; the test never constructs
 ## a callback packet, calls the reward consumer directly, or replaces its phase order.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const Equipment = preload("res://game/domain/rewards/loot/v101_w2_equipment_rewards.gd")
 const W1 = ProfileSaveStore.V101_DIRECTORY
 const W2 = V101W2PlaytestPolicy.SAVE_DIRECTORY
@@ -18,18 +19,6 @@ const FROZEN_MASTERY := {"sword": 15, "wand": 12}
 
 var _view: SubViewport
 var _owns: bool
-
-
-class FixtureMain extends "res://game/presentation/mvp/mvp_main.gd":
-	var fixture_catalog: V101W2PlaytestPolicy
-
-	func _launch_user_args() -> PackedStringArray:
-		return PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])
-
-	## When the owner starter branch is later stitched, use its existing test
-	## override. On this exact older fixture parent, _mount sets the old input.
-	func _bind_owner_w2_starters(_diag: ValidationResult) -> V101W2PlaytestPolicy:
-		return fixture_catalog
 
 
 class OrdinaryFixtureStager extends V101ProfileRuntime.MemoryRewardStager:
@@ -122,13 +111,11 @@ func _fixture_catalog() -> V101W2PlaytestPolicy:
 
 func _mount(policy: V101W2PlaytestPolicy = null) -> Control:
 	var main := MAIN.instantiate() as Control
-	if policy != null:
-		main.set_script(FixtureMain)
-		main.set("fixture_catalog", policy)
-		for property: Dictionary in main.get_property_list():
-			if property["name"] == &"w2_playtest_policy":
-				main.set("w2_playtest_policy", policy)
-				break
+	main.set_script(Fixture)
+	var diag := ValidationResult.new()
+	var runtime := Fixture.make_w1(diag) if policy == null else Fixture.make_legacy_w2(null, diag, policy)
+	assert_not_null(runtime, diag.summary())
+	assert_true(bool(main.call("inject_fixture", null, runtime)), diag.summary())
 	_view.add_child(main)
 	return main
 
@@ -599,7 +586,7 @@ func test_actual_projectile_and_player_retire_same_step_ordinary_award_no_revive
 	await _reopen(c, runtime.snapshot())
 
 
-func test_no_flag_real_w1_normal_still_awards_legacy_item_mastery_zero_w2_wallet() -> void:
+func test_explicit_w1_fixture_still_awards_legacy_item_mastery_zero_w2_wallet() -> void:
 	if not _guard():
 		return
 	var main := _mount()

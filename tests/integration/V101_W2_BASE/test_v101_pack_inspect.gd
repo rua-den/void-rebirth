@@ -1,6 +1,7 @@
 extends GutTest
 ## B02: exact item comparison on the real typed Pack/Stash, without a save.
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIR := "user://saves_v101/w2_pack_inspection_test/"
 var _main: Control
 var _quit_policy: bool
@@ -73,8 +74,8 @@ func _with_extra_wands(stash_count: int) -> V101ProfileRuntime:
 
 func _open(runtime: V101ProfileRuntime) -> void:
 	_main = MAIN.instantiate() as Control
-	_main.set("profile_store", _store)
-	_main.set("v101_profile_runtime", runtime)
+	_main.set_script(Fixture)
+	assert_true(bool(_main.call("inject_fixture", null, runtime)))
 	add_child(_main)
 	await get_tree().process_frame
 	await _press("MenuInventory")

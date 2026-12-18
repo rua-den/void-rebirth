@@ -1,25 +1,14 @@
 extends GutTest
-## Real menu/arena controls on a disposable isolated user root. A separate
-## literal-flag test uses owner source rather than the explicit test catalog.
+## Real menu/arena controls on a disposable root with explicit historical
+## fixture composition. Product routing is covered separately.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
-const MAIN_SCRIPT = preload("res://game/presentation/mvp/mvp_main.gd")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const V1 = "user://saves/"
 const W1 = ProfileSaveStore.V101_DIRECTORY
 const W2 = V101W2PlaytestPolicy.SAVE_DIRECTORY
 var _owned: bool = false
 var _fixture_view: SubViewport
-
-
-class OptInMain extends "res://game/presentation/mvp/mvp_main.gd":
-	var fixture_policy: V101W2PlaytestPolicy
-	var stock_w1_args: bool = false
-
-	func _launch_user_args() -> PackedStringArray:
-		return PackedStringArray() if stock_w1_args else PackedStringArray([V101W2PlaytestPolicy.LAUNCH_FLAG])
-
-	func _bind_owner_w2_starters(_diag: ValidationResult) -> V101W2PlaytestPolicy:
-		return fixture_policy
 
 
 func _fixture_policy() -> V101W2PlaytestPolicy:
@@ -91,9 +80,13 @@ func _hashes(directory: String) -> Array[String]:
 
 func _mount(view: SubViewport, opt_in: bool, policy: V101W2PlaytestPolicy = null) -> Control:
 	var main := MAIN.instantiate() as Control
-	main.set_script(OptInMain)
-	main.set("fixture_policy", policy)
-	main.set("stock_w1_args", not opt_in)
+	main.set_script(Fixture)
+	# Deliberately leave the adapter unbound when testing missing composition.
+	if not opt_in or policy != null:
+		var diag := ValidationResult.new()
+		var runtime := Fixture.make_legacy_w2(null, diag, policy) if opt_in else Fixture.make_w1(diag)
+		assert_not_null(runtime, diag.summary())
+		assert_true(bool(main.call("inject_fixture", null, runtime)), diag.summary())
 	view.add_child(main)
 	return main
 
@@ -244,22 +237,10 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 	refused.queue_free()
 	await get_tree().process_frame
 
-	# The standard suite uses a separate explicit fixture. The literal-flag
-	# second run instead instantiates the original unmodified main scene and
-	# never manufactures or passes a StarterRow to it.
-	var use_real_args := OS.get_cmdline_user_args().has(V101W2PlaytestPolicy.LAUNCH_FLAG)
-	var policy: V101W2PlaytestPolicy
-	var main: Control
-	if use_real_args:
-		main = MAIN.instantiate() as Control
-		assert_eq(main.get_script(), MAIN_SCRIPT)
-		view.add_child(main)
-		print("W2_OWNER_LITERAL_ARGS_NO_POLICY_INJECTION ", OS.get_cmdline_user_args())
-	else:
-		policy = _fixture_policy()
-		if policy == null:
-			return
-		main = _mount(view, true, policy)
+	var policy := _fixture_policy()
+	if policy == null:
+		return
+	var main := _mount(view, true, policy)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
@@ -408,13 +389,7 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	main.queue_free()
 	await get_tree().process_frame
-	var reopened: Control
-	if use_real_args:
-		reopened = MAIN.instantiate() as Control
-		assert_eq(reopened.get_script(), MAIN_SCRIPT)
-		view.add_child(reopened)
-	else:
-		reopened = _mount(view, true, policy)
+	var reopened := _mount(view, true, policy)
 	await get_tree().process_frame
 	var loaded: V101ProfileRuntime = reopened.get("v101_profile_runtime")
 	assert_not_null(loaded)
@@ -427,15 +402,15 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 	assert_eq(_hashes(V1), legacy, "W2 and even failed opt-in cannot write V1.")
 
 
-class LevelOracleMain extends OptInMain:
-	func _isolated_playtest_reward_fixture() -> V101ConquestRewards.Pilot:
+class LevelOracleMain extends "res://tests/support/v101_mvp_scene_fixture.gd":
+	func fixture_pilot(diag: ValidationResult) -> V101ConquestRewards.Pilot:
 		# W1 reference permits the existing helper to represent an explicit
 		# oracle. This fixture chooses a witnessed no-drop RNG state and
 		# mastery zero; no W1 items, rewards, or formula enter owner playtest.
 		var table := V101W1BattleContent.representative_loot()
 		for id: StringName in table.drop_pct_by_enemy:
 			table.drop_pct_by_enemy[id] = 1
-		return V101ConquestRewards.create_pilot(table, 0, V101W1BattleContent.item_catalog(), ValidationResult.new())
+		return V101ConquestRewards.create_pilot(table, 0, V101W1BattleContent.item_catalog(), diag)
 
 
 func _real_wave_one_foe(game: MvpGame) -> ActorRef:
@@ -485,7 +460,15 @@ func _level_boundary_oracle(force_failure: bool) -> void:
 
 	var main := MAIN.instantiate() as Control
 	main.set_script(LevelOracleMain)
-	main.set("fixture_policy", policy)
+	var diag := ValidationResult.new()
+	var pilot: V101ConquestRewards.Pilot = main.call("fixture_pilot", diag)
+	assert_not_null(pilot, diag.summary())
+	var fixture_runtime := Fixture.make_legacy_w2(pilot, diag, policy) if pilot != null else null
+	assert_not_null(fixture_runtime, diag.summary())
+	if fixture_runtime == null:
+		main.free()
+		return
+	assert_true(bool(main.call("inject_fixture", null, fixture_runtime)), diag.summary())
 	view.add_child(main)
 	await get_tree().process_frame
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
