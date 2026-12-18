@@ -64,10 +64,17 @@ var _starters: Dictionary[StringName, V101ItemInstance] = {}
 ## Ordinary entry and the exact F5 compatibility alias select identical W2.
 ## Reserve the W2 option family: malformed, retired and repeated options
 ## cannot reach a composer. Unrelated render arguments stay untouched.
-static func launch_mode(user_args: PackedStringArray, diag: ValidationResult) -> Launch:
+static func launch_mode(user_args: PackedStringArray, diag: ValidationResult,
+		engine_args: PackedStringArray = PackedStringArray()) -> Launch:
+	# Godot can retain an unrecognized pre-separator option in engine args.
+	# Do not mistake a misplaced reserved option for ordinary no-args launch.
+	for arg: String in engine_args:
+		if _reserved_launch_option(arg):
+			_problem(diag, "launch", "W2 launch options must follow the argument separator.")
+			return Launch.INVALID
 	var seen_reward_alias := false
 	for arg: String in user_args:
-		if not arg.strip_edges().to_lower().begins_with("--w2"):
+		if not _reserved_launch_option(arg):
 			continue
 		if arg == LAUNCH_FLAG:
 			_problem(diag, "launch", "The old W2 option is no longer supported. Start normally.")
@@ -77,6 +84,10 @@ static func launch_mode(user_args: PackedStringArray, diag: ValidationResult) ->
 			return Launch.INVALID
 		seen_reward_alias = true
 	return Launch.W2_REWARD_OPT_IN
+
+
+static func _reserved_launch_option(arg: String) -> bool:
+	return arg.strip_edges().to_lower().begins_with("--w2")
 
 
 ## Historical owner kit is retained for explicit, isolated test composition.
