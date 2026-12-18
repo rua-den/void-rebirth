@@ -41,6 +41,31 @@ def pack(directory):
             <button id="web-play" type="button" style="font:700 1rem system-ui;min-height:48px;color:white;background:#533695;border:1px solid #8f70d1;border-radius:8px;padding:12px">Vào game</button>
         </div>
         <script src="index.js"></script>''')
+    html_text = once(html_text, "const engine = new Engine(GODOT_CONFIG);", """const engine = new Engine(GODOT_CONFIG);
+const startupErrors = [];
+let openingProfile = true;
+function captureError(...parts) {
+    console.error(...parts);
+    if (openingProfile) {
+        startupErrors.push(parts.join(' ').slice(0, 500));
+        if (startupErrors.length > 12) startupErrors.shift();
+    }
+}
+window.voidRebirthShowProfileFailure = (detail) => {
+    openingProfile = false;
+    const panel = document.createElement('div');
+    panel.setAttribute('role', 'alert');
+    panel.style.cssText = 'position:fixed;z-index:10;inset:8% 12%;overflow:auto;padding:18px;background:#171b2a;color:white;border:1px solid #786895;font:16px system-ui;touch-action:pan-y';
+    const title = document.createElement('strong');
+    title.textContent = 'W2: Không nạp được hồ sơ';
+    const hint = document.createElement('p');
+    hint.textContent = 'Chụp ô này gửi lại để kiểm tra. Không xoá dữ liệu Chrome.';
+    const details = document.createElement('pre');
+    details.style.whiteSpace = 'pre-wrap';
+    details.textContent = [detail || 'PROFILE_LOAD_FAILED: không có mã lỗi từ game', ...startupErrors].join(String.fromCharCode(10));
+    panel.append(title, hint, details);
+    document.body.append(panel);
+};""")
     html_text = once(html_text, "setStatusMode('progress');\n\t\tengine.startGame({",
         """document.getElementById('web-play').addEventListener('click', () => {
         if (!navigator.locks) {
@@ -61,7 +86,12 @@ def pack(directory):
             const exited = new Promise((resolve) => { release = resolve; });
             try {
                 await engine.startGame({
-                    onExit: () => { release(); location.reload(); },""")
+                    onExit: () => { release(); location.reload(); },
+                    onPrintError: captureError,
+                    onPrint: (...parts) => {
+                        console.log(...parts);
+                        if (parts.join(' ').includes('profile_ready')) openingProfile = false;
+                    },""")
     html_text = once(html_text, "}).then(() => {\n\t\t\tsetStatusMode('hidden');\n\t\t}, displayFailureNotice);", """});
                 setStatusMode('hidden');
                 await exited;
