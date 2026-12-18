@@ -41,6 +41,7 @@ run/main_run_args="--log-file docs/playtests/playtest-local.log -- --w2-reward-p
 [input_devices]
 
 pointing/emulate_mouse_from_touch.android=true
+pointing/emulate_mouse_from_touch.web=true
 
 [rendering]
 
