@@ -742,6 +742,80 @@ func test_slingshot_normal_right_and_active_left_also_own_their_starts() -> void
 	_exercise_both_sling_starts(1.0)
 
 
+func test_slingshot_active_release_freezes_heading_after_real_target_crossing() -> void:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+	assert_not_null(policy, diag.summary())
+	if policy == null:
+		return
+	var loadout := policy.compile_loadout(&"slingshot", 1, AttributeAllocation.new(), [], [], [], diag)
+	assert_not_null(loadout, diag.summary())
+	if loadout == null:
+		return
+	var host := SimulationHost.new()
+	assert_true(host.start(1, diag, 63, &"char_1", true), diag.summary())
+	var player := host.register_actor(loadout.player_spawn(&"char_1", 1, Vector2.ZERO), diag)
+	var target := host.register_actor(_dagger_test_foe(Vector2(-0.1, 0)), diag)
+	assert_true(diag.is_valid() and not player.is_none() and not target.is_none(), diag.summary())
+	if player.is_none() or target.is_none():
+		host.stop()
+		return
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	view.set_typed_player_family(&"slingshot")
+	view.set_player_equipment(_equipment(Looks.trial_template_id(&"slingshot"), &"slingshot"))
+	var model := {"v101": true, "app_state": "RUNNING", "generation": 1, "attempt_id": 63, "selected_character_id": "char_1"}
+	var projection := CombatVisualProjection.new()
+	projection.prime(host.snapshot())
+	CombatPresentationBridge.observe_snapshot(view, host.snapshot())
+	var rig := view.get_node_or_null("PlayerStickmanRig") as LiveRig
+	assert_not_null(rig)
+	if rig == null:
+		host.stop()
+		return
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, loadout.actions[1].action_id)), &"")
+	var start: Dictionary = {}
+	var releases: Array[int] = []
+	var crossed := false
+	var crossing_requested := false
+	var move_sequence := 2
+	for i: int in 85:
+		var step := host.step()
+		var snapshot := host.snapshot()
+		var rows := projection.prepare(step, false, snapshot)
+		CombatPresentationBridge.observe_snapshot(view, snapshot)
+		var release_seen := false
+		var target_x := snapshot.find(target).actor.position.x
+		for row: Dictionary in rows:
+			if row.get("type") == SimEvent.ACTION_STARTED and row.get("action_def_id") == loadout.actions[1].action_id:
+				start = row
+				assert_eq(row.target_id, target.actor_id)
+				assert_eq(rig.facing_direction(), 1.0, "START does not turn until its resolved receipt is applied.")
+			if row.get("type") == SimEvent.PROJECTILE_RELEASED and row.get("action_def_id") == loadout.actions[1].action_id:
+				var flight: Dictionary = row.trajectory
+				var delta: Vector2 = flight.endpoint - flight.origin
+				assert_eq(signf(delta.x), -1.0, "Every active arrow keeps the original leftward release heading.")
+				var impact := int(row.get("impact_index", 0))
+				releases.append(impact)
+				release_seen = true
+				if impact > 0:
+					assert_gt(target_x, 0.0, "The target crossed before the next active arrow was released.")
+					crossed = true
+				if impact == 0 and not crossing_requested:
+					assert_eq(host.submit_move(MoveIntent.toward_point(move_sequence, target, Vector2(4, 0), 0.0)), &"")
+					move_sequence += 1
+					crossing_requested = true
+		CombatPresentationBridge.apply_resolved(view, rows, model)
+		if release_seen:
+			assert_eq(rig.facing_direction(), -1.0, "A release cannot flip the rig after the committed START.")
+		if not start.is_empty() and step.tick <= int(start.end_tick):
+			assert_eq(rig.facing_direction(), -1.0, "The active lifetime owns the original facing.")
+	assert_false(start.is_empty(), "Real SimulationHost emitted the active START.")
+	assert_eq(releases, [0, 1, 2], "The real active release emitted all three ordered arrows.")
+	assert_true(crossing_requested and crossed, "The requested target crossed after the first real release.")
+	host.stop()
+
+
 func _exercise_both_sling_starts(normal_facing: float) -> void:
 	var diag := ValidationResult.new()
 	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
