@@ -239,6 +239,12 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png")
 			assert_eq(FileAccess.get_sha256(texture.resource_path),
 				"10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2")
+	elif sealed == &"w2_trial_v2_gloves":
+		assert_not_null(texture, "The canonical Gloves use the registered Emberguard R01 icon.")
+		if texture != null:
+			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png")
+			assert_eq(FileAccess.get_sha256(texture.resource_path),
+				"f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a")
 	elif sealed == &"":
 		assert_null(texture, "No other family's artwork is substituted.")
 	else:
@@ -275,7 +281,7 @@ func _capacity_case(size: Vector2i) -> void:
 	_row("Slot_weapon", "1", "Sword", "", &"w1_starter_sword")
 	_row("Item_item_2", "2", "Slingshot", "SLG")
 	_row("Item_item_3", "3", "Wand", "", &"w1_starter_wand")
-	_row("Item_item_4", "4", "Gloves", "GLV")
+	_row("Item_item_4", "4", "Gloves", "", &"w2_trial_v2_gloves")
 	_row("Item_item_5", "5", "Dagger", "", &"w2_trial_v2_dagger")
 
 	var view := await _button("Inspect_item_3")

@@ -40,6 +40,7 @@ var _live_contact_first_frame := false
 var _live_hurt_pending := false
 var _typed_family: StringName = &""
 var _dagger_equipped := false
+var _gloves_equipped := false
 var _dagger_cue := DaggerCue.new()
 var _dagger_attempt := -1
 var _dagger_character: StringName = &""
@@ -86,6 +87,8 @@ func _build_body_renderer() -> Body:
 func _class_gear() -> String:
     if class_id==&"base" and (_typed_family==&"dagger" or (_typed_family==&"" and _dagger_equipped)):
         return "dagger"
+    if class_id==&"base" and _typed_family==&"" and _gloves_equipped:
+        return "gloves"
     return "staff" if class_id==&"mage" or _typed_family==&"wand" else "sword"
 
 
@@ -360,15 +363,17 @@ func _allows_movement_facing() -> bool:
 
 func _apply_gear() -> void:
     var was_dagger := _dagger_equipped
+    var had_gloves := _gloves_equipped
     var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
     var look := WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot) if weapon != null else null
     _dagger_equipped = class_id==&"base" and not WeaponLooks.registered_dagger(look).is_empty()
+    _gloves_equipped = class_id==&"base" and not WeaponLooks.registered_gloves(look).is_empty()
     if is_instance_valid(_body) and _body.is_node_ready() and weapon != null:
         _body.apply_looks(_gear)
-    if was_dagger!=_dagger_equipped:
-        if not _dagger_equipped:
-            _typed_action = {}
-            _clear_dagger_motion()
+    if was_dagger and not _dagger_equipped:
+        _typed_action = {}
+        _clear_dagger_motion()
+    if was_dagger!=_dagger_equipped or had_gloves!=_gloves_equipped:
         _apply_pose()
 
 func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
@@ -392,7 +397,7 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     elif _hurt_active:
         clip = "hit"
         time = _hurt_t
-    elif _action_active and gear!="dagger":
+    elif _action_active and gear not in ["dagger","gloves"]:
         clip = _motion.attack_id(gear)
         time = _action_t
     elif _preview_mode and _preview_kind==&"dash":
@@ -444,7 +449,12 @@ func _bounds(p: Dictionary,gear: String) -> Rect2:
         var point: Vector2 = p[id]
         # Conservative visual bounds for body, armor and trinket fit parts.
         box = box.expand(point-Vector2(18,18)).expand(point+Vector2(18,18))
-    if gear!="none":
+    if gear=="gloves":
+        # Conservative per-cuff envelope; this is presentation/card fit only.
+        for wrist: String in ["r_wrist","l_wrist"]:
+            var point: Vector2 = p[wrist]
+            box = box.expand(point-Vector2(32,32)).expand(point+Vector2(32,32))
+    elif gear!="none":
         var grip: Vector2 = p["r_wrist"]
         var direction: Vector2 = p["sword"]
         var back := -28.0 if gear=="dagger" else (-64.0 if gear=="staff" else -15.0)
@@ -469,7 +479,7 @@ func preview_bounds() -> Rect2:
     if not _motion_ready:
         return Rect2(Vector2(-20,-60),Vector2(40,60))
     var gear := _class_gear()
-    if gear=="dagger":
+    if gear in ["dagger","gloves"]:
         return neutral_bounds()
     var clip := _motion.attack_id(gear)
     var box := _bounds(_motion.sample(gear,0.0,0.0,0.0,"",0.0),gear)

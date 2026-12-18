@@ -47,6 +47,9 @@ func registered_icon_texture() -> Texture2D:
 	if family == &"dagger":
 		var dagger := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
 		return V101W2WeaponVisuals.registered_dagger(dagger).get("icon") as Texture2D
+	if family == &"gloves":
+		var gloves := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		return V101W2WeaponVisuals.registered_gloves(gloves).get("icon") as Texture2D
 	if family != &"sword" and family != &"wand":
 		return null
 	var look := V101W2WeaponVisuals.find_look(entry.template_id, family, entry.slot)
@@ -63,7 +66,7 @@ func placeholder_text() -> String:
 		&"sword": return "SWD" if registered_icon_texture() == null else ""
 		&"wand": return "WND" if registered_icon_texture() == null else ""
 		&"slingshot": return "SLG"
-		&"gloves": return "GLV"
+		&"gloves": return "GLV" if registered_icon_texture() == null else ""
 		&"dagger": return "DGR" if registered_icon_texture() == null else ""
 	return ""
 

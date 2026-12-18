@@ -31,6 +31,8 @@ var _registered_sprite: Sprite2D
 var _registered_template_id: StringName = &""
 var _registered_loadout: String = ""
 var _exact_w2_weapon: bool = false
+var _glove_sprites: Array[Sprite2D] = []
+var _glove_pair_bound := false
 
 func _ready() -> void:
     super._ready()
@@ -188,7 +190,10 @@ func apply_looks(looks: Dictionary) -> void:
     var w2 := W2WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot)
     _exact_w2_weapon = w2 != null
     var registered_dagger := W2WeaponLooks.registered_dagger(w2)
-    if registered_dagger.is_empty():
+    _apply_gloves(W2WeaponLooks.registered_gloves(w2))
+    if _glove_pair_bound:
+        _apply_registered_weapon(&"", {})
+    elif registered_dagger.is_empty():
         var registered_id := weapon.template_id if w2 == null else w2.sealed_template_id
         _apply_registered_weapon(registered_id, W1WeaponLooks.find_look(registered_id))
     else:
@@ -247,12 +252,39 @@ func _apply_registered_weapon(template_id: StringName, look: Dictionary) -> void
     _registered_sprite.scale = look["scale"]
 
 
+func _apply_gloves(look: Dictionary) -> void:
+    _glove_pair_bound = not look.is_empty()
+    if not _glove_pair_bound or not _glove_sprites.is_empty():
+        return
+    for part: Dictionary in look["parts"]:
+        var cell := AtlasTexture.new()
+        cell.atlas = look["atlas"]
+        cell.region = part["region"]
+        cell.filter_clip = true
+        var sprite := Sprite2D.new()
+        sprite.name = "EmberguardFront" if part["mount"] == "main_hand" else "EmberguardFar"
+        sprite.centered = false
+        sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        sprite.texture = cell
+        sprite.offset = -Vector2(part["pivot"])
+        sprite.rotation_degrees = look["rotation_degrees"]
+        sprite.scale = look["scale"]
+        sprite.z_index = part["z"]
+        sprite.hide()
+        mount_node(part["mount"]).add_child(sprite)
+        _glove_sprites.append(sprite)
+
+
+func registered_glove_sprites() -> Array[Sprite2D]:
+    return _glove_sprites.duplicate()
+
+
 func registered_weapon_sprite() -> Sprite2D:
     return _registered_sprite
 
 
 func uses_neutral_w2_weapon() -> bool:
-    return _exact_w2_weapon and _registered_loadout.is_empty()
+    return _exact_w2_weapon and _registered_loadout.is_empty() and not _glove_pair_bound
 
 
 func _set_visibility() -> void:
@@ -265,6 +297,9 @@ func _set_visibility() -> void:
         _weapon.visible = not _hidden
     elif _exact_w2_weapon and (uses_neutral_w2_weapon() or _loadout != _registered_loadout):
         _weapon.hide()
+    var show_gloves := _exact_w2_weapon and _glove_pair_bound and _loadout == "gloves" and not _hidden
+    for sprite: Sprite2D in _glove_sprites:
+        sprite.visible = show_gloves
     if _registered_sprite != null:
         var show_registered := _weapon.visible and _registered_sprite.texture != null and _loadout == _registered_loadout
         _registered_sprite.visible = show_registered

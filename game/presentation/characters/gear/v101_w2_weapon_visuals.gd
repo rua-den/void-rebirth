@@ -11,6 +11,11 @@ const W1_LOOKS = preload("res://game/presentation/characters/gear/w1_weapon_look
 # Packed icon SHA-256: 10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2
 const _DAGGER_R01_ATLAS: Texture2D = preload("res://assets/characters/equipment/w2_r01/shadow_dagger_atlas.png")
 const _DAGGER_R01_ICON: Texture2D = preload("res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png")
+# Owner-selected paired Emberguard R01; exact original atlas and icon, not regenerated.
+# Atlas SHA-256: 98dccf5aaf984ed6ab29ad3b5fe90322d887f4d367d414faf2b263d546c34a5d
+# Icon SHA-256: f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a
+const _GLOVES_R01_ATLAS: Texture2D = preload("res://assets/characters/equipment/w2_r01/emberguard_gauntlets_atlas.png")
+const _GLOVES_R01_ICON: Texture2D = preload("res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png")
 enum Readiness { UNAVAILABLE, SEALED_W1, REVIEW_ONLY }
 
 const _V2_IDS := {
@@ -106,4 +111,22 @@ static func registered_dagger(look: Look) -> Dictionary:
 		"loadout": "dagger", "atlas": _DAGGER_R01_ATLAS, "icon": _DAGGER_R01_ICON,
 		"region": Rect2(0, 0, 96, 192), "pivot": Vector2(47.51, 148.41),
 		"rotation_degrees": 90.0, "scale": Vector2(0.58, 0.58),
+	}
+
+
+## Exact paired weapon art, never the protective Gloves armor slot.
+## Preserve the two original R01 atlas cells and anatomical handedness.
+static func registered_gloves(look: Look) -> Dictionary:
+	if (look == null or look.template_id != trial_template_id(&"gloves")
+			or look.family_id != &"gloves" or look.slot_id != &"weapon"):
+		return {}
+	if _GLOVES_R01_ATLAS.get_size() != Vector2(330, 213) or _GLOVES_R01_ICON.get_size() != Vector2(128, 128):
+		return {}
+	return {
+		"atlas": _GLOVES_R01_ATLAS, "icon": _GLOVES_R01_ICON,
+		"rotation_degrees": -90.0, "scale": Vector2(0.17, 0.17),
+		"parts": [
+			{"mount": "main_hand", "region": Rect2(0, 0, 165, 213), "pivot": Vector2(89, 69), "z": 5},
+			{"mount": "off_hand", "region": Rect2(165, 0, 165, 213), "pivot": Vector2(75, 69), "z": -1},
+		],
 	}

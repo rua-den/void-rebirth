@@ -282,15 +282,23 @@ func test_exact_w2_weapon_equipment_updates_the_existing_live_body_without_cross
 	_assert_live_dagger(rig)
 	assert_same(body.registered_weapon_sprite(), first_sprite)
 
-	for family: StringName in [&"slingshot", &"gloves"]:
-		rig.set_typed_weapon_family(family)
-		rig.apply_equipment(_equipment(Looks.trial_template_id(family), family))
-		_assert_neutral_on_live_body(rig)
-		await get_tree().process_frame
-		_assert_neutral_on_live_body(rig)
-		assert_same(rig.body_renderer(), body)
-		assert_eq(body.get_bone_count(), 15)
-		assert_eq(body.get_mount_ids().size(), 17)
+	rig.apply_equipment(_equipment(Looks.trial_template_id(&"gloves"), &"gloves"))
+	assert_false(body.weapon_node().is_visible_in_tree(), "Neither old Dagger nor mismatched Sword may show.")
+	rig.set_typed_weapon_family(&"gloves")
+	_assert_glove_pair(rig)
+	await get_tree().process_frame
+	_assert_glove_pair(rig)
+	assert_same(rig.body_renderer(), body)
+	assert_eq(body.get_bone_count(), 15)
+	assert_eq(body.get_mount_ids().size(), 17)
+
+	rig.set_typed_weapon_family(&"slingshot")
+	rig.apply_equipment(_equipment(Looks.trial_template_id(&"slingshot"), &"slingshot"))
+	_assert_neutral_on_live_body(rig)
+	for part: Sprite2D in body.registered_glove_sprites():
+		assert_false(part.is_visible_in_tree(), "Switched family must not show Emberguard cuffs.")
+	await get_tree().process_frame
+	_assert_neutral_on_live_body(rig)
 
 	rig.set_typed_weapon_family(&"sword")
 	rig.apply_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
@@ -333,6 +341,10 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 			_assert_live_dagger(rig)
 			preview.play_action()
 			assert_eq(rig.rendered_motion_id(), "combat_idle", "Only actual Dagger receipts authorize strikes.")
+		elif family == &"gloves":
+			_assert_glove_pair(rig)
+			preview.play_action()
+			assert_false(rig.rendered_motion_id().begins_with("slash"), "No borrowed Sword swing in the Gloves portrait.")
 		else:
 			_assert_neutral_on_live_body(rig)
 			preview.play_action()
@@ -347,6 +359,40 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 		assert_false(stock.body_renderer().uses_neutral_w2_weapon())
 		assert_true(stock.body_renderer().weapon_node().is_visible_in_tree())
 	ClassPreview.force_live = prior
+
+
+func _assert_glove_pair(rig: LiveRig) -> void:
+	var body := rig.body_renderer()
+	var cuffs := body.registered_glove_sprites()
+	assert_eq(cuffs.size(), 2, "Matched R01 weapon has exactly its original anatomical pair.")
+	assert_false(body.uses_neutral_w2_weapon())
+	assert_false(body.weapon_node().is_visible_in_tree())
+	if cuffs.size() != 2:
+		return
+	var initial_left := rig.facing_direction() < 0.0
+	for i: int in 2:
+		var cuff := cuffs[i]
+		var mount := body.mount_node("main_hand" if i == 0 else "off_hand")
+		assert_eq(cuff.get_parent(), mount)
+		assert_true(cuff.is_visible_in_tree())
+		assert_eq(cuff.z_index, 5 if i == 0 else -1)
+		assert_eq(cuff.offset, -Vector2(89 if i == 0 else 75, 69))
+		assert_eq(cuff.scale, Vector2(0.17, 0.17))
+		assert_almost_eq(cuff.rotation_degrees, -90.0, 0.001)
+		assert_false(cuff.flip_h, "Only the original rig reflects.")
+		var cell := cuff.texture as AtlasTexture
+		assert_not_null(cell)
+		if cell != null:
+			assert_eq(cell.region, Rect2(i * 165, 0, 165, 213))
+			assert_true(cell.filter_clip)
+			assert_eq(FileAccess.get_sha256(cell.atlas.resource_path),
+				"98dccf5aaf984ed6ab29ad3b5fe90322d887f4d367d414faf2b263d546c34a5d")
+		assert_true(cuff.global_position.is_equal_approx(mount.global_position))
+		assert_true((cuff.global_transform.determinant() < 0.0) == initial_left)
+		body.set_facing_left(not initial_left)
+		assert_true(cuff.global_position.is_equal_approx(mount.global_position))
+		assert_true((cuff.global_transform.determinant() < 0.0) != initial_left)
+		body.set_facing_left(initial_left)
 
 
 func _assert_live_dagger(rig: LiveRig) -> void:

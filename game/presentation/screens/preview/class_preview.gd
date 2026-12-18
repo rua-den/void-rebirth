@@ -60,8 +60,8 @@ func _ready() -> void:
 func play_action() -> void:
 	if not still and rig != null and is_instance_valid(rig):
 		var body := (rig as LiveRig).body_renderer()
-		if body != null and (body.uses_neutral_w2_weapon() or body.get_loadout() == "dagger"):
-			# The selected Dagger portrait holds still; only live action receipts authorize its beats.
+		if body != null and (body.uses_neutral_w2_weapon() or body.get_loadout() in ["dagger", "gloves"]):
+			# Selected Dagger/Gloves portraits hold still; only live action receipts authorize their beats.
 			# Unregistered trial weapons also must not audition a borrowed Sword swing.
 			return
 		rig.play_combat_action(rig.actor_ref)
