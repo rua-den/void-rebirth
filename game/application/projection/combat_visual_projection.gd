@@ -136,6 +136,14 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	if event.impact_index >= 0:
 		row["impact_index"] = event.impact_index
 	match event.type:
+		SimEvent.ACTION_STARTED:
+			if event.origin_family_id == &"dagger" and event.delivery_kind == ActionDef.MELEE:
+				var ticks := event.planned_impact_ticks
+				if (ticks.size() == 3 and ticks[0] == event.release_tick and ticks[0] >= event.start_tick
+						and ticks[0] < ticks[1] and ticks[1] < ticks[2] and ticks[2] < event.end_tick):
+					var detached := ticks.duplicate()
+					detached.make_read_only()
+					row["planned_impact_ticks"] = detached
 		SimEvent.ATTACK_HIT:
 			row["impact_index"] = maxi(0, event.impact_index)
 			row["applied_damage"] = event.applied_damage

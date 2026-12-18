@@ -795,6 +795,10 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 	event.start_tick = action.start_tick
 	event.release_tick = action.release_tick
 	event.end_tick = action.end_tick
+	if (kind == SimEvent.ACTION_STARTED and action.definition.delivery_kind == ActionDef.MELEE
+			and action.definition.stop_on_invalid_original_target and action.impact_ticks.size() > 1):
+		event.planned_impact_ticks = action.impact_ticks.duplicate()
+		event.planned_impact_ticks.make_read_only()
 	result.events.append(event)
 	_next_event_id += 1
 	return event

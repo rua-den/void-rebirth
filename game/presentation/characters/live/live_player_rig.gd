@@ -7,6 +7,9 @@ const WeaponLooks = preload("res://game/presentation/characters/gear/v101_w2_wea
 const ATLAS_FLAG := "--warrior-body-atlas"
 const ATLAS_BODY_PATH := "res://game/presentation/characters/live/live_atlas_body.gd"
 const MotionSampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
+const DaggerCue = preload("res://game/presentation/characters/live/dagger_contact_cue.gd")
+const DaggerTrack = preload("res://game/presentation/characters/live/dagger_motion_track.gd")
+const RigMotion = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
 const LOGICAL_TO_RIG := 0.2
 const ANCHOR_MOUNTS := {
     &"BodyAnchor":"chest",&"TrinketAnchor":"waist",
@@ -37,6 +40,15 @@ var _live_contact_first_frame := false
 var _live_hurt_pending := false
 var _typed_family: StringName = &""
 var _dagger_equipped := false
+var _dagger_cue := DaggerCue.new()
+var _dagger_attempt := -1
+var _dagger_character: StringName = &""
+var _dagger_plan: Array[int] = []
+var _dagger_active := false
+var _dagger_confirmed := -1
+var _dagger_contact_tick := -1
+var _dagger_recover_from: Dictionary = {}
+var _dagger_recover_tick := -1
 var _typed_action: Dictionary = {}
 var _last_typed_action_id: int = 0
 var _resolved_tick: int = -1
@@ -84,6 +96,7 @@ func set_typed_weapon_family(family: StringName) -> void:
         return
     _typed_family = next
     _typed_action = {}
+    _clear_dagger_motion()
     # The sequence fence belongs to this actor/rig, not to equipped art.
     # ArenaView creates a new rig on a different actor or attempt.
     finish_live_contact()
@@ -99,6 +112,7 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
         _resolved_tick = maxi(_resolved_tick, tick-1)
         if was_active and resolved_action_pose_time()<0.0:
             _typed_action = {}
+            _clear_dagger_motion()
     super.observe_snapshot(actor,generation,tick)
     if was_active and not _dead:
         _apply_pose()
@@ -107,7 +121,9 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
 ## Keep at most one detached action cue for this rig; no timer, hit feedback or
 ## presentation frame is allowed to begin a typed strike.
 func apply_typed_action_event(row: Dictionary) -> bool:
-    if (_typed_family in [&"", &"dagger"] or _dead or not row.get("typed",false)
+    if _typed_family==&"dagger":
+        return _apply_dagger_event(row)
+    if (_typed_family==&"" or _dead or not row.get("typed",false)
             or int(row.get("actor_id",-1))!=actor_ref.actor_id
             or int(row.get("generation",-1))!=actor_ref.generation
             or int(row.get("tick",-1))!=_resolved_tick):
@@ -137,9 +153,87 @@ func apply_typed_action_event(row: Dictionary) -> bool:
     return true
 
 
+func _apply_dagger_event(row: Dictionary) -> bool:
+    if (not _dagger_equipped or _dead or int(row.get("actor_id",-1))!=actor_ref.actor_id
+            or int(row.get("generation",-1))!=actor_ref.generation or int(row.get("tick",-1))!=_resolved_tick):
+        return false
+    if row.get("type")==SimEvent.ACTION_STARTED:
+        # Rows have already passed the attempt/character gate in the bridge.
+        # Do not let a newer mismatched attempt reset this live actor's fence.
+        var attempt := int(row.get("attempt_id",-1))
+        var character := StringName(row.get("character_id",""))
+        if _dagger_attempt>0 and (attempt!=_dagger_attempt or character!=_dagger_character):
+            return false
+        var weapon: GearDisplay.Entry = _gear[GearDisplay.SLOT_WEAPON]
+        _dagger_cue.bind(actor_ref,attempt,character,
+            WeaponLooks.find_trial_look(weapon.template_id,weapon.weapon_family,weapon.slot))
+    var cue := _dagger_cue.observe(row,_resolved_tick)
+    if cue.is_empty():
+        return false
+    match cue.phase:
+        &"start":
+            _dagger_attempt = cue.attempt_id
+            _dagger_character = cue.character_id
+            _typed_action = row
+            _dagger_plan = cue.planned_impact_ticks
+            _dagger_active = _dagger_plan.size()>1
+            _dagger_confirmed = -1
+            _dagger_contact_tick = -1
+            _dagger_recover_from = {}
+            var aim: Variant = row.get("target_position",Vector2.INF)
+            if aim is Vector2:
+                _facing = resolved_target_facing(aim)
+                _apply_facing()
+        &"contact":
+            if not _dagger_recover_from.is_empty():
+                return false
+            _dagger_confirmed = cue.impact_index
+            _dagger_contact_tick = cue.tick
+            if bool(row.get("killed",false)) and _dagger_confirmed+1<_dagger_plan.size():
+                _begin_dagger_recovery()
+        &"miss", &"spent":
+            _begin_dagger_recovery()
+        &"cancel":
+            _typed_action = {}
+            _clear_dagger_motion()
+    _apply_pose()
+    return true
+
+
+func _begin_dagger_recovery() -> void:
+    if _dagger_recover_from.is_empty() and not _typed_action.is_empty():
+        _dagger_recover_from = _motion.library.sample_controls(DaggerTrack.clip(_dagger_active),resolved_action_pose_time())
+        _dagger_recover_tick = _resolved_tick
+
+
+func _clear_dagger_motion() -> void:
+    _dagger_cue.clear_action()
+    _dagger_plan = []
+    _dagger_confirmed = -1
+    _dagger_contact_tick = -1
+    _dagger_recover_from = {}
+    _dagger_recover_tick = -1
+
+
+## Presentation probe; -1 on every non-contact tick, including missed keys.
+func dagger_contact_index() -> int:
+    return _dagger_confirmed if _dagger_contact_tick==_resolved_tick else -1
+
+
+func _sample_dagger_controls(time: float) -> Dictionary:
+    if _dagger_recover_from.is_empty():
+        return _motion.library.sample_controls(DaggerTrack.clip(_dagger_active),time)
+    var progress := float(_resolved_tick-_dagger_recover_tick)/float(maxi(1,int(_typed_action.end_tick)-_dagger_recover_tick))
+    var rest := _motion.library.sample_controls("combat_idle",0.0)
+    return MotionSampler.mix(_dagger_recover_from,rest,smoothstep(0.0,1.0,progress))
+
+
 func resolved_action_pose_time() -> float:
     if _typed_action.is_empty() or _dead:
         return -1.0
+    if _typed_family==&"dagger":
+        return DaggerTrack.phase_at(_resolved_tick,int(_typed_action.start_tick),int(_typed_action.end_tick),
+            _dagger_plan,_dagger_confirmed,_dagger_active,_motion.duration(DaggerTrack.clip(_dagger_active)))
     var gear := _class_gear()
     var marker := LIVE_CAST_CONTACT if gear=="staff" else LIVE_SLASH_CONTACT
     return MotionSampler.resolved_action_time(_resolved_tick,int(_typed_action.start_tick),
@@ -233,6 +327,7 @@ func play_death(p_actor_ref: ActorRef) -> bool:
     var accepted := super.play_death(p_actor_ref)
     if accepted:
         _typed_action = {}
+        _clear_dagger_motion()
         _live_contact_active = false
         _live_contact_reached = false
         _live_contact_first_frame = false
@@ -271,6 +366,9 @@ func _apply_gear() -> void:
     if is_instance_valid(_body) and _body.is_node_ready() and weapon != null:
         _body.apply_looks(_gear)
     if was_dagger!=_dagger_equipped:
+        if not _dagger_equipped:
+            _typed_action = {}
+            _clear_dagger_motion()
         _apply_pose()
 
 func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
@@ -280,9 +378,14 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     var clip := _motion.idle_id(gear)
     var time := _clock
     var typed_time := resolved_action_pose_time()
+    var dagger_controls: Dictionary = {}
     if _dead:
         clip = "death"
         time = _death_t
+    elif typed_time>=0.0 and gear=="dagger":
+        clip = ("dagger_recovery" if not _dagger_recover_from.is_empty()
+            else ("dagger_active" if _dagger_active else "dagger_normal"))
+        dagger_controls = _sample_dagger_controls(typed_time)
     elif typed_time>=0.0 and (not _hurt_active or _resolved_tick<=int(_typed_action.release_tick)):
         clip = _motion.attack_id(gear)
         time = typed_time
@@ -299,7 +402,8 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
         clip = "run"
     _render_clip = clip
     _render_gear = "none" if clip in ["death","dash"] else gear
-    _render_pose = _motion.sample(gear,_clock,_phase,_run_weight,clip,time)
+    _render_pose = (_motion.sample(gear,_clock,_phase,_run_weight,clip,time) if dagger_controls.is_empty()
+        else RigMotion.solve_controls(dagger_controls))
     _sync_body()
 
 func _sync_body() -> void:

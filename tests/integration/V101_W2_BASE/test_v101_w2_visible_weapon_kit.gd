@@ -370,3 +370,146 @@ func _assert_live_dagger(rig: LiveRig) -> void:
 	assert_true(held.global_transform.determinant() < 0.0)
 	assert_true(held.global_position.is_equal_approx(hand.global_position))
 	body.set_facing_left(false)
+
+func test_live_dagger_normal_and_active_follow_real_arena_receipts() -> void:
+	var normal := _witness_dagger_arena(false, false, false, 1.0)
+	assert_eq(normal.get("ordinals", []), [0])
+	var active := _witness_dagger_arena(true, false, true, -1.0)
+	assert_eq(active.get("ordinals", []), [0, 1, 2])
+	var axes: Array = active.get("axes", [])
+	assert_eq(axes.size(), 3)
+	if axes.size() == 3:
+		assert_gt(absf((axes[0] as Vector2).angle_to(axes[2])), 0.9, "Short crossing vs. committed downward finish.")
+
+
+func test_live_dagger_original_loss_recovers_without_a_fake_beat_or_retarget() -> void:
+	var witness := _witness_dagger_arena(true, true, false, 1.0)
+	assert_eq(witness.get("ordinals", []), [0])
+	assert_eq(witness.get("missed", []), [1])
+
+
+func _witness_dagger_arena(active: bool, lose_target: bool, scaled: bool, facing: float) -> Dictionary:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+	assert_not_null(policy, diag.summary())
+	if policy == null:
+		return {}
+	var allocation := AttributeAllocation.new()
+	assert_true(allocation.grant_levels(1, 2, AttributeAllocation.BASE))
+	assert_true(allocation.allocate(AttributeAllocation.AGI, 5))
+	var boost: Array[TypedStatContribution] = []
+	if scaled:
+		boost.append(TypedStatContribution.create(&"dagger_cue_fixture_as", StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 2500))
+	var loadout := policy.compile_loadout(&"dagger", 2, allocation, boost, [], [], diag)
+	assert_not_null(loadout, diag.summary())
+	if loadout == null:
+		return {}
+	var host := SimulationHost.new()
+	assert_true(host.start(1, diag, 61, &"char_1", true))
+	var player := host.register_actor(loadout.player_spawn(&"char_1", 2, Vector2.ZERO), diag)
+	var target := host.register_actor(_dagger_test_foe(Vector2(24.0 * facing, 0.0)), diag)
+	var decoy := host.register_actor(_dagger_test_foe(Vector2(21.0 * facing, 0.0)), diag)
+	assert_true(diag.is_valid() and not player.is_none() and not target.is_none() and not decoy.is_none(), diag.summary())
+	if player.is_none() or target.is_none() or decoy.is_none():
+		host.stop()
+		return {}
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	view.set_typed_player_family(&"dagger")
+	view.set_player_equipment(_equipment(Looks.trial_template_id(&"dagger"), &"dagger"))
+	var model := {"v101": true, "app_state": "RUNNING", "generation": 1, "attempt_id": 61, "selected_character_id": "char_1"}
+	var project := CombatVisualProjection.new()
+	var initial := host.snapshot()
+	view.render(initial, true)
+	project.prime(initial)
+	var rig := view.get_node_or_null("PlayerStickmanRig") as LiveRig
+	assert_not_null(rig)
+	if rig == null:
+		host.stop()
+		return {}
+	var action := loadout.actions[1 if active else 0]
+	var fx := view.fx_layer()
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, action.action_id)), &"")
+	var ordinals: Array[int] = []
+	var landed_ticks: Array[int] = []
+	var missing_indices: Array[int] = []
+	var axes: Array[Vector2] = []
+	var plan: Array[int] = []
+	var removed := false
+	var elapsed_start := -1
+	for i: int in 45:
+		var step := host.step()
+		var frame := host.snapshot()
+		view.render(frame, true)
+		assert_eq(rig.dagger_contact_index(), -1, "A planned tick alone cannot authorize a contact.")
+		var rows := project.prepare(step, false, frame)
+		var effect_count := fx.live_count()
+		var hit: Dictionary = {}
+		var miss: Dictionary = {}
+		for row: Dictionary in rows:
+			if row.get("action_def_id") != action.action_id:
+				continue
+			match row.type:
+				SimEvent.ACTION_STARTED:
+					elapsed_start = step.tick
+					if active:
+						plan.assign(row.get("planned_impact_ticks", []))
+						assert_eq(plan.size(), 3)
+						if plan.size() == 3:
+							assert_eq(plan[0], row.release_tick)
+							assert_true(row.planned_impact_ticks.is_read_only())
+					else:
+						assert_false(row.has("planned_impact_ticks"), "Single-impact events keep their existing contract.")
+				SimEvent.ATTACK_HIT:
+					hit = row
+				SimEvent.ACTION_MISSED:
+					miss = row
+		if not hit.is_empty():
+			var incorrect := hit.duplicate()
+			incorrect["target_id"] = decoy.actor_id
+			incorrect.make_read_only()
+			assert_false(rig.apply_typed_action_event(incorrect), "Another victim cannot authorize the Dagger key.")
+		CombatPresentationBridge.apply_resolved(view, rows, model)
+		if not hit.is_empty():
+			assert_eq(hit.target_id, target.actor_id)
+			assert_gt(int(hit.applied_damage), 0)
+			assert_eq(rig.dagger_contact_index(), hit.impact_index)
+			assert_eq(rig.facing_direction(), facing)
+			assert_eq(rig.rendered_motion_id(), "dagger_active" if active else "dagger_normal")
+			var expected_phase: float = [0.165, 0.55, 0.92][hit.impact_index] if active else 0.38
+			assert_almost_eq(rig.resolved_action_pose_time(), expected_phase, 0.00001)
+			ordinals.append(hit.impact_index)
+			landed_ticks.append(step.tick)
+			axes.append(rig.rendered_pose()["sword"])
+			assert_eq(fx.count_kind(FxEffect.Kind.SLASH), 0)
+			assert_eq(fx.live_count(), effect_count + 3, "Victim spark, flash and number, no borrowed Sword effect.")
+			assert_false(rig.apply_typed_action_event(hit), "A replay cannot authorize the same index twice.")
+			CombatPresentationBridge.apply_resolved(view, rows, model)
+			assert_eq(fx.live_count(), effect_count + 3, "Shared FX admission deduplicates the same event.")
+		if not miss.is_empty():
+			missing_indices.append(miss.impact_index)
+			assert_eq(miss.miss_reason, IntentRejection.TARGET_MISSING)
+			assert_eq(rig.dagger_contact_index(), -1)
+			assert_eq(rig.rendered_motion_id(), "dagger_recovery")
+			assert_eq(fx.live_count(), effect_count, "A missed contact creates no damage feedback.")
+		if lose_target and not removed and ordinals.size() == 1:
+			removed = host.remove_actor(target)
+			assert_true(removed)
+	assert_eq(host.actor_state(decoy).hp(), 500, "Same original target only.")
+	assert_eq(rig.rendered_motion_id(), "combat_idle", "Original recovery end settles the still-held Dagger.")
+	if active and scaled and not lose_target:
+		assert_eq(landed_ticks, plan, "Only the real scheduler plan can predict exact ordinal ticks.")
+		assert_ne(landed_ticks.map(func(tick: int) -> int: return tick - elapsed_start), [8, 13, 18])
+	view.set_typed_player_family(&"sword")
+	view.set_player_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
+	assert_eq(rig.dagger_contact_index(), -1)
+	_assert_live_seal(rig, &"sword")
+	host.stop()
+	return {"ordinals": ordinals, "axes": axes, "missed": missing_indices}
+
+
+func _dagger_test_foe(at: Vector2) -> ActorSpawn:
+	var target := V101W1BattleContent.enemy_spawn(&"grunt", at, 1)
+	target.radius = 1.0
+	target.profile.base.max_hp = 500
+	return target
