@@ -346,7 +346,8 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_w2_playtest_policy.gd",
         "tests/integration/V101_W2_BASE/test_w2_playtest_host_guards.gd",
-        "tests/integration/V101_W2_BASE/test_w2_playtest_composition.gd"
+        "tests/integration/V101_W2_BASE/test_w2_playtest_composition.gd",
+        "tests/integration/V101_W2_BASE/test_w2_product_entry_route.gd"
       ]
     },
     {
