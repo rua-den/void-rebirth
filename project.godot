@@ -30,6 +30,10 @@ window/stretch/mode="canvas_items"
 
 run/main_run_args="--log-file docs/playtests/latest.log"
 
+[input_devices]
+
+pointing/emulate_mouse_from_touch.web=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
