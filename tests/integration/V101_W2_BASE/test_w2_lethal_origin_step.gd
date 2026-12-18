@@ -260,6 +260,15 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 			assert_null(host.actor_state(foe), "Proof cannot rely on a retained live victim.")
 			if proof == null:
 				return
+			var copied_step := StepResult.new()
+			copied_step.ran = true
+			copied_step.tick = real_step.tick
+			copied_step.generation = real_step.generation
+			copied_step.attempt_id = real_step.attempt_id
+			copied_step.character_id = real_step.character_id
+			copied_step.events = real_step.events.duplicate()
+			assert_null(game.session.w2_lethal_origin_for_step(copied_step, player, foe),
+				"A copied positive Wand step cannot claim the private host witness.")
 			var values := proof.values()
 			observations.append(values.duplicate())
 			terminal_result.append(real_step)
@@ -430,21 +439,12 @@ func test_environmental_or_reconstituted_death_cannot_mint_w2_origin() -> void:
 		if event.get("type") == "enemy_reward":
 			receipts.append(event.duplicate(true))
 	)
-	var copied_steps: Array[StepResult] = []
+	var observed_deaths: Array[int] = [0]
 	game.session.phase5_pre_spawn.connect(func(packet: StepResult) -> void:
 		if packet.events.any(func(event: SimEvent) -> bool:
 			return event.type == SimEvent.ACTOR_DIED and event.actor.equals(foe)):
+			observed_deaths[0] += 1
 			assert_null(game.session.w2_lethal_origin_for_step(packet, hero, foe))
-			var copied_step := StepResult.new()
-			copied_step.ran = true
-			copied_step.tick = packet.tick
-			copied_step.generation = packet.generation
-			copied_step.attempt_id = packet.attempt_id
-			copied_step.character_id = packet.character_id
-			copied_step.events = packet.events.duplicate()
-			copied_steps.append(copied_step)
-			assert_null(game.session.w2_lethal_origin_for_step(copied_step, hero, foe),
-				"A reconstituted/fake step cannot claim the private host witness.")
 	)
 	var lethal := DamageRequest.create_v101(foe, foe,
 		StatBlock.create(1, body.hp() + body.final_stats().physical_def, 0),
@@ -454,7 +454,7 @@ func test_environmental_or_reconstituted_death_cannot_mint_w2_origin() -> void:
 	assert_not_null(resolved)
 	assert_eq(receipts.size(), 1, "The ordinary reward remains independent of mastery provenance.")
 	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 0})
-	assert_eq(copied_steps.size(), 1)
+	assert_eq(observed_deaths[0], 1, "The environmental fixture observed one real victim retirement.")
 	await _dispose_main(main)
 
 
