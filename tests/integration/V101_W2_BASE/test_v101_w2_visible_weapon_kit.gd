@@ -233,11 +233,21 @@ func _assert_live_seal(rig: LiveRig, family: StringName) -> void:
 	var cap_parent: Node = weapon if sword else weapon.get_node("Staff")
 	var cap := cap_parent.get_child(5 if sword else cap_parent.get_child_count() - 1) as CanvasItem
 	assert_true(cap.is_visible_in_tree(), "Original front hand cap remains visible.")
-	assert_true(held.get_global_transform().determinant() > 0.0)
-	body.set_facing_left(true)
-	assert_true(held.get_global_transform().determinant() < 0.0)
-	assert_true(held.global_position.is_equal_approx(body.mount_node("main_hand").global_position))
-	body.set_facing_left(false)
+	var initially_left := rig.facing_direction() < 0.0
+	var initial := held.global_transform
+	assert_true(initial.determinant() < 0.0 if initially_left else initial.determinant() > 0.0,
+		"Registered prop retains the committed rig facing, including a left-facing live swap.")
+	var hand := body.mount_node("main_hand")
+	assert_true(held.global_position.is_equal_approx(hand.global_position), "Unmirrored registration at the original grip.")
+	body.set_facing_left(not initially_left)
+	var opposite := held.global_transform
+	assert_true(opposite.determinant() > 0.0 if initially_left else opposite.determinant() < 0.0,
+		"Opposite facing genuinely reverses the held transform determinant.")
+	assert_true(opposite.x.is_equal_approx(initial.x * Vector2(-1.0, 1.0)), "Mirrored registered X basis, no stretch.")
+	assert_true(opposite.y.is_equal_approx(initial.y * Vector2(-1.0, 1.0)), "Mirrored registered Y basis, no stretch.")
+	assert_true(held.global_position.is_equal_approx(hand.global_position), "Opposite facing also retains the grip.")
+	body.set_facing_left(initially_left)
+	assert_true(held.global_transform.is_equal_approx(initial), "Mirror probe leaves the original pose intact.")
 
 
 func _assert_neutral_on_live_body(rig: LiveRig) -> void:
