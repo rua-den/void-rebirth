@@ -29,6 +29,7 @@ PRESET = "Windows Desktop"
 LAB = "game/presentation/characters/production_lab/"
 CHARACTER_RUNTIME = "game/presentation/characters/runtime/"
 LIVE_JSON = {
+    CHARACTER_RUNTIME + "data/emberguard_fists.json",
     CHARACTER_RUNTIME + "data/library.json",
     CHARACTER_RUNTIME + "data/lock_overrides.json",
 }

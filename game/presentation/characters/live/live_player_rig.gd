@@ -9,6 +9,8 @@ const ATLAS_BODY_PATH := "res://game/presentation/characters/live/live_atlas_bod
 const MotionSampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
 const DaggerCue = preload("res://game/presentation/characters/live/dagger_contact_cue.gd")
 const DaggerTrack = preload("res://game/presentation/characters/live/dagger_motion_track.gd")
+const GlovesTrack = preload("res://game/presentation/characters/live/gloves_motion_track.gd")
+const TrialActions = preload("res://game/content/definitions/v101_w2_trial_weapon_definitions.gd")
 const RigMotion = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
 const LOGICAL_TO_RIG := 0.2
 const ANCHOR_MOUNTS := {
@@ -41,6 +43,9 @@ var _live_hurt_pending := false
 var _typed_family: StringName = &""
 var _dagger_equipped := false
 var _gloves_equipped := false
+var _gloves_hit_tick := -1
+var _gloves_recover_tick := -1
+var _gloves_recover_from: Dictionary = {}
 var _dagger_cue := DaggerCue.new()
 var _dagger_attempt := -1
 var _dagger_character: StringName = &""
@@ -87,19 +92,20 @@ func _build_body_renderer() -> Body:
 func _class_gear() -> String:
     if class_id==&"base" and (_typed_family==&"dagger" or (_typed_family==&"" and _dagger_equipped)):
         return "dagger"
-    if class_id==&"base" and _typed_family==&"" and _gloves_equipped:
+    if class_id==&"base" and (_typed_family==&"gloves" or (_typed_family==&"" and _gloves_equipped)):
         return "gloves"
     return "staff" if class_id==&"mage" or _typed_family==&"wand" else "sword"
 
 
 ## Visual-only binding from the committed menu/run loadout. Base keeps its actor/class identity.
 func set_typed_weapon_family(family: StringName) -> void:
-    var next := family if class_id==&"base" and family in [&"sword", &"wand", &"dagger"] else &""
+    var next := family if class_id==&"base" and family in [&"sword", &"wand", &"dagger", &"gloves"] else &""
     if next==_typed_family:
         return
     _typed_family = next
     _typed_action = {}
     _clear_dagger_motion()
+    _clear_gloves_motion()
     # The sequence fence belongs to this actor/rig, not to equipped art.
     # ArenaView creates a new rig on a different actor or attempt.
     finish_live_contact()
@@ -116,6 +122,7 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
         if was_active and resolved_action_pose_time()<0.0:
             _typed_action = {}
             _clear_dagger_motion()
+            _clear_gloves_motion()
     super.observe_snapshot(actor,generation,tick)
     if was_active and not _dead:
         _apply_pose()
@@ -126,6 +133,8 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
 func apply_typed_action_event(row: Dictionary) -> bool:
     if _typed_family==&"dagger":
         return _apply_dagger_event(row)
+    if _typed_family==&"gloves":
+        return _apply_gloves_event(row)
     if (_typed_family==&"" or _dead or not row.get("typed",false)
             or int(row.get("actor_id",-1))!=actor_ref.actor_id
             or int(row.get("generation",-1))!=actor_ref.generation
@@ -154,6 +163,78 @@ func apply_typed_action_event(row: Dictionary) -> bool:
         _apply_facing()
     _apply_pose()
     return true
+
+
+func _apply_gloves_event(row: Dictionary) -> bool:
+    if (not _gloves_equipped or _dead or not GlovesTrack.is_available() or not row.is_read_only()
+            or row.get("typed",false)!=true or row.get("origin_family_id")!=&"gloves"
+            or row.get("delivery_kind")!=ActionDef.MELEE or row.get("actor_id")!=actor_ref.actor_id
+            or row.get("generation")!=actor_ref.generation or row.get("tick")!=_resolved_tick):
+        return false
+    var id: StringName = row.get("action_def_id",&"")
+    if id not in [TrialActions.normal_id(&"gloves"), TrialActions.active_id(&"gloves")]:
+        return false
+    var kind: StringName = row.get("type",&"")
+    var sequence := int(row.get("action_instance_id",-1))
+    if kind==SimEvent.ACTION_STARTED:
+        var release := int(row.get("release_tick",-1))
+        if (sequence<=_last_typed_action_id or int(row.get("attempt_id",-1))<=0
+                or StringName(row.get("character_id",""))==&"" or int(row.get("target_id",-1))<=0
+                or row.get("start_tick")!=_resolved_tick or release<_resolved_tick
+                or int(row.get("end_tick",-1))<=release):
+            return false
+        _last_typed_action_id = sequence
+        _typed_action = row
+        _clear_gloves_motion()
+        var aim: Variant = row.get("target_position",Vector2.INF)
+        if aim is Vector2:
+            _facing = resolved_target_facing(aim)
+            _apply_facing()
+    elif (_typed_action.is_empty() or sequence!=int(_typed_action.action_instance_id)
+            or id!=_typed_action.action_def_id or row.get("attempt_id")!=_typed_action.attempt_id
+            or row.get("character_id")!=_typed_action.character_id or row.get("target_id")!=_typed_action.target_id
+            or row.get("start_tick")!=_typed_action.start_tick or row.get("end_tick")!=_typed_action.end_tick):
+        return false
+    elif kind==SimEvent.ACTION_CANCELLED:
+        if not _gloves_recover_from.is_empty():
+            return false
+        _begin_gloves_recovery()
+    elif kind in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
+        if (_gloves_hit_tick>=0 or not _gloves_recover_from.is_empty()
+                or row.get("mastery_secondary",false) or row.get("impact_index",0)!=0
+                or row.get("release_tick")!=_resolved_tick or _typed_action.release_tick!=_resolved_tick):
+            return false
+        if kind==SimEvent.ATTACK_HIT and int(row.get("applied_damage",0))>0:
+            _gloves_hit_tick = _resolved_tick
+        else:
+            _begin_gloves_recovery()
+    else:
+        return false
+    _apply_pose()
+    return true
+
+
+func _begin_gloves_recovery() -> void:
+    _gloves_recover_from = GlovesTrack.punch(maxf(0.0,resolved_action_pose_time()))
+    _gloves_recover_tick = _resolved_tick
+    _gloves_hit_tick = -1
+
+
+func _clear_gloves_motion() -> void:
+    _gloves_hit_tick = -1
+    _gloves_recover_tick = -1
+    _gloves_recover_from = {}
+
+
+func gloves_contact_now() -> bool:
+    return _gloves_hit_tick>=0 and _gloves_hit_tick==_resolved_tick
+
+
+func _sample_gloves_controls(time: float) -> Dictionary:
+    if _gloves_recover_from.is_empty():
+        return GlovesTrack.punch(time)
+    var progress := float(_resolved_tick-_gloves_recover_tick)/float(maxi(1,int(_typed_action.end_tick)-_gloves_recover_tick))
+    return MotionSampler.mix(_gloves_recover_from,GlovesTrack.rest(0.0),smoothstep(0.0,1.0,progress))
 
 
 func _apply_dagger_event(row: Dictionary) -> bool:
@@ -234,6 +315,9 @@ func _sample_dagger_controls(time: float) -> Dictionary:
 func resolved_action_pose_time() -> float:
     if _typed_action.is_empty() or _dead:
         return -1.0
+    if _typed_family==&"gloves":
+        return GlovesTrack.phase_at(_resolved_tick,int(_typed_action.start_tick),int(_typed_action.release_tick),
+            int(_typed_action.end_tick),_gloves_hit_tick>=0)
     if _typed_family==&"dagger":
         return DaggerTrack.phase_at(_resolved_tick,int(_typed_action.start_tick),int(_typed_action.end_tick),
             _dagger_plan,_dagger_confirmed,_dagger_active,_motion.duration(DaggerTrack.clip(_dagger_active)))
@@ -331,6 +415,7 @@ func play_death(p_actor_ref: ActorRef) -> bool:
     if accepted:
         _typed_action = {}
         _clear_dagger_motion()
+        _clear_gloves_motion()
         _live_contact_active = false
         _live_contact_reached = false
         _live_contact_first_frame = false
@@ -373,6 +458,9 @@ func _apply_gear() -> void:
     if was_dagger and not _dagger_equipped:
         _typed_action = {}
         _clear_dagger_motion()
+    if had_gloves and not _gloves_equipped:
+        _typed_action = {}
+        _clear_gloves_motion()
     if was_dagger!=_dagger_equipped or had_gloves!=_gloves_equipped:
         _apply_pose()
 
@@ -383,14 +471,18 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     var clip := _motion.idle_id(gear)
     var time := _clock
     var typed_time := resolved_action_pose_time()
-    var dagger_controls: Dictionary = {}
+    var owned_controls: Dictionary = {}
     if _dead:
         clip = "death"
         time = _death_t
     elif typed_time>=0.0 and gear=="dagger":
         clip = ("dagger_recovery" if not _dagger_recover_from.is_empty()
             else ("dagger_active" if _dagger_active else "dagger_normal"))
-        dagger_controls = _sample_dagger_controls(typed_time)
+        owned_controls = _sample_dagger_controls(typed_time)
+    elif typed_time>=0.0 and gear=="gloves":
+        clip = ("gloves_recovery" if not _gloves_recover_from.is_empty()
+            else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(&"gloves") else "gloves_normal"))
+        owned_controls = _sample_gloves_controls(typed_time)
     elif typed_time>=0.0 and (not _hurt_active or _resolved_tick<=int(_typed_action.release_tick)):
         clip = _motion.attack_id(gear)
         time = typed_time
@@ -407,8 +499,11 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
         clip = "run"
     _render_clip = clip
     _render_gear = "none" if clip in ["death","dash"] else gear
-    _render_pose = (_motion.sample(gear,_clock,_phase,_run_weight,clip,time) if dagger_controls.is_empty()
-        else RigMotion.solve_controls(dagger_controls))
+    if owned_controls.is_empty():
+        var ready_controls := GlovesTrack.rest(_clock) if gear=="gloves" else {}
+        _render_pose = _motion.sample(gear,_clock,_phase,_run_weight,clip,time,ready_controls)
+    else:
+        _render_pose = RigMotion.solve_controls(owned_controls)
     _sync_body()
 
 func _sync_body() -> void:

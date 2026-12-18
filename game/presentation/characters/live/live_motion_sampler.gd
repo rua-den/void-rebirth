@@ -50,10 +50,16 @@ static func mix(a: Dictionary,b: Dictionary,weight: float) -> Dictionary:
 static func envelope(t: float,duration_s: float,fade: Vector2) -> float:
     return smoothstep(0.0,fade.x,t)*(1.0-smoothstep(duration_s-fade.y,duration_s,t))
 
-func sample(gear: String,clock: float,phase: float,run_weight: float,clip: String,time: float) -> Dictionary:
-    var p := library.sample_controls(idle_id(gear),clock)
+func sample(gear: String,clock: float,phase: float,run_weight: float,clip: String,time: float,
+        idle_override: Dictionary = {}) -> Dictionary:
+    var p := library.sample_controls(idle_id(gear),clock) if idle_override.is_empty() else idle_override
     if run_weight>0.0:
-        p = mix(p,library.sample_controls("run",phase*duration("run"),gear),run_weight)
+        var gait := library.sample_controls("run",phase*duration("run"),gear)
+        if gear=="gloves" and not idle_override.is_empty():
+            # Keep the same runnable legs/weight transfer, with paired fists in guard.
+            for key: String in ["ru","rlow","lu","llow","sword"]:
+                gait[key] = idle_override[key]
+        p = mix(p,gait,run_weight)
     match clip:
         "death":
             p = mix(p,library.sample_controls("death",time),smoothstep(0.0,0.05,time))

@@ -292,6 +292,13 @@ func test_exact_w2_weapon_equipment_updates_the_existing_live_body_without_cross
 	assert_eq(body.get_bone_count(), 15)
 	assert_eq(body.get_mount_ids().size(), 17)
 
+	rig.apply_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
+	assert_false(body.weapon_node().is_visible_in_tree(), "Incoming Sword waits for the matching family setter.")
+	for cuff: Sprite2D in body.registered_glove_sprites():
+		assert_false(cuff.is_visible_in_tree(), "Old Gloves sleeves never leak into a Sword transition.")
+	rig.set_typed_weapon_family(&"sword")
+	_assert_live_seal(rig, &"sword")
+
 	rig.set_typed_weapon_family(&"slingshot")
 	rig.apply_equipment(_equipment(Looks.trial_template_id(&"slingshot"), &"slingshot"))
 	_assert_neutral_on_live_body(rig)
@@ -358,6 +365,16 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 	if stock != null:
 		assert_false(stock.body_renderer().uses_neutral_w2_weapon())
 		assert_true(stock.body_renderer().weapon_node().is_visible_in_tree())
+	for pair: Array in [[&"gloves", &"dagger"], [&"dagger", &"gloves"]]:
+		var preview := Classes.make_preview("base", {
+			"weapon_family": String(pair[0]), "equipment": _equipment(Looks.trial_template_id(pair[1]), pair[1]),
+		}, 160.0, true) as ClassPreview
+		add_child_autofree(preview)
+		assert_eq(preview.class_id, &"warrior", "Wrong outer family must not enable a different selected R01.")
+		var wrong_body := (preview.rig as LiveRig).body_renderer()
+		for cuff: Sprite2D in wrong_body.registered_glove_sprites():
+			assert_false(cuff.is_visible_in_tree())
+		assert_false(wrong_body.weapon_node().is_visible_in_tree())
 	ClassPreview.force_live = prior
 
 
@@ -574,3 +591,128 @@ func _dagger_test_foe(at: Vector2) -> ActorSpawn:
 	target.radius = 1.0
 	target.profile.base.max_hp = 500
 	return target
+
+
+func test_emberguard_uses_only_the_two_original_f6_control_clips() -> void:
+	var lab_path := "res://game/presentation/characters/production_lab/equipment_v08/equipment_clips.json"
+	var runtime_path := "res://game/presentation/characters/runtime/data/emberguard_fists.json"
+	assert_eq(FileAccess.get_sha256(lab_path), "9799982faa1fcb4ef1df5dc067e1d294919051305f41afd54ccfe28803211d29")
+	var original: Variant = JSON.parse_string(FileAccess.get_file_as_string(lab_path))
+	var shipped: Variant = JSON.parse_string(FileAccess.get_file_as_string(runtime_path))
+	assert_true(original is Dictionary and shipped is Dictionary)
+	if not original is Dictionary or not shipped is Dictionary:
+		return
+	assert_eq(shipped.controls, original.controls)
+	assert_eq(shipped.clips.size(), 2)
+	assert_eq(shipped.clips.fists_ready, original.clips.fists_ready)
+	assert_eq(shipped.clips.fist_punch, original.clips.fist_punch)
+	assert_true(shipped.drills.is_empty())
+
+
+func test_real_gloves_normal_and_active_drive_one_forward_key_in_opposite_facings() -> void:
+	assert_eq(_witness_gloves_arena(false, false, 1.0), [1, 0], "Normal right: one authored contact.")
+	assert_eq(_witness_gloves_arena(true, false, -1.0), [1, 0], "Active left: one authored contact.")
+
+
+func test_real_gloves_miss_recovers_without_a_punch_contact_or_victim_fx() -> void:
+	assert_eq(_witness_gloves_arena(true, true, -1.0), [0, 1], "Removed original receives no active contact.")
+
+
+func _witness_gloves_arena(active: bool, lose_target: bool, facing: float) -> Array[int]:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+	if policy == null:
+		assert_true(false, diag.summary())
+		return []
+	var allocation := AttributeAllocation.new()
+	assert_true(allocation.grant_levels(1, 2, AttributeAllocation.BASE))
+	assert_true(allocation.allocate(AttributeAllocation.STR, 5))
+	var lift := policy.compile_loadout(&"gloves", 2, allocation, [], [], [], diag)
+	if lift == null:
+		assert_true(false, diag.summary())
+		return []
+	var host := SimulationHost.new()
+	assert_true(host.start(1, diag, 88, &"char_1", true), diag.summary())
+	var player := host.register_actor(lift.player_spawn(&"char_1", 2, Vector2.ZERO), diag)
+	var target := host.register_actor(_dagger_test_foe(Vector2(24.0 * facing, 0.0)), diag)
+	var decoy := host.register_actor(_dagger_test_foe(Vector2(23.0 * facing, 0.0)), diag)
+	assert_true(diag.is_valid() and not player.is_none() and not target.is_none() and not decoy.is_none(), diag.summary())
+	if player.is_none() or target.is_none() or decoy.is_none():
+		host.stop()
+		return []
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	view.set_typed_player_family(&"gloves")
+	view.set_player_equipment(_equipment(Looks.trial_template_id(&"gloves"), &"gloves"))
+	var model := {"v101": true, "app_state": "RUNNING", "generation": 1, "attempt_id": 88, "selected_character_id": "char_1"}
+	var projection := CombatVisualProjection.new()
+	var initial := host.snapshot()
+	view.render(initial, true)
+	projection.prime(initial)
+	var rig := view.get_node_or_null("PlayerStickmanRig") as LiveRig
+	assert_not_null(rig)
+	if rig == null:
+		host.stop()
+		return []
+	_assert_glove_pair(rig)
+	var chosen := lift.actions[1 if active else 0]
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, chosen.action_id)), &"", "Admit real Gloves action.")
+	var start := -1
+	var release := -1
+	var hits := 0
+	var misses := 0
+	for _index: int in 50:
+		var step := host.step()
+		var current := host.snapshot()
+		view.render(current, true)
+		assert_false(rig.gloves_contact_now(), "A sampled tick alone never confirms contact.")
+		var rows := projection.prepare(step, false, current)
+		var fx := view.fx_layer()
+		var effect_count := fx.live_count()
+		var receipt: Dictionary = {}
+		for row: Dictionary in rows:
+			if row.get("action_def_id") != chosen.action_id:
+				continue
+			if row.get("type") == SimEvent.ACTION_STARTED:
+				start = step.tick
+				release = int(row.release_tick)
+			elif row.get("type") in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and not row.get("mastery_secondary", false):
+				receipt = row
+		if not receipt.is_empty():
+			var other := receipt.duplicate()
+			other["target_id"] = decoy.actor_id
+			other.make_read_only()
+			assert_false(rig.apply_typed_action_event(other), "Never authorize another victim's Gloves key.")
+		CombatPresentationBridge.apply_resolved(view, rows, model)
+		if not receipt.is_empty():
+			assert_eq(receipt.target_id, target.actor_id, "Original target only.")
+			assert_eq(step.tick, release, "Authoritative release, not a presentation clock.")
+			if receipt.type == SimEvent.ATTACK_HIT:
+				hits += 1
+				assert_true(rig.gloves_contact_now())
+				assert_eq(rig.facing_direction(), facing)
+				assert_eq(rig.rendered_motion_id(), "gloves_active" if active else "gloves_normal")
+				assert_almost_eq(rig.resolved_action_pose_time(), 0.18, 0.00001, "Original forward punch key.")
+				assert_eq(fx.count_kind(FxEffect.Kind.SLASH), 0)
+				assert_eq(fx.live_count(), effect_count + 3, "Victim spark+flash+number only.")
+				assert_eq(host.actor_state(target).hp(), 500 - int(receipt.applied_damage))
+				assert_false(rig.apply_typed_action_event(receipt), "Replay cannot add another marker.")
+			else:
+				misses += 1
+				assert_false(rig.gloves_contact_now())
+				assert_eq(rig.rendered_motion_id(), "gloves_recovery")
+				assert_eq(fx.live_count(), effect_count, "No effects from a missed punch.")
+		if lose_target and start == step.tick:
+			assert_true(host.remove_actor(target), "Remove only the original during anticipation.")
+	assert_eq(release - start, 12 if active else 10)
+	assert_eq(host.actor_state(decoy).hp(), 500)
+	assert_false(rig.gloves_contact_now())
+	assert_eq(rig.rendered_motion_id(), "combat_idle", "Settled two-cuff stance after the original recovery.")
+	view.set_typed_player_family(&"sword")
+	view.set_player_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
+	assert_false(rig.gloves_contact_now())
+	_assert_live_seal(rig, &"sword")
+	for cuff: Sprite2D in rig.body_renderer().registered_glove_sprites():
+		assert_false(cuff.is_visible_in_tree(), "Committed Sword swap removes both R01 cuffs.")
+	host.stop()
+	return [hits, misses]
