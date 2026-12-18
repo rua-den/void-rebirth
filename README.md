@@ -1,8 +1,10 @@
 # VOID REBIRTH
 
-A 2D Stickerman idle RPG built in Godot. Choose a Warrior who pursues enemies in melee or a Mage who casts from the center of the arena. The first conquest spans 30 waves and ends with the Hollow Warden.
+A 2D idle RPG built in Godot. On **`develop/v1.0.1`**, start as Base, open the Pack and equip one of five trial weapons. Clear 30 waves to defeat the Hollow Warden. At level 30 with the boss cleared, you can make a permanent Rank I choice. The W2 playtest shows the resulting profession in a read-only preview.
 
-**Development checkpoint (2026-12-15): V1 Foundation merged into main** at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Architecture and development GO; public V1.0 release HOLD. Stock renderer remains default; atlas flags are opt-in. Start with [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), and [acceptance ledger](docs/MVP_ACCEPTANCE.md). This is a development baseline, not a published release.
+Open `project.godot` with Godot 4.7.2 Standard and press **F5**. Normal launch uses the same W2 reward profile. See the [player guide](docs/wiki/README.md), [current status](docs/maintenance/FINAL_STATUS.md) and [recovery guide](docs/maintenance/RECOVERY_GUIDE.md).
+
+**Foundation history.** V1 Foundation merged into main at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Public release remains on hold. The stock renderer is the default and atlas flags are opt-in. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md) and [acceptance ledger](docs/MVP_ACCEPTANCE.md).
 
 See the [game wiki](docs/wiki/README.md) for character designs, enemies, screenshots, and the development log. The [feature index](docs/features/INDEX.md) and [MVP acceptance checklist](docs/MVP_ACCEPTANCE.md) track implementation, merge evidence, and open checks.
 

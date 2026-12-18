@@ -1,4 +1,6 @@
-# W2 isolated integration candidate
+# Historical W2 isolated integration candidate
+
+These notes describe an intermediate build. For normal launch, earned rewards and Rank I on `develop/v1.0.1`, use the [current guide](../../../wiki/README.md).
 
 **Status: pending unified verification; not W2 acceptance or a release.**
 
