@@ -14,6 +14,6 @@ godot --headless --path . res://tools/visual/warrior_atlas_pilot/viewer.tscn -- 
 godot --path . --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 res://tools/visual/warrior_atlas_pilot/viewer.tscn -- --self-test --record-dir /absolute/output
 ```
 
-The smoke exercises the GUI zoom/pan handlers, zoom pivot, reset, playhead, mirror, full sheet and single-cell loads, and rejection of an invalid file size. For the OS-level drag action the window signal is wired and the handler is exercised; manually test Explorer drag/drop on Windows separately. Captured on native Godot Compatibility / Linux software renderer; capture is not a performance result.
+The smoke exercises the GUI zoom/pan handlers, zoom pivot, reset, playhead, mirror, full sheet and single-cell loads, and rejection of an invalid file size. Test OS-level Explorer drag/drop on Windows separately. The original Linux capture used the Compatibility software renderer. The W2 recovery check used a Windows RTX A1000 Laptop GPU. Neither capture measures performance.
 
 The game remains a 1920×1080 logical 16:9 canvas. The viewer works as a scaled window at 1280×720 or 1920×1080; no production quality preset, shipping resolution, or V1 gate is changed by this tool.
