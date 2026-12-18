@@ -5,6 +5,7 @@ extends Control
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
+const PlaytestTrace = preload("res://game/presentation/telemetry/playtest_trace.gd")
 const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
@@ -83,11 +84,17 @@ var _rank_picker_scope: Dictionary = {}
 var _rank_choice: StringName
 var _rank_confirmation: V101RankProfessionConfirmation
 var _rank_offer_id: int = -1
+var _trace := PlaytestTrace.new()
+var _trace_state: String = ""
+var _trace_wave: int = -1
+var _trace_boss: bool = false
+var _trace_skill_ready: bool = false
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
 		_projectile_trace = ProjectileTrace.new(_write_playtest_projectile)
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
+	PlaytestTrace.session_header()
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
 	var binding := ValidationResult.new()
@@ -170,6 +177,7 @@ func _process(delta: float) -> void:
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()
+	_trace.frame(delta, _trace_context())
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
 		_refresh(_current_read_model())
@@ -179,6 +187,45 @@ func _process(delta: float) -> void:
 		_render_accumulator = 0.0
 		_update_render_fps()
 		_refresh(_current_read_model())
+
+
+func _trace_context() -> Dictionary:
+	return {"state": String(_last_model.get("app_state", "")), "wave": int(_last_model.get("wave", 0)),
+		"speed": _game.time_scale if _game != null else 0, "arena_scale": snappedf(_arena_view.scale.x, 0.001) if _arena_view != null else 0.0,
+		"pack_open": _inventory_open or _menu_inventory_open}
+
+
+func _trace_model_changes(model: Dictionary) -> void:
+	var state: String = String(model.get("app_state", ""))
+	var wave: int = int(model.get("wave", 0))
+	var boss_present: bool = bool(model.get("boss", {}).get("present", false))
+	if state != _trace_state:
+		PlaytestTrace.event("state", {"from": _trace_state, "to": state, "wave": wave, "level": int(model.get("level", 0))})
+		_trace_state = state
+	if wave != _trace_wave:
+		PlaytestTrace.event("wave", {"wave": wave, "of": int(model.get("wave_total", 0)), "mode": String(model.get("run_mode", ""))})
+		_trace_wave = wave
+	if boss_present != _trace_boss:
+		PlaytestTrace.event("boss", {"present": boss_present, "wave": wave})
+		_trace_boss = boss_present
+
+
+func _trace_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		var pointer := event as InputEventMouseButton
+		var hovered := get_viewport().gui_get_hovered_control()
+		var row: Dictionary = {"button": pointer.button_index, "position": pointer.position, "double": pointer.double_click}
+		if hovered != null:
+			row["control"] = String(hovered.name)
+			row["path"] = String(hovered.get_path()).trim_prefix(String(get_path()))
+			if hovered is BaseButton:
+				row["text"] = (hovered as Button).text if hovered is Button else ""
+				row["disabled"] = (hovered as BaseButton).disabled
+		PlaytestTrace.event("click", row)
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var key := event as InputEventKey
+		var focus := get_viewport().gui_get_focus_owner()
+		PlaytestTrace.event("key", {"key": OS.get_keycode_string(key.keycode), "focus": String(focus.name) if focus != null else ""})
 
 
 ## This is a local render reading, not a simulation or telemetry sample.
@@ -276,6 +323,7 @@ func _quit_application() -> void:
 ## default keyboard action remains Cancel; the opposite action requires a
 ## fresh pointer gesture away from the previous opener.
 func _input(event: InputEvent) -> void:
+	_trace_input(event)
 	if _salvage_prompt.is_empty() or not event is InputEventMouseButton:
 		return
 	var pointer := event as InputEventMouseButton
@@ -373,6 +421,7 @@ func _build_shell() -> void:
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
+	_trace_model_changes(model)
 	if String(model.get("app_state", "")) != "RUNNING":
 		_render_fps_text = CombatHud.RENDER_FPS_UNAVAILABLE
 	if _arena_view != null:
@@ -401,6 +450,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		var old_scroll: int = 0 if _inventory_scroll == null else _inventory_scroll.scroll_vertical
 		var focused: Control = get_viewport().gui_get_focus_owner()
 		var focus_name: String = String(focused.name) if focused != null and is_ancestor_of(focused) else ""
+		PlaytestTrace.event("ui_rebuild", {"forced": force_rebuild, "state": String(model.get("app_state", "")), "wave": int(model.get("wave", 0)), "signature_changed": signature != _layout_signature})
 		_layout_signature = signature
 		_build_presentation(model)
 		if _inventory_scroll != null:
@@ -494,8 +544,11 @@ func _fit_arena() -> void:
 	var fitted: float = minf(zone.size.x / visual_bounds.size.x, zone.size.y / visual_bounds.size.y)
 	## The arena never grows past native size: actor proportions are tuned for scale 1.0 (art bible).
 	var factor: float = clampf(fitted, 0.01 if _boss_safe_fit else 0.5, 1.0)
+	var before_scale: float = _arena_view.scale.x
 	_arena_view.scale = Vector2.ONE * factor
 	_arena_view.position = zone.get_center() - visual_bounds.get_center() * factor
+	if not is_equal_approx(before_scale, factor):
+		PlaytestTrace.event("arena_fit", {"scale_before": snappedf(before_scale, 0.001), "scale_after": snappedf(factor, 0.001), "boss_safe": _boss_safe_fit, "zone": zone.size, "position": _arena_view.position})
 
 
 func _toggle_inventory() -> void:
@@ -793,6 +846,7 @@ func _show_pack_feedback(accepted: bool) -> void:
 
 func _set_feedback(message: String) -> void:
 	_feedback = message
+	PlaytestTrace.event("feedback", {"text": message})
 	_feedback_expires_msec = Time.get_ticks_msec() + 4000 if _pending_actions.is_empty() else 2147483647
 	if _status != null: _status.text = Widgets.humanize_message(_feedback)
 
@@ -1180,6 +1234,7 @@ func _request_w2_active() -> void:
 		return
 	var view: Dictionary = _last_model.get("w2_panel_scope", {})
 	var result := _game.request_playtest_weapon_active(view)
+	PlaytestTrace.event("weapon_active_request", {"accepted": bool(result.get("accepted", false)), "reason": String(result.get("reason", ""))})
 	if bool(result.get("accepted", false)):
 		_set_feedback("Skill queued")
 		_update_w2_active(_game.get_read_model())
@@ -1193,7 +1248,11 @@ func _update_w2_active(model: Dictionary) -> void:
 	var ticks := int(status.get("remaining_ticks", 0))
 	button.text = "Weapon skill · %d ticks" % ticks if ticks > 0 else "Weapon skill"
 	button.tooltip_text = String(status.get("action_id", ""))
-	Widgets.set_disabled(button, not bool(status.get("ready", false)))
+	var ready: bool = bool(status.get("ready", false))
+	if ready != _trace_skill_ready:
+		_trace_skill_ready = ready
+		PlaytestTrace.event("weapon_active_ready", {"ready": ready, "remaining_ticks": ticks, "family": String(status.get("family", "")), "action": String(status.get("action_id", ""))})
+	Widgets.set_disabled(button, not ready)
 
 
 func _capture_w2_skill_sample(official: Dictionary) -> void:
