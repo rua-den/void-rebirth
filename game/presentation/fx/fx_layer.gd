@@ -721,7 +721,10 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	elif player_attacks:
 		number_color = VoidTokens.GOLD_BRIGHT
 		flash_color = VoidTokens.GOLD_BRIGHT
-		if has_actor:
+		# Use the committed hit's origin, not the currently equipped weapon.
+		var gloves_melee: bool = (typed and row.get("origin_family_id", &"") == &"gloves"
+			and row.get("delivery_kind", &"") == ActionDef.MELEE)
+		if has_actor and not gloves_melee:
 			var slash: FxEffect = _spawn(FxEffect.Kind.SLASH, actor_pos)
 			if slash != null:
 				slash.to = target_pos
