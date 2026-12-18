@@ -52,9 +52,9 @@ func _run() -> void:
 	await _press(main, "Speed_4")
 	await _seconds(4.0)
 	await _shot("08-battle-early")
-	await _press_text(main, "5 kỹ năng")
-	await _shot("09-battle-weapon-skill-reference")
-	await _press_text(main, "Đóng kỹ năng")
+	await _press_when_ready(main, "W2WeaponActive", 6.0)
+	await _seconds(0.4)
+	await _shot("09-battle-skill-cooldown")
 	await _seconds(25.0)
 	await _shot("10-battle-wave-progress")
 	await _press(main, "CombatInventory")
@@ -90,6 +90,19 @@ func _press(main: Node, node_name: String) -> void:
 		return
 	button.pressed.emit()
 	await _frames(6)
+
+
+func _press_when_ready(main: Node, node_name: String, timeout: float) -> void:
+	var waited := 0.0
+	while waited < timeout:
+		var button := main.find_child(node_name, true, false) as BaseButton
+		if button != null and not button.disabled and button.is_visible_in_tree():
+			button.pressed.emit()
+			await _frames(6)
+			return
+		await _seconds(0.1)
+		waited += 0.1
+	_failures.append("never ready: " + node_name)
 
 
 func _press_first(main: Node, pattern: String) -> void:

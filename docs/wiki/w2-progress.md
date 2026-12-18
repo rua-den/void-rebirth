@@ -1,6 +1,6 @@
 # W2 progress, Definition of Done and screenshots
 
-Build `b146319` on `develop/v1.0.1` (code head; screenshots are in [`media/b146319`](media/b146319)). Captured 19 December 2026 in a native Godot 4.8 window on an NVIDIA RTX A1000 Laptop GPU, 1600×900, with a throwaway profile. This is not the owner's Windows iGPU and not a packaged export.
+Build `f8c0954` on `develop/v1.0.1` (code head; screenshots are in [`media/f8c0954`](media/f8c0954)). Captured 19 December 2026 in a native Godot 4.8 window on an NVIDIA RTX A1000 Laptop GPU, 1600×900, with a throwaway profile. This is not the owner's Windows iGPU and not a packaged export.
 
 ## How much of W2 is done
 
@@ -18,73 +18,74 @@ DoD is the Definition of Done: the list of conditions that must all hold on one 
 | 2 | All five weapons equip, deliver normal, active and passive, and swap at the action boundary | Done | Locked weapon content, kit-panel and live-swap suites pass. |
 | 3 | Guided Wand and first-contact Slingshot | Done | Projectile-trace suite passes. |
 | 4 | Same result at every render cadence and at 1×–4× | Done | Cadence-matrix suite passes. |
-| 5 | Pack 30 and Stash 24 limits, stable `#` IDs, compare, NEW marker, full notices | Done | Popup 6×5 grid; Pack, Stash and salvage suites pass. |
+| 5 | Pack 30 and Stash 24 limits, stable `#` IDs, compare, NEW marker, full notices | Done | Large popup with a 6×5 grid and 6×4 Stash; Pack, Stash and salvage suites pass. |
 | 6 | Fault injection and cold reopen keep item rolls, wallet and reserves, and block a second grant or salvage | Partial | Passes headless. A cold reopen of a Windows build is NOT_RUN. |
 | 7 | Level 30 plus a Foundation Boss clear, a failed or repeated promotion, and a durable Rank I | Partial | Passes on seeded fixtures. A real play to Level 30 is NOT_RUN. |
 | 8 | Canonical suite passes on the exact commit | Done | See the result line below. |
 | 9 | Independent focused evidence and a stage-gate review with GO or HOLD | Not run | A developer pass and my own canonical run exist. No independent reviewer has seen this commit. |
-| 10 | Real Godot captures of the promoted UI | Partial | This page covers menu, Pack, salvage, skills, battle and attributes. Rank I choice (needs Level 30) and the full-Pack state are not captured. |
+| 10 | Real Godot captures of the promoted UI | Partial | This page covers menu, Pack, salvage, the skill button, battle and attributes. Rank I choice (needs Level 30) and the full-Pack state are not captured. |
 | 11 | Physical Windows iGPU frame rate | Not run | Needs the owner's device. A desktop GPU run is not equivalent. |
 
-Canonical result for `b146319`: `check.py` exit 0, 1,259 of 1,259 GUT cases passed (summed from the per-suite logs), all 63 real commands exit 0, and the 7 control commands fail on purpose. The feature verdict stays BLOCKED until the rendered and device gates are observed. Earlier head `c91d748`: 1,241 of 1,241. See the [conformance notes](../maintenance/W2_PLAN_CONFORMANCE.md).
+Canonical result for `f8c0954`: `check.py` exit 0, 56 suites, 1,331 of 1,331 GUT cases passed (summed from the per-suite logs), all 64 real commands exit 0, and the 7 control commands fail on purpose. The feature verdict stays BLOCKED until the rendered and device gates are observed. Earlier heads: `b146319` 1,259 of 1,259 and `c91d748` 1,241 of 1,241. See the [conformance notes](../maintenance/W2_PLAN_CONFORMANCE.md).
 
 ## What is not done
 
-- The Slingshot shows the SLG text fallback in the Pack grid and no R01 prop in the menu preview.
-- Rank I is a preview. Its combat, skills and resources are outside W2.
-- The Level 30 target of 2–3 hours has no real elapsed measurement.
-- The save lease for two game windows was never run with two processes. Only single-process tests exist.
-- The weapon-skill reference and the "Chọn nghề Hạng I" button are in Vietnamese while the rest of the UI is English.
+- Frame-time spikes of 40–85 ms remain. They come from per-kill reward work and the wave-boundary save, which are outside the presentation layer and were not changed.
+- The weapon active is manual (click or Q). Auto-cast would change combat and needs an owner decision.
+- The 2–3 hour Level 30 target has no real elapsed measurement, and the save lease for two game windows was never run with two processes.
+- Rank I is a preview. The “Chọn nghề Hạng I” button and the Rank I panel are still in Vietnamese.
+- The HUD has no persistent gold and cog counter, only reward chips. The FPS readout is covered while the Pack popup is open.
 - Attribute points can be spent, but the coefficients that turn STR, AGI, VIT and INT into stats are not decided.
-- Generated `.uid` and `.import` files for some scripts and atlases are not tracked.
+- Skill, stat and currency icons are placeholders. Drop a file named after the icon id into `assets/ui/icons` to replace one.
+- Enemy shapes are now drawn in batches. They match the old look closely but not pixel for pixel, so check them by eye.
 
 ## Screenshots of the current build
 
 ### Base menu
-![Base menu on a fresh profile](media/b146319/01-base-menu.png)
+![Base menu with a weapon equipped](media/f8c0954/07-base-menu-equipped.png)
 
-A fresh profile has one Base character, Level 1, and the Pack holds five Bronze weapons. Start stays disabled until a weapon is equipped.
+The menu shows the character, level, unspent points, the equipped weapon's three skill icons, a large START button and the chest button with the Pack count.
+
+![Base menu on a fresh profile](media/f8c0954/01-base-menu.png)
 
 ### Pack popup
-![Pack popup with a 6 by 5 grid and a 6 by 4 Stash](media/b146319/02-pack-popup-6x5.png)
+![Pack popup with a 6 by 5 grid and a 6 by 4 Stash](media/f8c0954/02-pack-popup-6x5.png)
 
-The Pack opens as a modal. It has 30 cells in 6 columns by 5 rows and a Shared Stash of 24 cells in 6 by 4. Select a cell to see its actions. Escape or CLOSE returns to the menu.
+The Pack opens as a large modal with 30 cells in 6 columns by 5 rows and a Shared Stash of 24 cells in 6 by 4. Select a cell to see its actions. Escape or CLOSE returns to the menu.
 
-![Selected item compared with the equipped item](media/b146319/03-pack-item-compare.png)
+![Selected item compared with the equipped item](media/f8c0954/03-pack-item-compare.png)
 
-Selecting a cell compares its rolled values with the equipped item in the same slot. Reading does not change anything.
+![Salvage confirmation](media/f8c0954/04-pack-salvage-confirm.png)
 
-![Salvage confirmation](media/b146319/04-pack-salvage-confirm.png)
+![Item stored in the Shared Stash](media/f8c0954/05-pack-stash-store.png)
 
-SALVAGE asks first and shows the exact Gold and Cogs. The last usable weapon shows KEEP LAST WEAPON instead.
-
-![Item stored in the Shared Stash](media/b146319/05-pack-stash-store.png)
-
-STORE moves an item to the Shared Stash in the menu. TAKE brings it back if the Pack has room.
-
-![Pack after equipping a weapon](media/b146319/06-pack-after-equip.png)
-
-![Base menu with a weapon equipped](media/b146319/07-base-menu-equipped.png)
+![Pack after equipping a weapon](media/f8c0954/06-pack-after-equip.png)
 
 ### Battle
-![Battle early in Conquest](media/b146319/08-battle-early.png)
+![Battle early in Conquest](media/f8c0954/08-battle-early.png)
 
-![Weapon skill reference for the five families](media/b146319/09-battle-weapon-skill-reference.png)
+The HUD uses icons for attack, defense and the Pack count. The skill cluster at the bottom right shows the normal attack, the active and the passive of the equipped weapon.
 
-The reference lists the normal attack, the weapon active with its base cooldown, and the passive for all five weapons. Only the equipped family is active.
+![Skill button on cooldown with the reward chips](media/f8c0954/09-battle-skill-cooldown.png)
 
-![Battle at a later wave](media/b146319/10-battle-wave-progress.png)
+The round skill button shows a cooldown ring and the seconds left. Reward chips at the bottom left keep a fixed size.
 
-![Pack during battle with Weapon swap](media/b146319/11-battle-pack-weapon-swap.png)
+![Battle at a later wave](media/f8c0954/10-battle-wave-progress.png)
 
-In battle only the Weapon can be swapped. The swap waits for the current action to finish. The grid shows the NEW marker on the newest drop.
+![Pack during battle with Weapon swap](media/f8c0954/11-battle-pack-weapon-swap.png)
+
+In battle only the Weapon can be swapped, and the swap waits for the current action to finish.
 
 ### Progression
-![Menu after returning from battle](media/b146319/12-return-to-menu.png)
+![Menu after returning from battle](media/f8c0954/12-return-to-menu.png)
 
-![Attribute allocation after levelling up](media/b146319/13-attribute-allocation.png)
+![Attribute allocation after levelling up](media/f8c0954/13-attribute-allocation.png)
 
 Each level gives 5 attribute points, spent on STR, AGI, VIT or INT from the menu.
+
+## Logs
+
+Every run writes one JSON line per event, prefixed `[PLAYTEST][TRACE]`: clicks with the control under the pointer, key presses, toast text, state, wave and boss changes, arena zoom changes, UI rebuilds, skill readiness, frames over 50 ms with draw-call counts, and an FPS summary every 5 seconds. F5 runs write `docs/playtests/playtest-local.log`; exported builds write `%APPDATA%\void-rebirth\logs\godot.log`. F5 replaces the file on every run, so copy it first if you want to keep it.
 
 ## Regenerate the screenshots
 
