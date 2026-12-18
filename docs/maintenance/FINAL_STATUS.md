@@ -4,14 +4,14 @@
 
 ## Start on Windows
 
-Use a new folder so existing checkouts and local changes stay intact. These commands install the pinned tools, import the project and launch normal play.
+Use a new folder so existing checkouts and local changes stay intact. These commands install the pinned Godot 4.8 Standard tools, import the project and launch normal play.
 
 ```powershell
 git clone --branch develop/v1.0.1 --single-branch https://github.com/rua-den/void-rebirth.git D:/stu/void-w2-playtest
 Set-Location D:/stu/void-w2-playtest
 git rev-parse HEAD
 python tools/bootstrap/setup.py --engine
-$engine = '.\.tools\godot\Godot_v4.7.2-stable_win64.exe'
+$engine = '.\.tools\godot\Godot_v4.8-stable_win64.exe'
 & $engine --headless --editor --path . --import
 & $engine --path .
 ```

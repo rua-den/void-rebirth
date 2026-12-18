@@ -1,6 +1,6 @@
 # Warrior animation atlas viewer
 
-Editor-only scene: `res://tools/visual/warrior_atlas_pilot/viewer.tscn`. Open it in Godot 4.7.2 and press **F6**. F5 still starts the game. The viewer remains outside the export allowlist.
+Editor-only scene: `res://tools/visual/warrior_atlas_pilot/viewer.tscn`. Open it in Godot 4.8 and press **F6**. F5 still starts the game. The viewer remains outside the export allowlist.
 
 - Scroll or press +/-: zoom about the pointer or view center, from 30% to 375%. Drag left/middle mouse over the grid to pan. Reset view restores the original framing.
 - Pick a motion, pause/play, scrub, change rate, mirror, or show the rig sockets. The pose sampler and gear pivots are the existing lab rig; neither zoom nor pan changes animation data.

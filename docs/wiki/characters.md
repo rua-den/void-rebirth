@@ -51,7 +51,7 @@ The visual direction uses thick Stickerman limbs, bent-knee combat poses, and a 
 The MVP candidate gives both classes one articulated Godot rig with shared arm and leg joints and attachment points for class gear. The preview shows Idle, Run, Attack, Dash, and Cast side by side. Dash is available in the preview for animation review. [Rig design and scale target](../GAME_DESIGN.md#stickerman-rig-and-framing)
 
 ```powershell
-.tools\godot\Godot_v4.7.2-stable_win64_console.exe --path . res://game/presentation/arena/stickman_rig_preview.tscn
+.tools\godot\Godot_v4.8-stable_win64_console.exe --path . res://game/presentation/arena/stickman_rig_preview.tscn
 ```
 
 The in-game captures below show the earlier sprite revision. Rendered gameplay captures of the articulated rig are tracked in the [MVP acceptance checklist](../MVP_ACCEPTANCE.md).
