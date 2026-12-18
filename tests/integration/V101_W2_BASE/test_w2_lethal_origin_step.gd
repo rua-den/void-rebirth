@@ -10,6 +10,8 @@ const OWNER = V101W2PlaytestPolicy.SAVE_DIRECTORY
 const V1 = "user://saves/"
 const FIRST_SPAWN: StringName = &"w1c0s0"
 const RESERVE_START: int = 125
+# The W1 scene matrix already exercises real Sword kills with this seed.
+const W1_ORIGIN_FIXTURE_SEED: int = 123
 
 var _view: SubViewport
 var _owns: bool
@@ -328,30 +330,65 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 func test_real_w1_sword_kill_produces_no_w2_provenance() -> void:
 	if not _guard():
 		return
+	# Stage only the disposable W1 profile via the unchanged production writer.
+	var diag := ValidationResult.new()
+	var catalog := V101W1BattleContent.item_catalog()
+	var store := ProfileSaveStore.create_v101(catalog, diag)
+	assert_not_null(store, diag.summary())
+	if store == null:
+		return
+	var staged := V101ProfileBootstrap.initialize(store, W1_ORIGIN_FIXTURE_SEED, catalog)
+	assert_eq(staged.status, SaveLoadResult.STATUS_NEW_PROFILE, staged.diagnostics.summary())
+	if staged.status != SaveLoadResult.STATUS_NEW_PROFILE or not staged.has_profile():
+		return
 	var main := _mount(PackedStringArray())
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	assert_not_null(game)
-	if game == null:
+	assert_not_null(runtime)
+	if game == null or runtime == null:
 		return
+	assert_false(runtime.uses_w2_playtest(), "The no-argument entry must remain W1.")
+	assert_eq(int(runtime.selected_row().get("run_seed", -1)), W1_ORIGIN_FIXTURE_SEED)
 	await _equip_in_menu(main, 1)
+	assert_eq(runtime.weapon_family(), &"sword")
 	await _start(main, game)
 	var foe := _scheduled_foe(game)
 	if foe == null:
 		return
 	var matched: Array[bool] = [false]
+	var deaths: Array[String] = []
 	var player := game.director.player
+	var generation := game.session.generation()
+	var attempt := game.session.attempt_id()
 	game.session.phase5_pre_spawn.connect(func(real_step: StepResult) -> void:
 		for real_event: SimEvent in real_step.events:
-			if real_event.type == SimEvent.ACTOR_DIED and real_event.actor.equals(foe):
-				assert_null(game.session.w2_lethal_origin_for_step(real_step, player, foe))
-				matched[0] = true
+			if real_event.type != SimEvent.ACTOR_DIED:
+				continue
+			var spawn_id := game.session.spawner().spawn_id_of(real_event.actor)
+			deaths.append("%s/%d@%d" % [spawn_id, real_event.actor.actor_id, real_step.tick])
+			if not real_event.actor.equals(foe):
+				continue
+			assert_true(real_step.events.any(func(hit: SimEvent) -> bool:
+				return (hit.type == SimEvent.ATTACK_HIT and hit.killed and hit.actor.equals(player)
+					and hit.other_actor.equals(foe) and hit.origin_family_id == &"sword")),
+				"First scheduled foe died to a genuine W1 Sword hit.")
+			assert_null(game.session.w2_lethal_origin_for_step(real_step, player, foe))
+			matched[0] = true
 	)
+	var last_tick := game.snapshot().tick
 	for ignored: int in 560:
 		if matched[0]:
 			break
-		game.step()
-	assert_true(matched[0], "Observed an ordinary actual W1 death in phase 5.")
+		var step := game.step()
+		if step == null:
+			break
+		last_tick = step.tick
+	assert_true(matched[0], ("Expected real W1 death in phase 5: seed=%d spawn=%s actor=%d " +
+		"generation=%d attempt=%d last_tick=%d app_state=%d session_running=%s observed_deaths=%s") % [
+		W1_ORIGIN_FIXTURE_SEED, FIRST_SPAWN, foe.actor_id, generation, attempt, last_tick,
+		game.app_state, game.session.is_running(), str(deaths)])
 	assert_eq(_hashes(), ["", ""])
 
 
