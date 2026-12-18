@@ -380,6 +380,12 @@
       ]
     },
     {
+      "id": "V101_W2_CADENCE_MATRIX",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_cadence_matrix.gd"
+      ]
+    },
+    {
       "id": "V101_W2_ORDINARY_REWARD_PIPELINE",
       "scripts": [
         "tests/integration/V101_W2_BASE/test_w2_ordinary_rewards_pipeline.gd",
