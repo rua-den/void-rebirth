@@ -14,6 +14,7 @@ const LIGHT_DIR: Vector2 = Vector2(-0.55, -0.83)
 const OUTLINE_PAD: float = 3.8
 const OUTLINE_MIN: float = 1.9
 const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atlas.gd")
+const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 
 @export var shape: Shape = Shape.NONE:
 	set(value):
@@ -36,6 +37,8 @@ const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atla
 @export var points: PackedVector2Array = PackedVector2Array():
 	set(value):
 		points = value
+		_fill_triangles = PackedInt32Array()
+		_fill_cached = false
 		queue_redraw()
 ## LIMB: drawn length along +Y. FLAME: height.
 @export var length: float = 20.0:
@@ -83,6 +86,14 @@ var _rig: EnemyRig
 var _rig_checked: bool = false
 var _lit_side: float = -1.0
 var _grunt_atlas_path: String = ""
+## Cached triangulation of `points` for the batched fill (rebuilt when the points change).
+var _fill_triangles: PackedInt32Array = PackedInt32Array()
+var _fill_cached: bool = false
+
+
+func _init() -> void:
+	# Small discs are drawn from one mip-mapped texture; see EnemyShapeBatch.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _enter_tree() -> void:
@@ -182,14 +193,24 @@ func _rim_color(fade: float) -> Color:
 	return _shade(c)
 
 
+func _fill_polygon(points_in: PackedVector2Array, color_in: Color) -> void:
+	if points_in.size() < 3:
+		return
+	if points_in == points:
+		if not _fill_cached:
+			_fill_triangles = Batch.triangulate(points)
+			_fill_cached = true
+		Batch.fill(self, points, _fill_triangles, color_in)
+	else:
+		Batch.fill(self, points_in, Batch.triangulate(points_in), color_in)
+
+
 func _draw_poly(col: Color, fade: float) -> void:
 	if points.size() < 3:
 		return
-	draw_colored_polygon(points, _shade(col))
-	var ring: PackedVector2Array = points.duplicate()
-	ring.append(points[0])
+	_fill_polygon(points, _shade(col))
 	if outlined:
-		draw_polyline(ring, _shade_outline(fade), _poly_pad(), true)
+		Batch.stroke(self, points, true, _poly_pad(), _shade_outline(fade))
 	if rim.a <= 0.0:
 		return
 	var area: float = 0.0
@@ -208,7 +229,7 @@ func _draw_poly(col: Color, fade: float) -> void:
 		var n: Vector2 = Vector2(e.y, -e.x).normalized() * -sign_dir
 		if n.dot(LIGHT_DIR) > 0.3:
 			var inset: Vector2 = -n * 1.4
-			draw_line(a + inset, b + inset, rc, 1.3, true)
+			Batch.stroke(self, PackedVector2Array([a + inset, b + inset]), false, 1.3, rc)
 
 
 func _poly_pad() -> float:
@@ -224,10 +245,6 @@ func _shade_outline(fade: float) -> Color:
 	return c
 
 
-func _capsule_points(w0: float, w1: float) -> PackedVector2Array:
-	return PackedVector2Array([Vector2(w0 * 0.5, 0.0), Vector2(w1 * 0.5, length), Vector2(-w1 * 0.5, length), Vector2(-w0 * 0.5, 0.0)])
-
-
 func _draw_limb(col: Color, fade: float) -> void:
 	var w0: float = width
 	var w1: float = width_end if width_end > 0.0 else width
@@ -237,30 +254,38 @@ func _draw_limb(col: Color, fade: float) -> void:
 	if outlined:
 		var oc: Color = _shade_outline(fade)
 		var pad: float = clampf(minf(w0, w1) * 0.5, OUTLINE_MIN, OUTLINE_PAD)
-		draw_colored_polygon(_capsule_points(w0 + pad, w1 + pad), oc)
-		draw_circle(a, (w0 + pad) * 0.5, oc, true, -1.0, true)
-		draw_circle(b, (w1 + pad) * 0.5, oc, true, -1.0, true)
-	draw_colored_polygon(_capsule_points(w0, w1), fill)
-	draw_circle(a, w0 * 0.5, fill, true, -1.0, true)
-	draw_circle(b, w1 * 0.5, fill, true, -1.0, true)
+		_capsule_quad(w0 + pad, w1 + pad, oc)
+		Batch.disc(self, a, (w0 + pad) * 0.5, oc)
+		Batch.disc(self, b, (w1 + pad) * 0.5, oc)
+	_capsule_quad(w0, w1, fill)
+	Batch.disc(self, a, w0 * 0.5, fill)
+	Batch.disc(self, b, w1 * 0.5, fill)
 	if rim.a > 0.0:
 		var rc: Color = _rim_color(fade)
 		var side: float = _lit_side
 		var off: float = side * minf(w0, w1) * 0.3
-		draw_line(Vector2(off, 0.0), Vector2(off, length), rc, maxf(1.0, minf(w0, w1) * 0.13), true)
+		Batch.stroke(self, PackedVector2Array([Vector2(off, 0.0), Vector2(off, length)]), false, maxf(1.0, minf(w0, w1) * 0.13), rc)
+
+
+func _capsule_quad(w0: float, w1: float, color_in: Color) -> void:
+	Batch.quad(self, Vector2(w0 * 0.5, 0.0), Vector2(w1 * 0.5, length), Vector2(-w1 * 0.5, length), Vector2(-w0 * 0.5, 0.0), color_in)
 
 
 func _draw_disc(col: Color, fade: float) -> void:
 	if outlined:
-		draw_circle(Vector2.ZERO, radius + clampf(radius * 0.4, OUTLINE_MIN, OUTLINE_PAD) * 0.5, _shade_outline(fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, radius, _shade(col), true, -1.0, true)
+		Batch.disc(self, Vector2.ZERO, radius + clampf(radius * 0.4, OUTLINE_MIN, OUTLINE_PAD) * 0.5, _shade_outline(fade))
+	Batch.disc(self, Vector2.ZERO, radius, _shade(col))
 	if rim.a > 0.0:
-		draw_arc(Vector2.ZERO, radius - 0.8, -2.9, -1.0, 12, _rim_color(fade), maxf(1.2, radius * 0.15), true)
+		var arc := PackedVector2Array()
+		for i in 13:
+			var angle: float = lerpf(-2.9, -1.0, float(i) / 12.0)
+			arc.append(Vector2(cos(angle), sin(angle)) * (radius - 0.8))
+		Batch.stroke(self, arc, false, maxf(1.2, radius * 0.15), _rim_color(fade))
 
 
 func _draw_line(col: Color) -> void:
 	if points.size() >= 2:
-		draw_polyline(points, _shade(col), width, true)
+		Batch.stroke(self, points, false, width, _shade(col))
 
 
 func _draw_flame(col: Color, fade: float) -> void:
@@ -271,21 +296,21 @@ func _draw_flame(col: Color, fade: float) -> void:
 		Vector2(-w * 0.08, -h * 0.86), Vector2(w * 0.1, -h), Vector2(w * 0.3, -h * 0.74), Vector2(w * 0.8, -h * 0.5),
 		Vector2(w * 0.9, -h * 0.22), Vector2(w * 0.35, 0.0),
 	])
-	draw_colored_polygon(outer, col)
+	_fill_polygon(outer, col)
 	var inner_col: Color = rim if rim.a > 0.0 else Color(1.0, 0.85, 0.5, 0.7)
 	inner_col.a *= fade
 	var inner := PackedVector2Array([
 		Vector2(-w * 0.2, 0.0), Vector2(-w * 0.5, -h * 0.18), Vector2(-w * 0.25, -h * 0.42), Vector2(0.0, -h * 0.62),
 		Vector2(w * 0.22, -h * 0.4), Vector2(w * 0.45, -h * 0.18), Vector2(w * 0.2, 0.0),
 	])
-	draw_colored_polygon(inner, inner_col)
+	_fill_polygon(inner, inner_col)
 
 
 func _draw_glow(col: Color) -> void:
 	var rings: int = 9
 	for i in rings:
 		var f: float = float(rings - i) / float(rings)
-		draw_circle(Vector2.ZERO, radius * (0.2 + 0.8 * f), Color(col.r, col.g, col.b, col.a * 0.22), true, -1.0, true)
+		Batch.disc(self, Vector2.ZERO, radius * (0.2 + 0.8 * f), Color(col.r, col.g, col.b, col.a * 0.22))
 
 
 func _draw_eye(eye_col: Color, fade: float) -> void:
@@ -294,11 +319,11 @@ func _draw_eye(eye_col: Color, fade: float) -> void:
 		eye_col = eye_col.lerp(Color.WHITE, rig_node.flash * 0.6)
 	eye_col.a = fade
 	var r: float = radius
-	draw_circle(Vector2.ZERO, r * 2.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.10 * fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, r * 1.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.22 * fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, r + 1.2, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, r, eye_col, true, -1.0, true)
-	draw_circle(Vector2.ZERO, r * 0.52, Color(1.0, 1.0, 1.0, 0.92 * fade).lerp(eye_col, 0.25), true, -1.0, true)
+	Batch.disc(self, Vector2.ZERO, r * 2.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.10 * fade))
+	Batch.disc(self, Vector2.ZERO, r * 1.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.22 * fade))
+	Batch.disc(self, Vector2.ZERO, r + 1.2, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, fade))
+	Batch.disc(self, Vector2.ZERO, r, eye_col)
+	Batch.disc(self, Vector2.ZERO, r * 0.52, Color(1.0, 1.0, 1.0, 0.92 * fade).lerp(eye_col, 0.25))
 
 
 ## Local-space points that bound this part's art (silhouette measurement).

@@ -110,6 +110,14 @@ func test_a_simulation_tick_updates_the_hud_without_rebuilding_it() -> void:
 	game.stop_run()
 
 
+## The envelope change now eases in over ~0.7 s instead of snapping (ArenaCameraFit); the oracle
+## below measures the settled fit, so finish the tween in 100 ms frames first.
+func _fit_and_settle(main: Control) -> void:
+	main.call("_fit_arena")
+	for i in 12:
+		main.call("_advance_arena_camera", 0.1)
+
+
 func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 	var main: Control = await _running_main()
 	if main == null:
@@ -123,7 +131,7 @@ func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 	model["wave"] = model.get("wave_total", 30)
 	model["boss"] = {"present": false}
 	main.call("_refresh", model)
-	main.call("_fit_arena")
+	_fit_and_settle(main)
 	var view := main.get("_arena_view") as Node2D
 	var zone: Rect2 = (main.get("_content") as Control).get_global_rect()
 	var ground := _arena_rect(main)
@@ -134,17 +142,17 @@ func test_boss_wave_reserves_top_visual_envelope_before_reveal() -> void:
 	var reveal_scale := view.scale
 	model["boss"] = {"present": true, "hp": 300, "max_hp": 600, "enraged": true}
 	main.call("_refresh", model)
-	main.call("_fit_arena")
+	_fit_and_settle(main)
 	assert_eq(view.position, reveal_position, "no second jump at boss reveal")
 	assert_eq(view.scale, reveal_scale)
 	model["run_mode"] = "FARM"
 	model["wave"] = int(model.get("wave_total", 30)) + 1
 	model["boss"] = {"present": false}
 	main.call("_refresh", model)
-	main.call("_fit_arena")
+	_fit_and_settle(main)
 	assert_false(bool(main.get("_boss_safe_fit")), "boss-free farm does not inherit the conquest margin")
 	main.call("_refresh", original)
-	main.call("_fit_arena")
+	_fit_and_settle(main)
 	assert_false(bool(main.get("_boss_safe_fit")), "ordinary wave restores ordinary fit")
 	assert_true(zone.grow(1.0).encloses(_arena_rect(main)))
 	(main.get("_game") as MvpGame).stop_run()

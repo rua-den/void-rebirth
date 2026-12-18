@@ -4,6 +4,7 @@ extends Node2D
 ## derives locomotion from displacement, and plays attack / hurt / death only when told to by a
 ## resolved event. Origin is the feet pivot; the body faces +X and is mirrored for -X.
 
+const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 const NO_TARGET: Vector2 = Vector2(INF, INF)
 const SCENES: Dictionary[StringName, String] = {
 	&"swarmer": "res://game/presentation/enemies/scenes/swarmer.tscn",
@@ -65,6 +66,11 @@ var _paused: bool = false
 var _speed: int = 1
 var _dying_motes: Array[Vector2] = []
 var _head_top: float = 0.0
+
+
+func _init() -> void:
+	# The shadow shares the rig's batched texture; see EnemyShapeBatch.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
@@ -373,7 +379,7 @@ func _draw_shadow(radius: Vector2) -> void:
 		for i in 24:
 			var a: float = TAU * float(i) / 24.0
 			pts.append(Vector2(cos(a) * radius.x * ring.x, sin(a) * radius.y * ring.x))
-		draw_colored_polygon(pts, Color(0.01, 0.01, 0.03, ring.y))
+		Batch.fan(self, Vector2.ZERO, pts, Color(0.01, 0.01, 0.03, ring.y))
 
 
 func _draw_overlay(canvas: Node2D) -> void:

@@ -94,6 +94,13 @@
       ]
     },
     {
+      "id": "PERF1",
+      "scripts": [
+        "tests/unit/PERF1/test_arena_camera_fit.gd",
+        "tests/unit/PERF1/test_enemy_shape_batch.gd"
+      ]
+    },
+    {
       "id": "F15",
       "scripts": [
         "tests/integration/F15/test_mvp_game_facade.gd",

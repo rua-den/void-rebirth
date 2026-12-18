@@ -66,6 +66,9 @@ var _quit_stale_profile: bool = false
 var _quit_button: Button
 var _hud_controls: Dictionary = {}
 var _boss_safe_fit: bool = false
+## Eases the arena zoom between the normal and boss-safe fits instead of snapping (presentation only).
+var _camera := ArenaCameraFit.new()
+var _camera_animate_next: bool = false
 # Conservative presentation envelope for the Warden silhouette, raised blade and enrage plume.
 const _BOSS_VISUAL_SIDE: float = 180.0
 const _BOSS_VISUAL_TOP: float = 350.0
@@ -179,6 +182,8 @@ func _show_startup_failure(diag: ValidationResult) -> void:
 
 
 func _process(delta: float) -> void:
+	if _camera.is_animating():
+		_advance_arena_camera(delta)
 	if _profile_ready:
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
@@ -198,7 +203,8 @@ func _process(delta: float) -> void:
 func _trace_context() -> Dictionary:
 	return {"state": String(_last_model.get("app_state", "")), "wave": int(_last_model.get("wave", 0)),
 		"speed": _game.time_scale if _game != null else 0, "arena_scale": snappedf(_arena_view.scale.x, 0.001) if _arena_view != null else 0.0,
-		"pack_open": _inventory_open or _menu_inventory_open}
+		"pack_open": _inventory_open or _menu_inventory_open,
+		"enemies": _arena_view.enemy_layer().live_count() if _arena_view != null else 0}
 
 
 func _trace_model_changes(model: Dictionary) -> void:
@@ -431,6 +437,8 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	if _arena_view != null:
 		_bind_player_visuals(model)
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
+	if not _arena_view.visible:
+		_camera.reset()
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
 	var arena: ArenaDefinition = model.get("arena")
@@ -445,6 +453,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	var needs_boss_fit: bool = _arena_view.visible and (boss_present or final_conquest_wave)
 	if needs_boss_fit != _boss_safe_fit:
 		_boss_safe_fit = needs_boss_fit
+		_camera_animate_next = _camera.has_value()
 		call_deferred("_fit_arena")
 	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
 	_announce_level(model)
@@ -542,14 +551,31 @@ func _fit_arena() -> void:
 		visual_bounds = visual_bounds.grow_individual(_BOSS_VISUAL_SIDE, _BOSS_VISUAL_TOP, _BOSS_VISUAL_SIDE, _BOSS_VISUAL_BOTTOM)
 		if zone.size.x > 16.0 and zone.size.y > 16.0:
 			zone = zone.grow(-8.0)
-	var fitted: float = minf(zone.size.x / visual_bounds.size.x, zone.size.y / visual_bounds.size.y)
 	## The arena never grows past native size: actor proportions are tuned for scale 1.0 (art bible).
-	var factor: float = clampf(fitted, 0.01 if _boss_safe_fit else 0.5, 1.0)
-	var before_scale: float = _arena_view.scale.x
-	_arena_view.scale = Vector2.ONE * factor
-	_arena_view.position = zone.get_center() - visual_bounds.get_center() * factor
+	var factor: float = ArenaCameraFit.fit_scale(zone, visual_bounds, 0.01 if _boss_safe_fit else 0.5)
+	var before_scale: float = _camera.target_scale() if _camera.has_value() else _arena_view.scale.x
+	var animate: bool = _camera_animate_next
+	_camera_animate_next = false
+	var target_position: Vector2 = ArenaCameraFit.fit_position(zone, visual_bounds, factor)
+	_camera.retarget(factor, target_position, animate)
+	_apply_arena_camera()
 	if not is_equal_approx(before_scale, factor):
-		PlaytestTrace.event("arena_fit", {"scale_before": snappedf(before_scale, 0.001), "scale_after": snappedf(factor, 0.001), "boss_safe": _boss_safe_fit, "zone": zone.size, "position": _arena_view.position})
+		PlaytestTrace.event("arena_fit", {"scale_before": snappedf(before_scale, 0.001), "scale_after": snappedf(factor, 0.001), "boss_safe": _boss_safe_fit, "animated": _camera.is_animating(), "zone": zone.size, "position": target_position})
+
+
+func _advance_arena_camera(delta: float) -> void:
+	var was_animating: bool = _camera.is_animating()
+	if _camera.advance(delta):
+		_apply_arena_camera()
+	if was_animating and not _camera.is_animating():
+		PlaytestTrace.event("arena_fit_done", {"scale": snappedf(_camera.current_scale(), 0.001), "position": _arena_view.position})
+
+
+func _apply_arena_camera() -> void:
+	if _arena_view == null or not _camera.has_value():
+		return
+	_arena_view.scale = Vector2.ONE * _camera.current_scale()
+	_arena_view.position = _camera.current_position()
 
 
 func _toggle_inventory() -> void:
@@ -634,6 +660,9 @@ func _on_state_changed(model: Dictionary) -> void:
 	var menu_boundary: bool = (previous_state in ["RUNNING", "PAUSED", "FAILED"] and current_state == "MENU") or (previous_state == "MENU" and current_state in ["RUNNING", "PAUSED", "FAILED"])
 	var run_boundary: bool = profile_boundary or identity_boundary or menu_boundary
 	var terminal_transition: bool = current_state == "FAILED" and previous_state in ["RUNNING", "PAUSED"]
+	if run_boundary:
+		_camera.reset()
+		_camera_animate_next = false
 	if terminal_transition and _arena_view != null:
 		_arena_view.retain_terminal_presentation()
 		_inventory_open = false

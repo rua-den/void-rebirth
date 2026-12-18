@@ -17,6 +17,12 @@ godot -e --path . res://game/presentation/enemies/scenes/brute.tscn
 - Inspector: shape, `color`, `rim` (light-side edge), `hot` (colour at full enrage), `points` (polygon), limb
   `length`/`width`, `radius`, `enrage_only`, `enrage_grow`. Root exports hold the gait (`cycle_length`, `duty`,
   `lift`, `leg_phases`, `foot_nodes`), the HP bar width and the shadow size.
+- Drawing: every shape (and the contact shadow) is emitted through `rig/enemy_shape_batch.gd` as four-point
+  `draw_primitive` commands against one shared mip-mapped disc texture, with antialiasing from vertex alpha. The
+  Compatibility renderer merges consecutive commands that share one texture and point count into one GPU call, so a
+  wave of ten enemies costs about one call instead of about two thousand. Keep new shapes on that path (no
+  `draw_colored_polygon`, `draw_circle`, `draw_polyline` or `draw_arc` in enemy art) and keep every primitive at four
+  points, or the batch breaks again. Parts and views set `texture_filter` to linear-with-mipmaps for the same reason.
 - Axes: feet centre is the origin, +X is forward, +Y is down. A limb is drawn along its own +Y: rotation 0 hangs
   straight down, a positive rotation swings the free end backward. Draw order is tree order (use
   `show_behind_parent` for far-side parts); never z_index, because an EnemyLayer y-sorts whole enemies.

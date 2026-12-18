@@ -46,6 +46,8 @@ var _bars: Bars
 
 
 func _init() -> void:
+	# Build the shared shape texture at start-up instead of on the first spawn.
+	EnemyShapeBatch.texture()
 	y_sort_enabled = true
 	_bars = Bars.new()
 	_bars.name = "Bars"
