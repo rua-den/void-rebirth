@@ -28,10 +28,10 @@ Attack is Magic ATK for Wand, Physical ATK for Sword, Slingshot, Gloves and Dagg
 
 ## Pack, equipment and Stash
 
-1. Open **OPEN PACK** in the menu. Pick **VIEW** on an item. Compare the selected copy's name, number, quality and rolls with the item in its equipment slot. Two Wands may not be interchangeable. **EQUIP** fills an empty slot; **SWAP** exchanges with the equipped copy.
+1. Open **OPEN PACK** in the menu. Select an item cell in the 6×5 grid. Compare the selected copy's name, number, quality and rolls with the item in its equipment slot. Two Wands may not be interchangeable. **EQUIP** fills an empty slot; **SWAP** exchanges with the equipped copy.
 2. The **Pack holds 30 unequipped items per character**. **Shared Stash holds 24 for the profile**. Use **STORE** from Pack and **TAKE** from Stash at the menu. A full destination rejects the transfer; the original stays where it was. Wallets, unlike the Stash, are not shared.
 3. During a run, use the live Pack to **SWAP** an eligible weapon into the occupied weapon slot, even when the Pack is full. The old weapon takes the outgoing copy's place. Return to the menu for Stash, unequip or salvage.
-4. To salvage, return to the menu, **VIEW** an unequipped Pack copy, select **SALVAGE**, check the payout, then **CONFIRM SALVAGE**. **CANCEL** leaves the item alone. Stashed items must be taken out first; equipped items must be removed. A stale confirmation or failed save does not grant a partial payout.
+4. To salvage, return to the menu, select an unequipped Pack copy, press **SALVAGE**, check the payout, then **CONFIRM SALVAGE**. **CANCEL** leaves the item alone. Stashed items must be taken out first; equipped items must be removed. A stale confirmation or failed save does not grant a partial payout.
 5. If a drop arrives at **30/30**, the equipment offer is lost: no hidden item in Stash, no extra copy number, no recovery by freeing a slot later. XP, Mastery when eligible, and currency can still credit. Store or salvage a spare **before** the boss if you want room for its guaranteed offer.
 
 The equipment schema has eight slots: Weapon, Helmet, Chest (armor), Pants, Gloves, Boots, Necklace and Ring. **The trial drop pool is weapons only.** Brawler Gloves belong in **Weapon**; they are not a wearable item for the Gloves armor slot.
