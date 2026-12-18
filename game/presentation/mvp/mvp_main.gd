@@ -120,10 +120,14 @@ func _launch_user_args() -> PackedStringArray:
 	return OS.get_cmdline_user_args()
 
 
+func _launch_engine_args() -> PackedStringArray:
+	return OS.get_cmdline_args()
+
+
 ## Product entry: validated W2 only. A subclass in the excluded test tree can
 ## replace this binding explicitly; no startup flag or setting selects a fixture.
 func _bind_entry_profile(diag: ValidationResult) -> void:
-	var launch := V101W2PlaytestPolicy.launch_mode(_launch_user_args(), diag)
+	var launch := V101W2PlaytestPolicy.launch_mode(_launch_user_args(), diag, _launch_engine_args())
 	if launch != V101W2PlaytestPolicy.Launch.W2_REWARD_OPT_IN or not diag.is_valid():
 		profile_store = null
 		v101_profile_runtime = null
