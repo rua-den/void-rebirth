@@ -101,7 +101,9 @@ func _upright(part: Node2D) -> void:
 func sample_equipment(pose: Dictionary,gear: String,draw_weight: float=0.0) -> void:
     _loadout = gear
     var base_gear := "none"
-    if gear=="sword_shield":
+    if gear in ["sword_shield","dagger"]:
+        # Original armed-hand axes. Only an exact live Dagger registration
+        # may show the foreground; stock rig visibility remains unchanged.
         base_gear = "sword"
     elif gear in ["sword","staff"]:
         base_gear = gear
