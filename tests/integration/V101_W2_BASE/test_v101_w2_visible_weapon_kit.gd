@@ -661,11 +661,16 @@ func _witness_gloves_arena(active: bool, lose_target: bool, facing: float) -> Ar
 	var release := -1
 	var hits := 0
 	var misses := 0
+	var checked_hurt := false
 	for _index: int in 50:
 		var step := host.step()
 		var current := host.snapshot()
 		view.render(current, true)
 		assert_false(rig.gloves_contact_now(), "A sampled tick alone never confirms contact.")
+		if not active and hits == 1 and step.tick == release + 1:
+			assert_eq(rig.rendered_motion_id(), "hit", "After release, the legitimate flinch is no longer hidden.")
+			checked_hurt = true
+			rig._process(0.6) # Advance the cosmetic flinch only; authoritative host ticks stay unchanged.
 		var rows := projection.prepare(step, false, current)
 		var fx := view.fx_layer()
 		var effect_count := fx.live_count()
@@ -697,6 +702,11 @@ func _witness_gloves_arena(active: bool, lose_target: bool, facing: float) -> Ar
 				assert_eq(fx.live_count(), effect_count + 3, "Victim spark+flash+number only.")
 				assert_eq(host.actor_state(target).hp(), 500 - int(receipt.applied_damage))
 				assert_false(rig.apply_typed_action_event(receipt), "Replay cannot add another marker.")
+				if not active:
+					assert_true(rig.play_hurt(player), "Observe the existing flinch arbitration without changing HP.")
+					view.render(current, true)
+					assert_eq(rig.rendered_motion_id(), "gloves_normal", "Same-frame admitted punch keeps its contact key.")
+					assert_true(rig.gloves_contact_now())
 			else:
 				misses += 1
 				assert_false(rig.gloves_contact_now())
@@ -705,6 +715,8 @@ func _witness_gloves_arena(active: bool, lose_target: bool, facing: float) -> Ar
 		if lose_target and start == step.tick:
 			assert_true(host.remove_actor(target), "Remove only the original during anticipation.")
 	assert_eq(release - start, 12 if active else 10)
+	if not active:
+		assert_true(checked_hurt, "Actually observed the first post-release flinch.")
 	assert_eq(host.actor_state(decoy).hp(), 500)
 	assert_false(rig.gloves_contact_now())
 	assert_eq(rig.rendered_motion_id(), "combat_idle", "Settled two-cuff stance after the original recovery.")

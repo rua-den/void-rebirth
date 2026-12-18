@@ -479,7 +479,8 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
         clip = ("dagger_recovery" if not _dagger_recover_from.is_empty()
             else ("dagger_active" if _dagger_active else "dagger_normal"))
         owned_controls = _sample_dagger_controls(typed_time)
-    elif typed_time>=0.0 and gear=="gloves":
+    elif (typed_time>=0.0 and gear=="gloves"
+            and (not _hurt_active or (_gloves_recover_from.is_empty() and _resolved_tick<=int(_typed_action.release_tick)))):
         clip = ("gloves_recovery" if not _gloves_recover_from.is_empty()
             else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(&"gloves") else "gloves_normal"))
         owned_controls = _sample_gloves_controls(typed_time)
