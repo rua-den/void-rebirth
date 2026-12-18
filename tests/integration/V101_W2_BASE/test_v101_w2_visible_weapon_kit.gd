@@ -712,6 +712,11 @@ func _witness_gloves_arena(active: bool, lose_target: bool, facing: float) -> Ar
 				assert_false(rig.gloves_contact_now())
 				assert_eq(rig.rendered_motion_id(), "gloves_recovery")
 				assert_eq(fx.live_count(), effect_count, "No effects from a missed punch.")
+				assert_true(rig.play_hurt(player), "Existing incoming flinch may show during a missed Gloves release.")
+				view.render(current, true)
+				assert_eq(rig.rendered_motion_id(), "hit", "Miss + hurt must not fall into generic Sword.")
+				assert_false(rig.gloves_contact_now())
+				rig._process(0.6)
 		if lose_target and start == step.tick:
 			assert_true(host.remove_actor(target), "Remove only the original during anticipation.")
 	assert_eq(release - start, 12 if active else 10)
