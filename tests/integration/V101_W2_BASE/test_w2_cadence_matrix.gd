@@ -24,7 +24,7 @@ func _assert_isolated_no_arg_profile() -> bool:
 		and suffix.is_valid_hex_number() and expected.is_absolute_path() and actual == expected \
 		and actual.get_file() == name
 	assert_true(safe, "W2 cadence must run in the disposable bootstrap profile.")
-	assert_true(OS.get_cmdline_user_args().is_empty(), "Cadence proof is a no-arg production invocation.")
+	assert_true(OS.get_cmdline_user_args().is_empty(), "Cadence proof is a host-only GUT run with no user args.")
 	if not safe:
 		return false
 	for directory: String in [ProfileSaveStore.V101_DIRECTORY, "user://saves/"]:
@@ -86,8 +86,26 @@ func _run_cell(family: StringName, action_index: int, speed: int, pattern: Array
 	if setup.is_empty():
 		return []
 	var host: SimulationHost = setup.host
+	var chosen_player: ActorRef = setup["player"] as ActorRef
+	var chosen_target: ActorRef = setup["target"] as ActorRef
+	var chosen_action: ActionDef = setup["action"] as ActionDef
 	var trace: Array[String] = []
-	host.stepped.connect(func(result: StepResult) -> void: trace.append(_fingerprint(host, result)))
+	var witness := {"accepted_start": false, "positive_damage": false, "rejection_count": 0}
+	var host_ref: WeakRef = weakref(host)
+	host.stepped.connect(func(result: StepResult) -> void:
+		for rejection: IntentRejection in result.rejections:
+			witness["rejection_count"] = int(witness["rejection_count"]) + 1
+		for event: SimEvent in result.events:
+			if (event.type == SimEvent.ACTION_STARTED and event.actor.equals(chosen_player)
+					and event.other_actor.equals(chosen_target) and event.action_def_id == chosen_action.action_id):
+				witness["accepted_start"] = true
+			if (event.type == SimEvent.ATTACK_HIT and event.actor.equals(chosen_player)
+					and event.other_actor.equals(chosen_target) and event.action_def_id == chosen_action.action_id
+					and event.applied_damage > 0):
+				witness["positive_damage"] = true
+		var observed_host := host_ref.get_ref() as SimulationHost
+		if observed_host != null:
+			trace.append(_fingerprint(observed_host, result)))
 	var adapter := SimulationClockAdapter.new()
 	adapter.bind_host(host)
 	assert_true(adapter.set_time_scale(speed, true), "%s %dx accepts W1 playback scale" % [family, speed])
@@ -97,6 +115,9 @@ func _run_cell(family: StringName, action_index: int, speed: int, pattern: Array
 		frame += 1
 	assert_eq(host.tick(), WINDOW_TICKS, "%s %dx matched final tick" % [family, speed])
 	assert_eq(trace.size(), WINDOW_TICKS, "%s %dx emitted one record per tick" % [family, speed])
+	assert_true(bool(witness["accepted_start"]), "%s %dx accepted the chosen player action START against its registered target" % [family, speed])
+	assert_true(bool(witness["positive_damage"]), "%s %dx dealt positive damage from the chosen player action to its registered target" % [family, speed])
+	assert_eq(int(witness["rejection_count"]), 0, "%s %dx produced no intent rejections" % [family, speed])
 	host.stop()
 	adapter.free()
 	return trace
@@ -112,11 +133,6 @@ func test_w2_production_loadouts_match_at_each_authoritative_tick_across_speed_a
 			assert_eq(reference.size(), WINDOW_TICKS, "%s action %d reference trace" % [family, action_index])
 			if reference.size() != WINDOW_TICKS:
 				continue
-			var saw_action := false
-			for row: String in reference:
-				if "action_started" in row:
-					saw_action = true
-			assert_true(saw_action, "%s action %d exercised the real action path" % [family, action_index])
 			for speed: int in [1, 2, 3, 4]:
 				for pattern_index: int in FRAME_PATTERNS.size():
 					var observed := _run_cell(family, action_index, speed, FRAME_PATTERNS[pattern_index])

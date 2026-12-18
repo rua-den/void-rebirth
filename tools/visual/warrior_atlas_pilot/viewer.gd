@@ -387,7 +387,11 @@ func _self_test() -> void:
 		var args:=OS.get_cmdline_user_args()
 		var idx:=args.find("--record-dir")
 		if idx>=0:
-			var out:=args[idx+1]
+			if idx+1>=args.size() or String(args[idx+1]).strip_edges().is_empty() or String(args[idx+1]).begins_with("--"):
+				push_error("--record-dir requires a non-empty directory value")
+				get_tree().quit(1)
+				return
+			var out:=String(args[idx+1]).strip_edges()
 			DirAccess.make_dir_recursive_absolute(out)
 			_on_files_dropped(PackedStringArray([ProjectSettings.globalize_path(DIR+"lock/templates/sword.png")]))
 			for i in 150:
