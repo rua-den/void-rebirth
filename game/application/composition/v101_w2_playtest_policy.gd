@@ -61,21 +61,25 @@ var _catalog: Dictionary = {}
 var _starters: Dictionary[StringName, V101ItemInstance] = {}
 
 
-## These exact options are mutually exclusive and accepted only after Godot's
-## -- separator. A recognized malformed option cannot fall back to W1.
+## Ordinary entry and the exact F5 compatibility alias select identical W2.
+## Reserve the W2 option family: malformed, retired and repeated options
+## cannot reach a composer. Unrelated render arguments stay untouched.
 static func launch_mode(user_args: PackedStringArray, diag: ValidationResult) -> Launch:
-	var selected := Launch.W1_DEFAULT
+	var seen_reward_alias := false
 	for arg: String in user_args:
-		if not arg.begins_with(LAUNCH_FLAG) and not arg.begins_with("--w2-reward"):
+		if not arg.strip_edges().to_lower().begins_with("--w2"):
 			continue
-		if selected != Launch.W1_DEFAULT or arg not in [LAUNCH_FLAG, REWARD_LAUNCH_FLAG]:
-			_problem(diag, "launch", "Use exactly one playtest option once.")
+		if arg == LAUNCH_FLAG:
+			_problem(diag, "launch", "The old W2 option is no longer supported. Start normally.")
 			return Launch.INVALID
-		selected = Launch.W2_OPT_IN if arg == LAUNCH_FLAG else Launch.W2_REWARD_OPT_IN
-	return selected
+		if arg != REWARD_LAUNCH_FLAG or seen_reward_alias:
+			_problem(diag, "launch", "Invalid or repeated W2 launch option. Start normally.")
+			return Launch.INVALID
+		seen_reward_alias = true
+	return Launch.W2_REWARD_OPT_IN
 
 
-## Only the explicit playtest app path calls this owner-approved source.
+## Historical owner kit is retained for explicit, isolated test composition.
 static func create_owner_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
 	var rows: Array[StarterRow] = []
 	for starter: V101W2OwnerPlaytestStarters.Starter in V101W2OwnerPlaytestStarters.compile(diag):
