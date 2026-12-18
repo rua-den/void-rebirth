@@ -55,7 +55,7 @@ func _open(enable_mastery: bool = true) -> Dictionary:
 	return {"game": game, "runtime": runtime} if opened.has_profile() else {}
 
 
-func _seed(level: int, bank: Dictionary, item: StringName, reserve: int = 0) -> bool:
+func _seed(level: int, bank: Dictionary, item: StringName, reserve: int = 0, next_wave: int = 1) -> bool:
 	var fixture := _open(false)
 	if fixture.is_empty():
 		return false
@@ -71,6 +71,7 @@ func _seed(level: int, bank: Dictionary, item: StringName, reserve: int = 0) -> 
 	row["level"] = level
 	row["exp"] = 0
 	row["exp_reserve"] = reserve
+	row["world_progress"]["next_wave"] = next_wave
 	row["mastery_by_family"] = bank.duplicate(true)
 	var points := AttributeAllocation.earned_for(level, AttributeAllocation.BASE)
 	row["earned_attribute_points"] = points
@@ -115,6 +116,17 @@ func _first_ordinary(game: MvpGame) -> ActorRef:
 				return ref
 		game.step()
 	fail_test("The first authoritative ordinary spawn was unavailable.")
+	return null
+
+
+func _warden(game: MvpGame) -> ActorRef:
+	for ignored: int in 120:
+		for actor: CombatantSnapshot in game.session.snapshot().actors:
+			if actor.team == Combatant.Team.ENEMY and actor.actor.definition_id == WaveFixture.BOSS_PROFILE:
+				return actor.actor.actor
+		if game.step() == null:
+			break
+	fail_test("No real scheduled Warden in Wave 30.")
 	return null
 
 
@@ -303,3 +315,63 @@ func test_real_full_mastery_bank_cannot_erase_earned_exp_wallet_or_item() -> voi
 	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": cap})
 	assert_eq(runtime.selected_row()["exp"], 100)
 	assert_eq(runtime.selected_row()["exp_reserve"], 0)
+
+
+func test_real_dagger_multihit_lethal_pays_one_claim_and_one_mastery_credit() -> void:
+	if not _guard() or not _seed(1, {"dagger": 0}, &"item_5", 0, WaveFixture.FINAL_WAVE):
+		return
+	var fixture := _open()
+	if fixture.is_empty():
+		return
+	var game: MvpGame = fixture.game
+	var runtime: V101ProfileRuntime = fixture.runtime
+	var hero := _start(fixture)
+	var foe := _warden(game)
+	if hero == null or foe == null:
+		return
+	_position(game, hero, foe, 24.0)
+	var warden := game.session.host().actor_state(foe)
+	assert_not_null(warden)
+	if warden == null:
+		return
+	var weaken := DamageRequest.create_v101(foe, foe,
+		StatBlock.create(1, warden.hp() - 179 + warden.final_stats().physical_def, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_false(warden.apply_damage(weaken).killed)
+	assert_true(game.session.host().acquire_target(hero, TargetPolicy.reach()).equals(foe))
+	var sources: Array[IntentSource] = game.session.host().get("_sources")
+	sources.clear()
+	var receipts := _watch(game)
+	var active_model: Dictionary = game.get_read_model().get("w2_weapon_active", {})
+	assert_true(active_model.get("ready", false), str(active_model))
+	var scope: Dictionary = game.get_read_model().get("w2_panel_scope", {})
+	var requested := game.request_playtest_weapon_active(scope)
+	assert_true(requested.get("accepted", false), str(requested))
+	if not requested.get("accepted", false):
+		return
+	var hits: Array[SimEvent] = []
+	var active_sequence := -1
+	var active_id := V101W2TrialWeaponDefinitions.active_id(&"dagger")
+	for ignored: int in 180:
+		var step := game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if event.type == SimEvent.ATTACK_HIT and event.actor.equals(hero) \
+					and event.other_actor.equals(foe) and event.action_def_id == active_id:
+				if active_sequence < 0:
+					active_sequence = event.action_sequence
+				if event.action_sequence == active_sequence:
+					hits.append(event)
+		if receipts.size() == 1:
+			break
+	assert_gte(hits.size(), 2, "The real Dagger active must expose multiple same-target impacts.")
+	assert_eq(hits.map(func(event: SimEvent) -> int: return event.impact_index), [0, 1, 2])
+	assert_eq(hits.filter(func(event: SimEvent) -> bool: return event.killed).size(), 1)
+	assert_eq(receipts.size(), 1, "A multi-hit lethal produces one enemy reward receipt.")
+	assert_eq(runtime.selected_row()["reward_claim_ids"], [],
+		"The final-wave checkpoint compacts the consumed claim immediately.")
+	if receipts.size() == 1:
+		assert_eq(receipts[0]["exp"], 400, "Exactly one non-empty Warden reward receipt entitles the credit.")
+	assert_eq(runtime.selected_row()["exp"], 400)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"dagger": 400})

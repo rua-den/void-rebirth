@@ -383,3 +383,33 @@ func test_current_f5_composer_w1_and_old_plus20_mode_do_not_bind_rank1() -> void
 			assert_true(stock.game.start_run(stock.runtime.revision()).get("accepted", false))
 	assert_eq(_hashes(), files, "Stock W1 cannot alter earned namespace.")
 	assert_eq(_hashes(V101W2PlaytestPolicy.SAVE_DIRECTORY), ["", ""])
+
+
+func test_rank1_quote_from_one_store_cannot_commit_through_another_store_instance() -> void:
+	if not _guard():
+		return
+	var entry := _clear_foundation_fail_first_checkpoint()
+	if entry.is_empty():
+		return
+	var first := _open()
+	if first.is_empty():
+		return
+	var runtime: V101ProfileRuntime = first.runtime
+	var diag := ValidationResult.new()
+	var offer := runtime.prepare_first_advancement(HERO, &"warrior", runtime.revision(), true, diag)
+	assert_not_null(offer, diag.summary())
+	if offer == null:
+		return
+	var before := runtime.snapshot()
+	var files := _hashes()
+	var reopened := _open()
+	if reopened.is_empty():
+		return
+	var other: V101ProfileRuntime = reopened.runtime
+	assert_eq(runtime.revision(), other.revision(), "Independent cold opens share the same quote revision.")
+	assert_ne(runtime.bound_store(), other.bound_store(), "Reopen creates a distinct store authority.")
+	var other_diag := ValidationResult.new()
+	assert_false(other.confirm_first_advancement(offer, true, other_diag))
+	assert_true(other_diag.has_code(ProfileSaveStore.CODE_V101_PRIOR_PRIMARY), other_diag.summary())
+	assert_eq(runtime.snapshot(), before)
+	assert_eq(_hashes(), files, "A quote is scoped to its originating store instance.")

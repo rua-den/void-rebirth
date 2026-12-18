@@ -404,6 +404,60 @@ func test_real_w1_sword_kill_produces_no_w2_provenance() -> void:
 	assert_eq(_hashes(), ["", ""])
 
 
+func test_environmental_or_reconstituted_death_cannot_mint_w2_origin() -> void:
+	if not _guard() or not _seed_pre_activation(1, {"sword": 0}, &"item_1"):
+		return
+	var main := _mount_editor_playtest()
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	assert_not_null(game)
+	assert_not_null(runtime)
+	if game == null or runtime == null:
+		return
+	await _start(main, game)
+	var foe := _scheduled_foe(game)
+	if foe == null:
+		return
+	var hero := game.director.player
+	var host := game.session.host()
+	var body := host.actor_state(foe)
+	assert_not_null(body)
+	if body == null:
+		return
+	var receipts: Array[Dictionary] = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.get("type") == "enemy_reward":
+			receipts.append(event.duplicate(true))
+	)
+	var copied_steps: Array[StepResult] = []
+	game.session.phase5_pre_spawn.connect(func(packet: StepResult) -> void:
+		if packet.events.any(func(event: SimEvent) -> bool:
+			return event.type == SimEvent.ACTOR_DIED and event.actor.equals(foe)):
+			assert_null(game.session.w2_lethal_origin_for_step(packet, hero, foe))
+			var copied_step := StepResult.new()
+			copied_step.ran = true
+			copied_step.tick = packet.tick
+			copied_step.generation = packet.generation
+			copied_step.attempt_id = packet.attempt_id
+			copied_step.character_id = packet.character_id
+			copied_step.events = packet.events.duplicate()
+			copied_steps.append(copied_step)
+			assert_null(game.session.w2_lethal_origin_for_step(copied_step, hero, foe),
+				"A reconstituted/fake step cannot claim the private host witness.")
+	)
+	var lethal := DamageRequest.create_v101(foe, foe,
+		StatBlock.create(1, body.hp() + body.final_stats().physical_def, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	assert_true(body.apply_damage(lethal).killed)
+	var resolved := game.step()
+	assert_not_null(resolved)
+	assert_eq(receipts.size(), 1, "The ordinary reward remains independent of mastery provenance.")
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 0})
+	assert_eq(copied_steps.size(), 1)
+	await _dispose_main(main)
+
+
 func _check_held_sword_threshold(level: int) -> void:
 	var threshold := V101WeaponMasteryRules.threshold_x100(level)
 	if not _guard() or not _seed_pre_activation(level, {"sword": threshold - 100}, &"item_1"):
