@@ -76,6 +76,14 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	exp_row.add_child(exp_label)
 
+	var stat_values := {}
+	if model.get("w2_playtest") == true:
+		var stat_row := HBoxContainer.new()
+		stat_row.name = "CombatStats"
+		player_plate.add_child(stat_row)
+		# The bars above already show the current and maximum HP.
+		stat_values = widgets.build_stat_chips(stat_row, model.get("stats", {}), false)
+
 	# --- Upper centre: area, wave progress, boss ------------------------------------------------
 	var wave_plate := widgets._panel()
 	wave_plate.name = "WavePlate"
@@ -154,7 +162,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"inventory_toggle_button": inventory_toggle_button, "level_chip": level_chip, "wave_label": wave_label,
 		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
 		"portrait_frame": frame, "portrait_family": StringName(model.get("weapon_family", "")),
-		"render_fps": render_fps,
+		"render_fps": render_fps, "stat_values": stat_values,
 	}
 	update(model, controls, null, inventory_open, false)
 	return controls
@@ -247,6 +255,7 @@ static func _exit_button(widgets: Widgets, commands: Dictionary, typed: bool, de
 
 static func update(model: Dictionary, controls: Dictionary, menu_inventory_button: Button, inventory_open: bool, menu_inventory_open: bool) -> void:
 	_update_hud_portrait(model, controls)
+	Widgets.update_stat_chips(controls.get("stat_values", {}), model.get("stats", {}))
 	var exp_label: Label = controls.get("exp_label")
 	var exp_bar: ProgressBar = controls.get("exp_bar")
 	var player_hp_label: Label = controls.get("player_hp_label")

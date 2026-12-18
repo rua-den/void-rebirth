@@ -265,3 +265,33 @@ func test_feedback_ids_are_humanized() -> void:
 	assert_eq(String(ui.get("_feedback")), feedback_before_stale, "stale reward cannot replace active feedback")
 	ui.free()
 	status.free()
+
+
+func test_w2_hud_updates_attacks_and_defenses_in_place() -> void:
+	var model := Fx.combat_model({
+		"v101": true, "w2_playtest": true,
+		"stats": {"physical_atk": 33, "magic_atk": 12, "physical_def": 19, "magic_def": 8},
+	})
+	var built: Dictionary = await _build(model, false)
+	var host: Control = built["host"]
+	var controls: Dictionary = built["controls"]
+	var row := host.find_child("CombatStats", true, false) as HBoxContainer
+	assert_not_null(row)
+	if row == null:
+		return
+	assert_eq(row.get_child_count(), 4, "HP is shown in the existing bar, not duplicated.")
+	var before := _node_ids(row)
+	var labels: Dictionary = controls["stat_values"]
+	assert_eq((labels["physical_atk"] as Label).text, "P ATK  33")
+	assert_eq((labels["magic_atk"] as Label).text, "M ATK  12")
+	assert_eq((labels["physical_def"] as Label).text, "P DEF  19")
+	assert_eq((labels["magic_def"] as Label).text, "M DEF  8")
+	model["stats"]["physical_atk"] = 12
+	model["stats"]["magic_atk"] = 44
+	model["stats"]["magic_def"] = 11
+	Hud.update(model, controls, null, false, false)
+	assert_eq(_node_ids(row), before, "A committed stat change does not rebuild the HUD.")
+	assert_eq((labels["physical_atk"] as Label).text, "P ATK  12")
+	assert_eq((labels["magic_atk"] as Label).text, "M ATK  44")
+	assert_eq((labels["physical_def"] as Label).text, "P DEF  19")
+	assert_eq((labels["magic_def"] as Label).text, "M DEF  11")

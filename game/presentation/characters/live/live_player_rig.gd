@@ -6,6 +6,7 @@ const Body = preload("res://game/presentation/characters/live/live_equipment_rig
 const WeaponLooks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const ATLAS_FLAG := "--warrior-body-atlas"
 const ATLAS_BODY_PATH := "res://game/presentation/characters/live/live_atlas_body.gd"
+const SlingshotVisual = preload("res://game/presentation/characters/live/slingshot_r01_visual.gd")
 const MotionSampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
 const DaggerCue = preload("res://game/presentation/characters/live/dagger_contact_cue.gd")
 const DaggerTrack = preload("res://game/presentation/characters/live/dagger_motion_track.gd")
@@ -43,6 +44,14 @@ var _live_hurt_pending := false
 var _typed_family: StringName = &""
 var _dagger_equipped := false
 var _gloves_equipped := false
+var _slingshot_equipped := false
+var _slingshot_drawing := false
+# Keep one admitted recoil through a presentation frame even when 4× consumes
+# several resolved ticks before drawing. Zero means no pending recoil.
+var _slingshot_recoil_face := 0.0
+# Only the displayed skeleton may use the shot side; _facing remains START
+# and movement authority until the existing facing window closes.
+var _body_shot_face := 0.0
 var _gloves_hit_tick := -1
 var _gloves_recover_tick := -1
 var _gloves_recover_from: Dictionary = {}
@@ -70,6 +79,7 @@ func _build_rig() -> void:
         remove_child(child)
         child.free()
     _render_pose.clear()
+    _body_shot_face = 0.0
     _motion_ready = _motion.load_library()
     if not _motion_ready:
         push_error("Locked player motion load failed: "+_motion.library.error)
@@ -95,6 +105,8 @@ func _class_gear() -> String:
         return "dagger"
     if class_id==&"base" and (_typed_family==&"gloves" or (_typed_family==&"" and _gloves_equipped)):
         return "gloves"
+    if class_id==&"base" and (_typed_family==&"slingshot" or (_typed_family==&"" and _slingshot_equipped)):
+        return "slingshot"
     return "staff" if class_id==&"mage" or _typed_family==&"wand" else "sword"
 
 
@@ -106,6 +118,7 @@ func set_typed_weapon_family(family: StringName) -> void:
     _typed_family = next
     _typed_action = {}
     _slingshot_facing_window = {}
+    _slingshot_recoil_face = 0.0
     _clear_dagger_motion()
     _clear_gloves_motion()
     # The sequence fence belongs to this actor/rig, not to equipped art.
@@ -117,13 +130,13 @@ func set_typed_weapon_family(family: StringName) -> void:
 
 
 func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
-    var was_active := not _typed_action.is_empty()
+    var was_active := not _typed_action.is_empty() or not _slingshot_facing_window.is_empty()
     if _typed_family!=&"" and actor!=null and actor_ref.equals(actor.actor) and generation==actor_ref.generation:
         # The host increments before it publishes its snapshot. It names the next tick.
         _resolved_tick = maxi(_resolved_tick, tick-1)
         if not _slingshot_facing_window.is_empty() and _resolved_tick>int(_slingshot_facing_window.end_tick):
             _slingshot_facing_window = {}
-        if was_active and resolved_action_pose_time()<0.0:
+        if not _typed_action.is_empty() and resolved_action_pose_time()<0.0:
             _typed_action = {}
             _clear_dagger_motion()
             _clear_gloves_motion()
@@ -171,19 +184,39 @@ func apply_typed_action_event(row: Dictionary) -> bool:
     return true
 
 
-## Facing only: the bridge already matches the current attempt and character.
-## Never pass Sling to the Sword pose sampler or turn from release/contact.
+## The bridge matches attempt and character. START still owns logical facing;
+## a matching flight receipt may align the shooting art, never movement/aim.
 func _apply_slingshot_facing_event(row: Dictionary) -> bool:
     if (not row.is_read_only() or row.get("origin_family_id")!=&"slingshot"
             or row.get("delivery_kind")!=ActionDef.PROJECTILE):
         return false
     var sequence := int(row.get("action_instance_id",0))
     var id := StringName(row.get("action_def_id",""))
-    if row.get("type")==SimEvent.ACTION_CANCELLED:
+    var kind: StringName = row.get("type", &"")
+    if kind in [SimEvent.ACTION_CANCELLED, SimEvent.PROJECTILE_RELEASED]:
         if (_slingshot_facing_window.is_empty() or sequence!=int(_slingshot_facing_window.action_instance_id)
                 or id!=_slingshot_facing_window.action_def_id or row.get("start_tick")!=_slingshot_facing_window.start_tick):
             return false
-        _slingshot_facing_window = {}
+        if kind==SimEvent.ACTION_CANCELLED:
+            _slingshot_facing_window = {}
+            _slingshot_recoil_face = 0.0
+        else:
+            var ordinal: int = row.get("impact_index", 0)
+            if (not _slingshot_equipped or row.get("release_tick")!=_resolved_tick
+                    or ordinal!=_slingshot_facing_window.released or ordinal>=_slingshot_facing_window.shots
+                    or _resolved_tick<_slingshot_facing_window.first_release
+                    or _resolved_tick>_slingshot_facing_window.end_tick
+                    or _resolved_tick<=_slingshot_facing_window.last_release):
+                return false
+            if ordinal==0:
+                var shot_face := _slingshot_launch_face(row)
+                if shot_face==0.0:
+                    return false
+                _slingshot_facing_window.shot_face = shot_face
+            _slingshot_facing_window.released += 1
+            _slingshot_facing_window.last_release = _resolved_tick
+            _slingshot_recoil_face = float(_slingshot_facing_window.shot_face)
+        _apply_pose()
         return true
     if (row.get("type")!=SimEvent.ACTION_STARTED or sequence<=_last_typed_action_id
             or id not in [TrialActions.normal_id(&"slingshot"), TrialActions.active_id(&"slingshot")]):
@@ -208,11 +241,32 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
     if not is_finite(dx):
         return false
     _last_typed_action_id = sequence
-    _slingshot_facing_window = {"action_instance_id": sequence, "action_def_id": id, "start_tick": start, "end_tick": end}
+    # A newer authoritative START must not replay an older shot's recoil.
+    _slingshot_recoil_face = 0.0
+    _slingshot_facing_window = {"action_instance_id": sequence, "action_def_id": id,
+        "start_tick": start, "first_release": release, "end_tick": end, "last_release": -1,
+        "shots": 1 if id==TrialActions.normal_id(&"slingshot") else 3, "released": 0, "shot_face": 0.0}
     if absf(dx)>0.01:
         _facing = signf(dx)
         _apply_facing()
+    _apply_pose()
     return true
+
+
+## Read only the first admitted flight, not the moving target or later hits.
+## A near-vertical shot has no useful horizontal side: keep the START side.
+func _slingshot_launch_face(row: Dictionary) -> float:
+    var path: Variant = row.get("trajectory")
+    if not path is Dictionary or not path.is_read_only():
+        return 0.0
+    var origin: Variant = path.get("origin")
+    var endpoint: Variant = path.get("endpoint")
+    if not (origin is Vector2 and endpoint is Vector2 and origin.is_finite() and endpoint.is_finite()):
+        return 0.0
+    var dx := (endpoint as Vector2).x-(origin as Vector2).x
+    if not is_finite(dx):
+        return 0.0
+    return signf(dx) if absf(dx)>0.01 else _facing
 
 
 func _apply_gloves_event(row: Dictionary) -> bool:
@@ -410,6 +464,7 @@ func _process(frame_delta: float) -> void:
     _clock += delta
     _step(delta)
     _apply_pose()
+    _slingshot_recoil_face = 0.0
     if _live_contact_active and _action_active and _action_t >= live_contact_time()-0.00001:
         _live_contact_reached = true
 
@@ -419,7 +474,7 @@ func live_contact_time() -> float:
 
 
 func play_combat_action(p_actor_ref: ActorRef, requested_facing: float = 0.0) -> bool:
-    if _typed_family==&"slingshot":
+    if _class_gear()=="slingshot":
         return false
     return super.play_combat_action(p_actor_ref,requested_facing)
 
@@ -471,6 +526,7 @@ func play_death(p_actor_ref: ActorRef) -> bool:
     if accepted:
         _typed_action = {}
         _slingshot_facing_window = {}
+        _slingshot_recoil_face = 0.0
         _clear_dagger_motion()
         _clear_gloves_motion()
         _live_contact_active = false
@@ -484,7 +540,10 @@ func _apply_facing() -> void:
     # Never also reflect the outer node: that would double-mirror equipment.
     scale = Vector2.ONE*display_scale
     if is_instance_valid(_body) and _body.is_node_ready():
-        _body.set_facing_left(_facing<0.0)
+        _body.set_facing_left(_rendered_facing()<0.0)
+
+func _rendered_facing() -> float:
+    return _body_shot_face if _body_shot_face!=0.0 else _facing
 
 ## Compute the direction without mutating the displayed pose. PlayerRig applies this
 ## value only when the associated visual action actually begins.
@@ -507,10 +566,15 @@ func _allows_movement_facing() -> bool:
 func _apply_gear() -> void:
     var was_dagger := _dagger_equipped
     var had_gloves := _gloves_equipped
+    var had_slingshot := _slingshot_equipped
     var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
     var look := WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot) if weapon != null else null
     _dagger_equipped = class_id==&"base" and not WeaponLooks.registered_dagger(look).is_empty()
     _gloves_equipped = class_id==&"base" and not WeaponLooks.registered_gloves(look).is_empty()
+    _slingshot_equipped = class_id==&"base" and not WeaponLooks.registered_slingshot(look).is_empty()
+    if had_slingshot and not _slingshot_equipped:
+        _slingshot_facing_window = {}
+        _slingshot_recoil_face = 0.0
     if is_instance_valid(_body) and _body.is_node_ready() and weapon != null:
         _body.apply_looks(_gear)
     if was_dagger and not _dagger_equipped:
@@ -519,7 +583,7 @@ func _apply_gear() -> void:
     if had_gloves and not _gloves_equipped:
         _typed_action = {}
         _clear_gloves_motion()
-    if was_dagger!=_dagger_equipped or had_gloves!=_gloves_equipped:
+    if was_dagger!=_dagger_equipped or had_gloves!=_gloves_equipped or had_slingshot!=_slingshot_equipped:
         _apply_pose()
 
 func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
@@ -549,7 +613,7 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     elif _hurt_active:
         clip = "hit"
         time = _hurt_t
-    elif _action_active and _typed_family!=&"slingshot" and gear not in ["dagger","gloves"]:
+    elif _action_active and gear not in ["dagger","gloves","slingshot"]:
         clip = _motion.attack_id(gear)
         time = _action_t
     elif _preview_mode and _preview_kind==&"dash":
@@ -564,11 +628,29 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
         _render_pose = _motion.sample(gear,_clock,_phase,_run_weight,clip,time,ready_controls)
     else:
         _render_pose = RigMotion.solve_controls(owned_controls)
+    _slingshot_drawing = false
+    var recoil := _slingshot_recoil_face != 0.0
+    var cue := _slingshot_facing_window
+    if (_slingshot_equipped and _render_gear=="slingshot" and not _hurt_active
+            and (recoil or (not cue.is_empty() and _resolved_tick<cue.end_tick))):
+        var draw := 0.0
+        if not recoil and int(cue.released)<int(cue.shots):
+            var lead := int(cue.start_tick) if int(cue.released)==0 else int(cue.last_release)+2
+            draw = smoothstep(0.0,5.0,float(_resolved_tick-lead))
+        if SlingshotVisual.pose_draw(_render_pose,draw):
+            _slingshot_drawing = true
+            _render_clip = "slingshot_recoil" if recoil else "slingshot_draw"
     _sync_body()
 
 func _sync_body() -> void:
     if is_instance_valid(_body) and _body.is_node_ready() and not _render_pose.is_empty():
-        _body.sample_equipment(_render_pose,_render_gear)
+        var shot_face := 0.0
+        if _slingshot_drawing:
+            shot_face = _slingshot_recoil_face if _slingshot_recoil_face!=0.0 else float(_slingshot_facing_window.get("shot_face",0.0))
+        if shot_face!=_body_shot_face:
+            _body_shot_face = shot_face
+            _body.set_facing_left(_rendered_facing()<0.0)
+        _body.sample_equipment(_render_pose,_render_gear,1.0 if _slingshot_drawing else 0.0)
 
 func body_renderer() -> Body:
     return _body
@@ -592,7 +674,7 @@ func anchor(anchor_name: StringName) -> Node2D:
 
 func rig_local(node: Node2D,offset: Vector2 = Vector2.ZERO) -> Vector2:
     var point := super.rig_local(node,offset)
-    point.x *= _facing
+    point.x *= _rendered_facing()
     return point
 
 func _bounds(p: Dictionary,gear: String) -> Rect2:
@@ -609,6 +691,9 @@ func _bounds(p: Dictionary,gear: String) -> Rect2:
         for wrist: String in ["r_wrist","l_wrist"]:
             var point: Vector2 = p[wrist]
             box = box.expand(point-Vector2(32,32)).expand(point+Vector2(32,32))
+    elif gear=="slingshot":
+        var wrist: Vector2 = p["r_wrist"]
+        box = box.expand(wrist+Vector2(48,48)).expand(wrist-Vector2(48,48))
     elif gear!="none":
         var grip: Vector2 = p["r_wrist"]
         var direction: Vector2 = p["sword"]
@@ -634,7 +719,7 @@ func preview_bounds() -> Rect2:
     if not _motion_ready:
         return Rect2(Vector2(-20,-60),Vector2(40,60))
     var gear := _class_gear()
-    if gear in ["dagger","gloves"]:
+    if gear in ["dagger","gloves","slingshot"]:
         return neutral_bounds()
     var clip := _motion.attack_id(gear)
     var box := _bounds(_motion.sample(gear,0.0,0.0,0.0,"",0.0),gear)

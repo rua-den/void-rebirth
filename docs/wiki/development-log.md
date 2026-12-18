@@ -1,5 +1,12 @@
 # Development log
 
+## 2026-12-18 · W2 Pack stats and Wooden Slingshot R01
+
+Presentation changes after [`a8828aae`](https://github.com/rua-den/void-rebirth/commit/a8828aae22b438f5be265db4411eba10cd1a3de2). [Current status](../maintenance/FINAL_STATUS.md) distinguishes code, target-device qualification and progression timing.
+
+- W2 shows five labelled Pack stat icons; combat HUD attacks and defenses update beside the existing health display. Existing Tab/Enter navigation is retained.
+- Wooden Slingshot R01 is registered for the live Base rig. The Pack still uses its SLG fallback and the equipped Base menu preview does not display the R01 prop. No projectile, targeting, progression or save rules changed.
+
 ## 2026-12-18 · Emberguard art and Slingshot start-facing
 
 Playable source [`9fb66ec`](https://github.com/rua-den/void-rebirth/commit/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1) on the owner F5 branch. No new gear, Rank I combat, reward rules or release are implied.

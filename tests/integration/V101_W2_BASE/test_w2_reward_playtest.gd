@@ -652,3 +652,73 @@ func test_earned_base_point_commits_from_the_menu_and_survives_cold_launch() -> 
 	if primary != null:
 		assert_eq(primary.family_id(), &"gloves")
 		assert_eq(primary.value_q(AttributeAllocation.STR), 10300)
+
+
+func _send_keyboard_key(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		_view.push_input(event)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _tab_to(button_name: String, max_tabs: int = 12) -> bool:
+	var visited: Array[String] = []
+	for step: int in range(max_tabs + 1):
+		var focused := _view.gui_get_focus_owner()
+		visited.append(String(focused.name) if focused != null else "<none>")
+		if focused is Button and focused.name == button_name and not focused.disabled:
+			return true
+		if step < max_tabs:
+			await _send_keyboard_key(KEY_TAB)
+	assert_true(false, "Tab did not reach %s; visited %s" % [button_name, str(visited)])
+	return false
+
+
+func test_keyboard_only_pack_equip_start_four_times_and_return() -> void:
+	if not _guard():
+		return
+	var main := _mount(PackedStringArray())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	assert_not_null(game)
+	if game == null:
+		return
+	assert_eq(game.get_read_model().w2_reward_mode, "approved_trial")
+	assert_true(game.get_read_model().equipment.is_empty(), "Start with the actual unequipped Base profile.")
+	assert_false(game.get_read_model().can_start)
+	if not await _tab_to("MenuInventory"):
+		return
+	await _send_keyboard_key(KEY_ENTER)
+	assert_not_null(main.find_child("PackAndEquipment", true, false))
+	if not await _tab_to("Inspect_item_1"):
+		return
+	await _send_keyboard_key(KEY_ENTER)
+	if not await _tab_to("Equip_item_1"):
+		return
+	await _send_keyboard_key(KEY_ENTER)
+	var equipped: Dictionary = game.get_read_model().equipment.get("weapon", {})
+	assert_eq(equipped.get("item_instance_id"), "item_1")
+	assert_true(game.get_read_model().can_start)
+	if not await _tab_to("MenuInventory"):
+		return
+	await _send_keyboard_key(KEY_ENTER)
+	assert_null(main.find_child("PackAndEquipment", true, false))
+	if not await _tab_to("StartRun"):
+		return
+	await _send_keyboard_key(KEY_ENTER)
+	assert_eq(game.get_read_model().app_state, "RUNNING")
+	assert_eq(int(game.get_read_model().time_scale), 1)
+	if not await _tab_to("Speed_4"):
+		return
+	await _send_keyboard_key(KEY_ENTER)
+	assert_eq(int(game.get_read_model().time_scale), 4)
+	if not await _tab_to("ReturnToMenu"):
+		return
+	await _send_keyboard_key(KEY_ENTER)
+	assert_eq(game.get_read_model().app_state, "MENU")
+	assert_eq(game.get_read_model().equipment.get("weapon", {}).get("item_instance_id"), "item_1")

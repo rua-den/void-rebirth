@@ -16,7 +16,12 @@ const _DAGGER_R01_ICON: Texture2D = preload("res://assets/characters/equipment/w
 # Icon SHA-256: f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a
 const _GLOVES_R01_ATLAS: Texture2D = preload("res://assets/characters/equipment/w2_r01/emberguard_gauntlets_atlas.png")
 const _GLOVES_R01_ICON: Texture2D = preload("res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png")
-enum Readiness { UNAVAILABLE, SEALED_W1, REVIEW_ONLY }
+# Wooden Slingshot R01 from art/production-assets at 5f14c9c81908d33f291793a51d6bd8bcea29336d.
+# Atlas SHA-256: 565514212aee67433c34671cf1b7e16a01e23193255b2895aee7c4aa876090f1
+# Icon SHA-256: d49f7dabe0d55b44cafc5fa52c6672d8e1c89bb756409df0d5e6cbf924f52487
+const _SLINGSHOT_R01_ATLAS: Texture2D = preload("res://assets/characters/equipment/w2_r01/wooden_slingshot_atlas.png")
+const _SLINGSHOT_R01_ICON: Texture2D = preload("res://assets/characters/equipment/w2_r01/wooden_slingshot_icon.png")
+enum Readiness { UNAVAILABLE, SEALED_W1, REVIEW_ONLY, RUNTIME_W2 }
 
 const _V2_IDS := {
 	&"sword": &"w2_trial_v2_sword",
@@ -74,8 +79,8 @@ static func find_trial_look(template_id: StringName, family: StringName, slot: S
 	return find_look(template_id, family, slot)
 
 
-## A mismatch is not an eligible visual. A valid Slingshot identity returns
-## explicit UNAVAILABLE. Glove armor is never a weapon, regardless of its name.
+## A mismatch is not an eligible visual. Glove armor is never a weapon,
+## regardless of its name.
 static func find_look(template_id: StringName, family: StringName, slot: StringName) -> Look:
 	var trial := trial_template_id(family)
 	if slot != &"weapon" or trial == &"":
@@ -92,6 +97,9 @@ static func find_look(template_id: StringName, family: StringName, slot: StringN
 			look.readiness = Readiness.SEALED_W1
 			look.art_name = sealed["name"]
 			look.sealed_template_id = sealed["id"]
+	elif family == &"slingshot" and not registered_slingshot(look).is_empty():
+		look.readiness = Readiness.RUNTIME_W2
+		look.art_name = "Wooden Slingshot R01"
 	elif _CANDIDATES.has(family):
 		look.readiness = Readiness.REVIEW_ONLY
 		look.candidate = _CANDIDATES[family].duplicate(true)
@@ -130,3 +138,13 @@ static func registered_gloves(look: Look) -> Dictionary:
 			{"mount": "off_hand", "region": Rect2(165, 0, 165, 213), "pivot": Vector2(75, 69), "z": -1},
 		],
 	}
+
+
+## The held multipart atlas and Pack icon share one fail-closed identity.
+static func registered_slingshot(look: Look) -> Dictionary:
+	if (look == null or look.template_id != trial_template_id(&"slingshot")
+			or look.family_id != &"slingshot" or look.slot_id != &"weapon"):
+		return {}
+	if _SLINGSHOT_R01_ATLAS.get_size() != Vector2(234, 164) or _SLINGSHOT_R01_ICON.get_size() != Vector2(128, 128):
+		return {}
+	return {"atlas": _SLINGSHOT_R01_ATLAS, "icon": _SLINGSHOT_R01_ICON}

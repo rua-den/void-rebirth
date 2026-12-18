@@ -44,7 +44,7 @@ func _right_and_left_tool_positions(kit: V101W2VisibleWeaponKit, parts: Array[Sp
 func test_exact_identity_map_for_five_families_without_bow_art_or_glove_armor_alias() -> void:
 	var expected := {
 		&"sword": Looks.Readiness.SEALED_W1,
-		&"slingshot": Looks.Readiness.UNAVAILABLE,
+		&"slingshot": Looks.Readiness.RUNTIME_W2,
 		&"wand": Looks.Readiness.SEALED_W1,
 		&"gloves": Looks.Readiness.REVIEW_ONLY,
 		&"dagger": Looks.Readiness.REVIEW_ONLY,
@@ -61,8 +61,14 @@ func test_exact_identity_map_for_five_families_without_bow_art_or_glove_armor_al
 		assert_eq(art.slot_id, &"weapon")
 		if family == &"slingshot":
 			assert_true(art.candidate.is_empty())
-			assert_eq(art.art_name, "")
+			assert_eq(art.art_name, "Wooden Slingshot R01")
 			assert_eq(art.sealed_template_id, &"")
+			var registered := Looks.registered_slingshot(art)
+			assert_not_null(registered.get("icon"))
+			var icon: Texture2D = registered.get("icon")
+			if icon != null:
+				assert_eq(FileAccess.get_sha256(icon.resource_path),
+					"d49f7dabe0d55b44cafc5fa52c6672d8e1c89bb756409df0d5e6cbf924f52487")
 	assert_eq(ids.size(), 5)
 	assert_null(Looks.find_look(&"w2_trial_v2_gloves", &"gloves", &"gloves"))
 	assert_null(Looks.find_look(&"w1_starter_sword", &"slingshot", &"weapon"))
@@ -92,7 +98,7 @@ func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_moun
 	assert_eq(original_count, 17)
 	var mount := body.mount_node("main_hand") as Node2D
 	var off_mount := body.mount_node("off_hand") as Node2D
-	var expected_count := {&"sword": 1, &"slingshot": 0, &"wand": 1, &"gloves": 2, &"dagger": 1}
+	var expected_count := {&"sword": 1, &"slingshot": 1, &"wand": 1, &"gloves": 2, &"dagger": 1}
 	for family: StringName in FAMILIES:
 		assert_true(kit.select_family(family))
 		assert_eq(kit.fixture_family(), family)
@@ -103,14 +109,6 @@ func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_moun
 		assert_eq(parts.size(), expected_count[family], String(family))
 		if parts.size() != expected_count[family]:
 			continue
-		if family == &"slingshot":
-			assert_null(kit.shown_icon())
-			assert_eq(body.get_equipment(), "none")
-			assert_false(body.weapon_node().visible)
-			var prior := body.registered_weapon_sprite()
-			assert_true(prior == null or not prior.visible)
-			assert_true(kit.art_error().contains("không dùng mẫu Cung"))
-			continue
 		assert_not_null(kit.shown_icon())
 		assert_eq(kit.shown_icon().get_size(), Vector2(128, 128))
 		assert_eq(kit.art_error(), "")
@@ -118,7 +116,13 @@ func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_moun
 		for part: Sprite2D in parts:
 			assert_true(part.texture is AtlasTexture)
 			assert_true(part.visible)
-		if family == &"sword" or family == &"wand":
+		if family == &"slingshot":
+			assert_eq(kit.shown_part_ids(), ["fork"] as Array[String])
+			assert_eq(parts[0].get_parent(), mount)
+			assert_eq(parts[0].offset, Vector2(-52, -119))
+			assert_eq((parts[0].texture as AtlasTexture).region, Rect2(0, 0, 104, 164))
+			assert_false(body.weapon_node().visible, "No stock sword, staff, bow or other registered prop.")
+		elif family == &"sword" or family == &"wand":
 			var expected := Looks.W1_LOOKS.find_look(&"w1_starter_sword" if family == &"sword" else &"w1_starter_wand")
 			assert_true(is_same(body.registered_weapon_sprite(), parts[0]))
 			assert_eq((parts[0].texture as AtlasTexture).atlas, expected["atlas"])
@@ -189,7 +193,7 @@ func test_editor_kit_fits_two_unscaled_viewports_and_never_claims_live_cooldown(
 			else:
 				assert_eq(base.text, "Hồi chiêu gốc · Chưa có dữ liệu")
 			if family == &"slingshot":
-				assert_true(source.text.contains("Chưa có art đúng dòng"))
+				assert_true(source.text.contains("Art W2 đang dùng"))
 			elif family in [&"gloves", &"dagger"]:
 				assert_true(source.text.contains("chưa duyệt lắp"))
 			else:
@@ -250,11 +254,19 @@ func _assert_live_seal(rig: LiveRig, family: StringName) -> void:
 	assert_true(held.global_transform.is_equal_approx(initial), "Mirror probe leaves the original pose intact.")
 
 
-func _assert_neutral_on_live_body(rig: LiveRig) -> void:
+func _assert_sling_on_live_body(rig: LiveRig) -> void:
 	var body := rig.body_renderer()
-	assert_true(body.uses_neutral_w2_weapon())
+	assert_false(body.uses_neutral_w2_weapon())
 	assert_false(body.weapon_node().is_visible_in_tree(), "No borrowed sword, staff or previous sprite.")
-	assert_true(body.mount_node("main_hand").is_visible_in_tree(), "The original hand mount remains visible.")
+	var fork := body.slingshot_fork()
+	assert_not_null(fork)
+	if fork != null:
+		assert_true(fork.is_visible_in_tree())
+		assert_eq(fork.get_parent(), body.mount_node("main_hand"))
+		assert_true(fork.global_position.is_equal_approx(body.mount_node("main_hand").global_position))
+		assert_false(fork.flip_h)
+		assert_eq(FileAccess.get_sha256((fork.texture as AtlasTexture).atlas.resource_path),
+			"565514212aee67433c34671cf1b7e16a01e23193255b2895aee7c4aa876090f1")
 	var sprite: Sprite2D = body.registered_weapon_sprite()
 	assert_true(sprite == null or (sprite.texture == null and not sprite.is_visible_in_tree()))
 
@@ -301,11 +313,11 @@ func test_exact_w2_weapon_equipment_updates_the_existing_live_body_without_cross
 
 	rig.set_typed_weapon_family(&"slingshot")
 	rig.apply_equipment(_equipment(Looks.trial_template_id(&"slingshot"), &"slingshot"))
-	_assert_neutral_on_live_body(rig)
+	_assert_sling_on_live_body(rig)
 	for part: Sprite2D in body.registered_glove_sprites():
 		assert_false(part.is_visible_in_tree(), "Switched family must not show Emberguard cuffs.")
 	await get_tree().process_frame
-	_assert_neutral_on_live_body(rig)
+	_assert_sling_on_live_body(rig)
 
 	rig.set_typed_weapon_family(&"sword")
 	rig.apply_equipment(_equipment(Looks.trial_template_id(&"sword"), &"sword"))
@@ -353,7 +365,11 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 			preview.play_action()
 			assert_false(rig.rendered_motion_id().begins_with("slash"), "No borrowed Sword swing in the Gloves portrait.")
 		else:
-			_assert_neutral_on_live_body(rig)
+			# The existing non-Base menu path is unchanged pending the UI art binding.
+			var body := rig.body_renderer()
+			assert_true(body.uses_neutral_w2_weapon())
+			assert_false(body.weapon_node().is_visible_in_tree())
+			assert_false(body.slingshot_fork().is_visible_in_tree())
 			preview.play_action()
 			assert_eq(rig.rendered_motion_id(), "combat_idle", "Do not preview a false Sword strike.")
 	var unselected := Classes.make_preview("base",
@@ -743,6 +759,16 @@ func test_slingshot_normal_right_and_active_left_also_own_their_starts() -> void
 
 
 func test_slingshot_active_release_freezes_heading_after_real_target_crossing() -> void:
+	_exercise_slingshot_crossing(-1.0, 1, false)
+
+
+func test_slingshot_rendered_release_faces_actual_trajectory_after_pre_release_crossing() -> void:
+	for side: float in [-1.0, 1.0]:
+		for action_index: int in [0, 1]:
+			_exercise_slingshot_crossing(side, action_index, true)
+
+
+func _exercise_slingshot_crossing(start_side: float, action_index: int, before_first_release: bool) -> void:
 	var diag := ValidationResult.new()
 	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
 	assert_not_null(policy, diag.summary())
@@ -752,10 +778,11 @@ func test_slingshot_active_release_freezes_heading_after_real_target_crossing() 
 	assert_not_null(loadout, diag.summary())
 	if loadout == null:
 		return
+	var action_id := loadout.actions[action_index].action_id
 	var host := SimulationHost.new()
 	assert_true(host.start(1, diag, 63, &"char_1", true), diag.summary())
 	var player := host.register_actor(loadout.player_spawn(&"char_1", 1, Vector2.ZERO), diag)
-	var target := host.register_actor(_dagger_test_foe(Vector2(-0.1, 0)), diag)
+	var target := host.register_actor(_dagger_test_foe(Vector2(0.1 * start_side, 0)), diag)
 	assert_true(diag.is_valid() and not player.is_none() and not target.is_none(), diag.summary())
 	if player.is_none() or target.is_none():
 		host.stop()
@@ -773,12 +800,13 @@ func test_slingshot_active_release_freezes_heading_after_real_target_crossing() 
 	if rig == null:
 		host.stop()
 		return
-	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, loadout.actions[1].action_id)), &"")
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, action_id)), &"")
 	var start: Dictionary = {}
 	var releases: Array[int] = []
 	var crossed := false
-	var crossing_requested := false
-	var move_sequence := 2
+	var first_release := -1
+	var coalesced := false
+	var launch_face := -start_side if before_first_release else start_side
 	for i: int in 85:
 		var step := host.step()
 		var snapshot := host.snapshot()
@@ -786,33 +814,52 @@ func test_slingshot_active_release_freezes_heading_after_real_target_crossing() 
 		CombatPresentationBridge.observe_snapshot(view, snapshot)
 		var release_seen := false
 		var target_x := snapshot.find(target).actor.position.x
+		crossed = crossed or signf(target_x) == -start_side
 		for row: Dictionary in rows:
-			if row.get("type") == SimEvent.ACTION_STARTED and row.get("action_def_id") == loadout.actions[1].action_id:
+			if row.get("action_def_id") != action_id:
+				continue
+			if row.get("type") == SimEvent.ACTION_STARTED:
 				start = row
 				assert_eq(row.target_id, target.actor_id)
-				assert_eq(rig.facing_direction(), 1.0, "START does not turn until its resolved receipt is applied.")
-			if row.get("type") == SimEvent.PROJECTILE_RELEASED and row.get("action_def_id") == loadout.actions[1].action_id:
+				assert_eq(rig.facing_direction(), 1.0, "No turn before the actual START receipt.")
+				if before_first_release:
+					assert_eq(host.submit_move(MoveIntent.toward_point(2, target, Vector2(-4.0 * start_side, 0), 0.0)), &"")
+			elif row.get("type") == SimEvent.PROJECTILE_RELEASED:
 				var flight: Dictionary = row.trajectory
 				var delta: Vector2 = flight.endpoint - flight.origin
-				assert_eq(signf(delta.x), -1.0, "Every active arrow keeps the original leftward release heading.")
 				var impact := int(row.get("impact_index", 0))
 				releases.append(impact)
 				release_seen = true
-				if impact > 0:
-					assert_gt(target_x, 0.0, "The target crossed before the next active arrow was released.")
-					crossed = true
-				if impact == 0 and not crossing_requested:
-					assert_eq(host.submit_move(MoveIntent.toward_point(move_sequence, target, Vector2(4, 0), 0.0)), &"")
-					move_sequence += 1
-					crossing_requested = true
+				assert_eq(signf(delta.x), launch_face, "The authoritative flight does not change with the art.")
+				if impact == 0:
+					first_release = step.tick
+					assert_eq(crossed, before_first_release, "Distinguish a crossing before first release from one after it.")
+					if not before_first_release:
+						assert_eq(host.submit_move(MoveIntent.toward_point(2, target, Vector2(-4.0 * start_side, 0), 0.0)), &"")
+				else:
+					assert_true(crossed, "The target has crossed before a subsequent arrow.")
 		CombatPresentationBridge.apply_resolved(view, rows, model)
+		var fork := rig.body_renderer().slingshot_fork()
+		if not start.is_empty() and step.tick < int(start.end_tick):
+			assert_eq(rig.facing_direction(), start_side, "Logical START direction is unchanged throughout the action.")
+			assert_eq(signf(fork.global_transform.determinant()), start_side if releases.is_empty() else launch_face,
+				"Actor art stays at START before release and the admitted launch side afterward.")
 		if release_seen:
-			assert_eq(rig.facing_direction(), -1.0, "A release cannot flip the rig after the committed START.")
-		if not start.is_empty() and step.tick <= int(start.end_tick):
-			assert_eq(rig.facing_direction(), -1.0, "The active lifetime owns the original facing.")
-	assert_false(start.is_empty(), "Real SimulationHost emitted the active START.")
-	assert_eq(releases, [0, 1, 2], "The real active release emitted all three ordered arrows.")
-	assert_true(crossing_requested and crossed, "The requested target crossed after the first real release.")
+			assert_eq(rig.rendered_motion_id(), "slingshot_recoil")
+			_assert_sling_draw_geometry(rig, launch_face, true)
+		elif first_release >= 0 and step.tick == first_release + 1:
+			assert_eq(rig.rendered_motion_id(), "slingshot_recoil", "A second simulation tick alone cannot consume the recoil.")
+			rig._process(0.0)
+			assert_eq(rig.rendered_motion_id(), "slingshot_recoil")
+			_assert_sling_draw_geometry(rig, launch_face, true)
+			coalesced = true
+		else:
+			rig._process(0.0)
+	assert_false(start.is_empty(), "Real SimulationHost emitted its START.")
+	assert_eq(releases, [0] if action_index == 0 else [0, 1, 2], "Observe every authoritative release.")
+	assert_true(crossed and coalesced)
+	assert_eq(signf(rig.body_renderer().slingshot_fork().global_transform.determinant()), start_side,
+		"The shot-only mirror does not leak into the idle body after the action.")
 	host.stop()
 
 
@@ -851,7 +898,7 @@ func _exercise_both_sling_starts(normal_facing: float) -> void:
 	if rig == null:
 		host.stop()
 		return
-	_assert_neutral_on_live_body(rig)
+	_assert_sling_on_live_body(rig)
 	assert_false(view.play_combat_action(player, Vector2(-105, 0)), "The legacy attack path cannot turn or swing typed Sling.")
 	assert_eq(rig.facing_direction(), 1.0)
 	if normal_facing > 0.0:
@@ -914,6 +961,15 @@ func _exercise_both_sling_starts(normal_facing: float) -> void:
 						view.set_player_equipment(sling_row)
 			CombatPresentationBridge.apply_resolved(view, rows, model)
 			assert_eq(rig.resolved_action_pose_time(), -1.0, "Sling START never activates the stock Sword pose sampler.")
+			if not start.is_empty() and step.tick == int(start.start_tick) + 6:
+				_assert_sling_draw_geometry(rig, facing, false)
+			if not start.is_empty() and step.tick == int(start.release_tick) + 1:
+				# One more simulation tick arrived before any presentation callback.
+				assert_eq(rig.rendered_motion_id(), "slingshot_recoil", "Recoil survives a coalesced tick.")
+				rig._process(0.0)
+				assert_eq(rig.rendered_motion_id(), "slingshot_recoil", "The first presentation frame shows recoil.")
+				rig._process(0.0)
+				assert_eq(rig.rendered_motion_id(), "slingshot_draw", "A receipt triggers recoil once, not once per tick.")
 			assert_ne(rig.rendered_motion_id(), "slash_1")
 			assert_eq(view.fx_layer().count_kind(FxEffect.Kind.SLASH), 0)
 			for row: Dictionary in rows:
@@ -926,6 +982,8 @@ func _exercise_both_sling_starts(normal_facing: float) -> void:
 				match row.type:
 					SimEvent.ACTION_STARTED:
 						assert_eq(rig.facing_direction(), facing, "Own real START turns before release.")
+						assert_eq(rig.rendered_motion_id(), "slingshot_draw")
+						_assert_sling_draw_geometry(rig, facing, true)
 						assert_eq(signf(grip.global_transform.determinant()), facing, "Original skeleton mirrors exactly once.")
 						var duplicate := row.duplicate()
 						duplicate["target_position"] = -row.target_position
@@ -933,6 +991,9 @@ func _exercise_both_sling_starts(normal_facing: float) -> void:
 						CombatPresentationBridge.apply_resolved(view, [duplicate], model)
 						assert_eq(rig.facing_direction(), facing, "A replay with different aim cannot turn the rig.")
 					SimEvent.PROJECTILE_RELEASED:
+						assert_eq(rig.rendered_motion_id(), "slingshot_recoil")
+						_assert_sling_draw_geometry(rig, facing, true)
+						assert_false(rig.apply_typed_action_event(row), "Duplicate receipt cannot restart recoil.")
 						var flight: Dictionary = row.trajectory
 						var delta: Vector2 = flight.endpoint - flight.origin
 						assert_eq(signf(delta.x), facing, "Independent actual flight heading matches START in this fixture.")
@@ -960,6 +1021,31 @@ func _exercise_both_sling_starts(normal_facing: float) -> void:
 		if shot == 1:
 			assert_true(move_restored, "Ownership ends with the action, not the latest projectile contact.")
 	host.stop()
+
+
+func _assert_sling_draw_geometry(rig: LiveRig, facing: float, relaxed: bool) -> void:
+	var body := rig.body_renderer()
+	var fork := body.slingshot_fork()
+	var pouch := body.find_child("SlingshotPouchR01", true, false) as Sprite2D
+	assert_not_null(pouch)
+	if pouch == null:
+		return
+	assert_true(pouch.is_visible_in_tree())
+	assert_eq(pouch.get_parent(), body.mount_node("off_hand"))
+	assert_eq(signf(fork.global_transform.determinant()), facing)
+	assert_eq(signf(pouch.global_transform.determinant()), facing)
+	var max_span := 0.0
+	var tips := [Vector2(21, 27), Vector2(83, 27)]
+	for i: int in 2:
+		var band := body.find_child(["SlingshotElasticNear", "SlingshotElasticFar"][i], true, false) as Sprite2D
+		assert_true(band.is_visible_in_tree())
+		assert_true(band.to_global(Vector2.ZERO).is_equal_approx(fork.to_global(tips[i] + fork.offset)))
+		assert_true(band.to_global(Vector2(56, 0)).is_equal_approx(pouch.global_position))
+		max_span = maxf(max_span, band.scale.x * 56.0)
+	if relaxed:
+		assert_almost_eq(max_span, 56.0 * 0.38, 0.006)
+	else:
+		assert_gt(max_span, 56.0 * 0.38 + 1.0, "Late pull lengthens the elastic, not the original bones.")
 
 
 func _check_rejected_slingshot_starts(view: ArenaView, rig: LiveRig, start: Dictionary, model: Dictionary, facing: float) -> void:

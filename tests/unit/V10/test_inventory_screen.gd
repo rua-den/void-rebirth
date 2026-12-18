@@ -130,3 +130,43 @@ func test_every_gear_icon_key_draws_without_error() -> void:
 	await wait_process_frames(2)
 	assert_eq(keys.size(), 12, "twelve distinct icon keys")
 	assert_eq(GearIcon.tier_color(9), GearIcon.TIER_COLORS[3], "tier is clamped")
+
+
+func test_w2_stat_chips_keep_numeric_labels_and_distinct_semantic_icons() -> void:
+	var stats := {"max_hp": 217, "physical_atk": 54, "magic_atk": 17, "physical_def": 26, "magic_def": 13}
+	var panel: Control = _build({"v101": true, "w2_playtest": true, "stats": stats})["panel"]
+	var row := panel.get_node("StatRow") as HBoxContainer
+	assert_eq(row.get_child_count(), 5)
+	var expected := {
+		"max_hp": ["HP  217", "hp"],
+		"physical_atk": ["P ATK  54", "sword"],
+		"magic_atk": ["M ATK  17", "staff"],
+		"physical_def": ["P DEF  26", "shield_physical"],
+		"magic_def": ["M DEF  13", "shield_magic"],
+	}
+	for stat_id: String in expected:
+		var chip := row.get_node("Stat_" + stat_id) as Control
+		var label := chip.find_child("Value", true, false) as Label
+		var icon := chip.find_child("Icon", true, false) as TextureRect
+		assert_eq(label.text, expected[stat_id][0])
+		assert_not_null(icon.texture, stat_id)
+		if icon.texture != null:
+			assert_eq(icon.texture.resource_path.get_file(), "icon_%s.svg" % expected[stat_id][1])
+		assert_gte(icon.custom_minimum_size.x, 22.0)
+		assert_eq(icon.focus_mode, Control.FOCUS_NONE)
+
+
+func test_w2_combat_stat_strip_preserves_item_height_in_the_pack() -> void:
+	var stats := {"max_hp": 1850, "physical_atk": 420, "magic_atk": 375, "physical_def": 113, "magic_def": 90}
+	var panel: Control = _build({"app_state": "RUNNING", "v101": true, "w2_playtest": true, "stats": stats})["panel"]
+	panel.theme = preload("res://assets/ui/theme/void_theme.tres")
+	var row := panel.get_node("StatRow") as HBoxContainer
+	assert_eq(row.get_child_count(), 5)
+	assert_lte(row.get_combined_minimum_size().y, 28.0, "Do not push item actions down with a second stats line.")
+	assert_lte(row.get_combined_minimum_size().x, 500.0, "Keep the stat strip inside the Pack column.")
+	var physical := row.get_node("Stat_physical_atk") as Control
+	var label := physical.find_child("Value", true, false) as Label
+	var icon := physical.find_child("Icon", true, false) as TextureRect
+	assert_eq(label.text, "P ATK 420")
+	assert_not_null(icon.texture)
+	assert_gte(icon.custom_minimum_size.x, 19.0)

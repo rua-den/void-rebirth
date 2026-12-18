@@ -53,15 +53,18 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var stats: Dictionary = model.get("stats", {})
 	var stat_row := HBoxContainer.new()
 	stat_row.name = "StatRow"
-	stat_row.add_theme_constant_override("separation", 8)
-	var pairs: Array = [["HP", "max_hp"], ["P ATK", "physical_atk"], ["M ATK", "magic_atk"],
-		["P DEF", "physical_def"], ["M DEF", "magic_def"]] if typed else [
-			["HP", "max_hp"], ["ATK", "attack"], ["DEF", "defense"]]
-	for pair: Array in pairs:
-		var chip := widgets.chip("%s  %d" % [pair[0], int(stats.get(pair[1], 0))])
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(chip.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stat_row.add_child(chip)
+	if model.get("w2_playtest") == true:
+		widgets.build_stat_chips(stat_row, stats, true, String(model.get("app_state", "MENU")) != "MENU")
+	else:
+		stat_row.add_theme_constant_override("separation", 8)
+		var pairs: Array = [["HP", "max_hp"], ["P ATK", "physical_atk"], ["M ATK", "magic_atk"],
+			["P DEF", "physical_def"], ["M DEF", "magic_def"]] if typed else [
+				["HP", "max_hp"], ["ATK", "attack"], ["DEF", "defense"]]
+		for pair: Array in pairs:
+			var chip := widgets.chip("%s  %d" % [pair[0], int(stats.get(pair[1], 0))])
+			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			(chip.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			stat_row.add_child(chip)
 	panel.add_child(stat_row)
 
 	var notice: String = String(model.get("last_message", ""))

@@ -84,6 +84,11 @@ func select_family(family: StringName) -> bool:
 				_source_label.text = "Art W1 đã duyệt\n" + look.art_name
 			else:
 				_fail_art("Không xác minh được art W1; không dùng art thay thế.")
+		Looks.Readiness.RUNTIME_W2:
+			if _show_runtime_slingshot(look):
+				_source_label.text = "Art W2 đang dùng\n" + look.art_name
+			else:
+				_fail_art("Không xác minh được art W2; không dùng art thay thế.")
 		Looks.Readiness.REVIEW_ONLY:
 			if _show_candidate(look):
 				_source_label.text = "Mẫu xem thử, chưa duyệt lắp\n" + look.art_name
@@ -173,6 +178,22 @@ func _show_sealed(look: Looks.Look) -> bool:
 	_icon.texture = native["icon"]
 	_shown_sprites.append(sprite)
 	_shown_parts.append("sealed_" + String(look.family_id))
+	return true
+
+
+func _show_runtime_slingshot(look: Looks.Look) -> bool:
+	var registered := Looks.registered_slingshot(look)
+	if registered.is_empty():
+		return false
+	_body.apply_looks(GearDisplay.from_equipment({"weapon": {"template_id": String(look.template_id),
+		"weapon_family": String(look.family_id), "slot_id": "weapon"}}))
+	_body.sample_equipment(_pose, "slingshot")
+	var sprite := _body.slingshot_fork()
+	if sprite == null or not sprite.visible:
+		return false
+	_icon.texture = registered["icon"]
+	_shown_sprites.append(sprite)
+	_shown_parts.append("fork")
 	return true
 
 

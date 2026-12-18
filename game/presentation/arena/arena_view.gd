@@ -204,6 +204,8 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 					rig.apply_typed_action_event(row)
 			SimEvent.PROJECTILE_RELEASED:
 				if not _terminal_retained:
+					if rig != null and _typed_player_family == &"slingshot":
+						rig.apply_typed_action_event(row)
 					feedback.append(row)
 			SimEvent.ACTION_MISSED:
 				if (rig != null and _typed_player_family in [&"dagger", &"gloves"]

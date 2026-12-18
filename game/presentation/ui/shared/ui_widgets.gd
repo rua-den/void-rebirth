@@ -13,6 +13,14 @@ const _GOOD := VoidTokens.HP_GOOD
 const FONT_SCALE: float = 1.3
 const BUTTON_FONT_SIZE: int = 18
 const PACK_ICON_EXTENT: int = 30
+# Display metadata only. Pack and HUD read the same authoritative values.
+const STAT_MARKS := {
+	"max_hp": ["HP", "hp"],
+	"physical_atk": ["P ATK", "sword"],
+	"magic_atk": ["M ATK", "staff"],
+	"physical_def": ["P DEF", "shield_physical"],
+	"magic_def": ["M DEF", "shield_magic"],
+}
 ## Distance the panel surface extends past its layout rectangle on each side. The layout rectangle is
 ## the content box, so children are inset from the visible edge by this amount.
 const PANEL_BLEED := Vector2(22.0, 16.0)
@@ -153,6 +161,61 @@ func chip(caption: String, kind: StringName = &"Chip") -> PanelContainer:
 	var label := styled_label(caption, &"ChipLabel")
 	pill.add_child(label)
 	return pill
+
+
+## Stack icons by default. The live Pack uses one line to preserve the height
+## available to the scrollable item actions.
+func build_stat_chips(row: HBoxContainer, stats: Dictionary, include_max_hp: bool,
+		compact: bool = false) -> Dictionary:
+	row.add_theme_constant_override("separation", 3 if compact else 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var compact_style: StyleBoxFlat
+	if compact:
+		compact_style = _stylebox(VoidTokens.PANEL_RAISED, VoidTokens.RADIUS_CONTROL)
+		compact_style.content_margin_left = 2
+		compact_style.content_margin_right = 2
+		compact_style.content_margin_top = 3
+		compact_style.content_margin_bottom = 3
+	var labels := {}
+	for stat_id: String in STAT_MARKS:
+		if stat_id == "max_hp" and not include_max_hp:
+			continue
+		var mark: Array = STAT_MARKS[stat_id]
+		var pill := PanelContainer.new()
+		pill.name = "Stat_" + stat_id
+		pill.theme_type_variation = &"Chip"
+		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if compact:
+			pill.add_theme_stylebox_override("panel", compact_style)
+		var contents: BoxContainer = HBoxContainer.new() if compact else VBoxContainer.new()
+		contents.alignment = BoxContainer.ALIGNMENT_CENTER
+		contents.add_theme_constant_override("separation", 3 if compact else 2)
+		contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.add_child(contents)
+		var glyph := icon_rect(mark[1], 19.0 if compact else 22.0)
+		glyph.name = "Icon"
+		contents.add_child(glyph)
+		var label := styled_label("", &"ChipLabel")
+		label.name = "Value"
+		label.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL if compact else 16)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contents.add_child(label)
+		row.add_child(pill)
+		labels[stat_id] = label
+	update_stat_chips(labels, stats, compact)
+	return labels
+
+
+static func update_stat_chips(labels: Dictionary, stats: Dictionary, compact: bool = false) -> void:
+	for stat_id: String in labels:
+		var label: Label = labels[stat_id]
+		var amount := int(stats.get(stat_id, 0))
+		if label.has_meta("stat_value") and int(label.get_meta("stat_value")) == amount:
+			continue
+		label.text = ("%s %d" if compact else "%s  %d") % [STAT_MARKS[stat_id][0], amount]
+		label.set_meta("stat_value", amount)
 
 
 func _label(caption: String, size: int, color: Color) -> Label:
