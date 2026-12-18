@@ -4,6 +4,7 @@ extends GutTest
 ## payload, modified actor data, or reward producer override.
 
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
+const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const W1 = ProfileSaveStore.V101_DIRECTORY
 const W2 = V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const OWNER = V101W2PlaytestPolicy.SAVE_DIRECTORY
@@ -84,6 +85,17 @@ func _mount(args: PackedStringArray) -> Control:
 	var main := MAIN.instantiate() as Control
 	main.set_script(ArgsMain)
 	main.set("user_args", args)
+	_view.add_child(main)
+	return main
+
+
+func _mount_w1_fixture() -> Control:
+	var main := MAIN.instantiate() as Control
+	main.set_script(W1SceneFixture)
+	var diag := ValidationResult.new()
+	var runtime := W1SceneFixture.make_w1(diag)
+	assert_not_null(runtime, diag.summary())
+	assert_true(main.call("inject_fixture", null, runtime), "Use only the isolated W1 fixture.")
 	_view.add_child(main)
 	return main
 
@@ -341,7 +353,7 @@ func test_real_w1_sword_kill_produces_no_w2_provenance() -> void:
 	assert_eq(staged.status, SaveLoadResult.STATUS_NEW_PROFILE, staged.diagnostics.summary())
 	if staged.status != SaveLoadResult.STATUS_NEW_PROFILE or not staged.has_profile():
 		return
-	var main := _mount(PackedStringArray())
+	var main := _mount_w1_fixture()
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
@@ -349,7 +361,7 @@ func test_real_w1_sword_kill_produces_no_w2_provenance() -> void:
 	assert_not_null(runtime)
 	if game == null or runtime == null:
 		return
-	assert_false(runtime.uses_w2_playtest(), "The no-argument entry must remain W1.")
+	assert_false(runtime.uses_w2_playtest(), "This explicit W1 fixture must not use W2.")
 	assert_eq(int(runtime.selected_row().get("run_seed", -1)), W1_ORIGIN_FIXTURE_SEED)
 	await _equip_in_menu(main, 1)
 	assert_eq(runtime.weapon_family(), &"sword")

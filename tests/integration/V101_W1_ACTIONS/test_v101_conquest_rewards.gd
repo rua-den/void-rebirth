@@ -3,6 +3,7 @@ extends GutTest
 ## No project launch policy, external save, or production balance is changed.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := "user://saves_v101/w1_conquest_reward_test/"
 var _quit_policy: bool
 
@@ -47,12 +48,12 @@ func _pilot(distinct_farm_table: bool = false) -> V101ConquestRewards.Pilot:
 
 func _open(store: ProfileSaveStore, pilot: V101ConquestRewards.Pilot) -> Control:
 	var main := MAIN.instantiate() as Control
+	main.set_script(W1SceneFixture)
 	var diag := ValidationResult.new()
 	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag, pilot)
 	assert_not_null(runtime, diag.summary())
 	assert_true(runtime.initialize(123).has_profile())
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	assert_true(main.call("inject_fixture", null, runtime), "Preserve the existing detached W1 reward pilot.")
 	add_child_autofree(main)
 	return main
 
@@ -1448,7 +1449,8 @@ func test_stock_scene_regen_keeps_warrior_four_and_mage_fifty_two() -> void:
 	for name: String in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path + name)
 	var main := MAIN.instantiate() as Control
-	main.set("profile_store", ProfileSaveStore.create(path))
+	main.set_script(W1SceneFixture)
+	assert_true(main.call("inject_fixture", ProfileSaveStore.create(path), null))
 	add_child_autofree(main)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")

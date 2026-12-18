@@ -3,6 +3,7 @@ extends GutTest
 ## No new scene, public launch flag, or real player save.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const PICKER := preload("res://game/presentation/screens/classes/class_picker.gd")
 const LIVE_RIG := preload("res://game/presentation/characters/live/live_player_rig.gd")
 const DIRECTORY := "user://saves_v101/w1_real_entry_test/"
@@ -16,18 +17,17 @@ var _default_mains: Array[Control] = []
 var _previous_force_live: bool
 
 
-class RefusedDefault extends "res://game/presentation/mvp/mvp_main.gd":
+class RefusedDefault extends "res://tests/support/v101_mvp_scene_fixture.gd":
 	var quit_requests := 0
 
-	func _bind_default_w1(diag: ValidationResult) -> V101ProfileRuntime:
+	func _bind_entry_profile(diag: ValidationResult) -> void:
 		diag.add(ValidationResult.CODE_NULL_VALUE, "composition", "catalog", "W1 test catalog refused.")
-		return null
 
 	func _quit_application() -> void:
 		quit_requests += 1
 
 
-class RenderFpsSample extends "res://game/presentation/mvp/mvp_main.gd":
+class RenderFpsSample extends "res://tests/support/v101_mvp_scene_fixture.gd":
 	var sample: int = 0
 	var samples: int = 0
 
@@ -36,7 +36,7 @@ class RenderFpsSample extends "res://game/presentation/mvp/mvp_main.gd":
 		return sample
 
 
-class ProjectileLogMain extends "res://game/presentation/mvp/mvp_main.gd":
+class ProjectileLogMain extends "res://tests/support/v101_mvp_scene_fixture.gd":
 	var projectile_log: Array[Dictionary] = []
 
 	func _write_playtest_projectile(row: Dictionary) -> void:
@@ -83,13 +83,13 @@ func _store(directory: String = DIRECTORY) -> ProfileSaveStore:
 func _open(store: ProfileSaveStore, initial_seed: int = -1,
 		pilot: V101ConquestRewards.Pilot = null) -> Control:
 	var main := MAIN.instantiate() as Control
+	main.set_script(W1SceneFixture)
 	var diag := ValidationResult.new()
 	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag, pilot)
 	assert_not_null(runtime, diag.summary())
 	if initial_seed >= 0:
 		assert_true(runtime.initialize(initial_seed).has_profile())
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	assert_true(main.call("inject_fixture", null, runtime), "Use only the detached typed W1 fixture.")
 	add_child_autofree(main)
 	return main
 
@@ -631,7 +631,8 @@ func test_real_seeded_sword_and_wand_keep_same_actions_rewards_and_hp_at_all_fou
 
 func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 	var main := MAIN.instantiate() as Control
-	main.set("profile_store", ProfileSaveStore.create(STOCK_DISPLAY_DIRECTORY))
+	main.set_script(W1SceneFixture)
+	assert_true(main.call("inject_fixture", ProfileSaveStore.create(STOCK_DISPLAY_DIRECTORY), null))
 	add_child_autofree(main)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
@@ -710,8 +711,14 @@ func _write_default_fixture(path: String, wire: String) -> bool:
 	return true
 
 
-func _open_default(parent: Node = null) -> Control:
+## Historical W1 defaults belong to this fixture, not the app launch route.
+func _open_default(parent: Node = null, fixture_script: Script = W1SceneFixture) -> Control:
 	var main := MAIN.instantiate() as Control
+	main.set_script(fixture_script)
+	var diag := ValidationResult.new()
+	var runtime := W1SceneFixture.make_w1(diag)
+	assert_not_null(runtime, diag.summary())
+	assert_true(main.call("inject_fixture", null, runtime), "Use only the isolated historical W1 route.")
 	_default_mains.append(main)
 	(self if parent == null else parent).add_child(main)
 	return main
@@ -753,7 +760,7 @@ func _drive_default_reward(game: MvpGame, family: StringName, check_regen: bool)
 	return events[0] if events.size() == 1 else {}
 
 
-func test_normal_entry_without_overrides_plays_both_weapons_and_reopens_exact_profile() -> void:
+func test_explicit_w1_fixture_plays_both_weapons_and_reopens_exact_profile() -> void:
 	if not _prepare_default_test():
 		return
 	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), MAIN.resource_path)
@@ -762,7 +769,7 @@ func test_normal_entry_without_overrides_plays_both_weapons_and_reopens_exact_pr
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	var context: V101ProfileRuntime = main.get("v101_profile_runtime")
-	assert_not_null(context, "Normal entry must bind the authored W1 runtime, not stock V1.")
+	assert_not_null(context, "The explicit fixture must bind the authored W1 runtime, not stock V1.")
 	if context == null:
 		return
 	assert_true(context.is_ready())
@@ -991,10 +998,7 @@ func test_v2_running_render_fps_is_bounded_and_independent_of_combat_speed() -> 
 	if not _prepare_default_test():
 		return
 	var input_view := _live_pack_viewport(Vector2i(1280, 720))
-	var main := MAIN.instantiate() as Control
-	main.set_script(RenderFpsSample)
-	_default_mains.append(main)
-	input_view.add_child(main)
+	var main := _open_default(input_view, RenderFpsSample)
 	# Godot enables _process on tree entry; drive only our fake presentation frames.
 	main.set_process(false)
 	await get_tree().process_frame
@@ -2365,11 +2369,11 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 	if not saved.succeeded():
 		return
 	var main := MAIN.instantiate() as Control
+	main.set_script(W1SceneFixture)
 	_default_mains.append(main)
 	var runtime := V101ProfileRuntime.create(store, catalog, diag, V101ConquestRewards.create_representative_pilot(catalog, diag))
 	assert_not_null(runtime, diag.summary())
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	assert_true(main.call("inject_fixture", null, runtime), "Preserve the existing detached full-Pack W1 runtime.")
 	add_child(main)
 	var game: MvpGame = main.get("_game")
 	assert_true(game.has_method(&"request_live_weapon_swap"))
@@ -2990,11 +2994,7 @@ func test_live_pack_pointer_rebinds_effective_wand_range_then_restores_sword_in_
 
 
 func _open_projectile_log_scene(parent: Node = null) -> ProjectileLogMain:
-	var main := MAIN.instantiate() as Control
-	main.set_script(ProjectileLogMain)
-	_default_mains.append(main)
-	(self if parent == null else parent).add_child(main)
-	return main as ProjectileLogMain
+	return _open_default(parent, ProjectileLogMain) as ProjectileLogMain
 
 
 func _wait_wand_event(game: MvpGame, kind: StringName, sequence: int = -1) -> SimEvent:
