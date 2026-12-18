@@ -257,23 +257,22 @@ func test_real_entry_fixture_uses_all_five_normals_and_active_buttons_and_recove
 	if notice != null:
 		assert_eq(notice.text, "W2 PLAYTEST · NO LOOT / XP")
 	assert_eq(game.get_read_model().w2_reward_mode, "unbound")
-	if use_real_args:
-		for index: int in V101ItemTemplate.TRIAL_FAMILIES.size():
-			var family: StringName = V101ItemTemplate.TRIAL_FAMILIES[index]
-			var id := StringName("item_%d" % (index + 1))
-			var instance := runtime.item(id)
-			assert_not_null(instance)
-			if instance == null:
-				return
-			assert_eq(instance.template_id(), V101W2TrialWeaponDefinitions.schema2_template_id(family))
-			assert_eq(instance.quality_id(), &"bronze")
-			assert_eq(instance.roll_schema_version(), V101ItemTemplate.ROLL_SCHEMA_V2)
-			assert_true(instance.affixes().is_empty())
-			assert_eq(instance.main_stats().size(), 1)
-			assert_eq(instance.main_stats()[0].stat_id,
-				StatRegistry.MAGIC_ATK if family == &"wand" else StatRegistry.PHYSICAL_ATK)
-			assert_eq(instance.main_stats()[0].kind, StatRegistry.FLAT)
-			assert_eq(instance.main_stats()[0].value, 20)
+	for index: int in V101ItemTemplate.TRIAL_FAMILIES.size():
+		var family: StringName = V101ItemTemplate.TRIAL_FAMILIES[index]
+		var id := StringName("item_%d" % (index + 1))
+		var instance := runtime.item(id)
+		assert_not_null(instance)
+		if instance == null:
+			return
+		assert_eq(instance.template_id(), V101W2TrialWeaponDefinitions.schema2_template_id(family))
+		assert_eq(instance.quality_id(), &"bronze")
+		assert_eq(instance.roll_schema_version(), V101ItemTemplate.ROLL_SCHEMA_V2)
+		assert_true(instance.affixes().is_empty())
+		assert_eq(instance.main_stats().size(), 1)
+		assert_eq(instance.main_stats()[0].stat_id,
+			StatRegistry.MAGIC_ATK if family == &"wand" else StatRegistry.PHYSICAL_ATK)
+		assert_eq(instance.main_stats()[0].kind, StatRegistry.FLAT)
+		assert_eq(instance.main_stats()[0].value, 20)
 	await _click(main, "MenuInventory")
 	await _click(main, "Equip_item_1")
 	await _click(main, "StartRun")
