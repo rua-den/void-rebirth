@@ -175,6 +175,10 @@ func _show_startup_failure(diag: ValidationResult) -> void:
 	# A warning, not push_error: the refusal is surfaced in the disabled menu.
 	var detail := diag.summary()
 	push_warning("Profile load failed: %s" % detail)
+	if OS.has_feature("web"):
+		var browser := JavaScriptBridge.get_interface("window")
+		if browser != null and browser.voidRebirthShowProfileFailure != null:
+			browser.voidRebirthShowProfileFailure(detail)
 	_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % detail
 	_feedback_expires_msec = 2147483647
 	_refresh(_fallback_menu_model(), true)

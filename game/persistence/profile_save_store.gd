@@ -354,7 +354,8 @@ func _try_v101_lease(diag: ValidationResult) -> V101Lease:
 	if OS.has_feature("web"):
 		# A browser cannot bind loopback UDP; the export page holds an
 		# origin-wide Web Lock until this document closes, across all IDB writes.
-		if JavaScriptBridge.eval("window.voidRebirthW2LeaseHeld === true", true) == true:
+		var browser := JavaScriptBridge.get_interface("window")
+		if browser != null and browser.voidRebirthW2LeaseHeld == true:
 			return V101Lease.new()
 		diag.add(CODE_V101_SAVE_BUSY, "storage", save_directory,
 			"Open the game from the W2 web playtest page with one active tab.")
