@@ -3,6 +3,7 @@ extends StickmanRig
 ## bounded pending action, snapshot identity, pause and presentation clock.
 ## It builds ONE locked renderer instead of instancing a hidden legacy rig.
 const Body = preload("res://game/presentation/characters/live/live_equipment_rig.gd")
+const WeaponLooks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const ATLAS_FLAG := "--warrior-body-atlas"
 const ATLAS_BODY_PATH := "res://game/presentation/characters/live/live_atlas_body.gd"
 const MotionSampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
@@ -35,6 +36,7 @@ var _live_contact_reached := false
 var _live_contact_first_frame := false
 var _live_hurt_pending := false
 var _typed_family: StringName = &""
+var _dagger_equipped := false
 var _typed_action: Dictionary = {}
 var _last_typed_action_id: int = 0
 var _resolved_tick: int = -1
@@ -70,12 +72,14 @@ func _build_body_renderer() -> Body:
 
 
 func _class_gear() -> String:
+    if class_id==&"base" and (_typed_family==&"dagger" or (_typed_family==&"" and _dagger_equipped)):
+        return "dagger"
     return "staff" if class_id==&"mage" or _typed_family==&"wand" else "sword"
 
 
 ## Visual-only binding from the committed menu/run loadout. Base keeps its actor/class identity.
 func set_typed_weapon_family(family: StringName) -> void:
-    var next := family if class_id==&"base" and family in [&"sword", &"wand"] else &""
+    var next := family if class_id==&"base" and family in [&"sword", &"wand", &"dagger"] else &""
     if next==_typed_family:
         return
     _typed_family = next
@@ -103,7 +107,7 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
 ## Keep at most one detached action cue for this rig; no timer, hit feedback or
 ## presentation frame is allowed to begin a typed strike.
 func apply_typed_action_event(row: Dictionary) -> bool:
-    if (_typed_family==&"" or _dead or not row.get("typed",false)
+    if (_typed_family in [&"", &"dagger"] or _dead or not row.get("typed",false)
             or int(row.get("actor_id",-1))!=actor_ref.actor_id
             or int(row.get("generation",-1))!=actor_ref.generation
             or int(row.get("tick",-1))!=_resolved_tick):
@@ -260,8 +264,14 @@ func _allows_movement_facing() -> bool:
     return not (_action_active or not _typed_action.is_empty() or _hurt_active or _dead or _presentation_paused)
 
 func _apply_gear() -> void:
-    if is_instance_valid(_body) and _body.is_node_ready() and _gear.has(GearDisplay.SLOT_WEAPON):
+    var was_dagger := _dagger_equipped
+    var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
+    var look := WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot) if weapon != null else null
+    _dagger_equipped = class_id==&"base" and not WeaponLooks.registered_dagger(look).is_empty()
+    if is_instance_valid(_body) and _body.is_node_ready() and weapon != null:
         _body.apply_looks(_gear)
+    if was_dagger!=_dagger_equipped:
+        _apply_pose()
 
 func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     if not _motion_ready:
@@ -279,7 +289,7 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     elif _hurt_active:
         clip = "hit"
         time = _hurt_t
-    elif _action_active:
+    elif _action_active and gear!="dagger":
         clip = _motion.attack_id(gear)
         time = _action_t
     elif _preview_mode and _preview_kind==&"dash":
@@ -333,8 +343,8 @@ func _bounds(p: Dictionary,gear: String) -> Rect2:
     if gear!="none":
         var grip: Vector2 = p["r_wrist"]
         var direction: Vector2 = p["sword"]
-        var back := -64.0 if gear=="staff" else -15.0
-        var front := 120.0 if gear=="staff" else 124.0
+        var back := -28.0 if gear=="dagger" else (-64.0 if gear=="staff" else -15.0)
+        var front := 87.0 if gear=="dagger" else (120.0 if gear=="staff" else 124.0)
         for point: Vector2 in [grip+direction*back,grip+direction*front]:
             box = box.expand(point-Vector2(15,15)).expand(point+Vector2(15,15))
     return box
@@ -355,6 +365,8 @@ func preview_bounds() -> Rect2:
     if not _motion_ready:
         return Rect2(Vector2(-20,-60),Vector2(40,60))
     var gear := _class_gear()
+    if gear=="dagger":
+        return neutral_bounds()
     var clip := _motion.attack_id(gear)
     var box := _bounds(_motion.sample(gear,0.0,0.0,0.0,"",0.0),gear)
     for i: int in range(33):

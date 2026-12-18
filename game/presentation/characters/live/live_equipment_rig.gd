@@ -27,9 +27,9 @@ var _original_colors: Dictionary = {}
 var _trinkets: Dictionary = {}
 var _armor_tier: int = 0
 var _trinket_key: StringName = &""
-var _r02_sprite: Sprite2D
-var _r02_template_id: StringName = &""
-var _r02_loadout: String = ""
+var _registered_sprite: Sprite2D
+var _registered_template_id: StringName = &""
+var _registered_loadout: String = ""
 var _exact_w2_weapon: bool = false
 
 func _ready() -> void:
@@ -187,9 +187,12 @@ func apply_looks(looks: Dictionary) -> void:
     var trinket: GearDisplay.Entry = looks[GearDisplay.SLOT_TRINKET]
     var w2 := W2WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot)
     _exact_w2_weapon = w2 != null
-    # Reuse the sealed W1 sprite and hand layer; candidate art never reaches the live rig.
-    var registered_id := weapon.template_id if w2 == null else w2.sealed_template_id
-    _apply_registered_weapon(registered_id)
+    var registered_dagger := W2WeaponLooks.registered_dagger(w2)
+    if registered_dagger.is_empty():
+        var registered_id := weapon.template_id if w2 == null else w2.sealed_template_id
+        _apply_registered_weapon(registered_id, W1WeaponLooks.find_look(registered_id))
+    else:
+        _apply_registered_weapon(w2.template_id, registered_dagger)
     # Keep the legacy sword/staff polygon envelope as fallback; tier colors follow
     # GearDisplay. Detailed tier silhouettes remain a separate art pass.
     for node: Polygon2D in _original_colors:
@@ -218,53 +221,59 @@ func apply_looks(looks: Dictionary) -> void:
         highlight.default_color = poly.color.lightened(0.35)
     set_armor(_armor_tier>0)
 
-func _apply_registered_weapon(template_id: StringName) -> void:
-    if template_id == _r02_template_id:
+func _apply_registered_weapon(template_id: StringName, look: Dictionary) -> void:
+    if template_id == _registered_template_id:
         return
-    _r02_template_id = template_id
-    var look := W1WeaponLooks.find_look(template_id)
-    _r02_loadout = String(look.get("loadout", ""))
+    _registered_template_id = template_id
+    _registered_loadout = String(look.get("loadout", ""))
     if look.is_empty():
-        if _r02_sprite != null:
-            _r02_sprite.texture = null
+        if _registered_sprite != null:
+            _registered_sprite.texture = null
         return
-    if _r02_sprite == null:
-        _r02_sprite = Sprite2D.new()
-        _r02_sprite.name = "W1RegisteredWeapon"
-        _r02_sprite.centered = false
-        _r02_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-        _weapon.add_child(_r02_sprite)
-        _weapon.move_child(_r02_sprite, 0) # Draw under the original front hand cap.
+    if _registered_sprite == null:
+        _registered_sprite = Sprite2D.new()
+        _registered_sprite.name = "RegisteredWeapon"
+        _registered_sprite.centered = false
+        _registered_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        _weapon.add_child(_registered_sprite)
+        _weapon.move_child(_registered_sprite, 0) # Draw under the original front hand cap.
     var pixels := AtlasTexture.new()
     pixels.atlas = look["atlas"]
     pixels.region = look["region"]
     pixels.filter_clip = true
-    _r02_sprite.texture = pixels
-    _r02_sprite.offset = -Vector2(look["pivot"])
-    _r02_sprite.rotation_degrees = look["rotation_degrees"]
-    _r02_sprite.scale = look["scale"]
+    _registered_sprite.texture = pixels
+    _registered_sprite.offset = -Vector2(look["pivot"])
+    _registered_sprite.rotation_degrees = look["rotation_degrees"]
+    _registered_sprite.scale = look["scale"]
 
 
 func registered_weapon_sprite() -> Sprite2D:
-    return _r02_sprite
+    return _registered_sprite
 
 
 func uses_neutral_w2_weapon() -> bool:
-    return _exact_w2_weapon and _r02_loadout.is_empty()
+    return _exact_w2_weapon and _registered_loadout.is_empty()
 
 
 func _set_visibility() -> void:
     super._set_visibility()
     # Missing art or a not-yet-matched family/pose must never show a different weapon.
     # This hides only the held prop container, not the body wrist, hands or other mounts.
-    if _exact_w2_weapon and (uses_neutral_w2_weapon() or _loadout != _r02_loadout):
+    var dagger := (_exact_w2_weapon and _loadout == "dagger" and _registered_loadout == "dagger"
+        and _registered_sprite != null and _registered_sprite.texture != null)
+    if dagger:
+        _weapon.visible = not _hidden
+    elif _exact_w2_weapon and (uses_neutral_w2_weapon() or _loadout != _registered_loadout):
         _weapon.hide()
-    if _r02_sprite != null:
-        var show_registered := _weapon.visible and _r02_sprite.texture != null and _loadout == _r02_loadout
-        _r02_sprite.visible = show_registered
-        if _loadout == "sword":
+    if _registered_sprite != null:
+        var show_registered := _weapon.visible and _registered_sprite.texture != null and _loadout == _registered_loadout
+        _registered_sprite.visible = show_registered
+        if _loadout == "sword" or dagger:
             for i: int in range(_sword_parts.size() - 1):
-                _sword_parts[i].visible = not show_registered
+                _sword_parts[i].visible = not dagger and not show_registered
+        if dagger:
+            # One shared foreground: no legacy blade, original hand cap stays over the grip.
+            _sword_parts.back().visible = _weapon.visible
         for i: int in range(_staff.get_child_count() - 1):
             var stock_part := _staff.get_child(i) as CanvasItem
             stock_part.visible = not (show_registered and _loadout == "staff")

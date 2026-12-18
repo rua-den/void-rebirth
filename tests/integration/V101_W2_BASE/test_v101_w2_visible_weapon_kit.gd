@@ -266,7 +266,13 @@ func test_exact_w2_weapon_equipment_updates_the_existing_live_body_without_cross
 	_assert_live_seal(rig, &"wand")
 	assert_same(body.registered_weapon_sprite(), first_sprite)
 
-	for family: StringName in [&"slingshot", &"gloves", &"dagger"]:
+	rig.set_typed_weapon_family(&"dagger")
+	assert_false(body.weapon_node().is_visible_in_tree(), "A stale Wand never becomes a Dagger.")
+	rig.apply_equipment(_equipment(Looks.trial_template_id(&"dagger"), &"dagger"))
+	_assert_live_dagger(rig)
+	assert_same(body.registered_weapon_sprite(), first_sprite)
+
+	for family: StringName in [&"slingshot", &"gloves"]:
 		rig.set_typed_weapon_family(family)
 		rig.apply_equipment(_equipment(Looks.trial_template_id(family), family))
 		_assert_neutral_on_live_body(rig)
@@ -313,6 +319,8 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 			continue
 		if family in [&"sword", &"wand"]:
 			_assert_live_seal(rig, family)
+		elif family == &"dagger":
+			_assert_live_dagger(rig)
 		else:
 			_assert_neutral_on_live_body(rig)
 			preview.play_action()
@@ -327,3 +335,38 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 		assert_false(stock.body_renderer().uses_neutral_w2_weapon())
 		assert_true(stock.body_renderer().weapon_node().is_visible_in_tree())
 	ClassPreview.force_live = prior
+
+
+func _assert_live_dagger(rig: LiveRig) -> void:
+	var body := rig.body_renderer()
+	var held := body.registered_weapon_sprite()
+	assert_false(body.uses_neutral_w2_weapon())
+	assert_not_null(held)
+	if held == null:
+		return
+	var hand := body.mount_node("main_hand")
+	var foreground := body.weapon_node()
+	assert_eq(held.get_parent(), foreground)
+	assert_eq(foreground.get_parent(), hand)
+	assert_eq(held.get_index(), 0, "Retain the original foreground hand cap above this sprite.")
+	assert_true(held.is_visible_in_tree())
+	assert_eq(held.offset, -Vector2(47.51, 148.41))
+	assert_eq(held.scale, Vector2(0.58, 0.58))
+	assert_almost_eq(held.rotation_degrees, 90.0, 0.001)
+	assert_false(held.flip_h)
+	var atlas := held.texture as AtlasTexture
+	assert_not_null(atlas)
+	if atlas != null:
+		assert_eq(atlas.region, Rect2(0, 0, 96, 192))
+		assert_eq(atlas.atlas.resource_path, "res://assets/characters/equipment/w2_r01/shadow_dagger_atlas.png")
+		assert_eq(FileAccess.get_sha256(atlas.atlas.resource_path),
+			"68bef8027e5e7cce1606ed891e68cbd8d8f19a86e5941f44b1ab3504660f67f9")
+	var cap := foreground.get_child(5) as CanvasItem
+	assert_true(cap.is_visible_in_tree(), "The locked hand cap stays above the Dagger grip.")
+	for index: int in range(1, 5):
+		assert_false((foreground.get_child(index) as CanvasItem).is_visible_in_tree(), "No Sword geometry.")
+	assert_true(held.global_transform.determinant() > 0.0)
+	body.set_facing_left(true)
+	assert_true(held.global_transform.determinant() < 0.0)
+	assert_true(held.global_position.is_equal_approx(hand.global_position))
+	body.set_facing_left(false)

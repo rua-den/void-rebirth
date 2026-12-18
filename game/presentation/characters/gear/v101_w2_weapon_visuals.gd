@@ -4,6 +4,13 @@ extends RefCounted
 ## guess art from a family name, or replace a missing weapon with another one.
 
 const W1_LOOKS = preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
+
+# Owner-selected R01 appearance; original candidate/provenance remain under
+# docs/visual/art_candidates/assassin_t1_bronze_shadow_dagger/r01.
+# Packed atlas SHA-256: 68bef8027e5e7cce1606ed891e68cbd8d8f19a86e5941f44b1ab3504660f67f9
+# Packed icon SHA-256: 10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2
+const _DAGGER_R01_ATLAS: Texture2D = preload("res://assets/characters/equipment/w2_r01/shadow_dagger_atlas.png")
+const _DAGGER_R01_ICON: Texture2D = preload("res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png")
 enum Readiness { UNAVAILABLE, SEALED_W1, REVIEW_ONLY }
 
 const _V2_IDS := {
@@ -85,3 +92,18 @@ static func find_look(template_id: StringName, family: StringName, slot: StringN
 		look.candidate = _CANDIDATES[family].duplicate(true)
 		look.art_name = look.candidate["name"]
 	return look
+
+
+## Only the exact committed W2 Dagger can take this registration. Keep the
+## separate lab provenance and provisional motions out of this runtime look.
+static func registered_dagger(look: Look) -> Dictionary:
+	if (look == null or look.template_id != trial_template_id(&"dagger")
+			or look.family_id != &"dagger" or look.slot_id != &"weapon"):
+		return {}
+	if _DAGGER_R01_ATLAS.get_size() != Vector2(96, 192) or _DAGGER_R01_ICON.get_size() != Vector2(128, 128):
+		return {}
+	return {
+		"loadout": "dagger", "atlas": _DAGGER_R01_ATLAS, "icon": _DAGGER_R01_ICON,
+		"region": Rect2(0, 0, 96, 192), "pivot": Vector2(47.51, 148.41),
+		"rotation_degrees": 90.0, "scale": Vector2(0.58, 0.58),
+	}
