@@ -18,7 +18,7 @@ Everything is a pure projection of the menu read model (`skill_tree_model.gd`, t
 - `mastery_by_family` (points_x100 per family, the same bank the profile stores). When absent the mastery bar says progress is unknown. `V101WeaponMasteryRules.effective_level` derives the level.
 - `foundation_cleared` (bool). When absent the Foundation Boss part of the gate shows as unknown.
 
-At the base commit `MvpGame.get_read_model()` does not publish either key, so the live build shows level and equipped family only. Publishing them is a follow-up for the `mvp_game.gd` owner and needs no schema change.
+`MvpGame.get_read_model()` publishes both keys as additive, detached, menu-only values read from the selected character's existing profile row (`mastery_by_family`, `world_progress.conquest_complete`). No schema, save, domain or reward change. Outside the menu state the keys are absent and the overlay shows unknown states. `foundation_cleared` is the profile's own conquest flag, which can be ahead of the last durable write until the next checkpoint save.
 
 ## Entry and behavior
 

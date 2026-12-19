@@ -230,6 +230,11 @@ func get_read_model() -> Dictionary:
 		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_base():
 			model["attribute_allocations"] = row["attribute_allocations"]
 			model["unspent_attribute_points"] = row["unspent_attribute_points"]
+		if app_state == AppState.MENU and show_progress:
+			# Read-only skill-tree preview facts from the existing profile row (menu only, detached copies).
+			var mastery: Variant = row.get("mastery_by_family", {})
+			model["mastery_by_family"] = (mastery as Dictionary).duplicate() if mastery is Dictionary else {}
+			model["foundation_cleared"] = bool(row.get("world_progress", {}).get("conquest_complete", false))
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))

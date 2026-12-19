@@ -114,3 +114,9 @@ func test_projection_does_not_mutate_read_model() -> void:
 	var first := Model.project(model)
 	first["professions"][0]["nodes"].clear()
 	assert_eq(Model.project(model)["professions"][0]["nodes"].size(), 7, "fresh detached rows each call")
+
+
+func test_attack_milestone_icon_matches_damage_type_of_family() -> void:
+	var projection := Model.project(_read())
+	assert_eq(_node(_profession(projection, &"wizard"), &"mastery_atk")["icon"], "stat_magic_atk")
+	assert_eq(_node(_profession(projection, &"warrior"), &"mastery_atk")["icon"], "stat_physical_atk")

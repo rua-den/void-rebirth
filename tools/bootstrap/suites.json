@@ -466,7 +466,8 @@
       "id": "V101_W2_SKILLTREE",
       "scripts": [
         "tests/unit/V101_W2_SKILLTREE/test_skill_tree_model.gd",
-        "tests/unit/V101_W2_SKILLTREE/test_skill_tree_screen.gd"
+        "tests/unit/V101_W2_SKILLTREE/test_skill_tree_screen.gd",
+        "tests/unit/V101_W2_SKILLTREE/test_skill_tree_read_model.gd"
       ]
     }
   ]

@@ -83,7 +83,8 @@ static func _profession(row: Dictionary, banks: Variant, level: int, rank_id: St
 		nodes.append(_locked(StringName("passive_%d" % index), &"passive", "Passive ?", "unknown",
 			"Class passive. Count and effects are not decided yet.", index))
 	nodes.append(_milestone(&"mastery_atk", 0, Rules.ATTACK_MILESTONE_LEVEL, mastery, family,
-		"+%s Physical and Magic ATK" % _percent(Rules.ATTACK_MILESTONE_BPS), "stat_physical_atk"))
+		"+%s Physical and Magic ATK" % _percent(Rules.ATTACK_MILESTONE_BPS),
+		"stat_magic_atk" if family == &"wand" else "stat_physical_atk"))
 	nodes.append(_milestone(&"mastery_splash", 1, Rules.SPLASH_MILESTONE_LEVEL, mastery, family,
 		"Normal attacks splash to nearby enemies (%s damage)" % _percent(Rules.SPLASH_PRE_DEF_BPS), "stat_attack_speed"))
 	var edges: Array[Array] = [[&"root", &"active_0"], [&"active_0", &"active_1"], [&"root", &"passive_0"],
