@@ -6,8 +6,8 @@ extends VBoxContainer
 const Model = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_status_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const STATUS = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_status.tscn")
-const _LABELS := {&"base": "Cơ bản", &"warrior": "Chiến binh", &"archer": "Cung thủ",
-	&"wizard": "Pháp sư", &"brawler": "Đấu sĩ", &"assassin": "Sát thủ"}
+const _LABELS := {&"base": "Base", &"warrior": "Warrior", &"archer": "Archer",
+	&"wizard": "Wizard", &"brawler": "Brawler", &"assassin": "Assassin"}
 const _REASONS := {&"unavailable": Model.Reason.UNAVAILABLE, &"pending": Model.Reason.PENDING,
 	&"level_insufficient": Model.Reason.LEVEL_INSUFFICIENT,
 	&"equipment_incompatible": Model.Reason.EQUIPMENT_INCOMPATIBLE, &"eligible": Model.Reason.ELIGIBLE,
@@ -29,7 +29,7 @@ var _projection_ok: bool
 
 
 static func profession_label(profession: StringName) -> String:
-	return _LABELS.get(profession, "Chưa rõ nghề")
+	return _LABELS.get(profession, "Unknown class")
 
 
 static func matches_scope(a: Dictionary, b: Dictionary) -> bool:
@@ -77,13 +77,13 @@ func is_read_only() -> bool:
 func read_only_profession() -> String:
 	if (not _projection_ok or not _has_verified_primary() or _identifier(_read.get("rank_id")) != &"rank_1"
 			or _identifier(_read.get("reason")) == &"recovery_only"):
-		return "Chưa rõ nghề"
+		return "Unknown class"
 	return profession_label(_identifier(_read.get("class_id")))
 
 
 func _build_choices() -> void:
 	var widgets := Widgets.new()
-	var hint := widgets.styled_label("Chọn nghề để xem điều kiện. Chưa thay đổi hồ sơ.", &"MutedLabel")
+	var hint := widgets.styled_label("Pick a class to see its requirements. Nothing changes yet.", &"MutedLabel")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hint)
@@ -103,7 +103,7 @@ func _build_choices() -> void:
 		button.add_theme_font_size_override("font_size", 17)
 		grid.add_child(button)
 		_buttons[profession] = button
-	_begin = widgets._button("Tiếp tục xác nhận", _request)
+	_begin = widgets._button("Continue", _request)
 	_begin.name = "OpenFirstAdvancementConfirmation"
 	add_child(_begin)
 

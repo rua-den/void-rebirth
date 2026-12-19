@@ -8,7 +8,7 @@ const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.V101_DIRECTORY, "user://saves/"]
 const DESIGN := Vector2i(1920, 1080)
-const WARNING := "Trong bản thử này, chọn nghề xong nhân vật chỉ xem được, không thể vào trận hoặc mở Túi đồ. Bấm Hủy để tiếp tục chơi Base."
+const WARNING := "In this preview the character becomes view-only after choosing: no runs, no Pack. Tap Cancel to keep playing Base."
 
 var _view: SubViewport
 var _main: Control
@@ -342,7 +342,7 @@ func _assert_rank_readonly() -> void:
 	var class_label := _control("RankIProfession") as Label
 	assert_not_null(class_label)
 	if class_label != null:
-		assert_eq(class_label.text, "Chiến binh")
+		assert_eq(class_label.text, "Warrior")
 
 
 func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() -> void:

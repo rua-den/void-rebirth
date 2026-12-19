@@ -9,8 +9,8 @@ enum Foundation { UNKNOWN, NOT_CLEARED, PENDING_SAVE, DURABLE_CLEAR }
 
 const MAX_X100: int = (1 << 53) - 1
 const CODE_BAD_PROJECTION: StringName = &"invalid_rank_progression_projection"
-const _CLASS_VI := {&"base": "Cơ bản", &"warrior": "Chiến binh", &"archer": "Cung thủ",
-	&"wizard": "Pháp sư", &"brawler": "Đấu sĩ", &"assassin": "Sát thủ"}
+const _CLASS_VI := {&"base": "Base", &"warrior": "Warrior", &"archer": "Archer",
+	&"wizard": "Wizard", &"brawler": "Brawler", &"assassin": "Assassin"}
 
 
 class FoundationRead extends RefCounted:
@@ -41,11 +41,11 @@ class Read extends RefCounted:
 
 
 class Copy extends RefCounted:
-	var character_line: String = "Chưa có thông tin nhân vật"
-	var status_line: String = "Chưa xác nhận điều kiện"
-	var foundation_line: String = "Foundation Boss: Chưa có kết quả đã lưu"
-	var reserve_line: String = "EXP dự trữ: Chưa có dữ liệu"
-	var release_line: String = "Chưa giải ngân"
+	var character_line: String = "No character info"
+	var status_line: String = "Requirements unconfirmed"
+	var foundation_line: String = "Foundation Boss: no saved result"
+	var reserve_line: String = "Reserve EXP: no data"
+	var release_line: String = "No EXP released"
 
 
 var _class_id: StringName
@@ -100,34 +100,34 @@ func reason() -> Reason:
 func copy_vi() -> Copy:
 	var out := Copy.new()
 	if _level > 0:
-		var rank := "Base" if _rank_id == &"base" else "Hạng I"
-		out.character_line = "Cấp %d · %s · %s" % [_level, rank, _CLASS_VI[_class_id]]
-		out.reserve_line = "EXP dự trữ: " + _exp_vi(_reserve_x100)
+		var rank := "Base" if _rank_id == &"base" else "Rank I"
+		out.character_line = "Lv.%d · %s · %s" % [_level, rank, _CLASS_VI[_class_id]]
+		out.reserve_line = "Reserve EXP: " + _exp_vi(_reserve_x100)
 	match _foundation:
 		Foundation.NOT_CLEARED:
-			out.foundation_line = "Foundation Boss: Chưa vượt qua"
+			out.foundation_line = "Foundation Boss: not cleared"
 		Foundation.PENDING_SAVE:
-			out.foundation_line = "Foundation Boss: Chờ lưu kết quả"
+			out.foundation_line = "Foundation Boss: result saving"
 		Foundation.DURABLE_CLEAR:
-			out.foundation_line = "Foundation Boss: Đã thắng và đã lưu"
+			out.foundation_line = "Foundation Boss: cleared and saved"
 	match _reason:
 		Reason.PENDING:
 			match _foundation:
-				Foundation.NOT_CLEARED: out.status_line = "Cần vượt qua Foundation Boss"
-				Foundation.PENDING_SAVE: out.status_line = "Chờ lưu chiến thắng Foundation Boss"
-				_: out.status_line = "Đang xác nhận điều kiện từ hồ sơ"
+				Foundation.NOT_CLEARED: out.status_line = "Clear the Foundation Boss"
+				Foundation.PENDING_SAVE: out.status_line = "Saving Foundation Boss win"
+				_: out.status_line = "Checking requirements"
 		Reason.LEVEL_INSUFFICIENT:
-			out.status_line = "Chưa đạt cấp 30"
+			out.status_line = "Reach Lv.30 first"
 		Reason.EQUIPMENT_INCOMPATIBLE:
-			out.status_line = "Có trang bị không phù hợp với nghề này"
+			out.status_line = "Some gear does not fit this class"
 		Reason.ELIGIBLE:
-			out.status_line = "Đủ điều kiện chọn nghề"
+			out.status_line = "Ready to choose a class"
 		Reason.ALREADY_SPECIALIZED:
-			out.status_line = "Đã chọn nghề Hạng I"
+			out.status_line = "Rank I class chosen"
 		Reason.RECOVERY_ONLY:
-			out.status_line = "Hồ sơ ở chế độ khôi phục, chỉ xem"
+			out.status_line = "Recovery mode, view only"
 	if _release_x100 >= 0:
-		out.release_line = "Dự kiến giải ngân: " + _exp_vi(_release_x100)
+		out.release_line = "Expected release: " + _exp_vi(_release_x100)
 	return out
 
 
@@ -168,7 +168,7 @@ static func _exp_vi(value: int) -> String:
 	var whole := ""
 	for i: int in digits.length():
 		if i > 0 and (digits.length() - i) % 3 == 0:
-			whole += "."
+			whole += ","
 		whole += digits[i]
 	var fraction := value % hundreds
-	return whole + " EXP" if fraction == 0 else "%s,%02d EXP" % [whole, fraction]
+	return whole + " EXP" if fraction == 0 else "%s.%02d EXP" % [whole, fraction]

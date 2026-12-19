@@ -8,8 +8,8 @@ const Menu = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const GAME_THEME = preload("res://assets/ui/theme/void_theme.tres")
 const DESIGN := Vector2i(1920, 1080)
-const LABELS := {&"warrior": "Chiến binh", &"archer": "Cung thủ", &"wizard": "Pháp sư",
-	&"brawler": "Đấu sĩ", &"assassin": "Sát thủ"}
+const LABELS := {&"warrior": "Warrior", &"archer": "Archer", &"wizard": "Wizard",
+	&"brawler": "Brawler", &"assassin": "Assassin"}
 
 var _view: SubViewport
 var _root: Control
@@ -180,13 +180,13 @@ func _case(size: Vector2i) -> void:
 	await _tap("FirstAdvancement_brawler")
 	assert_eq(_picks, [&"brawler"])
 	assert_true(opener.disabled)
-	assert_eq(_label("StatusLine"), "Có trang bị không phù hợp với nghề này")
+	assert_eq(_label("StatusLine"), "Some gear does not fit this class")
 	await _tap("FirstAdvancement_wizard")
 	assert_eq(_picks, [&"brawler", &"wizard"])
 	assert_eq(_requests, [], "Selecting a role only changes the read-only projection.")
-	assert_eq(_label("ReleaseLine"), "Chưa giải ngân")
+	assert_eq(_label("ReleaseLine"), "No EXP released")
 	assert_false(opener.disabled)
-	assert_eq(_label("StatusLine"), "Đủ điều kiện chọn nghề")
+	assert_eq(_label("StatusLine"), "Ready to choose a class")
 	await _tap("OpenFirstAdvancementConfirmation")
 	assert_eq(_requests, [&"wizard"])
 	assert_eq(_view.gui_get_focus_owner(), _button("CancelFirstAdvancement"))
@@ -226,7 +226,7 @@ func test_post_rank_world_is_static_and_localizes_all_five_professions() -> void
 		assert_true(_panel.is_read_only())
 		assert_eq(_label("RankIProfession"), LABELS[id])
 		assert_eq(_label("RankIWorldStatus"), "Rank I combat is not open in this test.")
-		assert_eq(_label("ReleaseLine"), "Chưa giải ngân")
+		assert_eq(_label("ReleaseLine"), "No EXP released")
 		var menu_columns := _node("MenuColumns")
 		assert_eq(menu_columns.find_children("*", "Button", true, false).size(), 0,
 			"No interactive world, class picker, combat or Pack controls, even with a stale open Pack.")
@@ -253,8 +253,48 @@ func test_bad_scope_or_unverified_primary_never_displays_a_confirmation_offer() 
 		var begin := _button("OpenFirstAdvancementConfirmation")
 		assert_true(begin.disabled, str(dirty))
 		if dirty.get("verified_primary") in [false, 1]:
-			assert_ne(_label("FoundationLine"), "Foundation Boss: Đã thắng và đã lưu")
+			assert_ne(_label("FoundationLine"), "Foundation Boss: cleared and saved")
 		await _tap("OpenFirstAdvancementConfirmation")
 		assert_null(_node("FirstAdvancementConfirmation"))
 	assert_eq(_requests, [])
 	assert_eq(_dismissals, [])
+
+
+func _non_english_texts() -> Array[String]:
+	var bad: Array[String] = []
+	for node: Node in _root.find_children("*", "", true, false):
+		var text := ""
+		if node is Label:
+			text = (node as Label).text
+		elif node is Button:
+			text = (node as Button).text
+		for i: int in text.length():
+			var code := text.unicode_at(i)
+			if code >= 0xC0 and code != 0xD7 and code != 0xB7 and code != 0x2713 and code < 0x2000:
+				bad.append(text)
+				break
+	return bad
+
+
+func test_every_rank_i_panel_state_is_english_only() -> void:
+	await _setup(Vector2i(1280, 720))
+	await _mount(_base_read(), true)
+	assert_eq(_non_english_texts(), [], "Picker, nothing selected")
+	await _tap("FirstAdvancement_brawler")
+	await _mount(_base_read(), true, &"brawler")
+	assert_eq(_non_english_texts(), [], "Picker with an ineligible class")
+	await _mount(_base_read(), true, &"wizard")
+	await _tap("OpenFirstAdvancementConfirmation")
+	assert_not_null(_modal)
+	assert_eq(_non_english_texts(), [], "Confirmation modal")
+	_close("cancel")
+	for id: StringName in LABELS:
+		var read := _base_read()
+		read["rank_id"] = &"rank_1"
+		read["class_id"] = id
+		read["reason"] = &"already_specialized"
+		await _mount(read, true, &"", true)
+		assert_eq(_non_english_texts(), [], "Rank I view-only " + String(id))
+	var unavailable := {}
+	await _mount(unavailable, true)
+	assert_eq(_non_english_texts(), [], "Unavailable projection")

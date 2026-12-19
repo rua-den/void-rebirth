@@ -56,21 +56,21 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	copy.add_theme_constant_override("separation", 12)
 	box.add_child(copy)
 	var widgets := Widgets.new()
-	copy.add_child(widgets.styled_label("Xác nhận chọn nghề", &"HeadingLabel"))
+	copy.add_child(widgets.styled_label("Confirm class", &"HeadingLabel"))
 	var valid := (profession != &"base" and V101ItemTemplate.CLASSES.has(profession)
 		and refunded_points >= 0 and _confirm_action.is_valid() and _cancel_action.is_valid())
 	if valid:
-		copy.add_child(widgets.styled_label("%s · Hạng I" % RankMenu.profession_label(profession), &"HeadingLabel"))
-		copy.add_child(widgets.styled_label("Hoàn %d điểm thuộc tính." % refunded_points, &"MutedLabel"))
+		copy.add_child(widgets.styled_label("%s · Rank I" % RankMenu.profession_label(profession), &"HeadingLabel"))
+		copy.add_child(widgets.styled_label("Refunds %d attribute points." % refunded_points, &"MutedLabel"))
 	var note := widgets.styled_label(
-		"Lựa chọn là cố định. Giữ nguyên trang bị và EXP dự trữ. Chưa giải ngân EXP."
-		if valid else "Chưa có phiếu xác nhận hợp lệ.", &"BodyLabel")
+		"The choice is permanent. Gear and reserve EXP are kept. No EXP is released yet."
+		if valid else "No valid confirmation.", &"BodyLabel")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.add_child(note)
 	if valid:
 		var warning := widgets.styled_label(
-			"Trong bản thử này, chọn nghề xong nhân vật chỉ xem được, không thể vào trận hoặc mở Túi đồ. Bấm Hủy để tiếp tục chơi Base.",
+			"In this preview the character becomes view-only after choosing: no runs, no Pack. Tap Cancel to keep playing Base.",
 			&"BodyLabel")
 		warning.name = "FirstAdvancementReadOnlyWarning"
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -79,9 +79,9 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 12)
 	copy.add_child(controls)
-	_cancel = widgets._button("Hủy", _finish.bind(false))
+	_cancel = widgets._button("Cancel", _finish.bind(false))
 	_cancel.name = "CancelFirstAdvancement"
-	_confirm = widgets._button("Xác nhận chọn nghề", _finish.bind(true), true)
+	_confirm = widgets._button("Confirm class", _finish.bind(true), true)
 	_confirm.name = "ConfirmFirstAdvancement"
 	for button: Button in [_cancel, _confirm]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -33,7 +33,7 @@ Canonical result for `f8c0954`: `check.py` exit 0, 56 suites, 1,331 of 1,331 GUT
 - Frame-time spikes of 40–85 ms remain. They come from per-kill reward work and the wave-boundary save, which are outside the presentation layer and were not changed.
 - The weapon active is manual (click or Q). Auto-cast would change combat and needs an owner decision.
 - The 2–3 hour Level 30 target has no real elapsed measurement, and the save lease for two game windows was never run with two processes.
-- Rank I is a preview. The “Chọn nghề Hạng I” button and the Rank I panel are still in Vietnamese.
+- Rank I is a preview. The “Choose Rank I class” button and the whole Rank I flow are in English.
 - The HUD has no persistent gold and cog counter, only reward chips. The FPS readout is covered while the Pack popup is open.
 - Attribute points can be spent, but the coefficients that turn STR, AGI, VIT and INT into stats are not decided.
 - Skill, stat and currency icons are placeholders. Drop a file named after the icon id into `assets/ui/icons` to replace one.
