@@ -40,6 +40,17 @@ static func stream(sound: StringName) -> AudioStreamWAV:
 	return _streams[sound]
 
 
+## Renders every cached stream once (idempotent). Called at scene load so the first reward/hit/
+## death cue in combat does not synthesize on the frame it plays. Returns streams newly rendered.
+static func prewarm() -> int:
+	var rendered: int = 0
+	for sound: StringName in NAMES:
+		if not _streams.has(sound):
+			stream(sound)
+			rendered += 1
+	return rendered
+
+
 static func make_stream(sound: StringName) -> AudioStreamWAV:
 	var samples: PackedFloat32Array = render(sound)
 	var wav := AudioStreamWAV.new()

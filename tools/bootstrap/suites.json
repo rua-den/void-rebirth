@@ -511,6 +511,13 @@
         "tests/integration/V101_LOOP_PERF/test_async_checkpoint_faults.gd",
         "tests/integration/V101_LOOP_PERF/test_async_checkpoint_runtime.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_PRESENT_PERF",
+      "scripts": [
+        "tests/integration/V101_LOOP_PRESENT_PERF/test_present_trace_and_audio.gd",
+        "tests/integration/V101_LOOP_PRESENT_PERF/test_present_scene_waves.gd"
+      ]
     }
   ]
 }

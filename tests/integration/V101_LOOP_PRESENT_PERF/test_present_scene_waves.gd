@@ -1,0 +1,75 @@
+extends GutTest
+const PlaytestTrace = preload("res://game/presentation/telemetry/playtest_trace.gd")
+## P0-WP11: the real MVP scene presents many kill/reward waves without leaking nodes, within the
+## FX pool cap, and with trace output coalesced. Timings are printed, never asserted (host noise).
+
+const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
+const STEPS := 1250
+
+
+func after_each() -> void:
+	# Disposable reward-playtest save written by the run; the gate requires a clean root.
+	for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME, ProfileSaveStore.TEMP_NAME]:
+		if FileAccess.file_exists(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY + name):
+			DirAccess.remove_absolute(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY + name)
+
+
+func _kill_all(host: Object, player: Variant) -> void:
+	for a: CombatantSnapshot in host.snapshot().actors:
+		if a.team == Combatant.Team.ENEMY:
+			var body: Variant = host.actor_state(a.actor.actor)
+			body.apply_damage(DamageRequest.create_v101(player, a.actor.actor, StatBlock.create(1, body.hp() * 20 + 5000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS))
+
+
+func test_waves_do_not_leak_nodes_and_stay_within_fx_cap() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	add_child(view)
+	var main := MAIN.instantiate() as Control
+	main.set_script(Fixture)
+	var diag := ValidationResult.new()
+	var runtime := V101W2RewardComposer.create_mastery_candidate(diag)
+	assert_not_null(runtime, diag.summary())
+	assert_true(bool(main.call("inject_fixture", null, runtime)), diag.summary())
+	view.add_child(main)
+	await get_tree().process_frame
+	var game: MvpGame = main.get("_game")
+	game.equip("item_1", runtime.revision())
+	game.start_run(runtime.revision())
+	game.clock().set_process(false)
+	var host := game.session.host()
+	var player := game.director.player
+	var src: Array[IntentSource] = host.get("_sources")
+	for item: IntentSource in src.duplicate():
+		if item is EnemyChaseSource:
+			src.erase(item)
+	var fx: FxLayer = (main.get("_arena_view") as ArenaView).get("_fx_layer")
+	var wave_start := game.director.run.wave
+	var settled_nodes := -1
+	var peak_live := 0
+	var worst_us := 0
+	var per_wave := {}
+	var prints_before := PlaytestTrace.print_calls()
+	for i in STEPS:
+		_kill_all(host, player)
+		var t := Time.get_ticks_usec()
+		game.step()
+		worst_us = maxi(worst_us, Time.get_ticks_usec() - t)
+		await get_tree().process_frame
+		peak_live = maxi(peak_live, fx.live_count())
+		var wv: int = game.director.run.wave
+		if not per_wave.has(wv):
+			per_wave[wv] = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	print("PRESENT_PERF per_wave_nodes=", per_wave)
+	settled_nodes = int(per_wave.get(wave_start + 4, -1))
+	var end_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	assert_gt(game.director.run.wave, wave_start + 5, "several waves were presented")
+	assert_lte(end_nodes, settled_nodes + 4, "node count plateaus after the enemy/UI pools fill (no per-wave leak)")
+	assert_lte(peak_live, fx.effective_capacity(), "live FX never exceed the data-driven pool cap")
+	assert_eq(fx.pool_capacity(), FxLayer.POOL_SIZE)
+	var prints := PlaytestTrace.print_calls() - prints_before
+	assert_lte(prints, STEPS * 2 + 8, "at most about one trace print per frame (plus frame-less flushes)")
+	print("PRESENT_PERF waves=%d nodes %d->%d peak_fx=%d worst_step_us=%d trace_prints=%d" % [game.director.run.wave - wave_start, settled_nodes, end_nodes, peak_live, worst_us, prints])
+	runtime.bound_store().wait_async()
+	view.free()

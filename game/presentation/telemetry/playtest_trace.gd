@@ -12,10 +12,46 @@ var _since_summary: float = 0.0
 var _hitches: int = 0
 
 
+## Rows are queued and written with ONE print per frame (a stdout write costs ~2 ms each on
+## Windows consoles, which dominated the per-kill presentation cost). Row content and order are
+## unchanged; `t_ms`/`frame` are stamped when the row is queued.
+const FLUSH_ROWS: int = 64
+
+static var _pending: PackedStringArray = PackedStringArray()
+static var _prints: int = 0
+
+
 static func event(kind: String, data: Dictionary = {}) -> void:
 	var row: Dictionary = {"t_ms": Time.get_ticks_msec(), "frame": Engine.get_process_frames(), "kind": kind}
 	row.merge(data)
-	print("[PLAYTEST][TRACE] " + JSON.stringify(row))
+	_pending.append("[PLAYTEST][TRACE] " + JSON.stringify(row))
+	if _pending.size() >= FLUSH_ROWS:
+		flush()
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		flush()
+		return
+	if not tree.process_frame.is_connected(flush):
+		tree.process_frame.connect(flush, CONNECT_ONE_SHOT)
+
+
+## Writes every queued row in one print. Safe to call at any time (scene exit, quit).
+static func flush() -> void:
+	if _pending.is_empty():
+		return
+	var text := "\n".join(_pending)
+	_pending.clear()
+	_prints += 1
+	print(text)
+
+
+static func queued_rows() -> int:
+	return _pending.size()
+
+
+static func print_calls() -> int:
+	return _prints
 
 
 ## Only non-text control keys are logged (never letters, digits or punctuation).
