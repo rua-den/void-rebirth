@@ -220,6 +220,10 @@ func get_read_model() -> Dictionary:
 		model["time_scale_options"] = FixedStepAccumulator.supported_time_scales(true)
 		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
 		model["profile_revision"] = _v101.revision()
+		var wallet_row: Variant = row.get("wallet")
+		if wallet_row is Dictionary:
+			# Committed wallet of the selected profile row (wire values are decimal strings).
+			model["wallet"] = {"gold": int(wallet_row.get("gold", 0)), "cogs": int(wallet_row.get("cogs", 0))}
 		if _v101.uses_reward_playtest_rank1():
 			model["w2_rank1_read_only"] = rank1_read_only
 			model["rank_id"] = String(row.get("rank_id", ""))

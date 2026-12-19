@@ -486,6 +486,14 @@
         "tests/unit/V101_LOOP_STATS/test_allocation_changes_damage.gd",
         "tests/integration/V101_LOOP_STATS/test_coefficients_game_path.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_HUD",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_HUD/test_wallet_counter.gd",
+        "tests/scenarios/V101_LOOP_HUD/test_fps_not_occluded.gd",
+        "tests/scenarios/V101_LOOP_HUD/test_wallet_real_game.gd"
+      ]
     }
   ]
 }
