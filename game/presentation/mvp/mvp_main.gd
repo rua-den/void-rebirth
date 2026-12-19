@@ -237,6 +237,9 @@ func _trace_input(event: InputEvent) -> void:
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var key := event as InputEventKey
 		var focus := get_viewport().gui_get_focus_owner()
+		# Never log keys typed into text fields: the log is pasted into bug reports.
+		if focus is LineEdit or focus is TextEdit or not PlaytestTrace.is_loggable_key(key.keycode):
+			return
 		PlaytestTrace.event("key", {"key": OS.get_keycode_string(key.keycode), "focus": String(focus.name) if focus != null else ""})
 
 
@@ -1339,6 +1342,7 @@ func _update_w2_active(model: Dictionary) -> void:
 	var running: bool = not bool(model.get("paused", false)) and not bool(model.get("presentation_paused", false))
 	var rate: float = float(SkillCooldownModel.TICKS_PER_SECOND * maxi(1, int(model.get("time_scale", 1)))) if running else 0.0
 	button.call("apply_view", view, SkillCluster.active_tooltip(family, view), rate)
+	button.call("set_shortcut_blocked", _inventory_open or _menu_inventory_open)
 	var state_name := SkillCooldownModel.state_name(view["state"])
 	if state_name != _trace_skill_state:
 		PlaytestTrace.event("skill_button", {"from": _trace_skill_state, "to": state_name, "remaining_ticks": int(view["remaining_ticks"]), "total_ticks": int(view["total_ticks"]), "family": String(family)})

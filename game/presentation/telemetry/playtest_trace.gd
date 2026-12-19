@@ -18,19 +18,30 @@ static func event(kind: String, data: Dictionary = {}) -> void:
 	print("[PLAYTEST][TRACE] " + JSON.stringify(row))
 
 
-static func session_header(extra: Dictionary = {}) -> void:
+## Only non-text control keys are logged (never letters, digits or punctuation).
+static func is_loggable_key(keycode: Key) -> bool:
+	if keycode >= KEY_F1 and keycode <= KEY_F12:
+		return true
+	return keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_TAB, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_Q]
+
+
+static func session_data(extra: Dictionary = {}) -> Dictionary:
 	var data: Dictionary = {
 		"engine": Engine.get_version_info().get("string", ""),
 		"os": OS.get_name(), "os_version": OS.get_version(),
 		"gpu": RenderingServer.get_video_adapter_name(), "renderer": String(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")),
 		"window": DisplayServer.window_get_size(), "screen": DisplayServer.screen_get_size(),
 		"vsync": DisplayServer.window_get_vsync_mode(), "editor": OS.has_feature("editor"),
-		"exported": OS.has_feature("template"), "args": OS.get_cmdline_user_args(),
-		"user_dir": ProjectSettings.globalize_path("user://"),
-		"log_file": ProjectSettings.globalize_path("user://logs/godot.log"),
+		"exported": OS.has_feature("template"),
+		# Constant user:// forms only: globalized paths and cmdline args can carry the OS account name.
+		"user_dir": "user://", "log_file": "user://logs/godot.log",
 	}
 	data.merge(extra)
-	event("session", data)
+	return data
+
+
+static func session_header(extra: Dictionary = {}) -> void:
+	event("session", session_data(extra))
 
 
 ## Call once per rendered frame. Logs every frame over HITCH_MS and a periodic summary.
