@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## Modes
 ##  ANY          cast on the current target when in range, else the nearest in-range hostile.
-##  DURABLE      Slingshot / Dagger: the target's HP must exceed one normal hit (pre-DEF estimate
-##               after the target's DEF). With none in range, hold, but after `hold_cap_ticks`
+##  DURABLE      Slingshot / Dagger: the target's HP must exceed one normal hit (the whole normal's
+##               pre-DEF total, before any impact split, then the target's DEF). With none in range, hold, but after `hold_cap_ticks`
 ##               continuous holding cast on the highest-HP in-range hostile (never hold forever).
 ##               A boss is always eligible.
 ##  BOSS_FIRST   Wand: a boss in range first, else as ANY.

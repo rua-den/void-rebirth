@@ -50,6 +50,7 @@ var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 var _autocast_actor: ActorRef
 var _autocast_gate: Callable = Callable()
 var _autocast_hold_since: int = -1
+var _autocast_hold_action: StringName = &""  # bound active the hold timer belongs to
 # Bounded one-player witness, never a second actor or retained action entry.
 var _retired_w2_player: RetiredW2PlayerStep
 var _retired_w2_step: StepResult
@@ -457,6 +458,10 @@ func _autocast_equipped_weapon_active() -> void:
 	if def == null or _scheduler.cooldown_ready_tick(_autocast_actor, def.cooldown_group) > _tick:
 		_autocast_hold_since = -1
 		return
+	if _autocast_hold_action != def.action_id:
+		# Weapon swap/rebind: the hold belongs to the previous active.
+		_autocast_hold_action = def.action_id
+		_autocast_hold_since = -1
 	var source := _find(_autocast_actor)
 	# The controller's acquired target stays the precondition (as in the baseline); the policy may only
 	# redirect the cast to a better in-range hostile.
@@ -469,12 +474,17 @@ func _autocast_equipped_weapon_active() -> void:
 		if _autocast_hold_since < 0:
 			_autocast_hold_since = _tick
 		return
-	_autocast_hold_since = -1
 	var target: ActorRef = pick.target
 	if target == null:
+		_autocast_hold_since = -1
 		return
 	# Same scheduler path as the manual request; the policy only picked the victim.
-	_scheduler.submit(_autocast_actor, target, def)
+	var capped := _autocast_hold_since >= 0 and _tick - _autocast_hold_since \
+		>= int(AutoSkillPolicy.rule_for(def.origin_family_id).hold_cap_ticks)
+	var code := _scheduler.submit(_autocast_actor, target, def)
+	# A rejected cap cast (queue full, cancel denied) keeps the timer so the cast retries next tick.
+	if code == &"" or not capped:
+		_autocast_hold_since = -1
 
 
 ## In-range living hostiles of the auto-casting actor, ascending actor id, with the equipped normal's

@@ -88,3 +88,44 @@ func test_melee_families_still_cast_near_cooldown() -> void:
 		assert_gte(starts.size(), 2, "%s keeps casting at cooldown (%s)" % [family, starts])
 		assert_lte(starts[1] - starts[0], setup.active.cooldown_ticks + 45)
 		host.stop()
+
+
+func test_busy_pending_slot_at_the_cap_tick_does_not_restart_the_cap() -> void:
+	var setup := _setup(&"dagger")
+	var host: SimulationHost = setup.host
+	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
+	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
+	var cap := AutoSkillPolicy.HOLD_CAP_TICKS
+	for _i: int in cap - 2:
+		host.step()
+	# Occupy the single pending slot around the cap tick (QUEUE_FULL for the auto cast).
+	var scheduler = host.get("_scheduler")
+	var normal_id: StringName = host.get("_normal_actions")[setup.player.actor_id]
+	var normal: ActionDef = host.get("_bound_actions")[setup.player.actor_id][normal_id]
+	var starts: Array[int] = []
+	for _i: int in 40:
+		if host.tick() >= cap - 1 and host.tick() <= cap + 2:
+			scheduler.submit(setup.player, weak, normal)
+		for event: SimEvent in host.step().events:
+			if event.type == SimEvent.ACTION_STARTED and event.action_def_id == setup.active.action_id:
+				starts.append(event.tick)
+	assert_gte(starts.size(), 1, "The cap cast is retried, not postponed by another full cap")
+	assert_lte(starts[0], cap + 40)
+	host.stop()
+
+
+func test_hold_timer_resets_on_weapon_rebind_and_on_reopt_in() -> void:
+	var setup := _setup(&"dagger")
+	var host: SimulationHost = setup.host
+	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
+	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
+	for _i: int in 20:
+		host.step()
+	assert_gte(int(host.get("_autocast_hold_since")), 0, "Holding")
+	host.set("_autocast_hold_action", &"some_other_active")
+	host.step()
+	assert_eq(int(host.get("_autocast_hold_since")), host.tick() - 1, "A different bound active restarts the hold")
+	assert_true(host.set_weapon_active_autocast(setup.player, _gate))
+	assert_eq(int(host.get("_autocast_hold_since")), -1, "Re-opt-in clears the timer")
+	host.stop()
+	assert_eq(int(host.get("_autocast_hold_since")), -1, "Stop clears the timer")
