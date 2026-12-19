@@ -28,15 +28,15 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| `task/p0-wp11-present-spike` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp11` | Developer: presentation frame spikes (FX warm-up, post-`_on_stepped` work), base `4ed19ea`, must rebase on `0b00673` | Tester and Reviewer at its head |
+| `task/p0-wp11-present-spike` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp11` | Head `46d2a00` on base `0b00673`: trace prints batched once per frame, AudioSynth pre-warm; first reward step 27–50 ms → 1–3.5 ms (developer probe). Reviewer clear. | Tester PASS → merge, integrated gate |
 
 ## Queue
 
-1. P0-WP08 cold reopen on a Win64 export (WP04 is integrated, READY).
-2. (P0-WP11 presentation spike is in flight.) WP07 (schema v3) is not needed for auto-skill, see §13.
-3. P0-WP09 organic Lv.30 run (about 4 h at 1×); WP02 is integrated, so it is READY.
+1. P0-WP08 PASS at export `b7cde26` (see EXECUTION.md §13 table).
+2. P0-WP11 presentation spike `46d2a00`: Reviewer no must-fix (nits WP11-N1..N4); Tester running. Merge on PASS. WP07 (schema v3) is not needed for auto-skill, see §13.
+3. P0-WP09 organic Lv.30 run (about 4 h at 1×): dispatched on the WP08 export.
 4. P0-WP10 stage-gate review and captures.
-5. Optional nits: WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
+5. Optional nits: WP11-N1..N4, WP04-06, WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
 
 ## Rules for resuming
 

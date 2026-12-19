@@ -724,6 +724,7 @@ This work was done on `develop/v1.0.1` while this plan was being written. The or
 | Auto-cast of the weapon active (P0-WP02 baseline, always on) | INTEGRATED | `3b94dd1` (fix round 1: the ready active takes priority over the next normal); Tester PASS for all five families, Reviewer clear |
 | P0-WP02 smart per-family policy | INTEGRATED | `b599724`, merged as `3a96470`. Owner-delegated decisions: Dagger uses ANY, because the skip rule left it at 0.6 casts/1000; Slingshot holds at most 30 ticks. Tester PASS for gate and rendered cadence, Reviewer clear. |
 | P0-WP04 async wave-boundary checkpoint | INTEGRATED | `75dfbb3`, merged as `0b00673`. Tester PASS (gate, hard-kill ×11, quit drain, menu actions, failed-write notice), Reviewer clear (nit WP04-06). |
+| P0-WP08 Windows cold reopen on export | PASS | Export at `b7cde26` (code `0b00673`), exe sha256 `41eb292f…5309c19`, pck `96b0628f…0be933`. Real W2 route, fresh namespace: Pack items, a Silver item, wallet > 0. 35 kills during checkpoint writes (tmp-complete, rename-gap and committed layouts): relaunch always equals the previous or new checkpoint, recovery from `.bak` in the rename gap, no duplicate grant. 5 clean exits keep the newest checkpoint. Limits: no non-zero reserve; not an iGPU run. Evidence `D:/stu/void-rebirth-recovery/p0/wp08-b7cde2602e12ee0b77b1f4a1bb6e9b2b61d5f55b/`. |
 
 The changes below apply to section 1.3 and to the sprint in section 12.
 
