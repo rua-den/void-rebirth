@@ -108,3 +108,11 @@ The owner delegated implementation details within the locked W2 scope. The choic
 
 - Promote only exact trees after focused independent QA, one pinned canonical runner, normal-launch/legacy smoke, durable-write failure and cold reopen checks, plus actual Godot pointer playthrough. Capture exact rendered evidence when available and label headless, Windows VM and physical-device work separately.
 - Keep the two-weapon checkpoint and eventual five-weapon W2 PASS distinct. W2 PASS requires player-accessible five-family normals and actives, real HUD/display and cooldowns, 30 Pack/24 Stash with transactional salvage, compatible Gold/affix/currency/tutorial and unique rewards, mastery, and permanent Rank I promotion at Level 30 + Foundation Boss with refund/reserve/reopen. Cadence/targeting and reward decisions must be validated on the exact later tree; no marketing of dormant definitions or hardware claims.
+
+## Owner decision delta · 2026-12-19
+
+The owner answered these in the orchestrator session after the independent review of `c91d748..e3b6a22`. They supersede the wording above where stated and change no combat, reward, save or balance rule.
+
+- **Five-family skill reference view removed.** The read-only five-family normal/active/passive view required by §1 "Visible weapon information" is removed (commit `5c6f82a` already dropped it as noise). The HUD and menu show only the equipped weapon's normal, active and passive. The five-family display part of §4 and of the W2 PASS definition in "Integration and evidence" is superseded; all five families must still be player-accessible and playable. The orphaned reference panel, its model and its projection were deleted with their tests.
+- **Pack item icons stay large.** Item icons are about 0.64 of the cell (80-96 px cells at 1920x1080, whole pixels), superseding any 30x30 px icon lock in this plan. The Pack test cites this decision.
+- **Weapon active auto-cast (recorded, not implemented here).** The owner decided that the equipped weapon active will auto-cast when its cooldown ends. This supersedes "No implicit auto-skill toggle" in the 2026-12-17 02:10 delegated choices. A separate simulation slice implements it; until it lands, no auto-cast exists and the manual button/Q path is unchanged.
