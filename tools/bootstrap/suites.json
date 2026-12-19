@@ -428,6 +428,13 @@
       ]
     },
     {
+      "id": "V101_LOOP_AUTOSKILL",
+      "scripts": [
+        "tests/unit/V101_LOOP_AUTOSKILL/test_auto_skill_policy.gd",
+        "tests/integration/V101_LOOP_AUTOSKILL/test_auto_skill_game_path.gd"
+      ]
+    },
+    {
       "id": "V101_W2_ORDINARY_REWARD_PIPELINE",
       "scripts": [
         "tests/integration/V101_W2_BASE/test_w2_ordinary_rewards_pipeline.gd",

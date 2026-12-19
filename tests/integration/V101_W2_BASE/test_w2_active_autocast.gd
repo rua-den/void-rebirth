@@ -274,9 +274,10 @@ func _one_hit_enemy(host: SimulationHost) -> ActorRef:
 ## Regression for the rendered Tester FAIL: with the real controller starting a normal every
 ## cooldown and one-hit targets, the active must still cast at cooldown cadence, not once per
 ## many cycles because a normal kept taking the slot (or killing the queued target).
+## Dagger/Slingshot are deliberately excluded: P0-WP02 holds them off one-hit targets (see V101_LOOP_AUTOSKILL).
 func test_active_keeps_cooldown_cadence_against_one_hit_targets_with_a_real_controller() -> void:
 	_gate_open = true
-	for family: StringName in [&"sword", &"gloves", &"dagger"]:
+	for family: StringName in [&"sword", &"gloves"]:
 		var diag := ValidationResult.new()
 		var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
 		var loadout := policy.compile_loadout(family, 1, AttributeAllocation.new(), [], [], [], diag)
