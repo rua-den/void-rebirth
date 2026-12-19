@@ -162,19 +162,20 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	menu_inventory_button.name = "MenuInventory"
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
-	hero_panel.add_child(_skill_tree_button(widgets, model))
+	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
 	return menu_inventory_button
 
 
 ## Read-only Rank I preview entry (owner decision 2026-12-19). It opens a self-contained overlay and
-## issues no command, so it stays available even without a ready profile.
-static func _skill_tree_button(widgets: Widgets, model: Dictionary) -> Button:
+## issues no command; like every menu command it is disabled while the profile is unavailable.
+static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_ready: bool) -> Button:
 	var button := widgets._button("SKILL TREE", func() -> void: pass)
 	button.name = "OpenSkillTree"
 	button.icon = Widgets.icon("skill_tree")
 	button.add_theme_constant_override("icon_max_width", 26)
 	button.tooltip_text = "Preview the Rank I skill tree"
 	button.pressed.connect(func() -> void: SkillTreeScreen.open(button, model, widgets))
+	Widgets.set_disabled(button, not profile_ready)
 	return button
 
 
@@ -226,7 +227,7 @@ static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
 	hero.add_child(identity)
 	if select_base.is_valid():
 		_add_rank_base_roster(hero, widgets, Classes.ready_base_entries(model, true), select_base)
-	hero.add_child(_skill_tree_button(widgets, model))
+	hero.add_child(_skill_tree_button(widgets, model, profile_ready))
 
 
 static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
