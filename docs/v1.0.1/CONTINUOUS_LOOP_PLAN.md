@@ -70,6 +70,8 @@ P1 is new: it inserts the engagement layer **before** W3 content, so W3 is built
 
 **Mechanics (EXT-02):** toggle **Auto skill** (default ON for new profiles). Default rule per family: cast when off cooldown **and** a valid target is inside the active's range; Slingshot/Dagger wait for a target with HP above one normal hit; Wand casts on the boss first. Implemented as intents from the idle controller through `IntentSource` (no direct effect calls). In P2 the same rule engine drives class actives (§4.6).
 
+**Progress (2026-12-19):** owner decided the weapon active casts **always** when its cooldown ends, with no toggle. The baseline is on `feat/w2-active-autocast`. It decides inside `SimulationHost` at the tick boundary and uses the same submit path as Q/click. The opt-in covers W2 playtest only, and nothing is persisted. P0-WP02 still owns the smart per-family rules above. The toggle and its persistence are on hold until the owner asks for them, so P0-WP07 (schema v3) is not required for auto-skill. See [EXECUTION.md §13](continuous-loop/EXECUTION.md#13-progress-delta--2026-12-19).
+
 ### 4.3 Area chain (P1 Areas 01–03, P2 04–05, P3 06–08)
 **What:** D34 sequential areas with level/boss gates, return to prior maps, Infinite Farming after the boss. EXT-03 fixes the count at **8 areas** for Lv.1–80.
 

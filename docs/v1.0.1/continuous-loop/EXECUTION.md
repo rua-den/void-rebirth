@@ -709,3 +709,24 @@ next_steps:
 ```
 
 PASS requires actual execution and evidence. NOT_RUN is explicit and never counts as PASS. No manufactured logs or performance numbers.
+
+---
+
+## 13. Progress delta · 2026-12-19
+
+This work was done on `develop/v1.0.1` while this plan was being written. The orchestrator recorded it. Use these states when assigning P0 work.
+
+| Item | State | Where |
+|---|---|---|
+| Review fixes R-01 to R-07: playtest log carries no absolute paths, Q is blocked while the Pack is open, the cooldown ring shows at least 1 tick, degenerate enemy polygons warn, and the wiki labels match the UI | INTEGRATED | `50a3a42`; Tester PASS and Reviewer clear at that SHA |
+| Owner decisions: the five-family skill table is removed, Pack icons stay large, and the weapon active auto-casts with no toggle | Recorded | `FINAL_W2_PLAN.md`, "Owner decision delta · 2026-12-19" |
+| Rank I skill-tree preview (teaser) from the Base menu. Read-only; its gate comes from `first_advancement_status` | In verification | `feat/w2-skilltree-preview`; spec in `docs/v1.0.1/W2_SKILL_TREE_PREVIEW.md` |
+| Auto-cast of the weapon active (P0-WP02 baseline, always on) | Fix round 1 | `feat/w2-active-autocast`. Tester FAIL at `487245b`: Sword, Gloves and Dagger are starved by same-tick normals |
+
+The changes below apply to section 1.3 and to the sprint in section 12.
+
+- **P0-WP02** shrinks to the smart per-family policy: Slingshot and Dagger skip targets with HP below one normal hit, and the Wand prefers the boss. It is built on the sim-side baseline above, not on a new controller path. Drop `test_auto_skill_toggle_persist.gd` until the owner asks for a toggle.
+- **P0-WP07** (schema v3) loses its only stated driver. It stays DRAFT and is not scheduled.
+- **P0-WP05**: the FPS label now covers the Pack popup by owner request (commit `41f332a`). Test `test_fps_not_occluded.gd` against the current layout. Do not restore the old position.
+- **P0-WP08**: an agent-run cold reopen on Windows has already passed at `e3b6a22`, using a dev build, a hard kill and a graceful close. It still needs an exact Win64 export and the async-save path, so the WP is still open.
+- **Sprint order now:** S1 (WP01), S3 (WP03) and S5 (WP06) first. Then S4 (WP05) and the WP02 smart policy once the auto-cast baseline is integrated. Run at most 2 Godot-heavy agents at once, because full gates timed out under heavier load.
