@@ -227,7 +227,7 @@ static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
 	hero.add_child(identity)
 	if select_base.is_valid():
 		_add_rank_base_roster(hero, widgets, Classes.ready_base_entries(model, true), select_base)
-	hero.add_child(_skill_tree_button(widgets, model, profile_ready))
+	hero.add_child(_skill_tree_button(widgets, model, true))
 
 
 static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
