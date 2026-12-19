@@ -375,3 +375,39 @@ func test_real_dagger_multihit_lethal_pays_one_claim_and_one_mastery_credit() ->
 		assert_eq(receipts[0]["exp"], 400, "Exactly one non-empty Warden reward receipt entitles the credit.")
 	assert_eq(runtime.selected_row()["exp"], 400)
 	assert_eq(runtime.selected_row()["mastery_by_family"], {"dagger": 400})
+
+
+func test_real_equipped_active_autocasts_once_ready_unless_paused() -> void:
+	if not _guard() or not _seed(8, {"sword": 0}, &"item_1"):
+		return
+	var fixture := _open()
+	if fixture.is_empty():
+		return
+	var game: MvpGame = fixture.game
+	var hero := _start(fixture)
+	var foe := _first_ordinary(game)
+	if hero == null or foe == null:
+		return
+	var active_id := V101W2TrialWeaponDefinitions.active_id(&"sword")
+	_position(game, hero, foe, 24.0)
+	assert_true(game.set_paused(true).get("accepted", false))
+	assert_null(game.step(), "A paused game does not advance through its public step.")
+	for ignored: int in 30:
+		# Bypass the paused public step to prove the gate itself, not only the clock, stays closed.
+		var step := game.session.step()
+		assert_not_null(step)
+		for event: SimEvent in step.events:
+			assert_false(event.type == SimEvent.ACTION_STARTED and event.action_def_id == active_id,
+				"A paused game never auto-casts.")
+	assert_true(game.set_paused(false).get("accepted", false))
+	var started: SimEvent = null
+	for ignored: int in 60:
+		var step := game.step()
+		if step == null:
+			break
+		for event: SimEvent in step.events:
+			if started == null and event.type == SimEvent.ACTION_STARTED and event.action_def_id == active_id:
+				started = event
+	assert_not_null(started, "The equipped Sword active casts with no manual request once ready.")
+	if started != null:
+		assert_eq(started.origin_family_id, &"sword")

@@ -535,6 +535,10 @@ func request_live_weapon_swap(view: Dictionary) -> Dictionary:
 	return {"action_id": id, "accepted": true, "reason": &"queued_for_step"}
 
 
+func _w2_autocast_gate() -> bool:
+	return app_state == AppState.RUNNING and not _paused and director.run.phase == ConquestRun.Phase.WAVE
+
+
 func request_playtest_weapon_active(expected_scope: Dictionary) -> Dictionary:
 	if (_v101 == null or not _v101.uses_w2_playtest() or not _has_live_weapon_scope()
 			or _paused or director.run.phase != ConquestRun.Phase.WAVE or _external_checkpoint_busy()):
@@ -1020,6 +1024,10 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	# begin()/retry() may synchronously fail while opening the first spawn scope.
 	if director.is_failed() or not session.is_running():
 		return _abort_attempt_start()
+	if _v101 != null and _v101.uses_w2_playtest():
+		# Owner decision 2026-12-19: the equipped weapon active casts itself when ready. The decision
+		# lives in the host's phase-1 tail; this gate only reads the deterministic run phase.
+		session.host().set_weapon_active_autocast(_player, _w2_autocast_gate)
 	if combat_events_resolved.has_connections():
 		_visual_projection.prime(session.snapshot())
 	return true
