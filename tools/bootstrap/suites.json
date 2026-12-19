@@ -469,6 +469,16 @@
         "tests/unit/V101_W2_SKILLTREE/test_skill_tree_screen.gd",
         "tests/unit/V101_W2_SKILLTREE/test_skill_tree_read_model.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_STATS",
+      "scripts": [
+        "tests/unit/V101_LOOP_STATS/test_attribute_coefficients.gd",
+        "tests/unit/V101_LOOP_STATS/test_family_scaling.gd",
+        "tests/unit/V101_LOOP_STATS/test_attack_speed_clamp.gd",
+        "tests/unit/V101_LOOP_STATS/test_base_growth.gd",
+        "tests/unit/V101_LOOP_STATS/test_allocation_changes_damage.gd"
+      ]
     }
   ]
 }

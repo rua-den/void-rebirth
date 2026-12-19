@@ -1,7 +1,8 @@
 class_name AttributeScalingRule
 extends RefCounted
 ## D14/C03 authored mapping from one primary attribute to one typed modifier.
-## No production coefficients are selected here. Class/weapon profiles choose the rules.
+## The generic resolver embeds no numbers; authored coefficient tables live in FixtureStatTables
+## and are exposed through class_rules()/family_rules() (P0-WP01, EXT-06).
 
 var attribute_id: StringName = &""
 var stat_id: StringName = &""
@@ -88,3 +89,22 @@ static func _resolve(
 		diagnostics.merge(issues)
 		rows.clear()
 	return rows
+
+
+## Class-level attribute rules (STR/AGI/VIT/INT per point), authored in FixtureStatTables.
+static func class_rules() -> Array[AttributeScalingRule]:
+	var rules: Array[AttributeScalingRule] = []
+	for attribute_id: StringName in [&"str", &"agi", &"vit", &"int"]:
+		for row: Array in FixtureStatTables.ATTRIBUTE_COEFFICIENTS[attribute_id]:
+			rules.append(create(attribute_id, row[0], StatRegistry.FLAT, int(row[1])))
+	return rules
+
+
+## Weapon-family rule: the family's scaling attribute adds +1 ATK on its channel per point.
+## Unknown families return an empty array (no scaling); callers choose the source id.
+static func family_rules(family_id: StringName) -> Array[AttributeScalingRule]:
+	var rules: Array[AttributeScalingRule] = []
+	if FixtureStatTables.FAMILY_SCALING.has(family_id):
+		var row: Array = FixtureStatTables.FAMILY_SCALING[family_id]
+		rules.append(create(row[0], row[1], StatRegistry.FLAT, FixtureStatTables.FAMILY_SCALING_PER_POINT))
+	return rules
