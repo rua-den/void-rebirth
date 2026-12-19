@@ -16,7 +16,7 @@ const ANY: StringName = &"any"
 const DURABLE: StringName = &"durable"
 const BOSS_FIRST: StringName = &"boss_first"
 
-const HOLD_CAP_TICKS: int = 180
+const HOLD_CAP_TICKS: int = 30  # 0.5 s at 60 ticks/s; owner intent is that the skill fires when ready
 const BOSS_IDS: Array[StringName] = [WaveFixture.BOSS_PROFILE]
 
 const RULES: Dictionary = {

@@ -2,8 +2,11 @@ extends GutTest
 ## P0-WP02 through the real host with production loadouts: Slingshot/Dagger do not spend the active
 ## on one-hit targets, Wand takes the boss, melee cadence is unchanged.
 
+var _open: bool = true
+
+
 func _gate() -> bool:
-	return true
+	return _open
 
 
 func _setup(family: StringName) -> Dictionary:
@@ -43,7 +46,7 @@ func test_slingshot_and_dagger_hold_on_one_hit_targets_then_cast_on_durable() ->
 		var host: SimulationHost = setup.host
 		var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
 		assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
-		var early := _starts(host, setup.active, 100)
+		var early := _starts(host, setup.active, AutoSkillPolicy.HOLD_CAP_TICKS - 5)
 		assert_eq(early.size(), 0, "%s does not waste the active on a one-hit target" % family)
 		assert_eq(host.equipped_weapon_active_status(setup.player).remaining_ticks, 0, "%s cooldown unspent" % family)
 		_enemy(host, &"grunt", 1000000, Vector2(14.0, 0.0))
@@ -142,3 +145,21 @@ func test_hold_timer_resets_on_weapon_rebind_and_on_reopt_in() -> void:
 	assert_eq(int(host.get("_autocast_hold_since")), -1, "Re-opt-in clears the timer")
 	host.stop()
 	assert_eq(int(host.get("_autocast_hold_since")), -1, "Stop clears the timer")
+
+
+func test_closed_gate_clears_the_hold_so_it_cannot_carry_into_the_next_wave() -> void:
+	_open = true
+	var setup := _setup(&"dagger")
+	var host: SimulationHost = setup.host
+	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
+	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
+	host.step()
+	host.step()
+	assert_gte(int(host.get("_autocast_hold_since")), 0, "Holding")
+	_open = false
+	host.step()
+	assert_eq(int(host.get("_autocast_hold_since")), -1, "Closed gate clears the timer")
+	_open = true
+	host.step()
+	assert_eq(int(host.get("_autocast_hold_since")), host.tick() - 1, "Hold restarts from the reopening tick")
+	host.stop()

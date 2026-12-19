@@ -453,6 +453,8 @@ func _autocast_equipped_weapon_active() -> void:
 	if _autocast_actor == null or not _autocast_gate.is_valid() or not _typed_attempt:
 		return
 	if not bool(_autocast_gate.call()):
+		# Pause/intermission/not WAVE: a stale hold must not carry into the next wave.
+		_autocast_hold_since = -1
 		return
 	var def := _primary_bound_weapon_active(_autocast_actor)
 	if def == null or _scheduler.cooldown_ready_tick(_autocast_actor, def.cooldown_group) > _tick:
