@@ -85,29 +85,29 @@ normally. No manual flag is needed. The editor's
 <code>--w2-reward-playtest</code> is a compatibility alias; the old
 <code>--w2-playtest</code> is rejected, not a switch to W1. <a href="https://github.com/rua-den/void-rebirth/blob/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1/tests/integration/V101_W2_BASE/test_w2_product_entry_route.gd">Entry
 route and argument checks</a>.</li>
-<li>On a new profile, open <strong>OPEN PACK</strong>. The Pack contains
+<li>On a new profile, open the Pack with the chest icon (labelled <strong>n / 30</strong>, tooltip “Open Pack”). The Pack contains
 five Level 1 Bronze weapons. Pick <strong>EQUIP</strong> on one; an
 empty weapon slot cannot start Conquest. Try Wand first if you want to
 see a projectile track its target, or Sword for a close-range
 comparison.</li>
-<li>Select Area 01 and press <strong>CONTINUE / START</strong>. Normal
-attacks run automatically. Press <strong>Weapon skill</strong> to
-request the equipped active; <strong>5 kỹ năng</strong> opens the
-reference for all five families. These are different controls.</li>
+<li>Select Area 01 and press <strong>START</strong>. Normal
+attacks run automatically. Press the round skill button (or <strong>Q</strong>) to
+request the equipped weapon active. The HUD shows only the equipped
+weapon’s normal, active and passive.</li>
 <li>Open the Pack during combat and choose <strong>SWAP</strong> on
 another weapon. If an action is underway, let it finish. Watch the
 equipped entry and next attack rather than judging the swap by a
 projectile already in flight.</li>
-<li><strong>RETURN TO MENU</strong> checkpoints progress. Inspect new
-items with <strong>VIEW</strong>, compare a copy to your equipped
+<li>The <strong>Return to menu</strong> icon button (tooltip “Return to menu”) checkpoints progress. Select new
+items in the Pack, compare a copy to your equipped
 weapon, then equip it, store it or salvage it. If defeated,
-<strong>RETRY WAVE</strong> starts a new attempt; this is not a
+<strong>RETRY</strong> starts a new attempt; this is not a
 mid-fight rewind.</li>
 </ol>
 <p><a href="https://github.com/rua-den/void-rebirth/blob/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1/game/presentation/screens/menu/menu_screen.gd">Menu</a>
 · <a href="https://github.com/rua-den/void-rebirth/blob/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1/game/presentation/hud/combat_hud.gd">HUD
-and retry</a> · <a href="https://github.com/rua-den/void-rebirth/blob/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1/game/presentation/mvp/mvp_main.gd">Active
-and skill reference</a></p>
+and retry</a> · <a href="https://github.com/rua-den/void-rebirth/blob/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1/game/presentation/mvp/mvp_main.gd">Weapon
+active</a></p>
 <div class="table-scroll" role="region" tabindex="0" aria-label="Start here table 1"><table>
 <thead>
 <tr class="header">
@@ -587,8 +587,8 @@ stat bands and family weights</a> · <a href="https://github.com/rua-den/void-re
 payouts</a>.</p>
 <h3 id="pack-equipment-and-stash">Pack, equipment and Stash</h3>
 <ol type="1">
-<li>Open <strong>OPEN PACK</strong> in the menu. Pick
-<strong>VIEW</strong> on an item. Compare the selected copy's name,
+<li>Open the Pack in the menu with the chest icon (labelled <strong>n / 30</strong>, tooltip “Open Pack”). Select an
+item cell. Compare the selected copy's name,
 number, quality and rolls with the item in its equipment slot. Two Wands
 may not be interchangeable. <strong>EQUIP</strong> fills an empty slot;
 <strong>SWAP</strong> exchanges with the equipped copy.</li>
@@ -601,7 +601,7 @@ where it was. Wallets, unlike the Stash, are not shared.</li>
 weapon into the occupied weapon slot, even when the Pack is full. The
 old weapon takes the outgoing copy's place. Return to the menu for
 Stash, unequip or salvage.</li>
-<li>To salvage, return to the menu, <strong>VIEW</strong> an unequipped
+<li>To salvage, return to the menu, select an unequipped
 Pack copy, select <strong>SALVAGE</strong>, check the payout, then
 <strong>CONFIRM SALVAGE</strong>. <strong>CANCEL</strong> leaves the
 item alone. Stashed items must be taken out first; equipped items must
@@ -767,7 +767,7 @@ simulated 4× time. A kill is not a promise that the disk write already
 finished.</td>
 </tr>
 <tr class="even">
-<td><strong>RETURN TO MENU</strong></td>
+<td><strong>Return to menu</strong> (icon button)</td>
 <td>The game checkpoints the character, equipment and item locations,
 wallets, Mastery, XP/reserve and wave progress before exiting the fight.
 If a save fails, read the notice and retry rather than assuming it
@@ -784,7 +784,7 @@ farming.</td>
 <td>Reopen / retry</td>
 <td>A saved wave frontier is not a live combat snapshot. Positions,
 enemy HP, projectiles, queued actions and in-flight attacks are not
-restored mid-fight. Use <strong>RETRY WAVE</strong> after defeat or
+restored mid-fight. Use <strong>RETRY</strong> after defeat or
 return to the menu.</td>
 </tr>
 </tbody>
