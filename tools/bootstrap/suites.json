@@ -486,6 +486,13 @@
         "tests/unit/V101_LOOP_STATS/test_allocation_changes_damage.gd",
         "tests/integration/V101_LOOP_STATS/test_coefficients_game_path.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_PERF",
+      "scripts": [
+        "tests/integration/V101_LOOP_PERF/test_reward_batch_equivalence.gd",
+        "tests/integration/V101_LOOP_PERF/test_reward_batch_idempotent.gd"
+      ]
     }
   ]
 }
