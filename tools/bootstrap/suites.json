@@ -477,7 +477,8 @@
         "tests/unit/V101_LOOP_STATS/test_family_scaling.gd",
         "tests/unit/V101_LOOP_STATS/test_attack_speed_clamp.gd",
         "tests/unit/V101_LOOP_STATS/test_base_growth.gd",
-        "tests/unit/V101_LOOP_STATS/test_allocation_changes_damage.gd"
+        "tests/unit/V101_LOOP_STATS/test_allocation_changes_damage.gd",
+        "tests/integration/V101_LOOP_STATS/test_coefficients_game_path.gd"
       ]
     }
   ]
