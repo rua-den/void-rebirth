@@ -89,6 +89,7 @@ var _grunt_atlas_path: String = ""
 ## Cached triangulation of `points` for the batched fill (rebuilt when the points change).
 var _fill_triangles: PackedInt32Array = PackedInt32Array()
 var _fill_cached: bool = false
+var _warned_degenerate: bool = false
 
 
 func _init() -> void:
@@ -200,9 +201,19 @@ func _fill_polygon(points_in: PackedVector2Array, color_in: Color) -> void:
 		if not _fill_cached:
 			_fill_triangles = Batch.triangulate(points)
 			_fill_cached = true
+			_warn_if_degenerate(_fill_triangles)
 		Batch.fill(self, points, _fill_triangles, color_in)
 	else:
-		Batch.fill(self, points_in, Batch.triangulate(points_in), color_in)
+		var triangles := Batch.triangulate(points_in)
+		_warn_if_degenerate(triangles)
+		Batch.fill(self, points_in, triangles, color_in)
+
+
+## One warning per part when a polygon with enough points cannot be triangulated (it draws nothing).
+func _warn_if_degenerate(triangles: PackedInt32Array) -> void:
+	if triangles.is_empty() and not _warned_degenerate:
+		_warned_degenerate = true
+		push_warning("EnemyPart '%s': polygon could not be triangulated and will not be filled" % name)
 
 
 func _draw_poly(col: Color, fade: float) -> void:
