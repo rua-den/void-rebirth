@@ -1,4 +1,6 @@
 extends GutTest
+
+const PlaytestTrace = preload("res://game/presentation/telemetry/playtest_trace.gd")
 ## Batched enemy drawing: every shape is a four-point textured primitive on ONE shared texture so
 ## Godot's canvas batcher can merge a whole wave into a handful of GPU draw calls.
 
@@ -151,3 +153,40 @@ func test_every_enemy_scene_redraws_through_the_batch_without_error() -> void:
 			part.queue_redraw()
 		await wait_process_frames(2)
 		assert_true(is_instance_valid(view), "%s survives flash, enrage and redraw" % id)
+
+
+func test_degenerate_polygon_warns_once_per_part() -> void:
+	var part := EnemyPart.new()
+	add_child_autofree(part)
+	var line := PackedVector2Array([Vector2(0, 0), Vector2(5, 0), Vector2(10, 0)])
+	assert_true(EnemyShapeBatch.triangulate(line).is_empty(), "collinear points do not triangulate")
+	assert_false(part._warned_degenerate)
+	part._fill_polygon(line, Color.WHITE)
+	assert_true(part._warned_degenerate, "first degenerate fill warns")
+	part._fill_polygon(line, Color.WHITE)
+	assert_true(part._warned_degenerate, "still a single warning flag")
+
+
+## Playtest log hygiene: the header is pasted into bug reports, so no absolute paths or account data.
+func test_trace_session_header_has_no_globalized_paths_or_account_data() -> void:
+	var data := PlaytestTrace.session_data()
+	var text := JSON.stringify(data)
+	assert_eq(data["user_dir"], "user://")
+	assert_eq(data["log_file"], "user://logs/godot.log")
+	assert_false(data.has("args"), "command-line args may hold paths or names")
+	var globalized := ProjectSettings.globalize_path("user://")
+	assert_eq(text.find(globalized.replace("\\", "\\\\")), -1, "no globalize_path output")
+	assert_eq(text.find(globalized), -1, "no globalize_path output")
+	assert_null(RegEx.create_from_string("[A-Za-z]:[\\\\/]").search(text), "no drive letter path")
+	for home_var: String in ["USERPROFILE", "HOME"]:
+		var home := OS.get_environment(home_var)
+		if home.length() > 3:
+			assert_eq(text.find(home.replace("\\", "\\\\")), -1, "no %s" % home_var)
+			assert_eq(text.find(home), -1, "no %s" % home_var)
+
+
+func test_trace_only_logs_non_text_keys() -> void:
+	for key: Key in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE, KEY_F5, KEY_Q, KEY_LEFT]:
+		assert_true(PlaytestTrace.is_loggable_key(key), "control key %d" % key)
+	for key: Key in [KEY_A, KEY_Z, KEY_0, KEY_9, KEY_PERIOD, KEY_AT, KEY_BACKSPACE]:
+		assert_false(PlaytestTrace.is_loggable_key(key), "text key %d" % key)

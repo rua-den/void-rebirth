@@ -235,7 +235,7 @@ func test_cells_are_large_targets_with_a_large_icon_at_1080() -> void:
 	assert_gte(cell.size.x, 80.0, "A cell is about 80-96 px, not the old 60 px.")
 	assert_lte(cell.size.x, 96.0)
 	assert_eq(cell.size.x, cell.size.y, "Cells are square.")
-	assert_gte(icon.size.x, 50.0, "The icon is clearly larger than the old 30 px.")
+	assert_gte(icon.size.x, 50.0, "Owner decision 2026-12-19 (FINAL_W2_PLAN.md delta): Pack icons stay large, superseding the 30x30 px lock.")
 	assert_eq(icon.size.x, roundf(cell.size.x * 0.64), "Whole-pixel icon inside the cell.")
 	assert_true(cell.get_global_rect().encloses(icon.get_global_rect()))
 	assert_eq(cell.focus_mode, Control.FOCUS_ALL)
