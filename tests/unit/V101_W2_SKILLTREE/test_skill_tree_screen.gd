@@ -1,0 +1,89 @@
+extends GutTest
+## The preview overlay opens from the menu button, closes on Escape and issues no command.
+
+const Menu = preload("res://game/presentation/screens/menu/menu_screen.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Screen = preload("res://game/presentation/screens/skill_tree/skill_tree_screen.gd")
+const GAME_THEME = preload("res://assets/ui/theme/void_theme.tres")
+
+var _view: SubViewport
+var _content: HBoxContainer
+
+
+func after_each() -> void:
+	if is_instance_valid(_view):
+		_view.free()
+	_view = null
+
+
+func _mount(size: Vector2i) -> void:
+	_view = SubViewport.new()
+	_view.size = size
+	_view.disable_3d = true
+	add_child(_view)
+	var root := Control.new()
+	root.theme = GAME_THEME
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_view.add_child(root)
+	_content = HBoxContainer.new()
+	root.add_child(_content)
+
+
+func _model() -> Dictionary:
+	return {"v101": true, "class_id": "base", "level": 12, "exp": 3, "exp_to_next": 24, "weapon_family": "dagger",
+		"inventory": [], "equipment": {}, "available_characters": [], "areas": [], "area_id": "area_01"}
+
+
+func _key(keycode: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	return event
+
+
+func test_menu_button_opens_and_escape_closes() -> void:
+	_mount(Vector2i(1280, 720))
+	var widgets := Widgets.new()
+	var actions := {"select_character": func(_id): pass, "select_area": func(_id): pass,
+		"start": func(): pass, "toggle_menu_inventory": func(): pass}
+	var model := _model()
+	var before := model.duplicate(true)
+	Menu.build(_content, model, true, false, widgets, actions)
+	var open_button := _content.find_child("OpenSkillTree", true, false) as Button
+	assert_not_null(open_button, "menu exposes the preview entry")
+	open_button.grab_focus()
+	open_button.pressed.emit()
+	await wait_frames(2)
+	var layer := _view.get_node_or_null(Screen.LAYER_NAME)
+	assert_not_null(layer, "overlay opened")
+	var screen := layer.get_node("SkillTreeScreen")
+	assert_eq(screen.selected_profession(), &"assassin", "equipped dagger family is highlighted")
+	assert_not_null(layer.find_child("Node_active_0", true, false))
+	open_button.pressed.emit()
+	assert_eq(_view.get_children().filter(func(n): return n.name == Screen.LAYER_NAME).size(), 1, "no duplicate overlay")
+	_view.push_input(_key(KEY_ESCAPE))
+	await wait_frames(3)
+	assert_null(_view.get_node_or_null(Screen.LAYER_NAME), "Escape closed the overlay")
+	assert_eq(model, before, "opening is read-only")
+
+
+func test_tabs_switch_profession_and_nodes_stay_inside_canvas_at_both_sizes() -> void:
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		_mount(size)
+		var button := Button.new()
+		_content.add_child(button)
+		var layer := Screen.open(button, _model(), Widgets.new())
+		await wait_frames(3)
+		var screen := layer.get_node("SkillTreeScreen")
+		var tab := layer.find_child("Tab_wizard", true, false) as Button
+		tab.pressed.emit()
+		assert_eq(screen.selected_profession(), &"wizard")
+		await wait_frames(2)
+		var canvas := layer.find_child("TreeCanvas", true, false) as Control
+		var bounds := Rect2(Vector2.ZERO, canvas.size)
+		for node_name: String in ["Node_root", "Node_active_1", "Node_passive_1", "Node_mastery_splash"]:
+			var node := layer.find_child(node_name, true, false) as Control
+			assert_not_null(node, node_name)
+			assert_true(bounds.encloses(Rect2(node.position, node.size)), "%s inside canvas at %s" % [node_name, size])
+		_view.free()
+		_view = null
