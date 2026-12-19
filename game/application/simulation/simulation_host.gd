@@ -458,6 +458,11 @@ func _autocast_equipped_weapon_active() -> void:
 		_autocast_hold_since = -1
 		return
 	var source := _find(_autocast_actor)
+	# The controller's acquired target stays the precondition (as in the baseline); the policy may only
+	# redirect the cast to a better in-range hostile.
+	if source.target == null or source.target.is_none():
+		_autocast_hold_since = -1
+		return
 	var pick := AutoSkillPolicy.choose(AutoSkillPolicy.rule_for(def.origin_family_id), source.target,
 		_autocast_rows(source), 0 if _autocast_hold_since < 0 else _tick - _autocast_hold_since)
 	if bool(pick.hold):
