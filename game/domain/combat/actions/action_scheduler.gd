@@ -341,6 +341,14 @@ func cooldown_ready_tick(source: ActorRef, group: StringName) -> int:
 	return int(groups.get(group, 0))
 
 
+## Category of the not-yet-started request in the single pending slot, else the empty name.
+func pending_category(source: ActorRef) -> StringName:
+	if source == null or source.generation != _generation:
+		return &""
+	var action: ActionInstance = _pending.get(source.actor_id)
+	return action.definition.category if action != null else &""
+
+
 func active_snapshot(source: ActorRef) -> ActionInstance:
 	if source == null or source.generation != _generation:
 		return null

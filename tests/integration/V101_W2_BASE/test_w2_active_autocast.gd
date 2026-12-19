@@ -259,3 +259,56 @@ func test_in_flight_normal_is_never_cancelled_the_active_queues_behind_it() -> v
 	assert_gt(normal_end, 0)
 	assert_true(active_start >= normal_end, "Active starts at the action boundary, not during the normal.")
 	host.stop()
+
+
+func _one_hit_enemy(host: SimulationHost) -> ActorRef:
+	var enemy := V101W1BattleContent.enemy_spawn(&"grunt", Vector2(24.0, 0.0), 1)
+	enemy.radius = 1.0
+	enemy.profile.base.max_hp = 1
+	var diag := ValidationResult.new()
+	var ref := host.register_actor(enemy, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	return ref
+
+
+## Regression for the rendered Tester FAIL: with the real controller starting a normal every
+## cooldown and one-hit targets, the active must still cast at cooldown cadence, not once per
+## many cycles because a normal kept taking the slot (or killing the queued target).
+func test_active_keeps_cooldown_cadence_against_one_hit_targets_with_a_real_controller() -> void:
+	_gate_open = true
+	for family: StringName in [&"sword", &"gloves", &"dagger"]:
+		var diag := ValidationResult.new()
+		var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+		var loadout := policy.compile_loadout(family, 1, AttributeAllocation.new(), [], [], [], diag)
+		assert_not_null(loadout, diag.summary())
+		if loadout == null:
+			return
+		var host := SimulationHost.new()
+		assert_true(host.start(1, diag, 61, &"char_1", true), diag.summary())
+		var player := host.register_actor(loadout.player_spawn(&"char_1", 1, Vector2.ZERO), diag)
+		var controller := WarriorController.create(player, Vector2.ZERO, null, diag, true)
+		assert_not_null(controller, diag.summary())
+		host.add_source(controller)
+		assert_true(host.set_weapon_active_autocast(player, _gate))
+		var active: ActionDef = loadout.actions[1]
+		var normal_id: StringName = loadout.actions[0].action_id
+		var starts: Array[int] = []
+		var normals := 0
+		var alive: ActorRef = _one_hit_enemy(host)
+		for _i: int in 1000:
+			var body := host.actor_state(alive)
+			if body == null or not body.is_alive():
+				alive = _one_hit_enemy(host)
+			var result := host.step()
+			for event: SimEvent in result.events:
+				if event.type == SimEvent.ACTION_STARTED and event.actor.equals(player):
+					if event.action_def_id == active.action_id:
+						starts.append(event.tick)
+					elif event.action_def_id == normal_id:
+						normals += 1
+		assert_gte(starts.size(), 3, "%s cast the active repeatedly (%s)" % [family, starts])
+		assert_gt(normals, 0, "%s still attacks normally" % family)
+		for i: int in range(1, starts.size()):
+			assert_lte(starts[i] - starts[i - 1], active.cooldown_ticks + 45,
+				"%s active gap stays near its cooldown (%s)" % [family, starts])
+		host.stop()

@@ -441,7 +441,7 @@ func _queue_equipped_weapon_active(actor: ActorRef) -> StringName:
 	return _scheduler.submit(actor, combatant.target, def)
 
 
-## Phase 1 tail. A silent best-effort submit through the same scheduler path as the manual
+## Phase 1, before the controllers. A silent best-effort submit through the same scheduler path as the manual
 ## request: it never cancels an in-flight action (the pending request starts at the existing
 ## action boundary) and records no rejection, so ineligible ticks leave traces unchanged.
 func _autocast_equipped_weapon_active() -> void:
@@ -919,8 +919,10 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 				combatant.cooldown_ticks = maxi(0, _scheduler.cooldown_ready_tick(combatant.actor(), normal.cooldown_group) - _tick)
 			else:
 				combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
+	# A ready equipped active takes the pending slot before the controllers can queue a new
+	# normal, so the skill fires on the first eligible tick. It never cancels an in-flight action.
+	_autocast_equipped_weapon_active()
 	if _sources.is_empty():
-		_autocast_equipped_weapon_active()
 		return
 	var view: SimulationSnapshot = snapshot()
 	var query: ControllerTargetQuery = controller_query()
@@ -934,11 +936,12 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 				result.rejections.append(IntentRejection.create(0 if move == null else move.header.sequence, ActorRef.none() if move == null else move.header.actor, move_code))
 		for attack: AttackIntent in batch.attacks:
 			var attack_code: StringName = submit_attack(attack)
+			if attack_code == ActionScheduler.QUEUE_FULL and _scheduler.pending_category(attack.header.actor) == ActionDef.WEAPON_ACTIVE:
+				continue  # the queued weapon active owns the slot; the controller retries next tick
 			if attack_code != &"":
 				result.rejections.append(IntentRejection.create(0 if attack == null else attack.header.sequence, ActorRef.none() if attack == null else attack.header.actor, attack_code))
 
 	query.close()
-	_autocast_equipped_weapon_active()
 
 
 ## Only the actual synchronous stepped subscriber can read this detached
