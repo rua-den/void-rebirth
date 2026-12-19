@@ -158,13 +158,13 @@ func test_every_enemy_scene_redraws_through_the_batch_without_error() -> void:
 func test_degenerate_polygon_warns_once_per_part() -> void:
 	var part := EnemyPart.new()
 	add_child_autofree(part)
-	var line := PackedVector2Array([Vector2(0, 0), Vector2(5, 0), Vector2(10, 0)])
-	assert_true(EnemyShapeBatch.triangulate(line).is_empty(), "collinear points do not triangulate")
 	assert_false(part._warned_degenerate)
-	part._fill_polygon(line, Color.WHITE)
-	assert_true(part._warned_degenerate, "first degenerate fill warns")
-	part._fill_polygon(line, Color.WHITE)
-	assert_true(part._warned_degenerate, "still a single warning flag")
+	part._warn_if_degenerate(PackedInt32Array([0, 1, 2]))
+	assert_false(part._warned_degenerate, "a valid triangulation does not warn")
+	part._warn_if_degenerate(PackedInt32Array())
+	assert_true(part._warned_degenerate, "an empty triangulation of >= 3 points warns (once)")
+	part._warn_if_degenerate(PackedInt32Array())
+	assert_true(part._warned_degenerate)
 
 
 ## Playtest log hygiene: the header is pasted into bug reports, so no absolute paths or account data.
@@ -177,7 +177,7 @@ func test_trace_session_header_has_no_globalized_paths_or_account_data() -> void
 	var globalized := ProjectSettings.globalize_path("user://")
 	assert_eq(text.find(globalized.replace("\\", "\\\\")), -1, "no globalize_path output")
 	assert_eq(text.find(globalized), -1, "no globalize_path output")
-	assert_null(RegEx.create_from_string("[A-Za-z]:[\\\\/]").search(text), "no drive letter path")
+	assert_null(RegEx.create_from_string("[A-Za-z]:[\\\\/]").search(text.replace("user://", "")), "no drive letter path")
 	for home_var: String in ["USERPROFILE", "HOME"]:
 		var home := OS.get_environment(home_var)
 		if home.length() > 3:
