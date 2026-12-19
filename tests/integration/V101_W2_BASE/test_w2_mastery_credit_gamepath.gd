@@ -378,17 +378,18 @@ func test_real_dagger_multihit_lethal_pays_one_claim_and_one_mastery_credit() ->
 
 
 func test_real_equipped_active_autocasts_once_ready_unless_paused() -> void:
-	if not _guard() or not _seed(8, {"sword": 0}, &"item_1"):
+	# The Wave 30 Warden survives the whole window, so target loss cannot hide a missed cast.
+	if not _guard() or not _seed(1, {"dagger": 0}, &"item_5", 0, WaveFixture.FINAL_WAVE):
 		return
 	var fixture := _open()
 	if fixture.is_empty():
 		return
 	var game: MvpGame = fixture.game
 	var hero := _start(fixture)
-	var foe := _first_ordinary(game)
+	var foe := _warden(game)
 	if hero == null or foe == null:
 		return
-	var active_id := V101W2TrialWeaponDefinitions.active_id(&"sword")
+	var active_id := V101W2TrialWeaponDefinitions.active_id(&"dagger")
 	_position(game, hero, foe, 24.0)
 	assert_true(game.set_paused(true).get("accepted", false))
 	assert_null(game.step(), "A paused game does not advance through its public step.")
@@ -408,6 +409,6 @@ func test_real_equipped_active_autocasts_once_ready_unless_paused() -> void:
 		for event: SimEvent in step.events:
 			if started == null and event.type == SimEvent.ACTION_STARTED and event.action_def_id == active_id:
 				started = event
-	assert_not_null(started, "The equipped Sword active casts with no manual request once ready.")
+	assert_not_null(started, "The equipped Dagger active casts with no manual request once ready.")
 	if started != null:
-		assert_eq(started.origin_family_id, &"sword")
+		assert_eq(started.origin_family_id, &"dagger")
