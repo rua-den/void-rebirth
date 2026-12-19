@@ -36,7 +36,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.91, 0.85, 0.99, 1)
 theme_override_font_sizes/font_size = 22
-text = "Tiến trình Hạng I"
+text = "Rank I progress"
 autowrap_mode = 3
 
 [node name="CharacterLine" type="Label" parent="Readout"]
@@ -44,7 +44,7 @@ unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.80, 0.74, 0.86, 1)
-text = "Chưa có thông tin nhân vật"
+text = "No character info"
 autowrap_mode = 3
 
 [node name="StatusLine" type="Label" parent="Readout"]
@@ -53,21 +53,21 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.86, 0.81, 0.96, 1)
 theme_override_font_sizes/font_size = 19
-text = "Chưa xác nhận điều kiện"
+text = "Requirements unconfirmed"
 autowrap_mode = 3
 
 [node name="FoundationLine" type="Label" parent="Readout"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-text = "Foundation Boss: Chưa có kết quả đã lưu"
+text = "Foundation Boss: no saved result"
 autowrap_mode = 3
 
 [node name="ReserveLine" type="Label" parent="Readout"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-text = "EXP dự trữ: Chưa có dữ liệu"
+text = "Reserve EXP: no data"
 autowrap_mode = 3
 
 [node name="ReleaseLine" type="Label" parent="Readout"]
@@ -75,5 +75,5 @@ unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.80, 0.74, 0.86, 1)
-text = "Chưa giải ngân"
+text = "No EXP released"
 autowrap_mode = 3

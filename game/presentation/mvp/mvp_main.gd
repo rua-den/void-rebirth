@@ -1187,7 +1187,7 @@ func _show_menu(model: Dictionary) -> void:
 		rank_panel = RankMenu.create(rank_scope, status, _rank_choice, picker, _pick_rank,
 			_request_rank_confirmation)
 		if picker:
-			var back := _widgets._button("Về menu Base", _close_rank_picker)
+			var back := _widgets._button("Back to Base", _close_rank_picker)
 			back.name = "CloseFirstAdvancement"
 			rank_panel.add_child(back)
 	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready,
@@ -1201,7 +1201,7 @@ func _show_menu(model: Dictionary) -> void:
 		if start != null:
 			Widgets.set_disabled(start, not _profile_ready or not bool(model["can_start"]))
 	if _profile_ready and not _menu_inventory_open and not picker and not rank_scope.is_empty():
-		var button := _widgets._button("Chọn nghề Hạng I", _open_rank_picker)
+		var button := _widgets._button("Choose Rank I class", _open_rank_picker)
 		button.name = "OpenFirstAdvancement"
 		actions_column.add_child(button)
 
@@ -1234,7 +1234,7 @@ func _request_rank_confirmation(profession: StringName, opener: Rect2, scope: Di
 	var requested := _game.request_first_advancement(StringName(scope["character_id"]), profession,
 		int(scope["profile_revision"]))
 	if not requested.get("accepted", false):
-		_set_feedback("Chưa thể xác nhận chọn nghề. Vui lòng kiểm tra lại điều kiện.")
+		_set_feedback("Cannot confirm the class yet. Check the requirements.")
 		_refresh(_current_read_model(), true)
 		return
 	var quote: Dictionary = requested["quote"]
@@ -1253,8 +1253,8 @@ func _finish_rank_confirmation(token: int, confirm: bool) -> void:
 	_reset_rank_picker(not confirm or not verified_scope)
 	if confirm and verified_scope:
 		var result := _game.confirm_first_advancement(token)
-		_set_feedback("Đã chọn nghề Hạng I. Nhân vật chỉ xem trong bản thử này."
-			if result.get("accepted", false) else "Không lưu được thay đổi. Hồ sơ chưa chọn nghề.")
+		_set_feedback("Rank I class chosen. The character is view-only in this preview."
+			if result.get("accepted", false) else "Could not save. No class was chosen.")
 	else:
 		call_deferred("_restore_focus", "OpenFirstAdvancement")
 	_refresh(_current_read_model())
