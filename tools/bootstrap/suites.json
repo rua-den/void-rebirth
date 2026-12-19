@@ -494,6 +494,13 @@
         "tests/scenarios/V101_LOOP_HUD/test_fps_not_occluded.gd",
         "tests/scenarios/V101_LOOP_HUD/test_wallet_real_game.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_PERF",
+      "scripts": [
+        "tests/integration/V101_LOOP_PERF/test_reward_batch_equivalence.gd",
+        "tests/integration/V101_LOOP_PERF/test_reward_batch_idempotent.gd"
+      ]
     }
   ]
 }

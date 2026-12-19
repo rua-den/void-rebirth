@@ -870,9 +870,10 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 	if not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"])):
 		_w2_reward_problem(diag, "family", "Current live actor or exact retired-family witness must match the equipped binding.")
 		return none
-	var detached_owner := V101ItemWireCodec.decode(_profile, _catalog, diag)
-	if detached_owner == null or not diag.is_valid():
-		return none
+	# V101ProfileItems is staged-copy only: every stage_* call returns a new graph and
+	# never mutates this one, so the live owner is safe to hand to the stager. It equals
+	# a fresh decode of _profile (same revision), without the per-step decode cost.
+	var detached_owner := _items
 	var draws := RandomNumberGenerator.new()
 	draws.seed = rng.seed
 	draws.state = rng.state
