@@ -251,8 +251,8 @@ func test_genuine_same_character_level_five_credit_updates_both_attack_channels(
 	var receipts := _watch(game)
 	var state := game.session.host().actor_state(hero)
 	assert_eq(_stamp_level(state), 4)
-	assert_eq(state.final_stats().physical_atk, 125)
-	assert_eq(state.final_stats().magic_atk, 80)
+	assert_eq(state.final_stats().physical_atk, 129)  # P0-WP01 +4 Base growth at Lv.5 (was 125)
+	assert_eq(state.final_stats().magic_atk, 84)  # was 80
 	var hp := state.hp()
 	_position(game, hero, foe, 24.0)
 	assert_not_null(_find_event(game, foe, SimEvent.ATTACK_HIT, &"sword", true))
@@ -261,8 +261,8 @@ func test_genuine_same_character_level_five_credit_updates_both_attack_channels(
 	assert_eq(state.hp(), hp)
 	assert_eq(state.level(), 5)
 	assert_eq(_stamp_level(state), 5)
-	assert_eq(state.final_stats().physical_atk, 137)
-	assert_eq(state.final_stats().magic_atk, 88)
+	assert_eq(state.final_stats().physical_atk, 141)  # was 137
+	assert_eq(state.final_stats().magic_atk, 92)  # was 88
 	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 28000})
 	assert_eq(runtime.selected_row()["exp"], 100)
 

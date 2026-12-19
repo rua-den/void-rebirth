@@ -487,8 +487,8 @@ func _check_held_sword_threshold(level: int) -> void:
 	assert_eq(before.effective_level(), level - 1)
 	assert_false(before.qualifies_for(actions[0]))
 	if level == 5:
-		assert_eq(actor.final_stats().physical_atk, 125)
-		assert_eq(actor.final_stats().magic_atk, 80)
+		assert_eq(actor.final_stats().physical_atk, 129)  # P0-WP01 +4 Base growth at Lv.5 (was 125)
+		assert_eq(actor.final_stats().magic_atk, 84)  # was 80
 	var lethal: SimEvent
 	for ignored: int in 560:
 		var step := game.step()
@@ -515,8 +515,9 @@ func _check_held_sword_threshold(level: int) -> void:
 	var actual_spawn := game.session.spawner().spawn_id_of(lethal.other_actor)
 	assert_ne(actual_spawn, &"")
 	assert_eq(earned.reward_claim_ids, ["char_1|1|%s" % actual_spawn])
-	assert_eq(actor.final_stats().physical_atk, 137)
-	assert_eq(actor.final_stats().magic_atk, 88)
+	# P0-WP01: Base growth (+1/level) then +10% mastery: Lv.5 141/92, Lv.8 145/95 (was 137/88 for both).
+	assert_eq(actor.final_stats().physical_atk, 141 if level == 5 else 145)
+	assert_eq(actor.final_stats().magic_atk, 92 if level == 5 else 95)
 	assert_eq(_mastery_stamp(actor).qualifies_for(actions[0]), level == 8)
 	assert_false(_mastery_stamp(actor).qualifies_for(actions[1]), "The weapon active never receives normal splash.")
 	await _click(main, "ReturnToMenu")
