@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOID REBIRTH · Continuous Loop Plan</title>
+<style>
+  :root {
+    --bg: #0e0d12; --panel: #17151d; --panel2: #1f1c27; --line: #2e2a38;
+    --text: #e8e4ef; --muted: #9a93a8; --accent: #b48cff; --accent2: #ff8c5a;
+    --ok: #6fd3a0; --warn: #f2c36b; --p0: #8a8f9c; --p1: #6fd3a0; --p2: #6fb4ff;
+    --p3: #b48cff; --p4: #ff8c5a; --p5: #f2c36b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 48px 24px 28px; text-align: center;
+    background: radial-gradient(ellipse at top, #2a1f3d 0%, var(--bg) 70%); }
+  header h1 { margin: 0; font-size: 34px; letter-spacing: .08em; }
+  header p { margin: 10px auto 0; max-width: 760px; color: var(--muted); }
+  nav { position: sticky; top: 0; z-index: 5; background: rgba(14,13,18,.92);
+    border-bottom: 1px solid var(--line); display: flex; gap: 4px; justify-content: center;
+    flex-wrap: wrap; padding: 8px; backdrop-filter: blur(6px); }
+  nav a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; }
+  nav a:hover { color: var(--text); background: var(--panel2); }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px; }
+  section { margin: 40px 0; }
+  h2 { font-size: 22px; margin: 0 0 6px; }
+  h2 + .sub { color: var(--muted); margin: 0 0 18px; }
+  h3 { margin: 0 0 6px; font-size: 16px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card p { margin: 6px 0; color: #cfc9da; }
+  .card ul { margin: 6px 0 0; padding-left: 18px; color: #cfc9da; }
+  .card li { margin: 3px 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+    margin-right: 4px; border: 1px solid currentColor; }
+  .ext { color: var(--accent); } .lock { color: var(--ok); } .gate { color: var(--warn); }
+  .problem { border-left: 3px solid var(--accent2); }
+  .stat { font-size: 28px; font-weight: 700; color: var(--accent2); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .tablewrap { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  /* timeline */
+  .timeline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .phase { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--c);
+    border-radius: 10px; padding: 12px; cursor: pointer; transition: transform .15s; }
+  .phase:hover, .phase.active { transform: translateY(-3px); border-color: var(--c); }
+  .phase .id { font-weight: 800; color: var(--c); font-size: 13px; }
+  .phase .nm { font-weight: 600; margin: 2px 0 4px; }
+  .phase .mp { color: var(--muted); font-size: 12px; }
+  .phase-detail { margin-top: 14px; display: none; }
+  .phase-detail.show { display: block; }
+  @media (max-width: 860px) { .timeline { grid-template-columns: repeat(2, 1fr); } }
+  /* loop diagram */
+  .loops { display: flex; justify-content: center; }
+  svg text { font-family: inherit; }
+  /* pacing chart */
+  .bars { display: flex; flex-direction: column; gap: 6px; }
+  .bar { display: grid; grid-template-columns: 70px 1fr 120px; align-items: center; gap: 10px; font-size: 13px; }
+  .bar .track { background: var(--panel2); border-radius: 4px; height: 18px; position: relative; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 4px; }
+  .bar .v { color: var(--muted); }
+  .feature { margin-bottom: 14px; }
+  .feature summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .feature summary::-webkit-details-marker { display: none; }
+  .feature summary .ph { font-size: 12px; color: var(--muted); }
+  .feature[open] summary { margin-bottom: 8px; }
+  .chev::after { content: "▸"; color: var(--muted); margin-left: 8px; }
+  .feature[open] .chev::after { content: "▾"; }
+  code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  footer { color: var(--muted); text-align: center; font-size: 13px; padding: 30px 20px 50px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VOID REBIRTH</h1>
+  <p><strong>Continuous Loop Plan</strong> · W2 close-out → Rank I Lv.80 → endgame.<br>
+  Extends V101-D01–D39 and the W0–W5 plan with delegated defaults (EXT-01–18). Planning only, base <code>e3b6a22</code>, 2026-12-19.<br>Temporary branch <code>plan/v101-continuous-loop</code>: retire after merge into <code>develop/v1.0.1</code> or rejection.
+  Source: <a style="color:var(--accent)" href="CONTINUOUS_LOOP_PLAN.md">CONTINUOUS_LOOP_PLAN.md</a></p>
+</header>
+<nav>
+  <a href="#problem">Problem</a><a href="#loops">Loops</a><a href="#phases">Phases</a>
+  <a href="#features">Features</a><a href="#areas">Areas</a><a href="#pacing">Pacing</a>
+  <a href="#classes">Classes</a><a href="#tree">Skill tree</a><a href="#specs">Specs</a><a href="#cadence">Cadence</a><a href="#risks">Risks</a>
+</nav>
+<main>
+
+<section id="problem">
+  <h2>1 · Why the loop needs work</h2>
+  <p class="sub">W2 works, but after the first boss the game becomes the same 25 enemies, ~449 times.</p>
+  <div class="grid">
+    <div class="card problem"><div class="stat">4.68%</div><p>of the Lv.30 XP comes from a full Area 01 campaign (583 of 12,470 XP).</p></div>
+    <div class="card problem"><div class="stat">≈449</div><p>identical Wave-20 Farm cycles (26.5 XP each) to reach Lv.30. One arena, no new goals.</p></div>
+    <div class="card problem"><div class="stat">0</div><p>sinks for gold and cogwheels. The weapon active is manual; Rank I is a menu preview.</p></div>
+    <div class="card problem"><div class="stat">40–85 ms</div><p>frame spikes on kill rewards and wave saves break the idle flow.</p></div>
+  </div>
+</section>
+
+<section id="loops">
+  <h2>2 · Three nested loops</h2>
+  <p class="sub">Every state has an automatic next state; the player only makes choices.</p>
+  <div class="card loops">
+    <svg viewBox="0 0 720 360" width="100%" style="max-width:720px" role="img" aria-label="Nested micro, session and long loops">
+      <circle cx="360" cy="180" r="168" fill="none" stroke="#ff8c5a" stroke-width="2" stroke-dasharray="6 6"/>
+      <circle cx="360" cy="180" r="112" fill="none" stroke="#b48cff" stroke-width="2" stroke-dasharray="6 6"/>
+      <circle cx="360" cy="180" r="56" fill="#1f1c27" stroke="#6fd3a0" stroke-width="2"/>
+      <text x="360" y="175" text-anchor="middle" fill="#6fd3a0" font-size="14" font-weight="700">MICRO</text>
+      <text x="360" y="193" text-anchor="middle" fill="#cfc9da" font-size="11">kill · drop · skill</text>
+      <text x="360" y="100" text-anchor="middle" fill="#b48cff" font-size="13" font-weight="700">SESSION 5–20 min</text>
+      <text x="360" y="115" text-anchor="middle" fill="#cfc9da" font-size="11">wave · bounty · boss</text>
+      <text x="360" y="44" text-anchor="middle" fill="#ff8c5a" font-size="13" font-weight="700">LONG (hours)</text>
+      <text x="360" y="59" text-anchor="middle" fill="#cfc9da" font-size="11">areas · rank · Lv.80 · Rift</text>
+      <g font-size="12" fill="#e8e4ef">
+        <rect x="8" y="150" width="150" height="60" rx="8" fill="#17151d" stroke="#2e2a38"/>
+        <text x="83" y="174" text-anchor="middle" font-weight="700">Loop Director</text>
+        <text x="83" y="192" text-anchor="middle" fill="#9a93a8" font-size="11">Conquest→Boss→Farm→Next</text>
+        <rect x="562" y="150" width="150" height="60" rx="8" fill="#17151d" stroke="#2e2a38"/>
+        <text x="637" y="174" text-anchor="middle" font-weight="700">Next-goal HUD</text>
+        <text x="637" y="192" text-anchor="middle" fill="#9a93a8" font-size="11">level · mastery · bounty · gate</text>
+      </g>
+      <line x1="158" y1="180" x2="192" y2="180" stroke="#2e2a38" stroke-width="2"/>
+      <line x1="528" y1="180" x2="562" y2="180" stroke="#2e2a38" stroke-width="2"/>
+    </svg>
+  </div>
+</section>
+
+<section id="phases">
+  <h2>3 · Phases</h2>
+  <p class="sub">Click a phase for scope, order and exit gate. P1 is new: engagement before W3 content.</p>
+  <div class="timeline" id="timeline"></div>
+  <div class="card phase-detail" id="phaseDetail"></div>
+</section>
+
+<section id="features">
+  <h2>4 · Features and mechanics</h2>
+  <p class="sub">Each card: what it is, how it works, which phase. <span class="tag lock">LOCK</span> = owner decision, <span class="tag ext">EXT</span> = delegated default, <span class="tag gate">GATE</span> = measured check.</p>
+  <div id="featureList"></div>
+</section>
+
+<section id="areas">
+  <h2>5 · Area chain (8 areas, Lv.1–80)</h2>
+  <p class="sub">Sequential unlock: previous boss + level ≥ band start. Old areas stay open for target farming. New archetypes are data on shared primitives.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Area</th><th>Rank</th><th>Levels</th><th>Boss</th><th>XP ×</th><th>New archetype</th><th>Phase</th></tr></thead>
+    <tbody id="areaRows"></tbody>
+  </table></div>
+</section>
+
+<section id="pacing">
+  <h2>6 · XP pacing model (D39 check)</h2>
+  <p class="sub">Curve unchanged: 15 + 8L + L². Model: 0.6 kills/s × 1.1 XP at 1× × area multiplier. Only multipliers get retuned after measurement.</p>
+  <div class="card">
+    <div class="bars" id="pacingBars"></div>
+    <p style="margin-top:14px">Lv.30 ≈ <strong>2.6 h</strong> (target 2–3 h) · Lv.80 ≈ <strong>22 h</strong> (target 20–30 h). <span class="tag gate">GATE</span> P1 fresh 1× run, P3 one-hour sample per band.</p>
+  </div>
+</section>
+
+<section id="classes">
+  <h2>7 · Rank I professions</h2>
+  <p class="sub">2 class-active slots + weapon active · 6 actives + 4 passives · resource with time regen + combat generation.</p>
+  <div class="grid" id="classCards"></div>
+</section>
+
+<section id="tree">
+  <h2>7b · Skill tree, weapon tiers, mastery evolution</h2>
+  <p class="sub">Does a Tier 2 weapon give a new skill? <strong>No</strong> (D17: tier scales effectiveness). New behavior comes from mastery evolution (D19) and the class tree.</p>
+  <div class="grid">
+    <div class="card"><h3>Weapon tiers <span class="tag ext">EXT-19</span></h3>
+      <ul><li>T1 Lv.1 (Base) · T2 Lv.30 + Rank I · T3 Lv.55 + Rank I</li><li>Higher main-stat roll ranges per slot and quality</li><li>Weapon active coefficient +10% per tier above T1</li><li>Same normal / active / passive at every tier</li></ul></div>
+    <div class="card"><h3>Mastery evolution <span class="tag lock">D19</span> <span class="tag ext">EXT-20</span></h3>
+      <ul><li>Lv.5, Lv.8 (in code; Lv.8 normal splash 48 u / 80% locked)</li><li>Lv.15 weapon active evolves</li><li>Lv.25 weapon passive doubled</li><li>Lv.40 active second form</li><li>Lv.60 signature normal (every Nth normal empowered)</li><li>Capped by character level: Base trial families reach 25; after Rank I only career families advance</li></ul></div>
+    <div class="card"><h3>Class tree <span class="tag ext">EXT-21</span></h3>
+      <pre style="margin:6px 0;color:#cfc9da;font-size:12px;white-space:pre">          [Core passive · free at Rank I]
+   Branch A        Branch B        Branch C
+ R1 active Lv31  R1 active       R1 active     0 SP in branch
+ R2 passive Lv40 R2 passive      R2 passive    3 SP
+ R3 active Lv50  R3 active       R3 active     6 SP
+ R4 capstone L65 R4 capstone     R4 capstone   10 SP + Skill Book</pre>
+      <ul><li>Each branch = one class family; +15% while wielding it</li><li>Learn 1 SP, ranks 2–5 cost 1/2/2/3; capstone 3 SP + book; full tree 99 SP</li><li>55 SP by Lv.80 → about one full branch + part of a second</li><li>Respec: menu only, 50 gold × level</li></ul></div>
+  </div>
+</section>
+
+<section id="specs">
+  <h2>7c · Detailed specifications</h2>
+  <p class="sub">This page is the summary; the detailed specs win on exact values.</p>
+  <div class="grid">
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/SKILLS_AND_WEAPONS.md">SKILLS_AND_WEAPONS</a></h3><p>15 family kits, tiers, mastery stages per family, five full class trees with rank values and example builds, resources, growth, primitives N1–N13.</p></div>
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/WORLD_AND_LOOT.md">WORLD_AND_LOOT</a></h3><p>8 areas, wave composition, enemy rows, archetypes, 8 bosses with phases, elites, loot and currency tables, Skill Books, economy per hour, pacing cross-check.</p></div>
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/LOOP_SYSTEMS.md">LOOP_SYSTEMS</a></h3><p>Loop Director transitions, auto-skill and tactics grammar, next-goal HUD, 20 bounty templates, milestones, codex, enhancement, merchant, offline, Rift, performance, first 30 minutes.</p></div>
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/EXECUTION.md">EXECUTION</a></h3><p>Work packages P0–P5 with owned paths and tests, dependency graphs, save schema v3–v7, evidence plan, risk register, first P0 sprint.</p></div>
+  </div>
+</section>
+
+<section id="cadence">
+  <h2>8 · Engagement cadence</h2>
+  <p class="sub">What the player should see and how often. A gap over 15 min with no item, level or bounty in the first 10 h is a tuning defect.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Every</th><th>Player sees</th></tr></thead>
+    <tbody>
+      <tr><td>5–30 s</td><td>Kill chips, currency, damage numbers, auto-skill casts</td></tr>
+      <tr><td>1–3 min</td><td>Level-up (early) or mastery progress, item drop</td></tr>
+      <tr><td>~3 min</td><td>An elite (1 % per enemy)</td></tr>
+      <tr><td>5–10 min</td><td>Bounty complete, gear upgrade or enhancement, new wave block</td></tr>
+      <tr><td>20–40 min</td><td>Area boss, new area, milestone chest, new archetype</td></tr>
+      <tr><td>2–5 h</td><td>Profession advancement, new skill slot, new families, Rift floors</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="risks">
+  <h2>9 · Risks and guards</h2>
+  <div class="grid">
+    <div class="card"><h3>Per-class engines creep in</h3><p>R01–R08 review on every skill PR; a new primitive needs a design note and tests.</p></div>
+    <div class="card"><h3>Pacing model is wrong</h3><p>Kill rate is held constant across bands (Area 04 keeps ×3.0, betting on the Rank I power jump). Measure kills/s per band; retune area multipliers only; never claim D39 before a measured run.</p></div>
+    <div class="card"><h3>Owner confirm</h3><p>EXT-05 Foundation Boss move, EXT-12 salvage refund on enhanced items, EXT-17 Gold quality on Rift floors, EXT-54 drop gate 3%/6% outside Area 01 extend W2 locks.</p></div>
+    <div class="card"><h3>Save schema growth</h3><p>One versioned bump per phase, default-on-missing fields, fault injection, no V1 import (D37).</p></div>
+    <div class="card"><h3>Offline reward abuse</h3><p>8 h cap, no items, clock sanity checks; zero or cap on clock jumps.</p></div>
+    <div class="card"><h3>Determinism</h3><p>Director, bounties and elites get their own RNG streams, separate from combat and loot.</p></div>
+    <div class="card"><h3>Authority</h3><p>Plan only. Coding slices follow REVIEW_HANDOFF; no main merge, tag or release from this plan.</p></div>
+  </div>
+</section>
+</main>
+<footer>VOID REBIRTH · Continuous Loop Plan · planning document, not evidence of implementation.</footer>
+
+<script>
+const PHASES = [
+  { id: "P0", c: "var(--p0)", name: "W2 close-out", maps: "W2",
+    scope: ["Auto skill for the weapon active (default ON)", "Attribute coefficients + family scaling", "Remove 40–85 ms spikes: batched rewards, async atomic save", "Persistent gold/cog HUD, finish open DoD gates 6, 7, 9, 10, 11"],
+    order: "Combat · Stats · Perf lanes in parallel → Tester (Windows cold reopen, organic Lv.30 attempt) → Reviewer stage gate",
+    exit: "One SHA: canonical suite green, cold reopen PASS, review GO, p99 ≤ 16.7 ms at 4× Wave 29; device gate reported or NOT_RUN" },
+  { id: "P1", c: "var(--p1)", name: "Base loop continuity", maps: "W2.5 (new)",
+    scope: ["Loop Director (never dead-end)", "Areas 02–03; Foundation Boss moves to Area 03 (owner confirm; W2 gate 7 stays on the Warden)", "Base XP multipliers ×1 / ×1.8 / ×3", "Elites, Bounty Board, base Milestones"],
+    order: "Area tables → 5 new primitives (area impact, ground zone, facing, frontal reduction, hold range) → Director → Elites → Bounties → Milestones → pacing run",
+    exit: "Fresh 1× normal launch Start→Lv.30 in 2–3 h, no dead ends in Director log, Area 01 traces unchanged" },
+  { id: "P2", c: "var(--p2)", name: "Rank I core", maps: "W3a",
+    scope: ["5 professions: growth, resource, 6 actives + 4 passives", "10 new weapon families", "Skill Points / Books, 2 class-active slots", "Tactics rules, auto class skills, Areas 04–05"],
+    order: "Resource primitive → skill data + learn/slot transactions → Warrior vertical slice reviewed → 4 professions in parallel → tactics → areas",
+    exit: "Every profession reaches Lv.50 in normal launch with its 3 families; tactics verified; loadouts survive reopen" },
+  { id: "P3", c: "var(--p3)", name: "Content to Lv.80", maps: "W3b",
+    scope: ["Areas 06–08", "Smart loot 70/30 and target farming", "Enhancement, Void Merchant, auto-salvage filter", "Full Codex"],
+    order: "Areas → loot tables → enhancement (schema bump) → merchant → codex → balance simulation",
+    exit: "Lv.30→80 simulated 17–25 h; measured 1 h per band within ±25 %; currency source/sink ratio 0.8–1.2" },
+  { id: "P4", c: "var(--p4)", name: "Endgame & retention", maps: "W3c",
+    scope: ["Void Rift endless floors", "Offline rewards (50 %, 8 h cap, no items)", "Rank II hooks: Gear Score, Class Fragments"],
+    order: "Rift rows → floor affix stacking → offline reward path → hooks",
+    exit: "Clock-tamper tests pass; Rift floors 1–50 deterministic; Lv.80 character has 10+ h of goals" },
+  { id: "P5", c: "var(--p5)", name: "Presentation & QA", maps: "W4–W5",
+    scope: ["Promoted art, eight-slot UI, skill setup, area select, character creation", "Exact Win64 exports", "Physical iGPU and RTX A1000 QA"],
+    order: "As IMPLEMENTATION_PLAN W4 → W5",
+    exit: "W5 qualification gates; owner GO/HOLD; public release stays HOLD until approved" }
+];
+
+const FEATURES = [
+  { n: "Loop Director", ph: "P1", tags: ["ext"], what: "One application state machine over existing Conquest/Farm/retry commands. Not a new simulation.",
+    how: ["States: CONQUEST → BOSS → FARM → NEXT_AREA_PROMPT", "Death: auto-retry ×2, then fall back to Farm of best cleared area + 'Get stronger' hint", "Boss clear: unlock next area; Auto-advance (default ON) or 10 s banner", "Every 10 Farm cycles: auto-claim completed bounties", "Transitions only at checkpoint boundaries; deterministic; resumes after reopen"] },
+  { n: "Smart auto-skill", ph: "P0 → P2", tags: ["lock", "ext"], what: "D25 Smart Auto Battle. Weapon active (P0) and class actives (P2) fire automatically; Q/click still works.",
+    how: ["Default: cast when off cooldown and a valid target is in range", "Slingshot/Dagger: wait for a target above one normal hit of HP", "Wand: boss first", "Emits intents through IntentSource; simulation validates"] },
+  { n: "Attribute coefficients", ph: "P0", tags: ["ext"], what: "Makes STR/AGI/VIT/INT points matter (D12–D14, D28).",
+    how: ["STR +2 Physical ATK", "AGI +40 bps Attack Speed only (cap +100 %)", "VIT +12 HP, +1 Physical DEF", "INT +2 Magic ATK, +1 Magic DEF", "Family scaling attribute: +1 extra ATK on its channel per point"] },
+  { n: "Area chain", ph: "P1–P3", tags: ["lock", "ext"], what: "D34 sequential areas, 8 in total, each with an archetype and a boss.",
+    how: ["Unlock: previous boss + level ≥ band start", "Foundation Boss = Area 03 Quarry Colossus (owner confirm: changes a tested W2 rule); saved Warden credit kept", "Same per-wave scaling formula on an area base row", "13 new shared primitives N1–N13: 5 in P1 (area impact, ground zone, facing, frontal reduction, hold range), 8 in P2"] },
+  { n: "Elites", ph: "P1", tags: ["ext"], what: "Surprise spikes of danger and reward inside any wave.",
+    how: ["1 % per ordinary enemy on spawn (≈22 % per wave, about one elite every 3 min)", "×3 HP, ×1.3 ATK, one affix: Hasted, Armored, Vampiric, Volatile", "×3 XP, equipment gate 100 %, Silver weight ×2, gold ×3", "Own RNG stream"] },
+  { n: "Bounty Board", ph: "P1", tags: ["ext"], what: "Three short goals that give each session a direction.",
+    how: ["Templates: kill N archetype in area, clear wave without dying, beat boss, salvage N, reach mastery M", "Completed bounty is replaced at once (no daily lockout)", "Reward ≈ 5–10 min of farm in gold + cogs; every 5th = Milestone Chest (Silver)", "Chests wait in a claim queue (max 5); a full Pack never loses a chest", "Reroll 25 gold; progress only from authoritative receipts; one claim per id"] },
+  { n: "Milestones & Codex", ph: "P1 / P3", tags: ["lock", "ext"], what: "One-time goals and a collection layer.",
+    how: ["First clears, first kills, mastery 5/10/20, level marks", "Rank I milestones pay Skill Points (D21)", "Codex: enemy pages on first kill, area item sets, cosmetic titles", "No stat power from the codex"] },
+  { n: "Rank I professions", ph: "P2", tags: ["lock", "ext"], what: "Five classes become playable: growth, resource, skill tree, two extra families each.",
+    how: ["2 class-active slots + weapon active (D22)", "6 actives + 4 passives per class; 2 need a Skill Book", "SP: +1 per level from Lv.31, +1 per first Rank I boss clear (55 total)", "Rank cost 1 learn, then 1/2/2/3: 90 SP to max all, so builds stay a choice", "Bosses immune to Stun, half Slow", "Advancement refunds points; reserve release grants no loot/mastery/points"] },
+  { n: "Tactics", ph: "P2", tags: ["lock", "ext"], what: "D25/D26 configurable smart auto battle.",
+    how: ["Presets: Aggressive / Balanced / Defensive", "Up to 6 ordered IF→THEN rules, first match wins, default AI fallback", "Conditions: HP %, resource, enemies in radius, elite/boss, target HP %", "Actions: cast slot, retarget, hold skill; query-only, emits intents"] },
+  { n: "Smart & target loot", ph: "P3", tags: ["lock", "ext"], what: "D35: drops favor the current profession; areas list what they drop.",
+    how: ["70 % from profession pool, 30 % any", "Base: weights the equipped family", "Area card 'Drops here' for boss-only and area-only items"] },
+  { n: "Enhancement", ph: "P3", tags: ["ext"], what: "Main gold + cogwheel sink; long-term gear growth.",
+    how: ["Caps: Bronze +5, Silver +8, Gold +10", "+4 % of rolled main stats per level, floored once", "Cost level n: 20·n²·Fg gold, 12·n·Fc cogs (tier factors T1 1/1, T2 2.5/3, T3 3/7); never fails or destroys", "Salvage pays the locked 1/2/3 table + 50 % of spent cogs (owner confirm)", "enhance_level on instance (default 0)"] },
+  { n: "Void Merchant", ph: "P3", tags: ["ext"], what: "Small gold-only shop that refreshes with play.",
+    how: ["4 offers: band item, Skill Book fragment (5 = 1 book), bounty reroll token, Wave-skip service (applied to next run, not an item)", "Refresh every 10 Farm cycles or for 50 gold"] },
+  { n: "Void Rift", ph: "P4", tags: ["ext"], what: "Endless ladder for Lv.80 characters.",
+    how: ["Floors on Area 08 rows: +6 % HP / +4 % ATK per floor", "One stacking elite affix every 5 floors", "Gold-quality items from floor 10 (owner confirm: extends boss-only Gold lock), Class Fragments from floor 20 (Rank II hook)", "Personal best per character; no network"] },
+  { n: "Offline rewards", ph: "P4", tags: ["ext"], what: "A reason to come back, without replacing play.",
+    how: ["50 % of best measured Farm rate: gold, cogs, XP via normal reward path", "Cap 8 h; no items; no Mastery (D32); at rank cap XP goes to Reserve", "Saved UTC + monotonic sanity; clock jumps grant zero or cap", "'While you were away' panel"] },
+  { n: "Flow & performance", ph: "P0", tags: ["gate"], what: "Idle play must feel smooth.",
+    how: ["Batch per-kill reward work into one commit per step", "Wave-boundary save: snapshot on boundary, write in worker, atomic commit", "Gate: p99 ≤ 16.7 ms at 4× Wave 29 (RTX A1000 setup); iGPU by Milo"] }
+];
+
+const AREAS = [
+  ["01","Ashen Outskirts","Base","1–10","Hollow Warden (30 waves)","×1.0","Grunt, Swarmer, Brute","exists"],
+  ["02","Hollow Marsh","Base","10–20","Mire Matron","×1.8","Spitter (ranged)","P1"],
+  ["03","Bone Quarry","Base","20–30","Quarry Colossus · Foundation","×3.0","Shieldbearer (front DEF)","P1"],
+  ["04","Cinder Steppe","Rank I","30–40","Ember Khan","×3.0","Splitter (2 Swarmers on death)","P2"],
+  ["05","Drowned Abbey","Rank I","40–50","Abbess of Tides","×3.6","Totem (heals allies)","P2"],
+  ["06","Rust Labyrinth","Rank I","50–60","Gearwright","×4.2","Charger (telegraphed dash)","P3"],
+  ["07","Pale Canopy","Rank I","60–70","Weeping Stag","×4.8","Caster (magic orb)","P3"],
+  ["08","Void Threshold","Rank I","70–80","Herald of the Void","×5.4","Phaser (short blink)","P3"]
+];
+
+const PACING = [
+  ["1–10", 780, 1.0, 0.33], ["10–20", 3495, 1.8, 0.82], ["20–30", 8195, 3.0, 1.15],
+  ["30–40", 14895, 3.0, 2.09], ["40–50", 23595, 3.6, 2.76], ["50–60", 34295, 4.2, 3.44],
+  ["60–70", 46995, 4.8, 4.12], ["70–80", 61695, 5.4, 4.81]
+];
+
+const CLASSES = [
+  { n: "Warrior", r: "Rage", res: "2/s · +6 per hit dealt · +4 per hit taken", fam: "Sword · Saber · Hammer",
+    sk: "Branches Vanguard (Sword) · Berserker (Saber) · Earthbreaker (Hammer)" },
+  { n: "Archer", r: "Focus", res: "6/s · +2 per projectile hit · −50 % when hit", fam: "Slingshot · Bow · Crossbow",
+    sk: "Branches Hunter (Slingshot) · Ranger (Bow) · Arbalist (Crossbow)" },
+  { n: "Wizard", r: "Mana", res: "8/s · +10 on kill", fam: "Wand · Rod · Spellbook",
+    sk: "Branches Arcanist (Wand) · Elementalist (Rod) · Scholar (Spellbook)" },
+  { n: "Brawler", r: "Chi", res: "2/s · +8 per melee hit inside 1 s combo", fam: "Gloves · Knuckles · Claws",
+    sk: "Branches Pugilist (Gloves) · Iron Fist (Knuckles) · Beast (Claws)" },
+  { n: "Assassin", r: "Energy", res: "10/s · +15 per hit from behind (actor_facing)", fam: "Dagger · Curved sword · Dual blades",
+    sk: "Branches Shadow (Dagger) · Duelist (Curved sword) · Reaper (Dual blades)" }
+];
+
+// timeline
+const tl = document.getElementById("timeline"), pd = document.getElementById("phaseDetail");
+function showPhase(i) {
+  const p = PHASES[i];
+  document.querySelectorAll(".phase").forEach((el, j) => el.classList.toggle("active", i === j));
+  pd.style.borderTop = "4px solid " + p.c;
+  pd.innerHTML = `<h3 style="color:${p.c}">${p.id} · ${p.name} <span style="color:var(--muted);font-weight:400">(${p.maps})</span></h3>
+    <div class="grid" style="margin-top:10px">
+      <div><strong>Scope</strong><ul>${p.scope.map(s => `<li>${s}</li>`).join("")}</ul></div>
+      <div><strong>Order</strong><p>${p.order}</p><strong>Exit gate</strong> <span class="tag gate">GATE</span><p>${p.exit}</p></div>
+    </div>`;
+  pd.classList.add("show");
+}
+PHASES.forEach((p, i) => {
+  const el = document.createElement("div");
+  el.className = "phase"; el.style.setProperty("--c", p.c);
+  el.innerHTML = `<div class="id">${p.id}</div><div class="nm">${p.name}</div><div class="mp">${p.maps}</div>`;
+  el.onclick = () => showPhase(i);
+  tl.appendChild(el);
+});
+showPhase(0);
+
+// features
+const fl = document.getElementById("featureList");
+const tagHtml = t => `<span class="tag ${t}">${t.toUpperCase()}</span>`;
+FEATURES.forEach((f, i) => {
+  const d = document.createElement("details");
+  d.className = "card feature"; if (i < 2) d.open = true;
+  d.innerHTML = `<summary><span><strong>${f.n}</strong> ${f.tags.map(tagHtml).join("")}</span>
+      <span class="ph">${f.ph}<span class="chev"></span></span></summary>
+    <p>${f.what}</p><ul>${f.how.map(h => `<li>${h}</li>`).join("")}</ul>`;
+  fl.appendChild(d);
+});
+
+// areas
+document.getElementById("areaRows").innerHTML = AREAS.map(a =>
+  `<tr>${a.map((c, j) => `<td${j === 0 ? ' style="font-weight:700"' : ""}>${c}</td>`).join("")}</tr>`).join("");
+
+// pacing
+const max = Math.max(...PACING.map(p => p[3]));
+let cum = 0;
+document.getElementById("pacingBars").innerHTML = PACING.map((p, i) => {
+  cum += p[3] + (i === 2 ? 0.3 : 0);
+  const col = i < 3 ? "var(--p1)" : "var(--p3)";
+  return `<div class="bar"><span>Lv.${p[0]}</span>
+    <div class="track"><div class="fill" style="width:${(p[3] / max * 100).toFixed(1)}%;background:${col}"></div></div>
+    <span class="v">${p[3].toFixed(2)} h · ×${p[2]} · Σ ${cum.toFixed(1)} h</span></div>`;
+}).join("");
+
+// classes
+document.getElementById("classCards").innerHTML = CLASSES.map(c =>
+  `<div class="card"><h3>${c.n} <span class="tag ext">${c.r}</span></h3>
+   <p><strong>Resource:</strong> ${c.res}</p><p><strong>Families:</strong> ${c.fam}</p>
+   <p><strong>Tree:</strong> ${c.sk}</p></div>`).join("");
+</script>
+</body>
+</html>
