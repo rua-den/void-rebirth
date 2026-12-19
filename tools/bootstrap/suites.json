@@ -499,7 +499,9 @@
       "id": "V101_LOOP_PERF",
       "scripts": [
         "tests/integration/V101_LOOP_PERF/test_reward_batch_equivalence.gd",
-        "tests/integration/V101_LOOP_PERF/test_reward_batch_idempotent.gd"
+        "tests/integration/V101_LOOP_PERF/test_reward_batch_idempotent.gd",
+        "tests/integration/V101_LOOP_PERF/test_async_checkpoint.gd",
+        "tests/integration/V101_LOOP_PERF/test_async_checkpoint_faults.gd"
       ]
     }
   ]

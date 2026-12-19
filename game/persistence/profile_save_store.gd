@@ -34,6 +34,36 @@ var candidate_validator: Callable
 ## Optional deterministic fault hook for F13 storage-boundary tests. Signature: (phase: String) -> bool.
 ## A true return simulates interruption at that durable protocol boundary.
 var fault_hook: Callable
+var _async_running: AsyncCheckpoint
+var _async_queued: AsyncCheckpoint
+
+## One off-frame wave-boundary checkpoint. The snapshot is detached on the main thread; the worker
+## runs the unchanged synchronous protocol (validate, lease, temp, verify, rename) on that copy and
+## touches no scene-tree node. The outcome is NOT durable until `result` reports success after the
+## main thread has joined it (`is_finished()` / `wait()` / store `poll_async()` / `wait_async()`).
+class AsyncCheckpoint extends RefCounted:
+	var snapshot: SaveSnapshot
+	var prior_primary: VerifiedV101Primary
+	## Main-thread callable `(result: SaveResult) -> void`; never called for a superseded handle.
+	var completion: Callable
+	var result: SaveResult
+	## True when a newer checkpoint replaced this one before it started; nothing was written.
+	var superseded := false
+	var _task_id := -1
+	var _joined := false
+	var _store: ProfileSaveStore
+
+	func is_finished() -> bool:
+		return superseded or _joined or (_task_id >= 0 and WorkerThreadPool.is_task_completed(_task_id))
+
+	func is_committed() -> bool:
+		return _joined and result != null and result.succeeded()
+
+	## Blocking join point (explicit, never a sleep). Safe to call repeatedly.
+	func wait() -> void:
+		if _store != null and not _joined:
+			_store.wait_async()
+
 
 ## Optional precondition for a single existing V2 writer. The reader never
 ## recovers an alternate file, repairs state, or holds a writer open.
@@ -56,6 +86,7 @@ class VerifiedV101Primary extends RefCounted:
 func capture_verified_v101_primary(diag: ValidationResult) -> VerifiedV101Primary:
 	if diag == null or not diag.is_valid():
 		return null
+	wait_async()
 	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION or not _directory_valid():
 		_prior_primary_issue(diag, save_directory)
 		return null
@@ -72,6 +103,75 @@ func capture_verified_v101_primary(diag: ValidationResult) -> VerifiedV101Primar
 	proof._digest = fingerprint
 	proof._snapshot = SaveSnapshot.create(read.data)
 	return proof
+
+
+## Start an off-frame checkpoint of a detached snapshot (V2 stores only). At most one write runs;
+## a newer request supersedes an older one that has not started. Returns null for a V1 store.
+func begin_async_checkpoint(snapshot: SaveSnapshot, completion: Callable = Callable(),
+		prior_primary: VerifiedV101Primary = null) -> AsyncCheckpoint:
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION or snapshot == null:
+		return null
+	var handle := AsyncCheckpoint.new()
+	handle.snapshot = snapshot
+	handle.prior_primary = prior_primary
+	handle.completion = completion
+	handle._store = self
+	if _async_running != null:
+		if _async_queued != null:
+			_async_queued.superseded = true
+			_async_queued._store = null
+		_async_queued = handle
+		return handle
+	_start_async(handle)
+	return handle
+
+
+func has_pending_async() -> bool:
+	return _async_running != null or _async_queued != null
+
+
+## Main-thread pump: join a finished write, run its completion, and start the queued successor.
+func poll_async() -> void:
+	if _async_running != null and WorkerThreadPool.is_task_completed(_async_running._task_id):
+		_finish_async(_async_running)
+
+
+## Blocking drain used before any synchronous store I/O, on exit, and by deterministic tests.
+func wait_async() -> void:
+	while _async_running != null:
+		_finish_async(_async_running)
+
+
+func _start_async(handle: AsyncCheckpoint) -> void:
+	_async_running = handle
+	handle._task_id = WorkerThreadPool.add_task(_run_async.bind(handle), false, "profile_checkpoint")
+
+
+func _run_async(handle: AsyncCheckpoint) -> void:
+	handle.result = _save_snapshot_now(handle.snapshot, handle.prior_primary)
+
+
+func _finish_async(handle: AsyncCheckpoint) -> void:
+	if handle._joined or handle._task_id < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(handle._task_id)
+	handle._joined = true
+	if _async_running == handle:
+		_async_running = null
+	var next := _async_queued
+	_async_queued = null
+	if next != null:
+		_start_async(next)
+	if handle.completion.is_valid():
+		handle.completion.call(handle.result)
+
+
+func _notification(what: int) -> void:
+	# Process exit / store release never abandons an unfinished write.
+	if what == NOTIFICATION_PREDELETE and _async_running != null:
+		WorkerThreadPool.wait_for_task_completion(_async_running._task_id)
+		if _async_queued != null:
+			_async_queued = null
 
 
 static func create(directory: String = "user://saves/") -> ProfileSaveStore:
@@ -116,6 +216,7 @@ func _decode_wire(json_text: String) -> Dictionary:
 
 
 func load_snapshot() -> SaveLoadResult:
+	wait_async()
 	var result := SaveLoadResult.new()
 	if not _directory_valid():
 		result.status = SaveLoadResult.STATUS_FAILED
@@ -195,6 +296,12 @@ func validate_v101_candidate(data: Dictionary) -> ValidationResult:
 
 
 func save_snapshot(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = null) -> SaveResult:
+	# A synchronous caller always observes every earlier asynchronous checkpoint committed first.
+	wait_async()
+	return _save_snapshot_now(snapshot, prior_primary)
+
+
+func _save_snapshot_now(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = null) -> SaveResult:
 	var result := SaveResult.new()
 	if not _directory_valid():
 		return _io_failure(result, save_directory, "Incompatible save namespace.")

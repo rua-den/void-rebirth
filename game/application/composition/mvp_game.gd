@@ -38,6 +38,9 @@ var save_notice: String = ""
 var _profile: Dictionary = {}
 var _v101: V101ProfileRuntime
 var _v101_store_conflict: bool = false
+## P0-WP04: the product scene opts in so the wave-boundary write leaves the frame. Direct
+## compositions keep the synchronous step-boundary save (existing fault-injection oracles).
+var async_boundary_checkpoint: bool = false
 var _inventory: Inventory
 var _equipment: Equipment
 var _progression: ProgressionRecord
@@ -1345,6 +1348,12 @@ func _checkpoint(reason: String) -> SaveResult:
 				"A successfully initialized V2 binding is required to checkpoint.")
 			save_notice = rejected.diagnostics.summary()
 			return rejected
+		if async_boundary_checkpoint and reason == "step_boundary" and app_state != AppState.FAILED and _v101.checkpoint_current_async():
+			# P0-WP04: wave-boundary write runs off-frame; durability is reported only once committed.
+			_v101_autosave_observed_ms = -1
+			var started := SaveResult.new()
+			started.status = SaveResult.STATUS_OK
+			return started
 		_v101_checkpoint_in_progress = true
 		_v101_autosave_observed_ms = -1
 		var saved := _v101.checkpoint_current()

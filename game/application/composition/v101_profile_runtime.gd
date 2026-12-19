@@ -205,10 +205,15 @@ func revision() -> int:
 
 
 func durable_revision() -> int:
+	if _store != null:
+		_store.poll_async()
 	return _durable_revision
 
 
+## A write still in flight is NOT durable: this stays true until the worker is joined and committed.
 func has_checkpoint_changes() -> bool:
+	if _store != null:
+		_store.poll_async()
 	return is_ready() and (_revision != _durable_revision or _closed_receipt_prefix > 0)
 
 
@@ -1223,6 +1228,8 @@ func note_conquest_completion(attempt_id: int, wave: int,
 
 ## Unsupported selection is a readable preservation state, never a write target.
 func checkpoint_current() -> SaveResult:
+	if _store != null:
+		_store.wait_async() # Settle (and apply) any in-flight boundary write before a synchronous one.
 	if _menu_write_pending or _rank1_transaction_active:
 		var busy := SaveResult.new()
 		var message := "Cannot checkpoint while first advancement is pending." if _rank1_transaction_active \
@@ -1234,6 +1241,32 @@ func checkpoint_current() -> SaveResult:
 	var no_change := SaveResult.new()
 	no_change.status = SaveResult.STATUS_OK
 	return no_change
+
+
+## P0-WP04: wave-boundary checkpoint off the frame. Same bytes as `checkpoint_current()` (the store
+## runs the identical protocol on a detached snapshot); durability, the receipt prefix and the
+## first-advancement read models only change when the committed result is joined on the main thread.
+## Returns false when the caller must use the synchronous path.
+func checkpoint_current_async() -> bool:
+	if (_store == null or _menu_write_pending or _rank1_transaction_active or not has_selected_base()
+			or _store.wire_version() != V101ProfileSaveCodec.SAVE_VERSION):
+		return false
+	var count := _closed_receipt_prefix
+	var retire := count > 0 and count <= _receipt_count()
+	var candidate := _without_receipt_prefix(count) if retire else _profile
+	var rev := _revision
+	var handle := _store.begin_async_checkpoint(SaveSnapshot.create(candidate),
+		func(saved: SaveResult) -> void: _on_async_checkpoint(saved, rev, retire, count, candidate))
+	return handle != null
+
+
+func _on_async_checkpoint(saved: SaveResult, rev: int, retire: bool, count: int, candidate: Dictionary) -> void:
+	if saved == null or not saved.succeeded():
+		return # Stays dirty; the next checkpoint retries on the synchronous path.
+	if rev == _revision and retire and count == _closed_receipt_prefix:
+		_profile = candidate
+		_closed_receipt_prefix = 0
+	_durable_revision = maxi(_durable_revision, rev)
 
 
 func _receipt_count() -> int:
