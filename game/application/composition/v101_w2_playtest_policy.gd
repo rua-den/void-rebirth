@@ -42,7 +42,7 @@ class BoundLoadout extends RefCounted:
 		spawn.team = Combatant.Team.PLAYER
 		spawn.definition_id = &"base"
 		spawn.character_id = character
-		spawn.profile = V101W1BattleContent.base_profile()
+		spawn.profile = V101W1BattleContent.w2_base_profile()
 		spawn.level = level
 		spawn.position = position
 		spawn.radius = FixtureCombatTables.radius(&"warrior")
@@ -261,7 +261,7 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 	rows.append_array(combat)
 	if not diag.is_valid():
 		return null
-	var stats := StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), level, rows, diag)
+	var stats := StatCalculator.calculate_v101(V101W1BattleContent.w2_base_profile(), level, rows, diag)
 	if stats == null or not diag.is_valid():
 		return null
 	var out := BoundLoadout.new()

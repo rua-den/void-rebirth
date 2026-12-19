@@ -136,6 +136,11 @@ func bind_playtest_mastery(stager: MemoryRewardStager, diag: ValidationResult) -
 	return true
 
 
+## W2 Base path adds Base level growth (P0-WP01); the W1/stock path keeps the zero-growth profile.
+func _base_profile() -> ClassStatProfile:
+	return V101W1BattleContent.w2_base_profile() if _w2_playtest != null else V101W1BattleContent.base_profile()
+
+
 func uses_w2_playtest() -> bool:
 	return _w2_playtest != null
 
@@ -279,7 +284,7 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 	if context == null:
 		return false
 	var result := V101LoadoutTransaction.checkpoint_menu_command(_items, _profile, _revision,
-		expected_revision, context, V101W1BattleContent.base_profile(), operation, id, safe_boundary, _store, diag)
+		expected_revision, context, _base_profile(), operation, id, safe_boundary, _store, diag)
 	if result.is_empty():
 		return false
 	_publish(result.profile, result.items, result.revision, true)
@@ -473,7 +478,7 @@ func menu_stats(diag: ValidationResult) -> StatBlock:
 	var rows := contributions(diag)
 	if not diag.is_valid():
 		return null
-	return StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), int(selected_row()["level"]), rows, diag)
+	return StatCalculator.calculate_v101(_base_profile(), int(selected_row()["level"]), rows, diag)
 
 
 func playtest_binding(diag: ValidationResult, expected_attempt: int = -1) -> V101W2PlaytestPolicy.BoundLoadout:
@@ -1321,8 +1326,10 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_a
 			var scope := V101WeaponMasteryRules.Scope.create(context.character_id, attempt,
 				context.rank_id, context.level)
 			context.w2_mastery = V101LoadoutContext.MasteryInput.create(scope, row["mastery_by_family"], actor)
+		# P0-WP01 (EXT-06): coefficients are live on the W2 Base path only.
+		context.class_rules = AttributeScalingRule.class_rules()
 		for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
-			context.family_rules[family] = []
+			context.family_rules[family] = AttributeScalingRule.family_rules(family)
 	else:
 		for family: StringName in V101W1BattleContent.FAMILIES:
 			context.family_rules[family] = []

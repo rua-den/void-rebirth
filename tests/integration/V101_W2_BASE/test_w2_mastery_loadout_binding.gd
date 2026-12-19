@@ -170,8 +170,9 @@ func test_current_owner_composition_stays_unbound_even_with_existing_cold_bank()
 		return
 	var actor := game.session.host().actor_state(ref)
 	assert_null(actor.mastery_combat_stamp())
-	assert_eq(actor.final_stats().physical_atk, 125)
-	assert_eq(actor.final_stats().magic_atk, 80)
+	# P0-WP01: Base growth at Lv.8 is +7 (was 125/80).
+	assert_eq(actor.final_stats().physical_atk, 132)
+	assert_eq(actor.final_stats().magic_atk, 87)
 	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": BANK})
 
 
@@ -220,30 +221,32 @@ func test_real_reward_unlocks_bank_capped_at_level_and_paired_swap_uses_actual_f
 	var host := game.session.host()
 	var actor := host.actor_state(ref)
 	_stamp(actor, &"sword", 4)
-	assert_eq(actor.final_stats().physical_atk, 125)
-	assert_eq(actor.final_stats().magic_atk, 80)
+	# P0-WP01: Base growth at Lv.4 is +3 (was 125/80).
+	assert_eq(actor.final_stats().physical_atk, 128)
+	assert_eq(actor.final_stats().magic_atk, 83)
 	var scheduled := _scheduled_ordinary(game)
 	if scheduled == null:
 		return
 	var hp: int = actor.hp()
 	assert_not_null(_kill_ordinary(game, ref, scheduled))
 	assert_eq(host.actor_state(ref), actor)
-	assert_eq(actor.hp(), hp)
+	# P0-WP01: the Lv.4 -> Lv.5 reconcile raises max HP by the Base growth (+8) and current HP with it.
+	assert_eq(actor.hp(), hp + 8)
 	assert_eq(actor.level(), 5)
 	_stamp(actor, &"sword", 5)
-	assert_eq(actor.final_stats().physical_atk, 137)
-	assert_eq(actor.final_stats().magic_atk, 88)
+	assert_eq(actor.final_stats().physical_atk, 141)  # was 137 (+4 growth, then +10%)
+	assert_eq(actor.final_stats().magic_atk, 92)  # was 88
 	assert_eq(runtime.selected_row()["exp"], 0)
 	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": BANK}, "The old stager never credits mastery.")
 	assert_eq(runtime.selected_row()["reward_claim_ids"].size(), 1)
 	_swap(game, runtime, &"item_3", &"wand")
 	_stamp(actor, &"wand", 0)
-	assert_eq(actor.final_stats().physical_atk, 100)
-	assert_eq(actor.final_stats().magic_atk, 105)
+	assert_eq(actor.final_stats().physical_atk, 104)  # was 100 (+4 growth at Lv.5)
+	assert_eq(actor.final_stats().magic_atk, 109)  # was 105
 	_swap(game, runtime, &"item_1", &"sword")
 	_stamp(actor, &"sword", 5)
-	assert_eq(actor.final_stats().physical_atk, 137)
-	assert_eq(actor.final_stats().magic_atk, 88)
+	assert_eq(actor.final_stats().physical_atk, 141)  # was 137 (+4 growth, then +10%)
+	assert_eq(actor.final_stats().magic_atk, 92)  # was 88
 	assert_true(game.return_to_menu().get("accepted", false))
 	var cold_diag := ValidationResult.new()
 	var cold := _scoped_runtime(cold_diag)

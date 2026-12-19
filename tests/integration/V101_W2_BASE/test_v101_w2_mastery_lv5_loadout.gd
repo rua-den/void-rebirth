@@ -98,7 +98,7 @@ func test_real_w2_level_five_uses_two_shared_stat_rows_and_keeps_hp_action_clock
 	var ctx := _context()
 	var sword := _equip(ctx, _owned(ctx), &"sword")
 	var plain := _binding(sword, ctx)
-	assert_eq([plain.final_stats.physical_atk, plain.final_stats.magic_atk], [125, 80])
+	assert_eq([plain.final_stats.physical_atk, plain.final_stats.magic_atk], [129, 84])  # P0-WP01: +4 Base growth at Lv.5 (was 125/80)
 	assert_eq(_mastery_rows(plain).size(), 0)
 	var diag := ValidationResult.new()
 	var host := SimulationHost.new()
@@ -135,13 +135,13 @@ func test_real_w2_level_five_uses_two_shared_stat_rows_and_keeps_hp_action_clock
 			[StatRegistry.PHYSICAL_ATK, StatRegistry.PERCENT_BPS, 1000],
 			[StatRegistry.MAGIC_ATK, StatRegistry.PERCENT_BPS, 1000],
 		])
-	assert_eq(state.final_stats().physical_atk, 125, "Staging must not mutate the host.")
+	assert_eq(state.final_stats().physical_atk, 129, "Staging must not mutate the host.")
 	assert_eq(advanced.rows.size(), plain.rows.size() + 2)
 	assert_eq(_primary_values(advanced.primary), _primary_values(stable_primary))
 	_rebind(host, actor, ctx.level, advanced, true, 1)
 	var expected := plain.final_stats.duplicate_block()
-	expected.physical_atk = 137
-	expected.magic_atk = 88
+	expected.physical_atk = 141  # +10% of 129 (was 137 of 125)
+	expected.magic_atk = 92  # +10% of 84 (was 88 of 80)
 	assert_true(state.final_stats().equals(expected), "Only Physical and Magic ATK may change.")
 	assert_eq(state.hp(), old_hp)
 	assert_eq(state.max_hp(), plain.final_stats.max_hp)
@@ -159,16 +159,17 @@ func test_real_w2_level_five_uses_two_shared_stat_rows_and_keeps_hp_action_clock
 	var wand := _equip(ctx, sword, &"wand")
 	var untrained := _binding(wand, ctx)
 	assert_eq(_mastery_rows(untrained).size(), 0)
-	assert_eq([untrained.final_stats.physical_atk, untrained.final_stats.magic_atk], [100, 105])
+	assert_eq([untrained.final_stats.physical_atk, untrained.final_stats.magic_atk], [104, 109])  # +4 growth at Lv.5 (was 100/105)
 	_rebind(host, actor, ctx.level, untrained, false, 2)
-	assert_eq(state.final_stats().physical_atk, 100)
-	assert_eq(state.final_stats().magic_atk, 105)
+	assert_eq(state.final_stats().physical_atk, 104)
+	assert_eq(state.final_stats().magic_atk, 109)
 	assert_eq(state.hp(), old_hp)
 	assert_eq(host.equipped_weapon_active_status(actor).remaining_ticks, clock.remaining_ticks - 2)
 	assert_eq(ctx.w2_mastery.banks(), {&"sword": LV5_X100, &"dagger": LV5_X100})
 	host.stop()
 
 
+@warning_ignore("integer_division")
 func test_level_cap_and_exact_bank_boundary_and_unrelated_family_never_borrow_mastery() -> void:
 	for row: Dictionary in [
 			{"level": 4, "banks": {&"sword": V101WeaponMasteryRules.MAX_XP_X100}, "gain": false},
@@ -177,12 +178,17 @@ func test_level_cap_and_exact_bank_boundary_and_unrelated_family_never_borrow_ma
 			{"level": 5, "banks": {&"wand": LV5_X100, &"dagger": LV5_X100}, "gain": false},
 			{"level": 5, "banks": {&"sword": V101WeaponMasteryRules.MAX_XP_X100}, "gain": true}]:
 		var ctx := _context(row.level)
+		# P0-WP01 Base growth: +1 PATK/MATK per level above 1 (Lv.4 +3, Lv.5 +4), mastery is +10% of that total.
+		var plain_atk: int = 125 + int(row.level) - 1
+		var plain_matk: int = 80 + int(row.level) - 1
+		var gain_atk: int = plain_atk * 11 / 10
+		var gain_matk: int = plain_matk * 11 / 10
 		var sword := _equip(ctx, _owned(ctx), &"sword")
 		_attach(ctx, row.banks)
 		var bound := _binding(sword, ctx)
 		assert_eq(_mastery_rows(bound).size(), 2 if row.gain else 0, str(row))
-		assert_eq(bound.final_stats.physical_atk, 137 if row.gain else 125, str(row))
-		assert_eq(bound.final_stats.magic_atk, 88 if row.gain else 80, str(row))
+		assert_eq(bound.final_stats.physical_atk, gain_atk if row.gain else plain_atk, str(row))
+		assert_eq(bound.final_stats.magic_atk, gain_matk if row.gain else plain_matk, str(row))
 		assert_eq(ctx.w2_mastery.banks(), row.banks, "The cap suppresses a passive, not the stored bank.")
 
 
@@ -204,7 +210,7 @@ func test_scope_snapshot_detaches_input_and_output_values() -> void:
 	exposed_scope.character_id = &"char_2"
 	exposed_actor.actor_id = 2
 	exposed_bank[&"sword"] = 0
-	assert_eq(_binding(sword, ctx).final_stats.physical_atk, 137)
+	assert_eq(_binding(sword, ctx).final_stats.physical_atk, 141)  # +4 growth at Lv.5 (was 137)
 	assert_eq(ctx.w2_mastery.scope().attempt_id, ATTEMPT)
 	assert_eq(ctx.w2_mastery.banks(), {&"sword": LV5_X100})
 
@@ -249,9 +255,9 @@ func test_rank_one_requires_matching_committed_career_without_borrowing_frozen_b
 	var ctx := _context(30, &"rank_1", &"warrior")
 	var sword := _equip(ctx, _owned(ctx), &"sword")
 	_attach(ctx, {&"sword": LV5_X100, &"wand": LV5_X100 * 2}, &"sword")
-	assert_eq(_binding(sword, ctx).final_stats.physical_atk, 137)
+	assert_eq(_binding(sword, ctx).final_stats.physical_atk, 169)  # Lv.30: +29 Base growth, +10% (was 137)
 	_attach(ctx, {&"wand": LV5_X100 * 2}, &"sword")
-	assert_eq(_binding(sword, ctx).final_stats.physical_atk, 125)
+	assert_eq(_binding(sword, ctx).final_stats.physical_atk, 154)  # was 125
 	_attach(ctx, {&"sword": LV5_X100, &"wand": LV5_X100 * 2}, &"wand")
 	var diag := ValidationResult.new()
 	assert_null(V101LoadoutTransaction.resolve_playtest_binding(sword, ctx, diag))
