@@ -21,6 +21,8 @@ const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
+## P0-WP04: true only when the real W2 opt-in launch composed the runtime (never for injected fixtures).
+var _product_composed_runtime := false
 ## Bound V2 context for the original scene.
 var v101_profile_runtime: V101ProfileRuntime = null
 var _widgets := Widgets.new()
@@ -110,6 +112,7 @@ func _ready() -> void:
 	_bind_entry_profile(binding)
 	if binding.is_valid() and (profile_store != null or v101_profile_runtime != null):
 		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
+		_game.async_boundary_checkpoint = _product_composed_runtime
 		_game.state_changed.connect(_on_state_changed)
 		_game.simulation_advanced.connect(_on_simulation_advanced)
 		_game.combat_events_resolved.connect(_on_combat_events_resolved)
@@ -159,6 +162,7 @@ func _bind_entry_profile(diag: ValidationResult) -> void:
 		v101_profile_runtime = null
 		return
 	v101_profile_runtime = V101W2RewardComposer.create_rank1_candidate(diag)
+	_product_composed_runtime = v101_profile_runtime != null
 
 
 func _uses_v101_profile() -> bool:
@@ -185,6 +189,7 @@ func _process(delta: float) -> void:
 	if _camera.is_animating():
 		_advance_arena_camera(delta)
 	if _profile_ready:
+		_game.poll_async_checkpoint() # Menu-state frames too; outcomes never wait for a run.
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()
