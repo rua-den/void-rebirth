@@ -721,7 +721,7 @@ This work was done on `develop/v1.0.1` while this plan was being written. The or
 | Review fixes R-01 to R-07: playtest log carries no absolute paths, Q is blocked while the Pack is open, the cooldown ring shows at least 1 tick, degenerate enemy polygons warn, and the wiki labels match the UI | INTEGRATED | `50a3a42`; Tester PASS and Reviewer clear at that SHA |
 | Owner decisions: the five-family skill table is removed, Pack icons stay large, and the weapon active auto-casts with no toggle | Recorded | `FINAL_W2_PLAN.md`, "Owner decision delta · 2026-12-19" |
 | Rank I skill-tree preview (teaser) from the Base menu. Read-only; its gate comes from `first_advancement_status` | INTEGRATED | merge `15cc57b` of `12af17b` (Tester PASS 1,339 GUT + rendered, Reviewer clear); spec in `docs/v1.0.1/W2_SKILL_TREE_PREVIEW.md` |
-| Auto-cast of the weapon active (P0-WP02 baseline, always on) | Fix round 1 | `feat/w2-active-autocast`. Tester FAIL at `487245b`: Sword, Gloves and Dagger are starved by same-tick normals |
+| Auto-cast of the weapon active (P0-WP02 baseline, always on) | INTEGRATED | `3b94dd1` (fix round 1: the ready active takes priority over the next normal); Tester PASS for all five families, Reviewer clear |
 
 The changes below apply to section 1.3 and to the sprint in section 12.
 
