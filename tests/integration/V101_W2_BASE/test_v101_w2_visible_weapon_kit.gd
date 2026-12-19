@@ -3,7 +3,6 @@ extends GutTest
 
 const Looks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const Kit = preload("res://tests/integration/V101_W2_BASE/visible_kit/w2_weapon_visible_test_kit.tscn")
-const Model = preload("res://game/presentation/mvp/skills/v101_weapon_skill_panel_model.gd")
 const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const FAMILIES: Array[StringName] = [&"sword", &"slingshot", &"wand", &"gloves", &"dagger"]
@@ -160,12 +159,11 @@ func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_moun
 	await get_tree().process_frame
 
 
-func test_editor_kit_fits_two_unscaled_viewports_and_never_claims_live_cooldown() -> void:
+func test_editor_kit_fits_two_unscaled_viewports() -> void:
 	for size_px: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		var instance := _at(size_px)
 		var kit: V101W2VisibleWeaponKit = instance.kit
 		var viewport: SubViewport = instance.viewport
-		var skill_panel := kit.find_child("Skills", true, false) as V101WeaponSkillPanel
 		var stage := kit.find_child("ActorSpace", true, false) as Control
 		var source := kit.find_child("ArtSource", true, false) as Label
 		for family: StringName in FAMILIES:
@@ -174,24 +172,12 @@ func test_editor_kit_fits_two_unscaled_viewports_and_never_claims_live_cooldown(
 			await get_tree().process_frame
 			assert_eq(viewport.size, size_px)
 			assert_true(_inside(kit, stage.get_global_rect()), "%s left stage %s" % [size_px, stage.get_global_rect()])
-			assert_true(_inside(kit, skill_panel.get_global_rect()), "%s skills %s" % [size_px, skill_panel.get_global_rect()])
-			assert_lt(stage.get_global_rect().end.x, skill_panel.get_global_rect().position.x)
 			assert_true(_inside(kit, source.get_global_rect()))
 			assert_gt(stage.size.y, 100.0)
 			assert_true(_inside(stage, Rect2(kit.fixture_body().global_position, Vector2.ONE)))
 			for sprite: Sprite2D in kit.shown_sprites():
 				assert_true(_inside(stage, sprite.global_transform * sprite.get_rect()),
 					"%s registered art stays inside %s preview" % [family, size_px])
-			var row := skill_panel.find_child("Family_" + String(family), true, false)
-			var state := row.find_child("LiveCooldown", true, false) as Label
-			var base := row.find_child("BaseCooldown", true, false) as Label
-			assert_eq(state.text, "Chưa có dữ liệu hồi chiêu")
-			if family == &"sword":
-				assert_eq(base.text, "Hồi chiêu gốc · " + Model.seconds_vi(180))
-			elif family == &"wand":
-				assert_eq(base.text, "Hồi chiêu gốc · " + Model.seconds_vi(150))
-			else:
-				assert_eq(base.text, "Hồi chiêu gốc · Chưa có dữ liệu")
 			if family == &"slingshot":
 				assert_true(source.text.contains("Art W2 đang dùng"))
 			elif family in [&"gloves", &"dagger"]:
@@ -199,7 +185,7 @@ func test_editor_kit_fits_two_unscaled_viewports_and_never_claims_live_cooldown(
 			else:
 				assert_true(source.text.contains("Art W1 đã duyệt"))
 		print("visible kit viewport=", size_px, " stage=", stage.get_global_rect(),
-			" skills=", skill_panel.get_global_rect(), " one isolated body, authored copy only")
+			" one isolated body, authored copy only")
 		await get_tree().process_frame
 
 

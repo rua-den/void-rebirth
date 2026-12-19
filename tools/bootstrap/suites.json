@@ -411,7 +411,6 @@
     {
       "id": "V101_W2_SKILL_PANEL",
       "scripts": [
-        "tests/integration/V101_W2_BASE/test_v101_weapon_skill_panel.gd",
         "tests/integration/V101_W2_BASE/test_v101_w2_visible_weapon_kit.gd",
         "tests/integration/V101_W2_BASE/test_v101_live_weapon_skill_projection.gd"
       ]

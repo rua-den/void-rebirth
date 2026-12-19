@@ -6,7 +6,8 @@ extends Control
 const Looks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const Body = preload("res://game/presentation/characters/live/live_equipment_rig.gd")
 const Sampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
-const PanelModel = preload("res://game/presentation/mvp/skills/v101_weapon_skill_panel_model.gd")
+## Fixture-only toolbar entries; the production UI shows only the equipped weapon's skills.
+const FAMILY_TITLES: Array = [[&"sword", "Kiếm"], [&"slingshot", "Ná"], [&"wand", "Đũa phép"], [&"gloves", "Găng tay"], [&"dagger", "Dao găm"]]
 
 @onready var _toolbar: HBoxContainer = %Toolbar
 @onready var _stage: Control = %ActorSpace
@@ -15,11 +16,9 @@ const PanelModel = preload("res://game/presentation/mvp/skills/v101_weapon_skill
 @onready var _name_label: Label = %FamilyName
 @onready var _side_label: Label = %Side
 @onready var _flip_button: Button = %Flip
-@onready var _panel: V101WeaponSkillPanel = %Skills
 
 var _body: Body
 var _pose: Dictionary = {}
-var _rows: Array[PanelModel.Row] = []
 var _buttons: Dictionary = {}
 var _candidate_sprites: Array[Sprite2D] = []
 var _shown_sprites: Array[Sprite2D] = []
@@ -31,17 +30,16 @@ var _art_error: String = ""
 
 
 func _ready() -> void:
-	_rows = PanelModel.authored_vi(_known_base_cooldowns())
 	var group := ButtonGroup.new()
-	for row: PanelModel.Row in _rows:
+	for entry: Array in FAMILY_TITLES:
 		var choice := Button.new()
-		choice.text = row.title
+		choice.text = String(entry[1])
 		choice.toggle_mode = true
 		choice.button_group = group
-		choice.pressed.connect(select_family.bind(row.family_id))
+		choice.pressed.connect(select_family.bind(entry[0]))
 		_toolbar.add_child(choice)
 		_toolbar.move_child(choice, _toolbar.get_child_count() - 2)
-		_buttons[row.family_id] = choice
+		_buttons[entry[0]] = choice
 	_flip_button.pressed.connect(flip_facing)
 	var motion := Sampler.new()
 	if not motion.load_library():
@@ -96,8 +94,6 @@ func select_family(family: StringName) -> bool:
 				_fail_art("Thiếu hoặc sai dữ liệu mẫu; không dùng art thay thế.")
 		_:
 			_fail_art("Chưa có art đúng dòng Ná; không dùng mẫu Cung.")
-	var diag := ValidationResult.new()
-	_panel.show_snapshot(PanelModel.create(_rows, _family, null, diag))
 	return true
 
 
@@ -305,13 +301,3 @@ static func _rect(value: Variant) -> Rect2:
 		if not _number(n) or not is_finite(float(n)) or not is_equal_approx(float(n), roundf(float(n))):
 			return Rect2()
 	return Rect2(float(value[0]), float(value[1]), float(value[2]), float(value[3]))
-
-
-static func _known_base_cooldowns() -> Dictionary:
-	var out := {}
-	for family: StringName in V101W1BattleContent.FAMILIES:
-		var authored := V101W1BattleContent.player_spawn(&"char_1", family, 1, Vector2.ZERO, [])
-		for action: ActionDef in authored.action_definitions:
-			if action.category == ActionDef.WEAPON_ACTIVE:
-				out[family] = action.cooldown_ticks
-	return out

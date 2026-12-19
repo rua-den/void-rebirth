@@ -1,7 +1,6 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://tests/integration/V101_W2_BASE/visible_kit/w2_weapon_visible_test_kit.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/presentation/mvp/skills/v101_weapon_skill_panel.tscn" id="2"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stage"]
 bg_color = Color(0.093, 0.076, 0.12, 1)
@@ -132,9 +131,3 @@ theme_override_colors/font_color = Color(0.79, 0.72, 0.89, 1)
 theme_override_font_sizes/font_size = 13
 autowrap_mode = 3
 horizontal_alignment = 1
-
-[node name="Skills" parent="Page/Rows/Content" instance=ExtResource("2")]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 2.0

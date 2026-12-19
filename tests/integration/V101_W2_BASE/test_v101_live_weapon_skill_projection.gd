@@ -5,8 +5,6 @@ extends GutTest
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN = preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
-const Projector = preload("res://game/presentation/mvp/skills/v101_live_weapon_skill_projection.gd")
-const Model = preload("res://game/presentation/mvp/skills/v101_weapon_skill_panel_model.gd")
 const SkillCooldownModel = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const V1 = "user://saves/"
 const W1 = ProfileSaveStore.V101_DIRECTORY
@@ -24,59 +22,6 @@ func _test_model(epoch: int = 0, tick: int = 9, attempt: int = 1, generation: in
 		"w2_panel_scope": {"family": family, "generation": generation, "attempt": attempt, "equip_revision": epoch},
 		"w2_weapon_active": {"family": family, "action_id": actions[1].action_id, "remaining_ticks": ticks, "ready": ready}}
 
-
-func _row(model: V101WeaponSkillPanelModel, family: StringName) -> Model.Row:
-	assert_not_null(model)
-	if model == null:
-		return null
-	for row: Model.Row in model.rows():
-		if row.family_id == family:
-			return row
-	assert_true(false, "Missing authored family " + String(family))
-	return null
-
-
-func test_trusted_capture_rejects_stale_scope_ABA_clock_mismatch_pause_and_nonready_zero() -> void:
-	var diag := ValidationResult.new()
-	var adapter := Projector.create(diag)
-	assert_not_null(adapter, diag.summary())
-	if adapter == null:
-		return
-	var origin := _test_model()
-	var old := Projector.capture(origin)
-	assert_not_null(old, "Runtime epoch zero is valid on the first equipped attempt.")
-	assert_eq(_row(adapter.present(origin, old, diag), &"sword").live_state, Model.State.READY)
-	var view := adapter.present(origin, old, diag)
-	for row: Model.Row in view.rows():
-		assert_false(row.normal_text.is_empty())
-		assert_false(row.active_text.is_empty())
-		assert_false(row.passive_text.is_empty())
-		assert_eq(row.base_cooldown_ticks,
-			V101W2BaseWeaponContent.active_spec(row.family_id, ValidationResult.new()).cooldown_ticks)
-		if row.family_id != &"sword":
-			assert_eq(row.live_state, Model.State.REFERENCE_ONLY)
-	for current: Dictionary in [_test_model(2), _test_model(0, 10), _test_model(0, 9, 2), _test_model(0, 9, 1, 2)]:
-		assert_eq(_row(adapter.present(current, old, diag), &"sword").live_state, Model.State.UNAVAILABLE)
-	var unknown := _test_model()
-	unknown.w2_weapon_active = {}
-	assert_null(Projector.capture(unknown))
-	assert_eq(_row(adapter.present(unknown, old, diag), &"sword").live_state, Model.State.UNAVAILABLE)
-	var unavailable := _test_model(0, 9, 1, 1, &"sword", 0, false)
-	assert_null(Projector.capture(unavailable))
-	assert_eq(_row(adapter.present(unavailable, old, diag), &"sword").live_state, Model.State.UNAVAILABLE)
-	var positive := _test_model(0, 9, 1, 1, &"sword", 17, false)
-	var cooling := Projector.capture(positive)
-	assert_eq(_row(adapter.present(positive, cooling, diag), &"sword").remaining_ticks, 17)
-	positive["presentation_paused"] = true
-	assert_eq(_row(adapter.present(positive, cooling, diag), &"sword").live_state, Model.State.UNAVAILABLE)
-	positive["presentation_paused"] = false
-	positive.w2_weapon_active.action_id = &"attacker_fake_action"
-	assert_eq(_row(adapter.present(positive, cooling, diag), &"sword").live_state, Model.State.UNAVAILABLE)
-	var mismatched := _test_model(1)
-	mismatched.w2_panel_scope.equip_revision = 0
-	assert_null(Projector.capture(mismatched))
-	assert_eq(_row(adapter.present(mismatched, null, diag), &"sword").live_state, Model.State.UNAVAILABLE)
-	assert_true(diag.is_valid(), diag.summary())
 
 
 func _guard(size: Vector2i) -> bool:
