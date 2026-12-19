@@ -31,7 +31,7 @@ Canonical result for `f8c0954`: `check.py` exit 0, 56 suites, 1,331 of 1,331 GUT
 ## What is not done
 
 - Frame-time spikes of 40–85 ms remain. They come from per-kill reward work and the wave-boundary save, which are outside the presentation layer and were not changed.
-- The weapon active is manual (click or Q). Auto-cast would change combat and needs an owner decision.
+- The weapon active casts automatically when its cooldown ends and an enemy is in reach (owner decision 2026-12-19). Click or Q remains an optional manual trigger; it never casts twice. There is no toggle.
 - The 2–3 hour Level 30 target has no real elapsed measurement, and the save lease for two game windows was never run with two processes.
 - Rank I is a preview. The “Choose Rank I class” button and the whole Rank I flow are in English.
 - The HUD has no persistent gold and cog counter, only reward chips. The FPS readout is covered while the Pack popup is open.
@@ -68,7 +68,7 @@ The HUD uses icons for attack, defense and the Pack count. The skill cluster at 
 
 ![Skill button on cooldown with the reward chips](media/f8c0954/09-battle-skill-cooldown.png)
 
-The round skill button shows a cooldown ring and the seconds left. Reward chips at the bottom left keep a fixed size.
+The round skill button shows a cooldown ring and the seconds left; the skill itself fires automatically when ready. Reward chips at the bottom left keep a fixed size.
 
 ![Battle at a later wave](media/f8c0954/10-battle-wave-progress.png)
 

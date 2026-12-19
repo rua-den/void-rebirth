@@ -45,6 +45,10 @@ var _delivery: ActionDelivery
 var _bound_actions: Dictionary = {}
 var _normal_actions: Dictionary = {}
 var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
+# Opt-in W2 Base auto-cast: one trusted player and a gate that reads only deterministic
+# application state (run phase) at the tick boundary. Never persisted, never a timer.
+var _autocast_actor: ActorRef
+var _autocast_gate: Callable = Callable()
 # Bounded one-player witness, never a second actor or retained action entry.
 var _retired_w2_player: RetiredW2PlayerStep
 var _retired_w2_step: StepResult
@@ -104,6 +108,8 @@ func stop() -> void:
 	_clear_w2_lethal_origins()
 	_w2_origin_player_id = 0
 	_weapon_boundary.clear()
+	_autocast_actor = null
+	_autocast_gate = Callable()
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
 	_combatants.clear()
@@ -402,6 +408,25 @@ func equipped_weapon_active_status(actor: ActorRef) -> Dictionary:
 func request_equipped_weapon_active(actor: ActorRef) -> StringName:
 	if not is_quiescent() or weapon_rebind_in_progress():
 		return IntentRejection.NOT_RUNNING
+	return _queue_equipped_weapon_active(actor)
+
+
+## Opts one typed Base player into automatic weapon-active casting. `gate` is evaluated at the
+## tick boundary (phase 1, after the controllers) and must read only simulation-derived state.
+## Pass an empty Callable to disable. Only the committed equipped weapon active is ever cast.
+func set_weapon_active_autocast(actor: ActorRef, gate: Callable) -> bool:
+	if not _running or not _typed_attempt or actor == null or actor.is_none() or _find(actor) == null:
+		return false
+	if not gate.is_valid():
+		_autocast_actor = null
+		_autocast_gate = Callable()
+		return true
+	_autocast_actor = actor.duplicate_ref()
+	_autocast_gate = gate
+	return true
+
+
+func _queue_equipped_weapon_active(actor: ActorRef) -> StringName:
 	var def := _primary_bound_weapon_active(actor)
 	if def == null:
 		return IntentRejection.INVALID_PAYLOAD
@@ -411,8 +436,20 @@ func request_equipped_weapon_active(actor: ActorRef) -> StringName:
 	var code := _weapon_active_target_status(combatant, def)
 	if code != &"":
 		return code
-	# Acceptance means one pending scheduler request, not a committed cast.
+	# Acceptance means one pending scheduler request, not a committed cast. The single pending
+	# slot makes a second request (manual or automatic) in the same cooldown cycle QUEUE_FULL.
 	return _scheduler.submit(actor, combatant.target, def)
+
+
+## Phase 1, before the controllers. A silent best-effort submit through the same scheduler path as the manual
+## request: it never cancels an in-flight action (the pending request starts at the existing
+## action boundary) and records no rejection, so ineligible ticks leave traces unchanged.
+func _autocast_equipped_weapon_active() -> void:
+	if _autocast_actor == null or not _autocast_gate.is_valid() or not _typed_attempt:
+		return
+	if not bool(_autocast_gate.call()):
+		return
+	_queue_equipped_weapon_active(_autocast_actor)
 
 
 func _primary_bound_weapon_active(actor: ActorRef) -> ActionDef:
@@ -824,6 +861,9 @@ func _forget_typed_actor(actor: ActorRef) -> void:
 	if _typed_attempt:
 		_scheduler.forget_actor(actor)
 		_delivery.forget_source(actor)
+		if _autocast_actor != null and _autocast_actor.equals(actor):
+			_autocast_actor = null
+			_autocast_gate = Callable()
 		_bound_actions.erase(actor.actor_id)
 		_normal_actions.erase(actor.actor_id)
 
@@ -879,6 +919,9 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 				combatant.cooldown_ticks = maxi(0, _scheduler.cooldown_ready_tick(combatant.actor(), normal.cooldown_group) - _tick)
 			else:
 				combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
+	# A ready equipped active takes the pending slot before the controllers can queue a new
+	# normal, so the skill fires on the first eligible tick. It never cancels an in-flight action.
+	_autocast_equipped_weapon_active()
 	if _sources.is_empty():
 		return
 	var view: SimulationSnapshot = snapshot()
@@ -893,6 +936,8 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 				result.rejections.append(IntentRejection.create(0 if move == null else move.header.sequence, ActorRef.none() if move == null else move.header.actor, move_code))
 		for attack: AttackIntent in batch.attacks:
 			var attack_code: StringName = submit_attack(attack)
+			if attack_code == ActionScheduler.QUEUE_FULL and _scheduler.pending_category(attack.header.actor) == ActionDef.WEAPON_ACTIVE:
+				continue  # the queued weapon active owns the slot; the controller retries next tick
 			if attack_code != &"":
 				result.rejections.append(IntentRejection.create(0 if attack == null else attack.header.sequence, ActorRef.none() if attack == null else attack.header.actor, attack_code))
 

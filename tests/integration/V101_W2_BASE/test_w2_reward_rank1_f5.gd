@@ -258,7 +258,7 @@ func _defeat_scheduled_warden() -> bool:
 			return false
 		for event: SimEvent in step.events:
 			if (event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(warden)
-					and event.action_def_id == &"w1_sword_normal" and event.killed):
+					and event.action_def_id in [&"w1_sword_normal", &"w1_sword_active"] and event.killed):
 				return true
 	return false
 
