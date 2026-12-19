@@ -94,23 +94,36 @@ func test_busy_pending_slot_at_the_cap_tick_does_not_restart_the_cap() -> void:
 	var setup := _setup(&"dagger")
 	var host: SimulationHost = setup.host
 	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
+	var dummy := _enemy(host, &"grunt", 1000000, Vector2(900.0, 0.0))
 	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
 	var cap := AutoSkillPolicy.HOLD_CAP_TICKS
-	for _i: int in cap - 2:
+	var since := -1
+	host.step()
+	since = int(host.get("_autocast_hold_since"))
+	while host.tick() - since < cap:
 		host.step()
-	# Occupy the single pending slot around the cap tick (QUEUE_FULL for the auto cast).
-	var scheduler = host.get("_scheduler")
+	assert_gte(since, 0, "Holding")
+	# The gate runs right before the auto cast; use it to occupy the single pending slot once
+	# (an out-of-reach normal on the dummy never kills), so the cap cast sees QUEUE_FULL.
 	var normal_id: StringName = host.get("_normal_actions")[setup.player.actor_id]
 	var normal: ActionDef = host.get("_bound_actions")[setup.player.actor_id][normal_id]
+	var fill := {"once": true}
+	assert_true(host.set_weapon_active_autocast(setup.player, func() -> bool:
+		if fill.once:
+			fill.once = false
+			assert_eq(host.get("_scheduler").submit(setup.player, dummy, normal), &"")
+		return true))
+	host.set("_autocast_hold_since", since)
+	var held := int(host.get("_autocast_hold_since"))
 	var starts: Array[int] = []
-	for _i: int in 40:
-		if host.tick() >= cap - 1 and host.tick() <= cap + 2:
-			scheduler.submit(setup.player, weak, normal)
-		for event: SimEvent in host.step().events:
-			if event.type == SimEvent.ACTION_STARTED and event.action_def_id == setup.active.action_id:
-				starts.append(event.tick)
-	assert_gte(starts.size(), 1, "The cap cast is retried, not postponed by another full cap")
-	assert_lte(starts[0], cap + 40)
+	for event: SimEvent in host.step().events:
+		if event.type == SimEvent.ACTION_STARTED and event.action_def_id == setup.active.action_id:
+			starts.append(event.tick)
+	assert_eq(int(host.get("_autocast_hold_since")), held, "A rejected cap cast keeps the timer")
+	assert_eq(starts.size(), 0, "Slot was full at the cap tick")
+	starts.append_array(_starts(host, setup.active, 60))
+	assert_gte(starts.size(), 1, "Cast retried once the slot frees, not another full cap later")
+	assert_lte(starts[0], host.tick())
 	host.stop()
 
 
