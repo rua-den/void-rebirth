@@ -723,6 +723,7 @@ This work was done on `develop/v1.0.1` while this plan was being written. The or
 | Rank I skill-tree preview (teaser) from the Base menu. Read-only; its gate comes from `first_advancement_status` | INTEGRATED | merge `15cc57b` of `12af17b` (Tester PASS 1,339 GUT + rendered, Reviewer clear); spec in `docs/v1.0.1/W2_SKILL_TREE_PREVIEW.md` |
 | Auto-cast of the weapon active (P0-WP02 baseline, always on) | INTEGRATED | `3b94dd1` (fix round 1: the ready active takes priority over the next normal); Tester PASS for all five families, Reviewer clear |
 | P0-WP02 smart per-family policy | INTEGRATED | `b599724`, merged as `3a96470`. Owner-delegated decisions: Dagger uses ANY, because the skip rule left it at 0.6 casts/1000; Slingshot holds at most 30 ticks. Tester PASS for gate and rendered cadence, Reviewer clear. |
+| P0-WP04 async wave-boundary checkpoint | INTEGRATED | `75dfbb3`, merged as `0b00673`. Tester PASS (gate, hard-kill ×11, quit drain, menu actions, failed-write notice), Reviewer clear (nit WP04-06). |
 
 The changes below apply to section 1.3 and to the sprint in section 12.
 

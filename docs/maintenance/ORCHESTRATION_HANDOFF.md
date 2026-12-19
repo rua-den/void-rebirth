@@ -4,7 +4,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- `develop/v1.0.1` at `3a96470` contains:
+- `develop/v1.0.1` at `0b00673` contains:
   - the review fixes `50a3a42`;
   - the merged plan;
   - the skill-tree preview `12af17b`;
@@ -13,9 +13,11 @@ This file is the resume point when an orchestration session stops on a usage lim
   - P0-WP01 `79df554`;
   - P0-WP05 `23c77d7`;
   - P0-WP03, partial, `b9da2ed`;
-  - P0-WP02 smart auto-skill `b599724` (Sword/Gloves/Dagger cast when ready; Slingshot waits at most 30 ticks for a target that survives one normal hit; Wand prefers the boss). Three fix rounds; rounds 2–3 were orchestrator decisions after rendered Dagger casts fell to 0.6/1000 vs 2.8.
+  - P0-WP02 smart auto-skill `b599724` (Sword/Gloves/Dagger cast when ready; Slingshot waits at most 30 ticks for a target that survives one normal hit; Wand prefers the boss). Three fix rounds; rounds 2–3 were orchestrator decisions after rendered Dagger casts fell to 0.6/1000 vs 2.8;
+  - P0-WP04 async wave-boundary checkpoint `75dfbb3` (worker-thread write, same bytes as sync; quit/focus/menu stay sync and drain; failed write shows "Save failed" and retries). Two fix rounds. Tester: 11 hard-kills at boundaries all clean, graceful quit drains, menu-then-salvage safe, failed-write notice recovers. On this NVIDIA 60 Hz machine the base had no measurable boundary hitch, so the gain shows only in the main-thread cost (developer: 45–75 ms → ~0.2 ms). Open nit WP04-06.
 - Every merged slice has an exact-SHA Tester PASS and a Reviewer report with no open must-fix.
-- The integrated regression on `3a96470` passed: 62 suites, 1,395 GUT tests, 0 failures. Evidence is in `D:/stu/void-rebirth-recovery/p0/integ-3a96470b4ff6c24b6b0a5c5c665b118ee2b361b5/`.
+- The integrated regression on `0b00673` passed: 62 suites, 1,409 GUT tests, 0 failures. Evidence is in `D:/stu/void-rebirth-recovery/p0/integ-0b0067325b6458e80015f1bf76034f8d2c547290/`.
+- Disk: drive D: filled up on 2026-12-20 because every `check.py` output keeps ~1 GB of `project` copies. They were pruned from finished evidence dirs (result.json, XML and logs kept). Delete `<output>/**/project` after reading `result.json`.
 - WP02 rendered cadence at `b599724` (4×, no input, 45 s): casts/1000 at 82–98% of the earlier always-cast reference for all five families; kills/1000 within −5% to −10%. Wand boss-first is covered only by the fixture test (no boss in 45 s).
 - What WP03 delivered:
   - equivalence and idempotence tests;
@@ -26,12 +28,12 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| `task/p0-wp04-async-save` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp04` | Head `75dfbb3` after two fix rounds (WP04-01 failed write now shows "Save failed"; WP04-05 no false notice; drain before menu/reward entries). Reviewer: no must-fix (nit WP04-06: `_settle()` in rewards can hitch while a write runs). Tester running hard-kill and frame-time runs on `80dc099` (write path unchanged since) and gate plus notice checks at `75dfbb3`. | On Tester PASS: merge, integrated gate |
+| `task/p0-wp11-present-spike` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp11` | Developer: presentation frame spikes (FX warm-up, post-`_on_stepped` work), base `4ed19ea`, must rebase on `0b00673` | Tester and Reviewer at its head |
 
 ## Queue
 
-1. New WP for the presentation step-cost spike: FX warm-up and the post-`_on_stepped` presentation work.
-2. P0-WP08 cold reopen on a Win64 export, after WP04. WP07 (schema v3) is not needed for auto-skill, see §13.
+1. P0-WP08 cold reopen on a Win64 export (WP04 is integrated, READY).
+2. (P0-WP11 presentation spike is in flight.) WP07 (schema v3) is not needed for auto-skill, see §13.
 3. P0-WP09 organic Lv.30 run (about 4 h at 1×); WP02 is integrated, so it is READY.
 4. P0-WP10 stage-gate review and captures.
 5. Optional nits: WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
