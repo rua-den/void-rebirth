@@ -149,7 +149,7 @@ func _defeat_warden(game: MvpGame, warden: ActorRef) -> SimEvent:
 			break
 		for event: SimEvent in step.events:
 			if (event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(warden)
-					and event.action_def_id == &"w1_sword_normal" and event.killed):
+					and event.action_def_id in [&"w1_sword_normal", V101W2TrialWeaponDefinitions.active_id(&"sword")] and event.killed):
 				return event
 	fail_test("The full-health Warden did not die to a real typed Sword attack.")
 	return null
