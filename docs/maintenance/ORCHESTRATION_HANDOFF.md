@@ -4,31 +4,36 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- `develop/v1.0.1` at `fe01975` contains:
+- `develop/v1.0.1` at `efbaa51` contains:
   - the review fixes `50a3a42`;
   - the merged plan;
   - the skill-tree preview `12af17b`;
   - P0-WP06 `d2f3f9b`;
-  - weapon-active auto-cast `3b94dd1`;
+  - auto-cast `3b94dd1`;
   - P0-WP01 `79df554`;
-  - P0-WP05 `23c77d7`.
+  - P0-WP05 `23c77d7`;
+  - P0-WP03, partial, `b9da2ed`.
 - Every merged slice has an exact-SHA Tester PASS and a Reviewer report with no open must-fix.
-- The integrated regression on `fe01975` (`check.py`) exited 0 with automation PASS: 60 suites and 1,377 GUT tests. Evidence is in `D:/stu/void-rebirth-recovery/p0/integ-fe01975/`. The WP05 merge had a `suites.json` conflict, resolved by keeping both suites.
-- The plan delta is in [EXECUTION.md §13](../v1.0.1/continuous-loop/EXECUTION.md#13-progress-delta--2026-12-19).
+- The integrated regression on `efbaa51` passed: 61 suites and 1,379 GUT tests. Evidence is in `D:/stu/void-rebirth-recovery/p0/integ-efbaa51/`.
+- What WP03 delivered:
+  - equivalence and idempotence tests;
+  - one fewer decode per step.
+- The frame spike is mostly in presentation: about 21 ms on the first `enemy_reward` FX warm-up and about 48 ms after `_on_stepped`. It is queued as a new WP.
 
 ## In flight (local branches and worktrees, not pushed)
 
-| Branch | Worktree | Base | State | Next step |
-|---|---|---|---|---|
-| `task/p0-wp03-reward-batch` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp03` | `1442fe6` | Round 2: rebasing onto develop and cutting the fixed per-step staging cost of about 20 ms. Lease on the reward path of `v101_profile_runtime.gd`. | Run Tester and Reviewer at its head |
-| `task/p0-wp02-smart-autoskill` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp02` | `fe01975` | Developer is building the smart per-family policy on the host auto-cast | Run Tester and Reviewer at its head |
+| Branch | Worktree | State | Next step |
+|---|---|---|---|
+| `task/p0-wp02-smart-autoskill` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp02` | Fix round 1 for WP02-01: the hold cap resets when a submit is rejected. Also WP02-02: swap resets the hold. Rebasing onto `efbaa51`. | Tester and Reviewer at the new head |
+| `task/p0-wp04-async-save` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp04` | Developer is working on the async wave-boundary checkpoint | Tester and Reviewer at its head |
 
 ## Queue
 
-1. New WP for presentation step cost. WP03 measured about 21 ms in the first `enemy_reward` FX warm-up and about 48 ms after `_on_stepped`.
-2. P0-WP04 async save, after WP03 merges.
-3. WP08, WP09 and WP10, according to the plan.
-4. Optional nits: WP06-01..03, WP01-N1..N3, AC-10, AC-12, ST-04, F1-01..04.
+1. New WP for the presentation step-cost spike: FX warm-up and the post-`_on_stepped` presentation work.
+2. P0-WP08 cold reopen on a Win64 export, after WP04. WP07 (schema v3) is not needed for auto-skill, see §13.
+3. P0-WP09 organic Lv.30 run (about 4 h at 1×), after WP02.
+4. P0-WP10 stage-gate review and captures.
+5. Optional nits: WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
 
 ## Rules for resuming
 
