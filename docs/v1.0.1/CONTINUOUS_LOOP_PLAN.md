@@ -4,7 +4,18 @@ Status: **planning document**, written 2026-12-19 under the owner's delegation o
 
 Temporary branch `plan/v101-continuous-loop`: owner = repository owner; base `e3b6a22563342d90e61cc6dd326be8fd396ffb24`; retire after this document is merged into `develop/v1.0.1` or rejected, per the [recovery rules](../maintenance/RECOVERY_GUIDE.md).
 
-This plan **extends** [MASTER_SPEC](MASTER_SPEC.md), [DECISIONS V101-D01–D39](DECISIONS.md), [IMPLEMENTATION_PLAN W0–W5](IMPLEMENTATION_PLAN.md), [EQUIPMENT_PLAN](EQUIPMENT_PLAN.md) and the [final W2 plan](../visual/reviews/w1-live-swap-windows/FINAL_W2_PLAN.md). It does not change any locked ID, unit, mount, clock or ownership rule, or any V101-D decision. Three items extend later W2 locks and are marked **Owner confirm** in §8: EXT-05 (Foundation Boss), EXT-12 (salvage refund on enhanced items) and EXT-17 (Gold quality outside bosses). Where those documents leave a value open, this plan records a delegated default as **EXT-xx**. EXT values are tuning starting points, not measured results; each one is checked by the gate named next to it. The plan does not authorize a main merge, tag, public release, paid prerequisite or art promotion. Every coding slice still follows [REVIEW_HANDOFF](../REVIEW_HANDOFF.md), the [reuse lock R01–R08](REUSE_ARCHITECTURE_LOCK.md) and the role skills.
+This plan **extends** [MASTER_SPEC](MASTER_SPEC.md), [DECISIONS V101-D01–D39](DECISIONS.md), [IMPLEMENTATION_PLAN W0–W5](IMPLEMENTATION_PLAN.md), [EQUIPMENT_PLAN](EQUIPMENT_PLAN.md) and the [final W2 plan](../visual/reviews/w1-live-swap-windows/FINAL_W2_PLAN.md). It does not change any locked ID, unit, mount, clock or ownership rule, or any V101-D decision. Four items extend later W2 locks and are marked **Owner confirm** in §8: EXT-05 (Foundation Boss), EXT-12 (salvage refund on enhanced items), EXT-17 (Gold quality outside bosses) and EXT-54 (drop gate outside Area 01). Where those documents leave a value open, this plan records a delegated default as **EXT-xx**. EXT values are tuning starting points, not measured results; each one is checked by the gate named next to it. The plan does not authorize a main merge, tag, public release, paid prerequisite or art promotion. Every coding slice still follows [REVIEW_HANDOFF](../REVIEW_HANDOFF.md), the [reuse lock R01–R08](REUSE_ARCHITECTURE_LOCK.md) and the role skills.
+
+## Detailed specifications
+
+| Document | Covers |
+|---|---|
+| [SKILLS_AND_WEAPONS.md](continuous-loop/SKILLS_AND_WEAPONS.md) | 15 family kits, weapon tiers, mastery evolution for every family, five full class skill trees, resources, class growth, data shape |
+| [WORLD_AND_LOOT.md](continuous-loop/WORLD_AND_LOOT.md) | 8 areas, wave composition, enemy rows, archetypes, bosses and phases, elites, loot and currency tables, economy per hour |
+| [LOOP_SYSTEMS.md](continuous-loop/LOOP_SYSTEMS.md) | Loop Director, auto-skill and tactics, next-goal HUD, bounties, milestones, codex, enhancement, merchant, offline rewards, Void Rift, performance, first 30 minutes |
+| [EXECUTION.md](continuous-loop/EXECUTION.md) | Work packages per phase, owned paths, test suites, dependency graphs, save schema roadmap, evidence plan, first P0 sprint |
+
+This page is the summary; where a detailed spec gives a more precise value, the detailed spec wins.
 
 ## 1. Problem: the loop stops being a loop
 
@@ -76,7 +87,7 @@ P1 is new: it inserts the engagement layer **before** W3 content, so W3 is built
 Rules:
 - Unlock Area N+1 = Area N boss clear **and** character level ≥ band start. Prior areas stay selectable for target farming.
 - **Foundation Boss moves to Area 03** (EXT-05, **Owner confirm before coding**): this changes an implemented, tested W2 rule (the Warden is the Foundation Boss today, asserted by `tests/integration/V101_W2_BASE/test_w2_reward_rank1_f5.gd`). W2 DoD gate 7 is closed against the Warden in P0 unchanged. In P1, a separate slice makes Lv.30 + Quarry Colossus the gate, updates that oracle with an explicit EXT-05 reference, and keeps any durable Warden Foundation credit already saved (no regression of a legitimate gate). The Warden stays the Area 01 boss. Reason: a Lv.30 character outlevels the Warden by about 20 levels, so the gate would no longer test anything.
-- Wave scaling per area reuses the existing +4% HP / +3% ATK per wave formula on an area base row. Enemy rows are content tables; archetype behaviors are compositions of existing move/target/deliver primitives. The domain has no facing concept today (`game/domain` has no facing or behind logic), so P1 adds **three** new shared primitives, each with its own tests (R02): `actor_facing` (derived each step from the last accepted movement or attack heading, deterministic, presentation-independent), `frontal_damage_reduction` (uses `actor_facing`) and `heal_allies_in_radius`. In P2 the Assassin mechanics reuse `actor_facing`; no other primitive reads position-behind.
+- Wave scaling per area reuses the existing +4% HP / +3% ATK per wave formula on an area base row. Enemy rows are content tables; archetype behaviors are compositions of existing move/target/deliver primitives. The combat domain today has melee contact, straight and guided projectiles, threshold summons and enrage, but no facing, area impact, ground zone, range-holding movement, dash/blink, knockback or on-death spawn. The full set is **13 new shared primitives (N1–N13)**, canonical in [SKILLS_AND_WEAPONS.md](continuous-loop/SKILLS_AND_WEAPONS.md): **5 in P1** (N1 area impact shapes with telegraph, N6 ground zone, N7 `actor_facing`, N11 `frontal_damage_reduction`, N12 `hold_range`) and **8 in P2** (statuses, class resource, displacement incl. knockback, pierce/chain, conditional modifier, action counter, heal incl. `heal_allies_in_radius`, on-death spawn). Each gets a design note, deterministic tests and an R02 data-only variant proof; this is the largest shared-code cost in the plan.
 
 ### 4.4 XP pacing model (EXT-04, verifies D39)
 Cost to leave level L stays **15 + 8L + L²**. Band totals: Lv.1–10 **780**, 10–20 **3,495**, 20–30 **8,195**, 30–40 **14,895**, 40–50 **23,595**, 50–60 **34,295**, 60–70 **46,995**, 70–80 **61,695** (total 1→80: **193,945 XP**).
@@ -93,6 +104,8 @@ Model assumption (to be measured, gate P1/P3): realistic farm throughput **0.6 k
 | 50–60 | ×4.2 | 3.44 h | 10.9 h |
 | 60–70 | ×4.8 | 4.12 h | 15.0 h |
 | 70–80 | ×5.4 | 4.81 h | 19.8 h (+ bosses ≈ **22 h**, D39 target 20–30 h) |
+
+Cross-check from the authored wave tables in [WORLD_AND_LOOT.md](continuous-loop/WORLD_AND_LOOT.md) §7: Lv.30 ≈ **2.8 h**, Lv.80 ≈ **20.8 h**, every band within ±10% of this model; Lv.80 sits near the 20 h floor, so Rank I multipliers may need +10% after measurement.
 
 Mastery keeps the locked 100% credit of character XP earned in battle, so mastery follows this curve automatically. The multiplier is a single content field per area applied by the existing reward authority before x100 storage; it is never applied to reserve release. If measurement shows throughput differs, retune multipliers only (one table), never the level curve.
 
@@ -121,14 +134,21 @@ D02/D04/D20–D24/D31. One profile per class: growth, resource, skill tree, two 
 | Brawler | Chi | 2/s | +8 per melee hit within 1 s combo window | Keep the combo alive |
 | Assassin | Energy | 10/s | +15 per hit landed from behind (`actor_facing`) | Fast spend, fast refill |
 
-**Skill system (EXT-08):** per class at Rank I **6 actives + 4 passives**; **2 class-active slots** (D22) plus the weapon-active slot. Skill Points: **+1 per level from Lv.31** (50 total by Lv.80) **+1 per first clear of each Rank I area boss** (+5). Ordinary skills: learn 1 SP, then ranks 2/3/4/5 cost 1/2/2/3 SP (9 SP to max one skill, 90 SP to max all ten). With 55 SP by Lv.80 the player maxes about six skills, so builds stay a choice. Two "book" skills per class need a **Skill Book** (boss drop 15% / Area farm 0.5%) — D20. Effects are data on shared primitives: damage, AoE shape, projectile, dash, typed buff/debuff (only the statuses actually used: Slow, Burn, Stun ≤0.5 s, Armor Break, Haste). Bosses are immune to Stun and take Slow at half strength; elites take full effects.
+**Skill system (EXT-08, EXT-21):** each class has a **core passive** (free at Rank I) and **three branches**, one per class family. Branch rows: Row 1 active (Lv.31, 0 SP spent in branch) → Row 2 passive (Lv.40, 3 SP) → Row 3 active (Lv.50, 6 SP) → Row 4 **capstone** that upgrades a branch active (Lv.65, 10 SP, needs a **Skill Book**, D20). That is 6 actives + 3 branch passives + 1 core passive + 3 capstones per class. **2 class-active slots** (D22) plus the weapon-active slot. Costs: learn 1 SP, ranks 2/3/4/5 cost 1/2/2/3 (9 SP to max one skill); capstone 3 SP + book; maxing the whole tree takes 99 SP. Supply: **+1 SP per level from Lv.31** (50) **+1 per first clear of each Rank I area boss** (+5) = **55 SP**, so a build is about one full branch plus part of a second. Branch skills get **+15%** while wielding that branch's family but work with any class family. Respec: menu only, **50 gold × character level**. Statuses limited to those used: Slow, Burn, Stun ≤0.5 s, Armor Break, Haste; bosses are immune to Stun and take Slow at half strength.
 
-**Example kits** (one line each, final numbers in content tables):
-- **Warrior** — *Whirl* (360° 90-unit, 3 hits), *Earthsplitter* (line 160, stun 0.5 s), *War Cry* (+15% PATK 8 s), passives Iron Skin, Bloodlust.
-- **Archer** — *Volley* (5 sequential arrows fan), *Piercing Shot* (pierces 3), *Trap* (slow zone), passives Eagle Eye, Quick Draw.
-- **Wizard** — *Fireball* (AoE 60 + Burn), *Frost Nova* (Slow ring), *Arcane Barrage* (5 guided orbs), passives Mana Flow, Overcharge.
-- **Brawler** — *Rising Dragon* (uppercut, knock), *Hundred Fists* (channel 1.2 s), *Iron Stance* (−30% dmg taken 5 s), passives Momentum, Second Wind.
-- **Assassin** — *Shadowstep* (blink behind target), *Fan of Knives* (radial 8), *Mark for Death* (+20% damage taken), passives Backstab, Evasion.
+| Class | Branch 1 (family) | Branch 2 (family) | Branch 3 (family) |
+|---|---|---|---|
+| Warrior | Vanguard (Sword) | Berserker (Saber) | Earthbreaker (Hammer) |
+| Archer | Hunter (Slingshot) | Ranger (Bow) | Arbalist (Crossbow) |
+| Wizard | Arcanist (Wand) | Elementalist (Rod) | Scholar (Spellbook) |
+| Brawler | Pugilist (Gloves) | Iron Fist (Knuckles) | Beast (Claws) |
+| Assassin | Shadow (Dagger) | Duelist (Curved sword) | Reaper (Dual blades) |
+
+Every node with rank values, costs, cooldowns and example builds: [SKILLS_AND_WEAPONS.md](continuous-loop/SKILLS_AND_WEAPONS.md).
+
+**Weapon tiers (EXT-19) — does a Tier 2 weapon give a new skill? No.** D17 says tier changes skill *effectiveness*; D19 says new behavior comes from *mastery evolution*, with no separate mastery tree. Tiers: **T1** Lv.1 (Base), **T2** Lv.30 + Rank I, **T3** Lv.55 + Rank I. A higher tier raises rolled main-stat ranges and adds **+10% to the weapon active coefficient per tier above T1**. New behavior comes from two places:
+- **Mastery evolution (EXT-20), per family:** Lv.5 and Lv.8 (already in code, `V101WeaponMasteryRules`; Lv.8 normal splash locked) → Lv.15 active evolves → Lv.25 passive doubled → Lv.40 active second form → Lv.60 signature normal (every Nth normal empowered). Mastery is capped by character level, so trial families in Base reach Lv.8/15/25; after Rank I only career families advance (W2 lock).
+- **Class tree (above):** new actives, passives and capstones.
 
 **Ten new families** (D01 roster, normal / active / passive sketch):
 
@@ -157,7 +177,7 @@ Query-only evaluation each decision tick, outputs intents; validated by simulati
 - **Smart Loot (D35, P3, EXT-10):** 70% of equipment drops roll from the current profession's eligible pool, 30% any. Base characters weight the equipped family.
 - **Target farming (D35):** each area lists its boss-only and area-only items in the area card ("Drops here").
 - **Elites (P1, EXT-11):** each ordinary enemy has a **1%** chance on spawn to become an Elite (about 22% per 25-enemy wave, roughly one elite every 3 min at 1×, matching §6): ×3 HP, ×1.3 ATK, one affix (Hasted, Armored, Vampiric, Volatile — death burst). Elite: ×3 XP, equipment gate 100%, Silver weight doubled, gold ×3. Affixes reuse status/effect primitives.
-- **Enhancement (P3, EXT-12):** on an item instance, `+1…+cap` (Bronze +5, Silver +8, Gold +10). Each level +4% of rolled main stats (rounded once, floor). Cost level n: **gold 20·n², cogwheels 2·n**. Deterministic, never fails, never destroys. Salvaging an enhanced item pays the locked 1/2/3 gold + cog table **plus** 50% of the cogwheels spent on it (Owner confirm: additive to the W2 salvage lock). Stored as `enhance_level` on the instance (schema bump with default 0; old instances untouched).
+- **Enhancement (P3, EXT-12):** on an item instance, `+1…+cap` (Bronze +5, Silver +8, Gold +10). Each level +4% of rolled main stats (rounded once, floor). Cost level n: **gold 20·n²·Fg, cogwheels 12·n·Fc** with tier factors T1 1/1, T2 2.5/3, T3 3/7 (WORLD_AND_LOOT EXT-59; the flat 2·n cogs left cogwheels unspent). Deterministic, never fails, never destroys. Salvaging an enhanced item pays the locked 1/2/3 gold + cog table **plus** 50% of the cogwheels spent on it (Owner confirm: additive to the W2 salvage lock). Stored as `enhance_level` on the instance (schema bump with default 0; old instances untouched).
 - **Void Merchant (P3, EXT-13):** 4 offers refreshed every 10 Farm cycles or for 50 gold: one Bronze/Silver item of the current band, one Skill Book fragment (5 fragments = 1 book), one bounty reroll token, and one **Wave skip service**: bought and applied immediately to the next Conquest run (start at wave 10 of a cleared area). It is a service, not an item, so it needs no Pack slot or new item category. Gold only.
 - Pack 30 / Stash 24 stay as locked. Auto-salvage filter (EXT-14): optional "auto-salvage Bronze below equipped Gear Score" — off by default, never touches equipped or locked items.
 
@@ -190,7 +210,7 @@ Exit: canonical suite green on one SHA; cold reopen PASS; independent review GO;
 
 ### P1 — Base loop continuity (W2.5)
 Scope: §4.1 Loop Director, §4.3 Areas 02–03 + Foundation Boss move, §4.4 Base multipliers, §4.8 Elites, §4.9 Bounty Board, §4.10 Milestones (base).
-Order: Area content tables → 3 new primitives (actor facing, frontal reduction, heal radius) → Director → Elites → Bounties → Milestones → pacing measurement.
+Order: Area content tables → 5 new primitives (N1 area impact, N6 ground zone, N7 facing, N11 frontal reduction, N12 hold range) → Director → Elites → Bounties → Milestones → pacing measurement.
 Exit: fresh 1× normal-launch playthrough Start→Lv.30 in **2–3 h** with zero dead ends (Director log shows no idle-without-action state), every area boss cleared organically, deterministic traces unchanged for Area 01.
 
 ### P2 — Rank I core (W3a)
@@ -228,10 +248,11 @@ P1 and P3 measurements log these events per hour; a gap of more than 15 min with
 - **Pacing model wrong** → only area multipliers retune; measure before claiming D39.
 - **Save schema growth** (enhance level, bounties, director, codex) → one versioned profile bump per phase, default-on-missing, no V1 import (D37), fault-injection tests.
 - **Offline reward abuse** → capped, no items, clock sanity checks.
+- **Attribute points outweigh gear** (SKILLS_AND_WEAPONS risk K1: 495 points at Lv.80 exceed T3 gear value with the EXT-06 coefficients) → re-check coefficients against the gear tables in the P2 balance simulation before P3 content.
 - **Determinism** → Director, bounties and elites use their own RNG streams, separate from combat and loot.
 
 ## 8. Decision register (EXT, delegated 2026-12-19)
 
-EXT-01 Loop Director · EXT-02 Auto skill default ON · EXT-03 eight areas · EXT-04 area XP multipliers and throughput model · EXT-05 Foundation Boss in Area 03 with legacy Warden credit kept (**Owner confirm**) · EXT-06 attribute coefficients · EXT-07 class resources · EXT-08 skill tree size and SP sources · EXT-09 tactics rules · EXT-10 smart loot 70/30 · EXT-11 elites · EXT-12 enhancement (salvage refund: **Owner confirm**) · EXT-13 Void Merchant · EXT-14 auto-salvage filter · EXT-15 bounty board · EXT-16 milestones · EXT-17 Void Rift (Gold quality on Rift floors: **Owner confirm**) · EXT-18 offline rewards.
+EXT-01 Loop Director · EXT-02 Auto skill default ON · EXT-03 eight areas · EXT-04 area XP multipliers and throughput model · EXT-05 Foundation Boss in Area 03 with legacy Warden credit kept (**Owner confirm**) · EXT-06 attribute coefficients · EXT-07 class resources · EXT-08 skill tree size and SP sources · EXT-09 tactics rules · EXT-10 smart loot 70/30 · EXT-11 elites · EXT-12 enhancement (salvage refund: **Owner confirm**) · EXT-13 Void Merchant · EXT-14 auto-salvage filter · EXT-15 bounty board · EXT-16 milestones · EXT-17 Void Rift (Gold quality on Rift floors: **Owner confirm**) · EXT-54 lower equipment drop gate in Areas 02–08, 3% small / 6% large, so the 30-slot Pack does not flood (Area 01 keeps the locked 45/35%) (**Owner confirm**) · EXT-18 offline rewards · EXT-19 weapon tiers · EXT-20 mastery evolution stages · EXT-21 class tree structure. Detailed specs add EXT-22–39 (skills and weapons), EXT-40–59 (world and loot), EXT-60–79 (loop systems).
 
 The owner can overrule any EXT item; until then they are the planning defaults for the phases above.

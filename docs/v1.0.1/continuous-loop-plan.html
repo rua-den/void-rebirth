@@ -83,7 +83,7 @@
 <nav>
   <a href="#problem">Problem</a><a href="#loops">Loops</a><a href="#phases">Phases</a>
   <a href="#features">Features</a><a href="#areas">Areas</a><a href="#pacing">Pacing</a>
-  <a href="#classes">Classes</a><a href="#cadence">Cadence</a><a href="#risks">Risks</a>
+  <a href="#classes">Classes</a><a href="#tree">Skill tree</a><a href="#specs">Specs</a><a href="#cadence">Cadence</a><a href="#risks">Risks</a>
 </nav>
 <main>
 
@@ -163,6 +163,36 @@
   <div class="grid" id="classCards"></div>
 </section>
 
+<section id="tree">
+  <h2>7b · Skill tree, weapon tiers, mastery evolution</h2>
+  <p class="sub">Does a Tier 2 weapon give a new skill? <strong>No</strong> (D17: tier scales effectiveness). New behavior comes from mastery evolution (D19) and the class tree.</p>
+  <div class="grid">
+    <div class="card"><h3>Weapon tiers <span class="tag ext">EXT-19</span></h3>
+      <ul><li>T1 Lv.1 (Base) · T2 Lv.30 + Rank I · T3 Lv.55 + Rank I</li><li>Higher main-stat roll ranges per slot and quality</li><li>Weapon active coefficient +10% per tier above T1</li><li>Same normal / active / passive at every tier</li></ul></div>
+    <div class="card"><h3>Mastery evolution <span class="tag lock">D19</span> <span class="tag ext">EXT-20</span></h3>
+      <ul><li>Lv.5, Lv.8 (in code; Lv.8 normal splash 48 u / 80% locked)</li><li>Lv.15 weapon active evolves</li><li>Lv.25 weapon passive doubled</li><li>Lv.40 active second form</li><li>Lv.60 signature normal (every Nth normal empowered)</li><li>Capped by character level: Base trial families reach 25; after Rank I only career families advance</li></ul></div>
+    <div class="card"><h3>Class tree <span class="tag ext">EXT-21</span></h3>
+      <pre style="margin:6px 0;color:#cfc9da;font-size:12px;white-space:pre">          [Core passive · free at Rank I]
+   Branch A        Branch B        Branch C
+ R1 active Lv31  R1 active       R1 active     0 SP in branch
+ R2 passive Lv40 R2 passive      R2 passive    3 SP
+ R3 active Lv50  R3 active       R3 active     6 SP
+ R4 capstone L65 R4 capstone     R4 capstone   10 SP + Skill Book</pre>
+      <ul><li>Each branch = one class family; +15% while wielding it</li><li>Learn 1 SP, ranks 2–5 cost 1/2/2/3; capstone 3 SP + book; full tree 99 SP</li><li>55 SP by Lv.80 → about one full branch + part of a second</li><li>Respec: menu only, 50 gold × level</li></ul></div>
+  </div>
+</section>
+
+<section id="specs">
+  <h2>7c · Detailed specifications</h2>
+  <p class="sub">This page is the summary; the detailed specs win on exact values.</p>
+  <div class="grid">
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/SKILLS_AND_WEAPONS.md">SKILLS_AND_WEAPONS</a></h3><p>15 family kits, tiers, mastery stages per family, five full class trees with rank values and example builds, resources, growth, primitives N1–N13.</p></div>
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/WORLD_AND_LOOT.md">WORLD_AND_LOOT</a></h3><p>8 areas, wave composition, enemy rows, archetypes, 8 bosses with phases, elites, loot and currency tables, Skill Books, economy per hour, pacing cross-check.</p></div>
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/LOOP_SYSTEMS.md">LOOP_SYSTEMS</a></h3><p>Loop Director transitions, auto-skill and tactics grammar, next-goal HUD, 20 bounty templates, milestones, codex, enhancement, merchant, offline, Rift, performance, first 30 minutes.</p></div>
+    <div class="card"><h3><a style="color:var(--accent)" href="continuous-loop/EXECUTION.md">EXECUTION</a></h3><p>Work packages P0–P5 with owned paths and tests, dependency graphs, save schema v3–v7, evidence plan, risk register, first P0 sprint.</p></div>
+  </div>
+</section>
+
 <section id="cadence">
   <h2>8 · Engagement cadence</h2>
   <p class="sub">What the player should see and how often. A gap over 15 min with no item, level or bounty in the first 10 h is a tuning defect.</p>
@@ -184,7 +214,7 @@
   <div class="grid">
     <div class="card"><h3>Per-class engines creep in</h3><p>R01–R08 review on every skill PR; a new primitive needs a design note and tests.</p></div>
     <div class="card"><h3>Pacing model is wrong</h3><p>Kill rate is held constant across bands (Area 04 keeps ×3.0, betting on the Rank I power jump). Measure kills/s per band; retune area multipliers only; never claim D39 before a measured run.</p></div>
-    <div class="card"><h3>Owner confirm</h3><p>EXT-05 Foundation Boss move, EXT-12 salvage refund on enhanced items, EXT-17 Gold quality on Rift floors extend W2 locks.</p></div>
+    <div class="card"><h3>Owner confirm</h3><p>EXT-05 Foundation Boss move, EXT-12 salvage refund on enhanced items, EXT-17 Gold quality on Rift floors, EXT-54 drop gate 3%/6% outside Area 01 extend W2 locks.</p></div>
     <div class="card"><h3>Save schema growth</h3><p>One versioned bump per phase, default-on-missing fields, fault injection, no V1 import (D37).</p></div>
     <div class="card"><h3>Offline reward abuse</h3><p>8 h cap, no items, clock sanity checks; zero or cap on clock jumps.</p></div>
     <div class="card"><h3>Determinism</h3><p>Director, bounties and elites get their own RNG streams, separate from combat and loot.</p></div>
@@ -202,7 +232,7 @@ const PHASES = [
     exit: "One SHA: canonical suite green, cold reopen PASS, review GO, p99 ≤ 16.7 ms at 4× Wave 29; device gate reported or NOT_RUN" },
   { id: "P1", c: "var(--p1)", name: "Base loop continuity", maps: "W2.5 (new)",
     scope: ["Loop Director (never dead-end)", "Areas 02–03; Foundation Boss moves to Area 03 (owner confirm; W2 gate 7 stays on the Warden)", "Base XP multipliers ×1 / ×1.8 / ×3", "Elites, Bounty Board, base Milestones"],
-    order: "Area tables → 3 new primitives (actor facing, frontal reduction, heal radius) → Director → Elites → Bounties → Milestones → pacing run",
+    order: "Area tables → 5 new primitives (area impact, ground zone, facing, frontal reduction, hold range) → Director → Elites → Bounties → Milestones → pacing run",
     exit: "Fresh 1× normal launch Start→Lv.30 in 2–3 h, no dead ends in Director log, Area 01 traces unchanged" },
   { id: "P2", c: "var(--p2)", name: "Rank I core", maps: "W3a",
     scope: ["5 professions: growth, resource, 6 actives + 4 passives", "10 new weapon families", "Skill Points / Books, 2 class-active slots", "Tactics rules, auto class skills, Areas 04–05"],
@@ -230,7 +260,7 @@ const FEATURES = [
   { n: "Attribute coefficients", ph: "P0", tags: ["ext"], what: "Makes STR/AGI/VIT/INT points matter (D12–D14, D28).",
     how: ["STR +2 Physical ATK", "AGI +40 bps Attack Speed only (cap +100 %)", "VIT +12 HP, +1 Physical DEF", "INT +2 Magic ATK, +1 Magic DEF", "Family scaling attribute: +1 extra ATK on its channel per point"] },
   { n: "Area chain", ph: "P1–P3", tags: ["lock", "ext"], what: "D34 sequential areas, 8 in total, each with an archetype and a boss.",
-    how: ["Unlock: previous boss + level ≥ band start", "Foundation Boss = Area 03 Quarry Colossus (owner confirm: changes a tested W2 rule); saved Warden credit kept", "Same per-wave scaling formula on an area base row", "3 new primitives: actor_facing (domain has none today), frontal_damage_reduction, heal_allies_in_radius"] },
+    how: ["Unlock: previous boss + level ≥ band start", "Foundation Boss = Area 03 Quarry Colossus (owner confirm: changes a tested W2 rule); saved Warden credit kept", "Same per-wave scaling formula on an area base row", "13 new shared primitives N1–N13: 5 in P1 (area impact, ground zone, facing, frontal reduction, hold range), 8 in P2"] },
   { n: "Elites", ph: "P1", tags: ["ext"], what: "Surprise spikes of danger and reward inside any wave.",
     how: ["1 % per ordinary enemy on spawn (≈22 % per wave, about one elite every 3 min)", "×3 HP, ×1.3 ATK, one affix: Hasted, Armored, Vampiric, Volatile", "×3 XP, equipment gate 100 %, Silver weight ×2, gold ×3", "Own RNG stream"] },
   { n: "Bounty Board", ph: "P1", tags: ["ext"], what: "Three short goals that give each session a direction.",
@@ -244,7 +274,7 @@ const FEATURES = [
   { n: "Smart & target loot", ph: "P3", tags: ["lock", "ext"], what: "D35: drops favor the current profession; areas list what they drop.",
     how: ["70 % from profession pool, 30 % any", "Base: weights the equipped family", "Area card 'Drops here' for boss-only and area-only items"] },
   { n: "Enhancement", ph: "P3", tags: ["ext"], what: "Main gold + cogwheel sink; long-term gear growth.",
-    how: ["Caps: Bronze +5, Silver +8, Gold +10", "+4 % of rolled main stats per level, floored once", "Cost level n: 20·n² gold, 2·n cogs; never fails or destroys", "Salvage pays the locked 1/2/3 table + 50 % of spent cogs (owner confirm)", "enhance_level on instance (default 0)"] },
+    how: ["Caps: Bronze +5, Silver +8, Gold +10", "+4 % of rolled main stats per level, floored once", "Cost level n: 20·n²·Fg gold, 12·n·Fc cogs (tier factors T1 1/1, T2 2.5/3, T3 3/7); never fails or destroys", "Salvage pays the locked 1/2/3 table + 50 % of spent cogs (owner confirm)", "enhance_level on instance (default 0)"] },
   { n: "Void Merchant", ph: "P3", tags: ["ext"], what: "Small gold-only shop that refreshes with play.",
     how: ["4 offers: band item, Skill Book fragment (5 = 1 book), bounty reroll token, Wave-skip service (applied to next run, not an item)", "Refresh every 10 Farm cycles or for 50 gold"] },
   { n: "Void Rift", ph: "P4", tags: ["ext"], what: "Endless ladder for Lv.80 characters.",
@@ -274,15 +304,15 @@ const PACING = [
 
 const CLASSES = [
   { n: "Warrior", r: "Rage", res: "2/s · +6 per hit dealt · +4 per hit taken", fam: "Sword · Saber · Hammer",
-    sk: "Whirl, Earthsplitter (stun 0.5 s), War Cry · Iron Skin, Bloodlust" },
+    sk: "Branches Vanguard (Sword) · Berserker (Saber) · Earthbreaker (Hammer)" },
   { n: "Archer", r: "Focus", res: "6/s · +2 per projectile hit · −50 % when hit", fam: "Slingshot · Bow · Crossbow",
-    sk: "Volley, Piercing Shot, Trap (slow) · Eagle Eye, Quick Draw" },
+    sk: "Branches Hunter (Slingshot) · Ranger (Bow) · Arbalist (Crossbow)" },
   { n: "Wizard", r: "Mana", res: "8/s · +10 on kill", fam: "Wand · Rod · Spellbook",
-    sk: "Fireball (Burn), Frost Nova (Slow), Arcane Barrage · Mana Flow, Overcharge" },
+    sk: "Branches Arcanist (Wand) · Elementalist (Rod) · Scholar (Spellbook)" },
   { n: "Brawler", r: "Chi", res: "2/s · +8 per melee hit inside 1 s combo", fam: "Gloves · Knuckles · Claws",
-    sk: "Rising Dragon, Hundred Fists, Iron Stance · Momentum, Second Wind" },
+    sk: "Branches Pugilist (Gloves) · Iron Fist (Knuckles) · Beast (Claws)" },
   { n: "Assassin", r: "Energy", res: "10/s · +15 per hit from behind (actor_facing)", fam: "Dagger · Curved sword · Dual blades",
-    sk: "Shadowstep, Fan of Knives, Mark for Death · Backstab, Evasion" }
+    sk: "Branches Shadow (Dagger) · Duelist (Curved sword) · Reaper (Dual blades)" }
 ];
 
 // timeline
@@ -338,7 +368,7 @@ document.getElementById("pacingBars").innerHTML = PACING.map((p, i) => {
 document.getElementById("classCards").innerHTML = CLASSES.map(c =>
   `<div class="card"><h3>${c.n} <span class="tag ext">${c.r}</span></h3>
    <p><strong>Resource:</strong> ${c.res}</p><p><strong>Families:</strong> ${c.fam}</p>
-   <p><strong>Kit:</strong> ${c.sk}</p></div>`).join("");
+   <p><strong>Tree:</strong> ${c.sk}</p></div>`).join("");
 </script>
 </body>
 </html>
