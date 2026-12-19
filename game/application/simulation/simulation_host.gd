@@ -49,6 +49,8 @@ var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 # application state (run phase) at the tick boundary. Never persisted, never a timer.
 var _autocast_actor: ActorRef
 var _autocast_gate: Callable = Callable()
+var _autocast_hold_since: int = -1
+var _autocast_hold_action: StringName = &""  # bound active the hold timer belongs to
 # Bounded one-player witness, never a second actor or retained action entry.
 var _retired_w2_player: RetiredW2PlayerStep
 var _retired_w2_step: StepResult
@@ -110,6 +112,7 @@ func stop() -> void:
 	_weapon_boundary.clear()
 	_autocast_actor = null
 	_autocast_gate = Callable()
+	_autocast_hold_since = -1
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
 	_combatants.clear()
@@ -420,9 +423,11 @@ func set_weapon_active_autocast(actor: ActorRef, gate: Callable) -> bool:
 	if not gate.is_valid():
 		_autocast_actor = null
 		_autocast_gate = Callable()
+		_autocast_hold_since = -1
 		return true
 	_autocast_actor = actor.duplicate_ref()
 	_autocast_gate = gate
+	_autocast_hold_since = -1
 	return true
 
 
@@ -448,8 +453,69 @@ func _autocast_equipped_weapon_active() -> void:
 	if _autocast_actor == null or not _autocast_gate.is_valid() or not _typed_attempt:
 		return
 	if not bool(_autocast_gate.call()):
+		# Pause/intermission/not WAVE: a stale hold must not carry into the next wave.
+		_autocast_hold_since = -1
 		return
-	_queue_equipped_weapon_active(_autocast_actor)
+	var def := _primary_bound_weapon_active(_autocast_actor)
+	if def == null or _scheduler.cooldown_ready_tick(_autocast_actor, def.cooldown_group) > _tick:
+		_autocast_hold_since = -1
+		return
+	if _autocast_hold_action != def.action_id:
+		# Weapon swap/rebind: the hold belongs to the previous active.
+		_autocast_hold_action = def.action_id
+		_autocast_hold_since = -1
+	var source := _find(_autocast_actor)
+	# The controller's acquired target stays the precondition (as in the baseline); the policy may only
+	# redirect the cast to a better in-range hostile.
+	if source.target == null or source.target.is_none():
+		_autocast_hold_since = -1
+		return
+	var pick := AutoSkillPolicy.choose(AutoSkillPolicy.rule_for(def.origin_family_id), source.target,
+		_autocast_rows(source), 0 if _autocast_hold_since < 0 else _tick - _autocast_hold_since)
+	if bool(pick.hold):
+		if _autocast_hold_since < 0:
+			_autocast_hold_since = _tick
+		return
+	var target: ActorRef = pick.target
+	if target == null:
+		_autocast_hold_since = -1
+		return
+	# Same scheduler path as the manual request; the policy only picked the victim.
+	var capped := _autocast_hold_since >= 0 and _tick - _autocast_hold_since \
+		>= int(AutoSkillPolicy.rule_for(def.origin_family_id).hold_cap_ticks)
+	var code := _scheduler.submit(_autocast_actor, target, def)
+	# A rejected cap cast (queue full, cancel denied) keeps the timer so the cast retries next tick.
+	if code == &"" or not capped:
+		_autocast_hold_since = -1
+
+
+## In-range living hostiles of the auto-casting actor, ascending actor id, with the equipped normal's
+## damage against each (authoritative pre-DEF capture, then the victim's DEF; integer, deterministic).
+func _autocast_rows(source: Combatant) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var def := _primary_bound_weapon_active(source.actor())
+	var normal: ActionDef = _bound_actions.get(source.actor_id(), {}).get(_normal_actions.get(source.actor_id(), &""))
+	if def == null or normal == null:
+		return rows
+	var total := ActionDamageMath.capture_authoritative_total(normal, source.state.final_stats(),
+		source.state.effective_primary_snapshot()) if normal.uses_pre_defense_math() else -1
+	for id: int in _sorted_ids():
+		var victim: Combatant = _combatants[id]
+		if victim.team == source.team or not victim.is_alive() \
+				or not TargetSelector.within_reach(source.position, victim.position, def.range_units):
+			continue
+		var stats := victim.state.final_stats()
+		var defense := stats.magic_def if normal.damage_channel == DamageRequest.MAGIC else stats.physical_def
+		var hit := 0
+		if total != ActionDamageMath.INVALID_TOTAL and normal.uses_pre_defense_math():
+			hit = DamageFormula.compute(total, defense)
+		elif not normal.uses_pre_defense_math():
+			var own := source.state.final_stats()
+			hit = DamageFormula.compute(own.magic_atk if normal.damage_channel == DamageRequest.MAGIC
+				else own.physical_atk, defense, normal.coefficient_bps)
+		rows.append({"ref": victim.actor(), "hp": victim.state.hp(), "dist": source.position.distance_to(victim.position),
+			"boss": AutoSkillPolicy.is_boss(victim.definition_id), "hit": hit})
+	return rows
 
 
 func _primary_bound_weapon_active(actor: ActorRef) -> ActionDef:
@@ -864,6 +930,7 @@ func _forget_typed_actor(actor: ActorRef) -> void:
 		if _autocast_actor != null and _autocast_actor.equals(actor):
 			_autocast_actor = null
 			_autocast_gate = Callable()
+			_autocast_hold_since = -1
 		_bound_actions.erase(actor.actor_id)
 		_normal_actions.erase(actor.actor_id)
 
