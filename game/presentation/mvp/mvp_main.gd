@@ -189,6 +189,7 @@ func _process(delta: float) -> void:
 	if _camera.is_animating():
 		_advance_arena_camera(delta)
 	if _profile_ready:
+		_game.poll_async_checkpoint() # Menu-state frames too; outcomes never wait for a run.
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()

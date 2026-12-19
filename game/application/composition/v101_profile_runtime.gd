@@ -52,6 +52,9 @@ class MemoryRewardStager extends RefCounted:
 
 
 
+## Main-thread notification after a boundary write was joined (success or failure).
+signal async_checkpoint_finished(saved: SaveResult)
+
 var _store: ProfileSaveStore
 var _catalog: Dictionary
 var _profile: Dictionary = {}
@@ -263,6 +266,7 @@ func selected_row() -> Dictionary:
 
 func select_character(id: StringName, expected_revision: int, safe_boundary: bool,
 		diag: ValidationResult) -> bool:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
 	if not _items.character_ids().has(id) or not _is_base(_profile["characters"].get(String(id), {})):
@@ -283,6 +287,7 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 
 func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 		safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
 	var context := _context(diag)
@@ -299,6 +304,7 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 ## Spend one earned point at the same durable boundary as other Base menu edits.
 func menu_allocate_attribute(attribute: StringName, expected_character: StringName,
 		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
 	if not uses_w2_reward_playtest() or expected_character != selected_id():
@@ -345,6 +351,7 @@ func protects_last_weapon(id: StringName) -> bool:
 ## Never publish a removed item or credited wallet before the durable checkpoint.
 func menu_salvage_pack(id: StringName, expected_character: StringName, expected_revision: int,
 		safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
 	var character := selected_id()
@@ -443,6 +450,7 @@ func _supports_weapon(id: StringName) -> bool:
 ## current revision/rolls/rewards, not the full profile from the old Pack view.
 func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: SimulationHost,
 		actor_ref: ActorRef, prepare_binding: Callable, diag: ValidationResult) -> bool:
+	_settle()
 	if (host == null or host.attempt_id() != selected_attempt_counter()
 			or not host.can_prepare_weapon_rebind(actor_ref) or not prepare_binding.is_valid()
 			or not can_swap_live_weapon(outgoing, incoming)):
@@ -548,6 +556,7 @@ func first_advancement_status() -> Dictionary:
 ## A backup-only recovery never supplies a quote or substitutes its data.
 func prepare_first_advancement(character: StringName, profession: StringName,
 		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> FirstAdvancementOffer:
+	_settle()
 	if not _rank1_scope(character, expected_revision, safe_boundary, diag):
 		return null
 	_rank1_transaction_active = true
@@ -558,6 +567,7 @@ func prepare_first_advancement(character: StringName, profession: StringName,
 
 func confirm_first_advancement(offer: FirstAdvancementOffer, safe_boundary: bool,
 		diag: ValidationResult) -> bool:
+	_settle()
 	if diag == null or not diag.is_valid():
 		return false
 	if offer == null or offer._plan == null or offer._primary == null:
@@ -735,6 +745,7 @@ func menu_projection() -> Dictionary:
 ## Reserve the high-water mark in both recoverable copies before combat starts.
 ## A successful first promotion consumes the ID even if backup replication fails.
 func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> int:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag) or not can_start_conquest():
 		if diag.is_valid():
 			diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attempt", "Select Base and equip a W1 weapon.")
@@ -772,6 +783,7 @@ func has_reward_pilot() -> bool:
 ## once in memory. D07 checkpoint_current persists this whole state later.
 func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player: ActorRef,
 		table: LevelingTable, rng: RandomNumberGenerator, diag: ValidationResult) -> Array[Dictionary]:
+	_settle()
 	var none: Array[Dictionary] = []
 	if not has_reward_pilot() or not has_selected_base() or not diag.is_valid():
 		return none
@@ -1262,11 +1274,20 @@ func checkpoint_current_async() -> bool:
 
 func _on_async_checkpoint(saved: SaveResult, rev: int, retire: bool, count: int, candidate: Dictionary) -> void:
 	if saved == null or not saved.succeeded():
-		return # Stays dirty; the next checkpoint retries on the synchronous path.
+		# Stays dirty; the application surfaces the failure and the next checkpoint retries synchronously.
+		async_checkpoint_finished.emit(saved)
+		return
 	if rev == _revision and retire and count == _closed_receipt_prefix:
 		_profile = candidate
 		_closed_receipt_prefix = 0
 	_durable_revision = maxi(_durable_revision, rev)
+	async_checkpoint_finished.emit(saved)
+
+
+## Join any in-flight boundary write (applying its completion) before a candidate is built from `_profile`.
+func _settle() -> void:
+	if _store != null:
+		_store.wait_async()
 
 
 func _receipt_count() -> int:
