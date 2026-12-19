@@ -722,6 +722,7 @@ This work was done on `develop/v1.0.1` while this plan was being written. The or
 | Owner decisions: the five-family skill table is removed, Pack icons stay large, and the weapon active auto-casts with no toggle | Recorded | `FINAL_W2_PLAN.md`, "Owner decision delta · 2026-12-19" |
 | Rank I skill-tree preview (teaser) from the Base menu. Read-only; its gate comes from `first_advancement_status` | INTEGRATED | merge `15cc57b` of `12af17b` (Tester PASS 1,339 GUT + rendered, Reviewer clear); spec in `docs/v1.0.1/W2_SKILL_TREE_PREVIEW.md` |
 | Auto-cast of the weapon active (P0-WP02 baseline, always on) | INTEGRATED | `3b94dd1` (fix round 1: the ready active takes priority over the next normal); Tester PASS for all five families, Reviewer clear |
+| P0-WP02 smart per-family policy | INTEGRATED | `b599724`, merged as `3a96470`. Owner-delegated decisions: Dagger uses ANY, because the skip rule left it at 0.6 casts/1000; Slingshot holds at most 30 ticks. Tester PASS for gate and rendered cadence, Reviewer clear. |
 
 The changes below apply to section 1.3 and to the sprint in section 12.
 

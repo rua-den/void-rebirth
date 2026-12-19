@@ -4,7 +4,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- `develop/v1.0.1` at `efbaa51` contains:
+- `develop/v1.0.1` at `3a96470` contains:
   - the review fixes `50a3a42`;
   - the merged plan;
   - the skill-tree preview `12af17b`;
@@ -12,9 +12,11 @@ This file is the resume point when an orchestration session stops on a usage lim
   - auto-cast `3b94dd1`;
   - P0-WP01 `79df554`;
   - P0-WP05 `23c77d7`;
-  - P0-WP03, partial, `b9da2ed`.
+  - P0-WP03, partial, `b9da2ed`;
+  - P0-WP02 smart auto-skill `b599724` (Sword/Gloves/Dagger cast when ready; Slingshot waits at most 30 ticks for a target that survives one normal hit; Wand prefers the boss). Three fix rounds; rounds 2–3 were orchestrator decisions after rendered Dagger casts fell to 0.6/1000 vs 2.8.
 - Every merged slice has an exact-SHA Tester PASS and a Reviewer report with no open must-fix.
-- The integrated regression on `efbaa51` passed: 61 suites and 1,379 GUT tests. Evidence is in `D:/stu/void-rebirth-recovery/p0/integ-efbaa51/`.
+- The integrated regression on `3a96470` passed: 62 suites, 1,395 GUT tests, 0 failures. Evidence is in `D:/stu/void-rebirth-recovery/p0/integ-3a96470b4ff6c24b6b0a5c5c665b118ee2b361b5/`.
+- WP02 rendered cadence at `b599724` (4×, no input, 45 s): casts/1000 at 82–98% of the earlier always-cast reference for all five families; kills/1000 within −5% to −10%. Wand boss-first is covered only by the fixture test (no boss in 45 s).
 - What WP03 delivered:
   - equivalence and idempotence tests;
   - one fewer decode per step.
@@ -24,14 +26,13 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| `task/p0-wp02-smart-autoskill` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp02` | Fix round 1 for WP02-01: the hold cap resets when a submit is rejected. Also WP02-02: swap resets the hold. Rebasing onto `efbaa51`. | Tester and Reviewer at the new head |
-| `task/p0-wp04-async-save` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp04` | Developer is working on the async wave-boundary checkpoint | Tester and Reviewer at its head |
+| `task/p0-wp04-async-save` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp04` | Head `75dfbb3` after two fix rounds (WP04-01 failed write now shows "Save failed"; WP04-05 no false notice; drain before menu/reward entries). Reviewer: no must-fix (nit WP04-06: `_settle()` in rewards can hitch while a write runs). Tester running hard-kill and frame-time runs on `80dc099` (write path unchanged since) and gate plus notice checks at `75dfbb3`. | On Tester PASS: merge, integrated gate |
 
 ## Queue
 
 1. New WP for the presentation step-cost spike: FX warm-up and the post-`_on_stepped` presentation work.
 2. P0-WP08 cold reopen on a Win64 export, after WP04. WP07 (schema v3) is not needed for auto-skill, see §13.
-3. P0-WP09 organic Lv.30 run (about 4 h at 1×), after WP02.
+3. P0-WP09 organic Lv.30 run (about 4 h at 1×); WP02 is integrated, so it is READY.
 4. P0-WP10 stage-gate review and captures.
 5. Optional nits: WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
 
