@@ -161,6 +161,8 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		render_fps.clip_text = true
 		render_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		side_plate.add_child(render_fps)
+	var wallet_row := _build_wallet_row(widgets)
+	side_plate.add_child(wallet_row)
 	var inventory_toggle_button := widgets.hud_button(pack_count_text(model), "", toggle_inventory)
 	inventory_toggle_button.name = "CombatInventory"
 	Widgets.apply_pack_icon(inventory_toggle_button, model)
@@ -177,9 +179,51 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
 		"portrait_frame": frame, "portrait_family": StringName(model.get("weapon_family", "")),
 		"render_fps": render_fps, "stat_values": stat_values,
+		"wallet_row": wallet_row, "wallet_gold": wallet_row.find_child("GoldValue", true, false),
+		"wallet_cogs": wallet_row.find_child("CogsValue", true, false),
 	}
 	update(model, controls, null, inventory_open, false)
 	return controls
+
+
+## Persistent wallet counter, icon first: gold and cogwheels. Built once; `update` only rewrites a
+## label whose committed number changed, and hides the row while the model carries no wallet.
+static func _build_wallet_row(widgets: Widgets) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "WalletRow"
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for coin: Array in [["currency_gold", "Gold", "GoldValue"], ["currency_cogs", "Cogs", "CogsValue"]]:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 4)
+		pair.tooltip_text = String(coin[1])
+		pair.add_child(widgets.icon_rect(String(coin[0]), 22.0))
+		var value := widgets.styled_label("0", &"ValueLabel")
+		value.name = String(coin[2])
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(value)
+		row.add_child(pair)
+	row.visible = false
+	return row
+
+
+## Committed wallet from the read model key `wallet: {gold:int, cogs:int}`. Nothing else feeds it,
+## so a toast or an uncommitted credit never moves the counter.
+static func _update_wallet(model: Dictionary, controls: Dictionary) -> void:
+	var row: Control = controls.get("wallet_row")
+	if row == null:
+		return
+	var wallet: Variant = model.get("wallet")
+	row.visible = wallet is Dictionary
+	if not row.visible:
+		return
+	for key: String in ["gold", "cogs"]:
+		var label: Label = controls.get("wallet_" + key)
+		var text := str(int((wallet as Dictionary).get(key, 0)))
+		if label != null and label.text != text:
+			label.text = text
 
 
 ## A still preview of the same committed weapon as the arena, never a live render per frame.
@@ -272,6 +316,7 @@ static func _exit_button(widgets: Widgets, commands: Dictionary, typed: bool, de
 
 static func update(model: Dictionary, controls: Dictionary, menu_inventory_button: Button, inventory_open: bool, menu_inventory_open: bool) -> void:
 	_update_hud_portrait(model, controls)
+	_update_wallet(model, controls)
 	Widgets.update_stat_chips(controls.get("stat_values", {}), model.get("stats", {}))
 	var exp_label: Label = controls.get("exp_label")
 	var exp_bar: ProgressBar = controls.get("exp_bar")

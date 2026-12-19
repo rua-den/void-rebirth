@@ -475,6 +475,13 @@
         "tests/unit/V101_W2_SKILLTREE/test_skill_tree_screen.gd",
         "tests/unit/V101_W2_SKILLTREE/test_skill_tree_read_model.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_HUD",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_HUD/test_wallet_counter.gd",
+        "tests/scenarios/V101_LOOP_HUD/test_fps_not_occluded.gd"
+      ]
     }
   ]
 }
