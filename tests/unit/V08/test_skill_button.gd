@@ -82,6 +82,32 @@ func test_cooldown_view_exposes_remaining_and_extrapolates_without_exceeding_it(
 	assert_eq(button.displayed_ticks(), 0.0)
 
 
+func test_cooldown_never_displays_below_one_tick_before_ready() -> void:
+	var controls: Dictionary = await _build()
+	var button := controls["active"] as SkillBtn
+	button.apply_view(_view(Model.State.COOLDOWN, 2, 180), "tip", 100000.0)
+	await wait_seconds(0.05)
+	assert_eq(button.displayed_ticks(), 1.0, "extrapolation holds at 1 tick until the authority says ready")
+	button.apply_view(_view(Model.State.READY), "tip", 60.0)
+	assert_eq(button.displayed_ticks(), 0.0)
+
+
+func test_q_shortcut_is_ignored_while_the_pack_is_open() -> void:
+	var controls: Dictionary = await _build()
+	var button := controls["active"] as SkillBtn
+	button.apply_view(_view(Model.State.READY), "tip", 60.0)
+	var q := InputEventKey.new()
+	q.physical_keycode = KEY_Q
+	q.pressed = true
+	assert_true(button.shortcut.matches_event(q), "Q fires the skill normally")
+	button.set_shortcut_blocked(true)
+	assert_true(button.is_shortcut_blocked())
+	assert_null(button.shortcut, "no shortcut while the Pack is open")
+	button.set_shortcut_blocked(false)
+	assert_false(button.is_shortcut_blocked())
+	assert_true(button.shortcut.matches_event(q), "Q is restored when the Pack closes")
+
+
 func test_key_shortcut_is_q_and_matches_the_hint() -> void:
 	var controls: Dictionary = await _build()
 	var button := controls["active"] as SkillBtn

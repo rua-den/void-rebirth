@@ -24,6 +24,7 @@ var _flash: float = 0.0
 var _dim_tween: Tween
 var _flash_tween: Tween
 var _shown_tenths: int = -1
+var _shortcut_value: Shortcut
 
 
 func _init() -> void:
@@ -41,7 +42,17 @@ func _init() -> void:
 	var shortcut_value := Shortcut.new()
 	shortcut_value.events = [key]
 	shortcut = shortcut_value
+	_shortcut_value = shortcut_value
 	shortcut_in_tooltip = false
+
+
+## The Q shortcut is ignored while the Pack popup or inventory is open. Clicks are unaffected.
+func set_shortcut_blocked(blocked: bool) -> void:
+	shortcut = null if blocked else _shortcut_value
+
+
+func is_shortcut_blocked() -> bool:
+	return shortcut == null
 
 
 func set_family(family: StringName) -> void:
@@ -83,7 +94,8 @@ func displayed_ticks() -> float:
 	if int(view.get("state", 0)) != Model.State.COOLDOWN or _rate <= 0.0:
 		return remaining
 	var elapsed := float(Time.get_ticks_msec() - _sample_msec) / 1000.0
-	return maxf(0.0, remaining - elapsed * _rate)
+	# Never show 0 while the authority still reports a cooldown; only a READY sample may show it.
+	return maxf(1.0, remaining - elapsed * _rate)
 
 
 func _process(_delta: float) -> void:
