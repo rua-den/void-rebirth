@@ -4,6 +4,7 @@ const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const Areas = preload("res://game/presentation/screens/world/area_picker.gd")
 const SkillTile = preload("res://game/presentation/hud/skill_tile.gd")
+const SkillTreeScreen = preload("res://game/presentation/screens/skill_tree/skill_tree_screen.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 
 const COLUMN_GAP: int = 72
@@ -161,7 +162,21 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	menu_inventory_button.name = "MenuInventory"
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
+	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
 	return menu_inventory_button
+
+
+## Read-only Rank I preview entry (owner decision 2026-12-19). It opens a self-contained overlay and
+## issues no command; like every menu command it is disabled while the profile is unavailable.
+static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_ready: bool) -> Button:
+	var button := widgets._button("SKILL TREE", func() -> void: pass)
+	button.name = "OpenSkillTree"
+	button.icon = Widgets.icon("skill_tree")
+	button.add_theme_constant_override("icon_max_width", 26)
+	button.tooltip_text = "Preview the Rank I skill tree"
+	button.pressed.connect(func() -> void: SkillTreeScreen.open(button, model, widgets))
+	Widgets.set_disabled(button, not profile_ready)
+	return button
 
 
 static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widgets: Widgets,

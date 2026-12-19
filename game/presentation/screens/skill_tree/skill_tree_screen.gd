@@ -1,0 +1,459 @@
+extends Control
+## Rank I skill-tree preview overlay (read-only teaser, owner decision 2026-12-19). Opened from the
+## menu; it owns no navigation or save state and issues no command. The projection is taken once on
+## open; the node graph is laid out on open and on resize only, never per frame.
+
+const Model = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
+const LAYER_NAME: String = "SkillTreeLayer"
+const NODE_MIN: float = 64.0
+const NODE_MAX: float = 100.0
+
+# Lane layout in canvas fractions: actives, passives, weapon mastery. Row 0 is the lower node.
+const _LANES: Dictionary = {&"active": 0.17, &"passive": 0.5, &"mastery": 0.83}
+const _ROW_Y: Array[float] = [0.60, 0.26]
+const _ROOT_Y: float = 0.88
+const _LANE_TITLES: Dictionary = {&"active": "CLASS ACTIVES", &"passive": "CLASS PASSIVES", &"mastery": "WEAPON MASTERY"}
+
+
+class TreeCanvas extends Control:
+	## Draws connecting lines; the node buttons and captions are its children.
+	var edges: Array[Array] = []
+	var anchors: Dictionary = {}
+	var lit: Dictionary = {}
+	func _draw() -> void:
+		for edge: Array in edges:
+			var a: Variant = anchors.get(edge[0])
+			var b: Variant = anchors.get(edge[1])
+			if a == null or b == null:
+				continue
+			if lit.get(edge[0], false) and lit.get(edge[1], false):
+				draw_line(a, b, VoidTokens.GOLD, 4.0, true)
+			else:
+				draw_dashed_line(a, b, VoidTokens.PANEL_EDGE, 3.0, 9.0, true)
+
+
+var _widgets: Widgets
+var _opener: Control
+var _projection: Dictionary
+var _selected: StringName = &"warrior"
+var _selected_node: StringName = &"root"
+var _tabs: Dictionary = {}
+var _canvas: TreeCanvas
+var _buttons: Dictionary = {}
+var _captions: Dictionary = {}
+var _lane_labels: Array[Label] = []
+var _detail: VBoxContainer
+var _ready_done: bool = false
+
+
+## Opens the overlay in the opener's viewport and returns its layer. A second call returns the open one.
+static func open(opener: Control, model: Dictionary, widgets: Widgets) -> CanvasLayer:
+	var viewport: Viewport = opener.get_viewport()
+	var existing: Node = viewport.get_node_or_null(LAYER_NAME)
+	if existing != null:
+		return existing as CanvasLayer
+	var layer := CanvasLayer.new()
+	layer.name = LAYER_NAME
+	layer.layer = 40
+	var screen: Control = load("res://game/presentation/screens/skill_tree/skill_tree_screen.gd").new()
+	screen.name = "SkillTreeScreen"
+	screen._opener = opener
+	screen._widgets = widgets
+	screen._projection = Model.project(model.duplicate(true))
+	screen._selected = screen._projection["selected"]
+	layer.add_child(screen)
+	viewport.add_child(layer)
+	return layer
+
+
+func _ready() -> void:
+	theme = Theme_
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build()
+	_ready_done = true
+	_canvas.resized.connect(_layout_nodes)
+	_select_profession(_selected)
+	_focus_default.call_deferred()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.is_pressed() and not event.is_echo() \
+			and (event as InputEventKey).keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func close() -> void:
+	var opener := _opener
+	var layer := get_parent()
+	if layer != null:
+		layer.queue_free()
+	if is_instance_valid(opener) and opener.is_inside_tree() and opener.focus_mode != Control.FOCUS_NONE:
+		opener.grab_focus.call_deferred()
+
+
+func selected_profession() -> StringName:
+	return _selected
+
+
+func _focus_default() -> void:
+	var tab: Button = _tabs.get(_selected)
+	if tab != null and tab.is_inside_tree():
+		tab.grab_focus()
+
+
+func _build() -> void:
+	var dim := ColorRect.new()
+	dim.color = VoidTokens.STONE_DEEP
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 40)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	add_child(margin)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 14)
+	margin.add_child(root)
+	root.add_child(_header())
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 20)
+	root.add_child(body)
+	body.add_child(_tab_column())
+	_canvas = TreeCanvas.new()
+	_canvas.name = "TreeCanvas"
+	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas.custom_minimum_size = Vector2(420.0, 300.0)
+	_canvas.clip_contents = true
+	body.add_child(_canvas)
+	var detail_panel := _widgets._panel()
+	detail_panel.custom_minimum_size.x = 340.0
+	detail_panel.size_flags_vertical = Control.SIZE_FILL
+	detail_panel.name = "DetailPane"
+	_detail = detail_panel
+	var detail_frame := MarginContainer.new()
+	detail_frame.add_theme_constant_override("margin_left", int(Widgets.PANEL_BLEED.x))
+	detail_frame.add_theme_constant_override("margin_right", int(Widgets.PANEL_BLEED.x))
+	detail_frame.add_theme_constant_override("margin_top", int(Widgets.PANEL_BLEED.y))
+	detail_frame.add_theme_constant_override("margin_bottom", int(Widgets.PANEL_BLEED.y))
+	detail_frame.add_child(detail_panel)
+	body.add_child(detail_frame)
+
+
+func _header() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.add_child(_widgets.icon_rect("skill_tree", 36.0))
+	row.add_child(_widgets.styled_label("SKILL TREE", &"HeadingLabel"))
+	var preview := _widgets.chip("RANK I PREVIEW", &"ChipGold")
+	preview.tooltip_text = "A look ahead. Rank I skills are not playable yet."
+	preview.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(preview)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+	var gate: Dictionary = _projection["gate"]
+	var gate_chip := _widgets.icon_chip("lock" if not gate["met"] else "boss", _gate_caption(gate),
+		&"ChipGold" if gate["met"] else &"Chip", Model.GATE_TEXT)
+	gate_chip.name = "GateChip"
+	row.add_child(gate_chip)
+	var close_button := _widgets._button("CLOSE  Esc", close)
+	close_button.name = "CloseSkillTree"
+	close_button.icon = Widgets.icon("leave")
+	close_button.add_theme_constant_override("icon_max_width", 24)
+	row.add_child(close_button)
+	return row
+
+
+func _gate_caption(gate: Dictionary) -> String:
+	var level_text := "Lv %d / %d" % [int(gate["level"]), int(gate["required_level"])]
+	match gate["foundation"]:
+		&"cleared": return level_text + " · Boss cleared"
+		&"pending": return level_text + " · Boss cleared · saving"
+		&"not_cleared": return level_text + " · Boss not cleared"
+	return level_text
+
+
+func _tab_column() -> Control:
+	var column := VBoxContainer.new()
+	column.name = "ProfessionTabs"
+	column.custom_minimum_size.x = 250.0
+	column.add_theme_constant_override("separation", 8)
+	column.add_child(_widgets.styled_label("PROFESSION", &"EyebrowLabel"))
+	for row: Dictionary in _projection["professions"]:
+		var id: StringName = row["id"]
+		var tab := _widgets._button("", _select_profession.bind(id))
+		tab.name = "Tab_%s" % id
+		tab.custom_minimum_size.y = 74.0
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tab.theme_type_variation = &"ClassCardButton"
+		var inner := HBoxContainer.new()
+		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		inner.offset_left = 12.0
+		inner.offset_right = -10.0
+		inner.add_theme_constant_override("separation", 12)
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(_widgets.icon_rect("weapon_%s" % row["family"], 40.0))
+		var names := VBoxContainer.new()
+		names.alignment = BoxContainer.ALIGNMENT_CENTER
+		names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var title := _widgets.styled_label(String(row["name"]).to_upper(), &"HeadingLabel")
+		title.add_theme_font_size_override("font_size", 20)
+		names.add_child(title)
+		var sub := _widgets.styled_label(String(row["family_name"]), &"MutedLabel")
+		if row["equipped"]:
+			sub.text = "%s  ·  EQUIPPED" % row["family_name"]
+			sub.add_theme_color_override("font_color", VoidTokens.GOLD)
+		names.add_child(sub)
+		inner.add_child(names)
+		tab.add_child(inner)
+		tab.tooltip_text = "%s · %s" % [row["name"], row["direction"]]
+		tab.focus_entered.connect(_select_profession.bind(id))
+		_tabs[id] = tab
+		column.add_child(tab)
+	return column
+
+
+func _profession_row(id: StringName) -> Dictionary:
+	for row: Dictionary in _projection["professions"]:
+		if row["id"] == id:
+			return row
+	return {}
+
+
+func _select_profession(id: StringName) -> void:
+	if not _ready_done or _profession_row(id).is_empty():
+		return
+	if id == _selected and not _buttons.is_empty():
+		return
+	_selected = id
+	_selected_node = &"root"
+	for tab_id: StringName in _tabs:
+		var tab: Button = _tabs[tab_id]
+		tab.theme_type_variation = &"ClassCardButton"
+		if tab_id == id:
+			_widgets.mark_selected(tab)
+	_rebuild_nodes()
+	_refresh_detail()
+
+
+func _rebuild_nodes() -> void:
+	for child: Node in _canvas.get_children():
+		child.queue_free()
+		_canvas.remove_child(child)
+	_buttons.clear()
+	_captions.clear()
+	_lane_labels.clear()
+	var row := _profession_row(_selected)
+	_canvas.edges = []
+	_canvas.lit = {}
+	for edge: Array in row["edges"]:
+		_canvas.edges.append(edge)
+	for lane: StringName in _LANE_TITLES:
+		var label := _widgets.styled_label(_LANE_TITLES[lane], &"EyebrowLabel")
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.set_meta("lane", lane)
+		_canvas.add_child(label)
+		_lane_labels.append(label)
+	for node: Dictionary in row["nodes"]:
+		_add_node(node)
+	_layout_nodes()
+
+
+func _add_node(node: Dictionary) -> void:
+	var id: StringName = node["id"]
+	var locked: bool = node["state"] == Model.State.LOCKED
+	var button := Button.new()
+	button.name = "Node_%s" % id
+	button.focus_mode = Control.FOCUS_ALL
+	button.icon = Widgets.icon(String(node["icon"]))
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	button.tooltip_text = "%s\n%s" % [node["title"], node["tip"]]
+	button.modulate = Color(1.0, 1.0, 1.0, 0.55) if locked else Color.WHITE
+	var edge_color: Color = VoidTokens.GOLD if node["state"] == Model.State.REACHED else (
+		VoidTokens.PANEL_EDGE if locked else VoidTokens.INK_MUTED)
+	for slot: String in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(slot, _node_style(slot, edge_color, locked))
+	button.pressed.connect(_select_node.bind(id))
+	button.focus_entered.connect(_select_node.bind(id))
+	_canvas.add_child(button)
+	_buttons[id] = button
+	if locked:
+		var lock := _widgets.icon_rect("lock", 20.0, VoidTokens.INK_MUTED)
+		lock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		lock.offset_left = -24.0
+		lock.offset_top = -24.0
+		lock.offset_right = -4.0
+		lock.offset_bottom = -4.0
+		button.add_child(lock)
+	var caption := VBoxContainer.new()
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var title := _widgets.styled_label(String(node["title"]), &"MutedLabel")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", VoidTokens.INK if not locked else VoidTokens.INK_MUTED)
+	caption.add_child(title)
+	_canvas.add_child(caption)
+	_captions[id] = caption
+	_canvas.lit[id] = node["state"] == Model.State.REACHED
+
+
+func _node_style(slot: String, edge: Color, locked: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = VoidTokens.PANEL_DISABLED if locked else VoidTokens.PANEL_RAISED
+	if slot == "hover":
+		box.bg_color = VoidTokens.PANEL_HOVER
+	elif slot == "pressed":
+		box.bg_color = VoidTokens.PANEL_PRESSED
+	box.border_color = edge
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(14)
+	if slot == "focus":
+		box.bg_color = VoidTokens.PANEL_HOVER
+		box.border_color = VoidTokens.GOLD_BRIGHT
+		box.set_border_width_all(4)
+	box.set_content_margin_all(10)
+	return box
+
+
+func _layout_nodes() -> void:
+	if _canvas == null or _buttons.is_empty():
+		return
+	var area := _canvas.size
+	var extent: float = clampf(area.y * 0.15, NODE_MIN, NODE_MAX)
+	var row := _profession_row(_selected)
+	var anchors: Dictionary = {}
+	for node: Dictionary in row["nodes"]:
+		var id: StringName = node["id"]
+		var centre := _node_centre(node, area)
+		anchors[id] = centre
+		var button: Button = _buttons[id]
+		button.size = Vector2(extent, extent)
+		button.position = centre - button.size * 0.5
+		var caption: Control = _captions[id]
+		caption.size = Vector2(extent * 1.9, 24.0)
+		caption.position = Vector2(centre.x - caption.size.x * 0.5, centre.y + extent * 0.5 + 6.0)
+	_canvas.anchors = anchors
+	for label: Label in _lane_labels:
+		var lane: StringName = label.get_meta("lane")
+		label.size = Vector2(extent * 2.4, 24.0)
+		label.position = Vector2(area.x * float(_LANES[lane]) - label.size.x * 0.5, 4.0)
+	_canvas.queue_redraw()
+
+
+func _node_centre(node: Dictionary, area: Vector2) -> Vector2:
+	if node["lane"] == &"root":
+		return Vector2(area.x * 0.5, area.y * _ROOT_Y)
+	var lane: StringName = node["lane"]
+	var row_index: int = int(node["row"])
+	return Vector2(area.x * float(_LANES[lane]), area.y * _ROW_Y[row_index])
+
+
+func _select_node(id: StringName) -> void:
+	if id == _selected_node:
+		return
+	_selected_node = id
+	_refresh_detail()
+
+
+func _node_row(id: StringName) -> Dictionary:
+	for node: Dictionary in _profession_row(_selected)["nodes"]:
+		if node["id"] == id:
+			return node
+	return {}
+
+
+## Rebuilds only the small detail pane, on a selection change.
+func _refresh_detail() -> void:
+	for child: Node in _detail.get_children():
+		child.queue_free()
+		_detail.remove_child(child)
+	var row := _profession_row(_selected)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	head.add_child(_widgets.icon_rect("weapon_%s" % row["family"], 48.0))
+	var names := VBoxContainer.new()
+	names.add_child(_widgets.styled_label(String(row["name"]).to_upper(), &"HeadingLabel"))
+	names.add_child(_widgets.styled_label(String(row["direction"]), &"MutedLabel"))
+	head.add_child(names)
+	_detail.add_child(head)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 6)
+	if row["equipped"]:
+		chips.add_child(_widgets.chip("EQUIPPED WEAPON", &"ChipGold"))
+	if row["own_class"] and _projection["gate"]["met"] == true:
+		chips.add_child(_widgets.chip("YOUR PROFESSION", &"ChipGold"))
+	if row["gate_met"]:
+		chips.add_child(_widgets.chip("GATE MET", &"ChipGold"))
+	else:
+		chips.add_child(_widgets.chip("RANK I LOCKED", &"Chip"))
+	_detail.add_child(chips)
+	_detail.add_child(_widgets._divider())
+	_detail.add_child(_mastery_block(row))
+	_detail.add_child(_widgets._divider())
+	_detail.add_child(_node_block(_node_row(_selected_node)))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail.add_child(spacer)
+	var gate: Dictionary = _projection["gate"]
+	var gate_label := _widgets._wrapped_label("Unlocks at %s." % Model.GATE_TEXT, 15, VoidTokens.INK_MUTED, 300.0)
+	gate_label.name = "GateText"
+	_detail.add_child(gate_label)
+	_detail.add_child(_widgets.icon_chip("lock", _gate_caption(gate), &"Chip", "Your progress toward the gate"))
+
+
+func _mastery_block(row: Dictionary) -> Control:
+	var block := VBoxContainer.new()
+	block.name = "MasteryBlock"
+	block.add_theme_constant_override("separation", 6)
+	var mastery: Dictionary = row["mastery"]
+	block.add_child(_widgets.styled_label("%s MASTERY" % String(row["family_name"]).to_upper(), &"EyebrowLabel"))
+	if not mastery["known"]:
+		block.add_child(_widgets.styled_label("Progress shows after your first mastery gain.", &"MutedLabel"))
+		return block
+	var caption := "Lv %d" % int(mastery["level"])
+	if int(mastery["next_level"]) > 0:
+		caption += "  ·  %d%% to Lv %d" % [int(mastery["progress_pct"]), int(mastery["next_level"])]
+	block.add_child(_widgets.styled_label(caption, &"HeadingLabel"))
+	if int(mastery["next_level"]) > 0:
+		block.add_child(_widgets._bar(float(int(mastery["progress_pct"])) / 100.0, VoidTokens.EXP_BLUE, 10.0))
+	return block
+
+
+func _node_block(node: Dictionary) -> Control:
+	var block := VBoxContainer.new()
+	block.name = "NodeBlock"
+	block.add_theme_constant_override("separation", 6)
+	if node.is_empty():
+		return block
+	var locked: bool = node["state"] == Model.State.LOCKED
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	head.add_child(_widgets.icon_rect(String(node["icon"]), 32.0, VoidTokens.INK_MUTED if locked else Color.WHITE))
+	head.add_child(_widgets.styled_label(String(node["title"]), &"HeadingLabel"))
+	block.add_child(head)
+	var status := "LOCKED" if locked else ("REACHED" if node["state"] == Model.State.REACHED else (
+		"NOT YET" if node["state"] == Model.State.IN_PROGRESS else "PROGRESS UNKNOWN"))
+	if node["lane"] == &"root":
+		status = ""
+	if not status.is_empty():
+		block.add_child(_widgets.chip(status, &"Chip"))
+	var text := _widgets._wrapped_label(String(node["tip"]), 16, VoidTokens.INK, 300.0)
+	text.name = "NodeText"
+	block.add_child(text)
+	return block
