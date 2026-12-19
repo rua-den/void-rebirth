@@ -124,6 +124,7 @@ func _ready() -> void:
 	_audio.name = "AudioDirector"
 	add_child(_audio)
 	_arena_view.audio = _audio
+	AudioSynth.prewarm()
 	get_viewport().gui_focus_changed.connect(_on_gui_focus_changed)
 	if _game == null:
 		_show_startup_failure(binding)
@@ -274,6 +275,7 @@ func _flush_performance() -> void:
 	_performance.flush(_last_model, _arena_view)
 
 func _exit_tree() -> void:
+	PlaytestTrace.flush()
 	if _rank_offer_id > 0 and _game != null:
 		_game.cancel_first_advancement(_rank_offer_id)
 	if _projectile_trace != null:
@@ -336,6 +338,7 @@ func _attempt_checkpoint_and_quit() -> void:
 
 
 func _quit_application() -> void:
+	PlaytestTrace.flush()
 	get_tree().quit()
 
 
