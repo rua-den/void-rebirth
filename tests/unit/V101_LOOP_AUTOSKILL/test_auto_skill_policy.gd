@@ -14,14 +14,14 @@ func _rows(list: Array) -> Array[Dictionary]:
 
 func test_rules_are_data_per_family() -> void:
 	assert_eq(AutoSkillPolicy.rule_for(&"slingshot").mode, AutoSkillPolicy.DURABLE)
-	assert_eq(AutoSkillPolicy.rule_for(&"dagger").mode, AutoSkillPolicy.DURABLE)
+	assert_eq(AutoSkillPolicy.rule_for(&"dagger").mode, AutoSkillPolicy.ANY, "Dagger casts when ready")
 	assert_eq(AutoSkillPolicy.rule_for(&"wand").mode, AutoSkillPolicy.BOSS_FIRST)
 	assert_eq(AutoSkillPolicy.rule_for(&"sword").mode, AutoSkillPolicy.ANY)
 	assert_eq(AutoSkillPolicy.rule_for(&"gloves").mode, AutoSkillPolicy.ANY)
 
 
 func test_no_target_is_no_cast_and_no_hold() -> void:
-	var pick := AutoSkillPolicy.choose(AutoSkillPolicy.rule_for(&"dagger"), null, _rows([]), 0)
+	var pick := AutoSkillPolicy.choose(AutoSkillPolicy.rule_for(&"slingshot"), null, _rows([]), 0)
 	assert_null(pick.target)
 	assert_false(pick.hold)
 
@@ -43,13 +43,13 @@ func test_durable_skips_one_hit_targets_and_picks_durable() -> void:
 
 func test_durable_holds_when_only_one_hit_targets() -> void:
 	var rows := _rows([_row(2, 4, 5.0, 10)])
-	var pick := AutoSkillPolicy.choose(AutoSkillPolicy.rule_for(&"dagger"), null, rows, 0)
+	var pick := AutoSkillPolicy.choose(AutoSkillPolicy.rule_for(&"slingshot"), null, rows, 0)
 	assert_null(pick.target)
 	assert_true(pick.hold)
 
 
 func test_durable_never_holds_forever() -> void:
-	var rule := AutoSkillPolicy.rule_for(&"dagger")
+	var rule := AutoSkillPolicy.rule_for(&"slingshot")
 	var rows := _rows([_row(2, 4, 5.0, 10), _row(3, 9, 6.0, 10)])
 	var pick := AutoSkillPolicy.choose(rule, null, rows, int(rule.hold_cap_ticks))
 	assert_eq(pick.target.actor_id, 3, "Cap reached: cast on the highest-HP in-range hostile")

@@ -1,5 +1,5 @@
 extends GutTest
-## P0-WP02 through the real host with production loadouts: Slingshot/Dagger do not spend the active
+## P0-WP02 through the real host with production loadouts: Slingshot does not spend the active
 ## on one-hit targets, Wand takes the boss, melee cadence is unchanged.
 
 var _open: bool = true
@@ -40,8 +40,8 @@ func _starts(host: SimulationHost, active: ActionDef, ticks: int) -> Array[int]:
 	return out
 
 
-func test_slingshot_and_dagger_hold_on_one_hit_targets_then_cast_on_durable() -> void:
-	for family: StringName in [&"slingshot", &"dagger"]:
+func test_slingshot_holds_on_one_hit_targets_then_cast_on_durable() -> void:
+	for family: StringName in [&"slingshot"]:
 		var setup := _setup(family)
 		var host: SimulationHost = setup.host
 		var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
@@ -56,7 +56,7 @@ func test_slingshot_and_dagger_hold_on_one_hit_targets_then_cast_on_durable() ->
 
 
 func test_hold_is_capped_so_a_lone_weak_target_is_still_cast_on() -> void:
-	var setup := _setup(&"dagger")
+	var setup := _setup(&"slingshot")
 	var host: SimulationHost = setup.host
 	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
 	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
@@ -94,7 +94,7 @@ func test_melee_families_still_cast_near_cooldown() -> void:
 
 
 func test_busy_pending_slot_at_the_cap_tick_does_not_restart_the_cap() -> void:
-	var setup := _setup(&"dagger")
+	var setup := _setup(&"slingshot")
 	var host: SimulationHost = setup.host
 	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
 	var dummy := _enemy(host, &"grunt", 1000000, Vector2(900.0, 0.0))
@@ -131,7 +131,7 @@ func test_busy_pending_slot_at_the_cap_tick_does_not_restart_the_cap() -> void:
 
 
 func test_hold_timer_resets_on_weapon_rebind_and_on_reopt_in() -> void:
-	var setup := _setup(&"dagger")
+	var setup := _setup(&"slingshot")
 	var host: SimulationHost = setup.host
 	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
 	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
@@ -149,7 +149,7 @@ func test_hold_timer_resets_on_weapon_rebind_and_on_reopt_in() -> void:
 
 func test_closed_gate_clears_the_hold_so_it_cannot_carry_into_the_next_wave() -> void:
 	_open = true
-	var setup := _setup(&"dagger")
+	var setup := _setup(&"slingshot")
 	var host: SimulationHost = setup.host
 	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
 	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
@@ -162,4 +162,13 @@ func test_closed_gate_clears_the_hold_so_it_cannot_carry_into_the_next_wave() ->
 	_open = true
 	host.step()
 	assert_eq(int(host.get("_autocast_hold_since")), host.tick() - 1, "Hold restarts from the reopening tick")
+	host.stop()
+
+
+func test_dagger_casts_when_ready_even_on_a_one_hit_target() -> void:
+	var setup := _setup(&"dagger")
+	var host: SimulationHost = setup.host
+	var weak := _enemy(host, &"grunt", 1, Vector2(12.0, 0.0))
+	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
+	assert_eq(_starts(host, setup.active, 5).size(), 1, "No hold for Dagger")
 	host.stop()

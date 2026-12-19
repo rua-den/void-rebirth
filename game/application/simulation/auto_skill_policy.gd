@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## Modes
 ##  ANY          cast on the current target when in range, else the nearest in-range hostile.
-##  DURABLE      Slingshot / Dagger: the target's HP must exceed one normal hit (the whole normal's
+##  DURABLE      Slingshot: the target's HP must exceed one normal hit (the whole normal's
 ##               pre-DEF total, before any impact split, then the target's DEF). With none in range, hold, but after `hold_cap_ticks`
 ##               continuous holding cast on the highest-HP in-range hostile (never hold forever).
 ##               A boss is always eligible.
@@ -21,7 +21,7 @@ const BOSS_IDS: Array[StringName] = [WaveFixture.BOSS_PROFILE]
 
 const RULES: Dictionary = {
 	&"slingshot": {"mode": DURABLE, "hold_cap_ticks": HOLD_CAP_TICKS},
-	&"dagger": {"mode": DURABLE, "hold_cap_ticks": HOLD_CAP_TICKS},
+	&"dagger": {"mode": ANY, "hold_cap_ticks": HOLD_CAP_TICKS},  # fast fights: cast when ready
 	&"wand": {"mode": BOSS_FIRST, "hold_cap_ticks": HOLD_CAP_TICKS},
 }
 
