@@ -40,9 +40,9 @@ func after_each() -> void:
 	_owns = false
 
 
-func _open(enable_mastery: bool = true) -> Dictionary:
+func _open(rank1: bool = true) -> Dictionary:
 	var d := ValidationResult.new()
-	var runtime := V101W2RewardComposer.create_mastery_candidate(d) if enable_mastery \
+	var runtime := V101W2RewardComposer.create_rank1_candidate(d) if rank1 \
 		else V101W2RewardComposer.create_approved(d)
 	assert_not_null(runtime, d.summary())
 	if runtime == null:
@@ -82,32 +82,61 @@ func _seed(level: int, bank: Dictionary, item: StringName, cleared: bool) -> boo
 	return saved.succeeded()
 
 
-func test_fresh_profile_reports_zero_mastery_and_no_clear() -> void:
+func test_fresh_profile_reports_zero_mastery_and_gate_not_met() -> void:
 	if not _guard():
 		return
-	var fixture := _open(false)
+	var fixture := _open()
 	if fixture.is_empty():
 		return
 	var model: Dictionary = (fixture.game as MvpGame).get_read_model()
-	assert_true(model.has("mastery_by_family"))
 	assert_eq(model["mastery_by_family"], {})
-	assert_eq(model["foundation_cleared"], false)
+	assert_ne(model["foundation_state"], "durable_clear")
+	assert_eq(model["rank1_gate_met"], false)
+	assert_false(SkillTreeModel.project(model)["gate"]["met"])
 
 
-func test_seeded_bank_and_clear_are_reported_and_reading_is_pure() -> void:
+func test_saved_clear_at_level_30_meets_gate_and_reading_is_pure() -> void:
 	if not _guard() or not _seed(30, {"dagger": 480000, "sword": 5000}, &"item_5", true):
 		return
-	var fixture := _open(false)
+	var fixture := _open()
 	if fixture.is_empty():
 		return
 	var game: MvpGame = fixture.game
+	var runtime: V101ProfileRuntime = fixture.runtime
+	var before: Dictionary = runtime.snapshot().duplicate(true)
+	var status_before: Dictionary = runtime.first_advancement_status().duplicate(true)
 	var model: Dictionary = game.get_read_model()
 	assert_eq(model["mastery_by_family"], {"dagger": 480000, "sword": 5000})
-	assert_eq(model["foundation_cleared"], true)
-	var projection := SkillTreeModel.project(model)
-	assert_eq(projection["gate"]["met"], true, "level 30 and clear")
-	var before: Dictionary = (fixture.runtime as V101ProfileRuntime).snapshot().duplicate(true)
+	assert_eq(model["foundation_state"], "durable_clear")
+	assert_eq(model["rank1_gate_met"], true)
+	assert_true(SkillTreeModel.project(model)["gate"]["met"])
 	model["mastery_by_family"]["dagger"] = 1
 	game.get_read_model()["mastery_by_family"].clear()
 	assert_eq(game.get_read_model()["mastery_by_family"], {"dagger": 480000, "sword": 5000}, "returned copies are detached")
-	assert_eq((fixture.runtime as V101ProfileRuntime).snapshot(), before, "reading mutates no profile state")
+	assert_eq(runtime.snapshot(), before, "reading mutates no profile state")
+	assert_eq(runtime.first_advancement_status(), status_before, "the status read is pure")
+
+
+func test_cleared_but_unsaved_checkpoint_does_not_meet_gate_until_saved() -> void:
+	if not _guard() or not _seed(30, {"sword": 5000}, &"item_5", false):
+		return
+	var fixture := _open()
+	if fixture.is_empty():
+		return
+	var game: MvpGame = fixture.game
+	var runtime: V101ProfileRuntime = fixture.runtime
+	var first: Dictionary = game.get_read_model()
+	assert_eq(first["foundation_state"], "not_cleared")
+	var unlocks: Array[StringName] = [&"area_01", &"area_02"]
+	runtime.note_conquest_completion(int(runtime.selected_row()["attempt_counter"]), WaveFixture.FINAL_WAVE, unlocks)
+	assert_true(runtime.has_checkpoint_changes(), "fixture is an unsaved clear")
+	var pending: Dictionary = game.get_read_model()
+	assert_eq(pending["foundation_state"], "pending_save")
+	assert_eq(pending["rank1_gate_met"], false)
+	var gate: Dictionary = SkillTreeModel.project(pending)["gate"]
+	assert_false(gate["met"], "teaser follows the durable gate")
+	assert_eq(gate["foundation"], &"pending")
+	assert_true(runtime.checkpoint_current().succeeded())
+	var saved: Dictionary = game.get_read_model()
+	assert_eq(saved["foundation_state"], "durable_clear")
+	assert_true(SkillTreeModel.project(saved)["gate"]["met"])

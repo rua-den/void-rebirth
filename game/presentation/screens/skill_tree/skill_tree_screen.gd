@@ -178,6 +178,7 @@ func _gate_caption(gate: Dictionary) -> String:
 	var level_text := "Lv %d / %d" % [int(gate["level"]), int(gate["required_level"])]
 	match gate["foundation"]:
 		&"cleared": return level_text + " · Boss cleared"
+		&"pending": return level_text + " · Boss cleared · saving"
 		&"not_cleared": return level_text + " · Boss not cleared"
 	return level_text
 

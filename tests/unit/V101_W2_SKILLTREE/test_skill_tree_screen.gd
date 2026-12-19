@@ -87,3 +87,33 @@ func test_tabs_switch_profession_and_nodes_stay_inside_canvas_at_both_sizes() ->
 			assert_true(bounds.encloses(Rect2(node.position, node.size)), "%s inside canvas at %s" % [node_name, size])
 		_view.free()
 		_view = null
+
+
+func _gate_texts(extra: Dictionary) -> Array[String]:
+	_mount(Vector2i(1280, 720))
+	var button := Button.new()
+	_content.add_child(button)
+	var model := _model()
+	model["level"] = 30
+	model.merge(extra, true)
+	var layer := Screen.open(button, model, Widgets.new())
+	await wait_frames(3)
+	var chip := layer.find_child("GateChip", true, false)
+	var caption := ""
+	for label: Node in chip.find_children("*", "Label", true, false):
+		caption += (label as Label).text
+	var text := (layer.find_child("GateText", true, false) as Label).text
+	return [caption, text]
+
+
+func test_gate_chip_and_text_for_not_cleared_pending_and_unknown() -> void:
+	var states := {"not_cleared": "Boss not cleared", "pending_save": "Boss cleared · saving"}
+	for state: String in states:
+		var texts := await _gate_texts({"foundation_state": state, "rank1_gate_met": false})
+		assert_true(texts[0].contains(states[state]), "%s chip: %s" % [state, texts[0]])
+		assert_true(texts[1].contains("Level 30 + Foundation Boss clear"))
+		_view.free()
+		_view = null
+	var unknown := await _gate_texts({})
+	assert_eq(unknown[0], "Lv 30 / 30", "unknown state claims no boss status")
+	assert_true(unknown[1].contains("Foundation Boss clear"))

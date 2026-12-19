@@ -73,8 +73,13 @@ func test_gate_flags_from_read_model() -> void:
 	var level_only: Dictionary = Model.project(_read(30))["gate"]
 	assert_true(level_only["level_met"])
 	assert_false(level_only["met"], "level alone is not the gate")
-	assert_true(Model.project(_read(30, "sword", {"foundation_cleared": true}))["gate"]["met"])
-	assert_eq(Model.project(_read(30, "sword", {"foundation_cleared": false}))["gate"]["foundation"], &"not_cleared")
+	var real := {"foundation_state": "durable_clear", "rank1_gate_met": true}
+	assert_true(Model.project(_read(30, "sword", real))["gate"]["met"])
+	assert_false(Model.project(_read(30, "sword", {"foundation_state": "durable_clear", "rank1_gate_met": false}))["gate"]["met"],
+		"the real status can refuse (recovery_only, unverified primary)")
+	assert_false(Model.project(_read(30, "sword", {"foundation_state": "pending_save", "rank1_gate_met": false}))["gate"]["met"])
+	assert_eq(Model.project(_read(30, "sword", {"foundation_state": "pending_save"}))["gate"]["foundation"], &"pending")
+	assert_eq(Model.project(_read(30, "sword", {"foundation_state": "not_cleared"}))["gate"]["foundation"], &"not_cleared")
 	var promoted := Model.project({"level": 31, "class_id": "archer", "rank_id": "rank_1", "weapon_family": "slingshot"})
 	assert_true(promoted["gate"]["met"])
 
@@ -106,7 +111,7 @@ func test_mastery_progress_read_from_bank() -> void:
 
 
 func test_projection_does_not_mutate_read_model() -> void:
-	var model := _read(30, "gloves", {"foundation_cleared": true,
+	var model := _read(30, "gloves", {"foundation_state": "durable_clear", "rank1_gate_met": true,
 		"mastery_by_family": {"gloves": 12345}, "inventory": [{"id": "x"}]})
 	var before := model.duplicate(true)
 	Model.project(model)

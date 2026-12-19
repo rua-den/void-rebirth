@@ -234,7 +234,7 @@ func get_read_model() -> Dictionary:
 			# Read-only skill-tree preview facts from the existing profile row (menu only, detached copies).
 			var mastery: Variant = row.get("mastery_by_family", {})
 			model["mastery_by_family"] = (mastery as Dictionary).duplicate() if mastery is Dictionary else {}
-			model["foundation_cleared"] = bool(row.get("world_progress", {}).get("conquest_complete", false))
+			model.merge(_rank1_gate_facts(row), true)
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
@@ -249,6 +249,29 @@ func get_read_model() -> Dictionary:
 		if app_state == AppState.MENU and not model["can_start"]:
 			model["last_message"] = _v101_menu_notice()
 	return model
+
+
+var _gate_facts_key: Array = []
+var _gate_facts: Dictionary = {}
+
+
+## Read-only gate facts for the skill-tree preview, taken from the same authority real promotion uses
+## (`first_advancement_status`). Cached per profile revision and checkpoint state: the status
+## verifies the saved primary, which must not run on every read model.
+func _rank1_gate_facts(row: Dictionary) -> Dictionary:
+	var key: Array = [_v101.selected_id(), _v101.revision(), _v101.has_checkpoint_changes()]
+	if key == _gate_facts_key:
+		return _gate_facts
+	var status: Dictionary = _v101.first_advancement_status()
+	var state: StringName = StringName(status.get("foundation", &"unknown"))
+	if state == &"unknown" and status.get("reason") == &"pending" \
+			and not bool(row.get("world_progress", {}).get("conquest_complete", false)):
+		state = &"not_cleared"
+	var promotable: bool = status.get("verified_primary") == true and state == &"durable_clear" \
+		and status.get("reason") in [&"eligible", &"equipment_incompatible", &"already_specialized"]
+	_gate_facts_key = key
+	_gate_facts = {"foundation_state": String(state), "rank1_gate_met": promotable}
+	return _gate_facts
 
 
 func arena() -> ArenaDefinition:

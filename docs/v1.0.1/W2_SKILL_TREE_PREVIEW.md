@@ -16,9 +16,9 @@
 Everything is a pure projection of the menu read model (`skill_tree_model.gd`, tests in `tests/unit/V101_W2_SKILLTREE`). The projection never mutates its input and takes one detached copy when the overlay opens. Two optional read-model keys drive the extra states and are read-only:
 
 - `mastery_by_family` (points_x100 per family, the same bank the profile stores). When absent the mastery bar says progress is unknown. `V101WeaponMasteryRules.effective_level` derives the level.
-- `foundation_cleared` (bool). When absent the Foundation Boss part of the gate shows as unknown.
+- `foundation_state` (`durable_clear`, `pending_save`, `not_cleared`) and `rank1_gate_met` (bool). When absent the Foundation Boss part of the gate shows as unknown and the gate as not met.
 
-`MvpGame.get_read_model()` publishes both keys as additive, detached, menu-only values read from the selected character's existing profile row (`mastery_by_family`, `world_progress.conquest_complete`). No schema, save, domain or reward change. Outside the menu state the keys are absent and the overlay shows unknown states. `foundation_cleared` is the profile's own conquest flag, which can be ahead of the last durable write until the next checkpoint save.
+`MvpGame.get_read_model()` publishes the keys as additive, detached, menu-only values. The mastery bank is a copy of the selected character's existing profile row. The gate facts come from the same authority real promotion uses, `V101ProfileRuntime.first_advancement_status()` (read-only), cached per profile revision and checkpoint state because it verifies the saved primary. The teaser therefore follows the durable gate: a boss clear that is not yet checkpointed shows "Boss cleared · saving" and the gate is not met, and a recovery-only or unverified profile never shows the gate as met. `rank1_gate_met` is true only for a verified durable clear at Level 30 or later. Pack eligibility for a profession is a separate concern and does not change it. No schema, save, domain or reward change. Outside the menu state the keys are absent and the overlay shows unknown states.
 
 ## Entry and behavior
 

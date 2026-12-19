@@ -58,12 +58,19 @@ static func _is_profession(id: StringName) -> bool:
 
 static func _gate(level: int, model: Dictionary) -> Dictionary:
 	var level_met: bool = level >= GATE_LEVEL
+	var promoted: bool = String(model.get("rank_id", "")) == String(AttributeAllocation.RANK_1)
 	var foundation: StringName = &"unknown"
-	if model.has("foundation_cleared"):
-		foundation = &"cleared" if bool(model["foundation_cleared"]) else &"not_cleared"
-	elif String(model.get("rank_id", "")) == String(AttributeAllocation.RANK_1):
-		foundation = &"cleared"  # a promoted character necessarily met the gate
-	var met: bool = level_met and foundation == &"cleared"
+	match String(model.get("foundation_state", "")):
+		"durable_clear": foundation = &"cleared"
+		"pending_save": foundation = &"pending"
+		"not_cleared": foundation = &"not_cleared"
+		_:
+			if promoted:
+				foundation = &"cleared"  # a promoted character necessarily met the gate
+	# `rank1_gate_met` comes from the real first-advancement status (verified durable primary);
+	# the preview never decides the gate on its own.
+	var authority: bool = bool(model.get("rank1_gate_met", promoted))
+	var met: bool = level_met and foundation == &"cleared" and authority
 	return {"required_level": GATE_LEVEL, "level": level, "level_met": level_met,
 		"foundation": foundation, "met": met, "text": GATE_TEXT}
 
