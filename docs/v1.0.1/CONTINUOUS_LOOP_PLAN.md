@@ -2,7 +2,9 @@
 
 Status: **planning document**, written 2026-12-19 under the owner's delegation of the same day ("extend the existing plan, decide the details, do not ask again"). Base: `develop/v1.0.1` at `e3b6a22563342d90e61cc6dd326be8fd396ffb24`. Visual version: [continuous-loop-plan.html](continuous-loop-plan.html).
 
-This plan **extends** [MASTER_SPEC](MASTER_SPEC.md), [DECISIONS V101-D01–D39](DECISIONS.md), [IMPLEMENTATION_PLAN W0–W5](IMPLEMENTATION_PLAN.md), [EQUIPMENT_PLAN](EQUIPMENT_PLAN.md) and the [final W2 plan](../visual/reviews/w1-live-swap-windows/FINAL_W2_PLAN.md). It does not change any locked ID, unit, mount, clock, ownership rule or decision. Where those documents leave a value open, this plan records a delegated default as **EXT-xx**. EXT values are tuning starting points, not measured results; each one is checked by the gate named next to it. The plan does not authorize a main merge, tag, public release, paid prerequisite or art promotion. Every coding slice still follows [REVIEW_HANDOFF](../REVIEW_HANDOFF.md), the [reuse lock R01–R08](REUSE_ARCHITECTURE_LOCK.md) and the role skills.
+Temporary branch `plan/v101-continuous-loop`: owner = repository owner; base `e3b6a22563342d90e61cc6dd326be8fd396ffb24`; retire after this document is merged into `develop/v1.0.1` or rejected, per the [recovery rules](../maintenance/RECOVERY_GUIDE.md).
+
+This plan **extends** [MASTER_SPEC](MASTER_SPEC.md), [DECISIONS V101-D01–D39](DECISIONS.md), [IMPLEMENTATION_PLAN W0–W5](IMPLEMENTATION_PLAN.md), [EQUIPMENT_PLAN](EQUIPMENT_PLAN.md) and the [final W2 plan](../visual/reviews/w1-live-swap-windows/FINAL_W2_PLAN.md). It does not change any locked ID, unit, mount, clock or ownership rule, or any V101-D decision. Three items extend later W2 locks and are marked **Owner confirm** in §8: EXT-05 (Foundation Boss), EXT-12 (salvage refund on enhanced items) and EXT-17 (Gold quality outside bosses). Where those documents leave a value open, this plan records a delegated default as **EXT-xx**. EXT values are tuning starting points, not measured results; each one is checked by the gate named next to it. The plan does not authorize a main merge, tag, public release, paid prerequisite or art promotion. Every coding slice still follows [REVIEW_HANDOFF](../REVIEW_HANDOFF.md), the [reuse lock R01–R08](REUSE_ARCHITECTURE_LOCK.md) and the role skills.
 
 ## 1. Problem: the loop stops being a loop
 
@@ -73,13 +75,13 @@ P1 is new: it inserts the engagement layer **before** W3 content, so W3 is built
 
 Rules:
 - Unlock Area N+1 = Area N boss clear **and** character level ≥ band start. Prior areas stay selectable for target farming.
-- **Foundation Boss moves to Area 03** (EXT-05): Lv.30 + Quarry Colossus clear unlocks Rank I. Existing saves that already hold a durable Warden "Foundation" clear keep that credit (no regression of a legitimate gate); the Warden stays the Area 01 boss.
-- Wave scaling per area reuses the existing +4% HP / +3% ATK per wave formula on an area base row. Enemy rows are content tables; archetype behaviors are compositions of existing move/target/deliver primitives. Totem healing and Shieldbearer arc are the only new shared primitives (`heal_allies_in_radius`, `frontal_damage_reduction`) and each needs its own tests (R02).
+- **Foundation Boss moves to Area 03** (EXT-05, **Owner confirm before coding**): this changes an implemented, tested W2 rule (the Warden is the Foundation Boss today, asserted by `tests/integration/V101_W2_BASE/test_w2_reward_rank1_f5.gd`). W2 DoD gate 7 is closed against the Warden in P0 unchanged. In P1, a separate slice makes Lv.30 + Quarry Colossus the gate, updates that oracle with an explicit EXT-05 reference, and keeps any durable Warden Foundation credit already saved (no regression of a legitimate gate). The Warden stays the Area 01 boss. Reason: a Lv.30 character outlevels the Warden by about 20 levels, so the gate would no longer test anything.
+- Wave scaling per area reuses the existing +4% HP / +3% ATK per wave formula on an area base row. Enemy rows are content tables; archetype behaviors are compositions of existing move/target/deliver primitives. The domain has no facing concept today (`game/domain` has no facing or behind logic), so P1 adds **three** new shared primitives, each with its own tests (R02): `actor_facing` (derived each step from the last accepted movement or attack heading, deterministic, presentation-independent), `frontal_damage_reduction` (uses `actor_facing`) and `heal_allies_in_radius`. In P2 the Assassin mechanics reuse `actor_facing`; no other primitive reads position-behind.
 
 ### 4.4 XP pacing model (EXT-04, verifies D39)
 Cost to leave level L stays **15 + 8L + L²**. Band totals: Lv.1–10 **780**, 10–20 **3,495**, 20–30 **8,195**, 30–40 **14,895**, 40–50 **23,595**, 50–60 **34,295**, 60–70 **46,995**, 70–80 **61,695** (total 1→80: **193,945 XP**).
 
-Model assumption (to be measured, gate P1/P3): realistic farm throughput **0.6 kills/s at 1×**, average base XP **1.1 per kill** → **0.66 XP/s × area multiplier**.
+Model assumption (to be measured, gate P1/P3): realistic farm throughput **0.6 kills/s at 1×**, average base XP **1.1 per kill** → **0.66 XP/s × area multiplier**. The model holds kill rate constant on purpose: area enemy HP rises, but so does player power (levels, gear, enhancement, and at Lv.30 the Rank I jump of two class actives and new families). That is also why Area 04 keeps ×3.0, the same as Area 03: the Rank I power jump is expected to raise kills/s instead. This is the weakest assumption in the plan, so P1 and P3 measure kills/s **per band**, not one average.
 
 | Band | Area mult | Model farm time at 1× | Cumulative |
 |---|---|---|---|
@@ -92,7 +94,7 @@ Model assumption (to be measured, gate P1/P3): realistic farm throughput **0.6 k
 | 60–70 | ×4.8 | 4.12 h | 15.0 h |
 | 70–80 | ×5.4 | 4.81 h | 19.8 h (+ bosses ≈ **22 h**, D39 target 20–30 h) |
 
-Mastery keeps the locked 100% credit of character XP, so mastery follows this curve automatically. The multiplier is a single content field per area applied by the existing reward authority before x100 storage; it is never applied to reserve release. If measurement shows throughput differs, retune multipliers only (one table), never the level curve.
+Mastery keeps the locked 100% credit of character XP earned in battle, so mastery follows this curve automatically. The multiplier is a single content field per area applied by the existing reward authority before x100 storage; it is never applied to reserve release. If measurement shows throughput differs, retune multipliers only (one table), never the level curve.
 
 ### 4.5 Attribute coefficients (P0, EXT-06)
 Closes the open "coefficients" item so allocated points actually matter. Integer, applied by the single StatCalculator:
@@ -117,9 +119,9 @@ D02/D04/D20–D24/D31. One profile per class: growth, resource, skill tree, two 
 | Archer | Focus | 6/s | +2 per projectile hit; decays 50% if hit | Keep distance, stay clean |
 | Wizard | Mana | 8/s | +10 on kill | Steady caster, bursts after kills |
 | Brawler | Chi | 2/s | +8 per melee hit within 1 s combo window | Keep the combo alive |
-| Assassin | Energy | 10/s | +15 on critical position (target from behind) | Fast spend, fast refill |
+| Assassin | Energy | 10/s | +15 per hit landed from behind (`actor_facing`) | Fast spend, fast refill |
 
-**Skill system (EXT-08):** per class at Rank I **6 actives + 4 passives**; **2 class-active slots** (D22) plus the weapon-active slot. Skill Points: **+1 per level from Lv.31** (50 total by Lv.80) **+1 per first clear of each Rank I area boss** (+5). Ordinary skills: learn 1 SP, rank 2–5 cost 1 SP each. Two "book" skills per class need a **Skill Book** (boss drop 15% / Area farm 0.5%) — D20. Effects are data on shared primitives: damage, AoE shape, projectile, dash, typed buff/debuff (only the statuses actually used: Slow, Burn, Stun ≤0.5 s, Armor Break, Haste).
+**Skill system (EXT-08):** per class at Rank I **6 actives + 4 passives**; **2 class-active slots** (D22) plus the weapon-active slot. Skill Points: **+1 per level from Lv.31** (50 total by Lv.80) **+1 per first clear of each Rank I area boss** (+5). Ordinary skills: learn 1 SP, then ranks 2/3/4/5 cost 1/2/2/3 SP (9 SP to max one skill, 90 SP to max all ten). With 55 SP by Lv.80 the player maxes about six skills, so builds stay a choice. Two "book" skills per class need a **Skill Book** (boss drop 15% / Area farm 0.5%) — D20. Effects are data on shared primitives: damage, AoE shape, projectile, dash, typed buff/debuff (only the statuses actually used: Slow, Burn, Stun ≤0.5 s, Armor Break, Haste). Bosses are immune to Stun and take Slow at half strength; elites take full effects.
 
 **Example kits** (one line each, final numbers in content tables):
 - **Warrior** — *Whirl* (360° 90-unit, 3 hits), *Earthsplitter* (line 160, stun 0.5 s), *War Cry* (+15% PATK 8 s), passives Iron Skin, Bloodlust.
@@ -139,7 +141,7 @@ D02/D04/D20–D24/D31. One profile per class: growth, resource, skill tree, two 
 | Rod | Wizard | Guided orb, splash 30 | Chain lightning, 3 jumps | +5% Cast Speed |
 | Spellbook | Wizard | Two small orbs alternate targets | Summon arcane sigil 4 s | +10% resource regen |
 | Knuckles | Brawler | Fast 2-hit jab, 28 units | Shockwave punch line 90 | +5% Attack Speed |
-| Claws | Brawler | 3-rake combo, Bleed-free | Pounce dash 120 | Lifesteal 2% of damage |
+| Claws | Brawler | 3-rake combo, 32 units, single target | Pounce dash 120 | Lifesteal 2% of damage |
 | Curved sword | Assassin | Sweeping slash 40, 2 targets | Spinning dash through | +5% AGI |
 | Dual blades | Assassin | Alternating stabs, very fast | Flurry 6 hits same target | +5% damage from behind |
 
@@ -154,15 +156,15 @@ Query-only evaluation each decision tick, outputs intents; validated by simulati
 ### 4.8 Loot, economy and sinks (P1–P3)
 - **Smart Loot (D35, P3, EXT-10):** 70% of equipment drops roll from the current profession's eligible pool, 30% any. Base characters weight the equipped family.
 - **Target farming (D35):** each area lists its boss-only and area-only items in the area card ("Drops here").
-- **Elites (P1, EXT-11):** each Conquest/Farm wave has **8%** chance to promote one ordinary enemy to Elite: ×3 HP, ×1.3 ATK, one affix (Hasted, Armored, Vampiric, Volatile — death burst). Elite: ×3 XP, equipment gate 100%, Silver weight doubled, gold ×3. Affixes reuse status/effect primitives.
-- **Enhancement (P3, EXT-12):** on an item instance, `+1…+cap` (Bronze +5, Silver +8, Gold +10). Each level +4% of rolled main stats (rounded once, floor). Cost level n: **gold 20·n², cogwheels 2·n**. Deterministic, never fails, never destroys. Salvage refunds 50% of spent cogwheels. Stored as `enhance_level` on the instance (schema bump with default 0; old instances untouched).
-- **Void Merchant (P3, EXT-13):** 4 offers refreshed every 10 Farm cycles or for 50 gold: one Bronze/Silver item of the current band, one Skill Book fragment (5 fragments = 1 book), one bounty reroll token, one consumable "Wave skip" (start Conquest at wave 10 of a cleared area). Gold only.
+- **Elites (P1, EXT-11):** each ordinary enemy has a **1%** chance on spawn to become an Elite (about 22% per 25-enemy wave, roughly one elite every 3 min at 1×, matching §6): ×3 HP, ×1.3 ATK, one affix (Hasted, Armored, Vampiric, Volatile — death burst). Elite: ×3 XP, equipment gate 100%, Silver weight doubled, gold ×3. Affixes reuse status/effect primitives.
+- **Enhancement (P3, EXT-12):** on an item instance, `+1…+cap` (Bronze +5, Silver +8, Gold +10). Each level +4% of rolled main stats (rounded once, floor). Cost level n: **gold 20·n², cogwheels 2·n**. Deterministic, never fails, never destroys. Salvaging an enhanced item pays the locked 1/2/3 gold + cog table **plus** 50% of the cogwheels spent on it (Owner confirm: additive to the W2 salvage lock). Stored as `enhance_level` on the instance (schema bump with default 0; old instances untouched).
+- **Void Merchant (P3, EXT-13):** 4 offers refreshed every 10 Farm cycles or for 50 gold: one Bronze/Silver item of the current band, one Skill Book fragment (5 fragments = 1 book), one bounty reroll token, and one **Wave skip service**: bought and applied immediately to the next Conquest run (start at wave 10 of a cleared area). It is a service, not an item, so it needs no Pack slot or new item category. Gold only.
 - Pack 30 / Stash 24 stay as locked. Auto-salvage filter (EXT-14): optional "auto-salvage Bronze below equipped Gear Score" — off by default, never touches equipped or locked items.
 
 ### 4.9 Bounty Board (P1)
 **What:** short-term goals that give each session a direction.
 
-**Mechanics (EXT-15):** **3 active bounties** drawn from authored templates for unlocked areas: kill N of archetype in area X, clear wave W without dying, defeat boss B, salvage N items, reach mastery M. A completed bounty is replaced immediately (no real-time lockout, no daily pressure). Rewards: gold + cogwheels sized to ~5–10 min of farming; every **5th** completion gives a **Milestone Chest** (one guaranteed Silver from the current band, P3: 1 book fragment). Reroll one bounty: 25 gold. Progress counts only from authoritative kill receipts and committed transactions; one claim per bounty instance id.
+**Mechanics (EXT-15):** **3 active bounties** drawn from authored templates for unlocked areas: kill N of archetype in area X, clear wave W without dying, defeat boss B, salvage N items, reach mastery M. A completed bounty is replaced immediately (no real-time lockout, no daily pressure). Rewards: gold + cogwheels sized to ~5–10 min of farming; every **5th** completion gives a **Milestone Chest** (one guaranteed Silver from the current band, P3: 1 book fragment). Chests wait in a claim queue (max 5) on the bounty board and are opened by the player; if the Pack is full the chest stays queued and is never lost, unlike ordinary floor drops. Reroll one bounty: 25 gold. Progress counts only from authoritative kill receipts and committed transactions; one claim per bounty instance id.
 
 ### 4.10 Milestones and Codex (P1 base, P3 full)
 - **Milestones (EXT-16):** one-time rewards for first clears, first kill of each archetype, mastery 5/10/20, Lv.10/20/30… Rank I milestones pay **Skill Points** (D21 special one-time rewards). Each has a stable id and is granted once per character.
@@ -170,8 +172,8 @@ Query-only evaluation each decision tick, outputs intents; validated by simulati
 
 ### 4.11 Endgame (P4)
 - **Infinite Farming (D34):** already per area; at Lv.80 the reserve keeps banking (D32).
-- **Void Rift (EXT-17):** endless floors on top of Area 08 rows, each floor +6% HP / +4% ATK and one stacking elite affix every 5 floors; rewards cogwheels, Gold items from floor 10, Class Fragments from floor 20 (D30 hook, not consumed until Rank II). Personal best floor stored per character; no network leaderboard.
-- **Offline rewards (EXT-18):** on reopen, grant **50%** of the character's best measured Farm rate (gold, cogwheels, XP into the normal reward path) for elapsed time capped at **8 h**; no items. Elapsed uses saved UTC + monotonic sanity check; negative or > cap clock jumps grant the cap or zero. Clearly shown in a "While you were away" panel.
+- **Void Rift (EXT-17):** endless floors on top of Area 08 rows, each floor +6% HP / +4% ATK and one stacking elite affix every 5 floors; rewards cogwheels, Gold-quality items from floor 10 (Owner confirm: extends the W2 "Gold is boss-only" lock to Rift floors), Class Fragments from floor 20 (D30 hook, not consumed until Rank II). Personal best floor stored per character; no network leaderboard.
+- **Offline rewards (EXT-18):** on reopen, grant **50%** of the character's best measured Farm rate (gold, cogwheels, XP into the normal reward path) for elapsed time capped at **8 h**; no items. Offline XP grants **no Mastery** (D32: mastery comes only from original battle XP with an accepted weapon action) and no attribute or skill points beyond normal level-ups; at a rank cap it goes into the bounded EXP Reserve. Elapsed uses saved UTC + monotonic sanity check; negative or > cap clock jumps grant the cap or zero. Clearly shown in a "While you were away" panel.
 - **Rank II hooks:** Gear Score display, Class Fragments item category. Rank II gameplay stays out of scope (D33).
 
 ### 4.12 Flow and performance (P0)
@@ -188,7 +190,7 @@ Exit: canonical suite green on one SHA; cold reopen PASS; independent review GO;
 
 ### P1 — Base loop continuity (W2.5)
 Scope: §4.1 Loop Director, §4.3 Areas 02–03 + Foundation Boss move, §4.4 Base multipliers, §4.8 Elites, §4.9 Bounty Board, §4.10 Milestones (base).
-Order: Area content tables → 2 new primitives (heal radius, frontal reduction) → Director → Elites → Bounties → Milestones → pacing measurement.
+Order: Area content tables → 3 new primitives (actor facing, frontal reduction, heal radius) → Director → Elites → Bounties → Milestones → pacing measurement.
 Exit: fresh 1× normal-launch playthrough Start→Lv.30 in **2–3 h** with zero dead ends (Director log shows no idle-without-action state), every area boss cleared organically, deterministic traces unchanged for Area 01.
 
 ### P2 — Rank I core (W3a)
@@ -212,7 +214,8 @@ Scope and gates exactly as IMPLEMENTATION_PLAN W4/W5: real Godot captures, eight
 | Time scale | Reward the player should see |
 |---|---|
 | Every 5–30 s | Kill chips, currency, damage numbers, auto-skill casts |
-| Every 1–3 min | A level-up (early) or mastery progress, an item drop, an elite |
+| Every 1–3 min | A level-up (early) or mastery progress, an item drop |
+| Every ~3 min | An elite (1% per enemy) |
 | Every 5–10 min | Bounty complete, gear upgrade or enhancement, new wave block |
 | Every 20–40 min | Area boss, new area, milestone chest, new archetype |
 | Every 2–5 h | Profession advancement, new skill slot, new families, Rift floors |
@@ -229,6 +232,6 @@ P1 and P3 measurements log these events per hour; a gap of more than 15 min with
 
 ## 8. Decision register (EXT, delegated 2026-12-19)
 
-EXT-01 Loop Director · EXT-02 Auto skill default ON · EXT-03 eight areas · EXT-04 area XP multipliers and throughput model · EXT-05 Foundation Boss in Area 03 with legacy Warden credit kept · EXT-06 attribute coefficients · EXT-07 class resources · EXT-08 skill tree size and SP sources · EXT-09 tactics rules · EXT-10 smart loot 70/30 · EXT-11 elites · EXT-12 enhancement · EXT-13 Void Merchant · EXT-14 auto-salvage filter · EXT-15 bounty board · EXT-16 milestones · EXT-17 Void Rift · EXT-18 offline rewards.
+EXT-01 Loop Director · EXT-02 Auto skill default ON · EXT-03 eight areas · EXT-04 area XP multipliers and throughput model · EXT-05 Foundation Boss in Area 03 with legacy Warden credit kept (**Owner confirm**) · EXT-06 attribute coefficients · EXT-07 class resources · EXT-08 skill tree size and SP sources · EXT-09 tactics rules · EXT-10 smart loot 70/30 · EXT-11 elites · EXT-12 enhancement (salvage refund: **Owner confirm**) · EXT-13 Void Merchant · EXT-14 auto-salvage filter · EXT-15 bounty board · EXT-16 milestones · EXT-17 Void Rift (Gold quality on Rift floors: **Owner confirm**) · EXT-18 offline rewards.
 
 The owner can overrule any EXT item; until then they are the planning defaults for the phases above.

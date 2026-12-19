@@ -77,7 +77,7 @@
 <header>
   <h1>VOID REBIRTH</h1>
   <p><strong>Continuous Loop Plan</strong> · W2 close-out → Rank I Lv.80 → endgame.<br>
-  Extends V101-D01–D39 and the W0–W5 plan with delegated defaults (EXT-01–18). Planning only, base <code>e3b6a22</code>, 2026-12-19.
+  Extends V101-D01–D39 and the W0–W5 plan with delegated defaults (EXT-01–18). Planning only, base <code>e3b6a22</code>, 2026-12-19.<br>Temporary branch <code>plan/v101-continuous-loop</code>: retire after merge into <code>develop/v1.0.1</code> or rejection.
   Source: <a style="color:var(--accent)" href="CONTINUOUS_LOOP_PLAN.md">CONTINUOUS_LOOP_PLAN.md</a></p>
 </header>
 <nav>
@@ -108,10 +108,10 @@
       <circle cx="360" cy="180" r="56" fill="#1f1c27" stroke="#6fd3a0" stroke-width="2"/>
       <text x="360" y="175" text-anchor="middle" fill="#6fd3a0" font-size="14" font-weight="700">MICRO</text>
       <text x="360" y="193" text-anchor="middle" fill="#cfc9da" font-size="11">kill · drop · skill</text>
-      <text x="360" y="88" text-anchor="middle" fill="#b48cff" font-size="13" font-weight="700">SESSION 5–20 min</text>
-      <text x="360" y="104" text-anchor="middle" fill="#cfc9da" font-size="11">wave block · bounty · boss · upgrade</text>
-      <text x="360" y="30" text-anchor="middle" fill="#ff8c5a" font-size="13" font-weight="700">LONG (hours)</text>
-      <text x="360" y="46" text-anchor="middle" fill="#cfc9da" font-size="11">areas · Lv.30 rank · skills · Lv.80 · Rift</text>
+      <text x="360" y="100" text-anchor="middle" fill="#b48cff" font-size="13" font-weight="700">SESSION 5–20 min</text>
+      <text x="360" y="115" text-anchor="middle" fill="#cfc9da" font-size="11">wave · bounty · boss</text>
+      <text x="360" y="44" text-anchor="middle" fill="#ff8c5a" font-size="13" font-weight="700">LONG (hours)</text>
+      <text x="360" y="59" text-anchor="middle" fill="#cfc9da" font-size="11">areas · rank · Lv.80 · Rift</text>
       <g font-size="12" fill="#e8e4ef">
         <rect x="8" y="150" width="150" height="60" rx="8" fill="#17151d" stroke="#2e2a38"/>
         <text x="83" y="174" text-anchor="middle" font-weight="700">Loop Director</text>
@@ -170,7 +170,8 @@
     <thead><tr><th>Every</th><th>Player sees</th></tr></thead>
     <tbody>
       <tr><td>5–30 s</td><td>Kill chips, currency, damage numbers, auto-skill casts</td></tr>
-      <tr><td>1–3 min</td><td>Level-up (early) or mastery progress, item drop, an elite</td></tr>
+      <tr><td>1–3 min</td><td>Level-up (early) or mastery progress, item drop</td></tr>
+      <tr><td>~3 min</td><td>An elite (1 % per enemy)</td></tr>
       <tr><td>5–10 min</td><td>Bounty complete, gear upgrade or enhancement, new wave block</td></tr>
       <tr><td>20–40 min</td><td>Area boss, new area, milestone chest, new archetype</td></tr>
       <tr><td>2–5 h</td><td>Profession advancement, new skill slot, new families, Rift floors</td></tr>
@@ -182,7 +183,8 @@
   <h2>9 · Risks and guards</h2>
   <div class="grid">
     <div class="card"><h3>Per-class engines creep in</h3><p>R01–R08 review on every skill PR; a new primitive needs a design note and tests.</p></div>
-    <div class="card"><h3>Pacing model is wrong</h3><p>Retune area multipliers only; never claim D39 before a measured run.</p></div>
+    <div class="card"><h3>Pacing model is wrong</h3><p>Kill rate is held constant across bands (Area 04 keeps ×3.0, betting on the Rank I power jump). Measure kills/s per band; retune area multipliers only; never claim D39 before a measured run.</p></div>
+    <div class="card"><h3>Owner confirm</h3><p>EXT-05 Foundation Boss move, EXT-12 salvage refund on enhanced items, EXT-17 Gold quality on Rift floors extend W2 locks.</p></div>
     <div class="card"><h3>Save schema growth</h3><p>One versioned bump per phase, default-on-missing fields, fault injection, no V1 import (D37).</p></div>
     <div class="card"><h3>Offline reward abuse</h3><p>8 h cap, no items, clock sanity checks; zero or cap on clock jumps.</p></div>
     <div class="card"><h3>Determinism</h3><p>Director, bounties and elites get their own RNG streams, separate from combat and loot.</p></div>
@@ -199,8 +201,8 @@ const PHASES = [
     order: "Combat · Stats · Perf lanes in parallel → Tester (Windows cold reopen, organic Lv.30 attempt) → Reviewer stage gate",
     exit: "One SHA: canonical suite green, cold reopen PASS, review GO, p99 ≤ 16.7 ms at 4× Wave 29; device gate reported or NOT_RUN" },
   { id: "P1", c: "var(--p1)", name: "Base loop continuity", maps: "W2.5 (new)",
-    scope: ["Loop Director (never dead-end)", "Areas 02–03, Foundation Boss moves to Area 03", "Base XP multipliers ×1 / ×1.8 / ×3", "Elites, Bounty Board, base Milestones"],
-    order: "Area tables → 2 new primitives (heal radius, frontal reduction) → Director → Elites → Bounties → Milestones → pacing run",
+    scope: ["Loop Director (never dead-end)", "Areas 02–03; Foundation Boss moves to Area 03 (owner confirm; W2 gate 7 stays on the Warden)", "Base XP multipliers ×1 / ×1.8 / ×3", "Elites, Bounty Board, base Milestones"],
+    order: "Area tables → 3 new primitives (actor facing, frontal reduction, heal radius) → Director → Elites → Bounties → Milestones → pacing run",
     exit: "Fresh 1× normal launch Start→Lv.30 in 2–3 h, no dead ends in Director log, Area 01 traces unchanged" },
   { id: "P2", c: "var(--p2)", name: "Rank I core", maps: "W3a",
     scope: ["5 professions: growth, resource, 6 actives + 4 passives", "10 new weapon families", "Skill Points / Books, 2 class-active slots", "Tactics rules, auto class skills, Areas 04–05"],
@@ -228,27 +230,27 @@ const FEATURES = [
   { n: "Attribute coefficients", ph: "P0", tags: ["ext"], what: "Makes STR/AGI/VIT/INT points matter (D12–D14, D28).",
     how: ["STR +2 Physical ATK", "AGI +40 bps Attack Speed only (cap +100 %)", "VIT +12 HP, +1 Physical DEF", "INT +2 Magic ATK, +1 Magic DEF", "Family scaling attribute: +1 extra ATK on its channel per point"] },
   { n: "Area chain", ph: "P1–P3", tags: ["lock", "ext"], what: "D34 sequential areas, 8 in total, each with an archetype and a boss.",
-    how: ["Unlock: previous boss + level ≥ band start", "Foundation Boss = Area 03 Quarry Colossus; existing Warden Foundation credit kept", "Same per-wave scaling formula on an area base row", "Only 2 new primitives: heal_allies_in_radius, frontal_damage_reduction"] },
+    how: ["Unlock: previous boss + level ≥ band start", "Foundation Boss = Area 03 Quarry Colossus (owner confirm: changes a tested W2 rule); saved Warden credit kept", "Same per-wave scaling formula on an area base row", "3 new primitives: actor_facing (domain has none today), frontal_damage_reduction, heal_allies_in_radius"] },
   { n: "Elites", ph: "P1", tags: ["ext"], what: "Surprise spikes of danger and reward inside any wave.",
-    how: ["8 % per wave: one ordinary enemy becomes Elite", "×3 HP, ×1.3 ATK, one affix: Hasted, Armored, Vampiric, Volatile", "×3 XP, equipment gate 100 %, Silver weight ×2, gold ×3", "Own RNG stream"] },
+    how: ["1 % per ordinary enemy on spawn (≈22 % per wave, about one elite every 3 min)", "×3 HP, ×1.3 ATK, one affix: Hasted, Armored, Vampiric, Volatile", "×3 XP, equipment gate 100 %, Silver weight ×2, gold ×3", "Own RNG stream"] },
   { n: "Bounty Board", ph: "P1", tags: ["ext"], what: "Three short goals that give each session a direction.",
-    how: ["Templates: kill N archetype in area, clear wave without dying, beat boss, salvage N, reach mastery M", "Completed bounty is replaced at once (no daily lockout)", "Reward ≈ 5–10 min of farm in gold + cogs; every 5th = Milestone Chest (Silver)", "Reroll 25 gold; progress only from authoritative receipts; one claim per id"] },
+    how: ["Templates: kill N archetype in area, clear wave without dying, beat boss, salvage N, reach mastery M", "Completed bounty is replaced at once (no daily lockout)", "Reward ≈ 5–10 min of farm in gold + cogs; every 5th = Milestone Chest (Silver)", "Chests wait in a claim queue (max 5); a full Pack never loses a chest", "Reroll 25 gold; progress only from authoritative receipts; one claim per id"] },
   { n: "Milestones & Codex", ph: "P1 / P3", tags: ["lock", "ext"], what: "One-time goals and a collection layer.",
     how: ["First clears, first kills, mastery 5/10/20, level marks", "Rank I milestones pay Skill Points (D21)", "Codex: enemy pages on first kill, area item sets, cosmetic titles", "No stat power from the codex"] },
   { n: "Rank I professions", ph: "P2", tags: ["lock", "ext"], what: "Five classes become playable: growth, resource, skill tree, two extra families each.",
-    how: ["2 class-active slots + weapon active (D22)", "6 actives + 4 passives per class; 2 need a Skill Book", "SP: +1 per level from Lv.31, +1 per first Rank I boss clear", "Advancement refunds points; reserve release grants no loot/mastery/points"] },
+    how: ["2 class-active slots + weapon active (D22)", "6 actives + 4 passives per class; 2 need a Skill Book", "SP: +1 per level from Lv.31, +1 per first Rank I boss clear (55 total)", "Rank cost 1 learn, then 1/2/2/3: 90 SP to max all, so builds stay a choice", "Bosses immune to Stun, half Slow", "Advancement refunds points; reserve release grants no loot/mastery/points"] },
   { n: "Tactics", ph: "P2", tags: ["lock", "ext"], what: "D25/D26 configurable smart auto battle.",
     how: ["Presets: Aggressive / Balanced / Defensive", "Up to 6 ordered IF→THEN rules, first match wins, default AI fallback", "Conditions: HP %, resource, enemies in radius, elite/boss, target HP %", "Actions: cast slot, retarget, hold skill; query-only, emits intents"] },
   { n: "Smart & target loot", ph: "P3", tags: ["lock", "ext"], what: "D35: drops favor the current profession; areas list what they drop.",
     how: ["70 % from profession pool, 30 % any", "Base: weights the equipped family", "Area card 'Drops here' for boss-only and area-only items"] },
   { n: "Enhancement", ph: "P3", tags: ["ext"], what: "Main gold + cogwheel sink; long-term gear growth.",
-    how: ["Caps: Bronze +5, Silver +8, Gold +10", "+4 % of rolled main stats per level, floored once", "Cost level n: 20·n² gold, 2·n cogs; never fails or destroys", "Salvage refunds 50 % of spent cogs; enhance_level on instance (default 0)"] },
+    how: ["Caps: Bronze +5, Silver +8, Gold +10", "+4 % of rolled main stats per level, floored once", "Cost level n: 20·n² gold, 2·n cogs; never fails or destroys", "Salvage pays the locked 1/2/3 table + 50 % of spent cogs (owner confirm)", "enhance_level on instance (default 0)"] },
   { n: "Void Merchant", ph: "P3", tags: ["ext"], what: "Small gold-only shop that refreshes with play.",
-    how: ["4 offers: band item, Skill Book fragment (5 = 1 book), bounty reroll token, Wave-skip (start at wave 10 of a cleared area)", "Refresh every 10 Farm cycles or for 50 gold"] },
+    how: ["4 offers: band item, Skill Book fragment (5 = 1 book), bounty reroll token, Wave-skip service (applied to next run, not an item)", "Refresh every 10 Farm cycles or for 50 gold"] },
   { n: "Void Rift", ph: "P4", tags: ["ext"], what: "Endless ladder for Lv.80 characters.",
-    how: ["Floors on Area 08 rows: +6 % HP / +4 % ATK per floor", "One stacking elite affix every 5 floors", "Gold items from floor 10, Class Fragments from floor 20 (Rank II hook)", "Personal best per character; no network"] },
+    how: ["Floors on Area 08 rows: +6 % HP / +4 % ATK per floor", "One stacking elite affix every 5 floors", "Gold-quality items from floor 10 (owner confirm: extends boss-only Gold lock), Class Fragments from floor 20 (Rank II hook)", "Personal best per character; no network"] },
   { n: "Offline rewards", ph: "P4", tags: ["ext"], what: "A reason to come back, without replacing play.",
-    how: ["50 % of best measured Farm rate: gold, cogs, XP via normal reward path", "Cap 8 h; no items", "Saved UTC + monotonic sanity; clock jumps grant zero or cap", "'While you were away' panel"] },
+    how: ["50 % of best measured Farm rate: gold, cogs, XP via normal reward path", "Cap 8 h; no items; no Mastery (D32); at rank cap XP goes to Reserve", "Saved UTC + monotonic sanity; clock jumps grant zero or cap", "'While you were away' panel"] },
   { n: "Flow & performance", ph: "P0", tags: ["gate"], what: "Idle play must feel smooth.",
     how: ["Batch per-kill reward work into one commit per step", "Wave-boundary save: snapshot on boundary, write in worker, atomic commit", "Gate: p99 ≤ 16.7 ms at 4× Wave 29 (RTX A1000 setup); iGPU by Milo"] }
 ];
@@ -279,7 +281,7 @@ const CLASSES = [
     sk: "Fireball (Burn), Frost Nova (Slow), Arcane Barrage · Mana Flow, Overcharge" },
   { n: "Brawler", r: "Chi", res: "2/s · +8 per melee hit inside 1 s combo", fam: "Gloves · Knuckles · Claws",
     sk: "Rising Dragon, Hundred Fists, Iron Stance · Momentum, Second Wind" },
-  { n: "Assassin", r: "Energy", res: "10/s · +15 on hit from behind", fam: "Dagger · Curved sword · Dual blades",
+  { n: "Assassin", r: "Energy", res: "10/s · +15 per hit from behind (actor_facing)", fam: "Dagger · Curved sword · Dual blades",
     sk: "Shadowstep, Fan of Knives, Mark for Death · Backstab, Evasion" }
 ];
 
