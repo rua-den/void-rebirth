@@ -339,15 +339,25 @@ func _draw_glow(col: Color) -> void:
 		Batch.disc(self, Vector2.ZERO, radius * (0.2 + 0.8 * f), Color(col.r, col.g, col.b, col.a * ring_alpha))
 
 
-func _draw_eye(eye_col: Color, fade: float) -> void:
+## Eye colour before the hit flash: the kind accent blended toward `hot` by the enrage amount.
+func eye_base_colour(eye_col: Color) -> Color:
 	var rig_node: EnemyRig = rig()
-	if rig_node != null and rig_node.flash > 0.0:
-		eye_col = eye_col.lerp(Color.WHITE, rig_node.flash * 0.6)
-	# Kind accent so a crowd reads by type: imps burn hot pink, brutes smoulder amber.
+	# Kind accent so a crowd reads by type: imps burn hot pink, brutes smoulder amber. The accent is
+	# the calm colour; the part's own `hot` enrage tint still takes over as the rig enrages.
 	if rig_node != null and eye_accent_enabled:
 		var accent: Color = EYE_ACCENTS.get(rig_node.enemy_id, Color(0.0, 0.0, 0.0, 0.0))
 		if accent.a > 0.0:
-			eye_col = Color(accent.r, accent.g, accent.b, eye_col.a).lerp(Color.WHITE, (rig_node.flash * 0.6 if rig_node.flash > 0.0 else 0.0))
+			eye_col = accent
+			if hot.a > 0.0:
+				eye_col = accent.lerp(Color(hot.r, hot.g, hot.b, accent.a), rig_node.enrage)
+	return eye_col
+
+
+func _draw_eye(eye_col: Color, fade: float) -> void:
+	var rig_node: EnemyRig = rig()
+	eye_col = eye_base_colour(eye_col)
+	if rig_node != null and rig_node.flash > 0.0:
+		eye_col = eye_col.lerp(Color.WHITE, rig_node.flash * 0.6)
 	eye_col.a = fade
 	var r: float = radius
 	var level: int = _detail()

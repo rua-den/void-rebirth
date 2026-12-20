@@ -345,7 +345,7 @@ func _pose_due() -> bool:
 	var level: int = _rig.detail if _rig != null else 0
 	if level == 0 or _rig.enemy_id == &"hollow_warden":
 		return true
-	if _attack_t >= 0.0 or _hurt_t > 0.0 or _death_t >= 0.0 or _burst_t >= 0.0 or enraged:
+	if _attack_t >= 0.0 or _hurt_t > 0.0 or _death_t >= 0.0 or _burst_t >= 0.0 or enraged or _rig.scale.x != facing:
 		return true
 	return (_frame + absi(actor_ref.actor_id)) % (level + 1) == 0
 

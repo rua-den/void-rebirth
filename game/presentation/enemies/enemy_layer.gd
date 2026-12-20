@@ -67,8 +67,18 @@ const LOD_REDUCED_AT: int = 24
 const LOD_MINIMAL_AT: int = 60
 
 
-func _lod_for(count: int) -> int:
-	return 2 if count > LOD_MINIMAL_AT else (1 if count > LOD_REDUCED_AT else 0)
+## Hysteresis: a level rises above its threshold and only drops 3 below it, so a count hovering
+## at 24/25 or 60/61 does not flip every snapshot.
+const LOD_HYSTERESIS: int = 3
+
+
+func _lod_for(count: int, current: int = 0) -> int:
+	var level: int = 2 if count > LOD_MINIMAL_AT else (1 if count > LOD_REDUCED_AT else 0)
+	if level < current:
+		var held: int = LOD_MINIMAL_AT if current == 2 else LOD_REDUCED_AT
+		if count > held - LOD_HYSTERESIS:
+			return current
+	return level
 
 
 func _process(_delta: float) -> void:
@@ -102,7 +112,7 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 			_views.erase(key)
 			gone.visible = false
 			_limbo[key] = gone
-	var level: int = _lod_for(_views.size())
+	var level: int = _lod_for(_views.size(), _lod)
 	if level != _lod:
 		_lod = level
 		for view: EnemyView in _views.values():

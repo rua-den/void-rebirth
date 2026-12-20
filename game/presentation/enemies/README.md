@@ -65,3 +65,15 @@ godot --headless --path . -s tools/visual/bake_enemy_scenes.gd
 
 Hand edits in the editor are lost on rebake, so either edit the scenes (and stop rebaking) or change the defs and
 rebake. Keep the walk clip at 100 keys per cycle: a key on every gait kink keeps stance feet from sliding.
+
+## Crowd detail and eye accents (owner-requested visual refresh, 2026-12-20)
+
+- `EnemyLayer` sets `EnemyRig.detail` (0 full, 1 reduced above 24 live, 2 minimal above 60, with a 3-enemy
+  hysteresis). Detail only trims cosmetic extras (feathered outlines, rim lights, glow rings, eye halos) and
+  re-poses plain walking bodies every 2nd/3rd frame; the boss, event animations and facing changes always pose.
+  Silhouette, hitbox size and simulation are unaffected.
+- `EnemyPart.eye_accent_enabled` (default on) lets the rig's kind recolour an eye through `EYE_ACCENTS`: swarmer
+  hot pink, brute amber (grunt and warden keep the violet default). The part's `hot` colour still takes over with
+  the enrage blend. Turn it off on an eye that must keep its authored colour.
+- `tests/scenarios/V04/enemy_bench.tscn` is the windowed benchmark/capture harness
+  (`-- out=<dir> tag=<label> counts=30,60,100 frames=180 shots=1`).

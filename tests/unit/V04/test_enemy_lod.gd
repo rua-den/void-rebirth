@@ -41,3 +41,56 @@ func test_detail_keeps_silhouette_and_spares_the_boss() -> void:
 	add_child_autofree(boss)
 	boss.set_detail(2)
 	assert_eq(boss.rig().detail, 0)
+
+
+func test_lod_hysteresis_prevents_flapping() -> void:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	assert_eq(layer._lod_for(25, 0), 1)
+	assert_eq(layer._lod_for(24, 1), 1)
+	assert_eq(layer._lod_for(22, 1), 1)
+	assert_eq(layer._lod_for(21, 1), 0)
+	assert_eq(layer._lod_for(61, 1), 2)
+	assert_eq(layer._lod_for(58, 2), 2)
+	assert_eq(layer._lod_for(57, 2), 1)
+
+
+func test_pose_due_stagger_and_exemptions() -> void:
+	var view := EnemyView.new()
+	view.configure(ActorRef.create(1, 4), &"grunt")
+	add_child_autofree(view)
+	view.set_process(false)
+	assert_true(view._pose_due(), "full detail poses every frame")
+	view.set_detail(2)
+	var due: int = 0
+	for f in 6:
+		view._frame = f
+		if view._pose_due():
+			due += 1
+	assert_eq(due, 2, "level 2 poses every 3rd frame")
+	view._frame = 1
+	assert_false(view._pose_due())
+	view.facing = -1.0
+	assert_true(view._pose_due(), "a facing change poses at once")
+	view.facing = 1.0
+	view.rig().scale = Vector2(1.0, 1.0)
+	view.play_attack(view.actor_ref)
+	assert_true(view._pose_due(), "event animation poses every frame")
+
+
+func test_eye_accent_keeps_enrage_tint() -> void:
+	for id: StringName in [&"swarmer", &"brute"]:
+		var view := EnemyView.new()
+		view.configure(ActorRef.create(1, 9), id)
+		add_child_autofree(view)
+		var eye: EnemyPart = view.rig().find_child("Eye", true, false) as EnemyPart
+		assert_not_null(eye)
+		assert_true(eye.hot.a > 0.0)
+		var accent: Color = EnemyPart.EYE_ACCENTS[id]
+		view.rig().enrage = 0.0
+		assert_eq(eye.eye_base_colour(eye.color), accent)
+		view.rig().enrage = 1.0
+		var red: Color = eye.eye_base_colour(eye.color)
+		assert_almost_eq(red.r, eye.hot.r, 0.001)
+		assert_almost_eq(red.g, eye.hot.g, 0.001)
+		assert_almost_eq(red.b, eye.hot.b, 0.001)

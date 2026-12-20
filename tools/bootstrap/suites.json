@@ -193,7 +193,8 @@
         "tests/unit/V04/test_enemy_layer.gd",
         "tests/unit/V04/test_enemy_view.gd",
         "tests/scenarios/V04/test_preview_smoke.gd",
-        "tests/unit/V04/test_enemy_scenes.gd"
+        "tests/unit/V04/test_enemy_scenes.gd",
+        "tests/unit/V04/test_enemy_lod.gd"
       ]
     },
     {
