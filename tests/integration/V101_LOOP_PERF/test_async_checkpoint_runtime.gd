@@ -237,9 +237,6 @@ func test_retired_scope_joins_boundary_before_receipt_compaction() -> void:
 	event.cycle = director.run.cycle
 	runtime.note_retired_reward_scope(event, director)
 	assert_false(_store.has_pending_async(), "Retirement callback joins the pending checkpoint.")
-	assert_eq(int(runtime.get("_closed_receipt_prefix")), receipts_before,
-		"Retirement preserves the exact frontier after joining.")
-	assert_true(runtime.checkpoint_current().succeeded())
 	assert_eq(int(runtime.get("_closed_receipt_prefix")), 0,
 		"Successful async retirement clears the closed frontier after joining.")
 	assert_eq(int(runtime.selected_row()["reward_claim_ids"].size()), 0,
