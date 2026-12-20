@@ -22,6 +22,9 @@ var radius: float = 0.0
 var move_speed: float = 0.0
 var attack_range: float = 0.0
 var attack_interval_ticks: int = 1
+var frontal_reduction_bps: int = 0
+var frontal_arc_degrees: float = 0.0
+var frontal_arc_inclusive: bool = true
 
 
 ## Builds a spawn from the D08 fixture rows (stat table + body/attack row). Null for an
@@ -63,4 +66,5 @@ func validate() -> ValidationResult:
 			"Mastery requires a typed player and the exact capped effective-primary family.")
 	if attack_interval_ticks < 1:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, "actor_spawn", "attack_interval_ticks", "Must be >= 1 tick.")
+	result.merge(FrontalDamageReduction.validate(frontal_reduction_bps, frontal_arc_degrees, frontal_arc_inclusive))
 	return result

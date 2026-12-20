@@ -1,0 +1,20 @@
+extends GutTest
+
+func test_plan_keeps_preferred_band_and_is_bounded() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var move := HoldRange.plan(1, actor, Vector2(10, 0), target, Vector2.ZERO,
+		160.0, 200.0, Vector2(600, 330), Vector2.ZERO, 280.0, 120.0)
+	assert_not_null(move)
+	assert_true(move.validate().is_valid())
+	assert_true(move.point.distance_to(Vector2.ZERO) >= 160.0)
+	assert_true(move.point.distance_to(Vector2.ZERO) <= 200.0)
+	assert_true(absf(move.point.x) <= 600.0 and absf(move.point.y) <= 330.0)
+
+func test_plan_skips_when_already_in_band_or_no_legal_retreat() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	assert_null(HoldRange.plan(1, actor, Vector2(180, 0), target, Vector2.ZERO,
+		160.0, 200.0, Vector2(600, 330), Vector2.ZERO, 280.0, 120.0))
+	assert_null(HoldRange.plan(1, actor, Vector2(600, 0), target, Vector2(590, 0),
+		160.0, 200.0, Vector2(600, 330), Vector2.ZERO, 600.0, 120.0))

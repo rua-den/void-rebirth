@@ -65,6 +65,14 @@ func position_at(tick: int) -> Vector2:
 	# Both contact and presentation consume the same detached straight line.
 	return action.release_origin.lerp(spatial_endpoint, progress)
 
+func travel_direction_at(tick: int) -> Vector2:
+	var p0 := position_at(tick - 1)
+	var p1 := position_at(tick)
+	if is_guided():
+		p0 = _guided_previous
+		p1 = _guided_position
+	return ActorFacing.normalized_or(p1 - p0, action.release_origin.direction_to(action.release_target))
+
 
 ## First-body flights can end partway through their final fixed interval.
 func first_contact_step_span(tick: int) -> float:

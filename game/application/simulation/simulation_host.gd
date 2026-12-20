@@ -240,8 +240,11 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 			return null
 		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions,
 			diagnostics, spawn.effective_primary, spawn.w2_mastery)
+		if state != null and not state.configure_frontal_reduction(spawn.frontal_reduction_bps,
+				spawn.frontal_arc_degrees, spawn.frontal_arc_inclusive, diagnostics):
+			return null
 	else:
-		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty():
+		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty() or spawn.frontal_reduction_bps != 0:
 			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Typed spawn cannot enter a legacy attempt.")
 			return null
 		state = ActorCombatState.create(ref, spawn.profile, spawn.level, spawn.contributions, diagnostics)

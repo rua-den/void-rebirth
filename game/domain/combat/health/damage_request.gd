@@ -22,6 +22,12 @@ var pre_defense_amount: int = -1
 var source: ActorRef = ActorRef.none()
 var target: ActorRef = ActorRef.none()
 var attack: int = 0
+## Impact geometry is supplied by the authoritative delivery phase. These fields
+## are detached request data, never caller-controlled definitions.
+var victim_position: Vector2 = Vector2.ZERO
+var victim_facing: Vector2 = ActorFacing.DEFAULT_HEADING
+var source_position: Vector2 = Vector2.ZERO
+var incoming_travel_direction: Vector2 = Vector2.ZERO
 
 
 static func create(p_source: ActorRef, p_target: ActorRef, p_attack: int) -> DamageRequest:
@@ -69,6 +75,8 @@ func validate() -> ValidationResult:
 		if pre_defense_amount < -1 or pre_defense_amount > MAX_PRE_DEFENSE_AMOUNT:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "pre_defense_amount",
 				"Prepared damage outside bounds.")
+		if not victim_position.is_finite() or not victim_facing.is_finite() or not source_position.is_finite() or not incoming_travel_direction.is_finite():
+			result.add(ValidationResult.CODE_NOT_FINITE, "damage_request", "impact_geometry", "Impact geometry must be finite.")
 	else:
 		if pre_defense_amount != -1:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, "damage_request", "pre_defense_amount",
