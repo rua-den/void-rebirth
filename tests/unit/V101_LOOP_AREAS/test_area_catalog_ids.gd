@@ -41,9 +41,10 @@ func test_invalid_populated_rows_are_rejected() -> void:
 	area.unlock_requires_area_id = &"area_02"
 	area.roster[0] = &"wrong_row"
 	assert_false(catalog.validate().is_valid())
-	var reserved := catalog.find(&"area_04")
+	var reserved_catalog := AreaCatalog.production()
+	var reserved := reserved_catalog.find(&"area_04")
 	reserved.populated = true
-	assert_false(catalog.validate().is_valid())
+	assert_false(reserved_catalog.validate().is_valid())
 
 func test_order_and_references_are_validated_independently() -> void:
 	var swapped := AreaCatalog.production()

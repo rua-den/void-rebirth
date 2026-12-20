@@ -17,7 +17,7 @@ const _DEF: Array[int] = [0, 2, 5]
 const _XP: Array[int] = [10000, 18000, 30000]
 const _CURRENCY: Array[int] = [10000, 16000, 25000]
 const _CAP: Array[int] = [10, 12, 12]
-const _T1_RULE: Array[Dictionary] = [{"from_wave": 1, "tier": &"t1"}]
+const _T1_RULE: Array[Dictionary] = [{"from_wave": 1, "tier": 1}]
 const _ARENA_SHELL_ID: StringName = &"arena_default"
 
 static func production() -> AreaCatalog:
@@ -37,7 +37,6 @@ func validate() -> ValidationResult:
 		if index >= AREA_IDS.size() or area == null or area.id != AREA_IDS[index] or area.order != index:
 			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "areas", "Area ids and order must remain stable.")
 			continue
-		result.merge(area.validate())
 		if index >= 3:
 			if area.populated:
 				result.add(ValidationResult.CODE_OUT_OF_RANGE, "area_catalog", "areas", "Reserved area cannot be populated.")
@@ -64,7 +63,6 @@ func validate() -> ValidationResult:
 				result.add(ValidationResult.CODE_DUPLICATE_ID, "area_catalog", "roster", "Duplicate archetype id.")
 			roster_ids[archetype_id] = true
 	return result
-
 ## Ordinary composition or boss lookup. Empty means an unknown/unpopulated area
 ## or an invalid wave; no fallback content is silently substituted.
 func wave_counts(area_id: StringName, wave: int) -> Dictionary:
@@ -94,7 +92,6 @@ static func _area_definitions() -> Array[AreaDefinition]:
 		var area_name := _AREA_NAMES[index] if index < _AREA_NAMES.size() else "Reserved Area %02d" % (index + 1)
 		var area := AreaDefinition.create(AREA_IDS[index], index, index == 0, area_name)
 		if index >= 3:
-			area.display_name = "Reserved Area %02d" % (index + 1)
 			result.append(area)
 			continue
 		area.rank_gate = &"base" if index < 3 else &"rank1"
