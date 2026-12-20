@@ -4,7 +4,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- `develop/v1.0.1` at `bb96471` (UI-B merged after the `21c760b` gate; next integrated gate after WP12) contains:
+- `develop/v1.0.1` at `86268b0` contains:
   - the review fixes `50a3a42`;
   - the merged plan;
   - the skill-tree preview `12af17b`;
@@ -18,9 +18,11 @@ This file is the resume point when an orchestration session stops on a usage lim
   - P0-WP11 presentation spikes `46d2a00` (trace prints batched once per frame; audio pre-warm). Rendered first-reward frame 43–45 → 22–34 ms; startup +0.3–0.6 s. Nits WP11-N1..N4 open;
   - UI-C enemy visuals `f910181` (crowd LOD with hysteresis, batched HP ticks: bench 100 enemies 29–30 → 16–18 ms, draw calls 207 → 4);
   - UI-A menu/screens `ed970f2` (loadout grid, attributes, mastery, gold START with reason, hero details, matched Pack/Skill Tree plates);
-  - UI-B combat HUD `1c17cdb` (top HUD ~100 px at 1080p, labelled ATK/MAG/DEF/RES chips, in-combat PACK button, floating toasts, change-only updates; 3 fix rounds).
+  - UI-B combat HUD `1c17cdb` (top HUD ~100 px at 1080p, labelled ATK/MAG/DEF/RES chips, in-combat PACK button, floating toasts, change-only updates; 3 fix rounds);
+  - UI-D follow-up `836480f` (subtle footer caption, HUD spacing, literal CHOOSE RANK I CLASS, Rank I picker blocks START/PACK/SKILL TREE, opaque Pack popup, token cleanup);
+  - P0-WP12 catch-up hitch `aa9da4b` (24 ms per-frame sim budget on the engine `_process` path only, bounded backlog, O(1) intent check, single item-graph decode per reward step). Rendered 4× wave 15: p99 39.5 ms, max 136 ms; sim work max 36 ms vs base 77–176 ms. Under overload 4× may run slower than 4× (nit N1).
 - Every merged slice has an exact-SHA Tester PASS and a Reviewer report with no open must-fix.
-- The integrated regression on `21c760b` (UI-C + UI-A merged) passed in one uninterrupted run: 63 suites, 1,420 GUT tests, 0 failures. Evidence `D:/stu/void-rebirth-recovery/p0/integ-21c760b5e2fa65f05fe08acde63874c3c605da17/`.
+- The integrated regression on `86268b0` passed in one uninterrupted run: 63 suites, 1,427 GUT tests, 0 failures. Evidence `D:/stu/void-rebirth-recovery/p0/integ-86268b086ef4316ce7755a1c8e046ef29bf77327/`.
 - Disk: drive D: filled up on 2026-12-20 because every `check.py` output keeps ~1 GB of `project` copies. They were pruned from finished evidence dirs (result.json, XML and logs kept). Delete `<output>/**/project` after reading `result.json`.
 - WP02 rendered cadence at `b599724` (4×, no input, 45 s): casts/1000 at 82–98% of the earlier always-cast reference for all five families; kills/1000 within −5% to −10%. Wand boss-first is covered only by the fixture test (no boss in 45 s).
 - What WP03 delivered:
@@ -32,13 +34,12 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| `task/p0-wp12-catchup-hitch` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp12` | Head `aa9da4b` (budget only on engine `_process`). Reviewer clear (nits N1 speed-under-load note, N5). | Tester → merge, integrated gate, then dispatch P0-WP13 |
-| `task/ui-d-polish` | `D:/stu/repo/void-rebirth-wt/dev-ui-d` | UI follow-up: footer caption, HUD separation, literal CHOOSE RANK I CLASS, tooltip cache, UI-A tester nits, UiStyle token cleanup; rebasing onto `bb96471` | Tester + Reviewer |
+| `task/ui-e-menu-fit` | `D:/stu/repo/void-rebirth-wt/dev-ui-d` | Fix pre-existing (since UI-A) menu footer/QUIT pushed off-screen for a Lv.30 profile with attribute points; plus UID-01..03 | Tester + Reviewer |
 
 ## Queue
 
 1. P0-WP08 PASS at export `b7cde26` (see EXECUTION.md §13 table).
-2. P0-WP11 INTEGRATED (`fa7c840`). P0-WP12 4× catch-up hitch is in flight. WP07 (schema v3) is not needed for auto-skill, see §13.
+2. P0-WP11 and P0-WP12 INTEGRATED. P0-WP13 (reward transaction ~50–70 ms per kill at waves 11–14) is an orchestrator-added item; deferred until after the P0 stage gate unless the owner asks. WP07 (schema v3) is not needed for auto-skill, see §13.
 3. P0-WP09 PASS: Lv.30 at 218.3 min at 1× (see EXECUTION.md §13). UI-A tester nits: Pack popup see-through, "Lv.30 · Base · Base" duplicate token, START active while Rank I picker open.
 4. After UI and WP12 merges: one `mvp_main.gd` follow-up (debug caption subtle, top HUD separation 56→28 px, literal "CHOOSE RANK I CLASS" to drop the UIA-02 hook, tooltip caching) and P0-WP13 reward-transaction cost (incremental validation / cached detached catalog).
 5. P0-WP10 stage-gate review and captures.
