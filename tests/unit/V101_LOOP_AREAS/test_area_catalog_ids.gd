@@ -44,3 +44,17 @@ func test_invalid_populated_rows_are_rejected() -> void:
 	var reserved := catalog.find(&"area_04")
 	reserved.populated = true
 	assert_false(catalog.validate().is_valid())
+
+func test_order_and_references_are_validated_independently() -> void:
+	var swapped := AreaCatalog.production()
+	swapped.areas[2].order = -100
+	assert_false(swapped.validate().is_valid())
+	var wrong_shell := AreaCatalog.production()
+	wrong_shell.find(&"area_02").arena_shell_id = &"other_shell"
+	assert_false(wrong_shell.validate().is_valid())
+	var wrong_rule := AreaCatalog.production()
+	wrong_rule.find(&"area_03").composition_rule_id = &"area_02_formula"
+	assert_false(wrong_rule.validate().is_valid())
+	var missing_tier := AreaCatalog.production()
+	missing_tier.find(&"area_01").item_tier_rule.clear()
+	assert_false(missing_tier.validate().is_valid())
