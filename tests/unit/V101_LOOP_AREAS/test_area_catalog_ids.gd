@@ -46,6 +46,16 @@ func test_invalid_populated_rows_are_rejected() -> void:
 	reserved.populated = true
 	assert_false(reserved_catalog.validate().is_valid())
 
+func test_rank1_gate_is_rejected_on_populated_area() -> void:
+	var catalog := AreaCatalog.production()
+	catalog.find(&"area_01").rank_gate = &"rank1"
+	assert_false(catalog.validate().is_valid())
+
+func test_rank_1_gate_is_rejected_on_populated_area() -> void:
+	var catalog := AreaCatalog.production()
+	catalog.find(&"area_01").rank_gate = &"rank_1"
+	assert_false(catalog.validate().is_valid())
+
 func test_order_and_references_are_validated_independently() -> void:
 	var swapped := AreaCatalog.production()
 	swapped.areas[2].order = -100

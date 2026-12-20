@@ -44,6 +44,8 @@ func validate() -> ValidationResult:
 		if not area.populated:
 			result.add(ValidationResult.CODE_NULL_VALUE, "area_catalog", "areas", "Foundation area must be populated.")
 			continue
+		if area.rank_gate != &"base":
+			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "rank_gate", "Populated foundation areas must use the base rank gate.")
 		if area.boss_id != _BOSSES[index] or area.unlock_requires_area_id != (StringName("") if index == 0 else AREA_IDS[index - 1]):
 			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "area_content", "Area boss or predecessor id does not match its authored row.")
 		if area.roster != _ROSTERS[index]:
