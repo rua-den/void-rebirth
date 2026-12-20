@@ -221,13 +221,15 @@ func test_retired_scope_joins_boundary_before_receipt_compaction() -> void:
 	assert_true(_store.has_pending_async(), "The current case reached a pending boundary write.")
 	var receipts_before := int(runtime.selected_row()["reward_claim_ids"].size())
 	assert_gt(receipts_before, 0, "Retirement requires a positive receipt frontier.")
-	# The boundary fixture supplies the positive frontier; mark that observed
-	# frontier closed as the retirement callback would, then exercise the async
-	# compaction protocol against the current pending write.
-	runtime.set("_closed_receipt_prefix", receipts_before)
-	assert_true(runtime.checkpoint_current_async(), "Retirement starts an async compaction.")
-	assert_true(_store.has_pending_async(), "Compaction is pending before its join.")
+	# _to_boundary drives the real WAVE_COMPLETED retirement callback before
+	# starting its boundary checkpoint. The pending snapshot must therefore carry
+	# the exact positive receipt frontier observed above.
+	assert_eq(int(runtime.get("_closed_receipt_prefix")), receipts_before,
+		"Retirement closes the full receipt frontier before the join.")
+	assert_true(_store.has_pending_async(), "Retirement checkpoint is pending before its join.")
 	_store.wait_async()
+	assert_eq(int(runtime.get("_closed_receipt_prefix")), 0,
+		"Successful async retirement clears the closed frontier after joining.")
 	assert_eq(int(runtime.selected_row()["reward_claim_ids"].size()), 0,
 		"Checkpoint compaction removes exactly the retired receipt prefix.")
 	assert_false(runtime.has_checkpoint_changes())
