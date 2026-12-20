@@ -38,8 +38,8 @@ static func plan(sequence: int, actor: ActorRef, actor_position: Vector2, target
 	# A radial retreat can be blocked by an arena edge while a perpendicular
 	# retreat remains legal. Try +90 then -90 in a stable order.
 	for perpendicular: Vector2 in [Vector2(-away.y, away.x), Vector2(away.y, -away.x)]:
-		var lateral := actor_position + perpendicular * desired_distance
-		var candidate := _bounded_destination(lateral, actor_position, arena_half_extents, leash_center, leash_radius)
+		var candidate := _lateral_step(actor_position, perpendicular, move_speed,
+			arena_half_extents, leash_center, leash_radius)
 		if _improves(candidate, actor_position, target_position, distance, preferred_min, preferred_max):
 			return MoveIntent.toward_point(sequence, actor, candidate, 0.0)
 	return null
@@ -51,6 +51,20 @@ static func _improves(destination: Vector2, actor_position: Vector2, target_posi
 	var new_distance := destination.distance_to(target_position)
 	return (distance < preferred_min and new_distance > distance + EPS) \
 		or (distance > preferred_max and new_distance < distance - EPS)
+
+static func _lateral_step(actor_position: Vector2, perpendicular: Vector2, move_speed: float,
+		extents: Vector2, center: Vector2, radius: float) -> Vector2:
+	var step := move_speed / float(CombatConstants.TICK_RATE)
+	var candidate := actor_position + perpendicular * step
+	# This is deliberately a one-tick fallback, not a radial destination.
+	candidate = Vector2(clampf(candidate.x, -extents.x, extents.x), clampf(candidate.y, -extents.y, extents.y))
+	var offset := candidate - center
+	if offset.length() > radius:
+		candidate = center + offset.limit_length(radius)
+	if not candidate.is_finite() or absf(candidate.x) > extents.x + EPS or absf(candidate.y) > extents.y + EPS \
+		or not _inside_leash(candidate, center, radius):
+		return Vector2.INF
+	return candidate
 
 static func _bounded_destination(point: Vector2, actor_position: Vector2, extents: Vector2,
 		center: Vector2, radius: float) -> Vector2:

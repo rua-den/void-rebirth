@@ -19,9 +19,13 @@ func test_plan_skips_when_already_in_band_or_no_legal_retreat() -> void:
 	var lateral := HoldRange.plan(1, actor, Vector2(600, 0), target, Vector2(590, 0),
 		160.0, 200.0, Vector2(600, 330), Vector2.ZERO, 1000.0, 120.0)
 	assert_not_null(lateral)
-	assert_eq(lateral.point, Vector2(600, 200))
-	assert_lte(lateral.point.distance_to(Vector2.ZERO), 1000.0 + 0.0001)
+	assert_lte(lateral.point.distance_to(Vector2(600, 0)), 2.0 + 0.0001)
 	assert_true(lateral.point.y > 0.0)
+	var tangent_leash := HoldRange.plan(1, actor, Vector2(600, 0), target, Vector2(590, 0),
+		160.0, 200.0, Vector2(600, 330), Vector2.ZERO, 600.0, 120.0)
+	assert_not_null(tangent_leash)
+	assert_lte(tangent_leash.point.distance_to(Vector2.ZERO), 600.0 + 0.0001)
+	assert_lte(tangent_leash.point.distance_to(Vector2(600, 0)), 2.0 + 0.0001)
 
 func test_plan_intersects_arena_and_off_arena_leash() -> void:
 	var actor := ActorRef.create(1, 1)
