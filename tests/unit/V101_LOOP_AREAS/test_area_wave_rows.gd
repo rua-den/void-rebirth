@@ -34,5 +34,5 @@ func test_new_rows_match_formula_for_every_wave() -> void:
 			var cap := 5 if area.new_archetype_id == &"spitter" else 4
 			expected[area.new_archetype_id] = 0 if wave < 3 else mini(cap, 1 + (wave - 3) / 4)
 			if area.previous_archetype_id != &"":
-				expected[area.previous_archetype_id] = 0 if wave < 6 else mini(4, 1 + (wave - 6) / 6)
+				expected[area.previous_archetype_id] = 0 if wave < 6 else mini(5, 1 + (wave - 6) / 6)
 			assert_eq(catalog.wave_counts(area_id, wave), expected)

@@ -15,3 +15,23 @@ func test_lookup_unknown_is_null() -> void:
 	var catalog := AreaCatalog.production()
 	assert_null(catalog.find(&"area_99"))
 	assert_eq(catalog.wave_counts(&"area_99", 1), {})
+
+func test_unlock_levels_are_frozen() -> void:
+	var catalog := AreaCatalog.production()
+	assert_eq(catalog.find(&"area_01").level_min, 1)
+	assert_eq(catalog.find(&"area_02").level_min, 10)
+	assert_eq(catalog.find(&"area_03").level_min, 20)
+	assert_eq(catalog.find(&"area_02").unlock_requires_area_id, &"area_01")
+	assert_eq(catalog.find(&"area_03").unlock_requires_area_id, &"area_02")
+
+func test_invalid_populated_rows_are_rejected() -> void:
+	var catalog := AreaCatalog.production()
+	var area := catalog.find(&"area_03")
+	area.boss_id = &"unknown_boss"
+	assert_false(catalog.validate().is_valid())
+	area.boss_id = &"quarry_colossus"
+	area.previous_archetype_id = &"missing_previous"
+	assert_false(catalog.validate().is_valid())
+	area.previous_archetype_id = &"spitter"
+	area.roster.clear()
+	assert_false(catalog.validate().is_valid())
