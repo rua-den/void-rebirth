@@ -258,3 +258,74 @@ func test_foundation_platform_observation_is_injectable() -> void:
 	adapter._process(1.0 / 60.0)
 	assert_eq(_host.tick(), initial + 1)
 	adapter.free()
+
+
+## P0-WP12: a wall-time budget only moves when ticks run; it must not change which ticks run.
+func test_step_budget_defers_steps_without_changing_the_tick_sequence() -> void:
+	var reference_host := SimulationHost.new()
+	assert_true(reference_host.start(1, ValidationResult.new()))
+	_scenario(reference_host)
+	var reference: Array[String] = []
+	_record(reference_host, reference)
+	for index: int in SCENARIO_TICKS:
+		reference_host.step()
+	reference_host.stop()
+	var scenarios: Dictionary = {
+		"unlimited": [0, 1.0 / 15.0],
+		"one_step_per_frame": [1, 1.0 / 15.0],
+		"two_steps_per_frame_at_4x": [2, 1.0 / 15.0],
+		"budget_with_hitch_frames": [1, 0.5],
+	}
+	for label: String in scenarios:
+		var host := SimulationHost.new()
+		assert_true(host.start(1, ValidationResult.new()))
+		_scenario(host)
+		var log: Array[String] = []
+		_record(host, log)
+		var adapter: SimulationClockAdapter = autofree(SimulationClockAdapter.new())
+		adapter.bind_host(host)
+		assert_true(adapter.set_time_scale(4))
+		# Fake monotonic clock: every call costs 10 ms, so budget 5 ms stops after each first step.
+		var fake_us := [0]
+		var now := func() -> int:
+			fake_us[0] += 10000
+			return fake_us[0]
+		var spec: Array = scenarios[label]
+		adapter.set_frame_step_budget_us(int(spec[0]) * 10000 if int(spec[0]) > 0 else 0, now)
+		var frame: int = 0
+		while host.tick() < SCENARIO_TICKS and frame < 100000:
+			adapter.advance_frame(spec[1] as float, true)
+			frame += 1
+		assert_gte(log.size(), SCENARIO_TICKS, label)
+		for tick: int in SCENARIO_TICKS:
+			assert_eq(log[tick], reference[tick], "%s tick %d" % [label, tick])
+		host.stop()
+
+
+func test_step_budget_stops_after_budget_and_carries_a_bounded_backlog() -> void:
+	var fake_us := [0]
+	var now := func() -> int:
+		fake_us[0] += 10000
+		return fake_us[0]
+	assert_true(_adapter.set_time_scale(4))
+	_adapter.set_frame_step_budget_us(25000, now)
+	# 0.25 s * 4 = 60 steps wanted, capped to 20 by the accumulator, then cut by the budget.
+	var executed: int = _adapter.advance_frame(1.0, true)
+	assert_between(executed, 1, 5, "budget cut the frame well before the 20-step cap")
+	assert_eq(_adapter.last_frame_deferred_steps(), 20 - executed)
+	assert_eq(_host.tick(), executed, "a begun step always completes; none is skipped")
+	# Backlog is bounded to two frames of speed (8 steps), never the whole 20.
+	var next: int = _adapter.advance_frame(0.0001, true)
+	assert_lte(next + _adapter.last_frame_deferred_steps(), 8 + 1)
+
+
+func test_budget_is_off_by_zero_and_never_starves_the_first_step() -> void:
+	var fake_us := [0]
+	var now := func() -> int:
+		fake_us[0] += 1000000
+		return fake_us[0]
+	_adapter.set_frame_step_budget_us(1, now)
+	assert_eq(_adapter.advance_frame(1.0 / 30.0, true), 1, "first step runs even when the budget is already spent")
+	_adapter.set_frame_step_budget_us(0, now)
+	assert_eq(_adapter.advance_frame(2.0, true), 5)
+	assert_eq(_adapter.last_frame_deferred_steps(), 0)

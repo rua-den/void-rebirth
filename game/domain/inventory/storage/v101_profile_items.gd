@@ -45,7 +45,7 @@ static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionar
 			return null
 		var template := out._template(item.template_id())
 		var copy := V101ItemInstance.create(id, template, item.quality_id(), item.roll_schema_version(),
-			item.main_stats(), item.affixes(), diag)
+			item.main_stats(), item.affixes(), diag, true)  # out._catalog is detach_catalog output: validated
 		if copy == null:
 			return null
 		out._items[id] = copy

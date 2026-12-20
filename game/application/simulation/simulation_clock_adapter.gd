@@ -6,6 +6,8 @@ extends Node
 ## running. OS minimize auto-pauses and restores without catch-up. Paused frames run no steps and clear the accumulator. Emits
 ## checkpoint_requested on focus loss and on a close request (D16; persistence is F13).
 
+const DEFAULT_FRAME_STEP_BUDGET_US: int = 24000
+
 signal checkpoint_requested(reason: StringName)
 signal frame_advanced(interpolation: float)
 
@@ -22,6 +24,12 @@ var _focus_loss_active: bool = false
 var _last_frame_steps: int = 0
 var _last_frame_work_us: int = 0
 var _minimized_query: Callable
+# Wall-time guard (P0-WP12): once the steps already run in one rendered frame used this much wall
+# time, the rest of that frame's steps wait for the next frame. The tick sequence never changes,
+# only when ticks run. 0 disables the guard. A step that has begun always completes.
+var _frame_step_budget_us: int = DEFAULT_FRAME_STEP_BUDGET_US
+var _now_us: Callable = Callable()
+var _last_frame_deferred: int = 0
 
 
 ## The platform may supply its own window/suspend observation. The default
@@ -36,6 +44,21 @@ func last_frame_steps() -> int:
 
 func last_frame_work_us() -> int:
 	return _last_frame_work_us
+
+
+## Steps granted to the last frame but postponed by the wall-time budget.
+func last_frame_deferred_steps() -> int:
+	return _last_frame_deferred
+
+
+## `now_us` is an optional monotonic microsecond source (tests); default is the engine clock.
+func set_frame_step_budget_us(budget_us: int, now_us: Callable = Callable()) -> void:
+	_frame_step_budget_us = maxi(0, budget_us)
+	_now_us = now_us
+
+
+func _ticks_us() -> int:
+	return int(_now_us.call()) if _now_us.is_valid() else Time.get_ticks_usec()
 
 
 func _weapon_writer_holds_clock() -> bool:
@@ -101,17 +124,26 @@ func notify_window_restored() -> void:
 
 
 ## One rendered frame. Returns the number of host steps run (0 while paused or not running).
-func advance_frame(frame_delta: float) -> int:
+## `use_budget` applies the wall-time guard; only the engine frame callback (_process) sets it,
+## so explicit-step callers and tests keep exact steps-per-delta semantics.
+func advance_frame(frame_delta: float, use_budget: bool = false) -> int:
 	if _host == null or not _host.is_running() or _weapon_writer_holds_clock():
 		return 0
 	if is_paused():
 		_accumulator.clear()
 		return 0
+	_last_frame_deferred = 0
 	var steps: int = _accumulator.advance(frame_delta)
 	var executed: int = 0
+	var budget_us: int = _frame_step_budget_us if use_budget else 0
+	var begin_us: int = _ticks_us() if budget_us > 0 else 0
 	for index: int in steps:
 		if is_paused() or _host == null or not _host.is_running():
 			_accumulator.clear()
+			break
+		if executed > 0 and budget_us > 0 and _ticks_us() - begin_us >= budget_us:
+			_last_frame_deferred = steps - executed
+			_accumulator.defer_steps(_last_frame_deferred)
 			break
 		_host.step()
 		executed += 1
@@ -120,11 +152,13 @@ func advance_frame(frame_delta: float) -> int:
 
 func _process(delta: float) -> void:
 	var minimized: bool = bool(_minimized_query.call()) if _minimized_query.is_valid() else DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
-	process_window_frame(delta, minimized)
+	process_window_frame(delta, minimized, true)
 
 
 ## Processes one window state transition. Kept explicit so restore-frame backlog policy is testable.
-func process_window_frame(delta: float, minimized: bool) -> void:
+## `use_budget` is set only by the engine frame callback (_process); explicit callers and tests that
+## drive frames by hand stay independent of wall-clock speed.
+func process_window_frame(delta: float, minimized: bool, use_budget: bool = false) -> void:
 	if _weapon_writer_holds_clock():
 		return
 	var restored_this_frame := false
@@ -134,10 +168,10 @@ func process_window_frame(delta: float, minimized: bool) -> void:
 		notify_window_restored()
 		restored_this_frame = true
 	var start_us: int = Time.get_ticks_usec()
-	_last_frame_steps = advance_frame(0.0 if restored_this_frame else delta)
+	_last_frame_steps = advance_frame(0.0 if restored_this_frame else delta, use_budget)
 	_last_frame_work_us = Time.get_ticks_usec() - start_us
 	if frame_advanced.has_connections():
-		var interpolation := 1.0 if is_paused() else _accumulator.accumulated() / CombatConstants.DT
+		var interpolation := 1.0 if is_paused() else clampf(_accumulator.accumulated() / CombatConstants.DT, 0.0, 1.0)
 		frame_advanced.emit(interpolation)
 
 

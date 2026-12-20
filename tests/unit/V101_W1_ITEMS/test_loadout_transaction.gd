@@ -15,6 +15,29 @@ func _template(id: StringName, family: StringName, stat: StringName) -> V101Item
 	return t
 
 
+## P0-WP12: restore trusts its detached catalog (create skips re-validation), so an invalid template
+## must still be rejected there, whether or not any item uses it.
+func test_restore_rejects_an_invalid_template_even_when_an_item_uses_it() -> void:
+	var good := _template(&"fixture_sword", &"sword", &"physical_atk")
+	var stash: Array[StringName] = []
+	var ok_diag := ValidationResult.new()
+	var ok := V101ProfileItems.restore({good.template_id: good}, {},
+		{&"char_1": {"inventory": [], "equipment": {}}}, stash, 1, ok_diag)
+	assert_not_null(ok, ok_diag.summary())
+	var bad := _template(&"fixture_sword", &"sword", &"physical_atk")
+	bad.allowed_quality_ids = []
+	var diag := ValidationResult.new()
+	var rejected := V101ProfileItems.restore({bad.template_id: bad}, {},
+		{&"char_1": {"inventory": [], "equipment": {}}}, stash, 1, diag)
+	assert_null(rejected)
+	assert_false(diag.is_valid())
+	# An item instance built against the invalid template is rejected by create() itself.
+	var item_diag := ValidationResult.new()
+	var main: Array[ItemRolledValue] = [ItemRolledValue.create(&"", &"physical_atk", &"flat", 20)]
+	var affixes: Array[ItemRolledValue] = [ItemRolledValue.create(&"fixture_hp", &"max_hp", &"flat", 2)]
+	assert_null(V101ItemInstance.create(&"item_1", bad, &"bronze", bad.roll_schema_version, main, affixes, item_diag))
+
+
 func _owner() -> V101ProfileItems:
 	var sword := _template(&"fixture_sword", &"sword", &"physical_atk")
 	var wand := _template(&"fixture_wand", &"wand", &"magic_atk")

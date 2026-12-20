@@ -35,6 +35,12 @@ var _last_sequence: Dictionary = {}  # actor id -> last accepted caller sequence
 var _delivered_hit_keys: Dictionary = {}
 var _pending_moves: Array[MoveIntent] = []
 var _pending_attacks: Array[AttackIntent] = []
+# Actor-id sets mirroring the two queues so duplicate-intent checks stay O(1) per submit.
+var _pending_move_actors: Dictionary[int, bool] = {}
+var _pending_attack_actors: Dictionary[int, bool] = {}
+# Ascending actor ids; rebuilt as a fresh array whenever membership changes.
+var _sorted_ids_cache: Array[int] = []
+var _sorted_ids_dirty: bool = true
 var _pending_stat_changes: Array[StatChangeCommand] = []
 var _pending_boundary_actions: Array[Dictionary] = []
 var _sources: Array[IntentSource] = []
@@ -116,10 +122,13 @@ func stop() -> void:
 	for action: Dictionary in _pending_boundary_actions:
 		boundary_action_completed.emit(int(action.action_id), null)
 	_combatants.clear()
+	_sorted_ids_dirty = true
 	_last_sequence.clear()
 	_delivered_hit_keys.clear()
 	_pending_moves.clear()
 	_pending_attacks.clear()
+	_pending_move_actors.clear()
+	_pending_attack_actors.clear()
 	_pending_stat_changes.clear()
 	_pending_boundary_actions.clear()
 	_sources.clear()
@@ -248,6 +257,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		combatant.move_speed = state.final_stats().move_speed
 		combatant.attack_range = normal.range_units
 	_combatants[_next_actor_id] = combatant
+	_sorted_ids_dirty = true
 	_next_actor_id += 1
 	if (_typed_attempt and spawn.team == Combatant.Team.PLAYER and spawn.effective_primary != null
 			and _character_id != &"" and spawn.character_id == _character_id
@@ -292,6 +302,7 @@ func remove_actor(ref: ActorRef) -> bool:
 	if combatant == null:
 		return false
 	_combatants.erase(ref.actor_id)
+	_sorted_ids_dirty = true
 	_last_sequence.erase(ref.actor_id)
 	_forget_typed_actor(ref)
 	return true
@@ -368,6 +379,7 @@ func submit_move(intent: MoveIntent) -> StringName:
 		return code
 	_record_sequence(intent.header)
 	_pending_moves.append(intent)
+	_pending_move_actors[intent.header.actor.actor_id] = true
 	return &""
 
 
@@ -391,6 +403,7 @@ func submit_attack(intent: AttackIntent) -> StringName:
 		if intent.action_id != &"":
 			return IntentRejection.INVALID_PAYLOAD
 		_pending_attacks.append(intent)
+		_pending_attack_actors[intent.header.actor.actor_id] = true
 	_record_sequence(intent.header)
 	return &""
 
@@ -817,6 +830,8 @@ func step() -> StepResult:
 	var attacks: Array[AttackIntent] = _pending_attacks.duplicate()
 	_pending_moves.clear()
 	_pending_attacks.clear()
+	_pending_move_actors.clear()
+	_pending_attack_actors.clear()
 	moves.sort_custom(_move_before)
 	attacks.sort_custom(_attack_before)
 	var action_diag := ValidationResult.new()
@@ -1110,6 +1125,7 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 				ambiguous = ambiguous or retired != null
 				retired = witness
 		_combatants.erase(death.actor.actor_id)
+		_sorted_ids_dirty = true
 		_last_sequence.erase(death.actor.actor_id)
 		_forget_typed_actor(death.actor)
 	if _dispatch_depth == 1:
@@ -1153,14 +1169,8 @@ func _check_intent(
 
 func _has_pending(actor_id: int, kind: IntentHeader.Kind) -> bool:
 	if kind == IntentHeader.Kind.MOVE:
-		for move: MoveIntent in _pending_moves:
-			if move.header.actor.actor_id == actor_id:
-				return true
-	else:
-		for attack: AttackIntent in _pending_attacks:
-			if attack.header.actor.actor_id == actor_id:
-				return true
-	return false
+		return _pending_move_actors.has(actor_id)
+	return _pending_attack_actors.has(actor_id)
 
 
 func _record_sequence(header: IntentHeader) -> void:
@@ -1180,12 +1190,17 @@ func _find(ref: ActorRef) -> Combatant:
 	return combatant
 
 
+## Callers only iterate; membership changes swap in a new array, so a loop that erases combatants
+## keeps walking the array it started with.
 func _sorted_ids() -> Array[int]:
-	var ids: Array[int] = []
-	for id: int in _combatants:
-		ids.append(id)
-	ids.sort()
-	return ids
+	if _sorted_ids_dirty:
+		var ids: Array[int] = []
+		for id: int in _combatants:
+			ids.append(id)
+		ids.sort()
+		_sorted_ids_cache = ids
+		_sorted_ids_dirty = false
+	return _sorted_ids_cache
 
 
 static func _move_before(a: MoveIntent, b: MoveIntent) -> bool:

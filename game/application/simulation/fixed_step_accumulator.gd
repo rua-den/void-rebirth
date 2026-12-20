@@ -6,6 +6,8 @@ extends RefCounted
 
 const MAX_FRAME_DELTA: float = 0.25
 const BASE_MAX_STEPS_PER_FRAME: int = 5
+## Backlog carried across frames after a wall-time budget stop, in steps per unit of speed.
+const MAX_CARRY_STEPS_PER_SPEED_UNIT: int = 2
 const ALLOWED_TIME_SCALES: Array[int] = [1, 2, 4]
 const W1_TIME_SCALES: Array[int] = [1, 2, 3, 4]
 
@@ -40,6 +42,16 @@ func accumulated() -> float:
 
 func clear() -> void:
 	_accumulator = 0.0
+
+
+## Returns whole steps that were granted but not run (wall-time budget) to the accumulator so they
+## run on the next frame. The carried backlog is bounded to one frame of steps at the current speed;
+## anything beyond that is dropped so a machine that cannot keep up runs slower instead of spiralling.
+func defer_steps(count: int) -> void:
+	if count <= 0:
+		return
+	var carry_limit: float = float(_time_scale) * CombatConstants.DT * float(MAX_CARRY_STEPS_PER_SPEED_UNIT)
+	_accumulator = minf(_accumulator + float(count) * CombatConstants.DT, maxf(carry_limit, _accumulator))
 
 
 ## Number of fixed steps to run for this frame. Non-finite or non-positive deltas add nothing.
