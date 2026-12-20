@@ -4,7 +4,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- `develop/v1.0.1` at `86268b0` contains:
+- `develop/v1.0.1` at `50d728b` contains (UI-E merged after the `86268b0` gate; WP10 runs the gate on `50d728b`):
   - the review fixes `50a3a42`;
   - the merged plan;
   - the skill-tree preview `12af17b`;
@@ -20,6 +20,7 @@ This file is the resume point when an orchestration session stops on a usage lim
   - UI-A menu/screens `ed970f2` (loadout grid, attributes, mastery, gold START with reason, hero details, matched Pack/Skill Tree plates);
   - UI-B combat HUD `1c17cdb` (top HUD ~100 px at 1080p, labelled ATK/MAG/DEF/RES chips, in-combat PACK button, floating toasts, change-only updates; 3 fix rounds);
   - UI-D follow-up `836480f` (subtle footer caption, HUD spacing, literal CHOOSE RANK I CLASS, Rank I picker blocks START/PACK/SKILL TREE, opaque Pack popup, token cleanup);
+  - UI-E menu fit `be54312` (only the character column scrolls; START/PACK/SKILL TREE/CHOOSE RANK I CLASS and footer always on screen; Tester PASS 1424 tests, 20 rendered runs).
   - P0-WP12 catch-up hitch `aa9da4b` (24 ms per-frame sim budget on the engine `_process` path only, bounded backlog, O(1) intent check, single item-graph decode per reward step). Rendered 4× wave 15: p99 39.5 ms, max 136 ms; sim work max 36 ms vs base 77–176 ms. Under overload 4× may run slower than 4× (nit N1).
 - Every merged slice has an exact-SHA Tester PASS and a Reviewer report with no open must-fix.
 - The integrated regression on `86268b0` passed in one uninterrupted run: 63 suites, 1,427 GUT tests, 0 failures. Evidence `D:/stu/void-rebirth-recovery/p0/integ-86268b086ef4316ce7755a1c8e046ef29bf77327/`.
@@ -34,7 +35,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| `task/ui-e-menu-fit` | `D:/stu/repo/void-rebirth-wt/dev-ui-d` | Fix pre-existing (since UI-A) menu footer/QUIT pushed off-screen for a Lv.30 profile with attribute points; plus UID-01..03 | Tester + Reviewer |
+| (none — WP10) | `D:/stu/repo/void-rebirth-wt/tester-wp10` | P0-WP10 stage gate on `50d728b`: fresh-context Reviewer GO/HOLD over `c9f94fd..50d728b`; Tester canonical gate + gate-10 captures (Rank I choice/confirm/committed, Pack full) | Commit captures to `docs/wiki/media/<sha>/`, record P0 verdict |
 
 ## Queue
 
