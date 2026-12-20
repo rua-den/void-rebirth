@@ -63,12 +63,13 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 		_problem(diag, "profile", "Invalid item graph field types.")
 		return null
 	var items: Dictionary = {}
+	var checked_templates: Dictionary = {}
 	var raw_items: Dictionary = profile["item_instances"]
 	for key: Variant in raw_items:
 		if not key is String or not raw_items[key] is Dictionary:
 			_problem(diag, "item_instances", "Expected string ID and item object.")
 			return null
-		var item := _decode_item(key, raw_items[key], catalog, diag)
+		var item := _decode_item(key, raw_items[key], catalog, diag, checked_templates)
 		if item == null:
 			return null
 		items[StringName(key)] = item
@@ -111,7 +112,7 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 
 
 static func _decode_item(id: String, rec: Dictionary, catalog: Dictionary,
-		diag: ValidationResult) -> V101ItemInstance:
+		diag: ValidationResult, checked_templates: Dictionary = {}) -> V101ItemInstance:
 	if not _exact_keys(rec, ITEM_FIELDS) or not rec.get("instance_id") is String \
 			or rec["instance_id"] != id or not rec.get("template_id") is String \
 			or not rec.get("quality_id") is String \
@@ -132,8 +133,12 @@ static func _decode_item(id: String, rec: Dictionary, catalog: Dictionary,
 		diag.add(CODE_MISSING_TEMPLATE, "v101_item_wire", "item_instances." + id + ".template_id",
 			"Saved item requires template '%s', unavailable in the bound catalog." % template_id)
 		return null
-	return V101ItemInstance.create(StringName(id), template, StringName(rec["quality_id"]),
-		int(rec["roll_schema_version"]), main, affixes, diag)
+	var already_checked: bool = checked_templates.has(template_id)
+	var created := V101ItemInstance.create(StringName(id), template, StringName(rec["quality_id"]),
+		int(rec["roll_schema_version"]), main, affixes, diag, already_checked)
+	if created != null:
+		checked_templates[template_id] = true  # create ran template.validate() or it was already checked
+	return created
 
 
 static func _decode_rows(raw: Array, affix: bool, diag: ValidationResult) -> Array[ItemRolledValue]:

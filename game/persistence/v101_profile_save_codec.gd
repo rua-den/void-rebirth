@@ -49,12 +49,14 @@ static func new_character(id: String, seed: int) -> Dictionary:
 
 ## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
 ## W1 has no production class-skill catalog; default rejects unknown learned skills.
+## `check_items` false skips the item-graph decode for a caller that decodes the same candidate
+## itself before publishing (the in-step reward transaction); every other caller keeps the default.
 static func validate(profile: Dictionary, catalog: Dictionary,
-		skill_catalog: Dictionary = {}) -> ValidationResult:
+		skill_catalog: Dictionary = {}, check_items: bool = true) -> ValidationResult:
 	var diag := ValidationResult.new()
 	var normalized: Dictionary = SaveWireNumbers.normalize(profile)
 	_validate_envelope(normalized, skill_catalog, diag, false)
-	if diag.is_valid():
+	if diag.is_valid() and check_items:
 		V101ItemWireCodec.decode(normalized, catalog, diag)
 	return diag
 

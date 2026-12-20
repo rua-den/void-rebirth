@@ -15,11 +15,13 @@ var _affixes: Array[ItemRolledValue] = []
 
 static func create(id: StringName, template: V101ItemTemplate, quality: StringName,
 		schema_version: int, main: Array[ItemRolledValue], affixes: Array[ItemRolledValue],
-		diagnostics: ValidationResult) -> V101ItemInstance:
+		diagnostics: ValidationResult, template_validated: bool = false) -> V101ItemInstance:
 	if template == null or not V101ItemTemplate.valid_id(id) or schema_version != template.roll_schema_version:
 		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, String(id), "instance", "Invalid ID, template or roll schema.")
 		return null
-	var issues := template.validate()
+	# `template_validated`: the caller already ran template.validate() on this exact object
+	# (a catalog detached by detach_catalog, or earlier in the same decode pass).
+	var issues := ValidationResult.new() if template_validated else template.validate()
 	if not issues.is_valid() or not template.allowed_quality_ids.has(quality):
 		diagnostics.merge(issues)
 		diagnostics.add(ValidationResult.CODE_UNKNOWN_KIND, String(id), "quality_id", "Invalid template or unsupported quality.")

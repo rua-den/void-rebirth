@@ -280,12 +280,12 @@ func _load_candidate(result: SaveLoadResult) -> SaveLoadResult:
 
 ## No disk I/O: in-memory reward commits and durable writes use the same
 ## V2 catalog binding and application-specific checks. Supply normalized wire values.
-func validate_v101_candidate(data: Dictionary) -> ValidationResult:
+func validate_v101_candidate(data: Dictionary, check_items: bool = true) -> ValidationResult:
 	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
 		var wrong_binding := ValidationResult.new()
 		wrong_binding.add(ValidationResult.CODE_UNKNOWN_KIND, "storage", "checkpoint", "Expected a bound V2 store.")
 		return wrong_binding
-	var diagnostics := V101ProfileSaveCodec.validate(data, _v101_catalog, _v101_skill_catalog)
+	var diagnostics := V101ProfileSaveCodec.validate(data, _v101_catalog, _v101_skill_catalog, check_items)
 	if diagnostics.is_valid() and candidate_validator.is_valid():
 		var issues: ValidationResult = candidate_validator.call(data.duplicate(true))
 		if issues == null:
