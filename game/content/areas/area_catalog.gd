@@ -44,8 +44,15 @@ func validate() -> ValidationResult:
 		if area != null:
 			result.merge(area.validate())
 	for index: int in 3:
-		if index >= areas.size() or not areas[index].populated:
+		if index >= areas.size() or areas[index] == null or not areas[index].populated:
 			result.add(ValidationResult.CODE_NULL_VALUE, "area_catalog", "areas", "Area %02d must be populated." % (index + 1))
+	for area: AreaDefinition in areas:
+		if area == null or not area.populated:
+			continue
+		if area.boss_id == &"" or area.roster.is_empty() or (area.id != &"area_01" and not area.roster.has(area.new_archetype_id)):
+			result.add(ValidationResult.CODE_EMPTY_ID, "area_catalog", "area_content", "Populated area requires boss and roster ids.")
+		if area.previous_archetype_id != &"" and not area.roster.has(area.previous_archetype_id):
+			result.add(ValidationResult.CODE_EMPTY_ID, "area_catalog", "area_content", "Previous archetype must be in roster.")
 	return result
 
 ## Ordinary composition or boss lookup. Empty means an unknown/unpopulated area
@@ -55,7 +62,7 @@ func wave_counts(area_id: StringName, wave: int) -> Dictionary:
 	if area == null or not area.populated or wave < 1 or wave > area.final_wave:
 		return {}
 	if wave == area.boss_wave:
-		return {area.boss_id: 1, &"swarmer": WaveFixture.BOSS_ESCORT_COUNT} if area.id == &"area_01" else {area.boss_id: 1}
+		return {area.boss_id: 1, &"grunt": WaveFixture.BOSS_ESCORT_COUNT} if area.id == &"area_01" else {area.boss_id: 1}
 	if area.id != &"area_01" and wave > 20:
 		return {}
 	if area.id == &"area_01":
