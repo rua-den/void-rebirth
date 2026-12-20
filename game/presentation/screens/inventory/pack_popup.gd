@@ -126,6 +126,9 @@ class Surface extends VBoxContainer:
 	func _draw() -> void:
 		var area := Rect2(-SURFACE_BLEED, size + SURFACE_BLEED * 2.0)
 		draw_style_box(Look.frame(VoidTokens.PANEL, VoidTokens.PANEL_EDGE, 1, VoidTokens.RADIUS_PANEL), area)
+		draw_texture_rect(UiStyle.sheen_texture(), Rect2(area.position + Vector2(1.0, 1.0), Vector2(area.size.x - 2.0, 120.0)), false)
+		# Same gold hairline as the menu section headers, in the gap under the header row.
+		draw_texture_rect(UiStyle.hairline_texture(), Rect2(0.0, HEADER_HEIGHT + 4.0, size.x, 2.0), false)
 		var edge: Color = VoidTokens.GOLD_DEEP
 		var span := 16.0
 		var inset := 6.0

@@ -107,6 +107,24 @@ func hud_button(caption: String, icon_name: String, action: Callable) -> Button:
 	return button
 
 
+## Per-card content margins (left/top, -1 keeps the theme value) on a private copy of each state box.
+static func card_margins(button: Button, left: float = -1.0, top: float = -1.0) -> void:
+	# Theme variations only resolve once the card is in the tree.
+	if not button.is_inside_tree():
+		button.ready.connect(card_margins.bind(button, left, top), CONNECT_ONE_SHOT)
+		return
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var source := button.get_theme_stylebox(state)
+		if source == null:
+			continue
+		var box := source.duplicate() as StyleBox
+		if left >= 0.0:
+			box.content_margin_left = left
+		if top >= 0.0:
+			box.content_margin_top = top
+		button.add_theme_stylebox_override(state, box)
+
+
 ## Disabled commands are skipped by keyboard focus as well as ignoring clicks.
 static func set_disabled(button: Button, disabled: bool) -> void:
 	button.disabled = disabled

@@ -5,6 +5,11 @@ const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
 const CARD_HEIGHT: float = 196.0
 const ART_TOP: float = 10.0
 const ART_BOTTOM: float = 122.0
+## The selected area gets a larger art band; locked areas stay compact and quiet.
+const FEATURE_CARD_HEIGHT: float = 270.0
+const FEATURE_ART_BOTTOM: float = 190.0
+const QUIET_CARD_HEIGHT: float = 128.0
+const QUIET_ART_BOTTOM: float = 70.0
 
 ## World cards from the read model. Every flag (unlocked / selectable / playable) is read, never
 ## derived here; the card is a Button so mouse and keyboard share one path to `select_area`.
@@ -42,11 +47,22 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	card.set_meta("card_state", state)
 	card.theme_type_variation = &"CardButton"
 	card.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	card.custom_minimum_size = Vector2(0.0, CARD_HEIGHT)
+	var art_bottom: float = ART_BOTTOM
+	var card_height: float = CARD_HEIGHT
+	if state == &"selected":
+		art_bottom = FEATURE_ART_BOTTOM
+		card_height = FEATURE_CARD_HEIGHT
+	elif not available:
+		art_bottom = QUIET_ART_BOTTOM
+		card_height = QUIET_CARD_HEIGHT
+	card.custom_minimum_size = Vector2(0.0, card_height)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Widgets.set_disabled(card, not available or not profile_ready)
 	if state == &"selected":
 		widgets.mark_selected(card)
+	Widgets.card_margins(card, -1.0, art_bottom + 12.0)
+	if not available:
+		card.modulate = Color(1.0, 1.0, 1.0, 0.72)
 
 	var art := AreaArt.new()
 	art.locked = not available
@@ -54,7 +70,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	art.offset_left = 10.0
 	art.offset_right = -10.0
 	art.offset_top = ART_TOP
-	art.offset_bottom = ART_BOTTOM
+	art.offset_bottom = art_bottom
 	card.add_child(art)
 
 	var title_text: String = String(area.get("display_name", id)).to_upper() if available else "NEXT AREA"
@@ -62,8 +78,8 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	title.offset_left = 24.0
-	title.offset_top = ART_BOTTOM - 40.0
-	title.offset_bottom = ART_BOTTOM - 6.0
+	title.offset_top = art_bottom - 40.0
+	title.offset_bottom = art_bottom - 6.0
 	card.add_child(title)
 
 	if available:

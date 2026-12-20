@@ -37,9 +37,11 @@ func _run() -> void:
 	await _shot("02-pack-popup")
 	await _press_first(main, "Item_*")
 	await _shot("03-pack-item-compare")
+	await _press_first(main, "Equip_*")
 	await _press(main, "PackClose")
+	await _shot("04-menu-equipped")
 	await _press(main, "OpenSkillTree")
-	await _shot("04-skill-tree")
+	await _shot("05-skill-tree")
 	await _frames(2)
 	print("UI_CAPTURE saved=", _saved.size(), " failures=", _failures.size())
 	for line: String in _failures:
