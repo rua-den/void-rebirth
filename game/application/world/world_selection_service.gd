@@ -126,7 +126,9 @@ func stop_or_leave() -> void:
 func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session_generation: int = 0) -> bool:
 	if run == null or app_state != AppState.RUN_ACTIVE:
 		return false
-	if _bound_run != null and _bound_run != run:
+	# A run is a single immutable binding.  Reconfiguring even the same object
+	# would let a caller rewrite the owner tuple after events were published.
+	if _bound_run != null:
 		return false
 	var area := catalog.find(active_area_id)
 	if area == null:
@@ -149,7 +151,7 @@ func consume_wave_completed(event: ConquestEvent) -> Result:
 	if event == null or event.type != ConquestEvent.WAVE_COMPLETED or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST:
 		return Result.INVALID_COMPLETION
 	var area := catalog.find(active_area_id)
-	if area == null or event.attempt_id != active_attempt_id or event.wave >= area.boss_wave or not _event_belongs(event):
+	if area == null or event.wave >= area.boss_wave or not _event_belongs(event) or event.attempt_id != active_attempt_id:
 		return Result.INVALID_COMPLETION
 	var expected_identity := StringName("completed|a%d|w%d|c%d" % [event.attempt_id, event.wave, event.cycle])
 	if event.identity != expected_identity:
@@ -164,7 +166,7 @@ func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result
 		return Result.INVALID_COMPLETION
 	var area := catalog.find(active_area_id)
 	var expected_identity := StringName("conquest_completed|a%d|w%d" % [event.attempt_id, event.wave])
-	if area == null or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.attempt_id != active_attempt_id or event.wave != area.final_wave or event.identity != expected_identity or not _event_belongs(event):
+	if area == null or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.wave != area.final_wave or event.identity != expected_identity or not _event_belongs(event) or event.attempt_id != active_attempt_id:
 		return Result.INVALID_COMPLETION
 	var scoped_completion_id := StringName("%s|%s" % [active_area_id, event.identity])
 	if _completion_ids.has(scoped_completion_id):
@@ -174,7 +176,8 @@ func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result
 		return Result.INVALID_COMPLETION
 	if level >= 0:
 		character_level = level
-	progression.record_boss_clear(active_area_id, event.wave, catalog)
+	if _has_area_rows() and not progression.record_boss_clear(active_area_id, event.wave, catalog):
+		return Result.INVALID_COMPLETION
 	var next_area: AreaDefinition = catalog.next_after(active_area_id)
 	if next_area == null:
 		_completion_ids[scoped_completion_id] = true
@@ -208,10 +211,16 @@ func _level_gate_met(area: AreaDefinition) -> bool:
 func _event_belongs(event: ConquestEvent) -> bool:
 	if not _has_area_rows():
 		return true
+	# AreaCatalog events must come from the one run bound to this service.  The
+	# attempt may advance on retry without rebinding the run; stale events from
+	# the prior attempt must still fail closed.
+	if _bound_run == null or event.attempt_id != _bound_run.attempt_id or event.cycle != 0:
+		return false
 	if event.area_id != active_area_id:
 		return false
-	if owner_character_id != &"" and event.character_id != owner_character_id:
+	if event.character_id != owner_character_id:
 		return false
-	if owner_session_generation != 0 and event.session_generation != owner_session_generation:
+	if event.session_generation != owner_session_generation:
 		return false
+	active_attempt_id = _bound_run.attempt_id
 	return true

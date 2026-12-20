@@ -30,3 +30,47 @@ func test_area_specific_conquest_transitions_to_area_specific_farm_wave() -> voi
 	var direct := ConquestRun.new()
 	direct.begin_farm(2, 15, 21)
 	assert_eq(direct.wave, 15)
+
+func test_distinct_boss_clears_increment_once_and_stale_retry_is_rejected() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.start(1, 1), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_1", 1))
+	state.areas[&"area_01"]["next_wave"] = 30
+	var first := _boss_event(1, &"char_1", 1)
+	assert_eq(service.consume_conquest_completed(first), WorldSelectionService.Result.OK)
+	assert_eq(service.consume_conquest_completed(first), WorldSelectionService.Result.OK)
+	assert_eq(int(state.area_progress(&"area_01")["boss_clears"]), 1)
+	run.fail(&"test_retry")
+	assert_eq(run.retry(2).size(), 1)
+	var stale := _boss_event(1, &"char_1", 1)
+	assert_eq(service.consume_conquest_completed(stale), WorldSelectionService.Result.INVALID_COMPLETION)
+	var rematch := _boss_event(2, &"char_1", 1)
+	assert_eq(service.consume_conquest_completed(rematch), WorldSelectionService.Result.OK)
+	assert_eq(int(state.area_progress(&"area_01")["boss_clears"]), 2)
+
+func _boss_event(attempt: int, character: StringName, generation: int) -> ConquestEvent:
+	var event := ConquestEvent.new()
+	event.type = ConquestEvent.CONQUEST_COMPLETED
+	event.attempt_id = attempt
+	event.wave = 30
+	event.cycle = 0
+	event.identity = StringName("conquest_completed|a%d|w30" % attempt)
+	event.area_id = &"area_01"
+	event.character_id = character
+	event.session_generation = generation
+	return event
+
+func test_direct_farm_uses_configured_area_wave() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	state.record_boss_clear(&"area_01", 30, catalog)
+	var service := WorldSelectionService.new(catalog, state)
+	service.set_character_level(10)
+	assert_eq(service.start_farm(2, false, 10), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_1", 2))
+	assert_true(run.farm)
+	assert_eq(run.wave, 20)

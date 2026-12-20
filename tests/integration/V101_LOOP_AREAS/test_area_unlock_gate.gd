@@ -23,6 +23,37 @@ func test_boss_and_level_gates_can_arrive_in_either_order() -> void:
 	service.set_character_level(20)
 	assert_true(state.contains(&"area_03"))
 
+func test_level_before_boss_does_not_unlock_area() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	service.set_character_level(10)
+	assert_false(state.contains(&"area_02"))
+	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.LOCKED_AREA)
+
+func test_area_events_require_exact_bound_owner_generation_and_cycle_zero() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.start(1, 1), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_1", 7))
+	assert_false(service.configure_run(run, &"char_1", 7), "same-run rebinding is rejected")
+	var event := ConquestEvent.new()
+	event.type = ConquestEvent.WAVE_COMPLETED
+	event.attempt_id = 1
+	event.wave = 1
+	event.cycle = 1
+	event.identity = &"completed|a1|w1|c1"
+	event.area_id = &"area_01"
+	event.character_id = &"char_1"
+	event.session_generation = 7
+	assert_eq(service.consume_wave_completed(event), WorldSelectionService.Result.INVALID_COMPLETION)
+	event.cycle = 0
+	event.identity = &"completed|a1|w1|c0"
+	event.character_id = &"char_2"
+	assert_eq(service.consume_wave_completed(event), WorldSelectionService.Result.INVALID_COMPLETION)
+
 func _clear(service: WorldSelectionService, run: ConquestRun, final_wave: int, level: int) -> void:
 	for current_wave in range(1, final_wave + 1):
 		var events := run.step(true, 0, 0, current_wave == final_wave)

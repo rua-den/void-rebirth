@@ -56,17 +56,18 @@ func unlock(area_id: StringName, catalog: WorldCatalog) -> bool:
 
 func record_boss_clear(area_id: StringName, wave: int, catalog: WorldCatalog) -> bool:
 	var area := catalog.find(area_id)
-	if area == null or not area.populated or wave != area.boss_wave:
+	if area == null or not area.populated or not contains(area_id) or wave != area.boss_wave:
 		return false
 	if area.unlock_requires_area_id != &"" and not is_cleared(area.unlock_requires_area_id):
 		return false
 	var row := area_progress(area_id)
-	var was_cleared := bool(row.get("cleared", false))
 	if row.is_empty():
 		row = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	row["next_wave"] = area.final_wave
 	row["cleared"] = true
-	row["boss_clears"] = int(row.get("boss_clears", 0)) + (0 if was_cleared else 1)
+	# The service de-duplicates one event identity; each later accepted boss
+	# clear (for example a rematch/new attempt) is a distinct clear.
+	row["boss_clears"] = int(row.get("boss_clears", 0)) + 1
 	areas[area_id] = row
 	if area_id == &"area_01":
 		foundation_complete = true
@@ -74,7 +75,7 @@ func record_boss_clear(area_id: StringName, wave: int, catalog: WorldCatalog) ->
 
 func record_wave_completed(area_id: StringName, wave: int, catalog: WorldCatalog) -> bool:
 	var area := catalog.find(area_id)
-	if area == null or not area.populated or wave < 1 or wave >= area.boss_wave:
+	if area == null or not area.populated or not contains(area_id) or wave < 1 or wave >= area.boss_wave:
 		return false
 	var row := area_progress(area_id)
 	if row.is_empty() or bool(row.get("cleared", false)):
@@ -159,7 +160,9 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s" % area.id, "Cleared area must retain boss proof.")
 		if not cleared and int(clears) > 0:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s" % area.id, "Uncleared area cannot retain boss clears.")
-		if cleared and int(next_wave) != area.boss_wave:
+		if cleared and area.id == &"area_01" and (int(next_wave) < 1 or int(next_wave) > area.final_wave):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s.next_wave" % area.id, "Cleared area frontier is outside the authored range.")
+		if cleared and area.id != &"area_01" and int(next_wave) != area.boss_wave:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s.next_wave" % area.id, "Cleared area must retain its boss boundary.")
 		if not contains(area.id) and (int(next_wave) != 1 or cleared or int(clears) != 0):
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s" % area.id, "Locked area cannot retain progression.")
@@ -198,13 +201,24 @@ func restore_legacy(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 	var next_wave: Variant = snapshot["next_wave"]
 	if (typeof(next_wave) != TYPE_INT and typeof(next_wave) != TYPE_FLOAT) or typeof(next_wave) == TYPE_BOOL or (typeof(next_wave) == TYPE_FLOAT and floor(next_wave) != next_wave):
 		return false
-	var ids: Array[StringName] = []
+	# Validate the raw legacy identities before any canonicalization.  In
+	# particular, ["area_02"] must not be repaired into the canonical prefix.
+	var raw_ids: Array[String] = []
 	for raw_id: Variant in snapshot["area_unlocks"]:
 		if typeof(raw_id) != TYPE_STRING:
 			return false
-		ids.append(StringName(raw_id))
-	if bool(snapshot["conquest_complete"]) != ids.has(&"area_02"):
+		raw_ids.append(raw_id)
+	var ids: Array[StringName] = []
+	for raw_id: String in raw_ids:
+		var id := StringName(raw_id)
+		if not catalog.find(id) or (catalog is AreaCatalog and not catalog.find(id).populated) or ids.has(id):
+			return false
+		ids.append(id)
+	if not ids.has(&"area_01") or ids.size() > 2 or (ids.size() == 2 and not ids.has(&"area_02")) \
+			or bool(snapshot["conquest_complete"]) != ids.has(&"area_02"):
 		return false
+	# The codec accepts the two canonical IDs in either order; detached state
+	# stores the ordered prefix after all raw IDs have passed validation.
 	if ids.has(&"area_02"):
 		ids = [&"area_01", &"area_02"]
 	var candidate := WorldProgressionState.new()

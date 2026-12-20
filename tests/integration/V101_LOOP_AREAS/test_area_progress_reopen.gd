@@ -40,3 +40,44 @@ func test_service_records_ordered_ordinary_wave_progress() -> void:
 	event.session_generation = 1
 	assert_eq(service.consume_wave_completed(event), WorldSelectionService.Result.OK)
 	assert_eq(int(state.area_progress(&"area_01")["next_wave"]), 2)
+
+func test_legacy_adapter_validates_ids_before_canonicalizing_and_preserves_frontier() -> void:
+	var catalog := AreaCatalog.production()
+	for frontier in [1, 15, 30]:
+		var snapshot := {"next_wave": frontier, "conquest_complete": true,
+				"area_unlocks": ["area_02", "area_01"]}
+		var restored := WorldProgressionState.from_legacy_snapshot(snapshot, catalog)
+		assert_not_null(restored)
+		assert_eq(int(restored.area_progress(&"area_01")["next_wave"]), frontier)
+	assert_null(WorldProgressionState.from_legacy_snapshot({"next_wave": 1, "conquest_complete": true,
+				"area_unlocks": ["area_02"]}, catalog))
+	assert_null(WorldProgressionState.from_legacy_snapshot({"next_wave": 1, "conquest_complete": false,
+				"area_unlocks": ["area_01", "area_01"]}, catalog))
+
+func test_locked_and_reserved_progress_writes_fail_closed() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	assert_false(state.record_wave_completed(&"area_02", 1, catalog))
+	assert_false(state.record_boss_clear(&"area_02", 21, catalog))
+	assert_false(state.record_wave_completed(&"area_04", 1, catalog))
+	var before := state.wire_snapshot(catalog)
+	var partial := before.duplicate(true)
+	partial["areas"]["area_01"].erase("cleared")
+	assert_false(state.restore_wire_snapshot(partial, catalog))
+	assert_eq(state.wire_snapshot(catalog), before)
+
+func test_json_mid_area_resume_keeps_frontier_and_owner_scope() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	state.record_boss_clear(&"area_01", 30, catalog)
+	state.unlock_eligible(catalog, 10)
+	state.areas[&"area_02"]["next_wave"] = 20
+	var reopened := WorldProgressionState.from_wire_snapshot(JSON.parse_string(JSON.stringify(state.wire_snapshot(catalog))), catalog)
+	assert_not_null(reopened)
+	var service := WorldSelectionService.new(catalog, reopened)
+	service.set_character_level(10)
+	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.OK)
+	assert_eq(service.start(9, 10), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_2", 4))
+	assert_eq(run.wave, 20)
