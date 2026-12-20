@@ -506,7 +506,11 @@
     {
       "id": "V101_LOOP_PRIMITIVES",
       "scripts": [
-        "tests/unit/V101_LOOP_PRIMITIVES/test_actor_facing.gd"
+        "tests/unit/V101_LOOP_PRIMITIVES/test_actor_facing.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_impact_shape.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_telegraph.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_ground_zone.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd"
       ]
     },
     {

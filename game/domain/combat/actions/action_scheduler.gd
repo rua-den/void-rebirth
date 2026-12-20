@@ -224,6 +224,27 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	if windup < 0 or recovery < 0 or cooldown < 0:
 		return IntentRejection.INVALID_PAYLOAD
 	var end_tick := tick + windup + recovery
+	var area_shape: ImpactShape = null
+	var area_telegraph: TelegraphedImpact = null
+	var area_zone: GroundZone = null
+	if action.definition.area_shape != null:
+		var minimum_warning := TelegraphedImpact.MIN_BOSS_WARNING_TICKS if action.definition.area_boss else TelegraphedImpact.MIN_WARNING_TICKS
+		if windup < minimum_warning:
+			return IntentRejection.INVALID_PAYLOAD
+		area_shape = action.definition.area_shape.duplicate_shape()
+		area_shape.center = source.position if action.definition.area_center_source else target.position
+		if area_shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE]:
+			var aim := source.position.direction_to(target.position)
+			area_shape.facing = ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else source.facing)
+		var identity := StringName("%s/%d/%d" % [String(action.definition.action_id), source.actor_id(), _next_sequence])
+		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss)
+		if area_telegraph == null:
+			return IntentRejection.INVALID_PAYLOAD
+		if action.definition.area_zone_duration_ticks > 0:
+			area_zone = GroundZone.create(identity, area_shape, action.source, _attempt_id, tick + windup,
+				action.definition.area_zone_duration_ticks, action.definition.area_zone_pulse_interval_ticks)
+			if area_zone == null:
+				return IntentRejection.INVALID_PAYLOAD
 	var impacts: Array[int] = []
 	var previous := tick - 1
 	for authored: int in action.definition.impact_offsets:
@@ -257,6 +278,10 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	action.end_tick = end_tick
 	action.speed_bps = speed
 	action.impact_ticks = impacts
+	action.area_telegraph = area_telegraph
+	action.area_zone = area_zone
+	action.area_max_targets = action.definition.area_max_targets
+	action.area_zone_coefficient_bps = action.definition.area_zone_coefficient_bps
 	if cooldown > 0:
 		var groups: Dictionary = _cooldowns.get(action.source.actor_id, {})
 		groups[action.definition.cooldown_group] = tick + cooldown
@@ -287,7 +312,10 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 			reason = IntentRejection.INVALID_PAYLOAD
 	else:
 		target = _find(action.target, combatants)
-		reason = _validate_target(source, target, release.definition)
+		if release.definition.area_shape != null:
+			reason = IntentRejection.ACTOR_DEAD if source == null or not source.is_alive() else &""
+		else:
+			reason = _validate_target(source, target, release.definition)
 		if reason == &"" and release.definition.freeze_projectile_heading:
 			var heading := source.position.direction_to(target.position)
 			if not heading.is_finite() or not heading.is_normalized():
@@ -309,7 +337,7 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		_missed.append(missed)
 		return
 	release.release_origin = source.position
-	release.release_target = action.release_target if release.carries_frozen_heading else target.position
+	release.release_target = action.release_target if release.carries_frozen_heading else (target.position if target != null else release.release_origin)
 	out.append(release if multi else release.duplicate_instance())
 
 

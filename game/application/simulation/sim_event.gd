@@ -45,6 +45,13 @@ var swept_target_center: Vector2 = Vector2.INF
 var projectile_contact_point: Vector2 = Vector2.INF
 ## Detached values for an admitted flight only; its actual impact remains independent.
 var trajectory: Dictionary = {}
+## Detached N1/N6 schedule facts published on the accepted start event.
+var area_telegraph_identity: StringName = &""
+var area_warning_tick: int = -1
+var area_impact_tick: int = -1
+var area_shape: ImpactShape
+var area_max_targets: int = 0
+var area_pulse_index: int = -1
 
 
 static func create(
