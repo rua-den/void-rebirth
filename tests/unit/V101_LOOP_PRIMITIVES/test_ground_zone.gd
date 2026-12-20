@@ -26,6 +26,16 @@ func test_membership_recomputed_and_duplicate_same_pulse_is_suppressed() -> void
 
 func test_cancel_and_invalid_attempt_scope_stop_future_pulses() -> void:
 	var zone := GroundZone.create(&"zone", ImpactShape.circle(Vector2.ZERO, 10.0), ActorRef.create(2, 1), 8, 0, 90, 30)
+	var exposed_shape := zone.get_shape()
+	exposed_shape.radius = -1.0
+	assert_true(zone.get_shape().is_valid(), "zone owns a detached valid shape")
+	assert_eq(zone.get_start_tick(), 0)
+	assert_eq(zone.get_duration_ticks(), 90)
+	assert_eq(zone.get_pulse_interval_ticks(), 30)
+	assert_false(zone.pulse_due(30, 9), "wrong attempt is rejected")
+	var fresh_zone := GroundZone.create(&"generation", ImpactShape.circle(Vector2.ZERO, 10.0), ActorRef.create(2, 1), 8, 0, 90, 30)
+	assert_eq(fresh_zone.pulse_targets(30, [_candidate(2, Vector2.ZERO)], 1, 1, 9).size(), 0)
+	assert_eq(fresh_zone.pulse_targets(30, [_candidate(2, Vector2.ZERO)], 1, 1).size(), 1)
 	zone.cancel()
 	assert_false(zone.pulse_due(30))
 	assert_eq(zone.pulse_targets(30, [_candidate(2, Vector2.ZERO)], 1, 1, 2).size(), 0)
