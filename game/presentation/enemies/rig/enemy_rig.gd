@@ -26,6 +26,10 @@ extends Node2D
 var flash: float = 0.0
 var enrage: float = 0.0
 var tone: float = 0.0
+## Level of detail set by the EnemyLayer from the crowd size: 0 full, 1 reduced, 2 minimal.
+## Only the cosmetic extras change (feathered outlines, rim lights, glow rings); the silhouette,
+## fill colours and pose are identical at every level.
+var detail: int = 0
 var hue: float = 0.0
 
 var _parts: Array[EnemyPart] = []
@@ -62,6 +66,16 @@ func set_look(p_flash: float, p_enrage: float, p_tone: float, p_hue: float) -> v
 	enrage = p_enrage
 	tone = p_tone
 	hue = p_hue
+	for part: EnemyPart in parts():
+		if part.shape != EnemyPart.Shape.NONE:
+			part.queue_redraw()
+
+
+func set_detail(level: int) -> void:
+	level = clampi(level, 0, 2)
+	if level == detail:
+		return
+	detail = level
 	for part: EnemyPart in parts():
 		if part.shape != EnemyPart.Shape.NONE:
 			part.queue_redraw()

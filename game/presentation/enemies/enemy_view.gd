@@ -66,6 +66,7 @@ var _paused: bool = false
 var _speed: int = 1
 var _dying_motes: Array[Vector2] = []
 var _head_top: float = 0.0
+var _frame: int = 0
 
 
 func _init() -> void:
@@ -125,6 +126,12 @@ func death_waiting_for_contact() -> bool:
 ## re-sample all animation tracks just to locate a chest anchor.
 func feedback_height() -> float:
 	return _head_top
+
+
+## Crowd level of detail (0 full .. 2 minimal), pushed by the EnemyLayer.
+func set_detail(level: int) -> void:
+	if _rig != null and _rig.enemy_id != &"hollow_warden":
+		_rig.set_detail(level)
 
 
 func set_reduced_cosmetics(enabled: bool) -> void:
@@ -298,11 +305,12 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 func _process(frame_delta: float) -> void:
 	if _paused:
 		return
-	advance(frame_delta * float(_speed))
+	_frame += 1
+	advance(frame_delta * float(_speed), _pose_due())
 
 
 ## Advances the presentation clock by `dt` seconds. _process feeds it; tests may call it.
-func advance(dt: float) -> void:
+func advance(dt: float, pose: bool = true) -> void:
 	# Already dead in the simulation, but retain the last displayed body
 	# until the acknowledged player strike reaches its visual contact.
 	if _rig == null or _death_waiting:
@@ -323,11 +331,23 @@ func advance(dt: float) -> void:
 			_burst_t = -1.0
 	if enraged:
 		_enrage_blend = minf(1.0, _enrage_blend + dt / _ENRAGE_BLEND)
-	_apply_pose()
+	if pose:
+		_apply_pose()
 	if _death_t >= 0.0:
 		queue_redraw()
 	if _burst_t >= 0.0 or _death_t >= 0.0:
 		_overlay.queue_redraw()
+
+
+## Plain walking/idling bodies in a dense crowd re-pose every 2nd or 3rd frame (staggered by actor
+## id). Any event animation, the boss and the first frames always pose every frame.
+func _pose_due() -> bool:
+	var level: int = _rig.detail if _rig != null else 0
+	if level == 0 or _rig.enemy_id == &"hollow_warden":
+		return true
+	if _attack_t >= 0.0 or _hurt_t > 0.0 or _death_t >= 0.0 or _burst_t >= 0.0 or enraged:
+		return true
+	return (_frame + absi(actor_ref.actor_id)) % (level + 1) == 0
 
 
 func _foot_state(i: int) -> Vector3:
@@ -373,13 +393,10 @@ func _draw() -> void:
 
 
 func _draw_shadow(radius: Vector2) -> void:
-	var rings: Array[Vector3] = [Vector3(1.18, 0.30, 0.0), Vector3(1.0, 0.62, 0.0), Vector3(0.66, 0.5, 0.0)]
-	for ring: Vector3 in rings:
-		var pts := PackedVector2Array()
-		for i in 24:
-			var a: float = TAU * float(i) / 24.0
-			pts.append(Vector2(cos(a) * radius.x * ring.x, sin(a) * radius.y * ring.x))
-		Batch.fan(self, Vector2.ZERO, pts, Color(0.01, 0.01, 0.03, ring.y))
+	# Three stacked ellipses (one batched primitive each) replace 36 fan quads and are smoother.
+	Batch.ellipse(self, Vector2.ZERO, radius.x * 1.18, radius.y * 1.18, Color(0.01, 0.01, 0.03, 0.30))
+	Batch.ellipse(self, Vector2.ZERO, radius.x, radius.y, Color(0.01, 0.01, 0.03, 0.62))
+	Batch.ellipse(self, Vector2.ZERO, radius.x * 0.66, radius.y * 0.66, Color(0.01, 0.01, 0.03, 0.5))
 
 
 func _draw_overlay(canvas: Node2D) -> void:
