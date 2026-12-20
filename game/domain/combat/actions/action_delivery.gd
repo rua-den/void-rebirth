@@ -100,7 +100,8 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 				# Admit the lingering schedule only with its accepted primary impact,
 				# and retain detached state so callers cannot cancel/preconsume it.
 				if release.area_zone != null:
-					_zones[release.delivery_key()] = {"zone": release.area_zone.duplicate_zone(), "action": release.duplicate_instance()}
+					_zones[release.delivery_key()] = {"zone": release.area_zone.duplicate_zone(), "action": release.duplicate_instance(),
+						"source_team": int(source.team)}
 				for area_index: int in area_targets.size():
 					var target: ActorRef = area_targets[area_index]
 					var area_hit := ActionImpact.create(release, tick)
@@ -186,8 +187,8 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 		var row: Dictionary = _zones[key]
 		var zone: GroundZone = row["zone"]
 		var parent: ActionInstance = row["action"]
-		var source := _find(parent.source, combatants)
-		if source == null or not zone.matches_attempt(_attempt_id):
+		var source_team: int = int(row.get("source_team", -1))
+		if not zone.matches_attempt(_attempt_id) or source_team < 0:
 			_zones.erase(key)
 			continue
 		var expired := tick >= zone.get_start_tick() + zone.get_duration_ticks()
@@ -199,7 +200,7 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 		if not candidates_ready:
 			candidates = _area_candidates(combatants)
 			candidates_ready = true
-		var targets := zone.pulse_targets(tick, candidates, int(source.team), parent.area_max_targets, _generation, _attempt_id)
+		var targets := zone.pulse_targets(tick, candidates, source_team, parent.area_max_targets, _generation, _attempt_id)
 		if not targets.is_empty():
 			var pulse_index := zone.pulse_count()
 			for target_index: int in targets.size():
@@ -390,7 +391,14 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 				or release.area_max_targets <= 0):
 			return false
 		if release.area_zone != null and (not release.area_zone.matches_attempt(_attempt_id)
-				or not release.area_zone.get_source().equals(release.source)):
+				or not release.area_zone.get_source().equals(release.source)
+				or release.area_zone.get_identity() != release.area_telegraph.get_identity()
+				or release.area_zone.get_start_tick() != release.area_telegraph.get_impact_tick()
+				or release.area_zone.get_duration_ticks() != release.definition.area_zone_duration_ticks
+				or release.area_zone.get_pulse_interval_ticks() != release.definition.area_zone_pulse_interval_ticks
+				or release.area_zone_coefficient_bps != release.definition.area_zone_coefficient_bps
+				or release.area_max_targets != release.definition.area_max_targets
+				or not _same_shape(release.area_zone.get_shape(), release.area_telegraph.get_shape())):
 			return false
 	elif release.area_telegraph != null or release.area_zone != null:
 		return false
@@ -427,6 +435,13 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 	elif release.pre_defense_total != ActionDamageMath.INVALID_TOTAL or release.source_effective_primary != null:
 		return false
 	return _damage_request(release, release.target).validate().is_valid()
+
+
+static func _same_shape(left: ImpactShape, right: ImpactShape) -> bool:
+	return (left != null and right != null and left.kind == right.kind and left.center == right.center
+		and left.facing == right.facing and left.radius == right.radius
+		and left.inner_radius == right.inner_radius and left.range_units == right.range_units
+		and left.width == right.width and left.half_angle_radians == right.half_angle_radians)
 
 
 static func _damage_request(action: ActionInstance, victim: ActorRef) -> DamageRequest:

@@ -107,6 +107,28 @@ func test_zone_has_six_pulses_and_no_replay_after_attempt_reset() -> void:
 	assert_eq(host.actor_state(target).hp(), 810, "first hit plus six zone pulses use one HP authority")
 	host.stop()
 
+func test_zone_pulses_survive_source_removal_and_keep_captured_team() -> void:
+	var host := _host()
+	var def := _area_def(true)
+	var source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, def)
+	var target := _spawn(host, Combatant.Team.ENEMY, Vector2(10, 0), def, 1000)
+	var friendly := _spawn(host, Combatant.Team.PLAYER, Vector2(10, 2), def, 1000)
+	assert_eq(host.submit_attack(AttackIntent.create(1, source, target)), &"")
+	host.step()
+	_advance(host, 30)
+	assert_true(host.step().events.any(func(event: SimEvent) -> bool: return event.type == SimEvent.ATTACK_HIT))
+	assert_true(host.remove_actor(source))
+	var pulse_ticks: Array[int] = []
+	for tick in 1 + 30 * 8:
+		var result := host.step()
+		for event: SimEvent in result.events:
+			if event.type == SimEvent.ATTACK_HIT and event.area_pulse_index > 0:
+				pulse_ticks.append(event.tick)
+	assert_eq(pulse_ticks, [60, 90, 120, 150, 180, 210])
+	assert_eq(host.actor_state(target).hp(), 810)
+	assert_eq(host.actor_state(friendly).hp(), 1000, "captured player team never damages friendly targets")
+	host.stop()
+
 func test_area_canceled_windup_suppresses_launch_and_data_only_shape_variant_hits() -> void:
 	var host := _host()
 	var canceled_def := _area_def()

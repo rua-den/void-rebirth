@@ -166,6 +166,23 @@ func test_preconsumed_area_impact_does_not_admit_a_future_zone() -> void:
 	assert_eq(b.state.hp(), 500)
 
 
+func test_area_release_rejects_substituted_zone_schedule() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.ENEMY, Vector2(30, 0), 500)
+	var actors := {1: a, 2: b}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	scheduler.submit(a.actor(), b.actor(), _area_def())
+	for tick: int in range(100, 130):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(130, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	releases[0].area_zone = GroundZone.create(&"substituted", releases[0].area_telegraph.get_shape(), releases[0].source, 9, 130, 60, 30)
+	assert_eq(delivery.advance(130, releases, actors, diag).size(), 0)
+	assert_true(diag.has_code(ActionDelivery.INVALID_RELEASE))
+
+
 func test_projectile_miss_expiry_and_stale_target() -> void:
 	for mode: int in range(3):
 		var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
