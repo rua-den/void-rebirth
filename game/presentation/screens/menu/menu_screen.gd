@@ -74,7 +74,14 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		# Use the shell's available height, not the shorter portrait's
 		# minimum, so normal Pack rows remain visible before outer scrolling.
 		columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	composition.add_child(columns)
+	if scroll_pack:
+		composition.add_child(columns)
+	else:
+		# Tall states (Lv.30 with attribute points, Rank I notes) must never push the shell footer off
+		# screen: the columns live in a vertical scroll bounded by the space the shell gives the menu.
+		composition.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		columns.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		composition.add_child(_fit_scroll(columns))
 	if rank_read_only:
 		_build_read_only_rank(columns, widgets, rank_panel, model,
 			actions.get("select_ready_base_from_rank", Callable()) if profile_ready else Callable())
@@ -429,6 +436,24 @@ static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
 		button.custom_minimum_size.y = 45.0
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choices.add_child(button)
+
+
+static func _fit_scroll(columns: Control) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "MenuFitScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_left", int(Widgets.PANEL_BLEED.x))
+	inset.add_theme_constant_override("margin_right", int(Widgets.PANEL_BLEED.x))
+	inset.add_theme_constant_override("margin_top", int(Widgets.PANEL_BLEED.y))
+	inset.add_theme_constant_override("margin_bottom", int(Widgets.PANEL_BLEED.y))
+	scroll.add_child(inset)
+	inset.add_child(columns)
+	return scroll
 
 
 static func _scroll_pack_column(pack_panel: Control) -> ScrollContainer:

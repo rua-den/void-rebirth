@@ -329,6 +329,45 @@ func _open_offer() -> bool:
 	return await _click("OpenFirstAdvancementConfirmation")
 
 
+func _assert_menu_actions_enabled() -> void:
+	for name: String in ["StartRun", "MenuInventory", "OpenSkillTree"]:
+		var button := _control(name) as Button
+		assert_not_null(button, name)
+		if button != null:
+			assert_false(button.disabled, name + " is enabled again")
+
+
+## The shell footer (hint bar and QUIT) must stay inside the viewport in every menu state.
+func _assert_footer_fits(state: String) -> void:
+	var viewport := _main.get_viewport_rect()
+	var targets := {"QuitButton": _main.find_child("QuitButton", true, false), "HintBar": _main.get("_status_toast")}
+	for name: String in targets:
+		var control := targets[name] as Control
+		assert_not_null(control, name)
+		if control != null:
+			var rect := control.get_global_rect()
+			assert_true(viewport.encloses(rect), "%s inside viewport (%s) %s: %s" % [name, str(viewport), state, str(rect)])
+
+
+func test_menu_footer_stays_on_screen_in_tall_states_at_720p_and_1080p() -> void:
+	if not _guard() or not _seed() or not await _mount(_editor_args()):
+		return
+	assert_gt(int(_runtime.snapshot().characters.char_1.unspent_attribute_points), 0, "Lv.30 profile with attribute points")
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		_view.size = size
+		await _settle()
+		_assert_footer_fits("Lv.30 with points %s" % str(size))
+		if not await _click("OpenFirstAdvancement"):
+			return
+		_assert_footer_fits("picker open %s" % str(size))
+		if not await _click("FirstAdvancement_warrior"):
+			return
+		_assert_footer_fits("class picked %s" % str(size))
+		if not await _click("CloseFirstAdvancement"):
+			return
+		_assert_footer_fits("back at Base %s" % str(size))
+
+
 func _assert_rank_readonly() -> void:
 	var model := _game.get_read_model()
 	assert_eq(model["class_id"], "warrior")
@@ -384,7 +423,17 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	assert_not_null(begin)
 	if begin != null:
 		assert_true(begin.disabled)
+	# A class picked but not committed never repeats the Base token.
+	var character_lines := 0
+	for node: Node in _main.find_children("*", "Label", true, false):
+		var text := (node as Label).text
+		if text.begins_with("Lv.30"):
+			character_lines += 1
+			assert_eq(text, "Lv.30 · Base")
+	assert_gt(character_lines, 0, "The Rank I progress character line is shown.")
 	await _click("CloseFirstAdvancement")
+	_assert_menu_actions_enabled()
+	_assert_footer_fits("after Back")
 	assert_eq(_hashes(), initial_hashes)
 	if not await _click("StartRun"):
 		return
@@ -427,6 +476,8 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	assert_null(_control("FirstAdvancementConfirmation"))
 	assert_not_null(_control("StartRun"))
 	assert_not_null(_control("MenuInventory"))
+	_assert_menu_actions_enabled()
+	_assert_footer_fits("after Cancel")
 	assert_eq(_hashes(), base_disk)
 	assert_eq(_runtime.snapshot(), base)
 	_view.size = Vector2i(1920, 1080)
@@ -438,6 +489,7 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	if not await _click("ConfirmFirstAdvancement"):
 		return
 	_assert_rank_readonly()
+	_assert_footer_fits("Rank I committed")
 	var committed := _hashes()
 	assert_ne(committed[0], base_disk[0])
 	assert_eq(committed[1], base_disk[0], "The exact prior Base primary is the backup.")
