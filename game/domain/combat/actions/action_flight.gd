@@ -76,7 +76,7 @@ func travel_direction_at(tick: int) -> Vector2:
 	# segments. EPS is for range comparisons, not for projectile heading.
 	if segment.is_finite() and segment.length_squared() > 0.0:
 		return segment.normalized()
-	return action.release_origin.direction_to(action.release_target)
+	return action.release_origin.direction_to(spatial_endpoint)
 
 
 ## First-body flights can end partway through their final fixed interval.

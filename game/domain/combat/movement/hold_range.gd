@@ -32,7 +32,9 @@ static func plan(sequence: int, actor: ActorRef, actor_position: Vector2, target
 		return null
 	var desired_distance := preferred_max if distance < preferred_min else preferred_min
 	var destination := target_position + away * desired_distance
-	destination = _bounded_destination(destination, arena_half_extents, leash_center, leash_radius)
+	destination = _bounded_destination(destination, actor_position, arena_half_extents, leash_center, leash_radius)
+	if not destination.is_finite():
+		return null
 	if destination.distance_to(actor_position) <= EPS:
 		# No legal retreat point exists at this tick; deliberately skip it.
 		return null
@@ -41,14 +43,38 @@ static func plan(sequence: int, actor: ActorRef, actor_position: Vector2, target
 		return null
 	return MoveIntent.toward_point(sequence, actor, destination, 0.0)
 
-static func _bounded_destination(point: Vector2, extents: Vector2, center: Vector2, radius: float) -> Vector2:
-	var bounded := Vector2(clampf(point.x, -extents.x, extents.x), clampf(point.y, -extents.y, extents.y))
-	# Arena and leash are both hard constraints. Re-projecting onto each convex
-	# set converges to their intersection even when the leash centre is outside
-	# the arena (a single leash projection could leave the arena again).
-	for i: int in 64:
-		var offset := bounded - center
-		if offset.length() > radius:
-			bounded = center + offset.normalized() * radius
-		bounded = Vector2(clampf(bounded.x, -extents.x, extents.x), clampf(bounded.y, -extents.y, extents.y))
-	return bounded
+static func _bounded_destination(point: Vector2, actor_position: Vector2, extents: Vector2,
+		center: Vector2, radius: float) -> Vector2:
+	var desired := Vector2(clampf(point.x, -extents.x, extents.x), clampf(point.y, -extents.y, extents.y))
+	var anchor := Vector2(clampf(center.x, -extents.x, extents.x), clampf(center.y, -extents.y, extents.y))
+	# If the actor is already a legal anchor, it is preferable to the nearest
+	# arena point and also handles a leash whose centre lies outside the arena.
+	if actor_position.is_finite() and _inside_leash(actor_position, center, radius):
+		anchor = actor_position
+	if not _inside_leash(anchor, center, radius):
+		return Vector2.INF # arena and leash are disjoint
+	if _inside_leash(desired, center, radius):
+		return desired
+	# Find the first exit from the leash circle along anchor -> desired. Since
+	# anchor is legal, the larger quadratic root is the boundary point on the
+	# segment; tangent cases naturally resolve to t=0.
+	var delta := desired - anchor
+	var a := delta.dot(delta)
+	if a <= EPS * EPS:
+		return anchor
+	var relative := anchor - center
+	var b := 2.0 * relative.dot(delta)
+	var c := relative.dot(relative) - radius * radius
+	var discriminant := b * b - 4.0 * a * c
+	if not is_finite(discriminant) or discriminant < 0.0:
+		return Vector2.INF
+	var t := (-b + sqrt(maxf(0.0, discriminant))) / (2.0 * a)
+	t = clampf(t, 0.0, 1.0)
+	var result := anchor + delta * t
+	if not result.is_finite() or absf(result.x) > extents.x + EPS or absf(result.y) > extents.y + EPS \
+		or not _inside_leash(result, center, radius):
+		return Vector2.INF
+	return Vector2(clampf(result.x, -extents.x, extents.x), clampf(result.y, -extents.y, extents.y))
+
+static func _inside_leash(point: Vector2, center: Vector2, radius: float) -> bool:
+	return point.is_finite() and point.distance_squared_to(center) <= radius * radius + EPS

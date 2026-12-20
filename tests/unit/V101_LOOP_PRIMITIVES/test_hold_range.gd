@@ -28,3 +28,13 @@ func test_plan_intersects_arena_and_off_arena_leash() -> void:
 	assert_lte(absf(move.point.x), 10.0)
 	assert_lte(absf(move.point.y), 10.0)
 	assert_lte(move.point.distance_to(Vector2(11, 0)), 1.1 + 0.0001)
+
+func test_plan_tangent_returns_actor_and_disjoint_leash_skips() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var tangent := HoldRange.plan(1, actor, Vector2(10, 0), target, Vector2(10, -5),
+		6.0, 20.0, Vector2(10, 10), Vector2(11, 0), 1.0, 120.0)
+	assert_null(tangent, "only the tangent actor point is legal, so no retreat is emitted")
+	var disjoint := HoldRange.plan(1, actor, Vector2(0, 0), target, Vector2(0, -5),
+		6.0, 20.0, Vector2(10, 10), Vector2(20, 0), 1.0, 120.0)
+	assert_null(disjoint, "a leash wholly outside the arena has no legal destination")
