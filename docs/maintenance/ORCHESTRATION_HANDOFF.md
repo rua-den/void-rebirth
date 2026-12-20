@@ -30,6 +30,9 @@ This file is the resume point when an orchestration session stops on a usage lim
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
 | `task/p0-wp12-catchup-hitch` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp12` | Developer: late-wave 4× hitches (max ~480 ms, 36–42 frames > 250 ms around waves 9–15, PERF_WORK step peak ~116 ms) found by the WP11 tester in both base and candidate | Tester and Reviewer at its head |
+| `task/ui-a-menu-screens` | `D:/stu/repo/void-rebirth-wt/dev-ui-a` | Owner request 2026-12-20: UI refresh Menu→screens; owns `screens/**`, `ui/shared/**` (tokens), `ui/inventory/**` | Tester (rendered captures) + Reviewer |
+| `task/ui-b-hud` | `D:/stu/repo/void-rebirth-wt/dev-ui-b` | Owner request: HUD refresh, cheaper per frame; owns `hud/**` | Tester + Reviewer |
+| `task/ui-c-enemies` | `D:/stu/repo/void-rebirth-wt/dev-ui-c` | Owner request: enemies prettier and lighter, visual only; owns `enemies/**` | Tester + Reviewer |
 | (WP09 run) | evidence `D:/stu/void-rebirth-recovery/p0/wp09-b7cde26/` | Tester: organic Lv.30 run at 1× on the WP08 export, up to 4 h | Record the result |
 
 ## Queue
@@ -42,6 +45,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Rules for resuming
 
+- Owner asked to speed up (2026-12-20): up to 4 developers in parallel with disjoint paths; full gates staggered (wait ≤20 min for a running gate).
 - Before starting a full `check.py`, wait until no other Godot process is running. A deadline timeout is not a pass.
 - Run at most 2 Godot-heavy agents at the same time.
 - A new SHA makes the earlier Tester and Reviewer reports invalid.
