@@ -183,6 +183,13 @@ func actor_snapshot(actor: ActorRef) -> CombatantSnapshot:
 	return null if combatant == null else CombatantSnapshot.from_combatant(combatant)
 
 
+## Read-only authoritative heading for domain consumers. Presentation does not use this
+## method as a movement authority.
+func actor_facing(actor: ActorRef) -> Vector2:
+	var combatant: Combatant = _find(actor)
+	return Vector2.ZERO if combatant == null else combatant.facing
+
+
 ## Counts registered team members without sorting or copying their simulation state.
 func actor_count(team: Combatant.Team) -> int:
 	var count: int = 0
@@ -851,6 +858,10 @@ func step() -> StepResult:
 		var attack_result: AttackPhaseResult = AttackPhase.resolve(attacks, _combatants, _tick, _delivered_hit_keys)
 		result.rejections.append_array(attack_result.rejections)
 		for hit: AttackHit in attack_result.hits:
+			var attacker := _find(hit.attacker)
+			var target := _find(hit.target)
+			if attacker != null and target != null:
+				attacker.update_facing(target.position - attacker.position)
 			result.events.append(SimEvent.create(SimEvent.ATTACK_HIT, _next_event_id, _tick, hit.attacker, hit.target, hit.damage, _attempt_id, _character_id))
 			_next_event_id += 1
 		_delivered_hit_keys.clear()  # keys only guard repeats within one tick
@@ -918,6 +929,11 @@ func _committed_normal_family(actor: ActorRef) -> StringName:
 
 
 func _emit_action_event(result: StepResult, kind: StringName, action: ActionInstance, amount: int = 0) -> SimEvent:
+	if kind == SimEvent.ACTION_STARTED:
+		var attacker := _find(action.source)
+		var target := _find(action.target)
+		if attacker != null and target != null:
+			attacker.update_facing(target.position - attacker.position)
 	var event := SimEvent.create(kind, _next_event_id, _tick, action.source, action.target, amount, _attempt_id, _character_id)
 	event.typed = true
 	event.action_sequence = action.sequence

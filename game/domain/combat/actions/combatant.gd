@@ -10,6 +10,9 @@ var team: Team = Team.ENEMY
 var definition_id: StringName = &""
 var character_id: StringName = ActorSnapshot.NO_CHARACTER
 var position: Vector2 = Vector2.ZERO
+## Authoritative logical heading. Presentation may mirror from snapshots later, but never
+## supplies or mutates this value.
+var facing: Vector2 = ActorFacing.DEFAULT_HEADING
 var radius: float = 0.0
 var move_speed: float = 0.0
 var attack_range: float = 0.0
@@ -39,3 +42,7 @@ func reach_against(other: Combatant) -> float:
 
 func in_reach_of(other: Combatant) -> bool:
 	return TargetSelector.within_reach(position, other.position, reach_against(other))
+
+
+func update_facing(heading: Vector2, max_turn_radians: float = -1.0) -> void:
+	facing = ActorFacing.turn_toward(facing, heading, max_turn_radians)
