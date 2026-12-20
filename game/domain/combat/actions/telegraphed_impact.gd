@@ -66,8 +66,10 @@ func get_shape() -> ImpactShape:
 
 func duplicate_impact() -> TelegraphedImpact:
 	var copy := TelegraphedImpact.create(_identity, _shape, _source, _attempt_id, _warning_tick, _impact_tick, _boss)
-	if copy != null and _canceled:
-		copy.cancel()
+	if copy != null:
+		copy._emitted = _emitted
+		if _canceled:
+			copy.cancel()
 	return copy
 
 func get_source() -> ActorRef:

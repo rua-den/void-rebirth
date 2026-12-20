@@ -38,3 +38,10 @@ func test_telegraph_query_is_detached_and_filters_before_damage() -> void:
 	assert_eq(impact.query_targets([{"actor": ActorRef.create(1, 2), "position": Vector2(5, 0), "team": 2, "alive": true}], 1, 1, 9).size(), 0)
 	assert_eq(impact.query_targets([{"actor": ActorRef.create(1, 2), "position": Vector2(5, 0), "team": 2, "alive": true}], 1, 1).size(), 1)
 	assert_true(impact.impact_is_due_once(30), "fixed impact tick survives caller mutation")
+
+func test_duplicate_impact_preserves_consumed_state() -> void:
+	var impact := TelegraphedImpact.create(&"impact", ImpactShape.circle(Vector2.ZERO, 10.0), ActorRef.create(2, 1), 8, 0, 30)
+	assert_true(impact.impact_is_due_once(30))
+	var copy := impact.duplicate_impact()
+	assert_not_null(copy)
+	assert_false(copy.impact_is_due_once(30))

@@ -40,3 +40,13 @@ func test_cancel_and_invalid_attempt_scope_stop_future_pulses() -> void:
 	assert_false(zone.pulse_due(30))
 	assert_eq(zone.pulse_targets(30, [_candidate(2, Vector2.ZERO)], 1, 1, 2).size(), 0)
 	assert_null(GroundZone.create(&"bad", ImpactShape.circle(Vector2.ZERO, 10.0), ActorRef.none(), 8, 0, 90, 30))
+
+func test_duplicate_zone_preserves_consumed_pulses_in_independent_copy() -> void:
+	var zone := GroundZone.create(&"zone", ImpactShape.circle(Vector2.ZERO, 10.0), ActorRef.create(2, 1), 8, 0, 90, 30)
+	assert_eq(zone.pulse_targets(30, [_candidate(2, Vector2.ZERO)], 1, 1, 2).size(), 1)
+	var copy := zone.duplicate_zone()
+	assert_not_null(copy)
+	assert_false(copy.pulse_due(30, 8))
+	assert_eq(copy.pulse_targets(60, [_candidate(2, Vector2.ZERO)], 1, 1, 2).size(), 1)
+	assert_eq(zone.pulse_targets(60, [_candidate(2, Vector2.ZERO)], 1, 1, 2).size(), 1,
+		"duplicate keeps an independent pulse ledger")

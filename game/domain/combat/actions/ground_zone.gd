@@ -66,8 +66,10 @@ func get_shape() -> ImpactShape:
 
 func duplicate_zone() -> GroundZone:
 	var copy := GroundZone.create(_identity, _shape, _source, _attempt_id, _start_tick, _duration_ticks, _pulse_interval_ticks)
-	if copy != null and _canceled:
-		copy.cancel()
+	if copy != null:
+		copy._pulses = _pulses.duplicate()
+		if _canceled:
+			copy.cancel()
 	return copy
 
 func get_source() -> ActorRef:
