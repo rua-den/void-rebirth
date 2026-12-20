@@ -70,9 +70,13 @@ func last_wave_completed() -> ConquestEvent:
 
 
 ## Retry (D02/D03): only from FAILED; same wave/cycle, new attempt, fresh per-attempt state.
-func retry(p_attempt_id: int) -> Array[ConquestEvent]:
+func retry(p_attempt_id: int, p_session_generation: int = -1) -> Array[ConquestEvent]:
 	if phase != Phase.FAILED or p_attempt_id <= attempt_id:
 		return []
+	if p_session_generation >= 0 and p_session_generation <= session_generation:
+		return []
+	if p_session_generation >= 0:
+		session_generation = p_session_generation
 	return _start_attempt(p_attempt_id)
 
 

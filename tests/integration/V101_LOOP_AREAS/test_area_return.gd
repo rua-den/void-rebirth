@@ -47,9 +47,22 @@ func test_distinct_boss_clears_increment_once_and_stale_retry_is_rejected() -> v
 	state.areas[&"area_01"]["next_wave"] = 30
 	assert_true(service.configure_run(run, &"char_1", 1))
 	run.fail(&"before_boss")
-	assert_eq(run.retry(2).size(), 1)
+	var stale := ConquestEvent.new()
+	stale.type = ConquestEvent.CONQUEST_COMPLETED
+	stale.attempt_id = 1
+	stale.wave = 30
+	stale.cycle = 0
+	stale.identity = &"conquest_completed|a1|w30"
+	stale.area_id = &"area_01"
+	stale.character_id = &"char_1"
+	stale.session_generation = 1
+	assert_eq(service.consume_conquest_completed(stale), WorldSelectionService.Result.INVALID_COMPLETION)
+	assert_false(service.retry_bound_run(1, 2), "retry must advance both IDs")
+	assert_true(service.retry_bound_run(2, 2))
+	assert_false(service.retry_bound_run(2, 3), "invalid retry leaves the bound run unchanged")
 	var events := run.step(true, 0, 0, true)
 	var first: ConquestEvent = events[1]
+	assert_eq(first.session_generation, 2)
 	assert_eq(service.consume_conquest_completed(first), WorldSelectionService.Result.OK)
 	assert_eq(service.consume_conquest_completed(first), WorldSelectionService.Result.OK)
 	assert_eq(int(state.area_progress(&"area_01")["boss_clears"]), 1)

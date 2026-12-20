@@ -81,3 +81,20 @@ func test_legacy_world_catalog_reversed_unlocks_survive_restore() -> void:
 	var restored := WorldProgressionState.from_snapshot([&"area_02", &"area_01"], catalog)
 	assert_not_null(restored)
 	assert_eq(restored.snapshot(), [&"area_01", &"area_02"])
+
+func test_boss_clear_counter_rejects_unsafe_and_overflow_without_mutation() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	state.areas[&"area_01"] = {"next_wave": 30, "cleared": true, "boss_clears": 9007199254740991}
+	state.foundation_complete = true
+	var before := state.wire_snapshot(catalog)
+	assert_false(state.record_boss_clear(&"area_01", 30, catalog))
+	assert_eq(state.wire_snapshot(catalog), before)
+	var unsafe := before.duplicate(true)
+	unsafe["areas"]["area_01"]["boss_clears"] = 9223372036854775807
+	assert_null(WorldProgressionState.from_wire_snapshot(unsafe, catalog))
+	var safe := before.duplicate(true)
+	safe["areas"]["area_01"]["boss_clears"] = 9007199254740990
+	var restored := WorldProgressionState.from_wire_snapshot(safe, catalog)
+	assert_not_null(restored)
+	assert_eq(int(restored.area_progress(&"area_01")["boss_clears"]), 9007199254740990)

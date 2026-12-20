@@ -148,6 +148,18 @@ func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session
 	_bound_run = run
 	return true
 
+func retry_bound_run(new_attempt_id: int, new_session_generation: int) -> bool:
+	if _bound_run == null or new_attempt_id <= active_attempt_id or new_session_generation <= owner_session_generation:
+		return false
+	if _bound_run.phase != ConquestRun.Phase.FAILED:
+		return false
+	var events := _bound_run.retry(new_attempt_id, new_session_generation)
+	if events.is_empty():
+		return false
+	active_attempt_id = new_attempt_id
+	owner_session_generation = new_session_generation
+	return true
+
 
 func consume_wave_completed(event: ConquestEvent) -> Result:
 	if event == null or event.type != ConquestEvent.WAVE_COMPLETED or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST:
@@ -180,10 +192,10 @@ func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result
 	var row := progression.area_progress(active_area_id)
 	if _has_area_rows() and (row.is_empty() or (not bool(row.get("cleared", false)) and int(row.get("next_wave", 0)) != area.boss_wave)):
 		return Result.INVALID_COMPLETION
-	if level >= 0:
-		character_level = level
 	if _has_area_rows() and not progression.record_boss_clear(active_area_id, event.wave, catalog):
 		return Result.INVALID_COMPLETION
+	if level >= 0:
+		character_level = level
 	var next_area: AreaDefinition = catalog.next_after(active_area_id)
 	if next_area == null:
 		_completion_ids[scoped_completion_id] = true
@@ -228,5 +240,4 @@ func _event_belongs(event: ConquestEvent) -> bool:
 		return false
 	if event.session_generation != owner_session_generation:
 		return false
-	active_attempt_id = _bound_run.attempt_id
 	return true

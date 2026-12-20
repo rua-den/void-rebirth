@@ -6,6 +6,7 @@ extends RefCounted
 var unlocked_area_ids: Array[StringName] = []
 var areas: Dictionary = {}
 var foundation_complete: bool = false
+const MAX_SAFE_INTEGER: int = 9007199254740991
 
 static func initial() -> WorldProgressionState:
 	var state := WorldProgressionState.new()
@@ -63,6 +64,9 @@ func record_boss_clear(area_id: StringName, wave: int, catalog: WorldCatalog) ->
 	var row := area_progress(area_id)
 	if row.is_empty():
 		row = {"next_wave": 1, "cleared": false, "boss_clears": 0}
+	var current_clears: Variant = row.get("boss_clears", 0)
+	if not _safe_nonnegative(current_clears) or int(current_clears) >= MAX_SAFE_INTEGER:
+		return false
 	row["next_wave"] = area.final_wave
 	row["cleared"] = true
 	# The service de-duplicates one event identity; each later accepted boss
@@ -146,8 +150,8 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 			continue
 		var next_wave: Variant = row["next_wave"]
 		var clears: Variant = row["boss_clears"]
-		var next_valid: bool = (typeof(next_wave) == TYPE_INT or typeof(next_wave) == TYPE_FLOAT) and not (typeof(next_wave) == TYPE_BOOL) and (typeof(next_wave) == TYPE_INT or floor(float(next_wave)) == float(next_wave)) and int(next_wave) >= 1 and int(next_wave) <= area.final_wave
-		var clears_valid: bool = (typeof(clears) == TYPE_INT or typeof(clears) == TYPE_FLOAT) and not (typeof(clears) == TYPE_BOOL) and (typeof(clears) == TYPE_INT or floor(float(clears)) == float(clears)) and int(clears) >= 0
+		var next_valid: bool = _safe_nonnegative(next_wave) and int(next_wave) >= 1 and int(next_wave) <= area.final_wave
+		var clears_valid: bool = _safe_nonnegative(clears)
 		var cleared_valid: bool = typeof(row["cleared"]) == TYPE_BOOL
 		if not next_valid:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s.next_wave" % area.id, "Next wave is outside the authored range.")
@@ -204,7 +208,7 @@ func restore_legacy(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 	if typeof(snapshot["conquest_complete"]) != TYPE_BOOL or not snapshot["area_unlocks"] is Array:
 		return false
 	var next_wave: Variant = snapshot["next_wave"]
-	if (typeof(next_wave) != TYPE_INT and typeof(next_wave) != TYPE_FLOAT) or typeof(next_wave) == TYPE_BOOL or (typeof(next_wave) == TYPE_FLOAT and floor(next_wave) != next_wave):
+	if not _safe_nonnegative(next_wave):
 		return false
 	# Validate the raw legacy identities before any canonicalization.  In
 	# particular, ["area_02"] must not be repaired into the canonical prefix.
@@ -262,9 +266,13 @@ func restore_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 			return false
 		candidate.areas[id] = snapshot["areas"][raw_id].duplicate(true)
 		var row: Dictionary = candidate.areas[id]
-		if row.has("next_wave") and row["next_wave"] is float and floor(row["next_wave"]) == row["next_wave"]:
+		if row.has("next_wave") and not _safe_nonnegative(row["next_wave"]):
+			return false
+		if row.has("next_wave") and row["next_wave"] is float:
 			row["next_wave"] = int(row["next_wave"])
-		if row.has("boss_clears") and row["boss_clears"] is float and floor(row["boss_clears"]) == row["boss_clears"]:
+		if row.has("boss_clears") and not _safe_nonnegative(row["boss_clears"]):
+			return false
+		if row.has("boss_clears") and row["boss_clears"] is float:
 			row["boss_clears"] = int(row["boss_clears"])
 	for area: AreaDefinition in catalog.areas:
 		if area != null and area.populated and not candidate.areas.has(area.id):
@@ -276,3 +284,12 @@ func restore_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 	areas = candidate.areas.duplicate(true)
 	foundation_complete = candidate.foundation_complete
 	return true
+
+func _safe_nonnegative(value: Variant) -> bool:
+	if typeof(value) == TYPE_BOOL:
+		return false
+	if typeof(value) == TYPE_INT:
+		return value >= 0 and value <= MAX_SAFE_INTEGER
+	if typeof(value) == TYPE_FLOAT:
+		return is_finite(value) and value >= 0.0 and value <= float(MAX_SAFE_INTEGER) and floor(value) == value
+	return false
