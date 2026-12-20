@@ -119,19 +119,20 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 	var result := ValidationResult.new()
 	var seen: Dictionary = {}
 	var previous_order := -1
+	var enforce_area_prefix := catalog is AreaCatalog
 	for area_index: int in unlocked_area_ids.size():
 		var area_id: StringName = unlocked_area_ids[area_index]
 		var unlocked_area := catalog.find(area_id)
 		if unlocked_area == null:
 			result.add(ValidationResult.CODE_EMPTY_ID, "world_progression", "unlocked_area_ids", "Unknown unlocked area: %s" % area_id)
-		elif unlocked_area.order != previous_order + 1:
+		elif enforce_area_prefix and unlocked_area.order != previous_order + 1:
 			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "world_progression", "unlocked_area_ids", "Area unlocks must be an ordered contiguous prefix.")
-		elif catalog is AreaCatalog and not unlocked_area.populated:
+		elif enforce_area_prefix and not unlocked_area.populated:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "unlocked_area_ids", "Reserved areas cannot be unlocked.")
 		if seen.has(area_id):
 			result.add(ValidationResult.CODE_DUPLICATE_ID, "world_progression", "unlocked_area_ids", "Duplicate unlocked area: %s" % area_id)
 		seen[area_id] = true
-		if unlocked_area != null:
+		if enforce_area_prefix and unlocked_area != null:
 			previous_order = unlocked_area.order
 	if not contains(&"area_01"):
 		result.add(ValidationResult.CODE_EMPTY_ID, "world_progression", "unlocked_area_ids", "area_01 must remain unlocked.")

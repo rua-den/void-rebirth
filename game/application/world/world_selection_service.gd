@@ -74,12 +74,13 @@ func start(attempt_id: int, level: int = -1) -> Result:
 		return Result.UNPLAYABLE_AREA
 	if not _valid_area_shape(area):
 		return Result.INVALID_CATALOG
-	if level >= 0:
-		character_level = level
-	if not _level_gate_met(area):
-		return Result.LEVEL_GATE
 	if attempt_id < 1:
 		return Result.INVALID_COMPLETION
+	var proposed_level := character_level if level < 0 else maxi(1, level)
+	if not _level_gate_met(area, proposed_level):
+		return Result.LEVEL_GATE
+	if level >= 0:
+		set_character_level(level)
 	active_area_id = selected_area_id
 	active_attempt_id = attempt_id
 	active_run_mode = RunMode.CONQUEST
@@ -99,8 +100,6 @@ func start_farm(attempt_id: int, conquest_complete: bool = false, level: int = -
 	var area: AreaDefinition = catalog.find(selected_area_id)
 	if area == null:
 		return Result.UNKNOWN_AREA
-	if level >= 0:
-		character_level = level
 	# W2's fixture has no per-area rows; retain its explicit legacy argument.
 	var policy: FarmEntryPolicy.Result
 	if _has_area_rows():
@@ -109,7 +108,7 @@ func start_farm(attempt_id: int, conquest_complete: bool = false, level: int = -
 		policy = FarmEntryPolicy.can_start_from_menu(selected_area_id, _is_selectable_content(area) and progression.contains(selected_area_id), conquest_complete)
 	if policy == FarmEntryPolicy.Result.NOT_CONQUERED or policy == FarmEntryPolicy.Result.AREA_NOT_PLAYABLE:
 		return Result.LOCKED_AREA if policy == FarmEntryPolicy.Result.NOT_CONQUERED else Result.UNPLAYABLE_AREA
-	var result: Result = start(attempt_id)
+	var result: Result = start(attempt_id, level)
 	if result == Result.OK:
 		active_run_mode = RunMode.FARM
 	return result
@@ -203,13 +202,14 @@ func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result
 	if _has_area_rows() and not progression.record_boss_clear(active_area_id, event.wave, catalog):
 		return Result.INVALID_COMPLETION
 	if level >= 0:
-		character_level = level
+		set_character_level(level)
 	var next_area: AreaDefinition = catalog.next_after(active_area_id)
 	if next_area == null:
 		_completion_ids[scoped_completion_id] = true
 		return Result.OK
 	if _has_area_rows():
-		progression.unlock_eligible(catalog, character_level)
+		if level < 0:
+			progression.unlock_eligible(catalog, character_level)
 	else:
 		progression.unlock(next_area.id, catalog)
 	_completion_ids[scoped_completion_id] = true
@@ -240,10 +240,11 @@ func _catalog_shapes_valid() -> bool:
 	return true
 
 
-func _level_gate_met(area: AreaDefinition) -> bool:
+func _level_gate_met(area: AreaDefinition, proposed_level: int = -1) -> bool:
 	if not _has_area_rows() or area.id == &"area_01":
 		return true
-	return progression.is_cleared(area.unlock_requires_area_id) and character_level >= area.unlock_min_level
+	var effective_level := character_level if proposed_level < 0 else maxi(1, proposed_level)
+	return progression.is_cleared(area.unlock_requires_area_id) and effective_level >= area.unlock_min_level
 
 func _event_belongs(event: ConquestEvent) -> bool:
 	if not _has_area_rows():

@@ -31,6 +31,50 @@ func test_level_before_boss_does_not_unlock_area() -> void:
 	assert_false(state.contains(&"area_02"))
 	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.LOCKED_AREA)
 
+func test_rejected_start_levels_do_not_mutate_level_unlocks_or_run_state() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	state.record_boss_clear(&"area_01", 30, catalog)
+	service.set_character_level(10)
+	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.OK)
+	var unlocked_before := state.snapshot()
+	assert_eq(service.start(1, 9), WorldSelectionService.Result.LEVEL_GATE)
+	assert_eq(service.character_level, 10)
+	assert_eq(state.snapshot(), unlocked_before)
+	assert_eq(service.app_state, WorldSelectionService.AppState.MENU)
+	assert_eq(service.active_area_id, &"")
+	assert_eq(service.start(0, 20), WorldSelectionService.Result.INVALID_COMPLETION)
+	assert_eq(service.character_level, 10)
+	assert_eq(state.snapshot(), unlocked_before)
+	assert_eq(service.app_state, WorldSelectionService.AppState.MENU)
+
+func test_rejected_farm_does_not_mutate_proposed_level_or_unlocks() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	state.record_boss_clear(&"area_01", 30, catalog)
+	service.set_character_level(9)
+	var unlocked_before := state.snapshot()
+	# The farm policy accepts the cleared Area 01, but the invalid attempt must
+	# reject before the proposed level can unlock Area 02.
+	assert_eq(service.start_farm(0, false, 10), WorldSelectionService.Result.INVALID_COMPLETION)
+	assert_eq(service.character_level, 9)
+	assert_eq(state.snapshot(), unlocked_before)
+	assert_eq(service.app_state, WorldSelectionService.AppState.MENU)
+	assert_eq(service.active_area_id, &"")
+	assert_eq(service.start_farm(2, false, 10), WorldSelectionService.Result.OK)
+	assert_eq(service.character_level, 10)
+	assert_true(state.contains(&"area_02"))
+	service.stop_or_leave()
+
+func test_plain_world_catalog_does_not_require_area_one_order_zero() -> void:
+	var area := AreaDefinition.create(&"area_01", 10, true, "Legacy Area")
+	var catalog := WorldCatalog.create([area])
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	assert_true(service.is_valid())
+
 func test_area_catalog_rejects_mismatched_boss_boundary_before_binding() -> void:
 	var catalog := AreaCatalog.production()
 	catalog.find(&"area_02").boss_wave = 20
