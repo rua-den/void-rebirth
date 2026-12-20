@@ -134,3 +134,27 @@ func test_host_executes_hold_range_move_intents_with_leash() -> void:
 	host.step()
 	assert_lt(host.snapshot().find(actor).actor.position.x, far.x)
 	host.stop()
+
+func test_tiny_first_contact_and_guided_segments_keep_detached_heading() -> void:
+	var stats := StatBlock.create(100, 100, 0)
+	stats.projectile_speed = 10000
+	var source := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	for guided: bool in [false, true]:
+		var def := _action(DamageRequest.MAGIC, true)
+		def.projectile_speed_units_s = 0.03
+		def.projectile_collision = ActionDef.SWEPT_SELECTED_TARGET if guided else ActionDef.FIRST_ELIGIBLE_CONTACT
+		def.projectile_travel_limit_units = 1.0 if not guided else 0.0
+		if guided:
+			def.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+		var release := ActionInstance.pending(source, target, def)
+		release.source_stats = stats
+		release.release_origin = Vector2(1, 0)
+		release.release_target = Vector2.ZERO
+		release.release_tick = 0
+		var flight := ActionFlight.create(release, Combatant.Team.PLAYER)
+		if guided:
+			flight.step_selected_target(1, Vector2.ZERO)
+		var heading := flight.travel_direction_at(1)
+		assert_gt(heading.length(), 0.99)
+		assert_lt(heading.x, -0.99)

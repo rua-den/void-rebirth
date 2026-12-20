@@ -71,7 +71,12 @@ func travel_direction_at(tick: int) -> Vector2:
 	if is_guided():
 		p0 = _guided_previous
 		p1 = _guided_position
-	return ActorFacing.normalized_or(p1 - p0, action.release_origin.direction_to(action.release_target))
+	var segment := p1 - p0
+	# Preserve any non-zero detached trajectory, including sub-EPS fixed-step
+	# segments. EPS is for range comparisons, not for projectile heading.
+	if segment.is_finite() and segment.length_squared() > 0.0:
+		return segment.normalized()
+	return action.release_origin.direction_to(action.release_target)
 
 
 ## First-body flights can end partway through their final fixed interval.

@@ -226,7 +226,7 @@ func _resolve_first_contact(flight: ActionFlight, tick: int, combatants: Diction
 			hit.contact_target = winner.duplicate_ref()
 			hit.swept_target_center = center
 			hit.projectile_contact_point = p0.lerp(p1, best)
-			hit.projectile_travel_direction = ActorFacing.normalized_or(p1 - p0)
+			hit.projectile_travel_direction = flight.travel_direction_at(tick)
 			return hit
 	if tick != flight.due_tick():
 		return null

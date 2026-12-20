@@ -43,7 +43,12 @@ static func plan(sequence: int, actor: ActorRef, actor_position: Vector2, target
 
 static func _bounded_destination(point: Vector2, extents: Vector2, center: Vector2, radius: float) -> Vector2:
 	var bounded := Vector2(clampf(point.x, -extents.x, extents.x), clampf(point.y, -extents.y, extents.y))
-	var offset := bounded - center
-	if offset.length() > radius:
-		bounded = center + offset.normalized() * radius
-	return Vector2(clampf(bounded.x, -extents.x, extents.x), clampf(bounded.y, -extents.y, extents.y))
+	# Arena and leash are both hard constraints. Re-projecting onto each convex
+	# set converges to their intersection even when the leash centre is outside
+	# the arena (a single leash projection could leave the arena again).
+	for i: int in 64:
+		var offset := bounded - center
+		if offset.length() > radius:
+			bounded = center + offset.normalized() * radius
+		bounded = Vector2(clampf(bounded.x, -extents.x, extents.x), clampf(bounded.y, -extents.y, extents.y))
+	return bounded
