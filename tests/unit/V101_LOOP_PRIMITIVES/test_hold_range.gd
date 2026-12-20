@@ -57,3 +57,9 @@ func test_plan_coincident_target_is_deterministic_and_does_not_step_inward() -> 
 	assert_not_null(first)
 	assert_eq(first.point, second.point)
 	assert_true(first.point.x > 0.0)
+
+func test_zero_radius_leash_is_exact_even_for_sub_epsilon_band() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	assert_null(HoldRange.plan(1, actor, Vector2.ZERO, target, Vector2.ZERO,
+		0.005, 0.009, Vector2(10, 10), Vector2.ZERO, 0.0, 120.0))

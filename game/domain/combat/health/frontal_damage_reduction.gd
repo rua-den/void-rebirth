@@ -5,6 +5,7 @@ extends RefCounted
 
 const MIN_ARC_DEGREES := 0.0
 const MAX_ARC_DEGREES := 360.0
+const ANGLE_EPSILON := 0.000001
 
 static func validate(reduction_bps: int, arc_degrees: float, inclusive: bool) -> ValidationResult:
 	var result := ValidationResult.new()
@@ -27,7 +28,7 @@ static func applies(victim_facing: Vector2, source_position: Vector2, victim_pos
 		return false
 	var half_arc := deg_to_rad(arc_degrees) * 0.5
 	var angle := absf(ActorFacing.normalized_or(victim_facing).angle_to(to_source.normalized()))
-	return angle <= half_arc + CombatConstants.EPS if inclusive else angle < half_arc - CombatConstants.EPS
+	return angle <= half_arc + ANGLE_EPSILON if inclusive else angle < half_arc - ANGLE_EPSILON
 
 @warning_ignore("integer_division")
 static func reduce_after_defense(amount: int, reduction_bps: int, applies_reduction: bool) -> int:

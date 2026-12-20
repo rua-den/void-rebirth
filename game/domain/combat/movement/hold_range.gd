@@ -100,4 +100,10 @@ static func _bounded_destination(point: Vector2, actor_position: Vector2, extent
 	return Vector2(clampf(result.x, -extents.x, extents.x), clampf(result.y, -extents.y, extents.y))
 
 static func _inside_leash(point: Vector2, center: Vector2, radius: float) -> bool:
-	return point.is_finite() and point.distance_squared_to(center) <= radius * radius + EPS
+	if not point.is_finite() or not center.is_finite():
+		return false
+	var distance := point.distance_to(center)
+	if radius == 0.0:
+		return distance == 0.0
+	var tolerance := minf(EPS, radius * 0.000001)
+	return distance <= radius + tolerance
