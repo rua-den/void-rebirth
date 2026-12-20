@@ -1,15 +1,17 @@
 # W2 owner playtest status · 20 December 2026
 
-**Use [develop/v1.0.1](https://github.com/rua-den/void-rebirth/tree/develop/v1.0.1) for development and owner playtest.** The earlier consolidation checkpoint is `c22ca69b81e6ef7af81f325b8e9867ca9704decb`; the W2 presentation changes below build on [`a8828aae`](https://github.com/rua-den/void-rebirth/commit/a8828aae22b438f5be265db4411eba10cd1a3de2). Resolve its exact tip with `git rev-parse HEAD` and check the matching [Actions run](https://github.com/rua-den/void-rebirth/actions/workflows/bootstrap.yml?query=branch%3Adevelop%2Fv1.0.1) and export receipt before using a package. Public release, merging to main and W3 remain on hold.
+**P1 is in progress on local `dev` after the owner merged the W2 branch.** The first batch at `d35b67c79bfa65983d5888dabbb14cd8652e6026` passed 65 suites and 1,451 tests. It adds Area 02–03 data and combat facing, settles pending saves at progression boundaries and checks profession mappings. The playable route still uses Area 01. See the [handoff](ORCHESTRATION_HANDOFF.md) for exact revisions, evidence and next steps. The owner pushes.
 
-## Current state · 20 December 2026 — continuous-loop P0 closed
+The historical W2 branch is [develop/v1.0.1](https://github.com/rua-den/void-rebirth/tree/develop/v1.0.1). The earlier consolidation checkpoint is `c22ca69b81e6ef7af81f325b8e9867ca9704decb`; the W2 presentation changes below build on [`a8828aae`](https://github.com/rua-den/void-rebirth/commit/a8828aae22b438f5be265db4411eba10cd1a3de2). Resolve its exact tip with `git rev-parse HEAD` and check the matching [Actions run](https://github.com/rua-den/void-rebirth/actions/workflows/bootstrap.yml?query=branch%3Adevelop%2Fv1.0.1) and export receipt before using a package. Public release, merging to main and W3 remain on hold.
+
+## W2 baseline · 20 December 2026 — continuous-loop P0 closed
 
 - **P0 stage gate: GO** at `50d728b898d9f79318f8421ef52ce41ddd6c254f`: canonical `check.py` exit 0 (63 suites, 1,428 GUT tests, 0 failures); fresh-context Reviewer GO with no code must-fix; gate-10 captures in [`docs/wiki/media/50d728b/`](../wiki/media/50d728b/README.md). Plan and per-WP status: [EXECUTION.md §13](../v1.0.1/continuous-loop/EXECUTION.md); agent-level detail and resume point: [ORCHESTRATION_HANDOFF.md](ORCHESTRATION_HANDOFF.md).
 - **Delivered:** weapon active auto-casts when ready (sim-side, always on, per-family policy); Rank I skill-tree preview; attribute/family coefficients; reward batching; async wave-boundary save; HUD wallet + FPS; Rank I English strings; presentation spike and 4× catch-up fixes; UI refresh of Menu, HUD and enemies (lighter enemy drawing with crowd LOD); menu always fits the viewport. WP08 Windows export cold reopen and WP09 organic Lv.30 → Warden → Rank I commit both PASS.
 - **Packaged build for owner play:** built from `20f2ea7554e4ec890c458f96937e3306eb6185e8` with `tools/release/build_windows.py`; ZIP sha256 `1f5218ea8d61c602b8e6ee6994ea598848826e89b5ecddcf2e1600ea3d3649e5`. Local copy `D:/stu/void-rebirth-final/20f2ea7/`. Normal launch reaches the W2 Base menu (smoke only).
-- **Open / carried to P1:** reward transaction ~50–70 ms per kill at waves 11–14 (WP13, recorded waiver of WP03 acceptance); Pack fills to 30/30 and drops are lost, drops are Bronze Tier I weapons only, salvage only in the menu; organic Lv.30 took 218 min at 1× (D39 2–3 h needs more than Area 01); Rank I entry button enabled before the gate opens (confirm stays disabled); stale menu hint "equip a supplied Base trial weapon"; stage-gate should-fix S-1..S-4; WP12-N1.
-- **Not run:** physical Windows iGPU qualification (Milo). Nothing pushed by agents; the owner pushes `develop/v1.0.1`.
-- **Next:** P1 per EXECUTION.md after owner go-ahead. Start a new thread from ORCHESTRATION_HANDOFF.md.
+- **Open / carried to P1:** reward transaction ~50–70 ms per kill at waves 11–14 (WP13, recorded waiver of WP03 acceptance); Pack fills to 30/30 and drops are lost, drops are Bronze Tier I weapons only, salvage only in the menu; organic Lv.30 took 218 min at 1× (D39 2–3 h needs more than Area 01); Rank I entry button enabled before the gate opens (confirm stays disabled); stale menu hint "equip a supplied Base trial weapon"; stage-gate follow-up S-4; WP12-N1.
+- Physical Windows iGPU qualification remains with Milo and was NOT_RUN.
+- Next work covers shared combat primitives and area progression. Start from [ORCHESTRATION_HANDOFF.md](ORCHESTRATION_HANDOFF.md).
 
 ## Start on Windows
 

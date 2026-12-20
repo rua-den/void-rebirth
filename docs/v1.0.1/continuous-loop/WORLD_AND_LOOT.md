@@ -488,7 +488,7 @@ Existing anchors: `WaveFixture` (constants + `counts(w)`), `ArenaDefinition` (sh
 
 ```text
 AreaDef
-  area_id, display_key, rank_gate (base|rank1), level_min, level_max
+  area_id, display_key, rank_gate (base|rank_1), level_min, level_max
   unlock_requires_area_boss: area_id?, unlock_min_level
   final_wave, boss_wave, farm_wave, intermission_ticks=120, farm_intermission_ticks=180, heal_pct=30
   spawn_interval_ticks=20, enemy_cap, arena_shell_id
