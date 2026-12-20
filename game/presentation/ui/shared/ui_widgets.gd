@@ -33,6 +33,8 @@ class SurfaceStack extends VBoxContainer:
 			return
 		var area := Rect2(-PANEL_BLEED, size + PANEL_BLEED * 2.0)
 		draw_style_box(surface, area)
+		# Warm top light separates plates from the backdrop without extra nodes.
+		draw_texture_rect(UiStyle.sheen_texture(), Rect2(area.position + Vector2(1.0, 1.0), Vector2(area.size.x - 2.0, minf(110.0, area.size.y * 0.4))), false)
 		# Gold corner brackets give every plate the same quiet identity as the arena frame.
 		var edge: Color = VoidTokens.GOLD_DEEP
 		var span: float = 16.0
@@ -75,8 +77,8 @@ func reset() -> void:
 func _panel() -> VBoxContainer:
 	var panel := SurfaceStack.new()
 	var surface := _stylebox(_PANEL, 14)
-	surface.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-	surface.shadow_size = 10
+	surface.shadow_color = UiStyle.SHADOW
+	surface.shadow_size = 14
 	panel.surface = surface
 	panel.add_theme_constant_override("separation", 12)
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -103,6 +105,24 @@ func hud_button(caption: String, icon_name: String, action: Callable) -> Button:
 	if not icon_name.is_empty():
 		button.icon = icon(icon_name)
 	return button
+
+
+## Per-card content margins (left/top, -1 keeps the theme value) on a private copy of each state box.
+static func card_margins(button: Button, left: float = -1.0, top: float = -1.0) -> void:
+	# Theme variations only resolve once the card is in the tree.
+	if not button.is_inside_tree():
+		button.ready.connect(card_margins.bind(button, left, top), CONNECT_ONE_SHOT)
+		return
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var source := button.get_theme_stylebox(state)
+		if source == null:
+			continue
+		var box := source.duplicate() as StyleBox
+		if left >= 0.0:
+			box.content_margin_left = left
+		if top >= 0.0:
+			box.content_margin_top = top
+		button.add_theme_stylebox_override(state, box)
 
 
 ## Disabled commands are skipped by keyboard focus as well as ignoring clicks.
@@ -270,6 +290,22 @@ func _wrapped_label(caption: String, size: int, color: Color, width: float) -> L
 	var label := _label(caption, size, color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = width
+	return label
+
+
+## Eyebrow caption with a fading gold rule beneath it. Adds two siblings to `panel`; the label stays
+## the first of them so callers and tests that read the caption are unaffected.
+func section_header(panel: Control, caption: String) -> Label:
+	var label := styled_label(caption, &"EyebrowLabel")
+	panel.add_child(label)
+	var rule := TextureRect.new()
+	rule.name = "SectionRule"
+	rule.texture = UiStyle.hairline_texture()
+	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rule.stretch_mode = TextureRect.STRETCH_SCALE
+	rule.custom_minimum_size = Vector2(0.0, 2.0)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(rule)
 	return label
 
 

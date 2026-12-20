@@ -22,7 +22,20 @@ class TreeCanvas extends Control:
 	var edges: Array[Array] = []
 	var anchors: Dictionary = {}
 	var lit: Dictionary = {}
+	var _plate: StyleBoxFlat
+
 	func _draw() -> void:
+		# Same plate language as the menu columns: dark panel, warm top light, soft glow behind the tree.
+		if _plate == null:
+			_plate = StyleBoxFlat.new()
+			_plate.bg_color = VoidTokens.PANEL
+			_plate.border_color = VoidTokens.PANEL_EDGE
+			_plate.set_border_width_all(1)
+			_plate.set_corner_radius_all(VoidTokens.RADIUS_PANEL)
+		draw_style_box(_plate, Rect2(Vector2.ZERO, size))
+		draw_texture_rect(UiStyle.sheen_texture(), Rect2(Vector2(1.0, 1.0), Vector2(size.x - 2.0, minf(110.0, size.y * 0.4))), false)
+		var middle := size * 0.5
+		draw_texture_rect(UiStyle.Glow.radial(UiStyle.TITLE_GLOW, 256, 0.0), Rect2(middle - Vector2(260.0, 260.0), Vector2(520.0, 520.0)), false)
 		for edge: Array in edges:
 			var a: Variant = anchors.get(edge[0])
 			var b: Variant = anchors.get(edge[1])
@@ -122,6 +135,14 @@ func _build() -> void:
 	root.add_theme_constant_override("separation", 14)
 	margin.add_child(root)
 	root.add_child(_header())
+	var rule := TextureRect.new()
+	rule.name = "HeaderRule"
+	rule.texture = UiStyle.hairline_texture()
+	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rule.stretch_mode = TextureRect.STRETCH_SCALE
+	rule.custom_minimum_size = Vector2(0.0, 2.0)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(rule)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 20)
@@ -188,7 +209,7 @@ func _tab_column() -> Control:
 	column.name = "ProfessionTabs"
 	column.custom_minimum_size.x = 250.0
 	column.add_theme_constant_override("separation", 8)
-	column.add_child(_widgets.styled_label("PROFESSION", &"EyebrowLabel"))
+	_widgets.section_header(column, "PROFESSION")
 	for row: Dictionary in _projection["professions"]:
 		var id: StringName = row["id"]
 		var tab := _widgets._button("", _select_profession.bind(id))
@@ -304,6 +325,7 @@ func _add_node(node: Dictionary) -> void:
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var title := _widgets.styled_label(String(node["title"]), &"MutedLabel")
+	title.add_theme_font_size_override("font_size", UiStyle.TEXT_BODY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", VoidTokens.INK if not locked else VoidTokens.INK_MUTED)
 	caption.add_child(title)
