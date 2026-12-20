@@ -61,7 +61,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	var scroll_pack: bool = not rank_read_only and pack_panel != null and model.get("w2_reward_mode") == "approved_trial"
 	var composition := VBoxContainer.new()
 	composition.name = "MenuComposition"
-	composition.size_flags_vertical = Control.SIZE_EXPAND_FILL if scroll_pack else Control.SIZE_SHRINK_CENTER
+	composition.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	composition.add_theme_constant_override("separation", 30)
 	content.add_child(composition)
 	composition.add_child(_title_block(widgets))
@@ -70,10 +70,9 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	columns.name = "MenuColumns"
 	columns.add_theme_constant_override("separation", COLUMN_GAP)
 	columns.alignment = BoxContainer.ALIGNMENT_CENTER
-	if scroll_pack:
-		# Use the shell's available height, not the shorter portrait's
-		# minimum, so normal Pack rows remain visible before outer scrolling.
-		columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# The columns take exactly the height the shell leaves for the menu. Only the character column
+	# scrolls (below), so the footer and the hero action column are never pushed off screen.
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	composition.add_child(columns)
 	if rank_read_only:
 		_build_read_only_rank(columns, widgets, rank_panel, model,
@@ -85,18 +84,18 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	# Tree order is the keyboard order: class, world, then the launch controls.
 	var class_panel := _column(widgets, CLASS_WIDTH)
 	columns.add_child(class_panel)
+	widgets.section_header(class_panel, "CHOOSE PROFESSION" if show_picker else "CHARACTER")
+	var char_body := _scrolling_body(class_panel)
 	if show_picker:
-		widgets.section_header(class_panel, "CHOOSE PROFESSION")
-		class_panel.add_child(rank_panel)
+		char_body.add_child(rank_panel)
 	else:
-		widgets.section_header(class_panel, "CHARACTER")
-		Classes.add_choices(class_panel, model, profile_ready, widgets, actions["select_character"])
+		Classes.add_choices(char_body, model, profile_ready, widgets, actions["select_character"])
 		if bool(model.get("v101", false)):
-			_add_loadout(class_panel, model, widgets)
-		class_panel.add_child(_spacer())
+			_add_loadout(char_body, model, widgets)
+		char_body.add_child(_spacer())
 		var progress_row := HBoxContainer.new()
 		progress_row.add_theme_constant_override("separation", 8)
-		class_panel.add_child(progress_row)
+		char_body.add_child(progress_row)
 		var level_label := widgets.styled_label("LV %02d" % int(model.get("level", 1)), &"HeadingLabel")
 		level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		progress_row.add_child(level_label)
@@ -106,10 +105,10 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		progress_row.add_child(exp_value)
 		var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
 		exp_bar.name = "MenuExpBar"
-		class_panel.add_child(exp_bar)
-		_add_mastery(class_panel, model, widgets)
+		char_body.add_child(exp_bar)
+		_add_mastery(char_body, model, widgets)
 		if not inventory_open and actions.has("allocate_attribute"):
-			_add_base_attributes(class_panel, model, widgets, actions["allocate_attribute"])
+			_add_base_attributes(char_body, model, widgets, actions["allocate_attribute"])
 
 	if pack_panel != null:
 		# Escape or the Pack button closes the middle column. In the W2 reward trial,
@@ -133,16 +132,16 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	var stage := HeroStage.new()
 	stage.name = "HeroStage"
 	stage.accent = Classes.accent(selected_class)
-	stage.custom_minimum_size = Vector2(0.0, 215.0)
+	stage.custom_minimum_size = Vector2(0.0, 150.0)
 	hero_panel.add_child(stage)
-	var portrait: Control = Classes.make_preview(selected_class, model, 235.0, true, true)
+	var portrait: Control = Classes.make_preview(selected_class, model, 165.0, true, true)
 	portrait.name = "HeroPortrait"
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	portrait.offset_left = -170.0
-	portrait.offset_right = 170.0
-	portrait.offset_top = -10.0
-	portrait.offset_bottom = 235.0
+	portrait.offset_left = -120.0
+	portrait.offset_right = 120.0
+	portrait.offset_top = -8.0
+	portrait.offset_bottom = 165.0
 	stage.add_child(portrait)
 	var identity := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
 	identity.name = "HeroName"
@@ -270,7 +269,7 @@ static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widget
 	grid.name = "AttributeGrid"
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
 	panel.add_child(grid)
 	for attribute: StringName in AttributeAllocation.IDS:
 		var label := String(attribute).to_upper()
@@ -281,7 +280,7 @@ static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widget
 		button.add_theme_constant_override("icon_max_width", 22)
 		button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 1)
 		button.tooltip_text = "Spend one point on %s" % full
-		button.custom_minimum_size.y = 42.0
+		button.custom_minimum_size.y = 34.0
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Widgets.set_disabled(button, remaining == 0)
 		grid.add_child(button)
@@ -294,7 +293,7 @@ static func _add_loadout(panel: VBoxContainer, model: Dictionary, widgets: Widge
 	grid.name = "LoadoutGrid"
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
 	panel.add_child(grid)
 	for slot: Variant in model.get("equipment_slots", V101ItemTemplate.SLOT_ORDER):
 		grid.add_child(_gear_tile(widgets, String(slot), gear.get(String(slot), {})))
@@ -313,7 +312,7 @@ static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> Panel
 	box.set_corner_radius_all(VoidTokens.RADIUS_CONTROL)
 	box.content_margin_left = 4
 	box.content_margin_right = 4
-	box.content_margin_top = 6
+	box.content_margin_top = 4
 	box.content_margin_bottom = 4
 	tile.add_theme_stylebox_override("panel", box)
 	var stack := VBoxContainer.new()
@@ -332,11 +331,11 @@ static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> Panel
 		look.tier = int(row.get("tier", 0))
 		look.known = true
 		look.display_name = String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
-		glyph_box.add_child(GearIcon.create(look, 44.0))
+		glyph_box.add_child(GearIcon.create(look, 34.0))
 		tile.tooltip_text = "%s: %s (%s)" % [shown, look.display_name, String(row.get("quality_id", "")).capitalize()]
 	else:
 		var empty := widgets.styled_label("-", &"MutedLabel")
-		empty.custom_minimum_size = Vector2(44.0, 44.0)
+		empty.custom_minimum_size = Vector2(34.0, 34.0)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		empty.add_theme_color_override("font_color", VoidTokens.INK_DISABLED)
@@ -429,6 +428,28 @@ static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
 		button.custom_minimum_size.y = 45.0
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choices.add_child(button)
+
+
+## The character column's own vertical scroll. Returns the body that receives its content; a thin
+## margin keeps focus outlines from being clipped at the scroll edge.
+static func _scrolling_body(panel: VBoxContainer) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "CharacterScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "right", "top", "bottom"]:
+		inset.add_theme_constant_override("margin_" + side, 4)
+	scroll.add_child(inset)
+	var body := VBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	inset.add_child(body)
+	return body
 
 
 static func _scroll_pack_column(pack_panel: Control) -> ScrollContainer:

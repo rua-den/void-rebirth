@@ -526,7 +526,7 @@ func _build_presentation(model: Dictionary) -> void:
 		marker.name = "W2PlaytestNotice"
 		# Debug caption: small and quiet so it never competes with the HUD.
 		marker.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
-		marker.modulate = Color(1.0, 1.0, 1.0, 0.55)
+		marker.modulate = Color(1.0, 1.0, 1.0, 0.7)
 		marker.tooltip_text = (("Loot, wallet, XP and Mastery gains are saved in this trial. "
 			+ ("Rank I is off for combat and Pack; eligible Base characters can choose a profession in the menu."
 				if v101_profile_runtime.uses_reward_playtest_rank1() else "Rank I is off.")) if rewards_on
