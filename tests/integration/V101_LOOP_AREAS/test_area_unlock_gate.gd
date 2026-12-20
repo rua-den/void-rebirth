@@ -68,6 +68,30 @@ func test_rejected_farm_does_not_mutate_proposed_level_or_unlocks() -> void:
 	assert_true(state.contains(&"area_02"))
 	service.stop_or_leave()
 
+func test_successful_start_at_level_ten_unlocks_after_level_nine_clear() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.start(1, 9), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_gt(service.configure_run(run, &"char_1", 1).size(), 0)
+	_clear(service, run, 30, 9)
+	service.stop_or_leave()
+	assert_eq(service.start(2, 10), WorldSelectionService.Result.OK)
+	assert_eq(service.character_level, 10)
+	service.stop_or_leave()
+	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.OK)
+
+func test_uncleared_farm_rejects_level_ten_without_mutation() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	var unlocked_before := state.snapshot()
+	assert_eq(service.start_farm(1, false, 10), WorldSelectionService.Result.LOCKED_AREA)
+	assert_eq(service.character_level, 1)
+	assert_eq(state.snapshot(), unlocked_before)
+	assert_eq(service.app_state, WorldSelectionService.AppState.MENU)
+
 func test_plain_world_catalog_does_not_require_area_one_order_zero() -> void:
 	var area := AreaDefinition.create(&"area_01", 10, true, "Legacy Area")
 	var catalog := WorldCatalog.create([area])
