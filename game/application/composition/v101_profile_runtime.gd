@@ -919,7 +919,9 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 			characters[selected]["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
 	var receipts: Array[Dictionary] = []
 	receipts.assign(staged.receipts)  # Read proposals; never recurse into arbitrary producer metadata.
-	# The item graph is decoded and validated once below, before anything is published.
+	# check_items=false is valid ONLY because this same function decodes the candidate with
+	# V101ItemWireCodec.decode below and returns on a null owner or invalid diag before _publish.
+	# Do not move _publish or that decode check ahead of this point.
 	diag.merge(_store.validate_v101_candidate(candidate, false))
 	if not diag.is_valid():
 		return none

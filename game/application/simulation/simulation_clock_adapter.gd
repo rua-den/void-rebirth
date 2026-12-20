@@ -124,7 +124,7 @@ func notify_window_restored() -> void:
 
 
 ## One rendered frame. Returns the number of host steps run (0 while paused or not running).
-## `use_budget` applies the wall-time guard; only the real frame path (process_window_frame) sets it,
+## `use_budget` applies the wall-time guard; only the engine frame callback (_process) sets it,
 ## so explicit-step callers and tests keep exact steps-per-delta semantics.
 func advance_frame(frame_delta: float, use_budget: bool = false) -> int:
 	if _host == null or not _host.is_running() or _weapon_writer_holds_clock():
@@ -152,11 +152,13 @@ func advance_frame(frame_delta: float, use_budget: bool = false) -> int:
 
 func _process(delta: float) -> void:
 	var minimized: bool = bool(_minimized_query.call()) if _minimized_query.is_valid() else DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
-	process_window_frame(delta, minimized)
+	process_window_frame(delta, minimized, true)
 
 
 ## Processes one window state transition. Kept explicit so restore-frame backlog policy is testable.
-func process_window_frame(delta: float, minimized: bool) -> void:
+## `use_budget` is set only by the engine frame callback (_process); explicit callers and tests that
+## drive frames by hand stay independent of wall-clock speed.
+func process_window_frame(delta: float, minimized: bool, use_budget: bool = false) -> void:
 	if _weapon_writer_holds_clock():
 		return
 	var restored_this_frame := false
@@ -166,10 +168,10 @@ func process_window_frame(delta: float, minimized: bool) -> void:
 		notify_window_restored()
 		restored_this_frame = true
 	var start_us: int = Time.get_ticks_usec()
-	_last_frame_steps = advance_frame(0.0 if restored_this_frame else delta, true)
+	_last_frame_steps = advance_frame(0.0 if restored_this_frame else delta, use_budget)
 	_last_frame_work_us = Time.get_ticks_usec() - start_us
 	if frame_advanced.has_connections():
-		var interpolation := 1.0 if is_paused() else _accumulator.accumulated() / CombatConstants.DT
+		var interpolation := 1.0 if is_paused() else clampf(_accumulator.accumulated() / CombatConstants.DT, 0.0, 1.0)
 		frame_advanced.emit(interpolation)
 
 
