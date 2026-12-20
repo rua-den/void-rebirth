@@ -390,6 +390,8 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 				or release.area_telegraph.get_impact_tick() != tick
 				or release.area_max_targets <= 0):
 			return false
+		if release.area_max_targets != release.definition.area_max_targets:
+			return false
 		if release.area_zone != null and (not release.area_zone.matches_attempt(_attempt_id)
 				or not release.area_zone.get_source().equals(release.source)
 				or release.area_zone.get_identity() != release.area_telegraph.get_identity()
@@ -397,7 +399,6 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 				or release.area_zone.get_duration_ticks() != release.definition.area_zone_duration_ticks
 				or release.area_zone.get_pulse_interval_ticks() != release.definition.area_zone_pulse_interval_ticks
 				or release.area_zone_coefficient_bps != release.definition.area_zone_coefficient_bps
-				or release.area_max_targets != release.definition.area_max_targets
 				or not _same_shape(release.area_zone.get_shape(), release.area_telegraph.get_shape())):
 			return false
 	elif release.area_telegraph != null or release.area_zone != null:
