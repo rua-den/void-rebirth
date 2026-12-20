@@ -28,7 +28,7 @@ func _init(p_catalog: WorldCatalog, p_progression: WorldProgressionState) -> voi
 
 
 func is_valid() -> bool:
-	return catalog != null and catalog.configure() and progression != null and progression.validate(catalog).is_valid()
+	return catalog != null and catalog.configure() and progression != null and progression.validate(catalog).is_valid() and _catalog_shapes_valid()
 
 
 func can_display(area_id: StringName) -> bool:
@@ -52,6 +52,8 @@ func select(area_id: StringName) -> Result:
 		return Result.LOCKED_AREA
 	if not _is_selectable_content(area):
 		return Result.UNPLAYABLE_AREA
+	if not _valid_area_shape(area):
+		return Result.INVALID_CATALOG
 	if not _level_gate_met(area):
 		return Result.LEVEL_GATE
 	selected_area_id = area_id
@@ -70,6 +72,8 @@ func start(attempt_id: int, level: int = -1) -> Result:
 		return Result.LOCKED_AREA
 	if not _is_selectable_content(area):
 		return Result.UNPLAYABLE_AREA
+	if not _valid_area_shape(area):
+		return Result.INVALID_CATALOG
 	if level >= 0:
 		character_level = level
 	if not _level_gate_met(area):
@@ -123,18 +127,20 @@ func stop_or_leave() -> void:
 
 ## Binds the authored per-area wave values to the existing pure run state machine.
 ## No run is allocated by this service; the caller owns its lifecycle.
-func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session_generation: int = 0) -> bool:
+func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session_generation: int = 0) -> Array[ConquestEvent]:
 	if run == null or app_state != AppState.RUN_ACTIVE:
-		return false
+		return []
 	# A run is a single immutable binding.  Reconfiguring even the same object
 	# would let a caller rewrite the owner tuple after events were published.
 	if _bound_run != null:
-		return false
+		return []
 	var area := catalog.find(active_area_id)
 	if area == null:
-		return false
+		return []
+	if not _valid_area_shape(area):
+		return []
 	if _has_area_rows() and (p_character_id == &"" or p_session_generation < 1):
-		return false
+		return []
 	owner_character_id = p_character_id
 	owner_session_generation = p_session_generation
 	var row := progression.area_progress(active_area_id)
@@ -142,23 +148,25 @@ func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session
 	if active_run_mode == RunMode.CONQUEST and _has_area_rows() and bool(row.get("cleared", false)):
 		next_wave = area.boss_wave
 	if active_run_mode == RunMode.FARM:
-		run.begin_farm(active_attempt_id, area.farm_wave, area.final_wave, active_area_id, owner_character_id, owner_session_generation)
+		var farm_events := run.begin_farm(active_attempt_id, area.farm_wave, area.final_wave, active_area_id, owner_character_id, owner_session_generation)
+		_bound_run = run
+		return farm_events
 	else:
-		run.begin(active_attempt_id, next_wave, area.final_wave, area.farm_wave, active_area_id, owner_character_id, owner_session_generation)
-	_bound_run = run
-	return true
+		var conquest_events := run.begin(active_attempt_id, next_wave, area.final_wave, area.farm_wave, active_area_id, owner_character_id, owner_session_generation)
+		_bound_run = run
+		return conquest_events
 
-func retry_bound_run(new_attempt_id: int, new_session_generation: int) -> bool:
+func retry_bound_run(new_attempt_id: int, new_session_generation: int) -> Array[ConquestEvent]:
 	if _bound_run == null or new_attempt_id <= active_attempt_id or new_session_generation <= owner_session_generation:
-		return false
+		return []
 	if _bound_run.phase != ConquestRun.Phase.FAILED:
-		return false
+		return []
 	var events := _bound_run.retry(new_attempt_id, new_session_generation)
 	if events.is_empty():
-		return false
+		return []
 	active_attempt_id = new_attempt_id
 	owner_session_generation = new_session_generation
-	return true
+	return events
 
 
 func consume_wave_completed(event: ConquestEvent) -> Result:
@@ -219,6 +227,17 @@ func _has_area_rows() -> bool:
 
 func _is_selectable_content(area: AreaDefinition) -> bool:
 	return area != null and (area.playable or (_has_area_rows() and area.populated))
+
+func _valid_area_shape(area: AreaDefinition) -> bool:
+	return not _has_area_rows() or (area != null and area.boss_wave == area.final_wave)
+
+func _catalog_shapes_valid() -> bool:
+	if not _has_area_rows():
+		return true
+	for area: AreaDefinition in catalog.areas:
+		if area != null and area.populated and not _valid_area_shape(area):
+			return false
+	return true
 
 
 func _level_gate_met(area: AreaDefinition) -> bool:

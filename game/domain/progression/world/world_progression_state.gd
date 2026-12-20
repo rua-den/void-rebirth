@@ -22,13 +22,13 @@ static func from_snapshot(ids: Array[StringName], catalog: WorldCatalog) -> Worl
 
 static func from_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> WorldProgressionState:
 	var state := WorldProgressionState.new()
-	if state.restore_wire_snapshot(snapshot, catalog):
+	if catalog is AreaCatalog and state.restore_wire_snapshot(snapshot, catalog):
 		return state
 	return null
 
 static func from_legacy_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> WorldProgressionState:
 	var state := WorldProgressionState.new()
-	if state.restore_legacy(snapshot, catalog):
+	if catalog is AreaCatalog and state.restore_legacy(snapshot, catalog):
 		return state
 	return null
 
@@ -203,12 +203,14 @@ func restore(ids: Array[StringName], catalog: WorldCatalog) -> bool:
 	return true
 
 func restore_legacy(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
+	if not catalog is AreaCatalog:
+		return false
 	if snapshot.keys().size() != 3 or not snapshot.has_all(["next_wave", "conquest_complete", "area_unlocks"]):
 		return false
 	if typeof(snapshot["conquest_complete"]) != TYPE_BOOL or not snapshot["area_unlocks"] is Array:
 		return false
 	var next_wave: Variant = snapshot["next_wave"]
-	if not _safe_nonnegative(next_wave):
+	if not _safe_nonnegative(next_wave) or int(next_wave) < 1 or int(next_wave) > WaveFixture.FINAL_WAVE:
 		return false
 	# Validate the raw legacy identities before any canonicalization.  In
 	# particular, ["area_02"] must not be repaired into the canonical prefix.
@@ -248,6 +250,8 @@ func restore_legacy(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 	return true
 
 func restore_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
+	if not catalog is AreaCatalog:
+		return false
 	if snapshot.keys().size() != 3 or not snapshot.has_all(["area_unlocks", "areas", "foundation_complete"]):
 		return false
 	if typeof(snapshot["foundation_complete"]) != TYPE_BOOL or not snapshot["area_unlocks"] is Array or not snapshot["areas"] is Dictionary:

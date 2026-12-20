@@ -6,7 +6,7 @@ func test_boss_and_level_gates_can_arrive_in_either_order() -> void:
 	var service := WorldSelectionService.new(catalog, state)
 	assert_eq(service.start(1, 1), WorldSelectionService.Result.OK)
 	var run := ConquestRun.new()
-	assert_true(service.configure_run(run, &"char_1", 1))
+	assert_gt(service.configure_run(run, &"char_1", 1).size(), 0)
 	_clear(service, run, 30, 1)
 	assert_false(state.contains(&"area_02"))
 	service.set_character_level(10)
@@ -15,7 +15,7 @@ func test_boss_and_level_gates_can_arrive_in_either_order() -> void:
 	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.OK)
 	assert_eq(service.start(2, 10), WorldSelectionService.Result.OK)
 	run = ConquestRun.new()
-	assert_true(service.configure_run(run, &"char_1", 1))
+	assert_gt(service.configure_run(run, &"char_1", 1).size(), 0)
 	_clear(service, run, 21, 10)
 	assert_eq(int(state.area_progress(&"area_02")["boss_clears"]), 1)
 	assert_eq(service.consume_conquest_completed(run.completed_event(), 10), WorldSelectionService.Result.OK)
@@ -31,14 +31,32 @@ func test_level_before_boss_does_not_unlock_area() -> void:
 	assert_false(state.contains(&"area_02"))
 	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.LOCKED_AREA)
 
+func test_area_catalog_rejects_mismatched_boss_boundary_before_binding() -> void:
+	var catalog := AreaCatalog.production()
+	catalog.find(&"area_02").boss_wave = 20
+	var state := WorldProgressionState.initial()
+	state.record_boss_clear(&"area_01", 30, catalog)
+	state.unlock_eligible(catalog, 10)
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.INVALID_CATALOG)
+	assert_eq(service.start(1, 10), WorldSelectionService.Result.INVALID_CATALOG)
+	assert_eq(service.configure_run(ConquestRun.new(), &"char_1", 1).size(), 0)
+
 func test_area_events_require_exact_bound_owner_generation_and_cycle_zero() -> void:
 	var catalog := AreaCatalog.production()
 	var state := WorldProgressionState.initial()
 	var service := WorldSelectionService.new(catalog, state)
 	assert_eq(service.start(1, 1), WorldSelectionService.Result.OK)
 	var run := ConquestRun.new()
-	assert_true(service.configure_run(run, &"char_1", 7))
-	assert_false(service.configure_run(run, &"char_1", 7), "same-run rebinding is rejected")
+	var started := service.configure_run(run, &"char_1", 7)
+	assert_gt(started.size(), 0)
+	assert_eq(started[0].type, ConquestEvent.WAVE_STARTED)
+	assert_eq(started[0].area_id, &"area_01")
+	assert_eq(started[0].character_id, &"char_1")
+	assert_eq(started[0].attempt_id, 1)
+	assert_eq(started[0].session_generation, 7)
+	assert_eq(started[0].wave, 1)
+	assert_eq(service.configure_run(run, &"char_1", 7).size(), 0, "same-run rebinding is rejected")
 	var event := ConquestEvent.new()
 	event.type = ConquestEvent.WAVE_COMPLETED
 	event.attempt_id = 1

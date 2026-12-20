@@ -29,7 +29,7 @@ func test_service_records_ordered_ordinary_wave_progress() -> void:
 	var service := WorldSelectionService.new(catalog, state)
 	assert_eq(service.start(4, 1), WorldSelectionService.Result.OK)
 	var run := ConquestRun.new()
-	assert_true(service.configure_run(run, &"char_1", 1))
+	assert_gt(service.configure_run(run, &"char_1", 1).size(), 0)
 	var events := run.step(true, 0, 0, false)
 	assert_eq(service.consume_wave_completed(events[0]), WorldSelectionService.Result.OK)
 	assert_eq(int(state.area_progress(&"area_01")["next_wave"]), 2)
@@ -46,6 +46,12 @@ func test_legacy_adapter_validates_ids_before_canonicalizing_and_preserves_front
 				"area_unlocks": ["area_02"]}, catalog))
 	assert_null(WorldProgressionState.from_legacy_snapshot({"next_wave": 1, "conquest_complete": false,
 				"area_unlocks": ["area_01", "area_01"]}, catalog))
+	assert_null(WorldProgressionState.from_legacy_snapshot({"next_wave": 15, "conquest_complete": true,
+				"area_unlocks": ["area_01", "area_02"]}, WorldCatalog.mvp_fixture()))
+	assert_null(WorldProgressionState.from_legacy_snapshot({"next_wave": 0, "conquest_complete": false,
+				"area_unlocks": ["area_01"]}, catalog))
+	assert_null(WorldProgressionState.from_legacy_snapshot({"next_wave": 31, "conquest_complete": false,
+				"area_unlocks": ["area_01"]}, catalog))
 
 func test_locked_and_reserved_progress_writes_fail_closed() -> void:
 	var catalog := AreaCatalog.production()
@@ -73,7 +79,7 @@ func test_json_mid_area_resume_keeps_frontier_and_owner_scope() -> void:
 	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.OK)
 	assert_eq(service.start(9, 10), WorldSelectionService.Result.OK)
 	var run := ConquestRun.new()
-	assert_true(service.configure_run(run, &"char_2", 4))
+	assert_gt(service.configure_run(run, &"char_2", 4).size(), 0)
 	assert_eq(run.wave, 20)
 
 func test_legacy_world_catalog_reversed_unlocks_survive_restore() -> void:
