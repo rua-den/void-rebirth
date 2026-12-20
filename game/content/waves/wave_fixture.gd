@@ -24,3 +24,13 @@ static func counts(wave: int) -> Vector3i:
 	var swarmers: int = 0 if wave < 4 else (wave - 2) / 2
 	var brutes: int = 0 if wave < 8 else 1 + (wave - 8) / 5
 	return Vector3i(grunts, swarmers, brutes)
+
+## Explicit composition for Areas 02–08; queued spawns still obey the area cap.
+static func area_counts(wave: int, new_archetype_id: StringName,
+		previous_archetype_id: StringName = &"", new_cap: int = 5, previous_cap: int = 4) -> Dictionary:
+	var stock := counts(wave)
+	var values: Dictionary = {&"grunt": stock.x, &"swarmer": stock.y, &"brute": stock.z}
+	values[new_archetype_id] = 0 if wave < 3 else mini(new_cap, 1 + (wave - 3) / 4)
+	if previous_archetype_id != &"":
+		values[previous_archetype_id] = 0 if wave < 6 else mini(previous_cap, 1 + (wave - 6) / 6)
+	return values
