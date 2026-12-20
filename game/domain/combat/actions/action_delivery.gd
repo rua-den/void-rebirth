@@ -92,13 +92,15 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			_released_by_source[source_id] = (release.sequence if release.impact_index == 0
 				else PackedInt64Array([release.sequence, release.impact_index]))
 		if release.area_telegraph != null:
-			if source == null:
+			if source == null or not source.is_alive():
 				continue
 			var area_targets := release.area_telegraph.query_targets(_area_candidates(combatants), int(source.team),
 				release.area_max_targets, _generation, _attempt_id)
-			if release.area_zone != null:
-				_zones[release.delivery_key()] = {"zone": release.area_zone, "action": release.duplicate_instance()}
 			if release.area_telegraph.impact_is_due_once(tick):
+				# Admit the lingering schedule only with its accepted primary impact,
+				# and retain detached state so callers cannot cancel/preconsume it.
+				if release.area_zone != null:
+					_zones[release.delivery_key()] = {"zone": release.area_zone.duplicate_zone(), "action": release.duplicate_instance()}
 				for area_index: int in area_targets.size():
 					var target: ActorRef = area_targets[area_index]
 					var area_hit := ActionImpact.create(release, tick)
