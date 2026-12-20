@@ -40,8 +40,22 @@ func validate() -> ValidationResult:
 		if index >= areas.size() or areas[index] == null or not areas[index].populated:
 			result.add(ValidationResult.CODE_NULL_VALUE, "area_catalog", "areas", "Area %02d must be populated." % (index + 1))
 	for area: AreaDefinition in areas:
-		if area == null or not area.populated:
+		if area == null:
 			continue
+		if area.order >= 3:
+			if area.populated:
+				result.add(ValidationResult.CODE_OUT_OF_RANGE, "area_catalog", "areas", "Reserved area cannot be populated.")
+			continue
+		if not area.populated:
+			result.add(ValidationResult.CODE_NULL_VALUE, "area_catalog", "areas", "Foundation area must be populated.")
+			continue
+		var index := area.order
+		if area.boss_id != _BOSSES[index] or area.unlock_requires_area_id != (StringName("") if index == 0 else AREA_IDS[index - 1]):
+			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "area_content", "Area boss or predecessor id does not match its authored row.")
+		if area.roster != _ROSTERS[index]:
+			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "roster", "Area roster does not match its authored row.")
+		if area.new_archetype_id != _NEW[index] or area.previous_archetype_id != _PREV[index]:
+			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "archetypes", "Area archetype ids do not match their authored row.")
 		if area.boss_id == &"" or not _BOSSES.has(area.boss_id) or area.roster.is_empty() or (area.id != &"area_01" and not area.roster.has(area.new_archetype_id)):
 			result.add(ValidationResult.CODE_EMPTY_ID, "area_catalog", "area_content", "Populated area requires boss and roster ids.")
 		if area.previous_archetype_id != &"" and not area.roster.has(area.previous_archetype_id):

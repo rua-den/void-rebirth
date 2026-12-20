@@ -35,3 +35,12 @@ func test_invalid_populated_rows_are_rejected() -> void:
 	area.previous_archetype_id = &"spitter"
 	area.roster.clear()
 	assert_false(catalog.validate().is_valid())
+	area.roster = [&"grunt", &"swarmer", &"brute", &"shieldbearer", &"spitter"]
+	area.unlock_requires_area_id = &"area_01"
+	assert_false(catalog.validate().is_valid())
+	area.unlock_requires_area_id = &"area_02"
+	area.roster[0] = &"wrong_row"
+	assert_false(catalog.validate().is_valid())
+	var reserved := catalog.find(&"area_04")
+	reserved.populated = true
+	assert_false(catalog.validate().is_valid())
