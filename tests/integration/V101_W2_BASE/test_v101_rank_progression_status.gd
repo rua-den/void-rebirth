@@ -76,6 +76,11 @@ func test_distinct_authoritative_reasons_and_foundation_states_use_clear_vietnam
 	assert_eq(_capture(pending).copy_vi().foundation_line, "Foundation Boss: no saved result")
 
 
+func test_character_line_never_repeats_base_and_names_the_rank_one_class() -> void:
+	assert_eq(_capture(_read()).copy_vi().character_line, "Lv.30 · Base")
+	assert_eq(_capture(_read(Model.Reason.ALREADY_SPECIALIZED)).copy_vi().character_line, "Lv.80 · Rank I · Assassin")
+
+
 func test_stale_or_mismatched_scope_never_leaks_character_eligibility_reserve_or_clear() -> void:
 	var old_read := _read()
 	old_read.release = _preview(100)

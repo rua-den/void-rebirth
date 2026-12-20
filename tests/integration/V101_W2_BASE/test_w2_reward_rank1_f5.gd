@@ -368,7 +368,17 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	assert_not_null(_control("PackAndEquipment"))
 	assert_null(_control("OpenFirstAdvancement"))
 	await _click("MenuInventory")
-	if not await _click("OpenFirstAdvancement") or not await _click("FirstAdvancement_warrior"):
+	assert_eq((_control("OpenFirstAdvancement") as Button).text, "CHOOSE RANK I CLASS")
+	if not await _click("OpenFirstAdvancement"):
+		return
+	# The open picker is modal for menu commands: START and Pack cannot run behind it.
+	for blocked: String in ["StartRun", "MenuInventory", "OpenSkillTree"]:
+		var behind := _control(blocked) as Button
+		assert_not_null(behind, blocked)
+		if behind != null:
+			assert_true(behind.disabled, blocked + " is disabled while the picker is open")
+	assert_eq(_game.get_read_model()["app_state"], "MENU")
+	if not await _click("FirstAdvancement_warrior"):
 		return
 	var begin := _control("OpenFirstAdvancementConfirmation") as Button
 	assert_not_null(begin)

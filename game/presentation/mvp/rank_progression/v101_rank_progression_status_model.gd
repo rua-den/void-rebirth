@@ -100,8 +100,9 @@ func reason() -> Reason:
 func copy_vi() -> Copy:
 	var out := Copy.new()
 	if _level > 0:
-		var rank := "Base" if _rank_id == &"base" else "Rank I"
-		out.character_line = "Lv.%d · %s · %s" % [_level, rank, _CLASS_VI[_class_id]]
+		# Base characters have no profession, so "Base" appears once.
+		out.character_line = ("Lv.%d · Base" % _level if _rank_id == &"base"
+			else "Lv.%d · Rank I · %s" % [_level, _CLASS_VI[_class_id]])
 		out.reserve_line = "Reserve EXP: " + _exp_vi(_reserve_x100)
 	match _foundation:
 		Foundation.NOT_CLEARED:

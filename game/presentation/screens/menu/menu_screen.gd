@@ -146,7 +146,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	stage.add_child(portrait)
 	var identity := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
 	identity.name = "HeroName"
-	identity.add_theme_font_size_override("font_size", UiStyle.TEXT_HEADING + 4)
+	identity.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING + 4)
 	identity.add_theme_color_override("font_color", Classes.accent(selected_class))
 	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero_panel.add_child(identity)
@@ -167,7 +167,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	start_button.add_theme_constant_override("icon_max_width", 30)
 	start_button.tooltip_text = "Start or continue the run"
 	start_button.custom_minimum_size.y = 64.0
-	start_button.add_theme_font_size_override("font_size", UiStyle.TEXT_HEADING + 4)
+	start_button.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING + 4)
 	Widgets.set_disabled(start_button, not profile_ready)
 	hero_panel.add_child(start_button)
 	var reason := _start_reason(model, profile_ready)
@@ -197,12 +197,6 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
 	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
-	# The shell appends further commands (for example the Rank I chooser) to this column; keep one
-	# upper-case caption style for every button that lands here.
-	hero_panel.child_entered_tree.connect(func(child: Node) -> void:
-		var added := child as Button
-		if added != null and added.text != added.text.to_upper():
-			added.text = added.text.to_upper())
 	return menu_inventory_button
 
 
@@ -285,7 +279,7 @@ static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widget
 		button.name = "Allocate_%s" % attribute
 		button.icon = Widgets.icon("attr_" + String(attribute))
 		button.add_theme_constant_override("icon_max_width", 22)
-		button.add_theme_font_size_override("font_size", UiStyle.TEXT_CAPTION + 1)
+		button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 1)
 		button.tooltip_text = "Spend one point on %s" % full
 		button.custom_minimum_size.y = 42.0
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

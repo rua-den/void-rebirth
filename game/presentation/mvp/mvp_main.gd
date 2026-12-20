@@ -43,6 +43,8 @@ var _backdrop: Control
 var _inventory_panel: VBoxContainer
 ## Typed (V2) Pack and Shared Stash: one centred modal mounted over the whole screen.
 var _pack_popup: Control
+var _skill_tip_key: String = ""
+var _skill_tip_text: String = ""
 var _inventory_scroll: ScrollContainer
 var _inventory_feedback: Label
 var _inventory_toggle_button: Button
@@ -419,7 +421,7 @@ func _build_shell() -> void:
 	_header.visible = false
 	_root.add_child(_header)
 	_top_hud = HBoxContainer.new()
-	_top_hud.add_theme_constant_override("separation", 56)
+	_top_hud.add_theme_constant_override("separation", 28)
 	_root.add_child(_top_hud)
 	_content = HBoxContainer.new()
 	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -522,6 +524,9 @@ func _build_presentation(model: Dictionary) -> void:
 		var marker := _widgets.styled_label(
 			"W2 REWARD PLAYTEST · MASTERY ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
 		marker.name = "W2PlaytestNotice"
+		# Debug caption: small and quiet so it never competes with the HUD.
+		marker.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
+		marker.modulate = Color(1.0, 1.0, 1.0, 0.55)
 		marker.tooltip_text = (("Loot, wallet, XP and Mastery gains are saved in this trial. "
 			+ ("Rank I is off for combat and Pack; eligible Base characters can choose a profession in the menu."
 				if v101_profile_runtime.uses_reward_playtest_rank1() else "Rank I is off.")) if rewards_on
@@ -1181,6 +1186,11 @@ func _show_menu(model: Dictionary) -> void:
 		actions["allocate_attribute"] = func(attribute: StringName):
 			_dispatch(func(): return _game.allocate_base_attribute(attribute, character, revision),
 				"Attribute point allocated")
+	if picker:
+		# The picker is modal for menu commands: nothing behind it may start a run or open Pack.
+		var ignore := func() -> void: pass
+		actions["start"] = ignore
+		actions["toggle_menu_inventory"] = ignore
 	if _menu_inventory_open and not rank_read_only:
 		_inventory_panel = _build_inventory_panel(model)
 	elif rank_read_only or picker:
@@ -1208,8 +1218,12 @@ func _show_menu(model: Dictionary) -> void:
 		var start := actions_column.get_node_or_null("StartRun") as Button
 		if start != null:
 			Widgets.set_disabled(start, not _profile_ready or not bool(model["can_start"]))
+	if picker:
+		for child in actions_column.get_children():
+			if child is Button:
+				Widgets.set_disabled(child as Button, true)
 	if _profile_ready and not _menu_inventory_open and not picker and not rank_scope.is_empty():
-		var button := _widgets._button("Choose Rank I class", _open_rank_picker)
+		var button := _widgets._button("CHOOSE RANK I CLASS", _open_rank_picker)
 		button.name = "OpenFirstAdvancement"
 		actions_column.add_child(button)
 
@@ -1349,7 +1363,12 @@ func _update_w2_active(model: Dictionary) -> void:
 	var view := _skill_cooldown.observe(status, family, authored)
 	var running: bool = not bool(model.get("paused", false)) and not bool(model.get("presentation_paused", false))
 	var rate: float = float(SkillCooldownModel.TICKS_PER_SECOND * maxi(1, int(model.get("time_scale", 1)))) if running else 0.0
-	button.call("apply_view", view, SkillCluster.active_tooltip(family, view), rate)
+	var seconds_text := String(view.get("seconds_text", ""))
+	var tip_key := "%s|%s|%s" % [family, str(view["state"]), seconds_text]
+	if tip_key != _skill_tip_key:
+		_skill_tip_key = tip_key
+		_skill_tip_text = SkillCluster.active_tooltip(family, view)
+	button.call("apply_view", view, _skill_tip_text, rate)
 	button.call("set_shortcut_blocked", _inventory_open or _menu_inventory_open)
 	var state_name := SkillCooldownModel.state_name(view["state"])
 	if state_name != _trace_skill_state:
