@@ -118,4 +118,3 @@ static func _area_definitions() -> Array[AreaDefinition]:
 		area.populated = true
 		result.append(area)
 	return result
-
