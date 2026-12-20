@@ -1,6 +1,6 @@
 # W2 owner playtest status · 20 December 2026
 
-**P1 is in progress on local `dev` after the owner merged the W2 branch.** The first batch at `d35b67c79bfa65983d5888dabbb14cd8652e6026` passed 65 suites and 1,451 tests. It adds Area 02–03 data and combat facing, settles pending saves at progression boundaries and checks profession mappings. The playable route still uses Area 01. See the [handoff](ORCHESTRATION_HANDOFF.md) for exact revisions, evidence and next steps. The owner pushes.
+**P1 is in progress on local `dev`.** WP03b passed 65 suites and 1,475 tests at `fe67b2e748beffa3fce3b3eaf1805f28ea5cc2d6`. It adds telegraphed area attacks and persistent damage zones for future content. WP03 remains separate by owner decision. WP05 is blocked on the level 10 unlock during run or Farm entry. The W2 play route still uses Area 01 and the v2 save format. See the [handoff](ORCHESTRATION_HANDOFF.md) for revisions, evidence and next steps. The owner pushes.
 
 The historical W2 branch is [develop/v1.0.1](https://github.com/rua-den/void-rebirth/tree/develop/v1.0.1). The earlier consolidation checkpoint is `c22ca69b81e6ef7af81f325b8e9867ca9704decb`; the W2 presentation changes below build on [`a8828aae`](https://github.com/rua-den/void-rebirth/commit/a8828aae22b438f5be265db4411eba10cd1a3de2). Resolve its exact tip with `git rev-parse HEAD` and check the matching [Actions run](https://github.com/rua-den/void-rebirth/actions/workflows/bootstrap.yml?query=branch%3Adevelop%2Fv1.0.1) and export receipt before using a package. Public release, merging to main and W3 remain on hold.
 
@@ -11,7 +11,7 @@ The historical W2 branch is [develop/v1.0.1](https://github.com/rua-den/void-reb
 - **Packaged build for owner play:** built from `20f2ea7554e4ec890c458f96937e3306eb6185e8` with `tools/release/build_windows.py`; ZIP sha256 `1f5218ea8d61c602b8e6ee6994ea598848826e89b5ecddcf2e1600ea3d3649e5`. Local copy `D:/stu/void-rebirth-final/20f2ea7/`. Normal launch reaches the W2 Base menu (smoke only).
 - **Open / carried to P1:** reward transaction ~50–70 ms per kill at waves 11–14 (WP13, recorded waiver of WP03 acceptance); Pack fills to 30/30 and drops are lost, drops are Bronze Tier I weapons only, salvage only in the menu; organic Lv.30 took 218 min at 1× (D39 2–3 h needs more than Area 01); Rank I entry button enabled before the gate opens (confirm stays disabled); stale menu hint "equip a supplied Base trial weapon"; stage-gate follow-up S-4; WP12-N1.
 - Physical Windows iGPU qualification remains with Milo and was NOT_RUN.
-- Next work covers shared combat primitives and area progression. Start from [ORCHESTRATION_HANDOFF.md](ORCHESTRATION_HANDOFF.md).
+- Resume from [ORCHESTRATION_HANDOFF.md](ORCHESTRATION_HANDOFF.md) for the WP05 review blocker and the separate WP03 branch.
 
 ## Start on Windows
 
