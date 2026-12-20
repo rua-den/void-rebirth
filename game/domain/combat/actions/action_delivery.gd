@@ -103,7 +103,6 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 					var target: ActorRef = area_targets[area_index]
 					var area_hit := ActionImpact.create(release, tick)
 					area_hit.contact_target = target.duplicate_ref()
-					area_hit.swept_target_center = release.area_telegraph.get_shape().center
 					area_hit.area_target_order = area_index
 					outcomes.append(area_hit)
 			continue
@@ -170,12 +169,26 @@ func _area_candidates(combatants: Dictionary) -> Array[Dictionary]:
 	ids.sort()
 	for id: int in ids:
 		var body: Combatant = combatants[id]
+		if not body.state.uses_typed_stats():
+			continue
 		candidates.append({"actor": body.actor(), "position": body.position, "team": int(body.team), "alive": body.is_alive()})
 	return candidates
 
 
 func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[ActionImpact]) -> void:
 	if _zones.is_empty():
+		return
+	var due_zones: Array[Dictionary] = []
+	for key: Variant in _zones.keys():
+		var pending: Dictionary = _zones[key]
+		var pending_zone: GroundZone = pending["zone"]
+		if pending_zone.pulse_due(tick, _attempt_id):
+			due_zones.append(pending)
+	if due_zones.is_empty():
+		for key: Variant in _zones.keys():
+			var stale: GroundZone = _zones[key]["zone"]
+			if tick >= stale.get_start_tick() + stale.get_duration_ticks():
+				_zones.erase(key)
 		return
 	var candidates := _area_candidates(combatants)
 	for key: Variant in _zones.keys():
@@ -197,10 +210,9 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 				pulse.released = true
 				var area_hit := ActionImpact.create(pulse, tick)
 				area_hit.contact_target = target.duplicate_ref()
-				area_hit.swept_target_center = zone.get_shape().center
 				area_hit.area_target_order = target_index
 				outcomes.append(area_hit)
-		if tick > zone.get_start_tick() + zone.get_duration_ticks():
+		if tick >= zone.get_start_tick() + zone.get_duration_ticks():
 			_zones.erase(key)
 
 

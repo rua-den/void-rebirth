@@ -19,9 +19,9 @@ func _area_def(with_zone: bool = false) -> ActionDef:
 		def.area_zone_coefficient_bps = 1500
 	return def
 
-func _spawn(host: SimulationHost, team: Combatant.Team, position: Vector2, def: ActionDef, hp: int = 300) -> ActorRef:
+func _spawn(host: SimulationHost, team: Combatant.Team, position: Vector2, def: ActionDef, hp: int = 300, attack_speed: int = 10000) -> ActorRef:
 	var base := StatBlock.create(hp, 100, 0)
-	base.attack_speed = 10000
+	base.attack_speed = attack_speed
 	base.cast_speed = 10000
 	base.projectile_speed = 10000
 	base.move_speed = 100.0
@@ -57,10 +57,6 @@ func test_area_warning_is_frozen_and_damage_uses_shared_delivery_batch() -> void
 	assert_eq(started.area_impact_tick, 30)
 	assert_eq(started.area_shape.center, Vector2(30, 0), "target center is frozen at accepted start")
 	started.area_shape.radius = 1.0
-	# Move the target outside the old circle, then back inside before the frozen impact.
-	host._find(target).position = Vector2(80, 0)
-	_advance(host, 20)
-	host._find(target).position = Vector2(30, 0)
 	_advance(host, 30)
 	var result := host.step()
 	assert_eq(result.events.size(), 1)
@@ -87,6 +83,10 @@ func test_area_caps_order_and_excludes_friendly_with_duplicate_actor_registratio
 	assert_eq(hits.size(), 2)
 	assert_eq(hits[0].other_actor.actor_id, near.actor_id)
 	assert_eq(hits[1].other_actor.actor_id, tie.actor_id)
+	var projected := CombatVisualProjection.resolved_events(result, CombatVisualProjection.actor_positions(host.snapshot()))
+	var projected_hits := projected.filter(func(row: Dictionary) -> bool: return row.get("type") == SimEvent.ATTACK_HIT)
+	assert_eq(projected_hits[0]["target_position"], host.snapshot().find(near).actor.position)
+	assert_eq(projected_hits[1]["target_position"], host.snapshot().find(tie).actor.position)
 	assert_eq(host.actor_state(far).hp(), 300)
 	assert_eq(host.actor_state(friendly).hp(), 300)
 	host.stop()
@@ -151,6 +151,70 @@ func test_area_dodge_and_new_entry_use_frozen_geometry_and_same_tick_batch() -> 
 	assert_eq(hits.size(), 1)
 	assert_eq(hits[0].other_actor.actor_id, entrant.actor_id)
 	assert_eq(host.actor_state(dodger).hp(), 300)
+	host.stop()
+
+func test_area_warning_minimum_is_speed_scaled_and_does_not_debit_on_rejection() -> void:
+	for windup: int in [29, 30]:
+		var host := _host()
+		var def := _area_def()
+		def.windup_ticks = windup
+		def.cooldown_ticks = 60
+		var source := _spawn(host, Combatant.Team.ENEMY, Vector2.ZERO, def)
+		var target := _spawn(host, Combatant.Team.PLAYER, Vector2(30, 0), def)
+		assert_eq(host.submit_attack(AttackIntent.create(1, source, target)), &"")
+		var started := host.step()
+		assert_eq(started.events.size(), 1 if windup == 30 else 0)
+		assert_eq(host._scheduler.cooldown_ready_tick(source, def.cooldown_group), 0 if windup == 29 else 60)
+		host.stop()
+	var fast_host := _host()
+	var fast_def := _area_def()
+	fast_def.cooldown_ticks = 60
+	var fast_source := _spawn(fast_host, Combatant.Team.PLAYER, Vector2.ZERO, fast_def, 300, 20000)
+	var fast_target := _spawn(fast_host, Combatant.Team.ENEMY, Vector2(30, 0), fast_def)
+	assert_eq(fast_host.submit_attack(AttackIntent.create(1, fast_source, fast_target)), &"")
+	assert_eq(fast_host.step().events.size(), 0)
+	assert_eq(fast_host._scheduler.cooldown_ready_tick(fast_source, fast_def.cooldown_group), 0)
+	fast_host.stop()
+
+func test_boss_warning_boundary_and_pending_zone_reset() -> void:
+	for windup: int in [44, 45]:
+		var host := _host()
+		var def := _area_def()
+		def.windup_ticks = windup
+		def.area_boss = true
+		var source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, def)
+		var target := _spawn(host, Combatant.Team.ENEMY, Vector2(30, 0), def)
+		assert_eq(host.submit_attack(AttackIntent.create(1, source, target)), &"")
+		assert_eq(host.step().events.size(), 1 if windup == 45 else 0)
+		host.stop()
+	var host := _host()
+	var def := _area_def(true)
+	var source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, def)
+	var target := _spawn(host, Combatant.Team.ENEMY, Vector2(10, 0), def, 1000)
+	assert_eq(host.submit_attack(AttackIntent.create(1, source, target)), &"")
+	host.step()
+	_advance(host, 31)
+	host.stop()
+	assert_true(host.start(2, ValidationResult.new(), 2, &"fixture", true))
+	var fresh_source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, def)
+	var fresh_target := _spawn(host, Combatant.Team.ENEMY, Vector2(10, 0), def, 1000)
+	_advance(host, 241)
+	assert_eq(host.actor_state(fresh_target).hp(), 1000)
+	host.stop()
+
+func test_two_same_tick_lethal_area_casts_share_one_damage_batch() -> void:
+	var host := _host()
+	var def := _area_def()
+	var first := _spawn(host, Combatant.Team.PLAYER, Vector2(-10, 0), def)
+	var second := _spawn(host, Combatant.Team.PLAYER, Vector2(10, 0), def)
+	var target := _spawn(host, Combatant.Team.ENEMY, Vector2.ZERO, def, 100)
+	assert_eq(host.submit_attack(AttackIntent.create(1, first, target)), &"")
+	assert_eq(host.submit_attack(AttackIntent.create(1, second, target)), &"")
+	host.step()
+	_advance(host, 30)
+	var result := host.step()
+	assert_eq(result.events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.ATTACK_HIT).size(), 2)
+	assert_eq(result.events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.ACTOR_DIED).size(), 1)
 	host.stop()
 	assert_true(host.start(2, ValidationResult.new(), 2, &"fixture", true))
 	assert_eq(host.step().events.size(), 0, "old zones do not cross a host restart")
