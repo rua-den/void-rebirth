@@ -8,10 +8,13 @@ extends Button
 
 const Model = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const Style = preload("res://game/presentation/hud/hud_style.gd")
 
 const DIAMETER: float = 88.0
 const ICON_EXTENT: float = 50.0
 const KEY_HINT: String = "Q"
+const AUTO_MARK: String = "AUTO"
+const SWEEP_STEPS: int = 90
 
 var view: Dictionary = {}
 var _family: StringName = &""
@@ -25,6 +28,10 @@ var _dim_tween: Tween
 var _flash_tween: Tween
 var _shown_tenths: int = -1
 var _shortcut_value: Shortcut
+var _cool_text: String = ""
+var _cool_text_origin: Vector2 = Vector2.ZERO
+var _sweep_fraction: float = -1.0
+var _sweep_points: PackedVector2Array = PackedVector2Array()
 
 
 func _init() -> void:
@@ -99,10 +106,12 @@ func displayed_ticks() -> float:
 
 
 func _process(_delta: float) -> void:
-	var tenths := int(ceil(displayed_ticks() / float(Model.TICKS_PER_SECOND) * 10.0))
-	var total := float(view.get("total_ticks", 0))
-	var steps := int(displayed_ticks() / maxf(1.0, total) * 120.0)
-	var signature := tenths * 1000 + steps
+	# Redraw only when the visible label or the 4-degree sweep step changes, not every frame.
+	var ticks := displayed_ticks()
+	var total := maxf(1.0, float(view.get("total_ticks", 0)))
+	var text := Model.seconds_text(int(ceil(ticks)))
+	var steps := int(ticks / total * float(SWEEP_STEPS))
+	var signature := steps * 100000 + text.hash() % 100000
 	if signature != _shown_tenths:
 		_shown_tenths = signature
 		queue_redraw()
@@ -145,21 +154,20 @@ func _draw() -> void:
 	var ready_now := state == Model.State.READY
 	var cooling := state == Model.State.COOLDOWN
 	var tone := _dim
-	# Soft ready glow behind the plate.
+	# Soft ready glow behind the plate (two rings; auto-cast is on, so ready is a state, not a prompt).
 	if ready_now:
-		for ring: int in 3:
-			draw_circle(c, radius + 3.0 + float(ring) * 2.5, Color(VoidTokens.GOLD_BRIGHT, 0.10 - float(ring) * 0.03))
-	draw_circle(c, radius, Color(0.075, 0.10, 0.145, 0.97 * tone + 0.03))
+		draw_circle(c, radius + 3.0, Color(VoidTokens.GOLD_BRIGHT, 0.10))
+		draw_circle(c, radius + 6.0, Color(VoidTokens.GOLD_BRIGHT, 0.05))
+	draw_circle(c, radius, Color(Style.DISC, 0.97 * tone + 0.03))
 	if _icon != null:
 		var tint := Color(1.0, 1.0, 1.0, tone)
 		if cooling:
-			tint = Color(0.62, 0.64, 0.7, 0.9)
+			tint = Style.COOLING_TINT
 		draw_texture_rect(_icon, Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT), false, tint)
 	if cooling:
 		var remaining_fraction := clampf(displayed_ticks() / maxf(1.0, float(view.get("total_ticks", 1))), 0.0, 1.0)
 		_draw_sweep(c, radius - 1.0, remaining_fraction)
-		var seconds := Model.seconds_text(int(ceil(displayed_ticks())))
-		_draw_centered_text(c + Vector2(0.0, 2.0), seconds, 28)
+		_draw_cooldown_text(c, int(ceil(displayed_ticks())))
 	# Rim: state colour and keyboard focus.
 	var rim := VoidTokens.PANEL_EDGE
 	var rim_width := 3.0
@@ -169,56 +177,67 @@ func _draw() -> void:
 	elif cooling:
 		rim = VoidTokens.GOLD_DEEP
 	elif state == Model.State.BUSY:
-		rim = Color(VoidTokens.INK_MUTED, 0.6)
+		rim = Style.DISC_EDGE_DIM
 	if is_hovered() and not disabled:
 		rim = rim.lightened(0.25)
-	draw_arc(c, radius, 0.0, TAU, 64, rim, rim_width, true)
+	draw_arc(c, radius, 0.0, TAU, 48, rim, rim_width, true)
 	if _flash > 0.0:
-		draw_circle(c, radius, Color(1.0, 0.95, 0.75, 0.55 * _flash))
+		draw_circle(c, radius, Color(Style.FLASH, Style.FLASH.a * _flash))
 	if has_focus():
-		draw_arc(c, radius + 5.0, 0.0, TAU, 64, VoidTokens.INK, 3.0, true)
-	_draw_key_hint(c, radius)
+		draw_arc(c, radius + 5.0, 0.0, TAU, 48, VoidTokens.INK, 3.0, true)
+	_draw_marks(c, radius, state != Model.State.UNAVAILABLE)
 
 
 ## Dark wedge over the part of the cooldown that is still left, starting at the top and shrinking
-## clockwise; the elapsed part is revealed and outlined by a lit arc.
+## clockwise; the elapsed part is revealed and outlined by a lit arc. The wedge polygon is rebuilt
+## only when the 4-degree step changes.
 func _draw_sweep(c: Vector2, radius: float, remaining_fraction: float) -> void:
 	if remaining_fraction <= 0.0:
 		return
+	var quantized := float(ceili(remaining_fraction * float(SWEEP_STEPS))) / float(SWEEP_STEPS)
+	if quantized != _sweep_fraction or _sweep_points.is_empty():
+		_sweep_fraction = quantized
+		_sweep_points = _wedge(quantized)
+	var points := PackedVector2Array()
+	points.resize(_sweep_points.size())
+	for index: int in _sweep_points.size():
+		points[index] = c + _sweep_points[index] * radius
+	draw_colored_polygon(points, Style.SWEEP)
+	var elapsed := 1.0 - quantized
+	if elapsed > 0.0:
+		draw_arc(c, radius - 3.0, -PI * 0.5, -PI * 0.5 + elapsed * TAU, 32, VoidTokens.GOLD, 5.0, true)
+
+
+## Unit-circle wedge for a remaining fraction, centre first.
+static func _wedge(remaining_fraction: float) -> PackedVector2Array:
 	var start := -PI * 0.5 + (1.0 - remaining_fraction) * TAU
-	var points := PackedVector2Array([c])
-	var steps := maxi(3, int(ceil(64.0 * remaining_fraction)))
+	var steps := maxi(3, int(ceil(48.0 * remaining_fraction)))
+	var points := PackedVector2Array([Vector2.ZERO])
 	for step: int in steps + 1:
 		var angle := start + (remaining_fraction * TAU) * float(step) / float(steps)
-		points.append(c + Vector2(cos(angle), sin(angle)) * radius)
-	draw_colored_polygon(points, Color(0.02, 0.03, 0.05, 0.66))
-	var elapsed := 1.0 - remaining_fraction
-	if elapsed > 0.0:
-		draw_arc(c, radius - 3.0, -PI * 0.5, -PI * 0.5 + elapsed * TAU, 48, VoidTokens.GOLD, 5.0, true)
+		points.append(Vector2(cos(angle), sin(angle)))
+	return points
 
 
-func _draw_key_hint(c: Vector2, radius: float) -> void:
-	var badge := Rect2(c + Vector2(radius * 0.38, radius * 0.5), Vector2(26.0, 22.0))
-	draw_style_box(_hint_style(), badge)
+func _draw_cooldown_text(c: Vector2, ticks: int) -> void:
+	var text := Model.seconds_text(ticks)
+	if text != _cool_text:
+		_cool_text = text
+		var text_size := get_theme_default_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN)
+		_cool_text_origin = Vector2(-text_size.x * 0.5, text_size.y * 0.32 + 2.0)
 	var font := get_theme_default_font()
-	var font_size := 15
-	var text_size := font.get_string_size(KEY_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
-	draw_string(font, badge.position + Vector2((badge.size.x - text_size.x) * 0.5, badge.size.y * 0.5 + text_size.y * 0.32),
-		KEY_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, VoidTokens.INK)
+	var origin := c + _cool_text_origin
+	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN, 6, Style.TEXT_OUTLINE)
+	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN, VoidTokens.INK)
 
 
-func _hint_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.04, 0.06, 0.92)
-	style.border_color = VoidTokens.PANEL_EDGE
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	return style
-
-
-func _draw_centered_text(center: Vector2, text: String, font_size: int) -> void:
+## Q key hint (upper right) and a quiet AUTO mark (bottom centre): the skill fires by itself, Q is optional.
+func _draw_marks(c: Vector2, radius: float, show_auto: bool) -> void:
 	var font := get_theme_default_font()
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
-	var origin := center + Vector2(-text_size.x * 0.5, text_size.y * 0.32)
-	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, 6, Color(0.0, 0.0, 0.0, 0.9))
-	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, VoidTokens.INK)
+	var key_badge := Rect2(c + Vector2(radius * 0.5, -radius - 2.0), Vector2(24.0, 20.0))
+	draw_style_box(Style.pill(), key_badge)
+	draw_string(font, key_badge.position + Vector2(0.0, 14.5), KEY_HINT, HORIZONTAL_ALIGNMENT_CENTER, key_badge.size.x, Style.FONT_KEY, VoidTokens.INK)
+	if show_auto:
+		var auto_badge := Rect2(c + Vector2(-19.0, radius - 12.0), Vector2(38.0, 16.0))
+		draw_style_box(Style.pill(), auto_badge)
+		draw_string(font, auto_badge.position + Vector2(0.0, 12.0), AUTO_MARK, HORIZONTAL_ALIGNMENT_CENTER, auto_badge.size.x, Style.FONT_AUTO, VoidTokens.INK_MUTED)

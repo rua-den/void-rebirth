@@ -26,7 +26,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	player_plate.custom_minimum_size.x = 440.0
 	content.add_child(player_plate)
 	var player_row := HBoxContainer.new()
-	player_row.add_theme_constant_override("separation", 16)
+	player_row.add_theme_constant_override("separation", 14)
 	player_plate.add_child(player_row)
 	var frame := PanelContainer.new()
 	frame.theme_type_variation = &"ChipGold"
@@ -54,7 +54,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var hp_icon := widgets.icon_rect("hp", 22.0)
 	hp_row.add_child(hp_icon)
 	var player: Dictionary = model.get("player", {})
-	var player_hp_bar := widgets._bar(_hp_fraction(player), VoidTokens.HP_GOOD, 20.0)
+	var player_hp_bar := widgets._bar(_hp_fraction(player), VoidTokens.HP_GOOD, 18.0)
 	player_hp_bar.name = "PlayerHpBar"
 	player_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	player_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -112,16 +112,15 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var wave_track: Control = ProgressTrack.new()
 	wave_track.name = "WaveTrack"
 	wave_plate.add_child(wave_track)
-	# One fixed-height slot holds either the hostile count or the boss bar, so the plate never jumps.
+	# Hostile count sits in the title row; the boss bar appears under the track only while a boss is up.
 	var slot := VBoxContainer.new()
-	slot.custom_minimum_size.y = 44.0
 	slot.alignment = BoxContainer.ALIGNMENT_CENTER
 	wave_plate.add_child(slot)
 	var hostiles_row := HBoxContainer.new()
 	hostiles_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hostiles_row.add_theme_constant_override("separation", 8)
-	slot.add_child(hostiles_row)
-	var hostiles_icon := widgets.icon_rect("enemy", 22.0)
+	hostiles_row.add_theme_constant_override("separation", 6)
+	title_row.add_child(hostiles_row)
+	var hostiles_icon := widgets.icon_rect("enemy", 20.0)
 	hostiles_icon.tooltip_text = "Hostiles"
 	hostiles_row.add_child(hostiles_icon)
 	var hostiles_label := widgets.styled_label("", &"ValueLabel")
@@ -138,7 +137,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var boss_hp_label := widgets.styled_label("", &"BossLabel")
 	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_title.add_child(boss_hp_label)
-	var boss_hp_bar := widgets._bar(0.0, VoidTokens.DANGER, 14.0)
+	var boss_hp_bar := widgets._bar(0.0, VoidTokens.DANGER, 12.0)
 	boss_hp_bar.name = "BossHpBar"
 	boss_box.add_child(boss_hp_bar)
 
@@ -230,9 +229,9 @@ static func _update_wallet(model: Dictionary, controls: Dictionary) -> void:
 static func _hud_portrait(model: Dictionary, class_id: String) -> Control:
 	var portrait: Control
 	if bool(model.get("v101", false)):
-		portrait = Classes.make_preview(class_id, model, 84.0, true, false, true)
+		portrait = Classes.make_preview(class_id, model, 72.0, true, false, true)
 	else:
-		portrait = ClassPreview.create(StringName(class_id), {}, 84.0, false, true)
+		portrait = ClassPreview.create(StringName(class_id), {}, 72.0, false, true)
 	portrait.name = "HudPortrait"
 	return portrait
 
@@ -318,6 +317,10 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	_update_hud_portrait(model, controls)
 	_update_wallet(model, controls)
 	Widgets.update_stat_chips(controls.get("stat_values", {}), model.get("stats", {}))
+	# Every block below runs only when its inputs changed since the previous call: no string
+	# formatting, style box or theme override is touched on an unchanged tick.
+	var seen: Dictionary = controls.get("_seen", {})
+	controls["_seen"] = seen
 	var exp_label: Label = controls.get("exp_label")
 	var exp_bar: ProgressBar = controls.get("exp_bar")
 	var player_hp_label: Label = controls.get("player_hp_label")
@@ -334,53 +337,84 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var boss_box: Control = controls.get("boss_box")
 	var pause_button: Button = controls.get("pause_button")
 	var speed_buttons: Dictionary = controls.get("speed_buttons", {})
-	if exp_label != null:
-		exp_label.text = _exp_text(model)
-	if exp_bar != null:
-		exp_bar.value = _exp_fraction(model)
-	if level_chip != null:
+	var exp_now := int(model.get("exp", 0))
+	var exp_goal := int(model.get("exp_to_next", 24))
+	var exp_scale := int(model.get("exp_scale", 1))
+	if _changed(seen, "exp", [exp_now, exp_goal, exp_scale]):
+		if exp_label != null:
+			exp_label.text = _exp_text(model)
+		if exp_bar != null:
+			exp_bar.value = _exp_fraction(model)
+	var level := int(model.get("level", 1))
+	if level_chip != null and _changed(seen, "level", level):
 		(level_chip.get_child(0) as Label).text = _level_text(model)
 	var player: Dictionary = model.get("player", {})
-	if player_hp_label != null:
-		player_hp_label.text = _hp_text(model, player)
-	if player_hp_bar != null:
-		player_hp_bar.value = _hp_fraction(player)
-		Widgets.set_bar_fill(player_hp_bar, hp_color(_hp_fraction(player)))
+	if _changed(seen, "hp", [int(player.get("hp", 0)), int(player.get("max_hp", 1)), player.is_empty()]):
+		var fraction := _hp_fraction(player)
+		if player_hp_label != null:
+			player_hp_label.text = _hp_text(model, player)
+		if player_hp_bar != null:
+			player_hp_bar.value = fraction
+			var tint := hp_color(fraction)
+			if _changed(seen, "hp_tint", tint):
+				Widgets.set_bar_fill(player_hp_bar, tint)
 	var run_mode: String = String(model.get("run_mode", "CONQUEST"))
-	if wave_label != null:
-		wave_label.text = _wave_text(model)
-	if wave_track != null:
-		wave_track.call("set_progress", int(model.get("wave_total", 30)), int(model.get("wave", 1)), run_mode == "FARM")
+	var wave := int(model.get("wave", 1))
+	var wave_total := int(model.get("wave_total", 30))
+	var cycle := int(model.get("farm_cycle", 0))
+	if _changed(seen, "wave", [run_mode, wave, wave_total, cycle]):
+		if wave_label != null:
+			wave_label.text = _wave_text(model)
+		if wave_track != null:
+			wave_track.call("set_progress", wave_total, wave, run_mode == "FARM")
 	var boss: Dictionary = model.get("boss", {})
 	var boss_present: bool = bool(boss.get("present", false))
 	var enraged: bool = boss_present and bool(boss.get("enraged", false))
-	if boss_box != null:
-		boss_box.visible = boss_present
-	if hostiles_icon != null:
-		hostiles_icon.visible = not boss_present
-	if hostiles_label != null:
-		hostiles_label.visible = not boss_present
+	if _changed(seen, "boss_vis", boss_present):
+		if boss_box != null:
+			boss_box.visible = boss_present
+		if hostiles_icon != null:
+			hostiles_icon.visible = not boss_present
+		if hostiles_label != null:
+			hostiles_label.visible = not boss_present
+	var enemy_count: int = model.get("enemies", []).size()
+	if hostiles_label != null and _changed(seen, "hostiles", [enemy_count, String(model.get("run_phase", ""))]):
 		hostiles_label.text = hostiles_text(model)
-	if boss_hp_label != null:
+	if _changed(seen, "boss_name", enraged) and boss_hp_label != null:
 		boss_hp_label.text = "%s%s" % [Widgets.humanize(BOSS_ID).to_upper(), "  ·  ENRAGED" if enraged else ""]
 	if boss_hp_bar != null and boss_present:
-		boss_hp_bar.value = float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1)))
-		Widgets.set_bar_fill(boss_hp_bar, VoidTokens.ENEMY_ENRAGED if enraged else VoidTokens.DANGER)
-	if state_chip != null:
+		if _changed(seen, "boss_hp", [int(boss.get("hp", 0)), int(boss.get("max_hp", 1))]):
+			boss_hp_bar.value = float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1)))
+		if _changed(seen, "boss_tint", enraged):
+			Widgets.set_bar_fill(boss_hp_bar, VoidTokens.ENEMY_ENRAGED if enraged else VoidTokens.DANGER)
+	var app_state := String(model.get("app_state", ""))
+	var phase := String(model.get("run_phase", ""))
+	if state_chip != null and _changed(seen, "chip", [app_state, phase, bool(model.get("presentation_paused", false))]):
 		_update_state_chip(state_chip, model)
-	if inventory_toggle_button != null:
-		inventory_toggle_button.text = pack_count_text(model)
-		inventory_toggle_button.tooltip_text = "Close Pack" if inventory_open else "Open Pack"
-	if menu_inventory_button != null:
-		menu_inventory_button.text = pack_count_text(model)
-		menu_inventory_button.tooltip_text = "Close Pack" if menu_inventory_open else "Open Pack"
-	if pause_button != null:
-		var paused: bool = String(model.get("app_state", "")) == "PAUSED"
+	var pack_key := [model.get("inventory", []).size(), Widgets.pack_capacity(model), inventory_open, menu_inventory_open,
+		menu_inventory_button.get_instance_id() if menu_inventory_button != null else 0]
+	if _changed(seen, "pack", pack_key):
+		if inventory_toggle_button != null:
+			inventory_toggle_button.text = pack_count_text(model)
+			inventory_toggle_button.tooltip_text = "Close Pack" if inventory_open else "Open Pack"
+		if menu_inventory_button != null:
+			menu_inventory_button.text = pack_count_text(model)
+			menu_inventory_button.tooltip_text = "Close Pack" if menu_inventory_open else "Open Pack"
+	if pause_button != null and _changed(seen, "pause", app_state):
+		var paused: bool = app_state == "PAUSED"
 		pause_button.set_meta("paused", paused)
 		pause_button.text = "RESUME" if paused else "PAUSE"
 		pause_button.icon = Widgets.icon("play" if paused else "pause")
-	if not speed_buttons.is_empty():
+	if not speed_buttons.is_empty() and _changed(seen, "speed", int(model.get("time_scale", 1))):
 		_mark_speed(speed_buttons, int(model.get("time_scale", 1)))
+
+
+## True (and remembers `value`) when it differs from the last value stored under `key`.
+static func _changed(seen: Dictionary, key: String, value: Variant) -> bool:
+	if seen.has(key) and typeof(seen[key]) == typeof(value) and seen[key] == value:
+		return false
+	seen[key] = value
+	return true
 
 
 static func hp_color(fraction: float) -> Color:
