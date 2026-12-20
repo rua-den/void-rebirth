@@ -304,6 +304,7 @@ func _add_node(node: Dictionary) -> void:
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var title := _widgets.styled_label(String(node["title"]), &"MutedLabel")
+	title.add_theme_font_size_override("font_size", UiStyle.TEXT_BODY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", VoidTokens.INK if not locked else VoidTokens.INK_MUTED)
 	caption.add_child(title)

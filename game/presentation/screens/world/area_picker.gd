@@ -10,7 +10,7 @@ const ART_BOTTOM: float = 122.0
 ## derived here; the card is a Button so mouse and keyboard share one path to `select_area`.
 ## Locked or coming-soon cards are disabled and never call the command.
 static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets, select_area: Callable) -> void:
-	panel.add_child(widgets.styled_label("WORLD", &"EyebrowLabel"))
+	widgets.section_header(panel, "WORLD")
 	for area: Dictionary in model.get("areas", []):
 		panel.add_child(build_card(area, model, profile_ready, widgets, select_area))
 

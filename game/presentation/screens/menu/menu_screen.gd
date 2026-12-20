@@ -22,6 +22,8 @@ class Ornament extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
 		var middle: Vector2 = Vector2(size.x * 0.5, size.y * 0.5)
+		# Soft lantern light behind the wordmark; the texture is cached and shared.
+		draw_texture_rect(Glow.radial(UiStyle.TITLE_GLOW, 256, 0.0), Rect2(middle + Vector2(-420.0, -190.0), Vector2(840.0, 240.0)), false)
 		var half: float = minf(size.x * 0.5, 300.0)
 		var gap: float = 20.0
 		var line: Color = VoidTokens.GOLD_DEEP
@@ -82,9 +84,10 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	var class_panel := _column(widgets, CLASS_WIDTH)
 	columns.add_child(class_panel)
 	if show_picker:
-		class_panel.add_child(widgets.styled_label("CHOOSE PROFESSION", &"EyebrowLabel"))
+		widgets.section_header(class_panel, "CHOOSE PROFESSION")
 		class_panel.add_child(rank_panel)
 	else:
+		widgets.section_header(class_panel, "CHARACTER")
 		Classes.add_choices(class_panel, model, profile_ready, widgets, actions["select_character"])
 		class_panel.add_child(_spacer())
 		class_panel.add_child(widgets._divider())
@@ -207,11 +210,11 @@ static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
 		rank_panel: V101RankProgressionMenu, model: Dictionary, select_base: Callable) -> void:
 	var progress := _column(widgets, CLASS_WIDTH)
 	columns.add_child(progress)
-	progress.add_child(widgets.styled_label("PROGRESS · VIEW ONLY", &"EyebrowLabel"))
+	widgets.section_header(progress, "PROGRESS · VIEW ONLY")
 	progress.add_child(rank_panel)
 	var world := _column(widgets, WORLD_WIDTH)
 	columns.add_child(world)
-	world.add_child(widgets.styled_label("WORLD · VIEW ONLY", &"EyebrowLabel"))
+	widgets.section_header(world, "WORLD · VIEW ONLY")
 	var notice := widgets._wrapped_label("Rank I combat is not open in this test.",
 		14, VoidTokens.INK, WORLD_WIDTH - 20.0)
 	notice.name = "RankIWorldStatus"
@@ -219,7 +222,7 @@ static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
 	world.add_child(notice)
 	var hero := _column(widgets, HERO_WIDTH)
 	columns.add_child(hero)
-	hero.add_child(widgets.styled_label("RANK I CHARACTER", &"EyebrowLabel"))
+	widgets.section_header(hero, "RANK I CHARACTER")
 	var identity := widgets.styled_label(rank_panel.read_only_profession(), &"HeadingLabel")
 	identity.name = "RankIProfession"
 	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -233,7 +236,7 @@ static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
 		entries: Array[Dictionary], select_base: Callable) -> void:
 	if entries.is_empty():
 		return
-	panel.add_child(widgets.styled_label("BASE CHARACTERS", &"EyebrowLabel"))
+	widgets.section_header(panel, "BASE CHARACTERS")
 	var scroll := ScrollContainer.new()
 	scroll.name = "RankBaseRoster"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
