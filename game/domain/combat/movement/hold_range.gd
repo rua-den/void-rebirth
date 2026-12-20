@@ -22,7 +22,7 @@ static func plan(sequence: int, actor: ActorRef, actor_position: Vector2, target
 		move_speed: float) -> MoveIntent:
 	if actor == null or target == null or actor.is_none() or target.is_none() or sequence < 0 or not actor_position.is_finite() or not target_position.is_finite():
 		return null
-	if not validate(preferred_min, preferred_max, arena_half_extents, leash_center, leash_radius).is_valid() or move_speed <= 0.0:
+	if not validate(preferred_min, preferred_max, arena_half_extents, leash_center, leash_radius).is_valid() or not is_finite(move_speed) or move_speed <= 0.0:
 		return null
 	var distance := actor_position.distance_to(target_position)
 	if distance >= preferred_min - EPS and distance <= preferred_max + EPS:
