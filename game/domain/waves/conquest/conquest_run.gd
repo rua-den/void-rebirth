@@ -22,6 +22,7 @@ var enraged: bool = false
 var tick: int = 0
 var _event_id: int = 0
 var _completed: ConquestEvent = null
+var _last_wave_completed: ConquestEvent = null
 
 
 ## Starts the run at `start_wave`; returns the wave_started event.
@@ -64,6 +65,9 @@ func conquered() -> bool:
 func completed_event() -> ConquestEvent:
 	return _completed
 
+func last_wave_completed() -> ConquestEvent:
+	return _last_wave_completed
+
 
 ## Retry (D02/D03): only from FAILED; same wave/cycle, new attempt, fresh per-attempt state.
 func retry(p_attempt_id: int) -> Array[ConquestEvent]:
@@ -95,6 +99,7 @@ func step(player_alive: bool, pending: int, live: int, boss_dead: bool) -> Array
 	if phase == Phase.INTERMISSION:
 		intermission_left -= 1
 		if intermission_left <= 0:
+			_last_wave_completed = null
 			_advance_wave()
 			phase = Phase.WAVE
 			wave_tick = 0
@@ -106,7 +111,8 @@ func step(player_alive: bool, pending: int, live: int, boss_dead: bool) -> Array
 		return events
 	events.append(_event(ConquestEvent.WAVE_COMPLETED, &"completed"))
 	phase = Phase.INTERMISSION
-	intermission_left = WaveFixture.INTERMISSION_TICKS
+	_last_wave_completed = events.back()
+	intermission_left = WaveFixture.FARM_INTERMISSION_TICKS if (farm and area_id != &"") else WaveFixture.INTERMISSION_TICKS
 	if is_boss_wave() and _completed == null:
 		_completed = _event(ConquestEvent.CONQUEST_COMPLETED, &"")
 		_completed.identity = StringName("conquest_completed|a%d|w%d" % [attempt_id, wave])
@@ -137,6 +143,7 @@ func _advance_wave() -> void:
 		farm = true
 		wave = farm_wave
 		cycle = 1
+		_last_wave_completed = null
 	else:
 		wave += 1
 
@@ -148,6 +155,7 @@ func _start_attempt(p_attempt_id: int) -> Array[ConquestEvent]:
 	intermission_left = 0
 	enraged = false
 	_event_id = 0
+	_last_wave_completed = null
 	return [_event(ConquestEvent.WAVE_STARTED, &"started")]
 
 

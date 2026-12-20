@@ -179,7 +179,12 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 ## Legacy W2 snapshots are accepted only as an in-memory upgrade. WP11 owns writing the v4 shape.
 func restore(ids: Array[StringName], catalog: WorldCatalog) -> bool:
 	var candidate := WorldProgressionState.new()
-	candidate.unlocked_area_ids = ids.duplicate()
+	# W2 validates the two legacy identities as an unordered membership set;
+	# canonicalize only after that boundary. AreaCatalog snapshots stay ordered.
+	if not catalog is AreaCatalog and ids.size() == 2 and ids.has(&"area_01") and ids.has(&"area_02"):
+		candidate.unlocked_area_ids = [&"area_01", &"area_02"]
+	else:
+		candidate.unlocked_area_ids = ids.duplicate()
 	for area: AreaDefinition in catalog.areas:
 		if area != null and area.populated:
 			candidate.areas[area.id] = {"next_wave": 1, "cleared": false, "boss_clears": 0}

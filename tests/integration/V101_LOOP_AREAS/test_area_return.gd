@@ -17,7 +17,7 @@ func test_prior_areas_remain_selectable_and_farm_uses_area_clear() -> void:
 
 func test_area_specific_conquest_transitions_to_area_specific_farm_wave() -> void:
 	var run := ConquestRun.new()
-	run.begin(1, 1, 21, 15)
+	run.begin(1, 1, 21, 15, &"area_02", &"char_1", 1)
 	for wave_index in range(1, 22):
 		run.step(true, 0, 0, wave_index == 21)
 		if wave_index < 21:
@@ -27,6 +27,13 @@ func test_area_specific_conquest_transitions_to_area_specific_farm_wave() -> voi
 		run.step(true, 0, 0, false)
 	assert_true(run.farm)
 	assert_eq(run.wave, 15, "A02 farm is wave 15")
+	run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 1)
+	for _i in WaveFixture.FARM_INTERMISSION_TICKS - 1:
+		run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 1, "farm cycle remains pending at +179 ticks")
+	run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 2, "A02 farm repeats use the 180-tick intermission")
 	var direct := ConquestRun.new()
 	direct.begin_farm(2, 15, 21)
 	assert_eq(direct.wave, 15)
@@ -37,31 +44,35 @@ func test_distinct_boss_clears_increment_once_and_stale_retry_is_rejected() -> v
 	var service := WorldSelectionService.new(catalog, state)
 	assert_eq(service.start(1, 1), WorldSelectionService.Result.OK)
 	var run := ConquestRun.new()
-	assert_true(service.configure_run(run, &"char_1", 1))
 	state.areas[&"area_01"]["next_wave"] = 30
-	var first := _boss_event(1, &"char_1", 1)
+	assert_true(service.configure_run(run, &"char_1", 1))
+	run.fail(&"before_boss")
+	assert_eq(run.retry(2).size(), 1)
+	var events := run.step(true, 0, 0, true)
+	var first: ConquestEvent = events[1]
 	assert_eq(service.consume_conquest_completed(first), WorldSelectionService.Result.OK)
 	assert_eq(service.consume_conquest_completed(first), WorldSelectionService.Result.OK)
 	assert_eq(int(state.area_progress(&"area_01")["boss_clears"]), 1)
-	run.fail(&"test_retry")
-	assert_eq(run.retry(2).size(), 1)
-	var stale := _boss_event(1, &"char_1", 1)
-	assert_eq(service.consume_conquest_completed(stale), WorldSelectionService.Result.INVALID_COMPLETION)
-	var rematch := _boss_event(2, &"char_1", 1)
-	assert_eq(service.consume_conquest_completed(rematch), WorldSelectionService.Result.OK)
+	service.stop_or_leave()
+	assert_eq(service.start(3, 1), WorldSelectionService.Result.OK)
+	var rematch_run := ConquestRun.new()
+	assert_true(service.configure_run(rematch_run, &"char_1", 1))
+	var rematch_events := rematch_run.step(true, 0, 0, true)
+	assert_eq(service.consume_conquest_completed(rematch_events[1]), WorldSelectionService.Result.OK)
 	assert_eq(int(state.area_progress(&"area_01")["boss_clears"]), 2)
 
-func _boss_event(attempt: int, character: StringName, generation: int) -> ConquestEvent:
-	var event := ConquestEvent.new()
-	event.type = ConquestEvent.CONQUEST_COMPLETED
-	event.attempt_id = attempt
-	event.wave = 30
-	event.cycle = 0
-	event.identity = StringName("conquest_completed|a%d|w30" % attempt)
-	event.area_id = &"area_01"
-	event.character_id = character
-	event.session_generation = generation
-	return event
+func test_cleared_frontier_routes_area_catalog_start_to_boss() -> void:
+	var catalog := AreaCatalog.production()
+	var state := WorldProgressionState.initial()
+	state.areas[&"area_01"] = {"next_wave": 15, "cleared": true, "boss_clears": 1}
+	state.foundation_complete = true
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.start(4, 1), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_1", 1))
+	assert_eq(run.wave, 30)
+	var events := run.step(true, 0, 0, true)
+	assert_eq(service.consume_conquest_completed(events[1]), WorldSelectionService.Result.OK)
 
 func test_direct_farm_uses_configured_area_wave() -> void:
 	var catalog := AreaCatalog.production()

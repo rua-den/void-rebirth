@@ -28,17 +28,10 @@ func test_service_records_ordered_ordinary_wave_progress() -> void:
 	var state := WorldProgressionState.initial()
 	var service := WorldSelectionService.new(catalog, state)
 	assert_eq(service.start(4, 1), WorldSelectionService.Result.OK)
-	assert_true(service.configure_run(ConquestRun.new(), &"char_1", 1))
-	var event := ConquestEvent.new()
-	event.type = ConquestEvent.WAVE_COMPLETED
-	event.attempt_id = 4
-	event.wave = 1
-	event.cycle = 0
-	event.identity = &"completed|a4|w1|c0"
-	event.area_id = &"area_01"
-	event.character_id = &"char_1"
-	event.session_generation = 1
-	assert_eq(service.consume_wave_completed(event), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_1", 1))
+	var events := run.step(true, 0, 0, false)
+	assert_eq(service.consume_wave_completed(events[0]), WorldSelectionService.Result.OK)
 	assert_eq(int(state.area_progress(&"area_01")["next_wave"]), 2)
 
 func test_legacy_adapter_validates_ids_before_canonicalizing_and_preserves_frontier() -> void:
@@ -71,6 +64,7 @@ func test_json_mid_area_resume_keeps_frontier_and_owner_scope() -> void:
 	var state := WorldProgressionState.initial()
 	state.record_boss_clear(&"area_01", 30, catalog)
 	state.unlock_eligible(catalog, 10)
+	state.ensure_catalog(catalog)
 	state.areas[&"area_02"]["next_wave"] = 20
 	var reopened := WorldProgressionState.from_wire_snapshot(JSON.parse_string(JSON.stringify(state.wire_snapshot(catalog))), catalog)
 	assert_not_null(reopened)
@@ -81,3 +75,9 @@ func test_json_mid_area_resume_keeps_frontier_and_owner_scope() -> void:
 	var run := ConquestRun.new()
 	assert_true(service.configure_run(run, &"char_2", 4))
 	assert_eq(run.wave, 20)
+
+func test_legacy_world_catalog_reversed_unlocks_survive_restore() -> void:
+	var catalog := WorldCatalog.mvp_fixture()
+	var restored := WorldProgressionState.from_snapshot([&"area_02", &"area_01"], catalog)
+	assert_not_null(restored)
+	assert_eq(restored.snapshot(), [&"area_01", &"area_02"])
