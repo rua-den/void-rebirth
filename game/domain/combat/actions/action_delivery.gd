@@ -178,19 +178,8 @@ func _area_candidates(combatants: Dictionary) -> Array[Dictionary]:
 func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[ActionImpact]) -> void:
 	if _zones.is_empty():
 		return
-	var due_zones: Array[Dictionary] = []
-	for key: Variant in _zones.keys():
-		var pending: Dictionary = _zones[key]
-		var pending_zone: GroundZone = pending["zone"]
-		if pending_zone.pulse_due(tick, _attempt_id):
-			due_zones.append(pending)
-	if due_zones.is_empty():
-		for key: Variant in _zones.keys():
-			var stale: GroundZone = _zones[key]["zone"]
-			if tick >= stale.get_start_tick() + stale.get_duration_ticks():
-				_zones.erase(key)
-		return
-	var candidates := _area_candidates(combatants)
+	var candidates: Array[Dictionary] = []
+	var candidates_ready := false
 	for key: Variant in _zones.keys():
 		var row: Dictionary = _zones[key]
 		var zone: GroundZone = row["zone"]
@@ -199,6 +188,15 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 		if source == null or not zone.matches_attempt(_attempt_id):
 			_zones.erase(key)
 			continue
+		var expired := tick >= zone.get_start_tick() + zone.get_duration_ticks()
+		var due := zone.pulse_due(tick, _attempt_id)
+		if not due:
+			if expired:
+				_zones.erase(key)
+			continue
+		if not candidates_ready:
+			candidates = _area_candidates(combatants)
+			candidates_ready = true
 		var targets := zone.pulse_targets(tick, candidates, int(source.team), parent.area_max_targets, _generation, _attempt_id)
 		if not targets.is_empty():
 			var pulse_index := zone.pulse_count()
@@ -212,7 +210,7 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 				area_hit.contact_target = target.duplicate_ref()
 				area_hit.area_target_order = target_index
 				outcomes.append(area_hit)
-		if tick >= zone.get_start_tick() + zone.get_duration_ticks():
+		if expired:
 			_zones.erase(key)
 
 

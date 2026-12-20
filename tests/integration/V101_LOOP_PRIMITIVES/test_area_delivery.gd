@@ -169,8 +169,8 @@ func test_area_warning_minimum_is_speed_scaled_and_does_not_debit_on_rejection()
 	var fast_host := _host()
 	var fast_def := _area_def()
 	fast_def.cooldown_ticks = 60
-	var fast_source := _spawn(fast_host, Combatant.Team.PLAYER, Vector2.ZERO, fast_def, 300, 20000)
-	var fast_target := _spawn(fast_host, Combatant.Team.ENEMY, Vector2(30, 0), fast_def)
+	var fast_source := _spawn(fast_host, Combatant.Team.ENEMY, Vector2.ZERO, fast_def, 300, 20000)
+	var fast_target := _spawn(fast_host, Combatant.Team.PLAYER, Vector2(30, 0), fast_def)
 	assert_eq(fast_host.submit_attack(AttackIntent.create(1, fast_source, fast_target)), &"")
 	assert_eq(fast_host.step().events.size(), 0)
 	assert_eq(fast_host._scheduler.cooldown_ready_tick(fast_source, fast_def.cooldown_group), 0)
@@ -182,8 +182,8 @@ func test_boss_warning_boundary_and_pending_zone_reset() -> void:
 		var def := _area_def()
 		def.windup_ticks = windup
 		def.area_boss = true
-		var source := _spawn(host, Combatant.Team.PLAYER, Vector2.ZERO, def)
-		var target := _spawn(host, Combatant.Team.ENEMY, Vector2(30, 0), def)
+		var source := _spawn(host, Combatant.Team.ENEMY, Vector2.ZERO, def)
+		var target := _spawn(host, Combatant.Team.PLAYER, Vector2(30, 0), def)
 		assert_eq(host.submit_attack(AttackIntent.create(1, source, target)), &"")
 		assert_eq(host.step().events.size(), 1 if windup == 45 else 0)
 		host.stop()
