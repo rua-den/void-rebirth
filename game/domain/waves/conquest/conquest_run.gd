@@ -11,6 +11,7 @@ var attempt_id: int = 0
 var wave: int = 1
 var cycle: int = 0
 var final_wave: int = WaveFixture.FINAL_WAVE
+var farm_wave: int = WaveFixture.FARM_WAVE
 var farm: bool = false
 var wave_tick: int = 0
 var intermission_left: int = 0
@@ -21,8 +22,9 @@ var _completed: ConquestEvent = null
 
 
 ## Starts the run at `start_wave`; returns the wave_started event.
-func begin(p_attempt_id: int, start_wave: int = 1, p_final_wave: int = WaveFixture.FINAL_WAVE) -> Array[ConquestEvent]:
+func begin(p_attempt_id: int, start_wave: int = 1, p_final_wave: int = WaveFixture.FINAL_WAVE, p_farm_wave: int = WaveFixture.FARM_WAVE) -> Array[ConquestEvent]:
 	final_wave = p_final_wave
+	farm_wave = p_farm_wave
 	wave = start_wave
 	cycle = 0
 	farm = false
@@ -31,9 +33,10 @@ func begin(p_attempt_id: int, start_wave: int = 1, p_final_wave: int = WaveFixtu
 
 
 ## Starts the endless farm after a persisted conquest outcome in a fresh session/attempt.
-func begin_farm(p_attempt_id: int) -> Array[ConquestEvent]:
-	final_wave = WaveFixture.FINAL_WAVE
-	wave = WaveFixture.FARM_WAVE
+func begin_farm(p_attempt_id: int, p_farm_wave: int = WaveFixture.FARM_WAVE, p_final_wave: int = WaveFixture.FINAL_WAVE) -> Array[ConquestEvent]:
+	final_wave = p_final_wave
+	farm_wave = p_farm_wave
+	wave = farm_wave
 	cycle = 1
 	farm = true
 	_completed = null
@@ -123,7 +126,7 @@ func _advance_wave() -> void:
 		cycle += 1
 	elif wave >= final_wave:
 		farm = true
-		wave = WaveFixture.FARM_WAVE
+		wave = farm_wave
 		cycle = 1
 	else:
 		wave += 1

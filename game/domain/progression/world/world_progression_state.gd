@@ -1,15 +1,17 @@
 class_name WorldProgressionState
 extends RefCounted
-## Per-character in-memory unlock set. Persist only its validated ID snapshot in F13.
+## Character-local world state. Persistence owns the envelope; this class owns
+## detached validation and snapshots of the world_progress block.
 
 var unlocked_area_ids: Array[StringName] = []
-
+var areas: Dictionary = {}
+var foundation_complete: bool = false
 
 static func initial() -> WorldProgressionState:
 	var state := WorldProgressionState.new()
 	state.unlocked_area_ids = [&"area_01"]
+	state.areas[&"area_01"] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	return state
-
 
 static func from_snapshot(ids: Array[StringName], catalog: WorldCatalog) -> WorldProgressionState:
 	var state := WorldProgressionState.new()
@@ -17,10 +19,27 @@ static func from_snapshot(ids: Array[StringName], catalog: WorldCatalog) -> Worl
 		return state
 	return null
 
+static func from_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> WorldProgressionState:
+	var state := WorldProgressionState.new()
+	if state.restore_wire_snapshot(snapshot, catalog):
+		return state
+	return null
 
 func contains(area_id: StringName) -> bool:
 	return unlocked_area_ids.has(area_id)
 
+func is_cleared(area_id: StringName) -> bool:
+	var row: Variant = areas.get(area_id)
+	return row is Dictionary and bool(row.get("cleared", false))
+
+func area_progress(area_id: StringName) -> Dictionary:
+	var row: Variant = areas.get(area_id)
+	return row.duplicate(true) if row is Dictionary else {}
+
+func ensure_catalog(catalog: WorldCatalog) -> void:
+	for area: AreaDefinition in catalog.areas:
+		if area != null and area.populated and not areas.has(area.id):
+			areas[area.id] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 
 func unlock(area_id: StringName, catalog: WorldCatalog) -> bool:
 	var area: AreaDefinition = catalog.find(area_id)
@@ -29,10 +48,61 @@ func unlock(area_id: StringName, catalog: WorldCatalog) -> bool:
 	unlocked_area_ids.append(area_id)
 	return true
 
+func record_boss_clear(area_id: StringName, wave: int, catalog: WorldCatalog) -> bool:
+	var area := catalog.find(area_id)
+	if area == null or not area.populated or wave != area.boss_wave:
+		return false
+	if area.unlock_requires_area_id != &"" and not is_cleared(area.unlock_requires_area_id):
+		return false
+	var row := area_progress(area_id)
+	var was_cleared := bool(row.get("cleared", false))
+	if row.is_empty():
+		row = {"next_wave": 1, "cleared": false, "boss_clears": 0}
+	row["next_wave"] = area.final_wave
+	row["cleared"] = true
+	row["boss_clears"] = int(row.get("boss_clears", 0)) + (0 if was_cleared else 1)
+	areas[area_id] = row
+	if area_id == &"area_01":
+		foundation_complete = true
+	return true
+
+func record_wave_completed(area_id: StringName, wave: int, catalog: WorldCatalog) -> bool:
+	var area := catalog.find(area_id)
+	if area == null or not area.populated or wave < 1 or wave >= area.boss_wave:
+		return false
+	var row := area_progress(area_id)
+	if row.is_empty() or bool(row.get("cleared", false)):
+		return false
+	var expected := int(row.get("next_wave", 1))
+	if wave != expected:
+		return false
+	row["next_wave"] = wave + 1
+	areas[area_id] = row
+	return true
+
+func unlock_eligible(catalog: WorldCatalog, level: int) -> bool:
+	var changed := false
+	for area: AreaDefinition in catalog.areas:
+		if area == null or not area.populated or contains(area.id) or area.unlock_requires_area_id == &"":
+			continue
+		if not is_cleared(area.unlock_requires_area_id) or level < area.unlock_min_level:
+			continue
+		changed = unlock(area.id, catalog) or changed
+	return changed
 
 func snapshot() -> Array[StringName]:
 	return unlocked_area_ids.duplicate()
 
+func wire_snapshot(catalog: WorldCatalog) -> Dictionary:
+	var rows: Dictionary = {}
+	for area: AreaDefinition in catalog.areas:
+		if area != null and area.populated:
+			var row := area_progress(area.id)
+			if row.is_empty():
+				row = {"next_wave": 1, "cleared": false, "boss_clears": 0}
+			rows[String(area.id)] = row.duplicate(true)
+	return {"area_unlocks": unlocked_area_ids.map(func(id: StringName) -> String: return String(id)),
+			"areas": rows, "foundation_complete": foundation_complete}
 
 func validate(catalog: WorldCatalog) -> ValidationResult:
 	var result := ValidationResult.new()
@@ -45,14 +115,86 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 		seen[area_id] = true
 	if not contains(&"area_01"):
 		result.add(ValidationResult.CODE_EMPTY_ID, "world_progression", "unlocked_area_ids", "area_01 must remain unlocked.")
+	var predecessor_cleared := true
+	var area_01_cleared := false
+	var has_populated_area_01 := false
+	for area: AreaDefinition in catalog.areas:
+		if area == null or not area.populated:
+			continue
+		var row: Variant = areas.get(area.id)
+		if not row is Dictionary:
+			result.add(ValidationResult.CODE_NULL_VALUE, "world_progression", "areas.%s" % area.id, "Missing area progression row.")
+			continue
+		if row.keys().size() != 3 or not row.has_all(["next_wave", "cleared", "boss_clears"]):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s" % area.id, "Area row keys are incomplete or unknown.")
+			continue
+		var next_wave: Variant = row["next_wave"]
+		var clears: Variant = row["boss_clears"]
+		if (next_wave is float and floor(next_wave) != next_wave) or not (next_wave is int or next_wave is float) or int(next_wave) < 1 or int(next_wave) > area.final_wave:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s.next_wave" % area.id, "Next wave is outside the authored range.")
+		if typeof(row["cleared"]) != TYPE_BOOL or (clears is float and floor(clears) != clears) or not (clears is int or clears is float) or int(clears) < 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s" % area.id, "Area completion fields are invalid.")
+		if bool(row["cleared"]) and int(clears) < 1:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s" % area.id, "Cleared area must retain boss proof.")
+		if not bool(row["cleared"]) and int(clears) > 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "areas.%s" % area.id, "Uncleared area cannot retain boss clears.")
+		if area.id == &"area_01":
+			area_01_cleared = bool(row["cleared"])
+			has_populated_area_01 = true
+		if area.id != &"area_01" and contains(area.id) and not predecessor_cleared:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "area_unlocks", "Unlocked areas must not skip a cleared predecessor.")
+		predecessor_cleared = bool(row["cleared"])
+	if has_populated_area_01 and foundation_complete != area_01_cleared:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "foundation_complete", "Foundation proof must match Area 01 clear.")
 	return result
 
-
-## Validate first and mutate second, so an invalid restored snapshot never partially replaces state.
+## Legacy W2 snapshots are accepted only as an in-memory upgrade. WP11 owns writing the v4 shape.
 func restore(ids: Array[StringName], catalog: WorldCatalog) -> bool:
 	var candidate := WorldProgressionState.new()
 	candidate.unlocked_area_ids = ids.duplicate()
+	for area: AreaDefinition in catalog.areas:
+		if area != null and area.populated:
+			candidate.areas[area.id] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
+	if ids.has(&"area_02"):
+		candidate.areas[&"area_01"] = {"next_wave": 30, "cleared": true, "boss_clears": 1}
+		candidate.foundation_complete = true
 	if not candidate.validate(catalog).is_valid():
 		return false
 	unlocked_area_ids = candidate.unlocked_area_ids
+	areas = candidate.areas
+	foundation_complete = candidate.foundation_complete
+	return true
+
+func restore_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
+	if snapshot.keys().size() != 3 or not snapshot.has_all(["area_unlocks", "areas", "foundation_complete"]):
+		return false
+	if typeof(snapshot["foundation_complete"]) != TYPE_BOOL or not snapshot["area_unlocks"] is Array or not snapshot["areas"] is Dictionary:
+		return false
+	var candidate := WorldProgressionState.new()
+	for raw_id: Variant in snapshot["area_unlocks"]:
+		if typeof(raw_id) != TYPE_STRING or String(StringName(raw_id)) != raw_id:
+			return false
+		candidate.unlocked_area_ids.append(StringName(raw_id))
+	for raw_id: Variant in snapshot["areas"].keys():
+		if typeof(raw_id) != TYPE_STRING or String(StringName(raw_id)) != raw_id:
+			return false
+		var id := StringName(raw_id)
+		var area := catalog.find(id)
+		if area == null or not area.populated or candidate.areas.has(id) or not snapshot["areas"][raw_id] is Dictionary:
+			return false
+		candidate.areas[id] = snapshot["areas"][raw_id].duplicate(true)
+		var row: Dictionary = candidate.areas[id]
+		if row.has("next_wave") and row["next_wave"] is float and floor(row["next_wave"]) == row["next_wave"]:
+			row["next_wave"] = int(row["next_wave"])
+		if row.has("boss_clears") and row["boss_clears"] is float and floor(row["boss_clears"]) == row["boss_clears"]:
+			row["boss_clears"] = int(row["boss_clears"])
+	for area: AreaDefinition in catalog.areas:
+		if area != null and area.populated and not candidate.areas.has(area.id):
+			return false
+	candidate.foundation_complete = snapshot["foundation_complete"]
+	if not candidate.validate(catalog).is_valid():
+		return false
+	unlocked_area_ids = candidate.unlocked_area_ids.duplicate()
+	areas = candidate.areas.duplicate(true)
+	foundation_complete = candidate.foundation_complete
 	return true

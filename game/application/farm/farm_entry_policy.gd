@@ -5,10 +5,13 @@ extends RefCounted
 enum Result { OK, NOT_MENU, AREA_NOT_PLAYABLE, NOT_CONQUERED, INVALID_RUN }
 
 
-static func can_start_from_menu(area_id: StringName, area_playable: bool, conquered: bool) -> Result:
+static func can_start_from_menu(area_id: StringName, area_playable: bool, conquered: Variant) -> Result:
 	if not area_playable:
 		return Result.AREA_NOT_PLAYABLE
-	if not conquered:
+	var cleared := bool(conquered)
+	if conquered is WorldProgressionState:
+		cleared = conquered.is_cleared(area_id)
+	if not cleared:
 		return Result.NOT_CONQUERED
 	return Result.OK
 

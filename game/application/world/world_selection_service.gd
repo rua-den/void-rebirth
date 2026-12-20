@@ -2,7 +2,7 @@ class_name WorldSelectionService
 extends RefCounted
 ## Per-character selection boundary. Presentation may query rows, but all mutations pass here.
 
-enum Result { OK, INVALID_CATALOG, UNKNOWN_AREA, LOCKED_AREA, UNPLAYABLE_AREA, NOT_MENU, INVALID_COMPLETION }
+enum Result { OK, INVALID_CATALOG, UNKNOWN_AREA, LOCKED_AREA, UNPLAYABLE_AREA, NOT_MENU, INVALID_COMPLETION, LEVEL_GATE }
 enum AppState { MENU, RUN_ACTIVE }
 enum RunMode { NONE, CONQUEST, FARM }
 
@@ -14,11 +14,14 @@ var active_area_id: StringName = &""
 var active_attempt_id: int = 0
 var active_run_mode: RunMode = RunMode.NONE
 var _completion_ids: Dictionary = {}
+var character_level: int = 1
 
 
 func _init(p_catalog: WorldCatalog, p_progression: WorldProgressionState) -> void:
 	catalog = p_catalog
 	progression = p_progression
+	if catalog is AreaCatalog:
+		progression.ensure_catalog(catalog)
 
 
 func is_valid() -> bool:
@@ -31,7 +34,7 @@ func can_display(area_id: StringName) -> bool:
 
 func can_select(area_id: StringName) -> bool:
 	var area: AreaDefinition = catalog.find(area_id) if is_valid() else null
-	return app_state == AppState.MENU and area != null and area.playable and progression.contains(area_id)
+	return app_state == AppState.MENU and area != null and _is_selectable_content(area) and progression.contains(area_id) and _level_gate_met(area)
 
 
 func select(area_id: StringName) -> Result:
@@ -44,13 +47,15 @@ func select(area_id: StringName) -> Result:
 		return Result.UNKNOWN_AREA
 	if not progression.contains(area_id):
 		return Result.LOCKED_AREA
-	if not area.playable:
+	if not _is_selectable_content(area):
 		return Result.UNPLAYABLE_AREA
+	if not _level_gate_met(area):
+		return Result.LEVEL_GATE
 	selected_area_id = area_id
 	return Result.OK
 
 
-func start(attempt_id: int) -> Result:
+func start(attempt_id: int, level: int = -1) -> Result:
 	if not is_valid():
 		return Result.INVALID_CATALOG
 	if app_state != AppState.MENU:
@@ -60,8 +65,12 @@ func start(attempt_id: int) -> Result:
 		return Result.UNKNOWN_AREA
 	if not progression.contains(selected_area_id):
 		return Result.LOCKED_AREA
-	if not area.playable:
+	if not _is_selectable_content(area):
 		return Result.UNPLAYABLE_AREA
+	if level >= 0:
+		character_level = level
+	if not _level_gate_met(area):
+		return Result.LEVEL_GATE
 	if attempt_id < 1:
 		return Result.INVALID_COMPLETION
 	active_area_id = selected_area_id
@@ -72,7 +81,7 @@ func start(attempt_id: int) -> Result:
 
 
 ## D04: a character with completed conquest starts directly in farm from the menu.
-func start_farm(attempt_id: int, conquest_complete: bool) -> Result:
+func start_farm(attempt_id: int, conquest_complete: Variant = null, level: int = -1) -> Result:
 	if not is_valid():
 		return Result.INVALID_CATALOG
 	if app_state != AppState.MENU:
@@ -80,8 +89,16 @@ func start_farm(attempt_id: int, conquest_complete: bool) -> Result:
 	var area: AreaDefinition = catalog.find(selected_area_id)
 	if area == null:
 		return Result.UNKNOWN_AREA
+	if level >= 0:
+		character_level = level
+	var conquered := progression.is_cleared(selected_area_id)
+	if not area is AreaDefinition:
+		conquered = false
+	# W2's fixture has no per-area rows; retain its explicit legacy argument.
+	if not _has_area_rows() and conquest_complete != null:
+		conquered = bool(conquest_complete)
 	var policy: FarmEntryPolicy.Result = FarmEntryPolicy.can_start_from_menu(
-		selected_area_id, area.playable and progression.contains(selected_area_id), conquest_complete
+		selected_area_id, _is_selectable_content(area) and progression.contains(selected_area_id), conquered
 	)
 	if policy == FarmEntryPolicy.Result.NOT_CONQUERED or policy == FarmEntryPolicy.Result.AREA_NOT_PLAYABLE:
 		return Result.LOCKED_AREA if policy == FarmEntryPolicy.Result.NOT_CONQUERED else Result.UNPLAYABLE_AREA
@@ -98,20 +115,76 @@ func stop_or_leave() -> void:
 	active_run_mode = RunMode.NONE
 
 
+## Binds the authored per-area wave values to the existing pure run state machine.
+## No run is allocated by this service; the caller owns its lifecycle.
+func configure_run(run: ConquestRun) -> bool:
+	if run == null or app_state != AppState.RUN_ACTIVE:
+		return false
+	var area := catalog.find(active_area_id)
+	if area == null:
+		return false
+	var row := progression.area_progress(active_area_id)
+	var next_wave := int(row.get("next_wave", 1))
+	if active_run_mode == RunMode.FARM:
+		run.begin_farm(active_attempt_id, area.farm_wave, area.final_wave)
+	else:
+		run.begin(active_attempt_id, next_wave, area.final_wave, area.farm_wave)
+	return true
+
+
+func consume_wave_completed(event: ConquestEvent) -> Result:
+	if event == null or event.type != ConquestEvent.WAVE_COMPLETED or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST:
+		return Result.INVALID_COMPLETION
+	var area := catalog.find(active_area_id)
+	if area == null or event.attempt_id != active_attempt_id or event.wave >= area.boss_wave:
+		return Result.INVALID_COMPLETION
+	var expected_identity := StringName("completed|a%d|w%d|c%d" % [event.attempt_id, event.wave, event.cycle])
+	if event.identity != expected_identity:
+		return Result.INVALID_COMPLETION
+	return Result.OK if progression.record_wave_completed(active_area_id, event.wave, catalog) else Result.INVALID_COMPLETION
+
+
 ## Accept only the current run's successful F07 terminal event. Unlock is idempotent and never
 ## changes selected_area_id; stopping/returning to menu remains an explicit application action.
-func consume_conquest_completed(event: ConquestEvent) -> Result:
+func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result:
 	if event == null or event.type != ConquestEvent.CONQUEST_COMPLETED:
 		return Result.INVALID_COMPLETION
+	var area := catalog.find(active_area_id)
 	var expected_identity := StringName("conquest_completed|a%d|w%d" % [event.attempt_id, event.wave])
-	if app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.attempt_id != active_attempt_id or event.wave != WaveFixture.FINAL_WAVE or event.identity != expected_identity:
+	if area == null or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.attempt_id != active_attempt_id or event.wave != area.final_wave or event.identity != expected_identity:
 		return Result.INVALID_COMPLETION
-	if _completion_ids.has(event.identity):
+	var scoped_completion_id := StringName("%s|%s" % [active_area_id, event.identity])
+	if _completion_ids.has(scoped_completion_id):
 		return Result.OK
+	if level >= 0:
+		character_level = level
+	progression.record_boss_clear(active_area_id, event.wave, catalog)
 	var next_area: AreaDefinition = catalog.next_after(active_area_id)
 	if next_area == null:
-		_completion_ids[event.identity] = true
+		_completion_ids[scoped_completion_id] = true
 		return Result.OK
-	progression.unlock(next_area.id, catalog)
-	_completion_ids[event.identity] = true
+	if _has_area_rows():
+		progression.unlock_eligible(catalog, character_level)
+	else:
+		progression.unlock(next_area.id, catalog)
+	_completion_ids[scoped_completion_id] = true
 	return Result.OK
+
+
+func set_character_level(level: int) -> void:
+	character_level = maxi(1, level)
+	if _has_area_rows():
+		progression.unlock_eligible(catalog, character_level)
+
+
+func _has_area_rows() -> bool:
+	return catalog is AreaCatalog
+
+func _is_selectable_content(area: AreaDefinition) -> bool:
+	return area != null and (area.playable or (_has_area_rows() and area.populated))
+
+
+func _level_gate_met(area: AreaDefinition) -> bool:
+	if not _has_area_rows() or area.id == &"area_01":
+		return true
+	return progression.is_cleared(area.unlock_requires_area_id) and character_level >= area.unlock_min_level
