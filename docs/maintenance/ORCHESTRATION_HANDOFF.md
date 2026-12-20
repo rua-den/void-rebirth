@@ -4,7 +4,8 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- `develop/v1.0.1` at `50d728b` contains (UI-E merged after the `86268b0` gate; WP10 runs the gate on `50d728b`):
+- **P0 CLOSED (GO) at `50d728b`** — gate 63 suites / 1,428 tests PASS, stage-gate Reviewer GO, captures in `docs/wiki/media/50d728b/`. Next: P1 per EXECUTION.md (backlog incl. WP13 and stage-gate S-1..S-5) after owner go-ahead.
+- `develop/v1.0.1` at `50d728b` contains:
   - the review fixes `50a3a42`;
   - the merged plan;
   - the skill-tree preview `12af17b`;
@@ -35,7 +36,6 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| (none — WP10) | `D:/stu/repo/void-rebirth-wt/tester-wp10` | P0-WP10 stage gate on `50d728b`: fresh-context Reviewer GO/HOLD over `c9f94fd..50d728b`; Tester canonical gate + gate-10 captures (Rank I choice/confirm/committed, Pack full) | Commit captures to `docs/wiki/media/<sha>/`, record P0 verdict |
 
 ## Queue
 
