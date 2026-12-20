@@ -4,7 +4,9 @@ Build `f8c0954` on `develop/v1.0.1` (code head; screenshots are in [`media/f8c09
 
 ## How much of W2 is done
 
-**W2 Definition of Done: 7.5 of 11 gates, 68%.** A finished gate counts 1, a partly proven gate 0.5, an unproven gate 0. The merge gate is the owner's call and is not counted.
+**Update 20 December 2026 (`50d728b`, continuous-loop P0 closed): W2 Definition of Done 10 of 11 gates, 91%.** Gates 6, 7, 9 and 10 are now done (rows below); only gate 11, the physical iGPU run, remains. The rest of this page keeps the `f8c0954` record.
+
+**W2 Definition of Done at `f8c0954`: 7.5 of 11 gates, 68%.** A finished gate counts 1, a partly proven gate 0.5, an unproven gate 0. The merge gate is the owner's call and is not counted.
 
 **Requirements implemented with passing automated tests: 18 of 20, 90%.** That is not "finished". No requirement has been signed off on the owner's target device.
 
@@ -19,11 +21,11 @@ DoD is the Definition of Done: the list of conditions that must all hold on one 
 | 3 | Guided Wand and first-contact Slingshot | Done | Projectile-trace suite passes. |
 | 4 | Same result at every render cadence and at 1×–4× | Done | Cadence-matrix suite passes. |
 | 5 | Pack 30 and Stash 24 limits, stable `#` IDs, compare, NEW marker, full notices | Done | Large popup with a 6×5 grid and 6×4 Stash; Pack, Stash and salvage suites pass. |
-| 6 | Fault injection and cold reopen keep item rolls, wallet and reserves, and block a second grant or salvage | Partial | Passes headless. A cold reopen of a Windows build is NOT_RUN. |
-| 7 | Level 30 plus a Foundation Boss clear, a failed or repeated promotion, and a durable Rank I | Partial | Passes on seeded fixtures. A real play to Level 30 is NOT_RUN. |
+| 6 | Fault injection and cold reopen keep item rolls, wallet and reserves, and block a second grant or salvage | Done (`b7cde26`) | P0-WP08 on a Win64 export: 35 kills during checkpoint writes, relaunch always equals the previous or new checkpoint, no duplicate grant; 5 clean exits. |
+| 7 | Level 30 plus a Foundation Boss clear, a failed or repeated promotion, and a durable Rank I | Done (`b7cde26`) | P0-WP09 organic 1× run: Warden cleared at ~16.6 min, Lv.30 at 218.3 min, Rank I Warrior committed and kept after reopen. |
 | 8 | Canonical suite passes on the exact commit | Done | See the result line below. |
-| 9 | Independent focused evidence and a stage-gate review with GO or HOLD | Not run | A developer pass and my own canonical run exist. No independent reviewer has seen this commit. |
-| 10 | Real Godot captures of the promoted UI | Partial | This page covers menu, Pack, salvage, the skill button, battle and attributes. Rank I choice (needs Level 30) and the full-Pack state are not captured. |
+| 9 | Independent focused evidence and a stage-gate review with GO or HOLD | Done (`50d728b`) | Fresh-context stage-gate review GO, no code must-fix; canonical check 63 suites, 1,428 tests. |
+| 10 | Real Godot captures of the promoted UI | Done (`50d728b`) | Rank I choice, confirm, committed after restart, full Pack popup and HUD in [`media/50d728b`](media/50d728b/README.md). |
 | 11 | Physical Windows iGPU frame rate | Not run | Needs the owner's device. A desktop GPU run is not equivalent. |
 
 Canonical result for `f8c0954`: `check.py` exit 0, 56 suites, 1,331 of 1,331 GUT cases passed (summed from the per-suite logs), all 64 real commands exit 0, and the 7 control commands fail on purpose. The feature verdict stays BLOCKED until the rendered and device gates are observed. Earlier heads: `b146319` 1,259 of 1,259 and `c91d748` 1,241 of 1,241. See the [conformance notes](../maintenance/W2_PLAN_CONFORMANCE.md).
