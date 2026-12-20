@@ -6,9 +6,11 @@ extends Control
 const Chips = preload("res://game/presentation/hud/toast_chips.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
-const SLOT_WIDTH: Dictionary = {"exp": 86.0, "gold": 86.0, "cogs": 78.0, "item0": 52.0, "item1": 52.0, "more": 46.0, "warn": 104.0}
-const SLOT_GAP: float = 6.0
-const CHIP_HEIGHT: float = 38.0
+const SLOT_WIDTH: Dictionary = {"exp": 94.0, "gold": 84.0, "cogs": 72.0, "item0": 46.0, "item1": 46.0, "more": 42.0, "warn": 98.0}
+const SLOT_GAP: float = 5.0
+const CHIP_HEIGHT: float = 34.0
+## The footer plate behind the strip shows only for a plain text message; reward chips float.
+const PLATE_ALPHA: float = 0.85
 const FADE_SECONDS: float = 0.45
 
 var text_label: Label
@@ -54,6 +56,21 @@ func _init() -> void:
 	_chips_root.modulate.a = 0.0
 
 
+func _enter_tree() -> void:
+	if _mode == &"empty":
+		_set_plate(0.0)
+
+
+func _plate() -> CanvasItem:
+	return get_parent() as CanvasItem
+
+
+func _set_plate(alpha: float) -> void:
+	var plate := _plate()
+	if plate != null and not is_equal_approx(plate.self_modulate.a, alpha):
+		plate.self_modulate.a = alpha
+
+
 func mode() -> StringName:
 	return _mode
 
@@ -73,6 +90,7 @@ func slot_shown(slot: String) -> bool:
 ## Reward chips. `plain` is the full text for the tooltip and the accessibility label.
 func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 	_mode = &"chips" if not chips.is_empty() else &"empty"
+	_set_plate(0.0)  # chips float on their own plates
 	text_label.visible = false
 	tooltip_text = plain
 	for slot: String in Chips.SLOTS:
@@ -99,6 +117,7 @@ func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 func show_text(text: String, tooltip: String = "") -> void:
 	_stop_fade()
 	_chips_root.modulate.a = 0.0
+	_set_plate(PLATE_ALPHA if not text.is_empty() else 0.0)
 	text_label.visible = not text.is_empty()
 	if text_label.text != text:
 		text_label.text = text

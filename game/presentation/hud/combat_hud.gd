@@ -2,6 +2,7 @@ extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const ProgressTrack = preload("res://game/presentation/hud/progress_track.gd")
+const Plate = preload("res://game/presentation/hud/hud_plate.gd")
 
 const BOSS_ID: String = "hollow_warden"
 const SPEEDS: Array[int] = [1, 2, 4]
@@ -16,17 +17,15 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var controls: Dictionary = {}
 	var class_id: String = String(model.get("class_id", "warrior"))
 
-	# --- Upper left: portrait, class, level, HP, EXP --------------------------------------------
-	var player_plate := widgets._panel()
+	# --- Left: portrait, name and level (stats inline), HP, EXP ---------------------------------
+	var player_plate := Plate.new()
 	player_plate.name = "PlayerPlate"
 	player_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	player_plate.size_flags_stretch_ratio = 1.0
-	player_plate.size_flags_vertical = Control.SIZE_FILL
-	player_plate.alignment = BoxContainer.ALIGNMENT_CENTER
-	player_plate.custom_minimum_size.x = 440.0
+	player_plate.custom_minimum_size.x = 470.0
 	content.add_child(player_plate)
 	var player_row := HBoxContainer.new()
-	player_row.add_theme_constant_override("separation", 14)
+	player_row.add_theme_constant_override("separation", 12)
 	player_plate.add_child(player_row)
 	var frame := PanelContainer.new()
 	frame.theme_type_variation = &"ChipGold"
@@ -35,11 +34,12 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	player_row.add_child(frame)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 5)
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.add_theme_constant_override("separation", 4)
 	player_row.add_child(info)
 
 	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 12)
+	name_row.add_theme_constant_override("separation", 10)
 	info.add_child(name_row)
 	var class_label := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
 	class_label.add_theme_color_override("font_color", Classes.accent(class_id))
@@ -48,54 +48,54 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	level_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_row.add_child(level_chip)
 
+	var stat_values := {}
+	if model.get("w2_playtest") == true:
+		var stat_row := HBoxContainer.new()
+		stat_row.name = "CombatStats"
+		stat_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stat_row.alignment = BoxContainer.ALIGNMENT_END
+		name_row.add_child(stat_row)
+		# The bars below already show the current and maximum HP.
+		stat_values = widgets.build_stat_chips(stat_row, model.get("stats", {}), false, true, true)
+		_label_stat_chips(stat_row)
+
 	var hp_row := HBoxContainer.new()
 	hp_row.add_theme_constant_override("separation", 8)
 	info.add_child(hp_row)
-	var hp_icon := widgets.icon_rect("hp", 22.0)
-	hp_row.add_child(hp_icon)
+	hp_row.add_child(widgets.icon_rect("hp", 20.0))
 	var player: Dictionary = model.get("player", {})
-	var player_hp_bar := widgets._bar(_hp_fraction(player), VoidTokens.HP_GOOD, 18.0)
+	var player_hp_bar := widgets._bar(_hp_fraction(player), VoidTokens.HP_GOOD, 16.0)
 	player_hp_bar.name = "PlayerHpBar"
 	player_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	player_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hp_row.add_child(player_hp_bar)
 	var player_hp_label := widgets.styled_label(_hp_text(model, player), &"ValueLabel")
-	player_hp_label.custom_minimum_size.x = 104.0
+	player_hp_label.custom_minimum_size.x = 100.0
 	player_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hp_row.add_child(player_hp_label)
 
 	var exp_row := HBoxContainer.new()
 	exp_row.add_theme_constant_override("separation", 8)
 	info.add_child(exp_row)
-	exp_row.add_child(widgets.icon_rect("exp", 22.0))
+	exp_row.add_child(widgets.icon_rect("exp", 20.0))
 	exp_row.tooltip_text = "Experience"
-	var exp_bar := widgets._bar(_exp_fraction(model), VoidTokens.EXP_BLUE, 12.0)
+	var exp_bar := widgets._bar(_exp_fraction(model), VoidTokens.EXP_BLUE, 8.0)
 	exp_bar.name = "ExpBar"
 	exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	exp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	exp_row.add_child(exp_bar)
 	var exp_label := widgets.styled_label(_exp_text(model), &"MutedLabel")
-	exp_label.custom_minimum_size.x = 104.0
+	exp_label.custom_minimum_size.x = 100.0
 	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	exp_row.add_child(exp_label)
 
-	var stat_values := {}
-	if model.get("w2_playtest") == true:
-		var stat_row := HBoxContainer.new()
-		stat_row.name = "CombatStats"
-		player_plate.add_child(stat_row)
-		# The bars above already show the current and maximum HP.
-		stat_values = widgets.build_stat_chips(stat_row, model.get("stats", {}), false, false, true)
-
-	# --- Upper centre: area, wave progress, boss ------------------------------------------------
-	var wave_plate := widgets._panel()
+	# --- Centre: area, wave, hostiles, one slot for the track or the boss bar -------------------
+	var wave_plate := Plate.new()
 	wave_plate.name = "WavePlate"
 	wave_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wave_plate.size_flags_stretch_ratio = 1.3
-	wave_plate.size_flags_vertical = Control.SIZE_FILL
-	wave_plate.alignment = BoxContainer.ALIGNMENT_CENTER
 	wave_plate.custom_minimum_size.x = 560.0
-	wave_plate.add_theme_constant_override("separation", 6)
+	wave_plate.add_theme_constant_override("separation", 3)
 	content.add_child(wave_plate)
 	var area_label := widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel")
 	area_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -109,13 +109,6 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var state_chip := widgets.chip("", &"Chip")
 	state_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(state_chip)
-	var wave_track: Control = ProgressTrack.new()
-	wave_track.name = "WaveTrack"
-	wave_plate.add_child(wave_track)
-	# Hostile count sits in the title row; the boss bar appears under the track only while a boss is up.
-	var slot := VBoxContainer.new()
-	slot.alignment = BoxContainer.ALIGNMENT_CENTER
-	wave_plate.add_child(slot)
 	var hostiles_row := HBoxContainer.new()
 	hostiles_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	hostiles_row.add_theme_constant_override("separation", 6)
@@ -126,47 +119,55 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	var hostiles_label := widgets.styled_label("", &"ValueLabel")
 	hostiles_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hostiles_row.add_child(hostiles_label)
-	var boss_box := VBoxContainer.new()
-	boss_box.add_theme_constant_override("separation", 4)
+	# The track and the boss bar share one fixed slot, so the boss arriving never grows the plate.
+	var slot := VBoxContainer.new()
+	slot.custom_minimum_size.y = 22.0
+	slot.alignment = BoxContainer.ALIGNMENT_CENTER
+	wave_plate.add_child(slot)
+	var wave_track: Control = ProgressTrack.new()
+	wave_track.name = "WaveTrack"
+	slot.add_child(wave_track)
+	var boss_box := HBoxContainer.new()
+	boss_box.add_theme_constant_override("separation", 8)
+	boss_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	slot.add_child(boss_box)
-	var boss_title := HBoxContainer.new()
-	boss_title.alignment = BoxContainer.ALIGNMENT_CENTER
-	boss_title.add_theme_constant_override("separation", 8)
-	boss_box.add_child(boss_title)
-	boss_title.add_child(widgets.icon_rect("boss", 22.0))
+	boss_box.add_child(widgets.icon_rect("boss", 20.0))
 	var boss_hp_label := widgets.styled_label("", &"BossLabel")
-	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_title.add_child(boss_hp_label)
+	boss_box.add_child(boss_hp_label)
 	var boss_hp_bar := widgets._bar(0.0, VoidTokens.DANGER, 12.0)
 	boss_hp_bar.name = "BossHpBar"
+	boss_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	boss_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	boss_box.add_child(boss_hp_bar)
 
-	# --- Upper right: inventory access ---------------------------------------------------------
-	var side_plate := widgets._panel()
+	# --- Right: FPS (quiet), wallet, Pack -------------------------------------------------------
+	var side_plate := Plate.new()
 	side_plate.name = "InventoryPlate"
 	side_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_plate.size_flags_stretch_ratio = 0.62
-	side_plate.custom_minimum_size.x = 210.0
-	side_plate.size_flags_vertical = Control.SIZE_FILL
-	side_plate.alignment = BoxContainer.ALIGNMENT_CENTER
+	side_plate.custom_minimum_size.x = 270.0
 	content.add_child(side_plate)
+	var top_line := HBoxContainer.new()
+	top_line.add_theme_constant_override("separation", 10)
+	side_plate.add_child(top_line)
 	var render_fps: Label
 	if bool(model.get("v101", false)) and String(model.get("app_state", "")) == "RUNNING":
-		render_fps = widgets.styled_label(render_fps_text, &"ValueLabel")
+		render_fps = widgets.styled_label(render_fps_text, &"MutedLabel")
 		render_fps.name = "RenderFps"
-		render_fps.custom_minimum_size.x = 128.0
-		render_fps.size_flags_horizontal = Control.SIZE_SHRINK_END
-		render_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		render_fps.custom_minimum_size.x = 104.0
+		render_fps.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
+		render_fps.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
 		render_fps.clip_text = true
 		render_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		side_plate.add_child(render_fps)
+		top_line.add_child(render_fps)
 	var wallet_row := _build_wallet_row(widgets)
-	side_plate.add_child(wallet_row)
-	var inventory_toggle_button := widgets.hud_button(pack_count_text(model), "", toggle_inventory)
+	wallet_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_line.add_child(wallet_row)
+	var inventory_toggle_button := widgets.hud_button(pack_button_text(model), "", toggle_inventory)
 	inventory_toggle_button.name = "CombatInventory"
 	Widgets.apply_pack_icon(inventory_toggle_button, model)
 	Widgets.set_disabled(inventory_toggle_button, not profile_ready or String(model.get("app_state", "")) == "FAILED")
-	inventory_toggle_button.custom_minimum_size.y = 52.0
+	inventory_toggle_button.custom_minimum_size.y = 34.0
 	inventory_toggle_button.tooltip_text = "Pack"
 	side_plate.add_child(inventory_toggle_button)
 
@@ -185,6 +186,26 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	return controls
 
 
+const STAT_CODES := {"physical_atk": "ATK", "magic_atk": "MAG", "physical_def": "DEF", "magic_def": "RES"}
+
+
+## Adds a short muted code before each number (the tooltip keeps the full name). The value label
+## keeps the bare number, so the in-place update path is unchanged.
+static func _label_stat_chips(row: HBoxContainer) -> void:
+	for pill: Node in row.get_children():
+		var code: String = String(STAT_CODES.get(String(pill.name).trim_prefix("Stat_"), ""))
+		var contents: Node = pill.get_child(0)
+		if code.is_empty() or contents == null:
+			continue
+		var tag := Label.new()
+		tag.text = code
+		tag.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN - 2)
+		tag.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contents.add_child(tag)
+		contents.move_child(tag, 1)
+
+
 ## Persistent wallet counter, icon first: gold and cogwheels. Built once; `update` only rewrites a
 ## label whose committed number changed, and hides the row while the model carries no wallet.
 static func _build_wallet_row(widgets: Widgets) -> HBoxContainer:
@@ -197,7 +218,7 @@ static func _build_wallet_row(widgets: Widgets) -> HBoxContainer:
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 4)
 		pair.tooltip_text = String(coin[1])
-		pair.add_child(widgets.icon_rect(String(coin[0]), 22.0))
+		pair.add_child(widgets.icon_rect(String(coin[0]), 20.0))
 		var value := widgets.styled_label("0", &"ValueLabel")
 		value.name = String(coin[2])
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -229,9 +250,9 @@ static func _update_wallet(model: Dictionary, controls: Dictionary) -> void:
 static func _hud_portrait(model: Dictionary, class_id: String) -> Control:
 	var portrait: Control
 	if bool(model.get("v101", false)):
-		portrait = Classes.make_preview(class_id, model, 72.0, true, false, true)
+		portrait = Classes.make_preview(class_id, model, 60.0, true, false, true)
 	else:
-		portrait = ClassPreview.create(StringName(class_id), {}, 72.0, false, true)
+		portrait = ClassPreview.create(StringName(class_id), {}, 60.0, false, true)
 	portrait.name = "HudPortrait"
 	return portrait
 
@@ -373,6 +394,8 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	if _changed(seen, "boss_vis", boss_present):
 		if boss_box != null:
 			boss_box.visible = boss_present
+		if wave_track != null:
+			wave_track.visible = not boss_present
 		if hostiles_icon != null:
 			hostiles_icon.visible = not boss_present
 		if hostiles_label != null:
@@ -395,7 +418,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 		menu_inventory_button.get_instance_id() if menu_inventory_button != null else 0]
 	if _changed(seen, "pack", pack_key):
 		if inventory_toggle_button != null:
-			inventory_toggle_button.text = pack_count_text(model)
+			inventory_toggle_button.text = pack_button_text(model)
 			inventory_toggle_button.tooltip_text = "Close Pack" if inventory_open else "Open Pack"
 		if menu_inventory_button != null:
 			menu_inventory_button.text = pack_count_text(model)
@@ -465,6 +488,10 @@ static func _wave_text(model: Dictionary) -> String:
 
 
 ## Pack fill as numbers only; the chest icon and the tooltip carry the name.
+static func pack_button_text(model: Dictionary) -> String:
+	return "PACK  " + pack_count_text(model)
+
+
 static func pack_count_text(model: Dictionary) -> String:
 	return "%d / %d" % [model.get("inventory", []).size(), Widgets.pack_capacity(model)]
 
