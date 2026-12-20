@@ -349,6 +349,19 @@ func _assert_footer_fits(state: String) -> void:
 			assert_true(viewport.encloses(rect), "%s inside viewport (%s) %s: %s" % [name, str(viewport), state, str(rect)])
 
 
+## The hero column never scrolls: its action buttons must be fully on screen. `required` lists the
+## buttons the state must offer; any other present action is still checked.
+func _assert_actions_fit(state: String, required: Array[String]) -> void:
+	var viewport := _main.get_viewport_rect()
+	for name: String in ["StartRun", "MenuInventory", "OpenSkillTree", "OpenFirstAdvancement"]:
+		var button := _control(name) as Button
+		if name in required:
+			assert_not_null(button, "%s present %s" % [name, state])
+		if button != null:
+			var rect := button.get_global_rect()
+			assert_true(viewport.encloses(rect), "%s fully inside viewport %s: %s in %s" % [name, state, str(rect), str(viewport)])
+
+
 func test_menu_footer_stays_on_screen_in_tall_states_at_720p_and_1080p() -> void:
 	if not _guard() or not _seed() or not await _mount(_editor_args()):
 		return
@@ -357,15 +370,19 @@ func test_menu_footer_stays_on_screen_in_tall_states_at_720p_and_1080p() -> void
 		_view.size = size
 		await _settle()
 		_assert_footer_fits("Lv.30 with points %s" % str(size))
+		_assert_actions_fit("Lv.30 with points %s" % str(size), ["StartRun", "MenuInventory", "OpenSkillTree", "OpenFirstAdvancement"])
 		if not await _click("OpenFirstAdvancement"):
 			return
 		_assert_footer_fits("picker open %s" % str(size))
+		_assert_actions_fit("picker open %s" % str(size), ["StartRun", "MenuInventory", "OpenSkillTree"])
 		if not await _click("FirstAdvancement_warrior"):
 			return
 		_assert_footer_fits("class picked %s" % str(size))
+		_assert_actions_fit("class picked %s" % str(size), ["StartRun", "MenuInventory", "OpenSkillTree"])
 		if not await _click("CloseFirstAdvancement"):
 			return
 		_assert_footer_fits("back at Base %s" % str(size))
+		_assert_actions_fit("back at Base %s" % str(size), ["StartRun", "MenuInventory", "OpenSkillTree", "OpenFirstAdvancement"])
 
 
 func _assert_rank_readonly() -> void:
@@ -490,6 +507,7 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 		return
 	_assert_rank_readonly()
 	_assert_footer_fits("Rank I committed")
+	_assert_actions_fit("Rank I committed", [])
 	var committed := _hashes()
 	assert_ne(committed[0], base_disk[0])
 	assert_eq(committed[1], base_disk[0], "The exact prior Base primary is the backup.")

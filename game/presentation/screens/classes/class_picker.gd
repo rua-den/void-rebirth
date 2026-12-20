@@ -19,6 +19,10 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 	# alongside Base. Don't advertise one as a playable class button.
 	if typed and model.get("w2_reward_mode") == "approved_trial" and model.has("w2_rank1_read_only"):
 		entries = ready_base_entries(model)
+	# Two or more characters use compact cards so the roster plus loadout and attributes fit.
+	var compact := entries.size() > 1
+	var card_height := 78.0 if compact else 116.0
+	var portrait_size := 64.0 if compact else 100.0
 	for item: Dictionary in entries:
 		var class_id := String(item.get("class_id", "base"))
 		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
@@ -30,20 +34,20 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		pick.theme_type_variation = &"ClassCardButton"
 		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pick.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING)
-		pick.custom_minimum_size = Vector2(0.0, 116.0)
+		pick.custom_minimum_size = Vector2(0.0, card_height)
 		Widgets.set_disabled(pick, not profile_ready)
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if chosen:
 			widgets.mark_selected(pick)
-		var portrait: Control = make_preview(class_id, model, 100.0, chosen)
+		var portrait: Control = make_preview(class_id, model, portrait_size, chosen)
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		portrait.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 		portrait.offset_left = 14.0
-		portrait.offset_right = 114.0
-		portrait.offset_top = 8.0
-		portrait.offset_bottom = -8.0
+		portrait.offset_right = 14.0 + portrait_size
+		portrait.offset_top = 6.0
+		portrait.offset_bottom = -6.0
 		pick.add_child(portrait)
-		Widgets.card_margins(pick, 128.0)
+		Widgets.card_margins(pick, 28.0 + portrait_size)
 		if portrait is ClassPreview:
 			var live_preview := portrait as ClassPreview
 			pick.mouse_entered.connect(live_preview.play_action)
