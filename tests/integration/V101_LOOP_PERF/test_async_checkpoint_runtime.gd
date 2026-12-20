@@ -174,3 +174,53 @@ func test_quit_checkpoint_drains_a_write_in_flight() -> void:
 	var saved := game.request_quit_checkpoint()
 	assert_false(_store.has_pending_async(), "Quit drains the write first.")
 	assert_true(saved.succeeded() or saved.diagnostics.has_code(&"checkpoint_busy"))
+
+
+func test_conquest_completion_joins_boundary_before_world_progress_mutation() -> void:
+	var main := await _open(true)
+	var game: MvpGame = main.get("_game")
+	var runtime := _runtime_of(main)
+	assert_true(await _to_boundary(game, runtime))
+	var attempt := int(runtime.selected_row()["attempt_counter"])
+	runtime.note_conquest_completion(attempt, 2)
+	assert_false(_store.has_pending_async(), "Completion joins the boundary write before reading the profile.")
+	assert_eq(int(runtime.selected_row()["world_progress"]["next_wave"]), 3)
+	assert_true(runtime.has_checkpoint_changes(), "World progress remains dirty until its own checkpoint.")
+
+
+func test_failed_boundary_is_joined_before_conquest_mutation_and_can_retry() -> void:
+	var main := await _open(true)
+	var game: MvpGame = main.get("_game")
+	var runtime := _runtime_of(main)
+	var hook := func(p: String) -> bool:
+		if p == "after_temp_verify":
+			_fired.append(true)
+			return true
+		return false
+	assert_true(await _to_boundary(game, runtime, true, hook))
+	var attempt := int(runtime.selected_row()["attempt_counter"])
+	runtime.note_conquest_completion(attempt, 2)
+	assert_false(_store.has_pending_async(), "Failed boundary is joined before mutation.")
+	assert_eq(int(runtime.selected_row()["world_progress"]["next_wave"]), 3)
+	assert_true(runtime.has_checkpoint_changes(), "A failed boundary and new world progress remain dirty.")
+	_store.fault_hook = Callable()
+	assert_true(runtime.checkpoint_current().succeeded())
+	assert_false(runtime.has_checkpoint_changes())
+
+
+func test_retired_scope_joins_boundary_before_receipt_compaction() -> void:
+	var main := await _open(true)
+	var game: MvpGame = main.get("_game")
+	var runtime := _runtime_of(main)
+	assert_true(await _to_boundary(game, runtime))
+	var director: ConquestDirector = game.director
+	var event := ConquestEvent.new()
+	event.type = ConquestEvent.WAVE_COMPLETED
+	event.character_id = runtime.selected_id()
+	event.attempt_id = director.run.attempt_id
+	event.session_generation = director.session.generation()
+	event.wave = director.run.wave
+	event.cycle = director.run.cycle
+	runtime.note_retired_reward_scope(event, director)
+	assert_false(_store.has_pending_async(), "Receipt compaction joins the boundary write first.")
+	assert_true(int(runtime.get("_closed_receipt_prefix")) >= 0)

@@ -140,3 +140,21 @@ func test_cleared_but_unsaved_checkpoint_does_not_meet_gate_until_saved() -> voi
 	var saved: Dictionary = game.get_read_model()
 	assert_eq(saved["foundation_state"], "durable_clear")
 	assert_true(SkillTreeModel.project(saved)["gate"]["met"])
+
+
+func test_skill_tree_profession_mapping_is_exact_trial_family_bijection() -> void:
+	var ids: Array[StringName] = []
+	var families: Array[StringName] = []
+	for row: Dictionary in SkillTreeModel.PROFESSIONS:
+		var profession: StringName = row["id"]
+		var family: StringName = row["family"]
+		assert_false(ids.has(profession), "duplicate profession id")
+		assert_false(families.has(family), "duplicate trial family")
+		assert_true(V101ItemTemplate.TRIAL_FAMILIES.has(family), "mapping uses a non-trial family")
+		assert_eq(V101ItemTemplate.FAMILY_CLASSES.get(family, &""), profession,
+			"skill-tree family/class pairing stays aligned")
+		ids.append(profession)
+		families.append(family)
+	assert_eq(families.size(), V101ItemTemplate.TRIAL_FAMILIES.size(), "no trial family is omitted")
+	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		assert_true(families.has(family), "trial family missing from skill tree: " + String(family))

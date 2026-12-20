@@ -1199,6 +1199,9 @@ func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector)
 	if (event == null or director == null or not has_reward_pilot()
 			or not has_selected_base() or event.character_id != selected_id()):
 		return
+	# The receipt frontier is derived from the live profile. Join a boundary write
+	# before reading it so a completion cannot be compacted from a stale snapshot.
+	_settle()
 	if (event.attempt_id != int(selected_row()["attempt_counter"])
 			or event.attempt_id != director.session.attempt_id() or event.attempt_id != director.run.attempt_id
 			or event.session_generation != director.session.generation()
@@ -1232,6 +1235,8 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	if not has_selected_base() or attempt_id != int(selected_row()["attempt_counter"]) \
 			or wave < 1 or wave > WaveFixture.FINAL_WAVE:
 		return
+	# Completion mutates world progress, so apply any prior boundary result first.
+	_settle()
 	var candidate := _profile.duplicate(true)
 	var world: Dictionary = candidate["characters"][String(selected_id())]["world_progress"]
 	world["next_wave"] = mini(WaveFixture.FINAL_WAVE, wave + 1)
