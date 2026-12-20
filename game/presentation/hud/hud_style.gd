@@ -15,7 +15,7 @@ const PILL_BG := Color(0.03, 0.04, 0.06, 0.92)
 
 const FONT_COOLDOWN: int = 26
 const FONT_KEY: int = 14
-const FONT_AUTO: int = 11
+const FONT_AUTO: int = 12
 const FONT_TILE_NUMBER: int = 14
 
 static var _pill: StyleBoxFlat

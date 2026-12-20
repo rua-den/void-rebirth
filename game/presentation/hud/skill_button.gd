@@ -106,12 +106,15 @@ func displayed_ticks() -> float:
 
 
 func _process(_delta: float) -> void:
-	# Redraw only when the visible label or the 4-degree sweep step changes, not every frame.
+	# Redraw only when the visible label (integer tenths, whole seconds from 10 s) or the sweep step
+	# changes. Integer maths only: no string is built or hashed per frame.
 	var ticks := displayed_ticks()
 	var total := maxf(1.0, float(view.get("total_ticks", 0)))
-	var text := Model.seconds_text(int(ceil(ticks)))
+	var tenths := ceili(ceil(ticks) * 10.0 / float(Model.TICKS_PER_SECOND))
+	@warning_ignore("integer_division")
+	var shown := tenths if tenths < 100 else (tenths + 9) / 10 + 1000
 	var steps := int(ticks / total * float(SWEEP_STEPS))
-	var signature := steps * 100000 + text.hash() % 100000
+	var signature := steps * 100000 + shown
 	if signature != _shown_tenths:
 		_shown_tenths = signature
 		queue_redraw()
@@ -238,6 +241,6 @@ func _draw_marks(c: Vector2, radius: float, show_auto: bool) -> void:
 	draw_style_box(Style.pill(), key_badge)
 	draw_string(font, key_badge.position + Vector2(0.0, 14.5), KEY_HINT, HORIZONTAL_ALIGNMENT_CENTER, key_badge.size.x, Style.FONT_KEY, VoidTokens.INK)
 	if show_auto:
-		var auto_badge := Rect2(c + Vector2(-19.0, radius - 12.0), Vector2(38.0, 16.0))
+		var auto_badge := Rect2(c + Vector2(-21.0, radius - 13.0), Vector2(42.0, 17.0))
 		draw_style_box(Style.pill(), auto_badge)
-		draw_string(font, auto_badge.position + Vector2(0.0, 12.0), AUTO_MARK, HORIZONTAL_ALIGNMENT_CENTER, auto_badge.size.x, Style.FONT_AUTO, VoidTokens.INK_MUTED)
+		draw_string(font, auto_badge.position + Vector2(0.0, 13.0), AUTO_MARK, HORIZONTAL_ALIGNMENT_CENTER, auto_badge.size.x, Style.FONT_AUTO, VoidTokens.INK_MUTED)

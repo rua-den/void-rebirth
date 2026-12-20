@@ -295,3 +295,34 @@ func test_w2_hud_updates_attacks_and_defenses_in_place() -> void:
 	assert_eq((labels["magic_atk"] as Label).text, "44")
 	assert_eq((labels["physical_def"] as Label).text, "19")
 	assert_eq((labels["magic_def"] as Label).text, "11")
+
+
+## UIB-04: the change-only update path still follows every model change (boss on, off, on; HP after
+## a rebuild), so a cached value can never leave a label or bar stale.
+func test_cached_update_follows_boss_toggle_and_hp_after_rebuild() -> void:
+	var model: Dictionary = Fx.combat_model({"player": {"hp": 100, "max_hp": 200}})
+	var built: Dictionary = await _build(model)
+	var controls: Dictionary = built["controls"]
+	var boss_box: Control = controls["boss_box"]
+	var track: Control = controls["wave_track"]
+	assert_false(boss_box.visible)
+	assert_true(track.visible)
+	for present: bool in [true, false, true]:
+		model["boss"] = {"present": present, "hp": 30, "max_hp": 60, "enraged": false}
+		Hud.update(model, controls, null, false, false)
+		assert_eq(boss_box.visible, present)
+		assert_eq(track.visible, not present)
+		if present:
+			assert_almost_eq((controls["boss_hp_bar"] as ProgressBar).value, 0.5, 0.001)
+	model["boss"]["hp"] = 15
+	Hud.update(model, controls, null, false, false)
+	assert_almost_eq((controls["boss_hp_bar"] as ProgressBar).value, 0.25, 0.001)
+	# A rebuilt HUD (new controls dict) starts from an empty cache and shows the current values.
+	var rebuilt: Dictionary = await _build(Fx.combat_model({"player": {"hp": 150, "max_hp": 200}}))
+	var fresh: Dictionary = rebuilt["controls"]
+	assert_eq((fresh["player_hp_label"] as Label).text, "150 / 200")
+	var next: Dictionary = Fx.combat_model({"player": {"hp": 50, "max_hp": 200}})
+	Hud.update(next, fresh, null, false, false)
+	assert_eq((fresh["player_hp_label"] as Label).text, "50 / 200")
+	assert_almost_eq((fresh["player_hp_bar"] as ProgressBar).value, 0.25, 0.001)
+	assert_eq(Hud.hp_color(0.25), VoidTokens.HP_CRITICAL)

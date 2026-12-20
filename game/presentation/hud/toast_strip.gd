@@ -6,7 +6,7 @@ extends Control
 const Chips = preload("res://game/presentation/hud/toast_chips.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
-const SLOT_WIDTH: Dictionary = {"exp": 94.0, "gold": 84.0, "cogs": 72.0, "item0": 46.0, "item1": 46.0, "more": 42.0, "warn": 98.0}
+const SLOT_WIDTH: Dictionary = {"exp": 124.0, "gold": 122.0, "cogs": 112.0, "item0": 46.0, "item1": 46.0, "more": 46.0, "warn": 168.0}
 const SLOT_GAP: float = 5.0
 const CHIP_HEIGHT: float = 34.0
 ## The footer plate behind the strip shows only for a plain text message; reward chips float.
