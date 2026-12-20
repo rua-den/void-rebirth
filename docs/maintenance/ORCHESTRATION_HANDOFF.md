@@ -4,7 +4,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- **P0 CLOSED (GO) at `50d728b`** — gate 63 suites / 1,428 tests PASS, stage-gate Reviewer GO, captures in `docs/wiki/media/50d728b/`. Next: P1 per EXECUTION.md (backlog incl. WP13 and stage-gate S-1..S-5) after owner go-ahead.
+- **P0 CLOSED (GO) at `50d728b`** — gate 63 suites / 1,428 tests PASS, stage-gate Reviewer GO, captures in `docs/wiki/media/50d728b/`. Final Win64 build from `20f2ea7`: `D:/stu/void-rebirth-final/20f2ea7/VOID-REBIRTH.exe` (zip sha256 `1f5218ea8d61c602b8e6ee6994ea598848826e89b5ecddcf2e1600ea3d3649e5`, pck sha256 `385c6818…0a012f7`; normal launch reaches the W2 Base menu, smoke only, not iGPU-qualified). Next: P1 per EXECUTION.md (backlog incl. WP13 and stage-gate S-1..S-5) after owner go-ahead.
 - `develop/v1.0.1` at `50d728b` contains:
   - the review fixes `50a3a42`;
   - the merged plan;
