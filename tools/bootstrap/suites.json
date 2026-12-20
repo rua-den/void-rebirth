@@ -496,6 +496,20 @@
       ]
     },
     {
+      "id": "V101_LOOP_AREAS",
+      "scripts": [
+        "tests/unit/V101_LOOP_AREAS/test_area_catalog_ids.gd",
+        "tests/unit/V101_LOOP_AREAS/test_area_wave_rows.gd",
+        "tests/unit/V101_LOOP_AREAS/test_area_xp_multiplier_field.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_PRIMITIVES",
+      "scripts": [
+        "tests/unit/V101_LOOP_PRIMITIVES/test_actor_facing.gd"
+      ]
+    },
+    {
       "id": "V101_LOOP_HUD",
       "scripts": [
         "tests/scenarios/V101_LOOP_HUD/test_wallet_counter.gd",

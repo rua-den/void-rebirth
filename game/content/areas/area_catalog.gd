@@ -94,7 +94,7 @@ static func _area_definitions() -> Array[AreaDefinition]:
 		if index >= 3:
 			result.append(area)
 			continue
-		area.rank_gate = &"base" if index < 3 else &"rank1"
+		area.rank_gate = &"base"
 		area.level_min = maxi(1, index * 10)
 		area.level_max = 10 + index * 10
 		area.unlock_requires_area_id = &"" if index == 0 else AREA_IDS[index - 1]
