@@ -5,7 +5,7 @@ extends RefCounted
 
 
 ## `moves` is ordered by ascending actor id. Returns rejections; accepted moves mutate
-## Combatant.position only.
+## Combatant.position and its authoritative facing heading.
 static func apply(moves: Array[MoveIntent], combatants: Dictionary) -> Array[IntentRejection]:
 	var rejections: Array[IntentRejection] = []
 	var start_positions: Dictionary = {}
@@ -49,4 +49,6 @@ static func apply(moves: Array[MoveIntent], combatants: Dictionary) -> Array[Int
 		if intent.has_clamp:
 			moved = MovementRules.clamp_to_disc(moved, intent.clamp_radius)
 		mover.position = moved
+		if moved != start_positions[ref.actor_id]:
+			mover.update_facing(moved - start_positions[ref.actor_id])
 	return rejections

@@ -14,6 +14,7 @@ func _release() -> void:
 		_store.fault_hook = Callable()
 		_store.wait_async()
 		_store = null
+	_fired.clear()
 	if _view != null and is_instance_valid(_view):
 		_view.free()
 	_view = null
@@ -65,7 +66,7 @@ func _to_boundary(game: MvpGame, runtime: V101ProfileRuntime, first: bool = true
 				body.apply_damage(DamageRequest.create_v101(player, a.actor.actor,
 					StatBlock.create(1, body.hp() * 20 + 5000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS))
 		game.step()
-		if _store.has_pending_async() or not _fired.is_empty():
+		if _store.has_pending_async():
 			return true
 	return false
 
@@ -95,7 +96,9 @@ func test_failed_boundary_write_is_visible_stays_dirty_and_retries() -> void:
 			return true
 		return false
 	assert_true(await _to_boundary(game, runtime, true, hook))
+	assert_true(_store.has_pending_async(), "The current case reached a pending boundary write.")
 	_store.wait_async()
+	assert_true(not _fired.is_empty(), "The current case's fault fired before the join.")
 	game.poll_async_checkpoint()
 	assert_true(game.save_notice.begins_with("Save failed"), game.save_notice)
 	assert_eq(game.last_message, game.save_notice)
@@ -174,3 +177,68 @@ func test_quit_checkpoint_drains_a_write_in_flight() -> void:
 	var saved := game.request_quit_checkpoint()
 	assert_false(_store.has_pending_async(), "Quit drains the write first.")
 	assert_true(saved.succeeded() or saved.diagnostics.has_code(&"checkpoint_busy"))
+
+
+func test_conquest_completion_joins_boundary_before_world_progress_mutation() -> void:
+	var main := await _open(true)
+	var game: MvpGame = main.get("_game")
+	var runtime := _runtime_of(main)
+	assert_true(await _to_boundary(game, runtime))
+	var attempt := int(runtime.selected_row()["attempt_counter"])
+	runtime.note_conquest_completion(attempt, 2)
+	assert_false(_store.has_pending_async(), "Completion joins the boundary write before reading the profile.")
+	assert_eq(int(runtime.selected_row()["world_progress"]["next_wave"]), 3)
+	assert_true(runtime.has_checkpoint_changes(), "World progress remains dirty until its own checkpoint.")
+
+
+func test_failed_boundary_is_joined_before_conquest_mutation_and_can_retry() -> void:
+	var main := await _open(true)
+	var game: MvpGame = main.get("_game")
+	var runtime := _runtime_of(main)
+	var hook := func(p: String) -> bool:
+		if p == "after_temp_verify":
+			_fired.append(true)
+			return true
+		return false
+	assert_true(await _to_boundary(game, runtime, true, hook))
+	assert_true(_store.has_pending_async(), "The current case reached a pending boundary write.")
+	var attempt := int(runtime.selected_row()["attempt_counter"])
+	runtime.note_conquest_completion(attempt, 2)
+	assert_false(_store.has_pending_async(), "Failed boundary is joined before mutation.")
+	assert_true(not _fired.is_empty(), "The current case's fault fired before the mutation join.")
+	assert_eq(int(runtime.selected_row()["world_progress"]["next_wave"]), 3)
+	assert_true(runtime.has_checkpoint_changes(), "A failed boundary and new world progress remain dirty.")
+	_store.fault_hook = Callable()
+	assert_true(runtime.checkpoint_current().succeeded())
+	assert_false(runtime.has_checkpoint_changes())
+
+
+func test_retired_scope_joins_boundary_before_receipt_compaction() -> void:
+	var main := await _open(true)
+	var game: MvpGame = main.get("_game")
+	var runtime := _runtime_of(main)
+	assert_true(await _to_boundary(game, runtime))
+	assert_true(_store.has_pending_async(), "The current case reached a pending boundary write.")
+	var receipts_before := int(runtime.selected_row()["reward_claim_ids"].size())
+	assert_gt(receipts_before, 0, "Retirement requires a positive receipt frontier.")
+	# _to_boundary drives the real WAVE_COMPLETED retirement callback before
+	# starting its boundary checkpoint. The pending snapshot must therefore carry
+	# the exact positive receipt frontier observed above.
+	assert_eq(int(runtime.get("_closed_receipt_prefix")), receipts_before,
+		"Retirement closes the full receipt frontier before the join.")
+	assert_true(_store.has_pending_async(), "Retirement checkpoint is pending before its join.")
+	var director: ConquestDirector = game.director
+	var event := ConquestEvent.new()
+	event.type = ConquestEvent.WAVE_COMPLETED
+	event.character_id = runtime.selected_id()
+	event.attempt_id = director.run.attempt_id
+	event.session_generation = director.session.generation()
+	event.wave = director.run.wave
+	event.cycle = director.run.cycle
+	runtime.note_retired_reward_scope(event, director)
+	assert_false(_store.has_pending_async(), "Retirement callback joins the pending checkpoint.")
+	assert_eq(int(runtime.get("_closed_receipt_prefix")), 0,
+		"Successful async retirement clears the closed frontier after joining.")
+	assert_eq(int(runtime.selected_row()["reward_claim_ids"].size()), 0,
+		"Checkpoint compaction removes exactly the retired receipt prefix.")
+	assert_false(runtime.has_checkpoint_changes())

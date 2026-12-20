@@ -136,7 +136,9 @@ func poll_async() -> void:
 		_finish_async(_async_running)
 
 
-## Blocking drain used before any synchronous store I/O, on exit, and by deterministic tests.
+## Normal callers must use this explicit main-thread drain before synchronous I/O,
+## profile mutation, or teardown. It joins every queued successor and dispatches
+## each completion in order.
 func wait_async() -> void:
 	while _async_running != null:
 		_finish_async(_async_running)
@@ -167,7 +169,9 @@ func _finish_async(handle: AsyncCheckpoint) -> void:
 
 
 func _notification(what: int) -> void:
-	# Process exit / store release never abandons an unfinished write.
+	# PREDELETE is only a last-resort lifecycle fallback. The normal path is
+	# wait_async(), which dispatches completions. Destruction joins the running
+	# worker without invoking application callbacks; queued work is abandoned.
 	if what == NOTIFICATION_PREDELETE and _async_running != null:
 		WorkerThreadPool.wait_for_task_completion(_async_running._task_id)
 		if _async_queued != null:
