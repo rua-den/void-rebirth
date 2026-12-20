@@ -125,7 +125,7 @@ class Look extends RefCounted:
 class Surface extends VBoxContainer:
 	func _draw() -> void:
 		var area := Rect2(-SURFACE_BLEED, size + SURFACE_BLEED * 2.0)
-		draw_style_box(Look.frame(VoidTokens.PANEL, VoidTokens.PANEL_EDGE, 1, VoidTokens.RADIUS_PANEL), area)
+		draw_style_box(Look.frame(Color(VoidTokens.PANEL, 1.0), VoidTokens.PANEL_EDGE, 1, VoidTokens.RADIUS_PANEL), area)
 		draw_texture_rect(UiStyle.sheen_texture(), Rect2(area.position + Vector2(1.0, 1.0), Vector2(area.size.x - 2.0, 120.0)), false)
 		# Same gold hairline as the menu section headers, in the gap under the header row.
 		draw_texture_rect(UiStyle.hairline_texture(), Rect2(0.0, HEADER_HEIGHT + 4.0, size.x, 2.0), false)
@@ -811,7 +811,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	root.set_meta("pack_view", view)
 	var scrim := ColorRect.new()
 	scrim.name = "PackScrim"
-	scrim.color = Color(0.02, 0.03, 0.05, 0.74)
+	scrim.color = Color(0.02, 0.03, 0.05, 0.94)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(scrim)
