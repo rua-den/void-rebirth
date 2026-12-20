@@ -5,24 +5,32 @@ func test_boss_and_level_gates_can_arrive_in_either_order() -> void:
 	var state := WorldProgressionState.initial()
 	var service := WorldSelectionService.new(catalog, state)
 	assert_eq(service.start(1, 1), WorldSelectionService.Result.OK)
-	var event := ConquestEvent.new()
-	event.type = ConquestEvent.CONQUEST_COMPLETED
-	event.attempt_id = 1
-	event.wave = 30
-	event.identity = &"conquest_completed|a1|w30"
-	assert_eq(service.consume_conquest_completed(event, 1), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_1", 1))
+	_clear(service, run, 30, 1)
 	assert_false(state.contains(&"area_02"))
 	service.set_character_level(10)
 	assert_true(state.contains(&"area_02"))
 	service.stop_or_leave()
 	assert_eq(service.select(&"area_02"), WorldSelectionService.Result.OK)
 	assert_eq(service.start(2, 10), WorldSelectionService.Result.OK)
-	event = ConquestEvent.new()
-	event.type = ConquestEvent.CONQUEST_COMPLETED
-	event.attempt_id = 2
-	event.wave = 21
-	event.identity = &"conquest_completed|a2|w21"
-	assert_eq(service.consume_conquest_completed(event, 10), WorldSelectionService.Result.OK)
+	run = ConquestRun.new()
+	assert_true(service.configure_run(run, &"char_1", 1))
+	_clear(service, run, 21, 10)
+	assert_eq(int(state.area_progress(&"area_02")["boss_clears"]), 1)
+	assert_eq(service.consume_conquest_completed(run.completed_event(), 10), WorldSelectionService.Result.OK)
 	assert_false(state.contains(&"area_03"))
 	service.set_character_level(20)
 	assert_true(state.contains(&"area_03"))
+
+func _clear(service: WorldSelectionService, run: ConquestRun, final_wave: int, level: int) -> void:
+	for current_wave in range(1, final_wave + 1):
+		var events := run.step(true, 0, 0, current_wave == final_wave)
+		for event: ConquestEvent in events:
+			if event.type == ConquestEvent.WAVE_COMPLETED and event.wave < final_wave:
+				assert_eq(service.consume_wave_completed(event), WorldSelectionService.Result.OK)
+			elif event.type == ConquestEvent.CONQUEST_COMPLETED:
+				assert_eq(service.consume_conquest_completed(event, level), WorldSelectionService.Result.OK)
+		if current_wave < final_wave:
+			for _i in WaveFixture.INTERMISSION_TICKS:
+				run.step(true, 0, 0, false)

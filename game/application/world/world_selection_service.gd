@@ -15,6 +15,9 @@ var active_attempt_id: int = 0
 var active_run_mode: RunMode = RunMode.NONE
 var _completion_ids: Dictionary = {}
 var character_level: int = 1
+var owner_character_id: StringName = &""
+var owner_session_generation: int = 0
+var _bound_run: ConquestRun = null
 
 
 func _init(p_catalog: WorldCatalog, p_progression: WorldProgressionState) -> void:
@@ -77,11 +80,14 @@ func start(attempt_id: int, level: int = -1) -> Result:
 	active_attempt_id = attempt_id
 	active_run_mode = RunMode.CONQUEST
 	app_state = AppState.RUN_ACTIVE
+	owner_character_id = &""
+	owner_session_generation = 0
+	_bound_run = null
 	return Result.OK
 
 
 ## D04: a character with completed conquest starts directly in farm from the menu.
-func start_farm(attempt_id: int, conquest_complete: Variant = null, level: int = -1) -> Result:
+func start_farm(attempt_id: int, conquest_complete: bool = false, level: int = -1) -> Result:
 	if not is_valid():
 		return Result.INVALID_CATALOG
 	if app_state != AppState.MENU:
@@ -91,15 +97,12 @@ func start_farm(attempt_id: int, conquest_complete: Variant = null, level: int =
 		return Result.UNKNOWN_AREA
 	if level >= 0:
 		character_level = level
-	var conquered := progression.is_cleared(selected_area_id)
-	if not area is AreaDefinition:
-		conquered = false
 	# W2's fixture has no per-area rows; retain its explicit legacy argument.
-	if not _has_area_rows() and conquest_complete != null:
-		conquered = bool(conquest_complete)
-	var policy: FarmEntryPolicy.Result = FarmEntryPolicy.can_start_from_menu(
-		selected_area_id, _is_selectable_content(area) and progression.contains(selected_area_id), conquered
-	)
+	var policy: FarmEntryPolicy.Result
+	if _has_area_rows():
+		policy = FarmEntryPolicy.can_start_from_progression(selected_area_id, _is_selectable_content(area) and progression.contains(selected_area_id), progression)
+	else:
+		policy = FarmEntryPolicy.can_start_from_menu(selected_area_id, _is_selectable_content(area) and progression.contains(selected_area_id), conquest_complete)
 	if policy == FarmEntryPolicy.Result.NOT_CONQUERED or policy == FarmEntryPolicy.Result.AREA_NOT_PLAYABLE:
 		return Result.LOCKED_AREA if policy == FarmEntryPolicy.Result.NOT_CONQUERED else Result.UNPLAYABLE_AREA
 	var result: Result = start(attempt_id)
@@ -113,22 +116,32 @@ func stop_or_leave() -> void:
 	active_area_id = &""
 	active_attempt_id = 0
 	active_run_mode = RunMode.NONE
+	owner_character_id = &""
+	owner_session_generation = 0
+	_bound_run = null
 
 
 ## Binds the authored per-area wave values to the existing pure run state machine.
 ## No run is allocated by this service; the caller owns its lifecycle.
-func configure_run(run: ConquestRun) -> bool:
+func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session_generation: int = 0) -> bool:
 	if run == null or app_state != AppState.RUN_ACTIVE:
+		return false
+	if _bound_run != null and _bound_run != run:
 		return false
 	var area := catalog.find(active_area_id)
 	if area == null:
 		return false
+	if _has_area_rows() and (p_character_id == &"" or p_session_generation < 1):
+		return false
+	owner_character_id = p_character_id
+	owner_session_generation = p_session_generation
 	var row := progression.area_progress(active_area_id)
 	var next_wave := int(row.get("next_wave", 1))
 	if active_run_mode == RunMode.FARM:
-		run.begin_farm(active_attempt_id, area.farm_wave, area.final_wave)
+		run.begin_farm(active_attempt_id, area.farm_wave, area.final_wave, active_area_id, owner_character_id, owner_session_generation)
 	else:
-		run.begin(active_attempt_id, next_wave, area.final_wave, area.farm_wave)
+		run.begin(active_attempt_id, next_wave, area.final_wave, area.farm_wave, active_area_id, owner_character_id, owner_session_generation)
+	_bound_run = run
 	return true
 
 
@@ -136,7 +149,7 @@ func consume_wave_completed(event: ConquestEvent) -> Result:
 	if event == null or event.type != ConquestEvent.WAVE_COMPLETED or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST:
 		return Result.INVALID_COMPLETION
 	var area := catalog.find(active_area_id)
-	if area == null or event.attempt_id != active_attempt_id or event.wave >= area.boss_wave:
+	if area == null or event.attempt_id != active_attempt_id or event.wave >= area.boss_wave or not _event_belongs(event):
 		return Result.INVALID_COMPLETION
 	var expected_identity := StringName("completed|a%d|w%d|c%d" % [event.attempt_id, event.wave, event.cycle])
 	if event.identity != expected_identity:
@@ -151,11 +164,14 @@ func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result
 		return Result.INVALID_COMPLETION
 	var area := catalog.find(active_area_id)
 	var expected_identity := StringName("conquest_completed|a%d|w%d" % [event.attempt_id, event.wave])
-	if area == null or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.attempt_id != active_attempt_id or event.wave != area.final_wave or event.identity != expected_identity:
+	if area == null or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.attempt_id != active_attempt_id or event.wave != area.final_wave or event.identity != expected_identity or not _event_belongs(event):
 		return Result.INVALID_COMPLETION
 	var scoped_completion_id := StringName("%s|%s" % [active_area_id, event.identity])
 	if _completion_ids.has(scoped_completion_id):
 		return Result.OK
+	var row := progression.area_progress(active_area_id)
+	if _has_area_rows() and (row.is_empty() or int(row.get("next_wave", 0)) != area.boss_wave):
+		return Result.INVALID_COMPLETION
 	if level >= 0:
 		character_level = level
 	progression.record_boss_clear(active_area_id, event.wave, catalog)
@@ -188,3 +204,14 @@ func _level_gate_met(area: AreaDefinition) -> bool:
 	if not _has_area_rows() or area.id == &"area_01":
 		return true
 	return progression.is_cleared(area.unlock_requires_area_id) and character_level >= area.unlock_min_level
+
+func _event_belongs(event: ConquestEvent) -> bool:
+	if not _has_area_rows():
+		return true
+	if event.area_id != active_area_id:
+		return false
+	if owner_character_id != &"" and event.character_id != owner_character_id:
+		return false
+	if owner_session_generation != 0 and event.session_generation != owner_session_generation:
+		return false
+	return true

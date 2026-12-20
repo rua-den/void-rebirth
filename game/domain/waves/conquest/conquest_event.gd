@@ -17,6 +17,8 @@ var attempt_id: int = 0
 var session_generation: int = 0
 ## Character that owned the producing session, stamped by the director at event creation.
 var character_id: StringName = &""
+## Authored area that produced this event; empty only for legacy W2 callers.
+var area_id: StringName = &""
 var event_id: int = 0
 var tick: int = 0
 var wave: int = 0

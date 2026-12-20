@@ -12,6 +12,9 @@ var wave: int = 1
 var cycle: int = 0
 var final_wave: int = WaveFixture.FINAL_WAVE
 var farm_wave: int = WaveFixture.FARM_WAVE
+var area_id: StringName = &""
+var character_id: StringName = &""
+var session_generation: int = 0
 var farm: bool = false
 var wave_tick: int = 0
 var intermission_left: int = 0
@@ -22,9 +25,12 @@ var _completed: ConquestEvent = null
 
 
 ## Starts the run at `start_wave`; returns the wave_started event.
-func begin(p_attempt_id: int, start_wave: int = 1, p_final_wave: int = WaveFixture.FINAL_WAVE, p_farm_wave: int = WaveFixture.FARM_WAVE) -> Array[ConquestEvent]:
+func begin(p_attempt_id: int, start_wave: int = 1, p_final_wave: int = WaveFixture.FINAL_WAVE, p_farm_wave: int = WaveFixture.FARM_WAVE, p_area_id: StringName = &"", p_character_id: StringName = &"", p_session_generation: int = 0) -> Array[ConquestEvent]:
 	final_wave = p_final_wave
 	farm_wave = p_farm_wave
+	area_id = p_area_id
+	character_id = p_character_id
+	session_generation = p_session_generation
 	wave = start_wave
 	cycle = 0
 	farm = false
@@ -33,9 +39,12 @@ func begin(p_attempt_id: int, start_wave: int = 1, p_final_wave: int = WaveFixtu
 
 
 ## Starts the endless farm after a persisted conquest outcome in a fresh session/attempt.
-func begin_farm(p_attempt_id: int, p_farm_wave: int = WaveFixture.FARM_WAVE, p_final_wave: int = WaveFixture.FINAL_WAVE) -> Array[ConquestEvent]:
+func begin_farm(p_attempt_id: int, p_farm_wave: int = WaveFixture.FARM_WAVE, p_final_wave: int = WaveFixture.FINAL_WAVE, p_area_id: StringName = &"", p_character_id: StringName = &"", p_session_generation: int = 0) -> Array[ConquestEvent]:
 	final_wave = p_final_wave
 	farm_wave = p_farm_wave
+	area_id = p_area_id
+	character_id = p_character_id
+	session_generation = p_session_generation
 	wave = farm_wave
 	cycle = 1
 	farm = true
@@ -151,5 +160,8 @@ func _event(type: StringName, tag: StringName) -> ConquestEvent:
 	event.tick = tick
 	event.wave = wave
 	event.cycle = cycle
+	event.area_id = area_id
+	event.character_id = character_id
+	event.session_generation = session_generation
 	event.identity = StringName("%s|a%d|w%d|c%d" % [tag, attempt_id, wave, cycle])
 	return event

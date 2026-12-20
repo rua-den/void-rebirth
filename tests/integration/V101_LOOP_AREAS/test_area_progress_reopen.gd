@@ -28,11 +28,15 @@ func test_service_records_ordered_ordinary_wave_progress() -> void:
 	var state := WorldProgressionState.initial()
 	var service := WorldSelectionService.new(catalog, state)
 	assert_eq(service.start(4, 1), WorldSelectionService.Result.OK)
+	assert_true(service.configure_run(ConquestRun.new(), &"char_1", 1))
 	var event := ConquestEvent.new()
 	event.type = ConquestEvent.WAVE_COMPLETED
 	event.attempt_id = 4
 	event.wave = 1
 	event.cycle = 0
 	event.identity = &"completed|a4|w1|c0"
+	event.area_id = &"area_01"
+	event.character_id = &"char_1"
+	event.session_generation = 1
 	assert_eq(service.consume_wave_completed(event), WorldSelectionService.Result.OK)
 	assert_eq(int(state.area_progress(&"area_01")["next_wave"]), 2)
