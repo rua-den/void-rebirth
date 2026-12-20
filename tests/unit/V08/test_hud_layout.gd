@@ -185,7 +185,8 @@ func test_closed_pack_loot_updates_count_and_first_open_and_equip_use_committed_
 		game.stop_run()
 		return
 	main.call("_refresh", game.get_read_model())
-	assert_eq(button.text, "%d / 24" % (before_count + 1))
+	# Styling only (UI-B): the in-combat Pack button now reads "PACK n / cap".
+	assert_eq(button.text, "PACK  %d / 24" % (before_count + 1))
 	assert_eq(String(main.get("_layout_signature")), signature)
 	assert_same((main.get("_hud_controls") as Dictionary)["player_hp_bar"], bar)
 	assert_same(main.find_child("CombatInventory", true, false), button)

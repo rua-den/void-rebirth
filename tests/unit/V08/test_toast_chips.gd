@@ -146,3 +146,37 @@ func test_strip_modes_and_plain_fallback() -> void:
 	strip.show_text("")
 	assert_eq(strip.mode(), &"empty")
 	assert_false(strip.text_label.visible)
+
+
+## UIB-T1/T2: every slot is wide enough for its longest text, so the label never clips. The width
+## is measured on the real label box; 8% headroom covers glyph rounding at the 720p scale.
+func test_each_slot_fits_its_longest_text() -> void:
+	# The project theme supplies the chip margins and fonts that decide the real label box.
+	var host := Control.new()
+	host.theme = load("res://assets/ui/theme/void_theme.tres") as Theme
+	host.size = Vector2(900.0, 120.0)
+	add_child_autofree(host)
+	var strip: Control = Strip.new()
+	host.add_child(strip)
+	await wait_process_frames(2)
+	var longest := {
+		"exp": "+999.5", "gold": "+99999", "cogs": "+9999", "item0": "", "item1": "",
+		"more": "+9", "warn": "Wallet max",
+	}
+	for warn_text: String in ["Pack full", "Not stored", "Wallet max"]:
+		if warn_text.length() > String(longest["warn"]).length():
+			longest["warn"] = warn_text
+	var chips := {}
+	for slot: String in Chips.SLOTS:
+		chips[slot] = {"icon_id": "" if slot == "more" else "exp", "text": longest[slot], "tint": Color.WHITE}
+	strip.show_chips(chips, "all", 5.0)
+	await wait_process_frames(3)
+	var slots: Dictionary = strip.get("_slots")
+	for slot: String in Chips.SLOTS:
+		var text: String = longest[slot]
+		if text.is_empty():
+			continue
+		var label: Label = slots[slot]["label"]
+		var font := label.get_theme_font("font")
+		var needed := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, label.get_theme_font_size("font_size")).x * 1.08
+		assert_gte(label.size.x, needed, "slot %s label box %.1f fits %.1f" % [slot, label.size.x, needed])
