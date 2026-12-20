@@ -811,7 +811,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	root.set_meta("pack_view", view)
 	var scrim := ColorRect.new()
 	scrim.name = "PackScrim"
-	scrim.color = Color(0.02, 0.03, 0.05, 0.94)
+	scrim.color = Color(0.02, 0.03, 0.05, 0.98)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(scrim)
