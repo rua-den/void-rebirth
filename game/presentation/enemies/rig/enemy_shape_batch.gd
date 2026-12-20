@@ -133,7 +133,7 @@ static func fan(canvas: Object, centre: Vector2, ring: PackedVector2Array, color
 
 ## Antialiased stroke along `points` (centred on the path, mitered joins, butt ends). A closed
 ## stroke joins the last point to the first. Three commands per segment: the opaque core and a
-## feather ramp on each side.
+## feather ramp on each side; with `feather` <= 0 only the core quad is drawn (crowd level of detail).
 static func stroke(canvas: Object, points: PackedVector2Array, closed: bool, width: float, color: Color,
 		feather: float = FEATHER) -> void:
 	var rows: Array = stroke_rows(points, closed, maxf(width - feather * CORE_SHRINK, 0.0), feather)
@@ -146,6 +146,8 @@ static func stroke(canvas: Object, points: PackedVector2Array, closed: bool, wid
 		var row_a: Dictionary = rows[i]
 		var row_b: Dictionary = rows[(i + 1) % count]
 		quad(canvas, row_a.left, row_b.left, row_b.right, row_a.right, color)
+		if feather <= 0.0:
+			continue
 		quad_shaded(canvas, row_a.left_out, row_b.left_out, row_b.left, row_a.left, clear, clear, color, color)
 		quad_shaded(canvas, row_a.right, row_b.right, row_b.right_out, row_a.right_out, color, color, clear, clear)
 

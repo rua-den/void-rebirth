@@ -32,7 +32,7 @@ class Bars extends Node2D:
 			var ticks: int = int(rect.size.x / 24.0)
 			for k in range(1, ticks + 1):
 				var x: float = rect.position.x + rect.size.x * float(k) / float(ticks + 1)
-				draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), Color(0, 0, 0, 0.45), 1.0)
+				draw_rect(Rect2(x - 0.5, rect.position.y, 1.0, rect.size.y), Color(0, 0, 0, 0.45))
 
 var _views: Dictionary = {}
 var _limbo: Dictionary = {}
@@ -43,6 +43,7 @@ var _paused: bool = false
 var _speed: int = 1
 var _reduced_cosmetics: bool = false
 var _bars: Bars
+var _lod: int = 0
 
 
 func _init() -> void:
@@ -59,6 +60,25 @@ func _init() -> void:
 
 static func key_of(generation: int, actor_id: int) -> int:
 	return (generation << 32) | actor_id
+
+
+## Live-enemy counts above which bodies drop to level 1 and level 2 detail.
+const LOD_REDUCED_AT: int = 24
+const LOD_MINIMAL_AT: int = 60
+
+
+## Hysteresis: a level rises above its threshold and only drops 3 below it, so a count hovering
+## at 24/25 or 60/61 does not flip every snapshot.
+const LOD_HYSTERESIS: int = 3
+
+
+func _lod_for(count: int, current: int = 0) -> int:
+	var level: int = 2 if count > LOD_MINIMAL_AT else (1 if count > LOD_REDUCED_AT else 0)
+	if level < current:
+		var held: int = LOD_MINIMAL_AT if current == 2 else LOD_REDUCED_AT
+		if count > held - LOD_HYSTERESIS:
+			return current
+	return level
 
 
 func _process(_delta: float) -> void:
@@ -92,6 +112,11 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 			_views.erase(key)
 			gone.visible = false
 			_limbo[key] = gone
+	var level: int = _lod_for(_views.size(), _lod)
+	if level != _lod:
+		_lod = level
+		for view: EnemyView in _views.values():
+			view.set_detail(level)
 	_bars.queue_redraw()
 
 
@@ -102,6 +127,7 @@ func _spawn_view(entry: CombatantSnapshot) -> EnemyView:
 	view.set_presentation_clock(_paused, _speed)
 	view.set_reduced_cosmetics(_reduced_cosmetics)
 	view.set_enraged(_enraged, false)
+	view.set_detail(_lod)
 	add_child(view)
 	return view
 

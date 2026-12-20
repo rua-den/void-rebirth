@@ -11,6 +11,7 @@ extends Node2D
 enum Shape { NONE, POLY, LIMB, DISC, EYE, LINE, FLAME, GLOW }
 
 const LIGHT_DIR: Vector2 = Vector2(-0.55, -0.83)
+const EYE_ACCENTS: Dictionary = {&"swarmer": Color(1.0, 0.36, 0.78, 1.0), &"brute": Color(1.0, 0.64, 0.26, 1.0)}
 const OUTLINE_PAD: float = 3.8
 const OUTLINE_MIN: float = 1.9
 const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atlas.gd")
@@ -81,6 +82,8 @@ const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd
 		queue_redraw()
 ## Counted by the idle silhouette (height, HP-bar anchor). Effects switch this off.
 @export var in_silhouette: bool = true
+## Lets a rig's enemy kind recolour this eye (see EYE_ACCENTS). Off for fixed-colour eyes.
+@export var eye_accent_enabled: bool = true
 
 var _rig: EnemyRig
 var _rig_checked: bool = false
@@ -111,6 +114,16 @@ func rig() -> EnemyRig:
 		_rig = cursor as EnemyRig
 		_rig_checked = true
 	return _rig
+
+
+func _detail() -> int:
+	var r: EnemyRig = rig()
+	return r.detail if r != null else 0
+
+
+## Outline feather: only at full detail; a near-black outline loses nothing visible without it.
+func _feather() -> float:
+	return Batch.FEATHER if _detail() == 0 else 0.0
 
 
 func _enrage() -> float:
@@ -221,8 +234,8 @@ func _draw_poly(col: Color, fade: float) -> void:
 		return
 	_fill_polygon(points, _shade(col))
 	if outlined:
-		Batch.stroke(self, points, true, _poly_pad(), _shade_outline(fade))
-	if rim.a <= 0.0:
+		Batch.stroke(self, points, true, _poly_pad(), _shade_outline(fade), _feather())
+	if rim.a <= 0.0 or _detail() >= 2:
 		return
 	var area: float = 0.0
 	for i in points.size():
@@ -240,7 +253,7 @@ func _draw_poly(col: Color, fade: float) -> void:
 		var n: Vector2 = Vector2(e.y, -e.x).normalized() * -sign_dir
 		if n.dot(LIGHT_DIR) > 0.3:
 			var inset: Vector2 = -n * 1.4
-			Batch.stroke(self, PackedVector2Array([a + inset, b + inset]), false, 1.3, rc)
+			Batch.stroke(self, PackedVector2Array([a + inset, b + inset]), false, 1.3, rc, _feather())
 
 
 func _poly_pad() -> float:
@@ -271,11 +284,11 @@ func _draw_limb(col: Color, fade: float) -> void:
 	_capsule_quad(w0, w1, fill)
 	Batch.disc(self, a, w0 * 0.5, fill)
 	Batch.disc(self, b, w1 * 0.5, fill)
-	if rim.a > 0.0:
+	if rim.a > 0.0 and _detail() < 2:
 		var rc: Color = _rim_color(fade)
 		var side: float = _lit_side
 		var off: float = side * minf(w0, w1) * 0.3
-		Batch.stroke(self, PackedVector2Array([Vector2(off, 0.0), Vector2(off, length)]), false, maxf(1.0, minf(w0, w1) * 0.13), rc)
+		Batch.stroke(self, PackedVector2Array([Vector2(off, 0.0), Vector2(off, length)]), false, maxf(1.0, minf(w0, w1) * 0.13), rc, _feather())
 
 
 func _capsule_quad(w0: float, w1: float, color_in: Color) -> void:
@@ -286,17 +299,17 @@ func _draw_disc(col: Color, fade: float) -> void:
 	if outlined:
 		Batch.disc(self, Vector2.ZERO, radius + clampf(radius * 0.4, OUTLINE_MIN, OUTLINE_PAD) * 0.5, _shade_outline(fade))
 	Batch.disc(self, Vector2.ZERO, radius, _shade(col))
-	if rim.a > 0.0:
+	if rim.a > 0.0 and _detail() < 2:
 		var arc := PackedVector2Array()
 		for i in 13:
 			var angle: float = lerpf(-2.9, -1.0, float(i) / 12.0)
 			arc.append(Vector2(cos(angle), sin(angle)) * (radius - 0.8))
-		Batch.stroke(self, arc, false, maxf(1.2, radius * 0.15), _rim_color(fade))
+		Batch.stroke(self, arc, false, maxf(1.2, radius * 0.15), _rim_color(fade), _feather())
 
 
 func _draw_line(col: Color) -> void:
 	if points.size() >= 2:
-		Batch.stroke(self, points, false, width, _shade(col))
+		Batch.stroke(self, points, false, width, _shade(col), _feather())
 
 
 func _draw_flame(col: Color, fade: float) -> void:
@@ -318,20 +331,42 @@ func _draw_flame(col: Color, fade: float) -> void:
 
 
 func _draw_glow(col: Color) -> void:
-	var rings: int = 9
+	# Fewer, stronger rings at lower detail keep the same centre intensity (~0.9 coverage).
+	var rings: int = 9 if _detail() == 0 else 4
+	var ring_alpha: float = 0.22 if _detail() == 0 else 0.45
 	for i in rings:
 		var f: float = float(rings - i) / float(rings)
-		Batch.disc(self, Vector2.ZERO, radius * (0.2 + 0.8 * f), Color(col.r, col.g, col.b, col.a * 0.22))
+		Batch.disc(self, Vector2.ZERO, radius * (0.2 + 0.8 * f), Color(col.r, col.g, col.b, col.a * ring_alpha))
+
+
+## Eye colour before the hit flash: the kind accent blended toward `hot` by the enrage amount.
+func eye_base_colour(eye_col: Color) -> Color:
+	var rig_node: EnemyRig = rig()
+	# Kind accent so a crowd reads by type: imps burn hot pink, brutes smoulder amber. The accent is
+	# the calm colour; the part's own `hot` enrage tint still takes over as the rig enrages.
+	if rig_node != null and eye_accent_enabled:
+		var accent: Color = EYE_ACCENTS.get(rig_node.enemy_id, Color(0.0, 0.0, 0.0, 0.0))
+		if accent.a > 0.0:
+			eye_col = accent
+			if hot.a > 0.0:
+				eye_col = accent.lerp(Color(hot.r, hot.g, hot.b, accent.a), rig_node.enrage)
+	return eye_col
 
 
 func _draw_eye(eye_col: Color, fade: float) -> void:
 	var rig_node: EnemyRig = rig()
+	eye_col = eye_base_colour(eye_col)
 	if rig_node != null and rig_node.flash > 0.0:
 		eye_col = eye_col.lerp(Color.WHITE, rig_node.flash * 0.6)
 	eye_col.a = fade
 	var r: float = radius
-	Batch.disc(self, Vector2.ZERO, r * 2.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.10 * fade))
-	Batch.disc(self, Vector2.ZERO, r * 1.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.22 * fade))
+	var level: int = _detail()
+	# One halo at reduced detail, none in a dense crowd; the core, rim and highlight always draw.
+	if level == 0:
+		Batch.disc(self, Vector2.ZERO, r * 2.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.10 * fade))
+		Batch.disc(self, Vector2.ZERO, r * 1.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.22 * fade))
+	elif level == 1:
+		Batch.disc(self, Vector2.ZERO, r * 2.1, Color(eye_col.r, eye_col.g, eye_col.b, 0.2 * fade))
 	Batch.disc(self, Vector2.ZERO, r + 1.2, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, fade))
 	Batch.disc(self, Vector2.ZERO, r, eye_col)
 	Batch.disc(self, Vector2.ZERO, r * 0.52, Color(1.0, 1.0, 1.0, 0.92 * fade).lerp(eye_col, 0.25))
