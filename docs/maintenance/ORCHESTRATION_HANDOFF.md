@@ -4,7 +4,7 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 ## Current integration state
 
-- `develop/v1.0.1` at `01dc0d6` (UI-C merged; integrated gate deferred until UI-A/UI-B land) contains:
+- `develop/v1.0.1` at `21c760b` contains:
   - the review fixes `50a3a42`;
   - the merged plan;
   - the skill-tree preview `12af17b`;
@@ -15,9 +15,11 @@ This file is the resume point when an orchestration session stops on a usage lim
   - P0-WP03, partial, `b9da2ed`;
   - P0-WP02 smart auto-skill `b599724` (Sword/Gloves/Dagger cast when ready; Slingshot waits at most 30 ticks for a target that survives one normal hit; Wand prefers the boss). Three fix rounds; rounds 2–3 were orchestrator decisions after rendered Dagger casts fell to 0.6/1000 vs 2.8;
   - P0-WP04 async wave-boundary checkpoint `75dfbb3` (worker-thread write, same bytes as sync; quit/focus/menu stay sync and drain; failed write shows "Save failed" and retries). Two fix rounds. Tester: 11 hard-kills at boundaries all clean, graceful quit drains, menu-then-salvage safe, failed-write notice recovers. On this NVIDIA 60 Hz machine the base had no measurable boundary hitch, so the gain shows only in the main-thread cost (developer: 45–75 ms → ~0.2 ms). Open nit WP04-06;
-  - P0-WP11 presentation spikes `46d2a00` (trace prints batched once per frame; audio pre-warm). Rendered first-reward frame 43–45 → 22–34 ms; startup +0.3–0.6 s. Nits WP11-N1..N4 open.
+  - P0-WP11 presentation spikes `46d2a00` (trace prints batched once per frame; audio pre-warm). Rendered first-reward frame 43–45 → 22–34 ms; startup +0.3–0.6 s. Nits WP11-N1..N4 open;
+  - UI-C enemy visuals `f910181` (crowd LOD with hysteresis, batched HP ticks: bench 100 enemies 29–30 → 16–18 ms, draw calls 207 → 4);
+  - UI-A menu/screens `ed970f2` (loadout grid, attributes, mastery, gold START with reason, hero details, matched Pack/Skill Tree plates).
 - Every merged slice has an exact-SHA Tester PASS and a Reviewer report with no open must-fix.
-- The integrated regression on `fa7c840` passed: 63 suites, 1,414 GUT tests, 0 failures. Evidence is in `D:/stu/void-rebirth-recovery/p0/integ-fa7c84043e8107acf75a327cd0c3cda0ff0674a2/`.
+- The integrated regression on `21c760b` (UI-C + UI-A merged) passed in one uninterrupted run: 63 suites, 1,420 GUT tests, 0 failures. Evidence `D:/stu/void-rebirth-recovery/p0/integ-21c760b5e2fa65f05fe08acde63874c3c605da17/`.
 - Disk: drive D: filled up on 2026-12-20 because every `check.py` output keeps ~1 GB of `project` copies. They were pruned from finished evidence dirs (result.json, XML and logs kept). Delete `<output>/**/project` after reading `result.json`.
 - WP02 rendered cadence at `b599724` (4×, no input, 45 s): casts/1000 at 82–98% of the earlier always-cast reference for all five families; kills/1000 within −5% to −10%. Wand boss-first is covered only by the fixture test (no boss in 45 s).
 - What WP03 delivered:
@@ -29,16 +31,14 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| `task/p0-wp12-catchup-hitch` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp12` | Head `b7fb26a` (PARTIAL: step budget 24 ms + bounded backlog, single item-graph decode per reward step, O(1) intent check). Max frame 450–600 → 184–425 ms under load; remaining ~50–70 ms reward transaction per kill at waves 11–14 needs persistence work (new WP13). Reviewer clear (nits WP12-N1..N4). | Tester running → merge |
-| `task/ui-a-menu-screens` | `D:/stu/repo/void-rebirth-wt/dev-ui-a` | Head `ed970f2` (round 2: loadout grid, attributes, mastery, gold START with reason, hero details, world cards). Reviewer clear (nits UIA-01..06). | Tester running → merge |
-| `task/ui-b-hud` | `D:/stu/repo/void-rebirth-wt/dev-ui-b` | Head `7458966` (round 2: top HUD ~100 px, labelled chips, PACK button, floating toasts, change-only updates). Reviewer clear (nits UIB-01..04). | Tester running → merge |
-| `task/ui-c-enemies` | `D:/stu/repo/void-rebirth-wt/dev-ui-c` | Head `f910181` (crowd LOD with hysteresis, batched HP ticks: draw calls 207→4 at 100 enemies, eye accents with enrage). Reviewer clear. | Tester running → merge |
+| `task/p0-wp12-catchup-hitch` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp12` | Fix round 1: Tester FAIL at `b7fb26a` — V101_W1_ACTIONS parity test intermittently stops at tick 726 not 720 because the wall-clock step budget applies on process_window_frame. Reviewer clear. | New SHA → Tester |
+| `task/ui-b-hud` | `D:/stu/repo/void-rebirth-wt/dev-ui-b` | Head `1c17cdb` (round 3, last allowed: widened toast slots after Tester found "Pack f" clip). Reviewer clear (nit UIB-05: strip min width ~694 px may overlap speed controls at 720p — Tester checking). | Tester → merge |
 
 ## Queue
 
 1. P0-WP08 PASS at export `b7cde26` (see EXECUTION.md §13 table).
 2. P0-WP11 INTEGRATED (`fa7c840`). P0-WP12 4× catch-up hitch is in flight. WP07 (schema v3) is not needed for auto-skill, see §13.
-3. P0-WP09 PASS: Lv.30 at 218.3 min at 1× (see EXECUTION.md §13).
+3. P0-WP09 PASS: Lv.30 at 218.3 min at 1× (see EXECUTION.md §13). UI-A tester nits: Pack popup see-through, "Lv.30 · Base · Base" duplicate token, START active while Rank I picker open.
 4. After UI and WP12 merges: one `mvp_main.gd` follow-up (debug caption subtle, top HUD separation 56→28 px, literal "CHOOSE RANK I CLASS" to drop the UIA-02 hook, tooltip caching) and P0-WP13 reward-transaction cost (incremental validation / cached detached catalog).
 5. P0-WP10 stage-gate review and captures.
 6. Optional nits: UIA-03..06, UIB-01..04, WP12-N1..N4, WP11-N1..N4, WP04-06, WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
