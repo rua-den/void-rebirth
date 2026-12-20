@@ -29,10 +29,10 @@ This file is the resume point when an orchestration session stops on a usage lim
 
 | Branch | Worktree | State | Next step |
 |---|---|---|---|
-| `task/p0-wp12-catchup-hitch` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp12` | Developer: late-wave 4× hitches (max ~480 ms, 36–42 frames > 250 ms around waves 9–15, PERF_WORK step peak ~116 ms) found by the WP11 tester in both base and candidate | Tester and Reviewer at its head |
-| `task/ui-a-menu-screens` | `D:/stu/repo/void-rebirth-wt/dev-ui-a` | Owner request 2026-12-20: UI refresh Menu→screens; owns `screens/**`, `ui/shared/**` (tokens), `ui/inventory/**` | Tester (rendered captures) + Reviewer |
-| `task/ui-b-hud` | `D:/stu/repo/void-rebirth-wt/dev-ui-b` | Owner request: HUD refresh, cheaper per frame; owns `hud/**` | Tester + Reviewer |
-| `task/ui-c-enemies` | `D:/stu/repo/void-rebirth-wt/dev-ui-c` | Owner request: enemies prettier and lighter, visual only; owns `enemies/**` | Tester + Reviewer |
+| `task/p0-wp12-catchup-hitch` | `D:/stu/repo/void-rebirth-wt/dev-p0-wp12` | Head `b7fb26a` (PARTIAL: step budget 24 ms + bounded backlog, single item-graph decode per reward step, O(1) intent check). Max frame 450–600 → 184–425 ms under load; remaining ~50–70 ms reward transaction per kill at waves 11–14 needs persistence work (new WP13). Reviewer clear (nits WP12-N1..N4). | Tester running → merge |
+| `task/ui-a-menu-screens` | `D:/stu/repo/void-rebirth-wt/dev-ui-a` | Head `ed970f2` (round 2: loadout grid, attributes, mastery, gold START with reason, hero details, world cards). Reviewer clear (nits UIA-01..06). | Tester running → merge |
+| `task/ui-b-hud` | `D:/stu/repo/void-rebirth-wt/dev-ui-b` | Head `7458966` (round 2: top HUD ~100 px, labelled chips, PACK button, floating toasts, change-only updates). Reviewer clear (nits UIB-01..04). | Tester running → merge |
+| `task/ui-c-enemies` | `D:/stu/repo/void-rebirth-wt/dev-ui-c` | Head `f910181` (crowd LOD with hysteresis, batched HP ticks: draw calls 207→4 at 100 enemies, eye accents with enrage). Reviewer clear. | Tester running → merge |
 | (WP09 run) | evidence `D:/stu/void-rebirth-recovery/p0/wp09-b7cde26/` | Tester: organic Lv.30 run at 1× on the WP08 export, up to 4 h | Record the result |
 
 ## Queue
@@ -40,8 +40,9 @@ This file is the resume point when an orchestration session stops on a usage lim
 1. P0-WP08 PASS at export `b7cde26` (see EXECUTION.md §13 table).
 2. P0-WP11 INTEGRATED (`fa7c840`). P0-WP12 4× catch-up hitch is in flight. WP07 (schema v3) is not needed for auto-skill, see §13.
 3. P0-WP09 organic Lv.30 run (about 4 h at 1×): dispatched on the WP08 export.
-4. P0-WP10 stage-gate review and captures.
-5. Optional nits: WP11-N1..N4, WP04-06, WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
+4. After UI and WP12 merges: one `mvp_main.gd` follow-up (debug caption subtle, top HUD separation 56→28 px, literal "CHOOSE RANK I CLASS" to drop the UIA-02 hook, tooltip caching) and P0-WP13 reward-transaction cost (incremental validation / cached detached catalog).
+5. P0-WP10 stage-gate review and captures.
+6. Optional nits: UIA-03..06, UIB-01..04, WP12-N1..N4, WP11-N1..N4, WP04-06, WP06-01..03, WP01-N1..N3, WP05-01..03, WP03-N1..N5, AC-10, AC-12, ST-04, F1-01..04.
 
 ## Rules for resuming
 
