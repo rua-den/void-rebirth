@@ -29,19 +29,28 @@ static func plan(sequence: int, actor: ActorRef, actor_position: Vector2, target
 		return null
 	var away := target_position.direction_to(actor_position)
 	if away.length_squared() <= EPS * EPS:
-		return null
+		away = Vector2.RIGHT # deterministic coincident-target axis
 	var desired_distance := preferred_max if distance < preferred_min else preferred_min
 	var destination := target_position + away * desired_distance
 	destination = _bounded_destination(destination, actor_position, arena_half_extents, leash_center, leash_radius)
-	if not destination.is_finite():
-		return null
-	if destination.distance_to(actor_position) <= EPS:
-		# No legal retreat point exists at this tick; deliberately skip it.
-		return null
+	if _improves(destination, actor_position, target_position, distance, preferred_min, preferred_max):
+		return MoveIntent.toward_point(sequence, actor, destination, 0.0)
+	# A radial retreat can be blocked by an arena edge while a perpendicular
+	# retreat remains legal. Try +90 then -90 in a stable order.
+	for perpendicular: Vector2 in [Vector2(-away.y, away.x), Vector2(away.y, -away.x)]:
+		var lateral := actor_position + perpendicular * desired_distance
+		var candidate := _bounded_destination(lateral, actor_position, arena_half_extents, leash_center, leash_radius)
+		if _improves(candidate, actor_position, target_position, distance, preferred_min, preferred_max):
+			return MoveIntent.toward_point(sequence, actor, candidate, 0.0)
+	return null
+
+static func _improves(destination: Vector2, actor_position: Vector2, target_position: Vector2,
+		distance: float, preferred_min: float, preferred_max: float) -> bool:
+	if not destination.is_finite() or destination.distance_to(actor_position) <= EPS:
+		return false
 	var new_distance := destination.distance_to(target_position)
-	if (distance < preferred_min and new_distance <= distance + EPS) or (distance > preferred_max and new_distance >= distance - EPS):
-		return null
-	return MoveIntent.toward_point(sequence, actor, destination, 0.0)
+	return (distance < preferred_min and new_distance > distance + EPS) \
+		or (distance > preferred_max and new_distance < distance - EPS)
 
 static func _bounded_destination(point: Vector2, actor_position: Vector2, extents: Vector2,
 		center: Vector2, radius: float) -> Vector2:
