@@ -227,7 +227,19 @@ func test_retired_scope_joins_boundary_before_receipt_compaction() -> void:
 	assert_eq(int(runtime.get("_closed_receipt_prefix")), receipts_before,
 		"Retirement closes the full receipt frontier before the join.")
 	assert_true(_store.has_pending_async(), "Retirement checkpoint is pending before its join.")
-	_store.wait_async()
+	var director: ConquestDirector = game.director
+	var event := ConquestEvent.new()
+	event.type = ConquestEvent.WAVE_COMPLETED
+	event.character_id = runtime.selected_id()
+	event.attempt_id = director.run.attempt_id
+	event.session_generation = director.session.generation()
+	event.wave = director.run.wave
+	event.cycle = director.run.cycle
+	runtime.note_retired_reward_scope(event, director)
+	assert_false(_store.has_pending_async(), "Retirement callback joins the pending checkpoint.")
+	assert_eq(int(runtime.get("_closed_receipt_prefix")), receipts_before,
+		"Retirement preserves the exact frontier after joining.")
+	assert_true(runtime.checkpoint_current().succeeded())
 	assert_eq(int(runtime.get("_closed_receipt_prefix")), 0,
 		"Successful async retirement clears the closed frontier after joining.")
 	assert_eq(int(runtime.selected_row()["reward_claim_ids"].size()), 0,
