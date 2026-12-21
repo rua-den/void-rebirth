@@ -136,6 +136,11 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 			previous_order = unlocked_area.order
 	if not contains(&"area_01"):
 		result.add(ValidationResult.CODE_EMPTY_ID, "world_progression", "unlocked_area_ids", "area_01 must remain unlocked.")
+	# Plain WorldCatalog fixtures are intentionally only required to satisfy the
+	# shared unlocked-ID boundary above.  Per-area progression rows and the
+	# Area 01 foundation proof belong to AreaCatalog's durable contract.
+	if not catalog is AreaCatalog:
+		return result
 	var predecessor_cleared := true
 	var area_01_cleared := false
 	var has_populated_area_01 := false

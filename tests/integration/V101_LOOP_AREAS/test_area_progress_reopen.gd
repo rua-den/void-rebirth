@@ -88,6 +88,23 @@ func test_legacy_world_catalog_reversed_unlocks_survive_restore() -> void:
 	assert_not_null(restored)
 	assert_eq(restored.snapshot(), [&"area_01", &"area_02"])
 
+func test_plain_catalog_populated_unplayable_area_does_not_require_progression_row() -> void:
+	var catalog := WorldCatalog.mvp_fixture()
+	catalog.find(&"area_02").populated = true
+	var progression := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, progression)
+	assert_true(catalog.validate().is_valid())
+	assert_true(progression.validate(catalog).is_valid())
+	assert_true(service.is_valid())
+
+func test_area_catalog_still_requires_every_populated_progression_row() -> void:
+	var catalog := AreaCatalog.production()
+	var progression := WorldProgressionState.initial()
+	progression.ensure_catalog(catalog)
+	assert_true(progression.validate(catalog).is_valid())
+	progression.areas.erase(&"area_02")
+	assert_false(progression.validate(catalog).is_valid())
+
 func test_boss_clear_counter_rejects_unsafe_and_overflow_without_mutation() -> void:
 	var catalog := AreaCatalog.production()
 	var state := WorldProgressionState.initial()
