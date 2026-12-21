@@ -1,0 +1,108 @@
+extends GutTest
+
+const Director = preload("res://game/application/loop/loop_director.gd")
+const State = preload("res://game/application/loop/loop_director_state.gd")
+
+func _areas(cleared_01: bool = true, cleared_02: bool = true) -> Dictionary:
+	return {
+		&"area_01": {"unlocked": true, "cleared": cleared_01, "next_wave": 1, "final_wave": 30, "band_start": 1},
+		&"area_02": {"unlocked": true, "cleared": cleared_02, "next_wave": 1, "final_wave": 21, "band_start": 10, "requires": &"area_01"},
+		&"area_03": {"unlocked": true, "cleared": false, "next_wave": 1, "final_wave": 21, "band_start": 20, "requires": &"area_02"}
+	}
+
+func _effect(result: State.Result, kind: StringName) -> State.Effect:
+	for effect in result.effects:
+		if effect.kind == kind:
+			return effect
+	return null
+
+func test_two_retries_then_best_cleared_farm() -> void:
+	var director := Director.new(_areas(), {"retry_limit": 2, "auto_retry": true, "fallback_mode": "best_farm"})
+	var started: State.Result = director.transition(State.new(), State.Event.start(&"area_03", false, 20))
+	var state := started.state
+	for death_number in [1, 2]:
+		var died: State.Result = director.transition(state, State.Event.event(State.EventType.PLAYER_DIED))
+		assert_eq(died.state.mode, State.Mode.RETRY_COUNTDOWN)
+		assert_eq(died.state.retry_count, death_number)
+		assert_eq(died.state.retry_ticks_left, 180)
+		state = director.transition(died.state, State.Event.ticks(State.EventType.RETRY_TICK, 180)).state
+		assert_eq(state.mode, State.Mode.CONQUEST)
+	var fallback: State.Result = director.transition(state, State.Event.event(State.EventType.PLAYER_DIED))
+	assert_eq(fallback.state.mode, State.Mode.FARM)
+	assert_eq(fallback.state.area_id, &"area_02")
+	assert_eq(_effect(fallback, &"fallback").hint_id, &"get_stronger")
+
+func test_no_cleared_area_uses_existing_defeat_screen() -> void:
+	var director := Director.new(_areas(false, false), {"fallback_mode": "best_farm", "retry_limit": 0})
+	var started: State.Result = director.transition(State.new(), State.Event.start(&"area_01", false, 1))
+	assert_true(started.accepted)
+	var died: State.Result = director.transition(started.state, State.Event.event(State.EventType.PLAYER_DIED))
+	assert_eq(died.state.mode, State.Mode.IDLE_MENU)
+	assert_eq(_effect(died, &"defeat_screen").hint_id, &"get_stronger")
+
+func test_retry_limit_zero_or_auto_retry_off_falls_back_immediately() -> void:
+	for settings in [{"retry_limit": 0}, {"auto_retry": false, "retry_limit": 2}]:
+		var director := Director.new(_areas(), settings)
+		var started: State.Result = director.transition(State.new(), State.Event.start(&"area_03", false, 20))
+		var died: State.Result = director.transition(started.state, State.Event.event(State.EventType.PLAYER_DIED))
+		assert_eq(died.state.mode, State.Mode.FARM)
+		assert_eq(died.state.area_id, &"area_02")
+
+func test_pause_freezes_retry_countdown_and_return_keeps_streak() -> void:
+	var director := Director.new(_areas())
+	var started: State.Result = director.transition(State.new(), State.Event.start(&"area_03", false, 20))
+	var died: State.Result = director.transition(started.state, State.Event.event(State.EventType.PLAYER_DIED))
+	var paused: State.Result = director.transition(died.state, State.Event.event(State.EventType.PAUSE))
+	var ticked: State.Result = director.transition(paused.state, State.Event.ticks(State.EventType.RETRY_TICK, 180))
+	assert_true(paused.accepted)
+	assert_false(ticked.accepted)
+	assert_eq(ticked.reason, &"paused")
+	assert_eq(ticked.state.retry_ticks_left, 180)
+	var menu: State.Result = director.transition(paused.state, State.Event.event(State.EventType.RETURN_TO_MENU))
+	assert_eq(menu.state.mode, State.Mode.IDLE_MENU)
+	assert_eq(menu.state.death_streak, 1)
+
+func test_farm_deaths_countdown_then_demote_and_area_one_retries() -> void:
+	var director := Director.new(_areas())
+	var started: State.Result = director.transition(State.new(), State.Event.start(&"area_02", true, 10))
+	var state := started.state
+	for _index in range(2):
+		var died: State.Result = director.transition(state, State.Event.event(State.EventType.PLAYER_DIED))
+		assert_eq(died.state.mode, State.Mode.RETRY_COUNTDOWN)
+		state = director.transition(died.state, State.Event.ticks(State.EventType.RETRY_TICK, 180)).state
+	var demoted: State.Result = director.transition(state, State.Event.event(State.EventType.PLAYER_DIED))
+	assert_eq(demoted.state.area_id, &"area_01")
+	var area_one: State.Result = director.transition(demoted.state, State.Event.event(State.EventType.PLAYER_DIED))
+	assert_eq(area_one.state.mode, State.Mode.RETRY_COUNTDOWN)
+	assert_eq(area_one.state.area_id, &"area_01")
+	assert_eq(director.transition(area_one.state, State.Event.ticks(State.EventType.RETRY_TICK, 180)).state.mode, State.Mode.FARM)
+
+func test_cycle_ten_emits_claim_and_merchant_effects() -> void:
+	var director := Director.new(_areas())
+	var state := director.transition(State.new(), State.Event.start(&"area_01", true, 1)).state
+	var tenth: State.Result
+	for _index in range(10):
+		tenth = director.transition(state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED))
+		state = tenth.state
+	assert_eq(state.cycle, 11)
+	assert_true(_effect(tenth, &"auto_claim_bounties") != null)
+	assert_true(_effect(tenth, &"merchant_cycle") != null)
+
+func test_checkpoint_failure_stays_in_farm_and_duplicate_go_is_ignored() -> void:
+	var areas := _areas()
+	areas[&"area_01"].next_wave = 30
+	var director := Director.new(areas)
+	var started: State.Result = director.transition(State.new(), State.Event.start(&"area_01", false, 10))
+	var banner: State.Result = director.transition(started.state, State.Event.event(State.EventType.CONQUEST_COMPLETED))
+	var go: State.Result = director.transition(banner.state, State.Event.event(State.EventType.GO))
+	assert_false(director.transition(go.state, State.Event.event(State.EventType.GO)).accepted)
+	assert_eq(director.transition(go.state, State.Event.event(State.EventType.CHECKPOINT_FAILED)).state.mode, State.Mode.FARM)
+	assert_eq(director.transition(banner.state, State.Event.event(State.EventType.CHECKPOINT_FAILED)).state.mode, State.Mode.FARM)
+
+func test_boss_rematch_clear_and_death_return_to_farm_without_retry() -> void:
+	var director := Director.new(_areas())
+	var farm := director.transition(State.new(), State.Event.start(&"area_01", true, 1)).state
+	var rematch := director.transition(farm, State.Event.event(State.EventType.BOSS_REMATCH, &"area_01")).state
+	assert_eq(rematch.mode, State.Mode.BOSS_REMATCH)
+	assert_eq(director.transition(rematch, State.Event.event(State.EventType.PLAYER_DIED)).state.mode, State.Mode.FARM)
+	assert_eq(director.transition(rematch, State.Event.event(State.EventType.CONQUEST_COMPLETED)).state.mode, State.Mode.FARM)
