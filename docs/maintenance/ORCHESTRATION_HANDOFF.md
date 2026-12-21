@@ -4,7 +4,11 @@ Resume here after the W2 merge. Commit locally. The owner pushes.
 
 ## P1 follow-up on local `dev`
 
-The owner selected WP03b and WP05 for integration from `4dbefd3a818253465bdbf2e57cedd3d749930266`. Both are now integrated on local `dev`. WP03 remains on its own branch by owner decision.
+An internal candidate starts from `dev` at `1349d9579c5e77edea600fdf5b13403c9b0fc7a9`, which includes WP03b and WP05. The owner handles the push and any merge to `main`. P1 remains open.
+
+**WP07a** at `6fe0da43fcee1a147217c1f30934c815fc25f366` remains separate after independent review. The independent Tester passed 125/125 across six suites, including 39 Director tests. Round 3 still has a T6 blocker. With auto-advance off, let the banner expire, die in Farm and retry. The Director clears the target on death and then rejects Go even though the successor remains unlocked. Recheck eligibility first reached on a non-cycle event too. Keep `codex/p1-wp07a` separate per [EXECUTION §10.1](../v1.0.1/continuous-loop/EXECUTION.md). The live game and suite manifest are unchanged. WP07b owns delivery and WP11 owns persistence.
+
+Match each report to the full revision. Under `D:/stu/void-rebirth-recovery/p1/build-<head>/`, use `tester/result.json` for the focused run and `review.md` for independent review. At the integration revision also check `gate/result.json`, `packaged-start/result.json` and the Win64 export receipt. A successful headless launch does not qualify device performance, art, release or the remaining P1 work.
 
 **WP05 is integrated.** The owner authorized additional fixes for level-bearing starts, legacy validation, wave completion and Farm cadence. The final task revision `836835ff046125ebb6f17fab5b459673bbdd6300` passed independent review, 113/113 focused tests and 2/2 separate F07 scenario checks. The serialized WP05 assignment included `ConquestRun` and `ConquestEvent` so that the existing wave scheduler owns the transitions and events identify their area, character, attempt and session.
 
@@ -36,9 +40,9 @@ The Windows headless gate at `fe67b2e748beffa3fce3b3eaf1805f28ea5cc2d6` passed 6
 
 The MVP and W2 launch smokes still reported 9 and 2 ObjectDB instances at exit. PERF1 repeated the polygon triangulation warning. The earlier gate has the same warning counts. The report keeps `feature_verdict` at `BLOCKED` pending target Windows visual evidence and independent criterion-level verification. Rendered qualification, physical iGPU, export and organic pacing were NOT_RUN. The P1 phase remains open.
 
-**WP03 is held separately.** `task/p1-wp03` at `0b428c1b7bed1df26fa08644eafaef62c405df7d` passed 104/104 focused tests, yet independent review still found a movement defect after the three rounds in [EXECUTION §10.1](../v1.0.1/continuous-loop/EXECUTION.md). N11 frontal reduction has no open review finding. N12 can skip a legal retreat when both the arena and the leash constrain movement. Keep both primitives out of this integration per the owner's decision. When resuming, keep `ActionDamageMath` pre-defense preparation separate from the actual defense and minimum-one floor in `DamageFormula.compute`.
+**WP03 is held separately.** The owner authorized further N12 fixes after the original three rounds. `task/p1-wp03` at `7658f356f4600459dddd3cc692261e9475de467f` passed 158/158 focused tests and all 51 corner probes. The earlier constrained corner and narrow-band cases now work. Independent review still found a low-speed movement defect, reproduced in Godot. Keep WP03 out of this candidate. N11 has no open finding. Preserve the distinction between pre-defense preparation in `ActionDamageMath` and defense with the minimum-one floor in `DamageFormula.compute`.
 
-To reproduce the remaining N12 defect, put the actor at `(6, 9.5)` and the target at `(3.5, 7.5)`. Use arena half-extents `(10, 10)`, leash center `(-4, 8)`, radius `sqrt(102.25)`, speed 55 and band 160–200. The planner returns no intent. A step to `(5.75, 10)` stays within both limits and increases separation throughout the step. The independent test report and review record are in `D:/stu/void-rebirth-recovery/p1/build-0b428c1b7bed1df26fa08644eafaef62c405df7d/`. A future authorized fix must reconcile the shared delivery changes with WP03b and obtain new test and review results at the resulting revision.
+To reproduce the remaining N12 defect, put the actor at `(10, 0)` and the target at `(9, 1)`. Use arena half-extents `(10, 10)`, a leash centered on the origin with radius 100, speed 0.048 and band 1.41445–1.41450. The planner returns no intent. A command toward `(9.997, -0.006)` travels about 0.0008 in one tick and reaches separation 1.414467. The requested movement is below the 0.001 threshold. See `D:/stu/void-rebirth-recovery/p1/build-7658f356f4600459dddd3cc692261e9475de467f/review.md`. The authorized round is spent. Apply [EXECUTION §10.1](../v1.0.1/continuous-loop/EXECUTION.md) before resuming.
 
 ## P1 opening batch on local `dev`
 

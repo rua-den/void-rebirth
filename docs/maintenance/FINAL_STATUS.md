@@ -1,6 +1,6 @@
 # W2 owner playtest status · 21 December 2026
 
-**P1 is in progress on local `dev`.** WP03b and WP05 are integrated. Revision `d94abbf685fe570b9f4301cfdaecea782fc99181` passed 65 suites and 1,502 tests. W2 still uses Area 01 and v2 saves. The first Farm wave starts 180 ticks after boss victory and later cycles start after 120 ticks. The opt-in area service supports level and boss gates, return visits and targeted Farm. Areas 02–03 remain outside the playable route. WP03 stays separate by owner decision. See the [handoff](ORCHESTRATION_HANDOFF.md) for revisions and evidence. The owner pushes.
+**Internal W2 checkpoint on local `dev`.** WP03b and WP05 are integrated. WP07a remains on its own branch pending review fixes. The playable route remains Area 01 with v2 saves. Farm starts 180 ticks after boss victory and repeats after 120 ticks. Areas 02–03 are catalog entries only. WP03 remains separate after a low-speed movement finding. The owner controls the push and any merge to `main`. See the [handoff](ORCHESTRATION_HANDOFF.md) for evidence and remaining work.
 
 The historical W2 branch is [develop/v1.0.1](https://github.com/rua-den/void-rebirth/tree/develop/v1.0.1). The earlier consolidation checkpoint is `c22ca69b81e6ef7af81f325b8e9867ca9704decb`; the W2 presentation changes below build on [`a8828aae`](https://github.com/rua-den/void-rebirth/commit/a8828aae22b438f5be265db4411eba10cd1a3de2). Resolve its exact tip with `git rev-parse HEAD` and check the matching [Actions run](https://github.com/rua-den/void-rebirth/actions/workflows/bootstrap.yml?query=branch%3Adevelop%2Fv1.0.1) and export receipt before using a package. Public release, merging to main and W3 remain on hold.
 
@@ -15,10 +15,10 @@ The historical W2 branch is [develop/v1.0.1](https://github.com/rua-den/void-reb
 
 ## Start on Windows
 
-Use a new folder so existing checkouts and local changes stay intact. These commands install the pinned Godot 4.8 Standard tools, import the project and launch normal play.
+For the local candidate, record `git rev-parse HEAD` on `dev` and match it to the verification report and export receipt. After the owner pushes that revision, the following commands prepare a separate checkout. Check that the SHA matches before launching.
 
 ```powershell
-git clone --branch develop/v1.0.1 --single-branch https://github.com/rua-den/void-rebirth.git D:/stu/void-w2-playtest
+git clone --branch dev --single-branch https://github.com/rua-den/void-rebirth.git D:/stu/void-w2-playtest
 Set-Location D:/stu/void-w2-playtest
 git rev-parse HEAD
 python tools/bootstrap/setup.py --engine
@@ -27,14 +27,14 @@ $engine = '.\.tools\godot\Godot_v4.8-stable_win64.exe'
 & $engine --path .
 ```
 
-To update an existing clean development checkout, run `git pull --ff-only origin develop/v1.0.1` on that branch. For a packaged playtest, extract the entire ZIP into its own folder and launch `VOID-REBIRTH.exe` normally. Use **Open Pack → Equip → Continue / Start**. See the [player guide](../wiki/README.md) for swaps, skills, saves and progression.
+For a packaged playtest, extract the entire ZIP into its own folder and launch `VOID-REBIRTH.exe`. Use **Open Pack → Equip → Continue / Start**. W2 progress uses `user://saves_v101/w2_reward_playtest/`. An existing W1 profile remains separate in `user://saves_v101/`. A W1-only player starts with a fresh Base character in W2. See the [player guide](../wiki/README.md) for swaps, skills, saves and progression.
 
 ## Decisions that affect play
 
 - The [latest W2 entries](../visual/reviews/w1-live-swap-windows/FINAL_W2_PLAN.md) use STR, AGI, VIT and INT. Gloves use STR. W2 trains the family on the accepted lethal action for 100% of the normal Character XP award, including reserve. W1 retains its separate 10% rule. A weapon swap cannot transfer airborne credit.
 - Level 30 and a durable Foundation Boss clear unlock one permanent Rank I choice. The resulting profession is a preview. W3 combat and new class skills remain outside this build.
 - The W2 Pack shows icons, labels and read-model values for HP and both types of attack and defense. The combat HUD retains its HP bar and shows the other four stats.
-- The live Base rig uses the [Wooden Slingshot R01 atlas](../../game/presentation/characters/gear/v101_w2_weapon_visuals.gd) for its held fork, elastic and pouch; the normal and active still use the original combat rules. The Pack still uses its SLG fallback and the equipped Base menu preview does not display the R01 prop.
+- The live Base rig uses the [Wooden Slingshot R01 atlas](../../game/presentation/characters/gear/v101_w2_weapon_visuals.gd) for its held fork, elastic and pouch; the normal and active still use the original combat rules. The Pack uses the registered R01 icon for the trial Slingshot. The equipped Base menu preview still omits the R01 prop.
 - A green headless suite is not a rendered sign-off. A cross-export is not Windows iGPU FPS or a cold save/reopen. The 2–3 h Lv30 target needs an elapsed, fresh 1× playthrough, not a sped-up simulation. Check evidence against the exact build before marking any of those gates complete.
 - Repository consolidation added regression coverage and restored the editor-only atlas viewer, Wiki, design history and reference images. It leaves the single save and reward authorities intact.
 

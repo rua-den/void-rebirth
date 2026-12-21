@@ -1,6 +1,6 @@
 # VOID REBIRTH
 
-A 2D idle RPG built in Godot. On **`develop/v1.0.1`**, start as Base, open the Pack and equip one of five trial weapons. Clear 30 waves to defeat the Hollow Warden. At level 30 with the boss cleared, you can make a permanent Rank I choice. The W2 playtest shows the resulting profession in a read-only preview.
+A 2D idle RPG built in Godot. In the W2 playtest, start as Base, open the Pack and equip one of five trial weapons. Clear 30 waves to defeat the Hollow Warden. At level 30 with the boss cleared, you can make a permanent Rank I choice. The resulting profession is available as a read-only preview.
 
 Open `project.godot` with Godot 4.8 Standard and press **F5**. Normal launch uses the same W2 reward profile. See the [player guide](docs/wiki/README.md), [current status](docs/maintenance/FINAL_STATUS.md) and [recovery guide](docs/maintenance/RECOVERY_GUIDE.md).
 
@@ -29,7 +29,7 @@ A bootstrap window should show the VOID REBIRTH title, readable startup details,
 
 ## Play on Windows
 
-Start the class selection menu with the pinned Godot executable after setup:
+Launch the Base menu with the pinned Godot executable after setup. W2 progress lives in `user://saves_v101/w2_reward_playtest/`. An existing W1 profile stays in `user://saves_v101/`. If you have only played W1, expect a fresh Base character in W2. Returning to W1 shows your earlier W1 progress.
 
 ```powershell
 .tools\godot\Godot_v4.8-stable_win64_console.exe --path .

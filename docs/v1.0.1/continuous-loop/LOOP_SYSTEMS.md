@@ -82,7 +82,7 @@ Normal launch still lands on the Base menu (W2 DoD gate 1). The Director never s
 |---|---|---|
 | `IDLE_MENU` | In menu; Director inactive | no |
 | `CONQUEST(a, w)` | Conquest of area `a`, wave `w < final` (includes existing intermissions) | yes |
-| `BOSS(a)` | Final wave of area `a` (Warden at wave 30 in Area 01; wave 20 elsewhere) | yes |
+| `BOSS(a)` | Final wave from the area catalog (wave 30 in Area 01 and wave 21 in Areas 02–03) | yes |
 | `RETRY_COUNTDOWN(a, w, n)` | Player died; `n` = consecutive deaths on this wave; countdown visible | no (frozen death screen) |
 | `FARM(a, c)` | Infinite Farm cycle `c` of area `a` | yes |
 | `BOSS_REMATCH(a)` | Re-entering the final wave of a cleared area (bounties B04; EXT-63) | yes |
@@ -113,6 +113,8 @@ Inputs are events the existing code already publishes. `ConquestEvent.WAVE_COMPL
 | T16 | BOSS_REMATCH(a) | CONQUEST_COMPLETED or death | — | FARM(a, 1) | no retry loop on rematch |
 
 `best_farm()` is the highest cleared area whose band start ≤ level + 2. If none qualifies, it is the highest cleared area.
+
+The owner confirmed two boundary cases on 21 December 2026. At T10, if no area has been cleared when retries run out, show the existing defeat screen with the Director inactive. At T13, a third consecutive death in Area 01 starts the usual countdown and retries Farm in Area 01.
 
 ### 1.5 Gates
 
