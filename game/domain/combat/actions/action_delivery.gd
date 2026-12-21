@@ -139,8 +139,8 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			continue
 		var action := impact.action
 		var victim := impact.contact_target if impact.contact_target != null else action.target
-		var request := _damage_request(action, victim)
 		var target := _find(victim, combatants)
+		var request := _damage_request(action, victim, target, impact, combatants)
 		impact.damage = target.state.apply_damage(request)
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
@@ -257,6 +257,13 @@ func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: D
 		request.damage_channel, StatRegistry.BPS)
 	queued.request.pre_defense_amount = DamageFormula.pre_defense(pre_defense,
 		V101WeaponMasteryRules.SPLASH_PRE_DEF_BPS)
+	var splash_target := _find(winner, combatants)
+	# Splash geometry originates at the primary victim, per WORLD_AND_LOOT §2.2,
+	# rather than from the caster or a second target lookup.
+	queued.request.victim_position = splash_target.position
+	queued.request.victim_facing = splash_target.facing
+	queued.request.source_position = victim.position
+	queued.request.incoming_travel_direction = Vector2.ZERO
 	queued.outcome = ActionImpact.create(action, primary.tick)
 	queued.outcome.mastery_secondary = true
 	queued.outcome.contact_target = winner.duplicate_ref()
@@ -297,6 +304,7 @@ func _resolve_first_contact(flight: ActionFlight, tick: int, combatants: Diction
 			hit.contact_target = winner.duplicate_ref()
 			hit.swept_target_center = center
 			hit.projectile_contact_point = p0.lerp(p1, best)
+			hit.projectile_travel_direction = flight.travel_direction_at(tick)
 			return hit
 	if tick != flight.due_tick():
 		return null
@@ -315,6 +323,7 @@ func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) ->
 			if contact.is_finite():
 				var impact := ActionImpact.create(flight.action, tick)
 				impact.swept_target_center = contact
+				impact.projectile_travel_direction = flight.travel_direction_at(tick)
 				return impact
 		if not due and (not flight.is_guided() or status == &""):
 			return null
@@ -328,6 +337,7 @@ func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) ->
 	if not due:
 		return null
 	var outcome := ActionImpact.create(flight.action, tick)
+	outcome.projectile_travel_direction = flight.travel_direction_at(tick)
 	outcome.miss_reason = (FLIGHT_EXPIRED if flight.arrival_tick > flight.expiry_tick
 		else _target_status(flight.action, combatants, true))
 	return outcome
@@ -444,8 +454,8 @@ static func _same_shape(left: ImpactShape, right: ImpactShape) -> bool:
 		and left.inner_radius == right.inner_radius and left.range_units == right.range_units
 		and left.width == right.width and left.half_angle_radians == right.half_angle_radians)
 
-
-static func _damage_request(action: ActionInstance, victim: ActorRef) -> DamageRequest:
+static func _damage_request(action: ActionInstance, victim: ActorRef, target: Combatant = null,
+		impact: ActionImpact = null, combatants: Dictionary = {}) -> DamageRequest:
 	var coefficient := action.definition.coefficient_bps
 	if action.impact_index > 0 and action.area_zone_coefficient_bps > 0:
 		coefficient = action.area_zone_coefficient_bps
@@ -458,6 +468,13 @@ static func _damage_request(action: ActionInstance, victim: ActorRef) -> DamageR
 		request.pre_defense_amount = (ActionDamageMath.impact_share(
 			action.pre_defense_total, action.impact_ticks.size(), action.impact_index)
 			if action.definition.split_total_pre_defense else action.pre_defense_total)
+	var body := target if target != null else _find(victim, combatants)
+	request.victim_position = body.position if body != null else action.release_target
+	request.victim_facing = body.facing if body != null else ActorFacing.DEFAULT_HEADING
+	var source := _find(action.source, combatants)
+	request.source_position = source.position if source != null else action.release_origin
+	if impact != null:
+		request.incoming_travel_direction = impact.projectile_travel_direction
 	return request
 
 

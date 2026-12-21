@@ -65,6 +65,19 @@ func position_at(tick: int) -> Vector2:
 	# Both contact and presentation consume the same detached straight line.
 	return action.release_origin.lerp(spatial_endpoint, progress)
 
+func travel_direction_at(tick: int) -> Vector2:
+	var p0 := position_at(tick - 1)
+	var p1 := position_at(tick)
+	if is_guided():
+		p0 = _guided_previous
+		p1 = _guided_position
+	var segment := p1 - p0
+	# Preserve any non-zero detached trajectory, including sub-EPS fixed-step
+	# segments. EPS is for range comparisons, not for projectile heading.
+	if segment.is_finite() and segment.length_squared() > 0.0:
+		return segment.normalized()
+	return action.release_origin.direction_to(spatial_endpoint)
+
 
 ## First-body flights can end partway through their final fixed interval.
 func first_contact_step_span(tick: int) -> float:

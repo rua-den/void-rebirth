@@ -22,6 +22,9 @@ var _hp: int
 var _death_emitted: bool = false
 # Chosen once at spawn; callers cannot accidentally switch stat contracts mid-attempt.
 var _uses_v101_stats: bool = false
+var _frontal_reduction_bps: int = 0
+var _frontal_arc_degrees: float = 0.0
+var _frontal_arc_inclusive: bool = true
 
 
 ## Spawns an actor at full HP. Returns null with diagnostics on invalid input.
@@ -68,6 +71,17 @@ static func create_v101(
 	if w2_mastery != null:
 		state._w2_mastery = w2_mastery.duplicate_stamp()
 	return state
+
+func configure_frontal_reduction(reduction_bps: int, arc_degrees: float, inclusive: bool,
+		diagnostics: ValidationResult) -> bool:
+	var check := FrontalDamageReduction.validate(reduction_bps, arc_degrees, inclusive)
+	if not check.is_valid():
+		diagnostics.merge(check)
+		return false
+	_frontal_reduction_bps = reduction_bps
+	_frontal_arc_degrees = arc_degrees
+	_frontal_arc_inclusive = inclusive
+	return true
 
 
 static func _validate_actor(actor: ActorRef, diagnostics: ValidationResult) -> bool:
@@ -182,11 +196,16 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 		return result
 	result.accepted = true
 	var defense: int = _final_stats.magic_def if request.damage_channel == DamageRequest.MAGIC else _final_stats.physical_def
+	var front := _frontal_reduction_bps > 0 and FrontalDamageReduction.applies(request.victim_facing,
+		request.source_position, request.victim_position, _frontal_arc_degrees,
+		_frontal_arc_inclusive, request.incoming_travel_direction)
 	if request.pre_defense_amount >= 0:
 		# Prepared integer is already rounded; never scale it a second time.
-		result.damage = DamageFormula.compute(request.pre_defense_amount, defense)
+		result.damage = DamageFormula.compute(request.pre_defense_amount, defense, StatRegistry.BPS,
+			_frontal_reduction_bps, front)
 	else:
-		result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps)
+		result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps,
+			_frontal_reduction_bps, front)
 	result.applied = mini(result.damage, _hp)
 	var was_alive: bool = _hp > 0
 	_hp -= result.applied
