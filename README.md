@@ -1,8 +1,10 @@
 # VOID REBIRTH
 
-A 2D Stickerman idle RPG built in Godot. Choose a Warrior who pursues enemies in melee or a Mage who casts from the center of the arena. The first conquest spans 30 waves and ends with the Hollow Warden.
+A 2D idle RPG built in Godot. In the W2 playtest, start as Base, open the Pack and equip one of five trial weapons. Clear 30 waves to defeat the Hollow Warden. At level 30 with the boss cleared, you can make a permanent Rank I choice. The resulting profession is available as a read-only preview.
 
-**Development checkpoint (2026-12-15): V1 Foundation merged into main** at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Architecture and development GO; public V1.0 release HOLD. Stock renderer remains default; atlas flags are opt-in. Start with [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), and [acceptance ledger](docs/MVP_ACCEPTANCE.md). This is a development baseline, not a published release.
+Open `project.godot` with Godot 4.8 Standard and press **F5**. Normal launch uses the same W2 reward profile. See the [player guide](docs/wiki/README.md), [current status](docs/maintenance/FINAL_STATUS.md) and [recovery guide](docs/maintenance/RECOVERY_GUIDE.md).
+
+**Foundation history.** V1 Foundation merged into main at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Public release remains on hold. The stock renderer is the default and atlas flags are opt-in. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md) and [acceptance ledger](docs/MVP_ACCEPTANCE.md).
 
 See the [game wiki](docs/wiki/README.md) for character designs, enemies, screenshots, and the development log. The [feature index](docs/features/INDEX.md) and [MVP acceptance checklist](docs/MVP_ACCEPTANCE.md) track implementation, merge evidence, and open checks.
 
@@ -15,7 +17,7 @@ python tools/bootstrap/setup.py --engine
 python tools/bootstrap/check.py
 ```
 
-Setup installs checksum-pinned **Godot 4.7.2 Standard** and **GUT 9.7.1** into ignored tool/dependency directories. It does not install paid services or gameplay assets. If the approved engine is already installed, omit `--engine` and provide `--godot <executable>` to the check command; see [executable discovery](docs/PHASE00_EXECUTION.md#commands-and-executable-discovery).
+Setup installs checksum-pinned **Godot 4.8 Standard** and **GUT 9.7.1** into ignored tool/dependency directories. It does not install paid services or gameplay assets. If the approved engine is already installed, omit `--engine` and provide `--godot <executable>` to the check command; see [executable discovery](docs/PHASE00_EXECUTION.md#commands-and-executable-discovery).
 
 On the target Windows laptop, also run:
 
@@ -27,10 +29,10 @@ A bootstrap window should show the VOID REBIRTH title, readable startup details,
 
 ## Play on Windows
 
-Start the class selection menu with the pinned Godot executable after setup:
+Launch the Base menu with the pinned Godot executable after setup. W2 progress lives in `user://saves_v101/w2_reward_playtest/`. An existing W1 profile stays in `user://saves_v101/`. If you have only played W1, expect a fresh Base character in W2. Returning to W1 shows your earlier W1 progress.
 
 ```powershell
-.tools\godot\Godot_v4.7.2-stable_win64_console.exe --path .
+.tools\godot\Godot_v4.8-stable_win64_console.exe --path .
 ```
 
 ## Debug arena
@@ -38,7 +40,7 @@ Start the class selection menu with the pinned Godot executable after setup:
 Launch the development arena directly on Windows after setup:
 
 ```powershell
-.tools\godot\Godot_v4.7.2-stable_win64_console.exe --path . res://game/presentation/debug/first_combat/first_combat.tscn
+.tools\godot\Godot_v4.8-stable_win64_console.exe --path . res://game/presentation/debug/first_combat/first_combat.tscn
 ```
 
 Use `1` for Warrior, `2` for Mage, `R` to retry, `Space` to pause, and `F` to change speed. [Prototype evidence](docs/verification/DEMO1-F12.md)
@@ -53,12 +55,12 @@ python tools/release/build_windows.py --check-only
 python tools/release/build_windows.py
 ```
 
-See the [release candidate build and device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md). The build downloads the checksum-pinned Godot Standard export templates (~1.28 GB) unless supplied with `--templates-archive`. Only the generated game ZIP is distributable; keep audit logs separate. Packager and policy tests are integrated; the exact foundation Win64 export, resource audit and native device acceptance remain release qualification work. Do not distribute an older RC as the current V1 build. See the [current ledger](docs/MVP_ACCEPTANCE.md).
+The build downloads the checksum-pinned Godot 4.8 Standard export templates (~1.35 GB) unless supplied with `--templates-archive`. It writes an unsigned W2 playtest ZIP, a resource audit and a receipt for the source commit. Keep the audit and receipt with the test evidence. Native Windows runtime and device acceptance remain separate gates. See the [Windows device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md) and [acceptance ledger](docs/MVP_ACCEPTANCE.md).
 
 ## Development log (F5)
 
-The tracked editor run arguments write the latest engine log straight into
-[docs/playtests/](docs/playtests/README.md). After exiting the game, stage
-`docs/playtests/latest.log` and commit/push. No manual AppData copying is needed.
-Exported games keep their normal user-data log location. See that README for
-the direct-versus-cached render comparison.
+On the bugfix playtest branch, F5 writes an ignored local log to
+[`docs/playtests/playtest-local.log`](docs/playtests/README.md). Quit normally,
+then attach that file or paste the relevant lines when reporting a bug.
+Do not overwrite the historical tracked `docs/playtests/latest.log`. Exported
+games keep their normal user-data log location.

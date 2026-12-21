@@ -47,6 +47,22 @@ static func vertical(top: Color, bottom: Color, extent: int = 128) -> GradientTe
 	return texture
 
 
+static func horizontal(left: Color, right: Color, extent: int = 128) -> GradientTexture2D:
+	var key := "h:%s:%s:%d" % [left.to_html(true), right.to_html(true), extent]
+	if _cache.has(key):
+		return _cache[key]
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([left, right])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = extent
+	texture.height = 4
+	texture.fill_from = Vector2(0.0, 0.0)
+	texture.fill_to = Vector2(1.0, 0.0)
+	_cache[key] = texture
+	return texture
+
+
 static func _texture(gradient: Gradient, extent: int) -> GradientTexture2D:
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient

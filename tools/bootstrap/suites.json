@@ -94,6 +94,13 @@
       ]
     },
     {
+      "id": "PERF1",
+      "scripts": [
+        "tests/unit/PERF1/test_arena_camera_fit.gd",
+        "tests/unit/PERF1/test_enemy_shape_batch.gd"
+      ]
+    },
+    {
       "id": "F15",
       "scripts": [
         "tests/integration/F15/test_mvp_game_facade.gd",
@@ -137,7 +144,12 @@
       "id": "F07_CANONICAL",
       "scripts": [
         "tests/scenarios/F07/test_canonical_conquest.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/scenarios/F07/test_canonical_conquest.gd": [
+          "test_canonical_30_waves_with_boss_then_farm_cycle_1"
+        ]
+      }
     },
     {
       "id": "F08",
@@ -181,7 +193,8 @@
         "tests/unit/V04/test_enemy_layer.gd",
         "tests/unit/V04/test_enemy_view.gd",
         "tests/scenarios/V04/test_preview_smoke.gd",
-        "tests/unit/V04/test_enemy_scenes.gd"
+        "tests/unit/V04/test_enemy_scenes.gd",
+        "tests/unit/V04/test_enemy_lod.gd"
       ]
     },
     {
@@ -197,6 +210,7 @@
       "scripts": [
         "tests/unit/V06/test_menu_flow.gd",
         "tests/unit/V06/test_menu_screen.gd",
+        "tests/unit/V06/test_icon_registry.gd",
         "tests/unit/V06/test_visual_tokens.gd"
       ]
     },
@@ -204,7 +218,11 @@
       "id": "V08",
       "scripts": [
         "tests/unit/V08/test_combat_hud.gd",
-        "tests/unit/V08/test_hud_layout.gd"
+        "tests/unit/V08/test_hud_layout.gd",
+        "tests/unit/V08/test_skill_cooldown_model.gd",
+        "tests/unit/V08/test_skill_button.gd",
+        "tests/unit/V08/test_skill_facts.gd",
+        "tests/unit/V08/test_toast_chips.gd"
       ]
     },
     {
@@ -252,13 +270,289 @@
         "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd",
         "tests/integration/V101_W1_ACTIONS/test_v101_conquest_scaling.gd",
         "tests/integration/V101_W1_ACTIONS/test_v101_conquest_rewards.gd"
-      ]
+      ],
+      "required_cases": {
+        "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd": [
+          "test_live_pack_projectile_log_joins_actual_300_hit_after_reverse_swap",
+          "test_live_weapon_true_sword_recovery_keeps_reward_earned_after_request_then_cold_reopens"
+        ]
+      }
     },
     {
       "id": "V101_W1_PERSISTENCE",
       "scripts": [
         "tests/unit/V101_W1_PERSISTENCE/test_item_wire_codec.gd",
         "tests/integration/V101_W1_PERSISTENCE/test_profile_v2_store.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_W1_PERSISTENCE/test_profile_v2_store.gd": [
+          "test_stale_session_cannot_rotate_either_newer_save_copy",
+          "test_active_v2_checkpoint_excludes_a_second_reader_and_writer"
+        ]
+      }
+    },
+    {
+      "id": "V101_W2_WEAPON_DEFS",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/weapon_definitions/test_trial_weapon_definitions.gd",
+        "tests/integration/V101_W2_BASE/weapon_definitions/test_trial_weapon_host_binding.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_PACK_STASH",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_pack_recovery.gd",
+        "tests/integration/V101_W2_BASE/test_v101_pack_inspect.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_LOOT_QUALITY",
+      "scripts": [
+        "tests/unit/V101_W2_LOOT/test_equipment_quality_roll.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_WALLET",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/test_v101_wallet_wire.gd",
+        "tests/integration/V101_W2_BASE/test_v101_wallet_store.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_PACK_SALVAGE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd",
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage_ui.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd": [
+          "test_last_starter_is_kept_until_an_equip_eligible_replacement_is_accessible"
+        ],
+        "tests/integration/V101_W2_BASE/test_v101_pack_salvage_ui.gd": [
+          "test_enter_retains_a_live_focus_through_pack_equip_start_and_return"
+        ]
+      }
+    },
+    {
+      "id": "V101_W2_REWARD_PILOT",
+      "scripts": [
+        "tests/unit/V101_W2_LOOT/test_v101_currency_roll.gd",
+        "tests/integration/V101_W2_BASE/test_v101_currency_awards.gd",
+        "tests/integration/V101_W2_BASE/test_v101_first_ordinary_loot.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_PROJECTILE_TRACE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_projectile_trace.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_ITEM_QUALITY_CONTRACT",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_item_quality_contract.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_BASE_WEAPON_CONTENT",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_locked_weapon_content.gd",
+        "tests/integration/V101_W2_BASE/test_trial_roll_schema_identity.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_LOCKED_MELEE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_locked_melee_sequence.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_PRE_DEFENSE_MATH",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_pre_defense_action_math.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_EFFECTIVE_PRIMARY",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_effective_primary_snapshot.gd",
+        "tests/integration/V101_W2_BASE/test_w2_bound_equipped_passive.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_OWNER_PLAYTEST",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_playtest_policy.gd",
+        "tests/integration/V101_W2_BASE/test_w2_playtest_host_guards.gd",
+        "tests/integration/V101_W2_BASE/test_w2_playtest_composition.gd",
+        "tests/integration/V101_W2_BASE/test_w2_product_entry_route.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_MEMORY_REWARDS",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_memory_reward_bridge.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_EQUIPMENT_REWARDS",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_w2_equipment_rewards.gd",
+        "tests/integration/V101_W2_BASE/test_v101_w2_trial_reward_content.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_MASTERY",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/test_v101_weapon_mastery_rules.gd",
+        "tests/integration/V101_W2_BASE/test_v101_w2_mastery_lv5_loadout.gd",
+        "tests/integration/V101_W2_BASE/test_w2_mastery_lv8_splash.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_SKILL_PANEL",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_v101_w2_visible_weapon_kit.gd",
+        "tests/integration/V101_W2_BASE/test_v101_live_weapon_skill_projection.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_CADENCE_MATRIX",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_cadence_matrix.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_ACTIVE_AUTOCAST",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_active_autocast.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AUTOSKILL",
+      "scripts": [
+        "tests/unit/V101_LOOP_AUTOSKILL/test_auto_skill_policy.gd",
+        "tests/integration/V101_LOOP_AUTOSKILL/test_auto_skill_game_path.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_ORDINARY_REWARD_PIPELINE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_ordinary_rewards_pipeline.gd",
+        "tests/integration/V101_W2_BASE/test_w2_reward_playtest.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_W2_BASE/test_w2_reward_playtest.gd": [
+          "test_earned_base_point_commits_from_the_menu_and_survives_cold_launch"
+        ]
+      }
+    },
+    {
+      "id": "V101_W2_INVENTORY_ACCEPTANCE",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_inventory_acceptance.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_MASTERY_EARNED_RUNTIME",
+      "scripts": [
+        "tests/integration/V101_W2_BASE/test_w2_lethal_origin_step.gd",
+        "tests/integration/V101_W2_BASE/test_w2_mastery_loadout_binding.gd",
+        "tests/integration/V101_W2_BASE/test_w2_mastery_credit_gamepath.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_RANK1_ACCEPTANCE",
+      "scripts": [
+        "tests/unit/V101_W2_BASE/test_v101_first_advancement.gd",
+        "tests/integration/V101_W2_BASE/test_w2_reward_rank1_transaction.gd",
+        "tests/integration/V101_W2_BASE/test_v101_rank_progression_status.gd",
+        "tests/integration/V101_W2_BASE/test_v101_rank_progression_menu.gd",
+        "tests/integration/V101_W2_BASE/test_w2_reward_rank1_f5.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_W2_BASE/test_w2_reward_rank1_transaction.gd": [
+          "test_real_full_health_warden_then_earned_profile_rank1_confirm_write_and_cold_reopen"
+        ]
+      }
+    },
+    {
+      "id": "V101_W2_SKILLTREE",
+      "scripts": [
+        "tests/unit/V101_W2_SKILLTREE/test_skill_tree_model.gd",
+        "tests/unit/V101_W2_SKILLTREE/test_skill_tree_screen.gd",
+        "tests/unit/V101_W2_SKILLTREE/test_skill_tree_read_model.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_STATS",
+      "scripts": [
+        "tests/unit/V101_LOOP_STATS/test_attribute_coefficients.gd",
+        "tests/unit/V101_LOOP_STATS/test_family_scaling.gd",
+        "tests/unit/V101_LOOP_STATS/test_attack_speed_clamp.gd",
+        "tests/unit/V101_LOOP_STATS/test_base_growth.gd",
+        "tests/unit/V101_LOOP_STATS/test_allocation_changes_damage.gd",
+        "tests/integration/V101_LOOP_STATS/test_coefficients_game_path.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREAS",
+      "scripts": [
+        "tests/unit/V101_LOOP_AREAS/test_area_catalog_ids.gd",
+        "tests/unit/V101_LOOP_AREAS/test_area_wave_rows.gd",
+        "tests/unit/V101_LOOP_AREAS/test_area_xp_multiplier_field.gd",
+        "tests/integration/V101_LOOP_AREAS/test_area_unlock_gate.gd",
+        "tests/integration/V101_LOOP_AREAS/test_area_return.gd",
+        "tests/integration/V101_LOOP_AREAS/test_area_progress_reopen.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_PRIMITIVES",
+      "scripts": [
+        "tests/unit/V101_LOOP_PRIMITIVES/test_actor_facing.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_impact_shape.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_telegraph.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_ground_zone.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_reduction.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_host.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_hold_range.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_DIRECTOR",
+      "scripts": [
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_state_table.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_auto_advance.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_no_idle_state.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_reopen.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_retry_fallback.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_farm_retry_gate.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_HUD",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_HUD/test_wallet_counter.gd",
+        "tests/scenarios/V101_LOOP_HUD/test_fps_not_occluded.gd",
+        "tests/scenarios/V101_LOOP_HUD/test_wallet_real_game.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_PERF",
+      "scripts": [
+        "tests/integration/V101_LOOP_PERF/test_reward_batch_equivalence.gd",
+        "tests/integration/V101_LOOP_PERF/test_reward_batch_idempotent.gd",
+        "tests/integration/V101_LOOP_PERF/test_async_checkpoint.gd",
+        "tests/integration/V101_LOOP_PERF/test_async_checkpoint_faults.gd",
+        "tests/integration/V101_LOOP_PERF/test_async_checkpoint_runtime.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_PRESENT_PERF",
+      "scripts": [
+        "tests/integration/V101_LOOP_PRESENT_PERF/test_present_trace_and_audio.gd",
+        "tests/integration/V101_LOOP_PRESENT_PERF/test_present_scene_waves.gd"
       ]
     }
   ]

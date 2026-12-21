@@ -3,10 +3,18 @@
 ## Language
 Write repository documentation, specifications, decisions, handoffs and reviews in English. Use Vietnamese for conversation with the owner unless requested otherwise.
 
-## Current baseline (2026-12-15)
-V1 Foundation merged into main at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` ([PR #1](https://github.com/rua-den/void-rebirth/pull/1), [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821)). Architecture and development GO; public V1.0 release HOLD. This is the approved development base, not a documentation-only bootstrap. Fetch current main and pin the actual task base; retain the foundation revision for release qualification.
+## W2 development and owner playtest
 
-Read [roadmap](docs/ROADMAP.md), [acceptance ledger](docs/MVP_ACCEPTANCE.md), [feature index](docs/features/INDEX.md), [architecture](docs/ARCHITECTURE.md), [visual status](docs/VISUAL_UX_OVERHAUL.md) and applicable specs. These current status pages supersede dated pre-integration status headers, not their acceptance criteria or historical evidence.
+`develop/v1.0.1` is the single branch for W2 development, integration and owner play. Fetch it and record the full starting SHA before assigning work. Check [current status](docs/maintenance/FINAL_STATUS.md), [W2 decisions](docs/visual/reviews/w1-live-swap-windows/FINAL_W2_PLAN.md) and the [player guide](docs/wiki/README.md). Preserve the single rewarded launch route, isolated fixtures and W2 saves. W3, release, art promotion and changes to stable `main` need separate authorization.
+
+Prefer detached local worktrees and one writer per shared path. Reuse the existing task branch for reviews and fixes. Create a temporary remote branch only for work that needs it, with an owner, base SHA and retirement condition. Keep individual compile attempts, retries, screenshots, test runs and review comments off new branches. Store evidence in CI artifacts or an external evidence directory keyed by SHA.
+
+Check for existing behavior and tests before porting code. Use deterministic scripts for repeated checks, the lowest sufficient reasoning effort and escalation limited to the specific risk. Report actual exits, test counts, failures and NOT_RUN. Integrate verified work promptly within the approved scope. Retire temporary branches under the [recovery rules](docs/maintenance/RECOVERY_GUIDE.md) after checking their exact heads, backups, outstanding dependencies and authorization.
+
+## Foundation checkpoint (2026-12-15)
+V1 Foundation merged into main at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158` ([PR #1](https://github.com/rua-den/void-rebirth/pull/1), [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821)). Retain this revision for release qualification. W1 reached `main` at `c3dc43ffde18727b6369dd94c065bf68a0f69021`. Public release remains on hold.
+
+Read the [foundation roadmap](docs/ROADMAP.md), [acceptance ledger](docs/MVP_ACCEPTANCE.md), [feature index](docs/features/INDEX.md), [architecture](docs/ARCHITECTURE.md), [visual status](docs/VISUAL_UX_OVERHAUL.md) and applicable specs. The foundation pages preserve historical evidence and release criteria. Follow the W2 section above for the current branch and scope.
 
 ## Next approved design direction
 Read [V1.0.1 master scope](docs/v1.0.1/MASTER_SPEC.md) and [owner decision lock V101-D01–D39](docs/v1.0.1/DECISIONS.md) before planning new gameplay. The owner approved design through Rank I (Lv.80), a clean Closed Beta reset and one shared Battle Core with mode-specific balance. [Source review](docs/v1.0.1/REVIEW.md), [execution plan](docs/v1.0.1/IMPLEMENTATION_PLAN.md), [equipment plan](docs/v1.0.1/EQUIPMENT_PLAN.md) and [visual pipeline](docs/v1.0.1/VISUAL_PIPELINE.md) are planning documents; proposed tuning and implementation order are not blanket code approval. V1.0.1 decisions supersede conflicting old next-scope proposals, not foundation release evidence.

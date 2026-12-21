@@ -23,19 +23,35 @@ var amount: int = 0
 var applied_damage: int = 0
 ## Authoritative HP crossed to zero on this typed impact; not a visual cue.
 var killed: bool = false
+## True only for an instantaneous Lv8 follow-up on a different victim. Origin
+## fields still identify the accepted primary; this is not a new cast/flight.
+var mastery_secondary: bool = false
 var typed: bool = false
 var action_sequence: int = 0
+## Ordinal of an opt-in multi-impact child; absent on legacy and cast lifecycle rows.
+var impact_index: int = -1
 var action_def_id: StringName = &""
 var origin_family_id: StringName = &""
 var delivery_kind: StringName = &""
 var start_tick: int = -1
 var release_tick: int = -1
 var end_tick: int = -1
+## Optional detached, speed-resolved anticipation plan. Never applied as a hit.
+var planned_impact_ticks: Array[int] = []
 var miss_reason: StringName = &""
 ## Target center at the authoritative swept contact within this simulation tick.
 var swept_target_center: Vector2 = Vector2.INF
+## Ground-space projectile center at a real first-body contact.
+var projectile_contact_point: Vector2 = Vector2.INF
 ## Detached values for an admitted flight only; its actual impact remains independent.
 var trajectory: Dictionary = {}
+## Detached N1/N6 schedule facts published on the accepted start event.
+var area_telegraph_identity: StringName = &""
+var area_warning_tick: int = -1
+var area_impact_tick: int = -1
+var area_shape: ImpactShape
+var area_max_targets: int = 0
+var area_pulse_index: int = -1
 
 
 static func create(

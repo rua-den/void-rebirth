@@ -1,16 +1,52 @@
 extends Control
-## Registered W1 weapon icon or original procedural glyph for one GearDisplay entry.
+## Registered weapon icon or original procedural glyph for one GearDisplay entry.
 ## Reads presentation only; never alters inventory data.
 ## Glyphs are authored on a 100x100 canvas and scaled to the control size.
 
 const W1WeaponLooks := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
 
 const TIER_COLORS: Array[Color] = [Color("6b7685"), Color("b4bcc8"), Color("6a9ad8"), Color("b48cff")]
+const PLATE_GHOST_EDGE: Color = Color("2a3340")
 
 var entry: GearDisplay.Entry
 ## Dimmed silhouette used for an empty equipment slot.
 var ghost: bool = false
 var equipped: bool = false
+
+## One shared nine-patch per look. A Pack of icons and frames must not allocate a StyleBoxFlat per
+## redraw, and nine-patch draws with one texture batch into very few draw calls.
+static var _plates: Dictionary = {}
+
+
+## Rounded frame as a StyleBoxTexture generated once from a signed-distance field, so every frame of
+## one look shares a single texture (`radius` and `border` in source pixels, straight alpha).
+static func frame_box(fill: Color, edge: Color, radius: int, border: int) -> StyleBoxTexture:
+	var key := "%s|%s|%d|%d" % [fill.to_html(true), edge.to_html(true), radius, border]
+	var cached: StyleBoxTexture = _plates.get(key)
+	if cached != null:
+		return cached
+	var margin := radius + border + 2
+	var side := margin * 2 + 4
+	var image := Image.create(side, side, false, Image.FORMAT_RGBA8)
+	var half := Vector2(side, side) * 0.5
+	for y: int in side:
+		for x: int in side:
+			var q := (Vector2(x + 0.5, y + 0.5) - half).abs() - (half - Vector2(radius, radius))
+			var distance := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - radius
+			var outer := clampf(0.5 - distance, 0.0, 1.0)
+			var inner := clampf(0.5 - (distance + border), 0.0, 1.0)
+			var color := edge.lerp(fill, inner)
+			color.a = outer * lerpf(edge.a, fill.a, inner)
+			image.set_pixel(x, y, color)
+	cached = StyleBoxTexture.new()
+	cached.texture = ImageTexture.create_from_image(image)
+	cached.set_texture_margin_all(float(margin))
+	_plates[key] = cached
+	return cached
+
+
+static func plate_box(edge: Color) -> StyleBoxTexture:
+	return frame_box(Color("0d121a"), edge, 8, 2)
 
 
 static func tier_color(tier: int) -> Color:
@@ -30,24 +66,66 @@ static func create(for_entry: GearDisplay.Entry, extent: float, is_ghost: bool =
 	return icon
 
 
+## Exact canonical schema-2 trial IDs only. W1 and historical fixtures retain their old looks.
+static func reward_trial_family(template_id: StringName) -> StringName:
+	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		if template_id == V101W2TrialWeaponDefinitions.schema2_template_id(family):
+			return family
+	return &""
+
+
 func registered_icon_texture() -> Texture2D:
 	if entry == null or ghost or not entry.known or entry.slot != GearDisplay.SLOT_WEAPON:
 		return null
-	return W1WeaponLooks.find_look(entry.template_id).get("icon") as Texture2D
+	var family := reward_trial_family(entry.template_id)
+	if family == &"":
+		return W1WeaponLooks.find_look(entry.template_id).get("icon") as Texture2D
+	if family == &"dagger":
+		var dagger := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		return V101W2WeaponVisuals.registered_dagger(dagger).get("icon") as Texture2D
+	if family == &"gloves":
+		var gloves := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		return V101W2WeaponVisuals.registered_gloves(gloves).get("icon") as Texture2D
+	if family == &"slingshot":
+		var slingshot := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		return V101W2WeaponVisuals.registered_slingshot(slingshot).get("icon") as Texture2D
+	if family != &"sword" and family != &"wand":
+		return null
+	var look := V101W2WeaponVisuals.find_look(entry.template_id, family, entry.slot)
+	if look == null or look.readiness != V101W2WeaponVisuals.Readiness.SEALED_W1:
+		return null
+	return W1WeaponLooks.find_look(look.sealed_template_id).get("icon") as Texture2D
+
+
+## A missing approved icon falls back to its family label, never to another weapon.
+func placeholder_text() -> String:
+	if entry == null or ghost or not entry.known or entry.slot != GearDisplay.SLOT_WEAPON:
+		return ""
+	match reward_trial_family(entry.template_id):
+		&"sword": return "SWD" if registered_icon_texture() == null else ""
+		&"wand": return "WND" if registered_icon_texture() == null else ""
+		&"slingshot": return "SLG" if registered_icon_texture() == null else ""
+		&"gloves": return "GLV" if registered_icon_texture() == null else ""
+		&"dagger": return "DGR" if registered_icon_texture() == null else ""
+	return ""
 
 
 func _draw() -> void:
 	if entry == null:
 		return
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color("0d121a")
-	plate.border_color = tier_color(entry.tier) if not ghost else Color("2a3340")
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(8)
-	draw_style_box(plate, Rect2(Vector2.ZERO, size))
+	draw_style_box(plate_box(tier_color(entry.tier) if not ghost else PLATE_GHOST_EDGE), Rect2(Vector2.ZERO, size))
 	var registered := registered_icon_texture()
 	if registered != null:
 		draw_texture_rect(registered, Rect2(size * 0.06, size * 0.88), false)
+		return
+	var marker := placeholder_text()
+	if not marker.is_empty():
+		var font := ThemeDB.fallback_font
+		var font_size := maxi(9, roundi(size.y * 0.30))
+		var text_width := font.get_string_size(marker, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var baseline := (size.y + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+		draw_string(font, Vector2((size.x - text_width) * 0.5, baseline), marker,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("dce4ef"))
 		return
 	if entry.tier >= 2 and not ghost:
 		var glow: Color = entry.accent

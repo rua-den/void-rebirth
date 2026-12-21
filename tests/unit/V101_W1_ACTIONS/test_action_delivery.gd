@@ -40,6 +40,24 @@ func _def(projectile: bool) -> ActionDef:
 		def.projectile_expiry_ticks = 60
 	return def
 
+func _area_def(with_zone: bool = true) -> ActionDef:
+	var def := ActionDef.new()
+	def.action_id = &"fixture_area_delivery"
+	def.origin_family_id = &"sword"
+	def.cooldown_group = def.action_id
+	def.delivery_kind = ActionDef.INSTANT
+	def.range_units = 90.0
+	def.windup_ticks = 30
+	def.recovery_ticks = 1
+	def.coefficient_bps = 10000
+	def.area_shape = ImpactShape.circle(Vector2.ZERO, 20.0)
+	def.area_max_targets = 2
+	if with_zone:
+		def.area_zone_duration_ticks = 60
+		def.area_zone_pulse_interval_ticks = 30
+		def.area_zone_coefficient_bps = 1000
+	return def
+
 
 func _step(scheduler: ActionScheduler, delivery: ActionDelivery, actors: Dictionary, tick: int) -> Array[ActionImpact]:
 	var diag := ValidationResult.new()
@@ -101,6 +119,68 @@ func test_wand_flight_survives_cancel_and_caster_removal() -> void:
 	assert_eq(b.state.hp(), 215)
 	assert_eq(delivery.flight_count(), 0)
 	assert_eq(_step(scheduler, delivery, actors, 131).size(), 0)
+
+
+func test_area_zone_is_detached_from_release_alias_after_primary_admission() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.ENEMY, Vector2(30, 0), 500)
+	var actors := {1: a, 2: b}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	scheduler.submit(a.actor(), b.actor(), _area_def())
+	for tick: int in range(100, 130):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(130, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	var impacts := delivery.advance(130, releases, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(impacts.size(), 1)
+	assert_eq(b.state.hp(), 400)
+	releases[0].area_zone.cancel()
+	assert_eq(_step(scheduler, delivery, actors, 131).size(), 0)
+	for tick: int in range(132, 160):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	assert_eq(_step(scheduler, delivery, actors, 160).size(), 1)
+	assert_eq(b.state.hp(), 399)
+
+
+func test_preconsumed_area_impact_does_not_admit_a_future_zone() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.ENEMY, Vector2(30, 0), 500)
+	var actors := {1: a, 2: b}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	scheduler.submit(a.actor(), b.actor(), _area_def())
+	for tick: int in range(100, 130):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(130, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(releases.size(), 1)
+	assert_true(releases[0].area_telegraph.impact_is_due_once(130))
+	assert_eq(delivery.advance(130, releases, actors, diag).size(), 0)
+	assert_true(diag.is_valid(), diag.summary())
+	for tick: int in range(131, 161):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	assert_eq(b.state.hp(), 500)
+
+
+func test_area_release_rejects_substituted_zone_schedule() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.ENEMY, Vector2(30, 0), 500)
+	var actors := {1: a, 2: b}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	scheduler.submit(a.actor(), b.actor(), _area_def())
+	for tick: int in range(100, 130):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(130, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	releases[0].area_zone = GroundZone.create(&"substituted", releases[0].area_telegraph.get_shape(), releases[0].source, 9, 130, 60, 30)
+	assert_eq(delivery.advance(130, releases, actors, diag).size(), 0)
+	assert_true(diag.has_code(ActionDelivery.INVALID_RELEASE))
 
 
 func test_projectile_miss_expiry_and_stale_target() -> void:
@@ -515,3 +595,343 @@ func test_guided_last_interval_can_hit_but_receding_or_gone_target_cannot_retarg
 		actors[2] = original
 		original.position.x = 25.0
 		assert_true(_step(scheduler, delivery, actors, terminal_tick + 1).is_empty())
+
+
+func _multi_melee_fixture() -> ActionDef:
+	var action := _def(false)
+	action.action_id = &"synthetic_chain"
+	action.cooldown_group = &"synthetic_chain"
+	action.category = ActionDef.WEAPON_ACTIVE
+	action.windup_ticks = 2
+	action.recovery_ticks = 4
+	action.cancel_windows.clear()
+	action.cancel_successors.clear()
+	action.impact_offsets = [2, 4, 6]
+	return action
+
+
+func test_multi_plan_rejects_invalid_authored_and_scaled_offsets_before_any_cast_spend() -> void:
+	for bad: Array in [[2], [2, 2], [2, 1], [2, 7], [3, 4], [2, 3, 4, 5], [2, 9223372036854775807]]:
+		var malformed := _multi_melee_fixture()
+		malformed.impact_offsets.assign(bad)
+		assert_false(malformed.validate().is_valid(), str(bad))
+	var unsupported := _def(true)
+	unsupported.projectile_collision = ActionDef.SWEPT_SELECTED_TARGET
+	unsupported.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	unsupported.impact_offsets = [12, 14]
+	assert_false(unsupported.validate().is_valid(), "Multi-guided rendering/identity is not part of this contract.")
+	unsupported.projectile_guidance = &""
+	unsupported.stop_on_lost_target = true
+	assert_false(unsupported.validate().is_valid(), "Only a melee chain can opt into definitive target-stop.")
+
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(2, Combatant.Team.ENEMY, Vector2(25, 0), 500)
+	var actors := {1: source, 2: target}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	var action := _multi_melee_fixture()
+	action.category = ActionDef.CLASS_ACTIVE
+	action.resource_id = &"fixture_resource"
+	action.resource_cost = 4
+	action.impact_offsets = [2, 3, 4]
+	assert_true(scheduler.register_class_actions(source.actor(), &"rank_1", [action.action_id],
+		action.resource_id, 21, 21, 0, 60))
+	assert_true(source.state.change_stat_inputs_v101(1, [
+		TypedStatContribution.create(&"fixture_fast", StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 10000)
+	]).accepted)
+	assert_eq(scheduler.submit(source.actor(), target.actor(), action), &"")
+	var diag := ValidationResult.new()
+	assert_true(scheduler.advance(100, actors, diag).is_empty())
+	assert_true(diag.has_code(IntentRejection.INVALID_PAYLOAD), "200% speed collapses [2,3,4] to [1,2,2].")
+	assert_true(scheduler.take_started().is_empty())
+	assert_eq(scheduler.resource_amount(source.actor()), 21)
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), action.cooldown_group), 0)
+	assert_null(scheduler.active_snapshot(source.actor()))
+	assert_true(source.state.change_stat_inputs_v101(1, []).accepted)
+	assert_eq(scheduler.submit(source.actor(), target.actor(), action), &"")
+	var hits: Array[ActionImpact] = []
+	for tick: int in range(101, 107):
+		hits.append_array(_step(scheduler, delivery, actors, tick))
+	var released: Array[int] = []
+	for hit: ActionImpact in hits:
+		released.append(hit.tick)
+		assert_eq(hit.action.sequence, 1, "Rejected cast consumed no sequence.")
+	assert_eq(released, [103, 104, 105])
+	assert_eq(scheduler.resource_amount(source.actor()), 17, "One resource debit for the entire accepted cast.")
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), action.cooldown_group), 131)
+	assert_eq(target.state.hp(), 200)
+
+
+func test_multi_ordinals_freeze_the_cast_and_reject_duplicate_forged_or_foreign_children() -> void:
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(2, Combatant.Team.ENEMY, Vector2(25, 0), 500)
+	var actors := {1: source, 2: target}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	var wide_sequence: int = 4294967297
+	scheduler.set("_next_sequence", wide_sequence)
+	var action := _multi_melee_fixture()
+	assert_eq(scheduler.submit(source.actor(), target.actor(), action), &"")
+	# Alter the caller's definition after queueing, not the accepted frozen plan.
+	action.impact_offsets[1] = 3
+	action.coefficient_bps = 20000
+	var seen_ticks: Array[int] = []
+	var seen_indices: Array[int] = []
+	var first: ActionInstance = null
+	for tick: int in range(100, 107):
+		if tick == 101:
+			assert_true(source.state.change_stat_inputs_v101(1, [
+				TypedStatContribution.create(&"fixture_late", StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 200)
+			]).accepted)
+		if tick == 106:
+			assert_false(scheduler.can_rebind_weapon(source.actor(), tick), "A child is still owed at end_tick.")
+		var diag := ValidationResult.new()
+		var batch := scheduler.advance(tick, actors, diag)
+		assert_true(diag.is_valid(), diag.summary())
+		if not batch.is_empty():
+			assert_eq(batch.size(), 1)
+			var child := batch[0]
+			assert_eq(child.sequence, wide_sequence)
+			assert_eq(child.impact_ticks, [102, 104, 106])
+			assert_eq(child.release_tick, tick)
+			seen_ticks.append(tick)
+			seen_indices.append(child.impact_index)
+			if first == null:
+				first = child.duplicate_instance()
+			if tick == 104:
+				var forged := first.duplicate_instance()
+				forged.release_tick = tick
+				var foreign := child.duplicate_instance()
+				foreign.attempt_id += 1
+				batch.push_front(forged)
+				batch.push_front(foreign)
+			batch.append(child.duplicate_instance())
+		var outcomes := delivery.advance(tick, batch, actors, diag)
+		if batch.is_empty():
+			assert_true(diag.is_valid(), diag.summary())
+		else:
+			assert_true(diag.has_code(ActionDelivery.DUPLICATE_RELEASE))
+			assert_eq(diag.has_code(ActionDelivery.INVALID_RELEASE), tick == 104)
+			assert_eq(outcomes.size(), 1)
+			if not outcomes.is_empty():
+				assert_eq(outcomes[0].damage.applied, 100, "All children use the frozen cast attack exactly once.")
+	assert_eq(seen_ticks, [102, 104, 106])
+	assert_eq(seen_indices, [0, 1, 2])
+	assert_true(scheduler.can_rebind_weapon(source.actor(), 107))
+	assert_eq(scheduler.cooldown_ready_tick(source.actor(), action.cooldown_group), 130)
+	assert_eq(target.state.hp(), 200)
+	assert_eq(delivery.retained_source_count(), 1)
+	var sibling := first.duplicate_instance()
+	sibling.impact_index = 1
+	assert_eq(first.delivery_key(), wide_sequence)
+	assert_eq(sibling.delivery_key(), "4294967297/1")
+	var lower := sibling.duplicate_instance()
+	lower.sequence = 1
+	assert_ne(lower.delivery_key(), sibling.delivery_key(), "No 32-bit sequence truncation.")
+
+
+func _frozen_heading_fixture() -> ActionDef:
+	var def := _def(true)
+	def.action_id = &"fixture_frozen_salvo"
+	def.origin_family_id = &"fixture_straight_projectile"
+	def.category = ActionDef.WEAPON_ACTIVE
+	def.cooldown_group = def.action_id
+	def.cooldown_ticks = 180
+	def.damage_channel = DamageRequest.PHYSICAL
+	def.speed_channel = StatRegistry.ATTACK_SPEED
+	def.coefficient_bps = 11000
+	def.range_units = 280.0
+	def.impact_offsets = [12, 20, 28]
+	def.recovery_ticks = 28
+	def.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
+	def.projectile_speed_units_s = 420.0
+	def.projectile_hit_radius = 3.0
+	def.projectile_travel_limit_units = 280.0
+	def.projectile_expiry_ticks = 81
+	def.freeze_projectile_heading = true
+	return def
+
+
+func test_frozen_heading_policy_rejects_single_selected_guided_and_melee_modes() -> void:
+	var def := _frozen_heading_fixture()
+	assert_true(def.validate().is_valid())
+	assert_true(def.duplicate_def().freeze_projectile_heading)
+	def.impact_offsets.clear()
+	assert_false(def.validate().is_valid(), "Single arrows need no retained heading.")
+	def = _frozen_heading_fixture()
+	def.projectile_collision = ActionDef.SWEPT_SELECTED_TARGET
+	def.projectile_travel_limit_units = 0.0
+	assert_false(def.validate().is_valid(), "Selected target must not be bypassed.")
+	def.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+	assert_false(def.validate().is_valid(), "Guided projectiles cannot freeze heading.")
+	def = _multi_melee_fixture()
+	def.freeze_projectile_heading = true
+	assert_false(def.validate().is_valid(), "Locked melee must not ignore target validity.")
+
+
+func test_frozen_salvo_uses_current_origin_and_first_heading_after_death_range_exit_or_removal() -> void:
+	for mode: int in [0, 1, 2]:
+		var dir := Vector2.LEFT if mode == 2 else Vector2.RIGHT
+		var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+		var aim := _actor(2, Combatant.Team.ENEMY, Vector2(0, -40), 70)
+		var lane_two := _actor(3, Combatant.Team.ENEMY, Vector2(5, 30) + dir * 20.0)
+		var lane_three := _actor(4, Combatant.Team.ENEMY, Vector2(8, 60) + dir * 20.0)
+		var decoy := _actor(5, Combatant.Team.ENEMY, Vector2(5, 38))
+		var actors := {1: source, 2: aim, 3: lane_two, 4: lane_three, 5: decoy}
+		var scheduler := ActionScheduler.create(1, 9)
+		var delivery := ActionDelivery.create(1, 9)
+		var def := _frozen_heading_fixture()
+		assert_eq(scheduler.submit(source.actor(), aim.actor(), def), &"")
+		def.freeze_projectile_heading = false # The accepted cast owns a detached definition.
+		var launches: Array[int] = []
+		var victims: Array[int] = []
+		var hit_ordinals: Array[int] = []
+		for tick: int in range(100, 141):
+			var diag := ValidationResult.new()
+			assert_true(scheduler.begin_tick(tick, actors, diag))
+			var previous := delivery.centers_before_movement(actors)
+			if tick == 112:
+				aim.position = dir * 18.0 # First release samples after movement, not at cast start.
+			if tick == 113 and mode == 1:
+				aim.position.y = -400.0
+			if tick == 119 and mode == 2:
+				assert_eq(aim.state.hp(), 0)
+				actors.erase(2)
+			if tick == 120:
+				source.position = Vector2(5, 30)
+			if tick == 128:
+				source.position = Vector2(8, 60)
+			var releases := scheduler.finish_tick(tick, actors, diag)
+			var outcomes := delivery.advance(tick, releases, actors, diag, previous)
+			assert_true(diag.is_valid(), diag.summary())
+			assert_true(scheduler.take_missed().is_empty())
+			for release: ActionInstance in releases:
+				launches.append(tick)
+				assert_eq(release.sequence, 1)
+				assert_eq(release.target.actor_id, 2, "Retain aim identity, not a new target.")
+				assert_eq(release.frozen_heading, dir)
+				assert_eq(release.release_target, dir * 18.0)
+				assert_eq(release.carries_frozen_heading, release.impact_index > 0)
+				assert_eq(release.release_origin, source.position)
+				var trajectory := delivery.admitted_trajectory(release)
+				assert_eq(trajectory.get("endpoint"), source.position + dir * 280.0)
+			for hit: ActionImpact in outcomes:
+				assert_eq(hit.miss_reason, &"")
+				assert_not_null(hit.contact_target)
+				if hit.contact_target != null:
+					victims.append(hit.contact_target.actor_id)
+					hit_ordinals.append(hit.action.impact_index)
+		assert_eq(launches, [112, 120, 128])
+		assert_eq(victims, [3, 4] if mode == 1 else [2, 3, 4])
+		assert_eq(hit_ordinals, [1, 2] if mode == 1 else [0, 1, 2])
+		assert_eq(aim.state.hp(), 70 if mode == 1 else 0)
+		assert_eq(decoy.state.hp(), 300, "No retarget or piercing.")
+		assert_eq(scheduler.cooldown_ready_tick(source.actor(), def.cooldown_group), 280)
+		assert_eq(delivery.flight_count(), 1 if mode == 1 else 0)
+
+
+func test_frozen_salvo_waits_for_first_valid_original_aim_and_never_uses_a_fallback_axis() -> void:
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var aim := _actor(2, Combatant.Team.ENEMY, Vector2.ZERO)
+	var actors := {1: source, 2: aim}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	var def := _frozen_heading_fixture()
+	assert_eq(scheduler.submit(source.actor(), aim.actor(), def), &"")
+	var launches: Array[int] = []
+	for tick: int in range(100, 129):
+		if tick == 120:
+			aim.position = Vector2(0, -200)
+		if tick == 128:
+			actors.erase(2)
+		var diag := ValidationResult.new()
+		var releases := scheduler.advance(tick, actors, diag)
+		var missed := scheduler.take_missed()
+		assert_eq(missed.size(), 1 if tick == 112 else 0)
+		if not missed.is_empty():
+			assert_eq(missed[0].miss_reason, IntentRejection.INVALID_PAYLOAD)
+		delivery.advance(tick, releases, actors, diag, delivery.centers_before_movement(actors))
+		assert_true(diag.is_valid(), diag.summary())
+		for release: ActionInstance in releases:
+			launches.append(tick)
+			assert_eq(release.frozen_heading, Vector2.UP)
+			assert_eq(release.carries_frozen_heading, tick == 128)
+			assert_eq(delivery.admitted_trajectory(release).get("endpoint"), Vector2(0, -280))
+	assert_eq(launches, [120, 128])
+
+
+func test_frozen_salvo_cancel_or_caster_retirement_stops_only_unsent_arrows() -> void:
+	for retire: bool in [false, true]:
+		var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+		var target := _actor(2, Combatant.Team.ENEMY, Vector2(68, 0))
+		var actors := {1: source, 2: target}
+		var scheduler := ActionScheduler.create(1, 9)
+		var delivery := ActionDelivery.create(1, 9)
+		var def := _frozen_heading_fixture()
+		assert_eq(scheduler.submit(source.actor(), target.actor(), def), &"")
+		var phases: Array[int] = []
+		var hits: Array[ActionImpact] = []
+		for tick: int in range(100, 170):
+			if tick == 115:
+				if retire:
+					scheduler.forget_actor(source.actor())
+					delivery.forget_source(source.actor())
+					actors.erase(1)
+				else:
+					assert_eq(scheduler.cancel(source.actor(), tick), &"")
+			var diag := ValidationResult.new()
+			var releases := scheduler.advance(tick, actors, diag)
+			for _release: ActionInstance in releases:
+				phases.append(tick)
+			hits.append_array(delivery.advance(tick, releases, actors, diag, delivery.centers_before_movement(actors)))
+			assert_true(diag.is_valid(), diag.summary())
+		assert_eq(phases, [112])
+		assert_eq(hits.size(), 1)
+		if not hits.is_empty():
+			assert_eq(hits[0].action.impact_index, 0)
+			assert_eq(hits[0].damage.applied, 113)
+		assert_eq(delivery.flight_count(), 0)
+		assert_eq(scheduler.cooldown_ready_tick(source.actor(), def.cooldown_group), 0 if retire else 280)
+
+
+func test_frozen_heading_rejects_forged_initial_direction_and_zero_heading_followup() -> void:
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(2, Combatant.Team.ENEMY, Vector2(260, 0))
+	var actors := {1: source, 2: target}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	assert_eq(scheduler.submit(source.actor(), target.actor(), _frozen_heading_fixture()), &"")
+	for tick: int in range(100, 121):
+		var diag := ValidationResult.new()
+		var releases := scheduler.advance(tick, actors, diag)
+		if not releases.is_empty():
+			var forged := releases[0].duplicate_instance()
+			forged.frozen_heading = Vector2.UP if tick == 112 else Vector2.ZERO
+			releases.push_front(forged)
+		delivery.advance(tick, releases, actors, diag, delivery.centers_before_movement(actors))
+		assert_eq(diag.has_code(ActionDelivery.INVALID_RELEASE), tick in [112, 120])
+	assert_eq(delivery.flight_count(), 2)
+
+
+func test_existing_melee_chain_after_original_death_does_not_retarget() -> void:
+	var source := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var target := _actor(2, Combatant.Team.ENEMY, Vector2(25, 0), 60)
+	var other := _actor(3, Combatant.Team.ENEMY, Vector2(10, 0))
+	var actors := {1: source, 2: target, 3: other}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	var def := _multi_melee_fixture()
+	def.stop_on_lost_target = true
+	assert_eq(scheduler.submit(source.actor(), target.actor(), def), &"")
+	var hits: Array[ActionImpact] = []
+	var misses: Array[ActionImpact] = []
+	for tick: int in range(100, 107):
+		hits.append_array(_step(scheduler, delivery, actors, tick))
+		misses.append_array(scheduler.take_missed())
+	assert_eq(hits.size(), 1)
+	assert_eq(misses.size(), 1)
+	if not misses.is_empty():
+		assert_eq(misses[0].action.impact_index, 1)
+		assert_eq(misses[0].miss_reason, IntentRejection.TARGET_DEAD)
+	assert_eq(target.state.hp(), 0)
+	assert_eq(other.state.hp(), 300)

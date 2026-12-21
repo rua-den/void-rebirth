@@ -4,13 +4,73 @@ extends RefCounted
 ## No current-entry activation, simulation loop or alternate save store.
 ## The existing actor is the only live HP authority.
 
+const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
+const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
+const CODE_LAST_PLAYABLE_WEAPON: StringName = &"salvage_last_playable_weapon"
+
+const _W2_REWARD_ROOT_WRITES: Array[String] = ["characters", "item_instances", "next_item_counter"]
+const _W2_REWARD_ROW_WRITES: Array[String] = ["level", "exp", "exp_reserve",
+	"earned_attribute_points", "unspent_attribute_points", "mastery_by_family",
+	"inventory", "reward_claim_ids", "first_loot_state", "wallet"]
+
+
+## Composition owns awarding and state publication; the injected implementation
+## provides only pure staged results on detached inputs. There is no fallback
+## reward table, live actor reference, save store or writer in this contract.
+class MemoryRewardBatch extends RefCounted:
+	var profile: Dictionary = {}
+	var receipts: Array[Dictionary] = []
+	var mastery_exp: V101ConquestRewards.W2ExpCapture
+
+
+## An offer is a detached read from one exact verified primary. The
+## facade owns at most one and consumes its confirmation once.
+class FirstAdvancementOffer extends RefCounted:
+	var _plan: V101FirstAdvancement.Plan
+	var _primary: ProfileSaveStore.VerifiedV101Primary
+
+	func character_id() -> StringName:
+		return _plan.character_id
+
+	func revision() -> int:
+		return _plan.expected_revision
+
+	func values() -> Dictionary:
+		return {"character_id": String(character_id()), "profile_revision": revision(),
+			"profession": String(_plan.class_id), "rank_id": String(_plan.rank_id),
+			"level": _plan.progression().level, "refunded_points": _plan.refunded_points,
+			"reserve_released_x100": _plan.reserve_released_x100}
+
+
+class MemoryRewardStager extends RefCounted:
+	func stage(_profile_copy: Dictionary, _owner_copy: V101ProfileItems,
+			_claims_copy: Array[Dictionary], _table_copy: LevelingTable,
+			_draws: RandomNumberGenerator, diag: ValidationResult) -> MemoryRewardBatch:
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_reward_bridge", "stage",
+			"No trusted staging implementation was supplied.")
+		return null
+
+
+
+## Main-thread notification after a boundary write was joined (success or failure).
+signal async_checkpoint_finished(saved: SaveResult)
+
 var _store: ProfileSaveStore
 var _catalog: Dictionary
 var _profile: Dictionary = {}
 var _items: V101ProfileItems
 var _revision: int = 0
 var _durable_revision: int = 0
+var _menu_write_pending: bool = false
 var _reward_pilot: V101ConquestRewards.Pilot
+var _w2_playtest: V101W2PlaytestPolicy
+var _w2_memory_rewards: MemoryRewardStager
+var _w2_reward_binding_sealed := false
+var _w2_mastery_binding_enabled := false
+var _w2_award_in_progress := false
+var _w2_rank1_bound := false
+var _initialization_started := false
+var _rank1_transaction_active := false
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
 var _closed_receipt_prefix: int = 0
@@ -32,13 +92,99 @@ static func create(store: ProfileSaveStore, catalog: Dictionary, diag: Validatio
 	return runtime
 
 
+## The policy is the only source of the catalog and store for this mode.
+## A fixture reward pilot, if explicitly injected, is not owner-facing loot.
+static func create_playtest(policy: V101W2PlaytestPolicy, diag: ValidationResult,
+		fixture_reward_pilot: V101ConquestRewards.Pilot = null) -> V101ProfileRuntime:
+	if policy == null:
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "starters",
+			"An approved five-family starter table is required. No W1 fallback.")
+		return null
+	var store := policy.create_store(diag)
+	var catalog := policy.catalog(diag)
+	if store == null or not diag.is_valid():
+		return null
+	var runtime := create(store, catalog, diag, fixture_reward_pilot)
+	if runtime != null:
+		runtime._w2_playtest = policy
+	return runtime
+
+
+## Trusted, explicit composition can select memory-first awards once before the
+## first attempt on this runtime. A cold reopen may bind a new dependency; a live
+## scope cannot change engines. Never mix with the old disk-per-kill fixture.
+func bind_playtest_memory_rewards(stager: MemoryRewardStager, diag: ValidationResult) -> bool:
+	if not diag.is_valid():
+		return false
+	if (_w2_playtest == null or stager == null or _reward_pilot != null or _w2_memory_rewards != null
+			or _w2_reward_binding_sealed):
+		_w2_reward_problem(diag, "binding", "One explicit W2 reward stager before this runtime's first attempt is required.")
+		return false
+	_w2_memory_rewards = stager
+	return true
+
+
+
+## Internal composition opt-in for the earned trial only. This binds no
+## producer and never grants mastery XP. The literal owner entry does not
+## request it. A future verified composition must opt in before its first run.
+func bind_playtest_mastery(stager: MemoryRewardStager, diag: ValidationResult) -> bool:
+	if not diag.is_valid():
+		return false
+	if (not uses_w2_reward_playtest() or stager == null or stager != _w2_memory_rewards
+			or _w2_reward_binding_sealed or _w2_mastery_binding_enabled):
+		return _w2_reward_problem(diag, "mastery_binding",
+			"Mastery loadout binding requires the exact earned-trial stager before the first attempt.")
+	_w2_mastery_binding_enabled = true
+	return true
+
+
+## W2 Base path adds Base level growth (P0-WP01); the W1/stock path keeps the zero-growth profile.
+func _base_profile() -> ClassStatProfile:
+	return V101W1BattleContent.w2_base_profile() if _w2_playtest != null else V101W1BattleContent.base_profile()
+
+
+func uses_w2_playtest() -> bool:
+	return _w2_playtest != null
+
+
+func uses_w2_reward_playtest() -> bool:
+	return uses_w2_playtest() and _w2_memory_rewards != null and _store != null \
+		and _store.save_directory == V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
+
+
+## Separate internal capability, sealed before any initialization or save
+## access. The actual F5 composer does not request it in this slice.
+func bind_reward_playtest_rank1(diag: ValidationResult) -> bool:
+	if diag == null or not diag.is_valid():
+		return false
+	if _initialization_started or _w2_rank1_bound or not uses_w2_reward_playtest():
+		return _rank1_issue(diag, &"rank1_unavailable", "binding",
+			"Rank I is available only to an explicitly initialized earned-reward trial.")
+	_w2_rank1_bound = true
+	return true
+
+
+func uses_reward_playtest_rank1() -> bool:
+	return _w2_rank1_bound and uses_w2_reward_playtest()
+
+
+func shows_readonly_rank1() -> bool:
+	return uses_reward_playtest_rank1() and is_ready() and _is_rank1(selected_row())
+
+
 func initialize(initial_seed: int) -> SaveLoadResult:
+	_initialization_started = true
+	if _store.save_directory == V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY and not uses_w2_reward_playtest():
+		var rejected := SaveLoadResult.new()
+		_w2_reward_problem(rejected.diagnostics, "binding", "The reward trial requires its memory-first stager before any save access.")
+		return rejected
 	if is_ready():
 		var existing := SaveLoadResult.new()
 		existing.status = SaveLoadResult.STATUS_LOADED
 		existing.snapshot = SaveSnapshot.create(_profile)
 		return existing
-	var loaded := V101ProfileBootstrap.initialize(_store, initial_seed, _catalog)
+	var loaded := V101ProfileBootstrap.initialize(_store, initial_seed, _catalog, _w2_playtest)
 	if not loaded.has_profile():
 		return loaded
 	var candidate := loaded.snapshot.duplicate_data()
@@ -62,10 +208,15 @@ func revision() -> int:
 
 
 func durable_revision() -> int:
+	if _store != null:
+		_store.poll_async()
 	return _durable_revision
 
 
+## A write still in flight is NOT durable: this stays true until the worker is joined and committed.
 func has_checkpoint_changes() -> bool:
+	if _store != null:
+		_store.poll_async()
 	return is_ready() and (_revision != _durable_revision or _closed_receipt_prefix > 0)
 
 
@@ -115,6 +266,7 @@ func selected_row() -> Dictionary:
 
 func select_character(id: StringName, expected_revision: int, safe_boundary: bool,
 		diag: ValidationResult) -> bool:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
 	if not _items.character_ids().has(id) or not _is_base(_profile["characters"].get(String(id), {})):
@@ -135,17 +287,140 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 
 func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 		safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
 	var context := _context(diag)
 	if context == null:
 		return false
 	var result := V101LoadoutTransaction.checkpoint_menu_command(_items, _profile, _revision,
-		expected_revision, context, V101W1BattleContent.base_profile(), operation, id, safe_boundary, _store, diag)
+		expected_revision, context, _base_profile(), operation, id, safe_boundary, _store, diag)
 	if result.is_empty():
 		return false
 	_publish(result.profile, result.items, result.revision, true)
 	return true
+
+
+## Spend one earned point at the same durable boundary as other Base menu edits.
+func menu_allocate_attribute(attribute: StringName, expected_character: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	if not uses_w2_reward_playtest() or expected_character != selected_id():
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attributes",
+			"Allocation requires the selected Base character in the rewarded playtest.")
+		return false
+	var context := _context(diag)
+	if context == null:
+		return false
+	if not context.allocation.allocate(attribute, 1):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attributes",
+			"A supported attribute and one unspent point are required.")
+		return false
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(expected_character)]
+	row["attribute_allocations"] = context.allocation.allocations()
+	row["unspent_attribute_points"] = context.allocation.unspent()
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
+## An equipped/Pack weapon on any playable Base, or a withdrawable Stash weapon,
+## keeps an entry into Conquest. Read the same catalog as the Start boundary.
+func protects_last_weapon(id: StringName) -> bool:
+	if not _supports_weapon(id):
+		return false
+	var stash := stash_ids()
+	for character: StringName in _items.character_ids():
+		var row: Dictionary = _profile["characters"][String(character)]
+		if not _is_base(row):
+			continue
+		var candidates := _items.inventory(character)
+		candidates.erase(id)
+		if candidates.size() < V101ProfileItems.PACK_CAPACITY:
+			candidates.append_array(stash)
+		candidates.append(StringName(_items.equipment(character).get(&"weapon", &"")))
+		for alternative: StringName in candidates:
+			if _supports_weapon(alternative):
+				var template: V101ItemTemplate = _catalog[_items.item(alternative).template_id()]
+				if template.is_eligible(&"base", &"base", int(row["level"])):
+					return false
+	return true
+
+
+## Never publish a removed item or credited wallet before the durable checkpoint.
+func menu_salvage_pack(id: StringName, expected_character: StringName, expected_revision: int,
+		safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	var character := selected_id()
+	if character != expected_character or not has_selected_base():
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "salvage",
+			"Salvage requires the confirmed selected Base character.")
+		return false
+	if _items.inventory(character).has(id) and protects_last_weapon(id):
+		diag.add(CODE_LAST_PLAYABLE_WEAPON, "v101_profile_runtime", "salvage.item",
+			"Keep at least one weapon that a playable Base character can equip.")
+		return false
+	var staged := _items.stage_salvage_pack(character, id, safe_boundary, diag)
+	if staged == null:
+		return false
+	var owned := _items.item(id)
+	if owned == null:
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "salvage.item",
+			"Salvage requires a validated committed item.")
+		return false
+	var payout := _SalvagePayouts.for_quality(owned.quality_id())
+	if payout.x <= 0 or payout.y <= 0:
+		diag.add(ValidationResult.CODE_UNKNOWN_KIND, "v101_profile_runtime", "salvage.quality",
+			"No salvage payout for this quality.")
+		return false
+	var wallet := _salvage_wallet_credit(selected_row().get("wallet"), payout, diag)
+	if wallet.is_empty():
+		return false
+	var fields := V101ItemWireCodec.encode_item_fields(staged, diag)
+	if not diag.is_valid():
+		return false
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(character)]
+	row.merge(V101ItemWireCodec.encode_location(staged, character), true)
+	row["wallet"] = wallet
+	candidate.merge(fields, true)
+	return _commit_menu_update(candidate, staged, expected_revision, diag)
+
+
+func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
+		expected_revision: int, diag: ValidationResult) -> bool:
+	_menu_write_pending = true
+	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	_menu_write_pending = false
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return false
+	_publish(candidate, staged, expected_revision + 1, true)
+	return true
+
+
+static func _salvage_wallet_credit(raw: Variant, payout: Vector2i, diag: ValidationResult) -> Dictionary:
+	var credited := {}
+	if not raw is Dictionary or raw.size() != 2:
+		diag.add(ValidationResult.CODE_UNKNOWN_KIND, "v101_profile_runtime", "salvage.wallet", "Invalid wallet.")
+		return credited
+	for key: String in ["gold", "cogs"]:
+		var wire: Variant = raw.get(key)
+		if not wire is String or wire.length() > str(_SALVAGE_WALLET_LIMIT).length() or not wire.is_valid_int():
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "salvage.wallet." + key,
+				"Expected an exact decimal balance.")
+			return {}
+		var balance := int(wire)
+		var increment := payout.x if key == "gold" else payout.y
+		if balance < 0 or str(balance) != wire or balance > _SALVAGE_WALLET_LIMIT - increment:
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "salvage.wallet." + key,
+				"Salvage would exceed the wallet limit or use an invalid balance.")
+			return {}
+		credited[key] = str(balance + increment)
+	return credited
 
 
 ## The live exception is an occupied, eligible W1 Weapon replacement, not a
@@ -155,31 +430,41 @@ func can_swap_live_weapon(outgoing: StringName, incoming: StringName) -> bool:
 		return false
 	if equipped_items().get(&"weapon") != outgoing or not inventory_ids().has(incoming):
 		return false
-	var old := _item_row(outgoing)
-	var next := _item_row(incoming)
-	return (old.get("slot_id") == "weapon" and V101W1BattleContent.FAMILIES.has(StringName(old.get("weapon_family", "")))
-		and next.get("slot_id") == "weapon" and V101W1BattleContent.FAMILIES.has(StringName(next.get("weapon_family", ""))))
+	return _supports_weapon(outgoing) and _supports_weapon(incoming)
+
+
+func _supports_weapon(id: StringName) -> bool:
+	var row := _item_row(id)
+	var family := StringName(row.get("weapon_family", ""))
+	if row.get("slot_id") != "weapon":
+		return false
+	if _w2_playtest == null:
+		return V101W1BattleContent.FAMILIES.has(family)
+	var stored := item(id)
+	return (stored != null and V101ItemTemplate.TRIAL_FAMILIES.has(family)
+		and stored.roll_schema_version() == V101ItemTemplate.ROLL_SCHEMA_V2
+		and stored.template_id() == V101W2TrialWeaponDefinitions.schema2_template_id(family))
 
 
 ## Called by the selected live actor's trusted phase-0 transaction. Use the
 ## current revision/rolls/rewards, not the full profile from the old Pack view.
 func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: SimulationHost,
 		actor_ref: ActorRef, prepare_binding: Callable, diag: ValidationResult) -> bool:
+	_settle()
 	if (host == null or host.attempt_id() != selected_attempt_counter()
 			or not host.can_prepare_weapon_rebind(actor_ref) or not prepare_binding.is_valid()
 			or not can_swap_live_weapon(outgoing, incoming)):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Weapon or actor no longer eligible.")
 		return false
-	var context := _context(diag)
+	var context := _context(diag, {}, host.attempt_id(), actor_ref)
 	if context == null:
 		return false
 	var actor := host.actor_state(actor_ref)
-	context.actor_ref = actor_ref.duplicate_ref()
 	var prefix := _closed_receipt_prefix
 	var retire := prefix > 0 and prefix <= _receipt_count()
 	var staged_profile := _without_receipt_prefix(prefix) if retire else _profile
-	var guarded_prepare := func(family: StringName, binding_diag: ValidationResult) -> Callable:
-		var completed: Callable = prepare_binding.call(family, binding_diag)
+	var guarded_prepare := func(candidate: Variant, binding_diag: ValidationResult) -> Callable:
+		var completed: Callable = prepare_binding.call(candidate, binding_diag)
 		if not host.weapon_rebind_in_progress():
 			binding_diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Prepared host ticket is required for publication.")
 			return Callable()
@@ -206,7 +491,172 @@ func menu_stats(diag: ValidationResult) -> StatBlock:
 	var rows := contributions(diag)
 	if not diag.is_valid():
 		return null
-	return StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), int(selected_row()["level"]), rows, diag)
+	return StatCalculator.calculate_v101(_base_profile(), int(selected_row()["level"]), rows, diag)
+
+
+func playtest_binding(diag: ValidationResult, expected_attempt: int = -1) -> V101W2PlaytestPolicy.BoundLoadout:
+	if not uses_w2_playtest() or not has_selected_base():
+		return null
+	var context := _context(diag, {}, expected_attempt)
+	if context == null:
+		return null
+	return V101LoadoutTransaction.resolve_playtest_binding(_items, context, diag)
+
+
+## Detached menu evidence only. It does not mint an offer or authorize
+## a save; prepare/confirm still verify their own exact primary.
+func first_advancement_status() -> Dictionary:
+	if not uses_reward_playtest_rank1() or not is_ready():
+		return {}
+	var row := selected_row()
+	var out := {"class_id": StringName(row["class_id"]), "rank_id": StringName(row["rank_id"]),
+		"level": int(row["level"]), "reserve_x100": int(row["exp_reserve"]),
+		"verified_primary": false, "foundation": &"unknown", "durable_revision": 0,
+		"reason": &"unavailable", "professions": {}}
+	var changed := has_checkpoint_changes()
+	var world: Dictionary = row["world_progress"]
+	if changed:
+		out.reason = &"pending"
+		if world.get("conquest_complete", false):
+			out.foundation = &"pending_save"
+		return out
+	var diag := ValidationResult.new()
+	var primary := _store.capture_verified_v101_primary(diag)
+	if primary == null or primary.data() != _profile or _durable_revision <= 0:
+		out.reason = &"recovery_only"
+		return out
+	out.verified_primary = true
+	if not world.get("conquest_complete", false):
+		out.foundation = &"not_cleared"
+	elif V101FirstAdvancement.from_durable_world(selected_id(), _durable_revision, world, diag) != null:
+		out.foundation = &"durable_clear"
+		out.durable_revision = _durable_revision
+	if _is_rank1(row):
+		out.reason = &"already_specialized"
+	elif _is_base(row):
+		if int(row["level"]) < AttributeAllocation.BASE_CAP:
+			out.reason = &"level_insufficient"
+		elif out.foundation != &"durable_clear":
+			out.reason = &"pending"
+		else:
+			out.reason = &"equipment_incompatible"
+			for profession: StringName in V101ItemTemplate.CLASSES:
+				if profession == &"base":
+					continue
+				var eligibility := ValidationResult.new()
+				var allowed := _items.validate_eligibility(selected_id(), profession,
+					AttributeAllocation.RANK_1, int(row["level"]), eligibility)
+				out.professions[profession] = &"eligible" if allowed else &"equipment_incompatible"
+				if allowed:
+					out.reason = &"eligible"
+	return out
+
+
+## Readiness is requested on a specific menu choice, not on every render.
+## A backup-only recovery never supplies a quote or substitutes its data.
+func prepare_first_advancement(character: StringName, profession: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> FirstAdvancementOffer:
+	_settle()
+	if not _rank1_scope(character, expected_revision, safe_boundary, diag):
+		return null
+	_rank1_transaction_active = true
+	var staged := _stage_rank1(character, profession, expected_revision, null, diag)
+	_rank1_transaction_active = false
+	return staged.get("offer")
+
+
+func confirm_first_advancement(offer: FirstAdvancementOffer, safe_boundary: bool,
+		diag: ValidationResult) -> bool:
+	_settle()
+	if diag == null or not diag.is_valid():
+		return false
+	if offer == null or offer._plan == null or offer._primary == null:
+		return _rank1_issue(diag, &"rank1_stale", "confirmation", "A current exact quote is required.")
+	if not _rank1_scope(offer.character_id(), offer.revision(), safe_boundary, diag):
+		return false
+	_rank1_transaction_active = true
+	var staged := _stage_rank1(offer.character_id(), offer._plan.class_id,
+		offer.revision(), offer._primary, diag)
+	var accepted := false
+	if not staged.is_empty() and staged.offer.values() == offer.values():
+		var saved := _store.save_snapshot(SaveSnapshot.create(staged.profile), offer._primary)
+		diag.merge(saved.diagnostics)
+		if saved.succeeded():
+			_publish(staged.profile, staged.owner, _revision + 1, true)
+			accepted = true
+	elif diag.is_valid():
+		_rank1_issue(diag, &"rank1_stale", "confirmation", "The original quote changed.")
+	_rank1_transaction_active = false
+	return accepted
+
+
+func _rank1_scope(character: StringName, revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	if diag == null or not diag.is_valid():
+		return false
+	if not uses_reward_playtest_rank1():
+		return _rank1_issue(diag, &"rank1_unavailable", "binding", "The earned trial rank capability is not bound.")
+	if not _check_menu(revision, safe_boundary, diag):
+		return false
+	if character != selected_id() or not has_selected_base() or has_checkpoint_changes() or _durable_revision <= 0:
+		return _rank1_issue(diag, &"rank1_stale", "scope",
+			"Select the same clean, durably committed Base character.")
+	return true
+
+
+func _stage_rank1(character: StringName, profession: StringName, revision: int,
+		expected_primary: ProfileSaveStore.VerifiedV101Primary, diag: ValidationResult) -> Dictionary:
+	var primary := _store.capture_verified_v101_primary(diag)
+	if primary == null:
+		return {}
+	var candidate := primary.data()
+	if candidate != _profile or (expected_primary != null and not expected_primary.matches(primary)):
+		_rank1_issue(diag, ProfileSaveStore.CODE_V101_PRIOR_PRIMARY, "primary",
+			"The exact verified primary must still match the current profile and quote.")
+		return {}
+	var row: Dictionary = candidate["characters"][String(character)]
+	var foundation := V101FirstAdvancement.from_durable_world(
+		character, _durable_revision, row["world_progress"], diag)
+	var record := ProgressionRecord.from_dict(row, ExpFixtureData.w1_table(), diag)
+	var allocation := AttributeAllocation.restore(int(row["level"]), &"base", int(row["earned_attribute_points"]),
+		row["attribute_allocations"], int(row["unspent_attribute_points"]), diag)
+	if foundation == null or record == null or allocation == null or not diag.is_valid():
+		return {}
+	var character_input := V101FirstAdvancement.capture_character(character, revision, &"base", &"base",
+		record, allocation, int(row["exp_reserve"]), diag)
+	# No authored Rank I leveling policy is bound: leave the entire reserve banked.
+	var plan := V101FirstAdvancement.stage(character_input, foundation, profession, null, diag)
+	if plan == null:
+		return {}
+	var progress := plan.progression()
+	var refunded := plan.allocation()
+	var eligibility := ValidationResult.new()
+	if not _items.validate_eligibility(character, plan.class_id, plan.rank_id, progress.level, eligibility):
+		_rank1_issue(diag, &"rank1_equipment_incompatible", "equipment",
+			"Choose a profession compatible with the equipped item; no item will be relocated.")
+		return {}
+	row["class_id"] = String(plan.class_id)
+	row["rank_id"] = String(plan.rank_id)
+	row["level"] = progress.level
+	row["exp"] = progress.exp_points
+	row["exp_reserve"] = plan.reserve_remaining_x100
+	row["earned_attribute_points"] = refunded.earned()
+	row["unspent_attribute_points"] = refunded.unspent()
+	row["attribute_allocations"] = refunded.allocations()
+	diag.merge(_store.validate_v101_candidate(candidate))
+	if not diag.is_valid():
+		return {}
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
+	if owner == null or not diag.is_valid():
+		return {}
+	var offer := FirstAdvancementOffer.new()
+	offer._plan = plan
+	offer._primary = primary
+	return {"offer": offer, "profile": candidate, "owner": owner}
+
+
+static func _rank1_issue(diag: ValidationResult, kind: StringName, field: String, message: String) -> bool:
+	diag.add(kind, "first_advancement", field, message)
+	return false
 
 
 func has_selected_base() -> bool:
@@ -214,10 +664,56 @@ func has_selected_base() -> bool:
 
 
 func can_start_conquest() -> bool:
-	return has_selected_base() and V101W1BattleContent.FAMILIES.has(weapon_family())
+	if not has_selected_base():
+		return false
+	if _w2_playtest == null:
+		return V101W1BattleContent.FAMILIES.has(weapon_family())
+	return _supports_weapon(StringName(equipped_items().get(&"weapon", &"")))
 
 
 ## Presentation consumes detached values. No runtime actor or item owner escapes.
+## Menu-only stash UI asks for detached display rows separately; never scan
+## the shared stash on every combat state publication.
+func stash_projection() -> Array[Dictionary]:
+	var stash: Array[Dictionary] = []
+	if has_selected_base():
+		for id: StringName in stash_ids():
+			stash.append(_item_row(id))
+	return stash
+
+
+## Read-only inspection for a visible, owned copy. Keep roll rows out of the combat model.
+func inspect_item(id: StringName, expected_character: StringName, include_stash: bool) -> Dictionary:
+	if not has_selected_base() or selected_id() != expected_character:
+		return {}
+	var gear := equipped_items()
+	if not inventory_ids().has(id) and not gear.values().has(id) and not (include_stash and stash_ids().has(id)):
+		return {}
+	var candidate := _inspection_row(id)
+	if candidate.is_empty():
+		return {}
+	var equipped_id: StringName = StringName(gear.get(StringName(candidate["slot_id"]), &""))
+	return {"selected": candidate, "equipped": _inspection_row(equipped_id) if equipped_id != &"" else {}}
+
+
+func _inspection_row(id: StringName) -> Dictionary:
+	var row := _item_row(id)
+	if row.is_empty():
+		return row
+	var stored := item(id)
+	row["main_rolls"] = _inspection_roll_rows(stored.main_stats())
+	row["affixes"] = _inspection_roll_rows(stored.affixes())
+	return row
+
+
+static func _inspection_roll_rows(rows: Array[ItemRolledValue]) -> Array[Dictionary]:
+	var detached: Array[Dictionary] = []
+	for roll: ItemRolledValue in rows:
+		detached.append({"affix_id": String(roll.affix_id), "stat_id": String(roll.stat_id),
+			"kind": String(roll.kind), "value": roll.value})
+	return detached
+
+
 func menu_projection() -> Dictionary:
 	var roster: Array[Dictionary] = []
 	var characters: Dictionary = _profile.get("characters", {})
@@ -228,9 +724,13 @@ func menu_projection() -> Dictionary:
 		if _is_base(row):
 			roster.append({"character_id": id, "class_id": "base", "ready": true,
 				"level": int(row["level"]), "selected": String(selected_id()) == id})
+		elif uses_reward_playtest_rank1() and _is_rank1(row):
+			roster.append({"character_id": id, "class_id": row["class_id"], "rank_id": row["rank_id"],
+				"ready": false, "level": int(row["level"]), "selected": String(selected_id()) == id})
 	var pack: Array[Dictionary] = []
 	var gear: Dictionary = {}
-	if has_selected_base():
+	var visible := has_selected_base() or shows_readonly_rank1()
+	if visible:
 		for id: StringName in inventory_ids():
 			pack.append(_item_row(id))
 		var slots := equipped_items()
@@ -239,16 +739,23 @@ func menu_projection() -> Dictionary:
 				gear[String(slot)] = _item_row(slots[slot])
 	return {"available_characters": roster, "inventory": pack, "equipment": gear,
 		"equipment_slots": V101ItemTemplate.SLOT_ORDER.duplicate(),
-		"weapon_family": String(weapon_family()) if has_selected_base() else ""}
+		"weapon_family": String(weapon_family()) if visible else ""}
 
 
 ## Reserve the high-water mark in both recoverable copies before combat starts.
 ## A successful first promotion consumes the ID even if backup replication fails.
 func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> int:
+	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag) or not can_start_conquest():
 		if diag.is_valid():
 			diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attempt", "Select Base and equip a W1 weapon.")
 		return 0
+	if _w2_playtest != null and playtest_binding(diag) == null:
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "attempt", "No complete equipped W2 binding.")
+		return 0
+	if _w2_playtest != null:
+		_w2_reward_binding_sealed = true
 	var attempt := int(selected_row()["attempt_counter"]) + 1
 	if not SaveWireNumbers.is_safe_integer(attempt):
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attempt", "Attempt counter exhausted.")
@@ -269,13 +776,14 @@ func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: Validati
 
 
 func has_reward_pilot() -> bool:
-	return _reward_pilot != null
+	return _reward_pilot != null or _w2_memory_rewards != null
 
 
 ## D11 phase 5(b)/(c): accepted kills and any level reconciliation publish
 ## once in memory. D07 checkpoint_current persists this whole state later.
 func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player: ActorRef,
 		table: LevelingTable, rng: RandomNumberGenerator, diag: ValidationResult) -> Array[Dictionary]:
+	_settle()
 	var none: Array[Dictionary] = []
 	if not has_reward_pilot() or not has_selected_base() or not diag.is_valid():
 		return none
@@ -288,6 +796,8 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 	# Collection requires live scope metadata: retired spawn→actor mappings
 	# are gone, including prior waves/cycles of this same generation/attempt.
 	var claims := V101ConquestRewards.collect(step, director, player)
+	if _w2_memory_rewards != null:
+		return _apply_memory_playtest_rewards(step, director, player, claims, table, rng, diag)
 	var staged := V101ConquestRewards.stage(_profile, _items, claims, table, _reward_pilot, rng, diag)
 	if staged.is_empty():
 		return none
@@ -298,20 +808,389 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 	var context := _context(diag, candidate)
 	if context == null:
 		return none
-	var rows := V101LoadoutTransaction.resolve(staged.items, context, diag)
+	if _w2_playtest != null:
+		if not _checkpoint_playtest_rewards(staged, context, director.session.host(), player, diag):
+			return none
+	else:
+		var rows := V101LoadoutTransaction.resolve(staged.items, context, diag)
+		if not diag.is_valid():
+			return none
+		var live := director.session.host().actor_state(player)
+		if live != null and live.is_alive() and live.level() != context.level:
+			var preview := live.preview_stat_inputs_v101(context.level, rows)
+			diag.merge(preview.diagnostics)
+			if not preview.accepted:
+				return none
+			var changed := live.change_stat_inputs_v101(context.level, rows)
+			assert(changed.accepted and changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
+		_publish(candidate, staged.items, _revision + 1)
+	rng.state = int(staged.rng_state)
+	return staged.events
+
+
+## The source is this host's completed typed step, not presentation or a caller's
+## requested item/XP action. No disk operation or receipt compaction occurs here.
+func _apply_memory_playtest_rewards(step: StepResult, director: ConquestDirector, player: ActorRef,
+		claims: Array[Dictionary], table: LevelingTable, rng: RandomNumberGenerator,
+		diag: ValidationResult) -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	var host := director.session.host()
+	# The host increments its next tick before stepped/phase-5 observers.
+	if (not step.ran or step.tick + 1 != host.tick() or host.is_quiescent() or not director.session.is_running()
+			or player == null or not player.equals(director.player) or player.generation != step.generation
+			or table == null or rng == null or _w2_award_in_progress):
+		_w2_reward_problem(diag, "scope", "Expected the current typed step and selected actor.")
+		return none
+	_w2_award_in_progress = true
+	var rewards := _stage_memory_reward_step(step, director.session, player, claims, table, rng, diag)
+	_w2_award_in_progress = false
+	return rewards
+
+
+func _stage_memory_reward_step(step: StepResult, session: CombatSession, player: ActorRef,
+		claims: Array[Dictionary], table: LevelingTable, rng: RandomNumberGenerator,
+		diag: ValidationResult) -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	var host := session.host()
+	var selected := String(selected_id())
+	var current_row := selected_row()
+	var fresh: Array[Dictionary] = []
+	var keys: Array[String] = []
+	var last_actor_id: int = 0
+	for claim: Dictionary in claims:
+		var source_id := int(claim.get("actor_id", 0))
+		var scope := RewardEntitlementKey.create(StringName(claim.get("character_id", "")),
+			int(claim.get("attempt_id", 0)), StringName(claim.get("spawn_id", "")))
+		if (source_id <= last_actor_id or not scope.is_valid() or scope.character_id != step.character_id
+				or scope.attempt_id != step.attempt_id):
+			_w2_reward_problem(diag, "claim", "Authoritative death claims must be unique and in actor order.")
+			return none
+		last_actor_id = source_id
+		var key := scope.to_string_key()
+		if current_row["reward_claim_ids"].has(key):
+			continue
+		if keys.has(key):
+			_w2_reward_problem(diag, "claim", "Multiple deaths claimed the same spawn receipt.")
+			return none
+		keys.append(key)
+		fresh.append(claim.duplicate(true))
+	if fresh.is_empty():
+		return none
+
+	var live := host.actor_state(player)
+	var old_context := _context(diag, {}, step.attempt_id, player)
+	if old_context == null:
+		return none
+	var previous := V101LoadoutTransaction.resolve_playtest_binding(_items, old_context, diag)
+	if previous == null or not diag.is_valid():
+		return none
+	if not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"])):
+		_w2_reward_problem(diag, "family", "Current live actor or exact retired-family witness must match the equipped binding.")
+		return none
+	# V101ProfileItems is staged-copy only: every stage_* call returns a new graph and
+	# never mutates this one, so the live owner is safe to hand to the stager. It equals
+	# a fresh decode of _profile (same revision), without the per-step decode cost.
+	var detached_owner := _items
+	var draws := RandomNumberGenerator.new()
+	draws.seed = rng.seed
+	draws.state = rng.state
+	var initial_revision := _revision
+	var before_rng := rng.state
+	var source_seed := rng.seed
+	var detached_table := LevelingTable.create(table.label, table.max_level, table.threshold_constant,
+		table.threshold_linear, table.threshold_quadratic, table.exp_scale_pct_per_wave, table.base_exp, table.boss_exp)
+	var staged := _w2_memory_rewards.stage(snapshot(), detached_owner, fresh.duplicate(true), detached_table, draws, diag)
+	if staged == null or not diag.is_valid():
+		if diag.is_valid():
+			_w2_reward_problem(diag, "stage", "A fresh trusted batch requires an explicit result.")
+		return none
+	if (_revision != initial_revision or host.tick() != step.tick + 1 or host.actor_state(player) != live
+			or draws.seed != source_seed or rng.seed != source_seed or rng.state != before_rng
+			or not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"]))):
+		_w2_reward_problem(diag, "scope", "Live ownership, actor or RNG changed during staging.")
+		return none
+
+	var candidate := staged.profile.duplicate(true)
+	if _w2_mastery_binding_enabled:
+		# The ordinary stager is never a bank authority in the opted-in path.
+		# Use the previously accepted bank unless both exact witnesses agree.
+		var characters: Variant = candidate.get("characters")
+		if characters is Dictionary and characters.get(selected) is Dictionary:
+			characters[selected]["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
+	var receipts: Array[Dictionary] = []
+	receipts.assign(staged.receipts)  # Read proposals; never recurse into arbitrary producer metadata.
+	# check_items=false is valid ONLY because this same function decodes the candidate with
+	# V101ItemWireCodec.decode below and returns on a null owner or invalid diag before _publish.
+	# Do not move _publish or that decode check ahead of this point.
+	diag.merge(_store.validate_v101_candidate(candidate, false))
 	if not diag.is_valid():
 		return none
-	var live := director.session.host().actor_state(player)
-	if live != null and live.is_alive() and live.level() != context.level:
-		var preview := live.preview_stat_inputs_v101(context.level, rows)
+	if not _valid_memory_reward_delta(candidate, selected, current_row, fresh, keys, receipts, table, diag):
+		return none
+	if _w2_mastery_binding_enabled and staged.mastery_exp != null:
+		var next_row: Dictionary = candidate["characters"][selected]
+		var bank := V101W2MasteryRewardCredit.reconcile(current_row, next_row, fresh, receipts,
+			table, staged.mastery_exp, session, step, player)
+		if bank != next_row["mastery_by_family"]:
+			next_row["mastery_by_family"] = bank
+			if not _store.validate_v101_candidate(candidate, false).is_valid():
+				# The ordinary candidate already passed in this exact scope.
+				next_row["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
+	var context := _context(diag, candidate, step.attempt_id, player)
+	if owner == null or context == null or not diag.is_valid():
+		return none
+	var paired := V101LoadoutTransaction.resolve_playtest_binding(owner, context, diag)
+	if paired == null or paired.family != previous.family or not diag.is_valid():
+		if diag.is_valid():
+			_w2_reward_problem(diag, "family", "A reward cannot install a different equipped family.")
+		return none
+
+	var preview: StatChangeResult = null
+	# The exact retired player authorizes persistence for the next spawn,
+	# never level preview, HP change or resurrection of the removed body.
+	if live != null and (context.level != live.level()
+			or not live.final_stats().equals(paired.final_stats)
+			or not _matches_mastery_stamp(live, paired.mastery)):
+		preview = live.preview_stat_inputs_v101(context.level, paired.rows, paired.primary, paired.mastery)
 		diag.merge(preview.diagnostics)
 		if not preview.accepted:
 			return none
-		var changed := live.change_stat_inputs_v101(context.level, rows)
+	if (_revision != initial_revision or host.tick() != step.tick + 1 or host.actor_state(player) != live
+			or rng.seed != source_seed or rng.state != before_rng
+			or not _matches_current_reward_binding(host, step, player, live, previous, int(current_row["level"]))):
+		_w2_reward_problem(diag, "scope", "Live state changed while validating the staged reward.")
+		return none
+	var events := _memory_reward_events(receipts, candidate, selected, current_row)
+	# Final mutation window is synchronous. No dependency, signal or IO call
+	# occurs between stat/HP authority, ownership revision and RNG publication.
+	if preview != null:
+		var changed := live.change_stat_inputs_v101(context.level, paired.rows, paired.primary, paired.mastery)
+		if not changed.accepted:
+			diag.merge(changed.diagnostics)
+			return none
+		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
+	_publish(candidate, owner, _revision + 1)
+	rng.state = draws.state
+	return events
+
+
+## Staged receipts belong to the private reward dependency. Publish a fresh,
+## scalar palette instead of recursively copying or exposing that object graph.
+## The actual accepted wallet arc bounds displayed credits across the whole batch.
+func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
+		selected: String, previous: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var admitted: Dictionary = candidate["item_instances"]
+	var committed_wallet: Dictionary = candidate["characters"][selected]["wallet"]
+	var original_wallet: Dictionary = previous["wallet"]
+	var remaining := {"gold": int(committed_wallet["gold"]) - int(original_wallet["gold"]),
+		"cogs": int(committed_wallet["cogs"]) - int(original_wallet["cogs"])}
+	for draft: Dictionary in receipts:
+		var status := _public_reward_id(draft.get("loot_status"))
+		if status not in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED,
+				LootDelivery.STATUS_NO_DROP, LootDelivery.STATUS_INVALID]:
+			status = LootDelivery.STATUS_INVALID
+		var item_id := _public_reward_id(draft.get("loot_item_instance_id"))
+		var wire_item: Dictionary = admitted.get(String(item_id), {})
+		if status == LootDelivery.STATUS_ADMITTED and wire_item.is_empty():
+			status = LootDelivery.STATUS_INVALID
+		var template_id := &""
+		if status == LootDelivery.STATUS_ADMITTED:
+			template_id = _public_reward_id(wire_item.get("template_id"))
+		elif status == LootDelivery.STATUS_REJECTED:
+			template_id = _public_reward_id(draft.get("loot_template_id"))
+		var template: V101ItemTemplate = _catalog.get(template_id)
+		if template == null:
+			template_id = &""
+			if status in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED]:
+				status = LootDelivery.STATUS_INVALID
+		var event := {"spawn_id": String(draft["spawn_id"]),
+			"origin_family": String(draft["origin_family"]), "exp": _public_reward_integer(draft["exp"]),
+			"loot_status": status, "loot_template_id": String(template_id)}
+		if status == LootDelivery.STATUS_ADMITTED:
+			event["loot_item_instance_id"] = String(item_id)
+		if template != null:
+			# Optional W2 loot descriptors come from matching catalog/item
+			# values, not unchecked strings or extra producer fields.
+			if draft.has("loot_family_id"):
+				event["loot_family_id"] = String(template.weapon_family_id)
+			var quality := _public_reward_id(wire_item.get("quality_id")) if status == LootDelivery.STATUS_ADMITTED \
+				else _public_reward_id(draft.get("loot_quality_id"))
+			if draft.has("loot_quality_id") and template.allowed_quality_ids.has(quality):
+				event["loot_quality_id"] = String(quality)
+			if typeof(draft.get("loot_first_ordinary_offer")) == TYPE_BOOL:
+				event["loot_first_ordinary_offer"] = draft["loot_first_ordinary_offer"]
+		elif status == LootDelivery.STATUS_NO_DROP or status == LootDelivery.STATUS_INVALID:
+			# Existing typed producer can intentionally emit empty descriptors.
+			if draft.get("loot_family_id") == "":
+				event["loot_family_id"] = ""
+			if draft.get("loot_quality_id") == "":
+				event["loot_quality_id"] = ""
+			if typeof(draft.get("loot_first_ordinary_offer")) == TYPE_BOOL and not draft["loot_first_ordinary_offer"]:
+				event["loot_first_ordinary_offer"] = false
+		if status == LootDelivery.STATUS_REJECTED:
+			var rejection := _public_reward_id(draft.get("loot_rejection_reason"))
+			if rejection in [V101ProfileItems.CODE_FULL, &"item_counter_exhausted"]:
+				event["loot_rejection_reason"] = String(rejection)
+		elif status == LootDelivery.STATUS_INVALID:
+			var loot_error := _public_reward_id(draft.get("loot_error"))
+			if loot_error in [&"invalid_w2_equipment_claim", &"unknown_w2_equipment_group", &"w2_equipment_draw_exhausted"]:
+				event["loot_error"] = String(loot_error)
+		var raw_wallet: Variant = draft.get("wallet_credit")
+		if raw_wallet is Dictionary:
+			var wallet := {"gold": 0, "cogs": 0, "capped_gold": 0, "capped_cogs": 0}
+			for coin: String in V101ProfileSaveCodec.WALLET_FIELDS:
+				var paid := mini(remaining[coin], _public_reward_integer(raw_wallet.get(coin)))
+				remaining[coin] -= paid
+				wallet[coin] = paid
+				var capped := "capped_" + coin
+				wallet[capped] = _public_reward_integer(raw_wallet.get(capped))
+			var error := _public_reward_id(raw_wallet.get("error"))
+			if error in [V101CurrencyRoll.ERROR_UNKNOWN_GROUP, V101CurrencyRoll.ERROR_INVALID_CLAIM,
+					V101CurrencyRoll.ERROR_DRAW_EXHAUSTED]:
+				wallet["error"] = String(error)
+			event["wallet_credit"] = wallet
+		result.append(event)
+	return result
+
+
+static func _public_reward_integer(raw: Variant) -> int:
+	# Do not coerce strings, bools or floats, even if they look numeric.
+	return clampi(raw, 0, SaveWireNumbers.MAX_SAFE_INTEGER) if typeof(raw) == TYPE_INT else 0
+
+
+static func _public_reward_id(raw: Variant) -> StringName:
+	if (not raw is String and not raw is StringName) or String(raw).length() > 128:
+		return &""
+	return StringName(raw)
+
+
+func _matches_current_reward_binding(host: SimulationHost, step: StepResult, player: ActorRef,
+		live: ActorCombatState, pair: V101W2PlaytestPolicy.BoundLoadout, level: int) -> bool:
+	if live == null:
+		var retired := host.retired_w2_player_for_step(step, player)
+		return retired != null and retired.family_id() == pair.family and retired.level() == level
+	if (not live.is_alive() or live.level() != level or not live.final_stats().equals(pair.final_stats)
+			or not _matches_mastery_stamp(live, pair.mastery)):
+		return false
+	if host.equipped_weapon_active_status(player).get("family", &"") != pair.family:
+		return false
+	var primary := live.effective_primary_snapshot()
+	if primary == null or primary.family_id() != pair.family:
+		return false
+	for attribute: StringName in AttributeAllocation.IDS:
+		if primary.value_q(attribute) != pair.primary.value_q(attribute):
+			return false
+	return true
+
+
+static func _matches_mastery_stamp(live: ActorCombatState, expected: W2MasteryCombatStamp) -> bool:
+	var installed := live.mastery_combat_stamp()
+	return installed == null if expected == null else expected.equals(installed)
+
+
+func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previous: Dictionary,
+		fresh: Array[Dictionary], keys: Array[String], receipts: Array[Dictionary],
+		table: LevelingTable, diag: ValidationResult) -> bool:
+	for k: String in _profile:
+		if k not in _W2_REWARD_ROOT_WRITES and _profile[k] != candidate[k]:
+			return _w2_reward_problem(diag, k, "Awards cannot rewrite unrelated profile fields.")
+	var before_characters: Dictionary = _profile.characters
+	var after_characters: Dictionary = candidate.characters
+	if before_characters.size() != after_characters.size():
+		return _w2_reward_problem(diag, "characters", "Awards cannot create or remove characters.")
+	for id: String in before_characters:
+		if not after_characters.has(id) or (id != selected and before_characters[id] != after_characters[id]):
+			return _w2_reward_problem(diag, "characters", "Awards cannot change another character.")
+	var row: Dictionary = after_characters[selected]
+	for k: String in previous:
+		if k not in _W2_REWARD_ROW_WRITES and previous[k] != row[k]:
+			return _w2_reward_problem(diag, k, "Awards cannot rewrite unrelated selected-character fields.")
+	if (int(row["level"]) < int(previous["level"]) or int(row["exp_reserve"]) < int(previous["exp_reserve"])
+			or (row["level"] == previous["level"] and int(row["exp"]) < int(previous["exp"]))
+			or ProgressionRecord.from_dict(row, table, diag) == null):
+		return _w2_reward_problem(diag, "progression", "Invalid or decreasing accepted progression.")
+	if (row["first_loot_state"] != previous["first_loot_state"]
+			and not (previous["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
+				and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_CONSUMED)):
+		return _w2_reward_problem(diag, "first_loot_state", "An already settled first loot cannot be changed.")
+	for field: String in V101ProfileSaveCodec.WALLET_FIELDS:
+		if int(row["wallet"][field]) < int(previous["wallet"][field]):
+			return _w2_reward_problem(diag, "wallet", "A reward cannot spend currency.")
+	for family: String in previous["mastery_by_family"]:
+		if int(row["mastery_by_family"].get(family, -1)) < int(previous["mastery_by_family"][family]):
+			return _w2_reward_problem(diag, "mastery", "Previously earned mastery cannot be lost.")
+	var receipt_ids: Array = previous["reward_claim_ids"].duplicate()
+	receipt_ids.append_array(keys)
+	if receipts.size() != fresh.size() or row["reward_claim_ids"] != receipt_ids:
+		return _w2_reward_problem(diag, "receipts", "Exactly one ordered receipt per fresh authoritative death is required.")
+
+	var old_counter := int(_profile.next_item_counter)
+	var issued: Array[String] = []
+	var old_items: Dictionary = _profile.item_instances
+	var new_items: Dictionary = candidate.item_instances
+	for id: String in old_items:
+		if not new_items.has(id) or new_items[id] != old_items[id]:
+			return _w2_reward_problem(diag, "items", "A reward cannot rewrite existing item identities or rolls.")
+	for index: int in receipts.size():
+		var event := receipts[index]
+		if (event.get("spawn_id") != String(fresh[index]["spawn_id"])
+				or event.get("origin_family") != String(fresh[index]["origin_family"])
+				or typeof(event.get("exp")) != TYPE_INT or event["exp"] < 0
+				or not event.get("loot_item_instance_id", "") is String):
+			return _w2_reward_problem(diag, "receipt", "Receipt identity, origin or award data did not match its source.")
+		var admitted := String(event.get("loot_item_instance_id", ""))
+		if admitted.is_empty():
+			continue
+		if old_items.has(admitted) or admitted != "item_%d" % (old_counter + issued.size()) or not new_items.has(admitted):
+			return _w2_reward_problem(diag, "items", "A new Pack admission must own the next unique stable ID.")
+		if (event.get("loot_status") != LootDelivery.STATUS_ADMITTED
+				or event.get("loot_template_id") != new_items[admitted].get("template_id")):
+			return _w2_reward_problem(diag, "receipt", "Item receipt must match an actual admitted roll.")
+		issued.append(admitted)
+	var expected_inventory: Array = previous["inventory"].duplicate()
+	expected_inventory.append_array(issued)
+	if (row["inventory"] != expected_inventory or new_items.size() != old_items.size() + issued.size()
+			or int(candidate.next_item_counter) != old_counter + issued.size()):
+		return _w2_reward_problem(diag, "items", "Only witnessed Pack admissions may advance ownership and IDs.")
+	return true
+
+
+static func _w2_reward_problem(diag: ValidationResult, field: String, message: String) -> bool:
+	diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_reward_bridge", field, message)
+	return false
+
+
+
+## W2 opt-in policy: if a separately bound reward fixture reaches this seam,
+## promote the checked ownership/profile before reconciling the same actor.
+## No action rebind or cooldown/launch rewrite is needed merely to level.
+func _checkpoint_playtest_rewards(staged: Dictionary, context: V101LoadoutContext,
+		host: SimulationHost, player: ActorRef, diag: ValidationResult) -> bool:
+	var paired := V101LoadoutTransaction.resolve_playtest_binding(staged.items, context, diag)
+	var live := host.actor_state(player)
+	var bound := host.equipped_weapon_active_status(player)
+	if paired == null or live == null or not live.is_alive() or bound.get("family", &"") != paired.family:
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "reward_binding",
+				"Current live actor, equipped family, and committed primary must agree before promotion.")
+		return false
+	var preview: StatChangeResult = null
+	if live.level() != context.level:
+		preview = live.preview_stat_inputs_v101(context.level, paired.rows, paired.primary)
+		diag.merge(preview.diagnostics)
+		if not preview.accepted:
+			return false
+	var saved := _store.save_snapshot(SaveSnapshot.create(staged.profile))
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return false
+	if preview != null:
+		var changed := live.change_stat_inputs_v101(context.level, paired.rows, paired.primary)
 		assert(changed.accepted and changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
-	_publish(candidate, staged.items, _revision + 1)
-	rng.state = int(staged.rng_state)
-	return staged.events
+	_publish(staged.profile, staged.items, _revision + 1, true)
+	return true
 
 
 ## The existing director emits these only after phase-5 awards and cleanup.
@@ -320,6 +1199,9 @@ func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector)
 	if (event == null or director == null or not has_reward_pilot()
 			or not has_selected_base() or event.character_id != selected_id()):
 		return
+	# The receipt frontier is derived from the live profile. Join a boundary write
+	# before reading it so a completion cannot be compacted from a stale snapshot.
+	_settle()
 	if (event.attempt_id != int(selected_row()["attempt_counter"])
 			or event.attempt_id != director.session.attempt_id() or event.attempt_id != director.run.attempt_id
 			or event.session_generation != director.session.generation()
@@ -342,8 +1224,7 @@ func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector)
 	var rank := SpawnService.scope_rank_for_wave(event.wave, event.cycle)
 	if director.run.phase != expected_phase or not director.session.spawner().is_last_retired_scope(rank):
 		return
-	if director.session.snapshot().actors.any(func(actor: CombatantSnapshot) -> bool:
-		return actor.team == Combatant.Team.ENEMY):
+	if director.session.host().actor_count(Combatant.Team.ENEMY) > 0:
 		return
 	_closed_receipt_prefix = _receipt_count()
 
@@ -354,6 +1235,8 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	if not has_selected_base() or attempt_id != int(selected_row()["attempt_counter"]) \
 			or wave < 1 or wave > WaveFixture.FINAL_WAVE:
 		return
+	# Completion mutates world progress, so apply any prior boundary result first.
+	_settle()
 	var candidate := _profile.duplicate(true)
 	var world: Dictionary = candidate["characters"][String(selected_id())]["world_progress"]
 	world["next_wave"] = mini(WaveFixture.FINAL_WAVE, wave + 1)
@@ -365,11 +1248,54 @@ func note_conquest_completion(attempt_id: int, wave: int,
 
 ## Unsupported selection is a readable preservation state, never a write target.
 func checkpoint_current() -> SaveResult:
+	if _store != null:
+		_store.wait_async() # Settle (and apply) any in-flight boundary write before a synchronous one.
+	if _menu_write_pending or _rank1_transaction_active:
+		var busy := SaveResult.new()
+		var message := "Cannot checkpoint while first advancement is pending." if _rank1_transaction_active \
+			else "Cannot checkpoint while a menu commit is pending."
+		busy.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "checkpoint", message)
+		return busy
 	if has_selected_base():
 		return _checkpoint_receipt_prefix(_closed_receipt_prefix)
 	var no_change := SaveResult.new()
 	no_change.status = SaveResult.STATUS_OK
 	return no_change
+
+
+## P0-WP04: wave-boundary checkpoint off the frame. Same bytes as `checkpoint_current()` (the store
+## runs the identical protocol on a detached snapshot); durability, the receipt prefix and the
+## first-advancement read models only change when the committed result is joined on the main thread.
+## Returns false when the caller must use the synchronous path.
+func checkpoint_current_async() -> bool:
+	if (_store == null or _menu_write_pending or _rank1_transaction_active or not has_selected_base()
+			or _store.wire_version() != V101ProfileSaveCodec.SAVE_VERSION):
+		return false
+	var count := _closed_receipt_prefix
+	var retire := count > 0 and count <= _receipt_count()
+	var candidate := _without_receipt_prefix(count) if retire else _profile
+	var rev := _revision
+	var handle := _store.begin_async_checkpoint(SaveSnapshot.create(candidate),
+		func(saved: SaveResult) -> void: _on_async_checkpoint(saved, rev, retire, count, candidate))
+	return handle != null
+
+
+func _on_async_checkpoint(saved: SaveResult, rev: int, retire: bool, count: int, candidate: Dictionary) -> void:
+	if saved == null or not saved.succeeded():
+		# Stays dirty; the application surfaces the failure and the next checkpoint retries synchronously.
+		async_checkpoint_finished.emit(saved)
+		return
+	if rev == _revision and retire and count == _closed_receipt_prefix:
+		_profile = candidate
+		_closed_receipt_prefix = 0
+	_durable_revision = maxi(_durable_revision, rev)
+	async_checkpoint_finished.emit(saved)
+
+
+## Join any in-flight boundary write (applying its completion) before a candidate is built from `_profile`.
+func _settle() -> void:
+	if _store != null:
+		_store.wait_async()
 
 
 func _receipt_count() -> int:
@@ -416,19 +1342,25 @@ static func _is_base(row: Dictionary) -> bool:
 	return row.get("class_id") == "base" and row.get("rank_id") == "base"
 
 
+static func _is_rank1(row: Dictionary) -> bool:
+	return row.get("rank_id") == String(AttributeAllocation.RANK_1) 		and row.get("class_id") != "base" and V101ItemTemplate.CLASSES.has(StringName(row.get("class_id", "")))
+
+
 func _check_menu(expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
 	if not diag.is_valid():
 		return false
 	if not safe_boundary:
 		diag.add(V101ProfileItems.CODE_BOUNDARY, "v101_profile_runtime", "menu", "Requires a safe menu boundary.")
 		return false
-	if not is_ready() or expected_revision != _revision or _revision >= V101ProfileItems.MAX_SAFE_COUNTER:
+	if (_menu_write_pending or _rank1_transaction_active or not is_ready() or expected_revision != _revision
+			or _revision >= V101ProfileItems.MAX_SAFE_COUNTER):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "revision", "Unavailable profile or stale menu command.")
 		return false
 	return true
 
 
-func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101LoadoutContext:
+func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_attempt: int = -1,
+		actor: ActorRef = null) -> V101LoadoutContext:
 	var row: Dictionary = selected_row() if snapshot_data.is_empty() else (
 		snapshot_data.get("characters", {}).get(String(selected_id()), {}))
 	if not is_ready() or row.get("class_id") != "base" or row.get("rank_id") != "base":
@@ -436,15 +1368,35 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}) -> V101Loa
 		return null
 	var context := V101LoadoutContext.new()
 	context.character_id = selected_id()
+	context.actor_ref = actor.duplicate_ref() if actor != null else null
 	context.level = int(row["level"])
 	context.allocation = AttributeAllocation.restore(context.level, context.rank_id,
 		int(row["earned_attribute_points"]), row["attribute_allocations"],
 		int(row["unspent_attribute_points"]), diag)
 	if context.allocation == null:
 		return null
-	for family: StringName in V101W1BattleContent.FAMILIES:
-		context.family_rules[family] = []
-	context.family_passives = V101W1BattleContent.family_passives()
+	if _w2_playtest != null:
+		context.w2_playtest = _w2_playtest
+		if _w2_mastery_binding_enabled:
+			var attempt := int(row["attempt_counter"])
+			if ((expected_attempt >= 0 and attempt != expected_attempt)
+					or (actor != null and (expected_attempt <= 0 or actor.is_none() or actor.generation < 0))
+					or row.get("character_id") != String(context.character_id)
+					or not row.get("mastery_by_family") is Dictionary):
+				_w2_reward_problem(diag, "mastery_scope", "The mastery bank requires the same committed character and attempt.")
+				return null
+			context.mastery_attempt_id = attempt
+			var scope := V101WeaponMasteryRules.Scope.create(context.character_id, attempt,
+				context.rank_id, context.level)
+			context.w2_mastery = V101LoadoutContext.MasteryInput.create(scope, row["mastery_by_family"], actor)
+		# P0-WP01 (EXT-06): coefficients are live on the W2 Base path only.
+		context.class_rules = AttributeScalingRule.class_rules()
+		for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+			context.family_rules[family] = AttributeScalingRule.family_rules(family)
+	else:
+		for family: StringName in V101W1BattleContent.FAMILIES:
+			context.family_rules[family] = []
+		context.family_passives = V101W1BattleContent.family_passives()
 	return context
 
 

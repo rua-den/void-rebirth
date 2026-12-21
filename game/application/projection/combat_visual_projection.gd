@@ -100,6 +100,10 @@ static func _valid_trajectory(event: SimEvent) -> bool:
 	var endpoint: Variant = path.get("endpoint")
 	var arrival: Variant = path.get("arrival_tick")
 	var expiry: Variant = path.get("expiry_tick")
+	if path.get("contact_policy") == ActionDef.FIRST_ELIGIBLE_CONTACT:
+		var duration: Variant = path.get("travel_ticks_exact")
+		if not (duration is float and is_finite(duration) and duration > 0.0):
+			return false
 	return (event.delivery_kind == ActionDef.PROJECTILE and event.action_sequence > 0
 		and event.tick == event.release_tick and origin is Vector2 and origin.is_finite()
 		and endpoint is Vector2 and endpoint.is_finite() and typeof(arrival) == TYPE_INT
@@ -114,13 +118,34 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	row["action_instance_id"] = event.action_sequence
 	row["action_def_id"] = event.action_def_id
 	row["origin_family_id"] = event.origin_family_id
+	if event.type == SimEvent.ATTACK_HIT and event.mastery_secondary:
+		# Keep the causal action identity, not the parent's flight/impact
+		# ordinal or contact point. This is a new instant hit at its victim.
+		row["mastery_secondary"] = true
+		row["delivery_kind"] = ActionDef.INSTANT
+		row["applied_damage"] = event.applied_damage
+		row["killed"] = event.killed
+		if event.swept_target_center.is_finite():
+			row["target_position"] = event.swept_target_center
+			row["target_position_source"] = &"resolved_mastery_secondary"
+		return
 	row["delivery_kind"] = event.delivery_kind
 	row["start_tick"] = event.start_tick
 	row["release_tick"] = event.release_tick
 	row["end_tick"] = event.end_tick
+	if event.impact_index >= 0:
+		row["impact_index"] = event.impact_index
 	match event.type:
+		SimEvent.ACTION_STARTED:
+			if event.origin_family_id == &"dagger" and event.delivery_kind == ActionDef.MELEE:
+				var ticks := event.planned_impact_ticks
+				if (ticks.size() == 3 and ticks[0] == event.release_tick and ticks[0] >= event.start_tick
+						and ticks[0] < ticks[1] and ticks[1] < ticks[2] and ticks[2] < event.end_tick):
+					var detached := ticks.duplicate()
+					detached.make_read_only()
+					row["planned_impact_ticks"] = detached
 		SimEvent.ATTACK_HIT:
-			row["impact_index"] = 0
+			row["impact_index"] = maxi(0, event.impact_index)
 			row["applied_damage"] = event.applied_damage
 			row["killed"] = event.killed
 			if event.swept_target_center.is_finite():
@@ -128,6 +153,8 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 				# snapshot. Use the center seen by the authoritative contact tick.
 				row["target_position"] = event.swept_target_center
 				row["target_position_source"] = &"resolved_swept_contact"
+			if event.projectile_contact_point.is_finite():
+				row["projectile_contact_point"] = event.projectile_contact_point
 		SimEvent.ACTION_MISSED:
 			row["miss_reason"] = event.miss_reason
 		SimEvent.PROJECTILE_RELEASED:

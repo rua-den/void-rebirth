@@ -15,6 +15,14 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 	var entries: Array = model.get("available_characters", []) if typed else [
 		_character_entry(model, "warrior").merged({"class_id": "warrior"}),
 		_character_entry(model, "mage").merged({"class_id": "mage"})]
+	# Only the earned Rank I trial can show unavailable specialized rows
+	# alongside Base. Don't advertise one as a playable class button.
+	if typed and model.get("w2_reward_mode") == "approved_trial" and model.has("w2_rank1_read_only"):
+		entries = ready_base_entries(model)
+	# Two or more characters use compact cards so the roster plus loadout and attributes fit.
+	var compact := entries.size() > 1
+	var card_height := 78.0 if compact else 116.0
+	var portrait_size := 64.0 if compact else 100.0
 	for item: Dictionary in entries:
 		var class_id := String(item.get("class_id", "base"))
 		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
@@ -26,19 +34,20 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		pick.theme_type_variation = &"ClassCardButton"
 		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pick.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING)
-		pick.custom_minimum_size = Vector2(0.0, 168.0)
+		pick.custom_minimum_size = Vector2(0.0, card_height)
 		Widgets.set_disabled(pick, not profile_ready)
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if chosen:
 			widgets.mark_selected(pick)
-		var portrait: Control = make_preview(class_id, model, 140.0, chosen)
+		var portrait: Control = make_preview(class_id, model, portrait_size, chosen)
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		portrait.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 		portrait.offset_left = 14.0
-		portrait.offset_right = 156.0
-		portrait.offset_top = 8.0
-		portrait.offset_bottom = -8.0
+		portrait.offset_right = 14.0 + portrait_size
+		portrait.offset_top = 6.0
+		portrait.offset_bottom = -6.0
 		pick.add_child(portrait)
+		Widgets.card_margins(pick, 28.0 + portrait_size)
 		if portrait is ClassPreview:
 			var live_preview := portrait as ClassPreview
 			pick.mouse_entered.connect(live_preview.play_action)
@@ -49,6 +58,19 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		chip.offset_left = chip.offset_right - 64.0
 		pick.add_child(chip)
 		panel.add_child(pick)
+
+
+## A detached display filter for the existing roster; selection and save
+## authority stay in the usual facade command.
+static func ready_base_entries(model: Dictionary, exclude_selected: bool = false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var selected := String(model.get("selected_character_id", ""))
+	for entry: Dictionary in model.get("available_characters", []):
+		var id := String(entry.get("character_id", ""))
+		if (entry.get("class_id") == "base" and entry.get("ready") == true
+				and V101ItemTemplate.valid_id(StringName(id)) and (not exclude_selected or id != selected)):
+			out.append(entry)
+	return out
 
 
 static func class_name_of(class_id: String) -> String:
@@ -96,7 +118,14 @@ static func make_preview(class_id: String, model: Dictionary, extent: float, cho
 	var equipment: Dictionary = model.get("equipment", {}) if chosen else {}
 	var art_class := StringName(class_id)
 	if class_id == "base":
-		art_class = &"mage" if chosen and StringName(model.get("weapon_family", "")) == &"wand" else &"warrior"
+		var family := StringName(model.get("weapon_family", ""))
+		art_class = &"mage" if chosen and family == &"wand" else &"warrior"
+		if chosen and family in [&"dagger", &"gloves"]:
+			var equipped: GearDisplay.Entry = GearDisplay.from_equipment(equipment)[GearDisplay.SLOT_WEAPON]
+			var look := V101W2WeaponVisuals.find_trial_look(equipped.template_id, equipped.weapon_family, equipped.slot)
+			if (equipped.weapon_family == family and (not V101W2WeaponVisuals.registered_dagger(look).is_empty()
+					or not V101W2WeaponVisuals.registered_gloves(look).is_empty())):
+				art_class = &"base"
 	return Preview.create(art_class, equipment, extent, loop_actions, still)
 
 

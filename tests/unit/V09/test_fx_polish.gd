@@ -135,14 +135,20 @@ func test_level_up_cue_scales_with_player_height() -> void:
 
 func test_delayed_effect_is_not_drawn_before_its_start() -> void:
 	var canvas := Node2D.new()
-	add_child_autofree(canvas)
 	var e := FxEffect.new()
-	e.kind = FxEffect.Kind.SLASH
+	e.kind = FxEffect.Kind.HIT_FLASH
 	e.age = -0.1
 	e.ttl = 0.24
-	# Must be a clean no-op (no draw calls outside a draw pass would error otherwise).
-	FxPainter.paint(canvas, e, false, false, ThemeDB.fallback_font)
-	assert_true(true, "negative age paints nothing")
+	var dispatched: Array[bool] = []
+	canvas.draw.connect(func() -> void:
+		dispatched.append(FxPainter.paint(canvas, e, true, false, ThemeDB.fallback_font)))
+	add_child_autofree(canvas)
+	await wait_process_frames(2)
+	assert_eq(dispatched, [false], "the delayed effect is skipped in a real draw pass")
+	e.age = 0.1
+	canvas.queue_redraw()
+	await wait_process_frames(2)
+	assert_eq(dispatched, [false, true], "the same effect reaches its painter after its start")
 
 
 class FakeArena extends Node2D:

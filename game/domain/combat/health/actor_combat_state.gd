@@ -14,10 +14,17 @@ var _profile: ClassStatProfile
 var _level: int
 var _contributions: Array[StatContribution]
 var _final_stats: StatBlock
+# Presence is selected only at trusted typed spawn and cannot change in an attempt.
+var _effective_primary: EffectivePrimarySnapshot
+# Selected once at the trusted spawn, then replaced only with a complete stat pair.
+var _w2_mastery: W2MasteryCombatStamp
 var _hp: int
 var _death_emitted: bool = false
 # Chosen once at spawn; callers cannot accidentally switch stat contracts mid-attempt.
 var _uses_v101_stats: bool = false
+var _frontal_reduction_bps: int = 0
+var _frontal_arc_degrees: float = 0.0
+var _frontal_arc_inclusive: bool = true
 
 
 ## Spawns an actor at full HP. Returns null with diagnostics on invalid input.
@@ -42,16 +49,39 @@ static func create(
 ## Inputs are detached by the calculator/profile copy. No live references to rows retained.
 static func create_v101(
 	actor: ActorRef, profile: ClassStatProfile, level: int,
-	contributions: Array[TypedStatContribution], diagnostics: ValidationResult
+	contributions: Array[TypedStatContribution], diagnostics: ValidationResult,
+	effective_primary: EffectivePrimarySnapshot = null, w2_mastery: W2MasteryCombatStamp = null
 ) -> ActorCombatState:
 	if not _validate_actor(actor, diagnostics):
+		return null
+	if effective_primary != null:
+		var check := effective_primary.validate()
+		if not check.is_valid():
+			diagnostics.merge(check)
+			return null
+	if not _check_mastery_pair(w2_mastery, effective_primary, level, diagnostics):
 		return null
 	var stats := StatCalculator.calculate_v101(profile, level, contributions, diagnostics)
 	if stats == null:
 		return null
 	var state := _spawn_calculated(actor, profile, level, stats)
 	state._uses_v101_stats = true
+	if effective_primary != null:
+		state._effective_primary = effective_primary.duplicate_snapshot()
+	if w2_mastery != null:
+		state._w2_mastery = w2_mastery.duplicate_stamp()
 	return state
+
+func configure_frontal_reduction(reduction_bps: int, arc_degrees: float, inclusive: bool,
+		diagnostics: ValidationResult) -> bool:
+	var check := FrontalDamageReduction.validate(reduction_bps, arc_degrees, inclusive)
+	if not check.is_valid():
+		diagnostics.merge(check)
+		return false
+	_frontal_reduction_bps = reduction_bps
+	_frontal_arc_degrees = arc_degrees
+	_frontal_arc_inclusive = inclusive
+	return true
 
 
 static func _validate_actor(actor: ActorRef, diagnostics: ValidationResult) -> bool:
@@ -98,6 +128,20 @@ func uses_typed_stats() -> bool:
 
 func final_stats() -> StatBlock:
 	return _final_stats.duplicate_block()
+
+
+## Detached effective primary snapshot; null means this actor did not opt in.
+func effective_primary_snapshot() -> EffectivePrimarySnapshot:
+	return _effective_primary.duplicate_snapshot() if _effective_primary != null else null
+
+
+func mastery_combat_stamp() -> W2MasteryCombatStamp:
+	return _w2_mastery.duplicate_stamp() if _w2_mastery != null else null
+
+
+func wears_mastery_family(family: StringName) -> bool:
+	return (_w2_mastery != null and _effective_primary != null
+		and _w2_mastery.family_id() == family and _effective_primary.family_id() == family)
 
 
 func is_alive() -> bool:
@@ -152,7 +196,16 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 		return result
 	result.accepted = true
 	var defense: int = _final_stats.magic_def if request.damage_channel == DamageRequest.MAGIC else _final_stats.physical_def
-	result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps)
+	var front := _frontal_reduction_bps > 0 and FrontalDamageReduction.applies(request.victim_facing,
+		request.source_position, request.victim_position, _frontal_arc_degrees,
+		_frontal_arc_inclusive, request.incoming_travel_direction)
+	if request.pre_defense_amount >= 0:
+		# Prepared integer is already rounded; never scale it a second time.
+		result.damage = DamageFormula.compute(request.pre_defense_amount, defense, StatRegistry.BPS,
+			_frontal_reduction_bps, front)
+	else:
+		result.damage = DamageFormula.compute(request.attack, defense, request.coefficient_bps,
+			_frontal_reduction_bps, front)
 	result.applied = mini(result.damage, _hp)
 	var was_alive: bool = _hp > 0
 	_hp -= result.applied
@@ -210,28 +263,58 @@ func change_stat_inputs(new_level: int, new_contributions: Array[StatContributio
 ## boundary checks and commits staged equipment/attribute changes only on acceptance.
 ## Profile changes at advancement remain W2; this method updates level and source rows.
 func change_stat_inputs_v101(
-	new_level: int, new_contributions: Array[TypedStatContribution]
+	new_level: int, new_contributions: Array[TypedStatContribution],
+	replacement_primary: EffectivePrimarySnapshot = null,
+	replacement_mastery: W2MasteryCombatStamp = null
 ) -> StatChangeResult:
 	var result := _new_stat_change()
-	if not _uses_v101_stats:
-		_reject_contract(result)
+	if not _validate_typed_replacement(replacement_primary, replacement_mastery, new_level, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
-	_commit_stat_change(new_level, stats, result)
+	_commit_stat_change(new_level, stats, result, replacement_primary, replacement_mastery)
 	return result
 
 
 ## Preflight for a serialized application checkpoint. Uses the same calculator
 ## and HP floor as the actual commit, without touching authoritative actor state.
 ## Caller must prevent intervening simulation steps/mutations before committing.
-func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution]) -> StatChangeResult:
+func preview_stat_inputs_v101(new_level: int, new_contributions: Array[TypedStatContribution],
+		replacement_primary: EffectivePrimarySnapshot = null,
+		replacement_mastery: W2MasteryCombatStamp = null) -> StatChangeResult:
 	var result := _new_stat_change()
-	if not _uses_v101_stats:
-		_reject_contract(result)
+	if not _validate_typed_replacement(replacement_primary, replacement_mastery, new_level, result):
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
 	_preview_stat_change(stats, result)
 	return result
+
+
+func _validate_typed_replacement(replacement_primary: EffectivePrimarySnapshot,
+		replacement_mastery: W2MasteryCombatStamp, new_level: int, result: StatChangeResult) -> bool:
+	if not _uses_v101_stats:
+		_reject_contract(result)
+		return false
+	if (_effective_primary != null) != (replacement_primary != null):
+		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "effective_primary",
+			"Effective-primary mode must match trusted spawn; supply a complete replacement when opted in.")
+		return false
+	if replacement_primary != null:
+		result.diagnostics.merge(replacement_primary.validate())
+	if (_w2_mastery != null) != (replacement_mastery != null):
+		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "w2_mastery",
+			"Mastery mode must match trusted spawn; submit the whole paired loadout.")
+		return false
+	return _check_mastery_pair(replacement_mastery, replacement_primary, new_level, result.diagnostics) \
+		and result.diagnostics.is_valid()
+
+
+static func _check_mastery_pair(stamp: W2MasteryCombatStamp, primary: EffectivePrimarySnapshot,
+		level: int, diag: ValidationResult) -> bool:
+	if stamp == null or stamp.valid_for(primary, level):
+		return true
+	diag.add(CODE_STAT_CONTRACT_MISMATCH, "actor_state", "w2_mastery",
+		"Mastery must match the effective-primary family and character level.")
+	return false
 
 
 func _new_stat_change() -> StatChangeResult:
@@ -264,12 +347,18 @@ func _preview_stat_change(stats: StatBlock, result: StatChangeResult) -> void:
 	result.hp_after = clampi(_hp + delta, 1, stats.max_hp)
 
 
-func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult) -> void:
+func _commit_stat_change(new_level: int, stats: StatBlock, result: StatChangeResult,
+		replacement_primary: EffectivePrimarySnapshot = null,
+		replacement_mastery: W2MasteryCombatStamp = null) -> void:
 	_preview_stat_change(stats, result)
 	if not result.accepted:
 		return
 	_level = new_level
 	_final_stats = stats
+	if replacement_primary != null:
+		_effective_primary = replacement_primary.duplicate_snapshot()
+	if replacement_mastery != null:
+		_w2_mastery = replacement_mastery.duplicate_stamp()
 	_hp = result.hp_after
 
 

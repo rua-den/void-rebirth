@@ -2,9 +2,9 @@ name: Phase 00 bootstrap
 
 on:
   push:
-    branches: [main, feature/phase00-foundation]
+    branches: [main, develop/v1.0.1]
   pull_request:
-    branches: [main]
+    branches: [main, develop/v1.0.1]
   workflow_dispatch:
 
 permissions:

@@ -1,6 +1,8 @@
 # Independent review and multi-agent handoff V2
 
-Status: canonical multi-agent workflow after owner-approved V1 Foundation merge (2026-12-15). Foundation checkpoint `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`; fetch current main for new tasks. Architecture/development GO; public release HOLD. Read [roadmap](ROADMAP.md) and [acceptance ledger](MVP_ACCEPTANCE.md), not historical Phase 00 status. Owner approval for new scope and same-SHA independent evidence remain required.
+For W2, fetch `develop/v1.0.1` and record the full starting SHA. Use this branch for integration and owner play. Keep the [foundation checkpoint](MVP_ACCEPTANCE.md) for release qualification. Public release remains on hold. Owner approval for new scope and same-SHA independent evidence remain required.
+
+Reuse local worktrees or the existing task branch through development, review and retries. Link artifacts to their tested SHA. After verification, integrate promptly within scope and assess temporary refs against the [recovery guide](maintenance/RECOVERY_GUIDE.md). Never discard unique work or a branch with an active dependency.
 
 For a full design review, read [GAME_DESIGN](GAME_DESIGN.md), [ARCHITECTURE](ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [FEATURE_BREAKDOWN](FEATURE_BREAKDOWN.md), [ROADMAP](ROADMAP.md), the historical [REVIEW_REPORT](REVIEW_REPORT.md), [INDEPENDENT_REVIEW](INDEPENDENT_REVIEW.md) and every specification in the [feature index](features/INDEX.md). For a narrow task, read its applicable sources and dependencies. Review contradictions, edge cases, scope, testability, and proposed assumptions. Current feature states are authoritative in the index; a review alone cannot approve mechanics.
 

@@ -14,6 +14,8 @@ const SLOTS: Array[StringName] = [SLOT_WEAPON, SLOT_ARMOR, SLOT_TRINKET]
 class Entry extends RefCounted:
 	var template_id: StringName = &""
 	var slot: StringName = &""
+	# The committed typed weapon row can additionally attest to its family.
+	var weapon_family: StringName = &""
 	## 0 = default class look, 1..3 = catalog tier.
 	var tier: int = 0
 	var known: bool = false
@@ -130,6 +132,10 @@ static func from_equipment(equipment: Dictionary) -> Dictionary[StringName, Entr
 		var entry: Entry = describe(id, slot)
 		if entry.known and entry.slot != slot:
 			entry = default_for(slot)
+		var family: Variant = row.get("weapon_family")
+		if slot == SLOT_WEAPON and entry.slot == SLOT_WEAPON and row.get("slot_id") == "weapon" \
+				and (family is String or family is StringName):
+			entry.weapon_family = StringName(family)
 		result[slot] = entry
 	return result
 

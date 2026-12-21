@@ -5,6 +5,8 @@ extends "res://game/presentation/characters/runtime/rig/equipment_rig.gd"
 # Keep V0.9.2 muted violet, with the owner's bounded +10% underlay width.
 # Body mass is shared in equipment_rig; do not scale skeleton or mounts.
 const W1WeaponLooks := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
+const W2WeaponLooks := preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
+const SlingshotVisual = preload("res://game/presentation/characters/live/slingshot_r01_visual.gd")
 const LIVE_RIM := Color("6b6078")
 const LIVE_RIM_WIDTH: float = 3.3
 # Live equipment only: body strokes and circles already use AA.
@@ -26,9 +28,15 @@ var _original_colors: Dictionary = {}
 var _trinkets: Dictionary = {}
 var _armor_tier: int = 0
 var _trinket_key: StringName = &""
-var _r02_sprite: Sprite2D
-var _r02_template_id: StringName = &""
-var _r02_loadout: String = ""
+var _registered_sprite: Sprite2D
+var _registered_template_id: StringName = &""
+var _registered_loadout: String = ""
+var _exact_w2_weapon: bool = false
+var _glove_sprites: Array[Sprite2D] = []
+var _glove_pair_bound := false
+var _slingshot_visual: SlingshotVisual
+var _slingshot_bound := false
+var _slingshot_drawing := false
 
 func _ready() -> void:
     super._ready()
@@ -183,8 +191,19 @@ func apply_looks(looks: Dictionary) -> void:
     var weapon: GearDisplay.Entry = looks[GearDisplay.SLOT_WEAPON]
     var armor: GearDisplay.Entry = looks[GearDisplay.SLOT_ARMOR]
     var trinket: GearDisplay.Entry = looks[GearDisplay.SLOT_TRINKET]
-    _apply_registered_weapon(weapon.template_id)
-    # Keep the tested sword/staff polygon envelope as fallback; tier colors follow
+    var w2 := W2WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot)
+    _exact_w2_weapon = w2 != null
+    var registered_dagger := W2WeaponLooks.registered_dagger(w2)
+    _apply_gloves(W2WeaponLooks.registered_gloves(w2))
+    _apply_slingshot(W2WeaponLooks.registered_slingshot(w2))
+    if _glove_pair_bound or _slingshot_bound:
+        _apply_registered_weapon(&"", {})
+    elif registered_dagger.is_empty():
+        var registered_id := weapon.template_id if w2 == null else w2.sealed_template_id
+        _apply_registered_weapon(registered_id, W1WeaponLooks.find_look(registered_id))
+    else:
+        _apply_registered_weapon(w2.template_id, registered_dagger)
+    # Keep the legacy sword/staff polygon envelope as fallback; tier colors follow
     # GearDisplay. Detailed tier silhouettes remain a separate art pass.
     for node: Polygon2D in _original_colors:
         node.color = _original_colors[node]
@@ -212,45 +231,110 @@ func apply_looks(looks: Dictionary) -> void:
         highlight.default_color = poly.color.lightened(0.35)
     set_armor(_armor_tier>0)
 
-func _apply_registered_weapon(template_id: StringName) -> void:
-    if template_id == _r02_template_id:
+func _apply_registered_weapon(template_id: StringName, look: Dictionary) -> void:
+    if template_id == _registered_template_id:
         return
-    _r02_template_id = template_id
-    var look := W1WeaponLooks.find_look(template_id)
-    _r02_loadout = String(look.get("loadout", ""))
+    _registered_template_id = template_id
+    _registered_loadout = String(look.get("loadout", ""))
     if look.is_empty():
-        if _r02_sprite != null:
-            _r02_sprite.texture = null
+        if _registered_sprite != null:
+            _registered_sprite.texture = null
         return
-    if _r02_sprite == null:
-        _r02_sprite = Sprite2D.new()
-        _r02_sprite.name = "W1RegisteredWeapon"
-        _r02_sprite.centered = false
-        _r02_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-        _weapon.add_child(_r02_sprite)
-        _weapon.move_child(_r02_sprite, 0) # Draw under the original front hand cap.
+    if _registered_sprite == null:
+        _registered_sprite = Sprite2D.new()
+        _registered_sprite.name = "RegisteredWeapon"
+        _registered_sprite.centered = false
+        _registered_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        _weapon.add_child(_registered_sprite)
+        _weapon.move_child(_registered_sprite, 0) # Draw under the original front hand cap.
     var pixels := AtlasTexture.new()
     pixels.atlas = look["atlas"]
     pixels.region = look["region"]
     pixels.filter_clip = true
-    _r02_sprite.texture = pixels
-    _r02_sprite.offset = -Vector2(look["pivot"])
-    _r02_sprite.rotation_degrees = look["rotation_degrees"]
-    _r02_sprite.scale = look["scale"]
+    _registered_sprite.texture = pixels
+    _registered_sprite.offset = -Vector2(look["pivot"])
+    _registered_sprite.rotation_degrees = look["rotation_degrees"]
+    _registered_sprite.scale = look["scale"]
+
+
+func _apply_gloves(look: Dictionary) -> void:
+    _glove_pair_bound = not look.is_empty()
+    if not _glove_pair_bound or not _glove_sprites.is_empty():
+        return
+    for part: Dictionary in look["parts"]:
+        var cell := AtlasTexture.new()
+        cell.atlas = look["atlas"]
+        cell.region = part["region"]
+        cell.filter_clip = true
+        var sprite := Sprite2D.new()
+        sprite.name = "EmberguardFront" if part["mount"] == "main_hand" else "EmberguardFar"
+        sprite.centered = false
+        sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        sprite.texture = cell
+        sprite.offset = -Vector2(part["pivot"])
+        sprite.rotation_degrees = look["rotation_degrees"]
+        sprite.scale = look["scale"]
+        sprite.z_index = part["z"]
+        sprite.hide()
+        mount_node(part["mount"]).add_child(sprite)
+        _glove_sprites.append(sprite)
+
+
+func _apply_slingshot(look: Dictionary) -> void:
+    _slingshot_bound = not look.is_empty()
+    if not _slingshot_bound or _slingshot_visual != null:
+        return
+    _slingshot_visual = SlingshotVisual.new()
+    add_child(_slingshot_visual)
+    _slingshot_visual.bind(look["atlas"], mount_node("main_hand"), mount_node("off_hand"))
+
+
+func sample_equipment(pose: Dictionary, gear: String, draw_weight: float = 0.0) -> void:
+    _slingshot_drawing = gear == "slingshot" and draw_weight > 0.0
+    super.sample_equipment(pose, gear, draw_weight)
+
+
+func slingshot_fork() -> Sprite2D:
+    return _slingshot_visual.fork() if _slingshot_visual != null else null
+
+
+func registered_glove_sprites() -> Array[Sprite2D]:
+    return _glove_sprites.duplicate()
 
 
 func registered_weapon_sprite() -> Sprite2D:
-    return _r02_sprite
+    return _registered_sprite
+
+
+func uses_neutral_w2_weapon() -> bool:
+    return (_exact_w2_weapon and _registered_loadout.is_empty() and not _glove_pair_bound
+        and (not _slingshot_bound or _loadout != "slingshot"))
 
 
 func _set_visibility() -> void:
     super._set_visibility()
-    if _r02_sprite != null:
-        var show_registered := _weapon.visible and _r02_sprite.texture != null and _loadout == _r02_loadout
-        _r02_sprite.visible = show_registered
-        if _loadout == "sword":
+    # Missing art or a not-yet-matched family/pose must never show a different weapon.
+    # This hides only the held prop container, not the body wrist, hands or other mounts.
+    var dagger := (_exact_w2_weapon and _loadout == "dagger" and _registered_loadout == "dagger"
+        and _registered_sprite != null and _registered_sprite.texture != null)
+    if dagger:
+        _weapon.visible = not _hidden
+    elif _exact_w2_weapon and (uses_neutral_w2_weapon() or _loadout != _registered_loadout):
+        _weapon.hide()
+    if _slingshot_visual != null:
+        _slingshot_visual.show_pose(_slingshot_bound and _loadout == "slingshot" and not _hidden, _slingshot_drawing)
+    var show_gloves := _exact_w2_weapon and _glove_pair_bound and _loadout == "gloves" and not _hidden
+    for sprite: Sprite2D in _glove_sprites:
+        sprite.visible = show_gloves
+    if _registered_sprite != null:
+        var show_registered := _weapon.visible and _registered_sprite.texture != null and _loadout == _registered_loadout
+        _registered_sprite.visible = show_registered
+        if _loadout == "sword" or dagger:
             for i: int in range(_sword_parts.size() - 1):
-                _sword_parts[i].visible = not show_registered
+                _sword_parts[i].visible = not dagger and not show_registered
+        if dagger:
+            # One shared foreground: no legacy blade, original hand cap stays over the grip.
+            _sword_parts.back().visible = _weapon.visible
         for i: int in range(_staff.get_child_count() - 1):
             var stock_part := _staff.get_child(i) as CanvasItem
             stock_part.visible = not (show_registered and _loadout == "staff")

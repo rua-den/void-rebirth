@@ -1,0 +1,129 @@
+extends RefCounted
+## Compact display facts for the equipped Base weapon: normal, active and passive. Every number is
+## read from the authored W2 content (never typed here) and rendered as a short chip value plus a
+## one-line English tooltip. Presentation only; this never evaluates damage or touches a session.
+## An unreadable definition yields an empty entry, so the UI shows a placeholder, not an invention.
+
+const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+
+const FAMILY_NAMES: Dictionary = {
+	&"sword": "Sword", &"slingshot": "Slingshot", &"wand": "Wand", &"gloves": "Gloves", &"dagger": "Dagger",
+}
+const TICKS_PER_SECOND: int = 60
+const _ATTRIBUTE_LABELS: Dictionary = {&"str": "STR", &"agi": "AGI", &"vit": "VIT", &"int": "INT"}
+
+static var _cache: Dictionary = {}
+
+
+## `{family, name, normal, active, passive}`. Each role is
+## `{icon_id, number, tip, cooldown_ticks}` (cooldown only on the active). Cached per family.
+static func for_family(family: StringName) -> Dictionary:
+	if _cache.has(family):
+		return _cache[family]
+	var facts := _build(family)
+	_cache[family] = facts
+	return facts
+
+
+static func clear_cache() -> void:
+	_cache.clear()
+
+
+static func family_name(family: StringName) -> String:
+	return String(FAMILY_NAMES.get(family, String(family).capitalize()))
+
+
+static func _build(family: StringName) -> Dictionary:
+	var name := family_name(family)
+	var out := {
+		"family": family, "name": name,
+		"normal": _blank(family, &"normal", name + " normal attack"),
+		"active": _blank(family, &"active", name + " active skill"),
+		"passive": _blank(family, &"passive", name + " passive"),
+	}
+	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
+		return out
+	var diag := ValidationResult.new()
+	var normal := V101W2BaseWeaponContent.normal_action(family, diag)
+	if normal != null and diag.is_valid():
+		out["normal"]["number"] = percent_text(normal.coefficient_bps)
+		out["normal"]["tip"] = "%s normal attack · %s damage" % [name, percent_text(normal.coefficient_bps)]
+	var active := V101W2BaseWeaponContent.active_spec(family, ValidationResult.new())
+	if active != null:
+		var cooldown := active.cooldown_ticks
+		out["active"]["cooldown_ticks"] = cooldown
+		out["active"]["number"] = seconds_text(cooldown)
+		out["active"]["tip"] = "%s active skill · %s · %s cooldown" % [name, _active_damage_text(active), seconds_text(cooldown)]
+	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
+	if passive != null:
+		var parts := _passive_parts(passive)
+		if not parts.is_empty():
+			out["passive"]["number"] = parts[0]
+			out["passive"]["tip"] = "%s passive · %s while equipped" % [name, ", ".join(parts)]
+	return out
+
+
+static func _blank(family: StringName, role: StringName, tip: String) -> Dictionary:
+	return {"icon_id": Registry.skill_id(family, role), "number": "", "tip": tip, "cooldown_ticks": 0}
+
+
+## "85%" for 8500 basis points; keeps a tenth or hundredth only when it is non-zero.
+static func percent_text(bps: int) -> String:
+	if bps % 100 == 0:
+		@warning_ignore("integer_division")
+		return "%d%%" % (bps / 100)
+	return ("%.1f%%" if bps % 10 == 0 else "%.2f%%") % (float(bps) / 100.0)
+
+
+## "3s" / "2.5s" for authored ticks; rounded up to a tenth so a ring never shows 0 early.
+static func seconds_text(ticks: int) -> String:
+	if ticks <= 0:
+		return ""
+	var tenths := ceili(float(ticks) * 10.0 / float(TICKS_PER_SECOND))
+	@warning_ignore("integer_division")
+	var whole := tenths / 10
+	return "%ds" % whole if tenths % 10 == 0 else "%d.%ds" % [whole, tenths % 10]
+
+
+static func _active_damage_text(spec: V101W2BaseWeaponContent.ActiveSpec) -> String:
+	var text := percent_text(spec.basis_points)
+	var hits := spec.impact_ticks.size()
+	if spec.split_pre_def_total and hits > 1:
+		text += " total over %d hits" % hits
+	elif hits > 1:
+		text += " ×%d" % hits
+	if spec.source_attribute != &"" and spec.attribute_basis_points > 0:
+		text += " + %s %s" % [percent_text(spec.attribute_basis_points), _ATTRIBUTE_LABELS.get(spec.source_attribute, String(spec.source_attribute).to_upper())]
+	return text + " damage"
+
+
+static func _passive_parts(passive: V101W2BaseWeaponContent.EquippedPassive) -> PackedStringArray:
+	var parts := PackedStringArray()
+	for row: V101W2BaseWeaponContent.PrimaryPercent in passive.primary_rows():
+		parts.append("+%s %s" % [percent_text(row.basis_points), _ATTRIBUTE_LABELS.get(row.attribute_id, String(row.attribute_id).to_upper())])
+	for row: TypedStatContribution in passive.combat_rows(ValidationResult.new()):
+		parts.append(_combat_part(row))
+	return parts
+
+
+static func _combat_part(row: TypedStatContribution) -> String:
+	var label := _stat_label(row.stat_id)
+	if row.modifier_kind == StatRegistry.PERCENT_BPS or _speed_stat(row.stat_id):
+		return "%s%s %s" % ["+" if row.value >= 0 else "-", percent_text(absi(row.value)), label]
+	return "%s%d %s" % ["+" if row.value >= 0 else "-", absi(row.value), label]
+
+
+static func _speed_stat(stat_id: StringName) -> bool:
+	return stat_id == StatRegistry.ATTACK_SPEED or stat_id == StatRegistry.CAST_SPEED or stat_id == StatRegistry.PROJECTILE_SPEED
+
+
+static func _stat_label(stat_id: StringName) -> String:
+	match stat_id:
+		StatRegistry.PHYSICAL_ATK:
+			return "ATK"
+		StatRegistry.MAGIC_ATK:
+			return "MATK"
+		StatRegistry.ATTACK_SPEED:
+			return "ASPD"
+		_:
+			return String(stat_id).replace("_", " ").to_upper()

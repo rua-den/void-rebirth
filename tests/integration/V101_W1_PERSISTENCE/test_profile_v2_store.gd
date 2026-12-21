@@ -141,6 +141,69 @@ func test_precommit_faults_recover_exact_prior_profile_and_postcommit_is_success
 	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), next)
 
 
+func test_stale_session_cannot_rotate_either_newer_save_copy() -> void:
+	var first := _store()
+	var second := _store()
+	var old := _profile()
+	assert_true(first.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	var stale := second.load_snapshot()
+	assert_true(stale.has_profile())
+	var newer := old.duplicate(true)
+	newer["characters"]["char_1"]["attempt_counter"] = 1
+	assert_true(first.save_snapshot(SaveSnapshot.create(newer)).succeeded())
+	assert_true(first.save_snapshot(SaveSnapshot.create(newer)).succeeded(), "Start publishes twice.")
+	var hashes := _save_file_hashes()
+	for _retry: int in range(2):
+		var save := second.save_snapshot(stale.snapshot)
+		assert_false(save.succeeded())
+		assert_true(save.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_CHANGED), save.diagnostics.summary())
+		assert_eq(_save_file_hashes(), hashes, "Refuse before touching the temp, primary or backup.")
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), newer)
+
+
+func test_active_v2_checkpoint_excludes_a_second_reader_and_writer() -> void:
+	var first := _store()
+	var second := _store()
+	var old := _profile()
+	assert_true(first.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	var stale := second.load_snapshot()
+	assert_true(stale.has_profile())
+	var newer := old.duplicate(true)
+	newer["last_character_id"] = "char_2"
+	var checked: Array[bool] = []
+	first.fault_hook = func(phase: String) -> bool:
+		if phase != "after_temp_verify":
+			return false
+		var during := _save_file_hashes()
+		var blocked_load := second.load_snapshot()
+		assert_false(blocked_load.has_profile())
+		assert_true(blocked_load.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_BUSY))
+		var blocked_save := second.save_snapshot(stale.snapshot)
+		assert_false(blocked_save.succeeded())
+		assert_true(blocked_save.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_BUSY))
+		assert_eq(_save_file_hashes(), during, "Do not share another writer's verified temp.")
+		checked.append(true)
+		return false
+	assert_true(first.save_snapshot(SaveSnapshot.create(newer)).succeeded())
+	assert_eq(checked, [true])
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), newer)
+
+
+func test_same_writer_can_retry_after_its_own_backup_rotation() -> void:
+	var writer := _store()
+	var old := _profile()
+	assert_true(writer.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	var newer := old.duplicate(true)
+	newer["last_character_id"] = "char_2"
+	writer.fault_hook = func(phase: String) -> bool: return phase == "after_primary_to_backup"
+	assert_false(writer.save_snapshot(SaveSnapshot.create(newer)).succeeded())
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), old)
+	writer.fault_hook = Callable()
+	var retried := writer.save_snapshot(SaveSnapshot.create(newer))
+	assert_true(retried.succeeded(), retried.diagnostics.summary())
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), newer)
+
+
 func test_backup_recovery_and_legacy_namespace_unchanged() -> void:
 	var p := _profile()
 	var store := _store()
@@ -552,7 +615,7 @@ func test_w1_runtime_full_stash_rejects_transfer_without_a_checkpoint() -> void:
 	assert_not_null(owner, diag.summary())
 	if owner == null:
 		return
-	for index: int in V101ProfileItems.CAPACITY:
+	for index: int in V101ProfileItems.SHARED_STASH_CAPACITY:
 		var id := StringName("item_%d" % owner.next_item_counter())
 		owner = owner.stage_admit(&"char_1", V101W1BattleContent.starter_id(&"sword"), &"bronze",
 			V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
@@ -566,7 +629,7 @@ func test_w1_runtime_full_stash_rejects_transfer_without_a_checkpoint() -> void:
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	var runtime := _w1_profile_runtime(store, catalog)
 	assert_eq(runtime.initialize(999).status, SaveLoadResult.STATUS_LOADED)
-	assert_eq(runtime.stash_ids().size(), V101ProfileItems.CAPACITY)
+	assert_eq(runtime.stash_ids().size(), V101ProfileItems.SHARED_STASH_CAPACITY)
 	var revision := runtime.revision()
 	var hashes := _save_file_hashes()
 	assert_false(runtime.menu_loadout(&"deposit", &"item_1", revision, true, diag))
@@ -587,6 +650,7 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 	whole["settings"] = {}
 	for row: Dictionary in whole["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(whole))
 	_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, JSON.stringify(whole))
 	var old_hashes := _save_file_hashes()
@@ -596,15 +660,17 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 		return
 	var normalized := loaded.snapshot.duplicate_data()
 	var expected := whole.duplicate(true)
-	expected["settings"] = {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1"}
+	expected["settings"] = {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
+		"wallet_schema": V101ProfileSaveCodec.WALLET_SCHEMA}
 	for row: Dictionary in expected["characters"].values():
 		row["first_loot_state"] = "eligible"
+		row["wallet"] = {"gold": "0", "cogs": "0"}
 	var expected_first: Dictionary = expected["characters"]["char_1"]
 	expected_first["exp"] = 100
 	expected_first["exp_reserve"] = 500
 	expected_first["mastery_by_family"] = {"sword": 200, "wand": 0}
 	expected["characters"]["char_2"]["exp"] = 300
-	assert_eq(normalized, expected, "Only denomination and raw progression numerators may change.")
+	assert_eq(normalized, expected, "Only known progression, first-loot and zero-wallet fields may normalize.")
 	assert_eq(_save_file_hashes(), old_hashes, "World/item/roll and both on-disk copies are exact on read.")
 	store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
 	assert_false(store.save_snapshot(loaded.snapshot).succeeded())
@@ -630,7 +696,8 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 	if reopened.has_profile():
 		assert_eq(reopened.snapshot.duplicate_data(), expected)
 	var decoded := JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + ProfileSaveStore.FILE_NAME)) as Dictionary
-	assert_eq(decoded.get("settings"), {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1"})
+	assert_eq(decoded.get("settings"), {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
+		"wallet_schema": V101ProfileSaveCodec.WALLET_SCHEMA})
 	assert_eq(int(decoded["characters"]["char_1"]["exp"]), 100)
 	assert_false(V101ProfileSaveCodec.validate(whole, _catalog()).is_valid(), "Only canonical marked writes are allowed.")
 
@@ -643,6 +710,7 @@ func test_unknown_or_overflowing_units_preserve_either_v2_copy_before_any_fallba
 	overflow["settings"] = {}
 	for row: Dictionary in overflow["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	overflow["characters"]["char_2"]["mastery_by_family"] = {"wand": 90071992547410}
 	for bad: Dictionary in [unknown, overflow]:
 		for in_primary: bool in [true, false]:
@@ -673,6 +741,7 @@ func test_previous_cents_wire_preserves_old_rolls_and_never_regrants_ambiguous_a
 	old["settings"] = {"progression_units": "points_x100"}
 	for row: Dictionary in old["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	old["characters"]["char_1"]["attempt_counter"] = 5
 	old["characters"]["char_1"]["exp"] = 155
 	assert_true(old["characters"]["char_1"]["reward_claim_ids"].is_empty(), "Compacted prior claims don't prove eligibility.")
@@ -686,6 +755,9 @@ func test_previous_cents_wire_preserves_old_rolls_and_never_regrants_ambiguous_a
 		return
 	var expected := old.duplicate(true)
 	expected["settings"]["first_loot_policy"] = "w1_first_valid_pick_v1"
+	expected["settings"]["wallet_schema"] = V101ProfileSaveCodec.WALLET_SCHEMA
+	for row: Dictionary in expected["characters"].values():
+		row["wallet"] = {"gold": "0", "cogs": "0"}
 	expected["characters"]["char_1"]["first_loot_state"] = "legacy_unknown"
 	expected["characters"]["char_2"]["first_loot_state"] = "eligible"
 	assert_eq(loaded.snapshot.duplicate_data(), expected, "Attempt-zero is unambiguous, but empty post-attempt history isn't.")

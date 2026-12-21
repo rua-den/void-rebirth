@@ -9,17 +9,25 @@ const DUPLICATE_RELEASE: StringName = &"duplicate_action_release"
 const FLIGHT_EXPIRED: StringName = &"projectile_expired"
 const ENDPOINT_MISS: StringName = &"projectile_endpoint_miss"
 const SELECTED_TARGET_MISS: StringName = &"projectile_selected_target_miss"
+const FIRST_CONTACT_MISS: StringName = &"projectile_first_contact_miss"
 const FLIGHT_LIMIT: StringName = &"projectile_capacity"
 const MAX_FLIGHTS: int = 4096
+
+
+class PendingMasterySplash extends RefCounted:
+	var outcome: ActionImpact
+	var request: DamageRequest
 
 var _generation: int = -1
 var _attempt_id: int = -1
 var _last_tick: int = -1
-# One active scheduled action per source makes its own release sequence monotonic.
-# Different sources can release out of sequence. A source's identity is not reused
-# by the host within this generation; retirement drops only this watermark.
+# One foreground action per source, with a monotonic cast/ordinal watermark.
+# Different sources can release out of order. Retirement drops this one mark,
+# not any of the source’s detached flights.
 var _released_by_source: Dictionary = {}
 var _flights: Dictionary = {}
+var _first_contact_flight_count: int = 0
+var _zones: Dictionary = {}
 
 
 static func create(generation: int, attempt_id: int) -> ActionDelivery:
@@ -31,66 +39,278 @@ static func create(generation: int, attempt_id: int) -> ActionDelivery:
 	return delivery
 
 
-func advance(
-	tick: int, releases: Array[ActionInstance], combatants: Dictionary, diagnostics: ValidationResult
-) -> Array[ActionImpact]:
+## Capture only for admitted arrows, immediately before the shared movement phase.
+func centers_before_movement(combatants: Dictionary) -> Dictionary[int, Vector2]:
+	var centers: Dictionary[int, Vector2] = {}
+	if _first_contact_flight_count > 0:
+		for id: int in combatants:
+			var body: Combatant = combatants[id]
+			if body.position.is_finite():
+				centers[id] = body.position
+	return centers
+
+
+func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
+		diagnostics: ValidationResult, previous_centers: Dictionary[int, Vector2] = {},
+		committed_family: Callable = Callable()) -> Array[ActionImpact]:
 	var outcomes: Array[ActionImpact] = []
 	if _generation < 0 or tick < 0 or tick > ActionScheduler.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		diagnostics.add(ActionScheduler.INVALID_TICK, "delivery", "tick", "Expected next host tick.")
 		return outcomes
 	_last_tick = tick
 	var reserved_this_tick: Dictionary = {}
-	# Resolve existing flights before admitting new ones. A selected-target
-	# sweep can free its slot earlier; either policy retains one terminal.
-	for sequence: int in _flights.keys():
-		var impact := _resolve_flight(_flights[sequence], tick, combatants)
+	# Resolve existing flights before admitting new ones, one terminal each.
+	for key: Variant in _flights.keys():
+		var flight: ActionFlight = _flights[key]
+		var first := flight.action.definition.first_eligible_contact()
+		var impact := (_resolve_first_contact(flight, tick, combatants, previous_centers) if first
+			else _resolve_flight(flight, tick, combatants))
 		if impact == null:
 			continue
-		_flights.erase(sequence)
-		reserved_this_tick[sequence] = true
+		_flights.erase(key)
+		if first:
+			_first_contact_flight_count -= 1
+		reserved_this_tick[key] = true
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
 		if not _valid_release(release, tick):
 			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
 			continue
 		var source_id := release.source.actor_id
-		if (reserved_this_tick.has(release.sequence) or _flights.has(release.sequence)
-				or release.sequence <= int(_released_by_source.get(source_id, 0))):
+		var key: Variant = release.delivery_key()
+		var mark: Variant = _released_by_source.get(source_id, 0)
+		var last_cast: int = mark if mark is int else mark[0]
+		var last_index: int = 0 if mark is int else mark[1]
+		if (reserved_this_tick.has(key) or _flights.has(key) or release.sequence < last_cast
+				or (release.sequence == last_cast and release.impact_index <= last_index)):
 			diagnostics.add(DUPLICATE_RELEASE, "delivery", "sequence", "Release already consumed.")
 			continue
-		reserved_this_tick[release.sequence] = true
+		reserved_this_tick[key] = true
 		var source := _find(release.source, combatants)
 		if source != null and source.is_alive():
-			_released_by_source[source_id] = release.sequence
+			# Keep the old scalar storage when the consumed ordinal is zero.
+			_released_by_source[source_id] = (release.sequence if release.impact_index == 0
+				else PackedInt64Array([release.sequence, release.impact_index]))
+		if release.area_telegraph != null:
+			if source == null or not source.is_alive():
+				continue
+			var area_targets := release.area_telegraph.query_targets(_area_candidates(combatants), int(source.team),
+				release.area_max_targets, _generation, _attempt_id)
+			if release.area_telegraph.impact_is_due_once(tick):
+				# Admit the lingering schedule only with its accepted primary impact,
+				# and retain detached state so callers cannot cancel/preconsume it.
+				if release.area_zone != null:
+					_zones[release.delivery_key()] = {"zone": release.area_zone.duplicate_zone(), "action": release.duplicate_instance(),
+						"source_team": int(source.team)}
+				for area_index: int in area_targets.size():
+					var target: ActorRef = area_targets[area_index]
+					var area_hit := ActionImpact.create(release, tick)
+					area_hit.contact_target = target.duplicate_ref()
+					area_hit.area_target_order = area_index
+					outcomes.append(area_hit)
+			continue
 		var impact := ActionImpact.create(release, tick)
 		impact.miss_reason = _target_status(release, combatants, false)
 		if release.definition.delivery_kind == ActionDef.PROJECTILE and impact.miss_reason == &"":
-			var flight := ActionFlight.create(release)
+			var flight := ActionFlight.create(release, source.team)
 			if flight == null:
 				impact.miss_reason = INVALID_RELEASE
 			elif _flights.size() >= MAX_FLIGHTS:
 				impact.miss_reason = FLIGHT_LIMIT
 				diagnostics.add(FLIGHT_LIMIT, "delivery", "flights", "Pilot flight limit reached.")
 			else:
-				_flights[release.sequence] = flight
+				_flights[key] = flight
+				if release.definition.first_eligible_contact():
+					_first_contact_flight_count += 1
 				continue
 		outcomes.append(impact)
+	_collect_zone_pulses(tick, combatants, outcomes)
 	# Stable order across due flights and new contact/instant releases. Every
 	# eligibility check above completed before any HP write, preserving mutual kills.
-	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return a.action.sequence < b.action.sequence)
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool:
+		if ActionInstance.before(a.action, b.action):
+			return true
+		if ActionInstance.before(b.action, a.action):
+			return false
+		return a.area_target_order < b.area_target_order)
+	var secondary: Array[PendingMasterySplash] = []
 	for impact: ActionImpact in outcomes:
 		if impact.miss_reason != &"":
 			continue
 		var action := impact.action
-		var request := DamageRequest.create_v101(
-			action.source, action.target, action.source_stats,
-			action.definition.damage_channel, action.definition.coefficient_bps
-		)
-		var target := _find(action.target, combatants)
+		var victim := impact.contact_target if impact.contact_target != null else action.target
+		var target := _find(victim, combatants)
+		var request := _damage_request(action, victim, target, impact, combatants)
 		impact.damage = target.state.apply_damage(request)
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
+		elif action.source_mastery != null and impact.damage.applied > 0 and committed_family.is_valid():
+			var queued := _choose_mastery_splash(impact, target, request, combatants, committed_family)
+			if queued != null:
+				secondary.append(queued)
+	# Every primary HP write keeps its old order. Commit the already chosen
+	# secondaries before the existing death phase. No fallback if a chosen
+	# recipient died to a later primary or to an earlier secondary.
+	for queued: PendingMasterySplash in secondary:
+		var target := _find(queued.request.target, combatants)
+		if _eligible_target_status(target) != &"":
+			continue
+		var damage := target.state.apply_damage(queued.request)
+		if not damage.accepted:
+			diagnostics.merge(damage.diagnostics)
+			continue
+		queued.outcome.damage = damage
+		outcomes.append(queued.outcome)
 	return outcomes
+
+
+func _area_candidates(combatants: Dictionary) -> Array[Dictionary]:
+	var candidates: Array[Dictionary] = []
+	var ids: Array[int] = []
+	for id: int in combatants:
+		ids.append(id)
+	ids.sort()
+	for id: int in ids:
+		var body: Combatant = combatants[id]
+		if not body.state.uses_typed_stats():
+			continue
+		candidates.append({"actor": body.actor(), "position": body.position, "team": int(body.team), "alive": body.is_alive()})
+	return candidates
+
+
+func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[ActionImpact]) -> void:
+	if _zones.is_empty():
+		return
+	var candidates: Array[Dictionary] = []
+	var candidates_ready := false
+	for key: Variant in _zones.keys():
+		var row: Dictionary = _zones[key]
+		var zone: GroundZone = row["zone"]
+		var parent: ActionInstance = row["action"]
+		var source_team: int = int(row.get("source_team", -1))
+		if not zone.matches_attempt(_attempt_id) or source_team < 0:
+			_zones.erase(key)
+			continue
+		var expired := tick >= zone.get_start_tick() + zone.get_duration_ticks()
+		var due := zone.pulse_due(tick, _attempt_id)
+		if not due:
+			if expired:
+				_zones.erase(key)
+			continue
+		if not candidates_ready:
+			candidates = _area_candidates(combatants)
+			candidates_ready = true
+		var targets := zone.pulse_targets(tick, candidates, source_team, parent.area_max_targets, _generation, _attempt_id)
+		if not targets.is_empty():
+			var pulse_index := zone.pulse_count()
+			for target_index: int in targets.size():
+				var target: ActorRef = targets[target_index]
+				var pulse := parent.duplicate_instance()
+				pulse.release_tick = tick
+				pulse.impact_index = pulse_index
+				pulse.released = true
+				var area_hit := ActionImpact.create(pulse, tick)
+				area_hit.contact_target = target.duplicate_ref()
+				area_hit.area_target_order = target_index
+				outcomes.append(area_hit)
+		if expired:
+			_zones.erase(key)
+
+
+## Reserve exactly one distinct living hostile using the same post-movement
+## centers as the primary damage phase. A swept flight's aim/contact metadata
+## does not replace the struck body's current center or move other actors.
+func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: DamageRequest,
+		combatants: Dictionary, committed_family: Callable) -> PendingMasterySplash:
+	var action := primary.action
+	var stamp := action.source_mastery
+	var caster := _find(action.source, combatants)
+	var family := stamp.family_id()
+	if (caster == null or not caster.is_alive() or caster.team != Combatant.Team.PLAYER
+			or not stamp.qualifies_for(action.definition) or not caster.state.wears_mastery_family(family)
+			or committed_family.call(action.source) != family):
+		return null
+	var distance_cap := V101WeaponMasteryRules.SPLASH_RADIUS_WORLD_UNITS
+	var best := distance_cap * distance_cap
+	var winner: ActorRef = null
+	var center := Vector2.INF
+	for id: int in combatants:
+		var body: Combatant = combatants[id]
+		if (id == request.target.actor_id or body.team == caster.team or _eligible_target_status(body) != &""):
+			continue
+		var ref := body.actor()
+		if ref.generation != _generation:
+			continue
+		var d2 := body.position.distance_squared_to(victim.position)
+		if d2 > best or (d2 == best and winner != null and ref.actor_id >= winner.actor_id):
+			continue
+		best = d2
+		winner = ref
+		center = body.position
+	if winner == null:
+		return null
+	var pre_defense := request.pre_defense_amount
+	if pre_defense < 0:
+		pre_defense = DamageFormula.pre_defense(request.attack, request.coefficient_bps)
+	var queued := PendingMasterySplash.new()
+	queued.request = DamageRequest.create_v101(action.source, winner, action.source_stats,
+		request.damage_channel, StatRegistry.BPS)
+	queued.request.pre_defense_amount = DamageFormula.pre_defense(pre_defense,
+		V101WeaponMasteryRules.SPLASH_PRE_DEF_BPS)
+	var splash_target := _find(winner, combatants)
+	# Splash geometry originates at the primary victim, per WORLD_AND_LOOT §2.2,
+	# rather than from the caster or a second target lookup.
+	queued.request.victim_position = splash_target.position
+	queued.request.victim_facing = splash_target.facing
+	queued.request.source_position = victim.position
+	queued.request.incoming_travel_direction = Vector2.ZERO
+	queued.outcome = ActionImpact.create(action, primary.tick)
+	queued.outcome.mastery_secondary = true
+	queued.outcome.contact_target = winner.duplicate_ref()
+	queued.outcome.swept_target_center = center
+	return queued
+
+
+func _resolve_first_contact(flight: ActionFlight, tick: int, combatants: Dictionary,
+		previous_centers: Dictionary[int, Vector2]) -> ActionImpact:
+	var span := flight.first_contact_step_span(tick)
+	if span > 0.0:
+		var p0 := flight.position_at(tick - 1)
+		var p1 := flight.position_at(tick)
+		var best := INF
+		var winner: ActorRef = null
+		var center := Vector2.INF
+		for id: int in combatants:
+			var body: Combatant = combatants[id]
+			var ref := body.actor()
+			if (ref.generation != _generation or body.team == flight.source_team
+					or not previous_centers.has(id) or _eligible_target_status(body) != &""):
+				continue
+			var t0: Vector2 = previous_centers[id]
+			var t1 := t0.lerp(body.position, span)
+			var radius := flight.action.definition.projectile_hit_radius + body.radius + CombatConstants.EPS
+			var fraction := ActionFlight.first_contact_fraction(p0 - t0, p1 - t1, radius)
+			if fraction < 0.0 or fraction > best:
+				continue
+			# All refs here share a generation. At the same exact contact time,
+			# stable ActorRef order wins, not combatant dictionary order.
+			if fraction == best and winner != null and ref.actor_id >= winner.actor_id:
+				continue
+			best = fraction
+			winner = ref
+			center = t0.lerp(t1, fraction)
+		if winner != null:
+			var hit := ActionImpact.create(flight.action, tick)
+			hit.contact_target = winner.duplicate_ref()
+			hit.swept_target_center = center
+			hit.projectile_contact_point = p0.lerp(p1, best)
+			hit.projectile_travel_direction = flight.travel_direction_at(tick)
+			return hit
+	if tick != flight.due_tick():
+		return null
+	var miss := ActionImpact.create(flight.action, tick)
+	miss.miss_reason = FLIGHT_EXPIRED if flight.arrival_tick > flight.expiry_tick else FIRST_CONTACT_MISS
+	return miss
 
 
 func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) -> ActionImpact:
@@ -103,6 +323,7 @@ func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) ->
 			if contact.is_finite():
 				var impact := ActionImpact.create(flight.action, tick)
 				impact.swept_target_center = contact
+				impact.projectile_travel_direction = flight.travel_direction_at(tick)
 				return impact
 		if not due and (not flight.is_guided() or status == &""):
 			return null
@@ -116,6 +337,7 @@ func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) ->
 	if not due:
 		return null
 	var outcome := ActionImpact.create(flight.action, tick)
+	outcome.projectile_travel_direction = flight.travel_direction_at(tick)
 	outcome.miss_reason = (FLIGHT_EXPIRED if flight.arrival_tick > flight.expiry_tick
 		else _target_status(flight.action, combatants, true))
 	return outcome
@@ -139,25 +361,28 @@ func flight_count() -> int:
 ## per tick; a view consumes the same segments used for contact.
 func guided_segments() -> Dictionary[int, PackedVector2Array]:
 	var segments: Dictionary[int, PackedVector2Array] = {}
-	for sequence: int in _flights:
-		var flight: ActionFlight = _flights[sequence]
+	for key: Variant in _flights:
+		var flight: ActionFlight = _flights[key]
 		if flight.is_guided():
-			segments[sequence] = flight.guided_segment()
+			segments[flight.action.sequence] = flight.guided_segment()
 	segments.make_read_only()
 	return segments
 
 
 ## Read-only observation of the actual admitted flight, not a second path/timer.
 func admitted_trajectory(release: ActionInstance) -> Dictionary:
-	var flight: ActionFlight = _flights.get(release.sequence)
+	var flight: ActionFlight = _flights.get(release.delivery_key())
 	if (flight == null or flight.action.release_tick != release.release_tick
 			or flight.action.attempt_id != release.attempt_id or not flight.action.source.equals(release.source)
 			or not flight.action.target.equals(release.target)):
 		return {}
-	var data := {"origin": flight.action.release_origin, "endpoint": flight.action.release_target,
+	var data := {"origin": flight.action.release_origin, "endpoint": flight.spatial_endpoint,
 		"arrival_tick": flight.arrival_tick, "expiry_tick": flight.expiry_tick}
 	if flight.is_guided():
 		data["guidance"] = ActionDef.TRACK_LOCKED_TARGET
+	elif flight.action.definition.first_eligible_contact():
+		data["contact_policy"] = ActionDef.FIRST_ELIGIBLE_CONTACT
+		data["travel_ticks_exact"] = flight.travel_ticks_exact
 	data.make_read_only()
 	return data
 
@@ -169,26 +394,104 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 		return false
 	if release.start_tick < 0 or release.start_tick > tick or release.end_tick < tick:
 		return false
+	if release.definition.area_shape != null:
+		if (release.area_telegraph == null or not release.area_telegraph.matches_attempt(_attempt_id)
+				or not release.area_telegraph.get_source().equals(release.source)
+				or release.area_telegraph.get_impact_tick() != tick
+				or release.area_max_targets <= 0):
+			return false
+		if release.area_max_targets != release.definition.area_max_targets:
+			return false
+		if release.area_zone != null and (not release.area_zone.matches_attempt(_attempt_id)
+				or not release.area_zone.get_source().equals(release.source)
+				or release.area_zone.get_identity() != release.area_telegraph.get_identity()
+				or release.area_zone.get_start_tick() != release.area_telegraph.get_impact_tick()
+				or release.area_zone.get_duration_ticks() != release.definition.area_zone_duration_ticks
+				or release.area_zone.get_pulse_interval_ticks() != release.definition.area_zone_pulse_interval_ticks
+				or release.area_zone_coefficient_bps != release.definition.area_zone_coefficient_bps
+				or not _same_shape(release.area_zone.get_shape(), release.area_telegraph.get_shape())):
+			return false
+	elif release.area_telegraph != null or release.area_zone != null:
+		return false
+	if (release.definition.area_zone_duration_ticks > 0) != (release.area_zone != null):
+		return false
 	if release.source.generation != _generation or release.target.generation != _generation or release.source.equals(release.target):
 		return false
 	if not release.release_origin.is_finite() or not release.release_target.is_finite() or not release.definition.validate().is_valid():
 		return false
-	if not TargetSelector.within_reach(release.release_origin, release.release_target, release.definition.range_units):
+	if not release.matches_planned_release():
+		return false
+	if release.source_mastery != null and not release.source_mastery.qualifies_for(release.definition):
+		return false
+	if release.definition.freeze_projectile_heading:
+		if not release.frozen_heading.is_finite() or not release.frozen_heading.is_normalized():
+			return false
+		if (release.carries_frozen_heading and release.impact_index <= 0
+				or not release.carries_frozen_heading
+				and release.frozen_heading != release.release_origin.direction_to(release.release_target)):
+			return false
+	elif release.carries_frozen_heading or release.frozen_heading != Vector2.ZERO:
+		return false
+	if release.definition.area_shape == null and not release.carries_frozen_heading and not TargetSelector.within_reach(
+			release.release_origin, release.release_target, release.definition.range_units):
 		return false
 	var speed: int = release.source_stats.projectile_speed
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
 		return false
+	if release.definition.uses_pre_defense_math():
+		var expected := ActionDamageMath.capture_authoritative_total(
+			release.definition, release.source_stats, release.source_effective_primary)
+		if expected == ActionDamageMath.INVALID_TOTAL or release.pre_defense_total != expected:
+			return false
+	elif release.pre_defense_total != ActionDamageMath.INVALID_TOTAL or release.source_effective_primary != null:
+		return false
+	return _damage_request(release, release.target).validate().is_valid()
+
+
+static func _same_shape(left: ImpactShape, right: ImpactShape) -> bool:
+	return (left != null and right != null and left.kind == right.kind and left.center == right.center
+		and left.facing == right.facing and left.radius == right.radius
+		and left.inner_radius == right.inner_radius and left.range_units == right.range_units
+		and left.width == right.width and left.half_angle_radians == right.half_angle_radians)
+
+static func _damage_request(action: ActionInstance, victim: ActorRef, target: Combatant = null,
+		impact: ActionImpact = null, combatants: Dictionary = {}) -> DamageRequest:
+	var coefficient := action.definition.coefficient_bps
+	if action.impact_index > 0 and action.area_zone_coefficient_bps > 0:
+		coefficient = action.area_zone_coefficient_bps
 	var request := DamageRequest.create_v101(
-		release.source, release.target, release.source_stats,
-		release.definition.damage_channel, release.definition.coefficient_bps
+		action.source, victim, action.source_stats,
+		action.definition.damage_channel, coefficient
 	)
-	return request.validate().is_valid()
+	if action.definition.uses_pre_defense_math():
+		# Unsent or missed ordinals do not redistribute their share.
+		request.pre_defense_amount = (ActionDamageMath.impact_share(
+			action.pre_defense_total, action.impact_ticks.size(), action.impact_index)
+			if action.definition.split_total_pre_defense else action.pre_defense_total)
+	var body := target if target != null else _find(victim, combatants)
+	request.victim_position = body.position if body != null else action.release_target
+	request.victim_facing = body.facing if body != null else ActorFacing.DEFAULT_HEADING
+	var source := _find(action.source, combatants)
+	request.source_position = source.position if source != null else action.release_origin
+	if impact != null:
+		request.incoming_travel_direction = impact.projectile_travel_direction
+	return request
 
 
 ## At release, verify both actors and current contact range. At projectile impact,
 ## the source may be dead/removed; its original family and attack snapshot remain.
 ## Team membership and actor ID non-reuse within an attempt are host invariants.
 static func _target_status(release: ActionInstance, combatants: Dictionary, in_flight: bool) -> StringName:
+	# An opted-in continuation uses the scheduler's original validated aim.
+	# Only the caster's current post-movement origin needs validation; swept
+	# first-contact resolution still selects an actual hostile victim per arrow.
+	if release.carries_frozen_heading:
+		var caster := _find(release.source, combatants)
+		if caster == null or not caster.is_alive():
+			return IntentRejection.ACTOR_DEAD
+		if not caster.state.uses_typed_stats() or not caster.position.is_finite():
+			return IntentRejection.INVALID_PAYLOAD
+		return &"" if caster.position == release.release_origin else INVALID_RELEASE
 	var target := _find(release.target, combatants)
 	var status := _eligible_target_status(target)
 	if status != &"":

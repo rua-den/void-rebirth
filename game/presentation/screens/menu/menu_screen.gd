@@ -3,12 +3,18 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const Areas = preload("res://game/presentation/screens/world/area_picker.gd")
+const SkillTile = preload("res://game/presentation/hud/skill_tile.gd")
+const SkillTreeScreen = preload("res://game/presentation/screens/skill_tree/skill_tree_screen.gd")
+const SkillTreeModel = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 
 const COLUMN_GAP: int = 72
 const CLASS_WIDTH: float = 470.0
 const WORLD_WIDTH: float = 500.0
 const HERO_WIDTH: float = 520.0
-const TITLE_SIZE: int = 92
+const TITLE_SIZE: int = 84
+const ATTRIBUTE_NAMES: Dictionary = {&"str": "Strength", &"agi": "Agility", &"vit": "Vitality", &"int": "Intellect"}
 
 
 class Ornament extends Control:
@@ -18,6 +24,8 @@ class Ornament extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
 		var middle: Vector2 = Vector2(size.x * 0.5, size.y * 0.5)
+		# Soft lantern light behind the wordmark; the texture is cached and shared.
+		draw_texture_rect(Glow.radial(UiStyle.TITLE_GLOW, 256, 0.0), Rect2(middle + Vector2(-420.0, -190.0), Vector2(840.0, 240.0)), false)
 		var half: float = minf(size.x * 0.5, 300.0)
 		var gap: float = 20.0
 		var line: Color = VoidTokens.GOLD_DEEP
@@ -45,11 +53,16 @@ class HeroStage extends Control:
 
 ## Builds the title composition into `content` (an HBoxContainer the shell keeps centred). The
 ## composition owns no navigation state: every command arrives through `actions`.
-static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, actions: Dictionary, pack_panel: Control = null) -> Button:
+static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool,
+		widgets: Widgets, actions: Dictionary, pack_panel: Control = null,
+		rank_panel: V101RankProgressionMenu = null) -> Button:
+	var rank_read_only: bool = rank_panel != null and rank_panel.is_read_only()
+	var show_picker: bool = rank_panel != null and not inventory_open and pack_panel == null
+	var scroll_pack: bool = not rank_read_only and pack_panel != null and model.get("w2_reward_mode") == "approved_trial"
 	var composition := VBoxContainer.new()
 	composition.name = "MenuComposition"
-	composition.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	composition.add_theme_constant_override("separation", 40)
+	composition.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	composition.add_theme_constant_override("separation", 30)
 	content.add_child(composition)
 	composition.add_child(_title_block(widgets))
 
@@ -57,80 +70,403 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	columns.name = "MenuColumns"
 	columns.add_theme_constant_override("separation", COLUMN_GAP)
 	columns.alignment = BoxContainer.ALIGNMENT_CENTER
+	# The columns take exactly the height the shell leaves for the menu. Only the character column
+	# scrolls (below), so the footer and the hero action column are never pushed off screen.
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	composition.add_child(columns)
+	if rank_read_only:
+		_build_read_only_rank(columns, widgets, rank_panel, model,
+			actions.get("select_ready_base_from_rank", Callable()) if profile_ready else Callable())
+		# No combat or Pack commands while the Rank character is selected.
+		return null
 
 	var selected_class: String = String(model.get("class_id", "warrior"))
 	# Tree order is the keyboard order: class, world, then the launch controls.
 	var class_panel := _column(widgets, CLASS_WIDTH)
 	columns.add_child(class_panel)
-	class_panel.add_child(widgets.styled_label("VANGUARD", &"EyebrowLabel"))
-	Classes.add_choices(class_panel, model, profile_ready, widgets, actions["select_character"])
-	class_panel.add_child(_spacer())
-	class_panel.add_child(widgets._divider())
-	var progress_row := HBoxContainer.new()
-	class_panel.add_child(progress_row)
-	var level_label := widgets.styled_label("LEVEL %02d" % int(model.get("level", 1)), &"HeadingLabel")
-	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	progress_row.add_child(level_label)
-	progress_row.add_child(widgets.styled_label("EXP  " + Widgets.progression_fraction_text(model), &"MutedLabel"))
-	var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
-	exp_bar.name = "MenuExpBar"
-	class_panel.add_child(exp_bar)
+	widgets.section_header(class_panel, "CHOOSE PROFESSION" if show_picker else "CHARACTER")
+	var char_body := _scrolling_body(class_panel)
+	if show_picker:
+		char_body.add_child(rank_panel)
+	else:
+		Classes.add_choices(char_body, model, profile_ready, widgets, actions["select_character"])
+		if bool(model.get("v101", false)):
+			_add_loadout(char_body, model, widgets)
+		char_body.add_child(_spacer())
+		var progress_row := HBoxContainer.new()
+		progress_row.add_theme_constant_override("separation", 8)
+		char_body.add_child(progress_row)
+		var level_label := widgets.styled_label("LV %02d" % int(model.get("level", 1)), &"HeadingLabel")
+		level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		progress_row.add_child(level_label)
+		progress_row.add_child(widgets.icon_rect("exp", 20.0))
+		var exp_value := widgets.styled_label(Widgets.progression_fraction_text(model), &"MutedLabel")
+		exp_value.tooltip_text = "Experience"
+		progress_row.add_child(exp_value)
+		var exp_bar := widgets._bar(float(int(model.get("exp", 0))) / maxf(1.0, float(int(model.get("exp_to_next", 24)))), VoidTokens.EXP_BLUE, 12.0)
+		exp_bar.name = "MenuExpBar"
+		char_body.add_child(exp_bar)
+		_add_mastery(char_body, model, widgets)
+		if not inventory_open and actions.has("allocate_attribute"):
+			_add_base_attributes(char_body, model, widgets, actions["allocate_attribute"])
 
 	if pack_panel != null:
-		# The open pack takes the world column's place so nothing leaves the screen; Escape or the
-		# pack button closes it again.
+		# Escape or the Pack button closes the middle column. In the W2 reward trial,
+		# Compare and the full notices can make this content taller than the menu.
+		# Bound the whole column by the shell instead of growing the menu
+		# until the Stash actions leave the canvas.
 		pack_panel.custom_minimum_size.x = WORLD_WIDTH
 		pack_panel.size_flags_vertical = Control.SIZE_FILL
-		columns.add_child(pack_panel)
+		if scroll_pack:
+			columns.add_child(_scroll_pack_column(pack_panel))
+		else:
+			columns.add_child(pack_panel)
 	else:
 		var world_panel := _column(widgets, WORLD_WIDTH)
 		columns.add_child(world_panel)
 		Areas.add_choices(world_panel, model, profile_ready, widgets, actions["select_area"])
 		world_panel.add_child(_spacer())
-		world_panel.add_child(widgets._divider())
-		var promise := widgets._wrapped_label("Each run keeps earned levels, equipment and discoveries.", 12, VoidTokens.INK_MUTED, WORLD_WIDTH - 20.0)
-		world_panel.add_child(promise)
 
 	var hero_panel := _column(widgets, HERO_WIDTH)
 	columns.add_child(hero_panel)
-	hero_panel.add_child(widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel"))
 	var stage := HeroStage.new()
 	stage.name = "HeroStage"
 	stage.accent = Classes.accent(selected_class)
-	stage.custom_minimum_size = Vector2(0.0, 270.0)
+	stage.custom_minimum_size = Vector2(0.0, 150.0)
 	hero_panel.add_child(stage)
-	var portrait: Control = Classes.make_preview(selected_class, model, 270.0, true, true)
+	var portrait: Control = Classes.make_preview(selected_class, model, 165.0, true, true)
 	portrait.name = "HeroPortrait"
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	portrait.offset_left = -170.0
-	portrait.offset_right = 170.0
-	portrait.offset_top = -10.0
-	portrait.offset_bottom = 270.0
+	portrait.offset_left = -120.0
+	portrait.offset_right = 120.0
+	portrait.offset_top = -8.0
+	portrait.offset_bottom = 165.0
 	stage.add_child(portrait)
 	var identity := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
+	identity.name = "HeroName"
+	identity.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING + 4)
 	identity.add_theme_color_override("font_color", Classes.accent(selected_class))
 	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero_panel.add_child(identity)
-	var role := widgets._wrapped_label(Classes.role_text(selected_class), 13, VoidTokens.INK, HERO_WIDTH - 20.0)
-	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hero_panel.add_child(role)
+	var subline := widgets.styled_label("%s  ·  LV %02d" % [Classes.class_name_of(selected_class), int(model.get("level", 1))], &"MutedLabel")
+	subline.name = "HeroSubline"
+	subline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_panel.add_child(subline)
+	hero_panel.add_child(_equipped_weapon_row(widgets, model))
+	_add_rank_gate_note(hero_panel, widgets, model)
 	hero_panel.add_child(_spacer())
 	if not profile_ready:
-		var banner := widgets.chip("PROFILE UNAVAILABLE  ·  COMMANDS DISABLED", &"ChipDanger")
+		var banner := widgets.chip("PROFILE UNAVAILABLE", &"ChipDanger")
 		banner.name = "ProfileBanner"
 		hero_panel.add_child(banner)
-	var start_button := widgets._button("CONTINUE  /  START", actions["start"], true)
+	var start_button := widgets._button("START", actions["start"], true)
 	start_button.name = "StartRun"
-	start_button.custom_minimum_size.y = 62.0
+	start_button.icon = Widgets.icon("play")
+	start_button.add_theme_constant_override("icon_max_width", 30)
+	start_button.tooltip_text = "Start or continue the run"
+	start_button.custom_minimum_size.y = 64.0
+	start_button.add_theme_font_size_override("font_size", VoidTokens.FONT_HEADING + 4)
 	Widgets.set_disabled(start_button, not profile_ready)
 	hero_panel.add_child(start_button)
-	var menu_inventory_button := widgets._button("%s PACK  ·  %d / 24" % ["CLOSE" if inventory_open else "OPEN", model.get("inventory", []).size()], actions["toggle_menu_inventory"])
+	var reason := _start_reason(model, profile_ready)
+	if not reason.is_empty():
+		var reason_label := widgets.styled_label(reason, &"MutedLabel")
+		reason_label.name = "StartReason"
+		reason_label.add_theme_color_override("font_color", VoidTokens.HP_LOW)
+		reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		reason_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		reason_label.custom_minimum_size.x = 10.0
+		hero_panel.add_child(reason_label)
+	var caption := "%d / %d" % [model.get("inventory", []).size(), Widgets.pack_capacity(model)]
+	var menu_inventory_button := widgets._button(caption, actions["toggle_menu_inventory"])
+	menu_inventory_button.icon = Widgets.icon("chest")
+	menu_inventory_button.add_theme_constant_override("icon_max_width", 26)
+	Widgets.apply_pack_icon(menu_inventory_button, model)
+	menu_inventory_button.tooltip_text = "Close Pack" if inventory_open else "Open Pack"
 	menu_inventory_button.name = "MenuInventory"
+	# The shell rewrites this caption to the bare count each update, so the word lives in a child.
+	var pack_word := widgets.styled_label("PACK", &"EyebrowLabel")
+	pack_word.name = "PackWord"
+	pack_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pack_word.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	pack_word.offset_left = 58.0
+	pack_word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	menu_inventory_button.add_child(pack_word)
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
+	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
 	return menu_inventory_button
+
+
+## Read-only Rank I preview entry (owner decision 2026-12-19). It opens a self-contained overlay and
+## issues no command; like every menu command it is disabled while the profile is unavailable.
+static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_ready: bool) -> Button:
+	var button := widgets._button("SKILL TREE", func() -> void: pass)
+	button.name = "OpenSkillTree"
+	button.icon = Widgets.icon("skill_tree")
+	button.add_theme_constant_override("icon_max_width", 26)
+	button.tooltip_text = "Preview the Rank I skill tree"
+	button.pressed.connect(func() -> void: SkillTreeScreen.open(button, model, widgets))
+	Widgets.set_disabled(button, not profile_ready)
+	return button
+
+
+## Why START is unavailable, shown under the button. Empty when it can start.
+static func _start_reason(model: Dictionary, profile_ready: bool) -> String:
+	if not profile_ready:
+		return "Profile unavailable. See the status message below."
+	if model.has("can_start") and not bool(model["can_start"]):
+		if StringName(model.get("weapon_family", "")) == &"":
+			return "Equip a weapon in the Pack to start."
+		return "Cannot start yet. See the status message below."
+	return ""
+
+
+## One line replacing the old lone lock icon: what the Rank I gate still needs.
+static func _add_rank_gate_note(panel: VBoxContainer, widgets: Widgets, model: Dictionary) -> void:
+	if not bool(model.get("v101", false)) or not model.has("mastery_by_family"):
+		return
+	var gate: Dictionary = SkillTreeModel.project(model)["gate"]
+	if bool(gate["met"]):
+		return
+	var row := HBoxContainer.new()
+	row.name = "RankGateNote"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(widgets.icon_rect("lock", 18.0, VoidTokens.INK_MUTED))
+	row.add_child(widgets.styled_label("Rank I locked  ·  Lv.30 + Foundation Boss", &"MutedLabel"))
+	panel.add_child(row)
+
+
+static func _add_base_attributes(panel: VBoxContainer, model: Dictionary, widgets: Widgets,
+		allocate: Callable) -> void:
+	var remaining := int(model["unspent_attribute_points"])
+	var allocations: Dictionary = model["attribute_allocations"]
+	var head := HBoxContainer.new()
+	head.name = "AttributeHeader"
+	panel.add_child(head)
+	var title := widgets.styled_label("ATTRIBUTES", &"EyebrowLabel")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var points_chip := widgets.icon_chip("points", str(remaining), &"ChipGold" if remaining > 0 else &"Chip",
+		"Unspent attribute points")
+	var summary: Label = points_chip.get_meta("label")
+	summary.name = "UnspentAttributePoints"
+	head.add_child(points_chip)
+	if remaining > 0:
+		var callout := widgets.chip("%d POINT%s TO SPEND" % [remaining, "" if remaining == 1 else "S"], &"ChipGold")
+		callout.name = "AttributeCallout"
+		callout.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		panel.add_child(callout)
+	var stats: Variant = model.get("stats")
+	if stats is Dictionary and not (stats as Dictionary).is_empty():
+		var stat_row := HBoxContainer.new()
+		stat_row.name = "StatSummary"
+		panel.add_child(stat_row)
+		widgets.build_stat_chips(stat_row, stats, true, true)
+	var grid := GridContainer.new()
+	grid.name = "AttributeGrid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	panel.add_child(grid)
+	for attribute: StringName in AttributeAllocation.IDS:
+		var label := String(attribute).to_upper()
+		var full := String(ATTRIBUTE_NAMES.get(attribute, label))
+		var button := widgets._button("%s   %d   +" % [full.to_upper(), int(allocations[attribute])], allocate.bind(attribute))
+		button.name = "Allocate_%s" % attribute
+		button.icon = Widgets.icon("attr_" + String(attribute))
+		button.add_theme_constant_override("icon_max_width", 22)
+		button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 1)
+		button.tooltip_text = "Spend one point on %s" % full
+		button.custom_minimum_size.y = 34.0
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Widgets.set_disabled(button, remaining == 0)
+		grid.add_child(button)
+
+
+## Eight equipment slots as icon tiles, read from the menu projection (display only).
+static func _add_loadout(panel: VBoxContainer, model: Dictionary, widgets: Widgets) -> void:
+	var gear: Dictionary = model.get("equipment", {})
+	var grid := GridContainer.new()
+	grid.name = "LoadoutGrid"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	panel.add_child(grid)
+	for slot: Variant in model.get("equipment_slots", V101ItemTemplate.SLOT_ORDER):
+		grid.add_child(_gear_tile(widgets, String(slot), gear.get(String(slot), {})))
+
+
+static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> PanelContainer:
+	var filled := not row.is_empty()
+	var tile := PanelContainer.new()
+	tile.name = "LoadoutSlot_%s" % slot
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.mouse_filter = Control.MOUSE_FILTER_PASS
+	var box := StyleBoxFlat.new()
+	box.bg_color = VoidTokens.PANEL_RAISED if filled else VoidTokens.PANEL_DISABLED
+	box.border_color = VoidTokens.GOLD_DEEP if filled else VoidTokens.PANEL_EDGE
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(VoidTokens.RADIUS_CONTROL)
+	box.content_margin_left = 4
+	box.content_margin_right = 4
+	box.content_margin_top = 4
+	box.content_margin_bottom = 4
+	tile.add_theme_stylebox_override("panel", box)
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 2)
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(stack)
+	var glyph_box := CenterContainer.new()
+	glyph_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(glyph_box)
+	var shown := Widgets.humanize(slot)
+	if filled:
+		var id := StringName(row.get("template_id", ""))
+		var look := GearDisplay.describe(id, StringName(slot))
+		var family := GearIcon.reward_trial_family(id)
+		look.tier = int(row.get("tier", 0))
+		look.known = true
+		look.display_name = String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
+		glyph_box.add_child(GearIcon.create(look, 34.0))
+		tile.tooltip_text = "%s: %s (%s)" % [shown, look.display_name, String(row.get("quality_id", "")).capitalize()]
+	else:
+		var empty := widgets.styled_label("-", &"MutedLabel")
+		empty.custom_minimum_size = Vector2(34.0, 34.0)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		empty.add_theme_color_override("font_color", VoidTokens.INK_DISABLED)
+		glyph_box.add_child(empty)
+		tile.tooltip_text = "%s: empty" % shown
+	var caption := widgets.styled_label(shown.to_upper(), &"MutedLabel")
+	caption.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not filled:
+		caption.add_theme_color_override("font_color", VoidTokens.INK_DISABLED)
+	stack.add_child(caption)
+	return tile
+
+
+## Mastery of the equipped weapon family; skipped when the read model carries no mastery bank.
+static func _add_mastery(panel: VBoxContainer, model: Dictionary, widgets: Widgets) -> void:
+	if not model.has("mastery_by_family") or StringName(model.get("weapon_family", "")) == &"":
+		return
+	for row: Dictionary in SkillTreeModel.project(model)["professions"]:
+		if not bool(row["equipped"]):
+			continue
+		var mastery: Dictionary = row["mastery"]
+		if not bool(mastery["known"]):
+			return
+		var line := HBoxContainer.new()
+		line.name = "MasteryRow"
+		line.add_theme_constant_override("separation", 8)
+		panel.add_child(line)
+		line.add_child(widgets.icon_rect("weapon_%s" % row["family"], 22.0))
+		var name_label := widgets.styled_label("%s MASTERY" % String(row["family_name"]).to_upper(), &"EyebrowLabel")
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(name_label)
+		var detail := "Lv %d" % int(mastery["level"])
+		if int(mastery["next_level"]) > 0:
+			detail += "  ·  %d%%" % int(mastery["progress_pct"])
+		line.add_child(widgets.styled_label(detail, &"MutedLabel"))
+		if int(mastery["next_level"]) > 0:
+			var bar := widgets._bar(float(int(mastery["progress_pct"])) / 100.0, VoidTokens.GOLD, 8.0)
+			bar.name = "MasteryBar"
+			panel.add_child(bar)
+		return
+
+
+static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
+		rank_panel: V101RankProgressionMenu, model: Dictionary, select_base: Callable) -> void:
+	var progress := _column(widgets, CLASS_WIDTH)
+	columns.add_child(progress)
+	widgets.section_header(progress, "PROGRESS · VIEW ONLY")
+	progress.add_child(rank_panel)
+	var world := _column(widgets, WORLD_WIDTH)
+	columns.add_child(world)
+	widgets.section_header(world, "WORLD · VIEW ONLY")
+	var notice := widgets._wrapped_label("Rank I combat is not open in this test.",
+		14, VoidTokens.INK, WORLD_WIDTH - 20.0)
+	notice.name = "RankIWorldStatus"
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	world.add_child(notice)
+	var hero := _column(widgets, HERO_WIDTH)
+	columns.add_child(hero)
+	widgets.section_header(hero, "RANK I CHARACTER")
+	var identity := widgets.styled_label(rank_panel.read_only_profession(), &"HeadingLabel")
+	identity.name = "RankIProfession"
+	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(identity)
+	if select_base.is_valid():
+		_add_rank_base_roster(hero, widgets, Classes.ready_base_entries(model, true), select_base)
+
+
+static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
+		entries: Array[Dictionary], select_base: Callable) -> void:
+	if entries.is_empty():
+		return
+	widgets.section_header(panel, "BASE CHARACTERS")
+	var scroll := ScrollContainer.new()
+	scroll.name = "RankBaseRoster"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size.y = minf(160.0, 45.0 * entries.size() + 5.0 * (entries.size() - 1))
+	panel.add_child(scroll)
+	var choices := VBoxContainer.new()
+	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choices.add_theme_constant_override("separation", 5)
+	scroll.add_child(choices)
+	for entry: Dictionary in entries:
+		var id := StringName(entry["character_id"])
+		var button := widgets._button("%s · LV %d" % [id, int(entry["level"])], select_base.bind(id))
+		button.name = "Select_%s" % id
+		button.add_theme_font_size_override("font_size", 17)
+		button.custom_minimum_size.y = 45.0
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choices.add_child(button)
+
+
+## The character column's own vertical scroll. Returns the body that receives its content; a thin
+## margin keeps focus outlines from being clipped at the scroll edge.
+static func _scrolling_body(panel: VBoxContainer) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "CharacterScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	panel.add_child(scroll)
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "right", "top", "bottom"]:
+		inset.add_theme_constant_override("margin_" + side, 4)
+	scroll.add_child(inset)
+	var body := VBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	inset.add_child(body)
+	return body
+
+
+static func _scroll_pack_column(pack_panel: Control) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "MenuPackScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size.x = WORLD_WIDTH + 2.0 * Widgets.PANEL_BLEED.x + 18.0
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_left", int(Widgets.PANEL_BLEED.x))
+	inset.add_theme_constant_override("margin_right", int(Widgets.PANEL_BLEED.x))
+	inset.add_theme_constant_override("margin_top", int(Widgets.PANEL_BLEED.y))
+	inset.add_theme_constant_override("margin_bottom", int(Widgets.PANEL_BLEED.y))
+	scroll.add_child(inset)
+	inset.add_child(pack_panel)
+	return scroll
 
 
 static func _title_block(widgets: Widgets) -> VBoxContainer:
@@ -147,13 +483,6 @@ static func _title_block(widgets: Widgets) -> VBoxContainer:
 	title.add_theme_font_override("font", spaced)
 	block.add_child(title)
 	block.add_child(Ornament.new())
-	var tagline := widgets.styled_label("IDLE COMBAT", &"MutedLabel")
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var tag_font := FontVariation.new()
-	tag_font.base_font = ThemeDB.fallback_font
-	tag_font.spacing_glyph = 8
-	tagline.add_theme_font_override("font", tag_font)
-	block.add_child(tagline)
 	return block
 
 
@@ -162,6 +491,38 @@ static func _column(widgets: Widgets, width: float) -> VBoxContainer:
 	column.custom_minimum_size.x = width
 	column.size_flags_vertical = Control.SIZE_FILL
 	return column
+
+
+## Equipped weapon at a glance: its glyph and, for the Base weapons, the normal / active / passive
+## skill tiles with one number each. No sentence; details are tooltips.
+static func _equipped_weapon_row(widgets: Widgets, model: Dictionary) -> Control:
+	var family := StringName(model.get("weapon_family", ""))
+	var row := HBoxContainer.new()
+	row.name = "EquippedWeapon"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	if family == &"":
+		row.tooltip_text = "No weapon equipped"
+		row.add_child(widgets.icon_rect("lock", 22.0, VoidTokens.INK_MUTED))
+		row.add_child(widgets.styled_label("No weapon equipped", &"MutedLabel"))
+		return row
+	row.tooltip_text = "Equipped weapon: %s" % SkillFacts.family_name(family)
+	var glyph := widgets.icon_rect("weapon_%s" % family, 40.0)
+	glyph.name = "WeaponGlyph"
+	row.add_child(glyph)
+	var weapon_name := widgets.styled_label(SkillFacts.family_name(family), &"BodyLabel")
+	weapon_name.name = "WeaponName"
+	row.add_child(weapon_name)
+	if V101ItemTemplate.TRIAL_FAMILIES.has(family):
+		var facts := SkillFacts.for_family(family)
+		for role: StringName in [&"normal", &"active", &"passive"]:
+			var entry: Dictionary = facts[String(role)]
+			var tile: Control = SkillTile.new()
+			tile.name = "Skill_%s" % role
+			tile.call("show_skill", entry["icon_id"], role, entry["number"], entry["tip"])
+			row.add_child(tile)
+	return row
 
 
 static func _spacer() -> Control:

@@ -78,11 +78,11 @@ func test_admission_allocates_profile_ids_and_detaches_views() -> void:
 func test_full_inventory_swap_then_rejected_unequip() -> void:
 	var owner := _equip(_admit(_empty()), &"item_1")
 	owner = _admit(owner, &"fixture_wand", &"char_1", &"magic_atk")
-	for i: int in 23:
+	for i: int in V101ProfileItems.PACK_CAPACITY - 1:
 		owner = _admit(owner)
-	assert_eq(owner.inventory(&"char_1").size(), 24)
+	assert_eq(owner.inventory(&"char_1").size(), 30)
 	var swapped := _equip(owner, &"item_2")
-	assert_eq(swapped.inventory(&"char_1").size(), 24)
+	assert_eq(swapped.inventory(&"char_1").size(), 30)
 	assert_eq(swapped.inventory(&"char_1")[0], &"item_1")
 	assert_eq(swapped.equipment(&"char_1")[&"weapon"], &"item_2")
 	assert_eq(owner.equipment(&"char_1")[&"weapon"], &"item_1")
@@ -90,7 +90,7 @@ func test_full_inventory_swap_then_rejected_unequip() -> void:
 	assert_null(swapped.stage_unequip(&"char_1", &"weapon", true, diag))
 	assert_true(diag.has_code(V101ProfileItems.CODE_FULL))
 	assert_eq(swapped.equipment(&"char_1")[&"weapon"], &"item_2")
-	assert_eq(swapped.next_item_counter(), 26)
+	assert_eq(swapped.next_item_counter(), 32)
 
 
 func test_stash_transfer_preserves_rolls_and_checks_source() -> void:
@@ -123,12 +123,12 @@ func test_full_stash_and_full_inventory_transfer_reject_unchanged() -> void:
 	assert_null(owner.stage_transfer(&"char_1", &"item_25", true, true, rejected))
 	assert_true(rejected.has_code(V101ProfileItems.CODE_FULL))
 	assert_eq(owner.shared_stash().size(), 24)
-	for i: int in 24:
+	for i: int in V101ProfileItems.PACK_CAPACITY:
 		owner = _admit(owner, &"fixture_sword", &"char_2")
 	rejected = ValidationResult.new()
 	assert_null(owner.stage_transfer(&"char_2", &"item_1", false, true, rejected))
 	assert_true(rejected.has_code(V101ProfileItems.CODE_FULL))
-	assert_eq(owner.inventory(&"char_2").size(), 24)
+	assert_eq(owner.inventory(&"char_2").size(), 30)
 	assert_eq(owner.shared_stash().size(), 24)
 
 

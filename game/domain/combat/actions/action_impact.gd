@@ -6,6 +6,14 @@ var action: ActionInstance
 var tick: int
 var miss_reason: StringName = &""
 var swept_target_center: Vector2 = Vector2.INF
+## A first-body hit can resolve against someone other than its launch aim.
+var contact_target: ActorRef = null
+var projectile_contact_point: Vector2 = Vector2.INF
+var projectile_travel_direction: Vector2 = Vector2.ZERO
+## Stable distance/actor-id order for shared area batches; -1 preserves legacy ordering.
+var area_target_order: int = -1
+## Tail hit from the same accepted action, never a new release or flight.
+var mastery_secondary: bool = false
 var damage: DamageResult
 
 

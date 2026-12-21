@@ -16,6 +16,7 @@ signal run_progressed(tick: int, wave: int, cycle: int, phase: StringName, inter
 enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
 const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
+const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
 const _W1_AUTOSAVE_INTERVAL_MS: int = 10_000
 
@@ -37,6 +38,10 @@ var save_notice: String = ""
 var _profile: Dictionary = {}
 var _v101: V101ProfileRuntime
 var _v101_store_conflict: bool = false
+## P0-WP04: the product scene opts in so the wave-boundary write leaves the frame. Direct
+## compositions keep the synchronous step-boundary save (existing fault-injection oracles).
+var async_boundary_checkpoint: bool = false
+var _v101_async_outcomes: Array[SaveResult] = []
 var _inventory: Inventory
 var _equipment: Equipment
 var _progression: ProgressionRecord
@@ -48,6 +53,9 @@ var _reward_ledger := RewardEntitlementLedger.new()
 var _exp_ledger := ExpLedger.new()
 var _action_id: int = 0
 var _discard_confirmation: Dictionary = {}
+var _salvage_confirmation: Dictionary = {}
+var _rank1_confirmation: V101ProfileRuntime.FirstAdvancementOffer
+var _rank1_action_id: int = 0
 var _pending_action_names: Dictionary = {}
 var _pending_attempt_reservations: Dictionary = {}
 var _last_conquest_event_attempt: int = -1
@@ -102,6 +110,7 @@ func _init(
 	session.clock().checkpoint_requested.connect(_on_clock_checkpoint)
 	if _v101 != null:
 		session.clock().frame_advanced.connect(_on_v101_autosave_frame)
+		_v101.async_checkpoint_finished.connect(_on_v101_async_outcome)
 	director.conquest_event.connect(_on_conquest_event)
 
 
@@ -176,16 +185,7 @@ func get_read_model() -> Dictionary:
 	var run: ConquestRun = director.run
 	var snap: SimulationSnapshot = session.snapshot()
 	var player_view: CombatantSnapshot = snap.find(_player) if not _player.is_none() else null
-	var enemies: Array[Dictionary] = []
-	var boss: Dictionary = {"present": false, "hp": 0, "max_hp": 0, "enraged": false, "position": Vector2.ZERO}
-	for actor: CombatantSnapshot in snap.actors:
-		if actor.team != Combatant.Team.ENEMY:
-			continue
-		var item: Dictionary = _actor_read_model(actor)
-		if actor.actor.definition_id == &"hollow_warden":
-			boss = {"present": true, "hp": actor.actor.hp, "max_hp": actor.actor.max_hp, "enraged": run.enraged, "position": actor.actor.position}
-		else:
-			enemies.append(item)
+	var combat := MvpCombatReadModel.actors(snap, player_view, run.enraged)
 	var characters: Array[Dictionary] = []
 	if not typed:
 		for class_id: StringName in CLASS_IDS:
@@ -196,21 +196,23 @@ func get_read_model() -> Dictionary:
 	for area: AreaDefinition in world_catalog.areas:
 		area_rows.append({"area_id": String(area.id), "display_name": area.display_name, "unlocked": unlocked.has(area.id), "playable": area.playable, "selectable": _world_selection.can_select(area.id), "status": "playable" if area.playable else "Coming soon"})
 	var selected_area: AreaDefinition = world_catalog.find(selected_area_id)
-	var level: int = (int(row.get("level", 1)) if _v101.has_selected_base() else 1) if typed else _progression.level
-	var exp: int = (int(row.get("exp", 0)) if _v101.has_selected_base() else 0) if typed else _progression.exp_points
+	var rank1_read_only: bool = typed and _v101.shows_readonly_rank1()
+	var show_progress: bool = typed and (_v101.has_selected_base() or rank1_read_only)
+	var level: int = (int(row.get("level", 1)) if show_progress else 1) if typed else _progression.level
+	var exp: int = (int(row.get("exp", 0)) if show_progress else 0) if typed else _progression.exp_points
 	var model := {
 		"app_state": _state_name(), "selected_character_id": String(_character_id(selected_class_id)),
 		"class_id": String(selected_class_id), "available_characters": characters,
 		"level": level, "exp": exp,
-		"exp_to_next": leveling_table.exp_to_next(level),
+		"exp_to_next": -1 if rank1_read_only else leveling_table.exp_to_next(level),
 		"area_id": String(selected_area_id), "area_name": "" if selected_area == null else selected_area.display_name,
 		"area_unlocks": unlocked.map(func(id: StringName) -> String: return String(id)), "areas": area_rows,
 		"area_status": "playable" if selected_area != null and selected_area.playable else "Coming soon",
 		"run_mode": "FARM" if run.farm else ("CONQUEST" if app_state != AppState.MENU else "NONE"),
 		"wave": run.wave, "wave_total": run.final_wave, "farm_cycle": run.cycle,
 		"run_phase": _run_phase_name(), "tick": snap.tick, "arena": arena(),
-		"player": {} if player_view == null else _actor_read_model(player_view), "enemies": enemies,
-		"boss": boss, "inventory": [] if typed else _inventory.snapshot().get("inventory", []),
+		"player": combat.player, "enemies": combat.enemies,
+		"boss": combat.boss, "inventory": [] if typed else _inventory.snapshot().get("inventory", []),
 		"equipment": {} if typed else _equipment.snapshot().get("equipment", {}),
 		"stats": _stats_read_model(player_view), "save_notice": save_notice,
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
@@ -223,14 +225,62 @@ func get_read_model() -> Dictionary:
 		model["time_scale_options"] = FixedStepAccumulator.supported_time_scales(true)
 		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
 		model["profile_revision"] = _v101.revision()
+		var wallet_row: Variant = row.get("wallet")
+		if wallet_row is Dictionary:
+			# Committed wallet of the selected profile row (wire values are decimal strings).
+			model["wallet"] = {"gold": int(wallet_row.get("gold", 0)), "cogs": int(wallet_row.get("cogs", 0))}
+		if _v101.uses_reward_playtest_rank1():
+			model["w2_rank1_read_only"] = rank1_read_only
+			model["rank_id"] = String(row.get("rank_id", ""))
+			if _first_advancement_menu():
+				model["w2_rank1_scope"] = _first_advancement_scope()
+			if rank1_read_only:
+				model["class_id"] = String(row["class_id"])
+		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_base():
+			model["attribute_allocations"] = row["attribute_allocations"]
+			model["unspent_attribute_points"] = row["unspent_attribute_points"]
+		if app_state == AppState.MENU and show_progress:
+			# Read-only skill-tree preview facts from the existing profile row (menu only, detached copies).
+			var mastery: Variant = row.get("mastery_by_family", {})
+			model["mastery_by_family"] = (mastery as Dictionary).duplicate() if mastery is Dictionary else {}
+			model.merge(_rank1_gate_facts(row), true)
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
 		model["live_weapon_epoch"] = _v101_weapon_epoch
 		model["can_start"] = _initialized and _v101.can_start_conquest()
+		if _v101.uses_w2_playtest():
+			model["w2_playtest"] = true
+			model["w2_weapon_active"] = _playtest_active_model()
+			model["w2_panel_scope"] = _playtest_active_scope()
+			model["w2_reward_mode"] = "approved_trial" if _v101.uses_w2_reward_playtest() \
+				else ("explicit_fixture" if _v101.has_reward_pilot() else "unbound")
 		if app_state == AppState.MENU and not model["can_start"]:
 			model["last_message"] = _v101_menu_notice()
 	return model
+
+
+var _gate_facts_key: Array = []
+var _gate_facts: Dictionary = {}
+
+
+## Read-only gate facts for the skill-tree preview, taken from the same authority real promotion uses
+## (`first_advancement_status`). Cached per profile revision and checkpoint state: the status
+## verifies the saved primary, which must not run on every read model.
+func _rank1_gate_facts(row: Dictionary) -> Dictionary:
+	var key: Array = [_v101.selected_id(), _v101.revision(), _v101.has_checkpoint_changes()]
+	if key == _gate_facts_key:
+		return _gate_facts
+	var status: Dictionary = _v101.first_advancement_status()
+	var state: StringName = StringName(status.get("foundation", &"unknown"))
+	if state == &"unknown" and status.get("reason") == &"pending" \
+			and not bool(row.get("world_progress", {}).get("conquest_complete", false)):
+		state = &"not_cleared"
+	var promotable: bool = status.get("verified_primary") == true and state == &"durable_clear" \
+		and status.get("reason") in [&"eligible", &"equipment_incompatible", &"already_specialized"]
+	_gate_facts_key = key
+	_gate_facts = {"foundation_state": String(state), "rank1_gate_met": promotable}
+	return _gate_facts
 
 
 func arena() -> ArenaDefinition:
@@ -522,6 +572,44 @@ func request_live_weapon_swap(view: Dictionary) -> Dictionary:
 	return {"action_id": id, "accepted": true, "reason": &"queued_for_step"}
 
 
+func _w2_autocast_gate() -> bool:
+	return app_state == AppState.RUNNING and not _paused and director.run.phase == ConquestRun.Phase.WAVE
+
+
+func request_playtest_weapon_active(expected_scope: Dictionary) -> Dictionary:
+	if (_v101 == null or not _v101.uses_w2_playtest() or not _has_live_weapon_scope()
+			or _paused or director.run.phase != ConquestRun.Phase.WAVE or _external_checkpoint_busy()):
+		return _reject(&"w2_weapon_active", &"playtest_active_unavailable")
+	if expected_scope.is_empty() or expected_scope != _playtest_active_scope():
+		return _reject(&"w2_weapon_active", &"stale_weapon_view")
+	var model := _playtest_active_model()
+	if model.is_empty():
+		return _reject(&"w2_weapon_active", &"playtest_active_unavailable")
+	var reason := session.host().request_equipped_weapon_active(_player)
+	if reason != &"":
+		return _reject(&"w2_weapon_active", reason)
+	# The queued request is not an ACTION_STARTED event or cooldown spend.
+	return {"accepted": true, "reason": &"queued_for_step"}
+
+
+func _playtest_active_scope() -> Dictionary:
+	if not _has_live_weapon_scope():
+		return {}
+	return {"generation": session.generation(), "attempt": session.attempt_id(), "equip_revision": _v101_weapon_epoch,
+		"family": _v101.weapon_family()}
+
+
+func _playtest_active_model() -> Dictionary:
+	if not _has_live_weapon_scope():
+		return {}
+	var state := session.host().equipped_weapon_active_status(_player)
+	if state.get("family", &"") != _v101.weapon_family():
+		return {}
+	if _paused or director.run.phase != ConquestRun.Phase.WAVE:
+		state["ready"] = false
+	return state
+
+
 func _has_live_weapon_scope() -> bool:
 	if (_v101 == null or not _initialized or _v101_store_conflict or app_state != AppState.RUNNING
 			or not session.is_running() or _player.is_none() or _v101_live_weapon_source == null
@@ -555,8 +643,10 @@ func _commit_live_weapon_swap(id: int) -> Dictionary:
 	var diag := ValidationResult.new()
 	var previous := _v101.weapon_family()
 	_v101_checkpoint_in_progress = true
+	var prepare: Callable = _prepare_live_playtest_binding.bind(previous) if _v101.uses_w2_playtest() \
+		else _prepare_live_weapon_binding.bind(previous)
 	var saved := _v101.checkpoint_live_weapon(_live_weapon_id(view, "outgoing"), incoming,
-		session.host(), _player, _prepare_live_weapon_binding.bind(previous), diag)
+		session.host(), _player, prepare, diag)
 	_v101_checkpoint_in_progress = false
 	if not saved:
 		return {"accepted": false, "reason": &"weapon_swap_failed"}
@@ -580,6 +670,29 @@ func _prepare_live_weapon_binding(family: StringName, diag: ValidationResult, pr
 			return _finish_live_weapon_binding.bind(host, _player.duplicate_ref(), token, source, family, previous)
 	diag.add(V101LoadoutTransaction.CODE_SCOPE, "application", "live_weapon", "The current actor cannot accept the authored weapon binding.")
 	return Callable()
+
+
+func _prepare_live_playtest_binding(paired: V101W2PlaytestPolicy.BoundLoadout,
+		diag: ValidationResult, previous: StringName) -> Callable:
+	var source := _v101_live_weapon_source
+	var host := session.host()
+	if paired != null and paired.actions.size() == 2 and source != null and source.actor().equals(_player):
+		var normal := paired.actions[0]
+		var token := host.prepare_weapon_rebind(_player, paired.actions, normal.action_id,
+			paired.family == previous, paired.primary, paired.final_stats, paired.mastery)
+		if token != null:
+			return _finish_live_playtest_binding.bind(host, _player.duplicate_ref(), token, source,
+				normal.delivery_kind == ActionDef.PROJECTILE)
+	diag.add(V101LoadoutTransaction.CODE_SCOPE, "application", "live_weapon",
+		"The same actor, committed family, and paired W2 action/stats are required.")
+	return Callable()
+
+
+func _finish_live_playtest_binding(host: SimulationHost, actor: ActorRef, token: RefCounted,
+		source: WarriorController, holds_range: bool) -> void:
+	var installed := host.commit_weapon_rebind(actor, token)
+	assert(installed, "A paired weapon ticket and exact previewed stats must survive the synchronous writer.")
+	source.bind_typed_reach_policy(holds_range)
 
 
 func _finish_live_weapon_binding(host: SimulationHost, actor: ActorRef, token: RefCounted,
@@ -646,9 +759,178 @@ func _v101_menu_loadout(operation: StringName, id: StringName, expected_revision
 	return _accept()
 
 
+func allocate_base_attribute(attribute: StringName, character: StringName, revision: int) -> Dictionary:
+	return _run_lifecycle_command(func(): return _allocate_base_attribute(attribute, character, revision))
+
+
+func _allocate_base_attribute(attribute: StringName, character: StringName, revision: int) -> Dictionary:
+	const COMMAND := &"allocate_base_attribute"
+	if _v101 == null or _v101_store_conflict or not _initialized:
+		return _reject(COMMAND, &"not_available")
+	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
+		return _reject(COMMAND, &"confirmation_pending")
+	var diag := ValidationResult.new()
+	if not _v101.menu_allocate_attribute(attribute, character, revision, app_state == AppState.MENU, diag):
+		return _v101_rejection(COMMAND, diag)
+	save_notice = ""
+	last_message = "Attribute point allocated"
+	_publish_state()
+	return _accept()
+
+
 func _v101_rejection(operation: StringName, diag: ValidationResult) -> Dictionary:
 	var reason: StringName = &"profile_command_failed" if diag.is_valid() else diag.issues[0].code
 	return _reject(operation, reason)
+
+
+func _first_advancement_scope() -> Dictionary:
+	return {"character_id": _v101.selected_id(), "profile_revision": _v101.revision(),
+		"generation": session.generation(), "attempt": session.attempt_id()}
+
+
+## Off the combat tick path. Only the current menu stamp may request
+## a detached verified-primary status read.
+func first_advancement_status(expected_scope: Dictionary) -> Dictionary:
+	if not _first_advancement_menu():
+		return {}
+	var current := _first_advancement_scope()
+	if not current.recursive_equal(expected_scope, 2):
+		return {}
+	var status := _v101.first_advancement_status()
+	if not status.is_empty():
+		status.merge(current)
+	return status
+
+
+## Internal menu transaction: use a new quote for one deliberate choice.
+## No caller supplies Foundation, reserve policy, class stat or item state.
+func request_first_advancement(character: StringName, profession: StringName, revision: int) -> Dictionary:
+	return _run_lifecycle_command(_request_first_advancement.bind(character, profession, revision))
+
+
+func _request_first_advancement(character: StringName, profession: StringName, revision: int) -> Dictionary:
+	if not _first_advancement_menu():
+		return _reject(&"request_first_advancement", &"rank1_unavailable")
+	if _rank1_confirmation != null or not _salvage_confirmation.is_empty():
+		return _reject(&"request_first_advancement", &"menu_confirmation_pending")
+	var diag := ValidationResult.new()
+	var offer := _v101.prepare_first_advancement(character, profession, revision, true, diag)
+	if offer == null:
+		return _v101_rejection(&"request_first_advancement", diag)
+	_rank1_action_id = _next_action()
+	_rank1_confirmation = offer
+	return {"action_id": _rank1_action_id, "accepted": true, "reason": &"confirmation_required",
+		"quote": offer.values()}
+
+
+func cancel_first_advancement(action_id: int) -> void:
+	if action_id > 0 and action_id == _rank1_action_id:
+		_clear_first_advancement()
+
+
+func confirm_first_advancement(action_id: int) -> Dictionary:
+	return _run_lifecycle_command(_confirm_first_advancement.bind(action_id))
+
+
+func _confirm_first_advancement(action_id: int) -> Dictionary:
+	if action_id <= 0 or action_id != _rank1_action_id or _rank1_confirmation == null:
+		return _reject(&"confirm_first_advancement", &"rank1_stale")
+	var offer := _rank1_confirmation
+	_clear_first_advancement()  # One command consumes this offer, including a refused write.
+	if not _first_advancement_menu():
+		return _reject(&"confirm_first_advancement", &"rank1_stale")
+	var diag := ValidationResult.new()
+	if not _v101.confirm_first_advancement(offer, true, diag):
+		return _v101_rejection(&"confirm_first_advancement", diag)
+	_select_v101_area()
+	save_notice = ""
+	last_message = _v101_menu_notice()
+	_publish_state()
+	return _accept()
+
+
+func _first_advancement_menu() -> bool:
+	return (_v101 != null and _initialized and not _v101_store_conflict and _v101.uses_reward_playtest_rank1()
+		and app_state == AppState.MENU and not _paused and not _pending_checkpoint
+		and not session.is_running() and _player.is_none() and _run_character_id == &""
+		and session.host().is_quiescent())
+
+
+func _clear_first_advancement() -> void:
+	_rank1_confirmation = null
+	_rank1_action_id = 0
+
+
+## Read-only quote for the shown item. No preview or route exists outside the
+## selected V2 character's unequipped Pack at the actual menu boundary.
+func quote_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
+	if not _salvage_scope_matches(id, character, revision):
+		return {}
+	var owned := _v101.item(id)
+	if owned == null:
+		return {}
+	var payout := _SalvagePayouts.for_quality(owned.quality_id())
+	if payout.x <= 0 or payout.y <= 0:
+		return {}
+	return {"item_id": id, "character_id": character, "revision": revision,
+		"template_id": String(owned.template_id()), "quality_id": String(owned.quality_id()),
+		"gold": payout.x, "cogs": payout.y, "keep_weapon": _v101.protects_last_weapon(id)}
+
+
+func request_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
+	if _external_checkpoint_busy():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
+	var quote := quote_pack_salvage(id, character, revision)
+	if quote.is_empty():
+		return _reject(&"request_pack_salvage", &"salvage_stale")
+	if quote["keep_weapon"]:
+		return _reject(&"request_pack_salvage", V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON)
+	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
+		return _reject(&"request_pack_salvage", &"salvage_pending")
+	var token := _next_action()
+	quote["action_id"] = token
+	_salvage_confirmation = quote
+	return {"action_id": token, "accepted": true, "reason": &"confirmation_required",
+		"quote": quote.duplicate(true)}
+
+
+func cancel_pack_salvage(action_id: int) -> void:
+	if action_id > 0 and action_id == _salvage_confirmation.get("action_id", -1):
+		_salvage_confirmation.clear()
+
+
+func confirm_pack_salvage(action_id: int) -> Dictionary:
+	return _run_lifecycle_command(func(): return _confirm_pack_salvage(action_id))
+
+
+func _confirm_pack_salvage(action_id: int) -> Dictionary:
+	if action_id <= 0 or action_id != _salvage_confirmation.get("action_id", -1):
+		return _reject(&"confirm_pack_salvage", &"salvage_stale")
+	var confirmation := _salvage_confirmation
+	_salvage_confirmation = {}
+	var id: StringName = confirmation["item_id"]
+	var character: StringName = confirmation["character_id"]
+	var revision: int = confirmation["revision"]
+	if not _salvage_scope_matches(id, character, revision):
+		return _reject(&"confirm_pack_salvage", &"salvage_stale")
+	var diag := ValidationResult.new()
+	if not _v101.menu_salvage_pack(id, character, revision, app_state == AppState.MENU, diag):
+		for issue: ValidationIssue in diag.issues:
+			if issue.code == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
+				return _reject(&"confirm_pack_salvage", issue.code)
+			if issue.field_path.begins_with("salvage.wallet"):
+				return _reject(&"confirm_pack_salvage", &"salvage_wallet_limit")
+		return _reject(&"confirm_pack_salvage", &"salvage_not_saved")
+	save_notice = ""
+	last_message = "Item salvaged"
+	_publish_state()
+	return _accept()
+
+
+func _salvage_scope_matches(id: StringName, character: StringName, revision: int) -> bool:
+	return _v101 != null and _initialized and not _v101_store_conflict and app_state == AppState.MENU \
+		and _v101.has_selected_base() and character == _v101.selected_id() and revision == _v101.revision() \
+		and _v101.inventory_ids().has(id)
 
 
 func discard(item_instance_id: String) -> Dictionary:
@@ -733,11 +1015,17 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	var spawn: ActorSpawn
 	var controller_policy: StringName = selected_class_id
 	if _v101 != null:
-		var family := _v101.weapon_family()
-		controller_policy = _W1_IDLE_POLICY.get(family, &"")
-		var rows := _v101.contributions(diagnostics)
-		spawn = V101W1BattleContent.player_spawn(_v101.selected_id(), family,
-			int(_v101.selected_row().get("level", 1)), arena_definition.player_start, rows)
+		var level := int(_v101.selected_row().get("level", 1))
+		if _v101.uses_w2_playtest():
+			var paired := _v101.playtest_binding(diagnostics, session.attempt_id())
+			if paired != null:
+				spawn = paired.player_spawn(_v101.selected_id(), level, arena_definition.player_start)
+				controller_policy = &"w1_wand" if paired.actions[0].delivery_kind == ActionDef.PROJECTILE else &"warrior"
+		else:
+			var family := _v101.weapon_family()
+			controller_policy = _W1_IDLE_POLICY.get(family, &"")
+			var rows := _v101.contributions(diagnostics)
+			spawn = V101W1BattleContent.player_spawn(_v101.selected_id(), family, level, arena_definition.player_start, rows)
 	else:
 		spawn = ActorSpawn.from_fixture(selected_class_id, Combatant.Team.PLAYER,
 			arena_definition.player_start, _progression.level)
@@ -773,6 +1061,10 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	# begin()/retry() may synchronously fail while opening the first spawn scope.
 	if director.is_failed() or not session.is_running():
 		return _abort_attempt_start()
+	if _v101 != null and _v101.uses_w2_playtest():
+		# Owner decision 2026-12-19: the equipped weapon active casts itself when ready. The decision
+		# lives in the host's phase-1 tail; this gate only reads the deterministic run phase.
+		session.host().set_weapon_active_autocast(_player, _w2_autocast_gate)
 	if combat_events_resolved.has_connections():
 		_visual_projection.prime(session.snapshot())
 	return true
@@ -998,7 +1290,8 @@ func _select_character_runtime(class_id: StringName) -> void:
 
 
 func _select_v101_area() -> void:
-	var world: Dictionary = _v101.selected_row().get("world_progress", {}) if _v101.has_selected_base() else {}
+	var show_world := _v101.has_selected_base() or _v101.shows_readonly_rank1()
+	var world: Dictionary = _v101.selected_row().get("world_progress", {}) if show_world else {}
 	var ids: Array[StringName] = []
 	for id: Variant in world.get("area_unlocks", ["area_01"]):
 		ids.append(StringName(id))
@@ -1011,8 +1304,12 @@ func _select_v101_area() -> void:
 
 
 func _v101_menu_notice() -> String:
+	if _v101.shows_readonly_rank1():
+		return "Rank I saved. Rank I combat is unavailable in this trial."
 	if not _v101.has_selected_base():
 		return "Select an existing Base character." if not _v101.menu_projection()["available_characters"].is_empty() else "No playable Base character. Profile preserved."
+	if _v101.uses_w2_playtest():
+		return "Open Pack and equip a supplied Base trial weapon."
 	return "Open Pack and equip a Sword or Wand." if not _v101.can_start_conquest() else ""
 
 
@@ -1053,6 +1350,12 @@ func _checkpoint(reason: String) -> SaveResult:
 				"A successfully initialized V2 binding is required to checkpoint.")
 			save_notice = rejected.diagnostics.summary()
 			return rejected
+		if async_boundary_checkpoint and reason == "step_boundary" and app_state != AppState.FAILED and _v101.checkpoint_current_async():
+			# P0-WP04: wave-boundary write runs off-frame; durability is reported only once committed.
+			_v101_autosave_observed_ms = -1
+			var started := SaveResult.new()
+			started.status = SaveResult.STATUS_OK
+			return started
 		_v101_checkpoint_in_progress = true
 		_v101_autosave_observed_ms = -1
 		var saved := _v101.checkpoint_current()
@@ -1092,28 +1395,16 @@ func _player_state() -> ActorCombatState:
 	return session.host().actor_state(_player)
 
 
-func _actor_read_model(actor: CombatantSnapshot) -> Dictionary:
-	return {"actor_id": actor.actor.actor.actor_id, "generation": actor.actor.actor.generation, "definition_id": String(actor.actor.definition_id), "hp": actor.actor.hp, "max_hp": actor.actor.max_hp, "position": actor.actor.position, "team": "enemy" if actor.team == Combatant.Team.ENEMY else "player"}
-
-
 func _stats_read_model(actor: CombatantSnapshot) -> Dictionary:
 	if _v101 != null:
 		var state := _player_state() if actor != null else null
 		var stats := state.final_stats() if state != null else _v101.menu_stats(ValidationResult.new())
-		if stats == null:
-			return {}
-		return {"max_hp": stats.max_hp, "attack": stats.physical_atk, "defense": stats.physical_def,
-			"physical_atk": stats.physical_atk, "magic_atk": stats.magic_atk,
-			"physical_def": stats.physical_def, "magic_def": stats.magic_def}
-	var profile: ClassStatProfile = FixtureStatTables.profile(selected_class_id)
-	var stats: StatBlock = StatCalculator.calculate(profile, _progression.level, _equipment.contributions(), ValidationResult.new())
-	if actor != null:
-		stats.max_hp = actor.actor.max_hp
-		var state: ActorCombatState = session.host().actor_state(actor.actor.actor)
-		if state != null:
-			stats.attack = state.final_stats().attack
-			stats.defense = state.final_stats().defense
-	return {"max_hp": stats.max_hp, "attack": stats.attack, "defense": stats.defense}
+		return MvpCombatReadModel.typed_stats(stats)
+	var profile := FixtureStatTables.profile(selected_class_id)
+	var menu := StatCalculator.calculate(profile, _progression.level,
+		_equipment.contributions(), ValidationResult.new())
+	var state := session.host().actor_state(actor.actor.actor) if actor != null else null
+	return MvpCombatReadModel.legacy_stats(menu, actor, state.final_stats() if state != null else null)
 
 
 func _state_name() -> String:
@@ -1125,6 +1416,13 @@ func _run_phase_name() -> String:
 
 
 func _publish_state() -> void:
+	if _rank1_confirmation != null and (not _first_advancement_menu()
+			or _rank1_confirmation.character_id() != _v101.selected_id()
+			or _rank1_confirmation.revision() != _v101.revision()):
+		_clear_first_advancement()
+	if not _salvage_confirmation.is_empty() and not _salvage_scope_matches(
+			_salvage_confirmation["item_id"], _salvage_confirmation["character_id"], _salvage_confirmation["revision"]):
+		_salvage_confirmation.clear()
 	state_changed.emit(get_read_model())
 
 
@@ -1188,7 +1486,36 @@ func _template_slots() -> Dictionary:
 
 ## A real monotonic deadline, sampled after all fixed steps in this frame.
 ## No game-clock or reward rule depends on the wall clock.
+## Main-thread pump for the off-frame boundary write: joins a finished worker and publishes its outcome.
+## A failure shows the same notice as the synchronous path and leaves the profile dirty for a retry.
+func poll_async_checkpoint() -> void:
+	if _v101 == null:
+		return
+	_v101.durable_revision()
+	if _v101_async_outcomes.is_empty():
+		return
+	var outcomes := _v101_async_outcomes.duplicate()
+	_v101_async_outcomes.clear()
+	var last: SaveResult = outcomes[outcomes.size() - 1]
+	if last != null and last.succeeded():
+		if save_notice.begins_with("Save failed"):
+			save_notice = ""
+	elif _v101.has_checkpoint_changes():
+		# Only a still-dirty profile means the failed write matters; a later successful checkpoint
+		# (quit, focus, menu commit) already made it durable.
+		save_notice = "Save failed: %s" % (last.diagnostics.summary() if last != null else "interrupted")
+		last_message = save_notice
+		_v101_autosave_observed_ms = -1 # Prompt periodic retry; the next boundary also retries.
+	_gate_facts_key = []
+	_publish_state()
+
+
+func _on_v101_async_outcome(saved: SaveResult) -> void:
+	_v101_async_outcomes.append(saved)
+
+
 func _on_v101_autosave_frame(_interpolation: float) -> void:
+	poll_async_checkpoint()
 	if not _initialized or _v101_store_conflict or not _v101.has_checkpoint_changes():
 		_v101_autosave_observed_ms = -1
 		return

@@ -1,9 +1,12 @@
 class_name ActionFlight
 extends RefCounted
-## C06: detached single-target flight and contact, no node, timer or HP writes.
+## C06: detached projectile flight and swept geometry, no node, timer or HP writes.
 var action: ActionInstance
 var arrival_tick: int
 var expiry_tick: int
+var source_team: Combatant.Team
+var spatial_endpoint: Vector2
+var travel_ticks_exact: float
 var _previous_target_position: Vector2
 var _previous_target_tick: int
 var _units_per_tick: float
@@ -11,16 +14,29 @@ var _guided_previous: Vector2
 var _guided_position: Vector2
 
 
-static func create(release: ActionInstance) -> ActionFlight:
+static func create(release: ActionInstance, shooter_team: Combatant.Team) -> ActionFlight:
 	var velocity: float = release.definition.projectile_speed_units_s * float(release.source_stats.projectile_speed) / float(StatRegistry.BPS)
 	if not is_finite(velocity) or velocity <= 0.0:
 		return null
 	var distance: float = release.release_origin.distance_to(release.release_target)
 	var duration: float = distance / velocity * float(CombatConstants.TICK_RATE)
-	if not is_finite(duration) or duration > float(ActionScheduler.MAX_TICK):
+	var endpoint := release.release_target
+	if release.definition.first_eligible_contact():
+		# The in-range actor is an aim reference, never the flight's victim.
+		if not release.definition.freeze_projectile_heading and distance <= 0.0:
+			return null
+		var dir := (release.frozen_heading if release.definition.freeze_projectile_heading
+			else release.release_origin.direction_to(release.release_target))
+		var reach := release.definition.projectile_travel_limit_units
+		endpoint = release.release_origin + dir * reach
+		duration = reach / (velocity / float(CombatConstants.TICK_RATE))
+	if not endpoint.is_finite() or not is_finite(duration) or duration > float(ActionScheduler.MAX_TICK):
 		return null
 	var flight := ActionFlight.new()
 	flight.action = release.duplicate_instance()
+	flight.source_team = shooter_team
+	flight.spatial_endpoint = endpoint
+	flight.travel_ticks_exact = duration
 	flight.arrival_tick = release.release_tick + maxi(1, ceili(duration))
 	flight.expiry_tick = release.release_tick + release.definition.projectile_expiry_ticks
 	flight._previous_target_position = release.release_target
@@ -44,9 +60,28 @@ func guided_segment() -> PackedVector2Array:
 
 
 func position_at(tick: int) -> Vector2:
-	var progress: float = clampf(float(tick - action.release_tick) / float(arrival_tick - action.release_tick), 0.0, 1.0)
-	# Both contact and presentation consume the same fixed-step straight line.
-	return action.release_origin.lerp(action.release_target, progress)
+	var duration := travel_ticks_exact if action.definition.first_eligible_contact() else float(arrival_tick - action.release_tick)
+	var progress := clampf(float(tick - action.release_tick) / duration, 0.0, 1.0)
+	# Both contact and presentation consume the same detached straight line.
+	return action.release_origin.lerp(spatial_endpoint, progress)
+
+func travel_direction_at(tick: int) -> Vector2:
+	var p0 := position_at(tick - 1)
+	var p1 := position_at(tick)
+	if is_guided():
+		p0 = _guided_previous
+		p1 = _guided_position
+	var segment := p1 - p0
+	# Preserve any non-zero detached trajectory, including sub-EPS fixed-step
+	# segments. EPS is for range comparisons, not for projectile heading.
+	if segment.is_finite() and segment.length_squared() > 0.0:
+		return segment.normalized()
+	return action.release_origin.direction_to(spatial_endpoint)
+
+
+## First-body flights can end partway through their final fixed interval.
+func first_contact_step_span(tick: int) -> float:
+	return clampf(travel_ticks_exact - float(tick - action.release_tick - 1), 0.0, 1.0)
 
 
 ## Returns the selected target's center at the earliest simultaneous contact
@@ -71,11 +106,11 @@ func step_selected_target(tick: int, target_position: Vector2) -> Vector2:
 	var previous := p0 - target_before if _previous_target_tick == tick - 1 else current
 	_previous_target_position = target_position
 	_previous_target_tick = tick
-	var fraction := _first_contact_fraction(previous, current, action.definition.projectile_hit_radius + CombatConstants.EPS)
+	var fraction := first_contact_fraction(previous, current, action.definition.projectile_hit_radius + CombatConstants.EPS)
 	return target_before.lerp(target_position, fraction) if fraction >= 0.0 else Vector2.INF
 
 
-static func _first_contact_fraction(previous: Vector2, current: Vector2, radius: float) -> float:
+static func first_contact_fraction(previous: Vector2, current: Vector2, radius: float) -> float:
 	var radius_sq := radius * radius
 	if previous.length_squared() <= radius_sq:
 		return 0.0

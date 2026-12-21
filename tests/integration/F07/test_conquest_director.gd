@@ -13,6 +13,20 @@ class RefusingSpawnService:
 		return null
 
 
+class ObservedConquestRun:
+	extends ConquestRun
+
+	var observed_pending: int = -1
+	var observed_live: int = -1
+	var observed_boss_dead: bool = false
+
+	func step(player_alive: bool, pending: int, live: int, boss_dead: bool) -> Array[ConquestEvent]:
+		observed_pending = pending
+		observed_live = live
+		observed_boss_dead = boss_dead
+		return super.step(player_alive, pending, live, boss_dead)
+
+
 func before_each() -> void:
 	_h = ConquestHarness.new()
 	_errors = []
@@ -219,6 +233,65 @@ func test_boss_wave_pinned_enrage_once_with_four_adds_and_single_conquest() -> v
 		_h.session.step()
 	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 1, "one terminal identity")
 	assert_eq(_h.director.run.completed_event().identity, &"conquest_completed|a1|w30")
+
+
+func test_enrage_callback_keeps_prepublication_actor_facts_and_samples_pending_afterward() -> void:
+	var run := ObservedConquestRun.new()
+	_h.director.run = run
+	_h.start(1, 30, 30, 0, 100000)
+	var host: SimulationHost = _h.session.host()
+	var boss: ActorRef = _h.session.spawner().actor_for(&"w30c0boss")
+	var boss_state: ActorCombatState = host.actor_state(boss)
+	assert_not_null(boss_state)
+	if boss_state == null:
+		return
+	var enrage_attack: int = boss_state.max_hp() / 2 + boss_state.final_stats().physical_def
+	assert_true(boss_state.apply_damage(
+		DamageRequest.create(_h.player, boss, enrage_attack)
+	).accepted)
+	assert_eq(boss_state.hp(), boss_state.max_hp() / 2)
+	var spawner: SpawnService = _h.session.spawner()
+	assert_gt(spawner.pending_count(), 0)
+	var placed_before: int = spawner.accounting().placed_total
+	var removed: Array[bool] = []
+	var extra_placements: Array[int] = []
+	var remove_on_enrage := func(event: ConquestEvent) -> void:
+		if event.type == ConquestEvent.BOSS_ENRAGED:
+			extra_placements.append(spawner.accounting().placed_total - placed_before)
+			removed.append(host.remove_actor(boss))
+			spawner.cancel_all_pending()
+	assert_eq(_h.director.conquest_event.connect(remove_on_enrage, CONNECT_ONE_SHOT), OK)
+
+	_h.session.step()
+	assert_eq(removed, [true], "enrage listeners run before the wave step")
+	assert_eq(extra_placements, [WaveFixture.ENRAGE_ADD_COUNT], "bypass adds place before publishing enrage")
+	assert_eq(run.observed_live, 1, "the pre-enrage boss was part of the observed enemy count")
+	assert_false(run.observed_boss_dead)
+	assert_eq(run.observed_pending, 0, "pending escorts were cancelled by the enrage listener")
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 0)
+
+	_h.session.step()
+	assert_true(run.observed_boss_dead)
+	assert_eq(_h.count(ConquestEvent.CONQUEST_COMPLETED), 1)
+
+
+func test_scoped_actor_reads_preserve_snapshot_values_and_generation_scope() -> void:
+	_h.start(1, 1, 30, 0, 0)
+	var host: SimulationHost = _h.session.host()
+	var enemy: ActorRef = _h.session.spawner().actor_for(&"w1c0s0")
+	var scoped: CombatantSnapshot = host.actor_snapshot(enemy)
+	assert_not_null(scoped)
+	if scoped == null:
+		return
+	assert_true(scoped.actor.equals(_h.session.snapshot().find(enemy).actor))
+	assert_eq(host.actor_count(Combatant.Team.PLAYER), 1)
+	assert_eq(host.actor_count(Combatant.Team.ENEMY), _h.live_enemies())
+	assert_null(host.actor_snapshot(ActorRef.create(enemy.generation + 1, enemy.actor_id)))
+	scoped.actor.hp = 0
+	assert_gt(host.actor_state(enemy).hp(), 0)
+	assert_true(host.remove_actor(enemy))
+	assert_null(host.actor_snapshot(enemy))
+	assert_eq(host.actor_count(Combatant.Team.ENEMY), 0)
 
 
 func test_failed_wave_applies_d01_heal_before_intermission() -> void:

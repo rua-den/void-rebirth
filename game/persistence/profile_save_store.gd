@@ -10,6 +10,12 @@ const UNSUPPORTED_NAME := "profile.unsupported.json"
 const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
 const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailable"
 const _FIRST_LOOT_POLICY_UNAVAILABLE: StringName = &"first_loot_policy_unavailable"
+const _WALLET_WIRE_UNAVAILABLE: StringName = &"wallet_wire_unavailable"
+const CODE_V101_PRIOR_PRIMARY: StringName = &"verified_prior_primary_required"
+const CODE_V101_SAVE_BUSY: StringName = &"v101_save_busy"
+const CODE_V101_SAVE_CHANGED: StringName = &"v101_save_changed"
+const _LEASE_PORT_START := 24576
+const _LEASE_PORT_COUNT := 8192
 
 var save_directory: String = "user://saves/"
 const V101_DIRECTORY := "user://saves_v101/"
@@ -17,6 +23,8 @@ var _wire_version: int = ProfileSaveCodec.SAVE_VERSION
 var _v101_directory: String = ""
 var _v101_catalog: Dictionary = {}
 var _v101_skill_catalog: Dictionary = {}
+var _v101_has_observed_files := false
+var _v101_observed_hashes: Array[String] = []
 ## Validated catalog projection: template_id -> slot. Set from ItemCatalog before load/save;
 ## missing templates reject inventory candidates and invalid equipment is dropped with a notice.
 var template_slots: Dictionary = {}
@@ -26,6 +34,149 @@ var candidate_validator: Callable
 ## Optional deterministic fault hook for F13 storage-boundary tests. Signature: (phase: String) -> bool.
 ## A true return simulates interruption at that durable protocol boundary.
 var fault_hook: Callable
+var _async_running: AsyncCheckpoint
+var _async_queued: AsyncCheckpoint
+
+## One off-frame wave-boundary checkpoint. The snapshot is detached on the main thread; the worker
+## runs the unchanged synchronous protocol (validate, lease, temp, verify, rename) on that copy and
+## touches no scene-tree node. The outcome is NOT durable until `result` reports success after the
+## main thread has joined it (`is_finished()` / `wait()` / store `poll_async()` / `wait_async()`).
+class AsyncCheckpoint extends RefCounted:
+	var snapshot: SaveSnapshot
+	var prior_primary: VerifiedV101Primary
+	## Main-thread callable `(result: SaveResult) -> void`; never called for a superseded handle.
+	var completion: Callable
+	var result: SaveResult
+	## True when a newer checkpoint replaced this one before it started; nothing was written.
+	var superseded := false
+	var _task_id := -1
+	var _joined := false
+	var _store: ProfileSaveStore
+
+	func is_finished() -> bool:
+		return superseded or _joined or (_task_id >= 0 and WorkerThreadPool.is_task_completed(_task_id))
+
+	func is_committed() -> bool:
+		return _joined and result != null and result.succeeded()
+
+	## Blocking join point (explicit, never a sleep). Safe to call repeatedly.
+	func wait() -> void:
+		if _store != null and not _joined:
+			_store.wait_async()
+
+
+## Optional precondition for a single existing V2 writer. The reader never
+## recovers an alternate file, repairs state, or holds a writer open.
+class VerifiedV101Primary extends RefCounted:
+	var _store_id: int
+	var _path: String
+	var _digest: String
+	var _snapshot: SaveSnapshot
+
+	func data() -> Dictionary:
+		return _snapshot.duplicate_data() if _snapshot != null else {}
+
+	func matches(other: VerifiedV101Primary) -> bool:
+		return (other != null and other._store_id == _store_id and other._path == _path
+			and other._digest == _digest and other.data() == data())
+
+
+## Inspect the actual primary via the existing validated read, never via
+## load_snapshot() (which may fall back to backup or quarantine evidence).
+func capture_verified_v101_primary(diag: ValidationResult) -> VerifiedV101Primary:
+	if diag == null or not diag.is_valid():
+		return null
+	wait_async()
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION or not _directory_valid():
+		_prior_primary_issue(diag, save_directory)
+		return null
+	var path := save_directory + FILE_NAME
+	var fingerprint := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
+	var read := _inspect_existing(path)
+	if (fingerprint.is_empty() or read.classification != &"valid"
+			or not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != fingerprint):
+		_prior_primary_issue(diag, path)
+		return null
+	var proof := VerifiedV101Primary.new()
+	proof._store_id = get_instance_id()
+	proof._path = path
+	proof._digest = fingerprint
+	proof._snapshot = SaveSnapshot.create(read.data)
+	return proof
+
+
+## Start an off-frame checkpoint of a detached snapshot (V2 stores only). At most one write runs;
+## a newer request supersedes an older one that has not started. Returns null for a V1 store.
+func begin_async_checkpoint(snapshot: SaveSnapshot, completion: Callable = Callable(),
+		prior_primary: VerifiedV101Primary = null) -> AsyncCheckpoint:
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION or snapshot == null:
+		return null
+	var handle := AsyncCheckpoint.new()
+	handle.snapshot = snapshot
+	handle.prior_primary = prior_primary
+	handle.completion = completion
+	handle._store = self
+	if _async_running != null:
+		if _async_queued != null:
+			_async_queued.superseded = true
+			_async_queued._store = null
+		_async_queued = handle
+		return handle
+	_start_async(handle)
+	return handle
+
+
+func has_pending_async() -> bool:
+	return _async_running != null or _async_queued != null
+
+
+## Main-thread pump: join a finished write, run its completion, and start the queued successor.
+func poll_async() -> void:
+	if _async_running != null and WorkerThreadPool.is_task_completed(_async_running._task_id):
+		_finish_async(_async_running)
+
+
+## Normal callers must use this explicit main-thread drain before synchronous I/O,
+## profile mutation, or teardown. It joins every queued successor and dispatches
+## each completion in order.
+func wait_async() -> void:
+	while _async_running != null:
+		_finish_async(_async_running)
+
+
+func _start_async(handle: AsyncCheckpoint) -> void:
+	_async_running = handle
+	handle._task_id = WorkerThreadPool.add_task(_run_async.bind(handle), false, "profile_checkpoint")
+
+
+func _run_async(handle: AsyncCheckpoint) -> void:
+	handle.result = _save_snapshot_now(handle.snapshot, handle.prior_primary)
+
+
+func _finish_async(handle: AsyncCheckpoint) -> void:
+	if handle._joined or handle._task_id < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(handle._task_id)
+	handle._joined = true
+	if _async_running == handle:
+		_async_running = null
+	var next := _async_queued
+	_async_queued = null
+	if next != null:
+		_start_async(next)
+	if handle.completion.is_valid():
+		handle.completion.call(handle.result)
+
+
+func _notification(what: int) -> void:
+	# PREDELETE is only a last-resort lifecycle fallback. The normal path is
+	# wait_async(), which dispatches completions. Destruction joins the running
+	# worker without invoking application callbacks; queued work is abandoned.
+	if what == NOTIFICATION_PREDELETE and _async_running != null:
+		WorkerThreadPool.wait_for_task_completion(_async_running._task_id)
+		if _async_queued != null:
+			_async_queued = null
+
 
 static func create(directory: String = "user://saves/") -> ProfileSaveStore:
 	var store := ProfileSaveStore.new()
@@ -69,11 +220,25 @@ func _decode_wire(json_text: String) -> Dictionary:
 
 
 func load_snapshot() -> SaveLoadResult:
+	wait_async()
 	var result := SaveLoadResult.new()
 	if not _directory_valid():
 		result.status = SaveLoadResult.STATUS_FAILED
 		result.diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "storage", save_directory, "Incompatible save namespace.")
 		return result
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
+		return _load_candidate(result)
+	var lease := _try_v101_lease(result.diagnostics)
+	if lease == null:
+		return result
+	var loaded := _load_candidate(result)
+	if loaded.has_profile():
+		_observe_v101_files()
+	lease.close()
+	return loaded
+
+
+func _load_candidate(result: SaveLoadResult) -> SaveLoadResult:
 	var primary := save_directory + FILE_NAME
 	var backup := save_directory + BACKUP_NAME
 	if not FileAccess.file_exists(primary) and not FileAccess.file_exists(backup):
@@ -119,12 +284,12 @@ func load_snapshot() -> SaveLoadResult:
 
 ## No disk I/O: in-memory reward commits and durable writes use the same
 ## V2 catalog binding and application-specific checks. Supply normalized wire values.
-func validate_v101_candidate(data: Dictionary) -> ValidationResult:
+func validate_v101_candidate(data: Dictionary, check_items: bool = true) -> ValidationResult:
 	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
 		var wrong_binding := ValidationResult.new()
 		wrong_binding.add(ValidationResult.CODE_UNKNOWN_KIND, "storage", "checkpoint", "Expected a bound V2 store.")
 		return wrong_binding
-	var diagnostics := V101ProfileSaveCodec.validate(data, _v101_catalog, _v101_skill_catalog)
+	var diagnostics := V101ProfileSaveCodec.validate(data, _v101_catalog, _v101_skill_catalog, check_items)
 	if diagnostics.is_valid() and candidate_validator.is_valid():
 		var issues: ValidationResult = candidate_validator.call(data.duplicate(true))
 		if issues == null:
@@ -134,7 +299,13 @@ func validate_v101_candidate(data: Dictionary) -> ValidationResult:
 	return diagnostics
 
 
-func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
+func save_snapshot(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = null) -> SaveResult:
+	# A synchronous caller always observes every earlier asynchronous checkpoint committed first.
+	wait_async()
+	return _save_snapshot_now(snapshot, prior_primary)
+
+
+func _save_snapshot_now(snapshot: SaveSnapshot, prior_primary: VerifiedV101Primary = null) -> SaveResult:
 	var result := SaveResult.new()
 	if not _directory_valid():
 		return _io_failure(result, save_directory, "Incompatible save namespace.")
@@ -149,11 +320,34 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		result.diagnostics = ProfileSaveCodec.validate(data, template_slots)
 	if not result.diagnostics.is_valid():
 		return result
+	if _wire_version != V101ProfileSaveCodec.SAVE_VERSION:
+		return _checkpoint_candidate(data, prior_primary, result)
+	var lease := _try_v101_lease(result.diagnostics)
+	if lease == null:
+		result.status = SaveResult.STATUS_IO_ERROR
+		return result
+	var saved := _checkpoint_candidate(data, prior_primary, result)
+	lease.close()
+	return saved
+
+
+func _checkpoint_candidate(data: Dictionary, prior_primary: VerifiedV101Primary, result: SaveResult) -> SaveResult:
 	var primary := save_directory + FILE_NAME
 	var backup := save_directory + BACKUP_NAME
 	var v101_inspections := _preflight_v101(primary, backup, result.diagnostics)
 	if not result.diagnostics.is_valid():
 		return result
+	if prior_primary != null and not _matches_prior_primary(prior_primary, primary, v101_inspections.get(primary, {})):
+		_prior_primary_issue(result.diagnostics, primary)
+		return result
+	var is_v101 := _wire_version == V101ProfileSaveCodec.SAVE_VERSION
+	var before: Array[String] = []
+	if is_v101:
+		before = _v101_file_hashes()
+		if before.is_empty():
+			return _io_failure(result, save_directory, "Unable to verify the existing save files.")
+		if _v101_has_observed_files and before != _v101_observed_hashes:
+			return _v101_save_changed(result)
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_directory)) != OK:
 		result.status = SaveResult.STATUS_IO_ERROR
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", save_directory, "Unable to create save directory.")
@@ -183,6 +377,27 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		return result
 	if _interrupt("after_temp_verify"):
 		return _io_failure(result, temp, "Injected interruption after temp verification.")
+	# The lease serializes cooperating processes. Recheck the exact bytes
+	# after temp verification in case the files were changed out of band.
+	if prior_primary != null and not _matches_prior_primary(prior_primary, primary, v101_inspections.get(primary, {})):
+		_prior_primary_issue(result.diagnostics, primary)
+		return result
+	if is_v101:
+		var current := _v101_file_hashes()
+		if current.is_empty():
+			return _io_failure(result, save_directory, "Unable to verify the existing save files.")
+		if before != current:
+			return _v101_save_changed(result)
+	var promoted := _promote_verified_temp(primary, backup, temp, v101_inspections, result)
+	if is_v101:
+		# A failed promotion may leave the observed profile in backup only.
+		# Record that layout while still holding the lease so a retry is safe.
+		_observe_v101_files()
+	return promoted
+
+
+func _promote_verified_temp(primary: String, backup: String, temp: String,
+		v101_inspections: Dictionary, result: SaveResult) -> SaveResult:
 	var abs_primary := ProjectSettings.globalize_path(primary)
 	var abs_backup := ProjectSettings.globalize_path(backup)
 	var abs_temp := ProjectSettings.globalize_path(temp)
@@ -234,6 +449,57 @@ func save_snapshot(snapshot: SaveSnapshot) -> SaveResult:
 		return _io_failure(result, primary, "Injected interruption after primary replacement.")
 	result.status = SaveResult.STATUS_OK
 	return result
+
+
+## A non-sharing loopback bind gives load/recovery and checkpoint one
+## OS-owned lease. It releases on process death and carries no game traffic.
+func _try_v101_lease(diag: ValidationResult) -> PacketPeerUDP:
+	var path := ProjectSettings.globalize_path(save_directory).simplify_path().trim_suffix("/")
+	if OS.has_feature("windows"):
+		path = path.to_lower()
+	var port := _LEASE_PORT_START + path.hash() % _LEASE_PORT_COUNT
+	var lease := PacketPeerUDP.new()
+	if lease.bind(port, "127.0.0.1") == OK:
+		return lease
+	diag.add(CODE_V101_SAVE_BUSY, "storage", save_directory,
+		"Could not reserve this save. If another game instance is using it, finish there and retry.")
+	return null
+
+
+func _v101_file_hashes() -> Array[String]:
+	var hashes: Array[String] = []
+	for filename: String in [FILE_NAME, BACKUP_NAME]:
+		var path := save_directory + filename
+		var digest := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "missing"
+		if digest.is_empty():
+			hashes.clear()
+			return hashes
+		hashes.append(digest)
+	return hashes
+
+
+func _observe_v101_files() -> void:
+	_v101_has_observed_files = true
+	_v101_observed_hashes = _v101_file_hashes()
+
+
+func _v101_save_changed(result: SaveResult) -> SaveResult:
+	result.status = SaveResult.STATUS_IO_ERROR
+	result.diagnostics.add(CODE_V101_SAVE_CHANGED, "storage", save_directory,
+		"Save files changed. Reopen the profile before making another checkpoint.")
+	return result
+
+
+func _matches_prior_primary(proof: VerifiedV101Primary, path: String, inspected: Dictionary) -> bool:
+	return (_wire_version == V101ProfileSaveCodec.SAVE_VERSION
+		and proof._store_id == get_instance_id() and proof._path == path and not proof._digest.is_empty()
+		and inspected.get("classification") == &"valid" and inspected.get("data") == proof.data()
+		and FileAccess.file_exists(path) and FileAccess.get_sha256(path) == proof._digest)
+
+
+static func _prior_primary_issue(diag: ValidationResult, path: String) -> void:
+	diag.add(CODE_V101_PRIOR_PRIMARY, "storage", path,
+		"The same verified current V2 primary is required; backup recovery does not authorize this write.")
 
 
 func _interrupt(phase: String) -> bool:
@@ -289,7 +555,8 @@ func _preflight_v101(primary: String, backup: String, diag: ValidationResult) ->
 	for path: String in [primary, backup]:
 		var inspected := _inspect_existing(path)
 		inspections[path] = inspected
-		if inspected.classification in [_CONTENT_UNAVAILABLE, _PROGRESSION_UNITS_UNAVAILABLE, _FIRST_LOOT_POLICY_UNAVAILABLE]:
+		if inspected.classification in [_CONTENT_UNAVAILABLE, _PROGRESSION_UNITS_UNAVAILABLE,
+				_FIRST_LOOT_POLICY_UNAVAILABLE, _WALLET_WIRE_UNAVAILABLE]:
 			diag.merge(inspected.diagnostics)
 	return inspections
 
@@ -352,6 +619,8 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 				classification = _PROGRESSION_UNITS_UNAVAILABLE
 			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_FIRST_LOOT_POLICY):
 				classification = _FIRST_LOOT_POLICY_UNAVAILABLE
+			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_WALLET_WIRE):
+				classification = _WALLET_WIRE_UNAVAILABLE
 		return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	if candidate_validator.is_valid():
 		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"].duplicate(true))

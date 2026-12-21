@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "status": "DERIVED_REFERENCE_PACK_READY_FOR_PROTOTYPE",
+  "scope": "Independent Main Stickman Core prototype; not final production lock",
+  "source": {
+    "display_filename": "1000002886.png",
+    "actual_encoding": "WebP",
+    "dimensions": [
+      1536,
+      1152
+    ],
+    "sha256": "a899e47cd81782c655abf6c58db7f643e107af7c635931bcdddab9c104cb1b43",
+    "original_binary_in_repository": false,
+    "authorization": "Owner requested repository-hosted inputs on 2026-12-13"
+  },
+  "files": [
+    {
+      "path": "front.webp",
+      "sha256": "dc07c21aabea820970ac89edc859bc31cb001cc84c6de9d373211c869cebb37f",
+      "size": [
+        210,
+        360
+      ],
+      "bytes": 4916,
+      "source_crop_xyxy": [
+        460,
+        150,
+        670,
+        510
+      ],
+      "quality": 75,
+      "role": "Primary independent segmentation input: intact front figure and background; no generated part masks or finished rig.",
+      "git_blob_sha": "6f3aa5c35ecebfd8cf044d8abcd24f68fc4020ae"
+    },
+    {
+      "path": "action-poses.webp",
+      "sha256": "5533e1e9b9b34b0e81fde210ab5409bd4bd4327be0d24d96dd092573be286c27",
+      "size": [
+        384,
+        69
+      ],
+      "bytes": 2374,
+      "source_crop_xyxy": [
+        425,
+        595,
+        1510,
+        790
+      ],
+      "quality": 20,
+      "role": "Silhouette and pose direction; idle, run, attack windup, dash, hit.",
+      "git_blob_sha": "374a55744b51c997e3f52eacc516732dd5d46bb8"
+    },
+    {
+      "path": "concept-overview.webp",
+      "sha256": "ccec4306e0a3bc615d5130c433cf0153db9f899525744a018747a98133b54e9e",
+      "size": [
+        384,
+        288
+      ],
+      "bytes": 3936,
+      "quality": 0,
+      "role": "Low-resolution overview only; use textual notes for fine annotations.",
+      "git_blob_sha": "1d75fc6bdf6c741b21c6d202b972b1220555de12"
+    }
+  ],
+  "limitations": [
+    "Derived lossy WebP files, not original source bytes. Front crop retains source pixel dimensions but has recompression loss.",
+    "The separate 11-image concept-v1 pack is not imported by this commit.",
+    "No prior prototype atlas, part coordinates, masks, rig, or render supplied to trial author."
+  ]
+}

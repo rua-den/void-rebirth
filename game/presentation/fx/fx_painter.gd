@@ -12,40 +12,38 @@ const _CHEST: float = 42.0
 const DEFAULT_TOP: float = 150.0
 
 
-static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, font: Font) -> void:
+## Returns whether this canvas pass dispatched the effect to its painter.
+static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, font: Font) -> bool:
 	if e.age < 0.0 or e.ttl <= 0.0 or e.age >= e.ttl:
-		return
+		return false
 	match e.kind:
 		FxEffect.Kind.SLASH:
 			_slash(canvas, e, glow, reduced)
 		FxEffect.Kind.CLAW:
 			_claw(canvas, e, glow)
-		FxEffect.Kind.SPARK:
-			if glow:
-				_spark(canvas, e, reduced)
-		FxEffect.Kind.HIT_FLASH:
-			if glow:
-				_hit_flash(canvas, e)
-		FxEffect.Kind.CAST:
-			if glow:
-				_cast(canvas, e)
+		FxEffect.Kind.SPARK when glow:
+			_spark(canvas, e, reduced)
+		FxEffect.Kind.HIT_FLASH when glow:
+			_hit_flash(canvas, e)
+		FxEffect.Kind.CAST when glow:
+			_cast(canvas, e)
 		FxEffect.Kind.BOLT:
 			_bolt(canvas, e, glow)
-		FxEffect.Kind.ARCANE_IMPACT:
-			if glow:
-				_arcane(canvas, e, reduced)
+		FxEffect.Kind.ARCANE_IMPACT when glow:
+			_arcane(canvas, e, reduced)
 		FxEffect.Kind.DEATH_BURST:
 			_death(canvas, e, glow, reduced)
-		FxEffect.Kind.NUMBER:
-			if not glow:
-				_number(canvas, e, font)
-		FxEffect.Kind.TEXT:
-			if not glow:
-				_text(canvas, e, font)
+		FxEffect.Kind.NUMBER when not glow:
+			_number(canvas, e, font)
+		FxEffect.Kind.TEXT when not glow:
+			_text(canvas, e, font)
 		FxEffect.Kind.LEVEL_RING:
 			_level(canvas, e, glow, font)
 		FxEffect.Kind.ENRAGE_WAVE:
 			_enrage(canvas, e, glow, reduced, font)
+		_:
+			return false
+	return true
 
 
 # --- helpers ---------------------------------------------------------------------------------

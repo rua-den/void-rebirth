@@ -6,7 +6,8 @@ extends RefCounted
 ## Application must serialize commands, validate the current profile/attempt context,
 ## reconcile complete stats and publish/checkpoint the accepted profile transaction.
 
-const CAPACITY: int = 24
+const PACK_CAPACITY: int = 30
+const SHARED_STASH_CAPACITY: int = 24
 const MAX_SAFE_COUNTER: int = 9007199254740991
 const CODE_FULL: StringName = &"inventory_full"
 const CODE_BOUNDARY: StringName = &"unsafe_boundary"
@@ -24,7 +25,7 @@ var _next_item_counter: int = 1
 ## Strictly reject the whole ownership graph on corruption; never drop entries.
 static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionary,
 		stash: Array[StringName], next_counter: int, diag: ValidationResult) -> V101ProfileItems:
-	if next_counter < 1 or next_counter > MAX_SAFE_COUNTER or stash.size() > CAPACITY:
+	if next_counter < 1 or next_counter > MAX_SAFE_COUNTER or stash.size() > SHARED_STASH_CAPACITY:
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "ownership", "Counter or stash capacity invalid.")
 		return null
 	var out := V101ProfileItems.new()
@@ -44,7 +45,7 @@ static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionar
 			return null
 		var template := out._template(item.template_id())
 		var copy := V101ItemInstance.create(id, template, item.quality_id(), item.roll_schema_version(),
-			item.main_stats(), item.affixes(), diag)
+			item.main_stats(), item.affixes(), diag, true)  # out._catalog is detach_catalog output: validated
 		if copy == null:
 			return null
 		out._items[id] = copy
@@ -63,7 +64,7 @@ static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionar
 		var inventory: Array[StringName] = []
 		var equipment: Dictionary = {}
 		var raw_inventory: Array = record["inventory"]
-		if raw_inventory.size() > CAPACITY:
+		if raw_inventory.size() > PACK_CAPACITY:
 			_problem(diag, CODE_FULL, "inventory", "Inventory exceeds capacity.")
 			return null
 		for raw_item: Variant in raw_inventory:
@@ -187,12 +188,13 @@ func stage_admit(character: StringName, template_id: StringName, quality: String
 	if not _locations.has(character) or _next_item_counter >= MAX_SAFE_COUNTER:
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "admit", "Unknown character or exhausted counter.")
 		return null
-	if inventory(character).size() >= CAPACITY:
+	if inventory(character).size() >= PACK_CAPACITY:
 		_problem(diag, CODE_FULL, "inventory", "Inventory full.")
 		return null
 	var id := StringName("item_%d" % _next_item_counter)
-	var created := V101ItemInstance.create(id, _template(template_id), quality,
-		V101ItemInstance.ROLL_SCHEMA_VERSION, main, affixes, diag)
+	var template := _template(template_id)
+	var schema_version := template.roll_schema_version if template != null else V101ItemInstance.ROLL_SCHEMA_VERSION
+	var created := V101ItemInstance.create(id, template, quality, schema_version, main, affixes, diag)
 	if created == null:
 		return null
 	var out := _stage()
@@ -237,7 +239,7 @@ func stage_unequip(character: StringName, slot: StringName, safe_boundary: bool,
 	if not slots.has(slot):
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "equipment", "Slot is empty or unknown.")
 		return null
-	if inventory(character).size() >= CAPACITY:
+	if inventory(character).size() >= PACK_CAPACITY:
 		_problem(diag, CODE_FULL, "inventory", "Inventory full.")
 		return null
 	var out := _stage()
@@ -258,7 +260,8 @@ func stage_transfer(character: StringName, id: StringName, to_stash: bool,
 	if index < 0:
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "transfer", "Item is not in source container.")
 		return null
-	if destination.size() >= CAPACITY:
+	var capacity := SHARED_STASH_CAPACITY if to_stash else PACK_CAPACITY
+	if destination.size() >= capacity:
 		_problem(diag, CODE_FULL, "transfer", "Destination full.")
 		return null
 	source.remove_at(index)
@@ -267,6 +270,24 @@ func stage_transfer(character: StringName, id: StringName, to_stash: bool,
 	out._stash = destination if to_stash else source
 	out._locations[character]["inventory"] = source if to_stash else destination
 	return out
+
+
+## Stage the removal of an exact unequipped Pack copy. The application must
+## commit the matching wallet credit with removal in one profile checkpoint.
+func stage_salvage_pack(character: StringName, id: StringName, safe_boundary: bool,
+		diag: ValidationResult) -> V101ProfileItems:
+	if not diag.is_valid() or not _check_boundary(character, safe_boundary, diag):
+		return null
+	var pack := inventory(character)
+	var index := pack.find(id)
+	if index < 0 or not _items.has(id):
+		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "salvage", "Item is not in the selected character's Pack.")
+		return null
+	var staged := _stage()
+	pack.remove_at(index)
+	staged._locations[character]["inventory"] = pack
+	staged._items.erase(id)
+	return staged
 
 
 func _stage() -> V101ProfileItems:

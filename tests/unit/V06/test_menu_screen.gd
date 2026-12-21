@@ -50,7 +50,7 @@ func test_keyboard_focus_order_follows_the_visual_flow() -> void:
 	var first := root.find_child("Select_warrior", true, false) as Button
 	assert_not_null(first)
 	var chain: Array[String] = _focus_chain(first)
-	assert_eq(chain, ["Select_warrior", "Select_mage", "Area_area_01", "StartRun", "MenuInventory"], "locked area_02 is skipped, order is class, world, launch")
+	assert_eq(chain, ["Select_warrior", "Select_mage", "Area_area_01", "StartRun", "MenuInventory", "OpenSkillTree"], "locked area_02 is skipped, order is class, world, launch, preview")
 	first.grab_focus()
 	assert_true(first.has_focus())
 
@@ -95,7 +95,7 @@ func test_ready_profile_has_no_failure_banner_and_start_enabled() -> void:
 	var root: Control = built["root"]
 	assert_null(root.find_child("ProfileBanner", true, false))
 	assert_false((root.find_child("StartRun", true, false) as Button).disabled)
-	assert_eq((root.find_child("StartRun", true, false) as Button).text, "CONTINUE  /  START")
+	assert_eq((root.find_child("StartRun", true, false) as Button).text, "START")
 
 
 func test_open_pack_replaces_world_column_and_stays_on_screen() -> void:

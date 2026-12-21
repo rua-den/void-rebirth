@@ -2,24 +2,21 @@ extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 
-## Real pack capacity (same figure the HUD and menu captions show); the screen never enforces it.
-const PACK_CAPACITY: int = 24
 const SLOT_TITLES: Dictionary = {"weapon": "WEAPON", "armor": "ARMOR", "trinket": "TRINKET"}
 const LOADOUT_LOCK_MESSAGE := "Gear is locked during a run. Use Return to Menu, then open Pack."
 const LIVE_WEAPON_ONLY := "Only Weapon can be swapped in battle. Other gear changes are in the menu."
 const LIVE_SWAP_QUEUED := "Swap queued. The current action finishes first."
 
+## Legacy (stock, non-typed) Pack and equipment side panel. The typed W2 Pack is the
+## PackPopup modal; this builder never receives typed models in production.
 ## Inventory controls consume committed data. All commands and confirmation ownership stay outside.
-static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets, actions: Dictionary) -> Dictionary:
+static func build(model: Dictionary, profile_ready: bool, confirm_action: int, widgets: Widgets,
+		actions: Dictionary, _new_pack_item: String = "") -> Dictionary:
 	var request_unequip: Callable = actions["unequip"]
 	var equip: Callable = actions["equip"]
 	var discard: Callable = actions["discard"]
 	var failed: bool = String(model.get("app_state", "")) == "FAILED"
-	var typed: bool = bool(model.get("v101", false))
 	var can_act: bool = profile_ready and not failed and bool(model.get("equipment_editable", true))
-	var live: bool = profile_ready and typed and not failed and bool(model.get("live_weapon_enabled", false))
-	var queued_id: String = String(model.get("live_weapon_pending_item", "")) if live else ""
-	var capture_live_swap: Callable = actions.get("capture_live_weapon_swap", Callable())
 	var panel := widgets._panel()
 	panel.name = "PackAndEquipment"
 	panel.custom_minimum_size.x = 500
@@ -27,14 +24,15 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	if String(model.get("app_state", "MENU")) != "MENU":
 		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var inventory: Array = model.get("inventory", [])
-	var full: bool = inventory.size() >= PACK_CAPACITY
+	var pack_limit := Widgets.pack_capacity(model)
+	var full: bool = inventory.size() >= pack_limit
 
 	var header := HBoxContainer.new()
 	header.name = "InventoryHeader"
 	var title := widgets.styled_label("PACK & EQUIPMENT", &"EyebrowLabel")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	var capacity := widgets.chip("%d / %d" % [inventory.size(), PACK_CAPACITY], &"ChipDanger" if full else &"ChipGold")
+	var capacity := widgets.chip("%d / %d" % [inventory.size(), pack_limit], &"ChipDanger" if full else &"ChipGold")
 	capacity.name = "CapacityChip"
 	header.add_child(capacity)
 	panel.add_child(header)
@@ -43,43 +41,19 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var stat_row := HBoxContainer.new()
 	stat_row.name = "StatRow"
 	stat_row.add_theme_constant_override("separation", 8)
-	var pairs: Array = [["HP", "max_hp"], ["P ATK", "physical_atk"], ["M ATK", "magic_atk"],
-		["P DEF", "physical_def"], ["M DEF", "magic_def"]] if typed else [
-			["HP", "max_hp"], ["ATK", "attack"], ["DEF", "defense"]]
-	for pair: Array in pairs:
+	for pair: Array in [["HP", "max_hp"], ["ATK", "attack"], ["DEF", "defense"]]:
 		var chip := widgets.chip("%s  %d" % [pair[0], int(stats.get(pair[1], 0))])
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(chip.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stat_row.add_child(chip)
 	panel.add_child(stat_row)
 
-	var notice: String = String(model.get("last_message", ""))
-	var lost_drop: bool = notice.to_lower().contains("inventory full")
-	if typed and (lost_drop or full):
-		var intro: String = "Pack full. The last drop was lost." if lost_drop else "Pack full. New drops can be lost."
-		var how := (" Weapon SWAP still works in place." if live
-			else " Use EQUIP to fill an empty slot or SWAP in place; UNEQUIP needs space.")
-		panel.add_child(_notice(widgets, intro + how, true))
-	elif lost_drop:
-		panel.add_child(_notice(widgets, "Pack full. The last drop was lost; discard something to make room.", true))
+	var notice_text: String = String(model.get("last_message", ""))
+	var lost_drop: bool = notice_text.to_lower().contains("inventory full")
+	if lost_drop:
+		panel.add_child(notice(widgets, "Pack full. The last drop was lost; discard something to make room.", true))
 	elif full:
-		panel.add_child(_notice(widgets, "Pack full. New drops will be lost until you discard or equip something.", true))
-	var loadout_feedback: Label
-	var lock_hint: String = LOADOUT_LOCK_MESSAGE if String(model.get("app_state", "")) != "MENU" else "Select an available Base character to change gear."
-	if typed:
-		if live:
-			lock_hint = LIVE_WEAPON_ONLY
-		var guide_text := "Use SWAP to replace equipped gear. The old item goes back to Pack." if can_act else lock_hint
-		if not queued_id.is_empty():
-			guide_text = LIVE_SWAP_QUEUED
-		var guide := _notice(widgets, guide_text, not can_act and not live)
-		guide.get_child(0).name = "PackLoadoutGuide"
-		panel.add_child(guide)
-		loadout_feedback = widgets.styled_label("", &"BodyLabel")
-		loadout_feedback.name = "PackLoadoutFeedback"
-		loadout_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		loadout_feedback.hide()
-		panel.add_child(loadout_feedback)
+		panel.add_child(notice(widgets, "Pack full. New drops will be lost until you discard or equip something.", true))
 
 	if confirm_action >= 0:
 		var confirm_box := PanelContainer.new()
@@ -109,36 +83,20 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	var equipment: Dictionary = model.get("equipment", {})
 	var looks: Dictionary[StringName, GearDisplay.Entry] = GearDisplay.from_equipment(equipment)
 	var first_detail: GearDisplay.Entry = null
-	var slot_names: Array = model.get("equipment_slots", []) if typed else ["weapon", "armor", "trinket"]
-	var slot_container: VBoxContainer = panel
-	if typed:
-		var slot_scroll := ScrollContainer.new()
-		slot_scroll.name = "EquipmentSlotsScroll"
-		slot_scroll.custom_minimum_size.y = 260.0
-		slot_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		slot_scroll.follow_focus = true
-		panel.add_child(slot_scroll)
-		slot_container = VBoxContainer.new()
-		slot_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot_scroll.add_child(slot_container)
-	for slot_key: Variant in slot_names:
-		var slot := String(slot_key)
+	for slot: String in ["weapon", "armor", "trinket"]:
 		var equipped: Dictionary = equipment.get(slot, {})
-		var look: GearDisplay.Entry = _typed_look(equipped, slot) if typed else looks[StringName(slot)]
-		var card := _card(look, not equipped.is_empty(), slot, true)
-		card.name = "Slot_%s" % slot
-		var column: VBoxContainer = card.get_meta("text")
-		var side: HBoxContainer = card.get_meta("side")
+		var look: GearDisplay.Entry = looks[StringName(slot)]
+		var slot_card := card(look, not equipped.is_empty(), slot, true)
+		slot_card.name = "Slot_%s" % slot
+		var side: HBoxContainer = slot_card.get_meta("side")
 		if not equipped.is_empty():
 			var unequip := widgets._button("UNEQUIP", func(): request_unequip.call(StringName(slot)))
 			unequip.name = "Unequip_%s" % slot
-			_compact(unequip)
+			compact(unequip)
 			Widgets.set_disabled(unequip, not can_act)
-			if typed and not can_act:
-				unequip.tooltip_text = lock_hint
 			_bind_detail(unequip, show_detail, look)
 			side.add_child(unequip)
-		slot_container.add_child(card)
+		panel.add_child(slot_card)
 		if first_detail == null and not equipped.is_empty():
 			first_detail = look
 
@@ -157,69 +115,46 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 	inventory_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inventory_scroll.add_child(inventory_rows)
 	if inventory.is_empty():
-		var empty := _notice(widgets, "The pack is empty. Gear dropped by enemies lands here.", false)
+		var empty := notice(widgets, "The pack is empty. Gear dropped by enemies lands here.", false)
 		empty.name = "EmptyPack"
 		inventory_rows.add_child(empty)
 	for entry: Dictionary in inventory:
 		var template_id: StringName = StringName(String(entry.get("template_id", "item")))
-		var look: GearDisplay.Entry = _typed_look(entry, String(entry.get("slot_id", ""))) if typed else GearDisplay.describe(template_id)
-		if not typed and not look.known:
+		var look: GearDisplay.Entry = GearDisplay.describe(template_id)
+		if not look.known:
 			look.display_name = Widgets.humanize(String(template_id))
 			look.description = ""
-		var row := _card(look, false, String(look.slot))
 		var item_id: String = String(entry.get("item_instance_id", ""))
+		var row := card(look, false, String(look.slot), false)
 		row.name = "Item_%s" % item_id
 		var side: HBoxContainer = row.get_meta("side")
-		var replaces := typed and equipment.has(String(look.slot))
-		var is_live_weapon := live and replaces and String(look.slot) == "weapon"
-		var live_action := Callable()
-		if is_live_weapon and queued_id.is_empty() and capture_live_swap.is_valid():
-			live_action = capture_live_swap.call(item_id)
-		var act := live_action if live_action.is_valid() else func(): equip.call(item_id)
-		var queued := is_live_weapon and queued_id == item_id
-		var caption := "QUEUED" if queued else ("SWAP" if replaces else "EQUIP")
-		var equip_button := widgets._button(caption, act, true)
+		var equip_button := widgets._button("EQUIP", func(): equip.call(item_id), true)
 		equip_button.name = "Equip_%s" % item_id
-		if typed:
-			var available := can_act or live_action.is_valid()
-			var tip := "Replace equipped gear and return it to Pack." if replaces else "Equip in the empty slot."
-			if is_live_weapon:
-				tip = LIVE_SWAP_QUEUED if not queued_id.is_empty() else "Swap after the current action."
-			equip_button.tooltip_text = tip if available or (is_live_weapon and not queued_id.is_empty()) else lock_hint
-		_compact(equip_button)
+		compact(equip_button)
 		_bind_detail(equip_button, show_detail, look)
-		Widgets.set_disabled(equip_button, not can_act and not live_action.is_valid())
+		Widgets.set_disabled(equip_button, not can_act)
 		side.add_child(equip_button)
-		if not typed:
-			var discard_button := widgets._button("DISCARD", func(): discard.call(item_id))
-			discard_button.name = "Discard_%s" % item_id
-			_compact(discard_button)
-			_bind_detail(discard_button, show_detail, look)
-			Widgets.set_disabled(discard_button, not can_act)
-			side.add_child(discard_button)
+		var discard_button := widgets._button("DISCARD", func(): discard.call(item_id))
+		discard_button.name = "Discard_%s" % item_id
+		compact(discard_button)
+		_bind_detail(discard_button, show_detail, look)
+		Widgets.set_disabled(discard_button, not can_act)
+		side.add_child(discard_button)
 		inventory_rows.add_child(row)
 		if inventory.find(entry) == 0:
 			first_detail = look
 	show_detail.call(first_detail)
-	return {"panel": panel, "scroll": inventory_scroll, "loadout_feedback": loadout_feedback}
-
-
-## Stock icons only; V2 slot, name and tier come from the committed projection.
-static func _typed_look(row: Dictionary, slot: String) -> GearDisplay.Entry:
-	var id := StringName(row.get("template_id", ""))
-	var look := GearDisplay.describe(id, StringName(slot))
-	if not row.is_empty():
-		look.display_name = Widgets.humanize(String(id).trim_prefix("w1_"))
-		look.tier = int(row.get("tier", 0))
-		look.description = String(row.get("quality_id", "")).capitalize()
-		look.known = true
-	return look
+	return {"panel": panel, "scroll": inventory_scroll, "loadout_feedback": null, "inspect": Callable()}
 
 
 ## One gear card: icon, slot and tier caption, tier-coloured name, description. Buttons go in meta "side".
-static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot: bool = false) -> PanelContainer:
+static func card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot: bool = false,
+		instance_id: String = "", typed: bool = false) -> PanelContainer:
 	var tier_color: Color = GearIcon.tier_color(look.tier)
-	var card := PanelContainer.new()
+	var plate := PanelContainer.new()
+	# The new icon size does not shrink the row or its separate action hit targets.
+	if typed:
+		plate.custom_minimum_size.y = 72.0
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("17202b") if not equipped else Color("221d12")
 	box.border_color = VoidTokens.GOLD if equipped else VoidTokens.PANEL_EDGE
@@ -230,11 +165,13 @@ static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot
 	box.content_margin_right = 10
 	box.content_margin_top = 8
 	box.content_margin_bottom = 8
-	card.add_theme_stylebox_override("panel", box)
+	plate.add_theme_stylebox_override("panel", box)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
-	card.add_child(line)
-	var icon: Control = GearIcon.create(look, 56.0, look.tier == 0 and not equipped)
+	plate.add_child(line)
+	var icon: Control = GearIcon.create(look, Widgets.PACK_ICON_EXTENT if typed else 56.0,
+		look.tier == 0 and not equipped)
+	icon.name = "ItemIcon"
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(icon)
 	var text := VBoxContainer.new()
@@ -249,6 +186,13 @@ static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot
 	caption.theme_type_variation = &"MutedLabel"
 	caption.add_theme_color_override("font_color", tier_color)
 	caption_row.add_child(caption)
+	# Stable copy number stays useful even after NEW is gone or the game reopens.
+	if instance_id.begins_with("item_") and instance_id.trim_prefix("item_").is_valid_int():
+		var copy_label := Label.new()
+		copy_label.name = "ItemCopyNumber"
+		copy_label.theme_type_variation = &"MutedLabel"
+		copy_label.text = "#" + instance_id.trim_prefix("item_")
+		caption_row.add_child(copy_label)
 	if equipped:
 		var tag := PanelContainer.new()
 		tag.theme_type_variation = &"ChipGold"
@@ -272,9 +216,9 @@ static func _card(look: GearDisplay.Entry, equipped: bool, slot: String, is_slot
 	side.add_theme_constant_override("separation", 6)
 	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(side)
-	card.set_meta("text", text)
-	card.set_meta("side", side)
-	return card
+	plate.set_meta("text", text)
+	plate.set_meta("side", side)
+	return plate
 
 
 static func _tier_caption(look: GearDisplay.Entry, equipped: bool, is_slot: bool) -> String:
@@ -283,7 +227,7 @@ static func _tier_caption(look: GearDisplay.Entry, equipped: bool, is_slot: bool
 	return GearIcon.tier_name(look.tier).to_upper()
 
 
-static func _compact(button: Button) -> void:
+static func compact(button: Button) -> void:
 	button.custom_minimum_size = Vector2(0, 36)
 	button.add_theme_font_size_override("font_size", 15)
 
@@ -318,11 +262,13 @@ static func _detail_panel(widgets: Widgets) -> Dictionary:
 
 
 static func _bind_detail(control: Control, show_detail: Callable, look: GearDisplay.Entry) -> void:
+	if not show_detail.is_valid():
+		return
 	control.focus_entered.connect(func(): show_detail.call(look))
 	control.mouse_entered.connect(func(): show_detail.call(look))
 
 
-static func _notice(widgets: Widgets, message: String, warn: bool) -> PanelContainer:
+static func notice(widgets: Widgets, message: String, warn: bool) -> PanelContainer:
 	var box := PanelContainer.new()
 	box.theme_type_variation = &"ChipDanger" if warn else &"Chip"
 	var label := widgets.styled_label(message, &"MutedLabel")

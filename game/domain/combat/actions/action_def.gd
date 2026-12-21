@@ -1,6 +1,6 @@
 class_name ActionDef
 extends RefCounted
-## C05/C06 W1 single-impact pilot definition. Authored data, never a live actor.
+## C05/C06 authored action definition, never a live actor.
 ## A validated definition is copied when queued. All durations are authored ticks.
 const MELEE: StringName = &"melee"
 const PROJECTILE: StringName = &"projectile"
@@ -11,7 +11,9 @@ const CLASS_ACTIVE: StringName = &"class_active"
 const NO_SUCCESSOR: StringName = &"none"
 const FIXED_ENDPOINT: StringName = &"fixed_endpoint"
 const SWEPT_SELECTED_TARGET: StringName = &"swept_selected_target"
+const FIRST_ELIGIBLE_CONTACT: StringName = &"first_eligible_contact"
 const TRACK_LOCKED_TARGET: StringName = &"track_locked_target"
+const MAX_IMPACTS: int = 3
 
 var action_id: StringName = &""
 var origin_family_id: StringName = &""
@@ -19,6 +21,12 @@ var category: StringName = NORMAL
 var delivery_kind: StringName = MELEE
 var damage_channel: StringName = DamageRequest.PHYSICAL
 var coefficient_bps: int = StatRegistry.BPS
+## At most one typed effective-primary term in the W2 damage expression.
+## This does not refer to spent allocation points or a caller-supplied property.
+var supplemental_attribute_id: StringName = &""
+var supplemental_coefficient_bps: int = 0
+## Split the rounded aggregate into the consecutive owed strict melee impacts.
+var split_total_pre_defense: bool = false
 var range_units: float = 0.0
 var windup_ticks: int = 0
 var recovery_ticks: int = 1
@@ -34,9 +42,29 @@ var projectile_collision: StringName = &""
 ## Unset flies straight; only an explicitly locked action steers.
 var projectile_guidance: StringName = &""
 var projectile_expiry_ticks: int = 0
+## First-contact flights require an independent, explicit straight-line bound.
+var projectile_travel_limit_units: float = 0.0
 # Half-open authored offsets from start, scaled once using action speed.
 var cancel_windows: Array[Vector2i] = []
 var cancel_successors: Array[StringName] = []
+## Empty preserves the original single windup release. Otherwise absolute
+## authored offsets from cast start, with the first equal to windup.
+var impact_offsets: Array[int] = []
+## Opt-in melee only: a definitively dead/missing original target ends the plan.
+var stop_on_lost_target: bool = false
+## Stricter opt-in melee sequence: any invalid original target at a due strike
+## (including outside reach) ends unsent strikes without changing recovery.
+var stop_on_invalid_original_target: bool = false
+## Opt-in multi-impact first-contact projectile: retain the first valid aim heading.
+var freeze_projectile_heading: bool = false
+## Optional shared N1/N6 area delivery. Only INSTANT actions may opt in.
+var area_shape: ImpactShape
+var area_center_source: bool = false
+var area_max_targets: int = 0
+var area_boss: bool = false
+var area_zone_duration_ticks: int = 0
+var area_zone_pulse_interval_ticks: int = 0
+var area_zone_coefficient_bps: int = 0
 
 
 func validate() -> ValidationResult:
@@ -57,6 +85,21 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "damage_channel", "Unknown damage channel.")
 	if coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "Coefficient outside pilot bounds.")
+	if supplemental_attribute_id == &"":
+		if supplemental_coefficient_bps != 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "supplemental_coefficient_bps",
+				"Supplemental coefficient needs an effective-primary ID.")
+	elif (not AttributeAllocation.IDS.has(supplemental_attribute_id) or supplemental_coefficient_bps <= 0
+			or supplemental_coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "supplemental_attribute",
+			"Expected a supported effective-primary ID and a bounded positive coefficient.")
+	if supplemental_attribute_id != &"" and not impact_offsets.is_empty() and not split_total_pre_defense:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "supplemental_attribute",
+			"Supplemental sequences must opt into the supported aggregate split.")
+	if split_total_pre_defense and (delivery_kind != MELEE or impact_offsets.size() < 2
+			or not stop_on_invalid_original_target):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "split_total_pre_defense",
+			"Aggregate splitting is only supported for strict sequential melee.")
 	if not is_finite(range_units) or range_units < 0.0 or range_units > StatRegistry.MAX_MOVE_SPEED:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "range_units", "Invalid pilot range.")
 	if windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS:
@@ -68,7 +111,7 @@ func validate() -> ValidationResult:
 	if speed_channel != StatRegistry.ATTACK_SPEED and speed_channel != StatRegistry.CAST_SPEED:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "speed_channel", "Expected attack or cast speed.")
 	if delivery_kind == PROJECTILE:
-		if projectile_collision not in [&"", FIXED_ENDPOINT, SWEPT_SELECTED_TARGET]:
+		if projectile_collision not in [&"", FIXED_ENDPOINT, SWEPT_SELECTED_TARGET, FIRST_ELIGIBLE_CONTACT]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_collision", "Unknown projectile collision rule.")
 		if projectile_guidance not in [&"", TRACK_LOCKED_TARGET]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Unknown projectile guidance rule.")
@@ -80,8 +123,16 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_hit_radius", "Invalid hit radius.")
 		if projectile_expiry_ticks <= 0 or projectile_expiry_ticks > ActionTiming.MAX_BASE_TICKS:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_expiry_ticks", "Invalid expiry.")
+		if first_eligible_contact():
+			if not is_finite(projectile_travel_limit_units) or projectile_travel_limit_units <= 0.0 \
+					or projectile_travel_limit_units > StatRegistry.MAX_MOVE_SPEED:
+				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_travel_limit_units",
+					"First contact requires a finite positive straight-line travel limit.")
+		elif projectile_travel_limit_units != 0.0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_travel_limit_units",
+				"Only first contact uses a separate straight-line travel limit.")
 	elif (projectile_speed_units_s != 0.0 or projectile_hit_radius != 0.0 or projectile_expiry_ticks != 0
-			or projectile_collision != &"" or projectile_guidance != &""):
+			or projectile_travel_limit_units != 0.0 or projectile_collision != &"" or projectile_guidance != &""):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile", "Only projectile delivery has flight data.")
 	# Guard each operand before computing the sum to avoid overflow in invalid definitions.
 	if windup_ticks >= 0 and windup_ticks <= ActionTiming.MAX_BASE_TICKS and recovery_ticks >= 0 and recovery_ticks <= ActionTiming.MAX_BASE_TICKS:
@@ -90,14 +141,64 @@ func validate() -> ValidationResult:
 			if window.x < previous_end or window.y <= window.x or window.y > windup_ticks + recovery_ticks:
 				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "cancel_windows", "Expected ordered nonoverlapping half-open windows.")
 			previous_end = window.y
+	_validate_impact_plan(result, source)
+	if area_shape != null:
+		if delivery_kind != INSTANT or area_max_targets <= 0 or not area_shape.is_valid():
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area delivery requires a valid INSTANT shape and positive target cap.")
+		if uses_pre_defense_math():
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area delivery does not support supplemental or split pre-defense math.")
+		if area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0:
+			if area_zone_duration_ticks <= 0 or area_zone_pulse_interval_ticks <= 0 or area_zone_pulse_interval_ticks > area_zone_duration_ticks or area_zone_duration_ticks > ActionTiming.MAX_BASE_TICKS:
+				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone", "Zone duration and pulse interval must be bounded positive ticks.")
+		if area_zone_coefficient_bps != 0 and (area_zone_duration_ticks <= 0 or area_zone_coefficient_bps <= 0 or area_zone_coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_coefficient_bps", "Zone coefficient requires a bounded zone.")
+	else:
+		if area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area options require an area shape.")
 	for successor: StringName in cancel_successors:
 		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
 	return result
 
 
+func _validate_impact_plan(result: ValidationResult, source: String) -> void:
+	if freeze_projectile_heading and (impact_offsets.is_empty() or not first_eligible_contact()):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "freeze_projectile_heading",
+			"Frozen heading requires a multi-impact first-contact projectile.")
+	if stop_on_invalid_original_target and (impact_offsets.size() < 2 or delivery_kind != MELEE
+			or stop_on_lost_target or freeze_projectile_heading):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "stop_on_invalid_original_target",
+			"Strict original-target stop requires a sequential melee plan without another stop or aim policy.")
+	if impact_offsets.is_empty():
+		if stop_on_lost_target:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Target-stop requires a multi-impact melee plan.")
+		return
+	if (impact_offsets.size() < 2 or impact_offsets.size() > MAX_IMPACTS
+			or delivery_kind not in [MELEE, PROJECTILE] or projectile_guidance != &""
+			or (stop_on_lost_target and delivery_kind != MELEE)):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact plan.")
+		return
+	if (windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS
+			or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS):
+		return # The timing guard already reported the invalid operand.
+	var previous := -1
+	for offset: int in impact_offsets:
+		if offset <= previous or offset > windup_ticks + recovery_ticks or impact_offsets[0] != windup_ticks:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Require increasing offsets inside the cast, starting at windup.")
+			return
+		previous = offset
+
+
+func uses_pre_defense_math() -> bool:
+	return supplemental_attribute_id != &"" or split_total_pre_defense
+
+
 func sweeps_selected_target() -> bool:
 	return delivery_kind == PROJECTILE and projectile_collision in [&"", SWEPT_SELECTED_TARGET]
+
+
+func first_eligible_contact() -> bool:
+	return delivery_kind == PROJECTILE and projectile_collision == FIRST_ELIGIBLE_CONTACT
 
 
 func duplicate_def() -> ActionDef:
@@ -108,6 +209,9 @@ func duplicate_def() -> ActionDef:
 	copy.delivery_kind = delivery_kind
 	copy.damage_channel = damage_channel
 	copy.coefficient_bps = coefficient_bps
+	copy.supplemental_attribute_id = supplemental_attribute_id
+	copy.supplemental_coefficient_bps = supplemental_coefficient_bps
+	copy.split_total_pre_defense = split_total_pre_defense
 	copy.range_units = range_units
 	copy.windup_ticks = windup_ticks
 	copy.recovery_ticks = recovery_ticks
@@ -121,6 +225,18 @@ func duplicate_def() -> ActionDef:
 	copy.projectile_collision = projectile_collision
 	copy.projectile_guidance = projectile_guidance
 	copy.projectile_expiry_ticks = projectile_expiry_ticks
+	copy.projectile_travel_limit_units = projectile_travel_limit_units
 	copy.cancel_windows = cancel_windows.duplicate()
 	copy.cancel_successors = cancel_successors.duplicate()
+	copy.impact_offsets = impact_offsets.duplicate()
+	copy.stop_on_lost_target = stop_on_lost_target
+	copy.stop_on_invalid_original_target = stop_on_invalid_original_target
+	copy.freeze_projectile_heading = freeze_projectile_heading
+	copy.area_shape = area_shape.duplicate_shape() if area_shape != null else null
+	copy.area_center_source = area_center_source
+	copy.area_max_targets = area_max_targets
+	copy.area_boss = area_boss
+	copy.area_zone_duration_ticks = area_zone_duration_ticks
+	copy.area_zone_pulse_interval_ticks = area_zone_pulse_interval_ticks
+	copy.area_zone_coefficient_bps = area_zone_coefficient_bps
 	return copy

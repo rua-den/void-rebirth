@@ -2,7 +2,9 @@ extends GutTest
 ## The actual default scene, including zero-override startup in a guarded canonical scratch profile.
 ## No new scene, public launch flag, or real player save.
 
+const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const PICKER := preload("res://game/presentation/screens/classes/class_picker.gd")
 const LIVE_RIG := preload("res://game/presentation/characters/live/live_player_rig.gd")
 const DIRECTORY := "user://saves_v101/w1_real_entry_test/"
@@ -16,18 +18,17 @@ var _default_mains: Array[Control] = []
 var _previous_force_live: bool
 
 
-class RefusedDefault extends "res://game/presentation/mvp/mvp_main.gd":
+class RefusedDefault extends "res://tests/support/v101_mvp_scene_fixture.gd":
 	var quit_requests := 0
 
-	func _bind_default_w1(diag: ValidationResult) -> V101ProfileRuntime:
+	func _bind_entry_profile(diag: ValidationResult) -> void:
 		diag.add(ValidationResult.CODE_NULL_VALUE, "composition", "catalog", "W1 test catalog refused.")
-		return null
 
 	func _quit_application() -> void:
 		quit_requests += 1
 
 
-class RenderFpsSample extends "res://game/presentation/mvp/mvp_main.gd":
+class RenderFpsSample extends "res://tests/support/v101_mvp_scene_fixture.gd":
 	var sample: int = 0
 	var samples: int = 0
 
@@ -36,7 +37,7 @@ class RenderFpsSample extends "res://game/presentation/mvp/mvp_main.gd":
 		return sample
 
 
-class ProjectileLogMain extends "res://game/presentation/mvp/mvp_main.gd":
+class ProjectileLogMain extends "res://tests/support/v101_mvp_scene_fixture.gd":
 	var projectile_log: Array[Dictionary] = []
 
 	func _write_playtest_projectile(row: Dictionary) -> void:
@@ -83,13 +84,13 @@ func _store(directory: String = DIRECTORY) -> ProfileSaveStore:
 func _open(store: ProfileSaveStore, initial_seed: int = -1,
 		pilot: V101ConquestRewards.Pilot = null) -> Control:
 	var main := MAIN.instantiate() as Control
+	main.set_script(W1SceneFixture)
 	var diag := ValidationResult.new()
 	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag, pilot)
 	assert_not_null(runtime, diag.summary())
 	if initial_seed >= 0:
 		assert_true(runtime.initialize(initial_seed).has_profile())
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	assert_true(main.call("inject_fixture", null, runtime), "Use only the detached typed W1 fixture.")
 	add_child_autofree(main)
 	return main
 
@@ -100,7 +101,13 @@ func _button(main: Control, name: String) -> Button:
 	return button
 
 
+## The typed Pack is a modal: item actions belong to the selected cell, and Close replaces the chest.
 func _press(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		_press_step(main, step)
+
+
+func _press_step(main: Control, name: String) -> void:
 	var button := _button(main, name)
 	if button != null:
 		assert_false(button.disabled, name)
@@ -631,7 +638,8 @@ func test_real_seeded_sword_and_wand_keep_same_actions_rewards_and_hp_at_all_fou
 
 func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 	var main := MAIN.instantiate() as Control
-	main.set("profile_store", ProfileSaveStore.create(STOCK_DISPLAY_DIRECTORY))
+	main.set_script(W1SceneFixture)
+	assert_true(main.call("inject_fixture", ProfileSaveStore.create(STOCK_DISPLAY_DIRECTORY), null))
 	add_child_autofree(main)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
@@ -710,8 +718,14 @@ func _write_default_fixture(path: String, wire: String) -> bool:
 	return true
 
 
-func _open_default(parent: Node = null) -> Control:
+## Historical W1 defaults belong to this fixture, not the app launch route.
+func _open_default(parent: Node = null, fixture_script: Script = W1SceneFixture) -> Control:
 	var main := MAIN.instantiate() as Control
+	main.set_script(fixture_script)
+	var diag := ValidationResult.new()
+	var runtime := W1SceneFixture.make_w1(diag)
+	assert_not_null(runtime, diag.summary())
+	assert_true(main.call("inject_fixture", null, runtime), "Use only the isolated historical W1 route.")
 	_default_mains.append(main)
 	(self if parent == null else parent).add_child(main)
 	return main
@@ -753,7 +767,7 @@ func _drive_default_reward(game: MvpGame, family: StringName, check_regen: bool)
 	return events[0] if events.size() == 1 else {}
 
 
-func test_normal_entry_without_overrides_plays_both_weapons_and_reopens_exact_profile() -> void:
+func test_explicit_w1_fixture_plays_both_weapons_and_reopens_exact_profile() -> void:
 	if not _prepare_default_test():
 		return
 	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), MAIN.resource_path)
@@ -762,7 +776,7 @@ func test_normal_entry_without_overrides_plays_both_weapons_and_reopens_exact_pr
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	var context: V101ProfileRuntime = main.get("v101_profile_runtime")
-	assert_not_null(context, "Normal entry must bind the authored W1 runtime, not stock V1.")
+	assert_not_null(context, "The explicit fixture must bind the authored W1 runtime, not stock V1.")
 	if context == null:
 		return
 	assert_true(context.is_ready())
@@ -907,6 +921,11 @@ func test_normal_entry_refuses_invalid_dependencies_and_allows_no_save_close() -
 
 ## Drive the viewport input path instead of calling Button.pressed directly.
 func _mouse_click(main: Control, name: String) -> void:
+	for step: String in PackPopupPlan.click_plan(main, name):
+		await _mouse_click_step(main, step)
+
+
+func _mouse_click_step(main: Control, name: String) -> void:
 	var button := _button(main, name)
 	if button == null:
 		return
@@ -991,10 +1010,7 @@ func test_v2_running_render_fps_is_bounded_and_independent_of_combat_speed() -> 
 	if not _prepare_default_test():
 		return
 	var input_view := _live_pack_viewport(Vector2i(1280, 720))
-	var main := MAIN.instantiate() as Control
-	main.set_script(RenderFpsSample)
-	_default_mains.append(main)
-	input_view.add_child(main)
+	var main := _open_default(input_view, RenderFpsSample)
 	# Godot enables _process on tree entry; drive only our fake presentation frames.
 	main.set_process(false)
 	await get_tree().process_frame
@@ -1053,10 +1069,13 @@ func test_v2_running_render_fps_is_bounded_and_independent_of_combat_speed() -> 
 		var bounds := fps.get_global_rect()
 		assert_true(main.get_viewport_rect().encloses(bounds))
 		assert_false(bounds.intersects(_button(main, "CombatInventory").get_global_rect()))
+		# The Pack popup is a modal that covers 85-90% of the screen by owner request (it supersedes
+		# the older small popup), so it now sits above this HUD readout by design: the readout stays
+		# mounted, unchanged and on screen, and the scrim dims it with the rest of the HUD.
 		var pack := main.find_child("PackAndEquipment", true, false) as Control
 		assert_not_null(pack)
 		if pack != null:
-			assert_false(bounds.intersects(pack.get_global_rect()))
+			assert_true(main.get_viewport_rect().encloses(pack.get_global_rect()))
 	main.set("sample", -1)
 	main.call("_process", 0.25)
 	assert_eq(fps.text, "FPS —", "Unavailable data is not presented as measured zero or a stale number.")
@@ -1081,7 +1100,8 @@ func _assert_typed_exit_controls(main: Control, defeated: bool = false) -> void:
 		assert_null(main.find_child(old_name, true, false), "Typed run must not expose " + old_name)
 	var return_button := _button(main, "ReturnToMenu")
 	if return_button != null:
-		assert_eq(return_button.text, "RETURN TO MENU")
+		assert_eq(return_button.text, "", "Return is an icon button; its name lives in the tooltip.")
+		assert_eq(return_button.tooltip_text, "Return to menu")
 	assert_eq(main.find_child("RetryWave", true, false) != null, defeated)
 
 
@@ -1768,6 +1788,7 @@ func test_legacy_v2_read_only_normalization_does_not_arm_periodic_menu_save() ->
 	wire["settings"] = {}
 	for row: Dictionary in wire["characters"].values():
 		row.erase("first_loot_state")
+		row.erase("wallet")
 	var encoded := JSON.stringify(wire)
 	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.FILE_NAME, encoded))
 	assert_true(_write_default_fixture(DEFAULT_V2 + ProfileSaveStore.BACKUP_NAME, encoded + "\n"))
@@ -1778,6 +1799,7 @@ func test_legacy_v2_read_only_normalization_does_not_arm_periodic_menu_save() ->
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	assert_true(runtime.is_ready())
 	assert_eq(runtime.snapshot()["settings"]["progression_units"], "points_x100")
+	assert_eq(runtime.snapshot()["characters"]["char_1"]["wallet"], {"gold": "0", "cogs": "0"})
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	game.clock().set_process(false)
 	var wall: Array[int] = [0]
@@ -2348,7 +2370,7 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 	var row: Dictionary = setup.characters.char_1
 	row.inventory = ["item_2"]
 	row.equipment = {"weapon": "item_1"}
-	for i: int in range(3, 26):
+	for i: int in range(3, V101ProfileItems.PACK_CAPACITY + 2):
 		var id := "item_%d" % i
 		var item: Dictionary = setup.item_instances.item_1.duplicate(true)
 		item.instance_id = id
@@ -2356,18 +2378,18 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 			item.main_stats[0].value = 25
 		setup.item_instances[id] = item
 		row.inventory.append(id)
-	setup.next_item_counter = 26
-	assert_eq(row.inventory.size(), V101ProfileItems.CAPACITY)
+	setup.next_item_counter = V101ProfileItems.PACK_CAPACITY + 2
+	assert_eq(row.inventory.size(), V101ProfileItems.PACK_CAPACITY)
 	var saved := store.save_snapshot(SaveSnapshot.create(setup))
 	assert_true(saved.succeeded(), saved.diagnostics.summary())
 	if not saved.succeeded():
 		return
 	var main := MAIN.instantiate() as Control
+	main.set_script(W1SceneFixture)
 	_default_mains.append(main)
 	var runtime := V101ProfileRuntime.create(store, catalog, diag, V101ConquestRewards.create_representative_pilot(catalog, diag))
 	assert_not_null(runtime, diag.summary())
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	assert_true(main.call("inject_fixture", null, runtime), "Preserve the existing detached full-Pack W1 runtime.")
 	add_child(main)
 	var game: MvpGame = main.get("_game")
 	assert_true(game.has_method(&"request_live_weapon_swap"))
@@ -2392,7 +2414,7 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 	assert_eq(settled.size(), 1)
 	assert_true(settled[0].accepted)
 	assert_eq(runtime.equipped_items().get(&"weapon"), &"item_3")
-	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.CAPACITY)
+	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
 	assert_eq(runtime.inventory_ids()[1], &"item_1")
 	assert_true((host.get("_sources") as Array)[0] == source)
 	assert_eq(game.get_read_model().stats.physical_atk, 130, "Replace the rolled input and apply the Sword passive exactly once.")
@@ -2409,7 +2431,7 @@ func test_live_weapon_full_pack_same_family_keeps_queued_action_and_aba_rejects_
 	_step_to_live_outcome(game, settled, 3)
 	assert_true(settled[2].accepted)
 	assert_eq(runtime.equipped_items().get(&"weapon"), &"item_3")
-	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.CAPACITY)
+	assert_eq(runtime.inventory_ids().size(), V101ProfileItems.PACK_CAPACITY)
 	var hashes := _hashes(DEFAULT_V2)
 	assert_eq(_ask_live_swap(game, before).reason, &"stale_weapon_view")
 	assert_eq(_hashes(DEFAULT_V2), hashes, "Old click cannot replay even when both physical item IDs are back in place.")
@@ -2593,7 +2615,10 @@ func _assert_w1_registered_pack_icon(main: Control, row_name: String, stem: Stri
 	assert_not_null(card)
 	if card == null:
 		return
-	var icon := card.get_child(0).get_child(0)
+	var icon := card.find_child("ItemIcon", true, false)
+	assert_not_null(icon, "The actual Pack cell or slot owns an item icon.")
+	if icon == null:
+		return
 	assert_true(icon.has_method("registered_icon_texture"), "The actual Pack row owns the registered icon.")
 	if not icon.has_method("registered_icon_texture"):
 		return
@@ -2988,11 +3013,7 @@ func test_live_pack_pointer_rebinds_effective_wand_range_then_restores_sword_in_
 
 
 func _open_projectile_log_scene(parent: Node = null) -> ProjectileLogMain:
-	var main := MAIN.instantiate() as Control
-	main.set_script(ProjectileLogMain)
-	_default_mains.append(main)
-	(self if parent == null else parent).add_child(main)
-	return main as ProjectileLogMain
+	return _open_default(parent, ProjectileLogMain) as ProjectileLogMain
 
 
 func _wait_wand_event(game: MvpGame, kind: StringName, sequence: int = -1) -> SimEvent:
@@ -3204,13 +3225,13 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	var filled := seed.snapshot.duplicate_data()
 	filled.characters.char_1.equipment = {"weapon": "item_1"}
 	filled.characters.char_1.inventory = ["item_2"]
-	for i: int in range(3, 26):
+	for i: int in range(3, V101ProfileItems.PACK_CAPACITY + 2):
 		var id := "item_%d" % i
 		var item: Dictionary = filled.item_instances.item_1.duplicate(true)
 		item.instance_id = id
 		filled.item_instances[id] = item
 		filled.characters.char_1.inventory.append(id)
-	filled.next_item_counter = 26
+	filled.next_item_counter = V101ProfileItems.PACK_CAPACITY + 2
 	assert_true(store.save_snapshot(SaveSnapshot.create(filled)).succeeded())
 	var viewport := _live_pack_viewport(Vector2i(1280, 720))
 	var main := _open_default(viewport)
@@ -3223,9 +3244,9 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await _mouse_click(main, "CombatInventory")
-	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_eq(runtime.inventory_ids().size(), 30)
 	var cap := main.find_child("CapacityChip", true, false)
-	assert_eq((cap.get_child(0) as Label).text, "24 / 24")
+	assert_eq((cap.get_child(0) as Label).text, "30 / 30")
 	var wand := _button(main, "Equip_item_2")
 	assert_false(wand.disabled, "Full Pack still swaps its occupied Weapon at the actual viewport pointer.")
 	assert_true(_button(main, "Unequip_weapon").disabled)
@@ -3237,7 +3258,7 @@ func test_live_pack_pointer_full_pack_uses_weapon_row_and_keeps_other_slots_lock
 	if outcomes.is_empty():
 		return
 	assert_true(outcomes[0].accepted)
-	assert_eq(runtime.inventory_ids().size(), 24)
+	assert_eq(runtime.inventory_ids().size(), 30)
 	assert_eq(runtime.inventory_ids()[0], &"item_1")
 	assert_eq(runtime.weapon_family(), &"wand")
 	assert_eq(runtime.snapshot().item_instances, filled.item_instances)

@@ -1,7 +1,7 @@
 extends GutTest
 ## V06 through the real composition root with an ISOLATED profile store (never the default user profile).
 
-const MAIN: Script = preload("res://game/presentation/mvp/mvp_main.gd")
+const StockFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 
 var _dirs: Array[String] = []
 
@@ -17,14 +17,29 @@ func after_each() -> void:
 
 func _launch(corrupt: bool) -> Control:
 	var dir := "user://v06_test_%d" % Time.get_ticks_usec()
+	var store := ProfileSaveStore.create(dir)
+	var safe := StockFixture._isolated_store(store) and not DirAccess.dir_exists_absolute(dir)
+	assert_true(safe, "Refuse writes outside a fresh disposable bootstrap fixture.")
+	if not safe:
+		return null
+	var created := DirAccess.make_dir_recursive_absolute(dir)
+	assert_eq(created, OK)
+	if created != OK:
+		return null
 	_dirs.append(dir)
-	DirAccess.make_dir_recursive_absolute(dir)
 	if corrupt:
 		var bad := FileAccess.open(dir + "/profile.json", FileAccess.WRITE)
+		assert_not_null(bad, "Only corrupt the disposable fixture file.")
+		if bad == null:
+			return null
 		bad.store_string("{ not a profile")
 		bad.close()
-	var main := MAIN.new() as Control
-	main.set("profile_store", ProfileSaveStore.create(dir))
+	var main := StockFixture.new()
+	var injected := main.inject_fixture(store, null)
+	assert_true(injected, "Bind the same stock scene and store through the test-only adapter.")
+	if not injected:
+		main.free()
+		return null
 	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child_autofree(main)
 	await wait_process_frames(4)
@@ -40,6 +55,8 @@ func _escape() -> InputEventKey:
 
 func test_ready_menu_lands_focus_on_start_and_escape_closes_the_pack() -> void:
 	var main: Control = await _launch(false)
+	if main == null:
+		return
 	var start := main.find_child("StartRun", true, false) as Button
 	assert_not_null(start)
 	assert_false(start.disabled)
@@ -58,6 +75,8 @@ func test_ready_menu_lands_focus_on_start_and_escape_closes_the_pack() -> void:
 
 func test_escape_in_menu_without_pack_does_nothing() -> void:
 	var main: Control = await _launch(false)
+	if main == null:
+		return
 	main.call("_unhandled_key_input", _escape())
 	assert_false(bool(main.get("_menu_inventory_open")))
 	assert_eq(String((main.get("_last_model") as Dictionary).get("app_state", "")), "MENU")
@@ -65,6 +84,8 @@ func test_escape_in_menu_without_pack_does_nothing() -> void:
 
 func test_startup_load_failure_keeps_every_command_disabled() -> void:
 	var main: Control = await _launch(true)
+	if main == null:
+		return
 	assert_push_warning("Profile load failed")
 	assert_false(bool(main.get("_profile_ready")))
 	assert_true(bool(main.get("_startup_load_failed")))
@@ -85,6 +106,8 @@ func test_startup_load_failure_keeps_every_command_disabled() -> void:
 
 func test_failed_load_never_overwrites_or_creates_a_profile() -> void:
 	var main: Control = await _launch(true)
+	if main == null:
+		return
 	assert_push_warning("Profile load failed")
 	var dir: String = _dirs[0]
 	assert_false(FileAccess.file_exists(dir + "/profile.json"), "startup failure must not write a replacement save")
@@ -95,6 +118,8 @@ func test_failed_load_never_overwrites_or_creates_a_profile() -> void:
 
 func test_retry_save_and_quit_text_is_preserved_after_rebuild() -> void:
 	var main: Control = await _launch(false)
+	if main == null:
+		return
 	main.set("_quit_retry_required", true)
 	main.call("_refresh", main.call("_current_read_model"), true)
 	await wait_process_frames(2)

@@ -11,9 +11,11 @@ extends Node2D
 enum Shape { NONE, POLY, LIMB, DISC, EYE, LINE, FLAME, GLOW }
 
 const LIGHT_DIR: Vector2 = Vector2(-0.55, -0.83)
+const EYE_ACCENTS: Dictionary = {&"swarmer": Color(1.0, 0.36, 0.78, 1.0), &"brute": Color(1.0, 0.64, 0.26, 1.0)}
 const OUTLINE_PAD: float = 3.8
 const OUTLINE_MIN: float = 1.9
 const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atlas.gd")
+const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 
 @export var shape: Shape = Shape.NONE:
 	set(value):
@@ -36,6 +38,8 @@ const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atla
 @export var points: PackedVector2Array = PackedVector2Array():
 	set(value):
 		points = value
+		_fill_triangles = PackedInt32Array()
+		_fill_cached = false
 		queue_redraw()
 ## LIMB: drawn length along +Y. FLAME: height.
 @export var length: float = 20.0:
@@ -78,11 +82,22 @@ const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atla
 		queue_redraw()
 ## Counted by the idle silhouette (height, HP-bar anchor). Effects switch this off.
 @export var in_silhouette: bool = true
+## Lets a rig's enemy kind recolour this eye (see EYE_ACCENTS). Off for fixed-colour eyes.
+@export var eye_accent_enabled: bool = true
 
 var _rig: EnemyRig
 var _rig_checked: bool = false
 var _lit_side: float = -1.0
 var _grunt_atlas_path: String = ""
+## Cached triangulation of `points` for the batched fill (rebuilt when the points change).
+var _fill_triangles: PackedInt32Array = PackedInt32Array()
+var _fill_cached: bool = false
+var _warned_degenerate: bool = false
+
+
+func _init() -> void:
+	# Small discs are drawn from one mip-mapped texture; see EnemyShapeBatch.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _enter_tree() -> void:
@@ -99,6 +114,16 @@ func rig() -> EnemyRig:
 		_rig = cursor as EnemyRig
 		_rig_checked = true
 	return _rig
+
+
+func _detail() -> int:
+	var r: EnemyRig = rig()
+	return r.detail if r != null else 0
+
+
+## Outline feather: only at full detail; a near-black outline loses nothing visible without it.
+func _feather() -> float:
+	return Batch.FEATHER if _detail() == 0 else 0.0
 
 
 func _enrage() -> float:
@@ -182,15 +207,35 @@ func _rim_color(fade: float) -> Color:
 	return _shade(c)
 
 
+func _fill_polygon(points_in: PackedVector2Array, color_in: Color) -> void:
+	if points_in.size() < 3:
+		return
+	if points_in == points:
+		if not _fill_cached:
+			_fill_triangles = Batch.triangulate(points)
+			_fill_cached = true
+			_warn_if_degenerate(_fill_triangles)
+		Batch.fill(self, points, _fill_triangles, color_in)
+	else:
+		var triangles := Batch.triangulate(points_in)
+		_warn_if_degenerate(triangles)
+		Batch.fill(self, points_in, triangles, color_in)
+
+
+## One warning per part when a polygon with enough points cannot be triangulated (it draws nothing).
+func _warn_if_degenerate(triangles: PackedInt32Array) -> void:
+	if triangles.is_empty() and not _warned_degenerate:
+		_warned_degenerate = true
+		push_warning("EnemyPart '%s': polygon could not be triangulated and will not be filled" % name)
+
+
 func _draw_poly(col: Color, fade: float) -> void:
 	if points.size() < 3:
 		return
-	draw_colored_polygon(points, _shade(col))
-	var ring: PackedVector2Array = points.duplicate()
-	ring.append(points[0])
+	_fill_polygon(points, _shade(col))
 	if outlined:
-		draw_polyline(ring, _shade_outline(fade), _poly_pad(), true)
-	if rim.a <= 0.0:
+		Batch.stroke(self, points, true, _poly_pad(), _shade_outline(fade), _feather())
+	if rim.a <= 0.0 or _detail() >= 2:
 		return
 	var area: float = 0.0
 	for i in points.size():
@@ -208,7 +253,7 @@ func _draw_poly(col: Color, fade: float) -> void:
 		var n: Vector2 = Vector2(e.y, -e.x).normalized() * -sign_dir
 		if n.dot(LIGHT_DIR) > 0.3:
 			var inset: Vector2 = -n * 1.4
-			draw_line(a + inset, b + inset, rc, 1.3, true)
+			Batch.stroke(self, PackedVector2Array([a + inset, b + inset]), false, 1.3, rc, _feather())
 
 
 func _poly_pad() -> float:
@@ -224,10 +269,6 @@ func _shade_outline(fade: float) -> Color:
 	return c
 
 
-func _capsule_points(w0: float, w1: float) -> PackedVector2Array:
-	return PackedVector2Array([Vector2(w0 * 0.5, 0.0), Vector2(w1 * 0.5, length), Vector2(-w1 * 0.5, length), Vector2(-w0 * 0.5, 0.0)])
-
-
 func _draw_limb(col: Color, fade: float) -> void:
 	var w0: float = width
 	var w1: float = width_end if width_end > 0.0 else width
@@ -237,30 +278,38 @@ func _draw_limb(col: Color, fade: float) -> void:
 	if outlined:
 		var oc: Color = _shade_outline(fade)
 		var pad: float = clampf(minf(w0, w1) * 0.5, OUTLINE_MIN, OUTLINE_PAD)
-		draw_colored_polygon(_capsule_points(w0 + pad, w1 + pad), oc)
-		draw_circle(a, (w0 + pad) * 0.5, oc, true, -1.0, true)
-		draw_circle(b, (w1 + pad) * 0.5, oc, true, -1.0, true)
-	draw_colored_polygon(_capsule_points(w0, w1), fill)
-	draw_circle(a, w0 * 0.5, fill, true, -1.0, true)
-	draw_circle(b, w1 * 0.5, fill, true, -1.0, true)
-	if rim.a > 0.0:
+		_capsule_quad(w0 + pad, w1 + pad, oc)
+		Batch.disc(self, a, (w0 + pad) * 0.5, oc)
+		Batch.disc(self, b, (w1 + pad) * 0.5, oc)
+	_capsule_quad(w0, w1, fill)
+	Batch.disc(self, a, w0 * 0.5, fill)
+	Batch.disc(self, b, w1 * 0.5, fill)
+	if rim.a > 0.0 and _detail() < 2:
 		var rc: Color = _rim_color(fade)
 		var side: float = _lit_side
 		var off: float = side * minf(w0, w1) * 0.3
-		draw_line(Vector2(off, 0.0), Vector2(off, length), rc, maxf(1.0, minf(w0, w1) * 0.13), true)
+		Batch.stroke(self, PackedVector2Array([Vector2(off, 0.0), Vector2(off, length)]), false, maxf(1.0, minf(w0, w1) * 0.13), rc, _feather())
+
+
+func _capsule_quad(w0: float, w1: float, color_in: Color) -> void:
+	Batch.quad(self, Vector2(w0 * 0.5, 0.0), Vector2(w1 * 0.5, length), Vector2(-w1 * 0.5, length), Vector2(-w0 * 0.5, 0.0), color_in)
 
 
 func _draw_disc(col: Color, fade: float) -> void:
 	if outlined:
-		draw_circle(Vector2.ZERO, radius + clampf(radius * 0.4, OUTLINE_MIN, OUTLINE_PAD) * 0.5, _shade_outline(fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, radius, _shade(col), true, -1.0, true)
-	if rim.a > 0.0:
-		draw_arc(Vector2.ZERO, radius - 0.8, -2.9, -1.0, 12, _rim_color(fade), maxf(1.2, radius * 0.15), true)
+		Batch.disc(self, Vector2.ZERO, radius + clampf(radius * 0.4, OUTLINE_MIN, OUTLINE_PAD) * 0.5, _shade_outline(fade))
+	Batch.disc(self, Vector2.ZERO, radius, _shade(col))
+	if rim.a > 0.0 and _detail() < 2:
+		var arc := PackedVector2Array()
+		for i in 13:
+			var angle: float = lerpf(-2.9, -1.0, float(i) / 12.0)
+			arc.append(Vector2(cos(angle), sin(angle)) * (radius - 0.8))
+		Batch.stroke(self, arc, false, maxf(1.2, radius * 0.15), _rim_color(fade), _feather())
 
 
 func _draw_line(col: Color) -> void:
 	if points.size() >= 2:
-		draw_polyline(points, _shade(col), width, true)
+		Batch.stroke(self, points, false, width, _shade(col), _feather())
 
 
 func _draw_flame(col: Color, fade: float) -> void:
@@ -271,34 +320,56 @@ func _draw_flame(col: Color, fade: float) -> void:
 		Vector2(-w * 0.08, -h * 0.86), Vector2(w * 0.1, -h), Vector2(w * 0.3, -h * 0.74), Vector2(w * 0.8, -h * 0.5),
 		Vector2(w * 0.9, -h * 0.22), Vector2(w * 0.35, 0.0),
 	])
-	draw_colored_polygon(outer, col)
+	_fill_polygon(outer, col)
 	var inner_col: Color = rim if rim.a > 0.0 else Color(1.0, 0.85, 0.5, 0.7)
 	inner_col.a *= fade
 	var inner := PackedVector2Array([
 		Vector2(-w * 0.2, 0.0), Vector2(-w * 0.5, -h * 0.18), Vector2(-w * 0.25, -h * 0.42), Vector2(0.0, -h * 0.62),
 		Vector2(w * 0.22, -h * 0.4), Vector2(w * 0.45, -h * 0.18), Vector2(w * 0.2, 0.0),
 	])
-	draw_colored_polygon(inner, inner_col)
+	_fill_polygon(inner, inner_col)
 
 
 func _draw_glow(col: Color) -> void:
-	var rings: int = 9
+	# Fewer, stronger rings at lower detail keep the same centre intensity (~0.9 coverage).
+	var rings: int = 9 if _detail() == 0 else 4
+	var ring_alpha: float = 0.22 if _detail() == 0 else 0.45
 	for i in rings:
 		var f: float = float(rings - i) / float(rings)
-		draw_circle(Vector2.ZERO, radius * (0.2 + 0.8 * f), Color(col.r, col.g, col.b, col.a * 0.22), true, -1.0, true)
+		Batch.disc(self, Vector2.ZERO, radius * (0.2 + 0.8 * f), Color(col.r, col.g, col.b, col.a * ring_alpha))
+
+
+## Eye colour before the hit flash: the kind accent blended toward `hot` by the enrage amount.
+func eye_base_colour(eye_col: Color) -> Color:
+	var rig_node: EnemyRig = rig()
+	# Kind accent so a crowd reads by type: imps burn hot pink, brutes smoulder amber. The accent is
+	# the calm colour; the part's own `hot` enrage tint still takes over as the rig enrages.
+	if rig_node != null and eye_accent_enabled:
+		var accent: Color = EYE_ACCENTS.get(rig_node.enemy_id, Color(0.0, 0.0, 0.0, 0.0))
+		if accent.a > 0.0:
+			eye_col = accent
+			if hot.a > 0.0:
+				eye_col = accent.lerp(Color(hot.r, hot.g, hot.b, accent.a), rig_node.enrage)
+	return eye_col
 
 
 func _draw_eye(eye_col: Color, fade: float) -> void:
 	var rig_node: EnemyRig = rig()
+	eye_col = eye_base_colour(eye_col)
 	if rig_node != null and rig_node.flash > 0.0:
 		eye_col = eye_col.lerp(Color.WHITE, rig_node.flash * 0.6)
 	eye_col.a = fade
 	var r: float = radius
-	draw_circle(Vector2.ZERO, r * 2.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.10 * fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, r * 1.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.22 * fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, r + 1.2, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, fade), true, -1.0, true)
-	draw_circle(Vector2.ZERO, r, eye_col, true, -1.0, true)
-	draw_circle(Vector2.ZERO, r * 0.52, Color(1.0, 1.0, 1.0, 0.92 * fade).lerp(eye_col, 0.25), true, -1.0, true)
+	var level: int = _detail()
+	# One halo at reduced detail, none in a dense crowd; the core, rim and highlight always draw.
+	if level == 0:
+		Batch.disc(self, Vector2.ZERO, r * 2.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.10 * fade))
+		Batch.disc(self, Vector2.ZERO, r * 1.8, Color(eye_col.r, eye_col.g, eye_col.b, 0.22 * fade))
+	elif level == 1:
+		Batch.disc(self, Vector2.ZERO, r * 2.1, Color(eye_col.r, eye_col.g, eye_col.b, 0.2 * fade))
+	Batch.disc(self, Vector2.ZERO, r + 1.2, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, fade))
+	Batch.disc(self, Vector2.ZERO, r, eye_col)
+	Batch.disc(self, Vector2.ZERO, r * 0.52, Color(1.0, 1.0, 1.0, 0.92 * fade).lerp(eye_col, 0.25))
 
 
 ## Local-space points that bound this part's art (silhouette measurement).

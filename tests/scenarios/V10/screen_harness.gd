@@ -1,9 +1,11 @@
 extends Control
 ## V10 visual-evidence harness (mockup fixtures only, isolated profile store).
-## Usage: godot --path . res://tests/scenarios/V10/screen_harness.tscn -- mode=<name>
+## Use a disposable project with the bootstrap-style void-rebirth-test-<12 hex> user dir
+## and matching absolute VOID_BOOTSTRAP_ISOLATED_USER. Launch from that isolated project:
+## godot --path . res://tests/scenarios/V10/screen_harness.tscn -- mode=<name>
 ## Modes: empty, partial, full, rejected, confirm, combat_partial, combat_full
 
-const MainScript: Script = preload("res://game/presentation/mvp/mvp_main.gd")
+const StockFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const IDS: Array[String] = ["rusted_blade", "iron_falchion", "warden_edge", "patched_hide", "ironbound_mail",
 	"hollow_plate", "bone_charm", "ember_sigil", "void_shard"]
 
@@ -15,12 +17,24 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("mode="):
 			_mode = arg.substr(5)
-	_main = MainScript.new() as Control
-	_main.set("profile_store", ProfileSaveStore.create("user://v10_%d" % Time.get_ticks_usec()))
+	var dir := "user://v10_%d" % Time.get_ticks_usec()
+	var store := ProfileSaveStore.create(dir)
+	if not StockFixture._isolated_store(store) or DirAccess.dir_exists_absolute(dir):
+		_refuse("Use a fresh bootstrap-style disposable project and user root.")
+		return
+	var main := StockFixture.new()
+	if not main.inject_fixture(store, null):
+		main.free()
+		_refuse("Could not bind the explicit stock fixture.")
+		return
+	_main = main
 	_main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_main)
 	await get_tree().process_frame
 	var game: MvpGame = _main.get("_game")
+	if game == null or not bool(_main.get("_profile_ready")):
+		_refuse("The disposable stock profile did not open.")
+		return
 	var combat: bool = _mode.begins_with("combat")
 	if combat:
 		game.start_run()
@@ -36,6 +50,11 @@ func _ready() -> void:
 	if _mode == "confirm":
 		_main.set("_confirm_action", 7)
 	_main.call("_refresh", model, true)
+
+
+func _refuse(detail: String) -> void:
+	push_error("V10 screen harness: " + detail)
+	get_tree().quit(2)
 
 
 static func fixture_model(mode: String) -> Dictionary:

@@ -21,6 +21,10 @@ from dependencies import LOCK, ROOT, discover_engine, sha256, verify_gut
 
 NORMAL_SCRIPT = "tests/unit/F00/test_bootstrap.gd"
 W1_ENTRY_SCRIPT = "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd"
+W2_ENTRY_ACCEPTANCE = "W2-PRODUCT-ENTRY"
+W2_PRODUCT_SAVE_DIR = "saves_v101/w2_reward_playtest"
+LEGACY_SAVE_DIRS = ("saves", "saves_v101", "saves_v101/w2_playtest")
+W2_STARTER_FAMILIES = ("sword", "slingshot", "wand", "gloves", "dagger")
 EXPECTED_TESTS = {
     (NORMAL_SCRIPT, "test_f00_fixture_loads_bootstrap_title"),
     (NORMAL_SCRIPT, "test_compatibility_renderer_is_selected"),
@@ -29,9 +33,14 @@ FAILURE_SCRIPT = "tests/runner/negative/test_expected_failure.gd"
 FAILURE_TEST = (FAILURE_SCRIPT, "test_intentional_failure_returns_nonzero")
 SUITES_MANIFEST = ROOT / "tools" / "bootstrap" / "suites.json"
 MISMATCH_MANIFEST = ROOT / "tests" / "runner" / "suites" / "mismatch.json"
+REQUIRED_CASE_SUITE = "F07_CANONICAL"
+REQUIRED_CASE_SCRIPT = "tests/scenarios/F07/test_canonical_conquest.gd"
+OMITTED_CASE = "test_canonical_30_waves_with_boss_then_farm_cycle_1"
+REMAINING_CASE = "test_short_run_conquest_wave_count_3_is_non_acceptance"
 SUITE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 SUITE_SCRIPT = re.compile(r"^tests/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.gd$")
 INNER_CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+TEST_NAME = re.compile(r"test_[A-Za-z0-9_]+")
 ERROR_LINES = re.compile(r"^(?:SCRIPT ERROR:|ERROR:|Parse Error:)", re.MULTILINE)
 ANSI_CODES = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -66,8 +75,8 @@ def load_suites(path: Path) -> list[dict]:
     ids: set[str] = set()  # casefolded: evidence names must stay unique on case-insensitive filesystems
     seen_scripts: set[str] = set()
     for suite in data["suites"]:
-        if not isinstance(suite, dict) or set(suite) != {"id", "scripts"}:
-            raise invalid('each suite must be an object with exactly "id" and "scripts"')
+        if not isinstance(suite, dict) or set(suite) not in ({"id", "scripts"}, {"id", "scripts", "required_cases"}):
+            raise invalid('each suite needs "id" and "scripts", with optional "required_cases"')
         if not isinstance(suite["id"], str) or not SUITE_ID.fullmatch(suite["id"]):
             raise invalid(f"invalid suite id {suite['id']!r}")
         if suite["id"].casefold() in ids:
@@ -82,6 +91,17 @@ def load_suites(path: Path) -> list[dict]:
             if script in seen_scripts:
                 raise invalid(f"script {script!r} is listed more than once")
             seen_scripts.add(script)
+        required_cases = suite.get("required_cases", {})
+        if not isinstance(required_cases, dict):
+            raise invalid(f"suite {suite['id']} required_cases must map JUnit class names to test names")
+        for classname, cases in required_cases.items():
+            if not any(classname == script or (classname.startswith(script + ".")
+                       and INNER_CLASS.fullmatch(classname[len(script) + 1:])) for script in scripts):
+                raise invalid(f"suite {suite['id']} required case class {classname!r} is outside the listed scripts")
+            if (not isinstance(cases, list) or not cases
+                    or any(not isinstance(case, str) or not TEST_NAME.fullmatch(case) for case in cases)
+                    or len(set(cases)) != len(cases)):
+                raise invalid(f"suite {suite['id']} class {classname!r} needs distinct test method names")
     return data["suites"]
 
 
@@ -231,7 +251,7 @@ class Run:
             raise CheckFailure("test_failure", "JUnit contains a failed, errored or skipped testcase")
         self.require_success(record)
 
-    def run_suites(self, manifest: Path, suites: list[dict]) -> None:
+    def run_suites(self, manifest: Path, suites: list[dict], case_filter: str | None = None) -> None:
         self.report["suites_manifest"] = {"file": manifest.name, "suite_count": len(suites)}
         results = self.report.setdefault("suites", [])
         for suite in suites:
@@ -242,11 +262,13 @@ class Run:
             xml_path = self.output / f"suite-{name}.xml"
             if xml_path.exists() or (self.output / f"suite-{name}.log").exists():
                 raise CheckFailure("evidence_collision", f"Suite {name}: evidence files already exist")
-            record = self.command(f"suite-{name}", [self.engine, "--headless", "--path", str(self.project),
+            argv = [self.engine, "--headless", "--path", str(self.project),
                 "-s", "addons/gut/gut_cmdln.gd", "-gconfig=",
                 "-gtest=" + ",".join(f"res://{script}" for script in scripts),
-                "-gexit", "-gdisable_colors", f"-gjunit_xml_file={xml_path.as_posix()}"],
-                LOCK["timeouts_seconds"]["tests"])
+                "-gexit", "-gdisable_colors", f"-gjunit_xml_file={xml_path.as_posix()}"]
+            if case_filter is not None:
+                argv.append(f"-gunit_test_name={case_filter}")
+            record = self.command(f"suite-{name}", argv, LOCK["timeouts_seconds"]["tests"])
             entry = {"id": name, "scripts": scripts, "log": record["log"], "junit": xml_path.name,
                      "exit_code": record["exit_code"]}
             results.append(entry)
@@ -284,6 +306,12 @@ class Run:
             if any(report.findall(f".//{tag}") for tag in ("failure", "error", "skipped")):
                 raise CheckFailure("test_failure", f"Suite {name}: JUnit contains a failed, errored or skipped testcase")
             self.require_success(record)
+            required = {(classname, case) for classname, cases in suite.get("required_cases", {}).items()
+                        for case in cases}
+            missing = sorted(required.difference(identities))
+            if missing:
+                entry["missing_required_cases"] = missing
+                raise CheckFailure("suite_missing_case", f"Suite {name}: required cases did not execute: {missing}")
             self.report["acceptance"][f"SUITE-{name}"] = "PASS"
 
     def smoke(self, rendered: bool = False) -> None:
@@ -321,63 +349,101 @@ class Run:
             raise CheckFailure("missing_mvp_smoke_marker", "Normal MVP menu did not report its bounded launch marker")
         self.report["acceptance"]["F14-AC01"] = "PASS"
 
-    def v101_normal_launch_smoke(self) -> None:
-        # This process must run the configured entry (no scene, script or game flag).
+    def w2_product_launch_smoke(self) -> None:
+        # Run the configured entry without a scene, script, or game-mode argument.
         root = self.isolated_user_root
         if root is None or not root.resolve().is_relative_to(self.output / "userdata") or not re.fullmatch(
                 r"void-rebirth-test-[0-9a-f]{12}", root.name):
-            raise CheckFailure("save_isolation", "W1 normal-launch smoke requires the allocated test user directory")
+            raise CheckFailure("save_isolation", "W2 product smoke requires the allocated test user directory")
         entry_suite = next((row for row in self.report.get("suites", []) if W1_ENTRY_SCRIPT in row["scripts"]), None)
         if entry_suite is None:
-            # A deliberately narrowed --suites manifest may skip the independent
-            # GUT path guard; never guess where a writer would actually run.
-            self.report["acceptance"]["W1.06-NORMAL-ENTRY"] = "NOT_RUN"
+            # The established GUT guard independently attests the in-engine user:// path.
+            self.report["acceptance"][W2_ENTRY_ACCEPTANCE] = "NOT_RUN"
             return
         if self.report["acceptance"].get(f"SUITE-{entry_suite['id']}") != "PASS":
             raise CheckFailure("save_isolation", "The isolated W1 entry guard suite did not pass")
         suite_lines = (self.output / entry_suite["log"]).read_text(encoding="utf-8", errors="replace").splitlines()
         if f"W1_ISOLATED_USER_ROOT {root.as_posix()}" not in suite_lines:
             raise CheckFailure("save_isolation", "Godot did not confirm the exact scratch path used by the entry tests")
-        stock = root / "saves"
-        typed = root / "saves_v101"
-        if any(path.is_file() for folder in (stock, typed) for path in folder.glob("profile*")):
-            raise CheckFailure("save_isolation", "W1 normal-launch smoke requires both disposable profiles to be fresh")
-        stock.mkdir(parents=True, exist_ok=True)
-        sentinel = stock / "profile.json"
-        with sentinel.open("x", encoding="utf-8") as stream:
-            json.dump({"save_version": 1, "last_character_id": "", "characters": {}}, stream)
-            stream.write("\n")
-        expected_stock = {sentinel.name: sha256(sentinel)}
 
-        record = self.command("v101-normal-launch-smoke", [self.engine, "--headless", "--path",
+        def profile_hashes(directory: str) -> dict[str, str]:
+            folder = root / directory
+            if folder.is_symlink() or not folder.resolve().is_relative_to(root.resolve()):
+                raise CheckFailure("save_isolation", f"Profile directory escapes the disposable root: {directory}")
+            hashes = {}
+            for path in sorted(folder.glob("profile*")):
+                if path.is_symlink() or not path.is_file():
+                    raise CheckFailure("save_isolation", f"Unexpected profile entry in {directory}: {path.name}")
+                hashes[path.name] = sha256(path)
+            return hashes
+
+        if any(profile_hashes(directory) for directory in (*LEGACY_SAVE_DIRS, W2_PRODUCT_SAVE_DIR)):
+            raise CheckFailure("save_isolation", "W2 product smoke requires fresh disposable profile directories")
+
+        # Valid, distinguishable old envelopes. Different byte shapes for each
+        # primary/backup expose a replacement, rotation, archive, or temp file.
+        legacy_v1 = {"save_version": 1, "last_character_id": "", "characters": {}}
+        legacy_v2 = {"save_version": 2, "profile_id": "smoke_legacy",
+                     "next_character_counter": 1, "next_item_counter": 1, "last_character_id": "",
+                     "characters": {}, "item_instances": {}, "shared_stash": [],
+                     "settings": {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
+                                  "wallet_schema": "gold_cogs_u53_v1"}}
+        for index, directory in enumerate(LEGACY_SAVE_DIRS):
+            folder = root / directory
+            folder.mkdir(parents=True, exist_ok=True)
+            for copy, name in enumerate(("profile.json", "profile.json.bak"), start=1):
+                with (folder / name).open("x", encoding="utf-8") as stream:
+                    json.dump(legacy_v1 if directory == "saves" else legacy_v2, stream)
+                    stream.write("\n" * (2 * index + copy))
+        expected_legacy = {directory: profile_hashes(directory) for directory in LEGACY_SAVE_DIRS}
+
+        record = self.command("w2-product-launch-smoke", [self.engine, "--headless", "--path",
             str(self.project), "--quit-after", "20"], LOCK["timeouts_seconds"]["smoke"])
-        self.require_success(record)
         record["verified_isolated_user"] = {"witness_log": entry_suite["log"], "actual_user_root": root.as_posix()}
-        stock_after = {path.name: sha256(path) for path in stock.glob("profile*") if path.is_file()}
-        record["v1_sentinel"] = {"before": expected_stock, "after": stock_after}
-        if stock_after != expected_stock:
-            raise CheckFailure("save_isolation", "W1 normal entry changed or rotated the stock V1 profile")
+        legacy_after = {directory: profile_hashes(directory) for directory in LEGACY_SAVE_DIRS}
+        record["v1_sentinel"] = {"before": expected_legacy["saves"], "after": legacy_after["saves"]}
+        record["legacy_profile_sentinels"] = {"before": expected_legacy, "after": legacy_after}
+        if legacy_after != expected_legacy:
+            raise CheckFailure("save_isolation", "W2 product entry changed files in a retired save directory")
+        self.require_success(record)
         if "[PLAYTEST][LIFECYCLE] profile_ready character=char_1" not in self.text(record).splitlines():
             raise CheckFailure("missing_v101_entry_marker", "Configured entry did not ready Base char_1")
+        active = profile_hashes(W2_PRODUCT_SAVE_DIR)
+        if "profile.json" not in active or active.keys() - {"profile.json", "profile.json.bak"}:
+            raise CheckFailure("missing_v101_profile", "W2 product entry did not leave a clean rewarded profile")
         try:
-            primary = typed / "profile.json"
-            profile = json.loads(primary.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys)
+            profiles = []
+            for name in active:
+                path = root / W2_PRODUCT_SAVE_DIR / name
+                profiles.append(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys))
+            profile = profiles[0]
+            if any(candidate != profile for candidate in profiles[1:]):
+                raise ValueError("first-boot save copies disagree")
             row = profile["characters"]["char_1"]
             items = profile["item_instances"]
-            if (profile["save_version"], profile["last_character_id"], row["class_id"],
-                    row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
-                    2, "char_1", "base", 0, {}, "eligible"):
-                raise ValueError("unexpected first-boot profile")
-            if row["inventory"] != ["item_1", "item_2"] or set(items) != {"item_1", "item_2"} or [
-                    (items[item]["template_id"], items[item]["quality_id"]) for item in row["inventory"]
-            ] != [("w1_starter_sword", "bronze"), ("w1_starter_wand", "bronze")]:
-                raise ValueError("expected exactly two canonical Base starter instances")
+            if (profile["save_version"], profile["last_character_id"], profile["next_character_counter"],
+                    set(profile["characters"]), row["class_id"], row["rank_id"], row["level"], row["exp"],
+                    row["exp_reserve"], row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
+                    2, "char_1", 2, {"char_1"}, "base", "base", 1, 0, 0, 0, {}, "eligible"):
+                raise ValueError("unexpected first-boot Base profile")
+            inventory = [f"item_{index}" for index in range(1, len(W2_STARTER_FAMILIES) + 1)]
+            if (row["inventory"] != inventory or set(items) != set(inventory)
+                    or profile["next_item_counter"] != len(inventory) + 1):
+                raise ValueError("expected exactly five unequipped Base starter instances")
+            for item, family in zip(inventory, W2_STARTER_FAMILIES, strict=True):
+                attack_stat = "magic_atk" if family == "wand" else "physical_atk"
+                if items[item] != {"instance_id": item, "template_id": f"w2_trial_v2_{family}",
+                                   "quality_id": "bronze", "roll_schema_version": 2,
+                                   "main_stats": [{"stat_id": attack_stat, "kind": "flat", "value": 20}],
+                                   "affixes": []}:
+                    raise ValueError(f"starter {item} is not the canonical +20 Bronze {family} row")
         except (OSError, ValueError, KeyError, TypeError) as error:
-            raise CheckFailure("missing_v101_profile", f"W1 normal entry did not persist its V2 Base: {error}") from error
-        record["v101_initial_profile"] = {"primary_sha256": sha256(primary),
-                                          "reserved_directory": typed.name,
-                                          "character_id": "char_1", "starter_instance_ids": row["inventory"]}
-        self.report["acceptance"]["W1.06-NORMAL-ENTRY"] = "PASS"
+            raise CheckFailure("missing_v101_profile", f"W2 product entry did not persist its Base: {error}") from error
+        record["v101_initial_profile"] = {"primary_sha256": active["profile.json"],
+                                          "reserved_directory": W2_PRODUCT_SAVE_DIR,
+                                          "character_id": "char_1", "starter_instance_ids": inventory}
+        self.report["acceptance"][W2_ENTRY_ACCEPTANCE] = "PASS"
+
 
     def timeout_probe(self) -> None:
         record = self.command("timeout-fixture", [self.engine, "--headless", "--path", str(self.project),
@@ -392,7 +458,8 @@ class Run:
                     ("timeout", "timeout", self.engine),
                     ("missing-engine", "missing_engine", str(self.output / "nonexistent-godot")),
                     ("wrong-engine", "wrong_version", sys.executable),
-                    ("suite-mismatch", "suite_missing_script", self.engine)]
+                    ("suite-mismatch", "suite_missing_script", self.engine),
+                    ("suite-missing-case", "suite_missing_case", self.engine)]
         results = []
         for label, expected, engine in controls:
             child_output = self.output / f"control-{label}"
@@ -409,6 +476,12 @@ class Run:
                 ran = (child.get("suites") or [{}])[0]
                 if ran.get("executed_tests") != 1 or ran.get("exit_code") != 0:
                     raise CheckFailure("control_mismatch", "suite-mismatch did not reach GUT; it proves nothing")
+            if label == "suite-missing-case":
+                ran = (child.get("suites") or [{}])[0]
+                if (ran.get("testcases") != [[REQUIRED_CASE_SCRIPT, REMAINING_CASE]]
+                        or ran.get("exit_code") != 0
+                        or ran.get("missing_required_cases") != [[REQUIRED_CASE_SCRIPT, OMITTED_CASE]]):
+                    raise CheckFailure("control_mismatch", "suite-missing-case did not execute only the passing sibling")
             results.append({"control": label, "detector_verdict": "PASS", "probe_exit": record["exit_code"],
                             "failure_kind": child["failure_kind"], "evidence": f"{child_output.name}/result.json"})
         self.report["negative_controls"] = results
@@ -420,7 +493,8 @@ def main() -> int:
     parser.add_argument("--godot", help="Explicit engine path; invalid choices never fall back")
     parser.add_argument("--rendered", action="store_true", help="Target Windows smoke, followed by human observation")
     parser.add_argument("--output", help="New evidence directory; must not already exist")
-    parser.add_argument("--probe", choices=["preflight", "intentional-failure", "zero-tests", "timeout", "suite-mismatch"],
+    parser.add_argument("--probe", choices=["preflight", "intentional-failure", "zero-tests", "timeout",
+                                            "suite-mismatch", "suite-missing-case"],
                         help="Diagnostic control; intentional faults must return nonzero")
     parser.add_argument("--suites", help="Alternate suite manifest (default tools/bootstrap/suites.json)")
     args = parser.parse_args()
@@ -449,7 +523,8 @@ def main() -> int:
             release_policy = run.command("release-policy", [sys.executable, str(ROOT / "tools/release/test_build_windows.py")], 60)
             run.require_success(release_policy)
         manifest = MISMATCH_MANIFEST if args.probe == "suite-mismatch" else Path(args.suites or SUITES_MANIFEST)
-        suites = load_suites(manifest) if args.probe in (None, "suite-mismatch") and not args.rendered else []
+        suite_probes = ("suite-mismatch", "suite-missing-case")
+        suites = load_suites(manifest) if args.probe in (None, *suite_probes) and not args.rendered else []
         if args.probe != "preflight":
             run.clean_import()
             if args.probe == "timeout":
@@ -457,6 +532,10 @@ def main() -> int:
             elif args.probe == "suite-mismatch":
                 run.run_suites(manifest, suites)
                 raise CheckFailure("control_mismatch", "Mismatched suite manifest was accepted")
+            elif args.probe == "suite-missing-case":
+                canonical = [suite for suite in suites if suite["id"] == REQUIRED_CASE_SUITE]
+                run.run_suites(manifest, canonical, case_filter=REMAINING_CASE)
+                raise CheckFailure("control_mismatch", "A suite without the required case was accepted")
             elif args.probe:
                 run.gut(args.probe)
             elif args.rendered:
@@ -466,7 +545,7 @@ def main() -> int:
                 run.run_suites(manifest, suites)
                 run.smoke()
                 run.mvp_smoke()
-                run.v101_normal_launch_smoke()
+                run.w2_product_launch_smoke()
                 run.controls()
         run.report["automation_verdict"] = "PASS"
     except (CheckFailure, OSError, ValueError, subprocess.SubprocessError) as error:

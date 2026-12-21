@@ -3,6 +3,7 @@ extends GutTest
 ## No project launch policy, external save, or production balance is changed.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := "user://saves_v101/w1_conquest_reward_test/"
 var _quit_policy: bool
 
@@ -47,12 +48,12 @@ func _pilot(distinct_farm_table: bool = false) -> V101ConquestRewards.Pilot:
 
 func _open(store: ProfileSaveStore, pilot: V101ConquestRewards.Pilot) -> Control:
 	var main := MAIN.instantiate() as Control
+	main.set_script(W1SceneFixture)
 	var diag := ValidationResult.new()
 	var runtime := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), diag, pilot)
 	assert_not_null(runtime, diag.summary())
 	assert_true(runtime.initialize(123).has_profile())
-	main.set("profile_store", store)
-	main.set("v101_profile_runtime", runtime)
+	assert_true(main.call("inject_fixture", null, runtime), "Preserve the existing detached W1 reward pilot.")
 	add_child_autofree(main)
 	return main
 
@@ -779,10 +780,10 @@ func test_owner_exact_w1_awards_apply_same_cents_at_every_wave_and_preserve_cap(
 
 func test_existing_hud_formats_typed_cents_without_altering_v1_text() -> void:
 	var hud := preload("res://game/presentation/hud/combat_hud.gd")
-	assert_eq(hud._exp_text({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), "EXP 1.5 / 24")
-	assert_eq(hud._exp_text({"exp": 1100, "exp_to_next": 2400, "exp_scale": 100}), "EXP 11 / 24")
-	assert_eq(hud._exp_text({"exp": 15, "exp_to_next": 2400, "exp_scale": 100}), "EXP 0.15 / 24")
-	assert_eq(hud._exp_text({"exp": 5, "exp_to_next": 24}), "EXP 5 / 24")
+	assert_eq(hud._exp_text({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), "1.5 / 24")
+	assert_eq(hud._exp_text({"exp": 1100, "exp_to_next": 2400, "exp_scale": 100}), "11 / 24")
+	assert_eq(hud._exp_text({"exp": 15, "exp_to_next": 2400, "exp_scale": 100}), "0.15 / 24")
+	assert_eq(hud._exp_text({"exp": 5, "exp_to_next": 24}), "5 / 24")
 	assert_almost_eq(hud._exp_fraction({"exp": 150, "exp_to_next": 2400, "exp_scale": 100}), 0.0625, 0.000001)
 
 
@@ -800,7 +801,7 @@ func test_real_menu_and_brute_reward_toast_show_fractional_points_without_rescal
 	var game: MvpGame = main.get("_game")
 	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
 	var labels := main.find_children("*", "Label", true, false)
-	assert_true(labels.any(func(node: Label) -> bool: return node.text == "EXP  1.5 / 24"),
+	assert_true(labels.any(func(node: Label) -> bool: return node.text == "1.5 / 24"),
 		"Check the existing normal main-menu content, not a reconstructed string.")
 	var arena: ArenaView = main.get("_arena_view")
 	var brute_toasts: Array[String] = []
@@ -1182,7 +1183,7 @@ func test_first_loot_order_full_pack_and_previous_policy_state_keep_rng_exact() 
 		assert_eq(staged.profile["characters"]["char_1"].get("first_loot_state"), "consumed")
 		assert_eq(staged.rng_state, reference.state)
 	var before_full := profile.duplicate(true)
-	while owner.inventory(&"char_1").size() < V101ProfileItems.CAPACITY:
+	while owner.inventory(&"char_1").size() < V101ProfileItems.PACK_CAPACITY:
 		owner = owner.stage_admit(&"char_1", &"w1_starter_sword", &"bronze",
 			V101W1BattleContent.starter_main_rolls(&"sword"), V101W1BattleContent.starter_affix_rolls(), diag)
 		if owner == null:
@@ -1448,7 +1449,8 @@ func test_stock_scene_regen_keeps_warrior_four_and_mage_fifty_two() -> void:
 	for name: String in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path + name)
 	var main := MAIN.instantiate() as Control
-	main.set("profile_store", ProfileSaveStore.create(path))
+	main.set_script(W1SceneFixture)
+	assert_true(main.call("inject_fixture", ProfileSaveStore.create(path), null))
 	add_child_autofree(main)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")

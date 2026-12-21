@@ -1,0 +1,252 @@
+class_name V101W2EquipmentRewards
+extends RefCounted
+## Deterministic W2 equipment offers, not entitlement admission or persistence.
+## Current group odds are locked; family weights and all item rolls are authored inputs.
+
+const SMALL: StringName = &"small"
+const MEDIUM: StringName = &"medium"
+const LARGE: StringName = &"large"
+const BOSS: StringName = &"boss"
+const BRONZE: StringName = &"bronze"
+const SILVER: StringName = &"silver"
+const GOLD: StringName = &"gold"
+const CODE_POLICY: StringName = &"invalid_w2_equipment_policy"
+const ERROR_INVALID_CLAIM: StringName = &"invalid_w2_equipment_claim"
+const ERROR_UNKNOWN_GROUP: StringName = &"unknown_w2_equipment_group"
+const ERROR_DRAW_EXHAUSTED: StringName = &"w2_equipment_draw_exhausted"
+
+const _BPS: int = StatRegistry.BPS
+const _QUALITY_IDS: Array[StringName] = [BRONZE, SILVER, GOLD]
+const _MAX_POOL_WEIGHT: int = V101EquipmentQualityRoll.MAX_WEIGHT_TOTAL
+const _MAX_RULES_PER_TEMPLATE: int = 3 * StatCalculator.MAX_V101_CONTRIBUTIONS
+const _DRAW_DOMAIN: int = 1 << 53
+const _DRAW_RETRIES: int = 8
+const _STREAM_VERSION: String = "void_rebirth|w2_equipment_roll|1"
+
+
+class FamilyWeight extends RefCounted:
+	var family_id: StringName
+	var weight: int
+
+	static func create(family: StringName, value: int) -> FamilyWeight:
+		var row := FamilyWeight.new()
+		row.family_id = family
+		row.weight = value
+		return row
+
+
+class Offer extends RefCounted:
+	var error: StringName = &""
+	var family_id: StringName = &""
+	var template_id: StringName = &""
+	var quality_id: StringName = &""
+	var first_ordinary: bool = false
+	var gate_ticket: int = 0
+	var quality_ticket: int = 0
+	var family_ticket: int = 0
+	var main: Array[ItemRolledValue] = []
+	var affixes: Array[ItemRolledValue] = []
+
+	func dropped() -> bool:
+		return error == &"" and template_id != &""
+
+
+class Policy extends RefCounted:
+	var _families: Array[StringName] = []
+	var _weights: Array[int] = []
+	var _templates: Dictionary = {}
+	var _total: int = 0
+
+	func roll(group: StringName, run_seed: int, claim: RewardEntitlementKey,
+			first_ordinary_eligible: bool) -> Offer:
+		var offer := Offer.new()
+		var chance := V101W2EquipmentRewards.drop_chance_bps(group)
+		if chance == 0:
+			offer.error = ERROR_UNKNOWN_GROUP
+			return offer
+		if (_total < 1 or claim == null or run_seed < 0 or run_seed >= _DRAW_DOMAIN
+				or claim.attempt_id < 1 or claim.attempt_id >= _DRAW_DOMAIN
+				or not V101ItemTemplate.valid_id(claim.character_id)
+				or not V101ItemTemplate.valid_id(claim.spawn_id)):
+			offer.error = ERROR_INVALID_CLAIM
+			return offer
+		# This stream never advances W1 RNG or currency lanes. Boss always uses
+		# the regular quality pool; its kill can never be a first-ordinary offer.
+		var prefix := "%s|%d|%s" % [_STREAM_VERSION, run_seed, claim.to_string_key()]
+		var first := first_ordinary_eligible and group != BOSS
+		if not first:
+			offer.gate_ticket = V101W2EquipmentRewards._uniform(prefix, "gate", 1, _BPS)
+			if offer.gate_ticket < 1:
+				offer.error = ERROR_DRAW_EXHAUSTED
+				return offer
+			if not V101W2EquipmentRewards.passes_gate(group, offer.gate_ticket):
+				return offer
+			var quality_weights := V101W2EquipmentRewards._quality_weights(group)
+			var quality_total := 0
+			for weight: int in quality_weights:
+				quality_total += weight
+			offer.quality_ticket = V101W2EquipmentRewards._uniform(prefix, "quality", 1, quality_total)
+			offer.quality_id = V101W2EquipmentRewards.quality_for_ticket(group, offer.quality_ticket)
+			if offer.quality_id == &"":
+				offer.error = ERROR_DRAW_EXHAUSTED
+				return offer
+		else:
+			offer.quality_id = BRONZE
+		offer.family_ticket = V101W2EquipmentRewards._uniform(prefix, "family", 1, _total)
+		offer.family_id = LootRoller.id_for_weight_roll(_families, _weights, offer.family_ticket)
+		var template: V101ItemTemplate = _templates.get(offer.family_id)
+		if template == null or not _resolve_rolls(template, prefix, offer):
+			offer.error = ERROR_DRAW_EXHAUSTED
+			return offer
+		offer.template_id = template.template_id
+		offer.first_ordinary = first
+		return offer
+
+	func _resolve_rolls(template: V101ItemTemplate, prefix: String, offer: Offer) -> bool:
+		for rule: ItemRollRule in template.main_roll_rules:
+			if rule.quality_id != offer.quality_id:
+				continue
+			var key := "main_value:%s:%s" % [rule.stat_id, rule.kind]
+			var main_value := V101W2EquipmentRewards._value_for_rule(prefix, key, rule)
+			if main_value == null:
+				return false
+			offer.main.append(main_value)
+		var eligible: Array[ItemRollRule] = []
+		for rule: ItemRollRule in template.affix_rules:
+			if rule.quality_id == offer.quality_id:
+				eligible.append(rule)
+		for i: int in template.required_affix_count(offer.quality_id):
+			var ticket := V101W2EquipmentRewards._uniform(prefix, "affix_pick:%d" % i, 1, eligible.size())
+			if ticket < 1:
+				return false
+			# No per-affix weights are authored: eligible registered IDs are
+			# sampled uniformly without replacement, preserving input order.
+			var rule: ItemRollRule = eligible.pop_at(ticket - 1)
+			var affix := V101W2EquipmentRewards._value_for_rule(prefix, "affix_value:%s" % rule.affix_id, rule)
+			if affix == null:
+				return false
+			offer.affixes.append(affix)
+		return true
+
+
+## A missing family, quality or roll rule is a setup failure, never an implicit
+## drop table. Only stable schema-2 trial IDs are approved for this foundation.
+static func create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
+		diag: ValidationResult) -> Policy:
+	if diag == null or not diag.is_valid():
+		return null
+	if ordered.is_empty() or ordered.size() > V101ItemTemplate.TRIAL_FAMILIES.size():
+		_problem(diag, "family_weights", "Supply a nonempty ordered Base family pool.")
+		return null
+	var policy := Policy.new()
+	for row: FamilyWeight in ordered:
+		if (row == null or not V101ItemTemplate.TRIAL_FAMILIES.has(row.family_id)
+				or policy._templates.has(row.family_id) or row.weight <= 0
+				or row.weight > _MAX_POOL_WEIGHT - policy._total):
+			_problem(diag, "family_weights", "Unknown/duplicate family or unbounded/nonpositive weight.")
+			return null
+		var id := V101W2TrialWeaponDefinitions.schema2_template_id(row.family_id)
+		var value: Variant = catalog.get(id)
+		if not value is V101ItemTemplate or not _validate_template(value, id, row.family_id, diag):
+			if diag.is_valid():
+				_problem(diag, String(id), "Complete typed schema-2 Base item definition required.")
+			return null
+		policy._families.append(row.family_id)
+		policy._weights.append(row.weight)
+		policy._total += row.weight
+		policy._templates[row.family_id] = value.duplicate_template()
+	policy._families.make_read_only()
+	policy._weights.make_read_only()
+	policy._templates.make_read_only()
+	return policy
+
+
+static func group_for_enemy(profile_id: StringName) -> StringName:
+	match profile_id:
+		&"grunt", &"swarmer":
+			return SMALL
+		&"brute":
+			return LARGE
+		WaveFixture.BOSS_PROFILE:
+			return BOSS
+	return &""
+
+
+static func drop_chance_bps(group: StringName) -> int:
+	match group:
+		SMALL:
+			return 4500
+		MEDIUM, LARGE:
+			return 3500
+		BOSS:
+			return _BPS
+	return 0
+
+
+static func passes_gate(group: StringName, ticket: int) -> bool:
+	return ticket >= 1 and ticket <= drop_chance_bps(group)
+
+
+static func quality_for_ticket(group: StringName, ticket: int) -> StringName:
+	var weights := _quality_weights(group)
+	if weights.is_empty():
+		return &""
+	return LootRoller.id_for_weight_roll(_QUALITY_IDS.slice(0, weights.size()), weights, ticket)
+
+
+static func _quality_weights(group: StringName) -> Array[int]:
+	match group:
+		SMALL:
+			return [30]
+		MEDIUM, LARGE:
+			return [30, 15]
+		BOSS:
+			return [30, 20, 5]
+	return []
+
+
+static func _validate_template(template: V101ItemTemplate, id: StringName, family: StringName,
+		diag: ValidationResult) -> bool:
+	if (template.template_id != id or template.roll_schema_version != V101ItemTemplate.ROLL_SCHEMA_V2
+			or template.slot_id != &"weapon" or template.weapon_family_id != family
+			or template.tier != 1 or template.min_class_rank != &"base"
+			or template.min_character_level > 30 or not template.class_eligibility.has(&"base")
+			or template.allowed_quality_ids.size() != _QUALITY_IDS.size()
+			or template.main_roll_rules.size() + template.affix_rules.size() > _MAX_RULES_PER_TEMPLATE):
+		_problem(diag, String(id), "Distinct schema-2 Base weapon, roll bounds, and complete quality coverage required.")
+		return false
+	for q: StringName in _QUALITY_IDS:
+		if not template.allowed_quality_ids.has(q):
+			_problem(diag, String(id), "All reachable qualities need explicit rules.")
+			return false
+	diag.merge(template.validate())
+	return diag.is_valid()
+
+
+static func _value_for_rule(prefix: String, lane: String, rule: ItemRollRule) -> ItemRolledValue:
+	# Draw the inclusive offset, not the signed stat value, to keep -1 an
+	# unambiguous RNG failure without excluding authored negative contributions.
+	var offset := _uniform(prefix, lane, 0, rule.maximum - rule.minimum)
+	return null if offset < 0 else ItemRolledValue.create(
+		rule.affix_id, rule.stat_id, rule.kind, rule.minimum + offset)
+
+
+static func _uniform(prefix: String, lane: String, lower: int, upper: int) -> int:
+	var width := upper - lower + 1
+	if width < 1 or width > _MAX_POOL_WEIGHT:
+		return -1
+	if width == 1:
+		return lower
+	# Low 53 bits of the first eight SHA-256 bytes (little-endian). Reject
+	# incomplete modulo buckets to preserve exact integer ticket odds.
+	var cutoff := _DRAW_DOMAIN - _DRAW_DOMAIN % width
+	for retry: int in _DRAW_RETRIES:
+		var digest := ("%s|%s|%d" % [prefix, lane, retry]).sha256_buffer()
+		var sample := digest.decode_u64(0) & (_DRAW_DOMAIN - 1)
+		if sample < cutoff:
+			return lower + sample % width
+	return -1
+
+
+static func _problem(diag: ValidationResult, path: String, message: String) -> void:
+	diag.add(CODE_POLICY, "w2_equipment_rewards", path, message)

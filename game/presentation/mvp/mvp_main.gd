@@ -5,13 +5,25 @@ extends Control
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
+const PlaytestTrace = preload("res://game/presentation/telemetry/playtest_trace.gd")
+const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
 const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 const ProjectileTrace = preload("res://game/presentation/telemetry/playtest_projectile_trace.gd")
+const RankMenu = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_menu.gd")
+const RankConfirmation = preload("res://game/presentation/mvp/rank_progression/v101_rank_profession_confirmation.gd")
+const SkillCluster = preload("res://game/presentation/hud/skill_cluster.gd")
+const SkillCooldownModel = preload("res://game/presentation/hud/skill_cooldown_model.gd")
+const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+const ToastStrip = preload("res://game/presentation/hud/toast_strip.gd")
+const ToastChips = preload("res://game/presentation/hud/toast_chips.gd")
+const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
-## Optional explicit stock or isolated test store. No overrides selects the authored W1 profile.
+## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
-## Bound V2 context for the same scene; no public launch option or alternate scene.
+## P0-WP04: true only when the real W2 opt-in launch composed the runtime (never for injected fixtures).
+var _product_composed_runtime := false
+## Bound V2 context for the original scene.
 var v101_profile_runtime: V101ProfileRuntime = null
 var _widgets := Widgets.new()
 
@@ -29,6 +41,10 @@ var _status: Label
 var _status_toast: PanelContainer
 var _backdrop: Control
 var _inventory_panel: VBoxContainer
+## Typed (V2) Pack and Shared Stash: one centred modal mounted over the whole screen.
+var _pack_popup: Control
+var _skill_tip_key: String = ""
+var _skill_tip_text: String = ""
 var _inventory_scroll: ScrollContainer
 var _inventory_feedback: Label
 var _inventory_toggle_button: Button
@@ -36,6 +52,9 @@ var _menu_inventory_button: Button
 var _last_model: Dictionary = {}
 var _layout_signature: String = ""
 var _confirm_action: int = -1
+var _salvage_prompt: Dictionary = {}
+var _salvage_opener_rect := Rect2()
+var _salvage_swallow_pointer: bool = false
 var _feedback: String = ""
 var _feedback_expires_msec: int = 0
 var _inventory_open: bool = false
@@ -47,9 +66,13 @@ var _render_fps_text: String = CombatHud.RENDER_FPS_UNAVAILABLE
 var _quit_checkpointed: bool = false
 var _startup_load_failed: bool = false
 var _quit_retry_required: bool = false
+var _quit_stale_profile: bool = false
 var _quit_button: Button
 var _hud_controls: Dictionary = {}
 var _boss_safe_fit: bool = false
+## Eases the arena zoom between the normal and boss-safe fits instead of snapping (presentation only).
+var _camera := ArenaCameraFit.new()
+var _camera_animate_next: bool = false
 # Conservative presentation envelope for the Warden silhouette, raised blade and enrage plume.
 const _BOSS_VISUAL_SIDE: float = 180.0
 const _BOSS_VISUAL_TOP: float = 350.0
@@ -58,18 +81,40 @@ var _playtest_event_logs: int = 0
 const _PLAYTEST_EVENT_LOG_CAP: int = 32
 var _performance := PlaytestPerformanceSampler.new()
 var _projectile_trace: ProjectileTrace
+# Session-local cue for the last actual admitted reward, not a saved flag.
+var _new_pack_item := ""
+var _inspected_item := ""
+var _inventory_inspection: Callable
+## Fixed-size toast slot. `_status` is its plain-text line (also the accessibility fallback).
+var _toast_strip: Control
+var _toast_chips := ToastChips.new()
+var _feedback_chips: bool = false
+var _shown_chip_revision: int = -1
+var _skill_cooldown: SkillCooldownModel
+var _skill_controls: Dictionary = {}
+var _trace_skill_state: String = ""
+var _rank_picker_scope: Dictionary = {}
+var _rank_choice: StringName
+var _rank_confirmation: V101RankProfessionConfirmation
+var _rank_offer_id: int = -1
+var _trace := PlaytestTrace.new()
+var _trace_state: String = ""
+var _trace_wave: int = -1
+var _trace_boss: bool = false
+var _trace_skill_ready: bool = false
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
 		_projectile_trace = ProjectileTrace.new(_write_playtest_projectile)
 	print("[PLAYTEST][LIFECYCLE] startup normal_launch")
+	PlaytestTrace.session_header()
 	theme = load("res://assets/ui/theme/void_theme.tres") as Theme
 	_configure_quit_policy(get_tree())
 	var binding := ValidationResult.new()
-	if profile_store == null and v101_profile_runtime == null:
-		v101_profile_runtime = _bind_default_w1(binding)
-	if profile_store != null or v101_profile_runtime != null:
+	_bind_entry_profile(binding)
+	if binding.is_valid() and (profile_store != null or v101_profile_runtime != null):
 		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
+		_game.async_boundary_checkpoint = _product_composed_runtime
 		_game.state_changed.connect(_on_state_changed)
 		_game.simulation_advanced.connect(_on_simulation_advanced)
 		_game.combat_events_resolved.connect(_on_combat_events_resolved)
@@ -81,6 +126,7 @@ func _ready() -> void:
 	_audio.name = "AudioDirector"
 	add_child(_audio)
 	_arena_view.audio = _audio
+	AudioSynth.prewarm()
 	get_viewport().gui_focus_changed.connect(_on_gui_focus_changed)
 	if _game == null:
 		_show_startup_failure(binding)
@@ -96,16 +142,30 @@ func _ready() -> void:
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
 
 
-## Composition only: no local stock fallback or profile I/O if W1 content cannot bind.
-func _bind_default_w1(diag: ValidationResult) -> V101ProfileRuntime:
-	var catalog := V101W1BattleContent.item_catalog()
-	var store := ProfileSaveStore.create_v101(catalog, diag)
-	if store == null:
-		return null
-	var pilot := V101ConquestRewards.create_representative_pilot(catalog, diag)
-	if pilot == null:
-		return null
-	return V101ProfileRuntime.create(store, catalog, diag, pilot)
+func _launch_user_args() -> PackedStringArray:
+	return OS.get_cmdline_user_args()
+
+
+func _launch_engine_args() -> PackedStringArray:
+	return OS.get_cmdline_args()
+
+
+## Product entry: validated W2 only. A subclass in the excluded test tree can
+## replace this binding explicitly; no startup flag or setting selects a fixture.
+func _bind_entry_profile(diag: ValidationResult) -> void:
+	var launch := V101W2PlaytestPolicy.launch_mode(_launch_user_args(), diag, _launch_engine_args())
+	if launch != V101W2PlaytestPolicy.Launch.W2_REWARD_OPT_IN or not diag.is_valid():
+		profile_store = null
+		v101_profile_runtime = null
+		return
+	if profile_store != null or v101_profile_runtime != null:
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_reward_playtest", "launch",
+			"Conflicting profile injection. Refusing to open another save namespace.")
+		profile_store = null
+		v101_profile_runtime = null
+		return
+	v101_profile_runtime = V101W2RewardComposer.create_rank1_candidate(diag)
+	_product_composed_runtime = v101_profile_runtime != null
 
 
 func _uses_v101_profile() -> bool:
@@ -129,10 +189,14 @@ func _show_startup_failure(diag: ValidationResult) -> void:
 
 
 func _process(delta: float) -> void:
+	if _camera.is_animating():
+		_advance_arena_camera(delta)
 	if _profile_ready:
+		_game.poll_async_checkpoint() # Menu-state frames too; outcomes never wait for a run.
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()
+	_trace.frame(delta, _trace_context())
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
 		_refresh(_current_read_model())
@@ -142,6 +206,49 @@ func _process(delta: float) -> void:
 		_render_accumulator = 0.0
 		_update_render_fps()
 		_refresh(_current_read_model())
+
+
+func _trace_context() -> Dictionary:
+	return {"state": String(_last_model.get("app_state", "")), "wave": int(_last_model.get("wave", 0)),
+		"speed": _game.time_scale if _game != null else 0, "arena_scale": snappedf(_arena_view.scale.x, 0.001) if _arena_view != null else 0.0,
+		"pack_open": _inventory_open or _menu_inventory_open,
+		"enemies": _arena_view.enemy_layer().live_count() if _arena_view != null else 0}
+
+
+func _trace_model_changes(model: Dictionary) -> void:
+	var state: String = String(model.get("app_state", ""))
+	var wave: int = int(model.get("wave", 0))
+	var boss_present: bool = bool(model.get("boss", {}).get("present", false))
+	if state != _trace_state:
+		PlaytestTrace.event("state", {"from": _trace_state, "to": state, "wave": wave, "level": int(model.get("level", 0))})
+		_trace_state = state
+	if wave != _trace_wave:
+		PlaytestTrace.event("wave", {"wave": wave, "of": int(model.get("wave_total", 0)), "mode": String(model.get("run_mode", ""))})
+		_trace_wave = wave
+	if boss_present != _trace_boss:
+		PlaytestTrace.event("boss", {"present": boss_present, "wave": wave})
+		_trace_boss = boss_present
+
+
+func _trace_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		var pointer := event as InputEventMouseButton
+		var hovered := get_viewport().gui_get_hovered_control()
+		var row: Dictionary = {"button": pointer.button_index, "position": pointer.position, "double": pointer.double_click}
+		if hovered != null:
+			row["control"] = String(hovered.name)
+			row["path"] = String(hovered.get_path()).trim_prefix(String(get_path()))
+			if hovered is BaseButton:
+				row["text"] = (hovered as Button).text if hovered is Button else ""
+				row["disabled"] = (hovered as BaseButton).disabled
+		PlaytestTrace.event("click", row)
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var key := event as InputEventKey
+		var focus := get_viewport().gui_get_focus_owner()
+		# Never log keys typed into text fields: the log is pasted into bug reports.
+		if focus is LineEdit or focus is TextEdit or not PlaytestTrace.is_loggable_key(key.keycode):
+			return
+		PlaytestTrace.event("key", {"key": OS.get_keycode_string(key.keycode), "focus": String(focus.name) if focus != null else ""})
 
 
 ## This is a local render reading, not a simulation or telemetry sample.
@@ -170,6 +277,9 @@ func _flush_performance() -> void:
 	_performance.flush(_last_model, _arena_view)
 
 func _exit_tree() -> void:
+	PlaytestTrace.flush()
+	if _rank_offer_id > 0 and _game != null:
+		_game.cancel_first_advancement(_rank_offer_id)
 	if _projectile_trace != null:
 		_projectile_trace.clear(&"scene_exit")
 	if _arena_view != null and is_instance_valid(_arena_view) and _arena_view.is_inside_tree():
@@ -189,6 +299,11 @@ func _configure_quit_policy(tree: SceneTree) -> void:
 
 
 func _attempt_checkpoint_and_quit() -> void:
+	if _quit_stale_profile:
+		_flush_performance()
+		_quit_checkpointed = true
+		_quit_application()
+		return
 	if not _profile_ready:
 		if _startup_load_failed:
 			_quit_checkpointed = true
@@ -201,6 +316,11 @@ func _attempt_checkpoint_and_quit() -> void:
 		_flush_performance()
 		_quit_checkpointed = true
 		_quit_application()
+	elif result.diagnostics.has_code(ProfileSaveStore.CODE_V101_SAVE_CHANGED):
+		_quit_stale_profile = true
+		if _quit_button != null:
+			_quit_button.text = "QUIT WITHOUT SAVING"
+		_update_status(_last_model)
 	else:
 		_quit_checkpointed = false
 		_quit_retry_required = true
@@ -220,11 +340,38 @@ func _attempt_checkpoint_and_quit() -> void:
 
 
 func _quit_application() -> void:
+	PlaytestTrace.flush()
 	get_tree().quit()
+
+
+## Suppress the complete repeat press/release before GUI routing. The modal's
+## default keyboard action remains Cancel; the opposite action requires a
+## fresh pointer gesture away from the previous opener.
+func _input(event: InputEvent) -> void:
+	_trace_input(event)
+	if _salvage_prompt.is_empty() or not event is InputEventMouseButton:
+		return
+	var pointer := event as InputEventMouseButton
+	if pointer.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if pointer.pressed:
+		_salvage_swallow_pointer = pointer.double_click or _salvage_opener_rect.has_point(pointer.position)
+	if _salvage_swallow_pointer or pointer.double_click or _salvage_opener_rect.has_point(pointer.position):
+		get_viewport().set_input_as_handled()
+	if not pointer.pressed:
+		_salvage_swallow_pointer = false
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not DesktopInputAdapter.is_cancel_pressed(event):
+		return
+	if not _salvage_prompt.is_empty():
+		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
+		get_viewport().set_input_as_handled()
+		return
+	if not _rank_picker_scope.is_empty():
+		_close_rank_picker()
+		get_viewport().set_input_as_handled()
 		return
 	# Back navigation in the menu: Escape closes the open pack before anything else.
 	if _menu_inventory_open and String(_last_model.get("app_state", "")) == "MENU":
@@ -274,7 +421,7 @@ func _build_shell() -> void:
 	_header.visible = false
 	_root.add_child(_header)
 	_top_hud = HBoxContainer.new()
-	_top_hud.add_theme_constant_override("separation", 56)
+	_top_hud.add_theme_constant_override("separation", 28)
 	_root.add_child(_top_hud)
 	_content = HBoxContainer.new()
 	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -286,24 +433,25 @@ func _build_shell() -> void:
 	_root.add_child(_footer)
 	_status_toast = PanelContainer.new()
 	_status_toast.theme_type_variation = &"Toast"
-	_status_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Fixed size: no message or chip change may resize the footer, the arena zone or its neighbours.
+	_status_toast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_status_toast.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_footer.add_child(_status_toast)
-	_status = Label.new()
-	_status.theme_type_variation = &"ValueLabel"
-	_status.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 1)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.custom_minimum_size.x = 320.0
-	_status_toast.add_child(_status)
+	_toast_strip = ToastStrip.new()
+	_status_toast.add_child(_toast_strip)
+	_status = _toast_strip.text_label
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_last_model = model.duplicate(true)
+	_trace_model_changes(model)
 	if String(model.get("app_state", "")) != "RUNNING":
 		_render_fps_text = CombatHud.RENDER_FPS_UNAVAILABLE
 	if _arena_view != null:
 		_bind_player_visuals(model)
 	_arena_view.visible = String(model.get("app_state", "MENU")) != "MENU"
+	if not _arena_view.visible:
+		_camera.reset()
 	if _backdrop != null:
 		_backdrop.call("set_mode", MenuBackdrop.Mode.MENU if String(model.get("app_state", "MENU")) == "MENU" else MenuBackdrop.Mode.COMBAT)
 	var arena: ArenaDefinition = model.get("arena")
@@ -318,6 +466,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	var needs_boss_fit: bool = _arena_view.visible and (boss_present or final_conquest_wave)
 	if needs_boss_fit != _boss_safe_fit:
 		_boss_safe_fit = needs_boss_fit
+		_camera_animate_next = _camera.has_value()
 		call_deferred("_fit_arena")
 	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
 	_announce_level(model)
@@ -327,14 +476,12 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		var old_scroll: int = 0 if _inventory_scroll == null else _inventory_scroll.scroll_vertical
 		var focused: Control = get_viewport().gui_get_focus_owner()
 		var focus_name: String = String(focused.name) if focused != null and is_ancestor_of(focused) else ""
+		PlaytestTrace.event("ui_rebuild", {"forced": force_rebuild, "state": String(model.get("app_state", "")), "wave": int(model.get("wave", 0)), "signature_changed": signature != _layout_signature})
 		_layout_signature = signature
 		_build_presentation(model)
 		if _inventory_scroll != null:
 			_inventory_scroll.set_deferred("scroll_vertical", old_scroll)
-		if not focus_name.is_empty():
-			call_deferred("_restore_focus", focus_name)
-		else:
-			call_deferred("_focus_default")
+		call_deferred("_restore_after_rebuild", focus_name)
 	else:
 		_update_dynamic_hud(model)
 	_update_status(model)
@@ -344,6 +491,11 @@ func _build_presentation(model: Dictionary) -> void:
 	_performance.note_ui_rebuild()
 	_widgets.reset()
 	_hud_controls = {}
+	_skill_controls = {}
+	if is_instance_valid(_pack_popup):
+		remove_child(_pack_popup)
+		_pack_popup.queue_free()
+	_pack_popup = null
 	for child: Node in _header.get_children(): child.queue_free()
 	for child: Node in _top_hud.get_children(): child.queue_free()
 	for child: Node in _content.get_children(): child.queue_free()
@@ -352,6 +504,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_inventory_scroll = null
 	_inventory_panel = null
 	_inventory_feedback = null
+	_inventory_inspection = Callable()
 	_inventory_toggle_button = null
 	_menu_inventory_button = null
 	var mode := String(model.get("app_state", "MENU"))
@@ -359,18 +512,35 @@ func _build_presentation(model: Dictionary) -> void:
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if mode == "MENU" else BoxContainer.ALIGNMENT_BEGIN
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
+	if _pack_popup != null:
+		add_child(_pack_popup)
 	var tail := HBoxContainer.new()
 	tail.add_theme_constant_override("separation", 14)
 	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tail.alignment = BoxContainer.ALIGNMENT_END
 	tail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
+	if bool(model.get("w2_playtest", false)):
+		var rewards_on: bool = model.get("w2_reward_mode") == "approved_trial"
+		var marker := _widgets.styled_label(
+			"W2 REWARD PLAYTEST · MASTERY ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
+		marker.name = "W2PlaytestNotice"
+		# Debug caption: small and quiet so it never competes with the HUD.
+		marker.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
+		marker.modulate = Color(1.0, 1.0, 1.0, 0.7)
+		marker.tooltip_text = (("Loot, wallet, XP and Mastery gains are saved in this trial. "
+			+ ("Rank I is off for combat and Pack; eligible Base characters can choose a profession in the menu."
+				if v101_profile_runtime.uses_reward_playtest_rank1() else "Rank I is off.")) if rewards_on
+			else "Isolated five-weapon test. Loot, XP and Mastery are not enabled.")
+		tail.add_child(marker)
+	else:
+		tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
 	var typed: bool = bool(model.get("v101", false))
 	_quit_button = null
 	if mode == "MENU" or not typed:
 		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
-		var quit_caption := "QUIT WITHOUT SAVING" if _startup_load_failed else "QUIT"
-		_quit_button = _widgets._button(retry_caption if _quit_retry_required else quit_caption, _attempt_checkpoint_and_quit)
+		var quit_caption := "QUIT WITHOUT SAVING" if _startup_load_failed or _quit_stale_profile else "QUIT"
+		_quit_button = _widgets._button(retry_caption if _quit_retry_required and not _quit_stale_profile
+			else quit_caption, _attempt_checkpoint_and_quit)
 		_quit_button.name = "QuitButton"
 		_quit_button.custom_minimum_size.x = 130.0
 		tail.add_child(_quit_button)
@@ -397,30 +567,78 @@ func _fit_arena() -> void:
 		visual_bounds = visual_bounds.grow_individual(_BOSS_VISUAL_SIDE, _BOSS_VISUAL_TOP, _BOSS_VISUAL_SIDE, _BOSS_VISUAL_BOTTOM)
 		if zone.size.x > 16.0 and zone.size.y > 16.0:
 			zone = zone.grow(-8.0)
-	var fitted: float = minf(zone.size.x / visual_bounds.size.x, zone.size.y / visual_bounds.size.y)
 	## The arena never grows past native size: actor proportions are tuned for scale 1.0 (art bible).
-	var factor: float = clampf(fitted, 0.01 if _boss_safe_fit else 0.5, 1.0)
-	_arena_view.scale = Vector2.ONE * factor
-	_arena_view.position = zone.get_center() - visual_bounds.get_center() * factor
+	var factor: float = ArenaCameraFit.fit_scale(zone, visual_bounds, 0.01 if _boss_safe_fit else 0.5)
+	var before_scale: float = _camera.target_scale() if _camera.has_value() else _arena_view.scale.x
+	var animate: bool = _camera_animate_next
+	_camera_animate_next = false
+	var target_position: Vector2 = ArenaCameraFit.fit_position(zone, visual_bounds, factor)
+	_camera.retarget(factor, target_position, animate)
+	_apply_arena_camera()
+	if not is_equal_approx(before_scale, factor):
+		PlaytestTrace.event("arena_fit", {"scale_before": snappedf(before_scale, 0.001), "scale_after": snappedf(factor, 0.001), "boss_safe": _boss_safe_fit, "animated": _camera.is_animating(), "zone": zone.size, "position": target_position})
+
+
+func _advance_arena_camera(delta: float) -> void:
+	var was_animating: bool = _camera.is_animating()
+	if _camera.advance(delta):
+		_apply_arena_camera()
+	if was_animating and not _camera.is_animating():
+		PlaytestTrace.event("arena_fit_done", {"scale": snappedf(_camera.current_scale(), 0.001), "position": _arena_view.position})
+
+
+func _apply_arena_camera() -> void:
+	if _arena_view == null or not _camera.has_value():
+		return
+	_arena_view.scale = Vector2.ONE * _camera.current_scale()
+	_arena_view.position = _camera.current_position()
 
 
 func _toggle_inventory() -> void:
 	# Keep the pack closed during normal combat so the central arena stays visible.
 	_inventory_open = not _inventory_open
+	if not _inventory_open:
+		_inspected_item = ""
 	if _inventory_panel != null and not _inventory_open:
 		_inventory_panel.hide()
+	if _pack_popup != null and not _inventory_open:
+		_pack_popup.hide()
 	# Closed inventory content can be stale by design; rebuild from the
 	# current committed model only when the player opens/closes the panel.
 	_refresh(_current_read_model(), true)
+	_settle_pack_focus(_inventory_open, "CombatInventory")
 
 
 func _toggle_menu_inventory() -> void:
-	if not _profile_ready: return
+	if not _profile_ready or bool(_last_model.get("w2_rank1_read_only", false)): return
+	_reset_rank_picker()
 	if _confirm_action >= 0:
 		_game.cancel_discard(_confirm_action)
 		_confirm_action = -1
 	_menu_inventory_open = not _menu_inventory_open
+	if not _menu_inventory_open:
+		_inspected_item = ""
+		_clear_pack_salvage()
 	_refresh(_current_read_model(), true)
+	_settle_pack_focus(_menu_inventory_open, "MenuInventory")
+
+
+## The typed Pack is a modal: opening moves keyboard focus into it and closing returns it to the
+## control that opened it. Deferred so it runs after the rebuild's own focus restoration.
+func _settle_pack_focus(opened: bool, opener: String) -> void:
+	if opened:
+		if _pack_popup != null:
+			call_deferred("_focus_pack_popup")
+	else:
+		call_deferred("_restore_focus", opener)
+
+
+func _focus_pack_popup() -> void:
+	if not is_instance_valid(_pack_popup):
+		return
+	var target := PackPopup.default_focus(_pack_popup)
+	if target != null and _can_focus(target):
+		target.grab_focus()
 
 
 func _begin_discard(item_id: String) -> void:
@@ -443,11 +661,24 @@ func _on_state_changed(model: Dictionary) -> void:
 	_last_model = model.duplicate(true)
 	var current_state: String = String(model.get("app_state", ""))
 	var current_character: String = String(model.get("selected_character_id", ""))
+	var current_rank_scope: Dictionary = model.get("w2_rank1_scope", {})
+	if not _rank_picker_scope.is_empty() and not RankMenu.matches_scope(current_rank_scope, _rank_picker_scope):
+		_reset_rank_picker()
+	if not _salvage_prompt.is_empty() and (current_state != "MENU"
+			or String(_salvage_prompt["character_id"]) != current_character
+			or int(_salvage_prompt["revision"]) != int(model.get("profile_revision", -1))
+			or not _pack_has_item(model, String(_salvage_prompt["item_id"]))):
+		_clear_pack_salvage()
 	var profile_boundary: bool = not previous_state.is_empty() and previous_character != current_character
+	if profile_boundary or (not _new_pack_item.is_empty() and not _pack_has_item(model, _new_pack_item)):
+		_new_pack_item = ""
 	var identity_boundary: bool = previous_generation >= 0 and (previous_generation != int(model.get("generation", -1)) or previous_attempt != int(model.get("attempt_id", -1)))
 	var menu_boundary: bool = (previous_state in ["RUNNING", "PAUSED", "FAILED"] and current_state == "MENU") or (previous_state == "MENU" and current_state in ["RUNNING", "PAUSED", "FAILED"])
 	var run_boundary: bool = profile_boundary or identity_boundary or menu_boundary
 	var terminal_transition: bool = current_state == "FAILED" and previous_state in ["RUNNING", "PAUSED"]
+	if run_boundary:
+		_camera.reset()
+		_camera_animate_next = false
 	if terminal_transition and _arena_view != null:
 		_arena_view.retain_terminal_presentation()
 		_inventory_open = false
@@ -471,6 +702,8 @@ func _on_state_changed(model: Dictionary) -> void:
 	if profile_boundary or run_boundary:
 		if _confirm_action >= 0 and _profile_ready: _game.cancel_discard(_confirm_action)
 		_confirm_action = -1
+	if run_boundary or terminal_transition:
+		_inspected_item = ""
 	if profile_boundary or run_boundary:
 		_inventory_open = false
 		if current_state != "MENU" or profile_boundary:
@@ -512,6 +745,13 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 				if not is_player_death: _playtest_event_logs += 1
 
 
+static func _pack_has_item(model: Dictionary, id: String) -> bool:
+	for item: Dictionary in model.get("inventory", []):
+		if String(item.get("item_instance_id", "")) == id:
+			return true
+	return false
+
+
 func _on_event(event: Dictionary) -> void:
 	if not _scoped_presentation_event(event):
 		return
@@ -523,11 +763,52 @@ func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "enemy_reward":
 		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
 		var loot: String = String(event.get("loot_status", ""))
+		if loot == "admitted" and bool(_last_model.get("v101", false)):
+			var admitted_id := String(event.get("loot_item_instance_id", ""))
+			if not admitted_id.is_empty():
+				_new_pack_item = admitted_id
 		var earned: String = "EXP +%s" % Widgets.progression_points(
 			int(event.get("exp", 0)), int(event.get("exp_scale", 1)))
 		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
-		elif loot == "rejected": earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
-		_set_feedback(earned)
+		elif loot == "rejected":
+			var full: bool = event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL)
+			if full or _last_model.get("w2_reward_mode") != "approved_trial":
+				earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
+			else:
+				earned += "  ·  LOOT NOT STORED"
+		if _last_model.get("w2_reward_mode") == "approved_trial":
+			var wallet: Dictionary = event.get("wallet_credit", {})
+			if int(wallet.get("gold", 0)) > 0:
+				earned += "  ·  GOLD +%d" % int(wallet["gold"])
+			if int(wallet.get("cogs", 0)) > 0:
+				earned += "  ·  COGS +%d" % int(wallet["cogs"])
+			if int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0:
+				earned += "  ·  WALLET LIMIT"
+		_set_feedback(earned, true)
+		_toast_reward(event, loot)
+
+
+## Reward chips: EXP, gold, cogs and the found weapon as icons in the fixed toast slot. Rapid kills
+## coalesce; the plain-text form stays in `_status` and the tooltip.
+func _toast_reward(event: Dictionary, loot: String) -> void:
+	var rewards_on: bool = _last_model.get("w2_reward_mode") == "approved_trial"
+	var wallet: Dictionary = event.get("wallet_credit", {}) if rewards_on else {}
+	var template := String(event.get("loot_template_id", ""))
+	var item := {}
+	var warn: StringName = &""
+	if loot == "admitted":
+		var item_id := String(event.get("loot_item_instance_id", ""))
+		item = {"id": item_id if not item_id.is_empty() else template,
+			"family": IconRegistry.family_of_template(template), "name": Widgets.humanize(template)}
+	elif loot == "rejected":
+		warn = ToastChips.WARN_FULL if event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
+			or not rewards_on else ToastChips.WARN_NOT_STORED
+	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
+		warn = ToastChips.WARN_WALLET
+	_toast_chips.push_reward(Time.get_ticks_msec(), int(event.get("exp", 0)), int(event.get("exp_scale", 1)),
+		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn)
+	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
+	_update_status(_last_model)
 
 
 func _scoped_presentation_event(event: Dictionary) -> bool:
@@ -632,10 +913,14 @@ func _show_pack_feedback(accepted: bool) -> void:
 		_inventory_feedback.show()
 
 
-func _set_feedback(message: String) -> void:
+func _set_feedback(message: String, as_chips: bool = false) -> void:
 	_feedback = message
+	_feedback_chips = as_chips
+	PlaytestTrace.event("feedback", {"text": message})
 	_feedback_expires_msec = Time.get_ticks_msec() + 4000 if _pending_actions.is_empty() else 2147483647
 	if _status != null: _status.text = Widgets.humanize_message(_feedback)
+	if not as_chips:
+		_present_toast_text(_status.text if _status != null else "")
 
 
 func _set_pending_feedback() -> void:
@@ -654,12 +939,16 @@ func _make_layout_signature(model: Dictionary) -> String:
 	var in_menu: bool = String(model.get("app_state", "")) == "MENU"
 	if in_menu:
 		shape["can_start"] = model.get("can_start")
+		shape["rank_picker"] = not _rank_picker_scope.is_empty()
+		shape["rank_read_only"] = model.get("w2_rank1_read_only", false)
 		shape["profile_revision"] = model.get("profile_revision")
 		shape["available_characters"] = model.get("available_characters")
 		shape["areas"] = model.get("areas")
 	if in_menu or _inventory_open:
 		for key: String in ["inventory", "equipment", "stats"]:
 			shape[key] = model.get(key)
+	if (_inventory_open or _menu_inventory_open) and bool(model.get("v101", false)):
+		shape["new_pack_item"] = _new_pack_item
 	if _inventory_open and bool(model.get("v101", false)):
 		for key: String in ["live_weapon_enabled", "live_weapon_pending_item", "live_weapon_epoch"]:
 			shape[key] = model.get(key)
@@ -669,19 +958,50 @@ func _make_layout_signature(model: Dictionary) -> String:
 	shape["menu_inventory_open"] = _menu_inventory_open
 	shape["inventory_open"] = _inventory_open
 	shape["confirm_action"] = _confirm_action
+	if _menu_inventory_open and bool(model.get("v101", false)):
+		shape["salvage_confirmation"] = _salvage_prompt.get("action_id", -1)
 	return JSON.stringify(shape)
 
 
 func _update_status(model: Dictionary) -> void:
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
-	var alarm: bool = _startup_load_failed or _quit_retry_required
+	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
-	_status.text = Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else (message if not message.is_empty() else "LOCAL PROFILE  ·  READY")))
+	if _quit_stale_profile:
+		_status.text = "SAVE CHANGED · CLOSE AGAIN WITHOUT SAVING, THEN REOPEN THE GAME"
+		_present_toast_text(_status.text)
+		return
+	var plain := Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else message))
+	_status.text = plain
+	if _feedback_chips and not _feedback.is_empty() and notice.is_empty():
+		_present_toast_chips()
+	else:
+		_present_toast_text(plain)
+
+
+## Plain messages are one clipped line in the fixed slot; empty text hides the toast.
+func _present_toast_text(plain: String) -> void:
+	if _toast_strip == null:
+		return
+	_shown_chip_revision = -1
+	_toast_strip.call("show_text", plain)
+
+
+## Chips are pushed to the strip once per coalesced update; a periodic refresh never restarts the fade.
+func _present_toast_chips() -> void:
+	if _toast_strip == null or _toast_chips.revision() == _shown_chip_revision:
+		return
+	_shown_chip_revision = _toast_chips.revision()
+	var now := Time.get_ticks_msec()
+	_toast_strip.call("show_chips", _toast_chips.view(now), _toast_chips.plain_text(),
+		float(ToastChips.HOLD_MSEC) / 1000.0)
 
 
 func _current_read_model() -> Dictionary:
-	return _game.get_read_model() if _profile_ready else _fallback_menu_model()
+	if not _profile_ready:
+		return _fallback_menu_model()
+	return _game.get_read_model()
 
 
 func _fallback_menu_model() -> Dictionary:
@@ -710,6 +1030,9 @@ func _fallback_menu_model() -> Dictionary:
 func _on_gui_focus_changed(control: Control) -> void:
 	if control is BaseButton and _audio != null:
 		_audio.play_ui(&"focus")
+	# Keyboard focus cannot leave the modal Pack for the screen behind its scrim.
+	if is_instance_valid(_pack_popup) and control != null and not _pack_popup.is_ancestor_of(control):
+		call_deferred("_focus_pack_popup")
 
 
 ## The facade publishes no level_up event, so presentation derives the cue from the read model
@@ -732,26 +1055,70 @@ func _set_boss_enraged(enraged: bool) -> void:
 		_arena_view.call("set_boss_enraged", enraged)
 
 
-func _restore_focus(control_name: String) -> void:
-	# A rebuild leaves the previous (queued for deletion) nodes in the tree until the frame ends.
+func _restore_after_rebuild(control_name: String) -> void:
+	if control_name.is_empty() or not _restore_focus(control_name):
+		_focus_default()
+
+
+func _restore_focus(control_name: String) -> bool:
 	for candidate: Node in find_children(control_name, "Control", true, false):
 		var target := candidate as Control
-		if target.is_queued_for_deletion() or not target.is_visible_in_tree():
-			continue
-		if target is BaseButton and (target as BaseButton).disabled:
-			continue
-		target.grab_focus()
-		return
+		if _can_focus(target):
+			target.grab_focus()
+			return true
+	return false
 
 
-## Keyboard users land on the primary action; a failed profile lands on the only usable control.
+func _can_focus(target: Control) -> bool:
+	if (not target.is_visible_in_tree() or target.focus_mode == Control.FOCUS_NONE
+			or (target is BaseButton and (target as BaseButton).disabled)):
+		return false
+	if is_instance_valid(_pack_popup) and not _pack_popup.is_ancestor_of(target):
+		return false
+	# Children of a retiring layout still exist until the frame ends.
+	var ancestor: Node = target
+	while ancestor != null and ancestor != self:
+		if ancestor.is_queued_for_deletion():
+			return false
+		ancestor = ancestor.get_parent()
+	return true
+
+
+## Preserve a valid focus owner before choosing a visible action on the new screen.
 func _focus_default() -> void:
-	if get_viewport() == null or get_viewport().gui_get_focus_owner() != null:
+	var viewport := get_viewport()
+	if viewport == null:
 		return
-	var mode: String = String(_last_model.get("app_state", ""))
-	if mode == "MENU" and _profile_ready:
-		_restore_focus("StartRun")
-	elif mode == "MENU" and _quit_button != null:
+	var current := viewport.gui_get_focus_owner()
+	if current != null and _can_focus(current):
+		return
+	if is_instance_valid(_pack_popup):
+		if not _salvage_prompt.is_empty() and _restore_focus("CancelPackSalvage"):
+			return
+		_focus_pack_popup()
+		return
+	var mode := String(_last_model.get("app_state", ""))
+	var preferred: Array[String] = []
+	if mode == "MENU":
+		if not _salvage_prompt.is_empty():
+			preferred.append("CancelPackSalvage")
+		if _menu_inventory_open:
+			preferred.append("MenuInventory")
+		preferred.append_array(["CloseFirstAdvancement", "StartRun", "MenuInventory"])
+	elif mode == "FAILED":
+		preferred.append_array(["RetryWave", "ReturnToMenu", "LeaveRun"])
+	else:
+		preferred.append_array(["Speed_%d" % int(_last_model.get("time_scale", 1)),
+			"ReturnToMenu", "StopRun"])
+	for control_name: String in preferred:
+		if _restore_focus(control_name):
+			return
+	for candidate: Node in _content.find_children("*", "Button", true, false):
+		var button := candidate as Button
+		if _can_focus(button):
+			button.grab_focus()
+			return
+	if _quit_button != null and _can_focus(_quit_button):
 		_quit_button.grab_focus()
 
 
@@ -780,6 +1147,9 @@ func _screen_actions() -> Dictionary:
 		"equip": func(item_id: String): _dispatch(func(): return _game.equip(item_id, revision), "Equipment updated", true),
 		"capture_live_weapon_swap": _capture_live_weapon_swap,
 		"unequip": func(slot: StringName): _dispatch(func(): return _game.unequip(slot, revision), "Equipment updated", true),
+		"transfer_stash": func(id: String, deposit: bool): _dispatch(
+			func(): return _game.transfer_stash(StringName(id), deposit, revision),
+			"Moved to Shared Stash" if deposit else "Moved to Pack", true),
 		"discard": _begin_discard,
 		"confirm_discard": _confirm_discard_command,
 		"cancel_discard": _cancel_discard_command,
@@ -805,13 +1175,129 @@ func _cancel_discard_command() -> void:
 
 
 func _show_menu(model: Dictionary) -> void:
-	if _menu_inventory_open:
+	var rank_panel: V101RankProgressionMenu
+	var rank_scope: Dictionary = model.get("w2_rank1_scope", {})
+	var rank_read_only := bool(model.get("w2_rank1_read_only", false))
+	var picker := RankMenu.matches_scope(_rank_picker_scope, rank_scope) and not rank_read_only
+	var actions := _screen_actions()
+	if _profile_ready and model.has("attribute_allocations"):
+		var character := StringName(model["selected_character_id"])
+		var revision := int(model["profile_revision"])
+		actions["allocate_attribute"] = func(attribute: StringName):
+			_dispatch(func(): return _game.allocate_base_attribute(attribute, character, revision),
+				"Attribute point allocated")
+	if picker:
+		# The picker is modal for menu commands: nothing behind it may start a run or open Pack.
+		var ignore := func() -> void: pass
+		actions["start"] = ignore
+		actions["toggle_menu_inventory"] = ignore
+	if _menu_inventory_open and not rank_read_only:
 		_inventory_panel = _build_inventory_panel(model)
-	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready, _menu_inventory_open, _widgets, _screen_actions(), _inventory_panel)
+	elif rank_read_only or picker:
+		# Read once for visible Rank UI only, absent from the live/read-model hot path.
+		var status := _game.first_advancement_status(rank_scope) if _game != null else {}
+		if (rank_read_only and status.get("verified_primary") == true
+				and status.get("reason") == &"already_specialized"
+				and RankMenu.matches_scope(rank_scope, status)):
+			# Navigation only through the existing revision-bound Base selector.
+			# A recovery-only Rank display offers no write/navigation action.
+			actions["select_ready_base_from_rank"] = actions["select_character"]
+		rank_panel = RankMenu.create(rank_scope, status, _rank_choice, picker, _pick_rank,
+			_request_rank_confirmation)
+		if picker:
+			var back := _widgets._button("Back to Base", _close_rank_picker)
+			back.name = "CloseFirstAdvancement"
+			rank_panel.add_child(back)
+	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready,
+		_menu_inventory_open and not rank_read_only and _pack_popup == null, _widgets, actions,
+		_inventory_panel, rank_panel)
+	if _menu_inventory_button == null:
+		return  # Rank I/recovery has no Start or Pack control.
+	var actions_column := _menu_inventory_button.get_parent()
 	if model.has("can_start"):
-		var start := _menu_inventory_button.get_parent().get_node_or_null("StartRun") as Button
+		var start := actions_column.get_node_or_null("StartRun") as Button
 		if start != null:
 			Widgets.set_disabled(start, not _profile_ready or not bool(model["can_start"]))
+	if picker:
+		for child in actions_column.get_children():
+			if child is Button:
+				Widgets.set_disabled(child as Button, true)
+	if _profile_ready and not _menu_inventory_open and not picker and not rank_scope.is_empty():
+		var button := _widgets._button("CHOOSE RANK I CLASS", _open_rank_picker)
+		button.name = "OpenFirstAdvancement"
+		actions_column.add_child(button)
+
+
+func _open_rank_picker() -> void:
+	if not _profile_ready or _menu_inventory_open or is_instance_valid(_rank_confirmation):
+		return
+	var current := _current_read_model()
+	var scope: Dictionary = current.get("w2_rank1_scope", {})
+	if scope.is_empty() or bool(current.get("w2_rank1_read_only", false)):
+		return
+	_rank_picker_scope = scope.duplicate()
+	_rank_choice = &""
+	_refresh(current)
+	call_deferred("_restore_focus", "FirstAdvancement_warrior")
+
+
+func _pick_rank(profession: StringName) -> void:
+	_rank_choice = profession
+
+
+func _request_rank_confirmation(profession: StringName, opener: Rect2, scope: Dictionary) -> void:
+	if not _profile_ready or _menu_inventory_open or is_instance_valid(_rank_confirmation):
+		return
+	var current := _current_read_model()
+	if not RankMenu.matches_scope(scope, current.get("w2_rank1_scope", {})) \
+			or not RankMenu.matches_scope(scope, _rank_picker_scope):
+		_close_rank_picker()
+		return
+	var requested := _game.request_first_advancement(StringName(scope["character_id"]), profession,
+		int(scope["profile_revision"]))
+	if not requested.get("accepted", false):
+		_set_feedback("Cannot confirm the class yet. Check the requirements.")
+		_refresh(_current_read_model(), true)
+		return
+	var quote: Dictionary = requested["quote"]
+	var token: int = requested["action_id"]
+	_rank_offer_id = token
+	_rank_confirmation = RankConfirmation.create(profession, int(quote["refunded_points"]), opener,
+		_finish_rank_confirmation.bind(token, true), _finish_rank_confirmation.bind(token, false))
+	add_child(_rank_confirmation)
+
+
+func _finish_rank_confirmation(token: int, confirm: bool) -> void:
+	if token <= 0 or token != _rank_offer_id:
+		return
+	var current := _current_read_model()
+	var verified_scope := RankMenu.matches_scope(_rank_picker_scope, current.get("w2_rank1_scope", {}))
+	_reset_rank_picker(not confirm or not verified_scope)
+	if confirm and verified_scope:
+		var result := _game.confirm_first_advancement(token)
+		_set_feedback("Rank I class chosen. The character is view-only in this preview."
+			if result.get("accepted", false) else "Could not save. No class was chosen.")
+	else:
+		call_deferred("_restore_focus", "OpenFirstAdvancement")
+	_refresh(_current_read_model())
+
+
+func _close_rank_picker() -> void:
+	_reset_rank_picker()
+	_refresh(_current_read_model())
+	call_deferred("_restore_focus", "OpenFirstAdvancement")
+
+
+func _reset_rank_picker(cancel_offer: bool = true) -> void:
+	if cancel_offer and _rank_offer_id > 0 and _game != null:
+		_game.cancel_first_advancement(_rank_offer_id)
+	_rank_offer_id = -1
+	_rank_picker_scope = {}
+	_rank_choice = &""
+	if is_instance_valid(_rank_confirmation):
+		_rank_confirmation.hide()
+		_rank_confirmation.queue_free()
+	_rank_confirmation = null
 
 
 func _show_combat(model: Dictionary) -> void:
@@ -828,15 +1314,182 @@ func _show_combat(model: Dictionary) -> void:
 	_content.add_child(edge_spacer)
 	if _inventory_panel != null:
 		_content.add_child(_inventory_panel)
+	# The run controls and skills share the middle of the footer; the fixed toast stays at the left.
+	var footer_gap := Control.new()
+	footer_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_footer.add_child(footer_gap)
 	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
+	if bool(model.get("w2_playtest", false)) and model.get("app_state") == "RUNNING":
+		# Icon skill cluster: normal and passive tiles around the equipped weapon's active button.
+		_skill_cooldown = SkillCooldownModel.new()
+		var cluster_gap := Control.new()
+		cluster_gap.custom_minimum_size.x = 18.0
+		cluster_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_footer.add_child(cluster_gap)
+		_skill_controls = SkillCluster.build(_footer, StringName(model.get("weapon_family", "")), _request_w2_active)
+		_hud_controls["w2_active_button"] = _skill_controls["active"]
+		_hud_controls["skill_cluster"] = _skill_controls
+		_update_w2_active(model)
+
+
+func _request_w2_active() -> void:
+	if _game == null or not _profile_ready:
+		return
+	var view: Dictionary = _last_model.get("w2_panel_scope", {})
+	var result := _game.request_playtest_weapon_active(view)
+	PlaytestTrace.event("weapon_active_request", {"accepted": bool(result.get("accepted", false)), "reason": String(result.get("reason", "")), "button_state": _trace_skill_state})
+	if bool(result.get("accepted", false)):
+		_set_feedback("Skill queued")
+		_update_w2_active(_game.get_read_model())
+
+
+## Drives the icon skill button from the authoritative status. A real cooldown draws the sweep; busy
+## (remaining 0 while another action runs) is only a soft dim, so the button never flickers.
+func _update_w2_active(model: Dictionary) -> void:
+	var button: Button = _hud_controls.get("w2_active_button")
+	if button == null or _skill_cooldown == null:
+		return
+	var family := StringName(model.get("weapon_family", ""))
+	if _skill_controls.get("family") != family:
+		SkillCluster.set_family(_skill_controls, family)
+	var status: Dictionary = model.get("w2_weapon_active", {})
+	var ticks := int(status.get("remaining_ticks", 0))
+	var ready: bool = bool(status.get("ready", false))
+	if ready != _trace_skill_ready:
+		_trace_skill_ready = ready
+		PlaytestTrace.event("weapon_active_ready", {"ready": ready, "remaining_ticks": ticks, "family": String(status.get("family", "")), "action": String(status.get("action_id", ""))})
+	var authored: int = int(SkillFacts.for_family(family)["active"]["cooldown_ticks"])
+	var view := _skill_cooldown.observe(status, family, authored)
+	var running: bool = not bool(model.get("paused", false)) and not bool(model.get("presentation_paused", false))
+	var rate: float = float(SkillCooldownModel.TICKS_PER_SECOND * maxi(1, int(model.get("time_scale", 1)))) if running else 0.0
+	var seconds_text := String(view.get("seconds_text", ""))
+	var tip_key := "%s|%s|%s" % [family, str(view["state"]), seconds_text]
+	if tip_key != _skill_tip_key:
+		_skill_tip_key = tip_key
+		_skill_tip_text = SkillCluster.active_tooltip(family, view)
+	button.call("apply_view", view, _skill_tip_text, rate)
+	button.call("set_shortcut_blocked", _inventory_open or _menu_inventory_open)
+	var state_name := SkillCooldownModel.state_name(view["state"])
+	if state_name != _trace_skill_state:
+		PlaytestTrace.event("skill_button", {"from": _trace_skill_state, "to": state_name, "remaining_ticks": int(view["remaining_ticks"]), "total_ticks": int(view["total_ticks"]), "family": String(family)})
+		_trace_skill_state = state_name
 
 
 func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
-	var result: Dictionary = InventoryScreen.build(model, _profile_ready, _confirm_action, _widgets, _screen_actions())
+	var inventory_model := model
+	if _profile_ready and String(model.get("app_state", "")) == "MENU" and v101_profile_runtime != null:
+		inventory_model = model.duplicate()
+		inventory_model["stash"] = v101_profile_runtime.stash_projection()
+		inventory_model["salvage_confirmation"] = _salvage_prompt
+	var actions := _screen_actions()
+	if _profile_ready and v101_profile_runtime != null and String(model.get("app_state", "")) == "MENU":
+		actions["request_pack_salvage"] = _request_pack_salvage
+		actions["confirm_pack_salvage"] = _confirm_pack_salvage
+		actions["cancel_pack_salvage"] = _cancel_pack_salvage
+	var character := StringName(model.get("selected_character_id", ""))
+	if _profile_ready and v101_profile_runtime != null and not character.is_empty():
+		actions["inspect_item"] = _inspect_inventory_item.bind(character)
+	var typed := bool(model.get("v101", false))
+	var result: Dictionary
+	if typed:
+		actions["close_pack"] = _toggle_menu_inventory if String(model.get("app_state", "")) == "MENU" \
+			else _toggle_inventory
+		result = PackPopup.build(inventory_model, _profile_ready, _widgets, actions, _new_pack_item)
+		_pack_popup = result["root"]
+	else:
+		result = InventoryScreen.build(inventory_model, _profile_ready, _confirm_action,
+			_widgets, actions, _new_pack_item)
 	_inventory_scroll = result["scroll"]
 	_inventory_feedback = result["loadout_feedback"]
-	return result["panel"]
+	_inventory_inspection = result.get("inspect", Callable())
+	if _inventory_inspection.is_valid() and not _inspected_item.is_empty():
+		_inspect_inventory_item(_inspected_item, character)
+	# A typed Pack is mounted by _build_presentation as a modal, not into the layout.
+	return null if typed else result["panel"]
+
+
+func _inspect_inventory_item(id: String, character: StringName) -> void:
+	if not _inventory_inspection.is_valid() or v101_profile_runtime == null:
+		return
+	var in_menu := String(_last_model.get("app_state", "")) == "MENU"
+	if (in_menu and not _menu_inventory_open) or (not in_menu and not _inventory_open):
+		return
+	var changed_selection := not _salvage_prompt.is_empty() and String(_salvage_prompt["item_id"]) != id
+	if changed_selection:
+		_clear_pack_salvage()
+	var detail := v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
+	_inspected_item = id if not detail.is_empty() else ""
+	if in_menu and not detail.is_empty():
+		detail["salvage_quote"] = _game.quote_pack_salvage(StringName(id), character,
+			int(_last_model.get("profile_revision", -1)))
+	_inventory_inspection.call(detail)
+	if changed_selection:
+		_refresh(_current_read_model())
+
+
+func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:
+	if (quote.is_empty() or not _menu_inventory_open or not _salvage_prompt.is_empty()
+			or _inspected_item != String(quote.get("item_id", ""))):
+		return
+	var result := _game.request_pack_salvage(quote["item_id"], quote["character_id"], quote["revision"])
+	if not result.get("accepted", false):
+		_set_feedback("Could not open salvage. Pick the item again.")
+		_show_pack_feedback(false)
+		return
+	_salvage_prompt = result["quote"]
+	_salvage_opener_rect = opener_rect
+	_salvage_swallow_pointer = false
+	_refresh(_current_read_model())
+	# A rebuild can restore last focus first; Cancel must get the final default.
+	call_deferred("_restore_focus", "CancelPackSalvage")
+
+
+func _clear_pack_salvage() -> void:
+	if not _salvage_prompt.is_empty():
+		_game.cancel_pack_salvage(int(_salvage_prompt["action_id"]))
+		_reset_pack_salvage_prompt()
+
+
+func _reset_pack_salvage_prompt() -> void:
+	_salvage_prompt = {}
+	_salvage_opener_rect = Rect2()
+	_salvage_swallow_pointer = false
+
+
+func _cancel_pack_salvage(token: int) -> void:
+	if token != int(_salvage_prompt.get("action_id", -1)):
+		return
+	_clear_pack_salvage()
+	_refresh(_current_read_model())
+
+
+func _confirm_pack_salvage(token: int) -> void:
+	if not _menu_inventory_open or token != int(_salvage_prompt.get("action_id", -1)):
+		return
+	var quote := _salvage_prompt
+	_reset_pack_salvage_prompt()
+	var result := _game.confirm_pack_salvage(token)
+	var accepted := bool(result.get("accepted", false))
+	if not accepted:
+		_game.cancel_pack_salvage(token)
+	_refresh(_current_read_model())
+	if accepted:
+		if _audio != null:
+			_audio.play_ui(&"confirm")
+		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
+			String(quote["item_id"]).trim_prefix("item_"), quote["gold"], quote["cogs"]])
+	elif result.get("reason") == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
+		_set_feedback("Keep a weapon that a Base character can equip.")
+	elif result.get("reason") == &"salvage_wallet_limit":
+		_set_feedback("Wallet has no room for the payout. Item kept.")
+	elif result.get("reason") == &"salvage_stale":
+		_set_feedback("Pack changed. Item kept; select it again.")
+	else:
+		_set_feedback("Salvage was not saved. Item kept; try again.")
+	_show_pack_feedback(accepted)
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
+	_update_w2_active(model)

@@ -1,20 +1,69 @@
 class_name V101ConquestRewards
 extends RefCounted
-## W1 C10/D11: stage one in-memory batch in enemy actor-ID order. No save I/O,
+## W1/W2 C10/D11: stage one in-memory batch in enemy actor-ID order. No save I/O,
 ## gameplay timers or live mutation. The profile owner commits the result once.
 
 class Pilot extends RefCounted:
 	var roller: LootRoller
 	var mastery_ratio_bps: int = 0
 	var _first_loot_enabled: bool = false
+	var _first_loot_ordinary_only: bool = false
+	var _currency_enabled: bool = false
+	var _w2_equipment: V101W2EquipmentRewards.Policy
 
 
-## The authored W1 sample is the only opt-in to the durable first valid pick.
+## Private, one-shot output of the existing allowed W2 producer. These
+## numbers are the actual LevelingService result, never public receipt data.
+class W2AcceptedExp extends RefCounted:
+	var key: RewardEntitlementKey
+	var actor_id: int
+	var award: ExpAwardResult
+
+
+class W2ExpCapture extends RefCounted:
+	var _entries: Array[W2AcceptedExp] = []
+	var _settled: bool = false
+
+	func _settle(entries: Array[W2AcceptedExp]) -> void:
+		_entries.assign(entries)
+		_entries.make_read_only()
+		_settled = true
+
+	func entries() -> Array[W2AcceptedExp]:
+		return _entries.duplicate()
+
+
+## The authored W1 sample opts in to its historical durable first valid pick.
 static func create_representative_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilot:
 	var pilot := create_pilot(V101W1BattleContent.representative_loot(),
 		ExpFixtureData.W1_MASTERY_RATIO_BPS, catalog, diag)
 	if pilot != null:
 		pilot._first_loot_enabled = true
+	return pilot
+
+
+## W2 opt-in for wallet awards and the first ordinary Bronze offer.
+## W1 and injected fixture callers retain their behavior.
+static func create_w2_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilot:
+	var pilot := create_representative_pilot(catalog, diag)
+	if pilot != null:
+		pilot._currency_enabled = true
+		pilot._first_loot_ordinary_only = true
+	return pilot
+
+
+## Separate W2 opt-in. The trusted caller must use the same authored catalog
+## for the staged ownership graph and the policy. No defaults or W1 mastery.
+static func create_w2_equipment_pilot(catalog: Dictionary,
+		family_weights: Array[V101W2EquipmentRewards.FamilyWeight], diag: ValidationResult) -> Pilot:
+	var policy := V101W2EquipmentRewards.create_policy(family_weights, catalog, diag)
+	if policy == null:
+		return null
+	var pilot := Pilot.new()
+	pilot._w2_equipment = policy
+	pilot._first_loot_enabled = true
+	pilot._first_loot_ordinary_only = true
+	pilot._currency_enabled = true
 	return pilot
 
 
@@ -74,12 +123,18 @@ static func collect(step: StepResult, director: ConquestDirector,
 
 static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Dictionary],
 		table: LevelingTable, pilot: Pilot, rng: RandomNumberGenerator,
-		diag: ValidationResult) -> Dictionary:
-	if claims.is_empty():
+		diag: ValidationResult, private_exp: W2ExpCapture = null) -> Dictionary:
+	if claims.is_empty() or diag == null:
 		return {}
-	if items == null or pilot == null or pilot.roller == null or rng == null or table == null:
-		_problem(diag, "batch", "A bound reward fixture and current ownership are required.")
+	if (items == null or pilot == null or rng == null or table == null
+			or (pilot.roller == null) == (pilot._w2_equipment == null)):
+		_problem(diag, "batch", "Exactly one bound loot policy and current ownership are required.")
 		return {}
+	var equipment_policy := pilot._w2_equipment
+	if private_exp != null and (equipment_policy == null or private_exp._settled):
+		_problem(diag, "batch.private_exp", "A fresh capture belongs only to the authored W2 equipment producer.")
+		return {}
+	var captured: Array[W2AcceptedExp] = []
 	var selected := StringName(profile.get("last_character_id", ""))
 	var candidate := profile.duplicate(true)
 	var row: Dictionary = candidate.get("characters", {}).get(String(selected), {})
@@ -127,38 +182,88 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			return {}
 		row["exp_reserve"] = int(row["exp_reserve"]) + award.discarded
 		var origin := StringName(claim.get("origin_family", ""))
-		if V101W1BattleContent.FAMILIES.has(origin):
+		if equipment_policy == null and V101W1BattleContent.FAMILIES.has(origin):
 			@warning_ignore("integer_division")
 			var credit: int = amount * pilot.mastery_ratio_bps / StatRegistry.BPS
 			if credit > 0:
 				var family := String(origin)
 				row["mastery_by_family"][family] = int(row["mastery_by_family"].get(family, 0)) + credit
-		var first: bool = pilot._first_loot_enabled and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
 		var boss: bool = enemy == WaveFixture.BOSS_PROFILE if pilot._first_loot_enabled else table.is_boss(enemy)
-		var rolled := pilot.roller.roll_boss(staged_rng) if boss else (
-			pilot.roller.roll_normal(enemy, wave, bool(claim.get("farm", false)), first, staged_rng))
-		if not rolled.is_ok():
-			_problem(diag, "batch.loot", "Pilot loot roll failed.")
-			return {}
+		var offer_in_scope := pilot._first_loot_enabled and (not boss or not pilot._first_loot_ordinary_only)
+		var first: bool = offer_in_scope and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
+		var dropped: bool
+		var template_id: StringName
+		var equipment_offer: V101W2EquipmentRewards.Offer
+		if equipment_policy == null:
+			var rolled := pilot.roller.roll_boss(staged_rng) if boss else (
+				pilot.roller.roll_normal(enemy, wave, bool(claim.get("farm", false)), first, staged_rng))
+			if not rolled.is_ok():
+				_problem(diag, "batch.loot", "Pilot loot roll failed.")
+				return {}
+			dropped = rolled.dropped
+			template_id = rolled.template_id
+		else:
+			var group := V101W2EquipmentRewards.group_for_enemy(enemy)
+			equipment_offer = equipment_policy.roll(group, int(row["run_seed"]), key, first)
+			if equipment_offer.error != &"" and equipment_offer.error != V101W2EquipmentRewards.ERROR_DRAW_EXHAUSTED:
+				_problem(diag, "batch.loot", "W2 equipment requires a bound enemy group and a valid scoped claim.")
+				return {}
+			dropped = equipment_offer.dropped()
+			template_id = equipment_offer.template_id
+			first = equipment_offer.first_ordinary
 		if first:
-			# The valid entitlement is spent even when a full pack loses the
-			# item. Marker, XP, item and RNG belong to one candidate graph.
+			# A valid offer consumes the entitlement even if a full Pack
+			# loses it. Marker, XP, item and receipt share one candidate.
 			row["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
 		var status := LootDelivery.STATUS_NO_DROP
-		if rolled.dropped:
+		var admitted_id := ""
+		var rejection := ""
+		if equipment_offer != null and equipment_offer.error != &"":
+			# Exceptionally unavailable equipment randomness cannot erase
+			# the trusted kill, grant a free reroll, or spend the next offer.
+			status = LootDelivery.STATUS_INVALID
+		elif dropped:
 			status = LootDelivery.STATUS_REJECTED
-			if items.inventory(selected).size() < V101ProfileItems.CAPACITY:
-				var family := _starter_family(rolled.template_id)
-				items = items.stage_admit(selected, rolled.template_id, &"bronze",
-					V101W1BattleContent.starter_main_rolls(family),
-					V101W1BattleContent.starter_affix_rolls(), diag)
+			if items.inventory(selected).size() >= V101ProfileItems.PACK_CAPACITY:
+				rejection = String(V101ProfileItems.CODE_FULL)
+			elif equipment_offer != null and items.next_item_counter() >= V101ProfileItems.MAX_SAFE_COUNTER:
+				rejection = "item_counter_exhausted"
+			else:
+				if equipment_offer == null:
+					var family := _starter_family(template_id)
+					items = items.stage_admit(selected, template_id, &"bronze",
+						V101W1BattleContent.starter_main_rolls(family),
+						V101W1BattleContent.starter_affix_rolls(), diag)
+				else:
+					items = items.stage_admit(selected, template_id, equipment_offer.quality_id,
+						equipment_offer.main, equipment_offer.affixes, diag)
 				if items == null:
 					return {}
 				status = LootDelivery.STATUS_ADMITTED
+				admitted_id = String(items.inventory(selected).back())
 		row["reward_claim_ids"].append(key_text)
-		events.append({"spawn_id": String(key.spawn_id), "exp": amount,
+		var receipt := {"spawn_id": String(key.spawn_id), "exp": amount,
 			"origin_family": String(origin), "loot_status": status,
-			"loot_template_id": String(rolled.template_id)})
+			"loot_template_id": String(template_id)}
+		if not admitted_id.is_empty():
+			receipt["loot_item_instance_id"] = admitted_id
+		if equipment_offer != null:
+			receipt["loot_family_id"] = String(equipment_offer.family_id) if dropped else ""
+			receipt["loot_quality_id"] = String(equipment_offer.quality_id) if dropped else ""
+			receipt["loot_first_ordinary_offer"] = first
+			if not rejection.is_empty():
+				receipt["loot_rejection_reason"] = rejection
+			if equipment_offer.error != &"":
+				receipt["loot_error"] = String(equipment_offer.error)
+		if pilot._currency_enabled:
+			receipt["wallet_credit"] = _stage_currency(row, enemy, key)
+		events.append(receipt)
+		if private_exp != null:
+			var accepted := W2AcceptedExp.new()
+			accepted.key = key
+			accepted.actor_id = actor_id
+			accepted.award = award
+			captured.append(accepted)
 	if events.is_empty():
 		return {}
 	if record.level != original_level and not allocation.grant_levels(original_level, record.level, &"base"):
@@ -172,7 +277,42 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 	row.merge(V101ItemWireCodec.encode_location(items, selected), true)
 	if not diag.is_valid():
 		return {}
+	if private_exp != null:
+		private_exp._settle(captured)
 	return {"profile": candidate, "items": items, "events": events, "rng_state": staged_rng.state}
+
+
+## The already-admitted kill owns the currency payment. A currency-only roll
+## error remains in its receipt rather than discarding EXP or gear. The
+## caller validates and publishes this detached graph with the existing RNG.
+static func _stage_currency(row: Dictionary, enemy: StringName,
+		key: RewardEntitlementKey) -> Dictionary:
+	var group: StringName
+	match enemy:
+		&"grunt", &"swarmer":
+			group = V101CurrencyRoll.SMALL
+		&"brute":
+			group = V101CurrencyRoll.LARGE
+		WaveFixture.BOSS_PROFILE:
+			group = V101CurrencyRoll.BOSS
+	var rolled := V101CurrencyRoll.roll(group, int(row["run_seed"]), key)
+	var receipt := {"gold": 0, "cogs": 0, "capped_gold": 0, "capped_cogs": 0}
+	if not rolled.error.is_empty():
+		receipt["error"] = String(rolled.error)
+		return receipt
+	# The profile owner has already validated these canonical decimal strings.
+	var wallet: Dictionary = row["wallet"]
+	var gold := int(wallet["gold"])
+	var cogs := int(wallet["cogs"])
+	var paid_gold := mini(rolled.gold, SaveWireNumbers.MAX_SAFE_INTEGER - gold)
+	var paid_cogs := mini(rolled.cogs, SaveWireNumbers.MAX_SAFE_INTEGER - cogs)
+	wallet["gold"] = str(gold + paid_gold)
+	wallet["cogs"] = str(cogs + paid_cogs)
+	receipt["gold"] = paid_gold
+	receipt["cogs"] = paid_cogs
+	receipt["capped_gold"] = rolled.gold - paid_gold
+	receipt["capped_cogs"] = rolled.cogs - paid_cogs
+	return receipt
 
 
 static func _same_step(event: SimEvent, step: StepResult) -> bool:

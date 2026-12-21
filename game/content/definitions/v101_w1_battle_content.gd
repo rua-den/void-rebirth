@@ -77,6 +77,12 @@ static func base_profile() -> ClassStatProfile:
 	return ClassStatProfile.create(&"base", _PILOT_TAG, base, StatBlock.new())
 
 
+## P0-WP01 (EXT-06): W2/Base-path profile = the W1 baseline plus Base per-level growth.
+## Level 1 is identical to base_profile(); the W1/stock path keeps zero growth.
+static func w2_base_profile() -> ClassStatProfile:
+	return base_profile().with_growth(V1Roster.base_growth())
+
+
 static func player_spawn(character_id: StringName, family: StringName, level: int, position: Vector2,
 		contributions: Array[TypedStatContribution]) -> ActorSpawn:
 	if not FAMILIES.has(family) or not V101ItemTemplate.valid_id(character_id):
@@ -98,8 +104,9 @@ static func player_spawn(character_id: StringName, family: StringName, level: in
 	active.action_id = StringName("w1_%s_active" % family)
 	active.cooldown_group = _BASE_ACTIVE_LANE
 	active.category = ActionDef.WEAPON_ACTIVE
-	active.coefficient_bps = 15000
-	active.cooldown_ticks = 60
+	# Same-channel terms combine before one rounding and defense check.
+	active.coefficient_bps = 18500 if family == &"wand" else 18000
+	active.cooldown_ticks = 150 if family == &"wand" else 180
 	active.cancel_windows.clear()
 	active.cancel_successors.clear()
 	spawn.normal_action_id = normal.action_id

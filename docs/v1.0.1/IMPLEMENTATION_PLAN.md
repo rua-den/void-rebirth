@@ -39,3 +39,6 @@ Freeze W0 schema and acceptance fixtures; W1 must prove an actual eight-slot loa
 - Validate every authored definition/visual key, legal actions, targeting, passive stacking, cooldown/resources, custom rules and fallback. Normal-launch smoke tests beyond fixtures; compare two types of representative build.
 - Balance simulation across weapons/roles and realistic normal farming; target Lv30 2–3h and Lv80 20–30h cumulative. No claim of achieved pacing until measured. Test acceleration isolated from actual profile/reward paths.
 - Preserve foundation low-end target (Compatibility renderer; 1080p/60 FPS target, not guaranteed), stock default, independent atlas opt-ins, native Windows iGPU and RTX A1000 4GB qualification. Use comparable load and exact build; no CI-only performance claim. See [acceptance ledger](../MVP_ACCEPTANCE.md).
+
+## Continuous loop extension (2026-12-19)
+The [continuous loop plan](CONTINUOUS_LOOP_PLAN.md) ([visual version](continuous-loop-plan.html)) inserts a P1 "Base loop continuity" phase (W2.5) between W2 and W3 and records delegated defaults EXT-01–18 for areas, pacing, professions, tactics, economy and endgame. It is planning only and grants no implementation, merge or release authority.

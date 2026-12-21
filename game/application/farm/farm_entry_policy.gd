@@ -13,6 +13,12 @@ static func can_start_from_menu(area_id: StringName, area_playable: bool, conque
 	return Result.OK
 
 
+static func can_start_from_progression(area_id: StringName, area_playable: bool, progression: WorldProgressionState) -> Result:
+	if progression == null:
+		return Result.NOT_CONQUERED
+	return can_start_from_menu(area_id, area_playable, progression.is_cleared(area_id))
+
+
 static func validate_active_run(run: ConquestRun, area_id: StringName, area_playable: bool) -> Result:
 	if run == null or not area_playable or area_id == &"":
 		return Result.INVALID_RUN

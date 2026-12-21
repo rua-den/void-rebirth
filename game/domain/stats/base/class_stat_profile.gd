@@ -34,3 +34,8 @@ func validate() -> ValidationResult:
 	if base.max_hp < 1:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, source, "base.max_hp", "Base max HP must be positive.")
 	return result
+
+
+## Detached copy of this profile with the supplied per-level growth (base stays unchanged).
+func with_growth(p_growth: StatBlock) -> ClassStatProfile:
+	return ClassStatProfile.create(profile_id, fixture_label, base, p_growth)

@@ -639,6 +639,99 @@ func _w1_flight_receiver(host: SimulationHost, x: float = 90.0, y: float = 0.0) 
 	return target
 
 
+func test_owner_single_hit_actives_round_once_before_defense_and_keep_exact_ready_ticks() -> void:
+	# Submit the bound weapon action directly to the existing host: no new UI/auto route.
+	for spec: Array in [[&"sword", 18000, 180, 24, 12], [&"wand", 18500, 150, 25, 16]]:
+		var family: StringName = spec[0]
+		var wand := family == &"wand"
+		var attack_stat := StatRegistry.MAGIC_ATK if wand else StatRegistry.PHYSICAL_ATK
+		var defense_stat := StatRegistry.MAGIC_DEF if wand else StatRegistry.PHYSICAL_DEF
+		var ready_tick: int = spec[2]
+		var contact_tick: int = spec[4]
+		for available_hp: int in [300, 5]:
+			var host := _host()
+			var diag := ValidationResult.new()
+			var spawn := V101W1BattleContent.player_spawn(&"char_1", family, 1, Vector2.ZERO, [])
+			spawn.profile.base.physical_atk = 991 if wand else 19
+			spawn.profile.base.magic_atk = 19 if wand else 991
+			var enemy := V101W1BattleContent.enemy_spawn(&"brute", Vector2(24, 0), 1)
+			enemy.profile.base.max_hp = available_hp
+			enemy.profile.base.physical_def = 700 if wand else 2
+			enemy.profile.base.magic_def = 2 if wand else 700
+			var source := host.register_actor(spawn, diag)
+			var target := host.register_actor(enemy, diag)
+			assert_true(diag.is_valid(), diag.summary())
+			var normal: ActionDef = spawn.action_definitions[0]
+			var active: ActionDef = spawn.action_definitions[1]
+			assert_eq([normal.coefficient_bps, normal.cooldown_ticks], [10000, 30])
+			assert_eq([active.coefficient_bps, active.cooldown_ticks], [spec[1], ready_tick])
+			assert_eq(active.damage_channel, DamageRequest.MAGIC if wand else DamageRequest.PHYSICAL)
+			assert_eq(active.category, ActionDef.WEAPON_ACTIVE)
+			assert_ne(active.cooldown_group, normal.cooldown_group)
+			assert_eq(host.submit_attack(AttackIntent.create(1, source, target, active.action_id)), &"")
+			var started := host.step().events[0]
+			assert_eq([started.tick, started.release_tick, started.end_tick], [0, 12, 30])
+			# The resolver must use the frozen 19 in the correct attack channel but current DEF
+			# 10 on the actual receiver, not old DEF 2 or opposite-channel DEF 700.
+			assert_eq(host.queue_stat_change_v101(source, 1,
+				[TypedStatContribution.create(&"fixture_late_atk", attack_stat, StatRegistry.FLAT, 980)]), &"")
+			assert_eq(host.queue_stat_change_v101(target, 1,
+				[TypedStatContribution.create(&"fixture_late_def", defense_stat, StatRegistry.FLAT, 8)]), &"")
+			var hits: Array[SimEvent] = []
+			var launches: Array[SimEvent] = []
+			var deaths: Array[SimEvent] = []
+			while host.tick() <= 30:
+				for event: SimEvent in host.step().events:
+					match event.type:
+						SimEvent.ATTACK_HIT: hits.append(event)
+						SimEvent.PROJECTILE_RELEASED: launches.append(event)
+						SimEvent.ACTOR_DIED: deaths.append(event)
+			assert_eq(hits.size(), 1)
+			if not hits.is_empty():
+				var hit := hits[0]
+				assert_eq([hit.tick, hit.action_sequence, hit.origin_family_id, hit.amount, hit.applied_damage],
+					[contact_tick, started.action_sequence, family, spec[3], mini(available_hp, int(spec[3]))])
+				assert_true(hit.other_actor.equals(target))
+			assert_eq(launches.size(), 1 if wand else 0)
+			if not launches.is_empty():
+				assert_eq([launches[0].tick, launches[0].action_sequence, launches[0].trajectory.guidance],
+					[12, started.action_sequence, ActionDef.TRACK_LOCKED_TARGET])
+			if available_hp == 5:
+				assert_eq(deaths.size(), 1)
+				if not deaths.is_empty():
+					assert_true(deaths[0].actor.equals(target))
+				host.stop()
+				continue
+			assert_true(deaths.is_empty())
+			assert_eq(host.actor_state(target).hp(), available_hp - int(spec[3]))
+			assert_eq(host.queue_stat_change_v101(source, 1, []), &"")
+			assert_eq(host.submit_attack(AttackIntent.create(2, source, target)), &"")
+			var independent := host.step().events
+			assert_eq(independent.size(), 1)
+			if not independent.is_empty():
+				assert_eq([independent[0].type, independent[0].action_def_id, independent[0].tick],
+					[SimEvent.ACTION_STARTED, normal.action_id, 31])
+			_advance(host, 31 + contact_tick)
+			var normal_hit := host.step().events.filter(func(event: SimEvent) -> bool:
+				return event.type == SimEvent.ATTACK_HIT)
+			assert_eq(normal_hit.size(), 1)
+			if not normal_hit.is_empty():
+				assert_eq([normal_hit[0].action_def_id, normal_hit[0].applied_damage], [normal.action_id, 9])
+			_advance(host, ready_tick - 1)
+			assert_eq(host.submit_attack(AttackIntent.create(3, source, target, active.action_id)), &"")
+			var early := host.step()
+			assert_true(early.events.is_empty())
+			assert_true(early.rejections.any(func(row: IntentRejection) -> bool:
+				return row.diagnostics.has_code(IntentRejection.ON_COOLDOWN)))
+			assert_eq(host.submit_attack(AttackIntent.create(4, source, target, active.action_id)), &"")
+			var ready := host.step().events
+			assert_eq(ready.size(), 1)
+			if not ready.is_empty():
+				assert_eq([ready[0].type, ready[0].action_def_id, ready[0].tick],
+					[SimEvent.ACTION_STARTED, active.action_id, ready_tick])
+			host.stop()
+
+
 func test_w1_authored_wand_normal_and_active_share_inclusive_reach_without_retiming_delivery() -> void:
 	for active: bool in [false, true]:
 		var action_id := &"w1_wand_active" if active else &"w1_wand_normal"
@@ -895,7 +988,7 @@ func test_w1_weapon_rebind_preserves_per_category_ready_ticks_with_shorter_cast_
 	assert_eq(wand.action_definitions[1].cooldown_group, sword.action_definitions[1].cooldown_group)
 	assert_ne(sword.action_definitions[0].cooldown_group, sword.action_definitions[1].cooldown_group)
 	assert_eq([wand.action_definitions[0].cooldown_ticks, sword.action_definitions[0].cooldown_ticks,
-		wand.action_definitions[1].cooldown_ticks, sword.action_definitions[1].cooldown_ticks], [30, 30, 60, 60])
+		wand.action_definitions[1].cooldown_ticks, sword.action_definitions[1].cooldown_ticks], [30, 30, 150, 180])
 	for category: int in range(2):
 		var host := _host()
 		if not _rebind_methods_present(host):
@@ -927,17 +1020,21 @@ func test_w1_weapon_rebind_preserves_per_category_ready_ticks_with_shorter_cast_
 		_advance(host, 23)
 		var hit := host.step().events[0]
 		assert_eq([hit.action_sequence, hit.origin_family_id, hit.applied_damage],
-			[started.action_sequence, &"wand", 40 if category == 0 else 80])
-		# The opposite action recovers at 46. Only the old active lane has a
-		# ready-at deadline beyond that; its exact 59/60 boundary must survive.
+			[started.action_sequence, &"wand", 40 if category == 0 else 108])
+		# The opposite action recovers at 46. Wand's previous active deadline
+		# survives rebind: deny at 149, admit Sword at 150 (not Sword's 180).
 		if category == 1:
-			_advance(host, 59)
+			_advance(host, 149)
 			assert_eq(host.submit_attack(AttackIntent.create(4, player, near, same_lane.action_id)), &"")
 			var before := host.step()
 			assert_eq(before.events.size(), 0)
-			assert_true(before.rejections[0].diagnostics.has_code(IntentRejection.ON_COOLDOWN))
+			assert_true(before.rejections.any(func(row: IntentRejection) -> bool:
+				return row.diagnostics.has_code(IntentRejection.ON_COOLDOWN)))
 			assert_eq(host.submit_attack(AttackIntent.create(5, player, near, same_lane.action_id)), &"")
-			assert_eq(host.step().events[0].action_def_id, same_lane.action_id)
+			var after := host.step().events
+			assert_eq(after.size(), 1)
+			if not after.is_empty():
+				assert_eq([after[0].action_def_id, after[0].tick], [same_lane.action_id, 150])
 		host.stop()
 
 
