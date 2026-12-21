@@ -105,3 +105,51 @@ func test_direct_farm_uses_configured_area_wave() -> void:
 	assert_eq(direct_events[0].wave, 20)
 	assert_true(run.farm)
 	assert_eq(run.wave, 20)
+
+func test_plain_catalog_direct_farm_repeats_after_120_ticks() -> void:
+	var catalog := WorldCatalog.mvp_fixture()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.start_farm(1, true, 1), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	var started := service.configure_run(run)
+	assert_eq(started.size(), 1)
+	assert_eq(run.area_id, &"")
+	run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 1)
+	for _i in WaveFixture.INTERMISSION_TICKS - 1:
+		run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 1, "legacy Farm repeat remains pending at +119 ticks")
+	run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 2, "legacy Farm repeats use the 120-tick intermission")
+
+func test_plain_catalog_boss_to_farm_keeps_180_then_repeats_at_120() -> void:
+	var catalog := WorldCatalog.mvp_fixture()
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.start(1, 1), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_eq(service.configure_run(run).size(), 1)
+	for current_wave in range(1, WaveFixture.FINAL_WAVE + 1):
+		var events := run.step(true, 0, 0, current_wave == WaveFixture.FINAL_WAVE)
+		for event: ConquestEvent in events:
+			if event.type == ConquestEvent.CONQUEST_COMPLETED:
+				assert_eq(service.consume_conquest_completed(event), WorldSelectionService.Result.OK)
+		if current_wave < WaveFixture.FINAL_WAVE:
+			for _i in WaveFixture.INTERMISSION_TICKS:
+				run.step(true, 0, 0, false)
+	assert_false(run.farm)
+	assert_eq(run.cycle, 0)
+	for _i in WaveFixture.FARM_INTERMISSION_TICKS - 1:
+		run.step(true, 0, 0, false)
+	assert_false(run.farm, "first boss-to-Farm transition remains pending at +179 ticks")
+	run.step(true, 0, 0, false)
+	assert_true(run.farm)
+	assert_eq(run.cycle, 1)
+	run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 1)
+	for _i in WaveFixture.INTERMISSION_TICKS - 1:
+		run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 1, "legacy Farm repeat remains pending at +119 ticks")
+	run.step(true, 0, 0, false)
+	assert_eq(run.cycle, 2, "legacy post-boss Farm repeats use the 120-tick intermission")

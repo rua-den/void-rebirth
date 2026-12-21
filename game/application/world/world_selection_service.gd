@@ -147,12 +147,16 @@ func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session
 	if active_run_mode == RunMode.CONQUEST and _has_area_rows() and bool(row.get("cleared", false)):
 		next_wave = area.boss_wave
 	var terminal_wave := _terminal_wave(area)
+	# Legacy WorldCatalog runs retain ConquestRun's empty area ID.  That keeps
+	# their Farm repeats on the D04 120-tick cadence; AreaCatalog is the opt-in
+	# path for scoped 180-tick Farm repeats.
+	var run_area_id: StringName = active_area_id if _has_area_rows() else &""
 	if active_run_mode == RunMode.FARM:
-		var farm_events := run.begin_farm(active_attempt_id, _farm_wave(area), terminal_wave, active_area_id, owner_character_id, owner_session_generation)
+		var farm_events := run.begin_farm(active_attempt_id, _farm_wave(area), terminal_wave, run_area_id, owner_character_id, owner_session_generation)
 		_bound_run = run
 		return farm_events
 	else:
-		var conquest_events := run.begin(active_attempt_id, next_wave, terminal_wave, _farm_wave(area), active_area_id, owner_character_id, owner_session_generation)
+		var conquest_events := run.begin(active_attempt_id, next_wave, terminal_wave, _farm_wave(area), run_area_id, owner_character_id, owner_session_generation)
 		_bound_run = run
 		return conquest_events
 
