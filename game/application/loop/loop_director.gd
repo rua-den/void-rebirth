@@ -44,7 +44,10 @@ func transition(state: State, input: State.Event) -> State.Result:
 		if candidate != &"":
 			if input.progression.is_empty():
 				was_eligible = _gate_with_facts(candidate, state.level, state.progression_facts)
-			result.state.gate_became_eligible = state.mode == State.Mode.FARM and not was_eligible and _gate_with_facts(candidate, result.state.level, result.state.progression_facts)
+			var reached := not was_eligible and _gate_with_facts(candidate, result.state.level, result.state.progression_facts)
+			# A gate reached during a Farm retry is parked by _park_gate_during_retry and still owed a banner.
+			var parked := candidate == state.banner_to and not state.banner_ready_emitted and not state.banner_go_requested and _gate_with_facts(candidate, result.state.level, result.state.progression_facts)
+			result.state.gate_became_eligible = state.mode == State.Mode.FARM and (reached or parked)
 	if input.type == State.EventType.PAUSE:
 		result.state.paused = not state.paused
 		result.accepted = true
@@ -66,10 +69,30 @@ func transition(state: State, input: State.Event) -> State.Result:
 		State.EventType.BOSS_REMATCH: _rematch(result, input)
 		State.EventType.CHECKPOINT_FAILED: _checkpoint_failed(result)
 		_: result.reason = &"unsupported"
+	if result.accepted and input.type != State.EventType.FARM_CYCLE_COMPLETED:
+		_park_gate_during_retry(state, result.state)
 	if not result.accepted:
 		result.state = state.copy()
 		result.effects.clear()
 	return result
+
+## Fresh facts can land while a Farm death retries. Remember the reached gate in
+## the existing banner target so the next Farm boundary still opens the banner.
+func _park_gate_during_retry(before: State, after: State) -> void:
+	if not (before.retry_farm or after.retry_farm) or after.area_id != before.area_id:
+		return
+	if after.mode != State.Mode.RETRY_COUNTDOWN and after.mode != State.Mode.FARM:
+		return
+	var next := _next_area(after.area_id)
+	if next == &"" or after.banner_to == next:
+		return
+	if _gate_with_facts(next, before.level, before.progression_facts) or not _gate_with_facts(next, after.level, after.progression_facts):
+		return
+	after.banner_from = after.area_id
+	after.banner_to = next
+	after.banner_ticks_left = 0
+	after.banner_go_requested = false
+	after.banner_ready_emitted = false
 
 func transition_events(state: State, inputs: Array[State.Event]) -> State.Result:
 	var death := false
@@ -278,7 +301,9 @@ func _death(r: State.Result, e: State.Event) -> void:
 		return _accept(r)
 	if r.state.mode == State.Mode.FARM or r.state.mode == State.Mode.ADVANCE_BANNER:
 		var area := r.state.area_id
-		_clear_banner(r.state)
+		# Death cancels an active banner. An expired banner's Farm goal-chip target survives retry.
+		if r.state.mode == State.Mode.ADVANCE_BANNER:
+			_clear_banner(r.state)
 		r.state.mode = State.Mode.FARM
 		r.state.farm_death_streak = _cap99(r.state.farm_death_streak + 1)
 		r.state.death_streak = r.state.farm_death_streak
