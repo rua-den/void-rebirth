@@ -150,3 +150,73 @@ func test_plan_near_threshold_band_executes_and_no_valid_move_stays_idle() -> vo
 	var blocked := HoldRange.plan(1, actor, Vector2(10, 0), target, Vector2(9, 1),
 		1.4145, 1.4147, Vector2(10, 10), Vector2(10, 0), 0.0, 120.0)
 	assert_null(blocked)
+
+func _assert_executable_low_speed_move(label: String, position: Vector2, target_position: Vector2,
+		band_min: float, band_max: float, speed: float, expect_in_band: bool) -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var extents := Vector2(10, 10)
+	var before := position.distance_to(target_position)
+	var move := HoldRange.plan(1, actor, position, target, target_position,
+		band_min, band_max, extents, Vector2.ZERO, 100.0, speed)
+	if move == null:
+		assert_false(expect_in_band, "%s: expected an executable move" % label)
+		return
+	assert_true(move.validate().is_valid(), label)
+	assert_true(move.point.is_finite(), label)
+	assert_lte(absf(move.point.x), extents.x + 0.0001, label)
+	assert_lte(absf(move.point.y), extents.y + 0.0001, label)
+	# The command destination must be far enough that the executor actually moves.
+	assert_gt(move.point.distance_to(position), CombatConstants.EPS, "%s: command within stop threshold" % label)
+	var actual := MovementRules.step_toward(position, move.point, speed, move.stop_distance)
+	assert_gt(actual.distance_to(position), 0.0, "%s: executor did not move" % label)
+	assert_lte(actual.distance_to(position), speed / float(CombatConstants.TICK_RATE) + 0.000001, label)
+	assert_lte(absf(actual.x), extents.x + 0.0001, label)
+	assert_lte(absf(actual.y), extents.y + 0.0001, label)
+	var after := actual.distance_to(target_position)
+	if before < band_min:
+		assert_gt(after, before, "%s: moved the wrong way" % label)
+	else:
+		assert_lt(after, before, "%s: moved the wrong way" % label)
+	if expect_in_band:
+		assert_true(after >= band_min - 0.0001 and after <= band_max + 0.0001,
+			"%s: actual %.9f outside band" % [label, after])
+
+func test_low_speed_tick_below_stop_threshold_still_moves_in_band() -> void:
+	# N12 reproducer: one tick (0.0008) is below the 0.001 stop threshold, so the
+	# command destination must be validated separately from the real step.
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var position := Vector2(10, 0)
+	var target_position := Vector2(9, 1)
+	var move := HoldRange.plan(1, actor, position, target, target_position,
+		1.41445, 1.41450, Vector2(10, 10), Vector2.ZERO, 100.0, 0.048)
+	assert_not_null(move, "planner must not return a spurious no-move")
+	if move == null:
+		return
+	assert_gt(move.point.distance_to(position), CombatConstants.EPS)
+	var actual := MovementRules.step_toward(position, move.point, 0.048, move.stop_distance)
+	assert_gt(actual.distance_to(position), 0.0)
+	assert_lte(actual.distance_to(position), 0.048 / 60.0 + 0.000001)
+	var after := actual.distance_to(target_position)
+	assert_true(after >= 1.41445 - 0.0001 and after <= 1.41450 + 0.0001, "separation %.9f" % after)
+	assert_null(HoldRange.plan(2, actor, actual, target, target_position,
+		1.41445, 1.41450, Vector2(10, 10), Vector2.ZERO, 100.0, 0.048))
+
+func test_low_speed_sweep_commands_are_executable_and_directional() -> void:
+	var position := Vector2(10, 0)
+	var target_position := Vector2(9, 1)
+	# Reachable in one tick: the real step must land in the band.
+	for speed: float in [0.048, 0.054, 0.06, 0.066]:
+		for band: Array in [[1.41445, 1.41450], [1.41440, 1.41450], [1.41442, 1.41447]]:
+			_assert_executable_low_speed_move("reachable speed=%s band=%s" % [speed, band],
+				position, target_position, band[0], band[1], speed, true)
+	# Band farther than one tick can reach: any emitted move must still be executable and
+	# directional, and a null result is acceptable.
+	for speed: float in [0.03, 0.048, 0.06, 0.066]:
+		_assert_executable_low_speed_move("far speed=%s" % speed, position, target_position,
+			1.4200, 1.4210, speed, false)
+	# Outer retreat side: too far for the band, small step toward the target.
+	for speed: float in [0.048, 0.06]:
+		_assert_executable_low_speed_move("inward speed=%s" % speed, Vector2(1.4156, 0),
+			Vector2.ZERO, 1.4144, 1.4148, speed, false)
