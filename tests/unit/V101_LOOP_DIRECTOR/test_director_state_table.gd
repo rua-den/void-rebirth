@@ -54,6 +54,29 @@ func test_t4_uses_fresh_level_and_post_clear_facts_without_mutating_catalog() ->
 	assert_eq(result.state.mode, State.Mode.ADVANCE_BANNER)
 	assert_false(areas[&"area_02"].cleared)
 
+func test_progression_aliases_are_normalized_and_detached_without_overwriting_static_facts() -> void:
+	var areas := _areas()
+	var director := Director.new(areas)
+	var state := _state(State.Mode.BOSS, &"area_01", 30)
+	var payload := {"areas": {&"area_01": {"cleared": true, "final_wave": 1}, &"area_02": {"unlocked": true, "next_wave": 19, "band_start": 1}}}
+	var result := director.transition(state, State.Event.authoritative(payload, 20))
+	assert_true(result.accepted)
+	assert_eq(result.state.progression_facts[&"area_02"]["next_wave"], 19)
+	assert_eq(director.areas[&"area_02"]["final_wave"], 21)
+	payload["areas"][&"area_02"]["next_wave"] = 2
+	assert_eq(result.state.progression_facts[&"area_02"]["next_wave"], 19)
+	result.state.progression_facts[&"area_02"]["next_wave"] = 3
+	assert_eq(payload["areas"][&"area_02"]["next_wave"], 2)
+
+func test_invalid_progression_is_rejected_without_state_or_effect_changes() -> void:
+	var director := Director.new(_areas())
+	var state := _state(State.Mode.BOSS, &"area_01", 30)
+	var result := director.transition(state, State.Event.authoritative({"areas": {&"area_02": 7}}, 20))
+	assert_false(result.accepted)
+	assert_eq(result.reason, &"invalid_progression")
+	assert_eq(result.state.to_dict(), state.to_dict())
+	assert_eq(result.effects.size(), 0)
+
 func test_terminal_wave_and_clear_pair_is_consumed_and_stale_pair_rejected() -> void:
 	var director := Director.new(_areas())
 	var state := _state(State.Mode.BOSS, &"area_01", 30)

@@ -143,3 +143,30 @@ func test_boss_rematch_clear_and_death_return_to_farm_without_retry() -> void:
 	assert_eq(rematch.mode, State.Mode.BOSS_REMATCH)
 	assert_eq(director.transition(rematch, State.Event.event(State.EventType.PLAYER_DIED)).state.mode, State.Mode.FARM)
 	assert_eq(director.transition(rematch, State.Event.event(State.EventType.CONQUEST_COMPLETED)).state.mode, State.Mode.FARM)
+
+func test_menu_start_and_continue_use_catalog_progression_not_stale_event_facts() -> void:
+	var areas := _areas()
+	var director := Director.new(areas)
+	var state := director.transition(State.new(), State.Event.start(&"area_01", false, 20)).state
+	state.mode = State.Mode.BOSS
+	state.wave = 30
+	var clear := State.Event.authoritative({&"area_01": {"cleared": true, "next_wave": 30}, &"area_02": {"unlocked": true, "cleared": true, "next_wave": 19}}, 20)
+	var banner := director.transition(state, clear).state
+	var menu := director.transition(banner, State.Event.event(State.EventType.RETURN_TO_MENU)).state
+	var started := director.transition(menu, State.Event.start(&"area_01", false, 20))
+	assert_eq(started.state.mode, State.Mode.CONQUEST)
+	assert_eq(started.state.wave, 1)
+	var continued := director.transition(menu, State.Event.continue_run(&"CONQUEST", &"area_01", 20))
+	assert_eq(continued.state.wave, 1)
+
+func test_farm_boundary_opens_only_on_newly_met_gate() -> void:
+	var areas := _areas()
+	areas[&"area_02"].unlocked = false
+	var director := Director.new(areas)
+	var farm := director.transition(State.new(), State.Event.start(&"area_01", true, 20)).state
+	var already := State.Event.event(State.EventType.FARM_CYCLE_COMPLETED)
+	already.progression = {&"area_02": {"unlocked": true, "cleared": false}}
+	var first := director.transition(farm, already)
+	assert_eq(first.state.mode, State.Mode.ADVANCE_BANNER)
+	var ordinary := director.transition(first.state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED))
+	assert_eq(ordinary.state.banner_ticks_left, first.state.banner_ticks_left)

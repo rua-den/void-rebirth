@@ -95,6 +95,7 @@ var checkpoint_farm_area: StringName = &""
 var checkpoint_farm_cycle: int = 0
 var checkpoint_after_clear: bool = false
 var progression_facts: Dictionary = {}
+var gate_became_eligible: bool = false
 
 func copy() -> LoopDirectorState:
 	var value := LoopDirectorState.new()
@@ -120,6 +121,7 @@ func copy() -> LoopDirectorState:
 	value.checkpoint_farm_cycle = checkpoint_farm_cycle
 	value.checkpoint_after_clear = checkpoint_after_clear
 	value.progression_facts = progression_facts.duplicate(true)
+	value.gate_became_eligible = gate_became_eligible
 	return value
 
 func is_running() -> bool:

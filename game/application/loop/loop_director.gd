@@ -25,8 +25,17 @@ func transition(state: State, input: State.Event) -> State.Result:
 		result.reason = &"invalid_input"
 		return result
 	result.state = state.copy()
+	result.state.gate_became_eligible = false
 	if not input.progression.is_empty():
-		result.state.progression_facts.merge(input.progression, true)
+		var incoming_facts: Variant = _normalise_progression(input.progression)
+		if incoming_facts == null:
+			result.reason = &"invalid_progression"
+			return result
+		var candidate := _next_area(state.area_id)
+		var was_eligible := candidate != &"" and _gate_with_facts(candidate, state.level, state.progression_facts)
+		result.state.progression_facts = _merge_progression(result.state.progression_facts, incoming_facts)
+		var incoming_level := maxi(1, input.level) if input.level > 0 else state.level
+		result.state.gate_became_eligible = state.mode == State.Mode.FARM and input.type == State.EventType.FARM_CYCLE_COMPLETED and not was_eligible and candidate != &"" and _gate_with_facts(candidate, incoming_level, result.state.progression_facts)
 	if input.level > 0:
 		result.state.level = maxi(1, input.level)
 	if input.type == State.EventType.PAUSE:
@@ -233,7 +242,6 @@ func _boss_clear(r: State.Result, e: State.Event) -> void:
 	_effect(r, &"checkpoint", area)
 	var next := _next_area(area)
 	var facts := r.state.progression_facts
-	if not e.progression.is_empty(): facts.merge(e.progression, true)
 	if next != &"" and _gate_with_facts(next, r.state.level, facts):
 		r.state.mode = State.Mode.ADVANCE_BANNER
 		r.state.banner_from = area
@@ -358,7 +366,9 @@ func _farm_cycle(r: State.Result) -> void:
 	_effect(r, &"farm_cycle", r.state.area_id, 0, &"", r.state.cycle)
 	if completed_cycle % 10 == 0 and completed_cycle > 0:
 		_effect(r, &"auto_claim_bounties", r.state.area_id, 0, &"", r.state.cycle)
+		r.effects[-1].cycle = completed_cycle
 		_effect(r, &"merchant_cycle", r.state.area_id, 0, &"", r.state.cycle)
+		r.effects[-1].cycle = completed_cycle
 	if advancing:
 		var target := r.state.banner_to
 		var next_wave := _next_wave(target)
@@ -375,17 +385,16 @@ func _farm_cycle(r: State.Result) -> void:
 		_clear_banner(r.state)
 		_effect(r, &"start_conquest", target, next_wave)
 		_effect(r, &"checkpoint", target, next_wave)
-	elif not r.state.progression_facts.is_empty():
+	elif r.state.gate_became_eligible:
 		var next_area := _next_area(r.state.area_id)
-		if next_area != &"" and _gate_with_facts(next_area, r.state.level, r.state.progression_facts):
-			r.state.mode = State.Mode.ADVANCE_BANNER
-			r.state.banner_from = r.state.area_id
-			r.state.banner_to = next_area
-			r.state.banner_ticks_left = int(settings["banner_ticks"])
-			r.state.checkpoint_farm_area = r.state.area_id
-			r.state.checkpoint_farm_cycle = r.state.cycle
-			r.state.checkpoint_after_clear = false
-			_effect(r, &"advance_banner", r.state.area_id, 0, next_area, r.state.banner_ticks_left)
+		r.state.mode = State.Mode.ADVANCE_BANNER
+		r.state.banner_from = r.state.area_id
+		r.state.banner_to = next_area
+		r.state.banner_ticks_left = int(settings["banner_ticks"])
+		r.state.checkpoint_farm_area = r.state.area_id
+		r.state.checkpoint_farm_cycle = r.state.cycle
+		r.state.checkpoint_after_clear = false
+		_effect(r, &"advance_banner", r.state.area_id, 0, next_area, r.state.banner_ticks_left)
 	_accept(r)
 
 func _menu(r: State.Result) -> void:
@@ -427,10 +436,11 @@ func _checkpoint_failed(r: State.Result) -> void:
 	if r.state.checkpoint_farm_area != &"":
 		var original := r.state.checkpoint_farm_area
 		var original_cycle := r.state.checkpoint_farm_cycle
+		var after_clear := r.state.checkpoint_after_clear
 		_to_farm(r.state, original, 1)
 		# The failed checkpoint was for the advance after this completed cycle;
 		# resume the next unplayed cycle, including cycle 10's bounty/merchant run.
-		r.state.cycle = 1 if r.state.checkpoint_after_clear else maxi(1, original_cycle + 1)
+		r.state.cycle = 1 if after_clear else maxi(1, original_cycle + 1)
 		r.state.checkpoint_farm_area = &""
 		r.state.checkpoint_farm_cycle = 0
 		r.state.checkpoint_after_clear = false
@@ -458,6 +468,35 @@ func _clear_banner(s: State) -> void:
 	s.banner_ticks_left = 0
 	s.banner_go_requested = false
 	s.banner_ready_emitted = false
+
+func _normalise_progression(raw: Dictionary):
+	var rows: Variant = raw.get("areas", raw)
+	if not rows is Dictionary:
+		return null
+	var normalised := {}
+	for key in rows:
+		var area := StringName(str(key))
+		if not areas.has(area):
+			return null
+		var row: Variant = rows[key]
+		if not row is Dictionary:
+			return null
+		var dynamic := {}
+		for field in [&"cleared", &"unlocked", &"next_wave"]:
+			if row.has(field):
+				dynamic[field] = row[field]
+		if not dynamic.is_empty():
+			normalised[area] = dynamic
+	return normalised
+
+func _merge_progression(existing: Dictionary, incoming: Dictionary) -> Dictionary:
+	var merged := existing.duplicate(true)
+	for key in incoming:
+		var row: Dictionary = merged.get(key, {})
+		row = row.duplicate(true)
+		row.merge(incoming[key], true)
+		merged[key] = row
+	return merged
 
 func _cap99(value: int) -> int:
 	return clampi(value, 0, 99)
@@ -488,8 +527,16 @@ func _cleared(area: StringName) -> bool:
 	return bool(_row(area).get("cleared", false))
 
 func _cleared_with_facts(area: StringName, facts: Dictionary) -> bool:
-	var row = facts.get(area, _row(area))
-	return row is Dictionary and bool(row.get("cleared", false))
+	return bool(_merged_row(area, facts).get("cleared", false))
+
+func _merged_row(area: StringName, facts: Dictionary = {}) -> Dictionary:
+	var row := _row(area).duplicate(true)
+	var dynamic: Variant = facts.get(area, {})
+	if dynamic is Dictionary:
+		for field in [&"cleared", &"unlocked", &"next_wave"]:
+			if dynamic.has(field):
+				row[field] = dynamic[field]
+	return row
 
 func _final_wave(area: StringName) -> int:
 	var row := _row(area)
@@ -521,9 +568,7 @@ func _gate(area: StringName, level_value: int) -> bool:
 func _gate_with_facts(area: StringName, level_value: int, facts: Dictionary) -> bool:
 	if not areas.has(area):
 		return false
-	var row = facts.get(area, _row(area))
-	if not row is Dictionary:
-		row = _row(area)
+	var row := _merged_row(area, facts)
 	if not row.has("requires"):
 		return false
 	var requirement := StringName(str(row["requires"]))
@@ -564,7 +609,7 @@ func _best_farm_with_facts(level_value: int, facts: Dictionary) -> StringName:
 	var best := &""
 	for key in areas:
 		var area := StringName(str(key))
-		var row = facts.get(area, _row(area))
+		var row := _merged_row(area, facts)
 		if _cleared_with_facts(area, facts) and int(row.get("band_start", 1)) <= level_value + 2 and (best == &"" or int(String(area).right(2)) > int(String(best).right(2))):
 			best = area
 	if best != &"":
