@@ -24,7 +24,9 @@ func test_retry_limit_two_allows_two_retries_then_defeat() -> void:
 		var died = d.transition(state, State.Event.event(State.EventType.PLAYER_DIED)); assert_eq(died.state.mode, State.Mode.RETRY_COUNTDOWN); state = died.state
 		state = d.transition(state, State.Event.ticks(State.EventType.RETRY_TICK, 180)).state
 	var third = d.transition(state, State.Event.event(State.EventType.PLAYER_DIED))
-	assert_eq(third.state.mode, State.Mode.IDLE_MENU)
+	assert_eq(third.state.mode, State.Mode.FARM)
+	assert_eq(third.state.area_id, &"area_01")
+	assert_true(third.effects.any(func(effect): return effect.kind == &"fallback"))
 
 func test_farm_tenth_cycle_emits_periodic_effects() -> void:
 	var d := _director()

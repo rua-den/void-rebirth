@@ -1,33 +1,25 @@
 class_name LoopDirector
 extends RefCounted
 const State = preload("res://game/application/loop/loop_director_state.gd")
-
 const DEFAULT_SETTINGS := {"auto_advance": true, "auto_retry": true, "retry_limit": 2, "retry_delay_ticks": 180, "fallback_mode": "best_farm", "banner_ticks": 600, "resume_on_launch": false}
 const DEFAULT_FINAL_WAVES := {&"area_01": 30, &"area_02": 21, &"area_03": 21}
-
 var settings: Dictionary
 var areas: Dictionary
-var current: State
-var character_level: int = 1
 
 func _init(p_areas: Dictionary = {}, p_settings: Dictionary = {}) -> void:
 	settings = DEFAULT_SETTINGS.duplicate(true)
 	for key in p_settings:
 		settings[key] = p_settings[key]
-	_normalize_settings()
+	settings["auto_advance"] = bool(settings.get("auto_advance", true))
+	settings["auto_retry"] = bool(settings.get("auto_retry", true))
+	settings["retry_limit"] = clampi(int(settings.get("retry_limit", 2)), 0, 5)
+	settings["retry_delay_ticks"] = 180
+	settings["banner_ticks"] = 600
+	settings["fallback_mode"] = "stay_menu" if String(settings.get("fallback_mode", "best_farm")) == "stay_menu" else "best_farm"
+	settings["resume_on_launch"] = bool(settings.get("resume_on_launch", false))
 	areas = p_areas.duplicate(true)
-	current = State.new()
-	current.resume_on_launch = bool(settings.resume_on_launch)
 
-func _normalize_settings() -> void:
-	settings.auto_advance = bool(settings.get("auto_advance", true))
-	settings.auto_retry = bool(settings.get("auto_retry", true))
-	settings.retry_limit = clampi(int(settings.get("retry_limit", 2)), 0, 5)
-	settings.retry_delay_ticks = 180
-	settings.banner_ticks = 600
-	settings.fallback_mode = "best_farm" if String(settings.get("fallback_mode", "best_farm")) != "stay_menu" else "stay_menu"
-	settings.resume_on_launch = bool(settings.get("resume_on_launch", false))
-
+## Pure: only the detached result is mutated; self and input state are read-only.
 func transition(state: State, input: State.Event) -> State.Result:
 	var result := State.Result.new()
 	if state == null or input == null:
@@ -38,14 +30,14 @@ func transition(state: State, input: State.Event) -> State.Result:
 		result.state.paused = not state.paused
 		result.accepted = true
 		return result
-	if state.paused and input.type in [State.EventType.RETRY_TICK, State.EventType.BANNER_TICK]:
+	if state.paused and input.type in [State.EventType.RETRY_TICK, State.EventType.BANNER_TICK, State.EventType.FARM_CYCLE_COMPLETED]:
 		result.reason = &"paused"
 		return result
 	match input.type:
 		State.EventType.START: _start(result, input)
-		State.EventType.WAVE_COMPLETED: _wave_completed(result, input)
-		State.EventType.CONQUEST_COMPLETED: _boss_completed(result)
-		State.EventType.PLAYER_DIED: _died(result)
+		State.EventType.WAVE_COMPLETED: _wave(result, input)
+		State.EventType.CONQUEST_COMPLETED: _boss_clear(result)
+		State.EventType.PLAYER_DIED: _death(result)
 		State.EventType.RETRY_TICK: _retry_tick(result, input.tick_count)
 		State.EventType.BANNER_TICK: _banner_tick(result, input.tick_count)
 		State.EventType.GO: _go(result)
@@ -55,127 +47,300 @@ func transition(state: State, input: State.Event) -> State.Result:
 		State.EventType.CHECKPOINT_FAILED: _checkpoint_failed(result)
 		_: result.reason = &"unsupported"
 	return result
-	result.accepted = true
 
-func _start(result: State.Result, input: State.Event) -> void:
-	if result.state.mode != State.Mode.IDLE_MENU:
-		result.reason = &"not_menu"
-		return
-	character_level = maxi(1, input.level)
-	var area: StringName = input.selected_area
-	if not _selectable(area, input.level):
-		result.reason = &"area_not_selectable"
-		return
-	result.state.area_id = area
-	result.state.death_streak = 0
-	result.state.retry_count = 0
-	if input.farm:
-		if not _cleared(area):
-			result.reason = &"farm_not_cleared"
-			return
-		_to_farm(result.state, area, 1)
-		_effect(result, &"start_farm", area)
+func transition_events(state: State, inputs: Array[State.Event]) -> State.Result:
+	var death := false
+	var clear := false
+	for input in inputs:
+		death = death or input.type == State.EventType.PLAYER_DIED
+		clear = clear or input.type == State.EventType.CONQUEST_COMPLETED
+	if death and clear:
+		return transition(state, State.Event.event(State.EventType.PLAYER_DIED))
+	var result := State.Result.new()
+	result.state = state.copy()
+	for input in inputs:
+		result = transition(result.state, input)
+		if not result.accepted:
+			return result
+	return result
+
+func transition_batch(state: State, inputs: Array[State.Event]) -> State.Result:
+	return transition_events(state, inputs)
+
+func _start(r: State.Result, e: State.Event) -> void:
+	if r.state.mode != State.Mode.IDLE_MENU:
+		return _reject(r, &"not_menu")
+	if not _selectable(e.selected_area, e.level):
+		return _reject(r, &"area_not_selectable")
+	r.state.area_id = e.selected_area
+	r.state.level = maxi(1, e.level)
+	r.state.retry_count = 0
+	r.state.retry_death_streak = 0
+	r.state.farm_death_streak = 0
+	r.state.death_streak = 0
+	r.state.hint_id = &""
+	if e.farm:
+		if not _cleared(e.selected_area):
+			return _reject(r, &"farm_not_cleared")
+		_to_farm(r.state, e.selected_area, 1)
+		_effect(r, &"start_farm", e.selected_area)
+		return _accept(r)
+	r.state.wave = maxi(1, int(_row(e.selected_area).get("next_wave", 1)))
+	r.state.mode = State.Mode.BOSS if r.state.wave >= _final_wave(e.selected_area) else State.Mode.CONQUEST
+	_effect(r, &"start_conquest", e.selected_area, r.state.wave)
+	_accept(r)
+
+func _wave(r: State.Result, e: State.Event) -> void:
+	if r.state.mode != State.Mode.CONQUEST:
+		return _reject(r, &"not_conquest")
+	if e.area_id != &"" and e.area_id != r.state.area_id:
+		return _reject(r, &"stale_area")
+	var done := e.wave if e.wave > 0 else r.state.wave
+	if done != r.state.wave:
+		return _reject(r, &"stale_wave")
+	if done + 1 >= _final_wave(r.state.area_id):
+		r.state.mode = State.Mode.BOSS
+		r.state.wave = _final_wave(r.state.area_id)
 	else:
-		result.state.wave = maxi(1, int(_row(area).get("next_wave", 1)))
-		result.state.mode = State.Mode.BOSS if result.state.wave >= _final_wave(area) else State.Mode.CONQUEST
-		_effect(result, &"start_conquest", area, result.state.wave)
-	result.accepted = true
-func _wave_completed(result: State.Result, input: State.Event) -> void:
-	if result.state.mode != State.Mode.CONQUEST or (input.area_id != &"" and input.area_id != result.state.area_id): result.reason = &"not_conquest"; return
-	var done_wave: int = input.wave if input.wave > 0 else result.state.wave
-	if done_wave != result.state.wave: result.reason = &"stale_wave"; return
-	if done_wave + 1 >= _final_wave(result.state.area_id): result.state.mode = State.Mode.BOSS; result.state.wave = _final_wave(result.state.area_id)
-	else: result.state.wave = done_wave + 1
-	result.state.retry_count = 0; result.state.death_streak = 0; _effect(result, &"checkpoint", result.state.area_id, result.state.wave); result.accepted = true
+		r.state.wave = done + 1
+	r.state.retry_death_streak = 0
+	r.state.death_streak = 0
+	_effect(r, &"checkpoint", r.state.area_id, r.state.wave)
+	_accept(r)
 
-func _boss_completed(result: State.Result) -> void:
-	if result.state.mode != State.Mode.BOSS and result.state.mode != State.Mode.BOSS_REMATCH: result.reason = &"not_boss"; return
-	var area: StringName = result.state.area_id; _to_farm(result.state, area, 1); result.state.death_streak = 0
-	_effect(result, &"record_boss_clear", area); _effect(result, &"checkpoint", area)
+func _boss_clear(r: State.Result) -> void:
+	if r.state.mode == State.Mode.BOSS_REMATCH:
+		var rematch_area := r.state.area_id
+		_to_farm(r.state, rematch_area, 1)
+		_effect(r, &"rematch_clear", rematch_area)
+		return _accept(r)
+	if r.state.mode != State.Mode.BOSS:
+		return _reject(r, &"not_boss")
+	var area := r.state.area_id
+	_to_farm(r.state, area, 1)
+	_effect(r, &"record_boss_clear", area)
+	_effect(r, &"checkpoint", area)
 	var next := _next_area(area)
-	if next != &"" and _gate(next):
-		result.state.mode = State.Mode.ADVANCE_BANNER; result.state.banner_from = area; result.state.banner_to = next; result.state.banner_ticks_left = int(settings.banner_ticks); _effect(result, &"advance_banner", area, 0, next, int(settings.banner_ticks))
-	result.accepted = true
+	if next != &"" and _gate(next, r.state.level):
+		r.state.mode = State.Mode.ADVANCE_BANNER
+		r.state.banner_from = area
+		r.state.banner_to = next
+		r.state.banner_ticks_left = int(settings["banner_ticks"])
+		r.state.banner_go_requested = false
+		_effect(r, &"advance_banner", area, 0, next, r.state.banner_ticks_left)
+	_accept(r)
 
-func _died(result: State.Result) -> void:
-	# This method is called before completion when a batch contains both events.
-	if result.state.mode == State.Mode.BOSS_REMATCH:
-		_to_farm(result.state, result.state.area_id, 1); _effect(result, &"rematch_failed", result.state.area_id); result.accepted = true; return
-	if result.state.mode == State.Mode.FARM or result.state.mode == State.Mode.ADVANCE_BANNER:
-		result.state.mode = State.Mode.FARM; result.state.banner_ticks_left = 0; result.state.banner_go_requested = false; result.state.death_streak += 1
-		if result.state.death_streak >= 3 and result.state.area_id != &"area_01":
-			var lower := _lower_cleared(result.state.area_id); result.state.death_streak = 0
-			if lower == &"": _menu(result); _effect(result, &"fallback", result.state.area_id, 0, &"", 0, &"get_stronger")
-			else: _to_farm(result.state, lower, 1); _effect(result, &"farm_demote", result.state.area_id, 0, lower, 0, &"get_stronger")
-		else: _effect(result, &"farm_retry_countdown", result.state.area_id, 0, &"", int(settings.retry_delay_ticks))
-		result.accepted = true; return
-	result.state.retry_count += 1; result.state.death_streak += 1
-	if bool(settings.auto_retry) and result.state.retry_count <= int(settings.retry_limit):
-		result.state.mode = State.Mode.RETRY_COUNTDOWN; result.state.retry_ticks_left = int(settings.retry_delay_ticks); _effect(result, &"retry_countdown", result.state.area_id, result.state.wave, &"", result.state.retry_ticks_left)
+func _death(r: State.Result) -> void:
+	if r.state.mode == State.Mode.BOSS_REMATCH:
+		_to_farm(r.state, r.state.area_id, 1)
+		_effect(r, &"rematch_failed", r.state.area_id)
+		return _accept(r)
+	if r.state.mode == State.Mode.FARM or r.state.mode == State.Mode.ADVANCE_BANNER:
+		var area := r.state.area_id
+		r.state.mode = State.Mode.FARM
+		r.state.banner_ticks_left = 0
+		r.state.banner_go_requested = false
+		r.state.farm_death_streak += 1
+		r.state.death_streak = r.state.farm_death_streak
+		r.state.retry_farm = true
+		if r.state.farm_death_streak >= 3 and area != &"area_01":
+			var lower := _lower_cleared(area)
+			if lower == &"":
+				_menu(r)
+			else:
+				_to_farm(r.state, lower, 1)
+				r.state.farm_death_streak = 0
+				_effect(r, &"farm_demote", area, 0, lower, 0, &"get_stronger")
+			return _accept(r)
+		r.state.mode = State.Mode.RETRY_COUNTDOWN
+		r.state.retry_ticks_left = int(settings["retry_delay_ticks"])
+		_effect(r, &"farm_retry_countdown", area, 0, &"", r.state.retry_ticks_left)
+		return _accept(r)
+	if r.state.mode != State.Mode.CONQUEST and r.state.mode != State.Mode.BOSS:
+		return _reject(r, &"not_running")
+	r.state.retry_death_streak += 1
+	r.state.death_streak = r.state.retry_death_streak
+	r.state.retry_count += 1
+	if bool(settings["auto_retry"]) and r.state.retry_count <= int(settings["retry_limit"]):
+		r.state.retry_farm = false
+		r.state.mode = State.Mode.RETRY_COUNTDOWN
+		r.state.retry_ticks_left = int(settings["retry_delay_ticks"])
+		_effect(r, &"retry_countdown", r.state.area_id, r.state.wave, &"", r.state.retry_ticks_left)
+		return _accept(r)
+	r.state.hint_id = &"get_stronger"
+	var fallback := _best_farm(r.state.level)
+	if String(settings["fallback_mode"]) == "best_farm" and fallback != &"":
+		var from := r.state.area_id
+		_to_farm(r.state, fallback, 1)
+		_effect(r, &"fallback", from, 0, fallback, 0, r.state.hint_id)
 	else:
-		var fallback := _best_farm()
-		if String(settings.fallback_mode) == "best_farm" and fallback != &"": _to_farm(result.state, fallback, 1); _effect(result, &"fallback", result.state.area_id, 0, fallback, 0, &"get_stronger")
-		else: _menu(result); _effect(result, &"defeat_screen", result.state.area_id, 0, &"", 0, &"get_stronger")
-	result.accepted = true
+		var from := r.state.area_id
+		_menu(r)
+		_effect(r, &"defeat_screen", from, 0, &"", 0, r.state.hint_id)
+	_accept(r)
 
-func _retry_tick(result: State.Result, ticks: int) -> void:
-	if result.state.mode != State.Mode.RETRY_COUNTDOWN: result.reason = &"not_countdown"; return
-	result.state.retry_ticks_left = maxi(0, result.state.retry_ticks_left - maxi(1, ticks))
-	if result.state.retry_ticks_left == 0:
-		result.state.mode = State.Mode.BOSS if result.state.wave >= _final_wave(result.state.area_id) else State.Mode.CONQUEST; _effect(result, &"retry", result.state.area_id, result.state.wave)
-	result.accepted = true
+func _retry_tick(r: State.Result, ticks: int) -> void:
+	if r.state.mode != State.Mode.RETRY_COUNTDOWN:
+		return _reject(r, &"not_countdown")
+	r.state.retry_ticks_left = maxi(0, r.state.retry_ticks_left - maxi(0, ticks))
+	if r.state.retry_ticks_left > 0:
+		return _accept(r)
+	if r.state.retry_farm:
+		r.state.mode = State.Mode.FARM
+		_effect(r, &"farm_retry", r.state.area_id)
+	else:
+		r.state.mode = State.Mode.BOSS if r.state.wave >= _final_wave(r.state.area_id) else State.Mode.CONQUEST
+		_effect(r, &"retry", r.state.area_id, r.state.wave)
+	_accept(r)
 
-func _banner_tick(result: State.Result, ticks: int) -> void:
-	if result.state.mode != State.Mode.ADVANCE_BANNER: result.reason = &"not_banner"; return
-	result.state.banner_ticks_left = maxi(0, result.state.banner_ticks_left - maxi(1, ticks)); result.accepted = true
-	if result.state.banner_ticks_left == 0: result.state.banner_go_requested = bool(settings.auto_advance) and _gate(result.state.banner_to); _effect(result, &"banner_ready", result.state.banner_from, 0, result.state.banner_to)
+func _banner_tick(r: State.Result, ticks: int) -> void:
+	if r.state.mode != State.Mode.ADVANCE_BANNER:
+		return _reject(r, &"not_banner")
+	r.state.banner_ticks_left = maxi(0, r.state.banner_ticks_left - maxi(0, ticks))
+	if r.state.banner_ticks_left == 0:
+		if bool(settings["auto_advance"]) and _gate(r.state.banner_to, r.state.level):
+			r.state.banner_go_requested = true
+		else:
+			r.state.mode = State.Mode.FARM
+		_effect(r, &"banner_ready", r.state.banner_from, 0, r.state.banner_to)
+	_accept(r)
 
-func _go(result: State.Result) -> void:
-	if result.state.mode != State.Mode.ADVANCE_BANNER or not _gate(result.state.banner_to): result.reason = &"advance_gate"; return
-	result.state.banner_go_requested = true; result.accepted = true
+func _go(r: State.Result) -> void:
+	if r.state.banner_go_requested:
+		return _reject(r, &"duplicate_go")
+	if r.state.banner_to == &"" or not _gate(r.state.banner_to, r.state.level):
+		return _reject(r, &"advance_gate")
+	if r.state.mode != State.Mode.ADVANCE_BANNER and r.state.mode != State.Mode.FARM:
+		return _reject(r, &"advance_gate")
+	r.state.banner_go_requested = true
+	_accept(r)
 
-func _farm_cycle(result: State.Result) -> void:
-	if result.state.mode != State.Mode.FARM and result.state.mode != State.Mode.ADVANCE_BANNER: result.reason = &"not_farm"; return
-	var area: StringName = result.state.area_id; var next: StringName = result.state.banner_to if result.state.banner_go_requested else &""
-	if next != "": result.state.mode = State.Mode.CONQUEST; result.state.area_id = next; result.state.wave = maxi(1, int(_row(next).get("next_wave", 1))); _effect(result, &"start_conquest", next, result.state.wave)
-	else: result.state.mode = State.Mode.FARM; result.state.cycle += 1; _effect(result, &"farm_cycle", area, 0, &"", result.state.cycle); if result.state.cycle % 10 == 0: _effect(result, &"auto_claim_bounties", area, 0, &"", result.state.cycle); _effect(result, &"merchant_cycle", area, 0, &"", result.state.cycle)
-	result.state.death_streak = 0; result.accepted = true
+func _farm_cycle(r: State.Result) -> void:
+	if r.state.mode != State.Mode.FARM and r.state.mode != State.Mode.ADVANCE_BANNER:
+		return _reject(r, &"not_farm")
+	if r.state.mode == State.Mode.ADVANCE_BANNER and r.state.banner_ticks_left == 0 and r.state.banner_go_requested and _gate(r.state.banner_to, r.state.level):
+		var target := r.state.banner_to
+		r.state.mode = State.Mode.CONQUEST
+		r.state.area_id = target
+		r.state.wave = maxi(1, int(_row(target).get("next_wave", 1)))
+		r.state.banner_go_requested = false
+		_effect(r, &"start_conquest", target, r.state.wave)
+		return _accept(r)
+	r.state.mode = State.Mode.FARM
+	r.state.cycle += 1
+	r.state.farm_death_streak = 0
+	r.state.death_streak = 0
+	_effect(r, &"farm_cycle", r.state.area_id, 0, &"", r.state.cycle)
+	if r.state.cycle % 10 == 0:
+		_effect(r, &"auto_claim_bounties", r.state.area_id, 0, &"", r.state.cycle)
+		_effect(r, &"merchant_cycle", r.state.area_id, 0, &"", r.state.cycle)
+	_accept(r)
 
-func _menu(result: State.Result) -> void:
-	result.state.mode = State.Mode.IDLE_MENU; result.state.retry_ticks_left = 0; result.state.banner_ticks_left = 0; result.state.banner_go_requested = false; _effect(result, &"return_to_menu", result.state.area_id); result.accepted = true
+func _menu(r: State.Result) -> void:
+	if not r.state.is_running() and r.state.mode != State.Mode.RETRY_COUNTDOWN:
+		return _reject(r, &"not_running")
+	r.state.mode = State.Mode.IDLE_MENU
+	r.state.retry_ticks_left = 0
+	r.state.banner_ticks_left = 0
+	r.state.banner_go_requested = false
+	_effect(r, &"return_to_menu", r.state.area_id)
+	_accept(r)
 
-func _rematch(result: State.Result, area: StringName) -> void:
-	var selected: StringName = area if area != &"" else result.state.area_id
-	if not _cleared(selected): result.reason = &"rematch_not_cleared"; return
-	result.state.mode = State.Mode.BOSS_REMATCH; result.state.area_id = selected; result.state.wave = _final_wave(selected); result.state.retry_count = 0; result.accepted = true; _effect(result, &"start_boss_rematch", selected, result.state.wave)
+func _rematch(r: State.Result, area: StringName) -> void:
+	if r.state.mode != State.Mode.FARM and r.state.mode != State.Mode.IDLE_MENU:
+		return _reject(r, &"not_rematchable")
+	var selected := area if area != &"" else r.state.area_id
+	if not _cleared(selected):
+		return _reject(r, &"rematch_not_cleared")
+	r.state.mode = State.Mode.BOSS_REMATCH
+	r.state.area_id = selected
+	r.state.wave = _final_wave(selected)
+	r.state.retry_count = 0
+	_effect(r, &"start_boss_rematch", selected, r.state.wave)
+	_accept(r)
 
-func _checkpoint_failed(result: State.Result) -> void:
-	if result.state.mode == State.Mode.ADVANCE_BANNER: result.state.mode = State.Mode.FARM; result.state.banner_ticks_left = 0; result.state.banner_go_requested = false; _effect(result, &"checkpoint_failed", result.state.area_id)
-	result.accepted = true
+func _checkpoint_failed(r: State.Result) -> void:
+	if r.state.mode == State.Mode.ADVANCE_BANNER or r.state.mode == State.Mode.FARM:
+		r.state.mode = State.Mode.FARM
+		r.state.banner_ticks_left = 0
+		r.state.banner_go_requested = false
+		_effect(r, &"checkpoint_failed", r.state.area_id)
+		return _accept(r)
+	_reject(r, &"not_farm_checkpoint")
 
-func _to_farm(value: State, area: StringName, cycle_value: int) -> void:
-	value.mode = State.Mode.FARM; value.area_id = area; value.cycle = maxi(1, cycle_value); value.wave = _final_wave(area); value.retry_count = 0
+func _to_farm(s: State, area: StringName, cycle_value: int) -> void:
+	s.mode = State.Mode.FARM
+	s.area_id = area
+	s.cycle = maxi(1, cycle_value)
+	s.wave = _final_wave(area)
+	s.retry_count = 0
+	s.retry_farm = false
+	s.banner_ticks_left = 0
+	s.banner_go_requested = false
 
-func _effect(result: State.Result, kind: StringName, area: StringName = &"", wave_value: int = 0, target: StringName = &"", ticks: int = 0, hint: StringName = &"") -> void:
-	var value := State.Effect.new(kind); value.area_id = area; value.wave = wave_value; value.target_area_id = target; value.ticks = ticks; value.hint_id = hint; value.cycle = result.state.cycle; result.effects.append(value)
+func _effect(r: State.Result, kind: StringName, area: StringName = &"", wave_value: int = 0, target: StringName = &"", ticks: int = 0, hint: StringName = &"") -> void:
+	var e := State.Effect.new(kind)
+	e.area_id = area
+	e.wave = wave_value
+	e.target_area_id = target
+	e.ticks = ticks
+	e.tick_count = ticks
+	e.hint_id = hint
+	e.cycle = r.state.cycle
+	r.effects.append(e)
 
-func _row(area: StringName) -> Dictionary: return areas.get(area, {})
-func _cleared(area: StringName) -> bool: return bool(_row(area).get("cleared", false))
-func _final_wave(area: StringName) -> int: return int(_row(area).get("final_wave", DEFAULT_FINAL_WAVES.get(area, 21)))
-func _selectable(area: StringName, level: int) -> bool: return areas.has(area) and bool(_row(area).get("unlocked", true)) and level >= int(_row(area).get("band_start", 1))
-func _gate(area: StringName) -> bool: return areas.has(area) and _cleared(String(_row(area).get("requires", _previous(area)))) and _selectable(area, int(_row(area).get("level", 1)))
-func _previous(area: StringName) -> StringName: return StringName("area_%02d" % maxi(1, int(String(area).right(2)) - 1))
+func _accept(r: State.Result) -> State.Result:
+	r.accepted = true
+	return r
+
+func _reject(r: State.Result, reason: StringName) -> State.Result:
+	r.reason = reason
+	return r
+
+func _row(area: StringName) -> Dictionary:
+	var value = areas.get(area, {})
+	return value if value is Dictionary else {}
+
+func _cleared(area: StringName) -> bool:
+	return bool(_row(area).get("cleared", false))
+
+func _final_wave(area: StringName) -> int:
+	return int(_row(area).get("final_wave", DEFAULT_FINAL_WAVES.get(area, 21)))
+
+func _selectable(area: StringName, level_value: int) -> bool:
+	return areas.has(area) and bool(_row(area).get("unlocked", true)) and level_value >= int(_row(area).get("band_start", 1))
+
+func _gate(area: StringName, level_value: int) -> bool:
+	if not areas.has(area):
+		return false
+	return _cleared(StringName(str(_row(area).get("requires", _previous(area))))) and _selectable(area, level_value)
+
+func _previous(area: StringName) -> StringName:
+	return StringName("area_%02d" % maxi(1, int(String(area).right(2)) - 1))
+
 func _next_area(area: StringName) -> StringName:
-	var next := StringName("area_%02d" % (int(String(area).right(2)) + 1)); return next if areas.has(next) else &""
+	var next := StringName("area_%02d" % (int(String(area).right(2)) + 1))
+	return next if areas.has(next) else &""
+
 func _lower_cleared(area: StringName) -> StringName:
 	var number := int(String(area).right(2)) - 1
 	while number >= 1:
 		var candidate := StringName("area_%02d" % number)
-		if _cleared(candidate): return candidate
+		if _cleared(candidate):
+			return candidate
 		number -= 1
 	return &""
-func _best_farm() -> StringName:
+
+func _best_farm(level_value: int) -> StringName:
 	var best := &""
 	for key in areas:
-		if _cleared(key) and (best == &"" or String(key) > String(best)): best = key
+		var area := StringName(str(key))
+		if _cleared(area) and int(_row(area).get("band_start", 1)) <= level_value + 2 and (best == &"" or int(String(area).right(2)) > int(String(best).right(2))):
+			best = area
+	if best != &"":
+		return best
+	for key in areas:
+		var area := StringName(str(key))
+		if _cleared(area) and (best == &"" or int(String(area).right(2)) > int(String(best).right(2))):
+			best = area
 	return best
