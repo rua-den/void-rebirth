@@ -99,6 +99,43 @@ func test_plain_world_catalog_does_not_require_area_one_order_zero() -> void:
 	var service := WorldSelectionService.new(catalog, state)
 	assert_true(service.is_valid())
 
+func test_plain_world_catalog_uses_stock_terminal_wave_for_completion() -> void:
+	var catalog := WorldCatalog.mvp_fixture()
+	var area := catalog.find(&"area_01")
+	area.final_wave = 31
+	area.boss_wave = 30
+	area.farm_wave = 15
+	var state := WorldProgressionState.initial()
+	var service := WorldSelectionService.new(catalog, state)
+	assert_eq(service.start(7, 1), WorldSelectionService.Result.OK)
+	var run := ConquestRun.new()
+	assert_eq(service.configure_run(run, &"char_1", 1)[0].type, ConquestEvent.WAVE_STARTED)
+	assert_eq(run.final_wave, WaveFixture.FINAL_WAVE)
+	assert_eq(run.farm_wave, WaveFixture.FARM_WAVE)
+	for current_wave in range(1, WaveFixture.FINAL_WAVE + 1):
+		var events := run.step(true, 0, 0, current_wave == WaveFixture.FINAL_WAVE)
+		for event: ConquestEvent in events:
+			if event.type == ConquestEvent.CONQUEST_COMPLETED:
+				assert_eq(service.consume_conquest_completed(event, 1), WorldSelectionService.Result.OK)
+		if current_wave < WaveFixture.FINAL_WAVE:
+			for _i in WaveFixture.INTERMISSION_TICKS:
+				run.step(true, 0, 0, false)
+	assert_true(state.contains(&"area_02"))
+
+	var rejected_state := WorldProgressionState.initial()
+	var rejected_service := WorldSelectionService.new(catalog, rejected_state)
+	assert_eq(rejected_service.start(8, 1), WorldSelectionService.Result.OK)
+	var rejected_run := ConquestRun.new()
+	assert_eq(rejected_service.configure_run(rejected_run, &"char_1", 1)[0].type, ConquestEvent.WAVE_STARTED)
+	var before := rejected_state.snapshot()
+	var spurious := ConquestEvent.new()
+	spurious.type = ConquestEvent.CONQUEST_COMPLETED
+	spurious.attempt_id = 8
+	spurious.wave = 31
+	spurious.identity = &"conquest_completed|a8|w31"
+	assert_eq(rejected_service.consume_conquest_completed(spurious, 1), WorldSelectionService.Result.INVALID_COMPLETION)
+	assert_eq(rejected_state.snapshot(), before)
+
 func test_area_catalog_rejects_mismatched_boss_boundary_before_binding() -> void:
 	var catalog := AreaCatalog.production()
 	catalog.find(&"area_02").boss_wave = 20

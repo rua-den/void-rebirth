@@ -146,12 +146,13 @@ func configure_run(run: ConquestRun, p_character_id: StringName = &"", p_session
 	var next_wave := int(row.get("next_wave", 1))
 	if active_run_mode == RunMode.CONQUEST and _has_area_rows() and bool(row.get("cleared", false)):
 		next_wave = area.boss_wave
+	var terminal_wave := _terminal_wave(area)
 	if active_run_mode == RunMode.FARM:
-		var farm_events := run.begin_farm(active_attempt_id, area.farm_wave, area.final_wave, active_area_id, owner_character_id, owner_session_generation)
+		var farm_events := run.begin_farm(active_attempt_id, _farm_wave(area), terminal_wave, active_area_id, owner_character_id, owner_session_generation)
 		_bound_run = run
 		return farm_events
 	else:
-		var conquest_events := run.begin(active_attempt_id, next_wave, area.final_wave, area.farm_wave, active_area_id, owner_character_id, owner_session_generation)
+		var conquest_events := run.begin(active_attempt_id, next_wave, terminal_wave, _farm_wave(area), active_area_id, owner_character_id, owner_session_generation)
 		_bound_run = run
 		return conquest_events
 
@@ -189,7 +190,7 @@ func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result
 		return Result.INVALID_COMPLETION
 	var area := catalog.find(active_area_id)
 	var expected_identity := StringName("conquest_completed|a%d|w%d" % [event.attempt_id, event.wave])
-	if area == null or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.wave != area.final_wave or event.identity != expected_identity or not _event_belongs(event) or event.attempt_id != active_attempt_id:
+	if area == null or app_state != AppState.RUN_ACTIVE or active_run_mode != RunMode.CONQUEST or event.wave != _terminal_wave(area) or event.identity != expected_identity or not _event_belongs(event) or event.attempt_id != active_attempt_id:
 		return Result.INVALID_COMPLETION
 	if _has_area_rows() and event != _bound_run.completed_event():
 		return Result.INVALID_COMPLETION
@@ -224,6 +225,12 @@ func set_character_level(level: int) -> void:
 
 func _has_area_rows() -> bool:
 	return catalog is AreaCatalog
+
+func _terminal_wave(area: AreaDefinition) -> int:
+	return area.final_wave if _has_area_rows() else WaveFixture.FINAL_WAVE
+
+func _farm_wave(area: AreaDefinition) -> int:
+	return area.farm_wave if _has_area_rows() else WaveFixture.FARM_WAVE
 
 func _is_selectable_content(area: AreaDefinition) -> bool:
 	return area != null and (area.playable or (_has_area_rows() and area.populated))
