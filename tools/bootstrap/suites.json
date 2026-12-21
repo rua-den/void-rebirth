@@ -500,7 +500,10 @@
       "scripts": [
         "tests/unit/V101_LOOP_AREAS/test_area_catalog_ids.gd",
         "tests/unit/V101_LOOP_AREAS/test_area_wave_rows.gd",
-        "tests/unit/V101_LOOP_AREAS/test_area_xp_multiplier_field.gd"
+        "tests/unit/V101_LOOP_AREAS/test_area_xp_multiplier_field.gd",
+        "tests/integration/V101_LOOP_AREAS/test_area_unlock_gate.gd",
+        "tests/integration/V101_LOOP_AREAS/test_area_return.gd",
+        "tests/integration/V101_LOOP_AREAS/test_area_progress_reopen.gd"
       ]
     },
     {
