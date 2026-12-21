@@ -38,6 +38,6 @@ func valid_for(primary: EffectivePrimarySnapshot, character_level: int) -> bool:
 
 
 func qualifies_for(definition: ActionDef) -> bool:
-	return (definition != null and definition.impact_offsets.is_empty()
+	return (definition != null and definition.area_shape == null and definition.impact_offsets.is_empty()
 		and V101WeaponMasteryRules.normal_splash_eligible(
 			_family_id, _effective_level, definition.origin_family_id, definition.category, false))

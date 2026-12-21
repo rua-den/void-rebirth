@@ -30,6 +30,11 @@ var release_target: Vector2 = Vector2.ZERO
 var frozen_heading: Vector2 = Vector2.ZERO
 ## A child emitted after that initial aim sample, with no new target lookup.
 var carries_frozen_heading: bool = false
+## Detached area schedule created at accepted start; never re-read from ActionDef.
+var area_telegraph: TelegraphedImpact
+var area_zone: GroundZone
+var area_max_targets: int = 0
+var area_zone_coefficient_bps: int = 0
 
 
 static func pending(p_source: ActorRef, p_target: ActorRef, def: ActionDef) -> ActionInstance:
@@ -64,6 +69,10 @@ func duplicate_instance() -> ActionInstance:
 	copy.release_target = release_target
 	copy.frozen_heading = frozen_heading
 	copy.carries_frozen_heading = carries_frozen_heading
+	copy.area_telegraph = area_telegraph.duplicate_impact() if area_telegraph != null else null
+	copy.area_zone = area_zone.duplicate_zone() if area_zone != null else null
+	copy.area_max_targets = area_max_targets
+	copy.area_zone_coefficient_bps = area_zone_coefficient_bps
 	return copy
 
 

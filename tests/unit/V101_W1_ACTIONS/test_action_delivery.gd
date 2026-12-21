@@ -40,6 +40,24 @@ func _def(projectile: bool) -> ActionDef:
 		def.projectile_expiry_ticks = 60
 	return def
 
+func _area_def(with_zone: bool = true) -> ActionDef:
+	var def := ActionDef.new()
+	def.action_id = &"fixture_area_delivery"
+	def.origin_family_id = &"sword"
+	def.cooldown_group = def.action_id
+	def.delivery_kind = ActionDef.INSTANT
+	def.range_units = 90.0
+	def.windup_ticks = 30
+	def.recovery_ticks = 1
+	def.coefficient_bps = 10000
+	def.area_shape = ImpactShape.circle(Vector2.ZERO, 20.0)
+	def.area_max_targets = 2
+	if with_zone:
+		def.area_zone_duration_ticks = 60
+		def.area_zone_pulse_interval_ticks = 30
+		def.area_zone_coefficient_bps = 1000
+	return def
+
 
 func _step(scheduler: ActionScheduler, delivery: ActionDelivery, actors: Dictionary, tick: int) -> Array[ActionImpact]:
 	var diag := ValidationResult.new()
@@ -101,6 +119,68 @@ func test_wand_flight_survives_cancel_and_caster_removal() -> void:
 	assert_eq(b.state.hp(), 215)
 	assert_eq(delivery.flight_count(), 0)
 	assert_eq(_step(scheduler, delivery, actors, 131).size(), 0)
+
+
+func test_area_zone_is_detached_from_release_alias_after_primary_admission() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.ENEMY, Vector2(30, 0), 500)
+	var actors := {1: a, 2: b}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	scheduler.submit(a.actor(), b.actor(), _area_def())
+	for tick: int in range(100, 130):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(130, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	var impacts := delivery.advance(130, releases, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(impacts.size(), 1)
+	assert_eq(b.state.hp(), 400)
+	releases[0].area_zone.cancel()
+	assert_eq(_step(scheduler, delivery, actors, 131).size(), 0)
+	for tick: int in range(132, 160):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	assert_eq(_step(scheduler, delivery, actors, 160).size(), 1)
+	assert_eq(b.state.hp(), 399)
+
+
+func test_preconsumed_area_impact_does_not_admit_a_future_zone() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.ENEMY, Vector2(30, 0), 500)
+	var actors := {1: a, 2: b}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	scheduler.submit(a.actor(), b.actor(), _area_def())
+	for tick: int in range(100, 130):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(130, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(releases.size(), 1)
+	assert_true(releases[0].area_telegraph.impact_is_due_once(130))
+	assert_eq(delivery.advance(130, releases, actors, diag).size(), 0)
+	assert_true(diag.is_valid(), diag.summary())
+	for tick: int in range(131, 161):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	assert_eq(b.state.hp(), 500)
+
+
+func test_area_release_rejects_substituted_zone_schedule() -> void:
+	var a := _actor(1, Combatant.Team.PLAYER, Vector2.ZERO)
+	var b := _actor(2, Combatant.Team.ENEMY, Vector2(30, 0), 500)
+	var actors := {1: a, 2: b}
+	var scheduler := ActionScheduler.create(1, 9)
+	var delivery := ActionDelivery.create(1, 9)
+	scheduler.submit(a.actor(), b.actor(), _area_def())
+	for tick: int in range(100, 130):
+		assert_eq(_step(scheduler, delivery, actors, tick).size(), 0)
+	var diag := ValidationResult.new()
+	var releases := scheduler.advance(130, actors, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	releases[0].area_zone = GroundZone.create(&"substituted", releases[0].area_telegraph.get_shape(), releases[0].source, 9, 130, 60, 30)
+	assert_eq(delivery.advance(130, releases, actors, diag).size(), 0)
+	assert_true(diag.has_code(ActionDelivery.INVALID_RELEASE))
 
 
 func test_projectile_miss_expiry_and_stale_target() -> void:

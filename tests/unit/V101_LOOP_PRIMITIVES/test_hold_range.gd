@@ -63,3 +63,32 @@ func test_zero_radius_leash_is_exact_even_for_sub_epsilon_band() -> void:
 	var target := ActorRef.create(1, 2)
 	assert_null(HoldRange.plan(1, actor, Vector2.ZERO, target, Vector2.ZERO,
 		0.005, 0.009, Vector2(10, 10), Vector2.ZERO, 0.0, 120.0))
+
+func test_plan_uses_exact_corner_edge_intersection_when_radial_path_is_blocked() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var move := HoldRange.plan(1, actor, Vector2(6, 9.5), target, Vector2(3.5, 7.5),
+		160.0, 200.0, Vector2(10, 10), Vector2(-4, 8), sqrt(102.25), 55.0)
+	assert_not_null(move)
+	assert_true(move.point.distance_to(Vector2(6, 9.5)) <= 55.0 / float(CombatConstants.TICK_RATE) + 0.0001)
+	assert_gt(move.point.distance_to(Vector2(3.5, 7.5)), Vector2(6, 9.5).distance_to(Vector2(3.5, 7.5)))
+	assert_almost_eq(move.point.y, 10.0, 0.001)
+
+func test_plan_uses_short_legal_edge_step_for_lower_wall_fixture() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var move := HoldRange.plan(1, actor, Vector2(5, -9.5), target, Vector2(0.5, -7.5),
+		160.0, 200.0, Vector2(10, 10), Vector2(2, -11), sqrt(11.25), 55.0)
+	assert_not_null(move)
+	assert_true(move.point.distance_to(Vector2(5, -9.5)) <= 55.0 / float(CombatConstants.TICK_RATE) + 0.0001)
+	assert_gt(move.point.distance_to(Vector2(0.5, -7.5)), Vector2(5, -9.5).distance_to(Vector2(0.5, -7.5)))
+	assert_almost_eq(move.point.y, -10.0, 0.001)
+
+func test_plan_accepts_strictly_better_sub_epsilon_separation() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var move := HoldRange.plan(1, actor, Vector2(600, 0), target, Vector2(450, 0),
+		160.0, 200.0, Vector2(600, 330), Vector2.ZERO, 1000.0, 30.0)
+	assert_not_null(move)
+	assert_gt(move.point.distance_to(Vector2(450, 0)), 150.0)
+	assert_lte(move.point.distance_to(Vector2(600, 0)), 30.0 / float(CombatConstants.TICK_RATE) + 0.0001)

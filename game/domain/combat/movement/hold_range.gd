@@ -31,40 +31,104 @@ static func plan(sequence: int, actor: ActorRef, actor_position: Vector2, target
 	if away.length_squared() <= EPS * EPS:
 		away = Vector2.RIGHT # deterministic coincident-target axis
 	var desired_distance := preferred_max if distance < preferred_min else preferred_min
-	var destination := target_position + away * desired_distance
-	destination = _bounded_destination(destination, actor_position, arena_half_extents, leash_center, leash_radius)
+	var destination := _bounded_destination(target_position + away * desired_distance,
+		actor_position, arena_half_extents, leash_center, leash_radius)
 	if _improves(destination, actor_position, target_position, distance, preferred_min, preferred_max):
 		return MoveIntent.toward_point(sequence, actor, destination, 0.0)
-	# A radial retreat can be blocked by an arena edge while a perpendicular
-	# retreat remains legal. Try +90 then -90 in a stable order.
-	for perpendicular: Vector2 in [Vector2(-away.y, away.x), Vector2(away.y, -away.x)]:
-		var candidate := _lateral_step(actor_position, perpendicular, move_speed,
-			arena_half_extents, leash_center, leash_radius)
-		if _improves(candidate, actor_position, target_position, distance, preferred_min, preferred_max):
-			return MoveIntent.toward_point(sequence, actor, candidate, 0.0)
+	destination = _best_legal_step(actor_position, target_position, distance, preferred_min,
+		preferred_max, move_speed, arena_half_extents, leash_center, leash_radius)
+	if destination.is_finite():
+		return MoveIntent.toward_point(sequence, actor, destination, 0.0)
 	return null
 
 static func _improves(destination: Vector2, actor_position: Vector2, target_position: Vector2,
 		distance: float, preferred_min: float, preferred_max: float) -> bool:
-	if not destination.is_finite() or destination.distance_to(actor_position) <= EPS:
+	if not destination.is_finite() or destination.distance_to(actor_position) <= CombatConstants.EPS:
 		return false
 	var new_distance := destination.distance_to(target_position)
-	return (distance < preferred_min and new_distance > distance + EPS) \
-		or (distance > preferred_max and new_distance < distance - EPS)
+	return (distance < preferred_min and new_distance > distance) \
+		or (distance > preferred_max and new_distance < distance)
 
-static func _lateral_step(actor_position: Vector2, perpendicular: Vector2, move_speed: float,
-		extents: Vector2, center: Vector2, radius: float) -> Vector2:
+static func _best_legal_step(actor_position: Vector2, target_position: Vector2, distance: float,
+		preferred_min: float, preferred_max: float, move_speed: float, extents: Vector2,
+		center: Vector2, radius: float) -> Vector2:
 	var step := move_speed / float(CombatConstants.TICK_RATE)
-	var candidate := actor_position + perpendicular * step
-	# This is deliberately a one-tick fallback, not a radial destination.
-	candidate = Vector2(clampf(candidate.x, -extents.x, extents.x), clampf(candidate.y, -extents.y, extents.y))
-	var offset := candidate - center
-	if offset.length() > radius:
-		candidate = center + offset.limit_length(radius)
-	if not candidate.is_finite() or absf(candidate.x) > extents.x + EPS or absf(candidate.y) > extents.y + EPS \
-		or not _inside_leash(candidate, center, radius):
-		return Vector2.INF
-	return candidate
+	var candidates: Array[Vector2] = [actor_position]
+	var toward := target_position - actor_position
+	if toward.length_squared() > EPS * EPS:
+		toward = toward.normalized()
+		candidates.append(actor_position + toward * step)
+		candidates.append(actor_position - toward * step)
+	# The feasible set is box ∩ leash disk ∩ one-tick speed disk. Its extrema
+	# occur at circle/edge intersections or at a circle point facing the target.
+	for boundary: Dictionary in [
+		{"center": actor_position, "radius": step}, {"center": center, "radius": radius}]:
+		var circle_center: Vector2 = boundary["center"]
+		var circle_radius: float = boundary["radius"]
+		if circle_radius > EPS:
+			var circle_toward := target_position - circle_center
+			if circle_toward.length_squared() <= EPS * EPS:
+				circle_toward = Vector2.RIGHT
+			for direction: Vector2 in [circle_toward, -circle_toward, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+				candidates.append(circle_center + direction.normalized() * circle_radius)
+			for x: float in [-extents.x, extents.x]:
+				for point: Vector2 in _circle_line_intersections(circle_center, circle_radius, Vector2(x, 0), Vector2.DOWN):
+					candidates.append(point)
+			for y: float in [-extents.y, extents.y]:
+				for point: Vector2 in _circle_line_intersections(circle_center, circle_radius, Vector2(0, y), Vector2.RIGHT):
+					candidates.append(point)
+	for corner: Vector2 in [Vector2(-extents.x, -extents.y), Vector2(-extents.x, extents.y),
+		Vector2(extents.x, -extents.y), Vector2(extents.x, extents.y)]:
+		candidates.append(corner)
+	var circle_points := _circle_intersections(actor_position, step, center, radius)
+	for point: Vector2 in circle_points:
+		candidates.append(point)
+	var best := Vector2.INF
+	var best_distance := -INF if distance < preferred_min else INF
+	for candidate: Vector2 in candidates:
+		if not _legal_step(candidate, actor_position, extents, center, radius, step):
+			continue
+		var candidate_distance := candidate.distance_to(target_position)
+		if not _improves(candidate, actor_position, target_position, distance, preferred_min, preferred_max):
+			continue
+		if (distance < preferred_min and candidate_distance > best_distance + CombatConstants.EPS) \
+			or (distance > preferred_max and candidate_distance < best_distance - CombatConstants.EPS):
+			best = candidate
+			best_distance = candidate_distance
+	return best
+
+static func _legal_step(point: Vector2, actor_position: Vector2, extents: Vector2,
+		center: Vector2, radius: float, step: float) -> bool:
+	return point.is_finite() and point.distance_to(actor_position) > CombatConstants.EPS \
+		and point.distance_to(actor_position) <= step + EPS \
+		and absf(point.x) <= extents.x + EPS and absf(point.y) <= extents.y + EPS \
+		and _inside_leash(point, center, radius)
+
+static func _circle_line_intersections(circle_center: Vector2, circle_radius: float,
+		line_point: Vector2, line_direction: Vector2) -> Array[Vector2]:
+	var normal := Vector2(-line_direction.y, line_direction.x).normalized()
+	var signed := (circle_center - line_point).dot(normal)
+	var along := (circle_center - line_point) - normal * signed
+	var reach := circle_radius * circle_radius - signed * signed
+	if reach < -EPS:
+		return []
+	var tangent := sqrt(maxf(0.0, reach))
+	return [line_point + along + line_direction.normalized() * tangent,
+		line_point + along - line_direction.normalized() * tangent]
+
+static func _circle_intersections(first_center: Vector2, first_radius: float,
+		second_center: Vector2, second_radius: float) -> Array[Vector2]:
+	var delta := second_center - first_center
+	var distance := delta.length()
+	if distance <= EPS or distance > first_radius + second_radius + EPS \
+		or distance < absf(first_radius - second_radius) - EPS:
+		return []
+	var axis := delta / distance
+	var along := (first_radius * first_radius - second_radius * second_radius + distance * distance) / (2.0 * distance)
+	var height := sqrt(maxf(0.0, first_radius * first_radius - along * along))
+	var base := first_center + axis * along
+	var perpendicular := Vector2(-axis.y, axis.x) * height
+	return [base + perpendicular, base - perpendicular]
 
 static func _bounded_destination(point: Vector2, actor_position: Vector2, extents: Vector2,
 		center: Vector2, radius: float) -> Vector2:

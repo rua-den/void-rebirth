@@ -2,6 +2,44 @@
 
 Resume here after the W2 merge. Commit locally. The owner pushes.
 
+## P1 follow-up on local `dev`
+
+The owner selected WP03b and WP05 for integration from `4dbefd3a818253465bdbf2e57cedd3d749930266`. Both are now integrated on local `dev`. WP03 remains on its own branch by owner decision.
+
+**WP05 is integrated.** The owner authorized additional fixes for level-bearing starts, legacy validation, wave completion and Farm cadence. The final task revision `836835ff046125ebb6f17fab5b459673bbdd6300` passed independent review, 113/113 focused tests and 2/2 separate F07 scenario checks. The serialized WP05 assignment included `ConquestRun` and `ConquestEvent` so that the existing wave scheduler owns the transitions and events identify their area, character, attempt and session.
+
+With `AreaCatalog`, a boss clear and the next area's level threshold (10 or 20) are both required. After an Area 01 clear at level 9, starting Conquest or Farm at level 10 now unlocks Area 02. A rejected start leaves the level and unlocks unchanged. The service supports return to a cleared area, boss replay, targeted Farm and detached progression snapshots. WP11 still owns profile persistence.
+
+| Path | Boss wave | Farm wave | Boss to Farm | Between Farm cycles |
+|---|---:|---:|---:|---:|
+| W2 plain `WorldCatalog` | 30 | 20 | 180 ticks | 120 ticks |
+| Opt-in `AreaCatalog` Area 01 | 30 | 20 | 180 ticks | 180 ticks |
+| Opt-in `AreaCatalog` Areas 02–03 | 21 | 15 | 180 ticks | 180 ticks |
+
+Legacy runs bind an empty area ID. The W2 service keeps the stock terminal and Farm waves even for injected metadata. The W2 tests cover both sides of each transition at ticks 119/120 and 179/180. The opt-in post-boss Farm test covers ticks 179/180. A direct opt-in Farm assertion at that same boundary remains a nonblocking review suggestion. The orchestrator also repeated the previously failing Godot probes for a populated placeholder, an injected final wave of 31 and the two Farm entry paths. See `D:/stu/void-rebirth-recovery/p1/build-836835ff046125ebb6f17fab5b459673bbdd6300/orchestrator-probe/` for the three logs.
+
+Merge `45415cf5c116d1c6048fb24ff9ca33d0a6185cf7` combined `685dfa9d1dd4c7294cdf9247ae20263a55b5bf8c` with WP05. Revision `d94abbf685fe570b9f4301cfdaecea782fc99181` registered all three integration scripts in `V101_LOOP_AREAS`. The independent integration review passed. All six area scripts ran without overrides, including 27 new cases. The six-suite retest passed 113/113 across F07, F08, F09, W2 cadence, areas and combat primitives. For each reviewed revision, see `tester/result.json` and `review.md` in `D:/stu/void-rebirth-recovery/p1/build-<head>/`.
+
+The clean Windows headless run at `d94abbf685fe570b9f4301cfdaecea782fc99181` passed 65 suites and 1,502/1,502 tests. `python tools/bootstrap/check.py --output D:/stu/void-rebirth-recovery/p1/build-d94abbf685fe570b9f4301cfdaecea782fc99181/gate` exited 0 with Godot 4.8 Standard and GUT 9.7.1. All seven negative controls detected their intended failures. Compared with the WP03b gate, only the area suite count changed (12 to 39). The MVP and W2 launch smokes reported the same 9 and 2 ObjectDB instances at exit. The PERF1 polygon warning also recurred.
+
+The automation result is PASS. The feature verdict remains BLOCKED pending target Windows visual evidence and independent criterion-level verification. Rendered qualification, physical iGPU, export and P1 organic pacing were NOT_RUN. This integration retains the single W2 launch route and v2 save format. Areas 02–03 still need live content and Director integration.
+
+**WP03b is integrated.** The primitive revision `ee2bc62bb671efc88e2ffd922f5ec44077691747` passed 16/16 focused tests. The final delivery revision `fe67b2e748beffa3fce3b3eaf1805f28ea5cc2d6` passed independent review with no open must-fix. The independent Tester passed 218/218 on a clean checkout across `V101_LOOP_PRIMITIVES`, `V101_W1_ACTIONS`, `V101_W2_PRE_DEFENSE_MATH`, `V101_W2_CADENCE_MATRIX` and `V101_W2_MASTERY`. The clean report in `tester-clean/result.json` supersedes the earlier run with an untracked test helper. See `review.md` in the same build directory for the growth and dependency check.
+
+WP03b adds four area shapes (circle, cone, line and ring), a warning at accepted start and optional damaging ground zones. The scheduler freezes the center and aim, checks the speed-adjusted warning before spending resources (30 ticks, 45 for bosses) and publishes the geometry on `ACTION_STARTED`. Delivery selects living hostiles by distance then actor ID, applies the cap and uses the existing damage path. An admitted zone retains the source team after caster removal, reevaluates targets per pulse and ends with its duration or the attempt. W2 mastery splash remains limited to eligible ordinary attacks.
+
+The opt-in contract is one area per typed `INSTANT` action. Circle and cone variants use the same code. This batch adds no boss definitions, warning graphics, UI, schema or new playable areas.
+
+The reviewer left a nonblocking hardening item in `ActionDelivery._valid_release`. A direct caller can replace an entire telegraph on a detached release with different geometry before admission. The host passes trusted scheduler output directly. Bind the telegraph to the accepted warning before exposing that boundary to untrusted callers.
+
+The Windows headless gate at `fe67b2e748beffa3fce3b3eaf1805f28ea5cc2d6` passed 65 suites and 1,475/1,475 tests on Godot 4.8 Standard and GUT 9.7.1. `python tools/bootstrap/check.py --output D:/stu/void-rebirth-recovery/p1/build-fe67b2e748beffa3fce3b3eaf1805f28ea5cc2d6/gate` exited 0 on a clean checkout. All seven negative controls exited 1 as expected and passed detection. See `gate/result.json`, suite XML and logs under that build. The 24 additional cases cover primitives (+20), action delivery (+3) and mastery (+1).
+
+The MVP and W2 launch smokes still reported 9 and 2 ObjectDB instances at exit. PERF1 repeated the polygon triangulation warning. The earlier gate has the same warning counts. The report keeps `feature_verdict` at `BLOCKED` pending target Windows visual evidence and independent criterion-level verification. Rendered qualification, physical iGPU, export and organic pacing were NOT_RUN. The P1 phase remains open.
+
+**WP03 is held separately.** `task/p1-wp03` at `0b428c1b7bed1df26fa08644eafaef62c405df7d` passed 104/104 focused tests, yet independent review still found a movement defect after the three rounds in [EXECUTION §10.1](../v1.0.1/continuous-loop/EXECUTION.md). N11 frontal reduction has no open review finding. N12 can skip a legal retreat when both the arena and the leash constrain movement. Keep both primitives out of this integration per the owner's decision. When resuming, keep `ActionDamageMath` pre-defense preparation separate from the actual defense and minimum-one floor in `DamageFormula.compute`.
+
+To reproduce the remaining N12 defect, put the actor at `(6, 9.5)` and the target at `(3.5, 7.5)`. Use arena half-extents `(10, 10)`, leash center `(-4, 8)`, radius `sqrt(102.25)`, speed 55 and band 160–200. The planner returns no intent. A step to `(5.75, 10)` stays within both limits and increases separation throughout the step. The independent test report and review record are in `D:/stu/void-rebirth-recovery/p1/build-0b428c1b7bed1df26fa08644eafaef62c405df7d/`. A future authorized fix must reconcile the shared delivery changes with WP03b and obtain new test and review results at the resulting revision.
+
 ## P1 opening batch on local `dev`
 
 After the owner merged the W2 line, `dev` and `develop/v1.0.1` both resolved over HTTPS to `1f4c14c654807aee5324ff5e52bb42fb2381f8ca`. Use `dev` for this batch. The previous packaged build remains on the W2 snapshot.
@@ -22,8 +60,8 @@ The MVP and W2 launch smokes reported 9 and 2 ObjectDB instances at exit, respec
 
 ## Next work
 
-1. P1-WP03 can follow WP02. Schedule frontal reduction and range holding separately from WP03b because they share simulation files. Split WP03b before dispatch. The planned `ActionDamageMath` hook prepares pre-defense amounts. `ActorCombatState.apply_damage` sends both damage paths to `DamageFormula.compute`, where defense and the minimum-one floor actually apply. Scope those files before adding N11.
-2. P1-WP05 can follow WP01. Keep the W2 saved Area 02 unlock and the durable Warden proof intact. Coordinate new field lists with WP07a and WP11. The live save is v2 because P0-WP07 was skipped. `V101ProfileSaveCodec._validate_world` only accepts 01 and 02, and `V101FirstAdvancement.from_durable_world` ties the Warden proof to exactly those two IDs. `MvpGame`, `WorldSelectionService`, `ConquestDirector` and `ConquestRun` still use the stock final or Farm waves. Resolve that difference from the planned v3 input before any schema work.
+1. WP04 depends on the held WP03. Before using the new area primitives for bosses, supply the boss definitions and handle Mire Matron's three simultaneous circles. Short player telegraphs and standalone zones need separate P2 coverage.
+2. Keep the W2 saved Area 02 unlock and durable Warden proof intact. Coordinate area fields with WP07a and WP11. The live save is v2 because P0-WP07 was skipped. `V101ProfileSaveCodec._validate_world` only accepts 01 and 02, and `V101FirstAdvancement.from_durable_world` ties the Warden proof to exactly those two IDs. Reconcile v2 with the planned v3 input before any migration. New areas still need the Director, playable content and presentation.
 3. Skip P1-WP06 unless the owner confirms EXT-05. Hollow Warden remains the Foundation Boss. Keep W3, public release and physical iGPU qualification separate.
 4. Keep the P0-WP13 reward cost waiver, S-4 (getters with side effects), WP12-N1, Pack capacity and loot findings, early Rank I picker and stale equipment hint open. See [EXECUTION §13](../v1.0.1/continuous-loop/EXECUTION.md) for the P0 baseline. The earlier handoff mentioned S-5 without a definition. Do not infer a new task from that label.
 

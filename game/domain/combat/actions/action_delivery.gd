@@ -27,6 +27,7 @@ var _last_tick: int = -1
 var _released_by_source: Dictionary = {}
 var _flights: Dictionary = {}
 var _first_contact_flight_count: int = 0
+var _zones: Dictionary = {}
 
 
 static func create(generation: int, attempt_id: int) -> ActionDelivery:
@@ -90,6 +91,24 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			# Keep the old scalar storage when the consumed ordinal is zero.
 			_released_by_source[source_id] = (release.sequence if release.impact_index == 0
 				else PackedInt64Array([release.sequence, release.impact_index]))
+		if release.area_telegraph != null:
+			if source == null or not source.is_alive():
+				continue
+			var area_targets := release.area_telegraph.query_targets(_area_candidates(combatants), int(source.team),
+				release.area_max_targets, _generation, _attempt_id)
+			if release.area_telegraph.impact_is_due_once(tick):
+				# Admit the lingering schedule only with its accepted primary impact,
+				# and retain detached state so callers cannot cancel/preconsume it.
+				if release.area_zone != null:
+					_zones[release.delivery_key()] = {"zone": release.area_zone.duplicate_zone(), "action": release.duplicate_instance(),
+						"source_team": int(source.team)}
+				for area_index: int in area_targets.size():
+					var target: ActorRef = area_targets[area_index]
+					var area_hit := ActionImpact.create(release, tick)
+					area_hit.contact_target = target.duplicate_ref()
+					area_hit.area_target_order = area_index
+					outcomes.append(area_hit)
+			continue
 		var impact := ActionImpact.create(release, tick)
 		impact.miss_reason = _target_status(release, combatants, false)
 		if release.definition.delivery_kind == ActionDef.PROJECTILE and impact.miss_reason == &"":
@@ -105,9 +124,15 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 					_first_contact_flight_count += 1
 				continue
 		outcomes.append(impact)
+	_collect_zone_pulses(tick, combatants, outcomes)
 	# Stable order across due flights and new contact/instant releases. Every
 	# eligibility check above completed before any HP write, preserving mutual kills.
-	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool: return ActionInstance.before(a.action, b.action))
+	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool:
+		if ActionInstance.before(a.action, b.action):
+			return true
+		if ActionInstance.before(b.action, a.action):
+			return false
+		return a.area_target_order < b.area_target_order)
 	var secondary: Array[PendingMasterySplash] = []
 	for impact: ActionImpact in outcomes:
 		if impact.miss_reason != &"":
@@ -137,6 +162,59 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		queued.outcome.damage = damage
 		outcomes.append(queued.outcome)
 	return outcomes
+
+
+func _area_candidates(combatants: Dictionary) -> Array[Dictionary]:
+	var candidates: Array[Dictionary] = []
+	var ids: Array[int] = []
+	for id: int in combatants:
+		ids.append(id)
+	ids.sort()
+	for id: int in ids:
+		var body: Combatant = combatants[id]
+		if not body.state.uses_typed_stats():
+			continue
+		candidates.append({"actor": body.actor(), "position": body.position, "team": int(body.team), "alive": body.is_alive()})
+	return candidates
+
+
+func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[ActionImpact]) -> void:
+	if _zones.is_empty():
+		return
+	var candidates: Array[Dictionary] = []
+	var candidates_ready := false
+	for key: Variant in _zones.keys():
+		var row: Dictionary = _zones[key]
+		var zone: GroundZone = row["zone"]
+		var parent: ActionInstance = row["action"]
+		var source_team: int = int(row.get("source_team", -1))
+		if not zone.matches_attempt(_attempt_id) or source_team < 0:
+			_zones.erase(key)
+			continue
+		var expired := tick >= zone.get_start_tick() + zone.get_duration_ticks()
+		var due := zone.pulse_due(tick, _attempt_id)
+		if not due:
+			if expired:
+				_zones.erase(key)
+			continue
+		if not candidates_ready:
+			candidates = _area_candidates(combatants)
+			candidates_ready = true
+		var targets := zone.pulse_targets(tick, candidates, source_team, parent.area_max_targets, _generation, _attempt_id)
+		if not targets.is_empty():
+			var pulse_index := zone.pulse_count()
+			for target_index: int in targets.size():
+				var target: ActorRef = targets[target_index]
+				var pulse := parent.duplicate_instance()
+				pulse.release_tick = tick
+				pulse.impact_index = pulse_index
+				pulse.released = true
+				var area_hit := ActionImpact.create(pulse, tick)
+				area_hit.contact_target = target.duplicate_ref()
+				area_hit.area_target_order = target_index
+				outcomes.append(area_hit)
+		if expired:
+			_zones.erase(key)
 
 
 ## Reserve exactly one distinct living hostile using the same post-movement
@@ -316,6 +394,27 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 		return false
 	if release.start_tick < 0 or release.start_tick > tick or release.end_tick < tick:
 		return false
+	if release.definition.area_shape != null:
+		if (release.area_telegraph == null or not release.area_telegraph.matches_attempt(_attempt_id)
+				or not release.area_telegraph.get_source().equals(release.source)
+				or release.area_telegraph.get_impact_tick() != tick
+				or release.area_max_targets <= 0):
+			return false
+		if release.area_max_targets != release.definition.area_max_targets:
+			return false
+		if release.area_zone != null and (not release.area_zone.matches_attempt(_attempt_id)
+				or not release.area_zone.get_source().equals(release.source)
+				or release.area_zone.get_identity() != release.area_telegraph.get_identity()
+				or release.area_zone.get_start_tick() != release.area_telegraph.get_impact_tick()
+				or release.area_zone.get_duration_ticks() != release.definition.area_zone_duration_ticks
+				or release.area_zone.get_pulse_interval_ticks() != release.definition.area_zone_pulse_interval_ticks
+				or release.area_zone_coefficient_bps != release.definition.area_zone_coefficient_bps
+				or not _same_shape(release.area_zone.get_shape(), release.area_telegraph.get_shape())):
+			return false
+	elif release.area_telegraph != null or release.area_zone != null:
+		return false
+	if (release.definition.area_zone_duration_ticks > 0) != (release.area_zone != null):
+		return false
 	if release.source.generation != _generation or release.target.generation != _generation or release.source.equals(release.target):
 		return false
 	if not release.release_origin.is_finite() or not release.release_target.is_finite() or not release.definition.validate().is_valid():
@@ -333,7 +432,7 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 			return false
 	elif release.carries_frozen_heading or release.frozen_heading != Vector2.ZERO:
 		return false
-	if not release.carries_frozen_heading and not TargetSelector.within_reach(
+	if release.definition.area_shape == null and not release.carries_frozen_heading and not TargetSelector.within_reach(
 			release.release_origin, release.release_target, release.definition.range_units):
 		return false
 	var speed: int = release.source_stats.projectile_speed
@@ -349,11 +448,20 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 	return _damage_request(release, release.target).validate().is_valid()
 
 
+static func _same_shape(left: ImpactShape, right: ImpactShape) -> bool:
+	return (left != null and right != null and left.kind == right.kind and left.center == right.center
+		and left.facing == right.facing and left.radius == right.radius
+		and left.inner_radius == right.inner_radius and left.range_units == right.range_units
+		and left.width == right.width and left.half_angle_radians == right.half_angle_radians)
+
 static func _damage_request(action: ActionInstance, victim: ActorRef, target: Combatant = null,
 		impact: ActionImpact = null, combatants: Dictionary = {}) -> DamageRequest:
+	var coefficient := action.definition.coefficient_bps
+	if action.impact_index > 0 and action.area_zone_coefficient_bps > 0:
+		coefficient = action.area_zone_coefficient_bps
 	var request := DamageRequest.create_v101(
 		action.source, victim, action.source_stats,
-		action.definition.damage_channel, action.definition.coefficient_bps
+		action.definition.damage_channel, coefficient
 	)
 	if action.definition.uses_pre_defense_math():
 		# Unsent or missed ordinals do not redistribute their share.

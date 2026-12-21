@@ -274,3 +274,16 @@ func test_splash_policy_uses_start_snapshot_normal_same_family_and_is_nonrecursi
 	assert_false(Rules.normal_splash_eligible(&"dagger", 8, &"dagger", ActionDef.NORMAL, true))
 	assert_false(Rules.normal_splash_eligible(&"dagger", 81, &"dagger", ActionDef.NORMAL, false))
 	assert_false(Rules.normal_splash_eligible(&"", 8, &"", ActionDef.NORMAL, false))
+
+
+func test_stamped_mastery_never_qualifies_area_normal_or_zone_pulses() -> void:
+	var area := ActionDef.new()
+	area.category = ActionDef.NORMAL
+	area.origin_family_id = &"sword"
+	area.area_shape = ImpactShape.circle(Vector2.ZERO, 20.0)
+	var stamp := W2MasteryCombatStamp.create(&"sword", 8)
+	var ordinary := ActionDef.new()
+	ordinary.category = ActionDef.NORMAL
+	ordinary.origin_family_id = &"sword"
+	assert_true(stamp.qualifies_for(ordinary))
+	assert_false(stamp.qualifies_for(area))

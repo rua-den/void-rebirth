@@ -57,6 +57,14 @@ var stop_on_lost_target: bool = false
 var stop_on_invalid_original_target: bool = false
 ## Opt-in multi-impact first-contact projectile: retain the first valid aim heading.
 var freeze_projectile_heading: bool = false
+## Optional shared N1/N6 area delivery. Only INSTANT actions may opt in.
+var area_shape: ImpactShape
+var area_center_source: bool = false
+var area_max_targets: int = 0
+var area_boss: bool = false
+var area_zone_duration_ticks: int = 0
+var area_zone_pulse_interval_ticks: int = 0
+var area_zone_coefficient_bps: int = 0
 
 
 func validate() -> ValidationResult:
@@ -134,6 +142,19 @@ func validate() -> ValidationResult:
 				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "cancel_windows", "Expected ordered nonoverlapping half-open windows.")
 			previous_end = window.y
 	_validate_impact_plan(result, source)
+	if area_shape != null:
+		if delivery_kind != INSTANT or area_max_targets <= 0 or not area_shape.is_valid():
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area delivery requires a valid INSTANT shape and positive target cap.")
+		if uses_pre_defense_math():
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area delivery does not support supplemental or split pre-defense math.")
+		if area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0:
+			if area_zone_duration_ticks <= 0 or area_zone_pulse_interval_ticks <= 0 or area_zone_pulse_interval_ticks > area_zone_duration_ticks or area_zone_duration_ticks > ActionTiming.MAX_BASE_TICKS:
+				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone", "Zone duration and pulse interval must be bounded positive ticks.")
+		if area_zone_coefficient_bps != 0 and (area_zone_duration_ticks <= 0 or area_zone_coefficient_bps <= 0 or area_zone_coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_coefficient_bps", "Zone coefficient requires a bounded zone.")
+	else:
+		if area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area options require an area shape.")
 	for successor: StringName in cancel_successors:
 		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
@@ -211,4 +232,11 @@ func duplicate_def() -> ActionDef:
 	copy.stop_on_lost_target = stop_on_lost_target
 	copy.stop_on_invalid_original_target = stop_on_invalid_original_target
 	copy.freeze_projectile_heading = freeze_projectile_heading
+	copy.area_shape = area_shape.duplicate_shape() if area_shape != null else null
+	copy.area_center_source = area_center_source
+	copy.area_max_targets = area_max_targets
+	copy.area_boss = area_boss
+	copy.area_zone_duration_ticks = area_zone_duration_ticks
+	copy.area_zone_pulse_interval_ticks = area_zone_pulse_interval_ticks
+	copy.area_zone_coefficient_bps = area_zone_coefficient_bps
 	return copy

@@ -899,7 +899,11 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool:
 		if a.mastery_secondary != b.mastery_secondary:
 			return not a.mastery_secondary
-		return ActionInstance.before(a.action, b.action))
+		if ActionInstance.before(a.action, b.action):
+			return true
+		if ActionInstance.before(b.action, a.action):
+			return false
+		return a.area_target_order < b.area_target_order)
 	for outcome: ActionImpact in outcomes:
 		if outcome.damage != null and outcome.damage.accepted:
 			var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
@@ -940,11 +944,20 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 	var event := SimEvent.create(kind, _next_event_id, _tick, action.source, action.target, amount, _attempt_id, _character_id)
 	event.typed = true
 	event.action_sequence = action.sequence
-	if not action.impact_ticks.is_empty() and kind in [SimEvent.PROJECTILE_RELEASED, SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
+	if (not action.impact_ticks.is_empty() or action.area_telegraph != null) and kind in [SimEvent.PROJECTILE_RELEASED, SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
 		event.impact_index = action.impact_index
 	event.action_def_id = action.definition.action_id
 	event.origin_family_id = action.definition.origin_family_id
 	event.delivery_kind = action.definition.delivery_kind
+	if action.area_telegraph != null:
+		event.area_telegraph_identity = action.area_telegraph.get_identity()
+		event.area_warning_tick = action.area_telegraph.get_warning_tick()
+		event.area_impact_tick = action.area_telegraph.get_impact_tick()
+		if kind == SimEvent.ACTION_STARTED:
+			event.area_shape = action.area_telegraph.get_shape()
+	event.area_max_targets = action.area_max_targets
+	if action.area_telegraph != null and action.impact_index >= 0:
+		event.area_pulse_index = action.impact_index
 	event.start_tick = action.start_tick
 	event.release_tick = action.release_tick
 	event.end_tick = action.end_tick
