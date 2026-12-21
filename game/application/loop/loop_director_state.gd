@@ -93,6 +93,8 @@ var resume_on_launch: bool = false
 ## Farm checkpoint to restore if the first checkpoint after an advance fails.
 var checkpoint_farm_area: StringName = &""
 var checkpoint_farm_cycle: int = 0
+var checkpoint_after_clear: bool = false
+var progression_facts: Dictionary = {}
 
 func copy() -> LoopDirectorState:
 	var value := LoopDirectorState.new()
@@ -116,6 +118,8 @@ func copy() -> LoopDirectorState:
 	value.resume_on_launch = resume_on_launch
 	value.checkpoint_farm_area = checkpoint_farm_area
 	value.checkpoint_farm_cycle = checkpoint_farm_cycle
+	value.checkpoint_after_clear = checkpoint_after_clear
+	value.progression_facts = progression_facts.duplicate(true)
 	return value
 
 func is_running() -> bool:

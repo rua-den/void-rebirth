@@ -88,3 +88,42 @@ func test_catalog_uses_final_wave_30_21_21() -> void:
 		assert_eq(started.state.wave, 1)
 		var progressed: State.Result = director.transition(started.state, State.Event.event(State.EventType.WAVE_COMPLETED, row[0], 1))
 		assert_eq(progressed.state.wave, 2)
+
+func test_first_clear_uses_fresh_level_and_unlock_facts_through_t5() -> void:
+	var areas := _areas()
+	areas[&"area_01"].cleared = false
+	areas[&"area_02"].unlocked = false
+	areas[&"area_02"].cleared = false
+	var director := Director.new(areas)
+	var started := director.transition(State.new(), State.Event.start(&"area_01", false, 1)).state
+	started.mode = State.Mode.BOSS
+	started.wave = 30
+	assert_eq(started.mode, State.Mode.BOSS)
+	var facts := {&"area_01": {"cleared": true}, &"area_02": {"unlocked": true, "cleared": false, "requires": &"area_01", "band_start": 10}}
+	var clear := State.Event.authoritative(facts, 10)
+	var banner := director.transition(started, clear)
+	assert_eq(banner.state.mode, State.Mode.ADVANCE_BANNER)
+	var ready := director.transition(banner.state, State.Event.ticks(State.EventType.BANNER_TICK, 600))
+	assert_true(ready.state.banner_go_requested)
+	var entered := director.transition(ready.state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED))
+	assert_eq(entered.state.area_id, &"area_02")
+	assert_eq(entered.state.mode, State.Mode.CONQUEST)
+
+func test_level_and_unlock_facts_arriving_during_farm_open_banner_at_boundary() -> void:
+	var areas := _areas()
+	areas[&"area_01"].cleared = false
+	areas[&"area_02"].unlocked = false
+	areas[&"area_02"].cleared = false
+	var director := Director.new(areas)
+	var state := director.transition(State.new(), State.Event.start(&"area_01", false, 1)).state
+	state.mode = State.Mode.BOSS
+	state.wave = 30
+	var below := State.Event.authoritative({&"area_01": {"cleared": true}, &"area_02": {"unlocked": true, "cleared": false, "requires": &"area_01", "band_start": 10}}, 9)
+	state = director.transition(state, below).state
+	assert_eq(state.mode, State.Mode.FARM)
+	var gained := State.Event.event(State.EventType.FARM_CYCLE_COMPLETED)
+	gained.level = 10
+	gained.progression = {&"area_02": {"unlocked": true, "cleared": false, "requires": &"area_01", "band_start": 10}}
+	var banner := director.transition(state, gained)
+	assert_eq(banner.state.mode, State.Mode.ADVANCE_BANNER)
+	assert_eq(banner.state.banner_to, &"area_02")

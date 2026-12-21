@@ -125,7 +125,14 @@ func test_checkpoint_failure_resumes_after_completed_cycle_ten() -> void:
 	state.level = 10
 	var cleared := director.transition(state, State.Event.event(State.EventType.CONQUEST_COMPLETED, &"area_01", 30))
 	assert_eq(cleared.state.mode, State.Mode.ADVANCE_BANNER)
-	var failed := director.transition(cleared.state, State.Event.event(State.EventType.CHECKPOINT_FAILED))
+	var t4_failed := director.transition(cleared.state, State.Event.event(State.EventType.CHECKPOINT_FAILED))
+	assert_eq(t4_failed.state.cycle, 1)
+	var banner := cleared.state
+	banner.cycle = 10
+	var go := director.transition(banner, State.Event.event(State.EventType.GO))
+	var boundary := director.transition(go.state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED))
+	assert_eq(boundary.state.checkpoint_farm_cycle, 10)
+	var failed := director.transition(boundary.state, State.Event.event(State.EventType.CHECKPOINT_FAILED))
 	assert_eq(failed.state.mode, State.Mode.FARM)
 	assert_eq(failed.state.cycle, 11)
 
