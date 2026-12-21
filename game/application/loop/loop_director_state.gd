@@ -3,7 +3,7 @@ extends RefCounted
 ## Detached values exchanged by the pure Loop Director.
 
 enum Mode { IDLE_MENU, CONQUEST, BOSS, RETRY_COUNTDOWN, FARM, BOSS_REMATCH, ADVANCE_BANNER, RIFT }
-enum EventType { START, WAVE_COMPLETED, CONQUEST_COMPLETED, PLAYER_DIED, RETRY_TICK, BANNER_TICK, GO, FARM_CYCLE_COMPLETED, RETURN_TO_MENU, BOSS_REMATCH, CHECKPOINT_FAILED, PAUSE }
+enum EventType { START, WAVE_COMPLETED, CONQUEST_COMPLETED, PLAYER_DIED, RETRY_TICK, BANNER_TICK, GO, FARM_CYCLE_COMPLETED, RETURN_TO_MENU, BOSS_REMATCH, CHECKPOINT_FAILED, PAUSE, CONTINUE }
 
 class Event:
 	var type: EventType
@@ -13,6 +13,8 @@ class Event:
 	var selected_area: StringName = &""
 	var farm: bool = false
 	var level: int = 1
+	var confirmed_clear: bool = true
+	var last_state: StringName = &""
 
 	func _init(p_type: EventType) -> void:
 		type = p_type
@@ -28,6 +30,13 @@ class Event:
 		var value := Event.new(p_type)
 		value.area_id = p_area
 		value.wave = p_wave
+		return value
+
+	static func continue_run(saved_state: StringName, area: StringName, p_level: int = 1) -> Event:
+		var value := Event.new(EventType.CONTINUE)
+		value.selected_area = area
+		value.level = p_level
+		value.last_state = saved_state
 		return value
 
 	static func ticks(p_type: EventType, count: int = 1) -> Event:
@@ -73,6 +82,8 @@ var hint_id: StringName = &""
 var level: int = 1
 var paused: bool = false
 var resume_on_launch: bool = false
+## Farm checkpoint to restore if the first checkpoint after an advance fails.
+var checkpoint_farm_area: StringName = &""
 
 func copy() -> LoopDirectorState:
 	var value := LoopDirectorState.new()
@@ -94,6 +105,7 @@ func copy() -> LoopDirectorState:
 	value.level = level
 	value.paused = paused
 	value.resume_on_launch = resume_on_launch
+	value.checkpoint_farm_area = checkpoint_farm_area
 	return value
 
 func is_running() -> bool:
