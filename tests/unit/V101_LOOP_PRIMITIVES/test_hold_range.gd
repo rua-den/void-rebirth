@@ -121,3 +121,32 @@ func test_plan_wall_band_clipping_mirrors_and_handles_narrow_band() -> void:
 		assert_true(actual.distance_to(target_position) >= 1.1 - 0.0001)
 		assert_true(actual.distance_to(target_position) <= 1.1001 + 0.0001)
 		assert_gt(actual.y, 0.0)
+
+func test_plan_uses_executable_wall_witness_when_first_crossing_is_below_stop_deadzone() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var position := Vector2(10, 0)
+	var target_position := Vector2(9, 1)
+	var move := HoldRange.plan(1, actor, position, target, target_position,
+		1.4145, 1.4147, Vector2(10, 10), Vector2.ZERO, 100.0, 120.0)
+	assert_not_null(move)
+	var actual := MovementRules.step_toward(position, move.point, 120.0, 0.0)
+	assert_true(actual.distance_to(target_position) >= 1.4145 - 0.00001)
+	assert_true(actual.distance_to(target_position) <= 1.4147 + 0.00001)
+	assert_gt(actual.distance_to(position), CombatConstants.EPS)
+	assert_lt(actual.distance_to(position), 0.01)
+	assert_null(HoldRange.plan(2, actor, actual, target, target_position,
+		1.4145, 1.4147, Vector2(10, 10), Vector2.ZERO, 100.0, 120.0))
+
+func test_plan_near_threshold_band_executes_and_no_valid_move_stays_idle() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var near := HoldRange.plan(1, actor, Vector2(10, 0), target, Vector2(9, 1),
+		1.41435, 1.41445, Vector2(10, 10), Vector2.ZERO, 100.0, 120.0)
+	assert_not_null(near)
+	var actual := MovementRules.step_toward(Vector2(10, 0), near.point, 120.0, 0.0)
+	assert_true(actual.distance_to(Vector2(9, 1)) >= 1.41435 - 0.00001)
+	assert_true(actual.distance_to(Vector2(9, 1)) <= 1.41445 + 0.00001)
+	var blocked := HoldRange.plan(1, actor, Vector2(10, 0), target, Vector2(9, 1),
+		1.4145, 1.4147, Vector2(10, 10), Vector2(10, 0), 0.0, 120.0)
+	assert_null(blocked)

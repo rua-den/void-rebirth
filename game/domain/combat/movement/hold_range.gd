@@ -77,6 +77,26 @@ static func _best_legal_step(actor_position: Vector2, target_position: Vector2, 
 			for y: float in [-extents.y, extents.y]:
 				for point: Vector2 in _circle_line_intersections(circle_center, circle_radius, Vector2(0, y), Vector2.RIGHT):
 					candidates.append(point)
+	# Include narrow arcs of each target-band circle against every feasible boundary.
+	for band_radius: float in [preferred_min, preferred_max]:
+		if band_radius > EPS:
+			var band_toward := actor_position - target_position
+			if band_toward.length_squared() <= EPS * EPS:
+				band_toward = Vector2.RIGHT
+			candidates.append(target_position + band_toward.normalized() * band_radius)
+			candidates.append(target_position - band_toward.normalized() * band_radius)
+			for point: Vector2 in _circle_intersections(actor_position, minf(step, 2.0 * CombatConstants.EPS), target_position, band_radius):
+				candidates.append(point)
+			for point: Vector2 in _circle_intersections(actor_position, step, target_position, band_radius):
+				candidates.append(point)
+			for point: Vector2 in _circle_intersections(center, radius, target_position, band_radius):
+				candidates.append(point)
+			for x: float in [-extents.x, extents.x]:
+				for point: Vector2 in _circle_line_intersections(target_position, band_radius, Vector2(x, 0), Vector2.DOWN):
+					candidates.append(point)
+			for y: float in [-extents.y, extents.y]:
+				for point: Vector2 in _circle_line_intersections(target_position, band_radius, Vector2(0, y), Vector2.RIGHT):
+					candidates.append(point)
 	for corner: Vector2 in [Vector2(-extents.x, -extents.y), Vector2(-extents.x, extents.y),
 		Vector2(extents.x, -extents.y), Vector2(extents.x, extents.y)]:
 		candidates.append(corner)
@@ -103,7 +123,45 @@ static func _best_legal_step(actor_position: Vector2, target_position: Vector2, 
 			preferred_min, preferred_max)
 		if crossing.is_finite() and _legal_step(crossing, actor_position, extents, center, radius, step) \
 			and _improves(crossing, actor_position, target_position, distance, preferred_min, preferred_max):
-			return crossing
+			var actual_crossing := MovementRules.step_toward(actor_position, crossing, move_speed, 0.0)
+			var crossing_distance := actual_crossing.distance_to(target_position)
+			if actual_crossing != actor_position and crossing_distance >= preferred_min - EPS \
+				and crossing_distance <= preferred_max + EPS:
+				return crossing
+	var executable := _best_executable_band_candidate(candidates, actor_position, target_position,
+		preferred_min, preferred_max, extents, center, radius, step, distance)
+	if executable.is_finite():
+		return executable
+	return best
+
+static func _best_executable_band_candidate(candidates: Array[Vector2], actor_position: Vector2,
+		target_position: Vector2, preferred_min: float, preferred_max: float, extents: Vector2,
+		center: Vector2, radius: float, step: float, distance: float) -> Vector2:
+	var best := Vector2.INF
+	var best_travel := INF
+	var best_distance := -INF if distance < preferred_min else INF
+	for candidate: Vector2 in candidates:
+		if not _legal_step(candidate, actor_position, extents, center, radius, step):
+			continue
+		var actual := MovementRules.step_toward(actor_position, candidate, step * float(CombatConstants.TICK_RATE), 0.0)
+		var actual_distance := actual.distance_to(target_position)
+		if actual == actor_position or actual_distance < preferred_min - EPS or actual_distance > preferred_max + EPS:
+			continue
+		var travel := actual.distance_to(actor_position)
+		if travel < best_travel - CombatConstants.EPS:
+			best = candidate
+			best_travel = travel
+			best_distance = actual_distance
+			continue
+		if travel > best_travel + CombatConstants.EPS:
+			continue
+		var stronger := (distance < preferred_min and actual_distance > best_distance + CombatConstants.EPS) \
+			or (distance > preferred_max and actual_distance < best_distance - CombatConstants.EPS)
+		var tie_break := is_finite(best_distance) and absf(actual_distance - best_distance) <= CombatConstants.EPS \
+			and (not best.is_finite() or candidate.y > best.y + EPS)
+		if stronger or tie_break:
+			best = candidate
+			best_distance = actual_distance
 	return best
 
 static func _band_crossing(start: Vector2, end: Vector2, target: Vector2, distance: float,
