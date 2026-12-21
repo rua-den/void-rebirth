@@ -144,20 +144,66 @@ func test_boss_rematch_clear_and_death_return_to_farm_without_retry() -> void:
 	assert_eq(director.transition(rematch, State.Event.event(State.EventType.PLAYER_DIED)).state.mode, State.Mode.FARM)
 	assert_eq(director.transition(rematch, State.Event.event(State.EventType.CONQUEST_COMPLETED)).state.mode, State.Mode.FARM)
 
-func test_menu_start_and_continue_use_catalog_progression_not_stale_event_facts() -> void:
-	var areas := _areas()
+func test_authoritative_progression_overrides_constructor_for_start_continue_banner_and_farm() -> void:
+	var areas := {
+		&"area_01": {"unlocked": true, "cleared": false, "next_wave": 1, "final_wave": 30, "band_start": 1},
+		&"area_02": {"unlocked": false, "cleared": false, "next_wave": 1, "final_wave": 21, "band_start": 10, "requires": &"area_01"}
+	}
 	var director := Director.new(areas)
 	var state := director.transition(State.new(), State.Event.start(&"area_01", false, 20)).state
 	state.mode = State.Mode.BOSS
 	state.wave = 30
-	var clear := State.Event.authoritative({&"area_01": {"cleared": true, "next_wave": 30}, &"area_02": {"unlocked": true, "cleared": true, "next_wave": 19}}, 20)
-	var banner := director.transition(state, clear).state
-	var menu := director.transition(banner, State.Event.event(State.EventType.RETURN_TO_MENU)).state
-	var started := director.transition(menu, State.Event.start(&"area_01", false, 20))
-	assert_eq(started.state.mode, State.Mode.CONQUEST)
-	assert_eq(started.state.wave, 1)
-	var continued := director.transition(menu, State.Event.continue_run(&"CONQUEST", &"area_01", 20))
-	assert_eq(continued.state.wave, 1)
+	var clear := State.Event.authoritative({&"area_01": {"cleared": true, "next_wave": 30}, &"area_02": {"unlocked": true, "next_wave": 19}}, 20)
+	var banner_result := director.transition(state, clear)
+	assert_true(banner_result.accepted)
+	assert_eq(banner_result.state.mode, State.Mode.ADVANCE_BANNER)
+	var menu := director.transition(banner_result.state, State.Event.event(State.EventType.RETURN_TO_MENU)).state
+	var farm := director.transition(menu, State.Event.start(&"area_01", true, 20))
+	assert_true(farm.accepted)
+	assert_eq(farm.state.mode, State.Mode.FARM)
+	var conquest := director.transition(menu, State.Event.start(&"area_02", false, 20))
+	assert_true(conquest.accepted)
+	assert_eq(conquest.state.wave, 19)
+	var continued := director.transition(menu, State.Event.continue_run(&"CONQUEST", &"area_02", 20))
+	assert_true(continued.accepted)
+	assert_eq(continued.state.wave, 19)
+	var continued_farm := director.transition(menu, State.Event.continue_run(&"FARM", &"area_01", 20))
+	assert_true(continued_farm.accepted)
+	assert_eq(continued_farm.state.mode, State.Mode.FARM)
+	assert_true(continued_farm.state.progression_facts[&"area_01"][&"cleared"])
+
+	var expired := director.transition(banner_result.state, State.Event.ticks(State.EventType.BANNER_TICK, 300))
+	assert_eq(expired.state.banner_ticks_left, 300)
+	var boundary := director.transition(expired.state, State.Event.ticks(State.EventType.BANNER_TICK, 300))
+	assert_true(boundary.accepted)
+	var entered := director.transition(boundary.state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED))
+	assert_eq(entered.state.area_id, &"area_02")
+	assert_eq(entered.state.wave, 19)
+
+func test_progression_dynamic_fact_types_are_validated() -> void:
+	var director := Director.new(_areas())
+	for facts in [
+		{&"area_01": {"cleared": 1}},
+		{&"area_01": {"unlocked": "true"}},
+		{&"area_01": {"next_wave": "19"}},
+		{&"area_01": {"next_wave": true}}
+	]:
+		var event := State.Event.authoritative(facts, 10)
+		var result := director.transition(State.new(), event)
+		assert_false(result.accepted)
+		assert_eq(result.reason, &"invalid_progression")
+
+func test_level_only_farm_event_uses_existing_progression_facts() -> void:
+	var areas := _areas()
+	areas[&"area_02"].unlocked = false
+	var director := Director.new(areas)
+	var farm := director.transition(State.new(), State.Event.start(&"area_01", true, 9)).state
+	farm.progression_facts = {&"area_02": {"unlocked": true, "cleared": false}}
+	var level_up := State.Event.event(State.EventType.FARM_CYCLE_COMPLETED)
+	level_up.level = 10
+	var result := director.transition(farm, level_up)
+	assert_true(result.accepted)
+	assert_eq(result.state.mode, State.Mode.ADVANCE_BANNER)
 
 func test_farm_boundary_opens_only_on_newly_met_gate() -> void:
 	var areas := _areas()

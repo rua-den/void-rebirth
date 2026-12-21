@@ -26,18 +26,25 @@ func transition(state: State, input: State.Event) -> State.Result:
 		return result
 	result.state = state.copy()
 	result.state.gate_became_eligible = false
+	var was_eligible := false
+	var candidate := &""
 	if not input.progression.is_empty():
 		var incoming_facts: Variant = _normalise_progression(input.progression)
 		if incoming_facts == null:
 			result.reason = &"invalid_progression"
 			return result
-		var candidate := _next_area(state.area_id)
-		var was_eligible := candidate != &"" and _gate_with_facts(candidate, state.level, state.progression_facts)
+		candidate = _next_area(state.area_id)
+		was_eligible = candidate != &"" and _gate_with_facts(candidate, state.level, state.progression_facts)
 		result.state.progression_facts = _merge_progression(result.state.progression_facts, incoming_facts)
-		var incoming_level := maxi(1, input.level) if input.level > 0 else state.level
-		result.state.gate_became_eligible = state.mode == State.Mode.FARM and input.type == State.EventType.FARM_CYCLE_COMPLETED and not was_eligible and candidate != &"" and _gate_with_facts(candidate, incoming_level, result.state.progression_facts)
 	if input.level > 0:
 		result.state.level = maxi(1, input.level)
+	if input.type == State.EventType.FARM_CYCLE_COMPLETED:
+		if candidate == &"":
+			candidate = _next_area(state.area_id)
+		if candidate != &"":
+			if input.progression.is_empty():
+				was_eligible = _gate_with_facts(candidate, state.level, state.progression_facts)
+			result.state.gate_became_eligible = state.mode == State.Mode.FARM and not was_eligible and _gate_with_facts(candidate, result.state.level, result.state.progression_facts)
 	if input.type == State.EventType.PAUSE:
 		result.state.paused = not state.paused
 		result.accepted = true
@@ -113,15 +120,15 @@ func transition_events(state: State, inputs: Array[State.Event]) -> State.Result
 func _start(r: State.Result, e: State.Event) -> void:
 	if r.state.mode != State.Mode.IDLE_MENU:
 		return _reject(r, &"not_menu")
-	if not _selectable(e.selected_area, e.level):
+	if not _selectable(e.selected_area, e.level, r.state.progression_facts):
 		return _reject(r, &"area_not_selectable")
 	var selected := e.selected_area
 	var selected_level := maxi(1, e.level)
 	# Validate farm eligibility before touching any run fields.
-	if e.farm and not _cleared(selected):
+	if e.farm and not _cleared_with_facts(selected, r.state.progression_facts):
 		return _reject(r, &"farm_not_cleared")
 	if not e.farm:
-		var start_wave := _next_wave(selected)
+		var start_wave := _next_wave(selected, r.state.progression_facts)
 		if start_wave <= 0 or start_wave > _final_wave(selected):
 			return _reject(r, &"invalid_next_wave")
 	r.state.area_id = selected
@@ -142,7 +149,7 @@ func _start(r: State.Result, e: State.Event) -> void:
 		_to_farm(r.state, selected, 1)
 		_effect(r, &"start_farm", selected)
 		return _accept(r)
-	var next_wave := _next_wave(selected)
+	var next_wave := _next_wave(selected, r.state.progression_facts)
 	r.state.wave = next_wave
 	r.state.mode = State.Mode.BOSS if r.state.wave == _final_wave(selected) else State.Mode.CONQUEST
 	_effect(r, &"start_conquest", selected, r.state.wave)
@@ -151,7 +158,7 @@ func _start(r: State.Result, e: State.Event) -> void:
 func _continue(r: State.Result, e: State.Event) -> void:
 	if r.state.mode != State.Mode.IDLE_MENU:
 		return _reject(r, &"not_menu")
-	var projected := reopen(e.last_state, e.selected_area, e.level, r.state.death_streak)
+	var projected := reopen(e.last_state, e.selected_area, e.level, r.state.death_streak, r.state.progression_facts)
 	if projected == null:
 		return _reject(r, &"invalid_continue")
 	r.state = projected
@@ -166,10 +173,11 @@ func _continue(r: State.Result, e: State.Event) -> void:
 		_effect(r, &"start_farm", r.state.area_id)
 	_accept(r)
 
-func reopen(last_state: StringName, area_id: StringName, level: int, death_streak: int = 0) -> State:
+func reopen(last_state: StringName, area_id: StringName, level: int, death_streak: int = 0, facts: Dictionary = {}) -> State:
 	var result := State.new()
 	result.level = maxi(1, level)
 	result.death_streak = clampi(death_streak, 0, 99)
+	result.progression_facts = facts.duplicate(true)
 	if not areas.has(area_id):
 		return null
 	var row := _row(area_id)
@@ -178,16 +186,16 @@ func reopen(last_state: StringName, area_id: StringName, level: int, death_strea
 	result.area_id = area_id
 	match last_state:
 		&"CONQUEST":
-			if not _selectable(area_id, result.level): return null
-			var wave_value := _next_wave(area_id)
+			if not _selectable(area_id, result.level, facts): return null
+			var wave_value := _next_wave(area_id, facts)
 			if wave_value <= 0 or wave_value > _final_wave(area_id): return null
 			result.wave = wave_value
 			result.mode = State.Mode.BOSS if wave_value == _final_wave(area_id) else State.Mode.CONQUEST
 		&"FARM":
-			if not _cleared(area_id) or not _selectable(area_id, result.level): return null
+			if not _cleared_with_facts(area_id, facts) or not _selectable(area_id, result.level, facts): return null
 			_to_farm(result, area_id, 1)
 		&"BOSS_REMATCH":
-			if not _cleared(area_id) or not _selectable(area_id, result.level): return null
+			if not _cleared_with_facts(area_id, facts) or not _selectable(area_id, result.level, facts): return null
 			result.mode = State.Mode.BOSS_REMATCH
 			result.wave = _final_wave(area_id)
 		&"IDLE_MENU":
@@ -371,8 +379,8 @@ func _farm_cycle(r: State.Result) -> void:
 		r.effects[-1].cycle = completed_cycle
 	if advancing:
 		var target := r.state.banner_to
-		var next_wave := _next_wave(target)
-		if next_wave <= 0:
+		var next_wave := _next_wave(target, r.state.progression_facts)
+		if next_wave <= 0 or next_wave > _final_wave(target):
 			return _reject(r, &"missing_next_wave")
 		r.state.mode = State.Mode.CONQUEST if next_wave < _final_wave(target) else State.Mode.BOSS
 		r.state.area_id = target
@@ -484,7 +492,14 @@ func _normalise_progression(raw: Dictionary):
 		var dynamic := {}
 		for field in [&"cleared", &"unlocked", &"next_wave"]:
 			if row.has(field):
-				dynamic[field] = row[field]
+				var value: Variant = row[field]
+				if field == &"next_wave":
+					if not value is int or value is bool:
+						return null
+				else:
+					if not value is bool:
+						return null
+				dynamic[field] = value
 		if not dynamic.is_empty():
 			normalised[area] = dynamic
 	return normalised
@@ -548,18 +563,18 @@ func _farm_wave(area: StringName) -> int:
 		return int(row["farm_wave"])
 	return 20 if area == &"area_01" else 15
 
-func _next_wave(area: StringName) -> int:
-	var row := _row(area)
+func _next_wave(area: StringName, facts: Dictionary = {}) -> int:
+	var row := _merged_row(area, facts)
 	return int(row.get("next_wave", 0)) if row.has("next_wave") else 0
 
-func _selectable(area: StringName, level_value: int) -> bool:
-	var row := _row(area)
+func _selectable(area: StringName, level_value: int, facts: Dictionary = {}) -> bool:
+	var row := _merged_row(area, facts)
 	if not areas.has(area) or not row.has("unlocked") or not row.has("band_start"):
 		return false
 	if not bool(row["unlocked"]) or level_value < int(row["band_start"]):
 		return false
 	if row.has("requires") and StringName(str(row["requires"])) != &"":
-		return _cleared(StringName(str(row["requires"])))
+		return _cleared_with_facts(StringName(str(row["requires"])), facts)
 	return true
 
 func _gate(area: StringName, level_value: int) -> bool:
