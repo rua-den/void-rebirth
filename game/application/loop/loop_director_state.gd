@@ -2,7 +2,7 @@ class_name LoopDirectorState
 extends RefCounted
 ## Detached values exchanged by the pure Loop Director.
 
-enum Mode { IDLE_MENU, CONQUEST, BOSS, RETRY_COUNTDOWN, FARM, BOSS_REMATCH, ADVANCE_BANNER, RIFT }
+enum Mode { IDLE_MENU, CONQUEST, BOSS, RETRY_COUNTDOWN, FARM, BOSS_REMATCH, ADVANCE_BANNER }
 enum EventType { START, WAVE_COMPLETED, CONQUEST_COMPLETED, PLAYER_DIED, RETRY_TICK, BANNER_TICK, GO, FARM_CYCLE_COMPLETED, RETURN_TO_MENU, BOSS_REMATCH, CHECKPOINT_FAILED, PAUSE, CONTINUE }
 
 class Event:
@@ -51,7 +51,6 @@ class Effect:
 	var target_area_id: StringName = &""
 	var wave: int = 0
 	var cycle: int = 0
-	var tick_count: int = 0
 	var hint_id: StringName = &""
 	var ticks: int = 0
 
@@ -69,7 +68,6 @@ var area_id: StringName = &""
 var wave: int = 0
 var cycle: int = 0
 var death_streak: int = 0
-var retry_death_streak: int = 0
 var farm_death_streak: int = 0
 var retry_count: int = 0
 var retry_ticks_left: int = 0
@@ -84,6 +82,7 @@ var paused: bool = false
 var resume_on_launch: bool = false
 ## Farm checkpoint to restore if the first checkpoint after an advance fails.
 var checkpoint_farm_area: StringName = &""
+var checkpoint_farm_cycle: int = 0
 
 func copy() -> LoopDirectorState:
 	var value := LoopDirectorState.new()
@@ -92,7 +91,6 @@ func copy() -> LoopDirectorState:
 	value.wave = wave
 	value.cycle = cycle
 	value.death_streak = death_streak
-	value.retry_death_streak = retry_death_streak
 	value.farm_death_streak = farm_death_streak
 	value.retry_count = retry_count
 	value.retry_ticks_left = retry_ticks_left
@@ -106,13 +104,14 @@ func copy() -> LoopDirectorState:
 	value.paused = paused
 	value.resume_on_launch = resume_on_launch
 	value.checkpoint_farm_area = checkpoint_farm_area
+	value.checkpoint_farm_cycle = checkpoint_farm_cycle
 	return value
 
 func is_running() -> bool:
-	return mode in [Mode.CONQUEST, Mode.BOSS, Mode.FARM, Mode.BOSS_REMATCH, Mode.ADVANCE_BANNER, Mode.RIFT]
+	return mode in [Mode.CONQUEST, Mode.BOSS, Mode.FARM, Mode.BOSS_REMATCH, Mode.ADVANCE_BANNER]
 
 func mode_name() -> StringName:
-	return [&"IDLE_MENU", &"CONQUEST", &"BOSS", &"RETRY_COUNTDOWN", &"FARM", &"BOSS_REMATCH", &"ADVANCE_BANNER", &"RIFT"][mode]
+	return [&"IDLE_MENU", &"CONQUEST", &"BOSS", &"RETRY_COUNTDOWN", &"FARM", &"BOSS_REMATCH", &"ADVANCE_BANNER"][mode]
 
 func to_dict() -> Dictionary:
-	return {"mode": mode_name(), "area_id": String(area_id), "wave": wave, "cycle": cycle, "death_streak": death_streak, "retry_death_streak": retry_death_streak, "farm_death_streak": farm_death_streak, "retry_count": retry_count, "retry_ticks_left": retry_ticks_left, "banner_from": String(banner_from), "banner_to": String(banner_to), "banner_ticks_left": banner_ticks_left, "banner_go_requested": banner_go_requested, "hint_id": String(hint_id), "level": level, "resume_on_launch": resume_on_launch}
+	return {"mode": mode_name(), "area_id": String(area_id), "wave": wave, "cycle": cycle, "death_streak": death_streak, "farm_death_streak": farm_death_streak, "retry_count": retry_count, "retry_ticks_left": retry_ticks_left, "banner_from": String(banner_from), "banner_to": String(banner_to), "banner_ticks_left": banner_ticks_left, "banner_go_requested": banner_go_requested, "hint_id": String(hint_id), "level": level, "resume_on_launch": resume_on_launch}

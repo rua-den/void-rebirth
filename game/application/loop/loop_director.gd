@@ -46,6 +46,9 @@ func transition(state: State, input: State.Event) -> State.Result:
 		State.EventType.BOSS_REMATCH: _rematch(result, input)
 		State.EventType.CHECKPOINT_FAILED: _checkpoint_failed(result)
 		_: result.reason = &"unsupported"
+	if not result.accepted:
+		result.state = state.copy()
+		result.effects.clear()
 	return result
 
 func transition_events(state: State, inputs: Array[State.Event]) -> State.Result:
@@ -60,17 +63,17 @@ func transition_events(state: State, inputs: Array[State.Event]) -> State.Result
 				return transition(state, input)
 	var result := State.Result.new()
 	result.state = state.copy()
+	var original := state.copy()
 	var all_effects: Array[State.Effect] = []
 	for input in inputs:
 		result = transition(result.state, input)
 		if not result.accepted:
+			result.state = original
+			result.effects.clear()
 			return result
 		all_effects.append_array(result.effects)
 	result.effects = all_effects
 	return result
-
-func transition_batch(state: State, inputs: Array[State.Event]) -> State.Result:
-	return transition_events(state, inputs)
 
 func _start(r: State.Result, e: State.Event) -> void:
 	if r.state.mode != State.Mode.IDLE_MENU:
@@ -89,14 +92,14 @@ func _start(r: State.Result, e: State.Event) -> void:
 	r.state.area_id = selected
 	r.state.level = selected_level
 	r.state.retry_count = 0
-	r.state.retry_death_streak = 0
 	r.state.farm_death_streak = 0
 	r.state.retry_ticks_left = 0
 	r.state.death_streak = 0
 	r.state.hint_id = &""
 	r.state.cycle = 0
-	r.state.checkpoint_farm_area = &""
 	r.state.retry_farm = false
+	r.state.checkpoint_farm_area = &""
+	r.state.checkpoint_farm_cycle = 0
 	_clear_banner(r.state)
 	if e.farm:
 		_to_farm(r.state, selected, 1)
@@ -109,12 +112,18 @@ func _start(r: State.Result, e: State.Event) -> void:
 	_accept(r)
 
 func _continue(r: State.Result, e: State.Event) -> void:
+	if r.state.mode != State.Mode.IDLE_MENU:
+		return _reject(r, &"not_menu")
 	var projected := reopen(e.last_state, e.selected_area, e.level, r.state.death_streak)
 	if projected == null:
 		return _reject(r, &"invalid_continue")
 	r.state = projected
 	if r.state.mode == State.Mode.CONQUEST or r.state.mode == State.Mode.BOSS:
 		_effect(r, &"start_conquest", r.state.area_id, r.state.wave)
+	elif r.state.mode == State.Mode.BOSS_REMATCH:
+		_effect(r, &"start_boss_rematch", r.state.area_id, r.state.wave)
+	elif r.state.mode == State.Mode.IDLE_MENU:
+		pass
 	else:
 		_effect(r, &"start_farm", r.state.area_id)
 	_accept(r)
@@ -143,6 +152,8 @@ func reopen(last_state: StringName, area_id: StringName, level: int, death_strea
 			if not _cleared(area_id) or not _selectable(area_id, result.level): return null
 			result.mode = State.Mode.BOSS_REMATCH
 			result.wave = _final_wave(area_id)
+		&"IDLE_MENU":
+			result.mode = State.Mode.IDLE_MENU
 		_:
 			return null
 	return result
@@ -160,10 +171,11 @@ func _wave(r: State.Result, e: State.Event) -> void:
 		r.state.wave = _final_wave(r.state.area_id)
 	else:
 		r.state.wave = done + 1
-	r.state.retry_death_streak = 0
 	r.state.retry_count = 0
 	r.state.death_streak = 0
 	r.state.retry_farm = false
+	r.state.checkpoint_farm_area = &""
+	r.state.checkpoint_farm_cycle = 0
 	_effect(r, &"checkpoint", r.state.area_id, r.state.wave)
 	_accept(r)
 
@@ -172,6 +184,8 @@ func _boss_clear(r: State.Result, e: State.Event) -> void:
 		return _reject(r, &"stale_area")
 	if e.wave > 0 and e.wave != r.state.wave:
 		return _reject(r, &"stale_wave")
+	r.state.checkpoint_farm_area = &""
+	r.state.checkpoint_farm_cycle = 0
 	if not e.confirmed_clear:
 		return _reject(r, &"unconfirmed_clear")
 	if r.state.mode == State.Mode.BOSS_REMATCH:
@@ -194,9 +208,11 @@ func _boss_clear(r: State.Result, e: State.Event) -> void:
 		r.state.banner_ticks_left = int(settings["banner_ticks"])
 		r.state.banner_go_requested = false
 		r.state.checkpoint_farm_area = area
+		r.state.checkpoint_farm_cycle = r.state.cycle
 		_effect(r, &"advance_banner", area, 0, next, r.state.banner_ticks_left)
 	else:
 		r.state.checkpoint_farm_area = &""
+		r.state.checkpoint_farm_cycle = 0
 	_accept(r)
 
 func _death(r: State.Result, e: State.Event) -> void:
@@ -205,6 +221,8 @@ func _death(r: State.Result, e: State.Event) -> void:
 	if e.wave > 0 and e.wave != r.state.wave:
 		return _reject(r, &"stale_wave")
 	if r.state.mode == State.Mode.BOSS_REMATCH:
+		r.state.checkpoint_farm_area = &""
+		r.state.checkpoint_farm_cycle = 0
 		_to_farm(r.state, r.state.area_id, 1)
 		_effect(r, &"rematch_failed", r.state.area_id)
 		return _accept(r)
@@ -230,9 +248,8 @@ func _death(r: State.Result, e: State.Event) -> void:
 		return _accept(r)
 	if r.state.mode != State.Mode.CONQUEST and r.state.mode != State.Mode.BOSS:
 		return _reject(r, &"not_running")
-	r.state.retry_death_streak = _cap99(r.state.retry_death_streak + 1)
-	r.state.death_streak = r.state.retry_death_streak
 	r.state.retry_count = _cap99(r.state.retry_count + 1)
+	r.state.death_streak = r.state.retry_count
 	if bool(settings["auto_retry"]) and r.state.retry_count <= int(settings["retry_limit"]):
 		r.state.retry_farm = false
 		r.state.mode = State.Mode.RETRY_COUNTDOWN
@@ -296,6 +313,7 @@ func _farm_cycle(r: State.Result) -> void:
 		return _reject(r, &"not_farm")
 	var was_banner := r.state.mode == State.Mode.ADVANCE_BANNER
 	var original_area := r.state.area_id
+	var completed_cycle := r.state.cycle
 	var advancing := r.state.banner_go_requested and _gate(r.state.banner_to, r.state.level)
 	r.state.cycle += 1
 	r.state.farm_death_streak = 0
@@ -303,7 +321,7 @@ func _farm_cycle(r: State.Result) -> void:
 	if not advancing:
 		r.state.mode = State.Mode.ADVANCE_BANNER if was_banner else State.Mode.FARM
 	_effect(r, &"farm_cycle", r.state.area_id, 0, &"", r.state.cycle)
-	if r.state.cycle % 10 == 0:
+	if completed_cycle % 10 == 0 and completed_cycle > 0:
 		_effect(r, &"auto_claim_bounties", r.state.area_id, 0, &"", r.state.cycle)
 		_effect(r, &"merchant_cycle", r.state.area_id, 0, &"", r.state.cycle)
 	if advancing:
@@ -317,6 +335,7 @@ func _farm_cycle(r: State.Result) -> void:
 		r.state.retry_count = 0
 		r.state.retry_farm = false
 		r.state.checkpoint_farm_area = original_area
+		r.state.checkpoint_farm_cycle = completed_cycle
 		_clear_banner(r.state)
 		_effect(r, &"start_conquest", target, next_wave)
 		_effect(r, &"checkpoint", target, next_wave)
@@ -329,6 +348,8 @@ func _menu(r: State.Result) -> void:
 	r.state.retry_ticks_left = 0
 	_clear_banner(r.state)
 	r.state.retry_farm = false
+	r.state.checkpoint_farm_area = &""
+	r.state.checkpoint_farm_cycle = 0
 	_effect(r, &"return_to_menu", r.state.area_id)
 	_accept(r)
 
@@ -347,6 +368,8 @@ func _rematch(r: State.Result, e: State.Event) -> void:
 		return _reject(r, &"stale_wave")
 	r.state.retry_count = 0
 	r.state.retry_farm = false
+	r.state.checkpoint_farm_area = &""
+	r.state.checkpoint_farm_cycle = 0
 	_clear_banner(r.state)
 	_effect(r, &"start_boss_rematch", selected, r.state.wave)
 	_accept(r)
@@ -354,8 +377,11 @@ func _rematch(r: State.Result, e: State.Event) -> void:
 func _checkpoint_failed(r: State.Result) -> void:
 	if r.state.checkpoint_farm_area != &"":
 		var original := r.state.checkpoint_farm_area
+		var original_cycle := r.state.checkpoint_farm_cycle
 		_to_farm(r.state, original, 1)
+		r.state.cycle = maxi(1, original_cycle)
 		r.state.checkpoint_farm_area = &""
+		r.state.checkpoint_farm_cycle = 0
 		_effect(r, &"checkpoint_failed", original)
 		return _accept(r)
 	if r.state.mode == State.Mode.ADVANCE_BANNER or r.state.mode == State.Mode.FARM:
@@ -389,7 +415,6 @@ func _effect(r: State.Result, kind: StringName, area: StringName = &"", wave_val
 	e.wave = wave_value
 	e.target_area_id = target
 	e.ticks = ticks
-	e.tick_count = ticks
 	e.hint_id = hint
 	e.cycle = r.state.cycle
 	r.effects.append(e)
@@ -419,7 +444,13 @@ func _next_wave(area: StringName) -> int:
 
 func _selectable(area: StringName, level_value: int) -> bool:
 	var row := _row(area)
-	return areas.has(area) and row.has("unlocked") and row.has("band_start") and bool(row["unlocked"]) and level_value >= int(row["band_start"])
+	if not areas.has(area) or not row.has("unlocked") or not row.has("band_start"):
+		return false
+	if not bool(row["unlocked"]) or level_value < int(row["band_start"]):
+		return false
+	if row.has("requires") and StringName(str(row["requires"])) != &"":
+		return _cleared(StringName(str(row["requires"])))
+	return true
 
 func _gate(area: StringName, level_value: int) -> bool:
 	if not areas.has(area):
@@ -440,12 +471,19 @@ func _next_area(area: StringName) -> StringName:
 	return best
 
 func _lower_cleared(area: StringName) -> StringName:
-	var number := int(String(area).right(2)) - 1
-	while number >= 1:
-		var candidate := StringName("area_%02d" % number)
-		if _cleared(candidate):
-			return candidate
-		number -= 1
+	var candidate := area
+	var visited: Dictionary = {}
+	while areas.has(candidate) and not visited.has(candidate):
+		visited[candidate] = true
+		var row := _row(candidate)
+		if not row.has("requires"):
+			return &""
+		var required := StringName(str(row["requires"]))
+		if required == &"":
+			return &""
+		if _cleared(required):
+			return required
+		candidate = required
 	return &""
 
 func _best_farm(level_value: int) -> StringName:
