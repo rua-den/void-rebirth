@@ -12,9 +12,12 @@ class Event:
 	var tick_count: int = 0
 	var selected_area: StringName = &""
 	var farm: bool = false
-	var level: int = 1
+	## Zero means no fresh level fact; transition preserves the detached state level.
+	var level: int = 0
 	var confirmed_clear: bool = true
 	var last_state: StringName = &""
+	## Fresh progression snapshot supplied by the authoritative caller. Never mutated here.
+	var progression: Dictionary = {}
 
 	func _init(p_type: EventType) -> void:
 		type = p_type
@@ -42,6 +45,12 @@ class Event:
 	static func ticks(p_type: EventType, count: int = 1) -> Event:
 		var value := Event.new(p_type)
 		value.tick_count = maxi(0, count)
+		return value
+
+	static func authoritative(p_area_facts: Dictionary, p_level: int) -> Event:
+		var value := Event.new(EventType.CONQUEST_COMPLETED)
+		value.progression = p_area_facts.duplicate(true)
+		value.level = p_level
 		return value
 
 class Effect:
@@ -76,6 +85,7 @@ var banner_from: StringName = &""
 var banner_to: StringName = &""
 var banner_ticks_left: int = 0
 var banner_go_requested: bool = false
+var banner_ready_emitted: bool = false
 var hint_id: StringName = &""
 var level: int = 1
 var paused: bool = false
@@ -99,6 +109,7 @@ func copy() -> LoopDirectorState:
 	value.banner_to = banner_to
 	value.banner_ticks_left = banner_ticks_left
 	value.banner_go_requested = banner_go_requested
+	value.banner_ready_emitted = banner_ready_emitted
 	value.hint_id = hint_id
 	value.level = level
 	value.paused = paused

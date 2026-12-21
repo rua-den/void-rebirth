@@ -41,6 +41,32 @@ func test_t4_t5_t6_t7_banner_and_checkpoint_paths() -> void:
 	assert_eq(director.transition(go.state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED)).state.mode, State.Mode.CONQUEST)
 	assert_false(director.transition(go.state, State.Event.event(State.EventType.GO)).accepted)
 
+func test_t4_uses_fresh_level_and_post_clear_facts_without_mutating_catalog() -> void:
+	var areas := _areas()
+	areas[&"area_02"].cleared = false
+	var director := Director.new(areas)
+	var state := _state(State.Mode.BOSS, &"area_01", 30)
+	state.level = 1
+	var clear := State.Event.authoritative({&"area_01": {"cleared": true}, &"area_02": {"unlocked": true, "cleared": false, "requires": &"area_01", "band_start": 10}}, 10)
+	var result: State.Result = director.transition(state, clear)
+	assert_true(result.accepted)
+	assert_eq(result.state.level, 10)
+	assert_eq(result.state.mode, State.Mode.ADVANCE_BANNER)
+	assert_false(areas[&"area_02"].cleared)
+
+func test_terminal_wave_and_clear_pair_is_consumed_and_stale_pair_rejected() -> void:
+	var director := Director.new(_areas())
+	var state := _state(State.Mode.BOSS, &"area_01", 30)
+	var pair := State.Event.event(State.EventType.WAVE_COMPLETED, &"area_01", 30)
+	var clear := State.Event.event(State.EventType.CONQUEST_COMPLETED, &"area_01", 30)
+	var result := director.transition_events(state, [pair, clear])
+	assert_true(result.accepted)
+	assert_eq(result.state.mode, State.Mode.ADVANCE_BANNER)
+	var stale := State.Event.event(State.EventType.WAVE_COMPLETED, &"area_01", 29)
+	var stale_result := director.transition_events(state, [stale, clear])
+	assert_false(stale_result.accepted)
+	assert_eq(stale_result.reason, &"stale_terminal_pair")
+
 func test_t8_t9_t10_retry_modes_and_guards() -> void:
 	var director := Director.new(_areas(), {"retry_limit": 1})
 	var retry: State.Result = director.transition(_state(State.Mode.CONQUEST, &"area_03", 12), State.Event.event(State.EventType.PLAYER_DIED))

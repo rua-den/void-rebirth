@@ -84,3 +84,13 @@ func test_return_to_menu_is_the_explicit_menu_transition() -> void:
 	assert_true(menu.accepted)
 	assert_eq(menu.state.mode, State.Mode.IDLE_MENU)
 	assert_true(_effect_kinds(menu).has(&"return_to_menu"))
+
+func test_return_to_menu_clears_pause_before_farm_reentry() -> void:
+	var director := Director.new(_areas())
+	var started := director.transition(State.new(), State.Event.start(&"area_01", true, 1)).state
+	var paused := director.transition(started, State.Event.event(State.EventType.PAUSE)).state
+	assert_true(paused.paused)
+	var menu := director.transition(paused, State.Event.event(State.EventType.RETURN_TO_MENU)).state
+	assert_false(menu.paused)
+	var restarted := director.transition(menu, State.Event.start(&"area_01", true, 1)).state
+	assert_false(restarted.paused)

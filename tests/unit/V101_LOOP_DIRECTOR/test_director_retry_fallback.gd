@@ -99,6 +99,36 @@ func test_checkpoint_failure_stays_in_farm_and_duplicate_go_is_ignored() -> void
 	assert_eq(director.transition(go.state, State.Event.event(State.EventType.CHECKPOINT_FAILED)).state.mode, State.Mode.FARM)
 	assert_eq(director.transition(banner.state, State.Event.event(State.EventType.CHECKPOINT_FAILED)).state.mode, State.Mode.FARM)
 
+func test_farm_deaths_use_authored_farm_wave_and_area_one_retries_wave_20() -> void:
+	var director := Director.new({
+		&"area_01": {"unlocked": true, "cleared": true, "next_wave": 1, "final_wave": 30, "farm_wave": 20, "band_start": 1},
+		&"area_02": {"unlocked": true, "cleared": true, "next_wave": 1, "final_wave": 21, "farm_wave": 15, "band_start": 10, "requires": &"area_01"}
+	})
+	var state := director.transition(State.new(), State.Event.start(&"area_02", true, 10)).state
+	assert_eq(state.wave, 15)
+	for _index in range(3):
+		state = director.transition(state, State.Event.event(State.EventType.PLAYER_DIED, &"area_02", state.wave)).state
+		if state.mode == State.Mode.RETRY_COUNTDOWN:
+			state = director.transition(state, State.Event.ticks(State.EventType.RETRY_TICK, 180)).state
+	assert_eq(state.area_id, &"area_01")
+	assert_eq(state.wave, 20)
+	var died_again := director.transition(state, State.Event.event(State.EventType.PLAYER_DIED))
+	assert_eq(died_again.state.mode, State.Mode.RETRY_COUNTDOWN)
+	assert_eq(died_again.state.wave, 20)
+
+func test_checkpoint_failure_resumes_after_completed_cycle_ten() -> void:
+	var director := Director.new(_areas())
+	var state := director.transition(State.new(), State.Event.start(&"area_01", false, 1)).state
+	state.mode = State.Mode.BOSS
+	state.wave = 30
+	state.cycle = 10
+	state.level = 10
+	var cleared := director.transition(state, State.Event.event(State.EventType.CONQUEST_COMPLETED, &"area_01", 30))
+	assert_eq(cleared.state.mode, State.Mode.ADVANCE_BANNER)
+	var failed := director.transition(cleared.state, State.Event.event(State.EventType.CHECKPOINT_FAILED))
+	assert_eq(failed.state.mode, State.Mode.FARM)
+	assert_eq(failed.state.cycle, 11)
+
 func test_boss_rematch_clear_and_death_return_to_farm_without_retry() -> void:
 	var director := Director.new(_areas())
 	var farm := director.transition(State.new(), State.Event.start(&"area_01", true, 1)).state

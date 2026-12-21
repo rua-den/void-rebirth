@@ -38,6 +38,9 @@ func test_t5_auto_advance_waits_for_banner_and_farm_cycle_boundary() -> void:
 	assert_eq(boundary.state.area_id, &"area_02")
 	assert_eq(boundary.state.wave, 1)
 	assert_true(_has_effect(boundary, &"start_conquest"))
+	var repeated: State.Result = director.transition(ticked.state, State.Event.ticks(State.EventType.BANNER_TICK, 1))
+	assert_true(repeated.accepted)
+	assert_false(_has_effect(repeated, &"banner_ready"))
 
 func test_t6_auto_advance_off_closes_to_farm_and_go_is_deferred() -> void:
 	var pair := _banner_state(false)
