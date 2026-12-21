@@ -92,3 +92,32 @@ func test_plan_accepts_strictly_better_sub_epsilon_separation() -> void:
 	assert_not_null(move)
 	assert_gt(move.point.distance_to(Vector2(450, 0)), 150.0)
 	assert_lte(move.point.distance_to(Vector2(600, 0)), 30.0 / float(CombatConstants.TICK_RATE) + 0.0001)
+
+func test_plan_clips_to_reachable_band_at_wall_and_stabilizes_next_tick() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	var position := Vector2(10, 0)
+	var move := HoldRange.plan(1, actor, position, target, Vector2(9, 0),
+		1.1, 1.2, Vector2(10, 10), Vector2.ZERO, 100.0, 120.0)
+	assert_not_null(move)
+	var actual := MovementRules.step_toward(position, move.point, 120.0, 0.0)
+	assert_true(actual.distance_to(Vector2(9, 0)) >= 1.1 - 0.0001)
+	assert_true(actual.distance_to(Vector2(9, 0)) <= 1.2 + 0.0001)
+	assert_lte(absf(actual.x), 10.0 + 0.0001)
+	assert_lte(actual.distance_to(position), 2.0 + 0.0001)
+	assert_null(HoldRange.plan(2, actor, actual, target, Vector2(9, 0),
+		1.1, 1.2, Vector2(10, 10), Vector2.ZERO, 100.0, 120.0))
+
+func test_plan_wall_band_clipping_mirrors_and_handles_narrow_band() -> void:
+	var actor := ActorRef.create(1, 1)
+	var target := ActorRef.create(1, 2)
+	for side: float in [-1.0, 1.0]:
+		var position := Vector2(side * 10.0, 0.0)
+		var target_position := Vector2(side * 9.0, 0.0)
+		var move := HoldRange.plan(1, actor, position, target, target_position,
+			1.1, 1.1001, Vector2(10, 10), Vector2.ZERO, 100.0, 120.0)
+		assert_not_null(move)
+		var actual := MovementRules.step_toward(position, move.point, 120.0, 0.0)
+		assert_true(actual.distance_to(target_position) >= 1.1 - 0.0001)
+		assert_true(actual.distance_to(target_position) <= 1.1001 + 0.0001)
+		assert_gt(actual.y, 0.0)

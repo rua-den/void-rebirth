@@ -95,7 +95,39 @@ static func _best_legal_step(actor_position: Vector2, target_position: Vector2, 
 			or (distance > preferred_max and candidate_distance < best_distance - CombatConstants.EPS):
 			best = candidate
 			best_distance = candidate_distance
+	# Select the strongest legal segment first, then clip it at the first band
+	# crossing. Choosing the crossing as a candidate would let the farther
+	# endpoint win and recreate the wall overshoot this primitive forbids.
+	if best.is_finite():
+		var crossing := _band_crossing(actor_position, best, target_position, distance,
+			preferred_min, preferred_max)
+		if crossing.is_finite() and _legal_step(crossing, actor_position, extents, center, radius, step) \
+			and _improves(crossing, actor_position, target_position, distance, preferred_min, preferred_max):
+			return crossing
 	return best
+
+static func _band_crossing(start: Vector2, end: Vector2, target: Vector2, distance: float,
+		preferred_min: float, preferred_max: float) -> Vector2:
+	var threshold := preferred_min if distance < preferred_min else preferred_max
+	var segment := end - start
+	var a := segment.dot(segment)
+	if a <= EPS * EPS:
+		return Vector2.INF
+	var relative := start - target
+	var b := 2.0 * relative.dot(segment)
+	var c := relative.dot(relative) - threshold * threshold
+	var discriminant := b * b - 4.0 * a * c
+	if not is_finite(discriminant) or discriminant < -EPS:
+		return Vector2.INF
+	var roots: Array[float] = [(-b - sqrt(maxf(0.0, discriminant))) / (2.0 * a),
+		(-b + sqrt(maxf(0.0, discriminant))) / (2.0 * a)]
+	var best_t := INF
+	for t: float in roots:
+		if t >= -EPS and t <= 1.0 + EPS and t < best_t:
+			best_t = t
+	if not is_finite(best_t):
+		return Vector2.INF
+	return start + segment * clampf(best_t, 0.0, 1.0)
 
 static func _legal_step(point: Vector2, actor_position: Vector2, extents: Vector2,
 		center: Vector2, radius: float, step: float) -> bool:
