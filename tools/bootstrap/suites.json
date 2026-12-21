@@ -513,7 +513,21 @@
         "tests/unit/V101_LOOP_PRIMITIVES/test_impact_shape.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_telegraph.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_ground_zone.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_reduction.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_host.gd",
+        "tests/unit/V101_LOOP_PRIMITIVES/test_hold_range.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_DIRECTOR",
+      "scripts": [
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_state_table.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_auto_advance.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_no_idle_state.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_reopen.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_retry_fallback.gd",
+        "tests/unit/V101_LOOP_DIRECTOR/test_director_farm_retry_gate.gd"
       ]
     },
     {
