@@ -2,6 +2,16 @@
 
 Resume here after the W2 merge. Commit locally. The owner pushes.
 
+## P1 integration of WP07a and WP03 (2026-12-21)
+
+The owner asked for one more fix round on each held branch, then integration into `dev` and `main`. Both fixes were verified at exact SHAs by an independent Tester and Reviewer (no open must-fix). Reports are under `D:/stu/void-rebirth-recovery/p1/build-<head>/`.
+
+- **WP07a** `9a0932233e57796172a52c11de115b23d56c6fde`: T6 fixed. A death clears the banner target only while the banner is active, so the Farm goal-chip target survives the retry and GO advances at the next boundary. A gate reached during a Farm retry is parked and shown at the next boundary. Tester: Director 48/48, plus F07 37, F08 5, F09 4, areas 39 and cadence 1. Merged as `18a1a24`. Open nits: N1 death while auto-advance is on and the banner has expired but awaits the boundary clears the target (spec ambiguity, owner decision); N2 a pending manual GO survives a Farm death; N3 parking covers only the retry window; N5 persistence (WP11) must not infer ADVANCE_BANNER from `banner_to`. `loop_director.gd` has 622 nonblank lines, so keep delivery, live state and persistence out of it.
+- **WP03** `83018d1cf8d7a5a6cf539281536932ea95d91ab5`: N12 fixed by validating the command destination separately from the real tick movement. Tester: 160/160 across six suites, reproducer lands in band, corners 51/51, 16,500-case sweep with no new nulls and identical plans at normal speeds. Nits: `hold_range.gd` has 323 nonblank lines (simplify rather than add candidate families), leash branch of `_extend_command` untested, two undocumented behavior refinements. Merged into `dev`.
+- **Registration:** `99c1d5d` adds `V101_LOOP_DIRECTOR` and the three new primitive scripts to `tools/bootstrap/suites.json`.
+- **Gate at `99c1d5d9579c41b473d0486e9c7bf231b1acdcb5`:** `check.py` exit 0, 66 suites, 1,574/1,574 tests, 7/7 negative controls. The launch smokes leaked 6 (MVP) and 2 (W2) ObjectDB instances at exit; the MVP count was 9 at the previous gate and the baseline comparison was not done. Rendered qualification, physical iGPU, export and organic pacing remain NOT_RUN. The feature verdict stays BLOCKED.
+- **Commit trailer:** the global `commit-msg` hook strips `Co-Authored-By` lines, so these commits carry none.
+
 ## P1 follow-up on local `dev`
 
 An internal candidate starts from `dev` at `1349d9579c5e77edea600fdf5b13403c9b0fc7a9`, which includes WP03b and WP05. The owner handles the push and any merge to `main`. P1 remains open.
