@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t2_chest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "PROPOSED ART REGISTRATION, based on the verified runtime/rig/equipment_rig.gd Chestplate outer extent, not an approved skin: 65 by 46 logical units along/across the torso, chest existing stock marker (43, 0) on torso, upright source rotated +90 degrees into bone-local +X. One shell only; no shoulders/hands or arm geometry. Rig mirrors once; no bone, scale or socket changed.",
+  "provenance": "Original built-in ImageGen PNG, transparent background; alpha crop, uniform fit, no generated atlas or hand-drawn substitutes.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    },
+    {
+      "part_id": "chest_shell",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/chest_shell.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "chest",
+      "rotation_deg": 90.0,
+      "scale": [
+        0.625,
+        0.625
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    }
+  ]
+}
