@@ -1,28 +1,33 @@
-# Làm mới hình vật phẩm: mốc bàn giao đầu vào 22/12/2026
+# VOID REBIRTH · Hình vật phẩm ngày 22/12/2026
 
-Mở [danh sách từng ID](INTAKE.csv). Đây là **mốc trước khi vẽ**, không phải báo cáo hoàn tất. Kết quả mới phải ghi riêng từng ID là **đã đổi**, **giữ có đối chiếu**, **không đạt** hoặc **HOLD**; không cộng lại 18 revision của [lượt trước](../tier-art-20261222-second-style-pass/README.md) vào tiến độ mới.
+**Đã đối chiếu 54/56 thiết kế vật phẩm ở kích thước thật: 30 có hình mới, 24 giữ mẫu sau đối chiếu. Hai mẫu T3 chưa có. Đây là nhánh xem art, không phải bản đã vào main.**
 
-| Khi so sánh tại cùng kích thước | T1 | T2 | T3 | Tổng yêu cầu / có mẫu |
-|---|---:|---:|---:|---:|
-| Đồ dùng chung (7 slot) | 7 | 7 | 7 | 21 / 21 |
-| Vũ khí (hình cầm + icon đi chung một ID) | 5 | 15 | 15 | 35 / 33 |
-| Gói VFX (không phải vật phẩm, không đếm từng frame) | 5 | 15 | 15 | 35 / 35 |
-| **Tất cả** | **17** | **37** | **37** | **91 / 89** |
+[**Xem 21 món mặc**](WARDROBE_21_NATIVE.png) · [**Năm vũ khí Base trước / sau**](FIVE_PLAYABLE_NATIVE_BEFORE_AFTER.png) · [**Video thao tác thật Pack → equip → đánh**](T1_WOODEN_SLINGSHOT_LINUX_PLAYTEST.mp4) · [**Danh sách đầy đủ từng ID**](RESULTS.csv)
 
-**Vật phẩm thật sự là 56 thiết kế, hiện có 54 mẫu.** Mẫu T3 Crossbow và T3 Knuckle Dusters vẫn thiếu; giữ nguyên HOLD, không giao vẽ lại, không ghép stand-in. Hiệu ứng trừu tượng đã có không lấp hai khoảng trống. 15 biểu tượng kỹ năng và giao diện kho sẽ đối chiếu riêng, không tăng tổng số vật phẩm. Woodcrest Bow lưu trữ không phải vũ khí Base. Không đếm Bronze/Silver/Gold thành tier.
+| Nội dung | Yêu cầu | Có art | Đổi ở lượt này | Giữ mẫu cũ | Thiếu |
+|:---|---:|---:|---:|---:|---:|
+| Đồ dùng chung, 7 slot × 3 tier | 21 | 21 | 21 | 0 | 0 |
+| Vũ khí Base T1 đang chơi được | 5 | 5 | 5 | 0 | 0 |
+| Vũ khí T2/T3 tương lai | 30 | 28 | 4 | 24 | 2 |
+| **Tổng vật phẩm** | **56** | **54** | **30** | **24** | **2** |
+| Hiệu ứng (đếm riêng; một pack = một ID, không phải một vật phẩm) | 35 | 35 | 3 | 32 | 0 |
+| **Tổng đối chiếu, không gộp số frame** | **91** | **89** | **33** | **56** | **2** |
 
-## Phần thay đổi cần nhìn thấy
+**Mốc 1 đã niêm phong.** Sáu trường hợp vẫn mảnh ở ảnh 720p (Dual Blades, Rod và Curved Sword ở T2/T3) được đưa vào một lượt đối chiếu có giới hạn; chưa tính bản mới nào cho tới khi có ảnh và checksum. [Kết quả bất biến mốc 33](CHECKPOINT_33.csv).
 
-- Nhóm đồ mặc: icon phải nhận ra trên nền ô kho thật ở **32 pixel vật lý**, không cần nhờ màu rarity. T1 giữ một hình khối chính; T2 cho thấy lớp vật liệu thứ hai; T3 đổi đường viền. Kiểm tra phần thật sự đeo được lên rig trong cảnh thử, cả hai hướng ở 720p/1080p; nhẫn và dây chuyền là icon-only. Pilot: giáp bảo vệ cẳng tay T3 chìm ở 32px, không được biến thành vũ khí Gloves.
-- Nhóm vũ khí: so hình đang cầm **và** biểu tượng riêng. Giữ grip, độ dài, lớp và góc; hình trên diện tích thật quyết định, không dựa vào zoom. Pilot: Bow T3 quá tối và mảnh so với Bow T2. Với họ chưa có động tác, chỉ kết luận tư thế tĩnh.
-- Nhóm hiệu ứng: so hình riêng ở lúc mở, di chuyển, chạm và tan khi những pha đó có thật. Pilot: điểm chạm đầu T3 Slingshot thiếu lõi sáng ở 720p. Phân biệt thử bằng sự kiện thật với phase deck tách rời; không dựng kỹ năng hoặc tác động chiến đấu mới để làm ảnh.
-- Hai sheet của chủ dự án ở commit `f1e12ca14c76d480e7a2d08a876c2e32d2431c65` chỉ để tham khảo tương phản, mặt sáng và khoảng trống. Không chép hình, icon, viền, bố cục hay đưa sheet vào gói game.
-- Mỗi bản mới phải có provenance, revision riêng, pack và validator của `void-production-art`, so với bản được chọn trước đó. **Ảnh đẹp, pass cấu trúc, pass cảnh trình diễn, được chủ dự án duyệt, và đã vào game** là năm trạng thái khác nhau.
+**Hai khoảng trống:** T3 Crossbow và T3 Knuckle Dusters. Không có sprite game đã được xác nhận, không gen lại, không trám bằng FX cũ/tier khác. 24 vũ khí giữ lại có **hai dè dặt riêng**: T2 Crossbow và T2 Knuckle Dusters vẫn tối ở 32 px. Giữ có lý do không có nghĩa là mọi mẫu đều tốt như nhau. 18 revision của đợt trước không đếm vào 33 revision mới.
 
-## Ranh giới đưa vào game
+## Hãy nhìn những chỗ này
 
-Baseline art `d51c980600257b6d6018f5862975ab5f007cdfcf`. Main `04761928f20d847de56c902ccd579ecd0ae5971d`; dev `2c60371d8a960e60fdf294a39571361044039f90`. [PR #3](https://github.com/rua-den/void-rebirth/pull/3) là draft ở `6abb61ec164973bc1cbfcf1ead94b74bfeba9acf`; CI #106 xanh cho bản cũ, không phải kiểm thử thay đổi của lượt này. Native Windows/iGPU chưa chạy.
+- **Đồ mặc:** cả 21 chân dung đều mới. Bảy món thay cả phần đeo thật: T1 áo + giáp cổ tay, T2 áo + ống đùi + giáp cổ tay, T3 giáp cổ tay + bốt. Tám món thay chân dung nhưng giữ phần đeo cũ; sáu dây chuyền/nhẫn chỉ có icon theo thiết kế, không bịa mount. Trong 28 bộ phận đã có, đổi pixel của 12, giữ 16 và giữ toàn bộ transform. Ở 720p, giáp cổ tay T2 từng lọt kỹ thuật nhưng mất nét trong cú đấm: bản chọn R04 lấy lại 12/13 pixel theo hai hướng, so với 7/7 ở R03 bị loại và 11/13 ở ảnh cũ. [Đối chiếu từng icon và hàm băm](WARDROBE_21_MANIFEST.json) · [Kiểm tra mount/đế giày](WARDROBE_BODY_QA.json).
+- **Năm vũ khí Base:** kiếm và găng rõ mảng sáng nhưng giữ kích thước. Ở 32 px/720p, số pixel sáng của găng tăng 81→163; thử R03 tối đến mức chỉ còn 10, nên chọn R04. [Ảnh ba đời găng](EMBERGUARD_NATIVE_R01_R03_R04.png). Găng và FX Dagger có người thứ hai đo lại khung thật; **chưa** chạy độc lập lần thứ hai cho đúng revision đó. Ná giữ nguyên hai dây/túi động; Dagger sáng hơn nhưng mất chút cá tính ở móc chuôi. Gậy R03 rõ ở Pack, thân cầm **mảnh hơn R02**; luồng phép vẫn xuất gần thân người như trước, không phải từ chóp gậy. [Lý do từng vũ khí](WEAPON_RENEWAL_33_AUDIT.csv) · [Các họ dự kiến, 720p, trước lượt kiểm tra thêm](WEAPONS_PLANNED_CHECKPOINT_33_HD.png) · [Kiếm/gậy trong Pack thực](W2_SWORD_WAND_PACK_HD.png). Bow T2, Bow T3 và Claws T2 thử tư thế **tĩnh** hai hướng; không có animation kéo cung mới.
+- **Hiệu ứng:** 3 opening đổi thực sự là điểm chạm ná T2/T3 và vết chém Dagger Base; các phase khác của ba pack này giữ nguồn cũ. Dagger ở điểm chạm đầu 720p: pixel đổi màu trước→sau tăng 4→21 ở hướng trái, 3→21 ở hướng phải; 144 khung tắt riêng cue khớp hoàn toàn. [Video R01/R02 thật](BASE_DAGGER_FX_FINAL_AUDITION.mp4) · [Video năm họ](BASE_FX_5_FAMILIES_AUDITION.mp4), video năm họ có Dagger R01 làm mốc cũ. 35 pack có 153 ô; không phải 153 hình mới. 5 Base dùng action đã có, 10 biến thể higher-tier mượn các action đó trong cảnh thử, 20 họ khác chỉ xem các pha tách rời. [Ma trận FX có số đo](FX_35_PER_ID.json) giữ mốc Base Dagger **R01 đang tích hợp**; [RESULTS.csv](RESULTS.csv) và video Dagger riêng ghi lựa chọn **R02**.
+- **UI:** 49 semantic icon, gồm 15 skill, 24 utility, 2 wallet và 8 slot trống; đo riêng, không tăng mẫu số và không đếm là vẽ lại. [Kết quả ở 32 pixel vật lý](UI_49_NATIVE.csv). Không suy kết quả test card thành việc đã thử từng trạng thái hiếm trong menu thực.
 
-1. Ba họa sĩ gom art vào **một** nhánh review `art/production-assets`; mỗi ID/revision là một commit nguyên tử được xác minh byte từ remote. Không đưa cả nhánh art hay các reference vào main.
-2. Hai dev ở chế độ đọc đến mốc nghiệm thu art: một người xem hiển thị Pack/Stash/loadout/tooltip, người còn lại xem vật cầm, VFX và đường kiểm thử. W2 hiện nhận đúng năm template vũ khí T1; bảy slot khác không có vật phẩm thực tế vào game. Rarity không chọn art T2/3. Không sửa drop, cơ chế trang bị, save, damage, mốc sự kiện hay rig. Bản xem riêng không được gọi là “đã mặc trong game”.
-3. Khi đã đủ điều kiện, tách các bản **được duyệt** vào nhánh tích hợp đang có, giữ nguyên đối chiếu W1 và đường quay về hình stock. Chạy CI, regression, F5, Pack/Stash/loadout và các sự kiện đánh thật trên *đúng SHA*; tách kết quả Linux khỏi native Windows/iGPU, build xuất và chấp thuận hình của chủ dự án. Giữ main/PR ở HOLD trước khi qua đủ cổng. Hai thiết kế còn thiếu ngăn kết luận hoàn tất toàn bộ.
+## Bản đúng để kiểm tra
+
+33 gói mới đọc đối chiếu từng byte từ remote: **548 tệp / 5,797,694 byte** (không tính các báo cáo/video trong thư mục này). [Biên bản cho từng revision và checksum](ART_RECEIPTS.json). Đầu nhánh art sau gói cuối: `e02590136a22e4e8941ed21fb271b23b5f80fe81`; hiện tại bạn đang xem các bằng chứng tổng hợp xuất bản sau nó. Các SHA kết luận theo ID nằm trong [RESULTS.csv](RESULTS.csv); [census ban đầu](INTAKE.csv) giữ nguyên để đối chiếu.
+
+Hai sheet của Huy tại `f1e12ca14c76d480e7a2d08a876c2e32d2431c65` được dùng để quan sát đường viền, mặt sáng và lớp vật liệu. Không đưa pixel/bố cục gốc vào các gói. Phần art mới sử dụng nguồn hình mới theo quy trình `void-production-art`, có provenance, đóng gói, kiểm tra và so với bản đang chọn ở 1920×1080/1280×720 bằng Godot 4.8 Linux. Đây là hình game trong cảnh thật/fixture được ghi rõ, không phải phiên bản mọi món đã bật trong F5.
+
+**Trạng thái phát hành:** PR #3 vẫn là draft; main/dev không đổi. Build tích hợp 33 gói, owner duyệt art và thử vật lý Windows/iGPU đều **chưa có**. Giữ nguyên W1/rollback, damage/balance, drop, save, rig và skill. [Kế hoạch đưa vào game, phép ghi tệp và đủ điều kiện mới merge](ADOPTION_GATES.md). Chỉ 5 vũ khí Base và 1 FX mới có danh tính sẵn trong gameplay hiện tại; T2/3 và đồ mặc chưa thể trở thành đồ game bằng cách đổi ảnh.
