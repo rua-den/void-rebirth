@@ -1,0 +1,99 @@
+size,id,source,sha,pixels32_delta12,pixels32_brighter12,observed
+hd,skill_sword_normal,first-party ImageGen-derived,3612a98dec6cb733f8379a0ee941021a80fc7f30f4a96d5884e9fc68e1ca90be,215,159,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_sword_active,first-party ImageGen-derived,ef5956330bc1611b714740b6a941753268b98ea0250604cd66e805142c2e8263,209,189,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_sword_passive,first-party ImageGen-derived,e57c9964b1525b2e7a7e3ab6b3af12e132a29c694b3bb36575c2468791422c17,200,176,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_slingshot_normal,first-party ImageGen-derived,be86babd5d97796614179ad13f11b50fc70a40c3db99392420edad9dfb2e310d,254,243,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_slingshot_active,first-party ImageGen-derived,15bb16666debc20393be40bdd6d93aec80289c358b00e2a937b0501736e2a1cc,198,172,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_slingshot_passive,first-party ImageGen-derived,90b9d0a031af4002ff675739d2ef9df8b91c62d7ed399b2cc2240b2fb58eb507,167,123,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_wand_normal,first-party ImageGen-derived,3bd2d078c3860d86c6c3564fad24eb17fc49757f5b8ea88e16b3424c53510bca,153,118,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_wand_active,first-party ImageGen-derived,38e9a4bd139a53665379f55c8eba1bc9a43eaacefb1dd18878bc4deea25a7a3b,180,153,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_wand_passive,first-party ImageGen-derived,6fd270051f7610403459f2b0073e1614a06381f29dffed5286d0fdc81e4327de,283,155,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_gloves_normal,first-party ImageGen-derived,19497fcd921bc72fba90617092fb361ffa1b9de893d45c16c219ff6ec3b446c6,310,223,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_gloves_active,first-party ImageGen-derived,67cf07a3c275b69afc9b172f5e05fe138f68c97ffde8759e59b2afc85b15992b,400,390,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_gloves_passive,first-party ImageGen-derived,6041de5f5e7c956d6f7806b1ef010260200bce660401e3b119deb1a99b57897f,376,324,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_dagger_normal,first-party ImageGen-derived,315d8ae11b14cc25812345d9c57fc1cd86c80b831f7bcf51500ad055abd863b1,126,108,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_dagger_active,first-party ImageGen-derived,90ef1689c0ffbe620af984d7d2436c1f852314a1c63052cebdadff5a9d05a419,300,296,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,skill_dagger_passive,first-party ImageGen-derived,92f24da091cab84d852f2360db6f966200bb5b680b4a1dfe58af8e17a2da49b2,162,122,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,hp,first-party original vector-raster,c19e9bcfd14759df90370969bb16ccfe11d937592291bd1dad9cc7a54974e3b0,434,430,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,exp,first-party original vector-raster,f6f3c0d7b952fc3954c6286bb0fa4da2fff052954adeb713848c0c8a4c5884c5,206,206,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,sword,first-party original vector-raster,64db05b3b09e2911ddbfdabd96e6718694fba4b3b572b3047e977b9bacf4b7a6,196,196,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,staff,first-party original vector-raster,f1ce0ecb66c50d018fb795410f343b85b38f3952de545716934c289bfd0a9a2e,216,216,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,attr_str,first-party original vector-raster,ba187d4cb62b600db4d45a13b185f12bf73db065b35a367c15a09777e07a826b,468,463,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,attr_agi,first-party original vector-raster,b3348d759a79810df4d3a5aeb03b92e4d53d5928e15e3d164ff3ecb185a6f017,251,250,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,attr_int,first-party original vector-raster,da8afede3b76a4db846a0b94ec2274e4b1559c7ff13bd0f3f47feaf6fd7925b0,356,354,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,attr_vit,first-party original vector-raster,f5d4dcc43c7f208a373791d91645558e062665a7c26fb51905ec1434d29b9587,296,296,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,bag,first-party original vector-raster,ad31168c4fa83c1cb40d7999a036ca2b964a3fb9447a501360b3c007cc726395,453,453,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,boss,first-party original vector-raster,db941beec1b7b4b1e44a17cf88ec95ccbbd7f4c0eecdc1a2c38af67764ffc717,384,380,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,discard,first-party original vector-raster,71981acfc4223fcaba0fe5536e14c24c556d6b47f7c902d6882ce17783692aec,304,303,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,enemy,first-party original vector-raster,85ab63090934b5b9e6e25f57f0ef152ac959eca524c45dad757b69c780efa821,424,418,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,equip,first-party original vector-raster,6d7f8f54cefa74181a742d084021d3c4970ca2fa12ed815f0afc7b85c6e91881,162,162,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,leave,first-party original vector-raster,102f2f852ac1343972469d5d3472224c480259138f5ad067b91efcf45f6fb780,255,255,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,lock,first-party original vector-raster,c34cd485d3e087f2a11da8b9801d48dabbb900087fabb06b677705e2d47b5cc3,406,406,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,pause,first-party original vector-raster,04a47bd9182147184aae267968f7fce3779d3023caafdc393736832e9c3e9c2b,378,378,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,play,first-party original vector-raster,5da4cd2b3d1c4f5df3624f209d8aed3d340665f4ecca849432aea8c8413a1097,302,302,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,points,first-party original vector-raster,8e30f9402c0a23f976c93fea40913f9770b06f238bdd68063d032dc819c57257,339,338,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,retry,first-party original vector-raster,bdd0784c25fb2e1f1bc6d931d6403e5ece3ed2e658aff987270162a4c9ce062d,281,279,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,role_active,first-party original vector-raster,decca139a782c24827003784ac9cd0b74665e7f6061be3b6f3c0901506e82247,162,161,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,role_normal,first-party original vector-raster,fd0e577f72999c585a96ff4f8a8bb8f1e3b61532f18b3922b1cffedfb43efc3e,262,262,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,role_passive,first-party original vector-raster,aed634b574a07edd786c787cd1b2f99ef8eff83e7dba659d4291bbf93f12a228,262,261,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,speed,first-party original vector-raster,1d07b2bf30faf855ac38fb524188e343aab48f26be4c8b323bcb054158282ece,218,218,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,warning,first-party original vector-raster,c5c4099b50e5723e988f72d6a62d50fd9b225ceaccbe3c788d1d7f7fbdf97d6c,332,329,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,currency_gold,first-party ImageGen-derived,3601cee0efadb77918ff64c54f82e73cefe6ab105ff13bd44374436bac4c991d,545,528,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,currency_cogs,first-party original vector-raster,4d9436aad092dbf6de875b58f246841fd12d560c42006d0184a39f70ed9686c3,388,387,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_weapon,first-party ImageGen-derived,a564fdaefcf69641b527f64d8ddeac2a4469dc725bc58dde52a57a543a43bfc0,184,184,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_helmet,first-party ImageGen-derived,82fbc6c8e9e840b66e337cc4136bebe6fe592a06508e5d9ce60849f5d33036d1,458,457,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_chest,first-party ImageGen-derived,a6ca7fa5a859d68fbc229347d38e047e2e015a3adcd0e82d8af57830dc0a3795,331,331,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_pants,first-party ImageGen-derived,1bfb8ff930cc84546ba6dde6c6c89f08208416b720ad96851dd5db1dbface893,394,394,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_gloves,first-party ImageGen-derived,d3ccb6da5806ba58dfd271049d67145da510b2e13b8d8458c7227950370e865f,386,386,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_boots,first-party ImageGen-derived,339650c7abe43cb2b78f709d6303736036da2c02da78b84b0d7a0c39f25d072c,430,430,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_necklace,first-party ImageGen-derived,8f648c32b3d748fe659f96b5b41aa2e6fc5392c60c64bb54d7928eb267274fa3,169,169,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+hd,slot_ring,first-party ImageGen-derived,c10a86d4f2138c5c60668ad0866490d3643e8c16186a26081dca6f194047a530,376,376,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_sword_normal,first-party ImageGen-derived,3612a98dec6cb733f8379a0ee941021a80fc7f30f4a96d5884e9fc68e1ca90be,215,158,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_sword_active,first-party ImageGen-derived,ef5956330bc1611b714740b6a941753268b98ea0250604cd66e805142c2e8263,209,185,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_sword_passive,first-party ImageGen-derived,e57c9964b1525b2e7a7e3ab6b3af12e132a29c694b3bb36575c2468791422c17,215,180,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_slingshot_normal,first-party ImageGen-derived,be86babd5d97796614179ad13f11b50fc70a40c3db99392420edad9dfb2e310d,254,240,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_slingshot_active,first-party ImageGen-derived,15bb16666debc20393be40bdd6d93aec80289c358b00e2a937b0501736e2a1cc,198,169,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_slingshot_passive,first-party ImageGen-derived,90b9d0a031af4002ff675739d2ef9df8b91c62d7ed399b2cc2240b2fb58eb507,168,115,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_wand_normal,first-party ImageGen-derived,3bd2d078c3860d86c6c3564fad24eb17fc49757f5b8ea88e16b3424c53510bca,152,118,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_wand_active,first-party ImageGen-derived,38e9a4bd139a53665379f55c8eba1bc9a43eaacefb1dd18878bc4deea25a7a3b,175,153,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_wand_passive,first-party ImageGen-derived,6fd270051f7610403459f2b0073e1614a06381f29dffed5286d0fdc81e4327de,290,149,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_gloves_normal,first-party ImageGen-derived,19497fcd921bc72fba90617092fb361ffa1b9de893d45c16c219ff6ec3b446c6,315,222,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_gloves_active,first-party ImageGen-derived,67cf07a3c275b69afc9b172f5e05fe138f68c97ffde8759e59b2afc85b15992b,398,383,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_gloves_passive,first-party ImageGen-derived,6041de5f5e7c956d6f7806b1ef010260200bce660401e3b119deb1a99b57897f,375,325,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_dagger_normal,first-party ImageGen-derived,315d8ae11b14cc25812345d9c57fc1cd86c80b831f7bcf51500ad055abd863b1,128,111,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_dagger_active,first-party ImageGen-derived,90ef1689c0ffbe620af984d7d2436c1f852314a1c63052cebdadff5a9d05a419,315,311,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,skill_dagger_passive,first-party ImageGen-derived,92f24da091cab84d852f2360db6f966200bb5b680b4a1dfe58af8e17a2da49b2,162,122,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,hp,first-party original vector-raster,c19e9bcfd14759df90370969bb16ccfe11d937592291bd1dad9cc7a54974e3b0,434,429,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,exp,first-party original vector-raster,f6f3c0d7b952fc3954c6286bb0fa4da2fff052954adeb713848c0c8a4c5884c5,211,211,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,sword,first-party original vector-raster,64db05b3b09e2911ddbfdabd96e6718694fba4b3b572b3047e977b9bacf4b7a6,197,196,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,staff,first-party original vector-raster,f1ce0ecb66c50d018fb795410f343b85b38f3952de545716934c289bfd0a9a2e,216,215,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,attr_str,first-party original vector-raster,ba187d4cb62b600db4d45a13b185f12bf73db065b35a367c15a09777e07a826b,458,456,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,attr_agi,first-party original vector-raster,b3348d759a79810df4d3a5aeb03b92e4d53d5928e15e3d164ff3ecb185a6f017,251,250,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,attr_int,first-party original vector-raster,da8afede3b76a4db846a0b94ec2274e4b1559c7ff13bd0f3f47feaf6fd7925b0,356,353,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,attr_vit,first-party original vector-raster,f5d4dcc43c7f208a373791d91645558e062665a7c26fb51905ec1434d29b9587,296,296,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,bag,first-party original vector-raster,ad31168c4fa83c1cb40d7999a036ca2b964a3fb9447a501360b3c007cc726395,450,450,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,boss,first-party original vector-raster,db941beec1b7b4b1e44a17cf88ec95ccbbd7f4c0eecdc1a2c38af67764ffc717,384,380,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,discard,first-party original vector-raster,71981acfc4223fcaba0fe5536e14c24c556d6b47f7c902d6882ce17783692aec,304,302,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,enemy,first-party original vector-raster,85ab63090934b5b9e6e25f57f0ef152ac959eca524c45dad757b69c780efa821,424,420,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,equip,first-party original vector-raster,6d7f8f54cefa74181a742d084021d3c4970ca2fa12ed815f0afc7b85c6e91881,162,162,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,leave,first-party original vector-raster,102f2f852ac1343972469d5d3472224c480259138f5ad067b91efcf45f6fb780,258,258,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,lock,first-party original vector-raster,c34cd485d3e087f2a11da8b9801d48dabbb900087fabb06b677705e2d47b5cc3,404,404,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,pause,first-party original vector-raster,04a47bd9182147184aae267968f7fce3779d3023caafdc393736832e9c3e9c2b,416,416,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,play,first-party original vector-raster,5da4cd2b3d1c4f5df3624f209d8aed3d340665f4ecca849432aea8c8413a1097,304,304,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,points,first-party original vector-raster,8e30f9402c0a23f976c93fea40913f9770b06f238bdd68063d032dc819c57257,338,338,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,retry,first-party original vector-raster,bdd0784c25fb2e1f1bc6d931d6403e5ece3ed2e658aff987270162a4c9ce062d,283,283,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,role_active,first-party original vector-raster,decca139a782c24827003784ac9cd0b74665e7f6061be3b6f3c0901506e82247,164,163,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,role_normal,first-party original vector-raster,fd0e577f72999c585a96ff4f8a8bb8f1e3b61532f18b3922b1cffedfb43efc3e,262,262,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,role_passive,first-party original vector-raster,aed634b574a07edd786c787cd1b2f99ef8eff83e7dba659d4291bbf93f12a228,261,261,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,speed,first-party original vector-raster,1d07b2bf30faf855ac38fb524188e343aab48f26be4c8b323bcb054158282ece,215,214,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,warning,first-party original vector-raster,c5c4099b50e5723e988f72d6a62d50fd9b225ceaccbe3c788d1d7f7fbdf97d6c,332,329,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,currency_gold,first-party ImageGen-derived,3601cee0efadb77918ff64c54f82e73cefe6ab105ff13bd44374436bac4c991d,546,527,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,currency_cogs,first-party original vector-raster,4d9436aad092dbf6de875b58f246841fd12d560c42006d0184a39f70ed9686c3,394,394,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_weapon,first-party ImageGen-derived,a564fdaefcf69641b527f64d8ddeac2a4469dc725bc58dde52a57a543a43bfc0,184,184,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_helmet,first-party ImageGen-derived,82fbc6c8e9e840b66e337cc4136bebe6fe592a06508e5d9ce60849f5d33036d1,461,457,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_chest,first-party ImageGen-derived,a6ca7fa5a859d68fbc229347d38e047e2e015a3adcd0e82d8af57830dc0a3795,331,331,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_pants,first-party ImageGen-derived,1bfb8ff930cc84546ba6dde6c6c89f08208416b720ad96851dd5db1dbface893,402,402,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_gloves,first-party ImageGen-derived,d3ccb6da5806ba58dfd271049d67145da510b2e13b8d8458c7227950370e865f,386,386,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_boots,first-party ImageGen-derived,339650c7abe43cb2b78f709d6303736036da2c02da78b84b0d7a0c39f25d072c,430,430,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_necklace,first-party ImageGen-derived,8f648c32b3d748fe659f96b5b41aa2e6fc5392c60c64bb54d7928eb267274fa3,175,174,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
+fhd,slot_ring,first-party ImageGen-derived,c10a86d4f2138c5c60668ad0866490d3643e8c16186a26081dca6f194047a530,376,376,exact semantic PNG in 32 physical-pixel specimen on occupied Pack chrome
