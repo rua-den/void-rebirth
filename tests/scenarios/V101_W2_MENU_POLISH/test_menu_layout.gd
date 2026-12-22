@@ -113,6 +113,37 @@ func test_selected_area_card_grows_and_the_locked_one_does_not() -> void:
 				"the taller art shows a matching region of the same master")
 
 
+func _held_prop(root: Control, owner_name: String) -> Node2D:
+	var owner := root.find_child(owner_name, true, false)
+	var preview := owner as ClassPreview
+	if preview == null:
+		for child: Node in owner.get_children():
+			if child is ClassPreview:
+				preview = child
+	return preview.rig.call("body_renderer").call("weapon_node") as Node2D
+
+
+func test_unarmed_base_shows_no_blade_and_the_level_has_two_digits() -> void:
+	var root: Control = await _menu(_model())
+	for owner_name: String in ["HeroPortrait", "Select_char_1"]:
+		assert_eq(_held_prop(root, owner_name).modulate.a, 0.0, owner_name + " holds nothing")
+	assert_false((root.find_child("HeroPortrait", true, false) as ClassPreview).loop_actions)
+	var chip_texts: Array[String] = []
+	for node: Node in root.find_child("Select_char_1", true, false).find_children("*", "Label", true, false):
+		chip_texts.append((node as Label).text)
+	assert_has(chip_texts, "LV 04")
+
+
+func test_armed_base_keeps_its_weapon_visible() -> void:
+	var model := _model()
+	model["weapon_family"] = "sword"
+	model["equipment"] = {"weapon": {"item_instance_id": "item_2", "slot_id": "weapon", "weapon_family": "sword",
+		"template_id": String(V101W2TrialWeaponDefinitions.schema2_template_id(&"sword")), "tier": 1, "quality_id": "bronze"}}
+	var root: Control = await _menu(model)
+	for owner_name: String in ["HeroPortrait", "Select_char_1"]:
+		assert_eq(_held_prop(root, owner_name).modulate.a, 1.0, owner_name)
+
+
 func test_unavailable_profile_keeps_every_enlarged_control_disabled() -> void:
 	var root: Control = await _menu(_model(), false)
 	for button_name: String in ["StartRun", "MenuInventory", "OpenSkillTree", "Area_area_01", "Select_char_1"]:

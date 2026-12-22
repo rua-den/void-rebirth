@@ -439,7 +439,7 @@ static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
 	scroll.add_child(choices)
 	for entry: Dictionary in entries:
 		var id := StringName(entry["character_id"])
-		var button := widgets._button("%s · LV %d" % [id, int(entry["level"])], select_base.bind(id))
+		var button := widgets._button("%s · LV %02d" % [id, int(entry["level"])], select_base.bind(id))
 		button.name = "Select_%s" % id
 		button.add_theme_font_size_override("font_size", 17)
 		button.custom_minimum_size.y = 45.0
