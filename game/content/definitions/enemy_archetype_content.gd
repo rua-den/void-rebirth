@@ -124,13 +124,14 @@ static func phase_rows(area_id: StringName, archetype_id: StringName, wave: int,
 	return rows
 
 
-## Controller data: definition id -> hold_range parameters.
+## Controller data: definition id -> hold_range parameters plus the attack windup.
 static func hold_ranges() -> Dictionary:
 	var result: Dictionary = {}
 	for archetype_id: StringName in _NEW_ROWS:
 		var row: Dictionary = _NEW_ROWS[archetype_id]
 		if row.has("hold_range"):
 			result[archetype_id] = (row["hold_range"] as Dictionary).duplicate(true)
+			result[archetype_id]["windup_ticks"] = row["windup_ticks"]
 	return result
 
 

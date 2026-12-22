@@ -26,6 +26,13 @@ func test_wave_one_rows_reach_the_host_stats() -> void:
 	host.stop()
 
 
+func test_loot_group_and_base_experience() -> void:
+	for row: Array in [[&"grunt", &"small", 100], [&"swarmer", &"small", 100], [&"brute", &"large", 150],
+			[&"spitter", &"small", 120], [&"shieldbearer", &"large", 150]]:
+		var data := EnemyArchetypeContent.base_row(row[0])
+		assert_eq([row[0], data["group"], data["xp_x100"]], row)
+
+
 func test_every_area_roster_entry_has_a_spawn() -> void:
 	var catalog := AreaCatalog.production()
 	for area_id: StringName in EnemyArchetypeContent.AREA_IDS:

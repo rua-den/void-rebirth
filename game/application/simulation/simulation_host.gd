@@ -22,18 +22,6 @@ class W2KillCandidate extends RefCounted:
 	var hit_event_id: int
 
 
-## An actor whose authored facing turn rate is limited: movement and attack headings
-## are remembered as the goal, and the host turns toward it once per tick.
-class TurnLimitedCombatant extends Combatant:
-	var turn_cap_radians: float = 0.0
-	var heading_goal: Vector2 = ActorFacing.DEFAULT_HEADING
-
-	func update_facing(heading: Vector2, _max_turn_radians: float = -1.0) -> void:
-		heading_goal = ActorFacing.normalized_or(heading, heading_goal)
-
-	func advance_facing() -> void:
-		facing = ActorFacing.turn_toward(facing, heading_goal, turn_cap_radians)
-
 var _running: bool = false
 var _dispatch_depth: int = 0
 var _generation: int = 0
@@ -257,19 +245,15 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 				spawn.frontal_arc_degrees, spawn.frontal_arc_inclusive, diagnostics):
 			return null
 	else:
-		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty() or spawn.frontal_reduction_bps != 0:
+		if not spawn.action_definitions.is_empty() or not spawn.typed_contributions.is_empty() or spawn.frontal_reduction_bps != 0 or spawn.turn_rate_degrees_per_second != 0.0:
 			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Typed spawn cannot enter a legacy attempt.")
 			return null
 		state = ActorCombatState.create(ref, spawn.profile, spawn.level, spawn.contributions, diagnostics)
 	if state == null:
 		return null
-	var combatant: Combatant
+	var combatant := Combatant.new()
 	if spawn.turn_rate_degrees_per_second > 0.0:
-		var limited := TurnLimitedCombatant.new()
-		limited.turn_cap_radians = deg_to_rad(spawn.turn_rate_degrees_per_second) / float(CombatConstants.TICK_RATE)
-		combatant = limited
-	else:
-		combatant = Combatant.new()
+		combatant.turn_cap_radians = deg_to_rad(spawn.turn_rate_degrees_per_second) / float(CombatConstants.TICK_RATE)
 	combatant.state = state
 	combatant.team = spawn.team
 	combatant.definition_id = spawn.definition_id
@@ -907,9 +891,7 @@ func step() -> StepResult:
 ## After movement and before impacts, so damage reads this tick's facing.
 func _advance_limited_facing() -> void:
 	for id: int in _sorted_ids():
-		var limited := _combatants[id] as TurnLimitedCombatant
-		if limited != null:
-			limited.advance_facing()
+		(_combatants[id] as Combatant).advance_facing()
 
 
 func _phase_typed_impacts(result: StepResult, diag: ValidationResult,

@@ -8,16 +8,18 @@ extends IntentSource
 ## Per-actor sequences strictly increase through one counter owned by this source instance.
 ##
 ## A definition with authored hold_range data (N12) keeps its preferred band instead of
-## chasing. Closing inside `retreat_below` holds its fire while it backs off, for at most
-## `retreat_limit_ticks`; then it stands and fires. The episode ends once the target is back
-## at `preferred_min` or farther.
+## chasing. Closing inside `retreat_below` starts an episode: it holds its fire while it backs
+## off, for at most `retreat_limit_ticks`, then stands for one forced shot. The episode ends
+## when that shot is released, or earlier once the target is at `preferred_min` or farther.
+## Then band movement resumes, and being inside `retreat_below` starts a new episode.
 
 var _sequence: int = 0
 var _target_policy := TargetPolicy.any()
 var _hold_ranges: Dictionary
 var _arena_half_extents: Vector2 = ArenaDefinition.fixture().half_extents
-## actor id -> ticks spent in the current retreat episode; rebuilt each step.
-var _retreats: Dictionary[int, int] = {}
+## actor id -> (ticks held in the current episode, 1 once the forced shot was requested).
+## Rebuilt each step.
+var _retreats: Dictionary[int, Vector2i] = {}
 
 
 func _init(hold_ranges: Dictionary = EnemyArchetypeContent.hold_ranges()) -> void:
@@ -26,7 +28,7 @@ func _init(hold_ranges: Dictionary = EnemyArchetypeContent.hold_ranges()) -> voi
 
 func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> IntentBatch:
 	var batch := IntentBatch.new()
-	var retreats: Dictionary[int, int] = {}
+	var retreats: Dictionary[int, Vector2i] = {}
 	for entry: CombatantSnapshot in snapshot.actors:
 		if entry.team != Combatant.Team.ENEMY or entry.actor.hp <= 0:
 			continue
@@ -47,30 +49,34 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 
 
 func _hold(batch: IntentBatch, entry: CombatantSnapshot, target: CombatantSnapshot,
-		data: Dictionary, retreats: Dictionary[int, int]) -> void:
+		data: Dictionary, retreats: Dictionary[int, Vector2i]) -> void:
 	if target == null:
 		return
 	var self_ref: ActorRef = entry.actor.actor
 	var distance := entry.actor.position.distance_to(target.actor.position)
 	var limit: int = data["retreat_limit_ticks"]
-	var used: int = _retreats.get(self_ref.actor_id, -1)
-	if used >= 0 and distance >= float(data["preferred_min"]) - HoldRange.EPS:
-		used = -1
-	if used < 0 and distance < float(data["retreat_below"]):
-		used = 0
-	if used < limit:
+	var episode: Vector2i = _retreats.get(self_ref.actor_id, Vector2i(-1, 0))
+	# The cooldown left after the requested shot tells how long ago it started.
+	var released: bool = (episode.y == 1 and entry.cooldown_ticks > 0
+		and entry.attack_interval_ticks - entry.cooldown_ticks > int(data.get("windup_ticks", 0)))
+	if released or distance >= float(data["preferred_min"]) - HoldRange.EPS:
+		episode = Vector2i(-1, 0)
+	if episode.x < 0 and distance < float(data["retreat_below"]):
+		episode = Vector2i(0, 0)
+	if episode.x < limit:
 		var move := HoldRange.plan(_sequence + 1, self_ref, entry.actor.position, target.actor.actor,
 			target.actor.position, data["preferred_min"], data["preferred_max"], _arena_half_extents,
 			Vector2.ZERO, _arena_half_extents.length(), entry.actor.move_speed_units_per_second)
 		if move != null:
 			_sequence += 1
 			batch.moves.append(move)
-	var retreating := used >= 0 and used < limit
-	if retreating:
-		used += 1
+	if episode.x >= 0 and episode.x < limit:
+		episode.x += 1
 	elif entry.cooldown_ticks == 0 and TargetSelector.within_reach(entry.actor.position,
 			target.actor.position, entry.attack_range):
 		_sequence += 1
 		batch.attacks.append(AttackIntent.create(_sequence, self_ref, target.actor.actor))
-	if used >= 0:
-		retreats[self_ref.actor_id] = used
+		if episode.x >= limit:
+			episode.y = 1
+	if episode.x >= 0:
+		retreats[self_ref.actor_id] = episode

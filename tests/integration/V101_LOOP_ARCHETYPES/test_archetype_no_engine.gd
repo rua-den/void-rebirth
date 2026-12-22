@@ -26,6 +26,39 @@ func test_shared_code_has_no_archetype_branch() -> void:
 			assert_false(text.contains(id), "%s names %s" % [file, id])
 
 
+func test_nothing_extends_the_combat_engine() -> void:
+	var extension := RegEx.create_from_string(
+		"\\bextends\\s+(\"[^\"]*(combatant|simulation_host|action_scheduler|action_delivery)\\.gd\""
+		+ "|(Combatant|SimulationHost|ActionScheduler|ActionDelivery)\\b)")
+	assert_not_null(extension.search("class Probe extends Combatant:"), "the pattern sees inner classes")
+	var files := _scripts("res://game")
+	assert_gt(files.size(), 100)
+	for file: String in files:
+		assert_null(extension.search(FileAccess.get_file_as_string(file)), file)
+
+
+func test_turn_cap_keeps_the_smaller_explicit_cap() -> void:
+	var combatant := Combatant.new()
+	combatant.turn_cap_radians = deg_to_rad(2.0)
+	for case: Array in [[deg_to_rad(1.0), 1.0], [deg_to_rad(10.0), 2.0], [-1.0, 2.0]]:
+		combatant.facing = Vector2.RIGHT
+		combatant.update_facing(Vector2.DOWN, case[0])
+		assert_eq(combatant.facing, Vector2.RIGHT, "waits for the tick")
+		combatant.advance_facing()
+		assert_almost_eq(rad_to_deg(Vector2.RIGHT.angle_to(combatant.facing)), case[1], 0.0001)
+
+
+func test_legacy_attempt_refuses_turn_rate() -> void:
+	var host := SimulationHost.new()
+	var diag := ValidationResult.new()
+	assert_true(host.start(1, diag))
+	var spawn := ActorSpawn.from_fixture(&"grunt", Combatant.Team.ENEMY, Vector2.ZERO)
+	spawn.turn_rate_degrees_per_second = 120.0
+	assert_null(host.register_actor(spawn, diag))
+	assert_true(diag.has_code(IntentRejection.INVALID_PAYLOAD))
+	host.stop()
+
+
 func test_spawns_compose_shared_contracts() -> void:
 	var spitter := EnemyArchetypeContent.spawn(&"area_02", &"spitter", Vector2.ZERO, 1)
 	assert_eq(spitter.action_definitions.size(), 1)

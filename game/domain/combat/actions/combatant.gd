@@ -13,6 +13,11 @@ var position: Vector2 = Vector2.ZERO
 ## Authoritative logical heading. Presentation may mirror from snapshots later, but never
 ## supplies or mutates this value.
 var facing: Vector2 = ActorFacing.DEFAULT_HEADING
+## Authored facing turn limit per tick; -1 is unlimited (the turn is immediate).
+var turn_cap_radians: float = -1.0
+## Last requested movement or attack heading and its caller cap, used only under a turn limit.
+var heading_goal: Vector2 = ActorFacing.DEFAULT_HEADING
+var _goal_cap_radians: float = -1.0
 var radius: float = 0.0
 var move_speed: float = 0.0
 var attack_range: float = 0.0
@@ -44,5 +49,19 @@ func in_reach_of(other: Combatant) -> bool:
 	return TargetSelector.within_reach(position, other.position, reach_against(other))
 
 
+## Unlimited actors turn now. Limited actors remember the request for advance_facing(),
+## so several requests in one tick never add up to more than one tick of turning.
 func update_facing(heading: Vector2, max_turn_radians: float = -1.0) -> void:
-	facing = ActorFacing.turn_toward(facing, heading, max_turn_radians)
+	if turn_cap_radians < 0.0:
+		facing = ActorFacing.turn_toward(facing, heading, max_turn_radians)
+		return
+	heading_goal = ActorFacing.normalized_or(heading, heading_goal)
+	_goal_cap_radians = max_turn_radians
+
+
+## One tick of limited turning toward the goal; the smaller of both caps wins.
+func advance_facing() -> void:
+	if turn_cap_radians < 0.0:
+		return
+	var cap := turn_cap_radians if _goal_cap_radians < 0.0 else minf(turn_cap_radians, _goal_cap_radians)
+	facing = ActorFacing.turn_toward(facing, heading_goal, cap)
