@@ -192,8 +192,11 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 				loop.hold(command)
 		else:
 			loop.defer(command)
-		save_notice = "Save failed: %s" % diag.summary()
-		last_message = save_notice
+		if plan.is_empty():
+			last_message = "%s is not available yet." % loop.area_name(area)
+		else:
+			save_notice = "Save failed: %s" % diag.summary()
+			last_message = save_notice
 		_publish_state()
 		return _reject(&"loop_advance", &"save_failed")
 	var ended_swap := _leave_to_menu()
@@ -566,7 +569,7 @@ func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 
 		_checkpoint("character_created")
 	_discard_confirmation.clear()
 	var plan: Dictionary = reserved_plan
-	var previous_loop: LoopDirectorState
+	var previous_loop: Dictionary = {}
 	if loop != null and loop.active() and reserved == 0:
 		if _select_run_area(selected_area_id) != WorldSelectionService.Result.OK:
 			return _reject(&"start_run", &"area_unavailable")
@@ -574,12 +577,13 @@ func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 
 		if plan.is_empty():
 			return _reject(&"start_run", &"area_unavailable")
 		# Recorded before the reservation so its durable write carries the new loop state.
-		previous_loop = loop.commit_start(plan)
+		previous_loop = loop.capture()
+		loop.commit_start(plan)
 	var reservation: Dictionary = {"ok": true, "attempt_id": reserved} if reserved > 0 \
 		else _reserve_attempt(selected_class_id)
 	if not reservation.ok:
-		if previous_loop != null:
-			loop.restore(previous_loop)
+		if not previous_loop.is_empty():
+			loop.recover(previous_loop)
 		last_message = save_notice
 		_publish_state()
 		return _reject(&"start_run", &"save_failed")
@@ -594,12 +598,12 @@ func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 
 	else:
 		selection_result = _world_selection.start(next_attempt)
 	if selection_result != WorldSelectionService.Result.OK:
-		if previous_loop != null:
-			loop.restore(previous_loop)
+		if not previous_loop.is_empty():
+			loop.recover(previous_loop)
 		return _reject(&"start_run", &"area_unavailable")
 	if not _start_attempt(run_seed, next_attempt, false, plan):
-		if previous_loop != null:
-			loop.restore(previous_loop)
+		if not previous_loop.is_empty():
+			loop.recover(previous_loop)
 		_world_selection.stop_or_leave()
 		last_message = "Could not start run. Try again."
 		_publish_state()

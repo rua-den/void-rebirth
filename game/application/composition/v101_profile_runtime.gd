@@ -61,6 +61,8 @@ var _profile: Dictionary = {}
 var _items: V101ProfileItems
 var _revision: int = 0
 var _durable_revision: int = 0
+## Revision published straight from the stored primary; 0 for a new or recovered profile.
+var _loaded_revision: int = 0
 var _menu_write_pending: bool = false
 var _reward_pilot: V101ConquestRewards.Pilot
 var _w2_playtest: V101W2PlaytestPolicy
@@ -196,6 +198,7 @@ func initialize(initial_seed: int) -> SaveLoadResult:
 		loaded.status = SaveLoadResult.STATUS_FAILED
 		return loaded
 	_publish(candidate, owner, 1, true)
+	_loaded_revision = 1 if loaded.status == SaveLoadResult.STATUS_LOADED else 0
 	return loaded
 
 
@@ -854,6 +857,26 @@ func has_reward_pilot() -> bool:
 	return _reward_pilot != null or _w2_memory_rewards != null
 
 
+## Stores an area whose level gate opened after its predecessor was cleared. Returns true when
+## the profile lists it; false, changing nothing, when the rows do not allow it.
+func note_area_unlocked(area: StringName) -> bool:
+	if not has_selected_base() or _menu_write_pending or _rank1_transaction_active:
+		return false
+	var world: Dictionary = _stored_row().get("world_progress", {})
+	var previous: Array = world.get("area_unlocks", [])
+	if previous.has(String(area)):
+		return true
+	world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
+		return id == area or previous.has(String(id))
+	).map(func(id: StringName) -> String: return String(id))
+	if WorldProgressionState.from_wire_snapshot(world, WorldProgressionState.durable_catalog()) == null:
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(selected_id())]["world_progress"] = world
+	_publish(candidate, _items, _revision + 1)
+	return true
+
+
 ## Reservation for a run that replaces the current one, taken before that run is torn down.
 ## Unlike reserve_attempt, nothing in memory changes unless both recoverable copies hold the new
 ## high-water mark, so a failed write leaves the current attempt able to earn and save.
@@ -881,8 +904,10 @@ func reserve_attempt_ahead(expected_revision: int, diag: ValidationResult) -> in
 		if not saved.succeeded():
 			return 0
 	_publish(candidate, _items, _revision + 1, true)
-	# Retiring older receipts is housekeeping: the next checkpoint retries it.
-	_checkpoint_receipt_prefix(_receipt_count())
+	# Retiring older receipts is housekeeping: the next checkpoint retries it. Without receipts
+	# there is nothing to retire and no third write.
+	if _receipt_count() > 0:
+		_checkpoint_receipt_prefix(_receipt_count())
 	return attempt
 
 
@@ -1379,7 +1404,9 @@ func checkpoint_current() -> SaveResult:
 			else "Cannot checkpoint while a menu commit is pending."
 		busy.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "checkpoint", message)
 		return busy
-	if has_selected_base():
+	# Nothing changed since the primary was read: write nothing, so an older save stays as it is
+	# (and is upgraded, with its copy, by the first real change).
+	if has_selected_base() and not (_revision == _loaded_revision and _closed_receipt_prefix == 0):
 		return _checkpoint_receipt_prefix(_closed_receipt_prefix)
 	var no_change := SaveResult.new()
 	no_change.status = SaveResult.STATUS_OK
