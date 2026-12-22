@@ -6,6 +6,8 @@ extends RefCounted
 var area: AreaDefinition
 ## (profile_id, position, level) -> ActorSpawn or null; pass to CombatSession.start().
 var enemy_builder: Callable
+## Pass to apply_conquest_rewards(); Area 01 equals ExpFixtureData.w1_table().
+var leveling_table: LevelingTable
 var _catalog: AreaCatalog
 
 
@@ -18,6 +20,7 @@ static func for_area(area_id: StringName) -> AreaRunContent:
 	var content := AreaRunContent.new()
 	content._catalog = catalog
 	content.area = definition
+	content.leveling_table = ExpFixtureData.area_table(area_id)
 	content.enemy_builder = (V101W1BattleContent.enemy_spawn if area_id == &"area_01"
 		else EnemyArchetypeContent.enemy_builder(area_id))
 	return content

@@ -1,0 +1,55 @@
+extends GutTest
+## Area kill awards, currency multipliers and size groups (EXT-43/49/57).
+
+
+func test_area_exp_tables_round_half_up_and_area_01_is_unchanged() -> void:
+	var stock := ExpFixtureData.w1_table()
+	var first := ExpFixtureData.area_table(&"area_01")
+	assert_eq([first.label, first.base_exp, first.boss_exp], [stock.label, stock.base_exp, stock.boss_exp])
+	var marsh := ExpFixtureData.area_table(&"area_02")
+	assert_eq(marsh.base_exp, {&"grunt": 180, &"swarmer": 180, &"brute": 270, &"spitter": 216})
+	assert_eq(marsh.boss_exp, {&"mire_matron": 7200})
+	var quarry := ExpFixtureData.area_table(&"area_03")
+	assert_eq(quarry.base_exp, {&"grunt": 300, &"swarmer": 300, &"brute": 450, &"shieldbearer": 450, &"spitter": 360})
+	assert_eq(quarry.boss_exp, {&"quarry_colossus": 12000})
+	for table: LevelingTable in [marsh, quarry]:
+		assert_true(table.validate().is_valid())
+		assert_eq([table.max_level, table.threshold_constant], [stock.max_level, stock.threshold_constant])
+	assert_null(ExpFixtureData.area_table(&"area_04"))
+
+
+func test_full_area_02_conquest_pays_606_6_xp() -> void:
+	var content := AreaRunContent.for_area(&"area_02")
+	var total := 0
+	for wave: int in range(1, 21):
+		for entry: WaveEntry in content.ordinary_entries(wave, 0):
+			total += content.leveling_table.base_exp[entry.profile_id]
+	assert_eq(total, 60660)
+
+
+func test_size_groups_cover_every_archetype_and_boss() -> void:
+	var groups := {&"grunt": &"small", &"swarmer": &"small", &"spitter": &"small", &"brute": &"large",
+		&"shieldbearer": &"large", &"hollow_warden": &"boss", &"mire_matron": &"boss",
+		&"quarry_colossus": &"boss", &"totem": &""}
+	for id: StringName in groups:
+		assert_eq(V101W2EquipmentRewards.group_for_enemy(id), groups[id], String(id))
+
+
+func test_currency_amounts_scale_from_the_same_draw() -> void:
+	var seen := {}
+	for index: int in 400:
+		var claim := RewardEntitlementKey.create(&"char_1", 1, StringName("w1c0s%d" % index))
+		for group: StringName in [V101CurrencyRoll.SMALL, V101CurrencyRoll.LARGE, V101CurrencyRoll.BOSS]:
+			var stock := V101CurrencyRoll.roll(group, 99, claim)
+			var marsh := V101CurrencyRoll.roll(group, 99, claim, 16000)
+			var quarry := V101CurrencyRoll.roll(group, 99, claim, 25000)
+			assert_eq(marsh.gold, (stock.gold * 16000 + 5000) / 10000)
+			assert_eq(marsh.cogs, (stock.cogs * 16000 + 5000) / 10000)
+			assert_eq(quarry.gold, (stock.gold * 25000 + 5000) / 10000)
+			if marsh.gold > 0:
+				seen[group] = [mini(seen.get(group, [999, 0])[0], marsh.gold), maxi(seen.get(group, [999, 0])[1], marsh.gold)]
+	# EXT-57 area 02 ranges.
+	assert_eq(seen[V101CurrencyRoll.SMALL], [2, 5])
+	assert_eq(seen[V101CurrencyRoll.LARGE], [3, 8])
+	assert_between(seen[V101CurrencyRoll.BOSS][0], 160, 240)
+	assert_between(seen[V101CurrencyRoll.BOSS][1], 160, 240)

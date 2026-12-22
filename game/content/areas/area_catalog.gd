@@ -20,6 +20,10 @@ const _CAP: Array[int] = [10, 12, 12]
 const _T1_RULE: Array[Dictionary] = [{"from_wave": 1, "tier": 1}]
 const _ARENA_SHELL_ID: StringName = &"arena_default"
 
+## Boss identity shared by rewards and targeting; every authored area boss.
+static func is_boss_id(id: StringName) -> bool:
+	return _BOSSES.has(id)
+
 static func production() -> AreaCatalog:
 	var catalog := AreaCatalog.new()
 	catalog.areas = _area_definitions()

@@ -86,15 +86,17 @@ func reward_metadata(actor: ActorRef) -> Dictionary:
 	var spawn_id: StringName = session.spawner().spawn_id_of(actor)
 	if spawn_id == &"":
 		return {}
-	return {
+	var metadata := {
 		"attempt_id": run.attempt_id,
 		"spawn_id": spawn_id,
 		"profile_id": _profile_by_spawn.get(spawn_id, &""),
 		"scale_wave": _scale_wave_by_spawn.get(spawn_id, 1),
 		"wave": run.wave,
 		"cycle": run.cycle,
-		"area_id": area_id(),
 	}
+	if _content != null:
+		metadata["area_id"] = _content.area.id
+	return metadata
 
 
 ## D11-b phase 5(a): F15 calls once per pre-spawn step before reward handling.
