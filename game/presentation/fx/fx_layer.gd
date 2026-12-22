@@ -28,6 +28,7 @@ signal shake_requested(amplitude: float, duration: float)
 
 const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
@@ -931,10 +932,9 @@ func _request_shake(amplitude: float, duration: float) -> void:
 	shake_requested.emit(amplitude, duration)
 
 
-## Humanizes a template id for cue text ("iron_sword" -> "Iron Sword"); blank becomes "Item".
+## Player-facing item name for cue text ("iron_sword" -> "Iron Sword"); blank becomes "Item".
 static func humanize(template_id: String) -> String:
-	var words: String = template_id.replace("_", " ").strip_edges().capitalize()
-	return "Item" if words.is_empty() else words
+	return ItemNames.of(template_id)
 
 
 # --- pool ------------------------------------------------------------------------------------

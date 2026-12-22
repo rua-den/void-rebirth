@@ -13,12 +13,21 @@ const CHIP_HEIGHT: float = 34.0
 ## The footer plate behind the strip shows only for a plain text message; reward chips float.
 const PLATE_ALPHA: float = 0.85
 const FADE_SECONDS: float = 0.45
+## The found-item card floats above the fixed strip, so the footer layout never moves.
+const CARD_SIZE: Vector2 = Vector2(440.0, 92.0)
+const CARD_LIFT: float = 14.0
+const CARD_ICON: float = 68.0
 
 var text_label: Label
 var _chips_root: HBoxContainer
 var _slots: Dictionary = {}
 var _fade: Tween
 var _mode: StringName = &"empty"
+var _card: PanelContainer
+var _card_icon: TextureRect
+var _card_name: Label
+var _card_line: Label
+var _card_edge: Color = Color.TRANSPARENT
 
 
 static func slot_total_width() -> float:
@@ -31,7 +40,6 @@ static func slot_total_width() -> float:
 func _init() -> void:
 	custom_minimum_size = Vector2(slot_total_width(), CHIP_HEIGHT)
 	size = custom_minimum_size
-	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -55,6 +63,7 @@ func _init() -> void:
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(text_label)
 	_chips_root.modulate.a = 0.0
+	_make_card()
 
 
 func _enter_tree() -> void:
@@ -94,6 +103,7 @@ func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 	_set_plate(0.0)  # chips float on their own plates
 	text_label.visible = false
 	tooltip_text = plain
+	_show_card(chips.get("card", {}))
 	for slot: String in Chips.SLOTS:
 		var entry: Dictionary = _slots[slot]
 		var panel: Control = entry["panel"]
@@ -135,6 +145,7 @@ static func _framed(edge: Color) -> StyleBox:
 func show_text(text: String, tooltip: String = "") -> void:
 	_stop_fade()
 	_chips_root.modulate.a = 0.0
+	_card.visible = false
 	_set_plate(PLATE_ALPHA if not text.is_empty() else 0.0)
 	text_label.visible = not text.is_empty()
 	if text_label.text != text:
@@ -181,14 +192,70 @@ func _make_slot(slot: String) -> PanelContainer:
 	return panel
 
 
+func _make_card() -> void:
+	_card = PanelContainer.new()
+	_card.name = "ItemCard"
+	_card.position = Vector2(0.0, -(CARD_SIZE.y + CARD_LIFT))
+	_card.size = CARD_SIZE
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.visible = false
+	add_child(_card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_child(row)
+	_card_icon = TextureRect.new()
+	_card_icon.custom_minimum_size = Vector2(CARD_ICON, CARD_ICON)
+	_card_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_card_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_card_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_card_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_card_icon)
+	var text := VBoxContainer.new()
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text)
+	_card_name = _card_label(text, 30)
+	_card_line = _card_label(text, 23)
+
+
+func _card_label(parent: Control, font_size: int) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+
+func _show_card(card: Dictionary) -> void:
+	_card.visible = not card.is_empty()
+	if card.is_empty():
+		return
+	_card_icon.texture = card["texture"]
+	_card_name.text = card["name"]
+	_card_name.add_theme_color_override("font_color", card["tint"])
+	_card_line.text = card["line"]
+	_card_line.add_theme_color_override("font_color", card["line_tint"])
+	if _card_edge != card["tint"]:
+		_card_edge = card["tint"]
+		var box := GearIcon.frame_box(VoidTokens.PANEL_RAISED, _card_edge, 10, 3).duplicate() as StyleBox
+		box.set_content_margin_all(10.0)
+		_card.add_theme_stylebox_override(&"panel", box)
+
+
 func _restart_fade(hold_seconds: float) -> void:
 	_stop_fade()
 	_chips_root.modulate.a = 1.0
+	_card.modulate.a = 1.0
 	if not is_inside_tree():
 		return
 	_fade = create_tween()
 	_fade.tween_interval(maxf(0.0, hold_seconds))
 	_fade.tween_property(_chips_root, "modulate:a", 0.0, FADE_SECONDS)
+	_fade.parallel().tween_property(_card, "modulate:a", 0.0, FADE_SECONDS)
 
 
 func _stop_fade() -> void:

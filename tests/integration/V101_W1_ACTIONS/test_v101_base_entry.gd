@@ -34,6 +34,9 @@ class RenderFpsSample extends "res://tests/support/v101_mvp_scene_fixture.gd":
 	var sample: int = 0
 	var samples: int = 0
 
+	func _launch_user_args() -> PackedStringArray:
+		return PackedStringArray(["--debug-hud"])
+
 	func _read_render_fps() -> int:
 		samples += 1
 		return sample
@@ -1027,7 +1030,7 @@ func test_v2_running_render_fps_is_bounded_and_independent_of_combat_speed() -> 
 	game.clock().set_process(false)
 	game.clock().process_window_frame(0.0, false)
 	var fps := main.find_child("RenderFps", true, false) as Label
-	assert_not_null(fps, "V2 running HUD exposes the render FPS readout by default.")
+	assert_not_null(fps, "V2 running HUD exposes the render FPS readout with --debug-hud.")
 	if fps == null:
 		return
 	assert_eq(fps.text, "FPS —")

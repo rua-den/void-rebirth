@@ -38,6 +38,8 @@ const MIDDLE_MIN_WIDTH: float = 300.0
 const EQUIPMENT_MIN_WIDTH: float = 260.0
 const EQUIPMENT_MAX_WIDTH: float = 520.0
 const DETAIL_ROWS: int = 5
+const COPY_FRAME_GAP: float = 7.0
+const UNEQUIP_FULL_HINT := "Pack is full. Free a slot to unequip."
 ## Compare marker (better/worse triangle), drawn in its own gutter between glyph and text.
 const MARK_WIDTH: float = 10.0
 ## Stat names that plain capitalising gets wrong.
@@ -45,7 +47,7 @@ const STAT_NAMES: Dictionary = {"max_hp": "Max HP"}
 ## Above the UI margin layer (z 400) and the W2 skill reference (z 399/401).
 const POPUP_Z_INDEX: int = 450
 const QUALITY_TINTS: Dictionary = GearIcon.QUALITY_TINTS
-const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const STAT_ICONS: Dictionary = {
 	"max_hp": "hp", "physical_atk": "stat_physical_atk", "magic_atk": "stat_magic_atk", "physical_def": "shield_physical",
 	"magic_def": "shield_magic", "attack_speed": "speed", "cast_speed": "speed",
@@ -350,8 +352,10 @@ class CellButton extends Button:
 			copy_label.label_settings = Look.settings("copy_small" if small else "copy", 14 if small else 18, VoidTokens.INK)
 			copy_label.set_anchor(SIDE_LEFT, 0.0, false, true)
 			copy_label.set_anchor(SIDE_RIGHT, 1.0, false, true)
-			copy_label.set_anchor(SIDE_TOP, top + share + 1.0 / extent, false, true)
-			copy_label.set_anchor(SIDE_BOTTOM, 1.0, false, true)
+			# Sits on a line clear of the 4 px selected frame; the text grows upwards from it.
+			copy_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			copy_label.set_anchor(SIDE_TOP, 1.0 - COPY_FRAME_GAP / extent, false, true)
+			copy_label.set_anchor(SIDE_BOTTOM, 1.0 - COPY_FRAME_GAP / extent, false, true)
 
 
 ## The two compare columns. The Label text keeps the complete read-only roll list (assistive and
@@ -630,9 +634,129 @@ class View extends RefCounted:
 		button.gui_input.connect(zone_input.bind(button))
 		action_box.add_child(button)
 
+	## Arrow keys walk every control of the popup: grid cells by row and column, then the item
+	## actions, the equipment rows and Close. An edge with nothing beyond it keeps the focus.
+	func nav_input(event: InputEvent, source: Control) -> bool:
+		var step := Vector2i.ZERO
+		if event.is_action_pressed(&"ui_left", true):
+			step = Vector2i.LEFT
+		elif event.is_action_pressed(&"ui_right", true):
+			step = Vector2i.RIGHT
+		elif event.is_action_pressed(&"ui_up", true):
+			step = Vector2i.UP
+		elif event.is_action_pressed(&"ui_down", true):
+			step = Vector2i.DOWN
+		if step == Vector2i.ZERO:
+			return false
+		source.accept_event()
+		var target := _neighbor(source, step)
+		if target != null and target.focus_mode != Control.FOCUS_NONE:
+			target.grab_focus()
+		return true
+
+	func _neighbor(source: Control, step: Vector2i) -> Control:
+		if source is CellButton:
+			return _cell_neighbor(source as CellButton, step)
+		var actions_now := _focusable_actions()
+		var rows := _equipment_rows()
+		if source == close_button:
+			if step == Vector2i.DOWN and not rows.is_empty():
+				return rows[0][0]
+			return _grid_entry() if step == Vector2i.DOWN or step == Vector2i.LEFT else null
+		var at := actions_now.find(source)
+		if at >= 0:
+			if step == Vector2i.LEFT:
+				return actions_now[at - 1] if at > 0 else _grid_entry()
+			if step == Vector2i.RIGHT:
+				if at + 1 < actions_now.size():
+					return actions_now[at + 1]
+				return rows[0][0] if not rows.is_empty() else close_button
+			return _grid_entry() if step == Vector2i.UP else null
+		for row: int in rows.size():
+			var column: int = rows[row].find(source)
+			if column < 0:
+				continue
+			if step == Vector2i.LEFT:
+				return rows[row][column - 1] if column > 0 else _grid_entry()
+			if step == Vector2i.RIGHT:
+				return rows[row][column + 1] if column + 1 < rows[row].size() else null
+			if step == Vector2i.UP and row == 0:
+				return close_button
+			var next := row + step.y
+			return rows[next][mini(column, rows[next].size() - 1)] if next < rows.size() else null
+		return null
+
+	@warning_ignore("integer_division")
+	func _cell_neighbor(cell: CellButton, step: Vector2i) -> Control:
+		var grid := cell.get_parent()
+		var count := grid.get_child_count()
+		var index := cell.get_index()
+		var column := index % COLUMNS
+		var row := index / COLUMNS
+		var in_stash: bool = grids.size() > 1 and grid == grids[1]
+		if step == Vector2i.LEFT:
+			return grid.get_child(index - 1) if column > 0 else null
+		if step == Vector2i.RIGHT:
+			if column + 1 < COLUMNS and index + 1 < count:
+				return grid.get_child(index + 1)
+			return _side_entry()
+		if step == Vector2i.UP:
+			if row > 0:
+				return grid.get_child(index - COLUMNS)
+			if not in_stash or grids[0].get_child_count() == 0:
+				return close_button
+			var last: int = grids[0].get_child_count() - 1
+			return grids[0].get_child(mini(last - last % COLUMNS + column, last))
+		if index + COLUMNS < count:
+			return grid.get_child(index + COLUMNS)
+		if (count - 1) / COLUMNS > row:
+			return grid.get_child(count - 1)
+		if not in_stash and grids.size() > 1 and grids[1].get_child_count() > 0:
+			return grids[1].get_child(mini(column, grids[1].get_child_count() - 1))
+		return _side_entry()
+
+	## Where the Right and Down edges of a grid lead.
+	func _side_entry() -> Control:
+		var actions_now := _focusable_actions()
+		if not actions_now.is_empty():
+			return actions_now[0]
+		var rows := _equipment_rows()
+		return rows[0][0] if not rows.is_empty() else close_button
+
+	## The selected cell, else the first filled cell.
+	func _grid_entry() -> Control:
+		if cells.has(selected_id):
+			return cells[selected_id]
+		for grid: Node in grids:
+			if grid.get_child_count() > 0:
+				return grid.get_child(0)
+		return null
+
+	func _focusable_actions() -> Array:
+		var found: Array = []
+		var candidates := action_box.get_children()
+		if salvage_button != null:
+			candidates.append(salvage_button)
+		for child: Node in candidates:
+			var button := child as Button
+			if button.is_visible_in_tree() and button.focus_mode != Control.FOCUS_NONE:
+				found.append(button)
+		return found
+
+	func _equipment_rows() -> Array:
+		var rows: Array = []
+		for plate: Node in slot_list.get_children():
+			var row: Array = plate.find_children("*", "Button", true, false).filter(
+				func(node: Node) -> bool: return (node as Button).focus_mode != Control.FOCUS_NONE)
+			if not row.is_empty():
+				rows.append(row)
+		return rows
+
 	## Tab and Shift+Tab move between zones (Pack grid, Stash grid, item actions), never cell by
 	## cell: arrows walk a grid, so a 54-cell popup does not cost 54 key presses to reach an action.
 	func zone_input(event: InputEvent, source: Control) -> void:
+		if nav_input(event, source):
+			return
 		# Shift+Tab also matches the shift-less "next" action, so test "previous" first.
 		var backward := event.is_action_pressed(&"ui_focus_prev")
 		var forward := not backward and event.is_action_pressed(&"ui_focus_next")
@@ -735,11 +859,7 @@ class View extends RefCounted:
 		return button
 
 	static func _typed_name(id: StringName) -> String:
-		var worn := Wearables.display_name(id)
-		if not worn.is_empty():
-			return worn
-		var family := GearIcon.reward_trial_family(id)
-		return String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
+		return ItemNames.of(String(id))
 
 	static func _typed_look(row: Dictionary, slot: String) -> GearDisplay.Entry:
 		var id := StringName(row.get("template_id", ""))
@@ -952,6 +1072,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	close.icon = Look.icon("leave")
 	close.add_theme_constant_override(&"icon_max_width", 22)
 	view.close_button = close
+	close.gui_input.connect(view.nav_input.bind(close))
 	header.add_child(close)
 	panel.add_child(header)
 	if warn_stash_at_header:
@@ -1040,6 +1161,13 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.equipment_column = right
 	body.add_child(right)
 	right.add_child(_heading(widgets, "EQUIPPED", "EquipmentHeading"))
+	if full and can_act and not equipment.is_empty():
+		var full_hint := widgets.styled_label(UNEQUIP_FULL_HINT, &"MutedLabel")
+		full_hint.name = "UnequipFullHint"
+		full_hint.add_theme_color_override("font_color", VoidTokens.DANGER)
+		full_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		full_hint.custom_minimum_size.x = 60.0
+		right.add_child(full_hint)
 	var slot_scroll := ScrollContainer.new()
 	slot_scroll.name = "EquipmentSlotsScroll"
 	slot_scroll.custom_minimum_size.y = 120.0
@@ -1281,13 +1409,18 @@ static func _slot_card(view: View, widgets: Widgets, slot: String, equipped: Dic
 		side.add_theme_constant_override("separation", 6)
 		side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if inspect.is_valid():
-			side.add_child(_inspect_button(widgets, inspect, String(equipped["item_instance_id"])))
+			var inspect_button := _inspect_button(widgets, inspect, String(equipped["item_instance_id"]))
+			inspect_button.gui_input.connect(view.nav_input.bind(inspect_button))
+			side.add_child(inspect_button)
 		var unequip := widgets._button("UNEQUIP", func(): request_unequip.call(StringName(slot)))
 		unequip.name = "Unequip_%s" % slot
 		View._compact(unequip)
-		Widgets.set_disabled(unequip, not can_act)
+		Widgets.set_disabled(unequip, not can_act or view.pack_full)
+		unequip.gui_input.connect(view.nav_input.bind(unequip))
 		if not can_act:
 			unequip.tooltip_text = lock_hint
+		elif view.pack_full:
+			unequip.tooltip_text = UNEQUIP_FULL_HINT
 		side.add_child(unequip)
 		line.add_child(side)
 	return plate
@@ -1383,6 +1516,7 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 		view.salvage_button.name = "OpenPackSalvage"
 		view.salvage_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		View._compact(view.salvage_button, "discard")
+		view.salvage_button.gui_input.connect(view.nav_input.bind(view.salvage_button))
 		view.action_row.add_child(view.salvage_button)
 		view.salvage_button.hide()
 	view.action_row.hide()
