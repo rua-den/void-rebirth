@@ -371,7 +371,8 @@ func _validate(request: SpawnRequest) -> SpawnResult:
 func _is_known_profile(profile_id: StringName) -> bool:
 	if FixtureStatTables.has_profile(profile_id) and FixtureCombatTables.has_row(profile_id):
 		return true
-	return _enemy_builder.is_valid() and EnemyArchetypeContent.has_archetype(profile_id)
+	return _enemy_builder.is_valid() and (EnemyArchetypeContent.has_archetype(profile_id)
+		or AreaBossContent.has_boss(profile_id))
 
 
 static func _scope_rank_from_id(spawn_id: StringName) -> int:

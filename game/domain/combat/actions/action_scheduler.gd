@@ -233,7 +233,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 			return IntentRejection.INVALID_PAYLOAD
 		area_shape = action.definition.area_shape.duplicate_shape()
 		area_shape.center = source.position if action.definition.area_center_source else target.position
-		if area_shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE]:
+		if area_shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE] or not area_shape.offsets.is_empty():
 			var aim := source.position.direction_to(target.position)
 			area_shape.facing = ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else source.facing)
 		var identity := StringName("%s/%d/%d" % [String(action.definition.action_id), source.actor_id(), _next_sequence])

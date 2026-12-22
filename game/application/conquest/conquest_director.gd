@@ -24,6 +24,8 @@ var _delivered: Dictionary = {}  # identity -> true (duplicate delivery guard)
 var _wired: bool = false
 ## Data of the configured Area 02+; null runs the unchanged Area 01 route.
 var _content: AreaRunContent
+## Drives the data boss of Area 02+; idle on the stock route.
+var boss_driver := AreaBossDriver.new()
 ## Test seam: when non-empty replaces the built schedule of the next wave start.
 ## Error sink (default push_error). Tests inject a recorder because the bootstrap check treats
 ## engine "ERROR:" log lines as failures.
@@ -165,6 +167,7 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	_character_id = &"" if player_snapshot == null else player_snapshot.actor.character_id
 	_boss_id = &""
 	_boss_ref = ActorRef.none()
+	boss_driver.reset()
 	_scale_wave_by_spawn.clear()
 	_profile_by_spawn.clear()
 	_wave_spawn_ids.clear()
@@ -187,11 +190,22 @@ func _on_pre_spawn(result: StepResult) -> void:
 		if not _boss_ref.is_none():
 			var boss: ActorCombatState = host.actor_state(_boss_ref)
 			boss_dead = boss == null
-			if boss != null and player_alive:
+			if boss != null and player_alive and _content != null:
+				_drive_boss(result)
+			elif boss != null and player_alive:
 				var enrage: Array[ConquestEvent] = run.check_enrage(boss.hp(), boss.max_hp())
 				if not enrage.is_empty():
 					_handle(enrage)
 	_handle(run.step(player_alive, session.spawner().pending_count(), live, boss_dead))
+
+
+func _drive_boss(result: StepResult) -> void:
+	if not boss_driver.is_active():
+		boss_driver.start(AreaBossContent.record(_content.area.boss_id), _boss_ref)
+	var adds := boss_driver.step(session.host(), result, player, run.wave,
+		func(spawn_id: StringName) -> ActorRef: return session.spawner().actor_for(spawn_id))
+	if not adds.is_empty():
+		_enqueue(adds)
 
 
 func _handle(events: Array[ConquestEvent]) -> void:
@@ -291,8 +305,10 @@ func _start_wave() -> void:
 	_profile_by_spawn.clear()
 	var rng: RandomNumberGenerator = session.spawner().spawn_rng()
 	var entries: Array[WaveEntry]
+	boss_driver.reset()
 	if run.is_boss_wave():
-		entries = WaveSchedule.build_boss(run.wave, rng)
+		entries = (WaveSchedule.build_boss(run.wave, rng) if _content == null
+			else _content.boss_entries(run.wave))
 		_boss_id = entries[0].spawn_id
 		_boss_ref = ActorRef.none()
 	else:

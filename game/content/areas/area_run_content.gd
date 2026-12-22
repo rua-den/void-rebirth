@@ -31,6 +31,14 @@ func is_stock() -> bool:
 	return area.id == &"area_01"
 
 
+## Boss wave of Area 02+: the boss alone at top center; adds are scripted by its record.
+func boss_entries(wave: int) -> Array[WaveEntry]:
+	var entry := WaveEntry.create(StringName("w%dc0boss" % wave), area.boss_id, 0)
+	entry.edge = WaveFixture.BOSS_EDGE
+	entry.t = WaveFixture.BOSS_T
+	return [entry]
+
+
 ## Ordinary or farm wave entries for Area 02+.
 func ordinary_entries(wave: int, cycle: int) -> Array[WaveEntry]:
 	return WaveSchedule.build_interleaved(_catalog.wave_counts(area.id, wave),
