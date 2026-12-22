@@ -58,8 +58,12 @@ var _salvage_opener_rect := Rect2()
 var _salvage_swallow_pointer: bool = false
 var _feedback: String = ""
 var _feedback_expires_msec: int = 0
-## Model message that already had its few seconds; it must not return when the feedback ends.
+## A completion message of the model that already had its few seconds. Guidance and failure notices
+## are never stored here, and it is forgotten as soon as the model says something else.
 var _expired_message: String = ""
+const _TRANSIENT_MESSAGES: PackedStringArray = ["Equipment updated", "Attribute point allocated",
+	"Item salvaged", "Weapon swapped.", "Progress saved automatically.",
+	"Returned to menu. Progress saved automatically."]
 var _inventory_open: bool = false
 var _menu_inventory_open: bool = false
 var _profile_ready: bool = false
@@ -202,7 +206,9 @@ func _process(delta: float) -> void:
 	_trace.frame(delta, _trace_context())
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
-		_expired_message = String(_last_model.get("last_message", ""))
+		var said := String(_last_model.get("last_message", ""))
+		# "Found <template id>" repeats a reward the chips and card already showed.
+		_expired_message = said if _TRANSIENT_MESSAGES.has(said) or said.begins_with("Found ") else ""
 		_refresh(_current_read_model())
 	if _last_model.is_empty() or String(_last_model.get("app_state", "")) == "MENU": return
 	_render_accumulator += delta
@@ -842,7 +848,8 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 	var template := String(event.get("loot_template_id", ""))
 	var item := {}
 	var warn: StringName = &""
-	if loot == "admitted":
+	if loot == "admitted" or loot == "rejected":
+		# A refused item has no instance id; the card still names it.
 		var item_id := String(event.get("loot_item_instance_id", ""))
 		item = {"id": item_id if not item_id.is_empty() else template,
 			"family": IconRegistry.family_of_template(template), "name": _loot_name(template)}
@@ -850,7 +857,7 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 		if worn != &"":
 			item["worn"] = true
 			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
-	elif loot == "rejected":
+	if loot == "rejected":
 		warn = ToastChips.WARN_FULL if event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
 			or not rewards_on else ToastChips.WARN_NOT_STORED
 	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
@@ -1054,7 +1061,9 @@ func _make_layout_signature(model: Dictionary) -> String:
 func _update_status(model: Dictionary) -> void:
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
-	if message == _expired_message:
+	if message != _expired_message:
+		_expired_message = ""
+	elif not message.is_empty():
 		message = ""
 	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)

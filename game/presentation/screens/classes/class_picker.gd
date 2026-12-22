@@ -28,7 +28,7 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
 		var level: int = int(item.get("level", 1))
 		var chosen: bool = bool(item.get("selected", false)) if typed else String(model.get("class_id", "")) == class_id
-		var caption := class_name_of(class_id) + ("  " + String(choice) if typed and entries.size() > 1 else "")
+		var caption := class_name_of(class_id) + ("  Character %s" % String(choice).trim_prefix("char_") if typed and entries.size() > 1 else "")
 		var pick := widgets._button("%s%s" % [caption, "  ✓" if chosen else ""], func(): select_character.call(choice))
 		pick.name = "Select_%s" % choice
 		pick.theme_type_variation = &"ClassCardButton"

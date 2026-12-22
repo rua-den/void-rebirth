@@ -9,6 +9,7 @@ const Chips = preload("res://game/presentation/hud/toast_chips.gd")
 const Strip = preload("res://game/presentation/hud/toast_strip.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const ClassPicker = preload("res://game/presentation/screens/classes/class_picker.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 const DIR := "user://saves_v101/w2_ui_round3_test/"
 const ARROWS: Array[Key] = [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
@@ -324,3 +325,75 @@ func test_debug_captions_are_hidden_in_normal_play_and_shown_with_the_flag() -> 
 	assert_eq(_main.call("_debug_labels"), false)
 	var debug: Control = autofree(DebugMain.new())
 	assert_eq(debug.call("_debug_labels"), true)
+
+
+func test_refused_drop_card_names_the_lost_item() -> void:
+	await _open(_runtime())
+	var chips: RefCounted = _main.get("_toast_chips")
+	for row: Array in [["w2_trial_v2_wand", "Wand"], ["w2_wear_t1_gloves", "Armor Gloves"]]:
+		chips.call("clear")
+		_main.call("_toast_reward", {"type": "enemy_reward", "exp": 100, "exp_scale": 100,
+			"loot_template_id": row[0], "loot_rejection_reason": String(V101ProfileItems.CODE_FULL)}, "rejected")
+		var view: Dictionary = chips.call("view", Time.get_ticks_msec())
+		assert_eq(view["card"]["name"], row[1])
+		assert_eq(view["card"]["line"], "Pack full, lost")
+		assert_false(view.has("item0"), "A lost item is never listed as found.")
+	assert_same(chips.call("view", Time.get_ticks_msec())["card"]["texture"],
+		V101W2WearableVisuals.icon(&"w2_wear_t1_gloves", 1, &"gloves"))
+
+
+func test_class_caption_never_shows_an_internal_character_id() -> void:
+	var panel: VBoxContainer = add_child_autofree(VBoxContainer.new())
+	var rows: Array = [{"character_id": "char_1", "class_id": "base", "level": 1, "selected": true, "ready": true},
+		{"character_id": "char_2", "class_id": "base", "level": 4, "selected": false, "ready": true}]
+	ClassPicker.add_choices(panel, {"v101": true, "available_characters": rows}, true, Widgets.new(),
+		func(_id: StringName) -> void: pass)
+	var second := panel.find_child("Select_char_2", true, false) as Button
+	assert_eq(second.text, "BASE  Character 2")
+
+
+func _expire_feedback() -> void:
+	_main.set("_feedback_expires_msec", 0)
+	_main.call("_process", 0.0)
+
+
+func _model_says(message: String) -> void:
+	(_main.get("_game") as MvpGame).last_message = message
+	_main.call("_refresh", _main.call("_current_read_model"))
+
+
+func test_guidance_and_defeat_text_survive_an_unrelated_feedback_expiry() -> void:
+	await _open(_with_wands(1))
+	var status := _main.get("_status") as Label
+	# Unarmed menu: the real start guidance.
+	_main.call("_refresh", _main.call("_current_read_model"), true)
+	var guidance := status.text
+	assert_string_contains(guidance, "Open Pack and equip")
+	_main.call("_set_feedback", "Speed set to ×2")
+	_expire_feedback()
+	assert_eq(status.text, guidance)
+	# Armed, so the menu shows whatever the facade last said.
+	await _press("MenuInventory")
+	var cell := String(_node("PackGrid").get_child(0).name)
+	await _press(cell)
+	await _press("Equip_" + cell.trim_prefix("Item_"))
+	_expire_feedback()
+	for lasting: String in ["Open Pack and equip a supplied Base trial weapon.",
+			"Select an existing Base character.", "Run failed. Try Retry Wave or Return to Menu."]:
+		_model_says(lasting)
+		_main.call("_set_feedback", "Speed set to ×2")
+		_expire_feedback()
+		assert_eq(status.text, lasting)
+
+
+func test_equipment_updated_expires_each_time_it_happens() -> void:
+	await _open(_with_wands(2))
+	await _press("MenuInventory")
+	var status := _main.get("_status") as Label
+	for turn: int in 2:
+		var cell := String(_node("PackGrid").get_child(turn).name)
+		await _press(cell)
+		await _press("Equip_" + cell.trim_prefix("Item_"))
+		assert_eq(status.text, "Equipment updated", "equip %d" % turn)
+		_expire_feedback()
+		assert_eq(status.text, "", "expiry %d" % turn)
