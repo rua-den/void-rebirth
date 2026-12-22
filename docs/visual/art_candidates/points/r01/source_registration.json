@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "asset_id": "points",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 exact-ID glyph; no rig, world mount, atlas or tier.",
+  "provenance": "Original manually authored vector and deterministic raster for VOID REBIRTH.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}
