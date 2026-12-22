@@ -19,6 +19,14 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 
 **Full gate PASS at `2770513af1ee21b8e61c2b34ebf587fe32e40728`**, which adds the Pack fixes: 71 suites, 1,688 tests, all controls, normal deadlines, `w2-wearable/integ-2770513a/summary.json`. The rendered playtest predates the menu, Pack and save v4 changes and must be repeated on this head with a throwaway profile, including an upgrade from a v2 save.
 
+**In progress since 2026-12-23 01:42, none of it merged**
+
+- Rendered playtest of `b360a894`: v2 save upgrade, new profile, menu and combat lock PASS; verdict FAIL for raw item ids on drops, no arrow-key movement in the Pack and a raw unequip rejection. Evidence `w2-wearable/play-b360a894/`. Fixes are on `task/w2-wear-view`.
+- P1-WP07b Director wiring: `task/p1-wp07b` at `2dc75e67`. Independent review FAIL with three must-fix (hint and streak lost on fallback, pending command lost on a failed return to menu, a failed reservation ends the auto run). Fix round 1 is running.
+- Areas 02 and 03 with both bosses: `task/p1-areas` at `746fd2a1`, not reviewed. Round 2 adds the live catalog, area ids on the conquest facade and a balance measurement with real Tier I gear. With the starter weapon and no wearables the player needs about level 18 and 29 to clear them. Spitter `engage_radius` 240 is a developer value that is not in the spec.
+- Still needed for live Areas 02 and 03: composition switch, clear and unlock persistence, first-clear reward, telegraph rendering, visuals for both new enemies and both bosses, and boss names in the HUD.
+- Quitting from an untouched menu rewrites a v2 save as v4. Avoid the write when nothing changed.
+
 **Next, in order**
 
 1. Repeat the rendered playtest at `2770513a`: drop, equip, quit, reload, v2 save upgrade, and the menu and Pack at 1280x720 and 1920x1080. Fix what it finds.

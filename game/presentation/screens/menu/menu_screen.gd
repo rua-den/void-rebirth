@@ -7,7 +7,7 @@ const SkillTile = preload("res://game/presentation/hud/skill_tile.gd")
 const SkillTreeScreen = preload("res://game/presentation/screens/skill_tree/skill_tree_screen.gd")
 const SkillTreeModel = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
-const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
 
@@ -212,6 +212,27 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	return menu_inventory_button
 
 
+## A locked Rank I stays reachable (the picker explains the requirement) but reads as secondary.
+static func style_rank_button(button: Button, widgets: Widgets, model: Dictionary) -> void:
+	if bool(SkillTreeModel.project(model)["gate"]["met"]):
+		return
+	button.icon = Widgets.icon("lock")
+	button.add_theme_constant_override("icon_max_width", 18)
+	button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+	button.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
+	button.custom_minimum_size.y = 32.0
+	button.tooltip_text = "Locked. Needs Lv.30 and the Foundation Boss."
+	var requirement := widgets.styled_label("Lv.30 + Boss", &"MutedLabel")
+	requirement.name = "RankRequirement"
+	requirement.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+	requirement.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	requirement.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	requirement.offset_right = -12.0
+	requirement.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	requirement.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	button.add_child(requirement)
+
+
 ## Read-only Rank I preview entry (owner decision 2026-12-19). It opens a self-contained overlay and
 ## issues no command; like every menu command it is disabled while the profile is unavailable.
 static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_ready: bool) -> Button:
@@ -341,21 +362,16 @@ static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> Panel
 	if filled:
 		var id := StringName(row.get("template_id", ""))
 		var look := GearDisplay.describe(id, StringName(slot))
-		var family := GearIcon.reward_trial_family(id)
 		look.tier = int(row.get("tier", 0))
 		look.known = true
-		var worn := Wearables.display_name(id)
-		look.display_name = (worn if not worn.is_empty() else
-			String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_")))
+		look.display_name = ItemNames.of(String(id))
 		look.quality = StringName(str(row.get("quality_id", "")))
 		glyph_box.add_child(GearIcon.create(look, GEAR_ICON_EXTENT))
 		tile.tooltip_text = "%s: %s (%s)" % [shown, look.display_name, String(row.get("quality_id", "")).capitalize()]
 	else:
-		var empty := widgets.styled_label("-", &"MutedLabel")
-		empty.custom_minimum_size = Vector2(GEAR_ICON_EXTENT, GEAR_ICON_EXTENT)
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		empty.add_theme_color_override("font_color", VoidTokens.INK_DISABLED)
+		# The same dim slot glyph the Pack shows in an empty equipment row.
+		var empty := widgets.icon_rect("slot_" + slot, GEAR_ICON_EXTENT, Color(1.0, 1.0, 1.0, 0.28))
+		empty.name = "EmptySlotGlyph"
 		glyph_box.add_child(empty)
 		tile.tooltip_text = "%s: empty" % shown
 	var caption := widgets.styled_label(shown.to_upper(), &"MutedLabel")
@@ -439,7 +455,9 @@ static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
 	scroll.add_child(choices)
 	for entry: Dictionary in entries:
 		var id := StringName(entry["character_id"])
-		var button := widgets._button("%s · LV %02d" % [id, int(entry["level"])], select_base.bind(id))
+		# "char_2" is an internal id; the player sees only its number.
+		var button := widgets._button("Character %s · LV %02d" % [String(id).trim_prefix("char_"), int(entry["level"])],
+			select_base.bind(id))
 		button.name = "Select_%s" % id
 		button.add_theme_font_size_override("font_size", 17)
 		button.custom_minimum_size.y = 45.0

@@ -58,6 +58,12 @@ var _salvage_opener_rect := Rect2()
 var _salvage_swallow_pointer: bool = false
 var _feedback: String = ""
 var _feedback_expires_msec: int = 0
+## A completion message of the model that already had its few seconds. Guidance and failure notices
+## are never stored here, and it is forgotten as soon as the model says something else.
+var _expired_message: String = ""
+const _TRANSIENT_MESSAGES: PackedStringArray = ["Equipment updated", "Attribute point allocated",
+	"Item salvaged", "Weapon swapped.", "Progress saved automatically.",
+	"Returned to menu. Progress saved automatically."]
 var _inventory_open: bool = false
 var _menu_inventory_open: bool = false
 var _profile_ready: bool = false
@@ -200,6 +206,9 @@ func _process(delta: float) -> void:
 	_trace.frame(delta, _trace_context())
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
+		var said := String(_last_model.get("last_message", ""))
+		# "Found <template id>" repeats a reward the chips and card already showed.
+		_expired_message = said if _TRANSIENT_MESSAGES.has(said) or said.begins_with("Found ") else ""
 		_refresh(_current_read_model())
 	if _last_model.is_empty() or String(_last_model.get("app_state", "")) == "MENU": return
 	_render_accumulator += delta
@@ -525,6 +534,7 @@ func _build_presentation(model: Dictionary) -> void:
 		var marker := _widgets.styled_label(
 			"W2 REWARD PLAYTEST · MASTERY ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
 		marker.name = "W2PlaytestNotice"
+		marker.visible = _debug_labels()
 		# Debug caption: small and quiet so it never competes with the HUD.
 		marker.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
 		marker.modulate = Color(1.0, 1.0, 1.0, 0.7)
@@ -549,6 +559,11 @@ func _build_presentation(model: Dictionary) -> void:
 	_update_dynamic_hud(model)
 	_update_status(model)
 	call_deferred("_fit_arena")
+
+
+## Developer captions (playtest marker, FPS) stay hidden in normal play: launch with `-- --debug-hud`.
+func _debug_labels() -> bool:
+	return _launch_user_args().has("--debug-hud")
 
 
 ## Scales the arena to the free area between the top HUD bar and the footer, so combat reads at
@@ -833,7 +848,8 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 	var template := String(event.get("loot_template_id", ""))
 	var item := {}
 	var warn: StringName = &""
-	if loot == "admitted":
+	if loot == "admitted" or loot == "rejected":
+		# A refused item has no instance id; the card still names it.
 		var item_id := String(event.get("loot_item_instance_id", ""))
 		item = {"id": item_id if not item_id.is_empty() else template,
 			"family": IconRegistry.family_of_template(template), "name": _loot_name(template)}
@@ -841,7 +857,7 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 		if worn != &"":
 			item["worn"] = true
 			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
-	elif loot == "rejected":
+	if loot == "rejected":
 		warn = ToastChips.WARN_FULL if event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
 			or not rewards_on else ToastChips.WARN_NOT_STORED
 	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
@@ -853,8 +869,7 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 
 
 static func _loot_name(template: String) -> String:
-	var worn := Wearables.display_name(StringName(template))
-	return worn if not worn.is_empty() else Widgets.humanize(template)
+	return preload("res://game/presentation/ui/shared/item_names.gd").of(template)
 
 
 func _scoped_presentation_event(event: Dictionary) -> bool:
@@ -868,17 +883,37 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	if command == &"return_to_menu" and reason == &"save_failed":
 		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
 		return
-	if bool(_last_model.get("v101", false)) and command in [&"equip", &"unequip"]:
-		if reason == V101ProfileItems.CODE_BOUNDARY:
-			_set_feedback(InventoryScreen.LOADOUT_LOCK_MESSAGE)
-			return
-		if reason == V101LoadoutTransaction.CODE_SCOPE:
-			_set_feedback("Pack changed. Pick the item again to change gear.")
-			return
 	if command == &"w2_weapon_active":
 		_set_feedback(_weapon_active_rejection(reason))
 		return
-	_set_feedback("%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()])
+	_set_feedback(_rejection_text(command, reason))
+
+
+## Loadout, Stash and salvage rejections in player words. Other commands keep their code.
+func _rejection_text(command: StringName, reason: StringName) -> String:
+	var verbs: Dictionary = {&"equip": "equip that item", &"unequip": "unequip that item",
+		&"deposit": "store that item", &"withdraw": "take that item", &"stash": "move that item",
+		&"discard": "discard that item", &"confirm_discard": "discard that item",
+		&"request_pack_salvage": "salvage that item", &"confirm_pack_salvage": "salvage that item"}
+	if not verbs.has(command):
+		return "%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()]
+	match reason:
+		V101ProfileItems.CODE_FULL:
+			return "Shared Stash is full. Take an item out first." if command == &"deposit" \
+				else "Pack is full. Free a slot first."
+		V101ProfileItems.CODE_BOUNDARY:
+			return InventoryScreen.LOADOUT_LOCK_MESSAGE
+		V101LoadoutTransaction.CODE_SCOPE:
+			return "Pack changed. Pick the item again to change gear."
+		V101ProfileItems.CODE_INELIGIBLE:
+			return "This character cannot use that item."
+		&"item_equipped":
+			return "Unequip that item before discarding it."
+		&"salvage_wallet_limit":
+			return "Wallet has no room for the payout. Item kept."
+		&"salvage_not_saved":
+			return "Salvage was not saved. Item kept; try again."
+	return "Could not %s. Try again." % verbs[command]
 
 
 ## The skill button can lose a race with auto-cast or an attack; say it in player words.
@@ -909,7 +944,7 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 		var save_notice: String = String(_last_model.get("save_notice", ""))
 		completion = save_notice if not save_notice.is_empty() else String(pending.get("success_message", "Action completed"))
 	else:
-		completion = "%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()]
+		completion = _rejection_text(command, reason)
 	if not _pending_actions.is_empty():
 		completion += "  ·  %d OTHER ACTION(S) PENDING" % _pending_actions.size()
 	_set_feedback(completion)
@@ -1026,6 +1061,10 @@ func _make_layout_signature(model: Dictionary) -> String:
 func _update_status(model: Dictionary) -> void:
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
+	if message != _expired_message:
+		_expired_message = ""
+	elif not message.is_empty():
+		message = ""
 	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
 	if _quit_stale_profile:
@@ -1287,6 +1326,7 @@ func _show_menu(model: Dictionary) -> void:
 		# Built even when rebuilt behind an open Pack: closing may keep this menu.
 		var button := _widgets._button("CHOOSE RANK I CLASS", _open_rank_picker)
 		button.name = "OpenFirstAdvancement"
+		MenuScreen.style_rank_button(button, _widgets, model)
 		button.visible = not _menu_inventory_open
 		actions_column.add_child(button)
 
@@ -1365,6 +1405,9 @@ func _reset_rank_picker(cancel_offer: bool = true) -> void:
 
 func _show_combat(model: Dictionary) -> void:
 	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text)
+	var fps_label: Label = _hud_controls.get("render_fps")
+	if fps_label != null:
+		fps_label.visible = _debug_labels()
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	# Do not instantiate hundreds of hidden item/detail controls at run
 	# entry. Build committed inventory only when it is actually opened.

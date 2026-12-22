@@ -594,6 +594,12 @@
         "tests/integration/V101_LOOP_SAVE/test_v2_retention.gd",
         "tests/integration/V101_LOOP_SAVE/test_v2_runtime_journey.gd"
       ]
+    },
+    {
+      "id": "V101_W2_UI_ROUND3",
+      "scripts": [
+        "tests/scenarios/V101_W2_UI_ROUND3/test_ui_round3.gd"
+      ]
     }
   ]
 }
