@@ -4,6 +4,7 @@ extends Control
 
 const ViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
 
 ## Below the top HUD plates of the 1920x1080 canvas.
 const STRIP_TOP: float = 176.0
@@ -109,7 +110,10 @@ func _build_card() -> void:
 	add_child(holder)
 	_card = PanelContainer.new()
 	_card.name = "LoopSettings"
-	_card.theme_type_variation = &"Toast"
+	# The Pack's opaque panel: the card sits over live combat.
+	var surface := Chrome.box(Chrome.State.PANEL).duplicate() as StyleBox
+	surface.set_content_margin_all(24.0)
+	_card.add_theme_stylebox_override("panel", surface)
 	_card.visible = false
 	_card.custom_minimum_size.x = 620.0
 	holder.add_child(_card)

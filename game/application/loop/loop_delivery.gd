@@ -24,6 +24,8 @@ var _observed: Array[Dictionary] = []
 var _command: Dictionary = {}
 var _countdown_ticks: float = 0.0
 var _hold_seconds: float = 0.0
+## The area whose deaths raised the "get stronger" hint.
+var _hint_area: StringName = &""
 ## Selection facts that on_step needs, copied out of the profile once per revision.
 var _cache_key: Array = []
 var _cache_active: bool = false
@@ -52,6 +54,7 @@ func reset() -> void:
 	_command.clear()
 	_countdown_ticks = 0.0
 	_hold_seconds = 0.0
+	_hint_area = &""
 	_cache_key.clear()
 
 
@@ -141,34 +144,37 @@ func plan_start(area: StringName, kind: StringName = &"") -> Dictionary:
 		"final_wave": int(_areas[area]["final_wave"])}
 
 
-## Adopts a planned state and records it. Returns the previous state for a failed start.
-func commit_start(plan: Dictionary) -> State:
-	var previous := state
+## Adopts a planned state and records it. Take a capture() first if the start can still fail.
+func commit_start(plan: Dictionary) -> void:
 	_observed.clear()
 	_command.clear()
 	_countdown_ticks = 0.0
 	state = (plan["state"] as State).copy()
 	_offer_open_gate()
-	_persist()
-	return previous
-
-
-func restore(previous: State) -> void:
-	state = previous
+	# A gate that opened by level is stored when the run enters it, or last_area would not be
+	# a valid record and a quit could not resume there.
+	if gate_open(state.area_id):
+		_runtime.note_area_unlocked(state.area_id)
 	_persist()
 
 
-## Everything a failed save must give back: the state and what is still due to run.
+## Everything a failed save or start must give back: the state, what is still due to run and the
+## stored record itself (the state before a first START cannot rewrite the record).
 func capture() -> Dictionary:
 	return {"state": state.copy(), "command": _command.duplicate(), "hold": _hold_seconds,
-		"countdown": _countdown_ticks}
+		"countdown": _countdown_ticks, "hint_area": _hint_area, "record": record().duplicate(true)}
 
 
 func recover(captured: Dictionary) -> void:
 	_command = (captured["command"] as Dictionary).duplicate()
 	_hold_seconds = captured["hold"]
 	_countdown_ticks = captured["countdown"]
-	restore((captured["state"] as State).copy())
+	_hint_area = captured["hint_area"]
+	state = (captured["state"] as State).copy()
+	var stored: Dictionary = (captured["record"] as Dictionary).duplicate(true)
+	stored.erase("settings")
+	if not stored.is_empty():
+		_runtime.note_loop_director(stored)
 
 
 ## True when the Director's next run of this area is a farm, although the failed run is not.
@@ -185,7 +191,8 @@ func farm_command() -> Dictionary:
 ## boundary asks for it again.
 func defer(command: Dictionary) -> void:
 	_command.clear()
-	restore((command["rollback"] as State).copy())
+	state = (command["rollback"] as State).copy()
+	_persist()
 
 
 ## A manual RETRY (the button) while the death screen shows. `run_*` describe the retried run.
@@ -255,9 +262,13 @@ func on_step(failed: bool, run: ConquestRun) -> void:
 		input.progression = f.progression
 		if input.type == State.EventType.CONQUEST_COMPLETED:
 			input.confirmed_clear = bool(f.progression.get(state.area_id, {}).get("cleared", false))
+	var fought := state.area_id
 	var result: State.Result = _director().transition_events(state, inputs) if inputs.size() > 1 \
 		else _director().transition(state, inputs[0])
-	_accept(result)
+	# The hint has done its job once a wave or farm cycle completes in the area that raised it.
+	if _accept(result) and not failed and fought == _hint_area:
+		state.hint_id = &""
+		_hint_area = &""
 
 
 ## Retry countdown (LOOP_SYSTEMS 1.6): presentation frames at the delivered time scale.
@@ -419,6 +430,8 @@ func _accept(result: State.Result) -> bool:
 
 
 func _deliver(effect: State.Effect, before: State) -> void:
+	if effect.kind in [&"fallback", &"farm_demote", &"defeat_screen"]:
+		_hint_area = effect.area_id
 	match effect.kind:
 		&"retry_countdown", &"farm_retry_countdown":
 			_countdown_ticks = 0.0

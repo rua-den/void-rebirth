@@ -45,9 +45,9 @@ static func status(model: Dictionary) -> Dictionary:
 			elif bool(loop["go_available"]):
 				view["go"] = go_label
 		"CONQUEST", "BOSS":
-			view["text"] = "Auto run"
-			if int(loop["death_streak"]) > 0:
-				view["text"] = "Auto run  ·  deaths on this wave: %d" % int(loop["death_streak"])
+			# A plain conquest needs no chip: the wave plate already says what is happening.
+			view["visible"] = int(loop["death_streak"]) > 0
+			view["text"] = "Auto run  ·  deaths on this wave: %d" % int(loop["death_streak"])
 		"BOSS_REMATCH":
 			view["text"] = "Boss rematch"
 		_:
@@ -57,6 +57,15 @@ static func status(model: Dictionary) -> Dictionary:
 				view["text"] = "Get stronger, then push on"
 				view["alert"] = true
 	return view
+
+
+## The bottom message of a defeat screen with a countdown running; empty otherwise. The stock
+## failure line asks for input the game is about to give by itself.
+static func footer(model: Dictionary) -> String:
+	var loop: Dictionary = model.get("loop", {})
+	if String(model.get("app_state", "")) != "FAILED" or String(loop.get("mode", "")) != MODE_COUNTDOWN:
+		return ""
+	return "Run failed. It restarts by itself; RETRY starts now."
 
 
 static func settings_rows(model: Dictionary) -> Dictionary:

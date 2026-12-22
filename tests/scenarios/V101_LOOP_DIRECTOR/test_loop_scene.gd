@@ -74,7 +74,8 @@ func test_launch_route_shows_state_countdown_cancel_and_settings() -> void:
 	await wait_process_frames(2)
 	await _press("StartRun")
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
-	assert_eq(_status_text(), "Auto run")
+	# The bare "Auto run" chip is hidden in a plain conquest (screen polish, round 4).
+	assert_eq(_status_text(), "")
 	await _press("OpenLoopSettings")
 	assert_true(card.is_visible_in_tree(), "Reachable from combat.")
 	await _press("LoopRetryLess")

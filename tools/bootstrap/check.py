@@ -21,6 +21,9 @@ from dependencies import LOCK, ROOT, discover_engine, sha256, verify_gut
 
 NORMAL_SCRIPT = "tests/unit/F00/test_bootstrap.gd"
 W1_ENTRY_SCRIPT = "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd"
+# The other parts of the split entry suite; the entry guard requires them to pass as well.
+W1_ENTRY_PARTS = ("tests/integration/V101_W1_ACTIONS/test_v101_action_matrix.gd",
+                  "tests/integration/V101_W1_ACTIONS/test_v101_live_weapon.gd")
 W2_ENTRY_ACCEPTANCE = "W2-PRODUCT-ENTRY"
 W2_PRODUCT_SAVE_DIR = "saves_v101/w2_reward_playtest"
 LEGACY_SAVE_DIRS = ("saves", "saves_v101", "saves_v101/w2_playtest")
@@ -360,7 +363,9 @@ class Run:
             # The established GUT guard independently attests the in-engine user:// path.
             self.report["acceptance"][W2_ENTRY_ACCEPTANCE] = "NOT_RUN"
             return
-        if self.report["acceptance"].get(f"SUITE-{entry_suite['id']}") != "PASS":
+        entry_rows = [row for row in self.report["suites"]
+                      if {W1_ENTRY_SCRIPT, *W1_ENTRY_PARTS}.intersection(row["scripts"])]
+        if any(self.report["acceptance"].get(f"SUITE-{row['id']}") != "PASS" for row in entry_rows):
             raise CheckFailure("save_isolation", "The isolated W1 entry guard suite did not pass")
         suite_lines = (self.output / entry_suite["log"]).read_text(encoding="utf-8", errors="replace").splitlines()
         if f"W1_ISOLATED_USER_ROOT {root.as_posix()}" not in suite_lines:

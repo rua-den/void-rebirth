@@ -77,7 +77,8 @@ func test_menu_during_countdown_keeps_the_streak_until_a_manual_conquest_start()
 	assert_eq(game.loop.state.death_streak, 0)
 	assert_eq(String(game.loop.state.hint_id), "")
 	assert_eq(_stored_record(game)["death_streak"], 0)
-	assert_eq(_strip(game), "Auto run")
+	# The bare "Auto run" chip is hidden in a plain conquest (screen polish, round 4).
+	assert_false(ViewModel.status(game.get_read_model())["visible"])
 
 
 func test_exhausted_retries_without_a_farm_explain_the_defeat_screen() -> void:
