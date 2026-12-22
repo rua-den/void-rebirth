@@ -921,6 +921,9 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	if command == &"return_to_menu" and reason == &"save_failed":
 		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
 		return
+	if command == &"loop_advance" and reason == &"area_not_open":
+		_set_feedback(_game.last_message) # Nothing failed to save; say it as the game did.
+		return
 	if command == &"w2_weapon_active":
 		_set_feedback(_weapon_active_rejection(reason))
 		return

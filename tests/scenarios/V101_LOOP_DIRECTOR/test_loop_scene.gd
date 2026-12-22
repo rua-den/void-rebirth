@@ -100,6 +100,21 @@ func test_launch_route_shows_state_countdown_cancel_and_settings() -> void:
 	assert_eq(_status_text(), "")
 
 
+func test_a_refused_plan_shows_the_plain_sentence_in_the_message_line() -> void:
+	if not _guard():
+		return
+	var game := await _launch()
+	assert_true(game.equip(&"item_1", game._v101.revision()).accepted)
+	await wait_process_frames(2)
+	await _press("StartRun")
+	var command := game.loop.farm_command()
+	command["area"] = &"area_09"
+	game._run_loop_command(command)
+	_main.call("_process", 0.0)
+	var shown: String = (_main.get("_status") as Label).text
+	assert_eq(shown, "Area 09 is not available yet.") # The message line humanizes a bare id.
+
+
 func _cancel_key() -> InputEventKey:
 	var event := InputEventKey.new()
 	event.keycode = KEY_ESCAPE

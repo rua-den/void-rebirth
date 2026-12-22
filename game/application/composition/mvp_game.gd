@@ -198,7 +198,7 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 			save_notice = "Save failed: %s" % diag.summary()
 			last_message = save_notice
 		_publish_state()
-		return _reject(&"loop_advance", &"save_failed")
+		return _reject(&"loop_advance", &"area_not_open" if plan.is_empty() else &"save_failed")
 	var ended_swap := _leave_to_menu()
 	var result: Dictionary
 	if _select_run_area(area) != WorldSelectionService.Result.OK:
