@@ -1,0 +1,168 @@
+extends Control
+## Loop Director strip and settings card. Persistent nodes, updated in place, so a countdown
+## never rebuilds the HUD or takes keyboard focus. All wording comes from the view model.
+
+const ViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+
+## Below the top HUD plates of the 1920x1080 canvas.
+const STRIP_TOP: float = 176.0
+
+signal go_pressed(scope: Dictionary)
+signal stay_pressed(scope: Dictionary)
+signal cancel_pressed(scope: Dictionary)
+signal setting_changed(changes: Dictionary)
+
+var _widgets := Widgets.new()
+var _strip: PanelContainer
+var _text: Label
+var _go: Button
+var _stay: Button
+var _cancel: Button
+var _card: PanelContainer
+var _toggles: Dictionary = {}
+var _limit_label: Label
+var _scope: Dictionary = {}
+var _rows: Dictionary = {}
+
+
+func _init() -> void:
+	name = "LoopPanel"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_strip()
+	_build_card()
+
+
+func update(model: Dictionary, covered: bool) -> void:
+	_scope = model.get("loop", {}).get("scope", {})
+	var view := ViewModel.status(model)
+	_strip.visible = view["visible"] and not covered
+	if _strip.visible:
+		_text.text = view["text"]
+		_text.add_theme_color_override("font_color", VoidTokens.GOLD if view["alert"] else VoidTokens.INK)
+		_set_button(_go, String(view["go"]))
+		_stay.visible = view["stay"]
+		_cancel.visible = view["cancel"]
+	_rows = ViewModel.settings_rows(model)
+	if _rows.is_empty() or covered:
+		_card.hide()
+		return
+	for key: String in _toggles:
+		(_toggles[key] as Button).set_pressed_no_signal(_rows[key])
+		(_toggles[key] as Button).text = "ON" if _rows[key] else "OFF"
+	_limit_label.text = str(_rows["retry_limit"])
+
+
+func is_open() -> bool:
+	return _card.visible
+
+
+func toggle_settings() -> void:
+	_card.visible = not _card.visible and not _rows.is_empty()
+	if _card.visible and is_inside_tree():
+		(_toggles["auto_advance"] as Button).grab_focus()
+
+
+func close_settings() -> void:
+	_card.hide()
+
+
+func _set_button(button: Button, caption: String) -> void:
+	button.visible = not caption.is_empty()
+	button.text = caption
+
+
+func _build_strip() -> void:
+	var holder := HBoxContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.alignment = BoxContainer.ALIGNMENT_CENTER
+	holder.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	holder.offset_top = STRIP_TOP
+	add_child(holder)
+	_strip = PanelContainer.new()
+	_strip.name = "LoopStrip"
+	_strip.theme_type_variation = &"Toast"
+	_strip.visible = false
+	holder.add_child(_strip)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	_strip.add_child(row)
+	_text = _widgets.styled_label("", &"ValueLabel")
+	_text.name = "LoopStatus"
+	row.add_child(_text)
+	_go = _widgets.hud_button("GO", "", func() -> void: go_pressed.emit(_scope.duplicate()))
+	_go.name = "LoopGo"
+	row.add_child(_go)
+	_stay = _widgets.hud_button("STAY", "", func() -> void: stay_pressed.emit(_scope.duplicate()))
+	_stay.name = "LoopStay"
+	row.add_child(_stay)
+	_cancel = _widgets.hud_button("CANCEL", "", func() -> void: cancel_pressed.emit(_scope.duplicate()))
+	_cancel.name = "LoopCancelRetry"
+	row.add_child(_cancel)
+
+
+func _build_card() -> void:
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(holder)
+	_card = PanelContainer.new()
+	_card.name = "LoopSettings"
+	_card.theme_type_variation = &"Toast"
+	_card.visible = false
+	_card.custom_minimum_size.x = 620.0
+	holder.add_child(_card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	_card.add_child(column)
+	column.add_child(_widgets.styled_label("AUTO RUN SETTINGS", &"HeadingLabel"))
+	_add_toggle(column, "auto_advance", "Advance to the next area",
+		func(on: bool) -> Dictionary: return {"auto_advance": on})
+	_add_toggle(column, "auto_retry", "Retry after a defeat",
+		func(on: bool) -> Dictionary: return {"auto_retry": on})
+	var limit := HBoxContainer.new()
+	limit.add_theme_constant_override("separation", 10)
+	column.add_child(limit)
+	var caption := _widgets.styled_label("Retries before falling back", &"BodyLabel")
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	limit.add_child(caption)
+	var less := _widgets.hud_button("-", "", func() -> void: _step_limit(-1))
+	less.name = "LoopRetryLess"
+	limit.add_child(less)
+	_limit_label = _widgets.styled_label("2", &"ValueLabel")
+	_limit_label.name = "LoopRetryLimit"
+	_limit_label.custom_minimum_size.x = 36.0
+	_limit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	limit.add_child(_limit_label)
+	var more := _widgets.hud_button("+", "", func() -> void: _step_limit(1))
+	more.name = "LoopRetryMore"
+	limit.add_child(more)
+	_add_toggle(column, "fallback_farm", "Farm when retries run out",
+		func(on: bool) -> Dictionary: return {"fallback_mode": "best_farm" if on else "stay_menu"})
+	_add_toggle(column, "resume_on_launch", "Resume the run on launch",
+		func(on: bool) -> Dictionary: return {"resume_on_launch": on})
+	var close := _widgets.hud_button("CLOSE", "", close_settings)
+	close.name = "LoopSettingsClose"
+	column.add_child(close)
+
+
+func _add_toggle(column: VBoxContainer, key: String, caption: String, changes: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	var label := _widgets.styled_label(caption, &"BodyLabel")
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var toggle := _widgets.hud_button("OFF", "", func() -> void: pass)
+	toggle.name = "LoopToggle_" + key
+	toggle.toggle_mode = true
+	toggle.custom_minimum_size.x = 90.0
+	toggle.toggled.connect(func(on: bool) -> void: setting_changed.emit(changes.call(on)))
+	row.add_child(toggle)
+	_toggles[key] = toggle
+
+
+func _step_limit(delta: int) -> void:
+	if not _rows.is_empty():
+		setting_changed.emit({"retry_limit": int(_rows["retry_limit"]) + delta})
