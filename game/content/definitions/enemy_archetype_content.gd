@@ -16,7 +16,7 @@ const _NEW_ROWS: Dictionary = {
 		"interval_ticks": 90, "windup_ticks": 30, "channel": DamageRequest.MAGIC,
 		"projectile": {"speed": 240.0, "radius": 6.0, "travel": 260.0, "expiry_ticks": 65},
 		"hold_range": {"preferred_min": 160.0, "preferred_max": 200.0, "retreat_below": 120.0,
-			"retreat_limit_ticks": 60}},
+			"retreat_limit_ticks": 60, "engage_radius": 240.0}},
 	&"shieldbearer": {"group": &"large", "xp_x100": 150, "max_hp": 110, "patk": 10, "matk": 0,
 		"pdef": 4, "mdef": 1, "move_speed": 45.0, "radius": 16.0, "range": 26.0,
 		"interval_ticks": 75, "windup_ticks": 20, "channel": DamageRequest.PHYSICAL,
