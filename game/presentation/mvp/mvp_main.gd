@@ -19,6 +19,7 @@ const ToastStrip = preload("res://game/presentation/hud/toast_strip.gd")
 const ToastChips = preload("res://game/presentation/hud/toast_chips.gd")
 const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const LoopPanel = preload("res://game/presentation/hud/loop_panel.gd")
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
@@ -103,6 +104,8 @@ var _trace_state: String = ""
 var _trace_wave: int = -1
 var _trace_boss: bool = false
 var _trace_skill_ready: bool = false
+## Loop Director strip and settings; present only when the game hosts the Director.
+var _loop_panel: LoopPanel
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -122,6 +125,9 @@ func _ready() -> void:
 		_game.event_published.connect(_on_event)
 		_game.action_rejected.connect(_on_rejected)
 		_game.action_completed.connect(_on_action_completed)
+		# The product route runs the loop; injected fixtures keep the plain W2 facade.
+		if _product_composed_runtime:
+			_game.host_loop()
 	_build_shell()
 	_audio = AudioDirector.new()
 	_audio.name = "AudioDirector"
@@ -140,6 +146,7 @@ func _ready() -> void:
 	_game.clock().frame_advanced.connect(_arena_view.present_frame)
 	_game.attach_clock(self)
 	_refresh(_game.get_read_model(), true)
+	_game.resume_on_launch() # Refused unless the player opted in; the default stays on the menu.
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
 
 
@@ -194,6 +201,7 @@ func _process(delta: float) -> void:
 		_advance_arena_camera(delta)
 	if _profile_ready:
 		_game.poll_async_checkpoint() # Menu-state frames too; outcomes never wait for a run.
+		_game.advance_loop(delta)
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()
@@ -366,6 +374,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not DesktopInputAdapter.is_cancel_pressed(event):
 		return
+	if _loop_panel != null and _loop_panel.is_open():
+		_loop_panel.close_settings()
+		get_viewport().set_input_as_handled()
+		return
 	if not _salvage_prompt.is_empty():
 		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
 		get_viewport().set_input_as_handled()
@@ -441,6 +453,17 @@ func _build_shell() -> void:
 	_toast_strip = ToastStrip.new()
 	_status_toast.add_child(_toast_strip)
 	_status = _toast_strip.text_label
+	_loop_panel = LoopPanel.new()
+	_loop_panel.z_index = 420
+	add_child(_loop_panel)
+	_loop_panel.go_pressed.connect(func(scope: Dictionary): _dispatch(
+		func(): return _game.loop_go(scope), "Advancing after this farm cycle"))
+	_loop_panel.stay_pressed.connect(func(scope: Dictionary): _dispatch(
+		func(): return _game.loop_stay(scope), "Staying to farm"))
+	_loop_panel.cancel_pressed.connect(func(scope: Dictionary): _dispatch(
+		func(): return _game.loop_cancel_retry(scope), "Retry cancelled"))
+	_loop_panel.setting_changed.connect(func(changes: Dictionary): _dispatch(
+		func(): return _game.set_loop_settings(changes), "Setting saved"))
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
@@ -486,6 +509,12 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	else:
 		_update_dynamic_hud(model)
 	_update_status(model)
+	_update_loop_panel(model)
+
+
+func _update_loop_panel(model: Dictionary) -> void:
+	if _loop_panel != null:
+		_loop_panel.update(model, _inventory_open or _menu_inventory_open or not _rank_picker_scope.is_empty())
 
 
 func _build_presentation(model: Dictionary) -> void:
@@ -536,6 +565,11 @@ func _build_presentation(model: Dictionary) -> void:
 	else:
 		tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
 	var typed: bool = bool(model.get("v101", false))
+	if model.has("loop") and _loop_panel != null:
+		var settings_button := _widgets._button("AUTO RUN", _loop_panel.toggle_settings)
+		settings_button.name = "OpenLoopSettings"
+		settings_button.tooltip_text = "Auto run settings"
+		tail.add_child(settings_button)
 	_quit_button = null
 	if mode == "MENU" or not typed:
 		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
@@ -657,6 +691,7 @@ func _swap_menu_pack_in_place(model: Dictionary) -> bool:
 		_inventory_inspection = Callable()
 	_update_dynamic_hud(model)
 	_update_status(model)
+	_update_loop_panel(model)
 	return true
 
 
