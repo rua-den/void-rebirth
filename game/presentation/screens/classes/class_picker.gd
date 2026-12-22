@@ -21,8 +21,8 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		entries = ready_base_entries(model)
 	# Two or more characters use compact cards so the roster plus loadout and attributes fit.
 	var compact := entries.size() > 1
-	var card_height := 78.0 if compact else 116.0
-	var portrait_size := 64.0 if compact else 100.0
+	var card_height := 78.0 if compact else 140.0
+	var portrait_size := 64.0 if compact else 124.0
 	for item: Dictionary in entries:
 		var class_id := String(item.get("class_id", "base"))
 		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
@@ -52,7 +52,7 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 			var live_preview := portrait as ClassPreview
 			pick.mouse_entered.connect(live_preview.play_action)
 			pick.focus_entered.connect(live_preview.play_action)
-		var chip := widgets.chip("LV %d" % level, &"ChipGold" if chosen else &"Chip")
+		var chip := widgets.chip("LV %02d" % level, &"ChipGold" if chosen else &"Chip")
 		chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
 		chip.offset_right = -16.0
 		chip.offset_left = chip.offset_right - 64.0
@@ -126,7 +126,21 @@ static func make_preview(class_id: String, model: Dictionary, extent: float, cho
 			if (equipped.weapon_family == family and (not V101W2WeaponVisuals.registered_dagger(look).is_empty()
 					or not V101W2WeaponVisuals.registered_gloves(look).is_empty())):
 				art_class = &"base"
-	return Preview.create(art_class, equipment, extent, loop_actions, still)
+	var preview := Preview.create(art_class, equipment, extent, loop_actions, still)
+	if class_id == "base" and chosen and String(model.get("weapon_family", "")).is_empty() and not equipment.has("weapon"):
+		_show_empty_hands(preview)
+	return preview
+
+
+## The shared rig draws a plain default blade when the weapon slot is empty. An unarmed Base must not
+## look armed, so this preview alone makes its held prop transparent and plays no attack loop.
+static func _show_empty_hands(preview: ClassPreview) -> void:
+	preview.loop_actions = false
+	if preview.live:
+		# The rig builds its body on tree entry; children are ready before the preview is.
+		preview.ready.connect(func() -> void:
+			(preview.rig as Preview.LiveRig).body_renderer().weapon_node().modulate = Color.TRANSPARENT,
+			CONNECT_ONE_SHOT)
 
 
 static func make_portrait(class_id: String, extent: float = 68.0) -> TextureRect:
