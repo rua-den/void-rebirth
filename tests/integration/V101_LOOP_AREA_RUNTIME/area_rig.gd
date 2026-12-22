@@ -73,6 +73,7 @@ func _init(area_id: StringName, level: int, spread: Dictionary, run_seed: int = 
 	row["earned_attribute_points"] = points
 	row["attribute_allocations"] = allocations
 	row["unspent_attribute_points"] = points - spent
+	_outfit(candidate, setup.selected_id())
 	var saved := setup.bound_store().save_snapshot(SaveSnapshot.create(candidate))
 	if not saved.succeeded():
 		errors.append("save: " + saved.diagnostics.summary())
@@ -98,6 +99,11 @@ func _init(area_id: StringName, level: int, spread: Dictionary, run_seed: int = 
 		return director.run.phase == ConquestRun.Phase.WAVE)
 	if not diag.is_valid():
 		errors.append(diag.summary())
+
+
+## Measurement seam: change the saved candidate (items, mastery) before the attempt starts.
+func _outfit(_candidate: Dictionary, _character: StringName) -> void:
+	pass
 
 
 func _on_pre_spawn(result: StepResult) -> void:
