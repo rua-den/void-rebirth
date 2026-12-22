@@ -1,0 +1,2 @@
+# Archer · Crossbow · Tier 3 · R01
+REVIEW_ONLY. NEW_GEOMETRY. Follow the provisional T2 crossbow r01 envelope and transform. 236px span at scale 80/236 projects to 25.6px at root 0.32. Grip on violet wrap [128,146]. Local -Y rotates clockwise to +X. Off-hand guide only. No legacy skin or animation claim. Separate procedural string anchors are annotated only. No bolt, active FX or firing logic included. Validate both facings, grip and support in idle, draw, release and recovery before adoption. The earlier T3 missing-art review remains historical.
