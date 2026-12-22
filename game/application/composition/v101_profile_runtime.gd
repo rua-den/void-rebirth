@@ -1015,6 +1015,8 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 			# values, not unchecked strings or extra producer fields.
 			if draft.has("loot_family_id"):
 				event["loot_family_id"] = String(template.weapon_family_id)
+			if draft.has("loot_slot_id"):
+				event["loot_slot_id"] = String(template.slot_id)
 			var quality := _public_reward_id(wire_item.get("quality_id")) if status == LootDelivery.STATUS_ADMITTED \
 				else _public_reward_id(draft.get("loot_quality_id"))
 			if draft.has("loot_quality_id") and template.allowed_quality_ids.has(quality):
@@ -1025,6 +1027,8 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 			# Existing typed producer can intentionally emit empty descriptors.
 			if draft.get("loot_family_id") == "":
 				event["loot_family_id"] = ""
+			if draft.get("loot_slot_id") == "":
+				event["loot_slot_id"] = ""
 			if draft.get("loot_quality_id") == "":
 				event["loot_quality_id"] = ""
 			if typeof(draft.get("loot_first_ordinary_offer")) == TYPE_BOOL and not draft["loot_first_ordinary_offer"]:

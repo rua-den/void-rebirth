@@ -2,6 +2,8 @@ class_name V101W2EquipmentRewards
 extends RefCounted
 ## Deterministic W2 equipment offers, not entitlement admission or persistence.
 ## Current group odds are locked; family weights and all item rolls are authored inputs.
+## An explicit slot table opts into the mixed weapon/wearable pool
+## (W2_WEARABLE_VERTICAL_SLICE); without one the policy stays weapon-only.
 
 const SMALL: StringName = &"small"
 const MEDIUM: StringName = &"medium"
@@ -35,8 +37,20 @@ class FamilyWeight extends RefCounted:
 		return row
 
 
+class SlotWeight extends RefCounted:
+	var slot_id: StringName
+	var weight: int
+
+	static func create(slot: StringName, value: int) -> SlotWeight:
+		var row := SlotWeight.new()
+		row.slot_id = slot
+		row.weight = value
+		return row
+
+
 class Offer extends RefCounted:
 	var error: StringName = &""
+	var slot_id: StringName = &""
 	var family_id: StringName = &""
 	var template_id: StringName = &""
 	var quality_id: StringName = &""
@@ -44,6 +58,8 @@ class Offer extends RefCounted:
 	var gate_ticket: int = 0
 	var quality_ticket: int = 0
 	var family_ticket: int = 0
+	## Zero when no slot was drawn (weapon-only policy or first ordinary offer).
+	var slot_ticket: int = 0
 	var main: Array[ItemRolledValue] = []
 	var affixes: Array[ItemRolledValue] = []
 
@@ -56,6 +72,13 @@ class Policy extends RefCounted:
 	var _weights: Array[int] = []
 	var _templates: Dictionary = {}
 	var _total: int = 0
+	var _slots: Array[StringName] = []
+	var _slot_weights: Array[int] = []
+	var _wearables: Dictionary = {}
+	var _slot_total: int = 0
+
+	func is_mixed() -> bool:
+		return _slot_total > 0
 
 	func roll(group: StringName, run_seed: int, claim: RewardEntitlementKey,
 			first_ordinary_eligible: bool) -> Offer:
@@ -92,12 +115,30 @@ class Policy extends RefCounted:
 				return offer
 		else:
 			offer.quality_id = BRONZE
+		# Separate hash lane: weapon gate, quality, family and value tickets
+		# are unaffected. The first ordinary offer is always a weapon.
+		var slot: StringName = &"weapon"
+		if is_mixed() and not first:
+			offer.slot_ticket = V101W2EquipmentRewards._uniform(prefix, "slot", 1, _slot_total)
+			if offer.slot_ticket < 1:
+				offer.error = ERROR_DRAW_EXHAUSTED
+				return offer
+			slot = LootRoller.id_for_weight_roll(_slots, _slot_weights, offer.slot_ticket)
+		if slot != &"weapon":
+			var wearable: V101ItemTemplate = _wearables.get(slot)
+			if wearable == null or not _resolve_rolls(wearable, prefix, offer):
+				offer.error = ERROR_DRAW_EXHAUSTED
+				return offer
+			offer.slot_id = slot
+			offer.template_id = wearable.template_id
+			return offer
 		offer.family_ticket = V101W2EquipmentRewards._uniform(prefix, "family", 1, _total)
 		offer.family_id = LootRoller.id_for_weight_roll(_families, _weights, offer.family_ticket)
 		var template: V101ItemTemplate = _templates.get(offer.family_id)
 		if template == null or not _resolve_rolls(template, prefix, offer):
 			offer.error = ERROR_DRAW_EXHAUSTED
 			return offer
+		offer.slot_id = slot
 		offer.template_id = template.template_id
 		offer.first_ordinary = first
 		return offer
@@ -131,8 +172,9 @@ class Policy extends RefCounted:
 
 ## A missing family, quality or roll rule is a setup failure, never an implicit
 ## drop table. Only stable schema-2 trial IDs are approved for this foundation.
+## An empty slot table is the explicit weapon-only compatibility path.
 static func create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
-		diag: ValidationResult) -> Policy:
+		diag: ValidationResult, slots: Array[SlotWeight] = []) -> Policy:
 	if diag == null or not diag.is_valid():
 		return null
 	if ordered.is_empty() or ordered.size() > V101ItemTemplate.TRIAL_FAMILIES.size():
@@ -155,10 +197,41 @@ static func create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
 		policy._weights.append(row.weight)
 		policy._total += row.weight
 		policy._templates[row.family_id] = value.duplicate_template()
+	if not slots.is_empty() and not _bind_slots(policy, slots, catalog, diag):
+		return null
 	policy._families.make_read_only()
 	policy._weights.make_read_only()
 	policy._templates.make_read_only()
 	return policy
+
+
+## The mixed table must name the weapon and every wearable slot exactly once.
+static func _bind_slots(policy: Policy, slots: Array[SlotWeight], catalog: Dictionary,
+		diag: ValidationResult) -> bool:
+	for row: SlotWeight in slots:
+		if (row == null or not V101ItemTemplate.SLOT_ORDER.has(row.slot_id)
+				or policy._slots.has(row.slot_id) or row.weight <= 0
+				or row.weight > _MAX_POOL_WEIGHT - policy._slot_total):
+			_problem(diag, "slot_weights", "Unknown/duplicate slot or unbounded/nonpositive weight.")
+			return false
+		if row.slot_id != &"weapon":
+			var id := V101W2WearableContent.template_id(row.slot_id)
+			var value: Variant = catalog.get(id)
+			if not value is V101ItemTemplate or not _validate_wearable(value, id, row.slot_id, diag):
+				if diag.is_valid():
+					_problem(diag, String(id), "Complete typed Tier I wearable definition required.")
+				return false
+			policy._wearables[row.slot_id] = value.duplicate_template()
+		policy._slots.append(row.slot_id)
+		policy._slot_weights.append(row.weight)
+		policy._slot_total += row.weight
+	if policy._slots.size() != V101ItemTemplate.SLOT_ORDER.size():
+		_problem(diag, "slot_weights", "The weapon and all seven wearable slots are required.")
+		return false
+	policy._slots.make_read_only()
+	policy._slot_weights.make_read_only()
+	policy._wearables.make_read_only()
+	return true
 
 
 static func group_for_enemy(profile_id: StringName) -> StringName:
@@ -215,6 +288,30 @@ static func _validate_template(template: V101ItemTemplate, id: StringName, famil
 			or template.main_roll_rules.size() + template.affix_rules.size() > _MAX_RULES_PER_TEMPLATE):
 		_problem(diag, String(id), "Distinct schema-2 Base weapon, roll bounds, and complete quality coverage required.")
 		return false
+	for q: StringName in _QUALITY_IDS:
+		if not template.allowed_quality_ids.has(q):
+			_problem(diag, String(id), "All reachable qualities need explicit rules.")
+			return false
+	diag.merge(template.validate())
+	return diag.is_valid()
+
+
+static func _validate_wearable(template: V101ItemTemplate, id: StringName, slot: StringName,
+		diag: ValidationResult) -> bool:
+	if (template.template_id != id or template.roll_schema_version != V101ItemTemplate.ROLL_SCHEMA_V2
+			or template.category != &"equipment" or template.slot_id != slot
+			or template.weapon_family_id != &"" or template.tier != V101W2WearableContent.TIER
+			or template.min_class_rank != &"base"
+			or template.min_character_level != V101W2WearableContent.LEVEL
+			or template.class_eligibility.size() != V101ItemTemplate.CLASSES.size()
+			or template.allowed_quality_ids.size() != _QUALITY_IDS.size()
+			or template.main_roll_rules.size() + template.affix_rules.size() > _MAX_RULES_PER_TEMPLATE):
+		_problem(diag, String(id), "Tier I level 1 shared schema-2 wearable required.")
+		return false
+	for class_id: StringName in V101ItemTemplate.CLASSES:
+		if not template.class_eligibility.has(class_id):
+			_problem(diag, String(id), "Wearables are shared by every class.")
+			return false
 	for q: StringName in _QUALITY_IDS:
 		if not template.allowed_quality_ids.has(q):
 			_problem(diag, String(id), "All reachable qualities need explicit rules.")
