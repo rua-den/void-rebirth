@@ -12,9 +12,10 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 | Wearable art, Pack cue, toast | `36bef9b62b33b26e1ec4b6d4e5e1b88a94add988` | Merged. The first review failed on the missing upgrade cue. The orchestrator read the fix diff; no separate Reviewer re-reviewed this head. |
 | P1-WP04 Spitter and Shieldbearer | `26572b2f2f6de420f38b4648b83d7a900e3dd9b5` | Merged. Independent static re-review has no open must-fix. Not used by the live route yet. |
 | P1-WP11 save schema v4 | branch `task/p1-wp11` | In development, uncommitted at the time of writing. |
-| Menu polish | branch `task/w2-menu-polish` | In development. |
+| Menu polish | `9e7d470f972b311d1e65c77ef89a5a07db9f3624` | Merged after the orchestrator read the diff and renders. Developer regression 869 tests PASS; no separate Reviewer or Tester. |
+| Playtest fixes D1, D2, O1, O2 and Pack open time | branch `task/w2-wear-view` from `33c35e2d` | In development. |
 
-**Tests.** The sharded runner is `D:/stu/void-rebirth-recovery/tools/gate_sharded.py ROOT OUTPUT`. The trial merge `5e6cd176` passed the full gate (68 suites, 1,614 tests, all controls). At `86f1540096a0e316be3364b0519b9d6a15706ddc` the full gate was FAIL because `test_v101_base_entry.gd` hit its 120-second deadline after its 54 tests had passed; the save-isolation smoke failed as a consequence. The rerun of that script alone passed 54/54 at the normal deadline. This is not a full gate PASS for that head. Look for later results under `D:/stu/void-rebirth-recovery/w2-wearable/integ-<short-sha>/summary.json`. The rendered playtest of `86f15400` writes to `w2-wearable/play-86f15400/`.
+**Tests.** The sharded runner is `D:/stu/void-rebirth-recovery/tools/gate_sharded.py ROOT OUTPUT`. The trial merge `5e6cd176` passed the full gate (68 suites, 1,614 tests, all controls). At `86f1540096a0e316be3364b0519b9d6a15706ddc` the full gate was FAIL because `test_v101_base_entry.gd` hit its 120-second deadline after its 54 tests had passed; the save-isolation smoke failed as a consequence. The rerun of that script alone passed 54/54 at the normal deadline. This is not a full gate PASS for that head. At `33c35e2d` (with WP04) the full gate was FAIL again: F07_CANONICAL, `test_v101_base_entry.gd` and the MVP launch smoke hit deadlines, with no failed test case in the XML. Other Godot work was running. Rerun the final head when no lane of this run is testing. Look for later results under `D:/stu/void-rebirth-recovery/w2-wearable/integ-<short-sha>/summary.json`. The independent rendered playtest of `86f15400` is in `w2-wearable/play-86f15400/`: real drops, equip, stats, combat lock, unequip and reload passed for all seven slots, and the owner's saves were unchanged. Its verdict is FAIL for two compare-view defects (D1 arrow over affix text, D2 sword glyph for an empty armor slot).
 
 **Next, in order**
 
@@ -28,6 +29,7 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 - Before WP08 adds elites or slows: `enemy_chase_source.gd` infers the Spitter shot release from the unscaled interval and windup, which is wrong under cooldown reduction or attack slow.
 - `test_v101_base_entry.gd` runs close to its deadline. Split it without dropping cases or raising the deadline.
 - The far armor cuff draws above the body when the far arm passes behind the torso.
+- `menu_screen.gd` changes the private `_crop` of `area_art.gd`. Replace this with a public crop setting.
 - Physical iGPU, export and organic pacing remain NOT_RUN.
 
 ## P1 integration of WP07a and WP03 (2026-12-21)

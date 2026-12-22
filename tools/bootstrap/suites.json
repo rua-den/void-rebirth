@@ -578,6 +578,12 @@
         "tests/integration/V101_LOOP_ARCHETYPES/test_shieldbearer_front.gd",
         "tests/integration/V101_LOOP_ARCHETYPES/test_archetype_no_engine.gd"
       ]
+    },
+    {
+      "id": "V101_W2_MENU_POLISH",
+      "scripts": [
+        "tests/scenarios/V101_W2_MENU_POLISH/test_menu_layout.gd"
+      ]
     }
   ]
 }
