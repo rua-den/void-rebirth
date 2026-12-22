@@ -1,6 +1,7 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
+const AreaTheme = preload("res://game/presentation/environment/area_theme.gd")
 
 const CARD_HEIGHT: float = 196.0
 const ART_TOP: float = 10.0
@@ -66,6 +67,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 
 	var art := AreaArt.new()
 	art.locked = not available
+	art.area_id = StringName(id)
 	art.use_hollow_reach = available and bool(area.get("playable", false)) and id == "area_01"
 	art.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	art.offset_left = 10.0
@@ -75,6 +77,9 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	card.add_child(art)
 
 	var title_text: String = String(area.get("display_name", id)).to_upper() if available else "NEXT AREA"
+	# Areas with their own dressing are named even before they open.
+	if AreaTheme.has_theme(StringName(id)):
+		title_text = AreaTheme.display_name(StringName(id)).to_upper()
 	var title := widgets.styled_label(title_text, &"HeadingLabel")
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)

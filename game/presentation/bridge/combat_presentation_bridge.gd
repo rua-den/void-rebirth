@@ -18,6 +18,7 @@ static func apply_resolved(view: ArenaView, events: Array[Dictionary], model: Di
 		if _matches(event, model, false) and bool(event.get("typed", false)) == typed:
 			accepted.append(event)
 	if not accepted.is_empty():
+		view.set_area(StringName(model.get("area_id", &"area_01")))
 		if typed:
 			view.apply_typed_combat_events(accepted)
 		else:

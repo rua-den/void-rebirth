@@ -8,8 +8,10 @@ static func actors(snapshot: SimulationSnapshot, player: CombatantSnapshot, enra
 	for actor: CombatantSnapshot in snapshot.actors:
 		if actor.team != Combatant.Team.ENEMY:
 			continue
-		if actor.actor.definition_id == &"hollow_warden":
-			boss = {"present": true, "hp": actor.actor.hp, "max_hp": actor.actor.max_hp,
+		var id := actor.actor.definition_id
+		if id == &"hollow_warden" or AreaBossContent.has_boss(id):
+			boss = {"present": true, "definition_id": String(id),
+				"display_name": String(AreaBossContent.record(id).get("display_name", "")), "hp": actor.actor.hp, "max_hp": actor.actor.max_hp,
 				"enraged": enraged, "position": actor.actor.position}
 		else:
 			enemies.append(_actor_row(actor))
