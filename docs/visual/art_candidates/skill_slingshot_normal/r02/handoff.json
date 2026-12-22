@@ -1,0 +1,32 @@
+{
+  "asset_id": "skill_slingshot_normal",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "class_id": "base",
+  "family_id": null,
+  "kind": "icon",
+  "material_label": "Flat cel-shaded Void HUD glyph; not equipment quality.",
+  "quality_id": null,
+  "revision": "r02",
+  "rights_status": "original_candidate",
+  "schema_version": 1,
+  "slot_id": null,
+  "style": {
+    "notes": "Inspected sealed family inventory art and existing game UI. Formal owner/style approval and exact-candidate normal-camera comparison have not been performed.",
+    "status": "NOT_RUN"
+  },
+  "supersedes_review_only": {
+    "id": "skill_slingshot_normal",
+    "prior_normalized_png_sha256": "8470282bf0980e4df6aca41d8c9385d4e610c79099feb67aa16ce0b1b127172b",
+    "prior_revision": "r01",
+    "rationale": "Actual 720px HUD normal tile: thin string and pebble fragmented into scattered dots. Broader single solid dart plus compact Y. Previous revision retained; exact new-candidate comparison pending at sealing."
+  },
+  "tier": null,
+  "ui_binding": {
+    "combat_source_id": "w2_slingshot_normal",
+    "family": "slingshot",
+    "purpose": "One straight projectile, no homing",
+    "role": "normal",
+    "semantic_key": "skill_slingshot_normal",
+    "source_dev_sha": "2c60371d8a960e60fdf294a39571361044039f90"
+  }
+}
