@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_warrior_t3_sword",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Higher-tier Sword is a separately proposed silhouette, not an exact legacy skin. Same Sunedge cell, approved grip and authored nonuniform render scale. Source itself uniformly normalized with no aspect change. No bigger forward reach from gameplay.",
+  "provenance": "One original built-in ImageGen visual for this tier and family; uniform normalization, same-source inventory derivative. See PROVENANCE for any explicit paired or reused dynamic parts.",
+  "parts": [
+    {
+      "role": "gear",
+      "part_id": "sword",
+      "file": "sword.png",
+      "size": [
+        125,
+        305
+      ],
+      "pivot_px": [
+        65,
+        237
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.32,
+        0.523
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}
