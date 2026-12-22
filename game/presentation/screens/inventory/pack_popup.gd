@@ -38,6 +38,10 @@ const MIDDLE_MIN_WIDTH: float = 300.0
 const EQUIPMENT_MIN_WIDTH: float = 260.0
 const EQUIPMENT_MAX_WIDTH: float = 520.0
 const DETAIL_ROWS: int = 5
+## Compare marker (better/worse triangle), drawn in its own gutter between glyph and text.
+const MARK_WIDTH: float = 10.0
+## Stat names that plain capitalising gets wrong.
+const STAT_NAMES: Dictionary = {"max_hp": "Max HP"}
 ## Above the UI margin layer (z 400) and the W2 skill reference (z 399/401).
 const POPUP_Z_INDEX: int = 450
 const QUALITY_TINTS: Dictionary = GearIcon.QUALITY_TINTS
@@ -351,8 +355,8 @@ class CellButton extends Button:
 
 
 ## The two compare columns. The Label text keeps the complete read-only roll list (assistive and
-## test contract); the header (caption, item icon, name and quality) and the stat glyphs with
-## better/worse marks are drawn here, and the native text only paints the roll lines.
+## test contract) but is not painted natively: the header (caption, item icon, name and quality),
+## the stat glyphs, the better/worse marks and the wrapped roll lines are all drawn here.
 class RollColumn extends Label:
 	var caption: String = ""
 	var title: String = ""
@@ -366,10 +370,14 @@ class RollColumn extends Label:
 	var sub_px: int = 18
 	var row_px: int = 22
 	var row_icon: float = 28.0
+	const ROW_BREAKS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	## Slot of an empty comparison side: its glyph replaces the item icon.
+	var empty_slot: String = ""
 	var _skin: StyleBoxEmpty
 
 	func _init() -> void:
 		autowrap_mode = TextServer.AUTOWRAP_OFF
+		add_theme_color_override(&"font_color", Color.TRANSPARENT)
 		clip_text = true
 		mouse_filter = Control.MOUSE_FILTER_PASS
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -381,6 +389,9 @@ class RollColumn extends Label:
 
 	func configure(text_value: String, header_lines: int, new_caption: String, new_title: String,
 			new_subtitle: String, color: Color, new_rows: Array) -> void:
+		empty_slot = ""
+		if icon_node != null:
+			icon_node.visible = true
 		text = text_value
 		tooltip_text = text_value
 		lines_skipped = header_lines
@@ -401,7 +412,7 @@ class RollColumn extends Label:
 		row_icon = roundf(28.0 * new_scale)
 		add_theme_font_size_override(&"font_size", row_px)
 		add_theme_constant_override(&"line_spacing", roundi(12.0 * new_scale))
-		_skin.content_margin_left = row_icon + 12.0
+		_skin.content_margin_left = row_icon + MARK_WIDTH + 12.0
 		_skin.content_margin_top = header_height()
 		if icon_node != null:
 			icon_node.custom_minimum_size = Vector2(icon_edge, icon_edge)
@@ -419,20 +430,49 @@ class RollColumn extends Label:
 		var room := maxf(40.0, size.x - text_x)
 		_fitted(font, title, Vector2(text_x, 22.0 + icon_edge * 0.45), title_px, room, title_color)
 		_fitted(font, subtitle, Vector2(text_x, 22.0 + icon_edge * 0.45 + sub_px + 8.0), sub_px, room, VoidTokens.INK_MUTED)
-		var step := get_line_height() + get_theme_constant(&"line_spacing")
-		var top := header_height()
+		if not empty_slot.is_empty():
+			var plate := Rect2(0.0, 22.0, icon_edge, icon_edge)
+			draw_style_box(GearIcon.plate_box(GearIcon.PLATE_GHOST_EDGE), plate)
+			draw_texture_rect(Look.icon("slot_" + empty_slot), plate.grow(-icon_edge * 0.22), false, Color(1.0, 1.0, 1.0, 0.28))
 		for index: int in rows.size():
 			var row: Dictionary = rows[index]
-			var y := top + index * step
+			var block := row_rect(index)
+			var y := block.position.y
+			draw_multiline_string(font, Vector2(block.position.x, y + font.get_ascent(row_px)), row_line(index),
+				HORIZONTAL_ALIGNMENT_LEFT, block.size.x, row_px, -1, VoidTokens.INK, ROW_BREAKS)
 			var glyph := Look.icon(String(STAT_ICONS.get(String(row["stat"]), "generic")))
 			draw_texture_rect(glyph, Rect2(Vector2(0.0, y + (get_line_height() - row_icon) * 0.5), Vector2(row_icon, row_icon)), false)
 			var delta := int(row.get("delta", 0))
 			if delta != 0:
-				var cx := size.x - 14.0
-				var cy := y + get_line_height() * 0.5
+				var area := marker_rect(index)
+				var cx := area.get_center().x
+				var cy := area.get_center().y
 				var lift := -1.0 if delta > 0 else 1.0
-				draw_colored_polygon(PackedVector2Array([Vector2(cx, cy + 7.0 * lift), Vector2(cx - 7.0, cy - 5.0 * lift),
-					Vector2(cx + 7.0, cy - 5.0 * lift)]), GOOD if delta > 0 else BAD)
+				draw_colored_polygon(PackedVector2Array([Vector2(cx, cy + 6.0 * lift), Vector2(area.position.x, cy - 4.0 * lift),
+					Vector2(area.end.x, cy - 4.0 * lift)]), GOOD if delta > 0 else BAD)
+
+	## The text of roll row `index`, one logical line after the header lines.
+	func row_line(index: int) -> String:
+		var lines := text.split("\n")
+		return lines[lines_skipped + index] if lines_skipped + index < lines.size() else ""
+
+	## Where roll row `index` is painted: inside the text margins, wrapped as far as it needs and
+	## stacked under the rows above it.
+	func row_rect(index: int) -> Rect2:
+		var font := get_theme_font(&"font", &"Label")
+		var left := _skin.content_margin_left
+		var room := maxf(40.0, size.x - left)
+		var y := header_height()
+		var tall := 0.0
+		for row: int in index + 1:
+			y += tall + (roundi(12.0 * scale_factor) if row > 0 else 0)
+			tall = font.get_multiline_string_size(row_line(row), HORIZONTAL_ALIGNMENT_LEFT, room, row_px,
+				-1, ROW_BREAKS).y
+		return Rect2(left, y, room, tall)
+
+	## The gutter cell that holds the compare marker of row `index`.
+	func marker_rect(index: int) -> Rect2:
+		return Rect2(row_icon + 6.0, row_rect(index).position.y + (get_line_height() - 12.0) * 0.5, MARK_WIDTH, 12.0)
 
 	func _fitted(font: Font, value: String, baseline: Vector2, font_size: int, room: float, color: Color) -> void:
 		var shown := font_size
@@ -468,8 +508,8 @@ class View extends RefCounted:
 	var pack_full: bool = false
 	var lock_hint: String = ""
 	var equipment: Dictionary = {}
-	## id -> {selected, equipped} with roll rows (the inspect_item shape).
-	var compare: Callable = Callable()
+	## id -> {selected, equipped} with roll rows (the inspect_item shape), read once per build.
+	var compared: Dictionary = {}
 	var packed: Dictionary = {}
 	var stashed: Dictionary = {}
 	var cells: Dictionary = {}
@@ -522,11 +562,12 @@ class View extends RefCounted:
 			right = {}
 		var same: bool = left["item_instance_id"] == right.get("item_instance_id", "")
 		View._show_column(selected_rolls, "SELECTED", left, {} if same else right, false)
+		var slot := String(left.get("slot_id", ""))
 		if same:
 			equipped_rolls.configure("ALREADY EQUIPPED", 1, "EQUIPPED", "ALREADY EQUIPPED", "", VoidTokens.GOLD_BRIGHT, [])
 			View._show_icon(equipped_rolls, left)
 		else:
-			View._show_column(equipped_rolls, "EQUIPPED", right, {}, true)
+			View._show_column(equipped_rolls, "EQUIPPED", right, {}, true, slot)
 		_apply_selection(String(left["item_instance_id"]))
 
 	func _apply_selection(id: String) -> void:
@@ -729,11 +770,14 @@ class View extends RefCounted:
 		return totals
 
 	static func _show_column(column: RollColumn, caption: String, row: Dictionary, compare: Dictionary,
-			is_equipped_side: bool) -> void:
+			is_equipped_side: bool, slot_if_empty: String = "") -> void:
 		var text_value := View._roll_text(caption, row)
 		if row.is_empty():
 			column.configure(text_value, text_value.count("\n") + 1, caption, "Empty slot", "", VoidTokens.INK_MUTED, [])
-			View._show_icon(column, {})
+			column.empty_slot = slot_if_empty
+			if column.icon_node != null:
+				column.icon_node.visible = false
+			column.queue_redraw()
 			return
 		var slot := String(row["slot_id"])
 		var look := View._typed_look(row, slot)
@@ -779,7 +823,7 @@ class View extends RefCounted:
 				var value := Widgets.progression_points(amount, 100) + "%" if ratio else str(amount)
 				if stat == StatRegistry.MOVE_SPEED:
 					value += " units/s"
-				var name := Widgets.humanize(String(stat))
+				var name: String = STAT_NAMES.get(String(stat), Widgets.humanize(String(stat)))
 				var affix := String(roll["affix_id"])
 				if not affix.is_empty():
 					name = "%s · %s" % [Widgets.humanize(affix), name]
@@ -847,7 +891,10 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.pack_full = full
 	view.lock_hint = lock_hint
 	view.equipment = equipment
-	view.compare = actions.get("compare_rows", Callable())
+	var compare: Callable = actions.get("compare_rows", Callable())
+	if compare.is_valid():
+		view.compared = compare.call((inventory + stash).map(
+			func(entry: Dictionary) -> String: return String(entry.get("item_instance_id", ""))))
 	for entry: Dictionary in inventory:
 		view.packed[String(entry.get("item_instance_id", ""))] = entry
 	for entry: Dictionary in stash:
@@ -1142,7 +1189,7 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		tag.grow_vertical = Control.GROW_DIRECTION_END
 		cell.add_child(tag)
 	# Pack rows carry no rolls; ask the read-only detail once per cell at build time.
-	var detail: Dictionary = view.compare.call(id) if view.compare.is_valid() else {}
+	var detail: Dictionary = view.compared.get(id, {})
 	if is_upgrade(detail.get("selected", {}), detail.get("equipped", {})):
 		var cue := UpgradeCue.new()
 		cue.name = "Upgrade_%s" % id
