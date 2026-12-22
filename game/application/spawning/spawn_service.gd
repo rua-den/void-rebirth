@@ -37,6 +37,7 @@ var _bounded_scopes_enabled: bool = false
 var _active_scope_rank: int = -1
 var _retired_scope_through: int = -1
 var _scope_spawn_ids: Array[StringName] = []
+var _enemy_cap_override: int = 0  # 0: the arena's cap
 
 
 func _init(arena: ArenaDefinition = null) -> void:
@@ -133,6 +134,15 @@ static func scope_rank_for_wave(wave: int, cycle: int) -> int:
 	if wave < 1 or wave > 30 or cycle < 0:
 		return -1
 	return cycle * 31 + wave
+
+
+## Authored area cap for this generation; 0 restores the arena's cap. Cleared by begin().
+func set_enemy_cap(cap: int) -> void:
+	_enemy_cap_override = maxi(0, cap)
+
+
+func enemy_cap() -> int:
+	return _enemy_cap_override if _enemy_cap_override > 0 else _arena.enemy_cap
 
 
 ## Ends the generation. Pending requests are CANCELLED and returned (never silently dropped).
@@ -253,7 +263,7 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 		if not request.bypass_cap:
 			if placed_normal or tick < _next_due_tick:
 				continue
-			if live >= _arena.enemy_cap:
+			if live >= enemy_cap():
 				_defer_once(request)
 				placed_normal = true  # the head normal request blocks the rest (FIFO)
 				continue
@@ -343,7 +353,7 @@ func _validate(request: SpawnRequest) -> SpawnResult:
 			return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, REASON_RETIRED_SCOPE)
 		if scope_rank != _active_scope_rank:
 			return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, REASON_SCOPE_MISMATCH)
-	if not FixtureStatTables.has_profile(request.profile_id) or not FixtureCombatTables.has_row(request.profile_id):
+	if not _is_known_profile(request.profile_id):
 		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_UNKNOWN_PROFILE)
 	var placement := ValidationResult.new()
 	if request.edge != SpawnRequest.DRAW and not _arena.is_valid_edge(request.edge):
@@ -355,6 +365,13 @@ func _validate(request: SpawnRequest) -> SpawnResult:
 		invalid.diagnostics = placement
 		return invalid
 	return SpawnResult.create(id, SpawnResult.Outcome.ACCEPTED)
+
+
+## Stock fixture profiles always; data archetypes only when a typed builder can construct them.
+func _is_known_profile(profile_id: StringName) -> bool:
+	if FixtureStatTables.has_profile(profile_id) and FixtureCombatTables.has_row(profile_id):
+		return true
+	return _enemy_builder.is_valid() and EnemyArchetypeContent.has_archetype(profile_id)
 
 
 static func _scope_rank_from_id(spawn_id: StringName) -> int:
@@ -392,4 +409,5 @@ func _clear() -> void:
 	_spawn_to_actor.clear()
 	_actor_to_spawn.clear()
 	_scope_spawn_ids.clear()
+	_enemy_cap_override = 0
 	_acc = SpawnAccounting.new()

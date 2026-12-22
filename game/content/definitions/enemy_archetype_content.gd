@@ -27,6 +27,11 @@ const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"sma
 	&"brute": [&"large", 150]}
 
 
+## True for every ordinary archetype that has a data row (stock or new).
+static func has_archetype(archetype_id: StringName) -> bool:
+	return _NEW_ROWS.has(archetype_id) or _STOCK_GROUPS.has(archetype_id)
+
+
 ## Detached level-1 row before area multipliers; empty for an unknown archetype.
 static func base_row(archetype_id: StringName) -> Dictionary:
 	if _NEW_ROWS.has(archetype_id):

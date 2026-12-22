@@ -18,6 +18,27 @@ static func build_ordinary(wave: int, cycle: int, rng: RandomNumberGenerator) ->
 	return _finish(profiles, wave, wave, cycle, rng, [])
 
 
+## Data-composed ordinary wave (Areas 02+, EXT-44): one of each archetype per round in
+## `order` until its count is spent. Edges rotate 0..3 by position; `t` stays drawn by the
+## spawner. Ids and scaling follow the ordinary rules.
+static func build_interleaved(counts: Dictionary, order: Array[StringName], wave: int,
+		cycle: int) -> Array[WaveEntry]:
+	var entries: Array[WaveEntry] = []
+	var left: Dictionary = counts.duplicate()
+	var added := true
+	while added:
+		added = false
+		for profile_id: StringName in order:
+			if int(left.get(profile_id, 0)) <= 0:
+				continue
+			left[profile_id] = int(left[profile_id]) - 1
+			var entry := WaveEntry.create(SpawnRequest.make_id(wave, cycle, entries.size()), profile_id, wave)
+			entry.edge = entries.size() % ArenaDefinition.EDGE_COUNT
+			entries.append(entry)
+			added = true
+	return entries
+
+
 ## Boss wave: boss pinned first at tick 0 (edge 0, t 0.5, unscaled), then the shuffled escort.
 static func build_boss(wave: int, rng: RandomNumberGenerator) -> Array[WaveEntry]:
 	var boss := WaveEntry.create(StringName("w%dc0boss" % wave), WaveFixture.BOSS_PROFILE, 0)

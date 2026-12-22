@@ -82,6 +82,18 @@ func wave_counts(area_id: StringName, wave: int) -> Dictionary:
 	var previous_cap := 5 if area.previous_archetype_id == &"spitter" else 4
 	return WaveFixture.area_counts(wave, area.new_archetype_id, area.previous_archetype_id, new_cap, previous_cap)
 
+## Authored interleave order of the Area 02+ ordinary waves (EXT-44). Empty for Area 01,
+## which keeps its stock shuffled schedule.
+func wave_order(area_id: StringName) -> Array[StringName]:
+	var order: Array[StringName] = []
+	var area := find(area_id)
+	if area == null or not area.populated or area.id == &"area_01":
+		return order
+	for id: StringName in [&"grunt", area.new_archetype_id, &"swarmer", area.previous_archetype_id, &"brute"]:
+		if id != &"":
+			order.append(id)
+	return order
+
 func farm_counts(area_id: StringName) -> Dictionary:
 	var area := find(area_id)
 	if area == null or not area.populated:
