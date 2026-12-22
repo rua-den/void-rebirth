@@ -1,10 +1,12 @@
 extends RefCounted
-## Layout metadata transcribed from the five approved R01 manifests, not combat timings.
+## Registered layout for five W2 active families; these values are not combat timings.
 ## Only already-projected, typed local-player rows may select a raster cue.
 
 enum Phase { RELEASE, FLIGHT, CONTACT }
 
 const ART_DIR := "res://assets/vfx/w2_active/"
+const DAGGER_R02_PATH := ART_DIR + "dagger_r02.png"
+const DAGGER_R02_SIZE := Vector2(384.0, 128.0)
 const CELL_SIZE := Vector2(128.0, 128.0)
 # Input rows: source x, local pivot, uniform scale, presentation frame milliseconds.
 const FAMILIES: Dictionary = {
@@ -82,11 +84,15 @@ func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:
 	var key := StringName("%s_%s" % [family, label])
 	if _cache.has(key):
 		return _cache[key]
-	var path := ART_DIR + String(family) + ".png"
-	if not ResourceLoader.exists(path, "Texture2D"):
-		_cache[key] = null
-		return null
-	var atlas := ResourceLoader.load(path, "Texture2D") as Texture2D
+	var atlas: Texture2D
+	# R02 changes only the opening Dagger contact image; keep the same
+	# registered layout and let the sealed R01 handle missing/invalid imports.
+	if family == &"dagger":
+		atlas = _load_atlas(DAGGER_R02_PATH)
+		if atlas != null and atlas.get_size() != DAGGER_R02_SIZE:
+			atlas = null
+	if atlas == null:
+		atlas = _load_atlas(ART_DIR + String(family) + ".png")
 	if atlas == null:
 		_cache[key] = null
 		return null
@@ -102,3 +108,9 @@ func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:
 		cue.duration += float(millis) / 1000.0
 	_cache[key] = cue
 	return cue
+
+
+func _load_atlas(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path, "Texture2D"):
+		return null
+	return ResourceLoader.load(path, "Texture2D") as Texture2D

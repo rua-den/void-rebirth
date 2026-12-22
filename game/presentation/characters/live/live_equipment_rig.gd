@@ -193,16 +193,15 @@ func apply_looks(looks: Dictionary) -> void:
     var trinket: GearDisplay.Entry = looks[GearDisplay.SLOT_TRINKET]
     var w2 := W2WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot)
     _exact_w2_weapon = w2 != null
-    var registered_dagger := W2WeaponLooks.registered_dagger(w2)
-    _apply_gloves(W2WeaponLooks.registered_gloves(w2))
-    _apply_slingshot(W2WeaponLooks.registered_slingshot(w2))
+    var registered := W2WeaponLooks.registered_trial(w2)
+    _apply_gloves(registered if w2 != null and w2.family_id == &"gloves" else {})
+    _apply_slingshot(registered if w2 != null and w2.family_id == &"slingshot" else {})
     if _glove_pair_bound or _slingshot_bound:
         _apply_registered_weapon(&"", {})
-    elif registered_dagger.is_empty():
-        var registered_id := weapon.template_id if w2 == null else w2.sealed_template_id
-        _apply_registered_weapon(registered_id, W1WeaponLooks.find_look(registered_id))
+    elif w2 == null:
+        _apply_registered_weapon(weapon.template_id, W1WeaponLooks.find_look(weapon.template_id))
     else:
-        _apply_registered_weapon(w2.template_id, registered_dagger)
+        _apply_registered_weapon(w2.template_id, registered)
     # Keep the legacy sword/staff polygon envelope as fallback; tier colors follow
     # GearDisplay. Detailed tier silhouettes remain a separate art pass.
     for node: Polygon2D in _original_colors:
@@ -232,9 +231,12 @@ func apply_looks(looks: Dictionary) -> void:
     set_armor(_armor_tier>0)
 
 func _apply_registered_weapon(template_id: StringName, look: Dictionary) -> void:
-    if template_id == _registered_template_id:
+    # A rejected row can repeat the current template ID. Cache only admitted
+    # registrations so a mismatched family/slot immediately clears the old prop.
+    var approved_id := &"" if look.is_empty() else template_id
+    if approved_id == _registered_template_id:
         return
-    _registered_template_id = template_id
+    _registered_template_id = approved_id
     _registered_loadout = String(look.get("loadout", ""))
     if look.is_empty():
         if _registered_sprite != null:

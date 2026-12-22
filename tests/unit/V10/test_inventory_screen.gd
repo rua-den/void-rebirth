@@ -639,11 +639,11 @@ func test_selection_restyles_in_place_without_rebuilding_cells() -> void:
 # --- Item icons: every registered weapon family draws its real icon, the Slingshot included -----
 
 const FAMILY_ICONS: Dictionary = {
-	&"sword": "res://assets/characters/equipment/w1_r02/sunedge_icon.png",
-	&"wand": "res://assets/characters/equipment/w1_r02/emberwood_icon.png",
-	&"gloves": "res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png",
-	&"dagger": "res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png",
-	&"slingshot": "res://assets/characters/equipment/w2_r01/wooden_slingshot_icon.png",
+	&"sword": "res://assets/characters/equipment/w2_refresh/sunedge_r03_icon.png",
+	&"wand": "res://assets/characters/equipment/w2_refresh/emberwood_r03_icon.png",
+	&"gloves": "res://assets/characters/equipment/w2_refresh/emberguard_gauntlets_r04_icon.png",
+	&"dagger": "res://assets/characters/equipment/w2_refresh/shadow_dagger_r03_icon.png",
+	&"slingshot": "res://assets/characters/equipment/w2_refresh/wooden_slingshot_r02_icon.png",
 }
 
 
@@ -665,6 +665,31 @@ func test_every_trial_family_icon_resolves_to_its_registered_texture_and_none_fa
 			assert_eq(texture.resource_path, FAMILY_ICONS[family], String(family))
 			assert_eq(texture.get_size(), Vector2(128, 128))
 		assert_eq(icon.call("placeholder_text"), "", "%s shows art, not a text marker" % family)
+
+
+func test_bronze_silver_and_gold_share_the_exact_trial_icon() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(0)
+	var id := 1
+	for family: StringName in FAMILY_ICONS:
+		for quality: String in ["bronze", "silver", "gold"]:
+			model.inventory.append({"item_instance_id": "item_%d" % id,
+				"template_id": String(V101W2TrialWeaponDefinitions.schema2_template_id(family)),
+				"slot_id": "weapon", "tier": 1, "quality_id": quality, "weapon_family": String(family)})
+			id += 1
+	var root: Control = _popup(model, calls)["root"]
+	id = 1
+	for family: StringName in FAMILY_ICONS:
+		var expected := GearIcon.trial_family_icon(family)
+		assert_not_null(expected)
+		for quality: String in ["bronze", "silver", "gold"]:
+			var cell := root.find_child("Item_item_%d" % id, true, false) as Button
+			assert_not_null(cell)
+			if cell != null:
+				var icon := cell.find_child("ItemIcon", true, false)
+				assert_same(icon.call("registered_icon_texture"), expected)
+				assert_string_contains(cell.tooltip_text, quality.capitalize() + " · Tier I")
+			id += 1
 
 
 func test_a_missing_slingshot_registration_fails_closed_to_its_own_marker_not_another_weapon() -> void:

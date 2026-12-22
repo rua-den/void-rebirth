@@ -243,23 +243,23 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 	assert_eq(icon.call("placeholder_text"), placeholder)
 	var texture: Texture2D = icon.call("registered_icon_texture")
 	if sealed == &"w2_trial_v2_dagger":
-		assert_not_null(texture, "The canonical Dagger uses its own R01 icon.")
+		assert_not_null(texture, "The canonical Dagger uses its own R03 icon.")
 		if texture != null:
-			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png")
+			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_refresh/shadow_dagger_r03_icon.png")
 			assert_eq(FileAccess.get_sha256(texture.resource_path),
-				"10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2")
+				"561b629163d162e6fde22ed8e453a8bd00d3c1879e0d0cf5f0aa3b04b31e8fae")
 	elif sealed == &"w2_trial_v2_gloves":
-		assert_not_null(texture, "The canonical Gloves use the registered Emberguard R01 icon.")
+		assert_not_null(texture, "The canonical Gloves use the registered Emberguard R04 icon.")
 		if texture != null:
-			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png")
+			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_refresh/emberguard_gauntlets_r04_icon.png")
 			assert_eq(FileAccess.get_sha256(texture.resource_path),
-				"f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a")
+				"114df87c5fb909fb3331678088e9e3dbc4d8d722a4e8a3d4aefea6f27d15e787")
 	elif sealed == &"w2_trial_v2_slingshot":
-		assert_not_null(texture, "The canonical Slingshot uses its registered R01 icon, not the SLG text.")
+		assert_not_null(texture, "The canonical Slingshot uses its registered R02 icon, not the SLG text.")
 		if texture != null:
-			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/wooden_slingshot_icon.png")
+			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_refresh/wooden_slingshot_r02_icon.png")
 			assert_eq(FileAccess.get_sha256(texture.resource_path),
-				"d49f7dabe0d55b44cafc5fa52c6672d8e1c89bb756409df0d5e6cbf924f52487")
+				"3b839d1e620ba59b117fdd92541c415ff1756c313d2b83cf36cec223bf066881")
 	elif sealed == &"":
 		assert_null(texture, "No other family's artwork is substituted.")
 	else:
@@ -352,7 +352,7 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_string_contains(_text("SharedStashHeading"), "18 / 24")
 
 
-func test_real_pack_equip_keeps_the_canonical_dagger_name_and_r01_icon() -> void:
+func test_real_pack_equip_keeps_the_canonical_dagger_name_and_r03_icon() -> void:
 	if not await _boot(Vector2i(1920, 1080)):
 		return
 	await _click("MenuInventory")

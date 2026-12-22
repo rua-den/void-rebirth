@@ -34,8 +34,20 @@ const _SEALED := {
 	&"sword": {"id": &"w1_starter_sword", "name": "Sunedge R02"},
 	&"wand": {"id": &"w1_starter_wand", "name": "Emberwood R02"},
 }
-# These raw paths are editor/test-only documentation inputs. No candidate
-# Texture2D is preloaded or added to the runtime/export resource graph.
+# These five optional texture pairs are a W2-only promotion. The previous
+# registered cells, mounts and handedness remain the geometry authority.
+const _REFRESH_DIR := "res://assets/characters/equipment/w2_refresh/"
+const _REFRESH := {
+	&"sword": ["sunedge_r03", "Sunedge R03"],
+	&"slingshot": ["wooden_slingshot_r02", "Wooden Slingshot R02"],
+	&"wand": ["emberwood_r03", "Emberwood R03"],
+	&"gloves": ["emberguard_gauntlets_r04", "Emberguard R04"],
+	&"dagger": ["shadow_dagger_r03", "Shadow Dagger R03"],
+}
+
+static var _refresh_cache: Dictionary = {}
+
+# Historical lab metadata, not a source for runtime or export textures.
 const _CANDIDATES := {
 	&"gloves": {
 		"name": "Emberguard R01",
@@ -97,14 +109,70 @@ static func find_look(template_id: StringName, family: StringName, slot: StringN
 			look.readiness = Readiness.SEALED_W1
 			look.art_name = sealed["name"]
 			look.sealed_template_id = sealed["id"]
-	elif family == &"slingshot" and not registered_slingshot(look).is_empty():
-		look.readiness = Readiness.RUNTIME_W2
-		look.art_name = "Wooden Slingshot R01"
 	elif _CANDIDATES.has(family):
 		look.readiness = Readiness.REVIEW_ONLY
 		look.candidate = _CANDIDATES[family].duplicate(true)
 		look.art_name = look.candidate["name"]
+	if template_id == trial:
+		var registered := registered_trial(look)
+		if registered.get("refreshed", false):
+			look.readiness = Readiness.RUNTIME_W2
+			look.art_name = _REFRESH[family][1]
+		elif family == &"slingshot" and not registered.is_empty():
+			look.readiness = Readiness.RUNTIME_W2
+			look.art_name = "Wooden Slingshot R01"
 	return look
+
+
+## One authoritative atlas/icon registration for the exact committed W2 item.
+## The same dictionary drives the held prop and the Pack's icon.
+static func registered_trial(look: Look) -> Dictionary:
+	if look == null:
+		return {}
+	match look.family_id:
+		&"dagger": return registered_dagger(look)
+		&"gloves": return registered_gloves(look)
+		&"slingshot": return registered_slingshot(look)
+		&"sword", &"wand": return registered_starter(look)
+	return {}
+
+
+## Keep W1's exact geometry and fallback, but never opt a W1 ID into W2 art.
+static func registered_starter(look: Look) -> Dictionary:
+	if (look == null or not _SEALED.has(look.family_id) or look.slot_id != &"weapon"
+			or look.template_id != trial_template_id(look.family_id)):
+		return {}
+	return _with_refreshed_pair(W1_LOOKS.find_look(_SEALED[look.family_id]["id"]), look.family_id)
+
+
+static func _with_refreshed_pair(stock: Dictionary, family: StringName) -> Dictionary:
+	if stock.is_empty() or not _REFRESH.has(family):
+		return stock
+	if not _refresh_cache.has(family):
+		var stem: String = _REFRESH[family][0]
+		_refresh_cache[family] = {
+			"atlas": _optional_texture(_REFRESH_DIR + stem + "_atlas.png"),
+			"icon": _optional_texture(_REFRESH_DIR + stem + "_icon.png"),
+		}
+	var pair: Dictionary = _refresh_cache[family]
+	var atlas := pair.get("atlas") as Texture2D
+	var icon := pair.get("icon") as Texture2D
+	# Treat both as one optional revision, never mix the new icon with the old prop.
+	# Compare sizes before touching any of the sealed registration geometry.
+	if (atlas == null or icon == null or atlas.get_size() != stock["atlas"].get_size()
+			or icon.get_size() != Vector2(128, 128)):
+		return stock
+	var result := stock.duplicate()
+	result["atlas"] = atlas
+	result["icon"] = icon
+	result["refreshed"] = true
+	return result
+
+
+static func _optional_texture(path: String) -> Texture2D:
+	if not ResourceLoader.exists(path, "Texture2D"):
+		return null
+	return ResourceLoader.load(path, "Texture2D") as Texture2D
 
 
 ## Only the exact committed W2 Dagger can take this registration. Keep the
@@ -115,11 +183,11 @@ static func registered_dagger(look: Look) -> Dictionary:
 		return {}
 	if _DAGGER_R01_ATLAS.get_size() != Vector2(96, 192) or _DAGGER_R01_ICON.get_size() != Vector2(128, 128):
 		return {}
-	return {
+	return _with_refreshed_pair({
 		"loadout": "dagger", "atlas": _DAGGER_R01_ATLAS, "icon": _DAGGER_R01_ICON,
 		"region": Rect2(0, 0, 96, 192), "pivot": Vector2(47.51, 148.41),
 		"rotation_degrees": 90.0, "scale": Vector2(0.58, 0.58),
-	}
+	}, &"dagger")
 
 
 ## Exact paired weapon art, never the protective Gloves armor slot.
@@ -130,14 +198,14 @@ static func registered_gloves(look: Look) -> Dictionary:
 		return {}
 	if _GLOVES_R01_ATLAS.get_size() != Vector2(330, 213) or _GLOVES_R01_ICON.get_size() != Vector2(128, 128):
 		return {}
-	return {
+	return _with_refreshed_pair({
 		"atlas": _GLOVES_R01_ATLAS, "icon": _GLOVES_R01_ICON,
 		"rotation_degrees": -90.0, "scale": Vector2(0.17, 0.17),
 		"parts": [
 			{"mount": "main_hand", "region": Rect2(0, 0, 165, 213), "pivot": Vector2(89, 69), "z": 5},
 			{"mount": "off_hand", "region": Rect2(165, 0, 165, 213), "pivot": Vector2(75, 69), "z": -1},
 		],
-	}
+	}, &"gloves")
 
 
 ## The held multipart atlas and Pack icon share one fail-closed identity.
@@ -147,4 +215,4 @@ static func registered_slingshot(look: Look) -> Dictionary:
 		return {}
 	if _SLINGSHOT_R01_ATLAS.get_size() != Vector2(234, 164) or _SLINGSHOT_R01_ICON.get_size() != Vector2(128, 128):
 		return {}
-	return {"atlas": _SLINGSHOT_R01_ATLAS, "icon": _SLINGSHOT_R01_ICON}
+	return _with_refreshed_pair({"atlas": _SLINGSHOT_R01_ATLAS, "icon": _SLINGSHOT_R01_ICON}, &"slingshot")

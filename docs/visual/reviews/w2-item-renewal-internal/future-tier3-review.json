@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "registry_scope": "review_metadata_only",
+  "records": [
+    {
+      "key": {
+        "tier": 3,
+        "class_id": "archer",
+        "family_id": "crossbow",
+        "asset_id": "weapon_archer_t3_crossbow",
+        "slot_id": "weapon",
+        "revision": "r01"
+      },
+      "source_commit": "4a01d8f73d391a90f427ecf1b028d3dec46be840",
+      "reviewed_art_tree_commit": "4a01d8f73d391a90f427ecf1b028d3dec46be840",
+      "url": "https://github.com/rua-den/void-rebirth/tree/4a01d8f73d391a90f427ecf1b028d3dec46be840/docs/visual/art_candidates/weapon_archer_t3_crossbow/r01",
+      "hashes_sha256": {
+        "atlas.png": "f5fa082ee90b5a856030f49e43e85a35a3136881790649eaaaccd98c65a077fc",
+        "icon.png": "13d74ab5d192e65f5cf720198e2e226e2126978134a7973daeeab3c2c39da1fd",
+        "handoff.json": "386447f345c00fb8283c2642b6014ca5ed4905339f0f53ce8a15dd0ad09a1060",
+        "manifest.json": "481388f7bdb6e33144f5a3bac9a1624a7ea14378dbe6bb8b2f97a244f2873a5e",
+        "registration.json": "7369cb2950b86edf77c4034e8952e2fce0074e708f9606b5c65a63db0ab5c35f"
+      },
+      "provenance_status": "original_candidate",
+      "source_rights_verified": false,
+      "validated": "canonical repack and SHA-256 PASS; static 720/1080 both facings and true32 PASS",
+      "visual_reservation": "T3 silhouette overlaps T2 at 0.69/0.72; no off-hand following or action inferred.",
+      "gameplay_binding": null,
+      "runtime_admission": false,
+      "packaged": false
+    },
+    {
+      "key": {
+        "tier": 3,
+        "class_id": "brawler",
+        "family_id": "knuckle_dusters",
+        "asset_id": "weapon_brawler_t3_knuckle_dusters",
+        "slot_id": "weapon",
+        "revision": "r01"
+      },
+      "source_commit": "f85398b45a6eede0aa0da53b2f2a667b348278b7",
+      "reviewed_art_tree_commit": "4a01d8f73d391a90f427ecf1b028d3dec46be840",
+      "url": "https://github.com/rua-den/void-rebirth/tree/f85398b45a6eede0aa0da53b2f2a667b348278b7/docs/visual/art_candidates/weapon_brawler_t3_knuckle_dusters/r01",
+      "hashes_sha256": {
+        "atlas.png": "b5093495ce7d7ac31f8fb436bc257d5d3a778f116f5b830859d82cbe78de2114",
+        "icon.png": "a850789b270142a679c9af0a3598ee769a00340bfd670fe0b4c994b2b1a98df8",
+        "handoff.json": "68cb6c09eed4d0daf5772bc1c97be2010056f1f216a23ebe1b7210fe7a7ab021",
+        "manifest.json": "e907300336cf51087a357a82aa8f354cca975ddca50471f227d22b710653ccf8",
+        "registration.json": "4595aad74b49a2268159eb29e93a794a372a57154810caa4da16e6bafb12588a"
+      },
+      "provenance_status": "original_candidate",
+      "source_rights_verified": false,
+      "validated": "canonical repack and SHA-256 PASS; static 720/1080 both facings and true32 PASS",
+      "visual_reservation": "Two identical held plates on distinct main/off-hand registration; not an animation witness.",
+      "gameplay_binding": null,
+      "runtime_admission": false,
+      "packaged": false
+    }
+  ]
+}

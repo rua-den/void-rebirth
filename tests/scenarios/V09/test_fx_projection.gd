@@ -2,6 +2,23 @@ extends GutTest
 ## FxLayer driven by the real facade projection (MvpGame._resolved_visual_events), including a
 ## victim absent from the resolved snapshot and a boundary with read-only rows.
 
+
+const ActiveArt = preload("res://game/presentation/fx/active_skill_art.gd")
+
+class UnavailableDaggerArt extends "res://game/presentation/fx/active_skill_art.gd":
+	var wrong_size := false
+	var attempted: Array[String] = []
+
+	func _load_atlas(path: String) -> Texture2D:
+		attempted.append(path)
+		if path == DAGGER_R02_PATH:
+			if not wrong_size:
+				return null
+			var invalid := PlaceholderTexture2D.new()
+			invalid.size = Vector2.ONE
+			return invalid
+		return super._load_atlas(path)
+
 func test_removed_victim_still_bursts_from_projected_last_known_anchor() -> void:
 	var result := StepResult.new()
 	result.generation = 3
@@ -314,6 +331,60 @@ func test_normal_secondary_wrong_actor_and_zero_damage_never_bind_active_art() -
 		assert_eq(fx.apply_events([row]), 1)
 		assert_true(_find_raster(fx, &"sword_contact", row).is_empty(), str(revisions[index]))
 	fx.free()
+
+
+func test_dagger_contact_selects_exact_r02_without_retiming_or_moving_the_cue() -> void:
+	var art := ActiveArt.new()
+	var row := _dagger_raster_test_hit()
+	var cue := art.cue_for(row, ActiveArt.Phase.CONTACT, 1)
+	assert_not_null(cue)
+	if cue == null:
+		return
+	assert_eq(cue.atlas.resource_path, "res://assets/vfx/w2_active/dagger_r02.png")
+	assert_eq(FileAccess.get_sha256(cue.atlas.resource_path), "69737ae2e2e41be766a0d71be43186e5c99f13dae72089b134f75c654c073f24")
+	assert_eq(cue.key, &"dagger_contact")
+	assert_eq(cue.atlas.get_size(), Vector2(384.0, 128.0))
+	assert_eq(cue.pivot, Vector2(64.0, 64.0))
+	assert_almost_eq(cue.scale, 0.26, 0.0001)
+	assert_eq(cue.durations, [40, 80, 80])
+	assert_almost_eq(cue.duration, 0.20, 0.0001)
+	assert_eq(cue.frame_region(0.039), Rect2(0.0, 0.0, 128.0, 128.0))
+	assert_eq(cue.frame_region(0.040), Rect2(128.0, 0.0, 128.0, 128.0))
+	assert_eq(cue.frame_region(0.120), Rect2(256.0, 0.0, 128.0, 128.0))
+	for ordinal: int in [1, 2]:
+		row["impact_index"] = ordinal
+		assert_same(art.cue_for(row, ActiveArt.Phase.CONTACT, 1), cue, "later real strikes use the same cached contact cue")
+
+
+func test_dagger_atlas_load_is_gated_and_falls_back_once_to_stock() -> void:
+	for wrong_size: bool in [false, true]:
+		var art := UnavailableDaggerArt.new()
+		art.wrong_size = wrong_size
+		var row := _dagger_raster_test_hit()
+		assert_null(art.cue_for(row, ActiveArt.Phase.RELEASE, 1))
+		var miss := row.duplicate()
+		miss["type"] = SimEvent.ACTION_MISSED
+		assert_null(art.cue_for(miss, ActiveArt.Phase.CONTACT, 1))
+		var wrong_family := row.duplicate()
+		wrong_family["origin_family_id"] = &"dual_blades"
+		assert_null(art.cue_for(wrong_family, ActiveArt.Phase.CONTACT, 1))
+		assert_eq(art.attempted, [], "rejected rows must not warm the texture")
+		var cue := art.cue_for(row, ActiveArt.Phase.CONTACT, 1)
+		assert_not_null(cue)
+		if cue == null:
+			continue
+		assert_eq(cue.atlas.resource_path, "res://assets/vfx/w2_active/dagger.png")
+		assert_eq(FileAccess.get_sha256(cue.atlas.resource_path), "78984c637fc31ba32dc784ab834cace01f02603639dd82ffde064fe6a7dcf9c5")
+		assert_same(art.cue_for(row, ActiveArt.Phase.CONTACT, 1), cue)
+		assert_eq(art.attempted, ["res://assets/vfx/w2_active/dagger_r02.png", "res://assets/vfx/w2_active/dagger.png"])
+
+
+func _dagger_raster_test_hit() -> Dictionary:
+	var row := _raster_test_hit()
+	row["action_def_id"] = &"w2_dagger_active"
+	row["origin_family_id"] = &"dagger"
+	row["tick"] = 8
+	return row
 
 
 func _raster_test_hit() -> Dictionary:

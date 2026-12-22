@@ -83,7 +83,7 @@ func select_family(family: StringName) -> bool:
 			else:
 				_fail_art("Không xác minh được art W1; không dùng art thay thế.")
 		Looks.Readiness.RUNTIME_W2:
-			if _show_runtime_slingshot(look):
+			if _show_runtime(look):
 				_source_label.text = "Art W2 đang dùng\n" + look.art_name
 			else:
 				_fail_art("Không xác minh được art W2; không dùng art thay thế.")
@@ -177,20 +177,30 @@ func _show_sealed(look: Looks.Look) -> bool:
 	return true
 
 
-func _show_runtime_slingshot(look: Looks.Look) -> bool:
-	var registered := Looks.registered_slingshot(look)
+func _show_runtime(look: Looks.Look) -> bool:
+	var registered := Looks.registered_trial(look)
 	if registered.is_empty():
 		return false
 	_body.apply_looks(GearDisplay.from_equipment({"weapon": {"template_id": String(look.template_id),
 		"weapon_family": String(look.family_id), "slot_id": "weapon"}}))
-	_body.sample_equipment(_pose, "slingshot")
-	var sprite := _body.slingshot_fork()
-	if sprite == null or not sprite.visible:
+	_body.sample_equipment(_pose, String(registered.get("loadout", look.family_id)))
+	match look.family_id:
+		&"slingshot":
+			_shown_sprites.append(_body.slingshot_fork())
+			_shown_parts.append("fork")
+		&"gloves":
+			_shown_sprites.assign(_body.registered_glove_sprites())
+			_shown_parts.assign(["glove_r", "glove_l"])
+		_:
+			_shown_sprites.append(_body.registered_weapon_sprite())
+			_shown_parts.append(String(look.family_id))
+	if _shown_sprites.is_empty():
 		return false
+	for sprite: Sprite2D in _shown_sprites:
+		if sprite == null or sprite.texture == null or not sprite.visible:
+			return false
 	_icon.texture = registered["icon"]
-	_shown_sprites.append(sprite)
-	_shown_parts.append("fork")
-	return true
+	return _icon.texture != null
 
 
 func _show_candidate(look: Looks.Look) -> bool:
