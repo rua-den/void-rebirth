@@ -38,7 +38,7 @@ const MIDDLE_MIN_WIDTH: float = 300.0
 const EQUIPMENT_MIN_WIDTH: float = 260.0
 const EQUIPMENT_MAX_WIDTH: float = 520.0
 const DETAIL_ROWS: int = 5
-const COPY_FRAME_GAP: float = 5.0
+const COPY_FRAME_GAP: float = 7.0
 const UNEQUIP_FULL_HINT := "Pack is full. Free a slot to unequip."
 ## Compare marker (better/worse triangle), drawn in its own gutter between glyph and text.
 const MARK_WIDTH: float = 10.0
