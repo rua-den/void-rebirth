@@ -1,0 +1,1 @@
+VOID Production Art v3.4. Offline pack_asset.py, validate_handoff.py and publish gate against 04761928f20d847de56c902ccd579ecd0ae5971d. See validation.json for structure. Inspected icon and grip offline. At 32px the fang detail simplifies. At combat scale verify separation of openings. Formal style, owner, Godot fit, animation, performance and integration NOT_RUN. REVIEW_ONLY.

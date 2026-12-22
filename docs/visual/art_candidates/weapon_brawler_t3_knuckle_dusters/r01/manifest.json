@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_knuckle_dusters",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New side profile +X. Grip on solid web between middle rings. Both arms point forward, rig mirrors once. 144px height x 0.23 x 0.32 projects to 10.6px near stock fist size.",
+  "provenance": "Original ImageGen art from owner brief and visual inspiration",
+  "visual_key": "weapon_brawler_t3_knuckle_dusters",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    320,
+    160
+  ],
+  "atlas_sha256": "b5093495ce7d7ac31f8fb436bc257d5d3a778f116f5b830859d82cbe78de2114",
+  "parts": [
+    {
+      "part_id": "knuckle_r",
+      "file": "sprites/knuckle_r.png",
+      "role": "gear",
+      "size": [
+        160,
+        160
+      ],
+      "pivot_px": [
+        60,
+        89
+      ],
+      "mount_id": "main_hand",
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "rotation_deg": 0,
+      "scale": [
+        0.23,
+        0.23
+      ],
+      "grip_required": true,
+      "source_sha256": "b78e5229e1d1db831b7d6dd0126cdfcdb9974a22cf742fa7ddcc7f918e476d57",
+      "rect": [
+        0,
+        0,
+        160,
+        160
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "b78e5229e1d1db831b7d6dd0126cdfcdb9974a22cf742fa7ddcc7f918e476d57"
+    },
+    {
+      "part_id": "knuckle_l",
+      "file": "sprites/knuckle_l.png",
+      "role": "gear",
+      "size": [
+        160,
+        160
+      ],
+      "pivot_px": [
+        60,
+        89
+      ],
+      "mount_id": "off_hand",
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "rotation_deg": 0,
+      "scale": [
+        0.23,
+        0.23
+      ],
+      "grip_required": true,
+      "source_sha256": "b78e5229e1d1db831b7d6dd0126cdfcdb9974a22cf742fa7ddcc7f918e476d57",
+      "rect": [
+        160,
+        0,
+        160,
+        160
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "b78e5229e1d1db831b7d6dd0126cdfcdb9974a22cf742fa7ddcc7f918e476d57"
+    },
+    {
+      "part_id": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "role": "icon",
+      "source_sha256": "a850789b270142a679c9af0a3598ee769a00340bfd670fe0b4c994b2b1a98df8",
+      "sha256": "a850789b270142a679c9af0a3598ee769a00340bfd670fe0b4c994b2b1a98df8"
+    }
+  ]
+}
