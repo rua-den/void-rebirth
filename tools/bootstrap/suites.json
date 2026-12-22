@@ -633,6 +633,12 @@
       "scripts": [
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_soak.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_DIRECTOR_PERSISTENCE",
+      "scripts": [
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_persistence.gd"
+      ]
     }
   ]
 }
