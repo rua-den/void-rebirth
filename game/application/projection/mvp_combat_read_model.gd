@@ -10,9 +10,12 @@ static func actors(snapshot: SimulationSnapshot, player: CombatantSnapshot, enra
 			continue
 		var id := actor.actor.definition_id
 		if id == &"hollow_warden" or AreaBossContent.has_boss(id):
-			boss = {"present": true, "definition_id": String(id),
-				"display_name": String(AreaBossContent.record(id).get("display_name", "")), "hp": actor.actor.hp, "max_hp": actor.actor.max_hp,
+			boss = {"present": true, "hp": actor.actor.hp, "max_hp": actor.actor.max_hp,
 				"enraged": enraged, "position": actor.actor.position}
+			# The Warden row keeps its original shape; area bosses also name themselves.
+			if AreaBossContent.has_boss(id):
+				boss["definition_id"] = String(id)
+				boss["display_name"] = String(AreaBossContent.record(id).get("display_name", ""))
 		else:
 			enemies.append(_actor_row(actor))
 	return {"player": {} if player == null else _actor_row(player), "enemies": enemies, "boss": boss}
