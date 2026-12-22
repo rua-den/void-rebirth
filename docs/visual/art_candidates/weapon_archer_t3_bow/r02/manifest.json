@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t3_bow",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 part registration reused without changing cell, grip, offset, signed scale, layer or mirror. One complete newly generated cutout, cleaned, uniformly scaled and translated to prior grip.",
+  "provenance": "Original first-party ImageGen revision of VOID R01, normalized without socket changes; no owner reference pixels.",
+  "visual_key": "weapon_archer_t3_bow",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    95,
+    256
+  ],
+  "atlas_sha256": "531d399d531d28710f198f4f6055b329ea98b3f3c0beed3f1d6e6fd230b19ebe",
+  "parts": [
+    {
+      "part_id": "bow",
+      "role": "gear",
+      "file": "sprites/bow.png",
+      "size": [
+        95,
+        256
+      ],
+      "pivot_px": [
+        24,
+        126
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        -0.559322033898305,
+        0.559322033898305
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "proposed_string_endpoints_px": [
+        [
+          72,
+          15
+        ],
+        [
+          72,
+          239
+        ]
+      ],
+      "string_mode": "Separate future presentation line in audition; no string texture baked into held part; no new firing behavior.",
+      "source_sha256": "531d399d531d28710f198f4f6055b329ea98b3f3c0beed3f1d6e6fd230b19ebe",
+      "rect": [
+        0,
+        0,
+        95,
+        256
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "531d399d531d28710f198f4f6055b329ea98b3f3c0beed3f1d6e6fd230b19ebe"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "12b26f6ce00dceb62b060788d304850280f4c71c77bb76f9538b13ad69b92878",
+      "sha256": "12b26f6ce00dceb62b060788d304850280f4c71c77bb76f9538b13ad69b92878"
+    }
+  ]
+}
