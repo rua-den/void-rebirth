@@ -6,6 +6,7 @@ const Plate = preload("res://game/presentation/hud/hud_plate.gd")
 
 const BOSS_ID: String = "hollow_warden"
 const SPEEDS: Array[int] = [1, 2, 4]
+const RETRY_ICON_EXTENT: int = 28
 const RENDER_FPS_UNAVAILABLE := "FPS —"
 
 ## Read-only combat status, icon first. Top row: player plate (upper left), wave plate (upper centre),
@@ -287,6 +288,8 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		var retry := widgets._button("RETRY", commands["retry"], true)
 		retry.name = "RetryWave"
 		retry.icon = Widgets.icon("retry")
+		# The source art is large; keep the glyph in proportion with the exit button.
+		retry.add_theme_constant_override("icon_max_width", RETRY_ICON_EXTENT)
 		retry.tooltip_text = "Retry this wave"
 		row.add_child(retry)
 		row.add_child(_exit_button(widgets, commands, typed, true))
@@ -383,7 +386,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var wave := int(model.get("wave", 1))
 	var wave_total := int(model.get("wave_total", 30))
 	var cycle := int(model.get("farm_cycle", 0))
-	if _changed(seen, "wave", [run_mode, wave, wave_total, cycle]):
+	if _changed(seen, "wave", [run_mode, wave, wave_total, cycle, area_cleared(model)]):
 		if wave_label != null:
 			wave_label.text = _wave_text(model)
 		if wave_track != null:
@@ -401,7 +404,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 		if hostiles_label != null:
 			hostiles_label.visible = not boss_present
 	var enemy_count: int = model.get("enemies", []).size()
-	if hostiles_label != null and _changed(seen, "hostiles", [enemy_count, String(model.get("run_phase", ""))]):
+	if hostiles_label != null and _changed(seen, "hostiles", [enemy_count, String(model.get("run_phase", "")), area_cleared(model)]):
 		hostiles_label.text = hostiles_text(model)
 	var boss_name: String = _boss_name(boss)
 	if _changed(seen, "boss_name", [boss_name, enraged]) and boss_hp_label != null:
@@ -413,7 +416,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 			Widgets.set_bar_fill(boss_hp_bar, VoidTokens.ENEMY_ENRAGED if enraged else VoidTokens.DANGER)
 	var app_state := String(model.get("app_state", ""))
 	var phase := String(model.get("run_phase", ""))
-	if state_chip != null and _changed(seen, "chip", [app_state, phase, bool(model.get("presentation_paused", false))]):
+	if state_chip != null and _changed(seen, "chip", [app_state, phase, bool(model.get("presentation_paused", false)), area_cleared(model)]):
 		_update_state_chip(state_chip, model)
 	var pack_key := [model.get("inventory", []).size(), Widgets.pack_capacity(model), inventory_open, menu_inventory_open,
 		menu_inventory_button.get_instance_id() if menu_inventory_button != null else 0]
@@ -455,7 +458,16 @@ static func hp_color(fraction: float) -> Color:
 	return VoidTokens.HP_GOOD
 
 
+## The intermission after the area boss: the conquest is over and farming follows.
+static func area_cleared(model: Dictionary) -> bool:
+	return String(model.get("run_mode", "CONQUEST")) == "CONQUEST" \
+		and String(model.get("run_phase", "")) == "INTERMISSION" \
+		and int(model.get("wave", 1)) >= int(model.get("wave_total", 30))
+
+
 static func hostiles_text(model: Dictionary) -> String:
+	if area_cleared(model):
+		return "FARMING NEXT"
 	if String(model.get("run_phase", "")) == "INTERMISSION":
 		return "NEXT WAVE"
 	return str(model.get("enemies", []).size())
@@ -481,6 +493,8 @@ static func _update_state_chip(chip: PanelContainer, model: Dictionary) -> void:
 	elif bool(model.get("presentation_paused", false)):
 		caption = "AUTO-PAUSED"
 		kind = &"ChipGold"
+	elif area_cleared(model):
+		caption = ""
 	elif String(model.get("run_phase", "")) == "INTERMISSION":
 		caption = "INTERMISSION"
 	chip.visible = not caption.is_empty()
@@ -489,6 +503,8 @@ static func _update_state_chip(chip: PanelContainer, model: Dictionary) -> void:
 
 
 static func _wave_text(model: Dictionary) -> String:
+	if area_cleared(model):
+		return "AREA CLEARED"
 	if String(model.get("run_mode", "CONQUEST")) == "FARM":
 		return "CYCLE %d" % int(model.get("farm_cycle", 0))
 	return "WAVE %02d / %02d" % [int(model.get("wave", 1)), maxi(1, int(model.get("wave_total", 30)))]

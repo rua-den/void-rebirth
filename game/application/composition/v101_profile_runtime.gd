@@ -61,6 +61,8 @@ var _profile: Dictionary = {}
 var _items: V101ProfileItems
 var _revision: int = 0
 var _durable_revision: int = 0
+## Revision published straight from the stored primary; 0 for a new or recovered profile.
+var _loaded_revision: int = 0
 var _menu_write_pending: bool = false
 var _reward_pilot: V101ConquestRewards.Pilot
 var _w2_playtest: V101W2PlaytestPolicy
@@ -196,6 +198,7 @@ func initialize(initial_seed: int) -> SaveLoadResult:
 		loaded.status = SaveLoadResult.STATUS_FAILED
 		return loaded
 	_publish(candidate, owner, 1, true)
+	_loaded_revision = 1 if loaded.status == SaveLoadResult.STATUS_LOADED else 0
 	return loaded
 
 
@@ -271,6 +274,50 @@ func selected_row() -> Dictionary:
 func _stored_row() -> Dictionary:
 	var row: Dictionary = _profile.get("characters", {}).get(String(selected_id()), {})
 	return row.duplicate(true)
+
+
+## Detached v4 `world_progress` with every area row (the Loop Director reads per-area facts).
+func loop_world() -> Dictionary:
+	return _stored_row().get("world_progress", {})
+
+
+## Detached `character.loop.director` of the selected Base character; empty otherwise.
+func loop_director_record() -> Dictionary:
+	if not has_selected_base():
+		return {}
+	return _stored_row().get("loop", {}).get("director", {})
+
+
+## Merges director fields (and setting fields) into the in-memory profile. The next normal
+## checkpoint writes it; callers that need it durable now run that checkpoint themselves.
+## Returns false, changing nothing, when the result would not be a valid v4 loop block.
+func note_loop_director(patch: Dictionary) -> bool:
+	if not has_selected_base() or _menu_write_pending or _rank1_transaction_active:
+		return false
+	var row := _stored_row()
+	var block: Dictionary = row.get("loop", {}).duplicate(true)
+	var director: Dictionary = block.get("director", {})
+	var changed := false
+	for key: String in patch:
+		if key == "settings":
+			for setting: String in patch[key]:
+				if not director["settings"].has(setting) or typeof(director["settings"][setting]) != typeof(patch[key][setting]):
+					return false
+				changed = changed or director["settings"][setting] != patch[key][setting]
+				director["settings"][setting] = patch[key][setting]
+		elif director.has(key):
+			changed = changed or director[key] != patch[key]
+			director[key] = patch[key]
+		else:
+			return false
+	if not changed:
+		return true
+	if not V101LoopSaveBlocks.valid_loop(block, row["world_progress"]["area_unlocks"]):
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(selected_id())]["loop"] = block
+	_publish(candidate, _items, _revision + 1)
+	return true
 
 
 func select_character(id: StringName, expected_revision: int, safe_boundary: bool,
@@ -810,6 +857,60 @@ func has_reward_pilot() -> bool:
 	return _reward_pilot != null or _w2_memory_rewards != null
 
 
+## Stores an area whose level gate opened after its predecessor was cleared. Returns true when
+## the profile lists it; false, changing nothing, when the rows do not allow it.
+func note_area_unlocked(area: StringName) -> bool:
+	if not has_selected_base() or _menu_write_pending or _rank1_transaction_active:
+		return false
+	var world: Dictionary = _stored_row().get("world_progress", {})
+	var previous: Array = world.get("area_unlocks", [])
+	if previous.has(String(area)):
+		return true
+	world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
+		return id == area or previous.has(String(id))
+	).map(func(id: StringName) -> String: return String(id))
+	if WorldProgressionState.from_wire_snapshot(world, WorldProgressionState.durable_catalog()) == null:
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(selected_id())]["world_progress"] = world
+	_publish(candidate, _items, _revision + 1)
+	return true
+
+
+## Reservation for a run that replaces the current one, taken before that run is torn down.
+## Unlike reserve_attempt, nothing in memory changes unless both recoverable copies hold the new
+## high-water mark, so a failed write leaves the current attempt able to earn and save.
+func reserve_attempt_ahead(expected_revision: int, diag: ValidationResult) -> int:
+	_settle()
+	if not _check_menu(expected_revision, true, diag) or not can_start_conquest():
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attempt", "Select Base and equip a W1 weapon.")
+		return 0
+	if _w2_playtest != null:
+		if playtest_binding(diag) == null:
+			if diag.is_valid():
+				diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "attempt", "No complete equipped W2 binding.")
+			return 0
+		_w2_reward_binding_sealed = true
+	var attempt := int(selected_row()["attempt_counter"]) + 1
+	if not SaveWireNumbers.is_safe_integer(attempt):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attempt", "Attempt counter exhausted.")
+		return 0
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(selected_id())]["attempt_counter"] = attempt
+	for copy: int in 2: # Primary, then the write that rotates it into the backup.
+		var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+		diag.merge(saved.diagnostics)
+		if not saved.succeeded():
+			return 0
+	_publish(candidate, _items, _revision + 1, true)
+	# Retiring older receipts is housekeeping: the next checkpoint retries it. Without receipts
+	# there is nothing to retire and no third write.
+	if _receipt_count() > 0:
+		_checkpoint_receipt_prefix(_receipt_count())
+	return attempt
+
+
 ## D11 phase 5(b)/(c): accepted kills and any level reconciliation publish
 ## once in memory. D07 checkpoint_current persists this whole state later.
 func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player: ActorRef,
@@ -1266,7 +1367,7 @@ func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector)
 
 ## Durable state records the next legal Conquest entry, not transient actors or queues.
 func note_conquest_completion(attempt_id: int, wave: int,
-		confirmed_unlocks: Array[StringName] = []) -> void:
+		confirmed_unlocks: Array[StringName] = [], area_id: StringName = &"area_01") -> void:
 	if not has_selected_base() or attempt_id != int(selected_row()["attempt_counter"]) \
 			or wave < 1 or wave > WaveFixture.FINAL_WAVE:
 		return
@@ -1274,12 +1375,18 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	_settle()
 	var candidate := _profile.duplicate(true)
 	var world: Dictionary = candidate["characters"][String(selected_id())]["world_progress"]
-	var area: Dictionary = world["areas"]["area_01"]
-	area["next_wave"] = mini(WaveFixture.FINAL_WAVE, wave + 1)
+	if not world["areas"].has(String(area_id)):
+		return
+	var area: Dictionary = world["areas"][String(area_id)]
+	var final_wave: int = WorldProgressionState.durable_catalog().find(area_id).final_wave
+	area["next_wave"] = mini(final_wave, wave + 1)
 	if not confirmed_unlocks.is_empty():
 		area["cleared"] = true
 		area["boss_clears"] = maxi(1, int(area["boss_clears"]))
-		world["foundation_complete"] = true
+		if area_id == &"area_01":
+			world["foundation_complete"] = true
+		else:
+			area["next_wave"] = final_wave
 		var previous: Array = world["area_unlocks"]
 		world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
 			return confirmed_unlocks.has(id) or previous.has(String(id))
@@ -1297,7 +1404,9 @@ func checkpoint_current() -> SaveResult:
 			else "Cannot checkpoint while a menu commit is pending."
 		busy.diagnostics.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "checkpoint", message)
 		return busy
-	if has_selected_base():
+	# Nothing changed since the primary was read: write nothing, so an older save stays as it is
+	# (and is upgraded, with its copy, by the first real change).
+	if has_selected_base() and not (_revision == _loaded_revision and _closed_receipt_prefix == 0):
 		return _checkpoint_receipt_prefix(_closed_receipt_prefix)
 	var no_change := SaveResult.new()
 	no_change.status = SaveResult.STATUS_OK
