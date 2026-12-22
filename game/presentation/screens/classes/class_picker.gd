@@ -21,8 +21,8 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		entries = ready_base_entries(model)
 	# Two or more characters use compact cards so the roster plus loadout and attributes fit.
 	var compact := entries.size() > 1
-	var card_height := 78.0 if compact else 116.0
-	var portrait_size := 64.0 if compact else 100.0
+	var card_height := 78.0 if compact else 140.0
+	var portrait_size := 64.0 if compact else 124.0
 	for item: Dictionary in entries:
 		var class_id := String(item.get("class_id", "base"))
 		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
