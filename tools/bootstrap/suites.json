@@ -607,9 +607,14 @@
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_banner.gd",
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_fixes.gd",
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_lifecycle.gd",
-        "tests/integration/V101_LOOP_DIRECTOR/test_loop_soak.gd",
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_transitions.gd",
         "tests/scenarios/V101_LOOP_DIRECTOR/test_loop_scene.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_DIRECTOR_SOAK",
+      "scripts": [
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_soak.gd"
       ]
     }
   ]
