@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "asset_id": "wizard_t1_wand_emberwood",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": "wizard",
+  "tier": 1,
+  "family_id": "wand",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "notes": "The same starter Emberwood head is now framed by a simpler pale wood shaft and a violet facet. Keep T2 ring and T3 crown as visibly different silhouettes; no shared W1 file was changed. Candidate-art style/readability comparison only; no promotion or owner appearance approval.",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w1_r02/emberwood_icon.png",
+        "sha256": "d5680bd0545c13067241a8059ee6f14ed51e14f206a9e65950d831eb00c3818d"
+      }
+    ]
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Two lower and upper painted endpoints aligned by uniform source fitting relative to R02; unchanged grip and registration using prior registered runtime family, not a new master."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_sha256": "f53f5798b89382f1c64f4ae499c2193e2851c15eb6ed78e6d7053250ba8896c6",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}
