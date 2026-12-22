@@ -1,0 +1,81 @@
+{
+  "asset_id": "vfx_slingshot_active",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "class_id": "base",
+  "cue_binding": {
+    "cue_key_namespace": "candidate graphics only, no new runtime event or definition",
+    "cues": {
+      "slingshot_contact": {
+        "accessibility": "respect existing reduced effects, pause, speed, skip/budget and scope-reset policies unchanged",
+        "duration_ms": [
+          40,
+          80,
+          80
+        ],
+        "example_trace_only_not_schedule": "Lv1/+5% speed launch +12/+20/+27, first-body hits +20/+28/+35 on interceptor, not intended aim",
+        "facing": "existing sampled trajectory or contact direction; mirror at most once; no animation hitboxes",
+        "ordinal_gate": "Observe each 0/1/2 impact_index for this exact scoped action instance, never synthesize the other indices; one admitted frame sequence per actual event.",
+        "phase": "contact",
+        "presentation_scale": 0.34,
+        "projected_reference_mount": "vfx_body (packer vocabulary only; use detached world anchor above, do not parent to a newly created socket)",
+        "selection": "Only scoped, typed attack_hit with positive applied damage and correct origin family/action; no hit art on planned/exhausted/missed/cancelled/secondary rows; no duplicate launches or attack hits.",
+        "source_action_id": "w2_slingshot_active",
+        "source_event": "attack_hit",
+        "world_anchor": "published projectile_contact_point plus captured flight lift (not the original aim)"
+      },
+      "slingshot_flight": {
+        "accessibility": "respect existing reduced effects, pause, speed, skip/budget and scope-reset policies unchanged",
+        "duration_ms": [
+          50,
+          60,
+          50
+        ],
+        "example_trace_only_not_schedule": "Lv1/+5% speed launch +12/+20/+27, first-body hits +20/+28/+35 on interceptor, not intended aim",
+        "facing": "existing sampled trajectory or contact direction; mirror at most once; no animation hitboxes",
+        "ordinal_gate": "Observe each 0/1/2 impact_index for this exact scoped action instance, never synthesize the other indices; one admitted frame sequence per actual event.",
+        "phase": "flight",
+        "presentation_scale": 0.27,
+        "projected_reference_mount": "vfx_body (packer vocabulary only; use detached world anchor above, do not parent to a newly created socket)",
+        "selection": "Loop visual frames only while a flight with matching instance/index is admitted. Never spawn motion, infer velocity, expiry, retarget or hit. Stop immediately on terminal hit/miss or abort/clear.",
+        "source_action_id": "w2_slingshot_active",
+        "source_event": "projectile_released",
+        "world_anchor": "the visible forward tip is registered at e.to, the observed authoritative segment head; orient only to that sampled segment, no interpolation beyond it"
+      },
+      "slingshot_release": {
+        "accessibility": "respect existing reduced effects, pause, speed, skip/budget and scope-reset policies unchanged",
+        "duration_ms": [
+          45,
+          95,
+          100
+        ],
+        "example_trace_only_not_schedule": "Lv1/+5% speed launch +12/+20/+27, first-body hits +20/+28/+35 on interceptor, not intended aim",
+        "facing": "existing sampled trajectory or contact direction; mirror at most once; no animation hitboxes",
+        "ordinal_gate": "Observe each 0/1/2 impact_index for this exact scoped action instance, never synthesize the other indices; one admitted frame sequence per actual event.",
+        "phase": "release",
+        "presentation_scale": 0.45,
+        "projected_reference_mount": "vfx_body (packer vocabulary only; use detached world anchor above, do not parent to a newly created socket)",
+        "selection": "Only emitted launch rows; one per actual impact_index; suppress on missing origin/foreign scope.",
+        "source_action_id": "w2_slingshot_active",
+        "source_event": "projectile_released",
+        "world_anchor": "detached trajectory.origin plus existing FxLayer source lift, never a guessed hand position"
+      }
+    },
+    "dev_sha": "2c60371d8a960e60fdf294a39571361044039f90",
+    "domain_action_id": "w2_slingshot_active",
+    "family": "slingshot",
+    "normal_reuse": "Optional presentation only on the matching existing normal action if separately accepted; never shown on passive bonus."
+  },
+  "family_id": null,
+  "kind": "vfx",
+  "material_label": "Independent event-bound VFX art, not equipment quality.",
+  "quality_id": null,
+  "revision": "r01",
+  "rights_status": "original_candidate",
+  "schema_version": 1,
+  "slot_id": null,
+  "style": {
+    "notes": "Inspected live gameplay and gear references. Exact candidate in-engine animation, both facings and owner approval not validated at intake.",
+    "status": "NOT_RUN"
+  },
+  "tier": null
+}
