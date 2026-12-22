@@ -37,6 +37,10 @@ static func _weapon(family: StringName) -> Dictionary:
 		"slot_id": "weapon", "weapon_family": String(family), "tier": 1}
 
 
+func after_each() -> void:
+	ClassPreview.force_live = false
+
+
 func _rig(equipment: Dictionary, family: StringName = &"") -> LiveRig:
 	var rig := LiveRig.new()
 	rig.configure(ActorRef.create(1, 1), &"base")
@@ -138,7 +142,10 @@ func test_armor_gloves_layer_with_emberguard_and_slingshot() -> void:
 		var rig := _rig(equipment, family)
 		var body := rig.body_renderer()
 		assert_eq(body.get_loadout(), String(family))
-		assert_eq(_visible_names(rig).size(), 9, String(family))
+		# The far cuff yields to the Emberguard pair; all other pieces stay.
+		assert_eq(_visible_names(rig).size(), 8 if family == &"gloves" else 9, String(family))
+		assert_eq(_visible_names(rig).has("bracer_l"), family != &"gloves")
+		assert_true(_visible_names(rig).has("bracer_r"))
 		var bracers := body.wearable_sprites(&"gloves")
 		for bracer: Sprite2D in bracers:
 			assert_true(String(bracer.get_parent().name).begins_with("forearm_"), "Never a hand mount.")
@@ -159,4 +166,28 @@ func test_preview_rig_shows_the_same_wearables() -> void:
 	var preview: ClassPreview = add_child_autofree(ClassPreview.create(&"base", _full(), 200.0, false, true))
 	await wait_process_frames(2)
 	assert_eq(_visible_names(preview.rig as LiveRig).size(), 9)
-	ClassPreview.force_live = false
+
+
+func test_far_cuff_returns_when_the_emberguard_pair_leaves() -> void:
+	var equipment := _full()
+	equipment["weapon"] = _weapon(&"gloves")
+	var rig := _rig(equipment, &"gloves")
+	assert_false(_visible_names(rig).has("bracer_l"))
+	rig.set_typed_weapon_family(&"sword")
+	rig.apply_equipment(_full())
+	assert_true(_visible_names(rig).has("bracer_l"))
+	rig.apply_equipment({})
+	assert_true(_visible_names(rig).is_empty())
+
+
+func test_floating_loot_cue_uses_the_readable_wearable_name() -> void:
+	var arena := ArenaView.new()
+	add_child_autofree(arena)
+	var event := {"type": "enemy_reward", "attempt_id": 1, "session_generation": 1, "character_id": "char_1",
+		"spawn_id": "w1c0s0", "exp": 0, "loot_status": "admitted", "loot_template_id": "w2_wear_t1_chest"}
+	# No combat snapshot here: give the cue layer a ground anchor to spawn on.
+	arena.get("_fx_layer").get("_anchors")[-1] = Vector2(100, 100)
+	arena.apply_published_event(event)
+	var texts: Array = arena.get("_fx_layer").call("live_effects").map(func(row: Dictionary) -> String: return row["text"])
+	assert_has(texts, "Chest Armor")
+	assert_eq(event["loot_template_id"], "w2_wear_t1_chest", "The published row is not mutated.")

@@ -141,3 +141,25 @@ func test_drop_chip_uses_exact_art_quality_and_readable_name() -> void:
 	model.push_reward(10000, 100, 100, {"id": "item_10", "family": "sword", "name": "Sword"}, 0, 0)
 	strip.call("show_chips", model.view(10001), model.plain_text(), 1.0)
 	assert_false(panel.has_theme_stylebox_override(&"panel"), "stale tint is cleared")
+
+
+func test_legacy_row_without_quality_does_not_restart_the_toast() -> void:
+	var model := Chips.new()
+	model.push_reward(0, 100, 100, {"id": "item_9", "family": "sword", "name": "Sword"}, 0, 0)
+	var before := model.revision()
+	model.resolve_qualities([{"item_instance_id": "item_9"}])
+	model.resolve_qualities([{"item_instance_id": "item_9", "quality_id": ""}])
+	assert_eq(model.revision(), before)
+	assert_false(model.view(1)["item0"].has("frame"))
+
+
+func test_weapon_icons_carry_the_quality_frame_in_pack_and_menu() -> void:
+	var id := String(V101W2WeaponVisuals.trial_template_id(&"sword"))
+	var row := {"item_instance_id": "item_2", "template_id": id, "slot_id": "weapon", "weapon_family": "sword",
+		"tier": 1, "quality_id": "gold"}
+	var pack: Control = autofree(GearIcon.create(PackPopup.View._typed_look(row, "weapon"), 40.0))
+	assert_eq(pack.call("plate_edge"), GearIcon.QUALITY_TINTS["gold"])
+	var menu: Control = autofree(MenuScreen._gear_tile(Widgets.new(), "weapon", row))
+	var icons := menu.find_children("*", "Control", true, false).filter(
+		func(node: Node) -> bool: return node.has_method("plate_edge"))
+	assert_eq(icons[0].call("plate_edge"), GearIcon.QUALITY_TINTS["gold"])
