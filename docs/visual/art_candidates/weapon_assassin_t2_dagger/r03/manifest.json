@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t2_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Same accepted T1 family master cell, main-hand grip, rotation, registered scale, front layer and one rig mirror. New higher-tier art only; no live eligibility or master change.",
+  "provenance": "Built-in ImageGen original asset generated for VOID REBIRTH; uniform registration and derived icon, no skin/weapon pixels borrowed; unchanged gear transform from existing runtime.",
+  "visual_key": "weapon_assassin_t2_dagger",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    96,
+    192
+  ],
+  "atlas_sha256": "9d888c0de176f9e801b8271cd0d593d147c0fa178f41b1c75967f62204699ca5",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "sprites/dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        47.51,
+        148.41
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "9d888c0de176f9e801b8271cd0d593d147c0fa178f41b1c75967f62204699ca5",
+      "rect": [
+        0,
+        0,
+        96,
+        192
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "9d888c0de176f9e801b8271cd0d593d147c0fa178f41b1c75967f62204699ca5"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "d95549d6d6704d1b61cb6ca9d676b5c73b15f633e6ac2fbf62a52e721b287183",
+      "sha256": "d95549d6d6704d1b61cb6ca9d676b5c73b15f633e6ac2fbf62a52e721b287183"
+    }
+  ]
+}
