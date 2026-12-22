@@ -19,30 +19,34 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 
 **Full gate PASS at `2770513af1ee21b8e61c2b34ebf587fe32e40728`**, which adds the Pack fixes: 71 suites, 1,688 tests, all controls, normal deadlines, `w2-wearable/integ-2770513a/summary.json`. The rendered playtest predates the menu, Pack and save v4 changes and must be repeated on this head with a throwaway profile, including an upgrade from a v2 save.
 
-**Status 2026-12-23 04:30**
+**Status 2026-12-23 04:52**
 
-Last fully gated code: `725e7250`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,750 tests, all controls (evidence `w2-wearable/integ-725e7250/`). Merged since `b360a894`:
+Acceptance candidate and last fully gated code: `b707d097`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,751 tests, all controls (evidence `w2-wearable/integ-b707d097/`). A rendered playtest of that SHA is running; partial results go to `w2-wearable/play-b707d097/REPORT.md`. Merged since `b360a894`:
 
 - UI round 3 (`c46a5b14`): item names, Pack arrow keys, plain rejection texts, item card, hidden debug labels (`-- --debug-hud` shows them). Read by the orchestrator only.
-- P1-WP07b Loop Director (`25db1ba8`, independent review PASS): automatic retry, farm fallback, advance banner, settings. Advance to Area 02 needs the area wiring below.
+- P1-WP07b Loop Director (`25db1ba8`, independent review PASS): automatic retry, farm fallback, advance banner, settings.
 - Loop persistence and polish (`9aa19ca7`, review: no product must-fix): an untouched v2 save is not rewritten on quit, clearer defeat and area-cleared screens, W1 entry suite split into three scripts with all 54 cases.
+- `babe975d`: the gate requires all three W1 entry parts; plain text for a refused area. Read by the orchestrator only.
 
-Open lanes, not merged:
+Finished lanes, not merged:
 
-- `task/p1-wp07b` `babe975d`: gate requires all three W1 entry parts; plain text for a refused area. Developer tests were still running.
-- `task/p1-areas` `6dbed6b1`: Areas 02 and 03 runtime, live facade by area id, balance measurement. No report for round 2 yet, not reviewed.
-- `task/p1-area-view`: enemy, boss, telegraph and area visuals. Review of `e76e4b43` FAIL with one must-fix (area dressing set only by the first combat row). Fix round 1 is running on top of `1d3ce767`.
-
-Before Areas 02 and 03 are playable: review the areas lane; switch the composition to `AreaCatalog` (set `run_area_binder`, build the session from the area content, bind `configure_run` so a boss clear is recorded); store clears, unlocks and the first-clear reward; register `V101_LOOP_AREA_RUNTIME`, `V101_LOOP_BOSSES` and `V101_LOOP_AREA_VIEW`; full gate; rendered playtest of both areas.
-
-Owner decisions: difficulty of Areas 02 and 03 at their gates (starter weapon without wearables needs about level 18 and 29), and the Spitter `engage_radius` 240, which is not in the spec.
+- `task/p1-areas` `6dbed6b1`: Areas 02 and 03 runtime with both bosses, live catalog, area ids on the conquest facade, guards on the three tests that deleted real saves. Developer tests PASS (50 suites, 1,079 tests, plus 36 new). **Not reviewed.** Merges into `b707d097` without conflicts.
+- `task/p1-area-view` `03ef0204`: enemy, boss, telegraph and area visuals. Independent review PASS. It contains `746fd2a1` of the areas lane, so merge it only after that lane passes review.
 
 **Next, in order**
 
-1. Repeat the rendered playtest at `2770513a`: drop, equip, quit, reload, v2 save upgrade, and the menu and Pack at 1280x720 and 1920x1080. Fix what it finds.
-2. Add the save-directory guard to the three older tests listed under Open items.
-3. Wiring package (WP07b). Spawn through `EnemyArchetypeContent.enemy_builder(area_id)`; `SpawnService._validate` rejects the new ids because the fixture stat and combat tables have no rows for them. Use `phase_rows` in `conquest_director`, `AreaCatalog.wave_counts` in `wave_schedule.gd`, and add the new ids to the reward, loot and EXP tables. Add rigs for both enemies, since `enemy_view.gd` falls back to the Grunt.
-4. Areas 02 and 03 with Mire Matron and Quarry Colossus, then WP08, WP09, WP10, WP12 and WP13. WP06 stays skipped until the owner confirms EXT-05.
+1. Read the playtest report and fix what it finds.
+2. Independent review of `b360a894..6dbed6b1`; fix; merge it, then the area visuals. Register `V101_LOOP_AREA_RUNTIME`, `V101_LOOP_BOSSES` and `V101_LOOP_AREA_VIEW`.
+3. Composition switch in `mvp_game.gd`: `AreaCatalog.live()`, `WorldSelectionService.state_from_block`, `run_content`, `launch` and `record`, and the area's leveling table for rewards. Show only populated areas in the menu.
+4. `v101_profile_runtime`, one publish per clear: `next_wave`, `cleared`, a counted `boss_clears` (the present code caps it), and `area_unlocks`. Known hazard: a cleared Area 02 wave writes progress without the unlock, which validation rejects, so the checkpoint would fail. First-clear currency can be granted exactly once from `boss_clears`. The guaranteed Silver item has no place to wait when the Pack is full; that needs a new save field.
+5. Boss names from `AreaCatalog.boss_display_name` in the HUD; bright wall strips at the left and right edge of the Bone Quarry arena; a stricter zone eviction test.
+6. Full gate, then a rendered playtest of Areas 02 and 03.
+7. WP08, WP09, WP10, WP12 and WP13. WP06 stays skipped until the owner confirms EXT-05.
+
+**Owner decisions**
+
+- Area 03 difficulty. Measured with a Bronze weapon, all seven wearables and three seeds, one attempt without retries. Area 02 at level 10 is fine: 14 of 15 runs clear. Area 03 at level 20: only Wand clears; at level 25 Sword and Gloves clear 2 of 3, Slingshot and Dagger never. Smallest measured data-only option: attack multiplier 2.8 to 2.0 and HP 4.0 to 3.0, which lets Sword, Wand and Gloves clear at level 20 (one seed). Slingshot and Dagger need something else. Nothing was tuned.
+- Spitter `engage_radius` 240: a developer value that is not in the spec. Without it a wave can hang.
 
 **Open items**
 
