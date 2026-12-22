@@ -566,7 +566,8 @@
       "id": "V101_W2_WEARABLE_VIEW",
       "scripts": [
         "tests/unit/V101_W2_WEARABLE_VIEW/test_wearable_visuals.gd",
-        "tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd"
+        "tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd",
+        "tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd"
       ]
     }
   ]
