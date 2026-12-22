@@ -19,6 +19,7 @@ const ToastStrip = preload("res://game/presentation/hud/toast_strip.gd")
 const ToastChips = preload("res://game/presentation/hud/toast_chips.gd")
 const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const LoopViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
 const LoopPanel = preload("res://game/presentation/hud/loop_panel.gd")
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
@@ -770,6 +771,8 @@ func _on_state_changed(model: Dictionary) -> void:
 		_arena_view.retain_terminal_presentation()
 		_inventory_open = false
 		_menu_inventory_open = false
+	if terminal_transition and not _feedback_chips and _pending_actions.is_empty() and not _quit_retry_required:
+		_feedback = "" # An earlier action ("Run started") says nothing about the defeat.
 	if run_boundary and _arena_view != null and _game != null:
 		print("[PLAYTEST][LIFECYCLE] cleanup boundary=state:%s->%s character=%s generation=%d attempt=%d" % [previous_state, current_state, current_character, int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
 		if current_state == "MENU" and bool(model.get("v101", false)):
@@ -1096,6 +1099,9 @@ func _make_layout_signature(model: Dictionary) -> String:
 func _update_status(model: Dictionary) -> void:
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
+	var countdown_line := LoopViewModel.footer(model)
+	if not countdown_line.is_empty():
+		message = countdown_line
 	if message != _expired_message:
 		_expired_message = ""
 	elif not message.is_empty():

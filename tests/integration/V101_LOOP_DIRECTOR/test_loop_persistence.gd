@@ -2,6 +2,9 @@ extends "res://tests/integration/V101_LOOP_DIRECTOR/loop_rig.gd"
 ## Round 4: untouched quit writes nothing, failed first START, hint after progress, a gate opened
 ## by level is stored, and a refused plan's message.
 
+const ViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
+const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
+
 const FILE := DIRECTORY + "profile.json"
 
 
@@ -127,3 +130,23 @@ func test_a_refused_plan_names_the_area_instead_of_a_save_error() -> void:
 	game._run_loop_command(command)
 	assert_eq(game.last_message, "area_09 is not available yet.")
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+
+
+func test_countdown_footer_replaces_older_and_stock_failure_messages() -> void:
+	if not _guard():
+		return
+	var model := {"app_state": "FAILED", "loop": {"mode": "RETRY_COUNTDOWN"}}
+	assert_eq(ViewModel.footer(model), "Run failed. It restarts by itself; RETRY starts now.")
+	model["loop"]["mode"] = "IDLE_MENU"
+	assert_eq(ViewModel.footer(model), "", "Without a countdown the stock failure line stays.")
+
+
+func test_cleared_area_plate_says_what_follows() -> void:
+	if not _guard():
+		return
+	var model := {"run_mode": "CONQUEST", "run_phase": "INTERMISSION", "wave": 30, "wave_total": 30}
+	assert_true(CombatHud.area_cleared(model))
+	assert_eq(CombatHud._wave_text(model), "AREA CLEARED")
+	assert_eq(CombatHud.hostiles_text(model), "FARMING NEXT")
+	model["wave"] = 12
+	assert_eq(CombatHud.hostiles_text(model), "NEXT WAVE")
