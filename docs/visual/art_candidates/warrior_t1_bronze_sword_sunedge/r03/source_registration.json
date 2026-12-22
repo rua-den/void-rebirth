@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "warrior_t1_bronze_sword_sunedge",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Exact sealed alpha from current R02 Sword held; known cells, pivots, signed scales, layers and single mirror unchanged. Separate W2 review candidate only.",
+  "provenance": "Original first-party built-in ImageGen edit, normalized to the established sprite; see source hash and exact preservation decisions.",
+  "parts": [
+    {
+      "part_id": "sword",
+      "role": "gear",
+      "file": "sword.png",
+      "size": [
+        125,
+        305
+      ],
+      "pivot_px": [
+        65,
+        237
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.32,
+        0.523
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}
