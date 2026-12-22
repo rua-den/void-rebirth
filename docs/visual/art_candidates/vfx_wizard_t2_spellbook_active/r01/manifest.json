@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_wizard_t2_spellbook_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_wizard_t2_spellbook_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "ffe0d7dd5c21e4b25cbbc7302aae2c9cb014474b0d6e14ff15c4a2856ed552cf",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_spellbook_sigil_0",
+      "file": "sprites/concept_spellbook_sigil_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_spellbook_sigil",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "50e325a10bb316726a729670cdecbdfd973be8d3c1d522521e5fe621828671f6",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "50e325a10bb316726a729670cdecbdfd973be8d3c1d522521e5fe621828671f6"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_spellbook_sigil_1",
+      "file": "sprites/concept_spellbook_sigil_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_spellbook_sigil",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "629bd4087661899538a0ad840d2d91227a8aa4902a86a208daf6a80a12887068",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "629bd4087661899538a0ad840d2d91227a8aa4902a86a208daf6a80a12887068"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_spellbook_sigil_2",
+      "file": "sprites/concept_spellbook_sigil_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_spellbook_sigil",
+      "frame_index": 2,
+      "duration_ms": 80,
+      "source_sha256": "abfef5fac60a4285c8c2b227d0e7f79894b58bfdad47a0e667e3e5d21d4fe24c",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "abfef5fac60a4285c8c2b227d0e7f79894b58bfdad47a0e667e3e5d21d4fe24c"
+    }
+  ]
+}
