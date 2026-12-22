@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "currency_cogs",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 exact-ID glyph; no rig, world mount, atlas or tier.",
+  "provenance": "Original manually authored vector and deterministic raster for VOID REBIRTH.",
+  "visual_key": "currency_cogs",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "4d9436aad092dbf6de875b58f246841fd12d560c42006d0184a39f70ed9686c3",
+      "sha256": "4d9436aad092dbf6de875b58f246841fd12d560c42006d0184a39f70ed9686c3"
+    }
+  ]
+}
