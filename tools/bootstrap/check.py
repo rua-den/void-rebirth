@@ -61,8 +61,11 @@ def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
     return dict(pairs)
 
 
-def load_suites(path: Path) -> list[dict]:
-    """Strictly validate a suite manifest and return its suites."""
+def load_suites(path: Path, require_w1_entry: bool | None = None) -> list[dict]:
+    """Strictly validate a suite manifest and return its suites.
+
+    The default manifest must list every part of the split W1 entry suite; a partial manifest need not.
+    """
     def invalid(message: str) -> CheckFailure:
         return CheckFailure("invalid_manifest", f"{path.name}: {message}")
     try:
@@ -105,6 +108,12 @@ def load_suites(path: Path) -> list[dict]:
                     or any(not isinstance(case, str) or not TEST_NAME.fullmatch(case) for case in cases)
                     or len(set(cases)) != len(cases)):
                 raise invalid(f"suite {suite['id']} class {classname!r} needs distinct test method names")
+    if require_w1_entry is None:
+        require_w1_entry = path.resolve() == SUITES_MANIFEST.resolve()
+    if require_w1_entry:
+        for script in (W1_ENTRY_SCRIPT, *W1_ENTRY_PARTS):
+            if script not in seen_scripts:
+                raise invalid(f"W1 entry script {script!r} is not registered")
     return data["suites"]
 
 
@@ -459,7 +468,29 @@ class Run:
             raise CheckFailure("timeout", "Armed timeout fixture was killed and reaped")
         raise CheckFailure("control_mismatch", "Timeout fixture did not arm and time out as expected")
 
+    def w1_entry_registration_control(self) -> None:
+        # Loads the default manifest itself, so a sharded run's control lane checks it too.
+        suites = load_suites(SUITES_MANIFEST)
+        for index, script in enumerate((W1_ENTRY_SCRIPT, *W1_ENTRY_PARTS)):
+            reduced = []
+            for suite in suites:
+                scripts = [name for name in suite["scripts"] if name != script]
+                if scripts:
+                    required = {name: cases for name, cases in suite.get("required_cases", {}).items()
+                                if name != script}
+                    reduced.append({"id": suite["id"], "scripts": scripts, "required_cases": required})
+            manifest = self.output / f"w1-entry-missing-{index}.json"
+            manifest.write_text(json.dumps({"schema_version": 1, "suites": reduced}), encoding="utf-8")
+            try:
+                load_suites(manifest, require_w1_entry=True)
+            except CheckFailure as error:
+                if error.kind == "invalid_manifest" and script in str(error):
+                    continue
+            raise CheckFailure("control_mismatch", f"A manifest without {script} was not rejected")
+        self.report["acceptance"]["W1-ENTRY-REGISTRATION"] = "PASS"
+
     def controls(self) -> None:
+        self.w1_entry_registration_control()
         controls = [("intentional-failure", "test_failure", self.engine),
                     ("zero-tests", "zero_tests", self.engine),
                     ("timeout", "timeout", self.engine),
