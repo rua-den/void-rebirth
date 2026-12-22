@@ -1,0 +1,370 @@
+{
+	"save_version": 2,
+	"profile_id": "profile_local",
+	"next_character_counter": 3,
+	"next_item_counter": 13,
+	"last_character_id": "char_1",
+	"characters": {
+		"char_1": {
+			"character_id": "char_1",
+			"class_id": "base",
+			"rank_id": "base",
+			"level": 30,
+			"exp": 0,
+			"exp_reserve": 5000,
+			"earned_attribute_points": 145,
+			"attribute_allocations": {
+				"str": 10,
+				"agi": 4,
+				"vit": 3,
+				"int": 2
+			},
+			"unspent_attribute_points": 126,
+			"skill_points": 0,
+			"learned_skills": {},
+			"skill_loadout": [],
+			"mastery_by_family": {
+				"sword": 40,
+				"wand": 7
+			},
+			"world_progress": {
+				"next_wave": 30,
+				"conquest_complete": true,
+				"area_unlocks": [
+					"area_01",
+					"area_02"
+				]
+			},
+			"inventory": [
+				"item_3",
+				"item_4",
+				"item_5",
+				"item_8",
+				"item_9",
+				"item_10",
+				"item_11",
+				"item_12"
+			],
+			"equipment": {
+				"weapon": "item_1",
+				"helmet": "item_6"
+			},
+			"tactical_rules": {
+				"preference": "balanced",
+				"custom_rules": []
+			},
+			"attempt_counter": 3,
+			"run_seed": 4242,
+			"reward_claim_ids": [],
+			"first_loot_state": "consumed",
+			"wallet": {
+				"gold": "153",
+				"cogs": "27"
+			}
+		},
+		"char_2": {
+			"character_id": "char_2",
+			"class_id": "base",
+			"rank_id": "base",
+			"level": 1,
+			"exp": 0,
+			"exp_reserve": 0,
+			"earned_attribute_points": 0,
+			"attribute_allocations": {
+				"str": 0,
+				"agi": 0,
+				"vit": 0,
+				"int": 0
+			},
+			"unspent_attribute_points": 0,
+			"skill_points": 0,
+			"learned_skills": {},
+			"skill_loadout": [],
+			"mastery_by_family": {},
+			"world_progress": {
+				"next_wave": 1,
+				"conquest_complete": false,
+				"area_unlocks": [
+					"area_01"
+				]
+			},
+			"inventory": [],
+			"equipment": {},
+			"tactical_rules": {
+				"preference": "balanced",
+				"custom_rules": []
+			},
+			"attempt_counter": 0,
+			"run_seed": 789,
+			"reward_claim_ids": [],
+			"first_loot_state": "eligible",
+			"wallet": {
+				"gold": "34",
+				"cogs": "13"
+			}
+		}
+	},
+	"item_instances": {
+		"item_10": {
+			"instance_id": "item_10",
+			"template_id": "w2_wear_t1_boots",
+			"quality_id": "silver",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 3
+				},
+				{
+					"stat_id": "magic_def",
+					"kind": "flat",
+					"value": 2
+				}
+			],
+			"affixes": [
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 2,
+					"affix_id": "guard"
+				}
+			]
+		},
+		"item_12": {
+			"instance_id": "item_12",
+			"template_id": "w2_wear_t1_ring",
+			"quality_id": "silver",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 5
+				},
+				{
+					"stat_id": "magic_atk",
+					"kind": "flat",
+					"value": 4
+				}
+			],
+			"affixes": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 2,
+					"affix_id": "might"
+				}
+			]
+		},
+		"item_11": {
+			"instance_id": "item_11",
+			"template_id": "w2_wear_t1_necklace",
+			"quality_id": "silver",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "max_hp",
+					"kind": "flat",
+					"value": 19
+				},
+				{
+					"stat_id": "magic_def",
+					"kind": "flat",
+					"value": 5
+				}
+			],
+			"affixes": [
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 2,
+					"affix_id": "guard"
+				}
+			]
+		},
+		"item_9": {
+			"instance_id": "item_9",
+			"template_id": "w2_wear_t1_gloves",
+			"quality_id": "silver",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 4
+				},
+				{
+					"stat_id": "magic_def",
+					"kind": "flat",
+					"value": 3
+				}
+			],
+			"affixes": [
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 2,
+					"affix_id": "guard"
+				}
+			]
+		},
+		"item_8": {
+			"instance_id": "item_8",
+			"template_id": "w2_wear_t1_pants",
+			"quality_id": "silver",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 3
+				},
+				{
+					"stat_id": "max_hp",
+					"kind": "flat",
+					"value": 14
+				}
+			],
+			"affixes": [
+				{
+					"stat_id": "magic_def",
+					"kind": "flat",
+					"value": 2,
+					"affix_id": "ward"
+				}
+			]
+		},
+		"item_5": {
+			"instance_id": "item_5",
+			"template_id": "w2_trial_v2_dagger",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_4": {
+			"instance_id": "item_4",
+			"template_id": "w2_trial_v2_gloves",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_3": {
+			"instance_id": "item_3",
+			"template_id": "w2_trial_v2_wand",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "magic_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_6": {
+			"instance_id": "item_6",
+			"template_id": "w2_wear_t1_helmet",
+			"quality_id": "silver",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 4
+				},
+				{
+					"stat_id": "magic_def",
+					"kind": "flat",
+					"value": 3
+				}
+			],
+			"affixes": [
+				{
+					"stat_id": "magic_def",
+					"kind": "flat",
+					"value": 1,
+					"affix_id": "ward"
+				}
+			]
+		},
+		"item_1": {
+			"instance_id": "item_1",
+			"template_id": "w2_trial_v2_sword",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_7": {
+			"instance_id": "item_7",
+			"template_id": "w2_wear_t1_chest",
+			"quality_id": "silver",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "max_hp",
+					"kind": "flat",
+					"value": 25
+				},
+				{
+					"stat_id": "physical_def",
+					"kind": "flat",
+					"value": 4
+				}
+			],
+			"affixes": [
+				{
+					"stat_id": "magic_def",
+					"kind": "flat",
+					"value": 2,
+					"affix_id": "ward"
+				}
+			]
+		},
+		"item_2": {
+			"instance_id": "item_2",
+			"template_id": "w2_trial_v2_slingshot",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		}
+	},
+	"shared_stash": [
+		"item_2",
+		"item_7"
+	],
+	"settings": {
+		"progression_units": "points_x100",
+		"first_loot_policy": "w1_first_valid_pick_v1",
+		"wallet_schema": "gold_cogs_u53_v1"
+	}
+}

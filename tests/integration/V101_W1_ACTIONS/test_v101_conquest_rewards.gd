@@ -1,6 +1,8 @@
 extends GutTest
 ## Explicit W1 fixture balance on the actual MvpMain / Director / shared host.
 ## No project launch policy, external save, or production balance is changed.
+## EXT-60: v4 world records; new profiles are save version 4.
+const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const W1SceneFixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
@@ -203,7 +205,7 @@ func test_real_conquest_awards_before_checkpoint_then_retries_without_reroll_and
 	assert_eq(runtime.selected_row()["earned_attribute_points"], 5)
 	assert_eq(runtime.selected_row()["unspent_attribute_points"], 5)
 	assert_eq(game.session.host().actor_state(hero).level(), 2)
-	assert_gt(int(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"]["next_wave"]), 1)
+	assert_gt(int(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"]["areas"]["area_01"]["next_wave"]), 1)
 	var enemy := _enemy(game)
 	assert_false(enemy.is_none())
 	if enemy.is_none():
@@ -409,7 +411,7 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), ValidationResult.new())
 	assert_true(seed.initialize(123).has_profile())
 	var profile := seed.snapshot()
-	profile["characters"]["char_1"]["world_progress"]["next_wave"] = 30
+	profile["characters"]["char_1"]["world_progress"]["areas"]["area_01"]["next_wave"] = 30
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	var pilot := _pilot(true)
 	var main := _open(store, pilot)
@@ -458,7 +460,7 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	assert_eq(runtime.selected_row()["reward_claim_ids"], [])
 	var expected_world := {"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
 	assert_eq(runtime.selected_row()["world_progress"], expected_world)
-	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], expected_world)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], V2Shape.cleared_world())
 	assert_eq(game.get_read_model()["area_unlocks"], expected_world.area_unlocks)
 
 	for tick: int in 3300:
@@ -476,7 +478,7 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	if rewards.size() > 1:
 		assert_eq(rewards[1].loot_template_id, "w1_starter_wand", "Farm uses the Tier 3 fixture, not wave-20 Tier 2.")
 	assert_eq(runtime.selected_row()["world_progress"], expected_world)
-	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], expected_world)
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], V2Shape.cleared_world())
 	assert_true(game.stop_run().accepted)
 	main.queue_free()
 	await get_tree().process_frame
@@ -501,8 +503,7 @@ func test_farm_receipts_bound_by_retired_scope_with_failed_checkpoint_and_late_r
 	var seed := V101ProfileRuntime.create(store, V101W1BattleContent.item_catalog(), ValidationResult.new())
 	assert_true(seed.initialize(123).has_profile())
 	var profile := seed.snapshot()
-	profile["characters"]["char_1"]["world_progress"] = {
-		"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
+	profile["characters"]["char_1"]["world_progress"] = V2Shape.cleared_world()
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	var main := _open(store, pilot)
 	await get_tree().process_frame
@@ -659,7 +660,8 @@ func test_attempt_retirement_needs_both_copies_and_only_touches_selected_history
 	assert_true(game.stop_run().accepted)
 	assert_true(runtime.select_character(&"char_2", runtime.revision(), true, ValidationResult.new()))
 	assert_true(runtime.checkpoint_current().succeeded())
-	assert_eq(runtime.selected_row(), second, "A prior character's frontier cannot affect a newly selected row.")
+	# EXT-60: compare the stored v4 row; selected_row() derives the W2 world view.
+	assert_eq(runtime.snapshot()["characters"]["char_2"], second, "A prior character's frontier cannot affect a newly selected row.")
 
 
 func _saved_copy(file: String) -> Dictionary:
@@ -794,7 +796,7 @@ func test_real_menu_and_brute_reward_toast_show_fractional_points_without_rescal
 	var profile := seed.snapshot()
 	var selected: Dictionary = profile["characters"]["char_1"]
 	selected["exp"] = 150
-	selected["world_progress"] = {"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
+	selected["world_progress"] = V2Shape.cleared_world()
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	var main := _open(store, _pilot())
 	await get_tree().process_frame
@@ -924,7 +926,7 @@ func test_representative_pilot_real_warden_then_farm_matches_rng_and_keeps_exist
 		return
 	profile.merge(V101ItemWireCodec.encode_item_fields(prior_owner, diag), true)
 	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(prior_owner, &"char_1"), true)
-	profile["characters"]["char_1"]["world_progress"]["next_wave"] = 30
+	profile["characters"]["char_1"]["world_progress"]["areas"]["area_01"]["next_wave"] = 30
 	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
 	var prior_rows: Dictionary = profile["item_instances"]
 	assert_eq(prior_rows.size(), 3, "This profile has a previously accepted rolled item, not only the starters.")
@@ -1269,8 +1271,7 @@ func test_base_regen_counts_applied_wave_ticks_across_families_farm_and_speed() 
 				assert_true(seed.initialize(123).has_profile(), diag.summary())
 				if farm:
 					var completed := seed.snapshot()
-					completed["characters"]["char_1"]["world_progress"] = {"next_wave": 30,
-						"conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
+					completed["characters"]["char_1"]["world_progress"] = V2Shape.cleared_world()
 					assert_true(store.save_snapshot(SaveSnapshot.create(completed)).succeeded())
 				# Conquest has no reward Pilot. Farm has one, but no contact/death.
 				var main := _open(store, _pilot() if farm else null)

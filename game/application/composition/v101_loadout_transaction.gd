@@ -315,7 +315,7 @@ static func _profile_with_items(profile: Dictionary, staged: V101ProfileItems,
 static func _match_profile(current: V101ProfileItems, profile: Dictionary,
 		context: V101LoadoutContext, diag: ValidationResult) -> bool:
 	var selected := String(context.character_id)
-	if profile.get("save_version") != 2 or profile.get("last_character_id") != selected \
+	if profile.get("save_version") != V101ProfileSaveCodec.SAVE_VERSION or profile.get("last_character_id") != selected \
 			or not profile.get("characters") is Dictionary:
 		diag.add(CODE_SCOPE, "loadout", "selection", "Selected character does not match current profile.")
 		return false

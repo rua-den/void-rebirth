@@ -1,10 +1,15 @@
 class_name V101ProfileSaveCodec
 extends RefCounted
-## C11 closed W1 envelope. Ownership/roll validation delegates to V101ItemWireCodec.
-## No repairs, file I/O, gameplay mutation or derived stats. Decode can normalize
-## the exact known earlier experimental V2 settings without writing a file.
+## C11 closed envelope, v4 since P1-WP11. Ownership/roll validation delegates to
+## V101ItemWireCodec, loop/collection blocks to V101LoopSaveBlocks. No repairs, file
+## I/O, gameplay mutation or derived stats. EXT-60: decode upgrades the known v2
+## record in memory without writing a file; only v4 is ever validated for writing.
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 4
+## The one older version that decode accepts. v3 was never shipped.
+const PREVIOUS_SAVE_VERSION: int = 2
+const LOOP_SCHEMA: String = "loop_v1"
+const CODE_LOOP_SCHEMA: StringName = &"v101_loop_schema_incompatible"
 const PROGRESSION_UNITS: String = "points_x100"
 const CODE_PROGRESSION_UNITS: StringName = &"v101_progression_units_incompatible"
 const FIRST_LOOT_POLICY: String = "w1_first_valid_pick_v1"
@@ -23,6 +28,7 @@ const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", 
 	"exp_reserve", "earned_attribute_points", "attribute_allocations", "unspent_attribute_points",
 	"skill_points", "learned_skills", "skill_loadout", "mastery_by_family", "world_progress",
 	"inventory", "equipment", "tactical_rules", "attempt_counter", "run_seed", "reward_claim_ids"]
+const V4_CHARACTER_FIELDS: Array[String] = ["loop", "collection"]
 
 
 static func new_profile() -> Dictionary:
@@ -30,7 +36,8 @@ static func new_profile() -> Dictionary:
 		"next_character_counter": 1, "next_item_counter": 1, "last_character_id": "",
 		"characters": {}, "item_instances": {}, "shared_stash": [],
 		"settings": {"progression_units": PROGRESSION_UNITS,
-			"first_loot_policy": FIRST_LOOT_POLICY, "wallet_schema": WALLET_SCHEMA}}
+			"first_loot_policy": FIRST_LOOT_POLICY, "wallet_schema": WALLET_SCHEMA,
+			"loop_schema": LOOP_SCHEMA}}
 
 
 ## Initial value only: application owner allocates the ID and chooses the seed.
@@ -40,11 +47,12 @@ static func new_character(id: String, seed: int) -> Dictionary:
 		"attribute_allocations": {"str": 0, "agi": 0, "vit": 0, "int": 0},
 		"unspent_attribute_points": 0, "skill_points": 0, "learned_skills": {},
 		"skill_loadout": [], "mastery_by_family": {},
-		"world_progress": {"next_wave": 1, "conquest_complete": false, "area_unlocks": ["area_01"]},
+		"world_progress": WorldProgressionState.initial_wire(),
 		"inventory": [], "equipment": {},
 		"tactical_rules": {"preference": "balanced", "custom_rules": []},
 		"attempt_counter": 0, "run_seed": seed, "reward_claim_ids": [],
-		"first_loot_state": FIRST_LOOT_ELIGIBLE, "wallet": _zero_wallet()}
+		"first_loot_state": FIRST_LOOT_ELIGIBLE, "wallet": _zero_wallet(),
+		"loop": V101LoopSaveBlocks.default_loop(), "collection": V101LoopSaveBlocks.default_collection()}
 
 
 ## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
@@ -55,7 +63,7 @@ static func validate(profile: Dictionary, catalog: Dictionary,
 		skill_catalog: Dictionary = {}, check_items: bool = true) -> ValidationResult:
 	var diag := ValidationResult.new()
 	var normalized: Dictionary = SaveWireNumbers.normalize(profile)
-	_validate_envelope(normalized, skill_catalog, diag, false)
+	_validate_envelope(normalized, skill_catalog, diag, SAVE_VERSION)
 	if diag.is_valid() and check_items:
 		V101ItemWireCodec.decode(normalized, catalog, diag)
 	return diag
@@ -73,7 +81,9 @@ static func decode(json_text: String, catalog: Dictionary,
 		_wallet_problem(diag, "wallet." + duplicate, "Repeated wallet key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
-	_validate_envelope(normalized, skill_catalog, diag, true)
+	var version: Variant = normalized.get("save_version")
+	var previous := _nonnegative(version) and int(version) == PREVIOUS_SAVE_VERSION
+	_validate_envelope(normalized, skill_catalog, diag, PREVIOUS_SAVE_VERSION if previous else SAVE_VERSION)
 	var items: V101ProfileItems
 	if diag.is_valid():
 		items = V101ItemWireCodec.decode(normalized, catalog, diag)
@@ -88,22 +98,50 @@ static func decode(json_text: String, catalog: Dictionary,
 		for row: Dictionary in normalized["characters"].values():
 			row["wallet"] = _zero_wallet()
 		normalized["settings"]["wallet_schema"] = WALLET_SCHEMA
+	if diag.is_valid() and items != null and previous:
+		_upgrade_to_v4(normalized, diag)
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
 
 
+## EXT-60: the fully validated v2 graph gains documented defaults. Items, rolls,
+## progression and wallet are untouched; nothing is drawn or granted retroactively.
+static func _upgrade_to_v4(p: Dictionary, diag: ValidationResult) -> void:
+	var catalog := WorldProgressionState.durable_catalog()
+	for row: Dictionary in p["characters"].values():
+		var state := WorldProgressionState.from_legacy_snapshot(row["world_progress"], catalog)
+		if state == null:
+			_problem(diag, "world_progress", "Saved world cannot be mapped to the area records.")
+			return
+		row["world_progress"] = state.wire_snapshot(catalog)
+		# LOOP_SYSTEMS 1.8: last_area defaults to the highest unlocked area.
+		row["loop"] = V101LoopSaveBlocks.default_loop(row["world_progress"]["area_unlocks"].back())
+		row["collection"] = V101LoopSaveBlocks.default_collection()
+	p["save_version"] = SAVE_VERSION
+	p["settings"]["loop_schema"] = LOOP_SCHEMA
+
+
 static func _validate_envelope(p: Dictionary, skills: Dictionary,
-		diag: ValidationResult, allow_known_legacy: bool) -> void:
+		diag: ValidationResult, version: int) -> void:
+	var allow_known_legacy := version == PREVIOUS_SAVE_VERSION
 	if not _exact_keys(p, ROOT_FIELDS) or not _nonnegative(p.get("save_version")) \
-			or int(p["save_version"]) != SAVE_VERSION or not _valid_id(p.get("profile_id")):
-		_problem(diag, "$", "Invalid closed v2 root, version or profile identity.")
+			or int(p["save_version"]) != version or not _valid_id(p.get("profile_id")):
+		_problem(diag, "$", "Invalid closed root, version or profile identity.")
 		return
 	for field: String in ["next_character_counter", "next_item_counter"]:
 		if not _nonnegative(p.get(field)) or int(p[field]) < 1:
 			_problem(diag, field, "Positive safe counter required.")
 			return
 	var settings: Variant = p.get("settings")
-	if not _validate_settings(settings, allow_known_legacy, diag):
+	var shared: Variant = settings
+	if not allow_known_legacy and settings is Dictionary:
+		shared = settings.duplicate()
+		shared.erase("loop_schema")
+	if not _validate_settings(shared, allow_known_legacy, diag):
+		return
+	if not allow_known_legacy and (not settings.get("loop_schema") is String
+			or settings["loop_schema"] != LOOP_SCHEMA):
+		diag.add(CODE_LOOP_SCHEMA, "v101_profile", "settings.loop_schema", "Unsupported loop schema.")
 		return
 	var has_first_loot: bool = settings.has("first_loot_policy")
 	var has_wallet: bool = settings.has("wallet_schema")
@@ -120,7 +158,7 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 				or not chars[id] is Dictionary:
 			_problem(diag, "characters", "Invalid character identity or counter.")
 			return
-		_validate_character(id, chars[id], skills, diag, has_first_loot, has_wallet)
+		_validate_character(id, chars[id], skills, diag, has_first_loot, has_wallet, version)
 		if not diag.is_valid():
 			return
 
@@ -306,7 +344,7 @@ static func _valid_wallet_balance(value: Variant) -> bool:
 
 
 static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
-		diag: ValidationResult, has_first_loot: bool, has_wallet: bool) -> void:
+		diag: ValidationResult, has_first_loot: bool, has_wallet: bool, version: int) -> void:
 	if r.has("first_loot_state") != has_first_loot or (has_first_loot and not valid_first_loot_state(r["first_loot_state"])):
 		_loot_policy_problem(diag, id + ".first_loot_state", "Character first-loot state must match the profile policy.")
 		return
@@ -322,8 +360,11 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 			if not _valid_wallet_balance(wallet[field]):
 				_wallet_problem(diag, id + ".wallet." + field, "Expected a bounded canonical nonnegative decimal integer.")
 				return
-	var expected_size := CHARACTER_FIELDS.size() + int(has_first_loot) + int(has_wallet)
-	if (r.size() != expected_size or not CHARACTER_FIELDS.all(func(field: String) -> bool: return r.has(field))
+	var fields: Array[String] = CHARACTER_FIELDS.duplicate()
+	if version == SAVE_VERSION:
+		fields.append_array(V4_CHARACTER_FIELDS)
+	var expected_size := fields.size() + int(has_first_loot) + int(has_wallet)
+	if (r.size() != expected_size or not fields.all(func(field: String) -> bool: return r.has(field))
 			or not r.get("character_id") is String or r["character_id"] != id
 			or not r.get("class_id") is String or not r.get("rank_id") is String):
 		_problem(diag, id, "Invalid closed character or identity.")
@@ -357,9 +398,18 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 	if not _validate_skills(r, profession, rank, skills) or not _validate_mastery(r, profession):
 		_problem(diag, id, "Invalid learned skill/loadout or mastery progression.")
 		return
-	if not _validate_world(r.get("world_progress")) or not _validate_tactics(r.get("tactical_rules")):
+	var world: Variant = r.get("world_progress")
+	var world_ok := _validate_world(world) if version == PREVIOUS_SAVE_VERSION else _validate_areas(world)
+	if not world_ok or not _validate_tactics(r.get("tactical_rules")):
 		_problem(diag, id, "Invalid world or tactical record.")
 		return
+	if version == SAVE_VERSION:
+		if not V101LoopSaveBlocks.valid_loop(r["loop"], world["area_unlocks"]):
+			_problem(diag, id + ".loop", "Invalid or partial loop record.")
+			return
+		if not V101LoopSaveBlocks.valid_collection(r["collection"]):
+			_problem(diag, id + ".collection", "Invalid or partial collection record.")
+			return
 	if not _validate_claims(r.get("reward_claim_ids"), id, int(r["attempt_counter"])):
 		_problem(diag, id + ".reward_claim_ids", "Duplicate or invalid scoped reward claim.")
 
@@ -416,6 +466,11 @@ static func _validate_world(value: Variant) -> bool:
 		if not area is String or area not in ["area_01", "area_02"] or areas.count(area) != 1:
 			return false
 	return areas.has("area_02") == value["conquest_complete"]
+
+
+static func _validate_areas(value: Variant) -> bool:
+	return value is Dictionary and WorldProgressionState.from_wire_snapshot(value,
+		WorldProgressionState.durable_catalog()) != null
 
 
 static func _validate_tactics(value: Variant) -> bool:

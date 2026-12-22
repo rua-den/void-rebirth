@@ -1,5 +1,7 @@
 extends GutTest
 ## The v2 wallet stays wire-only; exact decimal payloads are not JSON numbers.
+## EXT-60: wallet-free legacy profiles are v2 inputs that upgrade to v4.
+const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 
 
 func _profile() -> Dictionary:
@@ -65,7 +67,7 @@ func test_marker_and_wallet_presence_must_match_whole_roster() -> void:
 
 func test_only_known_valid_wallet_free_profiles_get_detached_zeros() -> void:
 	var good := _profile()
-	var old := good.duplicate(true)
+	var old := V2Shape.from_v4(good)
 	old["settings"].erase("wallet_schema")
 	for row: Dictionary in old["characters"].values():
 		row.erase("wallet")
@@ -75,7 +77,13 @@ func test_only_known_valid_wallet_free_profiles_get_detached_zeros() -> void:
 	assert_false(old["characters"]["char_1"].has("wallet"))
 	normalized.data["characters"]["char_1"]["wallet"]["gold"] = "9"
 	assert_eq(normalized.data["characters"]["char_2"]["wallet"], {"gold": "0", "cogs": "0"})
-	assert_true(V101ProfileSaveCodec.validate(old, V101W1BattleContent.item_catalog()).has_code(
+	# EXT-60: only v4 is written, so probe the missing marker on a v4 graph.
+	var unmarked := good.duplicate(true)
+	unmarked["settings"].erase("wallet_schema")
+	for row: Dictionary in unmarked["characters"].values():
+		row.erase("wallet")
+	assert_false(V101ProfileSaveCodec.validate(old, V101W1BattleContent.item_catalog()).is_valid())
+	assert_true(V101ProfileSaveCodec.validate(unmarked, V101W1BattleContent.item_catalog()).has_code(
 		V101ProfileSaveCodec.CODE_WALLET_WIRE), "No unmarked canonical write even if the historical read is supported.")
 	old["characters"]["char_1"]["inventory"].append("item_99")
 	var corrupt := _decode(old)
@@ -108,7 +116,7 @@ func test_raw_duplicate_wallet_keys_and_escaped_aliases_reject_before_json_overw
 
 
 func test_raw_wallet_duplicate_guard_does_not_change_known_wallet_free_legacy() -> void:
-	var old := _profile()
+	var old := V2Shape.from_v4(_profile())
 	old["settings"].erase("wallet_schema")
 	for row: Dictionary in old["characters"].values():
 		row.erase("wallet")

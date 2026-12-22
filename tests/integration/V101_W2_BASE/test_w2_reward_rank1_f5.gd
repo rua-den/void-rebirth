@@ -213,7 +213,7 @@ func _seed() -> bool:
 	hero.earned_attribute_points = 145
 	hero.unspent_attribute_points = 126
 	hero.attribute_allocations = {"str": 7, "agi": 5, "vit": 4, "int": 3}
-	hero.world_progress.next_wave = 30
+	hero.world_progress.areas.area_01.next_wave = 30  # EXT-60 v4 area record
 	hero.wallet = {"gold": "21", "cogs": "8"}
 	hero.mastery_by_family = {"sword": 52000, "wand": 23}
 	var other := V101ProfileSaveCodec.new_character("char_2", 789)

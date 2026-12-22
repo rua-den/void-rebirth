@@ -1,5 +1,7 @@
 extends GutTest
 ## Exercise actual store preflight and read-only upgrade with abandoned user data isolated.
+## EXT-60: v2 inputs upgrade to v4; canonical profiles are save version 4.
+const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 const DIR := "user://saves_v101/w2_wallet_store_test/"
 const STOCK := "user://saves/w2_wallet_store_test/"
 const PRIMARY := ProfileSaveStore.FILE_NAME
@@ -52,7 +54,7 @@ func _hashes(directory: String) -> Dictionary:
 
 func test_old_v2_two_hero_files_open_detached_without_rewrite_or_stock_changes() -> void:
 	var canonical := _profile()
-	var legacy := canonical.duplicate(true)
+	var legacy := V2Shape.from_v4(canonical)
 	legacy["settings"].erase("wallet_schema")
 	for row: Dictionary in legacy["characters"].values():
 		row.erase("wallet")

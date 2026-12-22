@@ -1,6 +1,8 @@
 extends GutTest
 ## The actual default scene, including zero-override startup in a guarded canonical scratch profile.
 ## No new scene, public launch flag, or real player save.
+## EXT-60: v4 world records; new profiles are save version 4, v2 is an upgrade input.
+const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
@@ -1215,7 +1217,7 @@ func _test_return_after_interruption(phase: String) -> void:
 	assert_eq(game.director.run.wave, 2, "Complete real Wave 1 and enter the next persisted boundary.")
 	assert_eq(game.director.run.phase, ConquestRun.Phase.WAVE)
 	var disk := game.profile_store.load_snapshot().snapshot.duplicate_data()
-	assert_eq(disk.characters.char_1.world_progress.next_wave, 2)
+	assert_eq(disk.characters.char_1.world_progress.areas.area_01.next_wave, 2)
 	var killed: Array[StepResult] = []
 	var player := game.director.player
 	game.session.stepped.connect(func(step: StepResult) -> void:
@@ -1391,7 +1393,7 @@ func _test_return_from_progress_event(kind: StringName) -> void:
 		return
 	var earned := runtime.snapshot()
 	assert_gt(int(earned.characters.char_1.exp), 0)
-	assert_eq(int(earned.characters.char_1.world_progress.next_wave),
+	assert_eq(int(earned.characters.char_1.world_progress.areas.area_01.next_wave),
 		2 if kind == ConquestEvent.WAVE_COMPLETED else 1)
 	await _mouse_click(main, "ReturnToMenu")
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
@@ -1564,7 +1566,7 @@ func test_public_focus_and_quit_wait_until_wave_completion_unwinds() -> void:
 		assert_true(result.diagnostics.has_code(&"checkpoint_busy"))
 	assert_eq(writes[0], int(observations.before[0]) + 1, "Internal completed-wave save still runs.")
 	var durable := _store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data()
-	assert_eq(int(durable.characters.char_1.world_progress.next_wave), 2)
+	assert_eq(int(durable.characters.char_1.world_progress.areas.area_01.next_wave), 2)
 	assert_eq(Engine.get_process_frames(), int(observations.frame), "Exercise the potentially poisoned quit cache in the very same frame.")
 	var post_step_writes := writes[0]
 	assert_true(game.request_focus_checkpoint().succeeded())
@@ -1784,7 +1786,7 @@ func test_legacy_v2_read_only_normalization_does_not_arm_periodic_menu_save() ->
 	var store := _store(DEFAULT_V2)
 	var loaded := V101ProfileBootstrap.initialize(store, 123, V101W1BattleContent.item_catalog())
 	assert_true(loaded.has_profile())
-	var wire := loaded.snapshot.duplicate_data()
+	var wire := V2Shape.from_v4(loaded.snapshot.duplicate_data())
 	wire["settings"] = {}
 	for row: Dictionary in wire["characters"].values():
 		row.erase("first_loot_state")
@@ -2505,8 +2507,8 @@ func test_live_weapon_one_write_consumes_proven_closed_receipts_after_failed_wav
 	var prefix: int = runtime.get("_closed_receipt_prefix")
 	assert_gt(prefix, 0)
 	assert_eq(earned.characters.char_1.reward_claim_ids.size(), prefix)
-	assert_eq(earned.characters.char_1.world_progress.next_wave, 2)
-	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data().characters.char_1.world_progress.next_wave, 1)
+	assert_eq(earned.characters.char_1.world_progress.areas.area_01.next_wave, 2)
+	assert_eq(_store(DEFAULT_V2).load_snapshot().snapshot.duplicate_data().characters.char_1.world_progress.areas.area_01.next_wave, 1)
 	var writes := [0]
 	game.profile_store.fault_hook = func(phase: String) -> bool:
 		if phase == "after_temp_verify":

@@ -11,6 +11,7 @@ const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
 const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailable"
 const _FIRST_LOOT_POLICY_UNAVAILABLE: StringName = &"first_loot_policy_unavailable"
 const _WALLET_WIRE_UNAVAILABLE: StringName = &"wallet_wire_unavailable"
+const _LOOP_SCHEMA_UNAVAILABLE: StringName = &"loop_schema_unavailable"
 const CODE_V101_PRIOR_PRIMARY: StringName = &"verified_prior_primary_required"
 const CODE_V101_SAVE_BUSY: StringName = &"v101_save_busy"
 const CODE_V101_SAVE_CHANGED: StringName = &"v101_save_changed"
@@ -556,7 +557,7 @@ func _preflight_v101(primary: String, backup: String, diag: ValidationResult) ->
 		var inspected := _inspect_existing(path)
 		inspections[path] = inspected
 		if inspected.classification in [_CONTENT_UNAVAILABLE, _PROGRESSION_UNITS_UNAVAILABLE,
-				_FIRST_LOOT_POLICY_UNAVAILABLE, _WALLET_WIRE_UNAVAILABLE]:
+				_FIRST_LOOT_POLICY_UNAVAILABLE, _WALLET_WIRE_UNAVAILABLE, _LOOP_SCHEMA_UNAVAILABLE]:
 			diag.merge(inspected.diagnostics)
 	return inspections
 
@@ -604,7 +605,9 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 		var future_failure := ValidationResult.new()
 		future_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Future save version is unsupported and will be preserved.")
 		return {"classification": &"future", "diagnostics": future_failure, "data": {}, "notices": []}
-	if version != _wire_version:
+	var upgradable: bool = (_wire_version == V101ProfileSaveCodec.SAVE_VERSION
+		and version == V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION)
+	if version != _wire_version and not upgradable:
 		var version_failure := ValidationResult.new()
 		version_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Older or unsupported save version is unclassified and retained.")
 		return {"classification": &"unclassified", "diagnostics": version_failure, "data": {}, "notices": []}
@@ -621,6 +624,8 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 				classification = _FIRST_LOOT_POLICY_UNAVAILABLE
 			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_WALLET_WIRE):
 				classification = _WALLET_WIRE_UNAVAILABLE
+			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_LOOP_SCHEMA):
+				classification = _LOOP_SCHEMA_UNAVAILABLE
 		return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	if candidate_validator.is_valid():
 		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"].duplicate(true))
