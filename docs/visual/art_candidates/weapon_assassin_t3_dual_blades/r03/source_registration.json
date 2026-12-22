@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t3_dual_blades",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack; baseline canvases, both separate marker transforms, facing \u00b1, signed scale and layering unchanged. No future family motion.",
+  "provenance": "Original first-party externalized ImageGen source; exact source hash and fit math in PROVENANCE.md. Companion Pack icon sampled from same registered finish.",
+  "parts": [
+    {
+      "part_id": "dual_blades_r",
+      "role": "gear",
+      "file": "dual_blades_r.png",
+      "size": [
+        83,
+        256
+      ],
+      "pivot_px": [
+        35,
+        202
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.2669491525423729,
+        0.2669491525423729
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "dual_blades_l",
+      "role": "gear",
+      "file": "dual_blades_l.png",
+      "size": [
+        83,
+        256
+      ],
+      "pivot_px": [
+        47,
+        202
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.2669491525423729,
+        0.2669491525423729
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "paired_source": "Explicit anatomical off-hand mirror of single near-side original; not an independently drawn item."
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "inventory.png"
+    }
+  ]
+}
