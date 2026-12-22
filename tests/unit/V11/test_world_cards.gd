@@ -3,6 +3,7 @@ extends GutTest
 
 const Fx = preload("res://tests/unit/V06/ui_fixtures.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const MenuBackdrop = preload("res://game/presentation/screens/menu/menu_backdrop.gd")
 const Areas = preload("res://game/presentation/screens/world/area_picker.gd")
 
 var _selected: Array[StringName] = []
@@ -130,3 +131,25 @@ func _chip_text(card: Button) -> String:
 		if child is PanelContainer:
 			return ((child as PanelContainer).get_child(0) as Label).text
 	return ""
+
+
+
+func test_playable_hollow_reach_alone_uses_exact_region_of_the_menu_texture() -> void:
+	var backdrop: Control = MenuBackdrop.new()
+	add_child_autofree(backdrop)
+	var panel := _panel(Fx.menu_model())
+	var art := panel.find_child("Area_area_01", true, false).get_child(0) as Control
+	var crop := art.get("_crop") as AtlasTexture
+	assert_not_null(crop)
+	assert_same(crop.atlas, (backdrop.get_node("HollowReachBackdrop") as TextureRect).texture)
+	assert_eq(crop.region, Rect2(548, 494, 960, 360))
+	assert_true(crop.filter_clip)
+	assert_eq(art.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_null(panel.find_child("Area_area_02", true, false).get_child(0).get("_crop"))
+
+	var model := Fx.menu_model()
+	model["areas"][0]["playable"] = false
+	model["areas"][1] = {"area_id": "area_02", "display_name": "Other", "unlocked": true, "selectable": true, "playable": true}
+	panel = _panel(model)
+	assert_null(panel.find_child("Area_area_01", true, false).get_child(0).get("_crop"), "playable flag is required")
+	assert_null(panel.find_child("Area_area_02", true, false).get_child(0).get("_crop"), "not a generic cover for future areas")

@@ -138,3 +138,187 @@ func _assert_melee_effects(row: Dictionary, player_id: int, slashes: int) -> voi
 				assert_eq(effect.actor_id, row.target_id)
 				assert_eq(effect.text, str(row.applied_damage))
 	fx.free()
+
+
+func test_exact_raster_cues_follow_the_five_real_authored_active_actions() -> void:
+	_assert_raster_action(&"sword", [], [12], [])
+	_assert_raster_action(&"wand", [12], [47], [])
+	_assert_raster_action(&"slingshot", [12, 20, 27], [20, 28, 35], [])
+	_assert_raster_action(&"gloves", [], [12], [])
+	_assert_raster_action(&"dagger", [], [8, 13, 18], [])
+
+
+func test_lost_targets_never_get_a_raster_impact_and_affected_flights_retire() -> void:
+	_assert_raster_action(&"dagger", [], [8], [13], 9)
+	_assert_raster_action(&"slingshot", [], [], [12, 20, 27], 9)
+	# The first homing bolt was visible before loss, then the real terminal miss clears it.
+	_assert_raster_action(&"wand", [12], [], [], 15)
+
+
+func _assert_raster_action(family: StringName, expected_launches: Array, expected_hits: Array,
+		expected_misses: Array, lose_target_at: int = -1) -> void:
+	var diagnostic := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diagnostic)
+	var loadout := policy.compile_loadout(family, 1, AttributeAllocation.new(), [], [], [], diagnostic)
+	var active: ActionDef = loadout.actions[1]
+	var host := SimulationHost.new()
+	var attempt := 61
+	assert_true(host.start(1, diagnostic, attempt, &"char_1", true), diagnostic.summary())
+	var player := host.register_actor(loadout.player_spawn(&"char_1", 1, Vector2.ZERO), diagnostic)
+	var enemy_x: float = 180.0 if family == &"wand" else (120.0 if family == &"slingshot" else 24.0)
+	if family == &"dagger" and lose_target_at >= 0:
+		enemy_x = 35.0
+	var enemy := V101W1BattleContent.enemy_spawn(&"grunt", Vector2(enemy_x, 0.0), 1)
+	enemy.radius = 3.0
+	enemy.profile.base.max_hp = 100000
+	var target := host.register_actor(enemy, diagnostic)
+	var interceptor := ActorRef.none()
+	if family == &"slingshot":
+		var other := V101W1BattleContent.enemy_spawn(&"grunt", Vector2(60.0, 0.0), 1)
+		other.radius = 3.0
+		other.profile.base.max_hp = 100000
+		interceptor = host.register_actor(other, diagnostic)
+	assert_true(diagnostic.is_valid(), diagnostic.summary())
+	assert_eq(host.submit_attack(AttackIntent.create(1, player, target, active.action_id)), &"")
+	var view := ArenaView.new()
+	var fx := view.fx_layer()
+	view.set_reduced_effects(true)
+	view.set_typed_player_family(family)
+	fx.set_scope(1, &"char_1", attempt)
+	var projection := CombatVisualProjection.new()
+	projection.prime(host.snapshot(true))
+	var model := {"app_state": "RUNNING", "v101": true, "generation": 1, "attempt_id": attempt, "selected_character_id": "char_1"}
+	var launches: Array[int] = []
+	var hits: Array[int] = []
+	var misses: Array[int] = []
+	var launch_lifts := {}
+	var active_rows: Array[Dictionary] = []
+	for i: int in 62:
+		fx.advance(1.0 / float(CombatConstants.TICK_RATE))
+		if i == lose_target_at:
+			if family == &"dagger":
+				assert_eq(host.submit_move(MoveIntent.toward_point(1, target, Vector2(38, 0.0), 0.0)), &"")
+			else:
+				host.remove_actor(target)
+		var step := host.step()
+		var snapshot := host.snapshot(true)
+		if family != &"slingshot":
+			fx.set_actor_height(target.actor_id, 100.0)
+		CombatPresentationBridge.observe_snapshot(view, snapshot)
+		var rows := CombatPresentationBridge.apply_resolved(view, projection.prepare(step, false, snapshot), model)
+		view.present_frame(0.5)
+		for row: Dictionary in rows:
+			if row.actor_id != player.actor_id or row.get("action_def_id") != active.action_id:
+				continue
+			var tick := int(row["tick"])
+			var ordinal := int(row.get("impact_index", 0))
+			var release := StringName("%s_release" % family)
+			var flight := StringName("%s_flight" % family)
+			var contact := StringName("%s_contact" % family)
+			match row.type:
+				SimEvent.PROJECTILE_RELEASED:
+					launches.append(tick)
+					active_rows.append(row)
+					var head := _find_raster(fx, flight, row)
+					var launch := _find_raster(fx, release, row)
+					assert_false(head.is_empty() or launch.is_empty(), "%s release %d has two admitted cue records" % [family, ordinal])
+					if not head.is_empty() and not launch.is_empty():
+						assert_eq(head["pos"], launch["pos"])
+						launch_lifts[ordinal] = launch["pos"] - row["trajectory"]["origin"]
+						assert_eq(launch["event_tick"], tick)
+				SimEvent.ATTACK_HIT:
+					hits.append(tick)
+					active_rows.append(row)
+					var impact := _find_raster(fx, contact, row)
+					assert_false(impact.is_empty(), "%s as emitted at %d, ordinal %d" % [family, tick, ordinal])
+					if not impact.is_empty():
+						var at: Vector2 = impact["to"] if family == &"sword" else impact["pos"]
+						if family == &"slingshot":
+							assert_eq(row.target_id, interceptor.actor_id, "use the body actually intersected, never the original aim")
+							assert_eq(at, row.projectile_contact_point + launch_lifts[ordinal])
+						else:
+							assert_eq(row.target_id, target.actor_id)
+							assert_eq(at, row.target_position + Vector2(0.0, -100.0 * FxLayer.CHEST_FRACTION),
+								"impact uses the actual victim's chest, never the caster or a guessed location")
+						assert_eq(impact["event_tick"], tick)
+					if family in [&"slingshot", &"wand"]:
+						assert_true(_find_raster(fx, flight, row).is_empty(), "terminal contact retires its exact flight")
+					if family in [&"slingshot", &"gloves", &"dagger"]:
+						assert_eq(fx.count_kind(FxEffect.Kind.SLASH), 0)
+				SimEvent.ACTION_MISSED:
+					misses.append(tick)
+					assert_true(_find_raster(fx, flight, row).is_empty(), "terminal miss retires its exact flight")
+					assert_true(_find_raster(fx, contact, row).is_empty(), "no impact VFX on a miss")
+	assert_eq(launches, expected_launches, str(family))
+	assert_eq(hits, expected_hits, str(family))
+	if family == &"wand" and lose_target_at >= 0:
+		assert_eq(misses.size(), 1, "the real lost target emits one miss; do not force a hardcoded ETA")
+	else:
+		assert_eq(misses, expected_misses, str(family))
+	assert_eq(fx.count_kind(FxEffect.Kind.BOLT), 0)
+	assert_eq(fx.apply_events(active_rows), 0, "re-delivery cannot resurrect a launch or impact")
+	fx.set_scope(2, &"char_1", 62)
+	assert_eq(fx.live_count(), 0, "retry purges active art and flights")
+	assert_eq(fx.apply_events(active_rows), 0, "retry rejects old attempt rows")
+	host.stop()
+	view.free()
+
+
+func _find_raster(fx: FxLayer, cue: StringName, row: Dictionary) -> Dictionary:
+	for effect: Dictionary in fx.live_effects():
+		if (effect.get("raster_cue") == cue and effect.get("action_instance_id") == row.get("action_instance_id")
+				and effect.get("impact_index") == row.get("impact_index", 0)):
+			return effect
+	return {}
+
+
+func test_raster_lifetimes_use_presentation_clock_and_authored_frames() -> void:
+	var fx := FxLayer.new()
+	fx.bind_player(1, &"warrior")
+	var row := _raster_test_hit()
+	assert_eq(fx.apply_events([row]), 1)
+	var cue := preload("res://game/presentation/fx/active_skill_art.gd").new()
+	var sword := cue.cue_for(row, cue.Phase.CONTACT, 1)
+	assert_eq(sword.frame_region(0.04), Rect2(0.0, 0.0, 128.0, 128.0))
+	assert_eq(sword.frame_region(0.05), Rect2(128.0, 0.0, 128.0, 128.0))
+	assert_eq(sword.frame_region(0.15), Rect2(256.0, 0.0, 128.0, 128.0))
+	assert_eq(sword.pivot, Vector2(112.0, 64.0))
+	assert_almost_eq(sword.scale, 0.64, 0.0001)
+	assert_eq(FxPainter.raster_tint(fx.is_reduced()), Color.WHITE)
+	fx.set_reduced_effects(true)
+	assert_lt(FxPainter.raster_tint(fx.is_reduced()).a, 1.0, "toggling reduced effects dims the currently bound cue without changing registration")
+	assert_eq(_find_raster(fx, &"sword_contact", row)["to"], Vector2(12.0, -FxLayer.CHEST_LIFT))
+	fx.set_presentation_clock(true, 1)
+	fx.advance(0.08)
+	assert_eq(_find_raster(fx, &"sword_contact", row)["age"], 0.0, "paused art does not age")
+	fx.set_presentation_clock(false, 4)
+	fx.advance(0.08)
+	assert_almost_eq(_find_raster(fx, &"sword_contact", row)["age"], 0.14, 0.0001, "4x uses existing 1.75x presentation decay")
+	fx.advance(0.08)
+	assert_true(_find_raster(fx, &"sword_contact", row).is_empty(), "cue expires within the existing pool")
+	fx.free()
+
+
+func test_normal_secondary_wrong_actor_and_zero_damage_never_bind_active_art() -> void:
+	var fx := FxLayer.new()
+	fx.bind_player(1, &"warrior")
+	var revisions: Array[Dictionary] = [
+		{"action_def_id": &"w1_sword_normal"}, {"mastery_secondary": true},
+		{"actor_id": 2, "target_id": 1}, {"applied_damage": 0}, {"origin_family_id": &"dagger"},
+		{"impact_index": -1}, {"action_instance_id": 0},
+	]
+	for index: int in revisions.size():
+		var row := _raster_test_hit()
+		row.merge(revisions[index], true)
+		row["event_id"] = index + 1
+		assert_eq(fx.apply_events([row]), 1)
+		assert_true(_find_raster(fx, &"sword_contact", row).is_empty(), str(revisions[index]))
+	fx.free()
+
+
+func _raster_test_hit() -> Dictionary:
+	return {"typed": true, "type": SimEvent.ATTACK_HIT, "event_id": 1, "attempt_id": 1,
+		"character_id": &"char_1", "generation": 1, "actor_id": 1, "target_id": 2, "tick": 12,
+		"actor_position": Vector2.ZERO, "target_position": Vector2(12.0, 0.0),
+		"action_instance_id": 2, "action_def_id": &"w1_sword_active", "origin_family_id": &"sword",
+		"delivery_kind": ActionDef.MELEE, "applied_damage": 50, "impact_index": 0}

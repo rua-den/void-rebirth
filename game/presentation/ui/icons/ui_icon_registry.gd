@@ -10,6 +10,8 @@ extends RefCounted
 ## `skill_sword_active` -> `weapon_sword` -> `role_active`) and ends at the generic placeholder, so a
 ## missing icon is visible and never a hole or an error. Presentation only; no gameplay state.
 
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+
 const ICON_DIR: String = "res://assets/ui/icons"
 const GENERIC_ID: String = "generic"
 ## Real art outranks vector placeholders.
@@ -18,10 +20,8 @@ const FAMILIES: PackedStringArray = ["sword", "slingshot", "wand", "gloves", "da
 const ROLES: PackedStringArray = ["normal", "active", "passive"]
 const _MAX_CHAIN: int = 8
 
-## Explicit semantic aliases: `id` is drawn with the icon of its value until real art exists.
+## Explicit semantic aliases: stat motifs are intentionally not weapon-family icons.
 const ALIASES: Dictionary = {
-	"weapon_sword": "sword",
-	"weapon_wand": "staff",
 	"max_hp": "hp",
 	"physical_atk": "sword",
 	"magic_atk": "staff",
@@ -92,13 +92,23 @@ static func _next_ids(id: String) -> PackedStringArray:
 ## First existing resource path for the id, or an empty string. `exists` can be injected by tests.
 static func resolve_path(id: String, exists: Callable = Callable()) -> String:
 	for candidate: String in chain(id):
-		for stem: String in [candidate, "icon_" + candidate]:
-			for extension: String in EXTENSIONS:
+		for extension: String in EXTENSIONS:
+			for stem: String in [candidate, "icon_" + candidate]:
+				# Exact PNG/WebP and an explicit bare SVG can still replace a weapon glyph.
+				# The shipped icon_weapon_*.svg placeholders only win if no typed art exists.
+				if extension == "svg" and stem.begins_with("icon_weapon_"):
+					var family := StringName(candidate.trim_prefix("weapon_"))
+					var art := GearIcon.trial_family_icon(family)
+					if art != null and _has_path(art.resource_path, exists):
+						return art.resource_path
 				var path := "%s/%s.%s" % [ICON_DIR, stem, extension]
-				var found: bool = exists.call(path) if exists.is_valid() else ResourceLoader.exists(path)
-				if found:
+				if _has_path(path, exists):
 					return path
 	return ""
+
+
+static func _has_path(path: String, exists: Callable) -> bool:
+	return exists.call(path) if exists.is_valid() else ResourceLoader.exists(path)
 
 
 ## Never returns an error texture; may return null only if even the generic placeholder is missing.

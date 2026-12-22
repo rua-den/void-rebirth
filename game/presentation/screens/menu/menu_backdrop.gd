@@ -1,8 +1,8 @@
 extends Control
-## Ambient background composed from separate original layers (sky, floor, pillars, light, crystals,
-## vignette). Nothing here is an image file or a screenshot; every layer is drawn from VoidTokens
-## colours. Purely decorative: it ignores the mouse and never takes focus.
+## One opaque menu backdrop behind the live UI. The procedural layers remain the fallback
+## and retain their stock combat composition. No decorative layer can take focus or input.
 
+const HollowReachArt = preload("res://game/presentation/screens/world/hollow_reach_art.gd")
 const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
 
 enum Mode { MENU, COMBAT }
@@ -11,6 +11,7 @@ const LAYER_NAMES: Array[String] = ["Sky", "Floor", "Pillars", "Light", "Crystal
 
 var _mode: Mode = Mode.MENU
 var _layers: Dictionary = {}
+var _menu_raster: TextureRect
 
 
 class Layer extends Control:
@@ -30,6 +31,15 @@ func _ready() -> void:
 	_add_layer("Light", _paint_light)
 	_add_layer("Crystals", _paint_crystals)
 	_add_layer("Vignette", _paint_vignette)
+	_menu_raster = TextureRect.new()
+	_menu_raster.name = "HollowReachBackdrop"
+	_menu_raster.texture = HollowReachArt.load_master()
+	_menu_raster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_menu_raster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_menu_raster.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_menu_raster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_raster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_menu_raster)
 	set_mode(_mode)
 
 
@@ -44,10 +54,16 @@ func layer_names() -> Array[String]:
 func set_mode(mode: Mode) -> void:
 	_mode = mode
 	var menu: bool = mode == Mode.MENU
-	if _layers.is_empty():
+	if _menu_raster == null:
 		return
-	(_layers["Floor"] as Control).visible = menu
-	(_layers["Crystals"] as Control).visible = menu
+	var use_raster := menu and _menu_raster.texture != null
+	_menu_raster.visible = use_raster
+	(_layers["Sky"] as Control).visible = not use_raster
+	(_layers["Floor"] as Control).visible = menu and not use_raster
+	(_layers["Pillars"] as Control).visible = not use_raster
+	(_layers["Light"] as Control).visible = not use_raster
+	(_layers["Crystals"] as Control).visible = menu and not use_raster
+	(_layers["Vignette"] as Control).visible = not use_raster
 	(_layers["Pillars"] as Control).modulate.a = 1.0 if menu else 0.55
 	(_layers["Light"] as Control).modulate.a = 1.0 if menu else 0.45
 

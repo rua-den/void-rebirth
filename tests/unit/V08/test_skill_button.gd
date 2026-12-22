@@ -5,6 +5,8 @@ extends GutTest
 const Model = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const Cluster = preload("res://game/presentation/hud/skill_cluster.gd")
 const Facts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+const Tile = preload("res://game/presentation/hud/skill_tile.gd")
+const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const SkillBtn = preload("res://game/presentation/hud/skill_button.gd")
 
 var _presses: int = 0
@@ -134,3 +136,22 @@ func test_tooltip_reports_state_without_a_wall_of_text() -> void:
 	assert_string_contains(cooling_tip, "Ready in 1.5s")
 	assert_lt(cooling_tip.length(), 160)
 	assert_string_contains(Cluster.active_tooltip(&"sword", _view(Model.State.BUSY)), "Waiting")
+
+func test_all_present_skill_numbers_fit_clear_of_glyph_after_layout() -> void:
+	var controls: Dictionary = await _build()
+	for family: String in Registry.FAMILIES:
+		Cluster.set_family(controls, StringName(family))
+		for role: String in ["normal", "passive"]:
+			var tile: Tile = controls[role]
+			if tile.number_text.is_empty():
+				assert_true(tile.number_layout().is_empty(), "%s %s has no pill" % [family, role])
+				continue
+			var number := tile.number_layout()
+			var rect: Rect2 = number["rect"]
+			assert_true(Rect2(Vector2.ZERO, tile.size).encloses(rect), "%s %s pill stays inside its tile" % [family, role])
+			assert_false(rect.intersects(tile.icon_rect()), "%s %s pill leaves glyph fully visible" % [family, role])
+			var measured := tile.get_theme_default_font().get_string_size(tile.number_text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1.0, number["font_size"]).x
+			assert_lte(measured, rect.size.x - 2.0 * Tile.PILL_PAD, "%s %s does not truncate" % [family, role])
+	var passive: Tile = controls["passive"]
+	assert_eq(passive.number_text, "+5% AGI")

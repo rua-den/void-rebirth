@@ -2,6 +2,8 @@ class_name FxEffect
 extends RefCounted
 ## One pooled cosmetic effect record. Pure presentation data: never read by simulation code.
 
+const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
+
 enum Kind {
 	NONE,
 	SLASH,
@@ -35,6 +37,12 @@ var intensity: float = 1.0
 var tier: int = 1
 var serial: int = 0
 var variant: int = 0
+## Optional raster representation of one admitted cue; no independent playback node.
+var raster: ActiveSkillArt.Cue
+var raster_forward: Vector2 = Vector2.RIGHT
+var raster_action_id: int = 0
+var raster_impact_index: int = -1
+var raster_event_tick: int = -1
 ## Optional typed flight observation. Legacy BOLT remains wall-time driven.
 var flight_action_id: int = 0
 var flight_impact_index: int = -1
@@ -72,6 +80,11 @@ func reset() -> void:
 	tier = 1
 	serial = 0
 	variant = 0
+	raster = null
+	raster_forward = Vector2.RIGHT
+	raster_action_id = 0
+	raster_impact_index = -1
+	raster_event_tick = -1
 	flight_action_id = 0
 	flight_impact_index = -1
 	flight_launch_tick = -1

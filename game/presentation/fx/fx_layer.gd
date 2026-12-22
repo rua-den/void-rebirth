@@ -26,6 +26,7 @@ extends Node2D
 signal hit_flash_requested(actor_id: int, color: Color, intensity: float, duration: float)
 signal shake_requested(amplitude: float, duration: float)
 
+const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
@@ -99,6 +100,7 @@ var _draw_order: Array[FxEffect] = []
 var _draw_order_dirty: bool = true
 var _typed_flight_tick: int = -1
 var _typed_bolts_possible: bool = false
+var _skill_art := ActiveSkillArt.new()
 
 
 func _init() -> void:
@@ -365,6 +367,9 @@ func live_effects() -> Array[Dictionary]:
 		if e.active:
 			var row := {"kind": e.kind, "text": e.text, "pos": e.pos, "to": e.to, "age": e.age,
 				"ttl": e.ttl, "actor_id": e.actor_id, "intensity": e.intensity}
+			if e.raster != null:
+				row.merge({"raster_cue": e.raster.key, "action_instance_id": e.raster_action_id,
+					"impact_index": e.raster_impact_index, "event_tick": e.raster_event_tick})
 			if e.flight_launch_tick >= 0:
 				row.merge({"action_instance_id": e.flight_action_id, "release_tick": e.flight_launch_tick,
 					"arrival_tick": e.flight_arrival_tick, "expiry_tick": e.flight_expiry_tick})
@@ -654,9 +659,12 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	else:
 		_sample_typed_bolt(effect, float(effect.flight_launch_tick))
 	_typed_bolts_possible = true
+	var axis := origin.direction_to(endpoint)
+	_bind_raster(effect, _skill_art.cue_for(row, ActiveSkillArt.Phase.FLIGHT, _player_id), row, axis)
 	var cast := _spawn(FxEffect.Kind.CAST, origin)
 	if cast != null:
 		cast.seed_value = effect.seed_value
+		_bind_raster(cast, _skill_art.cue_for(row, ActiveSkillArt.Phase.RELEASE, _player_id), row, axis)
 
 
 func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
@@ -688,6 +696,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var enemy_attacks: bool = _player_id >= 0 and actor_id != _player_id
 	var cast_style: bool = row.get("origin_family_id", &"") == &"wand" if typed else _player_class == &"mage"
 	var point: Variant = row.get("projectile_contact_point")
+	var contact_cue := _skill_art.cue_for(row, ActiveSkillArt.Phase.CONTACT, _player_id)
 	if typed and bool(row.get("mastery_secondary", false)):
 		# A splash gets feedback at its own victim, not a second cast or slash at the actor.
 		number_color = VoidTokens.MAGE_GLOW if cast_style else VoidTokens.GOLD_BRIGHT
@@ -701,8 +710,12 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		number_color = VoidTokens.GOLD_BRIGHT if player_attacks else VoidTokens.HP_CRITICAL
 		flash_color = VoidTokens.GOLD_BRIGHT if player_attacks else VoidTokens.DANGER
 		var lift := flight_lift if flight_lift.is_finite() else _lift(actor_id, generation)
-		_spawn_spark(contact + lift, contact_dir if contact_dir != Vector2.ZERO else dir,
-			number_color, VoidTokens.INK, seed_value)
+		var spark_forward := contact_dir if contact_dir != Vector2.ZERO else dir
+		var spark := _spawn_spark(contact + lift, spark_forward, number_color, VoidTokens.INK, seed_value)
+		# The approved first-body art is registered to the actual contact point and
+		# its own launch lift. A budget-evicted flight retains only stock feedback.
+		if flight_lift.is_finite():
+			_bind_raster(spark, contact_cue, row, spark_forward)
 	elif player_attacks and cast_style:
 		number_color = VoidTokens.MAGE_GLOW
 		flash_color = VoidTokens.MAGE_GLOW
@@ -718,6 +731,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		var impact: FxEffect = _spawn(FxEffect.Kind.ARCANE_IMPACT, target_pos)
 		if impact != null:
 			impact.seed_value = seed_value
+			_bind_raster(impact, contact_cue, row, dir)
 	elif player_attacks:
 		number_color = VoidTokens.GOLD_BRIGHT
 		flash_color = VoidTokens.GOLD_BRIGHT
@@ -730,7 +744,10 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 				slash.to = target_pos
 				slash.variant = event_id
 				slash.seed_value = seed_value
-		_spawn_spark(target_pos, dir, VoidTokens.GOLD_BRIGHT, VoidTokens.INK, seed_value)
+				_bind_raster(slash, contact_cue, row, dir)
+		var spark := _spawn_spark(target_pos, dir, VoidTokens.GOLD_BRIGHT, VoidTokens.INK, seed_value)
+		if suppress_sword_arc:
+			_bind_raster(spark, contact_cue, row, dir)
 	elif enemy_attacks:
 		number_color = VoidTokens.HP_CRITICAL
 		flash_color = VoidTokens.DANGER
@@ -744,13 +761,26 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	_spawn_number(row, target_id, target_pos, number_color, seed_value)
 
 
-func _spawn_spark(at: Vector2, dir: Vector2, color: Color, accent: Color, seed_value: int) -> void:
+func _bind_raster(effect: FxEffect, cue: ActiveSkillArt.Cue, row: Dictionary, axis: Vector2) -> void:
+	if effect == null or cue == null:
+		return
+	effect.raster = cue
+	effect.raster_forward = axis if axis != Vector2.ZERO else Vector2.RIGHT
+	effect.raster_action_id = int(row["action_instance_id"])
+	effect.raster_impact_index = int(row.get("impact_index", 0))
+	effect.raster_event_tick = int(row.get("tick", -1))
+	if effect.flight_launch_tick < 0:
+		effect.ttl = cue.duration * (0.7 if _reduced else 1.0)
+
+
+func _spawn_spark(at: Vector2, dir: Vector2, color: Color, accent: Color, seed_value: int) -> FxEffect:
 	var spark: FxEffect = _spawn(FxEffect.Kind.SPARK, at)
 	if spark != null:
 		spark.to = dir
 		spark.color = color
 		spark.accent = accent
 		spark.seed_value = seed_value
+	return spark
 
 
 func _spawn_flash(target_id: int, at: Vector2, color: Color) -> void:

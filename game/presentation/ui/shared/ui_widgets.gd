@@ -17,8 +17,8 @@ const PACK_ICON_EXTENT: int = 30
 # Display metadata only. Pack and HUD read the same authoritative values.
 const STAT_MARKS := {
 	"max_hp": ["HP", "hp"],
-	"physical_atk": ["P ATK", "sword"],
-	"magic_atk": ["M ATK", "staff"],
+	"physical_atk": ["P ATK", "stat_physical_atk"],
+	"magic_atk": ["M ATK", "stat_magic_atk"],
 	"physical_def": ["P DEF", "shield_physical"],
 	"magic_def": ["M DEF", "shield_magic"],
 }

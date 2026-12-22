@@ -77,21 +77,30 @@ static func reward_trial_family(template_id: StringName) -> StringName:
 func registered_icon_texture() -> Texture2D:
 	if entry == null or ghost or not entry.known or entry.slot != GearDisplay.SLOT_WEAPON:
 		return null
-	var family := reward_trial_family(entry.template_id)
+	return _icon_for_weapon(entry.template_id, entry.slot)
+
+
+## The same registered texture used by a typed Pack item, without creating a GearIcon node.
+static func trial_family_icon(family: StringName) -> Texture2D:
+	return _icon_for_weapon(V101W2WeaponVisuals.trial_template_id(family), GearDisplay.SLOT_WEAPON)
+
+
+static func _icon_for_weapon(template_id: StringName, slot: StringName) -> Texture2D:
+	var family := reward_trial_family(template_id)
 	if family == &"":
-		return W1WeaponLooks.find_look(entry.template_id).get("icon") as Texture2D
+		return W1WeaponLooks.find_look(template_id).get("icon") as Texture2D
 	if family == &"dagger":
-		var dagger := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		var dagger := V101W2WeaponVisuals.find_trial_look(template_id, family, slot)
 		return V101W2WeaponVisuals.registered_dagger(dagger).get("icon") as Texture2D
 	if family == &"gloves":
-		var gloves := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		var gloves := V101W2WeaponVisuals.find_trial_look(template_id, family, slot)
 		return V101W2WeaponVisuals.registered_gloves(gloves).get("icon") as Texture2D
 	if family == &"slingshot":
-		var slingshot := V101W2WeaponVisuals.find_trial_look(entry.template_id, family, entry.slot)
+		var slingshot := V101W2WeaponVisuals.find_trial_look(template_id, family, slot)
 		return V101W2WeaponVisuals.registered_slingshot(slingshot).get("icon") as Texture2D
 	if family != &"sword" and family != &"wand":
 		return null
-	var look := V101W2WeaponVisuals.find_look(entry.template_id, family, entry.slot)
+	var look := V101W2WeaponVisuals.find_look(template_id, family, slot)
 	if look == null or look.readiness != V101W2WeaponVisuals.Readiness.SEALED_W1:
 		return null
 	return W1WeaponLooks.find_look(look.sealed_template_id).get("icon") as Texture2D

@@ -3,6 +3,8 @@ extends GutTest
 ## code changes, and every unknown id still shows a placeholder.
 
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
 
@@ -12,7 +14,7 @@ func _exists_only(paths: Array[String]) -> Callable:
 
 func test_chain_for_a_skill_goes_family_glyph_then_role_then_generic() -> void:
 	assert_eq(Registry.chain("skill_sword_active"),
-		PackedStringArray(["skill_sword_active", "weapon_sword", "sword", "role_active", "generic"]))
+		PackedStringArray(["skill_sword_active", "weapon_sword", "role_active", "generic"]))
 	assert_eq(Registry.chain("skill_slingshot_normal"),
 		PackedStringArray(["skill_slingshot_normal", "weapon_slingshot", "role_normal", "generic"]))
 	assert_eq(Registry.chain("stat_max_hp"), PackedStringArray(["stat_max_hp", "max_hp", "hp", "generic"]))
@@ -71,9 +73,36 @@ func test_skill_and_template_helpers() -> void:
 	assert_eq(Registry.family_of_template("patched_hide"), "")
 
 
-func test_each_family_has_a_distinct_placeholder_glyph() -> void:
+func test_each_family_has_a_distinct_weapon_glyph() -> void:
 	var seen := {}
 	for family: String in Registry.FAMILIES:
 		var path := Registry.resolve_path(Registry.weapon_id(StringName(family)))
 		assert_false(seen.has(path), "%s has its own glyph" % family)
 		seen[path] = true
+
+func test_runtime_icon_paths_cover_all_49_preferred_icons() -> void:
+	var ids := ["attr_str", "attr_agi", "attr_vit", "attr_int", "points", "hp", "exp", "sword",
+		"staff", "speed", "enemy", "boss", "warning", "role_normal", "role_active", "role_passive",
+		"bag", "equip", "discard", "play", "pause", "retry", "leave", "lock", "currency_gold", "currency_cogs"]
+	for slot: StringName in V101ItemTemplate.SLOT_ORDER:
+		ids.append("slot_" + String(slot))
+	for family: String in Registry.FAMILIES:
+		for role: String in Registry.ROLES:
+			ids.append(Registry.skill_id(StringName(family), StringName(role)))
+	assert_eq(ids.size(), 49)
+	for id: String in ids:
+		assert_eq(Registry.resolve_path(id), "%s/%s.png" % [Registry.ICON_DIR, id])
+		assert_not_null(Registry.texture(id), id)
+
+
+func test_weapon_family_glyph_is_exact_pack_texture_not_a_stat_motif() -> void:
+	for family: String in Registry.FAMILIES:
+		var id := StringName(family)
+		var entry := PackPopup.View._typed_look({"template_id": V101W2WeaponVisuals.trial_template_id(id), "tier": 1}, "weapon")
+		var gear: Control = GearIcon.create(entry, 32.0)
+		add_child_autofree(gear)
+		var pack_texture: Texture2D = gear.registered_icon_texture()
+		assert_not_null(pack_texture, family)
+		assert_same(Registry.texture(Registry.weapon_id(id)), pack_texture)
+	assert_ne(Registry.texture("stat_physical_atk"), Registry.texture("weapon_sword"))
+	assert_ne(Registry.texture("stat_magic_atk"), Registry.texture("weapon_wand"))
