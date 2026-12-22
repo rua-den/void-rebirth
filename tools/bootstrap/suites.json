@@ -584,6 +584,16 @@
       "scripts": [
         "tests/scenarios/V101_W2_MENU_POLISH/test_menu_layout.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_SAVE",
+      "scripts": [
+        "tests/integration/V101_LOOP_SAVE/test_v2_to_v4_upgrade.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v4_rejection.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v4_faults.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v2_retention.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v2_runtime_journey.gd"
+      ]
     }
   ]
 }
