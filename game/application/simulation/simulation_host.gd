@@ -21,6 +21,19 @@ class W2KillCandidate extends RefCounted:
 	var impact: ActionImpact
 	var hit_event_id: int
 
+
+## An actor whose authored facing turn rate is limited: movement and attack headings
+## are remembered as the goal, and the host turns toward it once per tick.
+class TurnLimitedCombatant extends Combatant:
+	var turn_cap_radians: float = 0.0
+	var heading_goal: Vector2 = ActorFacing.DEFAULT_HEADING
+
+	func update_facing(heading: Vector2, _max_turn_radians: float = -1.0) -> void:
+		heading_goal = ActorFacing.normalized_or(heading, heading_goal)
+
+	func advance_facing() -> void:
+		facing = ActorFacing.turn_toward(facing, heading_goal, turn_cap_radians)
+
 var _running: bool = false
 var _dispatch_depth: int = 0
 var _generation: int = 0
@@ -250,7 +263,13 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		state = ActorCombatState.create(ref, spawn.profile, spawn.level, spawn.contributions, diagnostics)
 	if state == null:
 		return null
-	var combatant := Combatant.new()
+	var combatant: Combatant
+	if spawn.turn_rate_degrees_per_second > 0.0:
+		var limited := TurnLimitedCombatant.new()
+		limited.turn_cap_radians = deg_to_rad(spawn.turn_rate_degrees_per_second) / float(CombatConstants.TICK_RATE)
+		combatant = limited
+	else:
+		combatant = Combatant.new()
 	combatant.state = state
 	combatant.team = spawn.team
 	combatant.definition_id = spawn.definition_id
@@ -854,6 +873,7 @@ func step() -> StepResult:
 			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
 		previous_centers = _delivery.centers_before_movement(_combatants)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
+	_advance_limited_facing()
 	var lethal: Dictionary[int, W2KillCandidate] = {}
 	if _typed_attempt:
 		_phase_typed_impacts(result, action_diag, previous_centers, lethal)
@@ -882,6 +902,14 @@ func step() -> StepResult:
 		_clear_w2_lethal_origins()
 	_dispatch_depth -= 1
 	return result
+
+
+## After movement and before impacts, so damage reads this tick's facing.
+func _advance_limited_facing() -> void:
+	for id: int in _sorted_ids():
+		var limited := _combatants[id] as TurnLimitedCombatant
+		if limited != null:
+			limited.advance_facing()
 
 
 func _phase_typed_impacts(result: StepResult, diag: ValidationResult,

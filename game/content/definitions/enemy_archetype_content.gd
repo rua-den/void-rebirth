@@ -1,0 +1,160 @@
+class_name EnemyArchetypeContent
+extends RefCounted
+## P1-WP04 (EXT-42/43): Area 02/03 enemy rows composed from shared primitives.
+## Data and detached spawn construction only; no movement, action or damage authority.
+## Area 01 keeps its stock rows (V101W1BattleContent) and is not served here.
+
+const AREA_IDS: Array[StringName] = [&"area_02", &"area_03"]
+const MAX_ORDINARY_WAVE: int = 20
+const FIXTURE_LABEL: StringName = &"v101_loop_archetype"
+
+## Level-1 normalized rows of the archetypes that have no stock fixture row. Grunt,
+## Swarmer and Brute reuse FixtureStatTables/FixtureCombatTables. Ticks are 60 Hz.
+const _NEW_ROWS: Dictionary = {
+	&"spitter": {"group": &"small", "xp_x100": 120, "max_hp": 30, "patk": 0, "matk": 9,
+		"pdef": 0, "mdef": 1, "move_speed": 55.0, "radius": 11.0, "range": 200.0,
+		"interval_ticks": 90, "windup_ticks": 30, "channel": DamageRequest.MAGIC,
+		"projectile": {"speed": 240.0, "radius": 6.0, "travel": 260.0, "expiry_ticks": 65},
+		"hold_range": {"preferred_min": 160.0, "preferred_max": 200.0, "retreat_below": 120.0,
+			"retreat_limit_ticks": 60}},
+	&"shieldbearer": {"group": &"large", "xp_x100": 150, "max_hp": 110, "patk": 10, "matk": 0,
+		"pdef": 4, "mdef": 1, "move_speed": 45.0, "radius": 16.0, "range": 26.0,
+		"interval_ticks": 75, "windup_ticks": 20, "channel": DamageRequest.PHYSICAL,
+		"turn_rate_degrees_per_second": 120.0,
+		"frontal": {"reduction_bps": 6000, "arc_degrees": 120.0}},
+}
+const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"small", 100],
+	&"brute": [&"large", 150]}
+
+
+## Detached level-1 row before area multipliers; empty for an unknown archetype.
+static func base_row(archetype_id: StringName) -> Dictionary:
+	if _NEW_ROWS.has(archetype_id):
+		return (_NEW_ROWS[archetype_id] as Dictionary).duplicate(true)
+	if not _STOCK_GROUPS.has(archetype_id):
+		return {}
+	var stats := FixtureStatTables.profile(archetype_id).base
+	return {"group": _STOCK_GROUPS[archetype_id][0], "xp_x100": _STOCK_GROUPS[archetype_id][1],
+		"max_hp": stats.max_hp, "patk": stats.attack, "matk": 0, "pdef": stats.defense, "mdef": 0,
+		"move_speed": FixtureCombatTables.move_speed(archetype_id),
+		"radius": FixtureCombatTables.radius(archetype_id),
+		"range": FixtureCombatTables.attack_range(archetype_id),
+		"interval_ticks": FixtureCombatTables.attack_interval_ticks(archetype_id),
+		"windup_ticks": 0, "channel": DamageRequest.PHYSICAL}
+
+
+## Wave-1 area row: multiply in bps, round half up once, then add area DEF to both
+## channels. Empty unless the archetype is in a populated Area 02/03 roster.
+static func area_row(area_id: StringName, archetype_id: StringName) -> Dictionary:
+	if not AREA_IDS.has(area_id):
+		return {}
+	var area := AreaCatalog.production().find(area_id)
+	if area == null or not area.roster.has(archetype_id):
+		return {}
+	var row := base_row(archetype_id)
+	row["max_hp"] = _scaled(row["max_hp"], area.hp_mult_bps)
+	row["patk"] = _scaled(row["patk"], area.atk_mult_bps)
+	row["matk"] = _scaled(row["matk"], area.atk_mult_bps)
+	row["pdef"] = int(row["pdef"]) + area.def_add
+	row["mdef"] = int(row["mdef"]) + area.def_add
+	return row
+
+
+## Typed enemy spawn at wave-1 stats; per-wave growth is applied with phase_rows().
+static func spawn(area_id: StringName, archetype_id: StringName, position: Vector2, level: int) -> ActorSpawn:
+	var row := area_row(area_id, archetype_id)
+	if row.is_empty():
+		return null
+	var base := StatBlock.create(row["max_hp"], row["patk"], row["pdef"])
+	base.magic_atk = row["matk"]
+	base.magic_def = row["mdef"]
+	base.move_speed = row["move_speed"]
+	base.attack_speed = StatRegistry.BPS
+	base.cast_speed = StatRegistry.BPS
+	base.projectile_speed = StatRegistry.BPS
+	var result := ActorSpawn.new()
+	result.profile = ClassStatProfile.create(archetype_id, FIXTURE_LABEL, base, StatBlock.new())
+	result.level = level
+	result.team = Combatant.Team.ENEMY
+	result.definition_id = archetype_id
+	result.position = position
+	result.radius = row["radius"]
+	result.move_speed = row["move_speed"]
+	result.attack_range = row["range"]
+	result.attack_interval_ticks = row["interval_ticks"]
+	result.turn_rate_degrees_per_second = row.get("turn_rate_degrees_per_second", 0.0)
+	var frontal: Dictionary = row.get("frontal", {})
+	if not frontal.is_empty():
+		result.frontal_reduction_bps = frontal["reduction_bps"]
+		result.frontal_arc_degrees = frontal["arc_degrees"]
+	var action := _action(archetype_id, row)
+	result.normal_action_id = action.action_id
+	result.action_definitions = [action]
+	return result
+
+
+## SpawnService builder for one area: (profile_id, position, level) -> ActorSpawn or null.
+static func enemy_builder(area_id: StringName) -> Callable:
+	return func(archetype_id: StringName, position: Vector2, level: int) -> ActorSpawn:
+		return spawn(area_id, archetype_id, position, level)
+
+
+## Existing per-wave scaling (+4% HP, +3% ATK per wave above 1, floor) on the area row.
+static func phase_rows(area_id: StringName, archetype_id: StringName, wave: int,
+		diag: ValidationResult) -> Array[TypedStatContribution]:
+	var rows: Array[TypedStatContribution] = []
+	var row := area_row(area_id, archetype_id)
+	if row.is_empty() or wave < 1 or wave > MAX_ORDINARY_WAVE:
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "enemy_archetype", "phase", "Invalid area/archetype/wave.")
+		return rows
+	if wave == 1:
+		return rows
+	for entry: Array in [[StatRegistry.PHYSICAL_ATK, "patk"], [StatRegistry.MAGIC_ATK, "matk"]]:
+		var base := StatBlock.create(row["max_hp"], row[entry[1]], 0)
+		var scaled := StatCalculator.scale_for_wave(base, wave, FixtureStatTables.ENEMY_HP_PCT_PER_WAVE,
+			FixtureStatTables.ENEMY_ATTACK_PCT_PER_WAVE, diag)
+		if scaled == null:
+			return []
+		if rows.is_empty():
+			rows.append(TypedStatContribution.create(&"wave_scaling", StatRegistry.MAX_HP,
+				StatRegistry.FLAT, scaled.max_hp - base.max_hp))
+		# The stock scaler floors attack at 1; an unused channel stays 0.
+		rows.append(TypedStatContribution.create(&"wave_scaling", entry[0],
+			StatRegistry.FLAT, scaled.attack - base.attack if base.attack > 0 else 0))
+	return rows
+
+
+## Controller data: definition id -> hold_range parameters.
+static func hold_ranges() -> Dictionary:
+	var result: Dictionary = {}
+	for archetype_id: StringName in _NEW_ROWS:
+		var row: Dictionary = _NEW_ROWS[archetype_id]
+		if row.has("hold_range"):
+			result[archetype_id] = (row["hold_range"] as Dictionary).duplicate(true)
+	return result
+
+
+static func _action(archetype_id: StringName, row: Dictionary) -> ActionDef:
+	var action := ActionDef.new()
+	action.action_id = StringName("v101_%s_attack" % archetype_id)
+	action.origin_family_id = archetype_id
+	action.cooldown_group = action.action_id
+	action.range_units = row["range"]
+	action.damage_channel = row["channel"]
+	action.windup_ticks = row["windup_ticks"]
+	action.recovery_ticks = int(row["interval_ticks"]) - action.windup_ticks
+	action.cooldown_ticks = row["interval_ticks"]
+	var projectile: Dictionary = row.get("projectile", {})
+	if not projectile.is_empty():
+		action.delivery_kind = ActionDef.PROJECTILE
+		action.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
+		action.projectile_speed_units_s = projectile["speed"]
+		action.projectile_hit_radius = projectile["radius"]
+		action.projectile_travel_limit_units = projectile["travel"]
+		action.projectile_expiry_ticks = projectile["expiry_ticks"]
+	return action
+
+
+@warning_ignore("integer_division")
+static func _scaled(value: int, mult_bps: int) -> int:
+	return (value * mult_bps + StatRegistry.BPS / 2) / StatRegistry.BPS
