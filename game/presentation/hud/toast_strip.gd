@@ -5,6 +5,7 @@ extends Control
 
 const Chips = preload("res://game/presentation/hud/toast_chips.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 
 const SLOT_WIDTH: Dictionary = {"exp": 124.0, "gold": 122.0, "cogs": 112.0, "item0": 46.0, "item1": 46.0, "more": 46.0, "warn": 168.0}
 const SLOT_GAP: float = 5.0
@@ -103,6 +104,15 @@ func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 		var icon_id := String(chip.get("icon_id", ""))
 		var icon: TextureRect = entry["icon"]
 		icon.texture = Registry.texture(icon_id) if not icon_id.is_empty() else null
+		if chip.get("texture") is Texture2D:
+			icon.texture = chip["texture"]
+		# Exact item art is larger than a glyph so it stays readable.
+		var extent := 28.0 if chip.has("texture") else 22.0
+		icon.custom_minimum_size = Vector2(extent, extent)
+		if chip.has("frame"):
+			panel.add_theme_stylebox_override(&"panel", _framed(chip["frame"]))
+		else:
+			panel.remove_theme_stylebox_override(&"panel")
 		icon.visible = icon.texture != null
 		var label: Label = entry["label"]
 		if label.text != String(chip.get("text", "")):
@@ -111,6 +121,14 @@ func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 		label.add_theme_color_override("font_color", chip.get("tint", VoidTokens.INK))
 		panel.modulate.a = 1.0
 	_restart_fade(hold_seconds)
+
+
+## Quality frame with slim content margins: the shared nine-patch would otherwise
+## pad past the fixed chip height and clip the whole strip.
+static func _framed(edge: Color) -> StyleBox:
+	var box := GearIcon.frame_box(VoidTokens.PANEL_RAISED, edge, 8, 2).duplicate() as StyleBox
+	box.set_content_margin_all(3.0)
+	return box
 
 
 ## One clipped line of plain text for ordinary messages. Empty text hides the toast.

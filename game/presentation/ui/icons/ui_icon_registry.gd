@@ -49,6 +49,9 @@ static func weapon_id(family: StringName) -> String:
 
 ## The weapon family a template id refers to, or an empty string for non-weapon gear.
 static func family_of_template(template_id: String) -> String:
+	# Armor Gloves (w2_wear_t1_gloves) is never the weapon family.
+	if template_id.begins_with("w2_wear_"):
+		return ""
 	for family: String in FAMILIES:
 		if template_id == family or template_id.ends_with("_" + family):
 			return family

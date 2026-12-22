@@ -40,8 +40,8 @@ const EQUIPMENT_MAX_WIDTH: float = 520.0
 const DETAIL_ROWS: int = 5
 ## Above the UI margin layer (z 400) and the W2 skill reference (z 399/401).
 const POPUP_Z_INDEX: int = 450
-const QUALITY_TINTS: Dictionary = {
-	"bronze": Color("c98a4b"), "silver": Color("c3cad6"), "gold": Color("e6c27c")}
+const QUALITY_TINTS: Dictionary = GearIcon.QUALITY_TINTS
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const STAT_ICONS: Dictionary = {
 	"max_hp": "hp", "physical_atk": "stat_physical_atk", "magic_atk": "stat_magic_atk", "physical_def": "shield_physical",
 	"magic_def": "shield_magic", "attack_speed": "speed", "cast_speed": "speed",
@@ -247,6 +247,21 @@ class StatStrip extends Control:
 			var baseline := (size.y + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
 			draw_string(font, origin + Vector2(10.0 + extent + 8.0, baseline), text,
 				HORIZONTAL_ALIGNMENT_LEFT, room, font_size, VoidTokens.INK)
+
+
+## Small green arrow in a cell's top-left corner (see is_upgrade).
+class UpgradeCue extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		position = Vector2(5.0, 5.0)
+		size = Vector2(16.0, 16.0)
+
+	func _draw() -> void:
+		var arrow := PackedVector2Array([Vector2(8, 0), Vector2(16, 9), Vector2(11, 9), Vector2(11, 16),
+			Vector2(5, 16), Vector2(5, 9), Vector2(0, 9)])
+		draw_colored_polygon(arrow, GOOD)
+		arrow.append(arrow[0])
+		draw_polyline(arrow, Color("07090d"), 1.5)
 
 
 ## One grid cell: a flat Button without own drawing. Its frame lives in the grid's SlotBackdrop;
@@ -500,6 +515,9 @@ class View extends RefCounted:
 			return
 		var left: Dictionary = detail["selected"]
 		var right: Dictionary = detail.get("equipped", {})
+		# A comparison is only meaningful inside one slot.
+		if right.get("slot_id", left.get("slot_id")) != left.get("slot_id"):
+			right = {}
 		var same: bool = left["item_instance_id"] == right.get("item_instance_id", "")
 		View._show_column(selected_rolls, "SELECTED", left, {} if same else right, false)
 		if same:
@@ -674,6 +692,9 @@ class View extends RefCounted:
 		return button
 
 	static func _typed_name(id: StringName) -> String:
+		var worn := Wearables.display_name(id)
+		if not worn.is_empty():
+			return worn
 		var family := GearIcon.reward_trial_family(id)
 		return String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
 
@@ -684,6 +705,7 @@ class View extends RefCounted:
 			look.display_name = View._typed_name(id)
 			look.tier = int(row.get("tier", 0))
 			look.description = String(row.get("quality_id", "")).capitalize()
+			look.quality = StringName(str(row.get("quality_id", "")))
 			look.known = true
 		return look
 
@@ -761,6 +783,26 @@ class View extends RefCounted:
 					name = "%s · %s" % [Widgets.humanize(affix), name]
 				lines.append("%s: %s%s" % [name, "+" if amount > 0 else "", value])
 		return "\n".join(lines)
+
+
+## Strict dominance inside one slot (and one weapon family): every stat of the
+## equipped item is matched or beaten and at least one total is higher. No stat
+## weighting is invented; a trade-off shows no cue, only the compare arrows.
+static func is_upgrade(row: Dictionary, equipped: Dictionary) -> bool:
+	if (equipped.is_empty() or row.get("slot_id") != equipped.get("slot_id")
+			or row.get("weapon_family", "") != equipped.get("weapon_family", "")
+			or row.get("item_instance_id") == equipped.get("item_instance_id")):
+		return false
+	var mine := View._stat_totals(row)
+	var worn := View._stat_totals(equipped)
+	var better := false
+	for key: String in worn:
+		if int(mine.get(key, 0)) < int(worn[key]):
+			return false
+	for key: String in mine:
+		if int(mine[key]) > int(worn.get(key, 0)):
+			better = true
+	return better
 
 
 ## Same Layout math, exposed for the composition root and tests.
@@ -1096,6 +1138,12 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		tag.grow_vertical = Control.GROW_DIRECTION_END
 		cell.add_child(tag)
+	var slot := String(entry.get("slot_id", ""))
+	if is_upgrade(entry, view.equipment.get(slot, {})):
+		var cue := UpgradeCue.new()
+		cue.name = "Upgrade_%s" % id
+		cell.add_child(cue)
+		cell.tooltip_text += " · Upgrade: no stat lower than equipped"
 	cell.place(CELL_DEFAULT)
 	cell.focus_entered.connect(view.select.bind(id))
 	cell.pressed.connect(view.select.bind(id))

@@ -7,6 +7,7 @@ extends "res://game/presentation/characters/runtime/rig/equipment_rig.gd"
 const W1WeaponLooks := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
 const W2WeaponLooks := preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const SlingshotVisual = preload("res://game/presentation/characters/live/slingshot_r01_visual.gd")
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const LIVE_RIM := Color("6b6078")
 const LIVE_RIM_WIDTH: float = 3.3
 # Live equipment only: body strokes and circles already use AA.
@@ -37,6 +38,8 @@ var _glove_pair_bound := false
 var _slingshot_visual: SlingshotVisual
 var _slingshot_bound := false
 var _slingshot_drawing := false
+var _worn_sprites: Dictionary = {}
+var _worn: Dictionary = {}
 
 func _ready() -> void:
     super._ready()
@@ -216,6 +219,8 @@ func apply_looks(looks: Dictionary) -> void:
             if child is Polygon2D:
                 var poly := child as Polygon2D
                 poly.color = armor.secondary if mount.begins_with("boot_") or mount=="waist" else armor.primary
+    for slot: StringName in Wearables.WORN_SLOTS:
+        _apply_wearable(slot, looks.get(slot))
     _trinket_key = trinket.icon_key if trinket.known else &""
     for key: StringName in _trinkets:
         var part: Node2D = _trinkets[key]
@@ -291,6 +296,41 @@ func _apply_slingshot(look: Dictionary) -> void:
     _slingshot_visual.bind(look["atlas"], mount_node("main_hand"), mount_node("off_hand"))
 
 
+## Create each slot's sprites once; a missing or mismatched entry hides them.
+func _apply_wearable(slot: StringName, entry: GearDisplay.Entry) -> void:
+    var parts: Array[Dictionary] = []
+    if entry != null:
+        parts = Wearables.parts(entry.template_id, entry.tier, slot)
+    _worn[slot] = not parts.is_empty()
+    if parts.is_empty() or _worn_sprites.has(slot):
+        return
+    var sprites: Array[Sprite2D] = []
+    for part: Dictionary in parts:
+        var cell := AtlasTexture.new()
+        cell.atlas = part["atlas"]
+        cell.region = part["region"]
+        cell.filter_clip = true
+        var sprite := Sprite2D.new()
+        sprite.name = "Wearable_" + String(part["part_id"])
+        sprite.centered = false
+        sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+        sprite.texture = cell
+        sprite.offset = -Vector2(part["pivot"])
+        sprite.rotation_degrees = part["rotation_degrees"]
+        sprite.scale = Vector2.ONE * float(part["scale"])
+        sprite.z_index = part["z"]
+        sprite.hide()
+        mount_node(part["mount"]).add_child(sprite)
+        sprites.append(sprite)
+    _worn_sprites[slot] = sprites
+
+
+func wearable_sprites(slot: StringName) -> Array[Sprite2D]:
+    var result: Array[Sprite2D] = []
+    result.assign(_worn_sprites.get(slot, []))
+    return result
+
+
 func sample_equipment(pose: Dictionary, gear: String, draw_weight: float = 0.0) -> void:
     _slingshot_drawing = gear == "slingshot" and draw_weight > 0.0
     super.sample_equipment(pose, gear, draw_weight)
@@ -343,10 +383,16 @@ func _set_visibility() -> void:
     # MVP armor is one existing slot, not a newly invented helmet/boot item.
     # Hide the fitting helmet; leather has a light kit, heavier armor has
     # separate leg/boot/shoulder geometry. Bare character remains unpainted.
+    var covered: Array = []
+    for slot: StringName in _worn_sprites:
+        for sprite: Sprite2D in _worn_sprites[slot]:
+            sprite.visible = _worn[slot] and not _hidden
+        if _worn[slot]:
+            covered.append_array(Wearables.covered_mounts(slot))
     for part: Node2D in _armor_parts:
         var mount := String(part.get_parent().name)
         var light_kit := mount=="chest" or mount=="waist" or mount.begins_with("forearm_")
-        part.visible = _armor and not _hidden and mount!="helmet_center" and (_armor_tier>=2 or light_kit)
+        part.visible = _armor and not _hidden and mount!="helmet_center" and (_armor_tier>=2 or light_kit) and not covered.has(mount)
     for key: StringName in _trinkets:
         var part: Node2D = _trinkets[key]
         part.visible = not _hidden and key==_trinket_key
