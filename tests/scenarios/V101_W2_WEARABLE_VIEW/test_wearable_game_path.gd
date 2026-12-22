@@ -234,3 +234,79 @@ func _clear_directory(path: String) -> void:
 		return
 	for file: String in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path.path_join(file))
+
+
+class ProductMain extends "res://game/presentation/mvp/mvp_main.gd":
+	func _launch_user_args() -> PackedStringArray:
+		return PackedStringArray()
+
+
+func test_rank_button_survives_every_pack_change_and_in_place_close() -> void:
+	_clear_directory(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY)
+	_main = MAIN.instantiate() as Control
+	_main.set_script(ProductMain)
+	add_child(_main)
+	await _settle()
+	var runtime: V101ProfileRuntime = _main.get("v101_profile_runtime")
+	var weapons: Array = runtime.menu_projection()["inventory"].filter(
+		func(row: Dictionary) -> bool: return row["slot_id"] == "weapon").map(
+		func(row: Dictionary) -> String: return String(row["item_instance_id"]))
+	assert_gte(weapons.size(), 2)
+
+	await _press("MenuInventory")
+	await _press("Item_" + weapons[0])
+	await _press("Equip_" + weapons[0])
+	await _settle()
+	assert_false(_rank_button().is_visible_in_tree(), "Unavailable while the Pack is open.")
+	await _close_and_compare("equip")
+
+	await _press("MenuInventory")
+	await _press("Item_" + weapons[1])
+	await _press("OpenPackSalvage")
+	await _settle()
+	await _press("ConfirmPackSalvage")
+	await _settle()
+	assert_false(runtime.inventory_ids().has(StringName(weapons[1])), "Salvaged.")
+	await _close_and_compare("salvage")
+
+	await _press("MenuInventory")
+	await _press("Unequip_weapon")
+	await _settle()
+	await _close_and_compare("unequip")
+	_main.free()
+	_clear_directory(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY)
+
+
+func _settle() -> void:
+	for frame: int in 3:
+		await get_tree().process_frame
+
+
+func _rank_button() -> Button:
+	for node: Node in _main.find_children("OpenFirstAdvancement", "Button", true, false):
+		if not node.is_queued_for_deletion():
+			return node as Button
+	return null
+
+
+func _buttons() -> Array:
+	var found: Array = []
+	for node: Node in _main.find_children("*", "Button", true, false):
+		var button := node as Button
+		if (not button.is_queued_for_deletion() and button.is_visible_in_tree()
+				and not String(button.name).begins_with("@")):
+			found.append("%s:%s" % [button.name, button.disabled])
+	found.sort()
+	return found
+
+
+func _close_and_compare(step: String) -> void:
+	await _press("PackClose")
+	await _settle()
+	var button := _rank_button()
+	assert_true(button != null and button.is_visible_in_tree() and not button.disabled,
+		"Rank I is usable after %s." % step)
+	var kept := _buttons()
+	_main.call("_refresh", _main.call("_current_read_model"), true)
+	await _settle()
+	assert_eq(kept, _buttons(), "The kept menu matches a fresh one after %s." % step)

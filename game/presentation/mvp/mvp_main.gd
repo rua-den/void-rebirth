@@ -1283,9 +1283,11 @@ func _show_menu(model: Dictionary) -> void:
 		for child in actions_column.get_children():
 			if child is Button:
 				Widgets.set_disabled(child as Button, true)
-	if _profile_ready and not _menu_inventory_open and not picker and not rank_scope.is_empty():
+	if _profile_ready and not picker and not rank_scope.is_empty():
+		# Built even when rebuilt behind an open Pack: closing may keep this menu.
 		var button := _widgets._button("CHOOSE RANK I CLASS", _open_rank_picker)
 		button.name = "OpenFirstAdvancement"
+		button.visible = not _menu_inventory_open
 		actions_column.add_child(button)
 
 
