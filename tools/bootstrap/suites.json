@@ -554,6 +554,20 @@
         "tests/integration/V101_LOOP_PRESENT_PERF/test_present_trace_and_audio.gd",
         "tests/integration/V101_LOOP_PRESENT_PERF/test_present_scene_waves.gd"
       ]
+    },
+    {
+      "id": "V101_W2_WEARABLES",
+      "scripts": [
+        "tests/unit/V101_W2_WEARABLES/test_wearable_content_and_policy.gd",
+        "tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_WEARABLE_VIEW",
+      "scripts": [
+        "tests/unit/V101_W2_WEARABLE_VIEW/test_wearable_visuals.gd",
+        "tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd"
+      ]
     }
   ]
 }
