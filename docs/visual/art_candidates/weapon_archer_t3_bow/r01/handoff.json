@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t3_bow",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "archer",
+  "family_id": "bow",
+  "slot_id": "weapon",
+  "tier": 3,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Exact pixels normalized and visually inspected for grip; independent normal-camera audition and owner approval separately recorded. No current family combat profile."
+  },
+  "source_sha256": "1af086215752002213a631269d2f2c4194df90299523ed1c6e0b1c39bcbefd00",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY, art candidate only. Slender whole C-bow on left edge with violet branching plates; exposed right-facing open string corridor, lower and upper terminal caps. Pivot is the broad center of the single wrapped purple grip, not a limb inset. Woodcrest source-facing convention preserved. Grip [24, 126] measured on literal painted support in 95\u00d7256px padded source. Uniform scale magnitude 0.559322, angular offset 0\u00b0. Largest painted edge ~132 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build. Woodcrest R02 archived NEW_GEOMETRY remains unchanged; taught name not a Base Slingshot. Legacy gear_lock 111\u00d7300/grip 30,154 applies only to its exact template; this is not that skin. Current bow candidate is separate and unstrung with its own two measured endpoints.",
+    "legacy_deviation": true
+  },
+  "delivery_status": "REVIEW_ONLY"
+}
