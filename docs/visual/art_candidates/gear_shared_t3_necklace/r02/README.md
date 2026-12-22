@@ -1,0 +1,5 @@
+# gear_shared_t3_necklace r02 · REVIEW_ONLY
+
+Shared class-neutral Tier 3 necklace, visual candidate only. EXT-19, not weapon quality, no gameplay template ID. Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Icon only as expressly planned: no world layer, guessed attachment, secondary bone, or fake mini-sprite. No visual body toggle promised.
+
+EXT-19 shared planned slot: quality and class IDs null. No runtime template ID, unit, stat, eligibility, save or gameplay change. Each mounted shape is a proposed isolated fit candidate. Raw originals outside Git. R02 uses one new true ImageGen revision of the prior first-party T3 pendant, after the owner-supplied inventory references were reviewed by Design OC for general value, scale and negative-space direction. No third-party reference pixels are reused. The new inset/hanger retain tier color with one broad bevel, a dark opposite facet and visible separation of chain and pendant. No body part or socket.
