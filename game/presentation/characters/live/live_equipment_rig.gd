@@ -40,6 +40,9 @@ var _slingshot_bound := false
 var _slingshot_drawing := false
 var _worn_sprites: Dictionary = {}
 var _worn: Dictionary = {}
+## Legacy fit mounts hidden by worn pieces; recomputed only when looks change.
+var _covered_mounts: Dictionary = {}
+var _far_bracer: Sprite2D
 
 func _ready() -> void:
     super._ready()
@@ -221,6 +224,7 @@ func apply_looks(looks: Dictionary) -> void:
                 poly.color = armor.secondary if mount.begins_with("boot_") or mount=="waist" else armor.primary
     for slot: StringName in Wearables.WORN_SLOTS:
         _apply_wearable(slot, looks.get(slot))
+    _sync_wearables()
     _trinket_key = trinket.icon_key if trinket.known else &""
     for key: StringName in _trinkets:
         var part: Node2D = _trinkets[key]
@@ -322,7 +326,25 @@ func _apply_wearable(slot: StringName, entry: GearDisplay.Entry) -> void:
         sprite.hide()
         mount_node(part["mount"]).add_child(sprite)
         sprites.append(sprite)
+        if part["part_id"] == "bracer_l":
+            _far_bracer = sprite
     _worn_sprites[slot] = sprites
+
+
+## Sprite visibility and covered mounts change only with looks or body-only mode.
+func _sync_wearables() -> void:
+    _covered_mounts.clear()
+    for slot: StringName in _worn_sprites:
+        for sprite: Sprite2D in _worn_sprites[slot]:
+            sprite.visible = _worn[slot] and not _hidden
+        if _worn[slot]:
+            for mount: String in Wearables.covered_mounts(slot):
+                _covered_mounts[mount] = true
+
+
+func set_body_only(value: bool) -> void:
+    super.set_body_only(value)
+    _sync_wearables()
 
 
 func wearable_sprites(slot: StringName) -> Array[Sprite2D]:
@@ -368,6 +390,10 @@ func _set_visibility() -> void:
     var show_gloves := _exact_w2_weapon and _glove_pair_bound and _loadout == "gloves" and not _hidden
     for sprite: Sprite2D in _glove_sprites:
         sprite.visible = show_gloves
+    # The far gauntlet sits behind the body; its armor cuff (above the body)
+    # would float over the torso and cover the gauntlet, so hide it meanwhile.
+    if _far_bracer != null:
+        _far_bracer.visible = _worn[&"gloves"] and not _hidden and not show_gloves
     if _registered_sprite != null:
         var show_registered := _weapon.visible and _registered_sprite.texture != null and _loadout == _registered_loadout
         _registered_sprite.visible = show_registered
@@ -383,16 +409,10 @@ func _set_visibility() -> void:
     # MVP armor is one existing slot, not a newly invented helmet/boot item.
     # Hide the fitting helmet; leather has a light kit, heavier armor has
     # separate leg/boot/shoulder geometry. Bare character remains unpainted.
-    var covered: Array = []
-    for slot: StringName in _worn_sprites:
-        for sprite: Sprite2D in _worn_sprites[slot]:
-            sprite.visible = _worn[slot] and not _hidden
-        if _worn[slot]:
-            covered.append_array(Wearables.covered_mounts(slot))
     for part: Node2D in _armor_parts:
         var mount := String(part.get_parent().name)
         var light_kit := mount=="chest" or mount=="waist" or mount.begins_with("forearm_")
-        part.visible = _armor and not _hidden and mount!="helmet_center" and (_armor_tier>=2 or light_kit) and not covered.has(mount)
+        part.visible = _armor and not _hidden and mount!="helmet_center" and (_armor_tier>=2 or light_kit) and not _covered_mounts.has(mount)
     for key: StringName in _trinkets:
         var part: Node2D = _trinkets[key]
         part.visible = not _hidden and key==_trinket_key

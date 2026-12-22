@@ -468,6 +468,8 @@ class View extends RefCounted:
 	var pack_full: bool = false
 	var lock_hint: String = ""
 	var equipment: Dictionary = {}
+	## id -> {selected, equipped} with roll rows (the inspect_item shape).
+	var compare: Callable = Callable()
 	var packed: Dictionary = {}
 	var stashed: Dictionary = {}
 	var cells: Dictionary = {}
@@ -845,6 +847,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.pack_full = full
 	view.lock_hint = lock_hint
 	view.equipment = equipment
+	view.compare = actions.get("compare_rows", Callable())
 	for entry: Dictionary in inventory:
 		view.packed[String(entry.get("item_instance_id", ""))] = entry
 	for entry: Dictionary in stash:
@@ -1138,8 +1141,9 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		tag.grow_vertical = Control.GROW_DIRECTION_END
 		cell.add_child(tag)
-	var slot := String(entry.get("slot_id", ""))
-	if is_upgrade(entry, view.equipment.get(slot, {})):
+	# Pack rows carry no rolls; ask the read-only detail once per cell at build time.
+	var detail: Dictionary = view.compare.call(id) if view.compare.is_valid() else {}
+	if is_upgrade(detail.get("selected", {}), detail.get("equipped", {})):
 		var cue := UpgradeCue.new()
 		cue.name = "Upgrade_%s" % id
 		cell.add_child(cue)

@@ -1401,6 +1401,10 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	var character := StringName(model.get("selected_character_id", ""))
 	if _profile_ready and v101_profile_runtime != null and not character.is_empty():
 		actions["inspect_item"] = _inspect_inventory_item.bind(character)
+		# Roll rows for the Pack's upgrade cue; read at build time, never per frame.
+		var in_menu := String(model.get("app_state", "")) == "MENU"
+		actions["compare_rows"] = func(id: String) -> Dictionary:
+			return v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
 	var typed := bool(model.get("v101", false))
 	var result: Dictionary
 	if typed:

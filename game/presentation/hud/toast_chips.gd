@@ -80,8 +80,11 @@ func resolve_qualities(rows: Array) -> void:
 			continue
 		for row: Variant in rows:
 			if row is Dictionary and String(row.get("item_instance_id", "")) == String(item.get("id", "")):
-				item["quality"] = String(row.get("quality_id", ""))
-				_revision += 1
+				# A legacy row without quality teaches nothing and must not restart the toast.
+				var quality := String(row.get("quality_id", ""))
+				if not quality.is_empty():
+					item["quality"] = quality
+					_revision += 1
 				break
 
 
