@@ -239,21 +239,23 @@ func _transition_log(scale: int, frame: float) -> Array:
 		_boss_next(row)
 		row["run_seed"] = 20261223)
 	var log: Array = []
-	game.event_published.connect(func(event: Dictionary):
+	var record := func(event: Dictionary):
 		if String(event.get("type", "")).begins_with("loop_"):
 			log.append([event["type"], String(event.get("from", "")), String(event.get("to", "")),
-				String(event.get("reason", "")), game.director.run.wave, game.director.run.cycle]))
+				String(event.get("reason", "")), game.director.run.wave, game.director.run.cycle])
+	game.event_published.connect(record)
 	_start(game)
 	assert_true(game.set_time_scale(scale).accepted)
 	var died: Array[bool] = [false]
-	game.session.stepped.connect(func(_result: StepResult):
+	var script_step := func(_result: StepResult):
 		if not game.director.run.farm and _mode(game) != MODE.RETRY_COUNTDOWN:
 			_kill_enemies(game)
 		elif game.director.run.farm and game.director.run.cycle < 2:
 			_kill_enemies(game)
 		elif game.director.run.farm and not died[0]:
 			died[0] = true
-			_strike(game, ActorRef.create(game._player.generation, 999999), game._player))
+			_strike(game, ActorRef.create(game._player.generation, 999999), game._player)
+	game.session.stepped.connect(script_step)
 	var first := game.session.attempt_id()
 	var restarted := func() -> bool:
 		return game.session.attempt_id() != first and game.app_state == MvpGame.AppState.RUNNING
@@ -263,6 +265,9 @@ func _transition_log(scale: int, frame: float) -> Array:
 		game.clock().advance_frame(frame)
 		game.advance_loop(frame)
 	assert_true(restarted.call(), "%dx" % scale)
+	# The lambdas capture the game they are connected to; unhook them or it never frees.
+	game.event_published.disconnect(record)
+	game.session.stepped.disconnect(script_step)
 	_close(game)
 	for name: String in DirAccess.get_files_at(DIRECTORY):
 		DirAccess.remove_absolute(DIRECTORY + name)
