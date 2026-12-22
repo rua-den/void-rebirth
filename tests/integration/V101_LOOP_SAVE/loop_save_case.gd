@@ -4,7 +4,8 @@ extends GutTest
 
 const DIRECTORY := "user://saves_v101/test_loop_save/"
 const FIXTURES := "res://tests/integration/V101_LOOP_SAVE/fixtures/"
-const NAMES: Array[String] = ["v2_fresh", "v2_mid_run", "v2_warden_cleared", "v2_rank1_ready", "v2_pack_stash"]
+const NAMES: Array[String] = ["v2_fresh", "v2_mid_run", "v2_warden_cleared", "v2_rank1_ready", "v2_pack_stash",
+	"v2_before_warden"]
 
 
 func before_each() -> void:

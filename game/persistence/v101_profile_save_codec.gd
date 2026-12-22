@@ -105,7 +105,7 @@ static func decode(json_text: String, catalog: Dictionary,
 
 
 ## EXT-60: the fully validated v2 graph gains documented defaults. Items, rolls,
-## progression and wallet are untouched; nothing is drawn or granted retroactively.
+## progression and wallet are untouched; nothing is drawn or paid retroactively.
 static func _upgrade_to_v4(p: Dictionary, diag: ValidationResult) -> void:
 	var catalog := WorldProgressionState.durable_catalog()
 	for row: Dictionary in p["characters"].values():
@@ -116,7 +116,8 @@ static func _upgrade_to_v4(p: Dictionary, diag: ValidationResult) -> void:
 		row["world_progress"] = state.wire_snapshot(catalog)
 		# LOOP_SYSTEMS 1.8: last_area defaults to the highest unlocked area.
 		row["loop"] = V101LoopSaveBlocks.default_loop(row["world_progress"]["area_unlocks"].back())
-		row["collection"] = V101LoopSaveBlocks.default_collection()
+		row["collection"] = V101LoopSaveBlocks.reached_collection(int(row["level"]),
+			row["world_progress"]["foundation_complete"])
 	p["save_version"] = SAVE_VERSION
 	p["settings"]["loop_schema"] = LOOP_SCHEMA
 

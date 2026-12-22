@@ -41,6 +41,18 @@ static func default_collection() -> Dictionary:
 	return {"milestones": []}
 
 
+## LOOP_SYSTEMS 5.4, upgrade only: ids already reached by facts v2 records durably.
+## Listing an id marks it claimed, so no later grant can pay it. Nothing is paid here.
+static func reached_collection(level: int, area_01_cleared: bool) -> Dictionary:
+	var ids: Array = []
+	if area_01_cleared:
+		ids.append("ms.area_clear.area_01")
+	for threshold: int in [10, 20, 30]:
+		if level >= threshold:
+			ids.append("ms.level.%d" % threshold)
+	return {"milestones": ids}
+
+
 static func valid_loop(value: Variant, unlocked_areas: Array) -> bool:
 	return (_closed(value, LOOP_FIELDS) and _valid_director(value["director"], unlocked_areas)
 		and _valid_bounties(value["bounties"], unlocked_areas))
