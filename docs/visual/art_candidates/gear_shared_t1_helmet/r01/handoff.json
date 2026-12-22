@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t1_helmet",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": null,
+  "tier": 1,
+  "family_id": null,
+  "slot_id": "helmet",
+  "quality_id": null,
+  "material_label": "Dark russet working hide, muted ochre cut edge; patched construction. Quality-neutral.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Normalized pixels available; awaiting independent actual-scale pinned Godot audition. Stock game has no exact independently equippable nonweapon item. No claim of shipping eligibility."
+  }
+}
