@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_brawler_t3_knuckle_dusters_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_brawler_t3_knuckle_dusters_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "0fe944c29c3d0feead7824b4926c0e5435098f928408323355ee91d4fe65bf69",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_knuckle_dusters_shock_0",
+      "file": "sprites/concept_knuckle_dusters_shock_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_knuckle_dusters_shock",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "78e675cd81935642c438384a2ed9b058003896678447fb753a5b7a5ef93af745",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "78e675cd81935642c438384a2ed9b058003896678447fb753a5b7a5ef93af745"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_knuckle_dusters_shock_1",
+      "file": "sprites/concept_knuckle_dusters_shock_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_knuckle_dusters_shock",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "6a1d464340af0867effedf73d35a9fdbd7b68951a5edf8a9c95d34ce6ab4e2b6",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "6a1d464340af0867effedf73d35a9fdbd7b68951a5edf8a9c95d34ce6ab4e2b6"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_knuckle_dusters_shock_2",
+      "file": "sprites/concept_knuckle_dusters_shock_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_knuckle_dusters_shock",
+      "frame_index": 2,
+      "duration_ms": 80,
+      "source_sha256": "19cd5458a598b18717c048d9ba21456c9f2f63dc93bb7e7fd6f90e84d8b506dc",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "19cd5458a598b18717c048d9ba21456c9f2f63dc93bb7e7fd6f90e84d8b506dc"
+    }
+  ]
+}
