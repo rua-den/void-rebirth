@@ -2,15 +2,19 @@
   "schema": 1,
   "repository": "rua-den/void-rebirth",
   "baseline_art": "d51c980600257b6d6018f5862975ab5f007cdfcf",
-  "art_head_after_packages": "e02590136a22e4e8941ed21fb271b23b5f80fe81",
+  "art_head_after_packages": "ea5fd9a47798ff19f01bad39e3dc63ac009f512e",
   "runtime_host": "6abb61ec164973bc1cbfcf1ead94b74bfeba9acf",
   "production_default": "NOT_CHANGED",
   "method": "Canonical pinned repository publish validation; per-package single-writer fast-forward guarded by expected prior SHA. Verified each remote file bytes at its own commit against staged author bytes and allowed path set. SHA256SUMS.txt in each package includes individual file hashes. Retained handoffs independently fetched at exact baseline revision refs.",
   "summary": {
-    "new_preferred": 33,
-    "retained_verified_at_baseline": 56,
-    "new_files": 548,
-    "new_bytes": 5797694
+    "new_preferred": 37,
+    "retained_verified_at_baseline": 52,
+    "new_files": 614,
+    "new_bytes": 6336380,
+    "confirmed_at_shared_tree": {
+      "sha": "ea5fd9a47798ff19f01bad39e3dc63ac009f512e",
+      "n": 89
+    }
   },
   "packages": [
     {
@@ -408,6 +412,54 @@
       "handoff_sha256": "b4f5a9b7dbf7d18183b851e4bdf9a0b8fd2736f8566d6ee2deffac73efd7d942",
       "files_verified_at_commit": 14,
       "bytes": 118589
+    },
+    {
+      "id": "weapon_assassin_t3_dual_blades",
+      "revision": "r03",
+      "commit": "e9987784a9ed2281410dcc1e3711c91748d3800d",
+      "parent": "267fd6c5902da7f08442e8c1ebd07311f2ceba16",
+      "commit_tree": "3653972ad1f013290bb745aae259e794e0860793",
+      "canonical_package": "docs/visual/art_candidates/weapon_assassin_t3_dual_blades/r03",
+      "checksums_sha256": "d1fd1be8194b74ab51fdc4266118344d4fdcfa5c9fc986d0b3c8cd710e600dea",
+      "handoff_sha256": "45a0fe10f89bd08b732bbaad89f7d3f3a4a14c0272141986ae9bafcaa7874609",
+      "files_verified_at_commit": 17,
+      "bytes": 178090
+    },
+    {
+      "id": "weapon_assassin_t2_curved_sword",
+      "revision": "r03",
+      "commit": "458ab1a24df1b4ffcfc010041e0a3f9174bf8082",
+      "parent": "e9987784a9ed2281410dcc1e3711c91748d3800d",
+      "commit_tree": "173c5ff3ea59a33a19b1fd0969f6081e99f10b5d",
+      "canonical_package": "docs/visual/art_candidates/weapon_assassin_t2_curved_sword/r03",
+      "checksums_sha256": "fd1ca7512f37c4d3602760758e08edbae951ea3b438f33794eff37d6ee446405",
+      "handoff_sha256": "97e67cd047057acee6d80003a7d54510392dd0a0a41eb03b8bd0c20e5b5d3afa",
+      "files_verified_at_commit": 16,
+      "bytes": 123799
+    },
+    {
+      "id": "weapon_wizard_t3_rod",
+      "revision": "r03",
+      "commit": "da08755c1ffdd9e19c076776210e17ee9e5841d1",
+      "parent": "f85398b45a6eede0aa0da53b2f2a667b348278b7",
+      "commit_tree": "f2c969e97b94ca318d85b0253cfb4c697cde2e3a",
+      "canonical_package": "docs/visual/art_candidates/weapon_wizard_t3_rod/r03",
+      "checksums_sha256": "be4fc95b4c40edc9f7a08101d5af3ea590ddf17edb75d628d8a8ae35d9c47e60",
+      "handoff_sha256": "b764cf04a3a67b9b3ca75d44a5987012a7a8cd22fd1b632fd85b4109b36f6637",
+      "files_verified_at_commit": 16,
+      "bytes": 105991
+    },
+    {
+      "id": "weapon_assassin_t2_dual_blades",
+      "revision": "r03",
+      "commit": "ea5fd9a47798ff19f01bad39e3dc63ac009f512e",
+      "parent": "da08755c1ffdd9e19c076776210e17ee9e5841d1",
+      "commit_tree": "bbffc11be207a6bd8443a341568d71c5d9919356",
+      "canonical_package": "docs/visual/art_candidates/weapon_assassin_t2_dual_blades/r03",
+      "checksums_sha256": "f8df6661c7b1b886c35ee38f5ab023710acf75af7d3623e5929951232bab3a0d",
+      "handoff_sha256": "cc230a25c5e4413d566a1e9c5e7293b8d3bef979df1e800687a5be7b09fdf428",
+      "files_verified_at_commit": 17,
+      "bytes": 130806
     }
   ],
   "retained": [
@@ -544,22 +596,10 @@
       "manifest_git_blob": "53f3092454fbecb13ad72d7d8c83a9d43709c994"
     },
     {
-      "id": "weapon_assassin_t2_curved_sword",
-      "rev": "r01",
-      "ref": "f9c625a5584ea45ae2dd589918b9248f877c6190",
-      "manifest_git_blob": "5ea9a9abb0539258fa89ff61e36b738469dcfebb"
-    },
-    {
       "id": "vfx_assassin_t2_curved_sword_active",
       "rev": "r01",
       "ref": "d951c51870ed7e27dd639e455069183e65df9ff2",
       "manifest_git_blob": "035ddef7e364671525f3eacf7fea54742a74e51f"
-    },
-    {
-      "id": "weapon_assassin_t2_dual_blades",
-      "rev": "r02",
-      "ref": "33dcdf98ddb29ce6d7ea0db179b89c9fd792b515",
-      "manifest_git_blob": "3dccff17b3a50f22e862ea6f7b656c579a6539d6"
     },
     {
       "id": "vfx_assassin_t2_dual_blades_active",
@@ -634,12 +674,6 @@
       "manifest_git_blob": "fba8ad62fae8552dff0007295f81914ec570dee4"
     },
     {
-      "id": "weapon_wizard_t3_rod",
-      "rev": "r02",
-      "ref": "d99abb52940df3d0bfe22440e0313816f371e4e2",
-      "manifest_git_blob": "f230ea8f2f466c8cc2389b449921707bdf58e25e"
-    },
-    {
       "id": "vfx_wizard_t3_rod_active",
       "rev": "r01",
       "ref": "d6fe4c1eba4b86bf7717b3a9221f9e82082bf8b7",
@@ -712,12 +746,6 @@
       "manifest_git_blob": "0b3526842840f0763e5bc4d8104a396c73c70d6e"
     },
     {
-      "id": "weapon_assassin_t3_dual_blades",
-      "rev": "r02",
-      "ref": "38aaf6b5782d33690dd575c10bdc3ac8da529013",
-      "manifest_git_blob": "99d2f5644d1efbcbafb6ec623c99c2233cac8779"
-    },
-    {
       "id": "vfx_assassin_t3_dual_blades_active",
       "rev": "r01",
       "ref": "12c19d5531acfac294db8fda160cb068cd3e7228",
@@ -751,5 +779,13 @@
   "hold": [
     "weapon_archer_t3_crossbow",
     "weapon_brawler_t3_knuckle_dusters"
-  ]
+  ],
+  "external_disjoint_parent_preserved": {
+    "sha": "f85398b45a6eede0aa0da53b2f2a667b348278b7",
+    "tree": "d9001f1988c5a4bfeed685a0ec2277369a250131",
+    "parent": "458ab1a24df1b4ffcfc010041e0a3f9174bf8082",
+    "paths": "15 newly added files under docs/visual/art_candidates/weapon_brawler_t3_knuckle_dusters/r01 only, compare verifies ahead 1; no byte approval or adoption."
+  },
+  "first_checkpoint": "267fd6c5902da7f08442e8c1ebd07311f2ceba16",
+  "owner_approval": "NOT_RECEIVED"
 }

@@ -1,33 +1,32 @@
-# VOID REBIRTH · Hình vật phẩm ngày 22/12/2026
+# VOID REBIRTH · Kết quả art vật phẩm · 22/12/2026
 
-**Đã đối chiếu 54/56 thiết kế vật phẩm ở kích thước thật: 30 có hình mới, 24 giữ mẫu sau đối chiếu. Hai mẫu T3 chưa có. Đây là nhánh xem art, không phải bản đã vào main.**
+**54/56 vật phẩm có mẫu: 34 có revision mới, 20 giữ mẫu cũ sau đối chiếu; 2 thiết kế T3 chưa có bản được chấp nhận trong phạm vi đội này.** 35/35 VFX có dữ liệu: 3 opening đã đổi, 32 pack giữ. Không gọi 2 khoảng trống là hoàn thành; chưa nhập vào game/main.
 
-[**Xem 21 món mặc**](WARDROBE_21_NATIVE.png) · [**Năm vũ khí Base trước / sau**](FIVE_PLAYABLE_NATIVE_BEFORE_AFTER.png) · [**Video thao tác thật Pack → equip → đánh**](T1_WOODEN_SLINGSHOT_LINUX_PLAYTEST.mp4) · [**Danh sách đầy đủ từng ID**](RESULTS.csv)
+[21 đồ mặc](WARDROBE_21_NATIVE.png) · [5 vũ khí đang chơi được](FIVE_PLAYABLE_NATIVE_BEFORE_AFTER.png) · [6 diện mạo vừa so lại](SIX_FUTURE_APPEARANCES.png) · [Video thao tác thật](T1_WOODEN_SLINGSHOT_LINUX_PLAYTEST.mp4) · [Danh sách 91 ID cuối](RESULTS.csv)
 
-| Nội dung | Yêu cầu | Có art | Đổi ở lượt này | Giữ mẫu cũ | Thiếu |
-|:---|---:|---:|---:|---:|---:|
-| Đồ dùng chung, 7 slot × 3 tier | 21 | 21 | 21 | 0 | 0 |
-| Vũ khí Base T1 đang chơi được | 5 | 5 | 5 | 0 | 0 |
-| Vũ khí T2/T3 tương lai | 30 | 28 | 4 | 24 | 2 |
-| **Tổng vật phẩm** | **56** | **54** | **30** | **24** | **2** |
-| Hiệu ứng (đếm riêng; một pack = một ID, không phải một vật phẩm) | 35 | 35 | 3 | 32 | 0 |
-| **Tổng đối chiếu, không gộp số frame** | **91** | **89** | **33** | **56** | **2** |
+## Vì sao mở thêm đúng sáu món?
 
-**Mốc 1 đã niêm phong.** Sáu trường hợp vẫn mảnh ở ảnh 720p (Dual Blades, Rod và Curved Sword ở T2/T3) được đưa vào một lượt đối chiếu có giới hạn; chưa tính bản mới nào cho tới khi có ảnh và checksum. [Kết quả bất biến mốc 33](CHECKPOINT_33.csv).
+Sau khi niêm phong [mốc 33 revision đầu](CHECKPOINT_33.csv), OC thấy hai vũ khí ngắn của T2 vẫn đọc như hai sợi, còn đường cong và đầu trượng T2/T3 rất mảnh ở 720p. Họa sĩ đối chiếu thêm đúng hai tier của **Dual Blades, Rod và Curved Sword**. Chỉ giữ thay đổi có ích thực sự ở hình hiện ra trong Godot; không đụng hai họ HOLD. Đây là so hình tĩnh và grip/pose của các họ tương lai, không xác nhận animation riêng, vật phẩm trong Pack, kỹ năng hay sát thương.
 
-**Hai khoảng trống:** T3 Crossbow và T3 Knuckle Dusters. Không có sprite game đã được xác nhận, không gen lại, không trám bằng FX cũ/tier khác. 24 vũ khí giữ lại có **hai dè dặt riêng**: T2 Crossbow và T2 Knuckle Dusters vẫn tối ở 32 px. Giữ có lý do không có nghĩa là mọi mẫu đều tốt như nhau. 18 revision của đợt trước không đếm vào 33 revision mới.
+| Thiết kế | Mẫu trước | Mẫu đem thử | Mẫu chọn | Kết luận | Lý do ở kích thước thật |
+|---|---|---|---|---|---|
+| Dual Blades T2 | r02 | r03 | r03 | Chọn mới | Hai lưỡi nhạt phân biệt được, không còn như hai sợi; 16→80 pixel sáng ở 720p. |
+| Dual Blades T3 | r02 | r03 | r03 | Chọn mới | Hai mấu bẻ ra làm thay đổi đường viền so với T2; 36→91 pixel sáng ở 720p. |
+| Rod T2 | r03 | r05 | r03 | Giữ bản trước | Đầu lưỡi liềm rõ hơn nhẹ khi cầm, nhưng tại 32 px vùng tương phản giảm 59→51 và phần sáng chỉ tăng 33→35. Giữ R03. |
+| Rod T3 | r02 | r03 | r03 | Chọn mới | Đầu rỗng hiện thành vòng góc cạnh và đoạn trục sáng tách được ở 720p; không dựa riêng vào màu. |
+| Curved Sword T2 | r01 | r03 | r03 | Chọn mới | Mặt cong trơn bạc sáng hơn 28→48 ở 720p và 32→48 ở 1080p; không tăng tầm. |
+| Curved Sword T3 | r01 | r03 | r01 | Giữ bản trước | R02 bị loại vì nền xám; R03 làm sạch nền nhưng bớt rõ: 66→60 pixel tương phản ở 720p, 69→58 ở 1080p. Giữ mũi sáng R01. |
 
-## Hãy nhìn những chỗ này
+[Ảnh / số đo trước-sau từng ID](SECOND_TRANCHE.csv) · [33 vũ khí: revision và hash cuối](WEAPONS_FINAL.csv). Người thứ hai đo lại khung hình gốc; không phải một lần chạy engine độc lập mới cho sáu món. Ở 720p, mask T2/3 Curved Sword trùng 0,20 khi giữ R01 nhưng tăng thành 0,41 nếu chọn R03: màu tím đẹp hơn chưa bù được việc hai tier trông giống nhau hơn. Ở Rod, giữ T2 cũ cho chỉ số trùng mask với T3 mới 0,33, thay R05 sẽ thành 0,49. **Tổng sau đối chiếu: 37 revision ưu tiên mới, 52 giữ, 2 HOLD** (91 ID tính cả VFX). Các gói mới: 614 tệp đã xác minh remote, 6,336,380 byte. Đọc [receipt cuối theo từng commit](ART_RECEIPTS.json). Gọi “giữ” không phải “đã vẽ lại”; hai thiết kế T2 Crossbow và T2 Knuckle Dusters vẫn là giữ mẫu cũ với dè dặt về tương phản. T3 Crossbow/T3 Knuckle Dusters chưa có art được đội này xác minh/chấp nhận. Đội không gen, edit hay trám phiên bản khác.
 
-- **Đồ mặc:** cả 21 chân dung đều mới. Bảy món thay cả phần đeo thật: T1 áo + giáp cổ tay, T2 áo + ống đùi + giáp cổ tay, T3 giáp cổ tay + bốt. Tám món thay chân dung nhưng giữ phần đeo cũ; sáu dây chuyền/nhẫn chỉ có icon theo thiết kế, không bịa mount. Trong 28 bộ phận đã có, đổi pixel của 12, giữ 16 và giữ toàn bộ transform. Ở 720p, giáp cổ tay T2 từng lọt kỹ thuật nhưng mất nét trong cú đấm: bản chọn R04 lấy lại 12/13 pixel theo hai hướng, so với 7/7 ở R03 bị loại và 11/13 ở ảnh cũ. [Đối chiếu từng icon và hàm băm](WARDROBE_21_MANIFEST.json) · [Kiểm tra mount/đế giày](WARDROBE_BODY_QA.json).
-- **Năm vũ khí Base:** kiếm và găng rõ mảng sáng nhưng giữ kích thước. Ở 32 px/720p, số pixel sáng của găng tăng 81→163; thử R03 tối đến mức chỉ còn 10, nên chọn R04. [Ảnh ba đời găng](EMBERGUARD_NATIVE_R01_R03_R04.png). Găng và FX Dagger có người thứ hai đo lại khung thật; **chưa** chạy độc lập lần thứ hai cho đúng revision đó. Ná giữ nguyên hai dây/túi động; Dagger sáng hơn nhưng mất chút cá tính ở móc chuôi. Gậy R03 rõ ở Pack, thân cầm **mảnh hơn R02**; luồng phép vẫn xuất gần thân người như trước, không phải từ chóp gậy. [Lý do từng vũ khí](WEAPON_RENEWAL_33_AUDIT.csv) · [Các họ dự kiến, 720p, trước lượt kiểm tra thêm](WEAPONS_PLANNED_CHECKPOINT_33_HD.png) · [Kiếm/gậy trong Pack thực](W2_SWORD_WAND_PACK_HD.png). Bow T2, Bow T3 và Claws T2 thử tư thế **tĩnh** hai hướng; không có animation kéo cung mới.
-- **Hiệu ứng:** 3 opening đổi thực sự là điểm chạm ná T2/T3 và vết chém Dagger Base; các phase khác của ba pack này giữ nguồn cũ. Dagger ở điểm chạm đầu 720p: pixel đổi màu trước→sau tăng 4→21 ở hướng trái, 3→21 ở hướng phải; 144 khung tắt riêng cue khớp hoàn toàn. [Video R01/R02 thật](BASE_DAGGER_FX_FINAL_AUDITION.mp4) · [Video năm họ](BASE_FX_5_FAMILIES_AUDITION.mp4), video năm họ có Dagger R01 làm mốc cũ. 35 pack có 153 ô; không phải 153 hình mới. 5 Base dùng action đã có, 10 biến thể higher-tier mượn các action đó trong cảnh thử, 20 họ khác chỉ xem các pha tách rời. [Ma trận FX có số đo](FX_35_PER_ID.json) giữ mốc Base Dagger **R01 đang tích hợp**; [RESULTS.csv](RESULTS.csv) và video Dagger riêng ghi lựa chọn **R02**.
-- **UI:** 49 semantic icon, gồm 15 skill, 24 utility, 2 wallet và 8 slot trống; đo riêng, không tăng mẫu số và không đếm là vẽ lại. [Kết quả ở 32 pixel vật lý](UI_49_NATIVE.csv). Không suy kết quả test card thành việc đã thử từng trạng thái hiếm trong menu thực.
+**Nhánh chung có đóng góp ngoài đội.** Trong khi làm, một writer khác thêm revision riêng cho T3 Knuckle Dusters ở `f85398b45a6eede0aa0da53b2f2a667b348278b7`. OC kiểm tra đúng parent và 15 đường dẫn không giao nhau, bảo toàn commit đó bằng fast-forward; không đọc/nhận pixel, không tạo mẫu thay thế, không tính nó vào kết quả hay đưa vào W2. Trạng thái HOLD là trạng thái **chưa được đội xác minh/nhận**, không phải tuyên bố toàn nhánh vắng mọi file.
 
-## Bản đúng để kiểm tra
+**Đưa vào sản phẩm:** chỉ 5 template vũ khí Base và FX Dagger Base có đường W2 hiện có. Không nhận tier theo quality, không sửa save/drop/rig, không ghi đè W1. Main và PR3 vẫn chưa nhận art mới. [Phạm vi, điều kiện và đường thử](ADOPTION_GATES.md). Head art ngay sau gói cuối: `ea5fd9a47798ff19f01bad39e3dc63ac009f512e`. Kết quả ở đây là Linux Godot 4.8; owner visual approval, build đã tích hợp, cold-use trên thiết bị Windows/iGPU chưa có.
 
-33 gói mới đọc đối chiếu từng byte từ remote: **548 tệp / 5,797,694 byte** (không tính các báo cáo/video trong thư mục này). [Biên bản cho từng revision và checksum](ART_RECEIPTS.json). Đầu nhánh art sau gói cuối: `e02590136a22e4e8941ed21fb271b23b5f80fe81`; hiện tại bạn đang xem các bằng chứng tổng hợp xuất bản sau nó. Các SHA kết luận theo ID nằm trong [RESULTS.csv](RESULTS.csv); [census ban đầu](INTAKE.csv) giữ nguyên để đối chiếu.
+## Những gì còn lại trong bộ
 
-Hai sheet của Huy tại `f1e12ca14c76d480e7a2d08a876c2e32d2431c65` được dùng để quan sát đường viền, mặt sáng và lớp vật liệu. Không đưa pixel/bố cục gốc vào các gói. Phần art mới sử dụng nguồn hình mới theo quy trình `void-production-art`, có provenance, đóng gói, kiểm tra và so với bản đang chọn ở 1920×1080/1280×720 bằng Godot 4.8 Linux. Đây là hình game trong cảnh thật/fixture được ghi rõ, không phải phiên bản mọi món đã bật trong F5.
-
-**Trạng thái phát hành:** PR #3 vẫn là draft; main/dev không đổi. Build tích hợp 33 gói, owner duyệt art và thử vật lý Windows/iGPU đều **chưa có**. Giữ nguyên W1/rollback, damage/balance, drop, save, rig và skill. [Kế hoạch đưa vào game, phép ghi tệp và đủ điều kiện mới merge](ADOPTION_GATES.md). Chỉ 5 vũ khí Base và 1 FX mới có danh tính sẵn trong gameplay hiện tại; T2/3 và đồ mặc chưa thể trở thành đồ game bằng cách đổi ảnh.
+- **21 đồ dùng chung:** 7 món đổi cả phần mặc + icon, 8 đổi icon nhưng giữ sprite mặc cũ, 6 dây chuyền/nhẫn là icon-only. Trong 28 bộ phận đã có, 12 đổi hình, 16 giữ; transform không đổi. [Manifest từng món](WARDROBE_21_MANIFEST.json) · [Kết quả mount/đế giày ở hai kích thước](WARDROBE_BODY_QA.json).
+- **5 starter:** cả 5 có atlas + icon mới, chưa thay hình shipped. Kiếm mới giữ cùng silhouette; găng R04 sáng và rõ hơn R03 đã loại; Dagger bớt móc ở chuôi; Wand R03 rõ trong Pack nhưng thân cầm mảnh hơn R02. [Găng: ba mẫu trên khung đánh thật](EMBERGUARD_NATIVE_R01_R03_R04.png) · [Pack thật: kiếm và gậy](W2_SWORD_WAND_PACK_HD.png). Không suy từ màn dựng tĩnh rằng các tier tương lai đã có động tác.
+- **VFX:** 3 opening mới là điểm chạm của ná T2/T3 và Dagger Base. 35 pack/153 ô là tổng kho (không phải 153 hình mới): 5 Base, 10 biến thể chạy thử trên sự kiện Base, 20 concept chỉ dựng rời. [Clip năm họ](BASE_FX_5_FAMILIES_AUDITION.mp4) dùng Dagger R01 ban đầu; [clip riêng Dagger R02 cuối](BASE_DAGGER_FX_FINAL_AUDITION.mp4). [Ma trận FX](FX_35_PER_ID.json) giữ mốc Base Dagger R01 đang tích hợp; [RESULTS.csv](RESULTS.csv) ghi đề xuất R02. Găng starter R04 và Dagger FX R02 đã được người khác kiểm lại frame gốc, không tuyên bố chạy một lần thứ hai độc lập.
+- **49 glyph UI** (15 skill, 24 utility, 2 wallet, 8 slot trống) được [đo riêng ở đúng 32 px](UI_49_NATIVE.csv), không tính là 49 hình vẽ mới. 6 suite mục tiêu tại PR3 cũ: 260/260 bài, 13.973 assertion và 7 negative control. Không gọi đó là CI của art đã nhập.
+- [Mốc 33 bất biến](https://github.com/rua-den/void-rebirth/blob/267fd6c5902da7f08442e8c1ebd07311f2ceba16/docs/visual/reviews/item-renewal-20261222/README.md) · [Census lúc bắt đầu](INTAKE.csv). Hai sheet tham khảo được dùng để quan sát hình khối/chất liệu; không sao chép hoặc đăng lại ảnh gốc.
