@@ -2,6 +2,34 @@
 
 Resume here after the W2 merge. Commit locally. The owner pushes.
 
+## Wearable slice and P1 continuation (2026-12-22)
+
+Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree `D:/stu/repo/void-rebirth-wt/integ-wearable`). It is not pushed and `main` is unchanged. Owner rules for this run: at most 3 Sonnet subagents, independent review and test before integration, no push, and continue to the next phase without asking. A local hook pauses work at 97% of the 5-hour usage limit. A one-time resume is scheduled for 2026-12-23 01:42.
+
+| Slice | Head | State |
+|---|---|---|
+| Wearable drops, equip, persistence | `3651999572af182bb742bd8320e7d9f91b34ac8e` | Merged. Independent static review found no domain logic defect. Its two must-fix items (suite registration, armor glove icon) are resolved in the integration. |
+| Wearable art, Pack cue, toast | `36bef9b62b33b26e1ec4b6d4e5e1b88a94add988` | Merged. The first review failed on the missing upgrade cue. The orchestrator read the fix diff; no separate Reviewer re-reviewed this head. |
+| P1-WP04 Spitter and Shieldbearer | `26572b2f2f6de420f38b4648b83d7a900e3dd9b5` | Merged. Independent static re-review has no open must-fix. Not used by the live route yet. |
+| P1-WP11 save schema v4 | branch `task/p1-wp11` | In development, uncommitted at the time of writing. |
+| Menu polish | branch `task/w2-menu-polish` | In development. |
+
+**Tests.** The sharded runner is `D:/stu/void-rebirth-recovery/tools/gate_sharded.py ROOT OUTPUT`. The trial merge `5e6cd176` passed the full gate (68 suites, 1,614 tests, all controls). At `86f1540096a0e316be3364b0519b9d6a15706ddc` the full gate was FAIL because `test_v101_base_entry.gd` hit its 120-second deadline after its 54 tests had passed; the save-isolation smoke failed as a consequence. The rerun of that script alone passed 54/54 at the normal deadline. This is not a full gate PASS for that head. Look for later results under `D:/stu/void-rebirth-recovery/w2-wearable/integ-<short-sha>/summary.json`. The rendered playtest of `86f15400` writes to `w2-wearable/play-86f15400/`.
+
+**Next, in order**
+
+1. Close the wearable slice: full gate on the final head and the rendered drop, equip, quit and reload playtest. Fix what it finds.
+2. Review, test and merge the menu polish and WP11 branches.
+3. Wiring package (WP07b). Spawn through `EnemyArchetypeContent.enemy_builder(area_id)`; `SpawnService._validate` rejects the new ids because the fixture stat and combat tables have no rows for them. Use `phase_rows` in `conquest_director`, `AreaCatalog.wave_counts` in `wave_schedule.gd`, and add the new ids to the reward, loot and EXP tables. Add rigs for both enemies, since `enemy_view.gd` falls back to the Grunt.
+4. Areas 02 and 03 with Mire Matron and Quarry Colossus, then WP08, WP09, WP10, WP12 and WP13. WP06 stays skipped until the owner confirms EXT-05.
+
+**Open items**
+
+- Before WP08 adds elites or slows: `enemy_chase_source.gd` infers the Spitter shot release from the unscaled interval and windup, which is wrong under cooldown reduction or attack slow.
+- `test_v101_base_entry.gd` runs close to its deadline. Split it without dropping cases or raising the deadline.
+- The far armor cuff draws above the body when the far arm passes behind the torso.
+- Physical iGPU, export and organic pacing remain NOT_RUN.
+
 ## P1 integration of WP07a and WP03 (2026-12-21)
 
 The owner asked for one more fix round on each held branch, then integration into `dev` and `main`. Both fixes were verified at exact SHAs by an independent Tester and Reviewer (no open must-fix). Reports are under `D:/stu/void-rebirth-recovery/p1/build-<head>/`.
