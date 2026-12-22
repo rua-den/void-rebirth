@@ -11,7 +11,7 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 | Wearable drops, equip, persistence | `3651999572af182bb742bd8320e7d9f91b34ac8e` | Merged. Independent static review found no domain logic defect. Its two must-fix items (suite registration, armor glove icon) are resolved in the integration. |
 | Wearable art, Pack cue, toast | `36bef9b62b33b26e1ec4b6d4e5e1b88a94add988` | Merged. The first review failed on the missing upgrade cue. The orchestrator read the fix diff; no separate Reviewer re-reviewed this head. |
 | P1-WP04 Spitter and Shieldbearer | `26572b2f2f6de420f38b4648b83d7a900e3dd9b5` | Merged. Independent static re-review has no open must-fix. Not used by the live route yet. |
-| P1-WP11 save schema v4 | branch `task/p1-wp11` | In development, uncommitted at the time of writing. |
+| P1-WP11 save schema v4 | `026abafe3a0935994dcc11a3c5b8719658547c30` on `task/p1-wp11` | Not merged. Independent static review: FAIL, no data-loss path found. Fix round 1 covers the `check.py` first-boot version, a one-time untouched copy of the v2 save (required), milestones derived as claimed without reward, and an end-to-end v2 test. The integrator registers `V101_LOOP_SAVE`. Do not run older builds on a user folder that holds a v4 save: they move it aside. |
 | Menu polish | `9e7d470f972b311d1e65c77ef89a5a07db9f3624` | Merged after the orchestrator read the diff and renders. Developer regression 869 tests PASS; no separate Reviewer or Tester. |
 | Playtest fixes D1, D2, O1, O2 and Pack open time | branch `task/w2-wear-view` from `33c35e2d` | In development. |
 
