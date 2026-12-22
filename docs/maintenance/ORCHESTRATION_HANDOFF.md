@@ -19,14 +19,23 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 
 **Full gate PASS at `2770513af1ee21b8e61c2b34ebf587fe32e40728`**, which adds the Pack fixes: 71 suites, 1,688 tests, all controls, normal deadlines, `w2-wearable/integ-2770513a/summary.json`. The rendered playtest predates the menu, Pack and save v4 changes and must be repeated on this head with a throwaway profile, including an upgrade from a v2 save.
 
-**In progress since 2026-12-23 01:42, none of it merged**
+**Status 2026-12-23 04:30**
 
-- UI round 3 is merged (`97ffda09`): item names, Pack arrow keys, plain rejection texts, item card, hidden debug labels (`-- --debug-hud` shows them). It answers the rendered playtest of `b360a894` (evidence `w2-wearable/play-b360a894/`). Read by the orchestrator only, no separate Reviewer. Full gate `integ-97ffda09`: FAIL on one timeout (`V101_W1_ACTIONS_P6`, cut at case 32 of 54, no failed case); that script alone passes 54/54 (`integ-97ffda09-p6`). A clean full gate is still due.
-- P1-WP07b Director wiring: `task/p1-wp07b` at `25db1ba8`, fix round 1 done (developer: 54 suites, 1,183 tests PASS), independent re-review running. Merges into the integration head without conflicts. Then register its scripts in `suites.json`.
-- Areas 02 and 03 with both bosses: `task/p1-areas`, round 1 at `746fd2a1`, not reviewed. Round 2 is running: live catalog, area ids on the conquest facade, and a balance measurement with real Tier I gear. With the starter weapon and no wearables the player needs about level 18 and 29 to clear them. Spitter `engage_radius` 240 is a developer value that is not in the spec.
-- Area 02 and 03 visuals (enemies, bosses, telegraphs, boss names, area look): `task/p1-area-view`, started from `79106728`.
-- Still needed for live Areas 02 and 03: composition switch, clear and unlock persistence, first-clear reward, telegraph rendering, visuals for both new enemies and both bosses, and boss names in the HUD.
-- Quitting from an untouched menu rewrites a v2 save as v4. Avoid the write when nothing changed.
+Last fully gated code: `725e7250`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,750 tests, all controls (evidence `w2-wearable/integ-725e7250/`). Merged since `b360a894`:
+
+- UI round 3 (`c46a5b14`): item names, Pack arrow keys, plain rejection texts, item card, hidden debug labels (`-- --debug-hud` shows them). Read by the orchestrator only.
+- P1-WP07b Loop Director (`25db1ba8`, independent review PASS): automatic retry, farm fallback, advance banner, settings. Advance to Area 02 needs the area wiring below.
+- Loop persistence and polish (`9aa19ca7`, review: no product must-fix): an untouched v2 save is not rewritten on quit, clearer defeat and area-cleared screens, W1 entry suite split into three scripts with all 54 cases.
+
+Open lanes, not merged:
+
+- `task/p1-wp07b` `babe975d`: gate requires all three W1 entry parts; plain text for a refused area. Developer tests were still running.
+- `task/p1-areas` `6dbed6b1`: Areas 02 and 03 runtime, live facade by area id, balance measurement. No report for round 2 yet, not reviewed.
+- `task/p1-area-view`: enemy, boss, telegraph and area visuals. Review of `e76e4b43` FAIL with one must-fix (area dressing set only by the first combat row). Fix round 1 is running on top of `1d3ce767`.
+
+Before Areas 02 and 03 are playable: review the areas lane; switch the composition to `AreaCatalog` (set `run_area_binder`, build the session from the area content, bind `configure_run` so a boss clear is recorded); store clears, unlocks and the first-clear reward; register `V101_LOOP_AREA_RUNTIME`, `V101_LOOP_BOSSES` and `V101_LOOP_AREA_VIEW`; full gate; rendered playtest of both areas.
+
+Owner decisions: difficulty of Areas 02 and 03 at their gates (starter weapon without wearables needs about level 18 and 29), and the Spitter `engage_radius` 240, which is not in the spec.
 
 **Next, in order**
 
