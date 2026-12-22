@@ -6,6 +6,7 @@ const AREA_IDS: Array[StringName] = [&"area_01", &"area_02", &"area_03", &"area_
 		&"area_05", &"area_06", &"area_07", &"area_08"]
 const _AREA_NAMES: Array[String] = ["Ashen Outskirts", "Hollow Marsh", "Bone Quarry"]
 const _BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"quarry_colossus"]
+const _BOSS_NAMES: Array[String] = ["Hollow Warden", "Mire Matron", "Quarry Colossus"]
 const _ROSTERS: Array[Array] = [
 	[&"grunt", &"swarmer", &"brute"], [&"grunt", &"swarmer", &"brute", &"spitter"],
 	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"spitter"]]
@@ -23,6 +24,19 @@ const _ARENA_SHELL_ID: StringName = &"arena_default"
 ## Boss identity shared by rewards and targeting; every authored area boss.
 static func is_boss_id(id: StringName) -> bool:
 	return _BOSSES.has(id)
+
+## Display name of an authored boss; empty for any other enemy.
+static func boss_display_name(id: StringName) -> String:
+	var index := _BOSSES.find(id)
+	return "" if index < 0 else _BOSS_NAMES[index]
+
+## The catalog the live composition plays: every populated area is playable.
+static func live() -> AreaCatalog:
+	var catalog := production()
+	if catalog != null:
+		for area: AreaDefinition in catalog.areas:
+			area.playable = area.populated
+	return catalog
 
 static func production() -> AreaCatalog:
 	var catalog := AreaCatalog.new()
@@ -133,6 +147,7 @@ static func _area_definitions() -> Array[AreaDefinition]:
 		area.currency_mult_bps = _CURRENCY[index]
 		area.enemy_cap = _CAP[index]
 		area.boss_id = _BOSSES[index]
+		area.boss_display_name = _BOSS_NAMES[index]
 		area.populated = true
 		result.append(area)
 	return result

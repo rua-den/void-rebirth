@@ -34,6 +34,7 @@ var xp_mult_bps: int = 10000
 var currency_mult_bps: int = 10000
 var item_tier_rule: Array[Dictionary] = []
 var boss_id: StringName = &"hollow_warden"
+var boss_display_name: String = "Hollow Warden"
 
 
 static func create(p_id: StringName, p_order: int, p_playable: bool, p_display_name: String) -> AreaDefinition:

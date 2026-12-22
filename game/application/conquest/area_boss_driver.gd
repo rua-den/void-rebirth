@@ -41,6 +41,16 @@ func reset() -> void:
 	_add_counter = 0
 
 
+## One pre-spawn step of an authored boss fight, starting it on first sight of the boss.
+## Returns the adds to enqueue.
+func drive(boss_id: StringName, boss_ref: ActorRef, session: CombatSession, result: StepResult,
+		player: ActorRef, wave: int) -> Array[WaveEntry]:
+	if not is_active():
+		start(AreaBossContent.record(boss_id), boss_ref)
+	return step(session.host(), result, player, wave,
+		func(spawn_id: StringName) -> ActorRef: return session.spawner().actor_for(spawn_id))
+
+
 func is_active() -> bool:
 	return not _record.is_empty()
 

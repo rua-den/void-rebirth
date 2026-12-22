@@ -31,6 +31,37 @@ func is_stock() -> bool:
 	return area.id == &"area_01"
 
 
+## Area 01 keeps the caller's terminal wave; later areas use their row.
+func final_wave(requested: int) -> int:
+	return requested if is_stock() else area.final_wave
+
+
+## 0 keeps the spawner's own cap.
+func enemy_cap_override() -> int:
+	return 0 if is_stock() else area.enemy_cap
+
+
+func heal_pct() -> int:
+	return WaveFixture.HEAL_PCT if is_stock() else area.heal_pct
+
+
+## Entries of the run's current wave: boss, ordinary or farm.
+func entries(run: ConquestRun, rng: RandomNumberGenerator) -> Array[WaveEntry]:
+	if run.is_boss_wave():
+		return WaveSchedule.build_boss(run.wave, rng) if is_stock() else boss_entries(run.wave)
+	if is_stock():
+		return WaveSchedule.build_ordinary(area.farm_wave if run.farm else run.wave, run.cycle, rng)
+	return ordinary_entries(run.wave, run.cycle)
+
+
+## Typed stat rows of a wave-scaled or enraged enemy.
+func phase_rows(definition_id: StringName, wave: int, enraged: bool,
+		diag: ValidationResult) -> Array[TypedStatContribution]:
+	if is_stock():
+		return V101W1BattleContent.enemy_phase_rows(definition_id, wave, enraged, diag)
+	return EnemyArchetypeContent.phase_rows(area.id, definition_id, wave, diag)
+
+
 ## Boss wave of Area 02+: the boss alone at top center; adds are scripted by its record.
 func boss_entries(wave: int) -> Array[WaveEntry]:
 	var entry := WaveEntry.create(StringName("w%dc0boss" % wave), area.boss_id, 0)
