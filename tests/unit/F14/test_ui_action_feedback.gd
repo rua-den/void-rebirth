@@ -39,7 +39,7 @@ func test_queued_rejection_and_checkpoint_failure_never_show_success() -> void:
 	ui.call("_dispatch", Callable(source, "issue"), "Equipment updated")
 	ui.call("_on_rejected", 42, &"equip", &"inventory_full")
 	ui.call("_on_action_completed", 42, &"equip", false, &"inventory_full")
-	assert_true(String(ui.get("_feedback")).contains("INVENTORY FULL"))
+	assert_true(String(ui.get("_feedback")).contains("Pack is full. Free a slot first."))
 	assert_false(String(ui.get("_feedback")).contains("Equipment updated"))
 	source.result = {"action_id": 43, "accepted": true, "reason": &"ok"}
 	ui.set("_last_model", {"save_notice": "Save failed: disk full"})

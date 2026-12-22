@@ -1,0 +1,326 @@
+extends GutTest
+## Rendered-playtest UI defects, round 3: player-facing names, keyboard walk of the Pack,
+## loadout rejections, the found-item card, locked Rank I, debug captions and message expiry.
+
+const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
+const Chips = preload("res://game/presentation/hud/toast_chips.gd")
+const Strip = preload("res://game/presentation/hud/toast_strip.gd")
+const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const DIR := "user://saves_v101/w2_ui_round3_test/"
+const ARROWS: Array[Key] = [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
+
+var _main: Control
+var _view: SubViewport
+var _quit_policy: bool
+var _catalog: Dictionary
+var _store: ProfileSaveStore
+## Product save directory this test found empty and may therefore clean.
+var _owned := ""
+
+
+class DebugMain extends "res://tests/support/v101_mvp_scene_fixture.gd":
+	func _launch_user_args() -> PackedStringArray:
+		return PackedStringArray(["--debug-hud"])
+
+
+class ProductMain extends "res://game/presentation/mvp/mvp_main.gd":
+	func _launch_user_args() -> PackedStringArray:
+		return PackedStringArray()
+
+
+func before_each() -> void:
+	_quit_policy = get_tree().auto_accept_quit
+	DirAccess.make_dir_recursive_absolute(DIR)
+	_clear()
+	_catalog = V101W1BattleContent.item_catalog()
+	# Test-only affix, as in the wearable view tests: an admitted bronze wand needs one.
+	var wand: V101ItemTemplate = _catalog[&"w1_starter_wand"]
+	wand.affix_rules.append(ItemRollRule.create(&"bronze", &"test_vitality", StatRegistry.MAX_HP,
+		StatRegistry.PERCENT_BPS, 350, 350))
+	var diag := ValidationResult.new()
+	_store = ProfileSaveStore.create_v101(_catalog, diag, DIR)
+	assert_not_null(_store, diag.summary())
+
+
+func after_each() -> void:
+	if is_instance_valid(_main):
+		_main.free()
+	if is_instance_valid(_view):
+		_view.free()
+	get_tree().auto_accept_quit = _quit_policy
+	_clear()
+	DirAccess.remove_absolute(DIR)
+	if not _owned.is_empty():
+		for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME, ProfileSaveStore.TEMP_NAME]:
+			if FileAccess.file_exists(_owned + name):
+				DirAccess.remove_absolute(_owned + name)
+		_owned = ""
+
+
+## Product save directories belong to the owner: take one only inside the runner's
+## disposable root and only while no save exists anywhere (never delete a found file).
+func _guard(directory: String) -> bool:
+	var expected := OS.get_environment("VOID_BOOTSTRAP_ISOLATED_USER").simplify_path().trim_suffix("/")
+	var actual := ProjectSettings.globalize_path("user://").simplify_path().trim_suffix("/")
+	var isolated := expected.is_absolute_path() and actual == expected \
+		and actual.get_file().begins_with("void-rebirth-test-")
+	assert_true(isolated, "Use only the pinned runner's disposable save namespace.")
+	if not isolated:
+		return false
+	for path: String in [V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY,
+			ProfileSaveStore.V101_DIRECTORY, "user://saves/"]:
+		var empty := not DirAccess.dir_exists_absolute(path) or DirAccess.get_files_at(path).is_empty()
+		assert_true(empty, "Existing save: " + path)
+		if not empty:
+			return false
+	_owned = directory
+	return true
+
+
+func _clear() -> void:
+	for file: String in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR + file)
+
+
+func _runtime() -> V101ProfileRuntime:
+	var diag := ValidationResult.new()
+	var pilot := V101ConquestRewards.create_representative_pilot(_catalog, diag)
+	var runtime := V101ProfileRuntime.create(_store, _catalog, diag, pilot)
+	assert_not_null(runtime, diag.summary())
+	assert_true(runtime.initialize(539316520).has_profile())
+	return runtime
+
+
+## Adds `count` test wands to the Pack of the disposable profile and reopens it.
+func _with_wands(count: int) -> V101ProfileRuntime:
+	var runtime := _runtime()
+	var diag := ValidationResult.new()
+	var profile := runtime.snapshot()
+	var owner := V101ItemWireCodec.decode(profile, _catalog, diag)
+	for index: int in count:
+		owner = owner.stage_admit(&"char_1", &"w1_starter_wand", &"bronze",
+			V101W1BattleContent.starter_main_rolls(&"wand"),
+			[ItemRolledValue.create(&"test_vitality", StatRegistry.MAX_HP, StatRegistry.PERCENT_BPS, 350)], diag)
+		assert_not_null(owner, diag.summary())
+	profile.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(owner, &"char_1"), true)
+	assert_true(_store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	return _runtime()
+
+
+func _open(runtime: V101ProfileRuntime, script: Script = Fixture) -> void:
+	_view = SubViewport.new()
+	_view.size = Vector2i(1920, 1080)
+	add_child(_view)
+	_main = MAIN.instantiate() as Control
+	_main.set_script(script)
+	assert_true(bool(_main.call("inject_fixture", null, runtime)))
+	_view.add_child(_main)
+	await _settle()
+
+
+func _settle() -> void:
+	for frame: int in 3:
+		await get_tree().process_frame
+
+
+func _node(id: String) -> Control:
+	for node: Node in _main.find_children(id, "Control", true, false):
+		if not node.is_queued_for_deletion():
+			return node as Control
+	return null
+
+
+func _press(id: String) -> void:
+	var button := _node(id) as Button
+	assert_not_null(button, id)
+	if button != null:
+		button.pressed.emit()
+	await _settle()
+
+
+func _key(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		_view.push_input(event)
+	await get_tree().process_frame
+
+
+func _focused() -> String:
+	var focus := _view.gui_get_focus_owner()
+	return String(focus.name) if focus != null else ""
+
+
+func _walk(from: String, keys: Array) -> String:
+	_node(from).grab_focus()
+	await get_tree().process_frame
+	for code: Key in keys:
+		await _key(code)
+	return _focused()
+
+
+func test_every_live_template_has_a_player_name() -> void:
+	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		var expected := String(family).capitalize()
+		assert_eq(ItemNames.of(String(V101W2TrialWeaponDefinitions.schema2_template_id(family))), expected)
+		assert_eq(ItemNames.of("w2_trial_" + String(family)), expected)
+		assert_eq(FxLayer.humanize(String(V101W2TrialWeaponDefinitions.schema2_template_id(family))), expected)
+	for slot: StringName in V101W2WearableVisuals.SLOTS:
+		assert_eq(ItemNames.of(String(V101W2WearableVisuals.template_id(slot))), V101W2WearableVisuals.NAMES[slot])
+	var catalog := V101W1BattleContent.item_catalog()
+	for id: StringName in catalog:
+		var shown := ItemNames.of(String(id))
+		assert_false(shown.contains("W1") or shown.contains("W2") or shown.contains("_"), shown)
+	assert_eq(ItemNames.of("patched_hide"), "Patched Hide")
+	assert_eq(ItemNames.of(""), "Item")
+
+
+func test_arrow_keys_walk_the_grid_and_reach_every_control() -> void:
+	await _open(_with_wands(14))
+	await _press("MenuInventory")
+	var cells: Array = _node("PackGrid").get_children().map(func(c: Node) -> String: return String(c.name))
+	assert_gt(cells.size(), 12, "Three rows are needed.")
+	assert_eq(await _walk(cells[0], [KEY_RIGHT]), cells[1])
+	assert_eq(await _walk(cells[1], [KEY_LEFT]), cells[0])
+	assert_eq(await _walk(cells[0], [KEY_LEFT]), cells[0], "The left edge keeps the focus.")
+	assert_eq(await _walk(cells[1], [KEY_DOWN]), cells[7])
+	assert_eq(await _walk(cells[7], [KEY_UP]), cells[1])
+	assert_eq(await _walk(cells[0], [KEY_UP]), "PackClose")
+	assert_eq(await _walk(cells[11], [KEY_DOWN]), cells[cells.size() - 1], "A short last row is still reached.")
+	assert_true((await _walk(cells[5], [KEY_RIGHT])).begins_with("Equip_"), "Right edge leads to the actions.")
+	_node(cells[3]).grab_focus()
+	await _key(KEY_ENTER)
+	var view: RefCounted = _node("PackPopup").get_meta("pack_view")
+	assert_eq(view.get("selected_id"), String(cells[3]).trim_prefix("Item_"), "Enter selects.")
+
+	# Breadth-first over real key events: everything must be reachable from one cell.
+	var seen := {cells[0]: true}
+	var queue: Array = [cells[0]]
+	while not queue.is_empty():
+		var from: String = queue.pop_front()
+		for code: Key in ARROWS:
+			if _node(from) == null:
+				break
+			var to: String = await _walk(from, [code])
+			assert_ne(to, "", "%s + %d lost the focus" % [from, code])
+			if not to.is_empty() and not seen.has(to):
+				seen[to] = true
+				queue.append(to)
+	for id: String in cells:
+		assert_true(seen.has(id), "reachable: " + id)
+	for id: String in ["PackClose", "Inspect_item_1", "Unequip_weapon"]:
+		if _node(id) != null:
+			assert_true(seen.has(id), "reachable: " + id)
+	assert_true(seen.keys().any(func(id: String) -> bool: return id.begins_with("Deposit_")), "Item actions.")
+
+
+func test_full_pack_disables_unequip_with_a_reason() -> void:
+	var runtime := _with_wands(1)
+	await _open(runtime)
+	await _press("MenuInventory")
+	var first := String(_node("PackGrid").get_child(0).name)
+	await _press(first)
+	await _press("Equip_" + first.trim_prefix("Item_"))
+	assert_false((_node("Unequip_weapon") as Button).disabled)
+	_main.free()
+	_view.free()
+	await _open(_with_wands(V101ProfileItems.PACK_CAPACITY - _runtime().inventory_ids().size()))
+	await _press("MenuInventory")
+	var unequip := _node("Unequip_weapon") as Button
+	assert_true(unequip.disabled)
+	assert_eq(unequip.tooltip_text, "Pack is full. Free a slot to unequip.")
+	assert_eq((_node("UnequipFullHint") as Label).text, "Pack is full. Free a slot to unequip.")
+
+
+func test_loadout_stash_and_salvage_rejections_are_sentences() -> void:
+	await _open(_runtime())
+	for row: Array in [[&"equip", &"inventory_full"], [&"unequip", &"inventory_full"],
+			[&"deposit", &"inventory_full"], [&"withdraw", &"loadout_scope_mismatch"],
+			[&"equip", &"ineligible_item"], [&"unequip", &"profile_command_failed"],
+			[&"request_pack_salvage", &"salvage_stale"], [&"confirm_pack_salvage", &"salvage_not_saved"]]:
+		_main.call("_on_rejected", 1, row[0], row[1])
+		var shown := String(_main.get("_feedback"))
+		assert_false(shown.contains("REJECTED") or shown.contains("_") or shown.contains(String(row[0]).to_upper()), shown)
+		assert_true(shown.ends_with("."), shown)
+
+
+func test_found_and_lost_items_get_a_readable_card() -> void:
+	var strip: Control = add_child_autofree(Strip.new())
+	var size_before := strip.get_combined_minimum_size()
+	var model := Chips.new()
+	model.push_reward(0, 100, 100, {"id": "item_9", "family": "sword", "name": "Sword"}, 0, 0)
+	model.resolve_qualities([{"item_instance_id": "item_9", "quality_id": "silver"}])
+	strip.call("show_chips", model.view(1), model.plain_text(), 1.0)
+	var card: Control = strip.find_child("ItemCard", false, false)
+	assert_true(card.visible)
+	assert_eq((card.find_children("*", "Label", true, false)[0] as Label).text, "Sword")
+	assert_eq((card.find_children("*", "Label", true, false)[1] as Label).text, "Found · Silver")
+	assert_eq((card.find_children("*", "Label", true, false)[0] as Label).get_theme_color("font_color"),
+		GearIcon.QUALITY_TINTS["silver"])
+	assert_not_null((card.find_children("*", "TextureRect", true, false)[0] as TextureRect).texture)
+	assert_eq(strip.get_combined_minimum_size(), size_before, "The footer slot keeps its size.")
+	model.push_reward(10000, 100, 100, {"id": "x", "family": "wand", "name": "Wand"}, 0, 0, Chips.WARN_FULL)
+	assert_eq(model.view(10001)["card"]["name"], "Wand")
+	assert_eq(model.view(10001)["card"]["line"], "Pack full, lost")
+	assert_false(model.view(10001).has("item0"), "A lost item is never listed as found.")
+	model.push_reward(20000, 100, 100, {}, 0, 0, Chips.WARN_FULL)
+	assert_eq(model.view(20001)["card"]["line"], "Pack full, lost")
+	strip.call("show_text", "Paused")
+	assert_false(card.visible)
+
+
+func test_locked_rank_button_is_secondary_and_unlocked_keeps_the_full_style() -> void:
+	var widgets := Widgets.new()
+	var locked: Button = autofree(widgets._button("CHOOSE RANK I CLASS", func() -> void: pass))
+	MenuScreen.style_rank_button(locked, widgets, {"level": 3, "rank_id": "base"})
+	assert_not_null(locked.find_child("RankRequirement", false, false))
+	assert_not_null(locked.icon)
+	assert_false(locked.disabled, "Still reachable.")
+	var open: Button = autofree(widgets._button("CHOOSE RANK I CLASS", func() -> void: pass))
+	MenuScreen.style_rank_button(open, widgets, {"level": 30, "rank_id": "base",
+		"foundation_state": "durable_clear", "rank1_gate_met": true})
+	assert_null(open.find_child("RankRequirement", false, false))
+	assert_null(open.icon)
+
+
+func test_model_message_expires_and_empty_gear_tiles_show_slot_glyphs() -> void:
+	await _open(_with_wands(1))
+	assert_not_null(_main.find_child("EmptySlotGlyph", true, false))
+	await _press("MenuInventory")
+	var first := String(_node("PackGrid").get_child(0).name)
+	await _press(first)
+	await _press("Equip_" + first.trim_prefix("Item_"))
+	var status := _main.get("_status") as Label
+	assert_eq(status.text, "Equipment updated")
+	_main.set("_feedback_expires_msec", 0)
+	_main.call("_process", 0.0)
+	assert_eq(status.text, "", "The expired message does not come back from the model.")
+	var copy := _node("PackGrid")
+	if copy != null and copy.get_child_count() > 0:
+		var cell := copy.get_child(0) as Control
+		var label := cell.find_child("ItemCopyNumber", false, false) as Control
+		assert_lte(label.position.y + label.size.y, cell.size.y - 5.0, "#N stays inside the selected frame.")
+
+
+func test_debug_captions_are_hidden_in_normal_play_and_shown_with_the_flag() -> void:
+	if not _guard(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY):
+		return
+	_main = MAIN.instantiate() as Control
+	_main.set_script(ProductMain)
+	add_child(_main)
+	await _settle()
+	var marker := _node("W2PlaytestNotice")
+	assert_not_null(marker)
+	assert_false(marker.visible)
+	var rank := _node("OpenFirstAdvancement") as Button
+	assert_not_null(rank.find_child("RankRequirement", false, false), "A fresh profile is locked.")
+	assert_eq(_main.call("_debug_labels"), false)
+	var debug: Control = autofree(DebugMain.new())
+	assert_eq(debug.call("_debug_labels"), true)
