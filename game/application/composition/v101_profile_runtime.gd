@@ -854,6 +854,38 @@ func has_reward_pilot() -> bool:
 	return _reward_pilot != null or _w2_memory_rewards != null
 
 
+## Reservation for a run that replaces the current one, taken before that run is torn down.
+## Unlike reserve_attempt, nothing in memory changes unless both recoverable copies hold the new
+## high-water mark, so a failed write leaves the current attempt able to earn and save.
+func reserve_attempt_ahead(expected_revision: int, diag: ValidationResult) -> int:
+	_settle()
+	if not _check_menu(expected_revision, true, diag) or not can_start_conquest():
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attempt", "Select Base and equip a W1 weapon.")
+		return 0
+	if _w2_playtest != null:
+		if playtest_binding(diag) == null:
+			if diag.is_valid():
+				diag.add(V101LoadoutTransaction.CODE_SCOPE, "w2_playtest", "attempt", "No complete equipped W2 binding.")
+			return 0
+		_w2_reward_binding_sealed = true
+	var attempt := int(selected_row()["attempt_counter"]) + 1
+	if not SaveWireNumbers.is_safe_integer(attempt):
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "attempt", "Attempt counter exhausted.")
+		return 0
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(selected_id())]["attempt_counter"] = attempt
+	for copy: int in 2: # Primary, then the write that rotates it into the backup.
+		var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+		diag.merge(saved.diagnostics)
+		if not saved.succeeded():
+			return 0
+	_publish(candidate, _items, _revision + 1, true)
+	# Retiring older receipts is housekeeping: the next checkpoint retries it.
+	_checkpoint_receipt_prefix(_receipt_count())
+	return attempt
+
+
 ## D11 phase 5(b)/(c): accepted kills and any level reconciliation publish
 ## once in memory. D07 checkpoint_current persists this whole state later.
 func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player: ActorRef,

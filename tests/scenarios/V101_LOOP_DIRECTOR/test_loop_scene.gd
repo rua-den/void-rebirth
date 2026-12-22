@@ -137,6 +137,26 @@ func test_banner_offers_go_and_stay_and_the_chip_after_it() -> void:
 	assert_false((panel.find_child("LoopStrip", true, false) as Control).visible, "Hidden under the Pack.")
 
 
+## A death with the combat Pack open closes it, so the countdown and CANCEL stay in view.
+func test_death_with_the_pack_open_shows_the_countdown_and_a_modest_retry_button() -> void:
+	if not _guard():
+		return
+	var game := await _launch()
+	assert_true(game.equip(&"item_1", game._v101.revision()).accepted)
+	await wait_process_frames(2)
+	await _press("StartRun")
+	await _press("CombatInventory")
+	assert_true(_main.get("_inventory_open"))
+	_die(game)
+	await wait_process_frames(3)
+	assert_false(_main.get("_inventory_open"))
+	assert_eq(_status_text(), "Retrying in 3 s  ·  retry 1 of 2")
+	assert_true(_button("LoopCancelRetry").is_visible_in_tree())
+	var retry := _button("RetryWave")
+	assert_eq(retry.get_theme_constant("icon_max_width"), 28)
+	assert_lt(retry.size.y, 90.0)
+
+
 func test_view_model_wording_for_each_state() -> void:
 	var loop := {"mode": "FARM", "retry_farm": false, "retry_ticks_left": 0, "death_streak": 3,
 		"banner_ticks_left": 0, "go_requested": false, "go_available": false, "target_name": "",

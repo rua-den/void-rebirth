@@ -6,6 +6,7 @@ const Plate = preload("res://game/presentation/hud/hud_plate.gd")
 
 const BOSS_ID: String = "hollow_warden"
 const SPEEDS: Array[int] = [1, 2, 4]
+const RETRY_ICON_EXTENT: int = 28
 const RENDER_FPS_UNAVAILABLE := "FPS —"
 
 ## Read-only combat status, icon first. Top row: player plate (upper left), wave plate (upper centre),
@@ -287,6 +288,8 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		var retry := widgets._button("RETRY", commands["retry"], true)
 		retry.name = "RetryWave"
 		retry.icon = Widgets.icon("retry")
+		# The source art is large; keep the glyph in proportion with the exit button.
+		retry.add_theme_constant_override("icon_max_width", RETRY_ICON_EXTENT)
 		retry.tooltip_text = "Retry this wave"
 		row.add_child(retry)
 		row.add_child(_exit_button(widgets, commands, typed, true))

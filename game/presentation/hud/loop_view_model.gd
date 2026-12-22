@@ -52,6 +52,10 @@ static func status(model: Dictionary) -> Dictionary:
 			view["text"] = "Boss rematch"
 		_:
 			view["text"] = "Auto run stopped" if app_state == "FAILED" else "Auto run off"
+			# Retries ran out with nothing to farm (T10): say why the run stopped.
+			if app_state == "FAILED" and String(loop.get("hint_id", "")) == "get_stronger":
+				view["text"] = "Get stronger, then push on"
+				view["alert"] = true
 	return view
 
 

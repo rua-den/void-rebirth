@@ -80,6 +80,9 @@ var _v101_live_swap: Dictionary = {}
 var _v101_live_swap_outcome: Dictionary = {}
 ## Loop Director delivery; null until the composition root hosts it (typed profile only).
 var loop: LoopDelivery
+## The one place a run learns its area: (director, area_id), called before every non-retry run
+## starts. Empty on the Area 01 route; area content binds here.
+var run_area_binder: Callable
 
 
 func _init(
@@ -153,7 +156,7 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 	loop.command_done()
 	# A death in the intermission after a boss kill leaves a boss run to "retry"; the area is
 	# already cleared, so the Director's Farm retry starts a farm run instead.
-	if command["kind"] == &"retry" and loop.state.mode == LoopDirectorState.Mode.FARM and not director.run.farm:
+	if command["kind"] == &"retry" and loop.farms_next() and not director.run.farm:
 		command["kind"] = &"farm"
 	if command["kind"] == &"retry":
 		var retried := _retry()
@@ -172,19 +175,39 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 		last_message = save_notice
 		_publish_state()
 		return _reject(&"loop_advance", &"save_failed")
-	var ended_swap := _leave_to_menu()
 	var area: StringName = command["area"]
+	# Reserve while the current run is still there to return to (LOOP_SYSTEMS 1.8a).
+	var captured := loop.capture()
+	var plan := loop.plan_start(area, command["kind"])
+	var reserved := 0
+	var diag := ValidationResult.new()
+	if not plan.is_empty():
+		loop.commit_start(plan) # The reservation write carries the new loop state.
+		reserved = _v101.reserve_attempt_ahead(_v101.revision(), diag)
+	if reserved < 1:
+		loop.recover(captured)
+		if from_death:
+			# A retry countdown still running will ask again by itself.
+			if loop.state.mode != LoopDirectorState.Mode.RETRY_COUNTDOWN:
+				loop.hold(command)
+		else:
+			loop.defer(command)
+		save_notice = "Save failed: %s" % diag.summary()
+		last_message = save_notice
+		_publish_state()
+		return _reject(&"loop_advance", &"save_failed")
+	var ended_swap := _leave_to_menu()
 	var result: Dictionary
-	if _world_selection.select(area) != WorldSelectionService.Result.OK:
+	if _select_run_area(area) != WorldSelectionService.Result.OK:
 		result = _reject(&"loop_advance", &"area_unavailable")
 	else:
 		selected_area_id = area
-		result = _start_run(_v101.revision(), command["kind"])
+		result = _start_run(_v101.revision(), command["kind"], reserved, plan)
 	if not result.accepted:
 		loop.menu()
 		_checkpoint("return_to_menu")
 		_publish_state()
-	elif from_death:
+	elif from_death and loop.state.hint_id == &"get_stronger":
 		last_message = "Get stronger. Farming %s." % loop.area_name(area)
 		_publish_state()
 	else:
@@ -501,7 +524,8 @@ func select_area(area_id: StringName) -> Dictionary:
 		return _reject(&"select_area", &"not_menu")
 	if _v101 != null and not _v101.has_selected_base():
 		return _reject(&"select_area", &"base_selection_required")
-	var result: WorldSelectionService.Result = _world_selection.select(area_id)
+	var result: WorldSelectionService.Result = _world_selection.select(area_id) if loop == null \
+		else _select_run_area(area_id)
 	if result != WorldSelectionService.Result.OK:
 		var reason: StringName = &"unknown_area"
 		if result == WorldSelectionService.Result.LOCKED_AREA:
@@ -523,7 +547,8 @@ func start_run(expected_revision: int = -1) -> Dictionary:
 	return _run_lifecycle_command(_start_run.bind(expected_revision))
 
 
-func _start_run(expected_revision: int, kind: StringName = &"") -> Dictionary:
+func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 0,
+		reserved_plan: Dictionary = {}) -> Dictionary:
 	if not _require_initialized(&"start_run"):
 		return _last_rejection()
 	if app_state != AppState.MENU:
@@ -540,15 +565,18 @@ func _start_run(expected_revision: int, kind: StringName = &"") -> Dictionary:
 		_select_character_runtime(selected_class_id)
 		_checkpoint("character_created")
 	_discard_confirmation.clear()
-	var plan: Dictionary = {}
+	var plan: Dictionary = reserved_plan
 	var previous_loop: LoopDirectorState
-	if loop != null and loop.active():
+	if loop != null and loop.active() and reserved == 0:
+		if _select_run_area(selected_area_id) != WorldSelectionService.Result.OK:
+			return _reject(&"start_run", &"area_unavailable")
 		plan = loop.plan_start(selected_area_id, kind)
 		if plan.is_empty():
 			return _reject(&"start_run", &"area_unavailable")
 		# Recorded before the reservation so its durable write carries the new loop state.
 		previous_loop = loop.commit_start(plan)
-	var reservation: Dictionary = _reserve_attempt(selected_class_id)
+	var reservation: Dictionary = {"ok": true, "attempt_id": reserved} if reserved > 0 \
+		else _reserve_attempt(selected_class_id)
 	if not reservation.ok:
 		if previous_loop != null:
 			loop.restore(previous_loop)
@@ -582,7 +610,16 @@ func _start_run(expected_revision: int, kind: StringName = &"") -> Dictionary:
 
 
 func retry() -> Dictionary:
-	return _run_lifecycle_command(_retry)
+	return _run_lifecycle_command(_retry_chosen)
+
+
+## The RETRY button. After a death in the post-boss intermission the area is cleared, so it
+## farms, exactly as the countdown does.
+func _retry_chosen() -> Dictionary:
+	if loop != null and loop.active() and app_state == AppState.FAILED and director.is_failed() \
+			and not director.run.farm and loop.farms_next():
+		return _run_loop_command(loop.farm_command())
+	return _retry()
 
 
 func _retry() -> Dictionary:
@@ -626,12 +663,12 @@ func _return_to_menu() -> Dictionary:
 		return _last_rejection()
 	if app_state == AppState.MENU:
 		return _reject(&"return_to_menu", &"not_running")
-	var previous_loop: LoopDirectorState = null if loop == null else loop.state
+	var captured: Dictionary = {} if loop == null else loop.capture()
 	if loop != null:
 		loop.menu()
 	if not _checkpoint("return_to_menu").succeeded():
 		if loop != null:
-			loop.restore(previous_loop)
+			loop.recover(captured)
 		save_notice = "%s  ·  Try Return to Menu again." % save_notice
 		last_message = save_notice
 		_publish_state()
@@ -1221,6 +1258,8 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	if _v101 != null:
 		_v101_live_weapon_source = candidate as WarriorController
 		_v101_weapon_view_guard = RefCounted.new()
+	if not is_retry and run_area_binder.is_valid():
+		run_area_binder.call(director, _world_selection.active_area_id)
 	if is_retry:
 		if not director.retry(_player):
 			return _abort_attempt_start()
@@ -1489,8 +1528,20 @@ func _select_v101_area() -> void:
 		if loop.active():
 			# A stored area that cannot run (an upgraded profile) resolves without rewriting unlocks.
 			var resumed := loop.resume_area()
-			if _world_selection.select(resumed) == WorldSelectionService.Result.OK:
+			if _select_run_area(resumed) == WorldSelectionService.Result.OK:
 				selected_area_id = resumed
+
+
+## Selection for a hosted loop. An AreaCatalog gates on the character level and on cleared
+## predecessors, so it reads the stored area rows and the level first.
+func _select_run_area(area: StringName) -> WorldSelectionService.Result:
+	if world_catalog is AreaCatalog and _v101 != null and _v101.has_selected_base():
+		var stored := WorldProgressionState.from_wire_snapshot(_v101.loop_world(), world_catalog)
+		if stored != null:
+			_world_state = stored
+			_world_selection = WorldSelectionService.new(world_catalog, _world_state)
+		_world_selection.set_character_level(int(_v101.selected_row().get("level", 1)))
+	return _world_selection.select(area)
 
 
 func _v101_menu_notice() -> String:

@@ -24,6 +24,12 @@ var _observed: Array[Dictionary] = []
 var _command: Dictionary = {}
 var _countdown_ticks: float = 0.0
 var _hold_seconds: float = 0.0
+## Selection facts that on_step needs, copied out of the profile once per revision.
+var _cache_key: Array = []
+var _cache_active: bool = false
+var _cache_settings: Dictionary = {}
+## Diagnostic: how often the character row was copied for `active` and `settings`.
+var profile_reads: int = 0
 
 
 func _init(p_catalog: WorldCatalog, p_runtime: V101ProfileRuntime) -> void:
@@ -36,7 +42,8 @@ func _init(p_catalog: WorldCatalog, p_runtime: V101ProfileRuntime) -> void:
 
 
 func active() -> bool:
-	return _runtime.has_selected_base()
+	_refresh_cache()
+	return _cache_active
 
 
 func reset() -> void:
@@ -45,13 +52,23 @@ func reset() -> void:
 	_command.clear()
 	_countdown_ticks = 0.0
 	_hold_seconds = 0.0
+	_cache_key.clear()
 
 
 func settings() -> Dictionary:
-	var stored: Dictionary = _runtime.loop_director_record().get("settings", {})
-	var result: Dictionary = Director.DEFAULT_SETTINGS.duplicate()
-	result.merge(stored, true)
-	return result
+	_refresh_cache()
+	return _cache_settings.duplicate()
+
+
+func _refresh_cache() -> void:
+	var key: Array = [_runtime.is_ready(), _runtime.selected_id(), _runtime.revision()]
+	if key == _cache_key:
+		return
+	_cache_key = key
+	profile_reads += 1
+	_cache_active = _runtime.has_selected_base()
+	_cache_settings = Director.DEFAULT_SETTINGS.duplicate()
+	_cache_settings.merge(_runtime.loop_director_record().get("settings", {}), true)
 
 
 func record() -> Dictionary:
@@ -112,6 +129,13 @@ func plan_start(area: StringName, kind: StringName = &"") -> Dictionary:
 	if not result.accepted:
 		return {}
 	var next: State = result.state
+	if kind == &"farm":
+		# A Director-issued farm (T10, T13, post-boss retry) is the same auto run: the death streak
+		# and its hint go with it. A menu START passes no kind and resets them.
+		next.death_streak = state.death_streak
+		next.hint_id = state.hint_id
+		if next.area_id == state.area_id:
+			next.farm_death_streak = state.farm_death_streak
 	return {"state": next, "farm": next.mode == State.Mode.FARM,
 		"rematch": next.mode == State.Mode.BOSS_REMATCH, "cleared": cleared, "wave": next.wave,
 		"final_wave": int(_areas[area]["final_wave"])}
@@ -132,6 +156,36 @@ func commit_start(plan: Dictionary) -> State:
 func restore(previous: State) -> void:
 	state = previous
 	_persist()
+
+
+## Everything a failed save must give back: the state and what is still due to run.
+func capture() -> Dictionary:
+	return {"state": state.copy(), "command": _command.duplicate(), "hold": _hold_seconds,
+		"countdown": _countdown_ticks}
+
+
+func recover(captured: Dictionary) -> void:
+	_command = (captured["command"] as Dictionary).duplicate()
+	_hold_seconds = captured["hold"]
+	_countdown_ticks = captured["countdown"]
+	restore((captured["state"] as State).copy())
+
+
+## True when the Director's next run of this area is a farm, although the failed run is not.
+func farms_next() -> bool:
+	return state.mode == State.Mode.FARM or (state.mode == State.Mode.RETRY_COUNTDOWN and state.retry_farm)
+
+
+func farm_command() -> Dictionary:
+	return {"kind": &"farm", "area": state.area_id, "rollback": state.copy(),
+		"character": _runtime.selected_id(), "attempt": _runtime.selected_attempt_counter()}
+
+
+## An advance that could not reserve its attempt stays on the running farm; the next farm
+## boundary asks for it again.
+func defer(command: Dictionary) -> void:
+	_command.clear()
+	restore((command["rollback"] as State).copy())
 
 
 ## A manual RETRY (the button) while the death screen shows. `run_*` describe the retried run.
@@ -165,7 +219,11 @@ func observe(type: StringName, wave: int, farm: bool) -> void:
 func on_step(failed: bool, run: ConquestRun) -> void:
 	var observed := _observed.duplicate()
 	_observed.clear()
-	if state.mode == State.Mode.IDLE_MENU or not active():
+	# Most steps carry nothing for the Director; leave before touching the profile.
+	if state.mode == State.Mode.IDLE_MENU \
+			or (observed.is_empty() and not failed and state.mode != State.Mode.ADVANCE_BANNER):
+		return
+	if not active():
 		return
 	var before := state.mode
 	var inputs: Array[State.Event] = []
@@ -369,6 +427,9 @@ func _deliver(effect: State.Effect, before: State) -> void:
 		&"retry", &"farm_retry":
 			_queue(&"retry", state.area_id, before)
 		&"fallback", &"farm_demote":
+			# T13 carries its hint on the effect only; keep it on the state so it can be shown.
+			if effect.hint_id != &"":
+				state.hint_id = effect.hint_id
 			_queue(&"farm", effect.target_area_id, before)
 			announced.emit({"type": "loop_fallback", "from_area": String(effect.area_id),
 				"to_area": String(effect.target_area_id), "hint_id": String(effect.hint_id)})
