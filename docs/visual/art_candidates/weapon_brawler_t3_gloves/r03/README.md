@@ -1,0 +1,7 @@
+# Brawler / gloves / Tier 3 / R03
+
+REVIEW_ONLY. NEW_GEOMETRY review-only; introduced 16 transparent-cell columns per side, exactly compensating each pivot x by 16 while keeping signed anatomical mounts and y=69, -90 degrees, .17/.17, single final rig reflection, and fixed layer orders. Foremost source alpha64 202, estimated wrist-to-front visual travel 7.2352, bounded by T1 7.5072. Source resized uniformly with no extra hand/action/physical rule. Left part is the registered reflection of the new original right graphic. No master/item ID or class/skill/collision integration is claimed.
+
+Alpha>=64 body read, same anatomy: {'knuckle_area_y110_185': 11470, 'knuckle_median_row': 153.0, 'exact_opaque_y': [10, 202], 'leading_point_world': 7.235200000000001, 'unchanged_physical_RL_wrist_anchor': True, 'baseline_T1_T2_T3_r01': [{'area': 21340, 'knuckle_area': 9774, 'median_row': 137.0, 'candidate_iou': 0.8428725701943844}, {'area': 20384, 'knuckle_area': 9804, 'median_row': 135.0, 'candidate_iou': 0.8332418394493476}, {'area': 15656, 'knuckle_area': 7365, 'median_row': 103.0, 'candidate_iou': 0.6798384645447045}], 'uniform_texture_scale_resize': 0.15897858319604613, 'translation_px': [22, 10]}. Raw reference is T2 R01 glove_r (first-party; SHA256 6eef8943f1f4a79c5b2e669e7cb72814e351b11e1ff1a394a1695f2c47a8a609). No generated alpha outside this raster; check near/far layering and HUD at 720/1080.
+
+R03 is documentation only: exact R02 art and fit, corrected stock comparison in style_review.md. No additional artwork or change to the measured candidate.
