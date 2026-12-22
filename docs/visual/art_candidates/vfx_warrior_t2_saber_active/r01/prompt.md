@@ -1,0 +1,9 @@
+# Exact generation prompts
+
+## concept_saber_t2_sweep_0
+
+ONE original solitary transparent fantasy RPG VFX phase cutout for VOID REBIRTH. Source role: saber, Crescent Slash, Tier 2, sweep. One broad SINGLE rising C-shaped saber cut accent, RIGHTMOST tip registered to imaginary endpoint, bright metal edge and crisp hollow inner curve. Not a literal blade. Forged-stone Tier 2 visual language: one bold beveled silhouette, one bronze-lilac edge glint, compact dark violet body and a chunky readable hotspot. Early narrow silhouette with compressed graphite/plum planes and pinpoint pale edge. Make clean MATERIAL energy shapes that survive a tiny 720p viewport. Only the effect, no characters, physical weapon, fantasy book, UI, hand, scene, floor, glow halo, light haze, watermark, text, sheets, event labels or other items. Sharp edges, clean contained alpha, full generous transparent margin. Not an image of a whole attack or an instructional diagram.
+
+## concept_saber_t2_sweep_1
+
+ONE original solitary transparent fantasy RPG VFX phase cutout for VOID REBIRTH. Source role: saber, Crescent Slash, Tier 2, sweep. One broad SINGLE rising C-shaped saber cut accent, RIGHTMOST tip registered to imaginary endpoint, bright metal edge and crisp hollow inner curve. Not a literal blade. Forged-stone Tier 2 visual language: one bold beveled silhouette, one bronze-lilac edge glint, compact dark violet body and a chunky readable hotspot. Visibly expanded peak silhouette with opening negative space, two robust sharply-lit facets, a bright compact core. Make clean MATERIAL energy shapes that survive a tiny 720p viewport. Only the effect, no characters, physical weapon, fantasy book, UI, hand, scene, floor, glow halo, light haze, watermark, text, sheets, event labels or other items. Sharp edges, clean contained alpha, full generous transparent margin. Not an image of a whole attack or an instructional diagram.
