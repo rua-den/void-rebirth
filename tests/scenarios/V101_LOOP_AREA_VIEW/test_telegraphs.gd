@@ -169,3 +169,24 @@ func test_pool_is_bounded_and_keeps_warnings_over_zones() -> void:
 		_apply(layer, Support.started(ImpactShape.circle(Vector2(i, 0), 40.0), 1, &"a", 100, 160, i + 1))
 	assert_eq(layer.active_count(), Layer.POOL_SIZE)
 	assert_eq(layer.get_child_count(), children)
+
+
+func test_full_pool_evicts_a_lingering_zone_before_any_warning() -> void:
+	var layer := _layer(101)
+	_apply(layer, Support.started(ImpactShape.circle(Vector2(0, 999), 40.0), 1, &"v101_mire_matron_lob", 100, 160, 1))
+	layer.observe_snapshot(Support.world(171, [[1, &"mire_matron"]]))
+	assert_true(layer.active_slots()[0].zone_live)
+	# Every later warning is older-or-newer than the zone; the oldest warning must survive.
+	for i: int in Layer.POOL_SIZE - 1:
+		_apply(layer, Support.started(ImpactShape.circle(Vector2(i, 0), 40.0), 1, &"a", 171, 231, i + 2))
+	assert_eq(layer.active_count(), Layer.POOL_SIZE)
+	_apply(layer, Support.started(ImpactShape.circle(Vector2(500, 0), 40.0), 1, &"a", 171, 231, 99))
+	assert_eq(layer.active_count(), Layer.POOL_SIZE)
+	var zones := 0
+	var sequences: Array[int] = []
+	for slot: Layer.Slot in layer.active_slots():
+		zones += 1 if slot.zone_live else 0
+		sequences.append(slot.sequence)
+	assert_eq(zones, 0, "the zone goes first")
+	assert_has(sequences, 2, "oldest warning kept")
+	assert_has(sequences, 99)

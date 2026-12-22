@@ -4,7 +4,7 @@ extends SceneTree
 ## ArenaView; lineups and crowds use synthetic snapshots. Run with APPDATA/LOCALAPPDATA pointed
 ## at a throwaway folder whose path contains "scratchpad" (the rig writes a profile there).
 ## Usage: godot --path . --rendering-driver opengl3 --resolution 1280x720 \
-##   -s res://tools/visual/capture_area_view.gd -- <out-dir> [lineup|boss|spit|shapes|crowd|cards|bench ...]
+##   -s res://tools/visual/capture_area_view.gd -- <out-dir> [lineup|boss|spit|shapes|edge|crowd|cards|bench ...]
 
 # Loaded at run time: the tool must not compile test or game scripts before autoload-free startup.
 var _rig_script: GDScript
@@ -41,7 +41,7 @@ func _run() -> void:
 	_tag = "%dx%d" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y]
 	var modes: PackedStringArray = args.slice(1)
 	if modes.is_empty():
-		modes = PackedStringArray(["lineup", "boss", "spit", "shapes", "crowd", "cards", "bench"])
+		modes = PackedStringArray(["lineup", "boss", "spit", "shapes", "edge", "crowd", "cards", "bench"])
 	for mode: String in modes:
 		match mode:
 			"lineup":
@@ -53,6 +53,10 @@ func _run() -> void:
 				await _spit()
 			"shapes":
 				await _shapes()
+			"edge":
+				await _edge(&"area_03", &"quarry_colossus", &"v101_quarry_colossus_slam_wide")
+				await _edge(&"area_02", &"mire_matron", &"v101_mire_matron_lob_five")
+				await _edge(&"area_03", &"quarry_colossus", &"v101_quarry_colossus_slam_wide", 1.0)
 			"crowd":
 				for area: StringName in [&"area_01", &"area_02", &"area_03"]:
 					await _crowd(area, true)
@@ -228,6 +232,68 @@ func _shapes() -> void:
 		_view.present_frame(0.0)
 		await _frames(4)
 		await _shot("shapes-%s" % area)
+
+
+## The real combat screen (MvpMain, HUD and boss-safe fit) with an area boss against the top
+## (side -1) or bottom (1) spawn edge. The live menu cannot enter these areas, so the model and actors are synthetic.
+func _edge(area: StringName, boss_id: StringName, action_id: StringName, side: float = -1.0) -> void:
+	if _view != null:
+		_view.free()
+		_view = null
+	var route := GDScript.new()
+	route.source_code = """extends "res://game/presentation/mvp/mvp_main.gd"
+func _launch_user_args() -> PackedStringArray:
+	return PackedStringArray()
+func _launch_engine_args() -> PackedStringArray:
+	return PackedStringArray()
+"""
+	route.reload()
+	var main: Control = (load("res://game/presentation/mvp/mvp_main.tscn") as PackedScene).instantiate()
+	main.set_script(route)
+	root.add_child(main)
+	var game: Object = main.get("_game")
+	main.set_process(false)
+	game.call("clock").set_process(false)
+	await _frames(3)
+	var row: Dictionary = AreaBossContent.record(boss_id)
+	var at := Vector2(0, side * (330.0 - float(row["radius"])))
+	var model: Dictionary = (game.call("get_read_model") as Dictionary).duplicate(true)
+	model.merge({"app_state": "RUNNING", "area_id": String(area), "area_name": load("res://game/presentation/environment/area_theme.gd").display_name(area), "run_mode": "CONQUEST", "wave": 21,
+		"wave_total": 21, "generation": 3, "attempt_id": 1, "player": {"hp": 700, "max_hp": 900},
+		"boss": {"present": true, "definition_id": String(boss_id), "display_name": "",
+			"hp": int(row["max_hp"]) * 7 / 10, "max_hp": row["max_hp"], "enraged": false, "position": at}}, true)
+	main.call("_on_state_changed", model)
+	await _frames(8)
+	var view: ArenaView = main.get("_arena_view")
+	var actors: Array[CombatantSnapshot] = [_player(at + Vector2(30, -70 * side)), _actor(1, boss_id, at)]
+	view.render(_support.snapshot(actors, 101))
+	var action: Dictionary = row["actions"][action_id]
+	var center: Vector2 = at if action["center_source"] else at + Vector2(30, -70 * side)
+	var shape := ImpactShape.circle(center, action["radius"])
+	if not (action["offsets"] as Array).is_empty():
+		shape = shape.repeated(PackedVector2Array(action["offsets"]))
+		shape.facing = Vector2(0, -side)
+	var event := SimEvent.create(SimEvent.ACTION_STARTED, 1, 100, ActorRef.create(3, 1), ActorRef.create(3, 900), 0, 1, &"c")
+	event.typed = true
+	event.action_sequence = 1
+	event.action_def_id = action_id
+	event.start_tick = 100
+	event.release_tick = 160
+	event.area_shape = shape
+	event.area_warning_tick = 100
+	event.area_impact_tick = 160
+	var result := StepResult.new()
+	result.tick = 100
+	result.generation = 3
+	result.attempt_id = 1
+	result.character_id = &"c"
+	result.events.append(event)
+	view.apply_typed_combat_events(CombatVisualProjection.resolved_events(result))
+	view.render(_support.snapshot(actors, 136))
+	view.present_frame(0.0)
+	await _frames(4)
+	await _shot("edge-%s-%s-%s" % [area, boss_id, "top" if side < 0.0 else "bottom"])
+	main.free()
 
 
 func _crowd_actors(area: StringName, count: int, shift: float) -> Array[CombatantSnapshot]:

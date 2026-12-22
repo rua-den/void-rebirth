@@ -95,6 +95,7 @@ var _static_cache_requested: bool = false
 var _back_cache: StaticPaintCache
 var _front_cache: StaticPaintCache
 var _cache_revision: int = 0
+var _builds: int = 0
 
 
 func _init() -> void:
@@ -298,6 +299,11 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 	_speed = maxi(speed, 1)
 
 
+## Full layout builds so far.
+func build_count() -> int:
+	return _builds
+
+
 func layout_signature() -> String:
 	return _layout.signature()
 
@@ -356,6 +362,7 @@ func _update_processing() -> void:
 
 
 func _rebuild() -> void:
+	_builds += 1
 	_layout = EnvironmentLayout.build(_bounds, _seed, _quality == Quality.LOW)
 	AreaTheme.apply(_layout, _area)
 	for s: Sprite2D in _glow_sprites:

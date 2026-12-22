@@ -4,15 +4,22 @@ extends RefCounted
 
 const MARSH: StringName = &"area_02"
 const QUARRY: StringName = &"area_03"
-const NAMES: Dictionary = {MARSH: "Hollow Marsh", QUARRY: "Bone Quarry"}
+static var _names: Dictionary = {}
 
 
 static func has_theme(area_id: StringName) -> bool:
-	return NAMES.has(area_id)
+	return area_id == MARSH or area_id == QUARRY
 
 
+## The catalog owns the names; it is built once.
 static func display_name(area_id: StringName) -> String:
-	return String(NAMES.get(area_id, ""))
+	if not has_theme(area_id):
+		return ""
+	if _names.is_empty():
+		var catalog := AreaCatalog.production()
+		for id: StringName in [MARSH, QUARRY]:
+			_names[id] = catalog.find(id).display_name
+	return _names[area_id]
 
 
 static func apply(layout: EnvironmentLayout, area_id: StringName) -> void:
@@ -130,17 +137,39 @@ static func _quarry(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> vo
 	layout.ring_color = Color("d8c597")
 	_tint_stones(layout, Color("575044"), 0.7, Color("b9ae93"))
 	layout.cracks_hi.clear()
-	# Saw cuts where blocks were lifted out of the pit floor.
+	# Saw cuts where blocks were lifted out of the pit floor: walls seen into the hole, a sawn
+	# back face and a lit front lip.
 	for spot: Vector3 in [Vector3(-0.66, -0.4, 150), Vector3(0.55, -0.55, 120), Vector3(0.68, 0.42, 160), Vector3(-0.55, 0.55, 130)]:
 		var at := c + Vector2(spot.x * half.x, spot.y * half.y)
-		var w: float = spot.z
-		var h: float = spot.z * 0.52
-		var pit := PackedVector2Array([at + Vector2(-w, -h) * 0.5, at + Vector2(w, -h) * 0.5, at + Vector2(w, h) * 0.5, at + Vector2(-w, h) * 0.5])
-		var ledge := PackedVector2Array([pit[0], pit[1], pit[1] + Vector2(-7, 11), pit[0] + Vector2(7, 11)])
-		var outline := pit.duplicate()
-		outline.append(pit[0])
-		var polys: Array[PackedVector2Array] = [pit, ledge]
-		var colors: Array[Color] = [Color(0.16, 0.14, 0.12, 0.62), Color(0.07, 0.06, 0.05, 0.7)]
+		var w: float = spot.z * 0.5
+		var h: float = spot.z * 0.26
+		var a := at + Vector2(-w, -h)
+		var b0 := at + Vector2(w, -h)
+		var cc := at + Vector2(w, h)
+		var d := at + Vector2(-w, h)
+		# Floor of the cut, lower than the rim.
+		var fa := a + Vector2(11, 26)
+		var fb := b0 + Vector2(-11, 26)
+		var fc := cc + Vector2(-5, -3)
+		var fd := d + Vector2(5, -3)
+		var polys: Array[PackedVector2Array] = [PackedVector2Array([a, b0, fb, fa]), PackedVector2Array([a, fa, fd, d]),
+			PackedVector2Array([fb, b0, cc, fc]), PackedVector2Array([fa, fb, fc, fd]), PackedVector2Array([d, fd, fc, cc]),
+			PackedVector2Array([d + Vector2(-3, 0), cc + Vector2(3, 0), cc + Vector2(1, 6), d + Vector2(-1, 6)]),
+			PackedVector2Array([fa, fb, fb + Vector2(-3, 9), fa + Vector2(3, 9)])]
+		var colors: Array[Color] = [Color(0.36, 0.32, 0.26), Color(0.25, 0.22, 0.18), Color(0.13, 0.11, 0.09),
+			Color(0.09, 0.08, 0.07), Color(0.18, 0.16, 0.13), Color(0.62, 0.57, 0.47), Color(0.03, 0.02, 0.02, 0.7)]
+		var grooves: int = int(w / 14.0)
+		for i: int in range(1, grooves):
+			var t := float(i) / grooves
+			var top := a.lerp(b0, t)
+			var low := fa.lerp(fb, t)
+			polys.append(PackedVector2Array([top, top + Vector2(2.2, 0), low + Vector2(2.2, 0), low]))
+			colors.append(Color(0.14, 0.12, 0.1, 0.8))
+		for i: int in 7:
+			var side := -1.0 if i % 2 == 0 else 1.0
+			polys.append(_blob(rng, at + Vector2(side * (w + rng.randf_range(4, 18)), rng.randf_range(-h, h + 8.0)), rng.randf_range(4, 9), rng.randf_range(3, 6), 6))
+			colors.append(Color(0.52, 0.48, 0.4, 0.9))
+		var outline := PackedVector2Array([a, b0, cc, d, a])
 		_decal(layout, polys, colors, outline)
 	# Half-buried ribcages: curved ribs standing out of a low spine.
 	for spot: Vector3 in [Vector3(-0.34, -0.74, 1.0), Vector3(0.84, -0.04, 0.85), Vector3(-0.82, 0.24, 1.15), Vector3(0.24, 0.76, 0.9)]:

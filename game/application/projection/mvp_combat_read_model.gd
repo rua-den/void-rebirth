@@ -2,6 +2,16 @@ class_name MvpCombatReadModel
 extends RefCounted
 ## Builds detached HUD values from already resolved combat snapshots and stats.
 
+## Records are deep-copied on every read, so the name is kept per definition id.
+static var _boss_names: Dictionary = {}
+
+
+static func _boss_display_name(id: StringName) -> String:
+	if not _boss_names.has(id):
+		_boss_names[id] = String(AreaBossContent.record(id).get("display_name", ""))
+	return _boss_names[id]
+
+
 static func actors(snapshot: SimulationSnapshot, player: CombatantSnapshot, enraged: bool) -> Dictionary:
 	var enemies: Array[Dictionary] = []
 	var boss := {"present": false, "hp": 0, "max_hp": 0, "enraged": false, "position": Vector2.ZERO}
@@ -15,7 +25,7 @@ static func actors(snapshot: SimulationSnapshot, player: CombatantSnapshot, enra
 			# The Warden row keeps its original shape; area bosses also name themselves.
 			if AreaBossContent.has_boss(id):
 				boss["definition_id"] = String(id)
-				boss["display_name"] = String(AreaBossContent.record(id).get("display_name", ""))
+				boss["display_name"] = _boss_display_name(id)
 		else:
 			enemies.append(_actor_row(actor))
 	return {"player": {} if player == null else _actor_row(player), "enemies": enemies, "boss": boss}
