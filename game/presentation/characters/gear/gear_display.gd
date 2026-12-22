@@ -8,6 +8,7 @@ const SLOT_WEAPON: StringName = &"weapon"
 const SLOT_ARMOR: StringName = &"armor"
 const SLOT_TRINKET: StringName = &"trinket"
 const SLOTS: Array[StringName] = [SLOT_WEAPON, SLOT_ARMOR, SLOT_TRINKET]
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 
 
 ## Immutable-by-convention descriptor of one gear look.
@@ -23,6 +24,8 @@ class Entry extends RefCounted:
 	var description: String = ""
 	var warrior_form: String = ""
 	var mage_form: String = ""
+	## Committed rarity of a typed row, for frame tint only; never selects art.
+	var quality: StringName = &""
 	## Stable key for an icon (inventory V10 draws or loads by this key).
 	var icon_key: StringName = &""
 	var primary: Color = Color.WHITE
@@ -50,6 +53,11 @@ static func is_known(template_id: StringName) -> bool:
 
 ## Descriptor for a template id; unknown ids yield the default look of `slot_hint` (known=false).
 static func describe(template_id: StringName, slot_hint: StringName = &"") -> Entry:
+	# W2 wearables are known only under their own slot.
+	if slot_hint != &"" and Wearables.slot_of(template_id) == slot_hint:
+		var worn := _entry(template_id, slot_hint, Wearables.TIER, Wearables.display_name(template_id),
+			"", "", "", &"gear_none", Color.WHITE, Color.WHITE, Color.WHITE)
+		return worn
 	match template_id:
 		&"rusted_blade":
 			return _entry(template_id, SLOT_WEAPON, 1, "Rusted Blade",
@@ -117,12 +125,17 @@ static func default_for(slot: StringName) -> Entry:
 
 ## Resolves the facade read-model `equipment` dictionary (slot -> {template_id, ...}) to an Entry for
 ## every slot. Missing, malformed or unknown entries fall back to the slot default.
+## An exactly matching W2 wearable row adds its own slot entry; nothing else does.
 static func from_equipment(equipment: Dictionary) -> Dictionary[StringName, Entry]:
 	var result: Dictionary[StringName, Entry] = {}
 	for slot: StringName in SLOTS:
 		result[slot] = default_for(slot)
 	for key: Variant in equipment:
 		var slot: StringName = StringName(str(key))
+		if Wearables.SLOTS.has(slot):
+			if Wearables.matches_row(equipment[key], slot):
+				result[slot] = describe(Wearables.template_id(slot), slot)
+			continue
 		if not SLOTS.has(slot):
 			continue
 		var row: Variant = equipment[key]

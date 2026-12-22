@@ -7,6 +7,7 @@ const SkillTile = preload("res://game/presentation/hud/skill_tile.gd")
 const SkillTreeScreen = preload("res://game/presentation/screens/skill_tree/skill_tree_screen.gd")
 const SkillTreeModel = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 
 const COLUMN_GAP: int = 72
@@ -330,7 +331,10 @@ static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> Panel
 		var family := GearIcon.reward_trial_family(id)
 		look.tier = int(row.get("tier", 0))
 		look.known = true
-		look.display_name = String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
+		var worn := Wearables.display_name(id)
+		look.display_name = (worn if not worn.is_empty() else
+			String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_")))
+		look.quality = StringName(str(row.get("quality_id", "")))
 		glyph_box.add_child(GearIcon.create(look, 34.0))
 		tile.tooltip_text = "%s: %s (%s)" % [shown, look.display_name, String(row.get("quality_id", "")).capitalize()]
 	else:

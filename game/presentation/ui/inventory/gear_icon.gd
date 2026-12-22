@@ -7,6 +7,9 @@ const W1WeaponLooks := preload("res://game/presentation/characters/gear/w1_weapo
 
 const TIER_COLORS: Array[Color] = [Color("6b7685"), Color("b4bcc8"), Color("6a9ad8"), Color("b48cff")]
 const PLATE_GHOST_EDGE: Color = Color("2a3340")
+const QUALITY_TINTS: Dictionary = {
+	"bronze": Color("c98a4b"), "silver": Color("c3cad6"), "gold": Color("e6c27c")}
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 
 var entry: GearDisplay.Entry
 ## Dimmed silhouette used for an empty equipment slot.
@@ -75,7 +78,11 @@ static func reward_trial_family(template_id: StringName) -> StringName:
 
 
 func registered_icon_texture() -> Texture2D:
-	if entry == null or ghost or not entry.known or entry.slot != GearDisplay.SLOT_WEAPON:
+	if entry == null or ghost or not entry.known:
+		return null
+	if Wearables.SLOTS.has(entry.slot):
+		return Wearables.icon(entry.template_id, entry.tier, entry.slot)
+	if entry.slot != GearDisplay.SLOT_WEAPON:
 		return null
 	return _icon_for_weapon(entry.template_id, entry.slot)
 
@@ -109,7 +116,7 @@ func placeholder_text() -> String:
 func _draw() -> void:
 	if entry == null:
 		return
-	draw_style_box(plate_box(tier_color(entry.tier) if not ghost else PLATE_GHOST_EDGE), Rect2(Vector2.ZERO, size))
+	draw_style_box(plate_box(plate_edge()), Rect2(Vector2.ZERO, size))
 	var registered := registered_icon_texture()
 	if registered != null:
 		draw_texture_rect(registered, Rect2(size * 0.06, size * 0.88), false)
@@ -130,6 +137,13 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, size / 100.0)
 	_glyph()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Frame color: the committed quality when the row carries one, else the tier.
+func plate_edge() -> Color:
+	if ghost or entry == null:
+		return PLATE_GHOST_EDGE
+	return QUALITY_TINTS.get(String(entry.quality), tier_color(entry.tier))
 
 
 func _tint(c: Color) -> Color:

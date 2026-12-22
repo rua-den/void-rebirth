@@ -17,6 +17,7 @@ const SkillCooldownModel = preload("res://game/presentation/hud/skill_cooldown_m
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const ToastStrip = preload("res://game/presentation/hud/toast_strip.gd")
 const ToastChips = preload("res://game/presentation/hud/toast_chips.gd")
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
@@ -769,11 +770,11 @@ func _on_event(event: Dictionary) -> void:
 				_new_pack_item = admitted_id
 		var earned: String = "EXP +%s" % Widgets.progression_points(
 			int(event.get("exp", 0)), int(event.get("exp_scale", 1)))
-		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
+		if loot == "admitted": earned += "  ·  FOUND " + _loot_name(String(event.get("loot_template_id", "ITEM"))).to_upper()
 		elif loot == "rejected":
 			var full: bool = event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL)
 			if full or _last_model.get("w2_reward_mode") != "approved_trial":
-				earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
+				earned += "  ·  INVENTORY FULL — %s LOST" % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
 			else:
 				earned += "  ·  LOOT NOT STORED"
 		if _last_model.get("w2_reward_mode") == "approved_trial":
@@ -799,7 +800,11 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 	if loot == "admitted":
 		var item_id := String(event.get("loot_item_instance_id", ""))
 		item = {"id": item_id if not item_id.is_empty() else template,
-			"family": IconRegistry.family_of_template(template), "name": Widgets.humanize(template)}
+			"family": IconRegistry.family_of_template(template), "name": _loot_name(template)}
+		var worn := Wearables.slot_of(StringName(template))
+		if worn != &"":
+			item["worn"] = true
+			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
 	elif loot == "rejected":
 		warn = ToastChips.WARN_FULL if event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
 			or not rewards_on else ToastChips.WARN_NOT_STORED
@@ -809,6 +814,11 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn)
 	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
 	_update_status(_last_model)
+
+
+static func _loot_name(template: String) -> String:
+	var worn := Wearables.display_name(StringName(template))
+	return worn if not worn.is_empty() else Widgets.humanize(template)
 
 
 func _scoped_presentation_event(event: Dictionary) -> bool:
@@ -990,6 +1000,7 @@ func _present_toast_text(plain: String) -> void:
 
 ## Chips are pushed to the strip once per coalesced update; a periodic refresh never restarts the fade.
 func _present_toast_chips() -> void:
+	_toast_chips.resolve_qualities(_last_model.get("inventory", []))
 	if _toast_strip == null or _toast_chips.revision() == _shown_chip_revision:
 		return
 	_shown_chip_revision = _toast_chips.revision()

@@ -6,6 +6,7 @@ extends RefCounted
 
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 
 ## Events closer together than this merge into one chip set.
 const WINDOW_MSEC: int = 1800
@@ -33,7 +34,7 @@ var _last_msec: int = -1
 var _revision: int = 0
 
 
-## `item` is `{}` or `{id, family, name}`. `warn` is one of the WARN_* ids or empty.
+## `item` is `{}` or `{id, family, name}`, plus optional `icon` (Texture2D), `quality` and `worn`. `warn` is one of the WARN_* ids or empty.
 func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, gold: int, cogs: int,
 		warn: StringName = &"") -> void:
 	if _last_msec < 0 or now_msec - _last_msec > WINDOW_MSEC or now_msec - _first_msec > MAX_SPAN_MSEC:
@@ -71,6 +72,19 @@ func clear() -> void:
 	_revision += 1
 
 
+## Attach the committed quality of already announced items, read from Pack rows.
+## A new revision is produced only when something was learned.
+func resolve_qualities(rows: Array) -> void:
+	for item: Dictionary in _items:
+		if item.has("quality"):
+			continue
+		for row: Variant in rows:
+			if row is Dictionary and String(row.get("item_instance_id", "")) == String(item.get("id", "")):
+				item["quality"] = String(row.get("quality_id", ""))
+				_revision += 1
+				break
+
+
 ## Visible chips by slot id: `{slot: {icon_id, text, tint}}`. Empty when expired or nothing earned.
 func view(now_msec: int) -> Dictionary:
 	var out := {}
@@ -85,8 +99,14 @@ func view(now_msec: int) -> Dictionary:
 	for index: int in _items.size():
 		var item: Dictionary = _items[index]
 		var family := String(item.get("family", ""))
-		out["item%d" % index] = {"icon_id": Registry.weapon_id(StringName(family)) if not family.is_empty() else "item",
+		var chip := {"icon_id": Registry.weapon_id(StringName(family)) if not family.is_empty() else "item",
 			"text": "", "tint": VoidTokens.HP_GOOD}
+		if item.get("icon") is Texture2D:
+			chip["texture"] = item["icon"]
+		var quality := String(item.get("quality", ""))
+		if GearIcon.QUALITY_TINTS.has(quality):
+			chip["frame"] = GearIcon.QUALITY_TINTS[quality]
+		out["item%d" % index] = chip
 	if _overflow > 0:
 		out["more"] = {"icon_id": "", "text": "+%d" % _overflow, "tint": VoidTokens.INK_MUTED}
 	if _warn != &"":
@@ -100,7 +120,10 @@ func plain_text() -> String:
 	if _exp_raw > 0:
 		parts.append("EXP +" + Widgets.progression_points(_exp_raw, _exp_scale))
 	for item: Dictionary in _items:
-		parts.append("Found " + String(item.get("name", "item")))
+		var found := "Found " + String(item.get("name", "item"))
+		if item.get("worn", false) and not String(item.get("quality", "")).is_empty():
+			found += " (%s)" % String(item["quality"]).capitalize()
+		parts.append(found)
 	if _overflow > 0:
 		parts.append("+%d more items" % _overflow)
 	if _gold > 0:
