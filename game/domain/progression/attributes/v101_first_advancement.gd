@@ -87,10 +87,18 @@ static func capture_character(character: StringName, revision: int, profession: 
 ## The trusted owner reads this row only after its successful checkpoint.
 ## Shape alone does not prove durability. In the existing Foundation world,
 ## reaching wave 30 does not set completion or unlock its next area.
+## A v4 area block must be wholly valid; its `foundation_complete` keeps the
+## Hollow Warden credit (EXT-05 is not confirmed). The W2 shape stays accepted.
 static func from_durable_world(character: StringName, durable_revision: int,
 		committed_world: Dictionary, diag: ValidationResult) -> FoundationCompletion:
 	if diag == null or not diag.is_valid():
 		return null
+	if committed_world.has("foundation_complete"):
+		if WorldProgressionState.from_wire_snapshot(committed_world,
+				WorldProgressionState.durable_catalog()) == null:
+			_issue(diag, CODE_FOUNDATION, "world", "Expected a valid durable area record.")
+			return null
+		committed_world = WorldProgressionState.legacy_view(committed_world)
 	var areas: Variant = committed_world.get("area_unlocks")
 	var frontier: Variant = committed_world.get("next_wave")
 	if (not V101ItemTemplate.valid_id(character) or durable_revision <= 0 or not _safe(durable_revision)

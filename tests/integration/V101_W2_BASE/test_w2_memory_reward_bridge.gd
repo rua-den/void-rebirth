@@ -718,7 +718,7 @@ func test_first_simultaneous_w2_ko_accepts_posthumous_wand_award_on_actual_witne
 	assert_eq(earned.characters.char_1.reward_claim_ids.size(), 1)
 	assert_eq(earned.next_item_counter, 7)
 	assert_true(runtime.has_checkpoint_changes())
-	assert_eq(earned.characters.char_1.world_progress.next_wave, 1, "Death does not promote conquest progress.")
+	assert_eq(earned.characters.char_1.world_progress.areas.area_01.next_wave, 1, "Death does not promote conquest progress.")
 
 	await get_tree().process_frame
 	await _pointer(c.main, "ReturnToMenu")

@@ -1,5 +1,7 @@
 extends GutTest
 ## C11 full-envelope and actual filesystem protocol regressions.
+## EXT-60: new profiles are save version 4; legacy normalization inputs are written as v2.
+const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 
 func _catalog(template_id: StringName = &"fixture_sword") -> Dictionary:
 	var t := V101ItemTemplate.new()
@@ -88,7 +90,7 @@ func test_closed_envelope_and_nested_values() -> void:
 	invalid["characters"]["char_1"]["mastery_by_family"] = {"saber": 1}
 	_reject(invalid)
 	invalid = p.duplicate(true)
-	invalid["characters"]["char_1"]["world_progress"]["next_wave"] = 0
+	invalid["characters"]["char_1"]["world_progress"]["areas"]["area_01"]["next_wave"] = 0  # EXT-60
 	_reject(invalid)
 	invalid = p.duplicate(true)
 	invalid["characters"]["char_1"]["reward_claim_ids"] = ["char_2|1|spawn_1"]
@@ -647,12 +649,13 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 	first["exp_reserve"] = 5
 	first["mastery_by_family"] = {"sword": 2, "wand": 0}
 	whole["characters"]["char_2"]["exp"] = 3
-	whole["settings"] = {}
-	for row: Dictionary in whole["characters"].values():
+	var legacy_wire := V2Shape.from_v4(whole)
+	legacy_wire["settings"] = {}
+	for row: Dictionary in legacy_wire["characters"].values():
 		row.erase("first_loot_state")
 		row.erase("wallet")
-	_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(whole))
-	_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, JSON.stringify(whole))
+	_write_progression_fixture(ProfileSaveStore.FILE_NAME, JSON.stringify(legacy_wire))
+	_write_progression_fixture(ProfileSaveStore.BACKUP_NAME, JSON.stringify(legacy_wire))
 	var old_hashes := _save_file_hashes()
 	var loaded := store.load_snapshot()
 	assert_eq(loaded.status, SaveLoadResult.STATUS_LOADED)
@@ -660,11 +663,6 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 		return
 	var normalized := loaded.snapshot.duplicate_data()
 	var expected := whole.duplicate(true)
-	expected["settings"] = {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
-		"wallet_schema": V101ProfileSaveCodec.WALLET_SCHEMA}
-	for row: Dictionary in expected["characters"].values():
-		row["first_loot_state"] = "eligible"
-		row["wallet"] = {"gold": "0", "cogs": "0"}
 	var expected_first: Dictionary = expected["characters"]["char_1"]
 	expected_first["exp"] = 100
 	expected_first["exp_reserve"] = 500
@@ -697,16 +695,16 @@ func test_known_old_unit_profile_is_losslessly_read_without_writes_and_canonical
 		assert_eq(reopened.snapshot.duplicate_data(), expected)
 	var decoded := JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + ProfileSaveStore.FILE_NAME)) as Dictionary
 	assert_eq(decoded.get("settings"), {"progression_units": "points_x100", "first_loot_policy": "w1_first_valid_pick_v1",
-		"wallet_schema": V101ProfileSaveCodec.WALLET_SCHEMA})
+		"wallet_schema": V101ProfileSaveCodec.WALLET_SCHEMA, "loop_schema": "loop_v1"})
 	assert_eq(int(decoded["characters"]["char_1"]["exp"]), 100)
-	assert_false(V101ProfileSaveCodec.validate(whole, _catalog()).is_valid(), "Only canonical marked writes are allowed.")
+	assert_false(V101ProfileSaveCodec.validate(legacy_wire, _catalog()).is_valid(), "Only canonical marked writes are allowed.")
 
 
 func test_unknown_or_overflowing_units_preserve_either_v2_copy_before_any_fallback_or_rotation() -> void:
 	var valid := _profile()
 	var unknown := valid.duplicate(true)
 	unknown["settings"]["progression_units"] = "unsupported_points"
-	var overflow := valid.duplicate(true)
+	var overflow := V2Shape.from_v4(valid)
 	overflow["settings"] = {}
 	for row: Dictionary in overflow["characters"].values():
 		row.erase("first_loot_state")
@@ -737,7 +735,7 @@ func _write_progression_fixture(name: String, contents: String) -> void:
 
 
 func test_previous_cents_wire_preserves_old_rolls_and_never_regrants_ambiguous_attempts() -> void:
-	var old := _profile()
+	var old := V2Shape.from_v4(_profile())
 	old["settings"] = {"progression_units": "points_x100"}
 	for row: Dictionary in old["characters"].values():
 		row.erase("first_loot_state")
@@ -753,11 +751,9 @@ func test_previous_cents_wire_preserves_old_rolls_and_never_regrants_ambiguous_a
 	assert_true(loaded.has_profile())
 	if not loaded.has_profile():
 		return
-	var expected := old.duplicate(true)
-	expected["settings"]["first_loot_policy"] = "w1_first_valid_pick_v1"
-	expected["settings"]["wallet_schema"] = V101ProfileSaveCodec.WALLET_SCHEMA
-	for row: Dictionary in expected["characters"].values():
-		row["wallet"] = {"gold": "0", "cogs": "0"}
+	var expected := _profile()
+	expected["characters"]["char_1"]["attempt_counter"] = 5
+	expected["characters"]["char_1"]["exp"] = 155
 	expected["characters"]["char_1"]["first_loot_state"] = "legacy_unknown"
 	expected["characters"]["char_2"]["first_loot_state"] = "eligible"
 	assert_eq(loaded.snapshot.duplicate_data(), expected, "Attempt-zero is unambiguous, but empty post-attempt history isn't.")

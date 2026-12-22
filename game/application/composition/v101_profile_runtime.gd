@@ -259,7 +259,16 @@ func weapon_family() -> StringName:
 	return _items.weapon_family(selected_id()) if is_ready() else &""
 
 
+## Detached reader view. `world_progress` is the derived Area 01 shape that W2
+## readers use; writes and candidate comparisons use `_stored_row()`.
 func selected_row() -> Dictionary:
+	var row := _stored_row()
+	if row.has("world_progress"):
+		row["world_progress"] = WorldProgressionState.legacy_view(row["world_progress"])
+	return row
+
+
+func _stored_row() -> Dictionary:
 	var row: Dictionary = _profile.get("characters", {}).get(String(selected_id()), {})
 	return row.duplicate(true)
 
@@ -853,7 +862,7 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 	var none: Array[Dictionary] = []
 	var host := session.host()
 	var selected := String(selected_id())
-	var current_row := selected_row()
+	var current_row := _stored_row()
 	var fresh: Array[Dictionary] = []
 	var keys: Array[String] = []
 	var last_actor_id: int = 0
@@ -1243,10 +1252,16 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	_settle()
 	var candidate := _profile.duplicate(true)
 	var world: Dictionary = candidate["characters"][String(selected_id())]["world_progress"]
-	world["next_wave"] = mini(WaveFixture.FINAL_WAVE, wave + 1)
+	var area: Dictionary = world["areas"]["area_01"]
+	area["next_wave"] = mini(WaveFixture.FINAL_WAVE, wave + 1)
 	if not confirmed_unlocks.is_empty():
-		world["conquest_complete"] = true
-		world["area_unlocks"] = confirmed_unlocks.map(func(id: StringName) -> String: return String(id))
+		area["cleared"] = true
+		area["boss_clears"] = maxi(1, int(area["boss_clears"]))
+		world["foundation_complete"] = true
+		var previous: Array = world["area_unlocks"]
+		world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
+			return confirmed_unlocks.has(id) or previous.has(String(id))
+		).map(func(id: StringName) -> String: return String(id))
 	_publish(candidate, _items, _revision + 1)
 
 

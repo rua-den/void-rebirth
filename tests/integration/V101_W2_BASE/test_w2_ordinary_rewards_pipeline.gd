@@ -582,7 +582,7 @@ func test_actual_projectile_and_player_retire_same_step_ordinary_award_no_revive
 	if accepted.is_empty():
 		return
 	assert_eq(accepted.characters.char_1.world_progress, before.characters.char_1.world_progress)
-	assert_false(accepted.characters.char_1.world_progress.conquest_complete)
+	assert_false(accepted.characters.char_1.world_progress.foundation_complete)  # EXT-60
 	game.profile_store.fault_hook = Callable()
 	await get_tree().process_frame
 	await _click(c.main, "ReturnToMenu")

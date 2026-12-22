@@ -6,7 +6,8 @@ extends RefCounted
 ## Wire values are plain JSON strings/arrays/objects and exact safe integers.
 ## No sanitizing, reroll, gameplay mutation, file I/O or legacy import.
 
-const SAVE_VERSION: int = 2
+## The current envelope and the v2 input that decode upgrades; the item graph is identical.
+const SAVE_VERSIONS: Array[int] = [2, 4]
 const CODE_MISSING_TEMPLATE: StringName = &"v101_item_template_missing"
 const ITEM_FIELDS: Array[String] = ["instance_id", "template_id", "quality_id",
 	"roll_schema_version", "main_stats", "affixes"]
@@ -53,8 +54,8 @@ static func encode_location(owner: V101ProfileItems, character: StringName) -> D
 ## roll rules and equipped eligibility to the existing domain owners.
 static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationResult) -> V101ProfileItems:
 	if not SaveWireNumbers.is_safe_integer(profile.get("save_version")) \
-			or int(profile["save_version"]) != SAVE_VERSION:
-		_problem(diag, "save_version", "Only version 2 is accepted.")
+			or not SAVE_VERSIONS.has(int(profile["save_version"])):
+		_problem(diag, "save_version", "Only versions 2 and 4 are accepted.")
 		return null
 	if not SaveWireNumbers.is_safe_integer(profile.get("next_item_counter")) \
 			or not profile.get("item_instances") is Dictionary \
