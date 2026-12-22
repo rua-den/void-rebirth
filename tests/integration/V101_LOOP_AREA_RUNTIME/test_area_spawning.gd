@@ -93,3 +93,20 @@ func test_area_01_keeps_the_stock_schedule_and_cap() -> void:
 	assert_eq([director.run.final_wave, director.run.area_id, session.spawner().enemy_cap()], [30, &"", 10])
 	director.detach()
 	session.dispose()
+
+
+func _trace(area_id: StringName) -> String:
+	var rig := _start(area_id, 8)
+	var session: CombatSession = rig[0]
+	for tick: int in 500:
+		session.step()
+	var lines: PackedStringArray = []
+	for entry: CombatantSnapshot in session.snapshot().actors:
+		lines.append("%s %s %d" % [entry.actor.definition_id, entry.actor.position, entry.actor.hp])
+	rig[1].detach()
+	session.dispose()
+	return "\n".join(lines)
+
+
+func test_same_seed_places_and_moves_the_same_wave() -> void:
+	assert_eq(_trace(&"area_03"), _trace(&"area_03"))
