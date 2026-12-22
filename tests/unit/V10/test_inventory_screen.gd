@@ -4,6 +4,7 @@ extends GutTest
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
 const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 
 
@@ -557,16 +558,21 @@ func test_stat_strip_keeps_numbers_and_distinct_semantic_icons() -> void:
 	assert_eq(strip.get("values"), [["max_hp", 217], ["physical_atk", 54], ["magic_atk", 17],
 		["physical_def", 26], ["magic_def", 13]])
 	assert_string_contains(strip.tooltip_text, "P ATK 54")
-	var expected := {"max_hp": "hp", "physical_atk": "sword", "magic_atk": "staff",
-		"physical_def": "shield_physical", "magic_def": "shield_magic"}
+	var expected := {"max_hp": "hp.png", "physical_atk": "sword.png", "magic_atk": "staff.png",
+		"physical_def": "icon_shield_physical.svg", "magic_def": "icon_shield_magic.svg"}
+	var hud_row := HBoxContainer.new()
+	add_child_autofree(hud_row)
+	Widgets.new().build_stat_chips(hud_row, stats, true, true, true)
 	var seen: Dictionary = {}
 	for stat_id: String in expected:
-		assert_eq(PackPopup.STAT_ICONS[stat_id], expected[stat_id])
 		var texture := Widgets.icon(String(PackPopup.STAT_ICONS[stat_id]))
 		assert_not_null(texture, stat_id)
+		var hud_chip := hud_row.get_node("Stat_" + stat_id)
+		var hud_icon := hud_chip.find_child("Icon", true, false) as TextureRect
+		assert_same(hud_icon.texture, texture, "HUD and Pack agree about " + stat_id)
 		if texture != null:
-			assert_eq(texture.resource_path.get_file(), "icon_%s.svg" % expected[stat_id])
-		seen[expected[stat_id]] = true
+			assert_eq(texture.resource_path.get_file(), expected[stat_id])
+			seen[texture.resource_path] = true
 	assert_eq(seen.size(), 5, "Five different glyphs.")
 	assert_eq(strip.mouse_filter, Control.MOUSE_FILTER_PASS)
 
@@ -633,11 +639,11 @@ func test_selection_restyles_in_place_without_rebuilding_cells() -> void:
 # --- Item icons: every registered weapon family draws its real icon, the Slingshot included -----
 
 const FAMILY_ICONS: Dictionary = {
-	&"sword": "res://assets/characters/equipment/w1_r02/sunedge_icon.png",
-	&"wand": "res://assets/characters/equipment/w1_r02/emberwood_icon.png",
-	&"gloves": "res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png",
-	&"dagger": "res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png",
-	&"slingshot": "res://assets/characters/equipment/w2_r01/wooden_slingshot_icon.png",
+	&"sword": "res://assets/characters/equipment/w2_refresh/sunedge_r03_icon.png",
+	&"wand": "res://assets/characters/equipment/w2_refresh/emberwood_r03_icon.png",
+	&"gloves": "res://assets/characters/equipment/w2_refresh/emberguard_gauntlets_r04_icon.png",
+	&"dagger": "res://assets/characters/equipment/w2_refresh/shadow_dagger_r03_icon.png",
+	&"slingshot": "res://assets/characters/equipment/w2_refresh/wooden_slingshot_r02_icon.png",
 }
 
 
@@ -659,6 +665,31 @@ func test_every_trial_family_icon_resolves_to_its_registered_texture_and_none_fa
 			assert_eq(texture.resource_path, FAMILY_ICONS[family], String(family))
 			assert_eq(texture.get_size(), Vector2(128, 128))
 		assert_eq(icon.call("placeholder_text"), "", "%s shows art, not a text marker" % family)
+
+
+func test_bronze_silver_and_gold_share_the_exact_trial_icon() -> void:
+	var calls: Array[String] = []
+	var model := _typed_model(0)
+	var id := 1
+	for family: StringName in FAMILY_ICONS:
+		for quality: String in ["bronze", "silver", "gold"]:
+			model.inventory.append({"item_instance_id": "item_%d" % id,
+				"template_id": String(V101W2TrialWeaponDefinitions.schema2_template_id(family)),
+				"slot_id": "weapon", "tier": 1, "quality_id": quality, "weapon_family": String(family)})
+			id += 1
+	var root: Control = _popup(model, calls)["root"]
+	id = 1
+	for family: StringName in FAMILY_ICONS:
+		var expected := GearIcon.trial_family_icon(family)
+		assert_not_null(expected)
+		for quality: String in ["bronze", "silver", "gold"]:
+			var cell := root.find_child("Item_item_%d" % id, true, false) as Button
+			assert_not_null(cell)
+			if cell != null:
+				var icon := cell.find_child("ItemIcon", true, false)
+				assert_same(icon.call("registered_icon_texture"), expected)
+				assert_string_contains(cell.tooltip_text, quality.capitalize() + " · Tier I")
+			id += 1
 
 
 func test_a_missing_slingshot_registration_fails_closed_to_its_own_marker_not_another_weapon() -> void:
@@ -729,3 +760,40 @@ func test_compare_marks_better_and_worse_rolls_and_keeps_the_complete_text() -> 
 	built["inspect"].call({})
 	assert_true(root.find_child("ItemPrompt", true, false).visible)
 	assert_false(root.find_child("ItemComparison", true, false).visible)
+
+func test_pack_chrome_shares_one_atlas_and_keeps_focus_separate() -> void:
+	var regions := {}
+	for state: Chrome.State in [Chrome.State.PANEL, Chrome.State.EMPTY, Chrome.State.OCCUPIED,
+			Chrome.State.HOVERED, Chrome.State.SELECTED, Chrome.State.FOCUS]:
+		var box := Chrome.box(state)
+		var slice := box.texture as AtlasTexture
+		assert_same(slice.atlas, Chrome.ATLAS)
+		assert_true(slice.filter_clip)
+		assert_false(regions.has(slice.region))
+		regions[slice.region] = true
+		assert_same(Chrome.box(state), box, "One style per state, not one per cell.")
+		assert_eq(box.draw_center, state != Chrome.State.FOCUS)
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(2), calls)["root"]
+	var first := root.find_child("Item_item_1", true, false) as PackPopup.CellButton
+	var backdrop := first.backdrop
+	assert_eq(backdrop.states[0], Chrome.State.OCCUPIED)
+	assert_false(backdrop.states.has(2), "Empty slots have no stock frame or overlay state.")
+	first.set_selected(true)
+	assert_eq(backdrop.states[0], Chrome.State.SELECTED)
+	backdrop.set_focus(0, true)
+	assert_eq(backdrop.focus_index, 0)
+	assert_eq(backdrop.states[0], Chrome.State.SELECTED)
+	assert_eq(first.tint, PackPopup.QUALITY_TINTS["bronze"])
+
+
+func test_all_eight_empty_slot_cards_bind_exact_glyphs() -> void:
+	var calls: Array[String] = []
+	var root: Control = _popup(_typed_model(0), calls)["root"]
+	for slot: StringName in V101ItemTemplate.SLOT_ORDER:
+		var card := root.find_child("Slot_" + String(slot), true, false)
+		assert_not_null(card, String(slot))
+		var ghost := card.find_child("ItemIcon", true, false) as PackPopup.SlotGhost
+		assert_not_null(ghost, String(slot))
+		assert_eq(ghost.glyph, "slot_" + String(slot))
+		assert_eq(Widgets.icon(ghost.glyph).resource_path.get_file(), ghost.glyph + ".png")

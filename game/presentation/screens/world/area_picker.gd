@@ -66,6 +66,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 
 	var art := AreaArt.new()
 	art.locked = not available
+	art.use_hollow_reach = available and bool(area.get("playable", false)) and id == "area_01"
 	art.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	art.offset_left = 10.0
 	art.offset_right = -10.0

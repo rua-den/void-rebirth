@@ -4,7 +4,18 @@ extends GutTest
 ## and loot tests kill the first foe by ordinary automatic combat.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
-const ART := preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
+const REFRESHED_ICON_PINS := {
+	&"w2_trial_v2_dagger": ["res://assets/characters/equipment/w2_refresh/shadow_dagger_r03_icon.png",
+		"561b629163d162e6fde22ed8e453a8bd00d3c1879e0d0cf5f0aa3b04b31e8fae"],
+	&"w2_trial_v2_slingshot": ["res://assets/characters/equipment/w2_refresh/wooden_slingshot_r02_icon.png",
+		"3b839d1e620ba59b117fdd92541c415ff1756c313d2b83cf36cec223bf066881"],
+	&"w2_trial_v2_sword": ["res://assets/characters/equipment/w2_refresh/sunedge_r03_icon.png",
+		"54c63f359d656d655370232464133bd2d96b66a78d63229daba4449d1fdd5179"],
+	&"w2_trial_v2_wand": ["res://assets/characters/equipment/w2_refresh/emberwood_r03_icon.png",
+		"645c0d2e1050f21a7d6ef5b068a2929009d53fab98cd4969d0c50122f2657dd9"],
+	&"w2_trial_v2_gloves": ["res://assets/characters/equipment/w2_refresh/emberguard_gauntlets_r04_icon.png",
+		"114df87c5fb909fb3331678088e9e3dbc4d8d722a4e8a3d4aefea6f27d15e787"],
+}
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const W2 := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const SIBLINGS := ["user://saves/", ProfileSaveStore.V101_DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY]
@@ -226,7 +237,7 @@ func _stage(pack: int, stash: int) -> bool:
 
 
 func _row(node_name: String, number: String, family: String, placeholder: String,
-		sealed: StringName = &"") -> void:
+		template_id: StringName) -> void:
 	var row := _control(node_name)
 	assert_not_null(row, node_name)
 	if row == null:
@@ -242,30 +253,16 @@ func _row(node_name: String, number: String, family: String, placeholder: String
 	assert_almost_eq(icon.size.x, icon.size.y, 0.01, "The icon is square.")
 	assert_eq(icon.call("placeholder_text"), placeholder)
 	var texture: Texture2D = icon.call("registered_icon_texture")
-	if sealed == &"w2_trial_v2_dagger":
-		assert_not_null(texture, "The canonical Dagger uses its own R01 icon.")
-		if texture != null:
-			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/shadow_dagger_icon.png")
-			assert_eq(FileAccess.get_sha256(texture.resource_path),
-				"10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2")
-	elif sealed == &"w2_trial_v2_gloves":
-		assert_not_null(texture, "The canonical Gloves use the registered Emberguard R01 icon.")
-		if texture != null:
-			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png")
-			assert_eq(FileAccess.get_sha256(texture.resource_path),
-				"f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a")
-	elif sealed == &"w2_trial_v2_slingshot":
-		assert_not_null(texture, "The canonical Slingshot uses its registered R01 icon, not the SLG text.")
-		if texture != null:
-			assert_eq(texture.resource_path, "res://assets/characters/equipment/w2_r01/wooden_slingshot_icon.png")
-			assert_eq(FileAccess.get_sha256(texture.resource_path),
-				"d49f7dabe0d55b44cafc5fa52c6672d8e1c89bb756409df0d5e6cbf924f52487")
-	elif sealed == &"":
-		assert_null(texture, "No other family's artwork is substituted.")
-	else:
-		var approved: Texture2D = ART.find_look(sealed).get("icon")
-		assert_not_null(approved, "Sealed art slot exists.")
-		assert_eq(texture, approved, "Same exact sealed texture, not a procedural fallback.")
+	var entry: GearDisplay.Entry = icon.get("entry")
+	assert_not_null(entry)
+	if entry != null:
+		assert_eq(entry.template_id, template_id, "Presentation must preserve the exact committed W2 identity.")
+	assert_true(REFRESHED_ICON_PINS.has(template_id), "An explicit canonical W2 icon pin is required.")
+	assert_not_null(texture, "The exact W2 artwork must load, with no other-family or procedural substitution.")
+	if texture != null and REFRESHED_ICON_PINS.has(template_id):
+		var expected: Array = REFRESHED_ICON_PINS[template_id]
+		assert_eq(texture.resource_path, expected[0])
+		assert_eq(FileAccess.get_sha256(texture.resource_path), expected[1])
 
 
 func _capacity_case(size: Vector2i) -> void:
@@ -298,9 +295,9 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_eq(_runtime.snapshot(), prior, "Stash rejects copy 25 with Pack space remaining.")
 	assert_eq(_hashes(), saved)
 
-	_row("Slot_weapon", "1", "Sword", "", &"w1_starter_sword")
+	_row("Slot_weapon", "1", "Sword", "", &"w2_trial_v2_sword")
 	_row("Item_item_2", "2", "Slingshot", "", &"w2_trial_v2_slingshot")
-	_row("Item_item_3", "3", "Wand", "", &"w1_starter_wand")
+	_row("Item_item_3", "3", "Wand", "", &"w2_trial_v2_wand")
 	_row("Item_item_4", "4", "Gloves", "", &"w2_trial_v2_gloves")
 	_row("Item_item_5", "5", "Dagger", "", &"w2_trial_v2_dagger")
 
@@ -326,7 +323,7 @@ func _capacity_case(size: Vector2i) -> void:
 	var copies: Dictionary = prior.item_instances
 	if not stash_ids.is_empty():
 		var first := String(stash_ids[0])
-		_row("StashItem_" + first, first.trim_prefix("item_"), "Sword", "", &"w1_starter_sword")
+		_row("StashItem_" + first, first.trim_prefix("item_"), "Sword", "", &"w2_trial_v2_sword")
 	for index: int in 6:
 		var id := stash_ids[index]
 		await _click("Withdraw_" + String(id))
@@ -352,7 +349,7 @@ func _capacity_case(size: Vector2i) -> void:
 	assert_string_contains(_text("SharedStashHeading"), "18 / 24")
 
 
-func test_real_pack_equip_keeps_the_canonical_dagger_name_and_r01_icon() -> void:
+func test_real_pack_equip_keeps_the_canonical_dagger_name_and_r03_icon() -> void:
 	if not await _boot(Vector2i(1920, 1080)):
 		return
 	await _click("MenuInventory")

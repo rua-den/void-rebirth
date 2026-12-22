@@ -6,6 +6,38 @@ const Kit = preload("res://tests/integration/V101_W2_BASE/visible_kit/w2_weapon_
 const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
 const FAMILIES: Array[StringName] = [&"sword", &"slingshot", &"wand", &"gloves", &"dagger"]
+const _LOOK_NAMES := {
+	&"sword": "Sunedge R03", &"slingshot": "Wooden Slingshot R02", &"wand": "Emberwood R03",
+	&"gloves": "Emberguard R04", &"dagger": "Shadow Dagger R03",
+}
+const _ATLAS_PATHS := {
+	&"sword": "res://assets/characters/equipment/w2_refresh/sunedge_r03_atlas.png",
+	&"slingshot": "res://assets/characters/equipment/w2_refresh/wooden_slingshot_r02_atlas.png",
+	&"wand": "res://assets/characters/equipment/w2_refresh/emberwood_r03_atlas.png",
+	&"gloves": "res://assets/characters/equipment/w2_refresh/emberguard_gauntlets_r04_atlas.png",
+	&"dagger": "res://assets/characters/equipment/w2_refresh/shadow_dagger_r03_atlas.png",
+}
+const _ATLAS_HASHES := {
+	&"sword": "9a113d13f960c87b07d7189789989f3baeb24e3ef7312c155b9698c66e02290a",
+	&"slingshot": "033daecd282f4fafb97541d14cdae3e5905d9c67a165e211ab708db2bf8acaf5",
+	&"wand": "cf0588dcaf09e1e0d2278c152524e49e20c96a4ac5a569fdc7f27d98cea4fba7",
+	&"gloves": "2137d967d0370666191ce32e2a201794ad181b302d19b084b2927fd07db37a50",
+	&"dagger": "bc1d6c1ec7eba278a22b0be63229c3bae1d2bbcb32bc9279a9501fd2a045ba0d",
+}
+const _ICON_PATHS := {
+	&"sword": "res://assets/characters/equipment/w2_refresh/sunedge_r03_icon.png",
+	&"slingshot": "res://assets/characters/equipment/w2_refresh/wooden_slingshot_r02_icon.png",
+	&"wand": "res://assets/characters/equipment/w2_refresh/emberwood_r03_icon.png",
+	&"gloves": "res://assets/characters/equipment/w2_refresh/emberguard_gauntlets_r04_icon.png",
+	&"dagger": "res://assets/characters/equipment/w2_refresh/shadow_dagger_r03_icon.png",
+}
+const _ICON_HASHES := {
+	&"sword": "54c63f359d656d655370232464133bd2d96b66a78d63229daba4449d1fdd5179",
+	&"slingshot": "3b839d1e620ba59b117fdd92541c415ff1756c313d2b83cf36cec223bf066881",
+	&"wand": "645c0d2e1050f21a7d6ef5b068a2929009d53fab98cd4969d0c50122f2657dd9",
+	&"gloves": "114df87c5fb909fb3331678088e9e3dbc4d8d722a4e8a3d4aefea6f27d15e787",
+	&"dagger": "561b629163d162e6fde22ed8e453a8bd00d3c1879e0d0cf5f0aa3b04b31e8fae",
+}
 
 
 func _at(size_px: Vector2i) -> Dictionary:
@@ -41,13 +73,6 @@ func _right_and_left_tool_positions(kit: V101W2VisibleWeaponKit, parts: Array[Sp
 
 
 func test_exact_identity_map_for_five_families_without_bow_art_or_glove_armor_alias() -> void:
-	var expected := {
-		&"sword": Looks.Readiness.SEALED_W1,
-		&"slingshot": Looks.Readiness.RUNTIME_W2,
-		&"wand": Looks.Readiness.SEALED_W1,
-		&"gloves": Looks.Readiness.REVIEW_ONLY,
-		&"dagger": Looks.Readiness.REVIEW_ONLY,
-	}
 	var ids: Array[StringName] = []
 	for family: StringName in FAMILIES:
 		var id := Looks.trial_template_id(family)
@@ -56,18 +81,19 @@ func test_exact_identity_map_for_five_families_without_bow_art_or_glove_armor_al
 		assert_not_null(art)
 		assert_eq(art.template_id, StringName("w2_trial_v2_%s" % family))
 		assert_eq(art.family_id, family)
-		assert_eq(art.readiness, expected[family])
+		assert_eq(art.readiness, Looks.Readiness.RUNTIME_W2)
 		assert_eq(art.slot_id, &"weapon")
-		if family == &"slingshot":
-			assert_true(art.candidate.is_empty())
-			assert_eq(art.art_name, "Wooden Slingshot R01")
-			assert_eq(art.sealed_template_id, &"")
-			var registered := Looks.registered_slingshot(art)
-			assert_not_null(registered.get("icon"))
-			var icon: Texture2D = registered.get("icon")
-			if icon != null:
-				assert_eq(FileAccess.get_sha256(icon.resource_path),
-					"d49f7dabe0d55b44cafc5fa52c6672d8e1c89bb756409df0d5e6cbf924f52487")
+		assert_eq(art.art_name, _LOOK_NAMES[family])
+		var registered := Looks.registered_trial(art)
+		assert_true(registered.get("refreshed", false))
+		for role: String in ["atlas", "icon"]:
+			var texture := registered.get(role) as Texture2D
+			assert_not_null(texture, String(family) + " " + role)
+			if texture == null:
+				continue
+			assert_eq(texture.resource_path, (_ATLAS_PATHS if role == "atlas" else _ICON_PATHS)[family])
+			assert_eq(FileAccess.get_sha256(texture.resource_path),
+				(_ATLAS_HASHES if role == "atlas" else _ICON_HASHES)[family])
 	assert_eq(ids.size(), 5)
 	assert_null(Looks.find_look(&"w2_trial_v2_gloves", &"gloves", &"gloves"))
 	assert_null(Looks.find_look(&"w1_starter_sword", &"slingshot", &"weapon"))
@@ -79,6 +105,39 @@ func test_exact_identity_map_for_five_families_without_bow_art_or_glove_armor_al
 	gloves.candidate["mounts"]["glove_r"][0] = "forearm_r"
 	assert_eq(Looks.find_look(&"w2_trial_v2_gloves", &"gloves", &"weapon")
 		.candidate["mounts"]["glove_r"][0], "main_hand")
+
+
+func test_incomplete_or_wrong_size_refresh_falls_back_to_the_entire_stock_pair() -> void:
+	var wrong_size := ImageTexture.create_from_image(Image.create(3, 2, false, Image.FORMAT_RGBA8))
+	var stock_stems := {
+		&"sword": "w1_r02/sunedge", &"slingshot": "w2_r01/wooden_slingshot", &"wand": "w1_r02/emberwood",
+		&"gloves": "w2_r01/emberguard_gauntlets", &"dagger": "w2_r01/shadow_dagger",
+	}
+	for family: StringName in FAMILIES:
+		var id := Looks.trial_template_id(family)
+		var look := Looks.find_trial_look(id, family, &"weapon")
+		var preferred: Dictionary = Looks._refresh_cache[family]
+		for invalid: Dictionary in [{"atlas": preferred["atlas"]}, {"icon": preferred["icon"]},
+				{"atlas": wrong_size, "icon": preferred["icon"]}, {"atlas": preferred["atlas"], "icon": wrong_size}]:
+			Looks._refresh_cache[family] = invalid
+			var fallback := Looks.registered_trial(look)
+			assert_false(fallback.get("refreshed", false))
+			for role: String in ["atlas", "icon"]:
+				var texture := fallback.get(role) as Texture2D
+				assert_not_null(texture)
+				if texture != null:
+					assert_eq(texture.resource_path,
+						"res://assets/characters/equipment/%s_%s.png" % [stock_stems[family], role])
+		Looks._refresh_cache[family] = preferred
+		var wrong_slot := Looks.Look.new()
+		wrong_slot.family_id = family
+		wrong_slot.template_id = id
+		wrong_slot.slot_id = &"gloves"
+		assert_true(Looks.registered_trial(wrong_slot).is_empty(), "An armor slot never takes refreshed weapon art.")
+	for family: StringName in [&"sword", &"wand"]:
+		var legacy := Looks.find_look(StringName("w1_starter_" + String(family)), family, &"weapon")
+		assert_eq(legacy.readiness, Looks.Readiness.SEALED_W1)
+		assert_true(Looks.registered_trial(legacy).is_empty(), "A W1 item does not authorize W2 textures.")
 
 
 func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_mounts() -> void:
@@ -109,11 +168,13 @@ func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_moun
 		if parts.size() != expected_count[family]:
 			continue
 		assert_not_null(kit.shown_icon())
+		assert_eq(kit.shown_icon().resource_path, _ICON_PATHS[family])
 		assert_eq(kit.shown_icon().get_size(), Vector2(128, 128))
 		assert_eq(kit.art_error(), "")
 		assert_eq(body.equipped_armor_tier(), 0)
 		for part: Sprite2D in parts:
 			assert_true(part.texture is AtlasTexture)
+			assert_eq((part.texture as AtlasTexture).atlas.resource_path, _ATLAS_PATHS[family])
 			assert_true(part.visible)
 		if family == &"slingshot":
 			assert_eq(kit.shown_part_ids(), ["fork"] as Array[String])
@@ -124,8 +185,8 @@ func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_moun
 		elif family == &"sword" or family == &"wand":
 			var expected := Looks.W1_LOOKS.find_look(&"w1_starter_sword" if family == &"sword" else &"w1_starter_wand")
 			assert_true(is_same(body.registered_weapon_sprite(), parts[0]))
-			assert_eq((parts[0].texture as AtlasTexture).atlas, expected["atlas"])
-			assert_eq(kit.shown_icon(), expected["icon"])
+			assert_ne((parts[0].texture as AtlasTexture).atlas, expected["atlas"])
+			assert_ne(kit.shown_icon(), expected["icon"])
 			assert_eq((parts[0].texture as AtlasTexture).region, expected["region"])
 			assert_eq(parts[0].offset, -Vector2(expected["pivot"]))
 			assert_true(parts[0].global_position.is_equal_approx(mount.global_position))
@@ -138,7 +199,8 @@ func test_all_five_switch_one_actual_body_and_use_exact_mirrored_registered_moun
 			assert_gt(parts[0].z_index, parts[1].z_index)
 		else:
 			assert_eq(kit.shown_part_ids(), ["dagger"] as Array[String])
-			assert_eq(parts[0].get_parent(), mount)
+			assert_eq(parts[0].get_parent(), body.weapon_node())
+			assert_eq(body.weapon_node().get_parent(), mount)
 			assert_true(parts[0].offset.is_equal_approx(Vector2(-47.51, -148.41)))
 		_right_and_left_tool_positions(kit, parts)
 	assert_false(kit.select_family(&"bow"))
@@ -178,12 +240,8 @@ func test_editor_kit_fits_two_unscaled_viewports() -> void:
 			for sprite: Sprite2D in kit.shown_sprites():
 				assert_true(_inside(stage, sprite.global_transform * sprite.get_rect()),
 					"%s registered art stays inside %s preview" % [family, size_px])
-			if family == &"slingshot":
-				assert_true(source.text.contains("Art W2 đang dùng"))
-			elif family in [&"gloves", &"dagger"]:
-				assert_true(source.text.contains("chưa duyệt lắp"))
-			else:
-				assert_true(source.text.contains("Art W1 đã duyệt"))
+			assert_true(source.text.contains("Art W2 đang dùng"))
+			assert_true(source.text.contains(_LOOK_NAMES[family]))
 		print("visible kit viewport=", size_px, " stage=", stage.get_global_rect(),
 			" one isolated body, authored copy only")
 		await get_tree().process_frame
@@ -194,7 +252,7 @@ func _equipment(template: StringName, family: StringName, row_slot: String = "we
 	return {equip_slot: {"template_id": String(template), "weapon_family": String(family), "slot_id": row_slot}}
 
 
-func _assert_live_seal(rig: LiveRig, family: StringName) -> void:
+func _assert_live_seal(rig: LiveRig, family: StringName, refreshed: bool = true) -> void:
 	var body := rig.body_renderer()
 	var weapon: Node2D = body.weapon_node()
 	var held: Sprite2D = body.registered_weapon_sprite()
@@ -217,8 +275,8 @@ func _assert_live_seal(rig: LiveRig, family: StringName) -> void:
 	assert_not_null(atlas)
 	if atlas != null:
 		assert_true(atlas.filter_clip)
-		assert_eq(atlas.atlas.resource_path, "res://assets/characters/equipment/w1_r02/%s_atlas.png"
-			% ("sunedge" if sword else "emberwood"))
+		var legacy_path := "res://assets/characters/equipment/w1_r02/%s_atlas.png" % ("sunedge" if sword else "emberwood")
+		assert_eq(atlas.atlas.resource_path, _ATLAS_PATHS[family] if refreshed else legacy_path)
 		assert_eq(atlas.region, Rect2(0, 0, 125, 305) if sword else Rect2(0, 0, 96, 320))
 	var cap_parent: Node = weapon if sword else weapon.get_node("Staff")
 	var cap := cap_parent.get_child(5 if sword else cap_parent.get_child_count() - 1) as CanvasItem
@@ -252,7 +310,7 @@ func _assert_sling_on_live_body(rig: LiveRig) -> void:
 		assert_true(fork.global_position.is_equal_approx(body.mount_node("main_hand").global_position))
 		assert_false(fork.flip_h)
 		assert_eq(FileAccess.get_sha256((fork.texture as AtlasTexture).atlas.resource_path),
-			"565514212aee67433c34671cf1b7e16a01e23193255b2895aee7c4aa876090f1")
+			_ATLAS_HASHES[&"slingshot"])
 	var sprite: Sprite2D = body.registered_weapon_sprite()
 	assert_true(sprite == null or (sprite.texture == null and not sprite.is_visible_in_tree()))
 
@@ -325,7 +383,7 @@ func test_exact_w2_weapon_equipment_updates_the_existing_live_body_without_cross
 		assert_true(body.weapon_node().is_visible_in_tree(), "The existing default/legacy preview stays available.")
 		assert_null(first_sprite.texture)
 	rig.apply_equipment({"weapon": {"template_id": "w1_starter_sword"}})
-	_assert_live_seal(rig, &"sword")
+	_assert_live_seal(rig, &"sword", false)
 
 
 func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> void:
@@ -372,7 +430,7 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 			"weapon_family": String(pair[0]), "equipment": _equipment(Looks.trial_template_id(pair[1]), pair[1]),
 		}, 160.0, true) as ClassPreview
 		add_child_autofree(preview)
-		assert_eq(preview.class_id, &"warrior", "Wrong outer family must not enable a different selected R01.")
+		assert_eq(preview.class_id, &"warrior", "Wrong outer family must not enable a different selected prop.")
 		var wrong_body := (preview.rig as LiveRig).body_renderer()
 		for cuff: Sprite2D in wrong_body.registered_glove_sprites():
 			assert_false(cuff.is_visible_in_tree())
@@ -383,7 +441,7 @@ func test_selected_base_menu_preview_uses_the_same_live_weapon_resolution() -> v
 func _assert_glove_pair(rig: LiveRig) -> void:
 	var body := rig.body_renderer()
 	var cuffs := body.registered_glove_sprites()
-	assert_eq(cuffs.size(), 2, "Matched R01 weapon has exactly its original anatomical pair.")
+	assert_eq(cuffs.size(), 2, "Matched Gloves weapon has exactly its original anatomical pair.")
 	assert_false(body.uses_neutral_w2_weapon())
 	assert_false(body.weapon_node().is_visible_in_tree())
 	if cuffs.size() != 2:
@@ -405,7 +463,7 @@ func _assert_glove_pair(rig: LiveRig) -> void:
 			assert_eq(cell.region, Rect2(i * 165, 0, 165, 213))
 			assert_true(cell.filter_clip)
 			assert_eq(FileAccess.get_sha256(cell.atlas.resource_path),
-				"98dccf5aaf984ed6ab29ad3b5fe90322d887f4d367d414faf2b263d546c34a5d")
+				_ATLAS_HASHES[&"gloves"])
 		assert_true(cuff.global_position.is_equal_approx(mount.global_position))
 		assert_true((cuff.global_transform.determinant() < 0.0) == initial_left)
 		body.set_facing_left(not initial_left)
@@ -435,9 +493,9 @@ func _assert_live_dagger(rig: LiveRig) -> void:
 	assert_not_null(atlas)
 	if atlas != null:
 		assert_eq(atlas.region, Rect2(0, 0, 96, 192))
-		assert_eq(atlas.atlas.resource_path, "res://assets/characters/equipment/w2_r01/shadow_dagger_atlas.png")
+		assert_eq(atlas.atlas.resource_path, _ATLAS_PATHS[&"dagger"])
 		assert_eq(FileAccess.get_sha256(atlas.atlas.resource_path),
-			"68bef8027e5e7cce1606ed891e68cbd8d8f19a86e5941f44b1ab3504660f67f9")
+			_ATLAS_HASHES[&"dagger"])
 	var cap := foreground.get_child(5) as CanvasItem
 	assert_true(cap.is_visible_in_tree(), "The locked hand cap stays above the Dagger grip.")
 	for index: int in range(1, 5):
@@ -732,7 +790,7 @@ func _witness_gloves_arena(active: bool, lose_target: bool, facing: float) -> Ar
 	assert_false(rig.gloves_contact_now())
 	_assert_live_seal(rig, &"sword")
 	for cuff: Sprite2D in rig.body_renderer().registered_glove_sprites():
-		assert_false(cuff.is_visible_in_tree(), "Committed Sword swap removes both R01 cuffs.")
+		assert_false(cuff.is_visible_in_tree(), "Committed Sword swap removes both weapon cuffs.")
 	host.stop()
 	return [hits, misses]
 

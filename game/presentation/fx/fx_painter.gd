@@ -16,6 +16,11 @@ const DEFAULT_TOP: float = 150.0
 static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, font: Font) -> bool:
 	if e.age < 0.0 or e.ttl <= 0.0 or e.age >= e.ttl:
 		return false
+	if e.raster != null:
+		if glow:
+			return false
+		_raster(canvas, e, reduced)
+		return true
 	match e.kind:
 		FxEffect.Kind.SLASH:
 			_slash(canvas, e, glow, reduced)
@@ -44,6 +49,30 @@ static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, fo
 		_:
 			return false
 	return true
+
+
+## Use the same shape pass, pool slot and resolved anchor as the paired procedural cue.
+static func _raster(canvas: CanvasItem, e: FxEffect, reduced: bool) -> void:
+	var cue := e.raster
+	var at := e.to if e.kind == FxEffect.Kind.SLASH else e.pos
+	var forward := e.raster_forward
+	var clock := e.progress() * cue.duration
+	if e.flight_launch_tick >= 0:
+		at = e.to
+		clock = fposmod(e.age, cue.duration)
+		var segment := e.flight_current - e.flight_previous if e.flight_guided else e.to - e.pos
+		if segment.length_squared() > 0.00001:
+			forward = segment.normalized()
+	canvas.draw_set_transform(at, forward.angle(), Vector2.ONE * cue.scale)
+	var source := cue.frame_region(clock)
+	canvas.draw_texture_rect_region(cue.atlas, Rect2(-cue.pivot, source.size), source, raster_tint(reduced), false, true)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The current setting applies even to a cue already playing. In reduced mode the
+## raster uses less contrast without moving its registered apex or adding a glow pass.
+static func raster_tint(reduced: bool) -> Color:
+	return Color(1.0, 1.0, 1.0, 0.72) if reduced else Color.WHITE
 
 
 # --- helpers ---------------------------------------------------------------------------------

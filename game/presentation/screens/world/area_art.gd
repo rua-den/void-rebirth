@@ -1,15 +1,26 @@
 extends Control
-## Small original scene strip for a world card, drawn in layers from VoidTokens. It is a picture of
-## the place, not a map: no nodes, paths or traversal. Locked areas are drawn dark and hatched.
+## Decorative scene strip, not a map or traversal surface. Hollow Reach crops the menu master.
+## Other available cards use the stock layered scene; locked cards stay dark and hatched.
 
+const HollowReachArt = preload("res://game/presentation/screens/world/hollow_reach_art.gd")
 const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
 
 var locked: bool = false
+var use_hollow_reach: bool = false
+var _crop: AtlasTexture
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
+
+
+
+func _ready() -> void:
+	if use_hollow_reach and not locked:
+		_crop = HollowReachArt.card_crop()
+		if _crop != null:
+			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func _draw() -> void:
@@ -23,6 +34,13 @@ func _draw() -> void:
 			draw_line(Vector2(x, size.y), Vector2(x + size.y, 0.0), hatch, 2.0)
 			x += step
 		draw_texture_rect(Glow.vignette(Color(0.0, 0.0, 0.0, 0.7), 0.3), box, false)
+		return
+	if _crop != null:
+		var art_size: Vector2 = _crop.get_size()
+		var art_scale := maxf(size.x / art_size.x, size.y / art_size.y)
+		var fitted := art_size * art_scale
+		draw_texture_rect(_crop, Rect2((size - fitted) * 0.5, fitted), false)
+		_paint_scrim()
 		return
 	draw_texture_rect(Glow.vertical(Color("101722"), Color("1d2635")), box, false)
 	var ground: float = size.y * 0.72
@@ -41,5 +59,9 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([foot + Vector2(-half, 0.0), foot + Vector2(-half * 0.9, -height * 0.7), apex, foot]), VoidTokens.CRYSTAL_DEEP)
 		draw_colored_polygon(PackedVector2Array([foot, apex, foot + Vector2(half * 0.9, -height * 0.65), foot + Vector2(half, 0.0)]), VoidTokens.CRYSTAL_VIOLET)
 	draw_texture_rect(Glow.vignette(Color(0.0, 0.0, 0.0, 0.55), 0.4), box, false)
+	_paint_scrim()
+
+
+func _paint_scrim() -> void:
 	# Scrim so the title stays readable over any art.
 	draw_texture_rect(Glow.vertical(Color(0.04, 0.05, 0.08, 0.0), Color(0.04, 0.05, 0.08, 0.88)), Rect2(0.0, size.y * 0.35, size.x, size.y * 0.65), false)

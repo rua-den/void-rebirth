@@ -145,18 +145,33 @@ func _assert_inside(root: Control, viewport: Rect2) -> void:
 	assert_gt(checked, 8)
 
 
-func test_backdrop_is_composed_from_separate_original_layers() -> void:
+func test_backdrop_selects_one_noninteractive_raster_then_stock_combat_layers() -> void:
 	var backdrop: Control = MenuBackdrop.new()
 	add_child_autofree(backdrop)
 	await wait_process_frames(2)
-	assert_eq(backdrop.call("layer_names"), ["Layer_Sky", "Layer_Floor", "Layer_Pillars", "Layer_Light", "Layer_Crystals", "Layer_Vignette"])
-	assert_eq(backdrop.get_child_count(), MenuBackdrop.LAYER_NAMES.size())
+	assert_eq(backdrop.call("layer_names"), ["Layer_Sky", "Layer_Floor", "Layer_Pillars", "Layer_Light", "Layer_Crystals", "Layer_Vignette", "HollowReachBackdrop"])
+	assert_eq(backdrop.get_child_count(), MenuBackdrop.LAYER_NAMES.size() + 1)
 	assert_eq(backdrop.mouse_filter, Control.MOUSE_FILTER_IGNORE, "decoration is never clickable")
-	for layer: Node in backdrop.get_children():
-		assert_eq((layer as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE)
-		assert_false(layer is TextureRect, "no layer is an image or screenshot")
+	var raster := backdrop.get_node("HollowReachBackdrop") as TextureRect
+	assert_not_null(raster.texture)
+	assert_eq(raster.texture.get_size(), Vector2(1920, 1080))
+	for layer: Control in backdrop.get_children():
+		assert_eq(layer.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq(layer.focus_mode, Control.FOCUS_NONE)
 		assert_eq(layer.get_child_count(), 0)
+		assert_eq(layer.visible, layer == raster, "the opaque menu master replaces, rather than overlays, stock passes")
 	backdrop.call("set_mode", MenuBackdrop.Mode.COMBAT)
-	assert_false((backdrop.get_node("Layer_Floor") as Control).visible, "combat keeps the arena the brightest thing")
+	assert_false(raster.visible)
+	for layer_name: String in MenuBackdrop.LAYER_NAMES:
+		var layer := backdrop.get_node("Layer_" + layer_name) as Control
+		assert_eq(layer.visible, layer_name not in ["Floor", "Crystals"], "unchanged combat backdrop: " + layer_name)
+	assert_almost_eq((backdrop.get_node("Layer_Pillars") as Control).modulate.a, 0.55, 0.001)
+	assert_almost_eq((backdrop.get_node("Layer_Light") as Control).modulate.a, 0.45, 0.001)
 	backdrop.call("set_mode", MenuBackdrop.Mode.MENU)
-	assert_true((backdrop.get_node("Layer_Floor") as Control).visible)
+	assert_true(raster.visible, "return to menu restores the same master")
+	assert_false((backdrop.get_node("Layer_Floor") as Control).visible)
+	raster.texture = null
+	backdrop.call("set_mode", MenuBackdrop.Mode.MENU)
+	assert_false(raster.visible)
+	for layer_name: String in MenuBackdrop.LAYER_NAMES:
+		assert_true((backdrop.get_node("Layer_" + layer_name) as Control).visible, "fallback retains all stock menu layers")

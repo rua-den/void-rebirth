@@ -14,6 +14,7 @@ extends RefCounted
 ## one or two action buttons; styleboxes, label settings and icon textures are shared; nothing
 ## runs per frame (layout reacts to the root's `resized` only).
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 
@@ -42,7 +43,7 @@ const POPUP_Z_INDEX: int = 450
 const QUALITY_TINTS: Dictionary = {
 	"bronze": Color("c98a4b"), "silver": Color("c3cad6"), "gold": Color("e6c27c")}
 const STAT_ICONS: Dictionary = {
-	"max_hp": "hp", "physical_atk": "sword", "magic_atk": "staff", "physical_def": "shield_physical",
+	"max_hp": "hp", "physical_atk": "stat_physical_atk", "magic_atk": "stat_magic_atk", "physical_def": "shield_physical",
 	"magic_def": "shield_magic", "attack_speed": "speed", "cast_speed": "speed",
 	"projectile_speed": "speed", "cooldown_reduction": "retry", "move_speed": "speed"}
 const STAT_MARKS: Array = [["max_hp", "HP"], ["physical_atk", "P ATK"], ["magic_atk", "M ATK"],
@@ -125,7 +126,7 @@ class Look extends RefCounted:
 class Surface extends VBoxContainer:
 	func _draw() -> void:
 		var area := Rect2(-SURFACE_BLEED, size + SURFACE_BLEED * 2.0)
-		draw_style_box(Look.frame(Color(VoidTokens.PANEL, 1.0), VoidTokens.PANEL_EDGE, 1, VoidTokens.RADIUS_PANEL), area)
+		draw_style_box(Chrome.box(Chrome.State.PANEL), area)
 		draw_texture_rect(UiStyle.sheen_texture(), Rect2(area.position + Vector2(1.0, 1.0), Vector2(area.size.x - 2.0, 120.0)), false)
 		# Same gold hairline as the menu section headers, in the gap under the header row.
 		draw_texture_rect(UiStyle.hairline_texture(), Rect2(0.0, HEADER_HEIGHT + 4.0, size.x, 2.0), false)
@@ -164,6 +165,7 @@ class SlotBackdrop extends Control:
 	var extent: float = CELL_DEFAULT
 	var gap: int = 8
 	var frames: Dictionary = {}
+	var states: Dictionary = {}
 	var focus_index: int = -1
 
 	func _init() -> void:
@@ -175,9 +177,10 @@ class SlotBackdrop extends Control:
 		gap = spacing
 		queue_redraw()
 
-	func set_frame(index: int, box: StyleBox) -> void:
-		if frames.get(index) != box:
+	func set_frame(index: int, box: StyleBox, state: Chrome.State) -> void:
+		if frames.get(index) != box or states.get(index) != state:
 			frames[index] = box
+			states[index] = state
 			queue_redraw()
 
 	func set_focus(index: int, focused: bool) -> void:
@@ -187,12 +190,17 @@ class SlotBackdrop extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var outline := Look.frame(Color(1.0, 1.0, 1.0, 0.02), Color(1.0, 1.0, 1.0, 0.10), 1)
+		# Cells are disjoint. Paint all rarity underlays first, then keep the
+		# shared chrome atlas contiguous instead of switching textures per cell.
 		for index: int in slots:
-			draw_style_box(frames.get(index, outline), _slot_rect(index))
+			var frame: StyleBox = frames.get(index)
+			if frame != null:
+				draw_style_box(frame, _slot_rect(index))
+		for index: int in slots:
+			var state: Chrome.State = states.get(index, Chrome.State.EMPTY)
+			draw_style_box(Chrome.box(state), _slot_rect(index))
 		if focus_index >= 0:
-			draw_style_box(Look.frame(Color.TRANSPARENT, VoidTokens.INK, 3, VoidTokens.RADIUS_CONTROL, false),
-				_slot_rect(focus_index))
+			draw_style_box(Chrome.box(Chrome.State.FOCUS), _slot_rect(focus_index))
 
 	@warning_ignore("integer_division")
 	func _slot_rect(index: int) -> Rect2:
@@ -292,7 +300,8 @@ class CellButton extends Button:
 			box = Look.frame(Color("212b38"), tint, 2)
 		else:
 			box = Look.frame(Color("17202b"), tint.darkened(0.2), 2)
-		backdrop.set_frame(slot_index, box)
+		var state := Chrome.State.SELECTED if selected else (Chrome.State.HOVERED if hot else Chrome.State.OCCUPIED)
+		backdrop.set_frame(slot_index, box, state)
 
 	## Square edge. The icon and the number are anchored fractions of the cell, so they follow any
 	## size the layout gives it (no stale pixel sizes); `place` sets the minimum and the type size.
@@ -400,7 +409,7 @@ class RollColumn extends Label:
 		for index: int in rows.size():
 			var row: Dictionary = rows[index]
 			var y := top + index * step
-			var glyph := Look.icon(String(STAT_ICONS.get(String(row["stat"]), "sword")))
+			var glyph := Look.icon(String(STAT_ICONS.get(String(row["stat"]), "generic")))
 			draw_texture_rect(glyph, Rect2(Vector2(0.0, y + (get_line_height() - row_icon) * 0.5), Vector2(row_icon, row_icon)), false)
 			var delta := int(row.get("delta", 0))
 			if delta != 0:
@@ -417,13 +426,9 @@ class RollColumn extends Label:
 		draw_string(font, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, room, shown, color)
 
 
-## Empty equipment slot: the shared plate and one dim glyph. Placeholder art by slot family; the
-## owner swaps these glyphs for generated icons later.
+## Empty equipment slot: the shared plate and one dim, slot-specific glyph.
 class SlotGhost extends Control:
-	const GLYPHS: Dictionary = {"weapon": "sword", "helmet": "shield_physical", "chest": "shield_physical",
-		"pants": "shield_physical", "gloves": "shield_physical", "boots": "shield_physical",
-		"necklace": "shield_magic", "ring": "shield_magic"}
-	var glyph: String = "shield_physical"
+	var glyph: String = "generic"
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1143,7 +1148,7 @@ static func _slot_card(view: View, widgets: Widgets, slot: String, equipped: Dic
 		icon = GearIcon.create(look, 52.0, look.tier == 0 and not filled)
 	else:
 		icon = SlotGhost.new()
-		(icon as SlotGhost).glyph = String(SlotGhost.GLYPHS.get(slot, "shield_physical"))
+		(icon as SlotGhost).glyph = "slot_" + slot
 	icon.name = "ItemIcon"
 	icon.custom_minimum_size = Vector2(52.0, 52.0)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1244,7 +1249,7 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	var prompt := HBoxContainer.new()
 	prompt.name = "ItemPrompt"
 	prompt.add_theme_constant_override("separation", 10)
-	prompt.add_child(Look.glyph("sword", 28.0, VoidTokens.INK_MUTED))
+	prompt.add_child(Look.glyph("equip", 28.0, VoidTokens.INK_MUTED))
 	var hint := widgets.styled_label("Select an item", &"MutedLabel")
 	hint.tooltip_text = "Select an item in the grid to inspect its rolls."
 	prompt.add_child(hint)
