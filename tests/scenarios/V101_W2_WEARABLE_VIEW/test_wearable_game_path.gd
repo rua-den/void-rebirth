@@ -11,6 +11,8 @@ var _main: Control
 var _quit_policy: bool
 var _catalog: Dictionary
 var _store: ProfileSaveStore
+## Product save directory this test found empty and may therefore clean.
+var _owned := ""
 
 
 func before_each() -> void:
@@ -37,6 +39,31 @@ func after_each() -> void:
 	get_tree().auto_accept_quit = _quit_policy
 	_clear()
 	DirAccess.remove_absolute(DIR)
+	if not _owned.is_empty():
+		for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME, ProfileSaveStore.TEMP_NAME]:
+			if FileAccess.file_exists(_owned + name):
+				DirAccess.remove_absolute(_owned + name)
+		_owned = ""
+
+
+## Product save directories belong to the owner: take one only inside the runner's
+## disposable root and only while no save exists anywhere (never delete a found file).
+func _guard(directory: String) -> bool:
+	var expected := OS.get_environment("VOID_BOOTSTRAP_ISOLATED_USER").simplify_path().trim_suffix("/")
+	var actual := ProjectSettings.globalize_path("user://").simplify_path().trim_suffix("/")
+	var isolated := expected.is_absolute_path() and actual == expected \
+		and actual.get_file().begins_with("void-rebirth-test-")
+	assert_true(isolated, "Use only the pinned runner's disposable save namespace.")
+	if not isolated:
+		return false
+	for path: String in [V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY,
+			ProfileSaveStore.V101_DIRECTORY, "user://saves/"]:
+		var empty := not DirAccess.dir_exists_absolute(path) or DirAccess.get_files_at(path).is_empty()
+		assert_true(empty, "Existing save: " + path)
+		if not empty:
+			return false
+	_owned = directory
+	return true
 
 
 func _clear() -> void:
@@ -205,7 +232,8 @@ func test_skill_rejection_is_written_for_the_player() -> void:
 
 func test_equip_weapon_notice_is_gone_once_a_weapon_is_worn() -> void:
 	const NOTICE := "equip a supplied Base trial weapon"
-	_clear_directory(V101W2PlaytestPolicy.SAVE_DIRECTORY)
+	if not _guard(V101W2PlaytestPolicy.SAVE_DIRECTORY):
+		return
 	var diag := ValidationResult.new()
 	var runtime: V101ProfileRuntime = Fixture.make_legacy_w2(null, diag)
 	assert_not_null(runtime, diag.summary())
@@ -225,15 +253,6 @@ func test_equip_weapon_notice_is_gone_once_a_weapon_is_worn() -> void:
 	_main.free()
 	await _open(Fixture.make_legacy_w2(null, diag))
 	assert_false((_main.get("_status") as Label).text.contains(NOTICE))
-	_main.free()
-	_clear_directory(V101W2PlaytestPolicy.SAVE_DIRECTORY)
-
-
-func _clear_directory(path: String) -> void:
-	if not DirAccess.dir_exists_absolute(path):
-		return
-	for file: String in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
 
 
 class ProductMain extends "res://game/presentation/mvp/mvp_main.gd":
@@ -242,7 +261,8 @@ class ProductMain extends "res://game/presentation/mvp/mvp_main.gd":
 
 
 func test_rank_button_survives_every_pack_change_and_in_place_close() -> void:
-	_clear_directory(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY)
+	if not _guard(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY):
+		return
 	_main = MAIN.instantiate() as Control
 	_main.set_script(ProductMain)
 	add_child(_main)
@@ -273,8 +293,6 @@ func test_rank_button_survives_every_pack_change_and_in_place_close() -> void:
 	await _press("Unequip_weapon")
 	await _settle()
 	await _close_and_compare("unequip")
-	_main.free()
-	_clear_directory(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY)
 
 
 func _settle() -> void:
