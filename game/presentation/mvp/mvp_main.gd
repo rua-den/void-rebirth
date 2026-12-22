@@ -620,8 +620,44 @@ func _toggle_menu_inventory() -> void:
 	if not _menu_inventory_open:
 		_inspected_item = ""
 		_clear_pack_salvage()
-	_refresh(_current_read_model(), true)
+	var model := _current_read_model()
+	if not _swap_menu_pack_in_place(model):
+		_refresh(model, true)
 	_settle_pack_focus(_menu_inventory_open, "MenuInventory")
+
+
+## Opening or closing the typed menu Pack only mounts or frees the modal: when nothing else the
+## menu shows has changed, the menu underneath is kept instead of being built again.
+func _swap_menu_pack_in_place(model: Dictionary) -> bool:
+	if (not bool(model.get("v101", false)) or String(model.get("app_state", "")) != "MENU"
+			or bool(model.get("w2_rank1_read_only", false)) or not _rank_picker_scope.is_empty()
+			or (_menu_inventory_open == is_instance_valid(_pack_popup))):
+		return false
+	var wanted := _menu_inventory_open
+	_menu_inventory_open = not wanted
+	var unchanged := _make_layout_signature(model) == _layout_signature
+	_menu_inventory_open = wanted
+	if not unchanged:
+		return false
+	_last_model = model.duplicate(true)
+	_layout_signature = _make_layout_signature(model)
+	var rank_button := _content.find_child("OpenFirstAdvancement", true, false) as Button
+	if rank_button != null:
+		rank_button.visible = not wanted
+	if wanted:
+		_inventory_panel = _build_inventory_panel(model)
+		add_child(_pack_popup)
+	else:
+		remove_child(_pack_popup)
+		_pack_popup.queue_free()
+		_pack_popup = null
+		_inventory_scroll = null
+		_inventory_panel = null
+		_inventory_feedback = null
+		_inventory_inspection = Callable()
+	_update_dynamic_hud(model)
+	_update_status(model)
+	return true
 
 
 ## The typed Pack is a modal: opening moves keyboard focus into it and closing returns it to the
@@ -839,7 +875,21 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 		if reason == V101LoadoutTransaction.CODE_SCOPE:
 			_set_feedback("Pack changed. Pick the item again to change gear.")
 			return
+	if command == &"w2_weapon_active":
+		_set_feedback(_weapon_active_rejection(reason))
+		return
 	_set_feedback("%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()])
+
+
+## The skill button can lose a race with auto-cast or an attack; say it in player words.
+func _weapon_active_rejection(reason: StringName) -> String:
+	var family := String(_last_model.get("weapon_family", ""))
+	var skill := "%s skill" % (SkillFacts.family_name(StringName(family)) if not family.is_empty() else "Weapon")
+	if reason == ActionScheduler.QUEUE_FULL:
+		return "%s not added: another action is already queued." % skill
+	if reason == IntentRejection.ON_COOLDOWN:
+		return "%s is still cooling down." % skill
+	return "%s cannot be used right now." % skill
 
 
 func _on_action_completed(action_id: int, command: StringName, succeeded: bool, reason: StringName) -> void:
@@ -1233,9 +1283,11 @@ func _show_menu(model: Dictionary) -> void:
 		for child in actions_column.get_children():
 			if child is Button:
 				Widgets.set_disabled(child as Button, true)
-	if _profile_ready and not _menu_inventory_open and not picker and not rank_scope.is_empty():
+	if _profile_ready and not picker and not rank_scope.is_empty():
+		# Built even when rebuilt behind an open Pack: closing may keep this menu.
 		var button := _widgets._button("CHOOSE RANK I CLASS", _open_rank_picker)
 		button.name = "OpenFirstAdvancement"
+		button.visible = not _menu_inventory_open
 		actions_column.add_child(button)
 
 
@@ -1403,8 +1455,8 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 		actions["inspect_item"] = _inspect_inventory_item.bind(character)
 		# Roll rows for the Pack's upgrade cue; read at build time, never per frame.
 		var in_menu := String(model.get("app_state", "")) == "MENU"
-		actions["compare_rows"] = func(id: String) -> Dictionary:
-			return v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
+		actions["compare_rows"] = func(ids: Array) -> Dictionary:
+			return v101_profile_runtime.inspection_rows(ids, character, in_menu)
 	var typed := bool(model.get("v101", false))
 	var result: Dictionary
 	if typed:

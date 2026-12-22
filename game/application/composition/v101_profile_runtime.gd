@@ -705,6 +705,28 @@ func inspect_item(id: StringName, expected_character: StringName, include_stash:
 	return {"selected": candidate, "equipped": _inspection_row(equipped_id) if equipped_id != &"" else {}}
 
 
+## Read-only batch form of inspect_item for one Pack build: owned ids only, and every equipped
+## item is read once however many Pack items are compared with it.
+func inspection_rows(ids: Array, expected_character: StringName, include_stash: bool) -> Dictionary:
+	var result: Dictionary = {}
+	if not has_selected_base() or selected_id() != expected_character:
+		return result
+	var owned := inventory_ids()
+	if include_stash:
+		owned.append_array(stash_ids())
+	var gear := equipped_items()
+	var worn: Dictionary = {}
+	for slot: StringName in gear:
+		worn[String(slot)] = _inspection_row(StringName(gear[slot]))
+	for id: Variant in ids:
+		if not owned.has(StringName(id)):
+			continue
+		var row := _inspection_row(StringName(id))
+		if not row.is_empty():
+			result[String(id)] = {"selected": row, "equipped": worn.get(row["slot_id"], {})}
+	return result
+
+
 func _inspection_row(id: StringName) -> Dictionary:
 	var row := _item_row(id)
 	if row.is_empty():

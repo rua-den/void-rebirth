@@ -1309,7 +1309,7 @@ func _v101_menu_notice() -> String:
 	if not _v101.has_selected_base():
 		return "Select an existing Base character." if not _v101.menu_projection()["available_characters"].is_empty() else "No playable Base character. Profile preserved."
 	if _v101.uses_w2_playtest():
-		return "Open Pack and equip a supplied Base trial weapon."
+		return "Open Pack and equip a supplied Base trial weapon." if _v101.weapon_family() == &"" else ""
 	return "Open Pack and equip a Sword or Wand." if not _v101.can_start_conquest() else ""
 
 
