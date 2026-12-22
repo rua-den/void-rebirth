@@ -21,7 +21,7 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 
 **Status 2026-12-23 04:52**
 
-Acceptance candidate and last fully gated code: `b707d097`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,751 tests, all controls (evidence `w2-wearable/integ-b707d097/`). A rendered playtest of that SHA is running; partial results go to `w2-wearable/play-b707d097/REPORT.md`. Merged since `b360a894`:
+Acceptance candidate and last fully gated code: `b707d097`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,751 tests, all controls (evidence `w2-wearable/integ-b707d097/`). Rendered playtest of that SHA (`w2-wearable/play-b707d097/REPORT.md`): scenarios A and C to G PASS, B (death and retry) FAIL for a stale message only; no script errors, 322 s unattended at 4x without a stuck state. Merged since `b360a894`:
 
 - UI round 3 (`c46a5b14`): item names, Pack arrow keys, plain rejection texts, item card, hidden debug labels (`-- --debug-hud` shows them). Read by the orchestrator only.
 - P1-WP07b Loop Director (`25db1ba8`, independent review PASS): automatic retry, farm fallback, advance banner, settings.
@@ -35,7 +35,7 @@ Finished lanes, not merged:
 
 **Next, in order**
 
-1. Read the playtest report and fix what it finds.
+1. Fix the playtest findings: "Run failed. Try Retry Wave or Return to Menu." stays up during the retried fight (`last_message` in `mvp_game.gd`); the same line contradicts the RETRY button and the "Get stronger" screen; ON and OFF in the AUTO RUN settings look too alike; a full Pack announces each lost item three times without end.
 2. Independent review of `b360a894..6dbed6b1`; fix; merge it, then the area visuals. Register `V101_LOOP_AREA_RUNTIME`, `V101_LOOP_BOSSES` and `V101_LOOP_AREA_VIEW`.
 3. Composition switch in `mvp_game.gd`: `AreaCatalog.live()`, `WorldSelectionService.state_from_block`, `run_content`, `launch` and `record`, and the area's leveling table for rewards. Show only populated areas in the menu.
 4. `v101_profile_runtime`, one publish per clear: `next_wave`, `cleared`, a counted `boss_clears` (the present code caps it), and `area_unlocks`. Known hazard: a cleared Area 02 wave writes progress without the unlock, which validation rejects, so the checkpoint would fail. First-clear currency can be granted exactly once from `boss_clears`. The guaranteed Silver item has no place to wait when the Pack is full; that needs a new save field.
@@ -46,6 +46,7 @@ Finished lanes, not merged:
 **Owner decisions**
 
 - Area 03 difficulty. Measured with a Bronze weapon, all seven wearables and three seeds, one attempt without retries. Area 02 at level 10 is fine: 14 of 15 runs clear. Area 03 at level 20: only Wand clears; at level 25 Sword and Gloves clear 2 of 3, Slingshot and Dagger never. Smallest measured data-only option: attack multiplier 2.8 to 2.0 and HP 4.0 to 3.0, which lets Sword, Wand and Gloves clear at level 20 (one seed). Slingshot and Dagger need something else. Nothing was tuned.
+- Retry countdown at 4x: LOOP_SYSTEMS 1.6 runs it at game speed, so "3 s" lasts about 0.8 s and CANCEL is hard to hit. Option: count real seconds.
 - Spitter `engage_radius` 240: a developer value that is not in the spec. Without it a wave can hang.
 
 **Open items**
