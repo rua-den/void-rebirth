@@ -647,9 +647,10 @@ func cancel_action(actor: ActorRef) -> StringName:
 
 
 ## Trusted attempt setup only; class skill IDs must already be present in the
-## actor's detached spawn binding.
+## actor's detached spawn binding. A resource rule adds combat generation.
 func register_class_actions(actor: ActorRef, rank_id: StringName, action_ids: Array[StringName],
-		resource_id: StringName, capacity: int, initial: int, regen_amount: int, interval_ticks: int) -> bool:
+		resource_id: StringName, capacity: int, initial: int, regen_amount: int, interval_ticks: int,
+		rule: ClassResourceRule = null) -> bool:
 	if not _running or not _typed_attempt or _find(actor) == null:
 		return false
 	var definitions: Dictionary = _bound_actions.get(actor.actor_id, {})
@@ -657,7 +658,13 @@ func register_class_actions(actor: ActorRef, rank_id: StringName, action_ids: Ar
 		var def: ActionDef = definitions.get(id)
 		if def == null or def.category != ActionDef.CLASS_ACTIVE or def.resource_id != resource_id:
 			return false
-	return _scheduler.register_class_actions(actor, rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks)
+	return _scheduler.register_class_actions(actor, rank_id, action_ids, resource_id, capacity, initial,
+		regen_amount, interval_ticks, rule)
+
+
+## Read-only class pool amount of a registered actor, -1 without one.
+func class_resource_amount(actor: ActorRef) -> int:
+	return _scheduler.resource_amount(actor) if _running and _typed_attempt else -1
 
 
 ## Queues a phase-0 stat change. Same acceptance rules as intents (generation, liveness).
@@ -984,6 +991,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		else:
 			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
 			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD
+	_scheduler.generate_resources(_tick, outcomes, _combatants)
 	if not diag.is_valid():
 		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
 		rejection.diagnostics = diag

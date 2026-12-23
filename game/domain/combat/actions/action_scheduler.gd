@@ -41,14 +41,15 @@ static func create(generation: int, attempt_id: int) -> ActionScheduler:
 ## No replacement/refill during an attempt. Base uses no class-action registration.
 func register_class_actions(
 	source: ActorRef, rank_id: StringName, action_ids: Array[StringName], resource_id: StringName,
-	capacity: int, initial: int, regen_amount: int, interval_ticks: int
+	capacity: int, initial: int, regen_amount: int, interval_ticks: int,
+	rule: ClassResourceRule = null
 ) -> bool:
 	if _generation < 0 or _last_tick >= 0 or source == null or source.generation != _generation:
 		return false
 	if source.actor_id <= 0 or _class_actions.has(source.actor_id):
 		return false
 	var state := ClassActionState.create(
-		rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks
+		rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks, rule
 	)
 	if state == null:
 		return false
@@ -61,6 +62,16 @@ func resource_amount(source: ActorRef) -> int:
 		return -1
 	var state: ClassActionState = _class_actions.get(source.actor_id)
 	return state.amount() if state != null else -1
+
+
+## V101-D47: the host calls this after the current tick's impacts and before its deaths.
+## The new amount is first spendable at the next begin_tick().
+func generate_resources(tick: int, outcomes: Array[ActionImpact], combatants: Dictionary) -> void:
+	if _tick_open or tick != _last_tick:
+		return
+	for id: int in _sorted_ids(_class_actions):
+		var pool: ClassActionState = _class_actions[id]
+		pool.generate(tick, _find(ActorRef.create(_generation, id), combatants), outcomes, combatants)
 
 
 ## One pending request per actor; successful enqueue is not action acceptance.
