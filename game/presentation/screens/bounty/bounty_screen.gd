@@ -16,6 +16,7 @@ var _status: Label
 var _tabs: Dictionary = {}
 var _shown: Array = []
 var _notice: String = ""
+var _sending: bool = false
 
 
 ## The menu entry. No button at all when the route has no bounties.
@@ -104,7 +105,10 @@ func _on_state_changed(model: Dictionary) -> void:
 	if String(model.get("app_state", "")) != "MENU":
 		close()
 		return
-	_render(model)
+	# A command publishes state itself and is rendered once, by `_send`: a second rebuild in the
+	# same frame would forget which button had the keyboard.
+	if not _sending:
+		_render(model)
 
 
 ## The menu behind the overlay never takes the keyboard.
@@ -269,10 +273,13 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 		var chest: Dictionary = board["chests"][index]
 		var named := String(chest["label"])
 		numbered += int(named.is_empty())
-		strip.add_child(_command("Chest_%d" % index, "OPEN CHEST %d" % numbered if named.is_empty() else
+		var open_chest := _command("Chest_%d" % index, "OPEN CHEST %d" % numbered if named.is_empty() else
 				"OPEN  ·  " + named.to_upper(),
 			_send.bind(&"open_chest", String(chest["chest_id"]), character, revision),
-			board["pack_full"]))
+			board["pack_full"])
+		# The next chest moves under the pointer: a double click opens one.
+		open_chest.gui_input.connect(_swallow_double_click.bind(open_chest))
+		strip.add_child(open_chest)
 	for area_name: String in board["first_clear_waiting"]:
 		var waiting := _widgets.styled_label("%s first-clear item is waiting for a free place." % area_name, &"MutedLabel")
 		waiting.name = "FirstClearWaiting"
@@ -351,7 +358,9 @@ func _command(node_name: String, caption: String, action: Callable, disabled: bo
 ## One scoped command. The status line always speaks for the latest one.
 func _send(operation: StringName, id: String, character: StringName, revision: int) -> void:
 	_notice = ""
+	_sending = true
 	var result := _game.bounty_command(operation, id, character, revision)
+	_sending = false
 	if not result.accepted:
 		_notice = _game.last_message if result.reason == &"rejected" else "Not available right now. Try again."
 	elif operation == &"open_chest":

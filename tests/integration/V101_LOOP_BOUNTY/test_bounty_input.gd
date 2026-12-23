@@ -20,12 +20,15 @@ func _done(serial: int, template: String, target: int, progress: int) -> Diction
 		"reward": {"gold": 100, "cogs": 20}}
 
 
-func _open_panel() -> MvpGame:
+func _open_panel(chests: int = 0) -> MvpGame:
 	var seeded := _boot(1, func(row: Dictionary) -> void:
 		row["wallet"] = {"gold": "200", "cogs": "0"}
 		var block: Dictionary = row["loop"]["bounties"]
 		block["serial"] = 9
-		block["active"] = [_done(1, "salvager", 3, 3), _done(2, "unbroken", 5, 0), _done(3, "prospector", 30, 0)])
+		block["active"] = [_done(1, "salvager", 3, 3), _done(2, "unbroken", 5, 0), _done(3, "prospector", 30, 0)]
+		for number: int in range(1, chests + 1):
+			block["chest_queue"].append({"chest_id": "chest_%d" % number, "band": 1, "source": "bounty"})
+		block["chest_serial"] = chests)
 	_close(seeded)
 	var route := GDScript.new()
 	route.source_code = "extends \"res://game/presentation/mvp/mvp_main.gd\"\nfunc _launch_user_args() -> PackedStringArray:\n\treturn PackedStringArray([\"--w2-reward-playtest\"])\n"
@@ -165,3 +168,39 @@ func test_status_line_shows_a_failed_save_and_clears_on_the_next_command_or_tab(
 	await wait_process_frames(6)
 	assert_eq(status.text, "")
 	assert_eq(_gold(game), gold + 100)
+
+
+func test_double_click_on_a_chest_opens_only_one() -> void:
+	if not _guard():
+		return
+	var game := await _open_panel(3)
+	var items := game._v101.inventory_ids().size()
+	var at := _button("Chest_0").get_global_rect().get_center()
+	_click(at)
+	await wait_process_frames(6)
+	_click(at, true) # The next chest now sits under the pointer.
+	await wait_process_frames(6)
+	assert_eq(game._v101.inventory_ids().size(), items + 1)
+	assert_eq(_row(game)["loop"]["bounties"]["chest_queue"].size(), 2)
+
+
+func test_opening_a_chest_from_the_keyboard_keeps_focus_on_the_next_chest() -> void:
+	if not _guard():
+		return
+	var game := await _open_panel(2)
+	var items := game._v101.inventory_ids().size()
+	_button("Chest_0").grab_focus()
+	_enter()
+	await wait_process_frames(6)
+	assert_eq(game._v101.inventory_ids().size(), items + 1)
+	var owner := _view.gui_get_focus_owner()
+	assert_not_null(owner, "the keyboard is not dropped")
+	if owner != null:
+		assert_eq(String(owner.name), "Chest_0")
+	_enter()
+	await wait_process_frames(6)
+	assert_eq(game._v101.inventory_ids().size(), items + 2)
+	owner = _view.gui_get_focus_owner()
+	assert_not_null(owner, "with no chest left the keyboard goes to the tab")
+	if owner != null:
+		assert_eq(String(owner.name), "Tab_bounties")

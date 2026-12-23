@@ -172,8 +172,17 @@ static func description(entry: Dictionary) -> String:
 	return String(entry["template"]).capitalize()
 
 
+## The row as the next board command would write it: owed first-clear chests take the free
+## places. The panel and the goals read this, so showing them never changes the profile.
+static func _with_owed_chests(row: Dictionary) -> Dictionary:
+	var out := row.duplicate(true)
+	BountyBoard.queue_first_clears(out)
+	return out
+
+
 ## Detached values for the Bounty panel.
 static func board(row: Dictionary, pack_size: int) -> Dictionary:
+	row = _with_owed_chests(row)
 	var block: Dictionary = row["loop"]["bounties"]
 	var cards: Array[Dictionary] = []
 	for entry: Dictionary in block["active"]:
@@ -198,6 +207,7 @@ static func board(row: Dictionary, pack_size: int) -> Dictionary:
 
 ## The next-goal facts of LOOP_SYSTEMS 3.2 that this package owns (consumed by P1-WP12).
 static func goals(row: Dictionary) -> Dictionary:
+	row = _with_owed_chests(row)
 	var block: Dictionary = row["loop"]["bounties"]
 	var claimable_bounty := {}
 	var best := {}

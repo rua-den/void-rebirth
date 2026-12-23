@@ -201,7 +201,6 @@ func initialize(initial_seed: int) -> SaveLoadResult:
 		return loaded
 	_publish(candidate, owner, 1, true)
 	_loaded_revision = 1 if loaded.status == SaveLoadResult.STATUS_LOADED else 0
-	queue_first_clear_chests()
 	return loaded
 
 
@@ -341,7 +340,6 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 	if not saved.succeeded():
 		return false
 	_publish(candidate, _items, _revision + 1, true)
-	queue_first_clear_chests()
 	return true
 
 
@@ -1524,8 +1522,10 @@ func _queue_first_clears(row: Dictionary) -> void:
 		BountyBoard.queue_first_clears(row)
 
 
-## Menu load, character switch and the Director's claim points: whatever a cleared area still
-## owes enters the queue in memory; the next write carries chest and marker together.
+## The Director's claim points only: whatever a cleared area still owes enters the queue in
+## memory and the run's next write carries chest and marker together. Loading or selecting a
+## character changes nothing: the menu has no such write, so the board lists what is owed and
+## its command queues it.
 func queue_first_clear_chests() -> void:
 	if not _loop_writable():
 		return
@@ -1561,6 +1561,7 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 	var block: Dictionary = row["loop"]["bounties"]
 	var owner := _items
 	var events: Array[Dictionary] = []
+	_queue_first_clears(row) # An owed item the board listed is queued by this same write.
 	match operation:
 		&"draw":
 			if not BountyService.draws_cards(row) \
