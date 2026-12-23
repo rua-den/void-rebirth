@@ -172,6 +172,49 @@ static func description(entry: Dictionary) -> String:
 	return String(entry["template"]).capitalize()
 
 
+## The goal chip's one line. The Bounty Board keeps the full `description`.
+static func chip_text(entry: Dictionary) -> String:
+	var area := AreaCatalog.shared().find(StringName(entry["area"]))
+	var place: String = entry["area"] if area == null else area.display_name
+	var params: Dictionary = entry["params"]
+	var target: int = entry["target"]
+	@warning_ignore("integer_division")
+	var points := target / ProgressionRecord.POINTS_X100_SCALE
+	match entry["template"]:
+		"hunt_archetype", "newcomer":
+			return "Kill %d %s · %s" % [target, _enemy(params["archetype"]), place]
+		"hunt_area":
+			return "Kill %d enemies · %s" % [target, place]
+		"boss_slayer":
+			if area != null:
+				return "Defeat %s" % area.boss_display_name
+		"unbroken":
+			return "%d waves without dying" % target
+		"swift_cycle":
+			return "Farm cycle in %ds · %s" % [params["seconds"], place]
+		"farm_cycles":
+			return "%d Farm cycles · %s" % [target, place]
+		"salvager":
+			return "Salvage %d items" % target
+		"mastery_drill":
+			return "%d %s Mastery XP" % [points, String(params["family"]).capitalize()]
+		"experience":
+			return "Earn %d XP" % points
+		"prospector":
+			return "Collect %d gold" % target
+		"armory_trial":
+			return "%d kills each, %d weapon types" % [BountyCatalog.ARMORY_KILLS, BountyCatalog.ARMORY_FAMILIES]
+		"skill_finisher":
+			return "%d weapon skill kills" % target
+		"splash_master":
+			return "%d mastery splash kills" % target
+		"multi_kill":
+			return "%d triple kills in 0.5s" % target
+		"frontier":
+			return "Reach wave %d · %s" % [params["wave"], place]
+	return description(entry)
+
+
 ## The row as the next board command would write it: owed first-clear chests take the free
 ## places. The panel and the goals read this, so showing them never changes the profile.
 static func _with_owed_chests(row: Dictionary) -> Dictionary:
@@ -220,13 +263,13 @@ static func goals(row: Dictionary) -> Dictionary:
 			continue
 		if entry["state"] == "complete":
 			if claimable_bounty.is_empty():
-				claimable_bounty = {"id": entry["bounty_id"], "text": description(entry)}
+				claimable_bounty = {"id": entry["bounty_id"], "text": chip_text(entry)}
 			continue
 		var fraction := float(entry["progress"]) / float(entry["target"])
 		if best.is_empty() or fraction > float(best["fraction"]):
 			var scale := _display_scale(entry)
 			@warning_ignore("integer_division")
-			best = {"id": entry["bounty_id"], "text": description(entry), "fraction": fraction,
+			best = {"id": entry["bounty_id"], "text": chip_text(entry), "fraction": fraction,
 				"progress": int(entry["progress"]) / scale, "target": int(entry["target"]) / scale}
 	var milestone := {}
 	var ratio := -1.0

@@ -191,6 +191,47 @@ func _assert_unclipped(slot: String, at: String) -> void:
 	assert_lte(needed, label.size.x, "%s: %s '%s' needs %.0f of %.0f" % [at, slot, label.text, needed, label.size.x])
 
 
+## Every template with every area, enemy, boss and family the build can name, in the chip's
+## narrowest state (badge shown): nothing is cut off, with or without "Claim: ".
+func test_every_bounty_line_fits_the_chip() -> void:
+	if not _guard():
+		return
+	await _launch()
+	_start(_game)
+	await _settle()
+	var chip := _node("NextGoal")
+	chip.call("show_goal", {"id": "x", "title": "BOUNTY  999 / 999", "eta_text": "", "detail": "x",
+		"icon": "chest", "badge": true, "tooltip": ""})
+	await wait_process_frames(2)
+	var label := chip.find_child("GoalDetail", true, false) as Label
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var seen := {}
+	for area: AreaDefinition in AreaCatalog.shared().areas:
+		if not area.populated:
+			continue
+		for template: String in BountyCatalog.TEMPLATES:
+			var params: Array = [{}]
+			if template in ["hunt_archetype", "newcomer"]:
+				params = area.roster.map(func(id: StringName) -> Dictionary: return {"archetype": String(id)})
+			elif template == "mastery_drill":
+				params = V101ItemTemplate.TRIAL_FAMILIES.map(func(id: StringName) -> Dictionary:
+					return {"family": String(id)})
+			elif template == "swift_cycle":
+				params = [{"seconds": BountyCatalog.SWIFT_SECONDS}]
+			elif template == "frontier":
+				params = [{"wave": area.final_wave}]
+			var target := 999999 if template in ["experience", "mastery_drill"] else 999
+			for each: Dictionary in params:
+				var line := BountyService.chip_text({"template": template, "area": String(area.id),
+					"params": each, "target": target})
+				seen[template] = true
+				for text: String in [line, "Claim: " + line]:
+					var needed := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+					assert_lte(needed, label.size.x, "'%s' needs %.0f of %.0f" % [text, needed, label.size.x])
+	assert_eq(seen.size(), BountyCatalog.TEMPLATES.size())
+
+
 func test_every_milestone_and_the_largest_sums_fit_the_toast() -> void:
 	if not _guard():
 		return

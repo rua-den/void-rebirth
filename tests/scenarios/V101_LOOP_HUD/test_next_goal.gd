@@ -226,6 +226,14 @@ func test_a_new_chest_or_point_redraws_the_chip_at_once() -> void:
 	assert_true(goals.current(_model(pointed), 30)["badge"])
 
 
+func test_the_chip_line_is_short_and_the_board_keeps_the_full_one() -> void:
+	var entry := {"template": "hunt_area", "area": "area_01", "params": {}, "target": 125}
+	assert_eq(BountyService.chip_text(entry), "Kill 125 enemies · Ashen Outskirts")
+	assert_eq(BountyService.description(entry), "Kill 125 enemies in Ashen Outskirts")
+	var spent := {"template": BountyBoard.SPENT, "area": "area_01", "params": {}, "target": 1}
+	assert_eq(BountyService.chip_text(spent), BountyService.description(spent))
+
+
 func test_facts_name_the_actions_waiting_in_the_menu() -> void:
 	var fresh := _build(_row(1), [])
 	assert_eq([fresh["attribute_points"], fresh["new_area"], fresh["promotion_ready"]], [0, {}, false])
