@@ -287,6 +287,37 @@ func test_the_automatic_claim_on_return_to_menu_is_announced_in_the_menu() -> vo
 			assert_true(Rect2(Vector2.ZERO, Vector2(CANVAS)).encloses(_rect(id)), "%s %s on screen" % [pixels, id])
 
 
+## The claim is announced when it is applied; a failed save keeps it for the retry to write.
+func test_a_failed_return_keeps_the_claim_and_the_retry_saves_it_once() -> void:
+	if not _guard():
+		return
+	await _launch(Callable(self, "_three_cards"))
+	_start(_game)
+	await _settle()
+	var gold := int(_game.get_read_model()["wallet"]["gold"])
+	_game.profile_store.fault_hook = func(_phase: String) -> bool: return true
+	(_node("ReturnToMenu") as Button).pressed.emit()
+	await _settle()
+	_game.profile_store.fault_hook = Callable()
+	assert_ne(_game.app_state, MvpGame.AppState.MENU, "stays in the run")
+	assert_string_contains(_game.last_message, "Save failed")
+	assert_string_contains(_game.last_message, "Try Return to Menu again.")
+	assert_string_contains((_main.get("_status") as Label).text, "Save failed")
+	assert_eq(int(_game.get_read_model()["wallet"]["gold"]), gold + 200)
+	assert_eq(_count_events("bounty_claimed"), 2)
+	assert_eq(_toast_text("title"), "2 bounties claimed")
+	(_node("ReturnToMenu") as Button).pressed.emit()
+	await _settle()
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	assert_eq(_count_events("bounty_claimed"), 2, "not claimed again")
+	assert_eq([_toast_text("title"), _toast_text("gold")], ["2 bounties claimed", "+200"], "not toasted again")
+	_toast().call("tick", Time.get_ticks_msec() + 4000)
+	assert_false(_toast().visible)
+	_main.free()
+	_game.session.dispose()
+	assert_eq(int(_open(AreaCatalog.live()).get_read_model()["wallet"]["gold"]), gold + 200, "saved by the retry")
+
+
 func test_a_claim_on_the_board_is_announced_above_it_and_the_toast_ends() -> void:
 	if not _guard():
 		return
