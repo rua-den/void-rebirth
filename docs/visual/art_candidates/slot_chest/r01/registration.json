@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "asset_id": "slot_chest",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 icon, centered proportional fit within 108x108; not a world part or rig change.",
+  "provenance": "Original OpenAI ImageGen artwork created for this owner-requested VOID REBIRTH candidate.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_warrior_t3_sword_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Same registered T1 cue IDs, presentation durations, scales, direction/bearing, layers and admission boundaries. Distinct tier look, no runtime event created. Flight visible tip on authoritative segment head.",
+  "provenance": "Independent original built-in ImageGen transparent keyframes made for VOID REBIRTH. See raw and normalized SHA-256 receipts.",
+  "visual_key": "vfx_warrior_t3_sword_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "eb20f2ab85d9260c02330205558b23bcbad3bf2f8326991c43aaed1e031c908d",
+  "parts": [
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 45,
+      "file": "sprites/fx_sword_t3_contact_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_sword_t3_contact_0",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "c46f985eb4c6ec4eaa97d3dbeb9de21acd87cf99532f021b7076cb827c9a7442",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "c46f985eb4c6ec4eaa97d3dbeb9de21acd87cf99532f021b7076cb827c9a7442"
+    },
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 95,
+      "file": "sprites/fx_sword_t3_contact_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_sword_t3_contact_1",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "b4d8054d70331f66fd23f08d411595725ed7f9ace513db799cc617949e7ab166",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "b4d8054d70331f66fd23f08d411595725ed7f9ace513db799cc617949e7ab166"
+    },
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 100,
+      "file": "sprites/fx_sword_t3_contact_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_sword_t3_contact_2",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "1252e1c7a757f3a6d7abd551b9004ddf0a3a156443ab4bb1ccefb65f78b900c1",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "1252e1c7a757f3a6d7abd551b9004ddf0a3a156443ab4bb1ccefb65f78b900c1"
+    }
+  ]
+}

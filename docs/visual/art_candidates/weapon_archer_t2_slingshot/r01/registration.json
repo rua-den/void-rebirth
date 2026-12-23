@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t2_slingshot",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New higher-tier fork raster only with original dynamic band and pouch reused exactly. Matching fork native cell/grip/rotation/scale/original limb endpoints. No baked string, new projectile, pull or simulation. Must see real draw-and-release before treating as fit.",
+  "provenance": "One original built-in ImageGen visual for this tier and family; uniform normalization, same-source inventory derivative. See PROVENANCE for any explicit paired or reused dynamic parts.",
+  "parts": [
+    {
+      "role": "gear",
+      "part_id": "fork",
+      "file": "sprites/fork.png",
+      "size": [
+        104,
+        164
+      ],
+      "pivot_px": [
+        52,
+        119
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "proposed_band_endpoints_px": [
+        [
+          21,
+          27
+        ],
+        [
+          83,
+          27
+        ]
+      ]
+    },
+    {
+      "role": "gear",
+      "part_id": "elastic",
+      "file": "sprites/elastic.png",
+      "size": [
+        80,
+        26
+      ],
+      "pivot_px": [
+        12,
+        13
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "proposed_segment_endpoints_px": [
+        [
+          12,
+          13
+        ],
+        [
+          68,
+          13
+        ]
+      ],
+      "reuse": "two reactive segments; integrator maps to endpoints, no timing authority"
+    },
+    {
+      "role": "gear",
+      "part_id": "pouch",
+      "file": "sprites/pouch.png",
+      "size": [
+        50,
+        38
+      ],
+      "pivot_px": [
+        24,
+        18
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "placement": "proposed draw-hand visual; rest/release attachment needs reviewed motion mapping"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

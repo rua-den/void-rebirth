@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t3_crossbow",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "archer",
+  "tier": 3,
+  "family_id": "crossbow",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Provisional silver-blue steel, walnut, gold fittings and violet crystal",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Offline inspection only. Steel limbs and long central stock distinct at 32 px. Fine etching recedes. No native comparison."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Crossbow is a distinct Archer family. Reuse provisional T2 envelope with anchors measured on this new sprite."
+  }
+}

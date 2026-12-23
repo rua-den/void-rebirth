@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_gloves",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Use actual Emberguard R01 anatomical main/off-hand cell and individual pivots, scales and rotation; not a legacy lab variant. Source is one separately generated right glove; left mirrors that authored ornament within its paired gear cell, with anatomical off-hand registration. Exactly one rig mirror globally; no second body flip.",
+  "provenance": "One original built-in ImageGen visual for this tier and family; uniform normalization, same-source inventory derivative. See PROVENANCE for any explicit paired or reused dynamic parts.",
+  "parts": [
+    {
+      "role": "gear",
+      "part_id": "glove_r",
+      "file": "glove_r.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        89,
+        69
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "role": "gear",
+      "part_id": "glove_l",
+      "file": "glove_l.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        75,
+        69
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

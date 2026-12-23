@@ -1,0 +1,5 @@
+# ImageGen prompt
+
+Use case: stylized-concept. Create one finished isolated 2D RPG currency icon for VOID REBIRTH, a hand-painted flat-shaded dark-fantasy inventory UI. Subject: One hefty eight-toothed machined cogwheel viewed nearly straight on, near-circular opening cut cleanly through the middle revealing transparency; broad cool steel and desaturated blue-grey faces, dark graphite sidewall and ONE slim worn bronze glint on the rim. Tooth silhouette is key, broad flat planes with upper-left light. Reads as a cog not a coin at 20 px. Compose on a square transparent RGBA canvas, single object precisely centered with clear margins. Restrained outline and tonal facets like painted 2D metal equipment. Not photorealistic, no cast shadow, no floor, no UI tile, no border, no text, no particles, no glow, no additional items. Clean edge, large silhouette, essential details withstand downsampling to 20 pixels.
+
+Built-in ImageGen, transparent_background=true. One original per candidate; no grid slicing.

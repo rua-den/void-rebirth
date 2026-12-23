@@ -1,0 +1,149 @@
+{
+  "project": "rua-den/void-rebirth",
+  "status": "REVIEW_ONLY",
+  "revision": "R01",
+  "purpose": "menu-only opaque backdrop and legitimate same-master crop for playable area_01 The Hollow Reach; no separate generated scene",
+  "dev_base": "2c60371d8a960e60fdf294a39571361044039f90",
+  "main_contract": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "art_reference": "3530207f3053b2fbbe72fd373d7d109beede0594",
+  "shared_tree": "5ec5cc6088f097aa393d7e65f9516e4f5fc5f286",
+  "canonical_use": "VOID Production Art v3.4 style/provenance/manual handoff; not an equipment/icon/VFX automatic publication kind; manual review only, no Git writes",
+  "provenance": {
+    "imagegen": "Built-in OpenAI ImageGen; one original opaque output; text-only brief, no uploaded or copied third-party pixels",
+    "repo_ui_reference_role": "Actual stock Godot screenshots inspected for placement and palette only; not used as source pixels, no glyph/hero/text in art",
+    "crop_origin": "top-left, [x,y,width,height]; the PNG is unmodified ImageGen bytes",
+    "rgb": "Opaque 8-bit RGB files. Retain source bytes. Normalize with embedded ICC to sRGB if present; otherwise use encoded RGB.",
+    "pillow": "13.0.0"
+  },
+  "files": {
+    "raw": {
+      "file": "hollow-reach-imagegen-source.png",
+      "sha256": "70de68567cb51eeb94672a312fe8b11898fa1701f9fb4162f4c7e507f9343762",
+      "bytes": 1592240,
+      "mode": "RGB",
+      "size_px": [
+        1672,
+        941
+      ]
+    },
+    "master": {
+      "file": "hollow-reach-menu-1920x1080.webp",
+      "sha256": "8eeec8c26355db368b1cc0406fddc4c45789b26a8f479b6870ffa84e31bf8e4f",
+      "bytes": 108228,
+      "mode": "RGB",
+      "size_px": [
+        1920,
+        1080
+      ],
+      "encoding": {
+        "format": "WEBP",
+        "lossless": false,
+        "quality": 94,
+        "method": 6,
+        "disk_limit_bytes": 1048576
+      },
+      "crop_xywh_in_source": [
+        4,
+        2,
+        1664,
+        936
+      ],
+      "scale_uniform": 1.1538461538461537,
+      "filter": "Lanczos",
+      "encoded_rmse_channel_pool": 1.20855,
+      "rgba8_base_level_bytes_if_uploaded_rgba8": 8294400
+    },
+    "card": {
+      "file": "hollow-reach-area01-768x288.webp",
+      "sha256": "e5548268afc9acc7a252ebdae26306395e20056e595f7a13390252c526ed5af6",
+      "bytes": 105308,
+      "mode": "RGB",
+      "size_px": [
+        768,
+        288
+      ],
+      "encoding": {
+        "format": "WEBP",
+        "lossless": true,
+        "quality": 100,
+        "method": 6,
+        "disk_limit_bytes": 204800
+      },
+      "crop_xywh_in_decoded_master": [
+        548,
+        494,
+        960,
+        360
+      ],
+      "exact_master_pixels_before_uniform_downsample": true,
+      "preview_uniform_scale": 0.8,
+      "preview_filter": "Lanczos; no local grading or additional art",
+      "runtime_preferred": "reuse the menu master via draw_texture_rect_region; review crop is not another runtime upload",
+      "rgba8_base_level_bytes_if_uploaded_separately_rgba8": 884736
+    }
+  },
+  "bindings": {
+    "menu_mode_only": "MenuBackdrop.Mode.MENU (do not change stock COMBAT mode or arena)",
+    "world_area_id": "area_01",
+    "world_feature_art_logical_size": [
+      480,
+      180
+    ],
+    "world_at_720_size": [
+      320,
+      120
+    ],
+    "other_areas": "unchanged, especially locked Coming Soon",
+    "live_layers": "stock logo, title, labels, chips, scrim, hero, panel art and buttons unchanged; stock opacity preserved",
+    "fullscreen_passes": "one opaque draw, not one extra pass on top of six stock layers",
+    "warmup": "no device budget claim"
+  },
+  "pixel_checks": {
+    "title_glyph_safe_master": {
+      "rect_xywh": [
+        555,
+        32,
+        810,
+        118
+      ],
+      "sRGB_display_luma_mean": 14.91,
+      "sRGB_display_luma_above_80_pct": 0.0,
+      "p50": 15,
+      "p95": 15,
+      "p99": 15
+    },
+    "card_title_raster_pre_stock_scrim": {
+      "rect_xywh": [
+        20,
+        224,
+        390,
+        54
+      ],
+      "sRGB_display_luma_mean": 35.73,
+      "sRGB_display_luma_above_80_pct": 0.893,
+      "p50": 30,
+      "p95": 67,
+      "p99": 79
+    },
+    "card_chip_raster_pre_stock_badge": {
+      "rect_xywh": [
+        490,
+        16,
+        278,
+        42
+      ],
+      "sRGB_display_luma_mean": 36.38,
+      "sRGB_display_luma_above_80_pct": 0.0,
+      "p50": 37,
+      "p95": 56,
+      "p99": 58
+    }
+  },
+  "gates": {
+    "file_structure_and_derivation": "PASS: dimensions, opaque RGB, verified same-master crop and uniform display resample, size budgets, hashes and bounded WebP encode distortion",
+    "godot_exact_fit": "PENDING independent user-route evidence",
+    "owner_visual_approval": "NOT_RUN",
+    "native_windows_iGPU": "NOT_RUN",
+    "runtime_integration": "NOT_RUN (no repo edits)"
+  }
+}

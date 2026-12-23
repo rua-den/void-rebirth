@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "bag",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 exact-ID glyph; no rig, world mount, atlas or tier.",
+  "provenance": "Original manually authored vector and deterministic raster for VOID REBIRTH.",
+  "visual_key": "bag",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "ad31168c4fa83c1cb40d7999a036ca2b964a3fb9447a501360b3c007cc726395",
+      "sha256": "ad31168c4fa83c1cb40d7999a036ca2b964a3fb9447a501360b3c007cc726395"
+    }
+  ]
+}

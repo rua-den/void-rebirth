@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t3_crossbow",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY. Follow the provisional T2 crossbow r01 envelope and transform. 236px span at scale 80/236 projects to 25.6px at root 0.32. Grip on violet wrap [128,146]. Local -Y rotates clockwise to +X. Off-hand guide only. No legacy skin or animation claim.",
+  "provenance": "Original ImageGen artwork inspired by owner-supplied crossbow photo.",
+  "visual_key": "weapon_archer_t3_crossbow",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    256,
+    187
+  ],
+  "atlas_sha256": "f5fa082ee90b5a856030f49e43e85a35a3136881790649eaaaccd98c65a077fc",
+  "parts": [
+    {
+      "part_id": "crossbow",
+      "role": "gear",
+      "file": "sprites/crossbow.png",
+      "size": [
+        256,
+        187
+      ],
+      "pivot_px": [
+        128,
+        146
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.3389830508474576,
+        0.3389830508474576
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "secondary_support_px": [
+        128,
+        93
+      ],
+      "secondary_mount_hint": "off_hand",
+      "secondary_policy": "guide-only candidate; no live IK/action binding",
+      "proposed_string_endpoints_px": [
+        [
+          19,
+          87
+        ],
+        [
+          237,
+          87
+        ]
+      ],
+      "string_mode": "Separate future presentation line in audition; no string texture baked into held part; no new firing behavior.",
+      "source_sha256": "d483bcaef882a1e39635627b0bc613c2f6e5e17aaccc8be78c4943e00d956c02",
+      "rect": [
+        0,
+        0,
+        256,
+        187
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "d483bcaef882a1e39635627b0bc613c2f6e5e17aaccc8be78c4943e00d956c02"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "13d74ab5d192e65f5cf720198e2e226e2126978134a7973daeeab3c2c39da1fd",
+      "sha256": "13d74ab5d192e65f5cf720198e2e226e2126978134a7973daeeab3c2c39da1fd"
+    }
+  ]
+}

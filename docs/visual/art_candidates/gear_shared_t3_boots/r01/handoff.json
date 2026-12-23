@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_boots",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": null,
+  "tier": 3,
+  "family_id": null,
+  "slot_id": "boots",
+  "quality_id": null,
+  "material_label": "Faceted matte void iron, violet seam inlay; non-emissive and not rarity.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Normalized pixels available; awaiting independent actual-scale pinned Godot audition. Stock game has no exact independently equippable nonweapon item. No claim of shipping eligibility."
+  }
+}

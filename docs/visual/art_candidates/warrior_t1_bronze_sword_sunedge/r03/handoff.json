@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "asset_id": "warrior_t1_bronze_sword_sunedge",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": "warrior",
+  "tier": 1,
+  "family_id": "sword",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Bronze-inspired provisional art",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "notes": "The new Sunedge interior carries one broad light bronze face and dark opposing side while the entire stock R02 alpha remains byte-identical. Same exact legacy cell and grip; not a wider blade. Candidate-art style/readability comparison only; no promotion or owner appearance approval.",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w1_r02/sunedge_icon.png",
+        "sha256": "bcc74c3eadea10cd1b133e9009012ca2652351df3d21345b378e33009721b8a5"
+      }
+    ]
+  },
+  "weapon_geometry": {
+    "route": "EXACT_LAB_VARIANT",
+    "rationale": "Exact registered master variant; existing held alpha and registration unchanged from R02; no geometry deviation.",
+    "parts": [
+      {
+        "part": "sword",
+        "iou": 0.9994336684128557,
+        "bbox_delta": 1,
+        "template_sha256": "b304bc9d4568c4ca0b9a23627f8309178ae3a8a2ef3e5f7dad94479988369334"
+      }
+    ],
+    "lock_sha256": "21c0d4ef65cbb5a63e8ca79c7e1575e2f6ba3d9b9eb7cb959bd28f42fc6eb6ca"
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_sha256": "af88b1a630f734008302ac7f0b238f03a56767b7f3946091a145448b70720251",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}

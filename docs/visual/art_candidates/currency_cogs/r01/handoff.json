@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "currency_cogs",
+  "revision": "r01",
+  "kind": "icon",
+  "class_id": null,
+  "family_id": null,
+  "slot_id": null,
+  "quality_id": null,
+  "tier": null,
+  "material_label": "Wallet currency (no tier, quality, or equipment)",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Offline inspection of alpha, UI scale and silhouette is separate from formal exact-revision Godot style and owner approval."
+  },
+  "ui_binding": {
+    "source_dev_sha": "2c60371d8a960e60fdf294a39571361044039f90",
+    "requested_slot_or_id": "currency_cogs",
+    "target": "Existing combat HUD wallet and loot-toast semantic id currency_cogs"
+  }
+}

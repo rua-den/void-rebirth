@@ -1,0 +1,82 @@
+{
+  "asset_id": "vfx_sword_active",
+  "kind": "vfx",
+  "parts": [
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 45,
+      "file": "sprites/vfx_sword_contact_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_sword_contact_0",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 95,
+      "file": "sprites/vfx_sword_contact_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_sword_contact_1",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 100,
+      "file": "sprites/vfx_sword_contact_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_sword_contact_2",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  ],
+  "provenance": "Independently generated original transparent ImageGen action-effect keyframes for VOID; refer to provenance and prompt.",
+  "registration_basis": "Existing scoped event semantics and detached world anchors; proposed raster size only, contact rules unchanged.",
+  "registration_status": "candidate",
+  "schema_version": 1
+}

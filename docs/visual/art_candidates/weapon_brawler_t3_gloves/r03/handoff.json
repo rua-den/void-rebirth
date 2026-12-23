@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_gloves",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": "brawler",
+  "family_id": "gloves",
+  "tier": 3,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Design tier at neutral roll quality, not a quality copy.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Independent paired native sample observations are attached. Formal canonical style sign-off, owner approval, physical target-device and runtime promotion remain separate and are not asserted."
+  },
+  "source_sha256": "227c2048fcc000b539214376072dffeaeb7745c380e495314d878ca93b206c8d",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY review-only; introduced 16 transparent-cell columns per side, exactly compensating each pivot x by 16 while keeping signed anatomical mounts and y=69, -90 degrees, .17/.17, single final rig reflection, and fixed layer orders. Foremost source alpha64 202, estimated wrist-to-front visual travel 7.2352, bounded by T1 7.5072. Source resized uniformly with no extra hand/action/physical rule. Left part is the registered reflection of the new original right graphic.",
+    "legacy_deviation": true
+  },
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "documentation_only_correction": "R03 preserves the exact R02 atlas/icon/cells from the single new-authored revision. It corrects the T1 leading-edge comparison in the native QA note to 9.42 world units. No additional generated source or test run."
+}

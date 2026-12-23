@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_chest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Chest (43,0) stock torso marker, long axis in bone-local +X. Bound chest shell to 46\u00d765 existing proxy footprint (proposed, not production). No shoulder geometry. R04 is one small real near-shoulder cap under this same chest candidate at verified shoulder_r, using real per-bone marker. The local authored cap fits inside existing armor proxy X[-8,+17]/Y[-13,+13], biased down/out from the collar, and the exact shell/chest piece registration remains R03. No shoulder slot, other mount or rig change, no duplicate left placeholder.",
+  "provenance": "Original VOID artwork. New isolated built-in ImageGen master for item portrait; other existing registered part pixels preserved exactly.",
+  "visual_key": "gear_shared_t3_chest",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    256,
+    128
+  ],
+  "atlas_sha256": "1c04bb40373ca5ec3df8919229390a159e3ce7f14250efcb1755ff7359366aee",
+  "parts": [
+    {
+      "part_id": "chest_shell",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/chest_shell.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "chest",
+      "rotation_deg": 90,
+      "scale": [
+        0.625,
+        0.625
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "f87eedd62309d95fa09c310a828f7e79b2967ded1bcb19d070b78efecb16288c",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "f87eedd62309d95fa09c310a828f7e79b2967ded1bcb19d070b78efecb16288c"
+    },
+    {
+      "part_id": "near_shoulder_cap",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/near_shoulder_cap.png",
+      "pivot_px": [
+        49,
+        64
+      ],
+      "mount_id": "shoulder_r",
+      "rotation_deg": 0,
+      "scale": [
+        0.2558139534883721,
+        0.2558139534883721
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "8556e9e140fcc07b6307716c27687b8b3f5ce0d8218789632ee1dce8e1c38933",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "8556e9e140fcc07b6307716c27687b8b3f5ce0d8218789632ee1dce8e1c38933"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "260b51829cd18f95263fa0af19ad44d2902f10a4065c51bac3dc40f8c2793e04",
+      "sha256": "260b51829cd18f95263fa0af19ad44d2902f10a4065c51bac3dc40f8c2793e04"
+    }
+  ]
+}

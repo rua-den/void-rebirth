@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t2_gloves",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": null,
+  "tier": 2,
+  "family_id": null,
+  "slot_id": "gloves",
+  "quality_id": null,
+  "material_label": "Blue-grey iron panels and cool edge glints; selected stock kit palette reference only, not rarity.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Normalized pixels available; awaiting independent actual-scale pinned Godot audition. Stock game has no exact independently equippable nonweapon item. No claim of shipping eligibility."
+  }
+}

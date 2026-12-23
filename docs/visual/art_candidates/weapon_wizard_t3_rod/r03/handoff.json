@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t3_rod",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": "wizard",
+  "family_id": "rod",
+  "slot_id": "weapon",
+  "tier": 3,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "notes": "Hollow angular slate-silver crown and wider light plane; keeps dim violet glints below the crown, unlike T2\u2019s solid crescent. New original approval for visual review only. Native physical icon, both facings and pinned fit checked.",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w1_r02/emberwood_icon.png",
+        "sha256": "d5680bd0545c13067241a8059ee6f14ed51e14f206a9e65950d831eb00c3818d"
+      }
+    ]
+  },
+  "source_sha256": "f89be562d0dc21f0cc96584dcc3b956c06364a22532701f5a3dd5c14a02016b0",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack; baseline canvases, both separate marker transforms, facing \u00b1, signed scale and layering unchanged. No future family motion."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}

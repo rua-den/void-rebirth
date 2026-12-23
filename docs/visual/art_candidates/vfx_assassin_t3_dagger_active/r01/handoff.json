@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_assassin_t3_dagger_active",
+  "revision": "r01",
+  "kind": "vfx",
+  "class_id": "assassin",
+  "family_id": "dagger",
+  "tier": 3,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "material_label": "Tier visual, never a quality mark, damage channel or new ability.",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Exact camera, complete playback, reduced-effects, physical-device and owner acceptance remain independent gates at sealing."
+  },
+  "cue_binding": {
+    "cue_key_namespace": "candidate graphics only, no new runtime event or definition",
+    "cues": {
+      "dagger_contact": {
+        "accessibility": "respect existing reduced effects, pause, speed, skip/budget and scope-reset policies unchanged",
+        "duration_ms": [
+          40,
+          80,
+          80
+        ],
+        "example_trace_only_not_schedule": "Lv1 confirmed +8/+13/+18; if second misses at +13 no +18 contact",
+        "facing": "existing sampled trajectory or contact direction; mirror at most once; no animation hitboxes",
+        "ordinal_gate": "Observe each 0/1/2 impact_index for this exact scoped action instance, never synthesize the other indices; one admitted frame sequence per actual event.",
+        "phase": "contact",
+        "presentation_scale": 0.26,
+        "projected_reference_mount": "vfx_body (packer vocabulary only; use detached world anchor above, do not parent to a newly created socket)",
+        "selection": "Only scoped, typed attack_hit with positive applied damage and correct origin family/action; no hit art on planned/exhausted/missed/cancelled/secondary rows; no duplicate launches or attack hits.",
+        "source_action_id": "w2_dagger_active",
+        "source_event": "attack_hit",
+        "world_anchor": "resolved target chest at each individually confirmed damage-bearing dagger contact index"
+      }
+    },
+    "dev_sha": "2c60371d8a960e60fdf294a39571361044039f90",
+    "domain_action_id": "w2_dagger_active",
+    "family": "dagger",
+    "normal_reuse": "Only this active cue pack. No tier normals, extra contacts, permanent passives or abilities added.",
+    "runtime_read_commit": "6abb61ec164973bc1cbfcf1ead94b74bfeba9acf",
+    "runtime_read_tree": "65d38d924642ea62e80f5402c4a21c27ef557e0b",
+    "tier_is_candidate_only": true
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "source_frame_count": 3
+}

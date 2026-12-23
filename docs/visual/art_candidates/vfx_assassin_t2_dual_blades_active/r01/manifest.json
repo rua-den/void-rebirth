@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_assassin_t2_dual_blades_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_assassin_t2_dual_blades_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "8fc5c5011d922bd38086fc3938cf8f8879839ebd5aff7cd3134954a760519cba",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_dual_blades_contact_0",
+      "file": "sprites/concept_dual_blades_contact_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_dual_blades_contact",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "9f778566227e804e1fe237d0d2ed4c05ee9d840b687d0c76cc618441ac8eed18",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "9f778566227e804e1fe237d0d2ed4c05ee9d840b687d0c76cc618441ac8eed18"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_dual_blades_contact_1",
+      "file": "sprites/concept_dual_blades_contact_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_dual_blades_contact",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "80e233c91a63d0e09d588dd9354c93c938aa3cfa82284cd2948446f30e2ff250",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "80e233c91a63d0e09d588dd9354c93c938aa3cfa82284cd2948446f30e2ff250"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_dual_blades_contact_2",
+      "file": "sprites/concept_dual_blades_contact_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_dual_blades_contact",
+      "frame_index": 2,
+      "duration_ms": 80,
+      "source_sha256": "a8b6e439ab43f9a64533d6ee7f906873a3d90b68e85dd1de2107883c0e3864de",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "a8b6e439ab43f9a64533d6ee7f906873a3d90b68e85dd1de2107883c0e3864de"
+    }
+  ]
+}

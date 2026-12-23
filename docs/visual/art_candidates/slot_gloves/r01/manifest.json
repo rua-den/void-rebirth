@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "slot_gloves",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 icon, centered proportional fit within 108x108; not a world part or rig change.",
+  "provenance": "Original OpenAI ImageGen artwork created for this owner-requested VOID REBIRTH candidate.",
+  "visual_key": "slot_gloves",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "d3ccb6da5806ba58dfd271049d67145da510b2e13b8d8458c7227950370e865f",
+      "sha256": "d3ccb6da5806ba58dfd271049d67145da510b2e13b8d8458c7227950370e865f"
+    }
+  ]
+}

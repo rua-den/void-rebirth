@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_necklace",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Icon only as expressly planned: no world layer, guessed attachment, secondary bone, or fake mini-sprite. No visual body toggle promised.",
+  "provenance": "Original built-in ImageGen PNG, transparent background; alpha crop, uniform fit, no generated atlas or hand-drawn substitutes.",
+  "visual_key": "gear_shared_t3_necklace",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "d766fc57c813508f950c24b3db387113ad6b136a82458c07f06c86a6d1282655",
+      "sha256": "d766fc57c813508f950c24b3db387113ad6b136a82458c07f06c86a6d1282655"
+    }
+  ]
+}

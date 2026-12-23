@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t3_dual_blades",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY, art candidate only. Massive faceted main blade and retaining all original short fork negative space and stronger triangular point. Wrap still narrow and opaque; main and far hand are named and tracked separately in the original stock pose. Grip [35, 202] measured on literal painted support in 83\u00d7256px padded source. Uniform scale magnitude 0.266949, angular offset 90\u00b0. Largest painted edge ~63 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build.",
+  "provenance": "Full-mass built-in ImageGen edit by xHigh using the independent preferred prior exact raw; wider within unchanged new-geometry world reach and actual stock hand. No third-party artwork or program-drawn replacement. Actual source hash in PROVENANCE.",
+  "parts": [
+    {
+      "part_id": "dual_blades_r",
+      "role": "gear",
+      "file": "dual_blades_r.png",
+      "size": [
+        83,
+        256
+      ],
+      "pivot_px": [
+        35,
+        202
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.2669491525423729,
+        0.2669491525423729
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "dual_blades_l",
+      "role": "gear",
+      "file": "dual_blades_l.png",
+      "size": [
+        83,
+        256
+      ],
+      "pivot_px": [
+        47,
+        202
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.2669491525423729,
+        0.2669491525423729
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "paired_source": "Explicit anatomical off-hand mirror of single near-side original; not an independently drawn item."
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "inventory.png"
+    }
+  ]
+}

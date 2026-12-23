@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t2_bow",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 part registration reused without changing cell, grip, offset, signed scale, layer or mirror. Original R01 terminal caps retained (feathering between 10 and 20 px in from each old axial end); unmodified central registration. Tip markers exactly source-supported as R01; no string baked.",
+  "provenance": "Original first-party ImageGen revision of VOID R01, normalized without socket changes; no owner reference pixels.",
+  "parts": [
+    {
+      "part_id": "bow",
+      "role": "gear",
+      "file": "sprites/bow.png",
+      "size": [
+        108,
+        256
+      ],
+      "pivot_px": [
+        23,
+        125
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        -0.559322033898305,
+        0.559322033898305
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "proposed_string_endpoints_px": [
+        [
+          92,
+          16
+        ],
+        [
+          93,
+          238
+        ]
+      ],
+      "string_mode": "Separate future presentation line in audition; no string texture baked into held part; no new firing behavior."
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    }
+  ]
+}

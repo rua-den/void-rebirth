@@ -1,0 +1,5 @@
+# ImageGen prompt
+
+Use case: stylized-concept. Generate a single ORIGINAL functional UI silhouette for an EMPTY inventory slot in the 2D dark fantasy game VOID REBIRTH. It is not a real equipment item. Object: one hanging necklace with a thick continuous V-shaped chain loop suspending a bold diamond-shaped amulet, front view, no gems/color or halo, reading as an open chain and pendant even tiny. The icon is a flat light neutral cool ivory-steel silhouette (#d1d7df), opaque broad mass, almost monochrome; very sparse clear dark functional cuts and at most 2 simple value planes, no outline bordering the canvas. Intended to be dimmed down to 28 percent alpha on a dark navy UI at 20–30 px. Clear thick features, no noise, no filigree, no highlights, no distress, no purple, no letters, no text, no crest or logos, no body, no tile, no frame, no shadow/ground, no decoration. Center one isolated object with generous transparent margin, straight transparent alpha background, square composition. All silhouette edge details need generous weight at postage-stamp size.
+
+Built-in ImageGen, transparent_background=true. One original per candidate; no grid slicing.

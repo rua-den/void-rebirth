@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t2_crossbow",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "archer",
+  "family_id": "crossbow",
+  "slot_id": "weapon",
+  "tier": 2,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Exact pixels normalized and visually inspected for grip; independent normal-camera audition and owner approval separately recorded. No current family combat profile."
+  },
+  "source_sha256": "146922536bde9ff118aa4a1280a8421c6fd135662323ddd328e0d03777be0ec7",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY, art candidate only. A game-prop crossbow face-on: lateral purple limbs and a vertical central spine with a distinctly violet wrapped grip at bottom-center. Primary support on wrap; secondary support annotation on the visually solid frontal stock. There is no string or bolt drawn; span passes the central stock and no procedural firing or string motion was assumed. Grip [128, 146] measured on literal painted support in 256\u00d7187px padded source. Uniform scale magnitude 0.338983, angular offset 90\u00b0. Largest painted edge ~80 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build."
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

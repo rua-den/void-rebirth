@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t2_boots",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Separate ankle shells on boot_r/l (foot origin), facing right, same intentionally symmetrical side profile on both feet. Max width 26, height 11, heelward pivot x=38%, y=60% to place toe and keep sole below ankle by at most 5 logical px. Final contact envelope must be auditioned in motion. R02 A/B fit candidate, retaining identical sources, scale and stock ankle: candidate sprite pivot adjusted by -14 texels in Y, corresponding to +3.08 authored foot-local units and preserving the original top-left coordinate convention. Stock foot/mount are unchanged; re-prove full gait before use.",
+  "provenance": "Original built-in ImageGen PNG, transparent background; alpha crop, uniform fit, no generated atlas or hand-drawn substitutes.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    },
+    {
+      "part_id": "boot_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_l.png",
+      "pivot_px": [
+        52,
+        55
+      ],
+      "mount_id": "boot_l",
+      "rotation_deg": 0,
+      "scale": [
+        0.22,
+        0.22
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    },
+    {
+      "part_id": "boot_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_r.png",
+      "pivot_px": [
+        52,
+        55
+      ],
+      "mount_id": "boot_r",
+      "rotation_deg": 0,
+      "scale": [
+        0.22,
+        0.22
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    }
+  ]
+}

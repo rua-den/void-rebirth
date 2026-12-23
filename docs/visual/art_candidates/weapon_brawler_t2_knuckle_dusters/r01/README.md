@@ -1,0 +1,5 @@
+# brawler / Tier 2 / knuckle_dusters / r01
+
+NEW_GEOMETRY, art candidate only. Four adjacent cutouts form a broad horizontal graphic; the upper edge carries the violet beveled crest and the lower central connector is visibly painted. Set each hand sprite pivot on the central lower copper/graphite support instead of inside any empty opening. Source is intentionally bilateral and explicitly mirrored into distinct anatomical main/off-hand parts. Grip [127, 134] measured on literal painted support in 256×165px padded source. Uniform scale magnitude 0.148305, angular offset 90°. Largest painted edge ~35 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build.
+
+No runtime item template, stable action ID, simulation binding, combat, stats, saves, collision, renderer, or body changes. Currently a planned profession family, not demonstrated as live.

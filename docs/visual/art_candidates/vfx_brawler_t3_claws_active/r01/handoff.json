@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_brawler_t3_claws_active",
+  "revision": "r01",
+  "kind": "vfx",
+  "class_id": "brawler",
+  "family_id": "claws",
+  "tier": 3,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "material_label": "Tier-presence imprint only, not affix or quality shape.",
+  "delivery_status": "REVIEW_ONLY",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Future family active has no verified native delivery/cue at this revision. Offline shell only; fit, exact runtime placement/occlusion and performance not certified."
+  },
+  "cue_binding": {
+    "namespace": "LOCAL ART ROLE IDs ONLY, not registered Game/Sim event IDs",
+    "source_spec": "docs/v1.0.1/continuous-loop/SKILLS_AND_WEAPONS.md section 3.2",
+    "source_action_display_name_not_id": "Pounce",
+    "source_action_id": null,
+    "cues": {
+      "concept_claws_contact": {
+        "authoring_role": "contact",
+        "candidate_only_anchor": "Only resolved target contact, no implied dash, contact on miss, healing or blood effect.",
+        "source_action_id": null,
+        "source_event": null,
+        "placement": "Provisional 128x128 texel role stamp from the corresponding future world-space anchor; neither confirmed live nor a hitbox.",
+        "preview_clock_only": true,
+        "visual_pivot_basis": "Provisional role registration; not a gameplay position.",
+        "release_gate": "Resolve independently and bind exact scoped recorded event ID / verify cancel/expiry/suppression, otherwise do not display."
+      }
+    }
+  },
+  "generated_original_frames": 2,
+  "derived_decay_frames": 1
+}

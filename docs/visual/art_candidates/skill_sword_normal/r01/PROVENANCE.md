@@ -1,0 +1,3 @@
+# Source and transformations
+
+Original isolated graphic created with OpenAI ImageGen under VOID Production Art v3.4, for this project. No third-party source art or copied game assets, no commercial rights determination. Source PNG SHA-256: `f61f511ce7172009db720ed69b464fdbf9d1fd4a5d34ee9d3662792fa8dc9955`. Dimensions: 1254x1254; measured alpha bbox (0, 11, 1253, 1252); normalization crop including padding (128, 134, 1159, 1127). Maintained aspect ratio, downsampled with Lanczos, centered without stretching on a new transparent 128×128 cell. Visible normalized alpha bbox: (10, 12, 118, 116). No geometry/timing changes. Raw master retained outside published package.

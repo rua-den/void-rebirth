@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_sword_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Existing scoped event semantics and detached world anchors; proposed raster size only, contact rules unchanged.",
+  "provenance": "Independently generated original transparent ImageGen action-effect keyframes for VOID; refer to provenance and prompt.",
+  "visual_key": "vfx_sword_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "02bead36d23bb26b9314e1d3e48362d7e39cf0d92989c3855b842474c28fd7d5",
+  "parts": [
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 45,
+      "file": "sprites/vfx_sword_contact_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_sword_contact_0",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "e6196c7070837a20dbc7d912fa8d3acb19223b3c60c066c57807605f1bd013c9",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "e6196c7070837a20dbc7d912fa8d3acb19223b3c60c066c57807605f1bd013c9"
+    },
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 95,
+      "file": "sprites/vfx_sword_contact_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_sword_contact_1",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "f9f8f113d934765acb98a364bd284aea6fca2425239f2ee04d5290d157ba336b",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "f9f8f113d934765acb98a364bd284aea6fca2425239f2ee04d5290d157ba336b"
+    },
+    {
+      "cue_key": "sword_contact",
+      "duration_ms": 100,
+      "file": "sprites/vfx_sword_contact_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_sword_contact_2",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.64,
+        0.64
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "8ae494fc2edb5cef9d02965442a61a2baffdfccd71075ff3192bf138e1b45dcf",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "8ae494fc2edb5cef9d02965442a61a2baffdfccd71075ff3192bf138e1b45dcf"
+    }
+  ]
+}

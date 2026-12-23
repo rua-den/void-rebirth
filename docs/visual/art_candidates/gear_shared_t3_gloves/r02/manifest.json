@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_gloves",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Two separate anatomical forearm pieces, globally mirrored once; a reversible bracer, same designed symmetric sleeve repeated as paired armor on forearm_r/l (32,0), never main/off_hand or fist weapon. No knuckle or palm overlap intended.",
+  "provenance": "Original VOID artwork. New isolated built-in ImageGen master for item portrait and both registered armor forearms.",
+  "visual_key": "gear_shared_t3_gloves",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    256,
+    128
+  ],
+  "atlas_sha256": "609979ff4d78adc97935ca3b76cdfd313364026462c73539409905c549082142",
+  "parts": [
+    {
+      "part_id": "bracer_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/bracer_l.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "forearm_l",
+      "rotation_deg": -90,
+      "scale": [
+        0.2191780821917808,
+        0.2191780821917808
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "a9d0427c8ae483b71f92e9557005df98c75c4bc8b3e902efb4f3297c209a6932",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "a9d0427c8ae483b71f92e9557005df98c75c4bc8b3e902efb4f3297c209a6932"
+    },
+    {
+      "part_id": "bracer_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/bracer_r.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "forearm_r",
+      "rotation_deg": -90,
+      "scale": [
+        0.2191780821917808,
+        0.2191780821917808
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "a9d0427c8ae483b71f92e9557005df98c75c4bc8b3e902efb4f3297c209a6932",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "a9d0427c8ae483b71f92e9557005df98c75c4bc8b3e902efb4f3297c209a6932"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "65bd6df7b81d9c3548a7679cd60f214408d7713dd361b1a676b402bd2cca3ce8",
+      "sha256": "65bd6df7b81d9c3548a7679cd60f214408d7713dd361b1a676b402bd2cca3ce8"
+    }
+  ]
+}

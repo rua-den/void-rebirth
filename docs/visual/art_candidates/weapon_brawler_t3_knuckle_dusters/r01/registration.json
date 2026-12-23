@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_knuckle_dusters",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New side profile +X. Grip on solid web between middle rings. Both arms point forward, rig mirrors once. 144px height x 0.23 x 0.32 projects to 10.6px near stock fist size.",
+  "provenance": "Original ImageGen art from owner brief and visual inspiration",
+  "parts": [
+    {
+      "part_id": "knuckle_r",
+      "file": "sprites/knuckle_r.png",
+      "role": "gear",
+      "size": [
+        160,
+        160
+      ],
+      "pivot_px": [
+        60,
+        89
+      ],
+      "mount_id": "main_hand",
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "rotation_deg": 0,
+      "scale": [
+        0.23,
+        0.23
+      ],
+      "grip_required": true
+    },
+    {
+      "part_id": "knuckle_l",
+      "file": "sprites/knuckle_l.png",
+      "role": "gear",
+      "size": [
+        160,
+        160
+      ],
+      "pivot_px": [
+        60,
+        89
+      ],
+      "mount_id": "off_hand",
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "rotation_deg": 0,
+      "scale": [
+        0.23,
+        0.23
+      ],
+      "grip_required": true
+    },
+    {
+      "part_id": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "role": "icon"
+    }
+  ]
+}

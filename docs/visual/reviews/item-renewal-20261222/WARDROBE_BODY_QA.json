@@ -1,0 +1,219 @@
+{
+  "pinned_art": "d51c980600257b6d6018f5862975ab5f007cdfcf",
+  "runtime_source": "6abb61ec164973bc1cbfcf1ead94b74bfeba9acf",
+  "tool": "Godot 4.8 stable Linux GL llvmpipe",
+  "units": 21,
+  "source_pngs_selected": 25,
+  "source_pngs_discarded": 2,
+  "world_mode_counts": {
+    "icon_only_no_mount": 6,
+    "new_worn_and_icon": 7,
+    "new_icon_existing_worn": 8
+  },
+  "verification": "Exact existing registration transforms and anatomical role names for every worn part, 305 base files preverified against d51c980, final exact rig and stock inventory logs, SHA-256 on local packages. Remote Git is OC responsibility.",
+  "world_parts": {
+    "gear_shared_t1_helmet": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "helmet_cap"
+      ]
+    },
+    "gear_shared_t1_chest": {
+      "new_registered_parts": [
+        "chest_shell"
+      ],
+      "retained_parts": []
+    },
+    "gear_shared_t1_pants": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "cuisse_l",
+        "cuisse_r",
+        "waist_band"
+      ]
+    },
+    "gear_shared_t1_gloves": {
+      "new_registered_parts": [
+        "bracer_l",
+        "bracer_r"
+      ],
+      "retained_parts": []
+    },
+    "gear_shared_t1_boots": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "boot_l",
+        "boot_r"
+      ]
+    },
+    "gear_shared_t1_necklace": {
+      "new_registered_parts": [],
+      "retained_parts": []
+    },
+    "gear_shared_t1_ring": {
+      "new_registered_parts": [],
+      "retained_parts": []
+    },
+    "gear_shared_t2_helmet": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "helmet_cap"
+      ]
+    },
+    "gear_shared_t2_chest": {
+      "new_registered_parts": [
+        "chest_shell"
+      ],
+      "retained_parts": []
+    },
+    "gear_shared_t2_pants": {
+      "new_registered_parts": [
+        "cuisse_l",
+        "cuisse_r"
+      ],
+      "retained_parts": [
+        "waist_band"
+      ]
+    },
+    "gear_shared_t2_gloves": {
+      "new_registered_parts": [
+        "bracer_l",
+        "bracer_r"
+      ],
+      "retained_parts": []
+    },
+    "gear_shared_t2_boots": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "boot_l",
+        "boot_r"
+      ]
+    },
+    "gear_shared_t2_necklace": {
+      "new_registered_parts": [],
+      "retained_parts": []
+    },
+    "gear_shared_t2_ring": {
+      "new_registered_parts": [],
+      "retained_parts": []
+    },
+    "gear_shared_t3_helmet": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "helmet_cap"
+      ]
+    },
+    "gear_shared_t3_chest": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "chest_shell",
+        "near_shoulder_cap"
+      ]
+    },
+    "gear_shared_t3_pants": {
+      "new_registered_parts": [],
+      "retained_parts": [
+        "cuisse_l",
+        "cuisse_r",
+        "waist_band"
+      ]
+    },
+    "gear_shared_t3_gloves": {
+      "new_registered_parts": [
+        "bracer_l",
+        "bracer_r"
+      ],
+      "retained_parts": []
+    },
+    "gear_shared_t3_boots": {
+      "new_registered_parts": [
+        "boot_l",
+        "boot_r"
+      ],
+      "retained_parts": []
+    },
+    "gear_shared_t3_necklace": {
+      "new_registered_parts": [],
+      "retained_parts": []
+    },
+    "gear_shared_t3_ring": {
+      "new_registered_parts": [],
+      "retained_parts": []
+    }
+  },
+  "native": {
+    "1_1920x1080": {
+      "sole_samples": 320,
+      "highest_sole_extension_px": -1.49374389648438,
+      "mount_samples": 1440,
+      "max_mount_drift": 0.0,
+      "confirmed_contact": 4,
+      "rig": "29ffbf4cede17b83729b3501016a9bebb6f1c98c38ebe2005627493aef1aa509",
+      "stock": "cfb8115b03400bfdd7962d42fa1f1e15c8525512899fa17a8fcc1181435ea159",
+      "contact": "0bac838737e37425f4d72e8c5e504664606b53cc2635d1cff93bbe6bc71283cc"
+    },
+    "1_1280x720": {
+      "sole_samples": 320,
+      "highest_sole_extension_px": -0.99583435058594,
+      "mount_samples": 1440,
+      "max_mount_drift": 0.0,
+      "confirmed_contact": 4,
+      "rig": "01ad622e268b87426fd27bee3420f09cfb56bd8e34ce169e568dce800f68d04b",
+      "stock": "e241b478262dbdcebebb495fbb1370cd226b2c396c96999a125460bf344a7cce",
+      "contact": "346576d6ad76e655847ebec70ff3a283dca8eab4b5eac2b00fb95e9bc066748d"
+    },
+    "2_1920x1080": {
+      "sole_samples": 320,
+      "highest_sole_extension_px": -0.29583740234375,
+      "mount_samples": 1440,
+      "max_mount_drift": 0.0,
+      "confirmed_contact": 4,
+      "rig": "5756aff32bdf0caa03b5d4b6c690be8244a03c44ea4ab75c468ca23516194aeb",
+      "stock": "8467c69a8ec84e4164bf4e66eb36679b6e85fc78463713b0c80fc6859ba08cea",
+      "contact": "48fd98d6bafc275383607736e306b03e711af0fb3e5c7ff424f5d142a0db162c"
+    },
+    "2_1280x720": {
+      "sole_samples": 320,
+      "highest_sole_extension_px": -0.19723510742188,
+      "mount_samples": 1440,
+      "max_mount_drift": 0.0,
+      "confirmed_contact": 4,
+      "rig": "b9fb36dc4964a84ff8aab9a499d04f789196006125dc4d9fe39133c144a44c6c",
+      "stock": "f9f63f28929e6c3dcea02b8ca647ab1f8717ad098d16f4a8103a1c9d31c34d69",
+      "contact": "8c8ccc538116e4f704cc4902d0248b5c1a7cf13b6ddf7cac93779f9bd0b37f15"
+    },
+    "3_1920x1080": {
+      "sole_samples": 320,
+      "highest_sole_extension_px": -1.54983520507812,
+      "mount_samples": 1600,
+      "max_mount_drift": 0.0,
+      "confirmed_contact": 4,
+      "rig": "0af8098c0190e1c47874b5f0274f287f3670ac7fa437f7a768c8498d7fe4d56f",
+      "stock": "f7b9dcf9c5b33282bebf7b7bc6153fbe3d9028cd04ab7a1ecb9d2fe6d52f4877",
+      "contact": "1133e307457ae086d84d09b436c905bfcc66fa40880c638bfb5e1c4a413145f5"
+    },
+    "3_1280x720": {
+      "sole_samples": 320,
+      "highest_sole_extension_px": -1.03323364257812,
+      "mount_samples": 1600,
+      "max_mount_drift": 0.0,
+      "confirmed_contact": 4,
+      "rig": "c87eaec01dc52ac82210e71fe4d034b601a57b328986b81830baaaeee2964edf",
+      "stock": "c54bb16a1982e6192b55a4065d05853a58b144249cf36fc9fe0fa7bd83bde607",
+      "contact": "0c6a4e8c94ad01af99bc86b6a71ff28b9a75b13ef6e1c13a199d53a62f0f7892"
+    }
+  },
+  "totals": {
+    "files": 337,
+    "bytes": 2934333,
+    "new_parts": 12,
+    "retained_parts": 16,
+    "mounts_evaluated": 28
+  },
+  "gates": {
+    "pinned_gameplay_wiring": "NOT_INTEGRATED",
+    "windows_igpu": "NOT_RUN",
+    "production_promotion": "NOT_APPROVED",
+    "author_reference_pixels": "NOT_REPUBLISHED"
+  }
+}

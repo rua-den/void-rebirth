@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_wizard_t2_rod_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_wizard_t2_rod_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "500cdbc68434e4f4e660886d6720d3c9dc3262a869eb0e7809d4f726a4b4cc7b",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_rod_link_0",
+      "file": "sprites/concept_rod_link_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_rod_link",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "f0e1003504b8a2431a2ab560593cc9aa106d54eb8a6efb23a498d9e14d594c47",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "f0e1003504b8a2431a2ab560593cc9aa106d54eb8a6efb23a498d9e14d594c47"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_rod_link_1",
+      "file": "sprites/concept_rod_link_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_rod_link",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "210d213cbb3638827877aa09402f31f37951ebe8d29b55aad08ecec8e3b92e02",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "210d213cbb3638827877aa09402f31f37951ebe8d29b55aad08ecec8e3b92e02"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_rod_link_2",
+      "file": "sprites/concept_rod_link_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_rod_link",
+      "frame_index": 2,
+      "duration_ms": 65,
+      "source_sha256": "1ad994b85fa6955d267b5acc16f6dcfc959e79b6fc12f95aaf8028cbce38b8c4",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "1ad994b85fa6955d267b5acc16f6dcfc959e79b6fc12f95aaf8028cbce38b8c4"
+    }
+  ]
+}

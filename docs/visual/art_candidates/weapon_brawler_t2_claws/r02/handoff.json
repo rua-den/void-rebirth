@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t2_claws",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "brawler",
+  "family_id": "claws",
+  "slot_id": "weapon",
+  "tier": 2,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "notes": "Two broad pewter-violet talon edges and a single cool cuff facet replace very thin dark ribs; openings and hand registration remain. Both held claws and a paired inventory icon, static presentation only. Candidate-art style/readability comparison only; no promotion or owner appearance approval.",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w2_r01/emberguard_gauntlets_icon.png",
+        "sha256": "f9d6df12cfd245f1966423e442905d5e1466cada0fe73388ad5d099e6200e81a"
+      }
+    ]
+  },
+  "source_sha256": "8e71dd8cd0fdcb8e1b169a4c9e30df361959bb426575c37181a3199addc5b13d",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Existing R01 anatomical right/left forked accessory alpha and endpoints preserved using prior registered runtime family, not a new master."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}

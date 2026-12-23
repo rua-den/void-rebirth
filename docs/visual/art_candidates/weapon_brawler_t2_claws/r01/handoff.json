@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t2_claws",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "brawler",
+  "family_id": "claws",
+  "slot_id": "weapon",
+  "tier": 2,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Exact pixels normalized and visually inspected for grip; independent normal-camera audition and owner approval separately recorded. No current family combat profile."
+  },
+  "source_sha256": "d983184e8cc85452b73a39a97b06aa523e79f8b2a8263b2e4b5ba11cc666a2cc",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY, art candidate only. The upper cuff opening is hollow; the purple and copper central knuckle plate directly underneath is painted. Register paired near/far cells at this central plate, not at the void between two long tapered violet tips. Grip [82, 78] measured on literal painted support in 179\u00d7256px padded source. Uniform scale magnitude 0.203390, angular offset -90\u00b0. Largest painted edge ~48 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build."
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

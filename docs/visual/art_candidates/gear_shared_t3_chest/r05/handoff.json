@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_chest",
+  "revision": "r05",
+  "kind": "equipment",
+  "class_id": null,
+  "tier": 3,
+  "family_id": null,
+  "slot_id": "chest",
+  "quality_id": null,
+  "material_label": "Faceted matte void iron, violet seam inlay; non-emissive and not rarity.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w2_r01/emberguard_gauntlets_atlas.png",
+        "sha256": "98dccf5aaf984ed6ab29ad3b5fe90322d887f4d367d414faf2b263d546c34a5d"
+      }
+    ],
+    "notes": "The off-center shoulder mass still dominates its outline and the chest recess stays open in the stock Pack specimen. One bright plane on the nearer pauldron and a dark turned sidewall give the same breastplate depth, without claiming a second body pauldron. Existing worn armor and shoulder parts remain byte-identical. Original and candidate 32 physical px observed in an isolated real Godot 4.8 stock rig fixture, not live W2 admission. See style_review.md."
+  }
+}

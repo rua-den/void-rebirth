@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "exp",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 exact-ID glyph; no rig, world mount, atlas or tier.",
+  "provenance": "Original manually authored vector and deterministic raster for VOID REBIRTH.",
+  "visual_key": "exp",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "f6f3c0d7b952fc3954c6286bb0fa4da2fff052954adeb713848c0c8a4c5884c5",
+      "sha256": "f6f3c0d7b952fc3954c6286bb0fa4da2fff052954adeb713848c0c8a4c5884c5"
+    }
+  ]
+}
