@@ -490,7 +490,7 @@ func _rank1_gate_facts(row: Dictionary) -> Dictionary:
 	var status: Dictionary = _v101.first_advancement_status()
 	var state: StringName = StringName(status.get("foundation", &"unknown"))
 	if state == &"unknown" and status.get("reason") == &"pending" \
-			and not bool(row.get("world_progress", {}).get("conquest_complete", false)):
+			and not bool(_v101.loop_world().get("foundation_complete", false)):
 		state = &"not_cleared"
 	var promotable: bool = status.get("verified_primary") == true and state == &"durable_clear" \
 		and status.get("reason") in [&"eligible", &"equipment_incompatible", &"already_specialized"]

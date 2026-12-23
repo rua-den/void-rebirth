@@ -578,10 +578,10 @@ func first_advancement_status() -> Dictionary:
 		"verified_primary": false, "foundation": &"unknown", "durable_revision": 0,
 		"reason": &"unavailable", "professions": {}}
 	var changed := has_checkpoint_changes()
-	var world: Dictionary = row["world_progress"]
+	var world := loop_world()
 	if changed:
 		out.reason = &"pending"
-		if world.get("conquest_complete", false):
+		if world.get("foundation_complete", false):
 			out.foundation = &"pending_save"
 		return out
 	var diag := ValidationResult.new()
@@ -590,7 +590,7 @@ func first_advancement_status() -> Dictionary:
 		out.reason = &"recovery_only"
 		return out
 	out.verified_primary = true
-	if not world.get("conquest_complete", false):
+	if not world.get("foundation_complete", false):
 		out.foundation = &"not_cleared"
 	elif V101FirstAdvancement.from_durable_world(selected_id(), _durable_revision, world, diag) != null:
 		out.foundation = &"durable_clear"
@@ -1421,9 +1421,9 @@ func note_conquest_completion(attempt_id: int, wave: int,
 		area["cleared"] = true
 		# One per accepted boss clear (first clear and every rematch).
 		area["boss_clears"] = mini(SaveWireNumbers.MAX_SAFE_INTEGER, int(area["boss_clears"]) + 1)
-		if area_id == &"area_01":
+		if area_id == WorldProgressionState.FOUNDATION_AREA:
 			world["foundation_complete"] = true
-		else:
+		if area_id != &"area_01":
 			area["next_wave"] = final_wave
 		var previous: Array = world["area_unlocks"]
 		world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:

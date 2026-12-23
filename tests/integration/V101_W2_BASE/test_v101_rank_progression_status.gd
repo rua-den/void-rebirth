@@ -70,7 +70,7 @@ func test_distinct_authoritative_reasons_and_foundation_states_use_clear_vietnam
 	assert_eq(_capture(pending).copy_vi().status_line, "Saving Foundation Boss win")
 	assert_eq(_capture(pending).copy_vi().foundation_line, "Foundation Boss: result saving")
 	pending.foundation.state = Model.Foundation.NOT_CLEARED
-	assert_eq(_capture(pending).copy_vi().status_line, "Clear the Foundation Boss")
+	assert_eq(_capture(pending).copy_vi().status_line, "Clear the Area 03 boss")
 	assert_eq(_capture(pending).copy_vi().foundation_line, "Foundation Boss: not cleared")
 	pending.foundation = null
 	assert_eq(_capture(pending).copy_vi().foundation_line, "Foundation Boss: no saved result")

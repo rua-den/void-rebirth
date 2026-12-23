@@ -206,7 +206,7 @@ Fight targets are balance-simulation gates (P1/P2/P3), not promises.
 
 ### 3.1 Hollow Warden (A01, existing, unchanged)
 - Enters at the top edge with 6 Grunt escorts at wave-29 scaling. At ≤ 50% HP enrages once: move 70, attack ticks 50, summons 4 Swarmers. Conquest completes when the Warden dies and the player survives that step.
-- No new mechanic is added (W2 lock). If EXT-05 is confirmed it stops being the Foundation Boss; saved Foundation credit from it is kept.
+- No new mechanic is added (W2 lock). It is no longer the Foundation Boss (EXT-05, V101-D44); saved Foundation credit from it is kept.
 - First clear: existing W2 rewards (boss table 100%, 30:20:5, gold 100–150, cogs 30–40). Unlocks A02 at Lv.10.
 
 ### 3.2 Mire Matron (A02)
@@ -218,14 +218,14 @@ Fight targets are balance-simulation gates (P1/P2/P3), not promises.
 - Counterplay: leave puddles (idle movement), kill Spitters with Splash or ranged.
 - First clear: **one guaranteed Silver T1 item** from the A02 boosted pool (§5.4) (EXT-51), +300 gold, +60 cogs. Unlocks A03 at Lv.20. **Status 2026-12-23: gold, cogs and the Silver item are live. The item waits as a chest on the Bounty Board until the player opens it (see §5.8). The area boost on its roll is not applied yet.**
 
-### 3.3 Quarry Colossus (A03, Foundation Boss if EXT-05 is confirmed)
+### 3.3 Quarry Colossus (A03, Foundation Boss)
 | Phase | Enters at | Mechanics |
 |---|---|---|
 | 1 | 100% | `actor_facing` turn rate 60°/s; frontal reduction **40%** in 120°. Melee 60. **Ground Slam** every 360 ticks: 60-tick telegraph circle r 110 around itself, 200% PATK + 30-unit knockback; afterwards **Exposed** for 120 ticks: frontal reduction off, +25% damage taken. |
 | 2 | 50% | **Shield Wall**: summons 2 Shieldbearers (A03 row, wave 20 scaling); frontal reduction 70% while any summoned Shieldbearer lives. Slam every 300 ticks. |
 | 3 | 20% | Slam radius 140, Exposed shortened to 90 ticks. |
 - Counterplay: hold the weapon active for Exposed (auto-skill rule EXT-50), kill Shieldbearers to drop the wall.
-- First clear: Foundation completion (if EXT-05), one guaranteed Silver T1 item, +600 gold, +120 cogs. Base characters see the Rank I choice once Lv.30 (W2 flow). Unlocks A04 for Rank I at Lv.30. **Status 2026-12-23: gold, cogs and the Silver item are live. The item waits as a chest on the Bounty Board until the player opens it (see §5.8). The area boost on its roll is not applied yet.**
+- First clear: Foundation completion (EXT-05), one guaranteed Silver T1 item, +600 gold, +120 cogs. Base characters see the Rank I choice once Lv.30 (W2 flow). Unlocks A04 for Rank I at Lv.30. **Status 2026-12-23: gold, cogs and the Silver item are live. The item waits as a chest on the Bounty Board until the player opens it (see §5.8). The area boost on its roll is not applied yet.**
 
 ### 3.4 Ember Khan (A04)
 | Phase | Enters at | Mechanics |

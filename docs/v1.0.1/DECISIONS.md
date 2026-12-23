@@ -53,6 +53,7 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 | V101-D41 | Next-goal chip, class A order: promotion, claimable bounty, unopened chest, new area, attribute points. In combat these are one badge; if no other goal exists, the top one is the main line instead. No codex or skill-point line, and no chip for Rank I, until W3. |
 | V101-D42 | A claim toast is shown when the claim is applied, before the save. A failed save shows its own notice, and the next successful save writes the claim. |
 | V101-D43 | The fallback targets of the experience and prospector bounties (B10, B11) scale by M(area) when no farm rate is recorded (LOOP_SYSTEMS 4.3). The reward formula is unchanged and still scales by M(area) (4.4). Cards already drawn keep their target. |
+| V101-D44 | EXT-05, owner confirmed 2026-12-23: the Foundation Boss is the Area 03 boss, Quarry Colossus. A Warden clear on its own gives no promotion credit. A save that already holds the Warden credit keeps it. |
 
 ## Locked roster
 | Profession | Trial family (Base) | Additional profession families |

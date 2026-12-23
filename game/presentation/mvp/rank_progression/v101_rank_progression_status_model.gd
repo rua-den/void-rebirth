@@ -114,7 +114,7 @@ func copy_vi() -> Copy:
 	match _reason:
 		Reason.PENDING:
 			match _foundation:
-				Foundation.NOT_CLEARED: out.status_line = "Clear the Foundation Boss"
+				Foundation.NOT_CLEARED: out.status_line = "Clear the Area 03 boss"
 				Foundation.PENDING_SAVE: out.status_line = "Saving Foundation Boss win"
 				_: out.status_line = "Checking requirements"
 		Reason.LEVEL_INSUFFICIENT:

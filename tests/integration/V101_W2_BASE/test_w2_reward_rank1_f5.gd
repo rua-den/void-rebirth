@@ -1,6 +1,6 @@
 extends GutTest
-## Actual F5 scene with its approved user argument. The disposable starting
-## save is pre-clear; a full-health Wave 30 Warden must die to scheduled PvE.
+## Actual F5 scene with its approved user argument. EXT-05: the disposable starting save
+## has beaten the Warden without credit; a full-health Quarry Colossus must die to scheduled PvE.
 
 const PackPopupPlan := preload("res://tests/support/pack_popup_plan.gd")
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
@@ -211,9 +211,14 @@ func _seed() -> bool:
 	hero.exp = 0
 	hero.exp_reserve = 12500
 	hero.earned_attribute_points = 145
-	hero.unspent_attribute_points = 126
-	hero.attribute_allocations = {"str": 7, "agi": 5, "vit": 4, "int": 3}
-	hero.world_progress.areas.area_01.next_wave = 30  # EXT-60 v4 area record
+	hero.unspent_attribute_points = 5
+	hero.attribute_allocations = {"str": 80, "agi": 10, "vit": 50, "int": 0}
+	# EXT-05: the Area 03 boss gives the credit. The Warden is already beaten and gives none.
+	hero.world_progress.areas.area_01 = {"next_wave": 30, "cleared": true, "boss_clears": 1}
+	hero.world_progress.areas.area_02 = {"next_wave": 21, "cleared": true, "boss_clears": 1}
+	hero.world_progress.areas.area_03.next_wave = 21
+	hero.world_progress.area_unlocks = ["area_01", "area_02", "area_03"]
+	hero.loop.director.last_area = "area_03"
 	hero.wallet = {"gold": "21", "cogs": "8"}
 	hero.mastery_by_family = {"sword": 52000, "wand": 23}
 	var other := V101ProfileSaveCodec.new_character("char_2", 789)
@@ -226,20 +231,20 @@ func _seed() -> bool:
 	return seeded.succeeded() and equip.get("accepted", false)
 
 
-func _defeat_scheduled_warden() -> bool:
-	var warden: ActorRef
+func _defeat_scheduled_boss() -> bool:
+	var boss_ref: ActorRef
 	for ignored: int in 120:
 		for foe: CombatantSnapshot in _game.session.snapshot().actors:
-			if foe.team == Combatant.Team.ENEMY and foe.actor.definition_id == WaveFixture.BOSS_PROFILE:
-				warden = foe.actor.actor
+			if foe.team == Combatant.Team.ENEMY and foe.actor.definition_id == &"quarry_colossus":
+				boss_ref = foe.actor.actor
 				break
-		if warden != null or _game.step() == null:
+		if boss_ref != null or _game.step() == null:
 			break
-	assert_not_null(warden, "Actual Wave 30 Warden must spawn.")
-	if warden == null:
+	assert_not_null(boss_ref, "The actual Area 03 boss must spawn.")
+	if boss_ref == null:
 		return false
 	var host := _game.session.host()
-	var boss := host.actor_state(warden)
+	var boss := host.actor_state(boss_ref)
 	assert_eq(boss.hp(), boss.max_hp(), "No synthetic damage or completion.")
 	assert_gte(boss.max_hp(), 2000)
 	var sources: Array[IntentSource] = host.get("_sources")
@@ -248,16 +253,16 @@ func _defeat_scheduled_warden() -> bool:
 			sources.erase(source)
 	var bodies: Dictionary = host.get("_combatants")
 	var hero: Combatant = bodies[_game.director.player.actor_id]
-	for ignored: int in 1240:
+	for ignored: int in 9000:
 		# Same legal deterministic fixture as Rank A: bound positions only.
 		for body: Combatant in bodies.values():
 			if body.team == Combatant.Team.ENEMY:
-				body.position = hero.position + Vector2(24, 0) if body.state.actor().equals(warden) else Vector2(640, 450)
+				body.position = hero.position + Vector2(24, 0) if body.state.actor().equals(boss_ref) else Vector2(640, 450)
 		var step := _game.step()
 		if step == null:
 			return false
 		for event: SimEvent in step.events:
-			if (event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(warden)
+			if (event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(boss_ref)
 					and event.action_def_id in [&"w1_sword_normal", &"w1_sword_active"] and event.killed):
 				return true
 	return false
@@ -401,7 +406,7 @@ func _assert_rank_readonly() -> void:
 		assert_eq(class_label.text, "Warrior")
 
 
-func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() -> void:
+func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() -> void:
 	if not _guard() or not _seed():
 		return
 	var args := _editor_args()
@@ -410,7 +415,7 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 		return
 	assert_true(_runtime.uses_reward_playtest_rank1())
 	assert_eq(_game.profile_store.save_directory, DIRECTORY)
-	assert_false(_runtime.selected_row().world_progress.conquest_complete)
+	assert_false(_runtime.loop_world().foundation_complete)
 	var initial_hashes := _hashes()
 	var stamp: Dictionary = _game.get_read_model()["w2_rank1_scope"]
 	var stale := stamp.duplicate()
@@ -456,14 +461,14 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 		return
 	_game.clock().process_window_frame(0.0, false)
 	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)
-	assert_eq(_game.director.run.wave, 30)
+	assert_eq(_game.director.run.wave, 21)
 	assert_eq(_game.first_advancement_status(stamp), {})
-	var cleared := _defeat_scheduled_warden()
-	assert_true(cleared, "A real typed Sword impact must kill the scheduled Warden.")
+	var cleared := _defeat_scheduled_boss()
+	assert_true(cleared, "A real typed Sword impact must kill the scheduled Quarry Colossus.")
 	if not cleared:
 		return
 	await _settle()
-	assert_true(_runtime.selected_row().world_progress.conquest_complete)
+	assert_true(_runtime.loop_world().foundation_complete)
 	if not await _click("ReturnToMenu"):
 		return
 	assert_eq(_game.app_state, MvpGame.AppState.MENU)
@@ -474,8 +479,8 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	var base_disk := _hashes()
 	var base := _runtime.snapshot()
 	var hero: Dictionary = base.characters.char_1
-	assert_eq(hero.exp_reserve, 12900)
-	assert_eq(hero.mastery_by_family, {"sword": 52400, "wand": 23})
+	assert_eq(hero.exp_reserve, 12500 + 12000)
+	assert_eq(hero.mastery_by_family, {"sword": 52000 + 12000, "wand": 23})
 	assert_gt(int(hero.wallet.gold), 21)
 	assert_gt(int(hero.wallet.cogs), 8)
 	var ready_stamp: Dictionary = _game.get_read_model()["w2_rank1_scope"]
@@ -539,7 +544,7 @@ func test_hot_rank1_can_switch_to_a_playable_base_at_720p() -> void:
 	if not await _click("StartRun"):
 		return
 	_game.clock().process_window_frame(0.0, false)
-	var cleared := _defeat_scheduled_warden()
+	var cleared := _defeat_scheduled_boss()
 	assert_true(cleared)
 	if not cleared:
 		return

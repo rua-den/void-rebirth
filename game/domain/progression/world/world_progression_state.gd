@@ -5,7 +5,10 @@ extends RefCounted
 
 var unlocked_area_ids: Array[StringName] = []
 var areas: Dictionary = {}
+## The credit for the first promotion. EXT-05: the Area 03 boss earns it. A save that already
+## holds it from the Hollow Warden keeps it.
 var foundation_complete: bool = false
+const FOUNDATION_AREA: StringName = &"area_03"
 const MAX_SAFE_INTEGER: int = 9007199254740991
 
 static func initial() -> WorldProgressionState:
@@ -26,10 +29,10 @@ static func durable_catalog() -> AreaCatalog:
 static func initial_wire() -> Dictionary:
 	return initial().wire_snapshot(durable_catalog())
 
-## W2 readers (MvpGame, first advancement) still use the Area 01 shape. Derived
-## only: never persisted. Area 02 follows the durable Warden credit, as in v2.
+## W2 readers (MvpGame) still use the Area 01 shape. Derived only: never persisted.
+## Area 02 follows the Area 01 clear, as in v2. It says nothing about the promotion credit.
 static func legacy_view(block: Dictionary) -> Dictionary:
-	var done := bool(block.get("foundation_complete", false))
+	var done := bool(block["areas"]["area_01"]["cleared"])
 	var unlocked: Array = ["area_01", "area_02"] if done else ["area_01"]
 	return {"next_wave": int(block["areas"]["area_01"]["next_wave"]),
 		"conquest_complete": done, "area_unlocks": unlocked}
@@ -93,7 +96,7 @@ func record_boss_clear(area_id: StringName, wave: int, catalog: WorldCatalog) ->
 	# clear (for example a rematch/new attempt) is a distinct clear.
 	row["boss_clears"] = int(row.get("boss_clears", 0)) + 1
 	areas[area_id] = row
-	if area_id == &"area_01":
+	if area_id == FOUNDATION_AREA:
 		foundation_complete = true
 	return true
 
@@ -163,6 +166,7 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 		return result
 	var predecessor_cleared := true
 	var area_01_cleared := false
+	var foundation_area_cleared := false
 	var has_populated_area_01 := false
 	for area: AreaDefinition in catalog.areas:
 		if area == null or not area.populated:
@@ -199,11 +203,15 @@ func validate(catalog: WorldCatalog) -> ValidationResult:
 		if area.id == &"area_01":
 			area_01_cleared = cleared
 			has_populated_area_01 = true
+		if area.id == FOUNDATION_AREA:
+			foundation_area_cleared = cleared
 		if area.id != &"area_01" and contains(area.id) and not predecessor_cleared:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "area_unlocks", "Unlocked areas must not skip a cleared predecessor.")
 		predecessor_cleared = cleared
-	if has_populated_area_01 and foundation_complete != area_01_cleared:
-		result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "foundation_complete", "Foundation proof must match Area 01 clear.")
+	# The credit always rests on a boss clear: at least the Warden (older saves), and always Area 03.
+	if has_populated_area_01 and ((foundation_complete and not area_01_cleared)
+			or (foundation_area_cleared and not foundation_complete)):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, "world_progression", "foundation_complete", "Foundation proof must match the boss clears.")
 	return result
 
 ## Legacy W2 snapshots are accepted only as an in-memory upgrade. WP11 owns writing the v4 shape.

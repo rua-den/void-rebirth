@@ -120,6 +120,24 @@ func test_v2_save_through_start_warden_rank1_and_reopen_keeps_every_old_value() 
 		return
 	var returned := game.return_to_menu()
 	assert_true(returned.get("accepted", false), str(returned))
+	# EXT-05: a Warden beaten after the change gives no credit. The rest of this journey stores
+	# the Area 02 and 03 clears directly; test_foundation_area03.gd earns them.
+	assert_eq(game.request_first_advancement(HERO, &"warrior", runtime.revision())["reason"],
+		V101FirstAdvancement.CODE_FOUNDATION)
+	var cleared := runtime.snapshot()
+	var world: Dictionary = cleared["characters"]["char_1"]["world_progress"]
+	for id: String in ["area_02", "area_03"]:
+		world["areas"][id] = {"next_wave": 21, "cleared": true, "boss_clears": 1}
+	world["area_unlocks"] = ["area_01", "area_02", "area_03"]
+	world["foundation_complete"] = true
+	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(cleared)).succeeded())
+	game.session.dispose()
+	_games.clear()
+	var again := _open()
+	if again.is_empty():
+		return
+	game = again.game
+	runtime = again.runtime
 	var offer := game.request_first_advancement(HERO, &"warrior", runtime.revision())
 	assert_true(offer.get("accepted", false), str(offer))
 	if not offer.get("accepted", false):
@@ -165,7 +183,7 @@ func test_v2_save_through_start_warden_rank1_and_reopen_keeps_every_old_value() 
 	assert_true(was["first_loot_state"] == now["first_loot_state"] or now["first_loot_state"] == "consumed")
 	assert_eq(now["world_progress"]["areas"]["area_01"], {"next_wave": 30, "cleared": true, "boss_clears": 1})
 	assert_true(now["world_progress"]["foundation_complete"])
-	assert_eq(now["world_progress"]["area_unlocks"], ["area_01", "area_02"])
+	assert_eq(now["world_progress"]["area_unlocks"], ["area_01", "area_02", "area_03"])
 	assert_eq(now["loop"]["director"], upgraded["characters"]["char_1"]["loop"]["director"])
 	# The first run draws the Bounty Board (P1-WP09); nothing else about the upgrade changes.
 	assert_eq(now["loop"]["bounties"]["active"].size(), 3)
@@ -176,7 +194,7 @@ func test_v2_save_through_start_warden_rank1_and_reopen_keeps_every_old_value() 
 	assert_eq(now["loop"]["bounties"]["pending_chests"], 0)
 	# The upgrade's unpaid levels, plus what this journey itself reached (EXT-72).
 	assert_eq(now["collection"], {"milestones": ["ms.area_clear.area_01", "ms.first_kill.hollow_warden",
-		"ms.first_silver", "ms.foundation", "ms.level.10", "ms.level.20", "ms.level.30", "ms.rank1"]})
+		"ms.first_silver", "ms.level.10", "ms.level.20", "ms.level.30", "ms.rank1"]})
 	var other: Dictionary = final["characters"]["char_2"]
 	for key: String in old["characters"]["char_2"]:
 		if key != "world_progress":

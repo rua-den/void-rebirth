@@ -8,7 +8,7 @@
 
 - Five professions, using the class IDs the code already uses (`V101ItemTemplate.CLASSES`) and the trial family pairing in `V101ItemTemplate.FAMILY_CLASSES`: Warrior / Sword, Archer / Slingshot, Wizard / Wand, Brawler / Gloves, Assassin / Dagger. Directions are the research tracks in [SKILL_HANDOFF](SKILL_HANDOFF.md): close range and cleave, ranged precision, magic and casting, contact and combo, mobility and burst.
 - Per profession: two locked class-active slots (SKILL_HANDOFF: Rank I has two equipped class-active slots), locked "?" passive silhouettes (learned class skill and passive counts are still design work, so the two silhouettes are placeholders, not a decision), and two weapon mastery milestones read from `V101WeaponMasteryRules`: Lv.5 `ATTACK_MILESTONE_BPS` Physical and Magic ATK, Lv.8 normal-attack splash (`SPLASH_PRE_DEF_BPS`).
-- Locked nodes carry the label "Coming in Rank I", the actual gate text "Level 30 + Foundation Boss clear" (D03, `AttributeAllocation.BASE_CAP`) and no damage, cooldown or effect value.
+- Locked nodes carry the label "Coming in Rank I", the actual gate text "Level 30 + Foundation Boss clear (Area 03)" (D03, `AttributeAllocation.BASE_CAP`) and no damage, cooldown or effect value.
 - The player's equipped family and profession are highlighted. Level progress toward the gate comes from the read model.
 
 ## Data provenance and limits

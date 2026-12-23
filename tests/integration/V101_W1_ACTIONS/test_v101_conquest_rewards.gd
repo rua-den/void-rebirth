@@ -458,9 +458,11 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 		assert_false(before_unlock[0]["world_progress"]["conquest_complete"])
 		assert_eq(before_unlock[0]["reward_claim_ids"].size(), 1, "No boss trim before committed unlock.")
 	assert_eq(runtime.selected_row()["reward_claim_ids"], [])
+	var uncredited: Dictionary = V2Shape.cleared_world()
+	uncredited["foundation_complete"] = false # EXT-05: a Warden clear gives no promotion credit.
 	var expected_world := {"next_wave": 30, "conquest_complete": true, "area_unlocks": ["area_01", "area_02"]}
 	assert_eq(runtime.selected_row()["world_progress"], expected_world)
-	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], V2Shape.cleared_world())
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], uncredited)
 	assert_eq(game.get_read_model()["area_unlocks"], expected_world.area_unlocks)
 
 	for tick: int in 3300:
@@ -478,7 +480,7 @@ func test_real_completed_typed_conquest_farms_without_wave_regression_or_wrong_l
 	if rewards.size() > 1:
 		assert_eq(rewards[1].loot_template_id, "w1_starter_wand", "Farm uses the Tier 3 fixture, not wave-20 Tier 2.")
 	assert_eq(runtime.selected_row()["world_progress"], expected_world)
-	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], V2Shape.cleared_world())
+	assert_eq(store.load_snapshot().snapshot.duplicate_data()["characters"]["char_1"]["world_progress"], uncredited)
 	assert_true(game.stop_run().accepted)
 	main.queue_free()
 	await get_tree().process_frame

@@ -65,10 +65,23 @@ func test_malformed_values_are_rejected() -> void:
 		[["world_progress", "areas", "area_01", "next_wave"], 31],
 		[["world_progress", "areas", "area_02", "boss_clears"], 1],
 		[["world_progress", "area_unlocks"], ["area_02", "area_01"]],
-		[["world_progress", "area_unlocks"], ["area_01", "area_04"]],
-		[["world_progress", "foundation_complete"], false]]
+		[["world_progress", "area_unlocks"], ["area_01", "area_04"]]]
 	for row: Array in rows:
 		_rejected(_mutated(row[0], row[1]), str(row))
+	# EXT-05: a credit without a Warden clear, and an Area 03 clear without its credit.
+	var fresh := V101ProfileSaveCodec.new_character("char_1", 1)
+	var unearned := _populated()
+	unearned["characters"]["char_1"]["world_progress"] = fresh["world_progress"].duplicate(true)
+	unearned["characters"]["char_1"]["world_progress"]["foundation_complete"] = true
+	unearned["characters"]["char_1"]["loop"] = fresh["loop"].duplicate(true)
+	_rejected(unearned, "credit without a boss clear")
+	var uncredited := _populated()
+	var world: Dictionary = uncredited["characters"]["char_1"]["world_progress"]
+	for id: String in ["area_02", "area_03"]:
+		world["areas"][id] = {"next_wave": 21, "cleared": true, "boss_clears": 1}
+	world["area_unlocks"] = ["area_01", "area_02", "area_03"]
+	world["foundation_complete"] = false
+	_rejected(uncredited, "Area 03 clear without its credit")
 	var six := _populated()
 	var queue: Array = six["characters"]["char_1"]["loop"]["bounties"]["chest_queue"]
 	for n: int in range(3, 7):

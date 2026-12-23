@@ -32,7 +32,7 @@ For a packaged playtest, extract the entire ZIP into its own folder and launch `
 ## Decisions that affect play
 
 - The [latest W2 entries](../visual/reviews/w1-live-swap-windows/FINAL_W2_PLAN.md) use STR, AGI, VIT and INT. Gloves use STR. W2 trains the family on the accepted lethal action for 100% of the normal Character XP award, including reserve. W1 retains its separate 10% rule. A weapon swap cannot transfer airborne credit.
-- Level 30 and a durable Foundation Boss clear unlock one permanent Rank I choice. The resulting profession is a preview. W3 combat and new class skills remain outside this build.
+- Level 30 and a durable Foundation Boss clear (Quarry Colossus in Area 03; older Warden credit is kept) unlock one permanent Rank I choice. The resulting profession is a preview. W3 combat and new class skills remain outside this build.
 - The W2 Pack shows icons, labels and read-model values for HP and both types of attack and defense. The combat HUD retains its HP bar and shows the other four stats.
 - The live Base rig uses the [Wooden Slingshot R01 atlas](../../game/presentation/characters/gear/v101_w2_weapon_visuals.gd) for its held fork, elastic and pouch; the normal and active still use the original combat rules. The Pack uses the registered R01 icon for the trial Slingshot. The equipped Base menu preview still omits the R01 prop.
 - A green headless suite is not a rendered sign-off. A cross-export is not Windows iGPU FPS or a cold save/reopen. The 2–3 h Lv30 target needs an elapsed, fresh 1× playthrough, not a sped-up simulation. Check evidence against the exact build before marking any of those gates complete.

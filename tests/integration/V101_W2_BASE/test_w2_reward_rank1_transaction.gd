@@ -1,11 +1,14 @@
 extends GutTest
 ## Exact earned namespace and its actual Mastery composer, plus an internal
-## rank opt-in only here. The Warden starts at full health and dies to the
+## rank opt-in only here. The Quarry Colossus starts at full health and dies to the
 ## real auto-action scheduler; no synthetic victory or raw reward callback.
 
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const HERO: StringName = &"char_1"
-const SPENT := {"str": 7, "agi": 5, "vit": 4, "int": 3}
+const BOSS: StringName = &"quarry_colossus"
+const BOSS_AREA: StringName = &"area_03"
+const BOSS_EXP := 12000  # x100 units, Area 03 boss award
+const SPENT := {"str": 80, "agi": 10, "vit": 50, "int": 5}
 const UNALLOCATED := {"str": 0, "agi": 0, "vit": 0, "int": 0}
 const RESERVE := 12500
 const BASE_BANK := {"sword": 52000, "wand": 23}
@@ -55,8 +58,9 @@ func _hashes(path: String = DIRECTORY) -> Array[String]:
 
 
 func _build(runtime: V101ProfileRuntime) -> Dictionary:
-	var game := MvpGame.new(null, null, null, Callable(), runtime)
+	var game := MvpGame.new(null, AreaCatalog.live(), null, Callable(), runtime)
 	_games.append(game)
+	assert_true(game.host_loop())
 	var loaded := game.initialize()
 	assert_true(loaded.has_profile(), loaded.diagnostics.summary())
 	game.clock().set_process(false)
@@ -76,7 +80,7 @@ func _open(rank1: bool = true) -> Dictionary:
 	return _build(runtime)
 
 
-func _seed_before_warden() -> bool:
+func _seed_before_boss() -> bool:
 	var entry := _open(false)
 	if entry.is_empty():
 		return false
@@ -93,9 +97,15 @@ func _seed_before_warden() -> bool:
 	row["exp"] = 0
 	row["exp_reserve"] = RESERVE
 	row["earned_attribute_points"] = 145
-	row["unspent_attribute_points"] = 126
+	row["unspent_attribute_points"] = 0
 	row["attribute_allocations"] = SPENT.duplicate()
-	row["world_progress"]["areas"]["area_01"]["next_wave"] = 30  # EXT-60 v4 area record
+	# EXT-05: the Area 03 boss gives the credit. The Warden is already beaten and gives none.
+	var world: Dictionary = row["world_progress"]
+	world["areas"]["area_01"] = {"next_wave": 30, "cleared": true, "boss_clears": 1}
+	world["areas"]["area_02"] = {"next_wave": 21, "cleared": true, "boss_clears": 1}
+	world["areas"]["area_03"]["next_wave"] = 21
+	world["area_unlocks"] = ["area_01", "area_02", "area_03"]
+	row["loop"]["director"]["last_area"] = "area_03"
 	row["wallet"] = {"gold": "21", "cogs": "8"}
 	row["mastery_by_family"] = BASE_BANK.duplicate()
 	var other := V101ProfileSaveCodec.new_character("char_2", 789)
@@ -111,19 +121,19 @@ func _offer(game: MvpGame, runtime: V101ProfileRuntime, profession: StringName =
 	return game.request_first_advancement(HERO, profession, runtime.revision())
 
 
-func _warden(game: MvpGame) -> ActorRef:
+func _boss(game: MvpGame) -> ActorRef:
 	for ignored: int in 120:
 		for actor: CombatantSnapshot in game.session.snapshot().actors:
-			if actor.team == Combatant.Team.ENEMY and actor.actor.definition_id == WaveFixture.BOSS_PROFILE:
-				assert_eq(game.director.reward_metadata(actor.actor.actor)["profile_id"], WaveFixture.BOSS_PROFILE)
+			if actor.team == Combatant.Team.ENEMY and actor.actor.definition_id == BOSS:
+				assert_eq(game.director.reward_metadata(actor.actor.actor)["profile_id"], BOSS)
 				return actor.actor.actor
 		if game.step() == null:
 			break
-	fail_test("No real scheduled Warden in Wave 30.")
+	fail_test("No real scheduled Quarry Colossus in wave 21.")
 	return null
 
 
-func _defeat_warden(game: MvpGame, warden: ActorRef) -> SimEvent:
+func _defeat_boss(game: MvpGame, boss_ref: ActorRef) -> SimEvent:
 	var host := game.session.host()
 	var sources: Array[IntentSource] = host.get("_sources")
 	for source: IntentSource in sources.duplicate():
@@ -131,32 +141,32 @@ func _defeat_warden(game: MvpGame, warden: ActorRef) -> SimEvent:
 			sources.erase(source)
 	var bodies: Dictionary = host.get("_combatants")
 	var hero: Combatant = bodies[game.director.player.actor_id]
-	var boss := host.actor_state(warden)
+	var boss := host.actor_state(boss_ref)
 	assert_not_null(boss)
 	if boss == null:
 		return null
 	assert_eq(boss.hp(), boss.max_hp(), "No artificial damage before real scheduled combat.")
 	assert_gte(boss.max_hp(), 2000)
-	for ignored: int in 1240:
+	for ignored: int in 9000:
 		# Isolate the boss in a deterministic range fixture. Enemies and HP
 		# remain real; unused escorts are parked outside the attack radius.
 		for body: Combatant in bodies.values():
 			if body.team == Combatant.Team.ENEMY:
-				body.position = hero.position + Vector2(24.0, 0.0) if body.state.actor().equals(warden) \
+				body.position = hero.position + Vector2(24.0, 0.0) if body.state.actor().equals(boss_ref) \
 					else Vector2(640.0, 450.0)
 		var step := game.step()
 		if step == null:
 			break
 		for event: SimEvent in step.events:
-			if (event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(warden)
+			if (event.type == SimEvent.ATTACK_HIT and event.other_actor.equals(boss_ref)
 					and event.action_def_id in [&"w1_sword_normal", &"w1_sword_active"] and event.killed):
 				return event
-	fail_test("The full-health Warden did not die to a real typed Sword attack.")
+	fail_test("The full-health Colossus did not die to a real typed Sword attack.")
 	return null
 
 
 func _clear_foundation_fail_first_checkpoint() -> Dictionary:
-	if not _seed_before_warden():
+	if not _seed_before_boss():
 		return {}
 	var opened := _open()
 	if opened.is_empty():
@@ -165,18 +175,19 @@ func _clear_foundation_fail_first_checkpoint() -> Dictionary:
 	var runtime: V101ProfileRuntime = opened.runtime
 	assert_eq(game.profile_store.save_directory, DIRECTORY)
 	assert_true(runtime.uses_reward_playtest_rank1())
-	assert_false(runtime.selected_row()["world_progress"]["conquest_complete"])
+	assert_false(runtime.loop_world()["foundation_complete"])
 	var seeded_hashes := _hashes()
 	assert_eq(_offer(game, runtime)["reason"], V101FirstAdvancement.CODE_FOUNDATION)
-	assert_eq(_hashes(), seeded_hashes, "Wave 30 without victory is not Foundation.")
+	assert_eq(_hashes(), seeded_hashes, "A Warden clear and an open boss wave are not Foundation (EXT-05).")
+	assert_true(game.select_area(BOSS_AREA).get("accepted", false))
 	assert_true(game.start_run(runtime.revision()).get("accepted", false))
 	game.clock().set_process(false)
 	game.clock().process_window_frame(0.0, false)
 	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
-	assert_eq(game.director.run.wave, 30)
+	assert_eq(game.director.run.wave, 21)
 	assert_eq(_offer(game, runtime)["reason"], &"rank1_unavailable")
-	var warden := _warden(game)
-	if warden == null:
+	var boss_ref := _boss(game)
+	if boss_ref == null:
 		return {}
 	var evidence: Array[Dictionary] = []
 	game.event_published.connect(func(event: Dictionary) -> void:
@@ -185,12 +196,12 @@ func _clear_foundation_fail_first_checkpoint() -> Dictionary:
 	)
 	var preclear := _hashes()
 	game.profile_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
-	var landed := _defeat_warden(game, warden)
+	var landed := _defeat_boss(game, boss_ref)
 	assert_not_null(landed)
 	assert_eq(evidence.filter(func(event: Dictionary) -> bool:
 		return event.get("type") == String(ConquestEvent.CONQUEST_COMPLETED)).size(), 1)
-	assert_true(runtime.selected_row()["world_progress"]["conquest_complete"])
-	assert_has(runtime.selected_row()["world_progress"]["area_unlocks"], "area_02")
+	assert_true(runtime.loop_world()["foundation_complete"])
+	assert_true(runtime.loop_world()["areas"]["area_03"]["cleared"])
 	assert_true(runtime.has_checkpoint_changes(), "The real victory has not reached the durable primary.")
 	assert_eq(_hashes(), preclear)
 	assert_false(game.return_to_menu().get("accepted", false))
@@ -202,8 +213,8 @@ func _clear_foundation_fail_first_checkpoint() -> Dictionary:
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
 	assert_eq(runtime.durable_revision(), runtime.revision())
 	assert_false(runtime.has_checkpoint_changes())
-	assert_eq(runtime.selected_row()["exp_reserve"], RESERVE + 400)
-	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 52400, "wand": 23})
+	assert_eq(runtime.selected_row()["exp_reserve"], RESERVE + BOSS_EXP)
+	assert_eq(runtime.selected_row()["mastery_by_family"], {"sword": 52000 + BOSS_EXP, "wand": 23})
 	assert_gt(int(runtime.selected_row()["wallet"]["gold"]), 21)
 	assert_gt(int(runtime.selected_row()["wallet"]["cogs"]), 8)
 	return opened if returned.get("accepted", false) and landed != null else {}
@@ -225,7 +236,7 @@ func _assert_rank_view(game: MvpGame, runtime: V101ProfileRuntime) -> void:
 	assert_true(game.session.snapshot().actors.is_empty())
 
 
-func test_real_full_health_warden_then_earned_profile_rank1_confirm_write_and_cold_reopen() -> void:
+func test_real_full_health_colossus_then_earned_profile_rank1_confirm_write_and_cold_reopen() -> void:
 	if not _guard():
 		return
 	var reached := _clear_foundation_fail_first_checkpoint()
@@ -249,7 +260,7 @@ func test_real_full_health_warden_then_earned_profile_rank1_confirm_write_and_co
 	if not offer.get("accepted", false):
 		return
 	assert_eq(offer["quote"], {"character_id": "char_1", "profile_revision": runtime.revision(),
-		"profession": "warrior", "rank_id": "rank_1", "level": 30, "refunded_points": 19, "reserve_released_x100": 0})
+		"profession": "warrior", "rank_id": "rank_1", "level": 30, "refunded_points": 145, "reserve_released_x100": 0})
 	assert_eq(_hashes(), files, "Quoting is read-only.")
 	assert_false(_offer(game, runtime).get("accepted", false))
 	assert_true(game.confirm_first_advancement(offer["action_id"]).get("accepted", false))
@@ -347,7 +358,7 @@ func test_recovered_complete_backup_alone_is_readable_but_never_authorizes_rank1
 		return
 	assert_eq(recovered.status, SaveLoadResult.STATUS_RECOVERED_BACKUP)
 	assert_eq(recovered.runtime.snapshot(), full)
-	assert_true(recovered.runtime.selected_row()["world_progress"]["conquest_complete"])
+	assert_true(recovered.runtime.loop_world()["foundation_complete"])
 	assert_eq(_offer(recovered.game, recovered.runtime)["reason"], ProfileSaveStore.CODE_V101_PRIOR_PRIMARY)
 	assert_eq(_hashes(), ["", backup_hash])
 	assert_eq(recovered.runtime.selected_row()["rank_id"], "base")

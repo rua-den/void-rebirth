@@ -1,6 +1,6 @@
 # VOID REBIRTH
 
-A 2D idle RPG built in Godot. In the W2 playtest, start as Base, open the Pack and equip one of five trial weapons. Clear 30 waves to defeat the Hollow Warden. At level 30 with the boss cleared, you can make a permanent Rank I choice. The resulting profession is available as a read-only preview.
+A 2D idle RPG built in Godot. In the W2 playtest, start as Base, open the Pack and equip one of five trial weapons. Clear 30 waves to defeat the Hollow Warden and open Area 02. At level 30 with the Area 03 boss, Quarry Colossus, cleared, you can make a permanent Rank I choice. The resulting profession is available as a read-only preview.
 
 Open `project.godot` with Godot 4.8 Standard and press **F5**. Normal launch uses the same W2 reward profile. See the [player guide](docs/wiki/README.md), [current status](docs/maintenance/FINAL_STATUS.md) and [recovery guide](docs/maintenance/RECOVERY_GUIDE.md).
 

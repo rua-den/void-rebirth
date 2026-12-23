@@ -10,7 +10,7 @@ const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 
 const GATE_LEVEL: int = AttributeAllocation.BASE_CAP
-const GATE_TEXT: String = "Level 30 + Foundation Boss clear"
+const GATE_TEXT: String = "Level 30 + Foundation Boss clear (Area 03)"
 const LOCK_LABEL: String = "Coming in Rank I"
 ## SKILL_HANDOFF: Rank I has two equipped class-active slots. Passive count is design work.
 const ACTIVE_SLOTS: int = 2

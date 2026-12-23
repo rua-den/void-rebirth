@@ -36,7 +36,7 @@ Version numbers follow the canonical roadmap in [EXECUTION.md](EXECUTION.md) §4
 world_progress = {
   area_unlocks: ["area_01", ...],               # ordered, ⊆ area_01..area_08
   areas: { "<area_id>": { next_wave: int>=1, cleared: bool, boss_clears: int>=0 } },
-  foundation_complete: bool                    # EXT-05 legacy credit, see below
+  foundation_complete: bool                    # EXT-05: earned by the Area 03 boss, or kept from an older Warden clear
 }
 upgrade(v3): areas.area_01 = {next_wave: v3.next_wave, cleared: v3.conquest_complete,
                               boss_clears: 1 if v3.conquest_complete else 0}

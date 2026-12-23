@@ -128,8 +128,13 @@ func test_cleared_but_unsaved_checkpoint_does_not_meet_gate_until_saved() -> voi
 	var runtime: V101ProfileRuntime = fixture.runtime
 	var first: Dictionary = game.get_read_model()
 	assert_eq(first["foundation_state"], "not_cleared")
+	var attempt := int(runtime.selected_row()["attempt_counter"])
 	var unlocks: Array[StringName] = [&"area_01", &"area_02"]
-	runtime.note_conquest_completion(int(runtime.selected_row()["attempt_counter"]), WaveFixture.FINAL_WAVE, unlocks)
+	runtime.note_conquest_completion(attempt, WaveFixture.FINAL_WAVE, unlocks)
+	assert_eq(game.get_read_model()["foundation_state"], "not_cleared", "EXT-05: the Warden gives no credit")
+	unlocks.append(&"area_03")
+	for area: StringName in [&"area_02", &"area_03"]:
+		runtime.note_conquest_completion(attempt, 21, unlocks, area)
 	assert_true(runtime.has_checkpoint_changes(), "fixture is an unsaved clear")
 	var pending: Dictionary = game.get_read_model()
 	assert_eq(pending["foundation_state"], "pending_save")

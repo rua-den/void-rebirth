@@ -85,10 +85,9 @@ static func capture_character(character: StringName, revision: int, profession: 
 
 
 ## The trusted owner reads this row only after its successful checkpoint.
-## Shape alone does not prove durability. In the existing Foundation world,
-## reaching wave 30 does not set completion or unlock its next area.
-## A v4 area block must be wholly valid; its `foundation_complete` keeps the
-## Hollow Warden credit (EXT-05 is not confirmed). The W2 shape stays accepted.
+## Shape alone does not prove durability. A v4 area block must be wholly valid, and its
+## `foundation_complete` is the credit: earned by the Area 03 boss (EXT-05), or kept from an
+## older save that beat the Hollow Warden. The W2 shape is only ever an older save.
 static func from_durable_world(character: StringName, durable_revision: int,
 		committed_world: Dictionary, diag: ValidationResult) -> FoundationCompletion:
 	if diag == null or not diag.is_valid():
@@ -98,7 +97,11 @@ static func from_durable_world(character: StringName, durable_revision: int,
 				WorldProgressionState.durable_catalog()) == null:
 			_issue(diag, CODE_FOUNDATION, "world", "Expected a valid durable area record.")
 			return null
-		committed_world = WorldProgressionState.legacy_view(committed_world)
+		if not _safe(durable_revision) or durable_revision <= 0 or not V101ItemTemplate.valid_id(character) \
+				or not committed_world["foundation_complete"]:
+			_issue(diag, CODE_FOUNDATION, "world", "A durable Foundation Boss clear is required.")
+			return null
+		return _completion(character, durable_revision)
 	var areas: Variant = committed_world.get("area_unlocks")
 	var frontier: Variant = committed_world.get("next_wave")
 	if (not V101ItemTemplate.valid_id(character) or durable_revision <= 0 or not _safe(durable_revision)
@@ -113,6 +116,10 @@ static func from_durable_world(character: StringName, durable_revision: int,
 		if typeof(area) not in [TYPE_STRING, TYPE_STRING_NAME]:
 			_issue(diag, CODE_FOUNDATION, "world", "Expected the two canonical area identities.")
 			return null
+	return _completion(character, durable_revision)
+
+
+static func _completion(character: StringName, durable_revision: int) -> FoundationCompletion:
 	var out := FoundationCompletion.new()
 	out._character_id = character
 	out._durable_revision = durable_revision

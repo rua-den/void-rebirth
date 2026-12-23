@@ -189,7 +189,7 @@ A fresh Base character plays from Lv.1 to Lv.30 through Areas 01–03 with no de
 ### 2.2 Entry criteria
 
 - P0 INTEGRATED and reviewed GO.
-- Owner decision recorded on **EXT-05** (Foundation Boss move). If not confirmed, P1 runs with the Warden as Foundation Boss and P1-WP06 is skipped.
+- Owner decision on **EXT-05** (Foundation Boss move): confirmed 2026-12-23 (V101-D44).
 - `WORLD_AND_LOOT.md` and `LOOP_SYSTEMS.md` content tables frozen for Areas 02–03, Spitter, Shieldbearer, elites and bounty templates.
 
 ### 2.3 Work packages
@@ -248,7 +248,7 @@ A fresh Base character plays from Lv.1 to Lv.30 through Areas 01–03 with no de
 **P1-WP06 — Foundation Boss move to Area 03 (EXT-05, owner confirm)**
 - Role: D.
 - Owned paths: `game/domain/progression/attributes/v101_first_advancement.gd`, `tests/integration/V101_W2_BASE/test_w2_reward_rank1_f5.gd` (oracle update with an `EXT-05` comment), `tests/integration/V101_LOOP_AREAS/test_foundation_area03.gd`.
-- **Gate: owner confirmation of EXT-05 must be recorded in the assignment before READY.** Without it this WP is BLOCKED and skipped.
+- Gate: owner confirmation of EXT-05. **Confirmed 2026-12-23** (V101-D44).
 - Tests: Lv.30 + Quarry Colossus clear → promotion allowed; Lv.30 + Warden only on a new save → not allowed; a save that already holds a durable Warden Foundation clear keeps its credit.
 - Size: S.
 
@@ -616,7 +616,7 @@ interruptions, notes
 
 | Item | WP | Behavior until confirmed |
 |---|---|---|
-| EXT-05 Foundation Boss in Area 03 | P1-WP06 | BLOCKED; Warden stays Foundation Boss; P1 otherwise proceeds |
+| EXT-05 Foundation Boss in Area 03 | P1-WP06 | Confirmed 2026-12-23 (V101-D44) |
 | EXT-12 salvage refund on enhanced items | P3-WP04b | BLOCKED; enhancement ships, salvage pays only the locked 1/2/3 table |
 | EXT-17 Gold quality on Rift floors | P4-WP01b | BLOCKED; Rift pays cogwheels and Silver |
 | W3 start (AGENTS.md) | P2 entry | P2 does not open |
