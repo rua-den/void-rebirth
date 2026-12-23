@@ -18,6 +18,7 @@ enum Kind {
 	TEXT,
 	LEVEL_RING,
 	ENRAGE_WAVE,
+	SKILL_CAST,
 }
 
 var kind: Kind = Kind.NONE
@@ -37,6 +38,8 @@ var intensity: float = 1.0
 var tier: int = 1
 var serial: int = 0
 var variant: int = 0
+## Distance from `pos` down to the actor's feet, where burst debris comes to rest.
+var floor_drop: float = 0.0
 ## Optional raster representation of one admitted cue; no independent playback node.
 var raster: ActiveSkillArt.Cue
 var raster_forward: Vector2 = Vector2.RIGHT
@@ -80,6 +83,7 @@ func reset() -> void:
 	tier = 1
 	serial = 0
 	variant = 0
+	floor_drop = 0.0
 	raster = null
 	raster_forward = Vector2.RIGHT
 	raster_action_id = 0

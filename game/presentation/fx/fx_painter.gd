@@ -28,23 +28,21 @@ static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, fo
 			_slash(canvas, e, glow, reduced)
 		FxEffect.Kind.CLAW:
 			_claw(canvas, e, glow)
-		FxEffect.Kind.SPARK when glow:
-			_spark(canvas, e, reduced)
-		FxEffect.Kind.HIT_FLASH when glow:
-			_hit_flash(canvas, e)
-		FxEffect.Kind.CAST when glow:
-			_cast(canvas, e)
+		FxEffect.Kind.SPARK, FxEffect.Kind.HIT_FLASH, FxEffect.Kind.CAST, FxEffect.Kind.DEATH_BURST, FxEffect.Kind.SKILL_CAST when glow:
+			FxBurst.glow(canvas, e, reduced)
 		FxEffect.Kind.BOLT:
 			_bolt(canvas, e, glow)
 		FxEffect.Kind.ARCANE_IMPACT when glow:
 			_arcane(canvas, e, reduced)
-		FxEffect.Kind.DEATH_BURST:
-			_death(canvas, e, glow, reduced)
 		FxEffect.Kind.NUMBER when not glow:
 			_number(canvas, e, font)
 		FxEffect.Kind.TEXT when not glow:
 			_text(canvas, e, font)
+		FxEffect.Kind.TEXT when e.variant == 1:
+			FxBurst.glow(canvas, e, reduced)
 		FxEffect.Kind.LEVEL_RING:
+			if glow:
+				FxBurst.glow(canvas, e, reduced)
 			_level(canvas, e, glow, font)
 		FxEffect.Kind.ENRAGE_WAVE:
 			_enrage(canvas, e, glow, reduced, font)
@@ -222,47 +220,7 @@ static func _claw(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
 		canvas.draw_line(a, tip, with_alpha(color, alpha * (0.55 if glow else 1.0)), width, true)
 
 
-static func _spark(canvas: CanvasItem, e: FxEffect, reduced: bool) -> void:
-	var p: float = e.progress()
-	var dir_angle: float = e.to.angle() if e.to.length() > 0.001 else 0.0
-	var count: int = 6 if reduced else 9
-	var alpha: float = fade_out(p, 0.3)
-	for i: int in count:
-		var spread: float = (hash01(e.seed_value, i) - 0.5) * deg_to_rad(150.0)
-		var d: Vector2 = Vector2.from_angle(dir_angle + spread)
-		var reach: float = (20.0 + hash01(e.seed_value, i + 31) * 30.0) * e.size
-		var r1: float = 5.0 + reach * ease_out(p)
-		var r0: float = r1 - reach * 0.55 * (1.0 - p)
-		var col: Color = e.color if i % 3 != 0 else e.accent
-		canvas.draw_line(e.pos + d * maxf(r0, 3.0), e.pos + d * r1, with_alpha(col, alpha), 2.6 - 1.4 * p, true)
-	var core: float = 11.0 * e.size * (1.0 - ease_out(minf(1.0, p * 1.6)))
-	if core > 0.5:
-		_diamond(canvas, e.pos, 0.0, core, core * 0.45, with_alpha(e.accent, alpha))
-		_diamond(canvas, e.pos, PI * 0.5, core * 0.8, core * 0.35, with_alpha(e.accent, alpha))
-
-
-static func _hit_flash(canvas: CanvasItem, e: FxEffect) -> void:
-	var p: float = e.progress()
-	var a: float = e.intensity * (1.0 - p) * (1.0 - p)
-	var r: float = 30.0 * e.size
-	canvas.draw_circle(e.pos, r * 1.25, with_alpha(e.color, a * 0.18), true, -1.0, true)
-	canvas.draw_circle(e.pos, r * 0.85, with_alpha(e.color, a * 0.32), true, -1.0, true)
-	canvas.draw_circle(e.pos, r * 0.45, with_alpha(e.accent, a * 0.5), true, -1.0, true)
-
-
 # --- arcane ----------------------------------------------------------------------------------
-
-static func _cast(canvas: CanvasItem, e: FxEffect) -> void:
-	var p: float = e.progress()
-	var a: float = fade_out(p, 0.2)
-	var r: float = lerpf(10.0, 30.0, ease_out(p)) * e.size
-	canvas.draw_circle(e.pos, 16.0 * e.size, with_alpha(VoidTokens.MAGE_ACCENT, 0.32 * a * (1.0 - p)), true, -1.0, true)
-	canvas.draw_arc(e.pos, r, 0.0, TAU, 32, with_alpha(VoidTokens.MAGE_GLOW, a), 2.5, true)
-	for i: int in 4:
-		var ang: float = p * 3.2 + float(i) * TAU * 0.25
-		var d: Vector2 = Vector2.from_angle(ang)
-		canvas.draw_line(e.pos + d * (r - 3.0), e.pos + d * (r + 7.0), with_alpha(VoidTokens.INK, a), 2.0, true)
-
 
 static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
 	if e.variant == ENEMY_SHOT:
@@ -345,38 +303,6 @@ static func _arcane(canvas: CanvasItem, e: FxEffect, reduced: bool) -> void:
 			_diamond(canvas, e.pos + Vector2.from_angle(ang) * r, ang, 5.0 * (1.0 - p) * e.size + 1.0, 2.0 * (1.0 - p) + 0.6, with_alpha(VoidTokens.INK, a))
 
 
-# --- death -----------------------------------------------------------------------------------
-
-static func _death(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -> void:
-	var p: float = e.progress()
-	var life: float = p * e.ttl
-	var a: float = fade_out(p, 0.35)
-	if a <= 0.003:
-		return
-	if glow:
-		var burst_t: float = minf(1.0, p * 3.2)
-		canvas.draw_circle(e.pos, (6.0 + 20.0 * ease_out(burst_t)) * e.size, with_alpha(e.accent, 0.6 * (1.0 - burst_t)), true, -1.0, true)
-		_ellipse_arc(canvas, e.pos + Vector2(0.0, 26.0 * e.size), (14.0 + 58.0 * ease_out(p)) * e.size, 0.42, with_alpha(e.color, a * 0.85), 2.0 + 4.0 * (1.0 - p))
-		var count: int = 6 if reduced else 20
-		if e.size > 1.4:
-			count += 4 if reduced else 8
-		for i: int in count:
-			var ang: float = hash01(e.seed_value, i) * TAU
-			var speed: float = (70.0 + hash01(e.seed_value, i + 50) * 170.0) * e.size
-			var travel: float = speed * (1.0 - exp(-life * 4.5)) / 4.5
-			var at: Vector2 = e.pos + Vector2.from_angle(ang) * travel + Vector2(0.0, 150.0 * life * life)
-			var shrink: float = pow(1.0 - p, 0.8)
-			var palette: Array[Color] = [VoidTokens.ENEMY_EYE, VoidTokens.CRYSTAL_VIOLET, VoidTokens.LANTERN_AMBER, VoidTokens.DANGER]
-			var col: Color = palette[i % 4] if e.variant == 0 else (e.color if i % 2 == 0 else e.accent)
-			_diamond(canvas, at, ang, (5.0 + hash01(e.seed_value, i + 90) * 6.5) * shrink * e.size, (2.2 + hash01(e.seed_value, i + 70) * 2.4) * shrink, with_alpha(col, minf(1.0, a * 1.4)))
-		return
-	var smoke_count: int = 1 if reduced else 3
-	for i: int in smoke_count:
-		var drift: Vector2 = Vector2((hash01(e.seed_value, i + 120) - 0.5) * 26.0, -34.0 * ease_out(p))
-		var puff: float = (6.0 + 12.0 * p) * e.size
-		canvas.draw_circle(e.pos + drift, puff, with_alpha(VoidTokens.ENEMY_BODY, 0.45 * (1.0 - p)), true, -1.0, true)
-
-
 # --- text ------------------------------------------------------------------------------------
 
 static func _centered(canvas: CanvasItem, font: Font, at: Vector2, text: String, size: int, color: Color, scale: float, plate: float = 0.0) -> void:
@@ -413,9 +339,8 @@ static func _number(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
 
 static func _text(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
 	var p: float = e.progress()
-	var rise: float = 26.0 * ease_out(p)
 	var pop: float = 1.0 + 0.25 * (1.0 - ease_out(minf(1.0, p * e.ttl / 0.14)))
-	var at: Vector2 = e.pos + Vector2(0.0, -rise)
+	var at: Vector2 = FxBurst.label_position(e)
 	var color: Color = with_alpha(e.color, fade_out(p, 0.7) * minf(1.0, p * 14.0 + 0.2))
 	_centered(canvas, font, at, e.text, FONT_TEXT, color, pop, 0.8)
 	if e.variant == 1 and font != null:

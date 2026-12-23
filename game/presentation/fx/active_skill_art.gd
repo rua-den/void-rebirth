@@ -57,6 +57,17 @@ class Cue extends RefCounted:
 var _cache: Dictionary = {}
 
 
+## True for the local player's own typed active-skill start in a registered family.
+static func is_active_start(row: Dictionary, player_id: int) -> bool:
+	if player_id < 0 or int(row.get("actor_id", -1)) != player_id or not bool(row.get("typed", false)):
+		return false
+	var family: Variant = row.get("origin_family_id", &"")
+	if not (family is StringName or family is String):
+		return false
+	var profile: Dictionary = FAMILIES.get(StringName(family), {})
+	return not profile.is_empty() and row.get("action_def_id") == profile["id"]
+
+
 func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:
 	if player_id < 0 or int(row.get("actor_id", -1)) != player_id or not bool(row.get("typed", false)):
 		return null
