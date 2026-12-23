@@ -195,6 +195,15 @@ func test_every_waiting_action_has_its_line_in_a_fixed_order() -> void:
 	assert_false(alone["badge"])
 
 
+func test_the_new_area_is_not_announced_while_fighting_in_it() -> void:
+	var facts := _facts({"new_area": ALL_ACTIONS["new_area"]})
+	var goals := Model.new()
+	assert_true(goals.view(_model(facts, {}, {"area_id": "area_01"}))["badge"])
+	assert_false(goals.view(_model(facts, {}, {"area_id": "area_02"}))["badge"], "already there")
+	assert_true(_ids(goals.goals(_model(facts, {}, {"area_id": "area_02", "app_state": "MENU"}))).has("area"),
+		"selecting it in the menu is not entering it")
+
+
 func test_one_chest_one_point_and_a_full_pack() -> void:
 	var nothing := {"level": {}, "mastery": {}, "area_gate": {}, "attribute_points": 1}
 	var pack: Array = []

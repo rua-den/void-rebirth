@@ -93,7 +93,10 @@ func goals(model: Dictionary) -> Array[Dictionary]:
 	if chests > 0:
 		out.append(_chest_goal(model, chests))
 	var area: Dictionary = facts.get("new_area", {})
-	if not area.is_empty():
+	# Its first wave is still uncleared while the player already fights there.
+	var inside := (String(model.get("app_state", "MENU")) != "MENU"
+		and String(model.get("area_id", "")) == String(area.get("area_id", "")))
+	if not area.is_empty() and not inside:
 		out.append(_goal("area", "area_new." + String(area["area_id"]), Class.ACTIONABLE, 0.0,
 			"NEW AREA", "Enter " + String(area["display_name"]), "play"))
 	var points := int(facts.get("attribute_points", 0))
@@ -158,6 +161,7 @@ func _view_key(model: Dictionary) -> Array:
 		model.has("goal_facts"), board.get("claimable_bounty", {}).get("id"),
 		board.get("best_bounty", {}).get("id"), board.get("unopened_chests"),
 		model.get("goal_facts", {}).get("attribute_points"), model.get("goal_facts", {}).get("new_area"),
+		model.get("area_id"),
 		model.get("goal_facts", {}).get("promotion_ready"), model.get("rank1_gate_met"),
 		model.get("profile_revision") if menu else null]
 
