@@ -1367,22 +1367,32 @@ func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector)
 
 ## Durable state records the next legal Conquest entry, not transient actors or queues.
 func note_conquest_completion(attempt_id: int, wave: int,
-		confirmed_unlocks: Array[StringName] = [], area_id: StringName = &"area_01") -> void:
+		confirmed_unlocks: Array[StringName] = [], area_id: StringName = &"area_01") -> Vector2i:
+	# Returns the first-clear currency credited by this call: x gold, y cogs.
 	if not has_selected_base() or attempt_id != int(selected_row()["attempt_counter"]) \
 			or wave < 1 or wave > WaveFixture.FINAL_WAVE:
-		return
+		return Vector2i.ZERO
 	# Completion mutates world progress, so apply any prior boundary result first.
 	_settle()
 	var candidate := _profile.duplicate(true)
 	var world: Dictionary = candidate["characters"][String(selected_id())]["world_progress"]
-	if not world["areas"].has(String(area_id)):
-		return
+	# A block that does not parse is left as it is, never completed into fresh progress.
+	if WorldProgressionState.from_wire_snapshot(world, WorldProgressionState.durable_catalog()) == null \
+			or not world["areas"].has(String(area_id)):
+		return Vector2i.ZERO
+	var bonus := Vector2i.ZERO
 	var area: Dictionary = world["areas"][String(area_id)]
 	var final_wave: int = WorldProgressionState.durable_catalog().find(area_id).final_wave
 	area["next_wave"] = mini(final_wave, wave + 1)
 	if not confirmed_unlocks.is_empty():
+		# First clear: paid in the same publication that records the clear, so both are saved
+		# together or neither is.
+		if not area["cleared"]:
+			bonus = _credit_wallet(candidate["characters"][String(selected_id())],
+				AreaCatalog.first_clear_currency(area_id))
 		area["cleared"] = true
-		area["boss_clears"] = maxi(1, int(area["boss_clears"]))
+		# One per accepted boss clear (first clear and every rematch).
+		area["boss_clears"] = mini(SaveWireNumbers.MAX_SAFE_INTEGER, int(area["boss_clears"]) + 1)
 		if area_id == &"area_01":
 			world["foundation_complete"] = true
 		else:
@@ -1392,6 +1402,17 @@ func note_conquest_completion(attempt_id: int, wave: int,
 			return confirmed_unlocks.has(id) or previous.has(String(id))
 		).map(func(id: StringName) -> String: return String(id))
 	_publish(candidate, _items, _revision + 1)
+	return bonus
+
+
+## Adds to a candidate row's wallet, up to the largest safe integer; returns what was paid.
+static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
+	var wallet: Dictionary = row["wallet"]
+	var paid := Vector2i(mini(amount.x, SaveWireNumbers.MAX_SAFE_INTEGER - int(wallet["gold"])),
+		mini(amount.y, SaveWireNumbers.MAX_SAFE_INTEGER - int(wallet["cogs"])))
+	wallet["gold"] = str(int(wallet["gold"]) + paid.x)
+	wallet["cogs"] = str(int(wallet["cogs"]) + paid.y)
+	return paid
 
 
 ## Unsupported selection is a readable preservation state, never a write target.

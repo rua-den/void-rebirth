@@ -46,7 +46,7 @@ static func area_label(area_id: StringName) -> StringName:
 static func area_table(area_id: StringName) -> LevelingTable:
 	if area_id == &"area_01":
 		return w1_table()
-	var area := AreaCatalog.production().find(area_id)
+	var area := AreaCatalog.shared().find(area_id)
 	if area == null or not area.populated:
 		return null
 	var base_awards: Dictionary = {}

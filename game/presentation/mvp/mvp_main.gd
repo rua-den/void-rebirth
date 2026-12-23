@@ -125,7 +125,9 @@ func _ready() -> void:
 	var binding := ValidationResult.new()
 	_bind_entry_profile(binding)
 	if binding.is_valid() and (profile_store != null or v101_profile_runtime != null):
-		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
+		# The product route plays every populated area; injected fixtures keep the Area 01 catalog.
+		var areas: WorldCatalog = AreaCatalog.live() if _product_composed_runtime else null
+		_game = MvpGame.new(profile_store, areas, null, Callable(), v101_profile_runtime)
 		_game.async_boundary_checkpoint = _product_composed_runtime
 		_game.state_changed.connect(_on_state_changed)
 		_game.simulation_advanced.connect(_on_simulation_advanced)

@@ -13,7 +13,7 @@ var _catalog: AreaCatalog
 
 ## Null for an unknown or unpopulated area.
 static func for_area(area_id: StringName) -> AreaRunContent:
-	var catalog := AreaCatalog.production()
+	var catalog := AreaCatalog.shared()
 	var definition: AreaDefinition = null if catalog == null else catalog.find(area_id)
 	if definition == null or not definition.populated:
 		return null

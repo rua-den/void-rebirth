@@ -17,7 +17,7 @@ var conquests: Array[StringName] = []
 var rejected: Array[int] = []
 
 
-func _init(block: Dictionary = {}) -> void:
+func _init(block: Dictionary = WorldProgressionState.initial_wire()) -> void:
 	state = WorldSelectionService.state_from_block(block, catalog)
 	service = WorldSelectionService.new(catalog, state)
 
@@ -44,9 +44,8 @@ func enter(area_id: StringName, farm: bool = false, start_wave: int = 0) -> Worl
 
 func restart() -> void:
 	attempt += 1
-	service.active_attempt_id = attempt
 	_open_session()
-	if not director.retry(player):
+	if not service.retry(director, player):
 		errors.append("retry refused")
 
 

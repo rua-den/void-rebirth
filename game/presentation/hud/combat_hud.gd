@@ -444,10 +444,11 @@ static func _changed(seen: Dictionary, key: String, value: Variant) -> bool:
 	return true
 
 
-## Authored name from the boss row when present, else the humanized id.
+## Catalog name of the boss; the Warden row carries no id of its own.
 static func _boss_name(boss: Dictionary) -> String:
-	var authored := String(boss.get("display_name", ""))
-	return authored if not authored.is_empty() else Widgets.humanize(String(boss.get("definition_id", BOSS_ID)))
+	var id := String(boss.get("definition_id", BOSS_ID))
+	var authored := AreaCatalog.boss_display_name(StringName(id))
+	return authored if not authored.is_empty() else Widgets.humanize(id)
 
 
 static func hp_color(fraction: float) -> Color:

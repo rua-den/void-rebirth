@@ -177,7 +177,10 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			continue
 		var enemy := StringName(claim.get("profile_id", ""))
 		var area_id := StringName(claim.get("area_id", &"area_01"))
-		if area_id != &"area_01" and table.label != ExpFixtureData.area_label(area_id):
+		# Both ways: an Area 02+ claim needs its own table, and Area 01 takes no area table.
+		var wrong_table: bool = String(table.label).begins_with(String(ExpFixtureData.area_label(&""))) \
+			if area_id == &"area_01" else table.label != ExpFixtureData.area_label(area_id)
+		if wrong_table:
 			_problem(diag, "batch.area", "An area claim requires that area's kill-award table.")
 			return {}
 		var wave: int = int(claim.get("scale_wave", 0))
@@ -299,7 +302,7 @@ static func _stage_currency(row: Dictionary, enemy: StringName,
 		key: RewardEntitlementKey, area_id: StringName = &"area_01") -> Dictionary:
 	# Equipment and currency share the authored size groups.
 	var group := V101W2EquipmentRewards.group_for_enemy(enemy)
-	var multiplier := 10000 if area_id == &"area_01" else AreaCatalog.production().find(area_id).currency_mult_bps
+	var multiplier := 10000 if area_id == &"area_01" else AreaCatalog.shared().find(area_id).currency_mult_bps
 	var rolled := V101CurrencyRoll.roll(group, int(row["run_seed"]), key, multiplier)
 	var receipt := {"gold": 0, "cogs": 0, "capped_gold": 0, "capped_cogs": 0}
 	if not rolled.error.is_empty():

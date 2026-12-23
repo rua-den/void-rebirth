@@ -53,7 +53,7 @@ static func base_row(archetype_id: StringName) -> Dictionary:
 static func area_row(area_id: StringName, archetype_id: StringName) -> Dictionary:
 	if not AREA_IDS.has(area_id):
 		return {}
-	var area := AreaCatalog.production().find(area_id)
+	var area := AreaCatalog.shared().find(area_id)
 	if area == null or not area.roster.has(archetype_id):
 		return {}
 	var row := base_row(archetype_id)
@@ -100,7 +100,7 @@ static func spawn(area_id: StringName, archetype_id: StringName, position: Vecto
 
 ## SpawnService builder for one area: (profile_id, position, level) -> ActorSpawn or null.
 static func enemy_builder(area_id: StringName) -> Callable:
-	var area := AreaCatalog.production().find(area_id)
+	var area := AreaCatalog.shared().find(area_id)
 	var boss_id: StringName = &"" if area == null else area.boss_id
 	return func(archetype_id: StringName, position: Vector2, level: int) -> ActorSpawn:
 		if archetype_id == boss_id:

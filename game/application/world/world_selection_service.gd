@@ -152,10 +152,21 @@ func record(event: ConquestEvent, level: int) -> Result:
 	return consume_wave_completed(event)
 
 
-## The saved world block of a v4 character (areas, unlocks); a malformed or empty block is new.
+## The saved world block of a v4 character (areas, unlocks). Null for a malformed or empty
+## block: it must never stand in for a new character and be written back.
 static func state_from_block(block: Dictionary, p_catalog: AreaCatalog) -> WorldProgressionState:
-	var state := WorldProgressionState.from_wire_snapshot(block, p_catalog)
-	return state if state != null else WorldProgressionState.initial()
+	return WorldProgressionState.from_wire_snapshot(block, p_catalog)
+
+
+## Retries the director's failed run on the session's new attempt and follows it, so the clears
+## of the retried run are still accepted.
+func retry(director: ConquestDirector, player: ActorRef) -> bool:
+	if not director.retry(player):
+		return false
+	active_attempt_id = director.run.attempt_id
+	if _bound_run == director.run:
+		owner_session_generation = director.run.session_generation
+	return true
 
 
 func stop_or_leave() -> void:
