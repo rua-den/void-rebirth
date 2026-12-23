@@ -7,10 +7,11 @@ extends GutTest
 ## One wrapper file per area and family, named case_<area number>_<family>.gd, holding only
 ## `extends "res://tests/measure/V101_LOOP_BALANCE/measure_area_balance.gd"`, run through the isolated runner:
 ##   gate_sharded.py ROOT OUT --scripts tests/measure/V101_LOOP_BALANCE/case_02_sword.gd --diagnostic-deadline 3600
-## Every result is one "MEASURE|..." line in the suite log.
+## Every result is one "MEASURE|..." line in the suite log. VOID_MEASURE_LEVELS and
+## VOID_MEASURE_SEEDS (comma separated) narrow one launch to part of the matrix.
 
 const Rig = preload("res://tests/integration/V101_LOOP_AREA_RUNTIME/area_rig.gd")
-const LEVELS: Dictionary = {"02": [10, 12, 14], "03": [20, 22, 25]}
+const LEVELS: Dictionary = {"01": [1, 5], "02": [10, 12, 14], "03": [20, 22, 25]}
 const SEEDS: Array[int] = [11, 23, 47]
 const PRIMARY: Dictionary = {&"sword": &"str", &"slingshot": &"agi", &"wand": &"int",
 	&"gloves": &"str", &"dagger": &"agi"}
@@ -56,8 +57,8 @@ func test_measure() -> void:
 	Outfitted.family = StringName(parts[2])
 	if not Rig.guard(self):
 		return
-	for level: int in LEVELS[area]:
-		for seed_value: int in SEEDS:
+	for level: int in _numbers("VOID_MEASURE_LEVELS", LEVELS[area]):
+		for seed_value: int in _numbers("VOID_MEASURE_SEEDS", SEEDS):
 			var rig := Outfitted.new(StringName("area_" + area), level,
 				{PRIMARY[Outfitted.family]: 50, &"vit": 50}, seed_value)
 			var equipped: StringName = rig.runtime.weapon_family()
@@ -76,3 +77,13 @@ func test_measure() -> void:
 			assert_eq(rig.errors, PackedStringArray())
 			rig.dispose()
 			Rig.clean()
+
+
+static func _numbers(variable: String, fallback: Array) -> Array:
+	var text := OS.get_environment(variable)
+	if text.is_empty():
+		return fallback
+	var out: Array = []
+	for part: String in text.split(",", false):
+		out.append(part.to_int())
+	return out

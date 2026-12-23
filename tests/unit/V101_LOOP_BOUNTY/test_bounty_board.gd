@@ -103,6 +103,29 @@ func test_reward_formula_per_area() -> void:
 	assert_eq(BountyCatalog.reward("salvager", 8), {"gold": 540, "cogs": 108})
 
 
+## Owner balance decision 2026-12-23: XP and gold targets grow with M(area); rewards do not change.
+func test_xp_and_gold_targets_scale_by_area_and_counts_do_not() -> void:
+	var rng := RandomNumberGenerator.new()
+	var xp := BountyCatalog.DEFAULT_XP_X100
+	for row: Array in [["area_01", xp, 30], ["area_02", xp * 9 / 5, 54], ["area_03", xp * 3, 90]]:
+		var area := _area(row[0])
+		assert_eq(BountyCatalog.offer("experience", area, _facts(), rng), {"target": row[1], "params": {}}, row[0])
+		assert_eq(BountyCatalog.offer("prospector", area, _facts(), rng), {"target": row[2], "params": {}}, row[0])
+	var third := _area("area_03", {"cleared": true})
+	assert_eq(BountyCatalog.offer("boss_slayer", third, _facts(), rng)["target"], 1)
+	assert_eq(BountyCatalog.offer("farm_cycles", third, _facts(), rng)["target"], 5)
+	assert_eq(BountyCatalog.offer("unbroken", third, _facts(), rng)["target"], 5)
+
+
+func test_a_card_saved_with_the_unscaled_target_stays_valid_and_claimable() -> void:
+	var block := _with(_entry("experience", BountyCatalog.DEFAULT_XP_X100, {}, "area_03"))
+	assert_true(_valid(block), "saved target below the current one")
+	BountyBoard.apply(block, {"type": "xp", "amount": BountyCatalog.DEFAULT_XP_X100})
+	assert_eq(block["active"][0]["state"], "complete")
+	var claimed := BountyBoard.claim(block, "bty_1", _facts([_area("area_03")], 30))
+	assert_eq(claimed, {"reward": {"gold": 1, "cogs": 1}, "band": 3})
+
+
 func test_each_fact_advances_only_its_bounties_and_stops_at_the_target() -> void:
 	var block := _with(_entry("hunt_archetype", 2, {"archetype": "grunt"}))
 	BountyBoard.apply(block, _kill({"enemy": "brute"}))
