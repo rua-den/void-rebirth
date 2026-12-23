@@ -11,10 +11,13 @@ const DIRECTORY := "res://game/presentation/enemies/scenes"
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
-	var defs: Array[EnemyDef] = [EnemyDefSwarmer.new(), EnemyDefGrunt.new(), EnemyDefBrute.new(), EnemyDefWarden.new()]
+	var defs: Array[EnemyDef] = [EnemyDefSwarmer.new(), EnemyDefGrunt.new(), EnemyDefBrute.new(), EnemyDefWarden.new(),
+		EnemyDefSpitter.new(), EnemyDefShieldbearer.new(), EnemyDefMatron.new(), EnemyDefColossus.new()]
+	# Optional "-- id ..." bakes only those, so existing scenes are not rewritten.
+	var only := OS.get_cmdline_user_args()
 	var failed: bool = false
 	for def: EnemyDef in defs:
-		if not _bake(def):
+		if (only.is_empty() or String(def.id()) in only) and not _bake(def):
 			failed = true
 	quit(1 if failed else 0)
 

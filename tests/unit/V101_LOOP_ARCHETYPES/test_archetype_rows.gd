@@ -5,9 +5,9 @@ extends GutTest
 const ORACLES: Array = [
 	[&"area_02", &"grunt", 88, 14, 0, 2, 2], [&"area_02", &"swarmer", 44, 9, 0, 2, 2],
 	[&"area_02", &"brute", 308, 36, 0, 4, 2], [&"area_02", &"spitter", 66, 0, 16, 2, 3],
-	[&"area_03", &"grunt", 160, 22, 0, 5, 5], [&"area_03", &"swarmer", 80, 14, 0, 5, 5],
-	[&"area_03", &"brute", 560, 56, 0, 7, 5], [&"area_03", &"shieldbearer", 440, 28, 0, 9, 6],
-	[&"area_03", &"spitter", 120, 0, 25, 5, 6],
+	[&"area_03", &"grunt", 120, 16, 0, 5, 5], [&"area_03", &"swarmer", 60, 10, 0, 5, 5],
+	[&"area_03", &"brute", 420, 40, 0, 7, 5], [&"area_03", &"shieldbearer", 330, 20, 0, 9, 6],
+	[&"area_03", &"spitter", 90, 0, 18, 5, 6],
 ]
 
 
@@ -53,8 +53,8 @@ func test_per_wave_scaling_applies_to_both_channels() -> void:
 	for row: TypedStatContribution in EnemyArchetypeContent.phase_rows(&"area_03", &"spitter", 11, diag):
 		values[row.stat_id] = row.value
 	assert_true(diag.is_valid(), diag.summary())
-	# Wave 11: HP 120 * 140% = 168, MATK floor(25 * 130%) = 32.
-	assert_eq(values, {StatRegistry.MAX_HP: 48, StatRegistry.PHYSICAL_ATK: 0, StatRegistry.MAGIC_ATK: 7})
+	# Wave 11: HP 90 * 140% = 126, MATK floor(18 * 130%) = 23.
+	assert_eq(values, {StatRegistry.MAX_HP: 36, StatRegistry.PHYSICAL_ATK: 0, StatRegistry.MAGIC_ATK: 5})
 	assert_eq(EnemyArchetypeContent.phase_rows(&"area_03", &"spitter", 1, diag).size(), 0)
 	assert_true(diag.is_valid())
 	EnemyArchetypeContent.phase_rows(&"area_03", &"spitter", 21, diag)

@@ -17,6 +17,8 @@ const WORLD_WIDTH: float = 500.0
 const HERO_WIDTH: float = 560.0
 ## The selected area card grows downward into the free height of the world column.
 const AREA_FEATURE_HEIGHT: float = 540.0
+## The selected card when more area cards share the column than it has room to feature.
+const COMPACT_AREA_FEATURE_HEIGHT: float = 400.0
 ## Region of the same Hollow Reach master with the taller card's proportions; the picker's wide
 ## strip would otherwise be cover-cropped down to the dim archway, losing the lantern and crystals.
 const AREA_ART_REGION := Rect2(560, 180, 960, 900)
@@ -563,12 +565,14 @@ static func _equipped_weapon_row(widgets: Widgets, model: Dictionary) -> Control
 ## Enlarges only the selected card built by the area picker: taller art, with the title and caption
 ## moved down by the same amount. Locked and unselected cards keep their quiet size.
 static func _feature_selected_area(panel: VBoxContainer) -> void:
+	var cards := panel.get_children().filter(func(node: Node) -> bool: return node.has_meta("card_state"))
+	var height := AREA_FEATURE_HEIGHT if cards.size() <= Areas.ROOMY_CARDS else COMPACT_AREA_FEATURE_HEIGHT
 	for node: Node in panel.get_children():
 		var card := node as Button
 		if card == null or card.get_meta("card_state", &"") != &"selected":
 			continue
-		var extra: float = AREA_FEATURE_HEIGHT - Areas.FEATURE_CARD_HEIGHT
-		card.custom_minimum_size.y = AREA_FEATURE_HEIGHT
+		var extra: float = height - Areas.FEATURE_CARD_HEIGHT
+		card.custom_minimum_size.y = height
 		for child: Node in card.get_children():
 			if child is AreaArt:
 				var art := child as AreaArt

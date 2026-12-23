@@ -77,3 +77,12 @@ rebake. Keep the walk clip at 100 keys per cycle: a key on every gait kink keeps
   the enrage blend. Turn it off on an eye that must keep its authored colour.
 - `tests/scenarios/V04/enemy_bench.tscn` is the windowed benchmark/capture harness
   (`-- out=<dir> tag=<label> counts=30,60,100 frames=180 shots=1`).
+
+## Area 02 and 03 enemies
+
+- `spitter`, `shieldbearer`, `mire_matron` (`scenes/matron.tscn`) and `quarry_colossus` (`scenes/colossus.tscn`)
+  are original in-repo shapes baked the same way from their `rig/def_*.gd`; they add a `windup` clip that plays
+  over the published release delay. Bake only chosen ids with `bake_enemy_scenes.gd -- spitter mire_matron`.
+- Every id in `BossCatalog.is_boss` is exempt from crowd detail reduction.
+- Guarded kinds draw their frontal arc from content and face the snapshot heading only.
+- Captures and the 40-enemy frame comparison: `tools/visual/capture_area_view.gd` (header lists the modes).

@@ -24,7 +24,10 @@ var cogs: int = 0
 var error: StringName = &""
 
 
-static func roll(group: StringName, run_seed: int, claim: RewardEntitlementKey) -> V101CurrencyRoll:
+## `amount_mult_bps` is the area currency multiplier (EXT-57): the drawn amount is scaled
+## and rounded half up; chances and draws are unchanged.
+static func roll(group: StringName, run_seed: int, claim: RewardEntitlementKey,
+		amount_mult_bps: int = 10000) -> V101CurrencyRoll:
 	var result := V101CurrencyRoll.new()
 	# Each rule is (chance in basis points, inclusive amount minimum, maximum).
 	var gold_rule: Vector3i
@@ -59,8 +62,10 @@ static func roll(group: StringName, run_seed: int, claim: RewardEntitlementKey) 
 	if gold_amount < 0 or cog_amount < 0:
 		result.error = ERROR_DRAW_EXHAUSTED
 		return result
-	result.gold = gold_amount
-	result.cogs = cog_amount
+	@warning_ignore("integer_division")
+	result.gold = (gold_amount * amount_mult_bps + _BPS / 2) / _BPS
+	@warning_ignore("integer_division")
+	result.cogs = (cog_amount * amount_mult_bps + _BPS / 2) / _BPS
 	return result
 
 

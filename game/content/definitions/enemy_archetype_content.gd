@@ -16,7 +16,7 @@ const _NEW_ROWS: Dictionary = {
 		"interval_ticks": 90, "windup_ticks": 30, "channel": DamageRequest.MAGIC,
 		"projectile": {"speed": 240.0, "radius": 6.0, "travel": 260.0, "expiry_ticks": 65},
 		"hold_range": {"preferred_min": 160.0, "preferred_max": 200.0, "retreat_below": 120.0,
-			"retreat_limit_ticks": 60}},
+			"retreat_limit_ticks": 60, "engage_radius": 240.0}},
 	&"shieldbearer": {"group": &"large", "xp_x100": 150, "max_hp": 110, "patk": 10, "matk": 0,
 		"pdef": 4, "mdef": 1, "move_speed": 45.0, "radius": 16.0, "range": 26.0,
 		"interval_ticks": 75, "windup_ticks": 20, "channel": DamageRequest.PHYSICAL,
@@ -25,6 +25,11 @@ const _NEW_ROWS: Dictionary = {
 }
 const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"small", 100],
 	&"brute": [&"large", 150]}
+
+
+## True for every ordinary archetype that has a data row (stock or new).
+static func has_archetype(archetype_id: StringName) -> bool:
+	return _NEW_ROWS.has(archetype_id) or _STOCK_GROUPS.has(archetype_id)
 
 
 ## Detached level-1 row before area multipliers; empty for an unknown archetype.
@@ -48,7 +53,7 @@ static func base_row(archetype_id: StringName) -> Dictionary:
 static func area_row(area_id: StringName, archetype_id: StringName) -> Dictionary:
 	if not AREA_IDS.has(area_id):
 		return {}
-	var area := AreaCatalog.production().find(area_id)
+	var area := AreaCatalog.shared().find(area_id)
 	if area == null or not area.roster.has(archetype_id):
 		return {}
 	var row := base_row(archetype_id)
@@ -95,7 +100,11 @@ static func spawn(area_id: StringName, archetype_id: StringName, position: Vecto
 
 ## SpawnService builder for one area: (profile_id, position, level) -> ActorSpawn or null.
 static func enemy_builder(area_id: StringName) -> Callable:
+	var area := AreaCatalog.shared().find(area_id)
+	var boss_id: StringName = &"" if area == null else area.boss_id
 	return func(archetype_id: StringName, position: Vector2, level: int) -> ActorSpawn:
+		if archetype_id == boss_id:
+			return AreaBossContent.spawn(archetype_id, position, level)
 		return spawn(area_id, archetype_id, position, level)
 
 

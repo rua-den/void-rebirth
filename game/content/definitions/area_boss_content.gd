@@ -1,0 +1,138 @@
+class_name AreaBossContent
+extends RefCounted
+## Area 02/03 bosses as composition records over shared primitives (WORLD_AND_LOOT 3, EXT-49).
+## Data and detached spawn construction only; AreaBossDriver reads the records.
+## The Hollow Warden keeps its stock route and has no record here.
+
+## EXT-49 soft enrage of the Base bosses: first stack at 240 s of fight, then every 15 s.
+const SOFT_ENRAGE_START_TICKS: int = 14400
+const SOFT_ENRAGE_STEP_TICKS: int = 900
+const SOFT_ENRAGE_ATK_BPS: int = 1000
+const ADD_EDGE_COUNT: int = 4
+## A short recovery keeps the authored cadence on the cooldown, not on a locked action.
+const NORMAL_RECOVERY_TICKS: int = 10
+const ABILITY_RECOVERY_TICKS: int = 15
+const ABILITY_RANGE_UNITS: float = 1000.0
+const _FIXTURE_LABEL: StringName = &"v101_loop_boss"
+## "+-60 units": across the caster-to-target aim.
+const _THREE: Array[Vector2] = [Vector2(0, 0), Vector2(0, 60), Vector2(0, -60)]
+const _FIVE: Array[Vector2] = [Vector2(0, 0), Vector2(0, 60), Vector2(0, -60), Vector2(0, 120), Vector2(0, -120)]
+
+const _RECORDS: Dictionary = {
+	&"mire_matron": {
+		"max_hp": 4600, "patk": 40, "matk": 55, "pdef": 6, "mdef": 4, "move_speed": 45.0,
+		"radius": 36.0, "range": 45.0, "interval_ticks": 75,
+		"actions": {
+			&"v101_mire_matron_lob": {"channel": DamageRequest.MAGIC, "coefficient_bps": 14000,
+				"windup_ticks": 45, "radius": 40.0, "offsets": _THREE, "center_source": false,
+				"zone": {"duration_ticks": 180, "pulse_ticks": 30, "coefficient_bps": 1500}},
+			&"v101_mire_matron_lob_five": {"channel": DamageRequest.MAGIC, "coefficient_bps": 14000,
+				"windup_ticks": 45, "radius": 40.0, "offsets": _FIVE, "center_source": false,
+				"zone": {"duration_ticks": 180, "pulse_ticks": 30, "coefficient_bps": 1500}},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": &"v101_mire_matron_lob", "every_ticks": 300},
+			{"enter_hp_bps": 6000, "ability": &"v101_mire_matron_lob", "every_ticks": 240,
+				"adds": {"archetype_id": &"spitter", "count": 4, "scale_wave": 15}},
+			{"enter_hp_bps": 2500, "ability": &"v101_mire_matron_lob_five", "every_ticks": 240,
+				"interval_ticks": 55},
+		],
+	},
+	&"quarry_colossus": {
+		"max_hp": 9500, "patk": 90, "matk": 0, "pdef": 12, "mdef": 6, "move_speed": 35.0,
+		"radius": 48.0, "range": 60.0, "interval_ticks": 90,
+		"turn_rate_degrees_per_second": 60.0,
+		"frontal": {"reduction_bps": 4000, "arc_degrees": 120.0},
+		"actions": {
+			&"v101_quarry_colossus_slam": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 20000,
+				"windup_ticks": 60, "radius": 110.0, "offsets": [], "center_source": true,
+				"exposed": {"ticks": 120, "damage_taken_bps": 12500}},
+			&"v101_quarry_colossus_slam_wide": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 20000,
+				"windup_ticks": 60, "radius": 140.0, "offsets": [], "center_source": true,
+				"exposed": {"ticks": 90, "damage_taken_bps": 12500}},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": &"v101_quarry_colossus_slam", "every_ticks": 360},
+			{"enter_hp_bps": 5000, "ability": &"v101_quarry_colossus_slam", "every_ticks": 300,
+				"adds": {"archetype_id": &"shieldbearer", "count": 2, "scale_wave": 20},
+				# Shield Wall: this reduction while any of this phase's adds lives.
+				"guard_reduction_bps": 7000},
+			{"enter_hp_bps": 2000, "ability": &"v101_quarry_colossus_slam_wide", "every_ticks": 300},
+		],
+	},
+}
+
+
+static func has_boss(boss_id: StringName) -> bool:
+	return _RECORDS.has(boss_id)
+
+
+## Detached record; empty for a boss without a data route.
+static func record(boss_id: StringName) -> Dictionary:
+	return (_RECORDS[boss_id] as Dictionary).duplicate(true) if _RECORDS.has(boss_id) else {}
+
+
+static func spawn(boss_id: StringName, position: Vector2, level: int) -> ActorSpawn:
+	if not has_boss(boss_id):
+		return null
+	var row := record(boss_id)
+	var base := StatBlock.create(row["max_hp"], row["patk"], row["pdef"])
+	base.magic_atk = row["matk"]
+	base.magic_def = row["mdef"]
+	base.move_speed = row["move_speed"]
+	base.attack_speed = StatRegistry.BPS
+	base.cast_speed = StatRegistry.BPS
+	base.projectile_speed = StatRegistry.BPS
+	var result := ActorSpawn.new()
+	result.profile = ClassStatProfile.create(boss_id, _FIXTURE_LABEL, base, StatBlock.new())
+	result.level = level
+	result.team = Combatant.Team.ENEMY
+	result.definition_id = boss_id
+	result.position = position
+	result.radius = row["radius"]
+	result.move_speed = row["move_speed"]
+	result.attack_range = row["range"]
+	result.attack_interval_ticks = row["interval_ticks"]
+	result.turn_rate_degrees_per_second = row.get("turn_rate_degrees_per_second", 0.0)
+	var frontal: Dictionary = row.get("frontal", {})
+	if not frontal.is_empty():
+		result.frontal_reduction_bps = frontal["reduction_bps"]
+		result.frontal_arc_degrees = frontal["arc_degrees"]
+	var normal := ActionDef.new()
+	normal.action_id = StringName("v101_%s_attack" % boss_id)
+	normal.origin_family_id = boss_id
+	normal.cooldown_group = normal.action_id
+	normal.range_units = row["range"]
+	normal.recovery_ticks = NORMAL_RECOVERY_TICKS
+	normal.cooldown_ticks = row["interval_ticks"]
+	result.normal_action_id = normal.action_id
+	result.action_definitions = [normal]
+	for action_id: StringName in row["actions"]:
+		result.action_definitions.append(_ability(boss_id, action_id, row["actions"][action_id]))
+	return result
+
+
+static func _ability(boss_id: StringName, action_id: StringName, data: Dictionary) -> ActionDef:
+	var action := ActionDef.new()
+	action.action_id = action_id
+	action.origin_family_id = boss_id
+	action.category = ActionDef.WEAPON_ACTIVE
+	action.cooldown_group = action_id
+	action.delivery_kind = ActionDef.INSTANT
+	action.damage_channel = data["channel"]
+	action.coefficient_bps = data["coefficient_bps"]
+	action.range_units = ABILITY_RANGE_UNITS
+	action.windup_ticks = data["windup_ticks"]
+	action.recovery_ticks = ABILITY_RECOVERY_TICKS
+	var shape := ImpactShape.circle(Vector2.ZERO, data["radius"])
+	action.area_shape = shape.repeated(PackedVector2Array(data["offsets"]))
+	action.area_center_source = data["center_source"]
+	action.area_max_targets = 8
+	action.area_boss = true
+	var zone: Dictionary = data.get("zone", {})
+	if not zone.is_empty():
+		action.area_zone_duration_ticks = zone["duration_ticks"]
+		action.area_zone_pulse_interval_ticks = zone["pulse_ticks"]
+		action.area_zone_coefficient_bps = zone["coefficient_bps"]
+		action.area_zone_ends_with_source = true
+	return action

@@ -10,6 +10,8 @@ const FONT_TEXT: int = 20
 const FONT_BANNER: int = 28
 const _CHEST: float = 42.0
 const DEFAULT_TOP: float = 150.0
+## FxEffect.variant of a BOLT released by an enemy.
+const ENEMY_SHOT: int = 2
 
 
 ## Returns whether this canvas pass dispatched the effect to its painter.
@@ -263,6 +265,9 @@ static func _cast(canvas: CanvasItem, e: FxEffect) -> void:
 
 
 static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
+	if e.variant == ENEMY_SHOT:
+		_glob(canvas, e, glow)
+		return
 	var p: float = e.progress()
 	var a: float = 1.0 if e.flight_guided else fade_out(p, 0.25)
 	if a <= 0.0:
@@ -299,6 +304,24 @@ static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
 		var f: float = (float(i) + 1.0) / 4.0
 		var mote: Vector2 = e.pos + axis * f + normal * (hash01(crackle, 40 + i) - 0.5) * 16.0
 		canvas.draw_circle(mote, 2.4, with_alpha(VoidTokens.MAGE_GLOW, a), true, -1.0, true)
+
+
+## Hostile projectile: a round dark-rimmed bile glob with a tail of shrinking drops and a
+## shadow below it. Its shape, not only its hue, separates it from every player shot.
+static func _glob(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
+	var head: Vector2 = e.to
+	var dir: Vector2 = e.flight_origin.direction_to(e.flight_endpoint)
+	if glow:
+		canvas.draw_circle(head, 19.0, Color(0.55, 0.85, 0.1, 0.3), true, -1.0, true)
+		return
+	_ellipse_disc(canvas, head - e.flight_start_lift, 9.0, 0.45, Color(0.0, 0.0, 0.0, 0.45))
+	for i: int in range(3, 0, -1):
+		var at: Vector2 = head - dir * (9.0 + 9.0 * i)
+		canvas.draw_circle(at, 6.5 - i * 1.4, Color(0.02, 0.05, 0.0, 0.9), true, -1.0, true)
+		canvas.draw_circle(at, 5.0 - i * 1.4, Color(0.62, 0.88, 0.16), true, -1.0, true)
+	canvas.draw_circle(head, 11.5, Color(0.02, 0.05, 0.0), true, -1.0, true)
+	canvas.draw_circle(head, 8.8, Color(0.8, 1.0, 0.24), true, -1.0, true)
+	canvas.draw_circle(head + Vector2(-2.6, -2.8), 3.2, Color(1.0, 1.0, 0.86), true, -1.0, true)
 
 
 static func _arcane(canvas: CanvasItem, e: FxEffect, reduced: bool) -> void:

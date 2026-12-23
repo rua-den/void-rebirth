@@ -1,0 +1,367 @@
+extends Node2D
+## Ground warnings for enemy area actions. Geometry comes only from the published
+## ACTION_STARTED row; progress comes from simulation ticks, so it freezes with the
+## simulation. A fixed pool is built once: a running warning only changes node transforms
+## and modulation, never allocates or redraws.
+##
+## Reading a warning (no reliance on hue): a dark-under-bright double outline with inward
+## teeth marks the area that will be hit; a fill grows from the origin and meets the outline
+## exactly at impact; a white flash marks the impact. A lingering zone has a dashed outline
+## and speckles instead of teeth.
+
+const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
+
+const POOL_SIZE: int = 32
+const FLASH_TICKS: float = 9.0
+const ARC_STEPS: int = 48
+const WARN: Color = Color(1.0, 0.63, 0.1)
+const WARN_EDGE: Color = Color(1.0, 0.93, 0.62)
+const DARK: Color = Color(0.02, 0.01, 0.03, 0.85)
+const ZONE: Color = Color(0.52, 0.86, 0.16)
+const ZONE_EDGE: Color = Color(0.86, 1.0, 0.45)
+
+
+class Slot extends Node2D:
+	var active: bool = false
+	var actor_id: int = -1
+	var sequence: int = 0
+	var serial: int = 0
+	var kind: int = ImpactShape.Kind.CIRCLE
+	var radius: float = 0.0
+	var inner_radius: float = 0.0
+	var range_units: float = 0.0
+	var width: float = 0.0
+	var half_angle: float = PI
+	var warning_tick: int = 0
+	var impact_tick: int = 0
+	## 0 for a warning without a lingering zone.
+	var zone_ticks: int = 0
+	var pulse_ticks: int = 0
+	var zone_live: bool = false
+	var progress: float = 0.0
+	var base: Node2D
+	var grow: Node2D
+
+	func _init() -> void:
+		base = Node2D.new()
+		grow = Node2D.new()
+		for node: Node2D in [base, grow]:
+			node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			add_child(node)
+		base.draw.connect(_draw_base)
+		grow.draw.connect(_draw_grow)
+		visible = false
+
+	## Local-space boundary loops (origin at the shape centre, +X along its facing).
+	func outlines() -> Array[PackedVector2Array]:
+		var loops: Array[PackedVector2Array] = []
+		match kind:
+			ImpactShape.Kind.CIRCLE:
+				loops.append(_arc(radius, -PI, PI, false))
+			ImpactShape.Kind.RING:
+				loops.append(_arc(radius, -PI, PI, false))
+				if inner_radius > 0.0:
+					loops.append(_arc(inner_radius, -PI, PI, false))
+			ImpactShape.Kind.CONE:
+				if half_angle >= PI - 0.001:
+					loops.append(_arc(range_units, -PI, PI, false))
+				else:
+					var loop := PackedVector2Array([Vector2.ZERO])
+					loop.append_array(_arc(range_units, -half_angle, half_angle, true))
+					loops.append(loop)
+			ImpactShape.Kind.LINE:
+				var half: float = width * 0.5
+				loops.append(PackedVector2Array([Vector2(0, -half), Vector2(range_units, -half),
+					Vector2(range_units, half), Vector2(0, half)]))
+		return loops
+
+	func _arc(at_radius: float, from: float, to: float, include_end: bool) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		var steps: int = maxi(8, int(ceil(ARC_STEPS * (to - from) / TAU)))
+		for i: int in (steps + 1 if include_end else steps):
+			out.append(Vector2.from_angle(lerpf(from, to, float(i) / float(steps))) * at_radius)
+		return out
+
+	func _fill(canvas: Node2D, color: Color) -> void:
+		var loops := outlines()
+		if loops.is_empty():
+			return
+		var outer: PackedVector2Array = loops[0]
+		var n: int = outer.size()
+		match kind:
+			ImpactShape.Kind.LINE:
+				Batch.quad(canvas, outer[0], outer[1], outer[2], outer[3], color)
+			ImpactShape.Kind.RING:
+				var inner: PackedVector2Array = _arc(inner_radius, -PI, PI, false) if inner_radius > 0.0 else PackedVector2Array()
+				for i: int in n:
+					var j: int = (i + 1) % n
+					if inner.is_empty():
+						Batch.triangle(canvas, Vector2.ZERO, outer[i], outer[j], color)
+					else:
+						Batch.quad(canvas, inner[i], outer[i], outer[j], inner[j], color)
+			_:
+				var closed: bool = outer[0] != Vector2.ZERO
+				for i: int in (n if closed else n - 1):
+					Batch.triangle(canvas, Vector2.ZERO, outer[i], outer[(i + 1) % n], color)
+
+	func _draw_base() -> void:
+		if not active:
+			return
+		if zone_live:
+			_fill(base, Color(ZONE, 0.24))
+			for loop: PackedVector2Array in outlines():
+				Batch.stroke(base, loop, true, 5.0, DARK)
+				_dashes(base, loop, 3.0, ZONE_EDGE)
+			for i: int in 9:
+				var spot := Vector2.from_angle(i * 2.399) * radius * (0.2 + 0.07 * (i % 9))
+				Batch.disc(base, spot, 3.6, DARK)
+				Batch.disc(base, spot, 2.4, ZONE_EDGE)
+			return
+		_fill(base, Color(WARN, 0.17))
+		for loop: PackedVector2Array in outlines():
+			Batch.stroke(base, loop, true, 9.0, DARK)
+			Batch.stroke(base, loop, true, 4.2, WARN_EDGE)
+		_teeth(base)
+
+	func _draw_grow() -> void:
+		if not active or zone_live:
+			return
+		if kind == ImpactShape.Kind.RING:
+			# The hole stays safe: a bright rim travels from the inner to the outer edge.
+			Batch.stroke(grow, _arc(radius, -PI, PI, false), true, 6.0, Color(WARN_EDGE, 0.9))
+			return
+		_fill(grow, Color(WARN, 0.46))
+		if kind == ImpactShape.Kind.LINE:
+			Batch.stroke(grow, PackedVector2Array([Vector2(range_units, -width * 0.5), Vector2(range_units, width * 0.5)]),
+				false, 5.0, WARN_EDGE)
+			return
+		var loop: PackedVector2Array = outlines()[0]
+		# The growing rim is scaled with the fill, so it is authored wide.
+		Batch.stroke(grow, loop, true, 8.0, Color(WARN_EDGE, 0.95))
+
+	## Inward teeth along the boundary: the shape cue that reads without colour.
+	func _teeth(canvas: Node2D) -> void:
+		var points := PackedVector2Array()
+		var inward: Array[Vector2] = []
+		match kind:
+			ImpactShape.Kind.LINE:
+				for i: int in 5:
+					var x: float = range_units * (i + 0.5) / 5.0
+					points.append(Vector2(x, -width * 0.5))
+					inward.append(Vector2.DOWN)
+					points.append(Vector2(x, width * 0.5))
+					inward.append(Vector2.UP)
+			_:
+				var reach: float = range_units if kind == ImpactShape.Kind.CONE else radius
+				var span: float = half_angle if kind == ImpactShape.Kind.CONE else PI
+				var count: int = maxi(3, int(round(8.0 * span / PI)))
+				for i: int in count:
+					var angle: float = -span + 2.0 * span * (i + 0.5) / count
+					points.append(Vector2.from_angle(angle) * reach)
+					inward.append(-Vector2.from_angle(angle))
+		var size: float = clampf((width if kind == ImpactShape.Kind.LINE else maxf(radius, range_units)) * 0.18, 7.0, 16.0)
+		for i: int in points.size():
+			var tip: Vector2 = points[i] + inward[i] * size
+			var side: Vector2 = inward[i].orthogonal() * size * 0.45
+			Batch.triangle(canvas, points[i] + side, tip, points[i] - side, WARN_EDGE)
+
+	func _dashes(canvas: Node2D, loop: PackedVector2Array, w: float, color: Color) -> void:
+		for i: int in range(0, loop.size(), 2):
+			Batch.stroke(canvas, PackedVector2Array([loop[i], loop[(i + 1) % loop.size()]]), false, w, color)
+
+
+var _slots: Array[Slot] = []
+var _generation: int = -1
+var _tick: int = 0
+var _serial: int = 0
+var _player_id: int = -1
+var _sources: Dictionary = {}
+
+
+func _init() -> void:
+	for i: int in POOL_SIZE:
+		var slot := Slot.new()
+		slot.name = "Telegraph%d" % i
+		_slots.append(slot)
+		add_child(slot)
+
+
+# --- input ------------------------------------------------------------------------------------
+func observe_snapshot(snapshot: SimulationSnapshot) -> void:
+	if snapshot == null:
+		return
+	if snapshot.generation != _generation:
+		clear()
+		_generation = snapshot.generation
+	if not snapshot.running:
+		# The attempt ended: nothing left to warn about.
+		clear()
+		return
+	_tick = snapshot.tick
+	_sources.clear()
+	_player_id = -1
+	for entry: CombatantSnapshot in snapshot.actors:
+		var id: int = entry.actor.actor.actor_id
+		if entry.team == Combatant.Team.PLAYER:
+			_player_id = id
+		else:
+			_sources[id] = entry.actor.definition_id
+	for slot: Slot in _slots:
+		# Pending warnings are cancelled with their caster and zones end with their source.
+		if slot.active and not _sources.has(slot.actor_id):
+			_release(slot)
+	sample(0.0)
+
+
+func apply_action_row(row: Dictionary) -> void:
+	if int(row.get("generation", -1)) != _generation:
+		return
+	match row.get("type"):
+		SimEvent.ACTION_STARTED:
+			if row.has("area_shape"):
+				_add(row)
+		SimEvent.ACTION_CANCELLED:
+			for slot: Slot in _slots:
+				if (slot.active and not slot.zone_live and slot.actor_id == int(row.get("actor_id", -1))
+						and slot.sequence == int(row.get("action_instance_id", 0))):
+					_release(slot)
+
+
+func apply_events(rows: Array[Dictionary]) -> void:
+	for row: Dictionary in rows:
+		if row.get("type") == SimEvent.ACTOR_DIED and int(row.get("generation", -1)) == _generation:
+			for slot: Slot in _slots:
+				if slot.active and slot.actor_id == int(row.get("actor_id", -1)):
+					_release(slot)
+
+
+func clear() -> void:
+	for slot: Slot in _slots:
+		if slot.active:
+			_release(slot)
+
+
+func _add(row: Dictionary) -> void:
+	var actor_id: int = int(row.get("actor_id", -1))
+	if actor_id == _player_id:
+		return
+	var shape: Dictionary = row["area_shape"]
+	var facing: Vector2 = shape["facing"]
+	var center: Vector2 = shape["center"]
+	var zone: Dictionary = AreaBossContent.record(_sources.get(actor_id, &"")).get("actions", {}).get(
+		row.get("action_def_id"), {}).get("zone", {})
+	var offsets: PackedVector2Array = shape["offsets"]
+	var count: int = maxi(1, offsets.size())
+	for i: int in count:
+		var slot := _claim()
+		slot.active = true
+		slot.actor_id = actor_id
+		slot.sequence = int(row.get("action_instance_id", 0))
+		_serial += 1
+		slot.serial = _serial
+		slot.kind = int(shape["kind"])
+		slot.radius = shape["radius"]
+		slot.inner_radius = shape["inner_radius"]
+		slot.range_units = shape["range_units"]
+		slot.width = shape["width"]
+		slot.half_angle = shape["half_angle_radians"]
+		slot.warning_tick = int(row["area_warning_tick"])
+		slot.impact_tick = int(row["area_impact_tick"])
+		slot.zone_ticks = int(zone.get("duration_ticks", 0))
+		slot.pulse_ticks = int(zone.get("pulse_ticks", 0))
+		slot.zone_live = false
+		# Repeats sit in the facing frame, exactly as ImpactShape.contains() reads them.
+		slot.position = center if offsets.is_empty() else center + offsets[i].rotated(facing.angle())
+		slot.rotation = facing.angle()
+		slot.visible = true
+		slot.base.queue_redraw()
+		slot.grow.queue_redraw()
+		_sample_slot(slot, float(slot.warning_tick))
+
+
+## A free slot, else the oldest one (zones first): warnings are never dropped for a zone.
+func _claim() -> Slot:
+	var oldest: Slot
+	for slot: Slot in _slots:
+		if not slot.active:
+			return slot
+		if oldest == null or (slot.zone_live and not oldest.zone_live) or (slot.zone_live == oldest.zone_live and slot.serial < oldest.serial):
+			oldest = slot
+	_release(oldest)
+	return oldest
+
+
+func _release(slot: Slot) -> void:
+	slot.active = false
+	slot.zone_live = false
+	slot.visible = false
+	slot.actor_id = -1
+
+
+# --- animation --------------------------------------------------------------------------------
+## `interpolation` is the fraction of the next fixed tick already shown.
+func sample(interpolation: float) -> void:
+	var now: float = float(_tick - 1) + clampf(interpolation, 0.0, 1.0)
+	for slot: Slot in _slots:
+		if slot.active:
+			_sample_slot(slot, now)
+
+
+func _sample_slot(slot: Slot, now: float) -> void:
+	var impact: float = float(slot.impact_tick)
+	if now < impact:
+		var p: float = clampf((now - slot.warning_tick) / maxf(1.0, impact - slot.warning_tick), 0.0, 1.0)
+		slot.progress = p
+		var scale_to: float = maxf(0.02, p)
+		if slot.kind == ImpactShape.Kind.RING:
+			scale_to = lerpf(slot.inner_radius / maxf(1.0, slot.radius), 1.0, p)
+		slot.grow.scale = Vector2(scale_to, 1.0 if slot.kind == ImpactShape.Kind.LINE else scale_to)
+		# The last quarter blinks brighter: "move now".
+		var urgent: float = 1.0 + (0.45 if p > 0.75 and int(now) % 8 < 4 else 0.0)
+		slot.base.modulate = Color(urgent, urgent, urgent, 1.0)
+		slot.grow.modulate = slot.base.modulate
+		slot.grow.visible = true
+		return
+	slot.progress = 1.0
+	if slot.zone_ticks > 0:
+		if now >= impact + slot.zone_ticks:
+			_release(slot)
+			return
+		if not slot.zone_live:
+			slot.zone_live = true
+			slot.base.queue_redraw()
+			slot.grow.visible = false
+		var since: float = now - impact
+		var pulse: float = 0.0
+		if slot.pulse_ticks > 0:
+			pulse = pow(fposmod(since, slot.pulse_ticks) / slot.pulse_ticks, 3.0)
+		var glow: float = 1.0 + 0.5 * pulse + maxf(0.0, 1.0 - since / FLASH_TICKS)
+		var fade: float = clampf((slot.zone_ticks - since) / 30.0, 0.35, 1.0)
+		slot.base.modulate = Color(glow, glow, glow, fade)
+		return
+	if now >= impact + FLASH_TICKS:
+		_release(slot)
+		return
+	var left: float = 1.0 - (now - impact) / FLASH_TICKS
+	slot.grow.scale = Vector2.ONE
+	slot.grow.visible = true
+	slot.base.modulate = Color(1.0 + 2.0 * left, 1.0 + 2.0 * left, 1.0 + 2.0 * left, left)
+	slot.grow.modulate = slot.base.modulate
+
+
+# --- introspection ----------------------------------------------------------------------------
+func active_count() -> int:
+	var n: int = 0
+	for slot: Slot in _slots:
+		n += 1 if slot.active else 0
+	return n
+
+
+## Active warnings and zones, oldest first.
+func active_slots() -> Array[Slot]:
+	var out: Array[Slot] = []
+	for slot: Slot in _slots:
+		if slot.active:
+			out.append(slot)
+	out.sort_custom(func(a: Slot, b: Slot) -> bool: return a.serial < b.serial)
+	return out

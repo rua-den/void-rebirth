@@ -106,6 +106,7 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 			view = _spawn_view(entry)
 			_views[key] = view
 		view.observe_snapshot(entry.actor, snapshot.generation, snapshot.tick, interpolate)
+		view.observe_facing(entry.facing, snapshot.tick)
 	for key: int in _views.keys():
 		if not seen.has(key):
 			var gone: EnemyView = _views[key]
@@ -151,6 +152,16 @@ func apply_events(rows: Array[Dictionary]) -> int:
 		var kind: StringName = StringName(row.get("type", &""))
 		if kind == SimEvent.ATTACK_HIT:
 			var attacker: EnemyView = _live(generation, int(row.get("actor_id", 0)))
+			# The windup already led into the strike. A later projectile arrival, a zone
+			# pulse or a second target must not replay the swing.
+			if attacker != null and attacker.has_windup() and row.get("typed", false):
+				var pulse: bool = int(row.get("impact_index", 0)) > 0
+				if attacker.is_winding_up() and not pulse:
+					attacker.release_windup()
+					applied += 1
+					attacker = null
+				elif attacker.is_attacking() or pulse or row.get("delivery_kind") == ActionDef.PROJECTILE:
+					attacker = null
 			var target_pos: Vector2 = row.get("target_position", EnemyView.NO_TARGET)
 			if attacker != null and attacker.play_attack(attacker.actor_ref, target_pos):
 				applied += 1
@@ -161,6 +172,28 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			if _kill(generation, int(row.get("actor_id", 0))):
 				applied += 1
 	return applied
+
+
+## Typed action start/cancel/release rows drive the windup of kinds that have one.
+func apply_action_row(row: Dictionary) -> void:
+	if int(row.get("generation", -1)) != _generation:
+		return
+	var view: EnemyView = _live(_generation, int(row.get("actor_id", 0)))
+	if view == null:
+		return
+	match row.get("type"):
+		SimEvent.ACTION_STARTED:
+			var ticks: int = int(row.get("release_tick", 0)) - int(row.get("start_tick", 0))
+			view.play_windup(float(ticks) / float(CombatConstants.TICK_RATE))
+			if row.has("area_impact_tick") and view.is_guarded_kind():
+				var exposed: Dictionary = AreaBossContent.record(view.profile_id).get("actions", {}).get(
+					row.get("action_def_id"), {}).get("exposed", {})
+				if not exposed.is_empty():
+					view.set_guard_down(int(row["area_impact_tick"]), int(exposed["ticks"]))
+		SimEvent.ACTION_CANCELLED:
+			view.cancel_windup()
+		SimEvent.PROJECTILE_RELEASED:
+			view.release_windup()
 
 
 func _live(generation: int, actor_id: int) -> EnemyView:

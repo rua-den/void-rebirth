@@ -1,6 +1,7 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
+const AreaTheme = preload("res://game/presentation/environment/area_theme.gd")
 
 const CARD_HEIGHT: float = 196.0
 const ART_TOP: float = 10.0
@@ -10,6 +11,8 @@ const FEATURE_CARD_HEIGHT: float = 270.0
 const FEATURE_ART_BOTTOM: float = 190.0
 const QUIET_CARD_HEIGHT: float = 128.0
 const QUIET_ART_BOTTOM: float = 70.0
+## With more cards than this, only the selected one is tall, so the column stays on screen.
+const ROOMY_CARDS: int = 2
 
 ## World cards from the read model. Every flag (unlocked / selectable / playable) is read, never
 ## derived here; the card is a Button so mouse and keyboard share one path to `select_area`.
@@ -23,6 +26,8 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 static func card_state(area: Dictionary, model: Dictionary) -> StringName:
 	var id: String = String(area.get("area_id", "area_01"))
 	if not bool(area.get("selectable", false)):
+		if not String(area.get("lock_reason", "")).is_empty():
+			return &"locked"
 		return &"unlocked_coming_soon" if bool(area.get("unlocked", false)) else &"locked_coming_soon"
 	return &"selected" if String(model.get("area_id", "area_01")) == id else &"playable"
 
@@ -31,6 +36,7 @@ static func card_caption(state: StringName) -> String:
 	match state:
 		&"locked_coming_soon": return "LOCKED  ·  COMING SOON"
 		&"unlocked_coming_soon": return "UNLOCKED  ·  COMING SOON"
+		&"locked": return "LOCKED"
 		&"selected": return "PLAYABLE  ·  SELECTED  ✓"
 	return "PLAYABLE"
 
@@ -39,7 +45,10 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	var id: String = String(area.get("area_id", "area_01"))
 	var state: StringName = card_state(area, model)
 	var available: bool = state == &"selected" or state == &"playable"
-	var card := widgets._button(card_caption(state), func():
+	var caption: String = card_caption(state)
+	if state == &"locked":
+		caption = "%s  ·  %s" % [caption, String(area["lock_reason"]).to_upper()]
+	var card := widgets._button(caption, func():
 		if available: select_area.call(StringName(id))
 	)
 	card.name = "Area_%s" % id
@@ -52,7 +61,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	if state == &"selected":
 		art_bottom = FEATURE_ART_BOTTOM
 		card_height = FEATURE_CARD_HEIGHT
-	elif not available:
+	elif not available or model.get("areas", []).size() > ROOMY_CARDS:
 		art_bottom = QUIET_ART_BOTTOM
 		card_height = QUIET_CARD_HEIGHT
 	card.custom_minimum_size = Vector2(0.0, card_height)
@@ -66,6 +75,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 
 	var art := AreaArt.new()
 	art.locked = not available
+	art.area_id = StringName(id)
 	art.use_hollow_reach = available and bool(area.get("playable", false)) and id == "area_01"
 	art.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	art.offset_left = 10.0
@@ -74,7 +84,10 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	art.offset_bottom = art_bottom
 	card.add_child(art)
 
-	var title_text: String = String(area.get("display_name", id)).to_upper() if available else "NEXT AREA"
+	var title_text: String = String(area.get("display_name", id)).to_upper() if available or state == &"locked" else "NEXT AREA"
+	# Areas with their own dressing are named even before they open.
+	if AreaTheme.has_theme(StringName(id)):
+		title_text = AreaTheme.display_name(StringName(id)).to_upper()
 	var title := widgets.styled_label(title_text, &"HeadingLabel")
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -84,9 +97,12 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	card.add_child(title)
 
 	if available:
-		var total: int = int(model.get("wave_total", 0))
+		# Each card states its own run length; a cleared area starts in Farm.
+		var total: int = int(area.get("final_wave", model.get("wave_total", 0)))
 		var mode: String = String(model.get("run_mode", "NONE"))
 		var chip_text: String = "FARM  ·  CYCLE %d" % int(model.get("farm_cycle", 0)) if mode == "FARM" else ("CONQUEST  ·  %d WAVES" % total if total > 0 else "CONQUEST")
+		if String(model.get("app_state", "")) == "MENU" and bool(area.get("cleared", false)):
+			chip_text = "CLEARED  ·  FARM"
 		var chip := widgets.chip(chip_text, &"ChipGold")
 		chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
 		chip.offset_top = ART_TOP + 10.0

@@ -23,7 +23,7 @@ static func ellipse_points(c: Vector2, rx: float, ry: float, n: int) -> PackedVe
 static func draw_ground(ci: CanvasItem, l: EnvironmentLayout) -> void:
 	if l.is_empty():
 		return
-	ci.draw_rect(l.ground, VoidTokens.STONE_MORTAR, true)
+	ci.draw_rect(l.ground, l.mortar_color, true)
 	for s: EnvironmentLayout.Stone in l.stones:
 		ci.draw_polygon(s.pts, s.cols)
 		if s.bevel:
@@ -59,11 +59,11 @@ static func draw_ground(ci: CanvasItem, l: EnvironmentLayout) -> void:
 static func _draw_ring(ci: CanvasItem, l: EnvironmentLayout) -> void:
 	var c := l.ring_center
 	var n: int = 48 if l.low else 96
-	var gold := VoidTokens.GOLD
+	var gold := l.ring_color
 	var disc := ellipse_points(c, l.ring_rx, l.ring_ry, n)
 	ci.draw_colored_polygon(disc, Color(gold, 0.028))
 	ci.draw_polyline(ellipse_points(c + Vector2(0.0, 2.0), l.ring_rx, l.ring_ry, n), Color(VoidTokens.OUTLINE, 0.5), 3.4, true)
-	ci.draw_polyline(ellipse_points(c, l.ring_rx, l.ring_ry, n), Color(VoidTokens.GOLD_DEEP.lerp(gold, 0.5), 0.6), 2.6, true)
+	ci.draw_polyline(ellipse_points(c, l.ring_rx, l.ring_ry, n), Color((VoidTokens.GOLD_DEEP if gold == VoidTokens.GOLD else gold.darkened(0.3)).lerp(gold, 0.5), 0.6), 2.6, true)
 	var rx2 := l.ring_rx - 16.0
 	var ry2 := l.ring_ry - 16.0 * 0.6
 	ci.draw_polyline(ellipse_points(c, rx2, ry2, n), Color(gold, 0.34), 1.2, true)
@@ -119,6 +119,14 @@ static func draw_props(ci: CanvasItem, list: Array[EnvironmentLayout.Prop], low:
 				_draw_crystal(ci, p, low)
 			EnvironmentLayout.Kind.FOLIAGE:
 				_draw_foliage(ci, p, low)
+			EnvironmentLayout.Kind.REEDS:
+				_draw_reeds(ci, p, low)
+			EnvironmentLayout.Kind.DEAD_TREE:
+				_draw_dead_tree(ci, p)
+			EnvironmentLayout.Kind.SCAFFOLD:
+				_draw_scaffold(ci, p)
+			EnvironmentLayout.Kind.BLOCKS:
+				_draw_blocks(ci, p)
 			_:
 				_draw_blades(ci, p, low)
 
@@ -296,5 +304,99 @@ static func _draw_blades(ci: CanvasItem, p: EnvironmentLayout.Prop, low: bool) -
 		var a := lerpf(-0.7, 0.7, float(i) / float(n - 1)) + r.randf_range(-0.1, 0.1)
 		var len := p.height * r.randf_range(0.55, 1.0)
 		var at := p.foot + Vector2(r.randf_range(-p.size * 0.6, p.size * 0.6), 0.0)
-		var c := Color(base_col, 0.5)
+		var c := Color(base_col if p.tint.a <= 0.0 else p.tint, 0.5)
 		_blade(ci, at, a, len, p.size * 0.32, c, c, Color(base_col.lightened(0.1), 0.28))
+
+
+# --- Marsh and quarry pieces ---------------------------------------------------------------------
+
+static func _draw_reeds(ci: CanvasItem, p: EnvironmentLayout.Prop, low: bool) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = p.seed_value
+	var f := p.foot
+	_shadow(ci, f + Vector2(0.0, 2.0), p.size * 1.6, 0.55)
+	var n: int = 6 if low else 11
+	for i: int in n:
+		var a := r.randf_range(-0.42, 0.42)
+		var length := p.height * r.randf_range(0.55, 1.0)
+		var base := f + Vector2(r.randf_range(-p.size * 0.7, p.size * 0.7), r.randf_range(-3.0, 3.0))
+		var green := Color("2c4a2c").lerp(Color("7c8c46"), r.randf())
+		_blade(ci, base, a, length, 5.5, green.darkened(0.45), green, green.lightened(0.25))
+		if i % 3 == 0:
+			var tip := base + Vector2(sin(a), -cos(a)) * length * 0.82
+			ci.draw_line(tip, tip + Vector2(sin(a), -cos(a)) * 13.0, Color("6e4a2a"), 5.0)
+
+
+static func _draw_dead_tree(ci: CanvasItem, p: EnvironmentLayout.Prop) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = p.seed_value
+	var f := p.foot
+	var h := p.height
+	var bark := Color("3f5348")
+	_shadow(ci, f + Vector2(0.0, 3.0), p.size * 2.4, 0.6)
+	var top := f + Vector2(r.randf_range(-12.0, 12.0), -h * 0.78)
+	var trunk := PackedVector2Array([f + Vector2(-p.size * 0.6, 3.0), f + Vector2(p.size * 0.6, 3.0), top + Vector2(5.0, 0.0), top + Vector2(-5.0, 0.0)])
+	ci.draw_colored_polygon(trunk, bark)
+	ci.draw_polyline(PackedVector2Array([trunk[0], trunk[3], trunk[2], trunk[1]]), Color(VoidTokens.OUTLINE, 0.9), 2.0, true)
+	ci.draw_line(trunk[0] + Vector2(4.0, -2.0), trunk[3] + Vector2(2.0, 0.0), Color(0.5, 0.75, 0.55, 0.22), 2.0)
+	for i: int in 5:
+		var t := 0.35 + 0.14 * i
+		var from := f.lerp(top, t)
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var elbow := from + Vector2(side * h * r.randf_range(0.14, 0.24), -h * r.randf_range(0.05, 0.14))
+		var tip := elbow + Vector2(side * h * r.randf_range(0.04, 0.12), -h * r.randf_range(0.04, 0.12))
+		ci.draw_polyline(PackedVector2Array([from, elbow, tip]), bark, 6.0 - i * 0.6, true)
+		ci.draw_line(elbow, elbow + Vector2(side * 4.0, h * 0.1), Color("4c6a3c", 0.75), 2.0)
+
+
+static func _draw_scaffold(ci: CanvasItem, p: EnvironmentLayout.Prop) -> void:
+	var f := p.foot
+	var w := p.size * 0.6
+	var h := p.height
+	var bone := Color("9c9178")
+	var dark := Color(VoidTokens.OUTLINE, 0.9)
+	_shadow(ci, f + Vector2(0.0, 3.0), w * 3.0, 0.55)
+	var beams: Array = [[Vector2(-w, 0), Vector2(-w * 0.82, -h)], [Vector2(w, 0), Vector2(w * 0.82, -h)],
+		[Vector2(-w * 0.95, -h * 0.34), Vector2(w * 0.95, -h * 0.34)], [Vector2(-w * 1.1, -h * 0.72), Vector2(w * 1.1, -h * 0.72)],
+		[Vector2(-w * 0.95, -h * 0.34), Vector2(w * 0.88, -h * 0.72)], [Vector2(-w * 0.82, -h), Vector2(w * 0.95, -h * 0.72)]]
+	for beam: Array in beams:
+		var a: Vector2 = f + beam[0]
+		var b: Vector2 = f + beam[1]
+		ci.draw_line(a, b, dark, 9.0)
+		ci.draw_line(a, b, bone.darkened(0.12), 5.5)
+		for end: Vector2 in [a, b]:
+			ci.draw_circle(end, 5.0, dark)
+			ci.draw_circle(end, 3.2, bone)
+	var skull := f + Vector2(0.0, -h - 4.0)
+	ci.draw_circle(skull, 11.0, dark)
+	ci.draw_circle(skull, 9.0, bone.lightened(0.1))
+	ci.draw_circle(skull + Vector2(-3.5, 0.0), 2.4, dark)
+	ci.draw_circle(skull + Vector2(3.5, 0.0), 2.4, dark)
+
+
+static func _draw_blocks(ci: CanvasItem, p: EnvironmentLayout.Prop) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = p.seed_value
+	var f := p.foot
+	var s := p.size
+	_shadow(ci, f + Vector2(0.0, 4.0), s * 2.6, 0.55)
+	var specs: Array[Vector3] = [Vector3(-0.52, 0.0, 1.0), Vector3(0.55, 0.08, r.randf_range(0.6, 0.95))]
+	if r.randf() < 0.6:
+		specs.append(Vector3(r.randf_range(-0.4, 0.2), -0.6, 0.72))
+	for spec: Vector3 in specs:
+		var w := s * spec.z * r.randf_range(0.85, 1.2)
+		var h := s * 0.6 * spec.z
+		var at := f + Vector2(spec.x * s + r.randf_range(-5.0, 5.0), spec.y * s)
+		var chip := r.randf_range(0.14, 0.3)
+		# Rough hewn: one broken corner and a sloping top.
+		var front := PackedVector2Array([at + Vector2(-w * 0.5, -h), at + Vector2(w * (0.5 - chip), -h * 1.04),
+			at + Vector2(w * 0.5, -h * 0.68), at + Vector2(w * 0.47, 0.0), at + Vector2(-w * 0.48, 2.0)])
+		var lid := PackedVector2Array([front[0], front[0] + Vector2(w * 0.2, -h * 0.34), front[1] + Vector2(w * 0.12, -h * 0.3), front[1]])
+		var tone := r.randf_range(0.85, 1.12)
+		ci.draw_colored_polygon(front, _shade(Color("625d53"), tone))
+		ci.draw_colored_polygon(lid, _shade(Color("8b8576"), tone))
+		var edge := front.duplicate()
+		edge.append(front[0])
+		ci.draw_polyline(edge, Color(VoidTokens.OUTLINE, 0.9), 2.0, true)
+		ci.draw_polyline(PackedVector2Array([lid[0], lid[1], lid[2], lid[3]]), Color(VoidTokens.OUTLINE, 0.9), 2.0, true)
+		ci.draw_polyline(PackedVector2Array([at + Vector2(-w * 0.1, -h), at + Vector2(0.0, -h * 0.62), at + Vector2(-w * 0.16, -h * 0.3)]), Color(VoidTokens.OUTLINE, 0.6), 1.5, true)

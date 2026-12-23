@@ -6,6 +6,8 @@ extends RefCounted
 
 enum Kind { CIRCLE, CONE, LINE, RING }
 
+const MAX_OFFSETS: int = 8
+
 var kind: Kind = Kind.CIRCLE
 var center: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2.RIGHT
@@ -14,6 +16,10 @@ var inner_radius: float = 0.0
 var range_units: float = 0.0
 var width: float = 0.0
 var half_angle_radians: float = PI
+## Optional repeats of the same shape at these offsets from `center`, in the facing frame
+## (x along facing, y across it). Membership is the union, so overlapping repeats of one
+## impact or pulse still hit a target once. Empty: one shape at `center`.
+var offsets: PackedVector2Array = PackedVector2Array()
 
 static func circle(p_center: Vector2, p_radius: float) -> ImpactShape:
 	if not p_center.is_finite() or not is_finite(p_radius) or p_radius <= 0.0:
@@ -59,6 +65,12 @@ static func ring(p_center: Vector2, p_inner_radius: float, p_outer_radius: float
 	result.radius = p_outer_radius
 	return result
 
+## Detached copy repeated at `p_offsets`; null for an invalid list.
+func repeated(p_offsets: PackedVector2Array) -> ImpactShape:
+	var result := duplicate_shape()
+	result.offsets = p_offsets.duplicate()
+	return result if result.is_valid() else null
+
 func duplicate_shape() -> ImpactShape:
 	var result := ImpactShape.new()
 	result.kind = kind
@@ -69,11 +81,15 @@ func duplicate_shape() -> ImpactShape:
 	result.range_units = range_units
 	result.width = width
 	result.half_angle_radians = half_angle_radians
+	result.offsets = offsets.duplicate()
 	return result
 
 func is_valid() -> bool:
-	if not center.is_finite() or not facing.is_finite():
+	if not center.is_finite() or not facing.is_finite() or offsets.size() > MAX_OFFSETS:
 		return false
+	for offset: Vector2 in offsets:
+		if not offset.is_finite():
+			return false
 	match kind:
 		Kind.CIRCLE:
 			return is_finite(radius) and radius > 0.0
@@ -90,7 +106,15 @@ func is_valid() -> bool:
 func contains(position: Vector2) -> bool:
 	if not is_valid() or not position.is_finite():
 		return false
-	var offset := position - center
+	if offsets.is_empty():
+		return _contains_from(position, center)
+	for offset: Vector2 in offsets:
+		if _contains_from(position, center + offset.rotated(facing.angle())):
+			return true
+	return false
+
+func _contains_from(position: Vector2, origin: Vector2) -> bool:
+	var offset := position - origin
 	var distance := offset.length()
 	match kind:
 		Kind.CIRCLE:

@@ -11,7 +11,9 @@ extends Node2D
 enum Shape { NONE, POLY, LIMB, DISC, EYE, LINE, FLAME, GLOW }
 
 const LIGHT_DIR: Vector2 = Vector2(-0.55, -0.83)
-const EYE_ACCENTS: Dictionary = {&"swarmer": Color(1.0, 0.36, 0.78, 1.0), &"brute": Color(1.0, 0.64, 0.26, 1.0)}
+const EYE_ACCENTS: Dictionary = {&"swarmer": Color(1.0, 0.36, 0.78, 1.0), &"brute": Color(1.0, 0.64, 0.26, 1.0),
+	&"spitter": Color(0.82, 1.0, 0.25, 1.0), &"mire_matron": Color(0.82, 1.0, 0.25, 1.0),
+	&"shieldbearer": Color(0.45, 0.88, 1.0, 1.0), &"quarry_colossus": Color(1.0, 0.71, 0.28, 1.0)}
 const OUTLINE_PAD: float = 3.8
 const OUTLINE_MIN: float = 1.9
 const GruntAtlas := preload("res://game/presentation/enemies/rig/grunt_part_atlas.gd")

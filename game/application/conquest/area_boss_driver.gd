@@ -1,0 +1,154 @@
+class_name AreaBossDriver
+extends RefCounted
+## Runs one AreaBossContent record against the living boss, once per completed host step:
+## HP phases, the periodic ability, adds, shield wall, exposed window, cadence and soft
+## enrage. It only calls host writers; no damage, HP or geometry of its own.
+
+var boss: ActorRef = ActorRef.none()
+var _record: Dictionary = {}
+var _fight_ticks: int = 0
+var _phase: int = -1
+var _ability_due: int = 0
+var _cadence: int = 0
+var _applied_cadence: int = 0
+var _enrage_stacks: int = 0
+var _exposed_from: int = -1
+var _exposed: Dictionary = {}
+var _guard_bps: int = 0
+var _guard_ids: Array[StringName] = []
+var _add_counter: int = 0
+
+
+func start(record: Dictionary, boss_ref: ActorRef) -> void:
+	reset()
+	_record = record.duplicate(true)
+	boss = boss_ref.duplicate_ref()
+	_cadence = _record["interval_ticks"]
+	_applied_cadence = _cadence
+
+
+func reset() -> void:
+	boss = ActorRef.none()
+	_record = {}
+	_fight_ticks = 0
+	_phase = -1
+	_ability_due = 0
+	_enrage_stacks = 0
+	_exposed_from = -1
+	_exposed = {}
+	_guard_bps = 0
+	_guard_ids = []
+	_add_counter = 0
+
+
+## One pre-spawn step of an authored boss fight, starting it on first sight of the boss.
+## Returns the adds to enqueue.
+func drive(boss_id: StringName, boss_ref: ActorRef, session: CombatSession, result: StepResult,
+		player: ActorRef, wave: int) -> Array[WaveEntry]:
+	if not is_active():
+		start(AreaBossContent.record(boss_id), boss_ref)
+	return step(session.host(), result, player, wave,
+		func(spawn_id: StringName) -> ActorRef: return session.spawner().actor_for(spawn_id))
+
+
+func is_active() -> bool:
+	return not _record.is_empty()
+
+
+## 1-based phase for read models; 0 before the fight.
+func phase() -> int:
+	return _phase + 1
+
+
+func is_exposed(tick: int) -> bool:
+	return _exposed_from >= 0 and tick >= _exposed_from and tick < _exposed_from + int(_exposed["ticks"])
+
+
+## Returns the adds to schedule now. `actor_of` maps a spawn id to its actor.
+func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
+		actor_of: Callable) -> Array[WaveEntry]:
+	var adds: Array[WaveEntry] = []
+	var state := host.actor_state(boss)
+	if not is_active() or state == null or not state.is_alive():
+		return adds
+	_fight_ticks += 1
+	_watch_exposed(result)
+	var phases: Array = _record["phases"]
+	# One hit can cross several thresholds; each phase still enters once, in order.
+	while _phase + 1 < phases.size() and state.hp() * StatRegistry.BPS <= state.max_hp() * int(phases[_phase + 1]["enter_hp_bps"]):
+		_phase += 1
+		_enter(phases[_phase], wave, adds)
+	_update_stats(host, state)
+	_update_mitigation(host, result.tick, actor_of, adds)
+	if _phase >= 0 and _fight_ticks >= _ability_due:
+		if host.request_scripted_action(boss, player, phases[_phase]["ability"]) == &"":
+			_ability_due = _fight_ticks + int(phases[_phase]["every_ticks"])
+	return adds
+
+
+func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
+	var every: int = data["every_ticks"]
+	# The first cast waits one interval; a faster phase never delays a due cast.
+	_ability_due = _fight_ticks + every if _phase == 0 else mini(_ability_due, _fight_ticks + every)
+	_cadence = data.get("interval_ticks", _cadence)
+	var group: Dictionary = data.get("adds", {})
+	if group.is_empty():
+		return
+	for index: int in int(group["count"]):
+		var entry := WaveEntry.create(StringName("w%dc0add%d" % [wave, _add_counter]),
+			group["archetype_id"], group["scale_wave"])
+		_add_counter += 1
+		entry.edge = index % AreaBossContent.ADD_EDGE_COUNT
+		entry.bypass_cap = true
+		adds.append(entry)
+		if data.has("guard_reduction_bps"):
+			_guard_bps = data["guard_reduction_bps"]
+			_guard_ids.append(entry.spawn_id)
+
+
+func _watch_exposed(result: StepResult) -> void:
+	for event: SimEvent in result.events:
+		if event.type != SimEvent.ACTION_STARTED or not event.actor.equals(boss):
+			continue
+		var data: Dictionary = _record["actions"].get(event.action_def_id, {})
+		if data.has("exposed"):
+			_exposed = data["exposed"]
+			_exposed_from = event.area_impact_tick
+
+
+## Takes effect from the next tick. Adds returned this step are not registered yet.
+func _update_mitigation(host: SimulationHost, tick: int, actor_of: Callable,
+		scheduled: Array[WaveEntry]) -> void:
+	var exposed := is_exposed(tick)
+	host.set_actor_damage_taken(boss, int(_exposed["damage_taken_bps"]) if exposed else StatRegistry.BPS)
+	var frontal: Dictionary = _record.get("frontal", {})
+	if frontal.is_empty():
+		return
+	var reduction: int = frontal["reduction_bps"]
+	var guarded := not scheduled.is_empty() and not _guard_ids.is_empty()
+	for spawn_id: StringName in _guard_ids:
+		guarded = guarded or host.actor_state(actor_of.call(spawn_id)) != null
+	if exposed:
+		reduction = 0
+	elif guarded:
+		reduction = _guard_bps
+	host.set_actor_frontal_reduction(boss, reduction, frontal["arc_degrees"])
+
+
+func _update_stats(host: SimulationHost, state: ActorCombatState) -> void:
+	var stacks := 0
+	if _fight_ticks >= AreaBossContent.SOFT_ENRAGE_START_TICKS:
+		@warning_ignore("integer_division")
+		stacks = 1 + (_fight_ticks - AreaBossContent.SOFT_ENRAGE_START_TICKS) / AreaBossContent.SOFT_ENRAGE_STEP_TICKS
+	var cadence_changed := _applied_cadence != _cadence
+	if stacks == _enrage_stacks and not cadence_changed:
+		return
+	var rows: Array[TypedStatContribution] = []
+	if stacks > 0:
+		for entry: Array in [[StatRegistry.PHYSICAL_ATK, "patk"], [StatRegistry.MAGIC_ATK, "matk"]]:
+			@warning_ignore("integer_division")
+			var bonus: int = int(_record[entry[1]]) * AreaBossContent.SOFT_ENRAGE_ATK_BPS * stacks / StatRegistry.BPS
+			rows.append(TypedStatContribution.create(&"soft_enrage", entry[0], StatRegistry.FLAT, bonus))
+	_enrage_stacks = stacks
+	if host.queue_stat_change_v101(boss, state.level(), rows, _cadence if cadence_changed else 0) == &"":
+		_applied_cadence = _cadence

@@ -17,7 +17,6 @@ const DURABLE: StringName = &"durable"
 const BOSS_FIRST: StringName = &"boss_first"
 
 const HOLD_CAP_TICKS: int = 30  # 0.5 s at 60 ticks/s; owner intent is that the skill fires when ready
-const BOSS_IDS: Array[StringName] = [WaveFixture.BOSS_PROFILE]
 
 const RULES: Dictionary = {
 	&"slingshot": {"mode": DURABLE, "hold_cap_ticks": HOLD_CAP_TICKS},
@@ -31,7 +30,7 @@ static func rule_for(family: StringName) -> Dictionary:
 
 
 static func is_boss(definition_id: StringName) -> bool:
-	return BOSS_IDS.has(definition_id)
+	return AreaCatalog.is_boss_id(definition_id)
 
 
 ## `rows` are in-range living hostiles in ascending actor id:

@@ -19,7 +19,7 @@ static var _durable_catalog: AreaCatalog
 ## The area rows a v4 save carries (every populated area), shared by persistence and readers.
 static func durable_catalog() -> AreaCatalog:
 	if _durable_catalog == null:
-		_durable_catalog = AreaCatalog.production()
+		_durable_catalog = AreaCatalog.shared()
 	return _durable_catalog
 
 ## The v4 world block of a new character.
