@@ -181,3 +181,9 @@ Proposed IDs continue DECISIONS.md. All numbers are temporary fixture values.
 - Apply class profile and core rows in `v101_loadout_transaction.gd`, `v101_w2_playtest_policy.gd` and `v101_profile_runtime.gd`.
 - `game/application/composition/v101_w2_mastery_reward_credit.gd` rejects a level cap other than 30. Add it to W3-05 owned paths, or D54 mastery cannot advance.
 - Nit: add a `promoted_from_level = 1` rejection case to `test_rank1_growth.gd`.
+
+## 7. Follow-ups from the W3-03 review
+
+- **W3-05 owns the skill-point wiring:** level-up never writes `skill_points`, so a Rank I row above Lv.30 would be rejected by `SkillPointLedger`. Commit `earned_for(...) - spent`, remove the Rank I SP add in `game/domain/milestones/milestone_rules.gd` (conflicts with D50) and update `test_milestones.gd`. Both files join its owned paths.
+- Any W3-06 codec equality check on skill points lands after that fix.
+- Nits: `skill_point_ledger.gd` rejects a non-capstone when `books_available` is negative; the bonus-area rule is duplicated with the milestone catalog.
