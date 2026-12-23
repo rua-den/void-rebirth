@@ -33,6 +33,11 @@ var _warn: StringName = &""
 var _wallet_max: bool = false
 ## The newest found item the card may show; a loss retires every earlier one.
 var _card_item: Dictionary = {}
+## Items lying on the arena floor, and whether the refused drops went there instead of being lost.
+var _on_floor: bool = false
+var _floor_count: int = 0
+## The runtime keeps this many floor items; the oldest goes first.
+const FLOOR_CAP: int = 20
 ## The last item a Pack refused or could not store, when the caller names it.
 var _lost: Dictionary = {}
 ## Drops refused since the Pack last had room. It outlives the chip window on purpose.
@@ -50,7 +55,7 @@ var _revision: int = 0
 ## `item` is `{}` or `{id, family, name}`, plus optional `icon` (Texture2D), `quality` and `worn`. `warn` is one of the WARN_* ids or empty.
 ## `wallet_capped` reports the wallet limit beside a loss warning.
 func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, gold: int, cogs: int,
-		warn: StringName = &"", wallet_capped: bool = false) -> void:
+		warn: StringName = &"", wallet_capped: bool = false, on_floor: bool = false) -> void:
 	if _last_msec < 0 or now_msec - _last_msec > WINDOW_MSEC or now_msec - _first_msec > MAX_SPAN_MSEC:
 		_reset()
 		_first_msec = now_msec
@@ -62,6 +67,7 @@ func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, 
 	_gold += maxi(0, gold)
 	_cogs += maxi(0, cogs)
 	if warn == WARN_FULL:
+		_on_floor = on_floor
 		_full_count += 1
 		if _full_count == 1:
 			_full_item = item
@@ -108,6 +114,7 @@ func note_room() -> void:
 	if _full_count > 0:
 		_full_count = 0
 		_full_item = {}
+		_on_floor = false
 		_full_unnamed = false
 		_full_held = false
 		_revision += 1
@@ -132,9 +139,21 @@ func release_loss(now_msec: int) -> bool:
 	return true
 
 
+## The committed number of floor items, from the read model.
+func note_floor(count: int) -> void:
+	if count != _floor_count:
+		_floor_count = count
+		if _on_floor:
+			_revision += 1
+
+
 func pack_loss_text() -> String:
 	if _full_count == 0:
 		return ""
+	if _on_floor:
+		if _floor_count >= FLOOR_CAP:
+			return "Pack full  ·  %d on the floor, oldest goes next" % _floor_count
+		return "Pack full" if _floor_count == 0 else "Pack full  ·  %d on the floor" % _floor_count
 	return "Pack full  ·  %d %s lost" % [_full_count, "item" if _full_count == 1 else "items"]
 
 
@@ -201,7 +220,8 @@ func _card(now_msec: int) -> Dictionary:
 	var item: Dictionary = _full_item if full else (_lost if lost else _card_item)
 	var quality := String(item.get("quality", ""))
 	var tint: Color = GearIcon.QUALITY_TINTS.get(quality, VoidTokens.DANGER if lost else VoidTokens.INK)
-	var line := "%s, lost" % _warn_text(WARN_FULL if full else _warn) if lost else "Found"
+	var fate := "on the floor" if full and _on_floor else "lost"
+	var line := "%s, %s" % [_warn_text(WARN_FULL if full else _warn), fate] if lost else "Found"
 	if not lost and not quality.is_empty():
 		line += " · " + quality.capitalize()
 	var art: Variant = item.get("icon")

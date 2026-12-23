@@ -26,6 +26,9 @@ const UiMotion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const NextGoalModel = preload("res://game/presentation/hud/next_goal_model.gd")
 const NextGoalBanner = preload("res://game/presentation/hud/next_goal_banner.gd")
 const LoopToast = preload("res://game/presentation/hud/loop_toast.gd")
+const FloorLootPicker = preload("res://game/presentation/hud/floor_loot_picker.gd")
+## Width of the pick-up-all button, kept free beside the run controls.
+const _PICK_ALL_WIDTH: float = 250.0
 ## Menu rows breathe; combat rows stay close so the arena keeps its height.
 const _MENU_ROW_GAP: int = 28
 const _COMBAT_ROW_GAP: int = 8
@@ -134,6 +137,8 @@ var _combat_goal: NextGoalBanner
 var _menu_goal: NextGoalBanner
 var _traced_goal: String = ""
 var _loop_toast: LoopToast
+var _floor_picker: FloorLootPicker
+var _pick_all_count: int = -1
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -147,7 +152,7 @@ func _ready() -> void:
 	if binding.is_valid() and (profile_store != null or v101_profile_runtime != null):
 		# The product route plays every populated area; injected fixtures keep the Area 01 catalog.
 		var areas: WorldCatalog = AreaCatalog.live() if _product_composed_runtime else null
-		_game = MvpGame.new(profile_store, areas, null, Callable(), v101_profile_runtime)
+		_game = _create_game(areas)
 		_game.async_boundary_checkpoint = _product_composed_runtime
 		_game.state_changed.connect(_on_state_changed)
 		_game.simulation_advanced.connect(_on_simulation_advanced)
@@ -178,6 +183,11 @@ func _ready() -> void:
 	_refresh(_game.get_read_model(), true)
 	_game.resume_on_launch() # Refused unless the player opted in; the default stays on the menu.
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+
+
+## The one facade construction; a test adapter may return a stand-in.
+func _create_game(areas: WorldCatalog) -> MvpGame:
+	return MvpGame.new(profile_store, areas, null, Callable(), v101_profile_runtime)
 
 
 func _launch_user_args() -> PackedStringArray:
@@ -507,6 +517,13 @@ func _build_shell() -> void:
 	_toast_strip = ToastStrip.new()
 	_status_toast.add_child(_toast_strip)
 	_status = _toast_strip.text_label
+	# Over the HUD containers for the pointer only; popups and panels added later stay above it.
+	_floor_picker = FloorLootPicker.new()
+	_floor_picker.z_index = 405
+	add_child(_floor_picker)
+	_floor_picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_floor_picker.bind(_arena_view, _arena_view.floor_loot_layer(), _content)
+	_floor_picker.picked.connect(_pick_up_floor_loot)
 	# Above the arena, below every piece of UI.
 	_low_hp = LowHpVignette.new()
 	_low_hp.z_index = 390
@@ -740,6 +757,9 @@ func _apply_arena_camera() -> void:
 		return
 	_arena_view.scale = Vector2.ONE * _camera.current_scale()
 	_arena_view.position = _camera.current_position()
+	_arena_view.floor_loot_layer().set_view_scale(_camera.target_scale())
+	if _floor_picker != null:
+		_floor_picker.refresh()
 
 
 func _toggle_inventory() -> void:
@@ -747,6 +767,7 @@ func _toggle_inventory() -> void:
 	_inventory_open = not _inventory_open
 	if not _inventory_open:
 		_inspected_item = ""
+		_clear_pack_salvage()
 	if _inventory_panel != null and not _inventory_open:
 		_inventory_panel.hide()
 	if _pack_popup != null and not _inventory_open:
@@ -854,10 +875,7 @@ func _on_state_changed(model: Dictionary) -> void:
 	var current_rank_scope: Dictionary = model.get("w2_rank1_scope", {})
 	if not _rank_picker_scope.is_empty() and not RankMenu.matches_scope(current_rank_scope, _rank_picker_scope):
 		_reset_rank_picker()
-	if not _salvage_prompt.is_empty() and (current_state != "MENU"
-			or String(_salvage_prompt["character_id"]) != current_character
-			or int(_salvage_prompt["revision"]) != int(model.get("profile_revision", -1))
-			or not _pack_has_item(model, String(_salvage_prompt["item_id"]))):
+	if not _salvage_prompt.is_empty() and not _salvage_prompt_holds(model):
 		_clear_pack_salvage()
 	var profile_boundary: bool = not previous_state.is_empty() and previous_character != current_character
 	if profile_boundary or (not _new_pack_item.is_empty() and not _pack_has_item(model, _new_pack_item)):
@@ -939,6 +957,18 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 				if not is_player_death: _playtest_event_logs += 1
 
 
+## A menu confirmation lasts while its revision does. In a run every kill moves the revision, so it
+## lasts while the attempt, the character and the item do.
+func _salvage_prompt_holds(model: Dictionary) -> bool:
+	if (String(_salvage_prompt["character_id"]) != String(model.get("selected_character_id", ""))
+			or not _pack_has_item(model, String(_salvage_prompt["item_id"]))):
+		return false
+	var state := String(model.get("app_state", ""))
+	if bool(_salvage_prompt.get("in_run", false)):
+		return state in ["RUNNING", "PAUSED"] and int(model.get("attempt_id", -1)) == int(_salvage_prompt["attempt_id"])
+	return state == "MENU" and int(_salvage_prompt["revision"]) == int(model.get("profile_revision", -1))
+
+
 static func _pack_has_item(model: Dictionary, id: String) -> bool:
 	for item: Dictionary in model.get("inventory", []):
 		if String(item.get("item_instance_id", "")) == id:
@@ -976,7 +1006,8 @@ func _on_event(event: Dictionary) -> void:
 		elif loot == "rejected":
 			var full: bool = event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL)
 			if full or _last_model.get("w2_reward_mode") != "approved_trial":
-				earned += "  ·  INVENTORY FULL — %s LOST" % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
+				earned += ("  ·  INVENTORY FULL — %s ON THE FLOOR" if event.has("loot_floor_id")
+					else "  ·  INVENTORY FULL — %s LOST") % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
 			else:
 				earned += "  ·  LOOT NOT STORED"
 		if _last_model.get("w2_reward_mode") == "approved_trial":
@@ -1012,7 +1043,7 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 		warn = ToastChips.WARN_FULL if _pack_refused(event) else ToastChips.WARN_NOT_STORED
 	var capped := int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0
 	_toast_chips.push_reward(Time.get_ticks_msec(), int(event.get("exp", 0)), int(event.get("exp_scale", 1)),
-		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn, capped)
+		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn, capped, event.has("loot_floor_id"))
 	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
 	_update_status(_last_model)
 
@@ -1038,6 +1069,7 @@ func _note_pack_room(model: Dictionary) -> void:
 func _update_pack_loss(model: Dictionary) -> void:
 	if _toast_strip == null:
 		return
+	_toast_chips.note_floor(model.get("floor_loot", []).size())
 	_toast_strip.call("set_pack_loss", "" if String(model.get("app_state", "")) == "MENU" \
 		else _toast_chips.pack_loss_text(), _toast_chips.lost_count() == 1)
 
@@ -1060,6 +1092,8 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	if command == &"loop_advance" and reason == &"area_not_open":
 		_set_feedback(_game.last_message) # Nothing failed to save; say it as the game did.
 		return
+	if command in [&"pick_up_floor_loot", &"pick_up_all_floor_loot"]:
+		return # Said once, from the returned result.
 	if command == &"w2_weapon_active":
 		_set_feedback(_weapon_active_rejection(reason))
 		return
@@ -1071,7 +1105,8 @@ func _rejection_text(command: StringName, reason: StringName) -> String:
 	var verbs: Dictionary = {&"equip": "equip that item", &"unequip": "unequip that item",
 		&"deposit": "store that item", &"withdraw": "take that item", &"stash": "move that item",
 		&"discard": "discard that item", &"confirm_discard": "discard that item",
-		&"request_pack_salvage": "salvage that item", &"confirm_pack_salvage": "salvage that item"}
+		&"request_pack_salvage": "salvage that item", &"confirm_pack_salvage": "salvage that item",
+		&"salvage_pack_now": "salvage that item"}
 	if not verbs.has(command):
 		return "%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()]
 	match reason:
@@ -1230,7 +1265,7 @@ func _make_layout_signature(model: Dictionary) -> String:
 	shape["menu_inventory_open"] = _menu_inventory_open
 	shape["inventory_open"] = _inventory_open
 	shape["confirm_action"] = _confirm_action
-	if _menu_inventory_open and bool(model.get("v101", false)):
+	if (_menu_inventory_open or _inventory_open) and bool(model.get("v101", false)):
 		shape["salvage_confirmation"] = _salvage_prompt.get("action_id", -1)
 	return JSON.stringify(shape)
 
@@ -1246,6 +1281,9 @@ func _update_status(model: Dictionary) -> void:
 		_expired_message = ""
 	elif not message.is_empty():
 		message = ""
+	# The run's own refusal line predates floor loot: with items on the floor, nothing was lost.
+	if message.begins_with("Inventory full") and not model.get("floor_loot", []).is_empty():
+		message = "Pack full. Drops are on the floor."
 	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
 	if _quit_stale_profile:
@@ -1635,6 +1673,7 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 	footer_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_footer.add_child(footer_gap)
+	_build_pick_all(footer_gap)
 	CombatHud.build_controls(_footer, model, _widgets, _screen_actions(), _hud_controls)
 	if bool(model.get("w2_playtest", false)) and model.get("app_state") == "RUNNING":
 		# Icon skill cluster: normal and passive tiles around the equipped weapon's active button.
@@ -1647,6 +1686,93 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 		_hud_controls["w2_active_button"] = _skill_controls["active"]
 		_hud_controls["skill_cluster"] = _skill_controls
 		_update_w2_active(model)
+
+
+## Sits at the right end of the free footer gap, so showing it moves nothing else.
+func _build_pick_all(gap: Control) -> void:
+	gap.custom_minimum_size.x = _PICK_ALL_WIDTH
+	var button := _widgets.hud_button("PICK UP ALL", "bag", _pick_up_all_floor_loot)
+	button.name = "PickUpAll"
+	button.focus_mode = Control.FOCUS_NONE
+	button.tooltip_text = "Move floor items to the Pack, oldest first, until it is full."
+	button.add_theme_constant_override("icon_max_width", 24)
+	button.visible = false
+	gap.add_child(button)
+	button.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	button.grow_vertical = Control.GROW_DIRECTION_BOTH
+	button.custom_minimum_size = Vector2(_PICK_ALL_WIDTH, 44.0)
+	button.offset_left = -_PICK_ALL_WIDTH
+	button.offset_right = 0.0
+	button.offset_top = -22.0
+	button.offset_bottom = 22.0
+	_hud_controls["pick_all"] = button
+	_pick_all_count = -1
+
+
+## Floor items and their two controls follow the committed list; an unchanged list redraws nothing.
+func _update_floor_loot(model: Dictionary) -> void:
+	if _arena_view == null:
+		return
+	var rows: Array = model.get("floor_loot", [])
+	var playing := String(model.get("app_state", "")) in ["RUNNING", "PAUSED"]
+	var changed := _arena_view.floor_loot_layer().set_items(rows)
+	if _floor_picker != null:
+		_floor_picker.set_enabled(playing and not _inventory_open and not rows.is_empty())
+		if changed:
+			_floor_picker.refresh()
+	var button: Button = _hud_controls.get("pick_all")
+	if button == null:
+		return
+	button.visible = playing and not _inventory_open and not rows.is_empty()
+	if rows.size() != _pick_all_count:
+		_pick_all_count = rows.size()
+		button.text = "PICK UP ALL (%d)" % rows.size()
+
+
+func _pick_up_floor_loot(floor_id: int) -> void:
+	if not _profile_ready or not _game.has_method(&"pick_up_floor_loot"):
+		return
+	var item_name := _arena_view.floor_loot_layer().item_name(floor_id)
+	var result: Dictionary = _game.call(&"pick_up_floor_loot", floor_id)
+	if bool(result.get("accepted", false)):
+		_after_pickup(String(result.get("item_instance_id", "")), "Picked up %s." % item_name)
+	else:
+		_set_feedback(_floor_rejection(StringName(result.get("reason", ""))))
+		_refresh(_current_read_model())
+
+
+func _pick_up_all_floor_loot() -> void:
+	if not _profile_ready or not _game.has_method(&"pick_up_all_floor_loot"):
+		return
+	var result: Dictionary = _game.call(&"pick_up_all_floor_loot")
+	if bool(result.get("accepted", false)):
+		var left := int(result.get("left", 0))
+		var said := "Picked up %d." % int(result.get("picked", 0))
+		if left > 0:
+			said += " Pack full: %d still on the floor." % left
+		_after_pickup("", said)
+	else:
+		_set_feedback(_floor_rejection(StringName(result.get("reason", ""))))
+		_refresh(_current_read_model())
+
+
+func _after_pickup(item_id: String, said: String) -> void:
+	if not item_id.is_empty():
+		_new_pack_item = item_id
+	if _audio != null:
+		_audio.play_ui(&"confirm")
+	_refresh(_current_read_model())
+	_set_feedback(said)
+
+
+static func _floor_rejection(reason: StringName) -> String:
+	match reason:
+		&"pack_full":
+			return "Pack full. Salvage an item to make room."
+		&"floor_item_gone":
+			return "That item is gone."
+	return "Cannot pick up right now."
 
 
 func _request_w2_active() -> void:
@@ -1699,7 +1825,11 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 		inventory_model["stash"] = v101_profile_runtime.stash_projection()
 		inventory_model["salvage_confirmation"] = _salvage_prompt
 	var actions := _screen_actions()
-	if _profile_ready and v101_profile_runtime != null and String(model.get("app_state", "")) == "MENU":
+	var run_salvage := _profile_ready and _run_salvage(String(model.get("app_state", "")))
+	if run_salvage:
+		inventory_model = model.duplicate()
+		inventory_model["salvage_confirmation"] = _salvage_prompt
+	if run_salvage or (_profile_ready and v101_profile_runtime != null and String(model.get("app_state", "")) == "MENU"):
 		actions["request_pack_salvage"] = _request_pack_salvage
 		actions["confirm_pack_salvage"] = _confirm_pack_salvage
 		actions["cancel_pack_salvage"] = _cancel_pack_salvage
@@ -1740,7 +1870,7 @@ func _inspect_inventory_item(id: String, character: StringName) -> void:
 		_clear_pack_salvage()
 	var detail := v101_profile_runtime.inspect_item(StringName(id), character, in_menu)
 	_inspected_item = id if not detail.is_empty() else ""
-	if in_menu and not detail.is_empty():
+	if not detail.is_empty() and (in_menu or _run_salvage(String(_last_model.get("app_state", "")))):
 		detail["salvage_quote"] = _game.quote_pack_salvage(StringName(id), character,
 			int(_last_model.get("profile_revision", -1)))
 	_inventory_inspection.call(detail)
@@ -1748,21 +1878,73 @@ func _inspect_inventory_item(id: String, character: StringName) -> void:
 		_refresh(_current_read_model())
 
 
+## Salvage in a run needs a runtime that offers it (the same one that offers the one-click path).
+func _run_salvage(app_state: String) -> bool:
+	return (app_state in ["RUNNING", "PAUSED"] and v101_profile_runtime != null
+		and _game != null and _game.has_method(&"salvage_pack_now"))
+
+
+## Bronze salvages at once; every other quality asks first.
+func _needs_salvage_confirmation(quote: Dictionary) -> bool:
+	return not _game.has_method(&"salvage_pack_now") or bool(quote.get("needs_confirmation", true))
+
+
+func _pack_open() -> bool:
+	return _menu_inventory_open if String(_last_model.get("app_state", "")) == "MENU" else _inventory_open
+
+
+## The menu checks the quoted revision exactly; in a run it moves with every kill.
+func _salvage_revision(quote: Dictionary) -> int:
+	if String(_last_model.get("app_state", "")) == "MENU":
+		return int(quote["revision"])
+	return int(_current_read_model().get("profile_revision", -1))
+
+
 func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:
-	if (quote.is_empty() or not _menu_inventory_open or not _salvage_prompt.is_empty()
+	if (quote.is_empty() or not _pack_open() or not _salvage_prompt.is_empty()
 			or _inspected_item != String(quote.get("item_id", ""))):
 		return
-	var result := _game.request_pack_salvage(quote["item_id"], quote["character_id"], quote["revision"])
+	if not _needs_salvage_confirmation(quote):
+		_salvage_now(quote)
+		return
+	var result := _game.request_pack_salvage(quote["item_id"], quote["character_id"], _salvage_revision(quote))
 	if not result.get("accepted", false):
 		_set_feedback("Could not open salvage. Pick the item again.")
 		_show_pack_feedback(false)
 		return
-	_salvage_prompt = result["quote"]
+	_salvage_prompt = result["quote"].duplicate()
+	_salvage_prompt["in_run"] = String(_last_model.get("app_state", "")) != "MENU"
+	_salvage_prompt["attempt_id"] = int(_last_model.get("attempt_id", -1))
 	_salvage_opener_rect = opener_rect
 	_salvage_swallow_pointer = false
 	_refresh(_current_read_model())
 	# A rebuild can restore last focus first; Cancel must get the final default.
 	call_deferred("_restore_focus", "CancelPackSalvage")
+
+
+func _salvage_now(quote: Dictionary) -> void:
+	var result: Dictionary = _game.call(&"salvage_pack_now", quote["item_id"], quote["character_id"],
+		_salvage_revision(quote))
+	_finish_salvage(quote, result, int(result.get("gold", 0)), int(result.get("cogs", 0)))
+
+
+func _finish_salvage(quote: Dictionary, result: Dictionary, gold: int, cogs: int) -> void:
+	var accepted := bool(result.get("accepted", false))
+	_refresh(_current_read_model())
+	if accepted:
+		if _audio != null:
+			_audio.play_ui(&"confirm")
+		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
+			String(quote["item_id"]).trim_prefix("item_"), gold, cogs])
+	elif result.get("reason") == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
+		_set_feedback("Keep a weapon that a Base character can equip.")
+	elif result.get("reason") == &"salvage_wallet_limit":
+		_set_feedback("Wallet has no room for the payout. Item kept.")
+	elif result.get("reason") == &"salvage_stale":
+		_set_feedback("Pack changed. Item kept; select it again.")
+	else:
+		_set_feedback("Salvage was not saved. Item kept; try again.")
+	_show_pack_feedback(accepted)
 
 
 func _clear_pack_salvage() -> void:
@@ -1785,29 +1967,14 @@ func _cancel_pack_salvage(token: int) -> void:
 
 
 func _confirm_pack_salvage(token: int) -> void:
-	if not _menu_inventory_open or token != int(_salvage_prompt.get("action_id", -1)):
+	if not _pack_open() or token != int(_salvage_prompt.get("action_id", -1)):
 		return
 	var quote := _salvage_prompt
 	_reset_pack_salvage_prompt()
 	var result := _game.confirm_pack_salvage(token)
-	var accepted := bool(result.get("accepted", false))
-	if not accepted:
+	if not bool(result.get("accepted", false)):
 		_game.cancel_pack_salvage(token)
-	_refresh(_current_read_model())
-	if accepted:
-		if _audio != null:
-			_audio.play_ui(&"confirm")
-		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
-			String(quote["item_id"]).trim_prefix("item_"), quote["gold"], quote["cogs"]])
-	elif result.get("reason") == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
-		_set_feedback("Keep a weapon that a Base character can equip.")
-	elif result.get("reason") == &"salvage_wallet_limit":
-		_set_feedback("Wallet has no room for the payout. Item kept.")
-	elif result.get("reason") == &"salvage_stale":
-		_set_feedback("Pack changed. Item kept; select it again.")
-	else:
-		_set_feedback("Salvage was not saved. Item kept; try again.")
-	_show_pack_feedback(accepted)
+	_finish_salvage(quote, result, int(quote["gold"]), int(quote["cogs"]))
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:
@@ -1817,4 +1984,5 @@ func _update_dynamic_hud(model: Dictionary) -> void:
 			String(model.get("app_state", "")) == "PAUSED" or bool(model.get("presentation_paused", false)))
 	_hud_controls["reduced_effects"] = reduced
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
+	_update_floor_loot(model)
 	_update_w2_active(model)

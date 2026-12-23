@@ -10,6 +10,7 @@ const TelegraphLayer = preload("res://game/presentation/fx/telegraph_layer.gd")
 const BossCatalog = preload("res://game/presentation/enemies/boss_catalog.gd")
 const GroundRing = preload("res://game/presentation/fx/player_ground_ring.gd")
 const BossRim = preload("res://game/presentation/fx/player_boss_rim.gd")
+const FloorLootLayer = preload("res://game/presentation/arena/floor_loot_layer.gd")
 ## Reach beyond the boss radius that still counts as standing on the boss.
 const _RIM_MARGIN: float = 40.0
 ## Room a floating reward label needs below the arena's top edge.
@@ -35,6 +36,7 @@ var _telegraphs := TelegraphLayer.new()
 var _fx_layer := FxLayer.new()
 var _ground_ring := GroundRing.new()
 var _boss_rim := BossRim.new()
+var _floor_loot := FloorLootLayer.new()
 var _boss_snapshot: CombatantSnapshot
 ## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
 var audio: AudioDirector
@@ -55,6 +57,10 @@ var _contact_fallbacks: int = 0
 func _init() -> void:
 	_floor_art.show_behind_parent = true
 	add_child(_floor_art)
+	# Floor loot lies on the floor: every ring, telegraph and body draws over it.
+	_floor_loot.name = "FloorLoot"
+	_floor_loot.show_behind_parent = true
+	add_child(_floor_loot)
 	_ground_ring.name = "PlayerGroundRing"
 	_ground_ring.show_behind_parent = true
 	_ground_ring.visible = false
@@ -82,6 +88,7 @@ func _ready() -> void:
 func _update_floor() -> void:
 	_floor_art.set_bounds(Rect2(-arena.half_extents, arena.half_extents * 2.0))
 	_fx_layer.text_ceiling = -arena.half_extents.y + _TEXT_HEADROOM
+	_floor_loot.set_bounds(Rect2(-arena.half_extents, arena.half_extents * 2.0))
 
 
 ## Stores the host's independent value snapshot and requests a redraw.
@@ -476,6 +483,7 @@ func clear_presentation() -> void:
 	_fx_layer.clear()
 	_enemy_layer.clear()
 	_telegraphs.clear()
+	_floor_loot.clear()
 	_fx_player_id = -1
 	_fx_boss_id = -1
 	_previous_snapshot = null
@@ -498,6 +506,10 @@ func retain_terminal_presentation() -> void:
 ## Arena dressing for the run's area. Bounds and geometry never change.
 func set_area(area_id: StringName) -> void:
 	_floor_art.set_area(area_id)
+
+
+func floor_loot_layer() -> FloorLootLayer:
+	return _floor_loot
 
 
 func telegraph_layer() -> TelegraphLayer:

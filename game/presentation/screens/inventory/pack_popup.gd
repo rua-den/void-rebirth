@@ -1117,10 +1117,16 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	var lost_drop := String(model.get("last_message", "")).to_lower().contains("inventory full")
 	if lost_drop or full:
 		var intro := "Pack full. Last drop lost." if lost_drop else "Pack full. Drops can be lost."
+		# A runtime with floor loot keeps refused drops in the arena instead.
+		var floor_keeps := model.has("floor_loot")
+		if floor_keeps:
+			intro = "Pack full. Drops stay on the floor."
 		var how := (" Return to Menu to store an item in Shared Stash. Weapon SWAP still works in place." if live
 			else " Store an item in Shared Stash to make space." if show_stash and not stash_full
 			else " Shared Stash is also full." if show_stash else "")
 		var long := ("Pack full. The last drop was lost." if lost_drop else "Pack full. New drops can be lost.") + how
+		if floor_keeps:
+			long = intro + how
 		middle.add_child(_notice(intro, long, true, "chest", "TypedPackCapacityHint"))
 	var guide_text := ""
 	var guide_tip := ""
@@ -1144,7 +1150,9 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	loadout_feedback.hide()
 	middle.add_child(loadout_feedback)
 
-	var request_salvage: Callable = actions.get("request_pack_salvage", Callable()) if can_act else Callable()
+	# Gear is locked in a run, but salvage is not: the run's own action is offered when it is wired.
+	var request_salvage: Callable = actions.get("request_pack_salvage", Callable()) \
+		if can_act or (profile_ready and state in ["RUNNING", "PAUSED"]) else Callable()
 	var detail_box := _detail_card(view, widgets, request_salvage.is_valid())
 	middle.add_child(detail_box)
 	var salvage_prompt: Dictionary = model.get("salvage_confirmation", {}) if request_salvage.is_valid() else {}

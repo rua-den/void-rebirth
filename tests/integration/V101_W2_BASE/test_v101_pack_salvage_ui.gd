@@ -4,6 +4,15 @@ const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIR := "user://saves_v101/w2_salvage_ui_test/"
 const STOCK := "user://saves/w2_salvage_ui_test/"
+
+
+## The pilot Pack holds only Bronze, which now salvages in one click (covered in
+## V101_LOOP_FLOOR_LOOT_UI). This drives the confirmation that Silver and Gold still use.
+class ConfirmingMain extends "res://tests/support/v101_mvp_scene_fixture.gd":
+	func _needs_salvage_confirmation(_quote: Dictionary) -> bool:
+		return true
+
+
 var _main: Control
 var _viewport: SubViewport
 var _store: ProfileSaveStore
@@ -47,7 +56,7 @@ func _open(size: Vector2i, stock: bool = false) -> void:
 		var pilot := V101ConquestRewards.create_representative_pilot(_catalog, diag)
 		_runtime = V101ProfileRuntime.create(_store, _catalog, diag, pilot)
 		assert_not_null(_runtime, diag.summary())
-	_main.set_script(Fixture)
+	_main.set_script(ConfirmingMain)
 	assert_true(bool(_main.call("inject_fixture", _store if stock else null, _runtime if not stock else null)))
 	_viewport.add_child(_main)
 	_game = _main.get("_game")
@@ -286,7 +295,9 @@ func test_equip_stash_and_live_detail_never_offer_salvage() -> void:
 	assert_false(_game.confirm_pack_salvage(token).accepted)
 	await _click("CombatInventory")
 	await _click("Item_item_2")
-	assert_null(_control("OpenPackSalvage"))
+	# Salvage works in a run too, once the runtime offers it; the old menu token stays dead.
+	var offered := _control("OpenPackSalvage")
+	assert_eq(offered != null and offered.is_visible_in_tree(), _game.has_method(&"salvage_pack_now"))
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_has(_runtime.inventory_ids(), &"item_2")
 	assert_eq(_runtime.selected_row()["wallet"], {"gold": "0", "cogs": "0"})

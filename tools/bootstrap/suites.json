@@ -740,6 +740,14 @@
         "tests/integration/V101_LOOP_BOUNTY/test_first_clear_item.gd",
         "tests/unit/V101_LOOP_BOUNTY/test_bounty_board.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_FLOOR_LOOT_UI",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_floor_items.gd",
+        "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_floor_text.gd",
+        "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_run_salvage.gd"
+      ]
     }
   ]
 }
