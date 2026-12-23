@@ -54,6 +54,18 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 | V101-D42 | A claim toast is shown when the claim is applied, before the save. A failed save shows its own notice, and the next successful save writes the claim. |
 | V101-D43 | The fallback targets of the experience and prospector bounties (B10, B11) scale by M(area) when no farm rate is recorded (LOOP_SYSTEMS 4.3). The reward formula is unchanged and still scales by M(area) (4.4). Cards already drawn keep their target. |
 | V101-D44 | EXT-05, owner confirmed 2026-12-23: the Foundation Boss is the Area 03 boss, Quarry Colossus. A Warden clear on its own gives no promotion credit. A save that already holds the Warden credit keeps it. |
+| V101-D45 | W3 starts on `integration/w3-rank1`. Wave 2 waits for a W2 review with no open must-fix and a full gate PASS; W3 does not merge into `main` before that and a recorded pacing result. A simulated bot result does not turn WP13 into PASS. |
+| V101-D46 | Class resources are stored in hundredths, capacity 10000; row keys and class values as in W3_PLAN. |
+| V101-D47 | Resource generation runs once per tick after impacts and before deaths; per action impact, not per target; class actives, splash and zone pulses give no hit gain. |
+| V101-D48 | Class growth starts at Lv.31 inside `StatCalculator`; half points land on even levels. Rows and oracles in W3_PLAN. |
+| V101-D49 | Rank I uses the same XP curve with level cap 80; the Base table is unchanged. |
+| V101-D50 | Skill ids are `<class>_<skill>` in snake_case. A full tree costs 90 SP. Points are derived from level and cleared Areas 04-08, maximum 55. |
+| V101-D51 | At most two class-active slots, menu-only. Save stays v4 in waves 1-2; capstones and respec are not offered before v5. |
+| V101-D52 | The 30-tick warning minimum applies to enemy sources only; `ActionDef.MAX_IMPACTS` rises to 18. |
+| V101-D53 | Typed statuses do not stack (keep larger magnitude and later expiry); Slow affects movement only; bosses ignore Stun and take half Slow. |
+| V101-D54 | First Rank I version plays Areas 01-03 with the career trial weapon and no class active; the banked EXP reserve stays banked. |
+
+V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).
 
 ## Locked roster
 | Profession | Trial family (Base) | Additional profession families |
