@@ -1,6 +1,6 @@
 # W2 web playtest
 
-Base: `e3b6a22563342d90e61cc6dd326be8fd396ffb24` on `develop/v1.0.1`.
+Export preset: "Web Playtest". The packer rewrites the Godot 4.8 template and stops if the template text changed.
 Use official Godot 4.8 (6b1d9928d) and the matching export templates.
 
 ```sh
@@ -22,4 +22,10 @@ The browser release uses an exclusive Web Lock across the session because
 browsers cannot bind native UDP sockets. The checked save protocol and native
 loopback lease are otherwise retained. One active W2 tab per browser origin.
 Browser save data is local to the browser and separate from APK and W1.
-No gameplay, balance or save schema changes; no merge or release tag.
+No gameplay, balance or save schema changes; not a public release.
+
+## Limits
+
+- Keep `variant/thread_support=false`. The save lease reads the page through `JavaScriptBridge`, which works only on the main thread; with threads the checkpoint worker would report the save as busy.
+- The Web Lock excludes other tabs, not a second save store inside the same page.
+- Checked 2026-12-23: export, packing and boot to the menu in headless Edge. NOT_RUN: combat, save and reload, two tabs, touch, a real phone. A few symbols render as boxes because browsers have no system fallback font.
