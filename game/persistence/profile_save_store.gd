@@ -7,10 +7,14 @@ const TEMP_NAME := "profile.json.tmp"
 const BACKUP_NAME := "profile.json.bak"
 const CORRUPT_NAME := "profile.corrupt.json"
 const UNSUPPORTED_NAME := "profile.unsupported.json"
+## One-time byte copy of the last v2 save. Never loaded, rotated or overwritten.
+const V2_COPY_NAME := "profile.v2.json"
+const V2_COPY_TEMP_NAME := "profile.v2.json.tmp"
 const _CONTENT_UNAVAILABLE: StringName = &"content_unavailable"
 const _PROGRESSION_UNITS_UNAVAILABLE: StringName = &"progression_units_unavailable"
 const _FIRST_LOOT_POLICY_UNAVAILABLE: StringName = &"first_loot_policy_unavailable"
 const _WALLET_WIRE_UNAVAILABLE: StringName = &"wallet_wire_unavailable"
+const _LOOP_SCHEMA_UNAVAILABLE: StringName = &"loop_schema_unavailable"
 const CODE_V101_PRIOR_PRIMARY: StringName = &"verified_prior_primary_required"
 const CODE_V101_SAVE_BUSY: StringName = &"v101_save_busy"
 const CODE_V101_SAVE_CHANGED: StringName = &"v101_save_changed"
@@ -352,6 +356,8 @@ func _checkpoint_candidate(data: Dictionary, prior_primary: VerifiedV101Primary,
 		result.status = SaveResult.STATUS_IO_ERROR
 		result.diagnostics.add(ValidationResult.CODE_NULL_VALUE, "storage", save_directory, "Unable to create save directory.")
 		return result
+	if is_v101 and not _retain_previous_version(primary, backup, v101_inspections, result):
+		return result
 	var temp := save_directory + TEMP_NAME
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
@@ -394,6 +400,53 @@ func _checkpoint_candidate(data: Dictionary, prior_primary: VerifiedV101Primary,
 		# Record that layout while still holding the lease so a retry is safe.
 		_observe_v101_files()
 	return promoted
+
+
+## EXT-60: before a v4 write can rotate the v2 save away, keep its exact bytes.
+## The primary is preferred, else a valid v2 backup. False stops the write with
+## the primary and backup untouched.
+func _retain_previous_version(primary: String, backup: String, inspections: Dictionary,
+		result: SaveResult) -> bool:
+	var copy := save_directory + V2_COPY_NAME
+	if FileAccess.file_exists(copy):
+		return true
+	var source := ""
+	for path: String in [primary, backup]:
+		var inspected: Dictionary = inspections.get(path, {})
+		if inspected.get("source_version", 0) == V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION:
+			source = path
+			break
+	if source.is_empty():
+		return true
+	var temp := save_directory + V2_COPY_TEMP_NAME
+	if _interrupt("before_v2_copy"):
+		_io_failure(result, temp, "Injected interruption before the v2 copy.")
+		return false
+	var bytes := FileAccess.get_file_as_bytes(source)
+	var file := FileAccess.open(temp, FileAccess.WRITE) if not bytes.is_empty() else null
+	if file == null:
+		_io_failure(result, temp, "Unable to keep a copy of the previous save; it was not replaced.")
+		return false
+	file.store_buffer(bytes)
+	file.flush()
+	file.close()
+	if _interrupt("after_v2_copy_write"):
+		_io_failure(result, temp, "Injected interruption after writing the v2 copy.")
+		return false
+	if FileAccess.get_file_as_bytes(temp) != bytes:
+		_io_failure(result, temp, "The copy of the previous save did not match; it was not replaced.")
+		return false
+	if _interrupt("after_v2_copy_verify"):
+		_io_failure(result, temp, "Injected interruption after verifying the v2 copy.")
+		return false
+	if (FileAccess.file_exists(copy) or DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),
+			ProjectSettings.globalize_path(copy)) != OK):
+		_io_failure(result, copy, "Unable to keep a copy of the previous save; it was not replaced.")
+		return false
+	if _interrupt("after_v2_copy"):
+		_io_failure(result, copy, "Injected interruption after keeping the v2 copy.")
+		return false
+	return true
 
 
 func _promote_verified_temp(primary: String, backup: String, temp: String,
@@ -556,7 +609,7 @@ func _preflight_v101(primary: String, backup: String, diag: ValidationResult) ->
 		var inspected := _inspect_existing(path)
 		inspections[path] = inspected
 		if inspected.classification in [_CONTENT_UNAVAILABLE, _PROGRESSION_UNITS_UNAVAILABLE,
-				_FIRST_LOOT_POLICY_UNAVAILABLE, _WALLET_WIRE_UNAVAILABLE]:
+				_FIRST_LOOT_POLICY_UNAVAILABLE, _WALLET_WIRE_UNAVAILABLE, _LOOP_SCHEMA_UNAVAILABLE]:
 			diag.merge(inspected.diagnostics)
 	return inspections
 
@@ -604,7 +657,9 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 		var future_failure := ValidationResult.new()
 		future_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Future save version is unsupported and will be preserved.")
 		return {"classification": &"future", "diagnostics": future_failure, "data": {}, "notices": []}
-	if version != _wire_version:
+	var upgradable: bool = (_wire_version == V101ProfileSaveCodec.SAVE_VERSION
+		and version == V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION)
+	if version != _wire_version and not upgradable:
 		var version_failure := ValidationResult.new()
 		version_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Older or unsupported save version is unclassified and retained.")
 		return {"classification": &"unclassified", "diagnostics": version_failure, "data": {}, "notices": []}
@@ -621,6 +676,8 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 				classification = _FIRST_LOOT_POLICY_UNAVAILABLE
 			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_WALLET_WIRE):
 				classification = _WALLET_WIRE_UNAVAILABLE
+			elif diagnostics.has_code(V101ProfileSaveCodec.CODE_LOOP_SCHEMA):
+				classification = _LOOP_SCHEMA_UNAVAILABLE
 		return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
 	if candidate_validator.is_valid():
 		var candidate_issues: ValidationResult = candidate_validator.call(decoded["data"].duplicate(true))
@@ -633,7 +690,8 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 			# Existing unclassified handling preserves it on load AND checkpoint.
 			var classification: StringName = &"unclassified" if _wire_version == V101ProfileSaveCodec.SAVE_VERSION else &"corrupt"
 			return {"classification": classification, "diagnostics": diagnostics, "data": {}, "notices": decoded.get("notices", [])}
-	return {"classification": &"valid", "diagnostics": diagnostics, "data": decoded["data"], "notices": decoded.get("notices", [])}
+	return {"classification": &"valid", "diagnostics": diagnostics, "data": decoded["data"],
+		"notices": decoded.get("notices", []), "source_version": int(version)}
 
 
 func _io_failure(result: SaveResult, path: String, message: String) -> SaveResult:

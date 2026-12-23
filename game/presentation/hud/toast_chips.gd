@@ -6,6 +6,7 @@ extends RefCounted
 
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 
 ## Events closer together than this merge into one chip set.
 const WINDOW_MSEC: int = 1800
@@ -28,12 +29,18 @@ var _cogs: int = 0
 var _items: Array[Dictionary] = []
 var _overflow: int = 0
 var _warn: StringName = &""
+## The last item a Pack refused or could not store, when the caller names it.
+var _lost: Dictionary = {}
+## Drops refused since the Pack last had room. It outlives the chip window on purpose.
+var _full_count: int = 0
+var _full_item: Dictionary = {}
+var _full_msec: int = 0
 var _first_msec: int = 0
 var _last_msec: int = -1
 var _revision: int = 0
 
 
-## `item` is `{}` or `{id, family, name}`. `warn` is one of the WARN_* ids or empty.
+## `item` is `{}` or `{id, family, name}`, plus optional `icon` (Texture2D), `quality` and `worn`. `warn` is one of the WARN_* ids or empty.
 func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, gold: int, cogs: int,
 		warn: StringName = &"") -> void:
 	if _last_msec < 0 or now_msec - _last_msec > WINDOW_MSEC or now_msec - _first_msec > MAX_SPAN_MSEC:
@@ -46,14 +53,21 @@ func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, 
 		_exp_scale = maxi(1, exp_scale)
 	_gold += maxi(0, gold)
 	_cogs += maxi(0, cogs)
-	if not item.is_empty() and warn != WARN_FULL and warn != WARN_NOT_STORED:
+	if warn == WARN_FULL:
+		_full_count += 1
+		if _full_count == 1:
+			_full_item = item
+			_full_msec = now_msec
+	if not item.is_empty() and warn == WARN_NOT_STORED:
+		_lost = item
+	elif not item.is_empty() and warn != WARN_FULL:
 		var id := String(item.get("id", ""))
 		if id.is_empty() or not _items.any(func(known: Dictionary) -> bool: return String(known.get("id", "")) == id):
 			_items.append(item)
 		while _items.size() > MAX_ITEMS:
 			_items.pop_front()
 			_overflow += 1
-	if warn != &"":
+	if warn != &"" and warn != WARN_FULL:
 		_warn = warn
 
 
@@ -67,8 +81,43 @@ func revision() -> int:
 
 func clear() -> void:
 	_reset()
+	note_room()
 	_last_msec = -1
 	_revision += 1
+
+
+func lost_count() -> int:
+	return _full_count
+
+
+## The Pack has room again: the next refusal is announced in full once more.
+func note_room() -> void:
+	if _full_count > 0:
+		_full_count = 0
+		_full_item = {}
+		_revision += 1
+
+
+func pack_loss_text() -> String:
+	if _full_count == 0:
+		return ""
+	return "Pack full  ·  %d %s lost" % [_full_count, "item" if _full_count == 1 else "items"]
+
+
+## Attach the committed quality of already announced items, read from Pack rows.
+## A new revision is produced only when something was learned.
+func resolve_qualities(rows: Array) -> void:
+	for item: Dictionary in _items:
+		if item.has("quality"):
+			continue
+		for row: Variant in rows:
+			if row is Dictionary and String(row.get("item_instance_id", "")) == String(item.get("id", "")):
+				# A legacy row without quality teaches nothing and must not restart the toast.
+				var quality := String(row.get("quality_id", ""))
+				if not quality.is_empty():
+					item["quality"] = quality
+					_revision += 1
+				break
 
 
 ## Visible chips by slot id: `{slot: {icon_id, text, tint}}`. Empty when expired or nothing earned.
@@ -85,13 +134,45 @@ func view(now_msec: int) -> Dictionary:
 	for index: int in _items.size():
 		var item: Dictionary = _items[index]
 		var family := String(item.get("family", ""))
-		out["item%d" % index] = {"icon_id": Registry.weapon_id(StringName(family)) if not family.is_empty() else "item",
+		var chip := {"icon_id": Registry.weapon_id(StringName(family)) if not family.is_empty() else "item",
 			"text": "", "tint": VoidTokens.HP_GOOD}
+		if item.get("icon") is Texture2D:
+			chip["texture"] = item["icon"]
+		var quality := String(item.get("quality", ""))
+		if GearIcon.QUALITY_TINTS.has(quality):
+			chip["frame"] = GearIcon.QUALITY_TINTS[quality]
+		out["item%d" % index] = chip
 	if _overflow > 0:
 		out["more"] = {"icon_id": "", "text": "+%d" % _overflow, "tint": VoidTokens.INK_MUTED}
 	if _warn != &"":
 		out["warn"] = {"icon_id": "warning", "text": _warn_text(_warn), "tint": VoidTokens.DANGER}
+	var card := _card(now_msec)
+	if not card.is_empty():
+		out["card"] = card
 	return out
+
+
+## The large found-item card (not one of the SLOTS): the newest item, or the lost state.
+## The first refusal of a full Pack owns the card for one hold time; later ones only count.
+func _card(now_msec: int) -> Dictionary:
+	var full := _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC
+	var lost := full or _warn == WARN_NOT_STORED
+	if not lost and _items.is_empty():
+		return {}
+	var item: Dictionary = _full_item if full else (_lost if lost else _items[-1])
+	var quality := String(item.get("quality", ""))
+	var tint: Color = GearIcon.QUALITY_TINTS.get(quality, VoidTokens.DANGER if lost else VoidTokens.INK)
+	var line := "%s, lost" % _warn_text(WARN_FULL if full else _warn) if lost else "Found"
+	if not lost and not quality.is_empty():
+		line += " · " + quality.capitalize()
+	var art: Variant = item.get("icon")
+	if not art is Texture2D:
+		var family := StringName(item.get("family", ""))
+		art = GearIcon.trial_family_icon(family) if not family.is_empty() else null
+	if not art is Texture2D:
+		art = Registry.texture("warning" if item.is_empty() else "item")
+	return {"name": String(item.get("name", "Item drop")), "line": line, "tint": tint,
+		"line_tint": VoidTokens.DANGER if lost else VoidTokens.INK_MUTED, "texture": art, "lost": lost}
 
 
 ## One short plain-text line, for accessibility and tooltips.
@@ -100,7 +181,10 @@ func plain_text() -> String:
 	if _exp_raw > 0:
 		parts.append("EXP +" + Widgets.progression_points(_exp_raw, _exp_scale))
 	for item: Dictionary in _items:
-		parts.append("Found " + String(item.get("name", "item")))
+		var found := "Found " + String(item.get("name", "item"))
+		if item.get("worn", false) and not String(item.get("quality", "")).is_empty():
+			found += " (%s)" % String(item["quality"]).capitalize()
+		parts.append(found)
 	if _overflow > 0:
 		parts.append("+%d more items" % _overflow)
 	if _gold > 0:
@@ -109,6 +193,8 @@ func plain_text() -> String:
 		parts.append("Cogs +%d" % _cogs)
 	if _warn != &"":
 		parts.append(_warn_text(_warn))
+	if _full_count > 0:
+		parts.append(pack_loss_text())
 	return "  ·  ".join(parts)
 
 
@@ -130,5 +216,6 @@ func _reset() -> void:
 	_gold = 0
 	_cogs = 0
 	_items.clear()
+	_lost = {}
 	_overflow = 0
 	_warn = &""

@@ -53,7 +53,8 @@ static func _compose(diag: ValidationResult, enable_mastery: bool) -> V101Profil
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "w2_reward_playtest", "family_weights",
 			"The approved Base trial must cover all five families.")
 		return null
-	var pilot := V101ConquestRewards.create_w2_equipment_pilot(catalog, weights, diag)
+	var pilot := V101ConquestRewards.create_w2_equipment_pilot(catalog, weights, diag,
+		V101W2WearableContent.slot_weights())
 	if pilot == null or not diag.is_valid():
 		return null
 	var runtime := V101ProfileRuntime.create_playtest(policy, diag)

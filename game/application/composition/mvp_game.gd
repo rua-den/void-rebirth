@@ -19,6 +19,12 @@ const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
 const _W1_AUTOSAVE_INTERVAL_MS: int = 10_000
+## Failure lines that stop being true once an attempt runs again.
+const RUN_FAILED_LINE := "Run failed. Press RETRY, or Return to menu."
+const _RETRY_FAILED_LINE := "Could not retry the wave. Press RETRY again, or Return to menu."
+const _START_FAILED_LINE := "Could not start run. Try again."
+const _STALE_ON_RESTART: Array[String] = [RUN_FAILED_LINE, _RETRY_FAILED_LINE, _START_FAILED_LINE,
+	"Run failed. Retry or Leave.", "Could not retry run. Retry or Leave."]
 
 var profile_store: ProfileSaveStore
 var world_catalog: WorldCatalog
@@ -78,6 +84,11 @@ var _v101_weapon_epoch: int = 0
 var _v101_weapon_view_guard: RefCounted
 var _v101_live_swap: Dictionary = {}
 var _v101_live_swap_outcome: Dictionary = {}
+## Loop Director delivery; null until the composition root hosts it (typed profile only).
+var loop: LoopDelivery
+## The one place a run learns its area: (director, area_id), called before every non-retry run
+## starts. Empty on the Area 01 route; area content binds here.
+var run_area_binder: Callable
 
 
 func _init(
@@ -112,6 +123,175 @@ func _init(
 		session.clock().frame_advanced.connect(_on_v101_autosave_frame)
 		_v101.async_checkpoint_finished.connect(_on_v101_async_outcome)
 	director.conquest_event.connect(_on_conquest_event)
+
+
+## Opt-in from the composition root, before initialize(): the Director then owns the next-run
+## decision. Without it the facade behaves exactly as W2 did.
+func host_loop() -> bool:
+	if _v101 == null or _initialized or loop != null:
+		return false
+	loop = LoopDelivery.new(world_catalog, _v101)
+	loop.announced.connect(_publish_event)
+	return true
+
+
+## Frame boundary (LOOP_SYSTEMS 1.6): counts the retry countdown down and runs the Director's
+## pending command. Nothing runs from the menu or while paused.
+func advance_loop(delta: float) -> void:
+	if loop == null or app_state == AppState.MENU or _paused or presentation_paused() \
+			or _external_checkpoint_busy():
+		return
+	var seconds := ceili(loop.state.retry_ticks_left / 60.0)
+	loop.tick_frame(delta, time_scale)
+	var command := loop.pending_command()
+	if command.is_empty():
+		if ceili(loop.state.retry_ticks_left / 60.0) != seconds:
+			_publish_state()
+		return
+	if command["kind"] == &"retry":
+		if app_state != AppState.FAILED:
+			loop.command_done()
+			return
+	# Never cut a farm cycle or a wave: an advance waits for the intermission.
+	elif app_state == AppState.RUNNING and director.run.phase != ConquestRun.Phase.INTERMISSION:
+		return
+	_run_lifecycle_command(_run_loop_command.bind(command.duplicate()))
+
+
+func _run_loop_command(command: Dictionary) -> Dictionary:
+	loop.command_done()
+	# A death in the intermission after a boss kill leaves a boss run to "retry"; the area is
+	# already cleared, so the Director's Farm retry starts a farm run instead.
+	if command["kind"] == &"retry" and loop.farms_next() and not director.run.farm:
+		command["kind"] = &"farm"
+	if command["kind"] == &"retry":
+		var retried := _retry()
+		if not retried.accepted:
+			loop.retry_failed(command)
+			_publish_state()
+		return retried
+	var from_death := app_state == AppState.FAILED
+	if not _checkpoint("loop_advance").succeeded():
+		# An advance stays on the running farm (T4/T5). A death has nothing to stay on:
+		# keep the command and try again, so the player is not left on the death screen.
+		if from_death:
+			loop.hold(command)
+		else:
+			loop.checkpoint_failed()
+		last_message = save_notice
+		_publish_state()
+		return _reject(&"loop_advance", &"save_failed")
+	var area: StringName = command["area"]
+	# Reserve while the current run is still there to return to (LOOP_SYSTEMS 1.8a).
+	var captured := loop.capture()
+	var plan := loop.plan_start(area, command["kind"])
+	var reserved := 0
+	var diag := ValidationResult.new()
+	if not plan.is_empty():
+		loop.commit_start(plan) # The reservation write carries the new loop state.
+		reserved = _v101.reserve_attempt_ahead(_v101.revision(), diag)
+	if reserved < 1:
+		loop.recover(captured)
+		if from_death:
+			# A retry countdown still running will ask again by itself.
+			if loop.state.mode != LoopDirectorState.Mode.RETRY_COUNTDOWN:
+				loop.hold(command)
+		else:
+			loop.defer(command)
+		if plan.is_empty():
+			last_message = "%s is not available yet." % loop.area_name(area)
+		else:
+			save_notice = "Save failed: %s" % diag.summary()
+			last_message = save_notice
+		_publish_state()
+		return _reject(&"loop_advance", &"area_not_open" if plan.is_empty() else &"save_failed")
+	var ended_swap := _leave_to_menu()
+	var result: Dictionary
+	if _select_run_area(area) != WorldSelectionService.Result.OK:
+		result = _reject(&"loop_advance", &"area_unavailable")
+	else:
+		selected_area_id = area
+		result = _start_run(_v101.revision(), command["kind"], reserved, plan)
+	if not result.accepted:
+		loop.menu()
+		_checkpoint("return_to_menu")
+		_publish_state()
+	elif from_death and loop.state.hint_id == &"get_stronger":
+		last_message = "Get stronger. Farming %s." % loop.area_name(area)
+		_publish_state()
+	else:
+		last_message = "Advancing to %s." % loop.area_name(area) if command["kind"] == &"conquest" \
+			else "Farming %s." % loop.area_name(area)
+		_publish_state()
+	_announce_live_weapon_swap(ended_swap)
+	return result
+
+
+## Banner and countdown commands carry the scope the player saw; a stale one is refused.
+func loop_go(scope: Dictionary) -> Dictionary:
+	return _loop_choice(&"loop_go", scope, func() -> bool: return loop.go())
+
+
+func loop_stay(scope: Dictionary) -> Dictionary:
+	return _loop_choice(&"loop_stay", scope, func() -> bool: return loop.stay())
+
+
+func loop_cancel_retry(scope: Dictionary) -> Dictionary:
+	return _loop_choice(&"loop_cancel_retry", scope, func() -> bool:
+		var cancelled := loop.cancel_retry()
+		if cancelled:
+			_checkpoint("loop_cancel")
+		return cancelled)
+
+
+func _loop_choice(command: StringName, scope: Dictionary, choice: Callable) -> Dictionary:
+	if loop == null or app_state == AppState.MENU:
+		return _reject(command, &"not_running")
+	if _external_checkpoint_busy():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
+	if scope != _loop_scope() or not choice.call():
+		return _reject(command, &"stale_loop_view")
+	_publish_state()
+	return _accept()
+
+
+func _loop_scope() -> Dictionary:
+	return {"character_id": String(_v101.selected_id()), "attempt": session.attempt_id()}
+
+
+## Settings are per character and may change from the menu and from combat.
+func set_loop_settings(changes: Dictionary) -> Dictionary:
+	if loop == null or not _initialized or not loop.active():
+		return _reject(&"loop_settings", &"not_available")
+	if _external_checkpoint_busy():
+		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
+	if changes.has("retry_limit"):
+		changes = changes.duplicate()
+		changes["retry_limit"] = clampi(int(changes["retry_limit"]), 0, V101LoopSaveBlocks.MAX_RETRY_LIMIT)
+	if not _v101.note_loop_director({"settings": changes}):
+		return _reject(&"loop_settings", &"invalid_setting")
+	var saved := _checkpoint("loop_settings")
+	if not saved.succeeded():
+		last_message = save_notice
+	_publish_state()
+	return _accept()
+
+
+## The only automatic start: the opt-in "resume on launch" setting (default off).
+func resume_on_launch() -> Dictionary:
+	if (loop == null or app_state != AppState.MENU or not loop.active()
+			or not loop.settings()["resume_on_launch"]
+			or String(loop.record().get("last_state", "IDLE_MENU")) == "IDLE_MENU"
+			or not _v101.can_start_conquest()):
+		return {"action_id": 0, "accepted": false, "reason": &"not_requested"}
+	return start_run(_v101.revision())
+
+
+## T15: fight the final wave of a cleared area again. No UI entry yet (bounties, EXT-63).
+func start_boss_rematch(expected_revision: int) -> Dictionary:
+	if loop == null:
+		return _reject(&"start_run", &"not_available")
+	return _run_lifecycle_command(_start_run.bind(expected_revision, &"rematch"))
 
 
 ## Loads the profile once. An empty save is a valid new profile; characters are still created
@@ -244,6 +424,8 @@ func get_read_model() -> Dictionary:
 			var mastery: Variant = row.get("mastery_by_family", {})
 			model["mastery_by_family"] = (mastery as Dictionary).duplicate() if mastery is Dictionary else {}
 			model.merge(_rank1_gate_facts(row), true)
+		if loop != null and loop.active():
+			model["loop"] = loop.read_model(session.attempt_id())
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
@@ -351,7 +533,8 @@ func select_area(area_id: StringName) -> Dictionary:
 		return _reject(&"select_area", &"not_menu")
 	if _v101 != null and not _v101.has_selected_base():
 		return _reject(&"select_area", &"base_selection_required")
-	var result: WorldSelectionService.Result = _world_selection.select(area_id)
+	var result: WorldSelectionService.Result = _world_selection.select(area_id) if loop == null \
+		else _select_run_area(area_id)
 	if result != WorldSelectionService.Result.OK:
 		var reason: StringName = &"unknown_area"
 		if result == WorldSelectionService.Result.LOCKED_AREA:
@@ -373,7 +556,8 @@ func start_run(expected_revision: int = -1) -> Dictionary:
 	return _run_lifecycle_command(_start_run.bind(expected_revision))
 
 
-func _start_run(expected_revision: int) -> Dictionary:
+func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 0,
+		reserved_plan: Dictionary = {}) -> Dictionary:
 	if not _require_initialized(&"start_run"):
 		return _last_rejection()
 	if app_state != AppState.MENU:
@@ -390,8 +574,22 @@ func _start_run(expected_revision: int) -> Dictionary:
 		_select_character_runtime(selected_class_id)
 		_checkpoint("character_created")
 	_discard_confirmation.clear()
-	var reservation: Dictionary = _reserve_attempt(selected_class_id)
+	var plan: Dictionary = reserved_plan
+	var previous_loop: Dictionary = {}
+	if loop != null and loop.active() and reserved == 0:
+		if _select_run_area(selected_area_id) != WorldSelectionService.Result.OK:
+			return _reject(&"start_run", &"area_unavailable")
+		plan = loop.plan_start(selected_area_id, kind)
+		if plan.is_empty():
+			return _reject(&"start_run", &"area_unavailable")
+		# Recorded before the reservation so its durable write carries the new loop state.
+		previous_loop = loop.capture()
+		loop.commit_start(plan)
+	var reservation: Dictionary = {"ok": true, "attempt_id": reserved} if reserved > 0 \
+		else _reserve_attempt(selected_class_id)
 	if not reservation.ok:
+		if not previous_loop.is_empty():
+			loop.recover(previous_loop)
 		last_message = save_notice
 		_publish_state()
 		return _reject(&"start_run", &"save_failed")
@@ -399,24 +597,40 @@ func _start_run(expected_revision: int) -> Dictionary:
 	var next_attempt: int = int(reservation.attempt_id)
 	var selection_result: WorldSelectionService.Result
 	var world: Dictionary = row.get("world_progress", {}) if _v101 != null else row
-	if bool(world.get("conquest_complete", false)):
-		selection_result = _world_selection.start_farm(next_attempt, true)
+	var farm: bool = bool(world.get("conquest_complete", false)) if plan.is_empty() else plan["farm"]
+	if farm:
+		selection_result = _world_selection.start_farm(next_attempt,
+			true if plan.is_empty() else bool(plan["cleared"]))
 	else:
 		selection_result = _world_selection.start(next_attempt)
 	if selection_result != WorldSelectionService.Result.OK:
+		if not previous_loop.is_empty():
+			loop.recover(previous_loop)
 		return _reject(&"start_run", &"area_unavailable")
-	if not _start_attempt(run_seed, next_attempt, false):
+	if not _start_attempt(run_seed, next_attempt, false, plan):
+		if not previous_loop.is_empty():
+			loop.recover(previous_loop)
 		_world_selection.stop_or_leave()
-		last_message = "Could not start run. Try again."
+		last_message = _START_FAILED_LINE
 		_publish_state()
 		return _reject(&"start_run", &"simulation_start_failed")
 	app_state = AppState.RUNNING
+	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
 
 
 func retry() -> Dictionary:
-	return _run_lifecycle_command(_retry)
+	return _run_lifecycle_command(_retry_chosen)
+
+
+## The RETRY button. After a death in the post-boss intermission the area is cleared, so it
+## farms, exactly as the countdown does.
+func _retry_chosen() -> Dictionary:
+	if loop != null and loop.active() and app_state == AppState.FAILED and director.is_failed() \
+			and not director.run.farm and loop.farms_next():
+		return _run_loop_command(loop.farm_command())
+	return _retry()
 
 
 func _retry() -> Dictionary:
@@ -433,12 +647,20 @@ func _retry() -> Dictionary:
 	if not _start_attempt(int(row["run_seed"]), next_attempt, true):
 		# The failed run remains retryable; the new reservation is never reused.
 		_world_selection.active_attempt_id = director.run.attempt_id
-		last_message = "Could not retry the wave. Try Retry Wave or Return to Menu." if _v101 != null else "Could not retry run. Retry or Leave."
+		last_message = _RETRY_FAILED_LINE if _v101 != null else "Could not retry run. Retry or Leave."
 		_publish_state()
 		return _reject(&"retry", &"simulation_start_failed")
+	if loop != null and loop.active():
+		loop.note_retry(selected_area_id, director.run.farm, director.run.wave)
 	app_state = AppState.RUNNING
+	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
+
+
+func _drop_stale_failure_line() -> void:
+	if _STALE_ON_RESTART.has(last_message):
+		last_message = ""
 
 
 func leave_run() -> Dictionary:
@@ -458,7 +680,12 @@ func _return_to_menu() -> Dictionary:
 		return _last_rejection()
 	if app_state == AppState.MENU:
 		return _reject(&"return_to_menu", &"not_running")
+	var captured: Dictionary = {} if loop == null else loop.capture()
+	if loop != null:
+		loop.menu()
 	if not _checkpoint("return_to_menu").succeeded():
+		if loop != null:
+			loop.recover(captured)
 		save_notice = "%s  ·  Try Return to Menu again." % save_notice
 		last_message = save_notice
 		_publish_state()
@@ -997,7 +1224,7 @@ func step() -> StepResult:
 	return session.step()
 
 
-func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
+func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictionary = {}) -> bool:
 	var diagnostics := ValidationResult.new()
 	_stop_session()
 	_reward_ledger = RewardEntitlementLedger.new()
@@ -1048,6 +1275,8 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 	if _v101 != null:
 		_v101_live_weapon_source = candidate as WarriorController
 		_v101_weapon_view_guard = RefCounted.new()
+	if not is_retry and run_area_binder.is_valid():
+		run_area_binder.call(director, _world_selection.active_area_id)
 	if is_retry:
 		if not director.retry(_player):
 			return _abort_attempt_start()
@@ -1057,7 +1286,10 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool) -> bool:
 		else:
 			var row := _character_record(selected_class_id)
 			var progress: Dictionary = row.get("world_progress", {}) if _v101 != null else row
-			director.begin(_player, run_seed, int(progress.get("next_wave", 1)), WaveFixture.FINAL_WAVE)
+			if plan.is_empty():
+				director.begin(_player, run_seed, int(progress.get("next_wave", 1)), WaveFixture.FINAL_WAVE)
+			else:
+				director.begin(_player, run_seed, int(plan["wave"]), int(plan["final_wave"]))
 	# begin()/retry() may synchronously fail while opening the first spawn scope.
 	if director.is_failed() or not session.is_running():
 		return _abort_attempt_start()
@@ -1133,16 +1365,21 @@ func _on_stepped(result: StepResult) -> void:
 	if result == null or result.generation != session.generation() or result.attempt_id != session.attempt_id() or result.character_id != _run_character_id or _run_character_id != _character_id(selected_class_id):
 		return
 	var checkpoint_processed: bool = _pending_checkpoint
-	if director.is_failed():
+	var newly_failed := director.is_failed()
+	if loop != null:
+		loop.on_step(newly_failed, director.run)
+	if newly_failed:
 		app_state = AppState.FAILED
 		_discard_confirmation.clear()
-		last_message = "Run failed. Try Retry Wave or Return to Menu." if _v101 != null else "Run failed. Retry or Leave."
+		last_message = RUN_FAILED_LINE if _v101 != null else "Run failed. Retry or Leave."
 		_pending_checkpoint = true
 	if _pending_checkpoint:
 		_pending_checkpoint = false
 		var saved := _checkpoint("step_boundary")
 		if _v101 != null and app_state == AppState.FAILED:
 			_v101_death_checkpoint_failed = not saved.succeeded()
+		elif loop != null and not saved.succeeded() and loop.state.checkpoint_after_clear:
+			loop.checkpoint_failed()
 	var state_requires_refresh: bool = app_state == AppState.FAILED or checkpoint_processed
 	for event: SimEvent in result.events:
 		if event.type == SimEvent.ACTOR_DIED:
@@ -1220,16 +1457,18 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 		return
 	_last_conquest_event_id = event.event_id
 	_publish_event({"type": String(event.type), "attempt_id": event.attempt_id, "session_generation": event.session_generation, "character_id": String(event.character_id), "event_id": event.event_id, "tick": event.tick, "wave": event.wave, "cycle": event.cycle, "identity": String(event.identity)})
+	if loop != null and event.type in [ConquestEvent.WAVE_COMPLETED, ConquestEvent.CONQUEST_COMPLETED]:
+		loop.observe(event.type, event.wave, director.run.farm)
 	if _v101 != null:
 		if _v101.has_reward_pilot() and event.type == ConquestEvent.WAVE_COMPLETED:
 			if not director.run.farm:
-				_v101.note_conquest_completion(event.attempt_id, event.wave)
+				_v101.note_conquest_completion(event.attempt_id, event.wave, [], selected_area_id)
 			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
 		elif (_v101.has_reward_pilot() and event.type == ConquestEvent.CONQUEST_COMPLETED
 				and director.run.conquered() and director.run.is_boss_wave()
 				and _world_selection.consume_conquest_completed(event) == WorldSelectionService.Result.OK):
-			_v101.note_conquest_completion(event.attempt_id, event.wave, _world_state.snapshot())
+			_v101.note_conquest_completion(event.attempt_id, event.wave, _world_state.snapshot(), selected_area_id)
 			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
 		elif event.type == ConquestEvent.RUN_FAILED:
@@ -1301,6 +1540,25 @@ func _select_v101_area() -> void:
 	_world_selection = WorldSelectionService.new(world_catalog, _world_state)
 	selected_area_id = &"area_01"
 	_world_selection.select(selected_area_id)
+	if loop != null:
+		loop.reset()
+		if loop.active():
+			# A stored area that cannot run (an upgraded profile) resolves without rewriting unlocks.
+			var resumed := loop.resume_area()
+			if _select_run_area(resumed) == WorldSelectionService.Result.OK:
+				selected_area_id = resumed
+
+
+## Selection for a hosted loop. An AreaCatalog gates on the character level and on cleared
+## predecessors, so it reads the stored area rows and the level first.
+func _select_run_area(area: StringName) -> WorldSelectionService.Result:
+	if world_catalog is AreaCatalog and _v101 != null and _v101.has_selected_base():
+		var stored := WorldProgressionState.from_wire_snapshot(_v101.loop_world(), world_catalog)
+		if stored != null:
+			_world_state = stored
+			_world_selection = WorldSelectionService.new(world_catalog, _world_state)
+		_world_selection.set_character_level(int(_v101.selected_row().get("level", 1)))
+	return _world_selection.select(area)
 
 
 func _v101_menu_notice() -> String:
@@ -1309,7 +1567,7 @@ func _v101_menu_notice() -> String:
 	if not _v101.has_selected_base():
 		return "Select an existing Base character." if not _v101.menu_projection()["available_characters"].is_empty() else "No playable Base character. Profile preserved."
 	if _v101.uses_w2_playtest():
-		return "Open Pack and equip a supplied Base trial weapon."
+		return "Open Pack and equip a supplied Base trial weapon." if _v101.weapon_family() == &"" else ""
 	return "Open Pack and equip a Sword or Wand." if not _v101.can_start_conquest() else ""
 
 

@@ -38,10 +38,16 @@ const MIDDLE_MIN_WIDTH: float = 300.0
 const EQUIPMENT_MIN_WIDTH: float = 260.0
 const EQUIPMENT_MAX_WIDTH: float = 520.0
 const DETAIL_ROWS: int = 5
+const COPY_FRAME_GAP: float = 7.0
+const UNEQUIP_FULL_HINT := "Pack is full. Free a slot to unequip."
+## Compare marker (better/worse triangle), drawn in its own gutter between glyph and text.
+const MARK_WIDTH: float = 10.0
+## Stat names that plain capitalising gets wrong.
+const STAT_NAMES: Dictionary = {"max_hp": "Max HP"}
 ## Above the UI margin layer (z 400) and the W2 skill reference (z 399/401).
 const POPUP_Z_INDEX: int = 450
-const QUALITY_TINTS: Dictionary = {
-	"bronze": Color("c98a4b"), "silver": Color("c3cad6"), "gold": Color("e6c27c")}
+const QUALITY_TINTS: Dictionary = GearIcon.QUALITY_TINTS
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const STAT_ICONS: Dictionary = {
 	"max_hp": "hp", "physical_atk": "stat_physical_atk", "magic_atk": "stat_magic_atk", "physical_def": "shield_physical",
 	"magic_def": "shield_magic", "attack_speed": "speed", "cast_speed": "speed",
@@ -249,6 +255,21 @@ class StatStrip extends Control:
 				HORIZONTAL_ALIGNMENT_LEFT, room, font_size, VoidTokens.INK)
 
 
+## Small green arrow in a cell's top-left corner (see is_upgrade).
+class UpgradeCue extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		position = Vector2(5.0, 5.0)
+		size = Vector2(16.0, 16.0)
+
+	func _draw() -> void:
+		var arrow := PackedVector2Array([Vector2(8, 0), Vector2(16, 9), Vector2(11, 9), Vector2(11, 16),
+			Vector2(5, 16), Vector2(5, 9), Vector2(0, 9)])
+		draw_colored_polygon(arrow, GOOD)
+		arrow.append(arrow[0])
+		draw_polyline(arrow, Color("07090d"), 1.5)
+
+
 ## One grid cell: a flat Button without own drawing. Its frame lives in the grid's SlotBackdrop;
 ## it hosts the item icon, the `#N` copy number and the optional NEW badge, and reports hover,
 ## focus, press and selection changes to the backdrop. Its focus ring is drawn there too, so the only
@@ -331,13 +352,15 @@ class CellButton extends Button:
 			copy_label.label_settings = Look.settings("copy_small" if small else "copy", 14 if small else 18, VoidTokens.INK)
 			copy_label.set_anchor(SIDE_LEFT, 0.0, false, true)
 			copy_label.set_anchor(SIDE_RIGHT, 1.0, false, true)
-			copy_label.set_anchor(SIDE_TOP, top + share + 1.0 / extent, false, true)
-			copy_label.set_anchor(SIDE_BOTTOM, 1.0, false, true)
+			# Sits on a line clear of the 4 px selected frame; the text grows upwards from it.
+			copy_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			copy_label.set_anchor(SIDE_TOP, 1.0 - COPY_FRAME_GAP / extent, false, true)
+			copy_label.set_anchor(SIDE_BOTTOM, 1.0 - COPY_FRAME_GAP / extent, false, true)
 
 
 ## The two compare columns. The Label text keeps the complete read-only roll list (assistive and
-## test contract); the header (caption, item icon, name and quality) and the stat glyphs with
-## better/worse marks are drawn here, and the native text only paints the roll lines.
+## test contract) but is not painted natively: the header (caption, item icon, name and quality),
+## the stat glyphs, the better/worse marks and the wrapped roll lines are all drawn here.
 class RollColumn extends Label:
 	var caption: String = ""
 	var title: String = ""
@@ -351,10 +374,14 @@ class RollColumn extends Label:
 	var sub_px: int = 18
 	var row_px: int = 22
 	var row_icon: float = 28.0
+	const ROW_BREAKS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	## Slot of an empty comparison side: its glyph replaces the item icon.
+	var empty_slot: String = ""
 	var _skin: StyleBoxEmpty
 
 	func _init() -> void:
 		autowrap_mode = TextServer.AUTOWRAP_OFF
+		add_theme_color_override(&"font_color", Color.TRANSPARENT)
 		clip_text = true
 		mouse_filter = Control.MOUSE_FILTER_PASS
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -366,6 +393,9 @@ class RollColumn extends Label:
 
 	func configure(text_value: String, header_lines: int, new_caption: String, new_title: String,
 			new_subtitle: String, color: Color, new_rows: Array) -> void:
+		empty_slot = ""
+		if icon_node != null:
+			icon_node.visible = true
 		text = text_value
 		tooltip_text = text_value
 		lines_skipped = header_lines
@@ -386,7 +416,7 @@ class RollColumn extends Label:
 		row_icon = roundf(28.0 * new_scale)
 		add_theme_font_size_override(&"font_size", row_px)
 		add_theme_constant_override(&"line_spacing", roundi(12.0 * new_scale))
-		_skin.content_margin_left = row_icon + 12.0
+		_skin.content_margin_left = row_icon + MARK_WIDTH + 12.0
 		_skin.content_margin_top = header_height()
 		if icon_node != null:
 			icon_node.custom_minimum_size = Vector2(icon_edge, icon_edge)
@@ -404,20 +434,49 @@ class RollColumn extends Label:
 		var room := maxf(40.0, size.x - text_x)
 		_fitted(font, title, Vector2(text_x, 22.0 + icon_edge * 0.45), title_px, room, title_color)
 		_fitted(font, subtitle, Vector2(text_x, 22.0 + icon_edge * 0.45 + sub_px + 8.0), sub_px, room, VoidTokens.INK_MUTED)
-		var step := get_line_height() + get_theme_constant(&"line_spacing")
-		var top := header_height()
+		if not empty_slot.is_empty():
+			var plate := Rect2(0.0, 22.0, icon_edge, icon_edge)
+			draw_style_box(GearIcon.plate_box(GearIcon.PLATE_GHOST_EDGE), plate)
+			draw_texture_rect(Look.icon("slot_" + empty_slot), plate.grow(-icon_edge * 0.22), false, Color(1.0, 1.0, 1.0, 0.28))
 		for index: int in rows.size():
 			var row: Dictionary = rows[index]
-			var y := top + index * step
+			var block := row_rect(index)
+			var y := block.position.y
+			draw_multiline_string(font, Vector2(block.position.x, y + font.get_ascent(row_px)), row_line(index),
+				HORIZONTAL_ALIGNMENT_LEFT, block.size.x, row_px, -1, VoidTokens.INK, ROW_BREAKS)
 			var glyph := Look.icon(String(STAT_ICONS.get(String(row["stat"]), "generic")))
 			draw_texture_rect(glyph, Rect2(Vector2(0.0, y + (get_line_height() - row_icon) * 0.5), Vector2(row_icon, row_icon)), false)
 			var delta := int(row.get("delta", 0))
 			if delta != 0:
-				var cx := size.x - 14.0
-				var cy := y + get_line_height() * 0.5
+				var area := marker_rect(index)
+				var cx := area.get_center().x
+				var cy := area.get_center().y
 				var lift := -1.0 if delta > 0 else 1.0
-				draw_colored_polygon(PackedVector2Array([Vector2(cx, cy + 7.0 * lift), Vector2(cx - 7.0, cy - 5.0 * lift),
-					Vector2(cx + 7.0, cy - 5.0 * lift)]), GOOD if delta > 0 else BAD)
+				draw_colored_polygon(PackedVector2Array([Vector2(cx, cy + 6.0 * lift), Vector2(area.position.x, cy - 4.0 * lift),
+					Vector2(area.end.x, cy - 4.0 * lift)]), GOOD if delta > 0 else BAD)
+
+	## The text of roll row `index`, one logical line after the header lines.
+	func row_line(index: int) -> String:
+		var lines := text.split("\n")
+		return lines[lines_skipped + index] if lines_skipped + index < lines.size() else ""
+
+	## Where roll row `index` is painted: inside the text margins, wrapped as far as it needs and
+	## stacked under the rows above it.
+	func row_rect(index: int) -> Rect2:
+		var font := get_theme_font(&"font", &"Label")
+		var left := _skin.content_margin_left
+		var room := maxf(40.0, size.x - left)
+		var y := header_height()
+		var tall := 0.0
+		for row: int in index + 1:
+			y += tall + (roundi(12.0 * scale_factor) if row > 0 else 0)
+			tall = font.get_multiline_string_size(row_line(row), HORIZONTAL_ALIGNMENT_LEFT, room, row_px,
+				-1, ROW_BREAKS).y
+		return Rect2(left, y, room, tall)
+
+	## The gutter cell that holds the compare marker of row `index`.
+	func marker_rect(index: int) -> Rect2:
+		return Rect2(row_icon + 6.0, row_rect(index).position.y + (get_line_height() - 12.0) * 0.5, MARK_WIDTH, 12.0)
 
 	func _fitted(font: Font, value: String, baseline: Vector2, font_size: int, room: float, color: Color) -> void:
 		var shown := font_size
@@ -453,6 +512,8 @@ class View extends RefCounted:
 	var pack_full: bool = false
 	var lock_hint: String = ""
 	var equipment: Dictionary = {}
+	## id -> {selected, equipped} with roll rows (the inspect_item shape), read once per build.
+	var compared: Dictionary = {}
 	var packed: Dictionary = {}
 	var stashed: Dictionary = {}
 	var cells: Dictionary = {}
@@ -500,13 +561,17 @@ class View extends RefCounted:
 			return
 		var left: Dictionary = detail["selected"]
 		var right: Dictionary = detail.get("equipped", {})
+		# A comparison is only meaningful inside one slot.
+		if right.get("slot_id", left.get("slot_id")) != left.get("slot_id"):
+			right = {}
 		var same: bool = left["item_instance_id"] == right.get("item_instance_id", "")
 		View._show_column(selected_rolls, "SELECTED", left, {} if same else right, false)
+		var slot := String(left.get("slot_id", ""))
 		if same:
 			equipped_rolls.configure("ALREADY EQUIPPED", 1, "EQUIPPED", "ALREADY EQUIPPED", "", VoidTokens.GOLD_BRIGHT, [])
 			View._show_icon(equipped_rolls, left)
 		else:
-			View._show_column(equipped_rolls, "EQUIPPED", right, {}, true)
+			View._show_column(equipped_rolls, "EQUIPPED", right, {}, true, slot)
 		_apply_selection(String(left["item_instance_id"]))
 
 	func _apply_selection(id: String) -> void:
@@ -569,9 +634,129 @@ class View extends RefCounted:
 		button.gui_input.connect(zone_input.bind(button))
 		action_box.add_child(button)
 
+	## Arrow keys walk every control of the popup: grid cells by row and column, then the item
+	## actions, the equipment rows and Close. An edge with nothing beyond it keeps the focus.
+	func nav_input(event: InputEvent, source: Control) -> bool:
+		var step := Vector2i.ZERO
+		if event.is_action_pressed(&"ui_left", true):
+			step = Vector2i.LEFT
+		elif event.is_action_pressed(&"ui_right", true):
+			step = Vector2i.RIGHT
+		elif event.is_action_pressed(&"ui_up", true):
+			step = Vector2i.UP
+		elif event.is_action_pressed(&"ui_down", true):
+			step = Vector2i.DOWN
+		if step == Vector2i.ZERO:
+			return false
+		source.accept_event()
+		var target := _neighbor(source, step)
+		if target != null and target.focus_mode != Control.FOCUS_NONE:
+			target.grab_focus()
+		return true
+
+	func _neighbor(source: Control, step: Vector2i) -> Control:
+		if source is CellButton:
+			return _cell_neighbor(source as CellButton, step)
+		var actions_now := _focusable_actions()
+		var rows := _equipment_rows()
+		if source == close_button:
+			if step == Vector2i.DOWN and not rows.is_empty():
+				return rows[0][0]
+			return _grid_entry() if step == Vector2i.DOWN or step == Vector2i.LEFT else null
+		var at := actions_now.find(source)
+		if at >= 0:
+			if step == Vector2i.LEFT:
+				return actions_now[at - 1] if at > 0 else _grid_entry()
+			if step == Vector2i.RIGHT:
+				if at + 1 < actions_now.size():
+					return actions_now[at + 1]
+				return rows[0][0] if not rows.is_empty() else close_button
+			return _grid_entry() if step == Vector2i.UP else null
+		for row: int in rows.size():
+			var column: int = rows[row].find(source)
+			if column < 0:
+				continue
+			if step == Vector2i.LEFT:
+				return rows[row][column - 1] if column > 0 else _grid_entry()
+			if step == Vector2i.RIGHT:
+				return rows[row][column + 1] if column + 1 < rows[row].size() else null
+			if step == Vector2i.UP and row == 0:
+				return close_button
+			var next := row + step.y
+			return rows[next][mini(column, rows[next].size() - 1)] if next < rows.size() else null
+		return null
+
+	@warning_ignore("integer_division")
+	func _cell_neighbor(cell: CellButton, step: Vector2i) -> Control:
+		var grid := cell.get_parent()
+		var count := grid.get_child_count()
+		var index := cell.get_index()
+		var column := index % COLUMNS
+		var row := index / COLUMNS
+		var in_stash: bool = grids.size() > 1 and grid == grids[1]
+		if step == Vector2i.LEFT:
+			return grid.get_child(index - 1) if column > 0 else null
+		if step == Vector2i.RIGHT:
+			if column + 1 < COLUMNS and index + 1 < count:
+				return grid.get_child(index + 1)
+			return _side_entry()
+		if step == Vector2i.UP:
+			if row > 0:
+				return grid.get_child(index - COLUMNS)
+			if not in_stash or grids[0].get_child_count() == 0:
+				return close_button
+			var last: int = grids[0].get_child_count() - 1
+			return grids[0].get_child(mini(last - last % COLUMNS + column, last))
+		if index + COLUMNS < count:
+			return grid.get_child(index + COLUMNS)
+		if (count - 1) / COLUMNS > row:
+			return grid.get_child(count - 1)
+		if not in_stash and grids.size() > 1 and grids[1].get_child_count() > 0:
+			return grids[1].get_child(mini(column, grids[1].get_child_count() - 1))
+		return _side_entry()
+
+	## Where the Right and Down edges of a grid lead.
+	func _side_entry() -> Control:
+		var actions_now := _focusable_actions()
+		if not actions_now.is_empty():
+			return actions_now[0]
+		var rows := _equipment_rows()
+		return rows[0][0] if not rows.is_empty() else close_button
+
+	## The selected cell, else the first filled cell.
+	func _grid_entry() -> Control:
+		if cells.has(selected_id):
+			return cells[selected_id]
+		for grid: Node in grids:
+			if grid.get_child_count() > 0:
+				return grid.get_child(0)
+		return null
+
+	func _focusable_actions() -> Array:
+		var found: Array = []
+		var candidates := action_box.get_children()
+		if salvage_button != null:
+			candidates.append(salvage_button)
+		for child: Node in candidates:
+			var button := child as Button
+			if button.is_visible_in_tree() and button.focus_mode != Control.FOCUS_NONE:
+				found.append(button)
+		return found
+
+	func _equipment_rows() -> Array:
+		var rows: Array = []
+		for plate: Node in slot_list.get_children():
+			var row: Array = plate.find_children("*", "Button", true, false).filter(
+				func(node: Node) -> bool: return (node as Button).focus_mode != Control.FOCUS_NONE)
+			if not row.is_empty():
+				rows.append(row)
+		return rows
+
 	## Tab and Shift+Tab move between zones (Pack grid, Stash grid, item actions), never cell by
 	## cell: arrows walk a grid, so a 54-cell popup does not cost 54 key presses to reach an action.
 	func zone_input(event: InputEvent, source: Control) -> void:
+		if nav_input(event, source):
+			return
 		# Shift+Tab also matches the shift-less "next" action, so test "previous" first.
 		var backward := event.is_action_pressed(&"ui_focus_prev")
 		var forward := not backward and event.is_action_pressed(&"ui_focus_next")
@@ -674,8 +859,7 @@ class View extends RefCounted:
 		return button
 
 	static func _typed_name(id: StringName) -> String:
-		var family := GearIcon.reward_trial_family(id)
-		return String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
+		return ItemNames.of(String(id))
 
 	static func _typed_look(row: Dictionary, slot: String) -> GearDisplay.Entry:
 		var id := StringName(row.get("template_id", ""))
@@ -684,6 +868,7 @@ class View extends RefCounted:
 			look.display_name = View._typed_name(id)
 			look.tier = int(row.get("tier", 0))
 			look.description = String(row.get("quality_id", "")).capitalize()
+			look.quality = StringName(str(row.get("quality_id", "")))
 			look.known = true
 		return look
 
@@ -705,11 +890,14 @@ class View extends RefCounted:
 		return totals
 
 	static func _show_column(column: RollColumn, caption: String, row: Dictionary, compare: Dictionary,
-			is_equipped_side: bool) -> void:
+			is_equipped_side: bool, slot_if_empty: String = "") -> void:
 		var text_value := View._roll_text(caption, row)
 		if row.is_empty():
 			column.configure(text_value, text_value.count("\n") + 1, caption, "Empty slot", "", VoidTokens.INK_MUTED, [])
-			View._show_icon(column, {})
+			column.empty_slot = slot_if_empty
+			if column.icon_node != null:
+				column.icon_node.visible = false
+			column.queue_redraw()
 			return
 		var slot := String(row["slot_id"])
 		var look := View._typed_look(row, slot)
@@ -755,12 +943,32 @@ class View extends RefCounted:
 				var value := Widgets.progression_points(amount, 100) + "%" if ratio else str(amount)
 				if stat == StatRegistry.MOVE_SPEED:
 					value += " units/s"
-				var name := Widgets.humanize(String(stat))
+				var name: String = STAT_NAMES.get(String(stat), Widgets.humanize(String(stat)))
 				var affix := String(roll["affix_id"])
 				if not affix.is_empty():
 					name = "%s · %s" % [Widgets.humanize(affix), name]
 				lines.append("%s: %s%s" % [name, "+" if amount > 0 else "", value])
 		return "\n".join(lines)
+
+
+## Strict dominance inside one slot (and one weapon family): every stat of the
+## equipped item is matched or beaten and at least one total is higher. No stat
+## weighting is invented; a trade-off shows no cue, only the compare arrows.
+static func is_upgrade(row: Dictionary, equipped: Dictionary) -> bool:
+	if (equipped.is_empty() or row.get("slot_id") != equipped.get("slot_id")
+			or row.get("weapon_family", "") != equipped.get("weapon_family", "")
+			or row.get("item_instance_id") == equipped.get("item_instance_id")):
+		return false
+	var mine := View._stat_totals(row)
+	var worn := View._stat_totals(equipped)
+	var better := false
+	for key: String in worn:
+		if int(mine.get(key, 0)) < int(worn[key]):
+			return false
+	for key: String in mine:
+		if int(mine[key]) > int(worn.get(key, 0)):
+			better = true
+	return better
 
 
 ## Same Layout math, exposed for the composition root and tests.
@@ -803,6 +1011,10 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.pack_full = full
 	view.lock_hint = lock_hint
 	view.equipment = equipment
+	var compare: Callable = actions.get("compare_rows", Callable())
+	if compare.is_valid():
+		view.compared = compare.call((inventory + stash).map(
+			func(entry: Dictionary) -> String: return String(entry.get("item_instance_id", ""))))
 	for entry: Dictionary in inventory:
 		view.packed[String(entry.get("item_instance_id", ""))] = entry
 	for entry: Dictionary in stash:
@@ -860,6 +1072,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	close.icon = Look.icon("leave")
 	close.add_theme_constant_override(&"icon_max_width", 22)
 	view.close_button = close
+	close.gui_input.connect(view.nav_input.bind(close))
 	header.add_child(close)
 	panel.add_child(header)
 	if warn_stash_at_header:
@@ -948,6 +1161,13 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	view.equipment_column = right
 	body.add_child(right)
 	right.add_child(_heading(widgets, "EQUIPPED", "EquipmentHeading"))
+	if full and can_act and not equipment.is_empty():
+		var full_hint := widgets.styled_label(UNEQUIP_FULL_HINT, &"MutedLabel")
+		full_hint.name = "UnequipFullHint"
+		full_hint.add_theme_color_override("font_color", VoidTokens.DANGER)
+		full_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		full_hint.custom_minimum_size.x = 60.0
+		right.add_child(full_hint)
 	var slot_scroll := ScrollContainer.new()
 	slot_scroll.name = "EquipmentSlotsScroll"
 	slot_scroll.custom_minimum_size.y = 120.0
@@ -1096,6 +1316,13 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		tag.grow_vertical = Control.GROW_DIRECTION_END
 		cell.add_child(tag)
+	# Pack rows carry no rolls; ask the read-only detail once per cell at build time.
+	var detail: Dictionary = view.compared.get(id, {})
+	if is_upgrade(detail.get("selected", {}), detail.get("equipped", {})):
+		var cue := UpgradeCue.new()
+		cue.name = "Upgrade_%s" % id
+		cell.add_child(cue)
+		cell.tooltip_text += " · Upgrade: no stat lower than equipped"
 	cell.place(CELL_DEFAULT)
 	cell.focus_entered.connect(view.select.bind(id))
 	cell.pressed.connect(view.select.bind(id))
@@ -1182,13 +1409,18 @@ static func _slot_card(view: View, widgets: Widgets, slot: String, equipped: Dic
 		side.add_theme_constant_override("separation", 6)
 		side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if inspect.is_valid():
-			side.add_child(_inspect_button(widgets, inspect, String(equipped["item_instance_id"])))
+			var inspect_button := _inspect_button(widgets, inspect, String(equipped["item_instance_id"]))
+			inspect_button.gui_input.connect(view.nav_input.bind(inspect_button))
+			side.add_child(inspect_button)
 		var unequip := widgets._button("UNEQUIP", func(): request_unequip.call(StringName(slot)))
 		unequip.name = "Unequip_%s" % slot
 		View._compact(unequip)
-		Widgets.set_disabled(unequip, not can_act)
+		Widgets.set_disabled(unequip, not can_act or view.pack_full)
+		unequip.gui_input.connect(view.nav_input.bind(unequip))
 		if not can_act:
 			unequip.tooltip_text = lock_hint
+		elif view.pack_full:
+			unequip.tooltip_text = UNEQUIP_FULL_HINT
 		side.add_child(unequip)
 		line.add_child(side)
 	return plate
@@ -1284,6 +1516,7 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 		view.salvage_button.name = "OpenPackSalvage"
 		view.salvage_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		View._compact(view.salvage_button, "discard")
+		view.salvage_button.gui_input.connect(view.nav_input.bind(view.salvage_button))
 		view.action_row.add_child(view.salvage_button)
 		view.salvage_button.hide()
 	view.action_row.hide()

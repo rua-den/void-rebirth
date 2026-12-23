@@ -2,6 +2,65 @@
 
 Resume here after the W2 merge. Commit locally. The owner pushes.
 
+## Wearable slice and P1 continuation (2026-12-22)
+
+Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree `D:/stu/repo/void-rebirth-wt/integ-wearable`). It is not pushed and `main` is unchanged. Owner rules for this run: at most 3 Sonnet subagents, independent review and test before integration, no push, and continue to the next phase without asking. A local hook pauses work at 97% of the 5-hour usage limit. A one-time resume is scheduled for 2026-12-23 01:42.
+
+| Slice | Head | State |
+|---|---|---|
+| Wearable drops, equip, persistence | `3651999572af182bb742bd8320e7d9f91b34ac8e` | Merged. Independent static review found no domain logic defect. Its two must-fix items (suite registration, armor glove icon) are resolved in the integration. |
+| Wearable art, Pack cue, toast | `36bef9b62b33b26e1ec4b6d4e5e1b88a94add988` | Merged. The first review failed on the missing upgrade cue. The orchestrator read the fix diff; no separate Reviewer re-reviewed this head. |
+| P1-WP04 Spitter and Shieldbearer | `26572b2f2f6de420f38b4648b83d7a900e3dd9b5` | Merged. Independent static re-review has no open must-fix. Not used by the live route yet. |
+| P1-WP11 save schema v4 | `e62a2de3aca05f3588e003c90f95712e074bfbe2` on `task/p1-wp11` | Merged. Fix round 1 answers the first review (FAIL at `026abafe`): `check.py` first-boot version, one-time `profile.v2.json` copy, milestones listed as claimed without reward, end-to-end v2 journey test. Developer runs: 41 suites, 820 tests PASS at this head; the five `V101_LOOP_SAVE` scripts passed 25/25 before the commit. The independent static re-review passed with no open must-fix. The suite is registered as `V101_LOOP_SAVE`. Do not run older builds on a user folder that holds a v4 save: they move it aside. |
+| Menu polish | `9e7d470f972b311d1e65c77ef89a5a07db9f3624` | Merged after the orchestrator read the diff and renders. Developer regression 869 tests PASS; no separate Reviewer or Tester. |
+| Playtest fixes D1, D2, O1, O2 and Pack open time | `6cb7bbaac629d608363545fca4ce617c589b12a3` | Merged after the orchestrator read the diff and one render; no separate Reviewer or Tester. The full gate passed on the resulting head. |
+
+**Tests.** The sharded runner is `D:/stu/void-rebirth-recovery/tools/gate_sharded.py ROOT OUTPUT`. The trial merge `5e6cd176` passed the full gate (68 suites, 1,614 tests, all controls). At `86f1540096a0e316be3364b0519b9d6a15706ddc` the full gate was FAIL because `test_v101_base_entry.gd` hit its 120-second deadline after its 54 tests had passed; the save-isolation smoke failed as a consequence. The rerun of that script alone passed 54/54 at the normal deadline. This is not a full gate PASS for that head. At `33c35e2d` (with WP04) the full gate was FAIL again: F07_CANONICAL, `test_v101_base_entry.gd` and the MVP launch smoke hit deadlines, with no failed test case in the XML. Other Godot work was running. Rerun the final head when no lane of this run is testing. **Full gate PASS at `0328c99eb75fc8809b9c73e2ef8285ff4b97d63d`** (wearables, WP04, menu polish and save v4): 71 suites, 1,682 tests, all controls, normal deadlines, `w2-wearable/integ-0328c99e/summary.json`. Look for later results under `D:/stu/void-rebirth-recovery/w2-wearable/integ-<short-sha>/summary.json`. The independent rendered playtest of `86f15400` is in `w2-wearable/play-86f15400/`: real drops, equip, stats, combat lock, unequip and reload passed for all seven slots, and the owner's saves were unchanged. Its verdict is FAIL for two compare-view defects (D1 arrow over affix text, D2 sword glyph for an empty armor slot).
+
+**Full gate PASS at `2770513af1ee21b8e61c2b34ebf587fe32e40728`**, which adds the Pack fixes: 71 suites, 1,688 tests, all controls, normal deadlines, `w2-wearable/integ-2770513a/summary.json`. The rendered playtest predates the menu, Pack and save v4 changes and must be repeated on this head with a throwaway profile, including an upgrade from a v2 save.
+
+**Status 2026-12-23, merged into local `main` on the owner's request (not pushed)**
+
+Merged and fully gated code: `fcc32761`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,755 tests, all controls (evidence `w2-wearable/integ-fcc32761-full2/`). An earlier full run timed out only in `V101_LOOP_DIRECTOR_SOAK` while a rendered playtest shared the machine; alone it takes 43 s. Independent review PASS. Rendered retest PASS (`w2-wearable/play-fcc32761/`), no script errors.
+
+Merged since `b360a894`:
+
+- UI round 3 (`c46a5b14`): item names, Pack arrow keys, plain rejection texts, item card, hidden debug labels (`-- --debug-hud` shows them). Read by the orchestrator only.
+- P1-WP07b Loop Director (`25db1ba8`, independent review PASS): automatic retry, farm fallback, advance banner, settings.
+- Loop persistence and polish (`9aa19ca7`, review: no product must-fix): an untouched v2 save is not rewritten on quit, clearer defeat and area-cleared screens, W1 entry suite split into three scripts with all 54 cases.
+- `babe975d`: the gate requires all three W1 entry parts; plain text for a refused area. Read by the orchestrator only.
+- `fcc32761`: truthful defeat lines, clear ON and OFF in the AUTO RUN settings, one full-Pack announcement with a count, guards on the three tests that deleted real saves.
+
+Finished lanes, not merged:
+
+- `task/p1-areas` `6dbed6b1`: Areas 02 and 03 runtime with both bosses, live catalog, area ids on the conquest facade. Developer tests PASS (50 suites, 1,079 tests, plus 36 new). **Not reviewed.** Merges into `b707d097` without conflicts.
+- `task/p1-area-view` `03ef0204`: enemy, boss, telegraph and area visuals. Independent review PASS. It contains `746fd2a1` of the areas lane, so merge it only after that lane passes review.
+
+**Next, in order**
+
+1. Small display leftovers: an old "Found" card can flash for about 0.2 s after the full-Pack card (`toast_chips.gd` `_card`); with a save notice on screen the first lost item is counted but not named; "Wallet max" stays hidden on a full Pack.
+2. Independent review of `b360a894..6dbed6b1`; fix; merge it, then the area visuals. Register `V101_LOOP_AREA_RUNTIME`, `V101_LOOP_BOSSES` and `V101_LOOP_AREA_VIEW`.
+3. Composition switch in `mvp_game.gd`: `AreaCatalog.live()`, `WorldSelectionService.state_from_block`, `run_content`, `launch` and `record`, and the area's leveling table for rewards. Show only populated areas in the menu.
+4. `v101_profile_runtime`, one publish per clear: `next_wave`, `cleared`, a counted `boss_clears` (the present code caps it), and `area_unlocks`. Known hazard: a cleared Area 02 wave writes progress without the unlock, which validation rejects, so the checkpoint would fail. First-clear currency can be granted exactly once from `boss_clears`. The guaranteed Silver item has no place to wait when the Pack is full; that needs a new save field.
+5. Boss names from `AreaCatalog.boss_display_name` in the HUD; bright wall strips at the left and right edge of the Bone Quarry arena; a stricter zone eviction test.
+6. Full gate, then a rendered playtest of Areas 02 and 03.
+7. WP08, WP09, WP10, WP12 and WP13. WP06 stays skipped until the owner confirms EXT-05.
+
+**Owner decisions**
+
+- Area 03 difficulty. Measured with a Bronze weapon, all seven wearables and three seeds, one attempt without retries. Area 02 at level 10 is fine: 14 of 15 runs clear. Area 03 at level 20: only Wand clears; at level 25 Sword and Gloves clear 2 of 3, Slingshot and Dagger never. Smallest measured data-only option: attack multiplier 2.8 to 2.0 and HP 4.0 to 3.0, which lets Sword, Wand and Gloves clear at level 20 (one seed). Slingshot and Dagger need something else. Nothing was tuned.
+- Retry countdown at 4x: LOOP_SYSTEMS 1.6 runs it at game speed, so "3 s" lasts about 0.8 s and CANCEL is hard to hit. Option: count real seconds.
+- Spitter `engage_radius` 240: a developer value that is not in the spec. Without it a wave can hang.
+
+**Open items**
+
+- WP09 and WP10 must extend the reward-delta allowlist `_W2_REWARD_ROW_WRITES`, which rejects changes to `loop` and `collection`. WP10 grants level milestones only on the level-up that crosses a threshold.
+- Director wiring: a Warden-cleared upgrade has `last_area = area_02`, which is not playable yet. Persist ADVANCE_BANNER as FARM.
+- Before WP08 adds elites or slows: `enemy_chase_source.gd` infers the Spitter shot release from the unscaled interval and windup, which is wrong under cooldown reduction or attack slow.
+- The far armor cuff draws above the body when the far arm passes behind the torso.
+- `menu_screen.gd` changes the private `_crop` of `area_art.gd`. Replace this with a public crop setting.
+- Physical iGPU, export and organic pacing remain NOT_RUN.
+
 ## P1 integration of WP07a and WP03 (2026-12-21)
 
 The owner asked for one more fix round on each held branch, then integration into `dev` and `main`. Both fixes were verified at exact SHAs by an independent Tester and Reviewer (no open must-fix). Reports are under `D:/stu/void-rebirth-recovery/p1/build-<head>/`.

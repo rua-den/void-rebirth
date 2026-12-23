@@ -324,6 +324,14 @@ func _check_acceptance(c: Dictionary, before: Dictionary, rows: Array[Dictionary
 	return accepted
 
 
+## Superseded by LOOP_SYSTEMS 1 T14: RETURN TO MENU saves the Director state (IDLE_MENU).
+## Only that field may differ from the accepted profile.
+func _after_menu_exit(runtime: V101ProfileRuntime, accepted: Dictionary) -> Dictionary:
+	var expected := accepted.duplicate(true)
+	expected["characters"][String(runtime.selected_id())]["loop"]["director"]["last_state"] = "IDLE_MENU"
+	return expected
+
+
 func _reopen(c: Dictionary, accepted: Dictionary) -> Control:
 	var main: Control = c.main
 	main.set("_quit_checkpointed", true)
@@ -378,6 +386,7 @@ func test_reward_flag_real_ordinary_kill_stages_once_and_return_fault_does_not_r
 	game.profile_store.fault_hook = Callable()
 	await _click(c.main, "ReturnToMenu")
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	accepted = _after_menu_exit(runtime, accepted)
 	assert_eq(runtime.snapshot(), accepted)
 	assert_eq(game.profile_store.load_snapshot().snapshot.duplicate_data(), accepted)
 	assert_eq(events.size(), 1)
@@ -425,6 +434,7 @@ func test_reward_flag_full_pack_and_capped_gold_keep_xp_cogs_and_first_offer_rec
 		return
 	await _click(c.main, "ReturnToMenu")
 	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	accepted = _after_menu_exit(runtime, accepted)
 	assert_eq(runtime.snapshot(), accepted)
 	await _reopen(c, accepted)
 
@@ -500,7 +510,7 @@ func test_actual_projectile_and_player_retire_same_step_ordinary_award_no_revive
 	if accepted.is_empty():
 		return
 	assert_eq(accepted.characters.char_1.world_progress, before.characters.char_1.world_progress)
-	assert_false(accepted.characters.char_1.world_progress.conquest_complete)
+	assert_false(accepted.characters.char_1.world_progress.foundation_complete)  # EXT-60
 	game.profile_store.fault_hook = Callable()
 	await get_tree().process_frame
 	await _click(c.main, "ReturnToMenu")

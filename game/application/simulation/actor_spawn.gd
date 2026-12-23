@@ -25,6 +25,8 @@ var attack_interval_ticks: int = 1
 var frontal_reduction_bps: int = 0
 var frontal_arc_degrees: float = 0.0
 var frontal_arc_inclusive: bool = true
+## Facing turn limit; 0 keeps the immediate (unlimited) turn.
+var turn_rate_degrees_per_second: float = 0.0
 
 
 ## Builds a spawn from the D08 fixture rows (stat table + body/attack row). Null for an
@@ -53,7 +55,8 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_EMPTY_ID, "actor_spawn", "definition_id", "Definition id must be nonempty.")
 	if not position.is_finite():
 		result.add(ValidationResult.CODE_NOT_FINITE, "actor_spawn", "position", "Position must be finite.")
-	for entry: Array in [["radius", radius], ["move_speed", move_speed], ["attack_range", attack_range]]:
+	for entry: Array in [["radius", radius], ["move_speed", move_speed], ["attack_range", attack_range],
+			["turn_rate_degrees_per_second", turn_rate_degrees_per_second]]:
 		var value: float = entry[1]
 		if not is_finite(value):
 			result.add(ValidationResult.CODE_NOT_FINITE, "actor_spawn", entry[0], "Must be finite.")

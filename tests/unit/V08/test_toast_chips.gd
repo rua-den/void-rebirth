@@ -67,7 +67,10 @@ func test_full_pack_shows_a_notice_chip_and_no_item_chip() -> void:
 	model.push_reward(0, 100, 100, _item("item_1"), 0, 0, Chips.WARN_FULL)
 	var view := model.view(1)
 	assert_false(view.has("item0"), "the lost item is not shown as found")
-	assert_eq(view["warn"]["text"], "Pack full")
+	# The card and the steady Pack note carry the loss; a warning chip would repeat it.
+	assert_false(view.has("warn"))
+	assert_eq(view["card"]["line"], "Pack full, lost")
+	assert_eq(model.pack_loss_text(), "Pack full  ·  1 item lost")
 	assert_string_contains(model.plain_text(), "Pack full")
 
 

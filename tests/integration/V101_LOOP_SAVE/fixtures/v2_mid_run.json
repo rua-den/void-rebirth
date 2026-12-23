@@ -1,0 +1,139 @@
+{
+	"save_version": 2,
+	"profile_id": "profile_local",
+	"next_character_counter": 2,
+	"next_item_counter": 6,
+	"last_character_id": "char_1",
+	"characters": {
+		"char_1": {
+			"character_id": "char_1",
+			"class_id": "base",
+			"rank_id": "base",
+			"level": 8,
+			"exp": 1200,
+			"exp_reserve": 0,
+			"earned_attribute_points": 35,
+			"attribute_allocations": {
+				"str": 4,
+				"agi": 3,
+				"vit": 2,
+				"int": 1
+			},
+			"unspent_attribute_points": 25,
+			"skill_points": 0,
+			"learned_skills": {},
+			"skill_loadout": [],
+			"mastery_by_family": {
+				"sword": 40,
+				"wand": 7
+			},
+			"world_progress": {
+				"next_wave": 17,
+				"conquest_complete": false,
+				"area_unlocks": [
+					"area_01"
+				]
+			},
+			"inventory": [
+				"item_1",
+				"item_2",
+				"item_3",
+				"item_4",
+				"item_5"
+			],
+			"equipment": {},
+			"tactical_rules": {
+				"preference": "balanced",
+				"custom_rules": []
+			},
+			"attempt_counter": 3,
+			"run_seed": 4242,
+			"reward_claim_ids": [
+				"char_1|3|spawn_1"
+			],
+			"first_loot_state": "consumed",
+			"wallet": {
+				"gold": "153",
+				"cogs": "27"
+			}
+		}
+	},
+	"item_instances": {
+		"item_5": {
+			"instance_id": "item_5",
+			"template_id": "w2_trial_v2_dagger",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_4": {
+			"instance_id": "item_4",
+			"template_id": "w2_trial_v2_gloves",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_3": {
+			"instance_id": "item_3",
+			"template_id": "w2_trial_v2_wand",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "magic_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_1": {
+			"instance_id": "item_1",
+			"template_id": "w2_trial_v2_sword",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		},
+		"item_2": {
+			"instance_id": "item_2",
+			"template_id": "w2_trial_v2_slingshot",
+			"quality_id": "bronze",
+			"roll_schema_version": 2,
+			"main_stats": [
+				{
+					"stat_id": "physical_atk",
+					"kind": "flat",
+					"value": 20
+				}
+			],
+			"affixes": []
+		}
+	},
+	"shared_stash": [],
+	"settings": {
+		"progression_units": "points_x100",
+		"first_loot_policy": "w1_first_valid_pick_v1",
+		"wallet_schema": "gold_cogs_u53_v1"
+	}
+}

@@ -14,6 +14,26 @@ static func initial() -> WorldProgressionState:
 	state.areas[&"area_01"] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	return state
 
+static var _durable_catalog: AreaCatalog
+
+## The area rows a v4 save carries (every populated area), shared by persistence and readers.
+static func durable_catalog() -> AreaCatalog:
+	if _durable_catalog == null:
+		_durable_catalog = AreaCatalog.production()
+	return _durable_catalog
+
+## The v4 world block of a new character.
+static func initial_wire() -> Dictionary:
+	return initial().wire_snapshot(durable_catalog())
+
+## W2 readers (MvpGame, first advancement) still use the Area 01 shape. Derived
+## only: never persisted. Area 02 follows the durable Warden credit, as in v2.
+static func legacy_view(block: Dictionary) -> Dictionary:
+	var done := bool(block.get("foundation_complete", false))
+	var unlocked: Array = ["area_01", "area_02"] if done else ["area_01"]
+	return {"next_wave": int(block["areas"]["area_01"]["next_wave"]),
+		"conquest_complete": done, "area_unlocks": unlocked}
+
 static func from_snapshot(ids: Array[StringName], catalog: WorldCatalog) -> WorldProgressionState:
 	var state := WorldProgressionState.new()
 	if state.restore(ids, catalog):

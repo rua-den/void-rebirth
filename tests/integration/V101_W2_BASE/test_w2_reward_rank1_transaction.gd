@@ -95,7 +95,7 @@ func _seed_before_warden() -> bool:
 	row["earned_attribute_points"] = 145
 	row["unspent_attribute_points"] = 126
 	row["attribute_allocations"] = SPENT.duplicate()
-	row["world_progress"]["next_wave"] = 30
+	row["world_progress"]["areas"]["area_01"]["next_wave"] = 30  # EXT-60 v4 area record
 	row["wallet"] = {"gold": "21", "cogs": "8"}
 	row["mastery_by_family"] = BASE_BANK.duplicate()
 	var other := V101ProfileSaveCodec.new_character("char_2", 789)

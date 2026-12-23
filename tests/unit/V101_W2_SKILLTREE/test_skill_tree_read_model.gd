@@ -1,5 +1,7 @@
 extends GutTest
 ## Live read model publishes the skill-tree preview facts from the existing profile row.
+## EXT-60: v4 world records.
+const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 
@@ -70,9 +72,8 @@ func _seed(level: int, bank: Dictionary, item: StringName, cleared: bool) -> boo
 	row["run_seed"] = 2
 	row["level"] = level
 	row["exp"] = 0
-	row["world_progress"]["conquest_complete"] = cleared
 	if cleared:
-		row["world_progress"]["area_unlocks"] = ["area_01", "area_02"]
+		row["world_progress"] = V2Shape.cleared_world(int(row["world_progress"]["areas"]["area_01"]["next_wave"]))
 	row["mastery_by_family"] = bank.duplicate(true)
 	var points := AttributeAllocation.earned_for(level, AttributeAllocation.BASE)
 	row["earned_attribute_points"] = points

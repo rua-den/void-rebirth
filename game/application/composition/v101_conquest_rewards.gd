@@ -55,8 +55,9 @@ static func create_w2_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilo
 ## Separate W2 opt-in. The trusted caller must use the same authored catalog
 ## for the staged ownership graph and the policy. No defaults or W1 mastery.
 static func create_w2_equipment_pilot(catalog: Dictionary,
-		family_weights: Array[V101W2EquipmentRewards.FamilyWeight], diag: ValidationResult) -> Pilot:
-	var policy := V101W2EquipmentRewards.create_policy(family_weights, catalog, diag)
+		family_weights: Array[V101W2EquipmentRewards.FamilyWeight], diag: ValidationResult,
+		slot_weights: Array[V101W2EquipmentRewards.SlotWeight] = []) -> Pilot:
+	var policy := V101W2EquipmentRewards.create_policy(family_weights, catalog, diag, slot_weights)
 	if policy == null:
 		return null
 	var pilot := Pilot.new()
@@ -251,6 +252,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			receipt["loot_family_id"] = String(equipment_offer.family_id) if dropped else ""
 			receipt["loot_quality_id"] = String(equipment_offer.quality_id) if dropped else ""
 			receipt["loot_first_ordinary_offer"] = first
+			if equipment_policy.is_mixed():
+				receipt["loot_slot_id"] = String(equipment_offer.slot_id) if dropped else ""
 			if not rejection.is_empty():
 				receipt["loot_rejection_reason"] = rejection
 			if equipment_offer.error != &"":

@@ -270,9 +270,26 @@
         "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd",
         "tests/integration/V101_W1_ACTIONS/test_v101_conquest_scaling.gd",
         "tests/integration/V101_W1_ACTIONS/test_v101_conquest_rewards.gd"
+      ]
+    },
+    {
+      "id": "V101_W1_ACTION_MATRIX",
+      "scripts": [
+        "tests/integration/V101_W1_ACTIONS/test_v101_action_matrix.gd"
       ],
       "required_cases": {
-        "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd": [
+        "tests/integration/V101_W1_ACTIONS/test_v101_action_matrix.gd": [
+          "test_real_seeded_sword_and_wand_keep_same_actions_rewards_and_hp_at_all_four_speeds"
+        ]
+      }
+    },
+    {
+      "id": "V101_W1_LIVE_WEAPON",
+      "scripts": [
+        "tests/integration/V101_W1_ACTIONS/test_v101_live_weapon.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_W1_ACTIONS/test_v101_live_weapon.gd": [
           "test_live_pack_projectile_log_joins_actual_300_hit_after_reverse_swap",
           "test_live_weapon_true_sword_recovery_keeps_reward_earned_after_request_then_cold_reopens"
         ]
@@ -553,6 +570,74 @@
       "scripts": [
         "tests/integration/V101_LOOP_PRESENT_PERF/test_present_trace_and_audio.gd",
         "tests/integration/V101_LOOP_PRESENT_PERF/test_present_scene_waves.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_WEARABLES",
+      "scripts": [
+        "tests/unit/V101_W2_WEARABLES/test_wearable_content_and_policy.gd",
+        "tests/integration/V101_W2_WEARABLES/test_wearable_ownership.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_WEARABLE_VIEW",
+      "scripts": [
+        "tests/unit/V101_W2_WEARABLE_VIEW/test_wearable_visuals.gd",
+        "tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_rig.gd",
+        "tests/scenarios/V101_W2_WEARABLE_VIEW/test_wearable_game_path.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_ARCHETYPES",
+      "scripts": [
+        "tests/unit/V101_LOOP_ARCHETYPES/test_archetype_rows.gd",
+        "tests/integration/V101_LOOP_ARCHETYPES/test_spitter_projectile.gd",
+        "tests/integration/V101_LOOP_ARCHETYPES/test_shieldbearer_front.gd",
+        "tests/integration/V101_LOOP_ARCHETYPES/test_archetype_no_engine.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_MENU_POLISH",
+      "scripts": [
+        "tests/scenarios/V101_W2_MENU_POLISH/test_menu_layout.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_SAVE",
+      "scripts": [
+        "tests/integration/V101_LOOP_SAVE/test_v2_to_v4_upgrade.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v4_rejection.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v4_faults.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v2_retention.gd",
+        "tests/integration/V101_LOOP_SAVE/test_v2_runtime_journey.gd"
+      ]
+    },
+    {
+      "id": "V101_W2_UI_ROUND3",
+      "scripts": [
+        "tests/scenarios/V101_W2_UI_ROUND3/test_ui_round3.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_DIRECTOR_LIVE",
+      "scripts": [
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_banner.gd",
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_fixes.gd",
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_lifecycle.gd",
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_transitions.gd",
+        "tests/scenarios/V101_LOOP_DIRECTOR/test_loop_scene.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_DIRECTOR_SOAK",
+      "scripts": [
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_soak.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_DIRECTOR_PERSISTENCE",
+      "scripts": [
+        "tests/integration/V101_LOOP_DIRECTOR/test_loop_persistence.gd"
       ]
     }
   ]

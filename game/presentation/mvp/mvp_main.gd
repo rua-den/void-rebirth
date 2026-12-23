@@ -17,7 +17,10 @@ const SkillCooldownModel = preload("res://game/presentation/hud/skill_cooldown_m
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const ToastStrip = preload("res://game/presentation/hud/toast_strip.gd")
 const ToastChips = preload("res://game/presentation/hud/toast_chips.gd")
+const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const LoopViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
+const LoopPanel = preload("res://game/presentation/hud/loop_panel.gd")
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
@@ -57,6 +60,12 @@ var _salvage_opener_rect := Rect2()
 var _salvage_swallow_pointer: bool = false
 var _feedback: String = ""
 var _feedback_expires_msec: int = 0
+## A completion message of the model that already had its few seconds. Guidance and failure notices
+## are never stored here, and it is forgotten as soon as the model says something else.
+var _expired_message: String = ""
+const _TRANSIENT_MESSAGES: PackedStringArray = ["Equipment updated", "Attribute point allocated",
+	"Item salvaged", "Weapon swapped.", "Progress saved automatically.",
+	"Returned to menu. Progress saved automatically."]
 var _inventory_open: bool = false
 var _menu_inventory_open: bool = false
 var _profile_ready: bool = false
@@ -88,6 +97,7 @@ var _inventory_inspection: Callable
 ## Fixed-size toast slot. `_status` is its plain-text line (also the accessibility fallback).
 var _toast_strip: Control
 var _toast_chips := ToastChips.new()
+var _lost_owner: String = ""
 var _feedback_chips: bool = false
 var _shown_chip_revision: int = -1
 var _skill_cooldown: SkillCooldownModel
@@ -102,6 +112,8 @@ var _trace_state: String = ""
 var _trace_wave: int = -1
 var _trace_boss: bool = false
 var _trace_skill_ready: bool = false
+## Loop Director strip and settings; present only when the game hosts the Director.
+var _loop_panel: LoopPanel
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -121,6 +133,9 @@ func _ready() -> void:
 		_game.event_published.connect(_on_event)
 		_game.action_rejected.connect(_on_rejected)
 		_game.action_completed.connect(_on_action_completed)
+		# The product route runs the loop; injected fixtures keep the plain W2 facade.
+		if _product_composed_runtime:
+			_game.host_loop()
 	_build_shell()
 	_audio = AudioDirector.new()
 	_audio.name = "AudioDirector"
@@ -139,6 +154,7 @@ func _ready() -> void:
 	_game.clock().frame_advanced.connect(_arena_view.present_frame)
 	_game.attach_clock(self)
 	_refresh(_game.get_read_model(), true)
+	_game.resume_on_launch() # Refused unless the player opted in; the default stays on the menu.
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
 
 
@@ -193,12 +209,18 @@ func _process(delta: float) -> void:
 		_advance_arena_camera(delta)
 	if _profile_ready:
 		_game.poll_async_checkpoint() # Menu-state frames too; outcomes never wait for a run.
+		_game.advance_loop(delta)
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()
 	_trace.frame(delta, _trace_context())
 	if not _feedback.is_empty() and Time.get_ticks_msec() >= _feedback_expires_msec:
 		_feedback = ""
+		var said := String(_last_model.get("last_message", ""))
+		# "Found <template id>" repeats a reward the chips and card already showed.
+		# A lost drop stays announced by the steady Pack note, not by the message line.
+		_expired_message = said if _TRANSIENT_MESSAGES.has(said) or said.begins_with("Found ") \
+			or (said.begins_with("Inventory full") and _toast_chips.lost_count() > 0) else ""
 		_refresh(_current_read_model())
 	if _last_model.is_empty() or String(_last_model.get("app_state", "")) == "MENU": return
 	_render_accumulator += delta
@@ -365,6 +387,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not DesktopInputAdapter.is_cancel_pressed(event):
 		return
+	if _loop_panel != null and _loop_panel.is_open():
+		_loop_panel.close_settings()
+		get_viewport().set_input_as_handled()
+		return
 	if not _salvage_prompt.is_empty():
 		_cancel_pack_salvage(int(_salvage_prompt["action_id"]))
 		get_viewport().set_input_as_handled()
@@ -440,9 +466,21 @@ func _build_shell() -> void:
 	_toast_strip = ToastStrip.new()
 	_status_toast.add_child(_toast_strip)
 	_status = _toast_strip.text_label
+	_loop_panel = LoopPanel.new()
+	_loop_panel.z_index = 420
+	add_child(_loop_panel)
+	_loop_panel.go_pressed.connect(func(scope: Dictionary): _dispatch(
+		func(): return _game.loop_go(scope), "Advancing after this farm cycle"))
+	_loop_panel.stay_pressed.connect(func(scope: Dictionary): _dispatch(
+		func(): return _game.loop_stay(scope), "Staying to farm"))
+	_loop_panel.cancel_pressed.connect(func(scope: Dictionary): _dispatch(
+		func(): return _game.loop_cancel_retry(scope), "Retry cancelled"))
+	_loop_panel.setting_changed.connect(func(changes: Dictionary): _dispatch(
+		func(): return _game.set_loop_settings(changes), "Setting saved"))
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
+	_note_pack_room(model)
 	_last_model = model.duplicate(true)
 	_trace_model_changes(model)
 	if String(model.get("app_state", "")) != "RUNNING":
@@ -485,6 +523,12 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	else:
 		_update_dynamic_hud(model)
 	_update_status(model)
+	_update_loop_panel(model)
+
+
+func _update_loop_panel(model: Dictionary) -> void:
+	if _loop_panel != null:
+		_loop_panel.update(model, _inventory_open or _menu_inventory_open or not _rank_picker_scope.is_empty())
 
 
 func _build_presentation(model: Dictionary) -> void:
@@ -524,6 +568,7 @@ func _build_presentation(model: Dictionary) -> void:
 		var marker := _widgets.styled_label(
 			"W2 REWARD PLAYTEST · MASTERY ON" if rewards_on else "W2 PLAYTEST · NO LOOT / XP", &"MutedLabel")
 		marker.name = "W2PlaytestNotice"
+		marker.visible = _debug_labels()
 		# Debug caption: small and quiet so it never competes with the HUD.
 		marker.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
 		marker.modulate = Color(1.0, 1.0, 1.0, 0.7)
@@ -535,6 +580,11 @@ func _build_presentation(model: Dictionary) -> void:
 	else:
 		tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
 	var typed: bool = bool(model.get("v101", false))
+	if model.has("loop") and _loop_panel != null:
+		var settings_button := _widgets._button("AUTO RUN", _loop_panel.toggle_settings)
+		settings_button.name = "OpenLoopSettings"
+		settings_button.tooltip_text = "Auto run settings"
+		tail.add_child(settings_button)
 	_quit_button = null
 	if mode == "MENU" or not typed:
 		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
@@ -548,6 +598,11 @@ func _build_presentation(model: Dictionary) -> void:
 	_update_dynamic_hud(model)
 	_update_status(model)
 	call_deferred("_fit_arena")
+
+
+## Developer captions (playtest marker, FPS) stay hidden in normal play: launch with `-- --debug-hud`.
+func _debug_labels() -> bool:
+	return _launch_user_args().has("--debug-hud")
 
 
 ## Scales the arena to the free area between the top HUD bar and the footer, so combat reads at
@@ -619,8 +674,45 @@ func _toggle_menu_inventory() -> void:
 	if not _menu_inventory_open:
 		_inspected_item = ""
 		_clear_pack_salvage()
-	_refresh(_current_read_model(), true)
+	var model := _current_read_model()
+	if not _swap_menu_pack_in_place(model):
+		_refresh(model, true)
 	_settle_pack_focus(_menu_inventory_open, "MenuInventory")
+
+
+## Opening or closing the typed menu Pack only mounts or frees the modal: when nothing else the
+## menu shows has changed, the menu underneath is kept instead of being built again.
+func _swap_menu_pack_in_place(model: Dictionary) -> bool:
+	if (not bool(model.get("v101", false)) or String(model.get("app_state", "")) != "MENU"
+			or bool(model.get("w2_rank1_read_only", false)) or not _rank_picker_scope.is_empty()
+			or (_menu_inventory_open == is_instance_valid(_pack_popup))):
+		return false
+	var wanted := _menu_inventory_open
+	_menu_inventory_open = not wanted
+	var unchanged := _make_layout_signature(model) == _layout_signature
+	_menu_inventory_open = wanted
+	if not unchanged:
+		return false
+	_last_model = model.duplicate(true)
+	_layout_signature = _make_layout_signature(model)
+	var rank_button := _content.find_child("OpenFirstAdvancement", true, false) as Button
+	if rank_button != null:
+		rank_button.visible = not wanted
+	if wanted:
+		_inventory_panel = _build_inventory_panel(model)
+		add_child(_pack_popup)
+	else:
+		remove_child(_pack_popup)
+		_pack_popup.queue_free()
+		_pack_popup = null
+		_inventory_scroll = null
+		_inventory_panel = null
+		_inventory_feedback = null
+		_inventory_inspection = Callable()
+	_update_dynamic_hud(model)
+	_update_status(model)
+	_update_loop_panel(model)
+	return true
 
 
 ## The typed Pack is a modal: opening moves keyboard focus into it and closing returns it to the
@@ -683,6 +775,8 @@ func _on_state_changed(model: Dictionary) -> void:
 		_arena_view.retain_terminal_presentation()
 		_inventory_open = false
 		_menu_inventory_open = false
+	if terminal_transition and not _feedback_chips and _pending_actions.is_empty() and not _quit_retry_required:
+		_feedback = "" # An earlier action ("Run started") says nothing about the defeat.
 	if run_boundary and _arena_view != null and _game != null:
 		print("[PLAYTEST][LIFECYCLE] cleanup boundary=state:%s->%s character=%s generation=%d attempt=%d" % [previous_state, current_state, current_character, int(model.get("generation", -1)), int(model.get("attempt_id", -1))])
 		if current_state == "MENU" and bool(model.get("v101", false)):
@@ -758,7 +852,11 @@ func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "boss_enraged":
 		_set_boss_enraged(true)
 	if _arena_view != null:
-		_arena_view.apply_published_event(event)
+		var shown := event
+		if event.get("loot_status") == "rejected" and _pack_refused(event):
+			shown = event.duplicate()
+			shown["loot_quiet"] = true # The card and the Pack note say it once.
+		_arena_view.apply_published_event(shown)
 	if _audio != null: _audio.apply_reward(event)
 	if String(event.get("type", "")) == "enemy_reward":
 		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
@@ -769,11 +867,11 @@ func _on_event(event: Dictionary) -> void:
 				_new_pack_item = admitted_id
 		var earned: String = "EXP +%s" % Widgets.progression_points(
 			int(event.get("exp", 0)), int(event.get("exp_scale", 1)))
-		if loot == "admitted": earned += "  ·  FOUND " + Widgets.humanize(String(event.get("loot_template_id", "ITEM"))).to_upper()
+		if loot == "admitted": earned += "  ·  FOUND " + _loot_name(String(event.get("loot_template_id", "ITEM"))).to_upper()
 		elif loot == "rejected":
 			var full: bool = event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL)
 			if full or _last_model.get("w2_reward_mode") != "approved_trial":
-				earned += "  ·  INVENTORY FULL — %s LOST" % Widgets.humanize(String(event.get("loot_template_id", "LOOT"))).to_upper()
+				earned += "  ·  INVENTORY FULL — %s LOST" % _loot_name(String(event.get("loot_template_id", "LOOT"))).to_upper()
 			else:
 				earned += "  ·  LOOT NOT STORED"
 		if _last_model.get("w2_reward_mode") == "approved_trial":
@@ -796,19 +894,52 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 	var template := String(event.get("loot_template_id", ""))
 	var item := {}
 	var warn: StringName = &""
-	if loot == "admitted":
+	if loot == "admitted" or loot == "rejected":
+		# A refused item has no instance id; the card still names it.
 		var item_id := String(event.get("loot_item_instance_id", ""))
 		item = {"id": item_id if not item_id.is_empty() else template,
-			"family": IconRegistry.family_of_template(template), "name": Widgets.humanize(template)}
-	elif loot == "rejected":
-		warn = ToastChips.WARN_FULL if event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
-			or not rewards_on else ToastChips.WARN_NOT_STORED
+			"family": IconRegistry.family_of_template(template), "name": _loot_name(template)}
+		var worn := Wearables.slot_of(StringName(template))
+		if worn != &"":
+			item["worn"] = true
+			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
+	if loot == "rejected":
+		warn = ToastChips.WARN_FULL if _pack_refused(event) else ToastChips.WARN_NOT_STORED
 	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
 		warn = ToastChips.WARN_WALLET
 	_toast_chips.push_reward(Time.get_ticks_msec(), int(event.get("exp", 0)), int(event.get("exp_scale", 1)),
 		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn)
 	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
 	_update_status(_last_model)
+
+
+## A refused drop whose reason is a full Pack (the only reason the stock rules have).
+func _pack_refused(event: Dictionary) -> bool:
+	return event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
+		or _last_model.get("w2_reward_mode") != "approved_trial"
+
+
+## The count of lost drops starts over once a published model shows room in the Pack.
+func _note_pack_room(model: Dictionary) -> void:
+	if model.is_empty():
+		return
+	var owner := String(model.get("selected_character_id", ""))
+	if _toast_chips.lost_count() > 0 and (owner != _lost_owner
+			or model.get("inventory", []).size() < Widgets.pack_capacity(model)):
+		_toast_chips.note_room()
+	_lost_owner = owner
+
+
+## The steady note while the Pack stays full.
+func _update_pack_loss(model: Dictionary) -> void:
+	if _toast_strip == null:
+		return
+	_toast_strip.call("set_pack_loss", "" if String(model.get("app_state", "")) == "MENU" \
+		else _toast_chips.pack_loss_text(), _toast_chips.lost_count() == 1)
+
+
+static func _loot_name(template: String) -> String:
+	return preload("res://game/presentation/ui/shared/item_names.gd").of(template)
 
 
 func _scoped_presentation_event(event: Dictionary) -> bool:
@@ -822,14 +953,51 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	if command == &"return_to_menu" and reason == &"save_failed":
 		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
 		return
-	if bool(_last_model.get("v101", false)) and command in [&"equip", &"unequip"]:
-		if reason == V101ProfileItems.CODE_BOUNDARY:
-			_set_feedback(InventoryScreen.LOADOUT_LOCK_MESSAGE)
-			return
-		if reason == V101LoadoutTransaction.CODE_SCOPE:
-			_set_feedback("Pack changed. Pick the item again to change gear.")
-			return
-	_set_feedback("%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()])
+	if command == &"loop_advance" and reason == &"area_not_open":
+		_set_feedback(_game.last_message) # Nothing failed to save; say it as the game did.
+		return
+	if command == &"w2_weapon_active":
+		_set_feedback(_weapon_active_rejection(reason))
+		return
+	_set_feedback(_rejection_text(command, reason))
+
+
+## Loadout, Stash and salvage rejections in player words. Other commands keep their code.
+func _rejection_text(command: StringName, reason: StringName) -> String:
+	var verbs: Dictionary = {&"equip": "equip that item", &"unequip": "unequip that item",
+		&"deposit": "store that item", &"withdraw": "take that item", &"stash": "move that item",
+		&"discard": "discard that item", &"confirm_discard": "discard that item",
+		&"request_pack_salvage": "salvage that item", &"confirm_pack_salvage": "salvage that item"}
+	if not verbs.has(command):
+		return "%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()]
+	match reason:
+		V101ProfileItems.CODE_FULL:
+			return "Shared Stash is full. Take an item out first." if command == &"deposit" \
+				else "Pack is full. Free a slot first."
+		V101ProfileItems.CODE_BOUNDARY:
+			return InventoryScreen.LOADOUT_LOCK_MESSAGE
+		V101LoadoutTransaction.CODE_SCOPE:
+			return "Pack changed. Pick the item again to change gear."
+		V101ProfileItems.CODE_INELIGIBLE:
+			return "This character cannot use that item."
+		&"item_equipped":
+			return "Unequip that item before discarding it."
+		&"salvage_wallet_limit":
+			return "Wallet has no room for the payout. Item kept."
+		&"salvage_not_saved":
+			return "Salvage was not saved. Item kept; try again."
+	return "Could not %s. Try again." % verbs[command]
+
+
+## The skill button can lose a race with auto-cast or an attack; say it in player words.
+func _weapon_active_rejection(reason: StringName) -> String:
+	var family := String(_last_model.get("weapon_family", ""))
+	var skill := "%s skill" % (SkillFacts.family_name(StringName(family)) if not family.is_empty() else "Weapon")
+	if reason == ActionScheduler.QUEUE_FULL:
+		return "%s not added: another action is already queued." % skill
+	if reason == IntentRejection.ON_COOLDOWN:
+		return "%s is still cooling down." % skill
+	return "%s cannot be used right now." % skill
 
 
 func _on_action_completed(action_id: int, command: StringName, succeeded: bool, reason: StringName) -> void:
@@ -849,7 +1017,7 @@ func _on_action_completed(action_id: int, command: StringName, succeeded: bool, 
 		var save_notice: String = String(_last_model.get("save_notice", ""))
 		completion = save_notice if not save_notice.is_empty() else String(pending.get("success_message", "Action completed"))
 	else:
-		completion = "%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()]
+		completion = _rejection_text(command, reason)
 	if not _pending_actions.is_empty():
 		completion += "  ·  %d OTHER ACTION(S) PENDING" % _pending_actions.size()
 	_set_feedback(completion)
@@ -964,8 +1132,16 @@ func _make_layout_signature(model: Dictionary) -> String:
 
 
 func _update_status(model: Dictionary) -> void:
+	_update_pack_loss(model)
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
+	var defeat_line := LoopViewModel.footer(model)
+	if not defeat_line.is_empty() and message == MvpGame.RUN_FAILED_LINE:
+		message = defeat_line
+	if message != _expired_message:
+		_expired_message = ""
+	elif not message.is_empty():
+		message = ""
 	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
 	if _quit_stale_profile:
@@ -990,6 +1166,7 @@ func _present_toast_text(plain: String) -> void:
 
 ## Chips are pushed to the strip once per coalesced update; a periodic refresh never restarts the fade.
 func _present_toast_chips() -> void:
+	_toast_chips.resolve_qualities(_last_model.get("inventory", []))
 	if _toast_strip == null or _toast_chips.revision() == _shown_chip_revision:
 		return
 	_shown_chip_revision = _toast_chips.revision()
@@ -1222,9 +1399,12 @@ func _show_menu(model: Dictionary) -> void:
 		for child in actions_column.get_children():
 			if child is Button:
 				Widgets.set_disabled(child as Button, true)
-	if _profile_ready and not _menu_inventory_open and not picker and not rank_scope.is_empty():
+	if _profile_ready and not picker and not rank_scope.is_empty():
+		# Built even when rebuilt behind an open Pack: closing may keep this menu.
 		var button := _widgets._button("CHOOSE RANK I CLASS", _open_rank_picker)
 		button.name = "OpenFirstAdvancement"
+		MenuScreen.style_rank_button(button, _widgets, model)
+		button.visible = not _menu_inventory_open
 		actions_column.add_child(button)
 
 
@@ -1302,6 +1482,9 @@ func _reset_rank_picker(cancel_offer: bool = true) -> void:
 
 func _show_combat(model: Dictionary) -> void:
 	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text)
+	var fps_label: Label = _hud_controls.get("render_fps")
+	if fps_label != null:
+		fps_label.visible = _debug_labels()
 	_inventory_toggle_button = _hud_controls["inventory_toggle_button"]
 	# Do not instantiate hundreds of hidden item/detail controls at run
 	# entry. Build committed inventory only when it is actually opened.
@@ -1390,6 +1573,10 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	var character := StringName(model.get("selected_character_id", ""))
 	if _profile_ready and v101_profile_runtime != null and not character.is_empty():
 		actions["inspect_item"] = _inspect_inventory_item.bind(character)
+		# Roll rows for the Pack's upgrade cue; read at build time, never per frame.
+		var in_menu := String(model.get("app_state", "")) == "MENU"
+		actions["compare_rows"] = func(ids: Array) -> Dictionary:
+			return v101_profile_runtime.inspection_rows(ids, character, in_menu)
 	var typed := bool(model.get("v101", false))
 	var result: Dictionary
 	if typed:

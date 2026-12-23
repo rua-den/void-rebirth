@@ -104,8 +104,17 @@ static func create_reward_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
 	for starter: V101W2TrialRewardContent.Starter in V101W2TrialRewardContent.compile(diag):
 		rows.append(StarterRow.create(starter.template, [starter.roll]))
 	var policy := create(rows, diag)
-	if policy != null:
-		policy._uses_reward_namespace = true
+	if policy == null:
+		return null
+	# The rewarded namespace also admits the Tier I wearable drops. Starter
+	# grants stay the five weapons; the owner kit is unchanged.
+	var admitted: Dictionary = policy._catalog.duplicate()
+	for template: V101ItemTemplate in V101W2WearableContent.compile(diag):
+		admitted[template.template_id] = template
+	policy._catalog = V101ProfileItems.detach_catalog(admitted, diag)
+	if not diag.is_valid() or admitted.size() != rows.size() + V101W2WearableContent.SLOTS.size():
+		return null
+	policy._uses_reward_namespace = true
 	return policy
 
 

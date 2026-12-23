@@ -8,6 +8,19 @@ const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const STEPS := 1250
 
 
+## These tests delete profile files in the real reward save directory, so they only
+## run when user:// is the pinned runner's disposable root.
+func should_skip_script():
+	var name := String(ProjectSettings.get_setting("application/config/custom_user_dir_name", ""))
+	var suffix := name.trim_prefix("void-rebirth-test-")
+	var actual := ProjectSettings.globalize_path("user://").simplify_path().trim_suffix("/")
+	var expected := OS.get_environment("VOID_BOOTSTRAP_ISOLATED_USER").simplify_path().trim_suffix("/")
+	var safe := bool(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)) \
+		and name.begins_with("void-rebirth-test-") and suffix.length() == 12 and suffix.is_valid_hex_number() \
+		and expected.is_absolute_path() and actual == expected and actual.get_file() == name
+	return false if safe else "Refusing to run: user:// is not the pinned runner's disposable save root."
+
+
 func after_each() -> void:
 	# Disposable reward-playtest save written by the run; the gate requires a clean root.
 	for name: String in [ProfileSaveStore.FILE_NAME, ProfileSaveStore.BACKUP_NAME, ProfileSaveStore.TEMP_NAME]:

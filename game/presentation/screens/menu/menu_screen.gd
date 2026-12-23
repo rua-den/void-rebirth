@@ -7,12 +7,25 @@ const SkillTile = preload("res://game/presentation/hud/skill_tile.gd")
 const SkillTreeScreen = preload("res://game/presentation/screens/skill_tree/skill_tree_screen.gd")
 const SkillTreeModel = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
 
-const COLUMN_GAP: int = 72
-const CLASS_WIDTH: float = 470.0
+const COLUMN_GAP: int = 64
+const CLASS_WIDTH: float = 500.0
 const WORLD_WIDTH: float = 500.0
-const HERO_WIDTH: float = 520.0
+const HERO_WIDTH: float = 560.0
+## The selected area card grows downward into the free height of the world column.
+const AREA_FEATURE_HEIGHT: float = 540.0
+## Region of the same Hollow Reach master with the taller card's proportions; the picker's wide
+## strip would otherwise be cover-cropped down to the dim archway, losing the lantern and crystals.
+const AREA_ART_REGION := Rect2(560, 180, 960, 900)
+const GEAR_ICON_EXTENT: float = 52.0
+const GEAR_TILE_HEIGHT: float = 96.0
+const HERO_STAGE_MIN_HEIGHT: float = 150.0
+const HERO_PREVIEW_EXTENT: float = 320.0
+## Puts the preview's feet on the stage's floor disc (disc centre / ClassPreview.FEET_LINE).
+const HERO_PREVIEW_BOTTOM: float = 0.86 / ClassPreview.FEET_LINE
 const TITLE_SIZE: int = 84
 const ATTRIBUTE_NAMES: Dictionary = {&"str": "Strength", &"agi": "Agility", &"vit": "Vitality", &"int": "Intellect"}
 
@@ -125,6 +138,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		var world_panel := _column(widgets, WORLD_WIDTH)
 		columns.add_child(world_panel)
 		Areas.add_choices(world_panel, model, profile_ready, widgets, actions["select_area"])
+		_feature_selected_area(world_panel)
 		world_panel.add_child(_spacer())
 
 	var hero_panel := _column(widgets, HERO_WIDTH)
@@ -132,16 +146,16 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	var stage := HeroStage.new()
 	stage.name = "HeroStage"
 	stage.accent = Classes.accent(selected_class)
-	stage.custom_minimum_size = Vector2(0.0, 150.0)
+	# The stage takes whatever height the identity and command rows leave.
+	stage.custom_minimum_size = Vector2(0.0, HERO_STAGE_MIN_HEIGHT)
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hero_panel.add_child(stage)
-	var portrait: Control = Classes.make_preview(selected_class, model, 165.0, true, true)
+	var portrait: Control = Classes.make_preview(selected_class, model, HERO_PREVIEW_EXTENT, true, true)
 	portrait.name = "HeroPortrait"
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	portrait.offset_left = -120.0
-	portrait.offset_right = 120.0
-	portrait.offset_top = -8.0
-	portrait.offset_bottom = 165.0
+	portrait.custom_minimum_size = Vector2.ZERO
+	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	portrait.anchor_bottom = HERO_PREVIEW_BOTTOM
 	stage.add_child(portrait)
 	var identity := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
 	identity.name = "HeroName"
@@ -155,7 +169,6 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	hero_panel.add_child(subline)
 	hero_panel.add_child(_equipped_weapon_row(widgets, model))
 	_add_rank_gate_note(hero_panel, widgets, model)
-	hero_panel.add_child(_spacer())
 	if not profile_ready:
 		var banner := widgets.chip("PROFILE UNAVAILABLE", &"ChipDanger")
 		banner.name = "ProfileBanner"
@@ -197,6 +210,27 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	hero_panel.add_child(menu_inventory_button)
 	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
 	return menu_inventory_button
+
+
+## A locked Rank I stays reachable (the picker explains the requirement) but reads as secondary.
+static func style_rank_button(button: Button, widgets: Widgets, model: Dictionary) -> void:
+	if bool(SkillTreeModel.project(model)["gate"]["met"]):
+		return
+	button.icon = Widgets.icon("lock")
+	button.add_theme_constant_override("icon_max_width", 18)
+	button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+	button.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
+	button.custom_minimum_size.y = 32.0
+	button.tooltip_text = "Locked. Needs Lv.30 and the Foundation Boss."
+	var requirement := widgets.styled_label("Lv.30 + Boss", &"MutedLabel")
+	requirement.name = "RankRequirement"
+	requirement.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+	requirement.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	requirement.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	requirement.offset_right = -12.0
+	requirement.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	requirement.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	button.add_child(requirement)
 
 
 ## Read-only Rank I preview entry (owner decision 2026-12-19). It opens a self-contained overlay and
@@ -305,6 +339,7 @@ static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> Panel
 	tile.name = "LoadoutSlot_%s" % slot
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.mouse_filter = Control.MOUSE_FILTER_PASS
+	tile.custom_minimum_size.y = GEAR_TILE_HEIGHT
 	var box := StyleBoxFlat.new()
 	box.bg_color = VoidTokens.PANEL_RAISED if filled else VoidTokens.PANEL_DISABLED
 	box.border_color = VoidTokens.GOLD_DEEP if filled else VoidTokens.PANEL_EDGE
@@ -327,22 +362,20 @@ static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> Panel
 	if filled:
 		var id := StringName(row.get("template_id", ""))
 		var look := GearDisplay.describe(id, StringName(slot))
-		var family := GearIcon.reward_trial_family(id)
 		look.tier = int(row.get("tier", 0))
 		look.known = true
-		look.display_name = String(family).capitalize() if family != &"" else Widgets.humanize(String(id).trim_prefix("w1_"))
-		glyph_box.add_child(GearIcon.create(look, 34.0))
+		look.display_name = ItemNames.of(String(id))
+		look.quality = StringName(str(row.get("quality_id", "")))
+		glyph_box.add_child(GearIcon.create(look, GEAR_ICON_EXTENT))
 		tile.tooltip_text = "%s: %s (%s)" % [shown, look.display_name, String(row.get("quality_id", "")).capitalize()]
 	else:
-		var empty := widgets.styled_label("-", &"MutedLabel")
-		empty.custom_minimum_size = Vector2(34.0, 34.0)
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		empty.add_theme_color_override("font_color", VoidTokens.INK_DISABLED)
+		# The same dim slot glyph the Pack shows in an empty equipment row.
+		var empty := widgets.icon_rect("slot_" + slot, GEAR_ICON_EXTENT, Color(1.0, 1.0, 1.0, 0.28))
+		empty.name = "EmptySlotGlyph"
 		glyph_box.add_child(empty)
 		tile.tooltip_text = "%s: empty" % shown
 	var caption := widgets.styled_label(shown.to_upper(), &"MutedLabel")
-	caption.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
+	caption.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not filled:
 		caption.add_theme_color_override("font_color", VoidTokens.INK_DISABLED)
@@ -422,7 +455,9 @@ static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
 	scroll.add_child(choices)
 	for entry: Dictionary in entries:
 		var id := StringName(entry["character_id"])
-		var button := widgets._button("%s · LV %d" % [id, int(entry["level"])], select_base.bind(id))
+		# "char_2" is an internal id; the player sees only its number.
+		var button := widgets._button("Character %s · LV %02d" % [String(id).trim_prefix("char_"), int(entry["level"])],
+			select_base.bind(id))
 		button.name = "Select_%s" % id
 		button.add_theme_font_size_override("font_size", 17)
 		button.custom_minimum_size.y = 45.0
@@ -523,6 +558,42 @@ static func _equipped_weapon_row(widgets: Widgets, model: Dictionary) -> Control
 			tile.call("show_skill", entry["icon_id"], role, entry["number"], entry["tip"])
 			row.add_child(tile)
 	return row
+
+
+## Enlarges only the selected card built by the area picker: taller art, with the title and caption
+## moved down by the same amount. Locked and unselected cards keep their quiet size.
+static func _feature_selected_area(panel: VBoxContainer) -> void:
+	for node: Node in panel.get_children():
+		var card := node as Button
+		if card == null or card.get_meta("card_state", &"") != &"selected":
+			continue
+		var extra: float = AREA_FEATURE_HEIGHT - Areas.FEATURE_CARD_HEIGHT
+		card.custom_minimum_size.y = AREA_FEATURE_HEIGHT
+		for child: Node in card.get_children():
+			if child is AreaArt:
+				var art := child as AreaArt
+				art.offset_bottom += extra
+				if art.use_hollow_reach:
+					if art.is_node_ready():
+						_tall_crop(art)
+					else:
+						art.ready.connect(func() -> void: _tall_crop(art), CONNECT_ONE_SHOT)
+			elif child is Label:
+				(child as Control).offset_top += extra
+				(child as Control).offset_bottom += extra
+		var caption_top: float = Areas.FEATURE_ART_BOTTOM + extra + 12.0
+		if card.is_inside_tree():
+			Widgets.card_margins(card, -1.0, caption_top)
+		else:
+			# Connected after the picker's own margin pass, so this one wins.
+			card.ready.connect(func() -> void: Widgets.card_margins(card, -1.0, caption_top), CONNECT_ONE_SHOT)
+
+
+## The crop is private to this card's art node, so changing its region touches no shared resource.
+static func _tall_crop(art: AreaArt) -> void:
+	var crop := art.get("_crop") as AtlasTexture
+	if crop != null:
+		crop.region = AREA_ART_REGION
 
 
 static func _spacer() -> Control:

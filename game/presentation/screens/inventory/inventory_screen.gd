@@ -1,6 +1,7 @@
 extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 
 const SLOT_TITLES: Dictionary = {"weapon": "WEAPON", "armor": "ARMOR", "trinket": "TRINKET"}
 const LOADOUT_LOCK_MESSAGE := "Gear is locked during a run. Use Return to Menu, then open Pack."
@@ -122,7 +123,7 @@ static func build(model: Dictionary, profile_ready: bool, confirm_action: int, w
 		var template_id: StringName = StringName(String(entry.get("template_id", "item")))
 		var look: GearDisplay.Entry = GearDisplay.describe(template_id)
 		if not look.known:
-			look.display_name = Widgets.humanize(String(template_id))
+			look.display_name = ItemNames.of(String(template_id))
 			look.description = ""
 		var item_id: String = String(entry.get("item_instance_id", ""))
 		var row := card(look, false, String(look.slot), false)

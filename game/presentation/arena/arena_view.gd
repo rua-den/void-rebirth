@@ -363,6 +363,12 @@ func apply_published_event(event: Dictionary) -> void:
 	var anchor: Vector2 = FxLayer.NO_ANCHOR
 	if _player_snapshot != null:
 		anchor = _presented_position(_player_snapshot)
+	# The floating loot cue humanizes whatever text it is given: hand it the
+	# readable wearable name instead of the internal template id.
+	var worn := V101W2WearableVisuals.display_name(StringName(str(event.get("loot_template_id", ""))))
+	if not worn.is_empty():
+		event = event.duplicate()
+		event["loot_template_id"] = worn
 	_fx_layer.apply_reward(event, anchor)
 
 

@@ -21,6 +21,9 @@ from dependencies import LOCK, ROOT, discover_engine, sha256, verify_gut
 
 NORMAL_SCRIPT = "tests/unit/F00/test_bootstrap.gd"
 W1_ENTRY_SCRIPT = "tests/integration/V101_W1_ACTIONS/test_v101_base_entry.gd"
+# The other parts of the split entry suite; the entry guard requires them to pass as well.
+W1_ENTRY_PARTS = ("tests/integration/V101_W1_ACTIONS/test_v101_action_matrix.gd",
+                  "tests/integration/V101_W1_ACTIONS/test_v101_live_weapon.gd")
 W2_ENTRY_ACCEPTANCE = "W2-PRODUCT-ENTRY"
 W2_PRODUCT_SAVE_DIR = "saves_v101/w2_reward_playtest"
 LEGACY_SAVE_DIRS = ("saves", "saves_v101", "saves_v101/w2_playtest")
@@ -58,8 +61,11 @@ def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
     return dict(pairs)
 
 
-def load_suites(path: Path) -> list[dict]:
-    """Strictly validate a suite manifest and return its suites."""
+def load_suites(path: Path, require_w1_entry: bool | None = None) -> list[dict]:
+    """Strictly validate a suite manifest and return its suites.
+
+    The default manifest must list every part of the split W1 entry suite; a partial manifest need not.
+    """
     def invalid(message: str) -> CheckFailure:
         return CheckFailure("invalid_manifest", f"{path.name}: {message}")
     try:
@@ -102,6 +108,12 @@ def load_suites(path: Path) -> list[dict]:
                     or any(not isinstance(case, str) or not TEST_NAME.fullmatch(case) for case in cases)
                     or len(set(cases)) != len(cases)):
                 raise invalid(f"suite {suite['id']} class {classname!r} needs distinct test method names")
+    if require_w1_entry is None:
+        require_w1_entry = path.resolve() == SUITES_MANIFEST.resolve()
+    if require_w1_entry:
+        for script in (W1_ENTRY_SCRIPT, *W1_ENTRY_PARTS):
+            if script not in seen_scripts:
+                raise invalid(f"W1 entry script {script!r} is not registered")
     return data["suites"]
 
 
@@ -360,7 +372,9 @@ class Run:
             # The established GUT guard independently attests the in-engine user:// path.
             self.report["acceptance"][W2_ENTRY_ACCEPTANCE] = "NOT_RUN"
             return
-        if self.report["acceptance"].get(f"SUITE-{entry_suite['id']}") != "PASS":
+        entry_rows = [row for row in self.report["suites"]
+                      if {W1_ENTRY_SCRIPT, *W1_ENTRY_PARTS}.intersection(row["scripts"])]
+        if any(self.report["acceptance"].get(f"SUITE-{row['id']}") != "PASS" for row in entry_rows):
             raise CheckFailure("save_isolation", "The isolated W1 entry guard suite did not pass")
         suite_lines = (self.output / entry_suite["log"]).read_text(encoding="utf-8", errors="replace").splitlines()
         if f"W1_ISOLATED_USER_ROOT {root.as_posix()}" not in suite_lines:
@@ -424,8 +438,10 @@ class Run:
             if (profile["save_version"], profile["last_character_id"], profile["next_character_counter"],
                     set(profile["characters"]), row["class_id"], row["rank_id"], row["level"], row["exp"],
                     row["exp_reserve"], row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
-                    2, "char_1", 2, {"char_1"}, "base", "base", 1, 0, 0, 0, {}, "eligible"):
+                    4, "char_1", 2, {"char_1"}, "base", "base", 1, 0, 0, 0, {}, "eligible"):
                 raise ValueError("unexpected first-boot Base profile")
+            if profile["settings"]["loop_schema"] != "loop_v1" or "loop" not in row or "collection" not in row:
+                raise ValueError("first-boot Base profile lacks the v4 loop records")
             inventory = [f"item_{index}" for index in range(1, len(W2_STARTER_FAMILIES) + 1)]
             if (row["inventory"] != inventory or set(items) != set(inventory)
                     or profile["next_item_counter"] != len(inventory) + 1):
@@ -452,7 +468,29 @@ class Run:
             raise CheckFailure("timeout", "Armed timeout fixture was killed and reaped")
         raise CheckFailure("control_mismatch", "Timeout fixture did not arm and time out as expected")
 
+    def w1_entry_registration_control(self) -> None:
+        # Loads the default manifest itself, so a sharded run's control lane checks it too.
+        suites = load_suites(SUITES_MANIFEST)
+        for index, script in enumerate((W1_ENTRY_SCRIPT, *W1_ENTRY_PARTS)):
+            reduced = []
+            for suite in suites:
+                scripts = [name for name in suite["scripts"] if name != script]
+                if scripts:
+                    required = {name: cases for name, cases in suite.get("required_cases", {}).items()
+                                if name != script}
+                    reduced.append({"id": suite["id"], "scripts": scripts, "required_cases": required})
+            manifest = self.output / f"w1-entry-missing-{index}.json"
+            manifest.write_text(json.dumps({"schema_version": 1, "suites": reduced}), encoding="utf-8")
+            try:
+                load_suites(manifest, require_w1_entry=True)
+            except CheckFailure as error:
+                if error.kind == "invalid_manifest" and script in str(error):
+                    continue
+            raise CheckFailure("control_mismatch", f"A manifest without {script} was not rejected")
+        self.report["acceptance"]["W1-ENTRY-REGISTRATION"] = "PASS"
+
     def controls(self) -> None:
+        self.w1_entry_registration_control()
         controls = [("intentional-failure", "test_failure", self.engine),
                     ("zero-tests", "zero_tests", self.engine),
                     ("timeout", "timeout", self.engine),
