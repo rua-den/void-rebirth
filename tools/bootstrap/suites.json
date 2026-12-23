@@ -588,6 +588,13 @@
       ]
     },
     {
+      "id": "V101_W2_TIER_ART",
+      "scripts": [
+        "tests/unit/V101_W2_TIER_ART/test_tier_art.gd",
+        "tests/unit/V101_W2_TIER_ART/test_skill_tree_arsenal.gd"
+      ]
+    },
+    {
       "id": "V101_LOOP_ARCHETYPES",
       "scripts": [
         "tests/unit/V101_LOOP_ARCHETYPES/test_archetype_rows.gd",
