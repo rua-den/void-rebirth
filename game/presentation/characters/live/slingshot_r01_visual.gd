@@ -40,6 +40,14 @@ func _sprite(id: String, parent: Node2D, atlas: Texture2D, rect: Rect2, pivot: V
     return sprite
 
 
+## The sprites live on the rig's mounts, so removing this node alone would leave them.
+func release() -> void:
+    for sprite: Sprite2D in [_fork, _pouch] + _bands:
+        sprite.get_parent().remove_child(sprite)
+        sprite.queue_free()
+    _bands.clear()
+
+
 ## No taut band in the stock relaxed/run pose: those wrists do not meet the
 ## candidate's unstretched registration. Only a real approved-trial action
 ## supplies the two-arm pose; idle/run retain the unchanged fork/grip.

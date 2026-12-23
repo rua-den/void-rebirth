@@ -9,6 +9,7 @@ const SLOT_ARMOR: StringName = &"armor"
 const SLOT_TRINKET: StringName = &"trinket"
 const SLOTS: Array[StringName] = [SLOT_WEAPON, SLOT_ARMOR, SLOT_TRINKET]
 const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
+const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 
 
 ## Immutable-by-convention descriptor of one gear look.
@@ -55,7 +56,7 @@ static func is_known(template_id: StringName) -> bool:
 static func describe(template_id: StringName, slot_hint: StringName = &"") -> Entry:
 	# W2 wearables are known only under their own slot.
 	if slot_hint != &"" and Wearables.slot_of(template_id) == slot_hint:
-		var worn := _entry(template_id, slot_hint, Wearables.TIER, Wearables.display_name(template_id),
+		var worn := _entry(template_id, slot_hint, Wearables.tier_of(template_id), Wearables.display_name(template_id),
 			"", "", "", &"gear_none", Color.WHITE, Color.WHITE, Color.WHITE)
 		return worn
 	match template_id:
@@ -134,7 +135,7 @@ static func from_equipment(equipment: Dictionary) -> Dictionary[StringName, Entr
 		var slot: StringName = StringName(str(key))
 		if Wearables.SLOTS.has(slot):
 			if Wearables.matches_row(equipment[key], slot):
-				result[slot] = describe(Wearables.template_id(slot), slot)
+				result[slot] = describe(StringName(str(equipment[key]["template_id"])), slot)
 			continue
 		if not SLOTS.has(slot):
 			continue
@@ -144,6 +145,10 @@ static func from_equipment(equipment: Dictionary) -> Dictionary[StringName, Entr
 		var id: StringName = StringName(str((row as Dictionary).get("template_id", "")))
 		var entry: Entry = describe(id, slot)
 		if entry.known and entry.slot != slot:
+			entry = default_for(slot)
+		# A higher-tier weapon look binds only when the row's tier agrees with it.
+		var tiered := TierArt.weapon(id)
+		if not tiered.is_empty() and row.get("tier") != tiered["tier"]:
 			entry = default_for(slot)
 		var family: Variant = row.get("weapon_family")
 		if slot == SLOT_WEAPON and entry.slot == SLOT_WEAPON and row.get("slot_id") == "weapon" \

@@ -4,6 +4,7 @@ extends RefCounted
 
 const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 
 
 ## Empty stays "Item"; an unregistered id is humanized rather than hidden.
@@ -12,6 +13,9 @@ static func of(template_id: String) -> String:
 	var worn := Wearables.display_name(id)
 	if not worn.is_empty():
 		return worn
+	var tiered := TierArt.weapon(id)
+	if not tiered.is_empty():
+		return String(tiered["family"]).capitalize()
 	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
 		if (id == V101W2TrialWeaponDefinitions.schema2_template_id(family)
 				or template_id == V101ItemTemplate.W2_TRIAL_TEMPLATE_PREFIX + String(family)):

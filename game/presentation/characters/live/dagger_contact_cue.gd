@@ -36,7 +36,7 @@ func bind(player: ActorRef, attempt: int, character: StringName, look: Looks.Loo
 		clear_action()
 	_equipped = (player != null and not player.is_none() and attempt > 0 and character != &""
 		and look != null and look.family_id == FAMILY and look.slot_id == &"weapon"
-		and look.template_id == Looks.trial_template_id(FAMILY))
+		and Looks.is_exact_template(look.template_id, FAMILY))
 	if not _equipped:
 		clear_action()
 

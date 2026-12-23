@@ -4,6 +4,7 @@ extends RefCounted
 ## guess art from a family name, or replace a missing weapon with another one.
 
 const W1_LOOKS = preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
+const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 
 # Owner-selected R01 appearance; original candidate/provenance remain under
 # docs/visual/art_candidates/assassin_t1_bronze_shadow_dagger/r01.
@@ -84,9 +85,15 @@ static func trial_template_id(family: StringName) -> StringName:
 	return _V2_IDS.get(family, &"")
 
 
+## The exact Tier I trial id or a registered higher-tier look of the same live family.
+static func is_exact_template(template_id: StringName, family: StringName) -> bool:
+	return (_V2_IDS.has(family) and (template_id == _V2_IDS[family]
+		or TierArt.weapon(template_id).get("family", &"") == family))
+
+
 ## Only the exact typed schema-2 weapon row may opt out of the legacy look.
 static func find_trial_look(template_id: StringName, family: StringName, slot: StringName) -> Look:
-	if template_id == &"" or template_id != trial_template_id(family):
+	if template_id == &"" or not is_exact_template(template_id, family):
 		return null
 	return find_look(template_id, family, slot)
 
@@ -97,6 +104,14 @@ static func find_look(template_id: StringName, family: StringName, slot: StringN
 	var trial := trial_template_id(family)
 	if slot != &"weapon" or trial == &"":
 		return null
+	if TierArt.weapon(template_id).get("family", &"") == family:
+		var tiered := Look.new()
+		tiered.family_id = family
+		tiered.template_id = template_id
+		if not _tier_registration(tiered).is_empty():
+			tiered.readiness = Readiness.RUNTIME_W2
+			tiered.art_name = "%s T%d" % [String(family).capitalize(), TierArt.weapon(template_id)["tier"]]
+		return tiered
 	var sealed: Dictionary = _SEALED.get(family, {})
 	if template_id != trial and (sealed.is_empty() or template_id != sealed["id"]):
 		return null
@@ -129,6 +144,8 @@ static func find_look(template_id: StringName, family: StringName, slot: StringN
 static func registered_trial(look: Look) -> Dictionary:
 	if look == null:
 		return {}
+	if not TierArt.weapon(look.template_id).is_empty():
+		return _tier_registration(look)
 	match look.family_id:
 		&"dagger": return registered_dagger(look)
 		&"gloves": return registered_gloves(look)
@@ -140,8 +157,10 @@ static func registered_trial(look: Look) -> Dictionary:
 ## Keep W1's exact geometry and fallback, but never opt a W1 ID into W2 art.
 static func registered_starter(look: Look) -> Dictionary:
 	if (look == null or not _SEALED.has(look.family_id) or look.slot_id != &"weapon"
-			or look.template_id != trial_template_id(look.family_id)):
+			or not is_exact_template(look.template_id, look.family_id)):
 		return {}
+	if look.template_id != trial_template_id(look.family_id):
+		return _tier_registration(look)
 	return _with_refreshed_pair(W1_LOOKS.find_look(_SEALED[look.family_id]["id"]), look.family_id)
 
 
@@ -178,9 +197,11 @@ static func _optional_texture(path: String) -> Texture2D:
 ## Only the exact committed W2 Dagger can take this registration. Keep the
 ## separate lab provenance and provisional motions out of this runtime look.
 static func registered_dagger(look: Look) -> Dictionary:
-	if (look == null or look.template_id != trial_template_id(&"dagger")
+	if (look == null or not is_exact_template(look.template_id, &"dagger")
 			or look.family_id != &"dagger" or look.slot_id != &"weapon"):
 		return {}
+	if look.template_id != trial_template_id(&"dagger"):
+		return _tier_registration(look)
 	if _DAGGER_R01_ATLAS.get_size() != Vector2(96, 192) or _DAGGER_R01_ICON.get_size() != Vector2(128, 128):
 		return {}
 	return _with_refreshed_pair({
@@ -193,9 +214,11 @@ static func registered_dagger(look: Look) -> Dictionary:
 ## Exact paired weapon art, never the protective Gloves armor slot.
 ## Preserve the two original R01 atlas cells and anatomical handedness.
 static func registered_gloves(look: Look) -> Dictionary:
-	if (look == null or look.template_id != trial_template_id(&"gloves")
+	if (look == null or not is_exact_template(look.template_id, &"gloves")
 			or look.family_id != &"gloves" or look.slot_id != &"weapon"):
 		return {}
+	if look.template_id != trial_template_id(&"gloves"):
+		return _tier_registration(look)
 	if _GLOVES_R01_ATLAS.get_size() != Vector2(330, 213) or _GLOVES_R01_ICON.get_size() != Vector2(128, 128):
 		return {}
 	return _with_refreshed_pair({
@@ -210,9 +233,35 @@ static func registered_gloves(look: Look) -> Dictionary:
 
 ## The held multipart atlas and Pack icon share one fail-closed identity.
 static func registered_slingshot(look: Look) -> Dictionary:
-	if (look == null or look.template_id != trial_template_id(&"slingshot")
+	if (look == null or not is_exact_template(look.template_id, &"slingshot")
 			or look.family_id != &"slingshot" or look.slot_id != &"weapon"):
 		return {}
+	if look.template_id != trial_template_id(&"slingshot"):
+		return _tier_registration(look)
 	if _SLINGSHOT_R01_ATLAS.get_size() != Vector2(234, 164) or _SLINGSHOT_R01_ICON.get_size() != Vector2(128, 128):
 		return {}
 	return _with_refreshed_pair({"atlas": _SLINGSHOT_R01_ATLAS, "icon": _SLINGSHOT_R01_ICON}, &"slingshot")
+
+
+## The five live families at Tier II/III, in the shape the Tier I registrations use.
+## Textures load here, on first equip or icon request.
+static func _tier_registration(look: Look) -> Dictionary:
+	var row := TierArt.weapon(look.template_id)
+	if (row.is_empty() or row["family"] != look.family_id or look.slot_id != &"weapon"
+			or not _V2_IDS.has(look.family_id)):
+		return {}
+	var atlas := TierArt.atlas(row)
+	var icon := TierArt.icon(row)
+	if atlas == null or icon == null:
+		return {}
+	var parts: Array = row["parts"]
+	var first: Dictionary = parts[0]
+	var result := {"atlas": atlas, "icon": icon, "rotation_degrees": first["rotation_degrees"], "scale": first["scale"]}
+	match look.family_id:
+		&"gloves": result["parts"] = parts
+		&"slingshot": pass
+		_:
+			result["loadout"] = "staff" if look.family_id == &"wand" else String(look.family_id)
+			result["region"] = first["region"]
+			result["pivot"] = first["pivot"]
+	return result
