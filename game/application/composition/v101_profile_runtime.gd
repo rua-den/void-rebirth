@@ -1078,7 +1078,8 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 			if not _store.validate_v101_candidate(candidate, false).is_valid():
 				# The ordinary candidate already passed in this exact scope.
 				next_row["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
-	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag)
+	# _catalog is this runtime's private detach_catalog output (see create()).
+	var owner := V101ItemWireCodec.decode(candidate, _catalog, diag, true)
 	var context := _context(diag, candidate, step.attempt_id, player)
 	if owner == null or context == null or not diag.is_valid():
 		return none

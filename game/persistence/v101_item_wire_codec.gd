@@ -52,7 +52,9 @@ static func encode_location(owner: V101ProfileItems, character: StringName) -> D
 ## The enclosing codec validates all other fields and character counter/ID policy.
 ## This adapter validates consumed wire fields independently and delegates ownership,
 ## roll rules and equipped eligibility to the existing domain owners.
-static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationResult) -> V101ProfileItems:
+## `catalog_detached`: see V101ProfileItems.restore. Every item and roll is still checked.
+static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationResult,
+		catalog_detached: bool = false) -> V101ProfileItems:
 	if not SaveWireNumbers.is_safe_integer(profile.get("save_version")) \
 			or not SAVE_VERSIONS.has(int(profile["save_version"])):
 		_problem(diag, "save_version", "Only versions 2 and 4 are accepted.")
@@ -65,6 +67,9 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 		return null
 	var items: Dictionary = {}
 	var checked_templates: Dictionary = {}
+	if catalog_detached:
+		for template_id: Variant in catalog:
+			checked_templates[template_id] = true
 	var raw_items: Dictionary = profile["item_instances"]
 	for key: Variant in raw_items:
 		if not key is String or not raw_items[key] is Dictionary:
@@ -101,7 +106,7 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 	if not diag.is_valid():
 		return null
 	var owner := V101ProfileItems.restore(catalog, items, locations, stash,
-		int(profile["next_item_counter"]), diag)
+		int(profile["next_item_counter"]), diag, catalog_detached)
 	if owner == null:
 		return null
 	for key: String in characters:
