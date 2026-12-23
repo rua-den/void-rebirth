@@ -262,6 +262,33 @@ func test_center_and_aim_are_frozen_at_the_accepted_start() -> void:
 		assert_eq(_landed(_run(3)), [[4, foes[1].actor_id]], "centred %s" % centred)
 
 
+func test_a_moving_caster_leaves_the_area_where_the_cast_started() -> void:
+	var def := _burst(1, [1, 4, 8])
+	def.area_shape = ImpactShape.cone(Vector2.ZERO, Vector2.RIGHT, 60.0, 60.0)
+	var foes := _arm(def, [Vector2(40, 0), Vector2(-40, 0)])
+	_use(BURST, foes[0])
+	_run(1)
+	# The caster walks behind the second foe; neither origin nor heading follows.
+	_place(hero, Vector2(-100, 0))
+	host._combatants[hero.actor_id].facing = Vector2.LEFT
+	var events := _run(8)
+	assert_eq(_landed(events), [[4, foes[0].actor_id], [8, foes[0].actor_id]])
+
+
+func test_impacts_that_collide_after_speed_scaling_reject_the_cast() -> void:
+	for row: Array in [[[10, 11], 11000, false], [[1, 2], 20000, false], [[3, 4], 20000, false], [[10, 11], 10000, true],
+			[[1, 3, 5], 20000, true], [[2, 4, 6], 20000, true]]:
+		var def := _burst(row[0][0], row[0])
+		var foes := _arm(def)
+		var rows: Array[TypedStatContribution] = [TypedStatContribution.create(
+			&"gear", StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, row[1] - 10000)]
+		assert_eq(host.queue_stat_change_v101(hero, 1, rows), &"")
+		var result := _use(BURST, foes[0])
+		assert_eq(_rejected(result, IntentRejection.INVALID_PAYLOAD), not row[2], str(row))
+		assert_eq(_of(result.events, SimEvent.ACTION_STARTED).size(), 1 if row[2] else 0, str(row))
+		assert_eq(host._scheduler.cooldown_ready_tick(hero, BURST) == 0, not row[2], str(row))
+
+
 func test_later_impacts_outlive_the_aimed_target_but_not_the_caster() -> void:
 	var foes := _arm(_burst(1, [1, 3, 5]), [Vector2(10, 0), Vector2(20, 0)])
 	_use(BURST, foes[0])

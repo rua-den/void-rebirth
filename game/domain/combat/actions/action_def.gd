@@ -68,6 +68,10 @@ var area_zone_pulse_interval_ticks: int = 0
 var area_zone_coefficient_bps: int = 0
 ## The lingering zone is canceled when its caster leaves the host (death or cleanup).
 var area_zone_ends_with_source: bool = false
+## Optional N2 applications (V101-D53) to each living victim of an accepted hit.
+var statuses: Array[StatusDef] = []
+## The same for ground-zone pulses, which never use `statuses`.
+var area_zone_statuses: Array[StatusDef] = []
 
 
 func validate() -> ValidationResult:
@@ -160,6 +164,12 @@ func validate() -> ValidationResult:
 	if area_shape == null:
 		if area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area options require an area shape.")
+	if not statuses.is_empty():
+		result.merge(StatusDef.validate_list(statuses, source, "statuses"))
+	if not area_zone_statuses.is_empty():
+		result.merge(StatusDef.validate_list(area_zone_statuses, source, "area_zone_statuses"))
+		if area_zone_duration_ticks <= 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_statuses", "Requires a zone.")
 	for successor: StringName in cancel_successors:
 		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
@@ -258,4 +268,6 @@ func duplicate_def() -> ActionDef:
 	copy.area_zone_pulse_interval_ticks = area_zone_pulse_interval_ticks
 	copy.area_zone_coefficient_bps = area_zone_coefficient_bps
 	copy.area_zone_ends_with_source = area_zone_ends_with_source
+	copy.statuses = StatusDef.copy_list(statuses)
+	copy.area_zone_statuses = StatusDef.copy_list(area_zone_statuses)
 	return copy

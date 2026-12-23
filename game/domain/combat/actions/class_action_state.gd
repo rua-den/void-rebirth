@@ -75,7 +75,8 @@ func advance_tick(tick: int) -> void:
 ## V101-D47: called once per tick with that tick's resolved impacts, before deaths are
 ## consumed. The hit-taken loss applies first, then the summed gains, then the clamp.
 @warning_ignore("integer_division")
-func generate(tick: int, owner: Combatant, outcomes: Array[ActionImpact], combatants: Dictionary) -> void:
+func generate(tick: int, owner: Combatant, outcomes: Array[ActionImpact], combatants: Dictionary,
+		status_damage: Array[ActionImpact] = []) -> void:
 	if _rule == null or tick <= _last_generation_tick or owner == null or not owner.is_alive():
 		return
 	_last_generation_tick = tick
@@ -101,6 +102,10 @@ func generate(tick: int, owner: Combatant, outcomes: Array[ActionImpact], combat
 			var key: Variant = outcome.action.delivery_key()
 			hits[key] = bool(hits.get(key, false)) or ActorFacing.from_behind(
 				victim.position, victim.facing, owner.position)
+	# V101-D53: status damage is not a hit; only its kills count (D47).
+	for pulse: ActionImpact in status_damage:
+		if pulse.damage.killed and pulse.action.source.equals(me):
+			kills += 1
 	var combos := 0
 	if not hits.is_empty():
 		# Hits sharing a tick are zero ticks apart; only the first can break the chain.

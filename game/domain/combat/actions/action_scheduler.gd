@@ -8,6 +8,7 @@ const QUEUE_FULL: StringName = &"action_queue_full"
 const INVALID_TICK: StringName = &"action_tick_invalid"
 const RESOURCE_PENDING: StringName = &"action_resource_not_wired"
 const CANCEL_DENIED: StringName = &"action_cancel_denied"
+const STUNNED: StringName = &"action_source_stunned"
 const MAX_TICK: int = 1000000000000
 
 var _generation: int = -1
@@ -20,6 +21,7 @@ var _cooldowns: Dictionary = {}
 var _class_actions: Dictionary = {}
 # Accepted cancellations constrain any later submission before the next host tick.
 var _cancel_successors: Dictionary = {}
+var _stunned: Dictionary = {}  # actor id -> last stunned tick (V101-D53)
 var _tick_open: bool = false
 var _due: Array[ActionInstance] = []
 var _started: Array[ActionInstance] = []
@@ -66,12 +68,14 @@ func resource_amount(source: ActorRef) -> int:
 
 ## V101-D47: the host calls this after the current tick's impacts and before its deaths.
 ## The new amount is first spendable at the next begin_tick().
-func generate_resources(tick: int, outcomes: Array[ActionImpact], combatants: Dictionary) -> void:
+func generate_resources(tick: int, outcomes: Array[ActionImpact], combatants: Dictionary,
+		status_damage: Array[ActionImpact] = []) -> void:
 	if _tick_open or tick != _last_tick:
 		return
 	for id: int in _sorted_ids(_class_actions):
 		var pool: ClassActionState = _class_actions[id]
-		pool.generate(tick, _find(ActorRef.create(_generation, id), combatants), outcomes, combatants)
+		pool.generate(tick, _find(ActorRef.create(_generation, id), combatants), outcomes, combatants,
+			status_damage)
 
 
 ## One pending request per actor; successful enqueue is not action acceptance.
@@ -88,6 +92,8 @@ func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 		return IntentRejection.GENERATION_MISMATCH
 	if source.actor_id <= 0 or target.actor_id <= 0 or source.equals(target) or not def.validate().is_valid():
 		return IntentRejection.INVALID_PAYLOAD
+	if is_stunned(source, _last_tick + 1):
+		return STUNNED
 	if _pending.has(source.actor_id):
 		return QUEUE_FULL
 	if _cancel_successors.has(source.actor_id) and not _cancel_successors[source.actor_id].has(def.category):
@@ -123,6 +129,22 @@ func cancel(source: ActorRef, tick: int) -> StringName:
 			_active.erase(source.actor_id)
 			return &""
 	return CANCEL_DENIED
+
+
+## V101-D53: blocks starts through `until` and cancels an action that still owes a release,
+## with no refund. Released hits, flights and zones are not recalled.
+func stun(source: ActorRef, until: int) -> void:
+	if source == null or source.generation != _generation:
+		return
+	_stunned[source.actor_id] = maxi(until, int(_stunned.get(source.actor_id, -1)))
+	var action: ActionInstance = _active.get(source.actor_id)
+	if action != null and not action.released:
+		_cancelled.append(action.duplicate_instance())
+		_active.erase(source.actor_id)
+
+
+func is_stunned(source: ActorRef, tick: int) -> bool:
+	return source != null and source.generation == _generation and int(_stunned.get(source.actor_id, -1)) >= tick
 
 
 ## Compatibility wrapper for isolated callers. The host uses the two phases below.
@@ -249,9 +271,11 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var code := _validate_target(source, target, action.definition)
 	if code != &"":
 		return code
+	if is_stunned(action.source, tick):
+		return STUNNED
 	if cooldown_ready_tick(action.source, action.definition.cooldown_group) > tick:
 		return IntentRejection.ON_COOLDOWN
-	var stats := source.state.final_stats()
+	var stats := source.state.combat_stats()
 	var pre_defense_total := ActionDamageMath.INVALID_TOTAL
 	var primary: EffectivePrimarySnapshot = null
 	if action.definition.uses_pre_defense_math():
@@ -441,6 +465,7 @@ func forget_actor(source: ActorRef) -> void:
 	_cooldowns.erase(source.actor_id)
 	_class_actions.erase(source.actor_id)
 	_cancel_successors.erase(source.actor_id)
+	_stunned.erase(source.actor_id)
 
 
 func _prune_cooldowns(tick: int) -> void:
