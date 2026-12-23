@@ -23,11 +23,16 @@ const LoopViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
 const LoopPanel = preload("res://game/presentation/hud/loop_panel.gd")
 const LowHpVignette = preload("res://game/presentation/fx/low_hp_vignette.gd")
 const UiMotion = preload("res://game/presentation/ui/shared/ui_motion.gd")
+const NextGoalModel = preload("res://game/presentation/hud/next_goal_model.gd")
+const NextGoalBanner = preload("res://game/presentation/hud/next_goal_banner.gd")
+const LoopToast = preload("res://game/presentation/hud/loop_toast.gd")
 ## Menu rows breathe; combat rows stay close so the arena keeps its height.
 const _MENU_ROW_GAP: int = 28
 const _COMBAT_ROW_GAP: int = 8
-## Reserved for notices (the loop strip) between the HUD plates and the arena.
+## Reserved for notices (goal chip, loop strip, toasts) between the HUD plates and the arena.
 const _STATUS_ROW_HEIGHT: float = 60.0
+## Above the Bounty Board's layer, so a claim made there is announced on top of it.
+const _TOAST_LAYER: int = 50
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
@@ -123,6 +128,12 @@ var _trace_skill_ready: bool = false
 var _loop_panel: LoopPanel
 var _hud_status: HBoxContainer
 var _low_hp: LowHpVignette
+## Next-goal chip (combat row and menu hero column) and the claim / milestone toast.
+var _goals := NextGoalModel.new()
+var _combat_goal: NextGoalBanner
+var _menu_goal: NextGoalBanner
+var _traced_goal: String = ""
+var _loop_toast: LoopToast
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -225,6 +236,7 @@ func _process(delta: float) -> void:
 	if _profile_ready:
 		_game.poll_async_checkpoint() # Menu-state frames too; outcomes never wait for a run.
 		_game.advance_loop(delta)
+		_update_loop_toast()
 		_arena_view.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 		if _audio != null: _audio.set_presentation_clock(_game.presentation_paused(), _game.time_scale)
 	_sample_performance()
@@ -465,7 +477,7 @@ func _build_shell() -> void:
 	_top_hud = HBoxContainer.new()
 	_top_hud.add_theme_constant_override("separation", 28)
 	_root.add_child(_top_hud)
-	# Notices live here, never over the fight. The left slot waits for the next-goal chip.
+	# Notices live here, never over the fight. The left slot holds the next-goal chip.
 	_hud_status = HBoxContainer.new()
 	_hud_status.name = "HudStatusRow"
 	_hud_status.custom_minimum_size.y = _STATUS_ROW_HEIGHT
@@ -473,6 +485,8 @@ func _build_shell() -> void:
 	var goal_slot := HBoxContainer.new()
 	goal_slot.name = "NextGoalSlot"
 	goal_slot.visible = false
+	_combat_goal = NextGoalBanner.new()
+	goal_slot.add_child(_combat_goal)
 	_hud_status.add_child(goal_slot)
 	_hud_status.visible = false
 	_root.add_child(_hud_status)
@@ -509,6 +523,13 @@ func _build_shell() -> void:
 		func(): return _game.loop_cancel_retry(scope), "Retry cancelled"))
 	_loop_panel.setting_changed.connect(func(changes: Dictionary): _dispatch(
 		func(): return _game.set_loop_settings(changes), "Setting saved"))
+	var toast_layer := CanvasLayer.new()
+	toast_layer.name = "LoopToastLayer"
+	toast_layer.layer = _TOAST_LAYER
+	add_child(toast_layer)
+	_loop_toast = LoopToast.new()
+	_loop_toast.theme = theme # A CanvasLayer does not pass the theme on.
+	toast_layer.add_child(_loop_toast)
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
@@ -557,6 +578,40 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		_update_dynamic_hud(model)
 	_update_status(model)
 	_update_loop_panel(model)
+	_update_goal(model)
+
+
+## The chip of the screen that is up; the menu's is built into each new menu.
+func _update_goal(model: Dictionary) -> void:
+	if _combat_goal == null:
+		return
+	var view := _goals.current(model, Time.get_ticks_msec())
+	var in_menu := String(model.get("app_state", "MENU")) == "MENU"
+	_combat_goal.show_goal({} if in_menu else view)
+	(_combat_goal.get_parent() as Control).visible = _combat_goal.visible
+	if in_menu and is_instance_valid(_menu_goal):
+		_menu_goal.show_goal(view)
+	var goal := String(view.get("id", ""))
+	if goal != _traced_goal:
+		_traced_goal = goal
+		PlaytestTrace.event("next_goal_changed", {"goal_id": goal})
+
+
+## Keeps the toast outside the fight zone: the right end of the combat status row, or beside the
+## footer toast in the menu and on the Bounty Board opened from it.
+func _update_loop_toast() -> void:
+	if _loop_toast == null:
+		return
+	_loop_toast.tick(Time.get_ticks_msec())
+	if not _loop_toast.visible:
+		return
+	var width: float = _loop_toast.custom_minimum_size.x
+	if _hud_status.visible:
+		var row := _hud_status.get_global_rect()
+		_loop_toast.position = Vector2(row.end.x - width, row.get_center().y - _loop_toast.size.y * 0.5)
+	else:
+		var footer := _status_toast.get_global_rect()
+		_loop_toast.position = Vector2(footer.end.x + 20.0, footer.get_center().y - _loop_toast.size.y * 0.5)
 
 
 func _update_loop_panel(model: Dictionary) -> void:
@@ -574,6 +629,7 @@ func _build_presentation(model: Dictionary) -> void:
 		remove_child(_pack_popup)
 		_pack_popup.queue_free()
 	_pack_popup = null
+	_menu_goal = null
 	for child: Node in _header.get_children(): child.queue_free()
 	for child: Node in _top_hud.get_children(): child.queue_free()
 	for child: Node in _content.get_children(): child.queue_free()
@@ -833,6 +889,8 @@ func _on_state_changed(model: Dictionary) -> void:
 			print("[PLAYTEST][LIFECYCLE] terminal_hold state=FAILED")
 		_playtest_event_logs = 0
 		_reward_scope.clear()
+	if profile_boundary and _loop_toast != null:
+		_loop_toast.reset() # Another character's claims are not this one's.
 	if profile_boundary or run_boundary:
 		if _confirm_action >= 0 and _profile_ready: _game.cancel_discard(_confirm_action)
 		_confirm_action = -1
@@ -887,6 +945,11 @@ static func _pack_has_item(model: Dictionary, id: String) -> bool:
 
 
 func _on_event(event: Dictionary) -> void:
+	# Claims and milestones belong to the profile, not to an attempt: they also arrive in the menu.
+	if _loop_toast != null and _loop_toast.push(event, Time.get_ticks_msec()):
+		PlaytestTrace.event("loop_toast", {"text": _loop_toast.plain_text()})
+		_update_loop_toast()
+		return
 	if not _scoped_presentation_event(event):
 		return
 	if String(event.get("type", "")) == "boss_enraged":
@@ -1438,6 +1501,10 @@ func _show_menu(model: Dictionary) -> void:
 	if _menu_inventory_button == null:
 		return  # Rank I/recovery has no Start or Pack control.
 	var actions_column := _menu_inventory_button.get_parent()
+	var goal_slot := actions_column.get_node_or_null("NextGoalSlot")
+	if goal_slot != null:
+		_menu_goal = NextGoalBanner.new()
+		goal_slot.add_child(_menu_goal)
 	if model.has("can_start"):
 		var start := actions_column.get_node_or_null("StartRun") as Button
 		if start != null:

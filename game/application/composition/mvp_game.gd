@@ -17,6 +17,7 @@ enum AppState { MENU, RUNNING, PAUSED, FAILED }
 
 const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
+const NextGoalFacts := preload("res://game/application/projection/next_goal_facts.gd")
 const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
 const _W1_AUTOSAVE_INTERVAL_MS: int = 10_000
 ## Failure lines that stop being true once an attempt runs again.
@@ -423,6 +424,9 @@ func get_read_model() -> Dictionary:
 			model["attribute_allocations"] = row["attribute_allocations"]
 			model["unspent_attribute_points"] = row["unspent_attribute_points"]
 		model.merge(_v101.loop_reward_model(app_state == AppState.MENU), true)
+		if model.has("loop_goals") and _v101.has_selected_base():
+			model["goal_facts"] = NextGoalFacts.build(row, world_catalog, _world_state.is_cleared,
+				leveling_table, _v101.weapon_family())
 		if app_state == AppState.MENU and show_progress:
 			# Read-only skill-tree preview facts from the existing profile row (menu only, detached copies).
 			var mastery: Variant = row.get("mastery_by_family", {})
