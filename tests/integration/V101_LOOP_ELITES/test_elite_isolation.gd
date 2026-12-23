@@ -20,7 +20,8 @@ class EliteRig extends Rig:
 		spawner.elites.enabled = enabled
 		if not spawner.placed.is_connected(_on_placed):
 			spawner.placed.connect(_on_placed)
-		session.stepped.connect(_on_step)
+		if not session.stepped.is_connected(_on_step):
+			session.stepped.connect(_on_step)
 
 	func _on_placed(result: SpawnResult) -> void:
 		var snapshot := session.host().actor_snapshot(result.actor)

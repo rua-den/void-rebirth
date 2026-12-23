@@ -33,3 +33,23 @@ func test_only_the_tagged_enemy_gets_a_name_plate_and_neighbours_avoid_it() -> v
 	assert_lt(plate.end.y, (marked[0]["rect"] as Rect2).position.y)
 	var last: Rect2 = bars[2]["rect"]
 	assert_false(last.intersects(plate), "A later bar is not drawn through the name.")
+
+
+func test_an_elite_plate_never_covers_an_earlier_neighbours_bar() -> void:
+	var mark := load("res://game/presentation/enemies/elite_mark.gd")
+	# The neighbour is drawn first and its bar sits where the elite's plate would go.
+	for lift: float in [8.0, 16.0, 24.0, 32.0]:
+		var layer := EnemyLayer.new()
+		add_child_autofree(layer)
+		var snapshot := SimulationSnapshot.new()
+		snapshot.generation = 1
+		snapshot.tick = 1
+		snapshot.running = true
+		snapshot.actors.append(_entry(2, Vector2(0, -lift), &""))
+		snapshot.actors.append(_entry(3, Vector2.ZERO, EliteAffixes.HASTED))
+		layer.render(snapshot)
+		var bars := layer.bar_layout()
+		var plate: Rect2 = mark.plate_rect(bars[1]["rect"], bars[1]["label"])
+		var above: Rect2 = bars[0]["rect"]
+		assert_false(plate.intersects(above), "plate over the bar %d above" % int(lift))
+		assert_false((bars[1]["rect"] as Rect2).intersects(above), "bar over the bar %d above" % int(lift))

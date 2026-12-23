@@ -32,6 +32,45 @@ class EliteRig extends AreaRig:
 				elite_spitter_shots += 1
 
 
+## Sword mastery high enough to splash; the two bodies it can hit are set to 1 HP side by side.
+class SplashRig extends EliteRig:
+	func _outfit(candidate: Dictionary, character: StringName) -> void:
+		super(candidate, character)
+		candidate["characters"][String(character)]["mastery_by_family"] = {
+			"sword": V101WeaponMasteryRules.threshold_x100(V101WeaponMasteryRules.SPLASH_MILESTONE_LEVEL)}
+
+	func line_up_a_pair() -> void:
+		var host := session.host()
+		var bodies: Dictionary = host.get("_combatants")
+		var hero: Combatant = bodies[player.actor_id]
+		var elite: Combatant = null
+		var ordinary: Combatant = null
+		for id: int in bodies:
+			var body: Combatant = bodies[id]
+			if body.team != Combatant.Team.ENEMY or not body.is_alive():
+				continue
+			if body.elite_affix != &"" and elite == null:
+				elite = body
+			elif body.elite_affix == &"" and ordinary == null:
+				ordinary = body
+			else:
+				body.position = hero.position + Vector2(400.0, 0.0)
+		if elite == null or ordinary == null:
+			return
+		elite.position = hero.position + Vector2(30.0, 0.0)
+		ordinary.position = hero.position + Vector2(30.0, 20.0)
+		for body: Combatant in [elite, ordinary]:
+			var excess := body.state.hp() - 1
+			if excess <= 0:
+				continue
+			var request := DamageRequest.create_v101(player, body.actor(), StatBlock.create(1, 0, 0),
+				DamageRequest.PHYSICAL, StatRegistry.BPS)
+			request.pre_defense_amount = excess + body.state.final_stats().physical_def
+			request.source_position = body.position
+			request.victim_position = body.position
+			body.state.apply_damage(request)
+
+
 var _guarded := false
 
 
@@ -112,13 +151,15 @@ func test_an_elite_claim_moves_no_other_claims_equipment_or_currency() -> void:
 	var character := rig.runtime.selected_id()
 	var attempt := int(rig.row()["attempt_counter"])
 	assert_true(diag.is_valid(), diag.summary())
-	var stage := func(first_elite: bool) -> Dictionary:
+	# Otherwise the guaranteed first Bronze would land on the first claim, elite or not.
+	profile["characters"][String(character)]["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED
+	var stage := func(elite_index: int) -> Dictionary:
 		var claims: Array[Dictionary] = []
 		for index: int in 8:
 			var claim := {"actor_id": index + 2, "character_id": character, "attempt_id": attempt,
 				"spawn_id": StringName("w1c0s%d" % index), "profile_id": &"grunt", "scale_wave": 1,
 				"farm": false, "origin_family": &"", "area_id": &"area_02"}
-			if first_elite and index == 0:
+			if index == elite_index:
 				claim["elite"] = EliteAffixes.ARMORED
 			claims.append(claim)
 		var rng := RandomNumberGenerator.new()
@@ -129,11 +170,21 @@ func test_an_elite_claim_moves_no_other_claims_equipment_or_currency() -> void:
 		assert_true(result.is_valid(), result.summary())
 		assert_eq(int(staged.rng_state), rng.state, "no sequential draw is consumed")
 		return staged
-	var plain: Dictionary = stage.call(false)
-	var promoted: Dictionary = stage.call(true)
-	assert_eq(promoted.events[0]["exp"], plain.events[0]["exp"] * 3)
-	assert_ne(promoted.events[0]["loot_status"], LootDelivery.STATUS_NO_DROP)
-	for index: int in range(1, 8):
+	var plain: Dictionary = stage.call(-1)
+	var chosen := -1
+	for index: int in 8:
+		if plain.events[index]["loot_status"] == LootDelivery.STATUS_NO_DROP:
+			chosen = index
+			break
+	assert_gt(chosen, -1, "some ordinary claim drops nothing")
+	var promoted: Dictionary = stage.call(chosen)
+	assert_eq(promoted.events[chosen]["exp"], plain.events[chosen]["exp"] * 3)
+	assert_eq(promoted.events[chosen]["loot_status"], LootDelivery.STATUS_ADMITTED,
+		"the elite group drops where the ordinary roll did not")
+	assert_has(["bronze", "silver"], promoted.events[chosen]["loot_quality_id"])
+	for index: int in 8:
+		if index == chosen:
+			continue
 		for field: String in ["exp", "loot_status", "loot_template_id", "loot_quality_id", "loot_slot_id", "wallet_credit"]:
 			assert_eq(promoted.events[index].get(field), plain.events[index].get(field), "claim %d %s" % [index, field])
 	var again := ValidationResult.new()
@@ -143,4 +194,29 @@ func test_an_elite_claim_moves_no_other_claims_equipment_or_currency() -> void:
 	assert_eq(V101ConquestRewards.stage(promoted.profile, promoted.items, replay,
 		rig.content.leveling_table, pilot, RandomNumberGenerator.new(), again), {},
 		"a paid elite spawn is never paid again")
+	rig.dispose()
+
+
+## Both die to one real swing (mastery splash), so one reward batch holds an elite and an ordinary.
+func test_one_batch_of_an_elite_and_an_ordinary_kill_credits_both_masteries() -> void:
+	_guarded = AreaRig.guard(self)
+	if not _guarded:
+		return
+	var rig := SplashRig.new(&"area_02", 18, {&"str": 50, &"vit": 50}, 11)
+	var batch: Array[Dictionary] = []
+	var before: Dictionary = {}
+	for tick: int in 900:
+		rig.line_up_a_pair()
+		before = rig.row()["mastery_by_family"].duplicate()
+		var paid := rig.rewards.size()
+		rig.session.step()
+		batch = rig.rewards.slice(paid)
+		if batch.size() == 2 and rig.elites.has(batch[0]["spawn_id"]) != rig.elites.has(batch[1]["spawn_id"]):
+			break
+		batch = []
+	assert_eq(rig.errors, PackedStringArray())
+	assert_eq(batch.size(), 2, "an elite and an ordinary died on one tick")
+	if batch.size() == 2:
+		var earned := int(batch[0]["exp"]) + int(batch[1]["exp"])
+		assert_eq(int(rig.row()["mastery_by_family"]["sword"]) - int(before["sword"]), earned)
 	rig.dispose()

@@ -380,7 +380,8 @@ func bar_layout() -> Array[Dictionary]:
 	for item: Dictionary in items:
 		var rect: Rect2 = item["rect"]
 		var guard: int = 0
-		while guard < 40 and _hits_any(rect, placed):
+		while guard < 40 and (_hits_any(rect, placed) or item.has("elite")
+				and _hits_any(EliteMark.plate_rect(rect, item["label"]), placed)):
 			rect.position.y -= BAR_HEIGHT + BAR_GAP
 			guard += 1
 		item["rect"] = rect

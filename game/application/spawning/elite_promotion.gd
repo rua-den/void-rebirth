@@ -1,8 +1,12 @@
 class_name ElitePromotion
 extends RefCounted
 ## P1-WP08: promotes ordinary spawns to elites on its own seeded `elite` stream, so no other
-## stream moves. Only data archetype spawns are eligible: Area 01 (stock rows), bosses and
-## scripted boss adds are never drawn for.
+## stream moves. Only the listed archetypes' data spawns are eligible: Area 01 (stock rows),
+## bosses and scripted boss adds are never drawn for, nor is any archetype added later (Totems,
+## Splitter children) until it is listed here.
+
+const ELIGIBLE_ARCHETYPES: Array[StringName] = [&"grunt", &"swarmer", &"brute", &"spitter",
+	&"shieldbearer"]
 
 var enabled: bool = true
 var chance_bps: int = EliteAffixes.CHANCE_BPS
@@ -28,7 +32,8 @@ func stream_state() -> int:
 static func eligible(spawn: ActorSpawn, request: SpawnRequest) -> bool:
 	return (spawn != null and request != null and not request.bypass_cap
 		and spawn.team == Combatant.Team.ENEMY and spawn.profile != null
-		and spawn.profile.fixture_label == EnemyArchetypeContent.FIXTURE_LABEL)
+		and spawn.profile.fixture_label == EnemyArchetypeContent.FIXTURE_LABEL
+		and ELIGIBLE_ARCHETYPES.has(spawn.definition_id))
 
 
 ## One draw per eligible spawn, plus the affix draw on success. A success over the alive cap
