@@ -6,6 +6,7 @@ const AREA_IDS: Array[StringName] = [&"area_01", &"area_02", &"area_03", &"area_
 		&"area_05", &"area_06", &"area_07", &"area_08"]
 const _AREA_NAMES: Array[String] = ["Ashen Outskirts", "Hollow Marsh", "Bone Quarry"]
 const _BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"quarry_colossus"]
+const _BOSS_NAMES: Array[String] = ["Hollow Warden", "Mire Matron", "Quarry Colossus"]
 const _ROSTERS: Array[Array] = [
 	[&"grunt", &"swarmer", &"brute"], [&"grunt", &"swarmer", &"brute", &"spitter"],
 	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"spitter"]]
@@ -19,6 +20,23 @@ const _CURRENCY: Array[int] = [10000, 16000, 25000]
 const _CAP: Array[int] = [10, 12, 12]
 const _T1_RULE: Array[Dictionary] = [{"from_wave": 1, "tier": 1}]
 const _ARENA_SHELL_ID: StringName = &"arena_default"
+
+## Boss identity shared by rewards and targeting; every authored area boss.
+static func is_boss_id(id: StringName) -> bool:
+	return _BOSSES.has(id)
+
+## Display name of an authored boss; empty for any other enemy.
+static func boss_display_name(id: StringName) -> String:
+	var index := _BOSSES.find(id)
+	return "" if index < 0 else _BOSS_NAMES[index]
+
+## The catalog the live composition plays: every populated area is playable.
+static func live() -> AreaCatalog:
+	var catalog := production()
+	if catalog != null:
+		for area: AreaDefinition in catalog.areas:
+			area.playable = area.populated
+	return catalog
 
 static func production() -> AreaCatalog:
 	var catalog := AreaCatalog.new()
@@ -82,6 +100,18 @@ func wave_counts(area_id: StringName, wave: int) -> Dictionary:
 	var previous_cap := 5 if area.previous_archetype_id == &"spitter" else 4
 	return WaveFixture.area_counts(wave, area.new_archetype_id, area.previous_archetype_id, new_cap, previous_cap)
 
+## Authored interleave order of the Area 02+ ordinary waves (EXT-44). Empty for Area 01,
+## which keeps its stock shuffled schedule.
+func wave_order(area_id: StringName) -> Array[StringName]:
+	var order: Array[StringName] = []
+	var area := find(area_id)
+	if area == null or not area.populated or area.id == &"area_01":
+		return order
+	for id: StringName in [&"grunt", area.new_archetype_id, &"swarmer", area.previous_archetype_id, &"brute"]:
+		if id != &"":
+			order.append(id)
+	return order
+
 func farm_counts(area_id: StringName) -> Dictionary:
 	var area := find(area_id)
 	if area == null or not area.populated:
@@ -117,6 +147,7 @@ static func _area_definitions() -> Array[AreaDefinition]:
 		area.currency_mult_bps = _CURRENCY[index]
 		area.enemy_cap = _CAP[index]
 		area.boss_id = _BOSSES[index]
+		area.boss_display_name = _BOSS_NAMES[index]
 		area.populated = true
 		result.append(area)
 	return result

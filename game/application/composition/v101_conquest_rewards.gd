@@ -114,10 +114,13 @@ static func collect(step: StepResult, director: ConquestDirector,
 			continue
 		var metadata := director.reward_metadata(event.actor)
 		if not metadata.is_empty() and metadata.get("attempt_id") == step.attempt_id:
-			claims.append({"actor_id": event.actor.actor_id, "character_id": step.character_id,
+			var claim := {"actor_id": event.actor.actor_id, "character_id": step.character_id,
 				"attempt_id": step.attempt_id, "spawn_id": metadata.spawn_id, "profile_id": metadata.profile_id,
 				"scale_wave": metadata.scale_wave, "farm": director.run.farm,
-				"origin_family": origins.get(event.actor.actor_id, &"")})
+				"origin_family": origins.get(event.actor.actor_id, &"")}
+			if metadata.has("area_id"):
+				claim["area_id"] = metadata.area_id
+			claims.append(claim)
 	claims.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.actor_id < b.actor_id)
 	return claims
 
@@ -173,6 +176,10 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		if row["reward_claim_ids"].has(key_text):
 			continue
 		var enemy := StringName(claim.get("profile_id", ""))
+		var area_id := StringName(claim.get("area_id", &"area_01"))
+		if area_id != &"area_01" and table.label != ExpFixtureData.area_label(area_id):
+			_problem(diag, "batch.area", "An area claim requires that area's kill-award table.")
+			return {}
 		var wave: int = int(claim.get("scale_wave", 0))
 		var amount := LevelingService.exp_for_kill(table, enemy, wave, diag)
 		if amount < 0:
@@ -189,7 +196,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			if credit > 0:
 				var family := String(origin)
 				row["mastery_by_family"][family] = int(row["mastery_by_family"].get(family, 0)) + credit
-		var boss: bool = enemy == WaveFixture.BOSS_PROFILE if pilot._first_loot_enabled else table.is_boss(enemy)
+		var boss: bool = AreaCatalog.is_boss_id(enemy) if pilot._first_loot_enabled else table.is_boss(enemy)
 		var offer_in_scope := pilot._first_loot_enabled and (not boss or not pilot._first_loot_ordinary_only)
 		var first: bool = offer_in_scope and row["first_loot_state"] == V101ProfileSaveCodec.FIRST_LOOT_ELIGIBLE
 		var dropped: bool
@@ -259,7 +266,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			if equipment_offer.error != &"":
 				receipt["loot_error"] = String(equipment_offer.error)
 		if pilot._currency_enabled:
-			receipt["wallet_credit"] = _stage_currency(row, enemy, key)
+			receipt["wallet_credit"] = _stage_currency(row, enemy, key, area_id)
 		events.append(receipt)
 		if private_exp != null:
 			var accepted := W2AcceptedExp.new()
@@ -289,16 +296,11 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 ## error remains in its receipt rather than discarding EXP or gear. The
 ## caller validates and publishes this detached graph with the existing RNG.
 static func _stage_currency(row: Dictionary, enemy: StringName,
-		key: RewardEntitlementKey) -> Dictionary:
-	var group: StringName
-	match enemy:
-		&"grunt", &"swarmer":
-			group = V101CurrencyRoll.SMALL
-		&"brute":
-			group = V101CurrencyRoll.LARGE
-		WaveFixture.BOSS_PROFILE:
-			group = V101CurrencyRoll.BOSS
-	var rolled := V101CurrencyRoll.roll(group, int(row["run_seed"]), key)
+		key: RewardEntitlementKey, area_id: StringName = &"area_01") -> Dictionary:
+	# Equipment and currency share the authored size groups.
+	var group := V101W2EquipmentRewards.group_for_enemy(enemy)
+	var multiplier := 10000 if area_id == &"area_01" else AreaCatalog.production().find(area_id).currency_mult_bps
+	var rolled := V101CurrencyRoll.roll(group, int(row["run_seed"]), key, multiplier)
 	var receipt := {"gold": 0, "cogs": 0, "capped_gold": 0, "capped_cogs": 0}
 	if not rolled.error.is_empty():
 		receipt["error"] = String(rolled.error)

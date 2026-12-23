@@ -12,6 +12,10 @@ extends IntentSource
 ## off, for at most `retreat_limit_ticks`, then stands for one forced shot. The episode ends
 ## when that shot is released, or earlier once the target is at `preferred_min` or farther.
 ## Then band movement resumes, and being inside `retreat_below` starts a new episode.
+##
+## `engage_radius` keeps such an enemy reachable: while its target is inside that disc around
+## the arena center, it walks in when outside the disc and never backs out of it. Without it
+## the idle melee player (clamped near the center) can never reach a kiting enemy.
 
 var _sequence: int = 0
 var _target_policy := TargetPolicy.any()
@@ -67,6 +71,13 @@ func _hold(batch: IntentBatch, entry: CombatantSnapshot, target: CombatantSnapsh
 		var move := HoldRange.plan(_sequence + 1, self_ref, entry.actor.position, target.actor.actor,
 			target.actor.position, data["preferred_min"], data["preferred_max"], _arena_half_extents,
 			Vector2.ZERO, _arena_half_extents.length(), entry.actor.move_speed_units_per_second)
+		var engage: float = data.get("engage_radius", INF)
+		if target.actor.position.length() <= engage:
+			if entry.actor.position.length() > engage:
+				move = MoveIntent.toward_point(_sequence + 1, self_ref, target.actor.position, 0.0)
+			elif move != null and MovementRules.step_toward(entry.actor.position, move.point,
+					entry.actor.move_speed_units_per_second, 0.0).length() > engage:
+				move = null
 		if move != null:
 			_sequence += 1
 			batch.moves.append(move)

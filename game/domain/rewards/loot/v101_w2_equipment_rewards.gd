@@ -234,15 +234,11 @@ static func _bind_slots(policy: Policy, slots: Array[SlotWeight], catalog: Dicti
 	return true
 
 
+## Size group of an authored enemy: archetype rows name small or large, area bosses are boss.
 static func group_for_enemy(profile_id: StringName) -> StringName:
-	match profile_id:
-		&"grunt", &"swarmer":
-			return SMALL
-		&"brute":
-			return LARGE
-		WaveFixture.BOSS_PROFILE:
-			return BOSS
-	return &""
+	if AreaCatalog.is_boss_id(profile_id):
+		return BOSS
+	return EnemyArchetypeContent.base_row(profile_id).get("group", &"")
 
 
 static func drop_chance_bps(group: StringName) -> int:
