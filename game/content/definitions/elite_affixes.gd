@@ -11,6 +11,10 @@ const VOLATILE: StringName = &"volatile"
 ## Affixes the uniform draw picks from, in draw order.
 const AFFIX_IDS: Array[StringName] = [HASTED, ARMORED, VAMPIRIC, VOLATILE]
 
+## Explicit: an archetype added later (Totems, Splitter children) is not promoted until listed.
+const ELIGIBLE_ARCHETYPES: Array[StringName] = [&"grunt", &"swarmer", &"brute", &"spitter",
+	&"shieldbearer"]
+
 const CHANCE_BPS: int = 100
 const MAX_ALIVE: int = 2
 const HP_BONUS_BPS: int = 20000  # x3 HP
