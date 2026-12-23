@@ -82,10 +82,35 @@ func test_armored_adds_eight_plus_the_area_def_to_both_channels() -> void:
 		assert_eq(result[2].attack_interval_ticks, int(EnemyArchetypeContent.base_row(&"brute")["interval_ticks"]))
 
 
-func test_affixes_needing_a_missing_primitive_are_not_drawn() -> void:
-	assert_eq(EliteAffixes.AFFIX_IDS, [EliteAffixes.HASTED, EliteAffixes.ARMORED] as Array[StringName])
-	assert_eq(EliteAffixes.PENDING_PRIMITIVE_IDS,
-		[EliteAffixes.VAMPIRIC, EliteAffixes.VOLATILE] as Array[StringName])
+func test_the_draw_is_uniform_over_all_four_affixes() -> void:
+	assert_eq(EliteAffixes.AFFIX_IDS, [EliteAffixes.HASTED, EliteAffixes.ARMORED,
+		EliteAffixes.VAMPIRIC, EliteAffixes.VOLATILE] as Array[StringName])
+	var elites := ElitePromotion.new()
+	elites.begin(7, 1)
+	elites.chance_bps = StatRegistry.BPS
+	var tally := {}
+	for index: int in 4000:
+		var affix := elites.draw(0)
+		tally[affix] = tally.get(affix, 0) + 1
+	assert_eq(tally.size(), 4)
+	for affix: StringName in EliteAffixes.AFFIX_IDS:
+		assert_between(tally.get(affix, 0), 880, 1120, String(affix))
+
+
+func test_only_the_owning_affix_carries_lifesteal_or_a_death_impact() -> void:
+	for affix: StringName in EliteAffixes.AFFIX_IDS:
+		var spawn := EnemyArchetypeContent.spawn(&"area_02", &"spitter", Vector2.ZERO, 1)
+		ElitePromotion.apply(spawn, affix)
+		assert_eq(spawn.lifesteal_bps, 3000 if affix == EliteAffixes.VAMPIRIC else 0, String(affix))
+		assert_eq(spawn.death_action != null, affix == EliteAffixes.VOLATILE, String(affix))
+		if spawn.death_action != null:
+			var action := spawn.death_action
+			assert_true(action.validate().is_valid(), action.validate().summary())
+			assert_eq([action.windup_ticks, action.coefficient_bps, action.area_shape.radius],
+				[45, 15000, 60.0])
+			assert_eq(action.damage_channel, spawn.action_definitions[0].damage_channel)
+	var plain := EnemyArchetypeContent.spawn(&"area_02", &"spitter", Vector2.ZERO, 1)
+	assert_eq([plain.lifesteal_bps, plain.death_action], [0, null])
 
 
 func test_players_cannot_carry_persistent_rows() -> void:

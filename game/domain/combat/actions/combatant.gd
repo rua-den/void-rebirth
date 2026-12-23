@@ -9,6 +9,10 @@ var state: ActorCombatState
 var team: Team = Team.ENEMY
 var definition_id: StringName = &""
 ## Presentation tag of a promoted enemy; empty for everyone else.
+## Share of dealt damage returned as HP while alive; zero for everyone but its owners.
+var lifesteal_bps: int = 0
+## Area action scheduled at this actor's corpse when it dies; usually null.
+var death_action: ActionDef
 var elite_affix: StringName = &""
 var character_id: StringName = ActorSnapshot.NO_CHARACTER
 var position: Vector2 = Vector2.ZERO

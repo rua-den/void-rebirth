@@ -8,6 +8,7 @@ const Rig = preload("res://tests/integration/V101_LOOP_AREA_RUNTIME/live_rig.gd"
 class EliteRig extends Rig:
 	var chance := EliteAffixes.CHANCE_BPS
 	var enabled := true
+	var pool: Array[StringName] = EliteAffixes.AFFIX_IDS
 	var placed: Array = []  # [spawn id, x, y, tick]
 	var affixes: Array = []  # [spawn id, affix]
 	var most_alive := 0
@@ -18,6 +19,7 @@ class EliteRig extends Rig:
 		var spawner := session.spawner()
 		spawner.elites.chance_bps = chance
 		spawner.elites.enabled = enabled
+		spawner.elites.affix_pool = pool.duplicate()
 		if not spawner.placed.is_connected(_on_placed):
 			spawner.placed.connect(_on_placed)
 		if not session.stepped.is_connected(_on_step):

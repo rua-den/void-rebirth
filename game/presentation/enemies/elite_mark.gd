@@ -8,7 +8,8 @@ const FONT_SIZE: int = 15
 const ICON: float = 18.0
 const PAD: float = 4.0
 const PLATE_HEIGHT: float = 21.0
-const ACCENTS: Dictionary = {&"hasted": Color(1.0, 0.86, 0.18), &"armored": Color(0.45, 0.82, 1.0)}
+const ACCENTS: Dictionary = {&"hasted": Color(1.0, 0.86, 0.18), &"armored": Color(0.45, 0.82, 1.0),
+	&"vampiric": Color(1.0, 0.24, 0.32), &"volatile": Color(0.92, 0.45, 1.0)}
 const DARK: Color = Color(0.02, 0.01, 0.04, 0.92)
 
 
@@ -63,5 +64,15 @@ static func _draw_icon(canvas: CanvasItem, at: Vector2, affix: StringName, color
 		var mid_left := at + Vector2(-half + 2.0, 1.0)
 		Batch.quad(canvas, top_left, top_right, mid_right, mid_left, color)
 		Batch.triangle(canvas, mid_left, mid_right, at + Vector2(0.0, half), color)
+	elif affix == &"vampiric":
+		# Blood drop: life taken.
+		Batch.disc(canvas, at + Vector2(0.0, 2.0), half - 3.0, color)
+		Batch.triangle(canvas, at + Vector2(-half + 3.5, 1.0), at + Vector2(0.0, -half), at + Vector2(half - 3.5, 1.0), color)
+	elif affix == &"volatile":
+		# Eight-point burst: it goes off.
+		for i: int in 8:
+			var spoke := Vector2.from_angle(TAU * i / 8.0)
+			Batch.triangle(canvas, at + spoke.orthogonal() * 2.5, at + spoke * (half - (0.0 if i % 2 == 0 else 3.0)),
+				at - spoke.orthogonal() * 2.5, color)
 	else:
 		Batch.disc(canvas, at, half - 2.0, color)

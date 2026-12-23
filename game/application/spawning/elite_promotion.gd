@@ -58,6 +58,10 @@ static func apply(spawn: ActorSpawn, affix: StringName) -> void:
 	var row := EnemyArchetypeContent.base_row(spawn.definition_id)
 	var area_def_add: int = spawn.profile.base.physical_def - int(row["pdef"])
 	spawn.elite_affix = affix
+	spawn.lifesteal_bps = EliteAffixes.lifesteal_bps(affix)
+	for definition: ActionDef in spawn.action_definitions:
+		if definition.action_id == spawn.normal_action_id:
+			spawn.death_action = EliteAffixes.death_action(affix, definition)
 	spawn.persistent_contributions = EliteAffixes.contributions(affix, area_def_add, spawn.move_speed)
 	var interval := EliteAffixes.interval_ticks(affix, spawn.attack_interval_ticks)
 	if interval == spawn.attack_interval_ticks:

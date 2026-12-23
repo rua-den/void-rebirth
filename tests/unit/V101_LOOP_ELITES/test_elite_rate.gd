@@ -29,7 +29,7 @@ func test_one_percent_of_ten_thousand_spawns_is_within_binomial_99_percent_bound
 	# n=10000, p=0.01: mean 100, sigma 9.95, two-sided 99% = 74.4 .. 125.6.
 	assert_between(total, 75, 125, "elites in 10000 spawns: %d" % total)
 	for affix: StringName in EliteAffixes.AFFIX_IDS:
-		assert_between(drawn.count(affix), total / 4, total * 3 / 4, "uniform pick of %s" % affix)
+		assert_between(drawn.count(affix), total / 8, total * 3 / 8, "uniform pick of %s" % affix)
 
 
 func test_same_seed_reproduces_and_another_seed_differs() -> void:

@@ -11,6 +11,8 @@ var typed_contributions: Array[TypedStatContribution] = []
 ## Typed enemy rows that survive every later stat replacement (elite modifiers).
 var persistent_contributions: Array[TypedStatContribution] = []
 ## Presentation tag of a promoted enemy; no combat rule reads it.
+var lifesteal_bps: int = 0
+var death_action: ActionDef
 var elite_affix: StringName = &""
 ## Opt-in only from trusted typed player composition, paired with contributions.
 var effective_primary: EffectivePrimarySnapshot

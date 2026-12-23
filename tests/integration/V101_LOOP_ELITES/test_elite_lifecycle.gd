@@ -124,3 +124,42 @@ func test_an_elite_spitter_shot_lands_after_its_source_died() -> void:
 	assert_not_null(shooter, "an elite Spitter fired")
 	assert_eq(landed, [damage] as Array[int], "its elite attack still lands once")
 	rig.leave()
+
+
+func test_a_pending_volatile_stays_in_its_attempt_and_crosses_a_wave_of_it() -> void:
+	var rig := EliteRig.new(_block())
+	rig.chance = StatRegistry.BPS
+	rig.level = 20
+	rig.pool = [EliteAffixes.VOLATILE]
+	assert_eq(rig.enter(&"area_02", false, 1), WorldSelectionService.Result.OK)
+	# The last enemies of wave 1 are elites: the wave ends while their warnings are pending.
+	var delivery: ActionDelivery = null
+	for tick: int in 900:
+		rig.session.step()
+		for entry: CombatantSnapshot in rig.session.snapshot().actors:
+			if entry.team == Combatant.Team.ENEMY:
+				rig._fell(entry.actor.actor, false)
+		delivery = rig.session.host().get("_delivery")
+		if not rig.cleared_waves.is_empty():
+			break
+	assert_eq(rig.cleared_waves, [1] as Array[int])
+	assert_gt(delivery.detached_count(), 0, "completion of the wave does not cancel a shown warning")
+	for retry: String in ["retry", "area change"]:
+		if retry == "retry":
+			rig.kill_player()
+			rig.restart()
+		else:
+			rig.leave()
+			assert_eq(rig.enter(&"area_03", false, 1), WorldSelectionService.Result.OK)
+		assert_eq((rig.session.host().get("_delivery") as ActionDelivery).detached_count(), 0, retry)
+		rig.results.clear()
+		_step(rig, 60)
+		var bursts := rig.results.filter(func(event: SimEvent) -> bool: return event.area_detached)
+		assert_eq(bursts.size(), 0, retry)
+		# Leave one warning pending for the next transition.
+		for entry: CombatantSnapshot in _elites(rig):
+			rig._fell(entry.actor.actor, false)
+		_step(rig, 1)
+		assert_gt((rig.session.host().get("_delivery") as ActionDelivery).detached_count(), 0, retry)
+	assert_eq(rig.errors, PackedStringArray())
+	rig.leave()

@@ -9,10 +9,7 @@ const VAMPIRIC: StringName = &"vampiric"
 const VOLATILE: StringName = &"volatile"
 
 ## Affixes the uniform draw picks from, in draw order.
-const AFFIX_IDS: Array[StringName] = [HASTED, ARMORED]
-## Specified, but not in the draw: each needs a shared primitive that does not exist yet
-## (vampiric: heal on damage dealt; volatile: telegraphed impact from a dead source).
-const PENDING_PRIMITIVE_IDS: Array[StringName] = [VAMPIRIC, VOLATILE]
+const AFFIX_IDS: Array[StringName] = [HASTED, ARMORED, VAMPIRIC, VOLATILE]
 
 const CHANCE_BPS: int = 100
 const MAX_ALIVE: int = 2
@@ -23,6 +20,10 @@ const GOLD_MULT: int = 3
 const HASTED_MOVE_BONUS_BPS: int = 4000
 const HASTED_INTERVAL_BPS: int = 7000
 const ARMORED_BASE_DEF: int = 8
+const VAMPIRIC_LIFESTEAL_BPS: int = 3000
+const VOLATILE_WARNING_TICKS: int = 45
+const VOLATILE_RADIUS: float = 60.0
+const VOLATILE_COEFFICIENT_BPS: int = 15000
 
 const _NAMES: Dictionary = {HASTED: "Hasted", ARMORED: "Armored",
 	VAMPIRIC: "Vampiric", VOLATILE: "Volatile"}
@@ -54,6 +55,28 @@ static func contributions(affix_id: StringName, area_def_add: int,
 			rows.append(TypedStatContribution.create(source, stat_id,
 				StatRegistry.FLAT, ARMORED_BASE_DEF + area_def_add))
 	return rows
+
+
+static func lifesteal_bps(affix_id: StringName) -> int:
+	return VAMPIRIC_LIFESTEAL_BPS if affix_id == VAMPIRIC else 0
+
+
+## The area action left behind on death, on the channel of the elite's `normal` attack.
+static func death_action(affix_id: StringName, normal: ActionDef) -> ActionDef:
+	if affix_id != VOLATILE or normal == null:
+		return null
+	var action := ActionDef.new()
+	action.action_id = &"elite_volatile"
+	action.cooldown_group = action.action_id
+	action.origin_family_id = normal.origin_family_id
+	action.delivery_kind = ActionDef.INSTANT
+	action.damage_channel = normal.damage_channel
+	action.coefficient_bps = VOLATILE_COEFFICIENT_BPS
+	action.windup_ticks = VOLATILE_WARNING_TICKS
+	action.area_shape = ImpactShape.circle(Vector2.ZERO, VOLATILE_RADIUS)
+	action.area_center_source = true
+	action.area_max_targets = 1
+	return action
 
 
 ## Attack interval in ticks, rounded down.

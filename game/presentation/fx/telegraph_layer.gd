@@ -38,9 +38,14 @@ class Slot extends Node2D:
 	var zone_ticks: int = 0
 	var pulse_ticks: int = 0
 	var zone_live: bool = false
+	## The caster is already dead: the warning stays until it lands or the player is gone.
+	var detached: bool = false
 	var progress: float = 0.0
 	var base: Node2D
 	var grow: Node2D
+	## Outline repeated above the bodies, shown only for a detached warning: a small circle
+	## at a corpse is otherwise covered by the pile standing on it.
+	var rim: Node2D
 
 	func _init() -> void:
 		base = Node2D.new()
@@ -50,6 +55,12 @@ class Slot extends Node2D:
 			add_child(node)
 		base.draw.connect(_draw_base)
 		grow.draw.connect(_draw_grow)
+		rim = Node2D.new()
+		rim.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		rim.z_index = 1
+		rim.visible = false
+		rim.draw.connect(_draw_rim)
+		add_child(rim)
 		visible = false
 
 	## Local-space boundary loops (origin at the shape centre, +X along its facing).
@@ -122,6 +133,13 @@ class Slot extends Node2D:
 			Batch.stroke(base, loop, true, 9.0, DARK)
 			Batch.stroke(base, loop, true, 4.2, WARN_EDGE)
 		_teeth(base)
+
+	func _draw_rim() -> void:
+		if not active:
+			return
+		for loop: PackedVector2Array in outlines():
+			Batch.stroke(rim, loop, true, 5.0, Color(DARK, 0.7))
+			Batch.stroke(rim, loop, true, 2.0, WARN_EDGE)
 
 	func _draw_grow() -> void:
 		if not active or zone_live:
@@ -208,7 +226,7 @@ func observe_snapshot(snapshot: SimulationSnapshot) -> void:
 			_sources[id] = entry.actor.definition_id
 	for slot: Slot in _slots:
 		# Pending warnings are cancelled with their caster and zones end with their source.
-		if slot.active and not _sources.has(slot.actor_id):
+		if slot.active and (_player_id < 0 if slot.detached else not _sources.has(slot.actor_id)):
 			_release(slot)
 	sample(0.0)
 
@@ -231,7 +249,7 @@ func apply_events(rows: Array[Dictionary]) -> void:
 	for row: Dictionary in rows:
 		if row.get("type") == SimEvent.ACTOR_DIED and int(row.get("generation", -1)) == _generation:
 			for slot: Slot in _slots:
-				if slot.active and slot.actor_id == int(row.get("actor_id", -1)):
+				if slot.active and not slot.detached and slot.actor_id == int(row.get("actor_id", -1)):
 					_release(slot)
 
 
@@ -270,12 +288,15 @@ func _add(row: Dictionary) -> void:
 		slot.zone_ticks = int(zone.get("duration_ticks", 0))
 		slot.pulse_ticks = int(zone.get("pulse_ticks", 0))
 		slot.zone_live = false
+		slot.detached = row.get("area_detached", false)
 		# Repeats sit in the facing frame, exactly as ImpactShape.contains() reads them.
 		slot.position = center if offsets.is_empty() else center + offsets[i].rotated(facing.angle())
 		slot.rotation = facing.angle()
 		slot.visible = true
 		slot.base.queue_redraw()
 		slot.grow.queue_redraw()
+		slot.rim.visible = slot.detached
+		slot.rim.queue_redraw()
 		_sample_slot(slot, float(slot.warning_tick))
 
 
@@ -320,6 +341,7 @@ func _sample_slot(slot: Slot, now: float) -> void:
 		var urgent: float = 1.0 + (0.45 if p > 0.75 and int(now) % 8 < 4 else 0.0)
 		slot.base.modulate = Color(urgent, urgent, urgent, 1.0)
 		slot.grow.modulate = slot.base.modulate
+		slot.rim.modulate = slot.base.modulate
 		slot.grow.visible = true
 		return
 	slot.progress = 1.0
@@ -347,6 +369,7 @@ func _sample_slot(slot: Slot, now: float) -> void:
 	slot.grow.visible = true
 	slot.base.modulate = Color(1.0 + 2.0 * left, 1.0 + 2.0 * left, 1.0 + 2.0 * left, left)
 	slot.grow.modulate = slot.base.modulate
+	slot.rim.modulate = slot.base.modulate
 
 
 # --- introspection ----------------------------------------------------------------------------

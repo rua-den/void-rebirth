@@ -233,6 +233,13 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "persistent_contributions",
 			"Persistent rows are reserved for typed enemy spawns.")
 		return null
+	if (spawn.lifesteal_bps != 0 or spawn.death_action != null) and (not _typed_attempt
+			or spawn.lifesteal_bps < 0 or spawn.lifesteal_bps > StatRegistry.BPS
+			or (spawn.death_action != null and (spawn.death_action.area_shape == null
+				or not spawn.death_action.validate().is_valid()))):
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "on_hit_or_death",
+			"Lifesteal and death impacts are reserved for valid typed spawns.")
+		return null
 	var ref: ActorRef = ActorRef.create(_generation, _next_actor_id)
 	var definitions: Dictionary = {}
 	var state: ActorCombatState
@@ -266,6 +273,8 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	combatant.definition_id = spawn.definition_id
 	combatant.character_id = spawn.character_id
 	combatant.elite_affix = spawn.elite_affix
+	combatant.lifesteal_bps = spawn.lifesteal_bps
+	combatant.death_action = spawn.death_action.duplicate_def() if spawn.death_action != null else null
 	combatant.position = spawn.position
 	combatant.radius = spawn.radius
 	combatant.move_speed = spawn.move_speed
@@ -1012,6 +1021,7 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 		if kind == SimEvent.ACTION_STARTED:
 			event.area_shape = action.area_telegraph.get_shape()
 	event.area_max_targets = action.area_max_targets
+	event.area_detached = action.detached
 	if action.area_telegraph != null and action.impact_index >= 0:
 		event.area_pulse_index = action.impact_index
 	event.start_tick = action.start_tick
@@ -1199,6 +1209,7 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 	var states: Array[ActorCombatState] = []
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
+	var bursting: Array[Combatant] = []
 	for death: DeathEvent in ActorCombatState.resolve_deaths(states, _tick, _next_event_id):
 		var event := SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor,
 			ActorRef.none(), 0, _attempt_id, _character_id)
@@ -1215,12 +1226,37 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 			if witness != null:
 				ambiguous = ambiguous or retired != null
 				retired = witness
+		var fallen: Combatant = _combatants.get(death.actor.actor_id)
+		if fallen != null and fallen.death_action != null:
+			bursting.append(fallen)
 		_combatants.erase(death.actor.actor_id)
 		_sorted_ids_dirty = true
 		_last_sequence.erase(death.actor.actor_id)
 		_forget_typed_actor(death.actor)
+	if _typed_attempt:
+		_phase_death_impacts(result, bursting)
 	if _dispatch_depth == 1:
 		_retired_w2_player = null if ambiguous else retired
+
+
+## A death impact outlives its source but never the player: it is dropped once no player is
+## left, and with the delivery on stop(). Waves of the same attempt do not cancel it.
+func _phase_death_impacts(result: StepResult, fallen: Array[Combatant]) -> void:
+	var player: Combatant = null
+	for id: int in _sorted_ids():
+		var body: Combatant = _combatants[id]
+		if body.team == Combatant.Team.PLAYER and body.is_alive():
+			player = body
+			break
+	if player == null:
+		_delivery.cancel_detached()
+		return
+	for body: Combatant in fallen:
+		var action := _scheduler.detached(body.death_action, body.actor(), player.actor(),
+			body.state.final_stats(), body.position, _tick)
+		if action != null and body.team != player.team:
+			_delivery.admit_detached(action, int(body.team))
+			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
 
 
 func _check_intent(
