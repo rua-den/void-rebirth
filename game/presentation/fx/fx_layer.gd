@@ -661,6 +661,10 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 		_sample_typed_bolt(effect, float(effect.flight_launch_tick))
 	_typed_bolts_possible = true
 	var axis := origin.direction_to(endpoint)
+	# A hostile shot is a heavy glob, never the player's bolt or cast art.
+	if _player_id >= 0 and actor_id != _player_id:
+		effect.variant = FxPainter.ENEMY_SHOT
+		return
 	_bind_raster(effect, _skill_art.cue_for(row, ActiveSkillArt.Phase.FLIGHT, _player_id), row, axis)
 	var cast := _spawn(FxEffect.Kind.CAST, origin)
 	if cast != null:

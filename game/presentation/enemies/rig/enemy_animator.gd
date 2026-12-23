@@ -6,7 +6,7 @@ extends RefCounted
 ## death by elapsed time. Priority: death > enrage burst > hurt > attack > locomotion > idle. A
 ## track missing from a clip falls back to the idle value, so a hand-edited scene never breaks.
 
-const CLIPS: Array[StringName] = [&"idle", &"walk", &"attack", &"hurt", &"death", &"enrage"]
+const CLIPS: Array[StringName] = [&"idle", &"walk", &"windup", &"attack", &"hurt", &"death", &"enrage"]
 const ATTACK_FADE: Vector2 = Vector2(0.12, 0.25)
 const HURT_FADE: Vector2 = Vector2(0.12, 0.5)
 const ENRAGE_FADE: Vector2 = Vector2(0.2, 0.3)
@@ -97,11 +97,15 @@ func _mix(a: Variant, b: Variant, weight: float, is_vector: bool) -> Variant:
 
 ## Writes the pose. `walk_phase` is 0..1 per stride, `attack_t` / `burst_t` are 0..1 progress (or
 ## below 0 when inactive), `hurt_t` is 0..1 progress, `death_time` is seconds since death (-1 alive).
-func apply(clock: float, walk_phase: float, moving: float, attack_t: float, hurt_t: float, burst_t: float, death_time: float) -> void:
+func apply(clock: float, walk_phase: float, moving: float, attack_t: float, hurt_t: float, burst_t: float, death_time: float, windup_t: float = -1.0) -> void:
 	var idle_time: float = _clip_time(&"idle", clock)
 	var attack_w: float = 0.0
 	if attack_t >= 0.0 and has_clip(&"attack"):
 		attack_w = EnemyDef.env(attack_t, ATTACK_FADE.x, ATTACK_FADE.y)
+	# The windup holds its coiled pose until the strike replaces it.
+	var windup_w: float = 0.0
+	if windup_t >= 0.0 and has_clip(&"windup"):
+		windup_w = smoothstep(0.0, 0.2, windup_t)
 	var hurt_w: float = 0.0
 	if hurt_t >= 0.0 and hurt_t < 1.0 and has_clip(&"hurt"):
 		hurt_w = EnemyDef.env(hurt_t, HURT_FADE.x, HURT_FADE.y)
@@ -116,6 +120,7 @@ func apply(clock: float, walk_phase: float, moving: float, attack_t: float, hurt
 	# Compute them once per pose, not hundreds of times per enemy.
 	var walk_time: float = _clip_time(&"walk", walk_phase * clip_length(&"walk"))
 	var attack_time: float = _clip_time(&"attack", attack_t * clip_length(&"attack"))
+	var windup_time: float = _clip_time(&"windup", windup_t * clip_length(&"windup"))
 	var hurt_time: float = _clip_time(&"hurt", hurt_t * clip_length(&"hurt"))
 	var burst_time: float = _clip_time(&"enrage", burst_t * clip_length(&"enrage"))
 	var death_sample: float = _clip_time(&"death", death_time)
@@ -130,6 +135,8 @@ func apply(clock: float, walk_phase: float, moving: float, attack_t: float, hurt
 				continue
 			if walk_w > 0.001:
 				v = _mix(v, _sample(&"walk", i, walk_time), walk_w, vec)
+		if windup_w > 0.001:
+			v = _mix(v, _sample(&"windup", i, windup_time), windup_w, vec)
 		if attack_w > 0.001:
 			v = _mix(v, _sample(&"attack", i, attack_time), attack_w, vec)
 		if hurt_w > 0.001:

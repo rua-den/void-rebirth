@@ -4,9 +4,11 @@ extends Control
 
 const HollowReachArt = preload("res://game/presentation/screens/world/hollow_reach_art.gd")
 const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
+const AreaTheme = preload("res://game/presentation/environment/area_theme.gd")
 
 var locked: bool = false
 var use_hollow_reach: bool = false
+var area_id: StringName = &"area_01"
 var _crop: AtlasTexture
 
 
@@ -25,6 +27,9 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var box := Rect2(Vector2.ZERO, size)
+	if AreaTheme.has_theme(area_id):
+		_paint_themed(box)
+		return
 	if locked:
 		draw_rect(box, Color("0f141c"))
 		var hatch: Color = Color(1.0, 1.0, 1.0, 0.05)
@@ -59,6 +64,46 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([foot + Vector2(-half, 0.0), foot + Vector2(-half * 0.9, -height * 0.7), apex, foot]), VoidTokens.CRYSTAL_DEEP)
 		draw_colored_polygon(PackedVector2Array([foot, apex, foot + Vector2(half * 0.9, -height * 0.65), foot + Vector2(half, 0.0)]), VoidTokens.CRYSTAL_VIOLET)
 	draw_texture_rect(Glow.vignette(Color(0.0, 0.0, 0.0, 0.55), 0.4), box, false)
+	_paint_scrim()
+
+
+## The area's own sky, ground and arena props; dimmed while the area is not open.
+func _paint_themed(box: Rect2) -> void:
+	var marsh: bool = area_id == AreaTheme.MARSH
+	var sky_top := Color("0b1a18") if marsh else Color("1d1a22")
+	var sky_low := Color("2f5746") if marsh else Color("7a6448")
+	var soil := Color("14261f") if marsh else Color("4a4337")
+	var ground: float = size.y * 0.7
+	draw_texture_rect(Glow.vertical(sky_top, sky_low), Rect2(0.0, 0.0, size.x, ground), false)
+	draw_rect(Rect2(0.0, ground, size.x, size.y - ground), soil)
+	draw_line(Vector2(0.0, ground), Vector2(size.x, ground), Color(sky_low.lightened(0.3), 0.6), 2.0)
+	var light := Vector2(size.x * (0.3 if marsh else 0.72), size.y * 0.32)
+	var glow := Color(0.55, 1.0, 0.55, 0.4) if marsh else Color(1.0, 0.82, 0.5, 0.42)
+	draw_texture_rect(Glow.radial(glow, 128, 0.05), Rect2(light - Vector2.ONE * size.y * 0.55, Vector2.ONE * size.y * 1.1), false)
+	var props: Array[EnvironmentLayout.Prop] = []
+	var kinds: Array[int] = []
+	if marsh:
+		draw_set_transform(Vector2(size.x * 0.55, ground + size.y * 0.13), 0.0, Vector2(1.0, 0.16))
+		draw_circle(Vector2.ZERO, size.x * 0.24, Color("0a1f22"))
+		draw_set_transform(Vector2.ZERO)
+		kinds = [EnvironmentLayout.Kind.DEAD_TREE, EnvironmentLayout.Kind.REEDS, EnvironmentLayout.Kind.REEDS,
+			EnvironmentLayout.Kind.DEAD_TREE, EnvironmentLayout.Kind.REEDS]
+	else:
+		kinds = [EnvironmentLayout.Kind.SCAFFOLD, EnvironmentLayout.Kind.BLOCKS, EnvironmentLayout.Kind.BLOCKS,
+			EnvironmentLayout.Kind.SCAFFOLD, EnvironmentLayout.Kind.BLOCKS]
+	var xs: Array[float] = [0.12, 0.27, 0.68, 0.85, 0.93]
+	for i: int in kinds.size():
+		var prop := EnvironmentLayout.Prop.new()
+		prop.kind = kinds[i]
+		prop.foot = Vector2(size.x * xs[i], ground + size.y * 0.1)
+		prop.height = size.y * (0.62 if i == 0 or i == 3 else 0.34)
+		prop.size = size.y * (0.34 if kinds[i] == EnvironmentLayout.Kind.SCAFFOLD else 0.2)
+		prop.seed_value = 101 + i * 13
+		props.append(prop)
+	EnvironmentPainter.draw_props(self, props, false)
+	if locked:
+		draw_rect(box, Color(0.02, 0.03, 0.05, 0.42))
+	draw_texture_rect(Glow.vignette(Color(0.0, 0.0, 0.0, 0.6), 0.4), box, false)
 	_paint_scrim()
 
 

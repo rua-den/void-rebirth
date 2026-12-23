@@ -495,6 +495,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	var arena: ArenaDefinition = model.get("arena")
 	if arena != null or _game != null:
 		_arena_view.arena = arena if arena != null else _game.arena()
+	_arena_view.set_area(StringName(model.get("area_id", "area_01")))
 	var boss: Dictionary = model.get("boss", {})
 	var boss_present: bool = bool(boss.get("present", false))
 	# Reserve the envelope from the final wave's intermission, before the reveal,

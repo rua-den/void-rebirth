@@ -137,6 +137,10 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 		row["impact_index"] = event.impact_index
 	match event.type:
 		SimEvent.ACTION_STARTED:
+			if event.area_shape != null:
+				row["area_warning_tick"] = event.area_warning_tick
+				row["area_impact_tick"] = event.area_impact_tick
+				row["area_shape"] = _area_values(event.area_shape)
 			if event.origin_family_id == &"dagger" and event.delivery_kind == ActionDef.MELEE:
 				var ticks := event.planned_impact_ticks
 				if (ticks.size() == 3 and ticks[0] == event.release_tick and ticks[0] >= event.start_tick
@@ -161,6 +165,16 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 			var trajectory := event.trajectory.duplicate()
 			trajectory.make_read_only()
 			row["trajectory"] = trajectory
+
+
+## Detached values of the published warning geometry (never the ImpactShape itself).
+static func _area_values(shape: ImpactShape) -> Dictionary:
+	var offsets := shape.offsets.duplicate()
+	var values := {"kind": int(shape.kind), "center": shape.center, "facing": shape.facing,
+		"radius": shape.radius, "inner_radius": shape.inner_radius, "range_units": shape.range_units,
+		"width": shape.width, "half_angle_radians": shape.half_angle_radians, "offsets": offsets}
+	values.make_read_only()
+	return values
 
 
 static func _add_visual_anchor(row: Dictionary, subject: String, actor_id: int, positions: Dictionary, previous_positions: Dictionary) -> void:

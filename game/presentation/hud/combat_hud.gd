@@ -406,8 +406,9 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var enemy_count: int = model.get("enemies", []).size()
 	if hostiles_label != null and _changed(seen, "hostiles", [enemy_count, String(model.get("run_phase", "")), area_cleared(model)]):
 		hostiles_label.text = hostiles_text(model)
-	if _changed(seen, "boss_name", enraged) and boss_hp_label != null:
-		boss_hp_label.text = "%s%s" % [Widgets.humanize(BOSS_ID).to_upper(), "  ·  ENRAGED" if enraged else ""]
+	var boss_name: String = _boss_name(boss)
+	if _changed(seen, "boss_name", [boss_name, enraged]) and boss_hp_label != null:
+		boss_hp_label.text = "%s%s" % [boss_name.to_upper(), "  ·  ENRAGED" if enraged else ""]
 	if boss_hp_bar != null and boss_present:
 		if _changed(seen, "boss_hp", [int(boss.get("hp", 0)), int(boss.get("max_hp", 1))]):
 			boss_hp_bar.value = float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1)))
@@ -441,6 +442,12 @@ static func _changed(seen: Dictionary, key: String, value: Variant) -> bool:
 		return false
 	seen[key] = value
 	return true
+
+
+## Authored name from the boss row when present, else the humanized id.
+static func _boss_name(boss: Dictionary) -> String:
+	var authored := String(boss.get("display_name", ""))
+	return authored if not authored.is_empty() else Widgets.humanize(String(boss.get("definition_id", BOSS_ID)))
 
 
 static func hp_color(fraction: float) -> Color:
