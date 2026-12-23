@@ -30,6 +30,23 @@ func test_warrior_gains_per_hit_dealt_and_taken_up_to_capacity() -> void:
 	assert_eq(_amount(), 10000)
 
 
+func test_two_action_impacts_in_one_tick_each_count() -> void:
+	var foes := _open(_quiet(&"warrior"))
+	_use(&"shot", foes[0])
+	_idle(5)
+	assert_eq(_amount(), 0, "The arrow is still flying.")
+	assert_eq(_hits(_use(&"strike", foes[0])), 2, "The arrow lands with the strike.")
+	assert_eq(_amount(), 1200)
+
+
+func test_two_hits_taken_in_one_tick_each_count() -> void:
+	var foes := _open(_quiet(&"warrior"), [Vector2(30, 0), Vector2(-30, 0)])
+	_submit(foes[0], hero, &"claw")
+	_submit(foes[1], hero, &"claw")
+	assert_eq(_hits(host.step()), 2)
+	assert_eq(_amount(), 800)
+
+
 func test_two_targets_in_one_impact_count_once() -> void:
 	var foes := _open(_quiet(&"warrior"), [Vector2(30, 0), Vector2(40, 0)])
 	_submit(hero, foes[0], &"wave")
