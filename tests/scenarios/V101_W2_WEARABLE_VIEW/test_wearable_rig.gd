@@ -6,6 +6,52 @@ const LiveRig = preload("res://game/presentation/characters/live/live_player_rig
 const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
 const WeaponLooks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 
+## Draw-order probes: they only record what the body pass paints, in order.
+class VectorProbe extends "res://game/presentation/characters/live/live_equipment_rig.gd":
+	var painted: Array[String] = []
+
+	func _draw() -> void:
+		painted.clear()
+		super._draw()
+
+	func _capsule(a: Vector2, b: Vector2, width: float, color: Color) -> void:
+		if color == BODY_DEPTH and a == _pose["l_elbow"]:
+			painted.append("far_forearm")
+		elif color == BODY_PRIMARY and a == _pose["hip"] and b == _pose["neck"]:
+			painted.append("torso")
+		super._capsule(a, b, width, color)
+
+	func _draw_far_cuff() -> void:
+		painted.append("far_cuff")
+		super._draw_far_cuff()
+
+
+class AtlasProbe extends "res://game/presentation/characters/live/live_atlas_body.gd":
+	var painted: Array[String] = []
+
+	func _draw() -> void:
+		painted.clear()
+		super._draw()
+
+	func _paint(id: String, start: Vector2, end: Vector2, color: Color, rim: bool) -> void:
+		if not rim and id in ["forearm_l", "torso"]:
+			painted.append("far_forearm" if id == "forearm_l" else "torso")
+		super._paint(id, start, end, color, rim)
+
+	func _draw_far_cuff() -> void:
+		painted.append("far_cuff")
+		super._draw_far_cuff()
+
+
+class ProbedRig extends "res://game/presentation/characters/live/live_player_rig.gd":
+	var atlas := false
+
+	func _build_body_renderer() -> Body:
+		if atlas:
+			return AtlasProbe.new()
+		return VectorProbe.new()
+
+
 ## slot: [mount, pivot, rotation degrees, scale, z, cell]
 const EXPECTED := {
 	"helmet_cap": ["helmet_center", Vector2(64, 94), 90.0, 0.7115384615384616, 2, 0],
@@ -159,6 +205,35 @@ func test_armor_gloves_layer_with_emberguard_and_slingshot() -> void:
 			assert_gt(body.slingshot_fork().z_index, bracers[1].z_index)
 		else:
 			assert_gt(body.weapon_node().z_index, bracers[1].z_index)
+
+
+func test_far_cuff_is_painted_between_the_far_arm_and_the_torso() -> void:
+	for atlas: bool in [false, true]:
+		for tier: int in [1, 2, 3]:
+			var row := _row("gloves")
+			row["template_id"] = "w2_wear_t%d_gloves" % tier
+			row["tier"] = tier
+			var rig := ProbedRig.new()
+			rig.atlas = atlas
+			rig.configure(ActorRef.create(1, 1), &"base")
+			rig.apply_equipment({"gloves": row})
+			add_child_autofree(rig)
+			await wait_process_frames(2)
+			var body := rig.body_renderer()
+			var note := "atlas=%s tier=%d" % [atlas, tier]
+			assert_eq(body.get("painted"), ["far_forearm", "far_cuff", "torso"] as Array[String], note)
+			var cuffs := body.wearable_sprites(&"gloves")
+			assert_eq(cuffs.size(), 2, note)
+			assert_eq(cuffs[0].visibility_layer, 0, "The far sprite never paints over the body. " + note)
+			assert_ne(cuffs[1].visibility_layer, 0, "The near cuff still paints itself. " + note)
+			assert_true(cuffs[0].is_visible_in_tree(), note)
+			# The body pass uses the mounted registration, mirrored once, in both facings.
+			for left: bool in [false, true]:
+				body.set_facing_left(left)
+				var mounted: Transform2D = body.get_global_transform().affine_inverse() * cuffs[0].global_transform
+				var drawn: Transform2D = body.far_cuff_transform()
+				assert_true(drawn.is_equal_approx(mounted), "%s left=%s" % [note, left])
+				assert_eq(drawn.determinant() < 0.0, left, note)
 
 
 func test_preview_rig_shows_the_same_wearables() -> void:

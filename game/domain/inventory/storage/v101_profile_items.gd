@@ -23,13 +23,16 @@ var _next_item_counter: int = 1
 ## Internal runtime DTO (not JSON): character IDs -> {inventory:Array, equipment:Dictionary}.
 ## Codec normalizes strings/integers first and checks each character's rank eligibility.
 ## Strictly reject the whole ownership graph on corruption; never drop entries.
+## `catalog_detached`: `catalog` is a detach_catalog output the caller keeps private and
+## unchanged, so it is used as it is instead of being validated and copied again.
 static func restore(catalog: Dictionary, items: Dictionary, locations: Dictionary,
-		stash: Array[StringName], next_counter: int, diag: ValidationResult) -> V101ProfileItems:
+		stash: Array[StringName], next_counter: int, diag: ValidationResult,
+		catalog_detached: bool = false) -> V101ProfileItems:
 	if next_counter < 1 or next_counter > MAX_SAFE_COUNTER or stash.size() > SHARED_STASH_CAPACITY:
 		_problem(diag, ValidationResult.CODE_OUT_OF_RANGE, "ownership", "Counter or stash capacity invalid.")
 		return null
 	var out := V101ProfileItems.new()
-	out._catalog = detach_catalog(catalog, diag)
+	out._catalog = catalog if catalog_detached else detach_catalog(catalog, diag)
 	if not diag.is_valid():
 		return null
 	out._next_item_counter = next_counter
@@ -125,7 +128,8 @@ func item(id: StringName) -> V101ItemInstance:
 		return null
 	var stored: V101ItemInstance = _items[id]
 	return V101ItemInstance.create(id, _template(stored.template_id()), stored.quality_id(),
-		stored.roll_schema_version(), stored.main_stats(), stored.affixes(), ValidationResult.new())
+		stored.roll_schema_version(), stored.main_stats(), stored.affixes(), ValidationResult.new(),
+		true)  # _catalog templates were validated when detached and never change
 
 
 func character_ids() -> Array[StringName]:
