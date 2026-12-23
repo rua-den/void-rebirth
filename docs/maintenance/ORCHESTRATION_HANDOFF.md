@@ -30,12 +30,15 @@ Full gate at `ca220e2c`: `check.py` exit 0, 89 suites, 2,023 tests, all seven co
 
 **Remaining work, in order (plan approved by the owner: finish W2, then stop)**
 
-1. Reward step: about 12 to 13 ms per kill step remains, with p99 near 48 ms. Target: p99 frame at most 16.7 ms at 4x in Area 01 wave 29.
-2. VFX by weapon tier: higher tiers hit harder and look better. Live drops are Tier 1 only, so prove Tier 2 and 3 with renders.
-3. Floor loot and in-run salvage (decisions below).
-4. EXT-05: Foundation Boss moves to Area 03. A save that already beat the Warden keeps its credit.
-5. P1-WP13: organic 1x run from Lv.1 to Lv.30, 2 to 3 hours, no dead end. Off target: change only area XP multipliers.
-6. List old worktrees and branches; delete only after the owner approves (those worktrees are on the owner's Windows machine).
+1. EXT-05 (P1-WP06): Foundation Boss moves to Area 03. A save that already beat the Warden keeps its credit. Owner confirmed.
+2. Floor loot and in-run salvage (decisions below).
+3. P1-WP13: organic 1x run from Lv.1 to Lv.30, 2 to 3 hours, no dead end. Off target: change only area XP multipliers.
+4. List old worktrees and branches; delete only after the owner approves (those worktrees are on the owner's Windows machine).
+
+**Moved to W3 by the owner (2026-12-23)**
+
+- Reward step: about 12 to 13 ms per kill step remains, with p99 near 48 ms. Target: p99 frame at most 16.7 ms at 4x in Area 01 wave 29.
+- VFX by weapon tier: higher tiers hit harder and look better. Live drops are Tier 1 only, so prove Tier 2 and 3 with renders.
 
 Open nits from the 2026-12-23 reviews: the enrage wave, player bolt and arcane rings are not dimmed in reduced effects; painter-side dimming has no test; opening the Pack restarts the front toast's 4 s hold; the toast trace is empty while a toast is held; the planned Lv.60 Slingshot signature (SKILLS_AND_WEAPONS 4) still says 85% per arrow, to be confirmed by the owner before it is built. Slingshot and Dagger are still weak in Area 03 at levels 20 and 22.
 
