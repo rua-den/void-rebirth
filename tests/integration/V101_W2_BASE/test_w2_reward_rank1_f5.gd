@@ -428,7 +428,7 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	if not await _click("OpenFirstAdvancement"):
 		return
 	# The open picker is modal for menu commands: START and Pack cannot run behind it.
-	for blocked: String in ["StartRun", "MenuInventory", "OpenSkillTree"]:
+	for blocked: String in ["StartRun", "MenuInventory", "OpenSkillTree", "OpenBounties"]:
 		var behind := _control(blocked) as Button
 		assert_not_null(behind, blocked)
 		if behind != null:

@@ -1443,9 +1443,9 @@ func _show_menu(model: Dictionary) -> void:
 		if start != null:
 			Widgets.set_disabled(start, not _profile_ready or not bool(model["can_start"]))
 	if picker:
-		for child in actions_column.get_children():
-			if child is Button:
-				Widgets.set_disabled(child as Button, true)
+		# Recursive: the Bounty Board entry sits one level down, in its menu slot.
+		for child in actions_column.find_children("*", "Button", true, false):
+			Widgets.set_disabled(child as Button, true)
 	if _profile_ready and not picker and not rank_scope.is_empty():
 		# Built even when rebuilt behind an open Pack: closing may keep this menu.
 		var button := _widgets._button("CHOOSE RANK I CLASS", _open_rank_picker)
