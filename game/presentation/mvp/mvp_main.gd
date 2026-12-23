@@ -1151,7 +1151,8 @@ func _update_status(model: Dictionary) -> void:
 	if not notice.is_empty():
 		_toast_chips.hold_loss()
 	elif String(model.get("app_state", "")) != "MENU" and (_feedback.is_empty() or _feedback_chips) \
-			and _toast_chips.release_loss(Time.get_ticks_msec()) and _feedback.is_empty():
+			and _toast_chips.release_loss(Time.get_ticks_msec()):
+		# Renewed even over live reward feedback: the named card gets its full reading time.
 		_set_feedback(_toast_chips.pack_loss_text(), true)
 	var plain := Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else message))
 	_status.text = plain

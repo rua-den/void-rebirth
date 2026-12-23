@@ -448,6 +448,42 @@ func test_the_first_item_lost_under_a_save_notice_is_named_once_when_it_ends() -
 	assert_false(card.visible, "Named once only.")
 
 
+## The notice clears late, while the reward feedback is still live and about to expire: the named
+## card must get its full reading time, not what is left of the old message.
+func test_a_released_loss_renews_the_live_reward_feedback() -> void:
+	await _open(_runtime())
+	var card: Control = (_main.get("_toast_strip") as Control).find_child("ItemCard", false, false)
+	var full := _full_pack_model()
+	var clean := full.duplicate()
+	full["save_notice"] = "Save failed: disk"
+	await _refuse("w2_trial_v2_wand")
+	var released := Time.get_ticks_msec()
+	_main.set("_feedback_expires_msec", released + 500)
+	_main.set("_last_model", clean)
+	_main.call("_update_status", clean)
+	assert_true(card.visible)
+	assert_gte(int(_main.get("_feedback_expires_msec")), released + 4000)
+
+
+func test_a_held_loss_does_not_survive_a_character_switch() -> void:
+	await _open(_runtime())
+	var chips: RefCounted = _main.get("_toast_chips")
+	var card: Control = (_main.get("_toast_strip") as Control).find_child("ItemCard", false, false)
+	var full := _full_pack_model()
+	var other := full.duplicate()
+	other["selected_character_id"] = "char_2"
+	full["save_notice"] = "Save failed: disk"
+	await _refuse("w2_trial_v2_wand")
+	_main.call("_note_pack_room", other)
+	_main.set("_feedback", "")
+	_main.set("_last_model", other)
+	_main.call("_update_status", other)
+	await get_tree().process_frame
+	assert_false(card.visible, "The other character lost nothing.")
+	assert_eq(int(chips.call("lost_count")), 0)
+	assert_false(bool(chips.call("release_loss", Time.get_ticks_msec())))
+
+
 func test_wallet_max_and_a_full_pack_are_both_visible() -> void:
 	await _open(_runtime())
 	var strip: Control = _main.get("_toast_strip")

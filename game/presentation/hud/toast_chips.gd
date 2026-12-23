@@ -187,6 +187,7 @@ func view(now_msec: int) -> Dictionary:
 		out["card"] = card
 		if card["lost"] and _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC:
 			_full_unnamed = false
+			_full_held = false
 	return out
 
 
