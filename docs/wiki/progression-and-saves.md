@@ -2,7 +2,7 @@
 
 [Wiki home](README.md) · [Weapons](characters.md) · [Loot and wallet](loot-and-equipment.md) · [Waves](enemies.md)
 
-**W2 playtest [`9fb66ec`](https://github.com/rua-den/void-rebirth/commit/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1).** There are three different milestones: character levels, Mastery for a weapon family, and Foundation completion. Defeating the Warden does not automatically make a character Lv30, and Lv30 alone does not grant a profession.
+**W2 playtest [`9fb66ec`](https://github.com/rua-den/void-rebirth/commit/9fb66ec6a76feb198a01f8ba5d3134c1fa23ccc1).** There are three different milestones: character levels, Mastery for a weapon family, and Foundation completion (the Area 03 boss, Quarry Colossus). Defeating a boss does not automatically make a character Lv30, and Lv30 alone does not grant a profession.
 
 ## Character XP and attributes
 
@@ -27,7 +27,7 @@ Threshold for Mastery level *M ≥ 1*: **100 + 25(M − 1) + 5(M − 1)²**. The
 
 ## First profession: read this before confirming
 
-1. Reach **Base Lv30** and finish **Area 01 Foundation** on the **same character**. Defeat the Warden while still alive. Reaching wave 30 or trading a simultaneous knockout with the boss does not count; surviving escorts do not have to die. Return to Menu so the clear is checkpointed.
+1. Reach **Base Lv30** and clear the **Area 03 boss, Quarry Colossus**, on the **same character**. Defeat it while still alive. A Warden clear counts only on a save that earned that credit before this rule changed. Reaching the boss wave or trading a simultaneous knockout with the boss does not count; surviving escorts do not have to die. Return to Menu so the clear is checkpointed.
 2. Open **Chọn nghề Hạng I** and pick Warrior, Archer, Wizard, Brawler or Assassin. The current equipped gear must be legal for that profession. For example, a Sword blocks Archer; change equipment while still Base instead of expecting the menu to move it for you.
 3. **Tiếp tục xác nhận** shows a quote; **Hủy** cancels without changing the character. **Xác nhận chọn nghề** commits the choice. Attribute allocations are refunded; level, equipment, wallet, Mastery banks and XP reserve are kept. No reserve is released by this playtest.
 4. **After confirmation, that character is read-only.** It cannot start a run or open the Pack. An existing playable Base character in the roster can still be selected and played; this is not an undo button. If this is your only playable Base and you want to keep farming with it, **cancel**.

@@ -228,7 +228,7 @@ func restore(ids: Array[StringName], catalog: WorldCatalog) -> bool:
 			candidate.areas[area.id] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	if ids.has(&"area_02"):
 		candidate.areas[&"area_01"] = {"next_wave": 30, "cleared": true, "boss_clears": 1}
-		candidate.foundation_complete = true
+		candidate.foundation_complete = true # A v2 save's Warden credit; not read for a v4 save.
 	if not candidate.validate(catalog).is_valid():
 		return false
 	unlocked_area_ids = candidate.unlocked_area_ids

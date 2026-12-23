@@ -58,6 +58,11 @@ static func _is_profession(id: StringName) -> bool:
 	return false
 
 
+## What the gate still asks for, in short words; a saved boss clear is not asked for again.
+static func gate_need(gate: Dictionary, boss: String) -> String:
+	return "Lv.30" if gate["foundation"] == &"cleared" else "Lv.30 + " + boss
+
+
 static func _gate(level: int, model: Dictionary) -> Dictionary:
 	var level_met: bool = level >= GATE_LEVEL
 	var promoted: bool = String(model.get("rank_id", "")) == String(AttributeAllocation.RANK_1)

@@ -433,3 +433,30 @@ static func _add_rank1_milestone(row: Dictionary) -> void:
 	var owned: Array = row["collection"]["milestones"]
 	owned.append("ms.rank1")
 	owned.sort()
+
+
+func test_older_save_with_the_warden_credit_can_still_promote() -> void:
+	if not _guard() or not _seed_before_boss():
+		return
+	var entry := _open()
+	if entry.is_empty():
+		return
+	var game: MvpGame = entry.game
+	assert_false(game.get_read_model()["goal_facts"]["promotion_ready"])
+	# As every build before EXT-05 wrote it: only the Warden is beaten, and that gave the credit.
+	var old: Dictionary = entry.runtime.snapshot()
+	var world: Dictionary = old["characters"]["char_1"]["world_progress"]
+	for area: String in ["area_02", "area_03"]:
+		world["areas"][area] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
+	world["area_unlocks"] = ["area_01", "area_02"]
+	world["foundation_complete"] = true
+	old["characters"]["char_1"]["loop"]["director"]["last_area"] = "area_01"
+	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(old)).succeeded())
+	var kept := _open()
+	if kept.is_empty():
+		return
+	assert_true(kept.game.get_read_model()["goal_facts"]["promotion_ready"])
+	var offer := _offer(kept.game, kept.runtime)
+	assert_true(offer.get("accepted", false), str(offer))
+	assert_true(kept.game.confirm_first_advancement(offer["action_id"]).get("accepted", false))
+	assert_eq(kept.runtime.snapshot()["characters"]["char_1"]["rank_id"], "rank_1")

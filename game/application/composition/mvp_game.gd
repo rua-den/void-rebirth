@@ -425,7 +425,9 @@ func get_read_model() -> Dictionary:
 			model["unspent_attribute_points"] = row["unspent_attribute_points"]
 		model.merge(_v101.loop_reward_model(app_state == AppState.MENU), true)
 		if model.has("loop_goals") and _v101.has_selected_base():
-			model["goal_facts"] = NextGoalFacts.build(row, world_catalog, _world_state.is_cleared,
+			var goal_row := row.duplicate() # The Area 01 view has no area rows and no promotion credit.
+			goal_row["world_progress"] = _v101.loop_world()
+			model["goal_facts"] = NextGoalFacts.build(goal_row, world_catalog, _world_state.is_cleared,
 				leveling_table, _v101.weapon_family())
 		if app_state == AppState.MENU and show_progress:
 			# Read-only skill-tree preview facts from the existing profile row (menu only, detached copies).

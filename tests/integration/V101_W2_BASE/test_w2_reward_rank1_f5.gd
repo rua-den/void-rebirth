@@ -469,6 +469,8 @@ func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_read_only(
 		return
 	await _settle()
 	assert_true(_runtime.loop_world().foundation_complete)
+	assert_has(_runtime.snapshot().characters.char_1.collection.milestones, "ms.foundation")
+	assert_true(_game.get_read_model().goal_facts.promotion_ready, "The in-run goal sees the stored credit.")
 	if not await _click("ReturnToMenu"):
 		return
 	assert_eq(_game.app_state, MvpGame.AppState.MENU)

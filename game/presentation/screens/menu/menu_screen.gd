@@ -247,15 +247,16 @@ static func _follow_slot(slot: Control, leaving: Node = null) -> void:
 
 ## A locked Rank I stays reachable (the picker explains the requirement) but reads as secondary.
 static func style_rank_button(button: Button, widgets: Widgets, model: Dictionary) -> void:
-	if bool(SkillTreeModel.project(model)["gate"]["met"]):
+	var gate: Dictionary = SkillTreeModel.project(model)["gate"]
+	if bool(gate["met"]):
 		return
 	button.icon = Widgets.icon("lock")
 	button.add_theme_constant_override("icon_max_width", 18)
 	button.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
 	button.add_theme_color_override("font_color", VoidTokens.INK_MUTED)
 	button.custom_minimum_size.y = 32.0
-	button.tooltip_text = "Locked. Needs Lv.30 and the Foundation Boss in Area 03."
-	var requirement := widgets.styled_label("Lv.30 + Boss", &"MutedLabel")
+	button.tooltip_text = "Locked. Needs %s." % SkillTreeModel.gate_need(gate, "the Foundation Boss in Area 03")
+	var requirement := widgets.styled_label(SkillTreeModel.gate_need(gate, "Boss"), &"MutedLabel")
 	requirement.name = "RankRequirement"
 	requirement.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
 	requirement.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -302,7 +303,7 @@ static func _add_rank_gate_note(panel: VBoxContainer, widgets: Widgets, model: D
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(widgets.icon_rect("lock", 18.0, VoidTokens.INK_MUTED))
-	row.add_child(widgets.styled_label("Rank I locked  ·  Lv.30 + Area 03 boss", &"MutedLabel"))
+	row.add_child(widgets.styled_label("Rank I locked  ·  " + SkillTreeModel.gate_need(gate, "Area 03 boss"), &"MutedLabel"))
 	panel.add_child(row)
 
 

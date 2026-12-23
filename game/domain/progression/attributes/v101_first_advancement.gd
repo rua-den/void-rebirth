@@ -87,7 +87,8 @@ static func capture_character(character: StringName, revision: int, profession: 
 ## The trusted owner reads this row only after its successful checkpoint.
 ## Shape alone does not prove durability. A v4 area block must be wholly valid, and its
 ## `foundation_complete` is the credit: earned by the Area 03 boss (EXT-05), or kept from an
-## older save that beat the Hollow Warden. The W2 shape is only ever an older save.
+## older save that beat the Hollow Warden. The W2 shape is only ever an older save:
+## never pass `WorldProgressionState.legacy_view`, which has that shape but only tells Area 01.
 static func from_durable_world(character: StringName, durable_revision: int,
 		committed_world: Dictionary, diag: ValidationResult) -> FoundationCompletion:
 	if diag == null or not diag.is_valid():
