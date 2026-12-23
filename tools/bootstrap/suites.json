@@ -489,7 +489,7 @@
       ],
       "required_cases": {
         "tests/integration/V101_W2_BASE/test_w2_reward_rank1_transaction.gd": [
-          "test_real_full_health_warden_then_earned_profile_rank1_confirm_write_and_cold_reopen"
+          "test_real_full_health_colossus_then_earned_profile_rank1_confirm_write_and_cold_reopen"
         ]
       }
     },
