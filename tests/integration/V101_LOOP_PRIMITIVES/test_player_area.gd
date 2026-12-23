@@ -148,6 +148,24 @@ func test_player_caster_centred_shape_uses_its_reach_as_range() -> void:
 		assert_true(_rejected(_use(BURST, foes[0]), IntentRejection.OUT_OF_REACH), "authored range is not used")
 
 
+func test_weapon_rebind_takes_the_new_shape_reach_as_range() -> void:
+	var foes := _arm(_burst(1, [], ActionDef.WEAPON_ACTIVE, 20.0), [Vector2(50, 0)])
+	assert_true(_rejected(_use(BURST, foes[0]), IntentRejection.OUT_OF_REACH), "old reach")
+	var wide := _burst(1)
+	wide.range_units = 0.0
+	var actions: Array[ActionDef] = [_action(&"strike"), wide]
+	var committed: Array = []
+	assert_eq(host.queue_boundary_action(hero, 1, func() -> bool:
+		var token := host.prepare_weapon_rebind(hero, actions, &"strike")
+		committed.append(host.commit_weapon_rebind(hero, token))
+		return true), &"")
+	host.step()
+	assert_eq(committed, [true])
+	assert_eq(wide.range_units, 0.0, "the authored definition is not written")
+	assert_eq(_of(_use(BURST, foes[0]).events, SimEvent.ACTION_STARTED).size(), 1)
+	assert_eq(_landed(_run(1)).size(), 1)
+
+
 func test_enemy_and_target_centred_areas_keep_the_authored_range() -> void:
 	var def := _burst(30, [], ActionDef.WEAPON_ACTIVE, 20.0)
 	def.range_units = 200.0
