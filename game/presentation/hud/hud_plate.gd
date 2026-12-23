@@ -78,6 +78,23 @@ func set_held(held: bool) -> void:
 			_pulse_tween.play()
 
 
+## The flash still on screen, so a rebuilt HUD can finish it; empty when none is showing.
+func flash_state() -> Dictionary:
+	if _pulse <= 0.0:
+		return {}
+	var running := _pulse_tween != null and _pulse_tween.is_valid()
+	return {"color": _pulse_color, "elapsed": _pulse_tween.get_total_elapsed_time() if running else 0.0}
+
+
+func resume_flash(state: Dictionary, reduced: bool) -> void:
+	if state.is_empty():
+		return
+	pulse(state["color"], reduced)
+	var elapsed := float(state["elapsed"])
+	if elapsed > 0.0 and _pulse_tween != null and _pulse_tween.is_valid():
+		_pulse_tween.custom_step(elapsed)
+
+
 func pulse_strength() -> float:
 	return _pulse
 

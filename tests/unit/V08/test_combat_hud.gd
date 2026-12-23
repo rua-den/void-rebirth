@@ -342,7 +342,7 @@ func test_top_plates_are_tight_and_do_not_overlap() -> void:
 	var rects: Array[Rect2] = []
 	for plate_name: String in ["PlayerPlate", "WavePlate", "InventoryPlate"]:
 		var rect := (host.find_child(plate_name, true, false) as Control).get_global_rect()
-		assert_lte(rect.size.y, 80.0, plate_name + " is tight")
+		assert_lte(rect.size.y, 90.0, plate_name + " is tight")
 		assert_true(canvas.encloses(rect), plate_name + " on screen")
 		for other: Rect2 in rects:
 			assert_false(rect.intersects(other), plate_name + " overlaps a neighbour")
@@ -352,6 +352,7 @@ func test_top_plates_are_tight_and_do_not_overlap() -> void:
 	var exp := (built["controls"]["exp_bar"] as Control).get_global_rect()
 	assert_lt(hp.position.y, exp.position.y, "HP comes first")
 	assert_gt(hp.size.y, exp.size.y, "and is the heavier bar")
+	assert_gte(exp.size.x, 350.0, "level progress is long enough to read")
 
 
 func test_milestones_flash_once_and_only_on_a_change() -> void:
@@ -377,6 +378,33 @@ func test_milestones_flash_once_and_only_on_a_change() -> void:
 	await wait_seconds(0.8)
 	assert_eq(player_plate.call("pulse_strength"), 0.0, "and it ends after resume")
 	assert_eq(wave_plate.call("pulse_strength"), 0.0)
+
+
+func test_a_rebuilt_hud_finishes_the_flash_once() -> void:
+	var model: Dictionary = Fx.combat_model({"level": 5, "selected_character_id": "char_1"})
+	var built: Dictionary = await _build(model)
+	var top: HBoxContainer = built["top"]
+	var carried: Dictionary = Hud.carry(built["controls"])
+	model["level"] = 6
+	var rebuild := func(carried: Dictionary) -> Dictionary:
+		for child: Node in top.get_children():
+			child.free()
+		return Hud.build_status(top, model, true, false, Widgets.new(), func() -> void: pass, "", carried)
+	var next: Dictionary = rebuild.call(carried)
+	assert_eq(next["player_plate"].call("pulse_strength"), 1.0, "the change that caused the rebuild")
+	await wait_seconds(0.3)
+	carried = Hud.carry(next)
+	next = rebuild.call(carried)
+	assert_eq(next["player_plate"].call("pulse_strength"), 1.0, "still showing")
+	await wait_seconds(0.35)
+	assert_eq(next["player_plate"].call("pulse_strength"), 0.0, "only for what was left of it")
+	carried = Hud.carry(next)
+	next = rebuild.call(carried)
+	assert_eq(next["player_plate"].call("pulse_strength"), 0.0, "never replayed")
+	model["selected_character_id"] = "char_2"
+	model["level"] = 9
+	next = rebuild.call(carried)
+	assert_eq(next["player_plate"].call("pulse_strength"), 0.0, "nothing crosses a character switch")
 
 
 func test_critical_hp_marks_the_player_plate() -> void:

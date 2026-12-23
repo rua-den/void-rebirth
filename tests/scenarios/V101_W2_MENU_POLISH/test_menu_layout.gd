@@ -212,3 +212,9 @@ func test_hover_and_focus_brighten_a_button_without_moving_it() -> void:
 	button.release_focus()
 	await wait_seconds(0.2)
 	assert_almost_eq(button.self_modulate.r, 1.0, 0.01)
+
+
+func test_gear_tiles_of_a_new_profile_share_the_spare_height() -> void:
+	var root: Control = await _menu(_model().merged({"unspent_attribute_points": 0}, true))
+	var tile := root.find_child("LoadoutSlot_helmet", true, false) as Control
+	assert_lte(tile.size.y, MenuScreen.GEAR_TILE_HEIGHT * 2.0, "tiles, not tall slabs: %s" % tile.size)

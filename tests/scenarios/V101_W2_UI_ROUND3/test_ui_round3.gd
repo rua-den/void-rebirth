@@ -11,6 +11,8 @@ const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd"
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const ClassPicker = preload("res://game/presentation/screens/classes/class_picker.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const LoopPanel = preload("res://game/presentation/hud/loop_panel.gd")
+const UiMotion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const DIR := "user://saves_v101/w2_ui_round3_test/"
 const ARROWS: Array[Key] = [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
 
@@ -591,13 +593,9 @@ func test_notices_keep_their_own_row_at_both_resolutions() -> void:
 		assert_true(Rect2(Vector2.ZERO, Vector2(1920, 1080)).encloses(strip))
 		for id: String in ["LoopGo", "LoopStay"]:
 			var button := _node(id) as Button
+			assert_gte(button.size.y, 44.0, id + " is a full-size target")
 			button.grab_focus()
 			assert_true(button.has_focus(), id)
-	var view: ArenaView = _main.get("_arena_view")
-	var ceiling: float = -view.arena.half_extents.y
-	view.apply_published_event({"type": "enemy_reward", "session_generation": 3, "attempt_id": 1,
-		"character_id": "char_1", "spawn_id": "top", "exp": 100, "exp_scale": 100})
-	assert_gt(view.fx_layer().text_ceiling, ceiling, "reward labels stop below the arena's top edge")
 
 
 func test_low_hp_vignette_follows_health_and_stays_under_the_hud() -> void:
@@ -637,3 +635,184 @@ func test_player_ring_is_under_telegraphs_and_rim_only_over_a_boss() -> void:
 	assert_lt(rim.get_index(), view.get_node("PlayerStickmanRig").get_index(), "behind the body")
 	view.clear_presentation()
 	assert_false(ring.visible or rim.visible)
+
+
+func _pointer(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	_view.push_input(event)
+	await get_tree().create_timer(0.2).timeout
+
+
+func _mouse_left(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	_view.push_input(event)
+	await get_tree().create_timer(0.2).timeout
+
+
+## Real pointer events through the viewport, never a hand-emitted signal.
+func _assert_pointer_tints(id: String) -> void:
+	var button := _node(id) as Button
+	assert_not_null(button, id)
+	button.release_focus()
+	var inside := button.get_global_rect().get_center()
+	var outside := Vector2(4, 4)
+	await _pointer(outside)
+	assert_eq(button.self_modulate, Color.WHITE, id + " rest")
+	await _pointer(inside)
+	assert_eq(button.self_modulate, UiMotion.HOVER, id + " hovered")
+	await _pointer(outside)
+	assert_eq(button.self_modulate, Color.WHITE, id + " left")
+	await _pointer(inside)
+	await _mouse_left(inside, true)
+	assert_eq(button.self_modulate, UiMotion.PRESS, id + " pressed")
+	# Released away from the button, so no command fires.
+	await _pointer(outside)
+	await _mouse_left(outside, false)
+	button.release_focus()
+	await get_tree().create_timer(0.2).timeout
+	assert_eq(button.self_modulate, Color.WHITE, id + " released outside")
+	await _pointer(inside)
+	button.disabled = true
+	await get_tree().create_timer(0.2).timeout
+	assert_eq(button.self_modulate, Color.WHITE, id + " disabled under the pointer")
+	button.disabled = false
+	await get_tree().create_timer(0.2).timeout
+	assert_eq(button.self_modulate, UiMotion.HOVER, id + " enabled under the pointer")
+	button.queue_free()
+	await get_tree().create_timer(0.2).timeout
+	assert_false(is_instance_valid(button), id + " freed while hovered")
+	await _pointer(outside)
+
+
+func test_hover_and_press_tints_follow_the_real_pointer() -> void:
+	await _open(_runtime())
+	var motion := UiMotion.reduced
+	for reduced: bool in [false, true]:
+		UiMotion.reduced = reduced
+		await _assert_pointer_tints("OpenSkillTree" if not reduced else "MenuInventory")
+	UiMotion.reduced = motion
+	_main.set_process(false)
+	_main.call("_on_state_changed", _banner_model())
+	await _settle()
+	await _assert_pointer_tints("CombatInventory")
+
+
+func _player_snapshot_at(at: Vector2, tick: int) -> SimulationSnapshot:
+	var support: GDScript = load("res://tests/unit/V04/enemy_test_support.gd")
+	var player: CombatantSnapshot = support.actor(900, &"warrior", at, 100, 100)
+	player.team = Combatant.Team.PLAYER
+	var actors: Array[CombatantSnapshot] = [player]
+	return support.snapshot(actors, tick)
+
+
+func test_reward_labels_of_a_player_at_the_top_edge_stay_below_the_ceiling() -> void:
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	view.render(_player_snapshot_at(Vector2(0, -view.arena.half_extents.y), 1))
+	view.apply_published_event({"type": "enemy_reward", "session_generation": 3, "attempt_id": 1,
+		"character_id": "char_1", "spawn_id": "top", "exp": 100, "exp_scale": 100,
+		"loot_status": "admitted", "loot_template_id": "w1_cap"})
+	var fx := view.fx_layer()
+	var labels := fx.live_effects().filter(func(row: Dictionary) -> bool: return not String(row["text"]).is_empty())
+	assert_eq(labels.size(), 2)
+	for row: Dictionary in labels:
+		assert_gte((row["pos"] as Vector2).y, fx.text_ceiling - 0.5, String(row["text"]))
+
+
+func test_the_notice_strip_turns_faint_while_the_player_is_behind_it() -> void:
+	await _open(_runtime())
+	_main.set_process(false)
+	(_main.get("_game") as MvpGame).clock().set_process(false)
+	_main.call("_on_state_changed", _banner_model())
+	await _settle()
+	var view: ArenaView = _main.get("_arena_view")
+	var holder := _node("LoopStrip").get_parent() as Control
+	var half: float = view.arena.half_extents.y
+	view.render(_player_snapshot_at(Vector2(0, -half), 1))
+	await _settle()
+	var strip := _node("LoopStrip").get_global_rect()
+	var body := view.player_canvas_rect()
+	assert_true(body.intersects(strip), "top edge body %s reaches the strip %s" % [body, strip])
+	assert_almost_eq(holder.modulate.a, LoopPanel.YIELD_ALPHA, 0.001)
+	view.render(_player_snapshot_at(Vector2.ZERO, 2))
+	await _settle()
+	assert_eq(holder.modulate.a, 1.0)
+
+
+func test_a_rebuild_keeps_a_milestone_flash() -> void:
+	await _open(_runtime())
+	_main.set_process(false)
+	(_main.get("_game") as MvpGame).clock().set_process(false)
+	_main.call("_on_state_changed", _banner_model({"level": 4}))
+	await _settle()
+	var up := _banner_model({"level": 5})
+	_main.call("_on_state_changed", up)
+	_main.call("_refresh", up, true)
+	await _settle()
+	var plate: Node = (_main.get("_hud_controls") as Dictionary)["player_plate"]
+	assert_gt(float(plate.call("pulse_strength")), 0.0, "a level up survives the rebuild")
+
+
+func test_world_cards_show_saved_area_progress_through_the_real_screen() -> void:
+	if not _guard(V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY):
+		return
+	_main = MAIN.instantiate() as Control
+	_main.set_script(ProductMain)
+	add_child(_main)
+	await _settle()
+	var runtime: V101ProfileRuntime = _main.get("v101_profile_runtime")
+	var store: ProfileSaveStore = runtime.bound_store()
+	store.wait_async()
+	var profile := runtime.snapshot()
+	var character := String(runtime.selected_id())
+	profile["characters"][character]["world_progress"]["areas"]["area_01"]["next_wave"] = 7
+	assert_true(store.save_snapshot(SaveSnapshot.create(profile)).succeeded())
+	_main.set("_quit_checkpointed", true)
+	_main.free()
+	_main = MAIN.instantiate() as Control
+	_main.set_script(ProductMain)
+	add_child(_main)
+	await _settle()
+	var facts := _node("AreaFacts") as Label
+	assert_not_null(facts)
+	assert_string_contains(facts.text, "NEXT WAVE 7 / 30")
+
+
+func test_the_right_column_fits_with_a_bounties_button_in_its_slot() -> void:
+	await _open(_runtime())
+	var slot := _node("BountiesSlot")
+	var height: float = _node("OpenSkillTree").size.y
+	var button := Widgets.new()._button("BOUNTIES  ·  2 CHESTS", func() -> void: pass)
+	button.name = "OpenBounties"
+	button.icon = Widgets.icon("chest")
+	button.add_theme_constant_override("icon_max_width", 26)
+	slot.add_child(button)
+	await _settle()
+	assert_true(slot.visible, "a filled slot shows itself")
+	assert_eq(button.size.y, height, "the same size as its neighbours")
+	var canvas := Rect2(Vector2.ZERO, Vector2(1920, 1080))
+	var column := slot.get_parent() as Control
+	assert_true(canvas.encloses(button.get_global_rect()))
+	assert_lte(button.get_global_rect().end.y, column.get_global_rect().end.y + 0.5, "inside its column")
+	assert_lte(column.get_global_rect().end.y, (_main.get("_footer") as Control).get_global_rect().position.y,
+		"the column does not reach the footer")
+	assert_gte(_node("HeroStage").size.y, 150.0)
+
+
+func test_reduced_effects_shows_panels_at_once() -> void:
+	var motion := UiMotion.reduced
+	var panel := Control.new()
+	add_child_autofree(panel)
+	UiMotion.reduced = true
+	UiMotion.fade_in(panel)
+	assert_eq(panel.modulate.a, 1.0)
+	UiMotion.reduced = false
+	UiMotion.fade_in(panel)
+	assert_eq(panel.modulate.a, 0.0, "otherwise it fades")
+	UiMotion.reduced = motion

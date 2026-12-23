@@ -9,7 +9,9 @@ const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 
 ## Fallback until the shell reports its reserved status row.
 const STRIP_TOP: float = 112.0
-const STRIP_BUTTON_HEIGHT: float = 34.0
+const STRIP_BUTTON_HEIGHT: float = 44.0
+## How faint the strip gets while the player stands behind it: readable, and the body shows through.
+const YIELD_ALPHA: float = 0.4
 
 signal go_pressed(scope: Dictionary)
 signal stay_pressed(scope: Dictionary)
@@ -28,6 +30,16 @@ var _toggles: Dictionary = {}
 var _limit_label: Label
 var _scope: Dictionary = {}
 var _rows: Dictionary = {}
+## Returns the canvas rectangle the player covers; the strip turns faint while they overlap.
+var player_rect: Callable
+
+
+func _process(_delta: float) -> void:
+	var covering := _strip.visible and player_rect.is_valid() \
+		and (player_rect.call() as Rect2).intersects(_strip.get_global_rect())
+	var alpha := YIELD_ALPHA if covering else 1.0
+	if not is_equal_approx(_holder.modulate.a, alpha):
+		_holder.modulate.a = alpha
 
 
 func _init() -> void:

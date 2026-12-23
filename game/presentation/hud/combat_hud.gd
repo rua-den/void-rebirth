@@ -14,7 +14,7 @@ const RENDER_FPS_UNAVAILABLE := "FPS —"
 ## icon; names and explanations live in tooltips. The builder has no
 ## facade reference; `update` pushes new values into the same nodes, so a tick never rebuilds the
 ## tree and never disturbs focus or scroll.
-static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE) -> Dictionary:
+static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE, carried: Dictionary = {}) -> Dictionary:
 	var controls: Dictionary = {}
 	var class_id: String = String(model.get("class_id", "warrior"))
 
@@ -67,16 +67,21 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	level_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	exp_row.add_child(level_chip)
 	exp_row.add_child(widgets.icon_rect("exp", 20.0))
-	var exp_bar := widgets._bar(_exp_fraction(model), VoidTokens.EXP_BLUE, 8.0)
-	exp_bar.name = "ExpBar"
-	exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	exp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	exp_row.add_child(exp_bar)
+	var exp_gap := Control.new()
+	exp_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exp_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	exp_row.add_child(exp_gap)
 	var exp_label := widgets.styled_label(_exp_text(model), &"MutedLabel")
 	# A fixed width: a changing number must not re-sort the whole top HUD.
 	exp_label.custom_minimum_size.x = 100.0
 	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	exp_row.add_child(exp_label)
+
+	# Level progress runs along the whole bottom of the plate, where its length can be read.
+	var exp_bar := widgets._bar(_exp_fraction(model), VoidTokens.EXP_BLUE, 8.0)
+	exp_bar.name = "ExpBar"
+	exp_bar.tooltip_text = "Experience"
+	player_plate.add_child(exp_bar)
 
 	# Stats last, in a compact 2x2 block beside the bars.
 	var stat_values := {}
@@ -183,8 +188,34 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"wallet_row": wallet_row, "wallet_gold": wallet_row.find_child("GoldValue", true, false),
 		"wallet_cogs": wallet_row.find_child("CogsValue", true, false),
 	}
+	# A rebuild is not a new HUD to the player: keep what had been seen, so a level up or wave
+	# clear that caused it still flashes once. Nothing is kept for another character.
+	var character := String(model.get("selected_character_id", ""))
+	controls["character"] = character
+	var kept: Dictionary = carried if carried.get("character") == character else {}
+	if not kept.is_empty():
+		controls["reduced_effects"] = kept["reduced"]
+		controls["_seen"] = {"level": kept["level"], "intermission": kept["intermission"]}
 	update(model, controls, null, inventory_open, false)
+	if not kept.is_empty():
+		var reduced: bool = kept["reduced"]
+		if player_plate.pulse_strength() <= 0.0:
+			player_plate.resume_flash(kept["player_flash"], reduced)
+		if wave_plate.pulse_strength() <= 0.0:
+			wave_plate.resume_flash(kept["wave_flash"], reduced)
 	return controls
+
+
+## What the next HUD build needs to keep a milestone alive; empty without a built HUD.
+static func carry(controls: Dictionary) -> Dictionary:
+	var player_plate: Plate = controls.get("player_plate")
+	var wave_plate: Plate = controls.get("wave_plate")
+	if player_plate == null or wave_plate == null:
+		return {}
+	var seen: Dictionary = controls.get("_seen", {})
+	return {"character": controls.get("character"), "level": seen.get("level", 1),
+		"intermission": seen.get("intermission", false), "reduced": controls.get("reduced_effects", true),
+		"player_flash": player_plate.flash_state(), "wave_flash": wave_plate.flash_state()}
 
 
 const STAT_CODES := {"physical_atk": "ATK", "magic_atk": "MAG", "physical_def": "DEF", "magic_def": "RES"}

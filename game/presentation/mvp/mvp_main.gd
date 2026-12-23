@@ -27,7 +27,7 @@ const UiMotion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const _MENU_ROW_GAP: int = 28
 const _COMBAT_ROW_GAP: int = 8
 ## Reserved for notices (the loop strip) between the HUD plates and the arena.
-const _STATUS_ROW_HEIGHT: float = 48.0
+const _STATUS_ROW_HEIGHT: float = 60.0
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
@@ -440,6 +440,7 @@ func _build_shell() -> void:
 	# Owner target: Full HD responsiveness. Use the existing cheap cosmetic
 	# mode for live gameplay, not lower resolution or fewer combat actors.
 	_arena_view.set_reduced_effects(true)
+	UiMotion.reduced = _arena_view.fx_layer().is_reduced()
 	var requested_cache: bool = not OS.get_cmdline_user_args().has("--no-static-cache")
 	_arena_view.set_static_environment_cache(requested_cache)
 	print("[PERF_CONFIG] static_cache_requested=%s active=%s editor=%s target=1920x1080" % [
@@ -498,6 +499,7 @@ func _build_shell() -> void:
 	add_child(_low_hp)
 	_loop_panel = LoopPanel.new()
 	_loop_panel.z_index = 420
+	_loop_panel.player_rect = _arena_view.player_canvas_rect
 	add_child(_loop_panel)
 	_hud_status.item_rect_changed.connect(func() -> void: _loop_panel.place_strip(_hud_status.get_global_rect()))
 	_loop_panel.go_pressed.connect(func(scope: Dictionary): _dispatch(
@@ -566,6 +568,7 @@ func _update_loop_panel(model: Dictionary) -> void:
 func _build_presentation(model: Dictionary) -> void:
 	_performance.note_ui_rebuild()
 	_widgets.reset()
+	var carried := CombatHud.carry(_hud_controls)
 	_hud_controls = {}
 	_skill_controls = {}
 	if is_instance_valid(_pack_popup):
@@ -589,7 +592,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_root.add_theme_constant_override("separation", _MENU_ROW_GAP if mode == "MENU" else _COMBAT_ROW_GAP)
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if mode == "MENU" else BoxContainer.ALIGNMENT_BEGIN
 	if mode == "MENU": _show_menu(model)
-	else: _show_combat(model)
+	else: _show_combat(model, carried)
 	if _pack_popup != null:
 		add_child(_pack_popup)
 	var tail := HBoxContainer.new()
@@ -1541,8 +1544,8 @@ func _reset_rank_picker(cancel_offer: bool = true) -> void:
 	_rank_confirmation = null
 
 
-func _show_combat(model: Dictionary) -> void:
-	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text)
+func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
+	_hud_controls = CombatHud.build_status(_top_hud, model, _profile_ready, _inventory_open, _widgets, _toggle_inventory, _render_fps_text, carried)
 	var fps_label: Label = _hud_controls.get("render_fps")
 	if fps_label != null:
 		fps_label.visible = _debug_labels()

@@ -579,6 +579,10 @@ func _lift(actor_id: int, generation: int = 0) -> Vector2:
 
 
 ## Head-top height of the bound player (reward / level-up text stacks above it).
+func player_height() -> float:
+	return _player_top()
+
+
 func _player_top() -> float:
 	var h: float = _height_of(_player_id, _scope_generation)
 	return h if h > 1.0 else DEFAULT_PLAYER_HEIGHT

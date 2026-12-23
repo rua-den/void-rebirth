@@ -126,6 +126,9 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		_add_mastery(char_body, model, widgets)
 		if not inventory_open and actions.has("allocate_attribute"):
 			_add_base_attributes(char_body, model, widgets, actions["allocate_attribute"])
+		if bool(model.get("v101", false)):
+			# Shares any spare height with the gear tiles, so they never turn into tall slabs.
+			char_body.add_child(_spacer())
 
 	if pack_panel != null:
 		# Escape or the Pack button closes the middle column. In the W2 reward trial,
@@ -218,11 +221,12 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	return menu_inventory_button
 
 
-## Reserved place for a later control. Hidden, so it takes no room until something is put in it.
+## Reserved place for a later control. It takes no room until something is put in it.
 static func _slot(slot_name: String) -> VBoxContainer:
 	var slot := VBoxContainer.new()
 	slot.name = slot_name
 	slot.visible = false
+	slot.child_entered_tree.connect(func(_child: Node) -> void: slot.visible = true)
 	return slot
 
 
