@@ -534,7 +534,8 @@
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_reduction.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_host.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_hold_range.gd",
-        "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd"
+        "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd"
       ]
     },
     {
@@ -775,6 +776,12 @@
         "tests/unit/V101_LOOP_RESOURCE/test_resource_cost_reject.gd",
         "tests/unit/V101_LOOP_RESOURCE/test_resource_generation.gd",
         "tests/unit/V101_LOOP_RESOURCE/test_resource_regen.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_RANK1",
+      "scripts": [
+        "tests/integration/V101_LOOP_RANK1/test_rank1_play.gd"
       ]
     }
   ]
