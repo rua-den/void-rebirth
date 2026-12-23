@@ -148,7 +148,8 @@ static func from_equipment(equipment: Dictionary) -> Dictionary[StringName, Entr
 			entry = default_for(slot)
 		# A higher-tier weapon look binds only when the row's tier agrees with it.
 		var tiered := TierArt.weapon(id)
-		if not tiered.is_empty() and row.get("tier") != tiered["tier"]:
+		var row_tier: Variant = row.get("tier")
+		if not tiered.is_empty() and not ((row_tier is int or row_tier is float) and row_tier == tiered["tier"]):
 			entry = default_for(slot)
 		var family: Variant = row.get("weapon_family")
 		if slot == SLOT_WEAPON and entry.slot == SLOT_WEAPON and row.get("slot_id") == "weapon" \

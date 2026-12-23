@@ -258,8 +258,7 @@ static func _tier_registration(look: Look) -> Dictionary:
 	var first: Dictionary = parts[0]
 	var result := {"atlas": atlas, "icon": icon, "rotation_degrees": first["rotation_degrees"], "scale": first["scale"]}
 	match look.family_id:
-		&"gloves": result["parts"] = parts
-		&"slingshot": pass
+		&"gloves", &"slingshot": result["parts"] = parts
 		_:
 			result["loadout"] = "staff" if look.family_id == &"wand" else String(look.family_id)
 			result["region"] = first["region"]

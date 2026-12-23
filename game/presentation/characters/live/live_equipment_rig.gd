@@ -290,8 +290,9 @@ func _apply_gloves(look: Dictionary) -> void:
         sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
         sprite.texture = cell
         sprite.offset = -Vector2(part["pivot"])
-        sprite.rotation_degrees = look["rotation_degrees"]
-        sprite.scale = look["scale"]
+        # Tier rows register each hand; the Tier I pair shares one rotation and scale.
+        sprite.rotation_degrees = part.get("rotation_degrees", look["rotation_degrees"])
+        sprite.scale = part.get("scale", look["scale"])
         sprite.z_index = part["z"]
         sprite.hide()
         mount_node(part["mount"]).add_child(sprite)
@@ -309,7 +310,7 @@ func _apply_slingshot(look: Dictionary) -> void:
     _slingshot_atlas = look["atlas"]
     _slingshot_visual = SlingshotVisual.new()
     add_child(_slingshot_visual)
-    _slingshot_visual.bind(look["atlas"], mount_node("main_hand"), mount_node("off_hand"))
+    _slingshot_visual.bind(look["atlas"], mount_node("main_hand"), mount_node("off_hand"), look.get("parts", []))
 
 
 ## Create each slot's sprites once; a missing or mismatched entry hides them.

@@ -9,8 +9,14 @@ const Looks = preload("res://game/presentation/characters/gear/v101_w2_weapon_vi
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
+const Slingshot = preload("res://game/presentation/characters/live/slingshot_r01_visual.gd")
 
 const LIVE: Array[StringName] = [&"sword", &"slingshot", &"wand", &"gloves", &"dagger"]
+
+
+## Replaced sprites are queue_freed; let them go before GUT counts orphans.
+func after_each() -> void:
+	await wait_process_frames(2)
 
 
 static func _weapon_row(id: StringName, family: StringName, tier: int, quality := "bronze") -> Dictionary:
@@ -230,3 +236,124 @@ func test_higher_tier_slingshot_draws_with_its_own_band_and_pouch() -> void:
 		assert_eq(shown.size(), 4, "fork, pouch and two bands")
 		for row: Array in shown:
 			assert_eq(row[1], TierArt.EQUIPMENT_DIR + String(TierArt.weapon(id)["stem"]) + "_atlas.png")
+
+
+func test_a_loaded_tier_texture_stays_alive_without_an_owner() -> void:
+	var rows: Array = [TierArt.weapon(TierArt.weapon_id(&"claws", 3)), TierArt.wearable(&"w2_wear_t3_ring"),
+		TierArt.weapon(TierArt.weapon_id(&"rod", 2))]
+	for row: Dictionary in rows:
+		# Only a weak reference survives this statement, as after a CanvasItem draw call.
+		var weak: WeakRef = weakref(TierArt.icon(row))
+		assert_not_null(weak.get_ref(), "%s icon was freed" % row["stem"])
+		assert_same(TierArt.icon(row), weak.get_ref(), "no reload per redraw")
+	var sheet: WeakRef = weakref(TierArt.effect_texture(&"saber", 3))
+	assert_not_null(sheet.get_ref(), "effect sheet was freed")
+
+
+func test_non_numeric_tier_falls_back_without_an_error() -> void:
+	var id := TierArt.weapon_id(&"sword", 2)
+	for bad: Variant in ["2", null, [2], {"tier": 2}]:
+		var row := _weapon_row(id, &"sword", 2)
+		row["tier"] = bad
+		var entry: GearDisplay.Entry = GearDisplay.from_equipment({"weapon": row})[&"weapon"]
+		assert_eq(entry.template_id, &"", "default look for tier %s" % [bad])
+		assert_true(_shown(_rig({"weapon": row}, &"sword")).is_empty(), str(bad))
+	var exact: GearDisplay.Entry = GearDisplay.from_equipment({"weapon": _weapon_row(id, &"sword", 2)})[&"weapon"]
+	assert_eq(exact.template_id, id)
+
+
+func test_near_match_ids_bind_nothing() -> void:
+	for bad: StringName in [&"weapon_warrior_t2_sword_r01", &"Weapon_warrior_t2_sword", &"weapon_warrior_t2_Sword",
+			&"weapon_warrior_t2_sword ", &"weapon_warrior_t2_swor"]:
+		assert_true(TierArt.weapon(bad).is_empty(), String(bad))
+		assert_null(Looks.find_look(bad, &"sword", &"weapon"), String(bad))
+		assert_true(_shown(_rig({"weapon": _weapon_row(bad, &"sword", 2)}, &"sword")).is_empty(), String(bad))
+		var node: Control = autofree(GearIcon.create(PackPopup.View._typed_look(_weapon_row(bad, &"sword", 2), "weapon"), 40.0))
+		assert_null(node.call("registered_icon_texture"), String(bad))
+	for bad: StringName in [&"w2_wear_t2_helmets", &"W2_wear_t2_helmet", &"w2_wear_t2_Helmet",
+			&"w2_wear_t2_helmet_r03", &"gear_shared_t2_helmet"]:
+		assert_eq(Wearables.slot_of(bad), &"", String(bad))
+		assert_null(Wearables.icon(bad, 2, &"helmet"), String(bad))
+		var row := _wear_row(&"helmet", 2)
+		row["template_id"] = String(bad)
+		assert_true(_shown(_rig({"helmet": row})).is_empty(), String(bad))
+
+
+## Every drawn cell equals its registered part, on its socket, mirrored once with the rig.
+func _check_drawn(rig: LiveRig, row: Dictionary, label: String) -> void:
+	var file: String = TierArt.EQUIPMENT_DIR + String(row["stem"]) + "_atlas.png"
+	var rights := {}
+	var checked := 0
+	for left: bool in [false, true]:
+		rig.body_renderer().set_facing_left(left)
+		for node: Node in rig.find_children("*", "Sprite2D", true, false):
+			var sprite := node as Sprite2D
+			if not sprite.is_visible_in_tree() or not sprite.texture is AtlasTexture \
+					or (sprite.texture as AtlasTexture).atlas.resource_path != file:
+				continue
+			var region: Rect2 = (sprite.texture as AtlasTexture).region
+			var matching: Array = (row["parts"] as Array).filter(func(part: Dictionary) -> bool: return part["region"] == region)
+			assert_eq(matching.size(), 1, "%s %s draws an unregistered cell %s" % [label, sprite.name, region])
+			if matching.size() != 1:
+				continue
+			var part: Dictionary = matching[0]
+			var at := "%s %s left=%s" % [label, part["part_id"], left]
+			# Single held weapons hang on the existing weapon node of the main hand.
+			var single: bool = String(sprite.name) == "RegisteredWeapon"
+			var socket: Node2D = rig.body_renderer().weapon_node() if single else rig.body_renderer().mount_node(part["mount"])
+			assert_same(sprite.get_parent(), socket, at)
+			assert_eq(sprite.offset, -(part["pivot"] as Vector2), at)
+			var scale: Vector2 = part["scale"]
+			var elastic: bool = String(part["part_id"]) == "elastic"
+			if elastic:
+				# The band stretches along its length from the fork tip to the pouch.
+				var fork: Sprite2D = rig.body_renderer().slingshot_fork()
+				var tips: Array = (row["parts"] as Array)[0]["endpoints"]
+				var ends: Array = part["endpoints"]
+				var start := sprite.global_position
+				assert_true(tips.any(func(tip: Vector2) -> bool: return start.distance_to(fork.to_global(tip + fork.offset)) < 0.05), at)
+				assert_almost_eq(sprite.scale.y, scale.y, 0.00001, at)
+				assert_lt(sprite.to_global(ends[1] + sprite.offset).distance_to(
+					rig.body_renderer().mount_node("off_hand").global_position), 40.0, at)
+			else:
+				assert_almost_eq(sprite.rotation_degrees, float(part["rotation_degrees"]), 0.001, at)
+				assert_almost_eq(sprite.scale.x, scale.x, 0.00001, at)
+				assert_almost_eq(sprite.scale.y, scale.y, 0.00001, at)
+				var expected := socket.global_transform * Transform2D(deg_to_rad(part["rotation_degrees"]), scale, 0.0, Vector2.ZERO)
+				assert_true(sprite.global_transform.is_equal_approx(expected), at)
+				var key := String(part["part_id"])
+				if not left:
+					rights[key] = sprite.global_transform
+				else:
+					var right: Transform2D = rights[key]
+					var mirrored := sprite.global_transform
+					assert_lt(mirrored.determinant() * right.determinant(), 0.0, at + " mirrored once")
+					assert_almost_eq(mirrored.origin.x - rig.global_position.x, rig.global_position.x - right.origin.x, 0.05, at)
+					assert_almost_eq(mirrored.origin.y, right.origin.y, 0.05, at)
+			checked += 1
+	assert_gt(checked, 0, label)
+
+
+func test_drawn_sockets_match_the_registered_rows_in_both_facings() -> void:
+	for family: StringName in LIVE:
+		for tier: int in [2, 3]:
+			var id := TierArt.weapon_id(family, tier)
+			var rig := _rig({"weapon": _weapon_row(id, family, tier)}, family)
+			if family == &"slingshot":
+				rig.body_renderer().get("_slingshot_visual").show_pose(true, true)
+			_check_drawn(rig, TierArt.weapon(id), "%s T%d" % [family, tier])
+	for tier: int in [2, 3]:
+		for slot: StringName in Wearables.WORN_SLOTS:
+			var row := _wear_row(slot, tier)
+			_check_drawn(_rig({String(slot): row}), TierArt.wearable(StringName(row["template_id"])), "%s T%d" % [slot, tier])
+
+
+## The draw pose is solved from constants; a row that disagrees would leave the band off the hands.
+func test_slingshot_rows_agree_with_the_draw_pose_constants() -> void:
+	for tier: int in [2, 3]:
+		var parts: Array = TierArt.weapon(TierArt.weapon_id(&"slingshot", tier))["parts"]
+		assert_eq(parts[0]["endpoints"], Slingshot.FORK_TIPS)
+		assert_eq(parts[0]["pivot"], Slingshot.FORK_PIVOT)
+		assert_eq(parts[1]["endpoints"], [Slingshot.BAND_START, Slingshot.BAND_END])
+		for part: Dictionary in parts:
+			assert_eq(part["scale"], Vector2.ONE * Slingshot.PART_SCALE)

@@ -11,6 +11,8 @@ const Z_FAR := 1
 const Z_TORSO := 2
 const Z_NEAR_LIMB := 3
 
+static var _held: Dictionary = {}
+
 const WEAPONS: Dictionary = {
 	&"archer_t1_bronze_bow_woodcrest": {"family": &"bow", "tier": 1, "stem": "archer_t1_bronze_bow_woodcrest_r02", "atlas_size": Vector2(111.0, 300.0),
 		"atlas_sha256": "04ace53190cc14a7f54ad7271b8032754892a9b0b0be09af03219d9b4d654deb",
@@ -38,9 +40,9 @@ const WEAPONS: Dictionary = {
 		"icon_sha256": "55057409f600f8422dc3aac3cea0b3cba26ae576f35142eef33d539c29e50e31",
 		"parts": [
 		{"part_id": "fork", "mount": "main_hand", "region": Rect2(0, 0, 104, 164),
-			"pivot": Vector2(52.0, 119.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5},
+			"pivot": Vector2(52.0, 119.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5, "endpoints": [Vector2(21.0, 27.0), Vector2(83.0, 27.0)]},
 		{"part_id": "elastic", "mount": "main_hand", "region": Rect2(104, 0, 80, 26),
-			"pivot": Vector2(12.0, 13.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5},
+			"pivot": Vector2(12.0, 13.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5, "endpoints": [Vector2(12.0, 13.0), Vector2(68.0, 13.0)]},
 		{"part_id": "pouch", "mount": "off_hand", "region": Rect2(184, 0, 50, 38),
 			"pivot": Vector2(24.0, 18.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5},
 	]},
@@ -63,9 +65,9 @@ const WEAPONS: Dictionary = {
 		"icon_sha256": "53deafd5162f9e26fd2f02a8f0bcce8eba5724110acf3b5717e83eaa03c3b57a",
 		"parts": [
 		{"part_id": "fork", "mount": "main_hand", "region": Rect2(0, 0, 104, 164),
-			"pivot": Vector2(52.0, 119.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5},
+			"pivot": Vector2(52.0, 119.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5, "endpoints": [Vector2(21.0, 27.0), Vector2(83.0, 27.0)]},
 		{"part_id": "elastic", "mount": "main_hand", "region": Rect2(104, 0, 80, 26),
-			"pivot": Vector2(12.0, 13.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5},
+			"pivot": Vector2(12.0, 13.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5, "endpoints": [Vector2(12.0, 13.0), Vector2(68.0, 13.0)]},
 		{"part_id": "pouch", "mount": "off_hand", "region": Rect2(184, 0, 50, 38),
 			"pivot": Vector2(24.0, 18.0), "rotation_degrees": 0.0, "scale": Vector2(0.38, 0.38), "z": 5},
 	]},
@@ -493,9 +495,16 @@ static func atlas(row: Dictionary) -> Texture2D:
 	return _load(EQUIPMENT_DIR + String(row["stem"]) + "_atlas.png", row["atlas_size"])
 
 
-## The engine resource cache shares a loaded texture while any look still holds it.
+## A CanvasItem draw keeps only the texture RID, so a successful load is held here: at most the
+## registered files, and only those something has asked for.
 static func _load(path: String, size: Vector2) -> Texture2D:
+	var held: Texture2D = _held.get(path)
+	if held != null:
+		return held
 	if not ResourceLoader.exists(path, "Texture2D"):
 		return null
 	var texture := ResourceLoader.load(path, "Texture2D") as Texture2D
-	return texture if texture != null and texture.get_size() == size else null
+	if texture == null or texture.get_size() != size:
+		return null
+	_held[path] = texture
+	return texture
