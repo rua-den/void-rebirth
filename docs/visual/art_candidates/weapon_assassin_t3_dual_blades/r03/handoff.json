@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t3_dual_blades",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": "assassin",
+  "family_id": "dual_blades",
+  "slot_id": "weapon",
+  "tier": 3,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "notes": "Violet highlights, a secondary upswept shoulder and visible asymmetric pale foil; distinct fork breaks rather than a recolored Tier II leaf. New original approval for visual review only. Native physical icon, both facings and pinned fit checked.",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w2_r01/shadow_dagger_icon.png",
+        "sha256": "10735bb1aba8e167d6b06327ab01f30d1985b0b3e440b371b68b3050b828c8b2"
+      }
+    ]
+  },
+  "source_sha256": "213841c593c50b22f829f3e6b518ad7e51827a1f4b38bba0b84c52246fa4fcb3",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack; baseline canvases, both separate marker transforms, facing \u00b1, signed scale and layering unchanged. No future family motion."
+  },
+  "delivery_status": "REVIEW_ONLY",
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  }
+}

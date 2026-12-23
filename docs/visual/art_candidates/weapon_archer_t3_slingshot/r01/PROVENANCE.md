@@ -1,0 +1,3 @@
+# Provenance
+
+Original built-in ImageGen PNG 987×1594, 939119 bytes, SHA256 c4e1c85ab8556a35c208a0eb91075b74ac90f4a24ea03e1b4dd641317684af19, raw asset ID weapon_archer_t3_slingshot_a. Crop from actual alpha >=8 bbox (30, 67, 955, 1550); remove alpha below 8 then uniformly downsample, no hand-painted substitute or source warp. No original T1 pixel embedded except the following licensed VOID dynamic sub-parts explicitly identified: {'elastic': '5ab0cf3600c5ca14fa6758afec64d81723d1a868cd6a6dda939cf957182df4ca', 'pouch': '00b75044d027bdcad18176b8d4ad27c8bd9720af31d22dc0d6e9b047ee84c92e'}. Same-source diagonal/tilted 128² inventory icon; mirror-derived paired parts listed in registration when applicable.

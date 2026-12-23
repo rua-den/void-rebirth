@@ -74,6 +74,36 @@ func test_full_pack_shows_a_notice_chip_and_no_item_chip() -> void:
 	assert_string_contains(model.plain_text(), "Pack full")
 
 
+## The full-Pack card expires inside a chip set that is still running: the item found before the
+## loss must not come back as a card for the rest of that set.
+func test_an_older_found_card_never_returns_after_the_full_pack_card() -> void:
+	var model := Chips.new()
+	model.push_reward(0, 100, 100, _item("item_1"), 0, 0)
+	model.push_reward(200, 100, 100, _item("item_2", "wand"), 0, 0, Chips.WARN_FULL)
+	for now: int in [1500, 3000, 3900]:
+		model.push_reward(now, 100, 100, {}, 0, 0)
+	var view := model.view(3900)
+	assert_true(view.has("item0"), "the same chip set is still running")
+	assert_false(view.has("card"), "no older Found card after the loss card")
+
+
+func test_an_item_found_after_the_loss_still_gets_its_card() -> void:
+	var model := Chips.new()
+	model.push_reward(0, 100, 100, _item("item_2", "wand"), 0, 0, Chips.WARN_FULL)
+	model.note_room()
+	model.push_reward(500, 100, 100, _item("item_3"), 0, 0)
+	assert_eq(model.view(501)["card"]["line"], "Found")
+
+
+## A held loss whose card was shown after all (for example on the next run) is named, not owed.
+func test_a_loss_named_on_a_card_is_not_named_again_on_release() -> void:
+	var model := Chips.new()
+	model.push_reward(0, 100, 100, _item("item_1", "wand"), 0, 0, Chips.WARN_FULL)
+	model.hold_loss()
+	assert_eq(model.view(1)["card"]["line"], "Pack full, lost")
+	assert_false(model.release_loss(10000), "named once")
+
+
 func test_chips_expire_after_the_hold_time() -> void:
 	var model := Chips.new()
 	model.push_reward(0, 100, 100, {}, 0, 0)

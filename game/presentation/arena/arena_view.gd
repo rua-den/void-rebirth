@@ -6,6 +6,8 @@ extends Node2D
 
 const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const FloorArt = preload("res://game/presentation/environment/arena_floor_art.gd")
+const TelegraphLayer = preload("res://game/presentation/fx/telegraph_layer.gd")
+const BossCatalog = preload("res://game/presentation/enemies/boss_catalog.gd")
 const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
 # Real-time visual queue only: never feeds back to simulation or rewards.
@@ -23,6 +25,7 @@ var _previous_positions: Dictionary = {}
 var _pending_snapshot: bool = false
 var _floor_art := FloorArt.new()
 var _enemy_layer := EnemyLayer.new()
+var _telegraphs := TelegraphLayer.new()
 var _fx_layer := FxLayer.new()
 ## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
 var audio: AudioDirector
@@ -43,6 +46,10 @@ var _contact_fallbacks: int = 0
 func _init() -> void:
 	_floor_art.show_behind_parent = true
 	add_child(_floor_art)
+	# Above the floor, below every body.
+	_telegraphs.name = "Telegraphs"
+	_telegraphs.show_behind_parent = true
+	add_child(_telegraphs)
 	_enemy_layer.name = "EnemyLayer"
 	add_child(_enemy_layer)
 	_fx_layer.name = "FxLayer"
@@ -73,6 +80,7 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 	# Coalescing player observation at frame end would lose a reversal inside
 	# a multi-step frame and could route an event to the previous generation.
 	_enemy_layer.render(snapshot, _previous_snapshot != null)
+	_telegraphs.observe_snapshot(snapshot)
 	_sync_fx_bindings()
 	if _typed_player_family != &"" and snapshot.running:
 		_fx_layer.sample_typed_flights(snapshot.tick - 1, 0.0, snapshot.guided_projectiles)
@@ -122,6 +130,7 @@ func present_frame(interpolation: float) -> void:
 			for entry: CombatantSnapshot in _previous_snapshot.actors:
 				_previous_positions[entry.actor.actor.actor_id] = entry.actor.position
 		queue_redraw()
+	_telegraphs.sample(interpolation)
 	if _previous_snapshot == null:
 		return
 	var weight := clampf(interpolation, 0.0, 1.0)
@@ -172,6 +181,7 @@ func set_boss_enraged(enraged: bool) -> void:
 ## Resolved combat rows from the facade: enemy swings, flinches and deaths, then FX.
 func apply_combat_events(rows: Array[Dictionary]) -> void:
 	_enemy_layer.apply_events(rows)
+	_telegraphs.apply_events(rows)
 	_fx_layer.apply_events(rows)
 	if _player_rig == null:
 		return
@@ -198,6 +208,9 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 	var feedback: Array[Dictionary] = []
 	var retire_only: Array[Dictionary] = []
 	for row: Dictionary in rows:
+		if not _terminal_retained:
+			_enemy_layer.apply_action_row(row)
+			_telegraphs.apply_action_row(row)
 		match row.get("type"):
 			SimEvent.ACTION_STARTED, SimEvent.ACTION_CANCELLED:
 				if rig != null:
@@ -421,6 +434,7 @@ func clear_presentation() -> void:
 	set_process(false)
 	_fx_layer.clear()
 	_enemy_layer.clear()
+	_telegraphs.clear()
 	_fx_player_id = -1
 	_fx_boss_id = -1
 	_previous_snapshot = null
@@ -435,8 +449,18 @@ func clear_presentation() -> void:
 
 func retain_terminal_presentation() -> void:
 	_terminal_retained = true
+	_telegraphs.clear()
 	if _typed_player_family != &"":
 		_fx_layer.clear_typed_flights()
+
+
+## Arena dressing for the run's area. Bounds and geometry never change.
+func set_area(area_id: StringName) -> void:
+	_floor_art.set_area(area_id)
+
+
+func telegraph_layer() -> TelegraphLayer:
+	return _telegraphs
 
 
 func fx_layer() -> FxLayer:
@@ -459,7 +483,7 @@ func _sync_fx_bindings() -> void:
 				match _typed_player_family:
 					&"wand": class_id = &"mage"
 					&"sword": class_id = &"warrior"
-		elif entry.actor.definition_id == &"hollow_warden":
+		elif BossCatalog.is_boss(entry.actor.definition_id):
 			boss_id = entry.actor.actor.actor_id
 	if player_id != _fx_player_id:
 		_fx_player_id = player_id

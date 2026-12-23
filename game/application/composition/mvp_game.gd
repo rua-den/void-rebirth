@@ -89,6 +89,8 @@ var loop: LoopDelivery
 ## The one place a run learns its area: (director, area_id), called before every non-retry run
 ## starts. Empty on the Area 01 route; area content binds here.
 var run_area_binder: Callable
+## Data of the running attempt's area on the area route; null on the Area 01 route.
+var _run_area: AreaRunContent
 
 
 func _init(
@@ -372,14 +374,12 @@ func get_read_model() -> Dictionary:
 			var character: Dictionary = _profile.get("characters", {}).get(String(_character_id(class_id)), {})
 			characters.append({"class_id": String(class_id), "character_id": _character_id(class_id), "ready": not character.is_empty(), "level": int(character.get("level", 1)), "selected": class_id == selected_class_id})
 	var unlocked: Array[StringName] = _world_state.snapshot()
-	var area_rows: Array[Dictionary] = []
-	for area: AreaDefinition in world_catalog.areas:
-		area_rows.append({"area_id": String(area.id), "display_name": area.display_name, "unlocked": unlocked.has(area.id), "playable": area.playable, "selectable": _world_selection.can_select(area.id), "status": "playable" if area.playable else "Coming soon"})
 	var selected_area: AreaDefinition = world_catalog.find(selected_area_id)
 	var rank1_read_only: bool = typed and _v101.shows_readonly_rank1()
 	var show_progress: bool = typed and (_v101.has_selected_base() or rank1_read_only)
 	var level: int = (int(row.get("level", 1)) if show_progress else 1) if typed else _progression.level
 	var exp: int = (int(row.get("exp", 0)) if show_progress else 0) if typed else _progression.exp_points
+	var area_rows := _area_rows(unlocked, level)
 	var model := {
 		"app_state": _state_name(), "selected_character_id": String(_character_id(selected_class_id)),
 		"class_id": String(selected_class_id), "available_characters": characters,
@@ -440,6 +440,32 @@ func get_read_model() -> Dictionary:
 		if app_state == AppState.MENU and not model["can_start"]:
 			model["last_message"] = _v101_menu_notice()
 	return model
+
+
+## The menu's world cards. The area route lists only populated areas and says why one is closed.
+func _area_rows(unlocked: Array[StringName], level: int) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for area: AreaDefinition in world_catalog.areas:
+		if world_catalog is AreaCatalog and not area.populated:
+			continue
+		var row := {"area_id": String(area.id), "display_name": area.display_name, "unlocked": unlocked.has(area.id), "playable": area.playable, "selectable": _world_selection.can_select(area.id), "status": "playable" if area.playable else "Coming soon"}
+		if world_catalog is AreaCatalog:
+			row["final_wave"] = area.final_wave
+			row["cleared"] = _world_state.is_cleared(area.id)
+			row["lock_reason"] = "" if row["selectable"] or app_state != AppState.MENU else _lock_reason(area, level)
+		rows.append(row)
+	return rows
+
+
+## Previous boss and level gate of a closed area (WORLD_AND_LOOT 1.1).
+func _lock_reason(area: AreaDefinition, level: int) -> String:
+	var parts: PackedStringArray = []
+	var required := area.unlock_requires_area_id
+	if required != &"" and not _world_state.is_cleared(required):
+		parts.append("Defeat %s" % AreaCatalog.boss_display_name(world_catalog.find(required).boss_id))
+	if level < area.unlock_min_level:
+		parts.append("Reach Lv.%d" % area.unlock_min_level)
+	return "  ·  ".join(parts)
 
 
 var _gate_facts_key: Array = []
@@ -533,14 +559,16 @@ func select_area(area_id: StringName) -> Dictionary:
 		return _reject(&"select_area", &"not_menu")
 	if _v101 != null and not _v101.has_selected_base():
 		return _reject(&"select_area", &"base_selection_required")
-	var result: WorldSelectionService.Result = _world_selection.select(area_id) if loop == null \
-		else _select_run_area(area_id)
+	var result: WorldSelectionService.Result = _world_selection.select(area_id) \
+		if loop == null and not _uses_areas() else _select_run_area(area_id)
 	if result != WorldSelectionService.Result.OK:
 		var reason: StringName = &"unknown_area"
 		if result == WorldSelectionService.Result.LOCKED_AREA:
 			reason = &"locked_area"
 		elif result == WorldSelectionService.Result.UNPLAYABLE_AREA:
 			reason = &"unplayable_area"
+		elif result == WorldSelectionService.Result.LEVEL_GATE:
+			reason = &"level_gate"
 		elif result == WorldSelectionService.Result.NOT_MENU:
 			reason = &"not_menu"
 		elif result == WorldSelectionService.Result.INVALID_CATALOG:
@@ -643,10 +671,8 @@ func _retry() -> Dictionary:
 		_publish_state()
 		return _reject(&"retry", &"save_failed")
 	var next_attempt: int = int(reservation.attempt_id)
-	_world_selection.active_attempt_id = next_attempt
 	if not _start_attempt(int(row["run_seed"]), next_attempt, true):
 		# The failed run remains retryable; the new reservation is never reused.
-		_world_selection.active_attempt_id = director.run.attempt_id
 		last_message = _RETRY_FAILED_LINE if _v101 != null else "Could not retry run. Retry or Leave."
 		_publish_state()
 		return _reject(&"retry", &"simulation_start_failed")
@@ -726,6 +752,8 @@ func _leave_to_menu() -> Dictionary:
 	var ended_swap := _stop_session()
 	_world_selection.stop_or_leave()
 	app_state = AppState.MENU
+	if _uses_areas():
+		_select_run_area(selected_area_id) # The menu shows the clears and level of this run.
 	return ended_swap
 
 
@@ -1232,7 +1260,11 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	_last_conquest_event_attempt = -1
 	_last_conquest_event_id = 0
 	_loot_rng.seed = hash("%d|%d|loot" % [run_seed, attempt_id])
+	if not is_retry:
+		_run_area = _world_selection.run_content() if _uses_areas() else null
 	var enemy_builder: Callable = V101W1BattleContent.enemy_spawn if _v101 != null else Callable()
+	if _run_area != null:
+		enemy_builder = _run_area.enemy_builder
 	var initial: bool = session.start(attempt_id, run_seed, diagnostics,
 		_character_id(selected_class_id), enemy_builder)
 	if not initial:
@@ -1278,7 +1310,11 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	if not is_retry and run_area_binder.is_valid():
 		run_area_binder.call(director, _world_selection.active_area_id)
 	if is_retry:
-		if not director.retry(_player):
+		if not _world_selection.retry(director, _player):
+			return _abort_attempt_start()
+	elif _run_area != null:
+		# The one entry for any area: it runs the area's data and binds the run for its clears.
+		if not _world_selection.launch(director, _player, run_seed, int(plan.get("wave", 0))):
 			return _abort_attempt_start()
 	else:
 		if _world_selection.active_run_mode == WorldSelectionService.RunMode.FARM:
@@ -1320,7 +1356,8 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 			return event.type == SimEvent.ACTOR_DIED and not event.actor.equals(_player)):
 			return
 		var diag := ValidationResult.new()
-		for reward: Dictionary in _v101.apply_conquest_rewards(result, director, _player, leveling_table, _loot_rng, diag):
+		var awards: LevelingTable = leveling_table if _run_area == null else _run_area.leveling_table
+		for reward: Dictionary in _v101.apply_conquest_rewards(result, director, _player, awards, _loot_rng, diag):
 			reward.merge({"type": "enemy_reward", "attempt_id": result.attempt_id,
 				"session_generation": result.generation, "character_id": String(result.character_id),
 				"exp_scale": ProgressionRecord.POINTS_X100_SCALE}, true)
@@ -1460,15 +1497,20 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 	if loop != null and event.type in [ConquestEvent.WAVE_COMPLETED, ConquestEvent.CONQUEST_COMPLETED]:
 		loop.observe(event.type, event.wave, director.run.farm)
 	if _v101 != null:
+		if _uses_areas() and event.type == ConquestEvent.WAVE_COMPLETED and not director.run.farm:
+			_record_run_event(event) # The boss wave is refused here and recorded by its conquest.
 		if _v101.has_reward_pilot() and event.type == ConquestEvent.WAVE_COMPLETED:
 			if not director.run.farm:
-				_v101.note_conquest_completion(event.attempt_id, event.wave, [], selected_area_id)
+				_v101.note_conquest_completion(event.attempt_id, event.wave, [], _running_area_id())
 			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
 		elif (_v101.has_reward_pilot() and event.type == ConquestEvent.CONQUEST_COMPLETED
 				and director.run.conquered() and director.run.is_boss_wave()
-				and _world_selection.consume_conquest_completed(event) == WorldSelectionService.Result.OK):
-			_v101.note_conquest_completion(event.attempt_id, event.wave, _world_state.snapshot(), selected_area_id)
+				and _record_run_event(event) == WorldSelectionService.Result.OK):
+			var bonus := _v101.note_conquest_completion(event.attempt_id, event.wave,
+				_world_state.snapshot(), _running_area_id())
+			if bonus != Vector2i.ZERO:
+				last_message = "First clear: +%d gold, +%d cogs." % [bonus.x, bonus.y]
 			_v101.note_retired_reward_scope(event, director)
 			_pending_checkpoint = true
 		elif event.type == ConquestEvent.RUN_FAILED:
@@ -1498,6 +1540,21 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 		last_message = "The Hollow Warden ENRAGES!"
 	elif event.type == ConquestEvent.RUN_FAILED:
 		_pending_checkpoint = true
+
+
+## The area route records clears against the current level, which may open the next area.
+func _record_run_event(event: ConquestEvent) -> WorldSelectionService.Result:
+	if not _uses_areas():
+		return _world_selection.consume_conquest_completed(event)
+	return _world_selection.record(event, int(_v101.selected_row().get("level", 1)))
+
+
+func _running_area_id() -> StringName:
+	return selected_area_id if _run_area == null else _run_area.area.id
+
+
+func _uses_areas() -> bool:
+	return _v101 != null and world_catalog is AreaCatalog
 
 
 func _select_character_runtime(class_id: StringName) -> void:
@@ -1539,7 +1596,10 @@ func _select_v101_area() -> void:
 		_world_state = WorldProgressionState.initial()
 	_world_selection = WorldSelectionService.new(world_catalog, _world_state)
 	selected_area_id = &"area_01"
-	_world_selection.select(selected_area_id)
+	if _uses_areas() and show_world:
+		_select_run_area(selected_area_id) # Stored area rows and level, not the Area 01 view.
+	else:
+		_world_selection.select(selected_area_id)
 	if loop != null:
 		loop.reset()
 		if loop.active():
@@ -1552,11 +1612,12 @@ func _select_v101_area() -> void:
 ## Selection for a hosted loop. An AreaCatalog gates on the character level and on cleared
 ## predecessors, so it reads the stored area rows and the level first.
 func _select_run_area(area: StringName) -> WorldSelectionService.Result:
-	if world_catalog is AreaCatalog and _v101 != null and _v101.has_selected_base():
-		var stored := WorldProgressionState.from_wire_snapshot(_v101.loop_world(), world_catalog)
-		if stored != null:
-			_world_state = stored
-			_world_selection = WorldSelectionService.new(world_catalog, _world_state)
+	if _uses_areas() and (_v101.has_selected_base() or _v101.shows_readonly_rank1()):
+		var stored := WorldSelectionService.state_from_block(_v101.loop_world(), world_catalog)
+		if stored == null:
+			return WorldSelectionService.Result.INVALID_CATALOG # Fail closed: run nothing.
+		_world_state = stored
+		_world_selection = WorldSelectionService.new(world_catalog, _world_state)
 		_world_selection.set_character_level(int(_v101.selected_row().get("level", 1)))
 	return _world_selection.select(area)
 

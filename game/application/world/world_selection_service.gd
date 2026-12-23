@@ -114,6 +114,61 @@ func start_farm(attempt_id: int, conquest_complete: bool = false, level: int = -
 	return result
 
 
+## Content of the run accepted by start()/start_farm(): pass its enemy_builder to
+## CombatSession.start() and its leveling_table to the reward publisher.
+func run_content() -> AreaRunContent:
+	return null if app_state != AppState.RUN_ACTIVE else AreaRunContent.for_area(active_area_id)
+
+
+## The one live entry for any area: starts the director on the accepted conquest or farm run
+## and binds that run here so its clears are recorded. Call after the player is registered.
+## `start_wave` 0 resumes the stored frontier (the boss once the area is cleared).
+func launch(director: ConquestDirector, player: ActorRef, run_seed: int, start_wave: int = 0) -> bool:
+	var area: AreaDefinition = catalog.find(active_area_id)
+	if app_state != AppState.RUN_ACTIVE or area == null or _bound_run != null:
+		return false
+	if active_run_mode == RunMode.FARM:
+		director.start_farm(player, run_seed, active_area_id)
+	else:
+		var row := progression.area_progress(active_area_id)
+		var wave := start_wave
+		if wave < 1:
+			wave = area.boss_wave if bool(row.get("cleared", false)) else int(row.get("next_wave", 1))
+		director.begin(player, run_seed, wave, _terminal_wave(area), active_area_id)
+	if director.run.area_id != active_area_id:
+		return false
+	_bound_run = director.run
+	owner_character_id = director.run.character_id
+	owner_session_generation = director.run.session_generation
+	return true
+
+
+## Records a director event of the launched run: cleared waves and boss clears, with the
+## level unlocks they allow. Other events, farm waves and rematch waves change nothing.
+func record(event: ConquestEvent, level: int) -> Result:
+	set_character_level(level)
+	if event != null and event.type == ConquestEvent.CONQUEST_COMPLETED:
+		return consume_conquest_completed(event, level)
+	return consume_wave_completed(event)
+
+
+## The saved world block of a v4 character (areas, unlocks). Null for a malformed or empty
+## block: it must never stand in for a new character and be written back.
+static func state_from_block(block: Dictionary, p_catalog: AreaCatalog) -> WorldProgressionState:
+	return WorldProgressionState.from_wire_snapshot(block, p_catalog)
+
+
+## Retries the director's failed run on the session's new attempt and follows it, so the clears
+## of the retried run are still accepted.
+func retry(director: ConquestDirector, player: ActorRef) -> bool:
+	if not director.retry(player):
+		return false
+	active_attempt_id = director.run.attempt_id
+	if _bound_run == director.run:
+		owner_session_generation = director.run.session_generation
+	return true
+
+
 func stop_or_leave() -> void:
 	app_state = AppState.MENU
 	active_area_id = &""
@@ -269,6 +324,6 @@ func _event_belongs(event: ConquestEvent) -> bool:
 		return false
 	if event.character_id != owner_character_id:
 		return false
-	if event.session_generation != owner_session_generation:
+	if event.session_generation != _bound_run.session_generation:
 		return false
 	return true

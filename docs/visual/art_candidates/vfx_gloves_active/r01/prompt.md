@@ -1,0 +1,13 @@
+# Original generation briefs
+
+## vfx_gloves_contact_0
+
+Remove EVERY background element, fog, white matte, smoky atmosphere, lighting gradient and shadow from this failed effect. Rebuild the motif as a plain solid-color cel-animation contact mark. It must look like a few tiny opaque cut-paper shapes, not a luminous explosion. No faded pixels beyond the edges. All background pixels fully TRANSPARENT alpha zero, including the empty gap between detached chips. Use flat ochre bronze, warm ivory #ece7dd and nothing else. Sharp blade-like facets for a graphic at only 16–26 px; no actual weapon, body or hands. It is a tiny LOCAL blunt punch impact for VOID REBIRTH, not a sword arc/fireball/emblem/circular ring. Center, with broad truly empty transparent margin. One small solid four-point angular notch, with one very short chip to the right. An opening impact.
+
+## vfx_gloves_contact_1
+
+Remove EVERY background element, fog, white matte, smoky atmosphere, lighting gradient and shadow from this failed effect. Rebuild the motif as a plain solid-color cel-animation contact mark. It must look like a few tiny opaque cut-paper shapes, not a luminous explosion. No faded pixels beyond the edges. All background pixels fully TRANSPARENT alpha zero, including the empty gap between detached chips. Use flat ochre bronze, warm ivory #ece7dd and nothing else. Sharp blade-like facets for a graphic at only 16–26 px; no actual weapon, body or hands. It is a tiny LOCAL blunt punch impact for VOID REBIRTH, not a sword arc/fireball/emblem/circular ring. Center, with broad truly empty transparent margin. One blunt ivory lozenge compressed in the middle, broken into THREE chunky pointed golden brush shapes radiating sideways from that same small center. Peak contact.
+
+## vfx_gloves_contact_2
+
+Remove EVERY background element, fog, white matte, smoky atmosphere, lighting gradient and shadow from this failed effect. Rebuild the motif as a plain solid-color cel-animation contact mark. It must look like a few tiny opaque cut-paper shapes, not a luminous explosion. No faded pixels beyond the edges. All background pixels fully TRANSPARENT alpha zero, including the empty gap between detached chips. Use flat ochre bronze, warm ivory #ece7dd and nothing else. Sharp blade-like facets for a graphic at only 16–26 px; no actual weapon, body or hands. It is a tiny LOCAL blunt punch impact for VOID REBIRTH, not a sword arc/fireball/emblem/circular ring. Center, with broad truly empty transparent margin. Two disconnected short opaque tapering golden chips, closely flanking a truly empty center and barely diverging. The contact has ended.

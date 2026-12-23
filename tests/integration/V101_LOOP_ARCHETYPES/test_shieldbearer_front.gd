@@ -67,7 +67,7 @@ func test_bash_is_full_patk_after_twenty_ticks_at_range_26() -> void:
 	var hit := rig.first(SimEvent.ATTACK_HIT, enemy)
 	assert_not_null(hit)
 	assert_eq(hit.tick - started.tick, 20)
-	assert_eq(hit.applied_damage, 28)
+	assert_eq(hit.applied_damage, 20)  # A03 attack 20000 bps, owner approved 2026-12-23
 	assert_between(rig.position_of(enemy).length(), 25.0, 26.001)
 
 
@@ -79,5 +79,5 @@ func test_wave_scaling_keeps_frontal_reduction() -> void:
 	assert_eq(rig.host.queue_stat_change_v101(enemy, 1, rows), &"")
 	rig.attack(enemy)
 	rig.run(3)
-	assert_eq(rig.host.actor_state(enemy).max_hp(), 616)
+	assert_eq(rig.host.actor_state(enemy).max_hp(), 462)  # A03 HP 30000 bps, owner approved 2026-12-23
 	assert_eq(rig.first(SimEvent.ATTACK_HIT, rig.player).applied_damage, BLOCKED)

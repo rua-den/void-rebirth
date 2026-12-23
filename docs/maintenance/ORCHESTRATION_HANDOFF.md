@@ -2,6 +2,34 @@
 
 Resume here after the W2 merge. Commit locally. The owner pushes.
 
+## Current state (2026-12-23, afternoon)
+
+Local `main` contains Areas 02 and 03 live with both bosses, all art from `art/production-assets` (owner-approved), the Loop and HUD polish, and the Web and Android playtest presets. Nothing is pushed; the owner pushes. This section replaces the "Next" lists further down.
+
+**Evidence for the merged head `34ef3602`** (external folder `D:/stu/void-rebirth-recovery/w2-wearable/`)
+
+- Full gate at `e4ee0ca4`: 86 suites, 1,850 tests. Verdict FAIL because `V101_LOOP_DIRECTOR_SOAK` hit its deadline on a loaded machine; every other suite and all controls passed (`integ-full-a/`). That suite passed alone twice at `34ef3602` (88 s; 91 s on the old `fcc32761`), which differs from `e4ee0ca4` only in documentation. There is no single full PASS run on this head.
+- Independent reviews: areas runtime, loop polish, Web and Android presets, and tier art PASS. The live area switch failed only on documentation about the Silver first-clear item, corrected in `34ef3602`.
+- Rendered playtest by the orchestrator, not an independent tester (`play-34ef3602/`): older v4 saves, Area 02 from wave 1 through its boss into Area 03 and its boss, unlocks, first-clear currency, relaunch, and the 3 s retry countdown at 4x (3.07 s real). No script errors. NOT_RUN: Areas from a fresh level 1 character, Android export, a phone, physical iGPU.
+
+**In progress, base `e4ee0ca4`, not merged**
+
+| Branch | Content | State |
+|---|---|---|
+| `task/p1-hub-hud` | Menu and HUD polish | Review FAIL at `af3cb6a9` (hover feedback probably inverted); fix round 1 |
+| `task/p1-wp08` | Elites | Review PASS at `2a8c536f` with nits; adding tests, Vampiric and Volatile |
+| `task/p1-wp09-10` | Bounties, milestones, chests | Review FAIL at `6190f9e2` (double activation of CLAIM spends gold on REROLL); fix round 1 plus the Silver first-clear item |
+
+**Next:** re-review each new head, integrate, register the new suites, full gate, rendered playtest. Then WP12 (next-goal HUD, including toasts for milestones and claims) and WP13 (organic Start to Lv.30 run). WP06 stays skipped until EXT-05 is confirmed.
+
+**Owner decisions**
+
+- Slingshot never clears Area 03 (0 of 9 runs); Dagger needs about level 25.
+- Bounty targets of 50 XP and 30 gold are trivial from Area 02 on.
+- Area 01 is now named Ashen Outskirts.
+- Opening Rank I (W3), which would make Tier 2 and 3 gear usable.
+- The live game always uses reduced effects, for Full HD performance.
+
 ## Wearable slice and P1 continuation (2026-12-22)
 
 Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree `D:/stu/repo/void-rebirth-wt/integ-wearable`). It is not pushed and `main` is unchanged. Owner rules for this run: at most 3 Sonnet subagents, independent review and test before integration, no push, and continue to the next phase without asking. A local hook pauses work at 97% of the 5-hour usage limit. A one-time resume is scheduled for 2026-12-23 01:42.

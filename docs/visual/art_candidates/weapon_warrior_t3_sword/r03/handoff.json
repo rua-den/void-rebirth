@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_warrior_t3_sword",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": "warrior",
+  "family_id": "sword",
+  "tier": 3,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Design tier at neutral roll quality, not a quality copy.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Actual reference silhouettes inspected, pending exact candidate independent in-game fit, both directions, 720p/1080p; approval and runtime remain separate."
+  },
+  "source_sha256": "e778c40f2a2c459bf169079714a4d65237d5eda6a6052ac678facaf560efc766",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Higher-tier Sword is a separately proposed silhouette, not an exact legacy skin. Same Sunedge cell, approved grip and authored nonuniform render scale. Source itself uniformly normalized with no aspect change. No bigger forward reach from gameplay.",
+    "legacy_deviation": true
+  },
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

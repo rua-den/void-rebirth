@@ -1,0 +1,1 @@
+Owner supplied image.webp as visual inspiration. Original ImageGen design. No photographic pixels distributed. Source SHA256 351845949bbcef802422735c5bd1b0ba1a75a0338f80d3d5a95e0780ac4c6259. ImageMagick uniform width 242 and 112, centered in transparent 256x187 and 128x128 cells. Registration reference weapon_archer_t2_crossbow/r01 at 90e854979ee37cde78991fd4edf9ba68458ff13f.

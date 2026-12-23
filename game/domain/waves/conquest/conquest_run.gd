@@ -16,6 +16,8 @@ var area_id: StringName = &""
 var character_id: StringName = &""
 var session_generation: int = 0
 var farm: bool = false
+## Area 01 keeps its 120-tick Farm repeat even when its runs record the area id.
+var stock_farm_repeat: bool = false
 var wave_tick: int = 0
 var intermission_left: int = 0
 var enraged: bool = false
@@ -116,7 +118,7 @@ func step(player_alive: bool, pending: int, live: int, boss_dead: bool) -> Array
 	events.append(_event(ConquestEvent.WAVE_COMPLETED, &"completed"))
 	phase = Phase.INTERMISSION
 	_last_wave_completed = events.back()
-	intermission_left = WaveFixture.FARM_INTERMISSION_TICKS if (farm and area_id != &"") else WaveFixture.INTERMISSION_TICKS
+	intermission_left = WaveFixture.FARM_INTERMISSION_TICKS if (farm and area_id != &"" and not stock_farm_repeat) else WaveFixture.INTERMISSION_TICKS
 	if is_boss_wave() and _completed == null:
 		_completed = _event(ConquestEvent.CONQUEST_COMPLETED, &"")
 		_completed.identity = StringName("conquest_completed|a%d|w%d" % [attempt_id, wave])

@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_brawler_t2_gloves_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Same registered T1 cue IDs, presentation durations, scales, direction/bearing, layers and admission boundaries. Distinct tier look, no runtime event created. Flight visible tip on authoritative segment head.",
+  "provenance": "Independent original built-in ImageGen transparent keyframes made for VOID REBIRTH. See raw and normalized SHA-256 receipts.",
+  "visual_key": "vfx_brawler_t2_gloves_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "7900386cbbeff20450577ca043d926df57f41c51af8d118057eaf61bca1fa044",
+  "parts": [
+    {
+      "cue_key": "gloves_contact",
+      "duration_ms": 40,
+      "file": "sprites/fx_gloves_t2_contact_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_gloves_t2_contact_0",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "bba25f855ed0875ea2844dc4742aea82b3d6740b06ab8fbbe01bfae9755f64ff",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "bba25f855ed0875ea2844dc4742aea82b3d6740b06ab8fbbe01bfae9755f64ff"
+    },
+    {
+      "cue_key": "gloves_contact",
+      "duration_ms": 80,
+      "file": "sprites/fx_gloves_t2_contact_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_gloves_t2_contact_1",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "9b32e372a389adf407a04a6cb66331a6d95a029eed9f84ece6d35c9b9ded5d17",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "9b32e372a389adf407a04a6cb66331a6d95a029eed9f84ece6d35c9b9ded5d17"
+    },
+    {
+      "cue_key": "gloves_contact",
+      "duration_ms": 80,
+      "file": "sprites/fx_gloves_t2_contact_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_gloves_t2_contact_2",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "9c0ac1d4c18fd20873b31be2d1dcef916cb8b1b1ed28fc28ccb62215131fcc7c",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "9c0ac1d4c18fd20873b31be2d1dcef916cb8b1b1ed28fc28ccb62215131fcc7c"
+    }
+  ]
+}

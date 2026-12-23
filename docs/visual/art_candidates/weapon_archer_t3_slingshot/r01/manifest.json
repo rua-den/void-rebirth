@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t3_slingshot",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New higher-tier fork raster only with original dynamic band and pouch reused exactly. Matching fork native cell/grip/rotation/scale/original limb endpoints. No baked string, new projectile, pull or simulation. Must see real draw-and-release before treating as fit.",
+  "provenance": "One original built-in ImageGen visual for this tier and family; uniform normalization, same-source inventory derivative. See PROVENANCE for any explicit paired or reused dynamic parts.",
+  "visual_key": "weapon_archer_t3_slingshot",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    234,
+    164
+  ],
+  "atlas_sha256": "3dbe06993fef8e4da2421561fb1284fdf39b176a3d9561c7fb46039f9248d114",
+  "parts": [
+    {
+      "role": "gear",
+      "part_id": "fork",
+      "file": "sprites/fork.png",
+      "size": [
+        104,
+        164
+      ],
+      "pivot_px": [
+        52,
+        119
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "proposed_band_endpoints_px": [
+        [
+          21,
+          27
+        ],
+        [
+          83,
+          27
+        ]
+      ],
+      "source_sha256": "58a556e0994b0e234acb39a074565a7b365590a0b9ebf043171d2c7abe41abc4",
+      "rect": [
+        0,
+        0,
+        104,
+        164
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "58a556e0994b0e234acb39a074565a7b365590a0b9ebf043171d2c7abe41abc4"
+    },
+    {
+      "role": "gear",
+      "part_id": "elastic",
+      "file": "sprites/elastic.png",
+      "size": [
+        80,
+        26
+      ],
+      "pivot_px": [
+        12,
+        13
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "proposed_segment_endpoints_px": [
+        [
+          12,
+          13
+        ],
+        [
+          68,
+          13
+        ]
+      ],
+      "reuse": "two reactive segments; integrator maps to endpoints, no timing authority",
+      "source_sha256": "3324bb378042f267138c578fef6fc01038cb24837daa6553a647ecd80638110d",
+      "rect": [
+        104,
+        0,
+        80,
+        26
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "3324bb378042f267138c578fef6fc01038cb24837daa6553a647ecd80638110d"
+    },
+    {
+      "role": "gear",
+      "part_id": "pouch",
+      "file": "sprites/pouch.png",
+      "size": [
+        50,
+        38
+      ],
+      "pivot_px": [
+        24,
+        18
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "placement": "proposed draw-hand visual; rest/release attachment needs reviewed motion mapping",
+      "source_sha256": "54452d0ae15eb4c4028f96d3506955c597b61c3f633469292ec8ed49227a9e56",
+      "rect": [
+        184,
+        0,
+        50,
+        38
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "54452d0ae15eb4c4028f96d3506955c597b61c3f633469292ec8ed49227a9e56"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "53deafd5162f9e26fd2f02a8f0bcce8eba5724110acf3b5717e83eaa03c3b57a",
+      "sha256": "53deafd5162f9e26fd2f02a8f0bcce8eba5724110acf3b5717e83eaa03c3b57a"
+    }
+  ]
+}

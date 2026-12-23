@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "slot_weapon",
+  "revision": "r01",
+  "kind": "icon",
+  "class_id": null,
+  "family_id": null,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "tier": null,
+  "material_label": "Empty-slot silhouette (UI only)",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Offline inspection of alpha, UI scale and silhouette is separate from formal exact-revision Godot style and owner approval."
+  },
+  "ui_binding": {
+    "source_dev_sha": "2c60371d8a960e60fdf294a39571361044039f90",
+    "requested_slot_or_id": "slot_weapon",
+    "target": "Pack SlotGhost for weapon; proposed UI lookup key only (not a current semantic resource or equippable item)."
+  }
+}

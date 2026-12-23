@@ -32,6 +32,35 @@ static func table() -> LevelingTable:
 	)
 
 
+const AREA_BOSS_XP_X100: int = 4000  # EXT-49: boss XP = 40 x area XP multiplier
+
+
+## Label of an Area 02+ kill-award table; the reward producer refuses a mismatched table.
+static func area_label(area_id: StringName) -> StringName:
+	return StringName("fixture-v101-w1-points-x100/" + String(area_id))
+
+
+## Kill awards of one area on the shared x100 curve: archetype XP x area multiplier,
+## rounded half up once. Area 01 is exactly w1_table(). Null for an unpopulated area.
+@warning_ignore("integer_division")
+static func area_table(area_id: StringName) -> LevelingTable:
+	if area_id == &"area_01":
+		return w1_table()
+	var area := AreaCatalog.shared().find(area_id)
+	if area == null or not area.populated:
+		return null
+	var base_awards: Dictionary = {}
+	for archetype_id: StringName in area.roster:
+		var xp: int = EnemyArchetypeContent.base_row(archetype_id)["xp_x100"]
+		base_awards[archetype_id] = (xp * area.xp_mult_bps + StatRegistry.BPS / 2) / StatRegistry.BPS
+	var table := w1_table()
+	table.label = area_label(area_id)
+	table.base_exp = base_awards
+	table.boss_exp = {area.boss_id: (AREA_BOSS_XP_X100 * area.xp_mult_bps + StatRegistry.BPS / 2)
+		/ StatRegistry.BPS}
+	return table
+
+
 ## Owner-confirmed W1 test tuning only. Same shared curve/cap; no per-wave
 ## multiplier and no changes to V1's independently authored fixture.
 static func w1_table() -> LevelingTable:

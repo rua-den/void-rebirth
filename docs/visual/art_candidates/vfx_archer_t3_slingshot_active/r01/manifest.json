@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_archer_t3_slingshot_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Same registered T1 cue IDs, presentation durations, scales, direction/bearing, layers and admission boundaries. Distinct tier look, no runtime event created. Flight visible tip on authoritative segment head.",
+  "provenance": "Independent original built-in ImageGen transparent keyframes made for VOID REBIRTH. See raw and normalized SHA-256 receipts.",
+  "visual_key": "vfx_archer_t3_slingshot_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    1152,
+    128
+  ],
+  "atlas_sha256": "37e239e950aad5da5b24894c703935e54e5030fee1fca435ed0a2c5c405865bf",
+  "parts": [
+    {
+      "cue_key": "slingshot_release",
+      "duration_ms": 45,
+      "file": "sprites/fx_slingshot_t3_release_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_release_0",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.45,
+        0.45
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "050a29476e319fe729ec451f56806a0cc3ae9ac514a1648c78dcdfd42ad09644",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "050a29476e319fe729ec451f56806a0cc3ae9ac514a1648c78dcdfd42ad09644"
+    },
+    {
+      "cue_key": "slingshot_release",
+      "duration_ms": 95,
+      "file": "sprites/fx_slingshot_t3_release_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_release_1",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.45,
+        0.45
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "e62264f3566134d3e50d43fbd7dc9d3931277ada1bade53ad4fd6f9bdc1d99fa",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "e62264f3566134d3e50d43fbd7dc9d3931277ada1bade53ad4fd6f9bdc1d99fa"
+    },
+    {
+      "cue_key": "slingshot_release",
+      "duration_ms": 100,
+      "file": "sprites/fx_slingshot_t3_release_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_release_2",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.45,
+        0.45
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "54358649ed491f208b67e23167829146eed4c1be076923a6a0855f17aece9cf8",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "54358649ed491f208b67e23167829146eed4c1be076923a6a0855f17aece9cf8"
+    },
+    {
+      "cue_key": "slingshot_flight",
+      "duration_ms": 50,
+      "file": "sprites/fx_slingshot_t3_flight_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_flight_0",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.27,
+        0.27
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "8946c34494caff58e0c64eea2179fb4f06bb46ed80b8e64d9e72b4070a802239",
+      "rect": [
+        384,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "8946c34494caff58e0c64eea2179fb4f06bb46ed80b8e64d9e72b4070a802239"
+    },
+    {
+      "cue_key": "slingshot_flight",
+      "duration_ms": 60,
+      "file": "sprites/fx_slingshot_t3_flight_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_flight_1",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.27,
+        0.27
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "1aac1e2862f1ed536a33a9d8ade7a908682eac7057c552623d74a4e96ddd1331",
+      "rect": [
+        512,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "1aac1e2862f1ed536a33a9d8ade7a908682eac7057c552623d74a4e96ddd1331"
+    },
+    {
+      "cue_key": "slingshot_flight",
+      "duration_ms": 50,
+      "file": "sprites/fx_slingshot_t3_flight_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_flight_2",
+      "pivot_px": [
+        112,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.27,
+        0.27
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "4f4ab0573206c6f1eae00e7ce72eab5ad6035215fa857263d6006e98c88e6f8f",
+      "rect": [
+        640,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "4f4ab0573206c6f1eae00e7ce72eab5ad6035215fa857263d6006e98c88e6f8f"
+    },
+    {
+      "cue_key": "slingshot_contact",
+      "duration_ms": 40,
+      "file": "sprites/fx_slingshot_t3_contact_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_contact_0",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "947d43dde2defa01e61820fd09340e6e1d9a086ce34f39290c6a610c73305f4f",
+      "rect": [
+        768,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "947d43dde2defa01e61820fd09340e6e1d9a086ce34f39290c6a610c73305f4f"
+    },
+    {
+      "cue_key": "slingshot_contact",
+      "duration_ms": 80,
+      "file": "sprites/fx_slingshot_t3_contact_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_contact_1",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "367e9730ddb0616923fc23f9ad396eb53bf8eaae9264774ce08931864195a280",
+      "rect": [
+        896,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "367e9730ddb0616923fc23f9ad396eb53bf8eaae9264774ce08931864195a280"
+    },
+    {
+      "cue_key": "slingshot_contact",
+      "duration_ms": 80,
+      "file": "sprites/fx_slingshot_t3_contact_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_slingshot_t3_contact_2",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "6c5caebce7386e8a5c9e4143ca9234a1ca46533bf172b143e4d1ae0270ad6b26",
+      "rect": [
+        1024,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "6c5caebce7386e8a5c9e4143ca9234a1ca46533bf172b143e4d1ae0270ad6b26"
+    }
+  ]
+}

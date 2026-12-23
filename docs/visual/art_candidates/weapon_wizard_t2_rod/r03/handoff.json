@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t2_rod",
+  "revision": "r03",
+  "kind": "equipment",
+  "class_id": "wizard",
+  "family_id": "rod",
+  "slot_id": "weapon",
+  "tier": 2,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "notes": "Exact independent generic idle mount and native physical icon comparison, not live equip/skill. See style_review.md.",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w1_r02/emberwood_atlas.png",
+        "sha256": "c7faff55fe65e5ba59f0e221a3dd760200a6a08c4573f7434fddc9caff7fa3e9"
+      }
+    ]
+  },
+  "source_sha256": "1eb969b40310b609efefc8100960dd0635b610fcf6c14ce8588bab8d4bee4192",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY, art candidate only. The same open antique-metal crescent above a physically broader solid dark-slate shaft; the unexpanded graphite-violet hand-wrap stays below the copper lower collar. In source a thick beam precedes the original tapered counterweight. Grip [40, 202] measured on literal painted support in 62\u00d7256px padded source. Uniform scale magnitude 0.495763, angular offset 90\u00b0. Largest painted edge ~117 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build.",
+    "weight_audit": {
+      "on_from_prior": "r02",
+      "tip_tail_authored_delta": [
+        0.0,
+        0.0
+      ],
+      "median_shaft_texels_24_61pct": 24.0,
+      "projected_shaft_hd": 3.173,
+      "prior_opaque_pixels": 2305,
+      "edited_opaque_pixels": 4470,
+      "pivot_on_same_semantic_wrap": true
+    }
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

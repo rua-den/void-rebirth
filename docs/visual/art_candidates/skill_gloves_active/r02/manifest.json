@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "skill_gloves_active",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "Existing exact semantic HUD icon key; straight-alpha 128x128 icon. No rig, family equipment registration or combat event.",
+  "provenance": "Original project-specific ImageGen design guided by inspected VOID REBIRTH in-repository silhouettes and HUD scale; no third-party reference pixels.",
+  "visual_key": "skill_gloves_active",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "file": "icon.png",
+      "part_id": "skill_gloves_active",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "67cf07a3c275b69afc9b172f5e05fe138f68c97ffde8759e59b2afc85b15992b",
+      "sha256": "67cf07a3c275b69afc9b172f5e05fe138f68c97ffde8759e59b2afc85b15992b"
+    }
+  ]
+}

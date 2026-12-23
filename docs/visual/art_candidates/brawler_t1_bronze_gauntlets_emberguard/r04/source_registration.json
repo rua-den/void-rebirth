@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "asset_id": "brawler_t1_bronze_gauntlets_emberguard",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 anatomical right/left gloved-fist masks preserved; known cells, pivots, signed scales, layers and single mirror unchanged. Separate W2 review candidate only.",
+  "provenance": "Original first-party built-in ImageGen edit, normalized to the established sprite; see source hash and exact preservation decisions.",
+  "parts": [
+    {
+      "part_id": "glove_r",
+      "role": "gear",
+      "file": "glove_r.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        89,
+        69
+      ],
+      "mount_id": "main_hand",
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "grip_required": true
+    },
+    {
+      "part_id": "glove_l",
+      "role": "gear",
+      "file": "glove_l.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        75,
+        69
+      ],
+      "mount_id": "off_hand",
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

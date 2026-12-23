@@ -22,6 +22,9 @@ var _profile_by_spawn: Dictionary = {}  # spawn_id -> StringName
 var _wave_spawn_ids: Array[StringName] = []
 var _delivered: Dictionary = {}  # identity -> true (duplicate delivery guard)
 var _wired: bool = false
+var _area := AreaRunBinding.new()
+## Drives the data boss of Area 02+; idle on the stock route.
+var boss_driver := AreaBossDriver.new()
 ## Test seam: when non-empty replaces the built schedule of the next wave start.
 ## Error sink (default push_error). Tests inject a recorder because the bootstrap check treats
 ## engine "ERROR:" log lines as failures.
@@ -33,12 +36,30 @@ func _init(p_session: CombatSession) -> void:
 	session = p_session
 
 
+## Selects the area of the following begin()/start_farm()/retry() calls that name no area.
+## Null restores Area 01. The session must have been started with the content's enemy_builder.
+func configure_area(content: AreaRunContent) -> void:
+	_area.use(content)
+
+
+func area_id() -> StringName:
+	return _area.content.area.id
+
+
 ## Starts a fresh run (wave `start_wave`, attempt id from the already started session).
-func begin(p_player: ActorRef, p_run_seed: int, start_wave: int = 1, final_wave: int = WaveFixture.FINAL_WAVE) -> void:
+## Naming `p_area_id` selects that area's data and records the id, character and session on the
+## run, so its clears can be persisted. For Area 02+ `final_wave` comes from the area row.
+func begin(p_player: ActorRef, p_run_seed: int, start_wave: int = 1,
+		final_wave: int = WaveFixture.FINAL_WAVE, p_area_id: StringName = &"") -> void:
+	if not _area.select(p_area_id):
+		report_error.call("ConquestDirector: area %s has no run content" % p_area_id)
+		return
 	_wire()
 	_attach(p_player, p_run_seed)
 	_delivered.clear()
-	_handle(run.begin(session.attempt_id(), start_wave, final_wave))
+	_handle(run.begin(session.attempt_id(), start_wave, _area.content.final_wave(final_wave),
+		_area.content.area.farm_wave, _area.recorded_id,
+		_area.character(_character_id), _area.generation(session.generation())))
 
 
 ## Retry after FAILED: the owner restarted the session with a new attempt id and re-registered
@@ -48,16 +69,21 @@ func retry(p_player: ActorRef) -> bool:
 	if run.phase != ConquestRun.Phase.FAILED or session.attempt_id() <= run.attempt_id:
 		return false
 	_attach(p_player, run_seed)
-	_handle(run.retry(session.attempt_id()))
+	_handle(run.retry(session.attempt_id(), _area.retry_generation(session.generation())))
 	return true
 
 
 ## Starts farm after persistence accepted the conquest event and the caller started a fresh attempt.
-func start_farm(p_player: ActorRef, p_run_seed: int) -> void:
+func start_farm(p_player: ActorRef, p_run_seed: int, p_area_id: StringName = &"") -> void:
+	if not _area.select(p_area_id):
+		report_error.call("ConquestDirector: area %s has no run content" % p_area_id)
+		return
 	_wire()
 	_attach(p_player, p_run_seed)
 	_delivered.clear()
-	_handle(run.begin_farm(session.attempt_id()))
+	_handle(run.begin_farm(session.attempt_id(), _area.content.area.farm_wave,
+		_area.content.final_wave(WaveFixture.FINAL_WAVE), _area.recorded_id,
+		_area.character(_character_id), _area.generation(session.generation())))
 
 
 ## F15 reads immutable enemy entitlement inputs after deaths (phase 4 removal, before cleanup).
@@ -65,7 +91,7 @@ func reward_metadata(actor: ActorRef) -> Dictionary:
 	var spawn_id: StringName = session.spawner().spawn_id_of(actor)
 	if spawn_id == &"":
 		return {}
-	return {
+	var metadata := {
 		"attempt_id": run.attempt_id,
 		"spawn_id": spawn_id,
 		"profile_id": _profile_by_spawn.get(spawn_id, &""),
@@ -73,6 +99,9 @@ func reward_metadata(actor: ActorRef) -> Dictionary:
 		"wave": run.wave,
 		"cycle": run.cycle,
 	}
+	if not _area.content.is_stock():
+		metadata["area_id"] = _area.content.area.id
+	return metadata
 
 
 ## D11-b phase 5(a): F15 calls once per pre-spawn step before reward handling.
@@ -141,10 +170,13 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	_character_id = &"" if player_snapshot == null else player_snapshot.actor.character_id
 	_boss_id = &""
 	_boss_ref = ActorRef.none()
+	boss_driver.reset()
 	_scale_wave_by_spawn.clear()
 	_profile_by_spawn.clear()
 	_wave_spawn_ids.clear()
 	session.spawner().enable_bounded_scopes()
+	session.spawner().set_enemy_cap(_area.content.enemy_cap_override())
+	run.stock_farm_repeat = _area.content.is_stock()
 	last_enrage_message = false
 
 
@@ -162,7 +194,12 @@ func _on_pre_spawn(result: StepResult) -> void:
 		if not _boss_ref.is_none():
 			var boss: ActorCombatState = host.actor_state(_boss_ref)
 			boss_dead = boss == null
-			if boss != null and player_alive:
+			if boss != null and player_alive and not _area.content.is_stock():
+				var adds := boss_driver.drive(_area.content.area.boss_id, _boss_ref, session, result,
+					player, run.wave)
+				if not adds.is_empty():
+					_enqueue(adds)
+			elif boss != null and player_alive:
 				var enrage: Array[ConquestEvent] = run.check_enrage(boss.hp(), boss.max_hp())
 				if not enrage.is_empty():
 					_handle(enrage)
@@ -250,7 +287,7 @@ func _heal_player_for_wave() -> void:
 	var state: ActorCombatState = session.host().actor_state(player)
 	if state == null or state.hp() <= 0:
 		return
-	var amount: int = state.max_hp() * WaveFixture.HEAL_PCT / 100
+	var amount: int = state.max_hp() * _area.content.heal_pct() / 100
 	session.host().heal_actor(player, amount)
 
 
@@ -264,14 +301,12 @@ func _start_wave() -> void:
 	_scale_wave_by_spawn.clear()
 	_profile_by_spawn.clear()
 	var rng: RandomNumberGenerator = session.spawner().spawn_rng()
-	var entries: Array[WaveEntry]
+	boss_driver.reset()
+	var entries: Array[WaveEntry] = _area.content.entries(run, rng)
+	_boss_id = &""
 	if run.is_boss_wave():
-		entries = WaveSchedule.build_boss(run.wave, rng)
 		_boss_id = entries[0].spawn_id
 		_boss_ref = ActorRef.none()
-	else:
-		entries = WaveSchedule.build_ordinary(WaveFixture.FARM_WAVE if run.farm else run.wave, run.cycle, rng)
-		_boss_id = &""
 	if not schedule_override.is_empty():
 		entries = schedule_override.duplicate()
 	session.spawner().reset_cadence(session.host().tick())
@@ -342,7 +377,7 @@ func _queue_typed_enemy_phase(actor: ActorRef, definition_id: StringName, wave: 
 	if state == null:
 		return
 	var diag := ValidationResult.new()
-	var rows := V101W1BattleContent.enemy_phase_rows(definition_id, wave, enraged, diag)
+	var rows: Array[TypedStatContribution] = _area.content.phase_rows(definition_id, wave, enraged, diag)
 	if not diag.is_valid():
 		report_error.call("ConquestDirector: invalid typed enemy phase: %s" % diag.summary())
 		return

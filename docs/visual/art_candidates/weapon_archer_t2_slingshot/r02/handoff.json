@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t2_slingshot",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": "archer",
+  "family_id": "slingshot",
+  "tier": 2,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Design tier at neutral roll quality, not a quality copy.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Independent paired native sample observations are attached. Formal canonical style sign-off, owner approval, physical target-device and runtime promotion remain separate and are not asserted."
+  },
+  "source_sha256": "01ceae303b3f289af38ff3cc1f840593848c58a2f65200e2cab426de6fceffef",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "New higher-tier fork raster only with original dynamic band and pouch reused exactly. Matching fork native cell/grip/rotation/scale/original limb endpoints. No baked string, new projectile, pull or simulation. Must see real draw-and-release before treating as fit."
+  },
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_warrior_t2_hammer_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_warrior_t2_hammer_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "cac75c415ae512a8cea3e5fd016e3adf24bea2187f9344198a8853e094cf8c14",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_hammer_ground_hit_0",
+      "file": "sprites/concept_hammer_ground_hit_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_hammer_ground_hit",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "35a838341f990019a0d46321ad03c73ce949322addc2f51f33be42ceccbe1e09",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "35a838341f990019a0d46321ad03c73ce949322addc2f51f33be42ceccbe1e09"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_hammer_ground_hit_1",
+      "file": "sprites/concept_hammer_ground_hit_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_hammer_ground_hit",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "4a3af7bcb028d3308089aa4ef7a503eb055677226d7e18ffb3c0f41939456b54",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "4a3af7bcb028d3308089aa4ef7a503eb055677226d7e18ffb3c0f41939456b54"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_hammer_ground_hit_2",
+      "file": "sprites/concept_hammer_ground_hit_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_hammer_ground_hit",
+      "frame_index": 2,
+      "duration_ms": 80,
+      "source_sha256": "4a0c2b82a87119dcdb87e2f26561be4f674eb24b99560f23f102ef8ae742ebf2",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "4a0c2b82a87119dcdb87e2f26561be4f674eb24b99560f23f102ef8ae742ebf2"
+    }
+  ]
+}

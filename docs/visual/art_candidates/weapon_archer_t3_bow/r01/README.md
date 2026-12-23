@@ -1,0 +1,5 @@
+# archer / Tier 3 / bow / r01
+
+NEW_GEOMETRY, art candidate only. Slender whole C-bow on left edge with violet branching plates; exposed right-facing open string corridor, lower and upper terminal caps. Pivot is the broad center of the single wrapped purple grip, not a limb inset. Woodcrest source-facing convention preserved. Grip [24, 126] measured on literal painted support in 95×256px padded source. Uniform scale magnitude 0.559322, angular offset 0°. Largest painted edge ~132 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build. Woodcrest R02 archived NEW_GEOMETRY remains unchanged; taught name not a Base Slingshot. Legacy gear_lock 111×300/grip 30,154 applies only to its exact template; this is not that skin. Current bow candidate is separate and unstrung with its own two measured endpoints.
+
+No runtime item template, stable action ID, simulation binding, combat, stats, saves, collision, renderer, or body changes. Currently a planned profession family, not demonstrated as live.

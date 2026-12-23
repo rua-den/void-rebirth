@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_warrior_t3_hammer",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "warrior",
+  "family_id": "hammer",
+  "slot_id": "weapon",
+  "tier": 3,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Exact pixels normalized and visually inspected for grip; independent normal-camera audition and owner approval separately recorded. No current family combat profile."
+  },
+  "source_sha256": "894ea0ac65d64b8499f824d373c52f72d89ed560c36ae725565d5502c8f12783",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY, art candidate only. Graphic split block and central violet notch; the wrapping at lower quarter and upper shaft are both visibly continuous. Primary wrist locks to the lower wrapped region; any off-hand contact at the measured secondary marker remains an unimplemented pose question. Grip [80, 200] measured on literal painted support in 160\u00d7256px padded source. Uniform scale magnitude 0.474576, angular offset 90\u00b0. Largest painted edge ~112 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build."
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

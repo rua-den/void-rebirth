@@ -20,6 +20,8 @@ extends Node2D
 
 enum Quality { FULL, LOW }
 
+const AreaTheme = preload("res://game/presentation/environment/area_theme.gd")
+
 const DEFAULT_SEED: int = 20261213
 const FRONT_Z: int = 10
 const _RAGE_ALPHA: float = 0.10
@@ -70,6 +72,7 @@ class StaticPaintCache extends Node2D:
 		target.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 var _bounds: Rect2 = Rect2()
+var _area: StringName = &"area_01"
 var _seed: int = DEFAULT_SEED
 var _quality: Quality = Quality.FULL
 var _layout: EnvironmentLayout = EnvironmentLayout.new()
@@ -92,6 +95,7 @@ var _static_cache_requested: bool = false
 var _back_cache: StaticPaintCache
 var _front_cache: StaticPaintCache
 var _cache_revision: int = 0
+var _builds: int = 0
 
 
 func _init() -> void:
@@ -231,6 +235,20 @@ func set_bounds(rect: Rect2) -> void:
 	_rebuild()
 
 
+## Swaps the dressing only; bounds and geometry stay. Unthemed ids use the stock arena.
+func set_area(area_id: StringName) -> void:
+	if area_id == _area:
+		return
+	var stock: bool = not AreaTheme.has_theme(area_id) and not AreaTheme.has_theme(_area)
+	_area = area_id
+	if not stock:
+		_rebuild()
+
+
+func area_id() -> StringName:
+	return _area
+
+
 func set_seed(value: int) -> void:
 	if value == _seed:
 		return
@@ -279,6 +297,11 @@ func enrage_amount() -> float:
 func set_presentation_clock(paused: bool, speed: int) -> void:
 	_paused = paused
 	_speed = maxi(speed, 1)
+
+
+## Full layout builds so far.
+func build_count() -> int:
+	return _builds
 
 
 func layout_signature() -> String:
@@ -339,7 +362,9 @@ func _update_processing() -> void:
 
 
 func _rebuild() -> void:
+	_builds += 1
 	_layout = EnvironmentLayout.build(_bounds, _seed, _quality == Quality.LOW)
+	AreaTheme.apply(_layout, _area)
 	for s: Sprite2D in _glow_sprites:
 		_glow_root.remove_child(s)
 		s.free()

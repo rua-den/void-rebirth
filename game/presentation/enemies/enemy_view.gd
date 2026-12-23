@@ -11,6 +11,10 @@ const SCENES: Dictionary[StringName, String] = {
 	&"grunt": "res://game/presentation/enemies/scenes/grunt.tscn",
 	&"brute": "res://game/presentation/enemies/scenes/brute.tscn",
 	&"hollow_warden": "res://game/presentation/enemies/scenes/warden.tscn",
+	&"spitter": "res://game/presentation/enemies/scenes/spitter.tscn",
+	&"shieldbearer": "res://game/presentation/enemies/scenes/shieldbearer.tscn",
+	&"mire_matron": "res://game/presentation/enemies/scenes/matron.tscn",
+	&"quarry_colossus": "res://game/presentation/enemies/scenes/colossus.tscn",
 }
 ## Preloaded so the scenes parse once at start-up instead of hitching the first wave.
 const _PACKED: Dictionary[StringName, PackedScene] = {
@@ -18,7 +22,16 @@ const _PACKED: Dictionary[StringName, PackedScene] = {
 	&"grunt": preload("res://game/presentation/enemies/scenes/grunt.tscn"),
 	&"brute": preload("res://game/presentation/enemies/scenes/brute.tscn"),
 	&"hollow_warden": preload("res://game/presentation/enemies/scenes/warden.tscn"),
+	&"spitter": preload("res://game/presentation/enemies/scenes/spitter.tscn"),
+	&"shieldbearer": preload("res://game/presentation/enemies/scenes/shieldbearer.tscn"),
+	&"mire_matron": preload("res://game/presentation/enemies/scenes/matron.tscn"),
+	&"quarry_colossus": preload("res://game/presentation/enemies/scenes/colossus.tscn"),
 }
+const BossCatalog := preload("res://game/presentation/enemies/boss_catalog.gd")
+## Windup clips end where the attack clip's strike begins; skip its fade-in.
+const _STRIKE_AT: float = 0.14
+## Smallest sideways heading component that turns a guarded body to the other side.
+const _MIRROR_DEADZONE: float = 0.12
 const _MOVE_HOLD: float = 0.14
 const _HURT_TIME: float = 0.26
 const _ENRAGE_BLEND: float = 0.5
@@ -67,6 +80,12 @@ var _speed: int = 1
 var _dying_motes: Array[Vector2] = []
 var _head_top: float = 0.0
 var _frame: int = 0
+var _windup_t: float = -1.0
+var _windup_seconds: float = 0.0
+var _guard: Node2D
+var _guard_half: float = 0.0
+var _guard_down_from: int = -1
+var _guard_down_until: int = -1
 
 
 func _init() -> void:
@@ -91,6 +110,8 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	_anim = EnemyAnimator.bind(_rig)
 	_rig.tone = _TONES[absi(actor_ref.actor_id) % 4]
 	_rig.hue = _HUES[(absi(actor_ref.actor_id) / 4) % 4]
+	_windup_t = -1.0
+	_setup_guard()
 	_dying_motes.clear()
 	for k in 9:
 		_dying_motes.append(Vector2(sin(k * 2.399) * 0.8, cos(k * 1.7)))
@@ -99,6 +120,112 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	_head_top = -box.position.y
 	_height = box.size.y
 	queue_redraw()
+
+
+# --- Frontal guard -----------------------------------------------------------------------------
+## Ids with an authored frontal reduction show their guarded arc on the ground, oriented by the
+## snapshot heading only. The node is built once and rotated; it is never redrawn per frame.
+class GuardArc extends Node2D:
+	var radius: float = 0.0
+	var half: float = 0.0
+
+	func _draw() -> void:
+		var points := PackedVector2Array()
+		for i in 17:
+			points.append(Vector2.from_angle(lerpf(-half, half, float(i) / 16.0)) * radius)
+		for i in 16:
+			Batch.quad(self, points[i] * 0.76, points[i], points[i + 1], points[i + 1] * 0.76, Color(0.55, 0.8, 1.0, 0.2))
+		Batch.stroke(self, points, false, 9.0, Color(0.01, 0.02, 0.05, 0.75))
+		Batch.stroke(self, points, false, 4.5, Color(0.72, 0.9, 1.0, 0.95))
+		for end: Vector2 in [points[0], points[16]]:
+			Batch.stroke(self, PackedVector2Array([end * 0.82, end * 1.14]), false, 3.0, Color(0.72, 0.9, 1.0, 0.95))
+
+
+func _setup_guard() -> void:
+	if _guard != null:
+		_guard.queue_free()
+		_guard = null
+	_guard_half = 0.0
+	_guard_down_from = -1
+	_guard_down_until = -1
+	var row: Dictionary = (AreaBossContent.record(profile_id) if BossCatalog.is_boss(profile_id)
+		else EnemyArchetypeContent.base_row(profile_id))
+	var frontal: Dictionary = row.get("frontal", {})
+	if frontal.is_empty():
+		return
+	var arc := GuardArc.new()
+	arc.half = deg_to_rad(float(frontal["arc_degrees"]) * 0.5)
+	arc.radius = float(row["radius"]) * 1.6 + 24.0
+	arc.name = "GuardArc"
+	# In front of the body, so a guard facing up the screen is still readable.
+	arc.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(arc)
+	_guard = arc
+	_guard_half = arc.half
+
+
+func is_guarded_kind() -> bool:
+	return _guard != null
+
+
+## Heading of the drawn guard arc in radians (NAN for unguarded kinds).
+func guard_angle() -> float:
+	return NAN if _guard == null else _guard.rotation
+
+
+func guard_visible() -> bool:
+	return _guard != null and _guard.visible
+
+
+## Mirrors the authoritative heading: the arc turns with it and the body faces its side.
+func observe_facing(heading: Vector2, tick: int) -> void:
+	if _guard == null or is_dying() or not heading.is_finite() or heading.length_squared() < 0.0001:
+		return
+	_guard.rotation = heading.angle()
+	_guard.visible = not (_guard_down_from >= 0 and tick >= _guard_down_from and tick < _guard_down_until)
+	var side: float = heading.normalized().x
+	if absf(side) > _MIRROR_DEADZONE:
+		facing = -1.0 if side < 0.0 else 1.0
+
+
+## A published boss ability that authors an Exposed window hides the arc for its duration.
+func set_guard_down(from_tick: int, ticks: int) -> void:
+	_guard_down_from = from_tick
+	_guard_down_until = from_tick + ticks
+
+
+# --- Windup ------------------------------------------------------------------------------------
+func has_windup() -> bool:
+	return _anim != null and _anim.has_clip(&"windup")
+
+
+## Holds the coiled pose for the action's published windup, then strikes.
+func play_windup(seconds: float) -> bool:
+	if is_dying() or not has_windup() or seconds <= 0.0:
+		return false
+	_windup_t = 0.0
+	_windup_seconds = seconds
+	_attack_t = -1.0
+	return true
+
+
+func is_winding_up() -> bool:
+	return _windup_t >= 0.0
+
+
+func windup_progress() -> float:
+	return _windup_t
+
+
+func cancel_windup() -> void:
+	_windup_t = -1.0
+
+
+func release_windup() -> void:
+	if _windup_t < 0.0:
+		return
+	_windup_t = -1.0
+	_attack_t = _STRIKE_AT
 
 
 ## Seconds of the scene's clip (attack, death, ...). 0 when the scene has no such clip.
@@ -130,7 +257,7 @@ func feedback_height() -> float:
 
 ## Crowd level of detail (0 full .. 2 minimal), pushed by the EnemyLayer.
 func set_detail(level: int) -> void:
-	if _rig != null and _rig.enemy_id != &"hollow_warden":
+	if _rig != null and not BossCatalog.is_boss(_rig.enemy_id):
 		_rig.set_detail(level)
 
 
@@ -244,7 +371,8 @@ func _show(p: Vector2) -> void:
 		if adv > 0.002:
 			_walk_dist += adv
 			_move_hold = _MOVE_HOLD
-			if absf(d.x) > 0.01:
+			# A guarded body turns with the simulation heading, never with its motion.
+			if absf(d.x) > 0.01 and _guard == null:
 				facing = -1.0 if d.x < 0.0 else 1.0
 	_last_display = p
 	_has_display = true
@@ -254,7 +382,7 @@ func _show(p: Vector2) -> void:
 func play_attack(p_actor_ref: ActorRef, toward: Vector2 = NO_TARGET) -> bool:
 	if actor_ref.is_none() or not actor_ref.equals(p_actor_ref) or is_dying():
 		return false
-	if toward.is_finite() and absf(toward.x - position.x) > 1.0:
+	if _guard == null and toward.is_finite() and absf(toward.x - position.x) > 1.0:
 		facing = -1.0 if toward.x < position.x else 1.0
 	_attack_t = 0.0
 	return true
@@ -273,7 +401,10 @@ func play_death(p_actor_ref: ActorRef, wait_for_contact: bool = false) -> bool:
 	_death_t = 0.0
 	_death_waiting = wait_for_contact
 	_attack_t = -1.0
+	_windup_t = -1.0
 	_hurt_t = 0.0
+	if _guard != null:
+		_guard.visible = false
 	return true
 
 
@@ -318,6 +449,10 @@ func advance(dt: float, pose: bool = true) -> void:
 	_clock += dt
 	_move_hold = maxf(0.0, _move_hold - dt)
 	_moving = move_toward(_moving, 1.0 if _move_hold > 0.0 else 0.0, dt * (14.0 if _move_hold > 0.0 else 7.0))
+	if _windup_t >= 0.0:
+		_windup_t += dt / _windup_seconds
+		if _windup_t >= 1.0:
+			release_windup()
 	if _attack_t >= 0.0:
 		_attack_t += dt / _anim.clip_length(&"attack")
 		if _attack_t >= 1.0:
@@ -343,9 +478,9 @@ func advance(dt: float, pose: bool = true) -> void:
 ## id). Any event animation, the boss and the first frames always pose every frame.
 func _pose_due() -> bool:
 	var level: int = _rig.detail if _rig != null else 0
-	if level == 0 or _rig.enemy_id == &"hollow_warden":
+	if level == 0 or BossCatalog.is_boss(_rig.enemy_id):
 		return true
-	if _attack_t >= 0.0 or _hurt_t > 0.0 or _death_t >= 0.0 or _burst_t >= 0.0 or enraged or _rig.scale.x != facing:
+	if _windup_t >= 0.0 or _attack_t >= 0.0 or _hurt_t > 0.0 or _death_t >= 0.0 or _burst_t >= 0.0 or enraged or _rig.scale.x != facing:
 		return true
 	return (_frame + absi(actor_ref.actor_id)) % (level + 1) == 0
 
@@ -368,7 +503,7 @@ func _apply_pose() -> void:
 	var phase: float = fposmod(_walk_dist / _rig.cycle_length, 1.0)
 	var attack: float = _attack_t
 	var hurt_progress: float = 1.0 - hurt_amount() if _hurt_t > 0.0 else -1.0
-	_anim.apply(_clock, phase, _moving, attack, hurt_progress, _burst_t, _death_t)
+	_anim.apply(_clock, phase, _moving, attack, hurt_progress, _burst_t, _death_t, _windup_t)
 	var flash: float = maxf(0.0, hurt_amount() - 0.35) * 1.45 if not is_dying() else maxf(0.0, 1.0 - _death_t / 0.18) * 0.7
 	# Flash would otherwise rebuild every piece's procedural geometry at
 	# every frame of a flinch. Reduced live mode uses six brightness steps.

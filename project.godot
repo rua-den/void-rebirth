@@ -31,13 +31,21 @@ window/size/viewport_height=1080
 window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
+window/stretch/aspect.android="expand"
+window/handheld/orientation.android=0
 
 [editor]
 
 run/main_run_args="--log-file docs/playtests/playtest-local.log -- --w2-reward-playtest"
 
+[input_devices]
+
+pointing/emulate_mouse_from_touch.android=true
+pointing/emulate_mouse_from_touch.web=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.035, 0.045, 0.065, 1)

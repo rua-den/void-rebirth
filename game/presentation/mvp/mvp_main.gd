@@ -125,7 +125,9 @@ func _ready() -> void:
 	var binding := ValidationResult.new()
 	_bind_entry_profile(binding)
 	if binding.is_valid() and (profile_store != null or v101_profile_runtime != null):
-		_game = MvpGame.new(profile_store, null, null, Callable(), v101_profile_runtime)
+		# The product route plays every populated area; injected fixtures keep the Area 01 catalog.
+		var areas: WorldCatalog = AreaCatalog.live() if _product_composed_runtime else null
+		_game = MvpGame.new(profile_store, areas, null, Callable(), v101_profile_runtime)
 		_game.async_boundary_checkpoint = _product_composed_runtime
 		_game.state_changed.connect(_on_state_changed)
 		_game.simulation_advanced.connect(_on_simulation_advanced)
@@ -198,6 +200,10 @@ func _show_startup_failure(diag: ValidationResult) -> void:
 	# A warning, not push_error: the refusal is surfaced in the disabled menu.
 	var detail := diag.summary()
 	push_warning("Profile load failed: %s" % detail)
+	if OS.has_feature("web"):
+		var browser := JavaScriptBridge.get_interface("window")
+		if browser != null and browser.voidRebirthShowProfileFailure != null:
+			browser.voidRebirthShowProfileFailure(detail)
 	_feedback = "PROFILE LOAD FAILED  ·  %s  ·  QUIT WITHOUT SAVING" % detail
 	_feedback_expires_msec = 2147483647
 	_refresh(_fallback_menu_model(), true)
@@ -495,6 +501,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	var arena: ArenaDefinition = model.get("arena")
 	if arena != null or _game != null:
 		_arena_view.arena = arena if arena != null else _game.arena()
+	_arena_view.set_area(StringName(model.get("area_id", "area_01")))
 	var boss: Dictionary = model.get("boss", {})
 	var boss_present: bool = bool(boss.get("present", false))
 	# Reserve the envelope from the final wave's intermission, before the reveal,
@@ -902,13 +909,12 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 		var worn := Wearables.slot_of(StringName(template))
 		if worn != &"":
 			item["worn"] = true
-			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
+			item["icon"] = Wearables.icon(StringName(template), Wearables.tier_of(StringName(template)), worn)
 	if loot == "rejected":
 		warn = ToastChips.WARN_FULL if _pack_refused(event) else ToastChips.WARN_NOT_STORED
-	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
-		warn = ToastChips.WARN_WALLET
+	var capped := int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0
 	_toast_chips.push_reward(Time.get_ticks_msec(), int(event.get("exp", 0)), int(event.get("exp_scale", 1)),
-		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn)
+		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn, capped)
 	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
 	_update_status(_last_model)
 
@@ -1148,6 +1154,13 @@ func _update_status(model: Dictionary) -> void:
 		_status.text = "SAVE CHANGED · CLOSE AGAIN WITHOUT SAVING, THEN REOPEN THE GAME"
 		_present_toast_text(_status.text)
 		return
+	# A first lost item hidden behind a save notice is named when the notice ends.
+	if not notice.is_empty():
+		_toast_chips.hold_loss()
+	elif String(model.get("app_state", "")) != "MENU" and (_feedback.is_empty() or _feedback_chips) \
+			and _toast_chips.release_loss(Time.get_ticks_msec()):
+		# Renewed even over live reward feedback: the named card gets its full reading time.
+		_set_feedback(_toast_chips.pack_loss_text(), true)
 	var plain := Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else message))
 	_status.text = plain
 	if _feedback_chips and not _feedback.is_empty() and notice.is_empty():

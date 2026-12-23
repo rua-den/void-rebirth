@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t2_claws",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 anatomical right/left forked accessory alpha and endpoints preserved; known cells, pivots, signed scales, layers and single mirror unchanged. Separate W2 review candidate only.",
+  "provenance": "Original first-party built-in ImageGen edit, normalized to the established sprite; see source hash and exact preservation decisions.",
+  "parts": [
+    {
+      "part_id": "claws_r",
+      "role": "gear",
+      "file": "sprites/claws_r.png",
+      "size": [
+        179,
+        256
+      ],
+      "pivot_px": [
+        82,
+        78
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.2033898305084746,
+        0.2033898305084746
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "claws_l",
+      "role": "gear",
+      "file": "sprites/claws_l.png",
+      "size": [
+        179,
+        256
+      ],
+      "pivot_px": [
+        96,
+        78
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.2033898305084746,
+        0.2033898305084746
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "paired_source": "Explicit anatomical off-hand mirror of single near-side original; not an independently drawn item."
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    }
+  ]
+}

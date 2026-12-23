@@ -342,6 +342,38 @@ func set_actor_combat_params(ref: ActorRef, move_speed: float, attack_interval_t
 	return true
 
 
+## Trusted application writers for a scripted encounter (boss phases). They change only
+## the named actor's mitigation; HP stays with ActorCombatState and damage with delivery.
+func set_actor_frontal_reduction(ref: ActorRef, reduction_bps: int, arc_degrees: float) -> bool:
+	var combatant := _find(ref)
+	if combatant == null or not _typed_attempt:
+		return false
+	return combatant.state.configure_frontal_reduction(reduction_bps, arc_degrees, true, ValidationResult.new())
+
+
+func set_actor_damage_taken(ref: ActorRef, damage_taken_bps: int) -> bool:
+	var combatant := _find(ref)
+	if (combatant == null or not _typed_attempt or damage_taken_bps < StatRegistry.BPS
+			or damage_taken_bps > 2 * StatRegistry.BPS):
+		return false
+	combatant.damage_taken_bps = damage_taken_bps
+	return true
+
+
+## Trusted application request for a bound non-normal action of an enemy (a scripted boss
+## ability). Same scheduler path as any action; no controller sequence is consumed.
+func request_scripted_action(actor: ActorRef, target: ActorRef, action_id: StringName) -> StringName:
+	if not _running or not _typed_attempt:
+		return IntentRejection.NOT_RUNNING
+	var combatant := _find(actor)
+	if combatant == null or combatant.team != Combatant.Team.ENEMY:
+		return IntentRejection.UNKNOWN_ACTOR
+	var def: ActionDef = _bound_actions.get(actor.actor_id, {}).get(action_id)
+	if def == null or def.category == ActionDef.NORMAL or target == null:
+		return IntentRejection.INVALID_PAYLOAD
+	return _scheduler.submit(actor, target, def)
+
+
 ## Registers a controller called in phase 1 of every step. Cleared by stop().
 func add_source(source: IntentSource) -> void:
 	if _running and source != null:
@@ -655,7 +687,8 @@ func queue_stat_change_v101(actor: ActorRef, level: int,
 		var current: ActionDef = definitions[_normal_actions[actor.actor_id]]
 		var replacement := current.duplicate_def()
 		replacement.cooldown_ticks = normal_cadence_ticks
-		replacement.recovery_ticks = normal_cadence_ticks - replacement.windup_ticks
+		# A short authored recovery stays short; a full-interval one follows the cadence.
+		replacement.recovery_ticks = mini(current.recovery_ticks, normal_cadence_ticks - replacement.windup_ticks)
 		if not replacement.validate().is_valid():
 			return IntentRejection.INVALID_PAYLOAD
 		command.typed_normal_action = replacement

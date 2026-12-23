@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t2_pants",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. A separately authored short horizontal waist band follows the existing pelvis marker without inheriting thigh motion. Two distinct registered anatomical thigh parts; left on leg_l and right on leg_r, no shin, no new bone or joint. One expressly reversible shell source shared on both sides (non-handed) under the rig\u2019s global mirror. Narrow relative to original thigh proxy, centered at (36,0). Dedicated frontal trousers item icon.",
+  "provenance": "Original separate built-in ImageGen masters for the bag portrait and these stock-mounted roles: cuisse_l, cuisse_r. Remaining role pixels and every transform are inherited.",
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    },
+    {
+      "part_id": "waist_band",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/waist_band.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "waist",
+      "rotation_deg": 0,
+      "scale": [
+        0.28846153846153844,
+        0.28846153846153844
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    },
+    {
+      "part_id": "cuisse_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/cuisse_l.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "leg_l",
+      "rotation_deg": -90,
+      "scale": [
+        0.3018867924528302,
+        0.3018867924528302
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    },
+    {
+      "part_id": "cuisse_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/cuisse_r.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "leg_r",
+      "rotation_deg": -90,
+      "scale": [
+        0.3018867924528302,
+        0.3018867924528302
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false
+    }
+  ]
+}

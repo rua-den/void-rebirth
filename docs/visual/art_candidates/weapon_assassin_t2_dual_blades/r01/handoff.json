@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t2_dual_blades",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "assassin",
+  "family_id": "dual_blades",
+  "slot_id": "weapon",
+  "tier": 2,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Exact pixels normalized and visually inspected for grip; independent normal-camera audition and owner approval separately recorded. No current family combat profile."
+  },
+  "source_sha256": "41910852ae8905be28c383f6dfe4509578215fa0ed7d24152c49fec55748cb50",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY, art candidate only. Slim upright blade, simple offset guard and dark wrapped hilt beneath; use midpoint of that wrapping shelf. Icon shows two handles and blades, one original repeated/mirrored left/right in independent anatomical cells. Grip [22, 206] measured on literal painted support in 56\u00d7256px padded source. Uniform scale magnitude 0.266949, angular offset 90\u00b0. Largest painted edge ~63 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build."
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

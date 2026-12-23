@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_warrior_t2_sword",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Higher-tier Sword is a separately proposed silhouette, not an exact legacy skin. Same Sunedge cell, approved grip and authored nonuniform render scale. Source itself uniformly normalized with no aspect change. No bigger forward reach from gameplay.",
+  "provenance": "One original built-in ImageGen visual for this tier and family; uniform normalization, same-source inventory derivative. See PROVENANCE for any explicit paired or reused dynamic parts.",
+  "visual_key": "weapon_warrior_t2_sword",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    125,
+    305
+  ],
+  "atlas_sha256": "0c09318ad8f6094107ea53758e6aa61de5b196f12f2f28da7c6c2382461e8013",
+  "parts": [
+    {
+      "role": "gear",
+      "part_id": "sword",
+      "file": "sprites/sword.png",
+      "size": [
+        125,
+        305
+      ],
+      "pivot_px": [
+        65,
+        237
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.32,
+        0.523
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "0c09318ad8f6094107ea53758e6aa61de5b196f12f2f28da7c6c2382461e8013",
+      "rect": [
+        0,
+        0,
+        125,
+        305
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "0c09318ad8f6094107ea53758e6aa61de5b196f12f2f28da7c6c2382461e8013"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "658c42058cf888b1e8245b1975a0edba986504d60aa4d4958ac25c43c9258eae",
+      "sha256": "658c42058cf888b1e8245b1975a0edba986504d60aa4d4958ac25c43c9258eae"
+    }
+  ]
+}

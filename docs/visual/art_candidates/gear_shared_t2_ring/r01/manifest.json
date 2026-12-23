@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t2_ring",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Icon only as expressly planned: no world layer, guessed attachment, secondary bone, or fake mini-sprite. No visual body toggle promised.",
+  "provenance": "Original built-in ImageGen PNG, transparent background; alpha crop, uniform fit, no generated atlas or hand-drawn substitutes.",
+  "visual_key": "gear_shared_t2_ring",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "ca452e0950f0c065d62cab48d4d0043d855a1eb5972c62626217990952f24f61",
+      "sha256": "ca452e0950f0c065d62cab48d4d0043d855a1eb5972c62626217990952f24f61"
+    }
+  ]
+}

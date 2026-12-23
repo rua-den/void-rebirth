@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_warrior_t3_saber_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_warrior_t3_saber_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "93ba7c12246b3601d973ab419edf7a36b69306fd736c9d7c195d908f399e5d0c",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_saber_sweep_0",
+      "file": "sprites/concept_saber_sweep_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_saber_sweep",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "5d72a39c8abb85a466e7572be64c0e63acc6c3593e911a184071d0bc3b87af3f",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "5d72a39c8abb85a466e7572be64c0e63acc6c3593e911a184071d0bc3b87af3f"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_saber_sweep_1",
+      "file": "sprites/concept_saber_sweep_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_saber_sweep",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "e6a3e7edbde2cc4c50f3a486b6a09018414947f270345661499de055c4cdef8f",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "e6a3e7edbde2cc4c50f3a486b6a09018414947f270345661499de055c4cdef8f"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_saber_sweep_2",
+      "file": "sprites/concept_saber_sweep_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_saber_sweep",
+      "frame_index": 2,
+      "duration_ms": 80,
+      "source_sha256": "432d8152f9703df59cc4dbe582f79ba6c8c9e05067dc42e889e4aae5c68e610e",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "432d8152f9703df59cc4dbe582f79ba6c8c9e05067dc42e889e4aae5c68e610e"
+    }
+  ]
+}

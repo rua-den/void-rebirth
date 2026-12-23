@@ -506,14 +506,33 @@ func _promote_verified_temp(primary: String, backup: String, temp: String,
 
 ## A non-sharing loopback bind gives load/recovery and checkpoint one
 ## OS-owned lease. It releases on process death and carries no game traffic.
-func _try_v101_lease(diag: ValidationResult) -> PacketPeerUDP:
+class V101Lease extends RefCounted:
+	var native_socket: PacketPeerUDP
+
+	func close() -> void:
+		if native_socket != null:
+			native_socket.close()
+
+
+func _try_v101_lease(diag: ValidationResult) -> V101Lease:
+	if OS.has_feature("web"):
+		# A browser cannot bind loopback UDP; the export page holds an
+		# origin-wide Web Lock until this document closes, across all IDB writes.
+		var browser := JavaScriptBridge.get_interface("window")
+		if browser != null and browser.voidRebirthW2LeaseHeld == true:
+			return V101Lease.new()
+		diag.add(CODE_V101_SAVE_BUSY, "storage", save_directory,
+			"Open the game from the W2 web playtest page with one active tab.")
+		return null
 	var path := ProjectSettings.globalize_path(save_directory).simplify_path().trim_suffix("/")
 	if OS.has_feature("windows"):
 		path = path.to_lower()
 	var port := _LEASE_PORT_START + path.hash() % _LEASE_PORT_COUNT
 	var lease := PacketPeerUDP.new()
 	if lease.bind(port, "127.0.0.1") == OK:
-		return lease
+		var guard := V101Lease.new()
+		guard.native_socket = lease
+		return guard
 	diag.add(CODE_V101_SAVE_BUSY, "storage", save_directory,
 		"Could not reserve this save. If another game instance is using it, finish there and retry.")
 	return null

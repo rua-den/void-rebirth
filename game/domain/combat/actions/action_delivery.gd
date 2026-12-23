@@ -257,6 +257,7 @@ func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: D
 		request.damage_channel, StatRegistry.BPS)
 	queued.request.pre_defense_amount = DamageFormula.pre_defense(pre_defense,
 		V101WeaponMasteryRules.SPLASH_PRE_DEF_BPS)
+	_apply_damage_taken(queued.request, _find(winner, combatants))
 	var splash_target := _find(winner, combatants)
 	# Splash geometry originates at the primary victim, per WORLD_AND_LOOT §2.2,
 	# rather than from the caster or a second target lookup.
@@ -345,8 +346,13 @@ func _resolve_flight(flight: ActionFlight, tick: int, combatants: Dictionary) ->
 
 ## Released flights retain their own detached identities, even after source retirement.
 func forget_source(source: ActorRef) -> void:
-	if source != null and source.generation == _generation:
-		_released_by_source.erase(source.actor_id)
+	if source == null or source.generation != _generation:
+		return
+	_released_by_source.erase(source.actor_id)
+	for key: Variant in _zones.keys():
+		var parent: ActionInstance = _zones[key]["action"]
+		if parent.definition.area_zone_ends_with_source and parent.source.equals(source):
+			_zones.erase(key)
 
 
 func retained_source_count() -> int:
@@ -452,6 +458,7 @@ static func _same_shape(left: ImpactShape, right: ImpactShape) -> bool:
 	return (left != null and right != null and left.kind == right.kind and left.center == right.center
 		and left.facing == right.facing and left.radius == right.radius
 		and left.inner_radius == right.inner_radius and left.range_units == right.range_units
+		and left.offsets == right.offsets
 		and left.width == right.width and left.half_angle_radians == right.half_angle_radians)
 
 static func _damage_request(action: ActionInstance, victim: ActorRef, target: Combatant = null,
@@ -475,7 +482,18 @@ static func _damage_request(action: ActionInstance, victim: ActorRef, target: Co
 	request.source_position = source.position if source != null else action.release_origin
 	if impact != null:
 		request.incoming_travel_direction = impact.projectile_travel_direction
+	_apply_damage_taken(request, body)
 	return request
+
+
+@warning_ignore("integer_division")
+static func _apply_damage_taken(request: DamageRequest, victim: Combatant) -> void:
+	if victim == null or victim.damage_taken_bps == StatRegistry.BPS:
+		return
+	if request.pre_defense_amount >= 0:
+		request.pre_defense_amount = request.pre_defense_amount * victim.damage_taken_bps / StatRegistry.BPS
+	else:
+		request.coefficient_bps = request.coefficient_bps * victim.damage_taken_bps / StatRegistry.BPS
 
 
 ## At release, verify both actors and current contact range. At projectile impact,

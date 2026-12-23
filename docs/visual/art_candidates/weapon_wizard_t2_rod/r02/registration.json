@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t2_rod",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY, art candidate only. True ImageGen correction of the original rod. Pale blue-grey shaft plane runs beneath the metal crescent; original purple-wrapped grip and lower copper counterweight remain in place, with upper facing planes intentionally simplified for the real native camera. Inspected over both original masks. Grip [38, 202] measured on literal painted support in 57\u00d7256px padded source. Uniform scale magnitude 0.495763, angular offset 90\u00b0. Largest painted edge ~117 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build.",
+  "provenance": "Focused built-in ImageGen correction by xHigh of the independently reviewed Ultra R01, preserving registration. No third-party artwork or program-drawn replacement. Actual source hash in PROVENANCE.",
+  "parts": [
+    {
+      "part_id": "rod",
+      "role": "gear",
+      "file": "sprites/rod.png",
+      "size": [
+        57,
+        256
+      ],
+      "pivot_px": [
+        38,
+        202
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.4957627118644068,
+        0.4957627118644068
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    }
+  ]
+}

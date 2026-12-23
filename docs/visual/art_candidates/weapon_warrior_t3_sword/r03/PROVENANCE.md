@@ -1,0 +1,3 @@
+# Provenance
+
+Original built-in ImageGen PNG 803×1958, 856399 bytes, SHA256 e778c40f2a2c459bf169079714a4d65237d5eda6a6052ac678facaf560efc766, raw asset ID weapon_warrior_t3_sword_c. Crop from actual alpha >=8 bbox (17, 37, 782, 1794); remove alpha below 8 then uniformly downsample, no hand-painted substitute or source warp. External game source pixels: none. For a B iteration, the assigned first-party sprite/master served directly as ImageGen input; exact transport/raw SHA and prompt archived. Any inherited materials are reviewed original-project assets, not an independent-from-scratch claim. Explicit byte-for-byte first-party dynamic subparts: none. Same-source diagonal/tilted 128² inventory icon; mirror-derived paired parts listed in registration when applicable.

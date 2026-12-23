@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t3_dual_blades",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack; baseline canvases, both separate marker transforms, facing \u00b1, signed scale and layering unchanged. No future family motion.",
+  "provenance": "Original first-party externalized ImageGen source; exact source hash and fit math in PROVENANCE.md. Companion Pack icon sampled from same registered finish.",
+  "visual_key": "weapon_assassin_t3_dual_blades",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    166,
+    256
+  ],
+  "atlas_sha256": "c2a781afb15c416d45a91f249677ddf9e3212e30d8c17e76f6d3fe6281941485",
+  "parts": [
+    {
+      "part_id": "dual_blades_r",
+      "role": "gear",
+      "file": "sprites/dual_blades_r.png",
+      "size": [
+        83,
+        256
+      ],
+      "pivot_px": [
+        35,
+        202
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.2669491525423729,
+        0.2669491525423729
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "2a6122d4441db445ef3e17b8804464833ee5ba4a38650b2c60c1c7764d6a2df8",
+      "rect": [
+        0,
+        0,
+        83,
+        256
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "2a6122d4441db445ef3e17b8804464833ee5ba4a38650b2c60c1c7764d6a2df8"
+    },
+    {
+      "part_id": "dual_blades_l",
+      "role": "gear",
+      "file": "sprites/dual_blades_l.png",
+      "size": [
+        83,
+        256
+      ],
+      "pivot_px": [
+        47,
+        202
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.2669491525423729,
+        0.2669491525423729
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "paired_source": "Explicit anatomical off-hand mirror of single near-side original; not an independently drawn item.",
+      "source_sha256": "971f061a274bb9d3679a1045993e7466bb4518ab3364a078fc1dc205d7f93eb0",
+      "rect": [
+        83,
+        0,
+        83,
+        256
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "971f061a274bb9d3679a1045993e7466bb4518ab3364a078fc1dc205d7f93eb0"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "bfedbc33b0b15be487fcdf64a65027bec46053fba93700c109dc20037b92c89e",
+      "sha256": "bfedbc33b0b15be487fcdf64a65027bec46053fba93700c109dc20037b92c89e"
+    }
+  ]
+}

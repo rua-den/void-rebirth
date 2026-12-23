@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t2_wand",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 part registration reused without changing cell, grip, offset, signed scale, layer or mirror. One complete newly generated cutout, cleaned, uniformly scaled and translated to prior grip.",
+  "provenance": "Original first-party ImageGen revision of VOID R01, normalized without socket changes; no owner reference pixels.",
+  "parts": [
+    {
+      "part_id": "wand",
+      "role": "gear",
+      "file": "wand.png",
+      "size": [
+        96,
+        320
+      ],
+      "pivot_px": [
+        47.03,
+        232.99
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.35,
+        0.35
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

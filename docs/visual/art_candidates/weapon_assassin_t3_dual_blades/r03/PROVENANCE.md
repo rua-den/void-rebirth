@@ -1,0 +1,3 @@
+# Original isolated source
+
+Original built-in ImageGen PNG 725×2170 SHA256 `213841c593c50b22f829f3e6b518ad7e51827a1f4b38bba0b84c52246fa4fcb3`, using first-party weapon_assassin_t3_dual_blades/r02 sprite `ed6833eddd54fb8f2cce3bdd03c108ed43404a7fa7eba33f0391a57868d10153` as a pose/material reference. Alpha8 crop (98, 62, 606, 2055), vertical scale 0.11791, horizontal ratio 1.00000, translation (10, 11). Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack. Nothing copied from owner reference boards. Mirror of the new right sprite fitted to the stored left pivot only where required.

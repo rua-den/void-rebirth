@@ -1,0 +1,791 @@
+{
+  "schema": 1,
+  "repository": "rua-den/void-rebirth",
+  "baseline_art": "d51c980600257b6d6018f5862975ab5f007cdfcf",
+  "art_head_after_packages": "ea5fd9a47798ff19f01bad39e3dc63ac009f512e",
+  "runtime_host": "6abb61ec164973bc1cbfcf1ead94b74bfeba9acf",
+  "production_default": "NOT_CHANGED",
+  "method": "Canonical pinned repository publish validation; per-package single-writer fast-forward guarded by expected prior SHA. Verified each remote file bytes at its own commit against staged author bytes and allowed path set. SHA256SUMS.txt in each package includes individual file hashes. Retained handoffs independently fetched at exact baseline revision refs.",
+  "summary": {
+    "new_preferred": 37,
+    "retained_verified_at_baseline": 52,
+    "new_files": 614,
+    "new_bytes": 6336380,
+    "confirmed_at_shared_tree": {
+      "sha": "ea5fd9a47798ff19f01bad39e3dc63ac009f512e",
+      "n": 89
+    }
+  },
+  "packages": [
+    {
+      "id": "vfx_archer_t3_slingshot_active",
+      "revision": "r02",
+      "commit": "d87f1fffcb686e953647e256404ed5666dd71550",
+      "parent": "f1f1dfa674a0228af8e446700e67649acba23ffc",
+      "commit_tree": "0decb2e723e25123c50faba877fdba4ee10c475c",
+      "canonical_package": "docs/visual/art_candidates/vfx_archer_t3_slingshot_active/r02",
+      "checksums_sha256": "6ce5e790e00f6b591f9cb7b5bf4bedb7a2b43f1388296f44fd4d28423cc2b325",
+      "handoff_sha256": "de90ffaee9d42a3f6ab3abce1486a5bb9d504c8066ff7d73a0d4f0033bc5d57d",
+      "files_verified_at_commit": 23,
+      "bytes": 330924
+    },
+    {
+      "id": "assassin_t1_bronze_shadow_dagger",
+      "revision": "r03",
+      "commit": "62d6af78926fbb5254a2a45710642bc27494f190",
+      "parent": "d87f1fffcb686e953647e256404ed5666dd71550",
+      "commit_tree": "5719a6dd7f5864dfb6c8a6cabb0ec314ac048cca",
+      "canonical_package": "docs/visual/art_candidates/assassin_t1_bronze_shadow_dagger/r03",
+      "checksums_sha256": "98dfd772796051e9a13226e14c41f5ba4e2d2a4788b770c07ae441ca2c39dd38",
+      "handoff_sha256": "cd78004f8ba7d49509e08ddf26cd04b2c5352257affeeeffbce5ea1d7a2fad4a",
+      "files_verified_at_commit": 16,
+      "bytes": 172772
+    },
+    {
+      "id": "weapon_archer_t2_bow",
+      "revision": "r02",
+      "commit": "f5bd5d4373c7d8497f483aa753e3393712ec8b1a",
+      "parent": "62d6af78926fbb5254a2a45710642bc27494f190",
+      "commit_tree": "3627b88d6d32dfc629c7f958b489b6305bb02f53",
+      "canonical_package": "docs/visual/art_candidates/weapon_archer_t2_bow/r02",
+      "checksums_sha256": "7d453c443b35a3d42c09700467b28f0ae7526ddbe1ee2807fee28d745e82d211",
+      "handoff_sha256": "8f835905bd0f91f333a6618713131b6e674b8d9cdfaa47d8916fb5c6675e57af",
+      "files_verified_at_commit": 16,
+      "bytes": 116218
+    },
+    {
+      "id": "weapon_archer_t3_bow",
+      "revision": "r02",
+      "commit": "cded7d53c947027113aa81e792994b2d238ba642",
+      "parent": "f5bd5d4373c7d8497f483aa753e3393712ec8b1a",
+      "commit_tree": "9202676468f9818887a9f21ff5ae3f62fe726ea8",
+      "canonical_package": "docs/visual/art_candidates/weapon_archer_t3_bow/r02",
+      "checksums_sha256": "b610c25776689f36a9864a4b180f5e088189625502a69c234937b0dada009de8",
+      "handoff_sha256": "e14a789321727ac1307b164a5ebb70491d0c9194aefecc55adfa2d8bee2c60f9",
+      "files_verified_at_commit": 16,
+      "bytes": 120749
+    },
+    {
+      "id": "weapon_wizard_t2_wand",
+      "revision": "r02",
+      "commit": "61d9e5acde71096e1cefc8f6849e7ce7f336e65f",
+      "parent": "cded7d53c947027113aa81e792994b2d238ba642",
+      "commit_tree": "fc7294fbff3335985ecf2bdd99ab47fa30c691f3",
+      "canonical_package": "docs/visual/art_candidates/weapon_wizard_t2_wand/r02",
+      "checksums_sha256": "88e2f8e80297d8501160ce2bde22ecfe42bf2dadf662c549ac73a668f1354199",
+      "handoff_sha256": "9427832dd4c781845252ec8faa63bca549b55b08bc18ec60f9399709e05cc42b",
+      "files_verified_at_commit": 16,
+      "bytes": 159440
+    },
+    {
+      "id": "gear_shared_t1_gloves",
+      "revision": "r02",
+      "commit": "2328868c30dc2bac6dff7a50ac72ffd1add43f0f",
+      "parent": "aad66fa61b7e31a55b8c95370fe8208371cd0f1b",
+      "commit_tree": "71c23c52ee9d3bc7433921b05f855053400a8a80",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t1_gloves/r02",
+      "checksums_sha256": "95a03aec24f0fc9fda8010260cfe10b5d79b2420b3e1251d8536ef43da61cdb6",
+      "handoff_sha256": "55450ba8a7747eb17f514437a6071df402334ca55a8de8137bc583e3bd0573f7",
+      "files_verified_at_commit": 17,
+      "bytes": 161988
+    },
+    {
+      "id": "gear_shared_t3_gloves",
+      "revision": "r02",
+      "commit": "7b246033e7db16e85ec2bb53df70d9860644ea76",
+      "parent": "2328868c30dc2bac6dff7a50ac72ffd1add43f0f",
+      "commit_tree": "de1bba2ddd7d5a415c3389548671d5a14448944b",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t3_gloves/r02",
+      "checksums_sha256": "0c96b4d28b239b8cf29d6515202b3cd1c5c3b44a0cd185bb018ce1e0225bdbe4",
+      "handoff_sha256": "dce1ab7144b1e48dab872ffa7d4ae2e675267b62a9dae8b8ba29929b84556486",
+      "files_verified_at_commit": 17,
+      "bytes": 146894
+    },
+    {
+      "id": "gear_shared_t1_boots",
+      "revision": "r02",
+      "commit": "803883d5ab7026cd06e8478f113298d16d08bd72",
+      "parent": "7b246033e7db16e85ec2bb53df70d9860644ea76",
+      "commit_tree": "74e73f938855421c647788c7080dd8744ecc61d6",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t1_boots/r02",
+      "checksums_sha256": "2b39bc98fd71699062d632af61a7883e3372a7100b16a049aabff08300c96183",
+      "handoff_sha256": "5f6cafc772d625aad8752fee7956c6000c8485d8304d105d375973399d0bd638",
+      "files_verified_at_commit": 17,
+      "bytes": 140459
+    },
+    {
+      "id": "vfx_archer_t2_slingshot_active",
+      "revision": "r02",
+      "commit": "0b1c94e86b74e25129428eba0680004e9406946a",
+      "parent": "803883d5ab7026cd06e8478f113298d16d08bd72",
+      "commit_tree": "78eaef41981bb608c043db52eacac3d1090fc795",
+      "canonical_package": "docs/visual/art_candidates/vfx_archer_t2_slingshot_active/r02",
+      "checksums_sha256": "3e0f96309c921cec10f33b8cd0d464fba40ffca9c3e171e243faddeca1d29fc6",
+      "handoff_sha256": "d0ebaa679f49a7020fd8becabb161d7f23b927fa19988985aff7c7dc5302135f",
+      "files_verified_at_commit": 23,
+      "bytes": 342850
+    },
+    {
+      "id": "archer_t1_wooden_slingshot_candidate",
+      "revision": "r02",
+      "commit": "05a0869756eba3345ee26bf170bb8f580b8c9be5",
+      "parent": "5b7a5843427837ce820f6a7b5810d68d81cace0c",
+      "commit_tree": "59375e9690a18c0fb019e3fc96d2f11735009859",
+      "canonical_package": "docs/visual/art_candidates/archer_t1_wooden_slingshot_candidate/r02",
+      "checksums_sha256": "db08c1406da5d6f4f715035f1ee0bc9c83391e0e2f141ca08563df92b8df4a06",
+      "handoff_sha256": "b0a6708ef8e44e77bc44e979133f7ac327dec3070343ee727a91d48fb349ccd9",
+      "files_verified_at_commit": 18,
+      "bytes": 128198
+    },
+    {
+      "id": "gear_shared_t2_gloves",
+      "revision": "r04",
+      "commit": "19fdab36172c1d5d6e208a3851ac9ba6eede48ac",
+      "parent": "05a0869756eba3345ee26bf170bb8f580b8c9be5",
+      "commit_tree": "8eabefbcd2174bf9ea5bb01004b04a98de0eee4c",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t2_gloves/r04",
+      "checksums_sha256": "774ac65b9f794974258ac8792210d8be6387f7478404da2570feee9296854e6b",
+      "handoff_sha256": "3634c827a5632e3bce8e2f7cf58b690c3a1f929cfc8f57704876904cbf7c9905",
+      "files_verified_at_commit": 17,
+      "bytes": 141796
+    },
+    {
+      "id": "gear_shared_t3_helmet",
+      "revision": "r04",
+      "commit": "878ea839fdcba805d7535920c32817e693f0dee9",
+      "parent": "cfb85be1a64ac67a734f55bbe7eada211913e6cd",
+      "commit_tree": "9a094b96c098b655ea984cc67c14d3b0a8a4200b",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t3_helmet/r04",
+      "checksums_sha256": "44d78d16a5fadaa7556932ed780028d0e0ecb7e03fd8e955287a62f846e903f4",
+      "handoff_sha256": "37999df6bdb11a19bc8927d0be05e3ee2b95953fcf10506a999fc6799ab7cd4c",
+      "files_verified_at_commit": 16,
+      "bytes": 124555
+    },
+    {
+      "id": "gear_shared_t3_chest",
+      "revision": "r05",
+      "commit": "53260756618ca954ee2e38c2d6997929e52ae5c8",
+      "parent": "878ea839fdcba805d7535920c32817e693f0dee9",
+      "commit_tree": "1b9b64f9803d08f584f6f9ce07dda9e2240db19c",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t3_chest/r05",
+      "checksums_sha256": "26dbe9c80f0374ee58a824f6d67f6de79d2f234b498e68f98cd931653b673479",
+      "handoff_sha256": "8cd1e4663e28011db323b55d5bd760ad9994fd3a1b478117c00d673c8bbeacb6",
+      "files_verified_at_commit": 17,
+      "bytes": 172985
+    },
+    {
+      "id": "gear_shared_t3_necklace",
+      "revision": "r03",
+      "commit": "9ef426d20fbe4ad4d637f777d737644678005a31",
+      "parent": "53260756618ca954ee2e38c2d6997929e52ae5c8",
+      "commit_tree": "c1109a6cecb7817a4dbd3db8da6028753f72db93",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t3_necklace/r03",
+      "checksums_sha256": "15b791a9b6d8dcc217d75668aa042acb626035a9743ed59093a1ce724014234c",
+      "handoff_sha256": "b3ef10c473061a23fc65ea839ac814edf7249838d8615c7a7c994d4938fc1045",
+      "files_verified_at_commit": 14,
+      "bytes": 104651
+    },
+    {
+      "id": "warrior_t1_bronze_sword_sunedge",
+      "revision": "r03",
+      "commit": "f2ddba7cec026ab6514300bcaa7ff192af5378d0",
+      "parent": "9ef426d20fbe4ad4d637f777d737644678005a31",
+      "commit_tree": "0d6136f1243e4d50c7049c9e8f780741226c9905",
+      "canonical_package": "docs/visual/art_candidates/warrior_t1_bronze_sword_sunedge/r03",
+      "checksums_sha256": "699e9ab4030540c84e9aa562bac0e58d58a48cb6cdc327413284a2d3b8b77c5b",
+      "handoff_sha256": "11fc31c5ccc4a36900737cbe8525a4c769d7d6b013be8f3841596ae6e25944d3",
+      "files_verified_at_commit": 16,
+      "bytes": 258489
+    },
+    {
+      "id": "wizard_t1_wand_emberwood",
+      "revision": "r03",
+      "commit": "2635f3ff58d859f12b46cc4b21fcd1d31d54a0e5",
+      "parent": "f2ddba7cec026ab6514300bcaa7ff192af5378d0",
+      "commit_tree": "9ba55dfd18bce33d46d4a264af575b0393c6dbfa",
+      "canonical_package": "docs/visual/art_candidates/wizard_t1_wand_emberwood/r03",
+      "checksums_sha256": "a0403c74944b518623596753c92afd3448f1aa4bbfc618a3665226d8f02d4f96",
+      "handoff_sha256": "9154f1f9476ca049278982a9fadfb806b418bf2bcc8b82fae8b4172eda364403",
+      "files_verified_at_commit": 16,
+      "bytes": 215610
+    },
+    {
+      "id": "weapon_brawler_t2_claws",
+      "revision": "r02",
+      "commit": "f09209b9195f2894dc1ad4a6124a2f89ba22bb63",
+      "parent": "2635f3ff58d859f12b46cc4b21fcd1d31d54a0e5",
+      "commit_tree": "9adac74e48d88137a2ed0da59186fc9e9b9112c8",
+      "canonical_package": "docs/visual/art_candidates/weapon_brawler_t2_claws/r02",
+      "checksums_sha256": "ee7e886f85e8b0bae4252cfb3819d798267b3dcac35a574cce42a0534d0efc38",
+      "handoff_sha256": "fbbbbb04fde860460297b2b94b9d0f5e74d11915dccd509b5b3d59a13671694c",
+      "files_verified_at_commit": 17,
+      "bytes": 395078
+    },
+    {
+      "id": "brawler_t1_bronze_gauntlets_emberguard",
+      "revision": "r04",
+      "commit": "48e057836530a0a09354442524ab6ec6b7a99425",
+      "parent": "f09209b9195f2894dc1ad4a6124a2f89ba22bb63",
+      "commit_tree": "21c4cf8c902710e3ffdb16c9078a4233d8efca67",
+      "canonical_package": "docs/visual/art_candidates/brawler_t1_bronze_gauntlets_emberguard/r04",
+      "checksums_sha256": "26b59b4f41e076bad15d9c57a3bb0fbe3bfcd889699763d8d70a2fc03b368837",
+      "handoff_sha256": "d9f4ac1aa47d9951cdbc9a7fbcd07be6f1625d3715a550fed34187d4a4b7accd",
+      "files_verified_at_commit": 17,
+      "bytes": 460400
+    },
+    {
+      "id": "vfx_dagger_active",
+      "revision": "r02",
+      "commit": "ecb859fe1601def57248d3e1ba3d431ca1dd1224",
+      "parent": "48e057836530a0a09354442524ab6ec6b7a99425",
+      "commit_tree": "41bc76efe405164e4cb2efa386f6461704fc2f69",
+      "canonical_package": "docs/visual/art_candidates/vfx_dagger_active/r02",
+      "checksums_sha256": "b3b3361f64745211232504ec243b83ed509e71c2af79b0d0c498d11be20fc350",
+      "handoff_sha256": "f2d7b30b53b62940eacac92f71dbda76eb47fcae598f0f1f89269b986632c4a2",
+      "files_verified_at_commit": 17,
+      "bytes": 162633
+    },
+    {
+      "id": "gear_shared_t1_helmet",
+      "revision": "r02",
+      "commit": "7c6665fefcac92f883d2d1ee519ab7734a982f0d",
+      "parent": "5c074ef8a93d7442a6ea3f7f76cf0c051f397cf4",
+      "commit_tree": "5c309a89370d9f369f2ebc4d938ebe9fdff3d93a",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t1_helmet/r02",
+      "checksums_sha256": "49f3f7ac4b73e70da563fcd9a21ae1b68908a25d4ed518ca41eab1879880570e",
+      "handoff_sha256": "a5d2ad97507b03de65750665ee87596b846896d7e1fa77636f98b7a2010c87b2",
+      "files_verified_at_commit": 16,
+      "bytes": 132763
+    },
+    {
+      "id": "gear_shared_t1_chest",
+      "revision": "r02",
+      "commit": "8662208c1bd39e02d53be0dd3e42226b01bc7ff4",
+      "parent": "7c6665fefcac92f883d2d1ee519ab7734a982f0d",
+      "commit_tree": "d64687ef9764e30374220014c5605001c0fbac93",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t1_chest/r02",
+      "checksums_sha256": "02329bd0d76d073d17e6b0652d846e1211c9a99f470178bc438bb5be84c1ecc9",
+      "handoff_sha256": "618c243d8aaea097ea2eb8b159d45b5413b8e2ecbc16ab123971acbe15e1f430",
+      "files_verified_at_commit": 16,
+      "bytes": 150214
+    },
+    {
+      "id": "gear_shared_t1_pants",
+      "revision": "r02",
+      "commit": "8b0f52ab70a9f3b1fa52848fd210f2b791d22d00",
+      "parent": "8662208c1bd39e02d53be0dd3e42226b01bc7ff4",
+      "commit_tree": "5162da85b00d0dca67d456e0e4849863cc2c47c8",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t1_pants/r02",
+      "checksums_sha256": "98d2a457404f7dcba6253365f55095340a7017eb0e4156fcdb7aca174d6a29ad",
+      "handoff_sha256": "e09977b0ae5d156a91fbdc28517d3fc69bfb91a13af2cd9ced53ed6a9aa0d4f5",
+      "files_verified_at_commit": 18,
+      "bytes": 173072
+    },
+    {
+      "id": "gear_shared_t1_necklace",
+      "revision": "r02",
+      "commit": "806128b40d59efd16f34e4c38dc2f3bf89abcb7a",
+      "parent": "8b0f52ab70a9f3b1fa52848fd210f2b791d22d00",
+      "commit_tree": "f1ea4362fd1f9a89139c16b4165856a0112471bb",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t1_necklace/r02",
+      "checksums_sha256": "2def00f73dfacb98df7386622f631eefd193eb70b9edd0e19b42a0b06b7eb958",
+      "handoff_sha256": "5fd046b433522947bbc8d6cf273f0f7993363a2f85bc1279f0cfa328d38e4937",
+      "files_verified_at_commit": 14,
+      "bytes": 98096
+    },
+    {
+      "id": "gear_shared_t1_ring",
+      "revision": "r02",
+      "commit": "40f93a7a21987e3536b8b58cb12f1ea76fb2aceb",
+      "parent": "806128b40d59efd16f34e4c38dc2f3bf89abcb7a",
+      "commit_tree": "3bbd19110d02717124e6be5153c28ebbe4429241",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t1_ring/r02",
+      "checksums_sha256": "71594789d3b187d02dfa660f782d25a987fd8b7f51322f08f9975ff25d86cf1f",
+      "handoff_sha256": "f7870df5225a98d8185573cf47917a7c200eb3d4f19abdfce72b9f1abd020f7d",
+      "files_verified_at_commit": 14,
+      "bytes": 132233
+    },
+    {
+      "id": "gear_shared_t2_helmet",
+      "revision": "r03",
+      "commit": "bb94c8a81e5c15908a5d134b94708e764805f5d4",
+      "parent": "40f93a7a21987e3536b8b58cb12f1ea76fb2aceb",
+      "commit_tree": "3b65e9a67ffcf658a5e54a46e42705a276ba9cd4",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t2_helmet/r03",
+      "checksums_sha256": "409e9e0dece74efecf06838bc48e43d993b6b1c4108fc01403d41a91fae4be65",
+      "handoff_sha256": "138e7d960d00b1d8ed046d2c20c142c0c464176c5e41d3326d33347cb2afc31a",
+      "files_verified_at_commit": 16,
+      "bytes": 132459
+    },
+    {
+      "id": "gear_shared_t2_chest",
+      "revision": "r05",
+      "commit": "57d8cfcda892307c98e846de1777ee9de58c7552",
+      "parent": "bb94c8a81e5c15908a5d134b94708e764805f5d4",
+      "commit_tree": "8be929746192a70856160faf60fa11eb95986896",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t2_chest/r05",
+      "checksums_sha256": "6843ce2751483e6b61bb0b7cee466f1413d791c67a07f6aa2ec4ae8f2bccc8c1",
+      "handoff_sha256": "14269f87dd3b307dd29187ef244f2e025cda10844527173072156ea1b2158882",
+      "files_verified_at_commit": 16,
+      "bytes": 163041
+    },
+    {
+      "id": "gear_shared_t2_pants",
+      "revision": "r02",
+      "commit": "676d0b0a827023d6e099e5db834e333cf4111130",
+      "parent": "57d8cfcda892307c98e846de1777ee9de58c7552",
+      "commit_tree": "3cb85faf55bb389924f9329edcf87363b898f1d6",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t2_pants/r02",
+      "checksums_sha256": "5953f7f2da5aac65bf828f34c41703be37e14e91b2262c9975119b17729337ae",
+      "handoff_sha256": "398891bf850f353481565f219037c79649a4c71ef9c8689cb764f06ab4fe0d58",
+      "files_verified_at_commit": 18,
+      "bytes": 178988
+    },
+    {
+      "id": "gear_shared_t2_boots",
+      "revision": "r03",
+      "commit": "96a88f00ca85cd8608fbf7668babe5d8e2676bb6",
+      "parent": "676d0b0a827023d6e099e5db834e333cf4111130",
+      "commit_tree": "55275198cebadcc4da1271254a013412e0b2cfd6",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t2_boots/r03",
+      "checksums_sha256": "56b3baeb26a6920612b62cacd05c052a4b5a9d7b168114f6a7a4c7fe3d03e99b",
+      "handoff_sha256": "ae03e4a43c0ef4dac11884bee498bd4d8e7c3f6a11f47f0927c4707968c54c4c",
+      "files_verified_at_commit": 17,
+      "bytes": 144062
+    },
+    {
+      "id": "gear_shared_t2_necklace",
+      "revision": "r02",
+      "commit": "9d309908906bd658f3febb3d675681fbffa6ed68",
+      "parent": "96a88f00ca85cd8608fbf7668babe5d8e2676bb6",
+      "commit_tree": "d59a47382721039c37225a23a9789de880bc7abe",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t2_necklace/r02",
+      "checksums_sha256": "b73f81f3c90ca1a1969f4be8105de342f96fecaf6b11beb66ac019d81d203659",
+      "handoff_sha256": "68fffcd2c3a71ef440c976126c7bfff65baec114ce471099b74ddd9ecf45e95a",
+      "files_verified_at_commit": 14,
+      "bytes": 101466
+    },
+    {
+      "id": "gear_shared_t2_ring",
+      "revision": "r02",
+      "commit": "4ffa8d7295086174535a061a8ed9810775357df9",
+      "parent": "9d309908906bd658f3febb3d675681fbffa6ed68",
+      "commit_tree": "f1e14f7c1fdae4ac925d47682a2224cb95ac2e0a",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t2_ring/r02",
+      "checksums_sha256": "5ab89334acc34287d3d6520d78ee611fc29379802296d9b44f6bb9ed792b41b0",
+      "handoff_sha256": "54d22dbcd23ac7dfe4a577a8c548020c3689a9b31eda7aab6059a4a5e784e37f",
+      "files_verified_at_commit": 14,
+      "bytes": 128421
+    },
+    {
+      "id": "gear_shared_t3_pants",
+      "revision": "r04",
+      "commit": "a0e3806248d3dca1edde7ab6dbf0e49115b1ce0c",
+      "parent": "4ffa8d7295086174535a061a8ed9810775357df9",
+      "commit_tree": "29cf78b837c51dc4bb0d9578cf41349eb57d64de",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t3_pants/r04",
+      "checksums_sha256": "78d30461051fd7a0f12d747108bf13bd79cd5e4862ea35f6f556e05895c52ee3",
+      "handoff_sha256": "e68a8c9c3cb39555253f7b6919494ec3efd6dfbedcb35327bdd6bde2c963af17",
+      "files_verified_at_commit": 18,
+      "bytes": 159444
+    },
+    {
+      "id": "gear_shared_t3_boots",
+      "revision": "r03",
+      "commit": "b802293c7b0518ad7e632f252e71813af59fd0ba",
+      "parent": "a0e3806248d3dca1edde7ab6dbf0e49115b1ce0c",
+      "commit_tree": "f2aeb43180de0d5130c5f6511b4d2c1048917220",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t3_boots/r03",
+      "checksums_sha256": "37e44bd0c9e560dfb0c7f5968271862d285056d5f030979391849fd9fd34fa7e",
+      "handoff_sha256": "6500b2885452d393dda2b54184244350f5fe4a00a6c8ab03511fe10ab4ae5a29",
+      "files_verified_at_commit": 17,
+      "bytes": 128157
+    },
+    {
+      "id": "gear_shared_t3_ring",
+      "revision": "r02",
+      "commit": "e02590136a22e4e8941ed21fb271b23b5f80fe81",
+      "parent": "b802293c7b0518ad7e632f252e71813af59fd0ba",
+      "commit_tree": "8dab3cb8f9dcbad3c653aa7f4235a4e54ba9f8fb",
+      "canonical_package": "docs/visual/art_candidates/gear_shared_t3_ring/r02",
+      "checksums_sha256": "b906b10f801bb485728da4c3add65ece51aa805624f4dcd1be01fe66a6ded5bb",
+      "handoff_sha256": "b4f5a9b7dbf7d18183b851e4bdf9a0b8fd2736f8566d6ee2deffac73efd7d942",
+      "files_verified_at_commit": 14,
+      "bytes": 118589
+    },
+    {
+      "id": "weapon_assassin_t3_dual_blades",
+      "revision": "r03",
+      "commit": "e9987784a9ed2281410dcc1e3711c91748d3800d",
+      "parent": "267fd6c5902da7f08442e8c1ebd07311f2ceba16",
+      "commit_tree": "3653972ad1f013290bb745aae259e794e0860793",
+      "canonical_package": "docs/visual/art_candidates/weapon_assassin_t3_dual_blades/r03",
+      "checksums_sha256": "d1fd1be8194b74ab51fdc4266118344d4fdcfa5c9fc986d0b3c8cd710e600dea",
+      "handoff_sha256": "45a0fe10f89bd08b732bbaad89f7d3f3a4a14c0272141986ae9bafcaa7874609",
+      "files_verified_at_commit": 17,
+      "bytes": 178090
+    },
+    {
+      "id": "weapon_assassin_t2_curved_sword",
+      "revision": "r03",
+      "commit": "458ab1a24df1b4ffcfc010041e0a3f9174bf8082",
+      "parent": "e9987784a9ed2281410dcc1e3711c91748d3800d",
+      "commit_tree": "173c5ff3ea59a33a19b1fd0969f6081e99f10b5d",
+      "canonical_package": "docs/visual/art_candidates/weapon_assassin_t2_curved_sword/r03",
+      "checksums_sha256": "fd1ca7512f37c4d3602760758e08edbae951ea3b438f33794eff37d6ee446405",
+      "handoff_sha256": "97e67cd047057acee6d80003a7d54510392dd0a0a41eb03b8bd0c20e5b5d3afa",
+      "files_verified_at_commit": 16,
+      "bytes": 123799
+    },
+    {
+      "id": "weapon_wizard_t3_rod",
+      "revision": "r03",
+      "commit": "da08755c1ffdd9e19c076776210e17ee9e5841d1",
+      "parent": "f85398b45a6eede0aa0da53b2f2a667b348278b7",
+      "commit_tree": "f2c969e97b94ca318d85b0253cfb4c697cde2e3a",
+      "canonical_package": "docs/visual/art_candidates/weapon_wizard_t3_rod/r03",
+      "checksums_sha256": "be4fc95b4c40edc9f7a08101d5af3ea590ddf17edb75d628d8a8ae35d9c47e60",
+      "handoff_sha256": "b764cf04a3a67b9b3ca75d44a5987012a7a8cd22fd1b632fd85b4109b36f6637",
+      "files_verified_at_commit": 16,
+      "bytes": 105991
+    },
+    {
+      "id": "weapon_assassin_t2_dual_blades",
+      "revision": "r03",
+      "commit": "ea5fd9a47798ff19f01bad39e3dc63ac009f512e",
+      "parent": "da08755c1ffdd9e19c076776210e17ee9e5841d1",
+      "commit_tree": "bbffc11be207a6bd8443a341568d71c5d9919356",
+      "canonical_package": "docs/visual/art_candidates/weapon_assassin_t2_dual_blades/r03",
+      "checksums_sha256": "f8df6661c7b1b886c35ee38f5ab023710acf75af7d3623e5929951232bab3a0d",
+      "handoff_sha256": "cc230a25c5e4413d566a1e9c5e7293b8d3bef979df1e800687a5be7b09fdf428",
+      "files_verified_at_commit": 17,
+      "bytes": 130806
+    }
+  ],
+  "retained": [
+    {
+      "id": "weapon_warrior_t2_sword",
+      "rev": "r02",
+      "ref": "4c351e1f73abe8212ad87d339d8d7a76bbb996fe",
+      "manifest_git_blob": "fbe53cac29887ec0aa8fac8dd3a5775541d35e5a"
+    },
+    {
+      "id": "vfx_warrior_t2_sword_active",
+      "rev": "r01",
+      "ref": "0ee2a3f758de5b69203754d6be0c1e4075c1995c",
+      "manifest_git_blob": "5eeb5beac632a181f581c3983af5145d68813034"
+    },
+    {
+      "id": "weapon_warrior_t2_saber",
+      "rev": "r01",
+      "ref": "b68b926849c6fa71b6e34baf5b262e2681a82fa0",
+      "manifest_git_blob": "705370f80c10e753b613219f906d8e67f7329922"
+    },
+    {
+      "id": "vfx_warrior_t2_saber_active",
+      "rev": "r01",
+      "ref": "95d8344ac003836e4394e10ea78fa1c011c32497",
+      "manifest_git_blob": "959f7e6cb71d6eea75ec9286fcaf30659b8e7ae8"
+    },
+    {
+      "id": "weapon_warrior_t2_hammer",
+      "rev": "r01",
+      "ref": "4127ba8e62f1fcb94af617f7332a11283868ba46",
+      "manifest_git_blob": "77955459d1b09b5f0370bb7154b5b06b5ce744df"
+    },
+    {
+      "id": "vfx_warrior_t2_hammer_active",
+      "rev": "r02",
+      "ref": "5cd6647193c408bbd895d04c41b2c806b309b3c9",
+      "manifest_git_blob": "b10fda2a2d8c2edd41701035af2d925676789eb0"
+    },
+    {
+      "id": "weapon_archer_t2_slingshot",
+      "rev": "r02",
+      "ref": "02609b468ce4fe9a0ddcc8f1349a8920167fb623",
+      "manifest_git_blob": "1fd9ac0f0d5728708d24e722e2bcf6e0a25077c0"
+    },
+    {
+      "id": "vfx_archer_t2_bow_active",
+      "rev": "r01",
+      "ref": "9be80d59c15f423283545de1cb6cd9a277a77e8b",
+      "manifest_git_blob": "0259ec39eb38136334e84a1e27aaceeccc8d3feb"
+    },
+    {
+      "id": "weapon_archer_t2_crossbow",
+      "rev": "r01",
+      "ref": "582c998f8231ab1102bd7faeb0fb77f2f162670e",
+      "manifest_git_blob": "87f5f8f555b8182cd2cdbdfefdfb7797702634d2"
+    },
+    {
+      "id": "vfx_archer_t2_crossbow_active",
+      "rev": "r01",
+      "ref": "a8caed687021c6bb8176791a42eccdb19a8bdc9a",
+      "manifest_git_blob": "ed1cea1e80ad9824e749c58376dccfc2496fdc50"
+    },
+    {
+      "id": "vfx_wizard_t2_wand_active",
+      "rev": "r03",
+      "ref": "6a5952243321a542d73988535c384e045e468126",
+      "manifest_git_blob": "435dfb3c6d07cfc41e611a611bfd601797e6e391"
+    },
+    {
+      "id": "weapon_wizard_t2_rod",
+      "rev": "r03",
+      "ref": "35f3205a2428b24a6b7d48010f85bcc6b64c08f3",
+      "manifest_git_blob": "7247578a0c28a6a29842a0f89a9edfd6ee9429bb"
+    },
+    {
+      "id": "vfx_wizard_t2_rod_active",
+      "rev": "r01",
+      "ref": "d5e87ad3f2724e615db93c90004bbbb12792f4ff",
+      "manifest_git_blob": "006a1137d82ea406e53502fcc9ee25ad78a1baaa"
+    },
+    {
+      "id": "weapon_wizard_t2_spellbook",
+      "rev": "r01",
+      "ref": "6ba8253cb257ccf44cd895121c2d593a2a0e87e5",
+      "manifest_git_blob": "4cb6743ec93a23728237cd0ed0d75cfacd79ca97"
+    },
+    {
+      "id": "vfx_wizard_t2_spellbook_active",
+      "rev": "r02",
+      "ref": "291b30d0172395c2ae7f0757017340ce61df3579",
+      "manifest_git_blob": "7e6af14e8c3e08ba15ada3dce63c172b8c82478d"
+    },
+    {
+      "id": "weapon_brawler_t2_gloves",
+      "rev": "r02",
+      "ref": "11bcd78dedaa05968bb37deee0dce72d61c03384",
+      "manifest_git_blob": "ecaea4bc200a328afc1c189c0b8758a9d99d1a9a"
+    },
+    {
+      "id": "vfx_brawler_t2_gloves_active",
+      "rev": "r01",
+      "ref": "f91d22e9b37215630b82538f9745bc34f2eee79c",
+      "manifest_git_blob": "7d8be179ff8308362981d8efb8b1a1044340d045"
+    },
+    {
+      "id": "weapon_brawler_t2_knuckle_dusters",
+      "rev": "r01",
+      "ref": "a15687331288e417c8ac2745e0ae0e59717e7465",
+      "manifest_git_blob": "bb63cb3e01b11652372c22a8788c0f342116fe44"
+    },
+    {
+      "id": "vfx_brawler_t2_knuckle_dusters_active",
+      "rev": "r01",
+      "ref": "b6e4b5e3c92e3d6c8cf8eda46d7975f98f3ff437",
+      "manifest_git_blob": "aea790aa8c06100390ddb8341369ce3c36df1fc1"
+    },
+    {
+      "id": "vfx_brawler_t2_claws_active",
+      "rev": "r01",
+      "ref": "2259c697470a4edeb40b62ee56328d89788c4be1",
+      "manifest_git_blob": "251e2e28d87aa90495bb807e1bde82d64d1469f3"
+    },
+    {
+      "id": "weapon_assassin_t2_dagger",
+      "rev": "r03",
+      "ref": "1f753fe6a7627222a6cb8904fbcc2c370b840788",
+      "manifest_git_blob": "c7c00606672330eb7bb6afa999971d8b6abf4dc4"
+    },
+    {
+      "id": "vfx_assassin_t2_dagger_active",
+      "rev": "r01",
+      "ref": "33639252f50fd4a19f5e5bcabb313146f8cff1ff",
+      "manifest_git_blob": "53f3092454fbecb13ad72d7d8c83a9d43709c994"
+    },
+    {
+      "id": "vfx_assassin_t2_curved_sword_active",
+      "rev": "r01",
+      "ref": "d951c51870ed7e27dd639e455069183e65df9ff2",
+      "manifest_git_blob": "035ddef7e364671525f3eacf7fea54742a74e51f"
+    },
+    {
+      "id": "vfx_assassin_t2_dual_blades_active",
+      "rev": "r01",
+      "ref": "01429cfc9ef1b32372947da53c37479cf2ecd1e2",
+      "manifest_git_blob": "c86433bd1856f636f5e9500b2df0e1ecfd94a415"
+    },
+    {
+      "id": "weapon_warrior_t3_sword",
+      "rev": "r03",
+      "ref": "e564609eca82c8b84db215dbf324e57acd13b5eb",
+      "manifest_git_blob": "8d5e886ab8c8257616f5cfb33bcaff4671caffc6"
+    },
+    {
+      "id": "vfx_warrior_t3_sword_active",
+      "rev": "r02",
+      "ref": "a1602720c75671b1494ba45804a5c3c3d0992578",
+      "manifest_git_blob": "658118128eaf4c3453379565abe94a716e867cbf"
+    },
+    {
+      "id": "weapon_warrior_t3_saber",
+      "rev": "r01",
+      "ref": "e487c98e49934df66d96b944c9fa9150cd6f5681",
+      "manifest_git_blob": "0876e67f7b1956153f296b121f4afa9052f239cf"
+    },
+    {
+      "id": "vfx_warrior_t3_saber_active",
+      "rev": "r01",
+      "ref": "d69c21e82c0438ef1253d96cc156b281df25288c",
+      "manifest_git_blob": "70ae5917b5d52a83d3523e031bc765674099d288"
+    },
+    {
+      "id": "weapon_warrior_t3_hammer",
+      "rev": "r01",
+      "ref": "62ae9558359349d75daa78d2c5ef2c1cc1d1da02",
+      "manifest_git_blob": "c49d077969a8145afec042a73e93f101542a29c3"
+    },
+    {
+      "id": "vfx_warrior_t3_hammer_active",
+      "rev": "r02",
+      "ref": "8f0795324965811510b4ecbcad6abc1fc99c9679",
+      "manifest_git_blob": "776617ef83670f32788b66be45f5480b16716aa3"
+    },
+    {
+      "id": "weapon_archer_t3_slingshot",
+      "rev": "r01",
+      "ref": "496fbdeec746350f9cba6ae6e2559774e63f6eb6",
+      "manifest_git_blob": "0ddc0df16e8358239d827941c71fad78ee8fd43e"
+    },
+    {
+      "id": "vfx_archer_t3_bow_active",
+      "rev": "r01",
+      "ref": "e5434f82f66d24bfd384a4d38deb1e351083bced",
+      "manifest_git_blob": "be9bb8f87100b1cd921c3127a8ce77f98cf7b8e5"
+    },
+    {
+      "id": "vfx_archer_t3_crossbow_active",
+      "rev": "r01",
+      "ref": "c01c7d1fe38d36e152b21c7927ae929734ac2a49",
+      "manifest_git_blob": "0fd22d633263ded9a49d7919bec181c20c73a4e9"
+    },
+    {
+      "id": "weapon_wizard_t3_wand",
+      "rev": "r03",
+      "ref": "8cb717c082bfe9aa4b7bee63196f5c8083fec49b",
+      "manifest_git_blob": "9ca215d11ad9094a7303d3c060d25659644e19b8"
+    },
+    {
+      "id": "vfx_wizard_t3_wand_active",
+      "rev": "r02",
+      "ref": "067f3a68ecbd5fcd4462c537d4b30ba4649c345d",
+      "manifest_git_blob": "fba8ad62fae8552dff0007295f81914ec570dee4"
+    },
+    {
+      "id": "vfx_wizard_t3_rod_active",
+      "rev": "r01",
+      "ref": "d6fe4c1eba4b86bf7717b3a9221f9e82082bf8b7",
+      "manifest_git_blob": "83fff99dd08efd639454c6e1f6ef5511afef13e7"
+    },
+    {
+      "id": "weapon_wizard_t3_spellbook",
+      "rev": "r01",
+      "ref": "6dad952833dc72fa339a40b883d64e5f0a9cc30d",
+      "manifest_git_blob": "059e06fc819e3bc02b5b5445333e8d40553f2ec6"
+    },
+    {
+      "id": "vfx_wizard_t3_spellbook_active",
+      "rev": "r02",
+      "ref": "373bcd566581159b46e7a2bd208d5d4ef7157c48",
+      "manifest_git_blob": "209565658842e8e750bfea237cc4b63d49a75582"
+    },
+    {
+      "id": "weapon_brawler_t3_gloves",
+      "rev": "r03",
+      "ref": "724688b8e210fd8738252b370be3ddb54f32ddf3",
+      "manifest_git_blob": "e5a6be71c516c0e3f23233d061745442057bc928"
+    },
+    {
+      "id": "vfx_brawler_t3_gloves_active",
+      "rev": "r01",
+      "ref": "251d160693303d9400b1bd4d6694cb29a9847f8a",
+      "manifest_git_blob": "cbd0a803a14b9fe1c1bef5f4abe0639e6f1e569c"
+    },
+    {
+      "id": "vfx_brawler_t3_knuckle_dusters_active",
+      "rev": "r01",
+      "ref": "5a1841cd9fda079547ae03bffff2d2a9a03626a1",
+      "manifest_git_blob": "15eba3a973afcb15387b381871db20bf4a6e58b9"
+    },
+    {
+      "id": "weapon_brawler_t3_claws",
+      "rev": "r01",
+      "ref": "a52ea18e9d2bde25b6e570d6d3af2afb17b19eff",
+      "manifest_git_blob": "15dd82855fea3061c4ba15942c1b619b8e2f0531"
+    },
+    {
+      "id": "vfx_brawler_t3_claws_active",
+      "rev": "r01",
+      "ref": "501c22828d14a7b6de2675ca1641351f71b2e788",
+      "manifest_git_blob": "73618826e3c9f6040ff89f01674e5f47312b5407"
+    },
+    {
+      "id": "weapon_assassin_t3_dagger",
+      "rev": "r02",
+      "ref": "97de83d75526c46dd490ee74fcdfba57fcda24e8",
+      "manifest_git_blob": "4ba9f9482732f7e5cfd2725e2017746ace4bc18a"
+    },
+    {
+      "id": "vfx_assassin_t3_dagger_active",
+      "rev": "r01",
+      "ref": "b49d651678f071b962df65f76c12fc27c88c8731",
+      "manifest_git_blob": "c29f38efcc415b7e1c500a814fee2138953be96c"
+    },
+    {
+      "id": "weapon_assassin_t3_curved_sword",
+      "rev": "r01",
+      "ref": "0407546cac2ff7db3c31b85cbd170b91a2a5302e",
+      "manifest_git_blob": "272ce9bc809e8b0cfa6e7dcb7ce564b86deef192"
+    },
+    {
+      "id": "vfx_assassin_t3_curved_sword_active",
+      "rev": "r01",
+      "ref": "76e754066e75c9cd7f0b779d40a842f27a63d44f",
+      "manifest_git_blob": "0b3526842840f0763e5bc4d8104a396c73c70d6e"
+    },
+    {
+      "id": "vfx_assassin_t3_dual_blades_active",
+      "rev": "r01",
+      "ref": "12c19d5531acfac294db8fda160cb068cd3e7228",
+      "manifest_git_blob": "bf8c4af66ae364058e5b0e2ed31b1bc499122b68"
+    },
+    {
+      "id": "vfx_sword_active",
+      "rev": "r01",
+      "ref": "d51c980600257b6d6018f5862975ab5f007cdfcf",
+      "manifest_git_blob": "a5d02aa77fada61a8bca9a7c0b49e176087b7e5e"
+    },
+    {
+      "id": "vfx_wand_active",
+      "rev": "r01",
+      "ref": "d51c980600257b6d6018f5862975ab5f007cdfcf",
+      "manifest_git_blob": "3899f3e665d38d350ffa6c3165abb1b819b8e4e2"
+    },
+    {
+      "id": "vfx_slingshot_active",
+      "rev": "r01",
+      "ref": "d51c980600257b6d6018f5862975ab5f007cdfcf",
+      "manifest_git_blob": "861ad9773e9381c0b649dcff65f275939d1c7c2d"
+    },
+    {
+      "id": "vfx_gloves_active",
+      "rev": "r01",
+      "ref": "d51c980600257b6d6018f5862975ab5f007cdfcf",
+      "manifest_git_blob": "c332c33e34900cbbfe64dd8616234f326ae88bc7"
+    }
+  ],
+  "hold": [
+    "weapon_archer_t3_crossbow",
+    "weapon_brawler_t3_knuckle_dusters"
+  ],
+  "external_disjoint_parent_preserved": {
+    "sha": "f85398b45a6eede0aa0da53b2f2a667b348278b7",
+    "tree": "d9001f1988c5a4bfeed685a0ec2277369a250131",
+    "parent": "458ab1a24df1b4ffcfc010041e0a3f9174bf8082",
+    "paths": "15 newly added files under docs/visual/art_candidates/weapon_brawler_t3_knuckle_dusters/r01 only, compare verifies ahead 1; no byte approval or adoption."
+  },
+  "first_checkpoint": "267fd6c5902da7f08442e8c1ebd07311f2ceba16",
+  "owner_approval": "NOT_RECEIVED"
+}

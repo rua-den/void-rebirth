@@ -1,0 +1,192 @@
+extends GutTest
+## Warnings draw exactly the published geometry, fill to impact and clean up.
+
+const Support = preload("res://tests/scenarios/V101_LOOP_AREA_VIEW/support.gd")
+const Layer = preload("res://game/presentation/fx/telegraph_layer.gd")
+
+
+func _layer(tick: int = 101) -> Layer:
+	var layer := Layer.new()
+	add_child_autofree(layer)
+	layer.observe_snapshot(Support.world(tick, [[1, &"mire_matron"]]))
+	return layer
+
+
+func _apply(layer: Layer, rows: Array[Dictionary]) -> void:
+	for row: Dictionary in rows:
+		layer.apply_action_row(row)
+
+
+## Membership by the drawn polygons: inside the first loop and outside the hole.
+func _drawn_contains(layer: Layer, point: Vector2) -> bool:
+	for slot: Layer.Slot in layer.active_slots():
+		var local: Vector2 = slot.get_transform().affine_inverse() * point
+		var loops := slot.outlines()
+		if Geometry2D.is_point_in_polygon(local, loops[0]) and (loops.size() == 1
+				or not Geometry2D.is_point_in_polygon(local, loops[1])):
+			return true
+	return false
+
+
+func test_drawn_area_equals_the_published_shape_for_every_kind() -> void:
+	var origin := Vector2(35, -20)
+	var shapes: Dictionary = {
+		"circle": ImpactShape.circle(origin, 90.0),
+		"repeated": ImpactShape.circle(origin, 40.0).repeated(PackedVector2Array([Vector2.ZERO, Vector2(0, 60), Vector2(0, -60)])),
+		"cone": ImpactShape.cone(origin, Vector2(-1, 2), 170.0, 100.0),
+		"wide cone": ImpactShape.cone(origin, Vector2(1, 1), 120.0, 240.0),
+		"line": ImpactShape.line(origin, Vector2(2, -1), 260.0, 46.0),
+		"ring": ImpactShape.ring(origin, 70.0, 140.0),
+	}
+	var rotated: ImpactShape = shapes["repeated"].duplicate_shape()
+	rotated.facing = Vector2(1, 1).normalized()
+	shapes["rotated repeats"] = rotated
+	for name: String in shapes:
+		var shape: ImpactShape = shapes[name]
+		var layer := _layer()
+		_apply(layer, Support.started(shape))
+		assert_eq(layer.active_count(), maxi(1, shape.offsets.size()), name)
+		var wrong := 0
+		var inside := 0
+		for x: int in range(-300, 301, 7):
+			for y: int in range(-300, 301, 7):
+				# Off-axis so the polygon ray test never runs through a vertex.
+				var point := origin + Vector2(x + 0.31, y + 0.17)
+				var expected := shape.contains(point)
+				# Skip points within a pixel of the boundary (arcs are polygons).
+				var edge := false
+				for step: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+					edge = edge or shape.contains(point + step) != expected
+				if edge:
+					continue
+				inside += 1 if expected else 0
+				if _drawn_contains(layer, point) != expected:
+					wrong += 1
+					gut.p("%s differs at %s" % [name, point - origin])
+		assert_eq(wrong, 0, name)
+		assert_gt(inside, 20, name)
+
+
+func test_published_row_carries_detached_geometry() -> void:
+	var shape := ImpactShape.circle(Vector2.ZERO, 40.0).repeated(PackedVector2Array([Vector2(0, 60)]))
+	var row: Dictionary = Support.started(shape)[0]
+	assert_true(row["area_shape"].is_read_only())
+	shape.offsets[0] = Vector2(9, 9)
+	assert_eq(row["area_shape"]["offsets"][0], Vector2(0, 60))
+
+
+func test_fill_reaches_the_outline_at_impact_then_releases() -> void:
+	var layer := _layer(101)
+	_apply(layer, Support.started(ImpactShape.circle(Vector2.ZERO, 80.0), 1, &"a", 100, 160))
+	var slot: Layer.Slot = layer.active_slots()[0]
+	layer.observe_snapshot(Support.world(131, [[1, &"mire_matron"]]))
+	assert_almost_eq(slot.progress, 0.5, 0.001)
+	assert_almost_eq(slot.grow.scale.x, 0.5, 0.001)
+	layer.sample(0.5)
+	assert_almost_eq(slot.progress, 30.5 / 60.0, 0.001)
+	layer.observe_snapshot(Support.world(161, [[1, &"mire_matron"]]))
+	assert_almost_eq(slot.grow.scale.x, 1.0, 0.001)
+	assert_eq(layer.active_count(), 1, "impact flash")
+	layer.observe_snapshot(Support.world(180, [[1, &"mire_matron"]]))
+	assert_eq(layer.active_count(), 0)
+
+
+func test_lob_leaves_its_authored_zone() -> void:
+	var zone: Dictionary = AreaBossContent.record(&"mire_matron")["actions"][&"v101_mire_matron_lob"]["zone"]
+	var layer := _layer(101)
+	_apply(layer, Support.started(ImpactShape.circle(Vector2.ZERO, 40.0), 1, &"v101_mire_matron_lob"))
+	layer.observe_snapshot(Support.world(171, [[1, &"mire_matron"]]))
+	assert_true(layer.active_slots()[0].zone_live)
+	layer.observe_snapshot(Support.world(160 + int(zone["duration_ticks"]), [[1, &"mire_matron"]]))
+	assert_eq(layer.active_count(), 1)
+	layer.observe_snapshot(Support.world(161 + int(zone["duration_ticks"]), [[1, &"mire_matron"]]))
+	assert_eq(layer.active_count(), 0)
+
+
+func test_cleanup_on_cancel_death_missing_caster_and_attempt_end() -> void:
+	var shape := ImpactShape.circle(Vector2.ZERO, 40.0)
+	var layer := _layer()
+	_apply(layer, Support.started(shape))
+	layer.apply_action_row({"type": SimEvent.ACTION_CANCELLED, "generation": Support.GEN, "actor_id": 1, "action_instance_id": 1})
+	assert_eq(layer.active_count(), 0, "cancel")
+	_apply(layer, Support.started(shape))
+	layer.apply_events([Support.Enemy.died_row(1)] as Array[Dictionary])
+	assert_eq(layer.active_count(), 0, "death")
+	_apply(layer, Support.started(shape))
+	layer.observe_snapshot(Support.world(110, []))
+	assert_eq(layer.active_count(), 0, "caster gone")
+	layer.observe_snapshot(Support.world(111, [[1, &"mire_matron"]]))
+	_apply(layer, Support.started(shape))
+	layer.observe_snapshot(Support.world(112, [[1, &"mire_matron"]], false))
+	assert_eq(layer.active_count(), 0, "attempt ended")
+	layer.observe_snapshot(Support.world(113, [[1, &"mire_matron"]]))
+	_apply(layer, Support.started(shape))
+	var next := Support.world(1, [[1, &"mire_matron"]])
+	next.generation = Support.GEN + 1
+	layer.observe_snapshot(next)
+	assert_eq(layer.active_count(), 0, "new generation")
+
+
+func test_player_area_actions_are_not_warnings() -> void:
+	var layer := _layer()
+	_apply(layer, Support.started(ImpactShape.circle(Vector2.ZERO, 40.0), 900))
+	assert_eq(layer.active_count(), 0)
+
+
+func test_arena_view_clears_warnings_on_terminal_presentation() -> void:
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	view.render(Support.world(101, [[1, &"mire_matron"]]))
+	view.apply_typed_combat_events(Support.started(ImpactShape.circle(Vector2.ZERO, 40.0)))
+	assert_eq(view.telegraph_layer().active_count(), 1)
+	view.retain_terminal_presentation()
+	assert_eq(view.telegraph_layer().active_count(), 0)
+
+
+func test_sampling_never_redraws_or_allocates_nodes() -> void:
+	var layer := _layer(101)
+	_apply(layer, Support.started(ImpactShape.circle(Vector2.ZERO, 40.0).repeated(
+		PackedVector2Array([Vector2.ZERO, Vector2(0, 60), Vector2(0, -60)])), 1, &"v101_mire_matron_lob"))
+	await wait_frames(3)
+	var redraws := [0]
+	for slot: Layer.Slot in layer.active_slots():
+		slot.base.draw.connect(func() -> void: redraws[0] += 1)
+		slot.grow.draw.connect(func() -> void: redraws[0] += 1)
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	for i: int in 2000:
+		layer.sample(float(i % 10) / 10.0)
+	assert_eq(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), nodes)
+	assert_eq(int(Performance.get_monitor(Performance.OBJECT_COUNT)), objects)
+	await wait_frames(3)
+	assert_eq(redraws[0], 0, "a running warning only changes transforms and modulation")
+
+
+func test_pool_is_bounded_and_keeps_warnings_over_zones() -> void:
+	var layer := _layer(101)
+	var children := layer.get_child_count()
+	for i: int in Layer.POOL_SIZE + 10:
+		_apply(layer, Support.started(ImpactShape.circle(Vector2(i, 0), 40.0), 1, &"a", 100, 160, i + 1))
+	assert_eq(layer.active_count(), Layer.POOL_SIZE)
+	assert_eq(layer.get_child_count(), children)
+
+
+func test_full_pool_evicts_a_lingering_zone_before_any_warning() -> void:
+	var layer := _layer(101)
+	_apply(layer, Support.started(ImpactShape.circle(Vector2(0, 999), 40.0), 1, &"v101_mire_matron_lob", 100, 160, 1))
+	layer.observe_snapshot(Support.world(171, [[1, &"mire_matron"]]))
+	assert_true(layer.active_slots()[0].zone_live)
+	# Every later warning is older-or-newer than the zone; the oldest warning must survive.
+	for i: int in Layer.POOL_SIZE - 1:
+		_apply(layer, Support.started(ImpactShape.circle(Vector2(i, 0), 40.0), 1, &"a", 171, 231, i + 2))
+	assert_eq(layer.active_count(), Layer.POOL_SIZE)
+	_apply(layer, Support.started(ImpactShape.circle(Vector2(500, 0), 40.0), 1, &"a", 171, 231, 99))
+	assert_eq(layer.active_count(), Layer.POOL_SIZE)
+	var zones := 0
+	var sequences: Array[int] = []
+	for slot: Layer.Slot in layer.active_slots():
+		zones += 1 if slot.zone_live else 0
+		sequences.append(slot.sequence)
+	assert_eq(zones, 0, "the zone goes first")
+	assert_has(sequences, 2, "oldest warning kept")
+	assert_has(sequences, 99)

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t2_rod",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "wizard",
+  "family_id": "rod",
+  "slot_id": "weapon",
+  "tier": 2,
+  "quality_id": null,
+  "material_label": "Tier-specific provisional silhouette/material; not Bronze/Silver/Gold quality.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Exact pixels normalized and visually inspected for grip; independent normal-camera audition and owner approval separately recorded. No current family combat profile."
+  },
+  "source_sha256": "0416b7950a2ae5292f9d60449978a5ccf95804c7b06dc5348caa28bd83fe1cb0",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "NEW_GEOMETRY, art candidate only. Visible original has a long thin upright rod, offset silver crescent on the upper left and narrow violet-wrapped handle below the lower bronze collar; main-hand pivot lies in that wrapping, not on the crescent or butt cap. Grip [38, 202] measured on literal painted support in 57\u00d7256px padded source. Uniform scale magnitude 0.495763, angular offset 90\u00b0. Largest painted edge ~117 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build."
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

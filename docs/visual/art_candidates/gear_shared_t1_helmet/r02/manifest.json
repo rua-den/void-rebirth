@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t1_helmet",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Open upper crown only, anchored just below rim at existing helmet_center offset (41,0) on the head bone. Flat part stays within existing head cylinder; no face overlay.",
+  "provenance": "Original VOID artwork. New isolated built-in ImageGen master for item portrait; other existing registered part pixels preserved exactly.",
+  "visual_key": "gear_shared_t1_helmet",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    128,
+    128
+  ],
+  "atlas_sha256": "2de9ac9152760c23118b221dcc99e36cb9a979b3fcf5322de2b0c8a2f93d709b",
+  "parts": [
+    {
+      "part_id": "helmet_cap",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/helmet_cap.png",
+      "pivot_px": [
+        64,
+        94
+      ],
+      "mount_id": "helmet_center",
+      "rotation_deg": 90,
+      "scale": [
+        0.7115384615384616,
+        0.7115384615384616
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "2de9ac9152760c23118b221dcc99e36cb9a979b3fcf5322de2b0c8a2f93d709b",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "2de9ac9152760c23118b221dcc99e36cb9a979b3fcf5322de2b0c8a2f93d709b"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "5b475afd50e2151f236d7f24ac2fb1a1ba81852df1e3ca9b71b535617cf793c0",
+      "sha256": "5b475afd50e2151f236d7f24ac2fb1a1ba81852df1e3ca9b71b535617cf793c0"
+    }
+  ]
+}

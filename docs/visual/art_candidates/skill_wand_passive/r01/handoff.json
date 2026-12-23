@@ -1,0 +1,26 @@
+{
+  "asset_id": "skill_wand_passive",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "class_id": "base",
+  "family_id": null,
+  "kind": "icon",
+  "material_label": "Flat cel-shaded Void HUD glyph; not equipment quality.",
+  "quality_id": null,
+  "revision": "r01",
+  "rights_status": "original_candidate",
+  "schema_version": 1,
+  "slot_id": null,
+  "style": {
+    "notes": "Inspected sealed family inventory art and existing game UI. Formal owner/style approval and exact-candidate normal-camera comparison have not been performed.",
+    "status": "NOT_RUN"
+  },
+  "tier": null,
+  "ui_binding": {
+    "combat_source_id": "w1_wand_passive",
+    "family": "wand",
+    "purpose": "Equipped-family +5 magic ATK",
+    "role": "passive",
+    "semantic_key": "skill_wand_passive",
+    "source_dev_sha": "2c60371d8a960e60fdf294a39571361044039f90"
+  }
+}

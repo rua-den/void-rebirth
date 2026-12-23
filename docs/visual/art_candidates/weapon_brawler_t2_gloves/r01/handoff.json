@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t2_gloves",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "brawler",
+  "family_id": "gloves",
+  "tier": 2,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Design tier at neutral roll quality, not a quality copy.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Actual reference silhouettes inspected, pending exact candidate independent in-game fit, both directions, 720p/1080p; approval and runtime remain separate."
+  },
+  "source_sha256": "49225f6cdf207a1d45918c856ee29e13b1ef9872003a7740c61b86b20bc75810",
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Use actual Emberguard R01 anatomical main/off-hand cell and individual pivots, scales and rotation; not a legacy lab variant. Source is one separately generated right glove; left mirrors that authored ornament within its paired gear cell, with anatomical off-hand registration. Exactly one rig mirror globally; no second body flip.",
+    "legacy_deviation": true
+  },
+  "owner_visual_approval": {
+    "status": "NOT_RUN"
+  },
+  "delivery_status": "REVIEW_ONLY"
+}

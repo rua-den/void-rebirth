@@ -61,7 +61,7 @@ Move is world units per second; range and radius are world units; damage per ene
 |---|---:|---:|---:|---:|---:|---|
 | 01 | 1.0 | 1.0 | 0 | 1.0 | 1.0 | +4% HP, +3% ATK per wave above 1 (existing) |
 | 02 | 2.2 | 1.8 | 2 | 1.8 | 1.6 | same |
-| 03 | 4.0 | 2.8 | 5 | 3.0 | 2.5 | same |
+| 03 | 3.0 (owner approved 2026-12-23; was 4.0) | 2.0 (owner approved 2026-12-23; was 2.8) | 5 | 3.0 | 2.5 | same |
 | 04 | 6.5 | 4.0 | 8 | 3.0 | 3.5 | same |
 | 05 | 9.5 | 5.3 | 12 | 3.6 | 4.5 | same |
 | 06 | 13.0 | 6.8 | 16 | 4.2 | 6.0 | same |
@@ -75,7 +75,7 @@ Computed wave-1 rows (HP / channel ATK / PDEF / MDEF) for each area's roster:
 | Area | Grunt | Swarmer | Brute | New archetype | Previous archetype |
 |---|---|---|---|---|---|
 | 02 | 88 / 14 / 2 / 2 | 44 / 9 / 2 / 2 | 308 / 36 / 4 / 2 | Spitter 66 / 16 M / 2 / 3 | — |
-| 03 | 160 / 22 / 5 / 5 | 80 / 14 / 5 / 5 | 560 / 56 / 7 / 5 | Shieldbearer 440 / 28 / 9 / 6 | Spitter 120 / 25 M / 5 / 6 |
+| 03 | 120 / 16 / 5 / 5 | 60 / 10 / 5 / 5 | 420 / 40 / 7 / 5 | Shieldbearer 330 / 20 / 9 / 6 | Spitter 90 / 18 M / 5 / 6 |
 | 04 | 260 / 32 / 8 / 8 | 130 / 20 / 8 / 8 | 910 / 80 / 10 / 8 | Splitter 455 / 36 / 9 / 8 | Shieldbearer 715 / 40 / 12 / 9 |
 | 05 | 380 / 42 / 12 / 12 | 190 / 27 / 12 / 12 | 1,330 / 106 / 14 / 12 | Totem 760 / — / 15 / 15 | Splitter 665 / 48 / 13 / 12 |
 | 06 | 520 / 54 / 16 / 16 | 260 / 34 / 16 / 16 | 1,820 / 136 / 18 / 16 | Charger 1,560 / 150 / 18 / 16 | Totem 1,040 / — / 19 / 19 |
@@ -124,6 +124,7 @@ Every behavior is a composition of shared primitives. The table at §2.8 lists w
 - **Behavior:** `hold_range` movement keeps 160–200 units from its target; if the player closes inside 120 it backs off at move speed for up to 60 ticks, then fires anyway. Attack: windup 30 ticks (mouth glow), then a straight Magic projectile at 240 u/s, radius 6, first eligible contact (same rule as Slingshot normal), max travel 260.
 - **Damage:** 100% MATK, Magic channel (first Magic-damage enemy, tests MDEF).
 - **Targeting:** the player character (only hostile actor in Idle).
+- **Engage radius:** 240 (owner approved 2026-12-23). It is wider than the 200 attack range because the Spitter holds its distance: with a shorter radius an idle player can never be reached by a Spitter standing off, so nothing dies and the wave stalls.
 - **Counterplay:** ranged families out-range nothing (200 vs 280 Slingshot), melee families must close; Wand guided orb ignores its kiting. Tactics: "retarget to ranged enemies" (P2).
 
 ### 2.2 Shieldbearer (A03)
@@ -215,7 +216,7 @@ Fight targets are balance-simulation gates (P1/P2/P3), not promises.
 | 2 | 60% | Summons **4 Spitters** (A02 row, wave 15 scaling) at the four edges once. Bile Lob every 240 ticks. |
 | 3 | 25% | Enrage: attack ticks 75→55, Bile Lob 5 circles. |
 - Counterplay: leave puddles (idle movement), kill Spitters with Splash or ranged.
-- First clear: **one guaranteed Silver T1 item** from the A02 boosted pool (§5.4) (EXT-51), +300 gold, +60 cogs. Unlocks A03 at Lv.20.
+- First clear: **one guaranteed Silver T1 item** from the A02 boosted pool (§5.4) (EXT-51), +300 gold, +60 cogs. Unlocks A03 at Lv.20. **Status 2026-12-23: gold and cogs are live; the Silver item is not granted by any build yet, even with room in the Pack (see §5.8).**
 
 ### 3.3 Quarry Colossus (A03, Foundation Boss if EXT-05 is confirmed)
 | Phase | Enters at | Mechanics |
@@ -224,7 +225,7 @@ Fight targets are balance-simulation gates (P1/P2/P3), not promises.
 | 2 | 50% | **Shield Wall**: summons 2 Shieldbearers (A03 row, wave 20 scaling); frontal reduction 70% while any summoned Shieldbearer lives. Slam every 300 ticks. |
 | 3 | 20% | Slam radius 140, Exposed shortened to 90 ticks. |
 - Counterplay: hold the weapon active for Exposed (auto-skill rule EXT-50), kill Shieldbearers to drop the wall.
-- First clear: Foundation completion (if EXT-05), one guaranteed Silver T1 item, +600 gold, +120 cogs. Base characters see the Rank I choice once Lv.30 (W2 flow). Unlocks A04 for Rank I at Lv.30.
+- First clear: Foundation completion (if EXT-05), one guaranteed Silver T1 item, +600 gold, +120 cogs. Base characters see the Rank I choice once Lv.30 (W2 flow). Unlocks A04 for Rank I at Lv.30. **Status 2026-12-23: gold and cogs are live; the Silver item is not granted by any build yet, even with room in the Pack (see §5.8).**
 
 ### 3.4 Ember Khan (A04)
 | Phase | Enters at | Mechanics |
@@ -410,6 +411,7 @@ Dropped only in A08: Herald first clear 2, Herald repeat kill 1 (100%), A08 elit
 
 - First ordinary drop guarantee: **unchanged** (W2 lock, Area 01 behavior; it is consumed once per character, wherever the first eligible ordinary kill happens).
 - Boss first-clear guaranteed item (A02–A08): if the Pack is full it goes to the **Unclaimed queue** (max 5, shared with Milestone Chests, parent plan) instead of being lost; ordinary and repeat-boss equipment offers still follow the W2 full-Pack loss rule.
+  - **Deferred (2026-12-23).** The save has no unclaimed-item store and no per-area claimed marker. A later build that adds them must treat every Area 02/03 that is already `cleared` without a claimed marker as still owed one item, exactly once.
 - Skill Book pity: §5.6. No pity for Gold quality (would change the locked 5/55 boss odds).
 
 ### 5.9 Full-Pack behavior per reward type

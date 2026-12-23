@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "asset_id": "discard",
+  "revision": "r01",
+  "kind": "icon",
+  "class_id": null,
+  "family_id": null,
+  "slot_id": null,
+  "quality_id": null,
+  "tier": null,
+  "material_label": "Crisp original gameplay UI glyph; no equipment or mechanics.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Offline reading comparison at 13/20/24px on near-black HUD. Formal same-revision Godot and owner approval separate."
+  },
+  "ui_binding": {
+    "source_dev_sha": "2c60371d8a960e60fdf294a39571361044039f90",
+    "existing_semantic_key": "discard",
+    "baseline": "assets/ui/icons/icon_discard.svg"
+  }
+}

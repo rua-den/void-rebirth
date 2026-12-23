@@ -1,0 +1,3 @@
+# Original raster source
+
+Built-in ImageGen, source weapon_wizard_t2_wand_b.png (728×2159, 637692 bytes, SHA256 b1f19f7a965499f1573643e73674e1f4eeed83278ff594364ca167ab5f44dc95). Created for this project, based only on original VOID written design and our own previous generations. Runtime master geometrical reference, not source pixels: assets/characters/equipment/w1_r02/emberwood_atlas.png (c7faff55fe65e5ba59f0e221a3dd760200a6a08c4573f7434fddc9caff7fa3e9). Removed only alpha values below 8; normalized by uniform scale 0.152380952 and translation (13,8) into unchanged 96×320 (source BB (137, 114, 589, 2109), sampled (69, 304)). Icon reuses that original wand at a separate diagonal orientation. No unlicensed external picture, hand repaint or generator substitute.

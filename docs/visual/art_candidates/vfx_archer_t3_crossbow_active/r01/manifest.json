@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_archer_t3_crossbow_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_archer_t3_crossbow_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    768,
+    128
+  ],
+  "atlas_sha256": "c452d1a50ac7715fa228fca1d5d1ef7184793a5ede87ecd857487a2520ac75f3",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_crossbow_flight_0",
+      "file": "sprites/concept_crossbow_flight_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_flight",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "ef2a09a0f3f975f95ebe350c08b3973c03743dfd87d97da044ed693f9cf65a0d",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "ef2a09a0f3f975f95ebe350c08b3973c03743dfd87d97da044ed693f9cf65a0d"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_crossbow_flight_1",
+      "file": "sprites/concept_crossbow_flight_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_flight",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "2b7421de1d2bb40acf38ef4430de7660463612fec3416b5bb4954d6634844be9",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "2b7421de1d2bb40acf38ef4430de7660463612fec3416b5bb4954d6634844be9"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_crossbow_flight_2",
+      "file": "sprites/concept_crossbow_flight_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        110,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_flight",
+      "frame_index": 2,
+      "duration_ms": 65,
+      "source_sha256": "030e968f021a6eca88b9ae42d3b22259a42cdb225675e380de4c3356581aafc5",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "030e968f021a6eca88b9ae42d3b22259a42cdb225675e380de4c3356581aafc5"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_crossbow_contact_0",
+      "file": "sprites/concept_crossbow_contact_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_contact",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "e962990766a36ff8a4a98c527985196270a400b95e42b83ff24cdae723e87d32",
+      "rect": [
+        384,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "e962990766a36ff8a4a98c527985196270a400b95e42b83ff24cdae723e87d32"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_crossbow_contact_1",
+      "file": "sprites/concept_crossbow_contact_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_contact",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "235f40592225ddd8432120195b7a8c8ae9d85dd627ebc92334e37a7467504144",
+      "rect": [
+        512,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "235f40592225ddd8432120195b7a8c8ae9d85dd627ebc92334e37a7467504144"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_crossbow_contact_2",
+      "file": "sprites/concept_crossbow_contact_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_crossbow_contact",
+      "frame_index": 2,
+      "duration_ms": 80,
+      "source_sha256": "fcaba54705325402248604e0e8bb0f2e6a93cb728ff602d1e704965d0a3e9581",
+      "rect": [
+        640,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "fcaba54705325402248604e0e8bb0f2e6a93cb728ff602d1e704965d0a3e9581"
+    }
+  ]
+}

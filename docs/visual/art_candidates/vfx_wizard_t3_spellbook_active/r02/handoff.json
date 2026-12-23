@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_wizard_t3_spellbook_active",
+  "revision": "r02",
+  "kind": "vfx",
+  "class_id": "wizard",
+  "family_id": "spellbook",
+  "tier": 3,
+  "slot_id": "weapon",
+  "quality_id": null,
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "material_label": "Tier-presence imprint only, not affix or quality shape.",
+  "delivery_status": "REVIEW_ONLY",
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Independent 720/1080 static Godot witness attached. It does not verify a live event, action, playing camera, in-game timer, caster offset, real hit detection, performance or owner style sign-off."
+  },
+  "cue_binding": {
+    "namespace": "LOCAL ART ROLE IDs ONLY, not registered Game/Sim event IDs",
+    "source_spec": "docs/v1.0.1/continuous-loop/SKILLS_AND_WEAPONS.md section 3.2",
+    "source_action_display_name_not_id": "Arcane Sigil",
+    "source_action_id": null,
+    "cues": {
+      "concept_spellbook_sigil": {
+        "authoring_role": "sigil",
+        "candidate_only_anchor": "Only actual created zone/pulse/expiry rows with matching identity. No independent pulses or ring hit tests.",
+        "source_action_id": null,
+        "source_event": null,
+        "placement": "Provisional 128x128 texel role stamp from the corresponding future world-space anchor; neither confirmed live nor a hitbox.",
+        "preview_clock_only": true,
+        "visual_pivot_basis": "Provisional role registration; not a gameplay position.",
+        "release_gate": "Resolve independently and bind exact scoped recorded event ID / verify cancel/expiry/suppression, otherwise do not display."
+      }
+    }
+  },
+  "generated_original_frames": 2,
+  "derived_decay_frames": 1,
+  "scope": "Original artwork-only sigil readability pass, no live family adoption. Existing local preview clock and visual attachment methods are unchanged."
+}

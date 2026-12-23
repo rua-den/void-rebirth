@@ -1,0 +1,3 @@
+# Original isolated source
+
+Original built-in ImageGen PNG 815×1930 SHA256 `2d0a1222fe201c2f5aa62551099f2a6da851731ccf9b81a6489d6070e367c010`, using first-party weapon_assassin_t2_curved_sword/r01 sprite `3bfc402025056c37f30f9e186763157af53e57b72a8d78fa9f80c589c21c9e41` as a pose/material reference. Alpha8 crop (71, 67, 734, 1862), vertical scale 0.13148, horizontal ratio 1.00000, translation (10, 10). Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack. Nothing copied from owner reference boards. Mirror of the new right sprite fitted to the stored left pivot only where required.

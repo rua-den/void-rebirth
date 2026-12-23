@@ -1,0 +1,1 @@
+VOID Production Art v3.4. Offline pack_asset.py and validate_handoff.py including publish gate against 04761928f20d847de56c902ccd579ecd0ae5971d. See validation.json for structure. Inspected source, plate, violet grip and icon offline. Steel edges hold at 32px, fine engraving fades. Formal style, owner, native Godot fit, animation, performance and integration NOT_RUN. REVIEW_ONLY.

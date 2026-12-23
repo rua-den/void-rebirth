@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_archer_t3_crossbow",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY. Follow the provisional T2 crossbow r01 envelope and transform. 236px span at scale 80/236 projects to 25.6px at root 0.32. Grip on violet wrap [128,146]. Local -Y rotates clockwise to +X. Off-hand guide only. No legacy skin or animation claim.",
+  "provenance": "Original ImageGen artwork inspired by owner-supplied crossbow photo.",
+  "parts": [
+    {
+      "part_id": "crossbow",
+      "role": "gear",
+      "file": "sprites/crossbow.png",
+      "size": [
+        256,
+        187
+      ],
+      "pivot_px": [
+        128,
+        146
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.3389830508474576,
+        0.3389830508474576
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "secondary_support_px": [
+        128,
+        93
+      ],
+      "secondary_mount_hint": "off_hand",
+      "secondary_policy": "guide-only candidate; no live IK/action binding",
+      "proposed_string_endpoints_px": [
+        [
+          19,
+          87
+        ],
+        [
+          237,
+          87
+        ]
+      ],
+      "string_mode": "Separate future presentation line in audition; no string texture baked into held part; no new firing behavior."
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_gloves",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Use actual Emberguard R01 anatomical main/off-hand cell and individual pivots, scales and rotation; not a legacy lab variant. Source is one separately generated right glove; left mirrors that authored ornament within its paired gear cell, with anatomical off-hand registration. Exactly one rig mirror globally; no second body flip.",
+  "provenance": "One original built-in ImageGen visual for this tier and family; uniform normalization, same-source inventory derivative. See PROVENANCE for any explicit paired or reused dynamic parts.",
+  "visual_key": "weapon_brawler_t3_gloves",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    330,
+    213
+  ],
+  "atlas_sha256": "b9633a038b29c2308f8b956989ae9b75b3e254810cd01ae3f6612b11168a2ec9",
+  "parts": [
+    {
+      "role": "gear",
+      "part_id": "glove_r",
+      "file": "sprites/glove_r.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        89,
+        69
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "d340cd4b1c11e73d9af2aaca1bd7135571fa43d22225373be51ad11f90851cd6",
+      "rect": [
+        0,
+        0,
+        165,
+        213
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "d340cd4b1c11e73d9af2aaca1bd7135571fa43d22225373be51ad11f90851cd6"
+    },
+    {
+      "role": "gear",
+      "part_id": "glove_l",
+      "file": "sprites/glove_l.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        75,
+        69
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "f185bcca09baddedb490b206541693cd712054a79f6ba749692609c653b0d94c",
+      "rect": [
+        165,
+        0,
+        165,
+        213
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "f185bcca09baddedb490b206541693cd712054a79f6ba749692609c653b0d94c"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "7a95ef5a39c3ff9e53111cbe629f99e0abc95881a8f56375e3927f52d47f844a",
+      "sha256": "7a95ef5a39c3ff9e53111cbe629f99e0abc95881a8f56375e3927f52d47f844a"
+    }
+  ]
+}

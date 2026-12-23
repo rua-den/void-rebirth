@@ -9,7 +9,7 @@ extends RefCounted
 ## has a visual `rect` that never intersects the playfield. Flat decals (cracks, rubble, patches,
 ## stains) are flagged occlusion_safe: they lie on the floor and never hide an actor.
 
-enum Kind { PILLAR, PILLAR_BROKEN, LANTERN, CRYSTAL, FOLIAGE, BLADES }
+enum Kind { PILLAR, PILLAR_BROKEN, LANTERN, CRYSTAL, FOLIAGE, BLADES, REEDS, DEAD_TREE, SCAFFOLD, BLOCKS }
 enum Layer { BACK, FRONT }
 enum GlowKind { LANTERN_POOL, LANTERN_HALO, LANTERN_CORE, CRYSTAL_POOL, CRYSTAL_BLOOM }
 
@@ -46,6 +46,8 @@ class Prop extends RefCounted:
 	var seed_value: int = 0
 	var rect: Rect2 = Rect2()
 	var occlusion_safe: bool = false
+	## Alpha 0 keeps the stock colours.
+	var tint: Color = Color(0, 0, 0, 0)
 
 
 class Glow extends RefCounted:
@@ -64,6 +66,8 @@ var low: bool = false
 var ring_center: Vector2 = Vector2.ZERO
 var ring_rx: float = 0.0
 var ring_ry: float = 0.0
+var mortar_color: Color = VoidTokens.STONE_MORTAR
+var ring_color: Color = VoidTokens.GOLD
 var stones: Array[Stone] = []
 var stains: Array[Stain] = []
 var decals: Array[FloorDecal] = []
@@ -399,6 +403,14 @@ func _prop_rect(p: Prop) -> Rect2:
 		Kind.CRYSTAL:
 			var w := p.height * 1.1
 			return Rect2(f.x - w * 0.5, f.y - p.height - 6.0, w, p.height + 12.0)
+		Kind.REEDS:
+			return Rect2(f.x - p.size, f.y - p.height - 8.0, p.size * 2.0, p.height + 14.0)
+		Kind.DEAD_TREE:
+			return Rect2(f.x - p.height * 0.45, f.y - p.height - 8.0, p.height * 0.9, p.height + 16.0)
+		Kind.SCAFFOLD:
+			return Rect2(f.x - p.size * 0.8, f.y - p.height - 16.0, p.size * 1.6, p.height + 26.0)
+		Kind.BLOCKS:
+			return Rect2(f.x - p.size * 1.2, f.y - p.size * 1.5, p.size * 2.4, p.size * 1.5 + 10.0)
 		Kind.FOLIAGE:
 			return Rect2(f.x - p.size * 1.15, f.y - p.size * 1.35, p.size * 2.3, p.size * 1.35 + 8.0)
 		_:

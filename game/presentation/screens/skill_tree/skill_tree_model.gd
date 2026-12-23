@@ -15,6 +15,8 @@ const LOCK_LABEL: String = "Coming in Rank I"
 ## SKILL_HANDOFF: Rank I has two equipped class-active slots. Passive count is design work.
 const ACTIVE_SLOTS: int = 2
 const PASSIVE_PLACEHOLDERS: int = 2
+## Rank I arsenal tiers, shown as locked previews with no numbers.
+const ARSENAL_TIERS: Array[int] = [2, 3]
 
 ## Profession order and display data. Class ids and the family pairing mirror
 ## V101ItemTemplate.FAMILY_CLASSES / TRIAL_FAMILIES; directions are the SKILL_HANDOFF research tracks.
@@ -98,7 +100,22 @@ static func _profession(row: Dictionary, banks: Variant, level: int, rank_id: St
 		[&"passive_0", &"passive_1"], [&"root", &"mastery_atk"], [&"mastery_atk", &"mastery_splash"]]
 	return {"id": row["id"], "name": row["name"], "family": family, "family_name": SkillFacts.family_name(family),
 		"direction": row["direction"], "equipped": family == equipped, "own_class": row["id"] == own_class,
-		"gate_met": gate["met"], "mastery": mastery, "nodes": nodes, "edges": edges}
+		"gate_met": gate["met"], "mastery": mastery, "nodes": nodes, "edges": edges,
+		"arsenal": _arsenal(row["id"])}
+
+
+## The profession's three weapon families and their higher-tier looks, all locked.
+static func _arsenal(class_id: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for family: StringName in V101ItemTemplate.FAMILY_CLASSES:
+		if V101ItemTemplate.FAMILY_CLASSES[family] != class_id:
+			continue
+		var tiers: Array[Dictionary] = []
+		for tier: int in ARSENAL_TIERS:
+			tiers.append({"id": StringName("arm_%s_%d" % [family, tier]), "tier": tier, "state": State.LOCKED,
+				"title": "%s · Tier %s" % [String(family).capitalize(), "I".repeat(tier)]})
+		out.append({"family": family, "family_name": String(family).capitalize(), "tiers": tiers})
+	return out
 
 
 static func _locked(id: StringName, kind: StringName, title: String, icon: String, tip: String,
