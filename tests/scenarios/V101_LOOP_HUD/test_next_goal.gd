@@ -258,6 +258,22 @@ func test_a_late_claim_starts_a_new_toast_and_titles_are_kept() -> void:
 	assert_string_contains(toast.current(0)["plain"], "Title: Foundation")
 	toast.push(_milestone("First salvage"), ToastModel.MERGE_MSEC)
 	assert_eq(toast.current(ToastModel.MERGE_MSEC)["title"], "Reach level 30", "shown too long to change")
-	assert_eq(toast.current(ToastModel.HOLD_MSEC)["title"], "First salvage")
+	assert_eq(toast.current(ToastModel.HOLD_MSEC)["title"], "New title: Foundation")
+	assert_eq(toast.current(2 * ToastModel.HOLD_MSEC)["title"], "First salvage")
 	toast.clear()
-	assert_eq(toast.current(ToastModel.HOLD_MSEC), {})
+	assert_eq(toast.current(2 * ToastModel.HOLD_MSEC), {})
+
+
+func test_every_merged_milestone_is_shown_by_name_with_its_sp_and_title() -> void:
+	var toast := ToastModel.new()
+	var clear := _milestone("First clear: Ashen Outskirts", 150, "Cleared: Ashen Outskirts")
+	clear["reward"]["sp"] = 1
+	toast.push(_milestone("First kill: Grunt", 20), 0)
+	toast.push(clear, 0)
+	var seen: Array = []
+	for step: int in 4:
+		var shown := toast.current(step * ToastModel.HOLD_MSEC)
+		if not shown.is_empty():
+			seen.append([shown["title"], shown["gold"], shown["wide"]])
+	assert_eq(seen, [["First kill: Grunt", 20, false], ["First clear: Ashen Outskirts", 150, false],
+		["+1 SP  ·  New title: Cleared: Ashen Outskirts", 0, true]])

@@ -199,10 +199,18 @@ func test_every_milestone_and_the_largest_sums_fit_the_toast() -> void:
 			continue
 		_toast().call("reset")
 		_main.call("_on_event", {"type": "milestone_unlocked", "id": entry["id"], "label": entry["label"],
-			"reward": {"gold": 1500, "cogs": 1500, "sp": 0, "title": ""}})
+			"reward": {"gold": 1500, "cogs": 1500, "sp": entry["sp"], "title": entry["title"]}})
 		await wait_process_frames(1)
 		for slot: String in ["title", "gold", "cogs"]:
 			_assert_unclipped(slot, entry["id"])
+		if String(entry["title"]).is_empty() and int(entry["sp"]) == 0:
+			continue
+		_toast().call("tick", Time.get_ticks_msec() + 4000) # The toast that names SP and title.
+		await wait_process_frames(1)
+		assert_string_contains(_toast_text("title"), String(entry["title"]), entry["id"])
+		assert_false((_toast().call("slot_node", "gold") as Control).visible, entry["id"])
+		assert_eq(_toast().size.x, _toast().custom_minimum_size.x, entry["id"] + ": the toast keeps its size")
+		_assert_unclipped("title", entry["id"])
 	for slot: String in ["title", "gold", "cogs"]:
 		var panel := _toast().call("slot_node", slot) as Control
 		var fill := (panel.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
