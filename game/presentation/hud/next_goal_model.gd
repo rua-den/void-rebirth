@@ -6,6 +6,7 @@ extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+const ProfileItems = preload("res://game/domain/inventory/storage/v101_profile_items.gd")
 
 ## A: waits on the player in the menu. B: within IMMINENT_SECONDS. C: this session. D: long.
 enum Class { ACTIONABLE, IMMINENT, SESSION, LONG }
@@ -16,7 +17,8 @@ const WINDOW_TICKS: int = 600
 const MIN_SPAN_TICKS: int = 300
 const RECOMPUTE_MSEC: int = 1000
 const TICKS_PER_SECOND: float = 60.0
-const _FIXED_ORDER: Array[String] = ["claim", "bounty", "mastery", "level", "gate"]
+const _FIXED_ORDER: Array[String] = ["promotion", "claim", "chest", "area", "points",
+	"bounty", "mastery", "level", "gate"]
 
 var _samples: Dictionary = {} # metric -> Array of Vector2i-like [tick, value]
 var _scope: Array = []
@@ -80,10 +82,24 @@ func goals(model: Dictionary) -> Array[Dictionary]:
 		return out
 	var board: Dictionary = model.get("loop_goals", {})
 	var speed := int(model.get("time_scale", 1))
+	if _promotion_ready(model, facts):
+		out.append(_goal("promotion", "promotion.rank1", Class.ACTIONABLE, 0.0,
+			"RANK UP READY", "Choose your Rank I class", "skill_tree"))
 	var claim: Dictionary = board.get("claimable_bounty", {})
 	if not claim.is_empty():
 		out.append(_goal("claim", "claim." + String(claim["id"]), Class.ACTIONABLE, 0.0,
 			"BOUNTY READY", "Claim: " + String(claim["text"]), "chest"))
+	var chests := int(board.get("unopened_chests", 0))
+	if chests > 0:
+		out.append(_chest_goal(model, chests))
+	var area: Dictionary = facts.get("new_area", {})
+	if not area.is_empty():
+		out.append(_goal("area", "area_new." + String(area["area_id"]), Class.ACTIONABLE, 0.0,
+			"NEW AREA", "Enter " + String(area["display_name"]), "play"))
+	var points := int(facts.get("attribute_points", 0))
+	if points > 0:
+		out.append(_goal("points", "points.attributes", Class.ACTIONABLE, 0.0, "ATTRIBUTE POINTS",
+			"%d point%s to spend" % [points, "" if points == 1 else "s"], "points"))
 	var best: Dictionary = board.get("best_bounty", {})
 	if not best.is_empty():
 		var id := "bounty." + String(best["id"])
@@ -110,8 +126,8 @@ func goals(model: Dictionary) -> Array[Dictionary]:
 	return out
 
 
-## What the chip draws. In a fight a claimable bounty cannot be acted on, so it is a badge and the
-## main line is the next goal; in the menu it leads.
+## What the chip draws. Menu actions cannot be taken in a fight, so there they are one badge and the
+## main line is the next goal; in the menu they lead.
 func view(model: Dictionary) -> Dictionary:
 	var ordered := goals(model)
 	if ordered.is_empty():
@@ -119,9 +135,12 @@ func view(model: Dictionary) -> Dictionary:
 	var fighting := String(model.get("app_state", "MENU")) != "MENU"
 	var main: Dictionary = ordered[0]
 	var badge := false
-	if fighting and main["kind"] == "claim" and ordered.size() > 1:
-		main = ordered[1]
-		badge = true
+	if fighting and main["class"] == Class.ACTIONABLE:
+		for goal: Dictionary in ordered:
+			if goal["class"] != Class.ACTIONABLE:
+				main = goal
+				badge = true
+				break
 	var lines := PackedStringArray()
 	for goal: Dictionary in ordered.slice(0, 3):
 		lines.append("%s  ·  %s" % [goal["title"], goal["detail"]])
@@ -137,7 +156,10 @@ func _view_key(model: Dictionary) -> Array:
 	# The revision moves on every kill, so only the menu (which has no timer) follows it.
 	return [menu, model.get("selected_character_id"), model.get("level"), model.get("weapon_family"),
 		model.has("goal_facts"), board.get("claimable_bounty", {}).get("id"),
-		board.get("best_bounty", {}).get("id"), model.get("profile_revision") if menu else null]
+		board.get("best_bounty", {}).get("id"), board.get("unopened_chests"),
+		model.get("goal_facts", {}).get("attribute_points"), model.get("goal_facts", {}).get("new_area"),
+		model.get("goal_facts", {}).get("promotion_ready"), model.get("rank1_gate_met"),
+		model.get("profile_revision") if menu else null]
 
 
 func _sample(metric: String, tick: int, value: int) -> void:
@@ -151,6 +173,22 @@ func _sample(metric: String, tick: int, value: int) -> void:
 	# Keep one sample at or before the window start as its baseline.
 	while history.size() > 2 and history[1][0] <= tick - WINDOW_TICKS:
 		history.pop_front()
+
+
+## In the menu the first-advancement status (verified saved primary) has the last word.
+static func _promotion_ready(model: Dictionary, facts: Dictionary) -> bool:
+	if String(model.get("app_state", "MENU")) == "MENU" and model.has("rank1_gate_met"):
+		return bool(model["rank1_gate_met"]) and int(model.get("level", 1)) >= AttributeAllocation.BASE_CAP
+	return bool(facts.get("promotion_ready", false))
+
+
+static func _chest_goal(model: Dictionary, chests: int) -> Dictionary:
+	var detail := "Open it on the Bounty Board" if chests == 1 else "Open them on the Bounty Board"
+	if String(model.get("app_state", "MENU")) == "MENU" \
+			and model.get("inventory", []).size() >= ProfileItems.PACK_CAPACITY:
+		detail = "Pack full: free a slot first"
+	return _goal("chest", "chest.waiting", Class.ACTIONABLE, 0.0,
+		"CHEST WAITING" if chests == 1 else "%d CHESTS WAITING" % chests, detail, "chest")
 
 
 func _gate_goal(gate: Dictionary, speed: int) -> Dictionary:
@@ -172,7 +210,7 @@ static func _goal(kind: String, id: String, group: Class, seconds: float, title:
 	if group != Class.ACTIONABLE and seconds <= IMMINENT_SECONDS:
 		group = Class.IMMINENT
 	return {"kind": kind, "id": id, "class": group, "eta": seconds, "title": title,
-		"detail": detail, "icon": icon, "eta_text": _eta_text(kind, seconds)}
+		"detail": detail, "icon": icon, "eta_text": "" if group == Class.ACTIONABLE else _eta_text(seconds)}
 
 
 static func _before(left: Dictionary, right: Dictionary) -> bool:
@@ -183,8 +221,8 @@ static func _before(left: Dictionary, right: Dictionary) -> bool:
 	return _FIXED_ORDER.find(left["kind"]) < _FIXED_ORDER.find(right["kind"])
 
 
-static func _eta_text(kind: String, seconds: float) -> String:
-	if kind == "claim" or is_inf(seconds):
+static func _eta_text(seconds: float) -> String:
+	if is_inf(seconds):
 		return ""
 	if seconds < 60.0:
 		return "~%d s" % maxi(1, ceili(seconds))

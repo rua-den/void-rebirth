@@ -10,7 +10,29 @@ static func build(row: Dictionary, catalog: WorldCatalog, cleared: Callable, tab
 	var exp := int(row.get("exp", 0))
 	return {"xp_total_x100": _xp_to_reach(table, 1, level) + exp,
 		"level": _next_level(row, table), "mastery": _next_mastery(row, family),
-		"area_gate": _next_gate(catalog, cleared, level, exp, table)}
+		"area_gate": _next_gate(catalog, cleared, level, exp, table),
+		"attribute_points": int(row.get("unspent_attribute_points", 0)),
+		"new_area": _new_area(row, catalog, cleared, level),
+		"promotion_ready": _promotion_ready(row, level)}
+
+
+## The first open area beyond the first one that no wave has been cleared in yet.
+static func _new_area(row: Dictionary, catalog: WorldCatalog, cleared: Callable, level: int) -> Dictionary:
+	var records: Dictionary = row.get("world_progress", {}).get("areas", {})
+	for area: AreaDefinition in catalog.areas:
+		if area.id == &"area_01" or not area.playable or (catalog is AreaCatalog and not area.populated):
+			continue
+		var required := area.unlock_requires_area_id
+		if (required != &"" and not bool(cleared.call(required))) or level < area.unlock_min_level \
+				or bool(cleared.call(area.id)) or int(records.get(String(area.id), {}).get("next_wave", 1)) != 1:
+			continue
+		return {"area_id": String(area.id), "display_name": area.display_name}
+	return {}
+
+
+static func _promotion_ready(row: Dictionary, level: int) -> bool:
+	return (row.get("rank_id") == String(AttributeAllocation.BASE) and level >= AttributeAllocation.BASE_CAP
+		and bool(row.get("world_progress", {}).get("foundation_complete", false)))
 
 
 static func _next_level(row: Dictionary, table: LevelingTable) -> Dictionary:
