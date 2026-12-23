@@ -15,6 +15,13 @@ Resume here after the W2 merge. Commit locally. The owner pushes.
 
 **VFX** (owner request, pixelfx reference): `task/vfx-pixelfx` `adac246b`, static review PASS, not merged; it waits for the owner to look at the renders (`w2-wearable/vfx-pixelfx/renders/`). Review nits worth fixing first: Volatile burst over its own warning, flare brightness in reduced effects.
 
+**Owner decisions, 2026-12-23 evening**
+
+- Full Pack: the drop stays on the arena floor. At most 20 items lie there; the oldest goes first. The player clicks to pick up (with a pick-up-all button). Floor items last only for the run. This replaces the W2 rule that a full Pack loses the drop.
+- Salvage (delete with the usual payout) works during a run too, not only in the menu. Bronze goes on one click; Silver and Gold ask for confirmation. This replaces the W2 lock "menu-only, with confirmation" (LOOP_SYSTEMS 9). Equipping stays locked in combat.
+- Orchestrator reading, open to correction: floor items survive retry and Farm cycles in the same area and are cleared on return to menu, area change and quit.
+- VFX: higher weapon tiers must hit harder and look better. Fix the two review nits, then merge into `main`. The live build drops Tier 1 only, so Tier 2 and 3 effects show only in renders until Rank I opens.
+
 **Follow-ups from this round**
 
 - Return to Menu auto-claims bounties with no notice (WP12 toasts).
