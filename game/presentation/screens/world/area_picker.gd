@@ -3,13 +3,17 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
 const AreaTheme = preload("res://game/presentation/environment/area_theme.gd")
 
+const FACTS_HEIGHT: float = 22.0
+## Room under the caption for the facts line.
+const FACTS_RESERVE: float = 34.0
+
 const CARD_HEIGHT: float = 196.0
 const ART_TOP: float = 10.0
 const ART_BOTTOM: float = 122.0
 ## The selected area gets a larger art band; locked areas stay compact and quiet.
 const FEATURE_CARD_HEIGHT: float = 270.0
 const FEATURE_ART_BOTTOM: float = 190.0
-const QUIET_CARD_HEIGHT: float = 128.0
+const QUIET_CARD_HEIGHT: float = 148.0
 const QUIET_ART_BOTTOM: float = 70.0
 ## With more cards than this, only the selected one is tall, so the column stays on screen.
 const ROOMY_CARDS: int = 2
@@ -37,7 +41,7 @@ static func card_caption(state: StringName) -> String:
 		&"locked_coming_soon": return "LOCKED  ·  COMING SOON"
 		&"unlocked_coming_soon": return "UNLOCKED  ·  COMING SOON"
 		&"locked": return "LOCKED"
-		&"selected": return "PLAYABLE  ·  SELECTED  ✓"
+		&"selected": return "PLAYABLE  ·  SELECTED"
 	return "PLAYABLE"
 
 
@@ -69,7 +73,11 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	Widgets.set_disabled(card, not available or not profile_ready)
 	if state == &"selected":
 		widgets.mark_selected(card)
-	Widgets.card_margins(card, -1.0, art_bottom + 12.0)
+	Widgets.card_margins(card, -1.0, art_bottom + 12.0, FACTS_RESERVE)
+	# State at a glance without reading: check (selected), play (playable), lock badge (closed).
+	if available:
+		card.icon = Widgets.icon("equip" if state == &"selected" else "play")
+		card.add_theme_constant_override("icon_max_width", 18)
 	if not available:
 		card.modulate = Color(1.0, 1.0, 1.0, 0.72)
 
@@ -89,6 +97,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	if AreaTheme.has_theme(StringName(id)):
 		title_text = AreaTheme.display_name(StringName(id)).to_upper()
 	var title := widgets.styled_label(title_text, &"HeadingLabel")
+	title.name = "AreaTitle"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	title.offset_left = 24.0
@@ -104,9 +113,14 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		if String(model.get("app_state", "")) == "MENU" and bool(area.get("cleared", false)):
 			chip_text = "CLEARED  ·  FARM"
 		var chip := widgets.chip(chip_text, &"ChipGold")
-		chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
+		if chip_text.begins_with("CLEARED"):
+			(chip.get_child(0) as Label).add_theme_color_override("font_color", VoidTokens.HP_GOOD)
+		# Grows leftwards from a fixed right edge, so long captions stay inside the card.
+		chip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		chip.offset_left = -18.0
+		chip.offset_right = -18.0
 		chip.offset_top = ART_TOP + 10.0
-		chip.offset_right = -30.0
 		card.add_child(chip)
 	else:
 		var lock := widgets.icon_rect("lock", 34.0, VoidTokens.INK_MUTED)
@@ -116,4 +130,31 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		lock.offset_left = lock.offset_right - 34.0
 		lock.offset_bottom = lock.offset_top + 34.0
 		card.add_child(lock)
+	var facts := facts_text(area)
+	if not facts.is_empty():
+		var line := widgets.styled_label(facts, &"MutedLabel")
+		line.name = "AreaFacts"
+		line.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.clip_text = true
+		line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		line.offset_left = 24.0
+		line.offset_right = -16.0
+		line.offset_top = -FACTS_HEIGHT - 8.0
+		line.offset_bottom = -8.0
+		card.add_child(line)
 	return card
+
+
+## Level band and boss from the authored catalog, progress only from what the row carries.
+static func facts_text(area: Dictionary) -> String:
+	var authored: AreaDefinition = AreaCatalog.shared().find(StringName(area.get("area_id", "")))
+	if authored == null or not authored.populated:
+		return ""
+	var parts: PackedStringArray = ["LV %d–%d" % [authored.level_min, authored.level_max],
+		AreaCatalog.boss_display_name(authored.boss_id).to_upper()]
+	if bool(area.get("cleared", false)):
+		parts.append("BOSS CLEARS %d" % int(area["boss_clears"]) if area.has("boss_clears") else "CLEARED")
+	elif bool(area.get("selectable", false)) and area.has("next_wave") and area.has("final_wave"):
+		parts.append("NEXT WAVE %d / %d" % [int(area["next_wave"]), int(area["final_wave"])])
+	return "  ·  ".join(parts)

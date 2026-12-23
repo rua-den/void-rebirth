@@ -10,7 +10,7 @@ const DISC_EDGE_DIM := Color(0.227, 0.278, 0.337, 0.6)
 const SWEEP := Color(0.02, 0.03, 0.05, 0.70)
 const FLASH := Color(1.0, 0.95, 0.75, 0.55)
 const TEXT_OUTLINE := Color(0.0, 0.0, 0.0, 0.9)
-const COOLING_TINT := Color(0.62, 0.64, 0.7, 0.9)
+const COOLING_TINT := Color(0.88, 0.9, 0.96, 1.0)
 const PILL_BG := Color(0.03, 0.04, 0.06, 0.92)
 
 const FONT_COOLDOWN: int = 26

@@ -21,6 +21,13 @@ const Wearables = preload("res://game/presentation/characters/gear/v101_w2_weara
 const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const LoopViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
 const LoopPanel = preload("res://game/presentation/hud/loop_panel.gd")
+const LowHpVignette = preload("res://game/presentation/fx/low_hp_vignette.gd")
+const UiMotion = preload("res://game/presentation/ui/shared/ui_motion.gd")
+## Menu rows breathe; combat rows stay close so the arena keeps its height.
+const _MENU_ROW_GAP: int = 28
+const _COMBAT_ROW_GAP: int = 8
+## Reserved for notices (the loop strip) between the HUD plates and the arena.
+const _STATUS_ROW_HEIGHT: float = 48.0
 
 ## Composition output. Ordinary launch never accepts caller-provided stores.
 var profile_store: ProfileSaveStore = null
@@ -114,6 +121,8 @@ var _trace_boss: bool = false
 var _trace_skill_ready: bool = false
 ## Loop Director strip and settings; present only when the game hosts the Director.
 var _loop_panel: LoopPanel
+var _hud_status: HBoxContainer
+var _low_hp: LowHpVignette
 
 func _ready() -> void:
 	if OS.has_feature("editor"):
@@ -455,6 +464,17 @@ func _build_shell() -> void:
 	_top_hud = HBoxContainer.new()
 	_top_hud.add_theme_constant_override("separation", 28)
 	_root.add_child(_top_hud)
+	# Notices live here, never over the fight. The left slot waits for the next-goal chip.
+	_hud_status = HBoxContainer.new()
+	_hud_status.name = "HudStatusRow"
+	_hud_status.custom_minimum_size.y = _STATUS_ROW_HEIGHT
+	_hud_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var goal_slot := HBoxContainer.new()
+	goal_slot.name = "NextGoalSlot"
+	goal_slot.visible = false
+	_hud_status.add_child(goal_slot)
+	_hud_status.visible = false
+	_root.add_child(_hud_status)
 	_content = HBoxContainer.new()
 	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 56)
@@ -472,9 +492,14 @@ func _build_shell() -> void:
 	_toast_strip = ToastStrip.new()
 	_status_toast.add_child(_toast_strip)
 	_status = _toast_strip.text_label
+	# Above the arena, below every piece of UI.
+	_low_hp = LowHpVignette.new()
+	_low_hp.z_index = 390
+	add_child(_low_hp)
 	_loop_panel = LoopPanel.new()
 	_loop_panel.z_index = 420
 	add_child(_loop_panel)
+	_hud_status.item_rect_changed.connect(func() -> void: _loop_panel.place_strip(_hud_status.get_global_rect()))
 	_loop_panel.go_pressed.connect(func(scope: Dictionary): _dispatch(
 		func(): return _game.loop_go(scope), "Advancing after this farm cycle"))
 	_loop_panel.stay_pressed.connect(func(scope: Dictionary): _dispatch(
@@ -560,6 +585,8 @@ func _build_presentation(model: Dictionary) -> void:
 	_menu_inventory_button = null
 	var mode := String(model.get("app_state", "MENU"))
 	_top_hud.visible = mode != "MENU"
+	_hud_status.visible = mode != "MENU"
+	_root.add_theme_constant_override("separation", _MENU_ROW_GAP if mode == "MENU" else _COMBAT_ROW_GAP)
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if mode == "MENU" else BoxContainer.ALIGNMENT_BEGIN
 	if mode == "MENU": _show_menu(model)
 	else: _show_combat(model)
@@ -668,6 +695,8 @@ func _toggle_inventory() -> void:
 	# Closed inventory content can be stale by design; rebuild from the
 	# current committed model only when the player opens/closes the panel.
 	_refresh(_current_read_model(), true)
+	if _inventory_open:
+		UiMotion.fade_in(_pack_popup)
 	_settle_pack_focus(_inventory_open, "CombatInventory")
 
 
@@ -684,6 +713,8 @@ func _toggle_menu_inventory() -> void:
 	var model := _current_read_model()
 	if not _swap_menu_pack_in_place(model):
 		_refresh(model, true)
+	if _menu_inventory_open:
+		UiMotion.fade_in(_pack_popup)
 	_settle_pack_focus(_menu_inventory_open, "MenuInventory")
 
 
@@ -1398,7 +1429,7 @@ func _show_menu(model: Dictionary) -> void:
 			var back := _widgets._button("Back to Base", _close_rank_picker)
 			back.name = "CloseFirstAdvancement"
 			rank_panel.add_child(back)
-	_menu_inventory_button = MenuScreen.build(_content, model, _profile_ready,
+	_menu_inventory_button = MenuScreen.build(_content, _with_area_progress(model), _profile_ready,
 		_menu_inventory_open and not rank_read_only and _pack_popup == null, _widgets, actions,
 		_inventory_panel, rank_panel)
 	if _menu_inventory_button == null:
@@ -1419,6 +1450,23 @@ func _show_menu(model: Dictionary) -> void:
 		MenuScreen.style_rank_button(button, _widgets, model)
 		button.visible = not _menu_inventory_open
 		actions_column.add_child(button)
+
+
+## The world cards' next wave and boss clears come from the committed profile rows (detached
+## copy, menu builds only). Display only: a row that already carries a value keeps it.
+func _with_area_progress(model: Dictionary) -> Dictionary:
+	if not _profile_ready or v101_profile_runtime == null or not bool(model.get("v101", false)):
+		return model
+	var stored: Dictionary = v101_profile_runtime.loop_world().get("areas", {})
+	if stored.is_empty():
+		return model
+	var shown := model.duplicate(true)
+	for row: Dictionary in shown.get("areas", []):
+		var progress: Dictionary = stored.get(String(row.get("area_id", "")), {})
+		for key: String in ["next_wave", "boss_clears"]:
+			if progress.has(key) and not row.has(key):
+				row[key] = int(progress[key])
+	return shown
 
 
 func _open_rank_picker() -> void:
@@ -1691,5 +1739,10 @@ func _confirm_pack_salvage(token: int) -> void:
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:
+	var reduced: bool = _arena_view == null or _arena_view.fx_layer().is_reduced()
+	if _low_hp != null:
+		_low_hp.set_state(CombatHud.low_hp(model), reduced,
+			String(model.get("app_state", "")) == "PAUSED" or bool(model.get("presentation_paused", false)))
+	_hud_controls["reduced_effects"] = reduced
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
 	_update_w2_active(model)

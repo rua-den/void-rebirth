@@ -12,6 +12,9 @@ const Style = preload("res://game/presentation/hud/hud_style.gd")
 
 const DIAMETER: float = 88.0
 const ICON_EXTENT: float = 50.0
+## While cooling, the glyph moves up and shrinks so the number has its own place below it.
+const COOL_ICON_EXTENT: float = 36.0
+const COOL_NUMBER_SIZE: Vector2 = Vector2(56.0, 30.0)
 const KEY_HINT: String = "Q"
 const AUTO_MARK: String = "AUTO"
 const SWEEP_STEPS: int = 90
@@ -162,15 +165,18 @@ func _draw() -> void:
 		draw_circle(c, radius + 3.0, Color(VoidTokens.GOLD_BRIGHT, 0.10))
 		draw_circle(c, radius + 6.0, Color(VoidTokens.GOLD_BRIGHT, 0.05))
 	draw_circle(c, radius, Color(Style.DISC, 0.97 * tone + 0.03))
-	if _icon != null:
-		var tint := Color(1.0, 1.0, 1.0, tone)
-		if cooling:
-			tint = Style.COOLING_TINT
-		draw_texture_rect(_icon, Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT), false, tint)
+	var parts := layout(size, cooling)
+	if _icon != null and not cooling:
+		draw_texture_rect(_icon, parts["icon"], false, Color(1.0, 1.0, 1.0, tone))
 	if cooling:
 		var remaining_fraction := clampf(displayed_ticks() / maxf(1.0, float(view.get("total_ticks", 1))), 0.0, 1.0)
 		_draw_sweep(c, radius - 1.0, remaining_fraction)
-		_draw_cooldown_text(c, int(ceil(displayed_ticks())))
+		# Over the sweep, not under it, so the glyph stays readable while it recharges.
+		if _icon != null:
+			draw_texture_rect(_icon, parts["icon"], false, Style.COOLING_TINT)
+		var number: Rect2 = parts["number"]
+		draw_style_box(Style.pill(), number)
+		_draw_cooldown_text(number.get_center(), int(ceil(displayed_ticks())))
 	# Rim: state colour and keyboard focus.
 	var rim := VoidTokens.PANEL_EDGE
 	var rim_width := 3.0
@@ -188,7 +194,17 @@ func _draw() -> void:
 		draw_circle(c, radius, Color(Style.FLASH, Style.FLASH.a * _flash))
 	if has_focus():
 		draw_arc(c, radius + 5.0, 0.0, TAU, 48, VoidTokens.INK, 3.0, true)
-	_draw_marks(c, radius, state != Model.State.UNAVAILABLE)
+	# The number takes the AUTO mark's place for the length of a cooldown.
+	_draw_marks(c, radius, state != Model.State.UNAVAILABLE and not cooling)
+
+
+## Glyph and number rectangles for a button of `extent`; they never overlap.
+static func layout(extent: Vector2, cooling: bool) -> Dictionary:
+	var c := extent * 0.5
+	if not cooling:
+		return {"icon": Rect2(c - Vector2.ONE * ICON_EXTENT * 0.5, Vector2.ONE * ICON_EXTENT), "number": Rect2()}
+	return {"icon": Rect2(c + Vector2(-COOL_ICON_EXTENT * 0.5, -33.0), Vector2.ONE * COOL_ICON_EXTENT),
+		"number": Rect2(c + Vector2(-COOL_NUMBER_SIZE.x * 0.5, 7.0), COOL_NUMBER_SIZE)}
 
 
 ## Dark wedge over the part of the cooldown that is still left, starting at the top and shrinking
@@ -227,7 +243,7 @@ func _draw_cooldown_text(c: Vector2, ticks: int) -> void:
 	if text != _cool_text:
 		_cool_text = text
 		var text_size := get_theme_default_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN)
-		_cool_text_origin = Vector2(-text_size.x * 0.5, text_size.y * 0.32 + 2.0)
+		_cool_text_origin = Vector2(-text_size.x * 0.5, text_size.y * 0.32)
 	var font := get_theme_default_font()
 	var origin := c + _cool_text_origin
 	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, Style.FONT_COOLDOWN, 6, Style.TEXT_OUTLINE)

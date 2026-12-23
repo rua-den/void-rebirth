@@ -18,11 +18,11 @@ const HERO_WIDTH: float = 560.0
 ## The selected area card grows downward into the free height of the world column.
 const AREA_FEATURE_HEIGHT: float = 540.0
 ## The selected card when more area cards share the column than it has room to feature.
-const COMPACT_AREA_FEATURE_HEIGHT: float = 400.0
+const COMPACT_AREA_FEATURE_HEIGHT: float = 380.0
 ## Region of the same Hollow Reach master with the taller card's proportions; the picker's wide
 ## strip would otherwise be cover-cropped down to the dim archway, losing the lantern and crystals.
 const AREA_ART_REGION := Rect2(560, 180, 960, 900)
-const GEAR_ICON_EXTENT: float = 52.0
+const GEAR_ICON_EXTENT: float = 68.0
 const GEAR_TILE_HEIGHT: float = 96.0
 const HERO_STAGE_MIN_HEIGHT: float = 150.0
 const HERO_PREVIEW_EXTENT: float = 320.0
@@ -107,7 +107,9 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		Classes.add_choices(char_body, model, profile_ready, widgets, actions["select_character"])
 		if bool(model.get("v101", false)):
 			_add_loadout(char_body, model, widgets)
-		char_body.add_child(_spacer())
+		else:
+			# Without a loadout nothing else can take the free height.
+			char_body.add_child(_spacer())
 		var progress_row := HBoxContainer.new()
 		progress_row.add_theme_constant_override("separation", 8)
 		char_body.add_child(progress_row)
@@ -145,6 +147,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 
 	var hero_panel := _column(widgets, HERO_WIDTH)
 	columns.add_child(hero_panel)
+	hero_panel.add_child(_slot("NextGoalSlot"))
 	var stage := HeroStage.new()
 	stage.name = "HeroStage"
 	stage.accent = Classes.accent(selected_class)
@@ -211,7 +214,16 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
 	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
+	hero_panel.add_child(_slot("BountiesSlot"))
 	return menu_inventory_button
+
+
+## Reserved place for a later control. Hidden, so it takes no room until something is put in it.
+static func _slot(slot_name: String) -> VBoxContainer:
+	var slot := VBoxContainer.new()
+	slot.name = slot_name
+	slot.visible = false
+	return slot
 
 
 ## A locked Rank I stays reachable (the picker explains the requirement) but reads as secondary.
@@ -330,6 +342,8 @@ static func _add_loadout(panel: VBoxContainer, model: Dictionary, widgets: Widge
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 6)
+	# The tiles share the column's free height instead of leaving a gap above the level block.
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(grid)
 	for slot: Variant in model.get("equipment_slots", V101ItemTemplate.SLOT_ORDER):
 		grid.add_child(_gear_tile(widgets, String(slot), gear.get(String(slot), {})))
@@ -340,6 +354,7 @@ static func _gear_tile(widgets: Widgets, slot: String, row: Dictionary) -> Panel
 	var tile := PanelContainer.new()
 	tile.name = "LoadoutSlot_%s" % slot
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tile.mouse_filter = Control.MOUSE_FILTER_PASS
 	tile.custom_minimum_size.y = GEAR_TILE_HEIGHT
 	var box := StyleBoxFlat.new()
@@ -582,7 +597,7 @@ static func _feature_selected_area(panel: VBoxContainer) -> void:
 						_tall_crop(art)
 					else:
 						art.ready.connect(func() -> void: _tall_crop(art), CONNECT_ONE_SHOT)
-			elif child is Label:
+			elif child is Label and child.name != "AreaFacts":
 				(child as Control).offset_top += extra
 				(child as Control).offset_bottom += extra
 		var caption_top: float = Areas.FEATURE_ART_BOTTOM + extra + 12.0

@@ -275,7 +275,7 @@ func test_w2_hud_updates_attacks_and_defenses_in_place() -> void:
 	var built: Dictionary = await _build(model, false)
 	var host: Control = built["host"]
 	var controls: Dictionary = built["controls"]
-	var row := host.find_child("CombatStats", true, false) as HBoxContainer
+	var row := host.find_child("CombatStats", true, false) as GridContainer
 	assert_not_null(row)
 	if row == null:
 		return
@@ -326,3 +326,69 @@ func test_cached_update_follows_boss_toggle_and_hp_after_rebuild() -> void:
 	assert_eq((fresh["player_hp_label"] as Label).text, "50 / 200")
 	assert_almost_eq((fresh["player_hp_bar"] as ProgressBar).value, 0.25, 0.001)
 	assert_eq(Hud.hp_color(0.25), VoidTokens.HP_CRITICAL)
+
+
+func test_top_plates_are_tight_and_do_not_overlap() -> void:
+	var model := Fx.combat_model({"v101": true, "w2_playtest": true, "wallet": {"gold": 537, "cogs": 122},
+		"stats": {"physical_atk": 353, "magic_atk": 107, "physical_def": 70, "magic_def": 1},
+		"level": 28, "exp": 7560, "exp_to_next": 102300, "exp_scale": 100,
+		"player": {"hp": 1022, "max_hp": 1252}})
+	var built: Dictionary = await _build(model, false)
+	var host: Control = built["host"]
+	# The shipped shell spaces the plates by 28, narrower than this fixture's default.
+	(built["top"] as HBoxContainer).add_theme_constant_override("separation", 28)
+	await wait_process_frames(2)
+	var canvas := Rect2(Vector2.ZERO, host.size)
+	var rects: Array[Rect2] = []
+	for plate_name: String in ["PlayerPlate", "WavePlate", "InventoryPlate"]:
+		var rect := (host.find_child(plate_name, true, false) as Control).get_global_rect()
+		assert_lte(rect.size.y, 80.0, plate_name + " is tight")
+		assert_true(canvas.encloses(rect), plate_name + " on screen")
+		for other: Rect2 in rects:
+			assert_false(rect.intersects(other), plate_name + " overlaps a neighbour")
+		rects.append(rect)
+	assert_almost_eq(rects[1].get_center().x, canvas.get_center().x, 2.0, "the wave plate stays centred")
+	var hp := (built["controls"]["player_hp_bar"] as Control).get_global_rect()
+	var exp := (built["controls"]["exp_bar"] as Control).get_global_rect()
+	assert_lt(hp.position.y, exp.position.y, "HP comes first")
+	assert_gt(hp.size.y, exp.size.y, "and is the heavier bar")
+
+
+func test_milestones_flash_once_and_only_on_a_change() -> void:
+	var model: Dictionary = Fx.combat_model({"level": 5})
+	var built: Dictionary = await _build(model)
+	var controls: Dictionary = built["controls"]
+	var player_plate: Control = controls["player_plate"]
+	var wave_plate: Control = controls["wave_plate"]
+	Hud.update(model, controls, null, false, false)
+	assert_eq(player_plate.call("pulse_strength"), 0.0, "a freshly built HUD never celebrates")
+	assert_eq(wave_plate.call("pulse_strength"), 0.0)
+	model["level"] = 6
+	model["run_phase"] = "INTERMISSION"
+	Hud.update(model, controls, null, false, false)
+	assert_eq(player_plate.call("pulse_strength"), 1.0, "level up")
+	assert_eq(wave_plate.call("pulse_strength"), 1.0, "wave clear")
+	model["app_state"] = "PAUSED"
+	Hud.update(model, controls, null, false, false)
+	await wait_seconds(0.8)
+	assert_eq(player_plate.call("pulse_strength"), 1.0, "a paused game holds the flash")
+	model["app_state"] = "RUNNING"
+	Hud.update(model, controls, null, false, false)
+	await wait_seconds(0.8)
+	assert_eq(player_plate.call("pulse_strength"), 0.0, "and it ends after resume")
+	assert_eq(wave_plate.call("pulse_strength"), 0.0)
+
+
+func test_critical_hp_marks_the_player_plate() -> void:
+	var model: Dictionary = Fx.combat_model({"player": {"hp": 150, "max_hp": 200}})
+	var built: Dictionary = await _build(model)
+	var plate: Control = built["controls"]["player_plate"]
+	assert_false(plate.call("is_alert"))
+	for row: Array in [[50, true], [51, false], [10, true]]:
+		model["player"]["hp"] = row[0]
+		Hud.update(model, built["controls"], null, false, false)
+		assert_eq(plate.call("is_alert"), row[1], str(row))
+	model["app_state"] = "FAILED"
+	model["player"] = {}
+	Hud.update(model, built["controls"], null, false, false)
+	assert_false(plate.call("is_alert"), "defeat has its own state")

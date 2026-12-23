@@ -556,3 +556,84 @@ func test_equipment_updated_expires_each_time_it_happens() -> void:
 		assert_eq(status.text, "Equipment updated", "equip %d" % turn)
 		_expire_feedback()
 		assert_eq(status.text, "", "expiry %d" % turn)
+
+
+## A running farm with the advance banner up, fed through the shell's own state path.
+func _banner_model(overrides: Dictionary = {}) -> Dictionary:
+	var model: Dictionary = (_main.get("_last_model") as Dictionary).duplicate(true)
+	model.merge({"app_state": "RUNNING", "run_mode": "FARM", "farm_cycle": 1, "wave": 15, "wave_total": 21,
+		"run_phase": "WAVE", "generation": 3, "attempt_id": 1, "player": {"hp": 1000, "max_hp": 1200},
+		"stats": {"physical_atk": 353, "magic_atk": 107, "physical_def": 70, "magic_def": 1},
+		"loop": {"mode": "ADVANCE_BANNER", "target_name": "Bone Quarry", "banner_ticks_left": 180,
+			"go_requested": false, "go_available": true, "scope": {}, "death_streak": 0,
+			"settings": {"auto_advance": true, "auto_retry": true, "retry_limit": 2,
+				"fallback_mode": "best_farm", "resume_on_launch": false}}}, true)
+	model.merge(overrides, true)
+	return model
+
+
+func test_notices_keep_their_own_row_at_both_resolutions() -> void:
+	await _open(_runtime())
+	for pixels: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		# The shipped stretch mode: a 1920x1080 canvas rendered at the window's pixel size.
+		_view.size = pixels
+		_view.size_2d_override = Vector2i(1920, 1080)
+		_view.size_2d_override_stretch = true
+		_main.call("_on_state_changed", _banner_model())
+		await _settle()
+		var strip := _node("LoopStrip").get_global_rect()
+		var row := _node("HudStatusRow").get_global_rect()
+		assert_true(row.grow(1.0).encloses(strip), "%s strip %s in row %s" % [pixels, strip, row])
+		for id: String in ["PlayerPlate", "WavePlate", "InventoryPlate"]:
+			assert_false(strip.intersects(_node(id).get_global_rect()), id)
+		var fight: Rect2 = (_main.get("_content") as Control).get_global_rect()
+		assert_false(strip.intersects(fight), "never over the fight zone")
+		assert_true(Rect2(Vector2.ZERO, Vector2(1920, 1080)).encloses(strip))
+		for id: String in ["LoopGo", "LoopStay"]:
+			var button := _node(id) as Button
+			button.grab_focus()
+			assert_true(button.has_focus(), id)
+	var view: ArenaView = _main.get("_arena_view")
+	var ceiling: float = -view.arena.half_extents.y
+	view.apply_published_event({"type": "enemy_reward", "session_generation": 3, "attempt_id": 1,
+		"character_id": "char_1", "spawn_id": "top", "exp": 100, "exp_scale": 100})
+	assert_gt(view.fx_layer().text_ceiling, ceiling, "reward labels stop below the arena's top edge")
+
+
+func test_low_hp_vignette_follows_health_and_stays_under_the_hud() -> void:
+	await _open(_runtime())
+	var vignette := _node("LowHpVignette") if _node("LowHpVignette") != null else _main.get("_low_hp") as Control
+	_main.call("_on_state_changed", _banner_model())
+	await _settle()
+	assert_false(vignette.visible)
+	_main.call("_on_state_changed", _banner_model({"player": {"hp": 100, "max_hp": 1200}}))
+	await _settle()
+	assert_true(vignette.visible)
+	assert_eq(vignette.modulate.a, 1.0, "reduced effects shows it at once")
+	assert_eq(vignette.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_lt(vignette.z_index, 400, "under the HUD")
+	_main.call("_on_state_changed", _banner_model({"app_state": "MENU", "player": {}}))
+	await _settle()
+	assert_false(vignette.visible)
+
+
+func test_player_ring_is_under_telegraphs_and_rim_only_over_a_boss() -> void:
+	var view := ArenaView.new()
+	add_child_autofree(view)
+	var support: GDScript = load("res://tests/unit/V04/enemy_test_support.gd")
+	var player: CombatantSnapshot = support.actor(900, &"warrior", Vector2(10, 20), 100, 100)
+	player.team = Combatant.Team.PLAYER
+	var actors: Array[CombatantSnapshot] = [player]
+	view.render(support.snapshot(actors, 1))
+	var ring := view.get_node("PlayerGroundRing") as Node2D
+	var rim := view.get_node("PlayerBossRim") as Node2D
+	assert_true(ring.visible and ring.show_behind_parent)
+	assert_lt(ring.get_index(), view.telegraph_layer().get_index())
+	assert_eq(ring.position, Vector2(10, 20))
+	assert_false(rim.visible)
+	actors.append(support.actor(1, &"quarry_colossus", Vector2(0, 0), 100, 100))
+	view.render(support.snapshot(actors, 2))
+	assert_true(rim.visible)
+	assert_lt(rim.get_index(), view.get_node("PlayerStickmanRig").get_index(), "behind the body")
+	view.clear_presentation()
+	assert_false(ring.visible or rim.visible)

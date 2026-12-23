@@ -1,6 +1,7 @@
 extends RefCounted
 ## Shared visual widget factory; owns only local control styling and button naming.
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
+const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const _ACCENT := VoidTokens.GOLD
 const _ACCENT_DEEP := VoidTokens.GOLD_DEEP
 const _INK := VoidTokens.INK
@@ -94,6 +95,7 @@ func _button(caption: String, action: Callable, primary: bool = false) -> Button
 	button.custom_minimum_size.y = VoidTokens.BUTTON_HEIGHT
 	button.theme_type_variation = &"PrimaryButton" if primary else &"Button"
 	button.pressed.connect(action)
+	Motion.attach(button)
 	return button
 
 
@@ -108,10 +110,10 @@ func hud_button(caption: String, icon_name: String, action: Callable) -> Button:
 
 
 ## Per-card content margins (left/top, -1 keeps the theme value) on a private copy of each state box.
-static func card_margins(button: Button, left: float = -1.0, top: float = -1.0) -> void:
+static func card_margins(button: Button, left: float = -1.0, top: float = -1.0, bottom: float = -1.0) -> void:
 	# Theme variations only resolve once the card is in the tree.
 	if not button.is_inside_tree():
-		button.ready.connect(card_margins.bind(button, left, top), CONNECT_ONE_SHOT)
+		button.ready.connect(card_margins.bind(button, left, top, bottom), CONNECT_ONE_SHOT)
 		return
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var source := button.get_theme_stylebox(state)
@@ -122,6 +124,8 @@ static func card_margins(button: Button, left: float = -1.0, top: float = -1.0) 
 			box.content_margin_left = left
 		if top >= 0.0:
 			box.content_margin_top = top
+		if bottom >= 0.0:
+			box.content_margin_bottom = bottom
 		button.add_theme_stylebox_override(state, box)
 
 
@@ -217,7 +221,7 @@ func chip(caption: String, kind: StringName = &"Chip") -> PanelContainer:
 
 ## Stack icons by default. The live Pack uses one line to preserve the height
 ## available to the scrollable item actions.
-func build_stat_chips(row: HBoxContainer, stats: Dictionary, include_max_hp: bool,
+func build_stat_chips(row: Container, stats: Dictionary, include_max_hp: bool,
 		compact: bool = false, icons_only: bool = false) -> Dictionary:
 	row.add_theme_constant_override("separation", 3 if compact else 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

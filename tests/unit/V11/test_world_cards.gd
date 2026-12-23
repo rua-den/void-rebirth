@@ -31,7 +31,7 @@ func test_playable_selected_card_is_enabled_and_marked() -> void:
 	assert_eq(card.get_meta("card_state"), &"selected")
 	assert_true(card.text.contains("PLAYABLE") and card.text.contains("SELECTED"))
 	assert_eq(card.theme_type_variation, &"SelectedCardButton", "selection is a theme state, text carries the check mark too")
-	assert_true(card.text.contains("✓"), "selection does not rely on colour alone")
+	assert_same(card.icon, Widgets.icon("equip"), "selection does not rely on colour alone: a drawn check")
 	card.pressed.emit()
 	assert_eq(_selected, [&"area_01"])
 

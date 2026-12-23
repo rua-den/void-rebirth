@@ -32,6 +32,8 @@ const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
+## Highest position of a floating reward label; the arena view keeps it under the HUD.
+var text_ceiling: float = -INF
 const POOL_SIZE_4X: int = 48
 const SEEN_CAP: int = 1024
 const ANCHOR_CAP: int = 64
@@ -881,6 +883,8 @@ func _spawn_death(row: Dictionary) -> void:
 
 func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 	var spawned: int = 0
+	# Keep both labels below the ceiling, moving them as a pair so they never stack.
+	ground.y += maxf(0.0, text_ceiling - (ground.y - _player_top() - 38.0))
 	var exp_amount: int = int(event.get("exp", 0))
 	if exp_amount > 0:
 		var exp_text: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 10.0))

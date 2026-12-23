@@ -155,3 +155,17 @@ func test_all_present_skill_numbers_fit_clear_of_glyph_after_layout() -> void:
 			assert_lte(measured, rect.size.x - 2.0 * Tile.PILL_PAD, "%s %s does not truncate" % [family, role])
 	var passive: Tile = controls["passive"]
 	assert_eq(passive.number_text, "+5% AGI")
+
+
+func test_cooldown_number_has_its_own_place_below_the_glyph() -> void:
+	var extent := Vector2.ONE * SkillBtn.DIAMETER
+	var cooling := SkillBtn.layout(extent, true)
+	var icon: Rect2 = cooling["icon"]
+	var number: Rect2 = cooling["number"]
+	assert_false(icon.intersects(number), "glyph %s and number %s" % [icon, number])
+	var bounds := Rect2(Vector2.ZERO, extent)
+	assert_true(bounds.encloses(icon) and bounds.encloses(number))
+	var font := ThemeDB.fallback_font
+	var widest := font.get_string_size("9.9", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 26)
+	assert_lte(widest.x, number.size.x, "the number fits its plate at its unchanged size")
+	assert_eq((SkillBtn.layout(extent, false)["icon"] as Rect2).size, Vector2.ONE * SkillBtn.ICON_EXTENT)
