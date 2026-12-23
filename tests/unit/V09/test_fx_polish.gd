@@ -278,8 +278,9 @@ func test_volatile_elite_leaves_the_ground_to_its_warning_circle() -> void:
 
 
 func test_death_debris_leans_away_from_the_player() -> void:
-	# The player's anchor (x 0) comes from the hit row; the victim dies at x 50.
-	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10), FxTestRows.death(2, 2)]))
+	# The player's anchor (x 0) comes from an earlier hit; the victim dies later at x 50.
+	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))
+	_fx.apply_events(FxTestRows.rows([FxTestRows.death(2, 2)]))
 	var bursts: Array[FxEffect] = _live_of(FxEffect.Kind.DEATH_BURST)
 	assert_eq(bursts.size(), 1)
 	if bursts.size() == 1:
