@@ -5,9 +5,11 @@ extends Control
 const ViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
+const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 
-## Below the top HUD plates of the 1920x1080 canvas.
-const STRIP_TOP: float = 176.0
+## Fallback until the shell reports its reserved status row.
+const STRIP_TOP: float = 112.0
+const STRIP_BUTTON_HEIGHT: float = 44.0
 
 signal go_pressed(scope: Dictionary)
 signal stay_pressed(scope: Dictionary)
@@ -16,6 +18,7 @@ signal setting_changed(changes: Dictionary)
 
 var _widgets := Widgets.new()
 var _strip: PanelContainer
+var _holder: HBoxContainer
 var _text: Label
 var _go: Button
 var _stay: Button
@@ -38,10 +41,14 @@ func _init() -> void:
 func update(model: Dictionary, covered: bool) -> void:
 	_scope = model.get("loop", {}).get("scope", {})
 	var view := ViewModel.status(model)
+	var was_shown := _strip.visible
 	_strip.visible = view["visible"] and not covered
+	if _strip.visible and not was_shown:
+		Motion.fade_in(_strip)
 	if _strip.visible:
 		_text.text = view["text"]
-		_text.add_theme_color_override("font_color", VoidTokens.GOLD if view["alert"] else VoidTokens.INK)
+		# Bright gold: plain gold text falls under 4.5:1 on this strip at 720p.
+		_text.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT if view["alert"] else VoidTokens.INK)
 		_set_button(_go, String(view["go"]))
 		_stay.visible = view["stay"]
 		_cancel.visible = view["cancel"]
@@ -61,8 +68,16 @@ func is_open() -> bool:
 
 func toggle_settings() -> void:
 	_card.visible = not _card.visible and not _rows.is_empty()
+	if _card.visible:
+		Motion.fade_in(_card)
 	if _card.visible and is_inside_tree():
 		(_toggles["auto_advance"] as Button).grab_focus()
+
+
+## Puts the notice strip in the row the shell keeps free above the arena.
+func place_strip(row: Rect2) -> void:
+	_holder.offset_top = row.position.y
+	_holder.offset_bottom = row.end.y
 
 
 func close_settings() -> void:
@@ -76,6 +91,7 @@ func _set_button(button: Button, caption: String) -> void:
 
 func _build_strip() -> void:
 	var holder := HBoxContainer.new()
+	_holder = holder
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.alignment = BoxContainer.ALIGNMENT_CENTER
 	holder.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -101,6 +117,8 @@ func _build_strip() -> void:
 	_cancel = _widgets.hud_button("CANCEL", "", func() -> void: cancel_pressed.emit(_scope.duplicate()))
 	_cancel.name = "LoopCancelRetry"
 	row.add_child(_cancel)
+	for button: Button in [_go, _stay, _cancel]:
+		button.custom_minimum_size.y = STRIP_BUTTON_HEIGHT
 
 
 func _build_card() -> void:

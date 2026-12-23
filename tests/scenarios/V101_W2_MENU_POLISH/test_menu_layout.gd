@@ -104,7 +104,7 @@ func test_selected_area_card_grows_and_the_locked_one_does_not() -> void:
 	var caption_top: float = selected.get_theme_stylebox("normal").content_margin_top
 	assert_gt(caption_top, MenuScreen.AREA_FEATURE_HEIGHT - 100.0, "caption sits under the taller art")
 	for child: Node in selected.get_children():
-		if child is Label:
+		if child is Label and child.name == "AreaTitle":
 			assert_lte((child as Control).get_rect().end.y, caption_top, "title stays on the art")
 	assert_true(Rect2(Vector2.ZERO, CANVAS).encloses(selected.get_global_rect()))
 	for child: Node in selected.get_children():
@@ -150,3 +150,71 @@ func test_unavailable_profile_keeps_every_enlarged_control_disabled() -> void:
 		assert_true((root.find_child(button_name, true, false) as Button).disabled, button_name)
 	assert_true(Rect2(Vector2.ZERO, CANVAS).encloses(_rect(root, "StartReason")))
 	assert_eq(_log, [])
+
+
+## Three open areas, two of them cleared, with the progress a committed profile carries.
+func _area_model() -> Dictionary:
+	var model := _model()
+	model["area_id"] = "area_03"
+	model["areas"] = []
+	for row: Array in [["area_01", 30, true], ["area_02", 21, true], ["area_03", 21, false]]:
+		model["areas"].append({"area_id": row[0], "display_name": row[0], "unlocked": true, "selectable": true,
+			"playable": true, "final_wave": row[1], "cleared": row[2], "lock_reason": "",
+			"next_wave": 12, "boss_clears": 2})
+	return model
+
+
+func test_area_badges_and_facts_stay_inside_their_cards() -> void:
+	var root: Control = await _menu(_area_model())
+	for id: String in ["area_01", "area_02", "area_03"]:
+		var card := root.find_child("Area_" + id, true, false) as Button
+		for child: Node in card.get_children():
+			if child is PanelContainer or child is Label:
+				var rect := (child as Control).get_global_rect()
+				assert_true(card.get_global_rect().encloses(rect), "%s %s leaves the card: %s" % [id, child.name, rect])
+		assert_not_null(card.icon, id + " shows its state as an icon")
+		assert_true(Rect2(Vector2.ZERO, CANVAS).encloses(card.get_global_rect()), id + " on screen")
+
+
+func test_area_facts_come_from_catalog_and_row() -> void:
+	var root: Control = await _menu(_area_model())
+	var cleared := root.find_child("Area_area_01", true, false).find_child("AreaFacts", false, false) as Label
+	assert_eq(cleared.text, "LV 1–10  ·  HOLLOW WARDEN  ·  BOSS CLEARS 2")
+	var open := root.find_child("Area_area_03", true, false).find_child("AreaFacts", false, false) as Label
+	assert_eq(open.text, "LV 20–30  ·  QUARRY COLOSSUS  ·  NEXT WAVE 12 / 21")
+	assert_eq(Areas.facts_text({"area_id": "area_02", "selectable": true}), "LV 10–20  ·  MIRE MATRON",
+		"no progress is invented for a row without it")
+
+
+func test_reserved_slots_take_no_room_and_hold_no_control() -> void:
+	var root: Control = await _menu(_model())
+	for slot_name: String in ["NextGoalSlot", "BountiesSlot"]:
+		var slot := root.find_child(slot_name, true, false) as Control
+		assert_false(slot.visible, slot_name)
+		assert_eq(slot.get_child_count(), 0, slot_name)
+
+
+func test_character_column_has_no_gap_under_the_equipment() -> void:
+	var root: Control = await _menu(_model())
+	var grid := _rect(root, "LoadoutGrid")
+	var bar := _rect(root, "MenuExpBar")
+	assert_lte(bar.position.y - grid.end.y, 60.0, "only the level line sits between gear and its bar")
+
+
+func test_hover_and_focus_brighten_a_button_without_moving_it() -> void:
+	var root: Control = await _menu(_model())
+	var button := root.find_child("OpenSkillTree", true, false) as Button
+	var before := button.get_global_rect()
+	button.grab_focus()
+	await wait_seconds(0.2)
+	assert_gt(button.self_modulate.r, 1.0)
+	assert_eq(button.get_global_rect(), before)
+	button.release_focus()
+	await wait_seconds(0.2)
+	assert_almost_eq(button.self_modulate.r, 1.0, 0.01)
+
+
+func test_gear_tiles_of_a_new_profile_share_the_spare_height() -> void:
+	var root: Control = await _menu(_model().merged({"unspent_attribute_points": 0}, true))
+	var tile := root.find_child("LoadoutSlot_helmet", true, false) as Control
+	assert_lte(tile.size.y, MenuScreen.GEAR_TILE_HEIGHT * 2.0, "tiles, not tall slabs: %s" % tile.size)

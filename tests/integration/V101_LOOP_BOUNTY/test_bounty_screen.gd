@@ -39,6 +39,9 @@ func test_panel_opens_with_real_cards_rerolls_only_with_gold_and_closes_back_to_
 	await _open_menu()
 	var entry := _find("OpenBounties")
 	assert_not_null(entry)
+	var slot := entry.get_parent() as Control
+	assert_eq(String(slot.name), "BountiesSlot", "the entry sits in its reserved menu slot")
+	assert_true(slot.visible, "a filled slot shows itself")
 	entry.pressed.emit()
 	await wait_process_frames(6)
 	var game: MvpGame = _main.get("_game")

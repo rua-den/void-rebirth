@@ -8,6 +8,12 @@ const LiveRig = preload("res://game/presentation/characters/live/live_player_rig
 const FloorArt = preload("res://game/presentation/environment/arena_floor_art.gd")
 const TelegraphLayer = preload("res://game/presentation/fx/telegraph_layer.gd")
 const BossCatalog = preload("res://game/presentation/enemies/boss_catalog.gd")
+const GroundRing = preload("res://game/presentation/fx/player_ground_ring.gd")
+const BossRim = preload("res://game/presentation/fx/player_boss_rim.gd")
+## Reach beyond the boss radius that still counts as standing on the boss.
+const _RIM_MARGIN: float = 40.0
+## Room a floating reward label needs below the arena's top edge.
+const _TEXT_HEADROOM: float = 52.0
 const _BAR_GAP: float = 4.0
 const _PLAYER_RIG_SCALE: float = 2.0
 # Real-time visual queue only: never feeds back to simulation or rewards.
@@ -27,6 +33,9 @@ var _floor_art := FloorArt.new()
 var _enemy_layer := EnemyLayer.new()
 var _telegraphs := TelegraphLayer.new()
 var _fx_layer := FxLayer.new()
+var _ground_ring := GroundRing.new()
+var _boss_rim := BossRim.new()
+var _boss_snapshot: CombatantSnapshot
 ## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
 var audio: AudioDirector
 var _fx_player_id: int = -1
@@ -46,12 +55,19 @@ var _contact_fallbacks: int = 0
 func _init() -> void:
 	_floor_art.show_behind_parent = true
 	add_child(_floor_art)
+	_ground_ring.name = "PlayerGroundRing"
+	_ground_ring.show_behind_parent = true
+	_ground_ring.visible = false
+	add_child(_ground_ring) # Before the telegraphs: they draw over it.
 	# Above the floor, below every body.
 	_telegraphs.name = "Telegraphs"
 	_telegraphs.show_behind_parent = true
 	add_child(_telegraphs)
 	_enemy_layer.name = "EnemyLayer"
 	add_child(_enemy_layer)
+	_boss_rim.name = "PlayerBossRim"
+	_boss_rim.visible = false
+	add_child(_boss_rim) # The rig is added later, so it draws over the rim.
 	_fx_layer.name = "FxLayer"
 	_fx_layer.z_index = 100
 	add_child(_fx_layer)
@@ -65,6 +81,7 @@ func _ready() -> void:
 
 func _update_floor() -> void:
 	_floor_art.set_bounds(Rect2(-arena.half_extents, arena.half_extents * 2.0))
+	_fx_layer.text_ceiling = -arena.half_extents.y + _TEXT_HEADROOM
 
 
 ## Stores the host's independent value snapshot and requests a redraw.
@@ -116,6 +133,26 @@ func _sync_player_rig() -> void:
 			add_child(_player_rig)
 		_player_rig.observe_snapshot(player_entry.actor, _snapshot.generation, _snapshot.tick)
 		_player_snapshot = player_entry
+	_boss_snapshot = null
+	for entry: CombatantSnapshot in _snapshot.actors:
+		if BossCatalog.is_boss(entry.actor.definition_id):
+			_boss_snapshot = entry
+			break
+	_place_player_markers()
+
+
+## Moves the ring and rim with the player; neither is redrawn.
+func _place_player_markers() -> void:
+	var shown: bool = _player_snapshot != null and _player_rig != null and not _player_rig.is_dead()
+	_ground_ring.visible = shown
+	_boss_rim.visible = false
+	if not shown:
+		return
+	var at := _presented_position(_player_snapshot)
+	_ground_ring.position = at
+	_boss_rim.position = at
+	if _boss_snapshot != null:
+		_boss_rim.visible = at.distance_to(_presented_position(_boss_snapshot)) <= _boss_snapshot.radius + _RIM_MARGIN
 
 
 ## Blend completed positions inside the frame. Spawn and lifecycle boundaries snap immediately.
@@ -142,6 +179,7 @@ func present_frame(interpolation: float) -> void:
 		_draw_positions[id] = previous.lerp(current, weight)
 	if _player_rig != null and _player_snapshot != null:
 		_player_rig.position = _presented_position(_player_snapshot)
+		_place_player_markers()
 	queue_redraw()
 
 
@@ -197,6 +235,7 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 			if terminal_anchor is Vector2 and (terminal_anchor as Vector2).is_finite():
 				_player_rig.position = terminal_anchor
 			_player_rig.play_death(ref)
+			_place_player_markers()
 		elif event_type == SimEvent.ATTACK_HIT and int(row.get("target_id", -1)) == _player_rig.actor_ref.actor_id:
 			_player_rig.play_hurt(ActorRef.create(generation, _player_rig.actor_ref.actor_id))
 
@@ -525,6 +564,7 @@ func _clear_player_rig() -> void:
 		remove_child(_player_rig)
 		_player_rig.queue_free()
 		_player_rig = null
+	_place_player_markers()
 
 
 func _draw() -> void:

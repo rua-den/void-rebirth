@@ -29,7 +29,7 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		var level: int = int(item.get("level", 1))
 		var chosen: bool = bool(item.get("selected", false)) if typed else String(model.get("class_id", "")) == class_id
 		var caption := class_name_of(class_id) + ("  Character %s" % String(choice).trim_prefix("char_") if typed and entries.size() > 1 else "")
-		var pick := widgets._button("%s%s" % [caption, "  ✓" if chosen else ""], func(): select_character.call(choice))
+		var pick := widgets._button(caption, func(): select_character.call(choice))
 		pick.name = "Select_%s" % choice
 		pick.theme_type_variation = &"ClassCardButton"
 		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -39,6 +39,9 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if chosen:
 			widgets.mark_selected(pick)
+			# A drawn check, not a text glyph: the Web font has no check mark.
+			pick.icon = Widgets.icon("equip")
+			pick.add_theme_constant_override("icon_max_width", 24)
 		var portrait: Control = make_preview(class_id, model, portrait_size, chosen)
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		portrait.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)

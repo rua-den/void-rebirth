@@ -14,19 +14,19 @@ const RENDER_FPS_UNAVAILABLE := "FPS —"
 ## icon; names and explanations live in tooltips. The builder has no
 ## facade reference; `update` pushes new values into the same nodes, so a tick never rebuilds the
 ## tree and never disturbs focus or scroll.
-static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE) -> Dictionary:
+static func build_status(content: HBoxContainer, model: Dictionary, profile_ready: bool, inventory_open: bool, widgets: Widgets, toggle_inventory: Callable, render_fps_text: String = RENDER_FPS_UNAVAILABLE, carried: Dictionary = {}) -> Dictionary:
 	var controls: Dictionary = {}
 	var class_id: String = String(model.get("class_id", "warrior"))
 
 	# --- Left: portrait, name and level (stats inline), HP, EXP ---------------------------------
 	var player_plate := Plate.new()
 	player_plate.name = "PlayerPlate"
-	player_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	player_plate.size_flags_stretch_ratio = 1.0
-	player_plate.custom_minimum_size.x = 470.0
+	# Both side plates expand by the same amount, which keeps the wave plate centred, while the
+	# plate itself only takes the width its content needs.
+	player_plate.size_flags_horizontal = Control.SIZE_EXPAND
 	content.add_child(player_plate)
 	var player_row := HBoxContainer.new()
-	player_row.add_theme_constant_override("separation", 12)
+	player_row.add_theme_constant_override("separation", 10)
 	player_plate.add_child(player_row)
 	var frame := PanelContainer.new()
 	frame.theme_type_variation = &"ChipGold"
@@ -34,38 +34,18 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	frame.add_child(_hud_portrait(model, class_id))
 	player_row.add_child(frame)
 	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.custom_minimum_size.x = 340.0
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	info.add_theme_constant_override("separation", 4)
+	info.add_theme_constant_override("separation", 2)
 	player_row.add_child(info)
 
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 10)
-	info.add_child(name_row)
-	var class_label := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
-	class_label.add_theme_color_override("font_color", Classes.accent(class_id))
-	name_row.add_child(class_label)
-	var level_chip := widgets.chip(_level_text(model), &"ChipGold")
-	level_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	name_row.add_child(level_chip)
-
-	var stat_values := {}
-	if model.get("w2_playtest") == true:
-		var stat_row := HBoxContainer.new()
-		stat_row.name = "CombatStats"
-		stat_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		stat_row.alignment = BoxContainer.ALIGNMENT_END
-		name_row.add_child(stat_row)
-		# The bars below already show the current and maximum HP.
-		stat_values = widgets.build_stat_chips(stat_row, model.get("stats", {}), false, true, true)
-		_label_stat_chips(stat_row)
-
+	# HP first: the tallest bar on the first line.
 	var hp_row := HBoxContainer.new()
 	hp_row.add_theme_constant_override("separation", 8)
 	info.add_child(hp_row)
-	hp_row.add_child(widgets.icon_rect("hp", 20.0))
+	hp_row.add_child(widgets.icon_rect("hp", 22.0))
 	var player: Dictionary = model.get("player", {})
-	var player_hp_bar := widgets._bar(_hp_fraction(player), VoidTokens.HP_GOOD, 16.0)
+	var player_hp_bar := widgets._bar(_hp_fraction(player), VoidTokens.HP_GOOD, 20.0)
 	player_hp_bar.name = "PlayerHpBar"
 	player_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	player_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -75,36 +55,61 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	player_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hp_row.add_child(player_hp_label)
 
+	# Then identity, level and experience.
 	var exp_row := HBoxContainer.new()
 	exp_row.add_theme_constant_override("separation", 8)
-	info.add_child(exp_row)
-	exp_row.add_child(widgets.icon_rect("exp", 20.0))
 	exp_row.tooltip_text = "Experience"
-	var exp_bar := widgets._bar(_exp_fraction(model), VoidTokens.EXP_BLUE, 8.0)
-	exp_bar.name = "ExpBar"
-	exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	exp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	exp_row.add_child(exp_bar)
+	info.add_child(exp_row)
+	var class_label := widgets.styled_label(Classes.player_display_name(model), &"HeadingLabel")
+	class_label.add_theme_color_override("font_color", Classes.accent(class_id))
+	exp_row.add_child(class_label)
+	var level_chip := widgets.chip(_level_text(model), &"ChipGold")
+	level_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	exp_row.add_child(level_chip)
+	exp_row.add_child(widgets.icon_rect("exp", 20.0))
+	var exp_gap := Control.new()
+	exp_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exp_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	exp_row.add_child(exp_gap)
 	var exp_label := widgets.styled_label(_exp_text(model), &"MutedLabel")
+	# A fixed width: a changing number must not re-sort the whole top HUD.
 	exp_label.custom_minimum_size.x = 100.0
 	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	exp_row.add_child(exp_label)
 
+	# Level progress runs along the whole bottom of the plate, where its length can be read.
+	var exp_bar := widgets._bar(_exp_fraction(model), VoidTokens.EXP_BLUE, 8.0)
+	exp_bar.name = "ExpBar"
+	exp_bar.tooltip_text = "Experience"
+	player_plate.add_child(exp_bar)
+
+	# Stats last, in a compact 2x2 block beside the bars.
+	var stat_values := {}
+	if model.get("w2_playtest") == true:
+		var stat_grid := GridContainer.new()
+		stat_grid.name = "CombatStats"
+		stat_grid.columns = 2
+		stat_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		player_row.add_child(stat_grid)
+		# The bars already show the current and maximum HP.
+		stat_values = widgets.build_stat_chips(stat_grid, model.get("stats", {}), false, true, true)
+		stat_grid.add_theme_constant_override("h_separation", 4)
+		stat_grid.add_theme_constant_override("v_separation", 4)
+		_label_stat_chips(stat_grid)
+
 	# --- Centre: area, wave, hostiles, one slot for the track or the boss bar -------------------
 	var wave_plate := Plate.new()
 	wave_plate.name = "WavePlate"
-	wave_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wave_plate.size_flags_stretch_ratio = 1.3
 	wave_plate.custom_minimum_size.x = 560.0
 	wave_plate.add_theme_constant_override("separation", 3)
 	content.add_child(wave_plate)
-	var area_label := widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel")
-	area_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wave_plate.add_child(area_label)
 	var title_row := HBoxContainer.new()
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_row.add_theme_constant_override("separation", 14)
 	wave_plate.add_child(title_row)
+	var area_label := widgets.styled_label(String(model.get("area_name", "THE HOLLOW REACH")).to_upper(), &"EyebrowLabel")
+	area_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(area_label)
 	var wave_label := widgets.styled_label(_wave_text(model), &"HeadingLabel")
 	title_row.add_child(wave_label)
 	var state_chip := widgets.chip("", &"Chip")
@@ -144,8 +149,7 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 	# --- Right: FPS (quiet), wallet, Pack -------------------------------------------------------
 	var side_plate := Plate.new()
 	side_plate.name = "InventoryPlate"
-	side_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side_plate.size_flags_stretch_ratio = 0.62
+	side_plate.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	side_plate.custom_minimum_size.x = 270.0
 	content.add_child(side_plate)
 	var top_line := HBoxContainer.new()
@@ -180,11 +184,38 @@ static func build_status(content: HBoxContainer, model: Dictionary, profile_read
 		"wave_track": wave_track, "state_chip": state_chip, "boss_box": boss_box,
 		"portrait_frame": frame, "portrait_family": StringName(model.get("weapon_family", "")),
 		"render_fps": render_fps, "stat_values": stat_values,
+		"player_plate": player_plate, "wave_plate": wave_plate,
 		"wallet_row": wallet_row, "wallet_gold": wallet_row.find_child("GoldValue", true, false),
 		"wallet_cogs": wallet_row.find_child("CogsValue", true, false),
 	}
+	# A rebuild is not a new HUD to the player: keep what had been seen, so a level up or wave
+	# clear that caused it still flashes once. Nothing is kept for another character.
+	var character := String(model.get("selected_character_id", ""))
+	controls["character"] = character
+	var kept: Dictionary = carried if carried.get("character") == character else {}
+	if not kept.is_empty():
+		controls["reduced_effects"] = kept["reduced"]
+		controls["_seen"] = {"level": kept["level"], "intermission": kept["intermission"]}
 	update(model, controls, null, inventory_open, false)
+	if not kept.is_empty():
+		var reduced: bool = kept["reduced"]
+		if player_plate.pulse_strength() <= 0.0:
+			player_plate.resume_flash(kept["player_flash"], reduced)
+		if wave_plate.pulse_strength() <= 0.0:
+			wave_plate.resume_flash(kept["wave_flash"], reduced)
 	return controls
+
+
+## What the next HUD build needs to keep a milestone alive; empty without a built HUD.
+static func carry(controls: Dictionary) -> Dictionary:
+	var player_plate: Plate = controls.get("player_plate")
+	var wave_plate: Plate = controls.get("wave_plate")
+	if player_plate == null or wave_plate == null:
+		return {}
+	var seen: Dictionary = controls.get("_seen", {})
+	return {"character": controls.get("character"), "level": seen.get("level", 1),
+		"intermission": seen.get("intermission", false), "reduced": controls.get("reduced_effects", true),
+		"player_flash": player_plate.flash_state(), "wave_flash": wave_plate.flash_state()}
 
 
 const STAT_CODES := {"physical_atk": "ATK", "magic_atk": "MAG", "physical_def": "DEF", "magic_def": "RES"}
@@ -192,7 +223,7 @@ const STAT_CODES := {"physical_atk": "ATK", "magic_atk": "MAG", "physical_def": 
 
 ## Adds a short muted code before each number (the tooltip keeps the full name). The value label
 ## keeps the bare number, so the in-place update path is unchanged.
-static func _label_stat_chips(row: HBoxContainer) -> void:
+static func _label_stat_chips(row: Container) -> void:
 	for pill: Node in row.get_children():
 		var code: String = String(STAT_CODES.get(String(pill.name).trim_prefix("Stat_"), ""))
 		var contents: Node = pill.get_child(0)
@@ -369,9 +400,24 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 			exp_label.text = _exp_text(model)
 		if exp_bar != null:
 			exp_bar.value = _exp_fraction(model)
+	# Milestones flash a plate edge once, and only on a change seen by this built HUD.
+	var player_plate: Plate = controls.get("player_plate")
+	var wave_plate: Plate = controls.get("wave_plate")
+	var reduced: bool = bool(controls.get("reduced_effects", true))
+	var held: bool = String(model.get("app_state", "")) == "PAUSED" or bool(model.get("presentation_paused", false))
+	if player_plate != null and _changed(seen, "held", held):
+		player_plate.set_held(held)
+		wave_plate.set_held(held)
 	var level := int(model.get("level", 1))
+	var last_level := int(seen.get("level", level))
 	if level_chip != null and _changed(seen, "level", level):
 		(level_chip.get_child(0) as Label).text = _level_text(model)
+		if player_plate != null and level > last_level:
+			player_plate.pulse(VoidTokens.GOLD_BRIGHT, reduced)
+	var intermission: bool = String(model.get("run_phase", "")) == "INTERMISSION"
+	var was_intermission: bool = bool(seen.get("intermission", intermission))
+	if _changed(seen, "intermission", intermission) and intermission and not was_intermission and wave_plate != null:
+		wave_plate.pulse(VoidTokens.HP_GOOD, reduced)
 	var player: Dictionary = model.get("player", {})
 	if _changed(seen, "hp", [int(player.get("hp", 0)), int(player.get("max_hp", 1)), player.is_empty()]):
 		var fraction := _hp_fraction(player)
@@ -382,6 +428,8 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 			var tint := hp_color(fraction)
 			if _changed(seen, "hp_tint", tint):
 				Widgets.set_bar_fill(player_hp_bar, tint)
+		if player_plate != null:
+			player_plate.set_alert(low_hp(model))
 	var run_mode: String = String(model.get("run_mode", "CONQUEST"))
 	var wave := int(model.get("wave", 1))
 	var wave_total := int(model.get("wave_total", 30))
@@ -457,6 +505,15 @@ static func hp_color(fraction: float) -> Color:
 	if fraction <= 0.5:
 		return VoidTokens.HP_LOW
 	return VoidTokens.HP_GOOD
+
+
+## A living player at or below the critical HP fraction. A defeated run has its own state.
+static func low_hp(model: Dictionary) -> bool:
+	var player: Dictionary = model.get("player", {})
+	if player.is_empty() or String(model.get("app_state", "")) not in ["RUNNING", "PAUSED"]:
+		return false
+	var fraction := _hp_fraction(player)
+	return fraction > 0.0 and fraction <= 0.25
 
 
 ## The intermission after the area boss: the conquest is over and farming follows.

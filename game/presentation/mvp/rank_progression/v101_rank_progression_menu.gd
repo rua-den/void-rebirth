@@ -178,7 +178,9 @@ func _refresh() -> void:
 	_status.call("show_snapshot", checked if _projection_ok else null)
 	for profession: StringName in _buttons:
 		var button: Button = _buttons[profession]
-		button.text = profession_label(profession) + ("  ✓" if profession == _choice else "")
+		button.text = profession_label(profession)
+		button.icon = Widgets.icon("equip") if profession == _choice else null
+		button.add_theme_constant_override("icon_max_width", 20)
 		Widgets.set_disabled(button, not _projection_ok)
 	if _begin != null:
 		Widgets.set_disabled(_begin, (not _projection_ok or not _on_request.is_valid()
