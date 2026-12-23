@@ -8,27 +8,34 @@ Everything is in `main`. No other branch is needed; the four branches below are 
 
 **What `main` holds**
 
+The unfinished batch below was reviewed, completed and merged from `task/w2-finish` on 2026-12-23. Decisions: V101-D40 to D43 in [DECISIONS](../v1.0.1/DECISIONS.md).
+
 | Part | State |
 |---|---|
-| Menu and HUD polish, elites, Bounty Board, milestones, first-clear item (`5652589c`) | **Verified.** Full gate (89 suites, 1,970 tests), per-lane Tester and Reviewer, independent rendered playtest. |
-| VFX pass, `task/vfx-pixelfx` `adac246b` | Static review PASS. No independent Tester. Tier scaling and two review nits open. |
-| Far armor cuff draw order, `eae89307` | Finished commit, not reviewed. |
-| Reward decode speed-up, `e2d27f33` | **WIP, not reviewed.** Its regression suites had not finished and no timing result was reported. Measure before keeping it; revert it if it gives nothing. |
-| Slingshot/Dagger buff and bounty target scaling, `b46f78dc` | **WIP.** Bounty targets and catalog comments drafted. Weapon candidates were still being measured: no number is chosen. Two golden oracles are expected to move if the numbers change. Temporary `case_*.gd` files in `tests/measure/V101_LOOP_BALANCE/` should be removed. |
-| Next-goal HUD and toasts (P1-WP12), `71165467` | **WIP.** The developer was still fixing findings from its own checks. `tests/scenarios/V101_LOOP_HUD/` is not registered in `tools/bootstrap/suites.json`. |
+| Menu and HUD polish, elites, Bounty Board, milestones, first-clear item (`5652589c`) | **Verified** earlier. |
+| VFX pass | Reviewed. The Volatile death no longer covers its warning circle, and reduced effects dim flashes and lights through `FxBurst.REDUCED_LIGHT`. Tier scaling is still open. |
+| Far armor cuff draw order, `eae89307` | Reviewed, kept. Attack poses not checked in a render. |
+| Reward decode speed-up, `e2d27f33` | Kept. 1,500 kills on 3 seeds give the same profile, items, events and RNG hash as `5652589c`. The p99 target is **not met** (table below). |
+| Slingshot and bounty balance | Slingshot normal is 95%. Dagger is unchanged: it already clears Area 03 at level 25 in 3 of 3 seeds. |
+| Next-goal HUD and toasts (P1-WP12) | Finished and registered in `V101_LOOP_HUD`. Not built: click-to-open on the chip, an "infinite" mark for a zero rate, a chip for Rank I (W3). |
 
-Merged-head checks at `d428e839`: the six test scripts the four branches changed passed (69 tests). The full gate result is recorded below.
+Simulation CPU per 4x frame (4 ticks), Area 01 waves 27 to 30, level 5 Sword, full Pack, two headless Linux runs each, no rendering:
+
+| | `5652589c` | `task/w2-finish` |
+|---|---|---|
+| p99 frame | 21.7 and 23.6 ms | 17.1 and 18.7 ms |
+| Median kill step | 17.8 and 18.0 ms | 12.1 and 13.4 ms |
 
 **Remaining work, in order (plan approved by the owner: finish W2, then stop)**
 
-1. Finish and verify the balance work: smallest data-only buff for Slingshot and Dagger so Area 03 at level 25 clears about 2 of 3 like Sword and Gloves (Area 03 unchanged); bounty targets scaled by area, rewards unchanged.
-2. Finish and verify the next-goal HUD and toasts, including a notice for the Return to Menu auto-claim.
-3. Finish or drop the reward speed-up. Target: p99 frame at most 16.7 ms at 4x in Area 01 wave 29.
-4. VFX by weapon tier: higher tiers hit harder and look better. Fix the two nits (Volatile burst drawing over its own warning; flare too bright in reduced effects). Live drops are Tier 1 only, so prove Tier 2 and 3 with renders.
-5. Floor loot and in-run salvage (decisions below).
-6. EXT-05: Foundation Boss moves to Area 03, after the balance work. A save that already beat the Warden keeps its credit.
-7. P1-WP13: organic 1x run from Lv.1 to Lv.30, 2 to 3 hours, no dead end. Off target: change only area XP multipliers.
-8. List old worktrees and branches; delete only after the owner approves (those worktrees are on the owner's Windows machine).
+1. Reward step: about 12 to 13 ms per kill step remains, with p99 near 48 ms. Target: p99 frame at most 16.7 ms at 4x in Area 01 wave 29.
+2. VFX by weapon tier: higher tiers hit harder and look better. Live drops are Tier 1 only, so prove Tier 2 and 3 with renders.
+3. Floor loot and in-run salvage (decisions below).
+4. EXT-05: Foundation Boss moves to Area 03. A save that already beat the Warden keeps its credit.
+5. P1-WP13: organic 1x run from Lv.1 to Lv.30, 2 to 3 hours, no dead end. Off target: change only area XP multipliers.
+6. List old worktrees and branches; delete only after the owner approves (those worktrees are on the owner's Windows machine).
+
+Open nits from the 2026-12-23 reviews: the enrage wave, player bolt and arcane rings are not dimmed in reduced effects; painter-side dimming has no test; opening the Pack restarts the front toast's 4 s hold; the toast trace is empty while a toast is held; the planned Lv.60 Slingshot signature (SKILLS_AND_WEAPONS 5) still says 85% per arrow, to be confirmed by the owner before it is built. Slingshot and Dagger are still weak in Area 03 at levels 20 and 22.
 
 Then stop and plan W3 with the owner, asking about each part before any code.
 

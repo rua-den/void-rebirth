@@ -50,9 +50,9 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 | ID | Decision |
 |---|---|
 | V101-D40 | Slingshot normal attack is 95% Physical (was 85%, W2 lock of 2026-12-17). Range, timing, active and passive are unchanged; Dagger is unchanged. Measured on Area 03 at level 25, full Bronze outfit, one attempt, 11 seeds (11, 23, 47, 59, 71, 83, 101, 113, 127, 131, 139): 92.5% clears 6, 95% clears 8. At 85% none of the first 6 seeds clears. The target is about 2 of 3. Median run time against the fastest other family: 0.955 in Area 01 at level 5, 0.947 in Area 02 at level 12. The limit was first set at 0.95 and restated as 0.94 after measuring; 85% already stood at 0.957. Not solved: Slingshot and Dagger remain weak in Area 03 at levels 20 and 22. |
-| V101-D41 | Next-goal chip, class A order: promotion, claimable bounty, unopened chest, new area, attribute points. In combat these are one badge. No codex or skill-point line, and no chip for Rank I, until W3. |
+| V101-D41 | Next-goal chip, class A order: promotion, claimable bounty, unopened chest, new area, attribute points. In combat these are one badge; if no other goal exists, the top one is the main line instead. No codex or skill-point line, and no chip for Rank I, until W3. |
 | V101-D42 | A claim toast is shown when the claim is applied, before the save. A failed save shows its own notice, and the next successful save writes the claim. |
-| V101-D43 | Bounty targets scale by area and rewards do not (LOOP_SYSTEMS 4.3). Cards already drawn keep their target. |
+| V101-D43 | The fallback targets of the experience and prospector bounties (B10, B11) scale by M(area) when no farm rate is recorded (LOOP_SYSTEMS 4.3). The reward formula is unchanged and still scales by M(area) (4.4). Cards already drawn keep their target. |
 
 ## Locked roster
 | Profession | Trial family (Base) | Additional profession families |
