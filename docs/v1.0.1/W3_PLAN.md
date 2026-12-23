@@ -187,3 +187,8 @@ Proposed IDs continue DECISIONS.md. All numbers are temporary fixture values.
 - **W3-05 owns the skill-point wiring:** level-up never writes `skill_points`, so a Rank I row above Lv.30 would be rejected by `SkillPointLedger`. Commit `earned_for(...) - spent`, remove the Rank I SP add in `game/domain/milestones/milestone_rules.gd` (conflicts with D50) and update `test_milestones.gd`. Both files join its owned paths.
 - Any W3-06 codec equality check on skill points lands after that fix.
 - Nits: `skill_point_ledger.gd` rejects a non-capstone when `books_available` is negative; the bonus-area rule is duplicated with the milestone catalog.
+
+## 8. Open test nits from the wave 1 reviews
+
+- Two hero action impacts in one tick (hit gain and combo counted as specified); two hits taken by a Warrior in one tick (gain per D47).
+- `ClassResourceRule.from_row(V101ClassCatalog.resource_row(id))` for all five classes; the row keys are duplicated in two files.
