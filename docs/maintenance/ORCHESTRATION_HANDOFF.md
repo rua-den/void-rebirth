@@ -1,6 +1,57 @@
-# Orchestration handoff · Continuous loop P1
+# Orchestration handoff · W2 close and W3 start
 
-Resume at "Cloud pickup". Older sections are history.
+Resume at "W3 start session". Older sections are history.
+
+## W3 start session (2026-12-23, late evening). Start here
+
+Stopped on the owner's request. No agent of this session is still running. Everything is local; nothing was pushed.
+
+**Owner request for this run:** check status and continue as orchestrator, Sonnet subagents write code, one Opus Advisor checks, start W3 from the existing planning documents if possible. This replaces the older "finish W2, then stop and ask before any W3 code".
+
+**Branches**
+
+| Branch | Head | Worktree under `D:/stu/repo/void-rebirth-wt/` | State |
+|---|---|---|---|
+| `main` | this handoff commit on top of `1cb06e37` | main checkout | W2 fixes below are **not** merged yet. Its full gate fails on one stale test name. |
+| `integration/w2-close` | `5d6f17d9` | `integ-w2-close` | Floor loot UI plus the gate fix. No full gate on this exact SHA. |
+| `task/w2-pacing` | `5d6f17d9` plus **uncommitted** changes | `dev-w2-pacing` | XP retune, stopped before it finished. |
+| `integration/w3-rank1` | `457fe845` | `integ-w3` | W3 wave 1 integrated. No full gate on this exact SHA. |
+
+**W2**
+
+- `1cb06e37` on Windows: full gate FAIL only on `V101_W2_RANK1_ACCEPTANCE` `suite_missing_case` (the manifest kept the old Warden test name). Fixed in `5d6f17d9`; the suite passed in a later focused run on the pacing worktree.
+- Static review of `b369cde7..1cb06e37` found that floor loot and in-run salvage had no player UI. Fixed in `a94b31b8`: independent review PASS; independent Tester PASS on the four behaviour criteria with real driving at 1280x720 and 1920x1080. That gate run failed on the stale name and two deadline timeouts that passed alone.
+- Pacing at `1cb06e37` (bot, seed 11): Level 30 in 90 to 100 minutes, target 2 to 3 hours, no dead end. Evidence `D:/stu/void-rebirth-recovery/w3/w2-close/pacing.md`.
+- Retune in progress: area XP multipliers `[10000, 18000, 30000]` to `[10000, 12000, 18000]` in `area_catalog.gd`, with 5 docs and 5 tests (11 files, uncommitted). Focused area, boss, elite, milestone and bounty suites passed on that tree. The sword seed 11 bot run was cut off at Level 28, 126.6 minutes (Area 03 boss clear at 75.7 minutes, Level 21, 2 deaths in Area 01). The other four families, a second seed and an independent review are NOT_RUN. Evidence `D:/stu/void-rebirth-recovery/w3/pacing-retune/`.
+
+**W3**
+
+- Plan, slice ownership and follow-ups: `docs/v1.0.1/W3_PLAN.md` on `integration/w3-rank1`; decisions V101-D45 to D54 in `DECISIONS.md` there (delegated, owner may correct).
+- Wave 1 (W3-01 class resource, W3-02 class catalog and growth, W3-03 skill tree and point ledger): each slice has an exact-SHA Tester PASS and a review with no must-fix. Integrated candidate gate at `95f23b9b`: 93 suites, FAIL only on the stale name plus deadline timeouts that passed alone.
+- Wave 2 (W3-04 player area actions and status, W3-05 Rank I playable in Areas 01-03, W3-06 skill learn and slot) is **not started**. D45: it waits for a W2 review with no must-fix and a full gate PASS. Read W3_PLAN sections 6 and 7 first: W3-05 must also own the skill-point wiring, core passives and the mastery level cap.
+
+**Next, in order**
+
+1. Finish the pacing retune in `dev-w2-pacing`: all five families (target 130 to 160 bot minutes to Level 30, report deaths per area), commit, independent review.
+2. Merge it into `integration/w2-close`; full gate on that exact SHA.
+3. Merge W2 into `main` (ask the owner unless already authorized), then `main` into `integration/w3-rank1` and run its full gate.
+4. Start W3 wave 2.
+
+**Working notes**
+
+- At most 3 Sonnet subagents, at most 2 doing heavy Godot work, one full gate at a time: `python D:/stu/void-rebirth-recovery/tools/gate_sharded.py ROOT OUTPUT` (about 18 minutes).
+- `V101_LOOP_DIRECTOR_LIVE`, `DIRECTOR_SOAK`, `F07_CANONICAL`, `DEMO1` and `V101_W1_ACTIONS` run close to the 120 s deadline on a loaded machine. Another project's Godot runs share this machine; do not stop them.
+- Testers may only write under their worktree `artifacts/`, so their evidence is in `check-*/artifacts/`.
+- During testing the Python install manager updated itself and installed 3.15.3 on the owner's machine; some gate lanes used it (the toolchain pins 3.12).
+- The global `commit-msg` hook strips `Co-Authored-By` lines, so the required Bifrost trailer is missing from these commits. Not bypassed.
+- `git fetch` and push over SSH fail (`Permission denied (publickey)`); HTTPS read works; `gh` is not installed.
+- No branch or worktree was deleted.
+
+**Open owner questions (none blocks the steps above)**
+
+- Auto-advance clears floor loot seconds after a boss kill. Keep?
+- One-click Bronze salvage now also applies in the menu. Keep?
+- W3: EXP reserve release amount; Slingshot Lv.60 signature at 85% or 95%; may W3 reach `main` before Area 04 exists; respec price and skill-book drop rates; lower later-area drop rate (EXT-54); whether Slow also slows attacks; look of the skill tree, resource bar and tactics screen.
 
 ## Cloud pickup (2026-12-23, night). Start here
 
