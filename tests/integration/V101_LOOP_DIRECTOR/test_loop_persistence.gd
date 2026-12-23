@@ -139,6 +139,8 @@ func test_countdown_footer_replaces_older_and_stock_failure_messages() -> void:
 	assert_eq(ViewModel.footer(model), "Run failed. It restarts by itself; RETRY starts now.")
 	model["loop"]["mode"] = "IDLE_MENU"
 	assert_eq(ViewModel.footer(model), "", "Without a countdown the stock failure line stays.")
+	model["loop"]["hint_id"] = "get_stronger"
+	assert_eq(ViewModel.footer(model), "Run failed. Press RETRY, or Return to menu to change gear.")
 
 
 func test_cleared_area_plate_says_what_follows() -> void:

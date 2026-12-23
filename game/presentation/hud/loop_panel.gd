@@ -51,7 +51,7 @@ func update(model: Dictionary, covered: bool) -> void:
 		return
 	for key: String in _toggles:
 		(_toggles[key] as Button).set_pressed_no_signal(_rows[key])
-		(_toggles[key] as Button).text = "ON" if _rows[key] else "OFF"
+		_style_toggle(_toggles[key], _rows[key])
 	_limit_label.text = str(_rows["retry_limit"])
 
 
@@ -162,9 +162,46 @@ func _add_toggle(column: VBoxContainer, key: String, caption: String, changes: C
 	toggle.name = "LoopToggle_" + key
 	toggle.toggle_mode = true
 	toggle.custom_minimum_size.x = 90.0
-	toggle.toggled.connect(func(on: bool) -> void: setting_changed.emit(changes.call(on)))
+	_style_toggle(toggle, false)
+	toggle.toggled.connect(func(on: bool) -> void:
+		_style_toggle(toggle, on)
+		setting_changed.emit(changes.call(on)))
 	row.add_child(toggle)
 	_toggles[key] = toggle
+
+
+## ON is a solid gold button; OFF is a hollow, muted one. The focus ring is the theme's own and
+## only outlines, so a focused OFF still reads as off.
+func _style_toggle(toggle: Button, on: bool) -> void:
+	toggle.text = "ON" if on else "OFF"
+	if toggle.has_meta("on") and toggle.get_meta("on") == on:
+		return
+	toggle.set_meta("on", on)
+	toggle.theme_type_variation = &"PrimaryButton" if on else &"HudButton"
+	toggle.add_theme_font_size_override("font_size", VoidTokens.FONT_BODY)
+	var slots: Array[String] = ["normal", "hover", "pressed", "hover_pressed"]
+	var colors: Array[String] = ["font_color", "font_hover_color", "font_pressed_color",
+		"font_hover_pressed_color", "font_focus_color"]
+	if on:
+		for slot: String in slots:
+			toggle.remove_theme_stylebox_override(slot)
+		for color: String in colors:
+			toggle.add_theme_color_override(color, VoidTokens.INK_ON_GOLD)
+		var gold := StyleBoxFlat.new()
+		gold.bg_color = VoidTokens.GOLD
+		gold.set_corner_radius_all(VoidTokens.RADIUS_CONTROL)
+		for slot: String in slots:
+			toggle.add_theme_stylebox_override(slot, gold)
+		return
+	var hollow := StyleBoxFlat.new()
+	hollow.bg_color = Color.TRANSPARENT
+	hollow.border_color = VoidTokens.INK_DISABLED
+	hollow.set_border_width_all(2)
+	hollow.set_corner_radius_all(VoidTokens.RADIUS_CONTROL)
+	for slot: String in slots:
+		toggle.add_theme_stylebox_override(slot, hollow)
+	for color: String in colors:
+		toggle.add_theme_color_override(color, VoidTokens.INK_MUTED)
 
 
 func _step_limit(delta: int) -> void:

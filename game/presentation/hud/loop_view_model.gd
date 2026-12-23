@@ -59,13 +59,17 @@ static func status(model: Dictionary) -> Dictionary:
 	return view
 
 
-## The bottom message of a defeat screen with a countdown running; empty otherwise. The stock
-## failure line asks for input the game is about to give by itself.
+## Replaces the plain failure line where the strip says more: a countdown is running, or the
+## retries ran out. Empty keeps the game's own message.
 static func footer(model: Dictionary) -> String:
 	var loop: Dictionary = model.get("loop", {})
-	if String(model.get("app_state", "")) != "FAILED" or String(loop.get("mode", "")) != MODE_COUNTDOWN:
+	if String(model.get("app_state", "")) != "FAILED" or loop.is_empty():
 		return ""
-	return "Run failed. It restarts by itself; RETRY starts now."
+	if String(loop.get("mode", "")) == MODE_COUNTDOWN:
+		return "Run failed. It restarts by itself; RETRY starts now."
+	if String(loop.get("hint_id", "")) == "get_stronger":
+		return "Run failed. Press RETRY, or Return to menu to change gear."
+	return ""
 
 
 static func settings_rows(model: Dictionary) -> Dictionary:

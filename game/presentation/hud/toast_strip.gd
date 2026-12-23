@@ -17,6 +17,8 @@ const FADE_SECONDS: float = 0.45
 const CARD_SIZE: Vector2 = Vector2(440.0, 92.0)
 const CARD_LIFT: float = 14.0
 const CARD_ICON: float = 68.0
+## The steady "Pack full" note sits beside the card, above the strip.
+const LOSS_POSITION: Vector2 = Vector2(452.0, -48.0)
 
 var text_label: Label
 var _chips_root: HBoxContainer
@@ -28,6 +30,10 @@ var _card_icon: TextureRect
 var _card_name: Label
 var _card_line: Label
 var _card_edge: Color = Color.TRANSPARENT
+var _loss: PanelContainer
+var _loss_label: Label
+var _loss_single: bool = false
+var _card_lost: bool = false
 
 
 static func slot_total_width() -> float:
@@ -64,6 +70,40 @@ func _init() -> void:
 	add_child(text_label)
 	_chips_root.modulate.a = 0.0
 	_make_card()
+	_make_loss_note()
+
+
+## `single` is the first loss: while its card is on screen the note would only repeat it.
+func set_pack_loss(text: String, single: bool) -> void:
+	_loss_single = single
+	if _loss_label.text != text:
+		_loss_label.text = text
+	_place_loss_note()
+
+
+func _process(_delta: float) -> void:
+	_place_loss_note()
+
+
+func _place_loss_note() -> void:
+	var carded := _card.visible and _card_lost and _card.modulate.a > 0.05
+	_loss.visible = not _loss_label.text.is_empty() and not (_loss_single and carded)
+
+
+func _make_loss_note() -> void:
+	_loss = PanelContainer.new()
+	_loss.name = "PackLoss"
+	_loss.theme_type_variation = &"ChipDanger"
+	_loss.position = LOSS_POSITION
+	_loss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loss.visible = false
+	add_child(_loss)
+	_loss_label = Label.new()
+	_loss_label.theme_type_variation = &"ChipLabel"
+	_loss_label.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL + 4)
+	_loss_label.add_theme_color_override("font_color", VoidTokens.DANGER)
+	_loss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loss.add_child(_loss_label)
 
 
 func _enter_tree() -> void:
@@ -232,6 +272,7 @@ func _card_label(parent: Control, font_size: int) -> Label:
 
 func _show_card(card: Dictionary) -> void:
 	_card.visible = not card.is_empty()
+	_card_lost = bool(card.get("lost", false))
 	if card.is_empty():
 		return
 	_card_icon.texture = card["texture"]

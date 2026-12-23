@@ -19,6 +19,12 @@ const CLASS_IDS: Array[StringName] = V1Roster.CLASS_IDS
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _W1_IDLE_POLICY := {&"sword": &"warrior", &"wand": &"w1_wand"}
 const _W1_AUTOSAVE_INTERVAL_MS: int = 10_000
+## Failure lines that stop being true once an attempt runs again.
+const RUN_FAILED_LINE := "Run failed. Press RETRY, or Return to menu."
+const _RETRY_FAILED_LINE := "Could not retry the wave. Press RETRY again, or Return to menu."
+const _START_FAILED_LINE := "Could not start run. Try again."
+const _STALE_ON_RESTART: Array[String] = [RUN_FAILED_LINE, _RETRY_FAILED_LINE, _START_FAILED_LINE,
+	"Run failed. Retry or Leave.", "Could not retry run. Retry or Leave."]
 
 var profile_store: ProfileSaveStore
 var world_catalog: WorldCatalog
@@ -605,10 +611,11 @@ func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 
 		if not previous_loop.is_empty():
 			loop.recover(previous_loop)
 		_world_selection.stop_or_leave()
-		last_message = "Could not start run. Try again."
+		last_message = _START_FAILED_LINE
 		_publish_state()
 		return _reject(&"start_run", &"simulation_start_failed")
 	app_state = AppState.RUNNING
+	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
 
@@ -640,14 +647,20 @@ func _retry() -> Dictionary:
 	if not _start_attempt(int(row["run_seed"]), next_attempt, true):
 		# The failed run remains retryable; the new reservation is never reused.
 		_world_selection.active_attempt_id = director.run.attempt_id
-		last_message = "Could not retry the wave. Try Retry Wave or Return to Menu." if _v101 != null else "Could not retry run. Retry or Leave."
+		last_message = _RETRY_FAILED_LINE if _v101 != null else "Could not retry run. Retry or Leave."
 		_publish_state()
 		return _reject(&"retry", &"simulation_start_failed")
 	if loop != null and loop.active():
 		loop.note_retry(selected_area_id, director.run.farm, director.run.wave)
 	app_state = AppState.RUNNING
+	_drop_stale_failure_line()
 	_publish_state()
 	return _accept()
+
+
+func _drop_stale_failure_line() -> void:
+	if _STALE_ON_RESTART.has(last_message):
+		last_message = ""
 
 
 func leave_run() -> Dictionary:
@@ -1358,7 +1371,7 @@ func _on_stepped(result: StepResult) -> void:
 	if newly_failed:
 		app_state = AppState.FAILED
 		_discard_confirmation.clear()
-		last_message = "Run failed. Try Retry Wave or Return to Menu." if _v101 != null else "Run failed. Retry or Leave."
+		last_message = RUN_FAILED_LINE if _v101 != null else "Run failed. Retry or Leave."
 		_pending_checkpoint = true
 	if _pending_checkpoint:
 		_pending_checkpoint = false

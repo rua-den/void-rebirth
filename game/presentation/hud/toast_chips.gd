@@ -29,8 +29,12 @@ var _cogs: int = 0
 var _items: Array[Dictionary] = []
 var _overflow: int = 0
 var _warn: StringName = &""
-## The last item a full Pack refused, when the caller names it.
+## The last item a Pack refused or could not store, when the caller names it.
 var _lost: Dictionary = {}
+## Drops refused since the Pack last had room. It outlives the chip window on purpose.
+var _full_count: int = 0
+var _full_item: Dictionary = {}
+var _full_msec: int = 0
 var _first_msec: int = 0
 var _last_msec: int = -1
 var _revision: int = 0
@@ -49,16 +53,21 @@ func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, 
 		_exp_scale = maxi(1, exp_scale)
 	_gold += maxi(0, gold)
 	_cogs += maxi(0, cogs)
-	if not item.is_empty() and (warn == WARN_FULL or warn == WARN_NOT_STORED):
+	if warn == WARN_FULL:
+		_full_count += 1
+		if _full_count == 1:
+			_full_item = item
+			_full_msec = now_msec
+	if not item.is_empty() and warn == WARN_NOT_STORED:
 		_lost = item
-	elif not item.is_empty():
+	elif not item.is_empty() and warn != WARN_FULL:
 		var id := String(item.get("id", ""))
 		if id.is_empty() or not _items.any(func(known: Dictionary) -> bool: return String(known.get("id", "")) == id):
 			_items.append(item)
 		while _items.size() > MAX_ITEMS:
 			_items.pop_front()
 			_overflow += 1
-	if warn != &"":
+	if warn != &"" and warn != WARN_FULL:
 		_warn = warn
 
 
@@ -72,8 +81,27 @@ func revision() -> int:
 
 func clear() -> void:
 	_reset()
+	note_room()
 	_last_msec = -1
 	_revision += 1
+
+
+func lost_count() -> int:
+	return _full_count
+
+
+## The Pack has room again: the next refusal is announced in full once more.
+func note_room() -> void:
+	if _full_count > 0:
+		_full_count = 0
+		_full_item = {}
+		_revision += 1
+
+
+func pack_loss_text() -> String:
+	if _full_count == 0:
+		return ""
+	return "Pack full  ·  %d %s lost" % [_full_count, "item" if _full_count == 1 else "items"]
 
 
 ## Attach the committed quality of already announced items, read from Pack rows.
@@ -118,21 +146,23 @@ func view(now_msec: int) -> Dictionary:
 		out["more"] = {"icon_id": "", "text": "+%d" % _overflow, "tint": VoidTokens.INK_MUTED}
 	if _warn != &"":
 		out["warn"] = {"icon_id": "warning", "text": _warn_text(_warn), "tint": VoidTokens.DANGER}
-	var card := _card()
+	var card := _card(now_msec)
 	if not card.is_empty():
 		out["card"] = card
 	return out
 
 
 ## The large found-item card (not one of the SLOTS): the newest item, or the lost state.
-func _card() -> Dictionary:
-	var lost := _warn == WARN_FULL or _warn == WARN_NOT_STORED
+## The first refusal of a full Pack owns the card for one hold time; later ones only count.
+func _card(now_msec: int) -> Dictionary:
+	var full := _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC
+	var lost := full or _warn == WARN_NOT_STORED
 	if not lost and _items.is_empty():
 		return {}
-	var item: Dictionary = _lost if lost else _items[-1]
+	var item: Dictionary = _full_item if full else (_lost if lost else _items[-1])
 	var quality := String(item.get("quality", ""))
 	var tint: Color = GearIcon.QUALITY_TINTS.get(quality, VoidTokens.DANGER if lost else VoidTokens.INK)
-	var line := "%s, lost" % _warn_text(_warn) if lost else "Found"
+	var line := "%s, lost" % _warn_text(WARN_FULL if full else _warn) if lost else "Found"
 	if not lost and not quality.is_empty():
 		line += " · " + quality.capitalize()
 	var art: Variant = item.get("icon")
@@ -163,6 +193,8 @@ func plain_text() -> String:
 		parts.append("Cogs +%d" % _cogs)
 	if _warn != &"":
 		parts.append(_warn_text(_warn))
+	if _full_count > 0:
+		parts.append(pack_loss_text())
 	return "  ·  ".join(parts)
 
 

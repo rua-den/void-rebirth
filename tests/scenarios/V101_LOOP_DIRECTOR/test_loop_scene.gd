@@ -115,6 +115,94 @@ func test_a_refused_plan_shows_the_plain_sentence_in_the_message_line() -> void:
 	assert_eq(shown, "Area 09 is not available yet.") # The message line humanizes a bare id.
 
 
+## The bottom line once any short action feedback has run out.
+func _bottom_text() -> String:
+	_main.set("_feedback_expires_msec", 0)
+	_main.call("_process", 0.0)
+	return (_main.get("_status") as Label).text
+
+
+func _drive_until_running(game: MvpGame) -> void:
+	for frame: int in 40:
+		if game.app_state == MvpGame.AppState.RUNNING:
+			break
+		_main.call("_process", 0.25)
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+
+
+func _equip_and_start() -> MvpGame:
+	var game := await _launch()
+	assert_true(game.equip(&"item_1", game._v101.revision()).accepted)
+	await wait_process_frames(2)
+	await _press("StartRun")
+	return game
+
+
+func test_the_defeat_line_matches_each_state_and_leaves_on_every_restart() -> void:
+	if not _guard():
+		return
+	var game := await _equip_and_start()
+	_die(game)
+	assert_eq(_bottom_text(), "Run failed. It restarts by itself; RETRY starts now.")
+	_drive_until_running(game)
+	assert_eq(_bottom_text(), "", "Automatic retry.")
+	_die(game)
+	await _press("LoopCancelRetry")
+	assert_eq(_status_text(), "Auto run stopped")
+	assert_eq(_bottom_text(), "Run failed. Press RETRY, or Return to menu.")
+	await _press("RetryWave")
+	assert_eq(_bottom_text(), "", "RETRY button.")
+	game.set_loop_settings({"retry_limit": 0, "fallback_mode": "stay_menu"})
+	_die(game)
+	assert_eq(_status_text(), "Get stronger, then push on")
+	assert_eq(_bottom_text(), "Run failed. Press RETRY, or Return to menu to change gear.")
+	await _press("ReturnToMenu")
+	await _press("StartRun")
+	assert_false(_bottom_text().contains("Run failed"), "START after a stopped run.")
+
+
+func test_a_farm_restart_clears_the_defeat_line() -> void:
+	if not _guard():
+		return
+	var game := await _launch()
+	assert_true(game.equip(&"item_1", game._v101.revision()).accepted)
+	var candidate := game._v101.snapshot()
+	_area_01_cleared(candidate["characters"][String(game._v101.selected_id())])
+	_main.set("_quit_checkpointed", true)
+	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(candidate)).succeeded())
+	_main.free()
+	game = await _launch()
+	await _press("StartRun")
+	assert_true(game.director.run.farm)
+	_die(game)
+	assert_string_contains(_status_text(), "Farm restarts in")
+	_drive_until_running(game)
+	assert_false(_bottom_text().contains("Run failed"))
+
+
+func test_settings_on_is_filled_gold_and_off_is_hollow_even_with_focus() -> void:
+	if not _guard():
+		return
+	await _launch()
+	await _press("OpenLoopSettings")
+	for key: String in ["auto_advance", "resume_on_launch"]:
+		var toggle := _button("LoopToggle_" + key)
+		var on := key == "auto_advance"
+		toggle.grab_focus()
+		await wait_process_frames(2)
+		assert_eq(toggle.text, "ON" if on else "OFF")
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var box := toggle.get_theme_stylebox(state) as StyleBoxFlat
+			assert_eq(box.bg_color, VoidTokens.GOLD if on else Color.TRANSPARENT, key + " " + state)
+		var ring := toggle.get_theme_stylebox("focus") as StyleBoxFlat
+		assert_eq(ring.bg_color.a, 0.0, "Focus only outlines.")
+		assert_gt(ring.get_border_width_min(), 0, "Focus stays visible.")
+	(_button("LoopToggle_auto_advance") as Button).button_pressed = false
+	await wait_process_frames(2)
+	var off := _button("LoopToggle_auto_advance").get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(off.bg_color, Color.TRANSPARENT)
+
+
 func _cancel_key() -> InputEventKey:
 	var event := InputEventKey.new()
 	event.keycode = KEY_ESCAPE

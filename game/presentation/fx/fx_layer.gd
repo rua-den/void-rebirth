@@ -887,7 +887,7 @@ func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 			spawned += 1
 	var status: String = String(event.get("loot_status", ""))
 	var item: String = humanize(String(event.get("loot_template_id", "")))
-	if status == "admitted" or status == "rejected":
+	if (status == "admitted" or status == "rejected") and not bool(event.get("loot_quiet", false)):
 		var loot: FxEffect = _spawn(FxEffect.Kind.TEXT, ground + Vector2(0.0, -_player_top() - 38.0))
 		if loot != null:
 			if status == "admitted":

@@ -97,6 +97,7 @@ var _inventory_inspection: Callable
 ## Fixed-size toast slot. `_status` is its plain-text line (also the accessibility fallback).
 var _toast_strip: Control
 var _toast_chips := ToastChips.new()
+var _lost_owner: String = ""
 var _feedback_chips: bool = false
 var _shown_chip_revision: int = -1
 var _skill_cooldown: SkillCooldownModel
@@ -217,7 +218,9 @@ func _process(delta: float) -> void:
 		_feedback = ""
 		var said := String(_last_model.get("last_message", ""))
 		# "Found <template id>" repeats a reward the chips and card already showed.
-		_expired_message = said if _TRANSIENT_MESSAGES.has(said) or said.begins_with("Found ") else ""
+		# A lost drop stays announced by the steady Pack note, not by the message line.
+		_expired_message = said if _TRANSIENT_MESSAGES.has(said) or said.begins_with("Found ") \
+			or (said.begins_with("Inventory full") and _toast_chips.lost_count() > 0) else ""
 		_refresh(_current_read_model())
 	if _last_model.is_empty() or String(_last_model.get("app_state", "")) == "MENU": return
 	_render_accumulator += delta
@@ -477,6 +480,7 @@ func _build_shell() -> void:
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
+	_note_pack_room(model)
 	_last_model = model.duplicate(true)
 	_trace_model_changes(model)
 	if String(model.get("app_state", "")) != "RUNNING":
@@ -848,7 +852,11 @@ func _on_event(event: Dictionary) -> void:
 	if String(event.get("type", "")) == "boss_enraged":
 		_set_boss_enraged(true)
 	if _arena_view != null:
-		_arena_view.apply_published_event(event)
+		var shown := event
+		if event.get("loot_status") == "rejected" and _pack_refused(event):
+			shown = event.duplicate()
+			shown["loot_quiet"] = true # The card and the Pack note say it once.
+		_arena_view.apply_published_event(shown)
 	if _audio != null: _audio.apply_reward(event)
 	if String(event.get("type", "")) == "enemy_reward":
 		_reward_scope = {"attempt_id": event.get("attempt_id", 0), "session_generation": event.get("session_generation", 0), "character_id": event.get("character_id", "")}
@@ -896,14 +904,38 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 			item["worn"] = true
 			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
 	if loot == "rejected":
-		warn = ToastChips.WARN_FULL if event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
-			or not rewards_on else ToastChips.WARN_NOT_STORED
+		warn = ToastChips.WARN_FULL if _pack_refused(event) else ToastChips.WARN_NOT_STORED
 	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
 		warn = ToastChips.WARN_WALLET
 	_toast_chips.push_reward(Time.get_ticks_msec(), int(event.get("exp", 0)), int(event.get("exp_scale", 1)),
 		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn)
 	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
 	_update_status(_last_model)
+
+
+## A refused drop whose reason is a full Pack (the only reason the stock rules have).
+func _pack_refused(event: Dictionary) -> bool:
+	return event.get("loot_rejection_reason") == String(V101ProfileItems.CODE_FULL) \
+		or _last_model.get("w2_reward_mode") != "approved_trial"
+
+
+## The count of lost drops starts over once a published model shows room in the Pack.
+func _note_pack_room(model: Dictionary) -> void:
+	if model.is_empty():
+		return
+	var owner := String(model.get("selected_character_id", ""))
+	if _toast_chips.lost_count() > 0 and (owner != _lost_owner
+			or model.get("inventory", []).size() < Widgets.pack_capacity(model)):
+		_toast_chips.note_room()
+	_lost_owner = owner
+
+
+## The steady note while the Pack stays full.
+func _update_pack_loss(model: Dictionary) -> void:
+	if _toast_strip == null:
+		return
+	_toast_strip.call("set_pack_loss", "" if String(model.get("app_state", "")) == "MENU" \
+		else _toast_chips.pack_loss_text(), _toast_chips.lost_count() == 1)
 
 
 static func _loot_name(template: String) -> String:
@@ -1100,11 +1132,12 @@ func _make_layout_signature(model: Dictionary) -> String:
 
 
 func _update_status(model: Dictionary) -> void:
+	_update_pack_loss(model)
 	var notice: String = String(model.get("save_notice", ""))
 	var message: String = String(model.get("last_message", ""))
-	var countdown_line := LoopViewModel.footer(model)
-	if not countdown_line.is_empty():
-		message = countdown_line
+	var defeat_line := LoopViewModel.footer(model)
+	if not defeat_line.is_empty() and message == MvpGame.RUN_FAILED_LINE:
+		message = defeat_line
 	if message != _expired_message:
 		_expired_message = ""
 	elif not message.is_empty():

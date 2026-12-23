@@ -272,7 +272,9 @@ func test_found_and_lost_items_get_a_readable_card() -> void:
 	assert_eq(model.view(10001)["card"]["line"], "Pack full, lost")
 	assert_false(model.view(10001).has("item0"), "A lost item is never listed as found.")
 	model.push_reward(20000, 100, 100, {}, 0, 0, Chips.WARN_FULL)
-	assert_eq(model.view(20001)["card"]["line"], "Pack full, lost")
+	# Only the first loss of a full Pack gets a card; later ones are counted.
+	assert_false(model.view(20001).has("card"))
+	assert_eq(model.pack_loss_text(), "Pack full  ·  2 items lost")
 	strip.call("show_text", "Paused")
 	assert_false(card.visible)
 
@@ -342,6 +344,53 @@ func test_refused_drop_card_names_the_lost_item() -> void:
 		V101W2WearableVisuals.icon(&"w2_wear_t1_gloves", 1, &"gloves"))
 
 
+func test_a_full_pack_shows_one_card_then_a_counting_note_until_there_is_room() -> void:
+	await _open(_runtime())
+	var chips: RefCounted = _main.get("_toast_chips")
+	var strip: Control = _main.get("_toast_strip")
+	var full: Dictionary = (_main.get("_last_model") as Dictionary).duplicate()
+	var rows: Array = []
+	for index: int in V101ProfileItems.PACK_CAPACITY:
+		rows.append({"item_instance_id": "filler_%d" % index})
+	full["inventory"] = rows
+	full["app_state"] = "RUNNING"
+	_main.set("_last_model", full)
+	var lose := func() -> void:
+		_main.call("_set_feedback", "LOOT", true) # As the reward event does: chips, not a text line.
+		_main.call("_toast_reward", {"type": "enemy_reward", "exp": 100, "exp_scale": 100,
+			"loot_template_id": "w2_trial_v2_wand", "loot_rejection_reason": String(V101ProfileItems.CODE_FULL)}, "rejected")
+		await get_tree().process_frame
+	var card: Control = strip.find_child("ItemCard", false, false)
+	var note: Control = strip.find_child("PackLoss", false, false)
+	var note_text := note.get_child(0) as Label
+	await lose.call()
+	assert_true(card.is_visible_in_tree(), "The first loss is prominent.")
+	assert_eq((card.find_children("*", "Label", true, false)[0] as Label).text, "Wand")
+	assert_false(note.visible, "One announcement.")
+	assert_false(strip.slot_shown("warn"))
+	await lose.call()
+	await lose.call()
+	assert_true(note.is_visible_in_tree())
+	assert_eq(note_text.text, "Pack full  ·  3 items lost")
+	_main.call("_set_feedback", "Speed set to ×2")
+	await get_tree().process_frame
+	assert_true(note.is_visible_in_tree(), "A plain message never hides the loss.")
+	# Past the card's hold time another loss brings no new card.
+	chips.set("_full_msec", -100000)
+	await lose.call()
+	assert_false(card.visible)
+	assert_eq(note_text.text, "Pack full  ·  4 items lost")
+	var room := full.duplicate()
+	room["inventory"] = rows.slice(1)
+	_main.call("_note_pack_room", room)
+	_main.call("_update_status", room)
+	await get_tree().process_frame
+	assert_false(note.visible)
+	_main.set("_last_model", full)
+	await lose.call()
+	assert_true(card.visible, "With room again, the next full Pack is announced again.")
+
+
 func test_class_caption_never_shows_an_internal_character_id() -> void:
 	var panel: VBoxContainer = add_child_autofree(VBoxContainer.new())
 	var rows: Array = [{"character_id": "char_1", "class_id": "base", "level": 1, "selected": true, "ready": true},
@@ -379,7 +428,7 @@ func test_guidance_and_defeat_text_survive_an_unrelated_feedback_expiry() -> voi
 	await _press("Equip_" + cell.trim_prefix("Item_"))
 	_expire_feedback()
 	for lasting: String in ["Open Pack and equip a supplied Base trial weapon.",
-			"Select an existing Base character.", "Run failed. Try Retry Wave or Return to Menu."]:
+			"Select an existing Base character.", "Run failed. Press RETRY, or Return to menu."]:
 		_model_says(lasting)
 		_main.call("_set_feedback", "Speed set to ×2")
 		_expire_feedback()
