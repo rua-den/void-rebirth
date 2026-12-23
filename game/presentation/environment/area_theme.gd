@@ -38,6 +38,24 @@ static func apply(layout: EnvironmentLayout, area_id: StringName) -> void:
 		_quarry(layout, rng)
 	EnvironmentDepth.sort_props(layout.props)
 	EnvironmentDepth.sort_props(layout.front_props)
+	_clip_stones(layout)
+
+
+## The vignette covers the ground rect only, so stones reaching past it stayed lit as bright wall
+## strips beside the arena. Cut them at the ground edge.
+static func _clip_stones(layout: EnvironmentLayout) -> void:
+	var ground := layout.ground
+	var kept: Array[EnvironmentLayout.Stone] = []
+	for stone: EnvironmentLayout.Stone in layout.stones:
+		var pts := stone.pts.duplicate()
+		var box := Rect2()
+		for i: int in pts.size():
+			pts[i] = pts[i].clamp(ground.position, ground.end)
+			box = Rect2(pts[i], Vector2.ZERO) if i == 0 else box.expand(pts[i])
+		if box.size.x >= 2.0 and box.size.y >= 2.0:
+			stone.pts = pts
+			kept.append(stone)
+	layout.stones = kept
 
 
 static func _tint_stones(layout: EnvironmentLayout, to: Color, amount: float, chip_to: Color) -> void:
