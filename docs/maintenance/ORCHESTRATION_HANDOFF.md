@@ -12,15 +12,28 @@ Local `main` contains Areas 02 and 03 live with both bosses, all art from `art/p
 - Independent reviews: areas runtime, loop polish, Web and Android presets, and tier art PASS. The live area switch failed only on documentation about the Silver first-clear item, corrected in `34ef3602`.
 - Rendered playtest by the orchestrator, not an independent tester (`play-34ef3602/`): older v4 saves, Area 02 from wave 1 through its boss into Area 03 and its boss, unlocks, first-clear currency, relaunch, and the 3 s retry countdown at 4x (3.07 s real). No script errors. NOT_RUN: Areas from a fresh level 1 character, Android export, a phone, physical iGPU.
 
-**In progress, base `e4ee0ca4`, not merged**
+**Stopped on the owner's request (token budget), 2026-12-23. Three lanes, base `e4ee0ca4`, none merged into `main`**
 
-| Branch | Content | State |
+All three developers were stopped before their final report. Their last commits are unreviewed. Worktrees are under `D:/stu/repo/void-rebirth-wt/`.
+
+| Branch and worktree | Head | State |
 |---|---|---|
-| `task/p1-hub-hud` | Menu and HUD polish | Review FAIL at `af3cb6a9` (hover feedback probably inverted); fix round 1 |
-| `task/p1-wp08` | Elites | Review PASS at `2a8c536f` with nits; adding tests, Vampiric and Volatile |
-| `task/p1-wp09-10` | Bounties, milestones, chests | Review FAIL at `6190f9e2` (double activation of CLAIM spends gold on REROLL); fix round 1 plus the Silver first-clear item |
+| `task/p1-hub-hud`, `dev-p1-hub-hud` | `d9fbdec9` | Menu and HUD polish. Full gate PASS on this head (86 suites, 1,873 tests, `p1/hub-hud/fix1-full/`). Re-review FAIL on one point, N1: the notice strip text is too dim (about 2.7:1) while the player stands behind it. Fix round 2 (N1, dead player rect, slot visibility) is **uncommitted** in the worktree: 4 files, about 134 added lines, not verified. |
+| `task/p1-wp08`, `dev-p1-wp08` | `cdad159a` | Elites. Static review PASS at `2a8c536f`. Later commits, unreviewed: `657ce616` nits and tests, `bb03ebe1` Vampiric and Volatile, `cdad159a` moves the eligible archetype list into content data. The full gate at `bb03ebe1` was FAIL on `V101_LOOP_ARCHETYPES` (`test_shared_code_has_no_archetype_branch`); `cdad159a` appears to answer it, but no finished gate on that head is recorded. |
+| `task/p1-wp09-10`, `dev-p1-wp09-10` | `76a792e0` | Bounties, milestones, chests. Review FAIL at `6190f9e2`: double activation of CLAIM spends 25 gold on REROLL. Later commits, unreviewed: `71fcc1b6` review fixes, `76a792e0` Silver first-clear item. Focused runs PASS on a dirty tree (28 tests in `run17-silververify`, 6 in `run16-live`); an earlier run failed in `test_live_area_rules.gd`. No full gate. |
 
-**Next:** re-review each new head, integrate, register the new suites, full gate, rendered playtest. Then WP12 (next-goal HUD, including toasts for milestones and claims) and WP13 (organic Start to Lv.30 run). WP06 stays skipped until EXT-05 is confirmed.
+Evidence for the lanes: `D:/stu/void-rebirth-recovery/w2-wearable/p1/{hub-hud,wp08,wp09-10}/`.
+
+**Next, in order**
+
+1. HUD: finish and verify the uncommitted round 2, commit, full gate, re-review.
+2. Elites and bounties: full gate on each clean head, then independent review of the new commits (lifesteal and death impact; claim double activation; Silver item exactly once).
+3. Integrate all three on a branch from `main`. `menu_screen.gd` and `mvp_main.gd` are changed by both the HUD and the bounty lanes: pass `BountiesSlot` to `BountyScreen.add_entry`.
+4. Register `V101_LOOP_ELITES` (unit and integration), `V101_LOOP_MILESTONES` and `V101_LOOP_BOUNTY` (unit and integration), plus any suite added later, in `tools/bootstrap/suites.json`.
+5. Full gate, then a rendered playtest with the driver in `play-34ef3602/drivers/`, then merge into `main`.
+6. WP12 (next-goal HUD, including toasts for milestones and claims) and WP13 (organic Start to Lv.30 run). WP06 stays skipped until EXT-05 is confirmed.
+
+Working rules: run suites with `D:/stu/void-rebirth-recovery/tools/gate_sharded.py` and read `summary.json`. Every direct Godot launch needs a throwaway APPDATA and LOCALAPPDATA.
 
 **Owner decisions**
 
