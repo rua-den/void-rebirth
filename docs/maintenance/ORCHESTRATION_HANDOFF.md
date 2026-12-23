@@ -1,6 +1,109 @@
-# Orchestration handoff · Continuous loop P1
+# Orchestration handoff · W2 close and W3 start
 
-Resume at "Cloud pickup". Older sections are history.
+Resume at the first section. Older sections are history.
+
+## W2 close and W3 wave 2 in progress (2026-12-24, 02:15). Start here
+
+Written ahead of the owner's 7-day usage limit. A cloud session may continue from this file; it needs nothing from the owner's Windows machine. Compare the SHAs below with `git ls-remote` first: a later commit on a branch wins over this table.
+
+**Owner request (2026-12-23):** finish the pacing retune, merge it into `integration/w2-close`, run the full gate on that exact SHA, and merge into `main` if the gate passes and no must-fix is open. Then merge `main` into `integration/w3-rank1`, run its full gate and do W3 wave 2 there. W3 does not merge into `main`. No release and no branch or worktree deletion. The orchestrator uses at most 3 Sonnet subagents and an Opus Advisor for design decisions. Pushing related branches is authorized for a handoff only, never `main`.
+
+**Start from** `integration/w2-close` for W2, then the task branches for W3.
+
+| Branch | Head | State |
+|---|---|---|
+| `integration/w2-close` | this commit; code equals `5d6f17d9` | Floor loot UI plus the gate manifest fix. No full gate on this SHA. |
+| `task/w2-pacing` | `44dae8ea` | Area XP multipliers `[10000, 12000, 18000]`. Measurement running; not reviewed, not merged. |
+| `integration/w3-rank1` | `457fe845` | Wave 1 integrated. No full gate on this SHA. |
+| `task/w3-04-area-actions` | `a6600fe0` | V101-D52 (part A) **verified**: independent Tester PASS (17 new tests, 10 suites with 344 tests, own probes) and review with no must-fix at this SHA. Not integrated. |
+| `task/w3-05-rank1-play` | `e2b1f05a` | V101-D54 implemented; all five careers reach Level 31, save and continue. The last commit corrects two texts that called Rank I view-only. Developer runs only: 55 suites at `96314063` had 2 failures, fixed in `b3724963`, where 4 suites (92 tests) and the new script (8 tests) passed. **No independent test or review yet**; text fit in a render is NOT_RUN. Based on `457fe845` merged with `5d6f17d9`. |
+
+**Pacing, bot, seed 11, at `44dae8ea`** (simulated 1x time plus 20 s per menu visit; not a human run)
+
+| Family | Level 30 (min) | Area 03 boss clear | Deaths | Status |
+|---|---|---|---|---|
+| wand | 136.8 | 69.9 min | 0 | done, inside 130-160 |
+| sword | 147.2 | 75.7 min | 2 in Area 01 | done, inside 130-160 |
+| slingshot | - | - | 0 so far | running, Level 29 at 125.9 min |
+| gloves | - | - | 2 in Area 01 so far | running, Level 27 at 118.3 min |
+| dagger | - | - | - | not finished |
+
+If a family is missing, run its case in `tests/measure/V101_LOOP_PACING` (one Godot process each, about 95 minutes under load). Docs on `task/w2-pacing` that say "2.3-2.5 h measured by bot" were written before this measurement and must be corrected to the real figures.
+
+**Decisions made in this run (orchestrator, reversible)**
+
+- Wave 2 code was started on isolated task branches before the W2 gate, to save time. Nothing from it may be integrated until V101-D45 is met (W2 reviewed, full gate PASS).
+- D52 is applied literally: `MAX_IMPACTS` is 18 for contact and split plans too, because Hundred/Thousand Fists are melee contact (12 and 18 impacts) and Flurry splits one total over 6 hits. Two old assertions encoded the former limit of 3 and move to the new bound: the `[2,3,4,5]` case in `test_action_delivery.gd` and `impact_share(32, 4, 0)` in `test_pre_defense_action_math.gd`. No other old oracle may change for W3-04.
+- W3-05 also owns `v101_conquest_rewards.gd`, `bounty_service.gd`, `loop_delivery.gd` (one line) and `bounty_catalog.gd`, because they rejected or skipped Rank I.
+
+**Next, in order**
+
+1. Finish the pacing table and doc figures; independent review of `1cb06e37..task/w2-pacing`.
+2. Merge into `integration/w2-close`; full gate on that SHA.
+3. If PASS and no must-fix: merge into local `main`. The owner decides about pushing `main`.
+4. Merge `main` into `integration/w3-rank1`; full gate.
+5. W3-05: independent Tester and Reviewer at its exact SHA. Then integrate W3-04 part A and W3-05, register their scripts and run the gate. W3-04 part B (typed status, D53) and W3-06 are not started; W3-06 waits for W3-05.
+
+**Follow-ups from the W3-04 part A review and test**
+
+- Part B adds two tests the Tester ran only as probes: a caster who moves between impacts, and a multi-impact area under attack or cast speed above 10000 bps.
+- Offsets 1 tick apart collide under a speed bonus and the whole cast is rejected (existing rule). Author Hundred/Thousand Fists with enough spacing for the 20000 bps cap.
+- `telegraph_layer.gd` drops an enemy warning a few ticks after the first impact. Fix this before any enemy or boss gets a multi-impact area; none has one today.
+
+**Checks in a cloud session:** `python tools/bootstrap/setup.py --engine`, then `python tools/bootstrap/check.py --output <dir outside the repo>`. New W3 test scripts must be registered in `tools/bootstrap/suites.json` by the Integrator: `tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd` and `tests/integration/V101_LOOP_RANK1/test_rank1_play.gd`. `V101_LOOP_DIRECTOR_LIVE` and `V101_W1_ACTIONS` can hit the 120 s deadline on a loaded machine; re-run them alone, never raise the deadline.
+
+**New open owner question:** a Rank I character's menu card still reads "BASE". Show the profession name instead?
+
+## W3 start session (2026-12-23, late evening)
+
+Stopped on the owner's request. No agent of this session is still running. Everything is local; nothing was pushed.
+
+**Owner request for this run:** check status and continue as orchestrator, Sonnet subagents write code, one Opus Advisor checks, start W3 from the existing planning documents if possible. This replaces the older "finish W2, then stop and ask before any W3 code".
+
+**Branches**
+
+| Branch | Head | Worktree under `D:/stu/repo/void-rebirth-wt/` | State |
+|---|---|---|---|
+| `main` | this handoff commit on top of `1cb06e37` | main checkout | W2 fixes below are **not** merged yet. Its full gate fails on one stale test name. |
+| `integration/w2-close` | `5d6f17d9` | `integ-w2-close` | Floor loot UI plus the gate fix. No full gate on this exact SHA. |
+| `task/w2-pacing` | `5d6f17d9` plus **uncommitted** changes | `dev-w2-pacing` | XP retune, stopped before it finished. |
+| `integration/w3-rank1` | `457fe845` | `integ-w3` | W3 wave 1 integrated. No full gate on this exact SHA. |
+
+**W2**
+
+- `1cb06e37` on Windows: full gate FAIL only on `V101_W2_RANK1_ACCEPTANCE` `suite_missing_case` (the manifest kept the old Warden test name). Fixed in `5d6f17d9`; the suite passed in a later focused run on the pacing worktree.
+- Static review of `b369cde7..1cb06e37` found that floor loot and in-run salvage had no player UI. Fixed in `a94b31b8`: independent review PASS; independent Tester PASS on the four behaviour criteria with real driving at 1280x720 and 1920x1080. That gate run failed on the stale name and two deadline timeouts that passed alone.
+- Pacing at `1cb06e37` (bot, seed 11): Level 30 in 90 to 100 minutes, target 2 to 3 hours, no dead end. Evidence `D:/stu/void-rebirth-recovery/w3/w2-close/pacing.md`.
+- Retune in progress: area XP multipliers `[10000, 18000, 30000]` to `[10000, 12000, 18000]` in `area_catalog.gd`, with 5 docs and 5 tests (11 files, uncommitted). Focused area, boss, elite, milestone and bounty suites passed on that tree. The sword seed 11 bot run was cut off at Level 28, 126.6 minutes (Area 03 boss clear at 75.7 minutes, Level 21, 2 deaths in Area 01). The other four families, a second seed and an independent review are NOT_RUN. Evidence `D:/stu/void-rebirth-recovery/w3/pacing-retune/`.
+
+**W3**
+
+- Plan, slice ownership and follow-ups: `docs/v1.0.1/W3_PLAN.md` on `integration/w3-rank1`; decisions V101-D45 to D54 in `DECISIONS.md` there (delegated, owner may correct).
+- Wave 1 (W3-01 class resource, W3-02 class catalog and growth, W3-03 skill tree and point ledger): each slice has an exact-SHA Tester PASS and a review with no must-fix. Integrated candidate gate at `95f23b9b`: 93 suites, FAIL only on the stale name plus deadline timeouts that passed alone.
+- Wave 2 (W3-04 player area actions and status, W3-05 Rank I playable in Areas 01-03, W3-06 skill learn and slot) is **not started**. D45: it waits for a W2 review with no must-fix and a full gate PASS. Read W3_PLAN sections 6 and 7 first: W3-05 must also own the skill-point wiring, core passives and the mastery level cap.
+
+**Next, in order**
+
+1. Finish the pacing retune in `dev-w2-pacing`: all five families (target 130 to 160 bot minutes to Level 30, report deaths per area), commit, independent review.
+2. Merge it into `integration/w2-close`; full gate on that exact SHA.
+3. Merge W2 into `main` (ask the owner unless already authorized), then `main` into `integration/w3-rank1` and run its full gate.
+4. Start W3 wave 2.
+
+**Working notes**
+
+- At most 3 Sonnet subagents, at most 2 doing heavy Godot work, one full gate at a time: `python D:/stu/void-rebirth-recovery/tools/gate_sharded.py ROOT OUTPUT` (about 18 minutes).
+- `V101_LOOP_DIRECTOR_LIVE`, `DIRECTOR_SOAK`, `F07_CANONICAL`, `DEMO1` and `V101_W1_ACTIONS` run close to the 120 s deadline on a loaded machine. Another project's Godot runs share this machine; do not stop them.
+- Testers may only write under their worktree `artifacts/`, so their evidence is in `check-*/artifacts/`.
+- During testing the Python install manager updated itself and installed 3.15.3 on the owner's machine; some gate lanes used it (the toolchain pins 3.12).
+- The global `commit-msg` hook strips `Co-Authored-By` lines, so the required Bifrost trailer is missing from these commits. Not bypassed.
+- `git fetch` and push over SSH fail (`Permission denied (publickey)`); HTTPS read works; `gh` is not installed.
+- No branch or worktree was deleted.
+
+**Open owner questions (none blocks the steps above)**
+
+- Auto-advance clears floor loot seconds after a boss kill. Keep?
+- One-click Bronze salvage now also applies in the menu. Keep?
+- W3: EXP reserve release amount; Slingshot Lv.60 signature at 85% or 95%; may W3 reach `main` before Area 04 exists; respec price and skill-book drop rates; lower later-area drop rate (EXT-54); whether Slow also slows attacks; look of the skill tree, resource bar and tactics screen.
 
 ## Cloud pickup (2026-12-23, night). Start here
 

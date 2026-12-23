@@ -7,24 +7,24 @@ func test_area_exp_tables_round_half_up_and_area_01_is_unchanged() -> void:
 	var first := ExpFixtureData.area_table(&"area_01")
 	assert_eq([first.label, first.base_exp, first.boss_exp], [stock.label, stock.base_exp, stock.boss_exp])
 	var marsh := ExpFixtureData.area_table(&"area_02")
-	assert_eq(marsh.base_exp, {&"grunt": 180, &"swarmer": 180, &"brute": 270, &"spitter": 216})
-	assert_eq(marsh.boss_exp, {&"mire_matron": 7200})
+	assert_eq(marsh.base_exp, {&"grunt": 120, &"swarmer": 120, &"brute": 180, &"spitter": 144})
+	assert_eq(marsh.boss_exp, {&"mire_matron": 4800})
 	var quarry := ExpFixtureData.area_table(&"area_03")
-	assert_eq(quarry.base_exp, {&"grunt": 300, &"swarmer": 300, &"brute": 450, &"shieldbearer": 450, &"spitter": 360})
-	assert_eq(quarry.boss_exp, {&"quarry_colossus": 12000})
+	assert_eq(quarry.base_exp, {&"grunt": 180, &"swarmer": 180, &"brute": 270, &"shieldbearer": 270, &"spitter": 216})
+	assert_eq(quarry.boss_exp, {&"quarry_colossus": 7200})
 	for table: LevelingTable in [marsh, quarry]:
 		assert_true(table.validate().is_valid())
 		assert_eq([table.max_level, table.threshold_constant], [stock.max_level, stock.threshold_constant])
 	assert_null(ExpFixtureData.area_table(&"area_04"))
 
 
-func test_full_area_02_conquest_pays_606_6_xp() -> void:
+func test_full_area_02_conquest_pays_404_4_xp() -> void:
 	var content := AreaRunContent.for_area(&"area_02")
 	var total := 0
 	for wave: int in range(1, 21):
 		for entry: WaveEntry in content.ordinary_entries(wave, 0):
 			total += content.leveling_table.base_exp[entry.profile_id]
-	assert_eq(total, 60660)
+	assert_eq(total, 40440)
 
 
 func test_size_groups_cover_every_archetype_and_boss() -> void:

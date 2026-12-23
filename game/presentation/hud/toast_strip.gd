@@ -19,6 +19,8 @@ const CARD_LIFT: float = 14.0
 const CARD_ICON: float = 68.0
 ## The steady "Pack full" note sits beside the card, above the strip.
 const LOSS_POSITION: Vector2 = Vector2(452.0, -48.0)
+## Room for the longest note.
+const LOSS_EXTENT: Vector2 = Vector2(540.0, 48.0)
 
 var text_label: Label
 var _slot_names: PackedStringArray
@@ -35,7 +37,7 @@ var _card_edge: Color = Color.TRANSPARENT
 var _loss: PanelContainer
 var _loss_label: Label
 var _loss_single: bool = false
-var _card_lost: bool = false
+var _card_warned: bool = false
 
 
 static func slot_total_width() -> float:
@@ -43,6 +45,11 @@ static func slot_total_width() -> float:
 	for slot: String in Chips.SLOTS:
 		total += float(SLOT_WIDTH[slot])
 	return total
+
+
+## Where the card and the note float, relative to the strip. Arena click targets stay out.
+static func floating_rects() -> Array[Rect2]:
+	return [Rect2(Vector2(0.0, -(CARD_SIZE.y + CARD_LIFT)), CARD_SIZE), Rect2(LOSS_POSITION, LOSS_EXTENT)]
 
 
 ## The reward slots by default; another strip (the loop toast) passes its own slots and widths.
@@ -94,7 +101,7 @@ func _process(_delta: float) -> void:
 
 
 func _place_loss_note() -> void:
-	var carded := _card.visible and _card_lost and _card.modulate.a > 0.05
+	var carded := _card.visible and _card_warned and _card.modulate.a > 0.05
 	_loss.visible = not _loss_label.text.is_empty() and not (_loss_single and carded)
 
 
@@ -280,7 +287,7 @@ func _card_label(parent: Control, font_size: int) -> Label:
 
 func _show_card(card: Dictionary) -> void:
 	_card.visible = not card.is_empty()
-	_card_lost = bool(card.get("lost", false))
+	_card_warned = bool(card.get("warned", false))
 	if card.is_empty():
 		return
 	_card_icon.texture = card["texture"]

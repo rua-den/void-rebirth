@@ -427,8 +427,8 @@ func test_full_pack_and_full_stash_keep_their_exact_notices() -> void:
 	var full_pack: Control = _popup(_typed_model(30), calls)["root"]
 	assert_eq(full_pack.find_child("CapacityChip", true, false).theme_type_variation, &"ChipDanger")
 	var pack_hint := full_pack.find_child("TypedPackCapacityHint", true, false) as Control
-	assert_eq(_notice_text(pack_hint), "Pack full. Drops can be lost.", "The on-screen notice is one short line.")
-	assert_string_contains(pack_hint.tooltip_text, "Pack full. New drops can be lost. Store an item in Shared Stash to make space.")
+	assert_eq(_notice_text(pack_hint), "Pack full. Drops stay on the floor.", "The on-screen notice is one short line.")
+	assert_string_contains(pack_hint.tooltip_text, "(at most 20; the oldest goes first). Store an item in Shared Stash or salvage one to make room.")
 	var both: Control = _popup(_typed_model(30, 24), calls)["root"]
 	assert_string_contains((both.find_child("TypedPackCapacityHint", true, false) as Control).tooltip_text,
 		"Shared Stash is also full.")

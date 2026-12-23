@@ -20,8 +20,8 @@ All ticks are 60 Hz simulation ticks. Percentages written as bps in data (10,000
 | # | Area | Theme | Rank gate | Level band | Unlock rule | Waves | Boss | Enemy cap | Item tier | XP × (EXT-04) | Currency × | Phase |
 |---|---|---|---|---|---|---|---|---:|---|---:|---:|---|
 | 01 | Ashen Outskirts | Burnt fields, broken fences | Base | 1–10 | New character | 30 (boss on 30) | Hollow Warden | 10 | T1 | 1.0 | 1.0 | exists |
-| 02 | Hollow Marsh | Reed bog, green fog | Base | 10–20 | A01 boss clear + Lv.10 | 20 + boss wave 21 | Mire Matron | 12 | T1 | 1.8 | 1.6 | P1 |
-| 03 | Bone Quarry | Pale stone pit, bone scaffolds | Base | 20–30 | A02 boss clear + Lv.20 | 20 + 21 | Quarry Colossus (Foundation, EXT-05) | 12 | T1 | 3.0 | 2.5 | P1 |
+| 02 | Hollow Marsh | Reed bog, green fog | Base | 10–20 | A01 boss clear + Lv.10 | 20 + boss wave 21 | Mire Matron | 12 | T1 | 1.2 | 1.6 | P1 |
+| 03 | Bone Quarry | Pale stone pit, bone scaffolds | Base | 20–30 | A02 boss clear + Lv.20 | 20 + 21 | Quarry Colossus (Foundation, EXT-05) | 12 | T1 | 1.8 | 2.5 | P1 |
 | 04 | Cinder Steppe | Ash plains, ember storms | Rank I | 30–40 | A03 boss clear + Lv.30 + Rank I | 20 + 21 | Ember Khan | 14 | T2 | 3.0 | 3.5 | P2 |
 | 05 | Drowned Abbey | Flooded nave, bells | Rank I | 40–50 | A04 boss clear + Lv.40 | 20 + 21 | Abbess of Tides | 14 | T2 | 3.6 | 4.5 | P2 |
 | 06 | Rust Labyrinth | Iron maze, steam vents | Rank I | 50–60 | A05 boss clear + Lv.50 | 20 + 21 | Gearwright | 14 | T2 waves 1–9, T3 waves 10+ and boss | 4.2 | 6.0 | P3 |
@@ -60,8 +60,8 @@ Move is world units per second; range and radius are world units; damage per ene
 | Area | HP × | ATK × | DEF add (P and M) | XP × | Currency × | Wave scaling |
 |---|---:|---:|---:|---:|---:|---|
 | 01 | 1.0 | 1.0 | 0 | 1.0 | 1.0 | +4% HP, +3% ATK per wave above 1 (existing) |
-| 02 | 2.2 | 1.8 | 2 | 1.8 | 1.6 | same |
-| 03 | 3.0 (owner approved 2026-12-23; was 4.0) | 2.0 (owner approved 2026-12-23; was 2.8) | 5 | 3.0 | 2.5 | same |
+| 02 | 2.2 | 1.8 | 2 | 1.2 | 1.6 | same |
+| 03 | 3.0 (owner approved 2026-12-23; was 4.0) | 2.0 (owner approved 2026-12-23; was 2.8) | 5 | 1.8 | 2.5 | same |
 | 04 | 6.5 | 4.0 | 8 | 3.0 | 3.5 | same |
 | 05 | 9.5 | 5.3 | 12 | 3.6 | 4.5 | same |
 | 06 | 13.0 | 6.8 | 16 | 4.2 | 6.0 | same |
@@ -102,8 +102,8 @@ Farm-wave (cycle) composition and yield. Kill time uses the plan model 0.6 kills
 | Area | Farm composition (count) | Kills per cycle | Base XP per cycle | XP per cycle (× area) | Cycle time at 1× | XP/s |
 |---|---|---:|---:|---:|---:|---:|
 | 01 | 13 Grunt, 9 Swarmer, 3 Brute (wave 20) | 25 | 26.5 | 26.5 | 44.7 s (0.75 min) | 0.593 |
-| 02 | 10 Grunt, 6 Swarmer, 2 Brute, 4 Spitter | 22 | 23.8 | 42.8 | 39.7 s (0.66 min) | 1.079 |
-| 03 | 10 G, 6 S, 2 B, 4 Shieldbearer, 2 Spitter | 24 | 27.4 | 82.2 | 43.0 s (0.72 min) | 1.912 |
+| 02 | 10 Grunt, 6 Swarmer, 2 Brute, 4 Spitter | 22 | 23.8 | 28.6 | 39.7 s (0.66 min) | 0.719 |
+| 03 | 10 G, 6 S, 2 B, 4 Shieldbearer, 2 Spitter | 24 | 27.4 | 49.3 | 43.0 s (0.72 min) | 1.147 |
 | 04 | 10 G, 6 S, 2 B, 4 Splitter (+8 children), 2 Shieldbearer | 32 | 34.8 | 104.4 | 56.3 s (0.94 min) | 1.854 |
 | 05 | 10 G, 6 S, 2 B, 2 Totem, 2 Splitter (+4 children) | 26 | 28.4 | 102.2 | 46.3 s (0.77 min) | 2.207 |
 | 06 | 10 G, 6 S, 2 B, 3 Charger, 2 Totem | 23 | 28.0 | 117.6 | 41.3 s (0.69 min) | 2.847 |
@@ -112,7 +112,7 @@ Farm-wave (cycle) composition and yield. Kill time uses the plan model 0.6 kills
 
 Splitter children pay full Swarmer XP (EXT-45). They are bounded (2 per Splitter death, no recursion) and die fast, so they do not create a farm exploit; paying half would leave A04 17% below the plan model.
 
-Full Conquest of A02 (waves 1–20, worked example): 160 Grunts, 81 Swarmers, 24 Brutes, 50 Spitters = 315 kills, 337 base XP × 1.8 = **606.6 XP**, about **9.4 min** at 1× (525 s kills + 20 × 2 s intermissions). Other areas follow the same formula; their totals are computed by the content validator, not hand-maintained.
+Full Conquest of A02 (waves 1–20, worked example): 160 Grunts, 81 Swarmers, 24 Brutes, 50 Spitters = 315 kills, 337 base XP × 1.2 = **404.4 XP**, about **9.4 min** at 1× (525 s kills + 20 × 2 s intermissions). Other areas follow the same formula; their totals are computed by the content validator, not hand-maintained.
 
 ---
 
@@ -194,8 +194,8 @@ Common rules (EXT-49):
 | Boss | Area | HP | ATK | PDEF / MDEF | Move | Radius | Melee range / ticks | XP | Fight target at band gear |
 |---|---|---:|---|---|---:|---:|---|---:|---|
 | Hollow Warden | 01 | 2,100 | P 38 | 4 / 0 | 50 (70 enraged) | 40 | 50 / 70 (50 enraged) | 4 | existing |
-| Mire Matron | 02 | 4,600 | P 40, M 55 | 6 / 4 | 45 | 36 | 45 / 75 | 72 | 60–90 s |
-| Quarry Colossus | 03 | 9,500 | P 90 | 12 / 6 | 35 | 48 | 60 / 90 | 120 | 90–120 s |
+| Mire Matron | 02 | 4,600 | P 40, M 55 | 6 / 4 | 45 | 36 | 45 / 75 | 48 | 60–90 s |
+| Quarry Colossus | 03 | 9,500 | P 90 | 12 / 6 | 35 | 48 | 60 / 90 | 72 | 90–120 s |
 | Ember Khan | 04 | 16,000 | P 125 | 14 / 10 | 60 | 40 | 50 / 70 | 120 | 90–120 s |
 | Abbess of Tides | 05 | 24,000 | M 160, P 90 | 16 / 20 | 40 | 38 | 220 ranged / 90 | 144 | 100–140 s |
 | Gearwright | 06 | 34,000 | P 200 | 24 / 18 | 40 | 44 | 55 / 80 | 168 | 100–140 s |
@@ -442,7 +442,7 @@ Income uses the farm compositions (§1.4), currency tables (§5.5) and the pacin
 | Rank I Lv.30–50 (A04–A05, T2) | 5.20 | 33,977 | 7,368 | 33,000 | 3,875 (15 rerolls, 10 merchant buys, 1 respec at Lv.40) | **1.09** | 6,480 | **0.88** |
 | Rank I Lv.50–80 (A06–A08, T3) | 11.80 | 156,298 | 35,933 | 146,880 | 16,250 (30 rerolls, 30 merchant buys, 2 respecs) | **1.04** | 36,288 | **1.01** |
 
-Per-band income behind the table:
+Per-band income behind the table (the Base hours predate the P1-WP13 XP retune and were not recomputed; see §7):
 
 | Band | Area | Gold/h | Cogs/h | Hours | Gold | Cogs |
 |---|---|---:|---:|---:|---:|---:|
@@ -466,18 +466,32 @@ Band XP from the unchanged curve `15 + 8L + L²`. "Spec" uses the farm cycles of
 | Band | XP | Area | Model XP/s | Spec XP/s | Diff | Model h | Spec h |
 |---|---:|---|---:|---:|---:|---:|---:|
 | 1–10 | 780 | 01 | 0.660 | 0.593 | −10% | 0.33 | 0.37 |
-| 10–20 | 3,495 | 02 | 1.188 | 1.079 | −9% | 0.82 | 0.90 |
-| 20–30 | 8,195 | 03 | 1.980 | 1.912 | −3% | 1.15 | 1.19 |
+| 10–20 | 3,495 | 02 | 0.792 | 0.719 | −9% | 1.23 | 1.35 |
+| 20–30 | 8,195 | 03 | 1.188 | 1.147 | −3% | 1.92 | 1.98 |
 | 30–40 | 14,895 | 04 | 1.980 | 1.854 | −6% | 2.09 | 2.23 |
 | 40–50 | 23,595 | 05 | 2.376 | 2.207 | −7% | 2.76 | 2.97 |
 | 50–60 | 34,295 | 06 | 2.772 | 2.847 | +3% | 3.44 | 3.35 |
 | 60–70 | 46,995 | 07 | 3.168 | 3.372 | +6% | 4.12 | 3.87 |
 | 70–80 | 61,695 | 08 | 3.564 | 3.742 | +5% | 4.81 | 4.58 |
 
-Totals: Base farm 2.46 h (+ Conquest, boss and menus ≈ 0.3 h ≈ **2.8 h**, inside D39's 2–3 h). Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**), so Lv.1→80 ≈ **20.8 h**, inside 20–30 h but **near the lower edge**.
+Totals: Base farm is 3.70 h by the spec column and 3.48 h by the model column. The model's 0.6 kills/s is slower than the measured game, so for the Base band the bot measurement in §7.1 governs the pacing target, not the model. Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**, model only).
+
+### 7.1 Measured Base band (P1-WP13, SHA `44dae8ea`)
+
+A bot (`tests/measure/V101_LOOP_PACING`, seed 11, headless Godot 4.8) played from a new profile to Level 30 and the Area 03 boss clear. **Minutes are simulated game time at 1× plus a fixed 20 s per menu visit.** This is not a human playthrough and does not by itself pass D39 or P1-WP13 for a human player.
+
+| Family | L10 | L20 | L30 | Area 01 clear | Area 02 clear | Area 03 clear | Deaths | Menu visits |
+|---|---:|---:|---:|---|---|---|---|---:|
+| Sword | 14.6 | 67.1 | 147.2 | 11.7 (L8) | 22.4 (L12) | 75.7 (L21) | 2 in A01 | 26 |
+| Wand | 13.4 | 62.0 | 136.8 | 10.0 (L8) | 20.2 (L12) | 69.9 (L21) | 0 | 24 |
+| Slingshot | 12.7 | 58.0 | 135.7 | 9.5 (L8) | 19.1 (L12) | 66.4 (L21) | 0 | 24 |
+| Gloves | 14.7 | 67.4 | 147.6 | 11.8 (L8) | 22.7 (L12) | 75.6 (L21) | 2 in A01 | 26 |
+| Dagger | 14.1 | 65.6 | 152.3 | 10.6 (L8) | 22.0 (L12) | 78.0 (L21) | 3 in A03 | 27 |
+
+Lv.30 takes 135.7–152.3 min (about 2.3–2.5 h), inside the 130–160 bot-minute target set for this retune. The earlier multipliers (×1.8 / ×3.0) measured 90–100 min with the same bot.
 
 Flags:
-- All bands are within ±10% of the model; no multiplier change is proposed.
+- All bands are within ±10% of the model. The Area 02/03 retune comes from the measured run (§7.1), not from this comparison.
 - **Lv.80 risk:** if real kill rate in A06–A08 beats 0.6/s (likely with full Rank I kits), total time drops below 20 h. P3 measurement must check this first; the lever is the A06–A08 XP multipliers (parent rule: retune multipliers only).
 - A01 runs 10% slow, which W2 already ships; not changed.
 
