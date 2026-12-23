@@ -356,8 +356,8 @@ The menu has a **Bounties** button with a badge for claimable bounties. It opens
 | B07 farm_cycles | Complete N Farm cycles in {area} | N = 5 | cycle completion | 6 | ✓B ✓R |
 | B08 salvager | Salvage N items | N = 3 + ⌊band/2⌋ | committed salvage transactions | 4 | ✓B ✓R |
 | B09 mastery_drill | Earn M Mastery XP with {held family} | M = 50% of that family's next mastery threshold gap | mastery grants (original battle XP only) | 7 | ✓B ✓R |
-| B10 experience | Earn X character XP | X = XP of 6 min at the current measured rate, min 50 | XP grants (not offline, not reserve release) | 6 | ✓B ✓R |
-| B11 prospector | Collect G gold from enemies | G = 6 min of measured gold | wallet credits from kill receipts | 6 | ✓B ✓R |
+| B10 experience | Earn X character XP | X = XP of 6 min at the current measured rate, min 50 × M(area) | XP grants (not offline, not reserve release) | 6 | ✓B ✓R |
+| B11 prospector | Collect G gold from enemies | G = 6 min of measured gold, min 30 × M(area) | wallet credits from kill receipts | 6 | ✓B ✓R |
 | B12 armory_trial | Get 20 kills each with K different families | K = 3 | receipts attributed to family (accepted action) | 8 | ✓B only |
 | B13 skill_finisher | Kill N enemies with a weapon active hit | N = 20 + 5·band | lethal receipts whose origin action is an active | 6 | ✓B ✓R |
 | B14 splash_master | Kill N enemies with the mastery Lv.8 secondary hit | N = 10 | lethal receipts from the secondary hit | 6 | ✓B ✓R, mastery ≥ 8 |
@@ -381,7 +381,7 @@ draw(character, slot_index):
           target: N, state: "active", reward: reward(t, area)}
 ```
 
-Measured-rate parameters (B10/B11) read the last persisted best farm rate (§8.1). If none exists yet, they use `max(50 XP, 30 gold)`.
+Measured-rate parameters (B10/B11) read the last persisted best farm rate (§8.1). If none exists yet, they use `max(50 XP, 30 gold) × M(area)` of the target area (§4.4): 50 / 90 / 150 XP and 30 / 54 / 90 gold in Areas 01–03 (owner balance decision 2026-12-23). Rewards are unchanged, and a card already saved keeps the target it was drawn with.
 
 ### 4.4 Reward formula (EXT-70)
 

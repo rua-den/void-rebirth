@@ -1,7 +1,8 @@
 class_name MilestoneCatalog
 extends RefCounted
 ## EXT-72 milestone catalog (LOOP_SYSTEMS 5.2). Pure data: stable id, reward and whether the
-## current build can reach it. Codex, enhancement, elite and Rift rows wait for their features;
+## current build can reach it. Codex, enhancement and Rift rows wait for their features; elites
+## exist since P1-WP08 but no elite milestone has been added.
 ## ms.bounty.* and ms.mastery.* are reached through the rules.
 
 ## M(area) of LOOP_SYSTEMS 4.4 in basis points, area_01 first (EXT-04).

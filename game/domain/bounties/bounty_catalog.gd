@@ -1,8 +1,8 @@
 class_name BountyCatalog
 extends RefCounted
-## EXT-69 templates and the EXT-70 reward formula (LOOP_SYSTEMS 4.2, 4.4). Pure. Templates of
-## features that do not exist yet are left out, never drawn dead: elite_hunter (P1-WP08),
-## class_rhythm (Rank I combat), refiner (P3) and riftwalker (P4).
+## EXT-69 templates and the EXT-70 reward formula (LOOP_SYSTEMS 4.2, 4.4). Pure. Templates that
+## cannot be drawn are left out, never drawn dead: elite_hunter (elites exist since P1-WP08, its
+## bounty has not been added), class_rhythm (Rank I combat), refiner (P3) and riftwalker (P4).
 
 ## `minutes` is the reward time T.
 const TEMPLATES: Dictionary = {
@@ -14,7 +14,8 @@ const TEMPLATES: Dictionary = {
 	"armory_trial": {"minutes": 8, "weight": 10}, "skill_finisher": {"minutes": 6, "weight": 10},
 	"splash_master": {"minutes": 6, "weight": 10}, "multi_kill": {"minutes": 7, "weight": 10},
 	"frontier": {"minutes": 8, "weight": 15}, "newcomer": {"minutes": 5, "weight": 10}}
-## B10/B11 without a persisted farm rate (none exists in v4): 50 XP (points_x100) and 30 gold.
+## B10/B11 without a persisted farm rate (none exists in v4): 50 XP (points_x100) and 30 gold,
+## times M(area) (owner balance decision 2026-12-23). A saved card keeps the target it was drawn with.
 const DEFAULT_XP_X100: int = 50 * ProgressionRecord.POINTS_X100_SCALE
 const DEFAULT_GOLD: int = 30
 const SWIFT_SECONDS: int = 50
@@ -31,6 +32,12 @@ static func reward(template: String, band: int) -> Dictionary:
 	var mult: int = MilestoneCatalog.AREA_MULT_BPS[band - 1]
 	@warning_ignore("integer_division")
 	return {"gold": (minutes * 25 * mult + 5000) / 10000, "cogs": (minutes * 5 * mult + 5000) / 10000}
+
+
+## `value` times M(area), rounded half up.
+static func area_scaled(value: int, band: int) -> int:
+	@warning_ignore("integer_division")
+	return (value * MilestoneCatalog.AREA_MULT_BPS[band - 1] + 5000) / 10000
 
 
 static func weight(template: String, level: int) -> int:
@@ -67,9 +74,9 @@ static func offer(template: String, area: Dictionary, facts: Dictionary,
 		"mastery_drill":
 			return _drill(facts)
 		"experience":
-			return _offer(DEFAULT_XP_X100)
+			return _offer(area_scaled(DEFAULT_XP_X100, band))
 		"prospector":
-			return _offer(DEFAULT_GOLD)
+			return _offer(area_scaled(DEFAULT_GOLD, band))
 		"armory_trial":
 			return _offer(ARMORY_KILLS * ARMORY_FAMILIES)
 		"skill_finisher":
