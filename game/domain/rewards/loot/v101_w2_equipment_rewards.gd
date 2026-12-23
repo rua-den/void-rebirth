@@ -117,6 +117,15 @@ class Policy extends RefCounted:
 				return offer
 		else:
 			offer.quality_id = BRONZE
+		return _pick_item(offer, prefix, first)
+
+	## A promised item of one quality (Milestone Chest): same pool and rolls as a drop, no gate.
+	func offer_of_quality(quality: StringName, prefix: String) -> Offer:
+		var offer := Offer.new()
+		offer.quality_id = quality
+		return _pick_item(offer, prefix, false)
+
+	func _pick_item(offer: Offer, prefix: String, first: bool) -> Offer:
 		# Separate hash lane: weapon gate, quality, family and value tickets
 		# are unaffected. The first ordinary offer is always a weapon.
 		var slot: StringName = &"weapon"

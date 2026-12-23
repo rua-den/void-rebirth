@@ -166,8 +166,17 @@ func test_v2_save_through_start_warden_rank1_and_reopen_keeps_every_old_value() 
 	assert_eq(now["world_progress"]["areas"]["area_01"], {"next_wave": 30, "cleared": true, "boss_clears": 1})
 	assert_true(now["world_progress"]["foundation_complete"])
 	assert_eq(now["world_progress"]["area_unlocks"], ["area_01", "area_02"])
-	assert_eq(now["loop"], upgraded["characters"]["char_1"]["loop"])
-	assert_eq(now["collection"], {"milestones": ["ms.level.10", "ms.level.20", "ms.level.30"]})
+	assert_eq(now["loop"]["director"], upgraded["characters"]["char_1"]["loop"]["director"])
+	# The first run draws the Bounty Board (P1-WP09); nothing else about the upgrade changes.
+	assert_eq(now["loop"]["bounties"]["active"].size(), 3)
+	assert_eq(now["loop"]["bounties"]["chest_queue"], [])
+	assert_eq(now["loop"]["bounties"]["serial"], 3)
+	assert_eq(now["loop"]["bounties"]["claimed_total"], 0)
+	assert_eq(now["loop"]["bounties"]["claimed_ids"], [])
+	assert_eq(now["loop"]["bounties"]["pending_chests"], 0)
+	# The upgrade's unpaid levels, plus what this journey itself reached (EXT-72).
+	assert_eq(now["collection"], {"milestones": ["ms.area_clear.area_01", "ms.first_kill.hollow_warden",
+		"ms.first_silver", "ms.foundation", "ms.level.10", "ms.level.20", "ms.level.30", "ms.rank1"]})
 	var other: Dictionary = final["characters"]["char_2"]
 	for key: String in old["characters"]["char_2"]:
 		if key != "world_progress":

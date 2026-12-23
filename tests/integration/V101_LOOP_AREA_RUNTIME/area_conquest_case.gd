@@ -20,13 +20,15 @@ func after_each() -> void:
 
 
 ## Waves `first`..13 or `first`..21 at `level`, starter weapon only, half STR half VIT.
-func _conquer(area_id: StringName, level: int, first: int) -> void:
+## `milestones` are the EXT-72 ids this run must reach; their rewards share the wallet.
+func _conquer(area_id: StringName, level: int, first: int, milestones: Array[String]) -> void:
 	_owns = Rig.guard(self)
 	if not _owns:
 		return
 	_rig = Rig.new(area_id, level, {&"str": 50, &"vit": 50}, 11, first)
 	var gold := int(_rig.row()["wallet"]["gold"])
 	var cogs := int(_rig.row()["wallet"]["cogs"])
+	assert_eq(_rig.row()["collection"]["milestones"], [], "the rig starts with none")
 	var finale := first == RESUME_WAVE
 	_rig.run(60000, 0 if finale else RESUME_WAVE - 1)
 	gut.p("AREA_RUN %s from=%d ticks=%d boss_ttk=%d lowest_hp=%d%% level %d->%s kills=%s errors=%s" % [area_id,
@@ -38,6 +40,10 @@ func _conquer(area_id: StringName, level: int, first: int) -> void:
 	if finale:
 		assert_gt(_rig.conquest_tick, 0, "boss cleared")
 	_assert_kills(first, 20 if finale else RESUME_WAVE - 1, finale)
+	assert_eq(_rig.row()["collection"]["milestones"], milestones)
+	for id: String in milestones:
+		gold += int(MilestoneCatalog.find(id)["gold"])
+		cogs += int(MilestoneCatalog.find(id)["cogs"])
 	_assert_rewards(gold, cogs, finale)
 
 

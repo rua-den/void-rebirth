@@ -66,9 +66,20 @@ func _card(game: MvpGame, area_id: String) -> Dictionary:
 	return {}
 
 
+## The wallet less the two item-quality milestones: whether a Silver or Gold item has dropped yet
+## depends on the run seed, which the product route draws at random.
 func _wallet(game: MvpGame) -> Vector2i:
-	var wallet: Dictionary = game._v101.selected_row()["wallet"]
-	return Vector2i(int(wallet["gold"]), int(wallet["cogs"]))
+	var row: Dictionary = game._v101.selected_row()
+	var out := Vector2i(int(row["wallet"]["gold"]), int(row["wallet"]["cogs"]))
+	var marks: Array = row["collection"]["milestones"]
+	out.y -= (10 if marks.has("ms.first_silver") else 0) + (50 if marks.has("ms.first_gold") else 0)
+	return out
+
+
+## Every recorded id except those two.
+func _milestones(game: MvpGame) -> Array:
+	return game._v101.selected_row()["collection"]["milestones"].filter(func(id: String) -> bool:
+		return id != "ms.first_silver" and id != "ms.first_gold")
 
 
 ## Fills the selected Pack with Bronze trial weapons (ownership graph, as a save would hold them).

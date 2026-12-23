@@ -1328,6 +1328,7 @@ func _screen_actions() -> Dictionary:
 		"select_area": _game.select_area,
 		"start": func(): _dispatch(func(): return _game.start_run(revision), "Run started"),
 		"toggle_menu_inventory": _toggle_menu_inventory,
+		"open_bounties": func(opener: Control): MenuScreen.BountyScreen.open(opener, _game, _widgets),
 		"pause": func(paused: bool): _dispatch(func(): return _game.set_paused(paused), "Paused" if paused else "Resumed"),
 		"speed": func(scale: int): _dispatch(func(): return _game.set_time_scale(scale), "Speed set to ×%d" % scale),
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),

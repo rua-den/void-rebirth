@@ -21,7 +21,10 @@ func test_area_01_clear_to_area_03_unlock_survives_reopen_and_retry() -> void:
 	assert_eq(game.selected_area_id, &"area_02")
 	assert_eq(game.get_read_model().area_name, "Hollow Marsh")
 	assert_true(_stored(game)["world_progress"]["area_unlocks"].has("area_02"), "Unlock is durable first.")
-	assert_lt(_wallet(game).x - before.x, 300, "The Warden has no first-clear currency bonus.")
+	assert_eq(_milestones(game), ["ms.area_clear.area_01", "ms.first_kill.brute", "ms.first_kill.grunt",
+		"ms.first_kill.hollow_warden", "ms.first_kill.swarmer"])
+	# 230 of the gain is EXT-72: four first kills (20 each) and the Area 01 clear (150).
+	assert_lt(_wallet(game).x - before.x - 230, 300, "The Warden has no first-clear currency bonus.")
 	var area_01 := _area(game, "area_01")
 
 	assert_true(_win_until(game, func() -> bool: return int(game._v101.loop_world()["areas"]["area_02"]["next_wave"]) == 3))
@@ -61,9 +64,16 @@ func test_area_01_clear_to_area_03_unlock_survives_reopen_and_retry() -> void:
 	assert_true(_win_until(game, func() -> bool: return game.director.run.is_boss_wave() and game.snapshot().actors.size() > 1))
 	assert_eq(game.get_read_model().boss.display_name, "Mire Matron")
 	before = _wallet(game)
+	var reached := ["ms.area_clear.area_01", "ms.first_kill.brute", "ms.first_kill.grunt",
+		"ms.first_kill.hollow_warden", "ms.first_kill.spitter", "ms.first_kill.swarmer"]
+	assert_eq(_milestones(game), reached)
 	assert_true(_win_until(game, func() -> bool: return _cleared(game, "area_02")), "The clear after a retry counts.")
-	assert_gte(_wallet(game).x - before.x, 300)
-	assert_gte(_wallet(game).y - before.y, 60)
+	reached.append_array(["ms.area_clear.area_02", "ms.first_clear_item.area_02", "ms.first_kill.mire_matron"])
+	reached.sort()
+	assert_eq(_milestones(game), reached)
+	# Less the milestones of this clear: 270 + 36 gold and 54 cogs.
+	assert_gte(_wallet(game).x - before.x - 306, 300)
+	assert_gte(_wallet(game).y - before.y - 54, 60)
 	game.step()
 	var row := _stored(game)
 	assert_eq(row["world_progress"]["areas"]["area_02"], {"next_wave": 21, "cleared": true, "boss_clears": 1})

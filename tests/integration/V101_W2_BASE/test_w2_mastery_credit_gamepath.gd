@@ -160,10 +160,11 @@ func _watch(game: MvpGame) -> Array[Dictionary]:
 	return out
 
 
-func _check_paid(runtime: V101ProfileRuntime, receipts: Array[Dictionary]) -> void:
+## The wallet also holds the EXT-72 first-kill milestone (20 gold), and `cogs` any mastery one.
+func _check_paid(runtime: V101ProfileRuntime, receipts: Array[Dictionary], cogs: String = "1") -> void:
 	var row := runtime.selected_row()
 	assert_eq(row["reward_claim_ids"], [FIRST_KEY])
-	assert_eq(row["wallet"], {"gold": "3", "cogs": "1"})
+	assert_eq(row["wallet"], {"gold": "23", "cogs": cogs})
 	assert_eq(row["first_loot_state"], V101ProfileSaveCodec.FIRST_LOOT_CONSUMED)
 	assert_eq(runtime.snapshot()["next_item_counter"], 7)
 	assert_eq(receipts.size(), 1)
@@ -286,7 +287,7 @@ func test_genuine_same_character_level_eight_credit_installs_normal_only_stamp()
 	var receipts := _watch(game)
 	_position(game, hero, foe, 24.0)
 	assert_not_null(_find_event(game, foe, SimEvent.ATTACK_HIT, &"sword", true))
-	_check_paid(runtime, receipts)
+	_check_paid(runtime, receipts, "11")
 	assert_eq(state.level(), 8)
 	assert_eq(_stamp_level(state), 8)
 	assert_true(state.mastery_combat_stamp().qualifies_for(attacks[0]))

@@ -54,6 +54,8 @@ class MemoryRewardStager extends RefCounted:
 
 ## Main-thread notification after a boundary write was joined (success or failure).
 signal async_checkpoint_finished(saved: SaveResult)
+## Loop rewards published by a transaction (LOOP_SYSTEMS 5.3), after it was accepted.
+signal loop_events(events: Array[Dictionary])
 
 var _store: ProfileSaveStore
 var _catalog: Dictionary
@@ -443,7 +445,13 @@ func menu_salvage_pack(id: StringName, expected_character: StringName, expected_
 	row.merge(V101ItemWireCodec.encode_location(staged, character), true)
 	row["wallet"] = wallet
 	candidate.merge(fields, true)
-	return _commit_menu_update(candidate, staged, expected_revision, diag)
+	var unlocked := _grant_milestones(row, ["ms.first_salvage"])
+	_note_board(row, {"type": "salvage"})
+	_queue_first_clears(row)
+	if not _commit_menu_update(candidate, staged, expected_revision, diag):
+		return false
+	_announce_loop(unlocked)
+	return true
 
 
 func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
@@ -639,6 +647,7 @@ func confirm_first_advancement(offer: FirstAdvancementOffer, safe_boundary: bool
 		diag.merge(saved.diagnostics)
 		if saved.succeeded():
 			_publish(staged.profile, staged.owner, _revision + 1, true)
+			_announce_loop(staged.unlocked)
 			accepted = true
 	elif diag.is_valid():
 		_rank1_issue(diag, &"rank1_stale", "confirmation", "The original quote changed.")
@@ -698,6 +707,7 @@ func _stage_rank1(character: StringName, profession: StringName, revision: int,
 	row["earned_attribute_points"] = refunded.earned()
 	row["unspent_attribute_points"] = refunded.unspent()
 	row["attribute_allocations"] = refunded.allocations()
+	var unlocked := _grant_milestones(row, MilestoneRules.transitions(_stored_row(), row))
 	diag.merge(_store.validate_v101_candidate(candidate))
 	if not diag.is_valid():
 		return {}
@@ -707,7 +717,7 @@ func _stage_rank1(character: StringName, profession: StringName, revision: int,
 	var offer := FirstAdvancementOffer.new()
 	offer._plan = plan
 	offer._primary = primary
-	return {"offer": offer, "profile": candidate, "owner": owner}
+	return {"offer": offer, "profile": candidate, "owner": owner, "unlocked": unlocked}
 
 
 static func _rank1_issue(diag: ValidationResult, kind: StringName, field: String, message: String) -> bool:
@@ -1094,6 +1104,22 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		_w2_reward_problem(diag, "scope", "Live state changed while validating the staged reward.")
 		return none
 	var events := _memory_reward_events(receipts, candidate, selected, current_row)
+	var next_row: Dictionary = candidate["characters"][selected]
+	var reached := MilestoneRules.kills(fresh)
+	for event: Dictionary in events:
+		if event["loot_status"] == LootDelivery.STATUS_ADMITTED:
+			reached.append_array(MilestoneRules.item(String(event.get("loot_quality_id", ""))))
+	var unlocked: Array[Dictionary] = []
+	if uses_w2_reward_playtest():
+		# Loop writes come after the delta check, so the finished candidate is validated again.
+		# A refused loop write is dropped; the kill rewards are published without it.
+		var accepted := _loop_fields(next_row)
+		unlocked = _grant_milestones(next_row, reached + MilestoneRules.transitions(current_row, next_row))
+		BountyService.rewards(next_row, current_row, fresh, events,
+			_lethal_proofs(session, step, player, fresh), step.tick)
+		if not _store.validate_v101_candidate(candidate, false).is_valid():
+			next_row.merge(accepted, true)
+			unlocked.clear()
 	# Final mutation window is synchronous. No dependency, signal or IO call
 	# occurs between stat/HP authority, ownership revision and RNG publication.
 	if preview != null:
@@ -1104,6 +1130,7 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
 	_publish(candidate, owner, _revision + 1)
 	rng.state = draws.state
+	_announce_loop(unlocked)
 	return events
 
 
@@ -1401,7 +1428,18 @@ func note_conquest_completion(attempt_id: int, wave: int,
 		world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
 			return confirmed_unlocks.has(id) or previous.has(String(id))
 		).map(func(id: StringName) -> String: return String(id))
+	var next_row: Dictionary = candidate["characters"][String(selected_id())]
+	var accepted := _loop_fields(next_row)
+	var unlocked := _grant_milestones(next_row, MilestoneRules.transitions(_stored_row(), next_row))
+	_queue_first_clears(next_row) # The promised item is recorded with the clear that earns it.
+	# The boss wave reports twice: as a wave here, then as the accepted clear with its unlocks.
+	_note_board(next_row, {"type": "wave", "area": String(area_id), "wave": wave, "farm": false}
+		if confirmed_unlocks.is_empty() else {"type": "boss", "area": String(area_id)})
+	if uses_w2_reward_playtest() and not _store.validate_v101_candidate(candidate, false).is_valid():
+		next_row.merge(accepted, true)
+		unlocked.clear()
 	_publish(candidate, _items, _revision + 1)
+	_announce_loop(unlocked)
 	return bonus
 
 
@@ -1413,6 +1451,204 @@ static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
 	wallet["gold"] = str(int(wallet["gold"]) + paid.x)
 	wallet["cogs"] = str(int(wallet["cogs"]) + paid.y)
 	return paid
+
+
+## Detached copy of the row fields that loop rewards may write.
+static func _loop_fields(row: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in ["wallet", "skill_points", "collection", "loop"]:
+		var value: Variant = row.get(key)
+		if value != null:
+			out[key] = value.duplicate(true) if value is Dictionary else value
+	return out
+
+
+## A finished Farm cycle of the running area; it also counts as one cleared wave.
+func note_farm_cycle(area_id: StringName, ticks: int) -> void:
+	_note_live([{"type": "farm_cycle", "area": String(area_id), "ticks": ticks},
+		{"type": "wave", "area": String(area_id), "wave": 0, "farm": true}])
+
+
+func note_run_death() -> void:
+	_note_live([{"type": "death"}])
+
+
+## In-memory like the other run facts: the next checkpoint writes it with its cause.
+func _note_live(events: Array) -> void:
+	if not _loop_writable():
+		return
+	var candidate := _profile.duplicate(true)
+	for event: Dictionary in events:
+		_note_board(candidate["characters"][String(selected_id())], event)
+	_publish_loop(candidate)
+
+
+func _note_board(row: Dictionary, event: Dictionary) -> void:
+	if uses_w2_reward_playtest():
+		BountyBoard.apply(row["loop"]["bounties"], event)
+
+
+## The selected character has loop records to show and claim: Base, or Rank I with its leftovers.
+func _loop_owner() -> bool:
+	return uses_w2_reward_playtest() and is_ready() and (has_selected_base() or _is_rank1(_stored_row()))
+
+
+func _loop_writable() -> bool:
+	return _loop_owner() and not _menu_write_pending and not _rank1_transaction_active
+
+
+## Publishes an in-memory loop change only when it is still a writable v4 record.
+func _publish_loop(candidate: Dictionary) -> bool:
+	var row: Dictionary = candidate["characters"][String(selected_id())]
+	if candidate == _profile or not V101LoopSaveBlocks.valid_loop(row["loop"], row["world_progress"]["area_unlocks"]) \
+			or not V101LoopSaveBlocks.valid_collection(row["collection"]):
+		return false
+	_publish(candidate, _items, _revision + 1)
+	return true
+
+
+## Fills an empty board before a run, so progress counts from the first kill.
+func draw_bounties() -> void:
+	if not _loop_writable() or not has_selected_base():
+		return
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(selected_id())]
+	if BountyBoard.ensure(row["loop"]["bounties"], BountyService.facts(row, weapon_family())):
+		_publish_loop(candidate)
+
+
+func _queue_first_clears(row: Dictionary) -> void:
+	if uses_w2_reward_playtest():
+		BountyBoard.queue_first_clears(row)
+
+
+## The Director's claim points only: whatever a cleared area still owes enters the queue in
+## memory and the run's next write carries chest and marker together. Loading or selecting a
+## character changes nothing: the menu has no such write, so the board lists what is owed and
+## its command queues it.
+func queue_first_clear_chests() -> void:
+	if not _loop_writable():
+		return
+	var candidate := _profile.duplicate(true)
+	if BountyBoard.queue_first_clears(candidate["characters"][String(selected_id())]):
+		_publish_loop(candidate)
+
+
+## Director auto-claim (every 10 Farm cycles and on Return to Menu): the same claim as the menu's,
+## written by the following checkpoint together with its wallet and replacement card.
+func auto_claim_bounties() -> void:
+	if not _loop_writable():
+		return
+	for bounty_id: String in BountyService.claimable(_stored_row()):
+		var candidate := _profile.duplicate(true)
+		var events := BountyService.claim(candidate["characters"][String(selected_id())], bounty_id, weapon_family())
+		if not events.is_empty() and _publish_loop(candidate):
+			_announce_loop(events)
+	queue_first_clear_chests()
+
+
+## Durable Bounty Board menu commands: &"draw", &"claim", &"reroll" (id = bounty) and
+## &"open_chest" (id = chest). Nothing is published unless the save succeeded.
+func menu_bounty(operation: StringName, id: String, expected_character: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	if not _loop_owner() or expected_character != selected_id():
+		return _bounty_issue(diag, "Bounties need the selected character in the rewarded route.")
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(expected_character)]
+	var block: Dictionary = row["loop"]["bounties"]
+	var owner := _items
+	var events: Array[Dictionary] = []
+	_queue_first_clears(row) # An owed item the board listed is queued by this same write.
+	match operation:
+		&"draw":
+			if not BountyService.draws_cards(row) \
+					or not BountyBoard.ensure(block, BountyService.facts(row, weapon_family())):
+				return true
+		&"claim":
+			events = BountyService.claim(row, id, weapon_family())
+			if events.is_empty():
+				return _bounty_issue(diag, "That bounty cannot be claimed.")
+		&"reroll":
+			var gold := int(row["wallet"]["gold"])
+			if gold < BountyBoard.REROLL_GOLD:
+				return _bounty_issue(diag, "A reroll costs %d gold." % BountyBoard.REROLL_GOLD)
+			if not BountyService.draws_cards(row) or not BountyBoard.reroll(block, id, BountyService.facts(row, weapon_family())):
+				return _bounty_issue(diag, "Only an unfinished bounty can be rerolled.")
+			row["wallet"]["gold"] = str(gold - BountyBoard.REROLL_GOLD)
+		&"open_chest":
+			var opened := BountyService.open_chest(row, _items, expected_character, _catalog, id, diag)
+			if opened.is_empty():
+				return false
+			owner = opened["items"]
+			candidate.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+			row.merge(V101ItemWireCodec.encode_location(owner, expected_character), true)
+			var item_id := StringName(opened["item_id"])
+			events.append({"type": "chest_opened", "id": id, "item_instance_id": String(item_id),
+				"template_id": String(owner.item(item_id).template_id())})
+			events.append_array(_grant_milestones(row, MilestoneRules.item(String(owner.item(item_id).quality_id()))))
+		_:
+			return _bounty_issue(diag, "Unknown bounty command.")
+	if not diag.is_valid():
+		return false
+	_queue_first_clears(row) # A chest just opened may have freed the place an item waits for.
+	var written := ValidationResult.new()
+	if not _commit_menu_update(candidate, owner, expected_revision, written):
+		_bounty_issue(diag, "Could not save. Nothing changed; try again.")
+		diag.merge(written)
+		return false
+	_announce_loop(events)
+	return true
+
+
+func _bounty_issue(diag: ValidationResult, message: String) -> bool:
+	diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "bounty", message)
+	return false
+
+
+var _loop_model_key: Array = []
+var _loop_model: Dictionary = {}
+
+
+## Detached goals of the selected Base character, plus the board and milestone lists for the
+## menu (`lists`). Empty on other routes. Cached per revision.
+func loop_reward_model(lists: bool) -> Dictionary:
+	if not _loop_owner():
+		return {}
+	var key: Array = [selected_id(), _revision, lists]
+	if key != _loop_model_key:
+		_loop_model_key = key
+		var row := _stored_row()
+		_loop_model = {"loop_goals": BountyService.goals(row)}
+		if lists:
+			_loop_model["bounty_board"] = BountyService.board(row, inventory_ids().size())
+			_loop_model["milestones"] = MilestoneRules.board(row)
+	return _loop_model.duplicate(true)
+
+
+## The lethal hit of each claim, for the weapon-skill and splash bounties.
+func _lethal_proofs(session: CombatSession, step: StepResult, player: ActorRef,
+		claims: Array[Dictionary]) -> Dictionary:
+	var proofs := {}
+	for index: int in claims.size():
+		var victim := ActorRef.create(step.generation, int(claims[index]["actor_id"]))
+		var proof := session.w2_lethal_origin_for_step(step, player, victim)
+		if proof != null and proof.matches(step, player, victim):
+			proofs[index] = proof.values()
+	return proofs
+
+
+## Loop rewards belong to the rewarded route only; W1 and fixture runtimes keep their numbers.
+func _grant_milestones(row: Dictionary, ids: Array[String]) -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	return MilestoneRules.grant(row, ids) if uses_w2_reward_playtest() else none
+
+
+func _announce_loop(events: Array[Dictionary]) -> void:
+	if not events.is_empty():
+		loop_events.emit(events)
 
 
 ## Unsupported selection is a readable preservation state, never a write target.
