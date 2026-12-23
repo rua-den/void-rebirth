@@ -29,20 +29,28 @@ var _cogs: int = 0
 var _items: Array[Dictionary] = []
 var _overflow: int = 0
 var _warn: StringName = &""
+## The wallet limit is its own fact: a lost drop never replaces it.
+var _wallet_max: bool = false
+## The newest found item the card may show; a loss retires every earlier one.
+var _card_item: Dictionary = {}
 ## The last item a Pack refused or could not store, when the caller names it.
 var _lost: Dictionary = {}
 ## Drops refused since the Pack last had room. It outlives the chip window on purpose.
 var _full_count: int = 0
 var _full_item: Dictionary = {}
 var _full_msec: int = 0
+## The first loss has not been named on a card yet, and a notice kept that card off the screen.
+var _full_unnamed: bool = false
+var _full_held: bool = false
 var _first_msec: int = 0
 var _last_msec: int = -1
 var _revision: int = 0
 
 
 ## `item` is `{}` or `{id, family, name}`, plus optional `icon` (Texture2D), `quality` and `worn`. `warn` is one of the WARN_* ids or empty.
+## `wallet_capped` reports the wallet limit beside a loss warning.
 func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, gold: int, cogs: int,
-		warn: StringName = &"") -> void:
+		warn: StringName = &"", wallet_capped: bool = false) -> void:
 	if _last_msec < 0 or now_msec - _last_msec > WINDOW_MSEC or now_msec - _first_msec > MAX_SPAN_MSEC:
 		_reset()
 		_first_msec = now_msec
@@ -58,17 +66,22 @@ func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, 
 		if _full_count == 1:
 			_full_item = item
 			_full_msec = now_msec
+			_full_unnamed = true
+	if warn == WARN_FULL or warn == WARN_NOT_STORED:
+		_card_item = {}
 	if not item.is_empty() and warn == WARN_NOT_STORED:
 		_lost = item
 	elif not item.is_empty() and warn != WARN_FULL:
 		var id := String(item.get("id", ""))
 		if id.is_empty() or not _items.any(func(known: Dictionary) -> bool: return String(known.get("id", "")) == id):
 			_items.append(item)
+			_card_item = item
 		while _items.size() > MAX_ITEMS:
 			_items.pop_front()
 			_overflow += 1
-	if warn != &"" and warn != WARN_FULL:
+	if warn == WARN_NOT_STORED:
 		_warn = warn
+	_wallet_max = _wallet_max or wallet_capped or warn == WARN_WALLET
 
 
 func active(now_msec: int) -> bool:
@@ -95,7 +108,28 @@ func note_room() -> void:
 	if _full_count > 0:
 		_full_count = 0
 		_full_item = {}
+		_full_unnamed = false
+		_full_held = false
 		_revision += 1
+
+
+## A save notice owns the toast slot, so a first loss that is still unnamed waits for it to end.
+func hold_loss() -> void:
+	_full_held = _full_unnamed
+
+
+## The notice ended: give a waiting first loss its card and its hold time, once. True when it did.
+func release_loss(now_msec: int) -> bool:
+	if not _full_held:
+		return false
+	_full_held = false
+	if not active(now_msec):
+		_reset()
+	_first_msec = now_msec
+	_last_msec = now_msec
+	_full_msec = now_msec
+	_revision += 1
+	return true
 
 
 func pack_loss_text() -> String:
@@ -144,11 +178,15 @@ func view(now_msec: int) -> Dictionary:
 		out["item%d" % index] = chip
 	if _overflow > 0:
 		out["more"] = {"icon_id": "", "text": "+%d" % _overflow, "tint": VoidTokens.INK_MUTED}
-	if _warn != &"":
-		out["warn"] = {"icon_id": "warning", "text": _warn_text(_warn), "tint": VoidTokens.DANGER}
+	# One warning slot: a drop that was not stored is also on the card, the wallet limit is not.
+	var shown_warn := WARN_WALLET if _wallet_max else _warn
+	if shown_warn != &"":
+		out["warn"] = {"icon_id": "warning", "text": _warn_text(shown_warn), "tint": VoidTokens.DANGER}
 	var card := _card(now_msec)
 	if not card.is_empty():
 		out["card"] = card
+		if card["lost"] and _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC:
+			_full_unnamed = false
 	return out
 
 
@@ -157,9 +195,9 @@ func view(now_msec: int) -> Dictionary:
 func _card(now_msec: int) -> Dictionary:
 	var full := _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC
 	var lost := full or _warn == WARN_NOT_STORED
-	if not lost and _items.is_empty():
+	if not lost and _card_item.is_empty():
 		return {}
-	var item: Dictionary = _full_item if full else (_lost if lost else _items[-1])
+	var item: Dictionary = _full_item if full else (_lost if lost else _card_item)
 	var quality := String(item.get("quality", ""))
 	var tint: Color = GearIcon.QUALITY_TINTS.get(quality, VoidTokens.DANGER if lost else VoidTokens.INK)
 	var line := "%s, lost" % _warn_text(WARN_FULL if full else _warn) if lost else "Found"
@@ -193,6 +231,8 @@ func plain_text() -> String:
 		parts.append("Cogs +%d" % _cogs)
 	if _warn != &"":
 		parts.append(_warn_text(_warn))
+	if _wallet_max:
+		parts.append(_warn_text(WARN_WALLET))
 	if _full_count > 0:
 		parts.append(pack_loss_text())
 	return "  ·  ".join(parts)
@@ -219,3 +259,5 @@ func _reset() -> void:
 	_lost = {}
 	_overflow = 0
 	_warn = &""
+	_wallet_max = false
+	_card_item = {}

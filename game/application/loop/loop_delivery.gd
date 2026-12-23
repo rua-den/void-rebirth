@@ -271,12 +271,13 @@ func on_step(failed: bool, run: ConquestRun) -> void:
 		_hint_area = &""
 
 
-## Retry countdown (LOOP_SYSTEMS 1.6): presentation frames at the delivered time scale.
-func tick_frame(delta: float, time_scale: int) -> void:
+## Retry countdown (LOOP_SYSTEMS 1.6): presentation frames in real seconds, the same at every
+## HUD speed, so CANCEL stays reachable (owner approved 2026-12-23).
+func tick_frame(delta: float, _time_scale: int) -> void:
 	_hold_seconds = maxf(0.0, _hold_seconds - clampf(delta, 0.0, MAX_FRAME_SECONDS))
 	if state.mode != State.Mode.RETRY_COUNTDOWN:
 		return
-	_countdown_ticks += clampf(delta, 0.0, MAX_FRAME_SECONDS) * TICKS_PER_SECOND * maxi(1, time_scale)
+	_countdown_ticks += clampf(delta, 0.0, MAX_FRAME_SECONDS) * TICKS_PER_SECOND
 	var whole := int(_countdown_ticks + 0.000001)
 	if whole > 0:
 		_countdown_ticks -= whole

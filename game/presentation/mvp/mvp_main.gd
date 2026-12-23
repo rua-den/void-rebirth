@@ -905,10 +905,9 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
 	if loot == "rejected":
 		warn = ToastChips.WARN_FULL if _pack_refused(event) else ToastChips.WARN_NOT_STORED
-	if warn == &"" and (int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0):
-		warn = ToastChips.WARN_WALLET
+	var capped := int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0
 	_toast_chips.push_reward(Time.get_ticks_msec(), int(event.get("exp", 0)), int(event.get("exp_scale", 1)),
-		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn)
+		item, int(wallet.get("gold", 0)), int(wallet.get("cogs", 0)), warn, capped)
 	PlaytestTrace.event("toast_chips", {"text": _toast_chips.plain_text(), "revision": _toast_chips.revision()})
 	_update_status(_last_model)
 
@@ -1148,6 +1147,12 @@ func _update_status(model: Dictionary) -> void:
 		_status.text = "SAVE CHANGED · CLOSE AGAIN WITHOUT SAVING, THEN REOPEN THE GAME"
 		_present_toast_text(_status.text)
 		return
+	# A first lost item hidden behind a save notice is named when the notice ends.
+	if not notice.is_empty():
+		_toast_chips.hold_loss()
+	elif String(model.get("app_state", "")) != "MENU" and (_feedback.is_empty() or _feedback_chips) \
+			and _toast_chips.release_loss(Time.get_ticks_msec()) and _feedback.is_empty():
+		_set_feedback(_toast_chips.pack_loss_text(), true)
 	var plain := Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else message))
 	_status.text = plain
 	if _feedback_chips and not _feedback.is_empty() and notice.is_empty():
