@@ -646,6 +646,67 @@
       "scripts": [
         "tests/integration/V101_LOOP_DIRECTOR/test_loop_persistence.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_AREA_RUNTIME",
+      "scripts": [
+        "tests/unit/V101_LOOP_AREA_RUNTIME/test_area_wave_schedule.gd",
+        "tests/unit/V101_LOOP_AREA_RUNTIME/test_area_reward_tables.gd",
+        "tests/integration/V101_LOOP_AREA_RUNTIME/test_area_spawning.gd",
+        "tests/integration/V101_LOOP_AREA_RUNTIME/test_live_area_loop.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREA_02_OPENING",
+      "scripts": [
+        "tests/integration/V101_LOOP_AREA_RUNTIME/test_area_02_conquest_opening.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREA_02_FINALE",
+      "scripts": [
+        "tests/integration/V101_LOOP_AREA_RUNTIME/test_area_02_conquest_finale.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREA_03_OPENING",
+      "scripts": [
+        "tests/integration/V101_LOOP_AREA_RUNTIME/test_area_03_conquest_opening.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREA_03_FINALE",
+      "scripts": [
+        "tests/integration/V101_LOOP_AREA_RUNTIME/test_area_03_conquest_finale.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_BOSSES",
+      "scripts": [
+        "tests/unit/V101_LOOP_BOSSES/test_boss_content.gd",
+        "tests/integration/V101_LOOP_BOSSES/test_mire_matron.gd",
+        "tests/integration/V101_LOOP_BOSSES/test_quarry_colossus.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREA_VIEW",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_area_identity.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_area_visuals.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_boss_fight_presentation.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_colossus_fight.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_run_boundary_area.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_sim_timing.gd",
+        "tests/scenarios/V101_LOOP_AREA_VIEW/test_telegraphs.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_AREA_LIVE",
+      "scripts": [
+        "tests/integration/V101_LOOP_AREA_LIVE/test_area_live_seams.gd",
+        "tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_route.gd",
+        "tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_rules.gd"
+      ]
     }
   ]
 }
