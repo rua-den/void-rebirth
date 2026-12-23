@@ -43,7 +43,7 @@ static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, fo
 		FxEffect.Kind.LEVEL_RING:
 			if glow:
 				FxBurst.glow(canvas, e, reduced)
-			_level(canvas, e, glow, font)
+			_level(canvas, e, glow, reduced, font)
 		FxEffect.Kind.ENRAGE_WAVE:
 			_enrage(canvas, e, glow, reduced, font)
 		_:
@@ -193,7 +193,7 @@ static func _slash(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -
 	var center: Vector2 = slash_center(e)
 	var steps: int = 8 if reduced else 14
 	if glow:
-		_arc_strip(canvas, center, radius, tail, head, 38.0 * e.size, with_alpha(VoidTokens.GOLD_DEEP, 0.0), with_alpha(VoidTokens.GOLD, 0.6 * alpha), steps)
+		_arc_strip(canvas, center, radius, tail, head, 38.0 * e.size, with_alpha(VoidTokens.GOLD_DEEP, 0.0), with_alpha(VoidTokens.GOLD, 0.6 * alpha * FxBurst.light(reduced)), steps)
 		return
 	_arc_strip(canvas, center, radius, tail, head, 16.0 * e.size, with_alpha(VoidTokens.GOLD, 0.0), with_alpha(VoidTokens.GOLD_BRIGHT, alpha), steps)
 	_arc_strip(canvas, center, radius + 3.0, lerpf(tail, head, 0.45), head, 6.0 * e.size, with_alpha(VoidTokens.INK, 0.0), with_alpha(VoidTokens.INK, alpha * (0.7 if reduced else 1.0)), steps)
@@ -286,7 +286,7 @@ static func _arcane(canvas: CanvasItem, e: FxEffect, reduced: bool) -> void:
 	var p: float = e.progress()
 	var a: float = fade_out(p, 0.25)
 	var grow: float = ease_out(p)
-	canvas.draw_circle(e.pos, (12.0 + 18.0 * p) * e.size, with_alpha(VoidTokens.MAGE_GLOW, 0.55 * pow(1.0 - p, 2.0)), true, -1.0, true)
+	canvas.draw_circle(e.pos, (12.0 + 18.0 * p) * e.size, with_alpha(VoidTokens.MAGE_GLOW, 0.55 * pow(1.0 - p, 2.0) * FxBurst.light(reduced)), true, -1.0, true)
 	canvas.draw_arc(e.pos, (6.0 + 32.0 * grow) * e.size, 0.0, TAU, 40, with_alpha(VoidTokens.MAGE_ACCENT, a), 1.5 + 3.5 * (1.0 - p), true)
 	var inner: float = clampf((p - 0.12) / 0.88, 0.0, 1.0)
 	if inner > 0.0 and not reduced:
@@ -355,26 +355,27 @@ static func _text(canvas: CanvasItem, e: FxEffect, font: Font) -> void:
 ## Level-up: a clean expanding ground ring plus rising motes on both flanks. Nothing is filled or
 ## drawn down the middle, so the character sprite stays fully visible. `e.size` scales to the
 ## player's measured height.
-static func _level(canvas: CanvasItem, e: FxEffect, glow: bool, font: Font) -> void:
+static func _level(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, font: Font) -> void:
 	var p: float = e.progress()
 	var a: float = fade_out(p, 0.55)
 	var k: float = maxf(e.size, 0.5)
 	if glow:
-		_ellipse_arc(canvas, e.pos, (16.0 + 90.0 * ease_out(p)) * k, 0.38, with_alpha(VoidTokens.GOLD_BRIGHT, a), 2.0 + 4.0 * (1.0 - p))
+		var lit: float = a * FxBurst.light(reduced)
+		_ellipse_arc(canvas, e.pos, (16.0 + 90.0 * ease_out(p)) * k, 0.38, with_alpha(VoidTokens.GOLD_BRIGHT, lit), 2.0 + 4.0 * (1.0 - p))
 		var second: float = clampf((p - 0.16) / 0.84, 0.0, 1.0)
 		if second > 0.0:
-			_ellipse_arc(canvas, e.pos, (12.0 + 56.0 * ease_out(second)) * k, 0.38, with_alpha(VoidTokens.GOLD, a * 0.6), 1.2 + 1.8 * (1.0 - second))
+			_ellipse_arc(canvas, e.pos, (12.0 + 56.0 * ease_out(second)) * k, 0.38, with_alpha(VoidTokens.GOLD, lit * 0.6), 1.2 + 1.8 * (1.0 - second))
 		var rise_t: float = clampf(p / 0.7, 0.0, 1.0)
 		if rise_t < 1.0:
 			# Thin hoop rising from the feet past the head: a line, never a fill.
-			_ellipse_arc(canvas, e.pos + Vector2(0.0, -DEFAULT_TOP * 0.95 * k * ease_out(rise_t)), 30.0 * k, 0.3, with_alpha(VoidTokens.GOLD_BRIGHT, 0.75 * sin(PI * rise_t)), 2.0)
+			_ellipse_arc(canvas, e.pos + Vector2(0.0, -DEFAULT_TOP * 0.95 * k * ease_out(rise_t)), 30.0 * k, 0.3, with_alpha(VoidTokens.GOLD_BRIGHT, 0.75 * sin(PI * rise_t) * FxBurst.light(reduced)), 2.0)
 		for i: int in 14:
 			var phase: float = hash01(e.seed_value + 3, i)
 			var f: float = fposmod(p * 1.25 + phase, 1.0)
 			var side: float = -1.0 if i % 2 == 0 else 1.0
 			var cx: float = side * (24.0 + 24.0 * hash01(e.seed_value + 5, i + 20)) * k
 			var cy: float = -(10.0 + 120.0 * ease_out(f)) * k
-			var ca: float = a * sin(PI * f)
+			var ca: float = lit * sin(PI * f)
 			_diamond(canvas, e.pos + Vector2(cx, cy), -PI * 0.5, (6.0 + 4.0 * hash01(e.seed_value, i)) * (1.0 - 0.4 * f), 2.3, with_alpha(VoidTokens.GOLD_BRIGHT, ca))
 		return
 	for i: int in 6:
