@@ -54,7 +54,7 @@ static func rewards(row: Dictionary, before: Dictionary, claims: Array[Dictionar
 static func claim(row: Dictionary, bounty_id: String, held_family: StringName) -> Array[Dictionary]:
 	var block: Dictionary = row["loop"]["bounties"]
 	var total := int(block["claimed_total"])
-	var claimed := BountyBoard.claim(block, bounty_id, facts(row, held_family))
+	var claimed := BountyBoard.claim(block, bounty_id, facts(row, held_family), draws_cards(row))
 	var events: Array[Dictionary] = []
 	if claimed.is_empty():
 		return events
@@ -64,6 +64,11 @@ static func claim(row: Dictionary, bounty_id: String, held_family: StringName) -
 	events.append({"type": "bounty_claimed", "id": bounty_id, "reward": claimed["reward"].duplicate()})
 	events.append_array(MilestoneRules.grant(row, MilestoneRules.bounty_total(total, int(block["claimed_total"]))))
 	return events
+
+
+## Only a Base character gets new cards; a Rank I one claims what it has left.
+static func draws_cards(row: Dictionary) -> bool:
+	return row.get("rank_id") == "base"
 
 
 static func claimable(row: Dictionary) -> Array[String]:
@@ -144,6 +149,8 @@ static func description(entry: Dictionary) -> String:
 			return "Kill %d enemies with the mastery splash hit" % target
 		"multi_kill":
 			return "Kill 3 enemies within half a second, %d times" % target
+		BountyBoard.SPENT:
+			return "Claimed. New bounties are drawn for Base characters."
 		"frontier":
 			return "Reach wave %d in %s" % [params["wave"], place]
 	return String(entry["template"]).capitalize()
@@ -161,11 +168,11 @@ static func board(row: Dictionary, pack_size: int) -> Dictionary:
 		cards.append({"id": entry["bounty_id"], "text": description(entry), "area_id": entry["area"],
 			"progress": int(entry["progress"]) / scale, "target": int(entry["target"]) / scale,
 			"complete": entry["state"] == "complete", "gold": entry["reward"]["gold"],
-			"cogs": entry["reward"]["cogs"],
+			"cogs": entry["reward"]["cogs"], "spent": entry["template"] == BountyBoard.SPENT,
 			"rematch": entry["template"] == "boss_slayer" and cleared and entry["state"] == "active"})
 	return {"cards": cards, "chests": block["chest_queue"].duplicate(true),
 		"pending_chests": int(block["pending_chests"]), "claimed_total": int(block["claimed_total"]),
-		"reroll_cost": BountyBoard.REROLL_GOLD, "gold": int(row["wallet"]["gold"]),
+		"reroll_cost": BountyBoard.REROLL_GOLD, "can_reroll": draws_cards(row), "gold": int(row["wallet"]["gold"]),
 		"cogs": int(row["wallet"]["cogs"]), "pack_full": pack_size >= V101ProfileItems.PACK_CAPACITY}
 
 
@@ -175,6 +182,8 @@ static func goals(row: Dictionary) -> Dictionary:
 	var claimable_bounty := {}
 	var best := {}
 	for entry: Dictionary in block["active"]:
+		if entry["template"] == BountyBoard.SPENT:
+			continue
 		if entry["state"] == "complete":
 			if claimable_bounty.is_empty():
 				claimable_bounty = {"id": entry["bounty_id"], "text": description(entry)}
@@ -185,7 +194,7 @@ static func goals(row: Dictionary) -> Dictionary:
 	var milestone := {}
 	var ratio := -1.0
 	for entry: Dictionary in MilestoneRules.board(row):
-		if entry["done"] or int(entry["target"]) <= 0:
+		if entry["done"] or entry["earlier"] or int(entry["target"]) <= 0:
 			continue
 		var fraction := float(entry["progress"]) / float(entry["target"])
 		if fraction > ratio and fraction < 1.0:

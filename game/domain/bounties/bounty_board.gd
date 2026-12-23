@@ -6,6 +6,9 @@ extends RefCounted
 
 const REROLL_GOLD: int = 25
 const CLAIMS_PER_CHEST: int = 5
+## Holds the place of a card claimed by a character that draws no more (Rank I). The closed v4
+## block keeps three cards and forbids a claimed id among them.
+const SPENT: String = "spent"
 
 
 ## Fills an empty board. The very first card of a character is always armory_trial (§10).
@@ -130,7 +133,8 @@ static func _multi_kill(params: Dictionary, attempt: int, tick: int) -> int:
 
 
 ## Returns {reward, band} and replaces the card, or {} without mutation when it cannot be claimed.
-static func claim(block: Dictionary, bounty_id: String, facts: Dictionary) -> Dictionary:
+## Without `replace` nothing is drawn: the card's place is marked spent.
+static func claim(block: Dictionary, bounty_id: String, facts: Dictionary, replace: bool = true) -> Dictionary:
 	var slot := _slot(block, bounty_id)
 	if slot < 0 or block["active"][slot]["state"] != "complete" or block["claimed_ids"].has(bounty_id):
 		return {}
@@ -143,14 +147,14 @@ static func claim(block: Dictionary, bounty_id: String, facts: Dictionary) -> Di
 	if int(block["claimed_total"]) % CLAIMS_PER_CHEST == 0:
 		block["pending_chests"] = int(block["pending_chests"]) + 1
 		drain(block, band)
-	block["active"][slot] = draw(block, facts)
+	block["active"][slot] = draw(block, facts) if replace else _spent(block, String(entry["area"]))
 	return {"reward": entry["reward"], "band": band}
 
 
 ## Swaps an unfinished card. The caller charges REROLL_GOLD in the same transaction.
 static func reroll(block: Dictionary, bounty_id: String, facts: Dictionary) -> bool:
 	var slot := _slot(block, bounty_id)
-	if slot < 0 or block["active"][slot]["state"] != "active":
+	if slot < 0 or block["active"][slot]["state"] != "active" or block["active"][slot]["template"] == SPENT:
 		return false
 	block["last_rerolled_id"] = block["active"][slot]["template"]
 	block["active"][slot] = draw(block, facts)
@@ -168,6 +172,12 @@ static func drain(block: Dictionary, band: int) -> void:
 
 static func band_of(area_id: String) -> int:
 	return clampi(int(area_id.trim_prefix("area_")), 1, V101LoopSaveBlocks.MAX_BAND)
+
+
+static func _spent(block: Dictionary, area: String) -> Dictionary:
+	block["serial"] = int(block["serial"]) + 1
+	return {"bounty_id": "bty_%d" % int(block["serial"]), "template": SPENT, "area": area, "params": {},
+		"progress": 0, "target": 1, "state": "active", "reward": {"gold": 0, "cogs": 0}}
 
 
 static func _slot(block: Dictionary, bounty_id: String) -> int:

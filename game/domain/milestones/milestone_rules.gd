@@ -91,8 +91,27 @@ static func _foundation_ready(row: Dictionary) -> bool:
 		and bool(row.get("world_progress", {}).get("foundation_complete", false)))
 
 
+## Facts that only a transition pays: once true without their id, they can never pay. Kills,
+## items and salvage happen again, so they stay open.
+static func _held(row: Dictionary, parts: PackedStringArray) -> bool:
+	match parts[1]:
+		"level":
+			return int(row.get("level", 1)) >= int(parts[2])
+		"mastery":
+			return int(row.get("mastery_by_family", {}).get(parts[2], 0)) \
+				>= V101WeaponMasteryRules.threshold_x100(int(parts[3]))
+		"area_clear":
+			return bool(row.get("world_progress", {}).get("areas", {}).get(parts[2], {}).get("cleared", false))
+		"foundation":
+			return _foundation_ready(row)
+		"rank1":
+			return row.get("rank_id") == String(AttributeAllocation.RANK_1)
+	return false
+
+
 ## Read model of the Milestones list: done rows and the reachable ones, with progress where it
-## is countable (target 0 = a one-off event).
+## is countable (target 0 = a one-off event). `earlier`: the fact already held before milestones
+## existed, so it never pays and is not an open goal.
 static func board(row: Dictionary) -> Array[Dictionary]:
 	var owned: Array = row.get("collection", {}).get("milestones", [])
 	var mastery: Dictionary = row.get("mastery_by_family", {})
@@ -117,6 +136,7 @@ static func board(row: Dictionary) -> Array[Dictionary]:
 			"bounty":
 				target = int(parts[2])
 				progress = claimed
-		out.append({"id": entry["id"], "label": entry["label"], "done": done, "title": entry["title"],
+		out.append({"id": entry["id"], "label": entry["label"], "done": done,
+			"earlier": not done and _held(row, parts), "title": entry["title"],
 			"gold": entry["gold"], "cogs": entry["cogs"], "progress": mini(progress, target), "target": target})
 	return out

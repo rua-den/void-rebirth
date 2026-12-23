@@ -239,3 +239,30 @@ func test_claimed_ids_are_pruned_to_64() -> void:
 		block["chest_queue"].clear()
 	assert_eq(block["claimed_ids"].size(), 64)
 	assert_eq(block["claimed_total"], 70)
+
+
+func test_save_shape_rejects_a_card_with_missing_or_mistyped_params() -> void:
+	for entry: Dictionary in [_entry("hunt_archetype", 5), _entry("newcomer", 5, {"archetype": 3}),
+			_entry("frontier", 5, {"wave": 6}), _entry("frontier", 5, {"from": 1}),
+			_entry("mastery_drill", 5), _entry("swift_cycle", 1, {"seconds": "fifty"})]:
+		assert_false(_valid(_with(entry)), JSON.stringify(entry))
+	for entry: Dictionary in [_entry("hunt_archetype", 5, {"archetype": "grunt"}),
+			_entry("frontier", 5, {"wave": 6, "from": 1}), _entry("swift_cycle", 1, {"seconds": 50}),
+			_entry("mastery_drill", 5, {"family": "sword"}), _entry(BountyBoard.SPENT, 1)]:
+		assert_true(_valid(_with(entry)), JSON.stringify(entry))
+
+
+func test_claim_without_replacement_marks_the_place_spent() -> void:
+	var block := _block()
+	var facts := _facts()
+	BountyBoard.ensure(block, facts)
+	var card: Dictionary = block["active"][0]
+	card["progress"] = card["target"]
+	card["state"] = "complete"
+	assert_false(BountyBoard.claim(block, card["bounty_id"], facts, false).is_empty())
+	var spent: Dictionary = block["active"][0]
+	assert_eq(spent["template"], BountyBoard.SPENT)
+	assert_false(BountyBoard.reroll(block, spent["bounty_id"], facts))
+	BountyBoard.apply(block, _kill({"active": true}))
+	assert_eq(block["active"][0], spent)
+	assert_true(_valid(block, ["area_01"]))

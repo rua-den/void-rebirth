@@ -113,6 +113,12 @@ func _on_focus_changed(control: Control) -> void:
 		_focus_default.call_deferred()
 
 
+## Deferred focus: the control may have been rebuilt away in the meantime.
+func _grab(control: Variant) -> void:
+	if is_instance_valid(control) and (control as Control).is_inside_tree():
+		(control as Control).grab_focus()
+
+
 func _focus_default() -> void:
 	if not is_inside_tree():
 		return
@@ -176,6 +182,8 @@ func _build() -> void:
 
 
 func _select(tab: StringName) -> void:
+	if tab != _tab:
+		_notice = ""
 	_tab = tab
 	_render(_game.get_read_model())
 
@@ -203,10 +211,8 @@ func _render(model: Dictionary) -> void:
 		_render_milestones(milestones)
 	if focused != "":
 		var again := _body.find_child(focused, true, false) as Button
-		if again == null: # A claimed card now offers a reroll in the same place.
-			again = _body.find_child(focused.replace("Claim_", "Reroll_"), true, false) as Button
 		if again != null and not again.disabled:
-			again.grab_focus.call_deferred()
+			_grab.call_deferred(again)
 		else:
 			_focus_default.call_deferred()
 
@@ -224,6 +230,8 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 		title.name = "BountyText"
 		title.add_theme_font_size_override("font_size", 22)
 		text.add_child(title)
+		if card["spent"]:
+			continue
 		var bar := _widgets._bar(float(card["progress"]) / maxf(1.0, float(card["target"])), VoidTokens.GOLD, 12.0)
 		bar.name = "BountyProgress"
 		text.add_child(bar)
@@ -232,13 +240,21 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 		if card["rematch"] and model.has("loop"):
 			row.add_child(_command("Rematch_%d" % index, "FIGHT BOSS",
 				_rematch.bind(StringName(card["area_id"])), false))
+		# CLAIM and the paid REROLL keep their own places: the second click or Enter after a
+		# claim must never find something that spends gold under the pointer.
 		if card["complete"]:
 			row.add_child(_command("Claim_%d" % index, "CLAIM",
-				_game.bounty_command.bind(&"claim", String(card["id"]), character, revision), false))
+				_send.bind(&"claim", String(card["id"]), character, revision), false))
 		else:
-			row.add_child(_command("Reroll_%d" % index, "REROLL  ·  %d GOLD" % board["reroll_cost"],
-				_game.bounty_command.bind(&"reroll", String(card["id"]), character, revision),
-				int(board["gold"]) < int(board["reroll_cost"])))
+			row.add_child(_empty_place())
+		if card["complete"] or card["spent"] or not board["can_reroll"]:
+			row.add_child(_empty_place())
+		else:
+			var reroll := _command("Reroll_%d" % index, "REROLL  ·  %d GOLD" % board["reroll_cost"],
+				_send.bind(&"reroll", String(card["id"]), character, revision),
+				int(board["gold"]) < int(board["reroll_cost"]))
+			reroll.gui_input.connect(_swallow_double_click.bind(reroll))
+			row.add_child(reroll)
 	var claimed := int(board["claimed_total"])
 	_body.add_child(_widgets.styled_label("MILESTONE CHESTS  ·  next in %d claim(s)" %
 		(BountyBoard.CLAIMS_PER_CHEST - claimed % BountyBoard.CLAIMS_PER_CHEST), &"EyebrowLabel"))
@@ -251,7 +267,7 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 	for index: int in board["chests"].size():
 		var chest: Dictionary = board["chests"][index]
 		strip.add_child(_command("Chest_%d" % index, "OPEN CHEST %d" % (index + 1),
-			_open_chest.bind(String(chest["chest_id"]), character, revision),
+			_send.bind(&"open_chest", String(chest["chest_id"]), character, revision),
 			board["pack_full"]))
 	if int(board["pending_chests"]) > 0:
 		_body.add_child(_widgets.styled_label("%d more waiting for a free place." % board["pending_chests"], &"MutedLabel"))
@@ -264,7 +280,7 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 
 
 func _render_milestones(rows: Array) -> void:
-	var done := rows.filter(func(row: Dictionary) -> bool: return row["done"]).size()
+	var done := rows.filter(func(row: Dictionary) -> bool: return row["done"] or row["earlier"]).size()
 	_body.add_child(_widgets.styled_label("%d of %d reached" % [done, rows.size()], &"EyebrowLabel"))
 	var grid := GridContainer.new()
 	grid.name = "MilestoneGrid"
@@ -272,7 +288,8 @@ func _render_milestones(rows: Array) -> void:
 	grid.add_theme_constant_override("h_separation", 24)
 	grid.add_theme_constant_override("v_separation", 4)
 	_body.add_child(grid)
-	var ordered := rows.filter(func(row: Dictionary) -> bool: return not row["done"])
+	var ordered := rows.filter(func(row: Dictionary) -> bool: return not row["done"] and not row["earlier"])
+	ordered.append_array(rows.filter(func(row: Dictionary) -> bool: return row["earlier"]))
 	ordered.append_array(rows.filter(func(row: Dictionary) -> bool: return row["done"]))
 	for row: Dictionary in ordered:
 		var parts: PackedStringArray = []
@@ -283,10 +300,12 @@ func _render_milestones(rows: Array) -> void:
 		var line := "%s   ·   %s" % [row["label"], ", ".join(parts)]
 		if row["done"]:
 			line = "DONE   " + line
+		elif row["earlier"]:
+			line = "EARLIER   %s   ·   reached before milestones, no reward" % row["label"]
 		elif row["target"] > 0:
 			line += "   (%d / %d)" % [row["progress"], row["target"]]
 		# Focusable so the list scrolls from the keyboard.
-		var label := _widgets.styled_label(line, &"MutedLabel" if row["done"] else &"BodyLabel")
+		var label := _widgets.styled_label(line, &"MutedLabel" if row["done"] or row["earlier"] else &"BodyLabel")
 		label.name = String(row["id"]).replace(".", "_")
 		label.focus_mode = Control.FOCUS_ALL
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -311,8 +330,9 @@ func _card_row(node_name: String) -> HBoxContainer:
 
 
 func _command(node_name: String, caption: String, action: Callable, disabled: bool) -> Button:
-	# Deferred: the command republishes the model, which rebuilds this button.
-	var button := _widgets._button(caption, func() -> void: action.call_deferred())
+	# Deferred: the command rebuilds this button. One activation per built button.
+	var button := _widgets._button(caption, action.call_deferred)
+	button.pressed.connect(button.set_disabled.bind(true))
 	button.name = node_name
 	button.custom_minimum_size = Vector2(230.0, 52.0)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -320,13 +340,33 @@ func _command(node_name: String, caption: String, action: Callable, disabled: bo
 	return button
 
 
-## Says where the item went, or why the chest stayed.
-func _open_chest(chest_id: String, character: StringName, revision: int) -> void:
-	_notice = "Chest opened. Its Silver item is in your Pack."
-	if not _game.bounty_command(&"open_chest", chest_id, character, revision).accepted:
-		_notice = _game.last_message
-	if is_inside_tree():
-		_status.text = _notice
+## One scoped command. The status line always speaks for the latest one.
+func _send(operation: StringName, id: String, character: StringName, revision: int) -> void:
+	_notice = ""
+	var result := _game.bounty_command(operation, id, character, revision)
+	if not result.accepted:
+		_notice = _game.last_message if result.reason == &"rejected" else "Not available right now. Try again."
+	elif operation == &"open_chest":
+		_notice = "Chest opened. Its Silver item is in your Pack."
+	if not is_inside_tree():
+		return
+	_shown = []
+	_render(_game.get_read_model())
+	if result.accepted and operation != &"open_chest":
+		# A new card took this place: leave the keyboard on something that spends nothing.
+		_grab.call_deferred(_tabs[_tab])
+
+
+func _swallow_double_click(event: InputEvent, button: Button) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).double_click:
+		button.accept_event()
+
+
+func _empty_place() -> Control:
+	var place := Control.new()
+	place.custom_minimum_size = Vector2(230.0, 52.0)
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return place
 
 
 ## T15: select the cleared area and fight its boss again.

@@ -292,3 +292,57 @@ func test_malformed_board_fails_closed() -> void:
 	cold.host_loop()
 	assert_false(cold.initialize().has_profile())
 	assert_true(_stored_texts().has(text))
+
+
+static func _make_rank1(row: Dictionary) -> void:
+	row["class_id"] = "warrior"
+	row["rank_id"] = "rank_1"
+	row["level"] = 30
+	row["earned_attribute_points"] = AttributeAllocation.earned_for(30, &"rank_1")
+	row["unspent_attribute_points"] = row["earned_attribute_points"]
+	_area_01_cleared(row)
+
+
+func test_rank_one_claims_and_opens_what_is_left_but_draws_nothing() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, func(row: Dictionary) -> void:
+		_seed_board(row, _three_done(), {"chest_queue": _chests(1), "chest_serial": 1})
+		_make_rank1(row))
+	var model := game.get_read_model()
+	assert_false(game._v101.has_selected_base())
+	assert_eq(model["loop_goals"]["claimable_bounty"]["id"], "bty_1")
+	assert_false(model["bounty_board"]["can_reroll"])
+	assert_false(model["milestones"].is_empty())
+	var gold := _gold(game)
+	assert_true(_command(game, &"claim", "bty_1").accepted, game.last_message)
+	assert_eq(_gold(game), gold + 100)
+	assert_eq(_block(game)["active"][0]["template"], BountyBoard.SPENT)
+	assert_eq(_block(game)["active"].size(), 3)
+	assert_false(_command(game, &"claim", "bty_1").accepted)
+	assert_false(_command(game, &"claim", _block(game)["active"][0]["bounty_id"]).accepted)
+	assert_false(_command(game, &"reroll", _block(game)["active"][0]["bounty_id"]).accepted)
+	assert_true(_command(game, &"open_chest", "chest_1").accepted, game.last_message)
+	assert_eq(_block(game)["chest_queue"], [])
+	var block := _block(game).duplicate(true)
+	assert_true(_command(game, &"draw", "").accepted)
+	assert_eq(_block(game), block)
+	game = _reopen(game)
+	assert_eq(_block(game), block)
+
+
+## A loop write the codec refuses (here a counter pushed past the safe integer range) is dropped;
+## the kill rewards are published and saved all the same.
+func test_refused_loop_write_keeps_the_kill_rewards() -> void:
+	if not _guard():
+		return
+	var game := _boot(1, _board_edit([_card(1, "multi_kill", 5, 0, {"attempt": 1,
+		"tick": SaveWireNumbers.MAX_SAFE_INTEGER, "count": SaveWireNumbers.MAX_SAFE_INTEGER}),
+		_card(2, "hunt_area", 500), _card(3, "prospector", 30000)]))
+	_start(game)
+	_kill_until_rewards(game, 2)
+	assert_eq(_block(game)["active"][1]["progress"], 0, "the refused write is dropped whole")
+	assert_eq(_row(game)["reward_claim_ids"].size(), _count_events("enemy_reward"))
+	assert_eq(_milestones(game), [], "no milestone is recorded without its board")
+	assert_true(game.return_to_menu().accepted, game.last_message)
+	assert_gte(_stored_row(game)["exp"] + _stored_row(game)["level"] * 1000000, 1000000 + 100)

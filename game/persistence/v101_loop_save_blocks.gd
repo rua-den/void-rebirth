@@ -27,6 +27,12 @@ const MAX_CLAIMED_IDS: int = 64
 const MAX_CHEST_QUEUE: int = 5
 const MAX_BAND: int = 8
 const COLLECTION_FIELDS: Array[String] = ["milestones"]
+## Templates whose card cannot be advanced or described without these parameters; the listed
+## type is the required one.
+const REQUIRED_PARAMS: Dictionary = {
+	"hunt_archetype": {"archetype": TYPE_STRING}, "newcomer": {"archetype": TYPE_STRING},
+	"mastery_drill": {"family": TYPE_STRING}, "swift_cycle": {"seconds": TYPE_INT},
+	"frontier": {"wave": TYPE_INT, "from": TYPE_INT}}
 
 
 static func default_loop(last_area: String = "area_01") -> Dictionary:
@@ -131,6 +137,10 @@ static func _valid_bounty(entry: Variant, serial: int, unlocked_areas: Array) ->
 	for key: Variant in entry["params"]:
 		var param: Variant = entry["params"][key]
 		if not _id(key) or not (_count(param) or _id(param)):
+			return false
+	var required: Dictionary = REQUIRED_PARAMS.get(entry["template"], {})
+	for key: String in required:
+		if typeof(entry["params"].get(key)) != required[key]:
 			return false
 	var reward: Variant = entry["reward"]
 	return _closed(reward, REWARD_FIELDS) and _count(reward["gold"]) and _count(reward["cogs"])

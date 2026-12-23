@@ -66,14 +66,13 @@ func _card(game: MvpGame, area_id: String) -> Dictionary:
 	return {}
 
 
-## The wallet less its EXT-72 milestone payments: what the run itself paid.
 func _wallet(game: MvpGame) -> Vector2i:
-	var row: Dictionary = game._v101.selected_row()
-	var out := Vector2i(int(row["wallet"]["gold"]), int(row["wallet"]["cogs"]))
-	for id: String in row.get("collection", {}).get("milestones", []):
-		var milestone := MilestoneCatalog.find(id)
-		out -= Vector2i(int(milestone["gold"]), int(milestone["cogs"]))
-	return out
+	var wallet: Dictionary = game._v101.selected_row()["wallet"]
+	return Vector2i(int(wallet["gold"]), int(wallet["cogs"]))
+
+
+func _milestones(game: MvpGame) -> Array:
+	return game._v101.selected_row()["collection"]["milestones"]
 
 
 ## Fills the selected Pack with Bronze trial weapons (ownership graph, as a save would hold them).

@@ -107,3 +107,20 @@ func test_board_lists_reachable_and_done_rows_with_countable_progress() -> void:
 	assert_eq(by_id["ms.level.20"]["target"], 20)
 	assert_false(by_id.has("ms.level.40"), "not reachable in this build")
 	assert_false(by_id.has("ms.first_kill.totem"))
+
+
+func test_facts_held_before_milestones_are_shown_as_reached_earlier_and_never_as_goals() -> void:
+	var row := V101ProfileSaveCodec.new_character("char_1", 1)
+	row["level"] = 20
+	row["mastery_by_family"] = {"sword": V101WeaponMasteryRules.threshold_x100(8)}
+	row["world_progress"]["areas"]["area_01"]["cleared"] = true
+	var by_id := {}
+	for entry: Dictionary in MilestoneRules.board(row):
+		by_id[entry["id"]] = entry
+	for id: String in ["ms.level.10", "ms.level.20", "ms.mastery.sword.8", "ms.area_clear.area_01"]:
+		assert_true(by_id[id]["earlier"], id)
+		assert_false(by_id[id]["done"], id)
+	for id: String in ["ms.level.30", "ms.mastery.sword.15", "ms.first_salvage", "ms.first_kill.grunt"]:
+		assert_false(by_id[id]["earlier"], id)
+	var next: Dictionary = BountyService.goals(row)["next_milestone"]
+	assert_false(["ms.level.10", "ms.level.20", "ms.mastery.sword.8"].has(next.get("id", "")), str(next))

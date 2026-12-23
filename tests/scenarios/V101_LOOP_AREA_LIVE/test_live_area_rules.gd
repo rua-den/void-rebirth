@@ -42,7 +42,9 @@ func test_farm_and_rematch_in_area_02_count_each_boss_clear_without_a_second_bon
 	var before := _wallet(game)
 	assert_true(_win_until(game, func() -> bool: return int(game._v101.loop_world()["areas"]["area_02"]["boss_clears"]) == 2))
 	# One boss roll: at most 240 gold and 64 cogs at Area 02; a bonus would exceed both floors.
-	assert_between(_wallet(game).x - before.x, 160, 240)
+	assert_eq(_milestones(game), ["ms.first_kill.brute", "ms.first_kill.grunt", "ms.first_kill.mire_matron",
+		"ms.first_kill.spitter", "ms.first_kill.swarmer"])
+	assert_between(_wallet(game).x - before.x - 36, 160, 240) # 36: first Mire Matron kill.
 	assert_between(_wallet(game).y - before.y, 48, 64)
 	game.step()
 	assert_eq(_area(game, "area_02"), {"next_wave": 21, "cleared": true, "boss_clears": 2})
@@ -62,9 +64,12 @@ func test_first_clear_pays_currency_once_and_claims_no_item_with_a_full_pack() -
 	var pack: Array = game._v101.selected_row()["inventory"].duplicate()
 	var counter: int = int(game._v101.snapshot()["next_item_counter"])
 	var before := _wallet(game)
+	assert_eq(_milestones(game), [])
 	assert_true(_win_until(game, func() -> bool: return _cleared(game, "area_02")))
-	assert_between(_wallet(game).x - before.x, 460, 540) # 300 bonus + the boss roll.
-	assert_between(_wallet(game).y - before.y, 108, 124) # 60 bonus + the boss roll.
+	assert_eq(_milestones(game), ["ms.area_clear.area_02", "ms.first_kill.mire_matron"])
+	# Milestones of this clear: 270 + 36 gold and 54 cogs.
+	assert_between(_wallet(game).x - before.x - 306, 460, 540) # 300 bonus + the boss roll.
+	assert_between(_wallet(game).y - before.y - 54, 108, 124) # 60 bonus + the boss roll.
 	game.step()
 	var row := _stored(game)
 	assert_eq(row["inventory"], pack, "The full Pack is untouched.")
