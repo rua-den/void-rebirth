@@ -13,7 +13,8 @@ const FIXED_ENDPOINT: StringName = &"fixed_endpoint"
 const SWEPT_SELECTED_TARGET: StringName = &"swept_selected_target"
 const FIRST_ELIGIBLE_CONTACT: StringName = &"first_eligible_contact"
 const TRACK_LOCKED_TARGET: StringName = &"track_locked_target"
-const MAX_IMPACTS: int = 3
+## V101-D52: the largest authored plan (Thousand Fists).
+const MAX_IMPACTS: int = 18
 
 var action_id: StringName = &""
 var origin_family_id: StringName = &""
@@ -177,10 +178,12 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 		if stop_on_lost_target:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Target-stop requires a multi-impact melee plan.")
 		return
+	# V101-D52: an area plan strikes its frozen shape repeatedly and cannot also leave a zone.
+	var area_plan := delivery_kind == INSTANT and area_shape != null and area_zone_duration_ticks == 0
 	if (impact_offsets.size() < 2 or impact_offsets.size() > MAX_IMPACTS
-			or delivery_kind not in [MELEE, PROJECTILE] or projectile_guidance != &""
+			or (delivery_kind not in [MELEE, PROJECTILE] and not area_plan) or projectile_guidance != &""
 			or (stop_on_lost_target and delivery_kind != MELEE)):
-		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact plan.")
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact/area plan.")
 		return
 	if (windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS
 			or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS):
@@ -191,6 +194,17 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Require increasing offsets inside the cast, starting at windup.")
 			return
 		previous = offset
+
+
+## V101-D52: the farthest distance from the center the authored shape covers, repeats included.
+func area_reach_units() -> float:
+	if area_shape == null:
+		return 0.0
+	var spread := 0.0
+	for offset: Vector2 in area_shape.offsets:
+		spread = maxf(spread, offset.length())
+	var along := area_shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE]
+	return spread + (area_shape.range_units if along else area_shape.radius)
 
 
 func uses_pre_defense_math() -> bool:
