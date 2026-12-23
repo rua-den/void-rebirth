@@ -115,8 +115,8 @@ func _feed(facts: Dictionary, board: Dictionary, over: Dictionary = {}) -> void:
 
 
 ## The widest notice strip of the loop, for the overlap checks.
-func _banner() -> Dictionary:
-	return {"loop": {"mode": "ADVANCE_BANNER", "target_name": "Hollow Marsh", "banner_ticks_left": 180,
+func _banner(ticks: int = 180) -> Dictionary:
+	return {"loop": {"mode": "ADVANCE_BANNER", "target_name": "Hollow Marsh", "banner_ticks_left": ticks,
 		"go_requested": false, "go_available": true, "scope": {}, "death_streak": 0,
 		"settings": {"auto_advance": true, "auto_retry": true, "retry_limit": 2,
 			"fallback_mode": "best_farm", "resume_on_launch": false}}}
@@ -150,10 +150,11 @@ func test_each_goal_kind_fits_the_status_row_at_both_resolutions() -> void:
 	for pixels: Vector2i in SIZES:
 		await _resize(pixels)
 		for title: String in cases:
-			await _feed(cases[title][0], cases[title][1], _banner())
-			var at := "%s %s" % [pixels, title]
-			assert_eq(_chip_text()[0], title, at)
-			await _assert_clear_layout(at)
+			for ticks: int in [180, 600]: # "3 s" and the wider "10 s".
+				await _feed(cases[title][0], cases[title][1], _banner(ticks))
+				var at := "%s %s %d" % [pixels, title, ticks]
+				assert_eq(_chip_text()[0], title, at)
+				await _assert_clear_layout(at)
 	var chip := _node("NextGoal")
 	var panel := (chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
 	for label_name: String in ["GoalTitle", "GoalDetail"]:
