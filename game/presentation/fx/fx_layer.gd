@@ -29,6 +29,13 @@ signal shake_requested(amplitude: float, duration: float)
 const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
+const EliteMark = preload("res://game/presentation/enemies/elite_mark.gd")
+const ELITE_DEATH_TTL: float = 1.2
+## Incoming hits flare smaller, so the player's silhouette stays readable under them.
+const INCOMING_HIT_SCALE: float = 0.7
+## Charge colour of an active skill, by weapon family.
+const _SKILL_COLORS: Dictionary = {&"sword": VoidTokens.GOLD_BRIGHT, &"wand": VoidTokens.MAGE_GLOW,
+	&"slingshot": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
@@ -53,16 +60,18 @@ const _KIND_CAPS: Dictionary = {
 	FxEffect.Kind.SLASH: 12, FxEffect.Kind.CLAW: 8, FxEffect.Kind.SPARK: 16, FxEffect.Kind.HIT_FLASH: 14,
 	FxEffect.Kind.CAST: 8, FxEffect.Kind.BOLT: 8, FxEffect.Kind.ARCANE_IMPACT: 10, FxEffect.Kind.DEATH_BURST: 10,
 	FxEffect.Kind.NUMBER: 24, FxEffect.Kind.TEXT: 10, FxEffect.Kind.LEVEL_RING: 2, FxEffect.Kind.ENRAGE_WAVE: 2,
+	FxEffect.Kind.SKILL_CAST: 4,
 }
 const _TTL: Dictionary = {
-	FxEffect.Kind.SLASH: 0.24, FxEffect.Kind.CLAW: 0.26, FxEffect.Kind.SPARK: 0.2, FxEffect.Kind.HIT_FLASH: 0.13,
-	FxEffect.Kind.CAST: 0.24, FxEffect.Kind.BOLT: 0.2, FxEffect.Kind.ARCANE_IMPACT: 0.32, FxEffect.Kind.DEATH_BURST: 0.7,
+	FxEffect.Kind.SLASH: 0.24, FxEffect.Kind.CLAW: 0.26, FxEffect.Kind.SPARK: 0.3, FxEffect.Kind.HIT_FLASH: 0.13,
+	FxEffect.Kind.CAST: 0.24, FxEffect.Kind.BOLT: 0.2, FxEffect.Kind.ARCANE_IMPACT: 0.32, FxEffect.Kind.DEATH_BURST: 0.9,
 	FxEffect.Kind.NUMBER: 0.8, FxEffect.Kind.TEXT: 1.2, FxEffect.Kind.LEVEL_RING: 1.0, FxEffect.Kind.ENRAGE_WAVE: 0.9,
+	FxEffect.Kind.SKILL_CAST: 0.5,
 }
 const _TIER: Dictionary = {
 	FxEffect.Kind.SPARK: 1, FxEffect.Kind.HIT_FLASH: 1, FxEffect.Kind.CAST: 1,
 	FxEffect.Kind.SLASH: 2, FxEffect.Kind.CLAW: 2, FxEffect.Kind.BOLT: 2, FxEffect.Kind.ARCANE_IMPACT: 2, FxEffect.Kind.NUMBER: 2,
-	FxEffect.Kind.TEXT: 3, FxEffect.Kind.DEATH_BURST: 4, FxEffect.Kind.LEVEL_RING: 5, FxEffect.Kind.ENRAGE_WAVE: 5,
+	FxEffect.Kind.SKILL_CAST: 2, FxEffect.Kind.TEXT: 3, FxEffect.Kind.DEATH_BURST: 4, FxEffect.Kind.LEVEL_RING: 5, FxEffect.Kind.ENRAGE_WAVE: 5,
 }
 
 ## Floating numbers show formula damage for legacy, or applied damage for typed. False hides all.
@@ -70,6 +79,8 @@ var show_numbers: bool = true
 
 var _pool: Array[FxEffect] = []
 var _glow: Node2D = Node2D.new()
+## Batched burst shapes: above the light, below text and raster art.
+var _debris: Node2D = Node2D.new()
 var _shapes: Node2D = Node2D.new()
 var _reduced: bool = false
 var _paused: bool = false
@@ -112,8 +123,12 @@ func _init() -> void:
 	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow.material = additive
 	add_child(_glow)
+	_debris.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_debris)
 	add_child(_shapes)
+	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_glow.draw.connect(_paint_pass.bind(_glow, true))
+	_debris.draw.connect(_paint_debris)
 	_shapes.draw.connect(_paint_pass.bind(_shapes, false))
 
 
@@ -193,7 +208,7 @@ func is_reduced() -> bool:
 	return _reduced
 
 
-## Applies resolved combat rows; returns how many were accepted (not duplicate/foreign/malformed).
+## Applies resolved combat rows (including the player's active-skill starts); returns how many were accepted (not duplicate/foreign/malformed).
 func apply_events(rows: Array[Dictionary]) -> int:
 	_batch_numbers.clear()
 	var budget: int = BATCH_ROWS_4X if _speed >= 4 else BATCH_ROWS
@@ -222,6 +237,8 @@ func apply_events(rows: Array[Dictionary]) -> int:
 				_spawn_death(row)
 			elif type == SimEvent.PROJECTILE_RELEASED:
 				_spawn_typed_flight(row)
+			elif type == SimEvent.ACTION_STARTED:
+				_spawn_skill_cast(row)
 			else:
 				_spawn_hit(row, flight_lift)
 	return accepted
@@ -449,6 +466,9 @@ func _admit_row(row: Dictionary) -> int:
 	if type == SimEvent.PROJECTILE_RELEASED:
 		if not _is_typed_release(row):
 			return 0
+	elif type == SimEvent.ACTION_STARTED:
+		if not ActiveSkillArt.is_active_start(row, _player_id):
+			return 0
 	elif type == SimEvent.ACTION_MISSED:
 		if not _is_typed_projectile(row):
 			return 0
@@ -568,6 +588,15 @@ func _height_of(actor_id: int, generation: int) -> float:
 	return -1.0
 
 
+func _elite_affix_of(actor_id: int, generation: int) -> StringName:
+	var parent: Node = get_parent()
+	if parent == null or not parent.has_method(&"enemy_layer"):
+		return &""
+	var layer: EnemyLayer = parent.call(&"enemy_layer") as EnemyLayer
+	var view: EnemyView = layer.feedback_view_for(ActorRef.create(generation, actor_id)) if layer != null else null
+	return view.elite_affix if view != null else &""
+
+
 ## Chest anchor offset above the feet.
 func _lift(actor_id: int, generation: int = 0) -> Vector2:
 	var h: float = _height_of(actor_id, generation)
@@ -669,6 +698,7 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	var cast := _spawn(FxEffect.Kind.CAST, origin)
 	if cast != null:
 		cast.seed_value = effect.seed_value
+		cast.to = axis
 		_bind_raster(cast, _skill_art.cue_for(row, ActiveSkillArt.Phase.RELEASE, _player_id), row, axis)
 
 
@@ -700,13 +730,16 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var player_attacks: bool = _player_id >= 0 and actor_id == _player_id
 	var enemy_attacks: bool = _player_id >= 0 and actor_id != _player_id
 	var cast_style: bool = row.get("origin_family_id", &"") == &"wand" if typed else _player_class == &"mage"
+	var floor_drop: float = -_lift(target_id, generation).y
+	# A killing blow lands a larger flare.
+	var weight: float = 1.3 if typed and bool(row.get("killed", false)) else 1.0
 	var point: Variant = row.get("projectile_contact_point")
 	var contact_cue := _skill_art.cue_for(row, ActiveSkillArt.Phase.CONTACT, _player_id)
 	if typed and bool(row.get("mastery_secondary", false)):
 		# A splash gets feedback at its own victim, not a second cast or slash at the actor.
 		number_color = VoidTokens.MAGE_GLOW if cast_style else VoidTokens.GOLD_BRIGHT
 		flash_color = number_color
-		_spawn_spark(target_pos, dir, number_color, VoidTokens.INK, seed_value)
+		_spawn_spark(target_pos, dir, number_color, VoidTokens.INK, seed_value, floor_drop, weight)
 	elif _is_typed_projectile(row) and point is Vector2 and point.is_finite():
 		# Flash/number belong to the actual victim. The projectile spark
 		# uses the contact point, not the original aim or a fake slash.
@@ -716,7 +749,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		flash_color = VoidTokens.GOLD_BRIGHT if player_attacks else VoidTokens.DANGER
 		var lift := flight_lift if flight_lift.is_finite() else _lift(actor_id, generation)
 		var spark_forward := contact_dir if contact_dir != Vector2.ZERO else dir
-		var spark := _spawn_spark(contact + lift, spark_forward, number_color, VoidTokens.INK, seed_value)
+		var spark := _spawn_spark(contact + lift, spark_forward, number_color, VoidTokens.INK, seed_value, -lift.y, weight)
 		# The approved first-body art is registered to the actual contact point and
 		# its own launch lift. A budget-evicted flight retains only stock feedback.
 		if flight_lift.is_finite():
@@ -729,6 +762,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 			var cast: FxEffect = _spawn(FxEffect.Kind.CAST, actor_pos)
 			if cast != null:
 				cast.seed_value = seed_value
+				cast.to = dir
 			var bolt: FxEffect = _spawn(FxEffect.Kind.BOLT, actor_pos)
 			if bolt != null:
 				bolt.to = target_pos
@@ -750,7 +784,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 				slash.variant = event_id
 				slash.seed_value = seed_value
 				_bind_raster(slash, contact_cue, row, dir)
-		var spark := _spawn_spark(target_pos, dir, VoidTokens.GOLD_BRIGHT, VoidTokens.INK, seed_value)
+		var spark := _spawn_spark(target_pos, dir, VoidTokens.GOLD_BRIGHT, VoidTokens.INK, seed_value, floor_drop, weight)
 		if suppress_sword_arc:
 			_bind_raster(spark, contact_cue, row, dir)
 	elif enemy_attacks:
@@ -759,9 +793,9 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		var claw: FxEffect = _spawn(FxEffect.Kind.CLAW, target_pos)
 		if claw != null:
 			claw.seed_value = seed_value
-		_spawn_spark(target_pos, dir, VoidTokens.ENEMY_EYE, VoidTokens.INK, seed_value)
+		_spawn_spark(target_pos, dir, VoidTokens.ENEMY_EYE, VoidTokens.INK, seed_value, floor_drop, weight * INCOMING_HIT_SCALE)
 	else:
-		_spawn_spark(target_pos, dir, VoidTokens.INK, VoidTokens.INK, seed_value)
+		_spawn_spark(target_pos, dir, VoidTokens.INK, VoidTokens.INK, seed_value, floor_drop, weight)
 	_spawn_flash(target_id, target_pos, flash_color)
 	_spawn_number(row, target_id, target_pos, number_color, seed_value)
 
@@ -778,13 +812,31 @@ func _bind_raster(effect: FxEffect, cue: ActiveSkillArt.Cue, row: Dictionary, ax
 		effect.ttl = cue.duration * (0.7 if _reduced else 1.0)
 
 
-func _spawn_spark(at: Vector2, dir: Vector2, color: Color, accent: Color, seed_value: int) -> FxEffect:
+func _spawn_skill_cast(row: Dictionary) -> void:
+	var ground: Vector2 = _anchor_of(row, "actor")
+	if not ground.is_finite():
+		_stat_omitted += 1
+		return
+	var actor_id := int(row["actor_id"])
+	_note_anchor(actor_id, ground)
+	var lift := _lift(actor_id, int(row["generation"]))
+	var cue: FxEffect = _spawn(FxEffect.Kind.SKILL_CAST, ground + lift)
+	if cue != null:
+		cue.actor_id = actor_id
+		cue.floor_drop = -lift.y
+		cue.color = _SKILL_COLORS[StringName(row["origin_family_id"])]
+		cue.seed_value = int(row["event_id"])
+
+
+func _spawn_spark(at: Vector2, dir: Vector2, color: Color, accent: Color, seed_value: int, floor_drop: float, weight: float) -> FxEffect:
 	var spark: FxEffect = _spawn(FxEffect.Kind.SPARK, at)
 	if spark != null:
 		spark.to = dir
 		spark.color = color
 		spark.accent = accent
 		spark.seed_value = seed_value
+		spark.floor_drop = floor_drop
+		spark.size = weight
 	return spark
 
 
@@ -862,8 +914,15 @@ func _spawn_death(row: Dictionary) -> void:
 	_note_anchor(actor_id, ground)
 	var is_player: bool = _player_id >= 0 and actor_id == _player_id
 	var is_boss: bool = _boss_id >= 0 and actor_id == _boss_id
-	var burst: FxEffect = _spawn(FxEffect.Kind.DEATH_BURST, ground + _lift(actor_id, int(row["generation"])) * 0.8)
+	var generation := int(row["generation"])
+	var rise: Vector2 = _lift(actor_id, generation) * 0.8
+	var burst: FxEffect = _spawn(FxEffect.Kind.DEATH_BURST, ground + rise)
 	if burst != null:
+		burst.floor_drop = -rise.y
+		var affix := &"" if is_player or is_boss else _elite_affix_of(actor_id, generation)
+		# Debris leans away from the player, the side the blow came from.
+		if not is_player and _anchors.has(_player_id):
+			burst.to = Vector2(signf(ground.x - (_anchors[_player_id] as Vector2).x), 0.0)
 		burst.seed_value = (int(row["generation"]) * 7919 + int(row["event_id"]) * 104729 + actor_id) & 0x7fffffff
 		burst.color = VoidTokens.ENEMY_RIM
 		burst.accent = VoidTokens.ENEMY_EYE
@@ -875,6 +934,13 @@ func _spawn_death(row: Dictionary) -> void:
 			burst.size = 1.2
 		elif is_boss:
 			burst.size = 1.8
+		elif affix != &"":
+			burst.variant = 2
+			burst.accent = EliteMark.accent(affix)
+			burst.size = 1.35
+			if affix == EliteAffixes.VOLATILE:
+				burst.intensity = 0.0
+			burst.ttl = ELITE_DEATH_TTL * (0.7 if _reduced else 1.0)
 	if is_player or is_boss:
 		_request_shake(7.0 if is_boss else 5.0, 0.32)
 
@@ -1027,11 +1093,25 @@ func _spawn(kind: FxEffect.Kind, at: Vector2) -> FxEffect:
 func _request_redraw() -> void:
 	_draw_order_dirty = true
 	_glow.queue_redraw()
+	_debris.queue_redraw()
 	_shapes.queue_redraw()
 
 
 func _paint_pass(canvas: Node2D, glow: bool) -> void:
-	# Both canvases share one sorted active list for the same redraw state.
+	_sort_draw_order()
+	var font: Font = ThemeDB.fallback_font
+	for e: FxEffect in _draw_order:
+		FxPainter.paint(canvas, e, glow, _reduced, font)
+
+
+func _paint_debris() -> void:
+	_sort_draw_order()
+	for e: FxEffect in _draw_order:
+		FxBurst.shapes(_debris, e, _reduced)
+
+
+## All canvases share one sorted active list for the same redraw state.
+func _sort_draw_order() -> void:
 	if _draw_order_dirty:
 		_draw_order.clear()
 		for e: FxEffect in _pool:
@@ -1039,6 +1119,3 @@ func _paint_pass(canvas: Node2D, glow: bool) -> void:
 				_draw_order.append(e)
 		_draw_order.sort_custom(func(a: FxEffect, b: FxEffect) -> bool: return a.tier < b.tier or (a.tier == b.tier and a.serial < b.serial))
 		_draw_order_dirty = false
-	var font: Font = ThemeDB.fallback_font
-	for e: FxEffect in _draw_order:
-		FxPainter.paint(canvas, e, glow, _reduced, font)

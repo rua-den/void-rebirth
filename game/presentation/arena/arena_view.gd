@@ -206,7 +206,7 @@ func apply_combat_events(rows: Array[Dictionary]) -> void:
 func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 	var rig := _player_rig as LiveRig
 	var feedback: Array[Dictionary] = []
-	var retire_only: Array[Dictionary] = []
+	var fx_only: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		if not _terminal_retained:
 			_enemy_layer.apply_action_row(row)
@@ -215,6 +215,8 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 			SimEvent.ACTION_STARTED, SimEvent.ACTION_CANCELLED:
 				if rig != null:
 					rig.apply_typed_action_event(row)
+				if row.get("type") == SimEvent.ACTION_STARTED and not _terminal_retained:
+					fx_only.append(row) # Active-skill cast cue; no sound or contact.
 			SimEvent.PROJECTILE_RELEASED:
 				if not _terminal_retained:
 					if rig != null and _typed_player_family == &"slingshot":
@@ -235,12 +237,12 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 				elif row.get("delivery_kind") == ActionDef.PROJECTILE:
 					# A simultaneous impact can consume the flight with no HP left
 					# to subtract. Clear its bolt without hurt, sound or number.
-					retire_only.append(row)
+					fx_only.append(row)
 			SimEvent.ACTOR_DIED:
 				feedback.append(row)
 	_deliver_live_rows(feedback)
-	if not retire_only.is_empty():
-		_fx_layer.apply_events(retire_only)
+	if not fx_only.is_empty():
+		_fx_layer.apply_events(fx_only)
 
 
 ## Normal gameplay only: the authoritative hit is already resolved, but
