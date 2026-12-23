@@ -2,57 +2,55 @@
 
 Resume at the first section. Older sections are history.
 
-## W2 close and W3 wave 2 in progress (2026-12-24, 02:15). Start here
+## W2 closed, W3 wave 2 in progress (2026-12-24, 02:55). Start here
 
-Written ahead of the owner's 7-day usage limit. A cloud session may continue from this file; it needs nothing from the owner's Windows machine. Compare the SHAs below with `git ls-remote` first: a later commit on a branch wins over this table.
+Stopped at the owner's 98% limit on 7-day usage (resets 2026-12-25 00:00). No agent or test of this session is running. A cloud session continues from this file and needs nothing from the owner's Windows machine. Run `git ls-remote` first: a later commit on a branch wins over this table.
 
-**Owner request (2026-12-23):** finish the pacing retune, merge it into `integration/w2-close`, run the full gate on that exact SHA, and merge into `main` if the gate passes and no must-fix is open. Then merge `main` into `integration/w3-rank1`, run its full gate and do W3 wave 2 there. W3 does not merge into `main`. No release and no branch or worktree deletion. The orchestrator uses at most 3 Sonnet subagents and an Opus Advisor for design decisions. Pushing related branches is authorized for a handoff only, never `main`.
+**Start from `integration/w3-rank1`.** It contains everything in local `main`.
 
-**Start from** `integration/w2-close` for W2, then the task branches for W3.
+**Owner request (2026-12-23, still in force):** finish W2, merge it into local `main` after a full gate PASS and a review with no must-fix (**done**), merge `main` into `integration/w3-rank1` (**done**), run its full gate, then do W3 wave 2 from `docs/v1.0.1/W3_PLAN.md` on the W3 branch. Do not merge W3 into `main`. No release, no branch or worktree deletion. At most 3 Sonnet subagents, 2 with heavy Godot work, one full gate at a time; an Opus Advisor for design decisions. Pushing related branches is authorized for a handoff only, never `main`. Answer the owner in Vietnamese; write repository docs in English.
 
 | Branch | Head | State |
 |---|---|---|
-| `integration/w2-close` | this commit; code equals `5d6f17d9` | Floor loot UI plus the gate manifest fix. No full gate on this SHA. |
-| `task/w2-pacing` | `44dae8ea` | Area XP multipliers `[10000, 12000, 18000]`. Measurement running; not reviewed, not merged. |
-| `integration/w3-rank1` | `457fe845` | Wave 1 integrated. No full gate on this SHA. |
-| `task/w3-04-area-actions` | `a6600fe0` | V101-D52 (part A) **verified**: independent Tester PASS (17 new tests, 10 suites with 344 tests, own probes) and review with no must-fix at this SHA. Not integrated. |
-| `task/w3-05-rank1-play` | `e2b1f05a` | V101-D54 implemented; all five careers reach Level 31, save and continue. The last commit corrects two texts that called Rank I view-only. Developer runs only: 55 suites at `96314063` had 2 failures, fixed in `b3724963`, where 4 suites (92 tests) and the new script (8 tests) passed. **No independent test or review yet**; text fit in a render is NOT_RUN. Based on `457fe845` merged with `5d6f17d9`. |
+| `main` (local only) | `359ed032` | W2 closed. On the remote as `handoff/main-local`; `origin/main` is still `1cb06e37`. The owner decides about pushing `main`. |
+| `integration/w2-close` | `359ed032` | Same commit as local `main`. |
+| `task/w2-pacing` | `1dab31d9` | Merged. |
+| `integration/w3-rank1` | this commit; code equals `6d78f839` | Wave 1 plus `main`. **Full gate NOT_RUN to the end**: it was stopped after about a minute for the usage limit, with no verdict. |
+| `task/w3-04-area-actions` | `a6600fe0` | W3-04 part A (V101-D52). **Verified** at this SHA. Not integrated. Base `457fe845`. |
+| `task/w3-05-rank1-play` | `e2b1f05a` | W3-05 (V101-D54). Review PASS with no must-fix at this SHA. **Independent Tester NOT_RUN.** Not integrated. Base `457fe845` merged with `5d6f17d9`. |
 
-**Pacing, bot, seed 11, at `44dae8ea`** (simulated 1x time plus 20 s per menu visit; not a human run)
+**Evidence (summarized; the raw files are on the owner's machine)**
 
-| Family | Level 30 (min) | Area 03 boss clear | Deaths | Status |
-|---|---|---|---|---|
-| wand | 136.8 | 69.9 min | 0 | done, inside 130-160 |
-| sword | 147.2 | 75.7 min | 2 in Area 01 | done, inside 130-160 |
-| slingshot | - | - | 0 so far | running, Level 29 at 125.9 min |
-| gloves | - | - | 2 in Area 01 so far | running, Level 27 at 118.3 min |
-| dagger | - | - | - | not finished |
-
-If a family is missing, run its case in `tests/measure/V101_LOOP_PACING` (one Godot process each, about 95 minutes under load). Docs on `task/w2-pacing` that say "2.3-2.5 h measured by bot" were written before this measurement and must be corrected to the real figures.
+- W2 full gate at `359ed032`: PASS, 90 suites, 259 scripts, 2,059 tests, all controls, clean tree, default deadlines, headless Windows, 541 s. Pacing review: one docs must-fix, closed at `1dab31d9`.
+- Pacing at `44dae8ea` (bot, seed 11, simulated 1x time plus 20 s per menu visit): Level 30 at 135.7 slingshot, 136.8 wand, 147.2 sword, 147.6 gloves and 152.3 dagger minutes; target 130-160. Dagger died 3 times in Area 03 (0 at the old multipliers); sword and gloves died twice in Area 01. Table in WORLD_AND_LOOT 7.1. This is not a human-playthrough PASS of WP13 or D39.
+- W3-04A: Tester PASS (17 new tests; 10 suites, 344 tests; own probes for a moving caster and for speed above 10000 bps); review with no must-fix.
+- W3-05, developer runs only: at `e2b1f05a` 24 suites (704 tests) and the new script (8 tests) passed. A 55-suite run at `96314063` had 2 failures, fixed in `b3724963`; the suites outside those 24 were not re-run after the fix.
+- NOT_RUN: rendered checks, including the fit of the three new Rank I texts; physical iGPU; human playthrough.
 
 **Decisions made in this run (orchestrator, reversible)**
 
-- Wave 2 code was started on isolated task branches before the W2 gate, to save time. Nothing from it may be integrated until V101-D45 is met (W2 reviewed, full gate PASS).
-- D52 is applied literally: `MAX_IMPACTS` is 18 for contact and split plans too, because Hundred/Thousand Fists are melee contact (12 and 18 impacts) and Flurry splits one total over 6 hits. Two old assertions encoded the former limit of 3 and move to the new bound: the `[2,3,4,5]` case in `test_action_delivery.gd` and `impact_share(32, 4, 0)` in `test_pre_defense_action_math.gd`. No other old oracle may change for W3-04.
-- W3-05 also owns `v101_conquest_rewards.gd`, `bounty_service.gd`, `loop_delivery.gd` (one line) and `bounty_catalog.gd`, because they rejected or skipped Rank I.
+- Wave 2 code started on task branches before the W2 gate. V101-D45 is now met for W2.
+- D52 is literal: `MAX_IMPACTS` 18 also covers contact and split plans, because Hundred/Thousand Fists are contact (12 and 18 impacts) and Flurry splits a total over 6 hits. Two old assertions moved to the new bound.
+- W3-05 also owns `v101_conquest_rewards.gd`, `bounty_service.gd`, `loop_delivery.gd`, `bounty_catalog.gd`, and text in `v101_rank_profession_confirmation.gd` and `mvp_main.gd`. Rank I is not offered `armory_trial`; `splash_master` comes from the career family only; the next-goal chip stays Base only.
 
 **Next, in order**
 
-1. Finish the pacing table and doc figures; independent review of `1cb06e37..task/w2-pacing`.
-2. Merge into `integration/w2-close`; full gate on that SHA.
-3. If PASS and no must-fix: merge into local `main`. The owner decides about pushing `main`.
-4. Merge `main` into `integration/w3-rank1`; full gate.
-5. W3-05: independent Tester and Reviewer at its exact SHA. Then integrate W3-04 part A and W3-05, register their scripts and run the gate. W3-04 part B (typed status, D53) and W3-06 are not started; W3-06 waits for W3-05.
+1. Full gate on `integration/w3-rank1`.
+2. Independent Tester for W3-05 at `e2b1f05a`: promotion to Level 31, save and reopen for all careers; retry, farm, unlock, bounties; menu equals live stats (Warrior Lv.30 Max HP 474); tampered rows refused; Base unchanged.
+3. Merge `task/w3-04-area-actions` and `task/w3-05-rank1-play` into `integration/w3-rank1`. Register `tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd` and `tests/integration/V101_LOOP_RANK1/test_rank1_play.gd` in `tools/bootstrap/suites.json`; the gate skips them silently until then. Full gate on the result.
+4. W3-06 (skill learn and slots; W3_PLAN sections 3 and 7) and W3-04 part B (typed status, D53). Neither is started.
 
-**Follow-ups from the W3-04 part A review and test**
+**Checks:** `python tools/bootstrap/setup.py --engine`, then `python tools/bootstrap/check.py --output <dir outside the repo>`. `V101_LOOP_DIRECTOR_LIVE` and `V101_W1_ACTIONS` can hit the 120 s deadline on a loaded machine: re-run them alone, never raise the deadline.
 
-- Part B adds two tests the Tester ran only as probes: a caster who moves between impacts, and a multi-impact area under attack or cast speed above 10000 bps.
-- Offsets 1 tick apart collide under a speed bonus and the whole cast is rejected (existing rule). Author Hundred/Thousand Fists with enough spacing for the 20000 bps cap.
-- `telegraph_layer.gd` drops an enemy warning a few ticks after the first impact. Fix this before any enemy or boss gets a multi-impact area; none has one today.
+**Open findings, none blocking**
 
-**Checks in a cloud session:** `python tools/bootstrap/setup.py --engine`, then `python tools/bootstrap/check.py --output <dir outside the repo>`. New W3 test scripts must be registered in `tools/bootstrap/suites.json` by the Integrator: `tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd` and `tests/integration/V101_LOOP_RANK1/test_rank1_play.gd`. `V101_LOOP_DIRECTOR_LIVE` and `V101_W1_ACTIONS` can hit the 120 s deadline on a loaded machine; re-run them alone, never raise the deadline.
+- W3-05 R1: an unfinished `armory_trial` card from Base survives promotion and a one-family Rank I character cannot complete it; only a paid reroll clears it. Suggested fix: redraw unreachable cards in `bounty_service.gd` `refill` for Rank I. Check `splash_master` too.
+- W3-05 R2: a row with a wrong `skill_points` value is still accepted by the codec; W3-06 adds that check and its test.
+- W3-04A: part B adds tests for a moving caster and for multi-impact areas above 10000 bps speed. Offsets 1 tick apart collide under a speed bonus and the cast is rejected, so space Hundred/Thousand Fists for the 20000 bps cap. `telegraph_layer.gd` drops an enemy warning after the first impact; fix before any enemy gets a multi-impact area.
+- The "VIEW ONLY" Rank I layout in `menu_screen.gd` (about lines 452-461) looks unreachable now; remove it in a later slice.
+- XP-counting bounties in Areas 02 and 03 now need about 1.5 to 1.7 times as many kills.
 
-**New open owner question:** a Rank I character's menu card still reads "BASE". Show the profession name instead?
+**New open owner questions:** should a Rank I menu card show the profession instead of "BASE"? Should XP bounty targets drop with the retune? Older questions are in the next section.
 
 ## W3 start session (2026-12-23, late evening)
 
