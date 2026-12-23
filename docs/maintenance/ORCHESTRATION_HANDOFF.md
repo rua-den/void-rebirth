@@ -1,8 +1,53 @@
 # Orchestration handoff · W2 close and W3 start
 
-Resume at "W3 start session". Older sections are history.
+Resume at the first section. Older sections are history.
 
-## W3 start session (2026-12-23, late evening). Start here
+## W2 close and W3 wave 2 in progress (2026-12-24, 01:45). Start here
+
+Written ahead of the owner's 7-day usage limit. A cloud session may continue from this file; it needs nothing from the owner's Windows machine. Compare the SHAs below with `git ls-remote` first: a later commit on a branch wins over this table.
+
+**Owner request (2026-12-23):** finish the pacing retune, merge it into `integration/w2-close`, run the full gate on that exact SHA, and merge into `main` if the gate passes and no must-fix is open. Then merge `main` into `integration/w3-rank1`, run its full gate and do W3 wave 2 there. W3 does not merge into `main`. No release and no branch or worktree deletion. The orchestrator uses at most 3 Sonnet subagents and an Opus Advisor for design decisions. Pushing related branches is authorized for a handoff only, never `main`.
+
+**Start from** `integration/w2-close` for W2, then the task branches for W3.
+
+| Branch | Head | State |
+|---|---|---|
+| `integration/w2-close` | this commit; code equals `5d6f17d9` | Floor loot UI plus the gate manifest fix. No full gate on this SHA. |
+| `task/w2-pacing` | `44dae8ea` | Area XP multipliers `[10000, 12000, 18000]`. Measurement running; not reviewed, not merged. |
+| `integration/w3-rank1` | `457fe845` | Wave 1 integrated. No full gate on this SHA. |
+| `task/w3-04-area-actions` | `42923ede` | V101-D52 implemented. Two old assertions are being updated (below). No independent test or review. |
+| `task/w3-05-rank1-play` | `96314063` | V101-D54, developer still working. Based on `457fe845` merged with `5d6f17d9`. No independent test or review. |
+
+**Pacing, bot, seed 11, at `44dae8ea`** (simulated 1x time plus 20 s per menu visit; not a human run)
+
+| Family | Level 30 (min) | Area 03 boss clear | Deaths | Status |
+|---|---|---|---|---|
+| wand | 136.8 | 69.9 min | 0 | done, inside 130-160 |
+| sword | - | 75.7 min | 2 in Area 01 | running |
+| slingshot | - | - | - | running |
+| gloves, dagger | - | - | - | NOT_RUN |
+
+If a family is missing, run its case in `tests/measure/V101_LOOP_PACING` (one Godot process each, about 95 minutes under load). Docs on `task/w2-pacing` that say "2.3-2.5 h measured by bot" were written before this measurement and must be corrected to the real figures.
+
+**Decisions made in this run (orchestrator, reversible)**
+
+- Wave 2 code was started on isolated task branches before the W2 gate, to save time. Nothing from it may be integrated until V101-D45 is met (W2 reviewed, full gate PASS).
+- D52 is applied literally: `MAX_IMPACTS` is 18 for contact and split plans too, because Hundred/Thousand Fists are melee contact (12 and 18 impacts) and Flurry splits one total over 6 hits. Two old assertions encoded the former limit of 3 and move to the new bound: the `[2,3,4,5]` case in `test_action_delivery.gd` and `impact_share(32, 4, 0)` in `test_pre_defense_action_math.gd`. No other old oracle may change for W3-04.
+- W3-05 also owns `v101_conquest_rewards.gd`, `bounty_service.gd`, `loop_delivery.gd` (one line) and `bounty_catalog.gd`, because they rejected or skipped Rank I.
+
+**Next, in order**
+
+1. Finish the pacing table and doc figures; independent review of `1cb06e37..task/w2-pacing`.
+2. Merge into `integration/w2-close`; full gate on that SHA.
+3. If PASS and no must-fix: merge into local `main`. The owner decides about pushing `main`.
+4. Merge `main` into `integration/w3-rank1`; full gate.
+5. W3-04 part A: exact-SHA Tester and Reviewer, then part B (typed status, D53). W3-05: the same. W3-06 starts after W3-05 is integrated.
+
+**Checks in a cloud session:** `python tools/bootstrap/setup.py --engine`, then `python tools/bootstrap/check.py --output <dir outside the repo>`. New W3 test scripts must be registered in `tools/bootstrap/suites.json` by the Integrator: `tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd` and `tests/integration/V101_LOOP_RANK1/test_rank1_play.gd`. `V101_LOOP_DIRECTOR_LIVE` and `V101_W1_ACTIONS` can hit the 120 s deadline on a loaded machine; re-run them alone, never raise the deadline.
+
+**New open owner question:** a Rank I character's menu card still reads "BASE". Show the profession name instead?
+
+## W3 start session (2026-12-23, late evening)
 
 Stopped on the owner's request. No agent of this session is still running. Everything is local; nothing was pushed.
 
