@@ -7,6 +7,9 @@ static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dicti
 		receipts: Array[Dictionary], table: LevelingTable, capture: V101ConquestRewards.W2ExpCapture,
 		session: CombatSession, step: StepResult, player: ActorRef) -> Dictionary:
 	var bank: Dictionary = before["mastery_by_family"].duplicate(true)
+	var rank := StringName(before["rank_id"])
+	var career: StringName = career_family(StringName(before.get("class_id", "base"))) \
+		if rank == AttributeAllocation.RANK_1 else &""
 	if (capture == null or session == null or step == null or player == null or not step.ran
 			or session.generation() != step.generation or session.attempt_id() != step.attempt_id
 			or player.generation != step.generation or player.actor_id <= 0
@@ -14,10 +17,12 @@ static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dicti
 			or StringName(after["character_id"]) != step.character_id
 			or int(before["attempt_counter"]) != step.attempt_id
 			or int(after["attempt_counter"]) != step.attempt_id
-			or before["rank_id"] != "base" or after["rank_id"] != "base"):
+			or (rank != AttributeAllocation.BASE and rank != AttributeAllocation.RANK_1)
+			or StringName(after["rank_id"]) != rank):
 		return bank
 	var accepted := capture.entries()
-	if not _matches_awarded_exp(before, after, claims, receipts, table, accepted):
+	var cap := AttributeAllocation.RANK_1_CAP if rank == AttributeAllocation.RANK_1 else AttributeAllocation.BASE_CAP
+	if not _matches_awarded_exp(before, after, claims, receipts, table, accepted, cap):
 		return bank
 	for index: int in accepted.size():
 		var entry: V101ConquestRewards.W2AcceptedExp = accepted[index]
@@ -29,7 +34,7 @@ static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dicti
 		if evidence.get("spawn_id") != entry.key.spawn_id:
 			continue
 		var scope := V101WeaponMasteryRules.Scope.create(step.character_id,
-			step.attempt_id, AttributeAllocation.BASE, entry.award.new_level)
+			step.attempt_id, rank, entry.award.new_level, career)
 		var checked := ValidationResult.new()
 		var already_paid: bool = before["reward_claim_ids"].has(entry.key.to_string_key())
 		var credit := V101WeaponMasteryRules.plan_credit(scope, bank,
@@ -40,12 +45,20 @@ static func reconcile(before: Dictionary, after: Dictionary, claims: Array[Dicti
 	return bank
 
 
+## The one trial family of a profession: its Rank I career (V101-D54). Empty for Base.
+static func career_family(class_id: StringName) -> StringName:
+	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		if V101ItemTemplate.FAMILY_CLASSES.get(family) == class_id:
+			return family
+	return &""
+
+
 ## Match the untouched original results to the committed ordinary XP arc
 ## before using any of the optional information. Never recreate an award.
 static func _matches_awarded_exp(before: Dictionary, after: Dictionary, claims: Array[Dictionary],
 		receipts: Array[Dictionary], table: LevelingTable,
-		accepted: Array[V101ConquestRewards.W2AcceptedExp]) -> bool:
-	if (table == null or table.max_level != AttributeAllocation.BASE_CAP
+		accepted: Array[V101ConquestRewards.W2AcceptedExp], cap: int) -> bool:
+	if (table == null or table.max_level != cap
 			or accepted.size() != claims.size() or accepted.size() != receipts.size()):
 		return false
 	var level: int = int(before["level"])

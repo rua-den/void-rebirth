@@ -76,10 +76,9 @@ static func grant(row: Dictionary, ids: Array[String]) -> Array[Dictionary]:
 			var balance := int(wallet[coin])
 			paid[coin] = mini(int(entry[coin]), SaveWireNumbers.MAX_SAFE_INTEGER - balance)
 			wallet[coin] = str(balance + paid[coin])
-		var sp: int = entry["sp"] if row.get("rank_id") == String(AttributeAllocation.RANK_1) else 0
-		row["skill_points"] = int(row.get("skill_points", 0)) + sp
 		events.append({"type": "milestone_unlocked", "id": id, "label": entry["label"],
-			"reward": {"gold": paid["gold"], "cogs": paid["cogs"], "sp": sp, "title": entry["title"]}})
+			# V101-D50: skill points are derived from level and clears, never granted here.
+			"reward": {"gold": paid["gold"], "cogs": paid["cogs"], "sp": 0, "title": entry["title"]}})
 	if not events.is_empty():
 		owned.sort()
 		row["collection"] = {"milestones": owned}

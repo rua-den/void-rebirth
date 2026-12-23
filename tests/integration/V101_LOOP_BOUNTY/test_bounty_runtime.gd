@@ -303,7 +303,7 @@ static func _make_rank1(row: Dictionary) -> void:
 	_area_01_cleared(row)
 
 
-func test_rank_one_claims_and_opens_what_is_left_but_draws_nothing() -> void:
+func test_rank_one_claims_and_opens_what_is_left_and_draws_replacements() -> void:
 	if not _guard():
 		return
 	var game := _boot(30, func(row: Dictionary) -> void:
@@ -312,16 +312,16 @@ func test_rank_one_claims_and_opens_what_is_left_but_draws_nothing() -> void:
 	var model := game.get_read_model()
 	assert_false(game._v101.has_selected_base())
 	assert_eq(model["loop_goals"]["claimable_bounty"]["id"], "bty_1")
-	assert_false(model["bounty_board"]["can_reroll"])
+	assert_true(model["bounty_board"]["can_reroll"])
 	assert_false(model["milestones"].is_empty())
 	var gold := _gold(game)
 	assert_true(_command(game, &"claim", "bty_1").accepted, game.last_message)
 	assert_eq(_gold(game), gold + 100)
-	assert_eq(_block(game)["active"][0]["template"], BountyBoard.SPENT)
+	assert_ne(_block(game)["active"][0]["template"], BountyBoard.SPENT)
 	assert_eq(_block(game)["active"].size(), 3)
 	assert_false(_command(game, &"claim", "bty_1").accepted)
 	assert_false(_command(game, &"claim", _block(game)["active"][0]["bounty_id"]).accepted)
-	assert_false(_command(game, &"reroll", _block(game)["active"][0]["bounty_id"]).accepted)
+	assert_true(_command(game, &"reroll", _block(game)["active"][0]["bounty_id"]).accepted)
 	assert_true(_command(game, &"open_chest", "chest_1").accepted, game.last_message)
 	assert_eq(_block(game)["chest_queue"], [])
 	var block := _block(game).duplicate(true)

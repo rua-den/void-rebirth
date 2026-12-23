@@ -32,6 +32,7 @@ class BoundLoadout extends RefCounted:
 	var primary: EffectivePrimarySnapshot
 	var final_stats: StatBlock
 	var mastery: W2MasteryCombatStamp
+	var class_id: StringName = &"base"
 
 	func player_spawn(character: StringName, level: int, position: Vector2) -> ActorSpawn:
 		if (not V101ItemTemplate.valid_id(character) or primary == null or primary.family_id() != family
@@ -42,7 +43,7 @@ class BoundLoadout extends RefCounted:
 		spawn.team = Combatant.Team.PLAYER
 		spawn.definition_id = &"base"
 		spawn.character_id = character
-		spawn.profile = V101W1BattleContent.w2_base_profile()
+		spawn.profile = V101W2PlaytestPolicy.stat_profile(class_id)
 		spawn.level = level
 		spawn.position = position
 		spawn.radius = FixtureCombatTables.radius(&"warrior")
@@ -244,7 +245,7 @@ static func actions_for_family(family: StringName, diag: ValidationResult) -> Ar
 func compile_loadout(family: StringName, level: int, allocation: AttributeAllocation,
 		item_rows: Array[TypedStatContribution], class_rules: Array[AttributeScalingRule],
 		family_rules: Array[AttributeScalingRule], diag: ValidationResult,
-		mastery: W2MasteryCombatStamp = null) -> BoundLoadout:
+		mastery: W2MasteryCombatStamp = null, class_id: StringName = &"base") -> BoundLoadout:
 	if not _ready():
 		_problem(diag, "binding", "No approved W2 playtest starter table is bound.")
 		return null
@@ -270,17 +271,24 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 	rows.append_array(combat)
 	if not diag.is_valid():
 		return null
-	var stats := StatCalculator.calculate_v101(V101W1BattleContent.w2_base_profile(), level, rows, diag)
+	var stats := StatCalculator.calculate_v101(stat_profile(class_id), level, rows, diag)
 	if stats == null or not diag.is_valid():
 		return null
 	var out := BoundLoadout.new()
 	out.family = family
+	out.class_id = class_id
 	out.actions = actions
 	out.rows = rows
 	out.primary = primary
 	out.final_stats = stats
 	out.mastery = mastery.duplicate_stamp() if mastery != null else null
 	return out
+
+
+## The W2 growth profile; a Rank I class adds its own growth from Lv.31 (V101-D48).
+static func stat_profile(class_id: StringName) -> ClassStatProfile:
+	return V101ClassCatalog.profile(class_id) if V101ClassCatalog.has_class(class_id) \
+		else V101W1BattleContent.w2_base_profile()
 
 
 func _ready() -> bool:

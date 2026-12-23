@@ -165,8 +165,12 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 	var selected := StringName(profile.get("last_character_id", ""))
 	var candidate := profile.duplicate(true)
 	var row: Dictionary = candidate.get("characters", {}).get(String(selected), {})
-	if row.is_empty() or row.get("rank_id") != "base":
-		_problem(diag, "batch.selection", "Selected Base record required.")
+	var rank := StringName(row.get("rank_id", ""))
+	if rank != AttributeAllocation.BASE and rank != AttributeAllocation.RANK_1:
+		_problem(diag, "batch.selection", "Selected Base or Rank I record required.")
+		return {}
+	if table.max_level != ExpFixtureData.for_rank(table, rank).max_level:
+		_problem(diag, "batch.table", "The leveling table must carry the record's rank cap.")
 		return {}
 	if pilot._first_loot_enabled:
 		var settings: Variant = candidate.get("settings")
@@ -175,7 +179,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			_problem(diag, "batch.first_loot", "The authored pilot requires the verified first-loot policy state.")
 			return {}
 	var record := ProgressionRecord.from_dict(row, table, diag)
-	var allocation := AttributeAllocation.restore(int(row["level"]), &"base",
+	var allocation := AttributeAllocation.restore(int(row["level"]), rank,
 		int(row["earned_attribute_points"]), row["attribute_allocations"],
 		int(row["unspent_attribute_points"]), diag)
 	if record == null or allocation == null or not diag.is_valid():
@@ -314,8 +318,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			captured.append(accepted)
 	if events.is_empty():
 		return {}
-	if record.level != original_level and not allocation.grant_levels(original_level, record.level, &"base"):
-		_problem(diag, "batch.level", "Invalid Base level transition.")
+	if record.level != original_level and not allocation.grant_levels(original_level, record.level, rank):
+		_problem(diag, "batch.level", "Invalid level transition.")
 		return {}
 	row["level"] = record.level
 	row["exp"] = record.exp_points

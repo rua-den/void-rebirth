@@ -287,10 +287,10 @@ func _prepare_playable_base_alternate() -> bool:
 
 
 func _use_base_alternate(promoted: Dictionary, passive_hashes: Array[String]) -> void:
-	_assert_rank_readonly()
+	_assert_rank_menu()
 	var choice := _control("Select_char_2") as Button
-	assert_not_null(choice, "Rank read-only must not strand existing playable Base.")
-	assert_null(_control("Select_char_1"), "The Rank character is not a Base alternative.")
+	assert_not_null(choice, "Rank I must not strand the other playable Base.")
+	assert_not_null(_control("Select_char_1"), "The Rank I character is on the roster.")
 	assert_eq(_hashes(), passive_hashes)
 	assert_eq(_runtime.snapshot(), promoted)
 	if choice == null or not await _click("Select_char_2"):
@@ -302,7 +302,7 @@ func _use_base_alternate(promoted: Dictionary, passive_hashes: Array[String]) ->
 	var switched := _hashes()
 	assert_ne(switched[0], passive_hashes[0])
 	assert_eq(switched[1], passive_hashes[0], "Ordinary selection rotates the previously valid Rank primary.")
-	assert_null(_control("Select_char_1"), "Base roster must not offer an unreachable Rank card.")
+	assert_not_null(_control("Select_char_1"), "The Rank I character stays selectable.")
 	assert_not_null(_control("MenuInventory"))
 	assert_true(_game.get_read_model().can_start)
 	if not await _click("StartRun"):
@@ -326,6 +326,18 @@ func _use_base_alternate(promoted: Dictionary, passive_hashes: Array[String]) ->
 	assert_eq(_runtime.snapshot().characters.char_1, promoted.characters.char_1)
 	assert_eq(_runtime.snapshot().characters.char_2.equipment, promoted.characters.char_2.equipment)
 	assert_not_null(_control("MenuInventory"))
+	# The Rank I card is picked and started with the ordinary menu buttons.
+	if not await _click("Select_char_1"):
+		return
+	assert_eq(_runtime.selected_id(), &"char_1")
+	_assert_rank_menu()
+	if not await _click("StartRun"):
+		return
+	_game.clock().process_window_frame(0.0, false)
+	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)
+	assert_gt(_game.session.host().actor_state(_game.director.player).max_hp(), 0)
+	assert_eq(_runtime.selected_row()["rank_id"], "rank_1")
+	await _click("ReturnToMenu")
 
 
 func _open_offer() -> bool:
@@ -390,23 +402,23 @@ func test_menu_footer_stays_on_screen_in_tall_states_at_720p_and_1080p() -> void
 		_assert_actions_fit("back at Base %s" % str(size), ["StartRun", "MenuInventory", "OpenSkillTree", "OpenFirstAdvancement"])
 
 
-func _assert_rank_readonly() -> void:
+func _assert_rank_menu() -> void:
 	var model := _game.get_read_model()
-	assert_eq(model["class_id"], "warrior")
+	# V101-D54: Rank I uses the normal menu; promotion is not offered twice.
+	assert_eq(model["class_id"], "base")
+	assert_eq(model["profession"], "warrior")
 	assert_eq(model["rank_id"], "rank_1")
 	assert_eq(model["level"], 30)
-	assert_eq(model["exp_to_next"], -1)
-	assert_false(model["can_start"])
-	assert_false(model["equipment_editable"])
-	for name: String in ["StartRun", "MenuInventory", "OpenFirstAdvancement", "FirstAdvancementProfessions"]:
+	assert_eq(model["exp_to_next"], 115500)
+	assert_true(model["can_start"])
+	assert_true(model["equipment_editable"])
+	for name: String in ["StartRun", "MenuInventory"]:
+		assert_not_null(_control(name), name)
+	for name: String in ["OpenFirstAdvancement", "FirstAdvancementProfessions"]:
 		assert_null(_control(name), name)
-	var class_label := _control("RankIProfession") as Label
-	assert_not_null(class_label)
-	if class_label != null:
-		assert_eq(class_label.text, "Warrior")
 
 
-func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() -> void:
+func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_rank_menu() -> void:
 	if not _guard() or not _seed():
 		return
 	var args := _editor_args()
@@ -512,7 +524,7 @@ func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_read_only(
 	assert_eq(_hashes(), base_disk)
 	if not await _click("ConfirmFirstAdvancement"):
 		return
-	_assert_rank_readonly()
+	_assert_rank_menu()
 	_assert_footer_fits("Rank I committed")
 	_assert_actions_fit("Rank I committed", [])
 	var committed := _hashes()
@@ -528,8 +540,8 @@ func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_read_only(
 	await _unmount()
 	if not await _mount(args):
 		return
-	_assert_rank_readonly()
-	assert_eq(_hashes(), committed, "Cold read-only view must not touch either valid save.")
+	_assert_rank_menu()
+	assert_eq(_hashes(), committed, "A cold Rank I menu must not touch either valid save.")
 	assert_eq(_runtime.snapshot(), expected)
 	for path: String in DIRS:
 		if path != DIRECTORY:
