@@ -217,8 +217,8 @@ func test_retry_farm_and_the_base_area_unlock_rules() -> void:
 		return
 	var game := _promote(&"warrior")
 	game = _edit(game, func(row: Dictionary) -> void:
-		row["world_progress"]["areas"]["area_02"] = {"next_wave": 21, "cleared": false, "boss_clears": 0}
-		row["world_progress"]["areas"]["area_03"] = {"next_wave": 21, "cleared": false, "boss_clears": 0}
+		row["world_progress"]["areas"]["area_02"] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
+		row["world_progress"]["areas"]["area_03"] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 		row["world_progress"]["area_unlocks"] = ["area_01", "area_02"])
 	assert_false(game.select_area(&"area_03").accepted, "Area 02 is not cleared")
 	assert_true(game.select_area(&"area_02").accepted, game.last_message)
