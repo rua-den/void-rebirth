@@ -221,13 +221,23 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	return menu_inventory_button
 
 
-## Reserved place for a later control. It takes no room until something is put in it.
+## Reserved place for a later control. It takes room only while it holds a visible one.
 static func _slot(slot_name: String) -> VBoxContainer:
 	var slot := VBoxContainer.new()
 	slot.name = slot_name
 	slot.visible = false
-	slot.child_entered_tree.connect(func(_child: Node) -> void: slot.visible = true)
+	slot.child_entered_tree.connect(func(child: Node) -> void:
+		(child as Control).visibility_changed.connect(_follow_slot.bind(slot))
+		_follow_slot(slot))
+	slot.child_exiting_tree.connect(func(child: Node) -> void:
+		(child as Control).visibility_changed.disconnect(_follow_slot.bind(slot))
+		_follow_slot(slot, child))
 	return slot
+
+
+static func _follow_slot(slot: Control, leaving: Node = null) -> void:
+	slot.visible = slot.get_children().any(func(child: Node) -> bool:
+		return child != leaving and (child as Control).visible)
 
 
 ## A locked Rank I stays reachable (the picker explains the requirement) but reads as secondary.
