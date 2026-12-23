@@ -216,7 +216,7 @@ Fight targets are balance-simulation gates (P1/P2/P3), not promises.
 | 2 | 60% | Summons **4 Spitters** (A02 row, wave 15 scaling) at the four edges once. Bile Lob every 240 ticks. |
 | 3 | 25% | Enrage: attack ticks 75→55, Bile Lob 5 circles. |
 - Counterplay: leave puddles (idle movement), kill Spitters with Splash or ranged.
-- First clear: **one guaranteed Silver T1 item** from the A02 boosted pool (§5.4) (EXT-51), +300 gold, +60 cogs. Unlocks A03 at Lv.20. **Status 2026-12-23: gold and cogs are live; the Silver item is not granted by any build yet, even with room in the Pack (see §5.8).**
+- First clear: **one guaranteed Silver T1 item** from the A02 boosted pool (§5.4) (EXT-51), +300 gold, +60 cogs. Unlocks A03 at Lv.20. **Status 2026-12-23: gold, cogs and the Silver item are live. The item waits as a chest on the Bounty Board until the player opens it (see §5.8). The area boost on its roll is not applied yet.**
 
 ### 3.3 Quarry Colossus (A03, Foundation Boss if EXT-05 is confirmed)
 | Phase | Enters at | Mechanics |
@@ -225,7 +225,7 @@ Fight targets are balance-simulation gates (P1/P2/P3), not promises.
 | 2 | 50% | **Shield Wall**: summons 2 Shieldbearers (A03 row, wave 20 scaling); frontal reduction 70% while any summoned Shieldbearer lives. Slam every 300 ticks. |
 | 3 | 20% | Slam radius 140, Exposed shortened to 90 ticks. |
 - Counterplay: hold the weapon active for Exposed (auto-skill rule EXT-50), kill Shieldbearers to drop the wall.
-- First clear: Foundation completion (if EXT-05), one guaranteed Silver T1 item, +600 gold, +120 cogs. Base characters see the Rank I choice once Lv.30 (W2 flow). Unlocks A04 for Rank I at Lv.30. **Status 2026-12-23: gold and cogs are live; the Silver item is not granted by any build yet, even with room in the Pack (see §5.8).**
+- First clear: Foundation completion (if EXT-05), one guaranteed Silver T1 item, +600 gold, +120 cogs. Base characters see the Rank I choice once Lv.30 (W2 flow). Unlocks A04 for Rank I at Lv.30. **Status 2026-12-23: gold, cogs and the Silver item are live. The item waits as a chest on the Bounty Board until the player opens it (see §5.8). The area boost on its roll is not applied yet.**
 
 ### 3.4 Ember Khan (A04)
 | Phase | Enters at | Mechanics |
@@ -411,7 +411,7 @@ Dropped only in A08: Herald first clear 2, Herald repeat kill 1 (100%), A08 elit
 
 - First ordinary drop guarantee: **unchanged** (W2 lock, Area 01 behavior; it is consumed once per character, wherever the first eligible ordinary kill happens).
 - Boss first-clear guaranteed item (A02–A08): if the Pack is full it goes to the **Unclaimed queue** (max 5, shared with Milestone Chests, parent plan) instead of being lost; ordinary and repeat-boss equipment offers still follow the W2 full-Pack loss rule.
-  - **Deferred (2026-12-23).** The save has no unclaimed-item store and no per-area claimed marker. A later build that adds them must treat every Area 02/03 that is already `cleared` without a claimed marker as still owed one item, exactly once.
+  - **Implemented (2026-12-23).** A claimed marker per area grants the item exactly once. Every Area 02/03 already `cleared` without a marker is still owed one item. Loading does not write the save; the chest is queued by the Loop Director or by the first Bounty Board command. A Rank I character has no Bounty Board entry in the menu yet, so an owed item stays saved until that UI exists.
 - Skill Book pity: §5.6. No pity for Gold quality (would change the locked 5/55 boss odds).
 
 ### 5.9 Full-Pack behavior per reward type

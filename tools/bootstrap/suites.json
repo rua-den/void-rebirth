@@ -707,6 +707,36 @@
         "tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_route.gd",
         "tests/scenarios/V101_LOOP_AREA_LIVE/test_live_area_rules.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_ELITES",
+      "scripts": [
+        "tests/integration/V101_LOOP_ELITES/test_elite_affix_primitives.gd",
+        "tests/integration/V101_LOOP_ELITES/test_elite_isolation.gd",
+        "tests/integration/V101_LOOP_ELITES/test_elite_lifecycle.gd",
+        "tests/integration/V101_LOOP_ELITES/test_elite_persistence.gd",
+        "tests/integration/V101_LOOP_ELITES/test_elite_rewards.gd",
+        "tests/unit/V101_LOOP_ELITES/test_elite_affixes.gd",
+        "tests/unit/V101_LOOP_ELITES/test_elite_rate.gd",
+        "tests/unit/V101_LOOP_ELITES/test_elite_view.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_MILESTONES",
+      "scripts": [
+        "tests/unit/V101_LOOP_MILESTONES/test_milestones.gd",
+        "tests/integration/V101_LOOP_BOUNTY/test_milestone_runtime.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_BOUNTY",
+      "scripts": [
+        "tests/integration/V101_LOOP_BOUNTY/test_bounty_input.gd",
+        "tests/integration/V101_LOOP_BOUNTY/test_bounty_runtime.gd",
+        "tests/integration/V101_LOOP_BOUNTY/test_bounty_screen.gd",
+        "tests/integration/V101_LOOP_BOUNTY/test_first_clear_item.gd",
+        "tests/unit/V101_LOOP_BOUNTY/test_bounty_board.gd"
+      ]
     }
   ]
 }
