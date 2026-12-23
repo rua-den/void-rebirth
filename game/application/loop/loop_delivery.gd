@@ -438,6 +438,8 @@ func _deliver(effect: State.Effect, before: State) -> void:
 			_countdown_ticks = 0.0
 			announced.emit({"type": "loop_retry_countdown", "ticks_left": effect.ticks,
 				"death_streak": state.death_streak})
+		&"auto_claim_bounties":
+			_runtime.auto_claim_bounties()
 		&"retry", &"farm_retry":
 			_queue(&"retry", state.area_id, before)
 		&"fallback", &"farm_demote":
@@ -455,7 +457,7 @@ func _deliver(effect: State.Effect, before: State) -> void:
 			announced.emit({"type": "loop_advance_banner", "from_area": String(effect.area_id),
 				"to_area": String(effect.target_area_id), "ticks_left": effect.ticks})
 	# `checkpoint`, `record_boss_clear` and the farm that follows a clear already happen in the
-	# existing run (ConquestRun schedules them). Bounty and merchant effects belong to later work.
+	# existing run (ConquestRun schedules them). Merchant effects belong to later work.
 
 
 func _queue(kind: StringName, area: StringName, rollback: State) -> void:

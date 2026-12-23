@@ -422,6 +422,7 @@ func get_read_model() -> Dictionary:
 		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_base():
 			model["attribute_allocations"] = row["attribute_allocations"]
 			model["unspent_attribute_points"] = row["unspent_attribute_points"]
+		model.merge(_v101.loop_reward_model(app_state == AppState.MENU), true)
 		if app_state == AppState.MENU and show_progress:
 			# Read-only skill-tree preview facts from the existing profile row (menu only, detached copies).
 			var mastery: Variant = row.get("mastery_by_family", {})
@@ -616,6 +617,8 @@ func _start_run(expected_revision: int, kind: StringName = &"", reserved: int = 
 		# Recorded before the reservation so its durable write carries the new loop state.
 		previous_loop = loop.capture()
 		loop.commit_start(plan)
+	if _v101 != null and reserved == 0:
+		_v101.draw_bounties() # The reservation write carries the new board.
 	var reservation: Dictionary = {"ok": true, "attempt_id": reserved} if reserved > 0 \
 		else _reserve_attempt(selected_class_id)
 	if not reservation.ok:
@@ -712,6 +715,7 @@ func _return_to_menu() -> Dictionary:
 	var captured: Dictionary = {} if loop == null else loop.capture()
 	if loop != null:
 		loop.menu()
+	_v101.auto_claim_bounties()
 	if not _checkpoint("return_to_menu").succeeded():
 		if loop != null:
 			loop.recover(captured)
@@ -1034,6 +1038,20 @@ func _allocate_base_attribute(attribute: StringName, character: StringName, revi
 	last_message = "Attribute point allocated"
 	_publish_state()
 	return _accept()
+
+
+## Bounty Board commands (menu only): &"draw", &"claim", &"reroll", &"open_chest".
+func bounty_command(operation: StringName, id: String, character: StringName, revision: int) -> Dictionary:
+	if _v101 == null or not _initialized or app_state != AppState.MENU:
+		return _reject(&"bounty", &"not_menu")
+	return _run_lifecycle_command(func() -> Dictionary:
+		var diag := ValidationResult.new()
+		if not _v101.menu_bounty(operation, id, character, revision, true, diag):
+			last_message = diag.issues[0].message if not diag.issues.is_empty() else "Bounty action failed."
+			_publish_state()
+			return _reject(&"bounty", &"rejected")
+		_publish_state()
+		return _accept())
 
 
 func _v101_rejection(operation: StringName, diag: ValidationResult) -> Dictionary:
@@ -1500,6 +1518,10 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 	if loop != null and event.type in [ConquestEvent.WAVE_COMPLETED, ConquestEvent.CONQUEST_COMPLETED]:
 		loop.observe(event.type, event.wave, director.run.farm)
 	if _v101 != null:
+		if event.type == ConquestEvent.RUN_FAILED:
+			_v101.note_run_death()
+		elif event.type == ConquestEvent.WAVE_COMPLETED and director.run.farm:
+			_v101.note_farm_cycle(_running_area_id(), director.run.wave_tick)
 		if _uses_areas() and event.type == ConquestEvent.WAVE_COMPLETED and not director.run.farm:
 			_record_run_event(event) # The boss wave is refused here and recorded by its conquest.
 		if _v101.has_reward_pilot() and event.type == ConquestEvent.WAVE_COMPLETED:

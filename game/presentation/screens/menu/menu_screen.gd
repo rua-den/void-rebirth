@@ -10,6 +10,7 @@ const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
+const BountyScreen = preload("res://game/presentation/screens/bounty/bounty_screen.gd")
 
 const COLUMN_GAP: int = 64
 const CLASS_WIDTH: float = 500.0
@@ -211,6 +212,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
 	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
+	BountyScreen.add_entry(hero_panel, widgets, model, profile_ready, actions)
 	return menu_inventory_button
 
 
