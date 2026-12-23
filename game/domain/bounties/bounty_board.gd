@@ -9,6 +9,13 @@ const CLAIMS_PER_CHEST: int = 5
 ## Holds the place of a card claimed by a character that draws no more (Rank I). The closed v4
 ## block keeps three cards and forbids a claimed id among them.
 const SPENT: String = "spent"
+## Areas whose boss owes one Silver item on its first clear (WORLD_AND_LOOT 3.2, 3.3). It waits
+## in the shared chest queue (5.8, 5.9).
+const FIRST_CLEAR_AREAS: Array[String] = ["area_02", "area_03"]
+const FIRST_CLEAR_CHEST: String = "first_clear_"
+## Recorded in `collection.milestones` with the chest, so it is queued exactly once. It is not a
+## catalog milestone: it pays nothing and is never listed.
+const FIRST_CLEAR_MARKER: String = "ms.first_clear_item."
 
 
 ## Fills an empty board. The very first card of a character is always armory_trial (§10).
@@ -168,6 +175,35 @@ static func drain(block: Dictionary, band: int) -> void:
 		block["chest_serial"] = int(block["chest_serial"]) + 1
 		block["chest_queue"].append({"chest_id": "chest_%d" % int(block["chest_serial"]),
 			"band": band, "source": "bounty"})
+
+
+## Cleared areas whose item has not reached the queue yet, including clears of earlier builds.
+static func first_clears_owed(row: Dictionary) -> Array[String]:
+	var owed: Array[String] = []
+	var marks: Array = row["collection"]["milestones"]
+	for area: String in FIRST_CLEAR_AREAS:
+		if bool(row["world_progress"]["areas"].get(area, {}).get("cleared", false)) \
+				and not marks.has(FIRST_CLEAR_MARKER + area):
+			owed.append(area)
+	return owed
+
+
+## Queues what is owed while places are free; chest and marker change in the same row. A full
+## queue keeps the rest owed for the next safe transaction.
+static func queue_first_clears(row: Dictionary) -> bool:
+	var queue: Array = row["loop"]["bounties"]["chest_queue"]
+	var marks: Array = row["collection"]["milestones"].duplicate()
+	var queued := false
+	for area: String in first_clears_owed(row):
+		if queue.size() >= V101LoopSaveBlocks.MAX_CHEST_QUEUE:
+			break
+		queue.append({"chest_id": FIRST_CLEAR_CHEST + area, "band": band_of(area), "source": "milestone"})
+		marks.append(FIRST_CLEAR_MARKER + area)
+		queued = true
+	if queued:
+		marks.sort()
+		row["collection"] = {"milestones": marks}
+	return queued
 
 
 static func band_of(area_id: String) -> int:

@@ -201,6 +201,7 @@ func initialize(initial_seed: int) -> SaveLoadResult:
 		return loaded
 	_publish(candidate, owner, 1, true)
 	_loaded_revision = 1 if loaded.status == SaveLoadResult.STATUS_LOADED else 0
+	queue_first_clear_chests()
 	return loaded
 
 
@@ -340,6 +341,7 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 	if not saved.succeeded():
 		return false
 	_publish(candidate, _items, _revision + 1, true)
+	queue_first_clear_chests()
 	return true
 
 
@@ -447,6 +449,7 @@ func menu_salvage_pack(id: StringName, expected_character: StringName, expected_
 	candidate.merge(fields, true)
 	var unlocked := _grant_milestones(row, ["ms.first_salvage"])
 	_note_board(row, {"type": "salvage"})
+	_queue_first_clears(row)
 	if not _commit_menu_update(candidate, staged, expected_revision, diag):
 		return false
 	_announce_loop(unlocked)
@@ -1430,6 +1433,7 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	var next_row: Dictionary = candidate["characters"][String(selected_id())]
 	var accepted := _loop_fields(next_row)
 	var unlocked := _grant_milestones(next_row, MilestoneRules.transitions(_stored_row(), next_row))
+	_queue_first_clears(next_row) # The promised item is recorded with the clear that earns it.
 	# The boss wave reports twice: as a wave here, then as the accepted clear with its unlocks.
 	_note_board(next_row, {"type": "wave", "area": String(area_id), "wave": wave, "farm": false}
 		if confirmed_unlocks.is_empty() else {"type": "boss", "area": String(area_id)})
@@ -1498,7 +1502,8 @@ func _loop_writable() -> bool:
 ## Publishes an in-memory loop change only when it is still a writable v4 record.
 func _publish_loop(candidate: Dictionary) -> bool:
 	var row: Dictionary = candidate["characters"][String(selected_id())]
-	if candidate == _profile or not V101LoopSaveBlocks.valid_loop(row["loop"], row["world_progress"]["area_unlocks"]):
+	if candidate == _profile or not V101LoopSaveBlocks.valid_loop(row["loop"], row["world_progress"]["area_unlocks"]) \
+			or not V101LoopSaveBlocks.valid_collection(row["collection"]):
 		return false
 	_publish(candidate, _items, _revision + 1)
 	return true
@@ -1514,6 +1519,21 @@ func draw_bounties() -> void:
 		_publish_loop(candidate)
 
 
+func _queue_first_clears(row: Dictionary) -> void:
+	if uses_w2_reward_playtest():
+		BountyBoard.queue_first_clears(row)
+
+
+## Menu load, character switch and the Director's claim points: whatever a cleared area still
+## owes enters the queue in memory; the next write carries chest and marker together.
+func queue_first_clear_chests() -> void:
+	if not _loop_writable():
+		return
+	var candidate := _profile.duplicate(true)
+	if BountyBoard.queue_first_clears(candidate["characters"][String(selected_id())]):
+		_publish_loop(candidate)
+
+
 ## Director auto-claim (every 10 Farm cycles and on Return to Menu): the same claim as the menu's,
 ## written by the following checkpoint together with its wallet and replacement card.
 func auto_claim_bounties() -> void:
@@ -1524,6 +1544,7 @@ func auto_claim_bounties() -> void:
 		var events := BountyService.claim(candidate["characters"][String(selected_id())], bounty_id, weapon_family())
 		if not events.is_empty() and _publish_loop(candidate):
 			_announce_loop(events)
+	queue_first_clear_chests()
 
 
 ## Durable Bounty Board menu commands: &"draw", &"claim", &"reroll" (id = bounty) and
@@ -1571,6 +1592,7 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 			return _bounty_issue(diag, "Unknown bounty command.")
 	if not diag.is_valid():
 		return false
+	_queue_first_clears(row) # A chest just opened may have freed the place an item waits for.
 	var written := ValidationResult.new()
 	if not _commit_menu_update(candidate, owner, expected_revision, written):
 		_bounty_issue(diag, "Could not save. Nothing changed; try again.")

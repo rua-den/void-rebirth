@@ -54,6 +54,10 @@ static func rewards(row: Dictionary, before: Dictionary, claims: Array[Dictionar
 static func claim(row: Dictionary, bounty_id: String, held_family: StringName) -> Array[Dictionary]:
 	var block: Dictionary = row["loop"]["bounties"]
 	var total := int(block["claimed_total"])
+	var label := ""
+	for entry: Dictionary in block["active"]:
+		if entry["bounty_id"] == bounty_id:
+			label = description(entry)
 	var claimed := BountyBoard.claim(block, bounty_id, facts(row, held_family), draws_cards(row))
 	var events: Array[Dictionary] = []
 	if claimed.is_empty():
@@ -61,7 +65,7 @@ static func claim(row: Dictionary, bounty_id: String, held_family: StringName) -
 	var wallet: Dictionary = row["wallet"]
 	for coin: String in ["gold", "cogs"]:
 		wallet[coin] = str(mini(SaveWireNumbers.MAX_SAFE_INTEGER, int(wallet[coin]) + int(claimed["reward"][coin])))
-	events.append({"type": "bounty_claimed", "id": bounty_id, "reward": claimed["reward"].duplicate()})
+	events.append({"type": "bounty_claimed", "id": bounty_id, "label": label, "reward": claimed["reward"].duplicate()})
 	events.append_array(MilestoneRules.grant(row, MilestoneRules.bounty_total(total, int(block["claimed_total"]))))
 	return events
 
@@ -109,6 +113,18 @@ static func open_chest(row: Dictionary, items: V101ProfileItems, character: Stri
 	var chest: Dictionary = block["chest_queue"].pop_at(at)
 	BountyBoard.drain(block, int(chest["band"]))
 	return {"items": staged, "item_id": String(staged.inventory(character).back()), "chest": chest}
+
+
+## "Hollow Marsh first clear" for a boss item, empty for a Bounty Board chest.
+static func chest_label(chest_id: String) -> String:
+	if not chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST):
+		return ""
+	return _area_name(chest_id.trim_prefix(BountyBoard.FIRST_CLEAR_CHEST)) + " first clear"
+
+
+static func _area_name(area_id: String) -> String:
+	var area := AreaCatalog.shared().find(StringName(area_id))
+	return area_id if area == null else area.display_name
 
 
 static func description(entry: Dictionary) -> String:
@@ -170,7 +186,11 @@ static func board(row: Dictionary, pack_size: int) -> Dictionary:
 			"complete": entry["state"] == "complete", "gold": entry["reward"]["gold"],
 			"cogs": entry["reward"]["cogs"], "spent": entry["template"] == BountyBoard.SPENT,
 			"rematch": entry["template"] == "boss_slayer" and cleared and entry["state"] == "active"})
-	return {"cards": cards, "chests": block["chest_queue"].duplicate(true),
+	var chests: Array = block["chest_queue"].duplicate(true)
+	for chest: Dictionary in chests:
+		chest["label"] = chest_label(String(chest["chest_id"]))
+	return {"cards": cards, "chests": chests,
+		"first_clear_waiting": BountyBoard.first_clears_owed(row).map(_area_name),
 		"pending_chests": int(block["pending_chests"]), "claimed_total": int(block["claimed_total"]),
 		"reroll_cost": BountyBoard.REROLL_GOLD, "can_reroll": draws_cards(row), "gold": int(row["wallet"]["gold"]),
 		"cogs": int(row["wallet"]["cogs"]), "pack_full": pack_size >= V101ProfileItems.PACK_CAPACITY}
@@ -201,8 +221,17 @@ static func goals(row: Dictionary) -> Dictionary:
 			ratio = fraction
 			milestone = {"id": entry["id"], "label": entry["label"], "progress": entry["progress"],
 				"target": entry["target"]}
+	var first_clears: Array[Dictionary] = []
+	for chest: Dictionary in block["chest_queue"]:
+		if String(chest["chest_id"]).begins_with(BountyBoard.FIRST_CLEAR_CHEST):
+			first_clears.append({"area_id": String(chest["chest_id"]).trim_prefix(BountyBoard.FIRST_CLEAR_CHEST),
+				"state": "queued"})
+	var owed := BountyBoard.first_clears_owed(row)
+	for area: String in owed:
+		first_clears.append({"area_id": area, "state": "waiting"})
 	return {"claimable_bounty": claimable_bounty, "best_bounty": best,
-		"unopened_chests": block["chest_queue"].size() + int(block["pending_chests"]),
+		"unopened_chests": block["chest_queue"].size() + int(block["pending_chests"]) + owed.size(),
+		"first_clear_items": first_clears,
 		"unspent_points": int(row.get("unspent_attribute_points", 0)) + int(row.get("skill_points", 0)),
 		"next_milestone": milestone}
 

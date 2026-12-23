@@ -264,11 +264,19 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 	_body.add_child(strip)
 	if board["chests"].is_empty():
 		strip.add_child(_widgets.styled_label("No chest waiting.", &"MutedLabel"))
+	var numbered := 0
 	for index: int in board["chests"].size():
 		var chest: Dictionary = board["chests"][index]
-		strip.add_child(_command("Chest_%d" % index, "OPEN CHEST %d" % (index + 1),
+		var named := String(chest["label"])
+		numbered += int(named.is_empty())
+		strip.add_child(_command("Chest_%d" % index, "OPEN CHEST %d" % numbered if named.is_empty() else
+				"OPEN  ·  " + named.to_upper(),
 			_send.bind(&"open_chest", String(chest["chest_id"]), character, revision),
 			board["pack_full"]))
+	for area_name: String in board["first_clear_waiting"]:
+		var waiting := _widgets.styled_label("%s first-clear item is waiting for a free place." % area_name, &"MutedLabel")
+		waiting.name = "FirstClearWaiting"
+		_body.add_child(waiting)
 	if int(board["pending_chests"]) > 0:
 		_body.add_child(_widgets.styled_label("%d more waiting for a free place." % board["pending_chests"], &"MutedLabel"))
 	if board["pack_full"] and not board["chests"].is_empty():
