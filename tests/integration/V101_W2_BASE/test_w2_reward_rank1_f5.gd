@@ -8,7 +8,7 @@ const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.V101_DIRECTORY, "user://saves/"]
 const DESIGN := Vector2i(1920, 1080)
-const WARNING := "In this preview the character becomes view-only after choosing: no runs, no Pack. Tap Cancel to keep playing Base."
+const WARNING := "The character keeps playing Areas 01-03 with its class weapons. Class skills are not available yet. Tap Cancel to stay Base."
 
 var _view: SubViewport
 var _main: Control
@@ -179,6 +179,7 @@ func _assert_visible_warning(physical_size: Vector2i) -> void:
 	if warning == null:
 		return
 	assert_eq(warning.text, WARNING)
+	assert_false(warning.text.contains("view-only"), "Rank I stays playable (V101-D54).")
 	assert_gt(warning.get_line_count(), 0)
 	assert_eq(warning.get_visible_line_count(), warning.get_line_count(), "Full translated warning fits.")
 	for name: String in ["FirstAdvancementReadOnlyWarning", "CancelFirstAdvancement", "ConfirmFirstAdvancement"]:
