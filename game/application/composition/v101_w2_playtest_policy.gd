@@ -172,7 +172,7 @@ func create_store(diag: ValidationResult) -> ProfileSaveStore:
 	if not _ready() or not diag.is_valid():
 		_problem(diag, "starters", "No approved W2 playtest starter table is bound.")
 		return null
-	return ProfileSaveStore.create_v101(_catalog, diag, save_directory())
+	return ProfileSaveStore.create_v101(_catalog, diag, save_directory(), V101SkillCatalog.save_projection())
 
 
 func save_directory() -> String:
