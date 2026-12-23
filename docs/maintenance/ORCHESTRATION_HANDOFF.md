@@ -26,6 +26,8 @@ Simulation CPU per 4x frame (4 ticks), Area 01 waves 27 to 30, level 5 Sword, fu
 | p99 frame | 21.7 and 23.6 ms | 17.1 and 18.7 ms |
 | Median kill step | 17.8 and 18.0 ms | 12.1 and 13.4 ms |
 
+Full gate at `ca220e2c`: `check.py` exit 0, 89 suites, 2,023 tests, all seven controls PASS (headless Linux). Later commits up to the merge change documentation only. Independent static reviews of the HUD, balance and VFX changes have no open must-fix. NOT_RUN: Windows, physical iGPU, rendered frame time, organic playthrough.
+
 **Remaining work, in order (plan approved by the owner: finish W2, then stop)**
 
 1. Reward step: about 12 to 13 ms per kill step remains, with p99 near 48 ms. Target: p99 frame at most 16.7 ms at 4x in Area 01 wave 29.
@@ -35,7 +37,7 @@ Simulation CPU per 4x frame (4 ticks), Area 01 waves 27 to 30, level 5 Sword, fu
 5. P1-WP13: organic 1x run from Lv.1 to Lv.30, 2 to 3 hours, no dead end. Off target: change only area XP multipliers.
 6. List old worktrees and branches; delete only after the owner approves (those worktrees are on the owner's Windows machine).
 
-Open nits from the 2026-12-23 reviews: the enrage wave, player bolt and arcane rings are not dimmed in reduced effects; painter-side dimming has no test; opening the Pack restarts the front toast's 4 s hold; the toast trace is empty while a toast is held; the planned Lv.60 Slingshot signature (SKILLS_AND_WEAPONS 5) still says 85% per arrow, to be confirmed by the owner before it is built. Slingshot and Dagger are still weak in Area 03 at levels 20 and 22.
+Open nits from the 2026-12-23 reviews: the enrage wave, player bolt and arcane rings are not dimmed in reduced effects; painter-side dimming has no test; opening the Pack restarts the front toast's 4 s hold; the toast trace is empty while a toast is held; the planned Lv.60 Slingshot signature (SKILLS_AND_WEAPONS 4) still says 85% per arrow, to be confirmed by the owner before it is built. Slingshot and Dagger are still weak in Area 03 at levels 20 and 22.
 
 Then stop and plan W3 with the owner, asking about each part before any code.
 
