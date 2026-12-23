@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t2_claws",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 anatomical right/left forked accessory alpha and endpoints preserved; known cells, pivots, signed scales, layers and single mirror unchanged. Separate W2 review candidate only.",
+  "provenance": "Original first-party built-in ImageGen edit, normalized to the established sprite; see source hash and exact preservation decisions.",
+  "visual_key": "weapon_brawler_t2_claws",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    358,
+    256
+  ],
+  "atlas_sha256": "6ffbeaad872541c4c1fcb7db43131e0f201a1b89045fb1eea04f33140c8226b4",
+  "parts": [
+    {
+      "part_id": "claws_r",
+      "role": "gear",
+      "file": "sprites/claws_r.png",
+      "size": [
+        179,
+        256
+      ],
+      "pivot_px": [
+        82,
+        78
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.2033898305084746,
+        0.2033898305084746
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "205fcc14ef91916f5bcf132b92039d3f0aaa5163efd89ae042dbad9645174556",
+      "rect": [
+        0,
+        0,
+        179,
+        256
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "205fcc14ef91916f5bcf132b92039d3f0aaa5163efd89ae042dbad9645174556"
+    },
+    {
+      "part_id": "claws_l",
+      "role": "gear",
+      "file": "sprites/claws_l.png",
+      "size": [
+        179,
+        256
+      ],
+      "pivot_px": [
+        96,
+        78
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.2033898305084746,
+        0.2033898305084746
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "paired_source": "Explicit anatomical off-hand mirror of single near-side original; not an independently drawn item.",
+      "source_sha256": "b00fccef51b5e71f65ee8e513c84e68389d939807f81a2419e1c31d53edca69f",
+      "rect": [
+        179,
+        0,
+        179,
+        256
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "b00fccef51b5e71f65ee8e513c84e68389d939807f81a2419e1c31d53edca69f"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "429ca3aaf437ef4b589b630a0872e4be228f9b3de99b6bdfadc59adebc81cf82",
+      "sha256": "429ca3aaf437ef4b589b630a0872e4be228f9b3de99b6bdfadc59adebc81cf82"
+    }
+  ]
+}

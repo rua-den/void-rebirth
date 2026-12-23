@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "brawler_t1_bronze_gauntlets_emberguard",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 anatomical right/left gloved-fist masks preserved; known cells, pivots, signed scales, layers and single mirror unchanged. Separate W2 review candidate only.",
+  "provenance": "Original first-party built-in ImageGen edit, normalized to the established sprite; see source hash and exact preservation decisions.",
+  "visual_key": "brawler_t1_bronze_gauntlets_emberguard",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    330,
+    213
+  ],
+  "atlas_sha256": "2137d967d0370666191ce32e2a201794ad181b302d19b084b2927fd07db37a50",
+  "parts": [
+    {
+      "part_id": "glove_r",
+      "role": "gear",
+      "file": "sprites/glove_r.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        89,
+        69
+      ],
+      "mount_id": "main_hand",
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "grip_required": true,
+      "source_sha256": "479388d4eaaeb774cc58c71b82990fa6caf0ac86af93e7fc549c632bbb3ae555",
+      "rect": [
+        0,
+        0,
+        165,
+        213
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "479388d4eaaeb774cc58c71b82990fa6caf0ac86af93e7fc549c632bbb3ae555"
+    },
+    {
+      "part_id": "glove_l",
+      "role": "gear",
+      "file": "sprites/glove_l.png",
+      "size": [
+        165,
+        213
+      ],
+      "pivot_px": [
+        75,
+        69
+      ],
+      "mount_id": "off_hand",
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "grip_required": true,
+      "source_sha256": "45f11c62c1075de8547164f15d3f87b582fa98954b4e2f610d2fe9f9fb2ae5e2",
+      "rect": [
+        165,
+        0,
+        165,
+        213
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "45f11c62c1075de8547164f15d3f87b582fa98954b4e2f610d2fe9f9fb2ae5e2"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "114df87c5fb909fb3331678088e9e3dbc4d8d722a4e8a3d4aefea6f27d15e787",
+      "sha256": "114df87c5fb909fb3331678088e9e3dbc4d8d722a4e8a3d4aefea6f27d15e787"
+    }
+  ]
+}

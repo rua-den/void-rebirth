@@ -1,0 +1,5 @@
+# gear_shared_t2_chest r02 · REVIEW_ONLY
+
+Shared class-neutral Tier 2 chest, visual candidate only. EXT-19, not weapon quality, no gameplay template ID. PROPOSED ART REGISTRATION, based on the verified runtime/rig/equipment_rig.gd Chestplate outer extent, not an approved skin: 65 by 46 logical units along/across the torso, chest existing stock marker (43, 0) on torso, upright source rotated +90 degrees into bone-local +X. One shell only; no shoulders/hands or arm geometry. Rig mirrors once; no bone, scale or socket changed.
+
+Anatomically shared chest, not tied to a class. No stat, roll, unlock, save or gameplay template ID. Stock rig has a single armor kit proxy, not this independent W2 slot. Style and fit require an actual Godot audition; no live equip, OS or performance PASS. R02 incorporates the independent R01 720p readability finding: two separately generated views, face-on deep-cut neckline and bolder V on the UI icon, simplified near-side chest panel with the same existing socket and authored footprint.

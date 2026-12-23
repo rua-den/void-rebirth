@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "assassin_t1_bronze_shadow_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 part registration reused without changing cell, grip, offset, signed scale, layer or mirror. One complete newly generated cutout, cleaned, uniformly scaled and translated to prior grip.",
+  "provenance": "Original first-party ImageGen revision of VOID R01, normalized without socket changes; no owner reference pixels.",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        47.51,
+        148.41
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "mirror_policy": "rig_once",
+      "layer_role": "weapon_front",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "leave",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 exact-ID glyph; no rig, world mount, atlas or tier.",
+  "provenance": "Original manually authored vector and deterministic raster for VOID REBIRTH.",
+  "visual_key": "leave",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "102f2f852ac1343972469d5d3472224c480259138f5ad067b91efcf45f6fb780",
+      "sha256": "102f2f852ac1343972469d5d3472224c480259138f5ad067b91efcf45f6fb780"
+    }
+  ]
+}

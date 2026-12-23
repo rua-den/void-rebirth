@@ -223,7 +223,7 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
         return false
     var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
     if (weapon==null or weapon.weapon_family!=&"slingshot" or weapon.slot!=&"weapon"
-            or weapon.template_id!=WeaponLooks.trial_template_id(&"slingshot")):
+            or not WeaponLooks.is_exact_template(weapon.template_id,&"slingshot")):
         return false
     var start := int(row.get("start_tick",-1))
     var release := int(row.get("release_tick",-1))

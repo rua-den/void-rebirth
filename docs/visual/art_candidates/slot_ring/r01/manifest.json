@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "slot_ring",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 icon, centered proportional fit within 108x108; not a world part or rig change.",
+  "provenance": "Original OpenAI ImageGen artwork created for this owner-requested VOID REBIRTH candidate.",
+  "visual_key": "slot_ring",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "c10a86d4f2138c5c60668ad0866490d3643e8c16186a26081dca6f194047a530",
+      "sha256": "c10a86d4f2138c5c60668ad0866490d3643e8c16186a26081dca6f194047a530"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "skill_wand_normal",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "Existing exact semantic HUD icon key; straight-alpha 128x128 icon. No rig, family equipment registration or combat event.",
+  "provenance": "Original project-specific ImageGen design guided by inspected VOID REBIRTH in-repository silhouettes and HUD scale; no third-party reference pixels.",
+  "visual_key": "skill_wand_normal",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "file": "icon.png",
+      "part_id": "skill_wand_normal",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "3bd2d078c3860d86c6c3564fad24eb17fc49757f5b8ea88e16b3424c53510bca",
+      "sha256": "3bd2d078c3860d86c6c3564fad24eb17fc49757f5b8ea88e16b3424c53510bca"
+    }
+  ]
+}

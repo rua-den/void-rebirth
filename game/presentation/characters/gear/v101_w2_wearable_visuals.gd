@@ -1,11 +1,12 @@
 class_name V101W2WearableVisuals
 extends RefCounted
-## Closed read-only registration of the seven Tier I wearables
+## Closed read-only registration of the seven wearables, Tier I here and Tier II/III in V101TierArt
 ## (docs/v1.0.1/continuous-loop/W2_WEARABLE_VERTICAL_SLICE.md, "Product appearance").
 ## Art is bound only when template id, tier and slot all match exactly. Item
 ## names and quality never select art. Necklace and ring are icon only.
 ## Mounts, pivots, rotation, scale and layer come from each R02 registration.json.
 
+const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 const DIR := "res://assets/characters/equipment/w2_wearables/"
 const TIER := 1
 const SLOTS: Array[StringName] = [&"helmet", &"chest", &"pants", &"gloves", &"boots", &"necklace", &"ring"]
@@ -79,12 +80,19 @@ static func template_id(slot: StringName) -> StringName:
 	return StringName("w2_wear_t%d_%s" % [TIER, slot]) if SLOTS.has(slot) else &""
 
 
+## Registered tier of an exact wearable id, otherwise 0.
+static func tier_of(id: StringName) -> int:
+	if SLOTS.has(slot_of(id)):
+		return int(TierArt.wearable(id).get("tier", TIER))
+	return 0
+
+
 ## The slot of an exact registered wearable id, otherwise empty.
 static func slot_of(id: StringName) -> StringName:
 	for slot: StringName in SLOTS:
 		if id == template_id(slot):
 			return slot
-	return &""
+	return TierArt.wearable(id).get("slot", &"")
 
 
 static func display_name(id: StringName) -> String:
@@ -93,7 +101,7 @@ static func display_name(id: StringName) -> String:
 
 ## Fail closed: all of id, tier and slot must agree.
 static func matches(id: StringName, tier: int, slot: StringName) -> bool:
-	return SLOTS.has(slot) and tier == TIER and id == template_id(slot)
+	return SLOTS.has(slot) and slot_of(id) == slot and tier == tier_of(id)
 
 
 ## A read-model item row under its equipment/slot key.
@@ -101,20 +109,36 @@ static func matches_row(row: Variant, slot: StringName) -> bool:
 	if not row is Dictionary:
 		return false
 	var tier: Variant = row.get("tier")
-	if not (tier is int or tier is float) or tier != TIER:
+	var id := StringName(str(row.get("template_id", "")))
+	if not (tier is int or tier is float) or tier != tier_of(id):
 		return false
 	return (String(row.get("slot_id", "")) == String(slot) and String(row.get("weapon_family", "")) == ""
-		and matches(StringName(str(row.get("template_id", ""))), TIER, slot))
+		and matches(id, tier_of(id), slot))
 
 
 static func icon(id: StringName, tier: int, slot: StringName) -> Texture2D:
-	return _ICONS[slot] if matches(id, tier, slot) else null
+	if not matches(id, tier, slot):
+		return null
+	return _ICONS[slot] if tier == TIER else TierArt.icon(TierArt.wearable(id))
 
 
 ## Detached overlay parts; empty for icon-only slots and every mismatch.
 static func parts(id: StringName, tier: int, slot: StringName) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not matches(id, tier, slot) or not _PARTS.has(slot):
+	if not matches(id, tier, slot):
+		return result
+	if tier != TIER:
+		var tiered := TierArt.wearable(id)
+		var pixels := TierArt.atlas(tiered)
+		if pixels == null:
+			return result
+		for row: Dictionary in tiered["parts"]:
+			var part := row.duplicate()
+			part["atlas"] = pixels
+			part["scale"] = (row["scale"] as Vector2).x
+			result.append(part)
+		return result
+	if not _PARTS.has(slot):
 		return result
 	for row: Dictionary in _PARTS[slot]:
 		var part := row.duplicate()

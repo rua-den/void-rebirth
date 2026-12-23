@@ -1,0 +1,679 @@
+{
+  "pinned_art": "d51c980600257b6d6018f5862975ab5f007cdfcf",
+  "pinned_runtime": "6abb61ec164973bc1cbfcf1ead94b74bfeba9acf",
+  "areas": "stock Pack chrome rendered by Godot 4.8: changed24=max RGB delta vs blank >=24; bright45=sRGB Rec709 luma delta vs blank >=45 at exactly 32 physical px",
+  "items": [
+    {
+      "id": "gear_shared_t1_helmet",
+      "old": "r01",
+      "new": "r02",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "cf4463e267b795df862b856a7cec8cfde89a2e302f0aea7f6720afc385da88cc",
+      "icon_new_sha256": "5b475afd50e2151f236d7f24ac2fb1a1ba81852df1e3ca9b71b535617cf793c0",
+      "atlas_pre": "2de9ac9152760c23118b221dcc99e36cb9a979b3fcf5322de2b0c8a2f93d709b",
+      "atlas_new": "2de9ac9152760c23118b221dcc99e36cb9a979b3fcf5322de2b0c8a2f93d709b",
+      "files": 16,
+      "bytes": 132763,
+      "seal_sha256": "49f3f7ac4b73e70da563fcd9a21ae1b68908a25d4ed518ca41eab1879880570e",
+      "style_reason": "The low soft leather brim now turns around a dome, with one lit near fold and a distinct dark ear flap. The no-face opening is preserved at 32 px. No new horn or helmet volume is implied on the carried-forward stock cap.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 287,
+          "bright45": 112
+        },
+        "1920x1080_before": {
+          "changed24": 290,
+          "bright45": 124
+        },
+        "1280x720_final": {
+          "changed24": 346,
+          "bright45": 112
+        },
+        "1920x1080_final": {
+          "changed24": 344,
+          "bright45": 105
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t1_chest",
+      "old": "r01",
+      "new": "r02",
+      "scope": "new_worn_and_icon",
+      "icon_pre_sha256": "f2d9daa3a6f1024322ef3c6f642753127fd4ef815e8685c361e581d14243ce23",
+      "icon_new_sha256": "4f3d082c44a150dcef4460e1f9e44171b368d07824e66fdc5baf6fb39295c712",
+      "atlas_pre": "9902c4d87802cec834b61658d8a6e89738856a3430390e889fc005ddc29a15cc",
+      "atlas_new": "67267c48e116a3dddd8e0340ffe79ac3cd027624c42e4daafc5c558ab9d5ab76",
+      "files": 16,
+      "bytes": 150214,
+      "seal_sha256": "02329bd0d76d073d17e6b0652d846e1211c9a99f470178bc438bb5be84c1ecc9",
+      "style_reason": "The jerkin has a real neck and arm opening, one cross-strap, and a lit shoulder edge over the near brown side plane. Both the inventory portrait and a separate registered torso shell are new. At 720p the cloth remains inside the stock torso around the front arm; both facings and a proper Brawler contact were exercised.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 342,
+          "bright45": 78
+        },
+        "1920x1080_before": {
+          "changed24": 338,
+          "bright45": 83
+        },
+        "1280x720_final": {
+          "changed24": 433,
+          "bright45": 103
+        },
+        "1920x1080_final": {
+          "changed24": 430,
+          "bright45": 95
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t1_pants",
+      "old": "r01",
+      "new": "r02",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "88157d3e7e327a7095e5930beac7b850f8e5b898928d57da717244bee8a3591a",
+      "icon_new_sha256": "30a08098b8db8229e874a622d63e4ea7cd7880dd3847904244336882a14ee413",
+      "atlas_pre": "4e69c24cc4c14c3bdee7936e89a6c78bceadbcdbb9837e700e59d82240655fb7",
+      "atlas_new": "4e69c24cc4c14c3bdee7936e89a6c78bceadbcdbb9837e700e59d82240655fb7",
+      "files": 18,
+      "bytes": 173072,
+      "seal_sha256": "98d2a457404f7dcba6253365f55095340a7017eb0e4156fcdb7aca174d6a29ad",
+      "style_reason": "Folded russet thighs and the nearer rolled cuff separate from the belt; this reads as work trousers rather than two pasted-on thigh pockets at 32 px. No new full leg armor is implied on the existing belt/thigh assembly.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 323,
+          "bright45": 68
+        },
+        "1920x1080_before": {
+          "changed24": 327,
+          "bright45": 66
+        },
+        "1280x720_final": {
+          "changed24": 386,
+          "bright45": 111
+        },
+        "1920x1080_final": {
+          "changed24": 378,
+          "bright45": 110
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t1_gloves",
+      "old": "r01",
+      "new": "r02",
+      "scope": "new_worn_and_icon",
+      "icon_pre_sha256": "95e3ffd2c8db9dccf47c43f8935cb4f93ed885402dfdf3f9785ec1a0b0da1573",
+      "icon_new_sha256": "6f6d4437b9af508d2aa42327a10ab9b0a78eb4d66eb93d6b50e85e0d74327bc8",
+      "atlas_pre": "8945b8237f701234400717c0bc0432da0dedefcb14251db6662aa77e88e31d2c",
+      "atlas_new": "a0e8bb4636632b5ef0097a8c6dffd465f5512205287a981a18911c6619f63d17",
+      "files": 17,
+      "bytes": 161988,
+      "seal_sha256": "95a03aec24f0fc9fda8010260cfe10b5d79b2420b3e1251d8536ef43da61cdb6",
+      "style_reason": "The empty russet cuff is identified by a light diagonal binding and the rolled hollow mouth at 32 px, rather than five fingers. The visible worn forearm stays near the wrist, clear of the larger attack glove.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 241,
+          "bright45": 15
+        },
+        "1920x1080_before": {
+          "changed24": 238,
+          "bright45": 16
+        },
+        "1280x720_final": {
+          "changed24": 340,
+          "bright45": 114
+        },
+        "1920x1080_final": {
+          "changed24": 335,
+          "bright45": 110
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t1_boots",
+      "old": "r01",
+      "new": "r02",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "ca3bb618424b88d3a268f18d8b27c0485707dbcb4bf08a7c0b11ea13678808b2",
+      "icon_new_sha256": "4539b85fd69a36c88fbc0b761303371557ec3cee93c69eeaf810d7f9811f597b",
+      "atlas_pre": "c67146e74648cd942180503b75f825506d59e8115ed469ec6efdc84d6a659eab",
+      "atlas_new": "c67146e74648cd942180503b75f825506d59e8115ed469ec6efdc84d6a659eab",
+      "files": 17,
+      "bytes": 140459,
+      "seal_sha256": "2b39bc98fd71699062d632af61a7883e3372a7100b16a049aabff08300c96183",
+      "style_reason": "The blank low side profile is now a toe-forward leather work boot with a rolled ankle lip, one strap and a visibly thick toe welt. The same single strap and low ankle remain in the inherited world art. The icon shows the upper lip more clearly, but no taller in-game shaft or new foot silhouette is promised.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 207,
+          "bright45": 108
+        },
+        "1920x1080_before": {
+          "changed24": 199,
+          "bright45": 108
+        },
+        "1280x720_final": {
+          "changed24": 415,
+          "bright45": 89
+        },
+        "1920x1080_final": {
+          "changed24": 413,
+          "bright45": 87
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t1_necklace",
+      "old": "r01",
+      "new": "r02",
+      "scope": "icon_only_no_mount",
+      "icon_pre_sha256": "be582d54da0065dc72e77c3af7a897f8ccf250f86da1b45d1e9b32286adee922",
+      "icon_new_sha256": "ff36848ca8e312fd99c76ecd85d49414ccb1128b81ba350c97d83cb6b032bfca",
+      "atlas_pre": "",
+      "atlas_new": "",
+      "files": 14,
+      "bytes": 98096,
+      "seal_sha256": "2def00f73dfacb98df7386622f631eefd193eb70b9edd0e19b42a0b06b7eb958",
+      "style_reason": "The simple cord is secondary to the warm chipped stone; its broad front and ochre side facet keep the pendant identifiable at 32 px. A stone on a leather cord is a modest starter item, not a polished gem or a rarity badge. No wearer attachment exists.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 113,
+          "bright45": 52
+        },
+        "1920x1080_before": {
+          "changed24": 115,
+          "bright45": 50
+        },
+        "1280x720_final": {
+          "changed24": 181,
+          "bright45": 126
+        },
+        "1920x1080_final": {
+          "changed24": 175,
+          "bright45": 123
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t1_ring",
+      "old": "r01",
+      "new": "r02",
+      "scope": "icon_only_no_mount",
+      "icon_pre_sha256": "f4f65ce2a7e6676a070790d3d6a7784761b413d3246c0fd074af43ddf4b31037",
+      "icon_new_sha256": "47a7f89058acfe5ae950a98b5886d8578c693506c286df6a66c5f538f8338ab5",
+      "atlas_pre": "",
+      "atlas_new": "",
+      "files": 14,
+      "bytes": 132233,
+      "seal_sha256": "71594789d3b187d02dfa660f782d25a987fd8b7f51322f08f9975ff25d86cf1f",
+      "style_reason": "The copper band has a clear open finger hole and a turned inner surface, with one muted hide binding across a wide shoulder. Its outline and blank face distinguish it from the tier-two steel signet and tier-three set stone; no world ring is invented.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 390,
+          "bright45": 215
+        },
+        "1920x1080_before": {
+          "changed24": 390,
+          "bright45": 216
+        },
+        "1280x720_final": {
+          "changed24": 413,
+          "bright45": 198
+        },
+        "1920x1080_final": {
+          "changed24": 422,
+          "bright45": 204
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t2_helmet",
+      "old": "r02",
+      "new": "r03",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "784f576aec27ea9f1d768cf9aadf52089c71135ca454408ef5e52214255a4986",
+      "icon_new_sha256": "a28d0eac24d8ada4ca122de50285ef13e7d2502fc27306a3675c14aaa866683e",
+      "atlas_pre": "e73ad0a97573b6fe071e1c1ade790379b433010397ae63db62892332c427e677",
+      "atlas_new": "e73ad0a97573b6fe071e1c1ade790379b433010397ae63db62892332c427e677",
+      "files": 16,
+      "bytes": 132459,
+      "seal_sha256": "409e9e0dece74efecf06838bc48e43d993b6b1c4108fc01403d41a91fae4be65",
+      "style_reason": "The raised center rib and brim turn around an open-faced shell; the change from two flat white facets to a dark steel temple costs bright pixel area, but the actual 32 px cap remains clear on the stock tile. Existing world cap keeps its safe face opening and side flaps.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 316,
+          "bright45": 285
+        },
+        "1920x1080_before": {
+          "changed24": 311,
+          "bright45": 283
+        },
+        "1280x720_final": {
+          "changed24": 287,
+          "bright45": 168
+        },
+        "1920x1080_final": {
+          "changed24": 287,
+          "bright45": 175
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t2_chest",
+      "old": "r03",
+      "new": "r05",
+      "scope": "new_worn_and_icon",
+      "icon_pre_sha256": "eaa99741a3270fcfc0307f0396fbfef421b54a6a59079943d4083dda88e1c7f4",
+      "icon_new_sha256": "9ded373d34bf5d9e8af48acc5e1ce57bf4ce0721238f671276d986f0ae6682e0",
+      "atlas_pre": "81eac0f6f3137a3d588954690a504487f8aa489bb73d3e443c1860c00a6621dc",
+      "atlas_new": "e2eb1cf5a8857a1e30591df7d9a0d672869bcf1632b215ffbbe2689f221f637a",
+      "files": 16,
+      "bytes": 163041,
+      "seal_sha256": "6843ce2751483e6b61bb0b7cee466f1413d791c67a07f6aa2ec4ae8f2bccc8c1",
+      "style_reason": "The broad breastplate and three overlapping lower plates now agree in the inventory AND on the torso. The dark near armhole is preserved on the new side-view part; we held the earlier bag-only R04 because its metal belly bands were absent on the character. Both facings, fixed mounts and actual punch were checked on this corrected R05.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 340,
+          "bright45": 182
+        },
+        "1920x1080_before": {
+          "changed24": 357,
+          "bright45": 174
+        },
+        "1280x720_final": {
+          "changed24": 347,
+          "bright45": 231
+        },
+        "1920x1080_final": {
+          "changed24": 354,
+          "bright45": 229
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t2_pants",
+      "old": "r01",
+      "new": "r02",
+      "scope": "new_worn_and_icon",
+      "icon_pre_sha256": "21b9d0fec8510b8891f41a95592d4c5204ad1dac36a17e5ef8508c4e44072ba4",
+      "icon_new_sha256": "350c7ecbe40790dfe9efa6e76156553bbf265a80ac7b0c350cec587ab209d629",
+      "atlas_pre": "a5eb55975ff10585bce434813573f04b05192f3701d9cfddafa64657f730ce43",
+      "atlas_new": "6b363d4b21b1894b76b4c67eb73d5dd33a8e6de65004497fabb63e561e3e1ee2",
+      "files": 18,
+      "bytes": 178988,
+      "seal_sha256": "5953f7f2da5aac65bf828f34c41703be37e14e91b2262c9975119b17729337ae",
+      "style_reason": "A near-side folded steel cuisse reads in front of a darker textile leg instead of a floating pale rectangle. Separate new reversible worn cuisse art is fitted to both existing thigh nodes; the existing waist belt is unchanged. The side fold remains inside the authored leg envelope through the run and contact.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 278,
+          "bright45": 117
+        },
+        "1920x1080_before": {
+          "changed24": 283,
+          "bright45": 121
+        },
+        "1280x720_final": {
+          "changed24": 186,
+          "bright45": 104
+        },
+        "1920x1080_final": {
+          "changed24": 185,
+          "bright45": 102
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t2_gloves",
+      "old": "r02",
+      "new": "r04",
+      "scope": "new_worn_and_icon",
+      "icon_pre_sha256": "16c7f9e1331843b86ce36685be13d46b49cb2f58428fe5b1a8b1fe160b5c13e8",
+      "icon_new_sha256": "0bf1286ac78204a2740975d6e892495a64c5e8349474a98baf5edb8c5c72a39c",
+      "atlas_pre": "d4d5a3b68001d9b3dabb31abaf2f9182f25fbb02111042ff61bdcbcf0a1de559",
+      "atlas_new": "7d1f3526be209edcc065f4a660275f95e809b4cf0bba150a703f77ea41056c82",
+      "files": 17,
+      "bytes": 141796,
+      "seal_sha256": "774ac65b9f794974258ac8792210d8be6387f7478404da2570feee9296854e6b",
+      "style_reason": "R04 restores the near steel face without growing a mount. At 720p the 32 px icon has 77 strongly lit pixels versus 31 in baseline R02 and 28 in held R03; the same stock punch exposes 12/13 changed pixels across the two facings versus 11/13 baseline and 7/7 in R03. FHD punch remains smaller (21/24 vs 26/29 baseline), an explicit tradeoff for a cuff with no fictional fingers. Both independent wrist positions and actual weapon gloves remained attached.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 219,
+          "bright45": 132
+        },
+        "1920x1080_before": {
+          "changed24": 226,
+          "bright45": 139
+        },
+        "1280x720_final": {
+          "changed24": 270,
+          "bright45": 204
+        },
+        "1920x1080_final": {
+          "changed24": 263,
+          "bright45": 196
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t2_boots",
+      "old": "r02",
+      "new": "r03",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "4094586419663ff4012747319cadc3f7ac550498dfc06e5a0265ee2cc6b1f643",
+      "icon_new_sha256": "e92948f5b70c507f21db77dd1ea290cb015ef9ad2d41e3b28d5e8df2114e2bd1",
+      "atlas_pre": "a6c7227d6e322951cb729fbefa381d29116cfa6d0b7efbdac9c8c7c903957984",
+      "atlas_new": "a6c7227d6e322951cb729fbefa381d29116cfa6d0b7efbdac9c8c7c903957984",
+      "files": 17,
+      "bytes": 144062,
+      "seal_sha256": "56b3baeb26a6920612b62cacd05c052a4b5a9d7b168114f6a7a4c7fe3d03e99b",
+      "style_reason": "A blunt squared toe box, lower welt and broad leather ankle strap give this practical steel boot three visible planes. The prior side-view mounted boot already carries the same low ankle strap and wide steel toecap; it is retained, not newly rendered on body. The oblique bag portrait does not promise a taller gameplay boot.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 187,
+          "bright45": 167
+        },
+        "1920x1080_before": {
+          "changed24": 189,
+          "bright45": 151
+        },
+        "1280x720_final": {
+          "changed24": 285,
+          "bright45": 173
+        },
+        "1920x1080_final": {
+          "changed24": 290,
+          "bright45": 187
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t2_necklace",
+      "old": "r01",
+      "new": "r02",
+      "scope": "icon_only_no_mount",
+      "icon_pre_sha256": "33b2bdcd5c42bafc33d55404f868eeb5be75a5b3c504f0b79fde22e79cec6a2a",
+      "icon_new_sha256": "e5a3ba5e298d5eea4b7e8e5fd32d0a3fe58a275f02c7a89aa86f66095b7ab6b9",
+      "atlas_pre": "",
+      "atlas_new": "",
+      "files": 14,
+      "bytes": 101466,
+      "seal_sha256": "b73f81f3c90ca1a1969f4be8105de342f96fecaf6b11beb66ac019d81d203659",
+      "style_reason": "The dark chain ends lead into a solid, faceted open diamond. At 32 px the hole and near silver sidewall read as a weighty forged pendant; total bright area is not inflated relative to baseline. No gem, hidden mount, neck shader or wear sprite.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 110,
+          "bright45": 73
+        },
+        "1920x1080_before": {
+          "changed24": 121,
+          "bright45": 80
+        },
+        "1280x720_final": {
+          "changed24": 102,
+          "bright45": 71
+        },
+        "1920x1080_final": {
+          "changed24": 100,
+          "bright45": 69
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t2_ring",
+      "old": "r01",
+      "new": "r02",
+      "scope": "icon_only_no_mount",
+      "icon_pre_sha256": "ca452e0950f0c065d62cab48d4d0043d855a1eb5972c62626217990952f24f61",
+      "icon_new_sha256": "28cc4944e31adaa01cd27ca21adb6a80e51f4567cc0b4a722528d59e3467aa32",
+      "atlas_pre": "",
+      "atlas_new": "",
+      "files": 14,
+      "bytes": 128421,
+      "seal_sha256": "5ab89334acc34287d3d6520d78ee611fc29379802296d9b44f6bb9ed792b41b0",
+      "style_reason": "The broad sloped blank steel table and one stepped shoulder are legible at 32 px, with a large unobstructed dark band opening. The original rectangular signet stays recognizable without a fake magical gem or body overlay.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 365,
+          "bright45": 245
+        },
+        "1920x1080_before": {
+          "changed24": 378,
+          "bright45": 249
+        },
+        "1280x720_final": {
+          "changed24": 308,
+          "bright45": 206
+        },
+        "1920x1080_final": {
+          "changed24": 304,
+          "bright45": 216
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t3_helmet",
+      "old": "r03",
+      "new": "r04",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "d5de9ff92ce834765611aa5cb78f81b9b0fd8264d82103beb3fdc429cd7c6ab5",
+      "icon_new_sha256": "ba4fffb55eafa8c8060e514cd6e221dfad8163656c48d9a572b780182f98261e",
+      "atlas_pre": "a0b84f9eb1bb35deed26f91dcea629c038996fed64d8a80ed804947e375e8ad9",
+      "atlas_new": "a0b84f9eb1bb35deed26f91dcea629c038996fed64d8a80ed804947e375e8ad9",
+      "files": 16,
+      "bytes": 124555,
+      "seal_sha256": "44d78d16a5fadaa7556932ed780028d0e0ecb7e03fd8e955287a62f846e903f4",
+      "style_reason": "At 32 px the stepped open brow and forward crest still read against charcoal; the new upper-left steel reflection shows a folded side plane. The same stepped crest is already present on the registered world cap, kept byte-for-byte so the eye clearance does not regress.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 267,
+          "bright45": 97
+        },
+        "1920x1080_before": {
+          "changed24": 257,
+          "bright45": 104
+        },
+        "1280x720_final": {
+          "changed24": 260,
+          "bright45": 112
+        },
+        "1920x1080_final": {
+          "changed24": 258,
+          "bright45": 111
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t3_chest",
+      "old": "r04",
+      "new": "r05",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "fa29fa8a2a954f74fe7f898d15564604d98d237f883118ced7b4a11581c13e63",
+      "icon_new_sha256": "260b51829cd18f95263fa0af19ad44d2902f10a4065c51bac3dc40f8c2793e04",
+      "atlas_pre": "1c04bb40373ca5ec3df8919229390a159e3ce7f14250efcb1755ff7359366aee",
+      "atlas_new": "1c04bb40373ca5ec3df8919229390a159e3ce7f14250efcb1755ff7359366aee",
+      "files": 17,
+      "bytes": 172985,
+      "seal_sha256": "26dbe9c80f0374ee58a824f6d67f6de79d2f234b498e68f98cd931653b673479",
+      "style_reason": "The off-center shoulder mass still dominates its outline and the chest recess stays open in the stock Pack specimen. One bright plane on the nearer pauldron and a dark turned sidewall give the same breastplate depth, without claiming a second body pauldron. Existing worn armor and shoulder parts remain byte-identical.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 307,
+          "bright45": 122
+        },
+        "1920x1080_before": {
+          "changed24": 297,
+          "bright45": 115
+        },
+        "1280x720_final": {
+          "changed24": 366,
+          "bright45": 129
+        },
+        "1920x1080_final": {
+          "changed24": 352,
+          "bright45": 130
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t3_pants",
+      "old": "r03",
+      "new": "r04",
+      "scope": "new_icon_existing_worn",
+      "icon_pre_sha256": "cfa612587b763b4dabc78978f8db6242606b7ec3e78b7ba38e8d58a293300ea8",
+      "icon_new_sha256": "948d6219da07b8172e335901e450526d9e8de7d06df2865876f616583cc8b31b",
+      "atlas_pre": "9bd77b71642a30e5ec02ad199f9c02ef99e02bb677b426599d1a06abd9d0ec03",
+      "atlas_new": "9bd77b71642a30e5ec02ad199f9c02ef99e02bb677b426599d1a06abd9d0ec03",
+      "files": 18,
+      "bytes": 159444,
+      "seal_sha256": "78d30461051fd7a0f12d747108bf13bd79cd5e4862ea35f6f556e05895c52ee3",
+      "style_reason": "The off-center hip plate and broad near thigh catch a cool edge, leaving two separate dark leg cuffs. Bag contrast improves against the stock tile and mirrors the existing raised thigh armor; the matched R03 world atlas is intentionally retained rather than reauthored.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 181,
+          "bright45": 28
+        },
+        "1920x1080_before": {
+          "changed24": 182,
+          "bright45": 27
+        },
+        "1280x720_final": {
+          "changed24": 194,
+          "bright45": 65
+        },
+        "1920x1080_final": {
+          "changed24": 198,
+          "bright45": 68
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t3_gloves",
+      "old": "r01",
+      "new": "r02",
+      "scope": "new_worn_and_icon",
+      "icon_pre_sha256": "ac65d56bcf5fe6db2848c0e4c86751e1d2cf3bc25acbd6b4483ad88737c820aa",
+      "icon_new_sha256": "65bd6df7b81d9c3548a7679cd60f214408d7713dd361b1a676b402bd2cca3ce8",
+      "atlas_pre": "adc3daace77034d6a2f24d051806b74f27601a30f08e6471213dbf62f52e5920",
+      "atlas_new": "609979ff4d78adc97935ca3b76cdfd313364026462c73539409905c549082142",
+      "files": 17,
+      "bytes": 146894,
+      "seal_sha256": "0c96b4d28b239b8cf29d6515202b3cd1c5c3b44a0cd185bb018ce1e0225bdbe4",
+      "style_reason": "The open notched upper edge and overlapping diagonal armor planes give this empty bracer a thicker profile than the previous dark open palm even in gray at 32 px. The violet cast is subdued, so do not use hue alone to identify the tier. Mounted shape remains intentionally subordinate to the weapon gloves.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 200,
+          "bright45": 9
+        },
+        "1920x1080_before": {
+          "changed24": 210,
+          "bright45": 10
+        },
+        "1280x720_final": {
+          "changed24": 210,
+          "bright45": 115
+        },
+        "1920x1080_final": {
+          "changed24": 198,
+          "bright45": 119
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t3_boots",
+      "old": "r01",
+      "new": "r03",
+      "scope": "new_worn_and_icon",
+      "icon_pre_sha256": "7136c4e7fce581b17999e2cc029ab110e1f15fa99b7729d0c08012e6d4506332",
+      "icon_new_sha256": "efea3dc18a4666765d348340604e561005882dc104ceb96da103626e58dbaac9",
+      "atlas_pre": "eca2edfc3ce69e7520871dece5ba0e7de9a6010711e190f48694624f93876136",
+      "atlas_new": "c1afc31918ebd50febab1d3500222ba1c9e60d9d07642e205d8b9c6f6c73de81",
+      "files": 17,
+      "bytes": 128157,
+      "seal_sha256": "37e44bd0c9e560dfb0c7f5968271862d285056d5f030979391849fd9fd34fa7e",
+      "style_reason": "Selected the low ankle R03 portrait, rejecting the previous tall-fin picture that promised a different boot. The new low, segmented right-facing side shell and final oblique portrait now agree on a short open ankle, blunt toe, diagonal side break and level sole. The measured alpha does not extend below stock bare-sole envelope in any of the 320 samples per resolution.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 137,
+          "bright45": 45
+        },
+        "1920x1080_before": {
+          "changed24": 136,
+          "bright45": 53
+        },
+        "1280x720_final": {
+          "changed24": 206,
+          "bright45": 104
+        },
+        "1920x1080_final": {
+          "changed24": 207,
+          "bright45": 104
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t3_necklace",
+      "old": "r02",
+      "new": "r03",
+      "scope": "icon_only_no_mount",
+      "icon_pre_sha256": "d766fc57c813508f950c24b3db387113ad6b136a82458c07f06c86a6d1282655",
+      "icon_new_sha256": "91d1d9e595397fe42260242e207f192b958fcde34e3bb5b833a2cad2c335ef3c",
+      "atlas_pre": "",
+      "atlas_new": "",
+      "files": 14,
+      "bytes": 104651,
+      "seal_sha256": "15b791a9b6d8dcc217d75668aa042acb626035a9743ed59093a1ce724014234c",
+      "style_reason": "The original offset drop and heavy bail remain distinct from the open chain at 32 px. A bright lavender bevel, deep garnet-violet inset and charcoal side distinguish one substantial stone rather than a flat cutout. This is a portrait only, not a body attachment.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 157,
+          "bright45": 81
+        },
+        "1920x1080_before": {
+          "changed24": 166,
+          "bright45": 85
+        },
+        "1280x720_final": {
+          "changed24": 165,
+          "bright45": 68
+        },
+        "1920x1080_final": {
+          "changed24": 164,
+          "bright45": 62
+        }
+      }
+    },
+    {
+      "id": "gear_shared_t3_ring",
+      "old": "r01",
+      "new": "r02",
+      "scope": "icon_only_no_mount",
+      "icon_pre_sha256": "09f38feb8b2275ef00c0ac3f08530a05287072dc494182c2cf9f3a4c6687f10d",
+      "icon_new_sha256": "b368a2461f1070ff7d0785f96e112bab6fd1d7a0045c0bc58ece19fc84e30a49",
+      "atlas_pre": "",
+      "atlas_new": "",
+      "files": 14,
+      "bytes": 118589,
+      "seal_sha256": "b906b10f801bb485728da4c3add65ece51aa805624f4dcd1be01fe66a6ded5bb",
+      "style_reason": "A single large violet wedge sits inside an offset matte graphite shoulder. The open band remains recognizable as a ring in the stock 32 px slot, while the upper edge has a different silhouette from a medium rectangular signet. No world attachment exists.",
+      "true32": {
+        "1280x720_before": {
+          "changed24": 243,
+          "bright45": 101
+        },
+        "1920x1080_before": {
+          "changed24": 247,
+          "bright45": 105
+        },
+        "1280x720_final": {
+          "changed24": 191,
+          "bright45": 90
+        },
+        "1920x1080_final": {
+          "changed24": 185,
+          "bright45": 89
+        }
+      }
+    }
+  ]
+}

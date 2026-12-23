@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t3_wand",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Explicit review-only NEW_GEOMETRY: lateral canvas pad +17texels per side (96\u2192130); pivot.x compensates by +17, no shift in world-hand attachment or longitudinal reach. Exact T1 cell intentionally NOT claimed. Same named mount, y pivot, 90deg rotation, scale .35/.35, front layer, and one rig mirror. New higher-tier art only; no live eligibility or master change.",
+  "provenance": "Built-in ImageGen original asset generated for VOID REBIRTH; uniform registration and derived icon, no skin/weapon pixels borrowed; unchanged gear transform from existing runtime.",
+  "parts": [
+    {
+      "part_id": "wand",
+      "role": "gear",
+      "file": "wand.png",
+      "size": [
+        130,
+        320
+      ],
+      "pivot_px": [
+        64.03,
+        232.99
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.35,
+        0.35
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

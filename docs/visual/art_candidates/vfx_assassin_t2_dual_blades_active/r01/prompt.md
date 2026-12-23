@@ -1,0 +1,9 @@
+# Exact generation prompts
+
+## concept_dual_blades_t2_contact_0
+
+ONE original solitary transparent fantasy RPG VFX phase cutout for VOID REBIRTH. Source role: dual_blades, Flurry, Tier 2, contact. One compact scissor-split impact glint, two short intersecting pale steel-violet chipped fins around one focused point, NOT six attacks or an entire motion sequence or visible blades. Forged-stone Tier 2 visual language: one bold beveled silhouette, one bronze-lilac edge glint, compact dark violet body and a chunky readable hotspot. Early narrow silhouette with compressed graphite/plum planes and pinpoint pale edge. Make clean MATERIAL energy shapes that survive a tiny 720p viewport. Only the effect, no characters, physical weapon, fantasy book, UI, hand, scene, floor, glow halo, light haze, watermark, text, sheets, event labels or other items. Sharp edges, clean contained alpha, full generous transparent margin. Not an image of a whole attack or an instructional diagram.
+
+## concept_dual_blades_t2_contact_1
+
+ONE original solitary transparent fantasy RPG VFX phase cutout for VOID REBIRTH. Source role: dual_blades, Flurry, Tier 2, contact. One compact scissor-split impact glint, two short intersecting pale steel-violet chipped fins around one focused point, NOT six attacks or an entire motion sequence or visible blades. Forged-stone Tier 2 visual language: one bold beveled silhouette, one bronze-lilac edge glint, compact dark violet body and a chunky readable hotspot. Visibly expanded peak silhouette with opening negative space, two robust sharply-lit facets, a bright compact core. Make clean MATERIAL energy shapes that survive a tiny 720p viewport. Only the effect, no characters, physical weapon, fantasy book, UI, hand, scene, floor, glow halo, light haze, watermark, text, sheets, event labels or other items. Sharp edges, clean contained alpha, full generous transparent margin. Not an image of a whole attack or an instructional diagram.

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "warrior_t1_bronze_sword_sunedge",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Exact sealed alpha from current R02 Sword held; known cells, pivots, signed scales, layers and single mirror unchanged. Separate W2 review candidate only.",
+  "provenance": "Original first-party built-in ImageGen edit, normalized to the established sprite; see source hash and exact preservation decisions.",
+  "visual_key": "warrior_t1_bronze_sword_sunedge",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    125,
+    305
+  ],
+  "atlas_sha256": "9a113d13f960c87b07d7189789989f3baeb24e3ef7312c155b9698c66e02290a",
+  "parts": [
+    {
+      "part_id": "sword",
+      "role": "gear",
+      "file": "sprites/sword.png",
+      "size": [
+        125,
+        305
+      ],
+      "pivot_px": [
+        65,
+        237
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.32,
+        0.523
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "9a113d13f960c87b07d7189789989f3baeb24e3ef7312c155b9698c66e02290a",
+      "rect": [
+        0,
+        0,
+        125,
+        305
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "9a113d13f960c87b07d7189789989f3baeb24e3ef7312c155b9698c66e02290a"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "54c63f359d656d655370232464133bd2d96b66a78d63229daba4449d1fdd5179",
+      "sha256": "54c63f359d656d655370232464133bd2d96b66a78d63229daba4449d1fdd5179"
+    }
+  ]
+}

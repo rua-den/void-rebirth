@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "assassin_t1_bronze_shadow_dagger",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Existing R01 part registration reused without changing cell, grip, offset, signed scale, layer or mirror. One complete newly generated cutout, cleaned, uniformly scaled and translated to prior grip.",
+  "provenance": "Original first-party ImageGen revision of VOID R01, normalized without socket changes; no owner reference pixels.",
+  "visual_key": "assassin_t1_bronze_shadow_dagger",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    96,
+    192
+  ],
+  "atlas_sha256": "bc1d6c1ec7eba278a22b0be63229c3bae1d2bbcb32bc9279a9501fd2a045ba0d",
+  "parts": [
+    {
+      "part_id": "dagger",
+      "role": "gear",
+      "file": "sprites/dagger.png",
+      "size": [
+        96,
+        192
+      ],
+      "pivot_px": [
+        47.51,
+        148.41
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.58,
+        0.58
+      ],
+      "mirror_policy": "rig_once",
+      "layer_role": "weapon_front",
+      "grip_required": true,
+      "source_sha256": "bc1d6c1ec7eba278a22b0be63229c3bae1d2bbcb32bc9279a9501fd2a045ba0d",
+      "rect": [
+        0,
+        0,
+        96,
+        192
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "bc1d6c1ec7eba278a22b0be63229c3bae1d2bbcb32bc9279a9501fd2a045ba0d"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "561b629163d162e6fde22ed8e453a8bd00d3c1879e0d0cf5f0aa3b04b31e8fae",
+      "sha256": "561b629163d162e6fde22ed8e453a8bd00d3c1879e0d0cf5f0aa3b04b31e8fae"
+    }
+  ]
+}

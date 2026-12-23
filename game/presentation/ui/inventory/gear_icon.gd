@@ -10,6 +10,7 @@ const PLATE_GHOST_EDGE: Color = Color("2a3340")
 const QUALITY_TINTS: Dictionary = {
 	"bronze": Color("c98a4b"), "silver": Color("c3cad6"), "gold": Color("e6c27c")}
 const Wearables = preload("res://game/presentation/characters/gear/v101_w2_wearable_visuals.gd")
+const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 
 var entry: GearDisplay.Entry
 ## Dimmed silhouette used for an empty equipment slot.
@@ -84,6 +85,9 @@ func registered_icon_texture() -> Texture2D:
 		return Wearables.icon(entry.template_id, entry.tier, entry.slot)
 	if entry.slot != GearDisplay.SLOT_WEAPON:
 		return null
+	var tiered := TierArt.weapon(entry.template_id)
+	if not tiered.is_empty():
+		return TierArt.icon(tiered) if entry.tier == tiered["tier"] else null
 	return _icon_for_weapon(entry.template_id, entry.slot)
 
 

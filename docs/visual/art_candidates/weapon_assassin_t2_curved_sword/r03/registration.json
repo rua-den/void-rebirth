@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_assassin_t2_curved_sword",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack; baseline canvases, both separate marker transforms, facing \u00b1, signed scale and layering unchanged. No future family motion.",
+  "provenance": "Original first-party externalized ImageGen source; exact source hash and fit math in PROVENANCE.md. Companion Pack icon sampled from same registered finish.",
+  "parts": [
+    {
+      "part_id": "curved_sword",
+      "role": "gear",
+      "file": "sprites/curved_sword.png",
+      "size": [
+        108,
+        256
+      ],
+      "pivot_px": [
+        32,
+        211
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.3983050847457627,
+        0.3983050847457627
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    }
+  ]
+}

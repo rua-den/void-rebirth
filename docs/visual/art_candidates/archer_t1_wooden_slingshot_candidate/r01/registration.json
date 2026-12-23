@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "asset_id": "archer_t1_wooden_slingshot_candidate",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "New slingshot family registration; no approved master cell retrieved. Uniform normalization; all placement and secondary anchors proposed, not native fit.",
+  "provenance": "Original generated wooden fork inspired by owner-provided photo; separate original painted elastic/pouch; no photo pixels shipped.",
+  "parts": [
+    {
+      "part_id": "fork",
+      "role": "gear",
+      "file": "sprites/fork.png",
+      "size": [
+        104,
+        164
+      ],
+      "pivot_px": [
+        52,
+        119
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "proposed_band_endpoints_px": [
+        [
+          21,
+          27
+        ],
+        [
+          83,
+          27
+        ]
+      ]
+    },
+    {
+      "part_id": "elastic",
+      "role": "gear",
+      "file": "sprites/elastic.png",
+      "size": [
+        80,
+        26
+      ],
+      "pivot_px": [
+        12,
+        13
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "proposed_segment_endpoints_px": [
+        [
+          12,
+          13
+        ],
+        [
+          68,
+          13
+        ]
+      ],
+      "reuse": "two reactive segments; integrator maps to endpoints, no timing authority"
+    },
+    {
+      "part_id": "pouch",
+      "role": "gear",
+      "file": "sprites/pouch.png",
+      "size": [
+        50,
+        38
+      ],
+      "pivot_px": [
+        24,
+        18
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": 0,
+      "scale": [
+        0.38,
+        0.38
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "placement": "proposed draw-hand visual; rest/release attachment needs reviewed motion mapping"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ]
+    }
+  ]
+}

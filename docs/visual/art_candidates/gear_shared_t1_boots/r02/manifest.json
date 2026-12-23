@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t1_boots",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Separate ankle shells on boot_r/l (foot origin), facing right, same intentionally symmetrical side profile on both feet. Max width 26, height 11, heelward pivot x=38%, y=60% to place toe and keep sole below ankle by at most 5 logical px. Final contact envelope must be auditioned in motion.",
+  "provenance": "Original VOID artwork. New isolated built-in ImageGen master for item portrait; other existing registered part pixels preserved exactly.",
+  "visual_key": "gear_shared_t1_boots",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    256,
+    128
+  ],
+  "atlas_sha256": "c67146e74648cd942180503b75f825506d59e8115ed469ec6efdc84d6a659eab",
+  "parts": [
+    {
+      "part_id": "boot_l",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_l.png",
+      "pivot_px": [
+        52,
+        68
+      ],
+      "mount_id": "boot_l",
+      "rotation_deg": 0,
+      "scale": [
+        0.22448979591836735,
+        0.22448979591836735
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "ca3bb618424b88d3a268f18d8b27c0485707dbcb4bf08a7c0b11ea13678808b2",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "ca3bb618424b88d3a268f18d8b27c0485707dbcb4bf08a7c0b11ea13678808b2"
+    },
+    {
+      "part_id": "boot_r",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/boot_r.png",
+      "pivot_px": [
+        52,
+        68
+      ],
+      "mount_id": "boot_r",
+      "rotation_deg": 0,
+      "scale": [
+        0.22448979591836735,
+        0.22448979591836735
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "ca3bb618424b88d3a268f18d8b27c0485707dbcb4bf08a7c0b11ea13678808b2",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "ca3bb618424b88d3a268f18d8b27c0485707dbcb4bf08a7c0b11ea13678808b2"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "4539b85fd69a36c88fbc0b761303371557ec3cee93c69eeaf810d7f9811f597b",
+      "sha256": "4539b85fd69a36c88fbc0b761303371557ec3cee93c69eeaf810d7f9811f597b"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_wizard_t2_rod",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY, art candidate only. The same open antique-metal crescent above a physically broader solid dark-slate shaft; the unexpanded graphite-violet hand-wrap stays below the copper lower collar. In source a thick beam precedes the original tapered counterweight. Grip [40, 202] measured on literal painted support in 62\u00d7256px padded source. Uniform scale magnitude 0.495763, angular offset 90\u00b0. Largest painted edge ~117 authored presentation units; both tiers use the same envelope, not a new gameplay reach. Global skeleton mirrors once. Actual independent family motion/secondary-hand tracking are not available on this W2 build.",
+  "provenance": "Full-mass built-in ImageGen edit by xHigh using the independent preferred prior exact raw; wider within unchanged new-geometry world reach and actual stock hand. No third-party artwork or program-drawn replacement. Actual source hash in PROVENANCE.",
+  "parts": [
+    {
+      "part_id": "rod",
+      "role": "gear",
+      "file": "sprites/rod.png",
+      "size": [
+        62,
+        256
+      ],
+      "pivot_px": [
+        40,
+        202
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.4957627118644068,
+        0.4957627118644068
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png"
+    }
+  ]
+}

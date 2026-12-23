@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t3_ring",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Icon only as expressly planned: no world layer, guessed attachment, secondary bone, or fake mini-sprite. No visual body toggle promised.",
+  "provenance": "Original VOID artwork. New isolated built-in ImageGen master for item portrait; other existing registered part pixels preserved exactly.",
+  "visual_key": "gear_shared_t3_ring",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "b368a2461f1070ff7d0785f96e112bab6fd1d7a0045c0bc58ece19fc84e30a49",
+      "sha256": "b368a2461f1070ff7d0785f96e112bab6fd1d7a0045c0bc58ece19fc84e30a49"
+    }
+  ]
+}

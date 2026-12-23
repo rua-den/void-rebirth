@@ -1,0 +1,3 @@
+# Structural and silhouette checks
+
+04761928f20d847de56c902ccd579ecd0ae5971d: real repo void-production-art v3.4 packer and both normal/publish validators. 96×320 held and 128² icon. α≥64 stock / candidate: {'opaque_pixels': 9181, 'upper_40pc_pixels': 5231, 'grip_px': 20, 'bbox': (7, 6, 88, 314)} / {'opaque_pixels': 12440, 'upper_40pc_pixels': 5339, 'grip_px': 41, 'bbox': (13, 8, 82, 312)}. Grip backing present; no atlas stretching, rig changes or clipping to increase apparent size. Art design remains provisional. Native both-facing fit and 1080p/720p, animation, owner review and physical Windows/iGPU NOT_RUN at sealing. No runtime writes.

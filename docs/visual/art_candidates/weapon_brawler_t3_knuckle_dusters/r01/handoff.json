@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_knuckle_dusters",
+  "revision": "r01",
+  "kind": "equipment",
+  "class_id": "brawler",
+  "tier": 3,
+  "family_id": "knuckle_dusters",
+  "slot_id": "weapon",
+  "quality_id": null,
+  "material_label": "Provisional gilded bronze, graphite and amethyst",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "NOT_RUN",
+    "references": [],
+    "notes": "Offline only. Four holes, ruby eye and purple stone visible at 32px. Native fit missing."
+  },
+  "weapon_geometry": {
+    "route": "NEW_GEOMETRY",
+    "rationale": "Distinct open knuckle frame, separate from trial gloves. No approved master identified."
+  }
+}

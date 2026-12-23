@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_brawler_t3_gloves_active",
+  "kind": "vfx",
+  "parts": [
+    {
+      "cue_key": "gloves_contact",
+      "duration_ms": 40,
+      "file": "fx_gloves_t3_contact_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_gloves_t3_contact_0",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "cue_key": "gloves_contact",
+      "duration_ms": 80,
+      "file": "fx_gloves_t3_contact_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_gloves_t3_contact_1",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "cue_key": "gloves_contact",
+      "duration_ms": 80,
+      "file": "fx_gloves_t3_contact_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "fx_gloves_t3_contact_2",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.34,
+        0.34
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  ],
+  "registration_status": "candidate",
+  "registration_basis": "Same registered T1 cue IDs, presentation durations, scales, direction/bearing, layers and admission boundaries. Distinct tier look, no runtime event created. Flight visible tip on authoritative segment head.",
+  "provenance": "Independent original built-in ImageGen transparent keyframes made for VOID REBIRTH. See raw and normalized SHA-256 receipts."
+}

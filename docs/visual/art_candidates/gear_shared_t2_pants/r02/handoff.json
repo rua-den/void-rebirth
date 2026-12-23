@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t2_pants",
+  "revision": "r02",
+  "kind": "equipment",
+  "class_id": null,
+  "tier": 2,
+  "family_id": null,
+  "slot_id": "pants",
+  "quality_id": null,
+  "material_label": "Blue-grey iron panels and cool edge glints; selected stock kit palette reference only, not rarity.",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "rights_status": "original_candidate",
+  "style": {
+    "status": "PASS",
+    "references": [
+      {
+        "kind": "gameplay",
+        "path": "docs/visual/reviews/integration-v098/godot-1080p-native-ab.png",
+        "sha256": "1997c3bbaecadfbab2db88370556c589c33ad568825f8c71e533c2449a88ef06"
+      },
+      {
+        "kind": "rig_or_gear",
+        "path": "assets/characters/equipment/w2_r01/emberguard_gauntlets_atlas.png",
+        "sha256": "98dccf5aaf984ed6ab29ad3b5fe90322d887f4d367d414faf2b263d546c34a5d"
+      }
+    ],
+    "notes": "A near-side folded steel cuisse reads in front of a darker textile leg instead of a floating pale rectangle. Separate new reversible worn cuisse art is fitted to both existing thigh nodes; the existing waist belt is unchanged. The side fold remains inside the authored leg envelope through the run and contact. Original and candidate 32 physical px observed in an isolated real Godot 4.8 stock rig fixture, not live W2 admission. See style_review.md."
+  }
+}

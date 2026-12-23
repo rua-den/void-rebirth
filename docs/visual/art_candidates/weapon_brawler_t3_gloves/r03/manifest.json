@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "asset_id": "weapon_brawler_t3_gloves",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "NEW_GEOMETRY review-only; introduced 16 transparent-cell columns per side, exactly compensating each pivot x by 16 while keeping signed anatomical mounts and y=69, -90 degrees, .17/.17, single final rig reflection, and fixed layer orders. Foremost source alpha64 202, estimated wrist-to-front visual travel 7.2352, bounded by T1 7.5072. Source resized uniformly with no extra hand/action/physical rule. Left part is the registered reflection of the new original right graphic.",
+  "provenance": "One original built-in ImageGen visual for this tier and family; uniform normalization, same-source inventory derivative. See PROVENANCE for any explicit paired or reused dynamic parts.",
+  "visual_key": "weapon_brawler_t3_gloves",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    394,
+    213
+  ],
+  "atlas_sha256": "65025d3f45d53a2b8218b66a4680931bc01ef0126de74132c587b4c2d5067ebc",
+  "parts": [
+    {
+      "role": "gear",
+      "part_id": "glove_r",
+      "file": "sprites/glove_r.png",
+      "size": [
+        197,
+        213
+      ],
+      "pivot_px": [
+        105,
+        69
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "383c0c03859f2d77772ba0339c347e82fea33d70bb21694f7dfbbaf42e0f7333",
+      "rect": [
+        0,
+        0,
+        197,
+        213
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "383c0c03859f2d77772ba0339c347e82fea33d70bb21694f7dfbbaf42e0f7333"
+    },
+    {
+      "role": "gear",
+      "part_id": "glove_l",
+      "file": "sprites/glove_l.png",
+      "size": [
+        197,
+        213
+      ],
+      "pivot_px": [
+        91,
+        69
+      ],
+      "mount_id": "off_hand",
+      "rotation_deg": -90,
+      "scale": [
+        0.17,
+        0.17
+      ],
+      "layer_role": "far_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "db7705ad34f63015be11fbe6ee8e6da9867208ec8e0d4800358fccceeb3a6775",
+      "rect": [
+        197,
+        0,
+        197,
+        213
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "db7705ad34f63015be11fbe6ee8e6da9867208ec8e0d4800358fccceeb3a6775"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "0e43bd55ed672a9669c0342147bfe585e6ca827412dde47f32cb353d627c0439",
+      "sha256": "0e43bd55ed672a9669c0342147bfe585e6ca827412dde47f32cb353d627c0439"
+    }
+  ]
+}

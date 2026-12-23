@@ -1,0 +1,47 @@
+{
+  "asset_id": "vfx_dagger_active",
+  "base_sha": "04761928f20d847de56c902ccd579ecd0ae5971d",
+  "class_id": "base",
+  "cue_binding": {
+    "cue_key_namespace": "candidate graphics only, no new runtime event or definition",
+    "cues": {
+      "dagger_contact": {
+        "accessibility": "respect existing reduced effects, pause, speed, skip/budget and scope-reset policies unchanged",
+        "duration_ms": [
+          40,
+          80,
+          80
+        ],
+        "example_trace_only_not_schedule": "Lv1 confirmed +8/+13/+18; if second misses at +13 no +18 contact",
+        "facing": "existing sampled trajectory or contact direction; mirror at most once; no animation hitboxes",
+        "ordinal_gate": "Observe each 0/1/2 impact_index for this exact scoped action instance, never synthesize the other indices; one admitted frame sequence per actual event.",
+        "phase": "contact",
+        "presentation_scale": 0.26,
+        "projected_reference_mount": "vfx_body (packer vocabulary only; use detached world anchor above, do not parent to a newly created socket)",
+        "selection": "Only scoped, typed attack_hit with positive applied damage and correct origin family/action; no hit art on planned/exhausted/missed/cancelled/secondary rows; no duplicate launches or attack hits.",
+        "source_action_id": "w2_dagger_active",
+        "source_event": "attack_hit",
+        "world_anchor": "resolved target chest at each individually confirmed damage-bearing dagger contact index"
+      }
+    },
+    "dev_sha": "2c60371d8a960e60fdf294a39571361044039f90",
+    "domain_action_id": "w2_dagger_active",
+    "family": "dagger",
+    "normal_reuse": "Optional presentation only on the matching existing normal action if separately accepted; never shown on passive bonus."
+  },
+  "family_id": null,
+  "kind": "vfx",
+  "material_label": "Independent event-bound VFX art, not equipment quality.",
+  "quality_id": null,
+  "revision": "r02",
+  "rights_status": "original_candidate",
+  "schema_version": 1,
+  "slot_id": null,
+  "style": {
+    "status": "NOT_RUN",
+    "notes": "Formal style approval is held for human review. See separate scoped Linux render audit when available."
+  },
+  "tier": null,
+  "changed_original_frames": 1,
+  "carried_forward_identical_frames": 2
+}

@@ -1,0 +1,3 @@
+# Original ImageGen brief
+
+Create ONE compact original transparent-background HUD skill glyph for VOID REBIRTH, not a whole piece of gear. Centered isolated motif on fully transparent background, no tile/border/badge/scene/text/numbers or labels. 2D stylized game illustration read at 34px: broad angular cel-shaded graphite/bronze planes, pale directional edge toward upper left, generous open negative space, no noisy sparks, glow fog or fine speckle. One small dark-bronze curved blade tip with an open triangular cutout, one short diagonal pale edge across empty space: fast single overhead nick. Clearly a short curved dagger, restrained warm bronze rim and graphite blade, no full weapon or multiple trails.

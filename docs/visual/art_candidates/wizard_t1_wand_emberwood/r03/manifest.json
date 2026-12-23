@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "wizard_t1_wand_emberwood",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Two lower and upper painted endpoints aligned by uniform source fitting relative to R02; unchanged grip and registration; known cells, pivots, signed scales, layers and single mirror unchanged. Separate W2 review candidate only.",
+  "provenance": "Original first-party built-in ImageGen edit, normalized to the established sprite; see source hash and exact preservation decisions.",
+  "visual_key": "wizard_t1_wand_emberwood",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    96,
+    320
+  ],
+  "atlas_sha256": "cf0588dcaf09e1e0d2278c152524e49e20c96a4ac5a569fdc7f27d98cea4fba7",
+  "parts": [
+    {
+      "part_id": "wand",
+      "role": "gear",
+      "file": "sprites/wand.png",
+      "size": [
+        96,
+        320
+      ],
+      "pivot_px": [
+        47.03,
+        232.99
+      ],
+      "mount_id": "main_hand",
+      "rotation_deg": 90,
+      "scale": [
+        0.35,
+        0.35
+      ],
+      "layer_role": "weapon_front",
+      "mirror_policy": "rig_once",
+      "grip_required": true,
+      "source_sha256": "cf0588dcaf09e1e0d2278c152524e49e20c96a4ac5a569fdc7f27d98cea4fba7",
+      "rect": [
+        0,
+        0,
+        96,
+        320
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "cf0588dcaf09e1e0d2278c152524e49e20c96a4ac5a569fdc7f27d98cea4fba7"
+    },
+    {
+      "part_id": "inventory_icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "645c0d2e1050f21a7d6ef5b068a2929009d53fab98cd4969d0c50122f2657dd9",
+      "sha256": "645c0d2e1050f21a7d6ef5b068a2929009d53fab98cd4969d0c50122f2657dd9"
+    }
+  ]
+}

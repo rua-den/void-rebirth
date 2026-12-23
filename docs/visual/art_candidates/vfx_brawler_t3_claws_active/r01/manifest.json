@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_brawler_t3_claws_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Original transparent ImageGen role designs authored by Astra 6.2 Ultra. xHigh normalized, registered and packed those exact sources; third frame per role is a uniformly subsampled and attenuated decay of authored peak. See raw/derived digest inventory.",
+  "visual_key": "vfx_brawler_t3_claws_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "ce18797cb3d4b1a857b8fdccc68bb49ccb7b32c904fdd8b727603cf9cfb23317",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_claws_contact_0",
+      "file": "sprites/concept_claws_contact_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_claws_contact",
+      "frame_index": 0,
+      "duration_ms": 45,
+      "source_sha256": "48de12703987f74ec905a201537bab9231c8381b9c86ca453532214da416a6fb",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "48de12703987f74ec905a201537bab9231c8381b9c86ca453532214da416a6fb"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_claws_contact_1",
+      "file": "sprites/concept_claws_contact_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_claws_contact",
+      "frame_index": 1,
+      "duration_ms": 70,
+      "source_sha256": "4770836927937b2d0c5c97ccc19129ce8834c173588d86094687abf6caf38f06",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "4770836927937b2d0c5c97ccc19129ce8834c173588d86094687abf6caf38f06"
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_claws_contact_2",
+      "file": "sprites/concept_claws_contact_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_claws_contact",
+      "frame_index": 2,
+      "duration_ms": 80,
+      "source_sha256": "6a6e7e055c7e7f6a0b4a4c8cc4093eef14ce5c2870acd77ee80361197d336669",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "6a6e7e055c7e7f6a0b4a4c8cc4093eef14ce5c2870acd77ee80361197d336669"
+    }
+  ]
+}

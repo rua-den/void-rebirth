@@ -11,33 +11,56 @@ const BAND_END := Vector2(68, 13)
 var _fork: Sprite2D
 var _pouch: Sprite2D
 var _bands: Array[Sprite2D] = []
+# The Tier I cells above, unless a registered tier row supplies its own.
+var _tips: Array = FORK_TIPS
+var _band_start := BAND_START
+var _band_end := BAND_END
 
 
-func bind(atlas: Texture2D, main_hand: Node2D, off_hand: Node2D) -> void:
-    _fork = _sprite("SlingshotForkR01", main_hand, atlas, Rect2(0, 0, 104, 164), FORK_PIVOT, 5)
-    _pouch = _sprite("SlingshotPouchR01", off_hand, atlas, Rect2(184, 0, 50, 38), Vector2(24, 18), 5)
+## `parts` is a registered fork, elastic, pouch row; empty keeps the Tier I registration.
+func bind(atlas: Texture2D, main_hand: Node2D, off_hand: Node2D, parts: Array = []) -> void:
+    var fork := {"region": Rect2(0, 0, 104, 164), "pivot": FORK_PIVOT, "scale": Vector2.ONE * PART_SCALE}
+    var elastic := {"region": Rect2(104, 0, 80, 26), "pivot": BAND_START, "scale": Vector2.ONE * PART_SCALE}
+    var pouch := {"region": Rect2(184, 0, 50, 38), "pivot": Vector2(24, 18), "scale": Vector2.ONE * PART_SCALE}
+    if not parts.is_empty():
+        fork = parts[0]
+        elastic = parts[1]
+        pouch = parts[2]
+        _tips = fork["endpoints"]
+        _band_start = elastic["endpoints"][0]
+        _band_end = elastic["endpoints"][1]
+    _fork = _sprite("SlingshotForkR01", main_hand, atlas, fork, 5)
+    _pouch = _sprite("SlingshotPouchR01", off_hand, atlas, pouch, 5)
     # Reuse one authored elastic cell in two reactive segments, under fork and pouch.
     # Mount to main hand so the entire assembled visual reflects exactly once.
     for id: String in ["SlingshotElasticNear", "SlingshotElasticFar"]:
-        _bands.append(_sprite(id, main_hand, atlas, Rect2(104, 0, 80, 26), BAND_START, 4))
+        _bands.append(_sprite(id, main_hand, atlas, elastic, 4))
 
 
-func _sprite(id: String, parent: Node2D, atlas: Texture2D, rect: Rect2, pivot: Vector2, layer: int) -> Sprite2D:
+func _sprite(id: String, parent: Node2D, atlas: Texture2D, part: Dictionary, layer: int) -> Sprite2D:
     var cell := AtlasTexture.new()
     cell.atlas = atlas
-    cell.region = rect
+    cell.region = part["region"]
     cell.filter_clip = true
     var sprite := Sprite2D.new()
     sprite.name = id
     sprite.texture = cell
     sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     sprite.centered = false
-    sprite.offset = -pivot
-    sprite.scale = Vector2.ONE * PART_SCALE
+    sprite.offset = -Vector2(part["pivot"])
+    sprite.scale = part["scale"]
     sprite.z_index = layer
     sprite.hide()
     parent.add_child(sprite)
     return sprite
+
+
+## The sprites live on the rig's mounts, so removing this node alone would leave them.
+func release() -> void:
+    for sprite: Sprite2D in [_fork, _pouch] + _bands:
+        sprite.get_parent().remove_child(sprite)
+        sprite.queue_free()
+    _bands.clear()
 
 
 ## No taut band in the stock relaxed/run pose: those wrists do not meet the
@@ -51,11 +74,11 @@ func show_pose(held: bool, drawing: bool) -> void:
         band.visible = _pouch.visible
         if band.visible:
             var mount := band.get_parent() as Node2D
-            var tip := mount.to_local(_fork.to_global(FORK_TIPS[i] + _fork.offset))
+            var tip := mount.to_local(_fork.to_global(_tips[i] + _fork.offset))
             var span := mount.to_local(_pouch.global_position) - tip
             band.position = tip
             band.rotation = span.angle()
-            band.scale.x = span.length() / (BAND_END.x - BAND_START.x)
+            band.scale.x = span.length() / (_band_end.x - _band_start.x)
 
 
 func fork() -> Sprite2D:

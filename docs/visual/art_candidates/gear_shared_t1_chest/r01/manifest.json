@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "asset_id": "gear_shared_t1_chest",
+  "kind": "equipment",
+  "registration_status": "candidate",
+  "registration_basis": "Proof only on locked 15-bone/17-marker rig, docs/v1.0.1/ASSET_ANIMATION_LOCK.md and actual game/presentation/characters/runtime/rig/equipment_rig.gd fit proxies, not a production registration. Chest (43,0) stock torso marker, long axis in bone-local +X. Bound chest shell to 46\u00d765 existing proxy footprint (proposed, not production). No shoulder geometry.",
+  "provenance": "Original built-in ImageGen PNG, transparent background; alpha crop, uniform fit, no generated atlas or hand-drawn substitutes.",
+  "visual_key": "gear_shared_t1_chest",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    128,
+    128
+  ],
+  "atlas_sha256": "9902c4d87802cec834b61658d8a6e89738856a3430390e889fc005ddc29a15cc",
+  "parts": [
+    {
+      "part_id": "chest_shell",
+      "role": "gear",
+      "size": [
+        128,
+        128
+      ],
+      "file": "sprites/chest_shell.png",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "chest",
+      "rotation_deg": 90,
+      "scale": [
+        0.625,
+        0.625
+      ],
+      "layer_role": "near_gear",
+      "mirror_policy": "rig_once",
+      "grip_required": false,
+      "source_sha256": "9902c4d87802cec834b61658d8a6e89738856a3430390e889fc005ddc29a15cc",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "9902c4d87802cec834b61658d8a6e89738856a3430390e889fc005ddc29a15cc"
+    },
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "size": [
+        128,
+        128
+      ],
+      "file": "icon.png",
+      "source_sha256": "f2d9daa3a6f1024322ef3c6f642753127fd4ef815e8685c361e581d14243ce23",
+      "sha256": "f2d9daa3a6f1024322ef3c6f642753127fd4ef815e8685c361e581d14243ce23"
+    }
+  ]
+}

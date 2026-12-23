@@ -906,7 +906,7 @@ func _toast_reward(event: Dictionary, loot: String) -> void:
 		var worn := Wearables.slot_of(StringName(template))
 		if worn != &"":
 			item["worn"] = true
-			item["icon"] = Wearables.icon(StringName(template), Wearables.TIER, worn)
+			item["icon"] = Wearables.icon(StringName(template), Wearables.tier_of(StringName(template)), worn)
 	if loot == "rejected":
 		warn = ToastChips.WARN_FULL if _pack_refused(event) else ToastChips.WARN_NOT_STORED
 	var capped := int(wallet.get("capped_gold", 0)) > 0 or int(wallet.get("capped_cogs", 0)) > 0

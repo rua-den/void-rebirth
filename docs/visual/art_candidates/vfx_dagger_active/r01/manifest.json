@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_dagger_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Existing scoped event semantics and detached world anchors; proposed raster size only, contact rules unchanged.",
+  "provenance": "Independently generated original transparent ImageGen action-effect keyframes for VOID; refer to provenance and prompt.",
+  "visual_key": "vfx_dagger_active",
+  "status": "candidate_interchange",
+  "atlas_size": [
+    384,
+    128
+  ],
+  "atlas_sha256": "78984c637fc31ba32dc784ab834cace01f02603639dd82ffde064fe6a7dcf9c5",
+  "parts": [
+    {
+      "cue_key": "dagger_contact",
+      "duration_ms": 40,
+      "file": "sprites/vfx_dagger_contact_0.png",
+      "frame_index": 0,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_dagger_contact_0",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.26,
+        0.26
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "e21f63bea47b28cd2f26c6febc46ea72d318b9bf9234e861fb83e6351b577b0c",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "e21f63bea47b28cd2f26c6febc46ea72d318b9bf9234e861fb83e6351b577b0c"
+    },
+    {
+      "cue_key": "dagger_contact",
+      "duration_ms": 80,
+      "file": "sprites/vfx_dagger_contact_1.png",
+      "frame_index": 1,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_dagger_contact_1",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.26,
+        0.26
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "18f9ae4b19823384f31e285b2c0d469050079c47143674c2e13f536ca5ba1952",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "18f9ae4b19823384f31e285b2c0d469050079c47143674c2e13f536ca5ba1952"
+    },
+    {
+      "cue_key": "dagger_contact",
+      "duration_ms": 80,
+      "file": "sprites/vfx_dagger_contact_2.png",
+      "frame_index": 2,
+      "layer_role": "vfx_front",
+      "mirror_policy": "none",
+      "mount_id": "vfx_body",
+      "part_id": "vfx_dagger_contact_2",
+      "pivot_px": [
+        64,
+        64
+      ],
+      "role": "vfx",
+      "rotation_deg": 0,
+      "scale": [
+        0.26,
+        0.26
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "b8e29e1824b43644a29e909418860de89b86a57e838681bbbb86070c040af25a",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "atlas_path": "atlas.png",
+      "sha256": "b8e29e1824b43644a29e909418860de89b86a57e838681bbbb86070c040af25a"
+    }
+  ]
+}

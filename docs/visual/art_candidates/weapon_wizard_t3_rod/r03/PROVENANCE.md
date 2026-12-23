@@ -1,0 +1,3 @@
+# Original isolated source
+
+Original built-in ImageGen PNG 725×2170 SHA256 `f89be562d0dc21f0cc96584dcc3b956c06364a22532701f5a3dd5c14a02016b0`, using first-party weapon_wizard_t3_rod/r02 sprite `82878249426da6366a99943723831a47a3e1f6c54e01d28cf182548a67144924` as a pose/material reference. Alpha8 crop (133, 69, 590, 2068), vertical scale 0.11806, horizontal ratio 0.98000, translation (10, 10). Paired artistic contour mapped to the same authored upper/lower extent and grip with at most 2 source-pixel side slack. Nothing copied from owner reference boards. Mirror of the new right sprite fitted to the stored left pivot only where required.

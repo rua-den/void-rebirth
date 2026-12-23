@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "asset_id": "vfx_wizard_t3_spellbook_active",
+  "kind": "vfx",
+  "registration_status": "candidate",
+  "registration_basis": "Offline art-only roles for a named planning-spec active; not a source event/clip name. No runtime clock predetermined. Two distinct ImageGen sources per role plus explicitly documented derived terminal drawing.",
+  "provenance": "Two independently generated edits of original prior-tier-phase first-party VOID REBIRTH artwork; optional final fade derived from normalized peak. See exact per-source and normalized SHA-256.",
+  "parts": [
+    {
+      "role": "vfx",
+      "part_id": "concept_spellbook_sigil_0",
+      "file": "sprites/concept_spellbook_sigil_0.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_spellbook_sigil",
+      "frame_index": 0,
+      "duration_ms": 45
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_spellbook_sigil_1",
+      "file": "sprites/concept_spellbook_sigil_1.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_spellbook_sigil",
+      "frame_index": 1,
+      "duration_ms": 70
+    },
+    {
+      "role": "vfx",
+      "part_id": "concept_spellbook_sigil_2",
+      "file": "sprites/concept_spellbook_sigil_2.png",
+      "size": [
+        128,
+        128
+      ],
+      "pivot_px": [
+        64,
+        64
+      ],
+      "mount_id": "vfx_body",
+      "layer_role": "vfx_front",
+      "rotation_deg": 0,
+      "scale": [
+        0.32,
+        0.32
+      ],
+      "mirror_policy": "none",
+      "cue_key": "concept_spellbook_sigil",
+      "frame_index": 2,
+      "duration_ms": 80
+    }
+  ]
+}

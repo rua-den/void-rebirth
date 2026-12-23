@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "asset_id": "lock",
+  "kind": "icon",
+  "registration_status": "candidate",
+  "registration_basis": "UI-only 128x128 exact-ID glyph; no rig, world mount, atlas or tier.",
+  "provenance": "Original manually authored vector and deterministic raster for VOID REBIRTH.",
+  "visual_key": "lock",
+  "status": "candidate_interchange",
+  "atlas_size": null,
+  "atlas_sha256": null,
+  "parts": [
+    {
+      "part_id": "icon",
+      "role": "icon",
+      "file": "icon.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_sha256": "c34cd485d3e087f2a11da8b9801d48dabbb900087fabb06b677705e2d47b5cc3",
+      "sha256": "c34cd485d3e087f2a11da8b9801d48dabbb900087fabb06b677705e2d47b5cc3"
+    }
+  ]
+}

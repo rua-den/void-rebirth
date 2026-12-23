@@ -5,6 +5,7 @@ extends Control
 
 const Model = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
 const LAYER_NAME: String = "SkillTreeLayer"
 const NODE_MIN: float = 64.0
@@ -14,7 +15,9 @@ const NODE_MAX: float = 100.0
 const _LANES: Dictionary = {&"active": 0.17, &"passive": 0.5, &"mastery": 0.83}
 const _ROW_Y: Array[float] = [0.60, 0.26]
 const _ROOT_Y: float = 0.88
+const ROOT_CAPTION: float = 34.0
 const _LANE_TITLES: Dictionary = {&"active": "CLASS ACTIVES", &"passive": "CLASS PASSIVES", &"mastery": "WEAPON MASTERY"}
+const ARSENAL_ICON: float = 72.0
 
 
 class TreeCanvas extends Control:
@@ -55,6 +58,8 @@ var _selected_node: StringName = &"root"
 var _tabs: Dictionary = {}
 var _canvas: TreeCanvas
 var _buttons: Dictionary = {}
+var _arsenal: HBoxContainer
+var _arsenal_buttons: Dictionary = {}
 var _captions: Dictionary = {}
 var _lane_labels: Array[Label] = []
 var _detail: VBoxContainer
@@ -154,7 +159,16 @@ func _build() -> void:
 	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas.custom_minimum_size = Vector2(420.0, 300.0)
 	_canvas.clip_contents = true
-	body.add_child(_canvas)
+	var middle := VBoxContainer.new()
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 8)
+	body.add_child(middle)
+	middle.add_child(_canvas)
+	middle.add_child(_widgets.styled_label("RANK I ARSENAL  ·  LOCKED, COMING IN RANK I", &"EyebrowLabel"))
+	_arsenal = HBoxContainer.new()
+	_arsenal.name = "Arsenal"
+	_arsenal.add_theme_constant_override("separation", 10)
+	middle.add_child(_arsenal)
 	var detail_panel := _widgets._panel()
 	detail_panel.custom_minimum_size.x = 340.0
 	detail_panel.size_flags_vertical = Control.SIZE_FILL
@@ -266,6 +280,7 @@ func _select_profession(id: StringName) -> void:
 		if tab_id == id:
 			_widgets.mark_selected(tab)
 	_rebuild_nodes()
+	_rebuild_arsenal()
 	_refresh_detail()
 
 
@@ -291,6 +306,65 @@ func _rebuild_nodes() -> void:
 	for node: Dictionary in row["nodes"]:
 		_add_node(node)
 	_layout_nodes()
+
+
+## One card per weapon family; icons load here, for the selected profession only.
+func _rebuild_arsenal() -> void:
+	for child: Node in _arsenal.get_children():
+		_arsenal.remove_child(child)
+		child.queue_free()
+	_arsenal_buttons.clear()
+	for family: Dictionary in _profession_row(_selected)["arsenal"]:
+		var card := PanelContainer.new()
+		card.name = "Arsenal_%s" % family["family"]
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _node_style("normal", VoidTokens.PANEL_EDGE, true))
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 4)
+		card.add_child(stack)
+		var title := _widgets.styled_label(String(family["family_name"]), &"MutedLabel")
+		title.add_theme_color_override("font_color", VoidTokens.INK)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stack.add_child(title)
+		var pair := HBoxContainer.new()
+		pair.alignment = BoxContainer.ALIGNMENT_CENTER
+		pair.add_theme_constant_override("separation", 8)
+		stack.add_child(pair)
+		for entry: Dictionary in family["tiers"]:
+			pair.add_child(_arsenal_button(family["family"], entry))
+		_arsenal.add_child(card)
+
+
+func _arsenal_button(family: StringName, entry: Dictionary) -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	var button := Button.new()
+	button.name = "Node_%s" % entry["id"]
+	button.custom_minimum_size = Vector2(ARSENAL_ICON, ARSENAL_ICON)
+	button.focus_mode = Control.FOCUS_ALL
+	button.icon = TierArt.icon(TierArt.weapon(TierArt.weapon_id(family, entry["tier"])))
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.tooltip_text = "%s\nLocked · %s" % [entry["title"], Model.LOCK_LABEL]
+	for slot: String in ["normal", "hover", "pressed", "focus"]:
+		var box := _node_style(slot, VoidTokens.PANEL_EDGE, true)
+		box.set_content_margin_all(4)
+		button.add_theme_stylebox_override(slot, box)
+	button.pressed.connect(_select_node.bind(entry["id"]))
+	button.focus_entered.connect(_select_node.bind(entry["id"]))
+	var lock := _widgets.icon_rect("lock", 18.0, VoidTokens.INK_MUTED)
+	lock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	lock.offset_left = -20.0
+	lock.offset_top = -20.0
+	lock.offset_right = -2.0
+	lock.offset_bottom = -2.0
+	button.add_child(lock)
+	column.add_child(button)
+	var caption := _widgets.styled_label("Tier " + "I".repeat(entry["tier"]), &"MutedLabel")
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(caption)
+	_arsenal_buttons[entry["id"]] = button
+	return column
 
 
 func _add_node(node: Dictionary) -> void:
@@ -379,7 +453,9 @@ func _layout_nodes() -> void:
 
 func _node_centre(node: Dictionary, area: Vector2) -> Vector2:
 	if node["lane"] == &"root":
-		return Vector2(area.x * 0.5, area.y * _ROOT_Y)
+		# The root keeps room for its caption when the arsenal strip shortens the canvas.
+		var extent: float = clampf(area.y * 0.15, NODE_MIN, NODE_MAX)
+		return Vector2(area.x * 0.5, minf(area.y * _ROOT_Y, area.y - extent * 0.5 - ROOT_CAPTION))
 	var lane: StringName = node["lane"]
 	var row_index: int = int(node["row"])
 	return Vector2(area.x * float(_LANES[lane]), area.y * _ROW_Y[row_index])
@@ -427,7 +503,7 @@ func _refresh_detail() -> void:
 	_detail.add_child(_widgets._divider())
 	_detail.add_child(_mastery_block(row))
 	_detail.add_child(_widgets._divider())
-	_detail.add_child(_node_block(_node_row(_selected_node)))
+	_detail.add_child(_arsenal_block() if _arsenal_buttons.has(_selected_node) else _node_block(_node_row(_selected_node)))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -454,6 +530,26 @@ func _mastery_block(row: Dictionary) -> Control:
 	block.add_child(_widgets.styled_label(caption, &"HeadingLabel"))
 	if int(mastery["next_level"]) > 0:
 		block.add_child(_widgets._bar(float(int(mastery["progress_pct"])) / 100.0, VoidTokens.EXP_BLUE, 10.0))
+	return block
+
+
+## Large view of the focused higher-tier weapon: its real icon, the lock and nothing numeric.
+func _arsenal_block() -> Control:
+	var block := VBoxContainer.new()
+	block.name = "NodeBlock"
+	block.add_theme_constant_override("separation", 6)
+	var button: Button = _arsenal_buttons[_selected_node]
+	var picture := TextureRect.new()
+	picture.texture = button.icon
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(96.0, 96.0)
+	block.add_child(picture)
+	block.add_child(_widgets.styled_label(button.tooltip_text.get_slice("\n", 0), &"HeadingLabel"))
+	block.add_child(_widgets.chip("LOCKED", &"Chip"))
+	var text := _widgets._wrapped_label("%s. Not obtainable yet." % Model.LOCK_LABEL, 16, VoidTokens.INK, 300.0)
+	text.name = "NodeText"
+	block.add_child(text)
 	return block
 
 

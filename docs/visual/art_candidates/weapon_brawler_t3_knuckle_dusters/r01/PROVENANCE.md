@@ -1,0 +1,1 @@
+Owner provided image.webp as visual inspiration for VOID REBIRTH. New ImageGen artwork only. No reference pixels distributed. Source SHA256 1cea03b23caedfd213d8bb7477e6a1a23500424fa1dcf871d2e88bcca9e371db. ImageMagick uniform resize 150 / 112 and centered transparent padding to 160 / 128.

@@ -35,6 +35,10 @@ var _registered_loadout: String = ""
 var _exact_w2_weapon: bool = false
 var _glove_sprites: Array[Sprite2D] = []
 var _glove_pair_bound := false
+# Identity of what the cached sprites were built from; a different tier rebuilds them.
+var _glove_atlas: Texture2D
+var _slingshot_atlas: Texture2D
+var _worn_ids: Dictionary = {}
 var _slingshot_visual: SlingshotVisual
 var _slingshot_bound := false
 var _slingshot_drawing := false
@@ -270,8 +274,11 @@ func _apply_registered_weapon(template_id: StringName, look: Dictionary) -> void
 
 func _apply_gloves(look: Dictionary) -> void:
     _glove_pair_bound = not look.is_empty()
-    if not _glove_pair_bound or not _glove_sprites.is_empty():
+    if not _glove_pair_bound or (not _glove_sprites.is_empty() and look["atlas"] == _glove_atlas):
         return
+    _release(_glove_sprites)
+    _glove_sprites.clear()
+    _glove_atlas = look["atlas"]
     for part: Dictionary in look["parts"]:
         var cell := AtlasTexture.new()
         cell.atlas = look["atlas"]
@@ -283,8 +290,9 @@ func _apply_gloves(look: Dictionary) -> void:
         sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
         sprite.texture = cell
         sprite.offset = -Vector2(part["pivot"])
-        sprite.rotation_degrees = look["rotation_degrees"]
-        sprite.scale = look["scale"]
+        # Tier rows register each hand; the Tier I pair shares one rotation and scale.
+        sprite.rotation_degrees = part.get("rotation_degrees", look["rotation_degrees"])
+        sprite.scale = part.get("scale", look["scale"])
         sprite.z_index = part["z"]
         sprite.hide()
         mount_node(part["mount"]).add_child(sprite)
@@ -293,11 +301,16 @@ func _apply_gloves(look: Dictionary) -> void:
 
 func _apply_slingshot(look: Dictionary) -> void:
     _slingshot_bound = not look.is_empty()
-    if not _slingshot_bound or _slingshot_visual != null:
+    if not _slingshot_bound or (_slingshot_visual != null and look["atlas"] == _slingshot_atlas):
         return
+    if _slingshot_visual != null:
+        _slingshot_visual.release()
+        remove_child(_slingshot_visual)
+        _slingshot_visual.queue_free()
+    _slingshot_atlas = look["atlas"]
     _slingshot_visual = SlingshotVisual.new()
     add_child(_slingshot_visual)
-    _slingshot_visual.bind(look["atlas"], mount_node("main_hand"), mount_node("off_hand"))
+    _slingshot_visual.bind(look["atlas"], mount_node("main_hand"), mount_node("off_hand"), look.get("parts", []))
 
 
 ## Create each slot's sprites once; a missing or mismatched entry hides them.
@@ -306,8 +319,12 @@ func _apply_wearable(slot: StringName, entry: GearDisplay.Entry) -> void:
     if entry != null:
         parts = Wearables.parts(entry.template_id, entry.tier, slot)
     _worn[slot] = not parts.is_empty()
-    if parts.is_empty() or _worn_sprites.has(slot):
+    if parts.is_empty() or (_worn_sprites.has(slot) and _worn_ids.get(slot) == entry.template_id):
         return
+    _release(_worn_sprites.get(slot, []))
+    if slot == &"gloves":
+        _far_bracer = null
+    _worn_ids[slot] = entry.template_id
     var sprites: Array[Sprite2D] = []
     for part: Dictionary in parts:
         var cell := AtlasTexture.new()
@@ -329,6 +346,12 @@ func _apply_wearable(slot: StringName, entry: GearDisplay.Entry) -> void:
         if part["part_id"] == "bracer_l":
             _far_bracer = sprite
     _worn_sprites[slot] = sprites
+
+
+func _release(sprites: Array) -> void:
+    for sprite: Sprite2D in sprites:
+        sprite.get_parent().remove_child(sprite)
+        sprite.queue_free()
 
 
 ## Sprite visibility and covered mounts change only with looks or body-only mode.
