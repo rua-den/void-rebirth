@@ -14,13 +14,16 @@ class Stager extends V101ProfileRuntime.MemoryRewardStager:
 	func stage(profile: Dictionary, owner: V101ProfileItems, claims: Array[Dictionary],
 			table: LevelingTable, draws: RandomNumberGenerator, diag: ValidationResult) -> V101ProfileRuntime.MemoryRewardBatch:
 		var private_exp := V101ConquestRewards.W2ExpCapture.new() if _capture_mastery_exp else null
-		var staged := V101ConquestRewards.stage(profile, owner, claims, table, _pilot, draws, diag, private_exp)
+		var lost := V101ConquestRewards.W2LostCapture.new()
+		var staged := V101ConquestRewards.stage(profile, owner, claims, table, _pilot, draws, diag,
+			private_exp, lost)
 		if staged.is_empty() or not diag.is_valid():
 			return null
 		var batch := V101ProfileRuntime.MemoryRewardBatch.new()
 		batch.profile = staged.profile
 		batch.receipts.assign(staged.events)
 		batch.mastery_exp = private_exp
+		batch.lost_offers = lost
 		draws.state = staged.rng_state  # Detached; only the Runtime commits this cursor.
 		return batch
 

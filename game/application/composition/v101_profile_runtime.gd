@@ -21,6 +21,8 @@ class MemoryRewardBatch extends RefCounted:
 	var profile: Dictionary = {}
 	var receipts: Array[Dictionary] = []
 	var mastery_exp: V101ConquestRewards.W2ExpCapture
+	## Offers a full Pack refused; they reach the floor only if the batch publishes.
+	var lost_offers: V101ConquestRewards.W2LostCapture
 
 
 ## An offer is a detached read from one exact verified primary. The
@@ -78,6 +80,7 @@ var _rank1_transaction_active := false
 # The selected row appends receipts in phase 5. Only a positively retired
 # scope may mark its existing prefix; later active-wave appends stay outside it.
 var _closed_receipt_prefix: int = 0
+var _floor := FloorLoot.new()
 
 
 ## Composition injects the same validated item catalog it used to bind the store.
@@ -412,46 +415,72 @@ func menu_salvage_pack(id: StringName, expected_character: StringName, expected_
 	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
+	var staged := _stage_salvage(id, expected_character, safe_boundary, diag)
+	if staged.is_empty():
+		return false
+	if not _commit_menu_update(staged.profile, staged.items, expected_revision, diag):
+		return false
+	_announce_loop(staged.unlocked)
+	return true
+
+
+## Salvage during a run: one in-memory publication, written by the next normal checkpoint.
+## The item never leaves the Pack without its payout, and no live stat depends on a Pack item.
+func run_salvage_pack(id: StringName, expected_character: StringName, diag: ValidationResult) -> bool:
+	_settle()
+	if not diag.is_valid() or not _run_writable():
+		if diag.is_valid():
+			diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "salvage", "Profile is busy.")
+		return false
+	var staged := _stage_salvage(id, expected_character, true, diag)
+	if staged.is_empty() or not _publish_run_items(staged, diag):
+		return false
+	_announce_loop(staged.unlocked)
+	return true
+
+
+## The one salvage candidate of menu and run: {profile, items, unlocked, loop_base}; empty
+## with `diag` when refused. Nothing is published here.
+func _stage_salvage(id: StringName, expected_character: StringName, safe_boundary: bool,
+		diag: ValidationResult) -> Dictionary:
 	var character := selected_id()
 	if character != expected_character or not has_selected_base():
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "salvage",
 			"Salvage requires the confirmed selected Base character.")
-		return false
+		return {}
 	if _items.inventory(character).has(id) and protects_last_weapon(id):
 		diag.add(CODE_LAST_PLAYABLE_WEAPON, "v101_profile_runtime", "salvage.item",
 			"Keep at least one weapon that a playable Base character can equip.")
-		return false
+		return {}
 	var staged := _items.stage_salvage_pack(character, id, safe_boundary, diag)
 	if staged == null:
-		return false
+		return {}
 	var owned := _items.item(id)
 	if owned == null:
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "v101_profile_runtime", "salvage.item",
 			"Salvage requires a validated committed item.")
-		return false
+		return {}
 	var payout := _SalvagePayouts.for_quality(owned.quality_id())
 	if payout.x <= 0 or payout.y <= 0:
 		diag.add(ValidationResult.CODE_UNKNOWN_KIND, "v101_profile_runtime", "salvage.quality",
 			"No salvage payout for this quality.")
-		return false
+		return {}
 	var wallet := _salvage_wallet_credit(selected_row().get("wallet"), payout, diag)
 	if wallet.is_empty():
-		return false
+		return {}
 	var fields := V101ItemWireCodec.encode_item_fields(staged, diag)
 	if not diag.is_valid():
-		return false
+		return {}
 	var candidate := _profile.duplicate(true)
 	var row: Dictionary = candidate["characters"][String(character)]
 	row.merge(V101ItemWireCodec.encode_location(staged, character), true)
 	row["wallet"] = wallet
 	candidate.merge(fields, true)
+	var loop_base := _loop_fields(row) # Keeps the payout if a loop write is refused.
 	var unlocked := _grant_milestones(row, ["ms.first_salvage"])
 	_note_board(row, {"type": "salvage"})
 	_queue_first_clears(row)
-	if not _commit_menu_update(candidate, staged, expected_revision, diag):
-		return false
-	_announce_loop(unlocked)
-	return true
+	return {"profile": candidate, "items": staged, "unlocked": unlocked, "loop_base": loop_base}
 
 
 func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
@@ -485,6 +514,123 @@ static func _salvage_wallet_credit(raw: Variant, payout: Vector2i, diag: Validat
 			return {}
 		credited[key] = str(balance + increment)
 	return credited
+
+
+## Menu and reward transactions own the profile while they apply.
+func _run_writable() -> bool:
+	return (has_selected_base() and not _menu_write_pending and not _rank1_transaction_active
+		and not _w2_award_in_progress and _revision < V101ProfileItems.MAX_SAFE_COUNTER)
+
+
+## Validates and publishes a run-time item change in memory. A refused loop write is
+## dropped, as for kill rewards; the item and wallet change stay together.
+func _publish_run_items(staged: Dictionary, diag: ValidationResult) -> bool:
+	var candidate: Dictionary = staged.profile
+	var check := _store.validate_v101_candidate(candidate)
+	if not check.is_valid():
+		var row: Dictionary = candidate["characters"][String(selected_id())]
+		row.merge(staged.loop_base, true)
+		staged.unlocked.clear()
+		check = _store.validate_v101_candidate(candidate)
+	if not check.is_valid():
+		diag.merge(check)
+		return false
+	_publish(candidate, staged.items, _revision + 1)
+	return true
+
+
+## Detached rows of the run-only floor, oldest first.
+func floor_loot_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for entry: FloorLoot.Entry in _floor.entries():
+		rows.append({"floor_id": entry.floor_id, "template_id": String(entry.template_id),
+			"quality_id": String(entry.quality_id), "family_id": String(entry.family_id),
+			"slot_id": String(entry.slot_id), "position": entry.position})
+	return rows
+
+
+func clear_floor_loot() -> void:
+	_floor.clear()
+
+
+## Admits floor entries in the given order until the Pack is full, as one publication. An entry
+## leaves the floor only after its item is published. Returns {reason, item_ids}.
+func pick_up_floor_loot(floor_ids: Array[int], diag: ValidationResult) -> Dictionary:
+	_settle()
+	var picked: Array[String] = []
+	if not diag.is_valid() or not _run_writable():
+		return {"reason": &"invalid_state", "item_ids": picked}
+	var character := selected_id()
+	var owner := _items
+	var taken: Array[int] = []
+	var qualities: Array[String] = []
+	var reason: StringName = &"floor_item_gone"
+	for floor_id: int in floor_ids:
+		var entry := _floor.find(floor_id)
+		if entry == null or entry.character_id != character:
+			continue
+		if owner.inventory(character).size() >= V101ProfileItems.PACK_CAPACITY:
+			reason = &"pack_full"
+			break
+		var next := owner.stage_admit(character, entry.template_id, entry.quality_id,
+			entry.main, entry.affixes, diag)
+		if next == null:
+			return {"reason": &"invalid_state", "item_ids": [] as Array[String]}
+		owner = next
+		taken.append(floor_id)
+		picked.append(String(owner.inventory(character).back()))
+		qualities.append(String(entry.quality_id))
+	if taken.is_empty():
+		return {"reason": reason, "item_ids": picked}
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate["characters"][String(character)]
+	candidate.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+	row.merge(V101ItemWireCodec.encode_location(owner, character), true)
+	var loop_base := _loop_fields(row)
+	var reached: Array[String] = []
+	for quality: String in qualities:
+		reached.append_array(MilestoneRules.item(quality))
+	var staged := {"profile": candidate, "items": owner, "loop_base": loop_base,
+		"unlocked": _grant_milestones(row, reached)}
+	if not diag.is_valid() or not _publish_run_items(staged, diag):
+		return {"reason": &"invalid_state", "item_ids": [] as Array[String]}
+	for floor_id: int in taken:
+		_floor.remove(floor_id)
+	_announce_loop(staged.unlocked)
+	return {"reason": &"ok", "item_ids": picked}
+
+
+## Called only after the reward batch published. An offer reaches the floor when its own public
+## receipt says the full Pack refused it and the authored rolls still make a valid item.
+func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
+		events: Array[Dictionary]) -> void:
+	if lost == null:
+		return
+	var positions: Dictionary = {}
+	for event: SimEvent in step.events:
+		if event.type == SimEvent.ACTOR_DIED:
+			positions[event.actor.actor_id] = event.death_position
+	for offer: V101ConquestRewards.W2LostOffer in lost.entries():
+		var receipt: Dictionary = {}
+		for event: Dictionary in events:
+			if event["spawn_id"] == String(offer.spawn_id):
+				receipt = event
+		var template: V101ItemTemplate = _catalog.get(offer.template_id)
+		if (receipt.is_empty() or receipt.has("loot_floor_id") or template == null
+				or receipt.get("loot_rejection_reason") != String(V101ProfileItems.CODE_FULL)
+				or V101ItemInstance.create(&"item_1", template, offer.quality_id, template.roll_schema_version,
+					offer.main, offer.affixes, ValidationResult.new()) == null):
+			continue
+		var entry := FloorLoot.Entry.new()
+		entry.character_id = selected_id()
+		entry.template_id = offer.template_id
+		entry.quality_id = offer.quality_id
+		entry.family_id = template.weapon_family_id
+		entry.slot_id = template.slot_id
+		entry.position = positions.get(offer.actor_id, Vector2.ZERO)
+		entry.main.assign(offer.main)
+		entry.affixes.assign(offer.affixes)
+		receipt["loot_floor_id"] = _floor.add(entry)
 
 
 ## The live exception is an occupied, eligible W1 Weapon replacement, not a
@@ -1131,6 +1277,7 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
 	_publish(candidate, owner, _revision + 1)
 	rng.state = draws.state
+	_drop_to_floor(staged.lost_offers, step, events)
 	_announce_loop(unlocked)
 	return events
 
@@ -1811,6 +1958,7 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_a
 func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int, durable: bool = false) -> void:
 	if StringName(profile.get("last_character_id", "")) != selected_id():
 		_closed_receipt_prefix = 0
+		_floor.clear()
 	_profile = profile
 	_items = items
 	_revision = next_revision

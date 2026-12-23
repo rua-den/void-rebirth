@@ -1227,6 +1227,8 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 				ambiguous = ambiguous or retired != null
 				retired = witness
 		var fallen: Combatant = _combatants.get(death.actor.actor_id)
+		if fallen != null:
+			event.death_position = fallen.position
 		if fallen != null and fallen.death_action != null:
 			bursting.append(fallen)
 		_combatants.erase(death.actor.actor_id)
