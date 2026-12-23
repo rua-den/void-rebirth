@@ -474,10 +474,24 @@ Band XP from the unchanged curve `15 + 8L + L²`. "Spec" uses the farm cycles of
 | 60–70 | 46,995 | 07 | 3.168 | 3.372 | +6% | 4.12 | 3.87 |
 | 70–80 | 61,695 | 08 | 3.564 | 3.742 | +5% | 4.81 | 4.58 |
 
-Totals: Base farm by this model 3.70 h. The model's 0.6 kills/s is slower than the measured game, so for the Base band the measured run below governs D39, not the model. Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**, model only).
+Totals: Base farm by this model 3.70 h. The model's 0.6 kills/s is slower than the measured game, so for the Base band the bot measurement in §7.1 governs the pacing target, not the model. Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**, model only).
+
+### 7.1 Measured Base band (P1-WP13, SHA `44dae8ea`)
+
+A bot (`tests/measure/V101_LOOP_PACING`, seed 11, headless Godot 4.8) played from a new profile to Level 30 and the Area 03 boss clear. **Minutes are simulated game time at 1× plus a fixed 20 s per menu visit.** This is not a human playthrough and does not by itself pass D39 or P1-WP13 for a human player.
+
+| Family | L10 | L20 | L30 | Area 01 clear | Area 02 clear | Area 03 clear | Deaths | Menu visits |
+|---|---:|---:|---:|---|---|---|---|---:|
+| Sword | 14.6 | 67.1 | 147.2 | 11.7 (L8) | 22.4 (L12) | 75.7 (L21) | 2 in A01 | 26 |
+| Wand | 13.4 | 62.0 | 136.8 | 10.0 (L8) | 20.2 (L12) | 69.9 (L21) | 0 | 24 |
+| Slingshot | 12.7 | 58.0 | 135.7 | 9.5 (L8) | 19.1 (L12) | 66.4 (L21) | 0 | 24 |
+| Gloves | 14.7 | 67.4 | 147.6 | 11.8 (L8) | 22.7 (L12) | 75.6 (L21) | 2 in A01 | 26 |
+| Dagger | 14.1 | 65.6 | 152.3 | 10.6 (L8) | 22.0 (L12) | 78.0 (L21) | 3 in A03 | 27 |
+
+Lv.30 takes 135.7–152.3 min (about 2.3–2.5 h), inside the 130–160 bot-minute target set for this retune. The earlier multipliers (×1.8 / ×3.0) measured 90–100 min with the same bot.
 
 Flags:
-- All bands are within ±10% of the model; no multiplier change is proposed.
+- All bands are within ±10% of the model. The Area 02/03 retune comes from the measured run (§7.1), not from this comparison.
 - **Lv.80 risk:** if real kill rate in A06–A08 beats 0.6/s (likely with full Rank I kits), total time drops below 20 h. P3 measurement must check this first; the lever is the A06–A08 XP multipliers (parent rule: retune multipliers only).
 - A01 runs 10% slow, which W2 already ships; not changed.
 

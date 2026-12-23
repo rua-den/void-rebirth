@@ -100,14 +100,14 @@ Model assumption (to be measured, gate P1/P3): realistic farm throughput **0.6 k
 |---|---|---|---|
 | 1–10 | ×1.0 | 0.33 h | 0.33 h |
 | 10–20 | ×1.2 | 1.23 h | 1.56 h |
-| 20–30 | ×1.8 | 1.92 h | 3.48 h (model; the measured P1-WP13 run is faster and governs D39's 2–3 h) |
+| 20–30 | ×1.8 | 1.92 h | 3.48 h (model; the P1-WP13 bot measured 2.3–2.5 h) |
 | 30–40 | ×3.0 | 2.09 h | 5.6 h |
 | 40–50 | ×3.6 | 2.76 h | 8.3 h |
 | 50–60 | ×4.2 | 3.44 h | 11.8 h |
 | 60–70 | ×4.8 | 4.12 h | 15.9 h |
 | 70–80 | ×5.4 | 4.81 h | 20.7 h (+ bosses ≈ **23 h**, D39 target 20–30 h) |
 
-Cross-check from the authored wave tables in [WORLD_AND_LOOT.md](continuous-loop/WORLD_AND_LOOT.md) §7: every band is within ±10% of this model. Lv.30 is measured, not modelled (P1-WP13, WORLD_AND_LOOT §7). The Lv.80 figure is model only, so Rank I multipliers may need a change after measurement.
+Cross-check from the authored wave tables in [WORLD_AND_LOOT.md](continuous-loop/WORLD_AND_LOOT.md) §7: every band is within ±10% of this model. For Lv.30 the P1-WP13 bot measured 135.7–152.3 min across the five families (simulated 1× time plus 20 s per menu visit; WORLD_AND_LOOT §7.1). That is not a human-playthrough pass of D39. The Lv.80 figure is model only, so Rank I multipliers may need a change after measurement.
 
 Mastery keeps the locked 100% credit of character XP earned in battle, so mastery follows this curve automatically. The multiplier is a single content field per area applied by the existing reward authority before x100 storage; it is never applied to reserve release. If measurement shows throughput differs, retune multipliers only (one table), never the level curve.
 
