@@ -15,6 +15,17 @@ Resume here after the W2 merge. Commit locally. The owner pushes.
 
 **VFX** (owner request, pixelfx reference): `task/vfx-pixelfx` `adac246b`, static review PASS, not merged; it waits for the owner to look at the renders (`w2-wearable/vfx-pixelfx/renders/`). Review nits worth fixing first: Volatile burst over its own warning, flare brightness in reduced effects.
 
+**Stopped for a shutdown, 2026-12-23 evening. Resume here.** All WIP below is committed on local branches (base `b43d4f31`), not tested as a whole, not reviewed. Worktrees are under `D:/stu/repo/void-rebirth-wt/`. The assignments are the Đợt 2 items of the approved plan.
+
+| Branch and worktree | Head | State |
+|---|---|---|
+| `task/w2-balance`, `dev-w2-balance` | `b46f78dc` | Bounty target scaling and catalog comments drafted; Slingshot/Dagger candidates were still being measured, so take no number from it as chosen. Two golden oracles are expected to move if the numbers change. Temporary `case_*.gd` files under `tests/measure/` need removal. |
+| `task/p1-next-goal`, `dev-p1-wp12` | `71165467` | Next-goal banner, toasts and tests drafted; the developer was still fixing findings from its own checks. |
+| `task/w2-debts`, `dev-w2-debts` | `e2d27f33` | `eae89307` cuff draw order is a finished commit. The reward decode change on top is WIP; its regression suites had not finished. |
+| `task/vfx-pixelfx`, `dev-vfx-pixelfx` | `adac246b` | Review PASS. Tier scaling and the two nits not started. |
+
+**Order when resuming:** finish the three branches above (max 3 Sonnet subagents); VFX tiers, review, test, merge; floor loot and in-run salvage (after next-goal and debts, same files); EXT-05 after balance; then P1-WP13. The old worktree cleanup list has not been made.
+
 **Owner decisions, 2026-12-23 evening**
 
 - Full Pack: the drop stays on the arena floor. At most 20 items lie there; the oldest goes first. The player clicks to pick up (with a pick-up-all button). Floor items last only for the run. This replaces the W2 rule that a full Pack loses the drop.
