@@ -2,7 +2,31 @@
 
 Resume here after the W2 merge. Commit locally. The owner pushes.
 
-## Current state (2026-12-23, afternoon)
+## Current state (2026-12-23, evening): HUD, elites and bounties are in `main`
+
+`main` is at `5652589cb30a9c3194b201cbcef72a58d2c78fe0` plus this note. It holds the menu and HUD polish (`c5dd31c8`), elites (`cdad159a`), the Bounty Board, milestones and first-clear item (`c6998c25`), and one integration fix (the slotted Bounties button stays locked behind the Rank I picker). The three lanes listed as stopped below are finished.
+
+- Full gate PASS in one run at `5652589c`: 89 suites, 252 scripts, 1,970 tests, all controls (`w2-wearable/p1/integ/gate-5652589c/summary.json`).
+- Each lane had an exact-SHA Tester PASS and a review with no open must-fix; the integration review passed at `5652589c`.
+- Independent rendered playtest PASS at `5652589c` (`w2-wearable/play-5652589c/`). NOT_RUN: iGPU, 1280x720, export, non-Warrior Rank I, Volatile damage values.
+- Push: this session cannot reach the remote (`Permission denied (publickey)`).
+
+**Plan approved by the owner (2026-12-23).** Finish W2 (all of P1), then stop and plan W3 with the owner. Push `origin/main` after each gated merge. Data-only buff for Slingshot and Dagger (Area 03 unchanged), bounty targets scaled by area, EXT-05 confirmed (after the balance work), P1-WP12, the W2 debts (full Pack loses drops, reward transaction hitch, far armor cuff draw order, stale status docs), then P1-WP13. Old worktrees and branches: list first, delete only after the owner approves.
+
+**VFX** (owner request, pixelfx reference): `task/vfx-pixelfx` `adac246b`, static review PASS, not merged; it waits for the owner to look at the renders (`w2-wearable/vfx-pixelfx/renders/`). Review nits worth fixing first: Volatile burst over its own warning, flare brightness in reduced effects.
+
+**Follow-ups from this round**
+
+- Return to Menu auto-claims bounties with no notice (WP12 toasts).
+- A Rank I character has no Bounty Board entry, so unopened chests stay saved but unreachable (W3 planning).
+- The chest roll ignores the area item boost of WORLD_AND_LOOT 3.2.
+- `bounty_catalog.gd` and `milestone_catalog` comments still call elites missing; `elite_hunter` is not added.
+- No regression test in the repo for a Hasted Spitter or a Vampiric same-batch death.
+- `HudStatusRow` has its own `NextGoalSlot` without the show-on-child behaviour of the menu slot; check before WP12.
+- `test_present_scene_waves` fails its node count when run alone, also on the base.
+- The global `commit-msg` hook strips `Co-Authored-By` lines.
+
+## Previous state (2026-12-23, afternoon)
 
 Local `main` contains Areas 02 and 03 live with both bosses, all art from `art/production-assets` (owner-approved), the Loop and HUD polish, and the Web and Android playtest presets. Nothing is pushed; the owner pushes. This section replaces the "Next" lists further down.
 
