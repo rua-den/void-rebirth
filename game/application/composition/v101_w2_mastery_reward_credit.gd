@@ -63,6 +63,8 @@ static func _matches_awarded_exp(before: Dictionary, after: Dictionary, claims: 
 		var award := entry.award
 		var checked := ValidationResult.new()
 		var amount := LevelingService.exp_for_kill(table, StringName(claim["profile_id"]), int(claim["scale_wave"]), checked)
+		if claim.has("elite"):
+			amount *= EliteAffixes.XP_MULT
 		if (not checked.is_valid() or not award.accepted or award.duplicate or award.diagnostics == null or not award.diagnostics.is_valid()
 				or award.old_level != level or award.new_level < level or award.new_level > table.max_level
 				or award.levels_gained != award.new_level - level

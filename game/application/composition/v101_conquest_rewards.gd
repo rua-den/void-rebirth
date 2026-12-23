@@ -120,6 +120,9 @@ static func collect(step: StepResult, director: ConquestDirector,
 				"origin_family": origins.get(event.actor.actor_id, &"")}
 			if metadata.has("area_id"):
 				claim["area_id"] = metadata.area_id
+			var affix := director.session.spawner().elite_affix_of(metadata.spawn_id)
+			if affix != &"":
+				claim["elite"] = affix
 			claims.append(claim)
 	claims.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.actor_id < b.actor_id)
 	return claims
@@ -187,6 +190,9 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		var amount := LevelingService.exp_for_kill(table, enemy, wave, diag)
 		if amount < 0:
 			return {}
+		var elite := claim.has("elite")
+		if elite:
+			amount *= EliteAffixes.XP_MULT
 		var award := LevelingService.apply_exp(record, table, amount)
 		diag.merge(award.diagnostics)
 		if not award.accepted:
@@ -214,7 +220,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			dropped = rolled.dropped
 			template_id = rolled.template_id
 		else:
-			var group := V101W2EquipmentRewards.group_for_enemy(enemy)
+			var group := V101W2EquipmentRewards.ELITE if elite else V101W2EquipmentRewards.group_for_enemy(enemy)
 			equipment_offer = equipment_policy.roll(group, int(row["run_seed"]), key, first)
 			if equipment_offer.error != &"" and equipment_offer.error != V101W2EquipmentRewards.ERROR_DRAW_EXHAUSTED:
 				_problem(diag, "batch.loot", "W2 equipment requires a bound enemy group and a valid scoped claim.")
@@ -269,7 +275,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			if equipment_offer.error != &"":
 				receipt["loot_error"] = String(equipment_offer.error)
 		if pilot._currency_enabled:
-			receipt["wallet_credit"] = _stage_currency(row, enemy, key, area_id)
+			receipt["wallet_credit"] = _stage_currency(row, enemy, key, area_id, EliteAffixes.GOLD_MULT if elite else 1)
 		events.append(receipt)
 		if private_exp != null:
 			var accepted := W2AcceptedExp.new()
@@ -299,7 +305,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 ## error remains in its receipt rather than discarding EXP or gear. The
 ## caller validates and publishes this detached graph with the existing RNG.
 static func _stage_currency(row: Dictionary, enemy: StringName,
-		key: RewardEntitlementKey, area_id: StringName = &"area_01") -> Dictionary:
+		key: RewardEntitlementKey, area_id: StringName = &"area_01",
+		gold_mult: int = 1) -> Dictionary:
 	# Equipment and currency share the authored size groups.
 	var group := V101W2EquipmentRewards.group_for_enemy(enemy)
 	var multiplier := 10000 if area_id == &"area_01" else AreaCatalog.shared().find(area_id).currency_mult_bps
@@ -312,13 +319,14 @@ static func _stage_currency(row: Dictionary, enemy: StringName,
 	var wallet: Dictionary = row["wallet"]
 	var gold := int(wallet["gold"])
 	var cogs := int(wallet["cogs"])
-	var paid_gold := mini(rolled.gold, SaveWireNumbers.MAX_SAFE_INTEGER - gold)
+	var gold_award := rolled.gold * gold_mult
+	var paid_gold := mini(gold_award, SaveWireNumbers.MAX_SAFE_INTEGER - gold)
 	var paid_cogs := mini(rolled.cogs, SaveWireNumbers.MAX_SAFE_INTEGER - cogs)
 	wallet["gold"] = str(gold + paid_gold)
 	wallet["cogs"] = str(cogs + paid_cogs)
 	receipt["gold"] = paid_gold
 	receipt["cogs"] = paid_cogs
-	receipt["capped_gold"] = rolled.gold - paid_gold
+	receipt["capped_gold"] = gold_award - paid_gold
 	receipt["capped_cogs"] = rolled.cogs - paid_cogs
 	return receipt
 

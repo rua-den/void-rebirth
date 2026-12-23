@@ -12,6 +12,7 @@ const MAX_DYING: int = 24
 const MAX_RELEASED_DYING_REDUCED: int = 8
 const BAR_HEIGHT: float = 6.0
 const BAR_GAP: float = 2.0
+const EliteMark := preload("res://game/presentation/enemies/elite_mark.gd")
 
 class Bars extends Node2D:
 	var layer: EnemyLayer
@@ -33,6 +34,8 @@ class Bars extends Node2D:
 			for k in range(1, ticks + 1):
 				var x: float = rect.position.x + rect.size.x * float(k) / float(ticks + 1)
 				draw_rect(Rect2(x - 0.5, rect.position.y, 1.0, rect.size.y), Color(0, 0, 0, 0.45))
+			if entry.has("elite"):
+				EliteMark.draw_plate(self, rect, entry["elite"], entry["label"])
 
 var _views: Dictionary = {}
 var _limbo: Dictionary = {}
@@ -51,6 +54,7 @@ func _init() -> void:
 	EnemyShapeBatch.texture()
 	y_sort_enabled = true
 	_bars = Bars.new()
+	_bars.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_bars.name = "Bars"
 	_bars.layer = self
 	_bars.z_index = 200
@@ -105,6 +109,8 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 		if view == null:
 			view = _spawn_view(entry)
 			_views[key] = view
+			if entry.elite_affix != &"":
+				view.set_elite(entry.elite_affix)
 		view.observe_snapshot(entry.actor, snapshot.generation, snapshot.tick, interpolate)
 		view.observe_facing(entry.facing, snapshot.tick)
 	for key: int in _views.keys():
@@ -365,7 +371,11 @@ func bar_layout() -> Array[Dictionary]:
 		var view: EnemyView = _views[key]
 		var w: float = view.bar_width()
 		var anchor: Vector2 = view.hp_bar_anchor()
-		items.append({"rect": Rect2(anchor.x - w * 0.5, anchor.y - BAR_HEIGHT, w, BAR_HEIGHT), "fraction": view.hp_fraction})
+		var item := {"rect": Rect2(anchor.x - w * 0.5, anchor.y - BAR_HEIGHT, w, BAR_HEIGHT), "fraction": view.hp_fraction}
+		if view.elite_affix != &"":
+			item["elite"] = view.elite_affix
+			item["label"] = view.elite_label()
+		items.append(item)
 	var placed: Array[Rect2] = []
 	for item: Dictionary in items:
 		var rect: Rect2 = item["rect"]
@@ -375,6 +385,8 @@ func bar_layout() -> Array[Dictionary]:
 			guard += 1
 		item["rect"] = rect
 		placed.append(rect.grow(BAR_GAP * 0.5))
+		if item.has("elite"):
+			placed.append(EliteMark.plate_rect(rect, item["label"]))
 	return items
 
 

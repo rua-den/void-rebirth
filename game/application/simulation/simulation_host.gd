@@ -51,6 +51,7 @@ var _scheduler: ActionScheduler
 var _delivery: ActionDelivery
 var _bound_actions: Dictionary = {}
 var _normal_actions: Dictionary = {}
+var _persistent_rows: Dictionary = {}  # actor id -> typed rows kept across stat changes
 var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 # Opt-in W2 Base auto-cast: one trusted player and a gate that reads only deterministic
 # application state (run phase) at the tick boundary. Never persisted, never a timer.
@@ -135,6 +136,7 @@ func stop() -> void:
 	_sources.clear()
 	_bound_actions.clear()
 	_normal_actions.clear()
+	_persistent_rows.clear()
 	_scheduler = null
 	_delivery = null
 	_typed_attempt = false
@@ -227,6 +229,10 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "w2_mastery",
 			"Mastery requires the trusted current typed player character.")
 		return null
+	if not spawn.persistent_contributions.is_empty() and (not _typed_attempt or spawn.team != Combatant.Team.ENEMY):
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "persistent_contributions",
+			"Persistent rows are reserved for typed enemy spawns.")
+		return null
 	var ref: ActorRef = ActorRef.create(_generation, _next_actor_id)
 	var definitions: Dictionary = {}
 	var state: ActorCombatState
@@ -239,7 +245,8 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
 				"Effective-primary family must match the admitted normal action.")
 			return null
-		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level, spawn.typed_contributions,
+		state = ActorCombatState.create_v101(ref, spawn.profile, spawn.level,
+			spawn.typed_contributions + spawn.persistent_contributions,
 			diagnostics, spawn.effective_primary, spawn.w2_mastery)
 		if state != null and not state.configure_frontal_reduction(spawn.frontal_reduction_bps,
 				spawn.frontal_arc_degrees, spawn.frontal_arc_inclusive, diagnostics):
@@ -258,6 +265,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	combatant.team = spawn.team
 	combatant.definition_id = spawn.definition_id
 	combatant.character_id = spawn.character_id
+	combatant.elite_affix = spawn.elite_affix
 	combatant.position = spawn.position
 	combatant.radius = spawn.radius
 	combatant.move_speed = spawn.move_speed
@@ -266,6 +274,11 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	if _typed_attempt:
 		_bound_actions[ref.actor_id] = definitions
 		_normal_actions[ref.actor_id] = spawn.normal_action_id
+		if not spawn.persistent_contributions.is_empty():
+			var kept: Array[TypedStatContribution] = []
+			for row: TypedStatContribution in spawn.persistent_contributions:
+				kept.append(row.duplicate_contribution())
+			_persistent_rows[ref.actor_id] = kept
 		var normal: ActionDef = definitions[spawn.normal_action_id]
 		combatant.move_speed = state.final_stats().move_speed
 		combatant.attack_range = normal.range_units
@@ -1023,6 +1036,7 @@ func _forget_typed_actor(actor: ActorRef) -> void:
 			_autocast_hold_since = -1
 		_bound_actions.erase(actor.actor_id)
 		_normal_actions.erase(actor.actor_id)
+		_persistent_rows.erase(actor.actor_id)
 
 
 func _phase_commands(result: StepResult) -> void:
@@ -1035,7 +1049,9 @@ func _phase_commands(result: StepResult) -> void:
 			continue
 		var change: StatChangeResult
 		if _typed_attempt:
-			change = combatant.state.change_stat_inputs_v101(command.level, command.typed_contributions)
+			var rows: Array[TypedStatContribution] = command.typed_contributions.duplicate()
+			rows.append_array(_persistent_rows.get(command.actor.actor_id, []))
+			change = combatant.state.change_stat_inputs_v101(command.level, rows)
 			if change.accepted and command.typed_normal_action != null:
 				var definitions: Dictionary = _bound_actions[command.actor.actor_id]
 				definitions[command.typed_normal_action.action_id] = command.typed_normal_action

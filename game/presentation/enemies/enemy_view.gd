@@ -28,6 +28,7 @@ const _PACKED: Dictionary[StringName, PackedScene] = {
 	&"quarry_colossus": preload("res://game/presentation/enemies/scenes/colossus.tscn"),
 }
 const BossCatalog := preload("res://game/presentation/enemies/boss_catalog.gd")
+const EliteMark := preload("res://game/presentation/enemies/elite_mark.gd")
 ## Windup clips end where the attack clip's strike begins; skip its fade-in.
 const _STRIKE_AT: float = 0.14
 ## Smallest sideways heading component that turns a guarded body to the other side.
@@ -53,6 +54,7 @@ var profile_id: StringName = &""
 var hp_fraction: float = 1.0
 var facing: float = 1.0
 var enraged: bool = false
+var elite_affix: StringName = &""
 
 var _rig: EnemyRig
 var _anim: EnemyAnimator
@@ -120,6 +122,20 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	_head_top = -box.position.y
 	_height = box.size.y
 	queue_redraw()
+
+
+# --- Elite -------------------------------------------------------------------------------------
+## Snapshot tag of a promoted enemy. The ground ring is drawn under the body here; the name
+## plate and affix icon are drawn by the EnemyLayer above the crowd.
+func set_elite(affix: StringName) -> void:
+	elite_affix = affix
+	queue_redraw()
+
+
+func elite_label() -> String:
+	if elite_affix == &"":
+		return ""
+	return "%s %s" % [EliteAffixes.display_name(elite_affix), String(profile_id).capitalize()]
 
 
 # --- Frontal guard -----------------------------------------------------------------------------
@@ -524,6 +540,8 @@ func _draw() -> void:
 	var shadow_scale: float = 1.0 - 0.18 * death
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(shadow_scale, shadow_scale))
 	_draw_shadow(_rig.shadow_radius)
+	if elite_affix != &"":
+		EliteMark.draw_aura(self, _rig.shadow_radius, elite_affix, 1.0 - death)
 	draw_set_transform(Vector2.ZERO)
 
 

@@ -8,6 +8,8 @@ enum Team { PLAYER, ENEMY }
 var state: ActorCombatState
 var team: Team = Team.ENEMY
 var definition_id: StringName = &""
+## Presentation tag of a promoted enemy; empty for everyone else.
+var elite_affix: StringName = &""
 var character_id: StringName = ActorSnapshot.NO_CHARACTER
 var position: Vector2 = Vector2.ZERO
 ## Authoritative logical heading. Presentation may mirror from snapshots later, but never
