@@ -174,3 +174,10 @@ Proposed IDs continue DECISIONS.md. All numbers are temporary fixture values.
 5. Lower drop rate in later areas (EXT-54), still marked owner-confirm.
 6. Whether Slow should also slow attacks.
 7. Look and wording of the skill tree, class resource bar and tactics screen, before UI work.
+
+## 6. Follow-ups from the W3-02 review (binding for W3-05)
+
+- `profile()` excludes core passives; the consumer must apply `core_contributions()`. Require menu and live-run oracles that fail when it is missing (Warrior Lv.30 Max HP with the core passive is 474, without it 452).
+- Apply class profile and core rows in `v101_loadout_transaction.gd`, `v101_w2_playtest_policy.gd` and `v101_profile_runtime.gd`.
+- `game/application/composition/v101_w2_mastery_reward_credit.gd` rejects a level cap other than 30. Add it to W3-05 owned paths, or D54 mastery cannot advance.
+- Nit: add a `promoted_from_level = 1` rejection case to `test_rank1_growth.gd`.
