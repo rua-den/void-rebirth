@@ -20,6 +20,7 @@ static func facts(row: Dictionary, held_family: StringName) -> Dictionary:
 	if not areas.is_empty():
 		areas.back()["highest"] = true
 	return {"run_seed": int(row["run_seed"]), "level": int(row["level"]),
+		"rank_id": String(row.get("rank_id", "base")),
 		"held_family": String(held_family), "mastery": row.get("mastery_by_family", {}), "areas": areas}
 
 
@@ -70,9 +71,31 @@ static func claim(row: Dictionary, bounty_id: String, held_family: StringName) -
 	return events
 
 
-## Only a Base character gets new cards; a Rank I one claims what it has left.
+## Base and Rank I draw new cards (V101-D54).
 static func draws_cards(row: Dictionary) -> bool:
-	return row.get("rank_id") == "base"
+	return row.get("rank_id") in [String(AttributeAllocation.BASE), String(AttributeAllocation.RANK_1)]
+
+
+## Fills an empty board, and redraws the spent places a read-only Rank I left behind.
+## Unfinished, claimable and chest entries stay as they are.
+static func refill(row: Dictionary, held_family: StringName) -> bool:
+	var block: Dictionary = row["loop"]["bounties"]
+	var known := facts(row, held_family)
+	if block["active"].is_empty():
+		if row.get("rank_id") == String(AttributeAllocation.BASE):
+			return BountyBoard.ensure(block, known)
+		if known["areas"].is_empty():
+			return false
+		# No forced first card: the Base opener needs three weapon families.
+		for slot: int in V101LoopSaveBlocks.ACTIVE_BOUNTIES:
+			block["active"].append(BountyBoard.draw(block, known))
+		return true
+	var changed := false
+	for index: int in block["active"].size():
+		if block["active"][index]["template"] == BountyBoard.SPENT:
+			block["active"][index] = BountyBoard.draw(block, known)
+			changed = true
+	return changed
 
 
 static func claimable(row: Dictionary) -> Array[String]:
@@ -166,7 +189,7 @@ static func description(entry: Dictionary) -> String:
 		"multi_kill":
 			return "Kill 3 enemies within half a second, %d times" % target
 		BountyBoard.SPENT:
-			return "Claimed. New bounties are drawn for Base characters."
+			return "Claimed. A new bounty is drawn with your next run."
 		"frontier":
 			return "Reach wave %d in %s" % [params["wave"], place]
 	return String(entry["template"]).capitalize()

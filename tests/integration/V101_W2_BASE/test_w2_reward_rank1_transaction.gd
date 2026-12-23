@@ -220,17 +220,18 @@ func _clear_foundation_fail_first_checkpoint() -> Dictionary:
 	return opened if returned.get("accepted", false) and landed != null else {}
 
 
-func _assert_rank_view(game: MvpGame, runtime: V101ProfileRuntime) -> void:
+func _assert_rank_menu(game: MvpGame, runtime: V101ProfileRuntime) -> void:
 	var model := game.get_read_model()
-	assert_eq(model["class_id"], "warrior")
+	# V101-D54: Rank I plays; class_id stays "base" for the locked body.
+	assert_eq(model["class_id"], "base")
+	assert_eq(model["profession"], "warrior")
 	assert_eq(model["rank_id"], "rank_1")
 	assert_eq(model["level"], 30)
-	assert_eq(model["exp_to_next"], -1)
-	assert_true(model["w2_rank1_read_only"])
-	assert_false(model["can_start"])
-	assert_false(model["equipment_editable"])
+	assert_eq(model["exp_to_next"], 115500)
+	assert_false(model["w2_rank1_read_only"])
+	assert_true(model["can_start"])
+	assert_true(model["equipment_editable"])
 	assert_eq(model["equipment"]["weapon"]["item_instance_id"], "item_1")
-	assert_false(game.start_run(runtime.revision()).get("accepted", false))
 	assert_false(game.equip(&"item_3", runtime.revision()).get("accepted", false))
 	assert_false(game.request_playtest_weapon_active({}).get("accepted", false))
 	assert_true(game.session.snapshot().actors.is_empty())
@@ -275,12 +276,12 @@ func test_real_full_health_colossus_then_earned_profile_rank1_confirm_write_and_
 	assert_eq(runtime.snapshot(), expected, "Only profession, rank, and exact refund fields may change.")
 	assert_eq(_hashes()[1], files[0], "The exact known-valid Base primary is the new recoverable backup.")
 	var promoted_hashes := _hashes()
-	_assert_rank_view(game, runtime)
+	_assert_rank_menu(game, runtime)
 	var cold := _open()
 	if cold.is_empty():
 		return
 	assert_eq(cold.runtime.snapshot(), expected)
-	_assert_rank_view(cold.game, cold.runtime)
+	_assert_rank_menu(cold.game, cold.runtime)
 	assert_eq(_hashes(), promoted_hashes, "Cold read and repeated requests do not write.")
 	for path: String in _DIRS.slice(1):
 		assert_eq(_hashes(path), ["", ""])

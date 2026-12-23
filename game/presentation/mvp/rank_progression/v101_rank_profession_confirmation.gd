@@ -70,7 +70,7 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	copy.add_child(note)
 	if valid:
 		var warning := widgets.styled_label(
-			"In this preview the character becomes view-only after choosing: no runs, no Pack. Tap Cancel to keep playing Base.",
+			"The character keeps playing Areas 01-03 with its class weapons. Class skills are not available yet. Tap Cancel to stay Base.",
 			&"BodyLabel")
 		warning.name = "FirstAdvancementReadOnlyWarning"
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

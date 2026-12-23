@@ -113,6 +113,7 @@ func test_half_configured_or_invalid_promotion_is_rejected() -> void:
 		missing_block, missing_level, negative,
 		_base().with_promoted_growth(negative_magic_block, 31),
 		_base().with_promoted_growth(moving_block, 31),
+		_base().with_promoted_growth(StatBlock.create(2, 0, 0), 1),
 	]
 	for index: int in bad.size():
 		var diag := ValidationResult.new()

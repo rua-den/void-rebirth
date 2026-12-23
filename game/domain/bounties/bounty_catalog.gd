@@ -48,7 +48,7 @@ static func weight(template: String, level: int) -> int:
 
 ## Target and parameters of `template` in `area` for this character, or empty when it is not
 ## available. `area`: {id, band, cleared, next_wave, final_wave, roster, newest, highest}.
-## `facts`: {level, held_family, mastery: {family: points_x100}}.
+## `facts`: {level, rank_id (absent = Base), held_family, mastery: {family: points_x100}}.
 static func offer(template: String, area: Dictionary, facts: Dictionary,
 		rng: RandomNumberGenerator) -> Dictionary:
 	var band: int = area["band"]
@@ -78,12 +78,17 @@ static func offer(template: String, area: Dictionary, facts: Dictionary,
 		"prospector":
 			return _offer(area_scaled(DEFAULT_GOLD, band))
 		"armory_trial":
+			if _is_rank1(facts):
+				return {} # One career family: three families cannot be reached.
 			return _offer(ARMORY_KILLS * ARMORY_FAMILIES)
 		"skill_finisher":
 			return _offer(20 + 5 * band)
 		"splash_master":
 			var needed := V101WeaponMasteryRules.threshold_x100(V101WeaponMasteryRules.SPLASH_MILESTONE_LEVEL)
 			for family: String in facts["mastery"]:
+				# A Rank I splash comes from its career weapon only; older banks are frozen.
+				if _is_rank1(facts) and family != String(facts.get("held_family", "")):
+					continue
 				if int(facts["mastery"][family]) >= needed \
 						and int(facts["level"]) >= V101WeaponMasteryRules.SPLASH_MILESTONE_LEVEL:
 					return _offer(10)
@@ -105,13 +110,17 @@ static func _drill(facts: Dictionary) -> Dictionary:
 	if family.is_empty():
 		return {}
 	var level := V101WeaponMasteryRules.effective_level(int(facts["mastery"].get(family, 0)),
-		int(facts["level"]), AttributeAllocation.BASE)
+		int(facts["level"]), StringName(facts.get("rank_id", AttributeAllocation.BASE)))
 	var next := V101WeaponMasteryRules.threshold_x100(level + 1)
 	if level < 0 or next < 0:
 		return {}
 	@warning_ignore("integer_division")
 	var half := (next - V101WeaponMasteryRules.threshold_x100(level)) / 2
 	return _offer(maxi(1, half), {"family": family})
+
+
+static func _is_rank1(facts: Dictionary) -> bool:
+	return String(facts.get("rank_id", "")) == String(AttributeAllocation.RANK_1)
 
 
 static func _offer(target: int, params: Dictionary = {}) -> Dictionary:
