@@ -19,6 +19,8 @@ const MAX_ITEMS: int = 2
 const SLOTS: PackedStringArray = ["exp", "gold", "cogs", "item0", "item1", "more", "warn"]
 
 const WARN_FULL: StringName = &"full"
+## The Pack is full and the drop is waiting on the arena floor: not lost.
+const WARN_FLOOR: StringName = &"floor"
 const WARN_NOT_STORED: StringName = &"not_stored"
 const WARN_WALLET: StringName = &"wallet_limit"
 
@@ -37,6 +39,11 @@ var _card_item: Dictionary = {}
 var _lost: Dictionary = {}
 ## Drops refused since the Pack last had room. It outlives the chip window on purpose.
 var _full_count: int = 0
+## Whether those refusals are waiting on the floor (else they are gone).
+var _floor_kept: bool = false
+var _floor_count: int = 0
+## Floor drops a full floor pushed out since it was last empty: those are lost.
+var _pushed_out: int = 0
 var _full_item: Dictionary = {}
 var _full_msec: int = 0
 ## The first loss has not been named on a card yet, and a notice kept that card off the screen.
@@ -61,17 +68,19 @@ func push_reward(now_msec: int, exp_raw: int, exp_scale: int, item: Dictionary, 
 		_exp_scale = maxi(1, exp_scale)
 	_gold += maxi(0, gold)
 	_cogs += maxi(0, cogs)
-	if warn == WARN_FULL:
+	var full := warn == WARN_FULL or warn == WARN_FLOOR
+	if full:
+		_floor_kept = warn == WARN_FLOOR
 		_full_count += 1
 		if _full_count == 1:
 			_full_item = item
 			_full_msec = now_msec
 			_full_unnamed = true
-	if warn == WARN_FULL or warn == WARN_NOT_STORED:
+	if full or warn == WARN_NOT_STORED:
 		_card_item = {}
 	if not item.is_empty() and warn == WARN_NOT_STORED:
 		_lost = item
-	elif not item.is_empty() and warn != WARN_FULL:
+	elif not item.is_empty() and not full:
 		var id := String(item.get("id", ""))
 		if id.is_empty() or not _items.any(func(known: Dictionary) -> bool: return String(known.get("id", "")) == id):
 			_items.append(item)
@@ -99,8 +108,22 @@ func clear() -> void:
 	_revision += 1
 
 
+## Refusals of the current full Pack, on the floor or lost.
 func lost_count() -> int:
 	return _full_count
+
+
+func pushed_out_count() -> int:
+	return _pushed_out
+
+
+## The committed floor size, and how many drops the floor cap just removed.
+func note_floor(count: int, pushed_out: int) -> void:
+	# An emptied floor (menu, area change, last pick-up) ends its note even while the Pack stays full.
+	if count == 0 and _floor_count > 0:
+		note_room()
+	_floor_count = count
+	_pushed_out = 0 if count == 0 else _pushed_out + pushed_out
 
 
 ## The Pack has room again: the next refusal is announced in full once more.
@@ -135,7 +158,10 @@ func release_loss(now_msec: int) -> bool:
 func pack_loss_text() -> String:
 	if _full_count == 0:
 		return ""
-	return "Pack full  ·  %d %s lost" % [_full_count, "item" if _full_count == 1 else "items"]
+	if not _floor_kept:
+		return "Pack full  ·  %d %s lost" % [_full_count, "item" if _full_count == 1 else "items"]
+	var waiting := "Pack full  ·  %d on the floor" % (_floor_count if _floor_count > 0 else _full_count)
+	return waiting if _pushed_out == 0 else "%s  ·  %d oldest lost" % [waiting, _pushed_out]
 
 
 ## Attach the committed quality of already announced items, read from Pack rows.
@@ -185,24 +211,26 @@ func view(now_msec: int) -> Dictionary:
 	var card := _card(now_msec)
 	if not card.is_empty():
 		out["card"] = card
-		if card["lost"] and _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC:
+		if card["warned"] and _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC:
 			_full_unnamed = false
 			_full_held = false
 	return out
 
 
-## The large found-item card (not one of the SLOTS): the newest item, or the lost state.
+## The large found-item card (not one of the SLOTS): the newest item, or the refused state.
 ## The first refusal of a full Pack owns the card for one hold time; later ones only count.
 func _card(now_msec: int) -> Dictionary:
 	var full := _full_count > 0 and now_msec - _full_msec <= HOLD_MSEC
-	var lost := full or _warn == WARN_NOT_STORED
-	if not lost and _card_item.is_empty():
+	var warned := full or _warn == WARN_NOT_STORED
+	if not warned and _card_item.is_empty():
 		return {}
-	var item: Dictionary = _full_item if full else (_lost if lost else _card_item)
+	var item: Dictionary = _full_item if full else (_lost if warned else _card_item)
 	var quality := String(item.get("quality", ""))
-	var tint: Color = GearIcon.QUALITY_TINTS.get(quality, VoidTokens.DANGER if lost else VoidTokens.INK)
-	var line := "%s, lost" % _warn_text(WARN_FULL if full else _warn) if lost else "Found"
-	if not lost and not quality.is_empty():
+	var tint: Color = GearIcon.QUALITY_TINTS.get(quality, VoidTokens.DANGER if warned else VoidTokens.INK)
+	var line := "%s, lost" % _warn_text(WARN_FULL if full else _warn) if warned else "Found"
+	if full and _floor_kept:
+		line = "Pack full, on the floor"
+	if not warned and not quality.is_empty():
 		line += " · " + quality.capitalize()
 	var art: Variant = item.get("icon")
 	if not art is Texture2D:
@@ -211,7 +239,7 @@ func _card(now_msec: int) -> Dictionary:
 	if not art is Texture2D:
 		art = Registry.texture("warning" if item.is_empty() else "item")
 	return {"name": String(item.get("name", "Item drop")), "line": line, "tint": tint,
-		"line_tint": VoidTokens.DANGER if lost else VoidTokens.INK_MUTED, "texture": art, "lost": lost}
+		"line_tint": VoidTokens.DANGER if warned else VoidTokens.INK_MUTED, "texture": art, "warned": warned}
 
 
 ## One short plain-text line, for accessibility and tooltips.

@@ -552,7 +552,11 @@ class View extends RefCounted:
 			var guarded := bool(salvage_quote.get("keep_weapon", false))
 			salvage_button.visible = not salvage_quote.is_empty()
 			salvage_button.text = "KEEP LAST WEAPON" if guarded else "SALVAGE"
-			salvage_button.tooltip_text = "Keep a weapon that a Base character can equip." if guarded else "Break this item down for Gold and Cogs."
+			var offer := "Break this item down for Gold and Cogs."
+			if salvage_quote.has("needs_confirmation"):
+				offer = ("Break down for %d Gold and %d Cogs. Asks first." if salvage_quote["needs_confirmation"]
+					else "Break down now for %d Gold and %d Cogs.") % [salvage_quote["gold"], salvage_quote["cogs"]]
+			salvage_button.tooltip_text = "Keep a weapon that a Base character can equip." if guarded else offer
 			Widgets.set_disabled(salvage_button, guarded)
 		prompt.visible = detail.is_empty()
 		columns.visible = not detail.is_empty()
@@ -1114,14 +1118,13 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		var tip := ("Shared Stash and Pack are full. TAKE needs a free Pack slot." if full
 			else "Shared Stash is full. Take an item to make space.")
 		middle.add_child(_notice(message, tip, true, "bag", "SharedStashFullHint"))
-	var lost_drop := String(model.get("last_message", "")).to_lower().contains("inventory full")
-	if lost_drop or full:
-		var intro := "Pack full. Last drop lost." if lost_drop else "Pack full. Drops can be lost."
-		var how := (" Return to Menu to store an item in Shared Stash. Weapon SWAP still works in place." if live
-			else " Store an item in Shared Stash to make space." if show_stash and not stash_full
-			else " Shared Stash is also full." if show_stash else "")
-		var long := ("Pack full. The last drop was lost." if lost_drop else "Pack full. New drops can be lost.") + how
-		middle.add_child(_notice(intro, long, true, "chest", "TypedPackCapacityHint"))
+	if full:
+		var how := (" Salvage an item to make room. Weapon SWAP still works in place." if live
+			else " Store an item in Shared Stash or salvage one to make room." if show_stash and not stash_full
+			else " Shared Stash is also full." if show_stash else " Salvage an item to make room.")
+		middle.add_child(_notice("Pack full. Drops stay on the floor.",
+			"Pack full. New drops stay on the arena floor for this run (at most %d; the oldest goes first)." \
+			% FloorLoot.CAPACITY + how, true, "chest", "TypedPackCapacityHint"))
 	var guide_text := ""
 	var guide_tip := ""
 	if not queued_id.is_empty():
@@ -1144,7 +1147,9 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	loadout_feedback.hide()
 	middle.add_child(loadout_feedback)
 
-	var request_salvage: Callable = actions.get("request_pack_salvage", Callable()) if can_act else Callable()
+	# Not tied to can_act: gear is locked during a run, salvage is not.
+	var request_salvage: Callable = actions.get("request_pack_salvage", Callable()) \
+		if profile_ready and not failed else Callable()
 	var detail_box := _detail_card(view, widgets, request_salvage.is_valid())
 	middle.add_child(detail_box)
 	var salvage_prompt: Dictionary = model.get("salvage_confirmation", {}) if request_salvage.is_valid() else {}

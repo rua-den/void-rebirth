@@ -1,5 +1,7 @@
 extends GutTest
 ## Drive the actual rendered layout's InputEvents, not Button.pressed callbacks.
+## Bronze goes on one click (owner decision 2026-12-23), so the confirmation is driven with a
+## Silver fixture ring (#3).
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIR := "user://saves_v101/w2_salvage_ui_test/"
@@ -16,6 +18,16 @@ var _catalog: Dictionary
 func before_each() -> void:
 	_quit_policy = get_tree().auto_accept_quit
 	_catalog = V101W1BattleContent.item_catalog()
+	var ring := V101ItemTemplate.new()
+	ring.template_id = &"salvage_fixture_ring"
+	ring.slot_id = &"ring"
+	ring.class_eligibility = [&"base"]
+	ring.allowed_quality_ids = [&"silver"]
+	ring.affix_pool_id = &"salvage_fixture_pool"
+	ring.main_roll_rules = [ItemRollRule.create(&"silver", &"", &"max_hp", &"flat", 8, 8)]
+	ring.affix_rules = [ItemRollRule.create(&"silver", &"fixture_def", &"physical_def", &"flat", 2, 2),
+		ItemRollRule.create(&"silver", &"fixture_hp", &"max_hp", &"flat", 1, 1)]
+	_catalog[ring.template_id] = ring
 	for dir: String in [DIR, STOCK]:
 		DirAccess.make_dir_recursive_absolute(dir)
 		for name: String in DirAccess.get_files_at(dir):
@@ -47,6 +59,8 @@ func _open(size: Vector2i, stock: bool = false) -> void:
 		var pilot := V101ConquestRewards.create_representative_pilot(_catalog, diag)
 		_runtime = V101ProfileRuntime.create(_store, _catalog, diag, pilot)
 		assert_not_null(_runtime, diag.summary())
+		_add_silver_ring(diag)
+		_runtime = V101ProfileRuntime.create(_store, _catalog, diag, pilot)
 	_main.set_script(Fixture)
 	assert_true(bool(_main.call("inject_fixture", _store if stock else null, _runtime if not stock else null)))
 	_viewport.add_child(_main)
@@ -55,6 +69,22 @@ func _open(size: Vector2i, stock: bool = false) -> void:
 	await _settle()
 	assert_eq(_viewport.size, size)
 	assert_eq(_main.get_viewport_rect().size, Vector2(1920, 1080))
+
+
+## Stores a new profile whose Pack also holds the Silver ring as item_3.
+func _add_silver_ring(diag: ValidationResult) -> void:
+	assert_true(_runtime.initialize(12345).has_profile())
+	var profile := _runtime.snapshot()
+	var items := V101ItemWireCodec.decode(profile, _catalog, diag)
+	var main: Array[ItemRolledValue] = [ItemRolledValue.create(&"", &"max_hp", &"flat", 8)]
+	var affixes: Array[ItemRolledValue] = [ItemRolledValue.create(&"fixture_def", &"physical_def", &"flat", 2),
+		ItemRolledValue.create(&"fixture_hp", &"max_hp", &"flat", 1)]
+	items = items.stage_admit(&"char_1", &"salvage_fixture_ring", &"silver", main, affixes, diag)
+	assert_not_null(items, diag.summary())
+	profile.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+	profile["characters"]["char_1"].merge(V101ItemWireCodec.encode_location(items, &"char_1"), true)
+	var saved := _store.save_snapshot(SaveSnapshot.create(profile))
+	assert_true(saved.succeeded(), saved.diagnostics.summary())
 
 
 func _settle() -> void:
@@ -125,9 +155,9 @@ func _hashes() -> Array[String]:
 		FileAccess.get_sha256(DIR + ProfileSaveStore.BACKUP_NAME)]
 
 
-func _select_wand() -> void:
+func _select_silver() -> void:
 	await _click("MenuInventory")
-	await _click("Item_item_2")
+	await _click("Item_item_3")
 	var button := _control("OpenPackSalvage")
 	assert_not_null(button)
 	if button != null:
@@ -148,8 +178,8 @@ func _check_confirmation_geometry() -> void:
 	var quote := _control("PackSalvageQuote") as Label
 	assert_not_null(quote)
 	if quote != null:
-		assert_string_contains(quote.text, "Starter Wand #2 (Bronze)")
-		assert_string_contains(quote.text, "+1 Gold and +1 Cogs")
+		assert_string_contains(quote.text, "#3 (Silver)")
+		assert_string_contains(quote.text, "+2 Gold and +2 Cogs")
 		assert_string_contains(quote.text, "Permanently")
 	for control: Control in [prompt, confirm, cancel]:
 		assert_true(_main.get_viewport_rect().encloses(control.get_global_rect()), String(control.name) + " inside viewport.")
@@ -162,7 +192,7 @@ func test_pointer_quote_cancels_without_writes_and_keyboard_defaults_cancel_at_7
 	await _open(Vector2i(1280, 720))
 	var before := _runtime.snapshot()
 	var bytes := _hashes()
-	await _select_wand()
+	await _select_silver()
 	await _click("OpenPackSalvage")
 	_check_confirmation_geometry()
 	var old := _token()
@@ -179,7 +209,7 @@ func test_pointer_quote_cancels_without_writes_and_keyboard_defaults_cancel_at_7
 	await _click("OpenPackSalvage")
 	await _key(KEY_ESCAPE)
 	assert_null(_control("PackSalvageConfirmation"))
-	assert_not_null(_control("Item_item_2"), "Escape dismisses only the confirmation before closing the Pack.")
+	assert_not_null(_control("Item_item_3"), "Escape dismisses only the confirmation before closing the Pack.")
 	assert_eq(_runtime.snapshot(), before)
 	assert_eq(_hashes(), bytes)
 
@@ -187,17 +217,17 @@ func test_pointer_quote_cancels_without_writes_and_keyboard_defaults_cancel_at_7
 func test_pointer_confirmation_commits_exact_item_once_at_1080() -> void:
 	await _open(Vector2i(1920, 1080))
 	var before := _runtime.snapshot()
-	await _select_wand()
+	await _select_silver()
 	await _click("OpenPackSalvage")
 	_check_confirmation_geometry()
 	var token := _token()
 	await _click("ConfirmPackSalvage")
-	assert_null(_control("Item_item_2"))
+	assert_null(_control("Item_item_3"))
 	assert_not_null(_control("Item_item_1"))
 	assert_null(_control("PackSalvageConfirmation"))
-	before["characters"]["char_1"]["inventory"].erase("item_2")
-	before["characters"]["char_1"]["wallet"] = {"gold": "1", "cogs": "1"}
-	before["item_instances"].erase("item_2")
+	before["characters"]["char_1"]["inventory"].erase("item_3")
+	before["characters"]["char_1"]["wallet"] = {"gold": "2", "cogs": "2"}
+	before["item_instances"].erase("item_3")
 	assert_eq(_runtime.snapshot(), before)
 	var bytes := _hashes()
 	assert_false(_game.confirm_pack_salvage(token).accepted)
@@ -210,7 +240,7 @@ func test_pointer_confirmation_commits_exact_item_once_at_1080() -> void:
 
 func test_pack_close_view_change_and_revision_change_invalidate_distinct_tokens() -> void:
 	await _open(Vector2i(1280, 720))
-	await _select_wand()
+	await _select_silver()
 	await _click("OpenPackSalvage")
 	var closed := _token()
 	var unchanged := _hashes()
@@ -218,14 +248,14 @@ func test_pack_close_view_change_and_revision_change_invalidate_distinct_tokens(
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_false(_game.confirm_pack_salvage(closed).accepted)
 	assert_eq(_hashes(), unchanged)
-	await _select_wand()
+	await _select_silver()
 	await _click("OpenPackSalvage")
 	var changed_view := _token()
 	await _click("Item_item_1")
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_false(_game.confirm_pack_salvage(changed_view).accepted)
 	assert_eq(_hashes(), unchanged)
-	await _click("Item_item_2")
+	await _click("Item_item_3")
 	await _click("OpenPackSalvage")
 	var stale := _token()
 	assert_true(_game.transfer_stash(&"item_1", true, _runtime.revision()).accepted)
@@ -234,7 +264,7 @@ func test_pack_close_view_change_and_revision_change_invalidate_distinct_tokens(
 	var moved := _hashes()
 	assert_false(_game.confirm_pack_salvage(stale).accepted)
 	assert_eq(_hashes(), moved)
-	assert_has(_runtime.inventory_ids(), &"item_2")
+	assert_has(_runtime.inventory_ids(), &"item_3")
 	assert_eq(_runtime.selected_row()["wallet"], {"gold": "0", "cogs": "0"})
 
 
@@ -242,7 +272,7 @@ func test_pointer_storage_failure_keeps_item_then_requires_fresh_confirmation() 
 	await _open(Vector2i(1920, 1080))
 	var before := _runtime.snapshot()
 	var bytes := _hashes()
-	await _select_wand()
+	await _select_silver()
 	await _click("OpenPackSalvage")
 	var spent := _token()
 	_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
@@ -252,7 +282,7 @@ func test_pointer_storage_failure_keeps_item_then_requires_fresh_confirmation() 
 	assert_not_null(feedback)
 	if feedback != null:
 		assert_string_contains(feedback.text, "Item kept")
-	assert_not_null(_control("Item_item_2"))
+	assert_not_null(_control("Item_item_3"))
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_eq(_runtime.snapshot(), before)
 	assert_eq(_hashes(), bytes)
@@ -260,11 +290,58 @@ func test_pointer_storage_failure_keeps_item_then_requires_fresh_confirmation() 
 	await _click("OpenPackSalvage")
 	assert_ne(_token(), spent)
 	await _click("ConfirmPackSalvage")
-	assert_false(_runtime.inventory_ids().has(&"item_2"))
+	assert_false(_runtime.inventory_ids().has(&"item_3"))
+	assert_eq(_runtime.selected_row()["wallet"], {"gold": "2", "cogs": "2"})
+
+
+## Bronze has no confirmation, so a refused write must keep the item on that one click.
+func _fail_one_click(refuse: Callable, restore: Callable) -> void:
+	await _click("Item_item_2")
+	var before := _runtime.snapshot()
+	var bytes := _hashes()
+	refuse.call()
+	await _click("OpenPackSalvage")
+	restore.call()
+	var feedback := _control("PackLoadoutFeedback") as Label
+	assert_not_null(feedback)
+	if feedback != null:
+		assert_true(feedback.is_visible_in_tree())
+		assert_string_contains(feedback.text, "Item kept")
+	assert_not_null(_control("Item_item_2"))
+	assert_null(_control("PackSalvageConfirmation"))
+	assert_eq(_runtime.snapshot(), before)
+	assert_eq(_hashes(), bytes)
+	await _click("OpenPackSalvage")
+	assert_false(_runtime.inventory_ids().has(&"item_2"), "The next click retries.")
 	assert_eq(_runtime.selected_row()["wallet"], {"gold": "1", "cogs": "1"})
 
 
-func test_equip_stash_and_live_detail_never_offer_salvage() -> void:
+func test_a_failed_one_click_save_in_the_menu_keeps_the_item() -> void:
+	await _open(Vector2i(1920, 1080))
+	assert_true(_game.equip("item_1", _runtime.revision()).accepted)
+	await _settle()
+	await _click("MenuInventory")
+	await _fail_one_click(
+		func() -> void: _store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify",
+		func() -> void: _store.fault_hook = Callable())
+
+
+func test_a_refused_one_click_salvage_in_a_run_keeps_the_item() -> void:
+	await _open(Vector2i(1280, 720))
+	assert_true(_game.equip("item_1", _runtime.revision()).accepted)
+	assert_true(_game.start_run(_runtime.revision()).accepted)
+	_game.clock().set_process(false)
+	await _settle()
+	await _click("CombatInventory")
+	await _fail_one_click(
+		func() -> void: _store.candidate_validator = func(_data: Dictionary) -> ValidationResult:
+			var refused := ValidationResult.new()
+			refused.add(ValidationResult.CODE_OUT_OF_RANGE, "test", "salvage", "Refused.")
+			return refused,
+		func() -> void: _store.candidate_validator = Callable())
+
+
+func test_equipped_and_stashed_items_never_offer_salvage_and_a_run_keeps_the_offer() -> void:
 	await _open(Vector2i(1280, 720))
 	assert_true(_game.equip("item_1", _runtime.revision()).accepted)
 	assert_true(_game.transfer_stash(&"item_2", true, _runtime.revision()).accepted)
@@ -277,6 +354,7 @@ func test_equip_stash_and_live_detail_never_offer_salvage() -> void:
 	assert_false(_game.request_pack_salvage(&"item_2", &"char_1", _runtime.revision()).accepted)
 	assert_true(_game.transfer_stash(&"item_2", false, _runtime.revision()).accepted)
 	await _settle()
+	await _click("Item_item_3")
 	await _click("OpenPackSalvage")
 	var token := _token()
 	assert_true(_game.start_run(_runtime.revision()).accepted)
@@ -286,9 +364,10 @@ func test_equip_stash_and_live_detail_never_offer_salvage() -> void:
 	assert_false(_game.confirm_pack_salvage(token).accepted)
 	await _click("CombatInventory")
 	await _click("Item_item_2")
-	assert_null(_control("OpenPackSalvage"))
+	assert_true(_control("OpenPackSalvage").is_visible_in_tree(), "Salvage works during a run.")
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_has(_runtime.inventory_ids(), &"item_2")
+	assert_has(_runtime.inventory_ids(), &"item_3")
 	assert_eq(_runtime.selected_row()["wallet"], {"gold": "0", "cogs": "0"})
 
 
@@ -303,7 +382,7 @@ func test_stock_pack_does_not_gain_a_salvage_action() -> void:
 
 func _verify_fresh_pointer_salvage(size: Vector2i) -> void:
 	await _open(size)
-	await _select_wand()
+	await _select_silver()
 	var opener := _control("OpenPackSalvage")
 	assert_not_null(opener)
 	if opener == null:
@@ -333,8 +412,8 @@ func _verify_fresh_pointer_salvage(size: Vector2i) -> void:
 	assert_eq(_runtime.snapshot(), before)
 	assert_eq(_hashes(), bytes)
 	await _tap(commit_rect.get_center())
-	assert_null(_control("Item_item_2"), "Only the relocated fresh gesture commits.")
-	assert_eq(_runtime.selected_row()["wallet"], {"gold": "1", "cogs": "1"})
+	assert_null(_control("Item_item_3"), "Only the relocated fresh gesture commits.")
+	assert_eq(_runtime.selected_row()["wallet"], {"gold": "2", "cogs": "2"})
 	assert_false(_game.confirm_pack_salvage(token).accepted)
 
 
@@ -379,9 +458,10 @@ func test_enter_retains_a_live_focus_through_pack_equip_start_and_return() -> vo
 
 func test_the_final_weapon_shows_a_disabled_salvage_action() -> void:
 	await _open(Vector2i(1280, 720))
-	await _select_wand()
+	await _click("MenuInventory")
+	await _click("Item_item_2")
 	await _click("OpenPackSalvage")
-	await _click("ConfirmPackSalvage")
+	assert_null(_control("PackSalvageConfirmation"), "Bronze goes on one click in the menu too.")
 	await _click("Item_item_1")
 	var button := _control("OpenPackSalvage") as Button
 	assert_not_null(button)
@@ -389,4 +469,4 @@ func test_the_final_weapon_shows_a_disabled_salvage_action() -> void:
 		assert_true(button.is_visible_in_tree() and button.disabled)
 		assert_eq(button.text, "KEEP LAST WEAPON")
 	assert_false(_game.request_pack_salvage(&"item_1", &"char_1", _runtime.revision()).accepted)
-	assert_eq(_runtime.inventory_ids(), [&"item_1"])
+	assert_eq(_runtime.inventory_ids(), [&"item_1", &"item_3"])

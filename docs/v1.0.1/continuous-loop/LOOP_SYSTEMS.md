@@ -160,7 +160,7 @@ On reopen, CONTINUE resumes `last_state/last_area`. Conquest resumes from the pe
 - **Speed change:** no rule effect.
 - **Double "Go":** the second press finds `_pending` already set and is ignored.
 - **Checkpoint failure on T4/T5:** the Director stays in FARM(a) and does not advance. The existing failed-checkpoint notice shows; nothing is lost.
-- **Full Pack:** no effect on the Director. Loot loss rules are unchanged (W2 lock).
+- **Full Pack:** no effect on the Director. The drop stays on the arena floor (owner decision 2026-12-23): at most 20, oldest pushed out first, picked up by click or pick-up-all, kept across retry and Farm cycles in the same area, cleared on return to menu, area change and quit. Never saved.
 
 ### 1.9 Test oracles
 
@@ -419,7 +419,7 @@ claim(bounty_id, expected_character, expected_revision):
 
 ### 4.7 Progress accounting
 
-Progress is credited **only from the same staged reward transaction** that pays XP for a kill (`V101ConquestRewards.stage`), keyed by the receipt's claim id. One lethal receipt therefore advances a bounty at most once, and it is durable exactly when the XP is durable (same checkpoint). Menu-side sources (salvage, enhancement) are credited inside their own commit transaction.
+Progress is credited **only from the same staged reward transaction** that pays XP for a kill (`V101ConquestRewards.stage`), keyed by the receipt's claim id. One lethal receipt therefore advances a bounty at most once, and it is durable exactly when the XP is durable (same checkpoint). Salvage and enhancement are credited inside their own transaction: the menu commit, or for in-run salvage the in-memory run publication (durable at the next checkpoint).
 
 ### 4.8 Reroll
 
@@ -453,7 +453,7 @@ Draw determinism by serial; no duplicate templates among the active three; the r
 ### 5.1 Rules
 
 - Every milestone has a stable id and is granted **once per character**. Granted ids are stored in `character.collection.milestones` (a sorted set).
-- Grants happen in the transaction that satisfies the condition. That is the reward stage for kills, levels, mastery and area clears, or the menu commit for salvage and enhancement.
+- Grants happen in the transaction that satisfies the condition. That is the reward stage for kills, levels, mastery and area clears, the salvage transaction (menu commit or in-run publication), or the menu commit for enhancement.
 - **Skill-point total stays 55 by Lv.80.** Level SP is +1 per level from Lv.31, which is 50 by Lv.80. Milestones give exactly **5 SP**: one per first Rank I area boss clear (Areas 04–08). That gives 55. No other milestone grants SP. The level SP themselves are part of level-up, not milestones.
 - Rank I SP milestones only pay SP when the character is Rank I at grant time. Rank I areas require Rank I, so this always holds. The check exists to protect against corrupt data.
 
@@ -532,7 +532,7 @@ confirm_enhance(action_id):
   commit → checkpoint; milestone ms.enhance.* and bounty B19 in the same stage
 ```
 
-**Salvage interaction** (owner confirm, as in the parent plan): payout = the locked table (Bronze 1+1, Silver 2+2, Gold 3+3) **plus** `floor(enhance_cogs_spent / 2)` cogs. Salvage stays menu-only, unequipped Pack item, with confirmation (W2 lock). Its transaction is the existing `menu_salvage_pack` with the extra term added.
+**Salvage interaction** (owner confirm, as in the parent plan): payout = the locked table (Bronze 1+1, Silver 2+2, Gold 3+3) **plus** `floor(enhance_cogs_spent / 2)` cogs. Salvage takes an unequipped Pack item, in the menu or during a run (owner decision 2026-12-23): Bronze on one click, Silver and Gold with confirmation; equipping stays locked in combat. Its transactions are the existing `menu_salvage_pack` and `run_salvage_pack` with the extra term added.
 
 **Save (v6):** item instance `enhance_level: 0..cap`, `enhance_cogs_spent: 0..1e6`, `locked: bool`. Default-on-missing is `0, 0, false`. Existing rolls and bytes of pre-policy items are preserved (W2 lock "do not reroll, truncate or rewrite"). The item wire codec `game/persistence/v101_item_wire_codec.gd` gets the fields under the v6 envelope.
 
@@ -568,7 +568,7 @@ Gear Score is display only in this plan. It is shown in the menu header and in P
 - **Setting:** off by default. "Auto-salvage new Bronze items whose item_power is lower than the equipped item in the same slot."
 - **Applies at reward admission** (inside `V101ConquestRewards.stage`) to newly dropped Bronze items only. It never touches Silver or Gold, equipped items, items with `locked = true`, or items already in the Pack or Stash.
 - **The item is created then salvaged in the same staged transaction:** an instance id is allocated, salvage is recorded, and the locked payout is credited. It is never in the Pack, so it cannot be lost to a race.
-- **Full Pack:** with the filter on, a qualifying incoming Bronze is salvaged instead of lost. That is strictly better for the player and pays only the locked salvage values. Non-qualifying drops keep the W2 full-Pack loss behavior.
+- **Full Pack:** with the filter on, a qualifying incoming Bronze is salvaged instead of lost. That is strictly better for the player and pays only the locked salvage values. Non-qualifying drops go to the arena floor like any other full-Pack drop (owner decision 2026-12-23).
 - A log line "auto-salvaged N items (+g/+c)" appears per wave in the toast strip.
 
 ### 7.5 Test oracles
@@ -667,7 +667,7 @@ main on result:
 
 - **Single writer.** At most one in flight. A newer request coalesces with the older one, never runs in parallel. That keeps the existing one-writer save lease intact.
 - **Quit and focus checkpoints** (`request_quit_checkpoint`, `request_focus_checkpoint`) wait for the in-flight write, up to 2 s, then run synchronously. This keeps "Return/autosave" semantics.
-- **Death/failed checkpoints and promotion or salvage transactions** stay synchronous, because the UI waits on their result (existing `_v101_death_checkpoint_failed` handling). Only wave and step boundary checkpoints go async.
+- **Death/failed checkpoints and promotion or menu salvage transactions** stay synchronous (in-run salvage writes nothing itself), because the UI waits on their result (existing `_v101_death_checkpoint_failed` handling). Only wave and step boundary checkpoints go async.
 - **Crash during write:** existing temp/backup recovery applies. Fault-injection tests kill the worker at each stage.
 
 ### 9.4 Gate

@@ -400,7 +400,8 @@ func _loot_case(full: bool) -> void:
 	var feedback := status.text
 	if full:
 		assert_string_contains(feedback, "INVENTORY FULL")
-		assert_string_contains(feedback, " LOST")
+		assert_string_contains(feedback, " ON THE FLOOR")  # Owner decision 2026-12-23.
+		assert_eq(_game.get_read_model()["floor_loot"].size(), 1)
 		assert_eq(earned.item_instances, before.item_instances)
 		assert_eq(earned.next_item_counter, before.next_item_counter)
 		assert_eq(_runtime.inventory_ids().size(), 30)
@@ -428,5 +429,5 @@ func test_real_admitted_loot_marks_only_its_copy_new() -> void:
 	await _loot_case(false)
 
 
-func test_real_rejected_loot_is_reported_lost_and_not_new() -> void:
+func test_real_rejected_loot_is_reported_on_the_floor_and_not_new() -> void:
 	await _loot_case(true)
