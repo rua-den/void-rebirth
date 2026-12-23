@@ -2,7 +2,7 @@
 
 Resume at the first section. Older sections are history.
 
-## W2 close and W3 wave 2 in progress (2026-12-24, 01:45). Start here
+## W2 close and W3 wave 2 in progress (2026-12-24, 02:15). Start here
 
 Written ahead of the owner's 7-day usage limit. A cloud session may continue from this file; it needs nothing from the owner's Windows machine. Compare the SHAs below with `git ls-remote` first: a later commit on a branch wins over this table.
 
@@ -15,17 +15,18 @@ Written ahead of the owner's 7-day usage limit. A cloud session may continue fro
 | `integration/w2-close` | this commit; code equals `5d6f17d9` | Floor loot UI plus the gate manifest fix. No full gate on this SHA. |
 | `task/w2-pacing` | `44dae8ea` | Area XP multipliers `[10000, 12000, 18000]`. Measurement running; not reviewed, not merged. |
 | `integration/w3-rank1` | `457fe845` | Wave 1 integrated. No full gate on this SHA. |
-| `task/w3-04-area-actions` | `42923ede` | V101-D52 implemented. Two old assertions are being updated (below). No independent test or review. |
-| `task/w3-05-rank1-play` | `96314063` | V101-D54, developer still working. Based on `457fe845` merged with `5d6f17d9`. No independent test or review. |
+| `task/w3-04-area-actions` | `a6600fe0` | V101-D52 (part A) **verified**: independent Tester PASS (17 new tests, 10 suites with 344 tests, own probes) and review with no must-fix at this SHA. Not integrated. |
+| `task/w3-05-rank1-play` | `e2b1f05a` | V101-D54 implemented; all five careers reach Level 31, save and continue. The last commit corrects two texts that called Rank I view-only. Developer runs only: 55 suites at `96314063` had 2 failures, fixed in `b3724963`, where 4 suites (92 tests) and the new script (8 tests) passed. **No independent test or review yet**; text fit in a render is NOT_RUN. Based on `457fe845` merged with `5d6f17d9`. |
 
 **Pacing, bot, seed 11, at `44dae8ea`** (simulated 1x time plus 20 s per menu visit; not a human run)
 
 | Family | Level 30 (min) | Area 03 boss clear | Deaths | Status |
 |---|---|---|---|---|
 | wand | 136.8 | 69.9 min | 0 | done, inside 130-160 |
-| sword | - | 75.7 min | 2 in Area 01 | running |
-| slingshot | - | - | - | running |
-| gloves, dagger | - | - | - | NOT_RUN |
+| sword | 147.2 | 75.7 min | 2 in Area 01 | done, inside 130-160 |
+| slingshot | - | - | 0 so far | running, Level 29 at 125.9 min |
+| gloves | - | - | 2 in Area 01 so far | running, Level 27 at 118.3 min |
+| dagger | - | - | - | not finished |
 
 If a family is missing, run its case in `tests/measure/V101_LOOP_PACING` (one Godot process each, about 95 minutes under load). Docs on `task/w2-pacing` that say "2.3-2.5 h measured by bot" were written before this measurement and must be corrected to the real figures.
 
@@ -41,7 +42,13 @@ If a family is missing, run its case in `tests/measure/V101_LOOP_PACING` (one Go
 2. Merge into `integration/w2-close`; full gate on that SHA.
 3. If PASS and no must-fix: merge into local `main`. The owner decides about pushing `main`.
 4. Merge `main` into `integration/w3-rank1`; full gate.
-5. W3-04 part A: exact-SHA Tester and Reviewer, then part B (typed status, D53). W3-05: the same. W3-06 starts after W3-05 is integrated.
+5. W3-05: independent Tester and Reviewer at its exact SHA. Then integrate W3-04 part A and W3-05, register their scripts and run the gate. W3-04 part B (typed status, D53) and W3-06 are not started; W3-06 waits for W3-05.
+
+**Follow-ups from the W3-04 part A review and test**
+
+- Part B adds two tests the Tester ran only as probes: a caster who moves between impacts, and a multi-impact area under attack or cast speed above 10000 bps.
+- Offsets 1 tick apart collide under a speed bonus and the whole cast is rejected (existing rule). Author Hundred/Thousand Fists with enough spacing for the 20000 bps cap.
+- `telegraph_layer.gd` drops an enemy warning a few ticks after the first impact. Fix this before any enemy or boss gets a multi-impact area; none has one today.
 
 **Checks in a cloud session:** `python tools/bootstrap/setup.py --engine`, then `python tools/bootstrap/check.py --output <dir outside the repo>`. New W3 test scripts must be registered in `tools/bootstrap/suites.json` by the Integrator: `tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd` and `tests/integration/V101_LOOP_RANK1/test_rank1_play.gd`. `V101_LOOP_DIRECTOR_LIVE` and `V101_W1_ACTIONS` can hit the 120 s deadline on a loaded machine; re-run them alone, never raise the deadline.
 
