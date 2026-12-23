@@ -38,6 +38,8 @@ func _paint_body(rim: bool) -> void:
 	var near_color := LIVE_RIM if rim else BODY_PRIMARY
 	var far_color := LIVE_RIM if rim else BODY_DEPTH
 	_limbs("l",far_color,rim)
+	if not rim:
+		_draw_far_cuff()
 	_paint("torso",_pose["hip"],_pose["neck"],near_color,rim)
 	_paint("neck",_pose["neck"],_pose["head"],near_color,rim)
 	_limbs("r",near_color,rim)

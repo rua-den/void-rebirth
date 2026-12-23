@@ -344,6 +344,9 @@ func _apply_wearable(slot: StringName, entry: GearDisplay.Entry) -> void:
         mount_node(part["mount"]).add_child(sprite)
         sprites.append(sprite)
         if part["part_id"] == "bracer_l":
+            # Painted by the body pass instead (_draw_far_cuff); the node only
+            # holds the registration and its visibility.
+            sprite.visibility_layer = 0
             _far_bracer = sprite
     _worn_sprites[slot] = sprites
 
@@ -413,10 +416,11 @@ func _set_visibility() -> void:
     var show_gloves := _exact_w2_weapon and _glove_pair_bound and _loadout == "gloves" and not _hidden
     for sprite: Sprite2D in _glove_sprites:
         sprite.visible = show_gloves
-    # The far gauntlet sits behind the body; its armor cuff (above the body)
-    # would float over the torso and cover the gauntlet, so hide it meanwhile.
+    # The far gauntlet sits behind the body; its armor cuff (painted with the
+    # far arm) would cover the gauntlet, so hide it meanwhile.
     if _far_bracer != null:
         _far_bracer.visible = _worn[&"gloves"] and not _hidden and not show_gloves
+    queue_redraw()
     if _registered_sprite != null:
         var show_registered := _weapon.visible and _registered_sprite.texture != null and _loadout == _registered_loadout
         _registered_sprite.visible = show_registered
@@ -439,6 +443,30 @@ func _set_visibility() -> void:
     for key: StringName in _trinkets:
         var part: Node2D = _trinkets[key]
         part.visible = not _hidden and key==_trinket_key
+
+# A child canvas item draws either over or under the whole body, so the far cuff
+# is painted here, between the far arm and the torso. Body geometry, order and
+# motion stay as locked.
+func _arm_draw(side: String,color: Color) -> void:
+    super._arm_draw(side,color)
+    if side=="l":
+        _draw_far_cuff()
+        draw_set_transform(Vector2.ZERO,0.0,Vector2(-1.0 if _left else 1.0,1.0))
+
+## Same pixels as the mounted sprite; its local chain carries the facing mirror.
+func _draw_far_cuff() -> void:
+    if _far_bracer == null or not _far_bracer.visible:
+        return
+    draw_set_transform_matrix(far_cuff_transform())
+    draw_texture(_far_bracer.texture,_far_bracer.offset)
+
+func far_cuff_transform() -> Transform2D:
+    var xf := _far_bracer.transform
+    var node := _far_bracer.get_parent() as Node2D
+    while node != self:
+        xf = node.transform * xf
+        node = node.get_parent() as Node2D
+    return xf
 
 func mount_node(id: String) -> Node2D:
     return _mounts.get(id) as Node2D
