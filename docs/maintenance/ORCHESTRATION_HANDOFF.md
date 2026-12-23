@@ -19,23 +19,26 @@ Work is on the local branch `integration/void-w2-wearable-drops-dec22` (worktree
 
 **Full gate PASS at `2770513af1ee21b8e61c2b34ebf587fe32e40728`**, which adds the Pack fixes: 71 suites, 1,688 tests, all controls, normal deadlines, `w2-wearable/integ-2770513a/summary.json`. The rendered playtest predates the menu, Pack and save v4 changes and must be repeated on this head with a throwaway profile, including an upgrade from a v2 save.
 
-**Status 2026-12-23 04:52**
+**Status 2026-12-23, merged into local `main` on the owner's request (not pushed)**
 
-Acceptance candidate and last fully gated code: `b707d097`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,751 tests, all controls (evidence `w2-wearable/integ-b707d097/`). Rendered playtest of that SHA (`w2-wearable/play-b707d097/REPORT.md`): scenarios A and C to G PASS, B (death and retry) FAIL for a stale message only; no script errors, 322 s unattended at 4x without a stuck state. Merged since `b360a894`:
+Merged and fully gated code: `fcc32761`. Full gate PASS at normal deadlines: 77 suites, 214 scripts, 1,754 tests, all controls (evidence `w2-wearable/integ-fcc32761-full2/`). An earlier full run timed out only in `V101_LOOP_DIRECTOR_SOAK` while a rendered playtest shared the machine; alone it takes 43 s. Independent review PASS. Rendered retest PASS (`w2-wearable/play-fcc32761/`), no script errors.
+
+Merged since `b360a894`:
 
 - UI round 3 (`c46a5b14`): item names, Pack arrow keys, plain rejection texts, item card, hidden debug labels (`-- --debug-hud` shows them). Read by the orchestrator only.
 - P1-WP07b Loop Director (`25db1ba8`, independent review PASS): automatic retry, farm fallback, advance banner, settings.
 - Loop persistence and polish (`9aa19ca7`, review: no product must-fix): an untouched v2 save is not rewritten on quit, clearer defeat and area-cleared screens, W1 entry suite split into three scripts with all 54 cases.
 - `babe975d`: the gate requires all three W1 entry parts; plain text for a refused area. Read by the orchestrator only.
+- `fcc32761`: truthful defeat lines, clear ON and OFF in the AUTO RUN settings, one full-Pack announcement with a count, guards on the three tests that deleted real saves.
 
 Finished lanes, not merged:
 
-- `task/p1-areas` `6dbed6b1`: Areas 02 and 03 runtime with both bosses, live catalog, area ids on the conquest facade, guards on the three tests that deleted real saves. Developer tests PASS (50 suites, 1,079 tests, plus 36 new). **Not reviewed.** Merges into `b707d097` without conflicts.
+- `task/p1-areas` `6dbed6b1`: Areas 02 and 03 runtime with both bosses, live catalog, area ids on the conquest facade. Developer tests PASS (50 suites, 1,079 tests, plus 36 new). **Not reviewed.** Merges into `b707d097` without conflicts.
 - `task/p1-area-view` `03ef0204`: enemy, boss, telegraph and area visuals. Independent review PASS. It contains `746fd2a1` of the areas lane, so merge it only after that lane passes review.
 
 **Next, in order**
 
-1. Fix the playtest findings: "Run failed. Try Retry Wave or Return to Menu." stays up during the retried fight (`last_message` in `mvp_game.gd`); the same line contradicts the RETRY button and the "Get stronger" screen; ON and OFF in the AUTO RUN settings look too alike; a full Pack announces each lost item three times without end.
+1. Small display leftovers: an old "Found" card can flash for about 0.2 s after the full-Pack card (`toast_chips.gd` `_card`); with a save notice on screen the first lost item is counted but not named; "Wallet max" stays hidden on a full Pack.
 2. Independent review of `b360a894..6dbed6b1`; fix; merge it, then the area visuals. Register `V101_LOOP_AREA_RUNTIME`, `V101_LOOP_BOSSES` and `V101_LOOP_AREA_VIEW`.
 3. Composition switch in `mvp_game.gd`: `AreaCatalog.live()`, `WorldSelectionService.state_from_block`, `run_content`, `launch` and `record`, and the area's leveling table for rewards. Show only populated areas in the menu.
 4. `v101_profile_runtime`, one publish per clear: `next_wave`, `cleared`, a counted `boss_clears` (the present code caps it), and `area_unlocks`. Known hazard: a cleared Area 02 wave writes progress without the unlock, which validation rejects, so the checkpoint would fail. First-clear currency can be granted exactly once from `boss_clears`. The guaranteed Silver item has no place to wait when the Pack is full; that needs a new save field.
@@ -53,9 +56,7 @@ Finished lanes, not merged:
 
 - WP09 and WP10 must extend the reward-delta allowlist `_W2_REWARD_ROW_WRITES`, which rejects changes to `loop` and `collection`. WP10 grants level milestones only on the level-up that crosses a threshold.
 - Director wiring: a Warden-cleared upgrade has `last_area = area_02`, which is not playable yet. Persist ADVANCE_BANNER as FARM.
-- Do not run the GUT suites in the editor with a real profile. `test_async_checkpoint.gd`, `test_async_checkpoint_runtime.gd` and `test_present_scene_waves.gd` delete profile files in the real reward save directory without a guard. Add the guard used by `test_w2_mastery_loadout_binding.gd`.
 - Before WP08 adds elites or slows: `enemy_chase_source.gd` infers the Spitter shot release from the unscaled interval and windup, which is wrong under cooldown reduction or attack slow.
-- `test_v101_base_entry.gd` runs close to its deadline. Split it without dropping cases or raising the deadline.
 - The far armor cuff draws above the body when the far arm passes behind the torso.
 - `menu_screen.gd` changes the private `_crop` of `area_art.gd`. Replace this with a public crop setting.
 - Physical iGPU, export and organic pacing remain NOT_RUN.
