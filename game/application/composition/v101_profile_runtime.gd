@@ -54,6 +54,8 @@ class MemoryRewardStager extends RefCounted:
 
 ## Main-thread notification after a boundary write was joined (success or failure).
 signal async_checkpoint_finished(saved: SaveResult)
+## Loop rewards published by a transaction (LOOP_SYSTEMS 5.3), after it was accepted.
+signal loop_events(events: Array[Dictionary])
 
 var _store: ProfileSaveStore
 var _catalog: Dictionary
@@ -443,7 +445,11 @@ func menu_salvage_pack(id: StringName, expected_character: StringName, expected_
 	row.merge(V101ItemWireCodec.encode_location(staged, character), true)
 	row["wallet"] = wallet
 	candidate.merge(fields, true)
-	return _commit_menu_update(candidate, staged, expected_revision, diag)
+	var unlocked := _grant_milestones(row, ["ms.first_salvage"])
+	if not _commit_menu_update(candidate, staged, expected_revision, diag):
+		return false
+	_announce_loop(unlocked)
+	return true
 
 
 func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
@@ -639,6 +645,7 @@ func confirm_first_advancement(offer: FirstAdvancementOffer, safe_boundary: bool
 		diag.merge(saved.diagnostics)
 		if saved.succeeded():
 			_publish(staged.profile, staged.owner, _revision + 1, true)
+			_announce_loop(staged.unlocked)
 			accepted = true
 	elif diag.is_valid():
 		_rank1_issue(diag, &"rank1_stale", "confirmation", "The original quote changed.")
@@ -698,6 +705,7 @@ func _stage_rank1(character: StringName, profession: StringName, revision: int,
 	row["earned_attribute_points"] = refunded.earned()
 	row["unspent_attribute_points"] = refunded.unspent()
 	row["attribute_allocations"] = refunded.allocations()
+	var unlocked := _grant_milestones(row, MilestoneRules.transitions(_stored_row(), row))
 	diag.merge(_store.validate_v101_candidate(candidate))
 	if not diag.is_valid():
 		return {}
@@ -707,7 +715,7 @@ func _stage_rank1(character: StringName, profession: StringName, revision: int,
 	var offer := FirstAdvancementOffer.new()
 	offer._plan = plan
 	offer._primary = primary
-	return {"offer": offer, "profile": candidate, "owner": owner}
+	return {"offer": offer, "profile": candidate, "owner": owner, "unlocked": unlocked}
 
 
 static func _rank1_issue(diag: ValidationResult, kind: StringName, field: String, message: String) -> bool:
@@ -1094,6 +1102,12 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		_w2_reward_problem(diag, "scope", "Live state changed while validating the staged reward.")
 		return none
 	var events := _memory_reward_events(receipts, candidate, selected, current_row)
+	var next_row: Dictionary = candidate["characters"][selected]
+	var reached := MilestoneRules.kills(fresh)
+	for event: Dictionary in events:
+		if event["loot_status"] == LootDelivery.STATUS_ADMITTED:
+			reached.append_array(MilestoneRules.item(String(event.get("loot_quality_id", ""))))
+	var unlocked := _grant_milestones(next_row, reached + MilestoneRules.transitions(current_row, next_row))
 	# Final mutation window is synchronous. No dependency, signal or IO call
 	# occurs between stat/HP authority, ownership revision and RNG publication.
 	if preview != null:
@@ -1104,6 +1118,7 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
 	_publish(candidate, owner, _revision + 1)
 	rng.state = draws.state
+	_announce_loop(unlocked)
 	return events
 
 
@@ -1401,7 +1416,10 @@ func note_conquest_completion(attempt_id: int, wave: int,
 		world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
 			return confirmed_unlocks.has(id) or previous.has(String(id))
 		).map(func(id: StringName) -> String: return String(id))
+	var next_row: Dictionary = candidate["characters"][String(selected_id())]
+	var unlocked := _grant_milestones(next_row, MilestoneRules.transitions(_stored_row(), next_row))
 	_publish(candidate, _items, _revision + 1)
+	_announce_loop(unlocked)
 	return bonus
 
 
@@ -1413,6 +1431,17 @@ static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
 	wallet["gold"] = str(int(wallet["gold"]) + paid.x)
 	wallet["cogs"] = str(int(wallet["cogs"]) + paid.y)
 	return paid
+
+
+## Loop rewards belong to the rewarded route only; W1 and fixture runtimes keep their numbers.
+func _grant_milestones(row: Dictionary, ids: Array[String]) -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	return MilestoneRules.grant(row, ids) if uses_w2_reward_playtest() else none
+
+
+func _announce_loop(events: Array[Dictionary]) -> void:
+	if not events.is_empty():
+		loop_events.emit(events)
 
 
 ## Unsupported selection is a readable preservation state, never a write target.

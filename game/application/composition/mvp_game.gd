@@ -124,6 +124,9 @@ func _init(
 	if _v101 != null:
 		session.clock().frame_advanced.connect(_on_v101_autosave_frame)
 		_v101.async_checkpoint_finished.connect(_on_v101_async_outcome)
+		_v101.loop_events.connect(func(events: Array[Dictionary]) -> void:
+			for event: Dictionary in events:
+				_publish_event(event))
 	director.conquest_event.connect(_on_conquest_event)
 
 

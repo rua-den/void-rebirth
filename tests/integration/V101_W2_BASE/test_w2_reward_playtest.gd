@@ -16,7 +16,7 @@ const SEED: int = 2
 const UPGRADE_SEED: int = 1457
 const FIRST_SPAWN: StringName = &"w1c0s0"
 const CLAIM: String = "char_1|1|w1c0s0"
-const WALLET := {"gold": "3", "cogs": "1"}
+const WALLET := {"gold": "23", "cogs": "1"} # 3 from the kill, 20 from EXT-72 "First kill: Grunt".
 const FROZEN_MASTERY := {"sword": 15, "wand": 12}
 const NOTICE := "W2 REWARD PLAYTEST · MASTERY ON"
 

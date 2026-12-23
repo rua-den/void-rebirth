@@ -27,6 +27,7 @@ func _conquer(area_id: StringName, level: int, first: int) -> void:
 	_rig = Rig.new(area_id, level, {&"str": 50, &"vit": 50}, 11, first)
 	var gold := int(_rig.row()["wallet"]["gold"])
 	var cogs := int(_rig.row()["wallet"]["cogs"])
+	var milestones: Array = _rig.row().get("collection", {}).get("milestones", []).duplicate()
 	var finale := first == RESUME_WAVE
 	_rig.run(60000, 0 if finale else RESUME_WAVE - 1)
 	gut.p("AREA_RUN %s from=%d ticks=%d boss_ttk=%d lowest_hp=%d%% level %d->%s kills=%s errors=%s" % [area_id,
@@ -38,6 +39,11 @@ func _conquer(area_id: StringName, level: int, first: int) -> void:
 	if finale:
 		assert_gt(_rig.conquest_tick, 0, "boss cleared")
 	_assert_kills(first, 20 if finale else RESUME_WAVE - 1, finale)
+	# EXT-72 milestones reached during the run are paid into the same wallet.
+	for id: String in _rig.row().get("collection", {}).get("milestones", []):
+		if not milestones.has(id):
+			gold += int(MilestoneCatalog.find(id)["gold"])
+			cogs += int(MilestoneCatalog.find(id)["cogs"])
 	_assert_rewards(gold, cogs, finale)
 
 

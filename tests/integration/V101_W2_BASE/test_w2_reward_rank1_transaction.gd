@@ -260,6 +260,7 @@ func test_real_full_health_warden_then_earned_profile_rank1_confirm_write_and_co
 	changed["rank_id"] = "rank_1"
 	changed["attribute_allocations"] = UNALLOCATED.duplicate()
 	changed["unspent_attribute_points"] = 145
+	_add_rank1_milestone(changed)
 	assert_eq(runtime.snapshot(), expected, "Only profession, rank, and exact refund fields may change.")
 	assert_eq(_hashes()[1], files[0], "The exact known-valid Base primary is the new recoverable backup.")
 	var promoted_hashes := _hashes()
@@ -413,3 +414,11 @@ func test_rank1_quote_from_one_store_cannot_commit_through_another_store_instanc
 	assert_true(other_diag.has_code(ProfileSaveStore.CODE_V101_PRIOR_PRIMARY), other_diag.summary())
 	assert_eq(runtime.snapshot(), before)
 	assert_eq(_hashes(), files, "A quote is scoped to its originating store instance.")
+
+
+## EXT-72: the confirmation commits the profession milestone and its 500 gold with it.
+static func _add_rank1_milestone(row: Dictionary) -> void:
+	row["wallet"]["gold"] = str(int(row["wallet"]["gold"]) + 500)
+	var owned: Array = row["collection"]["milestones"]
+	owned.append("ms.rank1")
+	owned.sort()

@@ -515,8 +515,9 @@ func test_editor_warden_confirm_and_cancel_at_720p_and_1080p_reopen_read_only() 
 	expected.characters.char_1.class_id = "warrior"
 	expected.characters.char_1.rank_id = "rank_1"
 	expected.characters.char_1.unspent_attribute_points = 145
+	_add_rank1_milestone(expected.characters.char_1)
 	expected.characters.char_1.attribute_allocations = {"str": 0, "agi": 0, "vit": 0, "int": 0}
-	assert_eq(_runtime.snapshot(), expected, "No wallet/owner/bank/reserve/level or other-character changes.")
+	assert_eq(_runtime.snapshot(), expected, "Besides the milestone, no wallet/owner/bank/reserve/level or other-character changes.")
 	await _unmount()
 	if not await _mount(args):
 		return
@@ -567,3 +568,11 @@ func test_explicit_w1_and_old_kit_fixtures_keep_ordinary_menu_without_rank_picke
 		assert_null(_control("OpenFirstAdvancement"))
 		await _unmount()
 	assert_eq(_hashes(), ["", ""], "Neither explicit historical fixture opens earned save.")
+
+
+## EXT-72: the confirmation commits the profession milestone and its 500 gold with it.
+static func _add_rank1_milestone(row: Dictionary) -> void:
+	row["wallet"]["gold"] = str(int(row["wallet"]["gold"]) + 500)
+	var owned: Array = row["collection"]["milestones"]
+	owned.append("ms.rank1")
+	owned.sort()

@@ -181,7 +181,8 @@ func test_stash_round_trip_and_salvage_accept_wearables() -> void:
 	var diag := ValidationResult.new()
 	assert_true(runtime.menu_salvage_pack(&"item_12", HERO, runtime.revision(), true, diag), diag.summary())
 	assert_false(runtime.inventory_ids().has(&"item_12"))
-	assert_eq(int(runtime.selected_row().wallet.gold), int(wallet.gold) + 2)
+	# 2 from the salvage, 20 from the EXT-72 "First salvage" milestone.
+	assert_eq(int(runtime.selected_row().wallet.gold), int(wallet.gold) + 2 + 20)
 	assert_eq(int(runtime.selected_row().wallet.cogs), int(wallet.cogs) + 2)
 	var saved := runtime.snapshot()
 	assert_eq(_open().runtime.snapshot(), saved)
