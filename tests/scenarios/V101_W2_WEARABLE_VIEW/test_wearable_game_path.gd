@@ -282,9 +282,7 @@ func test_rank_button_survives_every_pack_change_and_in_place_close() -> void:
 
 	await _press("MenuInventory")
 	await _press("Item_" + weapons[1])
-	await _press("OpenPackSalvage")
-	await _settle()
-	await _press("ConfirmPackSalvage")
+	await _press("OpenPackSalvage")  # Bronze: one click.
 	await _settle()
 	assert_false(runtime.inventory_ids().has(StringName(weapons[1])), "Salvaged.")
 	await _close_and_compare("salvage")

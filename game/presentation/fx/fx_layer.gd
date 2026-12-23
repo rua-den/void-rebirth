@@ -969,7 +969,7 @@ func _spawn_reward(event: Dictionary, ground: Vector2) -> int:
 				loot.accent = VoidTokens.GOLD
 				loot.variant = 1
 			else:
-				loot.text = "Pack full: %s lost" % item
+				loot.text = "Pack full: %s %s" % [item, "on the floor" if event.has("loot_floor_id") else "lost"]
 				loot.color = VoidTokens.DANGER
 			spawned += 1
 	return spawned

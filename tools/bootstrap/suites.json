@@ -746,7 +746,8 @@
       "id": "V101_LOOP_FLOOR_LOOT",
       "scripts": [
         "tests/unit/V101_LOOP_FLOOR_LOOT/test_floor_loot.gd",
-        "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd"
+        "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd",
+        "tests/scenarios/V101_LOOP_FLOOR_LOOT/test_floor_loot_ui.gd"
       ]
     }
   ]

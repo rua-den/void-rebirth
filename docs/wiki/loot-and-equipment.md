@@ -6,7 +6,7 @@
 
 ## What drops?
 
-The first eligible **ordinary** kill offers one Bronze weapon. A boss does not use up that guarantee; a full Pack **does** consume the offer. Afterward, the game rolls an equipment chance, then uses relative weights to pick the quality if the roll succeeds. Weapon family is equally weighted across the five Base families, independent of which one you have equipped. There is no separate medium enemy in Area 01.
+The first eligible **ordinary** kill offers one Bronze weapon. A boss does not use up that guarantee; a full Pack **does** consume it, and the offered weapon then lies on the arena floor. Afterward, the game rolls an equipment chance, then uses relative weights to pick the quality if the roll succeeds. Weapon family is equally weighted across the five Base families, independent of which one you have equipped. There is no separate medium enemy in Area 01.
 
 | Enemy | XP per kill | Equipment chance | Quality weights, conditional on an offer (Bronze : Silver : Gold) | Gold currency | Cogs |
 |---|---:|---:|---|---|---|
@@ -30,9 +30,9 @@ Attack is Magic ATK for Wand, Physical ATK for Sword, Slingshot, Gloves and Dagg
 
 1. Open the Pack in the menu with the chest icon (labelled **n / 30**, tooltip "Open Pack"). Select an item cell in the 6×5 grid. Compare the selected copy's name, number, quality and rolls with the item in its equipment slot. Two Wands may not be interchangeable. **EQUIP** fills an empty slot; **SWAP** exchanges with the equipped copy.
 2. The **Pack holds 30 unequipped items per character**. **Shared Stash holds 24 for the profile**. Use **STORE** from Pack and **TAKE** from Stash at the menu. A full destination rejects the transfer; the original stays where it was. Wallets, unlike the Stash, are not shared.
-3. During a run, use the live Pack to **SWAP** an eligible weapon into the occupied weapon slot, even when the Pack is full. The old weapon takes the outgoing copy's place. Return to the menu for Stash, unequip or salvage.
-4. To salvage, return to the menu, select an unequipped Pack copy, press **SALVAGE**, check the payout, then **CONFIRM SALVAGE**. **CANCEL** leaves the item alone. Stashed items must be taken out first; equipped items must be removed. A stale confirmation or failed save does not grant a partial payout.
-5. If a drop arrives at **30/30**, the equipment offer is lost: no hidden item in Stash, no extra copy number, no recovery by freeing a slot later. XP, Mastery when eligible, and currency can still credit. Store or salvage a spare **before** the boss if you want room for its guaranteed offer.
+3. During a run, use the live Pack to **SWAP** an eligible weapon into the occupied weapon slot, even when the Pack is full. The old weapon takes the outgoing copy's place. Return to the menu for Stash or unequip; equipping other gear stays locked in combat.
+4. To salvage, open the Pack in the menu **or during a run**, select an unequipped Pack copy and press **SALVAGE**. A **Bronze** item is salvaged on that one click. **Silver** and **Gold** show the payout first: **CONFIRM SALVAGE** or **CANCEL**. Stashed items must be taken out first; equipped items must be removed. A stale confirmation or failed save does not grant a partial payout. A salvage during a run is saved at the run's next checkpoint.
+5. If a drop arrives at **30/30**, it stays on the arena floor with its exact roll. **Click it** to pick it up, or press **PICK UP ALL** (oldest first, until the Pack is full); free a slot first by salvaging. At most **20** drops lie there: a new one pushes out the oldest, which is then lost. Floor drops last only for the run. They survive a retry and Farm cycles in the same area, and are cleared on return to the menu, an area change and quit. XP, Mastery when eligible, and currency credit as usual.
 
 The equipment schema has eight slots: Weapon, Helmet, Chest (armor), Pants, Gloves, Boots, Necklace and Ring. **The trial drop pool is weapons only.** Brawler Gloves belong in **Weapon**; they are not a wearable item for the Gloves armor slot.
 
