@@ -382,6 +382,26 @@ func menu_allocate_attribute(attribute: StringName, expected_character: StringNa
 	return _commit_menu_update(candidate, _items, expected_revision, diag)
 
 
+## One Rank I skill command (SkillLoadoutTransaction) at the same durable boundary: points,
+## ranks and slots are published only after they are saved.
+func menu_skill(operation: StringName, skill_id: StringName, slot: int, expected_character: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	if not uses_w2_reward_playtest() or expected_character != selected_id() or not has_selected_playable():
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "skills",
+			"Skills require the selected playable character in the rewarded playtest.")
+		return false
+	var staged := SkillLoadoutTransaction.stage(_stored_row(), operation, skill_id, slot)
+	if not staged.accepted:
+		diag.add(staged.reason, "v101_profile_runtime", "skills", "Skill command refused.")
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(expected_character)] = staged.row
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
 ## An equipped/Pack weapon on any playable Base, or a withdrawable Stash weapon,
 ## keeps an entry into Conquest. Read the same catalog as the Start boundary.
 func protects_last_weapon(id: StringName) -> bool:
@@ -1223,6 +1243,14 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		var characters: Variant = candidate.get("characters")
 		if characters is Dictionary and characters.get(selected) is Dictionary:
 			characters[selected]["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
+	# Points follow the level just earned, before the codec checks them (V101-D50).
+	var staged_rows: Variant = candidate.get("characters")
+	var staged_row: Variant = staged_rows.get(selected) if staged_rows is Dictionary else null
+	if _is_rank1(current_row) and staged_row is Dictionary and typeof(staged_row.get("level")) == TYPE_INT:
+		var earned_row := current_row.duplicate()
+		earned_row["level"] = staged_row["level"]
+		_sync_skill_points(earned_row)
+		staged_row["skill_points"] = earned_row["skill_points"]
 	var receipts: Array[Dictionary] = []
 	receipts.assign(staged.receipts)  # Read proposals; never recurse into arbitrary producer metadata.
 	# check_items=false is valid ONLY because this same function decodes the candidate with
@@ -1270,7 +1298,6 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		return none
 	var events := _memory_reward_events(receipts, candidate, selected, current_row)
 	var next_row: Dictionary = candidate["characters"][selected]
-	_sync_skill_points(next_row) # After the delta check; the loop fields below keep it.
 	var reached := MilestoneRules.kills(fresh)
 	for event: Dictionary in events:
 		if event["loot_status"] == LootDelivery.STATUS_ADMITTED:
@@ -1435,6 +1462,8 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 			return _w2_reward_problem(diag, "characters", "Awards cannot change another character.")
 	var row: Dictionary = after_characters[selected]
 	for k: String in previous:
+		if k == "skill_points" and _is_rank1(previous):
+			continue # Derived from the new level; the codec has checked it.
 		if k not in _W2_REWARD_ROW_WRITES and previous[k] != row[k]:
 			return _w2_reward_problem(diag, k, "Awards cannot rewrite unrelated selected-character fields.")
 	if (int(row["level"]) < int(previous["level"]) or int(row["exp_reserve"]) < int(previous["exp_reserve"])
@@ -1625,11 +1654,6 @@ static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
 static func _sync_skill_points(row: Dictionary) -> void:
 	if not _is_rank1(row):
 		return
-	var cleared: Array = []
-	var areas: Dictionary = row["world_progress"]["areas"]
-	for id: String in areas:
-		if areas[id].get("cleared", false):
-			cleared.append(id)
 	var spent := 0
 	var learned: Dictionary = row["learned_skills"]
 	for id: String in learned:
@@ -1637,7 +1661,7 @@ static func _sync_skill_points(row: Dictionary) -> void:
 		if node != null:
 			spent += maxi(0, node.cost_to_reach(int(learned[id])))
 	row["skill_points"] = maxi(0, SkillPointLedger.earned_for(int(row["level"]),
-		AttributeAllocation.RANK_1, cleared) - spent)
+		AttributeAllocation.RANK_1, V101ProfileSaveCodec.cleared_area_ids(row["world_progress"])) - spent)
 
 
 ## Detached copy of the row fields that loop rewards may write.

@@ -178,7 +178,9 @@ func test_save_projection_satisfies_the_existing_codec_rule() -> void:
 	assert_false(projection.has("warrior_iron_will"))
 	assert_eq(projection["warrior_war_cry"], {"class_id": "warrior", "active": true})
 	assert_eq(projection["warrior_iron_skin"], {"class_id": "warrior", "active": false})
-	var row := {"learned_skills": {"warrior_war_cry": 2, "warrior_iron_skin": 1},
+	# V101-D50/D51: the codec also needs reachable ranks and earned minus spent (10 - 5).
+	var row := {"class_id": "warrior", "rank_id": "rank_1", "level": 40, "skill_points": 5,
+		"world_progress": {}, "learned_skills": {"warrior_war_cry": 3, "warrior_iron_skin": 1},
 		"skill_loadout": ["warrior_war_cry"]}
 	assert_true(V101ProfileSaveCodec._validate_skills(row, &"warrior", &"rank_1", projection))
 	assert_false(V101ProfileSaveCodec._validate_skills(row, &"archer", &"rank_1", projection))
