@@ -295,9 +295,9 @@ func test_equip_stash_and_live_detail_never_offer_salvage() -> void:
 	assert_false(_game.confirm_pack_salvage(token).accepted)
 	await _click("CombatInventory")
 	await _click("Item_item_2")
-	# Salvage works in a run too, once the runtime offers it; the old menu token stays dead.
+	# Salvage works in a run too; the old menu token stays dead.
 	var offered := _control("OpenPackSalvage")
-	assert_eq(offered != null and offered.is_visible_in_tree(), _game.has_method(&"salvage_pack_now"))
+	assert_true(offered != null and offered.is_visible_in_tree(), "Salvage is offered during a run.")
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_has(_runtime.inventory_ids(), &"item_2")
 	assert_eq(_runtime.selected_row()["wallet"], {"gold": "0", "cogs": "0"})

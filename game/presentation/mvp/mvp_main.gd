@@ -27,6 +27,9 @@ const NextGoalModel = preload("res://game/presentation/hud/next_goal_model.gd")
 const NextGoalBanner = preload("res://game/presentation/hud/next_goal_banner.gd")
 const LoopToast = preload("res://game/presentation/hud/loop_toast.gd")
 const FloorLootPicker = preload("res://game/presentation/hud/floor_loot_picker.gd")
+## Commands whose refusal the caller words from the returned result (some refusals emit no signal).
+const _SAID_FROM_RESULT: Array[StringName] = [&"pick_up_floor_loot", &"pick_up_all_floor_loot",
+	&"request_pack_salvage", &"confirm_pack_salvage", &"salvage_pack_now"]
 ## Width of the pick-up-all button, kept free beside the run controls.
 const _PICK_ALL_WIDTH: float = 250.0
 ## Menu rows breathe; combat rows stay close so the arena keeps its height.
@@ -1092,8 +1095,8 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 	if command == &"loop_advance" and reason == &"area_not_open":
 		_set_feedback(_game.last_message) # Nothing failed to save; say it as the game did.
 		return
-	if command in [&"pick_up_floor_loot", &"pick_up_all_floor_loot"]:
-		return # Said once, from the returned result.
+	if command in _SAID_FROM_RESULT:
+		return # The caller says it once, from the returned result.
 	if command == &"w2_weapon_active":
 		_set_feedback(_weapon_active_rejection(reason))
 		return
@@ -1102,11 +1105,33 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 
 ## Loadout, Stash and salvage rejections in player words. Other commands keep their code.
 func _rejection_text(command: StringName, reason: StringName) -> String:
+	if command in [&"pick_up_floor_loot", &"pick_up_all_floor_loot"]:
+		match reason:
+			&"pack_full":
+				return "Pack full. Salvage an item to make room."
+			&"floor_item_gone":
+				return "That item is gone."
+		return "Cannot pick up right now."
+	if command in [&"request_pack_salvage", &"confirm_pack_salvage", &"salvage_pack_now"]:
+		match reason:
+			V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
+				return "Keep a weapon that a Base character can equip."
+			&"salvage_wallet_limit":
+				return "Wallet has no room for the payout. Item kept."
+			&"salvage_stale":
+				return "Pack changed. Item kept; select it again."
+			&"salvage_pending":
+				return "Another confirmation is open. Item kept."
+			&"weapon_swap_pending":
+				return "That weapon is being swapped in. Item kept."
+			&"run_transition_busy":
+				return "Busy for a moment. Item kept; try again."
+			&"salvage_not_saved":
+				return "Salvage was not saved. Item kept; try again."
+		return "Could not salvage that item. Item kept; try again."
 	var verbs: Dictionary = {&"equip": "equip that item", &"unequip": "unequip that item",
 		&"deposit": "store that item", &"withdraw": "take that item", &"stash": "move that item",
-		&"discard": "discard that item", &"confirm_discard": "discard that item",
-		&"request_pack_salvage": "salvage that item", &"confirm_pack_salvage": "salvage that item",
-		&"salvage_pack_now": "salvage that item"}
+		&"discard": "discard that item", &"confirm_discard": "discard that item"}
 	if not verbs.has(command):
 		return "%s REJECTED  ·  %s" % [String(command).to_upper(), String(reason).replace("_", " ").to_upper()]
 	match reason:
@@ -1121,10 +1146,6 @@ func _rejection_text(command: StringName, reason: StringName) -> String:
 			return "This character cannot use that item."
 		&"item_equipped":
 			return "Unequip that item before discarding it."
-		&"salvage_wallet_limit":
-			return "Wallet has no room for the payout. Item kept."
-		&"salvage_not_saved":
-			return "Salvage was not saved. Item kept; try again."
 	return "Could not %s. Try again." % verbs[command]
 
 
@@ -1281,9 +1302,6 @@ func _update_status(model: Dictionary) -> void:
 		_expired_message = ""
 	elif not message.is_empty():
 		message = ""
-	# The run's own refusal line predates floor loot: with items on the floor, nothing was lost.
-	if message.begins_with("Inventory full") and not model.get("floor_loot", []).is_empty():
-		message = "Pack full. Drops are on the floor."
 	var alarm: bool = _startup_load_failed or _quit_retry_required or _quit_stale_profile
 	_status.add_theme_color_override("font_color", VoidTokens.DANGER if alarm else VoidTokens.INK)
 	if _quit_stale_profile:
@@ -1691,7 +1709,7 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 ## Sits at the right end of the free footer gap, so showing it moves nothing else.
 func _build_pick_all(gap: Control) -> void:
 	gap.custom_minimum_size.x = _PICK_ALL_WIDTH
-	var button := _widgets.hud_button("PICK UP ALL", "bag", _pick_up_all_floor_loot)
+	var button := _widgets.hud_button("PICK UP ALL", "chest", _pick_up_all_floor_loot)
 	button.name = "PickUpAll"
 	button.focus_mode = Control.FOCUS_NONE
 	button.tooltip_text = "Move floor items to the Pack, oldest first, until it is full."
@@ -1731,21 +1749,21 @@ func _update_floor_loot(model: Dictionary) -> void:
 
 
 func _pick_up_floor_loot(floor_id: int) -> void:
-	if not _profile_ready or not _game.has_method(&"pick_up_floor_loot"):
+	if not _profile_ready:
 		return
 	var item_name := _arena_view.floor_loot_layer().item_name(floor_id)
-	var result: Dictionary = _game.call(&"pick_up_floor_loot", floor_id)
+	var result: Dictionary = _game.pick_up_floor_loot(floor_id)
 	if bool(result.get("accepted", false)):
 		_after_pickup(String(result.get("item_instance_id", "")), "Picked up %s." % item_name)
 	else:
-		_set_feedback(_floor_rejection(StringName(result.get("reason", ""))))
+		_set_feedback(_rejection_text(&"pick_up_floor_loot", StringName(result.get("reason", ""))))
 		_refresh(_current_read_model())
 
 
 func _pick_up_all_floor_loot() -> void:
-	if not _profile_ready or not _game.has_method(&"pick_up_all_floor_loot"):
+	if not _profile_ready:
 		return
-	var result: Dictionary = _game.call(&"pick_up_all_floor_loot")
+	var result: Dictionary = _game.pick_up_all_floor_loot()
 	if bool(result.get("accepted", false)):
 		var left := int(result.get("left", 0))
 		var said := "Picked up %d." % int(result.get("picked", 0))
@@ -1753,7 +1771,7 @@ func _pick_up_all_floor_loot() -> void:
 			said += " Pack full: %d still on the floor." % left
 		_after_pickup("", said)
 	else:
-		_set_feedback(_floor_rejection(StringName(result.get("reason", ""))))
+		_set_feedback(_rejection_text(&"pick_up_all_floor_loot", StringName(result.get("reason", ""))))
 		_refresh(_current_read_model())
 
 
@@ -1764,15 +1782,6 @@ func _after_pickup(item_id: String, said: String) -> void:
 		_audio.play_ui(&"confirm")
 	_refresh(_current_read_model())
 	_set_feedback(said)
-
-
-static func _floor_rejection(reason: StringName) -> String:
-	match reason:
-		&"pack_full":
-			return "Pack full. Salvage an item to make room."
-		&"floor_item_gone":
-			return "That item is gone."
-	return "Cannot pick up right now."
 
 
 func _request_w2_active() -> void:
@@ -1878,15 +1887,14 @@ func _inspect_inventory_item(id: String, character: StringName) -> void:
 		_refresh(_current_read_model())
 
 
-## Salvage in a run needs a runtime that offers it (the same one that offers the one-click path).
+## Salvage also works while a run is on; never on the death screen.
 func _run_salvage(app_state: String) -> bool:
-	return (app_state in ["RUNNING", "PAUSED"] and v101_profile_runtime != null
-		and _game != null and _game.has_method(&"salvage_pack_now"))
+	return app_state in ["RUNNING", "PAUSED"] and v101_profile_runtime != null
 
 
 ## Bronze salvages at once; every other quality asks first.
 func _needs_salvage_confirmation(quote: Dictionary) -> bool:
-	return not _game.has_method(&"salvage_pack_now") or bool(quote.get("needs_confirmation", true))
+	return bool(quote.get("needs_confirmation", true))
 
 
 func _pack_open() -> bool:
@@ -1909,7 +1917,7 @@ func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:
 		return
 	var result := _game.request_pack_salvage(quote["item_id"], quote["character_id"], _salvage_revision(quote))
 	if not result.get("accepted", false):
-		_set_feedback("Could not open salvage. Pick the item again.")
+		_set_feedback(_rejection_text(&"request_pack_salvage", StringName(result.get("reason", ""))))
 		_show_pack_feedback(false)
 		return
 	_salvage_prompt = result["quote"].duplicate()
@@ -1923,12 +1931,12 @@ func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:
 
 
 func _salvage_now(quote: Dictionary) -> void:
-	var result: Dictionary = _game.call(&"salvage_pack_now", quote["item_id"], quote["character_id"],
+	var result: Dictionary = _game.salvage_pack_now(quote["item_id"], quote["character_id"],
 		_salvage_revision(quote))
-	_finish_salvage(quote, result, int(result.get("gold", 0)), int(result.get("cogs", 0)))
+	_finish_salvage(&"salvage_pack_now", quote, result, int(result.get("gold", 0)), int(result.get("cogs", 0)))
 
 
-func _finish_salvage(quote: Dictionary, result: Dictionary, gold: int, cogs: int) -> void:
+func _finish_salvage(command: StringName, quote: Dictionary, result: Dictionary, gold: int, cogs: int) -> void:
 	var accepted := bool(result.get("accepted", false))
 	_refresh(_current_read_model())
 	if accepted:
@@ -1936,14 +1944,8 @@ func _finish_salvage(quote: Dictionary, result: Dictionary, gold: int, cogs: int
 			_audio.play_ui(&"confirm")
 		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [
 			String(quote["item_id"]).trim_prefix("item_"), gold, cogs])
-	elif result.get("reason") == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
-		_set_feedback("Keep a weapon that a Base character can equip.")
-	elif result.get("reason") == &"salvage_wallet_limit":
-		_set_feedback("Wallet has no room for the payout. Item kept.")
-	elif result.get("reason") == &"salvage_stale":
-		_set_feedback("Pack changed. Item kept; select it again.")
 	else:
-		_set_feedback("Salvage was not saved. Item kept; try again.")
+		_set_feedback(_rejection_text(command, StringName(result.get("reason", ""))))
 	_show_pack_feedback(accepted)
 
 
@@ -1974,7 +1976,7 @@ func _confirm_pack_salvage(token: int) -> void:
 	var result := _game.confirm_pack_salvage(token)
 	if not bool(result.get("accepted", false)):
 		_game.cancel_pack_salvage(token)
-	_finish_salvage(quote, result, int(quote["gold"]), int(quote["cogs"]))
+	_finish_salvage(&"confirm_pack_salvage", quote, result, int(quote["gold"]), int(quote["cogs"]))
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:

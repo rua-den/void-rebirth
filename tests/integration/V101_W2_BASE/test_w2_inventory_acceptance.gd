@@ -400,7 +400,8 @@ func _loot_case(full: bool) -> void:
 	var feedback := status.text
 	if full:
 		assert_string_contains(feedback, "INVENTORY FULL")
-		assert_string_contains(feedback, " LOST")
+		assert_string_contains(feedback, " ON THE FLOOR")
+		assert_false(feedback.contains(" LOST"), "A floor drop is never called lost.")
 		assert_eq(earned.item_instances, before.item_instances)
 		assert_eq(earned.next_item_counter, before.next_item_counter)
 		assert_eq(_runtime.inventory_ids().size(), 30)

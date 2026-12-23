@@ -753,6 +753,7 @@
       "scripts": [
         "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_floor_items.gd",
         "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_floor_text.gd",
+        "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_real_game_floor.gd",
         "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_run_salvage.gd"
       ]
     }

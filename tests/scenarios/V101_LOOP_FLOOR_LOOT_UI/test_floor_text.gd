@@ -41,16 +41,12 @@ func test_chips_card_and_loss_note_follow_the_floor() -> void:
 	assert_eq(full.pack_loss_text(), "Pack full")
 
 
-func test_the_footer_and_pack_never_call_a_floor_drop_lost() -> void:
+func test_the_full_pack_hint_never_calls_a_floor_drop_lost() -> void:
 	await _open()
 	await _start_run()
 	await _drop([_row(1, Vector2.ZERO)])
-	var model: Dictionary = _game.get_read_model().duplicate(true)
-	model["last_message"] = "Inventory full; loot lost"
-	_main.call("_update_status", model)
-	assert_eq(_status(), "Pack full. Drops are on the floor.")
 	for index: int in 29:
-		var row: Dictionary = model["inventory"][0].duplicate()
+		var row: Dictionary = _game.get_read_model()["inventory"][0].duplicate()
 		row["item_instance_id"] = "item_%d" % (50 + index)
 		_game.extra_rows.append(row)
 	_game.publish()
