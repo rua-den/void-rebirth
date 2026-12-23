@@ -277,6 +277,40 @@ func test_volatile_elite_leaves_the_ground_to_its_warning_circle() -> void:
 	assert_gt(with_rings.shapes.size(), without_rings.shapes.size())
 
 
+func test_volatile_burst_draws_nothing_at_floor_level_in_either_pass() -> void:
+	var volatile: FxEffect = _burst_for_enemy(&"volatile")
+	assert_not_null(volatile)
+	if volatile == null:
+		return
+	var floor_y: float = volatile.pos.y + volatile.floor_drop
+	var warning_seconds: float = float(EliteAffixes.VOLATILE_WARNING_TICKS) / CombatConstants.TICK_RATE
+	for reduced: bool in [true, false]:
+		var drawn_late: int = 0
+		for step: int in 90:
+			volatile.age = warning_seconds * step / 90.0
+			var canvas := Recorder.new()
+			FxBurst.shapes(canvas, volatile, reduced)
+			FxBurst.glow(canvas, volatile, reduced)
+			var lowest: float = -INF
+			for points: PackedVector2Array in canvas.shapes:
+				for point: Vector2 in points:
+					lowest = maxf(lowest, point.y)
+			assert_lte(lowest, floor_y - FxBurst.ALOFT_CLEARANCE + 0.01, "reduced %s, age %.3f" % [reduced, volatile.age])
+			if volatile.age >= 0.4 and volatile.age < 0.45:
+				drawn_late += canvas.shapes.size()
+		assert_gt(drawn_late, 0, "the death still reads at body height")
+	# Control: any other elite does light and litter the floor.
+	volatile.intensity = 1.0
+	volatile.age = 0.05
+	var grounded := Recorder.new()
+	FxBurst.glow(grounded, volatile, true)
+	var reached: float = -INF
+	for points: PackedVector2Array in grounded.shapes:
+		for point: Vector2 in points:
+			reached = maxf(reached, point.y)
+	assert_gt(reached, floor_y)
+
+
 func test_death_debris_leans_away_from_the_player() -> void:
 	# The player's anchor (x 0) comes from an earlier hit; the victim dies later at x 50.
 	_fx.apply_events(FxTestRows.rows([FxTestRows.hit(1, 1, 2, 10)]))

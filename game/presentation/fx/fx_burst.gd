@@ -13,6 +13,10 @@ const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd
 ## Height of a ground circle relative to its width.
 const SQUASH: float = 0.42
 const GRAVITY: float = 900.0
+## A burst with intensity zero sits on a ground warning (volatile elite): everything it draws
+## stays this far above the feet, with its cue centred no lower than ALOFT_HEIGHT.
+const ALOFT_CLEARANCE: float = 10.0
+const ALOFT_HEIGHT: float = 48.0
 
 
 ## Normal-blend pass: the crisp shapes, with dark edges so they read on a white hit flash.
@@ -23,7 +27,10 @@ static func shapes(canvas: Object, e: FxEffect, reduced: bool) -> void:
 		FxEffect.Kind.SPARK:
 			_hit(canvas, e, reduced)
 		FxEffect.Kind.DEATH_BURST:
-			_death(canvas, e, reduced)
+			if e.intensity > 0.0:
+				_death(canvas, e, reduced)
+			else:
+				_death_aloft(canvas, e, reduced)
 		FxEffect.Kind.SKILL_CAST:
 			_skill_cast(canvas, e, reduced)
 		FxEffect.Kind.LEVEL_RING:
@@ -136,11 +143,9 @@ static func _death(canvas: Object, e: FxEffect, reduced: bool) -> void:
 	var floor_y: float = e.pos.y + e.floor_drop
 	var ground := Vector2(e.pos.x, floor_y)
 	var ring: Color = e.accent if elite else VoidTokens.ENEMY_EYE if e.variant == 0 else e.color
-	# Intensity zero leaves the ground clear for the warning circle of a volatile elite.
-	if e.intensity > 0.0:
-		_broken_ring(canvas, ground, t, (62.0 if elite else 50.0) * e.size, ring, e.seed_value, reduced)
-		if elite:
-			_broken_ring(canvas, ground, t - 0.11, 72.0, ring, e.seed_value + 7, reduced)
+	_broken_ring(canvas, ground, t, (62.0 if elite else 50.0) * e.size, ring, e.seed_value, reduced)
+	if elite:
+		_broken_ring(canvas, ground, t - 0.11, 72.0, ring, e.seed_value + 7, reduced)
 
 	var body: Color = e.color if e.variant == 1 else VoidTokens.ENEMY_BODY
 	var edge: Color = e.color.lightened(0.35)
@@ -177,7 +182,40 @@ static func _death(canvas: Object, e: FxEffect, reduced: bool) -> void:
 		_cross(canvas, e.pos, -0.3, 0.8 * e.size, 1.0 + t * 4.0, 1.0 - t * 8.0, VoidTokens.INK, 0.85 if reduced else 1.0)
 
 
+## Where the cue of a burst that keeps off the floor is centred: body height.
+static func aloft_centre(e: FxEffect) -> Vector2:
+	return Vector2(e.pos.x, minf(e.pos.y, e.pos.y + e.floor_drop - ALOFT_HEIGHT))
+
+
+## The kill cue over a ground warning: no ring, no falling debris, no embers. A pop and a fan of
+## affix shards thrown up and out, hanging at body height until they fade.
+static func _death_aloft(canvas: Object, e: FxEffect, reduced: bool) -> void:
+	var p: float = e.progress()
+	var t: float = p * e.ttl
+	var fade: float = FxPainter.fade_out(p, 0.6)
+	var centre: Vector2 = aloft_centre(e)
+	var lowest: float = e.pos.y + e.floor_drop - ALOFT_CLEARANCE
+	var out: float = (1.0 - exp(-7.0 * t)) / 7.0
+	for i: int in (10 if reduced else 16):
+		var h: float = FxPainter.hash01(e.seed_value, i)
+		var angle: float = -PI + PI * (float(i) + h) / (10.0 if reduced else 16.0)
+		var long: float = (6.0 + FxPainter.hash01(e.seed_value, i + 120) * 6.0) * sqrt(e.size)
+		var at: Vector2 = centre + Vector2.from_angle(angle) * (190.0 + h * 170.0) * e.size * out + Vector2(0.0, 26.0 * t)
+		at.y = minf(at.y, lowest - long - 2.0)
+		var fill: Color = e.accent if i % 3 != 0 else VoidTokens.ENEMY_BODY
+		_diamond(canvas, at, angle, long + 2.0, long * 0.5 + 1.5, _a(VoidTokens.OUTLINE if i % 3 != 0 else e.accent, fade))
+		_diamond(canvas, at, angle, long, long * 0.5, _a(fill, fade))
+	if t < 0.06:
+		var k: float = minf(0.8 * e.size, (lowest - centre.y) / 32.0)
+		_cross(canvas, centre, -0.3, k, 1.0 + t * 4.0, 1.0 - t * 8.0, VoidTokens.INK, 0.85 if reduced else 1.0)
+
+
 static func _death_light(canvas: Object, e: FxEffect, p: float, t: float) -> void:
+	if e.intensity <= 0.0:
+		var centre: Vector2 = aloft_centre(e)
+		var tall: float = minf(40.0 * e.size, e.pos.y + e.floor_drop - ALOFT_CLEARANCE - centre.y)
+		_halo(canvas, centre, 40.0 * e.size, tall, _a(e.accent, 0.65 * exp(-t / 0.09)))
+		return
 	_halo(canvas, e.pos, 40.0 * e.size, 40.0 * e.size, _a(e.accent, 0.65 * exp(-t / 0.09)))
 	if e.variant != 2:
 		return
