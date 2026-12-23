@@ -21,6 +21,8 @@ const CARD_ICON: float = 68.0
 const LOSS_POSITION: Vector2 = Vector2(452.0, -48.0)
 
 var text_label: Label
+var _slot_names: PackedStringArray
+var _widths: Dictionary
 var _chips_root: HBoxContainer
 var _slots: Dictionary = {}
 var _fade: Tween
@@ -43,8 +45,14 @@ static func slot_total_width() -> float:
 	return total
 
 
-func _init() -> void:
-	custom_minimum_size = Vector2(slot_total_width(), CHIP_HEIGHT)
+## The reward slots by default; another strip (the loop toast) passes its own slots and widths.
+func _init(slot_names: PackedStringArray = Chips.SLOTS, widths: Dictionary = SLOT_WIDTH) -> void:
+	_slot_names = slot_names
+	_widths = widths
+	var total := SLOT_GAP * float(slot_names.size() - 1)
+	for slot: String in slot_names:
+		total += float(widths[slot])
+	custom_minimum_size = Vector2(total, CHIP_HEIGHT)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -55,7 +63,7 @@ func _init() -> void:
 	_chips_root.add_theme_constant_override("separation", int(SLOT_GAP))
 	_chips_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_chips_root)
-	for slot: String in Chips.SLOTS:
+	for slot: String in _slot_names:
 		_chips_root.add_child(_make_slot(slot))
 	text_label = Label.new()
 	text_label.name = "ToastText"
@@ -144,7 +152,7 @@ func show_chips(chips: Dictionary, plain: String, hold_seconds: float) -> void:
 	text_label.visible = false
 	tooltip_text = plain
 	_show_card(chips.get("card", {}))
-	for slot: String in Chips.SLOTS:
+	for slot: String in _slot_names:
 		var entry: Dictionary = _slots[slot]
 		var panel: Control = entry["panel"]
 		if not chips.has(slot):
@@ -196,7 +204,7 @@ func show_text(text: String, tooltip: String = "") -> void:
 
 func clear() -> void:
 	show_text("")
-	for slot: String in Chips.SLOTS:
+	for slot: String in _slot_names:
 		(_slots[slot]["panel"] as Control).modulate.a = 0.0
 
 
@@ -204,7 +212,7 @@ func _make_slot(slot: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "Slot_" + slot
 	panel.theme_type_variation = &"Chip"
-	panel.custom_minimum_size = Vector2(float(SLOT_WIDTH[slot]), CHIP_HEIGHT)
+	panel.custom_minimum_size = Vector2(float(_widths[slot]), CHIP_HEIGHT)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.clip_contents = true

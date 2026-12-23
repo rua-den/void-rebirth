@@ -186,8 +186,7 @@ static func board(row: Dictionary, pack_size: int) -> Dictionary:
 	var block: Dictionary = row["loop"]["bounties"]
 	var cards: Array[Dictionary] = []
 	for entry: Dictionary in block["active"]:
-		var scale := ProgressionRecord.POINTS_X100_SCALE \
-			if entry["template"] in ["experience", "mastery_drill"] else 1
+		var scale := _display_scale(entry)
 		var cleared: bool = row["world_progress"]["areas"].get(entry["area"], {}).get("cleared", false)
 		@warning_ignore("integer_division")
 		cards.append({"id": entry["bounty_id"], "text": description(entry), "area_id": entry["area"],
@@ -205,6 +204,11 @@ static func board(row: Dictionary, pack_size: int) -> Dictionary:
 		"cogs": int(row["wallet"]["cogs"]), "pack_full": pack_size >= V101ProfileItems.PACK_CAPACITY}
 
 
+## Experience and mastery targets are stored in points_x100 and shown as points.
+static func _display_scale(entry: Dictionary) -> int:
+	return ProgressionRecord.POINTS_X100_SCALE if entry["template"] in ["experience", "mastery_drill"] else 1
+
+
 ## The next-goal facts of LOOP_SYSTEMS 3.2 that this package owns (consumed by P1-WP12).
 static func goals(row: Dictionary) -> Dictionary:
 	row = _with_owed_chests(row)
@@ -220,7 +224,10 @@ static func goals(row: Dictionary) -> Dictionary:
 			continue
 		var fraction := float(entry["progress"]) / float(entry["target"])
 		if best.is_empty() or fraction > float(best["fraction"]):
-			best = {"id": entry["bounty_id"], "text": description(entry), "fraction": fraction}
+			var scale := _display_scale(entry)
+			@warning_ignore("integer_division")
+			best = {"id": entry["bounty_id"], "text": description(entry), "fraction": fraction,
+				"progress": int(entry["progress"]) / scale, "target": int(entry["target"]) / scale}
 	var milestone := {}
 	var ratio := -1.0
 	for entry: Dictionary in MilestoneRules.board(row):

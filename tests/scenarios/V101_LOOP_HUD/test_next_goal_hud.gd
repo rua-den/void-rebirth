@@ -1,0 +1,332 @@
+extends "res://tests/integration/V101_LOOP_DIRECTOR/loop_rig.gd"
+## P1-WP12 on the real scene and launch route: the chip in the combat status row and the menu at
+## 1920x1080 and 1280x720 (nothing overlaps, the fight zone stays clear), and the toasts for a
+## milestone paid by a kill, the automatic claim on Return to Menu and a claim on the board.
+
+const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const GoalModel = preload("res://game/presentation/hud/next_goal_model.gd")
+const CANVAS := Vector2i(1920, 1080)
+const SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 720)]
+
+
+class RouteMain extends "res://game/presentation/mvp/mvp_main.gd":
+	func _launch_user_args() -> PackedStringArray:
+		return PackedStringArray()
+
+	func _launch_engine_args() -> PackedStringArray:
+		return PackedStringArray()
+
+
+var _main: Control
+var _view: SubViewport
+var _game: MvpGame
+var _quit_policy: bool
+
+
+func before_each() -> void:
+	super()
+	_quit_policy = get_tree().auto_accept_quit
+
+
+func after_each() -> void:
+	var bounties := _view.get_node_or_null("BountyLayer") if is_instance_valid(_view) else null
+	if bounties != null:
+		(bounties.get_child(0) as Node).call("close")
+	if is_instance_valid(_main):
+		_main.free()
+	if is_instance_valid(_view):
+		_view.free()
+	get_tree().auto_accept_quit = _quit_policy
+	super()
+
+
+## Prepares the profile (`edit` receives the character row), then opens the shipped scene on it.
+func _launch(edit: Callable = Callable(), level: int = 1) -> void:
+	_close(_fresh(AreaCatalog.live(), level, edit))
+	_view = SubViewport.new()
+	_view.size = CANVAS
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(_view)
+	_main = MAIN.instantiate() as Control
+	_main.set_script(RouteMain)
+	_view.add_child(_main)
+	_game = _main.get("_game")
+	_main.set_process(false)
+	_game.clock().set_process(false)
+	_game.event_published.connect(func(event: Dictionary): _events.append(event))
+	await _settle()
+
+
+func _settle() -> void:
+	await wait_process_frames(3)
+	_main.call("_update_loop_toast") # Placement only: `_process` would redraw the live model.
+	await wait_process_frames(2)
+
+
+## The shipped stretch: a 1920x1080 canvas drawn at the window's pixel size.
+func _resize(pixels: Vector2i) -> void:
+	_view.size = pixels
+	_view.size_2d_override = CANVAS
+	_view.size_2d_override_stretch = true
+	await _settle()
+
+
+func _node(node_name: String) -> Control:
+	for node: Node in _view.find_children(node_name, "Control", true, false):
+		if not node.is_queued_for_deletion() and (node as Control).is_visible_in_tree():
+			return node as Control
+	return null
+
+
+func _rect(node_name: String) -> Rect2:
+	var node := _node(node_name)
+	assert_not_null(node, node_name + " is shown")
+	return Rect2() if node == null else node.get_global_rect()
+
+
+func _chip_text() -> Array:
+	var chip := _node("NextGoal")
+	if chip == null:
+		return []
+	return [(chip.find_child("GoalTitle", true, false) as Label).text,
+		(chip.find_child("GoalDetail", true, false) as Label).text]
+
+
+func _toast() -> Control:
+	return _main.get("_loop_toast")
+
+
+func _toast_text(slot: String) -> String:
+	return _toast().call("slot_text", slot)
+
+
+## A running model with exactly the given goals, drawn through the shell's own state path.
+func _feed(facts: Dictionary, board: Dictionary, over: Dictionary = {}) -> void:
+	var model: Dictionary = (_main.get("_last_model") as Dictionary).duplicate(true)
+	var all := {"xp_total_x100": 0, "level": {}, "mastery": {}, "area_gate": {}}
+	all.merge(facts, true)
+	var goals := {"best_bounty": {}, "claimable_bounty": {}, "unopened_chests": 0}
+	goals.merge(board, true)
+	model.merge({"goal_facts": all, "loop_goals": goals}, true)
+	model.merge(over, true)
+	_main.set("_goals", GoalModel.new())
+	_main.call("_on_state_changed", model)
+	await _settle()
+
+
+## The widest notice strip of the loop, for the overlap checks.
+func _banner() -> Dictionary:
+	return {"loop": {"mode": "ADVANCE_BANNER", "target_name": "Hollow Marsh", "banner_ticks_left": 180,
+		"go_requested": false, "go_available": true, "scope": {}, "death_streak": 0,
+		"settings": {"auto_advance": true, "auto_retry": true, "retry_limit": 2,
+			"fallback_mode": "best_farm", "resume_on_launch": false}}}
+
+
+static func _luminance(color: Color) -> float:
+	var linear := color.srgb_to_linear()
+	return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b
+
+
+## Contrast of opaque text on a panel composited over the screen background.
+static func _contrast(text: Color, panel: Color) -> float:
+	var under := VoidTokens.STONE_DEEP.lerp(Color(panel.r, panel.g, panel.b), panel.a)
+	return (_luminance(text) + 0.05) / (_luminance(under) + 0.05)
+
+
+func test_each_goal_kind_fits_the_status_row_at_both_resolutions() -> void:
+	if not _guard():
+		return
+	await _launch(Callable(self, "_three_cards"))
+	_start(_game)
+	await _settle()
+	var cases := {
+		"BOUNTY  20 / 40": [{}, {"best_bounty": {"id": "bty_1", "progress": 20, "target": 40,
+			"fraction": 0.5, "text": "Complete 5 Farm cycles in The Ashen Outskirts"}}],
+		"SWORD MASTERY 8": [{"mastery": {"family": "sword", "milestone": 8, "points_x100": 0,
+			"target_x100": 52000}}, {}],
+		"LEVEL 12": [{"level": {"level": 12, "remaining_x100": 34000}}, {}],
+		"OPEN HOLLOW MARSH": [{"area_gate": {"area_id": "area_02", "display_name": "Hollow Marsh",
+			"min_level": 10, "levels_left": 9, "boss_name": "Hollow Warden", "xp_left_x100": 100}}, {}]}
+	for pixels: Vector2i in SIZES:
+		await _resize(pixels)
+		for title: String in cases:
+			await _feed(cases[title][0], cases[title][1], _banner())
+			var at := "%s %s" % [pixels, title]
+			assert_eq(_chip_text()[0], title, at)
+			await _assert_clear_layout(at)
+	var chip := _node("NextGoal")
+	var panel := (chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
+	for label_name: String in ["GoalTitle", "GoalDetail"]:
+		var label := chip.find_child(label_name, true, false) as Label
+		assert_gte(_contrast(label.get_theme_color("font_color"), panel), 4.5, label_name)
+
+
+## Chip and toast inside the status row, clear of the strip, the plates and the fight zone.
+func _assert_clear_layout(at: String) -> void:
+	_toast().call("reset")
+	_main.call("_on_event", {"type": "milestone_unlocked", "id": "ms.x", "label": "Commit a Rank I profession",
+		"reward": {"gold": 1500, "cogs": 250, "sp": 0, "title": ""}})
+	await wait_process_frames(2)
+	_main.call("_update_loop_toast")
+	var row := _rect("HudStatusRow")
+	assert_eq(row.size.y, 60.0, at + ": the row does not grow into the arena")
+	var chip := _rect("NextGoal")
+	var toast := _toast().get_global_rect()
+	var strip := _rect("LoopStrip")
+	var fight: Rect2 = (_main.get("_content") as Control).get_global_rect()
+	for pair: Array in [["chip", chip], ["toast", toast]]:
+		assert_true(row.grow(0.5).encloses(pair[1]), "%s: %s %s in row %s" % [at, pair[0], pair[1], row])
+		assert_false(strip.intersects(pair[1]), "%s: %s %s clear of the strip %s" % [at, pair[0], pair[1], strip])
+		assert_false(fight.intersects(pair[1]), "%s: %s over the fight zone" % [at, pair[0]])
+		for id: String in ["PlayerPlate", "WavePlate", "InventoryPlate"]:
+			assert_false(_rect(id).intersects(pair[1]), "%s: %s over %s" % [at, pair[0], id])
+
+
+## Clipped labels keep the toast's size fixed, so every text it can be given has to fit.
+func _assert_unclipped(slot: String, at: String) -> void:
+	var label := (_toast().call("slot_node", slot) as Control).find_children("*", "Label", true, false)[0] as Label
+	var needed := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		label.get_theme_font_size("font_size")).x
+	assert_lte(needed, label.size.x, "%s: %s '%s' needs %.0f of %.0f" % [at, slot, label.text, needed, label.size.x])
+
+
+func test_every_milestone_and_the_largest_sums_fit_the_toast() -> void:
+	if not _guard():
+		return
+	await _launch()
+	for entry: Dictionary in MilestoneCatalog.rows():
+		if not entry["available"]:
+			continue
+		_toast().call("reset")
+		_main.call("_on_event", {"type": "milestone_unlocked", "id": entry["id"], "label": entry["label"],
+			"reward": {"gold": 1500, "cogs": 1500, "sp": 0, "title": ""}})
+		await wait_process_frames(1)
+		for slot: String in ["title", "gold", "cogs"]:
+			_assert_unclipped(slot, entry["id"])
+	for slot: String in ["title", "gold", "cogs"]:
+		var panel := _toast().call("slot_node", slot) as Control
+		var fill := (panel.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
+		var label := panel.find_children("*", "Label", true, false)[0] as Label
+		assert_gte(_contrast(label.get_theme_color("font_color"), fill), 4.5, slot + " contrast")
+
+
+func _three_cards(row: Dictionary) -> void:
+	var block: Dictionary = row["loop"]["bounties"]
+	block["serial"] = 9
+	block["active"] = [_card(1, "salvager", 3, 3), _card(2, "unbroken", 5, 5), _card(3, "prospector", 900, 30)]
+
+
+func _card(serial: int, template: String, target: int, progress: int) -> Dictionary:
+	return {"bounty_id": "bty_%d" % serial, "template": template, "area": "area_01", "params": {},
+		"progress": progress, "target": target, "state": "complete" if progress == target else "active",
+		"reward": {"gold": 100, "cogs": 20}}
+
+
+func test_real_run_shows_a_goal_and_pays_a_milestone_with_a_toast() -> void:
+	if not _guard():
+		return
+	await _launch()
+	var menu_chip := _node("NextGoal")
+	assert_not_null(menu_chip, "the menu slot holds the chip")
+	assert_eq(_chip_text(), ["SWORD MASTERY 8", "%s mastery XP to go" % str(
+		V101WeaponMasteryRules.threshold_x100(8) / ProgressionRecord.POINTS_X100_SCALE)])
+	_start(_game)
+	await _settle()
+	assert_eq(_chip_text()[0].substr(0, 6), "BOUNTY", "the first run draws the board")
+	assert_eq(_game.get_read_model()["goal_facts"]["area_gate"]["area_id"], "area_02")
+	assert_true(_win_until(_game, func() -> bool: return _count_events("milestone_unlocked") >= 1))
+	_main.call("_process", 0.0)
+	assert_true(_toast().visible)
+	assert_eq(_toast_text("title"), "First kill: Grunt")
+	assert_eq(_toast_text("gold"), "+20")
+	assert_string_contains(_toast().tooltip_text, "Milestone: First kill: Grunt  ·  +20 gold")
+	assert_eq(_toast().mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	var chips := _toast().find_child("ToastChips", false, false)
+	for slot: Node in chips.get_children():
+		assert_eq((slot as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE, slot.name)
+
+
+func test_the_automatic_claim_on_return_to_menu_is_announced_in_the_menu() -> void:
+	if not _guard():
+		return
+	await _launch(Callable(self, "_three_cards"))
+	assert_eq(_chip_text(), ["BOUNTY READY", "Claim: Salvage 3 items"])
+	for pixels: Vector2i in SIZES:
+		await _resize(pixels)
+		var hero := (_node("StartRun").get_parent() as Control).get_global_rect()
+		assert_true(hero.grow(0.5).encloses(_rect("NextGoal")), "%s chip in the hero column" % pixels)
+	_start(_game)
+	await _settle()
+	assert_true((_node("NextGoal").find_child("GoalClaimBadge", true, false) as Control).visible,
+		"in a fight the claim is a badge")
+	assert_false(_toast().visible)
+	var gold := int(_main.get("_last_model")["wallet"]["gold"])
+	(_node("ReturnToMenu") as Button).pressed.emit()
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	await _settle()
+	assert_eq(int(_game.get_read_model()["wallet"]["gold"]), gold + 200)
+	assert_true(_toast().visible, "the wallet never changes without a notice")
+	assert_eq([_toast_text("title"), _toast_text("gold"), _toast_text("cogs")],
+		["2 bounties claimed", "+200", "+40"])
+	for pixels: Vector2i in SIZES:
+		await _resize(pixels)
+		var toast := _toast().get_global_rect()
+		assert_true(Rect2(Vector2.ZERO, Vector2(CANVAS)).encloses(toast), "%s %s" % [pixels, toast])
+		for id: String in ["StartRun", "MenuInventory", "OpenSkillTree", "OpenBounties", "NextGoal",
+				"QuitButton", "OpenLoopSettings"]:
+			assert_false(_rect(id).intersects(toast), "%s toast %s over %s %s" % [pixels, toast, id, _rect(id)])
+			assert_true(Rect2(Vector2.ZERO, Vector2(CANVAS)).encloses(_rect(id)), "%s %s on screen" % [pixels, id])
+
+
+func test_a_claim_on_the_board_is_announced_above_it_and_the_toast_ends() -> void:
+	if not _guard():
+		return
+	await _launch(Callable(self, "_three_cards"))
+	(_node("OpenBounties") as Button).pressed.emit()
+	await _settle()
+	assert_true(_game.bounty_command(&"claim", "bty_1", _game._v101.selected_id(), _game._v101.revision()).accepted)
+	await _settle()
+	assert_true(_toast().visible)
+	assert_eq(_toast_text("title"), "Bounty claimed")
+	var layer := _toast().get_parent() as CanvasLayer
+	assert_gt(layer.layer, (_view.get_node("BountyLayer") as CanvasLayer).layer)
+	for pixels: Vector2i in SIZES:
+		await _resize(pixels)
+		assert_false(_rect("CloseBounties").intersects(_toast().get_global_rect()), str(pixels))
+	_toast().tick(Time.get_ticks_msec() + 60000)
+	assert_false(_toast().visible, "it is a short notice")
+
+
+## First salvage pays its milestone from inside the Pack modal: the toast covers none of it.
+func test_the_toast_covers_no_control_of_the_open_pack() -> void:
+	if not _guard():
+		return
+	await _launch()
+	(_node("MenuInventory") as Button).pressed.emit()
+	await _settle()
+	_main.call("_on_event", {"type": "milestone_unlocked", "id": "ms.first_salvage", "label": "First salvage",
+		"reward": {"gold": 20, "cogs": 0, "sp": 0, "title": ""}})
+	for pixels: Vector2i in SIZES:
+		await _resize(pixels)
+		assert_true(_toast().visible)
+		var toast := _toast().get_global_rect()
+		var popup: Control = _main.get("_pack_popup")
+		assert_not_null(popup, "the Pack is open")
+		for node: Node in popup.find_children("*", "BaseButton", true, false):
+			var button := node as BaseButton
+			if button.is_visible_in_tree():
+				assert_false(button.get_global_rect().intersects(toast),
+					"%s toast %s over %s %s" % [pixels, toast, button.name, button.get_global_rect()])
+
+
+func test_another_character_does_not_inherit_the_toast() -> void:
+	if not _guard():
+		return
+	await _launch()
+	_main.call("_on_event", {"type": "bounty_claimed", "id": "bty_1", "label": "Mockup",
+		"reward": {"gold": 1, "cogs": 1}})
+	assert_true(_toast().visible)
+	var model: Dictionary = (_main.get("_last_model") as Dictionary).duplicate(true)
+	model["selected_character_id"] = "char_2"
+	_main.call("_on_state_changed", model)
+	assert_false(_toast().visible)
