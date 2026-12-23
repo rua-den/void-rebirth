@@ -424,15 +424,6 @@ func apply_published_event(event: Dictionary) -> void:
 	_fx_layer.apply_reward(event, anchor)
 
 
-## Canvas rectangle the player covers, ring to head; empty when no living player is shown.
-func player_canvas_rect() -> Rect2:
-	if _player_rig == null or _player_rig.is_dead() or not is_visible_in_tree():
-		return Rect2()
-	var height := _fx_layer.player_height()
-	return get_global_transform() * Rect2(_player_rig.position + Vector2(-34.0, -height - 8.0),
-		Vector2(68.0, height + 21.0))
-
-
 func set_static_environment_cache(enabled: bool) -> void:
 	_floor_art.set_static_cache_enabled(enabled)
 

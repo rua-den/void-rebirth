@@ -725,80 +725,6 @@ func test_reward_labels_of_a_player_at_the_top_edge_stay_below_the_ceiling() -> 
 		assert_gte((row["pos"] as Vector2).y, fx.text_ceiling - 0.5, String(row["text"]))
 
 
-func _background_alpha(id: String, slot: String) -> float:
-	return (_node(id).get_theme_stylebox(slot) as StyleBoxFlat).bg_color.a
-
-
-## Opacity the words are actually drawn with: every modulate on the way up, times the font colour.
-func _text_alpha(id: String) -> float:
-	var control := _node(id)
-	var alpha: float = control.get_theme_color("font_color").a * control.self_modulate.a
-	var item: Node = control
-	while item is CanvasItem:
-		alpha *= (item as CanvasItem).modulate.a
-		item = item.get_parent()
-	return alpha
-
-
-func _open_banner() -> ArenaView:
-	await _open(_runtime())
-	_main.set_process(false)
-	(_main.get("_game") as MvpGame).clock().set_process(false)
-	_main.call("_on_state_changed", _banner_model())
-	await _settle()
-	return _main.get("_arena_view")
-
-
-func test_only_the_notice_backgrounds_fade_while_the_player_is_behind_them() -> void:
-	var view: ArenaView = await _open_banner()
-	var boxes := {"LoopStrip": "panel", "LoopGo": "normal", "LoopStay": "normal"}
-	var full := {}
-	view.render(_player_snapshot_at(Vector2.ZERO, 1))
-	await _settle()
-	for id: String in boxes:
-		full[id] = _background_alpha(id, boxes[id])
-	view.render(_player_snapshot_at(Vector2(0, -view.arena.half_extents.y), 2))
-	await _settle()
-	var strip := _node("LoopStrip").get_global_rect()
-	var body := view.player_canvas_rect()
-	assert_true(body.intersects(strip), "top edge body %s reaches the strip %s" % [body, strip])
-	for id: String in boxes:
-		assert_almost_eq(_background_alpha(id, boxes[id]), full[id] * LoopPanel.YIELD_BACKGROUND, 0.001, id)
-	for id: String in ["LoopStatus", "LoopGo", "LoopStay"]:
-		assert_almost_eq(_text_alpha(id), 1.0, 0.001, id + " text stays opaque")
-		assert_gt(_node(id).get_theme_constant("outline_size"), 0, id)
-	assert_eq(_node("LoopStatus").get_theme_color("font_color"), VoidTokens.GOLD_BRIGHT, "bright alert words")
-	var pressed: Array[bool] = []
-	(_main.get("_loop_panel") as LoopPanel).go_pressed.connect(func(_scope: Dictionary) -> void: pressed.append(true))
-	var go := _node("LoopGo") as Button
-	assert_false(go.disabled)
-	var at := go.get_global_rect().get_center()
-	await _pointer(at)
-	await _mouse_left(at, true)
-	await _mouse_left(at, false)
-	assert_eq(pressed.size(), 1, "a faded button still clicks")
-	_main.call("_on_state_changed", _banner_model())
-	view.render(_player_snapshot_at(Vector2.ZERO, 3))
-	await _settle()
-	for id: String in boxes:
-		assert_almost_eq(_background_alpha(id, boxes[id]), full[id], 0.001, id + " restored")
-
-
-func test_a_dead_player_does_not_dim_the_notice() -> void:
-	var view: ArenaView = await _open_banner()
-	var top := Vector2(0, -view.arena.half_extents.y)
-	view.render(_player_snapshot_at(top, 1))
-	await _settle()
-	var full := (_main.get("_loop_panel") as LoopPanel)
-	assert_true(view.player_canvas_rect().has_area())
-	var rig: Node = view.get_node("PlayerStickmanRig")
-	rig.call("play_death", rig.get("actor_ref"))
-	await _settle()
-	assert_true(bool(rig.call("is_dead")))
-	assert_false(view.player_canvas_rect().has_area())
-	assert_false(bool(full.get("_yielding")))
-
-
 func test_a_rebuild_keeps_a_milestone_flash() -> void:
 	await _open(_runtime())
 	_main.set_process(false)
@@ -882,6 +808,17 @@ func test_a_menu_slot_follows_its_visible_children() -> void:
 	await _settle()
 	assert_false(slot.visible)
 	second.free()
+	var plain := Node.new()
+	slot.add_child(plain)
+	assert_false(slot.visible, "a plain node shows nothing")
+	var third := Button.new()
+	slot.add_child(third)
+	assert_true(slot.visible)
+	slot.remove_child(third)
+	assert_false(slot.visible)
+	slot.remove_child(plain)
+	plain.free()
+	third.free()
 
 
 func test_reduced_effects_shows_panels_at_once() -> void:

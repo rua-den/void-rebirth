@@ -499,7 +499,6 @@ func _build_shell() -> void:
 	add_child(_low_hp)
 	_loop_panel = LoopPanel.new()
 	_loop_panel.z_index = 420
-	_loop_panel.player_rect = _arena_view.player_canvas_rect
 	add_child(_loop_panel)
 	_hud_status.item_rect_changed.connect(func() -> void: _loop_panel.place_strip(_hud_status.get_global_rect()))
 	_loop_panel.go_pressed.connect(func(scope: Dictionary): _dispatch(

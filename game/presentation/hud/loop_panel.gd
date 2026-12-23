@@ -10,11 +10,6 @@ const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 ## Fallback until the shell reports its reserved status row.
 const STRIP_TOP: float = 112.0
 const STRIP_BUTTON_HEIGHT: float = 44.0
-## Share of their opacity the strip's and buttons' backgrounds keep while the player stands behind
-## them. Text never fades.
-const YIELD_BACKGROUND: float = 0.3
-const TEXT_OUTLINE: int = 4
-const _BACKGROUNDS: Array[String] = ["normal", "hover", "pressed", "disabled"]
 
 signal go_pressed(scope: Dictionary)
 signal stay_pressed(scope: Dictionary)
@@ -33,39 +28,6 @@ var _toggles: Dictionary = {}
 var _limit_label: Label
 var _scope: Dictionary = {}
 var _rows: Dictionary = {}
-## Returns the canvas rectangle the player covers; the backgrounds turn faint while they overlap.
-var player_rect: Callable
-var _yielding: bool = false
-
-
-func _process(_delta: float) -> void:
-	var covering := _strip.visible and player_rect.is_valid() \
-		and (player_rect.call() as Rect2).intersects(_strip.get_global_rect())
-	if covering != _yielding:
-		_yielding = covering
-		_fade_box(_strip, "panel")
-		for button: Button in [_go, _stay, _cancel]:
-			for state: String in _BACKGROUNDS:
-				_fade_box(button, state)
-
-
-## Swaps one style box for a faint copy of the theme's own, or back.
-func _fade_box(control: Control, slot: String) -> void:
-	control.remove_theme_stylebox_override(slot)
-	if not _yielding:
-		return
-	var box := control.get_theme_stylebox(slot).duplicate() as StyleBoxFlat
-	if box == null:
-		return
-	box.bg_color.a *= YIELD_BACKGROUND
-	box.shadow_color.a *= YIELD_BACKGROUND
-	control.add_theme_stylebox_override(slot, box)
-
-
-## A thin dark edge keeps the words readable over the floor and the player.
-func _outline(control: Control) -> void:
-	control.add_theme_constant_override("outline_size", TEXT_OUTLINE)
-	control.add_theme_color_override("font_outline_color", VoidTokens.OUTLINE)
 
 
 func _init() -> void:
@@ -85,7 +47,7 @@ func update(model: Dictionary, covered: bool) -> void:
 		Motion.fade_in(_strip)
 	if _strip.visible:
 		_text.text = view["text"]
-		# The bright gold: thin glyphs at 720p render too dim in plain gold once the backing fades.
+		# Bright gold: plain gold text falls under 4.5:1 on this strip at 720p.
 		_text.add_theme_color_override("font_color", VoidTokens.GOLD_BRIGHT if view["alert"] else VoidTokens.INK)
 		_set_button(_go, String(view["go"]))
 		_stay.visible = view["stay"]
@@ -157,8 +119,6 @@ func _build_strip() -> void:
 	row.add_child(_cancel)
 	for button: Button in [_go, _stay, _cancel]:
 		button.custom_minimum_size.y = STRIP_BUTTON_HEIGHT
-		_outline(button)
-	_outline(_text)
 
 
 func _build_card() -> void:

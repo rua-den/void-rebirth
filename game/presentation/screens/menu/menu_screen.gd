@@ -227,17 +227,19 @@ static func _slot(slot_name: String) -> VBoxContainer:
 	slot.name = slot_name
 	slot.visible = false
 	slot.child_entered_tree.connect(func(child: Node) -> void:
-		(child as Control).visibility_changed.connect(_follow_slot.bind(slot))
+		if child is Control:
+			(child as Control).visibility_changed.connect(_follow_slot.bind(slot))
 		_follow_slot(slot))
 	slot.child_exiting_tree.connect(func(child: Node) -> void:
-		(child as Control).visibility_changed.disconnect(_follow_slot.bind(slot))
+		if child is Control:
+			(child as Control).visibility_changed.disconnect(_follow_slot.bind(slot))
 		_follow_slot(slot, child))
 	return slot
 
 
 static func _follow_slot(slot: Control, leaving: Node = null) -> void:
 	slot.visible = slot.get_children().any(func(child: Node) -> bool:
-		return child != leaving and (child as Control).visible)
+		return child != leaving and child is Control and (child as Control).visible)
 
 
 ## A locked Rank I stays reachable (the picker explains the requirement) but reads as secondary.
