@@ -1,15 +1,19 @@
 extends RefCounted
 ## Short toasts for paid milestones and claimed bounties. Like the reward chips it is pure data:
-## events of one kind that arrive together merge into one toast, and toasts show one at a time.
-## It only repeats what the published event says was paid.
+## claims that arrive together merge into one toast, each milestone has its own, and toasts show
+## one at a time. A milestone that also grants SP or a title is followed by a toast that says so,
+## because the player cannot point at the toast to read it. It only repeats what was paid.
 
 const HOLD_MSEC: int = 4000
-## A shown toast still takes in more of its kind for this long, and restarts its hold.
+## A shown claim toast still takes in more claims for this long, and restarts its hold.
 const MERGE_MSEC: int = 1800
 const KINDS: Array[String] = ["bounty_claimed", "milestone_unlocked"]
 
 var _queue: Array[Dictionary] = []
 var _revision: int = 0
+var _held: bool = false
+var _view: Dictionary = {}
+var _described: int = -1
 
 
 ## True when the event was a claim or a milestone.
@@ -20,7 +24,7 @@ func push(event: Dictionary, now_msec: int) -> bool:
 	var reward: Dictionary = event.get("reward", {})
 	var target := {}
 	for entry: Dictionary in _queue:
-		if entry["kind"] == kind and (entry["shown"] < 0 or now_msec - int(entry["shown"]) < MERGE_MSEC):
+		if kind == "bounty_claimed" and entry["kind"] == kind and (entry["shown"] < 0 or now_msec - int(entry["shown"]) < MERGE_MSEC):
 			target = entry
 	if target.is_empty():
 		target = {"kind": kind, "count": 0, "labels": PackedStringArray(), "gold": 0, "cogs": 0, "sp": 0,
@@ -38,8 +42,36 @@ func push(event: Dictionary, now_msec: int) -> bool:
 		var titles: PackedStringArray = target["titles"]
 		titles.append(String(reward["title"]))
 		target["titles"] = titles
+	if kind == "milestone_unlocked":
+		_queue_honour(target, reward)
 	_revision += 1
 	return true
+
+
+## The second toast of a milestone: its SP and title, which have no chip of their own.
+func _queue_honour(milestone: Dictionary, reward: Dictionary) -> void:
+	var parts := PackedStringArray()
+	if int(reward.get("sp", 0)) > 0:
+		parts.append("+%d SP" % int(reward["sp"]))
+	if not String(reward.get("title", "")).is_empty():
+		parts.append("New title: " + String(reward["title"]))
+	if parts.is_empty():
+		return
+	var follow := milestone.duplicate()
+	follow.merge({"kind": "honour", "honour": "  ·  ".join(parts), "shown": -1}, true)
+	_queue.append(follow)
+
+
+## While held nothing is on screen and nothing expires: toasts queue, and the one that was up
+## starts its hold again afterwards.
+func set_held(held: bool) -> void:
+	if held == _held:
+		return
+	_held = held
+	if held:
+		for entry: Dictionary in _queue:
+			entry["shown"] = -1
+	_revision += 1
 
 
 func revision() -> int:
@@ -52,15 +84,21 @@ func clear() -> void:
 		_revision += 1
 
 
-## The toast on screen: `{title, gold, cogs, icon_id, plain}`, or empty. Asking starts the next one.
+## The toast on screen: `{title, gold, cogs, icon_id, plain, wide}`, or empty. `wide` gives the
+## title the whole toast. Asking starts the next one.
 func current(now_msec: int) -> Dictionary:
+	if _held:
+		return {}
 	while not _queue.is_empty():
 		var entry: Dictionary = _queue.front()
 		if entry["shown"] < 0:
 			entry["shown"] = now_msec
 			_revision += 1
 		if now_msec - int(entry["shown"]) < HOLD_MSEC:
-			return _describe(entry)
+			if _described != _revision: # Asked every frame; built only after a change.
+				_described = _revision
+				_view = _describe(entry)
+			return _view
 		_queue.pop_front()
 		_revision += 1
 	return {}
@@ -74,7 +112,7 @@ static func _describe(entry: Dictionary) -> Dictionary:
 	if bounty:
 		title = "Bounty claimed" if count == 1 else "%d bounties claimed" % count
 	else:
-		title = labels[0] if count == 1 else "%d milestones" % count
+		title = entry.get("honour", labels[0])
 	var plain := PackedStringArray()
 	plain.append(("Bounty claimed: " if bounty else "Milestone: ") + ", ".join(labels))
 	if int(entry["gold"]) > 0:
@@ -85,5 +123,6 @@ static func _describe(entry: Dictionary) -> Dictionary:
 		plain.append("+%d SP" % int(entry["sp"]))
 	for earned: String in entry["titles"]:
 		plain.append("Title: " + earned)
-	return {"title": title, "gold": entry["gold"], "cogs": entry["cogs"],
-		"icon_id": "chest" if bounty else "points", "plain": "  ·  ".join(plain)}
+	var wide := entry.has("honour")
+	return {"title": title, "gold": 0 if wide else entry["gold"], "cogs": 0 if wide else entry["cogs"],
+		"icon_id": "chest" if bounty else "points", "plain": "  ·  ".join(plain), "wide": wide}

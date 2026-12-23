@@ -166,6 +166,87 @@ func test_a_claimable_bounty_leads_the_menu_and_is_a_badge_in_a_fight() -> void:
 	assert_false(alone["badge"])
 
 
+const ALL_ACTIONS := {"attribute_points": 3, "promotion_ready": true,
+	"new_area": {"area_id": "area_02", "display_name": "Hollow Marsh"}}
+
+
+func test_every_waiting_action_has_its_line_in_a_fixed_order() -> void:
+	var board := {"best_bounty": BOUNTY, "claimable_bounty": CLAIM, "unopened_chests": 2}
+	var menu_model := _model(_facts(ALL_ACTIONS), board, {"app_state": "MENU"})
+	var goals := Model.new().goals(menu_model)
+	assert_eq(_ids(goals).slice(0, 5), ["promotion", "claim", "chest", "area", "points"])
+	assert_eq(goals.slice(0, 5).map(func(goal: Dictionary) -> Array:
+		return [goal["title"], goal["detail"], goal["eta_text"]]), [
+		["RANK UP READY", "Choose your Rank I class", ""],
+		["BOUNTY READY", "Claim: Salvage 3 items", ""],
+		["2 CHESTS WAITING", "Open them on the Bounty Board", ""],
+		["NEW AREA", "Enter Hollow Marsh", ""],
+		["ATTRIBUTE POINTS", "3 points to spend", ""]])
+	var menu := Model.new().view(menu_model)
+	assert_eq(menu["id"], "promotion.rank1")
+	assert_false(menu["badge"])
+	assert_eq(menu["tooltip"].split("\n").size(), 3)
+	var fight := Model.new().view(_model(_facts(ALL_ACTIONS), board))
+	assert_eq(fight["id"], "bounty.bty_1", "no action leads a fight")
+	assert_true(fight["badge"])
+	var idle := _facts(ALL_ACTIONS.merged({"level": {}, "mastery": {}, "area_gate": {}}, true))
+	var alone := Model.new().view(_model(idle, {"unopened_chests": 1}))
+	assert_eq(alone["id"], "promotion.rank1")
+	assert_false(alone["badge"])
+
+
+func test_one_chest_one_point_and_a_full_pack() -> void:
+	var nothing := {"level": {}, "mastery": {}, "area_gate": {}, "attribute_points": 1}
+	var pack: Array = []
+	pack.resize(30)
+	var menu := _model(_facts(nothing), {"unopened_chests": 1}, {"app_state": "MENU", "inventory": pack})
+	var goals := Model.new().goals(menu)
+	assert_eq([goals[0]["title"], goals[0]["detail"]], ["CHEST WAITING", "Pack full: free a slot first"])
+	assert_eq(goals[1]["detail"], "1 point to spend")
+	menu["app_state"] = "RUNNING"
+	assert_eq(Model.new().goals(menu)[0]["detail"], "Open it on the Bounty Board")
+
+
+func test_the_menu_takes_the_verified_rank_gate() -> void:
+	var menu := _model(_facts({"promotion_ready": true}), {}, {"app_state": "MENU", "level": 30,
+		"rank1_gate_met": false})
+	assert_false(_ids(Model.new().goals(menu)).has("promotion"))
+	menu["rank1_gate_met"] = true
+	menu["goal_facts"]["promotion_ready"] = false
+	assert_eq(_ids(Model.new().goals(menu))[0], "promotion")
+
+
+func test_a_new_chest_or_point_redraws_the_chip_at_once() -> void:
+	var goals := Model.new()
+	var facts := _facts({"level": {}, "mastery": {}, "area_gate": {}})
+	assert_false(goals.current(_model(facts), 0)["badge"])
+	assert_true(goals.current(_model(facts, {"best_bounty": BOUNTY, "unopened_chests": 1}), 10)["badge"])
+	assert_eq(goals.current(_model(facts), 20)["badge"], false)
+	var pointed := facts.merged({"attribute_points": 2}, true)
+	assert_true(goals.current(_model(pointed), 30)["badge"])
+
+
+func test_the_chip_line_is_short_and_the_board_keeps_the_full_one() -> void:
+	var entry := {"template": "hunt_area", "area": "area_01", "params": {}, "target": 125}
+	assert_eq(BountyService.chip_text(entry), "Kill 125 enemies · Ashen Outskirts")
+	assert_eq(BountyService.description(entry), "Kill 125 enemies in Ashen Outskirts")
+	var spent := {"template": BountyBoard.SPENT, "area": "area_01", "params": {}, "target": 1}
+	assert_eq(BountyService.chip_text(spent), BountyService.description(spent))
+
+
+func test_facts_name_the_actions_waiting_in_the_menu() -> void:
+	var fresh := _build(_row(1), [])
+	assert_eq([fresh["attribute_points"], fresh["new_area"], fresh["promotion_ready"]], [0, {}, false])
+	var world := {"foundation_complete": true, "areas": {}}
+	var open := _build(_row(30, {"unspent_attribute_points": 4, "world_progress": world}), ["area_01"])
+	assert_eq([open["attribute_points"], open["new_area"], open["promotion_ready"]],
+		[4, {"area_id": "area_02", "display_name": "Hollow Marsh"}, true])
+	world["areas"] = {"area_02": {"next_wave": 2}}
+	assert_eq(_build(_row(30, {"world_progress": world}), ["area_01"])["new_area"], {}, "already entered")
+	assert_eq(_build(_row(1), ["area_01"])["new_area"], {}, "level too low")
+	assert_false(_build(_row(29, {"world_progress": world}), ["area_01"])["promotion_ready"])
+
+
 func test_the_chip_recomputes_at_most_once_a_second_unless_its_subject_changes() -> void:
 	var goals := Model.new()
 	assert_eq(goals.current(_model(_facts()), 1000)["title"], "BOUNTY  20 / 40")
@@ -258,6 +339,31 @@ func test_a_late_claim_starts_a_new_toast_and_titles_are_kept() -> void:
 	assert_string_contains(toast.current(0)["plain"], "Title: Foundation")
 	toast.push(_milestone("First salvage"), ToastModel.MERGE_MSEC)
 	assert_eq(toast.current(ToastModel.MERGE_MSEC)["title"], "Reach level 30", "shown too long to change")
-	assert_eq(toast.current(ToastModel.HOLD_MSEC)["title"], "First salvage")
+	assert_eq(toast.current(ToastModel.HOLD_MSEC)["title"], "New title: Foundation")
+	assert_eq(toast.current(2 * ToastModel.HOLD_MSEC)["title"], "First salvage")
 	toast.clear()
-	assert_eq(toast.current(ToastModel.HOLD_MSEC), {})
+	assert_eq(toast.current(2 * ToastModel.HOLD_MSEC), {})
+
+
+func test_toast_is_described_once_per_change() -> void:
+	var toast := ToastModel.new()
+	toast.push(_claim("Salvage 3 items"), 0)
+	var first := toast.current(0)
+	assert_true(is_same(toast.current(16), first))
+	toast.push(_claim("Collect 30 gold"), 32)
+	assert_eq(toast.current(32)["title"], "2 bounties claimed")
+
+
+func test_every_merged_milestone_is_shown_by_name_with_its_sp_and_title() -> void:
+	var toast := ToastModel.new()
+	var clear := _milestone("First clear: Ashen Outskirts", 150, "Cleared: Ashen Outskirts")
+	clear["reward"]["sp"] = 1
+	toast.push(_milestone("First kill: Grunt", 20), 0)
+	toast.push(clear, 0)
+	var seen: Array = []
+	for step: int in 4:
+		var shown := toast.current(step * ToastModel.HOLD_MSEC)
+		if not shown.is_empty():
+			seen.append([shown["title"], shown["gold"], shown["wide"]])
+	assert_eq(seen, [["First kill: Grunt", 20, false], ["First clear: Ashen Outskirts", 150, false],
+		["+1 SP  ·  New title: Cleared: Ashen Outskirts", 0, true]])

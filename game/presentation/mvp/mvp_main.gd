@@ -598,11 +598,12 @@ func _update_goal(model: Dictionary) -> void:
 
 
 ## Keeps the toast outside the fight zone: the right end of the combat status row, or beside the
-## footer toast in the menu and on the Bounty Board opened from it.
+## footer toast in the menu and on the Bounty Board opened from it. The open combat Pack reaches
+## the status row, so toasts wait until it closes.
 func _update_loop_toast() -> void:
 	if _loop_toast == null:
 		return
-	_loop_toast.tick(Time.get_ticks_msec())
+	_loop_toast.set_held(_inventory_open, Time.get_ticks_msec())
 	if not _loop_toast.visible:
 		return
 	var width: float = _loop_toast.custom_minimum_size.x
@@ -753,6 +754,7 @@ func _toggle_inventory() -> void:
 	# Closed inventory content can be stale by design; rebuild from the
 	# current committed model only when the player opens/closes the panel.
 	_refresh(_current_read_model(), true)
+	_update_loop_toast() # Held before the next event, shown again as soon as the Pack closes.
 	if _inventory_open:
 		UiMotion.fade_in(_pack_popup)
 	_settle_pack_focus(_inventory_open, "CombatInventory")

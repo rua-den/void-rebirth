@@ -115,8 +115,8 @@ func _feed(facts: Dictionary, board: Dictionary, over: Dictionary = {}) -> void:
 
 
 ## The widest notice strip of the loop, for the overlap checks.
-func _banner() -> Dictionary:
-	return {"loop": {"mode": "ADVANCE_BANNER", "target_name": "Hollow Marsh", "banner_ticks_left": 180,
+func _banner(ticks: int = 180) -> Dictionary:
+	return {"loop": {"mode": "ADVANCE_BANNER", "target_name": "Hollow Marsh", "banner_ticks_left": ticks,
 		"go_requested": false, "go_available": true, "scope": {}, "death_streak": 0,
 		"settings": {"auto_advance": true, "auto_retry": true, "retry_limit": 2,
 			"fallback_mode": "best_farm", "resume_on_launch": false}}}
@@ -150,10 +150,11 @@ func test_each_goal_kind_fits_the_status_row_at_both_resolutions() -> void:
 	for pixels: Vector2i in SIZES:
 		await _resize(pixels)
 		for title: String in cases:
-			await _feed(cases[title][0], cases[title][1], _banner())
-			var at := "%s %s" % [pixels, title]
-			assert_eq(_chip_text()[0], title, at)
-			await _assert_clear_layout(at)
+			for ticks: int in [180, 600]: # "3 s" and the wider "10 s".
+				await _feed(cases[title][0], cases[title][1], _banner(ticks))
+				var at := "%s %s %d" % [pixels, title, ticks]
+				assert_eq(_chip_text()[0], title, at)
+				await _assert_clear_layout(at)
 	var chip := _node("NextGoal")
 	var panel := (chip.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
 	for label_name: String in ["GoalTitle", "GoalDetail"]:
@@ -190,6 +191,47 @@ func _assert_unclipped(slot: String, at: String) -> void:
 	assert_lte(needed, label.size.x, "%s: %s '%s' needs %.0f of %.0f" % [at, slot, label.text, needed, label.size.x])
 
 
+## Every template with every area, enemy, boss and family the build can name, in the chip's
+## narrowest state (badge shown): nothing is cut off, with or without "Claim: ".
+func test_every_bounty_line_fits_the_chip() -> void:
+	if not _guard():
+		return
+	await _launch()
+	_start(_game)
+	await _settle()
+	var chip := _node("NextGoal")
+	chip.call("show_goal", {"id": "x", "title": "BOUNTY  999 / 999", "eta_text": "", "detail": "x",
+		"icon": "chest", "badge": true, "tooltip": ""})
+	await wait_process_frames(2)
+	var label := chip.find_child("GoalDetail", true, false) as Label
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	var seen := {}
+	for area: AreaDefinition in AreaCatalog.shared().areas:
+		if not area.populated:
+			continue
+		for template: String in BountyCatalog.TEMPLATES:
+			var params: Array = [{}]
+			if template in ["hunt_archetype", "newcomer"]:
+				params = area.roster.map(func(id: StringName) -> Dictionary: return {"archetype": String(id)})
+			elif template == "mastery_drill":
+				params = V101ItemTemplate.TRIAL_FAMILIES.map(func(id: StringName) -> Dictionary:
+					return {"family": String(id)})
+			elif template == "swift_cycle":
+				params = [{"seconds": BountyCatalog.SWIFT_SECONDS}]
+			elif template == "frontier":
+				params = [{"wave": area.final_wave}]
+			var target := 999999 if template in ["experience", "mastery_drill"] else 999
+			for each: Dictionary in params:
+				var line := BountyService.chip_text({"template": template, "area": String(area.id),
+					"params": each, "target": target})
+				seen[template] = true
+				for text: String in [line, "Claim: " + line]:
+					var needed := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+					assert_lte(needed, label.size.x, "'%s' needs %.0f of %.0f" % [text, needed, label.size.x])
+	assert_eq(seen.size(), BountyCatalog.TEMPLATES.size())
+
+
 func test_every_milestone_and_the_largest_sums_fit_the_toast() -> void:
 	if not _guard():
 		return
@@ -199,10 +241,18 @@ func test_every_milestone_and_the_largest_sums_fit_the_toast() -> void:
 			continue
 		_toast().call("reset")
 		_main.call("_on_event", {"type": "milestone_unlocked", "id": entry["id"], "label": entry["label"],
-			"reward": {"gold": 1500, "cogs": 1500, "sp": 0, "title": ""}})
+			"reward": {"gold": 1500, "cogs": 1500, "sp": entry["sp"], "title": entry["title"]}})
 		await wait_process_frames(1)
 		for slot: String in ["title", "gold", "cogs"]:
 			_assert_unclipped(slot, entry["id"])
+		if String(entry["title"]).is_empty() and int(entry["sp"]) == 0:
+			continue
+		_toast().call("tick", Time.get_ticks_msec() + 4000) # The toast that names SP and title.
+		await wait_process_frames(1)
+		assert_string_contains(_toast_text("title"), String(entry["title"]), entry["id"])
+		assert_false((_toast().call("slot_node", "gold") as Control).visible, entry["id"])
+		assert_eq(_toast().size.x, _toast().custom_minimum_size.x, entry["id"] + ": the toast keeps its size")
+		_assert_unclipped("title", entry["id"])
 	for slot: String in ["title", "gold", "cogs"]:
 		var panel := _toast().call("slot_node", slot) as Control
 		var fill := (panel.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
@@ -278,6 +328,37 @@ func test_the_automatic_claim_on_return_to_menu_is_announced_in_the_menu() -> vo
 			assert_true(Rect2(Vector2.ZERO, Vector2(CANVAS)).encloses(_rect(id)), "%s %s on screen" % [pixels, id])
 
 
+## The claim is announced when it is applied; a failed save keeps it for the retry to write.
+func test_a_failed_return_keeps_the_claim_and_the_retry_saves_it_once() -> void:
+	if not _guard():
+		return
+	await _launch(Callable(self, "_three_cards"))
+	_start(_game)
+	await _settle()
+	var gold := int(_game.get_read_model()["wallet"]["gold"])
+	_game.profile_store.fault_hook = func(_phase: String) -> bool: return true
+	(_node("ReturnToMenu") as Button).pressed.emit()
+	await _settle()
+	_game.profile_store.fault_hook = Callable()
+	assert_ne(_game.app_state, MvpGame.AppState.MENU, "stays in the run")
+	assert_string_contains(_game.last_message, "Save failed")
+	assert_string_contains(_game.last_message, "Try Return to Menu again.")
+	assert_string_contains((_main.get("_status") as Label).text, "Save failed")
+	assert_eq(int(_game.get_read_model()["wallet"]["gold"]), gold + 200)
+	assert_eq(_count_events("bounty_claimed"), 2)
+	assert_eq(_toast_text("title"), "2 bounties claimed")
+	(_node("ReturnToMenu") as Button).pressed.emit()
+	await _settle()
+	assert_eq(_game.app_state, MvpGame.AppState.MENU)
+	assert_eq(_count_events("bounty_claimed"), 2, "not claimed again")
+	assert_eq([_toast_text("title"), _toast_text("gold")], ["2 bounties claimed", "+200"], "not toasted again")
+	_toast().call("tick", Time.get_ticks_msec() + 4000)
+	assert_false(_toast().visible)
+	_main.free()
+	_game.session.dispose()
+	assert_eq(int(_open(AreaCatalog.live()).get_read_model()["wallet"]["gold"]), gold + 200, "saved by the retry")
+
+
 func test_a_claim_on_the_board_is_announced_above_it_and_the_toast_ends() -> void:
 	if not _guard():
 		return
@@ -317,6 +398,32 @@ func test_the_toast_covers_no_control_of_the_open_pack() -> void:
 			if button.is_visible_in_tree():
 				assert_false(button.get_global_rect().intersects(toast),
 					"%s toast %s over %s %s" % [pixels, toast, button.name, button.get_global_rect()])
+
+
+## The combat Pack covers the right end of the status row: toasts wait for it to close.
+func test_toasts_wait_while_the_combat_pack_is_open_and_none_is_lost() -> void:
+	if not _guard():
+		return
+	await _launch()
+	_start(_game)
+	await _settle()
+	_main.call("_on_event", {"type": "milestone_unlocked", "id": "ms.first_salvage", "label": "First salvage",
+		"reward": {"gold": 20, "cogs": 0, "sp": 0, "title": ""}})
+	assert_true(_toast().visible)
+	_main.call("_toggle_inventory")
+	await _settle()
+	assert_not_null(_main.get("_pack_popup"), "the combat Pack is open")
+	assert_false(_toast().visible, "a toast that was up leaves the Pack clear")
+	_main.call("_on_event", {"type": "milestone_unlocked", "id": "ms.first_gold", "label": "First Gold item",
+		"reward": {"gold": 0, "cogs": 50, "sp": 0, "title": ""}})
+	_toast().call("tick", Time.get_ticks_msec() + 60000)
+	assert_false(_toast().visible, "nothing shows or expires while the Pack is open")
+	_main.call("_toggle_inventory")
+	await _settle()
+	assert_true(_toast().visible)
+	assert_eq(_toast_text("title"), "First salvage")
+	_toast().call("tick", Time.get_ticks_msec() + 4000)
+	assert_eq(_toast_text("title"), "First Gold item")
 
 
 func test_another_character_does_not_inherit_the_toast() -> void:

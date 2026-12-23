@@ -29,6 +29,11 @@ func push(event: Dictionary, now_msec: int) -> bool:
 	return true
 
 
+func set_held(held: bool, now_msec: int) -> void:
+	model.set_held(held)
+	tick(now_msec)
+
+
 func reset() -> void:
 	model.clear()
 	tick(0)
@@ -50,7 +55,15 @@ func tick(now_msec: int) -> void:
 			"tint": VoidTokens.GOLD_BRIGHT}
 	if int(shown["cogs"]) > 0:
 		chips["cogs"] = {"icon_id": "currency_cogs", "text": "+%d" % int(shown["cogs"]), "tint": VoidTokens.INK}
+	_widen_title(shown["wide"])
 	show_chips(chips, shown["plain"], _NO_FADE_SECONDS)
+
+
+## The title takes the coin slots' room when there are no coins to show; the toast keeps its size.
+func _widen_title(wide: bool) -> void:
+	slot_node("gold").visible = not wide
+	slot_node("cogs").visible = not wide
+	slot_node("title").custom_minimum_size.x = custom_minimum_size.x if wide else float(WIDTHS["title"])
 
 
 func plain_text() -> String:
