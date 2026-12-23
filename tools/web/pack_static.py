@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a single-threaded Godot 4.7 Web export for static HTTPS hosting."""
+"""Prepare a single-threaded Godot 4.8 Web export for static HTTPS hosting."""
 import gzip
 import re
 import shutil
@@ -21,7 +21,7 @@ def pack(directory):
             shutil.copyfileobj(source, stream)
     # Preserve Godot's preloader/progress and return an application/wasm stream.
     js = directory / "index.js"
-    js_text = once(js.read_text(), "return fetch(file).then(function (response) {", """const wasmGzip = file === 'index.wasm';
+    js_text = once(js.read_text(encoding="utf-8"), "return fetch(file).then(function (response) {", """const wasmGzip = file === 'index.wasm';
         return fetch(wasmGzip ? file + '.gz' : file).then(function (response) {""")
     js_text = once(js_text, "const tr = getTrackedResponse(response, tracker[file]);", """const tr = getTrackedResponse(response, tracker[file]);
             if (wasmGzip) {
@@ -30,7 +30,7 @@ def pack(directory):
                 });
             }""")
     html = directory / "index.html"
-    html_text = html.read_text()
+    html_text = html.read_text(encoding="utf-8")
     html_text, matches = re.subn(r'("index\.wasm":)\d+', lambda m: m[1] + str(packed.stat().st_size), html_text)
     if matches != 1:
         raise ValueError("Missing Godot Web download size")
@@ -106,8 +106,8 @@ window.voidRebirthShowProfileFailure = (detail) => {
         return;
     }
     if (missing.length !== 0) {""")
-    js.write_text(js_text)
-    html.write_text(html_text)
+    js.write_text(js_text, encoding="utf-8", newline="\n")
+    html.write_text(html_text, encoding="utf-8", newline="\n")
     wasm.unlink()
 
 
