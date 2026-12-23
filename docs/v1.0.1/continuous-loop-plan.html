@@ -153,7 +153,7 @@
   <p class="sub">Curve unchanged: 15 + 8L + L². Model: 0.6 kills/s × 1.1 XP at 1× × area multiplier. Only multipliers get retuned after measurement.</p>
   <div class="card">
     <div class="bars" id="pacingBars"></div>
-    <p style="margin-top:14px">Lv.30 ≈ <strong>2.6 h</strong> (target 2–3 h) · Lv.80 ≈ <strong>22 h</strong> (target 20–30 h). <span class="tag gate">GATE</span> P1 fresh 1× run, P3 one-hour sample per band.</p>
+    <p style="margin-top:14px">Lv.30: <strong>136–152 min</strong> (about 2.3–2.5 h) measured by bot in simulated 1× time plus 20 s per menu visit, not by a human player (target 2–3 h) · Lv.80 ≈ <strong>23 h</strong> modelled (target 20–30 h). <span class="tag gate">GATE</span> P1 fresh 1× run, P3 one-hour sample per band.</p>
   </div>
 </section>
 
@@ -231,7 +231,7 @@ const PHASES = [
     order: "Combat · Stats · Perf lanes in parallel → Tester (Windows cold reopen, organic Lv.30 attempt) → Reviewer stage gate",
     exit: "One SHA: canonical suite green, cold reopen PASS, review GO, p99 ≤ 16.7 ms at 4× Wave 29; device gate reported or NOT_RUN" },
   { id: "P1", c: "var(--p1)", name: "Base loop continuity", maps: "W2.5 (new)",
-    scope: ["Loop Director (never dead-end)", "Areas 02–03; Foundation Boss moves to Area 03 (owner confirm; W2 gate 7 stays on the Warden)", "Base XP multipliers ×1 / ×1.8 / ×3", "Elites, Bounty Board, base Milestones"],
+    scope: ["Loop Director (never dead-end)", "Areas 02–03; Foundation Boss moves to Area 03 (owner confirm; W2 gate 7 stays on the Warden)", "Base XP multipliers ×1 / ×1.2 / ×1.8", "Elites, Bounty Board, base Milestones"],
     order: "Area tables → 5 new primitives (area impact, ground zone, facing, frontal reduction, hold range) → Director → Elites → Bounties → Milestones → pacing run",
     exit: "Fresh 1× normal launch Start→Lv.30 in 2–3 h, no dead ends in Director log, Area 01 traces unchanged" },
   { id: "P2", c: "var(--p2)", name: "Rank I core", maps: "W3a",
@@ -287,8 +287,8 @@ const FEATURES = [
 
 const AREAS = [
   ["01","Ashen Outskirts","Base","1–10","Hollow Warden (30 waves)","×1.0","Grunt, Swarmer, Brute","exists"],
-  ["02","Hollow Marsh","Base","10–20","Mire Matron","×1.8","Spitter (ranged)","P1"],
-  ["03","Bone Quarry","Base","20–30","Quarry Colossus · Foundation","×3.0","Shieldbearer (front DEF)","P1"],
+  ["02","Hollow Marsh","Base","10–20","Mire Matron","×1.2","Spitter (ranged)","P1"],
+  ["03","Bone Quarry","Base","20–30","Quarry Colossus · Foundation","×1.8","Shieldbearer (front DEF)","P1"],
   ["04","Cinder Steppe","Rank I","30–40","Ember Khan","×3.0","Splitter (2 Swarmers on death)","P2"],
   ["05","Drowned Abbey","Rank I","40–50","Abbess of Tides","×3.6","Totem (heals allies)","P2"],
   ["06","Rust Labyrinth","Rank I","50–60","Gearwright","×4.2","Charger (telegraphed dash)","P3"],
@@ -297,7 +297,7 @@ const AREAS = [
 ];
 
 const PACING = [
-  ["1–10", 780, 1.0, 0.33], ["10–20", 3495, 1.8, 0.82], ["20–30", 8195, 3.0, 1.15],
+  ["1–10", 780, 1.0, 0.33], ["10–20", 3495, 1.2, 1.23], ["20–30", 8195, 1.8, 1.92],
   ["30–40", 14895, 3.0, 2.09], ["40–50", 23595, 3.6, 2.76], ["50–60", 34295, 4.2, 3.44],
   ["60–70", 46995, 4.8, 4.12], ["70–80", 61695, 5.4, 4.81]
 ];

@@ -198,7 +198,7 @@ A fresh Base character plays from Lv.1 to Lv.30 through Areas 01–03 with no de
 - Role: D (content custodian).
 - Owned paths: `game/content/areas/arena_definition.gd`, `game/content/areas/area_catalog.gd` *(new)*, `game/content/waves/wave_fixture.gd`, `game/content/world/`, `tests/unit/V101_LOOP_AREAS/` *(new)*.
 - Depends on: P0 done.
-- Tests (suite `V101_LOOP_AREAS`): `test_area_catalog_ids.gd` (stable ids area_01..area_08 reserved, 01–03 populated), `test_area_wave_rows.gd` (20 waves + boss for 02/03, Area 01 rows byte-identical), `test_area_xp_multiplier_field.gd` (×1.0/×1.8/×3.0 stored as bps 10000/18000/30000).
+- Tests (suite `V101_LOOP_AREAS`): `test_area_catalog_ids.gd` (stable ids area_01..area_08 reserved, 01–03 populated), `test_area_wave_rows.gd` (20 waves + boss for 02/03, Area 01 rows byte-identical), `test_area_xp_multiplier_field.gd` (×1.0/×1.2/×1.8 stored as bps 10000/12000/18000, P1-WP13 retune).
 - Acceptance: Area 01 traces unchanged (`V101_W2_CADENCE_MATRIX` golden); all ids validated at load.
 - Size: M.
 

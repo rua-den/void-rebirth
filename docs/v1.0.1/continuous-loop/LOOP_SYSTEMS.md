@@ -386,10 +386,12 @@ Measured-rate parameters (B10/B11) read the last persisted best farm rate (§8.1
 ### 4.4 Reward formula (EXT-70)
 
 ```text
-M(area)      = area XP multiplier from the parent plan (1.0, 1.8, 3.0, 3.0, 3.6, 4.2, 4.8, 5.4)   # EXT-04
+M(area)      = area reward multiplier (1.0, 1.8, 3.0, 3.0, 3.6, 4.2, 4.8, 5.4)   # EXT-04
 gold(T,area) = round(T × 25 × M(area))
 cogs(T,area) = round(T × 5  × M(area))
 ```
+
+M(area) started as the parent plan's area XP multiplier. P1-WP13 retuned the kill XP multipliers of Areas 02 and 03 to 1.2 and 1.8; M(area), used by bounties and milestones, did not change.
 
 The rates come from the locked W2 currency tables (EXT-60 derivation): small gold 30% × avg 2 = 0.6 per kill, cog 10% × 1 = 0.1; large gold 40% × 3.5 = 1.4, cog 20% × 2 = 0.4. A Wave-20 Farm cycle (22 small + 3 large) pays about 17.4 gold and 3.4 cogs per cycle. At 0.6 kills/s that is about 25 gold/min and 5 cogs/min in Area 01. So T minutes of farming pays about the same as a bounty of T. Areas 02–08 scale enemy currency by `M(area)` (EXT-71). This extends the W2 per-enemy currency tables to new areas only; Area 01 values are unchanged.
 

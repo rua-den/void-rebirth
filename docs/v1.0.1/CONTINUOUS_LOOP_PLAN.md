@@ -78,8 +78,8 @@ P1 is new: it inserts the engagement layer **before** W3 content, so W3 is built
 | Area | Name (working) | Rank | Level band | Waves + boss | Enemy XP mult (EXT-04) | New archetype (data on shared primitives) |
 |---|---|---|---|---|---|---|
 | 01 | Ashen Outskirts | Base | 1–10 | 30 + Hollow Warden (existing) | ×1.0 | Grunt, Swarmer, Brute (existing) |
-| 02 | Hollow Marsh | Base | 10–20 | 20 + Mire Matron | ×1.8 | Spitter (ranged projectile) |
-| 03 | Bone Quarry | Base | 20–30 | 20 + **Foundation Boss** (Quarry Colossus) | ×3.0 | Shieldbearer (front DEF arc) |
+| 02 | Hollow Marsh | Base | 10–20 | 20 + Mire Matron | ×1.2 | Spitter (ranged projectile) |
+| 03 | Bone Quarry | Base | 20–30 | 20 + **Foundation Boss** (Quarry Colossus) | ×1.8 | Shieldbearer (front DEF arc) |
 | 04 | Cinder Steppe | Rank I | 30–40 | 20 + Ember Khan | ×3.0 | Splitter (spawns 2 Swarmers on death) |
 | 05 | Drowned Abbey | Rank I | 40–50 | 20 + Abbess of Tides | ×3.6 | Totem (heals allies, stationary) |
 | 06 | Rust Labyrinth | Rank I | 50–60 | 20 + Gearwright | ×4.2 | Charger (dash windup, telegraphed) |
@@ -94,20 +94,20 @@ Rules:
 ### 4.4 XP pacing model (EXT-04, verifies D39)
 Cost to leave level L stays **15 + 8L + L²**. Band totals: Lv.1–10 **780**, 10–20 **3,495**, 20–30 **8,195**, 30–40 **14,895**, 40–50 **23,595**, 50–60 **34,295**, 60–70 **46,995**, 70–80 **61,695** (total 1→80: **193,945 XP**).
 
-Model assumption (to be measured, gate P1/P3): realistic farm throughput **0.6 kills/s at 1×**, average base XP **1.1 per kill** → **0.66 XP/s × area multiplier**. The model holds kill rate constant on purpose: area enemy HP rises, but so does player power (levels, gear, enhancement, and at Lv.30 the Rank I jump of two class actives and new families). That is also why Area 04 keeps ×3.0, the same as Area 03: the Rank I power jump is expected to raise kills/s instead. This is the weakest assumption in the plan, so P1 and P3 measure kills/s **per band**, not one average.
+Model assumption (to be measured, gate P1/P3): realistic farm throughput **0.6 kills/s at 1×**, average base XP **1.1 per kill** → **0.66 XP/s × area multiplier**. The model holds kill rate constant on purpose: area enemy HP rises, but so does player power (levels, gear, enhancement, and at Lv.30 the Rank I jump of two class actives and new families). That is also why Area 04 is planned at ×3.0 rather than higher: the Rank I power jump is expected to raise kills/s instead. Areas 02 and 03 were retuned from ×1.8 / ×3.0 to ×1.2 / ×1.8 after the P1-WP13 measurement ([WORLD_AND_LOOT.md](continuous-loop/WORLD_AND_LOOT.md) §7); Areas 04–08 are unbuilt and keep their planned values until measured. This is the weakest assumption in the plan, so P1 and P3 measure kills/s **per band**, not one average.
 
 | Band | Area mult | Model farm time at 1× | Cumulative |
 |---|---|---|---|
 | 1–10 | ×1.0 | 0.33 h | 0.33 h |
-| 10–20 | ×1.8 | 0.82 h | 1.15 h |
-| 20–30 | ×3.0 | 1.15 h | 2.30 h (+ boss/menu ≈ **2.6 h**, D39 target 2–3 h) |
-| 30–40 | ×3.0 | 2.09 h | 4.7 h |
-| 40–50 | ×3.6 | 2.76 h | 7.4 h |
-| 50–60 | ×4.2 | 3.44 h | 10.9 h |
-| 60–70 | ×4.8 | 4.12 h | 15.0 h |
-| 70–80 | ×5.4 | 4.81 h | 19.8 h (+ bosses ≈ **22 h**, D39 target 20–30 h) |
+| 10–20 | ×1.2 | 1.23 h | 1.56 h |
+| 20–30 | ×1.8 | 1.92 h | 3.48 h (model; the P1-WP13 bot measured 2.3–2.5 h) |
+| 30–40 | ×3.0 | 2.09 h | 5.6 h |
+| 40–50 | ×3.6 | 2.76 h | 8.3 h |
+| 50–60 | ×4.2 | 3.44 h | 11.8 h |
+| 60–70 | ×4.8 | 4.12 h | 15.9 h |
+| 70–80 | ×5.4 | 4.81 h | 20.7 h (+ bosses ≈ **23 h**, D39 target 20–30 h) |
 
-Cross-check from the authored wave tables in [WORLD_AND_LOOT.md](continuous-loop/WORLD_AND_LOOT.md) §7: Lv.30 ≈ **2.8 h**, Lv.80 ≈ **20.8 h**, every band within ±10% of this model; Lv.80 sits near the 20 h floor, so Rank I multipliers may need +10% after measurement.
+Cross-check from the authored wave tables in [WORLD_AND_LOOT.md](continuous-loop/WORLD_AND_LOOT.md) §7: every band is within ±10% of this model. For Lv.30 the P1-WP13 bot measured 135.7–152.3 min across the five families (simulated 1× time plus 20 s per menu visit; WORLD_AND_LOOT §7.1). That is not a human-playthrough pass of D39. The Lv.80 figure is model only, so Rank I multipliers may need a change after measurement.
 
 Mastery keeps the locked 100% credit of character XP earned in battle, so mastery follows this curve automatically. The multiplier is a single content field per area applied by the existing reward authority before x100 storage; it is never applied to reserve release. If measurement shows throughput differs, retune multipliers only (one table), never the level curve.
 

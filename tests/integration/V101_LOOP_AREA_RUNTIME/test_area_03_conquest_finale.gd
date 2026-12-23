@@ -6,4 +6,4 @@ func test_area_03_finale() -> void:
 	_conquer(&"area_03", 29, RESUME_WAVE, [
 		"ms.first_kill.brute", "ms.first_kill.grunt", "ms.first_kill.quarry_colossus",
 		"ms.first_kill.shieldbearer", "ms.first_kill.spitter", "ms.first_kill.swarmer",
-		"ms.first_silver", "ms.mastery.sword.8"])
+		"ms.first_silver"])
