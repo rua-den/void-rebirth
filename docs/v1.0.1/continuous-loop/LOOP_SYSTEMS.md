@@ -9,7 +9,7 @@ Global rules that apply to every system below:
 - **One authority.** Simulation (`game/application/simulation/simulation_host.gd`) owns combat. The reward/progression transaction (`game/application/composition/v101_conquest_rewards.gd`, `v101_profile_runtime.gd`) owns XP, wallet, items, claims. The checkpoint (`ProfileSaveStore.save_snapshot` via `MvpGame._checkpoint`) owns durability. None of the loop systems below adds a second one.
 - **Controllers only propose.** Anything that "acts" in battle emits intents through `IntentSource.produce(query, snapshot)` (`game/application/simulation/intent_source.gd`). It never mutates actors, cooldowns or HP directly.
 - **Menu commands use the existing scoped pattern:** `quote → request(expected_character, expected_revision) → confirm(action_id)`, as `quote_pack_salvage / request_pack_salvage / confirm_pack_salvage` in `game/application/composition/mvp_game.gd` do today. A stale revision, wrong character or double confirm is rejected with no mutation.
-- **No real-time dependence inside the simulation.** All timers are simulation ticks (60 per simulated second, `FixedStepAccumulator`). HUD speed 1–4× changes delivered steps, never rules. Wall-clock time is used only by offline rewards (§8), outside the simulation.
+- **No real-time dependence inside the simulation.** All timers are simulation ticks (60 per simulated second, `FixedStepAccumulator`). HUD speed 1–4× changes delivered steps, never rules. One exception, owner approved 2026-12-23: the retry countdown (§1.6) runs in real seconds at every HUD speed; it has no effect on rules. Wall-clock time is used only by offline rewards (§8), outside the simulation.
 - **Presentation is read-only.** HUD/menu code (`game/presentation/hud/*`, `game/presentation/screens/menu/menu_screen.gd`) renders read-model fields and calls commands. It never computes rewards, progress or eligibility.
 
 ---
@@ -72,7 +72,7 @@ Normal launch still lands on the Base menu (W2 DoD gate 1). The Director never s
 | `auto_advance` | true | bool — move to the next area after a boss clear when the level gate is met |
 | `auto_retry` | true | bool |
 | `retry_limit` | 2 | 0–5 retries of the same Conquest wave before fallback |
-| `retry_delay_ticks` | 180 (3 s) | fixed |
+| `retry_delay_ticks` | 180 (3 real seconds at every HUD speed, owner approved 2026-12-23) | fixed |
 | `fallback_mode` | `best_farm` | `best_farm` \| `stay_menu` |
 | `banner_ticks` | 600 (10 s) | fixed |
 
@@ -134,7 +134,7 @@ func on_frame_boundary() -> void:
         _pending = null
 ```
 
-The Director never issues a command inside the event that produced it. This respects the existing `_run_lifecycle_command` rule that commands do not re-enter inside a rejecting event. Countdowns are simulation ticks frozen at death. While the death screen shows, the Director counts **presentation frames converted at the delivered time scale**. A 3 s countdown at 4× therefore lasts 0.75 s of wall time. The countdown has no effect on rules.
+The Director never issues a command inside the event that produced it. This respects the existing `_run_lifecycle_command` rule that commands do not re-enter inside a rejecting event. The retry countdown is held in ticks, but the simulation is frozen at death, so while the death screen shows the Director counts **presentation frames in real seconds, 60 ticks per second at every HUD speed** (owner approved 2026-12-23). A 3 s countdown, including the farm one, lasts 3 s at 1× and at 4×, so **Cancel** stays reachable. It freezes while paused, and one long frame counts at most 0.25 s. The advance banner counts simulation ticks. The countdown has no effect on rules.
 
 ### 1.7 Events published (`event_published`)
 

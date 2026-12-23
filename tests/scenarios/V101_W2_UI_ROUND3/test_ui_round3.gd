@@ -391,6 +391,116 @@ func test_a_full_pack_shows_one_card_then_a_counting_note_until_there_is_room() 
 	assert_true(card.visible, "With room again, the next full Pack is announced again.")
 
 
+## The read model of a running farm whose Pack is full.
+func _full_pack_model() -> Dictionary:
+	var full: Dictionary = (_main.get("_last_model") as Dictionary).duplicate()
+	var rows: Array = []
+	for index: int in V101ProfileItems.PACK_CAPACITY:
+		rows.append({"item_instance_id": "filler_%d" % index})
+	full["inventory"] = rows
+	full["app_state"] = "RUNNING"
+	full["w2_reward_mode"] = "approved_trial"
+	full["save_notice"] = ""
+	_main.set("_last_model", full)
+	return full
+
+
+func _refuse(template: String, wallet: Dictionary = {}) -> void:
+	_main.call("_set_feedback", "LOOT", true)
+	_main.call("_toast_reward", {"type": "enemy_reward", "exp": 100, "exp_scale": 100,
+		"loot_template_id": template, "loot_rejection_reason": String(V101ProfileItems.CODE_FULL),
+		"wallet_credit": wallet}, "rejected")
+	await get_tree().process_frame
+
+
+func _card_texts(card: Control) -> Array:
+	var labels := card.find_children("*", "Label", true, false)
+	return [(labels[0] as Label).text, (labels[1] as Label).text]
+
+
+func test_the_first_item_lost_under_a_save_notice_is_named_once_when_it_ends() -> void:
+	await _open(_runtime())
+	var chips: RefCounted = _main.get("_toast_chips")
+	var strip: Control = _main.get("_toast_strip")
+	var card: Control = strip.find_child("ItemCard", false, false)
+	var full := _full_pack_model()
+	var clean := full.duplicate()
+	full["save_notice"] = "Save failed: disk"
+	await _refuse("w2_trial_v2_wand")
+	await _refuse("w2_wear_t1_gloves")
+	assert_false(card.visible, "The save notice owns the slot.")
+	# The notice outlives the card's hold time and the reward feedback.
+	chips.set("_full_msec", -100000)
+	chips.set("_first_msec", -100000)
+	chips.set("_last_msec", -100000)
+	_main.set("_feedback", "")
+	_main.set("_last_model", clean)
+	_main.call("_update_status", clean)
+	await get_tree().process_frame
+	assert_true(card.is_visible_in_tree(), "Named as soon as the notice ends.")
+	if card.visible:
+		assert_eq(_card_texts(card), ["Wand", "Pack full, lost"], "The first lost item, not the latest.")
+	assert_eq((strip.find_child("PackLoss", false, false).get_child(0) as Label).text, "Pack full  ·  2 items lost")
+	chips.set("_full_msec", -100000)
+	await _refuse("w2_wear_t1_gloves")
+	_main.call("_update_status", clean)
+	await get_tree().process_frame
+	assert_false(card.visible, "Named once only.")
+
+
+## The notice clears late, while the reward feedback is still live and about to expire: the named
+## card must get its full reading time, not what is left of the old message.
+func test_a_released_loss_renews_the_live_reward_feedback() -> void:
+	await _open(_runtime())
+	var card: Control = (_main.get("_toast_strip") as Control).find_child("ItemCard", false, false)
+	var full := _full_pack_model()
+	var clean := full.duplicate()
+	full["save_notice"] = "Save failed: disk"
+	await _refuse("w2_trial_v2_wand")
+	var released := Time.get_ticks_msec()
+	_main.set("_feedback_expires_msec", released + 500)
+	_main.set("_last_model", clean)
+	_main.call("_update_status", clean)
+	assert_true(card.visible)
+	assert_gte(int(_main.get("_feedback_expires_msec")), released + 4000)
+
+
+func test_a_held_loss_does_not_survive_a_character_switch() -> void:
+	await _open(_runtime())
+	var chips: RefCounted = _main.get("_toast_chips")
+	var card: Control = (_main.get("_toast_strip") as Control).find_child("ItemCard", false, false)
+	var full := _full_pack_model()
+	var other := full.duplicate()
+	other["selected_character_id"] = "char_2"
+	full["save_notice"] = "Save failed: disk"
+	await _refuse("w2_trial_v2_wand")
+	_main.call("_note_pack_room", other)
+	_main.set("_feedback", "")
+	_main.set("_last_model", other)
+	_main.call("_update_status", other)
+	await get_tree().process_frame
+	assert_false(card.visible, "The other character lost nothing.")
+	assert_eq(int(chips.call("lost_count")), 0)
+	assert_false(bool(chips.call("release_loss", Time.get_ticks_msec())))
+
+
+func test_wallet_max_and_a_full_pack_are_both_visible() -> void:
+	await _open(_runtime())
+	var strip: Control = _main.get("_toast_strip")
+	var card: Control = strip.find_child("ItemCard", false, false)
+	var note: Control = strip.find_child("PackLoss", false, false)
+	_full_pack_model()
+	var capped := {"gold": 0, "cogs": 1, "capped_gold": 3, "capped_cogs": 0}
+	await _refuse("w2_trial_v2_wand", capped)
+	assert_true(card.is_visible_in_tree())
+	assert_true(strip.slot_shown("warn"), "The wallet limit stands beside the loss card.")
+	assert_eq(strip.slot_text("warn"), "Wallet max")
+	await _refuse("w2_trial_v2_wand", capped)
+	await _refuse("w2_trial_v2_wand")
+	assert_true(note.is_visible_in_tree())
+	assert_eq(strip.slot_text("warn"), "Wallet max", "A later refusal without currency keeps it.")
+
+
 func test_class_caption_never_shows_an_internal_character_id() -> void:
 	var panel: VBoxContainer = add_child_autofree(VBoxContainer.new())
 	var rows: Array = [{"character_id": "char_1", "class_id": "base", "level": 1, "selected": true, "ready": true},
