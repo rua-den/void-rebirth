@@ -102,8 +102,8 @@ Farm-wave (cycle) composition and yield. Kill time uses the plan model 0.6 kills
 | Area | Farm composition (count) | Kills per cycle | Base XP per cycle | XP per cycle (× area) | Cycle time at 1× | XP/s |
 |---|---|---:|---:|---:|---:|---:|
 | 01 | 13 Grunt, 9 Swarmer, 3 Brute (wave 20) | 25 | 26.5 | 26.5 | 44.7 s (0.75 min) | 0.593 |
-| 02 | 10 Grunt, 6 Swarmer, 2 Brute, 4 Spitter | 22 | 23.8 | 42.8 | 39.7 s (0.66 min) | 1.079 |
-| 03 | 10 G, 6 S, 2 B, 4 Shieldbearer, 2 Spitter | 24 | 27.4 | 82.2 | 43.0 s (0.72 min) | 1.912 |
+| 02 | 10 Grunt, 6 Swarmer, 2 Brute, 4 Spitter | 22 | 23.8 | 28.6 | 39.7 s (0.66 min) | 0.719 |
+| 03 | 10 G, 6 S, 2 B, 4 Shieldbearer, 2 Spitter | 24 | 27.4 | 49.3 | 43.0 s (0.72 min) | 1.147 |
 | 04 | 10 G, 6 S, 2 B, 4 Splitter (+8 children), 2 Shieldbearer | 32 | 34.8 | 104.4 | 56.3 s (0.94 min) | 1.854 |
 | 05 | 10 G, 6 S, 2 B, 2 Totem, 2 Splitter (+4 children) | 26 | 28.4 | 102.2 | 46.3 s (0.77 min) | 2.207 |
 | 06 | 10 G, 6 S, 2 B, 3 Charger, 2 Totem | 23 | 28.0 | 117.6 | 41.3 s (0.69 min) | 2.847 |
@@ -112,7 +112,7 @@ Farm-wave (cycle) composition and yield. Kill time uses the plan model 0.6 kills
 
 Splitter children pay full Swarmer XP (EXT-45). They are bounded (2 per Splitter death, no recursion) and die fast, so they do not create a farm exploit; paying half would leave A04 17% below the plan model.
 
-Full Conquest of A02 (waves 1–20, worked example): 160 Grunts, 81 Swarmers, 24 Brutes, 50 Spitters = 315 kills, 337 base XP × 1.8 = **606.6 XP**, about **9.4 min** at 1× (525 s kills + 20 × 2 s intermissions). Other areas follow the same formula; their totals are computed by the content validator, not hand-maintained.
+Full Conquest of A02 (waves 1–20, worked example): 160 Grunts, 81 Swarmers, 24 Brutes, 50 Spitters = 315 kills, 337 base XP × 1.2 = **404.4 XP**, about **9.4 min** at 1× (525 s kills + 20 × 2 s intermissions). Other areas follow the same formula; their totals are computed by the content validator, not hand-maintained.
 
 ---
 
@@ -194,8 +194,8 @@ Common rules (EXT-49):
 | Boss | Area | HP | ATK | PDEF / MDEF | Move | Radius | Melee range / ticks | XP | Fight target at band gear |
 |---|---|---:|---|---|---:|---:|---|---:|---|
 | Hollow Warden | 01 | 2,100 | P 38 | 4 / 0 | 50 (70 enraged) | 40 | 50 / 70 (50 enraged) | 4 | existing |
-| Mire Matron | 02 | 4,600 | P 40, M 55 | 6 / 4 | 45 | 36 | 45 / 75 | 72 | 60–90 s |
-| Quarry Colossus | 03 | 9,500 | P 90 | 12 / 6 | 35 | 48 | 60 / 90 | 120 | 90–120 s |
+| Mire Matron | 02 | 4,600 | P 40, M 55 | 6 / 4 | 45 | 36 | 45 / 75 | 48 | 60–90 s |
+| Quarry Colossus | 03 | 9,500 | P 90 | 12 / 6 | 35 | 48 | 60 / 90 | 72 | 90–120 s |
 | Ember Khan | 04 | 16,000 | P 125 | 14 / 10 | 60 | 40 | 50 / 70 | 120 | 90–120 s |
 | Abbess of Tides | 05 | 24,000 | M 160, P 90 | 16 / 20 | 40 | 38 | 220 ranged / 90 | 144 | 100–140 s |
 | Gearwright | 06 | 34,000 | P 200 | 24 / 18 | 40 | 44 | 55 / 80 | 168 | 100–140 s |
@@ -466,15 +466,15 @@ Band XP from the unchanged curve `15 + 8L + L²`. "Spec" uses the farm cycles of
 | Band | XP | Area | Model XP/s | Spec XP/s | Diff | Model h | Spec h |
 |---|---:|---|---:|---:|---:|---:|---:|
 | 1–10 | 780 | 01 | 0.660 | 0.593 | −10% | 0.33 | 0.37 |
-| 10–20 | 3,495 | 02 | 1.188 | 1.079 | −9% | 0.82 | 0.90 |
-| 20–30 | 8,195 | 03 | 1.980 | 1.912 | −3% | 1.15 | 1.19 |
+| 10–20 | 3,495 | 02 | 0.792 | 0.719 | −9% | 1.23 | 1.35 |
+| 20–30 | 8,195 | 03 | 1.188 | 1.147 | −3% | 1.92 | 1.98 |
 | 30–40 | 14,895 | 04 | 1.980 | 1.854 | −6% | 2.09 | 2.23 |
 | 40–50 | 23,595 | 05 | 2.376 | 2.207 | −7% | 2.76 | 2.97 |
 | 50–60 | 34,295 | 06 | 2.772 | 2.847 | +3% | 3.44 | 3.35 |
 | 60–70 | 46,995 | 07 | 3.168 | 3.372 | +6% | 4.12 | 3.87 |
 | 70–80 | 61,695 | 08 | 3.564 | 3.742 | +5% | 4.81 | 4.58 |
 
-Totals: Base farm 2.46 h (+ Conquest, boss and menus ≈ 0.3 h ≈ **2.8 h**, inside D39's 2–3 h). Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**), so Lv.1→80 ≈ **20.8 h**, inside 20–30 h but **near the lower edge**.
+Totals: Base farm by this model 3.70 h. The model's 0.6 kills/s is slower than the measured game, so for the Base band the measured run below governs D39, not the model. Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**, model only).
 
 Flags:
 - All bands are within ±10% of the model; no multiplier change is proposed.

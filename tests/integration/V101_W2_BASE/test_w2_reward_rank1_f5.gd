@@ -481,8 +481,8 @@ func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_read_only(
 	var base_disk := _hashes()
 	var base := _runtime.snapshot()
 	var hero: Dictionary = base.characters.char_1
-	assert_eq(hero.exp_reserve, 12500 + 12000)
-	assert_eq(hero.mastery_by_family, {"sword": 52000 + 12000, "wand": 23})
+	assert_eq(hero.exp_reserve, 12500 + 7200)
+	assert_eq(hero.mastery_by_family, {"sword": 52000 + 7200, "wand": 23})
 	assert_gt(int(hero.wallet.gold), 21)
 	assert_gt(int(hero.wallet.cogs), 8)
 	var ready_stamp: Dictionary = _game.get_read_model()["w2_rank1_scope"]
