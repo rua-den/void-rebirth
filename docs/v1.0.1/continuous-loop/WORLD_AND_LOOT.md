@@ -61,7 +61,7 @@ Move is world units per second; range and radius are world units; damage per ene
 |---|---:|---:|---:|---:|---:|---|
 | 01 | 1.0 | 1.0 | 0 | 1.0 | 1.0 | +4% HP, +3% ATK per wave above 1 (existing) |
 | 02 | 2.2 | 1.8 | 2 | 1.8 | 1.6 | same |
-| 03 | 4.0 | 2.8 | 5 | 3.0 | 2.5 | same |
+| 03 | 3.0 (owner approved 2026-12-23; was 4.0) | 2.0 (owner approved 2026-12-23; was 2.8) | 5 | 3.0 | 2.5 | same |
 | 04 | 6.5 | 4.0 | 8 | 3.0 | 3.5 | same |
 | 05 | 9.5 | 5.3 | 12 | 3.6 | 4.5 | same |
 | 06 | 13.0 | 6.8 | 16 | 4.2 | 6.0 | same |
@@ -75,7 +75,7 @@ Computed wave-1 rows (HP / channel ATK / PDEF / MDEF) for each area's roster:
 | Area | Grunt | Swarmer | Brute | New archetype | Previous archetype |
 |---|---|---|---|---|---|
 | 02 | 88 / 14 / 2 / 2 | 44 / 9 / 2 / 2 | 308 / 36 / 4 / 2 | Spitter 66 / 16 M / 2 / 3 | — |
-| 03 | 160 / 22 / 5 / 5 | 80 / 14 / 5 / 5 | 560 / 56 / 7 / 5 | Shieldbearer 440 / 28 / 9 / 6 | Spitter 120 / 25 M / 5 / 6 |
+| 03 | 120 / 16 / 5 / 5 | 60 / 10 / 5 / 5 | 420 / 40 / 7 / 5 | Shieldbearer 330 / 20 / 9 / 6 | Spitter 90 / 18 M / 5 / 6 |
 | 04 | 260 / 32 / 8 / 8 | 130 / 20 / 8 / 8 | 910 / 80 / 10 / 8 | Splitter 455 / 36 / 9 / 8 | Shieldbearer 715 / 40 / 12 / 9 |
 | 05 | 380 / 42 / 12 / 12 | 190 / 27 / 12 / 12 | 1,330 / 106 / 14 / 12 | Totem 760 / — / 15 / 15 | Splitter 665 / 48 / 13 / 12 |
 | 06 | 520 / 54 / 16 / 16 | 260 / 34 / 16 / 16 | 1,820 / 136 / 18 / 16 | Charger 1,560 / 150 / 18 / 16 | Totem 1,040 / — / 19 / 19 |
@@ -124,6 +124,7 @@ Every behavior is a composition of shared primitives. The table at §2.8 lists w
 - **Behavior:** `hold_range` movement keeps 160–200 units from its target; if the player closes inside 120 it backs off at move speed for up to 60 ticks, then fires anyway. Attack: windup 30 ticks (mouth glow), then a straight Magic projectile at 240 u/s, radius 6, first eligible contact (same rule as Slingshot normal), max travel 260.
 - **Damage:** 100% MATK, Magic channel (first Magic-damage enemy, tests MDEF).
 - **Targeting:** the player character (only hostile actor in Idle).
+- **Engage radius:** 240 (owner approved 2026-12-23). It is wider than the 200 attack range because the Spitter holds its distance: with a shorter radius an idle player can never be reached by a Spitter standing off, so nothing dies and the wave stalls.
 - **Counterplay:** ranged families out-range nothing (200 vs 280 Slingshot), melee families must close; Wand guided orb ignores its kiting. Tactics: "retarget to ranged enemies" (P2).
 
 ### 2.2 Shieldbearer (A03)

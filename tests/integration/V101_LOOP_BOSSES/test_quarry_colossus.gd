@@ -68,8 +68,8 @@ func test_shield_wall_lasts_while_a_summoned_shieldbearer_lives() -> void:
 	rig.run(2)
 	var adds := rig.enemies(&"shieldbearer")
 	assert_eq(adds.size(), 2)
-	# Area 03 Shieldbearer at wave 20: 440 HP +76%.
-	assert_eq(adds[0].actor.max_hp, 774)
+	# Area 03 Shieldbearer at wave 20: 330 HP +76%.
+	assert_eq(adds[0].actor.max_hp, 580)
 	assert_eq(_front_hit(), 296, "70% wall")
 	rig.session.host().remove_actor(adds[0].actor.actor)
 	rig.run(2)

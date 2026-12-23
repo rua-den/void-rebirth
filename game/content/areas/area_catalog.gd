@@ -12,14 +12,17 @@ const _ROSTERS: Array[Array] = [
 	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"spitter"]]
 const _NEW: Array[StringName] = [&"", &"spitter", &"shieldbearer"]
 const _PREV: Array[StringName] = [&"", &"", &"spitter"]
-const _HP: Array[int] = [10000, 22000, 40000]
-const _ATK: Array[int] = [10000, 18000, 28000]
+const _HP: Array[int] = [10000, 22000, 30000] # Area 03: owner approved 2026-12-23
+const _ATK: Array[int] = [10000, 18000, 20000] # Area 03: owner approved 2026-12-23
 const _DEF: Array[int] = [0, 2, 5]
 const _XP: Array[int] = [10000, 18000, 30000]
 const _CURRENCY: Array[int] = [10000, 16000, 25000]
 const _CAP: Array[int] = [10, 12, 12]
 const _T1_RULE: Array[Dictionary] = [{"from_wave": 1, "tier": 1}]
 const _ARENA_SHELL_ID: StringName = &"arena_default"
+## First boss clear currency (WORLD_AND_LOOT 3.2/3.3): x gold, y cogs. The Warden has none.
+const _FIRST_CLEAR: Array[Vector2i] = [Vector2i(0, 0), Vector2i(300, 60), Vector2i(600, 120)]
+static var _shared: AreaCatalog
 
 ## Boss identity shared by rewards and targeting; every authored area boss.
 static func is_boss_id(id: StringName) -> bool:
@@ -29,6 +32,17 @@ static func is_boss_id(id: StringName) -> bool:
 static func boss_display_name(id: StringName) -> String:
 	var index := _BOSSES.find(id)
 	return "" if index < 0 else _BOSS_NAMES[index]
+
+## One read-only instance for lookups on the reward and spawn paths. Never mutate its rows;
+## live() and production() return private copies.
+static func shared() -> AreaCatalog:
+	if _shared == null:
+		_shared = production()
+	return _shared
+
+static func first_clear_currency(area_id: StringName) -> Vector2i:
+	var index := AREA_IDS.find(area_id)
+	return _FIRST_CLEAR[index] if index >= 0 and index < _FIRST_CLEAR.size() else Vector2i.ZERO
 
 ## The catalog the live composition plays: every populated area is playable.
 static func live() -> AreaCatalog:
