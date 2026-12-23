@@ -8,6 +8,12 @@ var level: int = 1
 var contributions: Array[StatContribution] = []
 ## Trusted typed-attempt composition only; intent payloads never contain definitions.
 var typed_contributions: Array[TypedStatContribution] = []
+## Typed enemy rows that survive every later stat replacement (elite modifiers).
+var persistent_contributions: Array[TypedStatContribution] = []
+## Presentation tag of a promoted enemy; no combat rule reads it.
+var lifesteal_bps: int = 0
+var death_action: ActionDef
+var elite_affix: StringName = &""
 ## Opt-in only from trusted typed player composition, paired with contributions.
 var effective_primary: EffectivePrimarySnapshot
 ## Explicit trusted W2 typed-PvE opt-in, never a command or item payload.

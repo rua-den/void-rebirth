@@ -15,6 +15,9 @@ signal deferred(result: SpawnResult)
 ## Host refused a due request (counted in failed_total); carries the spawn id and diagnostics.
 signal failed(result: SpawnResult)
 
+## P1-WP08 elite promotion on its own RNG stream; tests may disable it.
+var elites := ElitePromotion.new()
+
 const REASON_RETIRED_SCOPE: StringName = &"retired_scope"
 const REASON_SCOPE_MISMATCH: StringName = &"scope_mismatch"
 const REASON_MALFORMED_SCOPE_ID: StringName = &"malformed_scope_id"
@@ -69,6 +72,7 @@ func begin(generation: int, attempt_id: int, run_seed: int, enemy_builder: Calla
 	_attempt_id = attempt_id
 	_rng.seed = hash("%d|%d|%s" % [run_seed, attempt_id, "spawn"])
 	_next_due_tick = 0
+	elites.begin(run_seed, attempt_id)
 
 
 ## Enables the opt-in F07 bounded mode. When disabled, F04 keeps attempt-wide duplicate history.
@@ -105,6 +109,7 @@ func retire_scope(rank: int, host: SimulationHost) -> bool:
 		_spawn_to_actor.erase(spawn_id)
 		_seen_ids.erase(spawn_id)
 		_deferred_ids.erase(spawn_id)
+		elites.forget(spawn_id)
 	_scope_spawn_ids.clear()
 	_active_scope_rank = -1
 	_retired_scope_through = maxi(_retired_scope_through, rank)
@@ -239,6 +244,11 @@ func spawn_id_of(actor: ActorRef) -> StringName:
 	return _actor_to_spawn.get(actor.actor_id, &"")
 
 
+## Elite affix of a placed spawn (reward input); empty for an ordinary enemy.
+func elite_affix_of(spawn_id: StringName) -> StringName:
+	return elites.affix_of(spawn_id)
+
+
 ## Reconciles accounting after an application-owned bulk removal that suppresses process().
 func refresh_live(host: SimulationHost) -> void:
 	if _active and host != null and host.is_running() and host.generation() == _generation:
@@ -310,6 +320,7 @@ func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "spawn_service", "enemy_builder",
 			"Built spawn differs from the scheduled scope.")
 	else:
+		elites.promote(spawn, request, elites.alive_count(host, _spawn_to_actor))
 		ref = _register(host, spawn, diagnostics)
 	if ref == null:
 		result = SpawnResult.create(request.spawn_id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_HOST_REJECTED)
@@ -317,6 +328,7 @@ func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 		return result
 	result = SpawnResult.create(request.spawn_id, SpawnResult.Outcome.ACCEPTED)
 	result.actor = ref
+	elites.record(request.spawn_id, spawn.elite_affix)
 	_spawn_to_actor[request.spawn_id] = ref.duplicate_ref()
 	_actor_to_spawn[ref.actor_id] = request.spawn_id
 	return result
@@ -411,4 +423,5 @@ func _clear() -> void:
 	_actor_to_spawn.clear()
 	_scope_spawn_ids.clear()
 	_enemy_cap_override = 0
+	elites.clear()
 	_acc = SpawnAccounting.new()

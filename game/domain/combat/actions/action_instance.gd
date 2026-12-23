@@ -35,6 +35,8 @@ var area_telegraph: TelegraphedImpact
 var area_zone: GroundZone
 var area_max_targets: int = 0
 var area_zone_coefficient_bps: int = 0
+## Scheduled without a live source; delivery never looks the source up to land it.
+var detached: bool = false
 
 
 static func pending(p_source: ActorRef, p_target: ActorRef, def: ActionDef) -> ActionInstance:
@@ -73,6 +75,7 @@ func duplicate_instance() -> ActionInstance:
 	copy.area_zone = area_zone.duplicate_zone() if area_zone != null else null
 	copy.area_max_targets = area_max_targets
 	copy.area_zone_coefficient_bps = area_zone_coefficient_bps
+	copy.detached = detached
 	return copy
 
 

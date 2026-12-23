@@ -9,6 +9,8 @@ const SMALL: StringName = &"small"
 const MEDIUM: StringName = &"medium"
 const LARGE: StringName = &"large"
 const BOSS: StringName = &"boss"
+## Promoted ordinary enemy (WORLD_AND_LOOT 4): certain drop, Silver weight doubled, no Gold.
+const ELITE: StringName = &"elite"
 const BRONZE: StringName = &"bronze"
 const SILVER: StringName = &"silver"
 const GOLD: StringName = &"gold"
@@ -247,7 +249,7 @@ static func drop_chance_bps(group: StringName) -> int:
 			return 4500
 		MEDIUM, LARGE:
 			return 3500
-		BOSS:
+		BOSS, ELITE:
 			return _BPS
 	return 0
 
@@ -271,6 +273,8 @@ static func _quality_weights(group: StringName) -> Array[int]:
 			return [30, 15]
 		BOSS:
 			return [30, 20, 5]
+		ELITE:
+			return [30, 30]
 	return []
 
 

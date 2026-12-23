@@ -10,6 +10,7 @@ var attack_range: float = 0.0
 var attack_interval_ticks: int = 1
 var cooldown_ticks: int = 0
 var target: ActorRef = ActorRef.none()
+var elite_affix: StringName = &""
 ## Read-only copy of the authoritative heading; presentation shows it and never decides it.
 var facing: Vector2 = ActorFacing.DEFAULT_HEADING
 
@@ -26,4 +27,5 @@ static func from_combatant(combatant: Combatant) -> CombatantSnapshot:
 	snapshot.cooldown_ticks = combatant.cooldown_ticks
 	snapshot.target = combatant.target.duplicate_ref()
 	snapshot.facing = combatant.facing
+	snapshot.elite_affix = combatant.elite_affix
 	return snapshot

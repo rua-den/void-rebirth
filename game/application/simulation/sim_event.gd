@@ -50,6 +50,8 @@ var area_telegraph_identity: StringName = &""
 var area_warning_tick: int = -1
 var area_impact_tick: int = -1
 var area_shape: ImpactShape
+## The warning's source is already gone; it lands regardless.
+var area_detached: bool = false
 var area_max_targets: int = 0
 var area_pulse_index: int = -1
 

@@ -141,6 +141,8 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 				row["area_warning_tick"] = event.area_warning_tick
 				row["area_impact_tick"] = event.area_impact_tick
 				row["area_shape"] = _area_values(event.area_shape)
+				if event.area_detached:
+					row["area_detached"] = true
 			if event.origin_family_id == &"dagger" and event.delivery_kind == ActionDef.MELEE:
 				var ticks := event.planned_impact_ticks
 				if (ticks.size() == 3 and ticks[0] == event.release_tick and ticks[0] >= event.start_tick

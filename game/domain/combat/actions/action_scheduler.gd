@@ -200,6 +200,37 @@ func take_missed() -> Array[ActionImpact]:
 	return out
 
 
+## An area action owned by no live actor: warning starts now at `center`, lands after the
+## authored windup unscaled, with the stats handed in. Null without a legal warning.
+func detached(def: ActionDef, source: ActorRef, target: ActorRef, stats: StatBlock,
+		center: Vector2, tick: int) -> ActionInstance:
+	if def == null or def.area_shape == null or stats == null or not def.validate().is_valid():
+		return null
+	var shape := def.area_shape.duplicate_shape()
+	shape.center = center
+	var identity := StringName("%s/%d/%d" % [String(def.action_id), source.actor_id, _next_sequence])
+	var telegraph := TelegraphedImpact.create(identity, shape, source, _attempt_id, tick,
+		tick + def.windup_ticks, def.area_boss)
+	if telegraph == null:
+		return null
+	var action := ActionInstance.pending(source, target, def)
+	action.sequence = _next_sequence
+	_next_sequence += 1
+	action.attempt_id = _attempt_id
+	action.source_stats = stats.duplicate_block()
+	action.start_tick = tick
+	action.release_tick = tick + def.windup_ticks
+	action.end_tick = action.release_tick
+	action.speed_bps = StatRegistry.BPS
+	action.released = true
+	action.release_origin = center
+	action.release_target = center
+	action.area_telegraph = telegraph
+	action.area_max_targets = def.area_max_targets
+	action.detached = true
+	return action
+
+
 func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> StringName:
 	var source := _find(action.source, combatants)
 	var target := _find(action.target, combatants)

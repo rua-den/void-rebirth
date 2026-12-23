@@ -28,6 +28,7 @@ var _released_by_source: Dictionary = {}
 var _flights: Dictionary = {}
 var _first_contact_flight_count: int = 0
 var _zones: Dictionary = {}
+var _detached: Dictionary = {}  # delivery key -> {"action", "source_team"}
 
 
 static func create(generation: int, attempt_id: int) -> ActionDelivery:
@@ -124,6 +125,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 					_first_contact_flight_count += 1
 				continue
 		outcomes.append(impact)
+	_collect_detached(tick, combatants, outcomes)
 	_collect_zone_pulses(tick, combatants, outcomes)
 	# Stable order across due flights and new contact/instant releases. Every
 	# eligibility check above completed before any HP write, preserving mutual kills.
@@ -161,7 +163,48 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			continue
 		queued.outcome.damage = damage
 		outcomes.append(queued.outcome)
+	_apply_lifesteal(outcomes, combatants)
 	return outcomes
+
+
+## After every HP write of the batch, so a source that fell in it gets nothing back.
+@warning_ignore("integer_division")
+func _apply_lifesteal(outcomes: Array[ActionImpact], combatants: Dictionary) -> void:
+	for impact: ActionImpact in outcomes:
+		if impact.damage == null or not impact.damage.accepted:
+			continue
+		var source := _find(impact.action.source, combatants)
+		if source != null and source.is_alive() and source.lifesteal_bps > 0:
+			source.state.heal(impact.damage.applied * source.lifesteal_bps / StatRegistry.BPS)
+
+
+func admit_detached(action: ActionInstance, source_team: int) -> void:
+	_detached[action.delivery_key()] = {"action": action.duplicate_instance(), "source_team": source_team}
+
+
+func cancel_detached() -> void:
+	_detached.clear()
+
+
+func detached_count() -> int:
+	return _detached.size()
+
+
+func _collect_detached(tick: int, combatants: Dictionary, outcomes: Array[ActionImpact]) -> void:
+	for key: Variant in _detached.keys():
+		var action: ActionInstance = _detached[key]["action"]
+		if tick < action.release_tick:
+			continue
+		var telegraph := action.area_telegraph
+		if telegraph.matches_attempt(_attempt_id) and telegraph.impact_is_due_once(tick):
+			var targets := telegraph.query_targets(_area_candidates(combatants),
+				int(_detached[key]["source_team"]), action.area_max_targets, _generation, _attempt_id)
+			for index: int in targets.size():
+				var hit := ActionImpact.create(action, tick)
+				hit.contact_target = targets[index].duplicate_ref()
+				hit.area_target_order = index
+				outcomes.append(hit)
+		_detached.erase(key)
 
 
 func _area_candidates(combatants: Dictionary) -> Array[Dictionary]:
