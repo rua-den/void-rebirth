@@ -20,8 +20,8 @@ All ticks are 60 Hz simulation ticks. Percentages written as bps in data (10,000
 | # | Area | Theme | Rank gate | Level band | Unlock rule | Waves | Boss | Enemy cap | Item tier | XP × (EXT-04) | Currency × | Phase |
 |---|---|---|---|---|---|---|---|---:|---|---:|---:|---|
 | 01 | Ashen Outskirts | Burnt fields, broken fences | Base | 1–10 | New character | 30 (boss on 30) | Hollow Warden | 10 | T1 | 1.0 | 1.0 | exists |
-| 02 | Hollow Marsh | Reed bog, green fog | Base | 10–20 | A01 boss clear + Lv.10 | 20 + boss wave 21 | Mire Matron | 12 | T1 | 1.8 | 1.6 | P1 |
-| 03 | Bone Quarry | Pale stone pit, bone scaffolds | Base | 20–30 | A02 boss clear + Lv.20 | 20 + 21 | Quarry Colossus (Foundation, EXT-05) | 12 | T1 | 3.0 | 2.5 | P1 |
+| 02 | Hollow Marsh | Reed bog, green fog | Base | 10–20 | A01 boss clear + Lv.10 | 20 + boss wave 21 | Mire Matron | 12 | T1 | 1.2 | 1.6 | P1 |
+| 03 | Bone Quarry | Pale stone pit, bone scaffolds | Base | 20–30 | A02 boss clear + Lv.20 | 20 + 21 | Quarry Colossus (Foundation, EXT-05) | 12 | T1 | 1.8 | 2.5 | P1 |
 | 04 | Cinder Steppe | Ash plains, ember storms | Rank I | 30–40 | A03 boss clear + Lv.30 + Rank I | 20 + 21 | Ember Khan | 14 | T2 | 3.0 | 3.5 | P2 |
 | 05 | Drowned Abbey | Flooded nave, bells | Rank I | 40–50 | A04 boss clear + Lv.40 | 20 + 21 | Abbess of Tides | 14 | T2 | 3.6 | 4.5 | P2 |
 | 06 | Rust Labyrinth | Iron maze, steam vents | Rank I | 50–60 | A05 boss clear + Lv.50 | 20 + 21 | Gearwright | 14 | T2 waves 1–9, T3 waves 10+ and boss | 4.2 | 6.0 | P3 |
@@ -60,8 +60,8 @@ Move is world units per second; range and radius are world units; damage per ene
 | Area | HP × | ATK × | DEF add (P and M) | XP × | Currency × | Wave scaling |
 |---|---:|---:|---:|---:|---:|---|
 | 01 | 1.0 | 1.0 | 0 | 1.0 | 1.0 | +4% HP, +3% ATK per wave above 1 (existing) |
-| 02 | 2.2 | 1.8 | 2 | 1.8 | 1.6 | same |
-| 03 | 3.0 (owner approved 2026-12-23; was 4.0) | 2.0 (owner approved 2026-12-23; was 2.8) | 5 | 3.0 | 2.5 | same |
+| 02 | 2.2 | 1.8 | 2 | 1.2 | 1.6 | same |
+| 03 | 3.0 (owner approved 2026-12-23; was 4.0) | 2.0 (owner approved 2026-12-23; was 2.8) | 5 | 1.8 | 2.5 | same |
 | 04 | 6.5 | 4.0 | 8 | 3.0 | 3.5 | same |
 | 05 | 9.5 | 5.3 | 12 | 3.6 | 4.5 | same |
 | 06 | 13.0 | 6.8 | 16 | 4.2 | 6.0 | same |
@@ -442,7 +442,7 @@ Income uses the farm compositions (§1.4), currency tables (§5.5) and the pacin
 | Rank I Lv.30–50 (A04–A05, T2) | 5.20 | 33,977 | 7,368 | 33,000 | 3,875 (15 rerolls, 10 merchant buys, 1 respec at Lv.40) | **1.09** | 6,480 | **0.88** |
 | Rank I Lv.50–80 (A06–A08, T3) | 11.80 | 156,298 | 35,933 | 146,880 | 16,250 (30 rerolls, 30 merchant buys, 2 respecs) | **1.04** | 36,288 | **1.01** |
 
-Per-band income behind the table:
+Per-band income behind the table (the Base hours predate the P1-WP13 XP retune and were not recomputed; see §7):
 
 | Band | Area | Gold/h | Cogs/h | Hours | Gold | Cogs |
 |---|---|---:|---:|---:|---:|---:|
@@ -474,7 +474,7 @@ Band XP from the unchanged curve `15 + 8L + L²`. "Spec" uses the farm cycles of
 | 60–70 | 46,995 | 07 | 3.168 | 3.372 | +6% | 4.12 | 3.87 |
 | 70–80 | 61,695 | 08 | 3.564 | 3.742 | +5% | 4.81 | 4.58 |
 
-Totals: Base farm by this model 3.70 h. The model's 0.6 kills/s is slower than the measured game, so for the Base band the bot measurement in §7.1 governs the pacing target, not the model. Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**, model only).
+Totals: Base farm is 3.70 h by the spec column and 3.48 h by the model column. The model's 0.6 kills/s is slower than the measured game, so for the Base band the bot measurement in §7.1 governs the pacing target, not the model. Rank I farm 17.0 h (+ bosses and Conquest ≈ 1 h ≈ **18 h**, model only).
 
 ### 7.1 Measured Base band (P1-WP13, SHA `44dae8ea`)
 
