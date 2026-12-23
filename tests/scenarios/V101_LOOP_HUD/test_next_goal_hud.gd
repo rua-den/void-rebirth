@@ -327,6 +327,32 @@ func test_the_toast_covers_no_control_of_the_open_pack() -> void:
 					"%s toast %s over %s %s" % [pixels, toast, button.name, button.get_global_rect()])
 
 
+## The combat Pack covers the right end of the status row: toasts wait for it to close.
+func test_toasts_wait_while_the_combat_pack_is_open_and_none_is_lost() -> void:
+	if not _guard():
+		return
+	await _launch()
+	_start(_game)
+	await _settle()
+	_main.call("_on_event", {"type": "milestone_unlocked", "id": "ms.first_salvage", "label": "First salvage",
+		"reward": {"gold": 20, "cogs": 0, "sp": 0, "title": ""}})
+	assert_true(_toast().visible)
+	_main.call("_toggle_inventory")
+	await _settle()
+	assert_not_null(_main.get("_pack_popup"), "the combat Pack is open")
+	assert_false(_toast().visible, "a toast that was up leaves the Pack clear")
+	_main.call("_on_event", {"type": "milestone_unlocked", "id": "ms.first_gold", "label": "First Gold item",
+		"reward": {"gold": 0, "cogs": 50, "sp": 0, "title": ""}})
+	_toast().call("tick", Time.get_ticks_msec() + 60000)
+	assert_false(_toast().visible, "nothing shows or expires while the Pack is open")
+	_main.call("_toggle_inventory")
+	await _settle()
+	assert_true(_toast().visible)
+	assert_eq(_toast_text("title"), "First salvage")
+	_toast().call("tick", Time.get_ticks_msec() + 4000)
+	assert_eq(_toast_text("title"), "First Gold item")
+
+
 func test_another_character_does_not_inherit_the_toast() -> void:
 	if not _guard():
 		return

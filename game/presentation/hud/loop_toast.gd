@@ -29,6 +29,11 @@ func push(event: Dictionary, now_msec: int) -> bool:
 	return true
 
 
+func set_held(held: bool, now_msec: int) -> void:
+	model.set_held(held)
+	tick(now_msec)
+
+
 func reset() -> void:
 	model.clear()
 	tick(0)

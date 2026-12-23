@@ -11,6 +11,7 @@ const KINDS: Array[String] = ["bounty_claimed", "milestone_unlocked"]
 
 var _queue: Array[Dictionary] = []
 var _revision: int = 0
+var _held: bool = false
 
 
 ## True when the event was a claim or a milestone.
@@ -59,6 +60,18 @@ func _queue_honour(milestone: Dictionary, reward: Dictionary) -> void:
 	_queue.append(follow)
 
 
+## While held nothing is on screen and nothing expires: toasts queue, and the one that was up
+## starts its hold again afterwards.
+func set_held(held: bool) -> void:
+	if held == _held:
+		return
+	_held = held
+	if held:
+		for entry: Dictionary in _queue:
+			entry["shown"] = -1
+	_revision += 1
+
+
 func revision() -> int:
 	return _revision
 
@@ -72,6 +85,8 @@ func clear() -> void:
 ## The toast on screen: `{title, gold, cogs, icon_id, plain, wide}`, or empty. `wide` gives the
 ## title the whole toast. Asking starts the next one.
 func current(now_msec: int) -> Dictionary:
+	if _held:
+		return {}
 	while not _queue.is_empty():
 		var entry: Dictionary = _queue.front()
 		if entry["shown"] < 0:
