@@ -401,21 +401,10 @@ func _quit_application() -> void:
 ## fresh pointer gesture away from the previous opener.
 func _input(event: InputEvent) -> void:
 	_trace_input(event)
-	if not event is InputEventMouseButton:
+	if _salvage_prompt.is_empty() or not event is InputEventMouseButton:
 		return
 	var pointer := event as InputEventMouseButton
 	if pointer.button_index != MOUSE_BUTTON_LEFT:
-		return
-	if _salvage_prompt.is_empty():
-		# A one-click salvage rebuilds the Pack and can put the next item's action under the
-		# pointer: the second half of a double click must not reach it.
-		if pointer.pressed:
-			_salvage_swallow_pointer = (_inventory_open or _menu_inventory_open) and pointer.double_click \
-				and _salvage_opener_rect.has_point(pointer.position)
-		if _salvage_swallow_pointer:
-			get_viewport().set_input_as_handled()
-			if not pointer.pressed:
-				_salvage_swallow_pointer = false
 		return
 	if pointer.pressed:
 		_salvage_swallow_pointer = pointer.double_click or _salvage_opener_rect.has_point(pointer.position)
@@ -1849,7 +1838,7 @@ func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:
 			or _inspected_item != String(quote.get("item_id", ""))):
 		return
 	if not quote.get("needs_confirmation", true):
-		_salvage_at_once(quote, opener_rect)
+		_salvage_at_once(quote)
 		return
 	var result := _game.request_pack_salvage(quote["item_id"], quote["character_id"], quote["revision"])
 	if not result.get("accepted", false):
@@ -1868,8 +1857,7 @@ func _request_pack_salvage(quote: Dictionary, opener_rect: Rect2) -> void:
 
 
 ## Bronze goes on one click.
-func _salvage_at_once(quote: Dictionary, opener_rect: Rect2) -> void:
-	_salvage_opener_rect = opener_rect
+func _salvage_at_once(quote: Dictionary) -> void:
 	var result := _game.salvage_pack_now(quote["item_id"], quote["character_id"], quote["revision"])
 	_refresh(_current_read_model())
 	_report_salvage(quote, bool(result.get("accepted", false)), StringName(result.get("reason", "")))
@@ -1921,6 +1909,9 @@ func _confirm_pack_salvage(token: int) -> void:
 
 func _report_salvage(quote: Dictionary, accepted: bool, reason: StringName) -> void:
 	if accepted:
+		# Nothing stays selected: a focused cell selects itself and would put its SALVAGE under
+		# the pointer, so focus waits on Close.
+		_restore_focus("PackClose")
 		if _audio != null:
 			_audio.play_ui(&"confirm")
 		_set_feedback("Salvaged #%s: +%d Gold, +%d Cogs." % [

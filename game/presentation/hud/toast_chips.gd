@@ -119,6 +119,9 @@ func pushed_out_count() -> int:
 
 ## The committed floor size, and how many drops the floor cap just removed.
 func note_floor(count: int, pushed_out: int) -> void:
+	# An emptied floor (menu, area change, last pick-up) ends its note even while the Pack stays full.
+	if count == 0 and _floor_count > 0:
+		note_room()
 	_floor_count = count
 	_pushed_out = 0 if count == 0 else _pushed_out + pushed_out
 

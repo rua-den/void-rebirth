@@ -294,6 +294,53 @@ func test_pointer_storage_failure_keeps_item_then_requires_fresh_confirmation() 
 	assert_eq(_runtime.selected_row()["wallet"], {"gold": "2", "cogs": "2"})
 
 
+## Bronze has no confirmation, so a refused write must keep the item on that one click.
+func _fail_one_click(refuse: Callable, restore: Callable) -> void:
+	await _click("Item_item_2")
+	var before := _runtime.snapshot()
+	var bytes := _hashes()
+	refuse.call()
+	await _click("OpenPackSalvage")
+	restore.call()
+	var feedback := _control("PackLoadoutFeedback") as Label
+	assert_not_null(feedback)
+	if feedback != null:
+		assert_true(feedback.is_visible_in_tree())
+		assert_string_contains(feedback.text, "Item kept")
+	assert_not_null(_control("Item_item_2"))
+	assert_null(_control("PackSalvageConfirmation"))
+	assert_eq(_runtime.snapshot(), before)
+	assert_eq(_hashes(), bytes)
+	await _click("OpenPackSalvage")
+	assert_false(_runtime.inventory_ids().has(&"item_2"), "The next click retries.")
+	assert_eq(_runtime.selected_row()["wallet"], {"gold": "1", "cogs": "1"})
+
+
+func test_a_failed_one_click_save_in_the_menu_keeps_the_item() -> void:
+	await _open(Vector2i(1920, 1080))
+	assert_true(_game.equip("item_1", _runtime.revision()).accepted)
+	await _settle()
+	await _click("MenuInventory")
+	await _fail_one_click(
+		func() -> void: _store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify",
+		func() -> void: _store.fault_hook = Callable())
+
+
+func test_a_refused_one_click_salvage_in_a_run_keeps_the_item() -> void:
+	await _open(Vector2i(1280, 720))
+	assert_true(_game.equip("item_1", _runtime.revision()).accepted)
+	assert_true(_game.start_run(_runtime.revision()).accepted)
+	_game.clock().set_process(false)
+	await _settle()
+	await _click("CombatInventory")
+	await _fail_one_click(
+		func() -> void: _store.candidate_validator = func(_data: Dictionary) -> ValidationResult:
+			var refused := ValidationResult.new()
+			refused.add(ValidationResult.CODE_OUT_OF_RANGE, "test", "salvage", "Refused.")
+			return refused,
+		func() -> void: _store.candidate_validator = Callable())
+
+
 func test_equipped_and_stashed_items_never_offer_salvage_and_a_run_keeps_the_offer() -> void:
 	await _open(Vector2i(1280, 720))
 	assert_true(_game.equip("item_1", _runtime.revision()).accepted)

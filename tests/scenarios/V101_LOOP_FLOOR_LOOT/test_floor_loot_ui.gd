@@ -41,7 +41,8 @@ func _shut() -> void:
 
 ## Stores a Pack of `count` trial items (and a Silver one from a seeded chest when asked), then
 ## opens the product scene on that save and starts the run from its menu button.
-func _launch(size: Vector2i, count: int = PACK, silver: bool = false) -> StringName:
+func _launch(size: Vector2i, count: int = PACK, silver: bool = false, level: int = 1,
+		edit: Callable = Callable()) -> StringName:
 	var silver_id := &""
 	var game: MvpGame
 	if silver:
@@ -53,7 +54,7 @@ func _launch(size: Vector2i, count: int = PACK, silver: bool = false) -> StringN
 		silver_id = game._v101.inventory_ids().back()
 		assert_eq(game._v101.item(silver_id).quality_id(), &"silver")
 	else:
-		game = _boot()
+		game = _boot(level, edit)
 	_fill(game, count)
 	_close(game)
 	_view = SubViewport.new()
@@ -159,6 +160,13 @@ func _bronze() -> Array[StringName]:
 	return out
 
 
+func _assert_nothing_selected() -> void:
+	var button := _control("OpenPackSalvage")
+	assert_false(button != null and button.is_visible_in_tree(), "No SALVAGE is offered.")
+	var view: Object = (_main.get("_pack_popup") as Control).get_meta("pack_view")
+	assert_eq(String(view.get("selected_id")), "", "No item is selected.")
+
+
 ## Every tag and the pick-up-all button: on screen, apart from each other and clear of the HUD.
 func _check_layout(rows: Array) -> void:
 	var screen := _main.get_viewport_rect()
@@ -219,6 +227,7 @@ func test_click_on_a_floor_item_picks_it_up_after_a_one_click_bronze_salvage() -
 	assert_null(_control("PackSalvageConfirmation"))
 	assert_false(_game._v101.inventory_ids().has(victim))
 	assert_eq(_pack_size(), PACK - 1)
+	_assert_nothing_selected()
 	assert_gte(_gold(_game), gold + 1)
 	assert_string_contains(_feedback(), "+1 Gold, +1 Cogs")
 	assert_true((_control("Unequip_weapon") as Button).disabled, "Gear stays locked in a run.")
@@ -290,6 +299,7 @@ func test_silver_asks_first_in_a_run_and_survives_kills_while_it_asks() -> void:
 	assert_not_null(_control("PackSalvageConfirmation"), "Kills move the revision, not the offer.")
 	var gold := _gold(_game)
 	await _click("ConfirmPackSalvage")
+	_assert_nothing_selected()
 	assert_false(_game._v101.inventory_ids().has(silver))
 	assert_gte(_gold(_game), gold + 2)
 	assert_string_contains(_feedback(), "+2 Gold, +2 Cogs")
@@ -314,8 +324,12 @@ func test_closing_the_pack_drops_the_offer_and_a_double_click_salvages_one_item(
 	var held := _pack_size()
 	await _tap(point)
 	assert_eq(_pack_size(), held - 1)
+	_assert_nothing_selected()
 	await _tap(point, true)
 	assert_eq(_pack_size(), held - 1, "The second half of a double click salvages nothing.")
+	await _tap(point)
+	await _tap(point)
+	assert_eq(_pack_size(), held - 1, "Nor do slower clicks: the player picked nothing else.")
 
 
 func test_tags_hide_on_defeat_return_on_retry_and_never_claim_a_loss() -> void:
@@ -359,5 +373,40 @@ func test_only_a_full_floor_pushes_an_item_out_and_the_note_says_it_is_lost() ->
 	chips.note_floor(FloorLoot.CAPACITY, 2)
 	assert_eq(chips.pack_loss_text(), "Pack full  ·  20 on the floor  ·  2 oldest lost")
 	chips.note_floor(0, 0)
+	assert_eq(chips.pack_loss_text(), "", "An emptied floor ends its note.")
+	chips.push_reward(0, 0, 100, {}, 0, 0, ToastChips.WARN_FLOOR)
 	chips.note_floor(1, 0)
 	assert_eq(chips.pack_loss_text(), "Pack full  ·  1 on the floor")
+
+
+## No drop on the floor: neither the text nor the note on screen may claim one.
+func _assert_no_floor_note(label: String) -> void:
+	assert_eq(_floor().size(), 0, label)
+	assert_eq(_pack_size(), PACK, label + ": the Pack is still full.")
+	assert_eq((_main.get("_toast_chips") as ToastChips).pack_loss_text(), "", label)
+	var note := (_main.get("_toast_strip") as Control).find_child("PackLoss", true, false) as Control
+	assert_false(note.is_visible_in_tree(), label)
+
+
+func test_return_then_start_claims_no_drops_on_the_empty_floor() -> void:
+	if not _guard():
+		return
+	await _launch(SIZES[0])
+	await _drop_to(1)
+	var note := (_main.get("_toast_strip") as Control).find_child("PackLoss", true, false) as Control
+	assert_string_contains((note.find_children("*", "Label", true, false)[0] as Label).text, "on the floor")
+	await _click("ReturnToMenu")
+	await _click("StartRun")
+	assert_eq(_game.app_state, MvpGame.AppState.RUNNING)
+	_assert_no_floor_note("After return and start")
+
+
+func test_an_area_change_claims_no_drops_on_the_empty_floor() -> void:
+	if not _guard():
+		return
+	await _launch(SIZES[0], PACK, false, 30, _boss_next)
+	await _drop_to(1)
+	assert_true(_win_until(_game, func() -> bool: return _game._running_area_id() != &"area_01", 40000),
+		"advance")
+	await _settle()
+	_assert_no_floor_note("In the new area")
