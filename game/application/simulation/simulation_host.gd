@@ -236,6 +236,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	if (spawn.lifesteal_bps != 0 or spawn.death_action != null) and (not _typed_attempt
 			or spawn.lifesteal_bps < 0 or spawn.lifesteal_bps > StatRegistry.BPS
 			or (spawn.death_action != null and (spawn.death_action.area_shape == null
+				or not spawn.death_action.impact_offsets.is_empty()
 				or not spawn.death_action.validate().is_valid()))):
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "on_hit_or_death",
 			"Lifesteal and death impacts are reserved for valid typed spawns.")
@@ -307,17 +308,22 @@ func _validate_bound_actions(spawn: ActorSpawn, diag: ValidationResult) -> Dicti
 	if not spawn.contributions.is_empty():
 		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Legacy contributions in typed attempt.")
 		return {}
-	return _detach_bound_actions(spawn.action_definitions, spawn.normal_action_id, diag)
+	return _detach_bound_actions(spawn.action_definitions, spawn.normal_action_id, spawn.team, diag)
 
 
-func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, diag: ValidationResult) -> Dictionary:
+func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, team: Combatant.Team,
+		diag: ValidationResult) -> Dictionary:
 	var definitions: Dictionary = {}
 	for def: ActionDef in actions:
 		if def == null or definitions.has(def.action_id):
 			diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Null or duplicate action.")
 			return {}
-		diag.merge(def.validate())
-		definitions[def.action_id] = def.duplicate_def()
+		var bound := def.duplicate_def()
+		# V101-D52: a player's caster-centred area is gated by its shape, not an authored range.
+		if team == Combatant.Team.PLAYER and bound.area_shape != null and bound.area_center_source:
+			bound.range_units = bound.area_reach_units()
+		diag.merge(bound.validate())
+		definitions[def.action_id] = bound
 	var normal: ActionDef = definitions.get(normal_id)
 	if normal == null or normal.category != ActionDef.NORMAL:
 		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Bound normal action required.")
@@ -767,7 +773,7 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 	if not can_prepare_weapon_rebind(actor):
 		return null
 	var diag := ValidationResult.new()
-	var detached := _detach_bound_actions(actions, normal_id, diag)
+	var detached := _detach_bound_actions(actions, normal_id, Combatant.Team.PLAYER, diag)
 	if not diag.is_valid():
 		return null
 	var installed: Dictionary = _bound_actions[actor.actor_id]

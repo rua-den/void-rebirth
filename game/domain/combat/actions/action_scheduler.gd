@@ -215,7 +215,8 @@ func take_missed() -> Array[ActionImpact]:
 ## authored windup unscaled, with the stats handed in. Null without a legal warning.
 func detached(def: ActionDef, source: ActorRef, target: ActorRef, stats: StatBlock,
 		center: Vector2, tick: int) -> ActionInstance:
-	if def == null or def.area_shape == null or stats == null or not def.validate().is_valid():
+	if (def == null or def.area_shape == null or stats == null or not def.impact_offsets.is_empty()
+			or not def.validate().is_valid()):
 		return null
 	var shape := def.area_shape.duplicate_shape()
 	shape.center = center
@@ -270,7 +271,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var area_telegraph: TelegraphedImpact = null
 	var area_zone: GroundZone = null
 	if action.definition.area_shape != null:
-		var minimum_warning := TelegraphedImpact.MIN_BOSS_WARNING_TICKS if action.definition.area_boss else TelegraphedImpact.MIN_WARNING_TICKS
+		var minimum_warning := TelegraphedImpact.minimum_warning_ticks(source.team, action.definition.area_boss)
 		if windup < minimum_warning:
 			return IntentRejection.INVALID_PAYLOAD
 		area_shape = action.definition.area_shape.duplicate_shape()
@@ -279,7 +280,8 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 			var aim := source.position.direction_to(target.position)
 			area_shape.facing = ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else source.facing)
 		var identity := StringName("%s/%d/%d" % [String(action.definition.action_id), source.actor_id(), _next_sequence])
-		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss)
+		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss,
+			source.team)
 		if area_telegraph == null:
 			return IntentRejection.INVALID_PAYLOAD
 		if action.definition.area_zone_duration_ticks > 0:
@@ -342,6 +344,9 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		release.impact_index = action.next_impact_index
 		action.next_impact_index += 1
 		action.released = action.next_impact_index == action.impact_ticks.size()
+		# V101-D52: same frozen geometry, a fresh one-shot schedule for each later impact.
+		if release.impact_index > 0 and action.area_telegraph != null:
+			release.area_telegraph = action.area_telegraph.repeat_at(tick)
 	release.released = true
 	var source := _find(action.source, combatants)
 	var target: Combatant = null

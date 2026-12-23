@@ -130,7 +130,11 @@ func test_validation_rejects_partial_ambiguous_and_overflow_inputs_without_coerc
 	assert_eq(ActionDamageMath.capture_total(def, _stat_block(9223372036854775807, 4), AttributeAllocation.STR, 19), -1)
 	assert_eq(ActionDamageMath.impact_share(32, 0, 0), -1)
 	assert_eq(ActionDamageMath.impact_share(32, 3, 3), -1)
-	assert_eq(ActionDamageMath.impact_share(32, 4, 0), -1)
+	assert_eq(ActionDamageMath.impact_share(32, ActionDef.MAX_IMPACTS + 1, 0), -1)
+	var shares := 0
+	for index: int in ActionDef.MAX_IMPACTS:
+		shares += ActionDamageMath.impact_share(32, ActionDef.MAX_IMPACTS, index)
+	assert_eq(shares, 32)
 	assert_eq(ActionDamageMath.impact_share(9223372036854775807, 3, 0), -1)
 	def.coefficient_bps = DamageRequest.MAX_COEFFICIENT_BPS
 	def.supplemental_coefficient_bps = DamageRequest.MAX_COEFFICIENT_BPS
