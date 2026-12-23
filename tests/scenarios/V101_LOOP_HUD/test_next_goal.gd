@@ -264,6 +264,15 @@ func test_a_late_claim_starts_a_new_toast_and_titles_are_kept() -> void:
 	assert_eq(toast.current(2 * ToastModel.HOLD_MSEC), {})
 
 
+func test_toast_is_described_once_per_change() -> void:
+	var toast := ToastModel.new()
+	toast.push(_claim("Salvage 3 items"), 0)
+	var first := toast.current(0)
+	assert_true(is_same(toast.current(16), first))
+	toast.push(_claim("Collect 30 gold"), 32)
+	assert_eq(toast.current(32)["title"], "2 bounties claimed")
+
+
 func test_every_merged_milestone_is_shown_by_name_with_its_sp_and_title() -> void:
 	var toast := ToastModel.new()
 	var clear := _milestone("First clear: Ashen Outskirts", 150, "Cleared: Ashen Outskirts")

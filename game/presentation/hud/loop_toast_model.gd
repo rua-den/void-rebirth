@@ -12,6 +12,8 @@ const KINDS: Array[String] = ["bounty_claimed", "milestone_unlocked"]
 var _queue: Array[Dictionary] = []
 var _revision: int = 0
 var _held: bool = false
+var _view: Dictionary = {}
+var _described: int = -1
 
 
 ## True when the event was a claim or a milestone.
@@ -93,7 +95,10 @@ func current(now_msec: int) -> Dictionary:
 			entry["shown"] = now_msec
 			_revision += 1
 		if now_msec - int(entry["shown"]) < HOLD_MSEC:
-			return _describe(entry)
+			if _described != _revision: # Asked every frame; built only after a change.
+				_described = _revision
+				_view = _describe(entry)
+			return _view
 		_queue.pop_front()
 		_revision += 1
 	return {}
