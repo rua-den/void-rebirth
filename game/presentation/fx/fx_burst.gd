@@ -17,6 +17,8 @@ const GRAVITY: float = 900.0
 ## stays this far above the feet, with its cue centred no lower than ALOFT_HEIGHT.
 const ALOFT_CLEARANCE: float = 10.0
 const ALOFT_HEIGHT: float = 48.0
+## Share of full strength that every flash and additive light keeps under reduced effects.
+const REDUCED_LIGHT: float = 0.45
 
 
 ## Normal-blend pass: the crisp shapes, with dark edges so they read on a white hit flash.
@@ -45,27 +47,34 @@ static func glow(canvas: Object, e: FxEffect, reduced: bool) -> void:
 		return
 	var p: float = e.progress()
 	var t: float = p * e.ttl
+	var k: float = light(reduced)
 	match e.kind:
 		FxEffect.Kind.HIT_FLASH:
+			# Its intensity is already set for the mode when the flash is spawned.
 			var a: float = e.intensity * (1.0 - p) * (1.0 - p)
 			_halo(canvas, e.pos, 40.0 * e.size, 40.0 * e.size, _a(e.color, a * 0.6))
 			Batch.disc(canvas, e.pos, 13.0 * e.size, _a(e.accent, a * 0.45))
 		FxEffect.Kind.SPARK:
-			_halo(canvas, e.pos, 30.0 * e.size, 30.0 * e.size, _a(e.color, 0.55 * exp(-t / 0.06)))
+			_halo(canvas, e.pos, 30.0 * e.size, 30.0 * e.size, _a(e.color, k * 0.55 * exp(-t / 0.06)))
 		FxEffect.Kind.CAST:
-			_cast(canvas, e)
+			_cast(canvas, e, k)
 		FxEffect.Kind.SKILL_CAST:
 			var charge: float = sin(PI * p)
 			var release: float = clampf((p - 0.5) * 2.0, 0.0, 1.0)
-			_halo(canvas, e.pos + Vector2(0.0, e.floor_drop), 46.0, 46.0 * SQUASH, _a(e.color, 0.4 * charge))
-			_halo(canvas, e.pos, 34.0, 34.0, _a(e.color, 0.5 * release * (1.0 - release) * 4.0))
+			_halo(canvas, e.pos + Vector2(0.0, e.floor_drop), 46.0, 46.0 * SQUASH, _a(e.color, k * 0.4 * charge))
+			_halo(canvas, e.pos, 34.0, 34.0, _a(e.color, k * 0.5 * release * (1.0 - release) * 4.0))
 		FxEffect.Kind.DEATH_BURST:
-			_death_light(canvas, e, p, t)
+			_death_light(canvas, e, p, t, k)
 		FxEffect.Kind.LEVEL_RING:
-			_level_light(canvas, e, p)
+			_level_light(canvas, e, p, k)
 		FxEffect.Kind.TEXT when e.variant == 1:
 			var bloom: float = exp(-t / 0.22)
-			_halo(canvas, label_position(e) + Vector2(0.0, -7.0), 110.0, 24.0, _a(e.accent, 0.55 * bloom))
+			_halo(canvas, label_position(e) + Vector2(0.0, -7.0), 110.0, 24.0, _a(e.accent, k * 0.55 * bloom))
+
+
+## Strength factor for a flash or light under the current setting.
+static func light(reduced: bool) -> float:
+	return REDUCED_LIGHT if reduced else 1.0
 
 
 ## Where a reward label sits at its current age.
@@ -95,6 +104,7 @@ static func _hit(canvas: Object, e: FxEffect, reduced: bool) -> void:
 	var aim: float = e.to.angle() if e.to.length_squared() > 0.000001 else 0.0
 	var fade: float = FxPainter.fade_out(p, 0.45)
 	var k: float = e.size * (0.9 if reduced else 1.0)
+	var flash: float = light(reduced)
 	for i: int in (7 if reduced else 11):
 		var angle: float = aim + (FxPainter.hash01(e.seed_value, i) - 0.5) * 1.7
 		var speed: float = (220.0 + FxPainter.hash01(e.seed_value, i + 17) * 260.0) * e.size
@@ -108,12 +118,12 @@ static func _hit(canvas: Object, e: FxEffect, reduced: bool) -> void:
 		var state := shard_state(e.pos, velocity, e.pos.y + e.floor_drop, t)
 		_diamond(canvas, Vector2(state.x, state.y), state.z * 14.0 + float(i), 4.6 * k, 2.4 * k, _a(e.color, fade))
 	if t < 0.035:
-		_cross(canvas, e.pos, aim, k, 1.0, 1.0, e.color, 1.0)
+		_cross(canvas, e.pos, aim, k, 1.0, 1.0, e.color, flash)
 	elif t < 0.075:
-		_cross(canvas, e.pos, aim, k, 1.22, 0.55, e.color, 1.0)
+		_cross(canvas, e.pos, aim, k, 1.22, 0.55, e.color, flash)
 	elif t < 0.12:
 		var dir := Vector2.from_angle(aim)
-		_blade(canvas, e.pos + dir * 22.0 * k, aim, 40.0 * k, 2.2, _a(e.color, 0.9))
+		_blade(canvas, e.pos + dir * 22.0 * k, aim, 40.0 * k, 2.2, _a(e.color, 0.9 * flash))
 	var core: float = 10.0 * k * (1.0 - FxPainter.ease_in(clampf(t / 0.09, 0.0, 1.0)))
 	if core > 0.5:
 		_diamond(canvas, e.pos, aim, core * 1.45, core * 1.2, _a(VoidTokens.OUTLINE, 0.7))
@@ -179,7 +189,7 @@ static func _death(canvas: Object, e: FxEffect, reduced: bool) -> void:
 				var at: Vector2 = e.pos + Vector2(sin(lag * 11.0 + e.seed_value % 7) * 9.0, -14.0 - 85.0 * lag)
 				_diamond(canvas, at, -PI * 0.5, 7.0 - i * 1.6, 4.0 - i * 0.9, _a(VoidTokens.ENEMY_EYE, fade * (1.0 - 0.28 * i)))
 	if t < 0.06:
-		_cross(canvas, e.pos, -0.3, 0.8 * e.size, 1.0 + t * 4.0, 1.0 - t * 8.0, VoidTokens.INK, 0.85 if reduced else 1.0)
+		_cross(canvas, e.pos, -0.3, 0.8 * e.size, 1.0 + t * 4.0, 1.0 - t * 8.0, VoidTokens.INK, light(reduced))
 
 
 ## Where the cue of a burst that keeps off the floor is centred: body height.
@@ -207,22 +217,22 @@ static func _death_aloft(canvas: Object, e: FxEffect, reduced: bool) -> void:
 		_diamond(canvas, at, angle, long, long * 0.5, _a(fill, fade))
 	if t < 0.06:
 		var k: float = minf(0.8 * e.size, (lowest - centre.y) / 32.0)
-		_cross(canvas, centre, -0.3, k, 1.0 + t * 4.0, 1.0 - t * 8.0, VoidTokens.INK, 0.85 if reduced else 1.0)
+		_cross(canvas, centre, -0.3, k, 1.0 + t * 4.0, 1.0 - t * 8.0, VoidTokens.INK, light(reduced))
 
 
-static func _death_light(canvas: Object, e: FxEffect, p: float, t: float) -> void:
+static func _death_light(canvas: Object, e: FxEffect, p: float, t: float, k: float) -> void:
 	if e.intensity <= 0.0:
 		var centre: Vector2 = aloft_centre(e)
 		var tall: float = minf(40.0 * e.size, e.pos.y + e.floor_drop - ALOFT_CLEARANCE - centre.y)
-		_halo(canvas, centre, 40.0 * e.size, tall, _a(e.accent, 0.65 * exp(-t / 0.09)))
+		_halo(canvas, centre, 40.0 * e.size, tall, _a(e.accent, k * 0.65 * exp(-t / 0.09)))
 		return
-	_halo(canvas, e.pos, 40.0 * e.size, 40.0 * e.size, _a(e.accent, 0.65 * exp(-t / 0.09)))
+	_halo(canvas, e.pos, 40.0 * e.size, 40.0 * e.size, _a(e.accent, k * 0.65 * exp(-t / 0.09)))
 	if e.variant != 2:
 		return
 	var floor_at := e.pos + Vector2(0.0, e.floor_drop)
 	var life: float = clampf(t / 0.45, 0.0, 1.0)
-	_pillar(canvas, floor_at, 26.0 * (1.0 - 0.7 * life), 190.0 * FxPainter.ease_out(life), _a(e.accent, 0.75 * (1.0 - life)))
-	_halo(canvas, floor_at, 85.0, 85.0 * SQUASH, _a(e.accent, 0.5 * (1.0 - p) * e.intensity))
+	_pillar(canvas, floor_at, 26.0 * (1.0 - 0.7 * life), 190.0 * FxPainter.ease_out(life), _a(e.accent, k * 0.75 * (1.0 - life)))
+	_halo(canvas, floor_at, 85.0, 85.0 * SQUASH, _a(e.accent, k * 0.5 * (1.0 - p) * e.intensity))
 
 
 static func _broken_ring(canvas: Object, at: Vector2, t: float, reach: float, color: Color, seed_value: int, reduced: bool) -> void:
@@ -239,11 +249,12 @@ static func _broken_ring(canvas: Object, at: Vector2, t: float, reach: float, co
 # --- cast ----------------------------------------------------------------------------------------
 
 ## Projectile release: a short muzzle cross along the shot and a ring breaking outward.
-static func _cast(canvas: Object, e: FxEffect) -> void:
+static func _cast(canvas: Object, e: FxEffect, k: float) -> void:
 	var p: float = e.progress()
 	var a: float = FxPainter.fade_out(p, 0.3)
 	var aim: float = e.to.angle() if e.to.length_squared() > 0.000001 else 0.0
-	_halo(canvas, e.pos, 26.0, 26.0, _a(VoidTokens.MAGE_ACCENT, 0.55 * (1.0 - p)))
+	a *= k
+	_halo(canvas, e.pos, 26.0, 26.0, _a(VoidTokens.MAGE_ACCENT, k * 0.55 * (1.0 - p)))
 	_blade(canvas, e.pos, aim, 34.0 * (1.0 - 0.4 * p), 6.0 * (1.0 - p), _a(VoidTokens.INK, a))
 	_blade(canvas, e.pos, aim + PI * 0.5, 17.0, 4.0 * (1.0 - p), _a(VoidTokens.MAGE_GLOW, a))
 	_blade(canvas, e.pos, aim - PI * 0.5, 17.0, 4.0 * (1.0 - p), _a(VoidTokens.MAGE_GLOW, a))
@@ -283,13 +294,13 @@ static func _skill_cast(canvas: Object, e: FxEffect, reduced: bool) -> void:
 # --- milestones ----------------------------------------------------------------------------------
 
 ## Two thin light columns on the flanks; the middle stays clear so the character is never covered.
-static func _level_light(canvas: Object, e: FxEffect, p: float) -> void:
+static func _level_light(canvas: Object, e: FxEffect, p: float, light_share: float) -> void:
 	var k: float = maxf(e.size, 0.5)
 	var rise: float = FxPainter.ease_out(clampf(p / 0.3, 0.0, 1.0))
-	var a: float = 0.65 * FxPainter.fade_out(p, 0.3)
+	var a: float = light_share * 0.65 * FxPainter.fade_out(p, 0.3)
 	for side: float in [-1.0, 1.0]:
 		_pillar(canvas, e.pos + Vector2(side * 40.0 * k, 0.0), 12.0 * k, 185.0 * k * rise, _a(VoidTokens.GOLD_BRIGHT, a))
-	_halo(canvas, e.pos, 80.0 * k, 80.0 * k * SQUASH, _a(VoidTokens.GOLD, 0.7 * FxPainter.fade_out(p, 0.0)))
+	_halo(canvas, e.pos, 80.0 * k, 80.0 * k * SQUASH, _a(VoidTokens.GOLD, light_share * 0.7 * FxPainter.fade_out(p, 0.0)))
 
 
 static func _level_glints(canvas: Object, e: FxEffect, reduced: bool) -> void:

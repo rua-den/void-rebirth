@@ -179,9 +179,18 @@ func test_death_diamond_vertices_skip_degenerate_and_keep_normal_triangles() -> 
 
 class Recorder extends RefCounted:
 	var shapes: Array[PackedVector2Array] = []
+	var colors: Array[PackedColorArray] = []
 
-	func draw_primitive(points: PackedVector2Array, _colors: PackedColorArray, _uvs: PackedVector2Array, _texture: Texture2D) -> void:
+	func draw_primitive(points: PackedVector2Array, tints: PackedColorArray, _uvs: PackedVector2Array, _texture: Texture2D) -> void:
 		shapes.append(points.duplicate())
+		colors.append(tints.duplicate())
+
+	func peak_alpha() -> float:
+		var peak: float = 0.0
+		for tints: PackedColorArray in colors:
+			for tint: Color in tints:
+				peak = maxf(peak, tint.a)
+		return peak
 
 
 func _live_of(kind: FxEffect.Kind) -> Array[FxEffect]:
@@ -383,6 +392,82 @@ func test_burst_geometry_is_deterministic_bounded_and_visible_in_reduced_mode() 
 		var expired := Recorder.new()
 		FxBurst.shapes(expired, e, false)
 		assert_eq(expired.shapes.size(), 0)
+
+
+func _burst_record(kind: FxEffect.Kind, variant: int, age: float) -> FxEffect:
+	var e := FxEffect.new()
+	e.kind = kind
+	e.variant = variant
+	e.ttl = 1.0
+	e.age = age
+	e.color = Color(0.9, 0.5, 0.1)
+	e.accent = Color(0.3, 0.6, 1.0)
+	e.seed_value = 4242
+	e.floor_drop = 40.0
+	e.to = Vector2.RIGHT
+	e.text = "Iron Sword"
+	return e
+
+
+func test_reduced_effects_draw_every_burst_light_at_the_shared_lower_level() -> void:
+	assert_between(FxBurst.REDUCED_LIGHT, 0.2, 0.7, "clearly lower, still readable")
+	# Every kind with a light pass whose alpha does not come from the record's intensity.
+	var cases: Array = [[FxEffect.Kind.SPARK, 0, 0.01], [FxEffect.Kind.CAST, 0, 0.1],
+		[FxEffect.Kind.SKILL_CAST, 0, 0.75], [FxEffect.Kind.DEATH_BURST, 0, 0.01],
+		[FxEffect.Kind.DEATH_BURST, 2, 0.1], [FxEffect.Kind.LEVEL_RING, 0, 0.1], [FxEffect.Kind.TEXT, 1, 0.05]]
+	for spec: Array in cases:
+		var e: FxEffect = _burst_record(spec[0], spec[1], spec[2])
+		var full := Recorder.new()
+		var reduced := Recorder.new()
+		FxBurst.glow(full, e, false)
+		FxBurst.glow(reduced, e, true)
+		assert_gt(full.peak_alpha(), 0.0, "kind %d has light" % e.kind)
+		assert_eq(reduced.colors.size(), full.colors.size(), "kind %d keeps its light" % e.kind)
+		for i: int in mini(full.colors.size(), reduced.colors.size()):
+			for v: int in full.colors[i].size():
+				assert_almost_eq(reduced.colors[i][v].a, full.colors[i][v].a * FxBurst.REDUCED_LIGHT, 0.001,
+					"kind %d variant %d" % [e.kind, e.variant])
+
+
+func test_reduced_effects_dim_the_hit_and_kill_flashes_but_keep_their_core() -> void:
+	# Ages inside the three cross beats of a hit and the pop of a kill, ordinary and volatile.
+	var cases: Array = [[FxEffect.Kind.SPARK, 0, 0.01, 1.0], [FxEffect.Kind.SPARK, 0, 0.05, 1.0],
+		[FxEffect.Kind.DEATH_BURST, 0, 0.01, 1.0],
+		[FxEffect.Kind.DEATH_BURST, 2, 0.01, 0.0]]
+	for spec: Array in cases:
+		var e: FxEffect = _burst_record(spec[0], spec[1], spec[2])
+		e.intensity = spec[3]
+		var tint: Color = e.color.lightened(0.45) if e.kind == FxEffect.Kind.SPARK else VoidTokens.INK.lightened(0.45)
+		var full := Recorder.new()
+		var reduced := Recorder.new()
+		FxBurst.shapes(full, e, false)
+		FxBurst.shapes(reduced, e, true)
+		var full_peak: float = _peak_of(full, tint)
+		assert_gt(full_peak, 0.8, "full flash, age %.2f" % e.age)
+		assert_almost_eq(_peak_of(reduced, tint), full_peak * FxBurst.REDUCED_LIGHT, 0.001, "kind %d age %.2f" % [e.kind, e.age])
+		assert_gt(reduced.peak_alpha(), 0.9, "sparks, core or shards still read")
+
+
+func test_reduced_effects_dim_the_lingering_hit_blade() -> void:
+	# The third beat shares its colour with the sparks, so look for its own alpha (0.9 at full).
+	var e: FxEffect = _burst_record(FxEffect.Kind.SPARK, 0, 0.1)
+	for spec: Array in [[false, 0.9], [true, 0.9 * FxBurst.REDUCED_LIGHT]]:
+		var canvas := Recorder.new()
+		FxBurst.shapes(canvas, e, spec[0])
+		var found: bool = false
+		for tints: PackedColorArray in canvas.colors:
+			found = found or (Color(tints[0], 1.0).is_equal_approx(e.color) and absf(tints[0].a - float(spec[1])) < 0.001)
+		assert_true(found, "reduced %s" % spec[0])
+
+
+## Strongest alpha drawn in one colour.
+func _peak_of(canvas: Recorder, color: Color) -> float:
+	var peak: float = 0.0
+	for tints: PackedColorArray in canvas.colors:
+		for tint: Color in tints:
+			if Color(tint, 1.0).is_equal_approx(Color(color, 1.0)):
+				peak = maxf(peak, tint.a)
+	return peak
 
 
 func test_registered_raster_cue_gets_no_added_burst() -> void:
