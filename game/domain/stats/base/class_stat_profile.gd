@@ -7,6 +7,11 @@ var profile_id: StringName = &""
 var fixture_label: StringName = &""
 var base: StatBlock = StatBlock.new()
 var growth: StatBlock = StatBlock.new()
+## Optional class growth (V101-D48). `promoted_growth_x2` is twice the per-level value, so half
+## points stay integers. It applies from `promoted_from_level`; `growth` applies below it.
+## Both unset (null and 0) for every profile that is not promoted.
+var promoted_growth_x2: StatBlock = null
+var promoted_from_level: int = 0
 
 
 static func create(
@@ -21,7 +26,7 @@ static func create(
 
 
 func duplicate_profile() -> ClassStatProfile:
-	return ClassStatProfile.create(profile_id, fixture_label, base, growth)
+	return _keep_promotion(ClassStatProfile.create(profile_id, fixture_label, base, growth))
 
 
 func validate() -> ValidationResult:
@@ -33,9 +38,36 @@ func validate() -> ValidationResult:
 	result.merge(growth.validate_nonnegative(source, "growth"))
 	if base.max_hp < 1:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, source, "base.max_hp", "Base max HP must be positive.")
+	if promoted_growth_x2 == null:
+		if promoted_from_level != 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "promoted_from_level",
+				"A promotion level needs promoted growth.")
+		return result
+	result.merge(promoted_growth_x2.validate_nonnegative(source, "promoted_growth_x2"))
+	if promoted_growth_x2.move_speed != 0.0:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "promoted_growth_x2.move_speed",
+			"Promoted growth holds integer stats only.")
+	if promoted_from_level < 2:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "promoted_from_level",
+			"Promoted growth starts above level 1.")
 	return result
 
 
 ## Detached copy of this profile with the supplied per-level growth (base stays unchanged).
 func with_growth(p_growth: StatBlock) -> ClassStatProfile:
-	return ClassStatProfile.create(profile_id, fixture_label, base, p_growth)
+	return _keep_promotion(ClassStatProfile.create(profile_id, fixture_label, base, p_growth))
+
+
+## Detached copy of this profile with class growth from `p_from_level` on.
+func with_promoted_growth(p_growth_x2: StatBlock, p_from_level: int) -> ClassStatProfile:
+	var copy := duplicate_profile()
+	copy.promoted_growth_x2 = p_growth_x2.duplicate_block() if p_growth_x2 != null else null
+	copy.promoted_from_level = p_from_level
+	return copy
+
+
+func _keep_promotion(copy: ClassStatProfile) -> ClassStatProfile:
+	if promoted_growth_x2 != null:
+		copy.promoted_growth_x2 = promoted_growth_x2.duplicate_block()
+	copy.promoted_from_level = promoted_from_level
+	return copy

@@ -3,6 +3,8 @@ extends RefCounted
 ## The single final-stat entry point (D15-h). F11 (equipment) and F12 (level) feed it level and
 ## StatContribution inputs; nothing else computes final stats.
 ##   base    = class_base_S + per_level_S * (level - 1)
+##   A promoted profile (V101-D48) stops per_level_S at promoted_from_level - 1 and adds
+##   floor(x2_S * (level - promoted_from_level + 1) / 2) from there on.
 ##   final_S = ((base + sum flat_S) * (100 + sum pct_S)) / 100   (floor, non-negative ints)
 ##   clamps: max_hp >= 1, attack >= 1, defense >= 0. Speed/range are not modified here.
 
@@ -56,11 +58,10 @@ static func calculate(
 		pct_hp += contribution.pct.max_hp
 		pct_atk += contribution.pct.attack
 		pct_def += contribution.pct.defense
-	var steps: int = level - 1
 	return StatBlock.create(
-		maxi(1, _final(profile.base.max_hp + profile.growth.max_hp * steps, flat_hp, pct_hp)),
-		maxi(1, _final(profile.base.attack + profile.growth.attack * steps, flat_atk, pct_atk)),
-		maxi(0, _final(profile.base.defense + profile.growth.defense * steps, flat_def, pct_def))
+		maxi(1, _final(_at_level(profile, StatRegistry.MAX_HP, level), flat_hp, pct_hp)),
+		maxi(1, _final(_at_level(profile, StatRegistry.PHYSICAL_ATK, level), flat_atk, pct_atk)),
+		maxi(0, _final(_at_level(profile, StatRegistry.PHYSICAL_DEF, level), flat_def, pct_def))
 	)
 
 
@@ -89,6 +90,24 @@ static func scale_for_wave(
 	)
 
 
+## Profile value of one integer stat at `level`, before contributions. The promoted part is
+## floored once over all promoted levels, so a half point lands on every second level.
+@warning_ignore("integer_division")
+static func _at_level(profile: ClassStatProfile, stat_id: StringName, level: int) -> int:
+	var steps: int = _growth_steps(profile, level)
+	var value: int = profile.base.get_integer(stat_id) + profile.growth.get_integer(stat_id) * steps
+	if profile.promoted_growth_x2 != null:
+		value += profile.promoted_growth_x2.get_integer(stat_id) * (level - 1 - steps) / 2
+	return value
+
+
+## Levels above 1 that use `growth`; a promoted profile stops before its promotion level.
+static func _growth_steps(profile: ClassStatProfile, level: int) -> int:
+	if profile.promoted_growth_x2 == null:
+		return level - 1
+	return mini(level, profile.promoted_from_level - 1) - 1
+
+
 @warning_ignore("integer_division")
 static func _final(base_value: int, flat: int, pct: int) -> int:
 	return _final_scaled(base_value, flat, pct, 100)
@@ -115,6 +134,8 @@ static func calculate_v101(
 	issues.merge(profile.validate())
 	_validate_v101_block(profile.base, false, source, "base", issues)
 	_validate_v101_block(profile.growth, true, source, "growth", issues)
+	if profile.promoted_growth_x2 != null:
+		_validate_v101_block(profile.promoted_growth_x2, true, source, "promoted_growth_x2", issues)
 	if level < MIN_LEVEL or level > MAX_V101_LEVEL:
 		issues.add(ValidationResult.CODE_OUT_OF_RANGE, source, "level", "Outside playable pilot bounds.")
 	if contributions.size() > MAX_V101_CONTRIBUTIONS:
@@ -136,12 +157,11 @@ static func calculate_v101(
 	for row: TypedStatContribution in contributions:
 		var sums: Dictionary = flat if row.modifier_kind == StatRegistry.FLAT else pct
 		sums[row.stat_id] = int(sums.get(row.stat_id, 0)) + row.value
-	var steps: int = level - 1
+	var steps: int = _growth_steps(profile, level)
 	var result := StatBlock.new()
 	for id: StringName in StatRegistry.INTEGER_IDS:
-		var base_value: int = profile.base.get_integer(id) + profile.growth.get_integer(id) * steps
 		var resolved := _final_scaled(
-			base_value, int(flat.get(id, 0)), int(pct.get(id, 0)), StatRegistry.BPS
+			_at_level(profile, id, level), int(flat.get(id, 0)), int(pct.get(id, 0)), StatRegistry.BPS
 		)
 		result.set_integer(id, clampi(resolved, StatRegistry.min_integer(id), StatRegistry.max_integer(id)))
 	result.move_speed = clampf(
