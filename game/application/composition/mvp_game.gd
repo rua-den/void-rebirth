@@ -423,7 +423,7 @@ func get_read_model() -> Dictionary:
 			model["w2_rank1_read_only"] = false # Presentation still reads it (V101-D54 opens Rank I).
 			model["rank_id"] = String(row.get("rank_id", ""))
 			model["profession"] = String(row.get("class_id", ""))
-			if _first_advancement_menu():
+			if _first_advancement_menu() and _v101.has_selected_base(): # A class is chosen once.
 				model["w2_rank1_scope"] = _first_advancement_scope()
 		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_playable():
 			model["attribute_allocations"] = row["attribute_allocations"]
