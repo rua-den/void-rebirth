@@ -8,7 +8,7 @@ const Trial = preload("res://game/content/definitions/v101_w2_trial_weapon_defin
 func test_all_five_normal_policies_use_existing_lanes_and_owner_timing() -> void:
 	var neutral := {
 		&"sword": [30.0, 12, 30, 30, 10000, ActionDef.MELEE],
-		&"slingshot": [280.0, 12, 36, 36, 8500, ActionDef.PROJECTILE],
+		&"slingshot": [280.0, 12, 36, 36, 9500, ActionDef.PROJECTILE],
 		&"wand": [300.0, 12, 30, 30, 10000, ActionDef.PROJECTILE],
 		&"gloves": [30.0, 10, 33, 33, 11000, ActionDef.MELEE],
 		&"dagger": [35.0, 8, 24, 24, 8000, ActionDef.MELEE],

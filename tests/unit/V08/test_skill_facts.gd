@@ -22,7 +22,7 @@ func test_every_base_family_has_numbers_from_authored_content() -> void:
 
 
 func test_known_authored_values_render_as_expected() -> void:
-	assert_eq(Facts.for_family(&"slingshot")["normal"]["number"], "85%")
+	assert_eq(Facts.for_family(&"slingshot")["normal"]["number"], "95%")
 	assert_eq(Facts.for_family(&"gloves")["active"]["number"], "4s")
 	assert_eq(Facts.for_family(&"wand")["active"]["number"], "2.5s")
 	assert_eq(Facts.for_family(&"gloves")["passive"]["number"], "+5% VIT")

@@ -130,7 +130,7 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 		&"sword", &"wand":
 			action = _w1_action(family, 0)
 		&"slingshot":
-			action = _new_action(family, false, _SLING_RANGE, 8500, 12, 36, 36)
+			action = _new_action(family, false, _SLING_RANGE, 9500, 12, 36, 36)
 			_set_sling_flight(action)
 		&"gloves":
 			action = _new_action(family, false, 30.0, 11000, 10, 33, 33)

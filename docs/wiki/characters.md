@@ -13,7 +13,7 @@ Base timings below use 60 simulation ticks per second at 1× with neutral speed 
 | Weapon → profession | Reach (world units) | Normal / base interval | Weapon skill / base cooldown | Passive while held |
 |---|---:|---|---|---|
 | Sword → Warrior | 30 | 100% physical, single-target slash / 30 ticks | 180% Physical ATK / 3 s | +5 flat Physical ATK |
-| Slingshot → Archer | 280 | 85% physical, straight projectile / 36 ticks | 3 shots × 110% Physical ATK each / 3 s | +5% attack speed |
+| Slingshot → Archer | 280 | 95% physical, straight projectile / 36 ticks | 3 shots × 110% Physical ATK each / 3 s | +5% attack speed |
 | Wand → Wizard | 300 | 100% magic, locked projectile / 30 ticks | 185% Magic ATK / 2.5 s | +5 flat Magic ATK |
 | Gloves → Brawler | 30 | 110% physical, forward punch / 33 ticks | 120% Physical ATK + 20% effective STR / 4 s | +5% VIT and +3% STR |
 | Dagger → Assassin | 35 | 80% physical, overhead cut / 24 ticks | 160% Physical ATK + 10% effective AGI **in total**, split across 3 strikes / 4 s | +5% AGI |

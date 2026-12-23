@@ -112,7 +112,7 @@ Timing columns: **impact/release tick** and **end tick** from action start, at n
 | sword | Warrior | trial | melee contact | 30 | 12 / 30 | 30 | 10,000 | Physical | attack | STR | locked (W1): cancel windows 5–6, 15–16 |
 | saber | Warrior |  | cone 70°, 45 u, max 3 | 45 | 14 / 33 | 33 | 9,000 each | Physical | attack | STR | N1 |
 | hammer | Warrior |  | melee contact | 40 | 22 / 48 | 48 | 16,000 | Physical | attack | STR |  |
-| slingshot | Archer | trial | straight projectile, first contact, 420 u/s, r 3, TTL 81 | 280 | 12 / 36 | 36 | 8,500 | Physical | attack | AGI | locked (W2) |
+| slingshot | Archer | trial | straight projectile, first contact, 420 u/s, r 3, TTL 81 | 280 | 12 / 36 | 36 | 9,500 | Physical | attack | AGI | W2 lock, buffed 2026-12-23 (V101-D40) |
 | bow | Archer |  | straight projectile, first contact, 520 u/s, r 3 | 360 | 14 / 40 | 40 | 9,500 | Physical | attack | AGI |  |
 | crossbow | Archer |  | straight projectile, first contact, 600 u/s, r 4 | 320 | 20 / 60 | 60 | 15,000 | Physical | attack | STR |  |
 | wand | Wizard | trial | guided projectile, 300 u/s, r 8, expiry 61 | 300 | 12 / 30 | 30 | 10,000 | Magic | cast | INT | locked (W1) |
