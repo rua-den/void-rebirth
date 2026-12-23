@@ -783,6 +783,20 @@
       "scripts": [
         "tests/integration/V101_LOOP_RANK1/test_rank1_play.gd"
       ]
+    },
+    {
+      "id": "V101_LOOP_STATUS",
+      "scripts": [
+        "tests/unit/V101_LOOP_STATUS/test_status_def.gd",
+        "tests/unit/V101_LOOP_STATUS/test_actor_statuses.gd",
+        "tests/integration/V101_LOOP_STATUS/test_status_host.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_SKILLS_TX",
+      "scripts": [
+        "tests/integration/V101_LOOP_SKILLS/test_skill_transaction.gd"
+      ]
     }
   ]
 }
