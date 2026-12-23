@@ -426,6 +426,8 @@ func menu_salvage_pack(id: StringName, expected_character: StringName, expected_
 
 ## Salvage during a run: one in-memory publication, written by the next normal checkpoint.
 ## The item never leaves the Pack without its payout, and no live stat depends on a Pack item.
+## The last-weapon guard still runs, but cannot trigger here: a run needs an equipped weapon,
+## which counts as the remaining one and cannot be salvaged.
 func run_salvage_pack(id: StringName, expected_character: StringName, diag: ValidationResult) -> bool:
 	_settle()
 	if not diag.is_valid() or not _run_writable():
@@ -604,7 +606,7 @@ func pick_up_floor_loot(floor_ids: Array[int], diag: ValidationResult) -> Dictio
 ## receipt says the full Pack refused it and the authored rolls still make a valid item.
 func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
 		events: Array[Dictionary]) -> void:
-	if lost == null:
+	if lost == null or lost.entries().is_empty():
 		return
 	var positions: Dictionary = {}
 	for event: SimEvent in step.events:

@@ -97,7 +97,6 @@ func test_full_pack_drop_stays_on_the_floor_with_its_exact_roll() -> void:
 	assert_eq(receipts[0]["loot_quality_id"], entry["quality_id"])
 	assert_false(receipts[0].has("main") or receipts[0].has("affixes"), "Rolls stay private.")
 	assert_eq(entry.keys(), ["floor_id", "template_id", "quality_id", "family_id", "slot_id", "position"])
-	assert_ne(entry["position"], Vector2.ZERO)
 	assert_eq(_counter(game), counter, "A floor item spends no ID.")
 	assert_eq(_pack(game).size(), PACK)
 	var full := game.pick_up_floor_loot(entry["floor_id"])
@@ -354,3 +353,195 @@ func test_capturing_a_lost_offer_changes_neither_the_batch_nor_the_draws() -> vo
 	assert_eq(results[0]["events"], results[1]["events"])
 	assert_eq(results[0]["rng_state"], results[1]["rng_state"])
 	assert_gt(lost.entries().size(), 0)
+
+
+func test_a_floor_entry_lies_where_its_enemy_died() -> void:
+	if not _guard():
+		return
+	var game := _with_pack(_boot())
+	_start(game)
+	var checked: Array[Vector2] = []
+	for index: int in 40000:
+		if checked.size() >= 3 or game.app_state != MvpGame.AppState.RUNNING:
+			break
+		var target: CombatantSnapshot = null
+		for actor: CombatantSnapshot in game.snapshot().actors:
+			if actor.team == Combatant.Team.ENEMY:
+				target = actor
+				break
+		var floor_before := _floor(game).size()
+		var rewards_before := _count_events("enemy_reward")
+		if target != null:
+			_strike(game, game._player, target.actor.actor)
+		game.step()
+		game.advance_loop(0.0)
+		if target != null and _floor(game).size() == floor_before + 1 \
+				and _count_events("enemy_reward") == rewards_before + 1:
+			assert_eq(_floor(game).back()["position"], target.actor.position)
+			checked.append(target.actor.position)
+	assert_eq(checked.size(), 3, "Three drops with a known victim.")
+	assert_true(checked.any(func(position: Vector2) -> bool: return position != checked[0]))
+	game.return_to_menu()
+
+
+## Everything a refused command must leave alone.
+func _holdings(game: MvpGame) -> Dictionary:
+	var row := _row(game)
+	return {"pack": row["inventory"].duplicate(), "wallet": row["wallet"].duplicate(),
+		"floor": _floor(game), "counter": _counter(game), "revision": game._v101.revision()}
+
+
+func _try_all_commands(game: MvpGame, seen: Array) -> void:
+	var before := _holdings(game)
+	if before["floor"].is_empty():
+		return
+	var victim := _bronze_in_pack(game)[0]
+	seen.append([game.pick_up_floor_loot(before["floor"][0]["floor_id"]).reason,
+		game.pick_up_all_floor_loot().reason, _salvage_now(game, victim).reason])
+	assert_eq(_holdings(game), before)
+
+
+const BUSY := [&"invalid_state", &"invalid_state", &"run_transition_busy"]
+
+
+func test_commands_from_a_reward_listener_are_refused() -> void:
+	if not _guard():
+		return
+	var game := _with_pack(_boot())
+	_start(game)
+	_drop_to(game, 1)
+	# One free place, so a command that got through would change something.
+	assert_true(_salvage_now(game, _bronze_in_pack(game)[0]).accepted)
+	var seen: Array = []
+	game.event_published.connect(func(event: Dictionary) -> void:
+		if event.get("type") == "enemy_reward":
+			_try_all_commands(game, seen))
+	_kill_until_rewards(game, _count_events("enemy_reward") + 1)
+	assert_false(seen.is_empty())
+	for reasons: Array in seen:
+		assert_eq(reasons, BUSY)
+	game.return_to_menu()
+
+
+func test_commands_from_a_loop_events_listener_are_refused() -> void:
+	if not _guard():
+		return
+	var game := _with_pack(_boot())
+	var seen: Array = []
+	game._v101.loop_events.connect(func(_batch: Array[Dictionary]) -> void:
+		_try_all_commands(game, seen))
+	_start(game)
+	_drop_to(game, 1)
+	var from_reward := seen.size()
+	assert_gt(from_reward, 0, "The first kill pays a milestone inside the reward step.")
+	# The first-salvage milestone is announced from inside the salvage command itself.
+	assert_true(_salvage_now(game, _bronze_in_pack(game)[0]).accepted)
+	assert_eq(seen.size(), from_reward + 1)
+	for reasons: Array in seen:
+		assert_eq(reasons, BUSY)
+	game.return_to_menu()
+
+
+func test_a_rejected_candidate_leaves_everything_untouched() -> void:
+	if not _guard():
+		return
+	var game := _with_pack(_boot())
+	_start(game)
+	_drop_to(game, 1)
+	assert_true(game.set_paused(true).accepted)
+	var victim := _bronze_in_pack(game)[0]
+	assert_true(_salvage_now(game, victim).accepted)
+	var before := _holdings(game)
+	var row := _row(game).duplicate(true)
+	game.profile_store.candidate_validator = func(_data: Dictionary) -> ValidationResult:
+		var refused := ValidationResult.new()
+		refused.add(ValidationResult.CODE_OUT_OF_RANGE, "test", "checkpoint", "Refused.")
+		return refused
+	var picked := game.pick_up_floor_loot(before["floor"][0]["floor_id"])
+	assert_eq([picked.accepted, picked.reason], [false, &"invalid_state"])
+	assert_eq(game.pick_up_all_floor_loot().picked, 0)
+	assert_eq(_salvage_now(game, _bronze_in_pack(game)[0]).reason, &"salvage_not_saved")
+	assert_eq(_holdings(game), before)
+	assert_eq(_row(game), row)
+	game.profile_store.candidate_validator = Callable()
+	assert_true(game.pick_up_floor_loot(before["floor"][0]["floor_id"]).accepted)
+	game.return_to_menu()
+
+
+func test_a_refused_loop_write_keeps_the_salvage_and_its_payout() -> void:
+	if not _guard():
+		return
+	var game := _boot()
+	_start(game)
+	assert_true(game.set_paused(true).accepted)
+	var character := String(game._v101.selected_id())
+	game.profile_store.candidate_validator = func(data: Dictionary) -> ValidationResult:
+		var result := ValidationResult.new()
+		if data["characters"][character]["collection"]["milestones"].has("ms.first_salvage"):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, "test", "collection", "Refused.")
+		return result
+	var gold := _gold(game)
+	assert_true(_salvage_now(game, &"item_2").accepted)
+	assert_false(_pack(game).has("item_2"))
+	assert_eq(_gold(game), gold + 1)
+	assert_false(_milestones(game).has("ms.first_salvage"))
+	assert_eq(_unlock_events("ms.first_salvage"), 0)
+	game.profile_store.candidate_validator = Callable()
+	assert_true(game.return_to_menu().accepted)
+	assert_false(_stored_row(game)["inventory"].has("item_2"))
+
+
+func test_run_salvage_at_the_wallet_limit_keeps_the_item() -> void:
+	if not _guard():
+		return
+	var limit := str(SaveWireNumbers.MAX_SAFE_INTEGER)
+	var game := _boot(1, func(row: Dictionary) -> void: row["wallet"] = {"gold": limit, "cogs": "0"})
+	_start(game)
+	var before := _holdings(game)
+	assert_eq(_salvage_now(game, &"item_2").reason, &"salvage_wallet_limit")
+	var offer := _request(game, &"item_2")
+	assert_eq(game.confirm_pack_salvage(offer.action_id).reason, &"salvage_wallet_limit")
+	assert_eq(_holdings(game), before)
+	game.return_to_menu()
+
+
+func test_changes_during_a_boundary_write_survive_and_are_saved_next() -> void:
+	if not _guard():
+		return
+	var game := _with_pack(_boot())
+	_start(game)
+	_drop_to(game, 1)
+	assert_true(game.set_paused(true).accepted)
+	var victim := _bronze_in_pack(game)[0]
+	assert_true(game._v101.checkpoint_current_async())
+	assert_true(game.profile_store.has_pending_async())
+	assert_true(_salvage_now(game, victim).accepted)
+	var gold := _gold(game)
+	assert_true(game._v101.checkpoint_current_async())
+	assert_true(game.profile_store.has_pending_async())
+	var picked := game.pick_up_floor_loot(_floor(game)[0]["floor_id"])
+	assert_true(picked.accepted, str(picked))
+	assert_false(_pack(game).has(String(victim)))
+	assert_true(_pack(game).has(picked.item_instance_id))
+	assert_false(_stored_row(game)["inventory"].has(picked.item_instance_id), "Written before the pickup.")
+	assert_true(game.request_focus_checkpoint().succeeded())
+	var stored := _stored_row(game)
+	assert_true(stored["inventory"].has(picked.item_instance_id))
+	assert_false(stored["inventory"].has(String(victim)))
+	assert_eq(int(stored["wallet"]["gold"]), gold)
+	game.return_to_menu()
+
+
+func test_a_confirmation_from_the_previous_area_is_refused() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, _boss_next)
+	_start(game)
+	var offer := _request(game, &"item_2")
+	assert_true(offer.accepted, str(offer))
+	assert_true(_win_until(game, func() -> bool: return game._running_area_id() != &"area_01", 40000),
+		"advance")
+	assert_eq(game.app_state, MvpGame.AppState.RUNNING)
+	assert_eq(game.confirm_pack_salvage(offer.action_id).reason, &"salvage_stale")
+	assert_true(game._v101.inventory_ids().has(&"item_2"))
+	game.return_to_menu()
