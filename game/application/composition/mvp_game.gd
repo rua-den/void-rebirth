@@ -92,6 +92,8 @@ var loop: LoopDelivery
 var run_area_binder: Callable
 ## Data of the running attempt's area on the area route; null on the Area 01 route.
 var _run_area: AreaRunContent
+## Area of the drops on the floor; an attempt elsewhere starts with an empty floor.
+var _floor_area_id: StringName = &""
 
 
 func _init(
@@ -219,6 +221,7 @@ func _run_loop_command(command: Dictionary) -> Dictionary:
 		selected_area_id = area
 		result = _start_run(_v101.revision(), command["kind"], reserved, plan)
 	if not result.accepted:
+		_v101.clear_floor_loot()
 		loop.menu()
 		_checkpoint("return_to_menu")
 		_publish_state()
@@ -402,6 +405,7 @@ func get_read_model() -> Dictionary:
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
 		"presentation_paused": presentation_paused(),
 		"generation": session.generation(), "attempt_id": session.attempt_id(),
+		"floor_loot": _v101.floor_loot_rows() if typed and app_state != AppState.MENU else ([] as Array[Dictionary]),
 	}
 	if typed:
 		model.merge(_v101.menu_projection(), true)
@@ -728,6 +732,7 @@ func _return_to_menu() -> Dictionary:
 		_publish_state()
 		return _reject(&"return_to_menu", &"save_failed")
 	var ended_swap := _leave_to_menu()
+	_v101.clear_floor_loot()
 	last_message = "Returned to menu. Progress saved automatically."
 	_publish_state()
 	_announce_live_weapon_swap(ended_swap)
@@ -1141,8 +1146,9 @@ func _clear_first_advancement() -> void:
 	_rank1_action_id = 0
 
 
-## Read-only quote for the shown item. No preview or route exists outside the
-## selected V2 character's unequipped Pack at the actual menu boundary.
+## Read-only quote for the shown item of the selected V2 character's unequipped Pack. In the menu
+## the revision must match exactly. In a run it moves with every kill, so the scope there is the
+## running character and attempt, and the item still in that Pack.
 func quote_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
 	if not _salvage_scope_matches(id, character, revision):
 		return {}
@@ -1154,22 +1160,22 @@ func quote_pack_salvage(id: StringName, character: StringName, revision: int) ->
 		return {}
 	return {"item_id": id, "character_id": character, "revision": revision,
 		"template_id": String(owned.template_id()), "quality_id": String(owned.quality_id()),
-		"gold": payout.x, "cogs": payout.y, "keep_weapon": _v101.protects_last_weapon(id)}
+		"gold": payout.x, "cogs": payout.y, "keep_weapon": _v101.protects_last_weapon(id),
+		"needs_confirmation": owned.quality_id() != &"bronze"}
 
 
 func request_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
 	if _external_checkpoint_busy():
 		return {"action_id": 0, "accepted": false, "reason": &"run_transition_busy"}
 	var quote := quote_pack_salvage(id, character, revision)
-	if quote.is_empty():
-		return _reject(&"request_pack_salvage", &"salvage_stale")
-	if quote["keep_weapon"]:
-		return _reject(&"request_pack_salvage", V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON)
-	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
-		return _reject(&"request_pack_salvage", &"salvage_pending")
+	var refusal := _salvage_refusal(quote)
+	if refusal != &"":
+		return _reject(&"request_pack_salvage", refusal)
 	var token := _next_action()
 	quote["action_id"] = token
-	_salvage_confirmation = quote
+	_salvage_confirmation = quote.duplicate()
+	_salvage_confirmation["in_run"] = _in_run()
+	_salvage_confirmation["attempt_id"] = session.attempt_id()
 	return {"action_id": token, "accepted": true, "reason": &"confirmation_required",
 		"quote": quote.duplicate(true)}
 
@@ -1188,29 +1194,141 @@ func _confirm_pack_salvage(action_id: int) -> Dictionary:
 		return _reject(&"confirm_pack_salvage", &"salvage_stale")
 	var confirmation := _salvage_confirmation
 	_salvage_confirmation = {}
-	var id: StringName = confirmation["item_id"]
-	var character: StringName = confirmation["character_id"]
-	var revision: int = confirmation["revision"]
-	if not _salvage_scope_matches(id, character, revision):
+	if not _salvage_confirmation_matches(confirmation):
 		return _reject(&"confirm_pack_salvage", &"salvage_stale")
-	var diag := ValidationResult.new()
-	if not _v101.menu_salvage_pack(id, character, revision, app_state == AppState.MENU, diag):
-		for issue: ValidationIssue in diag.issues:
-			if issue.code == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
-				return _reject(&"confirm_pack_salvage", issue.code)
-			if issue.field_path.begins_with("salvage.wallet"):
-				return _reject(&"confirm_pack_salvage", &"salvage_wallet_limit")
-		return _reject(&"confirm_pack_salvage", &"salvage_not_saved")
-	save_notice = ""
-	last_message = "Item salvaged"
-	_publish_state()
+	var id: StringName = confirmation["item_id"]
+	if _is_pending_swap_item(id):
+		return _reject(&"confirm_pack_salvage", &"weapon_swap_pending")
+	var failure := _salvage(id, confirmation["character_id"], confirmation["revision"])
+	if failure != &"":
+		return _reject(&"confirm_pack_salvage", failure)
 	return _accept()
 
 
+## One click, Bronze only; every other quality goes through request and confirm.
+func salvage_pack_now(id: StringName, character: StringName, revision: int) -> Dictionary:
+	if _external_checkpoint_busy():
+		return {"accepted": false, "reason": &"run_transition_busy", "gold": 0, "cogs": 0}
+	return _run_lifecycle_command(_salvage_pack_now.bind(id, character, revision))
+
+
+func _salvage_pack_now(id: StringName, character: StringName, revision: int) -> Dictionary:
+	var quote := quote_pack_salvage(id, character, revision)
+	var reason := _salvage_refusal(quote)
+	if reason == &"" and quote["needs_confirmation"]:
+		reason = &"confirmation_required"
+	if reason == &"":
+		reason = _salvage(id, character, revision)
+	if reason != &"":
+		_reject(&"salvage_pack_now", reason)
+		return {"accepted": false, "reason": reason, "gold": 0, "cogs": 0}
+	return {"accepted": true, "reason": &"ok", "gold": quote["gold"], "cogs": quote["cogs"]}
+
+
+func _salvage_refusal(quote: Dictionary) -> StringName:
+	if quote.is_empty():
+		return &"salvage_stale"
+	if quote["keep_weapon"]:
+		return V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON
+	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
+		return &"salvage_pending"
+	if _is_pending_swap_item(quote["item_id"]):
+		return &"weapon_swap_pending"
+	return &""
+
+
+## Commits an already scoped salvage: durable in the menu, in memory during a run.
+## Returns the refusal reason, or empty after publishing the new state.
+func _salvage(id: StringName, character: StringName, revision: int) -> StringName:
+	var diag := ValidationResult.new()
+	var in_run := _in_run()
+	var done := _v101.run_salvage_pack(id, character, diag) if in_run \
+		else _v101.menu_salvage_pack(id, character, revision, app_state == AppState.MENU, diag)
+	if not done:
+		for issue: ValidationIssue in diag.issues:
+			if issue.code == V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON:
+				return issue.code
+			if issue.field_path.begins_with("salvage.wallet"):
+				return &"salvage_wallet_limit"
+		return &"salvage_not_saved"
+	if not in_run:
+		save_notice = "" # Only a completed write supersedes an older storage failure.
+	last_message = "Item salvaged"
+	_publish_state()
+	return &""
+
+
 func _salvage_scope_matches(id: StringName, character: StringName, revision: int) -> bool:
-	return _v101 != null and _initialized and not _v101_store_conflict and app_state == AppState.MENU \
-		and _v101.has_selected_base() and character == _v101.selected_id() and revision == _v101.revision() \
-		and _v101.inventory_ids().has(id)
+	if _v101 == null or not _initialized or _v101_store_conflict or not _v101.has_selected_base() \
+			or character != _v101.selected_id() or not _v101.inventory_ids().has(id):
+		return false
+	return _run_item_scope() if _in_run() else app_state == AppState.MENU and revision == _v101.revision()
+
+
+func _salvage_confirmation_matches(confirmation: Dictionary) -> bool:
+	if confirmation["in_run"] != _in_run() \
+			or (confirmation["in_run"] and confirmation["attempt_id"] != session.attempt_id()):
+		return false
+	return _salvage_scope_matches(confirmation["item_id"], confirmation["character_id"], confirmation["revision"])
+
+
+func _in_run() -> bool:
+	return app_state in [AppState.RUNNING, AppState.PAUSED]
+
+
+func _run_item_scope() -> bool:
+	return (_v101 != null and _initialized and not _v101_store_conflict and _in_run()
+		and session.is_running() and _run_character_id != &"" and _run_character_id == _v101.selected_id())
+
+
+## The requested weapon of a swap that has not been applied yet stays in the Pack.
+func _is_pending_swap_item(id: StringName) -> bool:
+	return _live_weapon_id(_v101_live_swap.get("view", {}), "incoming") == id
+
+
+## Floor loot (run only): the item is minted now, into the running character's Pack.
+func pick_up_floor_loot(floor_id: int) -> Dictionary:
+	if _external_checkpoint_busy():
+		return {"accepted": false, "reason": &"invalid_state", "item_instance_id": ""}
+	return _run_lifecycle_command(_pick_up_floor_loot.bind(floor_id))
+
+
+func _pick_up_floor_loot(floor_id: int) -> Dictionary:
+	var wanted: Array[int] = [floor_id]
+	var picked := _pick_up(&"pick_up_floor_loot", wanted)
+	var ids: Array[String] = picked.item_ids
+	return {"accepted": not ids.is_empty(), "reason": picked.reason,
+		"item_instance_id": "" if ids.is_empty() else ids[0]}
+
+
+## Oldest first until the Pack is full.
+func pick_up_all_floor_loot() -> Dictionary:
+	if _external_checkpoint_busy():
+		return {"accepted": false, "reason": &"invalid_state", "picked": 0,
+			"left": 0 if _v101 == null else _v101.floor_loot_rows().size()}
+	return _run_lifecycle_command(_pick_up_all_floor_loot)
+
+
+func _pick_up_all_floor_loot() -> Dictionary:
+	var wanted: Array[int] = []
+	if _v101 != null:
+		for row: Dictionary in _v101.floor_loot_rows():
+			wanted.append(row["floor_id"])
+	var picked := _pick_up(&"pick_up_all_floor_loot", wanted)
+	var ids: Array[String] = picked.item_ids
+	return {"accepted": not ids.is_empty(), "reason": picked.reason, "picked": ids.size(),
+		"left": 0 if _v101 == null else _v101.floor_loot_rows().size()}
+
+
+func _pick_up(command: StringName, floor_ids: Array[int]) -> Dictionary:
+	var result := {"reason": &"invalid_state", "item_ids": [] as Array[String]}
+	if _run_item_scope():
+		result = _v101.pick_up_floor_loot(floor_ids, ValidationResult.new())
+	if result.reason != &"ok":
+		_reject(command, result.reason)
+		return result
+	_publish_state()
+	return result
 
 
 func discard(item_instance_id: String) -> Dictionary:
@@ -1354,6 +1472,9 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	# begin()/retry() may synchronously fail while opening the first spawn scope.
 	if director.is_failed() or not session.is_running():
 		return _abort_attempt_start()
+	if _v101 != null and _running_area_id() != _floor_area_id:
+		_v101.clear_floor_loot()
+		_floor_area_id = _running_area_id()
 	if _v101 != null and _v101.uses_w2_playtest():
 		# Owner decision 2026-12-19: the equipped weapon active casts itself when ready. The decision
 		# lives in the host's phase-1 tail; this gate only reads the deterministic run phase.
@@ -1768,8 +1889,7 @@ func _publish_state() -> void:
 			or _rank1_confirmation.character_id() != _v101.selected_id()
 			or _rank1_confirmation.revision() != _v101.revision()):
 		_clear_first_advancement()
-	if not _salvage_confirmation.is_empty() and not _salvage_scope_matches(
-			_salvage_confirmation["item_id"], _salvage_confirmation["character_id"], _salvage_confirmation["revision"]):
+	if not _salvage_confirmation.is_empty() and not _salvage_confirmation_matches(_salvage_confirmation):
 		_salvage_confirmation.clear()
 	state_changed.emit(get_read_model())
 
@@ -1818,6 +1938,7 @@ func _stop_session() -> Dictionary:
 	_run_character_id = &""
 	_paused = false
 	_discard_confirmation.clear()
+	_salvage_confirmation.clear()
 	_v101_live_weapon_source = null
 	_v101_weapon_view_guard = null
 	_v101_weapon_epoch = 0

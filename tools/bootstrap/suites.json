@@ -742,6 +742,13 @@
       ]
     },
     {
+      "id": "V101_LOOP_FLOOR_LOOT",
+      "scripts": [
+        "tests/unit/V101_LOOP_FLOOR_LOOT/test_floor_loot.gd",
+        "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd"
+      ]
+    },
+    {
       "id": "V101_LOOP_FLOOR_LOOT_UI",
       "scripts": [
         "tests/scenarios/V101_LOOP_FLOOR_LOOT_UI/test_floor_items.gd",

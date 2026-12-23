@@ -33,6 +33,24 @@ class W2ExpCapture extends RefCounted:
 		return _entries.duplicate()
 
 
+## The exact rolled offer a full Pack refused. Private like W2ExpCapture: it
+## feeds the run-only floor and never appears in a receipt.
+class W2LostOffer extends RefCounted:
+	var actor_id: int
+	var spawn_id: StringName
+	var template_id: StringName
+	var quality_id: StringName
+	var main: Array[ItemRolledValue] = []
+	var affixes: Array[ItemRolledValue] = []
+
+
+class W2LostCapture extends RefCounted:
+	var _entries: Array[W2LostOffer] = []
+
+	func entries() -> Array[W2LostOffer]:
+		return _entries.duplicate()
+
+
 ## The authored W1 sample opts in to its historical durable first valid pick.
 static func create_representative_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilot:
 	var pilot := create_pilot(V101W1BattleContent.representative_loot(),
@@ -130,7 +148,8 @@ static func collect(step: StepResult, director: ConquestDirector,
 
 static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Dictionary],
 		table: LevelingTable, pilot: Pilot, rng: RandomNumberGenerator,
-		diag: ValidationResult, private_exp: W2ExpCapture = null) -> Dictionary:
+		diag: ValidationResult, private_exp: W2ExpCapture = null,
+		lost: W2LostCapture = null) -> Dictionary:
 	if claims.is_empty() or diag == null:
 		return {}
 	if (items == null or pilot == null or rng == null or table == null
@@ -142,6 +161,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		_problem(diag, "batch.private_exp", "A fresh capture belongs only to the authored W2 equipment producer.")
 		return {}
 	var captured: Array[W2AcceptedExp] = []
+	var refused: Array[W2LostOffer] = []
 	var selected := StringName(profile.get("last_character_id", ""))
 	var candidate := profile.duplicate(true)
 	var row: Dictionary = candidate.get("characters", {}).get(String(selected), {})
@@ -243,6 +263,15 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			status = LootDelivery.STATUS_REJECTED
 			if items.inventory(selected).size() >= V101ProfileItems.PACK_CAPACITY:
 				rejection = String(V101ProfileItems.CODE_FULL)
+				if equipment_offer != null:
+					var offer := W2LostOffer.new()
+					offer.actor_id = actor_id
+					offer.spawn_id = key.spawn_id
+					offer.template_id = template_id
+					offer.quality_id = equipment_offer.quality_id
+					offer.main.assign(equipment_offer.main)
+					offer.affixes.assign(equipment_offer.affixes)
+					refused.append(offer)
 			elif equipment_offer != null and items.next_item_counter() >= V101ProfileItems.MAX_SAFE_COUNTER:
 				rejection = "item_counter_exhausted"
 			else:
@@ -298,6 +327,8 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		return {}
 	if private_exp != null:
 		private_exp._settle(captured)
+	if lost != null:
+		lost._entries.assign(refused)
 	return {"profile": candidate, "items": items, "events": events, "rng_state": staged_rng.state}
 
 

@@ -23,6 +23,8 @@ var amount: int = 0
 var applied_damage: int = 0
 ## Authoritative HP crossed to zero on this typed impact; not a visual cue.
 var killed: bool = false
+## actor_died only: where the actor fell. The body is gone before observers run.
+var death_position: Vector2 = Vector2.ZERO
 ## True only for an instantaneous Lv8 follow-up on a different victim. Origin
 ## fields still identify the accepted primary; this is not a new cast/flight.
 var mastery_secondary: bool = false
