@@ -1,48 +1,67 @@
 # Orchestration handoff · Continuous loop P1
 
-Resume here after the W2 merge. Commit locally. The owner pushes.
+Resume at "Cloud pickup". Older sections are history.
 
-## Current state (2026-12-23, evening): HUD, elites and bounties are in `main`
+## Cloud pickup (2026-12-23, night). Start here
 
-`main` is at `5652589cb30a9c3194b201cbcef72a58d2c78fe0` plus this note. It holds the menu and HUD polish (`c5dd31c8`), elites (`cdad159a`), the Bounty Board, milestones and first-clear item (`c6998c25`), and one integration fix (the slotted Bounties button stays locked behind the Rank I picker). The three lanes listed as stopped below are finished.
+Everything is in `main`. No other branch is needed; the four branches below are merged. Commit after each step. Push as the owner authorized: `origin/main` after a gated merge (the local Windows session had no SSH access and could not push).
 
-- Full gate PASS in one run at `5652589c`: 89 suites, 252 scripts, 1,970 tests, all controls (`w2-wearable/p1/integ/gate-5652589c/summary.json`).
-- Each lane had an exact-SHA Tester PASS and a review with no open must-fix; the integration review passed at `5652589c`.
-- Independent rendered playtest PASS at `5652589c` (`w2-wearable/play-5652589c/`). NOT_RUN: iGPU, 1280x720, export, non-Warrior Rank I, Volatile damage values.
-- Push: this session cannot reach the remote (`Permission denied (publickey)`).
+**What `main` holds**
 
-**Plan approved by the owner (2026-12-23).** Finish W2 (all of P1), then stop and plan W3 with the owner. Push `origin/main` after each gated merge. Data-only buff for Slingshot and Dagger (Area 03 unchanged), bounty targets scaled by area, EXT-05 confirmed (after the balance work), P1-WP12, the W2 debts (full Pack loses drops, reward transaction hitch, far armor cuff draw order, stale status docs), then P1-WP13. Old worktrees and branches: list first, delete only after the owner approves.
+| Part | State |
+|---|---|
+| Menu and HUD polish, elites, Bounty Board, milestones, first-clear item (`5652589c`) | **Verified.** Full gate (89 suites, 1,970 tests), per-lane Tester and Reviewer, independent rendered playtest. |
+| VFX pass, `task/vfx-pixelfx` `adac246b` | Static review PASS. No independent Tester. Tier scaling and two review nits open. |
+| Far armor cuff draw order, `eae89307` | Finished commit, not reviewed. |
+| Reward decode speed-up, `e2d27f33` | **WIP, not reviewed.** Its regression suites had not finished and no timing result was reported. Measure before keeping it; revert it if it gives nothing. |
+| Slingshot/Dagger buff and bounty target scaling, `b46f78dc` | **WIP.** Bounty targets and catalog comments drafted. Weapon candidates were still being measured: no number is chosen. Two golden oracles are expected to move if the numbers change. Temporary `case_*.gd` files in `tests/measure/V101_LOOP_BALANCE/` should be removed. |
+| Next-goal HUD and toasts (P1-WP12), `71165467` | **WIP.** The developer was still fixing findings from its own checks. `tests/scenarios/V101_LOOP_HUD/` is not registered in `tools/bootstrap/suites.json`. |
 
-**VFX** (owner request, pixelfx reference): `task/vfx-pixelfx` `adac246b`, static review PASS, not merged; it waits for the owner to look at the renders (`w2-wearable/vfx-pixelfx/renders/`). Review nits worth fixing first: Volatile burst over its own warning, flare brightness in reduced effects.
+Merged-head checks at `d428e839`: the six test scripts the four branches changed passed (69 tests). The full gate result is recorded below.
 
-**Stopped for a shutdown, 2026-12-23 evening. Resume here.** All WIP below is committed on local branches (base `b43d4f31`), not tested as a whole, not reviewed. Worktrees are under `D:/stu/repo/void-rebirth-wt/`. The assignments are the Đợt 2 items of the approved plan.
+**Remaining work, in order (plan approved by the owner: finish W2, then stop)**
 
-| Branch and worktree | Head | State |
-|---|---|---|
-| `task/w2-balance`, `dev-w2-balance` | `b46f78dc` | Bounty target scaling and catalog comments drafted; Slingshot/Dagger candidates were still being measured, so take no number from it as chosen. Two golden oracles are expected to move if the numbers change. Temporary `case_*.gd` files under `tests/measure/` need removal. |
-| `task/p1-next-goal`, `dev-p1-wp12` | `71165467` | Next-goal banner, toasts and tests drafted; the developer was still fixing findings from its own checks. |
-| `task/w2-debts`, `dev-w2-debts` | `e2d27f33` | `eae89307` cuff draw order is a finished commit. The reward decode change on top is WIP; its regression suites had not finished. |
-| `task/vfx-pixelfx`, `dev-vfx-pixelfx` | `adac246b` | Review PASS. Tier scaling and the two nits not started. |
+1. Finish and verify the balance work: smallest data-only buff for Slingshot and Dagger so Area 03 at level 25 clears about 2 of 3 like Sword and Gloves (Area 03 unchanged); bounty targets scaled by area, rewards unchanged.
+2. Finish and verify the next-goal HUD and toasts, including a notice for the Return to Menu auto-claim.
+3. Finish or drop the reward speed-up. Target: p99 frame at most 16.7 ms at 4x in Area 01 wave 29.
+4. VFX by weapon tier: higher tiers hit harder and look better. Fix the two nits (Volatile burst drawing over its own warning; flare too bright in reduced effects). Live drops are Tier 1 only, so prove Tier 2 and 3 with renders.
+5. Floor loot and in-run salvage (decisions below).
+6. EXT-05: Foundation Boss moves to Area 03, after the balance work. A save that already beat the Warden keeps its credit.
+7. P1-WP13: organic 1x run from Lv.1 to Lv.30, 2 to 3 hours, no dead end. Off target: change only area XP multipliers.
+8. List old worktrees and branches; delete only after the owner approves (those worktrees are on the owner's Windows machine).
 
-**Order when resuming:** finish the three branches above (max 3 Sonnet subagents); VFX tiers, review, test, merge; floor loot and in-run salvage (after next-goal and debts, same files); EXT-05 after balance; then P1-WP13. The old worktree cleanup list has not been made.
+Then stop and plan W3 with the owner, asking about each part before any code.
 
-**Owner decisions, 2026-12-23 evening**
+**Owner decisions (2026-12-23)**
 
 - Full Pack: the drop stays on the arena floor. At most 20 items lie there; the oldest goes first. The player clicks to pick up (with a pick-up-all button). Floor items last only for the run. This replaces the W2 rule that a full Pack loses the drop.
 - Salvage (delete with the usual payout) works during a run too, not only in the menu. Bronze goes on one click; Silver and Gold ask for confirmation. This replaces the W2 lock "menu-only, with confirmation" (LOOP_SYSTEMS 9). Equipping stays locked in combat.
 - Orchestrator reading, open to correction: floor items survive retry and Farm cycles in the same area and are cleared on return to menu, area change and quit.
-- VFX: higher weapon tiers must hit harder and look better. Fix the two review nits, then merge into `main`. The live build drops Tier 1 only, so Tier 2 and 3 effects show only in renders until Rank I opens.
+- Area 01 is named Ashen Outskirts and the live game always uses reduced effects, unless the owner says otherwise.
+- Release stays out of scope.
 
-**Follow-ups from this round**
+**Working rules the owner set**
 
-- Return to Menu auto-claims bounties with no notice (WP12 toasts).
+- At most 3 Sonnet subagents. A slice needs an exact-SHA Tester PASS and a review with no open must-fix.
+- While executing, decide and proceed. While planning, ask about the details that are the owner's to decide.
+- Reply to the owner in Vietnamese; write repository docs in English.
+- At about 98% of the weekly usage limit, commit a status update and stop.
+
+**Running checks in the cloud**
+
+- `python tools/bootstrap/setup.py --engine` installs the pinned Godot 4.8 (Linux is listed in `toolchain.json`), then `python tools/bootstrap/check.py --output <dir outside the repo>`.
+- The sharded runner `gate_sharded.py`, the evidence folders (`D:/stu/void-rebirth-recovery/`), the VFX renders and the playtest driver stay on the owner's Windows machine.
+- A headless Linux pass does not qualify Windows rendering or the iGPU.
+
+**Follow-ups**
+
 - A Rank I character has no Bounty Board entry, so unopened chests stay saved but unreachable (W3 planning).
 - The chest roll ignores the area item boost of WORLD_AND_LOOT 3.2.
-- `bounty_catalog.gd` and `milestone_catalog` comments still call elites missing; `elite_hunter` is not added.
-- No regression test in the repo for a Hasted Spitter or a Vampiric same-batch death.
-- `HudStatusRow` has its own `NextGoalSlot` without the show-on-child behaviour of the menu slot; check before WP12.
-- `test_present_scene_waves` fails its node count when run alone, also on the base.
-- The global `commit-msg` hook strips `Co-Authored-By` lines.
+- `elite_hunter` is not added to the bounty catalog.
+- No regression test for a Hasted Spitter or a Vampiric same-batch death.
+- `HudStatusRow` has its own `NextGoalSlot` without the show-on-child behaviour of the menu slot.
+- `test_present_scene_waves` fails its node count when run alone, also on the old base.
+- The global `commit-msg` hook on the Windows machine strips `Co-Authored-By` lines.
 
 ## Previous state (2026-12-23, afternoon)
 
