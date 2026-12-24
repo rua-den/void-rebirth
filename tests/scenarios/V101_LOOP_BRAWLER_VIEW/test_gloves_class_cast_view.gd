@@ -1,0 +1,306 @@
+extends GutTest
+## V101 W4-05 (V101-D76): a class active cast with Gloves animates and never draws a sword arc.
+
+const Support = preload("res://tests/scenarios/V101_LOOP_BRAWLER_VIEW/support.gd")
+const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
+const GlovesTrack = preload("res://game/presentation/characters/live/gloves_motion_track.gd")
+const RigMotion = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
+## The same cue set the strikes of one action produce, sampled after every tick.
+const STRIKES: Array[StringName] = [Support.TWO, Support.THREE, Support.TWELVE]
+
+var world: Support
+
+
+func after_each() -> void:
+	if world != null:
+		world.close()
+	world = null
+
+
+func _open(id: StringName, positions: Array[Vector2] = [Vector2(24, 0)], attack_speed := 10000,
+		foe_hp := Support.FOE_HP) -> void:
+	after_each()
+	world = Support.new(self)
+	autofree(world.arena)
+	world.open([id], positions, attack_speed, foe_hp)
+
+
+func _fx() -> FxLayer:
+	return world.arena.fx_layer()
+
+
+func _contact_reach() -> float:
+	var pose := RigMotion.solve_controls(GlovesTrack.punch(GlovesTrack.CONTACT_S))
+	return (pose["r_wrist"] as Vector2).x - (pose["hip"] as Vector2).x
+
+
+func _cuff_count() -> int:
+	var n := 0
+	for effect: Dictionary in _fx().live_effects():
+		if effect.get("raster_cue", &"") == &"gloves_contact":
+			n += 1
+	return n
+
+
+## Runs the accepted cast to its end and records what was shown on every tick.
+func _run(start: Dictionary) -> Dictionary:
+	var out := {"hit_ticks": [], "contact_ticks": [], "punches": 0, "slashes": 0, "peak": 0,
+		"victims": {}, "clips": {}, "cuffed": {}}
+	var extended := false
+	while world.resolved_tick() < int(start["end_tick"]) - 1:
+		var hit := false
+		for row: Dictionary in world.step():
+			if row["type"] == SimEvent.ATTACK_HIT:
+				hit = true
+				out.victims[row["target_id"]] = true
+		var tick := world.resolved_tick()
+		if hit:
+			out.hit_ticks.append(tick)
+			out.cuffed[tick] = _cuff_count()
+		if world.rig.gloves_contact_now():
+			out.contact_ticks.append(tick)
+			assert_almost_eq(world.reach(), _contact_reach(), 0.001, "contact key at tick %d" % tick)
+		var now := world.reach() > _contact_reach() - 1.0
+		if now and not extended:
+			out.punches += 1
+		extended = now
+		out.slashes = maxi(out.slashes, _fx().count_kind(FxEffect.Kind.SLASH))
+		out.peak = maxi(out.peak, _fx().live_count())
+		out.clips[world.rig.rendered_motion_id()] = true
+	return out
+
+
+func test_one_cast_cue_per_accepted_start() -> void:
+	for id: StringName in STRIKES + [Support.SELF_CAST]:
+		_open(id)
+		var start := world.cast(id)
+		assert_false(start.is_empty(), "%s accepted" % id)
+		assert_eq(_fx().count_kind(FxEffect.Kind.SKILL_CAST), 1, String(id))
+		world.arena.apply_typed_combat_events([start] as Array[Dictionary])
+		assert_eq(_fx().count_kind(FxEffect.Kind.SKILL_CAST), 1, "%s replay" % id)
+		assert_eq(world.rig.rendered_motion_id(), "gloves_class", String(id))
+
+
+func test_every_landed_impact_is_a_punch_contact_and_never_a_sword_arc() -> void:
+	for id: StringName in STRIKES:
+		_open(id)
+		var seen := _run(world.cast(id))
+		var impacts: int = Support.SHAPES[id][0].size()
+		assert_eq(seen.hit_ticks.size(), impacts, "%s landed" % id)
+		assert_eq(seen.contact_ticks, seen.hit_ticks, "%s contacts" % id)
+		assert_eq(seen.punches, impacts, "%s: the arm draws back between strikes" % id)
+		assert_eq(seen.slashes, 0, String(id))
+		for tick: int in seen.hit_ticks:
+			assert_gt(seen.cuffed[tick], 0, "%s punch effect at tick %d" % [id, tick])
+		for i: int in 3:
+			world.step()
+		assert_eq(world.rig.rendered_motion_id(), "combat_idle", "%s settles" % id)
+
+
+func test_four_targets_each_get_a_punch_effect_and_no_arc() -> void:
+	_open(Support.THREE, [Vector2(24, 0), Vector2(30, 6), Vector2(30, -6), Vector2(40, 0)])
+	var seen := _run(world.cast(Support.THREE))
+	assert_eq(seen.victims.size(), 4)
+	assert_eq(seen.hit_ticks.size(), 3)
+	assert_eq(seen.slashes, 0)
+	assert_gte(seen.cuffed[seen.hit_ticks[0]], 4)
+
+
+func test_a_later_impact_on_another_victim_still_punches() -> void:
+	_open(Support.TWELVE, [Vector2(24, 0), Vector2(30, 0)])
+	var start := world.cast(Support.TWELVE)
+	var removed := false
+	var contacts := 0
+	var victims := {}
+	while world.resolved_tick() < int(start["end_tick"]) - 1:
+		for row: Dictionary in world.step():
+			if row["type"] == SimEvent.ATTACK_HIT:
+				victims[row["target_id"]] = true
+		contacts += 1 if world.rig.gloves_contact_now() else 0
+		if not removed and contacts == 3:
+			removed = world.host.remove_actor(world.foes[0])
+	assert_true(removed)
+	assert_eq(victims.size(), 2, "the original, then another")
+	assert_eq(contacts, 12)
+
+
+func test_a_cast_that_hits_nothing_recovers_from_the_release_tick() -> void:
+	for id: StringName in STRIKES:
+		_open(id)
+		var start := world.cast(id)
+		assert_true(world.host.remove_actor(world.foes[0]))
+		var release := int(start["release_tick"])
+		var at_release := {}
+		var reaches: Array[float] = []
+		while world.resolved_tick() < int(start["end_tick"]) - 1:
+			world.step()
+			assert_false(world.rig.gloves_contact_now())
+			if world.resolved_tick() == release:
+				at_release = world.rig.rendered_pose()
+			elif world.resolved_tick() > release:
+				reaches.append((world.rig.rendered_pose()["neck"] as Vector2).x)
+		assert_false(at_release.is_empty())
+		assert_ne(world.rig.rendered_pose(), at_release, "%s does not freeze" % id)
+		assert_gt(absf(reaches[-1] - (at_release["neck"] as Vector2).x), 1.0, "%s moved on" % id)
+		world.step()
+		world.step()
+		assert_eq(world.rig.rendered_motion_id(), "combat_idle", String(id))
+		assert_eq(_fx().count_kind(FxEffect.Kind.SLASH), 0)
+
+
+func test_a_self_cast_is_one_punch_without_turning_or_victim_effects() -> void:
+	_open(Support.SELF_CAST, [Vector2(-24, 0)])
+	var start: Dictionary = world.cast(Support.SELF_CAST)
+	assert_eq(start["target_id"], start["actor_id"])
+	assert_eq(world.rig.facing_direction(), 1.0)
+	# An anchor to the left must not turn the hero either.
+	var other := Support.row_copy(start, {"action_instance_id": int(start["action_instance_id"]) + 1,
+		"target_position": Vector2(-40, 0)})
+	assert_true(world.rig.apply_typed_action_event(other))
+	assert_eq(world.rig.facing_direction(), 1.0)
+	_open(Support.SELF_CAST, [Vector2(-24, 0)])
+	var seen := _run(world.cast(Support.SELF_CAST))
+	assert_eq(seen.punches, 1)
+	assert_eq(seen.contact_ticks, [])
+	assert_eq(seen.peak, 1, "the cast cue only")
+	assert_eq(world.rig.facing_direction(), 1.0)
+	world.step()
+	world.step()
+	assert_eq(world.rig.rendered_motion_id(), "combat_idle")
+
+
+func test_twelve_impacts_at_the_speed_cap_and_4x_stay_inside_the_pool() -> void:
+	for reduced: bool in [false, true]:
+		_open(Support.TWELVE, [Vector2(24, 0)], StatRegistry.MAX_SPEED_BPS)
+		world.arena.set_presentation_clock(false, 4)
+		world.arena.set_reduced_effects(reduced)
+		var records := _fx().get_child_count()
+		var capacity := _fx().effective_capacity()
+		assert_eq(capacity, 24 if reduced else 48)
+		var peak := 0
+		var cuffs := 0
+		for cast: int in 3:
+			var start := world.cast(Support.TWELVE)
+			assert_lt(int(start["end_tick"]) - int(start["start_tick"]), 84, "scaled by attack speed")
+			var seen := _run(start)
+			assert_eq(seen.contact_ticks.size(), 12)
+			assert_eq(seen.punches, 12)
+			assert_eq(seen.slashes, 0)
+			peak = maxi(peak, seen.peak)
+			cuffs = maxi(cuffs, _cuff_count())
+			for i: int in Support.action(Support.TWELVE).cooldown_ticks + 3:
+				world.step()
+		assert_lte(peak, capacity, "reduced=%s" % reduced)
+		assert_lte(cuffs, 4 if reduced else 8, "the spark budget")
+		assert_eq(_fx().pool_capacity(), FxLayer.POOL_SIZE)
+		assert_eq(_fx().get_child_count(), records, "no node per impact")
+		assert_eq(world.rig.rendered_motion_id(), "combat_idle")
+
+
+## Runs TWELVE to just after its second landed impact.
+func _mid_flurry() -> Dictionary:
+	_open(Support.TWELVE)
+	var start := world.cast(Support.TWELVE)
+	var contacts := 0
+	while contacts < 2 and world.resolved_tick() < 40:
+		world.step()
+		contacts += 1 if world.rig.gloves_contact_now() else 0
+	assert_eq(contacts, 2)
+	return start
+
+
+func test_a_cancel_recovers_and_leaves_no_stuck_pose() -> void:
+	var start := _mid_flurry()
+	var cancel := Support.row_copy(start, {"type": SimEvent.ACTION_CANCELLED, "tick": world.resolved_tick()})
+	assert_true(world.rig.apply_typed_action_event(cancel))
+	assert_eq(world.rig.rendered_motion_id(), "gloves_recovery")
+	assert_false(world.rig.gloves_contact_now())
+	# The host still runs the action; its later hits must not restart the flurry.
+	while world.resolved_tick() < int(start["end_tick"]) + 1:
+		world.step()
+		assert_false(world.rig.gloves_contact_now())
+	assert_eq(world.rig.rendered_motion_id(), "combat_idle")
+
+
+func test_death_and_run_end_drop_the_flurry() -> void:
+	var start := _mid_flurry()
+	var died := Support.row_copy(start, {"type": SimEvent.ACTOR_DIED})
+	world.arena.apply_typed_combat_events([died] as Array[Dictionary])
+	for i: int in 20:
+		world.step()
+		assert_eq(world.rig.rendered_motion_id(), "death")
+		assert_false(world.rig.gloves_contact_now())
+	_mid_flurry()
+	world.arena.clear_presentation()
+	assert_eq(_fx().live_count(), 0)
+	assert_eq(world.arena.player_actor_id(), -1)
+
+
+func test_a_weapon_swap_drops_the_flurry() -> void:
+	_mid_flurry()
+	world.arena.set_typed_player_family(&"sword")
+	world.arena.set_player_equipment({"weapon": {"template_id": String(Support.Looks.trial_template_id(&"sword")),
+		"weapon_family": "sword", "slot_id": "weapon"}})
+	assert_false(world.rig.gloves_contact_now())
+	assert_eq(world.rig.resolved_action_pose_time(), -1.0)
+	assert_eq(world.rig.rendered_motion_id(), "combat_idle")
+
+
+func test_pause_freezes_the_pose_and_the_flurry_then_finishes() -> void:
+	var start := _mid_flurry()
+	world.arena.set_presentation_clock(true, 4)
+	var pose := world.rig.rendered_pose()
+	for i: int in 30:
+		world.rig._process(0.1)
+	assert_eq(world.rig.rendered_pose(), pose)
+	world.arena.set_presentation_clock(false, 4)
+	var seen := _run(start)
+	assert_eq(seen.contact_ticks.size(), 10)
+	world.step()
+	world.step()
+	assert_eq(world.rig.rendered_motion_id(), "combat_idle")
+
+
+func test_a_flinch_does_not_hide_a_landing_flurry_but_shows_after_it() -> void:
+	_open(Support.TWELVE)
+	var start := world.cast(Support.TWELVE)
+	var contacts := 0
+	while world.resolved_tick() < int(start["end_tick"]) - 1:
+		world.step()
+		if world.rig.gloves_contact_now():
+			contacts += 1
+		if contacts >= 1 and contacts < 12:
+			world.rig.play_hurt(world.hero)
+			assert_eq(world.rig.rendered_motion_id(), "gloves_class", "tick %d" % world.resolved_tick())
+	assert_eq(contacts, 12)
+	assert_eq(world.rig.rendered_motion_id(), "hit", "the flinch returns once strikes stop")
+
+
+func test_the_rig_admits_by_category_not_by_id_and_refuses_other_rows() -> void:
+	_open(Support.TWO)
+	var start := world.cast(Support.TWO)
+	var next := {"action_instance_id": int(start["action_instance_id"]) + 1, "action_def_id": &"some_later_skill"}
+	assert_false(world.rig.apply_typed_action_event(Support.row_copy(start,
+		next.merged({"action_category": ActionDef.NORMAL}))), "only a class active by category")
+	assert_false(world.rig.apply_typed_action_event(Support.row_copy(start,
+		next.merged({"origin_family_id": &"claws"}))), "only the Gloves origin")
+	assert_true(world.rig.apply_typed_action_event(Support.row_copy(start, next)))
+
+
+func test_gloves_and_dagger_hits_draw_no_sword_arc_whatever_the_delivery() -> void:
+	var row := {"type": SimEvent.ATTACK_HIT, "typed": true, "generation": 1, "attempt_id": 1,
+		"character_id": &"c", "tick": 5, "actor_id": 1, "target_id": 2, "applied_damage": 7,
+		"actor_position": Vector2.ZERO, "target_position": Vector2(30, 0),
+		"action_instance_id": 1, "action_def_id": &"some_later_skill", "impact_index": 0}
+	var fx := FxLayer.new()
+	autofree(fx)
+	fx.bind_player(1, &"base")
+	var event := 0
+	for delivery: StringName in [ActionDef.MELEE, ActionDef.INSTANT, ActionDef.PROJECTILE]:
+		for family: StringName in [&"gloves", &"dagger", &"sword"]:
+			event += 1
+			var before := fx.count_kind(FxEffect.Kind.SLASH)
+			fx.apply_events([Support.row_copy(row, {"event_id": event, "origin_family_id": family,
+				"delivery_kind": delivery})] as Array[Dictionary])
+			assert_eq(fx.count_kind(FxEffect.Kind.SLASH) - before, 1 if family == &"sword" else 0,
+				"%s %s" % [family, delivery])

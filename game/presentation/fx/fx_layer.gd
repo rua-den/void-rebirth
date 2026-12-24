@@ -807,8 +807,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		number_color = VoidTokens.GOLD_BRIGHT
 		flash_color = VoidTokens.GOLD_BRIGHT
 		# Use the committed hit's origin, not the currently equipped weapon.
-		var suppress_sword_arc: bool = (typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger"]
-			and row.get("delivery_kind", &"") == ActionDef.MELEE)
+		var suppress_sword_arc: bool = typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger"]
 		if has_actor and not suppress_sword_arc:
 			var slash: FxEffect = _spawn(FxEffect.Kind.SLASH, actor_pos)
 			if slash != null:
