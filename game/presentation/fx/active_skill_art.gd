@@ -222,9 +222,10 @@ class AreaCues extends Node2D:
 			fade = 1.0 - 0.75 * clampf((_now - cue.impact_tick) / maxf(1.0, cue.end_tick - cue.impact_tick), 0.0, 1.0)
 		fade = maxf(fade, flash)
 		var lit: float = flash * (FxBurst.light(reduced))
-		_fill(cue, loops, 1.0, Color(cue.color, 0.14 * fade + 0.34 * lit))
+		# The floor itself never flashes: strikes may follow each other ten times a second.
+		_fill(cue, loops, 1.0, Color(cue.color, 0.10 * fade))
 		if grow < 1.0:
-			_fill(cue, loops, grow, Color(cue.color, 0.22))
+			_fill(cue, loops, grow, Color(cue.color, 0.16))
 		var edge: Color = cue.color.lerp(VoidTokens.INK, 0.6)
 		for loop: PackedVector2Array in loops:
 			# The arcs repeat their first point, which the stroke's cleanup drops when closed.
@@ -250,6 +251,7 @@ class AreaCues extends Node2D:
 
 
 var _cache: Dictionary = {}
+static var _active_ids: Array[StringName] = []
 
 
 ## True for the local player's own typed active-skill start: any class active (by the
@@ -264,6 +266,14 @@ static func is_active_start(row: Dictionary, player_id: int) -> bool:
 		return false
 	var profile: Dictionary = FAMILIES.get(StringName(family), {})
 	return not profile.is_empty() and row.get("action_def_id") == profile["id"]
+
+
+## The weapon actives with registered art.
+static func active_ids() -> Array[StringName]:
+	if _active_ids.is_empty():
+		for profile: Dictionary in FAMILIES.values():
+			_active_ids.append(profile["id"])
+	return _active_ids
 
 
 func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:

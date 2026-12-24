@@ -55,7 +55,7 @@ static func glow(canvas: Object, e: FxEffect, reduced: bool) -> void:
 			_halo(canvas, e.pos, 40.0 * e.size, 40.0 * e.size, _a(e.color, a * 0.6))
 			Batch.disc(canvas, e.pos, 13.0 * e.size, _a(e.accent, a * 0.45))
 		FxEffect.Kind.SPARK:
-			_halo(canvas, e.pos, 30.0 * e.size, 30.0 * e.size, _a(e.color, k * 0.55 * exp(-t / 0.06)))
+			_halo(canvas, e.pos, 46.0 * e.size, 46.0 * e.size, _a(e.color, e.intensity * k * 0.7 * exp(-t / 0.07)))
 		FxEffect.Kind.CAST:
 			_cast(canvas, e, k)
 		FxEffect.Kind.SKILL_CAST:
@@ -117,6 +117,8 @@ static func _hit(canvas: Object, e: FxEffect, reduced: bool) -> void:
 			-60.0 - FxPainter.hash01(e.seed_value, i + 50) * 130.0)
 		var state := shard_state(e.pos, velocity, e.pos.y + e.floor_drop, t)
 		_diamond(canvas, Vector2(state.x, state.y), state.z * 14.0 + float(i), 4.6 * k, 2.4 * k, _a(e.color, fade))
+	if e.intensity <= 0.0:
+		return
 	if t < 0.035:
 		_cross(canvas, e.pos, aim, k, 1.0, 1.0, e.color, flash)
 	elif t < 0.075:
@@ -124,19 +126,25 @@ static func _hit(canvas: Object, e: FxEffect, reduced: bool) -> void:
 	elif t < 0.12:
 		var dir := Vector2.from_angle(aim)
 		_blade(canvas, e.pos + dir * 22.0 * k, aim, 40.0 * k, 2.2, _a(e.color, 0.9 * flash))
-	var core: float = 10.0 * k * (1.0 - FxPainter.ease_in(clampf(t / 0.09, 0.0, 1.0)))
+	var core: float = 9.0 * k * (1.0 - FxPainter.ease_in(clampf(t / 0.09, 0.0, 1.0)))
 	if core > 0.5:
-		_diamond(canvas, e.pos, aim, core * 1.45, core * 1.2, _a(VoidTokens.OUTLINE, 0.7))
-		_diamond(canvas, e.pos, aim, core, core * 0.8, VoidTokens.INK)
+		Batch.disc(canvas, e.pos, core * 1.25, _a(e.color, 0.8))
+		Batch.disc(canvas, e.pos, core * 0.8, VoidTokens.INK)
+	# A heavy blow also cracks the air: two thin arcs opening across its path.
+	if e.size > 1.2 and t < 0.2:
+		var open: float = t / 0.2
+		for side: float in [0.0, PI]:
+			_arc(canvas, e.pos, (16.0 + 42.0 * FxPainter.ease_out(open)) * k, aim + side - 0.65 + 0.3 * open, aim + side + 0.65 - 0.3 * open,
+				4.0 * (1.0 - open) + 0.8, _a(e.color.lightened(0.2), (1.0 - open) * flash), 7, 1.0)
 
 
 static func _cross(canvas: Object, at: Vector2, aim: float, k: float, reach: float, weight: float, color: Color, alpha: float) -> void:
 	# Ray angle offset, length and half width: long along the blow, a stub behind, unequal arms.
 	for i: int in 4:
 		var angle: float = aim + [0.0, PI, -PI * 0.5, PI * 0.5][i]
-		var length: float = [56.0, 16.0, 30.0, 21.0][i] * k * reach
-		var half: float = [6.5, 4.5, 5.5, 4.5][i] * k * weight
-		_blade(canvas, at, angle, length + 3.0, half + 2.0, _a(VoidTokens.OUTLINE, 0.65 * alpha))
+		var length: float = [66.0, 18.0, 27.0, 20.0][i] * k * reach
+		var half: float = [4.0, 3.0, 2.8, 2.4][i] * k * weight
+		_blade(canvas, at, angle, length, half + 2.4, _a(color, 0.45 * alpha))
 		_blade(canvas, at, angle, length, half, _a(color.lightened(0.45), alpha))
 
 
@@ -254,14 +262,14 @@ static func _cast(canvas: Object, e: FxEffect, k: float) -> void:
 	var a: float = FxPainter.fade_out(p, 0.3)
 	var aim: float = e.to.angle() if e.to.length_squared() > 0.000001 else 0.0
 	a *= k
-	_halo(canvas, e.pos, 26.0, 26.0, _a(VoidTokens.MAGE_ACCENT, k * 0.55 * (1.0 - p)))
+	_halo(canvas, e.pos, 26.0, 26.0, _a(e.color.darkened(0.15), k * 0.55 * (1.0 - p)))
 	_blade(canvas, e.pos, aim, 34.0 * (1.0 - 0.4 * p), 6.0 * (1.0 - p), _a(VoidTokens.INK, a))
-	_blade(canvas, e.pos, aim + PI * 0.5, 17.0, 4.0 * (1.0 - p), _a(VoidTokens.MAGE_GLOW, a))
-	_blade(canvas, e.pos, aim - PI * 0.5, 17.0, 4.0 * (1.0 - p), _a(VoidTokens.MAGE_GLOW, a))
+	_blade(canvas, e.pos, aim + PI * 0.5, 17.0, 4.0 * (1.0 - p), _a(e.color, a))
+	_blade(canvas, e.pos, aim - PI * 0.5, 17.0, 4.0 * (1.0 - p), _a(e.color, a))
 	var radius: float = lerpf(9.0, 30.0, FxPainter.ease_out(p))
 	for i: int in 4:
 		var from: float = aim + float(i) * PI * 0.5 + 0.35
-		_arc(canvas, e.pos, radius, from, from + 0.9, 3.0, _a(VoidTokens.MAGE_GLOW, a), 4, 1.0)
+		_arc(canvas, e.pos, radius, from, from + 0.9, 3.0, _a(e.color, a), 4, 1.0)
 
 
 ## Active skill start: a ground sigil closing on the feet and energy drawn into the chest, then a

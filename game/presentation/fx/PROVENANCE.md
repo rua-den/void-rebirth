@@ -35,3 +35,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+# First-party skill effects
+
+Everything in `skill/` (GDScript, shaders, the looks in `skill_fx_table.gd`) was written for this game.
+No third-party code, texture or art is used. The one texture, a seamless noise tile, is generated at run
+time by the engine's FastNoiseLite.
