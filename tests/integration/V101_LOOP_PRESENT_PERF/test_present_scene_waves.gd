@@ -47,6 +47,11 @@ func test_waves_do_not_leak_nodes_and_stay_within_fx_cap() -> void:
 	assert_true(bool(main.call("inject_fixture", null, runtime)), diag.summary())
 	view.add_child(main)
 	await get_tree().process_frame
+	# The run starts on full effects and the player flips the setting twice; the enemy layer
+	# keeps its cheap cosmetics throughout, so the node plateau below holds in both modes.
+	var arena := main.get("_arena_view") as ArenaView
+	assert_false(arena.fx_layer().is_reduced(), "full effects by default")
+	assert_true(arena.enemy_layer().get("_reduced_cosmetics"), "calm enemies at launch")
 	var game: MvpGame = main.get("_game")
 	game.equip("item_1", runtime.revision())
 	game.start_run(runtime.revision())
@@ -65,6 +70,9 @@ func test_waves_do_not_leak_nodes_and_stay_within_fx_cap() -> void:
 	var per_wave := {}
 	var prints_before := PlaytestTrace.print_calls()
 	for i in STEPS:
+		if i == STEPS / 3 or i == STEPS * 2 / 3:
+			arena.set_reduced_effects(i == STEPS / 3)
+			assert_true(arena.enemy_layer().get("_reduced_cosmetics"), "calm enemies after a flip")
 		_kill_all(host, player)
 		var t := Time.get_ticks_usec()
 		game.step()
