@@ -108,7 +108,8 @@ func test_weapon_families_and_heavy_hits() -> void:
 	var cues: Array[StringName] = []
 	for request: Dictionary in _a.recent_requests():
 		cues.append(request["cue"])
-	assert_eq(cues, [&"punch", &"dagger_stab", &"slingshot", &"heavy_hit", &"heavy_hit"] as Array[StringName])
+	assert_eq(cues, [&"punch", &"dagger_stab", &"slingshot", &"heavy_hit", &"mage_bolt"] as Array[StringName],
+		"A killing Wand hit keeps its weapon sound.")
 
 
 func test_full_of_skills_stays_under_the_voice_cap() -> void:

@@ -5,6 +5,7 @@ extends RefCounted
 ## actives/passives are locked silhouettes without any value; the only numbers shown come from
 ## V101WeaponMasteryRules and the player's own mastery bank.
 
+const SkillLoadoutTransaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
 const Rules = preload("res://game/domain/progression/mastery/v101_weapon_mastery_rules.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const Registry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
@@ -60,8 +61,7 @@ static func _is_profession(id: StringName) -> bool:
 
 ## Whether the profession has any skill that works today.
 static func has_live_skills(profession: StringName) -> bool:
-	return V101SkillCatalog.for_class(profession).any(func(node: SkillNodeDef) -> bool:
-		return V101SkillCombatCatalog.has_definition(node.skill_id))
+	return not SkillLoadoutTransaction.available(V101SkillCatalog.for_class(profession)).is_empty()
 
 
 ## What the gate still asks for, in short words; a saved boss clear is not asked for again.
