@@ -326,6 +326,8 @@ func _apply_gloves_event(row: Dictionary) -> bool:
                 or row.get("release_tick")!=_resolved_tick):
             return false
         _gloves_hit_tick = _resolved_tick
+        if _aim_follows():
+            _turn_to(row.get("area_facing",Vector2.ZERO))
     elif kind in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
         if (_gloves_hit_tick>=0 or not _gloves_recover_from.is_empty()
                 or row.get("mastery_secondary",false) or row.get("impact_index",0)!=0
@@ -399,6 +401,21 @@ func _sample_gloves_class_controls() -> Dictionary:
             smoothstep(0.0,1.0,float(since)/float(CLASS_DRAW_BACK_TICKS)))
     var settle := float(since-CLASS_DRAW_BACK_TICKS)/float(maxi(1,end-_gloves_hit_tick-CLASS_DRAW_BACK_TICKS))
     return MotionSampler.mix(drawn,rest,smoothstep(0.0,1.0,settle))
+
+
+## V101-D79: a Gloves class cast whose cone or line follows the caster turns with its hits
+## and, between them, with the walk. Every other action keeps its start facing.
+func _aim_follows() -> bool:
+    if _typed_family!=&"gloves" or not _gloves_class_cast() or not _typed_action.get("area_follows_caster",false):
+        return false
+    return _typed_action["area_shape"]["kind"] in [ImpactShape.Kind.CONE,ImpactShape.Kind.LINE]
+
+
+## Same dead zone as movement facing: a nearly vertical aim keeps the current side.
+func _turn_to(aim: Vector2) -> void:
+    if absf(aim.x)>0.01 and absf(aim.x)>0.1*absf(aim.y):
+        _facing = signf(aim.x)
+        _apply_facing()
 
 
 ## A flinch may not hide the wind-up or a strike that just landed.
@@ -630,6 +647,9 @@ func facing_direction() -> float:
     return _facing
 
 func _allows_movement_facing() -> bool:
+    if _aim_follows():
+        var struck := _gloves_hit_tick>=0 and _resolved_tick-_gloves_hit_tick<=CLASS_CONTACT_GUARD_TICKS
+        return not (struck or _action_active or _dead or _presentation_paused)
     return not (_action_active or not _typed_action.is_empty() or not _slingshot_facing_window.is_empty()
         or _hurt_active or _dead or _presentation_paused)
 

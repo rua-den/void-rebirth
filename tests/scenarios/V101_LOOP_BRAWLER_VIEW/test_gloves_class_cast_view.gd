@@ -2,6 +2,8 @@ extends GutTest
 ## V101 W4-05 (V101-D76): a class active cast with Gloves animates and never draws a sword arc.
 
 const Support = preload("res://tests/scenarios/V101_LOOP_BRAWLER_VIEW/support.gd")
+const WarriorSupport = preload("res://tests/scenarios/V101_LOOP_WARRIOR_VIEW/support.gd")
+const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
 const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
 const GlovesTrack = preload("res://game/presentation/characters/live/gloves_motion_track.gd")
 const RigMotion = preload("res://game/presentation/characters/runtime/motion/motion_library.gd")
@@ -422,3 +424,119 @@ func test_walking_during_a_class_cast_moves_the_legs_only() -> void:
 		for joint: String in ["r_ankle", "l_ankle"]:
 			assert_almost_eq(walked[i][joint] as Vector2, still[i][joint] as Vector2, Vector2(0.5, 0.5),
 				"back in the stance, %s at tick %d" % [joint, i])
+
+
+## V101-D79: the hero faces what it hits. One grunt that dies on impact 1 stands at `first`;
+## a lasting one stands at `second`. Walking to `walk` starts on tick 7.
+func _facing_run(first: Vector2, second: Vector2, walk := Vector2.INF, speed := 1,
+		walk_from := 7, ticks := 90) -> Array[float]:
+	after_each()
+	world = Support.new(self)
+	autofree(world.arena)
+	world.open([Support.TWELVE], [first], 10000, 1, true)
+	world.foes.append(world._foe(second, Support.FOE_HP))
+	world.arena.set_presentation_clock(false, speed)
+	var start := world.cast(Support.TWELVE)
+	assert_false(start.is_empty())
+	var out: Array[float] = []
+	var tick := 0
+	while tick < ticks:
+		for i: int in speed:
+			tick += 1
+			if walk.is_finite() and tick >= walk_from and world.hero_position().distance_to(walk) > 0.5:
+				world.walk_step(walk)
+			else:
+				world.step()
+			out.append(world.rig.facing_direction())
+			if world.rig.gloves_contact_now():
+				_assert_glove_on_facing_side()
+		world.rig._process(1.0 / 60.0)
+	return out
+
+
+func _assert_glove_on_facing_side() -> void:
+	# On screen, so the body's own mirror is included.
+	var side := world.rig.anchor(&"FrontHand").global_position.x - world.rig.anchor(&"HipAnchor").global_position.x
+	assert_eq(signf(side), world.rig.facing_direction(), "the striking glove")
+
+
+func _turns(facings: Array[float], from := 1.0) -> Array:
+	var out: Array = []
+	for i: int in facings.size():
+		if facings[i] != from:
+			from = facings[i]
+			out.append([i + 1, from])
+	return out
+
+
+## Behind: the walk turns first, and every later hit is on the walking side.
+func test_the_hero_faces_the_enemy_behind_and_never_walks_backwards() -> void:
+	var facings := _facing_run(Vector2(24, 0), Vector2(-130, 0), Vector2(-100, 0))
+	# Impact 1 lands on tick 6; the walk turns the rig once the guard ticks have passed.
+	assert_eq(_turns(facings), [[6 + LiveRig.CLASS_CONTACT_GUARD_TICKS + 1, -1.0]])
+
+
+func test_a_landed_hit_turns_a_standing_hero() -> void:
+	var facings := _facing_run(Vector2(24, 0), Vector2(-24, 0))
+	assert_eq(_turns(facings), [[12, -1.0]])
+	# The next cast faces its own target again.
+	for i: int in 40:
+		world.step()
+	world.foes[0] = world.foes[1]
+	assert_false(world.cast(Support.TWELVE).is_empty())
+	assert_eq(world.rig.facing_direction(), -1.0)
+
+
+## Walking before the first hit faces the walk; the hit then turns the hero to the enemy.
+func test_a_hit_outranks_the_walk() -> void:
+	var facings := _facing_run(Vector2(24, 0), Vector2(1000, 0), Vector2(-100, 0), 1, 1, 20)
+	assert_eq(_turns(facings), [[1, -1.0], [6, 1.0], [6 + LiveRig.CLASS_CONTACT_GUARD_TICKS + 1, -1.0]])
+
+
+func test_an_enemy_ahead_never_turns_the_hero() -> void:
+	assert_eq(_turns(_facing_run(Vector2(24, 0), Vector2(130, 0), Vector2(100, 0))), [])
+
+
+func test_a_nearly_vertical_aim_keeps_the_side() -> void:
+	assert_eq(_turns(_facing_run(Vector2(24, 0), Vector2(0, 24))), [])
+	assert_eq(_turns(_facing_run(Vector2(-24, 0), Vector2(0, 24)), -1.0), [])
+
+
+func test_facing_is_the_same_at_4x_and_holds_while_paused() -> void:
+	var normal := _facing_run(Vector2(24, 0), Vector2(-130, 0), Vector2(-100, 0), 1, 7, 88)
+	assert_eq(_facing_run(Vector2(24, 0), Vector2(-130, 0), Vector2(-100, 0), 4, 7, 88), normal)
+	_facing_run(Vector2(24, 0), Vector2(-24, 0), Vector2.INF, 1, 7, 14)
+	world.arena.set_presentation_clock(true, 1)
+	for i: int in 60:
+		world.rig._process(1.0 / 60.0)
+	assert_eq(world.rig.facing_direction(), -1.0)
+	world.arena.set_presentation_clock(false, 1)
+	world.step()
+	assert_eq(world.rig.facing_direction(), -1.0)
+
+
+## Whirl is a circle: no aim on its hits, default or not, turns the rig or the cue.
+func test_whirl_hits_turn_neither_the_rig_nor_the_cue() -> void:
+	var whirl := WarriorSupport.new(self)
+	autofree(whirl.arena)
+	var ids: Array[StringName] = [&"warrior_whirl"]
+	whirl.open(ids, [Vector2(-30, 0)])
+	var rig := whirl.arena.get_node("PlayerStickmanRig") as LiveRig
+	whirl.submit(&"warrior_whirl", whirl.foes[0])
+	assert_false(whirl.step_until(SimEvent.ACTION_STARTED).is_empty())
+	var cue: ActiveSkillArt.AreaCue = whirl.arena.fx_layer().area_cues()[0]
+	assert_true(cue.follows)
+	var facing: Vector2 = cue.shape["facing"]
+	var hits := 0
+	for i: int in 40:
+		assert_eq(whirl.host.submit_move(MoveIntent.toward_point(100 + i, whirl.hero, Vector2(200, 0), 0.0)), &"")
+		for row: Dictionary in whirl.step():
+			if row["type"] == SimEvent.ATTACK_HIT:
+				hits += 1
+		assert_eq([rig.facing_direction(), cue.shape["facing"]], [-1.0, facing], "tick %d" % i)
+	assert_gt(hits, 0)
+	# The published default is (1, 0); any other aim on a circle is ignored as well.
+	for aim: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN]:
+		whirl.arena.fx_layer()._area_cues.pulse(cue.actor_id, cue.sequence, cue.impact_tick + 100, aim)
+		assert_eq(cue.shape["facing"], facing, str(aim))
+	whirl.close()

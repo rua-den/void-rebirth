@@ -160,11 +160,12 @@ class AreaCues extends Node2D:
 		_now = maxf(_now, float(cue.start_tick))
 		queue_redraw()
 
-	## `facing` is the aim of the landed hit; only a following cue turns to it.
+	## `facing` is the aim of the landed hit; only a following cone or line turns to it.
 	func pulse(actor_id: int, sequence: int, tick: int, facing: Vector2 = Vector2.ZERO) -> void:
 		for cue: AreaCue in _cues:
 			if cue.actor_id == actor_id and cue.sequence == sequence and tick > cue.impact_tick:
-				if cue.follows and facing != Vector2.ZERO:
+				if (cue.follows and facing != Vector2.ZERO
+						and cue.shape["kind"] in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE]):
 					cue.shape["facing"] = facing
 				cue.pulse_tick = tick
 				queue_redraw()
