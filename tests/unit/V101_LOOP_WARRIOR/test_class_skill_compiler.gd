@@ -91,6 +91,14 @@ func test_passive_rows_ignore_synergy() -> void:
 				[&"warrior_iron_skin", StatRegistry.MAGIC_DEF, StatRegistry.PERCENT_BPS, value]])
 
 
+## V101-D22: a learned passive applies with any weapon, or with none.
+func test_a_passive_compiles_for_any_family() -> void:
+	for family: StringName in [&"", &"bow", &"wand", &"claw"]:
+		var out := _compile(&"warrior_iron_skin", 5, family)
+		assert_true(out.accepted, "%s %s" % [family, out.reason])
+		assert_eq(out.rows.map(func(row: TypedStatContribution) -> int: return row.value), [800, 800])
+
+
 func test_war_cry_is_live_but_has_no_delivery_yet() -> void:
 	assert_true(ClassSkillCompiler.has_live_definition(&"warrior_war_cry"))
 	for rank: int in range(1, 6):
@@ -116,7 +124,7 @@ func test_rejections_have_stable_reasons() -> void:
 		for id: StringName in [&"warrior_whirl", &"warrior_iron_skin", &"warrior_war_cry"]:
 			_assert_rejected(_compile(id, rank), ClassSkillCompiler.WRONG_RANK)
 	for family: StringName in [&"bow", &"wand", &"", &"claw"]:
-		for id: StringName in [&"warrior_whirl", &"warrior_iron_skin"]:
+		for id: StringName in [&"warrior_whirl", &"warrior_war_cry"]:
 			_assert_rejected(_compile(id, 1, family), ClassSkillCompiler.WRONG_FAMILY)
 
 

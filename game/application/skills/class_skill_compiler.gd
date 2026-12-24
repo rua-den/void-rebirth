@@ -12,6 +12,17 @@ const WRONG_RANK: StringName = &"wrong_rank"
 const WRONG_FAMILY: StringName = &"wrong_family"
 const UNSUPPORTED_DELIVERY: StringName = &"unsupported_delivery"
 const INVALID_DEFINITION: StringName = &"invalid_definition"
+## Keys an area action row needs besides `type` and `delivery`.
+const AREA_KEYS: Array[String] = ["speed_channel", "channel", "coefficient_bps", "shape",
+	"center_source", "max_targets", "impacts", "end_tick", "statuses"]
+const STATUS_KEYS: Array[String] = ["id", "magnitude_bps", "duration_ticks"]
+## The numbers each shape kind needs.
+const SHAPE_KEYS: Dictionary = {
+	ImpactShape.Kind.CIRCLE: ["radius"],
+	ImpactShape.Kind.CONE: ["range_units", "angle_degrees"],
+	ImpactShape.Kind.LINE: ["range_units", "width"],
+	ImpactShape.Kind.RING: ["inner_radius", "radius"],
+}
 
 
 class Compiled extends RefCounted:
@@ -38,7 +49,9 @@ static func compile(class_id: StringName, skill_id: StringName, rank: int,
 
 
 ## The same for an explicit tree node and combat row, so a data-only variant needs no code.
-## A null node is an unknown skill and an empty row has no combat definition.
+## A null node is an unknown skill and an empty row has no combat definition. Only an
+## active needs a family of its class: a learned passive applies with any weapon or none
+## (V101-D22), and synergy never touches it (V101-D65).
 static func compile_definition(node: SkillNodeDef, definition: Dictionary, class_id: StringName,
 		rank: int, equipped_family: StringName) -> Compiled:
 	if node == null:
@@ -49,14 +62,19 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 		return _rejected(NO_COMBAT_DEFINITION)
 	if rank < 1 or rank > node.max_rank:
 		return _rejected(WRONG_RANK)
-	if V101ItemTemplate.FAMILY_CLASSES.get(equipped_family, &"") != node.class_id:
-		return _rejected(WRONG_FAMILY)
-	var type: StringName = definition.get("type", &"")
+	var type: Variant = definition.get("type")
+	if not type is StringName:
+		return _rejected(INVALID_DEFINITION)
 	if type == V101SkillCombatCatalog.PASSIVE and node.kind == SkillNodeDef.PASSIVE:
 		return _passive(node, definition, rank)
 	if type != V101SkillCombatCatalog.ACTION or node.kind != SkillNodeDef.ACTIVE:
 		return _rejected(INVALID_DEFINITION)
-	if definition.get("delivery", &"") != ActionDef.INSTANT:
+	if V101ItemTemplate.FAMILY_CLASSES.get(equipped_family, &"") != node.class_id:
+		return _rejected(WRONG_FAMILY)
+	var delivery: Variant = definition.get("delivery")
+	if not delivery is StringName:
+		return _rejected(INVALID_DEFINITION)
+	if delivery != ActionDef.INSTANT:
 		return _rejected(UNSUPPORTED_DELIVERY)
 	return _area_action(node, definition, rank, equipped_family)
 
@@ -73,11 +91,12 @@ static func synergy_value(node: SkillNodeDef, values: Array, rank: int,
 
 
 static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> Compiled:
-	var values: Array = definition["values"]
-	if values.size() != node.max_rank:
+	var values: Variant = definition.get("values")
+	var stats: Variant = definition.get("stats")
+	if not _is_ranked(values, node.max_rank) or not stats is Array or not (stats as Array).all(_is_stat):
 		return _rejected(INVALID_DEFINITION)
 	var out := Compiled.new()
-	for stat: Array in definition["stats"]:
+	for stat: Array in stats:
 		var row := TypedStatContribution.create(node.skill_id, stat[0], stat[1], values[rank - 1])
 		if not row.validate("stats").is_valid():
 			return _rejected(INVALID_DEFINITION)
@@ -87,10 +106,12 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 
 static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 		equipped_family: StringName) -> Compiled:
+	if not _is_area_row(definition, node.max_rank):
+		return _rejected(INVALID_DEFINITION)
 	var coefficients: Array = definition["coefficient_bps"]
 	var impacts: Array = definition["impacts"]
 	var shape := _shape(definition["shape"])
-	if coefficients.size() != node.max_rank or impacts.is_empty() or shape == null:
+	if shape == null:
 		return _rejected(INVALID_DEFINITION)
 	var action := ActionDef.new()
 	action.action_id = node.skill_id
@@ -101,7 +122,7 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	action.coefficient_bps = synergy_value(node, coefficients, rank, equipped_family)
 	action.speed_channel = definition["speed_channel"]
 	action.windup_ticks = impacts[0]
-	action.recovery_ticks = int(definition["end_tick"]) - action.windup_ticks
+	action.recovery_ticks = definition["end_tick"] - action.windup_ticks
 	if impacts.size() > 1:
 		action.impact_offsets.assign(impacts)
 	# One lane per skill, so a recompiled action keeps its running cooldown.
@@ -110,17 +131,10 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	action.resource_id = node.resource_id
 	action.resource_cost = node.resource_cost
 	action.area_shape = shape
-	action.area_center_source = definition["center_source"]
+	action.area_center_source = true
 	action.area_max_targets = definition["max_targets"]
-	if action.area_center_source:
-		action.range_units = action.area_reach_units()
-	for status: Dictionary in definition["statuses"]:
-		var magnitude: Variant = status["magnitude_bps"]
-		if magnitude is Array:
-			if (magnitude as Array).size() != node.max_rank:
-				return _rejected(INVALID_DEFINITION)
-			magnitude = magnitude[rank - 1]
-		action.statuses.append(StatusDef.create(status["id"], magnitude, status["duration_ticks"]))
+	action.range_units = action.area_reach_units()
+	action.statuses = _statuses(definition["statuses"], rank)
 	if not action.validate().is_valid():
 		return _rejected(INVALID_DEFINITION)
 	var out := Compiled.new()
@@ -128,9 +142,66 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	return out
 
 
+## The rank's applications from rows that passed `_is_status`.
+static func _statuses(rows: Array, rank: int) -> Array[StatusDef]:
+	var out: Array[StatusDef] = []
+	for row: Dictionary in rows:
+		var magnitude: Variant = row["magnitude_bps"]
+		if magnitude is Array:
+			magnitude = magnitude[rank - 1]
+		out.append(StatusDef.create(row["id"], magnitude, row["duration_ticks"]))
+	return out
+
+
+## Every key present with its type. Only a caster-centred area exists so far.
+static func _is_area_row(row: Dictionary, max_rank: int) -> bool:
+	if not row.has_all(AREA_KEYS):
+		return false
+	var impacts: Variant = row["impacts"]
+	var statuses: Variant = row["statuses"]
+	var centred: Variant = row["center_source"]
+	return (row["speed_channel"] is StringName and row["channel"] is StringName
+		and _is_ranked(row["coefficient_bps"], max_rank)
+		and centred is bool and centred
+		and row["max_targets"] is int and row["end_tick"] is int
+		and impacts is Array and not (impacts as Array).is_empty() and (impacts as Array).all(_is_int)
+		and statuses is Array and (statuses as Array).all(_is_status.bind(max_rank)))
+
+
+static func _is_status(row: Variant, max_rank: int) -> bool:
+	if not row is Dictionary or not (row as Dictionary).has_all(STATUS_KEYS):
+		return false
+	var magnitude: Variant = row["magnitude_bps"]
+	return (row["id"] is StringName and row["duration_ticks"] is int
+		and (magnitude is int or _is_ranked(magnitude, max_rank)))
+
+
+static func _is_stat(row: Variant) -> bool:
+	return row is Array and (row as Array).size() == 2 and row[0] is StringName and row[1] is StringName
+
+
+## One integer per rank.
+static func _is_ranked(values: Variant, max_rank: int) -> bool:
+	return values is Array and (values as Array).size() == max_rank and (values as Array).all(_is_int)
+
+
+static func _is_int(value: Variant) -> bool:
+	return value is int
+
+
 ## The host places and aims the shape at the accepted start; null for a bad row.
-static func _shape(row: Dictionary) -> ImpactShape:
-	match row["kind"]:
+static func _shape(value: Variant) -> ImpactShape:
+	if not value is Dictionary:
+		return null
+	var row: Dictionary = value
+	var kind: Variant = row.get("kind")
+	if not kind is int or not SHAPE_KEYS.has(kind):
+		return null
+	for key: String in SHAPE_KEYS[kind]:
+		var number: Variant = row.get(key)
+		if not number is float and not number is int:
+			return null
+	match kind:
 		ImpactShape.Kind.CIRCLE:
 			return ImpactShape.circle(Vector2.ZERO, row["radius"])
 		ImpactShape.Kind.CONE:

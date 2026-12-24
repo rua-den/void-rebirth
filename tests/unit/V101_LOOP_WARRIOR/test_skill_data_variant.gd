@@ -66,3 +66,47 @@ func test_malformed_rows_are_rejected_whole() -> void:
 	assert_eq(_compile(_node(SkillNodeDef.ACTIVE), passive).reason, ClassSkillCompiler.INVALID_DEFINITION)
 	passive["values"] = [1]
 	assert_eq(_compile(_node(SkillNodeDef.PASSIVE), passive, 1).reason, ClassSkillCompiler.INVALID_DEFINITION)
+
+
+func test_a_missing_key_or_a_fraction_is_invalid_not_a_script_error() -> void:
+	var active := _variant_row()
+	for key: String in active:
+		var row := active.duplicate(true)
+		row.erase(key)
+		_assert_invalid(SkillNodeDef.ACTIVE, row)
+	for part: String in ["shape", "statuses"]:
+		var source: Dictionary = active["shape"] if part == "shape" else active["statuses"][0]
+		for key: String in source:
+			var row := active.duplicate(true)
+			(row["shape"] if part == "shape" else row["statuses"][0]).erase(key)
+			_assert_invalid(SkillNodeDef.ACTIVE, row)
+	for change: Array in [["coefficient_bps", [5000, 6000.5, 7000, 8000, 9000]], ["impacts", [6.0, 12]],
+			["end_tick", 20.5], ["max_targets", 6.5], ["center_source", 1],
+			["statuses", [{"id": StatusDef.SLOW, "magnitude_bps": 10.5, "duration_ticks": 60}]],
+			["statuses", [{"id": StatusDef.SLOW, "magnitude_bps": 10, "duration_ticks": 60.5}]]]:
+		var row := active.duplicate(true)
+		row[change[0]] = change[1]
+		_assert_invalid(SkillNodeDef.ACTIVE, row)
+	var passive := V101SkillCombatCatalog.definition(&"warrior_iron_skin")
+	for key: String in passive:
+		var row := passive.duplicate(true)
+		row.erase(key)
+		_assert_invalid(SkillNodeDef.PASSIVE, row)
+	for change: Array in [["values", [1, 2, 3.5, 4, 5]], ["values", 1], ["stats", [[StatRegistry.MAX_HP]]]]:
+		var row := passive.duplicate(true)
+		row[change[0]] = change[1]
+		_assert_invalid(SkillNodeDef.PASSIVE, row)
+
+
+## No area skill is placed away from its caster yet.
+func test_a_target_centred_area_is_invalid() -> void:
+	var row := _variant_row()
+	row["center_source"] = false
+	_assert_invalid(SkillNodeDef.ACTIVE, row)
+
+
+func _assert_invalid(kind: StringName, row: Dictionary) -> void:
+	var out := _compile(_node(kind), row)
+	assert_eq(out.reason, ClassSkillCompiler.INVALID_DEFINITION, str(row))
+	assert_null(out.action)
+	assert_eq(out.rows.size(), 0)
