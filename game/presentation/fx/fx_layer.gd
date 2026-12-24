@@ -115,6 +115,8 @@ var _draw_order_dirty: bool = true
 var _typed_flight_tick: int = -1
 var _typed_bolts_possible: bool = false
 var _skill_art := ActiveSkillArt.new()
+## Ground outlines of the player's class areas. ArenaView moves this node below the bodies.
+var _area_cues := ActiveSkillArt.AreaCues.new()
 
 
 func _init() -> void:
@@ -128,6 +130,7 @@ func _init() -> void:
 	_debris.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_debris)
 	add_child(_shapes)
+	add_child(_area_cues)
 	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_glow.draw.connect(_paint_pass.bind(_glow, true))
 	_debris.draw.connect(_paint_debris)
@@ -200,6 +203,8 @@ func set_reduced_effects(enabled: bool) -> void:
 	if _reduced == enabled:
 		return
 	_reduced = enabled
+	_area_cues.reduced = enabled
+	_area_cues.queue_redraw()
 	if enabled:
 		_shake_left = 0.0
 	_trim_to_budget()
@@ -229,6 +234,8 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			var flight_lift := NO_ANCHOR
 			if type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and _is_typed_projectile(row):
 				flight_lift = _retire_typed_flight(int(row.get("action_instance_id", 0)), int(row.get("impact_index", 0)))
+			if type == SimEvent.ATTACK_HIT and bool(row.get("typed", false)) and int(row["actor_id"]) == _player_id:
+				_area_cues.pulse(_player_id, int(row.get("action_instance_id", 0)), int(row.get("tick", -1)))
 			if type == SimEvent.ACTION_MISSED:
 				continue
 			if budget <= 0:
@@ -311,6 +318,29 @@ func advance(delta: float) -> void:
 	if any_live or _was_live:
 		_request_redraw()
 	_was_live = any_live
+
+
+## The ground-cue canvas; its owner may place it elsewhere in the draw order.
+func area_cue_layer() -> Node2D:
+	return _area_cues
+
+
+func area_cues() -> Array[ActiveSkillArt.AreaCue]:
+	return _area_cues.active()
+
+
+## `now` is the resolved simulation tick plus optional interpolation.
+func sample_area_cues(now: float) -> void:
+	if not _paused:
+		_area_cues.sample(now)
+
+
+func cancel_area_cue(actor_id: int, sequence: int) -> void:
+	_area_cues.cancel(actor_id, sequence)
+
+
+func clear_area_cues() -> void:
+	_area_cues.clear()
 
 
 func live_count() -> int:
@@ -534,6 +564,7 @@ func _purge_effects() -> void:
 		e.reset()
 	_typed_bolts_possible = false
 	_typed_flight_tick = -1
+	_area_cues.clear()
 	_seen.clear()
 	_seen_order.clear()
 	_shake_left = 0.0
@@ -825,8 +856,14 @@ func _spawn_skill_cast(row: Dictionary) -> void:
 	if cue != null:
 		cue.actor_id = actor_id
 		cue.floor_drop = -lift.y
-		cue.color = _SKILL_COLORS[StringName(row["origin_family_id"])]
+		cue.color = _skill_color(row)
 		cue.seed_value = int(row["event_id"])
+	if row.get("action_category", &"") == ActionDef.CLASS_ACTIVE:
+		_area_cues.add(row, _skill_color(row))
+
+
+static func _skill_color(row: Dictionary) -> Color:
+	return _SKILL_COLORS.get(StringName(row.get("origin_family_id", &"")), VoidTokens.GOLD_BRIGHT)
 
 
 func _spawn_spark(at: Vector2, dir: Vector2, color: Color, accent: Color, seed_value: int, floor_drop: float, weight: float) -> FxEffect:

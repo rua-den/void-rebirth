@@ -4,6 +4,7 @@ extends RefCounted
 
 enum Phase { RELEASE, FLIGHT, CONTACT }
 
+const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 const ART_DIR := "res://assets/vfx/w2_active/"
 const DAGGER_R02_PATH := ART_DIR + "dagger_r02.png"
 const DAGGER_R02_SIZE := Vector2(384.0, 128.0)
@@ -54,13 +55,191 @@ class Cue extends RefCounted:
 		return Rect2(Vector2(start_x + (durations.size() - 1) * CELL_SIZE.x, 0.0), CELL_SIZE)
 
 
+## V101 W3-12: ground outlines of the local player's class area actions, built only from
+## the frozen `area_shape` of the published start row and timed by simulation ticks, so it
+## freezes with the simulation. Deliberately unlike an enemy warning: one thin light edge,
+## no dark double outline and no teeth. A fixed small budget; the oldest cue gives way.
+class AreaCue extends RefCounted:
+	var actor_id: int = -1
+	var sequence: int = 0
+	var shape: Dictionary = {}
+	var color: Color = Color.WHITE
+	var start_tick: int = 0
+	## The first strike; later strikes of the same action arrive as `pulse_tick`.
+	var impact_tick: int = 0
+	var end_tick: int = 0
+	var pulse_tick: int = -1
+
+	## 1 on the tick of a strike, fading to 0.
+	func flash(now: float) -> float:
+		var out := 0.0
+		for tick: int in [impact_tick, pulse_tick]:
+			if tick >= 0 and now >= tick:
+				out = maxf(out, 1.0 - (now - tick) / AreaCues.FLASH_TICKS)
+		return out
+
+	## World-space centres: repeats sit in the facing frame, as ImpactShape reads them.
+	func centres() -> PackedVector2Array:
+		var offsets: PackedVector2Array = shape["offsets"]
+		var out := PackedVector2Array()
+		var angle: float = (shape["facing"] as Vector2).angle()
+		for i: int in maxi(1, offsets.size()):
+			out.append(shape["center"] + (Vector2.ZERO if offsets.is_empty() else offsets[i].rotated(angle)))
+		return out
+
+	## Boundary loops around one centre, +X along the facing.
+	func outlines() -> Array[PackedVector2Array]:
+		var loops: Array[PackedVector2Array] = []
+		var reach: float = shape["range_units"]
+		var radius: float = shape["radius"]
+		match int(shape["kind"]):
+			ImpactShape.Kind.CIRCLE:
+				loops.append(_arc(radius, -PI, PI))
+			ImpactShape.Kind.RING:
+				loops.append(_arc(radius, -PI, PI))
+				loops.append(_arc(shape["inner_radius"], -PI, PI))
+			ImpactShape.Kind.CONE:
+				var half: float = shape["half_angle_radians"]
+				if half >= PI - 0.001:
+					loops.append(_arc(reach, -PI, PI))
+				else:
+					var loop := PackedVector2Array([Vector2.ZERO])
+					loop.append_array(_arc(reach, -half, half))
+					loops.append(loop)
+			ImpactShape.Kind.LINE:
+				var half_width: float = float(shape["width"]) * 0.5
+				loops.append(PackedVector2Array([Vector2(0, -half_width), Vector2(reach, -half_width),
+					Vector2(reach, half_width), Vector2(0, half_width)]))
+		return loops
+
+	## Both ends included; a full circle therefore closes on itself.
+	static func _arc(radius: float, from: float, to: float) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		var steps: int = maxi(8, int(ceil(AreaCues.ARC_STEPS * (to - from) / TAU)))
+		for i: int in steps + 1:
+			out.append(Vector2.from_angle(lerpf(from, to, float(i) / float(steps))) * radius)
+		return out
+
+
+class AreaCues extends Node2D:
+	const CAP: int = 4
+	const FLASH_TICKS: float = 9.0
+	const ARC_STEPS: int = 48
+
+	var reduced: bool = false
+	var _cues: Array[AreaCue] = []
+	var _now: float = 0.0
+
+	func _init() -> void:
+		name = "PlayerAreaCues"
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	## A row without an area shape (a weapon active, a self-cast) adds nothing.
+	func add(row: Dictionary, color: Color) -> void:
+		if not row.get("area_shape") is Dictionary:
+			return
+		if _cues.size() >= CAP:
+			_cues.pop_front()
+		var cue := AreaCue.new()
+		cue.actor_id = int(row["actor_id"])
+		cue.sequence = int(row.get("action_instance_id", 0))
+		cue.shape = row["area_shape"]
+		cue.color = color
+		cue.start_tick = int(row.get("start_tick", 0))
+		cue.impact_tick = int(row.get("area_impact_tick", cue.start_tick))
+		cue.end_tick = maxi(int(row.get("end_tick", 0)), cue.impact_tick + int(FLASH_TICKS))
+		_cues.append(cue)
+		_now = maxf(_now, float(cue.start_tick))
+		queue_redraw()
+
+	func pulse(actor_id: int, sequence: int, tick: int) -> void:
+		for cue: AreaCue in _cues:
+			if cue.actor_id == actor_id and cue.sequence == sequence and tick > cue.impact_tick:
+				cue.pulse_tick = tick
+				queue_redraw()
+
+	## A cancelled action owes no further strike (V101-D55).
+	func cancel(actor_id: int, sequence: int) -> void:
+		for i: int in range(_cues.size() - 1, -1, -1):
+			if _cues[i].actor_id == actor_id and _cues[i].sequence == sequence:
+				_cues.remove_at(i)
+				queue_redraw()
+
+	func clear() -> void:
+		_cues.clear()
+		_now = 0.0
+		queue_redraw()
+
+	func sample(now: float) -> void:
+		if _cues.is_empty() or is_equal_approx(now, _now):
+			_now = now
+			return
+		_now = now
+		for i: int in range(_cues.size() - 1, -1, -1):
+			if now >= _cues[i].end_tick:
+				_cues.remove_at(i)
+		queue_redraw()
+
+	func active() -> Array[AreaCue]:
+		return _cues.duplicate()
+
+	func _draw() -> void:
+		for cue: AreaCue in _cues:
+			var angle: float = (cue.shape["facing"] as Vector2).angle()
+			for centre: Vector2 in cue.centres():
+				draw_set_transform(centre, angle)
+				_paint(cue)
+		draw_set_transform(Vector2.ZERO)
+
+	func _paint(cue: AreaCue) -> void:
+		var loops := cue.outlines()
+		if loops.is_empty():
+			return
+		var grow: float = clampf((_now - cue.start_tick) / maxf(1.0, cue.impact_tick - cue.start_tick), 0.0, 1.0)
+		var flash: float = cue.flash(_now)
+		# Full until the first strike, then it recedes through the recovery.
+		var fade: float = 1.0
+		if _now > cue.impact_tick:
+			fade = 1.0 - 0.75 * clampf((_now - cue.impact_tick) / maxf(1.0, cue.end_tick - cue.impact_tick), 0.0, 1.0)
+		fade = maxf(fade, flash)
+		var lit: float = flash * (FxBurst.light(reduced))
+		_fill(cue, loops, 1.0, Color(cue.color, 0.14 * fade + 0.34 * lit))
+		if grow < 1.0:
+			_fill(cue, loops, grow, Color(cue.color, 0.22))
+		var edge: Color = cue.color.lerp(VoidTokens.INK, 0.6)
+		for loop: PackedVector2Array in loops:
+			# The arcs repeat their first point, which the stroke's cleanup drops when closed.
+			Batch.stroke(self, loop, true, 5.0 + 2.0 * lit, Color(VoidTokens.OUTLINE, 0.45 * fade))
+			Batch.stroke(self, loop, true, 2.2 + 2.0 * lit, Color(edge, 0.9 * fade))
+
+	## The sweep grows from the origin; a ring travels from its hole outward.
+	func _fill(cue: AreaCue, loops: Array[PackedVector2Array], grow: float, color: Color) -> void:
+		var outer: PackedVector2Array = loops[0]
+		match int(cue.shape["kind"]):
+			ImpactShape.Kind.LINE:
+				Batch.quad(self, outer[0], outer[1] * Vector2(grow, 1.0), outer[2] * Vector2(grow, 1.0), outer[3], color)
+			ImpactShape.Kind.RING:
+				var inner: PackedVector2Array = loops[1]
+				var hole: float = float(cue.shape["inner_radius"]) / float(cue.shape["radius"])
+				var scale_to: float = lerpf(hole, 1.0, grow)
+				for i: int in outer.size() - 1:
+					Batch.quad(self, inner[i], outer[i] * scale_to, outer[i + 1] * scale_to, inner[i + 1], color)
+			_:
+				for i: int in outer.size() - 1:
+					if outer[i] != Vector2.ZERO:
+						Batch.triangle(self, Vector2.ZERO, outer[i] * grow, outer[i + 1] * grow, color)
+
+
 var _cache: Dictionary = {}
 
 
-## True for the local player's own typed active-skill start in a registered family.
+## True for the local player's own typed active-skill start: any class active (by the
+## published category, never by skill id), else the weapon active of a registered family.
 static func is_active_start(row: Dictionary, player_id: int) -> bool:
 	if player_id < 0 or int(row.get("actor_id", -1)) != player_id or not bool(row.get("typed", false)):
 		return false
+	if row.get("action_category", &"") == ActionDef.CLASS_ACTIVE:
+		return true
 	var family: Variant = row.get("origin_family_id", &"")
 	if not (family is StringName or family is String):
 		return false
