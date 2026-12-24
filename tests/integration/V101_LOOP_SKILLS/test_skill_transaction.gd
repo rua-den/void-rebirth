@@ -251,9 +251,15 @@ func test_every_career_saves_reopens_and_continues() -> void:
 	for profession: StringName in CAREERS:
 		var active: StringName = CAREERS[profession][1]
 		var game := _rank1(profession)
-		_ok(game, &"learn", active)
-		_ok(game, &"rank_up", active)
-		_ok(game, &"set_slot", active, 0)
+		# V101-D61: only a skill with a live combat definition can be learned.
+		var live := ClassSkillCompiler.has_live_definition(active)
+		assert_eq(live, profession == &"warrior", str(profession))
+		if live:
+			_ok(game, &"learn", active)
+			_ok(game, &"rank_up", active)
+			_ok(game, &"set_slot", active, 0)
+		else:
+			_refused(game, SkillLoadoutTransaction.NOT_AVAILABLE, &"learn", active)
 		var accepted := game._v101.snapshot()
 		game = _reopen()
 		assert_eq(game._v101.snapshot(), accepted, str(profession))
@@ -266,9 +272,9 @@ func test_every_career_saves_reopens_and_continues() -> void:
 		assert_gt(int(_row(game)["exp"]), exp, "rewards still publish: " + profession)
 		assert_true(game.return_to_menu().accepted, game.last_message)
 		game = _reopen()
-		assert_eq(_row(game)["learned_skills"], {String(active): 2})
-		assert_eq(_row(game)["skill_loadout"], [String(active)])
-		assert_eq(_row(game)["skill_points"], 8)
+		assert_eq(_row(game)["learned_skills"], {String(active): 2} if live else {})
+		assert_eq(_row(game)["skill_loadout"], [String(active)] if live else [])
+		assert_eq(_row(game)["skill_points"], 8 if live else 10)
 		_close()
 		_wipe()
 
