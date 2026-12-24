@@ -125,3 +125,10 @@ func test_attack_milestone_icon_matches_damage_type_of_family() -> void:
 	var projection := Model.project(_read())
 	assert_eq(_node(_profession(projection, &"wizard"), &"mastery_atk")["icon"], "stat_magic_atk")
 	assert_eq(_node(_profession(projection, &"warrior"), &"mastery_atk")["icon"], "stat_physical_atk")
+
+
+func test_locked_class_skills_do_not_promise_skills_to_every_profession() -> void:
+	for row: Dictionary in Model.project(_read())["professions"]:
+		for id: StringName in [&"active_0", &"passive_0"]:
+			assert_true(String(_node(row, id)["tip"]).contains("Only some professions have playable class skills so far."),
+				"%s %s" % [row["id"], id])

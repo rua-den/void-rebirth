@@ -3,6 +3,7 @@ extends ColorRect
 ## Presentation only. The caller verifies the quote and binds the token to each
 ## callback. Cancel, scope invalidation and any save belong to that caller.
 
+const SkillTreeModel = preload("res://game/presentation/screens/skill_tree/skill_tree_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const RankMenu = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_menu.gd")
 
@@ -92,9 +93,7 @@ func _build(profession: StringName, refunded_points: int) -> void:
 
 ## What Rank I really gives today. Skills work once the profession has a live combat definition.
 static func _rank_note(profession: StringName) -> String:
-	var live := V101SkillCatalog.for_class(profession).any(func(node: SkillNodeDef) -> bool:
-		return V101SkillCombatCatalog.has_definition(node.skill_id))
-	var skills := "Some %s skills work now." if live \
+	var skills := "Some %s skills work now." if SkillTreeModel.has_live_skills(profession) \
 		else "%s skills are not available yet; your skill points are banked."
 	return ("Rank I can play Areas 01-03 with its class weapons. %s Skill points cannot be refunded yet."
 		+ " Tap Cancel to stay Base.") % (skills % RankMenu.profession_label(profession))

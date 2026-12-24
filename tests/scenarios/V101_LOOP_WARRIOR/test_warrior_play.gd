@@ -170,3 +170,55 @@ func test_base_keeps_the_preview_and_has_no_strip() -> void:
 	await _click("StartRun")
 	assert_eq(_game.get_read_model()["app_state"], "RUNNING", _game.last_message)
 	assert_null(_control("ClassSkillStrip"), "hidden without a resource pool")
+
+
+## The arena's place in the window, after the camera has settled.
+func _arena_frame() -> Array:
+	await _settle(40)
+	var arena: Node2D = _main.get("_arena_view")
+	return [arena.position, arena.scale]
+
+
+func _fall() -> void:
+	var player: ActorRef = _game.director.player
+	assert_true(_game.session.host().actor_state(player).apply_damage(DamageRequest.create_v101(player, player,
+		StatBlock.create(1, 100000, 0), DamageRequest.PHYSICAL, StatRegistry.BPS)).killed)
+	_game.step()
+	assert_eq(_game.app_state, MvpGame.AppState.FAILED, _game.last_message)
+	await _refresh_hud()
+
+
+## The class strip makes the Rank I footer taller and a defeat drops it; the arena stays put.
+func test_the_arena_stays_put_when_a_rank_one_run_fails() -> void:
+	if not _guard():
+		return
+	_seed_base(&"warrior")
+	if not await _mount():
+		return
+	await _promote_in_menu(&"warrior")
+	await _click("StartRun")
+	_game.set_loop_settings({"auto_retry": false})
+	var running: Array = await _arena_frame()
+	await _fall()
+	assert_null(_control("ClassSkillStrip"))
+	assert_eq(await _arena_frame(), running, "FAILED")
+	_main.call("_refresh", _game.get_read_model(), true)
+	assert_eq(await _arena_frame(), running, "rebuilt while FAILED")
+	await _click("RetryWave")
+	assert_eq(await _arena_frame(), running, "retried")
+	var footer: Control = _main.get("_footer")
+	await _fall()
+	await _click("ReturnToMenu")
+	assert_eq(footer.custom_minimum_size.y, 0.0, "the menu footer is its own height")
+
+
+func test_a_base_defeat_holds_no_footer_height() -> void:
+	if not _guard():
+		return
+	_seed_base(&"warrior")
+	if not await _mount():
+		return
+	await _click("StartRun")
+	_game.set_loop_settings({"auto_retry": false})
+	await _fall()
+	assert_eq((_main.get("_footer") as Control).custom_minimum_size.y, 0.0)
