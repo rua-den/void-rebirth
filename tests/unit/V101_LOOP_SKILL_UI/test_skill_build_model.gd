@@ -1,0 +1,135 @@
+extends GutTest
+## W3-13: the pure projection of the frozen `skill_build` read model. No scene.
+
+const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
+const LIVE: Array = ["warrior_war_cry", "warrior_iron_skin", "warrior_whirl",
+	"warrior_rending_slash", "warrior_earthsplitter", "warrior_seismic_ring"]
+
+
+static func build(profession: String, level: int, points: int, learned: Dictionary = {},
+		loadout: Array = [], available: Array = LIVE) -> Dictionary:
+	return {"profession": profession, "level": level, "points": points, "learned": learned,
+		"loadout": loadout, "available": available, "revision": 4}
+
+
+func _skill(projection: Dictionary, id: String) -> Dictionary:
+	for branch: Dictionary in projection["branches"]:
+		for skill: Dictionary in branch["skills"]:
+			if String(skill["id"]) == id:
+				return skill
+	return {}
+
+
+func test_structure_names_costs_and_cooldowns_come_from_the_catalog() -> void:
+	for class_id: StringName in V101SkillCatalog.class_ids():
+		var shown := Model.project(build(String(class_id), 31, 1, {}, [], []))
+		assert_true(shown["valid"])
+		assert_eq(shown["branches"].size(), 3)
+		var ids: Array = []
+		for branch: Dictionary in shown["branches"]:
+			assert_eq(branch["skills"].size(), 4)
+			for skill: Dictionary in branch["skills"]:
+				ids.append(skill["id"])
+		for node: SkillNodeDef in V101SkillCatalog.for_class(class_id):
+			assert_eq(ids.has(node.skill_id), node.kind != SkillNodeDef.CORE, String(node.skill_id))
+	var warrior := Model.project(build("warrior", 31, 1))
+	assert_eq(warrior["core"], "Iron Will")
+	assert_eq(warrior["branches"][0]["name"], "Vanguard")
+	assert_eq(warrior["branches"][0]["family_name"], "Sword")
+	assert_eq(_skill(warrior, "warrior_war_cry")["resource_line"], "Active · 30 Rage · 15s cooldown")
+	assert_eq(Model.skill_name(&"wizard_glyph_of_binding"), "Glyph of Binding")
+
+
+func test_learn_reasons_are_the_ledger_reasons() -> void:
+	var fresh := Model.project(build("warrior", 31, 1))
+	assert_true(_skill(fresh, "warrior_war_cry")["can_upgrade"])
+	assert_eq(_skill(fresh, "warrior_war_cry")["status"], "Learn: 1 SP")
+	assert_eq(_skill(fresh, "warrior_war_cry")["operation"], &"learn")
+	assert_eq(_skill(fresh, "warrior_iron_skin")["reason"], "Needs Lv.40")
+	assert_eq(_skill(fresh, "warrior_whirl")["reason"], "Needs Lv.50")
+	var gated := Model.project(build("warrior", 40, 10))
+	assert_eq(_skill(gated, "warrior_iron_skin")["reason"], "Needs 3 SP spent in this branch")
+	var poor := Model.project(build("warrior", 31, 0, {"warrior_war_cry": 1}))
+	assert_eq(_skill(poor, "warrior_war_cry")["reason"], "Needs 1 SP, you have 0")
+	assert_eq(_skill(poor, "warrior_war_cry")["operation"], &"rank_up")
+	assert_eq(_skill(poor, "warrior_rending_slash")["reason"], "Needs 1 SP, you have 0")
+	var maxed := Model.project(build("warrior", 40, 1, {"warrior_war_cry": 5}, [], []))
+	assert_eq(_skill(maxed, "warrior_war_cry")["reason"], "Max rank")
+
+
+func test_a_skill_outside_available_is_not_available_capstones_too() -> void:
+	var shown := Model.project(build("warrior", 80, 55))
+	for id: String in ["warrior_bloodlust", "warrior_tremor", "warrior_rampage",
+			"warrior_maelstrom", "warrior_endless_rampage", "warrior_fault_line"]:
+		assert_eq(_skill(shown, id)["reason"], "Not available yet", id)
+		assert_false(_skill(shown, id)["can_upgrade"], id)
+
+
+func test_points_from_cleared_bonus_areas_are_accepted() -> void:
+	var shown := Model.project(build("warrior", 31, 3))
+	assert_true(_skill(shown, "warrior_war_cry")["can_upgrade"])
+	assert_eq(shown["branches"][0]["spent"], 0)
+	var impossible := Model.project(build("warrior", 31, 20))
+	assert_eq(_skill(impossible, "warrior_war_cry")["reason"], Model.INVALID_TEXT)
+	assert_false(_skill(impossible, "warrior_war_cry")["slots"][0]["enabled"])
+
+
+func test_non_warrior_keeps_banked_points_and_has_no_learn() -> void:
+	for profession: String in ["archer", "wizard", "brawler", "assassin"]:
+		var shown := Model.project(build(profession, 45, 15, {}, [], []))
+		assert_eq(shown["points"], 15)
+		assert_string_contains(shown["notice"], "Your points are kept")
+		for branch: Dictionary in shown["branches"]:
+			for skill: Dictionary in branch["skills"]:
+				assert_false(skill["can_upgrade"])
+				assert_eq(skill["reason"], "Not available yet")
+				assert_eq(skill["effect"], "", "no numbers without a combat definition")
+
+
+func test_slot_actions_follow_the_loadout_rules() -> void:
+	var learned := {"warrior_war_cry": 3, "warrior_rending_slash": 1, "warrior_iron_skin": 1}
+	var empty := Model.project(build("warrior", 50, 14, learned))
+	var cry := _skill(empty, "warrior_war_cry")
+	assert_true(cry["slots"][0]["enabled"])
+	assert_eq(cry["slots"][1], {"enabled": false, "reason": "Fill Slot 1 first"})
+	assert_eq(_skill(empty, "warrior_iron_skin")["slots"][0]["reason"],
+		"Passives are always on once learned")
+	assert_eq(_skill(empty, "warrior_whirl")["slots"][0]["reason"], "Learn it before slotting")
+	for row: Dictionary in empty["loadout"]:
+		assert_eq(row["name"], "")
+		assert_false(row["can_clear"])
+	var one := Model.project(build("warrior", 50, 14, learned, ["warrior_war_cry"]))
+	assert_eq(_skill(one, "warrior_war_cry")["slots"][0]["reason"], "Already in Slot 1")
+	assert_eq(_skill(one, "warrior_war_cry")["slots"][1]["reason"], "Already in Slot 1")
+	assert_true(_skill(one, "warrior_rending_slash")["slots"][0]["enabled"], "replace")
+	assert_true(_skill(one, "warrior_rending_slash")["slots"][1]["enabled"], "append")
+	assert_eq(one["loadout"][0]["name"], "War Cry")
+	assert_true(one["loadout"][0]["can_clear"])
+	assert_false(one["loadout"][1]["can_clear"])
+
+
+func test_effect_numbers_come_from_the_combat_catalog() -> void:
+	assert_eq(Model.effect_text(&"warrior_war_cry", 0), 
+		"Rank 1: +12% attack speed for 8s\nHaste is 15% stronger with a Sword equipped.")
+	assert_eq(Model.effect_text(&"warrior_iron_skin", 2),
+		"Rank 2: +5% Physical DEF and Magic DEF\nNext rank: +6%")
+	assert_eq(Model.effect_text(&"warrior_rending_slash", 5),
+		"Rank 5: 220% Physical ATK, 90° cone, 70 range, up to 6 targets; Armor Break -15% Physical DEF for 5s"
+		+ "\nDamage is 15% stronger with a Saber equipped.")
+	assert_eq(Model.effect_text(&"warrior_bloodlust", 1), "")
+
+
+func test_base_and_unknown_professions_are_an_empty_state() -> void:
+	for profession: String in ["base", "", "nobody"]:
+		var shown := Model.project(build(profession, 12, 0, {}, [], []))
+		assert_false(shown["valid"])
+		assert_eq(shown["branches"], [])
+		assert_ne(shown["notice"], "")
+
+
+func test_projection_never_mutates_the_read_model() -> void:
+	var source := build("warrior", 50, 15, {"warrior_war_cry": 3, "warrior_iron_skin": 1},
+		["warrior_war_cry"])
+	var before := source.duplicate(true)
+	Model.project(source)
+	assert_eq(source, before)

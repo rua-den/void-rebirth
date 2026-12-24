@@ -1,0 +1,269 @@
+extends RefCounted
+## W3-13: pure projection of the `skill_build` read model (W3-11) into display data for the
+## skill build screen. Names, branches, costs, gates and cooldowns come from V101SkillCatalog
+## and SkillNodeDef; the reason of a locked command is the stable reason of a dry run on a
+## restored SkillPointLedger / SkillLoadoutRules; effect numbers come only from
+## V101SkillCombatCatalog. The input is never mutated and no command is applied.
+
+const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
+const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
+const Progression = preload("res://game/presentation/mvp/rank_progression/v101_rank_progression_menu.gd")
+const CooldownModel = preload("res://game/presentation/hud/skill_cooldown_model.gd")
+
+const NOT_AVAILABLE_TEXT: String = "Not available yet"
+const REFUND_NOTE: String = "Points cannot be refunded yet"
+const MAX_RANK_TEXT: String = "Max rank"
+const INVALID_TEXT: String = "Skill data cannot be read"
+const SMALL_WORDS: Array[String] = ["of", "for"]
+const STAT_NAMES: Dictionary = {&"physical_def": "Physical DEF", &"magic_def": "Magic DEF",
+	&"physical_atk": "Physical ATK", &"magic_atk": "Magic ATK"}
+
+
+## Returns `{valid, profession, profession_label, level, points, revision, core, notice,
+## branches: [{id, name, family_name, spent, skills}], loadout: [2 slot rows]}`.
+## `valid` is false for Base and unknown professions (no branches).
+static func project(skill_build: Dictionary) -> Dictionary:
+	var profession := StringName(String(skill_build.get("profession", "")))
+	var tree := V101SkillCatalog.for_class(profession)
+	var out := {"valid": not tree.is_empty(), "profession": profession,
+		"profession_label": Progression.profession_label(profession) if not tree.is_empty() else "No profession",
+		"level": int(skill_build.get("level", 0)), "points": int(skill_build.get("points", 0)),
+		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": []}
+	if tree.is_empty():
+		out["notice"] = "Skills unlock with a Rank I profession."
+		return out
+	var learned: Dictionary = {}
+	var raw_learned: Dictionary = skill_build.get("learned", {})
+	for key: Variant in raw_learned:
+		learned[String(key)] = int(raw_learned[key])
+	var loadout: Array = []
+	for id: Variant in skill_build.get("loadout", []):
+		loadout.append(String(id))
+	var available: Dictionary = {}
+	for id: Variant in skill_build.get("available", []):
+		available[String(id)] = true
+	var context := {"tree": tree, "profession": profession, "level": out["level"],
+		"points": out["points"], "learned": learned, "loadout": loadout, "available": available}
+	var ledger := _ledger(context)
+	var by_branch: Dictionary = {}
+	var has_live := false
+	for node: SkillNodeDef in tree:
+		if node.kind == SkillNodeDef.CORE:
+			out["core"] = skill_name(node.skill_id)
+			continue
+		has_live = has_live or V101SkillCombatCatalog.has_definition(node.skill_id)
+		if not by_branch.has(node.branch_id):
+			var branch := {"id": node.branch_id, "name": _words(String(node.branch_id)),
+				"family_name": SkillFacts.family_name(node.synergy_family_id),
+				"spent": -1 if ledger == null else ledger.spent_in_branch(node.branch_id), "skills": []}
+			by_branch[node.branch_id] = branch
+			out["branches"].append(branch)
+		by_branch[node.branch_id]["skills"].append(_skill(node, context, ledger != null))
+	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
+		var id: String = loadout[index] if index < loadout.size() else ""
+		out["loadout"].append({"slot": index, "skill_id": StringName(id),
+			"name": "" if id.is_empty() else skill_name(StringName(id)),
+			"can_clear": not id.is_empty() and _clear_reason(context, index) == &""})
+	if not has_live and available.is_empty():
+		out["notice"] = "%s skills are not available yet. Your points are kept." % out["profession_label"]
+	return out
+
+
+## Display name of a frozen catalog id: `warrior_war_cry` -> `War Cry`.
+static func skill_name(skill_id: StringName) -> String:
+	var text := String(skill_id)
+	return _words(text.substr(text.find("_") + 1))
+
+
+static func _words(identifier: String) -> String:
+	var shown := PackedStringArray()
+	for word: String in identifier.split("_", false):
+		shown.append(word if SMALL_WORDS.has(word) and not shown.is_empty() else word.capitalize())
+	return " ".join(shown)
+
+
+## Points earned by level are the ledger's rule; the rest of `points + spent` came from
+## cleared bonus areas, which the read model does not list, so that many are assumed. A
+## total the rules cannot produce gives no ledger.
+static func _ledger(context: Dictionary) -> SkillPointLedger:
+	var tree: Array[SkillNodeDef] = context["tree"]
+	var level: int = context["level"]
+	var by_level := SkillPointLedger.earned_for(level, AttributeAllocation.RANK_1, [])
+	if by_level < 0:
+		return null
+	var areas: int = int(context["points"]) + SkillPointLedger.spent_for(tree, context["learned"]) - by_level
+	if areas < 0 or areas > SkillPointLedger.BONUS_AREA_IDS.size():
+		return null
+	return SkillPointLedger.restore(tree, context["profession"], AttributeAllocation.RANK_1, level,
+		SkillPointLedger.BONUS_AREA_IDS.slice(0, areas), context["learned"], context["points"],
+		ValidationResult.new())
+
+
+static func _clear_reason(context: Dictionary, index: int) -> StringName:
+	var ledger := _ledger(context)
+	if ledger == null:
+		return &"invalid"
+	return SkillLoadoutRules.clear_slot(ledger, context["loadout"], index).reason
+
+
+static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dictionary:
+	var id := String(node.skill_id)
+	var rank: int = context["learned"].get(id, 0)
+	var maxed := rank >= node.max_rank
+	var cost := 0
+	if not maxed:
+		cost = node.learn_cost_sp if rank == 0 else node.rank_costs_sp[rank - 1]
+	var operation: StringName = Transaction.LEARN if rank == 0 else Transaction.RANK_UP
+	var reason := ""
+	if maxed:
+		reason = MAX_RANK_TEXT
+	elif not context["available"].has(id):
+		reason = NOT_AVAILABLE_TEXT
+	elif not valid:
+		reason = INVALID_TEXT
+	else:
+		var trial := _ledger(context)
+		var spend := trial.learn(node.skill_id) if rank == 0 else trial.rank_up(node.skill_id)
+		if not spend.accepted:
+			reason = _spend_text(spend.reason, node, cost, context["points"])
+	var slots: Array[Dictionary] = []
+	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
+		slots.append(_slot_action(node, context, index, valid))
+	return {"id": node.skill_id, "name": skill_name(node.skill_id), "kind": node.kind, "row": node.row,
+		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
+		"can_upgrade": reason.is_empty(), "reason": reason, "slots": slots,
+		"slot_index": context["loadout"].find(id), "resource_line": _resource_line(node),
+		"effect": effect_text(node.skill_id, rank), "status": _status(node, rank, cost, reason)}
+
+
+## One short line for the skill card.
+static func _status(node: SkillNodeDef, rank: int, cost: int, reason: String) -> String:
+	if not reason.is_empty():
+		return reason
+	return "%s: %d SP" % ["Learn" if rank == 0 else "Rank up", cost]
+
+
+static func _slot_action(node: SkillNodeDef, context: Dictionary, index: int, valid: bool) -> Dictionary:
+	if not valid:
+		return {"enabled": false, "reason": INVALID_TEXT}
+	var loadout: Array = context["loadout"]
+	if index < loadout.size() and loadout[index] == String(node.skill_id):
+		return {"enabled": false, "reason": "Already in Slot %d" % (index + 1)}
+	var reason := SkillLoadoutRules.set_slot(_ledger(context), loadout, index, node.skill_id).reason
+	var text := ""
+	match reason:
+		SkillLoadoutRules.OK: pass
+		SkillLoadoutRules.NOT_ACTIVE: text = "Only active skills use a slot" if node.kind != SkillNodeDef.PASSIVE \
+			else "Passives are always on once learned"
+		SkillLoadoutRules.NOT_LEARNED: text = "Learn it before slotting"
+		SkillLoadoutRules.BAD_SLOT: text = "Fill Slot 1 first"
+		SkillLoadoutRules.DUPLICATE_SKILL: text = "Already in Slot %d" % (loadout.find(String(node.skill_id)) + 1)
+		_: text = "Cannot be slotted"
+	return {"enabled": reason == SkillLoadoutRules.OK, "reason": text}
+
+
+static func _spend_text(reason: StringName, node: SkillNodeDef, cost: int, points: int) -> String:
+	match reason:
+		SkillPointLedger.LEVEL_TOO_LOW: return "Needs Lv.%d" % node.min_character_level
+		SkillPointLedger.BRANCH_SP_TOO_LOW: return "Needs %d SP spent in this branch" % node.min_branch_sp
+		SkillPointLedger.TARGET_NOT_LEARNED: return "Learn %s first" % skill_name(node.capstone_target_skill_id)
+		SkillPointLedger.NOT_ENOUGH_POINTS: return "Needs %d SP, you have %d" % [cost, points]
+		SkillPointLedger.NO_SKILL_BOOK: return "Needs a Skill Book"
+		SkillPointLedger.MAX_RANK: return MAX_RANK_TEXT
+	return NOT_AVAILABLE_TEXT
+
+
+static func _resource_line(node: SkillNodeDef) -> String:
+	match node.kind:
+		SkillNodeDef.PASSIVE: return "Passive"
+		SkillNodeDef.CAPSTONE: return "Capstone for %s" % skill_name(node.capstone_target_skill_id)
+	@warning_ignore("integer_division")
+	var amount := node.resource_cost / 100
+	return "Active · %d %s · %s cooldown" % [amount, _words(String(node.resource_id)),
+		seconds(node.cooldown_ticks)]
+
+
+static func seconds(ticks: int) -> String:
+	return "%ss" % String.num(float(ticks) / float(CooldownModel.TICKS_PER_SECOND), 1).trim_suffix(".0")
+
+
+static func percent(bps: int) -> String:
+	return "%s%%" % String.num(float(bps) / 100.0, 1).trim_suffix(".0")
+
+
+## Effect at the current rank (rank 1 when not learned) and the value the next rank changes it
+## to. Empty for a skill without a combat definition.
+static func effect_text(skill_id: StringName, rank: int) -> String:
+	var row := V101SkillCombatCatalog.definition(skill_id)
+	if row.is_empty():
+		return ""
+	var shown := maxi(1, rank)
+	var text := "Rank %d: %s" % [shown, _effect_at(row, shown)]
+	var ranks := _rank_count(row)
+	if rank >= 1 and rank < ranks:
+		text += "\nNext rank: %s" % _ranked_value(row, rank + 1)
+	# V101-D65: actives only, on damage and on a self-cast's Haste.
+	if row["type"] == V101SkillCombatCatalog.ACTION:
+		text += "\n%s is %s stronger with a %s equipped." % [
+			"Damage" if row.has("coefficient_bps") else "Haste",
+			percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS),
+			SkillFacts.family_name(V101SkillCatalog.find(skill_id).synergy_family_id)]
+	return text
+
+
+static func _rank_count(row: Dictionary) -> int:
+	if row.has("values"):
+		return (row["values"] as Array).size()
+	if row.has("coefficient_bps"):
+		return (row["coefficient_bps"] as Array).size()
+	for status: Dictionary in row.get("statuses", []):
+		if status["magnitude_bps"] is Array:
+			return (status["magnitude_bps"] as Array).size()
+	return 1
+
+
+## The one number that grows with rank: passive value, damage coefficient or Haste.
+static func _ranked_value(row: Dictionary, rank: int) -> String:
+	if row.has("values"):
+		return "+%s" % percent(row["values"][rank - 1])
+	if row.has("coefficient_bps"):
+		return "%s damage" % percent(row["coefficient_bps"][rank - 1])
+	return _status_text(row["statuses"][0], rank)
+
+
+static func _effect_at(row: Dictionary, rank: int) -> String:
+	if row["type"] == V101SkillCombatCatalog.PASSIVE:
+		var names := PackedStringArray()
+		for pair: Array in row["stats"]:
+			names.append(STAT_NAMES.get(pair[0], _words(String(pair[0]))))
+		return "+%s %s" % [percent(row["values"][rank - 1]), " and ".join(names)]
+	var parts := PackedStringArray()
+	if row.has("coefficient_bps"):
+		var hits: int = (row["impacts"] as Array).size()
+		parts.append("%s %s ATK%s, %s, up to %d targets" % [percent(row["coefficient_bps"][rank - 1]),
+			_words(String(row["channel"])), " x%d hits" % hits if hits > 1 else "",
+			_shape_text(row["shape"]), row["max_targets"]])
+	for status: Dictionary in row.get("statuses", []):
+		parts.append(_status_text(status, rank))
+	return "; ".join(parts)
+
+
+static func _shape_text(shape: Dictionary) -> String:
+	match int(shape["kind"]):
+		ImpactShape.Kind.CIRCLE: return "%d range around you" % int(shape["radius"])
+		ImpactShape.Kind.CONE: return "%d° cone, %d range" % [int(shape["angle_degrees"]), int(shape["range_units"])]
+		ImpactShape.Kind.LINE: return "line %d long" % int(shape["range_units"])
+		ImpactShape.Kind.RING: return "ring %d to %d around you" % [int(shape["inner_radius"]), int(shape["radius"])]
+	return ""
+
+
+static func _status_text(status: Dictionary, rank: int) -> String:
+	var magnitude: Variant = status["magnitude_bps"]
+	var bps: int = magnitude[rank - 1] if magnitude is Array else magnitude
+	var time := seconds(status["duration_ticks"])
+	match status["id"]:
+		StatusDef.HASTE: return "+%s attack speed for %s" % [percent(bps), time]
+		StatusDef.ARMOR_BREAK: return "Armor Break -%s Physical DEF for %s" % [percent(bps), time]
+		StatusDef.STUN: return "Stun for %s" % time
+		StatusDef.SLOW: return "Slow -%s move speed for %s" % [percent(bps), time]
+	return "%s for %s" % [_words(String(status["id"])), time]

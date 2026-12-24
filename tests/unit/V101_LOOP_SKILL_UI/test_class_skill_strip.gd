@@ -1,0 +1,59 @@
+extends GutTest
+## W3-13: the resource bar and the two class-skill tiles.
+
+const Strip = preload("res://game/presentation/hud/class_skill_strip.gd")
+
+
+func _rage(amount: int) -> Dictionary:
+	return {"id": "rage", "amount_x100": amount, "capacity_x100": 10000}
+
+
+func _slot(id: String, cost: int, remaining: int = 0, ready: bool = true) -> Dictionary:
+	return {"skill_id": id, "cost_x100": cost, "cooldown_remaining": remaining,
+		"cooldown_total": 480, "ready": ready}
+
+
+func test_amount_is_floored() -> void:
+	assert_eq(Strip.view(_rage(3050), [])["amount"], 30)
+	assert_eq(Strip.view(_rage(3099), [])["amount"], 30)
+	assert_eq(Strip.view(_rage(3050), [])["capacity"], 100)
+
+
+func test_cost_3000_is_ready_at_3000_and_not_at_2999() -> void:
+	var slots := [_slot("warrior_rending_slash", 3000)]
+	var enough: Dictionary = Strip.view(_rage(3000), slots)["slots"][0]
+	assert_eq(enough["state"], Strip.READY)
+	assert_true(enough["affordable"])
+	var short: Dictionary = Strip.view(_rage(2999), slots)["slots"][0]
+	assert_eq(short["state"], Strip.NO_RESOURCE)
+	assert_eq(short["detail"], "Not enough Rage")
+
+
+func test_cooldown_waiting_and_empty_states() -> void:
+	var view := Strip.view(_rage(0), [_slot("warrior_whirl", 4000, 240, false)])
+	assert_eq(view["slots"][0]["state"], Strip.COOLDOWN)
+	assert_eq(view["slots"][0]["detail"], "4.0s")
+	assert_eq(view["slots"][0]["fraction"], 0.5)
+	assert_false(view["slots"][0]["affordable"])
+	assert_eq(view["slots"][1]["state"], Strip.EMPTY)
+	assert_eq(view["slots"][1]["detail"], "Empty")
+	var waiting := Strip.view(_rage(9000), [_slot("warrior_whirl", 4000, 0, false)])
+	assert_eq(waiting["slots"][0]["state"], Strip.WAITING)
+	for slot: Dictionary in Strip.view(_rage(0), [])["slots"]:
+		assert_eq(slot["state"], Strip.EMPTY)
+
+
+func test_control_follows_the_read_model_and_hides_without_a_pool() -> void:
+	var strip: Strip = autofree(Strip.new())
+	add_child(strip)
+	assert_false(strip.visible)
+	strip.show_state(_rage(3050), [_slot("warrior_war_cry", 3000)])
+	assert_true(strip.visible)
+	assert_eq(strip.amount_label.text, "30 / 100")
+	assert_eq(strip.name_label.text, "RAGE")
+	assert_eq(strip.bar.value, 3050.0)
+	assert_eq(strip.tiles[0].view["name"], "War Cry")
+	assert_eq(strip.tiles[1].view["detail"], "Empty")
+	assert_eq(strip.focus_mode, Control.FOCUS_NONE)
+	strip.show_state({}, [])
+	assert_false(strip.visible)
