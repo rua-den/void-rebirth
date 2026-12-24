@@ -1,6 +1,6 @@
 class_name SkillLoadoutTransaction
 extends RefCounted
-## Stages one skill command (learn, rank up, set or clear a slot) on a stored Rank I row.
+## Stages one skill command (learn, rank up, set or clear a slot, respec) on a stored Rank I row.
 ## Pure: returns a detached row or a stable reason; inputs are never mutated. Gates and costs
 ## belong to SkillPointLedger, slots to SkillLoadoutRules; the menu boundary and the save
 ## belong to the caller. It also turns a character's learned skills into what a run binds.
@@ -9,6 +9,9 @@ const LEARN: StringName = &"learn"
 const RANK_UP: StringName = &"rank_up"
 const SET_SLOT: StringName = &"set_slot"
 const CLEAR_SLOT: StringName = &"clear_slot"
+## V101-D74: refund every class skill for gold.
+const RESPEC: StringName = &"respec"
+const RESPEC_GOLD_PER_LEVEL: int = 50
 
 const NOT_RANK_1: StringName = &"not_rank_1"
 const INVALID_ROW: StringName = &"invalid_row"
@@ -17,6 +20,8 @@ const CAPSTONE_UNAVAILABLE: StringName = &"capstone_unavailable"
 const UNKNOWN_OPERATION: StringName = &"unknown_operation"
 ## V101-D61: learn and rank up need a skill with a live combat definition.
 const NOT_AVAILABLE: StringName = &"skill_not_available"
+const NOTHING_LEARNED: StringName = &"nothing_learned"
+const NOT_ENOUGH_GOLD: StringName = &"not_enough_gold"
 
 
 class Staged extends RefCounted:
@@ -29,7 +34,7 @@ class Staged extends RefCounted:
 	var row: Dictionary = {}
 
 
-## `skill_id` is unused by clear_slot; `slot` by learn and rank_up.
+## `skill_id` is unused by clear_slot; `slot` by learn and rank_up; respec uses neither.
 static func stage(row: Dictionary, operation: StringName, skill_id: StringName = &"",
 		slot: int = -1) -> Staged:
 	if row.get("rank_id") != String(AttributeAllocation.RANK_1):
@@ -41,6 +46,8 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 	var reason := SkillLoadoutRules.check(ledger, slots)
 	if reason != SkillLoadoutRules.OK:
 		return _rejected(reason)
+	if operation == RESPEC:
+		return _respec(row, ledger)
 	match operation:
 		LEARN, RANK_UP:
 			var kind := ledger.kind_of(skill_id) # Empty outside the tree: the ledger refuses it.
@@ -64,6 +71,37 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 	out.row["learned_skills"] = ledger.learned()
 	out.row["skill_points"] = ledger.unspent()
 	out.row["skill_loadout"] = slots
+	return out
+
+
+## V101-D74: the gold price of a respec at a character level.
+static func respec_cost(level: int) -> int:
+	return RESPEC_GOLD_PER_LEVEL * level
+
+
+## Every learned skill is refunded, with or without a combat definition. The price comes
+## from the stored level. Gold stays in the wallet's exact decimal string form.
+static func _respec(row: Dictionary, ledger: SkillPointLedger) -> Staged:
+	if ledger.learned().is_empty():
+		return _rejected(NOTHING_LEARNED)
+	var wallet: Variant = row.get("wallet")
+	if not wallet is Dictionary or not wallet.get("gold") is String:
+		return _rejected(INVALID_ROW)
+	var wire: String = wallet["gold"]
+	if wire.length() > str(SaveWireNumbers.MAX_SAFE_INTEGER).length(): # to_int would overflow.
+		return _rejected(INVALID_ROW)
+	var gold := wire.to_int()
+	if gold < 0 or str(gold) != wire:
+		return _rejected(INVALID_ROW)
+	var cost := respec_cost(int(row["level"]))
+	if gold < cost:
+		return _rejected(NOT_ENOUGH_GOLD)
+	var out := Staged.new()
+	out.row = row.duplicate(true)
+	out.row["learned_skills"] = {}
+	out.row["skill_points"] = ledger.earned()
+	out.row["skill_loadout"] = []
+	out.row["wallet"]["gold"] = str(gold - cost)
 	return out
 
 

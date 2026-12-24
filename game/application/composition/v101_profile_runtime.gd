@@ -384,7 +384,7 @@ func menu_allocate_attribute(attribute: StringName, expected_character: StringNa
 
 
 ## One Rank I skill command (SkillLoadoutTransaction) at the same durable boundary: points,
-## ranks and slots are published only after they are saved. Refusal order: safe boundary,
+## ranks, slots and a respec's gold are published only after one save holds them all. Refusal order: safe boundary,
 ## character, revision, then the transaction's reasons.
 func menu_skill(operation: StringName, skill_id: StringName, slot: int, expected_character: StringName,
 		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
@@ -416,7 +416,9 @@ func skill_build() -> Dictionary:
 		"points": int(row["skill_points"]), "learned": row["learned_skills"],
 		"loadout": row["skill_loadout"],
 		"available": SkillLoadoutTransaction.available(_skill_tree(StringName(row["class_id"]))),
-		"revision": _revision}
+		"revision": _revision,
+		"respec_cost": SkillLoadoutTransaction.respec_cost(int(row["level"])),
+		"gold": int(row["wallet"]["gold"])}
 
 
 ## The selected row's class id without copying the row (read on every HUD refresh).
