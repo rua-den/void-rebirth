@@ -6,13 +6,13 @@ Resume at the first section. Older sections are history.
 
 Written by a cloud session. No agent or test is running. Run `git ls-remote` first: a later commit on a branch wins over this table.
 
-**Start from `integration/w3-rank1`.** Waves 1 and 2 are integrated there. W3 is not merged into `main`, and needs the owner's decision to be.
+**Start from `integration/w3-rank1`.** Waves 1 and 2 are integrated there. Wave 3 is planned in `docs/v1.0.1/W3_WAVE3_PLAN.md` (decisions V101-D55 to D67) and is being built on task branches from this one.
 
-**Owner rules still in force:** no W3 merge into `main`, no release, no branch or worktree deletion. At most 3 Sonnet subagents, 2 with heavy Godot work, one full gate at a time; an Opus Advisor for design decisions. Pushing related branches is authorized for a handoff only, never `main`. Answer the owner in Vietnamese; write repository docs in English.
+**Owner rules in force (2026-12-24):** the Orchestrator and an Opus Advisor decide design questions themselves, push finished work as it lands, and may merge into `main`. No release, tag, art promotion, branch or worktree deletion. At most 3 Sonnet subagents, 2 with heavy Godot work, one full gate at a time; Answer the owner in Vietnamese; write repository docs in English.
 
 | Branch | Head | State |
 |---|---|---|
-| `main` | `359ed032` | W2 closed. `origin/main` is at the same commit. |
+| `main` | see `handoff/main-local` | V101-D60 merges waves 1 and 2. The cloud image's `pre-push` hook blocks a direct push to `main`, so the merge commit is on `handoff/main-local`; `origin/main` stays at `359ed032` until the owner fast-forwards it or merges a pull request. |
 | `integration/w3-rank1` | this commit; code equals `0f393cd4` | Waves 1 and 2. Full gate PASS at `0f393cd4`. |
 | `task/w3-04-area-actions` | `a6600fe0` | Merged. |
 | `task/w3-05-rank1-play` | `e2b1f05a` | Merged. |
@@ -44,8 +44,8 @@ Written by a cloud session. No agent or test is running. Run `git ls-remote` fir
 
 **Next, in order**
 
-1. Small test follow-ups from the W3-04B review: a queued request rejected at start because the actor became stunned (`action_scheduler.gd`), the `ready` flag of the weapon active while stunned, and `test_a_miss_applies_nothing` must assert that a miss happened.
-2. Plan wave 3 with the Advisor; W3_PLAN lists its topics but does not decide it: N8, N9, self-cast buffs, Saber and Hammer, Warrior skills with auto-cast, then the review gate before the other four professions. No wave 3 code is started or authorized by a plan yet.
+1. W3-07, on `task/w3-07-followups`. Small test follow-ups from the W3-04B review: a queued request rejected at start because the actor became stunned (`action_scheduler.gd`), the `ready` flag of the weapon active while stunned, and `test_a_miss_applies_nothing` must assert that a miss happened.
+2. Wave 3 in the batch order of `W3_WAVE3_PLAN.md`: W3-08, W3-09 and W3-10, then W3-11 to W3-13, then W3-14.
 3. Bind before content uses a status:
    - Burn: `enemy_layer.gd` and `fx_layer.gd` treat each pulse as a weapon hit (false slash, early windup release). Branch on `delivery_kind` `burn`.
    - Haste on an enemy: a hasted area windup can fall below the 30-tick warning (45 for bosses) and every cast is then rejected. Settle it first.
@@ -61,7 +61,7 @@ Written by a cloud session. No agent or test is running. Run `git ls-remote` fir
 - The "VIEW ONLY" Rank I layout in `menu_screen.gd` (about lines 452-461) looks unreachable now; remove it in a later slice.
 - XP-counting bounties in Areas 02 and 03 need about 1.5 to 1.7 times as many kills since the retune.
 
-**Open owner questions:** at Lv.80 the overflow EXP is added to the promotion EXP reserve, while D54 says the reserve stays unchanged: keep? Should a Rank I menu card show the profession instead of "BASE"? Should XP bounty targets drop with the retune? Older questions are in W3_PLAN section 5 and in the sections below.
+**Open owner questions:** the questions of wave 2 are answered by D55 to D59. D67 lists what stays open: EXP reserve release amount, respec price, skill-book and later-area drop rates, the Slingshot Lv.60 signature, and the final look of the skill screen.
 
 ## Previous state: W2 closed, W3 wave 2 in progress (2026-12-24, 02:55)
 
