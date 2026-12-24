@@ -826,6 +826,13 @@
       ]
     },
     {
+      "id": "V101_LOOP_WARRIOR_PLAY",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_WARRIOR/test_skill_screen_wiring.gd",
+        "tests/scenarios/V101_LOOP_WARRIOR/test_warrior_play.gd"
+      ]
+    },
+    {
       "id": "V101_LOOP_SKILL_UI",
       "scripts": [
         "tests/unit/V101_LOOP_SKILL_UI/test_class_skill_strip.gd",
