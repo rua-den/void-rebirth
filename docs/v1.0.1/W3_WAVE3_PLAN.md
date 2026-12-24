@@ -105,6 +105,16 @@ All numbers are temporary fixture values.
 | 6. Should Slow slow attacks | **Answered: no.** Slow stays movement only (D53). Seismic Ring is its first user. |
 | 7. Look and wording of skill UI | **Partly answered:** plain functional layout with existing components. The final look stays with the owner. |
 
+### V101-D68 A manual press goes before an automatic request
+- **Rule:** a valid manual weapon-active press replaces an unstarted request that the auto-caster queued (`CLASS_ACTIVE` or `WEAPON_ACTIVE`). It never replaces a manual or controller request.
+- **Atomic:** a refused press (stunned, cooldown, no target, cancel denied) leaves the automatic request queued.
+- **Oracles:** the press returns `&""`, a second press returns `action_queue_full`, and the weapon active starts next. The class slot loses no Rage or cooldown and casts later. Without a press every trace is identical.
+- **Files:** `action_scheduler.gd` (`submit_over_auto`), `simulation_host.gd`. **Reversible:** yes.
+- **Recorded, not changed:**
+  - A held weapon active that a class slot replaces starts its hold again from zero. Only Slingshot and Wand hold; settle it before the Archer or Wizard slice.
+  - A ring with an inner radius must be caster-centred to auto-cast, because its own target is always inside the hole. Settle it when content needs one.
+  - An accepted press is still dropped, unpaid, when its target dies before the start. The HUD has already said "Skill queued". This is older than wave 3.
+
 ## 2. Wave 3 plan
 
 **Goal:** a promoted Warrior reaches Lv.31, learns a skill, slots it, starts a run and sees it cast, with Rage and two skill tiles on the HUD.
