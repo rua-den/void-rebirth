@@ -156,11 +156,12 @@ static func _arc_strip(canvas: CanvasItem, center: Vector2, radius: float, tail:
 		var c0: Color = tail_color.lerp(head_color, f0)
 		var c1: Color = tail_color.lerp(head_color, f1)
 		# At the tapered tail w0 is exactly zero: the first wedge is a
-		# triangle, not a quad with duplicated first/last vertices.
+		# triangle, not a quad with duplicated first/last vertices. Primitives, because
+		# polygon triangulation rejects the slivers of a very short sweep.
 		if i == 0:
-			canvas.draw_polygon(PackedVector2Array([quad[0], quad[1], quad[2]]), PackedColorArray([c0, c1, c1]))
+			canvas.draw_primitive(PackedVector2Array([quad[0], quad[1], quad[2]]), PackedColorArray([c0, c1, c1]), PackedVector2Array())
 		else:
-			canvas.draw_polygon(quad, PackedColorArray([c0, c1, c1, c0]))
+			canvas.draw_primitive(quad, PackedColorArray([c0, c1, c1, c0]), PackedVector2Array())
 
 
 # --- melee -----------------------------------------------------------------------------------
