@@ -1,0 +1,99 @@
+{
+  "display": "X11",
+  "engine": "4.8-stable (official)",
+  "kane_source_crop_alpha_gt": 32,
+  "kane_source_rect_xywh": [
+    208,
+    162,
+    530,
+    1160
+  ],
+  "kane_texture_imported": true,
+  "kane_visible_height_px": 96,
+  "mode": "isolated static Godot render; proposed staging, not W2 gameplay",
+  "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "scene_contract": true,
+  "targets": [
+    {
+      "cell_px": 101.698630136986,
+      "ground_y": 584,
+      "height_px": 58,
+      "id": "swarmer",
+      "pivot_px": [
+        128.0,
+        345.0
+      ]
+    },
+    {
+      "cell_px": 141.283018867925,
+      "ground_y": 584,
+      "height_px": 78,
+      "id": "grunt",
+      "pivot_px": [
+        159.0,
+        356.0
+      ]
+    },
+    {
+      "cell_px": 196.46511627907,
+      "ground_y": 584,
+      "height_px": 132,
+      "id": "brute",
+      "pivot_px": [
+        164.0,
+        356.0
+      ]
+    },
+    {
+      "cell_px": 135.435684647303,
+      "ground_y": 584,
+      "height_px": 85,
+      "id": "spitter",
+      "pivot_px": [
+        171.0,
+        355.0
+      ]
+    },
+    {
+      "cell_px": 133.151702786378,
+      "ground_y": 584,
+      "height_px": 112,
+      "id": "shieldbearer",
+      "pivot_px": [
+        145.0,
+        352.0
+      ]
+    },
+    {
+      "cell_px": 230.13698630137,
+      "ground_y": 930,
+      "height_px": 175,
+      "id": "hollow_warden",
+      "pivot_px": [
+        156.0,
+        356.0
+      ]
+    },
+    {
+      "cell_px": 175.728813559322,
+      "ground_y": 930,
+      "height_px": 135,
+      "id": "mire_matron",
+      "pivot_px": [
+        183.0,
+        356.0
+      ]
+    },
+    {
+      "cell_px": 284.946996466431,
+      "ground_y": 930,
+      "height_px": 210,
+      "id": "quarry_colossus",
+      "pivot_px": [
+        181.0,
+        355.0
+      ]
+    }
+  ],
+  "texture_rids": 1
+}
