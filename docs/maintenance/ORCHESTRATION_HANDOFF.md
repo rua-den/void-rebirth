@@ -2,7 +2,60 @@
 
 Resume at the first section. Older sections are history.
 
-## W3 wave 3, batch 1 integrated (2026-12-24, 02:00 UTC). Start here
+## W3 wave 3 integrated (2026-12-24). Start here
+
+Run `git ls-remote` first: a later commit on a branch wins over this table.
+
+**Result:** a promoted Warrior reaches Lv.31, learns a skill in SKILL TREE, slots it, starts a run and sees it cast, with Rage and two skill tiles on the HUD. Rank, slots and points survive a restart. Six of the twelve Warrior skills are live. The other four professions can play and bank points, but have no live skill.
+
+**Owner rules in force (2026-12-24):** the Orchestrator and an Opus Advisor decide design questions themselves, push finished work as it lands, and may merge into `main`. No release, tag, art promotion, branch or worktree deletion. At most 3 Sonnet subagents, 2 with heavy Godot work, one full gate at a time. Answer the owner in Vietnamese; write repository docs in English.
+
+| Branch | Head | State |
+|---|---|---|
+| `integration/w3-rank1` | this commit; code equals `213cd95d` | Waves 1, 2 and 3 (W3-04 to W3-16) |
+| `handoff/main-local` | a merge of `integration/w3-rank1` | What `main` should become (V101-D60). The cloud image's `pre-push` hook blocks a direct push to `main`, so the owner fast-forwards `main` to it or merges a pull request. |
+| `origin/main` | `359ed032` when this was written | Before W3 |
+
+**Evidence (Linux, 4 cores; the raw files were in the cloud container and are gone)**
+
+| Check | SHA | Result |
+|---|---|---|
+| Full gate | `213cd95d` | PASS, 100 suites, 299 scripts, 2,370 tests, clean tree, three parallel shards |
+| Full gate, batch 2 | `cabc69b7` | PASS, 99 suites, 297 scripts, 2,348 tests |
+| W3-11 review and Tester | `8fce09a3` | No must-fix. PASS |
+| W3-12 review and Tester | `14bd76da` | No must-fix. PASS |
+| W3-13 review and Tester | `6d7b2ee4` | No must-fix. PASS after two fixes (overflow at 1280x720, invalid rank) |
+| W3-14 review, R01 to R08, and Tester | `213cd95d` | No must-fix. PASS on the real main scene after two fixes (V101-D69, stale tooltips). Some layout, long-run and save-downgrade checks ran at `aaf1a182`; the diff between the two does not touch that code. |
+
+NOT_RUN: Windows, a real GPU, a gamepad, a human playthrough. Rendered checks used software rendering on Linux only.
+
+**Save warning, tell the owner before `main` moves:** a build from before W3 (tested with `359ed032`) rejects a save with a learned skill. It renames `profile.json` to `profile.corrupt.json` and `profile.json.bak` to `profile.corrupt.1.json`, and locks the menu. The new build then stays locked too ("Archived v2 candidates require recovery"). The bytes are intact: renaming both files back restores the save. Back up the save folder and do not go back to an older build.
+
+**Next, in order**
+
+1. The owner moves `main` to `handoff/main-local`, then plays a Warrior on Windows.
+2. Small cleanup slice:
+   - `skill_tree_model.gd:95,98`: "Not every class skill works yet" suggests that every profession has some. Use the wording of the chip in `skill_tree_screen.gd:192`.
+   - `test_skill_screen_wiring.gd`, the double-click test: drive `clock_msec` instead of the wall clock.
+   - `menu_screen.gd`: the tooltip "Learn and slot class skills" also shows for professions that cannot learn yet.
+   - Add a test for a skill command refused as busy.
+   - `class_skill_strip.gd`: the bar is red for every resource.
+   - Check whether the arena shifts on `FAILED` for Rank I, when the taller footer goes away (inferred in review, not observed).
+3. Before the next profession, move the auto-cast phase out of `simulation_host.gd` (about 120 lines) beside `ClassAutoCastPolicy`.
+4. Plan wave 4 with the Advisor. Bloodlust needs the conditional modifier N8. Saber and Hammer need a live cross-family swap test. Archer and Wizard need projectile or target-centred class actives. None of these is data only.
+5. Before content uses a status: Burn must not draw a weapon hit, and a hasted enemy windup must keep the warning minimum (V101-D66).
+
+**Open findings, none blocking**
+
+- "Skill queued" stays on the HUD although the request is dropped, unpaid, when its target dies first. Older than wave 3.
+- A fault between the backup rotation and the promotion of a save leaves `profile.json.bak` and `profile.json.tmp` while the notice says "Nothing changed". The next try in the same session repairs it. A restart in that state was not tried.
+- One Tester run saw a click on the weapon active start no cast in its time window; the unchanged rerun passed. Cause not found.
+- The reward step was about 1.3 ms slower at the median with a full build, within the noise between runs. It was already over the 16.7 ms target.
+- War Cry plays the sword swing. Show it to the owner at the playtest.
+
+**Checks:** `python tools/bootstrap/setup.py --engine` in every new worktree, then `python tools/bootstrap/check.py --output <dir outside the repo>`. If a suite hits the 120 s deadline on a loaded machine, re-run it alone; never raise the deadline. A `commit-msg` hook in the cloud image strips the Bifrost and session trailers; it was not bypassed.
+
+## W3 wave 3, batch 1 integrated (2026-12-24, 02:00 UTC). History
 
 Written by a cloud session while batch 2 is in progress. Run `git ls-remote` first: a later commit on a branch wins over this table.
 

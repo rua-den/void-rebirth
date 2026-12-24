@@ -115,6 +115,12 @@ All numbers are temporary fixture values.
   - A ring with an inner radius must be caster-centred to auto-cast, because its own target is always inside the hole. Settle it when content needs one.
   - An accepted press is still dropped, unpaid, when its target dies before the start. The HUD has already said "Skill queued". This is older than wave 3.
 
+### V101-D69 One press, one rank
+- **Rule:** after an accepted Learn or Rank up, the skill screen ignores further upgrade presses for 400 ms of real time, whatever the input and also after a change of selection. A refused command starts no wait. Slot and Clear are not affected.
+- **Why:** Learn turns into Rank up in place, and points cannot be refunded yet, so a double click bought two ranks.
+- **Oracles:** a double press buys one rank; a press after 400 ms buys the next; a retry after a failed save works at once.
+- **Files:** `skill_build_screen.gd` (`UPGRADE_WAIT_MSEC`). It relies on the owner answering inside the press; an asynchronous owner needs an in-flight flag. **Reversible:** yes.
+
 ## 2. Wave 3 plan
 
 **Goal:** a promoted Warrior reaches Lv.31, learns a skill, slots it, starts a run and sees it cast, with Rage and two skill tiles on the HUD.
