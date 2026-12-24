@@ -348,3 +348,77 @@ func test_gloves_and_dagger_hits_draw_no_sword_arc_whatever_the_delivery() -> vo
 				"delivery_kind": delivery})] as Array[Dictionary])
 			assert_eq(fx.count_kind(FxEffect.Kind.SLASH) - before, 1 if family == &"sword" else 0,
 				"%s %s" % [family, delivery])
+
+
+func _cue() -> ActiveSkillArt.AreaCue:
+	var cues := _fx().area_cues()
+	assert_eq(cues.size(), 1)
+	return cues[0]
+
+
+## V101-D79: a following cue sits on the displayed hero and turns only when a hit lands.
+func test_a_following_area_cue_moves_with_the_hero_and_turns_on_hits() -> void:
+	for follows: bool in [true, false]:
+		after_each()
+		world = Support.new(self)
+		autofree(world.arena)
+		world.open([Support.TWELVE], [Vector2(24, 0), Vector2(-24, 0)], 10000, 1, follows)
+		assert_false(world.cast(Support.TWELVE).is_empty())
+		assert_eq(_cue().follows, follows)
+		var start: Vector2 = _cue().shape["center"]
+		var turned := -1
+		for i: int in 14:
+			for row: Dictionary in world.walk_step(Vector2(0, 200)):
+				if row["type"] == SimEvent.ATTACK_HIT:
+					assert_eq(row.has("area_facing"), follows)
+			# The next frame presents the new tick.
+			world.arena.present_frame(1.0)
+			assert_eq(_cue().shape["center"], world.rig.position if follows else start,
+				"follows %s tick %d" % [follows, world.resolved_tick()])
+			if turned < 0 and (_cue().shape["facing"] as Vector2).x < 0.0:
+				turned = world.resolved_tick()
+		assert_gt(world.hero_position().distance_to(start), 20.0, "the hero walked")
+		if follows:
+			# The second strike is the first one aimed at the enemy behind.
+			assert_eq(turned, int(_cue().start_tick) + 12)
+		else:
+			assert_eq(turned, -1)
+
+
+## Pose of the running cast after each tick, relative to the hip, with the presentation clock
+## advanced like a 60 Hz frame. `walking` ticks move the hero first.
+func _poses(walking: int, ticks: int) -> Array:
+	_open(Support.TWELVE)
+	world.rig._process(1.0)
+	assert_false(world.cast(Support.TWELVE).is_empty())
+	var out: Array = []
+	for i: int in ticks:
+		if i < walking:
+			world.walk_step(Vector2(0, 400))
+		else:
+			world.step()
+		world.rig._process(1.0 / 60.0)
+		var pose := world.rig.rendered_pose()
+		var relative: Dictionary = {}
+		for joint: String in ["r_wrist", "l_wrist", "head", "r_ankle", "l_ankle"]:
+			relative[joint] = (pose[joint] as Vector2) - (pose["hip"] as Vector2)
+		out.append(relative)
+	return out
+
+
+## The legs walk under the same punching upper body and return to the stance on a stop.
+func test_walking_during_a_class_cast_moves_the_legs_only() -> void:
+	var still := _poses(0, 70)
+	var walked := _poses(30, 70)
+	var stride: Array[float] = []
+	for i: int in 70:
+		for joint: String in ["r_wrist", "l_wrist", "head"]:
+			assert_almost_eq(walked[i][joint] as Vector2, still[i][joint] as Vector2, Vector2(0.01, 0.01),
+				"%s at tick %d" % [joint, i])
+		if i >= 8 and i < 30:
+			stride.append((walked[i]["r_ankle"] as Vector2).x - (walked[i]["l_ankle"] as Vector2).x)
+	assert_gt(stride.max() - stride.min(), 15.0, "the feet pass each other: %s" % [stride])
+	for i: int in range(55, 70):
+		for joint: String in ["r_ankle", "l_ankle"]:
+			assert_almost_eq(walked[i][joint] as Vector2, still[i][joint] as Vector2, Vector2(0.5, 0.5),
+				"back in the stance, %s at tick %d" % [joint, i])

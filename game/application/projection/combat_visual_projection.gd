@@ -144,6 +144,8 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 				row["area_shape"] = _area_values(event.area_shape)
 				if event.area_detached:
 					row["area_detached"] = true
+				if event.area_follows_caster:
+					row["area_follows_caster"] = true
 			if event.origin_family_id == &"dagger" and event.delivery_kind == ActionDef.MELEE:
 				var ticks := event.planned_impact_ticks
 				if (ticks.size() == 3 and ticks[0] == event.release_tick and ticks[0] >= event.start_tick
@@ -162,6 +164,8 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 				row["target_position_source"] = &"resolved_swept_contact"
 			if event.projectile_contact_point.is_finite():
 				row["projectile_contact_point"] = event.projectile_contact_point
+			if event.area_follows_caster:
+				row["area_facing"] = event.area_facing
 		SimEvent.ACTION_MISSED:
 			row["miss_reason"] = event.miss_reason
 		SimEvent.PROJECTILE_RELEASED:

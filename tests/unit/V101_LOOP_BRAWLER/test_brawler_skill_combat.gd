@@ -42,18 +42,18 @@ func test_hundred_fists_rank_1_hits_a_still_target_twelve_times_for_576() -> voi
 	assert_eq(host.class_resource_amount(hero), 0, "the whole pool was the cost, once")
 
 
-## 130 HP dies on the third 48. The later impacts move to the next enemy inside the cone.
+## 130 HP dies on the third 48. The later impacts turn to the next enemy in reach (V101-D79).
 func test_hundred_fists_moves_to_another_enemy_when_the_target_dies() -> void:
 	var def := _compile(&"brawler_hundred_fists").action
 	_open(def, 50, [Vector2(20, 0), Vector2(30, 0), Vector2(0, 30)], 2, 130)
 	var hits := _cast(def)
-	assert_eq(hits.map(func(hit: Array) -> int: return hit[1]), [0, 0, 0, 1, 1, 1])
-	assert_eq(hits.map(func(hit: Array) -> int: return hit[0]), [6, 12, 18, 24, 30, 36])
+	assert_eq(hits.map(func(hit: Array) -> int: return hit[1]), [0, 0, 0, 1, 1, 1, 2, 2, 2])
+	assert_eq(hits.map(func(hit: Array) -> int: return hit[0]), [6, 12, 18, 24, 30, 36, 42, 48, 54])
 
 
-func test_hundred_fists_hits_nothing_more_when_nobody_else_is_in_the_cone() -> void:
+func test_hundred_fists_hits_nothing_more_when_nobody_else_is_in_reach() -> void:
 	var def := _compile(&"brawler_hundred_fists").action
-	_open(def, 50, [Vector2(20, 0), Vector2(0, 30), Vector2(36, 0)], 2, 130)
+	_open(def, 50, [Vector2(20, 0), Vector2(0, 36), Vector2(-36, 0)], 2, 130)
 	assert_eq(_cast(def), [[6, 0, 48], [12, 0, 48], [18, 0, 48]])
 
 
