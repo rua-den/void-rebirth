@@ -860,6 +860,13 @@
         "tests/unit/V101_LOOP_SKILL_UI/test_skill_build_model.gd",
         "tests/unit/V101_LOOP_SKILL_UI/test_skill_build_screen.gd"
       ]
+    },
+    {
+      "id": "V101_VFX",
+      "scripts": [
+        "tests/unit/V101_VFX/test_skill_fx.gd",
+        "tests/unit/V101_VFX/test_impact_feel.gd"
+      ]
     }
   ]
 }
