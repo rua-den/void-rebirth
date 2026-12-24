@@ -1,0 +1,169 @@
+{
+  "schema": "void.studio.v1",
+  "source": "ChatGPT ImageGen / magenta / soft / despill 2",
+  "forge": "5375f7d274acc40ef20638d9bcc9777dc6eba599",
+  "input_sha256": "6a5b7b9384e9d7730c1934304aaed13eb7952a9d4b40cc7ecfd305422e1e91fb",
+  "atlas": "enemies.png",
+  "sha256": "9792c907ccf398ee72b72f15d6f1d564c69be4a48a12340247b80c854fb6a13d",
+  "columns": 4,
+  "rows": 2,
+  "cell": 384,
+  "fps": 0,
+  "facing": "+X",
+  "mirror": "parent.scale.x",
+  "qa": "pass",
+  "sprites": [
+    {
+      "id": "swarmer",
+      "rect": [
+        0,
+        0,
+        384,
+        384
+      ],
+      "pivot_px": [
+        128,
+        345
+      ],
+      "bounds": [
+        29,
+        137,
+        355,
+        356
+      ]
+    },
+    {
+      "id": "grunt",
+      "rect": [
+        384,
+        0,
+        384,
+        384
+      ],
+      "pivot_px": [
+        159,
+        356
+      ],
+      "bounds": [
+        29,
+        144,
+        355,
+        356
+      ]
+    },
+    {
+      "id": "brute",
+      "rect": [
+        768,
+        0,
+        384,
+        384
+      ],
+      "pivot_px": [
+        164,
+        356
+      ],
+      "bounds": [
+        29,
+        98,
+        355,
+        356
+      ]
+    },
+    {
+      "id": "spitter",
+      "rect": [
+        1152,
+        0,
+        384,
+        384
+      ],
+      "pivot_px": [
+        171,
+        355
+      ],
+      "bounds": [
+        29,
+        115,
+        355,
+        356
+      ]
+    },
+    {
+      "id": "shieldbearer",
+      "rect": [
+        0,
+        384,
+        384,
+        384
+      ],
+      "pivot_px": [
+        145,
+        352
+      ],
+      "bounds": [
+        29,
+        33,
+        355,
+        356
+      ]
+    },
+    {
+      "id": "hollow_warden",
+      "rect": [
+        384,
+        384,
+        384,
+        384
+      ],
+      "pivot_px": [
+        156,
+        356
+      ],
+      "bounds": [
+        29,
+        64,
+        355,
+        356
+      ]
+    },
+    {
+      "id": "mire_matron",
+      "rect": [
+        768,
+        384,
+        384,
+        384
+      ],
+      "pivot_px": [
+        183,
+        356
+      ],
+      "bounds": [
+        29,
+        61,
+        355,
+        356
+      ]
+    },
+    {
+      "id": "quarry_colossus",
+      "rect": [
+        1152,
+        384,
+        384,
+        384
+      ],
+      "pivot_px": [
+        181,
+        355
+      ],
+      "bounds": [
+        29,
+        73,
+        355,
+        356
+      ]
+    }
+  ]
+}
