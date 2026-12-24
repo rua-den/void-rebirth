@@ -129,3 +129,44 @@ func test_the_weapon_trail_forgets_its_rig_and_everything_it_drew() -> void:
 	trail.bind(null)
 	trail._process(0.016)
 	assert_eq(trail.sample_count(), 0)
+
+
+func test_the_effects_mode_can_be_switched_in_the_middle_of_a_fight() -> void:
+	var arena := ArenaView.new()
+	add_child_autofree(arena)
+	arena.set_calm_enemies(true)
+	var layer: FxLayer = arena.fx_layer()
+	layer.set_process(false)
+	layer.bind_player(HERO, &"warrior")
+	_fx = layer
+	var nodes := layer.get_child_count()
+	for round_index: int in 6:
+		_heavy(round_index * 100, round_index + 1)
+		layer.advance(0.02)
+		arena.set_reduced_effects(round_index % 2 == 0)
+		assert_eq(layer.is_reduced(), round_index % 2 == 0)
+		if layer.is_reduced():
+			assert_eq(layer.current_shake(), Vector2.ZERO)
+			assert_lte(layer.live_count(), layer.effective_capacity())
+			for part: RefCounted in layer.skill_fx()._parts:
+				assert_true(part.spec.get("lite", false), "Only the light parts stay.")
+		assert_true(arena.enemy_layer()._reduced_cosmetics, "Enemies stay calm in both modes.")
+	assert_eq(layer.get_child_count(), nodes)
+	for ignored: int in 120:
+		layer.advance(1.0 / 30.0)
+	layer.skill_fx().sample(5000.0)
+	assert_eq(layer.live_count(), 0)
+	assert_eq(layer.skill_fx().live_parts(), 0)
+	assert_eq(layer.current_shake(), Vector2.ZERO)
+
+
+func test_a_damage_number_starts_above_the_health_bar() -> void:
+	_fx.set_actor_height(2, 80.0)
+	_heavy(0, 1)
+	var seen := 0
+	for e: Dictionary in _fx.live_effects():
+		if e["kind"] == FxEffect.Kind.NUMBER:
+			seen += 1
+			var chest: Vector2 = Vector2(40, 0) + Vector2(0, -80.0 * FxLayer.CHEST_FRACTION)
+			assert_lt((e["pos"] as Vector2).y, chest.y - 80.0 * (1.0 - FxLayer.CHEST_FRACTION) - 10.0)
+	assert_eq(seen, 1)

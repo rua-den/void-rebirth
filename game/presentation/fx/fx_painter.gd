@@ -356,7 +356,7 @@ static func _centered(canvas: CanvasItem, font: Font, at: Vector2, text: String,
 		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x * 0.5 + 9.0
 		var h: float = float(size)
 		var rect := Rect2(-w, -h * 0.82, w * 2.0, h * 1.08)
-		canvas.draw_rect(rect, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, 0.55 * plate * color.a), true)
+		canvas.draw_rect(rect, Color(VoidTokens.OUTLINE.r, VoidTokens.OUTLINE.g, VoidTokens.OUTLINE.b, 0.7 * plate * color.a), true)
 	canvas.draw_string_outline(font, Vector2(-180.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 360.0, size, 6, with_alpha(VoidTokens.OUTLINE, color.a))
 	canvas.draw_string(font, Vector2(-180.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 360.0, size, color)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

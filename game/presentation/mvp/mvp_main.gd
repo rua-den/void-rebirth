@@ -466,7 +466,7 @@ func _build_shell() -> void:
 	# mode for live gameplay, not lower resolution or fewer combat actors.
 	# Combat effects are drawn in full from fixed pools; `--reduced-effects` turns them down.
 	_arena_view.set_reduced_effects(OS.get_cmdline_user_args().has("--reduced-effects"))
-	_arena_view.enemy_layer().set_reduced_cosmetics(true)
+	_arena_view.set_calm_enemies(true)
 	UiMotion.reduced = true
 	var requested_cache: bool = not OS.get_cmdline_user_args().has("--no-static-cache")
 	_arena_view.set_static_environment_cache(requested_cache)

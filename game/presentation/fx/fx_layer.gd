@@ -971,7 +971,9 @@ func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, s
 	if stacked >= (1 if _speed >= 4 else 3):
 		_stat_dropped += 1
 		return
-	var base: Vector2 = at + Vector2(0.0, -26.0)
+	# Health bars draw over everything here, so a number starts just above its target's bar.
+	var lift: float = clampf(float(_heights.get(target_id, 0.0)) * (1.0 - CHEST_FRACTION) + 18.0, 26.0, 120.0)
+	var base: Vector2 = at + Vector2(0.0, -lift)
 	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, base)
 	if number != null:
 		number.text = str(int(raw))

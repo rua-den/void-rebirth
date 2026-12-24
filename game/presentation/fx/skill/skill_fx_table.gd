@@ -32,6 +32,8 @@ const _QUAKE_CORE := Color(0.88, 1.0, 0.95)
 const _JADE := Color(0.10, 0.82, 0.52)
 const _JADE_CORE := Color(0.82, 1.0, 0.78)
 const _FIST := Color(1.0, 0.56, 0.12)
+const _BEAST := Color(1.0, 0.76, 0.06)
+const _BEAST_CORE := Color(1.0, 0.95, 0.62)
 const _FERAL := Color(0.92, 0.18, 0.62)
 const _FERAL_CORE := Color(1.0, 0.80, 0.92)
 
@@ -123,12 +125,12 @@ const LOOKS: Dictionary = {
 		{"k": &"flare", "on": &"last", "d": 2, "life": 18, "size": Vector2(260, 220), "off": 48.0, "up": 0.5,
 			"p": Vector4(17, 0.95, 0.16, 0), "core": _WHITE_HOT, "edge": _FIST, "gain": 0.85},
 	]},
-	&"brawler_rend": {"tint": Color(1.0, 0.60, 0.42), "kick": 2.5, "parts": [
+	&"brawler_rend": {"tint": _BEAST_CORE, "kick": 2.5, "parts": [
 		{"k": &"claw", "on": &"strike", "life": 19, "size": Vector2(150, 140), "off": 40.0, "up": 0.5, "turn": true,
 			"tilt": 0.62, "flip": true, "lite": true, "p": Vector4(3, 0.36, 0.10, 0.18),
-			"core": _WHITE_HOT, "edge": Color(1.0, 0.24, 0.10), "gain": 1.15, "solid": 1.0},
+			"core": _WHITE_HOT, "edge": _BEAST, "gain": 1.15, "solid": 1.0},
 		{"k": &"embers", "on": &"strike", "life": 24, "size": Vector2(80, 60), "off": 42.0, "up": 0.5,
-			"p": Vector4(8, 1, 0, 0), "core": _ROSE, "edge": Color(1.0, 0.24, 0.10)},
+			"p": Vector4(8, 1, 0, 0), "core": _BEAST_CORE, "edge": _BEAST},
 	]},
 	&"brawler_feral_frenzy": {"tint": _FERAL_CORE, "parts": [
 		{"k": &"ring", "on": &"impact", "life": 28, "size": Vector2(320, 320), "back": true, "lite": true,
