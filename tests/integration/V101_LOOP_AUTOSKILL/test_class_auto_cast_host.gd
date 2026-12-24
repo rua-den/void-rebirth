@@ -329,6 +329,102 @@ func test_a_manual_request_survives_the_auto_withdraw() -> void:
 		assert_eq(casts[0][1], SLASH if category == ActionDef.CLASS_ACTIVE else WEAPON, category)
 
 
+func _pending() -> ActionInstance:
+	return host._scheduler._pending.get(hero.actor_id)
+
+
+## Hero busy behind a long normal with the auto-caster's request queued: the class slot when
+## `rage` covers it, else the weapon active.
+func _auto_queued(rage: int, category: StringName, long_def: ActionDef = null) -> Array[ActorRef]:
+	var foes := _open([_cry()], [Vector2(60, 0)], 0, 1000, false)
+	var long := long_def if long_def != null else _action(&"long", ActionDef.NORMAL)
+	long.recovery_ticks = 20
+	host._bound_actions[hero.actor_id][long.action_id] = long
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, foes[0], long.action_id)), &"")
+	host.step()
+	host._scheduler._class_actions[hero.actor_id]._amount = rage
+	assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return _gate))
+	host.step()
+	assert_eq(host._scheduler.pending_category(hero), category)
+	return foes
+
+
+func test_a_manual_press_replaces_an_auto_queued_class_slot() -> void:
+	_auto_queued(3000, ActionDef.CLASS_ACTIVE)
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var manual := _pending()
+	assert_eq(manual.definition.category, ActionDef.WEAPON_ACTIVE)
+	assert_eq(host.request_equipped_weapon_active(hero), ActionScheduler.QUEUE_FULL)
+	assert_eq(_rage(), 3000, "nothing was paid for the replaced slot")
+	assert_eq(host.class_action_status(hero)[0].cooldown_remaining, 0)
+	for i: int in 3:
+		assert_eq(_started(host.step()), [])
+		assert_true(is_same(_pending(), manual), "the auto-caster leaves the manual request")
+	var casts := _casts(40)
+	assert_eq(casts.map(func(row: Array) -> StringName: return row[1]), [WEAPON, CRY])
+	assert_eq(_rage(), 0)
+
+
+func test_a_manual_press_over_an_auto_queued_weapon_active_starts_exactly_one() -> void:
+	_auto_queued(0, ActionDef.WEAPON_ACTIVE)
+	var automatic := _pending()
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	assert_false(is_same(_pending(), automatic), "now the manual request")
+	assert_eq(host.request_equipped_weapon_active(hero), ActionScheduler.QUEUE_FULL)
+	assert_eq(_casts(60).map(func(row: Array) -> StringName: return row[1]), [WEAPON])
+
+
+func test_a_stunned_press_keeps_the_auto_request() -> void:
+	for row: Array in [[3000, ActionDef.CLASS_ACTIVE], [0, ActionDef.WEAPON_ACTIVE]]:
+		_auto_queued(row[0], row[1])
+		var automatic := _pending()
+		host._scheduler.stun(hero, host.tick() + 5)
+		assert_eq(host.request_equipped_weapon_active(hero), ActionScheduler.STUNNED)
+		assert_true(is_same(_pending(), automatic), str(row))
+		assert_true(is_same(host._scheduler._auto_pending[hero.actor_id], automatic), str(row))
+
+
+func test_a_cancel_denied_press_keeps_the_auto_request() -> void:
+	var long := _action(&"long", ActionDef.NORMAL)
+	long.cancel_windows = [Vector2i(0, 20)]
+	long.cancel_successors = [ActionDef.CLASS_ACTIVE]
+	_auto_queued(3000, ActionDef.CLASS_ACTIVE, long)
+	var automatic := _pending()
+	assert_eq(host._scheduler.cancel(hero, host.tick()), &"")
+	assert_eq(host.request_equipped_weapon_active(hero), ActionScheduler.CANCEL_DENIED)
+	assert_true(is_same(_pending(), automatic))
+	assert_true(is_same(host._scheduler._auto_pending[hero.actor_id], automatic))
+
+
+func test_a_manual_press_never_replaces_a_controller_or_manual_request() -> void:
+	# A controller normal, then a manually requested class slot.
+	for id: StringName in [STRIKE, CRY]:
+		var foes := _open([_cry()], [Vector2(60, 0)], 3000, 1000, false)
+		_busy_hero(foes[0])
+		assert_eq(host.submit_attack(AttackIntent.create(2, hero, hero if id == CRY else foes[0], id)), &"")
+		var queued := _pending()
+		assert_eq(host.request_equipped_weapon_active(hero), ActionScheduler.QUEUE_FULL, id)
+		assert_true(is_same(_pending(), queued), id)
+		assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return true))
+		assert_eq(host.request_equipped_weapon_active(hero), ActionScheduler.QUEUE_FULL, id)
+		assert_true(is_same(_pending(), queued), id)
+
+
+## Current rule, recorded: a displaced Sword weapon active is not remembered; it is requested
+## again on the first tick it is eligible and no slot can cast.
+func test_a_displaced_weapon_active_is_requested_again_when_no_slot_can_cast() -> void:
+	var foes := _auto_queued(0, ActionDef.WEAPON_ACTIVE)
+	host._scheduler._class_actions[hero.actor_id]._amount = 3000
+	host.step()
+	assert_eq(host._scheduler.pending_category(hero), ActionDef.CLASS_ACTIVE, "displaced")
+	host.step()
+	assert_eq(host._scheduler.pending_category(hero), ActionDef.CLASS_ACTIVE, "the slot can still cast")
+	host._scheduler._class_actions[hero.actor_id]._amount = 0
+	host.step()
+	assert_eq(host._scheduler.pending_category(hero), ActionDef.WEAPON_ACTIVE)
+	assert_eq(_pending().target.actor_id, foes[0].actor_id)
+
+
 func test_start_rows_carry_the_action_category() -> void:
 	var foes := _open([_cry(), _slash()], [Vector2(60, 0)])
 	var events: Array[Dictionary] = []

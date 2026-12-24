@@ -50,6 +50,17 @@ func test_the_shape_is_the_one_the_cast_freezes_toward_the_victim() -> void:
 	assert_eq(_pick(ring, Vector2(30, 0), [Vector2(41, 0)]), 3)
 
 
+## Current rule, recorded: a ring centred on its victim never holds that victim, so nothing is
+## picked; the same ring on the caster picks an enemy at 41.
+func test_a_target_centred_ring_picks_nobody() -> void:
+	var ring := _def(ImpactShape.ring(Vector2.ZERO, 40.0, 110.0), 110.0)
+	ring.area_center_source = false
+	assert_eq(_pick(ring, Vector2(41, 0), []), 0)
+	assert_eq(_pick(ring, Vector2(30, 0), [Vector2(41, 0), Vector2(0, 100)]), 0)
+	ring.area_center_source = true
+	assert_eq(_pick(ring, Vector2(41, 0), []), 2)
+
+
 func test_slots_are_tried_in_order_and_a_self_cast_needs_a_controller_target() -> void:
 	var source := _body(1, Combatant.Team.PLAYER, Vector2.ZERO)
 	var foe := _body(2, Combatant.Team.ENEMY, Vector2(90, 0))

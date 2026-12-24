@@ -127,6 +127,25 @@ func submit_auto(source: ActorRef, target: ActorRef, def: ActionDef) -> StringNa
 	return code
 
 
+## V101-D68: `submit` for a manual press, which goes before an unstarted request of the
+## auto-caster (class or weapon active; nothing was paid). Atomic: a refused press leaves that
+## request queued. Manual and controller requests are never replaced.
+func submit_over_auto(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
+	if source == null or source.generation != _generation:
+		return submit(source, target, def)
+	var queued: ActionInstance = _pending.get(source.actor_id)
+	if (queued == null or queued != _auto_pending.get(source.actor_id)
+			or queued.definition.category not in [ActionDef.CLASS_ACTIVE, ActionDef.WEAPON_ACTIVE]):
+		return submit(source, target, def)
+	_pending.erase(source.actor_id)
+	var code := submit(source, target, def)
+	if code == &"":
+		_auto_pending.erase(source.actor_id)
+	else:
+		_pending[source.actor_id] = queued
+	return code
+
+
 ## Removes the not-yet-started request if the auto-caster queued it in `category`. Nothing was
 ## paid; manual and controller requests are never touched.
 func withdraw_auto(source: ActorRef, category: StringName) -> void:

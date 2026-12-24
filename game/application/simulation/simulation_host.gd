@@ -540,9 +540,9 @@ func _queue_equipped_weapon_active(actor: ActorRef) -> StringName:
 	var code := _weapon_active_target_status(combatant, def)
 	if code != &"":
 		return code
-	# Acceptance means one pending scheduler request, not a committed cast. The single pending
-	# slot makes a second request (manual or automatic) in the same cooldown cycle QUEUE_FULL.
-	return _scheduler.submit(actor, combatant.target, def)
+	# Acceptance means one pending scheduler request, not a committed cast. V101-D68: the press
+	# replaces an unstarted auto-cast request; after a manual or controller request it is QUEUE_FULL.
+	return _scheduler.submit_over_auto(actor, combatant.target, def)
 
 
 ## Phase 1, before the controllers. V101-D63: class slot 1, slot 2, then the weapon active; at
