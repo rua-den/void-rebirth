@@ -1,0 +1,512 @@
+extends Control
+## W3-13: Rank I skill build overlay. It shows the projection of the last `skill_build` read
+## model and emits `skill_command`; it applies nothing itself, so a refused command changes
+## nothing until the owner calls `show_build` with the next model; the owner reports a refusal
+## with `show_notice`. Keyboard and gamepad: arrows move between cards and buttons, accept on a
+## card jumps to its actions, cancel steps back and then closes. Focus taken by the screen
+## behind the overlay comes back to it.
+
+signal skill_command(operation: StringName, skill_id: StringName, slot: int)
+signal closed
+
+const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
+const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
+
+const LAYER_NAME: String = "SkillBuildLayer"
+const DETAIL_WIDTH: float = 380.0
+const CARD_HEIGHT: float = 100.0
+const CARD_PAD: float = 10.0
+
+var _widgets: Widgets
+var _opener: Control
+var _build_model: Dictionary = {}
+var _projection: Dictionary = {}
+var _skills: Dictionary = {} # skill id -> projected skill
+var _selected: StringName = &""
+
+var _title: Label
+var _points: Label
+var _notice: Label
+var _core: Label
+var _columns: HBoxContainer
+var _cards: Dictionary = {} # skill id -> Button
+var _grid: Array = [] # branch columns of card buttons
+var _branch_heads: Dictionary = {}
+var _detail_name: Label
+var _detail_kind: Label
+var _detail_effect: Label
+var _upgrade: Button
+var _upgrade_reason: Label
+var _slot_buttons: Array[Button] = []
+var _slot_reason: Label
+var _slot_names: Array[Label] = []
+var _clear_buttons: Array[Button] = []
+var _close: Button
+var _command_notice: Label
+var _notice_text: String = ""
+var _notice_revision: int = 0
+var _last_focus: Control
+var _tree_key: StringName = &"?"
+
+
+## Opens the overlay in the opener's viewport and returns its layer; a second call returns the
+## open one. Connect `skill_command` on `screen_of(layer)`.
+static func open(opener: Control, skill_build: Dictionary, widgets: Widgets) -> CanvasLayer:
+	var viewport: Viewport = opener.get_viewport()
+	var existing: Node = viewport.get_node_or_null(LAYER_NAME)
+	if existing != null:
+		return existing as CanvasLayer
+	var layer := CanvasLayer.new()
+	layer.name = LAYER_NAME
+	layer.layer = 40
+	var screen: Control = load("res://game/presentation/screens/skill_build/skill_build_screen.gd").new()
+	screen.name = "SkillBuildScreen"
+	screen._opener = opener
+	screen._widgets = widgets
+	screen._build_model = skill_build.duplicate(true)
+	layer.add_child(screen)
+	viewport.add_child(layer)
+	return layer
+
+
+static func screen_of(layer: CanvasLayer) -> Control:
+	return layer.get_node("SkillBuildScreen") as Control
+
+
+func _ready() -> void:
+	theme = Theme_
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_frame()
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	show_build(_build_model)
+	_focus_default.call_deferred()
+
+
+## Replaces what is shown with the next read model. Focus and selection are kept.
+func show_build(skill_build: Dictionary) -> void:
+	_build_model = skill_build.duplicate(true)
+	if int(_build_model.get("revision", 0)) != _notice_revision:
+		_notice_text = ""
+	if not is_node_ready():
+		return
+	_command_notice.text = _notice_text
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	var held := focused != null and is_ancestor_of(focused)
+	_projection = Model.project(_build_model)
+	_skills.clear()
+	for branch: Dictionary in _projection["branches"]:
+		for skill: Dictionary in branch["skills"]:
+			_skills[skill["id"]] = skill
+	if _tree_key != _projection["profession"]:
+		_tree_key = _projection["profession"]
+		_build_columns()
+		_selected = &"" if _skills.is_empty() else _skills.keys()[0]
+		held = false
+		_focus_default.call_deferred()
+	_refresh()
+	# A button that just became disabled has lost focus: give it back to the selected card.
+	if held and (get_viewport().gui_get_focus_owner() == null or focused.focus_mode == Control.FOCUS_NONE):
+		_focus_default()
+
+
+## A line for the owner to say why a command was refused. It stays until `show_build` carries
+## another revision, or until an empty text. Nothing else changes and focus does not move.
+func show_notice(text: String) -> void:
+	_notice_text = text
+	_notice_revision = int(_build_model.get("revision", 0))
+	if is_node_ready():
+		_command_notice.text = text
+
+
+func projection() -> Dictionary:
+	return _projection
+
+
+func selected_skill() -> StringName:
+	return _selected
+
+
+func select(skill_id: StringName) -> void:
+	if _skills.has(skill_id) and skill_id != _selected:
+		_selected = skill_id
+		_refresh()
+
+
+## Removes the overlay at once, then emits `closed`. The opener takes focus back only when it
+## still exists and nothing else (for example the `closed` handler) holds it.
+func close() -> void:
+	if not is_inside_tree():
+		return
+	var viewport := get_viewport()
+	if viewport.gui_focus_changed.is_connected(_on_focus_changed):
+		viewport.gui_focus_changed.disconnect(_on_focus_changed)
+	var layer := get_parent()
+	layer.get_parent().remove_child(layer)
+	layer.queue_free()
+	closed.emit()
+	if viewport.gui_get_focus_owner() == null and is_instance_valid(_opener) \
+			and not _opener.is_queued_for_deletion() and _opener.is_inside_tree() \
+			and _opener.focus_mode != Control.FOCUS_NONE:
+		_opener.grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	get_viewport().set_input_as_handled()
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null and (focused == _upgrade or _slot_buttons.has(focused) or _clear_buttons.has(focused)) \
+			and _cards.has(_selected):
+		(_cards[_selected] as Button).grab_focus()
+	else:
+		close()
+
+
+func _focus_default() -> void:
+	var target: Button = _cards.get(_selected, _close)
+	if target != null and target.is_inside_tree():
+		target.grab_focus()
+
+
+func _on_focus_changed(control: Control) -> void:
+	if control == null:
+		return
+	if is_ancestor_of(control):
+		_last_focus = control
+	elif not _is_above(control):
+		_reclaim_focus.call_deferred()
+
+
+## A control of another overlay at this layer or higher keeps the focus: two overlays that
+## both reclaimed it would never stop.
+func _is_above(control: Control) -> bool:
+	var node: Node = control
+	while node != null:
+		if node is CanvasLayer:
+			return (node as CanvasLayer).layer >= (get_parent() as CanvasLayer).layer
+		node = node.get_parent()
+	return false
+
+
+func _reclaim_focus() -> void:
+	if not is_inside_tree():
+		return
+	var holder := get_viewport().gui_get_focus_owner()
+	if holder != null and (is_ancestor_of(holder) or _is_above(holder)):
+		return
+	if is_instance_valid(_last_focus) and _last_focus.focus_mode != Control.FOCUS_NONE:
+		_last_focus.grab_focus()
+	else:
+		_focus_default()
+
+
+# --- construction --------------------------------------------------------------------------------
+func _build_frame() -> void:
+	var dim := ColorRect.new()
+	dim.color = VoidTokens.STONE_DEEP
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	var margin := MarginContainer.new()
+	margin.name = "Margin"
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 28)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	add_child(margin)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 10)
+	margin.add_child(root)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 14)
+	root.add_child(header)
+	header.add_child(_widgets.icon_rect("skill_tree", 36.0))
+	header.add_child(_widgets.styled_label("SKILL BUILD", &"HeadingLabel"))
+	_title = _label(header, "Subject", &"BodyLabel")
+	# Sits in the header's free width and within its height, so a refusal moves nothing.
+	_command_notice = _wrapped(header, "CommandNotice", &"BodyLabel", 16)
+	_command_notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_command_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_command_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_command_notice.max_lines_visible = 2
+	_command_notice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_command_notice.add_theme_color_override("font_color", VoidTokens.DANGER)
+	var chip := _widgets.chip("", &"ChipGold")
+	chip.name = "PointsChip"
+	_points = chip.get_child(0)
+	_points.add_theme_font_size_override("font_size", 20)
+	header.add_child(chip)
+	_close = _widgets._button("CLOSE  Esc", close)
+	_close.name = "CloseSkillBuild"
+	header.add_child(_close)
+	var notes := HBoxContainer.new()
+	notes.add_theme_constant_override("separation", 24)
+	root.add_child(notes)
+	var refund := _label(notes, "RefundNote", &"BodyLabel")
+	refund.text = Model.REFUND_NOTE
+	refund.add_theme_color_override("font_color", VoidTokens.HP_LOW)
+	_core = _label(notes, "CorePassive", &"MutedLabel")
+	_core.add_theme_font_size_override("font_size", 18)
+	_notice = _label(notes, "Notice", &"BodyLabel")
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 16)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+	_columns = HBoxContainer.new()
+	_columns.name = "Branches"
+	_columns.add_theme_constant_override("separation", 12)
+	_columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(_columns)
+	body.add_child(_build_detail())
+
+
+func _build_detail() -> Control:
+	var frame := PanelContainer.new()
+	frame.name = "DetailPane"
+	frame.custom_minimum_size.x = DETAIL_WIDTH
+	var surface := StyleBoxFlat.new()
+	surface.bg_color = VoidTokens.PANEL
+	surface.border_color = VoidTokens.PANEL_EDGE
+	surface.set_border_width_all(1)
+	surface.set_corner_radius_all(VoidTokens.RADIUS_PANEL)
+	surface.set_content_margin_all(14)
+	frame.add_theme_stylebox_override("panel", surface)
+	var pane := VBoxContainer.new()
+	pane.add_theme_constant_override("separation", 6)
+	frame.add_child(pane)
+	_detail_name = _label(pane, "SkillName", &"HeadingLabel")
+	_detail_kind = _wrapped(pane, "SkillKind", &"MutedLabel", 17)
+	_detail_effect = _wrapped(pane, "SkillEffect", &"BodyLabel", 18)
+	_upgrade = _widgets._button("", _press_upgrade, true)
+	_upgrade.name = "Upgrade"
+	_upgrade.add_theme_font_size_override("font_size", 20)
+	pane.add_child(_upgrade)
+	_upgrade_reason = _wrapped(pane, "UpgradeReason", &"BodyLabel", 17)
+	_upgrade_reason.add_theme_color_override("font_color", VoidTokens.DANGER)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	pane.add_child(row)
+	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
+		var button := _widgets._button("Slot %d" % (index + 1), _press_slot.bind(index))
+		button.name = "SetSlot%d" % (index + 1)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+		_slot_buttons.append(button)
+	_slot_reason = _wrapped(pane, "SlotReason", &"MutedLabel", 17)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pane.add_child(spacer)
+	_widgets.section_header(pane, "CLASS SLOTS")
+	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		pane.add_child(line)
+		var slot_name := _label(line, "Loadout%d" % (index + 1), &"BodyLabel")
+		slot_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_slot_names.append(slot_name)
+		var clear := _widgets._button("Clear", _press_clear.bind(index))
+		clear.name = "ClearSlot%d" % (index + 1)
+		clear.custom_minimum_size.y = 40.0
+		line.add_child(clear)
+		_clear_buttons.append(clear)
+	return frame
+
+
+func _build_columns() -> void:
+	for child: Node in _columns.get_children():
+		child.free()
+	_cards.clear()
+	_grid.clear()
+	_branch_heads.clear()
+	for branch: Dictionary in _projection["branches"]:
+		var column := VBoxContainer.new()
+		column.name = "Branch_%s" % branch["id"]
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 8)
+		_columns.add_child(column)
+		_widgets.section_header(column, "%s  ·  %s" % [String(branch["name"]).to_upper(), branch["family_name"]])
+		_branch_heads[branch["id"]] = _label(column, "BranchSpent", &"MutedLabel")
+		var cards: Array[Button] = []
+		for skill: Dictionary in branch["skills"]:
+			var card := _card(skill["id"])
+			column.add_child(card)
+			cards.append(card)
+		_grid.append(cards)
+
+
+func _card(skill_id: StringName) -> Button:
+	var card := _widgets._button("", _press_card.bind(skill_id))
+	card.name = "Card_%s" % skill_id
+	card.theme_type_variation = &"Button"
+	card.custom_minimum_size = Vector2(0.0, CARD_HEIGHT)
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.focus_entered.connect(select.bind(skill_id))
+	var lines := VBoxContainer.new()
+	lines.name = "Lines"
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.add_theme_constant_override("separation", 2)
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(CARD_PAD))
+	card.add_child(lines)
+	_label(lines, "Name", &"BodyLabel").add_theme_font_size_override("font_size", 20)
+	_label(lines, "Rank", &"MutedLabel").add_theme_font_size_override("font_size", 17)
+	_wrapped(lines, "Status", &"BodyLabel", 17)
+	for line: Label in lines.get_children():
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cards[skill_id] = card
+	return card
+
+
+func _label(parent: Node, label_name: String, variation: StringName) -> Label:
+	var label := _widgets.styled_label("", variation)
+	label.name = label_name
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+
+func _wrapped(parent: Node, label_name: String, variation: StringName, font_size: int) -> Label:
+	var label := _label(parent, label_name, variation)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 10.0
+	return label
+
+
+# --- state ---------------------------------------------------------------------------------------
+func _refresh() -> void:
+	var valid: bool = _projection["valid"]
+	_title.text = "%s · Rank I · Lv.%d" % [_projection["profession_label"], _projection["level"]] \
+		if valid else String(_projection["profession_label"])
+	_points.text = "Skill points: %d" % _projection["points"]
+	_core.text = "" if String(_projection["core"]).is_empty() else "Core passive, always on: %s" % _projection["core"]
+	_notice.text = _projection["notice"]
+	for branch: Dictionary in _projection["branches"]:
+		var spent: int = branch["spent"]
+		(_branch_heads[branch["id"]] as Label).text = Model.INVALID_TEXT if spent < 0 else "%d SP spent" % spent
+		for skill: Dictionary in branch["skills"]:
+			_refresh_card(skill)
+	_refresh_detail()
+	_wire_focus()
+
+
+func _refresh_card(skill: Dictionary) -> void:
+	var card: Button = _cards[skill["id"]]
+	var selected: bool = skill["id"] == _selected
+	card.theme_type_variation = &"SelectedButton" if selected else &"Button"
+	(card.get_node("Lines/Name") as Label).text = skill["name"]
+	var rank := "Rank %d/%d" % [skill["rank"], skill["max_rank"]]
+	if skill["slot_index"] >= 0:
+		rank += " · Slot %d" % (skill["slot_index"] + 1)
+	elif skill["kind"] != SkillNodeDef.ACTIVE:
+		rank += " · %s" % String(skill["kind"]).capitalize()
+	(card.get_node("Lines/Rank") as Label).text = rank
+	var status: Label = card.get_node("Lines/Status")
+	status.text = skill["status"]
+	status.add_theme_color_override("font_color",
+		VoidTokens.GOLD_BRIGHT if skill["can_upgrade"] else VoidTokens.INK_MUTED)
+
+
+func _refresh_detail() -> void:
+	var skill: Dictionary = _skills.get(_selected, {})
+	var empty := skill.is_empty()
+	_detail_name.text = "No skill selected" if empty else String(skill["name"])
+	_detail_kind.text = "" if empty else "Rank %d of %d\n%s" % [skill["rank"], skill["max_rank"],
+		skill["resource_line"]]
+	_detail_effect.text = "" if empty else String(skill["effect"])
+	_detail_effect.visible = not _detail_effect.text.is_empty()
+	var can: bool = not empty and skill["can_upgrade"]
+	var verb := "Learn" if empty or skill["rank"] == 0 else "Rank up"
+	_upgrade.text = "%s (%d SP)" % [verb, skill["cost"]] if not empty and skill["cost"] > 0 else verb
+	Widgets.set_disabled(_upgrade, not can)
+	_upgrade_reason.text = "" if empty else String(skill["reason"])
+	_upgrade_reason.visible = not _upgrade_reason.text.is_empty()
+	# One line: why Slot 1 is closed, otherwise why Slot 2 is.
+	var slot_reason := ""
+	for index: int in _slot_buttons.size():
+		var action: Dictionary = {"enabled": false, "reason": ""} if empty else skill["slots"][index]
+		Widgets.set_disabled(_slot_buttons[index], not action["enabled"])
+		if slot_reason.is_empty():
+			slot_reason = action["reason"]
+	_slot_reason.text = slot_reason
+	_slot_reason.visible = not slot_reason.is_empty()
+	for index: int in _slot_names.size():
+		var row: Dictionary = {} if _projection["loadout"].is_empty() else _projection["loadout"][index]
+		var filled: bool = not row.is_empty() and not String(row["name"]).is_empty()
+		_slot_names[index].text = "%d: %s" % [index + 1, row["name"] if filled else "Empty"]
+		Widgets.set_disabled(_clear_buttons[index], row.is_empty() or not row["can_clear"])
+
+
+## Explicit order for Tab and for the d-pad: cards by branch, the enabled actions, the filled
+## slots, Close.
+func _wire_focus() -> void:
+	var actions: Array[Button] = []
+	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons:
+		if not button.disabled:
+			actions.append(button)
+	var order: Array[Control] = []
+	for cards: Array in _grid:
+		order.append_array(cards)
+	order.append_array(actions)
+	order.append(_close)
+	for index: int in order.size():
+		var control := order[index]
+		control.focus_next = control.get_path_to(order[(index + 1) % order.size()])
+		control.focus_previous = control.get_path_to(order[(index - 1 + order.size()) % order.size()])
+	var card: Control = _cards.get(_selected, _close)
+	for column: int in _grid.size():
+		for row: int in _grid[column].size():
+			var here: Button = _grid[column][row]
+			_neighbor(here, SIDE_TOP, _close if row == 0 else _grid[column][row - 1])
+			_neighbor(here, SIDE_BOTTOM, here if row == _grid[column].size() - 1 else _grid[column][row + 1])
+			_neighbor(here, SIDE_LEFT, here if column == 0 else _grid[column - 1][row])
+			var right: Control = here
+			if column < _grid.size() - 1:
+				right = _grid[column + 1][row]
+			elif not actions.is_empty():
+				right = actions[0]
+			_neighbor(here, SIDE_RIGHT, right)
+	for index: int in actions.size():
+		var here := actions[index]
+		_neighbor(here, SIDE_TOP, _close if index == 0 else actions[index - 1])
+		_neighbor(here, SIDE_BOTTOM, here if index == actions.size() - 1 else actions[index + 1])
+		_neighbor(here, SIDE_LEFT, card)
+		_neighbor(here, SIDE_RIGHT, here)
+	_neighbor(_close, SIDE_TOP, _close)
+	_neighbor(_close, SIDE_BOTTOM, actions[0] if not actions.is_empty() else card)
+	_neighbor(_close, SIDE_LEFT, card)
+	_neighbor(_close, SIDE_RIGHT, _close)
+
+
+func _neighbor(from: Control, side: Side, to: Control) -> void:
+	from.set_focus_neighbor(side, from.get_path_to(to))
+
+
+# --- commands ------------------------------------------------------------------------------------
+func _press_card(skill_id: StringName) -> void:
+	select(skill_id)
+	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons:
+		if not button.disabled:
+			button.grab_focus()
+			return
+
+
+func _press_upgrade() -> void:
+	var skill: Dictionary = _skills.get(_selected, {})
+	if not skill.is_empty() and skill["can_upgrade"]:
+		skill_command.emit(skill["operation"], _selected, -1)
+
+
+func _press_slot(index: int) -> void:
+	var skill: Dictionary = _skills.get(_selected, {})
+	if not skill.is_empty() and skill["slots"][index]["enabled"]:
+		skill_command.emit(Transaction.SET_SLOT, _selected, index)
+
+
+func _press_clear(index: int) -> void:
+	if not _projection["loadout"].is_empty() and _projection["loadout"][index]["can_clear"]:
+		skill_command.emit(Transaction.CLEAR_SLOT, &"", index)
