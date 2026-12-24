@@ -172,3 +172,18 @@ func test_a_key_lights_up_three_times_per_real_second() -> void:
 		gate.advance(1.0 / 60.0)
 	assert_between(lit, 4, 6, "three per second over two seconds")
 	assert_true(gate.allow(&"other"), "keys are independent")
+
+
+## A very short sweep makes slivers that polygon triangulation rejects with an engine error.
+func test_a_sliver_of_a_slash_draws_without_an_engine_error() -> void:
+	var canvas := Node2D.new()
+	add_child_autofree(canvas)
+	var drawn := [0]
+	canvas.draw.connect(func() -> void:
+		for sweep: float in [0.0, 0.00001, 0.001, 0.01, 0.02, 0.05]:
+			for width: float in [0.0, 0.01, 1.5, 46.0]:
+				FxPainter._arc_strip(canvas, Vector2(812.3, 455.7), 61.0, 1.0, 1.0 + sweep, width, Color.WHITE, Color.WHITE, 14)
+		drawn[0] += 1)
+	canvas.queue_redraw()
+	await wait_process_frames(3)
+	assert_gt(drawn[0], 0, "The strip was drawn.")
