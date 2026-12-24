@@ -1,0 +1,131 @@
+extends GutTest
+## Hits, kills, the camera kick and the weapon trail: bounded, calm in reduced mode, no leftovers.
+
+const SkillFx = preload("res://game/presentation/fx/skill/skill_fx_layer.gd")
+const CameraKick = preload("res://game/presentation/fx/camera_kick.gd")
+const Trail = preload("res://game/presentation/fx/weapon_trail.gd")
+const HEAVY := &"warrior_earthsplitter"
+const HERO := 1
+
+var _fx: FxLayer
+var _event := 0
+
+
+func before_each() -> void:
+	_fx = FxLayer.new()
+	add_child_autofree(_fx)
+	_fx.set_process(false)
+	_fx.bind_player(HERO, &"warrior")
+
+
+func _start(id: StringName, tick: int, sequence: int, area: bool = true) -> Dictionary:
+	_event += 1
+	var row := {"type": SimEvent.ACTION_STARTED, "typed": true, "generation": 1, "attempt_id": 1, "character_id": &"c1",
+		"event_id": _event, "tick": tick, "start_tick": tick, "release_tick": tick + 10, "end_tick": tick + 40,
+		"actor_id": HERO, "target_id": 2, "actor_position": Vector2.ZERO, "target_position": Vector2(40, 0),
+		"action_def_id": id, "action_instance_id": sequence, "origin_family_id": &"sword",
+		"action_category": ActionDef.CLASS_ACTIVE, "delivery_kind": ActionDef.INSTANT}
+	if area:
+		row["area_impact_tick"] = tick + 10
+		row["area_shape"] = {"kind": ImpactShape.Kind.CIRCLE, "center": Vector2.ZERO, "facing": Vector2.RIGHT, "radius": 90.0,
+			"inner_radius": 0.0, "range_units": 0.0, "width": 0.0, "half_angle_radians": 0.0, "offsets": PackedVector2Array()}
+	return row
+
+
+func _hit(start: Dictionary, tick: int, index: int, target: int) -> Dictionary:
+	_event += 1
+	var row := start.duplicate()
+	row.merge({"type": SimEvent.ATTACK_HIT, "event_id": _event, "tick": tick, "impact_index": index, "target_id": target,
+		"applied_damage": 5, "formula_damage": 5, "killed": false}, true)
+	return row
+
+
+func _send(row: Dictionary) -> void:
+	_fx.apply_events([row] as Array[Dictionary])
+
+
+func _heavy(tick: int, sequence: int, target: int = 2) -> void:
+	var start := _start(HEAVY, tick, sequence)
+	_send(start)
+	_send(_hit(start, tick + 10, 0, target))
+
+
+func test_a_heavy_blow_kicks_the_view_once_and_settles_exactly() -> void:
+	var stage := Node2D.new()
+	stage.position = Vector2(960, 540)
+	add_child_autofree(stage)
+	var kick := CameraKick.new()
+	kick.fx = _fx
+	stage.add_child(kick)
+	kick.set_process(false)
+	_heavy(0, 1)
+	var peak := 0.0
+	for ignored: int in 30:
+		_fx.advance(1.0 / 60.0)
+		kick._process(0.0)
+		peak = maxf(peak, kick.shown().length())
+		assert_eq(stage.position, Vector2(960, 540), "Only the drawing moves.")
+	assert_gt(peak, 1.0)
+	assert_lt(peak, 12.0)
+	assert_eq(kick.shown(), Vector2.ZERO)
+
+
+func test_kicks_are_spaced_and_off_when_paused_reduced_or_cleared() -> void:
+	watch_signals(_fx)
+	for i: int in 5:
+		_heavy(i * 2, i + 1)
+	assert_signal_emit_count(_fx, "shake_requested", 1, "One kick per gap of real time.")
+	_fx.advance(0.02)
+	_fx.set_presentation_clock(true, 1)
+	assert_eq(_fx.current_shake(), Vector2.ZERO)
+	_fx.set_presentation_clock(false, 1)
+	_fx.clear()
+	assert_eq(_fx.current_shake(), Vector2.ZERO)
+	_fx.set_reduced_effects(true)
+	_heavy(100, 20)
+	_fx.advance(0.02)
+	assert_eq(_fx.current_shake(), Vector2.ZERO)
+
+
+func test_one_target_lights_up_three_times_a_second_but_every_hit_still_sparks() -> void:
+	var lit := [0]
+	_fx.hit_flash_requested.connect(func(target: int, _c: Color, _i: float, _d: float) -> void: lit[0] += 1 if target == 2 else 0)
+	var start := _start(&"plain_cut", 0, 1, false)
+	start["action_category"] = ActionDef.NORMAL
+	_send(start)
+	for i: int in 8:
+		_send(_hit(start, 10 + i, i, 2))
+	assert_eq(lit[0], 3)
+	assert_eq(_fx.count_kind(FxEffect.Kind.SPARK), 8)
+
+
+func test_moments_stay_under_their_cap_and_never_push_out_a_skill() -> void:
+	var layer: SkillFx = _fx.skill_fx()
+	_send(_start(&"warrior_whirl", 0, 1))
+	var skill := layer.live_parts()
+	assert_gt(skill, 0)
+	for i: int in 40:
+		layer.moment(&"elite_kill", 0.0, Vector2(i, 0), 80.0, 0.0, Color.WHITE, Color.RED, i)
+	assert_between(layer.live_parts(), skill + 1, skill + SkillFx.MOMENT_CAP)
+	layer.sample(200.0)
+	assert_eq(layer.live_parts(), 0)
+
+
+func test_the_weapon_trail_forgets_its_rig_and_everything_it_drew() -> void:
+	var trail := Trail.new()
+	add_child_autofree(trail)
+	trail.set_process(false)
+	trail.family = &"sword"
+	for i: int in 3:
+		trail._ages.append(0.0)
+		trail._hands.append(Vector2.ZERO)
+		trail._tips.append(Vector2(i * 20, 0))
+	trail.set_clock(true, 1)
+	trail._process(1.0)
+	assert_eq(trail.sample_count(), 3, "Pause holds it.")
+	trail.set_clock(false, 1)
+	trail._process(Trail.LIFE + 0.02)
+	assert_eq(trail.sample_count(), 0)
+	trail.bind(null)
+	trail._process(0.016)
+	assert_eq(trail.sample_count(), 0)
