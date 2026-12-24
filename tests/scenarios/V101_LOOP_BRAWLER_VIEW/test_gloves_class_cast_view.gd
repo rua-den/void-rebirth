@@ -45,7 +45,7 @@ func _cuff_count() -> int:
 ## Runs the accepted cast to its end and records what was shown on every tick.
 func _run(start: Dictionary) -> Dictionary:
 	var out := {"hit_ticks": [], "contact_ticks": [], "punches": 0, "slashes": 0, "peak": 0,
-		"victims": {}, "clips": {}, "cuffed": {}}
+		"victims": {}, "cuffed": {}, "cuffs": 0}
 	var extended := false
 	while world.resolved_tick() < int(start["end_tick"]) - 1:
 		var hit := false
@@ -66,7 +66,7 @@ func _run(start: Dictionary) -> Dictionary:
 		extended = now
 		out.slashes = maxi(out.slashes, _fx().count_kind(FxEffect.Kind.SLASH))
 		out.peak = maxi(out.peak, _fx().live_count())
-		out.clips[world.rig.rendered_motion_id()] = true
+		out.cuffs = maxi(out.cuffs, _cuff_count())
 	return out
 
 
@@ -187,11 +187,12 @@ func test_twelve_impacts_at_the_speed_cap_and_4x_stay_inside_the_pool() -> void:
 			assert_eq(seen.punches, 12)
 			assert_eq(seen.slashes, 0)
 			peak = maxi(peak, seen.peak)
-			cuffs = maxi(cuffs, _cuff_count())
+			cuffs = maxi(cuffs, seen.cuffs)
 			for i: int in Support.action(Support.TWELVE).cooldown_ticks + 3:
 				world.step()
 		assert_lte(peak, capacity, "reduced=%s" % reduced)
-		assert_lte(cuffs, 4 if reduced else 8, "the spark budget")
+		# No effect ages here, so twelve strikes must saturate the spark budget exactly.
+		assert_eq(cuffs, 4 if reduced else 8, "reduced=%s" % reduced)
 		assert_eq(_fx().pool_capacity(), FxLayer.POOL_SIZE)
 		assert_eq(_fx().get_child_count(), records, "no node per impact")
 		assert_eq(world.rig.rendered_motion_id(), "combat_idle")
@@ -246,19 +247,62 @@ func test_a_weapon_swap_drops_the_flurry() -> void:
 	assert_eq(world.rig.rendered_motion_id(), "combat_idle")
 
 
-func test_pause_freezes_the_pose_and_the_flurry_then_finishes() -> void:
-	var start := _mid_flurry()
+func test_a_paused_flinch_is_held_and_the_cast_then_finishes() -> void:
+	_open(Support.TWO)
+	var start := world.cast(Support.TWO)
+	assert_true(world.host.remove_actor(world.foes[0]))
+	while world.resolved_tick() <= int(start["release_tick"]):
+		world.step()
+	assert_true(world.rig.play_hurt(world.hero))
+	world.step()
+	assert_eq(world.rig.rendered_motion_id(), "hit")
 	world.arena.set_presentation_clock(true, 4)
-	var pose := world.rig.rendered_pose()
-	for i: int in 30:
-		world.rig._process(0.1)
-	assert_eq(world.rig.rendered_pose(), pose)
+	world.rig._process(1.0)
+	assert_eq(world.rig.rendered_motion_id(), "hit", "a paused flinch does not run out")
 	world.arena.set_presentation_clock(false, 4)
-	var seen := _run(start)
-	assert_eq(seen.contact_ticks.size(), 10)
-	world.step()
-	world.step()
+	world.rig._process(1.0)
+	assert_eq(world.rig.rendered_motion_id(), "gloves_class", "it runs out once resumed")
+	while world.resolved_tick() < int(start["end_tick"]) + 1:
+		world.step()
 	assert_eq(world.rig.rendered_motion_id(), "combat_idle")
+
+
+func test_a_first_impact_that_hits_nothing_does_not_stop_a_later_one() -> void:
+	_open(Support.THREE)
+	var start := world.cast(Support.THREE)
+	assert_true(world.host.remove_actor(world.foes[0]))
+	while world.resolved_tick() < int(start["release_tick"]):
+		world.step()
+		assert_false(world.rig.gloves_contact_now())
+	world.foes[0] = world._foe(Vector2(24, 0), Support.FOE_HP)
+	var seen := _run(start)
+	assert_eq(seen.hit_ticks, [14, 20].map(func(t: int) -> int: return int(start["start_tick"]) + t))
+	assert_eq(seen.contact_ticks, seen.hit_ticks)
+	assert_eq(seen.punches, 2)
+
+
+## Every field of the late row is made current except the old cast's own sequence.
+func test_a_late_hit_row_of_an_earlier_cast_is_rejected() -> void:
+	_open(Support.TWO)
+	var first := world.cast(Support.TWO)
+	var old: Dictionary = {}
+	while world.resolved_tick() < int(first["end_tick"]) - 1:
+		for row: Dictionary in world.step():
+			if row["type"] == SimEvent.ATTACK_HIT:
+				old = row
+	assert_false(old.is_empty())
+	for i: int in 4:
+		world.step()
+	var second := world.cast(Support.TWO)
+	assert_false(second.is_empty())
+	world.step()
+	assert_false(world.rig.apply_typed_action_event(old), "as delivered")
+	var now := {"tick": world.resolved_tick(), "release_tick": world.resolved_tick(),
+		"start_tick": second["start_tick"], "end_tick": second["end_tick"]}
+	assert_false(world.rig.apply_typed_action_event(Support.row_copy(old, now)), "retimed")
+	assert_false(world.rig.gloves_contact_now())
+	now["action_instance_id"] = second["action_instance_id"]
+	assert_true(world.rig.apply_typed_action_event(Support.row_copy(old, now)), "the control row is current")
 
 
 func test_a_flinch_does_not_hide_a_landing_flurry_but_shows_after_it() -> void:
