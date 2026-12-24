@@ -1,12 +1,14 @@
 class_name AudioPrefs
 extends RefCounted
-## Player sound preferences in their own small ConfigFile, never in the profile or save files.
+## Player settings (sound and reduced effects) in their own small ConfigFile, never in the profile
+## or save files.
 ## A missing, damaged or out-of-range file silently gives the default for what it cannot supply.
 ## The text is checked line by line instead of handed to ConfigFile.load, which reports a parse
 ## error to the engine log and can build any Variant a file names.
 
 const DEFAULT_PATH: String = "user://audio_settings.cfg"
 const SECTION: String = "audio"
+const DISPLAY_SECTION: String = "display"
 const MAX_BYTES: int = 4096
 const DEFAULT_MASTER: float = 1.0
 const DEFAULT_MUSIC: float = 0.6
@@ -17,6 +19,7 @@ var master: float = DEFAULT_MASTER
 var music: float = DEFAULT_MUSIC
 var sfx: float = DEFAULT_SFX
 var muted: bool = false
+var reduced_effects: bool = false
 
 
 static func load_from(p_path: String = DEFAULT_PATH) -> AudioPrefs:
@@ -30,19 +33,22 @@ static func load_from(p_path: String = DEFAULT_PATH) -> AudioPrefs:
 	for byte: int in bytes:
 		if byte == 0 or byte > 127:
 			return prefs
-	var inside := false
+	var section := ""
 	for line: String in bytes.get_string_from_ascii().split("\n"):
 		var text := line.strip_edges()
 		if text.begins_with("["):
-			inside = text == "[%s]" % SECTION
+			section = text.trim_prefix("[").trim_suffix("]")
 			continue
-		if not inside or text.count("=") != 1:
+		if text.count("=") != 1:
 			continue
 		var key := text.get_slice("=", 0).strip_edges()
 		var value := text.get_slice("=", 1).strip_edges()
-		if key == "muted" and (value == "true" or value == "false"):
+		var flag: bool = value == "true" or value == "false"
+		if section == DISPLAY_SECTION and key == "reduced_effects" and flag:
+			prefs.reduced_effects = value == "true"
+		elif section == SECTION and key == "muted" and flag:
 			prefs.muted = value == "true"
-		elif key in ["master", "music", "sfx"] and value.is_valid_float():
+		elif section == SECTION and key in ["master", "music", "sfx"] and value.is_valid_float():
 			var number := value.to_float()
 			if is_finite(number) and number >= 0.0 and number <= 1.0:
 				prefs.set(key, number)
@@ -55,6 +61,7 @@ func save() -> Error:
 	config.set_value(SECTION, "music", music)
 	config.set_value(SECTION, "sfx", sfx)
 	config.set_value(SECTION, "muted", muted)
+	config.set_value(DISPLAY_SECTION, "reduced_effects", reduced_effects)
 	return config.save(path)
 
 

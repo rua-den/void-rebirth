@@ -1,5 +1,5 @@
 extends GutTest
-## V14 sound settings: preferences file, card behaviour and the one-per-run victory fanfare.
+## V14 settings card: preferences file, card behaviour and the one-per-run victory fanfare.
 
 const AudioPanel = preload("res://game/presentation/hud/audio_panel.gd")
 const PATH: String = "user://test_v14_audio_settings.cfg"
@@ -35,7 +35,7 @@ func _write(text: String) -> void:
 
 
 func _is_default(prefs: AudioPrefs) -> bool:
-	return prefs.master == 1.0 and prefs.music == 0.6 and prefs.sfx == 1.0 and not prefs.muted
+	return prefs.master == 1.0 and prefs.music == 0.6 and prefs.sfx == 1.0 and not prefs.muted and not prefs.reduced_effects
 
 
 func test_missing_damaged_and_out_of_range_files_give_defaults() -> void:
@@ -75,6 +75,39 @@ func test_mute_applies_persists_and_reopens_as_set() -> void:
 	assert_eq(mute.text, "ON")
 
 
+func test_reduced_effects_saves_signals_and_obeys_the_launch_option() -> void:
+	_panel.open()
+	watch_signals(_panel)
+	var toggle := _panel.find_child("ReducedEffects", true, false) as Button
+	assert_false(toggle.button_pressed, "default off")
+	toggle.button_pressed = true
+	assert_signal_emitted_with_parameters(_panel, "reduced_effects_changed", [true])
+	assert_true(AudioPrefs.load_from(PATH).reduced_effects)
+	var forced := AudioPanel.new(_a, AudioPrefs.load_from(PATH + ".none"), true)
+	add_child_autofree(forced)
+	forced.open()
+	var locked := forced.find_child("ReducedEffects", true, false) as Button
+	assert_true(locked.button_pressed and locked.disabled)
+
+
+func test_the_shell_applies_the_saved_choice_at_launch_and_on_toggle() -> void:
+	var prefs := AudioPrefs.load_from(PATH)
+	prefs.reduced_effects = true
+	prefs.save()
+	var shell: Node = load("res://game/presentation/mvp/mvp_main.tscn").instantiate()
+	shell.set_script(load("res://tests/support/v101_mvp_scene_fixture.gd"))
+	assert_true(bool(shell.call("inject_fixture",
+		ProfileSaveStore.create("user://v14_settings_%d" % Time.get_ticks_usec()), null)))
+	shell.set("audio_prefs_path", PATH)
+	add_child_autofree(shell)
+	var arena := shell.get("_arena_view") as ArenaView
+	assert_true(arena.fx_layer().is_reduced())
+	var toggle := shell.find_child("ReducedEffects", true, false) as Button
+	(shell.get("_audio_panel") as AudioPanel).open()
+	toggle.button_pressed = false
+	assert_false(arena.fx_layer().is_reduced())
+
+
 func test_master_and_effects_play_a_test_sound_and_music_does_not() -> void:
 	_panel.open()
 	_slider("music").value = 30.0
@@ -87,11 +120,11 @@ func test_keyboard_focus_moves_within_the_card_and_arrows_change_the_slider() ->
 	_panel.open()
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"))
 	var seen: Array[String] = []
-	for step: int in 5:
+	for step: int in 6:
 		var owner := get_viewport().gui_get_focus_owner()
 		seen.append(String(owner.name))
 		owner.find_valid_focus_neighbor(SIDE_BOTTOM).grab_focus()
-	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "AudioClose"] as Array[String])
+	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "AudioClose"] as Array[String])
 	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"), "wraps")
 	var press := InputEventKey.new()
 	press.keycode = KEY_LEFT

@@ -1,6 +1,7 @@
 extends Control
-## Sound settings card: Master, Music and Effects sliders plus Mute. Changes apply to the
-## AudioDirector while dragging and are remembered in AudioPrefs. Modal: a scrim takes the
+## Settings card: Master, Music and Effects sliders, Mute and Reduced effects. Sound changes apply
+## to the AudioDirector while dragging; the shell applies reduced effects from the signal. All are
+## remembered in AudioPrefs. Modal: a scrim takes the
 ## pointer and keyboard/gamepad focus stays inside until it closes.
 
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
@@ -10,7 +11,11 @@ const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const TEST_SOUND_GAP_MSEC: int = 150
 const ROWS: Array = [["master", "Master"], ["music", "Music"], ["sfx", "Effects"]]
 
+## Width of the footer opener: an icon only, because the Rank I run footer has little room left.
+const OPENER_WIDTH: float = 56.0
+
 signal closed
+signal reduced_effects_changed(enabled: bool)
 
 var _widgets := Widgets.new()
 var _director: AudioDirector
@@ -18,20 +23,47 @@ var _prefs: AudioPrefs
 var _sliders: Dictionary = {}
 var _values: Dictionary = {}
 var _mute: Button
+var _reduced: Button
+## The launch option wins over the saved choice; the toggle then only reports it.
+var _reduced_forced: bool = false
 var _close: Button
 var _last_test_msec: int = -TEST_SOUND_GAP_MSEC
 var _dirty: bool = false
 
 
-func _init(director: AudioDirector, prefs: AudioPrefs) -> void:
+func _init(director: AudioDirector, prefs: AudioPrefs, reduced_forced: bool = false) -> void:
 	name = "AudioPanel"
 	_director = director
 	_prefs = prefs
+	_reduced_forced = reduced_forced
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	_link_focus()
+
+
+class GearGlyph extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	func _draw() -> void:
+		var centre := size * 0.5
+		var color: Color = VoidTokens.INK
+		for tooth: int in 8:
+			var out := Vector2.from_angle(TAU * tooth / 8.0)
+			draw_line(centre + out * 8.0, centre + out * 14.0, color, 5.0, true)
+		draw_arc(centre, 7.5, 0.0, TAU, 32, color, 5.0, true)
+
+
+## The footer button that opens the card.
+func make_opener(widgets: Widgets) -> Button:
+	var button := widgets._button("", open)
+	button.name = "OpenAudioSettings"
+	button.tooltip_text = "Settings: sound and effects"
+	button.custom_minimum_size.x = OPENER_WIDTH
+	button.add_child(GearGlyph.new())
+	return button
 
 
 func is_open() -> bool:
@@ -43,7 +75,8 @@ func open() -> void:
 		var key: String = row[0]
 		(_sliders[key] as HSlider).set_value_no_signal(roundf(float(_prefs.get(key)) * 100.0))
 		_show_value(key)
-	_show_mute()
+	_show_toggle(_mute, _prefs.muted)
+	_show_toggle(_reduced, _prefs.reduced_effects or _reduced_forced)
 	show()
 	Motion.fade_in(self)
 	if is_inside_tree():
@@ -88,10 +121,18 @@ func _toggle_mute(on: bool) -> void:
 	_prefs.muted = on
 	_prefs.apply_to(_director)
 	_dirty = true
-	_show_mute()
+	_show_toggle(_mute, on)
 	_save()
 	if not on:
 		_test_sound()
+
+
+func _toggle_reduced(on: bool) -> void:
+	_prefs.reduced_effects = on
+	_dirty = true
+	_show_toggle(_reduced, on)
+	_save()
+	reduced_effects_changed.emit(on)
 
 
 func _test_sound() -> void:
@@ -106,10 +147,10 @@ func _show_value(key: String) -> void:
 	(_values[key] as Label).text = "%d%%" % int((_sliders[key] as HSlider).value)
 
 
-func _show_mute() -> void:
-	_mute.set_pressed_no_signal(_prefs.muted)
-	_mute.text = "ON" if _prefs.muted else "OFF"
-	_mute.theme_type_variation = &"PrimaryButton" if _prefs.muted else &"HudButton"
+func _show_toggle(toggle: Button, on: bool) -> void:
+	toggle.set_pressed_no_signal(on)
+	toggle.text = "ON" if on else "OFF"
+	toggle.theme_type_variation = &"PrimaryButton" if on else &"HudButton"
 
 
 func _build() -> void:
@@ -136,23 +177,36 @@ func _build() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 14)
 	card.add_child(column)
-	column.add_child(_widgets.styled_label("SOUND SETTINGS", &"HeadingLabel"))
+	column.add_child(_widgets.styled_label("SETTINGS", &"HeadingLabel"))
 	for row: Array in ROWS:
 		_add_slider(column, row[0], row[1])
-	var mute_row := HBoxContainer.new()
-	column.add_child(mute_row)
-	var mute_label := _widgets.styled_label("Mute all sound", &"BodyLabel")
-	mute_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mute_row.add_child(mute_label)
-	_mute = _widgets.hud_button("OFF", "", func() -> void: pass)
-	_mute.name = "AudioMute"
-	_mute.toggle_mode = true
-	_mute.custom_minimum_size.x = 90.0
-	_mute.toggled.connect(_toggle_mute)
-	mute_row.add_child(_mute)
+	_mute = _add_toggle(column, "AudioMute", "Mute all sound", _toggle_mute)
+	_reduced = _add_toggle(column, "ReducedEffects", "Reduced effects", _toggle_reduced)
+	var hint := _widgets.styled_label("Fewer lights and no camera shake." if not _reduced_forced
+		else "Fewer lights and no camera shake. On by launch option.", &"MutedLabel")
+	hint.name = "ReducedEffectsHint"
+	column.add_child(hint)
+	if _reduced_forced:
+		_reduced.disabled = true
+		_reduced.focus_mode = Control.FOCUS_NONE
 	_close = _widgets.hud_button("CLOSE", "", close)
 	_close.name = "AudioClose"
 	column.add_child(_close)
+
+
+func _add_toggle(column: VBoxContainer, node_name: String, caption: String, changed: Callable) -> Button:
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	var label := _widgets.styled_label(caption, &"BodyLabel")
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var toggle := _widgets.hud_button("OFF", "", func() -> void: pass)
+	toggle.name = node_name
+	toggle.toggle_mode = true
+	toggle.custom_minimum_size.x = 90.0
+	toggle.toggled.connect(changed)
+	row.add_child(toggle)
+	return toggle
 
 
 func _add_slider(column: VBoxContainer, key: String, caption: String) -> void:
@@ -203,6 +257,8 @@ func _link_focus() -> void:
 	for row: Array in ROWS:
 		chain.append(_sliders[row[0]])
 	chain.append(_mute)
+	if not _reduced_forced:
+		chain.append(_reduced)
 	chain.append(_close)
 	for index: int in chain.size():
 		var here := chain[index]

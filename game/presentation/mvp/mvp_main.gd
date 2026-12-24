@@ -196,11 +196,14 @@ func _ready() -> void:
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
 
 
-## Stored volumes apply before the first sound; the card sits above the loop card.
+## Stored settings apply before the first sound and run; the card sits above the loop card.
 func _add_audio_panel() -> void:
 	var prefs := AudioPrefs.load_from(audio_prefs_path)
 	prefs.apply_to(_audio)
-	_audio_panel = AudioPanel.new(_audio, prefs)
+	var forced := _launch_user_args().has("--reduced-effects")
+	_arena_view.set_reduced_effects(forced or prefs.reduced_effects)
+	_audio_panel = AudioPanel.new(_audio, prefs, forced)
+	_audio_panel.reduced_effects_changed.connect(_arena_view.set_reduced_effects)
 	_audio_panel.z_index = 430
 	_audio_panel.closed.connect(func() -> void: call_deferred("_restore_focus", "OpenAudioSettings"))
 	add_child(_audio_panel)
@@ -786,10 +789,7 @@ func _build_presentation(model: Dictionary) -> void:
 		settings_button.tooltip_text = "Auto run settings"
 		tail.add_child(settings_button)
 	if _audio_panel != null:
-		var sound_button := _widgets._button("SOUND", _audio_panel.open)
-		sound_button.name = "OpenAudioSettings"
-		sound_button.tooltip_text = "Sound settings"
-		tail.add_child(sound_button)
+		tail.add_child(_audio_panel.make_opener(_widgets))
 	_quit_button = null
 	if mode == "MENU" or not typed:
 		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"

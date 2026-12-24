@@ -46,6 +46,9 @@ func test_waves_do_not_leak_nodes_and_stay_within_fx_cap() -> void:
 	assert_not_null(runtime, diag.summary())
 	assert_true(bool(main.call("inject_fixture", null, runtime)), diag.summary())
 	view.add_child(main)
+	# Full effects keep up to EnemyLayer.MAX_DYING corpses, a bounded pool that is still filling
+	# when the baseline wave is sampled; this plateau check measures the reduced pools.
+	(main.get("_arena_view") as ArenaView).set_reduced_effects(true)
 	await get_tree().process_frame
 	var game: MvpGame = main.get("_game")
 	game.equip("item_1", runtime.revision())
