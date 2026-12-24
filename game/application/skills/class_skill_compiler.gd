@@ -188,7 +188,8 @@ static func _statuses(rows: Array, rank: int) -> Array[StatusDef]:
 		var magnitude: Variant = row["magnitude_bps"]
 		if magnitude is Array:
 			magnitude = magnitude[rank - 1]
-		out.append(StatusDef.create(row["id"], magnitude, row["duration_ticks"]))
+		out.append(StatusDef.create(row["id"], magnitude, row["duration_ticks"], false,
+			row.get("normal_gain_x100", 0)))
 	return out
 
 
@@ -213,7 +214,8 @@ static func _is_status(row: Variant, max_rank: int) -> bool:
 		return false
 	var magnitude: Variant = row["magnitude_bps"]
 	return (row["id"] is StringName and row["duration_ticks"] is int
-		and (magnitude is int or _is_ranked(magnitude, max_rank)))
+		and (magnitude is int or _is_ranked(magnitude, max_rank))
+		and (row as Dictionary).get("normal_gain_x100", 0) is int)
 
 
 static func _is_stat(row: Variant) -> bool:

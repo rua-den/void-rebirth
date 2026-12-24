@@ -45,16 +45,16 @@ func test_refusals_keep_their_order_and_change_nothing() -> void:
 	# Each case is also wrong for every later step, so the earlier check must answer.
 	for scope: Dictionary in [{}, {"character_id": "char_9"}, {"profile_revision": 1},
 			{"character_id": 1, "profile_revision": 1}]:
-		_refused(game, &"not_available", &"learn", &"warrior_rampage", -1, scope)
+		_refused(game, &"not_available", &"learn", &"warrior_bloodlust", -1, scope)
 	var diag := ValidationResult.new()
-	assert_false(game._v101.menu_skill(&"learn", &"warrior_rampage", -1, &"char_9", 0, false, diag))
+	assert_false(game._v101.menu_skill(&"learn", &"warrior_bloodlust", -1, &"char_9", 0, false, diag))
 	assert_eq(diag.issues[0].code, V101ProfileItems.CODE_BOUNDARY, "boundary before character")
 	diag = ValidationResult.new()
-	assert_false(game._v101.menu_skill(&"learn", &"warrior_rampage", -1, &"char_9", 0, true, diag))
+	assert_false(game._v101.menu_skill(&"learn", &"warrior_bloodlust", -1, &"char_9", 0, true, diag))
 	assert_eq(diag.issues[0].field_path, "skills", "character before revision")
-	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_rampage", -1, other)
-	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_rampage", -1, stale)
-	_refused(game, SkillLoadoutTransaction.NOT_AVAILABLE, &"learn", &"warrior_rampage", -1, good)
+	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_bloodlust", -1, other)
+	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_bloodlust", -1, stale)
+	_refused(game, SkillLoadoutTransaction.NOT_AVAILABLE, &"learn", &"warrior_bloodlust", -1, good)
 	_refused(game, SkillPointLedger.UNKNOWN_SKILL, &"learn", &"warrior_nope", -1, good)
 	_refused(game, SkillPointLedger.LEVEL_TOO_LOW, &"learn", &"warrior_whirl", -1, good)
 	_refused(game, SkillPointLedger.NOT_LEARNED, &"rank_up", &"warrior_war_cry", -1, good)

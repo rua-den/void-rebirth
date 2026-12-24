@@ -74,14 +74,16 @@ func advance_tick(tick: int) -> void:
 
 ## V101-D47: called once per tick with that tick's resolved impacts, before deaths are
 ## consumed. The hit-taken loss applies first, then the summed gains, then the clamp.
+## `normal_gain_x100` (V101-D73) is paid once for each counted impact of a NORMAL action.
 @warning_ignore("integer_division")
 func generate(tick: int, owner: Combatant, outcomes: Array[ActionImpact], combatants: Dictionary,
-		status_damage: Array[ActionImpact] = []) -> void:
+		status_damage: Array[ActionImpact] = [], normal_gain_x100: int = 0) -> void:
 	if _rule == null or tick <= _last_generation_tick or owner == null or not owner.is_alive():
 		return
 	_last_generation_tick = tick
 	var me := owner.actor()
 	var hits: Dictionary = {}  # delivery key of one action impact -> any victim struck from behind
+	var normal_hits: Dictionary = {}  # the keys among them that a normal attack made
 	var taken := 0
 	var kills := 0
 	for outcome: ActionImpact in outcomes:
@@ -102,6 +104,8 @@ func generate(tick: int, owner: Combatant, outcomes: Array[ActionImpact], combat
 			var key: Variant = outcome.action.delivery_key()
 			hits[key] = bool(hits.get(key, false)) or ActorFacing.from_behind(
 				victim.position, victim.facing, owner.position)
+			if outcome.action.definition.category == ActionDef.NORMAL:
+				normal_hits[key] = true
 	# V101-D53: status damage is not a hit; only its kills count (D47).
 	for pulse: ActionImpact in status_damage:
 		if pulse.damage.killed and pulse.action.source.equals(me):
@@ -114,7 +118,8 @@ func generate(tick: int, owner: Combatant, outcomes: Array[ActionImpact], combat
 		_last_hit_tick = tick
 	var gain := (hits.size() * _rule.gain_hit_dealt_x100 + combos * _rule.gain_combo_x100
 		+ hits.values().count(true) * _rule.gain_behind_x100
-		+ taken * _rule.gain_hit_taken_x100 + kills * _rule.gain_kill_x100)
+		+ taken * _rule.gain_hit_taken_x100 + kills * _rule.gain_kill_x100
+		+ normal_hits.size() * normal_gain_x100)
 	if taken > 0:
 		_amount -= _amount * _rule.loss_hit_taken_bps / StatRegistry.BPS
 	_amount = mini(_capacity, _amount + gain)
