@@ -1,0 +1,7 @@
+{
+  "display": "X11",
+  "engine": "4.8-stable (official)",
+  "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "scene_contract": true,
+  "texture_rids": 1
+}

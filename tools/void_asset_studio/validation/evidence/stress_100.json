@@ -1,0 +1,27 @@
+{
+  "actors": 100,
+  "display": "X11",
+  "draw_calls_p50": 1,
+  "draw_calls_range": [
+    1,
+    1
+  ],
+  "engine": "4.8-stable (official)",
+  "engine_static_bytes": 56902103,
+  "p50_ms": 9.853,
+  "p95_ms": 21.603,
+  "p99_ms": 26.334,
+  "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "renderer_texture_bytes": 17620099,
+  "renderer_video_bytes": 24046091,
+  "samples": 120,
+  "scene_contract": true,
+  "texture_rids": 1,
+  "warmup": 61,
+  "process_peak_rss_sampled_bytes": 215445504,
+  "platform": "Linux",
+  "viewport": [
+    1280,
+    720
+  ]
+}

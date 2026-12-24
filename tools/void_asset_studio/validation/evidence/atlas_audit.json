@@ -1,0 +1,198 @@
+{
+  "atlas_sha256": "9792c907ccf398ee72b72f15d6f1d564c69be4a48a12340247b80c854fb6a13d",
+  "input_sha256_declared_only": "6a5b7b9384e9d7730c1934304aaed13eb7952a9d4b40cc7ecfd305422e1e91fb",
+  "cells": [
+    {
+      "id": "swarmer",
+      "bounds": [
+        29,
+        137,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        137,
+        29,
+        28
+      ],
+      "pivot": [
+        128,
+        345
+      ],
+      "bottom_minus_pivot": 11,
+      "visible_px": 38803,
+      "semitransparent_px": 6841,
+      "magenta_flag_px": 309,
+      "scene_sha256": "c7dc52d515a839a771d8c970f6aa1dc470daad98d8abec15730f89d7db50fe8a"
+    },
+    {
+      "id": "grunt",
+      "bounds": [
+        29,
+        144,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        144,
+        29,
+        28
+      ],
+      "pivot": [
+        159,
+        356
+      ],
+      "bottom_minus_pivot": 0,
+      "visible_px": 41488,
+      "semitransparent_px": 5726,
+      "magenta_flag_px": 0,
+      "scene_sha256": "b9f9f84515b63481a08f004e8359b2c6375dd610d3c60ec39eb4e86b7d4e2449"
+    },
+    {
+      "id": "brute",
+      "bounds": [
+        29,
+        98,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        98,
+        29,
+        28
+      ],
+      "pivot": [
+        164,
+        356
+      ],
+      "bottom_minus_pivot": 0,
+      "visible_px": 60813,
+      "semitransparent_px": 5109,
+      "magenta_flag_px": 0,
+      "scene_sha256": "6219a364d36db0ed450ae7606de621bd5ebae4e43e48b0bc0555149f0ecfc745"
+    },
+    {
+      "id": "spitter",
+      "bounds": [
+        29,
+        115,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        115,
+        29,
+        28
+      ],
+      "pivot": [
+        171,
+        355
+      ],
+      "bottom_minus_pivot": 1,
+      "visible_px": 49981,
+      "semitransparent_px": 6640,
+      "magenta_flag_px": 0,
+      "scene_sha256": "8fb2c9befb607effd877a46d2ab914d74daec48a079b263ba4914d57e91e51ca"
+    },
+    {
+      "id": "shieldbearer",
+      "bounds": [
+        29,
+        33,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        33,
+        29,
+        28
+      ],
+      "pivot": [
+        145,
+        352
+      ],
+      "bottom_minus_pivot": 4,
+      "visible_px": 67876,
+      "semitransparent_px": 7153,
+      "magenta_flag_px": 3,
+      "scene_sha256": "5e9896c1ebf47f992194fe695580033806890865d4d9e6d21cd8b0cba6d04aa9"
+    },
+    {
+      "id": "hollow_warden",
+      "bounds": [
+        29,
+        64,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        64,
+        29,
+        28
+      ],
+      "pivot": [
+        156,
+        356
+      ],
+      "bottom_minus_pivot": 0,
+      "visible_px": 53878,
+      "semitransparent_px": 9188,
+      "magenta_flag_px": 153,
+      "scene_sha256": "f8d92e9e81e10e479cf0ce8a56b73e8720d3772dd39f3666db5c1d044a45baf1"
+    },
+    {
+      "id": "mire_matron",
+      "bounds": [
+        29,
+        61,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        61,
+        29,
+        28
+      ],
+      "pivot": [
+        183,
+        356
+      ],
+      "bottom_minus_pivot": 0,
+      "visible_px": 50252,
+      "semitransparent_px": 12726,
+      "magenta_flag_px": 2,
+      "scene_sha256": "41397f5d0a88dabd62426744fe01644adb757dad50c665e5ba1b42bd87306622"
+    },
+    {
+      "id": "quarry_colossus",
+      "bounds": [
+        29,
+        73,
+        355,
+        356
+      ],
+      "padding": [
+        29,
+        73,
+        29,
+        28
+      ],
+      "pivot": [
+        181,
+        355
+      ],
+      "bottom_minus_pivot": 1,
+      "visible_px": 63753,
+      "semitransparent_px": 6725,
+      "magenta_flag_px": 0,
+      "scene_sha256": "d3db9bb56ad99e0f9baec420414d20a40ee5617fd678ab7ec42ff30d3de8cc9f"
+    }
+  ]
+}
