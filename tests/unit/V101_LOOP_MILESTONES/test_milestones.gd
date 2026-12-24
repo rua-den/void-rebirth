@@ -36,9 +36,10 @@ func test_skill_points_over_a_full_rank_one_run_total_55() -> void:
 		row["world_progress"]["areas"]["area_%02d" % area] = {"cleared": true}
 		MilestoneRules.grant(row, MilestoneRules.transitions(before, row))
 	milestone_sp = row["skill_points"]
-	assert_eq(milestone_sp, 5, "one per first Rank I boss clear, Areas 04-08")
-	# Level SP belongs to level-up: +1 per level from Lv.31.
-	assert_eq(milestone_sp + (80 - 30), 55)
+	assert_eq(milestone_sp, 0, "milestones grant no skill points (V101-D50)")
+	# The points are derived: +1 per level from Lv.31 and per cleared Area 04-08.
+	assert_eq(SkillPointLedger.earned_for(80, AttributeAllocation.RANK_1,
+		row["world_progress"]["areas"].keys()), 55)
 
 
 func test_a_base_row_never_receives_skill_points() -> void:

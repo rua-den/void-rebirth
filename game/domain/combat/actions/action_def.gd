@@ -5,6 +5,8 @@ extends RefCounted
 const MELEE: StringName = &"melee"
 const PROJECTILE: StringName = &"projectile"
 const INSTANT: StringName = &"instant"
+## V101-D62: a class active on its caster. No damage; only its statuses.
+const SELF: StringName = &"self"
 const NORMAL: StringName = &"normal"
 const WEAPON_ACTIVE: StringName = &"weapon_active"
 const CLASS_ACTIVE: StringName = &"class_active"
@@ -13,7 +15,8 @@ const FIXED_ENDPOINT: StringName = &"fixed_endpoint"
 const SWEPT_SELECTED_TARGET: StringName = &"swept_selected_target"
 const FIRST_ELIGIBLE_CONTACT: StringName = &"first_eligible_contact"
 const TRACK_LOCKED_TARGET: StringName = &"track_locked_target"
-const MAX_IMPACTS: int = 3
+## V101-D52: the largest authored plan (Thousand Fists).
+const MAX_IMPACTS: int = 18
 
 var action_id: StringName = &""
 var origin_family_id: StringName = &""
@@ -67,6 +70,10 @@ var area_zone_pulse_interval_ticks: int = 0
 var area_zone_coefficient_bps: int = 0
 ## The lingering zone is canceled when its caster leaves the host (death or cleanup).
 var area_zone_ends_with_source: bool = false
+## Optional N2 applications (V101-D53) to each living victim of an accepted hit.
+var statuses: Array[StatusDef] = []
+## The same for ground-zone pulses, which never use `statuses`.
+var area_zone_statuses: Array[StatusDef] = []
 
 
 func validate() -> ValidationResult:
@@ -81,11 +88,13 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Class active requires bounded resource cost.")
 	elif origin_family_id == &"" or resource_id != &"" or resource_cost != 0:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Weapon actions need family and zero resource cost.")
-	if delivery_kind != MELEE and delivery_kind != PROJECTILE and delivery_kind != INSTANT:
+	if delivery_kind not in [MELEE, PROJECTILE, INSTANT, SELF]:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "delivery_kind", "Unknown pilot delivery.")
 	if damage_channel != DamageRequest.PHYSICAL and damage_channel != DamageRequest.MAGIC:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "damage_channel", "Unknown damage channel.")
-	if coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
+	if delivery_kind == SELF:
+		_validate_self(result, source)
+	elif coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "Coefficient outside pilot bounds.")
 	if supplemental_attribute_id == &"":
 		if supplemental_coefficient_bps != 0:
@@ -159,10 +168,27 @@ func validate() -> ValidationResult:
 	if area_shape == null:
 		if area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area options require an area shape.")
+	if not statuses.is_empty():
+		result.merge(StatusDef.validate_list(statuses, source, "statuses"))
+	if not area_zone_statuses.is_empty():
+		result.merge(StatusDef.validate_list(area_zone_statuses, source, "area_zone_statuses"))
+		if area_zone_duration_ticks <= 0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_statuses", "Requires a zone.")
 	for successor: StringName in cancel_successors:
 		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
 	return result
+
+
+## V101-D62. Area, projectile and multi-impact data are refused by their own guards.
+func _validate_self(result: ValidationResult, source: String) -> void:
+	if category != CLASS_ACTIVE:
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "delivery_kind", "Only a class active may target its caster.")
+	if coefficient_bps != 0 or supplemental_attribute_id != &"":
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "A self-cast deals no damage.")
+	if (statuses.is_empty() or statuses.any(func(def: StatusDef) -> bool:
+			return def == null or def.status_id != StatusDef.HASTE)):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "statuses", "A self-cast requires a Haste status.")
 
 
 func _validate_impact_plan(result: ValidationResult, source: String) -> void:
@@ -177,10 +203,12 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 		if stop_on_lost_target:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Target-stop requires a multi-impact melee plan.")
 		return
+	# V101-D52: an area plan strikes its frozen shape repeatedly and cannot also leave a zone.
+	var area_plan := delivery_kind == INSTANT and area_shape != null and area_zone_duration_ticks == 0
 	if (impact_offsets.size() < 2 or impact_offsets.size() > MAX_IMPACTS
-			or delivery_kind not in [MELEE, PROJECTILE] or projectile_guidance != &""
+			or (delivery_kind not in [MELEE, PROJECTILE] and not area_plan) or projectile_guidance != &""
 			or (stop_on_lost_target and delivery_kind != MELEE)):
-		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact plan.")
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Invalid bounded straight/contact/area plan.")
 		return
 	if (windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS
 			or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS):
@@ -191,6 +219,17 @@ func _validate_impact_plan(result: ValidationResult, source: String) -> void:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "impact_offsets", "Require increasing offsets inside the cast, starting at windup.")
 			return
 		previous = offset
+
+
+## V101-D52: the farthest distance from the center the authored shape covers, repeats included.
+func area_reach_units() -> float:
+	if area_shape == null:
+		return 0.0
+	var spread := 0.0
+	for offset: Vector2 in area_shape.offsets:
+		spread = maxf(spread, offset.length())
+	var along := area_shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE]
+	return spread + (area_shape.range_units if along else area_shape.radius)
 
 
 func uses_pre_defense_math() -> bool:
@@ -244,4 +283,6 @@ func duplicate_def() -> ActionDef:
 	copy.area_zone_pulse_interval_ticks = area_zone_pulse_interval_ticks
 	copy.area_zone_coefficient_bps = area_zone_coefficient_bps
 	copy.area_zone_ends_with_source = area_zone_ends_with_source
+	copy.statuses = StatusDef.copy_list(statuses)
+	copy.area_zone_statuses = StatusDef.copy_list(area_zone_statuses)
 	return copy

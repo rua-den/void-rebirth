@@ -62,6 +62,11 @@ func _init() -> void:
 	# Above the floor, below every body.
 	_telegraphs.name = "Telegraphs"
 	_telegraphs.show_behind_parent = true
+	# The player's class areas: on the floor, under every enemy warning and body.
+	var area_cues := _fx_layer.area_cue_layer()
+	_fx_layer.remove_child(area_cues)
+	area_cues.show_behind_parent = true
+	add_child(area_cues)
 	add_child(_telegraphs)
 	_enemy_layer.name = "EnemyLayer"
 	add_child(_enemy_layer)
@@ -99,6 +104,10 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 	_enemy_layer.render(snapshot, _previous_snapshot != null)
 	_telegraphs.observe_snapshot(snapshot)
 	_sync_fx_bindings()
+	if snapshot.running:
+		_fx_layer.sample_area_cues(float(snapshot.tick - 1))
+	else:
+		_fx_layer.clear_area_cues()
 	if _typed_player_family != &"" and snapshot.running:
 		_fx_layer.sample_typed_flights(snapshot.tick - 1, 0.0, snapshot.guided_projectiles)
 	if not interpolate or _previous_snapshot == null:
@@ -168,6 +177,8 @@ func present_frame(interpolation: float) -> void:
 				_previous_positions[entry.actor.actor.actor_id] = entry.actor.position
 		queue_redraw()
 	_telegraphs.sample(interpolation)
+	if _snapshot.running:
+		_fx_layer.sample_area_cues(float(_snapshot.tick - 1) + clampf(interpolation, 0.0, 1.0))
 	if _previous_snapshot == null:
 		return
 	var weight := clampf(interpolation, 0.0, 1.0)
@@ -256,6 +267,9 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 					rig.apply_typed_action_event(row)
 				if row.get("type") == SimEvent.ACTION_STARTED and not _terminal_retained:
 					fx_only.append(row) # Active-skill cast cue; no sound or contact.
+				elif (row.get("type") == SimEvent.ACTION_CANCELLED
+						and int(row.get("generation", -1)) == _snapshot.generation):
+					_fx_layer.cancel_area_cue(int(row.get("actor_id", -1)), int(row.get("action_instance_id", 0)))
 			SimEvent.PROJECTILE_RELEASED:
 				if not _terminal_retained:
 					if rig != null and _typed_player_family == &"slingshot":
@@ -491,6 +505,7 @@ func clear_presentation() -> void:
 func retain_terminal_presentation() -> void:
 	_terminal_retained = true
 	_telegraphs.clear()
+	_fx_layer.clear_area_cues()
 	if _typed_player_family != &"":
 		_fx_layer.clear_typed_flights()
 

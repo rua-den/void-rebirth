@@ -14,8 +14,9 @@ const TEMPLATES: Dictionary = {
 	"armory_trial": {"minutes": 8, "weight": 10}, "skill_finisher": {"minutes": 6, "weight": 10},
 	"splash_master": {"minutes": 6, "weight": 10}, "multi_kill": {"minutes": 7, "weight": 10},
 	"frontier": {"minutes": 8, "weight": 15}, "newcomer": {"minutes": 5, "weight": 10}}
-## B10/B11 without a persisted farm rate (none exists in v4): 50 XP (points_x100) and 30 gold,
-## times M(area) (owner balance decision 2026-12-23). A saved card keeps the target it was drawn with.
+## B10/B11 without a persisted farm rate (none exists in v4): 50 XP (points_x100) times the area's
+## XP multiplier (V101-D58) and 30 gold times M(area) (V101-D43). A saved card keeps the target it
+## was drawn with.
 const DEFAULT_XP_X100: int = 50 * ProgressionRecord.POINTS_X100_SCALE
 const DEFAULT_GOLD: int = 30
 const SWIFT_SECONDS: int = 50
@@ -34,10 +35,10 @@ static func reward(template: String, band: int) -> Dictionary:
 	return {"gold": (minutes * 25 * mult + 5000) / 10000, "cogs": (minutes * 5 * mult + 5000) / 10000}
 
 
-## `value` times M(area), rounded half up.
-static func area_scaled(value: int, band: int) -> int:
+## `value` times `bps`, rounded half up.
+static func scaled(value: int, bps: int) -> int:
 	@warning_ignore("integer_division")
-	return (value * MilestoneCatalog.AREA_MULT_BPS[band - 1] + 5000) / 10000
+	return (value * bps + 5000) / 10000
 
 
 static func weight(template: String, level: int) -> int:
@@ -47,8 +48,8 @@ static func weight(template: String, level: int) -> int:
 
 
 ## Target and parameters of `template` in `area` for this character, or empty when it is not
-## available. `area`: {id, band, cleared, next_wave, final_wave, roster, newest, highest}.
-## `facts`: {level, held_family, mastery: {family: points_x100}}.
+## available. `area`: {id, band, xp_mult_bps, cleared, next_wave, final_wave, roster, newest, highest}.
+## `facts`: {level, rank_id (absent = Base), held_family, mastery: {family: points_x100}}.
 static func offer(template: String, area: Dictionary, facts: Dictionary,
 		rng: RandomNumberGenerator) -> Dictionary:
 	var band: int = area["band"]
@@ -74,16 +75,21 @@ static func offer(template: String, area: Dictionary, facts: Dictionary,
 		"mastery_drill":
 			return _drill(facts)
 		"experience":
-			return _offer(area_scaled(DEFAULT_XP_X100, band))
+			return _offer(scaled(DEFAULT_XP_X100, int(area["xp_mult_bps"])))
 		"prospector":
-			return _offer(area_scaled(DEFAULT_GOLD, band))
+			return _offer(scaled(DEFAULT_GOLD, MilestoneCatalog.AREA_MULT_BPS[band - 1]))
 		"armory_trial":
+			if _is_rank1(facts):
+				return {} # One career family: three families cannot be reached.
 			return _offer(ARMORY_KILLS * ARMORY_FAMILIES)
 		"skill_finisher":
 			return _offer(20 + 5 * band)
 		"splash_master":
 			var needed := V101WeaponMasteryRules.threshold_x100(V101WeaponMasteryRules.SPLASH_MILESTONE_LEVEL)
 			for family: String in facts["mastery"]:
+				# A Rank I splash comes from its career weapon only; older banks are frozen.
+				if _is_rank1(facts) and family != String(facts.get("held_family", "")):
+					continue
 				if int(facts["mastery"][family]) >= needed \
 						and int(facts["level"]) >= V101WeaponMasteryRules.SPLASH_MILESTONE_LEVEL:
 					return _offer(10)
@@ -105,13 +111,17 @@ static func _drill(facts: Dictionary) -> Dictionary:
 	if family.is_empty():
 		return {}
 	var level := V101WeaponMasteryRules.effective_level(int(facts["mastery"].get(family, 0)),
-		int(facts["level"]), AttributeAllocation.BASE)
+		int(facts["level"]), StringName(facts.get("rank_id", AttributeAllocation.BASE)))
 	var next := V101WeaponMasteryRules.threshold_x100(level + 1)
 	if level < 0 or next < 0:
 		return {}
 	@warning_ignore("integer_division")
 	var half := (next - V101WeaponMasteryRules.threshold_x100(level)) / 2
 	return _offer(maxi(1, half), {"family": family})
+
+
+static func _is_rank1(facts: Dictionary) -> bool:
+	return String(facts.get("rank_id", "")) == String(AttributeAllocation.RANK_1)
 
 
 static func _offer(target: int, params: Dictionary = {}) -> Dictionary:

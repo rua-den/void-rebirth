@@ -225,7 +225,7 @@ func test_post_rank_world_is_static_and_localizes_all_five_professions() -> void
 		await _mount(read, true, &"", true)
 		assert_true(_panel.is_read_only())
 		assert_eq(_label("RankIProfession"), LABELS[id])
-		assert_eq(_label("RankIWorldStatus"), "Rank I combat is not open in this test.")
+		assert_eq(_label("RankIWorldStatus"), "This view only shows progress and cannot start a run.")
 		assert_eq(_label("ReleaseLine"), "No EXP released")
 		var menu_columns := _node("MenuColumns")
 		assert_eq(menu_columns.find_children("*", "Button", true, false).size(), 0,

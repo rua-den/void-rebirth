@@ -382,8 +382,10 @@ func get_read_model() -> Dictionary:
 			characters.append({"class_id": String(class_id), "character_id": _character_id(class_id), "ready": not character.is_empty(), "level": int(character.get("level", 1)), "selected": class_id == selected_class_id})
 	var unlocked: Array[StringName] = _world_state.snapshot()
 	var selected_area: AreaDefinition = world_catalog.find(selected_area_id)
-	var rank1_read_only: bool = typed and _v101.shows_readonly_rank1()
-	var show_progress: bool = typed and (_v101.has_selected_base() or rank1_read_only)
+	var show_progress: bool = typed and _v101.has_selected_playable()
+	var levels := leveling_table
+	if show_progress and String(row.get("rank_id", "")) == String(AttributeAllocation.RANK_1):
+		levels = ExpFixtureData.for_rank(leveling_table, AttributeAllocation.RANK_1)
 	var level: int = (int(row.get("level", 1)) if show_progress else 1) if typed else _progression.level
 	var exp: int = (int(row.get("exp", 0)) if show_progress else 0) if typed else _progression.exp_points
 	var area_rows := _area_rows(unlocked, level)
@@ -391,7 +393,7 @@ func get_read_model() -> Dictionary:
 		"app_state": _state_name(), "selected_character_id": String(_character_id(selected_class_id)),
 		"class_id": String(selected_class_id), "available_characters": characters,
 		"level": level, "exp": exp,
-		"exp_to_next": -1 if rank1_read_only else leveling_table.exp_to_next(level),
+		"exp_to_next": levels.exp_to_next(level),
 		"area_id": String(selected_area_id), "area_name": "" if selected_area == null else selected_area.display_name,
 		"area_unlocks": unlocked.map(func(id: StringName) -> String: return String(id)), "areas": area_rows,
 		"area_status": "playable" if selected_area != null and selected_area.playable else "Coming soon",
@@ -409,6 +411,8 @@ func get_read_model() -> Dictionary:
 	}
 	if typed:
 		model.merge(_v101.menu_projection(), true)
+		model.merge(class_skill_status(), true)
+		model["skill_build"] = _v101.skill_build() if app_state == AppState.MENU else {}
 		model["v101"] = true
 		model["time_scale_options"] = FixedStepAccumulator.supported_time_scales(true)
 		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
@@ -418,13 +422,12 @@ func get_read_model() -> Dictionary:
 			# Committed wallet of the selected profile row (wire values are decimal strings).
 			model["wallet"] = {"gold": int(wallet_row.get("gold", 0)), "cogs": int(wallet_row.get("cogs", 0))}
 		if _v101.uses_reward_playtest_rank1():
-			model["w2_rank1_read_only"] = rank1_read_only
+			model["w2_rank1_read_only"] = false # Presentation still reads it (V101-D54 opens Rank I).
 			model["rank_id"] = String(row.get("rank_id", ""))
-			if _first_advancement_menu():
+			model["profession"] = String(row.get("class_id", ""))
+			if _first_advancement_menu() and _v101.has_selected_base(): # A class is chosen once.
 				model["w2_rank1_scope"] = _first_advancement_scope()
-			if rank1_read_only:
-				model["class_id"] = String(row["class_id"])
-		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_base():
+		if app_state == AppState.MENU and _v101.uses_w2_reward_playtest() and _v101.has_selected_playable():
 			model["attribute_allocations"] = row["attribute_allocations"]
 			model["unspent_attribute_points"] = row["unspent_attribute_points"]
 		model.merge(_v101.loop_reward_model(app_state == AppState.MENU), true)
@@ -440,7 +443,7 @@ func get_read_model() -> Dictionary:
 			model.merge(_rank1_gate_facts(row), true)
 		if loop != null and loop.active():
 			model["loop"] = loop.read_model(session.attempt_id())
-		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_base()
+		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_playable()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
 		model["live_weapon_pending_item"] = String(_live_weapon_id(_v101_live_swap.get("view", {}), "incoming"))
 		model["live_weapon_epoch"] = _v101_weapon_epoch
@@ -571,7 +574,7 @@ func select_area(area_id: StringName) -> Dictionary:
 		return _last_rejection()
 	if app_state != AppState.MENU:
 		return _reject(&"select_area", &"not_menu")
-	if _v101 != null and not _v101.has_selected_base():
+	if _v101 != null and not _v101.has_selected_playable():
 		return _reject(&"select_area", &"base_selection_required")
 	var result: WorldSelectionService.Result = _world_selection.select(area_id) \
 		if loop == null and not _uses_areas() else _select_run_area(area_id)
@@ -951,7 +954,7 @@ func _prepare_live_playtest_binding(paired: V101W2PlaytestPolicy.BoundLoadout,
 	var host := session.host()
 	if paired != null and paired.actions.size() == 2 and source != null and source.actor().equals(_player):
 		var normal := paired.actions[0]
-		var token := host.prepare_weapon_rebind(_player, paired.actions, normal.action_id,
+		var token := host.prepare_weapon_rebind(_player, paired.actions + paired.class_actions, normal.action_id,
 			paired.family == previous, paired.primary, paired.final_stats, paired.mastery)
 		if token != null:
 			return _finish_live_playtest_binding.bind(host, _player.duplicate_ref(), token, source,
@@ -1049,6 +1052,51 @@ func _allocate_base_attribute(attribute: StringName, character: StringName, revi
 	last_message = "Attribute point allocated"
 	_publish_state()
 	return _accept()
+
+
+## Skill commands (menu only): &"learn" and &"rank_up" (slot -1), &"set_slot" and
+## &"clear_slot" (slot 0 or 1; empty skill id to clear). `scope` is {character_id,
+## profile_revision} of the read model the player acted on.
+func skill_command(operation: StringName, skill_id: StringName, slot: int, scope: Dictionary) -> Dictionary:
+	return _run_lifecycle_command(func() -> Dictionary: return _skill_command(operation, skill_id, slot, scope))
+
+
+func _skill_command(operation: StringName, skill_id: StringName, slot: int, scope: Dictionary) -> Dictionary:
+	const COMMAND := &"skill"
+	var character: Variant = scope.get("character_id")
+	var revision: Variant = scope.get("profile_revision")
+	if (_v101 == null or _v101_store_conflict or not _initialized
+			or not (character is String or character is StringName) or not revision is int):
+		return _reject(COMMAND, &"not_available")
+	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
+		return _reject(COMMAND, &"confirmation_pending")
+	var diag := ValidationResult.new()
+	if not _v101.menu_skill(operation, skill_id, slot, StringName(character), revision,
+			app_state == AppState.MENU, diag):
+		return _v101_rejection(COMMAND, diag)
+	save_notice = ""
+	last_message = "Skills updated"
+	_publish_state()
+	return _accept()
+
+
+## {class_resource: {id, amount_x100, capacity_x100}, class_slots: [{skill_id, cost_x100,
+## cooldown_remaining, cooldown_total, ready}]} of the live actor, both empty without a pool.
+## As for the weapon active, nothing is ready while paused or between waves.
+func class_skill_status() -> Dictionary:
+	var resource := {}
+	var slots: Array[Dictionary] = []
+	var amount := session.host().class_resource_amount(_player) if _v101 != null else -1
+	if amount >= 0:
+		var row := V101ClassCatalog.resource_row(_v101.selected_class())
+		resource = {"id": String(row[&"resource_id"]), "amount_x100": amount,
+			"capacity_x100": int(row[&"capacity_x100"])}
+		var halted := _paused or director.run.phase != ConquestRun.Phase.WAVE
+		for status: Dictionary in session.host().class_action_status(_player):
+			var slot := status.duplicate()
+			slot["ready"] = bool(slot["ready"]) and not halted
+			slots.append(slot)
+	return {"class_resource": resource, "class_slots": slots}
 
 
 ## Bounty Board commands (menu only): &"draw", &"claim", &"reroll", &"open_chest".
@@ -1261,7 +1309,7 @@ func _salvage(id: StringName, character: StringName, revision: int) -> StringNam
 
 
 func _salvage_scope_matches(id: StringName, character: StringName, revision: int) -> bool:
-	if _v101 == null or not _initialized or _v101_store_conflict or not _v101.has_selected_base() \
+	if _v101 == null or not _initialized or _v101_store_conflict or not _v101.has_selected_playable() \
 			or character != _v101.selected_id() or not _v101.inventory_ids().has(id):
 		return false
 	return _run_item_scope() if _in_run() else app_state == AppState.MENU and revision == _v101.revision()
@@ -1418,10 +1466,11 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	_paused = false
 	var spawn: ActorSpawn
 	var controller_policy: StringName = selected_class_id
+	var paired: V101W2PlaytestPolicy.BoundLoadout
 	if _v101 != null:
 		var level := int(_v101.selected_row().get("level", 1))
 		if _v101.uses_w2_playtest():
-			var paired := _v101.playtest_binding(diagnostics, session.attempt_id())
+			paired = _v101.playtest_binding(diagnostics, session.attempt_id())
 			if paired != null:
 				spawn = paired.player_spawn(_v101.selected_id(), level, arena_definition.player_start)
 				controller_policy = &"w1_wand" if paired.actions[0].delivery_kind == ActionDef.PROJECTILE else &"warrior"
@@ -1440,7 +1489,7 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 		return _abort_attempt_start()
 	_run_character_id = spawn.character_id
 	_player = session.register_player(spawn, null, diagnostics)
-	if _player.is_none():
+	if _player.is_none() or (paired != null and not paired.register_class_pool(session.host(), _player)):
 		return _abort_attempt_start()
 	if not _player_source_factory.is_valid():
 		return _abort_attempt_start()
@@ -1738,7 +1787,7 @@ func _select_character_runtime(class_id: StringName) -> void:
 
 
 func _select_v101_area() -> void:
-	var show_world := _v101.has_selected_base() or _v101.shows_readonly_rank1()
+	var show_world := _v101.has_selected_playable()
 	var world: Dictionary = _v101.selected_row().get("world_progress", {}) if show_world else {}
 	var ids: Array[StringName] = []
 	for id: Variant in world.get("area_unlocks", ["area_01"]):
@@ -1764,7 +1813,7 @@ func _select_v101_area() -> void:
 ## Selection for a hosted loop. An AreaCatalog gates on the character level and on cleared
 ## predecessors, so it reads the stored area rows and the level first.
 func _select_run_area(area: StringName) -> WorldSelectionService.Result:
-	if _uses_areas() and (_v101.has_selected_base() or _v101.shows_readonly_rank1()):
+	if _uses_areas() and _v101.has_selected_playable():
 		var stored := WorldSelectionService.state_from_block(_v101.loop_world(), world_catalog)
 		if stored == null:
 			return WorldSelectionService.Result.INVALID_CATALOG # Fail closed: run nothing.
@@ -1775,12 +1824,13 @@ func _select_run_area(area: StringName) -> WorldSelectionService.Result:
 
 
 func _v101_menu_notice() -> String:
-	if _v101.shows_readonly_rank1():
-		return "Rank I saved. Rank I combat is unavailable in this trial."
-	if not _v101.has_selected_base():
+	if not _v101.has_selected_playable():
 		return "Select an existing Base character." if not _v101.menu_projection()["available_characters"].is_empty() else "No playable Base character. Profile preserved."
 	if _v101.uses_w2_playtest():
-		return "Open Pack and equip a supplied Base trial weapon." if _v101.weapon_family() == &"" else ""
+		if _v101.weapon_family() != &"":
+			return ""
+		return "Open Pack and equip a supplied Base trial weapon." if _v101.has_selected_base() \
+			else "Open Pack and equip your class trial weapon."
 	return "Open Pack and equip a Sword or Wand." if not _v101.can_start_conquest() else ""
 
 

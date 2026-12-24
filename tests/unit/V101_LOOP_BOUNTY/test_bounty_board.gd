@@ -4,7 +4,8 @@ extends GutTest
 
 
 func _area(id: String, extra: Dictionary = {}) -> Dictionary:
-	var area := {"id": id, "band": BountyBoard.band_of(id), "cleared": false, "next_wave": 1,
+	var area := {"id": id, "band": BountyBoard.band_of(id),
+		"xp_mult_bps": AreaCatalog.shared().find(StringName(id)).xp_mult_bps, "cleared": false, "next_wave": 1,
 		"final_wave": 30 if id == "area_01" else 21, "roster": ["grunt", "swarmer"], "newest": "",
 		"highest": true}
 	area.merge(extra, true)
@@ -103,11 +104,13 @@ func test_reward_formula_per_area() -> void:
 	assert_eq(BountyCatalog.reward("salvager", 8), {"gold": 540, "cogs": 108})
 
 
-## Owner balance decision 2026-12-23: XP and gold targets grow with M(area); rewards do not change.
+## V101-D58: the XP target follows the area XP multiplier. V101-D43: gold follows M(area). Rewards
+## do not change.
 func test_xp_and_gold_targets_scale_by_area_and_counts_do_not() -> void:
 	var rng := RandomNumberGenerator.new()
 	var xp := BountyCatalog.DEFAULT_XP_X100
-	for row: Array in [["area_01", xp, 30], ["area_02", xp * 9 / 5, 54], ["area_03", xp * 3, 90]]:
+	assert_eq(xp, 5000)
+	for row: Array in [["area_01", 5000, 30], ["area_02", 6000, 54], ["area_03", 9000, 90]]:
 		var area := _area(row[0])
 		assert_eq(BountyCatalog.offer("experience", area, _facts(), rng), {"target": row[1], "params": {}}, row[0])
 		assert_eq(BountyCatalog.offer("prospector", area, _facts(), rng), {"target": row[2], "params": {}}, row[0])

@@ -81,6 +81,7 @@ var _rank1_transaction_active := false
 # scope may mark its existing prefix; later active-wave appends stay outside it.
 var _closed_receipt_prefix: int = 0
 var _floor := FloorLoot.new()
+var _skill_trees: Dictionary = {} # profession -> its authored nodes, built once
 
 
 ## Composition injects the same validated item catalog it used to bind the store.
@@ -174,10 +175,6 @@ func bind_reward_playtest_rank1(diag: ValidationResult) -> bool:
 
 func uses_reward_playtest_rank1() -> bool:
 	return _w2_rank1_bound and uses_w2_reward_playtest()
-
-
-func shows_readonly_rank1() -> bool:
-	return uses_reward_playtest_rank1() and is_ready() and _is_rank1(selected_row())
 
 
 func initialize(initial_seed: int) -> SaveLoadResult:
@@ -288,7 +285,7 @@ func loop_world() -> Dictionary:
 
 ## Detached `character.loop.director` of the selected Base character; empty otherwise.
 func loop_director_record() -> Dictionary:
-	if not has_selected_base():
+	if not has_selected_playable():
 		return {}
 	return _stored_row().get("loop", {}).get("director", {})
 
@@ -297,7 +294,7 @@ func loop_director_record() -> Dictionary:
 ## checkpoint writes it; callers that need it durable now run that checkpoint themselves.
 ## Returns false, changing nothing, when the result would not be a valid v4 loop block.
 func note_loop_director(patch: Dictionary) -> bool:
-	if not has_selected_base() or _menu_write_pending or _rank1_transaction_active:
+	if not has_selected_playable() or _menu_write_pending or _rank1_transaction_active:
 		return false
 	var row := _stored_row()
 	var block: Dictionary = row.get("loop", {}).duplicate(true)
@@ -330,9 +327,9 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 	_settle()
 	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
-	if not _items.character_ids().has(id) or not _is_base(_profile["characters"].get(String(id), {})):
+	if not _items.character_ids().has(id) or not _is_playable(_profile["characters"].get(String(id), {})):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "selected_character_id",
-			"An existing Base character is required for W1 selection.")
+			"An existing playable character is required for selection.")
 		return false
 	if id == selected_id():
 		return true
@@ -355,7 +352,7 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 	if context == null:
 		return false
 	var result := V101LoadoutTransaction.checkpoint_menu_command(_items, _profile, _revision,
-		expected_revision, context, _base_profile(), operation, id, safe_boundary, _store, diag)
+		expected_revision, context, _stat_profile(selected_row()), operation, id, safe_boundary, _store, diag)
 	if result.is_empty():
 		return false
 	_publish(result.profile, result.items, result.revision, true)
@@ -370,7 +367,7 @@ func menu_allocate_attribute(attribute: StringName, expected_character: StringNa
 		return false
 	if not uses_w2_reward_playtest() or expected_character != selected_id():
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "attributes",
-			"Allocation requires the selected Base character in the rewarded playtest.")
+			"Allocation requires the selected playable character in the rewarded playtest.")
 		return false
 	var context := _context(diag)
 	if context == null:
@@ -386,6 +383,53 @@ func menu_allocate_attribute(attribute: StringName, expected_character: StringNa
 	return _commit_menu_update(candidate, _items, expected_revision, diag)
 
 
+## One Rank I skill command (SkillLoadoutTransaction) at the same durable boundary: points,
+## ranks and slots are published only after they are saved. Refusal order: safe boundary,
+## character, revision, then the transaction's reasons.
+func menu_skill(operation: StringName, skill_id: StringName, slot: int, expected_character: StringName,
+		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
+	_settle()
+	if safe_boundary and (not uses_w2_reward_playtest() or expected_character != selected_id()
+			or not has_selected_playable()):
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "skills",
+			"Skills require the selected playable character in the rewarded playtest.")
+		return false
+	if not _check_menu(expected_revision, safe_boundary, diag):
+		return false
+	var staged := SkillLoadoutTransaction.stage(_stored_row(), operation, skill_id, slot)
+	if not staged.accepted:
+		diag.add(staged.reason, "v101_profile_runtime", "skills", "Skill command refused.")
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate["characters"][String(expected_character)] = staged.row
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
+## W3-11 read model of the selected Rank I character's build; empty for any other.
+func skill_build() -> Dictionary:
+	if not has_selected_playable():
+		return {}
+	var row := _stored_row()
+	if not _is_rank1(row):
+		return {}
+	return {"profession": String(row["class_id"]), "level": int(row["level"]),
+		"points": int(row["skill_points"]), "learned": row["learned_skills"],
+		"loadout": row["skill_loadout"],
+		"available": SkillLoadoutTransaction.available(_skill_tree(StringName(row["class_id"]))),
+		"revision": _revision}
+
+
+## The selected row's class id without copying the row (read on every HUD refresh).
+func selected_class() -> StringName:
+	return StringName(_profile.get("characters", {}).get(String(selected_id()), {}).get("class_id", ""))
+
+
+func _skill_tree(profession: StringName) -> Array[SkillNodeDef]:
+	if not _skill_trees.has(profession):
+		_skill_trees[profession] = V101SkillCatalog.for_class(profession)
+	return _skill_trees[profession]
+
+
 ## An equipped/Pack weapon on any playable Base, or a withdrawable Stash weapon,
 ## keeps an entry into Conquest. Read the same catalog as the Start boundary.
 func protects_last_weapon(id: StringName) -> bool:
@@ -394,7 +438,7 @@ func protects_last_weapon(id: StringName) -> bool:
 	var stash := stash_ids()
 	for character: StringName in _items.character_ids():
 		var row: Dictionary = _profile["characters"][String(character)]
-		if not _is_base(row):
+		if not _is_playable(row):
 			continue
 		var candidates := _items.inventory(character)
 		candidates.erase(id)
@@ -404,7 +448,7 @@ func protects_last_weapon(id: StringName) -> bool:
 		for alternative: StringName in candidates:
 			if _supports_weapon(alternative):
 				var template: V101ItemTemplate = _catalog[_items.item(alternative).template_id()]
-				if template.is_eligible(&"base", &"base", int(row["level"])):
+				if template.is_eligible(StringName(row["class_id"]), StringName(row["rank_id"]), int(row["level"])):
 					return false
 	return true
 
@@ -446,13 +490,13 @@ func run_salvage_pack(id: StringName, expected_character: StringName, diag: Vali
 func _stage_salvage(id: StringName, expected_character: StringName, safe_boundary: bool,
 		diag: ValidationResult) -> Dictionary:
 	var character := selected_id()
-	if character != expected_character or not has_selected_base():
+	if character != expected_character or not has_selected_playable():
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "salvage",
-			"Salvage requires the confirmed selected Base character.")
+			"Salvage requires the confirmed selected playable character.")
 		return {}
 	if _items.inventory(character).has(id) and protects_last_weapon(id):
 		diag.add(CODE_LAST_PLAYABLE_WEAPON, "v101_profile_runtime", "salvage.item",
-			"Keep at least one weapon that a playable Base character can equip.")
+			"Keep at least one weapon that a playable character can equip.")
 		return {}
 	var staged := _items.stage_salvage_pack(character, id, safe_boundary, diag)
 	if staged == null:
@@ -520,7 +564,7 @@ static func _salvage_wallet_credit(raw: Variant, payout: Vector2i, diag: Validat
 
 ## Menu and reward transactions own the profile while they apply.
 func _run_writable() -> bool:
-	return (has_selected_base() and not _menu_write_pending and not _rank1_transaction_active
+	return (has_selected_playable() and not _menu_write_pending and not _rank1_transaction_active
 		and not _w2_award_in_progress and _revision < V101ProfileItems.MAX_SAFE_COUNTER)
 
 
@@ -638,7 +682,7 @@ func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
 ## The live exception is an occupied, eligible W1 Weapon replacement, not a
 ## general combat-time inventory command. The item IDs are detached values.
 func can_swap_live_weapon(outgoing: StringName, incoming: StringName) -> bool:
-	if not has_selected_base() or outgoing == &"" or incoming == &"" or outgoing == incoming:
+	if not has_selected_playable() or outgoing == &"" or incoming == &"" or outgoing == incoming:
 		return false
 	if equipped_items().get(&"weapon") != outgoing or not inventory_ids().has(incoming):
 		return false
@@ -703,11 +747,12 @@ func menu_stats(diag: ValidationResult) -> StatBlock:
 	var rows := contributions(diag)
 	if not diag.is_valid():
 		return null
-	return StatCalculator.calculate_v101(_base_profile(), int(selected_row()["level"]), rows, diag)
+	var row := selected_row()
+	return StatCalculator.calculate_v101(_stat_profile(row), int(row["level"]), rows, diag)
 
 
 func playtest_binding(diag: ValidationResult, expected_attempt: int = -1) -> V101W2PlaytestPolicy.BoundLoadout:
-	if not uses_w2_playtest() or not has_selected_base():
+	if not uses_w2_playtest() or not has_selected_playable():
 		return null
 	var context := _context(diag, {}, expected_attempt)
 	if context == null:
@@ -877,8 +922,21 @@ func has_selected_base() -> bool:
 	return is_ready() and _is_base(selected_row())
 
 
+## Base, or Rank I on the route that binds it (V101-D54). Promotion stays on has_selected_base().
+func has_selected_playable() -> bool:
+	return is_ready() and _is_playable(selected_row())
+
+
+func _is_playable(row: Dictionary) -> bool:
+	return _is_base(row) or (uses_reward_playtest_rank1() and _is_rank1(row))
+
+
+func _stat_profile(row: Dictionary) -> ClassStatProfile:
+	return V101ClassCatalog.profile(StringName(row["class_id"])) if _is_rank1(row) else _base_profile()
+
+
 func can_start_conquest() -> bool:
-	if not has_selected_base():
+	if not has_selected_playable():
 		return false
 	if _w2_playtest == null:
 		return V101W1BattleContent.FAMILIES.has(weapon_family())
@@ -890,7 +948,7 @@ func can_start_conquest() -> bool:
 ## the shared stash on every combat state publication.
 func stash_projection() -> Array[Dictionary]:
 	var stash: Array[Dictionary] = []
-	if has_selected_base():
+	if has_selected_playable():
 		for id: StringName in stash_ids():
 			stash.append(_item_row(id))
 	return stash
@@ -898,7 +956,7 @@ func stash_projection() -> Array[Dictionary]:
 
 ## Read-only inspection for a visible, owned copy. Keep roll rows out of the combat model.
 func inspect_item(id: StringName, expected_character: StringName, include_stash: bool) -> Dictionary:
-	if not has_selected_base() or selected_id() != expected_character:
+	if not has_selected_playable() or selected_id() != expected_character:
 		return {}
 	var gear := equipped_items()
 	if not inventory_ids().has(id) and not gear.values().has(id) and not (include_stash and stash_ids().has(id)):
@@ -914,7 +972,7 @@ func inspect_item(id: StringName, expected_character: StringName, include_stash:
 ## item is read once however many Pack items are compared with it.
 func inspection_rows(ids: Array, expected_character: StringName, include_stash: bool) -> Dictionary:
 	var result: Dictionary = {}
-	if not has_selected_base() or selected_id() != expected_character:
+	if not has_selected_playable() or selected_id() != expected_character:
 		return result
 	var owned := inventory_ids()
 	if include_stash:
@@ -957,15 +1015,18 @@ func menu_projection() -> Dictionary:
 	ids.sort()
 	for id: String in ids:
 		var row: Dictionary = characters[id]
-		if _is_base(row):
-			roster.append({"character_id": id, "class_id": "base", "ready": true,
-				"level": int(row["level"]), "selected": String(selected_id()) == id})
-		elif uses_reward_playtest_rank1() and _is_rank1(row):
-			roster.append({"character_id": id, "class_id": row["class_id"], "rank_id": row["rank_id"],
-				"ready": false, "level": int(row["level"]), "selected": String(selected_id()) == id})
+		if not _is_playable(row):
+			continue
+		# class_id stays "base": the body and motion are locked; Rank I names its profession apart.
+		var entry := {"character_id": id, "class_id": "base", "ready": true,
+			"level": int(row["level"]), "selected": String(selected_id()) == id}
+		if _is_rank1(row):
+			entry["rank_id"] = row["rank_id"]
+			entry["profession"] = row["class_id"]
+		roster.append(entry)
 	var pack: Array[Dictionary] = []
 	var gear: Dictionary = {}
-	var visible := has_selected_base() or shows_readonly_rank1()
+	var visible := has_selected_playable()
 	if visible:
 		for id: StringName in inventory_ids():
 			pack.append(_item_row(id))
@@ -1018,7 +1079,7 @@ func has_reward_pilot() -> bool:
 ## Stores an area whose level gate opened after its predecessor was cleared. Returns true when
 ## the profile lists it; false, changing nothing, when the rows do not allow it.
 func note_area_unlocked(area: StringName) -> bool:
-	if not has_selected_base() or _menu_write_pending or _rank1_transaction_active:
+	if not has_selected_playable() or _menu_write_pending or _rank1_transaction_active:
 		return false
 	var world: Dictionary = _stored_row().get("world_progress", {})
 	var previous: Array = world.get("area_unlocks", [])
@@ -1075,7 +1136,7 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 		table: LevelingTable, rng: RandomNumberGenerator, diag: ValidationResult) -> Array[Dictionary]:
 	_settle()
 	var none: Array[Dictionary] = []
-	if not has_reward_pilot() or not has_selected_base() or not diag.is_valid():
+	if not has_reward_pilot() or not has_selected_playable() or not diag.is_valid():
 		return none
 	if (step == null or director == null or director.run.phase != ConquestRun.Phase.WAVE
 			or step.character_id != selected_id() or step.attempt_id != director.session.attempt_id()
@@ -1083,6 +1144,9 @@ func apply_conquest_rewards(step: StepResult, director: ConquestDirector, player
 			or step.attempt_id != int(selected_row()["attempt_counter"])):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "reward_attempt", "Stale reward scope.")
 		return none
+	# V101-D49: Rank I earns on the same curve with its own cap.
+	if _is_rank1(selected_row()):
+		table = ExpFixtureData.for_rank(table, AttributeAllocation.RANK_1)
 	# Collection requires live scope metadata: retired spawn→actor mappings
 	# are gone, including prior waves/cycles of this same generation/attempt.
 	var claims := V101ConquestRewards.collect(step, director, player)
@@ -1207,6 +1271,14 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		var characters: Variant = candidate.get("characters")
 		if characters is Dictionary and characters.get(selected) is Dictionary:
 			characters[selected]["mastery_by_family"] = current_row["mastery_by_family"].duplicate(true)
+	# Points follow the level just earned, before the codec checks them (V101-D50).
+	var staged_rows: Variant = candidate.get("characters")
+	var staged_row: Variant = staged_rows.get(selected) if staged_rows is Dictionary else null
+	if _is_rank1(current_row) and staged_row is Dictionary and typeof(staged_row.get("level")) == TYPE_INT:
+		var earned_row := current_row.duplicate()
+		earned_row["level"] = staged_row["level"]
+		_sync_skill_points(earned_row)
+		staged_row["skill_points"] = earned_row["skill_points"]
 	var receipts: Array[Dictionary] = []
 	receipts.assign(staged.receipts)  # Read proposals; never recurse into arbitrary producer metadata.
 	# check_items=false is valid ONLY because this same function decodes the candidate with
@@ -1418,6 +1490,8 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 			return _w2_reward_problem(diag, "characters", "Awards cannot change another character.")
 	var row: Dictionary = after_characters[selected]
 	for k: String in previous:
+		if k == "skill_points" and _is_rank1(previous):
+			continue # Derived from the new level; the codec has checked it.
 		if k not in _W2_REWARD_ROW_WRITES and previous[k] != row[k]:
 			return _w2_reward_problem(diag, k, "Awards cannot rewrite unrelated selected-character fields.")
 	if (int(row["level"]) < int(previous["level"]) or int(row["exp_reserve"]) < int(previous["exp_reserve"])
@@ -1510,7 +1584,7 @@ func _checkpoint_playtest_rewards(staged: Dictionary, context: V101LoadoutContex
 ## The rank proof, not text in a receipt/spawn id, defines a closed prefix.
 func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector) -> void:
 	if (event == null or director == null or not has_reward_pilot()
-			or not has_selected_base() or event.character_id != selected_id()):
+			or not has_selected_playable() or event.character_id != selected_id()):
 		return
 	# The receipt frontier is derived from the live profile. Join a boundary write
 	# before reading it so a completion cannot be compacted from a stale snapshot.
@@ -1546,7 +1620,7 @@ func note_retired_reward_scope(event: ConquestEvent, director: ConquestDirector)
 func note_conquest_completion(attempt_id: int, wave: int,
 		confirmed_unlocks: Array[StringName] = [], area_id: StringName = &"area_01") -> Vector2i:
 	# Returns the first-clear currency credited by this call: x gold, y cogs.
-	if not has_selected_base() or attempt_id != int(selected_row()["attempt_counter"]) \
+	if not has_selected_playable() or attempt_id != int(selected_row()["attempt_counter"]) \
 			or wave < 1 or wave > WaveFixture.FINAL_WAVE:
 		return Vector2i.ZERO
 	# Completion mutates world progress, so apply any prior boundary result first.
@@ -1579,6 +1653,7 @@ func note_conquest_completion(attempt_id: int, wave: int,
 			return confirmed_unlocks.has(id) or previous.has(String(id))
 		).map(func(id: StringName) -> String: return String(id))
 	var next_row: Dictionary = candidate["characters"][String(selected_id())]
+	_sync_skill_points(next_row) # A first bonus-area clear earns its point (V101-D50).
 	var accepted := _loop_fields(next_row)
 	var unlocked := _grant_milestones(next_row, MilestoneRules.transitions(_stored_row(), next_row))
 	_queue_first_clears(next_row) # The promised item is recorded with the clear that earns it.
@@ -1601,6 +1676,16 @@ static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
 	wallet["gold"] = str(int(wallet["gold"]) + paid.x)
 	wallet["cogs"] = str(int(wallet["cogs"]) + paid.y)
 	return paid
+
+
+## V101-D50: skill points are derived, so a Rank I row always holds earned minus spent.
+func _sync_skill_points(row: Dictionary) -> void:
+	if not _is_rank1(row):
+		return
+	var spent := SkillPointLedger.spent_for(
+		_skill_tree(StringName(row["class_id"])), row["learned_skills"])
+	row["skill_points"] = maxi(0, SkillPointLedger.earned_for(int(row["level"]),
+		AttributeAllocation.RANK_1, V101ProfileSaveCodec.cleared_area_ids(row["world_progress"])) - spent)
 
 
 ## Detached copy of the row fields that loop rewards may write.
@@ -1640,7 +1725,7 @@ func _note_board(row: Dictionary, event: Dictionary) -> void:
 
 ## The selected character has loop records to show and claim: Base, or Rank I with its leftovers.
 func _loop_owner() -> bool:
-	return uses_w2_reward_playtest() and is_ready() and (has_selected_base() or _is_rank1(_stored_row()))
+	return uses_w2_reward_playtest() and is_ready() and (has_selected_playable() or _is_rank1(_stored_row()))
 
 
 func _loop_writable() -> bool:
@@ -1659,11 +1744,11 @@ func _publish_loop(candidate: Dictionary) -> bool:
 
 ## Fills an empty board before a run, so progress counts from the first kill.
 func draw_bounties() -> void:
-	if not _loop_writable() or not has_selected_base():
+	if not _loop_writable() or not has_selected_playable():
 		return
 	var candidate := _profile.duplicate(true)
 	var row: Dictionary = candidate["characters"][String(selected_id())]
-	if BountyBoard.ensure(row["loop"]["bounties"], BountyService.facts(row, weapon_family())):
+	if BountyService.refill(row, weapon_family()):
 		_publish_loop(candidate)
 
 
@@ -1714,8 +1799,7 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 	_queue_first_clears(row) # An owed item the board listed is queued by this same write.
 	match operation:
 		&"draw":
-			if not BountyService.draws_cards(row) \
-					or not BountyBoard.ensure(block, BountyService.facts(row, weapon_family())):
+			if not BountyService.draws_cards(row) or not BountyService.refill(row, weapon_family()):
 				return true
 		&"claim":
 			events = BountyService.claim(row, id, weapon_family())
@@ -1762,7 +1846,7 @@ var _loop_model_key: Array = []
 var _loop_model: Dictionary = {}
 
 
-## Detached goals of the selected Base character, plus the board and milestone lists for the
+## Detached goals of the selected character, plus the board and milestone lists for the
 ## menu (`lists`). Empty on other routes. Cached per revision.
 func loop_reward_model(lists: bool) -> Dictionary:
 	if not _loop_owner():
@@ -1813,7 +1897,7 @@ func checkpoint_current() -> SaveResult:
 		return busy
 	# Nothing changed since the primary was read: write nothing, so an older save stays as it is
 	# (and is upgraded, with its copy, by the first real change).
-	if has_selected_base() and not (_revision == _loaded_revision and _closed_receipt_prefix == 0):
+	if has_selected_playable() and not (_revision == _loaded_revision and _closed_receipt_prefix == 0):
 		return _checkpoint_receipt_prefix(_closed_receipt_prefix)
 	var no_change := SaveResult.new()
 	no_change.status = SaveResult.STATUS_OK
@@ -1825,7 +1909,7 @@ func checkpoint_current() -> SaveResult:
 ## first-advancement read models only change when the committed result is joined on the main thread.
 ## Returns false when the caller must use the synchronous path.
 func checkpoint_current_async() -> bool:
-	if (_store == null or _menu_write_pending or _rank1_transaction_active or not has_selected_base()
+	if (_store == null or _menu_write_pending or _rank1_transaction_active or not has_selected_playable()
 			or _store.wire_version() != V101ProfileSaveCodec.SAVE_VERSION):
 		return false
 	var count := _closed_receipt_prefix
@@ -1920,18 +2004,24 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_a
 		actor: ActorRef = null) -> V101LoadoutContext:
 	var row: Dictionary = selected_row() if snapshot_data.is_empty() else (
 		snapshot_data.get("characters", {}).get(String(selected_id()), {}))
-	if not is_ready() or row.get("class_id") != "base" or row.get("rank_id") != "base":
-		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "selected_character", "A selected Base character is required for W1.")
+	if not is_ready() or not _is_playable(row):
+		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "selected_character", "A selected playable character is required.")
 		return null
 	var context := V101LoadoutContext.new()
 	context.character_id = selected_id()
 	context.actor_ref = actor.duplicate_ref() if actor != null else null
+	context.class_id = StringName(row["class_id"])
+	context.rank_id = StringName(row["rank_id"])
 	context.level = int(row["level"])
 	context.allocation = AttributeAllocation.restore(context.level, context.rank_id,
 		int(row["earned_attribute_points"]), row["attribute_allocations"],
 		int(row["unspent_attribute_points"]), diag)
 	if context.allocation == null:
 		return null
+	if _is_rank1(row):
+		context.skill_tree = _skill_tree(context.class_id)
+		context.learned_skills = row["learned_skills"].duplicate()
+		context.skill_loadout = row["skill_loadout"].duplicate()
 	if _w2_playtest != null:
 		context.w2_playtest = _w2_playtest
 		if _w2_mastery_binding_enabled:
@@ -1944,7 +2034,7 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_a
 				return null
 			context.mastery_attempt_id = attempt
 			var scope := V101WeaponMasteryRules.Scope.create(context.character_id, attempt,
-				context.rank_id, context.level)
+				context.rank_id, context.level, V101W2MasteryRewardCredit.career_family(context.class_id))
 			context.w2_mastery = V101LoadoutContext.MasteryInput.create(scope, row["mastery_by_family"], actor)
 		# P0-WP01 (EXT-06): coefficients are live on the W2 Base path only.
 		context.class_rules = AttributeScalingRule.class_rules()

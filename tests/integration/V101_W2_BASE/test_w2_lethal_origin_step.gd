@@ -226,7 +226,7 @@ func test_real_airborne_wand_kill_after_sword_swap_keeps_landed_origin_for_cappe
 	assert_not_null(footer)
 	if footer != null:
 		assert_eq(footer.text, "W2 REWARD PLAYTEST · MASTERY ON")
-		assert_string_contains(footer.tooltip_text, "Rank I is off")
+		assert_string_contains(footer.tooltip_text, "Rank I plays Areas 01-03")
 	assert_eq(runtime.selected_row().mastery_by_family, before_bank)
 	await _start(main, game)
 	var host := game.session.host()

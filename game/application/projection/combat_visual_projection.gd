@@ -137,6 +137,7 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 		row["impact_index"] = event.impact_index
 	match event.type:
 		SimEvent.ACTION_STARTED:
+			row["action_category"] = event.action_category
 			if event.area_shape != null:
 				row["area_warning_tick"] = event.area_warning_tick
 				row["area_impact_tick"] = event.area_impact_tick

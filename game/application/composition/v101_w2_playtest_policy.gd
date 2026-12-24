@@ -28,21 +28,26 @@ class StarterRow extends RefCounted:
 class BoundLoadout extends RefCounted:
 	var family: StringName = &""
 	var actions: Array[ActionDef] = []
+	## Slotted class actives in slot order, compiled for `family` (V101-D64). Empty for Base.
+	var class_actions: Array[ActionDef] = []
 	var rows: Array[TypedStatContribution] = []
 	var primary: EffectivePrimarySnapshot
 	var final_stats: StatBlock
 	var mastery: W2MasteryCombatStamp
+	var class_id: StringName = &"base"
 
 	func player_spawn(character: StringName, level: int, position: Vector2) -> ActorSpawn:
 		if (not V101ItemTemplate.valid_id(character) or primary == null or primary.family_id() != family
 				or (mastery != null and not mastery.valid_for(primary, level))
-				or actions.size() != 2 or actions[0].origin_family_id != family or actions[1].origin_family_id != family):
+				or actions.size() != 2 or actions[0].origin_family_id != family or actions[1].origin_family_id != family
+				or class_actions.any(func(action: ActionDef) -> bool:
+					return action.category != ActionDef.CLASS_ACTIVE or action.origin_family_id != family)):
 			return null
 		var spawn := ActorSpawn.new()
 		spawn.team = Combatant.Team.PLAYER
 		spawn.definition_id = &"base"
 		spawn.character_id = character
-		spawn.profile = V101W1BattleContent.w2_base_profile()
+		spawn.profile = V101W2PlaytestPolicy.stat_profile(class_id)
 		spawn.level = level
 		spawn.position = position
 		spawn.radius = FixtureCombatTables.radius(&"warrior")
@@ -53,7 +58,22 @@ class BoundLoadout extends RefCounted:
 			spawn.w2_mastery = mastery.duplicate_stamp()
 		spawn.normal_action_id = actions[0].action_id
 		spawn.action_definitions = [actions[0].duplicate_def(), actions[1].duplicate_def()]
+		for action: ActionDef in class_actions:
+			spawn.action_definitions.append(action.duplicate_def())
 		return spawn
+
+	## The class resource pool and slots of the spawned actor, before its first tick. A class
+	## character has the pool even with no slotted skill; Base registers nothing.
+	func register_class_pool(host: SimulationHost, actor: ActorRef) -> bool:
+		if not V101ClassCatalog.has_class(class_id):
+			return true
+		var rule := ClassResourceRule.from_row(V101ClassCatalog.resource_row(class_id))
+		var ids: Array[StringName] = []
+		for action: ActionDef in class_actions:
+			ids.append(action.action_id)
+		return rule != null and host.register_class_actions(actor, AttributeAllocation.RANK_1, ids,
+			rule.resource_id, rule.capacity_x100, rule.initial_x100, rule.regen_x100,
+			rule.regen_interval_ticks, rule)
 
 
 var _uses_reward_namespace := false
@@ -171,7 +191,7 @@ func create_store(diag: ValidationResult) -> ProfileSaveStore:
 	if not _ready() or not diag.is_valid():
 		_problem(diag, "starters", "No approved W2 playtest starter table is bound.")
 		return null
-	return ProfileSaveStore.create_v101(_catalog, diag, save_directory())
+	return ProfileSaveStore.create_v101(_catalog, diag, save_directory(), V101SkillCatalog.save_projection())
 
 
 func save_directory() -> String:
@@ -244,7 +264,7 @@ static func actions_for_family(family: StringName, diag: ValidationResult) -> Ar
 func compile_loadout(family: StringName, level: int, allocation: AttributeAllocation,
 		item_rows: Array[TypedStatContribution], class_rules: Array[AttributeScalingRule],
 		family_rules: Array[AttributeScalingRule], diag: ValidationResult,
-		mastery: W2MasteryCombatStamp = null) -> BoundLoadout:
+		mastery: W2MasteryCombatStamp = null, class_id: StringName = &"base") -> BoundLoadout:
 	if not _ready():
 		_problem(diag, "binding", "No approved W2 playtest starter table is bound.")
 		return null
@@ -270,17 +290,24 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 	rows.append_array(combat)
 	if not diag.is_valid():
 		return null
-	var stats := StatCalculator.calculate_v101(V101W1BattleContent.w2_base_profile(), level, rows, diag)
+	var stats := StatCalculator.calculate_v101(stat_profile(class_id), level, rows, diag)
 	if stats == null or not diag.is_valid():
 		return null
 	var out := BoundLoadout.new()
 	out.family = family
+	out.class_id = class_id
 	out.actions = actions
 	out.rows = rows
 	out.primary = primary
 	out.final_stats = stats
 	out.mastery = mastery.duplicate_stamp() if mastery != null else null
 	return out
+
+
+## The W2 growth profile; a Rank I class adds its own growth from Lv.31 (V101-D48).
+static func stat_profile(class_id: StringName) -> ClassStatProfile:
+	return V101ClassCatalog.profile(class_id) if V101ClassCatalog.has_class(class_id) \
+		else V101W1BattleContent.w2_base_profile()
 
 
 func _ready() -> bool:

@@ -611,10 +611,17 @@ func _multi_melee_fixture() -> ActionDef:
 
 
 func test_multi_plan_rejects_invalid_authored_and_scaled_offsets_before_any_cast_spend() -> void:
-	for bad: Array in [[2], [2, 2], [2, 1], [2, 7], [3, 4], [2, 3, 4, 5], [2, 9223372036854775807]]:
+	for bad: Array in [[2], [2, 2], [2, 1], [2, 7], [3, 4], [2, 9223372036854775807]]:
 		var malformed := _multi_melee_fixture()
 		malformed.impact_offsets.assign(bad)
 		assert_false(malformed.validate().is_valid(), str(bad))
+	# V101-D52: the count alone is out of bounds; the timing allows every offset.
+	var bounded := _multi_melee_fixture()
+	bounded.recovery_ticks = ActionDef.MAX_IMPACTS
+	bounded.impact_offsets.assign(range(2, 2 + ActionDef.MAX_IMPACTS))
+	assert_true(bounded.validate().is_valid(), "exactly the largest plan")
+	bounded.impact_offsets.append(2 + ActionDef.MAX_IMPACTS)
+	assert_false(bounded.validate().is_valid(), "one impact too many")
 	var unsupported := _def(true)
 	unsupported.projectile_collision = ActionDef.SWEPT_SELECTED_TARGET
 	unsupported.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET

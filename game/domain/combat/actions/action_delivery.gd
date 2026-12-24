@@ -74,6 +74,9 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		reserved_this_tick[key] = true
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
+		# V101-D62: a self-cast has no delivery; the host applies its statuses.
+		if release.definition != null and release.definition.delivery_kind == ActionDef.SELF:
+			continue
 		if not _valid_release(release, tick):
 			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
 			continue
@@ -163,6 +166,36 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			continue
 		queued.outcome.damage = damage
 		outcomes.append(queued.outcome)
+	_apply_lifesteal(outcomes, combatants)
+	return outcomes
+
+
+## V101-D53 Burn: one Magic damage write per due entry through the same HP authority and
+## request path, from the caster stats captured when the applying action started.
+@warning_ignore("integer_division")
+func burn(tick: int, due: Array[ActorStatuses.Entry], combatants: Dictionary,
+		diagnostics: ValidationResult) -> Array[ActionImpact]:
+	var outcomes: Array[ActionImpact] = []
+	for entry: ActorStatuses.Entry in due:
+		var action := entry.action
+		var target := _find(action.target, combatants)
+		if _eligible_target_status(target) != &"":
+			continue
+		var request := DamageRequest.create_v101(action.source, action.target, action.source_stats,
+			DamageRequest.MAGIC, StatRegistry.BPS)
+		request.pre_defense_amount = action.source_stats.magic_atk * entry.magnitude_bps / StatRegistry.BPS
+		# No incoming direction, so frontal reduction never applies.
+		request.victim_position = target.position
+		request.victim_facing = target.facing
+		request.source_position = target.position
+		_apply_damage_taken(request, target)
+		var impact := ActionImpact.create(action, tick)
+		impact.contact_target = action.target.duplicate_ref()
+		impact.damage = target.state.apply_damage(request)
+		if not impact.damage.accepted:
+			diagnostics.merge(impact.damage.diagnostics)
+			continue
+		outcomes.append(impact)
 	_apply_lifesteal(outcomes, combatants)
 	return outcomes
 

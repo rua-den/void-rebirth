@@ -189,7 +189,7 @@ func _header() -> Control:
 	row.add_child(_widgets.icon_rect("skill_tree", 36.0))
 	row.add_child(_widgets.styled_label("SKILL TREE", &"HeadingLabel"))
 	var preview := _widgets.chip("RANK I PREVIEW", &"ChipGold")
-	preview.tooltip_text = "A look ahead. Rank I skills are not playable yet."
+	preview.tooltip_text = "Only some professions have playable Rank I skills so far."
 	preview.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(preview)
 	var spacer := Control.new()
