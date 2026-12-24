@@ -19,6 +19,8 @@ var _pending: Dictionary = {}
 var _active: Dictionary = {}
 var _cooldowns: Dictionary = {}
 var _class_actions: Dictionary = {}
+var _class_slots: Dictionary = {}  # actor id -> slotted class action ids, in slot order
+var _auto_pending: Dictionary = {}  # actor id -> the request the auto-caster queued
 # Accepted cancellations constrain any later submission before the next host tick.
 var _cancel_successors: Dictionary = {}
 var _stunned: Dictionary = {}  # actor id -> last stunned tick (V101-D53)
@@ -56,7 +58,21 @@ func register_class_actions(
 	if state == null:
 		return false
 	_class_actions[source.actor_id] = state
+	if not action_ids.is_empty():
+		_class_slots[source.actor_id] = action_ids.duplicate()
 	return true
+
+
+func has_class_slots(source: ActorRef) -> bool:
+	return source != null and source.generation == _generation and _class_slots.has(source.actor_id)
+
+
+## Detached slot order of a registered pool; empty without one.
+func class_slots(source: ActorRef) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if has_class_slots(source):
+		out.assign(_class_slots[source.actor_id])
+	return out
 
 
 func resource_amount(source: ActorRef) -> int:
@@ -90,7 +106,8 @@ func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 		return IntentRejection.INVALID_PAYLOAD
 	if source.generation != _generation or target.generation != _generation:
 		return IntentRejection.GENERATION_MISMATCH
-	if source.actor_id <= 0 or target.actor_id <= 0 or source.equals(target) or not def.validate().is_valid():
+	if (source.actor_id <= 0 or target.actor_id <= 0 or source.equals(target) != (def.delivery_kind == ActionDef.SELF)
+			or not def.validate().is_valid()):
 		return IntentRejection.INVALID_PAYLOAD
 	if is_stunned(source, _last_tick + 1):
 		return STUNNED
@@ -100,6 +117,26 @@ func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 		return CANCEL_DENIED
 	_pending[source.actor_id] = ActionInstance.pending(source, target, def)
 	return &""
+
+
+## V101-D63: `submit` for the auto-caster, which may take its own request back.
+func submit_auto(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
+	var code := submit(source, target, def)
+	if code == &"":
+		_auto_pending[source.actor_id] = _pending[source.actor_id]
+	return code
+
+
+## Removes the not-yet-started request if the auto-caster queued it in `category`. Nothing was
+## paid; manual and controller requests are never touched.
+func withdraw_auto(source: ActorRef, category: StringName) -> void:
+	if source == null or source.generation != _generation:
+		return
+	var action: ActionInstance = _pending.get(source.actor_id)
+	if (action != null and action == _auto_pending.get(source.actor_id)
+			and action.definition.category == category):
+		_pending.erase(source.actor_id)
+		_auto_pending.erase(source.actor_id)
 
 
 ## Cancel is an explicit pre-tick command. A queued successor's actual category
@@ -171,6 +208,7 @@ func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult
 		var actor := _find(ActorRef.create(_generation, id), combatants)
 		if actor == null or not actor.is_alive():
 			_class_actions.erase(id)
+			_class_slots.erase(id)
 			continue
 		var pool: ClassActionState = _class_actions[id]
 		pool.advance_tick(tick)
@@ -298,11 +336,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		var minimum_warning := TelegraphedImpact.minimum_warning_ticks(source.team, action.definition.area_boss)
 		if windup < minimum_warning:
 			return IntentRejection.INVALID_PAYLOAD
-		area_shape = action.definition.area_shape.duplicate_shape()
-		area_shape.center = source.position if action.definition.area_center_source else target.position
-		if area_shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE] or not area_shape.offsets.is_empty():
-			var aim := source.position.direction_to(target.position)
-			area_shape.facing = ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else source.facing)
+		area_shape = frozen_area_shape(action.definition, source, target)
 		var identity := StringName("%s/%d/%d" % [String(action.definition.action_id), source.actor_id(), _next_sequence])
 		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss,
 			source.team)
@@ -355,6 +389,17 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		groups[action.definition.cooldown_group] = tick + cooldown
 		_cooldowns[action.source.actor_id] = groups
 	return &""
+
+
+## The world shape an area action freezes when it starts now at `target`. The accepted start and
+## the auto-caster's victim check share it.
+static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant) -> ImpactShape:
+	var shape := def.area_shape.duplicate_shape()
+	shape.center = source.position if def.area_center_source else target.position
+	if shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE] or not shape.offsets.is_empty():
+		var aim := source.position.direction_to(target.position)
+		shape.facing = ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else source.facing)
+	return shape
 
 
 func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary, out: Array[ActionInstance]) -> void:
@@ -422,14 +467,17 @@ func can_rebind_weapon(source: ActorRef, tick: int) -> bool:
 
 
 ## Called only on the accepted rebind, never on prepare. Unstarted weapon
-## intents have paid nothing. Do not touch committed actions, class requests,
+## intents have paid nothing. A queued class request survives and takes its
+## definition from `incoming` (V101-D64). Do not touch committed actions,
 ## accepted cancel fences, cooldowns or the delivery's admitted flight copies.
-func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int) -> bool:
+func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int, incoming: Dictionary = {}) -> bool:
 	if not can_rebind_weapon(source, tick):
 		return false
 	var pending: ActionInstance = _pending.get(source.actor_id)
 	if pending != null and pending.definition.category in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]:
 		_pending.erase(source.actor_id)
+	elif pending != null and incoming.has(pending.definition.action_id):
+		pending.definition = (incoming[pending.definition.action_id] as ActionDef).duplicate_def()
 	return true
 
 
@@ -464,6 +512,8 @@ func forget_actor(source: ActorRef) -> void:
 	_pending.erase(source.actor_id)
 	_cooldowns.erase(source.actor_id)
 	_class_actions.erase(source.actor_id)
+	_class_slots.erase(source.actor_id)
+	_auto_pending.erase(source.actor_id)
 	_cancel_successors.erase(source.actor_id)
 	_stunned.erase(source.actor_id)
 
@@ -492,6 +542,9 @@ static func _find(ref: ActorRef, combatants: Dictionary) -> Combatant:
 static func _validate_target(source: Combatant, target: Combatant, def: ActionDef) -> StringName:
 	if source == null or not source.is_alive():
 		return IntentRejection.ACTOR_DEAD
+	if def.delivery_kind == ActionDef.SELF:
+		return &"" if target == source and source.state.uses_typed_stats() and source.position.is_finite() \
+			else IntentRejection.INVALID_PAYLOAD
 	if target == null:
 		return IntentRejection.TARGET_MISSING
 	if not target.is_alive():
