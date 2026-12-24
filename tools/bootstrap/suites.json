@@ -536,6 +536,7 @@
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_reduction.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_host.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_hold_range.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_following_area.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_self_cast.gd",
