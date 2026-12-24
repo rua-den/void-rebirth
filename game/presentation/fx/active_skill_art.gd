@@ -29,6 +29,8 @@ const FAMILIES: Dictionary = {
 	},
 	&"gloves": {
 		"id": &"w2_gloves_active", "max_index": 0,
+		# V101-D76: every landed impact of an area strike shows this contact.
+		"area_contact": true,
 		Phase.CONTACT: [0, Vector2(64, 64), 0.34, [40, 80, 80]],
 	},
 	&"dagger": {
@@ -255,12 +257,15 @@ func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:
 		return null
 	var family := StringName(raw_family)
 	var profile: Dictionary = FAMILIES.get(family, {})
-	if not profile.has(phase) or row.get("action_def_id") != profile["id"]:
+	# By delivery, never by skill id: an INSTANT strike of this family is a class area.
+	var area: bool = (phase == Phase.CONTACT and profile.get("area_contact", false)
+		and row.get("delivery_kind") == ActionDef.INSTANT)
+	if not profile.has(phase) or (not area and row.get("action_def_id") != profile["id"]):
 		return null
 	if int(row.get("action_instance_id", 0)) <= 0:
 		return null
 	var idx: Variant = row.get("impact_index", -1 if int(profile["max_index"]) > 0 else 0)
-	if not idx is int or idx < 0 or idx > int(profile["max_index"]):
+	if not idx is int or idx < 0 or idx > (ActionDef.MAX_IMPACTS - 1 if area else int(profile["max_index"])):
 		return null
 	if phase == Phase.CONTACT:
 		if row.get("type") != SimEvent.ATTACK_HIT or int(row.get("applied_damage", 0)) <= 0 or bool(row.get("mastery_secondary", false)):
@@ -268,7 +273,7 @@ func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:
 	elif row.get("type") != SimEvent.PROJECTILE_RELEASED:
 		return null
 	var expected_delivery := ActionDef.PROJECTILE if profile.has(Phase.FLIGHT) else ActionDef.MELEE
-	if row.get("delivery_kind") != expected_delivery:
+	if not area and row.get("delivery_kind") != expected_delivery:
 		return null
 	var label: StringName = [&"release", &"flight", &"contact"][phase]
 	var key := StringName("%s_%s" % [family, label])
