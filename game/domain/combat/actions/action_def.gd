@@ -63,6 +63,8 @@ var freeze_projectile_heading: bool = false
 ## Optional shared N1/N6 area delivery. Only INSTANT actions may opt in.
 var area_shape: ImpactShape
 var area_center_source: bool = false
+## V101-D79: each impact after the first places a caster-centred area again on its own tick.
+var area_follows_caster: bool = false
 var area_max_targets: int = 0
 var area_boss: bool = false
 var area_zone_duration_ticks: int = 0
@@ -163,6 +165,10 @@ func validate() -> ValidationResult:
 				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone", "Zone duration and pulse interval must be bounded positive ticks.")
 		if area_zone_coefficient_bps != 0 and (area_zone_duration_ticks <= 0 or area_zone_coefficient_bps <= 0 or area_zone_coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS):
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_coefficient_bps", "Zone coefficient requires a bounded zone.")
+	if area_follows_caster and (category != CLASS_ACTIVE or area_shape == null or not area_center_source
+			or impact_offsets.size() < 2):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_follows_caster",
+			"Only a caster-centred class area with at least two impacts can follow its caster.")
 	if area_zone_ends_with_source and area_zone_duration_ticks <= 0:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_ends_with_source", "Requires a zone.")
 	if area_shape == null:
@@ -277,6 +283,7 @@ func duplicate_def() -> ActionDef:
 	copy.freeze_projectile_heading = freeze_projectile_heading
 	copy.area_shape = area_shape.duplicate_shape() if area_shape != null else null
 	copy.area_center_source = area_center_source
+	copy.area_follows_caster = area_follows_caster
 	copy.area_max_targets = area_max_targets
 	copy.area_boss = area_boss
 	copy.area_zone_duration_ticks = area_zone_duration_ticks

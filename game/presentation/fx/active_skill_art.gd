@@ -58,13 +58,16 @@ class Cue extends RefCounted:
 
 
 ## V101 W3-12: ground outlines of the local player's class area actions, built only from
-## the frozen `area_shape` of the published start row and timed by simulation ticks, so it
-## freezes with the simulation. Deliberately unlike an enemy warning: one thin light edge,
+## the `area_shape` of the published start row and timed by simulation ticks, so it freezes
+## with the simulation. A following area (V101-D79) is drawn on the displayed caster and
+## turned by the hits it lands. Deliberately unlike an enemy warning: one thin light edge,
 ## no dark double outline and no teeth. A fixed small budget; the oldest cue gives way.
 class AreaCue extends RefCounted:
 	var actor_id: int = -1
 	var sequence: int = 0
 	var shape: Dictionary = {}
+	## V101-D79: `shape` is this cue's own copy, moved with the caster.
+	var follows: bool = false
 	var color: Color = Color.WHITE
 	var start_tick: int = 0
 	## The first strike; later strikes of the same action arrive as `pulse_tick`.
@@ -146,6 +149,9 @@ class AreaCues extends Node2D:
 		cue.actor_id = int(row["actor_id"])
 		cue.sequence = int(row.get("action_instance_id", 0))
 		cue.shape = row["area_shape"]
+		cue.follows = bool(row.get("area_follows_caster", false))
+		if cue.follows:
+			cue.shape = cue.shape.duplicate()
 		cue.color = color
 		cue.start_tick = int(row.get("start_tick", 0))
 		cue.impact_tick = int(row.get("area_impact_tick", cue.start_tick))
@@ -154,10 +160,21 @@ class AreaCues extends Node2D:
 		_now = maxf(_now, float(cue.start_tick))
 		queue_redraw()
 
-	func pulse(actor_id: int, sequence: int, tick: int) -> void:
+	## `facing` is the aim of the landed hit; only a following cone or line turns to it.
+	func pulse(actor_id: int, sequence: int, tick: int, facing: Vector2 = Vector2.ZERO) -> void:
 		for cue: AreaCue in _cues:
 			if cue.actor_id == actor_id and cue.sequence == sequence and tick > cue.impact_tick:
+				if (cue.follows and facing != Vector2.ZERO
+						and cue.shape["kind"] in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE]):
+					cue.shape["facing"] = facing
 				cue.pulse_tick = tick
+				queue_redraw()
+
+	## V101-D79: the displayed position of the caster, for its following cues.
+	func follow(actor_id: int, at: Vector2) -> void:
+		for cue: AreaCue in _cues:
+			if cue.follows and cue.actor_id == actor_id and cue.shape["center"] != at:
+				cue.shape["center"] = at
 				queue_redraw()
 
 	## A cancelled action owes no further strike (V101-D55).

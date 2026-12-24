@@ -60,6 +60,8 @@ var _gloves_recover_from: Dictionary = {}
 const CLASS_DRAW_BACK_TICKS: int = 3
 const CLASS_CONTACT_GUARD_TICKS: int = 10
 const CLASS_DRAW_BACK_S: float = 0.10 # The punch clip's own drawn-back key.
+# V101-D79: the hero walks during a class cast; these controls then follow the walk.
+const LEG_CONTROLS: Array[String] = ["h","rx","rl","rf","lx","ll","lf","rise"]
 var _dagger_cue := DaggerCue.new()
 var _dagger_attempt := -1
 var _dagger_character: StringName = &""
@@ -324,6 +326,8 @@ func _apply_gloves_event(row: Dictionary) -> bool:
                 or row.get("release_tick")!=_resolved_tick):
             return false
         _gloves_hit_tick = _resolved_tick
+        if _aim_follows():
+            _turn_to(row.get("area_facing",Vector2.ZERO))
     elif kind in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
         if (_gloves_hit_tick>=0 or not _gloves_recover_from.is_empty()
                 or row.get("mastery_secondary",false) or row.get("impact_index",0)!=0
@@ -366,6 +370,16 @@ func _sample_gloves_controls(time: float) -> Dictionary:
     return MotionSampler.mix(_gloves_recover_from,GlovesTrack.rest(0.0),smoothstep(0.0,1.0,progress))
 
 
+## The existing run cycle drives the legs under the unchanged punching upper body, so a
+## walking caster does not glide. `_run_weight` eases both into and out of the stance.
+func _with_walking_legs(upper: Dictionary) -> Dictionary:
+    var walk := _motion.library.sample_controls("run",_phase*_motion.duration("run"),"gloves")
+    var out := upper.duplicate()
+    for key: String in LEG_CONTROLS:
+        out[key] = lerpf(float(upper[key]),float(walk[key]),_run_weight)
+    return out
+
+
 ## Every pose here follows from resolved ticks, so pause and playback speed need
 ## no state. `_gloves_hit_tick` is the latest landed strike of this cast.
 func _sample_gloves_class_controls() -> Dictionary:
@@ -387,6 +401,21 @@ func _sample_gloves_class_controls() -> Dictionary:
             smoothstep(0.0,1.0,float(since)/float(CLASS_DRAW_BACK_TICKS)))
     var settle := float(since-CLASS_DRAW_BACK_TICKS)/float(maxi(1,end-_gloves_hit_tick-CLASS_DRAW_BACK_TICKS))
     return MotionSampler.mix(drawn,rest,smoothstep(0.0,1.0,settle))
+
+
+## V101-D79: a Gloves class cast whose cone or line follows the caster turns with its hits
+## and, between them, with the walk. Every other action keeps its start facing.
+func _aim_follows() -> bool:
+    if _typed_family!=&"gloves" or not _gloves_class_cast() or not _typed_action.get("area_follows_caster",false):
+        return false
+    return _typed_action["area_shape"]["kind"] in [ImpactShape.Kind.CONE,ImpactShape.Kind.LINE]
+
+
+## Same dead zone as movement facing: a nearly vertical aim keeps the current side.
+func _turn_to(aim: Vector2) -> void:
+    if absf(aim.x)>0.01 and absf(aim.x)>0.1*absf(aim.y):
+        _facing = signf(aim.x)
+        _apply_facing()
 
 
 ## A flinch may not hide the wind-up or a strike that just landed.
@@ -618,6 +647,9 @@ func facing_direction() -> float:
     return _facing
 
 func _allows_movement_facing() -> bool:
+    if _aim_follows():
+        var struck := _gloves_hit_tick>=0 and _resolved_tick-_gloves_hit_tick<=CLASS_CONTACT_GUARD_TICKS
+        return not (struck or _action_active or _dead or _presentation_paused)
     return not (_action_active or not _typed_action.is_empty() or not _slingshot_facing_window.is_empty()
         or _hurt_active or _dead or _presentation_paused)
 
@@ -664,6 +696,8 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
             else ("gloves_class" if _gloves_class_cast()
             else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(&"gloves") else "gloves_normal")))
         owned_controls = _sample_gloves_controls(typed_time)
+        if _gloves_class_cast() and _run_weight>0.0:
+            owned_controls = _with_walking_legs(owned_controls)
     elif (typed_time>=0.0 and gear not in ["dagger","gloves"]
             and (not _hurt_active or _resolved_tick<=int(_typed_action.release_tick))):
         clip = _motion.attack_id(gear)

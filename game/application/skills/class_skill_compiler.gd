@@ -123,6 +123,7 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 		action.impact_offsets.assign(impacts)
 	action.area_shape = shape
 	action.area_center_source = true
+	action.area_follows_caster = definition.get("follow_caster", false)
 	action.area_max_targets = definition["max_targets"]
 	action.range_units = action.area_reach_units()
 	action.statuses = _statuses(definition["statuses"], rank)
@@ -201,6 +202,7 @@ static func _is_area_row(row: Dictionary, max_rank: int) -> bool:
 	return (row["speed_channel"] is StringName and row["channel"] is StringName
 		and _is_ranked(row["coefficient_bps"], max_rank)
 		and centred is bool and centred
+		and row.get("follow_caster", false) is bool
 		and row["max_targets"] is int and row["end_tick"] is int
 		and impacts is Array and not (impacts as Array).is_empty() and (impacts as Array).all(_is_int)
 		and statuses is Array and (statuses as Array).all(_is_status.bind(max_rank)))
