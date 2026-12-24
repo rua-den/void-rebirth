@@ -202,7 +202,10 @@ func test_a_slot_that_cannot_cast_is_skipped_and_nothing_is_saved_for_it() -> vo
 
 
 func test_the_cooldown_blocks_the_slot_until_it_ends() -> void:
-	_open([_cry()], [Vector2(60, 0)], 10000, 100000)
+	# The Haste ends before the cooldown does, so only the cooldown holds the slot (V101-D72).
+	var cry := _cry()
+	cry.statuses[0].duration_ticks = 200
+	_open([cry], [Vector2(60, 0)], 10000, 100000)
 	assert_eq(_casts(301), [[0, CRY], [16, WEAPON], [300, CRY]])
 	assert_eq(_rage(), 4000)
 

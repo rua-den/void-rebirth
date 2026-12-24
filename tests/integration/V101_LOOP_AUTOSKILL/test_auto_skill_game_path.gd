@@ -102,7 +102,7 @@ func test_busy_pending_slot_at_the_cap_tick_does_not_restart_the_cap() -> void:
 	var cap := AutoSkillPolicy.HOLD_CAP_TICKS
 	var since := -1
 	host.step()
-	since = int(host.get("_autocast_hold_since"))
+	since = host._autocast.hold_since
 	while host.tick() - since < cap:
 		host.step()
 	assert_gte(since, 0, "Holding")
@@ -116,13 +116,13 @@ func test_busy_pending_slot_at_the_cap_tick_does_not_restart_the_cap() -> void:
 			fill.once = false
 			assert_eq(host.get("_scheduler").submit(setup.player, dummy, normal), &"")
 		return true))
-	host.set("_autocast_hold_since", since)
-	var held := int(host.get("_autocast_hold_since"))
+	host._autocast.hold_since = since
+	var held := host._autocast.hold_since
 	var starts: Array[int] = []
 	for event: SimEvent in host.step().events:
 		if event.type == SimEvent.ACTION_STARTED and event.action_def_id == setup.active.action_id:
 			starts.append(event.tick)
-	assert_eq(int(host.get("_autocast_hold_since")), held, "A rejected cap cast keeps the timer")
+	assert_eq(host._autocast.hold_since, held, "A rejected cap cast keeps the timer")
 	assert_eq(starts.size(), 0, "Slot was full at the cap tick")
 	starts.append_array(_starts(host, setup.active, 60))
 	assert_gte(starts.size(), 1, "Cast retried once the slot frees, not another full cap later")
@@ -137,14 +137,14 @@ func test_hold_timer_resets_on_weapon_rebind_and_on_reopt_in() -> void:
 	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
 	for _i: int in 20:
 		host.step()
-	assert_gte(int(host.get("_autocast_hold_since")), 0, "Holding")
-	host.set("_autocast_hold_action", &"some_other_active")
+	assert_gte(host._autocast.hold_since, 0, "Holding")
+	host._autocast.hold_action = &"some_other_active"
 	host.step()
-	assert_eq(int(host.get("_autocast_hold_since")), host.tick() - 1, "A different bound active restarts the hold")
+	assert_eq(host._autocast.hold_since, host.tick() - 1, "A different bound active restarts the hold")
 	assert_true(host.set_weapon_active_autocast(setup.player, _gate))
-	assert_eq(int(host.get("_autocast_hold_since")), -1, "Re-opt-in clears the timer")
+	assert_eq(host._autocast.hold_since, -1, "Re-opt-in clears the timer")
 	host.stop()
-	assert_eq(int(host.get("_autocast_hold_since")), -1, "Stop clears the timer")
+	assert_eq(host._autocast.hold_since, -1, "Stop clears the timer")
 
 
 func test_closed_gate_clears_the_hold_so_it_cannot_carry_into_the_next_wave() -> void:
@@ -155,13 +155,13 @@ func test_closed_gate_clears_the_hold_so_it_cannot_carry_into_the_next_wave() ->
 	assert_true(host.acquire_target(setup.player, TargetPolicy.any()).equals(weak))
 	host.step()
 	host.step()
-	assert_gte(int(host.get("_autocast_hold_since")), 0, "Holding")
+	assert_gte(host._autocast.hold_since, 0, "Holding")
 	_open = false
 	host.step()
-	assert_eq(int(host.get("_autocast_hold_since")), -1, "Closed gate clears the timer")
+	assert_eq(host._autocast.hold_since, -1, "Closed gate clears the timer")
 	_open = true
 	host.step()
-	assert_eq(int(host.get("_autocast_hold_since")), host.tick() - 1, "Hold restarts from the reopening tick")
+	assert_eq(host._autocast.hold_since, host.tick() - 1, "Hold restarts from the reopening tick")
 	host.stop()
 
 

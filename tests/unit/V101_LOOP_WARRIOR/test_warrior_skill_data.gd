@@ -2,10 +2,10 @@ extends "res://tests/unit/V101_LOOP_WARRIOR/warrior_case.gd"
 ## W3-09: the authored rows equal SKILLS_AND_WEAPONS 5.2, and the numbers they lead to.
 
 const LIVE: Array[StringName] = [&"warrior_war_cry", &"warrior_iron_skin", &"warrior_whirl",
-	&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring"]
+	&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring", &"warrior_rampage"]
 
 
-func test_exactly_the_six_wave_3_skills_have_a_definition() -> void:
+func test_exactly_the_seven_live_warrior_skills_have_a_definition() -> void:
 	var ids: Array = V101SkillCombatCatalog.DEFINITIONS.keys().filter(func(id: StringName) -> bool:
 		return V101SkillCatalog.find(id).class_id == &"warrior")
 	ids.sort()

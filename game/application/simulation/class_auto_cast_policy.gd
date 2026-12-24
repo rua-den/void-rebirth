@@ -1,30 +1,31 @@
 class_name ClassAutoCastPolicy
 extends RefCounted
 ## V101-D63: which class action the auto-caster requests. Pure choice from detached data and
-## read-only combatants; the host checks cost, cooldown and stun, the scheduler validates.
+## read-only combatants; AutoCastPhase checks cost, cooldown and stun, the scheduler validates.
 ## Behaviour follows the authored delivery and shape only.
 
 
 ## The first slot, in order, that has a legal victim: {"def": ActionDef, "target": ActorRef},
 ## empty when none. `current` is the controller's living target, `hostiles` every living
-## hostile in ascending actor id.
+## hostile in ascending actor id, `haste_bps` the caster's effective Haste.
 static func choose(slots: Array[ActionDef], source: Combatant, current: Combatant,
-		hostiles: Array[Combatant]) -> Dictionary:
+		hostiles: Array[Combatant], haste_bps: int = 0) -> Dictionary:
 	for def: ActionDef in slots:
-		var target := pick_target(def, source, current, hostiles)
+		var target := pick_target(def, source, current, hostiles, haste_bps)
 		if target != null:
 			return {"def": def, "target": target}
 	return {}
 
 
-## Null without a controller target. A self-cast targets its caster. Otherwise the controller
+## Null without a controller target. A self-cast targets its caster, and V101-D72 skips it while
+## a Haste at least as strong is active. Otherwise the controller
 ## target if the action covers it, else the nearest covered hostile, then the lowest actor id.
 static func pick_target(def: ActionDef, source: Combatant, current: Combatant,
-		hostiles: Array[Combatant]) -> ActorRef:
+		hostiles: Array[Combatant], haste_bps: int = 0) -> ActorRef:
 	if current == null:
 		return null
 	if def.delivery_kind == ActionDef.SELF:
-		return source.actor()
+		return null if _covered_by_haste(def, haste_bps) else source.actor()
 	if _covers(def, source, current):
 		return current.actor()
 	var best: Combatant = null
@@ -35,6 +36,11 @@ static func pick_target(def: ActionDef, source: Combatant, current: Combatant,
 			best = body
 			best_distance = distance
 	return null if best == null else best.actor()
+
+
+static func _covered_by_haste(def: ActionDef, haste_bps: int) -> bool:
+	return haste_bps > 0 and def.statuses.all(func(status: StatusDef) -> bool:
+		return status.status_id == StatusDef.HASTE and status.magnitude_bps <= haste_bps)
 
 
 ## A cast at `victim` would be accepted and, for an area, its frozen shape would hold them.

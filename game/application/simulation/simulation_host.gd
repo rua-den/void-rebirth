@@ -49,6 +49,8 @@ var _sources: Array[IntentSource] = []
 var _typed_attempt: bool = false
 var _scheduler: ActionScheduler
 var _delivery: ActionDelivery
+# AutoCastPhase holds _combatants, _bound_actions, _normal_actions and _statuses themselves:
+# mutate them in place, never assign a new Dictionary.
 var _bound_actions: Dictionary = {}
 var _normal_actions: Dictionary = {}
 var _persistent_rows: Dictionary = {}  # actor id -> typed rows kept across stat changes
@@ -57,13 +59,6 @@ var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 var _statuses: Dictionary = {}  # actor id -> ActorStatuses
 var _landed_statuses: Array[Dictionary] = []  # this tick's applications, merged next tick
 var _autocast: AutoCastPhase
-# The hold timer lives in the phase; its tests read and write it under the host's names.
-var _autocast_hold_since: int:
-	get: return _autocast.hold_since
-	set(value): _autocast.hold_since = value
-var _autocast_hold_action: StringName:
-	get: return _autocast.hold_action
-	set(value): _autocast.hold_action = value
 # Bounded one-player witness, never a second actor or retained action entry.
 var _retired_w2_player: RetiredW2PlayerStep
 var _retired_w2_step: StepResult
@@ -75,7 +70,7 @@ var _w2_lethal_origins: Dictionary[int, W2LethalOriginStep] = {}
 
 
 func _init() -> void:
-	_autocast = AutoCastPhase.new(_combatants, _bound_actions, _normal_actions,
+	_autocast = AutoCastPhase.new(_combatants, _bound_actions, _normal_actions, _statuses,
 		_find, _sorted_ids, _primary_bound_weapon_active)
 
 
@@ -505,7 +500,9 @@ func equipped_weapon_active_status(actor: ActorRef) -> Dictionary:
 	if def == null:
 		return {}
 	var ticks := maxi(0, _scheduler.cooldown_ready_tick(actor, def.cooldown_group) - _tick)
+	# V101-D75: `queued` is a pressed request still waiting to start, never an automatic one.
 	return {"family": def.origin_family_id, "action_id": def.action_id, "remaining_ticks": ticks,
+		"queued": _scheduler.has_pressed_pending(actor, ActionDef.WEAPON_ACTIVE),
 		"ready": ticks == 0 and not _scheduler.is_stunned(actor, _tick) and _weapon_active_target_status(_find(actor), def) == &""}
 
 
@@ -976,11 +973,21 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	_queue_statuses(outcomes)
 	_queue_self_statuses(releases)
 	var burns := _phase_burns(result, diag, lethal)
-	_scheduler.generate_resources(_tick, outcomes, _combatants, burns)
+	_scheduler.generate_resources(_tick, outcomes, _combatants, burns, _normal_gains())
 	if not diag.is_valid():
 		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
 		rejection.diagnostics = diag
 		result.rejections.append(rejection)
+
+
+## V101-D73: actor id -> extra resource per normal hit, from the Hastes active this tick.
+func _normal_gains() -> Dictionary:
+	var gains: Dictionary = {}
+	for id: int in _statuses:
+		var gain := (_statuses[id] as ActorStatuses).normal_gain_x100()
+		if gain > 0:
+			gains[id] = gain
+	return gains
 
 
 ## V101-D53: a status landed by an accepted hit acts from the next tick. Mastery splash
@@ -1016,7 +1023,7 @@ func _queue_statuses(outcomes: Array[ActionImpact]) -> void:
 				burning.area_telegraph = null
 				burning.area_zone = null
 			_landed_statuses.append({"actor_id": victim.actor_id(), "def": def, "magnitude": magnitude,
-				"tick": _tick, "action": burning})
+				"tick": _tick, "action": burning, "source": action.definition.action_id})
 
 
 ## V101-D62: a self-cast applies on its release tick and, like any status, acts from the next.
@@ -1026,7 +1033,8 @@ func _queue_self_statuses(releases: Array[ActionInstance]) -> void:
 			continue
 		for def: StatusDef in action.definition.statuses:
 			_landed_statuses.append({"actor_id": action.source.actor_id, "def": def,
-				"magnitude": def.magnitude_bps, "tick": _tick, "action": null})
+				"magnitude": def.magnitude_bps, "tick": _tick, "action": null,
+				"source": action.definition.action_id})
 
 
 ## Start of tick: merge last tick's applications, expire, and refresh what changed.
@@ -1038,7 +1046,7 @@ func _phase_statuses() -> void:
 		var id: int = row.actor_id
 		if not _statuses.has(id):
 			_statuses[id] = ActorStatuses.new()
-		(_statuses[id] as ActorStatuses).merge(row.def, row.magnitude, row.tick, row.action)
+		(_statuses[id] as ActorStatuses).merge(row.def, row.magnitude, row.tick, row.action, row.source)
 		changed[id] = true
 	_landed_statuses.clear()
 	for id: int in _statuses.keys():
@@ -1122,8 +1130,9 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 			event.area_shape = action.area_telegraph.get_shape()
 		if action.definition.area_follows_caster:
 			event.area_follows_caster = true
-			if kind == SimEvent.ATTACK_HIT:
-				event.area_facing = action.area_telegraph.get_shape().facing
+			var shape := action.area_telegraph.get_shape()
+			if kind == SimEvent.ATTACK_HIT and ActionScheduler.is_aimed(shape):
+				event.area_facing = shape.facing
 	event.area_max_targets = action.area_max_targets
 	event.area_detached = action.detached
 	if action.area_telegraph != null and action.impact_index >= 0:

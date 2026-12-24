@@ -41,3 +41,15 @@ func test_action_definition_validates_and_detaches_its_lists() -> void:
 	var zoneless := copy.duplicate_def()
 	zoneless.area_zone_statuses = [StatusDef.create(StatusDef.SLOW, 1, 1)]
 	assert_false(zoneless.validate().is_valid(), "zone statuses need a zone")
+
+
+## V101-D73: only a Haste carries a bounded normal-hit gain, and every copy keeps it.
+func test_the_normal_hit_gain_is_validated_and_copied() -> void:
+	var haste := StatusDef.create(StatusDef.HASTE, 1000, 10, false, 300)
+	assert_true(haste.validate("test", "status").is_valid())
+	assert_eq(StatusDef.copy_list([haste] as Array[StatusDef])[0].normal_gain_x100, 300)
+	assert_eq(StatusDef.create(StatusDef.HASTE, 1000, 10).normal_gain_x100, 0)
+	for bad: StatusDef in [StatusDef.create(StatusDef.HASTE, 1000, 10, false, -1),
+			StatusDef.create(StatusDef.SLOW, 1000, 10, false, 1),
+			StatusDef.create(StatusDef.HASTE, 1000, 10, false, StatRegistry.MAX_VALUE + 1)]:
+		assert_false(bad.validate("test", "status").is_valid(), str(bad.normal_gain_x100))
