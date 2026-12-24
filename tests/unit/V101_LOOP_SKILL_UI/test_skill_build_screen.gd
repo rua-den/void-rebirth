@@ -5,6 +5,9 @@ const Screen = preload("res://game/presentation/screens/skill_build/skill_build_
 const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Fixtures = preload("res://tests/unit/V101_LOOP_SKILL_UI/test_skill_build_model.gd")
+const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
+const LONG_NOTICE: String = "Your progress could not be saved, so the change was not applied. " \
+	+ "Free some disk space and try again."
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080)]
 const LEARNED: Dictionary = {"warrior_war_cry": 3, "warrior_iron_skin": 2, "warrior_whirl": 1,
 	"warrior_rending_slash": 3, "warrior_earthsplitter": 1}
@@ -308,17 +311,118 @@ func _clipped(screen: Control, size: Vector2i) -> Array:
 	return bad
 
 
-func test_nothing_is_clipped_for_any_profession_at_both_sizes() -> void:
-	var builds: Array = [Fixtures.build("warrior", 31, 1), _warrior_50()]
-	for profession: String in ["archer", "wizard", "brawler", "assassin"]:
-		builds.append(Fixtures.build(profession, 80, 55, {}, [], []))
+## Builds made only of accepted real transactions, so each is one a player can reach.
+func _walked(profession: String, level: int, steps: int, rng: RandomNumberGenerator) -> Dictionary:
+	var row := {"rank_id": "rank_1", "class_id": profession, "level": level, "world_progress": {"areas": {}},
+		"learned_skills": {}, "skill_points": SkillPointLedger.earned_for(level, &"rank_1", []),
+		"skill_loadout": []}
+	var ids := _ids(profession)
+	for step: int in steps:
+		var operation: StringName = [Transaction.LEARN, Transaction.RANK_UP, Transaction.RANK_UP,
+			Transaction.SET_SLOT, Transaction.CLEAR_SLOT][rng.randi_range(0, 4)]
+		var staged := Transaction.stage(row, operation,
+			StringName("" if operation == Transaction.CLEAR_SLOT else ids[rng.randi_range(0, ids.size() - 1)]),
+			rng.randi_range(0, 1))
+		if staged.accepted:
+			row = staged.row
+	return _as_build(row)
+
+
+func _as_build(row: Dictionary) -> Dictionary:
+	var profession: String = row["class_id"]
+	var available: Array = _ids(profession).filter(func(id: String) -> bool:
+		return V101SkillCombatCatalog.has_definition(StringName(id)))
+	return Fixtures.build(profession, row["level"], row["skill_points"], row["learned_skills"],
+		row["skill_loadout"], available)
+
+
+func _ids(profession: String) -> Array:
+	return V101SkillCatalog.for_class(StringName(profession)).filter(
+		func(node: SkillNodeDef) -> bool: return node.kind != SkillNodeDef.CORE).map(
+		func(node: SkillNodeDef) -> String: return String(node.skill_id))
+
+
+## Every profession: the fresh Lv.31 row, each single skill that 1 SP can buy, and seeded walks.
+func _legal_builds() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	var builds: Array = []
+	for class_id: StringName in V101SkillCatalog.class_ids():
+		var profession := String(class_id)
+		var fresh := {"rank_id": "rank_1", "class_id": profession, "level": 31, "world_progress": {"areas": {}},
+			"learned_skills": {}, "skill_points": 1, "skill_loadout": []}
+		builds.append(_as_build(fresh))
+		for id: String in _ids(profession):
+			var staged := Transaction.stage(fresh, Transaction.LEARN, StringName(id))
+			if staged.accepted:
+				builds.append(_as_build(staged.row))
+		var walks := 8 if profession == "warrior" else 1
+		for walk: int in walks:
+			builds.append(_walked(profession, 80 if walk % 2 == 0 else rng.randi_range(31, 79), 80, rng))
+	return builds
+
+
+func test_no_legal_build_overflows_or_clips_at_either_size() -> void:
+	var builds := _legal_builds()
+	var states := 0
+	var failures: Array = []
 	for size: Vector2i in SIZES:
+		var screen := await _open(builds[0], size)
+		var margin := _find(screen, "Margin") as Control
+		var text := _find(screen, "DetailText") as ScrollContainer
 		for build: Dictionary in builds:
-			var screen := await _open(build, size)
-			for id: StringName in screen.projection()["branches"].reduce(
-					func(all: Array, branch: Dictionary) -> Array:
-						return all + branch["skills"].map(func(s: Dictionary) -> StringName: return s["id"]), []):
-				screen.select(id)
-				await wait_frames(1)
-				var bad := _clipped(screen, size)
-				assert_true(bad.is_empty(), "%s %s %s\n%s" % [build["profession"], id, size, "\n".join(bad.slice(0, 4))])
+			screen.show_notice("")
+			screen.show_build(build)
+			for id: String in _ids(build["profession"]):
+				screen.select(StringName(id))
+				for notice: String in ["", LONG_NOTICE]:
+					screen.show_notice(notice)
+					await wait_process_frames(1)
+					states += 1
+					var bad := _clipped(screen, size)
+					if margin.size.y > size.y + 0.5:
+						bad.append("screen is %d px tall" % int(margin.size.y))
+					# Legal text fits without scrolling; scrolling is only the safety net.
+					if text != null and text.get_v_scroll_bar().max_value > text.get_v_scroll_bar().page + 0.5:
+						bad.append("detail text scrolls")
+					if not bad.is_empty() and failures.size() < 5:
+						failures.append("%s %s %s %s\n %s" % [size, id, build["learned"], notice.length(),
+							"\n ".join(bad.slice(0, 3))])
+	gut.p("fit sweep: %d states from %d builds" % [states, builds.size()])
+	assert_gt(states, 800)
+	assert_true(failures.is_empty(), "\n".join(failures))
+
+
+func test_overlong_detail_text_scrolls_by_keyboard_instead_of_growing_the_screen() -> void:
+	var screen := await _open(_warrior_50())
+	var text := _find(screen, "DetailText") as ScrollContainer
+	assert_eq(text.focus_mode, Control.FOCUS_NONE, "nothing to scroll")
+	# The last card, so the next Tab stop is the detail pane.
+	var card := _find(screen, "Card_warrior_fault_line") as Button
+	card.grab_focus()
+	await wait_process_frames(2)
+	var effect := _find(screen, "SkillEffect") as Label
+	effect.text = "One more line of effect text.\n".repeat(40)
+	effect.visible = true
+	await wait_process_frames(3)
+	assert_eq((_find(screen, "Margin") as Control).size.y, float(SIZES[0].y))
+	assert_eq(_clipped(screen, SIZES[0]).filter(func(s: String) -> bool:
+		return s.begins_with("outside") and not s.contains("DetailText")), [])
+	assert_eq(text.focus_mode, Control.FOCUS_ALL)
+	_action("ui_focus_next")
+	assert_eq(_focused(), text, "in the Tab order")
+	var bar := text.get_v_scroll_bar()
+	for _step: int in 60:
+		if bar.value + bar.page >= bar.max_value - 0.5:
+			break
+		_action("ui_down")
+		assert_eq(_focused(), text)
+	assert_almost_eq(bar.value + bar.page, bar.max_value, 0.5, "down reaches the end")
+	_action("ui_down")
+	assert_eq(_focused(), _find(screen, "ClearSlot1"), "then moves on")
+	_action("ui_up")
+	assert_eq(_focused(), text)
+	_action("ui_up")
+	assert_lt(bar.value + bar.page, bar.max_value - 0.5, "up scrolls back")
+	_action("ui_cancel")
+	assert_eq(_focused(), card)

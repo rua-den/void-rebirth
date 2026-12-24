@@ -112,19 +112,20 @@ static func _clear_reason(context: Dictionary, index: int) -> StringName:
 
 static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dictionary:
 	var id := String(node.skill_id)
-	var rank: int = context["learned"].get(id, 0)
+	# A rank outside 0..max_rank has no ledger (`valid` is false); keep it out of the tables.
+	var rank: int = clampi(context["learned"].get(id, 0), 0, node.max_rank)
 	var maxed := rank >= node.max_rank
 	var cost := 0
 	if not maxed:
 		cost = node.learn_cost_sp if rank == 0 else node.rank_costs_sp[rank - 1]
 	var operation: StringName = Transaction.LEARN if rank == 0 else Transaction.RANK_UP
 	var reason := ""
-	if maxed:
+	if not valid:
+		reason = INVALID_TEXT
+	elif maxed:
 		reason = MAX_RANK_TEXT
 	elif not context["available"].has(id):
 		reason = NOT_AVAILABLE_TEXT
-	elif not valid:
-		reason = INVALID_TEXT
 	else:
 		var trial := _ledger(context)
 		var spend := trial.learn(node.skill_id) if rank == 0 else trial.rank_up(node.skill_id)
@@ -139,7 +140,7 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
 		"can_upgrade": reason.is_empty(), "reason": reason, "slots": slots,
 		"slot_index": context["loadout"].find(id), "resource_line": _resource_line(node),
-		"effect": effect_text(node.skill_id, rank), "status": _status(node, rank, cost, reason)}
+		"effect": effect_text(node.skill_id, rank) if valid else "", "status": _status(node, rank, cost, reason)}
 
 
 ## One short line for the skill card.
