@@ -20,7 +20,10 @@ static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, fo
 		return false
 	if e.raster != null:
 		if glow:
-			return false
+			if e.flight_launch_tick < 0:
+				return false
+			_comet(canvas, e, 1.0, reduced)
+			return true
 		_raster(canvas, e, reduced)
 		return true
 	match e.kind:
@@ -31,7 +34,7 @@ static func paint(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool, fo
 		FxEffect.Kind.SPARK, FxEffect.Kind.HIT_FLASH, FxEffect.Kind.CAST, FxEffect.Kind.DEATH_BURST, FxEffect.Kind.SKILL_CAST when glow:
 			FxBurst.glow(canvas, e, reduced)
 		FxEffect.Kind.BOLT:
-			_bolt(canvas, e, glow)
+			_bolt(canvas, e, glow, reduced)
 		FxEffect.Kind.ARCANE_IMPACT when glow:
 			_arcane(canvas, e, reduced)
 		FxEffect.Kind.NUMBER when not glow:
@@ -153,11 +156,12 @@ static func _arc_strip(canvas: CanvasItem, center: Vector2, radius: float, tail:
 		var c0: Color = tail_color.lerp(head_color, f0)
 		var c1: Color = tail_color.lerp(head_color, f1)
 		# At the tapered tail w0 is exactly zero: the first wedge is a
-		# triangle, not a quad with duplicated first/last vertices.
+		# triangle, not a quad with duplicated first/last vertices. Primitives, because
+		# polygon triangulation rejects the slivers of a very short sweep.
 		if i == 0:
-			canvas.draw_polygon(PackedVector2Array([quad[0], quad[1], quad[2]]), PackedColorArray([c0, c1, c1]))
+			canvas.draw_primitive(PackedVector2Array([quad[0], quad[1], quad[2]]), PackedColorArray([c0, c1, c1]), PackedVector2Array())
 		else:
-			canvas.draw_polygon(quad, PackedColorArray([c0, c1, c1, c0]))
+			canvas.draw_primitive(quad, PackedColorArray([c0, c1, c1, c0]), PackedVector2Array())
 
 
 # --- melee -----------------------------------------------------------------------------------
@@ -193,9 +197,13 @@ static func _slash(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool) -
 	var center: Vector2 = slash_center(e)
 	var steps: int = 8 if reduced else 14
 	if glow:
-		_arc_strip(canvas, center, radius, tail, head, 38.0 * e.size, with_alpha(VoidTokens.GOLD_DEEP, 0.0), with_alpha(VoidTokens.GOLD, 0.6 * alpha * FxBurst.light(reduced)), steps)
+		_arc_strip(canvas, center, radius, tail, head, 46.0 * e.size, with_alpha(VoidTokens.GOLD_DEEP, 0.0), with_alpha(VoidTokens.LANTERN_AMBER, 0.6 * alpha * FxBurst.light(reduced)), steps)
 		return
-	_arc_strip(canvas, center, radius, tail, head, 16.0 * e.size, with_alpha(VoidTokens.GOLD, 0.0), with_alpha(VoidTokens.GOLD_BRIGHT, alpha), steps)
+	for strand: int in 3:
+		# Three strands of one cut, each shorter and thinner than the last.
+		var inset: float = float(strand) * 9.0 * e.size
+		_arc_strip(canvas, center, radius - inset, lerpf(tail, head, 0.16 * strand), head - swing * 0.1 * strand, (12.0 - 3.5 * strand) * e.size,
+			with_alpha(VoidTokens.GOLD, 0.0), with_alpha(VoidTokens.GOLD_BRIGHT, alpha * (1.0 - 0.28 * strand)), steps)
 	_arc_strip(canvas, center, radius + 3.0, lerpf(tail, head, 0.45), head, 6.0 * e.size, with_alpha(VoidTokens.INK, 0.0), with_alpha(VoidTokens.INK, alpha * (0.7 if reduced else 1.0)), steps)
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
@@ -222,9 +230,43 @@ static func _claw(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
 
 # --- arcane ----------------------------------------------------------------------------------
 
-static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool) -> void:
+## Light a flying shot drags behind it: a soft wake, a hot thread and a few motes shaken loose.
+## Everything trails the drawn head, never ahead of it, and no longer than the way it has flown.
+static func _comet(canvas: CanvasItem, e: FxEffect, alpha: float, reduced: bool) -> void:
+	var segment: Vector2 = e.flight_current - e.flight_previous if e.flight_guided else e.flight_endpoint - e.flight_origin
+	if segment.length_squared() < 0.0001:
+		return
+	var dir: Vector2 = segment.normalized()
+	var length: float = minf(e.to.distance_to(e.flight_origin), 105.0)
+	var side: Vector2 = dir.orthogonal()
+	var lit: float = alpha * FxBurst.light(reduced)
+	var clear := with_alpha(e.color, 0.0)
+	var tail: Vector2 = e.to - dir * length
+	for s: float in [-1.0, 1.0]:
+		FxBurst.Batch.quad_shaded(canvas, tail, e.to, e.to + side * s * 13.0, tail, clear, with_alpha(e.color, 0.55 * lit), clear, clear)
+		FxBurst.Batch.quad_shaded(canvas, e.to, e.to + side * s * 13.0, e.to + dir * 11.0, e.to, with_alpha(e.color, 0.55 * lit), clear, clear, with_alpha(e.color, 0.55 * lit))
+	FxBurst.Batch.quad_shaded(canvas, tail, e.to + side * 2.6, e.to + dir * 6.0, e.to - side * 2.6, clear, with_alpha(VoidTokens.INK, 0.8 * lit),
+		with_alpha(VoidTokens.INK, 0.8 * lit), with_alpha(VoidTokens.INK, 0.8 * lit))
+	FxBurst._halo(canvas, e.to, 24.0, 24.0, with_alpha(e.color, 0.5 * lit))
+	for i: int in (3 if reduced else 7):
+		var back: float = fposmod(hash01(e.seed_value, i) + e.age * 2.2, 1.0)
+		var sway: float = sin(e.age * 13.0 + i * 2.1) * (3.0 + 9.0 * back)
+		FxBurst.Batch.disc(canvas, e.to - dir * length * back + side * sway, 2.2 * (1.0 - back) + 0.6, with_alpha(e.color.lightened(0.3), 0.9 * (1.0 - back) * lit))
+
+
+static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool = false) -> void:
 	if e.variant == ENEMY_SHOT:
 		_glob(canvas, e, glow)
+		return
+	if e.flight_launch_tick >= 0:
+		if glow:
+			_comet(canvas, e, 1.0, reduced)
+		else:
+			var heading: Vector2 = e.flight_origin.direction_to(e.flight_endpoint)
+			if e.flight_guided and e.flight_current != e.flight_previous:
+				heading = e.flight_previous.direction_to(e.flight_current)
+			_diamond(canvas, e.to, heading.angle(), 10.0, 5.0, with_alpha(e.color.darkened(0.2), 0.95))
+			_diamond(canvas, e.to, heading.angle(), 7.0, 2.8, VoidTokens.INK)
 		return
 	var p: float = e.progress()
 	var a: float = 1.0 if e.flight_guided else fade_out(p, 0.25)
