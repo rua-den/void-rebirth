@@ -153,7 +153,7 @@ func test_rejections_have_stable_reasons() -> void:
 		_assert_rejected(ClassSkillCompiler.compile(class_id, &"warrior_whirl", 1, &"sword"),
 			ClassSkillCompiler.WRONG_CLASS)
 	for id: StringName in [&"warrior_iron_will", &"warrior_bloodlust", &"warrior_tremor",
-			&"warrior_rampage", &"warrior_maelstrom"]:
+			&"warrior_maelstrom", &"warrior_endless_rampage"]:
 		_assert_rejected(_compile(id), ClassSkillCompiler.NO_COMBAT_DEFINITION)
 	for rank: int in [-1, 0, 6]:
 		for id: StringName in [&"warrior_whirl", &"warrior_iron_skin", &"warrior_war_cry"]:

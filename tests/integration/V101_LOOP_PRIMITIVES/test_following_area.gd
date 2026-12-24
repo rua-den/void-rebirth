@@ -180,6 +180,12 @@ func test_equally_near_enemies_go_to_the_lower_actor_id() -> void:
 		var def := _skill(&"brawler_hundred_fists")
 		_arm(def, [Vector2(30, 0), positions[0], positions[1]], [1, 5000, 5000])
 		_start(def)
+		# The lower id goes last in the host's table, so only the id rule can pick it.
+		var lower: Combatant = host._combatants[foes[1].actor_id]
+		host._combatants.erase(foes[1].actor_id)
+		host._combatants[foes[1].actor_id] = lower
+		var order: Array = host._combatants.keys()
+		assert_gt(order.find(foes[1].actor_id), order.find(foes[2].actor_id))
 		var hits := _hits(1, 84)
 		assert_lt(foes[1].actor_id, foes[2].actor_id)
 		assert_eq(hits.map(func(hit: Array) -> int: return hit[1]), [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -203,6 +209,52 @@ func test_an_empty_impact_keeps_the_aim_and_the_cast() -> void:
 	assert_eq(_ticks_of(_hits(36, 84, events)), [36, 42, 48, 54, 60, 66, 72])
 	assert_eq(events.filter(func(event: SimEvent) -> bool:
 		return event.type == SimEvent.ACTION_CANCELLED or event.type == SimEvent.ACTION_MISSED), [])
+
+
+## V101-D55: a Stun drops the impacts still owed, following or not.
+func test_a_stunned_caster_stops_a_following_cast() -> void:
+	var def := _skill(&"brawler_hundred_fists")
+	_arm(def, [Vector2(30, 0)])
+	_start(def)
+	assert_eq(_ticks_of(_hits(1, 14)), [6, 12])
+	host._scheduler.stun(hero, host.tick() + 5)
+	var events: Array = []
+	assert_eq(_hits(15, 84, events), [])
+	assert_eq(events.filter(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.ACTION_CANCELLED).size(), 1)
+	assert_null(host._scheduler.active_snapshot(hero))
+
+
+func test_a_killed_caster_ends_a_following_cast_without_an_error() -> void:
+	var def := _skill(&"brawler_hundred_fists")
+	_arm(def, [Vector2(30, 0), Vector2(100, 0)])
+	_start(def)
+	assert_eq(_ticks_of(_hits(1, 14)), [6, 12])
+	host._combatants[hero.actor_id].state._hp = 0
+	var events: Array = []
+	assert_eq(_hits(15, 84, events), [])
+	assert_eq(events.filter(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.ACTOR_DIED and event.actor.equals(hero)).size(), 1)
+	assert_eq(events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.ACTION_MISSED), [])
+	assert_null(host.actor_state(hero))
+
+
+## A circle has no aim to publish; its cue only moves.
+func test_an_unaimed_following_shape_publishes_no_facing() -> void:
+	var def := _skill(&"warrior_whirl")
+	_arm(def, [FOE_AT], [], &"warrior")
+	_start(def)
+	var events: Array = []
+	assert_eq(_hits(1, 42, events).size(), 3)
+	for event: SimEvent in events:
+		if event.type != SimEvent.ATTACK_HIT:
+			continue
+		assert_true(event.area_follows_caster)
+		assert_eq(event.area_facing, Vector2.ZERO)
+	var published := StepResult.new()
+	published.events.assign(events)
+	for row: Dictionary in CombatVisualProjection.resolved_events(published):
+		assert_false(row.has("area_facing"), str(row["type"]))
 
 
 ## The host publishes the flag, and the aim on the hits only; a frozen action publishes neither.

@@ -3,7 +3,7 @@ extends GutTest
 
 const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
 const LIVE: Array = ["warrior_war_cry", "warrior_iron_skin", "warrior_whirl",
-	"warrior_rending_slash", "warrior_earthsplitter", "warrior_seismic_ring"]
+	"warrior_rending_slash", "warrior_earthsplitter", "warrior_seismic_ring", "warrior_rampage"]
 
 
 static func build(profession: String, level: int, points: int, learned: Dictionary = {},
@@ -59,7 +59,7 @@ func test_learn_reasons_are_the_ledger_reasons() -> void:
 
 func test_a_skill_outside_available_is_not_available_capstones_too() -> void:
 	var shown := Model.project(build("warrior", 80, 55))
-	for id: String in ["warrior_bloodlust", "warrior_tremor", "warrior_rampage",
+	for id: String in ["warrior_bloodlust", "warrior_tremor",
 			"warrior_maelstrom", "warrior_endless_rampage", "warrior_fault_line"]:
 		assert_eq(_skill(shown, id)["reason"], "Not available yet", id)
 		assert_false(_skill(shown, id)["can_upgrade"], id)
@@ -107,7 +107,7 @@ func test_a_rank_outside_the_range_is_unreadable_data() -> void:
 
 func test_an_unavailable_skill_gives_no_slot_advice() -> void:
 	var shown := Model.project(build("warrior", 50, 20))
-	for id: String in ["warrior_bloodlust", "warrior_rampage", "warrior_maelstrom"]:
+	for id: String in ["warrior_bloodlust", "warrior_tremor", "warrior_maelstrom"]:
 		for action: Dictionary in _skill(shown, id)["slots"]:
 			assert_eq(action, {"enabled": false, "reason": ""}, id)
 	assert_eq(_skill(shown, "warrior_war_cry")["slots"][0]["reason"], "Learn it before slotting")

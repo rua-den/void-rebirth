@@ -18,16 +18,18 @@ var _gate: Callable = Callable()
 var _combatants: Dictionary  # actor id (int) -> Combatant
 var _bound_actions: Dictionary
 var _normal_actions: Dictionary
+var _statuses: Dictionary  # actor id -> ActorStatuses
 var _find: Callable  # (ActorRef) -> Combatant, null when stale
 var _sorted_ids: Callable  # () -> Array[int], ascending actor ids
 var _weapon_active: Callable  # (ActorRef) -> ActionDef, the equipped active or null
 
 
 func _init(combatants: Dictionary, bound_actions: Dictionary, normal_actions: Dictionary,
-		find: Callable, sorted_ids: Callable, weapon_active: Callable) -> void:
+		statuses: Dictionary, find: Callable, sorted_ids: Callable, weapon_active: Callable) -> void:
 	_combatants = combatants
 	_bound_actions = bound_actions
 	_normal_actions = normal_actions
+	_statuses = statuses
 	_find = find
 	_sorted_ids = sorted_ids
 	_weapon_active = weapon_active
@@ -86,7 +88,7 @@ func class_action_status(scheduler: ActionScheduler, tick: int, actor: ActorRef,
 			"cooldown_total": maxi(total, remaining),
 			"ready": (_affordable(scheduler, tick, actor, def) and not scheduler.is_stunned(actor, tick)
 				and ClassAutoCastPolicy.pick_target(def, source, _living_target(source),
-					_living_hostiles(source)) != null)}
+					_living_hostiles(source), _haste_bps(actor)) != null)}
 		row.make_read_only()
 		rows.append(row)
 	return rows
@@ -105,12 +107,18 @@ func _cast_class_active(scheduler: ActionScheduler, tick: int) -> bool:
 			slots.append(def)
 	if slots.is_empty():
 		return false
-	var pick := ClassAutoCastPolicy.choose(slots, source, _living_target(source), _living_hostiles(source))
+	var pick := ClassAutoCastPolicy.choose(slots, source, _living_target(source), _living_hostiles(source),
+		_haste_bps(_actor))
 	if pick.is_empty():
 		return false
 	scheduler.withdraw_auto(_actor, ActionDef.WEAPON_ACTIVE)
 	scheduler.submit_auto(_actor, pick.target, pick.def)
 	return true
+
+
+func _haste_bps(actor: ActorRef) -> int:
+	var statuses: ActorStatuses = _statuses.get(actor.actor_id)
+	return 0 if statuses == null else statuses.magnitude_bps(StatusDef.HASTE)
 
 
 func _affordable(scheduler: ActionScheduler, tick: int, actor: ActorRef, def: ActionDef) -> bool:

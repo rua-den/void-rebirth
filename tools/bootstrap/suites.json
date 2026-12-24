@@ -448,6 +448,7 @@
     {
       "id": "V101_LOOP_AUTOSKILL",
       "scripts": [
+        "tests/integration/V101_LOOP_AUTOSKILL/test_queued_press.gd",
         "tests/unit/V101_LOOP_AUTOSKILL/test_auto_skill_policy.gd",
         "tests/integration/V101_LOOP_AUTOSKILL/test_auto_skill_game_path.gd",
         "tests/unit/V101_LOOP_AUTOSKILL/test_class_auto_cast_policy.gd",
@@ -779,6 +780,7 @@
     {
       "id": "V101_LOOP_RESOURCE",
       "scripts": [
+        "tests/integration/V101_LOOP_RESOURCE/test_normal_hit_gain.gd",
         "tests/unit/V101_LOOP_RESOURCE/test_resource_cancel.gd",
         "tests/unit/V101_LOOP_RESOURCE/test_resource_cost_reject.gd",
         "tests/unit/V101_LOOP_RESOURCE/test_resource_generation.gd",
@@ -795,6 +797,7 @@
     {
       "id": "V101_LOOP_STATUS",
       "scripts": [
+        "tests/integration/V101_LOOP_STATUS/test_haste_sources.gd",
         "tests/unit/V101_LOOP_STATUS/test_status_def.gd",
         "tests/unit/V101_LOOP_STATUS/test_actor_statuses.gd",
         "tests/integration/V101_LOOP_STATUS/test_status_host.gd",

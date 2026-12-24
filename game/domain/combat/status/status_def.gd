@@ -18,15 +18,19 @@ var magnitude_bps: int = 0
 var duration_ticks: int = 0
 ## Haste only: also raise cast speed.
 var haste_cast_speed: bool = false
+## Haste only (V101-D73): extra resource, in hundredths, for each normal impact that counts as a
+## hit while this entry is active.
+var normal_gain_x100: int = 0
 
 
 static func create(p_status_id: StringName, p_magnitude_bps: int, p_duration_ticks: int,
-		p_haste_cast_speed: bool = false) -> StatusDef:
+		p_haste_cast_speed: bool = false, p_normal_gain_x100: int = 0) -> StatusDef:
 	var def := StatusDef.new()
 	def.status_id = p_status_id
 	def.magnitude_bps = p_magnitude_bps
 	def.duration_ticks = p_duration_ticks
 	def.haste_cast_speed = p_haste_cast_speed
+	def.normal_gain_x100 = p_normal_gain_x100
 	return def
 
 
@@ -45,6 +49,9 @@ func validate(source: String, path: String) -> ValidationResult:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, path + ".duration_ticks", "Duration outside status bounds.")
 	if haste_cast_speed and status_id != HASTE:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, path + ".haste_cast_speed", "Only Haste raises cast speed.")
+	if normal_gain_x100 < 0 or normal_gain_x100 > StatRegistry.MAX_VALUE or (normal_gain_x100 > 0 and status_id != HASTE):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, path + ".normal_gain_x100",
+			"Only Haste carries a bounded normal-hit gain.")
 	return result
 
 
@@ -68,5 +75,5 @@ static func copy_list(list: Array[StatusDef]) -> Array[StatusDef]:
 	var copy: Array[StatusDef] = []
 	for def: StatusDef in list:
 		copy.append(null if def == null else create(def.status_id, def.magnitude_bps,
-			def.duration_ticks, def.haste_cast_speed))
+			def.duration_ticks, def.haste_cast_speed, def.normal_gain_x100))
 	return copy

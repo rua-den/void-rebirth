@@ -57,9 +57,9 @@ var area_shape: ImpactShape
 ## The warning's source is already gone; it lands regardless.
 var area_detached: bool = false
 var area_max_targets: int = 0
-## V101-D79: the area moves with its caster. Published on the start and the hit events.
+## V101-D79: the area moves with its caster. Set on every action event that carries a telegraph.
 var area_follows_caster: bool = false
-## Aim of the impact that landed, on a following action's hit events only.
+## Aim of the impact that landed, on the hit events of a following cone or line only.
 var area_facing: Vector2 = Vector2.ZERO
 var area_pulse_index: int = -1
 

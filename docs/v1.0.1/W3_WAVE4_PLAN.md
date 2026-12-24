@@ -106,7 +106,7 @@ All numbers are temporary fixture values. "Document" means `docs/v1.0.1/continuo
 
 | Case | Result |
 |---|---|
-| Rampage R1, Sword normal | 12 / 30 becomes 10 / 24; a hit gives 600 + 300 = 900 Rage x100 |
+| Rampage R1, Sword normal | 12 / 30 becomes 10 / 25 (windup and recovery round up separately); a hit gives 600 + 300 = 900 Rage x100 |
 | Rampage, sword weapon active | 600 |
 | Feral Frenzy R1, Gloves normal | 10 / 33 becomes 8 / 26 |
 | Feral Frenzy, combo hit / first hit | 1200 / 400 Chi x100 |

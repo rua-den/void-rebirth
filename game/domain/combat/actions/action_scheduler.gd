@@ -21,6 +21,7 @@ var _cooldowns: Dictionary = {}
 var _class_actions: Dictionary = {}
 var _class_slots: Dictionary = {}  # actor id -> slotted class action ids, in slot order
 var _auto_pending: Dictionary = {}  # actor id -> the request the auto-caster queued
+var _pressed: Dictionary = {}  # actor id -> the request a manual press queued
 # Accepted cancellations constrain any later submission before the next host tick.
 var _cancel_successors: Dictionary = {}
 var _stunned: Dictionary = {}  # actor id -> last stunned tick (V101-D53)
@@ -83,15 +84,16 @@ func resource_amount(source: ActorRef) -> int:
 
 
 ## V101-D47: the host calls this after the current tick's impacts and before its deaths.
-## The new amount is first spendable at the next begin_tick().
+## The new amount is first spendable at the next begin_tick(). `normal_gains` maps an actor id
+## to its active V101-D73 gain.
 func generate_resources(tick: int, outcomes: Array[ActionImpact], combatants: Dictionary,
-		status_damage: Array[ActionImpact] = []) -> void:
+		status_damage: Array[ActionImpact] = [], normal_gains: Dictionary = {}) -> void:
 	if _tick_open or tick != _last_tick:
 		return
 	for id: int in _sorted_ids(_class_actions):
 		var pool: ClassActionState = _class_actions[id]
 		pool.generate(tick, _find(ActorRef.create(_generation, id), combatants), outcomes, combatants,
-			status_damage)
+			status_damage, normal_gains.get(id, 0))
 
 
 ## One pending request per actor; successful enqueue is not action acceptance.
@@ -131,6 +133,13 @@ func submit_auto(source: ActorRef, target: ActorRef, def: ActionDef) -> StringNa
 ## auto-caster (class or weapon active; nothing was paid). Atomic: a refused press leaves that
 ## request queued. Manual and controller requests are never replaced.
 func submit_over_auto(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
+	var code := _replace_auto(source, target, def)
+	if code == &"":
+		_pressed[source.actor_id] = _pending[source.actor_id]
+	return code
+
+
+func _replace_auto(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 	if source == null or source.generation != _generation:
 		return submit(source, target, def)
 	var queued: ActionInstance = _pending.get(source.actor_id)
@@ -415,7 +424,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant) -> ImpactShape:
 	var shape := def.area_shape.duplicate_shape()
 	shape.center = source.position if def.area_center_source else target.position
-	if _is_aimed(shape):
+	if is_aimed(shape):
 		shape.facing = _aim(source, target, source.facing)
 	return shape
 
@@ -426,7 +435,7 @@ static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combata
 func _followed_shape(action: ActionInstance, source: Combatant, combatants: Dictionary) -> ImpactShape:
 	var shape := action.area_telegraph.get_shape()
 	shape.center = source.position
-	if not _is_aimed(shape):
+	if not is_aimed(shape):
 		return shape
 	var reach := action.definition.range_units
 	var victim := _find(action.target, combatants)
@@ -452,7 +461,8 @@ static func _nearest_hostile(source: Combatant, combatants: Dictionary, reach: f
 	return best
 
 
-static func _is_aimed(shape: ImpactShape) -> bool:
+## A cone, line or offset shape has a facing that matters.
+static func is_aimed(shape: ImpactShape) -> bool:
 	return shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE] or not shape.offsets.is_empty()
 
 
@@ -467,21 +477,23 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 	# An owed child is consumed once, even if post-movement validation fails.
 	var multi := not action.impact_ticks.is_empty()
 	var release := action.duplicate_instance() if multi else action
+	var source := _find(action.source, combatants)
 	if multi:
 		release.release_tick = tick
 		release.impact_index = action.next_impact_index
 		action.next_impact_index += 1
 		action.released = action.next_impact_index == action.impact_ticks.size()
 		# V101-D52: same frozen geometry, a fresh one-shot schedule for each later impact.
+		# V101-D79: a following action places the shape on its living caster instead.
 		if release.impact_index > 0 and action.area_telegraph != null:
-			release.area_telegraph = action.area_telegraph.repeat_at(tick)
+			var follows: bool = (release.definition.area_follows_caster
+				and source != null and source.is_alive())
+			var placed: ImpactShape = _followed_shape(action, source, combatants) if follows else null
+			release.area_telegraph = action.area_telegraph.repeat_at(tick, placed)
+			# The parent keeps the placed shape, so its facing is the last aim of this cast.
+			if follows and release.area_telegraph != null:
+				action.area_telegraph = release.area_telegraph
 	release.released = true
-	var source := _find(action.source, combatants)
-	if (release.definition.area_follows_caster and release.impact_index > 0 and action.area_telegraph != null
-			and source != null and source.is_alive()):
-		# The parent keeps the placed shape, so its facing is the last aim of this cast.
-		action.area_telegraph = action.area_telegraph.repeat_at(tick, _followed_shape(action, source, combatants))
-		release.area_telegraph = action.area_telegraph.duplicate_impact()
 	var target: Combatant = null
 	var reason: StringName = &""
 	if release.definition.freeze_projectile_heading and action.frozen_heading != Vector2.ZERO:
@@ -552,6 +564,15 @@ func cooldown_ready_tick(source: ActorRef, group: StringName) -> int:
 	return int(groups.get(group, 0))
 
 
+## V101-D75: true while the request a manual press queued in `category` waits to start.
+func has_pressed_pending(source: ActorRef, category: StringName) -> bool:
+	if source == null or source.generation != _generation:
+		return false
+	var action: ActionInstance = _pending.get(source.actor_id)
+	return (action != null and action == _pressed.get(source.actor_id)
+		and action.definition.category == category)
+
+
 ## Category of the not-yet-started request in the single pending slot, else the empty name.
 func pending_category(source: ActorRef) -> StringName:
 	if source == null or source.generation != _generation:
@@ -578,6 +599,7 @@ func forget_actor(source: ActorRef) -> void:
 	_class_actions.erase(source.actor_id)
 	_class_slots.erase(source.actor_id)
 	_auto_pending.erase(source.actor_id)
+	_pressed.erase(source.actor_id)
 	_cancel_successors.erase(source.actor_id)
 	_stunned.erase(source.actor_id)
 
