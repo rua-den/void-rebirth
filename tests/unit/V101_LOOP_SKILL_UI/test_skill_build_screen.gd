@@ -1,0 +1,522 @@
+extends GutTest
+## W3-13: the screen in a SubViewport: commands, refusal, focus order, fit at both sizes.
+
+const Screen = preload("res://game/presentation/screens/skill_build/skill_build_screen.gd")
+const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
+const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Fixtures = preload("res://tests/unit/V101_LOOP_SKILL_UI/test_skill_build_model.gd")
+const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
+const LONG_NOTICE: String = "Your progress could not be saved, so the change was not applied. " \
+	+ "Free some disk space and try again."
+const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080)]
+const LEARNED: Dictionary = {"warrior_war_cry": 3, "warrior_iron_skin": 2, "warrior_whirl": 1,
+	"warrior_rending_slash": 3, "warrior_earthsplitter": 1}
+const SLOTTED: Array = ["warrior_rending_slash", "warrior_whirl"]
+
+var _view: SubViewport
+var _opener: Button
+var _commands: Array = []
+var _now: Array = [0]
+
+
+func before_each() -> void:
+	_commands = []
+
+
+func after_each() -> void:
+	if is_instance_valid(_view):
+		_view.free()
+	_view = null
+
+
+func _open(build: Dictionary, size: Vector2i = SIZES[0]) -> Control:
+	after_each()
+	_view = SubViewport.new()
+	_view.size = size
+	_view.disable_3d = true
+	add_child(_view)
+	_opener = Button.new()
+	_view.add_child(_opener)
+	var layer := Screen.open(_opener, build, Widgets.new())
+	var screen := Screen.screen_of(layer)
+	screen.skill_command.connect(func(operation: StringName, id: StringName, slot: int) -> void:
+		_commands.append([operation, id, slot]))
+	await wait_frames(3)
+	return screen
+
+
+func _find(screen: Control, node_name: String) -> Node:
+	return screen.find_child(node_name, true, false)
+
+
+func _focused() -> Control:
+	return _view.gui_get_focus_owner()
+
+
+func _action(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	_view.push_input(event)
+	var release := event.duplicate() as InputEventAction
+	release.pressed = false
+	_view.push_input(release)
+
+
+func _warrior_50() -> Dictionary:
+	return Fixtures.build("warrior", 50, 8, LEARNED, SLOTTED)
+
+
+func test_commands_are_emitted_and_nothing_changes_until_the_next_model() -> void:
+	var screen := await _open(Fixtures.build("warrior", 31, 1))
+	screen.select(&"warrior_war_cry")
+	var upgrade := _find(screen, "Upgrade") as Button
+	assert_eq(upgrade.text, "Learn (1 SP)")
+	assert_true((_find(screen, "SetSlot1") as Button).disabled, "not learned yet")
+	var before: Dictionary = screen.projection().duplicate(true)
+	upgrade.pressed.emit()
+	assert_eq(_commands, [[&"learn", &"warrior_war_cry", -1]])
+	assert_eq(screen.projection(), before)
+	assert_eq(upgrade.text, "Learn (1 SP)", "a refused command changes nothing")
+	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}))
+	assert_eq(upgrade.text, "Rank up (1 SP)")
+	assert_true(upgrade.disabled)
+	assert_eq((_find(screen, "UpgradeReason") as Label).text, "Needs 1 SP, you have 0")
+	assert_eq(screen.selected_skill(), &"warrior_war_cry")
+	(_find(screen, "SetSlot1") as Button).pressed.emit()
+	assert_eq(_commands[-1], [&"set_slot", &"warrior_war_cry", 0])
+	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}, ["warrior_war_cry"]))
+	(_find(screen, "ClearSlot1") as Button).pressed.emit()
+	assert_eq(_commands[-1], [&"clear_slot", &"", 0])
+	assert_true((_find(screen, "ClearSlot2") as Button).disabled)
+
+
+## A level 35 Warrior with 5 points and an owner that answers inside the press, as the game
+## does. `_now` is the screen's clock.
+func _open_buying(refuse: Array = [false]) -> Control:
+	var learned: Dictionary = {}
+	var screen := await _open(Fixtures.build("warrior", 35, 5, learned))
+	_now = [1000]
+	screen.set("clock_msec", func() -> int: return _now[0])
+	screen.skill_command.connect(func(operation: StringName, id: StringName, _slot: int) -> void:
+		if refuse[0] or operation not in [&"learn", &"rank_up"]:
+			return
+		learned[String(id)] = int(learned.get(String(id), 0)) + 1
+		var points := 5
+		for rank: int in learned.values():
+			points -= rank
+		screen.show_build(Fixtures.build("warrior", 35, points, learned)))
+	screen.select(&"warrior_war_cry")
+	await wait_frames(2)
+	return screen
+
+
+func _double_click(control: Control) -> void:
+	var at := control.get_global_rect().get_center()
+	for second: bool in [false, true]:
+		for pressed: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = pressed
+			event.double_click = second and pressed
+			event.position = at
+			event.global_position = at
+			_view.push_input(event)
+
+
+func test_a_mouse_double_click_buys_one_rank() -> void:
+	var screen := await _open_buying()
+	_double_click(_find(screen, "Upgrade") as Button)
+	assert_eq(_commands, [[&"learn", &"warrior_war_cry", -1]])
+
+
+func test_enter_twice_buys_one_rank_and_keeps_focus_and_button() -> void:
+	var screen := await _open_buying()
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.grab_focus()
+	_action("ui_accept")
+	_action("ui_accept")
+	assert_eq(_commands.size(), 1)
+	assert_eq([upgrade.text, upgrade.disabled, _focused() == upgrade], ["Rank up (1 SP)", false, true])
+
+
+func test_the_next_rank_is_bought_after_400_ms() -> void:
+	var screen := await _open_buying()
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.pressed.emit()
+	upgrade.pressed.emit() # The same frame.
+	assert_eq(_commands.size(), 1)
+	_now[0] += 399
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 1, "399 ms")
+	_now[0] += 1
+	upgrade.pressed.emit()
+	assert_eq(_commands[-1], [&"rank_up", &"warrior_war_cry", -1])
+	assert_eq(_commands.size(), 2, "400 ms")
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 2, "the second rank starts its own wait")
+
+
+func test_the_wait_covers_another_selection_but_not_slot_or_clear() -> void:
+	var screen := await _open_buying()
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.pressed.emit()
+	(_find(screen, "SetSlot1") as Button).pressed.emit()
+	assert_eq(_commands[-1], [&"set_slot", &"warrior_war_cry", 0])
+	screen.select(&"warrior_rending_slash")
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 2, "another skill, same wait")
+	screen.show_build(Fixtures.build("warrior", 35, 4, {"warrior_war_cry": 1}, ["warrior_war_cry"]))
+	(_find(screen, "ClearSlot1") as Button).pressed.emit()
+	assert_eq(_commands[-1], [&"clear_slot", &"", 0])
+
+
+func test_a_refused_upgrade_starts_no_wait() -> void:
+	var refuse: Array = [true]
+	var screen := await _open_buying(refuse)
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.pressed.emit()
+	screen.show_build(Fixtures.build("warrior", 35, 5))
+	screen.show_notice(LONG_NOTICE)
+	refuse[0] = false
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 2)
+	assert_eq(upgrade.text, "Rank up (1 SP)")
+
+
+func test_refund_note_points_and_empty_slots_are_visible() -> void:
+	var screen := await _open(Fixtures.build("warrior", 31, 1))
+	assert_eq((_find(screen, "RefundNote") as Label).text, "Points cannot be refunded yet")
+	assert_eq(((_find(screen, "PointsChip").get_child(0)) as Label).text, "Skill points: 1")
+	assert_eq((_find(screen, "Loadout1") as Label).text, "1: Empty")
+	assert_eq((_find(screen, "Loadout2") as Label).text, "2: Empty")
+
+
+func test_non_warrior_shows_banked_points_and_no_active_learn() -> void:
+	var screen := await _open(Fixtures.build("archer", 45, 15, {}, [], []))
+	assert_eq(((_find(screen, "PointsChip").get_child(0)) as Label).text, "Skill points: 15")
+	for node: SkillNodeDef in V101SkillCatalog.for_class(&"archer"):
+		if node.kind == SkillNodeDef.CORE:
+			continue
+		screen.select(node.skill_id)
+		assert_true((_find(screen, "Upgrade") as Button).disabled, String(node.skill_id))
+		assert_eq((_find(screen, "UpgradeReason") as Label).text, "Not available yet")
+	(_find(screen, "Upgrade") as Button).pressed.emit()
+	assert_eq(_commands, [])
+
+
+func _enabled(screen: Control) -> Array:
+	return screen.find_children("*", "Button", true, false).filter(
+		func(node: Node) -> bool: return not (node as Button).disabled)
+
+
+func test_tab_reaches_every_card_slot_clear_and_close() -> void:
+	var screen := await _open(_warrior_50())
+	var seen: Dictionary = {}
+	for _step: int in 30:
+		seen[_focused()] = true
+		_action("ui_focus_next")
+	for node: Node in screen.find_children("Card_*", "Button", true, false):
+		assert_true(seen.has(node), String(node.name))
+	for node_name: String in ["ClearSlot1", "ClearSlot2", "CloseSkillBuild"]:
+		assert_true(seen.has(_find(screen, node_name)), node_name)
+
+
+func test_every_enabled_action_of_every_skill_takes_focus_from_its_card() -> void:
+	var screen := await _open(_warrior_50())
+	var reached_any: Dictionary = {}
+	for card: Button in screen.find_children("Card_*", "Button", true, false):
+		card.grab_focus()
+		var wanted := _enabled(screen).filter(func(b: Button) -> bool:
+			return b.name == &"Upgrade" or String(b.name).contains("Slot"))
+		_action("ui_accept")
+		await wait_frames(1)
+		var seen: Dictionary = {}
+		for _step: int in wanted.size() + 1:
+			seen[_focused()] = true
+			_action("ui_down")
+		for button: Button in wanted:
+			assert_true(seen.has(button), "%s from %s" % [button.name, card.name])
+			reached_any[button.name] = true
+	for node_name: StringName in [&"Upgrade", &"SetSlot1", &"SetSlot2", &"ClearSlot1", &"ClearSlot2"]:
+		assert_true(reached_any.has(node_name), String(node_name))
+
+
+func test_dpad_reaches_every_card_action_and_close() -> void:
+	var screen := await _open(_warrior_50())
+	var seen: Dictionary = {}
+	var queue: Array = [_focused()]
+	while not queue.is_empty():
+		var here: Control = queue.pop_back()
+		if seen.has(here):
+			continue
+		seen[here] = true
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			queue.append(here.get_node(here.get_focus_neighbor(side)))
+	for node: Node in screen.find_children("Card_*", "Button", true, false):
+		assert_true(seen.has(node), String(node.name))
+	for node_name: String in ["CloseSkillBuild", "Upgrade"]:
+		assert_true(seen.has(_find(screen, node_name)), node_name)
+
+
+func test_accept_jumps_to_actions_cancel_steps_back_then_closes() -> void:
+	var screen := await _open(_warrior_50())
+	var card := _find(screen, "Card_warrior_war_cry") as Button
+	assert_eq(_focused(), card, "first card has focus on open")
+	_action("ui_accept")
+	await wait_frames(1)
+	var upgrade := _find(screen, "Upgrade") as Button
+	assert_eq(_focused(), upgrade)
+	_action("ui_cancel")
+	assert_eq(_focused(), card)
+	_action("ui_right")
+	assert_eq(screen.selected_skill(), &"warrior_rending_slash", "selection follows card focus")
+	_action("ui_cancel")
+	await wait_frames(3)
+	assert_null(_view.get_node_or_null(Screen.LAYER_NAME))
+	assert_eq(_focused(), _opener)
+
+
+func test_focus_stays_on_screen_when_the_used_button_becomes_disabled() -> void:
+	var screen := await _open(Fixtures.build("warrior", 31, 1))
+	_action("ui_accept")
+	await wait_frames(1)
+	assert_eq(_focused(), _find(screen, "Upgrade"))
+	screen.show_build(Fixtures.build("warrior", 31, 0, {"warrior_war_cry": 1}))
+	await wait_frames(1)
+	assert_eq(_focused(), _find(screen, "Card_warrior_war_cry"))
+
+
+func test_a_second_open_returns_the_same_layer() -> void:
+	await _open(Fixtures.build("warrior", 31, 1))
+	var layer := Screen.open(_opener, Fixtures.build("warrior", 31, 1), Widgets.new())
+	assert_eq(_view.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer), [layer])
+
+
+func _noticed(screen: Control) -> String:
+	var label := _find(screen, "CommandNotice") as Label
+	return "" if label == null else label.text
+
+
+func test_a_refusal_notice_changes_nothing_else_and_lasts_until_another_revision() -> void:
+	var screen := await _open(_warrior_50())
+	_action("ui_accept")
+	await wait_frames(1)
+	var holder := _focused()
+	var before: Dictionary = screen.projection().duplicate(true)
+	var rect := (_find(screen, "Branches") as Control).get_global_rect()
+	screen.show_notice("Skill points changed. Try again.")
+	await wait_frames(1)
+	assert_eq(_noticed(screen), "Skill points changed. Try again.")
+	assert_true((_find(screen, "CommandNotice") as Label).is_visible_in_tree())
+	assert_eq(_focused(), holder)
+	assert_eq(screen.projection(), before)
+	assert_eq((_find(screen, "Branches") as Control).get_global_rect(), rect)
+	screen.show_notice("Your progress could not be saved, so the change was not applied. "
+		+ "Free some disk space and try again.")
+	await wait_frames(2)
+	assert_eq((_find(screen, "Branches") as Control).get_global_rect(), rect, "two lines move nothing")
+	assert_eq(_clipped(screen, SIZES[0]).filter(func(s: String) -> bool: return s.begins_with("outside")), [])
+	screen.show_notice("Skill points changed. Try again.")
+	screen.show_build(_warrior_50())
+	assert_eq(_noticed(screen), "Skill points changed. Try again.", "same revision keeps it")
+	var next := _warrior_50()
+	next["revision"] = 5
+	screen.show_build(next)
+	assert_eq(_noticed(screen), "", "another revision clears it")
+	screen.show_notice("Refused")
+	screen.show_notice("")
+	assert_eq(_noticed(screen), "")
+
+
+func test_focus_taken_behind_the_overlay_comes_back() -> void:
+	var screen := await _open(_warrior_50())
+	_action("ui_accept")
+	await wait_frames(1)
+	var holder := _focused()
+	var rebuilt := Button.new()
+	_view.add_child(rebuilt)
+	rebuilt.grab_focus()
+	await wait_frames(2)
+	assert_eq(_focused(), holder)
+	assert_true(screen.is_ancestor_of(_focused()))
+
+
+func test_a_higher_overlay_keeps_its_focus() -> void:
+	await _open(_warrior_50())
+	var above := CanvasLayer.new()
+	above.layer = 50
+	_view.add_child(above)
+	var button := Button.new()
+	above.add_child(button)
+	button.grab_focus()
+	await wait_frames(3)
+	assert_eq(_focused(), button)
+
+
+func test_closed_comes_after_the_layer_is_gone_and_respects_its_focus() -> void:
+	var screen := await _open(_warrior_50())
+	_opener.free()
+	var replacement := Button.new()
+	_view.add_child(replacement)
+	var seen: Array = []
+	screen.closed.connect(func() -> void:
+		# Recorded as facts now: a freed object would compare equal to null later.
+		seen.append(_view.find_child("SkillBuildScreen", true, false) == null)
+		seen.append(_focused() == null)
+		replacement.grab_focus())
+	screen.close()
+	await wait_frames(3)
+	assert_eq(seen, [true, true], "no layer and no focus held when closed is emitted")
+	assert_eq(_focused(), replacement)
+
+
+func test_close_leaves_focus_to_whoever_already_holds_it() -> void:
+	var screen := await _open(_warrior_50())
+	var other := Button.new()
+	_view.add_child(other)
+	screen.closed.connect(other.grab_focus)
+	screen.close()
+	await wait_frames(3)
+	assert_eq(_focused(), other)
+
+
+func _clipped(screen: Control, size: Vector2i) -> Array:
+	var bad: Array = []
+	var bounds := Rect2(Vector2.ZERO, Vector2(size))
+	for node: Node in screen.find_children("*", "Control", true, false):
+		var control := node as Control
+		if not control.is_visible_in_tree():
+			continue
+		if not bounds.grow(0.5).encloses(control.get_global_rect()):
+			bad.append("outside %s %s" % [control.get_path(), control.get_global_rect()])
+		if control is Label:
+			var label := control as Label
+			if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				if label.size.x + 0.5 < label.get_minimum_size().x:
+					bad.append("narrow %s '%s'" % [label.get_path(), label.text])
+			elif label.get_visible_line_count() < label.get_line_count():
+				bad.append("lines %s '%s'" % [label.get_path(), label.text])
+		var parent := control.get_parent()
+		if parent is VBoxContainer and parent.name == &"Lines":
+			var card := parent.get_parent() as Control
+			if not card.get_global_rect().grow(0.5).encloses(control.get_global_rect()):
+				bad.append("card %s '%s'" % [card.name, (control as Label).text])
+	return bad
+
+
+## Builds made only of accepted real transactions, so each is one a player can reach.
+func _walked(profession: String, level: int, steps: int, rng: RandomNumberGenerator) -> Dictionary:
+	var row := {"rank_id": "rank_1", "class_id": profession, "level": level, "world_progress": {"areas": {}},
+		"learned_skills": {}, "skill_points": SkillPointLedger.earned_for(level, &"rank_1", []),
+		"skill_loadout": []}
+	var ids := _ids(profession)
+	for step: int in steps:
+		var operation: StringName = [Transaction.LEARN, Transaction.RANK_UP, Transaction.RANK_UP,
+			Transaction.SET_SLOT, Transaction.CLEAR_SLOT][rng.randi_range(0, 4)]
+		var staged := Transaction.stage(row, operation,
+			StringName("" if operation == Transaction.CLEAR_SLOT else ids[rng.randi_range(0, ids.size() - 1)]),
+			rng.randi_range(0, 1))
+		if staged.accepted:
+			row = staged.row
+	return _as_build(row)
+
+
+func _as_build(row: Dictionary) -> Dictionary:
+	var profession: String = row["class_id"]
+	var available: Array = _ids(profession).filter(func(id: String) -> bool:
+		return V101SkillCombatCatalog.has_definition(StringName(id)))
+	return Fixtures.build(profession, row["level"], row["skill_points"], row["learned_skills"],
+		row["skill_loadout"], available)
+
+
+func _ids(profession: String) -> Array:
+	return V101SkillCatalog.for_class(StringName(profession)).filter(
+		func(node: SkillNodeDef) -> bool: return node.kind != SkillNodeDef.CORE).map(
+		func(node: SkillNodeDef) -> String: return String(node.skill_id))
+
+
+## Every profession: the fresh Lv.31 row, each single skill that 1 SP can buy, and seeded walks.
+func _legal_builds() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	var builds: Array = []
+	for class_id: StringName in V101SkillCatalog.class_ids():
+		var profession := String(class_id)
+		var fresh := {"rank_id": "rank_1", "class_id": profession, "level": 31, "world_progress": {"areas": {}},
+			"learned_skills": {}, "skill_points": 1, "skill_loadout": []}
+		builds.append(_as_build(fresh))
+		for id: String in _ids(profession):
+			var staged := Transaction.stage(fresh, Transaction.LEARN, StringName(id))
+			if staged.accepted:
+				builds.append(_as_build(staged.row))
+		var walks := 8 if profession == "warrior" else 1
+		for walk: int in walks:
+			builds.append(_walked(profession, 80 if walk % 2 == 0 else rng.randi_range(31, 79), 80, rng))
+	return builds
+
+
+func test_no_legal_build_overflows_or_clips_at_either_size() -> void:
+	var builds := _legal_builds()
+	var states := 0
+	var failures: Array = []
+	for size: Vector2i in SIZES:
+		var screen := await _open(builds[0], size)
+		var margin := _find(screen, "Margin") as Control
+		var text := _find(screen, "DetailText") as ScrollContainer
+		for build: Dictionary in builds:
+			screen.show_notice("")
+			screen.show_build(build)
+			for id: String in _ids(build["profession"]):
+				screen.select(StringName(id))
+				for notice: String in ["", LONG_NOTICE]:
+					screen.show_notice(notice)
+					await wait_process_frames(1)
+					states += 1
+					var bad := _clipped(screen, size)
+					if margin.size.y > size.y + 0.5:
+						bad.append("screen is %d px tall" % int(margin.size.y))
+					# Legal text fits without scrolling; scrolling is only the safety net.
+					if text != null and text.get_v_scroll_bar().max_value > text.get_v_scroll_bar().page + 0.5:
+						bad.append("detail text scrolls")
+					if not bad.is_empty() and failures.size() < 5:
+						failures.append("%s %s %s %s\n %s" % [size, id, build["learned"], notice.length(),
+							"\n ".join(bad.slice(0, 3))])
+	gut.p("fit sweep: %d states from %d builds" % [states, builds.size()])
+	assert_gt(states, 800)
+	assert_true(failures.is_empty(), "\n".join(failures))
+
+
+func test_overlong_detail_text_scrolls_by_keyboard_instead_of_growing_the_screen() -> void:
+	var screen := await _open(_warrior_50())
+	var text := _find(screen, "DetailText") as ScrollContainer
+	assert_eq(text.focus_mode, Control.FOCUS_NONE, "nothing to scroll")
+	# The last card, so the next Tab stop is the detail pane.
+	var card := _find(screen, "Card_warrior_fault_line") as Button
+	card.grab_focus()
+	await wait_process_frames(2)
+	var effect := _find(screen, "SkillEffect") as Label
+	effect.text = "One more line of effect text.\n".repeat(40)
+	effect.visible = true
+	await wait_process_frames(3)
+	assert_eq((_find(screen, "Margin") as Control).size.y, float(SIZES[0].y))
+	assert_eq(_clipped(screen, SIZES[0]).filter(func(s: String) -> bool:
+		return s.begins_with("outside") and not s.contains("DetailText")), [])
+	assert_eq(text.focus_mode, Control.FOCUS_ALL)
+	_action("ui_focus_next")
+	assert_eq(_focused(), text, "in the Tab order")
+	var bar := text.get_v_scroll_bar()
+	for _step: int in 60:
+		if bar.value + bar.page >= bar.max_value - 0.5:
+			break
+		_action("ui_down")
+		assert_eq(_focused(), text)
+	assert_almost_eq(bar.value + bar.page, bar.max_value, 0.5, "down reaches the end")
+	_action("ui_down")
+	assert_eq(_focused(), _find(screen, "ClearSlot1"), "then moves on")
+	_action("ui_up")
+	assert_eq(_focused(), text)
+	_action("ui_up")
+	assert_lt(bar.value + bar.page, bar.max_value - 0.5, "up scrolls back")
+	_action("ui_cancel")
+	assert_eq(_focused(), card)

@@ -13,7 +13,8 @@ static func facts(row: Dictionary, held_family: StringName) -> Dictionary:
 		if area == null or not area.populated:
 			continue
 		var record: Dictionary = world["areas"].get(id, {})
-		areas.append({"id": id, "band": BountyBoard.band_of(id), "cleared": bool(record.get("cleared", false)),
+		areas.append({"id": id, "band": BountyBoard.band_of(id), "xp_mult_bps": area.xp_mult_bps,
+			"cleared": bool(record.get("cleared", false)),
 			"next_wave": int(record.get("next_wave", 1)), "final_wave": area.final_wave,
 			"roster": area.roster.map(func(entry: StringName) -> String: return String(entry)),
 			"newest": String(area.new_archetype_id), "highest": false})
@@ -76,11 +77,18 @@ static func draws_cards(row: Dictionary) -> bool:
 	return row.get("rank_id") in [String(AttributeAllocation.BASE), String(AttributeAllocation.RANK_1)]
 
 
-## Fills an empty board, and redraws the spent places a read-only Rank I left behind.
-## Unfinished, claimable and chest entries stay as they are.
+## Fills an empty board, redraws the spent places a read-only Rank I left behind and, for free, the
+## unfinished cards a Rank I character can never finish (V101-D59). Every other card, claimable ones
+## and chests stay as they are. The redraw is not a reroll: no price and no `last_rerolled_id`.
 static func refill(row: Dictionary, held_family: StringName) -> bool:
 	var block: Dictionary = row["loop"]["bounties"]
 	var known := facts(row, held_family)
+	var rank1: bool = row.get("rank_id") == String(AttributeAllocation.RANK_1)
+	var career := ""
+	if rank1:
+		# Only the career bank advances, so new cards are offered for that family alone.
+		career = String(V101W2MasteryRewardCredit.career_family(StringName(row.get("class_id", ""))))
+		known["held_family"] = career
 	if block["active"].is_empty():
 		if row.get("rank_id") == String(AttributeAllocation.BASE):
 			return BountyBoard.ensure(block, known)
@@ -92,10 +100,19 @@ static func refill(row: Dictionary, held_family: StringName) -> bool:
 		return true
 	var changed := false
 	for index: int in block["active"].size():
-		if block["active"][index]["template"] == BountyBoard.SPENT:
+		var entry: Dictionary = block["active"][index]
+		if entry["template"] == BountyBoard.SPENT or (rank1 and _never_finishes(entry, career)):
 			block["active"][index] = BountyBoard.draw(block, known)
 			changed = true
 	return changed
+
+
+## One career family: three families and another family's Mastery XP are out of reach.
+static func _never_finishes(entry: Dictionary, career: String) -> bool:
+	if entry["state"] != "active":
+		return false
+	return entry["template"] == "armory_trial" \
+			or (entry["template"] == "mastery_drill" and entry["params"]["family"] != career)
 
 
 static func claimable(row: Dictionary) -> Array[String]:

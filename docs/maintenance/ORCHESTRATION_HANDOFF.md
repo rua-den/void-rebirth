@@ -2,18 +2,74 @@
 
 Resume at the first section. Older sections are history.
 
-## W3 wave 2 integrated (2026-12-24, 00:30 UTC). Start here
+## W3 wave 3 integrated (2026-12-24). Start here
 
-Written by a cloud session. No agent or test is running. Run `git ls-remote` first: a later commit on a branch wins over this table.
+Run `git ls-remote` first: a later commit on a branch wins over this table.
 
-**Start from `integration/w3-rank1`.** Waves 1 and 2 are integrated there. Wave 3 is planned in `docs/v1.0.1/W3_WAVE3_PLAN.md` (decisions V101-D55 to D67) and is being built on task branches from this one.
+**Result:** a promoted Warrior reaches Lv.31, learns a skill in SKILL TREE, slots it, starts a run and sees it cast, with Rage and two skill tiles on the HUD. Rank, slots and points survive a restart. Six of the twelve Warrior skills are live. The other four professions can play and bank points, but have no live skill.
+
+**Owner rules in force (2026-12-24):** the Orchestrator and an Opus Advisor decide design questions themselves, push finished work as it lands, and may merge into `main`. No release, tag, art promotion, branch or worktree deletion. At most 3 Sonnet subagents, 2 with heavy Godot work, one full gate at a time. Answer the owner in Vietnamese; write repository docs in English.
+
+| Branch | Head | State |
+|---|---|---|
+| `integration/w3-rank1` | this commit; code equals `213cd95d` | Waves 1, 2 and 3 (W3-04 to W3-16) |
+| `handoff/main-local` | a merge of `integration/w3-rank1` | What `main` should become (V101-D60). The cloud image's `pre-push` hook blocks a direct push to `main`, so the owner fast-forwards `main` to it or merges a pull request. |
+| `origin/main` | `359ed032` when this was written | Before W3 |
+
+**Evidence (Linux, 4 cores; the raw files were in the cloud container and are gone)**
+
+| Check | SHA | Result |
+|---|---|---|
+| Full gate | `213cd95d` | PASS, 100 suites, 299 scripts, 2,370 tests, clean tree, three parallel shards |
+| Full gate, batch 2 | `cabc69b7` | PASS, 99 suites, 297 scripts, 2,348 tests |
+| W3-11 review and Tester | `8fce09a3` | No must-fix. PASS |
+| W3-12 review and Tester | `14bd76da` | No must-fix. PASS |
+| W3-13 review and Tester | `6d7b2ee4` | No must-fix. PASS after two fixes (overflow at 1280x720, invalid rank) |
+| W3-14 review, R01 to R08, and Tester | `213cd95d` | No must-fix. PASS on the real main scene after two fixes (V101-D69, stale tooltips). Some layout, long-run and save-downgrade checks ran at `aaf1a182`; the diff between the two does not touch that code. |
+
+NOT_RUN: Windows, a real GPU, a gamepad, a human playthrough. Rendered checks used software rendering on Linux only.
+
+**Save warning, tell the owner before `main` moves:** a build from before W3 (tested with `359ed032`) rejects a save with a learned skill. It renames `profile.json` to `profile.corrupt.json` and `profile.json.bak` to `profile.corrupt.1.json`, and locks the menu. The new build then stays locked too ("Archived v2 candidates require recovery"). The bytes are intact: renaming both files back restores the save. Back up the save folder and do not go back to an older build.
+
+**Next, in order**
+
+1. The owner moves `main` to `handoff/main-local`, then plays a Warrior on Windows.
+2. Small cleanup slice:
+   - `skill_tree_model.gd:95,98`: "Not every class skill works yet" suggests that every profession has some. Use the wording of the chip in `skill_tree_screen.gd:192`.
+   - `test_skill_screen_wiring.gd`, the double-click test: drive `clock_msec` instead of the wall clock.
+   - `menu_screen.gd`: the tooltip "Learn and slot class skills" also shows for professions that cannot learn yet.
+   - Add a test for a skill command refused as busy.
+   - `class_skill_strip.gd`: the bar is red for every resource.
+   - Check whether the arena shifts on `FAILED` for Rank I, when the taller footer goes away (inferred in review, not observed).
+3. Before the next profession, move the auto-cast phase out of `simulation_host.gd` (about 120 lines) beside `ClassAutoCastPolicy`.
+4. Plan wave 4 with the Advisor. Bloodlust needs the conditional modifier N8. Saber and Hammer need a live cross-family swap test. Archer and Wizard need projectile or target-centred class actives. None of these is data only.
+5. Before content uses a status: Burn must not draw a weapon hit, and a hasted enemy windup must keep the warning minimum (V101-D66).
+
+**Open findings, none blocking**
+
+- "Skill queued" stays on the HUD although the request is dropped, unpaid, when its target dies first. Older than wave 3.
+- A fault between the backup rotation and the promotion of a save leaves `profile.json.bak` and `profile.json.tmp` while the notice says "Nothing changed". The next try in the same session repairs it. A restart in that state was not tried.
+- One Tester run saw a click on the weapon active start no cast in its time window; the unchanged rerun passed. Cause not found.
+- The reward step was about 1.3 ms slower at the median with a full build, within the noise between runs. It was already over the 16.7 ms target.
+- War Cry plays the sword swing. Show it to the owner at the playtest.
+
+**Checks:** `python tools/bootstrap/setup.py --engine` in every new worktree, then `python tools/bootstrap/check.py --output <dir outside the repo>`. If a suite hits the 120 s deadline on a loaded machine, re-run it alone; never raise the deadline. A `commit-msg` hook in the cloud image strips the Bifrost and session trailers; it was not bypassed.
+
+## W3 wave 3, batch 1 integrated (2026-12-24, 02:00 UTC). History
+
+Written by a cloud session while batch 2 is in progress. Run `git ls-remote` first: a later commit on a branch wins over this table.
+
+**Start from `integration/w3-rank1`.** Waves 1 and 2 and batch 1 of wave 3 are integrated there. The plan and decisions V101-D55 to D68 are in `docs/v1.0.1/W3_WAVE3_PLAN.md`.
 
 **Owner rules in force (2026-12-24):** the Orchestrator and an Opus Advisor decide design questions themselves, push finished work as it lands, and may merge into `main`. No release, tag, art promotion, branch or worktree deletion. At most 3 Sonnet subagents, 2 with heavy Godot work, one full gate at a time; Answer the owner in Vietnamese; write repository docs in English.
 
 | Branch | Head | State |
 |---|---|---|
 | `main` | see `handoff/main-local` | V101-D60 merges waves 1 and 2. The cloud image's `pre-push` hook blocks a direct push to `main`, so the merge commit is on `handoff/main-local`; `origin/main` stays at `359ed032` until the owner fast-forwards it or merges a pull request. |
-| `integration/w3-rank1` | this commit; code equals `0f393cd4` | Waves 1 and 2. Full gate PASS at `0f393cd4`. |
+| `integration/w3-rank1` | this commit; code equals `7cd71b0f` | Waves 1 and 2, plus W3-07 to W3-10, W3-15 and W3-16. Full gate PASS at `7cd71b0f`. |
+| `task/w3-11-live-binding` | not pushed yet | In progress: learned skills in a real run, `skill_command`. |
+| `task/w3-12-class-cast-view` | `14bd76da` | Review PASS. Tester pending. |
+| `task/w3-13-skill-screen` | `0adf30ea` | Review PASS (round 2). Tester pending. |
 | `task/w3-04-area-actions` | `a6600fe0` | Merged. |
 | `task/w3-05-rank1-play` | `e2b1f05a` | Merged. |
 | `task/w3-04b-typed-status` | `0aaeec46` | Merged. |
@@ -26,6 +82,9 @@ Written by a cloud session. No agent or test is running. Run `git ls-remote` fir
 | Full gate, wave 1 plus `main` | `7b3ce8b5` | PASS, 93 suites, 271 scripts, 2,140 tests |
 | Full gate, W3-04A and W3-05 merged | `556638dc` | PASS, 94 suites, 273 scripts, 2,165 tests |
 | Full gate, W3-04B and W3-06 merged | `0f393cd4` | PASS, 96 suites, 277 scripts, 2,206 tests |
+| Full gate, wave 3 batch 1 | `455e1bcd` | PASS, 97 suites, 288 scripts, 2,280 tests |
+| Full gate, plus W3-16 (run by its Tester) | `7cd71b0f` | PASS, 97 suites, 288 scripts, 2,287 tests |
+| W3-07 to W3-10, W3-15, W3-16 | their merged heads | Review without must-fix and Tester PASS for each |
 | W3-05 Tester | `e2b1f05a` | PASS on 8 criteria, 94 suites, 2,148 tests, own probes to Lv.80 for all five careers |
 | W3-04B review and Tester | `0aaeec46` | No must-fix. PASS on 11 criteria, 95 suites, 2,196 tests; no-status traces equal the base on five scenarios |
 | W3-06 review and Tester | `e9ac1ee4` | No must-fix. PASS, 95 suites, 2,175 tests; 20 Rank I saves written by the base code load unchanged |
@@ -38,15 +97,26 @@ Written by a cloud session. No agent or test is running. Run `git ls-remote` fir
 
 - Player area actions (D52), and a playable Rank I in Areas 01-03 (D54).
 - Typed status: Slow, Burn, Stun, Armor Break, Haste (D53), in `game/domain/combat/status/`. An action authors them in `ActionDef.statuses` or `area_zone_statuses`. No live content uses them yet.
-- `V101ProfileRuntime.menu_skill`: learn, rank up, set and clear a slot. It has no UI caller, and learned skills have no combat effect yet. The save codec now checks learned skills, slots and skill points, which closes W3-05 R2.
+- `V101ProfileRuntime.menu_skill`: learn, rank up, set and clear a slot. It has no UI caller yet. The save codec now checks learned skills, slots and skill points, which closes W3-05 R2.
+
+**What batch 1 of wave 3 added**
+
+- The host can bind up to two class actives, auto-cast them before the weapon active, keep them through a weapon swap and credit mastery (D55, D62 to D64). A manual press goes first (D68). No live character uses this until W3-11.
+- Combat data and compiler for six Warrior skills (D61, D65).
+- Rank I names in the menu, reachable XP bounties, and a free redraw of cards a Rank I character cannot finish (D57 to D59).
 
 **Decision made in this run (orchestrator, reversible):** Stun also drops the impacts that a multi-impact action still owes. Released flights, zones and landed hits stay. Written into D53.
 
 **Next, in order**
 
-1. W3-07, on `task/w3-07-followups`. Small test follow-ups from the W3-04B review: a queued request rejected at start because the actor became stunned (`action_scheduler.gd`), the `ready` flag of the weapon active while stunned, and `test_a_miss_applies_nothing` must assert that a miss happened.
-2. Wave 3 in the batch order of `W3_WAVE3_PLAN.md`: W3-08, W3-09 and W3-10, then W3-11 to W3-13, then W3-14.
-3. Bind before content uses a status:
+1. Finish batch 2 of `W3_WAVE3_PLAN.md`. W3-12 and W3-13 have a review PASS and need a Tester PASS at the heads in the table. W3-11 is being built.
+2. Merge the three into `integration/w3-rank1`, register the suites `V101_LOOP_WARRIOR_VIEW` and `V101_LOOP_SKILL_UI` and the new `V101_LOOP_WARRIOR` scripts, and run the full gate.
+3. W3-14 wires everything together. Hand it these points:
+   - Never open or rebuild the Pack while the skill screen is up: both pull focus back, which could loop forever.
+   - On a refusal call `show_build` first, then `show_notice`.
+   - `show_state` owns the visibility of the HUD strip; hide a parent node instead.
+   - `closed` is emitted after the layer is gone; restore focus by the entry button's name.
+4. Bind before content uses a status:
    - Burn: `enemy_layer.gd` and `fx_layer.gd` treat each pulse as a weapon hit (false slash, early windup release). Branch on `delivery_kind` `burn`.
    - Haste on an enemy: a hasted area windup can fall below the 30-tick warning (45 for bosses) and every cast is then rejected. Settle it first.
 
@@ -54,12 +124,10 @@ Written by a cloud session. No agent or test is running. Run `git ls-remote` fir
 
 **Open findings, none blocking**
 
-- W3-05 R1: an unfinished `armory_trial` card from Base survives promotion and a one-family Rank I character cannot complete it; only a paid reroll clears it. Suggested fix: redraw unreachable cards in `bounty_service.gd` `refill` for Rank I. Check `splash_master` too.
-- W3-06: `_sync_skill_points` calls `V101SkillCatalog.find` per learned skill, which rebuilds node lists on each reward step; build the class tree once. `menu_skill` trusts the caller's `safe_boundary`, like the other menu commands, so the UI must pass the real one. A tampered Base row with skill points still loads, as before.
+- `menu_skill` trusts the caller's `safe_boundary`, like the other menu commands, so the UI must pass the real one. A tampered Base row with skill points still loads, as before.
 - W3-04B: repeated Stun can exceed 30 ticks in total; a Burn whose floor is 0 still deals the minimum 1 damage; a stronger Haste without cast speed drops the cast bonus of a weaker one.
 - `telegraph_layer.gd` drops an enemy warning after the first impact; fix before any enemy gets a multi-impact area. Offsets 1 tick apart collide under a speed bonus and the cast is rejected, so space Hundred/Thousand Fists for the 20000 bps cap.
-- The "VIEW ONLY" Rank I layout in `menu_screen.gd` (about lines 452-461) looks unreachable now; remove it in a later slice.
-- XP-counting bounties in Areas 02 and 03 need about 1.5 to 1.7 times as many kills since the retune.
+- A failed save during the redraw on opening the bounty board shows no notice in the overlay; the next open retries.
 
 **Open owner questions:** the questions of wave 2 are answered by D55 to D59. D67 lists what stays open: EXP reserve release amount, respec price, skill-book and later-area drop rates, the Slingshot Lv.60 signature, and the final look of the skill screen.
 

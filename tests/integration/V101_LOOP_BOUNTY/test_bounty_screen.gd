@@ -3,6 +3,8 @@ extends "res://tests/integration/V101_LOOP_BOUNTY/board_rig.gd"
 ## save without the loop blocks, loaded by the real runtime.
 
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
+const Screen := preload("res://game/presentation/screens/bounty/bounty_screen.gd")
+const Widgets := preload("res://game/presentation/ui/shared/ui_widgets.gd")
 
 var _main: Control
 
@@ -84,3 +86,60 @@ func test_an_old_save_without_loop_blocks_opens_and_draws_its_first_board() -> v
 		game.last_message)
 	assert_eq(game.get_read_model()["bounty_board"]["cards"].size(), 3)
 	assert_eq(_stored_row(game)["loop"]["bounties"]["active"][0]["template"], "armory_trial")
+
+
+## Three active cards, two of which a Sword career can never finish.
+static func _seed_stale_cards(row: Dictionary) -> void:
+	var cards: Array = []
+	for spec: Array in [["armory_trial", {}], ["mastery_drill", {"family": "dagger"}], ["salvager", {}]]:
+		cards.append({"bounty_id": "bty_%d" % (cards.size() + 1), "template": spec[0], "area": "area_01",
+			"params": spec[1], "progress": 0, "target": 60, "state": "active", "reward": {"gold": 1, "cogs": 1}})
+	row["loop"]["bounties"]["serial"] = cards.size()
+	row["loop"]["bounties"]["active"] = cards
+
+
+func _open_and_close(game: MvpGame) -> void:
+	var opener := Button.new()
+	add_child_autofree(opener)
+	var layer := Screen.open(opener, game, Widgets.new())
+	await wait_process_frames(3)
+	(layer.get_node("BountyScreen") as Screen).close()
+	await wait_process_frames(2)
+
+
+## V101-D59: the board is not empty, yet the open redraws what a new Rank I cannot finish.
+func test_opening_redraws_a_promoted_board_once_and_then_writes_nothing() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, func(row: Dictionary) -> void:
+		_seed_stale_cards(row)
+		row["class_id"] = "warrior"
+		row["rank_id"] = "rank_1"
+		row["earned_attribute_points"] = AttributeAllocation.earned_for(30, &"rank_1")
+		row["unspent_attribute_points"] = row["earned_attribute_points"]
+		_area_01_cleared(row))
+	var before: Array = _row(game)["loop"]["bounties"]["active"].duplicate(true)
+	var revision := game._v101.revision()
+	await _open_and_close(game)
+	var after: Array = _stored_row(game)["loop"]["bounties"]["active"]
+	assert_eq(game._v101.revision(), revision + 1)
+	assert_ne(after[0]["bounty_id"], before[0]["bounty_id"])
+	assert_ne(after[1]["bounty_id"], before[1]["bounty_id"])
+	assert_eq(after[2]["bounty_id"], before[2]["bounty_id"])
+	var texts := _stored_texts()
+	await _open_and_close(game)
+	assert_eq(game._v101.revision(), revision + 1, "nothing left to redraw")
+	assert_eq(_stored_texts(), texts)
+
+
+func test_opening_leaves_a_base_board_and_its_save_alone() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, _seed_stale_cards)
+	var before := _row(game).duplicate(true)
+	var revision := game._v101.revision()
+	var texts := _stored_texts()
+	await _open_and_close(game)
+	assert_eq(game._v101.revision(), revision)
+	assert_eq(_row(game), before)
+	assert_eq(_stored_texts(), texts)

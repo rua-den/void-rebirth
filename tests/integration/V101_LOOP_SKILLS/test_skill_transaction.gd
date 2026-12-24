@@ -251,9 +251,15 @@ func test_every_career_saves_reopens_and_continues() -> void:
 	for profession: StringName in CAREERS:
 		var active: StringName = CAREERS[profession][1]
 		var game := _rank1(profession)
-		_ok(game, &"learn", active)
-		_ok(game, &"rank_up", active)
-		_ok(game, &"set_slot", active, 0)
+		# V101-D61: only a skill with a live combat definition can be learned.
+		var live := ClassSkillCompiler.has_live_definition(active)
+		assert_eq(live, profession == &"warrior", str(profession))
+		if live:
+			_ok(game, &"learn", active)
+			_ok(game, &"rank_up", active)
+			_ok(game, &"set_slot", active, 0)
+		else:
+			_refused(game, SkillLoadoutTransaction.NOT_AVAILABLE, &"learn", active)
 		var accepted := game._v101.snapshot()
 		game = _reopen()
 		assert_eq(game._v101.snapshot(), accepted, str(profession))
@@ -266,9 +272,9 @@ func test_every_career_saves_reopens_and_continues() -> void:
 		assert_gt(int(_row(game)["exp"]), exp, "rewards still publish: " + profession)
 		assert_true(game.return_to_menu().accepted, game.last_message)
 		game = _reopen()
-		assert_eq(_row(game)["learned_skills"], {String(active): 2})
-		assert_eq(_row(game)["skill_loadout"], [String(active)])
-		assert_eq(_row(game)["skill_points"], 8)
+		assert_eq(_row(game)["learned_skills"], {String(active): 2} if live else {})
+		assert_eq(_row(game)["skill_loadout"], [String(active)] if live else [])
+		assert_eq(_row(game)["skill_points"], 8 if live else 10)
 		_close()
 		_wipe()
 
@@ -303,6 +309,22 @@ func test_a_level_up_after_learning_commits_earned_minus_spent_and_stats_do_not_
 	game = _reopen()
 	assert_eq(_row(game)["level"], 41)
 	assert_eq(_row(game)["skill_points"], 6)
+
+
+## Areas 04-08 are still reserved, so no clear can add a point yet: a stale in-memory value
+## shows that the completion recomputes it from the level and the learned skills.
+func test_a_conquest_completion_recomputes_the_skill_points() -> void:
+	if not _guard():
+		return
+	var game := _rank1(&"warrior")
+	_ok(game, &"learn", &"warrior_war_cry")
+	_ok(game, &"rank_up", &"warrior_war_cry")
+	_ok(game, &"rank_up", &"warrior_war_cry")
+	game._v101._profile["characters"]["char_1"]["skill_points"] = 0
+	var revision := game._v101.revision()
+	game._v101.note_conquest_completion(game._v101.selected_attempt_counter(), 1)
+	assert_eq(game._v101.revision(), revision + 1, "the completion published")
+	assert_eq(_row(game)["skill_points"], 6, "10 earned, 4 spent")
 
 
 func test_tampered_rows_are_refused_and_never_written() -> void:
@@ -342,6 +364,15 @@ func test_tampered_rows_are_refused_and_never_written() -> void:
 			row["skill_loadout"].append("warrior_rending_slash"),
 		"slot not learned": func(row: Dictionary) -> void:
 			row["skill_loadout"] = ["warrior_earthsplitter"],
+		"string rank": func(row: Dictionary) -> void:
+			row["learned_skills"]["warrior_war_cry"] = "5",
+		# Truncated to the stored rank 5 this row would be valid.
+		"fractional rank": func(row: Dictionary) -> void:
+			row["learned_skills"]["warrior_war_cry"] = 5.5,
+		"world as text": func(row: Dictionary) -> void:
+			row["world_progress"] = "area_01",
+		"world as list": func(row: Dictionary) -> void:
+			row["world_progress"] = [],
 	}
 	var disk := _bytes()
 	for label: String in cases:
@@ -349,6 +380,9 @@ func test_tampered_rows_are_refused_and_never_written() -> void:
 		cases[label].call(bad["characters"]["char_1"])
 		assert_false(store.save_snapshot(SaveSnapshot.create(bad)).succeeded(), label)
 		assert_eq(_bytes(), disk, label)
+		var decoded := V101ProfileSaveCodec.decode(JSON.stringify(bad), game._v101._catalog,
+			V101SkillCatalog.save_projection())
+		assert_false(decoded["diagnostics"].is_valid(), "decode: " + label)
 	# The same bytes on disk are not loaded either.
 	var forged := good.duplicate(true)
 	forged["characters"]["char_1"]["skill_points"] = 41

@@ -74,6 +74,9 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		reserved_this_tick[key] = true
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
+		# V101-D62: a self-cast has no delivery; the host applies its statuses.
+		if release.definition != null and release.definition.delivery_kind == ActionDef.SELF:
+			continue
 		if not _valid_release(release, tick):
 			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
 			continue

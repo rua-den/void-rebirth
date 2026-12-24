@@ -8,7 +8,7 @@ const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.V101_DIRECTORY, "user://saves/"]
 const DESIGN := Vector2i(1920, 1080)
-const WARNING := "The character keeps playing Areas 01-03 with its class weapons. Class skills are not available yet. Tap Cancel to stay Base."
+const WARNING := "Rank I can play Areas 01-03 with its class weapons. Some Warrior skills work now. Skill points cannot be refunded yet. Tap Cancel to stay Base."
 
 var _view: SubViewport
 var _main: Control
@@ -174,7 +174,7 @@ func _click_step(node_name: String) -> bool:
 func _assert_visible_warning(physical_size: Vector2i) -> void:
 	assert_eq(_view.size, physical_size)
 	assert_eq(_main.get_viewport_rect().size, Vector2(DESIGN))
-	var warning := _control("FirstAdvancementReadOnlyWarning") as Label
+	var warning := _control("FirstAdvancementWarning") as Label
 	assert_not_null(warning)
 	if warning == null:
 		return
@@ -182,7 +182,7 @@ func _assert_visible_warning(physical_size: Vector2i) -> void:
 	assert_false(warning.text.contains("view-only"), "Rank I stays playable (V101-D54).")
 	assert_gt(warning.get_line_count(), 0)
 	assert_eq(warning.get_visible_line_count(), warning.get_line_count(), "Full translated warning fits.")
-	for name: String in ["FirstAdvancementReadOnlyWarning", "CancelFirstAdvancement", "ConfirmFirstAdvancement"]:
+	for name: String in ["FirstAdvancementWarning", "CancelFirstAdvancement", "ConfirmFirstAdvancement"]:
 		var control := _control(name)
 		assert_not_null(control, name)
 		if control != null:

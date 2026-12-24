@@ -177,7 +177,8 @@ func apply_typed_action_event(row: Dictionary) -> bool:
     _last_typed_action_id = sequence
     _typed_action = row.duplicate()
     var aim: Variant = row.get("target_position",Vector2.INF)
-    if aim is Vector2:
+    # A self-cast aims at its own caster: there is no side to turn to.
+    if aim is Vector2 and int(row.get("target_id",-1))!=actor_ref.actor_id:
         _facing = resolved_target_facing(aim)
         _apply_facing()
     _apply_pose()

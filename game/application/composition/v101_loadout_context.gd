@@ -56,3 +56,8 @@ var mastery_attempt_id: int = 0
 ## Passive rows represent the resolved eligible weapon passive, not all known skills.
 var family_rules: Dictionary = {}
 var family_passives: Dictionary = {}
+## Committed Rank I skills of this character; all empty for Base. `skill_tree` is the
+## profession's authored nodes, `skill_loadout` the slotted ids in order.
+var skill_tree: Array[SkillNodeDef] = []
+var learned_skills: Dictionary = {}
+var skill_loadout: Array = []

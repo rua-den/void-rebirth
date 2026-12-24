@@ -411,6 +411,8 @@ func get_read_model() -> Dictionary:
 	}
 	if typed:
 		model.merge(_v101.menu_projection(), true)
+		model.merge(class_skill_status(), true)
+		model["skill_build"] = _v101.skill_build() if app_state == AppState.MENU else {}
 		model["v101"] = true
 		model["time_scale_options"] = FixedStepAccumulator.supported_time_scales(true)
 		model["exp_scale"] = ProgressionRecord.POINTS_X100_SCALE
@@ -952,7 +954,7 @@ func _prepare_live_playtest_binding(paired: V101W2PlaytestPolicy.BoundLoadout,
 	var host := session.host()
 	if paired != null and paired.actions.size() == 2 and source != null and source.actor().equals(_player):
 		var normal := paired.actions[0]
-		var token := host.prepare_weapon_rebind(_player, paired.actions, normal.action_id,
+		var token := host.prepare_weapon_rebind(_player, paired.actions + paired.class_actions, normal.action_id,
 			paired.family == previous, paired.primary, paired.final_stats, paired.mastery)
 		if token != null:
 			return _finish_live_playtest_binding.bind(host, _player.duplicate_ref(), token, source,
@@ -1050,6 +1052,51 @@ func _allocate_base_attribute(attribute: StringName, character: StringName, revi
 	last_message = "Attribute point allocated"
 	_publish_state()
 	return _accept()
+
+
+## Skill commands (menu only): &"learn" and &"rank_up" (slot -1), &"set_slot" and
+## &"clear_slot" (slot 0 or 1; empty skill id to clear). `scope` is {character_id,
+## profile_revision} of the read model the player acted on.
+func skill_command(operation: StringName, skill_id: StringName, slot: int, scope: Dictionary) -> Dictionary:
+	return _run_lifecycle_command(func() -> Dictionary: return _skill_command(operation, skill_id, slot, scope))
+
+
+func _skill_command(operation: StringName, skill_id: StringName, slot: int, scope: Dictionary) -> Dictionary:
+	const COMMAND := &"skill"
+	var character: Variant = scope.get("character_id")
+	var revision: Variant = scope.get("profile_revision")
+	if (_v101 == null or _v101_store_conflict or not _initialized
+			or not (character is String or character is StringName) or not revision is int):
+		return _reject(COMMAND, &"not_available")
+	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
+		return _reject(COMMAND, &"confirmation_pending")
+	var diag := ValidationResult.new()
+	if not _v101.menu_skill(operation, skill_id, slot, StringName(character), revision,
+			app_state == AppState.MENU, diag):
+		return _v101_rejection(COMMAND, diag)
+	save_notice = ""
+	last_message = "Skills updated"
+	_publish_state()
+	return _accept()
+
+
+## {class_resource: {id, amount_x100, capacity_x100}, class_slots: [{skill_id, cost_x100,
+## cooldown_remaining, cooldown_total, ready}]} of the live actor, both empty without a pool.
+## As for the weapon active, nothing is ready while paused or between waves.
+func class_skill_status() -> Dictionary:
+	var resource := {}
+	var slots: Array[Dictionary] = []
+	var amount := session.host().class_resource_amount(_player) if _v101 != null else -1
+	if amount >= 0:
+		var row := V101ClassCatalog.resource_row(_v101.selected_class())
+		resource = {"id": String(row[&"resource_id"]), "amount_x100": amount,
+			"capacity_x100": int(row[&"capacity_x100"])}
+		var halted := _paused or director.run.phase != ConquestRun.Phase.WAVE
+		for status: Dictionary in session.host().class_action_status(_player):
+			var slot := status.duplicate()
+			slot["ready"] = bool(slot["ready"]) and not halted
+			slots.append(slot)
+	return {"class_resource": resource, "class_slots": slots}
 
 
 ## Bounty Board commands (menu only): &"draw", &"claim", &"reroll", &"open_chest".
@@ -1419,10 +1466,11 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	_paused = false
 	var spawn: ActorSpawn
 	var controller_policy: StringName = selected_class_id
+	var paired: V101W2PlaytestPolicy.BoundLoadout
 	if _v101 != null:
 		var level := int(_v101.selected_row().get("level", 1))
 		if _v101.uses_w2_playtest():
-			var paired := _v101.playtest_binding(diagnostics, session.attempt_id())
+			paired = _v101.playtest_binding(diagnostics, session.attempt_id())
 			if paired != null:
 				spawn = paired.player_spawn(_v101.selected_id(), level, arena_definition.player_start)
 				controller_policy = &"w1_wand" if paired.actions[0].delivery_kind == ActionDef.PROJECTILE else &"warrior"
@@ -1441,7 +1489,7 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 		return _abort_attempt_start()
 	_run_character_id = spawn.character_id
 	_player = session.register_player(spawn, null, diagnostics)
-	if _player.is_none():
+	if _player.is_none() or (paired != null and not paired.register_class_pool(session.host(), _player)):
 		return _abort_attempt_start()
 	if not _player_source_factory.is_valid():
 		return _abort_attempt_start()

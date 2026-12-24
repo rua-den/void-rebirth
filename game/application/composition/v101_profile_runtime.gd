@@ -81,6 +81,7 @@ var _rank1_transaction_active := false
 # scope may mark its existing prefix; later active-wave appends stay outside it.
 var _closed_receipt_prefix: int = 0
 var _floor := FloorLoot.new()
+var _skill_trees: Dictionary = {} # profession -> its authored nodes, built once
 
 
 ## Composition injects the same validated item catalog it used to bind the store.
@@ -383,15 +384,17 @@ func menu_allocate_attribute(attribute: StringName, expected_character: StringNa
 
 
 ## One Rank I skill command (SkillLoadoutTransaction) at the same durable boundary: points,
-## ranks and slots are published only after they are saved.
+## ranks and slots are published only after they are saved. Refusal order: safe boundary,
+## character, revision, then the transaction's reasons.
 func menu_skill(operation: StringName, skill_id: StringName, slot: int, expected_character: StringName,
 		expected_revision: int, safe_boundary: bool, diag: ValidationResult) -> bool:
 	_settle()
-	if not _check_menu(expected_revision, safe_boundary, diag):
-		return false
-	if not uses_w2_reward_playtest() or expected_character != selected_id() or not has_selected_playable():
+	if safe_boundary and (not uses_w2_reward_playtest() or expected_character != selected_id()
+			or not has_selected_playable()):
 		diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "skills",
 			"Skills require the selected playable character in the rewarded playtest.")
+		return false
+	if not _check_menu(expected_revision, safe_boundary, diag):
 		return false
 	var staged := SkillLoadoutTransaction.stage(_stored_row(), operation, skill_id, slot)
 	if not staged.accepted:
@@ -400,6 +403,31 @@ func menu_skill(operation: StringName, skill_id: StringName, slot: int, expected
 	var candidate := _profile.duplicate(true)
 	candidate["characters"][String(expected_character)] = staged.row
 	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
+## W3-11 read model of the selected Rank I character's build; empty for any other.
+func skill_build() -> Dictionary:
+	if not has_selected_playable():
+		return {}
+	var row := _stored_row()
+	if not _is_rank1(row):
+		return {}
+	return {"profession": String(row["class_id"]), "level": int(row["level"]),
+		"points": int(row["skill_points"]), "learned": row["learned_skills"],
+		"loadout": row["skill_loadout"],
+		"available": SkillLoadoutTransaction.available(_skill_tree(StringName(row["class_id"]))),
+		"revision": _revision}
+
+
+## The selected row's class id without copying the row (read on every HUD refresh).
+func selected_class() -> StringName:
+	return StringName(_profile.get("characters", {}).get(String(selected_id()), {}).get("class_id", ""))
+
+
+func _skill_tree(profession: StringName) -> Array[SkillNodeDef]:
+	if not _skill_trees.has(profession):
+		_skill_trees[profession] = V101SkillCatalog.for_class(profession)
+	return _skill_trees[profession]
 
 
 ## An equipped/Pack weapon on any playable Base, or a withdrawable Stash weapon,
@@ -1651,15 +1679,11 @@ static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
 
 
 ## V101-D50: skill points are derived, so a Rank I row always holds earned minus spent.
-static func _sync_skill_points(row: Dictionary) -> void:
+func _sync_skill_points(row: Dictionary) -> void:
 	if not _is_rank1(row):
 		return
-	var spent := 0
-	var learned: Dictionary = row["learned_skills"]
-	for id: String in learned:
-		var node := V101SkillCatalog.find(StringName(id))
-		if node != null:
-			spent += maxi(0, node.cost_to_reach(int(learned[id])))
+	var spent := SkillPointLedger.spent_for(
+		_skill_tree(StringName(row["class_id"])), row["learned_skills"])
 	row["skill_points"] = maxi(0, SkillPointLedger.earned_for(int(row["level"]),
 		AttributeAllocation.RANK_1, V101ProfileSaveCodec.cleared_area_ids(row["world_progress"])) - spent)
 
@@ -1994,6 +2018,10 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_a
 		int(row["unspent_attribute_points"]), diag)
 	if context.allocation == null:
 		return null
+	if _is_rank1(row):
+		context.skill_tree = _skill_tree(context.class_id)
+		context.learned_skills = row["learned_skills"].duplicate()
+		context.skill_loadout = row["skill_loadout"].duplicate()
 	if _w2_playtest != null:
 		context.w2_playtest = _w2_playtest
 		if _w2_mastery_binding_enabled:

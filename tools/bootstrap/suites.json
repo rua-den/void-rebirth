@@ -449,7 +449,9 @@
       "id": "V101_LOOP_AUTOSKILL",
       "scripts": [
         "tests/unit/V101_LOOP_AUTOSKILL/test_auto_skill_policy.gd",
-        "tests/integration/V101_LOOP_AUTOSKILL/test_auto_skill_game_path.gd"
+        "tests/integration/V101_LOOP_AUTOSKILL/test_auto_skill_game_path.gd",
+        "tests/unit/V101_LOOP_AUTOSKILL/test_class_auto_cast_policy.gd",
+        "tests/integration/V101_LOOP_AUTOSKILL/test_class_auto_cast_host.gd"
       ]
     },
     {
@@ -535,7 +537,10 @@
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_host.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_hold_range.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd",
-        "tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd"
+        "tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_self_cast.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_class_active_rebind.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_class_active_mastery.gd"
       ]
     },
     {
@@ -740,7 +745,8 @@
         "tests/integration/V101_LOOP_BOUNTY/test_bounty_runtime.gd",
         "tests/integration/V101_LOOP_BOUNTY/test_bounty_screen.gd",
         "tests/integration/V101_LOOP_BOUNTY/test_first_clear_item.gd",
-        "tests/unit/V101_LOOP_BOUNTY/test_bounty_board.gd"
+        "tests/unit/V101_LOOP_BOUNTY/test_bounty_board.gd",
+        "tests/unit/V101_LOOP_BOUNTY/test_bounty_service.gd"
       ]
     },
     {
@@ -781,7 +787,8 @@
     {
       "id": "V101_LOOP_RANK1",
       "scripts": [
-        "tests/integration/V101_LOOP_RANK1/test_rank1_play.gd"
+        "tests/integration/V101_LOOP_RANK1/test_rank1_play.gd",
+        "tests/integration/V101_LOOP_RANK1/test_rank1_labels.gd"
       ]
     },
     {
@@ -789,13 +796,48 @@
       "scripts": [
         "tests/unit/V101_LOOP_STATUS/test_status_def.gd",
         "tests/unit/V101_LOOP_STATUS/test_actor_statuses.gd",
-        "tests/integration/V101_LOOP_STATUS/test_status_host.gd"
+        "tests/integration/V101_LOOP_STATUS/test_status_host.gd",
+        "tests/integration/V101_LOOP_STATUS/test_stun_owed_impacts.gd"
       ]
     },
     {
       "id": "V101_LOOP_SKILLS_TX",
       "scripts": [
         "tests/integration/V101_LOOP_SKILLS/test_skill_transaction.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_WARRIOR",
+      "scripts": [
+        "tests/unit/V101_LOOP_WARRIOR/test_warrior_skill_data.gd",
+        "tests/unit/V101_LOOP_WARRIOR/test_class_skill_compiler.gd",
+        "tests/unit/V101_LOOP_WARRIOR/test_skill_data_variant.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_iron_skin_binding.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_availability.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_command.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_live_binding.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_weapon_swap.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_WARRIOR_VIEW",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_WARRIOR_VIEW/test_class_cast_view.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_WARRIOR_PLAY",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_WARRIOR/test_skill_screen_wiring.gd",
+        "tests/scenarios/V101_LOOP_WARRIOR/test_warrior_play.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_SKILL_UI",
+      "scripts": [
+        "tests/unit/V101_LOOP_SKILL_UI/test_class_skill_strip.gd",
+        "tests/unit/V101_LOOP_SKILL_UI/test_skill_build_model.gd",
+        "tests/unit/V101_LOOP_SKILL_UI/test_skill_build_screen.gd"
       ]
     }
   ]

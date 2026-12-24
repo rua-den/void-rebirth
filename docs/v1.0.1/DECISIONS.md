@@ -77,8 +77,10 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 | V101-D65 | Branch synergy is x1.15, floored, on damage coefficients and self-cast Haste. |
 | V101-D66 | Burn draws no weapon hit; hasted enemy windups are clamped to the warning minimum. Due before first use. |
 | V101-D67 | Slow never slows attacks; the other older W3 questions stay open. |
+| V101-D68 | A valid manual weapon-active press replaces an unstarted automatic request; a refused press changes nothing. |
+| V101-D69 | After an accepted Learn or Rank up, further upgrade presses are ignored for 400 ms. |
 
-V101-D55 to D67: [W3 wave 3 plan](W3_WAVE3_PLAN.md). V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).
+V101-D55 to D69: [W3 wave 3 plan](W3_WAVE3_PLAN.md). V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).
 
 ## Locked roster
 | Profession | Trial family (Base) | Additional profession families |

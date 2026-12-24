@@ -34,6 +34,8 @@ var action_sequence: int = 0
 var impact_index: int = -1
 var action_def_id: StringName = &""
 var origin_family_id: StringName = &""
+## ActionDef category of the action; projected on start rows only.
+var action_category: StringName = &""
 var delivery_kind: StringName = &""
 var start_tick: int = -1
 var release_tick: int = -1
