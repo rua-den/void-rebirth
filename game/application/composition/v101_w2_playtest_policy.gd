@@ -28,6 +28,8 @@ class StarterRow extends RefCounted:
 class BoundLoadout extends RefCounted:
 	var family: StringName = &""
 	var actions: Array[ActionDef] = []
+	## Slotted class actives in slot order, compiled for `family` (V101-D64). Empty for Base.
+	var class_actions: Array[ActionDef] = []
 	var rows: Array[TypedStatContribution] = []
 	var primary: EffectivePrimarySnapshot
 	var final_stats: StatBlock
@@ -37,7 +39,9 @@ class BoundLoadout extends RefCounted:
 	func player_spawn(character: StringName, level: int, position: Vector2) -> ActorSpawn:
 		if (not V101ItemTemplate.valid_id(character) or primary == null or primary.family_id() != family
 				or (mastery != null and not mastery.valid_for(primary, level))
-				or actions.size() != 2 or actions[0].origin_family_id != family or actions[1].origin_family_id != family):
+				or actions.size() != 2 or actions[0].origin_family_id != family or actions[1].origin_family_id != family
+				or class_actions.any(func(action: ActionDef) -> bool:
+					return action.category != ActionDef.CLASS_ACTIVE or action.origin_family_id != family)):
 			return null
 		var spawn := ActorSpawn.new()
 		spawn.team = Combatant.Team.PLAYER
@@ -54,7 +58,22 @@ class BoundLoadout extends RefCounted:
 			spawn.w2_mastery = mastery.duplicate_stamp()
 		spawn.normal_action_id = actions[0].action_id
 		spawn.action_definitions = [actions[0].duplicate_def(), actions[1].duplicate_def()]
+		for action: ActionDef in class_actions:
+			spawn.action_definitions.append(action.duplicate_def())
 		return spawn
+
+	## The class resource pool and slots of the spawned actor, before its first tick. A class
+	## character has the pool even with no slotted skill; Base registers nothing.
+	func register_class_pool(host: SimulationHost, actor: ActorRef) -> bool:
+		if not V101ClassCatalog.has_class(class_id):
+			return true
+		var rule := ClassResourceRule.from_row(V101ClassCatalog.resource_row(class_id))
+		var ids: Array[StringName] = []
+		for action: ActionDef in class_actions:
+			ids.append(action.action_id)
+		return rule != null and host.register_class_actions(actor, AttributeAllocation.RANK_1, ids,
+			rule.resource_id, rule.capacity_x100, rule.initial_x100, rule.regen_x100,
+			rule.regen_interval_ticks, rule)
 
 
 var _uses_reward_namespace := false
