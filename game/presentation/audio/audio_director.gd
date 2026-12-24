@@ -53,6 +53,8 @@ var _music_levels: Dictionary = {}
 var _area: StringName = DEFAULT_AREA
 var _boss_music: bool = false
 var _defeated: bool = false
+## One victory fanfare per run: later boss kills (farm cycles) keep the music going.
+var _fanfare_done: bool = false
 var _stinger: StringName = &""
 var _stinger_left: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -553,7 +555,8 @@ func _cue_death(row: Dictionary) -> void:
 	elif _boss_id >= 0 and actor_id == _boss_id:
 		_start(&"boss_death", "death")
 		_boss_music = false
-		if not _defeated:
+		if not _defeated and not _fanfare_done:
+			_fanfare_done = true
 			_play_stinger(&"victory")
 	else:
 		_start(&"enemy_death", "death")
@@ -630,7 +633,7 @@ func _start(cue: StringName, source: String, ui: bool = false, pitch_base: float
 	slot.player.pitch_scale = pitch
 	slot.player.volume_db = db
 	slot.player.stream_paused = false
-	if slot.player.is_inside_tree():
+	if _audible(slot.player):
 		slot.player.play()
 	return true
 
@@ -669,6 +672,7 @@ func _release(voice: _Voice) -> void:
 
 
 func _purge_voices() -> void:
+	_fanfare_done = false
 	for voice: _Voice in _voices:
 		if voice.active:
 			_release(voice)
@@ -688,13 +692,19 @@ func _stop_all_players() -> void:
 			player.stop()
 
 
+## Nothing is started on the Dummy driver (headless, or no audio device): it is inaudible, and
+## playbacks still queued at quit are reported by the engine as leaked resources.
+static func _audible(player: AudioStreamPlayer) -> bool:
+	return player.is_inside_tree() and AudioServer.get_driver_name() != "Dummy"
+
+
 func _play_stinger(track: StringName) -> void:
 	_stop_stinger()
 	var player: AudioStreamPlayer = _music_players[track]
 	_stinger = track
 	_stinger_left = player.stream.get_length()
 	player.volume_db = 0.0
-	if player.is_inside_tree():
+	if _audible(player):
 		player.play()
 
 
@@ -728,5 +738,5 @@ func _update_music(dt: float) -> void:
 				player.stop()
 			continue
 		player.volume_db = MUSIC_DB + trim + linear_to_db(sin(level * PI * 0.5))
-		if not player.playing and player.is_inside_tree():
+		if not player.playing and _audible(player):
 			player.play()
