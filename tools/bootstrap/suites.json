@@ -833,6 +833,21 @@
       ]
     },
     {
+      "id": "V101_LOOP_BRAWLER",
+      "scripts": [
+        "tests/unit/V101_LOOP_BRAWLER/test_brawler_skill_combat.gd",
+        "tests/unit/V101_LOOP_BRAWLER/test_brawler_skill_data.gd",
+        "tests/integration/V101_LOOP_BRAWLER/test_brawler_live.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_BRAWLER_VIEW",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_BRAWLER_VIEW/test_enemy_flash_cap.gd",
+        "tests/scenarios/V101_LOOP_BRAWLER_VIEW/test_gloves_class_cast_view.gd"
+      ]
+    },
+    {
       "id": "V101_LOOP_SKILL_UI",
       "scripts": [
         "tests/unit/V101_LOOP_SKILL_UI/test_class_skill_strip.gd",
