@@ -77,6 +77,8 @@ var tiles: Array[Tile] = []
 var name_label: Label
 var amount_label: Label
 var bar: ProgressBar
+var _seen_resource: Dictionary = {}
+var _seen_slots: Array = []
 
 
 func _init() -> void:
@@ -118,8 +120,14 @@ func _init() -> void:
 
 ## `class_resource` is {id, amount_x100, capacity_x100}; `class_slots` lists
 ## {skill_id, cost_x100, cooldown_remaining, cooldown_total, ready} in slot order.
-## Safe to call every frame: nothing is redrawn while the views are unchanged.
+## Safe to call every frame: unchanged inputs return at once. The starting state (no pool, no
+## slots) is the hidden strip.
 func show_state(class_resource: Dictionary, class_slots: Array) -> void:
+	if class_resource == _seen_resource and class_slots == _seen_slots:
+		return
+	# Copies, so a caller that updates its dictionaries in place is still seen.
+	_seen_resource = class_resource.duplicate(true)
+	_seen_slots = class_slots.duplicate(true)
 	var next := view(class_resource, class_slots)
 	visible = next["visible"]
 	if not visible:

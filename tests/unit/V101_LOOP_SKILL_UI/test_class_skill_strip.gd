@@ -57,3 +57,20 @@ func test_control_follows_the_read_model_and_hides_without_a_pool() -> void:
 	assert_eq(strip.focus_mode, Control.FOCUS_NONE)
 	strip.show_state({}, [])
 	assert_false(strip.visible)
+
+
+func test_equal_inputs_return_before_any_work() -> void:
+	var strip: Strip = autofree(Strip.new())
+	add_child(strip)
+	var resource := _rage(3050)
+	var slots := [_slot("warrior_war_cry", 3000)]
+	strip.show_state(resource, slots)
+	strip.amount_label.text = "untouched"
+	strip.show_state(resource.duplicate(), slots.duplicate(true))
+	assert_eq(strip.amount_label.text, "untouched")
+	resource["amount_x100"] = 4000
+	strip.show_state(resource, slots)
+	assert_eq(strip.amount_label.text, "40 / 100", "an in-place change is still seen")
+	slots[0]["cooldown_remaining"] = 60
+	strip.show_state(resource, slots)
+	assert_eq(strip.tiles[0].view["state"], Strip.COOLDOWN)

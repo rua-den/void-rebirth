@@ -196,6 +196,94 @@ func test_a_second_open_returns_the_same_layer() -> void:
 	assert_eq(_view.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer), [layer])
 
 
+func _noticed(screen: Control) -> String:
+	var label := _find(screen, "CommandNotice") as Label
+	return "" if label == null else label.text
+
+
+func test_a_refusal_notice_changes_nothing_else_and_lasts_until_another_revision() -> void:
+	var screen := await _open(_warrior_50())
+	_action("ui_accept")
+	await wait_frames(1)
+	var holder := _focused()
+	var before: Dictionary = screen.projection().duplicate(true)
+	var rect := (_find(screen, "Branches") as Control).get_global_rect()
+	screen.show_notice("Skill points changed. Try again.")
+	await wait_frames(1)
+	assert_eq(_noticed(screen), "Skill points changed. Try again.")
+	assert_true((_find(screen, "CommandNotice") as Label).is_visible_in_tree())
+	assert_eq(_focused(), holder)
+	assert_eq(screen.projection(), before)
+	assert_eq((_find(screen, "Branches") as Control).get_global_rect(), rect)
+	screen.show_notice("Your progress could not be saved, so the change was not applied. "
+		+ "Free some disk space and try again.")
+	await wait_frames(2)
+	assert_eq((_find(screen, "Branches") as Control).get_global_rect(), rect, "two lines move nothing")
+	assert_eq(_clipped(screen, SIZES[0]).filter(func(s: String) -> bool: return s.begins_with("outside")), [])
+	screen.show_notice("Skill points changed. Try again.")
+	screen.show_build(_warrior_50())
+	assert_eq(_noticed(screen), "Skill points changed. Try again.", "same revision keeps it")
+	var next := _warrior_50()
+	next["revision"] = 5
+	screen.show_build(next)
+	assert_eq(_noticed(screen), "", "another revision clears it")
+	screen.show_notice("Refused")
+	screen.show_notice("")
+	assert_eq(_noticed(screen), "")
+
+
+func test_focus_taken_behind_the_overlay_comes_back() -> void:
+	var screen := await _open(_warrior_50())
+	_action("ui_accept")
+	await wait_frames(1)
+	var holder := _focused()
+	var rebuilt := Button.new()
+	_view.add_child(rebuilt)
+	rebuilt.grab_focus()
+	await wait_frames(2)
+	assert_eq(_focused(), holder)
+	assert_true(screen.is_ancestor_of(_focused()))
+
+
+func test_a_higher_overlay_keeps_its_focus() -> void:
+	await _open(_warrior_50())
+	var above := CanvasLayer.new()
+	above.layer = 50
+	_view.add_child(above)
+	var button := Button.new()
+	above.add_child(button)
+	button.grab_focus()
+	await wait_frames(3)
+	assert_eq(_focused(), button)
+
+
+func test_closed_comes_after_the_layer_is_gone_and_respects_its_focus() -> void:
+	var screen := await _open(_warrior_50())
+	_opener.free()
+	var replacement := Button.new()
+	_view.add_child(replacement)
+	var seen: Array = []
+	screen.closed.connect(func() -> void:
+		# Recorded as facts now: a freed object would compare equal to null later.
+		seen.append(_view.find_child("SkillBuildScreen", true, false) == null)
+		seen.append(_focused() == null)
+		replacement.grab_focus())
+	screen.close()
+	await wait_frames(3)
+	assert_eq(seen, [true, true], "no layer and no focus held when closed is emitted")
+	assert_eq(_focused(), replacement)
+
+
+func test_close_leaves_focus_to_whoever_already_holds_it() -> void:
+	var screen := await _open(_warrior_50())
+	var other := Button.new()
+	_view.add_child(other)
+	screen.closed.connect(other.grab_focus)
+	screen.close()
+	await wait_frames(3)
+	assert_eq(_focused(), other)
+
+
 func _clipped(screen: Control, size: Vector2i) -> Array:
 	var bad: Array = []
 	var bounds := Rect2(Vector2.ZERO, Vector2(size))

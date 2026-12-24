@@ -4,6 +4,10 @@ extends RefCounted
 ## and SkillNodeDef; the reason of a locked command is the stable reason of a dry run on a
 ## restored SkillPointLedger / SkillLoadoutRules; effect numbers come only from
 ## V101SkillCombatCatalog. The input is never mutated and no command is applied.
+##
+## Contract of `available`: every skill of the profession that has a live combat definition,
+## learned ones included, and not filtered by level, branch points or unspent points. Those
+## gates are added here from the ledger.
 
 const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
@@ -128,7 +132,9 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 			reason = _spend_text(spend.reason, node, cost, context["points"])
 	var slots: Array[Dictionary] = []
 	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
-		slots.append(_slot_action(node, context, index, valid))
+		# An unavailable skill says only that; slot advice about it would be noise.
+		slots.append({"enabled": false, "reason": ""} if rank == 0 and not context["available"].has(id)
+			else _slot_action(node, context, index, valid))
 	return {"id": node.skill_id, "name": skill_name(node.skill_id), "kind": node.kind, "row": node.row,
 		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
 		"can_upgrade": reason.is_empty(), "reason": reason, "slots": slots,
@@ -205,7 +211,7 @@ static func effect_text(skill_id: StringName, rank: int) -> String:
 	# V101-D65: actives only, on damage and on a self-cast's Haste.
 	if row["type"] == V101SkillCombatCatalog.ACTION:
 		text += "\n%s is %s stronger with a %s equipped." % [
-			"Damage" if row.has("coefficient_bps") else "Haste",
+			"Damage" if row.has("coefficient_bps") else "Attack speed bonus",
 			percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS),
 			SkillFacts.family_name(V101SkillCatalog.find(skill_id).synergy_family_id)]
 	return text

@@ -1,9 +1,10 @@
 extends Control
 ## W3-13: Rank I skill build overlay. It shows the projection of the last `skill_build` read
 ## model and emits `skill_command`; it applies nothing itself, so a refused command changes
-## nothing until the owner calls `show_build` with the next model. Keyboard and gamepad: arrows
-## move between cards and buttons, accept on a card jumps to its actions, cancel steps back and
-## then closes.
+## nothing until the owner calls `show_build` with the next model; the owner reports a refusal
+## with `show_notice`. Keyboard and gamepad: arrows move between cards and buttons, accept on a
+## card jumps to its actions, cancel steps back and then closes. Focus taken by the screen
+## behind the overlay comes back to it.
 
 signal skill_command(operation: StringName, skill_id: StringName, slot: int)
 signal closed
@@ -43,6 +44,10 @@ var _slot_reason: Label
 var _slot_names: Array[Label] = []
 var _clear_buttons: Array[Button] = []
 var _close: Button
+var _command_notice: Label
+var _notice_text: String = ""
+var _notice_revision: int = 0
+var _last_focus: Control
 var _tree_key: StringName = &"?"
 
 
@@ -75,6 +80,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_frame()
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	show_build(_build_model)
 	_focus_default.call_deferred()
 
@@ -82,8 +88,11 @@ func _ready() -> void:
 ## Replaces what is shown with the next read model. Focus and selection are kept.
 func show_build(skill_build: Dictionary) -> void:
 	_build_model = skill_build.duplicate(true)
+	if int(_build_model.get("revision", 0)) != _notice_revision:
+		_notice_text = ""
 	if not is_node_ready():
 		return
+	_command_notice.text = _notice_text
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var held := focused != null and is_ancestor_of(focused)
 	_projection = Model.project(_build_model)
@@ -103,6 +112,15 @@ func show_build(skill_build: Dictionary) -> void:
 		_focus_default()
 
 
+## A line for the owner to say why a command was refused. It stays until `show_build` carries
+## another revision, or until an empty text. Nothing else changes and focus does not move.
+func show_notice(text: String) -> void:
+	_notice_text = text
+	_notice_revision = int(_build_model.get("revision", 0))
+	if is_node_ready():
+		_command_notice.text = text
+
+
 func projection() -> Dictionary:
 	return _projection
 
@@ -117,15 +135,22 @@ func select(skill_id: StringName) -> void:
 		_refresh()
 
 
+## Removes the overlay at once, then emits `closed`. The opener takes focus back only when it
+## still exists and nothing else (for example the `closed` handler) holds it.
 func close() -> void:
-	var opener := _opener
+	if not is_inside_tree():
+		return
+	var viewport := get_viewport()
+	if viewport.gui_focus_changed.is_connected(_on_focus_changed):
+		viewport.gui_focus_changed.disconnect(_on_focus_changed)
 	var layer := get_parent()
+	layer.get_parent().remove_child(layer)
+	layer.queue_free()
 	closed.emit()
-	if layer != null:
-		layer.name = LAYER_NAME + "Closing"
-		layer.queue_free()
-	if is_instance_valid(opener) and opener.is_inside_tree() and opener.focus_mode != Control.FOCUS_NONE:
-		opener.grab_focus.call_deferred()
+	if viewport.gui_get_focus_owner() == null and is_instance_valid(_opener) \
+			and not _opener.is_queued_for_deletion() and _opener.is_inside_tree() \
+			and _opener.focus_mode != Control.FOCUS_NONE:
+		_opener.grab_focus()
 
 
 func _input(event: InputEvent) -> void:
@@ -144,6 +169,38 @@ func _focus_default() -> void:
 	var target: Button = _cards.get(_selected, _close)
 	if target != null and target.is_inside_tree():
 		target.grab_focus()
+
+
+func _on_focus_changed(control: Control) -> void:
+	if control == null:
+		return
+	if is_ancestor_of(control):
+		_last_focus = control
+	elif not _is_above(control):
+		_reclaim_focus.call_deferred()
+
+
+## A control of another overlay at this layer or higher keeps the focus: two overlays that
+## both reclaimed it would never stop.
+func _is_above(control: Control) -> bool:
+	var node: Node = control
+	while node != null:
+		if node is CanvasLayer:
+			return (node as CanvasLayer).layer >= (get_parent() as CanvasLayer).layer
+		node = node.get_parent()
+	return false
+
+
+func _reclaim_focus() -> void:
+	if not is_inside_tree():
+		return
+	var holder := get_viewport().gui_get_focus_owner()
+	if holder != null and (is_ancestor_of(holder) or _is_above(holder)):
+		return
+	if is_instance_valid(_last_focus) and _last_focus.focus_mode != Control.FOCUS_NONE:
+		_last_focus.grab_focus()
+	else:
+		_focus_default()
 
 
 # --- construction --------------------------------------------------------------------------------
@@ -170,7 +227,14 @@ func _build_frame() -> void:
 	header.add_child(_widgets.icon_rect("skill_tree", 36.0))
 	header.add_child(_widgets.styled_label("SKILL BUILD", &"HeadingLabel"))
 	_title = _label(header, "Subject", &"BodyLabel")
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Sits in the header's free width and within its height, so a refusal moves nothing.
+	_command_notice = _wrapped(header, "CommandNotice", &"BodyLabel", 16)
+	_command_notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_command_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_command_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_command_notice.max_lines_visible = 2
+	_command_notice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_command_notice.add_theme_color_override("font_color", VoidTokens.DANGER)
 	var chip := _widgets.chip("", &"ChipGold")
 	chip.name = "PointsChip"
 	_points = chip.get_child(0)

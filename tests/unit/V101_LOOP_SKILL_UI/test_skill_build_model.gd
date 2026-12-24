@@ -74,6 +74,33 @@ func test_points_from_cleared_bonus_areas_are_accepted() -> void:
 	assert_false(_skill(impossible, "warrior_war_cry")["slots"][0]["enabled"])
 
 
+func test_bonus_points_at_level_30_stop_at_five_areas() -> void:
+	var none := Model.project(build("warrior", 30, 0))
+	assert_eq(none["branches"][0]["spent"], 0)
+	assert_eq(_skill(none, "warrior_war_cry")["reason"], "Needs Lv.31")
+	var all_five := Model.project(build("warrior", 30, 5))
+	assert_eq(_skill(all_five, "warrior_war_cry")["reason"], "Needs Lv.31")
+	assert_eq(_skill(Model.project(build("warrior", 30, 6)), "warrior_war_cry")["reason"], Model.INVALID_TEXT)
+
+
+func test_level_80_with_five_bonus_areas_is_55_points_with_skills_learned() -> void:
+	var learned := {"warrior_war_cry": 5, "warrior_iron_skin": 5}  # 9 + 9 spent of 55
+	var shown := Model.project(build("warrior", 80, 37, learned, ["warrior_war_cry"]))
+	assert_eq(shown["branches"][0]["spent"], 18)
+	assert_true(_skill(shown, "warrior_whirl")["can_upgrade"])
+	assert_true(_skill(shown, "warrior_war_cry")["slots"][0]["reason"] == "Already in Slot 1")
+	var over := Model.project(build("warrior", 80, 38, learned))
+	assert_eq(_skill(over, "warrior_whirl")["reason"], Model.INVALID_TEXT)
+
+
+func test_an_unavailable_skill_gives_no_slot_advice() -> void:
+	var shown := Model.project(build("warrior", 50, 20))
+	for id: String in ["warrior_bloodlust", "warrior_rampage", "warrior_maelstrom"]:
+		for action: Dictionary in _skill(shown, id)["slots"]:
+			assert_eq(action, {"enabled": false, "reason": ""}, id)
+	assert_eq(_skill(shown, "warrior_war_cry")["slots"][0]["reason"], "Learn it before slotting")
+
+
 func test_non_warrior_keeps_banked_points_and_has_no_learn() -> void:
 	for profession: String in ["archer", "wizard", "brawler", "assassin"]:
 		var shown := Model.project(build(profession, 45, 15, {}, [], []))
@@ -110,7 +137,7 @@ func test_slot_actions_follow_the_loadout_rules() -> void:
 
 func test_effect_numbers_come_from_the_combat_catalog() -> void:
 	assert_eq(Model.effect_text(&"warrior_war_cry", 0), 
-		"Rank 1: +12% attack speed for 8s\nHaste is 15% stronger with a Sword equipped.")
+		"Rank 1: +12% attack speed for 8s\nAttack speed bonus is 15% stronger with a Sword equipped.")
 	assert_eq(Model.effect_text(&"warrior_iron_skin", 2),
 		"Rank 2: +5% Physical DEF and Magic DEF\nNext rank: +6%")
 	assert_eq(Model.effect_text(&"warrior_rending_slash", 5),
