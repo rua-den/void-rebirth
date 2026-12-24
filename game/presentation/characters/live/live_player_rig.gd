@@ -60,6 +60,8 @@ var _gloves_recover_from: Dictionary = {}
 const CLASS_DRAW_BACK_TICKS: int = 3
 const CLASS_CONTACT_GUARD_TICKS: int = 10
 const CLASS_DRAW_BACK_S: float = 0.10 # The punch clip's own drawn-back key.
+# V101-D79: the hero walks during a class cast; these controls then follow the walk.
+const LEG_CONTROLS: Array[String] = ["h","rx","rl","rf","lx","ll","lf","rise"]
 var _dagger_cue := DaggerCue.new()
 var _dagger_attempt := -1
 var _dagger_character: StringName = &""
@@ -366,6 +368,16 @@ func _sample_gloves_controls(time: float) -> Dictionary:
     return MotionSampler.mix(_gloves_recover_from,GlovesTrack.rest(0.0),smoothstep(0.0,1.0,progress))
 
 
+## The existing run cycle drives the legs under the unchanged punching upper body, so a
+## walking caster does not glide. `_run_weight` eases both into and out of the stance.
+func _with_walking_legs(upper: Dictionary) -> Dictionary:
+    var walk := _motion.library.sample_controls("run",_phase*_motion.duration("run"),"gloves")
+    var out := upper.duplicate()
+    for key: String in LEG_CONTROLS:
+        out[key] = lerpf(float(upper[key]),float(walk[key]),_run_weight)
+    return out
+
+
 ## Every pose here follows from resolved ticks, so pause and playback speed need
 ## no state. `_gloves_hit_tick` is the latest landed strike of this cast.
 func _sample_gloves_class_controls() -> Dictionary:
@@ -664,6 +676,8 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
             else ("gloves_class" if _gloves_class_cast()
             else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(&"gloves") else "gloves_normal")))
         owned_controls = _sample_gloves_controls(typed_time)
+        if _gloves_class_cast() and _run_weight>0.0:
+            owned_controls = _with_walking_legs(owned_controls)
     elif (typed_time>=0.0 and gear not in ["dagger","gloves"]
             and (not _hurt_active or _resolved_tick<=int(_typed_action.release_tick))):
         clip = _motion.attack_id(gear)

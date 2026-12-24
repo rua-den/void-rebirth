@@ -64,7 +64,7 @@ static func action(id: StringName) -> ActionDef:
 
 
 func open(ids: Array[StringName], positions: Array[Vector2], attack_speed := 10000,
-		foe_hp := FOE_HP) -> void:
+		foe_hp := FOE_HP, follows := false) -> void:
 	var diag := ValidationResult.new()
 	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
 	var allocation := AttributeAllocation.new()
@@ -75,7 +75,9 @@ func open(ids: Array[StringName], positions: Array[Vector2], attack_speed := 100
 	var spawn := lift.player_spawn(&"char_1", 2, Vector2.ZERO)
 	spawn.profile.base.attack_speed = attack_speed
 	for id: StringName in ids:
-		spawn.action_definitions.append(action(id))
+		var def := action(id)
+		def.area_follows_caster = follows
+		spawn.action_definitions.append(def)
 	hero = host.register_actor(spawn, diag)
 	assert(diag.is_valid(), diag.summary())
 	for position: Vector2 in positions:
@@ -142,3 +144,18 @@ static func row_copy(row: Dictionary, changes: Dictionary) -> Dictionary:
 
 func close() -> void:
 	host.stop()
+
+
+## V101-D79: walks the hero one tick toward `point`, then steps and samples like `step`.
+func walk_step(point: Vector2) -> Array[Dictionary]:
+	_intent += 1
+	var rejected := host.submit_move(MoveIntent.toward_point(_intent, hero, point, 0.0))
+	assert(rejected == &"", String(rejected))
+	return step()
+
+
+func hero_position() -> Vector2:
+	for body: CombatantSnapshot in host.snapshot().actors:
+		if body.actor.actor.equals(hero):
+			return body.actor.position
+	return Vector2.INF
