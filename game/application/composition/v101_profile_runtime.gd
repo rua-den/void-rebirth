@@ -1654,12 +1654,8 @@ static func _credit_wallet(row: Dictionary, amount: Vector2i) -> Vector2i:
 static func _sync_skill_points(row: Dictionary) -> void:
 	if not _is_rank1(row):
 		return
-	var spent := 0
-	var learned: Dictionary = row["learned_skills"]
-	for id: String in learned:
-		var node := V101SkillCatalog.find(StringName(id))
-		if node != null:
-			spent += maxi(0, node.cost_to_reach(int(learned[id])))
+	var spent := SkillPointLedger.spent_for(
+		V101SkillCatalog.for_class(StringName(row["class_id"])), row["learned_skills"])
 	row["skill_points"] = maxi(0, SkillPointLedger.earned_for(int(row["level"]),
 		AttributeAllocation.RANK_1, V101ProfileSaveCodec.cleared_area_ids(row["world_progress"])) - spent)
 
