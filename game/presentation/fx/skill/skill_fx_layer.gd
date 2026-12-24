@@ -22,6 +22,8 @@ const SHADERS: Dictionary = {
 const QUADS: int = 14
 const SHAPES: int = 12
 const CAST_CAP: int = 6
+## Moments (kills, shots) share the pools with skills but hold at most this many places.
+const MOMENT_CAP: int = 10
 const REDUCED_GAIN: float = 0.45
 ## Aura length when the published skill has no readable Haste.
 const AURA_TICKS: int = 300
@@ -147,11 +149,34 @@ func begin(row: Dictionary, ground: Vector2, body: float, family_color: Color) -
 		_place_aura(cast, impact, ground, authored, seed_value)
 
 
-## A landed hit of a known cast: once per strike, and once per body.
-func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_ground: Vector2) -> void:
+## One of Table.MOMENTS at a body, in the caller's colours.
+func moment(id: StringName, tick: float, ground: Vector2, body: float, angle: float, core: Color, edge: Color, seed_value: int) -> void:
+	var live: int = moment_parts()
+	for spec: Dictionary in Table.MOMENTS[id]:
+		if live >= MOMENT_CAP:
+			return
+		var part := Part.new()
+		part.spec = spec
+		part.sequence = -1
+		part.start = maxf(tick, _now) + float(spec.get("d", 0)) * _stretch
+		part.end = part.start + float(spec["life"]) * _stretch
+		part.ground = ground
+		part.body = body
+		part.angle = angle
+		part.stretch = _stretch
+		part.seed_value = (seed_value * 7919 + live * 131) & 0x7fffffff
+		part.color_core = spec.get("core", core)
+		part.color_edge = spec.get("edge", edge)
+		_admit(part, false)
+		live += 1
+
+
+## A landed hit of a known cast: once per strike, and once per body. Returns the camera kick
+## the strike asks for, in pixels.
+func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_ground: Vector2) -> float:
 	var cast := _cast_of(int(row.get("action_instance_id", 0)))
 	if cast == null or bool(row.get("mastery_secondary", false)):
-		return
+		return 0.0
 	var tick := float(row.get("tick", _now))
 	var index := int(row.get("impact_index", 0))
 	var aim: Vector2 = row.get("area_facing", Vector2.ZERO)
@@ -159,13 +184,16 @@ func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_gr
 	var seed_value := int(row.get("event_id", 0))
 	_place_all(cast, &"victim", tick, victim_ground, victim_body, angle, seed_value, index)
 	if cast.seen.has(index):
-		return
+		return 0.0
 	cast.seen[index] = true
 	if _speed >= 4 and not gate.allow(&"strike"):
-		return
+		return 0.0
 	_place_all(cast, &"strike", tick, hero_ground, cast.body, angle, seed_value, index)
+	var kick := float(cast.look.get("kick", 0.0))
 	if cast.strikes > 1 and index == cast.strikes - 1:
 		_place_all(cast, &"last", tick, hero_ground, cast.body, angle, seed_value, index)
+		kick = maxf(kick, float(cast.look.get("kick_last", 0.0)))
+	return kick
 
 
 ## A cancelled action owes nothing further: planned parts go, running ones die down.
@@ -216,6 +244,14 @@ func clear() -> void:
 
 func live_parts() -> int:
 	return _parts.size()
+
+
+## Places held by moments; the rest belong to skills.
+func moment_parts() -> int:
+	var n: int = 0
+	for part: Part in _parts:
+		n += 1 if part.sequence < 0 else 0
+	return n
 
 
 func aura_count() -> int:
@@ -283,8 +319,8 @@ func _part(cast: Cast, spec: Dictionary, start: float, ground: Vector2, body: fl
 	return part
 
 
-## Takes a pool place, giving up the part nearest its end when the pool is full; never an aura.
-func _admit(part: Part) -> void:
+## Takes a pool place. With `push`, a full pool gives up the part nearest its end; never an aura.
+func _admit(part: Part, push: bool = true) -> void:
 	if _lite() and not part.spec.get("lite", false):
 		return
 	var is_shape: bool = part.spec["k"] in Shapes.NAMES
@@ -293,11 +329,11 @@ func _admit(part: Part) -> void:
 		var drawn: int = 0
 		for other: Part in _parts:
 			drawn += 1 if other.quad == null else 0
-		if drawn >= SHAPES and not _evict(func(other: Part) -> bool: return other.quad == null):
+		if drawn >= SHAPES and not (push and _evict(func(other: Part) -> bool: return other.quad == null)):
 			return
 	else:
 		var free := _free_quad(pool)
-		if free == null and _evict(func(other: Part) -> bool: return other.quad != null and pool.has(other.quad)):
+		if free == null and push and _evict(func(other: Part) -> bool: return other.quad != null and pool.has(other.quad)):
 			free = _free_quad(pool)
 		if free == null:
 			return

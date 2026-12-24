@@ -154,7 +154,8 @@ func test_one_strike_draws_once_however_many_bodies_it_hits() -> void:
 	var before := skill.live_parts()
 	for target: int in range(2, 6):
 		_send(_hit(start, 106, 0, target))
-	assert_eq(skill.live_parts(), before + 1)
+	assert_eq(skill.live_parts() - skill.moment_parts(), before + 1, "One fist per strike.")
+	assert_lte(skill.moment_parts(), 4, "At most one impact flare per body.")
 
 
 func test_an_unknown_skill_gets_the_fallback() -> void:

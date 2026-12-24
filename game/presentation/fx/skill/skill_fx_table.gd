@@ -17,6 +17,7 @@ extends RefCounted
 ##   stay  keeps the ground it was cast on instead of following the hero
 ##   p     shader parameters, see each shader; for shapes, see SkillFxShapes
 ##   core, edge, gain, solid   colours, light strength, how much it covers what lies behind
+##   kick  (on the look) camera kick in pixels when a strike lands; `kick_last` for the final one
 ##   lite  also shown at 4x and with reduced effects (others are left out there)
 
 const _WHITE_HOT := Color(1.0, 0.97, 0.88)
@@ -50,7 +51,7 @@ const LOOKS: Dictionary = {
 		{"k": &"flame", "size": Vector2(150, 200), "back": true, "lite": true, "p": Vector4(0.0, 0.8, 1.0, 1.0),
 			"core": Color(1.0, 0.90, 0.60), "edge": Color(0.85, 0.50, 0.10), "gain": 0.62},
 	]},
-	&"warrior_whirl": {"tint": _STEEL, "parts": [
+	&"warrior_whirl": {"tint": _STEEL, "kick": 2.0, "parts": [
 		{"k": &"spin", "on": &"cast", "d": 3, "life": 0, "fit": 1.14, "back": true, "lite": true,
 			"p": Vector4(2, 0.92, 1.5, 0), "core": _WHITE_HOT, "edge": _STEEL_EDGE, "gain": 0.95, "solid": 0.15},
 		{"k": &"spin", "on": &"cast", "d": 3, "life": 0, "fit": 1.1, "squash": 0.40, "up": 0.34, "lite": true,
@@ -60,7 +61,7 @@ const LOOKS: Dictionary = {
 		{"k": &"ring", "on": &"impact", "life": 30, "fit": 1.3, "back": true,
 			"p": Vector4(0.07, 0.9, 0.0, 0.55), "core": _STEEL, "edge": _STEEL_EDGE, "gain": 0.6},
 	]},
-	&"warrior_rending_slash": {"tint": _ROSE, "parts": [
+	&"warrior_rending_slash": {"tint": _ROSE, "kick": 4.0, "parts": [
 		{"k": &"sweep", "on": &"impact", "d": -3, "life": 24, "fit": 1.5, "turn": true, "up": 0.30, "lite": true,
 			"p": Vector4(1.15, 0.42, 0.93, 1), "core": _WHITE_HOT, "edge": _CRIMSON, "gain": 1.1, "solid": 0.35},
 		{"k": &"sweep", "on": &"impact", "d": 1, "life": 24, "fit": 1.7, "turn": true, "up": 0.30,
@@ -70,7 +71,7 @@ const LOOKS: Dictionary = {
 		{"k": &"embers", "on": &"impact", "life": 30, "size": Vector2(110, 60), "off": 46.0, "up": 0.4,
 			"p": Vector4(14, 1, 0, 0), "core": _ROSE, "edge": _CRIMSON},
 	]},
-	&"warrior_earthsplitter": {"tint": _MOLTEN_CORE, "parts": [
+	&"warrior_earthsplitter": {"tint": _MOLTEN_CORE, "kick": 6.0, "parts": [
 		{"k": &"crack", "on": &"impact", "life": 66, "fit": 1.08, "wide": 118.0, "back": true, "stay": true, "lite": true,
 			"p": Vector4(0.17, 0.16, 0, 0), "core": _MOLTEN_CORE, "edge": _MOLTEN, "gain": 1.25},
 		{"k": &"rocks", "on": &"impact", "life": 52, "fit": 1.0, "stay": true, "lite": true, "p": Vector4(22, 0, 0, 0),
@@ -82,7 +83,7 @@ const LOOKS: Dictionary = {
 		{"k": &"beam", "on": &"impact", "d": 6, "life": 26, "size": Vector2(100, 190), "off": 145.0, "stay": true, "lite": true,
 			"p": Vector4(0.42, 1.6, 0.2, 0), "core": _MOLTEN_CORE, "edge": _MOLTEN, "gain": 0.8},
 	]},
-	&"warrior_seismic_ring": {"tint": _QUAKE_CORE, "parts": [
+	&"warrior_seismic_ring": {"tint": _QUAKE_CORE, "kick": 6.5, "parts": [
 		{"k": &"crack", "on": &"impact", "life": 60, "fit": 1.05, "back": true, "stay": true, "lite": true,
 			"p": Vector4(0.075, 0.2, 13, 1), "core": _QUAKE_CORE, "edge": _QUAKE, "gain": 0.85},
 		{"k": &"ring", "on": &"impact", "d": -5, "life": 32, "fit": 1.22, "back": true, "stay": true, "lite": true,
@@ -104,7 +105,7 @@ const LOOKS: Dictionary = {
 			"core": Color(1.0, 0.55, 0.30), "edge": Color(0.85, 0.06, 0.08), "gain": 0.5},
 		{"k": &"embers", "size": Vector2(90, 180), "p": Vector4(10, 2, 0, 0), "core": _ROSE, "edge": _CRIMSON},
 	]},
-	&"brawler_rising_dragon": {"tint": _JADE_CORE, "parts": [
+	&"brawler_rising_dragon": {"tint": _JADE_CORE, "kick": 3.5, "parts": [
 		{"k": &"dragon", "on": &"impact", "d": -2, "life": 46, "size": Vector2(52, 250), "off": 26.0, "lite": true,
 			"core": _JADE_CORE, "edge": _JADE},
 		{"k": &"beam", "on": &"impact", "life": 34, "size": Vector2(130, 280), "off": 26.0, "back": true,
@@ -112,7 +113,7 @@ const LOOKS: Dictionary = {
 		{"k": &"ring", "on": &"strike", "life": 26, "size": Vector2(190, 190), "off": 26.0, "back": true, "lite": true,
 			"p": Vector4(0.11, 0.6, 0.12, 0.08), "core": _JADE_CORE, "edge": _JADE, "gain": 0.8},
 	]},
-	&"brawler_hundred_fists": {"tint": VoidTokens.LANTERN_AMBER, "parts": [
+	&"brawler_hundred_fists": {"tint": VoidTokens.LANTERN_AMBER, "kick_last": 6.0, "parts": [
 		{"k": &"fist", "on": &"strike", "life": 11, "size": Vector2(74, 26), "up": 0.52, "turn": true, "lite": true,
 			"p": Vector4(2, 0, 0, 0), "core": _WHITE_HOT, "edge": _FIST},
 		{"k": &"fist", "on": &"last", "life": 26, "size": Vector2(128, 60), "up": 0.52, "turn": true, "lite": true,
@@ -122,7 +123,7 @@ const LOOKS: Dictionary = {
 		{"k": &"flare", "on": &"last", "d": 2, "life": 18, "size": Vector2(260, 220), "off": 48.0, "up": 0.5,
 			"p": Vector4(17, 0.95, 0.16, 0), "core": _WHITE_HOT, "edge": _FIST, "gain": 0.85},
 	]},
-	&"brawler_rend": {"tint": Color(1.0, 0.60, 0.42), "parts": [
+	&"brawler_rend": {"tint": Color(1.0, 0.60, 0.42), "kick": 2.5, "parts": [
 		{"k": &"claw", "on": &"strike", "life": 19, "size": Vector2(150, 140), "off": 40.0, "up": 0.5, "turn": true,
 			"tilt": 0.62, "flip": true, "lite": true, "p": Vector4(3, 0.36, 0.10, 0.18),
 			"core": _WHITE_HOT, "edge": Color(1.0, 0.24, 0.10), "gain": 1.15, "solid": 1.0},
@@ -139,6 +140,31 @@ const LOOKS: Dictionary = {
 			"core": _FERAL_CORE, "edge": _FERAL, "gain": 0.75},
 		{"k": &"embers", "size": Vector2(90, 170), "p": Vector4(9, 2, 0, 0), "core": _FERAL_CORE, "edge": _FERAL},
 	]},
+}
+
+## Moments outside the skills, built from the same parts. The caller gives the colours, so a part
+## without `core` or `edge` takes them. They never push out a skill's parts.
+const MOMENTS: Dictionary = {
+	&"kill": [
+		{"k": &"flare", "life": 15, "size": Vector2(170, 170), "up": 0.5, "p": Vector4(11, 0.95, 0.11, 0), "gain": 0.7},
+		{"k": &"ring", "life": 24, "size": Vector2(170, 82), "back": true, "p": Vector4(0.10, 0.8, 0.10, 0.08), "gain": 0.75, "lite": true},
+		{"k": &"flame", "d": 2, "life": 34, "size": Vector2(58, 125), "p": Vector4(0.0, 1.5, 1.5, 0.0), "gain": 0.55},
+	],
+	&"elite_kill": [
+		{"k": &"flare", "life": 22, "size": Vector2(290, 290), "up": 0.5, "p": Vector4(15, 0.95, 0.15, 0), "gain": 1.0, "lite": true},
+		{"k": &"ring", "life": 32, "size": Vector2(300, 140), "back": true, "p": Vector4(0.11, 0.7, 0.15, 0.06), "gain": 1.0, "lite": true},
+		{"k": &"beam", "life": 40, "size": Vector2(120, 300), "p": Vector4(0.40, 1.0, 0.5, 0), "gain": 0.65},
+	],
+	&"heavy": [
+		{"k": &"flare", "life": 13, "size": Vector2(190, 150), "up": 0.5, "turn": true, "p": Vector4(13, 0.95, 0.13, 0), "gain": 0.8},
+	],
+	&"arcane": [
+		{"k": &"flare", "life": 15, "size": Vector2(150, 150), "up": 0.5, "p": Vector4(9, 0.85, 0.20, 0), "gain": 0.8},
+		{"k": &"ring", "life": 20, "size": Vector2(130, 130), "up": 0.5, "p": Vector4(0.10, 0.9, 0.15, 0.08), "gain": 0.75},
+	],
+	&"shot": [
+		{"k": &"flare", "life": 10, "size": Vector2(115, 90), "up": 0.5, "turn": true, "p": Vector4(9, 0.9, 0.14, 0), "gain": 0.75},
+	],
 }
 
 ## `edge` is replaced by the family colour.

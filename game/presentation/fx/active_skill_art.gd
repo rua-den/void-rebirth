@@ -251,6 +251,7 @@ class AreaCues extends Node2D:
 
 
 var _cache: Dictionary = {}
+static var _active_ids: Array[StringName] = []
 
 
 ## True for the local player's own typed active-skill start: any class active (by the
@@ -265,6 +266,14 @@ static func is_active_start(row: Dictionary, player_id: int) -> bool:
 		return false
 	var profile: Dictionary = FAMILIES.get(StringName(family), {})
 	return not profile.is_empty() and row.get("action_def_id") == profile["id"]
+
+
+## The weapon actives with registered art.
+static func active_ids() -> Array[StringName]:
+	if _active_ids.is_empty():
+		for profile: Dictionary in FAMILIES.values():
+			_active_ids.append(profile["id"])
+	return _active_ids
 
 
 func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:

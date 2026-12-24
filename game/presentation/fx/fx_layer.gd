@@ -33,10 +33,14 @@ const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const EliteMark = preload("res://game/presentation/enemies/elite_mark.gd")
 const ELITE_DEATH_TTL: float = 1.2
 ## Incoming hits flare smaller, so the player's silhouette stays readable under them.
+const KICK_GAP: float = 0.4
+const KICK_TIME: float = 0.2
 const INCOMING_HIT_SCALE: float = 0.7
 ## Charge colour of an active skill, by weapon family.
 const _SKILL_COLORS: Dictionary = {&"sword": VoidTokens.GOLD_BRIGHT, &"wand": VoidTokens.MAGE_GLOW,
 	&"slingshot": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
+
+const _SHOT_COLORS: Dictionary = {&"slingshot": VoidTokens.LANTERN_AMBER, &"wand": VoidTokens.MAGE_GLOW}
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
@@ -93,6 +97,10 @@ var _clock: float = 0.0
 var _shake_amp: float = 0.0
 var _shake_left: float = 0.0
 var _shake_total: float = 0.0
+var _shake_axis: Vector2 = Vector2.DOWN
+var _kick_wait: float = 0.0
+## Whether the hit being applied may light its target up (see FlashGate).
+var _hit_lights: bool = true
 var _seen: Dictionary = {}
 var _seen_order: Array[String] = []
 var _anchors: Dictionary = {}
@@ -306,6 +314,7 @@ func apply_reward(event: Dictionary, anchor: Vector2 = NO_ANCHOR) -> int:
 ## it directly. No-op while paused. At 4x time runs 1.75x (not 4x) so effects stay readable.
 func advance(delta: float) -> void:
 	_skill_fx.gate.advance(delta)
+	_kick_wait = maxf(0.0, _kick_wait - delta)
 	if _paused:
 		return
 	var dt: float = minf(maxf(delta, 0.0), MAX_FRAME_DELTA) * _time_scale()
@@ -476,10 +485,12 @@ func flash_modulate_for(actor_id: int) -> Color:
 
 ## Deterministic decaying offset the integration may add to a camera/arena root. Zero in reduced mode.
 func current_shake() -> Vector2:
-	if _reduced or _shake_left <= 0.0 or _shake_total <= 0.0:
+	if _reduced or _paused or _shake_left <= 0.0 or _shake_total <= 0.0:
 		return Vector2.ZERO
 	var falloff: float = _shake_left / _shake_total
-	return Vector2(sin(_clock * 83.0), cos(_clock * 71.0)) * _shake_amp * falloff
+	var spent: float = _shake_total - _shake_left
+	# One push along the blow that swings back and dies out: a kick, not a rattle.
+	return (_shake_axis * cos(spent * 38.0) + _shake_axis.orthogonal() * 0.35 * sin(spent * 53.0)) * _shake_amp * falloff * falloff
 
 
 # --- admission -------------------------------------------------------------------------------
@@ -751,10 +762,12 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	if _player_id >= 0 and actor_id != _player_id:
 		effect.variant = FxPainter.ENEMY_SHOT
 		return
+	effect.color = _SHOT_COLORS.get(StringName(row.get("origin_family_id", &"")), VoidTokens.MAGE_GLOW)
 	_bind_raster(effect, _skill_art.cue_for(row, ActiveSkillArt.Phase.FLIGHT, _player_id), row, axis)
 	var cast := _spawn(FxEffect.Kind.CAST, origin)
 	if cast != null:
 		cast.seed_value = effect.seed_value
+		cast.color = effect.color
 		cast.to = axis
 		_bind_raster(cast, _skill_art.cue_for(row, ActiveSkillArt.Phase.RELEASE, _player_id), row, axis)
 
@@ -793,6 +806,12 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var point: Variant = row.get("projectile_contact_point")
 	var contact_cue := _skill_art.cue_for(row, ActiveSkillArt.Phase.CONTACT, _player_id)
 	var skill: bool = player_attacks and typed and _skill_fx.owns(int(row.get("action_instance_id", 0)))
+	# A kill has its own burst.
+	var strong: bool = skill and not bool(row.get("killed", false))
+	var edge: Color = VoidTokens.LANTERN_AMBER
+	var moment: StringName = &"heavy" if strong else &""
+	# One target lights up at most three times per real second; sparks and numbers still show.
+	_hit_lights = _skill_fx.gate.allow(target_id)
 	if typed and bool(row.get("mastery_secondary", false)):
 		# A splash gets feedback at its own victim, not a second cast or slash at the actor.
 		number_color = VoidTokens.MAGE_GLOW if cast_style else VoidTokens.GOLD_BRIGHT
@@ -806,6 +825,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		number_color = VoidTokens.GOLD_BRIGHT if player_attacks else VoidTokens.HP_CRITICAL
 		flash_color = VoidTokens.GOLD_BRIGHT if player_attacks else VoidTokens.DANGER
 		var lift := flight_lift if flight_lift.is_finite() else _lift(actor_id, generation)
+		moment = &"shot" if player_attacks else &""
 		var spark_forward := contact_dir if contact_dir != Vector2.ZERO else dir
 		var spark := _spawn_spark(contact + lift, spark_forward, number_color, VoidTokens.INK, seed_value, -lift.y, weight)
 		# The approved first-body art is registered to the actual contact point and
@@ -815,6 +835,8 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	elif player_attacks and cast_style:
 		number_color = VoidTokens.MAGE_GLOW
 		flash_color = VoidTokens.MAGE_GLOW
+		edge = VoidTokens.MAGE_ACCENT
+		moment = &"arcane"
 		# The typed arrival owns only impact. It must not launch another bolt after damage.
 		if has_actor and not typed:
 			var cast: FxEffect = _spawn(FxEffect.Kind.CAST, actor_pos)
@@ -824,6 +846,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 			var bolt: FxEffect = _spawn(FxEffect.Kind.BOLT, actor_pos)
 			if bolt != null:
 				bolt.to = target_pos
+				bolt.color = VoidTokens.MAGE_GLOW
 				bolt.seed_value = seed_value
 		var impact: FxEffect = _spawn(FxEffect.Kind.ARCANE_IMPACT, target_pos)
 		if impact != null:
@@ -853,9 +876,17 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		_spawn_spark(target_pos, dir, VoidTokens.ENEMY_EYE, VoidTokens.INK, seed_value, floor_drop, weight * INCOMING_HIT_SCALE)
 	else:
 		_spawn_spark(target_pos, dir, VoidTokens.INK, VoidTokens.INK, seed_value, floor_drop, weight)
+	var tick := float(row.get("tick", 0))
 	if player_attacks and typed:
-		_skill_fx.strike(row, target_ground, floor_drop / CHEST_FRACTION, actor_ground if has_actor else target_ground)
-	_spawn_flash(target_id, target_pos, flash_color)
+		var kick: float = _skill_fx.strike(row, target_ground, floor_drop / CHEST_FRACTION, actor_ground if has_actor else target_ground)
+		if skill:
+			edge = flash_color.darkened(0.25)
+		elif target_id == _boss_id and row.get("action_def_id") in ActiveSkillArt.active_ids():
+			kick = 3.0
+		_kick(dir, kick)
+		if moment != &"" and _hit_lights:
+			_skill_fx.moment(moment, tick, target_ground, floor_drop / CHEST_FRACTION, dir.angle(), VoidTokens.INK, edge, seed_value)
+	_spawn_flash(target_id, target_pos, flash_color, _hit_lights)
 	_spawn_number(row, target_id, target_pos, number_color, seed_value)
 
 
@@ -903,11 +934,12 @@ func _spawn_spark(at: Vector2, dir: Vector2, color: Color, accent: Color, seed_v
 		spark.seed_value = seed_value
 		spark.floor_drop = floor_drop
 		spark.size = weight
+		spark.intensity = 1.0 if _hit_lights else 0.0
 	return spark
 
 
-func _spawn_flash(target_id: int, at: Vector2, color: Color) -> void:
-	var intensity: float = FLASH_INTENSITY_REDUCED if _reduced else FLASH_INTENSITY
+func _spawn_flash(target_id: int, at: Vector2, color: Color, lights: bool = true) -> void:
+	var intensity: float = 0.0 if not lights else FLASH_INTENSITY_REDUCED if _reduced else FLASH_INTENSITY
 	var flash: FxEffect = _spawn(FxEffect.Kind.HIT_FLASH, at)
 	var duration: float = 0.13 * (0.7 if _reduced else 1.0)
 	if flash != null:
@@ -916,7 +948,8 @@ func _spawn_flash(target_id: int, at: Vector2, color: Color) -> void:
 		flash.color = color
 		flash.accent = VoidTokens.INK
 		duration = flash.ttl
-	hit_flash_requested.emit(target_id, color, intensity, duration)
+	if lights:
+		hit_flash_requested.emit(target_id, color, intensity, duration)
 
 
 func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, seed_value: int) -> void:
@@ -1007,9 +1040,13 @@ func _spawn_death(row: Dictionary) -> void:
 			if affix == EliteAffixes.VOLATILE:
 				burst.intensity = 0.0
 			burst.ttl = ELITE_DEATH_TTL * (0.7 if _reduced else 1.0)
+		if not is_player and burst.intensity > 0.0:
+			_skill_fx.moment(&"elite_kill" if affix != &"" or is_boss else &"kill", float(row.get("tick", 0)), ground,
+				rise.y / -0.8 / CHEST_FRACTION, 0.0, VoidTokens.INK, burst.accent, burst.seed_value)
 	if is_player:
 		_skill_fx.clear()
 	if is_player or is_boss:
+		_shake_axis = Vector2.DOWN
 		_request_shake(7.0 if is_boss else 5.0, 0.32)
 
 
@@ -1061,6 +1098,15 @@ func _spawn_enrage(event: Dictionary, ground: Vector2) -> int:
 	wave.seed_value = int(event.get("event_id", 0)) & 0x7fffffff
 	_request_shake(5.0, 0.35)
 	return 1
+
+
+## A light push of the view along a heavy blow, at most every KICK_GAP real seconds.
+func _kick(direction: Vector2, amplitude: float) -> void:
+	if amplitude <= 0.0 or _kick_wait > 0.0 or _shake_left > 0.0 and _shake_amp > amplitude:
+		return
+	_kick_wait = KICK_GAP
+	_shake_axis = direction
+	_request_shake(amplitude, KICK_TIME)
 
 
 func _request_shake(amplitude: float, duration: float) -> void:

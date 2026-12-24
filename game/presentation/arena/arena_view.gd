@@ -9,6 +9,8 @@ const FloorArt = preload("res://game/presentation/environment/arena_floor_art.gd
 const TelegraphLayer = preload("res://game/presentation/fx/telegraph_layer.gd")
 const BossCatalog = preload("res://game/presentation/enemies/boss_catalog.gd")
 const GroundRing = preload("res://game/presentation/fx/player_ground_ring.gd")
+const CameraKick = preload("res://game/presentation/fx/camera_kick.gd")
+const WeaponTrail = preload("res://game/presentation/fx/weapon_trail.gd")
 const BossRim = preload("res://game/presentation/fx/player_boss_rim.gd")
 ## Reach beyond the boss radius that still counts as standing on the boss.
 const _RIM_MARGIN: float = 40.0
@@ -35,6 +37,8 @@ var _telegraphs := TelegraphLayer.new()
 var _fx_layer := FxLayer.new()
 var _ground_ring := GroundRing.new()
 var _boss_rim := BossRim.new()
+var _camera_kick := CameraKick.new()
+var _weapon_trail := WeaponTrail.new()
 var _boss_snapshot: CombatantSnapshot
 ## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
 var audio: AudioDirector
@@ -76,6 +80,12 @@ func _init() -> void:
 	_fx_layer.name = "FxLayer"
 	_fx_layer.z_index = 100
 	add_child(_fx_layer)
+	_weapon_trail.name = "WeaponTrail"
+	_weapon_trail.z_index = 1
+	add_child(_weapon_trail) # Over the bodies, under every effect and number.
+	_camera_kick.name = "CameraKick"
+	_camera_kick.fx = _fx_layer
+	add_child(_camera_kick)
 	_update_floor()
 	set_process(false)
 
@@ -140,6 +150,7 @@ func _sync_player_rig() -> void:
 			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
 			add_child(_player_rig)
+			_weapon_trail.bind(_player_rig as LiveRig)
 		_player_rig.observe_snapshot(player_entry.actor, _snapshot.generation, _snapshot.tick)
 		_player_snapshot = player_entry
 	_boss_snapshot = null
@@ -215,6 +226,7 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 		_player_rig.set_presentation_clock(paused, speed)
 	_enemy_layer.set_presentation_clock(paused, speed)
 	_fx_layer.set_presentation_clock(paused, speed)
+	_weapon_trail.set_clock(paused, speed)
 	_floor_art.set_presentation_clock(paused, speed)
 
 
@@ -459,6 +471,7 @@ func environment_draw_op_estimate() -> int:
 
 func set_reduced_effects(enabled: bool) -> void:
 	_fx_layer.set_reduced_effects(enabled)
+	_weapon_trail.reduced = enabled
 	_enemy_layer.set_reduced_cosmetics(enabled)
 
 
@@ -467,6 +480,7 @@ func set_typed_player_family(family: StringName) -> void:
 	if family == _typed_player_family:
 		return
 	_typed_player_family = family
+	_weapon_trail.family = family
 	_fx_player_id = -1
 	if _player_rig is LiveRig:
 		(_player_rig as LiveRig).set_typed_weapon_family(family)
@@ -579,6 +593,7 @@ func _clear_player_rig() -> void:
 	set_process(false)
 	_player_snapshot = null
 	if _player_rig != null:
+		_weapon_trail.bind(null)
 		remove_child(_player_rig)
 		_player_rig.queue_free()
 		_player_rig = null
