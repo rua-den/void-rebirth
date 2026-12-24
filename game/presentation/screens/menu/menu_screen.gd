@@ -219,7 +219,7 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	menu_inventory_button.add_child(pack_word)
 	Widgets.set_disabled(menu_inventory_button, not profile_ready)
 	hero_panel.add_child(menu_inventory_button)
-	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready))
+	hero_panel.add_child(_skill_tree_button(widgets, model, profile_ready, actions))
 	var bounties_slot := _slot("BountiesSlot")
 	hero_panel.add_child(bounties_slot)
 	BountyScreen.add_entry(bounties_slot, widgets, model, profile_ready, actions)
@@ -269,15 +269,22 @@ static func style_rank_button(button: Button, widgets: Widgets, model: Dictionar
 	button.add_child(requirement)
 
 
-## Read-only Rank I preview entry (owner decision 2026-12-19). It opens a self-contained overlay and
-## issues no command; like every menu command it is disabled while the profile is unavailable.
-static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_ready: bool) -> Button:
+## A Rank I character (the model carries its `skill_build`) opens the skill build through the
+## shell. Anyone else gets the read-only preview (owner decision 2026-12-19), which issues no
+## command. Like every menu command it is disabled while the profile is unavailable.
+static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_ready: bool,
+		actions: Dictionary) -> Button:
 	var button := widgets._button("SKILL TREE", func() -> void: pass)
 	button.name = "OpenSkillTree"
 	button.icon = Widgets.icon("skill_tree")
 	button.add_theme_constant_override("icon_max_width", 26)
-	button.tooltip_text = "Preview the Rank I skill tree"
-	button.pressed.connect(func() -> void: SkillTreeScreen.open(button, model, widgets))
+	if actions.has("open_skill_build") and not (model.get("skill_build", {}) as Dictionary).is_empty():
+		button.tooltip_text = "Learn and slot class skills"
+		var open_build: Callable = actions["open_skill_build"]
+		button.pressed.connect(func() -> void: open_build.call(button))
+	else:
+		button.tooltip_text = "Preview the Rank I skill tree"
+		button.pressed.connect(func() -> void: SkillTreeScreen.open(button, model, widgets))
 	Widgets.set_disabled(button, not profile_ready)
 	return button
 

@@ -27,6 +27,8 @@ const NextGoalModel = preload("res://game/presentation/hud/next_goal_model.gd")
 const FloorLootLayer = preload("res://game/presentation/hud/floor_loot_layer.gd")
 const NextGoalBanner = preload("res://game/presentation/hud/next_goal_banner.gd")
 const LoopToast = preload("res://game/presentation/hud/loop_toast.gd")
+const SkillBuildScreen = preload("res://game/presentation/screens/skill_build/skill_build_screen.gd")
+const ClassSkillStrip = preload("res://game/presentation/hud/class_skill_strip.gd")
 ## Menu rows breathe; combat rows stay close so the arena keeps its height.
 const _MENU_ROW_GAP: int = 28
 const _COMBAT_ROW_GAP: int = 8
@@ -78,7 +80,7 @@ var _feedback_expires_msec: int = 0
 var _expired_message: String = ""
 const _TRANSIENT_MESSAGES: PackedStringArray = ["Equipment updated", "Attribute point allocated",
 	"Item salvaged", "Weapon swapped.", "Progress saved automatically.",
-	"Returned to menu. Progress saved automatically."]
+	"Returned to menu. Progress saved automatically.", "Skills updated"]
 var _inventory_open: bool = false
 var _menu_inventory_open: bool = false
 var _profile_ready: bool = false
@@ -115,6 +117,9 @@ var _feedback_chips: bool = false
 var _shown_chip_revision: int = -1
 var _skill_cooldown: SkillCooldownModel
 var _skill_controls: Dictionary = {}
+## Rank I skill build overlay, and the {character_id, profile_revision} of the build it shows.
+var _skill_layer: CanvasLayer
+var _skill_scope: Dictionary = {}
 var _trace_skill_state: String = ""
 var _rank_picker_scope: Dictionary = {}
 var _rank_choice: StringName
@@ -330,6 +335,8 @@ func _flush_performance() -> void:
 
 func _exit_tree() -> void:
 	PlaytestTrace.flush()
+	if _skill_screen() != null:
+		_skill_layer.queue_free() # It hangs on the viewport, not on this scene.
 	if _rank_offer_id > 0 and _game != null:
 		_game.cancel_first_advancement(_rank_offer_id)
 	if _projectile_trace != null:
@@ -544,6 +551,7 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 	_note_pack_room(model)
 	_last_model = model.duplicate(true)
 	_trace_model_changes(model)
+	_sync_skill_screen(model) # Before any rebuild: a run must not start under the overlay.
 	if String(model.get("app_state", "")) != "RUNNING":
 		_render_fps_text = CombatHud.RENDER_FPS_UNAVAILABLE
 	if _arena_view != null:
@@ -673,11 +681,11 @@ func _update_goal(model: Dictionary) -> void:
 
 ## Keeps the toast outside the fight zone: the right end of the combat status row, or beside the
 ## footer toast in the menu and on the Bounty Board opened from it. The open combat Pack reaches
-## the status row, so toasts wait until it closes.
+## the status row, so toasts wait until it closes; so they do under the skill screen's cards.
 func _update_loop_toast() -> void:
 	if _loop_toast == null:
 		return
-	_loop_toast.set_held(_inventory_open, Time.get_ticks_msec())
+	_loop_toast.set_held(_inventory_open or _skill_screen() != null, Time.get_ticks_msec())
 	if not _loop_toast.visible:
 		return
 	var width: float = _loop_toast.custom_minimum_size.x
@@ -838,6 +846,7 @@ func _toggle_inventory() -> void:
 
 func _toggle_menu_inventory() -> void:
 	if not _profile_ready or bool(_last_model.get("w2_rank1_read_only", false)): return
+	if _skill_screen() != null: return # Two modals pulling focus from each other never stop.
 	_reset_rank_picker()
 	if _confirm_action >= 0:
 		_game.cancel_discard(_confirm_action)
@@ -1133,6 +1142,8 @@ func _on_rejected(_id: int, command: StringName, reason: StringName) -> void:
 		# Immediate rejection is handled by the captured command; its settled
 		# failure is handled exactly once by action_completed below.
 		return
+	if command == &"skill":
+		return # The skill screen says why.
 	if command == &"return_to_menu" and reason == &"save_failed":
 		_set_feedback(String(_last_model.get("save_notice", "Could not checkpoint. Try Return to Menu again.")))
 		return
@@ -1400,7 +1411,8 @@ func _on_gui_focus_changed(control: Control) -> void:
 	if control is BaseButton and _audio != null:
 		_audio.play_ui(&"focus")
 	# Keyboard focus cannot leave the modal Pack for the screen behind its scrim.
-	if is_instance_valid(_pack_popup) and control != null and not _pack_popup.is_ancestor_of(control):
+	if is_instance_valid(_pack_popup) and _skill_screen() == null and control != null \
+			and not _pack_popup.is_ancestor_of(control):
 		call_deferred("_focus_pack_popup")
 
 
@@ -1491,6 +1503,62 @@ func _focus_default() -> void:
 		_quit_button.grab_focus()
 
 
+func _skill_screen() -> Control:
+	if not is_instance_valid(_skill_layer) or not _skill_layer.is_inside_tree():
+		return null
+	return SkillBuildScreen.screen_of(_skill_layer)
+
+
+func _open_skill_build(opener: Control) -> void:
+	var model := _current_read_model()
+	var build: Dictionary = model.get("skill_build", {})
+	if (build.is_empty() or String(model.get("app_state", "")) != "MENU" or _menu_inventory_open
+			or _skill_screen() != null):
+		return
+	_skill_scope = {"character_id": String(model["selected_character_id"]),
+		"profile_revision": int(model["profile_revision"])}
+	_skill_layer = SkillBuildScreen.open(opener, build, _widgets)
+	var screen := SkillBuildScreen.screen_of(_skill_layer)
+	screen.skill_command.connect(_on_skill_command.bind(screen))
+	# By name: a command rebuilds the menu, so the opener is usually gone by now.
+	screen.closed.connect(func() -> void: call_deferred("_restore_focus", "OpenSkillTree"))
+
+
+## Every new model reaches the overlay; it closes when the menu, the character or the build is gone.
+func _sync_skill_screen(model: Dictionary) -> void:
+	var screen := _skill_screen()
+	if screen == null:
+		return
+	var build: Dictionary = model.get("skill_build", {})
+	if (build.is_empty() or String(model.get("app_state", "")) != "MENU"
+			or String(model.get("selected_character_id", "")) != _skill_scope["character_id"]):
+		screen.call("close")
+		return
+	_skill_scope["profile_revision"] = int(model["profile_revision"])
+	screen.call("show_build", build)
+
+
+func _on_skill_command(operation: StringName, skill_id: StringName, slot: int, screen: Control) -> void:
+	var result := _game.skill_command(operation, skill_id, slot, _skill_scope)
+	var accepted := bool(result.get("accepted", false))
+	if accepted:
+		if _audio != null: _audio.play_ui(&"confirm")
+		_set_feedback("Skills updated")
+	_refresh(_current_read_model()) # Also on a refusal: the screen must show what is stored now.
+	if not accepted and _skill_screen() == screen:
+		screen.call("show_notice", _skill_rejection(StringName(result.get("reason", ""))))
+
+
+## A refusal carries only its code; `last_message` still holds the previous command's line.
+func _skill_rejection(reason: StringName) -> String:
+	match reason:
+		SkillLoadoutTransaction.NOT_AVAILABLE:
+			return "That skill is not available yet. Nothing changed."
+		V101LoadoutTransaction.CODE_SCOPE, &"run_transition_busy", &"confirmation_pending":
+			return "Could not change skills right now. Nothing changed; try again."
+	return "Could not save the skill change. Nothing changed."
+
+
 ## Screen builders have no facade reference. Only this composition root wires named commands.
 func _screen_actions() -> Dictionary:
 	if not _profile_ready:
@@ -1508,6 +1576,7 @@ func _screen_actions() -> Dictionary:
 		"start": func(): _dispatch(func(): return _game.start_run(revision), "Run started"),
 		"toggle_menu_inventory": _toggle_menu_inventory,
 		"open_bounties": func(opener: Control): MenuScreen.BountyScreen.open(opener, _game, _widgets),
+		"open_skill_build": _open_skill_build,
 		"pause": func(paused: bool): _dispatch(func(): return _game.set_paused(paused), "Paused" if paused else "Resumed"),
 		"speed": func(scale: int): _dispatch(func(): return _game.set_time_scale(scale), "Speed set to ×%d" % scale),
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),
@@ -1669,7 +1738,7 @@ func _finish_rank_confirmation(token: int, confirm: bool) -> void:
 	_reset_rank_picker(not confirm or not verified_scope)
 	if confirm and verified_scope:
 		var result := _game.confirm_first_advancement(token)
-		_set_feedback("Rank I class chosen. Areas 01-03 stay open; no class skills yet."
+		_set_feedback("Rank I class chosen. Areas 01-03 stay open; see SKILL TREE."
 			if result.get("accepted", false) else "Could not save. No class was chosen.")
 	else:
 		call_deferred("_restore_focus", "OpenFirstAdvancement")
@@ -1720,6 +1789,19 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 	if bool(model.get("w2_playtest", false)) and model.get("app_state") == "RUNNING":
 		# Icon skill cluster: normal and passive tiles around the equipped weapon's active button.
 		_skill_cooldown = SkillCooldownModel.new()
+		# One row has no room for the class strip: it goes under the run controls, left of the cluster.
+		var run_column := VBoxContainer.new()
+		run_column.name = "RunColumn"
+		run_column.alignment = BoxContainer.ALIGNMENT_CENTER
+		# The run controls' plate is drawn past its own rect; the strip starts below it.
+		run_column.add_theme_constant_override("separation", int(Widgets.PANEL_BLEED.y) + 4)
+		var run_controls := _footer.get_child(-1) as Control
+		run_controls.size_flags_horizontal = Control.SIZE_SHRINK_END
+		run_controls.reparent(run_column)
+		_footer.add_child(run_column)
+		var strip := ClassSkillStrip.new() # Hidden without a class resource pool.
+		run_column.add_child(strip)
+		_hud_controls["class_skill_strip"] = strip
 		var cluster_gap := Control.new()
 		cluster_gap.custom_minimum_size.x = 18.0
 		cluster_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1728,6 +1810,7 @@ func _show_combat(model: Dictionary, carried: Dictionary = {}) -> void:
 		_hud_controls["w2_active_button"] = _skill_controls["active"]
 		_hud_controls["skill_cluster"] = _skill_controls
 		_update_w2_active(model)
+		_update_class_skills(model)
 
 
 func _request_w2_active() -> void:
@@ -1937,3 +2020,11 @@ func _update_dynamic_hud(model: Dictionary) -> void:
 	_hud_controls["reduced_effects"] = reduced
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
 	_update_w2_active(model)
+	_update_class_skills(model)
+
+
+## The model's class rows are MvpGame.class_skill_status(); no second read at HUD cadence.
+func _update_class_skills(model: Dictionary) -> void:
+	var strip: ClassSkillStrip = _hud_controls.get("class_skill_strip")
+	if strip != null:
+		strip.show_state(model.get("class_resource", {}), model.get("class_slots", []))

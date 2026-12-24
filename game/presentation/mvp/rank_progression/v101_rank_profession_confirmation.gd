@@ -69,9 +69,7 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.add_child(note)
 	if valid:
-		var warning := widgets.styled_label(
-			"The character keeps playing Areas 01-03 with its class weapons. Class skills are not available yet. Tap Cancel to stay Base.",
-			&"BodyLabel")
+		var warning := widgets.styled_label(_rank_note(profession), &"BodyLabel")
 		warning.name = "FirstAdvancementReadOnlyWarning"
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -90,6 +88,16 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	# Two-button focus trap, with only Cancel focusable if the display is invalid.
 	_link_focus(_cancel, _confirm if valid else _cancel)
 	_link_focus(_confirm, _cancel)
+
+
+## What Rank I really gives today. Skills work once the profession has a live combat definition.
+static func _rank_note(profession: StringName) -> String:
+	var live := V101SkillCatalog.for_class(profession).any(func(node: SkillNodeDef) -> bool:
+		return V101SkillCombatCatalog.has_definition(node.skill_id))
+	var skills := "%s skills work now." if live \
+		else "%s skills are not available yet; your skill points are banked."
+	return ("Rank I can play Areas 01-03 with its class weapons. %s Skill points cannot be refunded yet."
+		+ " Tap Cancel to stay Base.") % (skills % RankMenu.profession_label(profession))
 
 
 func _link_focus(from: Button, other: Button) -> void:
