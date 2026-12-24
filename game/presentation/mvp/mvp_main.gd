@@ -578,7 +578,9 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		call_deferred("_fit_arena")
 	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
 	_announce_level(model)
-	if _audio != null: _audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
+	if _audio != null:
+		_audio.set_area(StringName(model.get("area_id", "area_01")))
+		_audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
 	var signature: String = _make_layout_signature(model)
 	if force_rebuild or signature != _layout_signature:
 		var old_scroll: int = 0 if _inventory_scroll == null else _inventory_scroll.scroll_vertical
@@ -1040,6 +1042,8 @@ static func _pack_has_item(model: Dictionary, id: String) -> bool:
 
 
 func _on_event(event: Dictionary) -> void:
+	if _audio != null and String(event.get("type", "")) == "chest_opened":
+		_audio.play_ui(&"rare")
 	# Claims and milestones belong to the profile, not to an attempt: they also arrive in the menu.
 	if _loop_toast != null and _loop_toast.push(event, Time.get_ticks_msec()):
 		PlaytestTrace.event("loop_toast", {"text": _loop_toast.plain_text()})
