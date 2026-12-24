@@ -1,0 +1,105 @@
+{
+  "display": "X11",
+  "engine": "4.8-stable (official)",
+  "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "scene_contract": true,
+  "targets": [
+    {
+      "candidate_cell_px": 101.698630136986,
+      "id": "swarmer",
+      "old_cell_px": 85,
+      "pivot_px": [
+        128.0,
+        345.0
+      ],
+      "role": "small skirmisher",
+      "target_visible_height_px": 58,
+      "visible_width_px": 86.337899543379
+    },
+    {
+      "candidate_cell_px": 141.283018867925,
+      "id": "grunt",
+      "old_cell_px": 97,
+      "pivot_px": [
+        159.0,
+        356.0
+      ],
+      "role": "light melee",
+      "target_visible_height_px": 78,
+      "visible_width_px": 119.943396226415
+    },
+    {
+      "candidate_cell_px": 196.46511627907,
+      "id": "brute",
+      "old_cell_px": 134,
+      "pivot_px": [
+        164.0,
+        356.0
+      ],
+      "role": "heavy melee",
+      "target_visible_height_px": 132,
+      "visible_width_px": 166.790697674419
+    },
+    {
+      "candidate_cell_px": 135.435684647303,
+      "id": "spitter",
+      "old_cell_px": 110,
+      "pivot_px": [
+        171.0,
+        355.0
+      ],
+      "role": "ranged",
+      "target_visible_height_px": 85,
+      "visible_width_px": 114.979253112033
+    },
+    {
+      "candidate_cell_px": 133.151702786378,
+      "id": "shieldbearer",
+      "old_cell_px": 114,
+      "pivot_px": [
+        145.0,
+        352.0
+      ],
+      "role": "guard",
+      "target_visible_height_px": 112,
+      "visible_width_px": 113.040247678019
+    },
+    {
+      "candidate_cell_px": 230.13698630137,
+      "id": "hollow_warden",
+      "old_cell_px": 168,
+      "pivot_px": [
+        156.0,
+        356.0
+      ],
+      "role": "boss",
+      "target_visible_height_px": 175,
+      "visible_width_px": 195.376712328767
+    },
+    {
+      "candidate_cell_px": 175.728813559322,
+      "id": "mire_matron",
+      "old_cell_px": 185,
+      "pivot_px": [
+        183.0,
+        356.0
+      ],
+      "role": "boss / wide",
+      "target_visible_height_px": 135,
+      "visible_width_px": 149.186440677966
+    },
+    {
+      "candidate_cell_px": 284.946996466431,
+      "id": "quarry_colossus",
+      "old_cell_px": 207,
+      "pivot_px": [
+        181.0,
+        355.0
+      ],
+      "role": "boss / largest",
+      "target_visible_height_px": 210,
+      "visible_width_px": 241.908127208481
+    }
+  ],
+  "texture_rids": 1
+}

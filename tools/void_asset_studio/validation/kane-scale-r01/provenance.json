@@ -1,0 +1,20 @@
+{
+  "base_sha": "33f854082b6c11200a455274bca974eaf4688468",
+  "reference_sha256": {
+    "tools/void_asset_studio/validation/evidence/battle.png": "9ff862980b8a3ea712843d7063d715dc658d311536270f1f2cd400ad99386a96",
+    "assets/branding/kane.png": "a295932a0cb5a3289b2dc900905f0e2b23bf8db77844b1d6b32c176be4cbe1c4",
+    "tools/void_asset_studio/library/void_r01/enemies.png": "9792c907ccf398ee72b72f15d6f1d564c69be4a48a12340247b80c854fb6a13d",
+    "docs/v1.0.1/ASSET_ANIMATION_LOCK.md": "54caf159c928f095aa7801824d10753ff7f62ccd92d8eba806d8c574bd932f90",
+    "docs/visual/CHARACTER_BASE_LOCK.md": "70375016ee06354cc7538099037618ba6e5515352a9c337cab91689b90e9c7ab"
+  },
+  "review_file_sha256": {
+    "kane-live-reference.png": "e4454ac0aca081cfc715216b34c9a3127b50f93c09b27f8e8013265390791be7",
+    "scale_lineup.png": "47e0829cf75a5e832b3ef6e1e2f273ebeec8d7b7d8f1ea247513ff179a73c89a",
+    "scale_lineup.json": "a1faaaef589433698b18f75b916d056e4968bc7bab50013da38cbcab3a56d47d"
+  },
+  "imagegen_status": "BLOCKED (429 usage_limit_reached)",
+  "reset_epoch": 1798142289,
+  "generated_pixels": false,
+  "style_promotion": "HOLD",
+  "runtime_changes": false
+}
