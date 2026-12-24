@@ -63,16 +63,22 @@ func test_only_the_unfinishable_active_cards_are_redrawn_for_free() -> void:
 func test_a_redrawn_card_is_never_stale_for_any_career() -> void:
 	for profession: String in ["warrior", "archer", "wizard", "brawler", "assassin"]:
 		var career := String(V101W2MasteryRewardCredit.career_family(StringName(profession)))
-		for seed_value: int in 60:
-			var row := _row([_card(1, "armory_trial", 60), _card(2, "armory_trial", 60),
-				_card(3, "armory_trial", 60)], "rank_1", profession)
-			row["run_seed"] = seed_value
-			assert_true(BountyService.refill(row, &""))
-			for card: Dictionary in _cards(row):
-				assert_ne(card["template"], "armory_trial", profession)
-				if card["template"] == "mastery_drill":
-					assert_eq(card["params"]["family"], career, profession)
-			assert_false(BountyService.refill(row, &""), "the redraw does not repeat")
+		# The career must override a held weapon of another family, and an empty hand.
+		var other := "sword" if career != "sword" else "dagger"
+		for held: String in [other, ""]:
+			var drills := 0
+			for seed_value: int in 60:
+				var row := _row([_card(1, "armory_trial", 60), _card(2, "armory_trial", 60),
+					_card(3, "armory_trial", 60)], "rank_1", profession)
+				row["run_seed"] = seed_value
+				assert_true(BountyService.refill(row, StringName(held)))
+				for card: Dictionary in _cards(row):
+					assert_ne(card["template"], "armory_trial", profession)
+					if card["template"] == "mastery_drill":
+						drills += 1
+						assert_eq(card["params"]["family"], career, "%s holding '%s'" % [profession, held])
+				assert_false(BountyService.refill(row, StringName(held)), "the redraw does not repeat")
+			assert_gt(drills, 0, "%s holding '%s' is offered drills" % [profession, held])
 
 
 func test_base_keeps_every_card() -> void:

@@ -61,15 +61,18 @@ func _spawn(team: Combatant.Team, position: Vector2, actions: Array[ActionDef]) 
 	return actor
 
 
-func _open(skill: ActionDef = _bash()) -> void:
+func _open(skill: ActionDef = _bash(), more: Array[ActionDef] = []) -> void:
 	host = SimulationHost.new()
 	assert_true(host.start(1, ValidationResult.new(), 7, &"char_1", true))
 	var actions := _lanes(&"sword")
 	actions.append(skill)
+	actions.append_array(more)
 	hero = _spawn(Combatant.Team.PLAYER, Vector2.ZERO, actions)
 	var claw := _action(&"claw", ActionDef.NORMAL, &"claw")
 	foe = _spawn(Combatant.Team.ENEMY, Vector2(30, 0), [claw])
 	var ids: Array[StringName] = [BASH]
+	for extra: ActionDef in more:
+		ids.append(extra.action_id)
 	assert_true(host.register_class_actions(hero, &"rank_1", ids, &"rage", 10000, 10000, 0, 30))
 
 
@@ -153,3 +156,35 @@ func test_the_lanes_are_still_exactly_one_normal_and_one_weapon_active() -> void
 	var three := _lanes(&"saber")
 	three.append(_action(&"second", ActionDef.WEAPON_ACTIVE, &"saber"))
 	assert_false(_swap(three))
+
+
+func test_a_class_action_compiled_for_another_family_is_refused() -> void:
+	_open()
+	for stale: StringName in [&"sword", &""]:
+		var actions := _lanes(&"saber")
+		actions.append(_bash(stale, 11500))
+		assert_false(_swap(actions), "'%s'" % stale)
+	assert_eq([_bound().origin_family_id, _bound().coefficient_bps], [&"sword", 10000])
+	assert_true(_swap(_lanes(&"saber")), "the two-action call stays valid")
+	assert_eq(_bound().origin_family_id, &"saber")
+
+
+func test_two_class_actives_stay_bound_and_a_running_one_delays_the_swap() -> void:
+	var kick := _bash(&"sword", 5000)
+	kick.action_id = &"kick"
+	kick.cooldown_group = &"kick"
+	var more: Array[ActionDef] = [kick]
+	_open(_bash(&"sword", 10000, 10), more)
+	_use(BASH)
+	host.step()
+	assert_false(_swap(_lanes(&"saber")), "the class action has not finished")
+	assert_eq(_bound().origin_family_id, &"sword")
+	for i: int in 12:
+		host.step()
+	assert_eq(host.actor_state(foe).hp(), 900, "the running action landed with its own data")
+	assert_true(_swap(_lanes(&"saber")))
+	var bound: Dictionary = host._bound_actions[hero.actor_id]
+	assert_eq([bound[BASH].origin_family_id, bound[&"kick"].origin_family_id], [&"saber", &"saber"])
+	_use(&"kick")
+	var event: SimEvent = host.step().events[0]
+	assert_eq([event.action_def_id, event.origin_family_id], [&"kick", &"saber"])

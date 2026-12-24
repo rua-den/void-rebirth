@@ -115,10 +115,9 @@ func earned() -> int:
 
 
 func spent() -> int:
-	var total := 0
-	for id: String in _learned:
-		total += _nodes[id].cost_to_reach(_learned[id])
-	return total
+	var tree: Array[SkillNodeDef] = []
+	tree.assign(_nodes.values())
+	return spent_for(tree, _learned)
 
 
 func unspent() -> int:

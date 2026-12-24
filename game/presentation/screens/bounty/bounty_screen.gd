@@ -67,11 +67,11 @@ func _ready() -> void:
 	_build()
 	_game.state_changed.connect(_on_state_changed)
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
-	# A character that never started a run gets its first cards on this first open.
+	# Every open sends the free draw: a first board, or the redraw of cards a freshly promoted
+	# character can never finish (V101-D59). A draw that changes nothing writes nothing.
 	var model := _game.get_read_model()
-	if model.get("bounty_board", {}).get("cards", []).is_empty():
-		_game.bounty_command(&"draw", "", StringName(model.get("selected_character_id", "")),
-			int(model.get("profile_revision", -1)))
+	_game.bounty_command(&"draw", "", StringName(model.get("selected_character_id", "")),
+		int(model.get("profile_revision", -1)))
 	_render(_game.get_read_model())
 	_focus_default.call_deferred()
 

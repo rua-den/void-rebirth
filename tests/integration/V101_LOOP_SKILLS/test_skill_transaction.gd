@@ -360,8 +360,9 @@ func test_tampered_rows_are_refused_and_never_written() -> void:
 			row["skill_loadout"] = ["warrior_earthsplitter"],
 		"string rank": func(row: Dictionary) -> void:
 			row["learned_skills"]["warrior_war_cry"] = "5",
+		# Truncated to the stored rank 5 this row would be valid.
 		"fractional rank": func(row: Dictionary) -> void:
-			row["learned_skills"]["warrior_war_cry"] = 4.5,
+			row["learned_skills"]["warrior_war_cry"] = 5.5,
 		"world as text": func(row: Dictionary) -> void:
 			row["world_progress"] = "area_01",
 		"world as list": func(row: Dictionary) -> void:

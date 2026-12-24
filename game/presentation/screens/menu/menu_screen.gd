@@ -460,7 +460,7 @@ static func _build_read_only_rank(columns: HBoxContainer, widgets: Widgets,
 	var world := _column(widgets, WORLD_WIDTH)
 	columns.add_child(world)
 	widgets.section_header(world, "WORLD · VIEW ONLY")
-	var notice := widgets._wrapped_label("Rank I combat is not open in this test.",
+	var notice := widgets._wrapped_label("This view only shows progress and cannot start a run.",
 		14, VoidTokens.INK, WORLD_WIDTH - 20.0)
 	notice.name = "RankIWorldStatus"
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE

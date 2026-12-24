@@ -302,6 +302,54 @@ func test_the_accessor_reports_id_cost_cooldown_and_readiness_per_slot() -> void
 	assert_eq(host.class_action_status(hero), [] as Array[Dictionary])
 
 
+## Queues a request by hand behind a long normal while auto-cast is off.
+func _busy_hero(foe: ActorRef) -> void:
+	var long := _action(&"long", ActionDef.NORMAL)
+	long.recovery_ticks = 20
+	host._bound_actions[hero.actor_id][&"long"] = long
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, foe, &"long")), &"")
+	host.step()
+
+
+func test_a_manual_request_survives_the_auto_withdraw() -> void:
+	# The class withdraw runs every tick; a slot that can cast also withdraws the weapon lane.
+	for category: StringName in [ActionDef.CLASS_ACTIVE, ActionDef.WEAPON_ACTIVE]:
+		var foes := _open([_cry(), _slash()], [Vector2(60, 0)], 0, 0, false)
+		_busy_hero(foes[0])
+		host._scheduler._class_actions[hero.actor_id]._amount = 10000
+		if category == ActionDef.CLASS_ACTIVE:
+			assert_eq(host.submit_attack(AttackIntent.create(2, hero, foes[0], SLASH)), &"")
+			host.step()
+		else:
+			assert_eq(host.request_equipped_weapon_active(hero), &"")
+		assert_eq(host._scheduler.pending_category(hero), category)
+		assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return true))
+		var casts := _casts(25)
+		assert_false(casts.is_empty(), category)
+		assert_eq(casts[0][1], SLASH if category == ActionDef.CLASS_ACTIVE else WEAPON, category)
+
+
+func test_start_rows_carry_the_action_category() -> void:
+	var foes := _open([_cry(), _slash()], [Vector2(60, 0)])
+	var events: Array[Dictionary] = []
+	for i: int in 60:
+		events.append_array(CombatVisualProjection.resolved_events(host.step()))
+	host.set_weapon_active_autocast(hero, Callable())
+	for i: int in 60:
+		host.step()
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, foes[0], STRIKE)), &"")
+	events.append_array(CombatVisualProjection.resolved_events(host.step()))
+	var started: Dictionary = {}
+	for row: Dictionary in events:
+		if row["type"] == SimEvent.ACTION_STARTED:
+			started[row["action_def_id"]] = row["action_category"]
+		else:
+			assert_false(row.has("action_category"), str(row["type"]))
+	assert_eq(started, {CRY: ActionDef.CLASS_ACTIVE, SLASH: ActionDef.CLASS_ACTIVE,
+		WEAPON: ActionDef.WEAPON_ACTIVE, STRIKE: ActionDef.NORMAL})
+	assert_gt(events.size(), started.size(), "non-start rows were checked")
+
+
 ## The whole event stream of a seeded run, driven by the playback accumulator at one speed.
 func _trace(speed: int, skills: Array, ticks: int) -> Array:
 	_open(skills, [Vector2(60, 0), Vector2(0, 45)], 10000, 90)

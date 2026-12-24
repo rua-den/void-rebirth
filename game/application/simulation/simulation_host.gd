@@ -961,13 +961,15 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 
 ## V101-D64: class actives stay bound through a weapon swap. A caller may pass them recompiled
 ## for the incoming family (same id, cooldown group and resource); one it leaves out keeps its
-## data under that family. A swap never adds a class action.
+## data under that family. A swap never adds a class action and refuses one compiled for
+## another family, which would credit the wrong mastery.
 func _carry_class_actions(incoming: Dictionary, installed: Dictionary, normal_id: StringName) -> bool:
+	var family := (incoming[normal_id] as ActionDef).origin_family_id
 	for def: ActionDef in incoming.values():
 		if def.category != ActionDef.CLASS_ACTIVE:
 			continue
 		var current: ActionDef = installed.get(def.action_id)
-		if (current == null or current.category != ActionDef.CLASS_ACTIVE
+		if (current == null or current.category != ActionDef.CLASS_ACTIVE or def.origin_family_id != family
 				or current.cooldown_group != def.cooldown_group or current.resource_id != def.resource_id):
 			return false
 	for current: ActionDef in installed.values():
@@ -975,7 +977,7 @@ func _carry_class_actions(incoming: Dictionary, installed: Dictionary, normal_id
 			continue
 		if not incoming.has(current.action_id):
 			var carried := current.duplicate_def()
-			carried.origin_family_id = (incoming[normal_id] as ActionDef).origin_family_id
+			carried.origin_family_id = family
 			incoming[current.action_id] = carried
 		elif (incoming[current.action_id] as ActionDef).category != ActionDef.CLASS_ACTIVE:
 			return false
@@ -1248,6 +1250,7 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 		event.impact_index = action.impact_index
 	event.action_def_id = action.definition.action_id
 	event.origin_family_id = action.definition.origin_family_id
+	event.action_category = action.definition.category
 	event.delivery_kind = action.definition.delivery_kind
 	if action.area_telegraph != null:
 		event.area_telegraph_identity = action.area_telegraph.get_identity()
