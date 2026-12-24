@@ -48,6 +48,8 @@ class _Voice:
 	var ui: bool = false
 
 var _voices: Array[_Voice] = []
+## The dummy driver plays nothing, and quitting while a track runs on it reports a leak.
+var _has_device: bool = AudioServer.get_driver_name() != "Dummy"
 var _music_players: Dictionary = {}
 var _music_levels: Dictionary = {}
 var _area: StringName = DEFAULT_AREA
@@ -534,7 +536,8 @@ func _cue_hit(row: Dictionary) -> void:
 			var family := StringName(origin) if origin is String or origin is StringName else &""
 			cue = AudioCatalog.FAMILY_CUES.get(family, &"hit_soft")
 			var action := StringName(str(row.get("action_def_id", "")))
-			if bool(row.get("killed", false)) or AudioCatalog.HEAVY_ACTIONS.has(action):
+			# A killing blow keeps its weapon sound; the death cue marks the kill.
+			if AudioCatalog.HEAVY_ACTIONS.has(action):
 				cue = &"heavy_hit"
 		_start(cue, "hit")
 	else:
@@ -630,7 +633,7 @@ func _start(cue: StringName, source: String, ui: bool = false, pitch_base: float
 	slot.player.pitch_scale = pitch
 	slot.player.volume_db = db
 	slot.player.stream_paused = false
-	if slot.player.is_inside_tree():
+	if _has_device and slot.player.is_inside_tree():
 		slot.player.play()
 	return true
 
@@ -694,7 +697,7 @@ func _play_stinger(track: StringName) -> void:
 	_stinger = track
 	_stinger_left = player.stream.get_length()
 	player.volume_db = 0.0
-	if player.is_inside_tree():
+	if _has_device and player.is_inside_tree():
 		player.play()
 
 
@@ -728,5 +731,5 @@ func _update_music(dt: float) -> void:
 				player.stop()
 			continue
 		player.volume_db = MUSIC_DB + trim + linear_to_db(sin(level * PI * 0.5))
-		if not player.playing and player.is_inside_tree():
+		if _has_device and not player.playing and player.is_inside_tree():
 			player.play()
