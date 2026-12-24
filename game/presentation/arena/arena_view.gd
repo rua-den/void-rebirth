@@ -190,6 +190,7 @@ func present_frame(interpolation: float) -> void:
 				_previous_positions[entry.actor.actor.actor_id] = entry.actor.position
 		queue_redraw()
 	_telegraphs.sample(interpolation)
+	_fx_layer.yield_to_warnings(_telegraphs.active_count() > 0)
 	if _snapshot.running:
 		_fx_layer.sample_area_cues(float(_snapshot.tick - 1) + clampf(interpolation, 0.0, 1.0))
 	if _previous_snapshot == null:

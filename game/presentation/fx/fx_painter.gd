@@ -126,7 +126,7 @@ static func _diamond(canvas: CanvasItem, center: Vector2, angle: float, length: 
 		return
 	var points := diamond_vertices(center, angle, length, width)
 	if not points.is_empty():
-		canvas.draw_colored_polygon(points, color)
+		canvas.draw_primitive(points, PackedColorArray([color, color, color, color]), PackedVector2Array())
 
 
 static func _ellipse_arc(canvas: CanvasItem, center: Vector2, radius: float, squash: float, color: Color, width: float) -> void:

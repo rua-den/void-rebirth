@@ -170,3 +170,65 @@ func test_a_damage_number_starts_above_the_health_bar() -> void:
 			var chest: Vector2 = Vector2(40, 0) + Vector2(0, -80.0 * FxLayer.CHEST_FRACTION)
 			assert_lt((e["pos"] as Vector2).y, chest.y - 80.0 * (1.0 - FxLayer.CHEST_FRACTION) - 10.0)
 	assert_eq(seen, 1)
+
+
+## Zero-length flights, a weapon that does not move and tiny diamonds: no engine error.
+func test_collapsed_geometry_draws_without_an_engine_error() -> void:
+	var trail := Trail.new()
+	add_child_autofree(trail)
+	trail.set_clock(true, 1)
+	var canvas := Node2D.new()
+	add_child_autofree(canvas)
+	var drawn := [0]
+	canvas.draw.connect(func() -> void:
+		for step: float in [0.0, 0.00001, 0.001, 0.02, 1.0]:
+			var shot := FxEffect.new()
+			shot.kind = FxEffect.Kind.BOLT
+			shot.color = Color.WHITE
+			shot.flight_launch_tick = 1
+			shot.flight_endpoint = Vector2(step, 0.0)
+			shot.to = shot.flight_endpoint
+			FxPainter.paint(canvas, shot, true, false, null)
+			FxPainter.paint(canvas, shot, false, false, null)
+			FxPainter._diamond(canvas, Vector2(812.3, 455.7), 1.0, 0.25 + step, 0.25, Color.WHITE)
+		drawn[0] += 1)
+	for family: StringName in Trail.COLORS:
+		trail.clear()
+		trail.family = family
+		for i: int in 5:
+			trail._ages.append(0.0)
+			trail._hands.append(Vector2(812.3, 455.7))
+			trail._tips.append(Vector2(812.3, 455.7 + 0.00001 * i))
+		trail.queue_redraw()
+		canvas.queue_redraw()
+		await wait_process_frames(2)
+	assert_gt(drawn[0], 0)
+
+
+func test_player_ground_light_steps_back_for_an_enemy_warning() -> void:
+	var layer: SkillFx = _fx.skill_fx()
+	_send(_start(&"warrior_seismic_ring", 0, 1))
+	var full := _ground_gain(layer)
+	assert_gt(full, 0.0)
+	_fx.yield_to_warnings(true)
+	for ignored: int in 20:
+		_fx.advance(1.0 / 60.0)
+	assert_almost_eq(_ground_gain(layer), full * FxLayer.YIELD_LIGHT, 0.01, "What the shader is given.")
+	_fx.yield_to_warnings(false)
+	for ignored: int in 20:
+		_fx.advance(1.0 / 60.0)
+	assert_almost_eq(_ground_gain(layer), full, 0.001)
+	_fx.yield_to_warnings(true)
+	_fx.advance(1.0)
+	_fx.clear()
+	_fx.bind_player(HERO, &"warrior")
+	_send(_start(&"warrior_seismic_ring", 500, 2))
+	assert_almost_eq(_ground_gain(layer), full, 0.001, "Nothing carries over a boundary.")
+
+
+func _ground_gain(layer: SkillFx) -> float:
+	var total := 0.0
+	for part: RefCounted in layer._parts:
+		if part.quad != null and part.spec.get("back", false):
+			total += float(part.quad.fx.get_shader_parameter(&"gain"))
+	return total
