@@ -18,6 +18,11 @@ const LAYER_NAME: String = "SkillBuildLayer"
 const DETAIL_WIDTH: float = 380.0
 const CARD_HEIGHT: float = 100.0
 const CARD_PAD: float = 10.0
+## The detail text takes what the fixed blocks leave, never less than this, and scrolls beyond.
+const TEXT_MIN_HEIGHT: float = 56.0
+const SCROLL_STEP: int = 48
+const ACTION_HEIGHT: float = 44.0
+const CLEAR_HEIGHT: float = 36.0
 
 var _widgets: Widgets
 var _opener: Control
@@ -35,6 +40,7 @@ var _cards: Dictionary = {} # skill id -> Button
 var _grid: Array = [] # branch columns of card buttons
 var _branch_heads: Dictionary = {}
 var _detail_name: Label
+var _detail_scroll: ScrollContainer
 var _detail_kind: Label
 var _detail_effect: Label
 var _upgrade: Button
@@ -132,6 +138,7 @@ func selected_skill() -> StringName:
 func select(skill_id: StringName) -> void:
 	if _skills.has(skill_id) and skill_id != _selected:
 		_selected = skill_id
+		_detail_scroll.scroll_vertical = 0
 		_refresh()
 
 
@@ -158,7 +165,7 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	if focused != null and (focused == _upgrade or _slot_buttons.has(focused) or _clear_buttons.has(focused)) \
+	if focused != null and (focused == _detail_scroll or focused == _upgrade or _slot_buttons.has(focused) or _clear_buttons.has(focused)) \
 			and _cards.has(_selected):
 		(_cards[_selected] as Button).grab_focus()
 	else:
@@ -273,17 +280,17 @@ func _build_detail() -> Control:
 	surface.border_color = VoidTokens.PANEL_EDGE
 	surface.set_border_width_all(1)
 	surface.set_corner_radius_all(VoidTokens.RADIUS_PANEL)
-	surface.set_content_margin_all(14)
+	surface.set_content_margin_all(12)
 	frame.add_theme_stylebox_override("panel", surface)
 	var pane := VBoxContainer.new()
-	pane.add_theme_constant_override("separation", 6)
+	pane.add_theme_constant_override("separation", 4)
 	frame.add_child(pane)
 	_detail_name = _label(pane, "SkillName", &"HeadingLabel")
-	_detail_kind = _wrapped(pane, "SkillKind", &"MutedLabel", 17)
-	_detail_effect = _wrapped(pane, "SkillEffect", &"BodyLabel", 18)
+	pane.add_child(_build_detail_text())
 	_upgrade = _widgets._button("", _press_upgrade, true)
 	_upgrade.name = "Upgrade"
 	_upgrade.add_theme_font_size_override("font_size", 20)
+	_upgrade.custom_minimum_size.y = ACTION_HEIGHT
 	pane.add_child(_upgrade)
 	_upgrade_reason = _wrapped(pane, "UpgradeReason", &"BodyLabel", 17)
 	_upgrade_reason.add_theme_color_override("font_color", VoidTokens.DANGER)
@@ -294,13 +301,11 @@ func _build_detail() -> Control:
 		var button := _widgets._button("Slot %d" % (index + 1), _press_slot.bind(index))
 		button.name = "SetSlot%d" % (index + 1)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = ACTION_HEIGHT
 		row.add_child(button)
 		_slot_buttons.append(button)
 	_slot_reason = _wrapped(pane, "SlotReason", &"MutedLabel", 17)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pane.add_child(spacer)
-	_widgets.section_header(pane, "CLASS SLOTS")
+	_label(pane, "SlotsHeading", &"EyebrowLabel").text = "CLASS SLOTS"
 	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 8)
@@ -310,10 +315,66 @@ func _build_detail() -> Control:
 		_slot_names.append(slot_name)
 		var clear := _widgets._button("Clear", _press_clear.bind(index))
 		clear.name = "ClearSlot%d" % (index + 1)
-		clear.custom_minimum_size.y = 40.0
+		clear.custom_minimum_size.y = CLEAR_HEIGHT
 		line.add_child(clear)
 		_clear_buttons.append(clear)
 	return frame
+
+
+## Kind and effect of the selected skill in a bounded area, so no text can grow the screen.
+func _build_detail_text() -> ScrollContainer:
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.name = "DetailText"
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_scroll.custom_minimum_size.y = TEXT_MIN_HEIGHT
+	_detail_scroll.focus_mode = Control.FOCUS_NONE
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.border_color = VoidTokens.GOLD_BRIGHT
+	ring.set_border_width_all(2)
+	_detail_scroll.add_theme_stylebox_override("focus", ring)
+	_detail_scroll.draw_focus_border = true
+	_detail_scroll.gui_input.connect(_on_detail_input)
+	_detail_scroll.get_v_scroll_bar().changed.connect(_sync_detail_focus)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 4)
+	_detail_scroll.add_child(text)
+	_detail_kind = _wrapped(text, "SkillKind", &"MutedLabel", 17)
+	_detail_effect = _wrapped(text, "SkillEffect", &"BodyLabel", 18)
+	return _detail_scroll
+
+
+## The text takes the keyboard only while there is something to scroll.
+func _sync_detail_focus() -> void:
+	if not is_inside_tree():
+		return
+	var bar := _detail_scroll.get_v_scroll_bar()
+	var mode := Control.FOCUS_ALL if bar.max_value > bar.page + 0.5 else Control.FOCUS_NONE
+	if mode == _detail_scroll.focus_mode:
+		return
+	var held := _detail_scroll.has_focus()
+	_detail_scroll.focus_mode = mode
+	_wire_focus()
+	if held and mode == Control.FOCUS_NONE:
+		_focus_default()
+
+
+## Up and down scroll the text; at either end they move the focus on. Both are consumed here, or
+## the container's own key scrolling would keep the focus at the end.
+func _on_detail_input(event: InputEvent) -> void:
+	var down := event.is_action_pressed("ui_down", true)
+	if not down and not event.is_action_pressed("ui_up", true):
+		return
+	_detail_scroll.accept_event()
+	var bar := _detail_scroll.get_v_scroll_bar()
+	if (down and bar.value + bar.page < bar.max_value - 0.5) or (not down and bar.value > 0.5):
+		_detail_scroll.scroll_vertical += SCROLL_STEP if down else -SCROLL_STEP
+		return
+	var next := _detail_scroll.find_valid_focus_neighbor(SIDE_BOTTOM if down else SIDE_TOP)
+	if next != null:
+		next.grab_focus()
 
 
 func _build_columns() -> void:
@@ -441,10 +502,12 @@ func _refresh_detail() -> void:
 		Widgets.set_disabled(_clear_buttons[index], row.is_empty() or not row["can_clear"])
 
 
-## Explicit order for Tab and for the d-pad: cards by branch, the enabled actions, the filled
-## slots, Close.
+## Explicit order for Tab and for the d-pad: cards by branch, the detail text when it scrolls,
+## the enabled actions, the filled slots, Close.
 func _wire_focus() -> void:
-	var actions: Array[Button] = []
+	var actions: Array[Control] = []
+	if _detail_scroll.focus_mode != Control.FOCUS_NONE:
+		actions.append(_detail_scroll)
 	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons:
 		if not button.disabled:
 			actions.append(button)
@@ -471,7 +534,7 @@ func _wire_focus() -> void:
 				right = actions[0]
 			_neighbor(here, SIDE_RIGHT, right)
 	for index: int in actions.size():
-		var here := actions[index]
+		var here: Control = actions[index]
 		_neighbor(here, SIDE_TOP, _close if index == 0 else actions[index - 1])
 		_neighbor(here, SIDE_BOTTOM, here if index == actions.size() - 1 else actions[index + 1])
 		_neighbor(here, SIDE_LEFT, card)

@@ -93,6 +93,18 @@ func test_level_80_with_five_bonus_areas_is_55_points_with_skills_learned() -> v
 	assert_eq(_skill(over, "warrior_whirl")["reason"], Model.INVALID_TEXT)
 
 
+func test_a_rank_outside_the_range_is_unreadable_data() -> void:
+	for rank: int in [-1, 6, 99]:
+		var shown := Model.project(build("warrior", 50, 20, {"warrior_whirl": rank}))
+		for id: String in ["warrior_whirl", "warrior_war_cry", "warrior_maelstrom"]:
+			assert_eq(_skill(shown, id)["reason"], Model.INVALID_TEXT, "%s %d" % [id, rank])
+			assert_false(_skill(shown, id)["can_upgrade"])
+			assert_false(_skill(shown, id)["slots"][0]["enabled"])
+		assert_eq(shown["branches"][0]["spent"], -1)
+		assert_eq(_skill(shown, "warrior_whirl")["effect"], "")
+		assert_between(_skill(shown, "warrior_whirl")["rank"], 0, 5)
+
+
 func test_an_unavailable_skill_gives_no_slot_advice() -> void:
 	var shown := Model.project(build("warrior", 50, 20))
 	for id: String in ["warrior_bloodlust", "warrior_rampage", "warrior_maelstrom"]:
