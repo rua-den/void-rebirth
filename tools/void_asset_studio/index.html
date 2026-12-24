@@ -27,7 +27,7 @@ button:disabled{opacity:.6;cursor:wait}.primary{background:#c0a0ff;color:#160d24
 <header><strong>◈ VOID</strong><b>Asset Studio</b><span>LOCAL &nbsp; / &nbsp; RTX A1000 · 4 GB</span></header>
 <main><aside>
 <div class="tag">SPRITE FORGE</div><h2>Tạo tài nguyên</h2>
-<div class="row"><button id="importTab" class="active">Nhập PNG</button><button id="comfyTab">ComfyUI</button></div>
+<div class="row"><button id="importTab" class="active" aria-pressed="true">Nhập PNG</button><button id="comfyTab" aria-pressed="false">ComfyUI</button></div>
 <form id="form">
 <div id="local">
 <label>Ảnh đơn hoặc sprite sheet<input id="file" type="file" accept="image/png"></label>
@@ -36,7 +36,7 @@ button:disabled{opacity:.6;cursor:wait}.primary{background:#c0a0ff;color:#160d24
 <label id="speed" hidden>FPS<input id="fps" type="number" value="10" min="1" max="30"></label>
 </div>
 <div id="ai" hidden>
-<small id="connection"></small><button id="retry" type="button">Kết nối lại</button>
+<small id="connection" role="status"></small><button id="retry" type="button">Kết nối lại</button>
 <label>Checkpoint · ưu tiên SD 1.5<select id="model"></select></label>
 <label>Mô tả bằng tiếng Anh<textarea id="prompt" rows="3" maxlength="800">hooded void imp, glowing violet eyes, oversized bone cleaver</textarea></label>
 <div class="row"><label>Kích thước<select id="size"><option>512</option><option>384</option></select></label><label>Seed<input id="seed" type="number" min="0" max="4294967295" value="4102"></label></div>
@@ -48,6 +48,6 @@ button:disabled{opacity:.6;cursor:wait}.primary{background:#c0a0ff;color:#160d24
 </aside>
 <section><div class="bar"><select id="jobs" aria-label="Bộ tài nguyên"></select><a class="primary" id="zip">↓ Gói Godot</a></div>
 <div id="stage"><canvas id="preview"></canvas></div>
-<div class="bar"><div><div id="badge" class="tag"></div><h1 id="name"></h1></div><div class="row" id="tools"><button id="play" hidden>Phát</button><button id="flip">Lật</button><button id="bg">Nền</button><button id="anchor" class="active">Neo</button><a id="png">PNG</a></div></div>
+<div class="bar"><div><div id="badge" class="tag"></div><h1 id="name"></h1></div><div class="row" id="tools"><button id="play" aria-pressed="false" hidden>Phát</button><button id="flip" aria-pressed="false">Lật</button><button id="bg" aria-pressed="false">Nền</button><button id="anchor" class="active" aria-pressed="true">Neo</button><a id="png">PNG</a></div></div>
 <div id="stats"></div><div id="strip"></div></section></main>
 <script src="/app.js"></script></html>
