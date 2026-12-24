@@ -222,9 +222,10 @@ class AreaCues extends Node2D:
 			fade = 1.0 - 0.75 * clampf((_now - cue.impact_tick) / maxf(1.0, cue.end_tick - cue.impact_tick), 0.0, 1.0)
 		fade = maxf(fade, flash)
 		var lit: float = flash * (FxBurst.light(reduced))
-		_fill(cue, loops, 1.0, Color(cue.color, 0.14 * fade + 0.34 * lit))
+		# The floor itself never flashes: strikes may follow each other ten times a second.
+		_fill(cue, loops, 1.0, Color(cue.color, 0.10 * fade))
 		if grow < 1.0:
-			_fill(cue, loops, grow, Color(cue.color, 0.22))
+			_fill(cue, loops, grow, Color(cue.color, 0.16))
 		var edge: Color = cue.color.lerp(VoidTokens.INK, 0.6)
 		for loop: PackedVector2Array in loops:
 			# The arcs repeat their first point, which the stroke's cleanup drops when closed.

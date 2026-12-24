@@ -27,6 +27,7 @@ signal hit_flash_requested(actor_id: int, color: Color, intensity: float, durati
 signal shake_requested(amplitude: float, duration: float)
 
 const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
+const SkillFx = preload("res://game/presentation/fx/skill/skill_fx_layer.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const EliteMark = preload("res://game/presentation/enemies/elite_mark.gd")
@@ -117,6 +118,8 @@ var _typed_bolts_possible: bool = false
 var _skill_art := ActiveSkillArt.new()
 ## Ground outlines of the player's class areas. ArenaView moves this node below the bodies.
 var _area_cues := ActiveSkillArt.AreaCues.new()
+## The class skills' own effects; its floor plane travels with the area cues.
+var _skill_fx := SkillFx.new()
 
 
 func _init() -> void:
@@ -126,11 +129,13 @@ func _init() -> void:
 	var additive := CanvasItemMaterial.new()
 	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow.material = additive
+	add_child(_skill_fx.body_plane)
 	add_child(_glow)
 	_debris.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_debris)
 	add_child(_shapes)
 	add_child(_area_cues)
+	_area_cues.add_child(_skill_fx.floor_plane)
 	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_glow.draw.connect(_paint_pass.bind(_glow, true))
 	_debris.draw.connect(_paint_debris)
@@ -195,6 +200,7 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 	var next_speed: int = clampi(speed, 1, 4)
 	if next_speed != _speed:
 		_speed = next_speed
+		_skill_fx.set_mode(_speed, _time_scale(), _reduced)
 		_trim_to_budget()
 
 
@@ -204,6 +210,7 @@ func set_reduced_effects(enabled: bool) -> void:
 		return
 	_reduced = enabled
 	_area_cues.reduced = enabled
+	_skill_fx.set_mode(_speed, _time_scale(), _reduced)
 	_area_cues.queue_redraw()
 	if enabled:
 		_shake_left = 0.0
@@ -298,6 +305,7 @@ func apply_reward(event: Dictionary, anchor: Vector2 = NO_ANCHOR) -> int:
 ## Advances lifetimes by `delta` seconds of presentation time. Called from _process; tests call
 ## it directly. No-op while paused. At 4x time runs 1.75x (not 4x) so effects stay readable.
 func advance(delta: float) -> void:
+	_skill_fx.gate.advance(delta)
 	if _paused:
 		return
 	var dt: float = minf(maxf(delta, 0.0), MAX_FRAME_DELTA) * _time_scale()
@@ -333,20 +341,29 @@ func area_cues() -> Array[ActiveSkillArt.AreaCue]:
 ## V101-D79: keeps the local player's following cues under the displayed rig.
 func follow_area_cues(at: Vector2) -> void:
 	_area_cues.follow(_player_id, at)
+	_skill_fx.follow(at)
 
 
 ## `now` is the resolved simulation tick plus optional interpolation.
 func sample_area_cues(now: float) -> void:
 	if not _paused:
 		_area_cues.sample(now)
+		_skill_fx.sample(now)
 
 
 func cancel_area_cue(actor_id: int, sequence: int) -> void:
 	_area_cues.cancel(actor_id, sequence)
+	if actor_id == _player_id:
+		_skill_fx.cancel(sequence)
 
 
 func clear_area_cues() -> void:
 	_area_cues.clear()
+	_skill_fx.clear()
+
+
+func skill_fx() -> SkillFx:
+	return _skill_fx
 
 
 func live_count() -> int:
@@ -571,6 +588,8 @@ func _purge_effects() -> void:
 	_typed_bolts_possible = false
 	_typed_flight_tick = -1
 	_area_cues.clear()
+	_skill_fx.clear()
+	_skill_fx.gate.clear()
 	_seen.clear()
 	_seen_order.clear()
 	_shake_left = 0.0
@@ -773,6 +792,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var weight: float = 1.3 if typed and bool(row.get("killed", false)) else 1.0
 	var point: Variant = row.get("projectile_contact_point")
 	var contact_cue := _skill_art.cue_for(row, ActiveSkillArt.Phase.CONTACT, _player_id)
+	var skill: bool = player_attacks and typed and _skill_fx.owns(int(row.get("action_instance_id", 0)))
 	if typed and bool(row.get("mastery_secondary", false)):
 		# A splash gets feedback at its own victim, not a second cast or slash at the actor.
 		number_color = VoidTokens.MAGE_GLOW if cast_style else VoidTokens.GOLD_BRIGHT
@@ -811,9 +831,9 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 			_bind_raster(impact, contact_cue, row, dir)
 	elif player_attacks:
 		number_color = VoidTokens.GOLD_BRIGHT
-		flash_color = VoidTokens.GOLD_BRIGHT
+		flash_color = SkillFx.tint_of(row["action_def_id"], VoidTokens.GOLD_BRIGHT) if skill else VoidTokens.GOLD_BRIGHT
 		# Use the committed hit's origin, not the currently equipped weapon.
-		var suppress_sword_arc: bool = typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger"]
+		var suppress_sword_arc: bool = skill or typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger"]
 		if has_actor and not suppress_sword_arc:
 			var slash: FxEffect = _spawn(FxEffect.Kind.SLASH, actor_pos)
 			if slash != null:
@@ -821,7 +841,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 				slash.variant = event_id
 				slash.seed_value = seed_value
 				_bind_raster(slash, contact_cue, row, dir)
-		var spark := _spawn_spark(target_pos, dir, VoidTokens.GOLD_BRIGHT, VoidTokens.INK, seed_value, floor_drop, weight)
+		var spark := _spawn_spark(target_pos, dir, flash_color, VoidTokens.INK, seed_value, floor_drop, weight)
 		if suppress_sword_arc:
 			_bind_raster(spark, contact_cue, row, dir)
 	elif enemy_attacks:
@@ -833,6 +853,8 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		_spawn_spark(target_pos, dir, VoidTokens.ENEMY_EYE, VoidTokens.INK, seed_value, floor_drop, weight * INCOMING_HIT_SCALE)
 	else:
 		_spawn_spark(target_pos, dir, VoidTokens.INK, VoidTokens.INK, seed_value, floor_drop, weight)
+	if player_attacks and typed:
+		_skill_fx.strike(row, target_ground, floor_drop / CHEST_FRACTION, actor_ground if has_actor else target_ground)
 	_spawn_flash(target_id, target_pos, flash_color)
 	_spawn_number(row, target_id, target_pos, number_color, seed_value)
 
@@ -861,10 +883,11 @@ func _spawn_skill_cast(row: Dictionary) -> void:
 	if cue != null:
 		cue.actor_id = actor_id
 		cue.floor_drop = -lift.y
-		cue.color = _skill_color(row)
+		cue.color = SkillFx.tint_of(row.get("action_def_id", &""), _skill_color(row))
 		cue.seed_value = int(row["event_id"])
 	if row.get("action_category", &"") == ActionDef.CLASS_ACTIVE:
-		_area_cues.add(row, _skill_color(row))
+		_skill_fx.begin(row, ground, _player_top(), _skill_color(row))
+		_area_cues.add(row, SkillFx.tint_of(row.get("action_def_id", &""), _skill_color(row)))
 
 
 static func _skill_color(row: Dictionary) -> Color:
@@ -984,6 +1007,8 @@ func _spawn_death(row: Dictionary) -> void:
 			if affix == EliteAffixes.VOLATILE:
 				burst.intensity = 0.0
 			burst.ttl = ELITE_DEATH_TTL * (0.7 if _reduced else 1.0)
+	if is_player:
+		_skill_fx.clear()
 	if is_player or is_boss:
 		_request_shake(7.0 if is_boss else 5.0, 0.32)
 
