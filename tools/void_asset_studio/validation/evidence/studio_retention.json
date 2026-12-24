@@ -1,0 +1,44 @@
+{
+  "sha": "db3f473f60fa6cc812c46ffc3bd44aca2895a5b6",
+  "scope": "51 sequential cycles, four bounded GET requests per cycle; pre-existing R01 only; not a long-duration/mutating job soak",
+  "read_requests": 204,
+  "source": "Linux /proc/<server-pid> status and fd count after requests closed",
+  "samples": [
+    {
+      "cycles_completed": 1,
+      "rss_KiB": 24520,
+      "fd_count": 4,
+      "threads": 1
+    },
+    {
+      "cycles_completed": 11,
+      "rss_KiB": 24528,
+      "fd_count": 4,
+      "threads": 1
+    },
+    {
+      "cycles_completed": 21,
+      "rss_KiB": 24544,
+      "fd_count": 4,
+      "threads": 1
+    },
+    {
+      "cycles_completed": 31,
+      "rss_KiB": 24548,
+      "fd_count": 4,
+      "threads": 1
+    },
+    {
+      "cycles_completed": 41,
+      "rss_KiB": 24548,
+      "fd_count": 4,
+      "threads": 1
+    },
+    {
+      "cycles_completed": 51,
+      "rss_KiB": 24556,
+      "fd_count": 4,
+      "threads": 1
+    }
+  ]
+}

@@ -1,0 +1,336 @@
+{
+  "tested_sha": "db3f473f60fa6cc812c46ffc3bd44aca2895a5b6",
+  "chromium": "158.0.8127.0, separate headless Linux binary",
+  "python": "3.12.16 / fresh wheel-only venv",
+  "godot": "4.8.stable.official.6b1d9928d Standard",
+  "unit": [
+    "Ran 10 tests in 13.965s",
+    "",
+    "OK"
+  ],
+  "offline": [
+    "Ran 2 tests in 3.919s",
+    "",
+    "OK"
+  ],
+  "timeout_fixture": "Configured default: 900s. PASS shortened deadline; 0.26s; 10 polls; one POST, no cancel or retry. ComfyUI job timed out. It was not cancelled; check the local queue before retrying.",
+  "downloaded_zip_roundtrip": "ZIP ROUNDTRIP PASS: packages=8 stills=14 clips=1 frames=8",
+  "browser_observations": [
+    [
+      "bestiary thumbnails, pivot & flip canvas pixels, background, static Play hidden",
+      [
+        8,
+        true
+      ]
+    ],
+    [
+      "bundled browser PNG bytes vs ZIP vs preview URL vs manifest digest",
+      "PASS"
+    ],
+    [
+      "options",
+      {
+        "kind": [
+          "0",
+          "1"
+        ],
+        "key": [
+          "alpha",
+          "magenta",
+          "green",
+          "blue"
+        ],
+        "cell": [
+          "128",
+          "256",
+          "384",
+          "512"
+        ],
+        "size": [
+          "512",
+          "384"
+        ],
+        "jobs": [
+          "void_r01"
+        ]
+      }
+    ],
+    [
+      "import alpha / 128",
+      [
+        200,
+        {
+          "id": "918bfca57b850506"
+        }
+      ]
+    ],
+    [
+      "import magenta / 256",
+      [
+        200,
+        {
+          "id": "c2a4615414c55ac3"
+        }
+      ]
+    ],
+    [
+      "import blue / 384",
+      [
+        200,
+        {
+          "id": "06115d77d22a907a"
+        }
+      ]
+    ],
+    [
+      "import green / 512",
+      [
+        200,
+        {
+          "id": "6ef7f6e2fe52ca9f"
+        }
+      ]
+    ],
+    [
+      "4x2 imported existing poses: 8 fps playback/start/stop, ZIP clip, byte parity",
+      "PASS (unrelated stills only test sheet mechanics)"
+    ],
+    [
+      "input not.png",
+      [
+        400,
+        {
+          "error": "Invalid or damaged PNG. Use a still PNG up to 4 megapixels."
+        }
+      ]
+    ],
+    [
+      "input large.png",
+      [
+        400,
+        {
+          "error": "Use a still PNG up to 4 megapixels"
+        }
+      ]
+    ],
+    [
+      "input palette.png",
+      [
+        200,
+        {
+          "id": "97f2b07a9b6603f2"
+        }
+      ]
+    ],
+    [
+      "UI >16MiB rejection",
+      "Chọn PNG tối đa 16 MiB."
+    ],
+    [
+      "backend invalid grid, atlas dimensions, FPS, malformed bytes",
+      "PASS"
+    ],
+    [
+      "opaque RGB in alpha mode",
+      400
+    ],
+    [
+      "Comfy refused / retry UX",
+      "Cannot connect to ComfyUI on 127.0.0.1:8188. Start it and retry. Hoặc chuyển sang Nhập PNG."
+    ],
+    [
+      "Comfy fixture: discover/graph queue 1 pending poll/PNG/Forge 512",
+      [
+        200,
+        2
+      ]
+    ],
+    [
+      "Comfy fixture: discover/graph queue 1 pending poll/PNG/Forge 384",
+      [
+        200,
+        2
+      ]
+    ],
+    [
+      "Comfy fixture error",
+      [
+        502,
+        {
+          "error": "ComfyUI execution failed: QA fixture OOM Try 384 px, CPU VAE, and close competing GPU apps."
+        }
+      ]
+    ],
+    [
+      "Comfy fixture empty",
+      [
+        502,
+        {
+          "error": "ComfyUI finished without a PreviewImage PNG. Check its console."
+        }
+      ]
+    ],
+    [
+      "invalid hidden input after switching tabs",
+      {
+        "valid": true,
+        "bad": []
+      }
+    ],
+    [
+      "previous selection survives browser reload",
+      "918bfca57b850506"
+    ],
+    [
+      "stop process/restart + fresh browser context/reopen prior saved jobs and export",
+      7
+    ],
+    [
+      "uncaught JS errors",
+      []
+    ]
+  ],
+  "native_rerun": [
+    {
+      "actors": 30,
+      "display": "X11",
+      "draw_calls_p50": 1,
+      "draw_calls_range": [
+        1,
+        1
+      ],
+      "engine": "4.8-stable (official)",
+      "engine_static_bytes": 56495955,
+      "p50_ms": 9.16,
+      "p95_ms": 21.09,
+      "p99_ms": 63.218,
+      "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "renderer_texture_bytes": 17620099,
+      "renderer_video_bytes": 24046091,
+      "samples": 120,
+      "scene_contract": true,
+      "texture_rids": 1,
+      "warmup": 61,
+      "process_peak_rss_sampled_bytes": 217698304,
+      "platform": "Linux",
+      "viewport": [
+        1280,
+        720
+      ]
+    },
+    {
+      "actors": 60,
+      "display": "X11",
+      "draw_calls_p50": 1,
+      "draw_calls_range": [
+        1,
+        1
+      ],
+      "engine": "4.8-stable (official)",
+      "engine_static_bytes": 56706223,
+      "p50_ms": 10.678,
+      "p95_ms": 26.56,
+      "p99_ms": 57.494,
+      "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "renderer_texture_bytes": 17620099,
+      "renderer_video_bytes": 24046091,
+      "samples": 120,
+      "scene_contract": true,
+      "texture_rids": 1,
+      "warmup": 61,
+      "process_peak_rss_sampled_bytes": 215764992,
+      "platform": "Linux",
+      "viewport": [
+        1280,
+        720
+      ]
+    },
+    {
+      "actors": 100,
+      "display": "X11",
+      "draw_calls_p50": 1,
+      "draw_calls_range": [
+        1,
+        1
+      ],
+      "engine": "4.8-stable (official)",
+      "engine_static_bytes": 56902755,
+      "p50_ms": 11.421,
+      "p95_ms": 36.415,
+      "p99_ms": 53.196,
+      "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "renderer_texture_bytes": 17620099,
+      "renderer_video_bytes": 24046091,
+      "samples": 120,
+      "scene_contract": true,
+      "texture_rids": 1,
+      "warmup": 61,
+      "process_peak_rss_sampled_bytes": 215695360,
+      "platform": "Linux",
+      "viewport": [
+        1280,
+        720
+      ]
+    },
+    {
+      "actors": 200,
+      "display": "X11",
+      "draw_calls_p50": 1,
+      "draw_calls_range": [
+        1,
+        1
+      ],
+      "engine": "4.8-stable (official)",
+      "engine_static_bytes": 57517651,
+      "p50_ms": 15.317,
+      "p95_ms": 29.762,
+      "p99_ms": 71.964,
+      "render_device": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "renderer_texture_bytes": 17620099,
+      "renderer_video_bytes": 24046091,
+      "samples": 120,
+      "scene_contract": true,
+      "texture_rids": 1,
+      "warmup": 61,
+      "process_peak_rss_sampled_bytes": 215789568,
+      "platform": "Linux",
+      "viewport": [
+        1280,
+        720
+      ]
+    }
+  ],
+  "native_rerun_shas": {
+    "matrix_left.png": "f1b573e80294d7f0f3d98169e659a4a0ffd34e61ea28fcf354add11309eb85dc",
+    "matrix_right.png": "3589e8ecafc2178f886b06e874c7e707665e836b948bc92c488e44b5ab502292",
+    "comparison.png": "728503c95677523778e880ccf47c24ca68a858d10b66d2c462b055eb06f4fa07",
+    "battle.png": "9ff862980b8a3ea712843d7063d715dc658d311536270f1f2cd400ad99386a96"
+  },
+  "repository_reference_match": {
+    "matrix_left.png": true,
+    "matrix_right.png": true,
+    "comparison.png": true,
+    "battle.png": true
+  },
+  "windows_cp312_wheels": [
+    {
+      "filename": "numpy-2.3.5-cp312-cp312-win_amd64.whl",
+      "sha256": "86945f2ee6d10cdfd67bcb4069c1662dd711f7e2a4343db5cecec06b87cf31aa",
+      "source": "https://pypi.org/pypi/numpy/2.3.5/json"
+    },
+    {
+      "filename": "pillow-12.2.0-cp312-cp312-win_amd64.whl",
+      "sha256": "7f84204dee22a783350679a0333981df803dac21a0190d706a50475e361c93f5",
+      "source": "https://pypi.org/pypi/pillow/12.2.0/json"
+    },
+    {
+      "filename": "scipy-1.17.0-cp312-cp312-win_amd64.whl",
+      "sha256": "0937a0b0d8d593a198cededd4c439a0ea216a3f36653901ea1f3e4be949056f8",
+      "source": "https://pypi.org/pypi/scipy/1.17.0/json"
+    }
+  ],
+  "screenshots": {
+    "browser-bestiary.png": "7817eefd6cb2da6f9e87c0744d6c373825f5b494dec1d523087c38d37f8ba9b4",
+    "browser-sheet.png": "0def992137aad0fa72d76e7817ff42efc9c6d90f1a4d481b90a1b481e8098fd4"
+  }
+}
