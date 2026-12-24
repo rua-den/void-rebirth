@@ -1,7 +1,7 @@
 class_name ClassAutoCastPolicy
 extends RefCounted
 ## V101-D63: which class action the auto-caster requests. Pure choice from detached data and
-## read-only combatants; the host checks cost, cooldown and stun, the scheduler validates.
+## read-only combatants; AutoCastPhase checks cost, cooldown and stun, the scheduler validates.
 ## Behaviour follows the authored delivery and shape only.
 
 

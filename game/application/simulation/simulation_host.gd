@@ -49,6 +49,8 @@ var _sources: Array[IntentSource] = []
 var _typed_attempt: bool = false
 var _scheduler: ActionScheduler
 var _delivery: ActionDelivery
+# AutoCastPhase holds _combatants, _bound_actions, _normal_actions and _statuses themselves:
+# mutate them in place, never assign a new Dictionary.
 var _bound_actions: Dictionary = {}
 var _normal_actions: Dictionary = {}
 var _persistent_rows: Dictionary = {}  # actor id -> typed rows kept across stat changes
@@ -57,13 +59,6 @@ var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 var _statuses: Dictionary = {}  # actor id -> ActorStatuses
 var _landed_statuses: Array[Dictionary] = []  # this tick's applications, merged next tick
 var _autocast: AutoCastPhase
-# The hold timer lives in the phase; its tests read and write it under the host's names.
-var _autocast_hold_since: int:
-	get: return _autocast.hold_since
-	set(value): _autocast.hold_since = value
-var _autocast_hold_action: StringName:
-	get: return _autocast.hold_action
-	set(value): _autocast.hold_action = value
 # Bounded one-player witness, never a second actor or retained action entry.
 var _retired_w2_player: RetiredW2PlayerStep
 var _retired_w2_step: StepResult
@@ -75,7 +70,7 @@ var _w2_lethal_origins: Dictionary[int, W2LethalOriginStep] = {}
 
 
 func _init() -> void:
-	_autocast = AutoCastPhase.new(_combatants, _bound_actions, _normal_actions,
+	_autocast = AutoCastPhase.new(_combatants, _bound_actions, _normal_actions, _statuses,
 		_find, _sorted_ids, _primary_bound_weapon_active)
 
 

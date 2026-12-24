@@ -18,16 +18,18 @@ var _gate: Callable = Callable()
 var _combatants: Dictionary  # actor id (int) -> Combatant
 var _bound_actions: Dictionary
 var _normal_actions: Dictionary
+var _statuses: Dictionary  # actor id -> ActorStatuses
 var _find: Callable  # (ActorRef) -> Combatant, null when stale
 var _sorted_ids: Callable  # () -> Array[int], ascending actor ids
 var _weapon_active: Callable  # (ActorRef) -> ActionDef, the equipped active or null
 
 
 func _init(combatants: Dictionary, bound_actions: Dictionary, normal_actions: Dictionary,
-		find: Callable, sorted_ids: Callable, weapon_active: Callable) -> void:
+		statuses: Dictionary, find: Callable, sorted_ids: Callable, weapon_active: Callable) -> void:
 	_combatants = combatants
 	_bound_actions = bound_actions
 	_normal_actions = normal_actions
+	_statuses = statuses
 	_find = find
 	_sorted_ids = sorted_ids
 	_weapon_active = weapon_active
