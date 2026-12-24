@@ -158,7 +158,7 @@ func test_every_ledger_rejection_changes_nothing() -> void:
 	_refused(game, SkillPointLedger.BRANCH_SP_TOO_LOW, &"learn", &"warrior_iron_skin")
 	_refused(game, SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE, &"learn", &"warrior_maelstrom")
 	_refused(game, SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE, &"rank_up", &"warrior_maelstrom")
-	_refused(game, SkillLoadoutTransaction.UNKNOWN_OPERATION, &"respec", &"warrior_war_cry")
+	_refused(game, SkillLoadoutTransaction.UNKNOWN_OPERATION, &"forget", &"warrior_war_cry")
 	for ignored: int in 4:
 		_ok(game, &"rank_up", &"warrior_war_cry")
 	_ok(game, &"learn", &"warrior_rending_slash")
@@ -253,7 +253,7 @@ func test_every_career_saves_reopens_and_continues() -> void:
 		var game := _rank1(profession)
 		# V101-D61: only a skill with a live combat definition can be learned.
 		var live := ClassSkillCompiler.has_live_definition(active)
-		assert_eq(live, profession == &"warrior", str(profession))
+		assert_eq(live, profession in [&"warrior", &"brawler"], str(profession))
 		if live:
 			_ok(game, &"learn", active)
 			_ok(game, &"rank_up", active)

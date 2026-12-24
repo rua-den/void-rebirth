@@ -536,6 +536,7 @@
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_reduction.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_host.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_hold_range.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_following_area.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd",
         "tests/integration/V101_LOOP_PRIMITIVES/test_self_cast.gd",
@@ -803,6 +804,7 @@
     {
       "id": "V101_LOOP_SKILLS_TX",
       "scripts": [
+        "tests/integration/V101_LOOP_SKILLS/test_skill_respec.gd",
         "tests/integration/V101_LOOP_SKILLS/test_skill_transaction.gd"
       ]
     },
@@ -830,6 +832,21 @@
       "scripts": [
         "tests/scenarios/V101_LOOP_WARRIOR/test_skill_screen_wiring.gd",
         "tests/scenarios/V101_LOOP_WARRIOR/test_warrior_play.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_BRAWLER",
+      "scripts": [
+        "tests/unit/V101_LOOP_BRAWLER/test_brawler_skill_combat.gd",
+        "tests/unit/V101_LOOP_BRAWLER/test_brawler_skill_data.gd",
+        "tests/integration/V101_LOOP_BRAWLER/test_brawler_live.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_BRAWLER_VIEW",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_BRAWLER_VIEW/test_enemy_flash_cap.gd",
+        "tests/scenarios/V101_LOOP_BRAWLER_VIEW/test_gloves_class_cast_view.gd"
       ]
     },
     {

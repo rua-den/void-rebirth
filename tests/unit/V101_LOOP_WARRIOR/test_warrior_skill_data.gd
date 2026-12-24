@@ -6,15 +6,18 @@ const LIVE: Array[StringName] = [&"warrior_war_cry", &"warrior_iron_skin", &"war
 
 
 func test_exactly_the_six_wave_3_skills_have_a_definition() -> void:
-	var ids: Array = V101SkillCombatCatalog.DEFINITIONS.keys()
+	var ids: Array = V101SkillCombatCatalog.DEFINITIONS.keys().filter(func(id: StringName) -> bool:
+		return V101SkillCatalog.find(id).class_id == &"warrior")
 	ids.sort()
 	var expected := LIVE.duplicate()
 	expected.sort()
 	assert_eq(ids, Array(expected))
-	for class_id: StringName in V101SkillCatalog.class_ids():
+	for node: SkillNodeDef in V101SkillCatalog.for_class(&"warrior"):
+		assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), LIVE.has(node.skill_id),
+			String(node.skill_id))
+	for class_id: StringName in [&"archer", &"wizard", &"assassin"]:
 		for node: SkillNodeDef in V101SkillCatalog.for_class(class_id):
-			assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), LIVE.has(node.skill_id),
-				String(node.skill_id))
+			assert_false(ClassSkillCompiler.has_live_definition(node.skill_id), String(node.skill_id))
 	assert_false(ClassSkillCompiler.has_live_definition(&"nothing"))
 
 

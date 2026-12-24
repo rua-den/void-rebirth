@@ -114,7 +114,7 @@ func test_an_unavailable_skill_gives_no_slot_advice() -> void:
 
 
 func test_non_warrior_keeps_banked_points_and_has_no_learn() -> void:
-	for profession: String in ["archer", "wizard", "brawler", "assassin"]:
+	for profession: String in ["archer", "wizard", "assassin"]:
 		var shown := Model.project(build(profession, 45, 15, {}, [], []))
 		assert_eq(shown["points"], 15)
 		assert_string_contains(shown["notice"], "Your points are kept")
@@ -123,6 +123,16 @@ func test_non_warrior_keeps_banked_points_and_has_no_learn() -> void:
 				assert_false(skill["can_upgrade"])
 				assert_eq(skill["reason"], "Not available yet")
 				assert_eq(skill["effect"], "", "no numbers without a combat definition")
+
+
+func test_brawler_learns_live_skills_and_keeps_the_others_locked() -> void:
+	var shown := Model.project(build("brawler", 45, 15, {}, [], ["brawler_rising_dragon"]))
+	assert_eq(shown["notice"], "")
+	assert_true(_skill(shown, "brawler_rising_dragon")["can_upgrade"])
+	for id: String in ["brawler_momentum", "brawler_iron_rush", "brawler_meteor_fist"]:
+		assert_false(_skill(shown, id)["can_upgrade"], id)
+		assert_eq(_skill(shown, id)["reason"], "Not available yet", id)
+		assert_eq(_skill(shown, id)["effect"], "", id)
 
 
 func test_slot_actions_follow_the_loadout_rules() -> void:

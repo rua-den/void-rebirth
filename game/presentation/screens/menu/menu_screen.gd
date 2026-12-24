@@ -278,8 +278,11 @@ static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_read
 	button.name = "OpenSkillTree"
 	button.icon = Widgets.icon("skill_tree")
 	button.add_theme_constant_override("icon_max_width", 26)
-	if actions.has("open_skill_build") and not (model.get("skill_build", {}) as Dictionary).is_empty():
-		button.tooltip_text = "Learn and slot class skills"
+	var build: Dictionary = model.get("skill_build", {})
+	if actions.has("open_skill_build") and not build.is_empty():
+		button.tooltip_text = "Learn and slot class skills" \
+			if SkillTreeModel.has_live_skills(StringName(String(build.get("profession", "")))) \
+			else "View class skills. None can be learned yet; your points are banked."
 		var open_build: Callable = actions["open_skill_build"]
 		button.pressed.connect(func() -> void: open_build.call(button))
 	else:

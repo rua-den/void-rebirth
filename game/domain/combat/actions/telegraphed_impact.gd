@@ -76,10 +76,12 @@ func get_shape() -> ImpactShape:
 
 ## V101-D52: a later impact of the same cast. Identity, warning and frozen shape are kept;
 ## the new fixed tick is unconsumed. Null for a canceled schedule or a tick that is not later.
-func repeat_at(tick: int) -> TelegraphedImpact:
+## V101-D79: a following action hands in the shape it placed for this impact.
+func repeat_at(tick: int, placed: ImpactShape = null) -> TelegraphedImpact:
 	if _canceled or tick <= _impact_tick:
 		return null
-	return TelegraphedImpact.create(_identity, _shape, _source, _attempt_id, _warning_tick, tick, _boss, _source_team)
+	return TelegraphedImpact.create(_identity, _shape if placed == null else placed, _source, _attempt_id,
+		_warning_tick, tick, _boss, _source_team)
 
 func duplicate_impact() -> TelegraphedImpact:
 	var copy := TelegraphedImpact.create(_identity, _shape, _source, _attempt_id, _warning_tick, _impact_tick, _boss,

@@ -705,6 +705,7 @@ func _update_loop_panel(model: Dictionary) -> void:
 func _build_presentation(model: Dictionary) -> void:
 	_performance.note_ui_rebuild()
 	_widgets.reset()
+	_hold_footer_height(String(model.get("app_state", "MENU")))
 	var carried := CombatHud.carry(_hud_controls)
 	_hud_controls = {}
 	_skill_controls = {}
@@ -773,6 +774,16 @@ func _build_presentation(model: Dictionary) -> void:
 	_update_dynamic_hud(model)
 	_update_status(model)
 	call_deferred("_fit_arena")
+
+
+## A defeat drops the class strip, which made the Rank I footer taller. The footer keeps that
+## height while FAILED, so the arena does not jump. Call before the old footer is torn down.
+func _hold_footer_height(mode: String) -> void:
+	var strip: Variant = _hud_controls.get("class_skill_strip")
+	if mode != "FAILED":
+		_footer.custom_minimum_size.y = 0.0
+	elif is_instance_valid(strip) and (strip as Control).visible:
+		_footer.custom_minimum_size.y = _footer.size.y
 
 
 ## Developer captions (playtest marker, FPS) stay hidden in normal play: launch with `-- --debug-hud`.

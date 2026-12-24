@@ -1,13 +1,15 @@
 class_name V101SkillCombatCatalog
 extends RefCounted
-## W3-09: combat values of class skills (SKILLS_AND_WEAPONS 5.2, V101-D65). TEMPORARY BALANCE.
+## W3-09: combat values of class skills (SKILLS_AND_WEAPONS 5.2 and 5.5, V101-D65, V101-D71).
+## TEMPORARY BALANCE.
 ## Data only, keyed by the frozen skill ids of V101SkillCatalog. Structure, resource cost
 ## and cooldown stay in that catalog and are never repeated here. A skill has a live
 ## combat definition exactly when it has a row in DEFINITIONS.
 ##
 ## Action row: delivery, speed_channel, impacts (authored ticks), end_tick, statuses as
 ## {id, magnitude_bps, duration_ticks}; an area action adds channel, coefficient_bps (one per
-## rank), shape, center_source and max_targets. Passive row: stats as [stat id, modifier
+## rank), shape, center_source and max_targets, and optionally follow_caster (V101-D79: later
+## impacts move with the caster; false by default). Passive row: stats as [stat id, modifier
 ## kind] pairs that all take the rank's value in `values`.
 ## A `magnitude_bps` is one integer for every rank or an Array with one per rank.
 
@@ -36,7 +38,7 @@ const DEFINITIONS: Dictionary = {
 		"channel": DamageRequest.PHYSICAL,
 		"coefficient_bps": [7000, 7700, 8400, 9100, 9800],
 		"shape": {"kind": ImpactShape.Kind.CIRCLE, "radius": 90.0},
-		"center_source": true, "max_targets": 8,
+		"center_source": true, "follow_caster": true, "max_targets": 8,
 		"impacts": [10, 20, 30], "end_tick": 42,
 		"statuses": [],
 	},
@@ -66,6 +68,33 @@ const DEFINITIONS: Dictionary = {
 		"center_source": true, "max_targets": 10,
 		"impacts": [24], "end_tick": 48,
 		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": 3000, "duration_ticks": 120}],
+	},
+	&"brawler_rising_dragon": {
+		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"channel": DamageRequest.PHYSICAL,
+		"coefficient_bps": [11000, 12000, 13000, 14000, 15000],
+		"shape": {"kind": ImpactShape.Kind.CONE, "range_units": 40.0, "angle_degrees": 90.0},
+		"center_source": true, "follow_caster": true, "max_targets": 1,
+		"impacts": [10, 20], "end_tick": 34,
+		"statuses": [{"id": StatusDef.STUN, "magnitude_bps": 0, "duration_ticks": 18}],
+	},
+	&"brawler_hundred_fists": {
+		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"channel": DamageRequest.PHYSICAL,
+		"coefficient_bps": [2600, 2860, 3120, 3380, 3640],
+		"shape": {"kind": ImpactShape.Kind.CONE, "range_units": 35.0, "angle_degrees": 90.0},
+		"center_source": true, "follow_caster": true, "max_targets": 1,
+		"impacts": [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72], "end_tick": 84,
+		"statuses": [],
+	},
+	&"brawler_rend": {
+		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"channel": DamageRequest.PHYSICAL,
+		"coefficient_bps": [7000, 7666, 8333, 9000, 9666],
+		"shape": {"kind": ImpactShape.Kind.CONE, "range_units": 50.0, "angle_degrees": 90.0},
+		"center_source": true, "follow_caster": true, "max_targets": 4,
+		"impacts": [8, 14, 20], "end_tick": 32,
+		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 240}],
 	},
 }
 

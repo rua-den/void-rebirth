@@ -55,6 +55,13 @@ var _body_shot_face := 0.0
 var _gloves_hit_tick := -1
 var _gloves_recover_tick := -1
 var _gloves_recover_from: Dictionary = {}
+# V101-D76 class active: ticks the arm takes to draw back after a landed
+# strike, and how long a landed strike still outranks the cosmetic flinch.
+const CLASS_DRAW_BACK_TICKS: int = 3
+const CLASS_CONTACT_GUARD_TICKS: int = 10
+const CLASS_DRAW_BACK_S: float = 0.10 # The punch clip's own drawn-back key.
+# V101-D79: the hero walks during a class cast; these controls then follow the walk.
+const LEG_CONTROLS: Array[String] = ["h","rx","rl","rf","lx","ll","lf","rise"]
 var _dagger_cue := DaggerCue.new()
 var _dagger_attempt := -1
 var _dagger_character: StringName = &""
@@ -270,16 +277,22 @@ func _slingshot_launch_face(row: Dictionary) -> float:
     return signf(dx) if absf(dx)>0.01 else _facing
 
 
+## Weapon actions keep their exact one-target melee gate. A class active is
+## admitted by its category; its later rows are matched to that accepted START,
+## may name another victim and may land on any of its impact ticks.
 func _apply_gloves_event(row: Dictionary) -> bool:
     if (not _gloves_equipped or _dead or not GlovesTrack.is_available() or not row.is_read_only()
             or row.get("typed",false)!=true or row.get("origin_family_id")!=&"gloves"
-            or row.get("delivery_kind")!=ActionDef.MELEE or row.get("actor_id")!=actor_ref.actor_id
+            or row.get("actor_id")!=actor_ref.actor_id
             or row.get("generation")!=actor_ref.generation or row.get("tick")!=_resolved_tick):
         return false
     var id: StringName = row.get("action_def_id",&"")
-    if id not in [TrialActions.normal_id(&"gloves"), TrialActions.active_id(&"gloves")]:
-        return false
     var kind: StringName = row.get("type",&"")
+    var class_cast: bool = (row.get("action_category",&"")==ActionDef.CLASS_ACTIVE if kind==SimEvent.ACTION_STARTED
+        else _gloves_class_cast())
+    if not class_cast and (row.get("delivery_kind")!=ActionDef.MELEE
+            or id not in [TrialActions.normal_id(&"gloves"), TrialActions.active_id(&"gloves")]):
+        return false
     var sequence := int(row.get("action_instance_id",-1))
     if kind==SimEvent.ACTION_STARTED:
         var release := int(row.get("release_tick",-1))
@@ -292,18 +305,29 @@ func _apply_gloves_event(row: Dictionary) -> bool:
         _typed_action = row
         _clear_gloves_motion()
         var aim: Variant = row.get("target_position",Vector2.INF)
-        if aim is Vector2:
+        # A self-cast aims at its own caster: there is no side to turn to.
+        if aim is Vector2 and int(row.get("target_id",-1))!=actor_ref.actor_id:
             _facing = resolved_target_facing(aim)
             _apply_facing()
     elif (_typed_action.is_empty() or sequence!=int(_typed_action.action_instance_id)
             or id!=_typed_action.action_def_id or row.get("attempt_id")!=_typed_action.attempt_id
-            or row.get("character_id")!=_typed_action.character_id or row.get("target_id")!=_typed_action.target_id
+            or row.get("character_id")!=_typed_action.character_id
+            or (not class_cast and row.get("target_id")!=_typed_action.target_id)
             or row.get("start_tick")!=_typed_action.start_tick or row.get("end_tick")!=_typed_action.end_tick):
         return false
     elif kind==SimEvent.ACTION_CANCELLED:
         if not _gloves_recover_from.is_empty():
             return false
         _begin_gloves_recovery()
+    elif class_cast:
+        # A whiff needs no row: the pose recovers by ticks alone.
+        if (kind!=SimEvent.ATTACK_HIT or not _gloves_recover_from.is_empty()
+                or row.get("mastery_secondary",false) or int(row.get("applied_damage",0))<=0
+                or row.get("release_tick")!=_resolved_tick):
+            return false
+        _gloves_hit_tick = _resolved_tick
+        if _aim_follows():
+            _turn_to(row.get("area_facing",Vector2.ZERO))
     elif kind in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
         if (_gloves_hit_tick>=0 or not _gloves_recover_from.is_empty()
                 or row.get("mastery_secondary",false) or row.get("impact_index",0)!=0
@@ -319,8 +343,12 @@ func _apply_gloves_event(row: Dictionary) -> bool:
     return true
 
 
+func _gloves_class_cast() -> bool:
+    return _typed_action.get("action_category",&"")==ActionDef.CLASS_ACTIVE
+
+
 func _begin_gloves_recovery() -> void:
-    _gloves_recover_from = GlovesTrack.punch(maxf(0.0,resolved_action_pose_time()))
+    _gloves_recover_from = _sample_gloves_controls(maxf(0.0,resolved_action_pose_time()))
     _gloves_recover_tick = _resolved_tick
     _gloves_hit_tick = -1
 
@@ -337,9 +365,67 @@ func gloves_contact_now() -> bool:
 
 func _sample_gloves_controls(time: float) -> Dictionary:
     if _gloves_recover_from.is_empty():
-        return GlovesTrack.punch(time)
+        return _sample_gloves_class_controls() if _gloves_class_cast() else GlovesTrack.punch(time)
     var progress := float(_resolved_tick-_gloves_recover_tick)/float(maxi(1,int(_typed_action.end_tick)-_gloves_recover_tick))
     return MotionSampler.mix(_gloves_recover_from,GlovesTrack.rest(0.0),smoothstep(0.0,1.0,progress))
+
+
+## The existing run cycle drives the legs under the unchanged punching upper body, so a
+## walking caster does not glide. `_run_weight` eases both into and out of the stance.
+func _with_walking_legs(upper: Dictionary) -> Dictionary:
+    var walk := _motion.library.sample_controls("run",_phase*_motion.duration("run"),"gloves")
+    var out := upper.duplicate()
+    for key: String in LEG_CONTROLS:
+        out[key] = lerpf(float(upper[key]),float(walk[key]),_run_weight)
+    return out
+
+
+## Every pose here follows from resolved ticks, so pause and playback speed need
+## no state. `_gloves_hit_tick` is the latest landed strike of this cast.
+func _sample_gloves_class_controls() -> Dictionary:
+    var start := int(_typed_action.start_tick)
+    var release := int(_typed_action.release_tick)
+    var end := int(_typed_action.end_tick)
+    # A self-cast has no victim row: one punch, extended on its release tick.
+    if _typed_action.get("delivery_kind")==ActionDef.SELF:
+        return GlovesTrack.punch(GlovesTrack.phase_at(_resolved_tick,start,release,end,_resolved_tick>=release))
+    var rest := GlovesTrack.rest(0.0)
+    if _gloves_hit_tick<0:
+        var lead := GlovesTrack.punch(GlovesTrack.phase_at(mini(_resolved_tick,release),start,release,end,false))
+        var lost := float(_resolved_tick-release)/float(maxi(1,end-release))
+        return MotionSampler.mix(lead,rest,smoothstep(0.0,1.0,lost))
+    var since := _resolved_tick-_gloves_hit_tick
+    var drawn := GlovesTrack.punch(CLASS_DRAW_BACK_S)
+    if since<=CLASS_DRAW_BACK_TICKS:
+        return MotionSampler.mix(GlovesTrack.punch(GlovesTrack.CONTACT_S),drawn,
+            smoothstep(0.0,1.0,float(since)/float(CLASS_DRAW_BACK_TICKS)))
+    var settle := float(since-CLASS_DRAW_BACK_TICKS)/float(maxi(1,end-_gloves_hit_tick-CLASS_DRAW_BACK_TICKS))
+    return MotionSampler.mix(drawn,rest,smoothstep(0.0,1.0,settle))
+
+
+## V101-D79: a Gloves class cast whose cone or line follows the caster turns with its hits
+## and, between them, with the walk. Every other action keeps its start facing.
+func _aim_follows() -> bool:
+    if _typed_family!=&"gloves" or not _gloves_class_cast() or not _typed_action.get("area_follows_caster",false):
+        return false
+    return _typed_action["area_shape"]["kind"] in [ImpactShape.Kind.CONE,ImpactShape.Kind.LINE]
+
+
+## Same dead zone as movement facing: a nearly vertical aim keeps the current side.
+func _turn_to(aim: Vector2) -> void:
+    if absf(aim.x)>0.01 and absf(aim.x)>0.1*absf(aim.y):
+        _facing = signf(aim.x)
+        _apply_facing()
+
+
+## A flinch may not hide the wind-up or a strike that just landed.
+func _gloves_outranks_hurt() -> bool:
+    if not _gloves_recover_from.is_empty():
+        return false
+    if _resolved_tick<=int(_typed_action.release_tick):
+        return true
+    return (_gloves_class_cast() and _gloves_hit_tick>=0
+        and _resolved_tick-_gloves_hit_tick<=CLASS_CONTACT_GUARD_TICKS)
 
 
 func _apply_dagger_event(row: Dictionary) -> bool:
@@ -561,6 +647,9 @@ func facing_direction() -> float:
     return _facing
 
 func _allows_movement_facing() -> bool:
+    if _aim_follows():
+        var struck := _gloves_hit_tick>=0 and _resolved_tick-_gloves_hit_tick<=CLASS_CONTACT_GUARD_TICKS
+        return not (struck or _action_active or _dead or _presentation_paused)
     return not (_action_active or not _typed_action.is_empty() or not _slingshot_facing_window.is_empty()
         or _hurt_active or _dead or _presentation_paused)
 
@@ -602,11 +691,13 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
         clip = ("dagger_recovery" if not _dagger_recover_from.is_empty()
             else ("dagger_active" if _dagger_active else "dagger_normal"))
         owned_controls = _sample_dagger_controls(typed_time)
-    elif (typed_time>=0.0 and gear=="gloves"
-            and (not _hurt_active or (_gloves_recover_from.is_empty() and _resolved_tick<=int(_typed_action.release_tick)))):
+    elif typed_time>=0.0 and gear=="gloves" and (not _hurt_active or _gloves_outranks_hurt()):
         clip = ("gloves_recovery" if not _gloves_recover_from.is_empty()
-            else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(&"gloves") else "gloves_normal"))
+            else ("gloves_class" if _gloves_class_cast()
+            else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(&"gloves") else "gloves_normal")))
         owned_controls = _sample_gloves_controls(typed_time)
+        if _gloves_class_cast() and _run_weight>0.0:
+            owned_controls = _with_walking_legs(owned_controls)
     elif (typed_time>=0.0 and gear not in ["dagger","gloves"]
             and (not _hurt_active or _resolved_tick<=int(_typed_action.release_tick))):
         clip = _motion.attack_id(gear)

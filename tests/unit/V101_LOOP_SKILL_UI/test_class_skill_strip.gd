@@ -74,3 +74,16 @@ func test_equal_inputs_return_before_any_work() -> void:
 	slots[0]["cooldown_remaining"] = 60
 	strip.show_state(resource, slots)
 	assert_eq(strip.tiles[0].view["state"], Strip.COOLDOWN)
+
+
+func test_the_bar_has_one_colour_per_resource() -> void:
+	var strip: Strip = autofree(Strip.new())
+	add_child(strip)
+	var seen: Array[Color] = []
+	for row: Array in [["rage", VoidTokens.DANGER], ["focus", VoidTokens.HP_GOOD], ["mana", VoidTokens.MAGE_ACCENT],
+			["chi", VoidTokens.MAGE_GLOW], ["energy", VoidTokens.HP_LOW]]:
+		strip.show_state({"id": row[0], "amount_x100": 5000, "capacity_x100": 10000}, [])
+		var color: Color = (strip.bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color
+		assert_eq(color, row[1], row[0])
+		assert_does_not_have(seen, color, row[0])
+		seen.append(color)

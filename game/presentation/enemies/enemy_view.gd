@@ -35,6 +35,8 @@ const _STRIKE_AT: float = 0.14
 const _MIRROR_DEADZONE: float = 0.12
 const _MOVE_HOLD: float = 0.14
 const _HURT_TIME: float = 0.26
+## V101-D78: the white body flash restarts at most once in this much REAL time.
+const _FLASH_REARM: float = 0.33
 const _ENRAGE_BLEND: float = 0.5
 const _BURST_TIME: float = 0.9
 ## Per-actor brightness and hue offsets so bodies of one kind stay separable in a pile.
@@ -72,6 +74,9 @@ var _moving: float = 0.0
 var _clock: float = 0.0
 var _attack_t: float = -1.0
 var _hurt_t: float = 0.0
+## The flash fades on the presentation clock like the flinch, but restarts on its own gate.
+var _flash_t: float = 0.0
+var _flash_wait: float = 0.0
 var _death_t: float = -1.0
 var _death_waiting: bool = false
 var _reduced_cosmetics: bool = false
@@ -113,6 +118,8 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	_rig.tone = _TONES[absi(actor_ref.actor_id) % 4]
 	_rig.hue = _HUES[(absi(actor_ref.actor_id) / 4) % 4]
 	_windup_t = -1.0
+	_flash_t = 0.0
+	_flash_wait = 0.0
 	_setup_guard()
 	_dying_motes.clear()
 	for k in 9:
@@ -408,6 +415,9 @@ func play_hurt(p_actor_ref: ActorRef) -> bool:
 	if actor_ref.is_none() or not actor_ref.equals(p_actor_ref) or is_dying():
 		return false
 	_hurt_t = _HURT_TIME
+	if _flash_wait <= 0.0:
+		_flash_t = _HURT_TIME
+		_flash_wait = _FLASH_REARM
 	return true
 
 
@@ -419,6 +429,8 @@ func play_death(p_actor_ref: ActorRef, wait_for_contact: bool = false) -> bool:
 	_attack_t = -1.0
 	_windup_t = -1.0
 	_hurt_t = 0.0
+	_flash_t = 0.0
+	_flash_wait = 0.0
 	if _guard != null:
 		_guard.visible = false
 	return true
@@ -474,6 +486,9 @@ func advance(dt: float, pose: bool = true) -> void:
 		if _attack_t >= 1.0:
 			_attack_t = -1.0
 	_hurt_t = maxf(0.0, _hurt_t - dt)
+	_flash_t = maxf(0.0, _flash_t - dt)
+	# `dt` is presentation time; dividing by the speed leaves the real frame time.
+	_flash_wait = maxf(0.0, _flash_wait - dt / float(_speed))
 	if _death_t >= 0.0:
 		_death_t = minf(_death_t + dt, _anim.clip_length(&"death"))
 	if _burst_t >= 0.0:
@@ -520,7 +535,7 @@ func _apply_pose() -> void:
 	var attack: float = _attack_t
 	var hurt_progress: float = 1.0 - hurt_amount() if _hurt_t > 0.0 else -1.0
 	_anim.apply(_clock, phase, _moving, attack, hurt_progress, _burst_t, _death_t, _windup_t)
-	var flash: float = maxf(0.0, hurt_amount() - 0.35) * 1.45 if not is_dying() else maxf(0.0, 1.0 - _death_t / 0.18) * 0.7
+	var flash: float = maxf(0.0, _flash_t / _HURT_TIME - 0.35) * 1.45 if not is_dying() else maxf(0.0, 1.0 - _death_t / 0.18) * 0.7
 	# Flash would otherwise rebuild every piece's procedural geometry at
 	# every frame of a flinch. Reduced live mode uses six brightness steps.
 	if _reduced_cosmetics:

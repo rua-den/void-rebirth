@@ -160,6 +160,7 @@ func _place_player_markers() -> void:
 	var at := _presented_position(_player_snapshot)
 	_ground_ring.position = at
 	_boss_rim.position = at
+	_fx_layer.follow_area_cues(at)
 	if _boss_snapshot != null:
 		_boss_rim.visible = at.distance_to(_presented_position(_boss_snapshot)) <= _boss_snapshot.radius + _RIM_MARGIN
 

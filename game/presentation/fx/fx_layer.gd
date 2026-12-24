@@ -235,7 +235,8 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			if type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and _is_typed_projectile(row):
 				flight_lift = _retire_typed_flight(int(row.get("action_instance_id", 0)), int(row.get("impact_index", 0)))
 			if type == SimEvent.ATTACK_HIT and bool(row.get("typed", false)) and int(row["actor_id"]) == _player_id:
-				_area_cues.pulse(_player_id, int(row.get("action_instance_id", 0)), int(row.get("tick", -1)))
+				_area_cues.pulse(_player_id, int(row.get("action_instance_id", 0)), int(row.get("tick", -1)),
+					row.get("area_facing", Vector2.ZERO))
 			if type == SimEvent.ACTION_MISSED:
 				continue
 			if budget <= 0:
@@ -327,6 +328,11 @@ func area_cue_layer() -> Node2D:
 
 func area_cues() -> Array[ActiveSkillArt.AreaCue]:
 	return _area_cues.active()
+
+
+## V101-D79: keeps the local player's following cues under the displayed rig.
+func follow_area_cues(at: Vector2) -> void:
+	_area_cues.follow(_player_id, at)
 
 
 ## `now` is the resolved simulation tick plus optional interpolation.
@@ -807,8 +813,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		number_color = VoidTokens.GOLD_BRIGHT
 		flash_color = VoidTokens.GOLD_BRIGHT
 		# Use the committed hit's origin, not the currently equipped weapon.
-		var suppress_sword_arc: bool = (typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger"]
-			and row.get("delivery_kind", &"") == ActionDef.MELEE)
+		var suppress_sword_arc: bool = typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger"]
 		if has_actor and not suppress_sword_arc:
 			var slash: FxEffect = _spawn(FxEffect.Kind.SLASH, actor_pos)
 			if slash != null:
