@@ -42,7 +42,7 @@ NOT_RUN: Windows, a real GPU, a gamepad, a human playthrough. Rendered checks us
    - `class_skill_strip.gd`: the bar is red for every resource.
    - Check whether the arena shifts on `FAILED` for Rank I, when the taller footer goes away (inferred in review, not observed).
 3. Before the next profession, move the auto-cast phase out of `simulation_host.gd` (about 120 lines) beside `ClassAutoCastPolicy`.
-4. Wave 4 is planned in `docs/v1.0.1/W3_WAVE4_PLAN.md` (V101-D70 to D77): a playable Brawler, Warrior's Rampage and a paid respec. Steps 2 and 3 are its slices W4-01 and W4-02; W4-03 to W4-08 follow in the order of the plan. Task branches are named `task/w4-NN-*`.
+4. Wave 4 is planned in `docs/v1.0.1/W3_WAVE4_PLAN.md` (V101-D70 to D79): a playable Brawler, Warrior's Rampage and a paid respec. Steps 2 and 3 are its slices W4-01 and W4-02; W4-03 to W4-09 follow in the order of its section 6: W4-03 and W4-05, W4-09, W4-06, W4-07, W4-08; W4-04 is independent. Do not move wave 4 on to `handoff/main-local` before W4-09 is in. Task branches are named `task/w4-NN-*`.
 5. Before content uses a status: Burn must not draw a weapon hit, and a hasted enemy windup must keep the warning minimum (V101-D66).
 
 **Open findings, none blocking**

@@ -269,3 +269,112 @@ W4-03, W4-04 and W4-05 do not touch `simulation_host.gd`, the new auto-cast file
 ## 5. For the owner
 
 Nothing here blocks the work. Open to correction: the respec price, the choice of Brawler, and the look of punches for class skills. Only the owner can fast-forward `main`, play on Windows and approve new art.
+
+## 6. Addition, 2026-12-24: V101-D78 and D79
+
+Where this section differs from the plan above, it wins.
+
+### Facts
+
+**Read in the code**
+
+| Fact | Where |
+|---|---|
+| The hero is meant to move while it acts. The movement phase never checks for a running action, and the controller sends a move whenever its target is out of reach. | `simulation_host.gd` `step`, `movement_phase.gd`, `warrior_controller.gd` `produce` |
+| Later impacts reuse the start position on purpose (V101-D52), and a test pins it. | `action_scheduler.gd:435`, `telegraphed_impact.gd` `repeat_at`, `test_player_area.gd` `test_a_moving_caster_leaves_the_area_where_the_cast_started` |
+| Whirl has the same fault. Its circle stays where the cast began although the document says "on caster". It is the only multi-impact Warrior skill. Its 90-unit radius hides the fault; nobody measured it. | `v101_skill_combat_catalog.gd` |
+| No enemy, boss or weapon action combines a repeated impact plan with a caster-centred area. | `area_boss_content.gd`, `elite_affixes.gd`, `v101_w2_base_weapon_content.gd` |
+| The area cue is drawn at the start position and pulses there on every later hit. | `active_skill_art.gd` `AreaCues` |
+
+**Measured by the W4-03 probe** (rank 1, one skill, average impacts per cast)
+
+| Skill | Area 01 | Area 01, all STR | Area 03 | Area 03, all STR |
+|---|---|---|---|---|
+| Hundred Fists, Lv.50 (of 12) | 2.05 | 1.10 | 8.48 | 2.00 |
+| Rising Dragon, Lv.31 (of 2) | 1.12 | 1.02 | 1.80 | 1.21 |
+| Rend, Lv.31 (of 3) | 1.15 | 1.02 | 2.58 | 1.26 |
+
+Every missed impact had its start target dead and nobody else in the frozen cone. No boss cast was recorded.
+
+**The Orchestrator's reading**
+- **Right:** "8 of 12 in Area 01" was a poor threshold, and it was mine. It mostly measures overkill.
+- **Incomplete:** overkill explains why the first target is gone. It does not explain why the flurry ignores the enemy the hero is already punching next. That part is a rule fault, and Area 03 with STR shows it too.
+- **Correction:** Hundred Fists costs 5000 Chi and has a 720-tick cooldown. 3000 and 480 belong to Rising Dragon and Rend.
+
+### V101-D78 Enemy flash limit (already decided and built in W4-05)
+- **Rule:** an enemy's white body flash restarts at most once per 0.33 s of real time, at any game speed. The fade stays on the presentation clock, so a single hit looks the same. Flinch, effects, numbers and health bar do not change.
+- **Reason:** 12 impacts in 72 ticks would otherwise flash the body 10 times per second, and more at higher game speed.
+- **Limit of the claim:** the cap is per enemy. It is not proof of meeting a photosensitivity standard.
+- **Files:** `enemy_view.gd`, `test_enemy_flash_cap.gd`. **Reversible:** yes, display only.
+
+### V101-D79 Later impacts follow the caster
+- **Rule:** an area action may carry `area_follows_caster`. Then each impact after the first is placed again on its own tick, after movement:
+  1. The centre is the caster's current position.
+  2. A cone or line aims at the original target if it is alive and within the action's reach. Otherwise it aims at the nearest living hostile within reach, then the lowest actor id.
+  3. With nobody in reach, the last aim is kept and the impact hits nothing. The cast goes on.
+- **Unchanged:** the first impact, all single-impact actions, impact ticks, damage, target caps, cost, cooldown, and the Stun rule of D55. Without the flag, D52 applies as before, so enemy warnings stay truthful.
+- **Values:** the catalog key `follow_caster` is true for Hundred Fists, Rising Dragon, Rend and Whirl. It is optional and false by default.
+- **Validation:** the flag needs a class active, a caster-centred area and at least two impacts.
+- **Reason:** the hero is built to walk while acting. A flurry or a spin belongs to the body, not to a spot on the floor.
+
+| Option | Verdict |
+|---|---|
+| (a) Keep as is, add a boss oracle | No. A boss oracle would pass and hide the fault. |
+| (b) Follow and re-aim | **Chosen.** Small, and it fixes the shipped Whirl too. |
+| (c) Hold for targets that survive, or prefer bosses | No. The recorded intent is that a skill fires when ready, and about one enemy is in the cone, so a preference has nothing to choose from. |
+| (d) End the cast early | No. While nobody is in reach, a normal attack could not start either. It would add a new way to cancel, with little gain. |
+
+- **Is the spent Chi a problem?** Judgement: not now. In steady fighting, 720 ticks leave room for roughly 19 normal hits, far more Chi than the 5000 spent. A cast on a weak enemy still looks like overkill, and that is accepted.
+- **Oracles** (neutral attack speed, Gloves, rank 1; the test must first confirm that the hero walks 2 units per tick):
+
+| Case | Now | With D79 |
+|---|---|---|
+| Hundred Fists, still target that survives | 12 of 12 | 12 of 12, same ticks and damage |
+| Hundred Fists: target at 30 dies on impact 1 (tick 6). The next enemy stands still at 100 on the same line, and the hero walks to it from tick 7. | 1 | 7: ticks 6, 42, 48, 54, 60, 66, 72 |
+| Whirl: target at 30 is removed after tick 10. Another enemy is at 120, and the hero walks to it from tick 11. | the second enemy is never hit | it is hit once, at tick 30 |
+| Original target alive in reach, another enemy nearer on the other side | aims at the original | aims at the original |
+| Original target dead, two enemies equally near | depends on the frozen cone | the lower actor id |
+| Same action without the flag | frozen | frozen |
+
+- **Trace changes:** only runs in which one of the four skills is cast and the hero moves or the first target is lost. All other traces must be identical.
+- **Files:** `action_def.gd` (field, `duplicate_def`, validation), `telegraphed_impact.gd`, `action_scheduler.gd`, `class_skill_compiler.gd`, `v101_skill_combat_catalog.gd`, and the area cue. **Reversible:** yes; remove the key from the rows. Nothing is saved.
+
+**Acceptance number, replacing "8 of 12 in Area 01"**
+
+| Check | Pass |
+|---|---|
+| **Main rule:** a later impact while a living hostile is within reach of the hero, measured after movement | lands at least one hit in 100% of cases, over every probe run |
+| **Boss:** at least 10 Hundred Fists casts at a boss that survives the cast, without the hero being stunned or dying | 12 of 12 impacts in every cast |
+| **Same-level sanity check:** Area 03, Lv.50, no attributes, same two seeds, at least 80 casts | average at least 8.5 of 12 (8.48 now) |
+| Area 01, and all runs with STR | report only; overkill decides these |
+
+If only the third check misses narrowly, bring the numbers back. Runs diverge after the change, so that average has some noise.
+
+### Changes to the plan
+
+**W4-03 may merge into `integration/w3-rank1` as it is,** once its normal review and Tester pass. Its data matches D71, and the fault is in the shared rule. The integration branch must not go to `main` or `handoff/main-local` before W4-09 is in.
+
+**Replace the last acceptance point of W4-03 with:**
+- Measured at `6d203aef`: see D79. The threshold "8 of 12 in Area 01" is withdrawn; W4-09 carries the new checks.
+
+**New slice W4-09 Following impacts** (heavy, small)
+- **Goal:** D79.
+- **Depends on:** W4-03 and W4-05 integrated. **Runs before W4-06,** because both change the scheduler, compiler and catalog. If W4-06 has already started, W4-09 follows it instead; never run them in parallel.
+- **Owns:**
+  - `action_def.gd`, `telegraphed_impact.gd`, `action_scheduler.gd`
+  - `class_skill_compiler.gd`, `v101_skill_combat_catalog.gd`
+  - `sim_event.gd`, `simulation_host.gd` (event emission only), `combat_visual_projection.gd`, `active_skill_art.gd`, `fx_layer.gd`, `arena_view.gd`
+  - `tests/integration/V101_LOOP_PRIMITIVES/test_following_area.gd` (new), `tests/unit/V101_LOOP_WARRIOR/`, `tests/unit/V101_LOOP_BRAWLER/`, `tests/scenarios/V101_LOOP_BRAWLER_VIEW/`
+- **Area cue:** for a following action, draw it at the hero's displayed position and turn it only when a hit lands. If that grows beyond a small change, end the cue after the first impact instead. It must never pulse at the old position.
+- **Keep:** the existing frozen-area tests stay unchanged and must pass. They now cover actions without the flag.
+- **Acceptance:** all D79 oracles and the table above; identical traces at 1x to 4x; one data-only variant test (a row with the key and no code). Run the W4-03 probe again, plus a boss run. The probe stays outside the repository.
+- **Suites:** `V101_LOOP_PRIMITIVES`, `V101_W1_ACTIONS`, `V101_LOOP_STATUS`, `V101_LOOP_AUTOSKILL`, `V101_LOOP_WARRIOR`, `V101_LOOP_WARRIOR_VIEW`, `V101_LOOP_BOSSES`, `V101_LOOP_ELITES`, `V101_LOOP_AREA_VIEW`, `V101_LOOP_PRESENT_PERF`, and the new Brawler suites.
+- **Non-goals:** auto-cast target choice, early end, new shapes, enemy actions.
+
+**W4-06:** its base is now the integration head after W4-09. Its scope does not change.
+
+**W4-08:** it also depends on W4-09. Add one Hundred Fists cast at a boss to the end-to-end run.
+
+**Order:** W4-03 and W4-05, then W4-09, W4-06, W4-07, W4-08. W4-04 stays independent.
+
+**Risk 1 of the plan becomes:** "Hundred Fists missed because its area stayed behind. D79 fixes the rule. What remains is overkill on weak enemies."

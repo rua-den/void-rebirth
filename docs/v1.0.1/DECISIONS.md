@@ -87,8 +87,10 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 | V101-D75 | "Skill queued" is shown only while the request is pending; a dropped request says "Skill not cast". |
 | V101-D76 | Class casts with Gloves reuse the punch poses, by category; Gloves and Dagger hits never draw the sword arc. |
 | V101-D77 | Hold timer, inner-radius rings, Burn, enemy Haste, cross-family swap and target-centred areas are not needed in wave 4 and stay as they are. |
+| V101-D78 | An enemy's white body flash restarts at most once per 0.33 s of real time; a single hit looks the same. |
+| V101-D79 | Later impacts of Hundred Fists, Rising Dragon, Rend and Whirl follow the caster and aim again at a living enemy in reach. Amends D52 for flagged class actives. |
 
-V101-D70 to D77: [W3 wave 4 plan](W3_WAVE4_PLAN.md). V101-D55 to D69: [W3 wave 3 plan](W3_WAVE3_PLAN.md). V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).
+V101-D70 to D79: [W3 wave 4 plan](W3_WAVE4_PLAN.md). V101-D55 to D69: [W3 wave 3 plan](W3_WAVE3_PLAN.md). V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).
 
 ## Locked roster
 | Profession | Trial family (Base) | Additional profession families |
