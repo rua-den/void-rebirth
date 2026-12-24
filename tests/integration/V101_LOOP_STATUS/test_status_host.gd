@@ -19,7 +19,8 @@ func _status(id: StringName, magnitude: int, duration: int) -> StatusDef:
 
 func _body(team: Combatant.Team, position: Vector2, actions: Array[ActionDef], hp: int = 1000,
 		definition: StringName = &"fixture", physical_def: int = 0, magic_def: int = 0,
-		magic_atk: int = 100, rows: Array[TypedStatContribution] = []) -> ActorRef:
+		magic_atk: int = 100, rows: Array[TypedStatContribution] = [],
+		primary: EffectivePrimarySnapshot = null) -> ActorRef:
 	var base := StatBlock.create(hp, 100, physical_def)
 	base.magic_atk = magic_atk
 	base.magic_def = magic_def
@@ -35,6 +36,7 @@ func _body(team: Combatant.Team, position: Vector2, actions: Array[ActionDef], h
 	spawn.action_definitions = actions
 	spawn.normal_action_id = actions[0].action_id
 	spawn.typed_contributions = rows
+	spawn.effective_primary = primary
 	var diag := ValidationResult.new()
 	var actor := host.register_actor(spawn, diag)
 	assert_true(diag.is_valid(), diag.summary())
@@ -69,11 +71,11 @@ func _foe_uses(foe: ActorRef, id: StringName) -> StepResult:
 
 
 ## One step with `actor` walking away; returns the distance it covered.
-func _walk(actor: ActorRef) -> float:
+func _walk(actor: ActorRef, events: Array[SimEvent] = []) -> float:
 	var before: Vector2 = host.actor_snapshot(actor).actor.position
 	_sequence += 1
 	assert_eq(host.submit_move(MoveIntent.toward_point(_sequence, actor, before + Vector2(0, 1000), 0.0)), &"")
-	host.step()
+	events.append_array(host.step().events)
 	return snappedf(before.distance_to(host.actor_snapshot(actor).actor.position), 0.001)
 
 
@@ -121,9 +123,16 @@ func test_a_miss_applies_nothing() -> void:
 	shot.projectile_expiry_ticks = 120
 	var foe := _duel([shot])
 	_submit(hero, foe, HEX)
-	host.step()
+	var events := host.step().events
 	for i: int in 10:
-		_walk(foe)
+		_walk(foe, events)
+	assert_eq(events.filter(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.PROJECTILE_RELEASED).size(), 1, "the shot left")
+	assert_eq(events.filter(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.ACTION_MISSED).size(), 1, "and missed")
+	assert_eq(events.filter(func(event: SimEvent) -> bool:
+		return event.type == SimEvent.ATTACK_HIT).size(), 0)
+	assert_eq(_hp(foe), 1000)
 	assert_eq(host.actor_statuses(foe), {})
 
 
@@ -313,6 +322,39 @@ func test_stun_lasts_exactly_its_ticks() -> void:
 	var foe := _duel([], [_status(StatusDef.STUN, 0, 3)])
 	_foe_uses(foe, &"venom")
 	assert_eq([_walk(hero), _walk(hero), _walk(hero), _walk(hero)], [0.0, 0.0, 0.0, 10.0])
+
+
+func test_a_request_accepted_before_the_stun_acts_is_rejected_at_start() -> void:
+	var foe := _duel([], [_status(StatusDef.STUN, 0, 20)])
+	_foe_uses(foe, &"venom")
+	_submit(hero, foe, &"strike")  # accepted: the stun does not act until the next step
+	var result := host.step()
+	assert_true(_rejected(result, ActionScheduler.STUNNED))
+	assert_eq(_of(result, SimEvent.ACTION_STARTED).size(), 0)
+	assert_eq(_of(result, SimEvent.ATTACK_HIT).size(), 0)
+	assert_eq(_hp(foe), 1000)
+
+
+func test_the_equipped_weapon_active_is_not_ready_while_stunned() -> void:
+	var diag := ValidationResult.new()
+	var primary := EffectivePrimarySnapshot.from_allocation(AttributeAllocation.new(), &"sword",
+		&"sword", [], diag)
+	assert_true(diag.is_valid(), diag.summary())
+	_start_host()
+	var list: Array[ActionDef] = [_action(&"strike"), _action(&"cleave", ActionDef.WEAPON_ACTIVE)]
+	hero = _body(Combatant.Team.PLAYER, Vector2.ZERO, list, 1000, &"fixture", 0, 0, 100, [], primary)
+	var venom := _claw([_status(StatusDef.STUN, 0, 20)])
+	venom.action_id = &"venom"
+	venom.cooldown_group = &"venom"
+	var foe := _body(Combatant.Team.ENEMY, Vector2(30, 0), [_claw(), venom])
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(foe))
+	assert_true(host.equipped_weapon_active_status(hero).ready)
+	_foe_uses(foe, &"venom")
+	host.step()
+	var status := host.equipped_weapon_active_status(hero)
+	assert_eq([status.remaining_ticks, status.ready], [0, false], "only the stun holds it")
+	_run(20)
+	assert_true(host.equipped_weapon_active_status(hero).ready)
 
 
 func test_stun_after_release_does_not_recall_the_released_effect() -> void:

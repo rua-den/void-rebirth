@@ -51,6 +51,17 @@ static func earned_for(level: int, rank_id: StringName, cleared_area_ids: Array)
 	return maxi(0, level - AttributeAllocation.BASE_CAP) + cleared.size()
 
 
+## SP already spent on a {skill_id: rank} dictionary in `tree`. Skills outside the tree and
+## ranks outside 1..max_rank count nothing; validity is `restore`'s job.
+static func spent_for(tree: Array[SkillNodeDef], learned: Dictionary) -> int:
+	var total := 0
+	for node: SkillNodeDef in tree:
+		var id := String(node.skill_id)
+		if learned.has(id):
+			total += maxi(0, node.cost_to_reach(int(learned[id])))
+	return total
+
+
 ## `tree` is the profession's authored nodes (empty for Base). `learned` is
 ## {skill_id: rank} with exact integers, `unspent_points` the redundant saved value.
 ## `known_capstones` were paid with a book before and need none again. Returns null and

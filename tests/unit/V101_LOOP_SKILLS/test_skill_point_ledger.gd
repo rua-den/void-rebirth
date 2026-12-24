@@ -163,3 +163,13 @@ func test_restore_checks_identity_rank_and_known_capstones() -> void:
 		assert_null(_restore(&"warrior", 31, [], {}, 1, ValidationResult.new(), &"rank_1", known), str(known))
 	var held := _restore(&"warrior", 31, [], {}, 1, diag, &"rank_1", ["warrior_maelstrom"])
 	assert_eq(held.known_capstones(), ["warrior_maelstrom"] as Array[String])
+
+
+func test_spent_for_sums_the_tree_and_ignores_everything_else() -> void:
+	var tree := V101SkillCatalog.for_class(&"warrior")
+	assert_eq(SkillPointLedger.spent_for(tree, {}), 0)
+	assert_eq(SkillPointLedger.spent_for(tree,
+		{"warrior_war_cry": 5, "warrior_whirl": 2, "warrior_maelstrom": 1}), 9 + 2 + 3)
+	assert_eq(SkillPointLedger.spent_for(tree,
+		{"archer_volley": 5, "warrior_nope": 1, "warrior_war_cry": 6, "warrior_whirl": 0}), 0)
+	assert_eq(SkillPointLedger.spent_for([] as Array[SkillNodeDef], {"warrior_war_cry": 1}), 0)
