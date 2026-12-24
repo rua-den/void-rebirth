@@ -1117,8 +1117,9 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 			event.area_shape = action.area_telegraph.get_shape()
 		if action.definition.area_follows_caster:
 			event.area_follows_caster = true
-			if kind == SimEvent.ATTACK_HIT:
-				event.area_facing = action.area_telegraph.get_shape().facing
+			var shape := action.area_telegraph.get_shape()
+			if kind == SimEvent.ATTACK_HIT and ActionScheduler.is_aimed(shape):
+				event.area_facing = shape.facing
 	event.area_max_targets = action.area_max_targets
 	event.area_detached = action.detached
 	if action.area_telegraph != null and action.impact_index >= 0:
