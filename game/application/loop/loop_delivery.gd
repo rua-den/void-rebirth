@@ -69,7 +69,7 @@ func _refresh_cache() -> void:
 		return
 	_cache_key = key
 	profile_reads += 1
-	_cache_active = _runtime.has_selected_base()
+	_cache_active = _runtime.has_selected_playable()
 	_cache_settings = Director.DEFAULT_SETTINGS.duplicate()
 	_cache_settings.merge(_runtime.loop_director_record().get("settings", {}), true)
 

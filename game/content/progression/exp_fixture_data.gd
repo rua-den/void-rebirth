@@ -6,6 +6,9 @@ extends RefCounted
 const FIXTURE_LABEL: StringName = &"fixture-v1-delegated-2026-12-13"
 
 const MAX_LEVEL: int = 30
+## V101-D49: Rank I shares the curve and awards of a table; only the level cap differs.
+const RANK_1_MAX_LEVEL: int = 80
+const _RANK_MAX_LEVELS: Dictionary = {&"base": MAX_LEVEL, &"rank_1": RANK_1_MAX_LEVEL}
 ## exp_to_next(L) = 15 + 8*L + 1*L*L (D10).
 const THRESHOLD_CONSTANT: int = 15
 const THRESHOLD_LINEAR: int = 8
@@ -29,6 +32,23 @@ static func table() -> LevelingTable:
 		EXP_SCALE_PCT_PER_WAVE,
 		_BASE_EXP,
 		_BOSS_EXP
+	)
+
+
+## Detached copy of `table` with the level cap of `rank_id` (V101-D49). The label stays, so the
+## area-label check of the reward producer still holds. Null for no table or an unknown rank.
+static func for_rank(table: LevelingTable, rank_id: StringName) -> LevelingTable:
+	if table == null or not _RANK_MAX_LEVELS.has(rank_id):
+		return null
+	return LevelingTable.create(
+		table.label,
+		_RANK_MAX_LEVELS[rank_id],
+		table.threshold_constant,
+		table.threshold_linear,
+		table.threshold_quadratic,
+		table.exp_scale_pct_per_wave,
+		table.base_exp,
+		table.boss_exp
 	)
 
 

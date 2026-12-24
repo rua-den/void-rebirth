@@ -56,7 +56,8 @@ static func new_character(id: String, seed: int) -> Dictionary:
 
 
 ## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
-## W1 has no production class-skill catalog; default rejects unknown learned skills.
+## The default empty projection rejects every learned skill; the playtest store binds the
+## authored one. Gates, costs, points and slots follow the authored trees either way.
 ## `check_items` false skips the item-graph decode for a caller that decodes the same candidate
 ## itself before publishing (the in-step reward transaction); every other caller keeps the default.
 static func validate(profile: Dictionary, catalog: Dictionary,
@@ -396,13 +397,16 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 	if AttributeAllocation.restore(level, rank, int(r["earned_attribute_points"]),
 			r["attribute_allocations"], int(r["unspent_attribute_points"]), diag) == null:
 		return
-	if not _validate_skills(r, profession, rank, skills) or not _validate_mastery(r, profession):
-		_problem(diag, id, "Invalid learned skill/loadout or mastery progression.")
+	if not _validate_mastery(r, profession):
+		_problem(diag, id, "Invalid mastery progression.")
 		return
 	var world: Variant = r.get("world_progress")
 	var world_ok := _validate_world(world) if version == PREVIOUS_SAVE_VERSION else _validate_areas(world)
 	if not world_ok or not _validate_tactics(r.get("tactical_rules")):
 		_problem(diag, id, "Invalid world or tactical record.")
+		return
+	if not _validate_skills(r, profession, rank, skills): # Needs the validated world.
+		_problem(diag, id, "Invalid learned skill, loadout or skill points.")
 		return
 	if version == SAVE_VERSION:
 		if not V101LoopSaveBlocks.valid_loop(r["loop"], world["area_unlocks"]):
@@ -422,8 +426,6 @@ static func _validate_skills(r: Dictionary, profession: StringName, rank: String
 	var slots: Array = r["skill_loadout"]
 	if rank == &"base":
 		return learned.is_empty() and slots.is_empty()
-	if slots.size() > 2:
-		return false
 	for key: Variant in learned:
 		var def: Variant = skills.get(key)
 		if not _valid_id(key) or not _nonnegative(learned[key]) or not def is Dictionary:
@@ -431,12 +433,32 @@ static func _validate_skills(r: Dictionary, profession: StringName, rank: String
 		if not def.get("class_id") is String or StringName(def["class_id"]) != profession \
 				or typeof(def.get("active")) != TYPE_BOOL:
 			return false
-	var seen: Dictionary = {}
-	for key: Variant in slots:
-		if not _valid_id(key) or not learned.has(key) or seen.has(key) or not skills[key]["active"]:
-			return false
-		seen[key] = true
-	return true
+	# V101-D50/D51: learned skills must be reachable, `skill_points` must equal earned minus
+	# spent and the slots must be legal.
+	var ledger := skill_ledger(r, ValidationResult.new())
+	if ledger == null or SkillLoadoutRules.check(ledger, slots) != SkillLoadoutRules.OK:
+		return false
+	# A v4 row has no field for a known capstone, so none can be learned yet (V101-D51).
+	return learned.keys().all(func(key: String) -> bool: return ledger.kind_of(key) != SkillNodeDef.CAPSTONE)
+
+
+## The ledger of a stored row whose fields have their wire types; null when no sequence of
+## learns and rank ups could have produced it.
+static func skill_ledger(row: Dictionary, diag: ValidationResult) -> SkillPointLedger:
+	var profession := StringName(row["class_id"])
+	return SkillPointLedger.restore(V101SkillCatalog.for_class(profession), profession,
+		StringName(row["rank_id"]), int(row["level"]), cleared_area_ids(row["world_progress"]),
+		row["learned_skills"], int(row["skill_points"]), diag)
+
+
+## Cleared areas of a stored world; the previous version's world has no area rows.
+static func cleared_area_ids(world: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	var areas: Dictionary = world.get("areas", {})
+	for id: String in areas:
+		if areas[id].get("cleared", false):
+			ids.append(id)
+	return ids
 
 
 static func _validate_mastery(r: Dictionary, profession: StringName) -> bool:

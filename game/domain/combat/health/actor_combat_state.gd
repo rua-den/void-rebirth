@@ -22,6 +22,11 @@ var _hp: int
 var _death_emitted: bool = false
 # Chosen once at spawn; callers cannot accidentally switch stat contracts mid-attempt.
 var _uses_v101_stats: bool = false
+# V101-D53: typed inputs are retained so status rows can be summed with them. `_final_stats`
+# stays status-free; `_status_stats` is null while no status row is set.
+var _typed_rows: Array[TypedStatContribution]
+var _status_rows: Array[TypedStatContribution]
+var _status_stats: StatBlock
 var _frontal_reduction_bps: int = 0
 var _frontal_arc_degrees: float = 0.0
 var _frontal_arc_inclusive: bool = true
@@ -66,6 +71,7 @@ static func create_v101(
 		return null
 	var state := _spawn_calculated(actor, profile, level, stats)
 	state._uses_v101_stats = true
+	state._typed_rows = _copy_typed(contributions)
 	if effective_primary != null:
 		state._effective_primary = effective_primary.duplicate_snapshot()
 	if w2_mastery != null:
@@ -128,6 +134,24 @@ func uses_typed_stats() -> bool:
 
 func final_stats() -> StatBlock:
 	return _final_stats.duplicate_block()
+
+
+## Final stats with the active status rows; combat timing and defense read these.
+func combat_stats() -> StatBlock:
+	return (_final_stats if _status_stats == null else _status_stats).duplicate_block()
+
+
+## Host-only (V101-D53): replaces the status rows. HP and the status-free stats are unchanged.
+func set_status_rows(rows: Array[TypedStatContribution]) -> void:
+	if not _uses_v101_stats:
+		return
+	_status_rows = _copy_typed(rows)
+	_refresh_status_stats()
+
+
+func _refresh_status_stats() -> void:
+	_status_stats = null if _status_rows.is_empty() else StatCalculator.calculate_v101(
+		_profile, _level, _typed_rows + _status_rows, ValidationResult.new())
 
 
 ## Detached effective primary snapshot; null means this actor did not opt in.
@@ -195,7 +219,8 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 		result.diagnostics.add(CODE_STAT_CONTRACT_MISMATCH, _actor.label(), "damage", "Damage request contract must match actor spawn contract.")
 		return result
 	result.accepted = true
-	var defense: int = _final_stats.magic_def if request.damage_channel == DamageRequest.MAGIC else _final_stats.physical_def
+	var stats := _final_stats if _status_stats == null else _status_stats
+	var defense: int = stats.magic_def if request.damage_channel == DamageRequest.MAGIC else stats.physical_def
 	var front := _frontal_reduction_bps > 0 and FrontalDamageReduction.applies(request.victim_facing,
 		request.source_position, request.victim_position, _frontal_arc_degrees,
 		_frontal_arc_inclusive, request.incoming_travel_direction)
@@ -272,6 +297,9 @@ func change_stat_inputs_v101(
 		return result
 	var stats := StatCalculator.calculate_v101(_profile, new_level, new_contributions, result.diagnostics)
 	_commit_stat_change(new_level, stats, result, replacement_primary, replacement_mastery)
+	if result.accepted:
+		_typed_rows = _copy_typed(new_contributions)
+		_refresh_status_stats()
 	return result
 
 
@@ -375,6 +403,13 @@ static func _before(a: ActorCombatState, b: ActorCombatState) -> bool:
 	if a._actor.actor_id != b._actor.actor_id:
 		return a._actor.actor_id < b._actor.actor_id
 	return a._actor.generation < b._actor.generation
+
+
+static func _copy_typed(source: Array[TypedStatContribution]) -> Array[TypedStatContribution]:
+	var copy: Array[TypedStatContribution] = []
+	for contribution: TypedStatContribution in source:
+		copy.append(contribution.duplicate_contribution())
+	return copy
 
 
 static func _copy_contributions(source: Array[StatContribution]) -> Array[StatContribution]:

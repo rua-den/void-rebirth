@@ -368,16 +368,17 @@ func test_real_delayed_wand_awards_level_on_mutual_death_without_reviving_base()
 
 
 func test_real_base_reward_accepts_other_rank_with_bound_skill_catalog() -> void:
-	var skills := {"fixture_warrior_skill": {"class_id": "warrior", "active": true}}
+	var skills := V101SkillCatalog.save_projection()
 	var catalog := V101W1BattleContent.item_catalog()
 	var store := _store(skills)
 	var seed := V101ProfileRuntime.create(store, catalog, ValidationResult.new())
 	assert_true(seed.initialize(123).has_profile())
 	var before := seed.snapshot()
 	var rank := V101ProfileSaveCodec.new_character("char_2", 915)
-	rank.merge({"class_id": "warrior", "rank_id": "rank_1", "level": 30,
-		"earned_attribute_points": 145, "unspent_attribute_points": 145,
-		"learned_skills": {"fixture_warrior_skill": 1}, "skill_loadout": ["fixture_warrior_skill"]}, true)
+	# V101-D50/D51: an authored id, learned with the point earned at Lv.31.
+	rank.merge({"class_id": "warrior", "rank_id": "rank_1", "level": 31,
+		"earned_attribute_points": 152, "unspent_attribute_points": 152, "skill_points": 0,
+		"learned_skills": {"warrior_war_cry": 1}, "skill_loadout": ["warrior_war_cry"]}, true)
 	before["characters"]["char_2"] = rank
 	before["next_character_counter"] = 3
 	assert_true(store.save_snapshot(SaveSnapshot.create(before)).succeeded())

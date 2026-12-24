@@ -534,7 +534,8 @@
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_reduction.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_frontal_host.gd",
         "tests/unit/V101_LOOP_PRIMITIVES/test_hold_range.gd",
-        "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd"
+        "tests/integration/V101_LOOP_PRIMITIVES/test_area_delivery.gd",
+        "tests/integration/V101_LOOP_PRIMITIVES/test_player_area.gd"
       ]
     },
     {
@@ -748,6 +749,53 @@
         "tests/unit/V101_LOOP_FLOOR_LOOT/test_floor_loot.gd",
         "tests/integration/V101_LOOP_FLOOR_LOOT/test_floor_loot_runtime.gd",
         "tests/scenarios/V101_LOOP_FLOOR_LOOT/test_floor_loot_ui.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_CLASSES",
+      "scripts": [
+        "tests/unit/V101_LOOP_CLASSES/test_class_catalog.gd",
+        "tests/unit/V101_LOOP_CLASSES/test_rank1_growth.gd",
+        "tests/unit/V101_LOOP_CLASSES/test_rank1_level_table.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_SKILLS",
+      "scripts": [
+        "tests/unit/V101_LOOP_SKILLS/test_skill_book_gate.gd",
+        "tests/unit/V101_LOOP_SKILLS/test_skill_catalog.gd",
+        "tests/unit/V101_LOOP_SKILLS/test_skill_learn_costs.gd",
+        "tests/unit/V101_LOOP_SKILLS/test_skill_loadout_rules.gd",
+        "tests/unit/V101_LOOP_SKILLS/test_skill_point_ledger.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_RESOURCE",
+      "scripts": [
+        "tests/unit/V101_LOOP_RESOURCE/test_resource_cancel.gd",
+        "tests/unit/V101_LOOP_RESOURCE/test_resource_cost_reject.gd",
+        "tests/unit/V101_LOOP_RESOURCE/test_resource_generation.gd",
+        "tests/unit/V101_LOOP_RESOURCE/test_resource_regen.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_RANK1",
+      "scripts": [
+        "tests/integration/V101_LOOP_RANK1/test_rank1_play.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_STATUS",
+      "scripts": [
+        "tests/unit/V101_LOOP_STATUS/test_status_def.gd",
+        "tests/unit/V101_LOOP_STATUS/test_actor_statuses.gd",
+        "tests/integration/V101_LOOP_STATUS/test_status_host.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_SKILLS_TX",
+      "scripts": [
+        "tests/integration/V101_LOOP_SKILLS/test_skill_transaction.gd"
       ]
     }
   ]

@@ -8,6 +8,7 @@ const QUEUE_FULL: StringName = &"action_queue_full"
 const INVALID_TICK: StringName = &"action_tick_invalid"
 const RESOURCE_PENDING: StringName = &"action_resource_not_wired"
 const CANCEL_DENIED: StringName = &"action_cancel_denied"
+const STUNNED: StringName = &"action_source_stunned"
 const MAX_TICK: int = 1000000000000
 
 var _generation: int = -1
@@ -20,6 +21,7 @@ var _cooldowns: Dictionary = {}
 var _class_actions: Dictionary = {}
 # Accepted cancellations constrain any later submission before the next host tick.
 var _cancel_successors: Dictionary = {}
+var _stunned: Dictionary = {}  # actor id -> last stunned tick (V101-D53)
 var _tick_open: bool = false
 var _due: Array[ActionInstance] = []
 var _started: Array[ActionInstance] = []
@@ -41,14 +43,15 @@ static func create(generation: int, attempt_id: int) -> ActionScheduler:
 ## No replacement/refill during an attempt. Base uses no class-action registration.
 func register_class_actions(
 	source: ActorRef, rank_id: StringName, action_ids: Array[StringName], resource_id: StringName,
-	capacity: int, initial: int, regen_amount: int, interval_ticks: int
+	capacity: int, initial: int, regen_amount: int, interval_ticks: int,
+	rule: ClassResourceRule = null
 ) -> bool:
 	if _generation < 0 or _last_tick >= 0 or source == null or source.generation != _generation:
 		return false
 	if source.actor_id <= 0 or _class_actions.has(source.actor_id):
 		return false
 	var state := ClassActionState.create(
-		rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks
+		rank_id, action_ids, resource_id, capacity, initial, regen_amount, interval_ticks, rule
 	)
 	if state == null:
 		return false
@@ -61,6 +64,18 @@ func resource_amount(source: ActorRef) -> int:
 		return -1
 	var state: ClassActionState = _class_actions.get(source.actor_id)
 	return state.amount() if state != null else -1
+
+
+## V101-D47: the host calls this after the current tick's impacts and before its deaths.
+## The new amount is first spendable at the next begin_tick().
+func generate_resources(tick: int, outcomes: Array[ActionImpact], combatants: Dictionary,
+		status_damage: Array[ActionImpact] = []) -> void:
+	if _tick_open or tick != _last_tick:
+		return
+	for id: int in _sorted_ids(_class_actions):
+		var pool: ClassActionState = _class_actions[id]
+		pool.generate(tick, _find(ActorRef.create(_generation, id), combatants), outcomes, combatants,
+			status_damage)
 
 
 ## One pending request per actor; successful enqueue is not action acceptance.
@@ -77,6 +92,8 @@ func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 		return IntentRejection.GENERATION_MISMATCH
 	if source.actor_id <= 0 or target.actor_id <= 0 or source.equals(target) or not def.validate().is_valid():
 		return IntentRejection.INVALID_PAYLOAD
+	if is_stunned(source, _last_tick + 1):
+		return STUNNED
 	if _pending.has(source.actor_id):
 		return QUEUE_FULL
 	if _cancel_successors.has(source.actor_id) and not _cancel_successors[source.actor_id].has(def.category):
@@ -112,6 +129,22 @@ func cancel(source: ActorRef, tick: int) -> StringName:
 			_active.erase(source.actor_id)
 			return &""
 	return CANCEL_DENIED
+
+
+## V101-D53: blocks starts through `until` and cancels an action that still owes a release,
+## with no refund. Released hits, flights and zones are not recalled.
+func stun(source: ActorRef, until: int) -> void:
+	if source == null or source.generation != _generation:
+		return
+	_stunned[source.actor_id] = maxi(until, int(_stunned.get(source.actor_id, -1)))
+	var action: ActionInstance = _active.get(source.actor_id)
+	if action != null and not action.released:
+		_cancelled.append(action.duplicate_instance())
+		_active.erase(source.actor_id)
+
+
+func is_stunned(source: ActorRef, tick: int) -> bool:
+	return source != null and source.generation == _generation and int(_stunned.get(source.actor_id, -1)) >= tick
 
 
 ## Compatibility wrapper for isolated callers. The host uses the two phases below.
@@ -204,7 +237,8 @@ func take_missed() -> Array[ActionImpact]:
 ## authored windup unscaled, with the stats handed in. Null without a legal warning.
 func detached(def: ActionDef, source: ActorRef, target: ActorRef, stats: StatBlock,
 		center: Vector2, tick: int) -> ActionInstance:
-	if def == null or def.area_shape == null or stats == null or not def.validate().is_valid():
+	if (def == null or def.area_shape == null or stats == null or not def.impact_offsets.is_empty()
+			or not def.validate().is_valid()):
 		return null
 	var shape := def.area_shape.duplicate_shape()
 	shape.center = center
@@ -237,9 +271,11 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var code := _validate_target(source, target, action.definition)
 	if code != &"":
 		return code
+	if is_stunned(action.source, tick):
+		return STUNNED
 	if cooldown_ready_tick(action.source, action.definition.cooldown_group) > tick:
 		return IntentRejection.ON_COOLDOWN
-	var stats := source.state.final_stats()
+	var stats := source.state.combat_stats()
 	var pre_defense_total := ActionDamageMath.INVALID_TOTAL
 	var primary: EffectivePrimarySnapshot = null
 	if action.definition.uses_pre_defense_math():
@@ -259,7 +295,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var area_telegraph: TelegraphedImpact = null
 	var area_zone: GroundZone = null
 	if action.definition.area_shape != null:
-		var minimum_warning := TelegraphedImpact.MIN_BOSS_WARNING_TICKS if action.definition.area_boss else TelegraphedImpact.MIN_WARNING_TICKS
+		var minimum_warning := TelegraphedImpact.minimum_warning_ticks(source.team, action.definition.area_boss)
 		if windup < minimum_warning:
 			return IntentRejection.INVALID_PAYLOAD
 		area_shape = action.definition.area_shape.duplicate_shape()
@@ -268,7 +304,8 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 			var aim := source.position.direction_to(target.position)
 			area_shape.facing = ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else source.facing)
 		var identity := StringName("%s/%d/%d" % [String(action.definition.action_id), source.actor_id(), _next_sequence])
-		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss)
+		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss,
+			source.team)
 		if area_telegraph == null:
 			return IntentRejection.INVALID_PAYLOAD
 		if action.definition.area_zone_duration_ticks > 0:
@@ -331,6 +368,9 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		release.impact_index = action.next_impact_index
 		action.next_impact_index += 1
 		action.released = action.next_impact_index == action.impact_ticks.size()
+		# V101-D52: same frozen geometry, a fresh one-shot schedule for each later impact.
+		if release.impact_index > 0 and action.area_telegraph != null:
+			release.area_telegraph = action.area_telegraph.repeat_at(tick)
 	release.released = true
 	var source := _find(action.source, combatants)
 	var target: Combatant = null
@@ -425,6 +465,7 @@ func forget_actor(source: ActorRef) -> void:
 	_cooldowns.erase(source.actor_id)
 	_class_actions.erase(source.actor_id)
 	_cancel_successors.erase(source.actor_id)
+	_stunned.erase(source.actor_id)
 
 
 func _prune_cooldowns(tick: int) -> void:
