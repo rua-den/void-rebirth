@@ -244,6 +244,6 @@ func test_the_promotion_text_is_true_per_profession() -> void:
 		var name := V101RankProgressionMenu.profession_label(profession)
 		assert_true(text.begins_with("Rank I can play Areas 01-03"), text)
 		assert_true(text.contains("Skill points cannot be refunded yet."), text)
-		assert_eq(text.contains("Some %s skills work now." % name), profession == &"warrior", text)
+		assert_eq(text.contains("Some %s skills work now." % name), profession in [&"warrior", &"brawler"], text)
 		assert_eq(text.contains("%s skills are not available yet; your skill points are banked." % name),
-			profession != &"warrior", text)
+			profession not in [&"warrior", &"brawler"], text)
