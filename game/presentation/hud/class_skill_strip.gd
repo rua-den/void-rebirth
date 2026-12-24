@@ -16,9 +16,10 @@ const EMPTY: StringName = &"empty"
 
 const TILE_SIZE := Vector2(156.0, 88.0)
 const BAR_WIDTH: float = 150.0
-## Bar fill per resource id of the read model; an unlisted id keeps the Rage red.
-const FILL: Dictionary = {"rage": VoidTokens.DANGER, "focus": VoidTokens.HP_GOOD,
-	"mana": VoidTokens.MAGE_ACCENT, "chi": VoidTokens.MAGE_GLOW, "energy": VoidTokens.HP_LOW}
+## Bar fill per resource id of the read model; an unlisted id keeps the Rage red. Focus and
+## Energy take hues the health bar never uses (violet and pink).
+const FILL: Dictionary = {"rage": VoidTokens.DANGER, "focus": Color("a98bff"),
+	"mana": VoidTokens.MAGE_ACCENT, "chi": VoidTokens.MAGE_GLOW, "energy": Color("e87fc4")}
 
 
 class Tile extends Control:

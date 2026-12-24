@@ -23,8 +23,10 @@ const TEXT_MIN_HEIGHT: float = 56.0
 const SCROLL_STEP: int = 48
 const ACTION_HEIGHT: float = 44.0
 const CLEAR_HEIGHT: float = 36.0
-## Points cannot be refunded and Learn turns into Rank up in place, so a double press must not
-## buy two ranks.
+## Refund and Cancel share this width at the row's end, so a second click lands on Cancel.
+const RESPEC_WIDTH: float = 260.0
+## Learn turns into Rank up in place, so a double press must not buy two ranks. The same wait
+## keeps a double press from confirming a refund.
 const UPGRADE_WAIT_MSEC: int = 400
 
 ## Real time in milliseconds; a test drives its own.
@@ -61,6 +63,12 @@ var _notice_text: String = ""
 var _notice_revision: int = 0
 var _last_focus: Control
 var _upgrade_wait_until: int = 0
+var _respec_note: Label
+var _respec: Button
+var _respec_confirm: Button
+var _respec_cancel: Button
+var _confirming: bool = false
+var _confirm_wait_until: int = 0
 var _tree_key: StringName = &"?"
 
 
@@ -100,6 +108,8 @@ func _ready() -> void:
 
 ## Replaces what is shown with the next read model. Focus and selection are kept.
 func show_build(skill_build: Dictionary) -> void:
+	if int(skill_build.get("revision", 0)) != int(_build_model.get("revision", 0)):
+		_confirming = false # What was asked about has changed.
 	_build_model = skill_build.duplicate(true)
 	if int(_build_model.get("revision", 0)) != _notice_revision:
 		_notice_text = ""
@@ -175,8 +185,11 @@ func _input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
+	if _confirming:
+		_cancel_respec()
+		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	if focused != null and (focused == _detail_scroll or focused == _upgrade or _slot_buttons.has(focused) or _clear_buttons.has(focused)) \
+	if focused != null and (focused == _detail_scroll or focused == _upgrade or focused == _respec or _slot_buttons.has(focused) or _clear_buttons.has(focused)) \
 			and _cards.has(_selected):
 		(_cards[_selected] as Button).grab_focus()
 	else:
@@ -261,15 +274,7 @@ func _build_frame() -> void:
 	_close = _widgets._button("CLOSE  Esc", close)
 	_close.name = "CloseSkillBuild"
 	header.add_child(_close)
-	var notes := HBoxContainer.new()
-	notes.add_theme_constant_override("separation", 24)
-	root.add_child(notes)
-	var refund := _label(notes, "RefundNote", &"BodyLabel")
-	refund.text = Model.REFUND_NOTE
-	refund.add_theme_color_override("font_color", VoidTokens.HP_LOW)
-	_core = _label(notes, "CorePassive", &"MutedLabel")
-	_core.add_theme_font_size_override("font_size", 18)
-	_notice = _label(notes, "Notice", &"BodyLabel")
+	root.add_child(_build_notes())
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -280,6 +285,37 @@ func _build_frame() -> void:
 	_columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(_columns)
 	body.add_child(_build_detail())
+
+
+## Core passive, the unavailable-profession notice and the refund controls share one line.
+func _build_notes() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Notes"
+	row.custom_minimum_size.y = CLEAR_HEIGHT
+	row.add_theme_constant_override("separation", 16)
+	_core = _label(row, "CorePassive", &"MutedLabel")
+	_core.add_theme_font_size_override("font_size", 18)
+	_notice = _label(row, "Notice", &"BodyLabel")
+	_respec_note = _wrapped(row, "RefundNote", &"BodyLabel", 17)
+	_respec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_respec_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_respec_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_respec_note.add_theme_color_override("font_color", VoidTokens.HP_LOW)
+	_respec = _respec_button(row, "Respec", "", _press_respec)
+	_respec_confirm = _respec_button(row, "ConfirmRespec", "", _press_confirm_respec)
+	_respec_cancel = _respec_button(row, "CancelRespec", "Cancel", _cancel_respec)
+	_respec.custom_minimum_size.x = RESPEC_WIDTH
+	_respec_cancel.custom_minimum_size.x = RESPEC_WIDTH
+	return row
+
+
+func _respec_button(row: Control, button_name: String, text: String, pressed: Callable) -> Button:
+	var button := _widgets._button(text, pressed)
+	button.name = button_name
+	button.custom_minimum_size.y = CLEAR_HEIGHT
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(button)
+	return button
 
 
 func _build_detail() -> Control:
@@ -463,6 +499,7 @@ func _refresh() -> void:
 		for skill: Dictionary in branch["skills"]:
 			_refresh_card(skill)
 	_refresh_detail()
+	_refresh_respec()
 	_wire_focus()
 
 
@@ -513,6 +550,25 @@ func _refresh_detail() -> void:
 		Widgets.set_disabled(_clear_buttons[index], row.is_empty() or not row["can_clear"])
 
 
+func _refresh_respec() -> void:
+	var respec: Dictionary = _projection["respec"]
+	var reason := String(respec["reason"])
+	# A profession with nothing live to learn has nothing to refund either.
+	var shown: bool = _projection["valid"] and _notice.text.is_empty()
+	_confirming = _confirming and shown and reason.is_empty()
+	_core.visible = not _confirming # The question takes its room.
+	_respec_note.visible = shown
+	_respec_note.text = String(respec["ask"]) if _confirming else Model.REFUND_NOTE
+	_respec.visible = shown and not _confirming
+	# A disabled button says why on its face.
+	_respec.text = "Refund all · %d gold" % respec["cost"] if reason.is_empty() else String(respec["short"])
+	_respec.tooltip_text = reason if not reason.is_empty() else Model.REFUND_NOTE
+	Widgets.set_disabled(_respec, not reason.is_empty())
+	_respec_confirm.visible = _confirming
+	_respec_confirm.text = "Refund for %d gold" % respec["cost"]
+	_respec_cancel.visible = _confirming
+
+
 ## Explicit order for Tab and for the d-pad: cards by branch, the detail text when it scrolls,
 ## the enabled actions, the filled slots, Close.
 func _wire_focus() -> void:
@@ -521,6 +577,9 @@ func _wire_focus() -> void:
 		actions.append(_detail_scroll)
 	for button: Button in [_upgrade] + _slot_buttons + _clear_buttons:
 		if not button.disabled:
+			actions.append(button)
+	for button: Button in [_respec, _respec_confirm, _respec_cancel]:
+		if button.visible and not button.disabled:
 			actions.append(button)
 	var order: Array[Control] = []
 	for cards: Array in _grid:
@@ -576,6 +635,41 @@ func _press_upgrade() -> void:
 	var skill: Dictionary = _skills.get(_selected, {})
 	if not skill.is_empty() and skill["can_upgrade"]:
 		skill_command.emit(skill["operation"], _selected, -1)
+
+
+func _press_respec() -> void:
+	if not String(_projection["respec"]["reason"]).is_empty():
+		return
+	_confirming = true
+	_confirm_wait_until = int(clock_msec.call()) + UPGRADE_WAIT_MSEC
+	_refresh()
+	_respec_cancel.grab_focus() # The safe answer.
+
+
+## V101-D74. A press during the wait is dropped, as for Learn.
+func _press_confirm_respec() -> void:
+	if not _confirming or int(clock_msec.call()) < _confirm_wait_until:
+		return
+	_confirming = false # Before the command: a second press finds nothing to confirm.
+	skill_command.emit(Transaction.RESPEC, &"", -1)
+	if is_inside_tree():
+		_end_confirmation()
+
+
+func _cancel_respec() -> void:
+	_confirming = false
+	_end_confirmation()
+
+
+func _end_confirmation() -> void:
+	_refresh()
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null and focused.is_visible_in_tree() and focused.focus_mode != Control.FOCUS_NONE:
+		return
+	if _respec.visible and not _respec.disabled:
+		_respec.grab_focus()
+	else:
+		_focus_default()
 
 
 func _press_slot(index: int) -> void:

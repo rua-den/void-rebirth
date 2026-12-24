@@ -2,7 +2,7 @@ class_name AudioDirector
 extends Node
 ## V14 presentation audio. Purely cosmetic: consumes the same resolved combat rows and published
 ## events as FxLayer (see fx_layer.gd header for the row / event contracts, mirrored here) and
-## turns them into procedural cues from AudioSynth. It never reads or writes simulation state,
+## turns them into cues and music from AudioCatalog (AudioSynth covers a missing file). It never reads or writes simulation state,
 ## never touches Engine.time_scale and uses no global RNG (own seeded RandomNumberGenerator).
 ## Rows carry positions but audio is non-positional, so a missing anchor never suppresses a cue.
 ##
@@ -22,32 +22,19 @@ const LOG_CAP: int = 64
 const MAX_FRAME_DELTA: float = 0.1
 const BATCH_ROWS: int = 32
 const BATCH_ROWS_4X: int = 12
-const AMBIENT_FADE_SECONDS: float = 0.8
-const AMBIENT_DB: float = -22.0
+const MUSIC_FADE_SECONDS: float = 1.0
+## Tracks are mastered to -17 LUFS; this keeps them clearly audible under the effects.
+const MUSIC_DB: float = -4.0
+const PAUSED_MUSIC_DB: float = -10.0
+const DUCK_MUSIC_DB: float = -14.0
+const DEFAULT_AREA: StringName = &"area_01"
 const SEED: int = 14014
 const MODE_MENU: StringName = &"menu"
 const MODE_COMBAT: StringName = &"combat"
 
-## db = base gain (dB) before speed trim; prio: higher survives stealing; gap: minimum seconds
-## between starts at 2x (doubled at 4x; always applied when `always` is true, used for chimes).
-const _CUES: Dictionary = {
-	&"sword_slash": {"db": -6.0, "prio": 2, "gap": 0.04, "always": false},
-	&"mage_bolt": {"db": -7.0, "prio": 2, "gap": 0.05, "always": false},
-	&"claw": {"db": -8.0, "prio": 2, "gap": 0.05, "always": false},
-	&"hit_soft": {"db": -12.0, "prio": 1, "gap": 0.05, "always": false},
-	&"enemy_death": {"db": -8.0, "prio": 3, "gap": 0.08, "always": false},
-	&"boss_death": {"db": -3.0, "prio": 5, "gap": 0.0, "always": false},
-	&"player_hurt": {"db": -6.0, "prio": 4, "gap": 0.1, "always": false},
-	&"player_down": {"db": -4.0, "prio": 5, "gap": 0.0, "always": false},
-	&"exp_chime": {"db": -14.0, "prio": 1, "gap": 0.08, "always": true},
-	&"loot_chime": {"db": -9.0, "prio": 3, "gap": 0.15, "always": true},
-	&"level_up": {"db": -4.0, "prio": 5, "gap": 0.0, "always": false},
-	&"boss_enrage": {"db": -2.0, "prio": 5, "gap": 0.0, "always": false},
-	&"ui_click": {"db": -8.0, "prio": 4, "gap": 0.0, "always": false},
-	&"ui_focus": {"db": -14.0, "prio": 4, "gap": 0.0, "always": false},
-	&"ui_confirm": {"db": -6.0, "prio": 4, "gap": 0.0, "always": false},
-}
 const _UI_KINDS: Array[StringName] = [&"click", &"focus", &"confirm"]
+## UI-style cues outside any run scope: "rare" is a rare find (an opened chest).
+const _RARE_KIND: StringName = &"rare"
 
 class _Voice:
 	extends RefCounted
@@ -61,19 +48,28 @@ class _Voice:
 	var ui: bool = false
 
 var _voices: Array[_Voice] = []
-var _ambient: Dictionary = {}
+## The dummy driver plays nothing, and quitting while a track runs on it reports a leak.
+var _has_device: bool = AudioServer.get_driver_name() != "Dummy"
+var _music_players: Dictionary = {}
+var _music_levels: Dictionary = {}
+var _area: StringName = DEFAULT_AREA
+var _boss_music: bool = false
+var _defeated: bool = false
+var _stinger: StringName = &""
+var _stinger_left: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _paused: bool = false
 var _speed: int = 1
 var _clock: float = 0.0
 var _serial: int = 0
 var _mode: StringName = &""
-var _amb_level: Dictionary = {MODE_MENU: 0.0, MODE_COMBAT: 0.0}
 var _master: float = 1.0
 var _sfx: float = 1.0
 var _music: float = 1.0
 var _muted: bool = false
 var _last_start: Dictionary = {}
+var _variant: Dictionary = {}
+var _streams: Dictionary = {}
 var _seen: Dictionary = {}
 var _seen_order: Array[String] = []
 var _scope_valid: bool = false
@@ -103,13 +99,19 @@ func _init() -> void:
 		voice.player.bus = BUS_SFX
 		add_child(voice.player)
 		_voices.append(voice)
-	for mode: StringName in [MODE_MENU, MODE_COMBAT]:
+	for track: StringName in AudioCatalog.MUSIC:
 		var player := AudioStreamPlayer.new()
 		player.bus = BUS_MUSIC
-		player.stream = AudioSynth.stream(&"ambient_menu" if mode == MODE_MENU else &"ambient_combat")
+		player.stream = AudioCatalog.music_stream(track)
 		player.volume_db = -80.0
 		add_child(player)
-		_ambient[mode] = player
+		_music_players[track] = player
+		_music_levels[track] = 0.0
+	for cue: StringName in AudioCatalog.SFX:
+		var variants: Array[AudioStream] = []
+		for index: int in int(AudioCatalog.SFX[cue]["variants"]):
+			variants.append(AudioCatalog.sfx_stream(cue, index))
+		_streams[cue] = variants
 	_apply_bus_state()
 
 
@@ -200,8 +202,15 @@ func bind_player(actor_id: int, class_id: StringName) -> void:
 	_player_class = class_id
 
 
+## A bound boss also switches combat music to the boss track until it dies or clear().
 func bind_boss(actor_id: int) -> void:
 	_boss_id = actor_id
+	_boss_music = actor_id >= 0
+
+
+## Selects the combat track. Unknown areas use the first one.
+func set_area(area_id: StringName) -> void:
+	_area = AudioCatalog.AREA_MUSIC.get(area_id, DEFAULT_AREA)
 
 
 ## Optional hard scope: rows/events of any other (generation, character, attempt) are dropped.
@@ -213,7 +222,8 @@ func set_scope(generation: int, character_id: StringName, attempt_id: int) -> vo
 
 
 ## Stop/retry/class-change purge: no voice, dedupe key, binding or scope survives, and the
-## seeded RNG restarts so a replay sounds identical. Ambient bed and volumes are kept.
+## seeded RNG restarts so a replay sounds identical. Mode, area and volumes are kept; a victory
+## stinger may finish across the run boundary it caused.
 func clear() -> void:
 	_purge_voices()
 	_scope_valid = false
@@ -221,7 +231,12 @@ func clear() -> void:
 	_player_id = -1
 	_player_class = &""
 	_boss_id = -1
+	_boss_music = false
+	_defeated = false
+	if _stinger == &"defeat":
+		_stop_stinger()
 	_last_start.clear()
+	_variant.clear()
 	_log.clear()
 	_serial = 0
 	_rng.seed = SEED
@@ -240,13 +255,15 @@ func set_presentation_clock(paused: bool, speed: int) -> void:
 	for voice: _Voice in _voices:
 		if voice.active and not voice.ui:
 			voice.player.stream_paused = paused
-	(_ambient[MODE_COMBAT] as AudioStreamPlayer).stream_paused = paused
 
 
 func set_scene_mode(mode: StringName) -> void:
 	if mode != MODE_MENU and mode != MODE_COMBAT:
 		return
 	_mode = mode
+	if mode == MODE_MENU:
+		_boss_music = false
+		_defeated = false
 
 
 func scene_mode() -> StringName:
@@ -324,9 +341,39 @@ func apply_reward(event: Dictionary) -> int:
 	return started
 
 
-## UI feedback: `click`, `focus` or `confirm`. Works while paused and outside any run scope.
+## Starts the cast cue of the local player's class skill from its action_started row.
+## Returns true if a voice started.
+func apply_action(row: Dictionary) -> bool:
+	if _row_type(row) != SimEvent.ACTION_STARTED or not row.has("action_def_id"):
+		return false
+	var cue: StringName = AudioCatalog.SKILL_CUES.get(StringName(row["action_def_id"]), &"")
+	if cue == &"" or _player_id < 0 or int(row.get("actor_id", -1)) != _player_id:
+		return false
+	for field: String in ["generation", "attempt_id", "character_id", "event_id"]:
+		if not row.has(field):
+			return false
+	var generation: int = int(row["generation"])
+	var character: String = String(row["character_id"])
+	var attempt: int = int(row["attempt_id"])
+	if not _admit_scope(generation, character, attempt):
+		return false
+	var key: String = "s:%d:%s:%d:%d" % [generation, character, attempt, int(row["event_id"])]
+	if _seen.has(key):
+		_stat_duplicates += 1
+		return false
+	_remember(key)
+	if _paused:
+		_stat_paused += 1
+		return false
+	_batch_cues.clear()
+	return _start(cue, "skill")
+
+
+## UI feedback: `click`, `focus`, `confirm` or `rare`. Works while paused and outside any run scope.
 ## Returns true if a voice started.
 func play_ui(kind: StringName) -> bool:
+	if kind == _RARE_KIND:
+		return _start(&"loot_rare", "ui", true)
 	if not _UI_KINDS.has(kind):
 		return false
 	return _start(StringName("ui_" + String(kind)), "ui", true)
@@ -343,7 +390,7 @@ func advance(delta: float) -> void:
 		voice.age += dt
 		if voice.age >= voice.duration:
 			_release(voice)
-	_update_ambient(dt)
+	_update_music(dt)
 
 
 # --- diagnostics ---------------------------------------------------------------------------
@@ -383,8 +430,23 @@ func recent_requests() -> Array[Dictionary]:
 	return _log.duplicate()
 
 
+## Fade levels (0..1): "combat" is the loudest of the area and boss tracks.
 func ambient_state() -> Dictionary:
-	return {"mode": _mode, "menu": float(_amb_level[MODE_MENU]), "combat": float(_amb_level[MODE_COMBAT])}
+	var combat: float = 0.0
+	for track: StringName in _music_levels:
+		if AudioCatalog.MUSIC[track]["loop"] and track != MODE_MENU:
+			combat = maxf(combat, float(_music_levels[track]))
+	return {"mode": _mode, "menu": float(_music_levels[MODE_MENU]), "combat": combat,
+		"track": music_track(), "stinger": _stinger}
+
+
+## The loop that should be playing now; empty when silent.
+func music_track() -> StringName:
+	if _mode == MODE_MENU:
+		return MODE_MENU
+	if _mode != MODE_COMBAT or _defeated:
+		return &""
+	return &"boss" if _boss_music else _area
 
 
 func stats() -> Dictionary:
@@ -466,16 +528,17 @@ func _cue_hit(row: Dictionary) -> void:
 	if _player_id < 0:
 		_start(&"hit_soft", "hit")
 	elif actor_id == _player_id:
-		var cue := &"mage_bolt" if _player_class == &"mage" else &"sword_slash"
+		var cue: StringName = &"mage_bolt" if _player_class == &"mage" else &"sword_slash"
 		if row.get("typed", false):
 			# A resolved old flight retains its authored family even when the
 			# live rig already holds a different weapon.
 			var origin: Variant = row.get("origin_family_id")
 			var family := StringName(origin) if origin is String or origin is StringName else &""
-			match family:
-				&"wand": cue = &"mage_bolt"
-				&"sword": cue = &"sword_slash"
-				_: cue = &"hit_soft"
+			cue = AudioCatalog.FAMILY_CUES.get(family, &"hit_soft")
+			var action := StringName(str(row.get("action_def_id", "")))
+			# A killing blow keeps its weapon sound; the death cue marks the kill.
+			if AudioCatalog.HEAVY_ACTIONS.has(action):
+				cue = &"heavy_hit"
 		_start(cue, "hit")
 	else:
 		var boss: bool = _boss_id >= 0 and actor_id == _boss_id
@@ -488,8 +551,13 @@ func _cue_death(row: Dictionary) -> void:
 	var actor_id: int = int(row["actor_id"])
 	if _player_id >= 0 and actor_id == _player_id:
 		_start(&"player_down", "death")
+		_defeated = true
+		_play_stinger(&"defeat")
 	elif _boss_id >= 0 and actor_id == _boss_id:
 		_start(&"boss_death", "death")
+		_boss_music = false
+		if not _defeated:
+			_play_stinger(&"victory")
 	else:
 		_start(&"enemy_death", "death")
 
@@ -514,10 +582,12 @@ func _speed_trim_db() -> float:
 
 ## Starts one voice for `cue`. Returns false if throttled, dropped or unknown.
 func _start(cue: StringName, source: String, ui: bool = false, pitch_base: float = 1.0, boost_db: float = 0.0) -> bool:
-	if not _CUES.has(cue):
+	if not AudioCatalog.SFX.has(cue):
 		return false
-	var spec: Dictionary = _CUES[cue]
-	var stream: AudioStreamWAV = AudioSynth.stream(cue)
+	var spec: Dictionary = AudioCatalog.SFX[cue]
+	var variants: Array[AudioStream] = _streams[cue]
+	var turn: int = int(_variant.get(cue, 0))
+	var stream: AudioStream = variants[turn % variants.size()]
 	if stream == null:
 		return false
 	var priority: int = int(spec["prio"])
@@ -553,6 +623,7 @@ func _start(cue: StringName, source: String, ui: bool = false, pitch_base: float
 	slot.serial = _serial
 	slot.ui = ui
 	_serial += 1
+	_variant[cue] = turn + 1
 	_last_start[cue] = _clock
 	_stat_played += 1
 	_log.append({"serial": slot.serial, "cue": cue, "db": db, "pitch": pitch, "speed": _speed, "source": source})
@@ -562,7 +633,7 @@ func _start(cue: StringName, source: String, ui: bool = false, pitch_base: float
 	slot.player.pitch_scale = pitch
 	slot.player.volume_db = db
 	slot.player.stream_paused = false
-	if slot.player.is_inside_tree():
+	if _has_device and slot.player.is_inside_tree():
 		slot.player.play()
 	return true
 
@@ -614,23 +685,51 @@ func _stop_all_players() -> void:
 	for voice: _Voice in _voices:
 		if voice.player.playing:
 			voice.player.stop()
-	for mode: StringName in _ambient:
-		var player: AudioStreamPlayer = _ambient[mode]
+	for track: StringName in _music_players:
+		var player: AudioStreamPlayer = _music_players[track]
 		if player.playing:
 			player.stop()
 
 
-func _update_ambient(dt: float) -> void:
-	for mode: StringName in [MODE_MENU, MODE_COMBAT]:
-		var target: float = 1.0 if mode == _mode else 0.0
-		var level: float = float(_amb_level[mode])
-		level = move_toward(level, target, dt / AMBIENT_FADE_SECONDS)
-		_amb_level[mode] = level
-		var player: AudioStreamPlayer = _ambient[mode]
+func _play_stinger(track: StringName) -> void:
+	_stop_stinger()
+	var player: AudioStreamPlayer = _music_players[track]
+	_stinger = track
+	_stinger_left = player.stream.get_length()
+	player.volume_db = 0.0
+	if _has_device and player.is_inside_tree():
+		player.play()
+
+
+func _stop_stinger() -> void:
+	if _stinger == &"":
+		return
+	var player: AudioStreamPlayer = _music_players[_stinger]
+	if player.playing:
+		player.stop()
+	_stinger = &""
+	_stinger_left = 0.0
+
+
+## One player per loop: the wanted one fades in, the rest fade out and stop. A loop that stays
+## wanted (between waves) is never restarted.
+func _update_music(dt: float) -> void:
+	if _stinger != &"":
+		_stinger_left -= dt
+		if _stinger_left <= 0.0:
+			_stop_stinger()
+	var wanted: StringName = music_track()
+	var trim: float = (PAUSED_MUSIC_DB if _paused else 0.0) + (DUCK_MUSIC_DB if _stinger != &"" else 0.0)
+	for track: StringName in _music_players:
+		if not AudioCatalog.MUSIC[track]["loop"]:
+			continue
+		var level: float = move_toward(float(_music_levels[track]), 1.0 if track == wanted else 0.0, dt / MUSIC_FADE_SECONDS)
+		_music_levels[track] = level
+		var player: AudioStreamPlayer = _music_players[track]
 		if level <= 0.001:
 			if player.playing:
 				player.stop()
 			continue
-		player.volume_db = AMBIENT_DB + linear_to_db(level) + (_speed_trim_db() if mode == MODE_COMBAT else 0.0)
-		if not player.playing and player.is_inside_tree():
+		player.volume_db = MUSIC_DB + trim + linear_to_db(sin(level * PI * 0.5))
+		if _has_device and not player.playing and player.is_inside_tree():
 			player.play()

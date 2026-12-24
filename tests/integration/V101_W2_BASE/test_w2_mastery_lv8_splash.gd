@@ -434,7 +434,7 @@ func test_real_projectile_normal_projects_only_one_flight_terminal_and_distinct_
 		var cues: Array[StringName] = []
 		for req: Dictionary in audio.recent_requests():
 			cues.append(req.cue)
-		assert_eq(cues, [&"mage_bolt" if family == &"wand" else &"hit_soft", &"hit_soft"])
+		assert_eq(cues, [&"mage_bolt" if family == &"wand" else &"slingshot", &"hit_soft"])
 		audio.free()
 		fx.free()
 		host.stop()

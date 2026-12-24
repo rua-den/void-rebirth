@@ -254,6 +254,7 @@
     {
       "id": "V14",
       "scripts": [
+        "tests/unit/V14/test_audio_catalog.gd",
         "tests/unit/V14/test_audio_director.gd",
         "tests/unit/V14/test_audio_synth.gd",
         "tests/scenarios/V14/test_audio_scenarios.gd"
