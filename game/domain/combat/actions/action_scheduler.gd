@@ -415,10 +415,50 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant) -> ImpactShape:
 	var shape := def.area_shape.duplicate_shape()
 	shape.center = source.position if def.area_center_source else target.position
-	if shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE] or not shape.offsets.is_empty():
-		var aim := source.position.direction_to(target.position)
-		shape.facing = ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else source.facing)
+	if _is_aimed(shape):
+		shape.facing = _aim(source, target, source.facing)
 	return shape
+
+
+## V101-D79: the shape on the caster's position after movement. A cone or line aims at the
+## original target while it is alive and in reach, else at the nearest living hostile in reach,
+## then the lowest actor id; with nobody in reach the last aim stays.
+func _followed_shape(action: ActionInstance, source: Combatant, combatants: Dictionary) -> ImpactShape:
+	var shape := action.area_telegraph.get_shape()
+	shape.center = source.position
+	if not _is_aimed(shape):
+		return shape
+	var reach := action.definition.range_units
+	var victim := _find(action.target, combatants)
+	if victim == null or not victim.is_alive() or not TargetSelector.within_reach(source.position, victim.position, reach):
+		victim = _nearest_hostile(source, combatants, reach)
+	if victim != null:
+		shape.facing = _aim(source, victim, shape.facing)
+	return shape
+
+
+static func _nearest_hostile(source: Combatant, combatants: Dictionary, reach: float) -> Combatant:
+	var best: Combatant = null
+	var best_distance := INF
+	for id: int in combatants:
+		var body: Combatant = combatants[id]
+		if (body.team == source.team or not body.is_alive()
+				or not TargetSelector.within_reach(source.position, body.position, reach)):
+			continue
+		var distance := source.position.distance_squared_to(body.position)
+		if distance < best_distance or (distance == best_distance and id < best.actor_id()):
+			best = body
+			best_distance = distance
+	return best
+
+
+static func _is_aimed(shape: ImpactShape) -> bool:
+	return shape.kind in [ImpactShape.Kind.CONE, ImpactShape.Kind.LINE] or not shape.offsets.is_empty()
+
+
+static func _aim(source: Combatant, victim: Combatant, fallback: Vector2) -> Vector2:
+	var aim := source.position.direction_to(victim.position)
+	return ActorFacing.normalized_or(aim if aim.length_squared() > CombatConstants.EPS * CombatConstants.EPS else fallback)
 
 
 func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary, out: Array[ActionInstance]) -> void:
@@ -437,6 +477,11 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 			release.area_telegraph = action.area_telegraph.repeat_at(tick)
 	release.released = true
 	var source := _find(action.source, combatants)
+	if (release.definition.area_follows_caster and release.impact_index > 0 and action.area_telegraph != null
+			and source != null and source.is_alive()):
+		# The parent keeps the placed shape, so its facing is the last aim of this cast.
+		action.area_telegraph = action.area_telegraph.repeat_at(tick, _followed_shape(action, source, combatants))
+		release.area_telegraph = action.area_telegraph.duplicate_impact()
 	var target: Combatant = null
 	var reason: StringName = &""
 	if release.definition.freeze_projectile_heading and action.frozen_heading != Vector2.ZERO:
