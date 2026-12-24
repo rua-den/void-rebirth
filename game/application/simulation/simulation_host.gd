@@ -807,6 +807,8 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 				or paired_primary.family_id() != incoming.origin_family_id
 				or not paired_primary.validate().is_valid()):
 			return null
+	if not _carry_class_actions(detached, installed, normal_id):
+		return null
 	var lanes := _weapon_rebind_lanes(detached, normal_id)
 	if lanes.is_empty() or lanes != _weapon_rebind_lanes(installed, current_normal):
 		return null
@@ -869,9 +871,9 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 		# exact binding, including any compatible unstarted request.
 		_weapon_boundary["token"] = null
 		return true
-	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick):
-		return false
 	var detached: Dictionary = _weapon_boundary.actions
+	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick, detached):
+		return false
 	var normal: ActionDef = detached[_weapon_boundary.normal_id]
 	_bound_actions[actor.actor_id] = detached
 	_normal_actions[actor.actor_id] = normal.action_id
@@ -880,17 +882,46 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 	return true
 
 
+## V101-D64: class actives stay bound through a weapon swap. A caller may pass them recompiled
+## for the incoming family (same id, cooldown group and resource); one it leaves out keeps its
+## data under that family. A swap never adds a class action.
+func _carry_class_actions(incoming: Dictionary, installed: Dictionary, normal_id: StringName) -> bool:
+	for def: ActionDef in incoming.values():
+		if def.category != ActionDef.CLASS_ACTIVE:
+			continue
+		var current: ActionDef = installed.get(def.action_id)
+		if (current == null or current.category != ActionDef.CLASS_ACTIVE
+				or current.cooldown_group != def.cooldown_group or current.resource_id != def.resource_id):
+			return false
+	for current: ActionDef in installed.values():
+		if current.category != ActionDef.CLASS_ACTIVE:
+			continue
+		if not incoming.has(current.action_id):
+			var carried := current.duplicate_def()
+			carried.origin_family_id = (incoming[normal_id] as ActionDef).origin_family_id
+			incoming[current.action_id] = carried
+		elif (incoming[current.action_id] as ActionDef).category != ActionDef.CLASS_ACTIVE:
+			return false
+	return true
+
+
 ## The current narrow pilot can replace one normal and one weapon active.
-## Refuse other catalogs rather than replacing unrelated class actions or
-## changing either category's ready-at history.
+## Refuse other catalogs rather than changing either category's ready-at history.
 func _weapon_rebind_lanes(definitions: Dictionary, normal_id: StringName) -> Array[StringName]:
 	var normal: ActionDef = definitions.get(normal_id)
-	if definitions.size() != 2 or normal == null or normal.category != ActionDef.NORMAL:
+	if normal == null or normal.category != ActionDef.NORMAL:
 		return []
+	var active: ActionDef
+	var count := 0
 	for def: ActionDef in definitions.values():
-		if def.category == ActionDef.WEAPON_ACTIVE and def.cooldown_group != normal.cooldown_group:
-			return [normal.cooldown_group, def.cooldown_group]
-	return []
+		if def.category == ActionDef.CLASS_ACTIVE:
+			continue
+		count += 1
+		if def.category == ActionDef.WEAPON_ACTIVE:
+			active = def
+	if count != 2 or active == null or active.cooldown_group == normal.cooldown_group:
+		return []
+	return [normal.cooldown_group, active.cooldown_group]
 
 
 func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
@@ -1002,6 +1033,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
 			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD
 	_queue_statuses(outcomes)
+	_queue_self_statuses(releases)
 	var burns := _phase_burns(result, diag, lethal)
 	_scheduler.generate_resources(_tick, outcomes, _combatants, burns)
 	if not diag.is_valid():
@@ -1044,6 +1076,16 @@ func _queue_statuses(outcomes: Array[ActionImpact]) -> void:
 				burning.area_zone = null
 			_landed_statuses.append({"actor_id": victim.actor_id(), "def": def, "magnitude": magnitude,
 				"tick": _tick, "action": burning})
+
+
+## V101-D62: a self-cast applies on its release tick and, like any status, acts from the next.
+func _queue_self_statuses(releases: Array[ActionInstance]) -> void:
+	for action: ActionInstance in releases:
+		if action.definition.delivery_kind != ActionDef.SELF:
+			continue
+		for def: StatusDef in action.definition.statuses:
+			_landed_statuses.append({"actor_id": action.source.actor_id, "def": def,
+				"magnitude": def.magnitude_bps, "tick": _tick, "action": null})
 
 
 ## Start of tick: merge last tick's applications, expire, and refresh what changed.
@@ -1305,7 +1347,7 @@ func _capture_w2_lethal_impact(impact: ActionImpact, hit_event_id: int,
 	var damage := impact.damage
 	if (not damage.killed or damage.applied <= 0 or action.source.actor_id != _w2_origin_player_id
 			or action.source.generation != _generation or action.attempt_id != _attempt_id
-			or action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]
+			or action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]
 			or action.definition.origin_family_id not in V101ItemTemplate.TRIAL_FAMILIES):
 		return
 	var actual: ActorRef = impact.contact_target if impact.contact_target != null else action.target

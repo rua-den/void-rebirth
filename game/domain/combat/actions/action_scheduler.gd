@@ -90,7 +90,8 @@ func submit(source: ActorRef, target: ActorRef, def: ActionDef) -> StringName:
 		return IntentRejection.INVALID_PAYLOAD
 	if source.generation != _generation or target.generation != _generation:
 		return IntentRejection.GENERATION_MISMATCH
-	if source.actor_id <= 0 or target.actor_id <= 0 or source.equals(target) or not def.validate().is_valid():
+	if (source.actor_id <= 0 or target.actor_id <= 0 or source.equals(target) != (def.delivery_kind == ActionDef.SELF)
+			or not def.validate().is_valid()):
 		return IntentRejection.INVALID_PAYLOAD
 	if is_stunned(source, _last_tick + 1):
 		return STUNNED
@@ -422,14 +423,17 @@ func can_rebind_weapon(source: ActorRef, tick: int) -> bool:
 
 
 ## Called only on the accepted rebind, never on prepare. Unstarted weapon
-## intents have paid nothing. Do not touch committed actions, class requests,
+## intents have paid nothing. A queued class request survives and takes its
+## definition from `incoming` (V101-D64). Do not touch committed actions,
 ## accepted cancel fences, cooldowns or the delivery's admitted flight copies.
-func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int) -> bool:
+func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int, incoming: Dictionary = {}) -> bool:
 	if not can_rebind_weapon(source, tick):
 		return false
 	var pending: ActionInstance = _pending.get(source.actor_id)
 	if pending != null and pending.definition.category in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]:
 		_pending.erase(source.actor_id)
+	elif pending != null and incoming.has(pending.definition.action_id):
+		pending.definition = (incoming[pending.definition.action_id] as ActionDef).duplicate_def()
 	return true
 
 
@@ -492,6 +496,9 @@ static func _find(ref: ActorRef, combatants: Dictionary) -> Combatant:
 static func _validate_target(source: Combatant, target: Combatant, def: ActionDef) -> StringName:
 	if source == null or not source.is_alive():
 		return IntentRejection.ACTOR_DEAD
+	if def.delivery_kind == ActionDef.SELF:
+		return &"" if target == source and source.state.uses_typed_stats() and source.position.is_finite() \
+			else IntentRejection.INVALID_PAYLOAD
 	if target == null:
 		return IntentRejection.TARGET_MISSING
 	if not target.is_alive():

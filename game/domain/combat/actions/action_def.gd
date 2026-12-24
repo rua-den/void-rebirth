@@ -5,6 +5,8 @@ extends RefCounted
 const MELEE: StringName = &"melee"
 const PROJECTILE: StringName = &"projectile"
 const INSTANT: StringName = &"instant"
+## V101-D62: a class active on its caster. No damage; only its statuses.
+const SELF: StringName = &"self"
 const NORMAL: StringName = &"normal"
 const WEAPON_ACTIVE: StringName = &"weapon_active"
 const CLASS_ACTIVE: StringName = &"class_active"
@@ -86,11 +88,13 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Class active requires bounded resource cost.")
 	elif origin_family_id == &"" or resource_id != &"" or resource_cost != 0:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Weapon actions need family and zero resource cost.")
-	if delivery_kind != MELEE and delivery_kind != PROJECTILE and delivery_kind != INSTANT:
+	if delivery_kind not in [MELEE, PROJECTILE, INSTANT, SELF]:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "delivery_kind", "Unknown pilot delivery.")
 	if damage_channel != DamageRequest.PHYSICAL and damage_channel != DamageRequest.MAGIC:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "damage_channel", "Unknown damage channel.")
-	if coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
+	if delivery_kind == SELF:
+		_validate_self(result, source)
+	elif coefficient_bps <= 0 or coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "Coefficient outside pilot bounds.")
 	if supplemental_attribute_id == &"":
 		if supplemental_coefficient_bps != 0:
@@ -174,6 +178,17 @@ func validate() -> ValidationResult:
 		if successor not in [NO_SUCCESSOR, NORMAL, WEAPON_ACTIVE, CLASS_ACTIVE]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "cancel_successors", "Unknown successor category.")
 	return result
+
+
+## V101-D62. Area, projectile and multi-impact data are refused by their own guards.
+func _validate_self(result: ValidationResult, source: String) -> void:
+	if category != CLASS_ACTIVE:
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "delivery_kind", "Only a class active may target its caster.")
+	if coefficient_bps != 0 or supplemental_attribute_id != &"":
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "coefficient_bps", "A self-cast deals no damage.")
+	if (statuses.is_empty() or statuses.any(func(def: StatusDef) -> bool:
+			return def == null or def.status_id != StatusDef.HASTE)):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "statuses", "A self-cast requires a Haste status.")
 
 
 func _validate_impact_plan(result: ValidationResult, source: String) -> void:
