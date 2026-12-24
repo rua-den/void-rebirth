@@ -78,6 +78,9 @@ var _feedback_expires_msec: int = 0
 ## A completion message of the model that already had its few seconds. Guidance and failure notices
 ## are never stored here, and it is forgotten as soon as the model says something else.
 var _expired_message: String = ""
+const _SKILL_QUEUED := "Skill queued"
+## V101-D75: a pressed weapon active that has neither started nor been dropped yet.
+var _skill_queued: bool = false
 const _TRANSIENT_MESSAGES: PackedStringArray = ["Equipment updated", "Attribute point allocated",
 	"Item salvaged", "Weapon swapped.", "Progress saved automatically.",
 	"Returned to menu. Progress saved automatically.", "Skills updated"]
@@ -578,7 +581,9 @@ func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
 		call_deferred("_fit_arena")
 	_set_boss_enraged(boss_present and bool(boss.get("enraged", false)))
 	_announce_level(model)
-	if _audio != null: _audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
+	if _audio != null:
+		_audio.set_area(StringName(model.get("area_id", "area_01")))
+		_audio.set_scene_mode(&"menu" if String(model.get("app_state", "MENU")) == "MENU" else &"combat")
 	var signature: String = _make_layout_signature(model)
 	if force_rebuild or signature != _layout_signature:
 		var old_scroll: int = 0 if _inventory_scroll == null else _inventory_scroll.scroll_vertical
@@ -991,6 +996,7 @@ func _on_state_changed(model: Dictionary) -> void:
 		_confirm_action = -1
 	if run_boundary or terminal_transition:
 		_inspected_item = ""
+		_skill_queued = false
 	if profile_boundary or run_boundary:
 		_inventory_open = false
 		if current_state != "MENU" or profile_boundary:
@@ -1040,6 +1046,8 @@ static func _pack_has_item(model: Dictionary, id: String) -> bool:
 
 
 func _on_event(event: Dictionary) -> void:
+	if _audio != null and String(event.get("type", "")) == "chest_opened":
+		_audio.play_ui(&"rare")
 	# Claims and milestones belong to the profile, not to an attempt: they also arrive in the menu.
 	if _loop_toast != null and _loop_toast.push(event, Time.get_ticks_msec()):
 		PlaytestTrace.event("loop_toast", {"text": _loop_toast.plain_text()})
@@ -1565,6 +1573,10 @@ func _skill_rejection(reason: StringName) -> String:
 	match reason:
 		SkillLoadoutTransaction.NOT_AVAILABLE:
 			return "That skill is not available yet. Nothing changed."
+		SkillLoadoutTransaction.NOTHING_LEARNED:
+			return "Nothing to refund. Nothing changed."
+		SkillLoadoutTransaction.NOT_ENOUGH_GOLD:
+			return "Not enough gold for a refund. Nothing changed."
 		V101LoadoutTransaction.CODE_SCOPE, &"run_transition_busy", &"confirmation_pending":
 			return "Could not change skills right now. Nothing changed; try again."
 	return "Could not save the skill change. Nothing changed."
@@ -1831,7 +1843,8 @@ func _request_w2_active() -> void:
 	var result := _game.request_playtest_weapon_active(view)
 	PlaytestTrace.event("weapon_active_request", {"accepted": bool(result.get("accepted", false)), "reason": String(result.get("reason", "")), "button_state": _trace_skill_state})
 	if bool(result.get("accepted", false)):
-		_set_feedback("Skill queued")
+		_set_feedback(_SKILL_QUEUED)
+		_skill_queued = true
 		_update_w2_active(_game.get_read_model())
 
 
@@ -1846,6 +1859,13 @@ func _update_w2_active(model: Dictionary) -> void:
 		SkillCluster.set_family(_skill_controls, family)
 	var status: Dictionary = model.get("w2_weapon_active", {})
 	var ticks := int(status.get("remaining_ticks", 0))
+	if _skill_queued and not status.is_empty() and not bool(status.get("queued", false)):
+		# No longer pending: a running cooldown means it started, otherwise it was dropped.
+		_skill_queued = false
+		if ticks == 0:
+			_set_feedback("Skill not cast")
+		elif _feedback == _SKILL_QUEUED:
+			_set_feedback("")
 	var ready: bool = bool(status.get("ready", false))
 	if ready != _trace_skill_ready:
 		_trace_skill_ready = ready

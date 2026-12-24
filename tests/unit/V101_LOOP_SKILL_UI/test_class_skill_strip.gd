@@ -80,10 +80,18 @@ func test_the_bar_has_one_colour_per_resource() -> void:
 	var strip: Strip = autofree(Strip.new())
 	add_child(strip)
 	var seen: Array[Color] = []
-	for row: Array in [["rage", VoidTokens.DANGER], ["focus", VoidTokens.HP_GOOD], ["mana", VoidTokens.MAGE_ACCENT],
-			["chi", VoidTokens.MAGE_GLOW], ["energy", VoidTokens.HP_LOW]]:
+	for row: Array in [["rage", VoidTokens.DANGER], ["focus", Strip.FILL["focus"]], ["mana", VoidTokens.MAGE_ACCENT],
+			["chi", VoidTokens.MAGE_GLOW], ["energy", Strip.FILL["energy"]]]:
 		strip.show_state({"id": row[0], "amount_x100": 5000, "capacity_x100": 10000}, [])
 		var color: Color = (strip.bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color
 		assert_eq(color, row[1], row[0])
 		assert_does_not_have(seen, color, row[0])
 		seen.append(color)
+
+
+func test_no_resource_but_rage_looks_like_health() -> void:
+	for id: String in ["focus", "energy"]:
+		var hue: float = (Strip.FILL[id] as Color).h
+		for health: Color in [VoidTokens.HP_GOOD, VoidTokens.HP_LOW, VoidTokens.HP_CRITICAL]:
+			var apart := absf(hue - health.h)
+			assert_gt(minf(apart, 1.0 - apart) * 360.0, 30.0, "%s %s" % [id, health])

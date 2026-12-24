@@ -3,13 +3,14 @@ extends GutTest
 
 const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
 const LIVE: Array = ["warrior_war_cry", "warrior_iron_skin", "warrior_whirl",
-	"warrior_rending_slash", "warrior_earthsplitter", "warrior_seismic_ring"]
+	"warrior_rending_slash", "warrior_earthsplitter", "warrior_seismic_ring", "warrior_rampage"]
 
 
 static func build(profession: String, level: int, points: int, learned: Dictionary = {},
-		loadout: Array = [], available: Array = LIVE) -> Dictionary:
+		loadout: Array = [], available: Array = LIVE, gold: int = 100000) -> Dictionary:
 	return {"profession": profession, "level": level, "points": points, "learned": learned,
-		"loadout": loadout, "available": available, "revision": 4}
+		"loadout": loadout, "available": available, "revision": 4,
+		"respec_cost": 50 * level, "gold": gold}
 
 
 func _skill(projection: Dictionary, id: String) -> Dictionary:
@@ -59,7 +60,7 @@ func test_learn_reasons_are_the_ledger_reasons() -> void:
 
 func test_a_skill_outside_available_is_not_available_capstones_too() -> void:
 	var shown := Model.project(build("warrior", 80, 55))
-	for id: String in ["warrior_bloodlust", "warrior_tremor", "warrior_rampage",
+	for id: String in ["warrior_bloodlust", "warrior_tremor",
 			"warrior_maelstrom", "warrior_endless_rampage", "warrior_fault_line"]:
 		assert_eq(_skill(shown, id)["reason"], "Not available yet", id)
 		assert_false(_skill(shown, id)["can_upgrade"], id)
@@ -107,7 +108,7 @@ func test_a_rank_outside_the_range_is_unreadable_data() -> void:
 
 func test_an_unavailable_skill_gives_no_slot_advice() -> void:
 	var shown := Model.project(build("warrior", 50, 20))
-	for id: String in ["warrior_bloodlust", "warrior_rampage", "warrior_maelstrom"]:
+	for id: String in ["warrior_bloodlust", "warrior_tremor", "warrior_maelstrom"]:
 		for action: Dictionary in _skill(shown, id)["slots"]:
 			assert_eq(action, {"enabled": false, "reason": ""}, id)
 	assert_eq(_skill(shown, "warrior_war_cry")["slots"][0]["reason"], "Learn it before slotting")
@@ -129,6 +130,7 @@ func test_brawler_learns_live_skills_and_keeps_the_others_locked() -> void:
 	var shown := Model.project(build("brawler", 45, 15, {}, [], ["brawler_rising_dragon"]))
 	assert_eq(shown["notice"], "")
 	assert_true(_skill(shown, "brawler_rising_dragon")["can_upgrade"])
+	assert_string_contains(_skill(shown, "brawler_rising_dragon")["effect"], "110% Physical ATK")
 	for id: String in ["brawler_momentum", "brawler_iron_rush", "brawler_meteor_fist"]:
 		assert_false(_skill(shown, id)["can_upgrade"], id)
 		assert_eq(_skill(shown, id)["reason"], "Not available yet", id)
@@ -164,8 +166,26 @@ func test_effect_numbers_come_from_the_combat_catalog() -> void:
 		"Rank 2: +5% Physical DEF and Magic DEF\nNext rank: +6%")
 	assert_eq(Model.effect_text(&"warrior_rending_slash", 5),
 		"Rank 5: 220% Physical ATK, 90° cone, 70 range, up to 6 targets; Armor Break -15% Physical DEF for 5s"
-		+ "\nDamage is 15% stronger with a Saber equipped.")
+		, "no Saber exists yet, so none is promised")
 	assert_eq(Model.effect_text(&"warrior_bloodlust", 1), "")
+	assert_eq(Model.effect_text(&"warrior_rampage", 1),
+		"Rank 1: +25% attack speed for 6s; +3 Rage per normal hit while it lasts\nNext rank: +30% attack speed for 6s")
+	assert_eq(Model.effect_text(&"brawler_feral_frenzy", 5),
+		"Rank 5: +50% attack speed for 5s; +4 Chi per normal hit while it lasts")
+	assert_eq(Model.effect_text(&"brawler_rising_dragon", 1),
+		"Rank 1: 110% Physical ATK x2 hits, 90° cone, 40 range, up to 1 target; Stun for 0.3s"
+		+ "\nNext rank: 120% damage\nDamage is 15% stronger with Gloves equipped.")
+
+
+func test_respec_says_what_it_refunds_and_why_it_cannot_run() -> void:
+	var learned := {"warrior_war_cry": 2, "warrior_whirl": 1}
+	var can: Dictionary = Model.project(build("warrior", 31, 0, learned, [], LIVE, 1550))["respec"]
+	assert_eq([can["cost"], can["gold"], can["reason"]], [1550, 1550, ""])
+	assert_eq(can["ask"], "Refund 2 learned skills (3 SP) and empty both slots? Costs 1550 of your 1550 gold.")
+	assert_eq(Model.project(build("warrior", 31, 0, learned, [], LIVE, 1549))["respec"]["reason"],
+		"Needs 1550 gold, you have 1549")
+	assert_eq(Model.project(build("warrior", 31, 1, {}, [], LIVE, 0))["respec"]["reason"],
+		"Nothing learned to refund")
 
 
 func test_base_and_unknown_professions_are_an_empty_state() -> void:

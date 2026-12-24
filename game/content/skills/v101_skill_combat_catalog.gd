@@ -1,6 +1,7 @@
 class_name V101SkillCombatCatalog
 extends RefCounted
-## W3-09: combat values of class skills (SKILLS_AND_WEAPONS 5.2 and 5.5, V101-D65, V101-D71).
+## W3-09: combat values of class skills (SKILLS_AND_WEAPONS 5.2 and 5.5, V101-D65, V101-D71,
+## V101-D73).
 ## TEMPORARY BALANCE.
 ## Data only, keyed by the frozen skill ids of V101SkillCatalog. Structure, resource cost
 ## and cooldown stay in that catalog and are never repeated here. A skill has a live
@@ -11,6 +12,8 @@ extends RefCounted
 ## rank), shape, center_source and max_targets, and optionally follow_caster (V101-D79: later
 ## impacts move with the caster; false by default). Passive row: stats as [stat id, modifier
 ## kind] pairs that all take the rank's value in `values`.
+## A Haste status may add normal_gain_x100: extra resource per normal hit, the same at every
+## rank and never raised by synergy.
 ## A `magnitude_bps` is one integer for every rank or an Array with one per rank.
 
 const ACTION: StringName = &"action"
@@ -50,6 +53,12 @@ const DEFINITIONS: Dictionary = {
 		"center_source": true, "max_targets": 6,
 		"impacts": [14], "end_tick": 34,
 		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 300}],
+	},
+	&"warrior_rampage": {
+		"type": ACTION, "delivery": SELF_DELIVERY, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"impacts": [6], "end_tick": 18,
+		"statuses": [{"id": StatusDef.HASTE, "magnitude_bps": [2500, 3000, 3500, 4000, 4500],
+			"duration_ticks": 360, "normal_gain_x100": 300}],
 	},
 	&"warrior_earthsplitter": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
@@ -95,6 +104,12 @@ const DEFINITIONS: Dictionary = {
 		"center_source": true, "follow_caster": true, "max_targets": 4,
 		"impacts": [8, 14, 20], "end_tick": 32,
 		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 240}],
+	},
+	&"brawler_feral_frenzy": {
+		"type": ACTION, "delivery": SELF_DELIVERY, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"impacts": [6], "end_tick": 18,
+		"statuses": [{"id": StatusDef.HASTE, "magnitude_bps": [3000, 3500, 4000, 4500, 5000],
+			"duration_ticks": 300, "normal_gain_x100": 400}],
 	},
 }
 

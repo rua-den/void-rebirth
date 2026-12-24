@@ -5,9 +5,11 @@ const SKILLS: Array[StringName] = [&"brawler_rising_dragon", &"brawler_hundred_f
 const HUNDRED_TICKS: Array = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72]
 
 
-func test_only_the_three_area_skills_of_the_brawler_are_live() -> void:
+func test_only_the_four_live_brawler_skills_have_a_definition() -> void:
+	var live := SKILLS.duplicate()
+	live.append(&"brawler_feral_frenzy")
 	for node: SkillNodeDef in V101SkillCatalog.for_class(&"brawler"):
-		assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), SKILLS.has(node.skill_id),
+		assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), live.has(node.skill_id),
 			String(node.skill_id))
 
 
