@@ -16,6 +16,8 @@ const INVALID_DEFINITION: StringName = &"invalid_definition"
 const AREA_KEYS: Array[String] = ["speed_channel", "channel", "coefficient_bps", "shape",
 	"center_source", "max_targets", "impacts", "end_tick", "statuses"]
 const STATUS_KEYS: Array[String] = ["id", "magnitude_bps", "duration_ticks"]
+## Keys a self-cast row needs besides `type` and `delivery` (V101-D62).
+const SELF_KEYS: Array[String] = ["speed_channel", "impacts", "end_tick", "statuses"]
 ## The numbers each shape kind needs.
 const SHAPE_KEYS: Dictionary = {
 	ImpactShape.Kind.CIRCLE: ["radius"],
@@ -36,8 +38,7 @@ class Compiled extends RefCounted:
 	var rows: Array[TypedStatContribution] = []
 
 
-## V101-D61: pure query for the learn and rank-up gate. It can be true while `compile`
-## still answers UNSUPPORTED_DELIVERY.
+## V101-D61: pure query for the learn and rank-up gate.
 static func has_live_definition(skill_id: StringName) -> bool:
 	return V101SkillCombatCatalog.has_definition(skill_id)
 
@@ -74,6 +75,8 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 	var delivery: Variant = definition.get("delivery")
 	if not delivery is StringName:
 		return _rejected(INVALID_DEFINITION)
+	if delivery == ActionDef.SELF:
+		return _self_action(node, definition, rank, equipped_family)
 	if delivery != ActionDef.INSTANT:
 		return _rejected(UNSUPPORTED_DELIVERY)
 	return _area_action(node, definition, rank, equipped_family)
@@ -113,33 +116,68 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	var shape := _shape(definition["shape"])
 	if shape == null:
 		return _rejected(INVALID_DEFINITION)
-	var action := ActionDef.new()
-	action.action_id = node.skill_id
-	action.origin_family_id = equipped_family
-	action.category = ActionDef.CLASS_ACTIVE
-	action.delivery_kind = ActionDef.INSTANT
+	var action := _class_action(node, definition, ActionDef.INSTANT, equipped_family)
 	action.damage_channel = definition["channel"]
 	action.coefficient_bps = synergy_value(node, coefficients, rank, equipped_family)
-	action.speed_channel = definition["speed_channel"]
-	action.windup_ticks = impacts[0]
-	action.recovery_ticks = definition["end_tick"] - action.windup_ticks
 	if impacts.size() > 1:
 		action.impact_offsets.assign(impacts)
-	# One lane per skill, so a recompiled action keeps its running cooldown.
-	action.cooldown_group = node.skill_id
-	action.cooldown_ticks = node.cooldown_ticks
-	action.resource_id = node.resource_id
-	action.resource_cost = node.resource_cost
 	action.area_shape = shape
 	action.area_center_source = true
 	action.area_max_targets = definition["max_targets"]
 	action.range_units = action.area_reach_units()
 	action.statuses = _statuses(definition["statuses"], rank)
+	return _accepted(action)
+
+
+## V101-D62: one release on the caster, no damage. V101-D65: synergy raises the magnitude.
+static func _self_action(node: SkillNodeDef, definition: Dictionary, rank: int,
+		equipped_family: StringName) -> Compiled:
+	if not _is_self_row(definition, node.max_rank):
+		return _rejected(INVALID_DEFINITION)
+	var action := _class_action(node, definition, ActionDef.SELF, equipped_family)
+	action.coefficient_bps = 0
+	action.statuses = _statuses(definition["statuses"], rank)
+	for status: StatusDef in action.statuses:
+		status.magnitude_bps = synergy_value(node, [status.magnitude_bps], 1, equipped_family)
+	return _accepted(action)
+
+
+## The fields every class active takes from its tree node and row. The row is already checked.
+static func _class_action(node: SkillNodeDef, definition: Dictionary, delivery: StringName,
+		equipped_family: StringName) -> ActionDef:
+	var action := ActionDef.new()
+	action.action_id = node.skill_id
+	action.origin_family_id = equipped_family
+	action.category = ActionDef.CLASS_ACTIVE
+	action.delivery_kind = delivery
+	action.speed_channel = definition["speed_channel"]
+	action.windup_ticks = definition["impacts"][0]
+	action.recovery_ticks = definition["end_tick"] - action.windup_ticks
+	# One lane per skill, so a recompiled action keeps its running cooldown.
+	action.cooldown_group = node.skill_id
+	action.cooldown_ticks = node.cooldown_ticks
+	action.resource_id = node.resource_id
+	action.resource_cost = node.resource_cost
+	return action
+
+
+static func _accepted(action: ActionDef) -> Compiled:
 	if not action.validate().is_valid():
 		return _rejected(INVALID_DEFINITION)
 	var out := Compiled.new()
 	out.action = action
 	return out
+
+
+static func _is_self_row(row: Dictionary, max_rank: int) -> bool:
+	if not row.has_all(SELF_KEYS):
+		return false
+	var impacts: Variant = row["impacts"]
+	var statuses: Variant = row["statuses"]
+	return (row["speed_channel"] is StringName and row["end_tick"] is int
+		and impacts is Array and (impacts as Array).size() == 1 and (impacts as Array).all(_is_int)
+		and statuses is Array and not (statuses as Array).is_empty()
+		and (statuses as Array).all(_is_status.bind(max_rank)))
 
 
 ## The rank's applications from rows that passed `_is_status`.

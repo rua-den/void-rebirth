@@ -42,6 +42,7 @@ static func resolve(items: V101ProfileItems, context: V101LoadoutContext,
 		return paired.rows if paired != null else rows
 	rows = items.contributions(context.character_id)
 	rows.append_array(V101ClassCatalog.core_contributions(context.class_id)) # Empty for Base.
+	rows.append_array(SkillLoadoutTransaction.passive_rows(context.skill_tree, context.learned_skills, diag))
 	rows.append_array(AttributeScalingRule.resolve(context.allocation, &"class_attributes", context.class_rules, diag))
 	if family != &"":
 		_append_family(rows, context, family, diag)
@@ -79,13 +80,19 @@ static func resolve_playtest_binding(items: V101ProfileItems, context: V101Loado
 		rules.append(value)
 	var rows := items.contributions(context.character_id)
 	rows.append_array(V101ClassCatalog.core_contributions(context.class_id))
+	rows.append_array(SkillLoadoutTransaction.passive_rows(context.skill_tree, context.learned_skills, diag))
 	var mastery: W2MasteryCombatStamp
 	if context.w2_mastery != null:
 		mastery = _append_mastery(rows, context, family, diag)
 		if mastery == null:
 			return null
-	return context.w2_playtest.compile_loadout(family, context.level, context.allocation,
+	var paired := context.w2_playtest.compile_loadout(family, context.level, context.allocation,
 		rows, context.class_rules, rules, diag, mastery, context.class_id)
+	if paired == null:
+		return null
+	paired.class_actions = SkillLoadoutTransaction.class_actions(context.skill_tree,
+		context.learned_skills, context.skill_loadout, family, diag)
+	return paired if diag.is_valid() else null
 
 
 ## Resolve both milestones from one matching equipped-bank read. An explicit

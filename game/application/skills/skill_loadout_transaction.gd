@@ -3,7 +3,7 @@ extends RefCounted
 ## Stages one skill command (learn, rank up, set or clear a slot) on a stored Rank I row.
 ## Pure: returns a detached row or a stable reason; inputs are never mutated. Gates and costs
 ## belong to SkillPointLedger, slots to SkillLoadoutRules; the menu boundary and the save
-## belong to the caller.
+## belong to the caller. It also turns a character's learned skills into what a run binds.
 
 const LEARN: StringName = &"learn"
 const RANK_UP: StringName = &"rank_up"
@@ -15,6 +15,8 @@ const INVALID_ROW: StringName = &"invalid_row"
 ## V101-D51: save v4 has no field for a known capstone, so none is learned before v5.
 const CAPSTONE_UNAVAILABLE: StringName = &"capstone_unavailable"
 const UNKNOWN_OPERATION: StringName = &"unknown_operation"
+## V101-D61: learn and rank up need a skill with a live combat definition.
+const NOT_AVAILABLE: StringName = &"skill_not_available"
 
 
 class Staged extends RefCounted:
@@ -41,8 +43,11 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 		return _rejected(reason)
 	match operation:
 		LEARN, RANK_UP:
-			if ledger.kind_of(skill_id) == SkillNodeDef.CAPSTONE:
+			var kind := ledger.kind_of(skill_id) # Empty outside the tree: the ledger refuses it.
+			if kind == SkillNodeDef.CAPSTONE:
 				return _rejected(CAPSTONE_UNAVAILABLE)
+			if kind != &"" and not ClassSkillCompiler.has_live_definition(skill_id):
+				return _rejected(NOT_AVAILABLE)
 			var spend := ledger.learn(skill_id) if operation == LEARN else ledger.rank_up(skill_id)
 			reason = spend.reason
 		SET_SLOT, CLEAR_SLOT:
@@ -60,6 +65,57 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 	out.row["skill_points"] = ledger.unspent()
 	out.row["skill_loadout"] = slots
 	return out
+
+
+## V101-D61: the profession's actives and passives with a live combat definition, in tree order.
+## Learned ones included; level and gates are the screen's to explain.
+static func available(tree: Array[SkillNodeDef]) -> Array[String]:
+	var ids: Array[String] = []
+	for node: SkillNodeDef in tree:
+		if (node.kind in [SkillNodeDef.ACTIVE, SkillNodeDef.PASSIVE]
+				and ClassSkillCompiler.has_live_definition(node.skill_id)):
+			ids.append(String(node.skill_id))
+	return ids
+
+
+## Stat rows of every learned passive, for any weapon or none (V101-D22).
+static func passive_rows(tree: Array[SkillNodeDef], learned: Dictionary,
+		diag: ValidationResult) -> Array[TypedStatContribution]:
+	var rows: Array[TypedStatContribution] = []
+	for node: SkillNodeDef in tree:
+		if node.kind == SkillNodeDef.PASSIVE:
+			var compiled := _compiled(node, learned, &"", diag)
+			if compiled != null:
+				rows.append_array(compiled.rows)
+	return rows
+
+
+## The slotted actives in slot order, compiled for the equipped family (V101-D64).
+static func class_actions(tree: Array[SkillNodeDef], learned: Dictionary, loadout: Array,
+		family: StringName, diag: ValidationResult) -> Array[ActionDef]:
+	var actions: Array[ActionDef] = []
+	for entry: Variant in loadout:
+		for node: SkillNodeDef in tree:
+			if node.kind == SkillNodeDef.ACTIVE and String(node.skill_id) == String(entry):
+				var compiled := _compiled(node, learned, family, diag)
+				if compiled != null:
+					actions.append(compiled.action)
+	return actions
+
+
+## Null for a skill that is not learned or has no combat definition: it has no effect and never
+## blocks a run (V101-D61). A definition that does not compile is reported.
+static func _compiled(node: SkillNodeDef, learned: Dictionary, family: StringName,
+		diag: ValidationResult) -> ClassSkillCompiler.Compiled:
+	var id := String(node.skill_id)
+	if not learned.has(id) or not ClassSkillCompiler.has_live_definition(node.skill_id):
+		return null
+	var compiled := ClassSkillCompiler.compile_definition(node,
+		V101SkillCombatCatalog.definition(node.skill_id), node.class_id, int(learned[id]), family)
+	if not compiled.accepted:
+		diag.add(compiled.reason, "skills", id, "Learned skill cannot be bound.")
+		return null
+	return compiled
 
 
 static func _rejected(reason: StringName) -> Staged:

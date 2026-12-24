@@ -99,11 +99,46 @@ func test_a_passive_compiles_for_any_family() -> void:
 		assert_eq(out.rows.map(func(row: TypedStatContribution) -> int: return row.value), [800, 800])
 
 
-func test_war_cry_is_live_but_has_no_delivery_yet() -> void:
+## V101-D62/D65: a self-cast on the caster; a Sword raises the Haste magnitude.
+func test_war_cry_compiles_as_a_self_cast_with_synergy_on_its_haste() -> void:
 	assert_true(ClassSkillCompiler.has_live_definition(&"warrior_war_cry"))
+	var plain := [1200, 1400, 1600, 1800, 2000]
+	var synergy := [1380, 1610, 1840, 2070, 2300]
 	for rank: int in range(1, 6):
 		for family: StringName in FAMILIES:
-			_assert_rejected(_compile(&"warrior_war_cry", rank, family), ClassSkillCompiler.UNSUPPORTED_DELIVERY)
+			var out := _compile(&"warrior_war_cry", rank, family)
+			assert_true(out.accepted, "%s %s" % [family, out.reason])
+			var action := out.action
+			assert_eq([action.action_id, action.category, action.delivery_kind, action.coefficient_bps],
+				[&"warrior_war_cry", ActionDef.CLASS_ACTIVE, ActionDef.SELF, 0])
+			assert_eq([action.origin_family_id, action.windup_ticks, action.recovery_ticks],
+				[family, 4, 12])
+			assert_eq([action.resource_id, action.resource_cost, action.cooldown_ticks, action.cooldown_group],
+				[&"rage", 3000, 900, &"warrior_war_cry"])
+			assert_eq(action.statuses.size(), 1)
+			assert_eq([action.statuses[0].status_id, action.statuses[0].magnitude_bps,
+				action.statuses[0].duration_ticks],
+				[StatusDef.HASTE, synergy[rank - 1] if family == &"sword" else plain[rank - 1], 480])
+			assert_null(action.area_shape)
+
+
+func test_a_malformed_self_cast_row_is_refused() -> void:
+	var node := V101SkillCatalog.find(&"warrior_war_cry")
+	var good := V101SkillCombatCatalog.definition(&"warrior_war_cry")
+	var bad: Array[Dictionary] = []
+	for key: String in ["speed_channel", "impacts", "end_tick", "statuses"]:
+		var row := good.duplicate(true)
+		row.erase(key)
+		bad.append(row)
+	for change: Array in [["impacts", [4, 8]], ["impacts", []], ["statuses", []], ["end_tick", 16.0],
+			["statuses", [{"id": StatusDef.HASTE, "duration_ticks": 480}]],
+			["statuses", [{"id": StatusDef.STUN, "magnitude_bps": 0, "duration_ticks": 30}]]]:
+		var row := good.duplicate(true)
+		row[change[0]] = change[1]
+		bad.append(row)
+	for row: Dictionary in bad:
+		_assert_rejected(ClassSkillCompiler.compile_definition(node, row, &"warrior", 1, &"sword"),
+			ClassSkillCompiler.INVALID_DEFINITION)
 
 
 func test_rejections_have_stable_reasons() -> void:
