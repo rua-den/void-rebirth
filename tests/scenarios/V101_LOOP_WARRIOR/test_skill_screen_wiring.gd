@@ -26,6 +26,21 @@ func _open_screen() -> bool:
 	return _screen() != null
 
 
+func test_the_menu_tooltip_is_true_per_profession() -> void:
+	if not _guard():
+		return
+	for profession: StringName in [&"warrior", &"archer"]:
+		_wipe()
+		_seed_base(profession)
+		if not await _mount():
+			return
+		await _promote_in_menu(profession)
+		assert_eq(_control("OpenSkillTree").tooltip_text,
+			"Learn and slot class skills" if profession == &"warrior"
+			else "View class skills. None can be learned yet; your points are banked.")
+		await _unmount()
+
+
 func test_a_refused_command_shows_its_notice_and_changes_nothing() -> void:
 	if not await _open_screen():
 		return
@@ -44,6 +59,22 @@ func test_a_refused_command_shows_its_notice_and_changes_nothing() -> void:
 	assert_eq(_text("CommandNotice"), "", "a new revision clears it")
 
 
+## While another command is in flight the facade refuses as busy (`run_transition_busy`).
+func test_a_busy_refusal_changes_nothing_and_a_retry_works() -> void:
+	if not await _open_screen():
+		return
+	await _click("Card_%s" % CRY)
+	var before: Array = [_game._v101.revision(), _hero_row()]
+	_game._v101_run_command_in_progress = true
+	await _click("Upgrade")
+	_game._v101_run_command_in_progress = false
+	assert_eq(_text("CommandNotice"), "Could not change skills right now. Nothing changed; try again.")
+	assert_eq([_game._v101.revision(), _hero_row()], before)
+	await _click("Upgrade")
+	assert_eq(_hero_row()["learned_skills"], {String(CRY): 1}, "the retry is accepted")
+	assert_eq(_text("CommandNotice"), "")
+
+
 ## Through the main scene, which answers inside the press: the second click of a double click,
 ## on the button that now says Rank up, buys nothing.
 func test_a_double_click_on_learn_buys_one_rank() -> void:
@@ -58,10 +89,15 @@ func test_a_double_click_on_learn_buys_one_rank() -> void:
 	if not await _mount():
 		return
 	await _click("OpenSkillTree")
+	var now: Array = [1000] # The screen's own clock, so a slow machine cannot outrun the wait.
+	_screen().set("clock_msec", func() -> int: return now[0])
 	await _click("Card_%s" % CRY)
 	await _click("Upgrade")
 	await _click("Upgrade")
 	assert_eq([_hero_row()["learned_skills"], _hero_row()["skill_points"]], [{String(CRY): 1}, 2])
+	now[0] += 400
+	await _click("Upgrade")
+	assert_eq(_hero_row()["learned_skills"], {String(CRY): 2}, "the wait is over")
 
 
 ## The screen's scope is the model it shows: after the profile moved under it, it is fed the

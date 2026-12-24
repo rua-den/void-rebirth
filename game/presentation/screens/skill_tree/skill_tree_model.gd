@@ -58,6 +58,12 @@ static func _is_profession(id: StringName) -> bool:
 	return false
 
 
+## Whether the profession has any skill that works today.
+static func has_live_skills(profession: StringName) -> bool:
+	return V101SkillCatalog.for_class(profession).any(func(node: SkillNodeDef) -> bool:
+		return V101SkillCombatCatalog.has_definition(node.skill_id))
+
+
 ## What the gate still asks for, in short words; a saved boss clear is not asked for again.
 static func gate_need(gate: Dictionary, boss: String) -> String:
 	return "Lv.30" if gate["foundation"] == &"cleared" else "Lv.30 + " + boss
@@ -92,10 +98,10 @@ static func _profession(row: Dictionary, banks: Variant, level: int, rank_id: St
 		"number": "", "lane": &"root", "row": 0})
 	for index: int in ACTIVE_SLOTS:
 		nodes.append(_locked(StringName("active_%d" % index), &"active", "Active " + "I".repeat(index + 1),
-			"role_active", "Class active skill, for Rank I characters. Not every class skill works yet.", index))
+			"role_active", "Class active skill, for Rank I characters. Only some professions have playable class skills so far.", index))
 	for index: int in PASSIVE_PLACEHOLDERS:
 		nodes.append(_locked(StringName("passive_%d" % index), &"passive", "Passive ?", "unknown",
-			"Class passive, for Rank I characters. Not every class passive works yet.", index))
+			"Class passive, for Rank I characters. Only some professions have playable class skills so far.", index))
 	nodes.append(_milestone(&"mastery_atk", 0, Rules.ATTACK_MILESTONE_LEVEL, mastery, family,
 		"+%s Physical and Magic ATK" % _percent(Rules.ATTACK_MILESTONE_BPS),
 		"stat_magic_atk" if family == &"wand" else "stat_physical_atk"))

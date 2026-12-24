@@ -16,6 +16,9 @@ const EMPTY: StringName = &"empty"
 
 const TILE_SIZE := Vector2(156.0, 88.0)
 const BAR_WIDTH: float = 150.0
+## Bar fill per resource id of the read model; an unlisted id keeps the Rage red.
+const FILL: Dictionary = {"rage": VoidTokens.DANGER, "focus": VoidTokens.HP_GOOD,
+	"mana": VoidTokens.MAGE_ACCENT, "chi": VoidTokens.MAGE_GLOW, "energy": VoidTokens.HP_LOW}
 
 
 class Tile extends Control:
@@ -77,6 +80,7 @@ var tiles: Array[Tile] = []
 var name_label: Label
 var amount_label: Label
 var bar: ProgressBar
+var _fill := StyleBoxFlat.new()
 var _seen_resource: Dictionary = {}
 var _seen_slots: Array = []
 
@@ -106,10 +110,8 @@ func _init() -> void:
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 14.0
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = VoidTokens.DANGER
-	fill.set_corner_radius_all(6)
-	bar.add_theme_stylebox_override("fill", fill)
+	_fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("fill", _fill)
 	column.add_child(bar)
 	for index: int in SLOT_COUNT:
 		var tile := Tile.new()
@@ -136,6 +138,7 @@ func show_state(class_resource: Dictionary, class_slots: Array) -> void:
 	amount_label.text = "%d / %d" % [next["amount"], next["capacity"]]
 	bar.max_value = maxi(1, next["capacity_x100"])
 	bar.value = next["amount_x100"]
+	_fill.bg_color = next["color"]
 	for index: int in SLOT_COUNT:
 		tiles[index].show_view(next["slots"][index])
 
@@ -153,7 +156,7 @@ static func view(class_resource: Dictionary, class_slots: Array) -> Dictionary:
 	@warning_ignore("integer_division")
 	return {"visible": true, "name": resource_name.to_upper(), "amount": amount_x100 / 100,
 		"capacity": capacity_x100 / 100, "amount_x100": amount_x100, "capacity_x100": capacity_x100,
-		"slots": slots}
+		"color": FILL.get(String(class_resource.get("id", "")), VoidTokens.DANGER), "slots": slots}
 
 
 static func _slot_view(index: int, class_slots: Array, amount_x100: int, resource_name: String) -> Dictionary:
