@@ -56,7 +56,7 @@ var _weapon_boundary: Dictionary = {}  # current trusted phase-0 callback only
 # V101-D53. Both are empty, and cost nothing per tick, until a status is authored.
 var _statuses: Dictionary = {}  # actor id -> ActorStatuses
 var _landed_statuses: Array[Dictionary] = []  # this tick's applications, merged next tick
-# Opt-in W2 Base auto-cast: one trusted player and a gate that reads only deterministic
+# Opt-in auto-cast (weapon active and class slots): one trusted player and a gate that reads only deterministic
 # application state (run phase) at the tick boundary. Never persisted, never a timer.
 var _autocast_actor: ActorRef
 var _autocast_gate: Callable = Callable()
@@ -512,9 +512,10 @@ func request_equipped_weapon_active(actor: ActorRef) -> StringName:
 	return _queue_equipped_weapon_active(actor)
 
 
-## Opts one typed Base player into automatic weapon-active casting. `gate` is evaluated at the
-## tick boundary (phase 1, after the controllers) and must read only simulation-derived state.
-## Pass an empty Callable to disable. Only the committed equipped weapon active is ever cast.
+## Opts one typed player into automatic casting of class slots and the weapon active. `gate` is evaluated at the
+## tick boundary (phase 1, before the controllers) and must read only simulation-derived state.
+## Pass an empty Callable to disable. Only registered class slots and the committed equipped
+## weapon active are ever cast.
 func set_weapon_active_autocast(actor: ActorRef, gate: Callable) -> bool:
 	if not _running or not _typed_attempt or actor == null or actor.is_none() or _find(actor) == null:
 		return false
@@ -544,16 +545,92 @@ func _queue_equipped_weapon_active(actor: ActorRef) -> StringName:
 	return _scheduler.submit(actor, combatant.target, def)
 
 
-## Phase 1, before the controllers. A silent best-effort submit through the same scheduler path as the manual
-## request: it never cancels an in-flight action (the pending request starts at the existing
-## action boundary) and records no rejection, so ineligible ticks leave traces unchanged.
-func _autocast_equipped_weapon_active() -> void:
+## Phase 1, before the controllers. V101-D63: class slot 1, slot 2, then the weapon active; at
+## most one request. A slot request that has not started yet is taken back and chosen again,
+## so the victim check reads the positions of the tick it starts on.
+func _autocast_actives() -> void:
 	if _autocast_actor == null or not _autocast_gate.is_valid() or not _typed_attempt:
 		return
+	var slotted := _scheduler.has_class_slots(_autocast_actor)
+	if slotted:
+		_scheduler.withdraw_auto(_autocast_actor, ActionDef.CLASS_ACTIVE)
 	if not bool(_autocast_gate.call()):
 		# Pause/intermission/not WAVE: a stale hold must not carry into the next wave.
 		_autocast_hold_since = -1
 		return
+	if slotted and _autocast_class_active():
+		return
+	_autocast_equipped_weapon_active()
+
+
+## True when a slot can cast: it takes the pending request, over an unstarted auto-cast weapon
+## active too. A slot that cannot cast is skipped, and nothing is saved up for it.
+func _autocast_class_active() -> bool:
+	var source := _find(_autocast_actor)
+	if source == null or not source.is_alive() or _scheduler.is_stunned(_autocast_actor, _tick):
+		return false
+	var slots: Array[ActionDef] = []
+	for id: StringName in _scheduler.class_slots(_autocast_actor):
+		var def: ActionDef = _bound_actions[_autocast_actor.actor_id][id]
+		if _class_action_affordable(_autocast_actor, def):
+			slots.append(def)
+	if slots.is_empty():
+		return false
+	var pick := ClassAutoCastPolicy.choose(slots, source, _living_target(source), _living_hostiles(source))
+	if pick.is_empty():
+		return false
+	_scheduler.withdraw_auto(_autocast_actor, ActionDef.WEAPON_ACTIVE)
+	_scheduler.submit_auto(_autocast_actor, pick.target, pick.def)
+	return true
+
+
+func _class_action_affordable(actor: ActorRef, def: ActionDef) -> bool:
+	return (_scheduler.cooldown_ready_tick(actor, def.cooldown_group) <= _tick
+		and _scheduler.resource_amount(actor) >= def.resource_cost)
+
+
+func _living_target(source: Combatant) -> Combatant:
+	var target := _find(source.target)
+	return target if target != null and target.team != source.team and target.is_alive() else null
+
+
+func _living_hostiles(source: Combatant) -> Array[Combatant]:
+	var hostiles: Array[Combatant] = []
+	for id: int in _sorted_ids():
+		var body: Combatant = _combatants[id]
+		if body.team != source.team and body.is_alive():
+			hostiles.append(body)
+	return hostiles
+
+
+## Read-only, one detached row per class slot in slot order; empty without slots.
+## {skill_id (the action id), cost_x100, cooldown_remaining, cooldown_total, ready}; times are
+## ticks. `ready` means the auto-caster could request it now, apart from the gate.
+func class_action_status(actor: ActorRef) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if not _running or not _typed_attempt:
+		return rows
+	var source := _find(actor)
+	if source == null or not source.is_alive():
+		return rows
+	for id: StringName in _scheduler.class_slots(actor):
+		var def: ActionDef = _bound_actions[actor.actor_id][id]
+		var remaining := maxi(0, _scheduler.cooldown_ready_tick(actor, def.cooldown_group) - _tick)
+		var total := ActionTiming.cooldown_ticks(def.cooldown_ticks, source.state.combat_stats().cooldown_reduction)
+		var row := {"skill_id": id, "cost_x100": def.resource_cost, "cooldown_remaining": remaining,
+			"cooldown_total": maxi(total, remaining),
+			"ready": (_class_action_affordable(actor, def) and not _scheduler.is_stunned(actor, _tick)
+				and ClassAutoCastPolicy.pick_target(def, source, _living_target(source),
+					_living_hostiles(source)) != null)}
+		row.make_read_only()
+		rows.append(row)
+	return rows
+
+
+## A silent best-effort submit through the same scheduler path as the manual
+## request: it never cancels an in-flight action (the pending request starts at the existing
+## action boundary) and records no rejection, so ineligible ticks leave traces unchanged.
+func _autocast_equipped_weapon_active() -> void:
 	var def := _primary_bound_weapon_active(_autocast_actor)
 	if def == null or _scheduler.cooldown_ready_tick(_autocast_actor, def.cooldown_group) > _tick:
 		_autocast_hold_since = -1
@@ -581,7 +658,7 @@ func _autocast_equipped_weapon_active() -> void:
 	# Same scheduler path as the manual request; the policy only picked the victim.
 	var capped := _autocast_hold_since >= 0 and _tick - _autocast_hold_since \
 		>= int(AutoSkillPolicy.rule_for(def.origin_family_id).hold_cap_ticks)
-	var code := _scheduler.submit(_autocast_actor, target, def)
+	var code := _scheduler.submit_auto(_autocast_actor, target, def)
 	# A rejected cap cast (queue full, cancel denied) keeps the timer so the cast retries next tick.
 	if code == &"" or not capped:
 		_autocast_hold_since = -1
@@ -1268,7 +1345,7 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 				combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
 	# A ready equipped active takes the pending slot before the controllers can queue a new
 	# normal, so the skill fires on the first eligible tick. It never cancels an in-flight action.
-	_autocast_equipped_weapon_active()
+	_autocast_actives()
 	if _sources.is_empty():
 		return
 	var view: SimulationSnapshot = snapshot()
@@ -1283,8 +1360,9 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 				result.rejections.append(IntentRejection.create(0 if move == null else move.header.sequence, ActorRef.none() if move == null else move.header.actor, move_code))
 		for attack: AttackIntent in batch.attacks:
 			var attack_code: StringName = submit_attack(attack)
-			if attack_code == ActionScheduler.QUEUE_FULL and _scheduler.pending_category(attack.header.actor) == ActionDef.WEAPON_ACTIVE:
-				continue  # the queued weapon active owns the slot; the controller retries next tick
+			if (attack_code == ActionScheduler.QUEUE_FULL and _scheduler.pending_category(attack.header.actor)
+					in [ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]):
+				continue  # the queued active owns the slot; the controller retries next tick
 			if attack_code != &"":
 				result.rejections.append(IntentRejection.create(0 if attack == null else attack.header.sequence, ActorRef.none() if attack == null else attack.header.actor, attack_code))
 
