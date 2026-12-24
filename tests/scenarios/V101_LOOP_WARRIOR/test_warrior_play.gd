@@ -197,11 +197,12 @@ func test_the_arena_stays_put_when_a_rank_one_run_fails() -> void:
 		return
 	await _promote_in_menu(&"warrior")
 	await _click("StartRun")
-	_game.set_loop_settings({"auto_retry": false})
+	_game.loop = null # No automatic command may leave the death screen, however slow the frames.
 	var running: Array = await _arena_frame()
 	await _fall()
 	assert_null(_control("ClassSkillStrip"))
 	assert_eq(await _arena_frame(), running, "FAILED")
+	assert_eq(_game.app_state, MvpGame.AppState.FAILED, "still the death screen")
 	_main.call("_refresh", _game.get_read_model(), true)
 	assert_eq(await _arena_frame(), running, "rebuilt while FAILED")
 	await _click("RetryWave")
@@ -219,6 +220,6 @@ func test_a_base_defeat_holds_no_footer_height() -> void:
 	if not await _mount():
 		return
 	await _click("StartRun")
-	_game.set_loop_settings({"auto_retry": false})
+	_game.loop = null # No automatic command may leave the death screen, however slow the frames.
 	await _fall()
 	assert_eq((_main.get("_footer") as Control).custom_minimum_size.y, 0.0)
