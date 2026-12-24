@@ -172,7 +172,9 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	identity.add_theme_color_override("font_color", Classes.accent(selected_class))
 	identity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero_panel.add_child(identity)
-	var subline := widgets.styled_label("%s  ·  LV %02d" % [Classes.class_name_of(selected_class), int(model.get("level", 1))], &"MutedLabel")
+	var class_text := Classes.label_of(selected_class, String(model.get("rank_id", "")),
+		String(model.get("profession", "")))
+	var subline := widgets.styled_label("%s  ·  LV %02d" % [class_text, int(model.get("level", 1))], &"MutedLabel")
 	subline.name = "HeroSubline"
 	subline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hero_panel.add_child(subline)

@@ -28,7 +28,12 @@ static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: 
 		var choice := StringName(item.get("character_id", "")) if typed else StringName(class_id)
 		var level: int = int(item.get("level", 1))
 		var chosen: bool = bool(item.get("selected", false)) if typed else String(model.get("class_id", "")) == class_id
-		var caption := class_name_of(class_id) + ("  Character %s" % String(choice).trim_prefix("char_") if typed and entries.size() > 1 else "")
+		var rank_id := String(item.get("rank_id", ""))
+		var caption := label_of(class_id, rank_id, String(item.get("profession", "")))
+		if typed and entries.size() > 1:
+			# A Rank I label takes its own line: both parts do not fit beside the level chip.
+			caption += ("\n" if rank_id == String(AttributeAllocation.RANK_1) else "  ") \
+					+ "Character %s" % String(choice).trim_prefix("char_")
 		var pick := widgets._button(caption, func(): select_character.call(choice))
 		pick.name = "Select_%s" % choice
 		pick.theme_type_variation = &"ClassCardButton"
@@ -82,10 +87,18 @@ static func class_name_of(class_id: String) -> String:
 	return "WARRIOR" if class_id == "warrior" else "MAGE"
 
 
+## Shown class name (V101-D57). A Rank I character keeps class_id "base" for body and motion, so
+## its label comes from the profession.
+static func label_of(class_id: String, rank_id: String, profession: String) -> String:
+	if rank_id != String(AttributeAllocation.RANK_1):
+		return class_name_of(class_id)
+	return "%s · RANK I" % V101RankProgressionMenu.profession_label(StringName(profession)).to_upper()
+
+
 ## Player heading only; class cards, actor identity and save ownership are unchanged.
 static func player_display_name(model: Dictionary) -> String:
 	var class_id := String(model.get("class_id", "warrior"))
-	var fallback := class_name_of(class_id)
+	var fallback := label_of(class_id, String(model.get("rank_id", "")), String(model.get("profession", "")))
 	if not bool(model.get("v101", false)) or class_id != "base":
 		return fallback
 	# The facade's class_id can still say Base when an incompatible Rank I is
