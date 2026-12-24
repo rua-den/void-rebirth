@@ -811,7 +811,26 @@
       "scripts": [
         "tests/unit/V101_LOOP_WARRIOR/test_warrior_skill_data.gd",
         "tests/unit/V101_LOOP_WARRIOR/test_class_skill_compiler.gd",
-        "tests/unit/V101_LOOP_WARRIOR/test_skill_data_variant.gd"
+        "tests/unit/V101_LOOP_WARRIOR/test_skill_data_variant.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_iron_skin_binding.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_availability.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_command.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_live_binding.gd",
+        "tests/integration/V101_LOOP_WARRIOR/test_skill_weapon_swap.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_WARRIOR_VIEW",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_WARRIOR_VIEW/test_class_cast_view.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_SKILL_UI",
+      "scripts": [
+        "tests/unit/V101_LOOP_SKILL_UI/test_class_skill_strip.gd",
+        "tests/unit/V101_LOOP_SKILL_UI/test_skill_build_model.gd",
+        "tests/unit/V101_LOOP_SKILL_UI/test_skill_build_screen.gd"
       ]
     }
   ]
