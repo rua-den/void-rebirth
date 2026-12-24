@@ -803,6 +803,7 @@
     {
       "id": "V101_LOOP_SKILLS_TX",
       "scripts": [
+        "tests/integration/V101_LOOP_SKILLS/test_skill_respec.gd",
         "tests/integration/V101_LOOP_SKILLS/test_skill_transaction.gd"
       ]
     },
