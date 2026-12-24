@@ -71,6 +71,10 @@ const HEAVY_ACTIONS: Array[StringName] = [&"warrior_rending_slash", &"warrior_ea
 ## Player hit cue by the weapon family that committed the attack.
 const FAMILY_CUES: Dictionary = {&"sword": &"sword_slash", &"wand": &"mage_bolt", &"gloves": &"punch",
 	&"dagger": &"dagger_stab", &"slingshot": &"slingshot"}
+## Areas past the third reuse the three combat tracks.
+const AREA_MUSIC: Dictionary = {&"area_01": &"area_01", &"area_02": &"area_02", &"area_03": &"area_03",
+	&"area_04": &"area_01", &"area_05": &"area_02", &"area_06": &"area_03", &"area_07": &"area_01",
+	&"area_08": &"area_02"}
 
 
 static func sfx_path(cue: StringName, variant: int) -> String:

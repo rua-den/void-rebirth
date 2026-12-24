@@ -208,7 +208,7 @@ func bind_boss(actor_id: int) -> void:
 
 ## Selects the combat track. Unknown areas use the first one.
 func set_area(area_id: StringName) -> void:
-	_area = area_id if AudioCatalog.MUSIC.has(area_id) else DEFAULT_AREA
+	_area = AudioCatalog.AREA_MUSIC.get(area_id, DEFAULT_AREA)
 
 
 ## Optional hard scope: rows/events of any other (generation, character, attempt) are dropped.

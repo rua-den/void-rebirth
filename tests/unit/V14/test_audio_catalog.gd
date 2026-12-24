@@ -39,6 +39,8 @@ func test_menu_area_boss_and_victory_transitions() -> void:
 	_a.set_area(&"area_02")
 	_a.set_scene_mode(&"combat")
 	assert_eq(_a.music_track(), &"area_02")
+	_a.set_area(&"area_06")
+	assert_eq(_a.music_track(), &"area_03", "later areas reuse the three tracks")
 	_a.set_area(&"area_09")
 	assert_eq(_a.music_track(), &"area_01", "unknown area")
 	_a.bind_boss(9)
