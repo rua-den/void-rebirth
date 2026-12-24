@@ -486,8 +486,9 @@ func _build_shell() -> void:
 	add_child(_arena_view)
 	# Owner target: Full HD responsiveness. Use the existing cheap cosmetic
 	# mode for live gameplay, not lower resolution or fewer combat actors.
-	_arena_view.set_reduced_effects(true)
-	UiMotion.reduced = _arena_view.fx_layer().is_reduced()
+	# The player's effects choice (_add_audio_panel) does not change this.
+	_arena_view.set_calm_enemies(true)
+	UiMotion.reduced = true
 	var requested_cache: bool = not OS.get_cmdline_user_args().has("--no-static-cache")
 	_arena_view.set_static_environment_cache(requested_cache)
 	print("[PERF_CONFIG] static_cache_requested=%s active=%s editor=%s target=1920x1080" % [
@@ -2070,7 +2071,7 @@ func _report_salvage(quote: Dictionary, accepted: bool, reason: StringName) -> v
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:
-	var reduced: bool = _arena_view == null or _arena_view.fx_layer().is_reduced()
+	var reduced: bool = UiMotion.reduced
 	if _low_hp != null:
 		_low_hp.set_state(CombatHud.low_hp(model), reduced,
 			String(model.get("app_state", "")) == "PAUSED" or bool(model.get("presentation_paused", false)))

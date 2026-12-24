@@ -74,6 +74,7 @@ var _now: float = 0.0
 var _speed: int = 1
 var _stretch: float = 1.0
 var _reduced: bool = false
+var _ground_light: float = 1.0
 var _was_drawn: bool = false
 static var _noise: Texture2D
 
@@ -102,6 +103,16 @@ func set_mode(speed: int, time_scale: float, reduced: bool) -> void:
 				_free_at(i)
 	for part: Part in _parts:
 		if part.quad != null:
+			part.quad.fx.set_shader_parameter(&"gain", _gain(part))
+
+
+## Dims the parts on the floor plane, through `gain`: these shaders do not see a node's modulate.
+func set_ground_light(light: float) -> void:
+	if is_equal_approx(light, _ground_light):
+		return
+	_ground_light = light
+	for part: Part in _parts:
+		if part.quad != null and part.spec.get("back", false):
 			part.quad.fx.set_shader_parameter(&"gain", _gain(part))
 
 
@@ -367,7 +378,8 @@ func _free_at(index: int) -> void:
 
 
 func _gain(part: Part) -> float:
-	return float(part.spec.get("gain", 1.0)) * (REDUCED_GAIN if _reduced else 1.0)
+	return float(part.spec.get("gain", 1.0)) * (REDUCED_GAIN if _reduced else 1.0) \
+		* (_ground_light if part.spec.get("back", false) else 1.0)
 
 
 func _dress(quad: Quad, part: Part) -> void:

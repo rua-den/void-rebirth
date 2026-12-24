@@ -129,3 +129,106 @@ func test_the_weapon_trail_forgets_its_rig_and_everything_it_drew() -> void:
 	trail.bind(null)
 	trail._process(0.016)
 	assert_eq(trail.sample_count(), 0)
+
+
+func test_the_effects_mode_can_be_switched_in_the_middle_of_a_fight() -> void:
+	var arena := ArenaView.new()
+	add_child_autofree(arena)
+	arena.set_calm_enemies(true)
+	var layer: FxLayer = arena.fx_layer()
+	layer.set_process(false)
+	layer.bind_player(HERO, &"warrior")
+	_fx = layer
+	var nodes := layer.get_child_count()
+	for round_index: int in 6:
+		_heavy(round_index * 100, round_index + 1)
+		layer.advance(0.02)
+		arena.set_reduced_effects(round_index % 2 == 0)
+		assert_eq(layer.is_reduced(), round_index % 2 == 0)
+		if layer.is_reduced():
+			assert_eq(layer.current_shake(), Vector2.ZERO)
+			assert_lte(layer.live_count(), layer.effective_capacity())
+			for part: RefCounted in layer.skill_fx()._parts:
+				assert_true(part.spec.get("lite", false), "Only the light parts stay.")
+		assert_true(arena.enemy_layer()._reduced_cosmetics, "Enemies stay calm in both modes.")
+	assert_eq(layer.get_child_count(), nodes)
+	for ignored: int in 120:
+		layer.advance(1.0 / 30.0)
+	layer.skill_fx().sample(5000.0)
+	assert_eq(layer.live_count(), 0)
+	assert_eq(layer.skill_fx().live_parts(), 0)
+	assert_eq(layer.current_shake(), Vector2.ZERO)
+
+
+func test_a_damage_number_starts_above_the_health_bar() -> void:
+	_fx.set_actor_height(2, 80.0)
+	_heavy(0, 1)
+	var seen := 0
+	for e: Dictionary in _fx.live_effects():
+		if e["kind"] == FxEffect.Kind.NUMBER:
+			seen += 1
+			var chest: Vector2 = Vector2(40, 0) + Vector2(0, -80.0 * FxLayer.CHEST_FRACTION)
+			assert_lt((e["pos"] as Vector2).y, chest.y - 80.0 * (1.0 - FxLayer.CHEST_FRACTION) - 10.0)
+	assert_eq(seen, 1)
+
+
+## Zero-length flights, a weapon that does not move and tiny diamonds: no engine error.
+func test_collapsed_geometry_draws_without_an_engine_error() -> void:
+	var trail := Trail.new()
+	add_child_autofree(trail)
+	trail.set_clock(true, 1)
+	var canvas := Node2D.new()
+	add_child_autofree(canvas)
+	var drawn := [0]
+	canvas.draw.connect(func() -> void:
+		for step: float in [0.0, 0.00001, 0.001, 0.02, 1.0]:
+			var shot := FxEffect.new()
+			shot.kind = FxEffect.Kind.BOLT
+			shot.color = Color.WHITE
+			shot.flight_launch_tick = 1
+			shot.flight_endpoint = Vector2(step, 0.0)
+			shot.to = shot.flight_endpoint
+			FxPainter.paint(canvas, shot, true, false, null)
+			FxPainter.paint(canvas, shot, false, false, null)
+			FxPainter._diamond(canvas, Vector2(812.3, 455.7), 1.0, 0.25 + step, 0.25, Color.WHITE)
+		drawn[0] += 1)
+	for family: StringName in Trail.COLORS:
+		trail.clear()
+		trail.family = family
+		for i: int in 5:
+			trail._ages.append(0.0)
+			trail._hands.append(Vector2(812.3, 455.7))
+			trail._tips.append(Vector2(812.3, 455.7 + 0.00001 * i))
+		trail.queue_redraw()
+		canvas.queue_redraw()
+		await wait_process_frames(2)
+	assert_gt(drawn[0], 0)
+
+
+func test_player_ground_light_steps_back_for_an_enemy_warning() -> void:
+	var layer: SkillFx = _fx.skill_fx()
+	_send(_start(&"warrior_seismic_ring", 0, 1))
+	var full := _ground_gain(layer)
+	assert_gt(full, 0.0)
+	_fx.yield_to_warnings(true)
+	for ignored: int in 20:
+		_fx.advance(1.0 / 60.0)
+	assert_almost_eq(_ground_gain(layer), full * FxLayer.YIELD_LIGHT, 0.01, "What the shader is given.")
+	_fx.yield_to_warnings(false)
+	for ignored: int in 20:
+		_fx.advance(1.0 / 60.0)
+	assert_almost_eq(_ground_gain(layer), full, 0.001)
+	_fx.yield_to_warnings(true)
+	_fx.advance(1.0)
+	_fx.clear()
+	_fx.bind_player(HERO, &"warrior")
+	_send(_start(&"warrior_seismic_ring", 500, 2))
+	assert_almost_eq(_ground_gain(layer), full, 0.001, "Nothing carries over a boundary.")
+
+
+func _ground_gain(layer: SkillFx) -> float:
+	var total := 0.0
+	for part: RefCounted in layer._parts:
+		if part.quad != null and part.spec.get("back", false):
+			total += float(part.quad.fx.get_shader_parameter(&"gain"))
+	return total

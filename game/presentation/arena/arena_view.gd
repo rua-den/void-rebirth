@@ -39,6 +39,7 @@ var _ground_ring := GroundRing.new()
 var _boss_rim := BossRim.new()
 var _camera_kick := CameraKick.new()
 var _weapon_trail := WeaponTrail.new()
+var _calm_enemies: bool = false
 var _boss_snapshot: CombatantSnapshot
 ## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
 var audio: AudioDirector
@@ -189,6 +190,7 @@ func present_frame(interpolation: float) -> void:
 				_previous_positions[entry.actor.actor.actor_id] = entry.actor.position
 		queue_redraw()
 	_telegraphs.sample(interpolation)
+	_fx_layer.yield_to_warnings(_telegraphs.active_count() > 0)
 	if _snapshot.running:
 		_fx_layer.sample_area_cues(float(_snapshot.tick - 1) + clampf(interpolation, 0.0, 1.0))
 	if _previous_snapshot == null:
@@ -474,7 +476,13 @@ func environment_draw_op_estimate() -> int:
 func set_reduced_effects(enabled: bool) -> void:
 	_fx_layer.set_reduced_effects(enabled)
 	_weapon_trail.reduced = enabled
-	_enemy_layer.set_reduced_cosmetics(enabled)
+	_enemy_layer.set_reduced_cosmetics(enabled or _calm_enemies)
+
+
+## Keeps enemy idle cosmetics cheap whichever effects mode is chosen, now or later in a run.
+func set_calm_enemies(enabled: bool) -> void:
+	_calm_enemies = enabled
+	_enemy_layer.set_reduced_cosmetics(enabled or _fx_layer.is_reduced())
 
 
 ## Only the typed visual binding changes. Gameplay definition stays Base.
