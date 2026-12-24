@@ -55,6 +55,8 @@ var _music_levels: Dictionary = {}
 var _area: StringName = DEFAULT_AREA
 var _boss_music: bool = false
 var _defeated: bool = false
+## One victory fanfare per run: later boss kills (farm cycles) keep the music going.
+var _fanfare_done: bool = false
 var _stinger: StringName = &""
 var _stinger_left: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -556,7 +558,8 @@ func _cue_death(row: Dictionary) -> void:
 	elif _boss_id >= 0 and actor_id == _boss_id:
 		_start(&"boss_death", "death")
 		_boss_music = false
-		if not _defeated:
+		if not _defeated and not _fanfare_done:
+			_fanfare_done = true
 			_play_stinger(&"victory")
 	else:
 		_start(&"enemy_death", "death")
@@ -672,6 +675,7 @@ func _release(voice: _Voice) -> void:
 
 
 func _purge_voices() -> void:
+	_fanfare_done = false
 	for voice: _Voice in _voices:
 		if voice.active:
 			_release(voice)

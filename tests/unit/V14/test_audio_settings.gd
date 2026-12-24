@@ -1,0 +1,163 @@
+extends GutTest
+## V14 settings card: preferences file, card behaviour and the one-per-run victory fanfare.
+
+const AudioPanel = preload("res://game/presentation/hud/audio_panel.gd")
+const PATH: String = "user://test_v14_audio_settings.cfg"
+
+var _a: AudioDirector
+var _panel: AudioPanel
+
+
+func before_each() -> void:
+	DirAccess.remove_absolute(PATH)
+	_a = AudioDirector.new()
+	add_child_autofree(_a)
+	_panel = AudioPanel.new(_a, AudioPrefs.load_from(PATH))
+	add_child_autofree(_panel)
+
+
+func after_each() -> void:
+	DirAccess.remove_absolute(PATH)
+	_a.set_master_volume(1.0)
+	_a.set_music_volume(1.0)
+	_a.set_sfx_volume(1.0)
+	_a.set_muted(false)
+
+
+func _slider(key: String) -> HSlider:
+	return _panel.find_child("Audio_" + key, true, false) as HSlider
+
+
+func _write(text: String) -> void:
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _is_default(prefs: AudioPrefs) -> bool:
+	return prefs.master == 1.0 and prefs.music == 0.6 and prefs.sfx == 1.0 and not prefs.muted and not prefs.reduced_effects
+
+
+func test_missing_damaged_and_out_of_range_files_give_defaults() -> void:
+	assert_true(_is_default(AudioPrefs.load_from(PATH)), "missing")
+	for text: String in ["", "\u00e9\u00ff garbage", "[audio\nmaster=", "[audio]\nmaster=7\nmusic=-1\nsfx=nan\nmuted=3\n",
+			"[audio]\nmaster=Object(Node,\"a\":1)\n", "[other]\nmaster=0.1\n", "x".repeat(9000)]:
+		_write(text)
+		assert_true(_is_default(AudioPrefs.load_from(PATH)), text.left(30))
+	_write("[audio]\nmaster=0.5\nmusic=2\n")
+	var partial := AudioPrefs.load_from(PATH)
+	assert_eq(partial.master, 0.5)
+	assert_eq(partial.music, 0.6)
+
+
+func test_slider_applies_live_and_persists_across_a_reload() -> void:
+	_panel.open()
+	_slider("music").value = 25.0
+	_slider("master").value = 80.0
+	_slider("sfx").value = 0.0
+	assert_almost_eq(_a.music_volume(), 0.25, 0.001, "live, before closing")
+	assert_almost_eq(_a.bus_volume_db(&"Music"), linear_to_db(0.25), 0.01)
+	_panel.close()
+	var prefs := AudioPrefs.load_from(PATH)
+	assert_almost_eq(prefs.music, 0.25, 0.001)
+	assert_almost_eq(prefs.master, 0.8, 0.001)
+	assert_eq(prefs.sfx, 0.0)
+
+
+func test_mute_applies_persists_and_reopens_as_set() -> void:
+	_panel.open()
+	var mute := _panel.find_child("AudioMute", true, false) as Button
+	mute.button_pressed = true
+	assert_true(_a.is_muted())
+	assert_true(AudioPrefs.load_from(PATH).muted)
+	_panel.close()
+	_panel.open()
+	assert_eq(mute.text, "ON")
+
+
+func test_reduced_effects_saves_signals_and_obeys_the_launch_option() -> void:
+	_panel.open()
+	watch_signals(_panel)
+	var toggle := _panel.find_child("ReducedEffects", true, false) as Button
+	assert_false(toggle.button_pressed, "default off")
+	toggle.button_pressed = true
+	assert_signal_emitted_with_parameters(_panel, "reduced_effects_changed", [true])
+	assert_true(AudioPrefs.load_from(PATH).reduced_effects)
+	var forced := AudioPanel.new(_a, AudioPrefs.load_from(PATH + ".none"), true)
+	add_child_autofree(forced)
+	forced.open()
+	var locked := forced.find_child("ReducedEffects", true, false) as Button
+	assert_true(locked.button_pressed and locked.disabled)
+
+
+func test_the_shell_applies_the_saved_choice_at_launch_and_on_toggle() -> void:
+	var prefs := AudioPrefs.load_from(PATH)
+	prefs.reduced_effects = true
+	prefs.save()
+	var shell: Node = load("res://game/presentation/mvp/mvp_main.tscn").instantiate()
+	shell.set_script(load("res://tests/support/v101_mvp_scene_fixture.gd"))
+	assert_true(bool(shell.call("inject_fixture",
+		ProfileSaveStore.create("user://v14_settings_%d" % Time.get_ticks_usec()), null)))
+	shell.set("audio_prefs_path", PATH)
+	add_child_autofree(shell)
+	var arena := shell.get("_arena_view") as ArenaView
+	assert_true(arena.fx_layer().is_reduced())
+	var toggle := shell.find_child("ReducedEffects", true, false) as Button
+	(shell.get("_audio_panel") as AudioPanel).open()
+	toggle.button_pressed = false
+	assert_false(arena.fx_layer().is_reduced())
+
+
+func test_master_and_effects_play_a_test_sound_and_music_does_not() -> void:
+	_panel.open()
+	_slider("music").value = 30.0
+	assert_eq(_a.recent_requests().size(), 0)
+	_slider("sfx").value = 50.0
+	assert_eq(_a.recent_requests().size(), 1)
+
+
+func test_keyboard_focus_moves_within_the_card_and_arrows_change_the_slider() -> void:
+	_panel.open()
+	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"))
+	var seen: Array[String] = []
+	for step: int in 6:
+		var owner := get_viewport().gui_get_focus_owner()
+		seen.append(String(owner.name))
+		owner.find_valid_focus_neighbor(SIDE_BOTTOM).grab_focus()
+	assert_eq(seen, ["Audio_master", "Audio_music", "Audio_sfx", "AudioMute", "ReducedEffects", "AudioClose"] as Array[String])
+	assert_eq(get_viewport().gui_get_focus_owner(), _slider("master"), "wraps")
+	var press := InputEventKey.new()
+	press.keycode = KEY_LEFT
+	press.physical_keycode = KEY_LEFT
+	press.pressed = true
+	get_viewport().push_input(press)
+	assert_eq(_slider("master").value, 95.0)
+
+
+func test_cancel_closes_and_saves() -> void:
+	_panel.open()
+	_slider("music").value = 40.0
+	var cancel := InputEventAction.new()
+	cancel.action = "ui_cancel"
+	cancel.pressed = true
+	get_viewport().push_input(cancel)
+	assert_false(_panel.is_open())
+	assert_almost_eq(AudioPrefs.load_from(PATH).music, 0.4, 0.001)
+
+
+func test_victory_fanfare_plays_for_the_first_boss_kill_of_a_run_only() -> void:
+	_a.bind_player(1, &"warrior")
+	_a.set_scene_mode(&"combat")
+	_a.bind_boss(9)
+	_a.apply_events(AudioTestRows.rows([AudioTestRows.death(1, 9)]))
+	assert_eq(_a.ambient_state()["stinger"], &"victory")
+	for i: int in 140:
+		_a.advance(0.1)
+	_a.bind_boss(11)
+	_a.apply_events(AudioTestRows.rows([AudioTestRows.death(2, 11)]))
+	assert_eq(_a.ambient_state()["stinger"], &"", "later kill of the same run")
+	_a.clear()
+	_a.bind_player(1, &"warrior")
+	_a.bind_boss(9)
+	_a.apply_events(AudioTestRows.rows([AudioTestRows.death(1, 9)]))
+	assert_eq(_a.ambient_state()["stinger"], &"victory", "next run")

@@ -206,7 +206,7 @@ func test_click_on_a_floor_item_picks_it_up_after_a_one_click_bronze_salvage() -
 	if not _guard():
 		return
 	await _launch(SIZES[0])
-	assert_true((_main.get("_arena_view") as ArenaView).fx_layer().is_reduced(), "The live game.")
+	assert_false((_main.get("_arena_view") as ArenaView).fx_layer().is_reduced(), "The live game.")
 	assert_false((_main.get("_floor_loot") as Control).visible, "Nothing lies on the floor yet.")
 	await _drop_to(1)
 	var row: Dictionary = _floor()[0]
