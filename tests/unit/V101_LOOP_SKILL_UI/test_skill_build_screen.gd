@@ -124,6 +124,16 @@ func _double_click(control: Control) -> void:
 			_view.push_input(event)
 
 
+func _click(at: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		_view.push_input(event)
+
+
 func test_a_mouse_double_click_buys_one_rank() -> void:
 	var screen := await _open_buying()
 	_double_click(_find(screen, "Upgrade") as Button)
@@ -186,7 +196,7 @@ func test_a_refused_upgrade_starts_no_wait() -> void:
 
 func test_refund_note_points_and_empty_slots_are_visible() -> void:
 	var screen := await _open(Fixtures.build("warrior", 31, 1))
-	assert_eq((_find(screen, "RefundNote") as Label).text, "Points cannot be refunded yet")
+	assert_eq((_find(screen, "RefundNote") as Label).text, "Skill points can be refunded for gold in the menu")
 	assert_eq(((_find(screen, "PointsChip").get_child(0)) as Label).text, "Skill points: 1")
 	assert_eq((_find(screen, "Loadout1") as Label).text, "1: Empty")
 	assert_eq((_find(screen, "Loadout2") as Label).text, "2: Empty")
@@ -520,3 +530,88 @@ func test_overlong_detail_text_scrolls_by_keyboard_instead_of_growing_the_screen
 	assert_lt(bar.value + bar.page, bar.max_value - 0.5, "up scrolls back")
 	_action("ui_cancel")
 	assert_eq(_focused(), card)
+
+
+func _respec_build(gold: int = 5000) -> Dictionary:
+	return Fixtures.build("warrior", 35, 2, {"warrior_war_cry": 2, "warrior_whirl": 1},
+		["warrior_war_cry"], Fixtures.LIVE, gold)
+
+
+func test_a_refund_needs_a_second_press_and_a_double_click_charges_nothing() -> void:
+	var screen := await _open(_respec_build())
+	_now = [1000]
+	screen.set("clock_msec", func() -> int: return _now[0])
+	var refund := _find(screen, "Respec") as Button
+	assert_eq([refund.text, refund.disabled], ["Refund all · 1750 gold", false])
+	_double_click(refund) # Both inside one frame: nothing is charged.
+	await wait_frames(2)
+	assert_eq(_commands, [])
+	var cancel := _find(screen, "CancelRespec") as Button
+	cancel.pressed.emit()
+	await wait_frames(2)
+	var at := refund.get_global_rect()
+	_click(at.get_center())
+	await wait_frames(2)
+	assert_eq(cancel.get_global_rect(), at, "Cancel sits where Refund was")
+	_click(at.get_center()) # The second click of a slower double click.
+	await wait_frames(2)
+	assert_eq([_commands, refund.visible], [[], true])
+	refund.pressed.emit()
+	var confirm := _find(screen, "ConfirmRespec") as Button
+	assert_eq([refund.visible, confirm.visible, confirm.text], [false, true, "Refund for 1750 gold"])
+	assert_eq((_find(screen, "RefundNote") as Label).text,
+		"Refund 2 learned skills (3 SP) and empty both slots? Costs 1750 of your 5000 gold.")
+	assert_eq(_focused(), _find(screen, "CancelRespec"))
+	confirm.pressed.emit()
+	assert_eq(_commands, [], "too soon")
+	(_find(screen, "CancelRespec") as Button).pressed.emit()
+	assert_eq([refund.visible, confirm.visible, _focused() == refund], [true, false, true])
+	refund.pressed.emit()
+	_action("ui_cancel")
+	assert_eq([confirm.visible, _commands], [false, []], "Esc only leaves the question")
+	assert_not_null(_view.get_node_or_null(Screen.LAYER_NAME))
+	refund.pressed.emit()
+	_now[0] += 400
+	_action("ui_focus_prev")
+	assert_eq(_focused(), confirm, "keyboard reaches both presses")
+	_action("ui_accept")
+	confirm.pressed.emit()
+	assert_eq(_commands, [[&"respec", &"", -1]], "once")
+
+
+func test_the_accepted_refund_is_shown_and_a_short_or_empty_build_cannot_refund() -> void:
+	var screen := await _open(_respec_build())
+	_now = [1000]
+	screen.set("clock_msec", func() -> int: return _now[0])
+	var after := Fixtures.build("warrior", 35, 5, {}, [], Fixtures.LIVE, 3250)
+	after["revision"] = 5
+	screen.skill_command.connect(func(_o: StringName, _i: StringName, _s: int) -> void: screen.show_build(after))
+	(_find(screen, "Respec") as Button).pressed.emit()
+	_now[0] += 400
+	(_find(screen, "ConfirmRespec") as Button).pressed.emit()
+	await wait_frames(2)
+	var refund := _find(screen, "Respec") as Button
+	assert_eq([refund.visible, refund.disabled], [true, true])
+	assert_eq(refund.text, "Nothing to refund")
+	assert_eq(((_find(screen, "PointsChip").get_child(0)) as Label).text, "Skill points: 5")
+	assert_eq((_find(screen, "Loadout1") as Label).text, "1: Empty")
+	assert_true(screen.is_ancestor_of(_focused()))
+	var poor := _respec_build(1749)
+	poor["revision"] = 6
+	screen.show_build(poor)
+	assert_true(refund.disabled)
+	assert_eq([refund.text, refund.tooltip_text], ["Refund needs 1750 gold", "Needs 1750 gold, you have 1749"])
+	refund.pressed.emit()
+	assert_false((_find(screen, "ConfirmRespec") as Button).visible)
+
+
+func test_the_open_question_fits_and_closes_when_the_build_changes() -> void:
+	for size: Vector2i in SIZES:
+		var screen := await _open(_respec_build(), size)
+		(_find(screen, "Respec") as Button).pressed.emit()
+		await wait_frames(2)
+		assert_eq(_clipped(screen, size), [], str(size))
+		var next := _respec_build()
+		next["revision"] = 9
+		screen.show_build(next)
+		assert_false((_find(screen, "ConfirmRespec") as Button).visible)

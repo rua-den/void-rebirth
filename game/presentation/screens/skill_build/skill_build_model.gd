@@ -15,7 +15,7 @@ const Progression = preload("res://game/presentation/mvp/rank_progression/v101_r
 const CooldownModel = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 
 const NOT_AVAILABLE_TEXT: String = "Not available yet"
-const REFUND_NOTE: String = "Points cannot be refunded yet"
+const REFUND_NOTE: String = "Skill points can be refunded for gold in the menu"
 const MAX_RANK_TEXT: String = "Max rank"
 const INVALID_TEXT: String = "Skill data cannot be read"
 const SMALL_WORDS: Array[String] = ["of", "for"]
@@ -24,7 +24,8 @@ const STAT_NAMES: Dictionary = {&"physical_def": "Physical DEF", &"magic_def": "
 
 
 ## Returns `{valid, profession, profession_label, level, points, revision, core, notice,
-## branches: [{id, name, family_name, spent, skills}], loadout: [2 slot rows]}`.
+## branches: [{id, name, family_name, spent, skills}], loadout: [2 slot rows],
+## respec: {cost, gold, reason, short, ask}}`; an empty respec `reason` means it can run.
 ## `valid` is false for Base and unknown professions (no branches).
 static func project(skill_build: Dictionary) -> Dictionary:
 	var profession := StringName(String(skill_build.get("profession", "")))
@@ -32,7 +33,8 @@ static func project(skill_build: Dictionary) -> Dictionary:
 	var out := {"valid": not tree.is_empty(), "profession": profession,
 		"profession_label": Progression.profession_label(profession) if not tree.is_empty() else "No profession",
 		"level": int(skill_build.get("level", 0)), "points": int(skill_build.get("points", 0)),
-		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": []}
+		"revision": int(skill_build.get("revision", 0)), "core": "", "notice": "", "branches": [], "loadout": [],
+		"respec": {"cost": 0, "gold": 0, "reason": "", "short": "", "ask": ""}}
 	if tree.is_empty():
 		out["notice"] = "Skills unlock with a Rank I profession."
 		return out
@@ -46,6 +48,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 	var available: Dictionary = {}
 	for id: Variant in skill_build.get("available", []):
 		available[String(id)] = true
+	out["respec"] = _respec(skill_build, tree, learned)
 	var context := {"tree": tree, "profession": profession, "level": out["level"],
 		"points": out["points"], "learned": learned, "loadout": loadout, "available": available}
 	var ledger := _ledger(context)
@@ -71,6 +74,23 @@ static func project(skill_build: Dictionary) -> Dictionary:
 	if not has_live and available.is_empty():
 		out["notice"] = "%s skills are not available yet. Your points are kept." % out["profession_label"]
 	return out
+
+
+## V101-D74: the reasons come in the transaction's order, nothing learned before gold.
+static func _respec(skill_build: Dictionary, tree: Array[SkillNodeDef], learned: Dictionary) -> Dictionary:
+	var cost := int(skill_build.get("respec_cost", 0))
+	var gold := int(skill_build.get("gold", 0))
+	var reason := ""
+	var short := "" # The same on the button.
+	if learned.is_empty():
+		reason = "Nothing learned to refund"
+		short = "Nothing to refund"
+	elif gold < cost:
+		reason = "Needs %d gold, you have %d" % [cost, gold]
+		short = "Refund needs %d gold" % cost
+	var ask := "Refund %d learned skill%s (%d SP) and empty both slots? Costs %d of your %d gold." % [
+		learned.size(), "" if learned.size() == 1 else "s", SkillPointLedger.spent_for(tree, learned), cost, gold]
+	return {"cost": cost, "gold": gold, "reason": reason, "short": short, "ask": ask}
 
 
 ## Display name of a frozen catalog id: `warrior_war_cry` -> `War Cry`.
@@ -205,16 +225,20 @@ static func effect_text(skill_id: StringName, rank: int) -> String:
 	if row.is_empty():
 		return ""
 	var shown := maxi(1, rank)
-	var text := "Rank %d: %s" % [shown, _effect_at(row, shown)]
+	var node := V101SkillCatalog.find(skill_id)
+	var resource := _words(String(V101SkillCatalog.resource_id(node.class_id)))
+	var text := "Rank %d: %s" % [shown, _effect_at(row, shown, resource)]
 	var ranks := _rank_count(row)
 	if rank >= 1 and rank < ranks:
 		text += "\nNext rank: %s" % _ranked_value(row, rank + 1)
-	# V101-D65: actives only, on damage and on a self-cast's Haste.
-	if row["type"] == V101SkillCombatCatalog.ACTION:
-		text += "\n%s is %s stronger with a %s equipped." % [
+	# V101-D65: actives only, on damage and on a self-cast's Haste. A family with no weapon
+	# in the game yet is not promised.
+	var family := node.synergy_family_id
+	if row["type"] == V101SkillCombatCatalog.ACTION and V101ItemTemplate.TRIAL_FAMILIES.has(family):
+		text += "\n%s is %s stronger with %s%s equipped." % [
 			"Damage" if row.has("coefficient_bps") else "Attack speed bonus",
 			percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS),
-			SkillFacts.family_name(V101SkillCatalog.find(skill_id).synergy_family_id)]
+			"" if family == &"gloves" else "a ", SkillFacts.family_name(family)]
 	return text
 
 
@@ -238,7 +262,7 @@ static func _ranked_value(row: Dictionary, rank: int) -> String:
 	return _status_text(row["statuses"][0], rank)
 
 
-static func _effect_at(row: Dictionary, rank: int) -> String:
+static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
 	if row["type"] == V101SkillCombatCatalog.PASSIVE:
 		var names := PackedStringArray()
 		for pair: Array in row["stats"]:
@@ -247,11 +271,17 @@ static func _effect_at(row: Dictionary, rank: int) -> String:
 	var parts := PackedStringArray()
 	if row.has("coefficient_bps"):
 		var hits: int = (row["impacts"] as Array).size()
-		parts.append("%s %s ATK%s, %s, up to %d targets" % [percent(row["coefficient_bps"][rank - 1]),
+		var targets: int = row["max_targets"]
+		parts.append("%s %s ATK%s, %s, up to %d target%s" % [percent(row["coefficient_bps"][rank - 1]),
 			_words(String(row["channel"])), " x%d hits" % hits if hits > 1 else "",
-			_shape_text(row["shape"]), row["max_targets"]])
+			_shape_text(row["shape"]), targets, "" if targets == 1 else "s"])
 	for status: Dictionary in row.get("statuses", []):
 		parts.append(_status_text(status, rank))
+		# V101-D73: the extra resource lasts as long as its Haste and does not grow with rank.
+		if status.has("normal_gain_x100"):
+			@warning_ignore("integer_division")
+			var gain: int = int(status["normal_gain_x100"]) / 100
+			parts.append("+%d %s per normal hit while it lasts" % [gain, resource])
 	return "; ".join(parts)
 
 

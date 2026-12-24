@@ -30,7 +30,8 @@ func test_the_menu_tooltip_is_true_per_profession() -> void:
 	if not _guard():
 		return
 	for profession: StringName in [&"warrior", &"archer"]:
-		_wipe()
+		if DirAccess.dir_exists_absolute(DIRECTORY):
+			_wipe() # Not there before the first profile is written.
 		_seed_base(profession)
 		if not await _mount():
 			return
@@ -72,6 +73,32 @@ func test_a_busy_refusal_changes_nothing_and_a_retry_works() -> void:
 	assert_eq([_game._v101.revision(), _hero_row()], before)
 	await _click("Upgrade")
 	assert_eq(_hero_row()["learned_skills"], {String(CRY): 1}, "the retry is accepted")
+	assert_eq(_text("CommandNotice"), "")
+
+
+## V101-D74 through the main scene: one confirmed refund is paid once.
+func test_a_confirmed_refund_spends_the_price_once() -> void:
+	if not await _open_screen():
+		return
+	await _unmount()
+	_edit(func(row: Dictionary) -> void:
+		row["learned_skills"] = {String(CRY): 1}
+		row["skill_points"] = 0
+		row["wallet"]["gold"] = "4000")
+	if not await _mount():
+		return
+	await _click("OpenSkillTree")
+	var now: Array = [1000]
+	_screen().set("clock_msec", func() -> int: return now[0])
+	await _click("Respec")
+	await _click("ConfirmRespec") # Inside the wait.
+	assert_eq(_hero_row()["wallet"]["gold"], "4000")
+	now[0] += 400
+	await _click("ConfirmRespec")
+	assert_eq([_hero_row()["wallet"]["gold"], _hero_row()["learned_skills"], _hero_row()["skill_points"]],
+		["2450", {}, 1])
+	assert_true((_control("Respec") as Button).disabled, "nothing left to refund")
+	assert_null(_control("ConfirmRespec"))
 	assert_eq(_text("CommandNotice"), "")
 
 
@@ -235,6 +262,40 @@ func test_closing_the_scene_takes_the_screen_with_it() -> void:
 	assert_null(_screen())
 
 
+## V101-D75: the target dies before the pressed active starts.
+func test_a_dropped_weapon_active_says_it_was_not_cast() -> void:
+	if not _guard():
+		return
+	_seed_base(&"warrior")
+	if not await _mount():
+		return
+	await _click("StartRun")
+	_game.loop = null
+	var button: Button = _main.get("_hud_controls")["w2_active_button"]
+	for drop: bool in [true, false]:
+		assert_true(_step_until(func(_r: StepResult) -> bool:
+			return bool(_game.get_read_model()["w2_weapon_active"].get("ready", false))), "never ready")
+		await _refresh_hud()
+		button.pressed.emit()
+		var status := func() -> String: return (_main.get("_status") as Label).text
+		assert_eq(status.call(), "Skill queued")
+		if drop:
+			for entry: CombatantSnapshot in _game.snapshot().actors:
+				if entry.team == Combatant.Team.ENEMY:
+					_game.session.host().actor_state(entry.actor.actor).apply_damage(DamageRequest.create_v101(
+						_game.director.player, entry.actor.actor, StatBlock.create(1, 100000, 0),
+						DamageRequest.PHYSICAL, StatRegistry.BPS))
+		_game.step()
+		await _refresh_hud()
+		if drop:
+			assert_eq(int(_game.get_read_model()["w2_weapon_active"]["remaining_ticks"]), 0)
+			assert_eq(status.call(), "Skill not cast")
+		else:
+			assert_gt(int(_game.get_read_model()["w2_weapon_active"]["remaining_ticks"]), 0, "it started")
+			assert_ne(status.call(), "Skill queued")
+			assert_ne(status.call(), "Skill not cast")
+
+
 func test_the_promotion_text_is_true_per_profession() -> void:
 	for profession: StringName in CAREERS:
 		var dialog := V101RankProfessionConfirmation.create(profession, 145, Rect2(),
@@ -243,7 +304,7 @@ func test_the_promotion_text_is_true_per_profession() -> void:
 		var text: String = (dialog.find_child("FirstAdvancementWarning", true, false) as Label).text
 		var name := V101RankProgressionMenu.profession_label(profession)
 		assert_true(text.begins_with("Rank I can play Areas 01-03"), text)
-		assert_true(text.contains("Skill points cannot be refunded yet."), text)
+		assert_true(text.contains("Skill points can be refunded for gold in the menu."), text)
 		assert_eq(text.contains("Some %s skills work now." % name), profession in [&"warrior", &"brawler"], text)
 		assert_eq(text.contains("%s skills are not available yet; your skill points are banked." % name),
 			profession not in [&"warrior", &"brawler"], text)

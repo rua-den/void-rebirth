@@ -7,9 +7,10 @@ const LIVE: Array = ["warrior_war_cry", "warrior_iron_skin", "warrior_whirl",
 
 
 static func build(profession: String, level: int, points: int, learned: Dictionary = {},
-		loadout: Array = [], available: Array = LIVE) -> Dictionary:
+		loadout: Array = [], available: Array = LIVE, gold: int = 100000) -> Dictionary:
 	return {"profession": profession, "level": level, "points": points, "learned": learned,
-		"loadout": loadout, "available": available, "revision": 4}
+		"loadout": loadout, "available": available, "revision": 4,
+		"respec_cost": 50 * level, "gold": gold}
 
 
 func _skill(projection: Dictionary, id: String) -> Dictionary:
@@ -129,6 +130,7 @@ func test_brawler_learns_live_skills_and_keeps_the_others_locked() -> void:
 	var shown := Model.project(build("brawler", 45, 15, {}, [], ["brawler_rising_dragon"]))
 	assert_eq(shown["notice"], "")
 	assert_true(_skill(shown, "brawler_rising_dragon")["can_upgrade"])
+	assert_string_contains(_skill(shown, "brawler_rising_dragon")["effect"], "110% Physical ATK")
 	for id: String in ["brawler_momentum", "brawler_iron_rush", "brawler_meteor_fist"]:
 		assert_false(_skill(shown, id)["can_upgrade"], id)
 		assert_eq(_skill(shown, id)["reason"], "Not available yet", id)
@@ -164,8 +166,26 @@ func test_effect_numbers_come_from_the_combat_catalog() -> void:
 		"Rank 2: +5% Physical DEF and Magic DEF\nNext rank: +6%")
 	assert_eq(Model.effect_text(&"warrior_rending_slash", 5),
 		"Rank 5: 220% Physical ATK, 90° cone, 70 range, up to 6 targets; Armor Break -15% Physical DEF for 5s"
-		+ "\nDamage is 15% stronger with a Saber equipped.")
+		, "no Saber exists yet, so none is promised")
 	assert_eq(Model.effect_text(&"warrior_bloodlust", 1), "")
+	assert_eq(Model.effect_text(&"warrior_rampage", 1),
+		"Rank 1: +25% attack speed for 6s; +3 Rage per normal hit while it lasts\nNext rank: +30% attack speed for 6s")
+	assert_eq(Model.effect_text(&"brawler_feral_frenzy", 5),
+		"Rank 5: +50% attack speed for 5s; +4 Chi per normal hit while it lasts")
+	assert_eq(Model.effect_text(&"brawler_rising_dragon", 1),
+		"Rank 1: 110% Physical ATK x2 hits, 90° cone, 40 range, up to 1 target; Stun for 0.3s"
+		+ "\nNext rank: 120% damage\nDamage is 15% stronger with Gloves equipped.")
+
+
+func test_respec_says_what_it_refunds_and_why_it_cannot_run() -> void:
+	var learned := {"warrior_war_cry": 2, "warrior_whirl": 1}
+	var can: Dictionary = Model.project(build("warrior", 31, 0, learned, [], LIVE, 1550))["respec"]
+	assert_eq([can["cost"], can["gold"], can["reason"]], [1550, 1550, ""])
+	assert_eq(can["ask"], "Refund 2 learned skills (3 SP) and empty both slots? Costs 1550 of your 1550 gold.")
+	assert_eq(Model.project(build("warrior", 31, 0, learned, [], LIVE, 1549))["respec"]["reason"],
+		"Needs 1550 gold, you have 1549")
+	assert_eq(Model.project(build("warrior", 31, 1, {}, [], LIVE, 0))["respec"]["reason"],
+		"Nothing learned to refund")
 
 
 func test_base_and_unknown_professions_are_an_empty_state() -> void:
