@@ -44,6 +44,26 @@ func test_a_refused_command_shows_its_notice_and_changes_nothing() -> void:
 	assert_eq(_text("CommandNotice"), "", "a new revision clears it")
 
 
+## Through the main scene, which answers inside the press: the second click of a double click,
+## on the button that now says Rank up, buys nothing.
+func test_a_double_click_on_learn_buys_one_rank() -> void:
+	if not await _open_screen():
+		return
+	await _unmount()
+	_edit(func(row: Dictionary) -> void:
+		row["level"] = 33
+		row["skill_points"] = 3
+		row["earned_attribute_points"] = AttributeAllocation.earned_for(33, AttributeAllocation.RANK_1)
+		row["unspent_attribute_points"] = row["earned_attribute_points"])
+	if not await _mount():
+		return
+	await _click("OpenSkillTree")
+	await _click("Card_%s" % CRY)
+	await _click("Upgrade")
+	await _click("Upgrade")
+	assert_eq([_hero_row()["learned_skills"], _hero_row()["skill_points"]], [{String(CRY): 1}, 2])
+
+
 ## The screen's scope is the model it shows: after the profile moved under it, it is fed the
 ## new one and the next press is accepted.
 func test_every_new_model_reaches_the_screen() -> void:
@@ -121,7 +141,6 @@ func test_an_open_pack_refuses_the_screen() -> void:
 	if not await _open_screen():
 		return
 	await _escape()
-	var button := _control("OpenSkillTree") as Button
 	await _click("MenuInventory")
 	assert_not_null(_main.get("_pack_popup"))
 	(_control("OpenSkillTree") as Button).pressed.emit()
@@ -185,10 +204,10 @@ func test_the_promotion_text_is_true_per_profession() -> void:
 		var dialog := V101RankProfessionConfirmation.create(profession, 145, Rect2(),
 			func() -> void: pass, func() -> void: pass)
 		add_child_autofree(dialog)
-		var text: String = (dialog.find_child("FirstAdvancementReadOnlyWarning", true, false) as Label).text
+		var text: String = (dialog.find_child("FirstAdvancementWarning", true, false) as Label).text
 		var name := V101RankProgressionMenu.profession_label(profession)
 		assert_true(text.begins_with("Rank I can play Areas 01-03"), text)
 		assert_true(text.contains("Skill points cannot be refunded yet."), text)
-		assert_eq(text.contains("%s skills work now." % name), profession == &"warrior", text)
+		assert_eq(text.contains("Some %s skills work now." % name), profession == &"warrior", text)
 		assert_eq(text.contains("%s skills are not available yet; your skill points are banked." % name),
 			profession != &"warrior", text)

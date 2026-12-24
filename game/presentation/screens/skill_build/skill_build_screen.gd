@@ -23,6 +23,12 @@ const TEXT_MIN_HEIGHT: float = 56.0
 const SCROLL_STEP: int = 48
 const ACTION_HEIGHT: float = 44.0
 const CLEAR_HEIGHT: float = 36.0
+## Points cannot be refunded and Learn turns into Rank up in place, so a double press must not
+## buy two ranks.
+const UPGRADE_WAIT_MSEC: int = 400
+
+## Real time in milliseconds; a test drives its own.
+var clock_msec: Callable = Time.get_ticks_msec
 
 var _widgets: Widgets
 var _opener: Control
@@ -54,6 +60,7 @@ var _command_notice: Label
 var _notice_text: String = ""
 var _notice_revision: int = 0
 var _last_focus: Control
+var _upgrade_wait_until: int = 0
 var _tree_key: StringName = &"?"
 
 
@@ -102,10 +109,14 @@ func show_build(skill_build: Dictionary) -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var held := focused != null and is_ancestor_of(focused)
 	_projection = Model.project(_build_model)
+	var before: Dictionary = _skills.duplicate()
 	_skills.clear()
 	for branch: Dictionary in _projection["branches"]:
 		for skill: Dictionary in branch["skills"]:
 			_skills[skill["id"]] = skill
+			# A higher rank is an accepted upgrade; a refused command shows the same ranks.
+			if before.has(skill["id"]) and int(skill["rank"]) > int(before[skill["id"]]["rank"]):
+				_upgrade_wait_until = int(clock_msec.call()) + UPGRADE_WAIT_MSEC
 	if _tree_key != _projection["profession"]:
 		_tree_key = _projection["profession"]
 		_build_columns()
@@ -558,7 +569,10 @@ func _press_card(skill_id: StringName) -> void:
 			return
 
 
+## A press during the wait is dropped; the button stays enabled, so nothing flickers.
 func _press_upgrade() -> void:
+	if int(clock_msec.call()) < _upgrade_wait_until:
+		return
 	var skill: Dictionary = _skills.get(_selected, {})
 	if not skill.is_empty() and skill["can_upgrade"]:
 		skill_command.emit(skill["operation"], _selected, -1)

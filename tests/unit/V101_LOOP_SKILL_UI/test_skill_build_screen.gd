@@ -16,6 +16,7 @@ const SLOTTED: Array = ["warrior_rending_slash", "warrior_whirl"]
 var _view: SubViewport
 var _opener: Button
 var _commands: Array = []
+var _now: Array = [0]
 
 
 func before_each() -> void:
@@ -88,6 +89,99 @@ func test_commands_are_emitted_and_nothing_changes_until_the_next_model() -> voi
 	(_find(screen, "ClearSlot1") as Button).pressed.emit()
 	assert_eq(_commands[-1], [&"clear_slot", &"", 0])
 	assert_true((_find(screen, "ClearSlot2") as Button).disabled)
+
+
+## A level 35 Warrior with 5 points and an owner that answers inside the press, as the game
+## does. `_now` is the screen's clock.
+func _open_buying(refuse: Array = [false]) -> Control:
+	var learned: Dictionary = {}
+	var screen := await _open(Fixtures.build("warrior", 35, 5, learned))
+	_now = [1000]
+	screen.set("clock_msec", func() -> int: return _now[0])
+	screen.skill_command.connect(func(operation: StringName, id: StringName, _slot: int) -> void:
+		if refuse[0] or operation not in [&"learn", &"rank_up"]:
+			return
+		learned[String(id)] = int(learned.get(String(id), 0)) + 1
+		var points := 5
+		for rank: int in learned.values():
+			points -= rank
+		screen.show_build(Fixtures.build("warrior", 35, points, learned)))
+	screen.select(&"warrior_war_cry")
+	await wait_frames(2)
+	return screen
+
+
+func _double_click(control: Control) -> void:
+	var at := control.get_global_rect().get_center()
+	for second: bool in [false, true]:
+		for pressed: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = pressed
+			event.double_click = second and pressed
+			event.position = at
+			event.global_position = at
+			_view.push_input(event)
+
+
+func test_a_mouse_double_click_buys_one_rank() -> void:
+	var screen := await _open_buying()
+	_double_click(_find(screen, "Upgrade") as Button)
+	assert_eq(_commands, [[&"learn", &"warrior_war_cry", -1]])
+
+
+func test_enter_twice_buys_one_rank_and_keeps_focus_and_button() -> void:
+	var screen := await _open_buying()
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.grab_focus()
+	_action("ui_accept")
+	_action("ui_accept")
+	assert_eq(_commands.size(), 1)
+	assert_eq([upgrade.text, upgrade.disabled, _focused() == upgrade], ["Rank up (1 SP)", false, true])
+
+
+func test_the_next_rank_is_bought_after_400_ms() -> void:
+	var screen := await _open_buying()
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.pressed.emit()
+	upgrade.pressed.emit() # The same frame.
+	assert_eq(_commands.size(), 1)
+	_now[0] += 399
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 1, "399 ms")
+	_now[0] += 1
+	upgrade.pressed.emit()
+	assert_eq(_commands[-1], [&"rank_up", &"warrior_war_cry", -1])
+	assert_eq(_commands.size(), 2, "400 ms")
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 2, "the second rank starts its own wait")
+
+
+func test_the_wait_covers_another_selection_but_not_slot_or_clear() -> void:
+	var screen := await _open_buying()
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.pressed.emit()
+	(_find(screen, "SetSlot1") as Button).pressed.emit()
+	assert_eq(_commands[-1], [&"set_slot", &"warrior_war_cry", 0])
+	screen.select(&"warrior_rending_slash")
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 2, "another skill, same wait")
+	screen.show_build(Fixtures.build("warrior", 35, 4, {"warrior_war_cry": 1}, ["warrior_war_cry"]))
+	(_find(screen, "ClearSlot1") as Button).pressed.emit()
+	assert_eq(_commands[-1], [&"clear_slot", &"", 0])
+
+
+func test_a_refused_upgrade_starts_no_wait() -> void:
+	var refuse: Array = [true]
+	var screen := await _open_buying(refuse)
+	var upgrade := _find(screen, "Upgrade") as Button
+	upgrade.pressed.emit()
+	screen.show_build(Fixtures.build("warrior", 35, 5))
+	screen.show_notice(LONG_NOTICE)
+	refuse[0] = false
+	upgrade.pressed.emit()
+	assert_eq(_commands.size(), 2)
+	assert_eq(upgrade.text, "Rank up (1 SP)")
 
 
 func test_refund_note_points_and_empty_slots_are_visible() -> void:

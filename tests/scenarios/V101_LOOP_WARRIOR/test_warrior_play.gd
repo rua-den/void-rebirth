@@ -33,7 +33,7 @@ func test_a_promoted_warrior_learns_slots_casts_and_keeps_the_build() -> void:
 	await _click("Card_%s" % RENDING)
 	await _click("Upgrade")
 	assert_eq([_hero_row()["learned_skills"], _hero_row()["skill_points"]], [{String(RENDING): 1}, 0])
-	assert_eq(_text("PointsChip") if _control("PointsChip") is Label else _screen().projection()["points"], 0)
+	assert_eq(_screen().projection()["points"], 0)
 	await _click("SetSlot1")
 	assert_eq(_hero_row()["skill_loadout"], [String(RENDING)])
 	assert_eq(_text("Loadout1"), "1: Rending Slash", "the screen got the new model")
@@ -47,20 +47,20 @@ func test_a_promoted_warrior_learns_slots_casts_and_keeps_the_build() -> void:
 	if strip == null:
 		return
 	assert_eq([_text("ResourceName"), _text("ResourceAmount")], ["RAGE", "0 / 100"])
-	var before: Array = [0]
+	assert_true(_step_until(func(_r: StepResult) -> bool: return _rage() >= 2000), "no Rage earned")
+	# Earning is proven. Stop it, so the next change of the pool is the cost and nothing else.
+	var pool: ClassActionState = _game.session.host()._scheduler._class_actions[_game.director.player.actor_id]
+	pool._rule = null
+	pool._regen_amount = 0
+	pool._amount = 5000
 	var cast: Array = []
 	assert_true(_step_until(func(result: StepResult) -> bool:
 		cast.append_array(_class_starts(result))
-		if not cast.is_empty():
-			return true
-		before[0] = _rage()
-		return false), "Rending Slash never cast")
+		return not cast.is_empty()), "Rending Slash never cast")
 	if cast.is_empty():
 		return
 	assert_eq([cast.size(), cast[0].action_def_id], [1, RENDING])
-	var paid: int = before[0] - _rage()
-	assert_true(before[0] >= 3000 and paid <= 3000 and paid > 2000,
-		"3000 once (the tick may earn some back): %d -> %d" % [before[0], _rage()])
+	assert_eq(_rage(), 2000, "3000 debited")
 	var struck: Array = [0]
 	assert_true(_step_until(func(result: StepResult) -> bool:
 		for event: SimEvent in result.events:
@@ -68,6 +68,7 @@ func test_a_promoted_warrior_learns_slots_casts_and_keeps_the_build() -> void:
 					and event.actor.equals(_game.director.player)):
 				struck[0] += event.applied_damage
 		return struck[0] > 0, 60), "the cast damaged nobody")
+	assert_eq(_rage(), 2000, "3000 once")
 	await _refresh_hud()
 	var view: Dictionary = (strip.get("tiles") as Array)[0].view
 	assert_eq([view["name"], view["state"]], ["Rending Slash", &"cooldown"])

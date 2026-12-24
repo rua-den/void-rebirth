@@ -70,7 +70,7 @@ func _build(profession: StringName, refunded_points: int) -> void:
 	copy.add_child(note)
 	if valid:
 		var warning := widgets.styled_label(_rank_note(profession), &"BodyLabel")
-		warning.name = "FirstAdvancementReadOnlyWarning"
+		warning.name = "FirstAdvancementWarning"
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		copy.add_child(warning)
@@ -94,7 +94,7 @@ func _build(profession: StringName, refunded_points: int) -> void:
 static func _rank_note(profession: StringName) -> String:
 	var live := V101SkillCatalog.for_class(profession).any(func(node: SkillNodeDef) -> bool:
 		return V101SkillCombatCatalog.has_definition(node.skill_id))
-	var skills := "%s skills work now." if live \
+	var skills := "Some %s skills work now." if live \
 		else "%s skills are not available yet; your skill points are banked."
 	return ("Rank I can play Areas 01-03 with its class weapons. %s Skill points cannot be refunded yet."
 		+ " Tap Cancel to stay Base.") % (skills % RankMenu.profession_label(profession))
