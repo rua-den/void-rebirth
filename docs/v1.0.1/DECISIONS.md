@@ -62,7 +62,7 @@ Decided by the orchestrator with an Advisor under the owner's delegation of that
 | V101-D50 | Skill ids are `<class>_<skill>` in snake_case. A full tree costs 90 SP. Points are derived from level and cleared Areas 04-08, maximum 55. |
 | V101-D51 | At most two class-active slots, menu-only. Save stays v4 in waves 1-2; capstones and respec are not offered before v5. |
 | V101-D52 | The 30-tick warning minimum applies to enemy sources only; `ActionDef.MAX_IMPACTS` rises to 18. |
-| V101-D53 | Typed statuses do not stack (keep larger magnitude and later expiry); Slow affects movement only; bosses ignore Stun and take half Slow. |
+| V101-D53 | Typed statuses do not stack (keep larger magnitude and later expiry); Slow affects movement only; bosses ignore Stun and take half Slow. Stun also drops the impacts a multi-impact action still owes. |
 | V101-D54 | First Rank I version plays Areas 01-03 with the career trial weapon and no class active; the banked EXP reserve stays banked. |
 
 V101-D45 to D54 cover the W3 start (waves 1-2). Exact values, oracles and slice ownership: [W3 plan](W3_PLAN.md).

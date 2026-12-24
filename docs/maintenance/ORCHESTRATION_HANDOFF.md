@@ -2,7 +2,68 @@
 
 Resume at the first section. Older sections are history.
 
-## W2 closed, W3 wave 2 in progress (2026-12-24, 02:55). Start here
+## W3 wave 2 integrated (2026-12-24, 00:30 UTC). Start here
+
+Written by a cloud session. No agent or test is running. Run `git ls-remote` first: a later commit on a branch wins over this table.
+
+**Start from `integration/w3-rank1`.** Waves 1 and 2 are integrated there. W3 is not merged into `main`, and needs the owner's decision to be.
+
+**Owner rules still in force:** no W3 merge into `main`, no release, no branch or worktree deletion. At most 3 Sonnet subagents, 2 with heavy Godot work, one full gate at a time; an Opus Advisor for design decisions. Pushing related branches is authorized for a handoff only, never `main`. Answer the owner in Vietnamese; write repository docs in English.
+
+| Branch | Head | State |
+|---|---|---|
+| `main` | `359ed032` | W2 closed. `origin/main` is at the same commit. |
+| `integration/w3-rank1` | this commit; code equals `0f393cd4` | Waves 1 and 2. Full gate PASS at `0f393cd4`. |
+| `task/w3-04-area-actions` | `a6600fe0` | Merged. |
+| `task/w3-05-rank1-play` | `e2b1f05a` | Merged. |
+| `task/w3-04b-typed-status` | `0aaeec46` | Merged. |
+| `task/w3-06-skill-transaction` | `e9ac1ee4` | Merged. |
+
+**Evidence (headless Linux, 4 cores; the raw files were in the cloud container and are gone)**
+
+| Check | SHA | Result |
+|---|---|---|
+| Full gate, wave 1 plus `main` | `7b3ce8b5` | PASS, 93 suites, 271 scripts, 2,140 tests |
+| Full gate, W3-04A and W3-05 merged | `556638dc` | PASS, 94 suites, 273 scripts, 2,165 tests |
+| Full gate, W3-04B and W3-06 merged | `0f393cd4` | PASS, 96 suites, 277 scripts, 2,206 tests |
+| W3-05 Tester | `e2b1f05a` | PASS on 8 criteria, 94 suites, 2,148 tests, own probes to Lv.80 for all five careers |
+| W3-04B review and Tester | `0aaeec46` | No must-fix. PASS on 11 criteria, 95 suites, 2,196 tests; no-status traces equal the base on five scenarios |
+| W3-06 review and Tester | `e9ac1ee4` | No must-fix. PASS, 95 suites, 2,175 tests; 20 Rank I saves written by the base code load unchanged |
+
+- Every full gate ran as three parallel `check.py --suites <subset>` shards that together cover the whole manifest. All seven controls passed in every shard, the trees were clean and the deadlines were the defaults.
+- W3-06 reward step, Rank I Lv.80, headless: median 10.0-11.3 ms and p99 40-41 ms at the base; median 11.0-12.1 ms and p99 39-42 ms at the head. Validation adds 0.1 to 0.2 ms. The step is still over the 16.7 ms target, as before.
+- NOT_RUN: rendered checks, Windows, physical iGPU, human playthrough.
+
+**What wave 2 added**
+
+- Player area actions (D52), and a playable Rank I in Areas 01-03 (D54).
+- Typed status: Slow, Burn, Stun, Armor Break, Haste (D53), in `game/domain/combat/status/`. An action authors them in `ActionDef.statuses` or `area_zone_statuses`. No live content uses them yet.
+- `V101ProfileRuntime.menu_skill`: learn, rank up, set and clear a slot. It has no UI caller, and learned skills have no combat effect yet. The save codec now checks learned skills, slots and skill points, which closes W3-05 R2.
+
+**Decision made in this run (orchestrator, reversible):** Stun also drops the impacts that a multi-impact action still owes. Released flights, zones and landed hits stay. Written into D53.
+
+**Next, in order**
+
+1. Small test follow-ups from the W3-04B review: a queued request rejected at start because the actor became stunned (`action_scheduler.gd`), the `ready` flag of the weapon active while stunned, and `test_a_miss_applies_nothing` must assert that a miss happened.
+2. Plan wave 3 with the Advisor; W3_PLAN lists its topics but does not decide it: N8, N9, self-cast buffs, Saber and Hammer, Warrior skills with auto-cast, then the review gate before the other four professions. No wave 3 code is started or authorized by a plan yet.
+3. Bind before content uses a status:
+   - Burn: `enemy_layer.gd` and `fx_layer.gd` treat each pulse as a weapon hit (false slash, early windup release). Branch on `delivery_kind` `burn`.
+   - Haste on an enemy: a hasted area windup can fall below the 30-tick warning (45 for bosses) and every cast is then rejected. Settle it first.
+
+**Checks:** `python tools/bootstrap/setup.py --engine` in every new worktree (it needs its own `.tools` cache and `addons/gut`), then `python tools/bootstrap/check.py --output <dir outside the repo>`. `V101_LOOP_DIRECTOR_LIVE` and `V101_W1_ACTIONS` can hit the 120 s deadline on a loaded machine: re-run them alone, never raise the deadline. A `commit-msg` hook in the cloud image strips the Bifrost and session trailers; it was not bypassed.
+
+**Open findings, none blocking**
+
+- W3-05 R1: an unfinished `armory_trial` card from Base survives promotion and a one-family Rank I character cannot complete it; only a paid reroll clears it. Suggested fix: redraw unreachable cards in `bounty_service.gd` `refill` for Rank I. Check `splash_master` too.
+- W3-06: `_sync_skill_points` calls `V101SkillCatalog.find` per learned skill, which rebuilds node lists on each reward step; build the class tree once. `menu_skill` trusts the caller's `safe_boundary`, like the other menu commands, so the UI must pass the real one. A tampered Base row with skill points still loads, as before.
+- W3-04B: repeated Stun can exceed 30 ticks in total; a Burn whose floor is 0 still deals the minimum 1 damage; a stronger Haste without cast speed drops the cast bonus of a weaker one.
+- `telegraph_layer.gd` drops an enemy warning after the first impact; fix before any enemy gets a multi-impact area. Offsets 1 tick apart collide under a speed bonus and the cast is rejected, so space Hundred/Thousand Fists for the 20000 bps cap.
+- The "VIEW ONLY" Rank I layout in `menu_screen.gd` (about lines 452-461) looks unreachable now; remove it in a later slice.
+- XP-counting bounties in Areas 02 and 03 need about 1.5 to 1.7 times as many kills since the retune.
+
+**Open owner questions:** at Lv.80 the overflow EXP is added to the promotion EXP reserve, while D54 says the reserve stays unchanged: keep? Should a Rank I menu card show the profession instead of "BASE"? Should XP bounty targets drop with the retune? Older questions are in W3_PLAN section 5 and in the sections below.
+
+## Previous state: W2 closed, W3 wave 2 in progress (2026-12-24, 02:55)
 
 Stopped at the owner's 98% limit on 7-day usage (resets 2026-12-25 00:00). No agent or test of this session is running. A cloud session continues from this file and needs nothing from the owner's Windows machine. Run `git ls-remote` first: a later commit on a branch wins over this table.
 

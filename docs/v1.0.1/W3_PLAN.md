@@ -154,7 +154,7 @@ Proposed IDs continue DECISIONS.md. All numbers are temporary fixture values.
 ### V101-D53 Typed status (wave 2)
 - One entry per actor and status id. Reapplying keeps the larger magnitude and the later expiry; nothing stacks. A status applied at tick T acts from T+1 and is removed on death or attempt end.
 - **Slow** scales move speed only. **Haste** adds flat attack speed (cast speed only when the skill says so) under the existing 20,000 bps cap. **Armor Break** is a negative percent Physical DEF row. **Burn** deals `floor(caster MATK at start * magnitude / 10000)` as Magic damage every 30 ticks through the normal damage path.
-- **Stun**, at most 30 ticks, blocks movement and new actions, and cancels an action that has not released yet, without refund. Bosses ignore Stun and take half Slow, rounded down.
+- **Stun**, at most 30 ticks, blocks movement and new actions, and cancels an action that has not released yet, without refund. An action that still owes impacts counts as not released: the owed impacts are dropped, while released flights, zones and landed hits stay. Bosses ignore Stun and take half Slow, rounded down.
 - Status rows must survive an enemy stat change, as `_persistent_rows` does today.
 - **Rationale for Slow:** `enemy_chase_source.gd` infers the Spitter shot from unscaled timing, so an attack slow would break it.
 
