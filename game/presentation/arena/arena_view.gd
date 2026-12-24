@@ -267,7 +267,9 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 				if rig != null:
 					rig.apply_typed_action_event(row)
 				if row.get("type") == SimEvent.ACTION_STARTED and not _terminal_retained:
-					fx_only.append(row) # Active-skill cast cue; no sound or contact.
+					fx_only.append(row) # Active-skill cast cue; no contact.
+					if audio != null:
+						audio.apply_action(row)
 				elif (row.get("type") == SimEvent.ACTION_CANCELLED
 						and int(row.get("generation", -1)) == _snapshot.generation):
 					_fx_layer.cancel_area_cue(int(row.get("actor_id", -1)), int(row.get("action_instance_id", 0)))

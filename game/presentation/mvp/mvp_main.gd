@@ -1042,6 +1042,8 @@ static func _pack_has_item(model: Dictionary, id: String) -> bool:
 
 
 func _on_event(event: Dictionary) -> void:
+	if _audio != null and String(event.get("type", "")) == "chest_opened":
+		_audio.play_ui(&"rare")
 	# Claims and milestones belong to the profile, not to an attempt: they also arrive in the menu.
 	if _loop_toast != null and _loop_toast.push(event, Time.get_ticks_msec()):
 		PlaytestTrace.event("loop_toast", {"text": _loop_toast.plain_text()})

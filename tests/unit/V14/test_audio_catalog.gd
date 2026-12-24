@@ -63,3 +63,54 @@ func test_defeat_silences_the_loop_until_clear() -> void:
 	_a.clear()
 	assert_eq(_a.ambient_state()["stinger"], &"")
 	assert_eq(_a.music_track(), &"area_01")
+
+
+func test_every_sfx_file_loads_and_fallback_sounds_exist() -> void:
+	for cue: StringName in AudioCatalog.SFX:
+		assert_not_null(AudioSynth.stream(AudioCatalog.SFX[cue]["synth"]), "%s fallback" % cue)
+		for index: int in int(AudioCatalog.SFX[cue]["variants"]):
+			var path := AudioCatalog.sfx_path(cue, index)
+			assert_true(ResourceLoader.exists(path), path)
+	for cue: StringName in AudioCatalog.SKILL_CUES.values() + AudioCatalog.FAMILY_CUES.values():
+		assert_true(AudioCatalog.SFX.has(cue), String(cue))
+
+
+func _skill_row(event_id: int, action: StringName, actor: int = 1) -> Dictionary:
+	return {"type": SimEvent.ACTION_STARTED, "generation": 1, "attempt_id": 1, "character_id": &"c1",
+		"event_id": event_id, "actor_id": actor, "action_def_id": action}
+
+
+func test_skill_casts_play_once_for_the_player_only() -> void:
+	assert_true(_a.apply_action(_skill_row(1, &"warrior_whirl")))
+	assert_false(_a.apply_action(_skill_row(1, &"warrior_whirl")), "duplicate")
+	assert_false(_a.apply_action(_skill_row(2, &"warrior_whirl", 2)), "not the player")
+	assert_false(_a.apply_action(_skill_row(3, &"normal_attack")))
+	_a.set_presentation_clock(true, 1)
+	assert_false(_a.apply_action(_skill_row(4, &"warrior_war_cry")))
+	assert_eq(_a.live_cues(), [&"whirl"] as Array[StringName])
+	assert_true(_a.play_ui(&"rare"))
+
+
+func test_weapon_families_and_heavy_hits() -> void:
+	var items: Array = []
+	var cases: Array = [[&"gloves", &"", false], [&"dagger", &"", false], [&"slingshot", &"", false],
+		[&"sword", &"warrior_earthsplitter", false], [&"wand", &"", true]]
+	for index: int in cases.size():
+		var row := AudioTestRows.hit(10 + index, 1, 2)
+		row.merge({"typed": true, "origin_family_id": cases[index][0], "action_def_id": cases[index][1],
+			"killed": cases[index][2]}, true)
+		items.append(row)
+		_a.apply_events(AudioTestRows.rows([row]))
+		_a.advance(0.1)
+		_a.advance(0.1)
+	var cues: Array[StringName] = []
+	for request: Dictionary in _a.recent_requests():
+		cues.append(request["cue"])
+	assert_eq(cues, [&"punch", &"dagger_stab", &"slingshot", &"heavy_hit", &"heavy_hit"] as Array[StringName])
+
+
+func test_full_of_skills_stays_under_the_voice_cap() -> void:
+	_a.set_presentation_clock(false, 4)
+	for index: int in 40:
+		_a.apply_action(_skill_row(100 + index, &"warrior_seismic_ring"))
+	assert_lte(_a.live_voices(), _a.voice_cap())

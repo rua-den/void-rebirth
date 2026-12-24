@@ -32,26 +32,9 @@ const SEED: int = 14014
 const MODE_MENU: StringName = &"menu"
 const MODE_COMBAT: StringName = &"combat"
 
-## db = base gain (dB) before speed trim; prio: higher survives stealing; gap: minimum seconds
-## between starts at 2x (doubled at 4x; always applied when `always` is true, used for chimes).
-const _CUES: Dictionary = {
-	&"sword_slash": {"db": -6.0, "prio": 2, "gap": 0.04, "always": false},
-	&"mage_bolt": {"db": -7.0, "prio": 2, "gap": 0.05, "always": false},
-	&"claw": {"db": -8.0, "prio": 2, "gap": 0.05, "always": false},
-	&"hit_soft": {"db": -12.0, "prio": 1, "gap": 0.05, "always": false},
-	&"enemy_death": {"db": -8.0, "prio": 3, "gap": 0.08, "always": false},
-	&"boss_death": {"db": -3.0, "prio": 5, "gap": 0.0, "always": false},
-	&"player_hurt": {"db": -6.0, "prio": 4, "gap": 0.1, "always": false},
-	&"player_down": {"db": -4.0, "prio": 5, "gap": 0.0, "always": false},
-	&"exp_chime": {"db": -14.0, "prio": 1, "gap": 0.08, "always": true},
-	&"loot_chime": {"db": -9.0, "prio": 3, "gap": 0.15, "always": true},
-	&"level_up": {"db": -4.0, "prio": 5, "gap": 0.0, "always": false},
-	&"boss_enrage": {"db": -2.0, "prio": 5, "gap": 0.0, "always": false},
-	&"ui_click": {"db": -8.0, "prio": 4, "gap": 0.0, "always": false},
-	&"ui_focus": {"db": -14.0, "prio": 4, "gap": 0.0, "always": false},
-	&"ui_confirm": {"db": -6.0, "prio": 4, "gap": 0.0, "always": false},
-}
 const _UI_KINDS: Array[StringName] = [&"click", &"focus", &"confirm"]
+## UI-style cues outside any run scope: "rare" is a rare find (an opened chest).
+const _RARE_KIND: StringName = &"rare"
 
 class _Voice:
 	extends RefCounted
@@ -83,6 +66,8 @@ var _sfx: float = 1.0
 var _music: float = 1.0
 var _muted: bool = false
 var _last_start: Dictionary = {}
+var _variant: Dictionary = {}
+var _streams: Dictionary = {}
 var _seen: Dictionary = {}
 var _seen_order: Array[String] = []
 var _scope_valid: bool = false
@@ -120,6 +105,11 @@ func _init() -> void:
 		add_child(player)
 		_music_players[track] = player
 		_music_levels[track] = 0.0
+	for cue: StringName in AudioCatalog.SFX:
+		var variants: Array[AudioStream] = []
+		for index: int in int(AudioCatalog.SFX[cue]["variants"]):
+			variants.append(AudioCatalog.sfx_stream(cue, index))
+		_streams[cue] = variants
 	_apply_bus_state()
 
 
@@ -244,6 +234,7 @@ func clear() -> void:
 	if _stinger == &"defeat":
 		_stop_stinger()
 	_last_start.clear()
+	_variant.clear()
 	_log.clear()
 	_serial = 0
 	_rng.seed = SEED
@@ -348,9 +339,39 @@ func apply_reward(event: Dictionary) -> int:
 	return started
 
 
-## UI feedback: `click`, `focus` or `confirm`. Works while paused and outside any run scope.
+## Starts the cast cue of the local player's class skill from its action_started row.
+## Returns true if a voice started.
+func apply_action(row: Dictionary) -> bool:
+	if _row_type(row) != SimEvent.ACTION_STARTED or not row.has("action_def_id"):
+		return false
+	var cue: StringName = AudioCatalog.SKILL_CUES.get(StringName(row["action_def_id"]), &"")
+	if cue == &"" or _player_id < 0 or int(row.get("actor_id", -1)) != _player_id:
+		return false
+	for field: String in ["generation", "attempt_id", "character_id", "event_id"]:
+		if not row.has(field):
+			return false
+	var generation: int = int(row["generation"])
+	var character: String = String(row["character_id"])
+	var attempt: int = int(row["attempt_id"])
+	if not _admit_scope(generation, character, attempt):
+		return false
+	var key: String = "s:%d:%s:%d:%d" % [generation, character, attempt, int(row["event_id"])]
+	if _seen.has(key):
+		_stat_duplicates += 1
+		return false
+	_remember(key)
+	if _paused:
+		_stat_paused += 1
+		return false
+	_batch_cues.clear()
+	return _start(cue, "skill")
+
+
+## UI feedback: `click`, `focus`, `confirm` or `rare`. Works while paused and outside any run scope.
 ## Returns true if a voice started.
 func play_ui(kind: StringName) -> bool:
+	if kind == _RARE_KIND:
+		return _start(&"loot_rare", "ui", true)
 	if not _UI_KINDS.has(kind):
 		return false
 	return _start(StringName("ui_" + String(kind)), "ui", true)
@@ -505,16 +526,16 @@ func _cue_hit(row: Dictionary) -> void:
 	if _player_id < 0:
 		_start(&"hit_soft", "hit")
 	elif actor_id == _player_id:
-		var cue := &"mage_bolt" if _player_class == &"mage" else &"sword_slash"
+		var cue: StringName = &"mage_bolt" if _player_class == &"mage" else &"sword_slash"
 		if row.get("typed", false):
 			# A resolved old flight retains its authored family even when the
 			# live rig already holds a different weapon.
 			var origin: Variant = row.get("origin_family_id")
 			var family := StringName(origin) if origin is String or origin is StringName else &""
-			match family:
-				&"wand": cue = &"mage_bolt"
-				&"sword": cue = &"sword_slash"
-				_: cue = &"hit_soft"
+			cue = AudioCatalog.FAMILY_CUES.get(family, &"hit_soft")
+			var action := StringName(str(row.get("action_def_id", "")))
+			if bool(row.get("killed", false)) or AudioCatalog.HEAVY_ACTIONS.has(action):
+				cue = &"heavy_hit"
 		_start(cue, "hit")
 	else:
 		var boss: bool = _boss_id >= 0 and actor_id == _boss_id
@@ -558,10 +579,12 @@ func _speed_trim_db() -> float:
 
 ## Starts one voice for `cue`. Returns false if throttled, dropped or unknown.
 func _start(cue: StringName, source: String, ui: bool = false, pitch_base: float = 1.0, boost_db: float = 0.0) -> bool:
-	if not _CUES.has(cue):
+	if not AudioCatalog.SFX.has(cue):
 		return false
-	var spec: Dictionary = _CUES[cue]
-	var stream: AudioStreamWAV = AudioSynth.stream(cue)
+	var spec: Dictionary = AudioCatalog.SFX[cue]
+	var variants: Array[AudioStream] = _streams[cue]
+	var turn: int = int(_variant.get(cue, 0))
+	var stream: AudioStream = variants[turn % variants.size()]
 	if stream == null:
 		return false
 	var priority: int = int(spec["prio"])
@@ -597,6 +620,7 @@ func _start(cue: StringName, source: String, ui: bool = false, pitch_base: float
 	slot.serial = _serial
 	slot.ui = ui
 	_serial += 1
+	_variant[cue] = turn + 1
 	_last_start[cue] = _clock
 	_stat_played += 1
 	_log.append({"serial": slot.serial, "cue": cue, "db": db, "pitch": pitch, "speed": _speed, "source": source})
