@@ -23,8 +23,8 @@ func test_tier_two_pool_weights_and_rank_eligibility() -> void:
 		if offer.slot_id == &"weapon":
 			weapon_families[offer.family_id] = true
 		var item: V101ItemTemplate = catalog[offer.template_id]
-		if item.tier != 2 or Cinder.display_name(offer.template_id).is_empty():
-			fail_test("Every offer needs a named Tier II item.")
+		if item.tier != 2 or item.slot_id != offer.slot_id or Cinder.display_name(offer.template_id).is_empty():
+			fail_test("Every offer needs a named Tier II item in the rolled slot.")
 			return
 	var observed := {}
 	for slot: StringName in ticket_slots.values():
@@ -159,6 +159,114 @@ func test_first_clear_chest_waits_for_pack_space_then_round_trips_through_stash(
 	assert_true(game.equip(String(awarded), game._v101.revision()).accepted)
 	game = _ranked_reopen(game)
 	assert_eq(game._v101.equipped_items().get(&"chest"), awarded)
+	assert_true(game.unequip(&"chest", game._v101.revision()).accepted)
+	game = _ranked_reopen(game)
+	assert_does_not_have(game._v101.equipped_items(), &"chest")
+	assert_has(game._v101.inventory_ids(), awarded)
+
+
+func test_boss_spawned_splitters_and_their_children_never_credit_rewards() -> void:
+	if not _guard():
+		return
+	var game := _cinder_frontier()
+	assert_true(game.select_area(AREA).accepted)
+	_start(game)
+	game.step()
+	var bosses := _enemy_bodies(game, &"ember_khan")
+	assert_eq(bosses.size(), 1)
+	if bosses.size() != 1:
+		return
+	var before := _row(game)
+	_events.clear()
+	# A 10,000 physical hit crosses the phase gate without killing the 16,000-HP boss.
+	assert_false(_strike(game, game._player, bosses[0].actor.actor))
+	game.step()
+	var splitters := _enemy_bodies(game, &"splitter")
+	assert_eq(splitters.size(), 3)
+	for splitter: CombatantSnapshot in splitters:
+		assert_true(_strike(game, game._player, splitter.actor.actor))
+	for tick: int in 21:
+		game.step()
+	var children := _enemy_bodies(game, &"splitter_child")
+	assert_eq(children.size(), 6)
+	for child: CombatantSnapshot in children:
+		assert_true(_strike(game, game._player, child.actor.actor))
+	game.step()
+	assert_true(_enemy_bodies(game, &"splitter_child").is_empty())
+	assert_eq(_count_events("enemy_reward"), 0)
+	var after := _row(game)
+	for key: String in ["wallet", "inventory", "exp", "exp_reserve", "reward_claim_ids", "first_loot_state"]:
+		assert_eq(after[key], before[key], "Rewardless deaths must not mutate " + key)
+	assert_eq(_boss_clears(game), 0)
+	assert_true(_win_until(game, func() -> bool: return _boss_clears(game) == 1, 600))
+	_assert_boss_reward(_boss_reward())
+
+
+func test_full_chest_queue_preserves_owed_cinder_item_alongside_earlier_clears() -> void:
+	if not _guard():
+		return
+	var game := _cinder_frontier(1)
+	var candidate := game._v101.snapshot()
+	var row: Dictionary = candidate["characters"]["char_1"]
+	var board: Dictionary = row["loop"]["bounties"]
+	var queued_ids: Array[String] = []
+	for number: int in range(1, V101LoopSaveBlocks.MAX_CHEST_QUEUE + 1):
+		var id := "chest_%d" % number
+		board["chest_queue"].append({"chest_id": id, "band": 1, "source": "bounty"})
+		queued_ids.append(id)
+	board["chest_serial"] = queued_ids.size()
+	assert_true(game.profile_store.save_snapshot(SaveSnapshot.create(candidate)).succeeded())
+	game = _ranked_reopen(game)
+	assert_true(game.select_area(AREA).accepted)
+	_start(game)
+	assert_true(_win_until(game, func() -> bool: return _boss_clears(game) == 1, 600))
+	assert_true(game.return_to_menu().accepted)
+	game = _ranked_reopen(game)
+	assert_eq(_chests(game), queued_ids, "The full queue cannot displace older chests.")
+	assert_does_not_have(_milestones(game), MARKER)
+	assert_has(game.get_read_model()["loop_goals"]["first_clear_items"], {"area_id": "area_04", "state": "waiting"})
+	assert_false(_open_chest(game).accepted)
+	var paid_wallet: Dictionary = _row(game)["wallet"]
+	_events.clear()
+	for number: int in range(1, 4):
+		assert_true(game.bounty_command(&"open_chest", "chest_%d" % number,
+			game._v101.selected_id(), game._v101.revision()).accepted, game.last_message)
+	game = _ranked_reopen(game)
+	assert_eq(_chests(game), ["chest_4", "chest_5", "first_clear_area_02", "first_clear_area_03", CHEST])
+	assert_eq(_milestones(game).count(MARKER), 1)
+	assert_true(_open_chest(game).accepted, game.last_message)
+	var awarded: StringName = game._v101.inventory_ids().back()
+	var item := game._v101.item(awarded)
+	assert_eq(item.quality_id(), &"silver")
+	assert_eq(item.template_id(), Cinder.template_id(&"pants", true), "Seed 1 selects Ashguard Greaves.")
+	assert_true(game.equip(String(awarded), game._v101.revision()).accepted)
+	game = _ranked_reopen(game)
+	assert_eq(game._v101.equipped_items().get(&"pants"), awarded)
+	assert_true(game.unequip(&"pants", game._v101.revision()).accepted)
+	assert_true(game.transfer_stash(awarded, true, game._v101.revision()).accepted)
+	game = _ranked_reopen(game)
+	assert_does_not_have(game._v101.equipped_items(), &"pants")
+	assert_has(game._v101.stash_ids(), awarded)
+	assert_true(game.transfer_stash(awarded, false, game._v101.revision()).accepted)
+	assert_has(game._v101.inventory_ids(), awarded)
+	assert_false(_open_chest(game).accepted)
+	assert_eq(_milestones(game).count(MARKER), 1)
+	var wallet: Dictionary = _row(game)["wallet"]
+	var silver_bonus := 0
+	for event: Dictionary in _events:
+		if event.get("type") == "milestone_unlocked":
+			assert_eq(event.get("id"), "ms.first_silver")
+			silver_bonus += int(event["reward"]["cogs"])
+	assert_eq(wallet["gold"], paid_wallet["gold"], "Claiming chests does not replay first-clear currency.")
+	assert_eq(int(wallet["cogs"]), int(paid_wallet["cogs"]) + silver_bonus)
+
+
+func _enemy_bodies(game: MvpGame, definition_id: StringName) -> Array[CombatantSnapshot]:
+	var bodies: Array[CombatantSnapshot] = []
+	for body: CombatantSnapshot in game.snapshot().actors:
+		if body.team == Combatant.Team.ENEMY and body.actor.definition_id == definition_id:
+			bodies.append(body)
+	return bodies
 
 
 func _cinder_frontier(seed: int = 13, cleared: bool = false) -> MvpGame:

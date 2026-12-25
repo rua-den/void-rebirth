@@ -40,6 +40,10 @@ static func boss_display_name(id: StringName) -> String:
 	var index := _BOSSES.find(id)
 	return "" if index < 0 else _BOSS_NAMES[index]
 
+## A named ordinary-wave opponent is not a final boss or an elite.
+static func miniboss_display_name(id: StringName) -> String:
+	return "Coal Warden" if id == _CINDER_MINIBOSS else ""
+
 ## One read-only instance for lookups on the reward and spawn paths. Never mutate its rows;
 ## live() and production() return private copies.
 static func shared() -> AreaCatalog:

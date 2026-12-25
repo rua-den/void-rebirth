@@ -53,3 +53,22 @@ func test_an_elite_plate_never_covers_an_earlier_neighbours_bar() -> void:
 		var above: Rect2 = bars[0]["rect"]
 		assert_false(plate.intersects(above), "plate over the bar %d above" % int(lift))
 		assert_false((bars[1]["rect"] as Rect2).intersects(above), "bar over the bar %d above" % int(lift))
+
+
+func test_ordinary_wave_miniboss_has_a_named_plate_without_an_elite_tag() -> void:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	var encounter := SimulationSnapshot.new()
+	encounter.generation = 1
+	encounter.tick = 1
+	encounter.running = true
+	var warden := _entry(2, Vector2.ZERO, &"")
+	warden.actor.definition_id = &"coal_warden"
+	encounter.actors.append(warden)
+	encounter.actors.append(_entry(3, Vector2.ZERO, &""))
+	layer.render(encounter)
+	var bars := layer.bar_layout()
+	assert_eq(bars[0].get("label", ""), "Coal Warden")
+	assert_false(bars[0].has("elite"))
+	assert_false(bars[1].has("label"))
+	assert_false(AreaCatalog.is_boss_id(&"coal_warden"), "A nameplate must not confer boss rewards.")

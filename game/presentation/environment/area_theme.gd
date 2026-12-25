@@ -236,9 +236,15 @@ static func _cinder(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> vo
 	var b := layout.bounds
 	var c := b.get_center()
 	var half := b.size * 0.5
-	layout.mortar_color = Color("170f18")
+	layout.mortar_color = Color("30282f")
 	layout.ring_color = Color("f09b55")
-	_tint_stones(layout, Color("35202a"), 0.76, Color("773731"))
+	# Wind-laid ash, not the stock ruins' rectangular paving. All detail is cached and flat.
+	layout.stones.clear()
+	layout.chips.clear()
+	layout.cracks_main.clear()
+	layout.cracks_fine.clear()
+	layout.cracks_hi.clear()
+	_ash_beds(layout, rng)
 	for side: float in [-1.0, 1.0]:
 		for i: int in 5:
 			var at := c + half * Vector2(side * rng.randf_range(0.66, 0.96), -0.85 + 0.4 * i)
@@ -257,8 +263,35 @@ static func _cinder(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> vo
 			layout._add_prop(EnvironmentLayout.Kind.BLOCKS, rim, 48.0, 0.0)
 		for i: int in 4:
 			var ridge := c + Vector2(side * half.x * (0.12 + 0.24 * i), -half.y - 24)
-			layout._add_prop(EnvironmentLayout.Kind.DEAD_TREE, ridge, 26.0, rng.randf_range(115, 165))
+			var tree := layout._add_prop(EnvironmentLayout.Kind.DEAD_TREE, ridge, 26.0, rng.randf_range(115, 165))
+			tree.tint = Color("483846")
 			layout._add_prop(EnvironmentLayout.Kind.BLOCKS, Vector2(ridge.x, b.end.y + 55), 42.0, 0.0)
+
+
+## Broad low-contrast banks and narrow wind streaks. The center stays quieter than threats.
+static func _ash_beds(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> void:
+	var g := layout.ground
+	var beds := 12 if layout.low else 20
+	for i: int in beds:
+		var y := g.position.y + g.size.y * float(i + 1) / (beds + 1)
+		var ridge := PackedVector2Array()
+		var base := PackedVector2Array()
+		var phase := rng.randf_range(0, 6.28)
+		for j: int in 13:
+			var x := g.position.x + g.size.x * j / 12.0
+			var crest := y + sin(j * 0.69 + phase) * 14.0 + sin(j * 1.63 + phase) * 3.0
+			ridge.append(Vector2(x, crest))
+			base.append(Vector2(x, crest + 13.0 + 7.0 * cos(j * 0.58 + phase)))
+		base.reverse()
+		ridge.append_array(base)
+		_decal(layout, [ridge], [Color(0.48, 0.40, 0.44, 0.065)], PackedVector2Array())
+	for i: int in (30 if layout.low else 64):
+		var p := g.position + Vector2(rng.randf(), rng.randf()) * g.size
+		var d := Vector2(rng.randf_range(18, 72), rng.randf_range(-12, -2))
+		var w := rng.randf_range(1.0, 3.2)
+		var streak := PackedVector2Array([p - d, p + Vector2(0, -w), p + d,
+			p + Vector2(0, w)])
+		_decal(layout, [streak], [Color(0.60, 0.50, 0.52, 0.07)], PackedVector2Array())
 
 
 static func draw_embers(canvas: CanvasItem, bounds: Rect2, time: float) -> void:

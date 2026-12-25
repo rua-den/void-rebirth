@@ -295,12 +295,61 @@ func test_ember_khan_phase_two_and_descendants_have_one_bounded_add_group() -> v
 	var storms := _find_events(SimEvent.ACTION_STARTED, STORM)
 	assert_eq(storms.size(), 1)
 	assert_eq(storms[0].area_shape.offsets.size(), 4)
+	var storm_hits := _find_events(SimEvent.ATTACK_HIT, STORM)
+	assert_eq(storm_hits.size(), 1, "A player still inside the marked storm takes one hit.")
+	if storm_hits.size() == 1:
+		assert_eq(storm_hits[0].other_actor.actor_id, player.actor_id)
+		assert_eq(storm_hits[0].tick, storms[0].area_impact_tick)
 	assert_true(_bodies(SPLITTER).is_empty())
 	assert_eq(director.boss_driver.phase(), 2)
 	_damage(boss.actor.actor, session.host().actor_state(boss.actor.actor).hp())
 	_step()
 	assert_eq(session.host().actor_count(Combatant.Team.ENEMY), 0)
 	assert_eq(session.spawner().pending_count(), 0)
+
+
+func test_ember_khan_storm_casts_outside_charge_range_and_charge_remains_due() -> void:
+	_open(21, [], Vector2(0, 310))
+	var boss := _bodies(BOSS)[0]
+	_damage(boss.actor.actor, 6400)
+	_step(190)
+	assert_eq(director.boss_driver.phase(), 2)
+	assert_gt(_bodies(BOSS)[0].actor.position.distance_to(Vector2(0, 310)), 320.0)
+	assert_true(_find_events(SimEvent.ACTION_STARTED, CHARGE).is_empty())
+	var storms := _find_events(SimEvent.ACTION_STARTED, STORM)
+	assert_eq(storms.size(), 1, "A due, out-of-reach charge must not starve the longer-range storm.")
+	if storms.size() != 1:
+		return
+	var warning := storms[0]
+	assert_eq(warning.area_shape.kind, ImpactShape.Kind.CIRCLE)
+	assert_eq(warning.area_shape.center, Vector2(0, 310))
+	assert_eq(warning.area_shape.offsets.size(), 4)
+	assert_eq(warning.area_impact_tick - warning.tick, 45)
+	_move_player(_bodies(BOSS)[0].actor.position + Vector2(-100, 0), 60)
+	_step(40)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, STORM).is_empty(), "The marked storm is escapable.")
+	var charges := _find_events(SimEvent.ACTION_STARTED, CHARGE)
+	assert_eq(charges.size(), 1, "The earlier charge is retried after the target returns in range.")
+	if charges.size() == 1:
+		assert_gt(charges[0].tick, warning.area_impact_tick)
+
+
+func test_ember_khan_soft_enrage_starts_at_300_seconds_then_stacks_after_900_ticks() -> void:
+	_open(21, [], Vector2(0, -70))
+	var boss := _bodies(BOSS)[0].actor.actor
+	var state := session.host().actor_state(boss)
+	_step(14401)
+	assert_eq(state.final_stats().physical_atk, 125, "The Base-boss epoch must not affect Ember Khan.")
+	_step(3599)
+	assert_eq(session.host().tick(), 18000)
+	assert_eq(state.final_stats().physical_atk, 125, "Contribution commits on the next host step.")
+	_step()
+	assert_eq(state.final_stats().physical_atk, 137)
+	_step(899)
+	assert_eq(session.host().tick(), 18900)
+	assert_eq(state.final_stats().physical_atk, 137)
+	_step()
+	assert_eq(state.final_stats().physical_atk, 150)
 
 
 func _seeded_trace(seed_value: int) -> Array:

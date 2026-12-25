@@ -36,6 +36,8 @@ class Bars extends Node2D:
 				draw_rect(Rect2(x - 0.5, rect.position.y, 1.0, rect.size.y), Color(0, 0, 0, 0.45))
 			if entry.has("elite"):
 				EliteMark.draw_plate(self, rect, entry["elite"], entry["label"])
+			elif entry.has("label"):
+				EliteMark.draw_plate(self, rect, &"miniboss", entry["label"])
 
 var _views: Dictionary = {}
 var _limbo: Dictionary = {}
@@ -375,18 +377,22 @@ func bar_layout() -> Array[Dictionary]:
 		if view.elite_affix != &"":
 			item["elite"] = view.elite_affix
 			item["label"] = view.elite_label()
+		else:
+			var nameplate := AreaCatalog.miniboss_display_name(view.profile_id)
+			if not nameplate.is_empty():
+				item["label"] = nameplate
 		items.append(item)
 	var placed: Array[Rect2] = []
 	for item: Dictionary in items:
 		var rect: Rect2 = item["rect"]
 		var guard: int = 0
-		while guard < 40 and (_hits_any(rect, placed) or item.has("elite")
+		while guard < 40 and (_hits_any(rect, placed) or item.has("label")
 				and _hits_any(EliteMark.plate_rect(rect, item["label"]), placed)):
 			rect.position.y -= BAR_HEIGHT + BAR_GAP
 			guard += 1
 		item["rect"] = rect
 		placed.append(rect.grow(BAR_GAP * 0.5))
-		if item.has("elite"):
+		if item.has("label"):
 			placed.append(EliteMark.plate_rect(rect, item["label"]))
 	return items
 

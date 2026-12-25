@@ -95,19 +95,37 @@ func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
 
 func _request_ability(host: SimulationHost, player: ActorRef, phase_data: Dictionary) -> void:
 	var secondary: Dictionary = phase_data.get("secondary", {})
-	if not secondary.is_empty() and _fight_ticks >= _secondary_due and _secondary_due <= _ability_due:
-		if host.request_scripted_action(boss, player, secondary["ability"]) == &"":
-			_secondary_due = _fight_ticks + int(secondary["every_ticks"])
+	var primary_ready := _fight_ticks >= _ability_due
+	var secondary_ready := not secondary.is_empty() and _fight_ticks >= _secondary_due
+	# Try the older deadline first. Range is specific to the ability: leave an
+	# out-of-reach cast due without keeping the other due cast from being tried.
+	if secondary_ready and (not primary_ready or _secondary_due <= _ability_due):
+		if _request_secondary(host, player, secondary) != IntentRejection.OUT_OF_REACH:
+			return
+		secondary_ready = false
+	if primary_ready and _request_primary(host, player, phase_data) != IntentRejection.OUT_OF_REACH:
 		return
-	if _fight_ticks < _ability_due:
-		return
+	if secondary_ready:
+		_request_secondary(host, player, secondary)
+
+
+func _request_secondary(host: SimulationHost, player: ActorRef, secondary: Dictionary) -> StringName:
+	var outcome := host.request_scripted_action(boss, player, secondary["ability"])
+	if outcome == &"":
+		_secondary_due = _fight_ticks + int(secondary["every_ticks"])
+	return outcome
+
+
+func _request_primary(host: SimulationHost, player: ActorRef, phase_data: Dictionary) -> StringName:
 	var ability: Variant = phase_data["ability"]
 	var action_id: StringName = ability[_ability_index % ability.size()] if ability is Array else ability
 	var summon: Dictionary = _record["actions"][action_id].get("summon", {})
 	var exhausted: bool = not summon.is_empty() and _summoned_by_action.get(action_id, 0) >= int(summon["limit"])
-	if exhausted or host.request_scripted_action(boss, player, action_id) == &"":
+	var outcome := &"" if exhausted else host.request_scripted_action(boss, player, action_id)
+	if outcome == &"":
 		_ability_index += 1
 		_ability_due = _fight_ticks + int(phase_data["every_ticks"])
+	return outcome
 
 
 func _collect_reinforcements(result: StepResult, wave: int, adds: Array[WaveEntry]) -> void:
@@ -183,9 +201,10 @@ func _update_mitigation(host: SimulationHost, tick: int, actor_of: Callable,
 
 func _update_stats(host: SimulationHost, state: ActorCombatState) -> void:
 	var stacks := 0
-	if _fight_ticks >= AreaBossContent.SOFT_ENRAGE_START_TICKS:
+	var enrage_start: int = _record.get("soft_enrage_start_ticks", AreaBossContent.SOFT_ENRAGE_START_TICKS)
+	if _fight_ticks >= enrage_start:
 		@warning_ignore("integer_division")
-		stacks = 1 + (_fight_ticks - AreaBossContent.SOFT_ENRAGE_START_TICKS) / AreaBossContent.SOFT_ENRAGE_STEP_TICKS
+		stacks = 1 + (_fight_ticks - enrage_start) / AreaBossContent.SOFT_ENRAGE_STEP_TICKS
 	var cadence_changed := _applied_cadence != _cadence
 	if stacks == _enrage_stacks and not cadence_changed:
 		return

@@ -10,6 +10,7 @@ const PAD: float = 4.0
 const PLATE_HEIGHT: float = 21.0
 const ACCENTS: Dictionary = {&"hasted": Color(1.0, 0.86, 0.18), &"armored": Color(0.45, 0.82, 1.0),
 	&"vampiric": Color(1.0, 0.24, 0.32), &"volatile": Color(0.92, 0.45, 1.0)}
+const MINIBOSS_COLOR := Color(1.0, 0.72, 0.34)
 const DARK: Color = Color(0.02, 0.01, 0.04, 0.92)
 
 
@@ -37,7 +38,7 @@ static func plate_rect(bar: Rect2, label: String) -> Rect2:
 
 
 static func draw_plate(canvas: CanvasItem, bar: Rect2, affix: StringName, label: String) -> void:
-	var color := accent(affix)
+	var color := MINIBOSS_COLOR if affix == &"miniboss" else accent(affix)
 	var frame := bar.grow(3.0)
 	canvas.draw_rect(frame, color, false, 2.0)
 	var plate := plate_rect(bar, label)
@@ -50,7 +51,13 @@ static func draw_plate(canvas: CanvasItem, bar: Rect2, affix: StringName, label:
 
 static func _draw_icon(canvas: CanvasItem, at: Vector2, affix: StringName, color: Color) -> void:
 	var half: float = ICON * 0.5
-	if affix == &"hasted":
+	if affix == &"miniboss":
+		# A crown, not an elite-affix marker.
+		var crown := PackedVector2Array([at + Vector2(-8, -4), at + Vector2(-3, 0),
+			at + Vector2(0, -6), at + Vector2(3, 0), at + Vector2(8, -4),
+			at + Vector2(6, 5), at + Vector2(-6, 5)])
+		canvas.draw_colored_polygon(crown, color)
+	elif affix == &"hasted":
 		# Double chevron: speed.
 		for offset: float in [-5.0, 3.0]:
 			var tip := at + Vector2(offset + 5.0, 0.0)

@@ -4,8 +4,9 @@ extends RefCounted
 ## Data and detached spawn construction only; AreaBossDriver reads the records.
 ## The Hollow Warden keeps its stock route and has no record here.
 
-## EXT-49 soft enrage of the Base bosses: first stack at 240 s of fight, then every 15 s.
+## EXT-49 soft enrage: Base bosses start at 240 s, Rank I bosses at 300 s, then every 15 s.
 const SOFT_ENRAGE_START_TICKS: int = 14400
+const RANK_I_SOFT_ENRAGE_START_TICKS: int = 18000
 const SOFT_ENRAGE_STEP_TICKS: int = 900
 const SOFT_ENRAGE_ATK_BPS: int = 1000
 const ADD_EDGE_COUNT: int = 4
@@ -61,6 +62,7 @@ const _RECORDS: Dictionary = {
 		],
 	},
 	&"ember_khan": {
+		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
 		"max_hp": 16000, "patk": 125, "matk": 0, "pdef": 14, "mdef": 10, "move_speed": 60.0,
 		"radius": 40.0, "range": 50.0, "interval_ticks": 70,
 		"actions": {

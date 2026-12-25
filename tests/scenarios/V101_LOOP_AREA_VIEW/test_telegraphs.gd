@@ -190,3 +190,17 @@ func test_full_pool_evicts_a_lingering_zone_before_any_warning() -> void:
 	assert_eq(zones, 0, "the zone goes first")
 	assert_has(sequences, 2, "oldest warning kept")
 	assert_has(sequences, 99)
+
+
+func test_boss_hud_warning_comes_from_live_shape_and_expires_at_impact() -> void:
+	var layer := _layer()
+	layer.observe_snapshot(Support.world(101, [[1, &"ember_khan"]]))
+	var shape := ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, 320.0, 64.0)
+	var rows := Support.started(shape, 1, &"v101_ember_khan_charge", 100, 145)
+	_apply(layer, rows)
+	assert_eq(layer.boss_warning_label(&"ember_khan"), "War Charge")
+	assert_eq(layer.boss_warning_label(&"coal_warden"), "")
+	layer.observe_snapshot(Support.world(146, [[1, &"ember_khan"]]))
+	assert_eq(layer.boss_warning_label(&"ember_khan"), "", "The hazard is no longer a forthcoming hit.")
+	layer.clear()
+	assert_eq(layer.boss_warning_label(&"ember_khan"), "")

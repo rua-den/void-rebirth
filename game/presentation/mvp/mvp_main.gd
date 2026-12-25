@@ -2118,6 +2118,9 @@ func _update_dynamic_hud(model: Dictionary) -> void:
 		_low_hp.set_state(CombatHud.low_hp(model), reduced,
 			String(model.get("app_state", "")) == "PAUSED" or bool(model.get("presentation_paused", false)))
 	_hud_controls["reduced_effects"] = reduced
+	var boss: Dictionary = model.get("boss", {})
+	_hud_controls["boss_warning"] = _arena_view.telegraph_layer().boss_warning_label(
+		StringName(boss.get("definition_id", ""))) if _arena_view != null and boss.get("present", false) else ""
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
 	_update_w2_active(model)
 	_update_class_skills(model)

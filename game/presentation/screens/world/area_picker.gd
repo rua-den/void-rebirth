@@ -135,6 +135,9 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		if state == &"selected":
 			var target := widgets.styled_label("T2  ·  Cinderforged Plate / Ashguard Greaves", &"MutedLabel")
 			target.name = "TargetDrop"
+			target.add_theme_color_override("font_color", Color("ffe8c6"))
+			target.add_theme_color_override("font_outline_color", Color("201821"))
+			target.add_theme_constant_override("outline_size", 3)
 			target.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			target.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 			target.offset_left = 24.0

@@ -28,6 +28,9 @@ func test_area_01_keeps_the_stock_layout_and_others_differ_within_bounds() -> vo
 		assert_eq(art.bounds(), bounds)
 		seen[art.layout_signature()] = true
 		assert_gt(art.layout().props.size(), 10)
+		if area == AreaTheme.CINDER:
+			assert_true(art.layout().stones.is_empty(), "Ash beds do not reuse the paved courtyard.")
+			assert_gt(art.layout().decals.size(), 30)
 		for prop: EnvironmentLayout.Prop in art.layout().props + art.layout().front_props:
 			assert_false(prop.rect.intersects(bounds), "%s prop inside the playfield" % area)
 		assert_ne(art.layout().mortar_color, VoidTokens.STONE_MORTAR)
