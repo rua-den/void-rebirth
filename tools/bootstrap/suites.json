@@ -198,6 +198,12 @@
       ]
     },
     {
+      "id": "R01_ENEMY_MOTION",
+      "scripts": [
+        "tests/unit/V04/test_r01_motion_skin.gd"
+      ]
+    },
+    {
       "id": "V05",
       "scripts": [
         "tests/unit/V05/test_arena_environment.gd",

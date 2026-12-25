@@ -143,6 +143,9 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	_apply_pose()
 	var box: Rect2 = silhouette_bounds()
 	_head_top = -box.position.y
+	if _r01_motion != null:
+		# Keep a stable feedback/bar anchor above the tallest authored living key.
+		_head_top = maxf(_head_top, R01Motion.LIVING_HEAD_TOP.get(profile_id, _head_top))
 	_height = box.size.y
 	queue_redraw()
 

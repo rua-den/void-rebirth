@@ -3,6 +3,8 @@ extends RefCounted
 ## no actor motion, action requests, damage, effects, or collision changes.
 const ROOT := "res://assets/review/r01/motion/"
 const IDS := [&"grunt", &"swarmer", &"brute", &"spitter", &"shieldbearer", &"hollow_warden", &"mire_matron", &"quarry_colossus"]
+## Largest authored living body top from each verified atlas, relative to the feet pivot.
+const LIVING_HEAD_TOP := {&"swarmer":55.0,&"grunt":86.0,&"brute":169.0,&"spitter":94.0,&"shieldbearer":112.0,&"hollow_warden":197.0,&"mire_matron":143.0,&"quarry_colossus":253.0}
 static var _scenes: Dictionary[StringName, PackedScene] = {}
 
 static func create(id: StringName) -> AnimatedSprite2D:
