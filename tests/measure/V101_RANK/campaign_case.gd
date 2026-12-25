@@ -14,6 +14,10 @@ var offered := 0
 var named_admitted := {}
 var drops := {}
 var reward_errors := 0
+var paid_by_wave := {}
+var xp_by_wave := {}
+var offered_templates_by_wave := {}
+var admitted_templates_by_wave := {}
 
 
 func _receipt(event: Dictionary) -> void:
@@ -24,19 +28,37 @@ func _receipt(event: Dictionary) -> void:
 		duplicate_receipts += 1
 	receipts[key] = true
 	earned_xp += int(event.exp)
+	# Stable scheduled spawn IDs encode the actual authored wave (including paid
+	# children). Do not use the director's post-step frontier, which may advance.
+	var wave_id := String(event.spawn_id).get_slice("c", 0).trim_prefix("w")
+	paid_by_wave[wave_id] = 1 + int(paid_by_wave.get(wave_id, 0))
+	xp_by_wave[wave_id] = int(xp_by_wave.get(wave_id, 0)) + int(event.exp)
 	var template := str(event.get("loot_template_id", ""))
 	if not template.is_empty():
 		offered += 1
 		drops[template] = 1 + int(drops.get(template, 0))
+		var wave_offers: Dictionary = offered_templates_by_wave.get(wave_id, {})
+		wave_offers[template] = 1 + int(wave_offers.get(template, 0))
+		offered_templates_by_wave[wave_id] = wave_offers
 	if event.has("loot_item_instance_id"):
 		admitted += 1
 		named_admitted[template] = 1 + int(named_admitted.get(template, 0))
+		var wave_admitted: Dictionary = admitted_templates_by_wave.get(wave_id, {})
+		wave_admitted[template] = 1 + int(wave_admitted.get(template, 0))
+		admitted_templates_by_wave[wave_id] = wave_admitted
 	if event.has("loot_error"):
 		reward_errors += 1
 
 
 func _gear_set(area: int, level: int, variant: StringName) -> StringName:
-	# Preserve A03/A04 comparisons. Area 05 entry has attained Cinder gear.
+	# Preserve A03–A05 comparisons. Area 06 entry has attained Abbey T2.
+	# Tier III can only be worn from Lv55, via prior ordinary Wave10+ drops.
+	if area == 6:
+		if variant == &"abbey" or level < 55:
+			return &"abbey"
+		if level >= 60:
+			return &"rust_t3"
+		return &"abbey_rust_t3_offense"
 	if area == 5 and variant != &"cinder":
 		if level >= 50:
 			return &"abbey"
@@ -100,6 +122,10 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 	row.earned_attribute_points = earned
 	row.unspent_attribute_points = earned
 	row.skill_points = SkillPointLedger.earned_for(level, rank, previous)
+	# Midpoint A05 vs A06 enters with the same lawful skill budget. A06 has one
+	# additional first-clear SP; leave it unspent, not invented on the A05 hero.
+	# Other bands and historical A03–A05 fixture allocations are unchanged.
+	var reserve_for_comparison := 1 if area == 6 and level == 55 else 0
 	if not naked:
 		var primary := floori(earned * 0.5)
 		row.attribute_allocations = {"str": 0, "agi": 0, "int": 0, "vit": earned - primary}
@@ -131,7 +157,7 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 				continue
 			for rank_value: int in range(node.max_rank, 0, -1):
 				var cost := node.cost_to_reach(rank_value)
-				if cost > int(row.skill_points):
+				if cost > int(row.skill_points) - reserve_for_comparison:
 					continue
 				row.learned_skills[String(node.skill_id)] = rank_value
 				row.skill_points -= cost
@@ -144,10 +170,14 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 		# Legal synthetic prior equipment. W7 midband moves only the favored Abbey
 		# helmet and necklace; upper band wears the Abbey pool (still T2, no artificial
 		# attack increase). Current-area gear can come from previous ordinary attempts.
-		# This is not a measured acquisition history or pre-clear Farm mode.
+		# W8 uses tier III only when level-qualified; midpoint replaces just weapon
+		# and favored ring while upper band uses every T3 slot. This is not a
+		# measured acquisition history or pre-clear Farm mode.
 		var set_id := _gear_set(area, level, gear_variant)
 		var weapon := V101W2TrialWeaponDefinitions.schema2_template_id(family)
-		if set_id == &"abbey":
+		if set_id in [&"rust_t3", &"abbey_rust_t3_offense"]:
+			weapon = V101RustEquipmentContent.template_id(family, false, 3)
+		elif set_id == &"abbey":
 			weapon = V101AbbeyEquipmentContent.template_id(family)
 		elif set_id != &"t1":
 			weapon = V101CinderEquipmentContent.template_id(family)
@@ -156,8 +186,10 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 			var item_id := V101W2WearableContent.template_id(slot)
 			if set_id in [&"cinder", &"cinder_abbey_defense"] or (set_id == &"t1_cinder_mixed" and slot in [&"chest", &"pants", &"boots"]):
 				item_id = V101CinderEquipmentContent.template_id(slot, true)
-			if set_id == &"abbey" or (set_id == &"cinder_abbey_defense" and slot in V101AbbeyEquipmentContent.FAVORED_SLOTS):
+			if set_id in [&"abbey", &"abbey_rust_t3_offense"] or (set_id == &"cinder_abbey_defense" and slot in V101AbbeyEquipmentContent.FAVORED_SLOTS):
 				item_id = V101AbbeyEquipmentContent.template_id(slot, true)
+			if set_id == &"rust_t3" or (set_id == &"abbey_rust_t3_offense" and slot == &"ring"):
+				item_id = V101RustEquipmentContent.template_id(slot, true, 3)
 			ids.append(item_id)
 		for template: StringName in ids:
 			assert_true(catalog.has(template), "Compiled gear template must exist: " + String(template))

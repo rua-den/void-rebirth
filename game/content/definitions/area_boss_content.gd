@@ -102,8 +102,52 @@ const _RECORDS: Dictionary = {
 				"interval_ticks": 70, "secondary": {"ability": &"v101_abbess_of_tides_tidal_wave", "every_ticks": 300}},
 		],
 	},
+	&"gearwright": {
+		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
+		"max_hp": 130000, "patk": 160, "matk": 0, "pdef": 24, "mdef": 18, "move_speed": 40.0,
+		"radius": 44.0, "range": 55.0, "interval_ticks": 80,
+		"actions": {
+			&"v101_gearwright_deploy": {"channel": DamageRequest.PHYSICAL, "windup_ticks": 45,
+				"radius": 66.0, "center_source": true, "summon": {"archetype_id": &"turret", "count": 2,
+					"live_limit": 4, "scale_wave": 20}},
+			&"v101_gearwright_overheat": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 18000,
+				"windup_ticks": 60, "radius": 90.0, "center_source": true, "locks_movement": true,
+				"exposed": {"ticks": 150, "damage_taken_bps": 13000, "locks_attacks": true}},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": &"v101_gearwright_deploy", "every_ticks": 420, "first_ticks": 1},
+			{"enter_hp_bps": 6000, "ability": &"v101_gearwright_deploy", "every_ticks": 420,
+				"secondary": {"ability": &"v101_gearwright_overheat", "every_ticks": 480},
+				"adds": {"archetype_id": &"charger", "count": 2, "scale_wave": 20, "rewardless": true}},
+		],
+	},
 }
 const _ENCOUNTERS: Dictionary = {
+	&"charger": {
+		"interval_ticks": 80, "allow_rewardless_actions": true,
+		"actions": {
+			&"v101_charger_charge": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 15000,
+				"windup_ticks": 45, "line": Vector2(260.0, 30.0), "center_source": true,
+				"dash_speed": 360.0, "dash_contact": {"minimum_range": 120.0, "extra_range": 40.0,
+					"hit_recovery": 15, "miss_recovery": 40, "knockback": 30.0}},
+		},
+		"phases": [{"enter_hp_bps": 10000, "ability": &"v101_charger_charge", "every_ticks": 240, "first_ticks": 1}],
+	},
+	&"iron_bailiff": {
+		"interval_ticks": 105,
+		"actions": {
+			&"v101_iron_bailiff_vent": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 15000,
+				"windup_ticks": 45, "radius": 68.0, "center_source": false, "locks_movement": true},
+			&"v101_iron_bailiff_charge": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 15000,
+				"windup_ticks": 45, "line": Vector2(260.0, 30.0), "center_source": true,
+				"dash_speed": 360.0, "dash_contact": {"minimum_range": 0.0, "extra_range": 40.0,
+					"hit_recovery": 15, "miss_recovery": 40, "knockback": 30.0}},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": [&"v101_iron_bailiff_vent", &"v101_iron_bailiff_charge"],
+				"every_ticks": 150, "first_ticks": 45},
+		],
+	},
 	&"totem": {"interval_ticks": 120, "support_pulse": {"action_id": &"v101_totem_heal",
 		"every_ticks": 120, "radius": 120.0, "ally_bps": 400, "boss_bps": 200,
 		"spawn_min_distance": 200.0, "spawn_radius": 210.0}},
@@ -262,11 +306,23 @@ static func ability(boss_id: StringName, action_id: StringName, data: Dictionary
 	action.area_max_targets = 8
 	action.area_boss = boss_warning
 	action.area_signal_only = data.has("summon")
+	action.area_reports_release = bool(data.get("exposed", {}).get("locks_attacks", false))
 	action.area_dash_speed = data.get("dash_speed", 0.0)
 	action.area_locks_movement = action.area_signal_only or action.area_dash_speed > 0.0 or data.get("locks_movement", false)
 	if action.area_dash_speed > 0.0:
 		action.range_units = line.x
 		action.recovery_ticks += ceili(line.x * 60.0 / action.area_dash_speed)
+	var contact: Dictionary = data.get("dash_contact", {})
+	if not contact.is_empty():
+		action.area_dash_first_contact = true
+		action.area_max_targets = 1
+		action.area_dash_min_range = contact["minimum_range"]
+		action.area_dash_target_extra = contact["extra_range"]
+		action.area_dash_hit_recovery = contact["hit_recovery"]
+		action.area_dash_miss_recovery = contact["miss_recovery"]
+		action.area_dash_knockback = contact["knockback"]
+		action.recovery_ticks = ceili(line.x * 60.0 / action.area_dash_speed) + maxi(action.area_dash_hit_recovery,
+			action.area_dash_miss_recovery) + 1
 	var zone: Dictionary = data.get("zone", {})
 	if not zone.is_empty():
 		action.area_zone_duration_ticks = zone["duration_ticks"]

@@ -386,3 +386,23 @@ func test_abbey_drop_names_use_real_tier_two_icons_and_mounts() -> void:
 		assert_eq(ItemNames.of(id), V101AbbeyEquipmentContent.display_name(id))
 	assert_eq(ItemNames.of("w2_abbey_t2_helmet"), "Tideward Helm")
 	assert_eq(ItemNames.of("w2_abbey_t2_necklace"), "Drowned Rosary")
+
+
+func test_rust_names_and_existing_gear_mounts_select_actual_tier_not_just_family() -> void:
+	for tier: int in [2,3]:
+		for family: StringName in LIVE:
+			var id := V101RustEquipmentContent.template_id(family,false,tier)
+			var row := TierArt.weapon(id)
+			assert_eq(row,TierArt.weapon(TierArt.weapon_id(family,tier)))
+			assert_not_null(TierArt.icon(row))
+			assert_true(TierArt.wearable(id).is_empty())
+			assert_eq(ItemNames.of(id),V101RustEquipmentContent.display_name(id))
+		for slot: StringName in V101W2WearableContent.SLOTS:
+			var id := V101RustEquipmentContent.template_id(slot,true,tier)
+			assert_true(Wearables.matches(id,tier,slot))
+			assert_not_null(TierArt.icon(TierArt.wearable(id)))
+			assert_true(TierArt.weapon(id).is_empty())
+			assert_eq(ItemNames.of(id),V101RustEquipmentContent.display_name(id))
+	assert_eq(ItemNames.of("w2_rust_t2_ring"),"Ironheart Ring")
+	assert_eq(ItemNames.of("w2_rust_t3_ring"),"Forgeheart Ring")
+	assert_true(TierArt.weapon(&"w2_rust_t3_crossbow").is_empty())

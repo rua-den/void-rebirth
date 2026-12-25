@@ -311,13 +311,20 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 ## nearest of a bounded set of points to the seeded/preferred spot, at least the
 ## authored distance from the actual player. Earlier spawn RNG is unchanged.
 static func support_position(player_position: Vector2, preferred: Vector2,
-		minimum_distance: float, placement_radius: float) -> Vector2:
+		minimum_distance: float, placement_radius: float, occupied: Array[Vector2] = []) -> Vector2:
 	var best := Vector2.INF
 	var best_distance := INF
 	var angle := preferred.angle()
 	for index: int in 32:
 		var candidate := Vector2.from_angle(angle + TAU * float(index) / 32.0) * placement_radius
 		if candidate.distance_to(player_position) + CombatConstants.EPS < minimum_distance:
+			continue
+		var crowded := false
+		for other: Vector2 in occupied:
+			if candidate.distance_to(other) < 24.0:
+				crowded = true
+				break
+		if crowded:
 			continue
 		var score := candidate.distance_squared_to(preferred)
 		if score < best_distance:
@@ -337,12 +344,21 @@ func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 		var t: float = drawn_t if request.t == -1.0 else request.t
 		position = _arena.edge_position(edge, t)
 	var support := AreaBossContent.support_placement(request.profile_id)
+	var stationary := EnemyArchetypeContent.is_stationary_active(request.profile_id)
+	if stationary:
+		support = EnemyArchetypeContent.stationary_placement(request.profile_id)
 	# Explicit ordinary fixture positions remain exact. Scheduled ordinary and
 	# rewardless support placements are legal and reachable at actual spawn time.
 	if support.x > 0.0 and (request.position == Vector2.INF or request.rewardless):
-		for actor: CombatantSnapshot in host.snapshot().actors:
+		var subjects := host.snapshot().actors
+		var occupied: Array[Vector2] = []
+		if stationary:
+			for actor: CombatantSnapshot in subjects:
+				if actor.team == Combatant.Team.ENEMY and actor.actor.hp > 0 and actor.actor.definition_id == request.profile_id:
+					occupied.append(actor.actor.position)
+		for actor: CombatantSnapshot in subjects:
 			if actor.team == Combatant.Team.PLAYER and actor.actor.hp > 0:
-				position = support_position(actor.actor.position, position, support.x, support.y)
+				position = support_position(actor.actor.position, position, support.x, support.y, occupied)
 				break
 	var spawn: ActorSpawn
 	if _enemy_builder.is_null():

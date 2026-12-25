@@ -456,14 +456,21 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 		hostiles_label.text = hostiles_text(model)
 	var boss_name: String = _boss_name(boss)
 	var warning := String(controls.get("boss_warning", "")) if boss_present else ""
+	var exposed: bool = boss_present and bool(boss.get("exposed",false))
+	if exposed:
+		warning = "EXPOSED +30%"
+		if int(boss.get("exposed_ticks",0)) > 0:
+			# Round up to tenths and change labels only when the display changes.
+			var tenths := ceili(float(boss["exposed_ticks"]) * 10.0 / CombatConstants.TICK_RATE)
+			warning += "  %.1fs" % (tenths / 10.0)
 	if _changed(seen, "boss_name", [boss_name, enraged, warning]) and boss_hp_label != null:
 		boss_hp_label.text = "%s%s%s" % [boss_name.to_upper(),
 			"  ·  " + warning.to_upper() if not warning.is_empty() else "", "  ·  ENRAGED" if enraged else ""]
 	if boss_hp_bar != null and boss_present:
 		if _changed(seen, "boss_hp", [int(boss.get("hp", 0)), int(boss.get("max_hp", 1))]):
 			boss_hp_bar.value = float(boss.get("hp", 0)) / maxf(1.0, float(boss.get("max_hp", 1)))
-		if _changed(seen, "boss_tint", enraged):
-			Widgets.set_bar_fill(boss_hp_bar, VoidTokens.ENEMY_ENRAGED if enraged else VoidTokens.DANGER)
+		if _changed(seen, "boss_tint", [enraged, exposed]):
+			Widgets.set_bar_fill(boss_hp_bar, Color("83d5ce") if exposed else (VoidTokens.ENEMY_ENRAGED if enraged else VoidTokens.DANGER))
 	var app_state := String(model.get("app_state", ""))
 	var phase := String(model.get("run_phase", ""))
 	if state_chip != null and _changed(seen, "chip", [app_state, phase, bool(model.get("presentation_paused", false)), area_cleared(model)]):

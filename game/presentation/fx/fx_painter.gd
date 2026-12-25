@@ -13,6 +13,7 @@ const DEFAULT_TOP: float = 150.0
 ## FxEffect.variant of a BOLT released by an enemy.
 const ENEMY_SHOT: int = 2
 const TIDE_ORB: int = 3
+const FORGE_RIVET: int = 4
 
 
 ## Returns whether this canvas pass dispatched the effect to its painter.
@@ -256,6 +257,17 @@ static func _comet(canvas: CanvasItem, e: FxEffect, alpha: float, reduced: bool)
 
 
 static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool = false) -> void:
+	if e.variant == FORGE_RIVET:
+		var axis := e.flight_origin.direction_to(e.flight_endpoint)
+		var normal := axis.orthogonal()
+		var at := e.to
+		if glow:
+			canvas.draw_line(at-axis*18,at,Color(0.96,0.57,0.27,0.27),7,true)
+		else:
+			canvas.draw_line(at-axis*11,at+axis*5,Color("241c1a"),5.2,true)
+			canvas.draw_line(at-axis*10,at+axis*4,Color("eeaf78"),2.9,true)
+			canvas.draw_line(at-axis*7-normal*3,at-axis*7+normal*3,Color("f5d7a7"),2.5,true)
+		return
 	if e.variant == TIDE_ORB:
 		var pt := e.to
 		if glow:

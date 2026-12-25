@@ -13,7 +13,8 @@ const AFFIX_IDS: Array[StringName] = [HASTED, ARMORED, VAMPIRIC, VOLATILE]
 
 ## Explicit: an archetype added later (Totems, Splitter children) is not promoted until listed.
 const ELIGIBLE_ARCHETYPES: Array[StringName] = [&"grunt", &"swarmer", &"brute", &"spitter",
-	&"shieldbearer", &"splitter", &"cinder_bomber", &"ash_caller", &"bell_ringer", &"undertow"]
+	&"shieldbearer", &"splitter", &"cinder_bomber", &"ash_caller", &"bell_ringer", &"undertow",
+	&"charger", &"riveter", &"vent_keeper", &"turret"]
 
 const CHANCE_BPS: int = 100
 const MAX_ALIVE: int = 2

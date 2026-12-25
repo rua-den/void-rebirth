@@ -110,6 +110,18 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		if release.area_telegraph != null:
 			if release.definition.area_signal_only or source == null or not source.is_alive():
 				continue
+			if release.definition.area_dash_first_contact:
+				var victim := _find(release.target, combatants)
+				var dash_hit := ActionImpact.create(release, tick)
+				if victim == null or not victim.is_alive() or victim.team == source.team:
+					dash_hit.miss_reason = IntentRejection.TARGET_MISSING
+				else:
+					dash_hit.contact_target = release.target.duplicate_ref()
+					dash_hit.swept_target_center = release.release_target
+					dash_hit.projectile_contact_point = release.release_origin
+					dash_hit.projectile_travel_direction = release.area_telegraph.get_shape().facing
+				outcomes.append(dash_hit)
+				continue
 			var area_targets := release.area_telegraph.query_targets(_area_candidates(combatants), int(source.team),
 				release.area_max_targets, _generation, _attempt_id)
 			if release.area_telegraph.impact_is_due_once(tick):
@@ -530,9 +542,19 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 	if release.definition.area_shape != null:
 		if (release.area_telegraph == null or not release.area_telegraph.matches_attempt(_attempt_id)
 				or not release.area_telegraph.get_source().equals(release.source)
-				or release.area_telegraph.get_impact_tick() != tick
+				or (not release.definition.area_dash_first_contact and release.area_telegraph.get_impact_tick() != tick)
 				or release.area_max_targets <= 0):
 			return false
+		if release.definition.area_dash_first_contact:
+			var line := release.area_telegraph.get_shape()
+			if not is_finite(release.definition.area_dash_speed) or release.definition.area_dash_speed <= 0.0:
+				return false
+			var launch := release.area_telegraph.get_impact_tick()
+			var duration := ceili(line.range_units * CombatConstants.TICK_RATE / release.definition.area_dash_speed)
+			if (tick < launch or tick >= launch + duration or not line.contains(release.release_origin)
+					or not line.contains(release.release_target)
+					or release.release_origin.distance_to(release.release_target) > line.width * 0.5 + CombatConstants.EPS * 2.0):
+				return false
 		if release.area_max_targets != release.definition.area_max_targets:
 			return false
 		if release.area_zone != null and (not release.area_zone.matches_attempt(_attempt_id)

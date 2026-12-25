@@ -196,3 +196,32 @@ func test_abbey_support_pulse_and_recipient_use_resolved_nonhostile_facts() -> v
 		var view := _view(id)
 		assert_eq(view.rig().enemy_id, id)
 		assert_eq(BossCatalog.is_boss(id), id == &"abbess_of_tides")
+
+
+func test_rust_attachments_keep_lifecycle_and_exposed_comes_from_resolved_status() -> void:
+	for id: StringName in [&"charger", &"riveter", &"vent_keeper", &"turret", &"iron_bailiff", &"gearwright"]:
+		var view := _view(id)
+		assert_eq(view.rig().enemy_id,id)
+		assert_gt(view.feedback_height(),25.0)
+		assert_eq(BossCatalog.is_boss(id),id == &"gearwright")
+		assert_true(view.play_attack(view.actor_ref))
+		assert_true(view.play_hurt(view.actor_ref))
+		assert_true(view.play_death(view.actor_ref))
+		view.advance(2.0)
+		assert_true(view.death_finished())
+	var label := Label.new()
+	autofree(label)
+	var input := {"boss":{"present":true,"definition_id":"gearwright","display_name":"Gearwright","exposed":false}}
+	var controls := {"boss_hp_label":label,"boss_warning":"Overheat"}
+	CombatHud.update(input,controls,null,false,false)
+	assert_eq(label.text,"GEARWRIGHT  ·  OVERHEAT")
+	input.boss.exposed = true
+	controls.boss_warning = ""
+	CombatHud.update(input,controls,null,false,false)
+	assert_eq(label.text,"GEARWRIGHT  ·  EXPOSED +30%")
+	input.boss.exposed_ticks = 149
+	CombatHud.update(input,controls,null,false,false)
+	assert_eq(label.text,"GEARWRIGHT  ·  EXPOSED +30%  2.5S")
+	input.boss.exposed = false
+	CombatHud.update(input,controls,null,false,false)
+	assert_eq(label.text,"GEARWRIGHT")
