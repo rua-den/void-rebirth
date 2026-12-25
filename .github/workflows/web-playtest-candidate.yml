@@ -1,0 +1,213 @@
+name: VOID candidate Web export (one shot)
+
+on:
+  push:
+    branches: [experiment/wave1-r01-runtime]
+    paths: ['.github/workflows/web-playtest-candidate.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  export-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CANDIDATE_SHA: '80ed478c161cc08493bc485b91ee85b75554c939'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact candidate source and isolate tracked project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^1)" = "$CANDIDATE_SHA"
+          test "$(git diff --name-only "$CANDIDATE_SHA" HEAD)" = '.github/workflows/web-playtest-candidate.yml'
+          root="$RUNNER_TEMP/void-web"
+          mkdir -p "$root/project" "$root/out/dist" "$root/out/evidence" "$root/bin" "$root/xdg/data/godot/export_templates/4.8.stable"
+          git archive "$CANDIDATE_SHA" | tar -xf - -C "$root/project"
+          printf '%s\n' "$CANDIDATE_SHA" > "$root/out/evidence/source-sha.txt"
+          printf '%s\n' "$GITHUB_SHA" > "$root/out/evidence/workflow-sha.txt"
+          git rev-parse "${CANDIDATE_SHA}^{tree}" > "$root/out/evidence/source-tree.txt"
+          if find "$root/project" -name '_r01_sprite_review_local' -print -quit | grep -q .; then echo 'Unexpected review-only folder'; exit 1; fi
+      - name: Download and verify official Godot 4.8 engine and exact Web templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/void-web"
+          release='https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
+          curl -fL --retry 2 --retry-all-errors --connect-timeout 30 --max-time 300 "$release/Godot_v4.8-stable_linux.x86_64.zip" -o "$root/editor.zip"
+          printf '%s  %s\n' df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893 "$root/editor.zip" | sha256sum --check --strict
+          unzip -q "$root/editor.zip" -d "$root/bin"
+          chmod +x "$root/bin/Godot_v4.8-stable_linux.x86_64"
+          "$root/bin/Godot_v4.8-stable_linux.x86_64" --version | tee "$root/out/evidence/godot-version.txt"
+          grep -Fx '4.8.stable.official.6b1d9928d' "$root/out/evidence/godot-version.txt"
+          curl -fL --retry 2 --retry-all-errors --connect-timeout 30 --max-time 360 "$release/Godot_v4.8-stable_export_templates.tpz" -o "$root/templates.tpz"
+          printf '%s  %s\n' b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78 "$root/templates.tpz" | sha256sum --check --strict
+          python3 - "$root" <<'PY' | tee "$root/out/evidence/templates.txt"
+          import sys, zipfile, shutil, hashlib
+          from pathlib import Path
+          root=Path(sys.argv[1]); out=root/'xdg/data/godot/export_templates/4.8.stable'
+          with zipfile.ZipFile(root/'templates.tpz') as z:
+              def unique(basename):
+                  files=[name for name in z.namelist() if name.rsplit('/',1)[-1]==basename]
+                  assert len(files)==1, (basename,files)
+                  return files[0]
+              assert z.read(unique('version.txt')).decode().strip()=='4.8.stable'
+              for name in ['version.txt','web_nothreads_debug.zip','web_nothreads_release.zip']:
+                  p=out/name
+                  with z.open(unique(name)) as src,p.open('wb') as dst: shutil.copyfileobj(src,dst)
+                  with p.open('rb') as f: print(name,p.stat().st_size,hashlib.file_digest(f,'sha256').hexdigest())
+                  if name.endswith('.zip'):
+                      with zipfile.ZipFile(p) as nested: assert nested.testzip() is None
+          PY
+      - name: Export real Godot Web game and verify package
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/void-web"
+          engine="$root/bin/Godot_v4.8-stable_linux.x86_64"
+          trap 's=$?; if ((s)); then tail -80 "$root/out/evidence/import.log" "$root/out/evidence/export.log" 2>/dev/null || true; fi' EXIT
+          export XDG_CONFIG_HOME="$root/xdg/config" XDG_DATA_HOME="$root/xdg/data" XDG_CACHE_HOME="$root/xdg/cache" TMPDIR="$root"
+          "$engine" --headless --editor --path "$root/project" --import > "$root/out/evidence/import.log" 2>&1
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$root/out/evidence/import.log"; then exit 1; fi
+          "$engine" --headless --path "$root/project" --export-release 'Web Playtest' "$root/out/dist/index.html" > "$root/out/evidence/export.log" 2>&1
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$root/out/evidence/export.log"; then exit 1; fi
+          if grep -E 'Storing File: res://(_r01_sprite_review_local|docs|tools|tests|\.git|\.claude|\.agents)/' "$root/out/evidence/export.log"; then echo 'Leaked path'; exit 1; fi
+          grep -F 'assets/review/r01/motion/' "$root/out/evidence/export.log" > "$root/out/evidence/motion-pack-entries.txt"
+          for name in index.html index.js index.pck index.wasm; do test -s "$root/out/dist/$name"; done
+          python3 "$root/project/tools/web/pack_static.py" "$root/out/dist"
+          test -s "$root/out/dist/index.wasm.gz"
+          (cd "$root/out/dist" && find . -type f -print0 | sort -z | xargs -0 sha256sum) | tee "$root/out/evidence/dist-sha256.txt"
+      - name: Prepare checksummed transport chunks (less than 32 MiB each)
+        id: transport
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/void-web"
+          mkdir "$root/transport"
+          tar --sort=name -C "$root/out" -cf "$root/payload.tar" dist
+          (cd "$root" && sha256sum payload.tar) > "$root/out/evidence/payload-tar-sha256.txt"
+          split --bytes=20971520 --numeric-suffixes=0 --suffix-length=2 "$root/payload.tar" "$root/transport/payload-"
+          (cd "$root/transport" && sha256sum payload-*) > "$root/out/evidence/transport-sha256.txt"
+          parts=$(find "$root/transport" -type f -name 'payload-*' | wc -l)
+          test "$parts" -ge 1 && test "$parts" -le 12
+          printf 'parts=%s\n' "$parts" >> "$GITHUB_OUTPUT"
+      - name: Upload export evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-evidence
+          path: ${{ runner.temp }}/void-web/out/evidence/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
+      - name: Upload transport part 00
+        if: success() && fromJSON(steps.transport.outputs.parts) > 0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-00
+          path: ${{ runner.temp }}/void-web/transport/payload-00
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 01
+        if: success() && fromJSON(steps.transport.outputs.parts) > 1
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-01
+          path: ${{ runner.temp }}/void-web/transport/payload-01
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 02
+        if: success() && fromJSON(steps.transport.outputs.parts) > 2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-02
+          path: ${{ runner.temp }}/void-web/transport/payload-02
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 03
+        if: success() && fromJSON(steps.transport.outputs.parts) > 3
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-03
+          path: ${{ runner.temp }}/void-web/transport/payload-03
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 04
+        if: success() && fromJSON(steps.transport.outputs.parts) > 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-04
+          path: ${{ runner.temp }}/void-web/transport/payload-04
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 05
+        if: success() && fromJSON(steps.transport.outputs.parts) > 5
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-05
+          path: ${{ runner.temp }}/void-web/transport/payload-05
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 06
+        if: success() && fromJSON(steps.transport.outputs.parts) > 6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-06
+          path: ${{ runner.temp }}/void-web/transport/payload-06
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 07
+        if: success() && fromJSON(steps.transport.outputs.parts) > 7
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-07
+          path: ${{ runner.temp }}/void-web/transport/payload-07
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 08
+        if: success() && fromJSON(steps.transport.outputs.parts) > 8
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-08
+          path: ${{ runner.temp }}/void-web/transport/payload-08
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 09
+        if: success() && fromJSON(steps.transport.outputs.parts) > 9
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-09
+          path: ${{ runner.temp }}/void-web/transport/payload-09
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 10
+        if: success() && fromJSON(steps.transport.outputs.parts) > 10
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-10
+          path: ${{ runner.temp }}/void-web/transport/payload-10
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload transport part 11
+        if: success() && fromJSON(steps.transport.outputs.parts) > 11
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: void-web-${{ env.CANDIDATE_SHA }}-part-11
+          path: ${{ runner.temp }}/void-web/transport/payload-11
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
