@@ -1,5 +1,6 @@
 extends RefCounted
-## Presentation-only branch switch. One imported atlas, one still cell per ID.
+## Presentation-only switch. Stock desktop by default; explicit review launch or Web preset opt-in.
+## The old single-cell atlas remains a diagnostic fallback for a missing motion pack.
 const ATLAS := preload("res://assets/review/r01/enemies.png")
 const ROWS := {
 	&"swarmer": [Rect2(0, 0, 384, 384), Vector2(128, 345), Rect2(29, 137, 326, 219), 58.0],
@@ -13,7 +14,11 @@ const ROWS := {
 }
 
 static func enabled() -> bool:
-	return bool(ProjectSettings.get_setting("void_review/r01_skins", false)) and not OS.get_cmdline_user_args().has("--stock-actor-art")
+	var args := OS.get_cmdline_user_args()
+	if args.has("--stock-actor-art"):
+		return false
+	return bool(ProjectSettings.get_setting("void_review/r01_skins", false)) \
+		or args.has("--r01-enemy-motion") or OS.has_feature("r01_enemy_motion")
 
 static func sprite_for(id: StringName) -> Sprite2D:
 	if not ROWS.has(id):
