@@ -12,6 +12,7 @@ var _previous_target_tick: int
 var _units_per_tick: float
 var _guided_previous: Vector2
 var _guided_position: Vector2
+var _guided_heading: Vector2
 
 
 static func create(release: ActionInstance, shooter_team: Combatant.Team) -> ActionFlight:
@@ -44,6 +45,7 @@ static func create(release: ActionInstance, shooter_team: Combatant.Team) -> Act
 	flight._units_per_tick = velocity / float(CombatConstants.TICK_RATE)
 	flight._guided_previous = release.release_origin
 	flight._guided_position = release.release_origin
+	flight._guided_heading = release.release_origin.direction_to(endpoint)
 	return flight
 
 
@@ -94,7 +96,13 @@ func step_selected_target(tick: int, target_position: Vector2) -> Vector2:
 	var p1: Vector2
 	if is_guided():
 		p0 = _guided_position
-		p1 = p0.move_toward(target_position, _units_per_tick)
+		var guide_ticks := action.definition.projectile_guidance_ticks
+		if guide_ticks == 0 or tick - action.release_tick <= guide_ticks:
+			p1 = p0.move_toward(target_position, _units_per_tick)
+			if p1 != p0:
+				_guided_heading = p0.direction_to(p1)
+		else:
+			p1 = p0 + _guided_heading * _units_per_tick
 		_guided_previous = p0
 		_guided_position = p1
 	else:

@@ -190,6 +190,12 @@ func apply_action_row(row: Dictionary) -> void:
 	if view == null:
 		return
 	match row.get("type"):
+		SimEvent.FRIENDLY_HEAL_PULSE:
+			view.show_healing()
+		SimEvent.ALLY_HEALED:
+			var ally := _live(_generation,int(row.get("target_id",0)))
+			if ally != null and int(row.get("healed_hp",0)) > 0:
+				ally.show_healing()
 		SimEvent.ACTION_STARTED:
 			var ticks: int = int(row.get("release_tick", 0)) - int(row.get("start_tick", 0))
 			view.play_windup(float(ticks) / float(CombatConstants.TICK_RATE))

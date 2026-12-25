@@ -460,17 +460,26 @@ const EFFECTS: Dictionary = {
 }
 
 
-static func weapon(id: StringName) -> Dictionary:
+static func _campaign_gear_key(id: StringName) -> String:
 	if not V101CinderEquipmentContent.display_name(id).is_empty():
-		var family := StringName(String(id).trim_prefix("w2_cinder_t2_"))
+		return String(id).trim_prefix("w2_cinder_t2_")
+	if not V101AbbeyEquipmentContent.display_name(id).is_empty():
+		return String(id).trim_prefix("w2_abbey_t2_")
+	return ""
+
+
+static func weapon(id: StringName) -> Dictionary:
+	var key := _campaign_gear_key(id)
+	if not key.is_empty():
+		var family := StringName(key)
 		if family in V101ItemTemplate.TRIAL_FAMILIES:
 			return WEAPONS.get(weapon_id(family, 2), {})
 	return WEAPONS.get(id, {})
 
 
 static func wearable(id: StringName) -> Dictionary:
-	if not V101CinderEquipmentContent.display_name(id).is_empty():
-		var key := String(id).trim_prefix("w2_cinder_t2_")
+	var key := _campaign_gear_key(id)
+	if not key.is_empty():
 		if key != "gloves":
 			return WEARABLES.get(StringName("w2_wear_t2_" + key.trim_prefix("wear_")), {})
 	return WEARABLES.get(id, {})

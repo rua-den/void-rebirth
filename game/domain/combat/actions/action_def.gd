@@ -44,6 +44,10 @@ var projectile_hit_radius: float = 0.0
 var projectile_collision: StringName = &""
 ## Unset flies straight; only an explicitly locked action steers.
 var projectile_guidance: StringName = &""
+## Zero preserves full-duration tracking. Positive bounds steering to the first N ticks.
+var projectile_guidance_ticks: int = 0
+## Opt-in hostile encounter packets expire when their source leaves the host.
+var projectile_ends_with_source: bool = false
 var projectile_expiry_ticks: int = 0
 ## First-contact flights require an independent, explicit straight-line bound.
 var projectile_travel_limit_units: float = 0.0
@@ -63,6 +67,8 @@ var freeze_projectile_heading: bool = false
 ## Optional shared N1/N6 area delivery. Only INSTANT actions may opt in.
 var area_shape: ImpactShape
 var area_center_source: bool = false
+## World-horizontal strip centered vertically on the target at cast start.
+var area_world_horizontal: bool = false
 ## V101-D79: each impact after the first places a caster-centred area again on its own tick.
 var area_follows_caster: bool = false
 var area_max_targets: int = 0
@@ -139,6 +145,9 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_speed", "Invalid projectile velocity.")
 		if not is_finite(projectile_hit_radius) or projectile_hit_radius <= 0.0 or projectile_hit_radius > StatRegistry.MAX_MOVE_SPEED:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_hit_radius", "Invalid hit radius.")
+		if projectile_guidance_ticks < 0 or (projectile_guidance_ticks > 0 and
+				(projectile_guidance != TRACK_LOCKED_TARGET or projectile_guidance_ticks > projectile_expiry_ticks)):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_guidance_ticks", "Bounded tracking requires a valid tracking duration.")
 		if projectile_expiry_ticks <= 0 or projectile_expiry_ticks > ActionTiming.MAX_BASE_TICKS:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_expiry_ticks", "Invalid expiry.")
 		if first_eligible_contact():
@@ -150,7 +159,8 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_travel_limit_units",
 				"Only first contact uses a separate straight-line travel limit.")
 	elif (projectile_speed_units_s != 0.0 or projectile_hit_radius != 0.0 or projectile_expiry_ticks != 0
-			or projectile_travel_limit_units != 0.0 or projectile_collision != &"" or projectile_guidance != &""):
+			or projectile_travel_limit_units != 0.0 or projectile_collision != &"" or projectile_guidance != &""
+			or projectile_guidance_ticks != 0 or projectile_ends_with_source):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile", "Only projectile delivery has flight data.")
 	# Guard each operand before computing the sum to avoid overflow in invalid definitions.
 	if windup_ticks >= 0 and windup_ticks <= ActionTiming.MAX_BASE_TICKS and recovery_ticks >= 0 and recovery_ticks <= ActionTiming.MAX_BASE_TICKS:
@@ -170,6 +180,9 @@ func validate() -> ValidationResult:
 				result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone", "Zone duration and pulse interval must be bounded positive ticks.")
 		if area_zone_coefficient_bps != 0 and (area_zone_duration_ticks <= 0 or area_zone_coefficient_bps <= 0 or area_zone_coefficient_bps > DamageRequest.MAX_COEFFICIENT_BPS):
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_coefficient_bps", "Zone coefficient requires a bounded zone.")
+	if area_world_horizontal and (area_shape == null or area_shape.kind != ImpactShape.Kind.LINE
+			or area_center_source or area_follows_caster or area_dash_speed != 0.0 or not area_shape.offsets.is_empty()):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_world_horizontal", "Horizontal strip requires a frozen target-centered line.")
 	if area_follows_caster and (category != CLASS_ACTIVE or area_shape == null or not area_center_source
 			or impact_offsets.size() < 2):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_follows_caster",
@@ -286,6 +299,8 @@ func duplicate_def() -> ActionDef:
 	copy.projectile_hit_radius = projectile_hit_radius
 	copy.projectile_collision = projectile_collision
 	copy.projectile_guidance = projectile_guidance
+	copy.projectile_guidance_ticks = projectile_guidance_ticks
+	copy.projectile_ends_with_source = projectile_ends_with_source
 	copy.projectile_expiry_ticks = projectile_expiry_ticks
 	copy.projectile_travel_limit_units = projectile_travel_limit_units
 	copy.cancel_windows = cancel_windows.duplicate()
@@ -296,6 +311,7 @@ func duplicate_def() -> ActionDef:
 	copy.freeze_projectile_heading = freeze_projectile_heading
 	copy.area_shape = area_shape.duplicate_shape() if area_shape != null else null
 	copy.area_center_source = area_center_source
+	copy.area_world_horizontal = area_world_horizontal
 	copy.area_follows_caster = area_follows_caster
 	copy.area_max_targets = area_max_targets
 	copy.area_boss = area_boss

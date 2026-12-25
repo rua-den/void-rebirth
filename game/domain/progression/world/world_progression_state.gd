@@ -9,7 +9,7 @@ var areas: Dictionary = {}
 ## holds it from the Hollow Warden keeps it.
 var foundation_complete: bool = false
 const FOUNDATION_AREA: StringName = &"area_03"
-const _W6_ADDED_AREA: StringName = &"area_04"
+const _V4_EXTENSION_AREAS: Array[StringName] = [&"area_04", &"area_05"]
 const MAX_SAFE_INTEGER: int = 9007199254740991
 
 static func initial() -> WorldProgressionState:
@@ -323,13 +323,20 @@ func restore_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 			return false
 		if row.has("boss_clears") and row["boss_clears"] is float:
 			row["boss_clears"] = int(row["boss_clears"])
+	var missing_tail := false
 	for area: AreaDefinition in catalog.areas:
-		if area == null or not area.populated or candidate.areas.has(area.id):
+		if area == null or not area.populated:
 			continue
-		# Through W5, committed v4 profiles had exactly the three Foundation rows.
-		# A missing Cinder row is compatible only while Cinder has no unlock proof.
-		if area.id != _W6_ADDED_AREA or candidate.contains(area.id):
+		if candidate.areas.has(area.id):
+			# A legitimate older catalog is a prefix, never a hole before a newer row.
+			if missing_tail:
+				return false
+			continue
+		# W5 saves have three rows, W6 saves four. Missing added rows are
+		# compatible only as an unopened trailing extension.
+		if not _V4_EXTENSION_AREAS.has(area.id) or candidate.contains(area.id):
 			return false
+		missing_tail = true
 		candidate.areas[area.id] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	candidate.foundation_complete = snapshot["foundation_complete"]
 	if not candidate.validate(catalog).is_valid():

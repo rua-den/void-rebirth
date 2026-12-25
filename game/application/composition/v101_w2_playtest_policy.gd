@@ -135,11 +135,15 @@ static func create_reward_kit(diag: ValidationResult, include_frontier: bool = f
 	if not diag.is_valid() or admitted.size() != rows.size() + V101W2WearableContent.SLOTS.size():
 		return null
 	if include_frontier:
-		var frontier := V101CinderEquipmentContent.compile(admitted, diag)
-		if frontier.size() != admitted.size():
-			return null
-		for template: V101ItemTemplate in frontier:
-			admitted[template.template_id] = template
+		var stock := admitted.duplicate()
+		for frontier: Array in [V101CinderEquipmentContent.compile(stock, diag),
+			V101AbbeyEquipmentContent.compile(stock, diag)]:
+			if frontier.size() != stock.size():
+				return null
+			for template: V101ItemTemplate in frontier:
+				if admitted.has(template.template_id):
+					return null
+				admitted[template.template_id] = template
 	policy._catalog = V101ProfileItems.detach_catalog(admitted, diag)
 	if not diag.is_valid():
 		return null

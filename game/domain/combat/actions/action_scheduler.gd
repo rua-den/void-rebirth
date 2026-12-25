@@ -446,6 +446,10 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant) -> ImpactShape:
 	var shape := def.area_shape.duplicate_shape()
 	shape.center = source.position if def.area_center_source else target.position
+	if def.area_world_horizontal:
+		shape.center = Vector2(-shape.range_units * 0.5, target.position.y)
+		shape.facing = Vector2.RIGHT
+		return shape
 	if is_aimed(shape):
 		shape.facing = _aim(source, target, source.facing)
 	return shape

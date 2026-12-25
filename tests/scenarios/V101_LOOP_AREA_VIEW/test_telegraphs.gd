@@ -204,3 +204,16 @@ func test_boss_hud_warning_comes_from_live_shape_and_expires_at_impact() -> void
 	assert_eq(layer.boss_warning_label(&"ember_khan"), "", "The hazard is no longer a forthcoming hit.")
 	layer.clear()
 	assert_eq(layer.boss_warning_label(&"ember_khan"), "")
+
+
+func test_abbess_warnings_are_live_boss_scoped_and_expire() -> void:
+	var layer := _layer()
+	for ability: StringName in [&"v101_abbess_of_tides_bell_toll", &"v101_abbess_of_tides_tidal_wave"]:
+		layer.clear()
+		layer.observe_snapshot(Support.world(101, [[1, &"abbess_of_tides"]]))
+		var shape := ImpactShape.circle(Vector2.ZERO, 64.0) if ability == &"v101_abbess_of_tides_bell_toll" else ImpactShape.line(Vector2(-600, 30), Vector2.RIGHT, 1200.0, 80.0)
+		_apply(layer, Support.started(shape, 1, ability, 100, 150))
+		assert_eq(layer.boss_warning_label(&"abbess_of_tides"), "Bell Toll" if ability == &"v101_abbess_of_tides_bell_toll" else "Tidal Wave")
+		assert_eq(layer.boss_warning_label(&"ember_khan"), "")
+		layer.observe_snapshot(Support.world(151, [[1, &"abbess_of_tides"]]))
+		assert_eq(layer.boss_warning_label(&"abbess_of_tides"), "")

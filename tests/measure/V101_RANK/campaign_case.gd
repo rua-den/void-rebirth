@@ -35,7 +35,42 @@ func _receipt(event: Dictionary) -> void:
 		reward_errors += 1
 
 
-func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool) -> MvpGame:
+func _gear_set(area: int, level: int, variant: StringName) -> StringName:
+	# Preserve A03/A04 comparisons. Area 05 entry has attained Cinder gear.
+	if area == 5 and variant != &"cinder":
+		if level >= 50:
+			return &"abbey"
+		if level > 40:
+			return &"cinder_abbey_defense"
+	if area == 4 and level == 35:
+		return &"t1_cinder_mixed"
+	if level >= 40:
+		return &"cinder"
+	return &"t1"
+
+
+func _described_gear(game: MvpGame) -> Dictionary:
+	var result := {}
+	for slot: StringName in game._v101.equipped_items():
+		var item := game._v101.item(game._v101.equipped_items()[slot])
+		var rolls := []
+		for value: ItemRolledValue in item.main_stats() + item.affixes():
+			rolls.append({"stat": String(value.stat_id), "kind": String(value.kind), "value": value.value,
+				"affix": String(value.affix_id)})
+		result[String(slot)] = {"template": String(item.template_id()), "quality": String(item.quality_id()), "rolls": rolls}
+	return result
+
+
+func _described_stats(game: MvpGame) -> Dictionary:
+	var hero := _live(game)
+	var stats := hero.final_stats()
+	return {"max_hp": stats.max_hp, "patk": stats.physical_atk, "matk": stats.magic_atk,
+		"pdef": stats.physical_def, "mdef": stats.magic_def, "attack_speed": stats.attack_speed,
+		"cast_speed": stats.cast_speed, "cdr": stats.cooldown_reduction, "projectile_speed": stats.projectile_speed}
+
+
+func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool,
+		gear_variant: StringName = &"default") -> MvpGame:
 	var before_promotion := area == 3
 	var rank := AttributeAllocation.BASE if before_promotion else AttributeAllocation.RANK_1
 	var profession := &"base" if before_promotion else job
@@ -100,22 +135,34 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 					continue
 				row.learned_skills[String(node.skill_id)] = rank_value
 				row.skill_points -= cost
-				if node.kind == SkillNodeDef.ACTIVE:
+				if node.kind == SkillNodeDef.ACTIVE and row.skill_loadout.size() < SkillLoadoutRules.slot_count(rank):
 					row.skill_loadout.append(String(node.skill_id))
 				break
 		var diag := ValidationResult.new()
 		var catalog := V101W2PlaytestPolicy.create_reward_kit(diag, true).catalog(diag)
 		var items := V101ItemWireCodec.decode(profile, catalog, diag)
-		# Entry to Area 04 has only the previous areas' Tier I gear. Upper-band profiles can
-		# legally own Area 04 Bronze drops from previous ordinary conquest attempts/retries.
-		# These are legal synthetic rolls, not a measured acquisition history or pre-clear Farm mode.
-		var tier2 := level >= 40
-		var mixed := area == 4 and level == 35
-		var ids: Array[StringName] = [V101CinderEquipmentContent.template_id(family) if (tier2 or mixed) else V101W2TrialWeaponDefinitions.schema2_template_id(family)]
+		# Legal synthetic prior equipment. W7 midband moves only the favored Abbey
+		# helmet and necklace; upper band wears the Abbey pool (still T2, no artificial
+		# attack increase). Current-area gear can come from previous ordinary attempts.
+		# This is not a measured acquisition history or pre-clear Farm mode.
+		var set_id := _gear_set(area, level, gear_variant)
+		var weapon := V101W2TrialWeaponDefinitions.schema2_template_id(family)
+		if set_id == &"abbey":
+			weapon = V101AbbeyEquipmentContent.template_id(family)
+		elif set_id != &"t1":
+			weapon = V101CinderEquipmentContent.template_id(family)
+		var ids: Array[StringName] = [weapon]
 		for slot: StringName in V101W2WearableContent.SLOTS:
-			var upgraded := tier2 or (mixed and slot in [&"chest", &"pants", &"boots"])
-			ids.append(V101CinderEquipmentContent.template_id(slot, true) if upgraded else V101W2WearableContent.template_id(slot))
+			var item_id := V101W2WearableContent.template_id(slot)
+			if set_id in [&"cinder", &"cinder_abbey_defense"] or (set_id == &"t1_cinder_mixed" and slot in [&"chest", &"pants", &"boots"]):
+				item_id = V101CinderEquipmentContent.template_id(slot, true)
+			if set_id == &"abbey" or (set_id == &"cinder_abbey_defense" and slot in V101AbbeyEquipmentContent.FAVORED_SLOTS):
+				item_id = V101AbbeyEquipmentContent.template_id(slot, true)
+			ids.append(item_id)
 		for template: StringName in ids:
+			assert_true(catalog.has(template), "Compiled gear template must exist: " + String(template))
+			if not catalog.has(template):
+				return null
 			var main: Array[ItemRolledValue] = []
 			for rule: ItemRollRule in (catalog[template] as V101ItemTemplate).main_roll_rules:
 				if rule.quality_id == &"bronze":

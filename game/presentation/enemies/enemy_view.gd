@@ -90,6 +90,8 @@ var _speed: int = 1
 var _dying_motes: Array[Vector2] = []
 var _head_top: float = 0.0
 var _frame: int = 0
+var _aura_radius: float = 0.0
+var _heal_flash: float = 0.0
 var _windup_t: float = -1.0
 var _windup_seconds: float = 0.0
 var _guard: Node2D
@@ -112,6 +114,8 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	var scene: PackedScene = _PACKED.get(RankArt.BASE.get(p_profile_id, p_profile_id), _PACKED[&"grunt"])
 	_rig = scene.instantiate() as EnemyRig
 	_rig.name = "Rig"
+	_aura_radius = AreaBossContent.heal_radius(p_profile_id)
+	_heal_flash = 0.0
 	RankArt.dress(_rig, p_profile_id)
 	add_child(_rig)
 	if _r01 != null:
@@ -490,6 +494,10 @@ func advance(dt: float, pose: bool = true) -> void:
 	if _rig == null or _death_waiting:
 		return
 	_clock += dt
+	if _heal_flash > 0.0:
+		_heal_flash = maxf(0.0, _heal_flash - dt)
+		queue_redraw()
+		_overlay.queue_redraw()
 	_move_hold = maxf(0.0, _move_hold - dt)
 	_moving = move_toward(_moving, 1.0 if _move_hold > 0.0 else 0.0, dt * (14.0 if _move_hold > 0.0 else 7.0))
 	if _windup_t >= 0.0:
@@ -574,9 +582,34 @@ func _draw() -> void:
 	var shadow_scale: float = 1.0 - 0.18 * death
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(shadow_scale, shadow_scale))
 	_draw_shadow(_rig.shadow_radius)
+	if _aura_radius > 0.0 and not is_dying():
+		# One world unit equals one canvas unit. Solid simulation radius, split mint
+		# brackets and plus signs, never the hostile yellow serrated boundary.
+		var mint := Color("92efce").lerp(Color.WHITE, minf(1.0,_heal_flash * 2.0))
+		draw_arc(Vector2.ZERO,_aura_radius,0,TAU,72,Color(0.012,0.11,0.12,0.82),4.5,true)
+		for i: int in 8:
+			var a := i * TAU / 8.0
+			draw_arc(Vector2.ZERO,_aura_radius,a+0.11,a+TAU/8.0-0.11,10,Color(mint,0.78),2.2,true)
+			if i % 2 == 0:
+				var pt := Vector2.from_angle(a)*_aura_radius
+				draw_line(pt-Vector2(4,0),pt+Vector2(4,0),mint,2,true)
+				draw_line(pt-Vector2(0,4),pt+Vector2(0,4),mint,2,true)
 	if elite_affix != &"":
 		EliteMark.draw_aura(self, _rig.shadow_radius, elite_affix, 1.0 - death)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Cosmetic feedback only, admitted by a scoped resolved support event.
+func show_healing() -> void:
+	if not is_dying():
+		_heal_flash = 0.36
+		queue_redraw()
+		if _overlay != null:
+			_overlay.queue_redraw()
+
+
+func support_radius() -> float:
+	return _aura_radius
 
 
 func _draw_shadow(radius: Vector2) -> void:
@@ -587,6 +620,11 @@ func _draw_shadow(radius: Vector2) -> void:
 
 
 func _draw_overlay(canvas: Node2D) -> void:
+	if _heal_flash > 0.0 and not is_dying():
+		var a := clampf(_heal_flash / 0.36,0.0,1.0)
+		var pt := Vector2(0,-_head_top-14-(1.0-a)*12.0)
+		canvas.draw_line(pt-Vector2(6,0),pt+Vector2(6,0),Color(0.58,1,0.81,a),3,true)
+		canvas.draw_line(pt-Vector2(0,6),pt+Vector2(0,6),Color(0.58,1,0.81,a),3,true)
 	var death: float = 0.0
 	if _death_t >= 0.0:
 		death = clampf(_death_t / _anim.clip_length(&"death"), 0.0, 1.0)

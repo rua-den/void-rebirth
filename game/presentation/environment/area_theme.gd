@@ -5,7 +5,9 @@ extends RefCounted
 const MARSH: StringName = &"area_02"
 const QUARRY: StringName = &"area_03"
 const CINDER: StringName = &"area_04"
-const THEMED := [MARSH, QUARRY, CINDER]
+const ABBEY: StringName = &"area_05"
+const AbbeyDressing := preload("res://game/presentation/environment/abbey_dressing.gd")
+const THEMED := [MARSH, QUARRY, CINDER, ABBEY]
 static var _names: Dictionary = {}
 
 
@@ -34,7 +36,9 @@ static func apply(layout: EnvironmentLayout, area_id: StringName) -> void:
 	layout.stains.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout.seed_value * 131 + hash(String(area_id))
-	if area_id == CINDER:
+	if area_id == ABBEY:
+		AbbeyDressing.apply(layout, rng)
+	elif area_id == CINDER:
 		_cinder(layout, rng)
 	elif area_id == MARSH:
 		_marsh(layout, rng)

@@ -123,6 +123,8 @@ static func draw_props(ci: CanvasItem, list: Array[EnvironmentLayout.Prop], low:
 				_draw_reeds(ci, p, low)
 			EnvironmentLayout.Kind.DEAD_TREE:
 				_draw_dead_tree(ci, p)
+			EnvironmentLayout.Kind.BELL_ARCH:
+				preload("res://game/presentation/environment/abbey_dressing.gd").draw_arch(ci, p.foot, p.size, p.height)
 			EnvironmentLayout.Kind.SCAFFOLD:
 				_draw_scaffold(ci, p)
 			EnvironmentLayout.Kind.BLOCKS:

@@ -139,11 +139,12 @@ static func open_chest(row: Dictionary, items: V101ProfileItems, character: Stri
 		diag.add(V101ProfileItems.CODE_FULL, "bounty_service", "chest", "Pack full. The chest stays queued.")
 		return {}
 	var policy: V101W2EquipmentRewards.Policy
-	if chest_id == BountyBoard.FIRST_CLEAR_CHEST + "area_04":
-		if not bool(row["world_progress"]["areas"].get("area_04", {}).get("cleared", false)):
-			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "bounty_service", "chest", "Cinder Steppe clear required.")
+	var clear_area := chest_id.trim_prefix(BountyBoard.FIRST_CLEAR_CHEST)
+	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area in ["area_04", "area_05"]:
+		if not bool(row["world_progress"]["areas"].get(clear_area, {}).get("cleared", false)):
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "bounty_service", "chest", _area_name(clear_area) + " clear required.")
 			return {}
-		policy = V101W2EquipmentRewards.create_cinder_policy(catalog, diag)
+		policy = V101W2EquipmentRewards.create_frontier_policy(StringName(clear_area), catalog, diag)
 	else:
 		policy = V101W2EquipmentRewards.create_policy(V101W2TrialRewardContent.family_weights(),
 			catalog, diag, V101W2WearableContent.slot_weights())

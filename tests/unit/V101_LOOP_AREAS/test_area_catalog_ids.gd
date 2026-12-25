@@ -6,9 +6,9 @@ func test_reserved_ids_and_population() -> void:
 	assert_eq(catalog.areas.size(), 8)
 	for index: int in AreaCatalog.AREA_IDS.size():
 		assert_eq(catalog.areas[index].id, AreaCatalog.AREA_IDS[index])
-	for index: int in 4:
+	for index: int in 5:
 		assert_true(catalog.areas[index].populated)
-	for index: int in range(4, 8):
+	for index: int in range(5, 8):
 		assert_false(catalog.areas[index].populated)
 
 func test_lookup_unknown_is_null() -> void:
@@ -42,7 +42,7 @@ func test_invalid_populated_rows_are_rejected() -> void:
 	area.roster[0] = &"wrong_row"
 	assert_false(catalog.validate().is_valid())
 	var reserved_catalog := AreaCatalog.production()
-	var reserved := reserved_catalog.find(&"area_05")
+	var reserved := reserved_catalog.find(&"area_06")
 	reserved.populated = true
 	assert_false(reserved_catalog.validate().is_valid())
 
@@ -82,6 +82,24 @@ func test_cinder_requires_rank_one_quarry_clear_and_level_thirty() -> void:
 	assert_eq(area.item_tier_at_wave(21), 2)
 	assert_eq(area.item_tier_at_wave(22), 0)
 	assert_true(area.playable)
-	assert_false(catalog.find(&"area_05").playable)
+	assert_true(catalog.find(&"area_05").playable)
+	assert_false(catalog.find(&"area_06").playable)
 	area.rank_gate = &"base"
+	assert_false(catalog.validate().is_valid())
+
+
+func test_abbey_requires_rank_one_ember_clear_level_forty() -> void:
+	var catalog := AreaCatalog.live()
+	var area := catalog.find(&"area_05")
+	assert_eq(area.display_name, "Drowned Abbey")
+	assert_eq([area.rank_gate, area.unlock_min_level, area.unlock_requires_area_id], [&"rank_1", 40, &"area_04"])
+	assert_eq([area.enemy_cap, area.farm_wave, area.boss_wave, area.final_wave], [14, 15, 21, 21])
+	assert_eq([area.miniboss_id, area.miniboss_wave, area.boss_id], [&"drowned_prior", 10, &"abbess_of_tides"])
+	assert_eq(AreaCatalog.miniboss_display_name(area.miniboss_id), "Drowned Prior")
+	assert_eq(AreaCatalog.first_clear_currency(area.id), Vector2i(2000, 400))
+	for wave: int in range(1, 22):
+		assert_eq(area.item_tier_at_wave(wave), 2)
+	assert_eq(area.item_tier_at_wave(22), 0)
+	assert_false(catalog.find(&"area_06").populated)
+	area.miniboss_id = &"coal_warden"
 	assert_false(catalog.validate().is_valid())

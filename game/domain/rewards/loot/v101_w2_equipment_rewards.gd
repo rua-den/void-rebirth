@@ -187,33 +187,60 @@ class Policy extends RefCounted:
 ## An empty slot table is the explicit weapon-only compatibility path.
 static func create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
 		diag: ValidationResult, slots: Array[SlotWeight] = []) -> Policy:
-	return _create_policy(ordered, catalog, diag, slots, false)
+	return _create_policy(ordered, catalog, diag, slots, &"")
 
 
 static func create_cinder_policy(catalog: Dictionary, diag: ValidationResult) -> Policy:
-	return _create_policy(V101W2TrialRewardContent.family_weights(), catalog, diag,
-		V101CinderEquipmentContent.slot_weights(), true)
+	return create_frontier_policy(&"area_04", catalog, diag)
+
+
+static func create_abbey_policy(catalog: Dictionary, diag: ValidationResult) -> Policy:
+	return create_frontier_policy(&"area_05", catalog, diag)
+
+
+static func create_frontier_policy(area: StringName, catalog: Dictionary, diag: ValidationResult) -> Policy:
+	if diag == null or not diag.is_valid():
+		return null
+	var slots: Array[SlotWeight]
+	match area:
+		&"area_04":
+			slots = V101CinderEquipmentContent.slot_weights()
+		&"area_05":
+			slots = V101AbbeyEquipmentContent.slot_weights()
+		_:
+			_problem(diag, String(area), "Unknown frontier equipment pool.")
+			return null
+	return _create_policy(V101W2TrialRewardContent.family_weights(), catalog, diag, slots, area)
+
+
+static func _template_id(area: StringName, key: StringName, wearable: bool) -> StringName:
+	match area:
+		&"area_04":
+			return V101CinderEquipmentContent.template_id(key, wearable)
+		&"area_05":
+			return V101AbbeyEquipmentContent.template_id(key, wearable)
+	return V101W2WearableContent.template_id(key) if wearable else V101W2TrialWeaponDefinitions.schema2_template_id(key)
 
 
 static func _create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
-		diag: ValidationResult, slots: Array[SlotWeight], cinder: bool) -> Policy:
+		diag: ValidationResult, slots: Array[SlotWeight], frontier_area: StringName) -> Policy:
+	var frontier := frontier_area != &""
 	if diag == null or not diag.is_valid():
 		return null
 	if ordered.is_empty() or ordered.size() > V101ItemTemplate.TRIAL_FAMILIES.size():
 		_problem(diag, "family_weights", "Supply a nonempty ordered Base family pool.")
 		return null
 	var policy := Policy.new()
-	policy._frontier_odds = cinder
+	policy._frontier_odds = frontier
 	for row: FamilyWeight in ordered:
 		if (row == null or not V101ItemTemplate.TRIAL_FAMILIES.has(row.family_id)
 				or policy._templates.has(row.family_id) or row.weight <= 0
 				or row.weight > _MAX_POOL_WEIGHT - policy._total):
 			_problem(diag, "family_weights", "Unknown/duplicate family or unbounded/nonpositive weight.")
 			return null
-		var id := V101CinderEquipmentContent.template_id(row.family_id) if cinder \
-			else V101W2TrialWeaponDefinitions.schema2_template_id(row.family_id)
+		var id := _template_id(frontier_area, row.family_id, false)
 		var value: Variant = catalog.get(id)
-		if not value is V101ItemTemplate or not _validate_template(value, id, row.family_id, diag, cinder):
+		if not value is V101ItemTemplate or not _validate_template(value, id, row.family_id, diag, frontier):
 			if diag.is_valid():
 				_problem(diag, String(id), "Complete typed weapon definition required.")
 			return null
@@ -221,7 +248,7 @@ static func _create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
 		policy._weights.append(row.weight)
 		policy._total += row.weight
 		policy._templates[row.family_id] = value.duplicate_template()
-	if not slots.is_empty() and not _bind_slots(policy, slots, catalog, diag, cinder):
+	if not slots.is_empty() and not _bind_slots(policy, slots, catalog, diag, frontier_area):
 		return null
 	policy._families.make_read_only()
 	policy._weights.make_read_only()
@@ -231,7 +258,8 @@ static func _create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
 
 ## The mixed table must name the weapon and every wearable slot exactly once.
 static func _bind_slots(policy: Policy, slots: Array[SlotWeight], catalog: Dictionary,
-		diag: ValidationResult, cinder: bool) -> bool:
+		diag: ValidationResult, frontier_area: StringName) -> bool:
+	var frontier := frontier_area != &""
 	for row: SlotWeight in slots:
 		if (row == null or not V101ItemTemplate.SLOT_ORDER.has(row.slot_id)
 				or policy._slots.has(row.slot_id) or row.weight <= 0
@@ -239,10 +267,9 @@ static func _bind_slots(policy: Policy, slots: Array[SlotWeight], catalog: Dicti
 			_problem(diag, "slot_weights", "Unknown/duplicate slot or unbounded/nonpositive weight.")
 			return false
 		if row.slot_id != &"weapon":
-			var id := V101CinderEquipmentContent.template_id(row.slot_id, true) if cinder \
-				else V101W2WearableContent.template_id(row.slot_id)
+			var id := _template_id(frontier_area, row.slot_id, true)
 			var value: Variant = catalog.get(id)
-			if not value is V101ItemTemplate or not _validate_wearable(value, id, row.slot_id, diag, cinder):
+			if not value is V101ItemTemplate or not _validate_wearable(value, id, row.slot_id, diag, frontier):
 				if diag.is_valid():
 					_problem(diag, String(id), "Complete typed wearable definition required.")
 				return false
@@ -302,12 +329,12 @@ static func _quality_weights(group: StringName) -> Array[int]:
 
 
 static func _validate_template(template: V101ItemTemplate, id: StringName, family: StringName,
-		diag: ValidationResult, cinder: bool) -> bool:
-	var expected_rank := &"rank_1" if cinder else &"base"
-	var expected_class: StringName = V101ItemTemplate.FAMILY_CLASSES[family] if cinder else &"base"
+		diag: ValidationResult, frontier: bool) -> bool:
+	var expected_rank := &"rank_1" if frontier else &"base"
+	var expected_class: StringName = V101ItemTemplate.FAMILY_CLASSES[family] if frontier else &"base"
 	if (template.template_id != id or template.roll_schema_version != V101ItemTemplate.ROLL_SCHEMA_V2
 			or template.slot_id != &"weapon" or template.weapon_family_id != family
-			or template.tier != (V101CinderEquipmentContent.TIER if cinder else 1)
+			or template.tier != (V101TierTwoEquipmentContent.TIER if frontier else 1)
 			or template.min_class_rank != expected_rank or template.min_character_level > 30
 			or not template.class_eligibility.has(expected_class)
 			or template.allowed_quality_ids.size() != _QUALITY_IDS.size()
@@ -323,16 +350,16 @@ static func _validate_template(template: V101ItemTemplate, id: StringName, famil
 
 
 static func _validate_wearable(template: V101ItemTemplate, id: StringName, slot: StringName,
-		diag: ValidationResult, cinder: bool) -> bool:
+		diag: ValidationResult, frontier: bool) -> bool:
 	var classes := V101ItemTemplate.CLASSES.duplicate()
-	if cinder:
+	if frontier:
 		classes.erase(&"base")
 	if (template.template_id != id or template.roll_schema_version != V101ItemTemplate.ROLL_SCHEMA_V2
 			or template.category != &"equipment" or template.slot_id != slot
 			or template.weapon_family_id != &""
-			or template.tier != (V101CinderEquipmentContent.TIER if cinder else V101W2WearableContent.TIER)
-			or template.min_class_rank != (&"rank_1" if cinder else &"base")
-			or template.min_character_level != (V101CinderEquipmentContent.LEVEL if cinder else V101W2WearableContent.LEVEL)
+			or template.tier != (V101TierTwoEquipmentContent.TIER if frontier else V101W2WearableContent.TIER)
+			or template.min_class_rank != (&"rank_1" if frontier else &"base")
+			or template.min_character_level != (V101TierTwoEquipmentContent.LEVEL if frontier else V101W2WearableContent.LEVEL)
 			or template.class_eligibility.size() != classes.size()
 			or template.allowed_quality_ids.size() != _QUALITY_IDS.size()
 			or template.main_roll_rules.size() + template.affix_rules.size() > _MAX_RULES_PER_TEMPLATE):

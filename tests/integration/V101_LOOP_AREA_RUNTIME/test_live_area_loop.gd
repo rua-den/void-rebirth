@@ -105,8 +105,9 @@ func test_live_catalog_plays_populated_areas_with_their_own_waves_and_bosses() -
 		if area.playable:
 			rows.append([area.id, area.unlock_min_level, area.final_wave, area.farm_wave, area.boss_display_name])
 	assert_eq(rows, [[&"area_01", 1, 30, 20, "Hollow Warden"], [&"area_02", 10, 21, 15, "Mire Matron"],
-		[&"area_03", 20, 21, 15, "Quarry Colossus"], [&"area_04", 30, 21, 15, "Ember Khan"]])
-	for id: StringName in [&"hollow_warden", &"mire_matron", &"quarry_colossus", &"ember_khan"]:
+		[&"area_03", 20, 21, 15, "Quarry Colossus"], [&"area_04", 30, 21, 15, "Ember Khan"],
+		[&"area_05", 40, 21, 15, "Abbess of Tides"]])
+	for id: StringName in [&"hollow_warden", &"mire_matron", &"quarry_colossus", &"ember_khan", &"abbess_of_tides"]:
 		assert_true(AutoSkillPolicy.is_boss(id), String(id))
 		assert_ne(AreaCatalog.boss_display_name(id), "")
 	assert_false(AutoSkillPolicy.is_boss(&"brute"))

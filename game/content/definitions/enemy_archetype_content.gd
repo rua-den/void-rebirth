@@ -4,7 +4,7 @@ extends RefCounted
 ## Data and detached spawn construction only; no movement, action or damage authority.
 ## Area 01 keeps its stock rows (V101W1BattleContent) and is not served here.
 
-const AREA_IDS: Array[StringName] = [&"area_02", &"area_03", &"area_04"]
+const AREA_IDS: Array[StringName] = [&"area_02", &"area_03", &"area_04", &"area_05"]
 const MAX_ORDINARY_WAVE: int = 20
 const FIXTURE_LABEL: StringName = &"v101_loop_archetype"
 
@@ -38,6 +38,22 @@ const _NEW_ROWS: Dictionary = {
 	&"coal_warden": {"group": &"large", "xp_x100": 150, "max_hp": 160, "patk": 22, "matk": 18,
 		"pdef": 4, "mdef": 4, "move_speed": 43.0, "radius": 28.0, "range": 39.0,
 		"interval_ticks": 105, "windup_ticks": 24, "channel": DamageRequest.PHYSICAL},
+	&"totem": {"group": &"large", "xp_x100": 150, "max_hp": 80, "patk": 0, "matk": 0,
+		"pdef": 3, "mdef": 3, "move_speed": 0.0, "radius": 16.0, "range": 0.0,
+		"interval_ticks": 120, "windup_ticks": 0, "channel": DamageRequest.MAGIC, "passive": true},
+	&"bell_ringer": {"group": &"large", "xp_x100": 150, "max_hp": 110, "patk": 0, "matk": 18,
+		"pdef": 2, "mdef": 3, "move_speed": 46.0, "radius": 18.0, "range": 42.0,
+		"interval_ticks": 140, "windup_ticks": 45, "channel": DamageRequest.MAGIC,
+		"coefficient_bps": 14000, "blast_radius": 76.0},
+	&"undertow": {"group": &"large", "xp_x100": 150, "max_hp": 85, "patk": 0, "matk": 14,
+		"pdef": 1, "mdef": 3, "move_speed": 52.0, "radius": 14.0, "range": 170.0,
+		"interval_ticks": 120, "windup_ticks": 40, "channel": DamageRequest.MAGIC,
+		"coefficient_bps": 12000, "line": Vector2(200.0, 48.0), "slow_bps": 2000, "slow_ticks": 90,
+		"hold_range": {"preferred_min": 125.0, "preferred_max": 165.0, "retreat_below": 95.0,
+			"retreat_limit_ticks": 40, "engage_radius": 190.0}},
+	&"drowned_prior": {"group": &"large", "xp_x100": 150, "max_hp": 180, "patk": 16, "matk": 18,
+		"pdef": 4, "mdef": 5, "move_speed": 43.0, "radius": 28.0, "range": 40.0,
+		"interval_ticks": 105, "windup_ticks": 24, "channel": DamageRequest.PHYSICAL},
 }
 const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"small", 100],
 	&"brute": [&"large", 150]}
@@ -46,6 +62,11 @@ const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"sma
 ## True for every ordinary archetype that has a data row (stock or new).
 static func has_archetype(archetype_id: StringName) -> bool:
 	return archetype_id == &"splitter_child" or _NEW_ROWS.has(archetype_id) or _STOCK_GROUPS.has(archetype_id)
+
+
+## Passive support identity is authored, not inferred from zero ATK (minimum damage is one).
+static func is_passive(archetype_id: StringName) -> bool:
+	return bool(_NEW_ROWS.get(archetype_id, {}).get("passive", false))
 
 
 ## Detached level-1 row before area multipliers; empty for an unknown archetype.
@@ -115,6 +136,9 @@ static func spawn(area_id: StringName, archetype_id: StringName, position: Vecto
 	if not frontal.is_empty():
 		result.frontal_reduction_bps = frontal["reduction_bps"]
 		result.frontal_arc_degrees = frontal["arc_degrees"]
+	result.passive_enemy = row.get("passive", false)
+	if result.passive_enemy:
+		return result
 	var action := _action(archetype_id, row)
 	result.normal_action_id = action.action_id
 	result.action_definitions = [action]
@@ -168,6 +192,7 @@ static func hold_ranges() -> Dictionary:
 		if row.has("hold_range"):
 			result[archetype_id] = (row["hold_range"] as Dictionary).duplicate(true)
 			result[archetype_id]["windup_ticks"] = row["windup_ticks"]
+	result.merge(AreaBossContent.hold_ranges())
 	return result
 
 
@@ -178,6 +203,7 @@ static func _action(archetype_id: StringName, row: Dictionary) -> ActionDef:
 	action.cooldown_group = action.action_id
 	action.range_units = row["range"]
 	action.damage_channel = row["channel"]
+	action.coefficient_bps = row.get("coefficient_bps", StatRegistry.BPS)
 	action.windup_ticks = row["windup_ticks"]
 	action.recovery_ticks = int(row["interval_ticks"]) - action.windup_ticks
 	action.cooldown_ticks = row["interval_ticks"]
@@ -188,6 +214,16 @@ static func _action(archetype_id: StringName, row: Dictionary) -> ActionDef:
 		action.area_max_targets = 8
 		action.area_locks_movement = true
 		action.recovery_ticks = 20
+	if row.has("line"):
+		var line: Vector2 = row["line"]
+		action.delivery_kind = ActionDef.INSTANT
+		action.area_shape = ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, line.x, line.y)
+		action.area_center_source = true
+		action.area_max_targets = 8
+		action.area_locks_movement = true
+		action.recovery_ticks = 20
+	if row.has("slow_bps"):
+		action.statuses.append(StatusDef.create(StatusDef.SLOW, row["slow_bps"], row["slow_ticks"]))
 	var projectile: Dictionary = row.get("projectile", {})
 	if not projectile.is_empty():
 		action.delivery_kind = ActionDef.PROJECTILE

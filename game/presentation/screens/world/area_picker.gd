@@ -130,10 +130,11 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		lock.offset_left = lock.offset_right - 34.0
 		lock.offset_bottom = lock.offset_top + 34.0
 		card.add_child(lock)
-	if id == "area_04":
-		card.tooltip_text = "Tier 2 · Cinderforged Plate and Ashguard Greaves favored"
+	var targets := favored_drop_names(StringName(id))
+	if not targets.is_empty():
+		card.tooltip_text = "Tier 2 · " + targets.replace(" / ", " and ") + " favored"
 		if state == &"selected":
-			var target := widgets.styled_label("T2  ·  Cinderforged Plate / Ashguard Greaves", &"MutedLabel")
+			var target := widgets.styled_label("T2  ·  " + targets, &"MutedLabel")
 			target.name = "TargetDrop"
 			target.add_theme_color_override("font_color", Color("ffe8c6"))
 			target.add_theme_color_override("font_outline_color", Color("201821"))
@@ -159,6 +160,19 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		line.offset_bottom = -8.0
 		card.add_child(line)
 	return card
+
+
+## Render the labels from the same favored slots that author the live loot weights.
+static func favored_drop_names(id: StringName) -> String:
+	var labels := PackedStringArray()
+	match id:
+		&"area_04":
+			for slot: StringName in V101CinderEquipmentContent.FAVORED_SLOTS:
+				labels.append(V101CinderEquipmentContent.display_name(V101CinderEquipmentContent.template_id(slot, true)))
+		&"area_05":
+			for slot: StringName in V101AbbeyEquipmentContent.FAVORED_SLOTS:
+				labels.append(V101AbbeyEquipmentContent.display_name(V101AbbeyEquipmentContent.template_id(slot, true)))
+	return " / ".join(labels)
 
 
 ## Level band and boss from the authored catalog, progress only from what the row carries.

@@ -44,6 +44,8 @@ var _sorted_ids_cache: Array[int] = []
 var _sorted_ids_dirty: bool = true
 var _pending_stat_changes: Array[StatChangeCommand] = []
 var _pending_boundary_actions: Array[Dictionary] = []
+## Detached terminal identities from explicit removal between host steps, bounded by live flights.
+var _pending_source_retirements: Array[ActionInstance] = []
 var _sources: Array[IntentSource] = []
 # Attempt-wide contract: legacy AttackPhase and typed scheduler/delivery are mutually exclusive.
 var _typed_attempt: bool = false
@@ -136,6 +138,7 @@ func stop() -> void:
 	_pending_attack_actors.clear()
 	_pending_stat_changes.clear()
 	_pending_boundary_actions.clear()
+	_pending_source_retirements.clear()
 	_sources.clear()
 	_bound_actions.clear()
 	_normal_actions.clear()
@@ -157,7 +160,8 @@ func bookkeeping_sizes() -> Dictionary:
 		"typed_release_sources": _delivery.retained_source_count() if _delivery != null else 0,
 		"typed_flights": _delivery.flight_count() if _delivery != null else 0,
 		"last_sequence": _last_sequence.size(),
-		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size() + _pending_boundary_actions.size(),
+		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size()
+			+ _pending_boundary_actions.size() + _pending_source_retirements.size(),
 	}
 
 
@@ -232,6 +236,9 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	if not spawn_check.is_valid():
 		diagnostics.merge(spawn_check)
 		return null
+	if spawn.passive_enemy and not _typed_attempt:
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "passive_enemy", "Passive support requires typed combat.")
+		return null
 	if spawn.effective_primary != null and (not _typed_attempt or spawn.team != Combatant.Team.PLAYER):
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
 			"Effective-primary admission is reserved for trusted typed player spawns.")
@@ -260,8 +267,8 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		definitions = _validate_bound_actions(spawn, diagnostics)
 		if not diagnostics.is_valid():
 			return null
-		var bound_normal: ActionDef = definitions[spawn.normal_action_id]
-		if spawn.effective_primary != null and spawn.effective_primary.family_id() != bound_normal.origin_family_id:
+		var bound_normal: ActionDef = definitions.get(spawn.normal_action_id)
+		if spawn.effective_primary != null and (bound_normal == null or spawn.effective_primary.family_id() != bound_normal.origin_family_id):
 			diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
 				"Effective-primary family must match the admitted normal action.")
 			return null
@@ -302,9 +309,9 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 			for row: TypedStatContribution in spawn.persistent_contributions:
 				kept.append(row.duplicate_contribution())
 			_persistent_rows[ref.actor_id] = kept
-		var normal: ActionDef = definitions[spawn.normal_action_id]
+		var normal: ActionDef = definitions.get(spawn.normal_action_id)
 		combatant.move_speed = state.final_stats().move_speed
-		combatant.attack_range = normal.range_units
+		combatant.attack_range = normal.range_units if normal != null else 0.0
 	_combatants[_next_actor_id] = combatant
 	_sorted_ids_dirty = true
 	_next_actor_id += 1
@@ -321,7 +328,7 @@ func _validate_bound_actions(spawn: ActorSpawn, diag: ValidationResult) -> Dicti
 	if not spawn.contributions.is_empty():
 		diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "spawn", "Legacy contributions in typed attempt.")
 		return {}
-	return _detach_bound_actions(spawn.action_definitions, spawn.normal_action_id, spawn.team, diag)
+	return {} if spawn.passive_enemy else _detach_bound_actions(spawn.action_definitions, spawn.normal_action_id, spawn.team, diag)
 
 
 func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, team: Combatant.Team,
@@ -358,7 +365,7 @@ func remove_actor(ref: ActorRef) -> bool:
 	_combatants.erase(ref.actor_id)
 	_sorted_ids_dirty = true
 	_last_sequence.erase(ref.actor_id)
-	_forget_typed_actor(ref)
+	_pending_source_retirements.append_array(_forget_typed_actor(ref))
 	return true
 
 
@@ -371,6 +378,46 @@ func heal_actor(ref: ActorRef, amount: int) -> int:
 	if combatant == null:
 		return 0
 	return combatant.state.heal(amount)
+
+
+## N10. Called once after committed impacts/deaths by the encounter driver.
+## This authority emits a pulse even when no ally needs HP, and only actual
+## clamped healing deltas for surviving recipients. No duplicate pulse per actor/tick.
+func heal_friendly_area(result: StepResult, source: ActorRef, action_id: StringName,
+		radius: float, ally_bps: int, boss_bps: int) -> void:
+	var caster := _find(source)
+	if (not _typed_attempt or _dispatch_depth != 1 or result == null or result.generation != _generation
+			or result.attempt_id != _attempt_id or result.tick + 1 != _tick
+			or caster == null or not caster.is_alive() or radius <= 0.0
+			or ally_bps <= 0 or ally_bps > StatRegistry.BPS or boss_bps <= 0 or boss_bps > StatRegistry.BPS):
+		return
+	for event: SimEvent in result.events:
+		if event.type == SimEvent.FRIENDLY_HEAL_PULSE and event.actor.equals(source):
+			return
+	var pulse := SimEvent.create(SimEvent.FRIENDLY_HEAL_PULSE, _next_event_id, result.tick, source,
+		ActorRef.none(), 0, _attempt_id, _character_id)
+	pulse.typed = true
+	pulse.action_def_id = action_id
+	pulse.area_shape = ImpactShape.circle(caster.position, radius)
+	pulse.area_impact_tick = result.tick
+	result.events.append(pulse)
+	_next_event_id += 1
+	for id: int in _sorted_ids():
+		var body: Combatant = _combatants[id]
+		if (body.team != caster.team or id == source.actor_id or not body.is_alive()
+				or not TargetSelector.within_reach(caster.position, body.position, radius)):
+			continue
+		var bps := boss_bps if AreaCatalog.is_boss_id(body.definition_id) else ally_bps
+		@warning_ignore("integer_division")
+		var applied := heal_actor(body.actor(), body.state.max_hp() * bps / StatRegistry.BPS)
+		if applied <= 0:
+			continue
+		var healed := SimEvent.create(SimEvent.ALLY_HEALED, _next_event_id, result.tick, source,
+			body.actor(), applied, _attempt_id, _character_id)
+		healed.typed = true
+		healed.action_def_id = action_id
+		result.events.append(healed)
+		_next_event_id += 1
 
 
 ## Updates enemy movement and attack cadence at the D15-j enrage transition.
@@ -437,7 +484,7 @@ func acquire_target(actor: ActorRef, policy: TargetPolicy) -> ActorRef:
 	var combatant: Combatant = _find(actor)
 	if combatant == null or not combatant.is_alive() or policy == null:
 		return ActorRef.none()
-	if policy.mode == TargetPolicy.Mode.ANY:
+	if policy.mode == TargetPolicy.Mode.ANY and (combatant.team != Combatant.Team.PLAYER or not _typed_attempt):
 		var current := _find(combatant.target)
 		if current != null and current.team != combatant.team and current.is_alive():
 			return combatant.target.duplicate_ref()
@@ -454,7 +501,24 @@ func acquire_target(actor: ActorRef, policy: TargetPolicy) -> ActorRef:
 				combatant.position, cast_reach)
 		TargetPolicy.Mode.REACH:
 			eligible = TargetSelector.eligible_within_reach(combatant.position, combatant.attack_range, candidates, combatant.state.uses_typed_stats())
-	var chosen: ActorRef = TargetSelector.select(combatant.target, combatant.position, eligible)
+	# A healing support overrides sticky selection only if it is already eligible.
+	# Covering the current victim also counts, so ranged idle cannot stall outside
+	# the aura while that victim gets healed indefinitely.
+	var preferred: Array[TargetCandidate] = []
+	if _typed_attempt and combatant.team == Combatant.Team.PLAYER:
+		var current := _find(combatant.target)
+		for candidate: TargetCandidate in eligible:
+			var other := _find(candidate.actor)
+			var aura := AreaBossContent.heal_radius(other.definition_id)
+			if aura > 0.0 and (TargetSelector.within_reach(combatant.position, candidate.position, aura)
+					or (current != null and TargetSelector.within_reach(current.position, candidate.position, aura))):
+				preferred.append(candidate)
+	var chosen: ActorRef
+	if preferred.is_empty():
+		chosen = TargetSelector.select(combatant.target, combatant.position, eligible)
+	else:
+		var nearest := TargetSelector.nearest(combatant.position, preferred)
+		chosen = nearest.actor.duplicate_ref()
 	combatant.target = chosen
 	return chosen.duplicate_ref()
 
@@ -672,7 +736,9 @@ func queue_stat_change_v101(actor: ActorRef, level: int,
 		if normal_cadence_ticks < 1 or combatant.team != Combatant.Team.ENEMY:
 			return IntentRejection.INVALID_PAYLOAD
 		var definitions: Dictionary = _bound_actions[actor.actor_id]
-		var current: ActionDef = definitions[_normal_actions[actor.actor_id]]
+		var current: ActionDef = definitions.get(_normal_actions[actor.actor_id])
+		if current == null:
+			return IntentRejection.INVALID_PAYLOAD
 		var replacement := current.duplicate_def()
 		replacement.cooldown_ticks = normal_cadence_ticks
 		# A short authored recovery stays short; a full-interval one follows the cadence.
@@ -1170,10 +1236,11 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 	return event
 
 
-func _forget_typed_actor(actor: ActorRef) -> void:
+func _forget_typed_actor(actor: ActorRef) -> Array[ActionInstance]:
+	var cancelled: Array[ActionInstance] = []
 	if _typed_attempt:
 		_scheduler.forget_actor(actor)
-		_delivery.forget_source(actor)
+		cancelled = _delivery.forget_source(actor)
 		_autocast.forget_actor(actor)
 		_bound_actions.erase(actor.actor_id)
 		_normal_actions.erase(actor.actor_id)
@@ -1182,6 +1249,7 @@ func _forget_typed_actor(actor: ActorRef) -> void:
 		for index: int in range(_landed_statuses.size() - 1, -1, -1):
 			if _landed_statuses[index].actor_id == actor.actor_id:
 				_landed_statuses.remove_at(index)
+	return cancelled
 
 
 func _phase_commands(result: StepResult) -> void:
@@ -1200,6 +1268,8 @@ func _phase_commands(result: StepResult) -> void:
 			if change.accepted and command.typed_normal_action != null:
 				var definitions: Dictionary = _bound_actions[command.actor.actor_id]
 				definitions[command.typed_normal_action.action_id] = command.typed_normal_action
+				# The hold-range controller consumes the same committed normal cadence.
+				combatant.attack_interval_ticks = command.typed_normal_action.cooldown_ticks
 		else:
 			change = combatant.state.change_stat_inputs(command.level, command.contributions)
 		if not change.accepted:
@@ -1232,11 +1302,11 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 		if combatant.is_alive():
 			if _typed_attempt:
 				var definitions: Dictionary = _bound_actions[id]
-				var normal: ActionDef = definitions[_normal_actions[id]]
+				var normal: ActionDef = definitions.get(_normal_actions[id])
 				combatant.move_speed = combatant.state.final_stats().move_speed
 				if not _statuses.is_empty() and _statuses.has(id):
 					combatant.move_speed *= (_statuses[id] as ActorStatuses).move_speed_factor()
-				combatant.cooldown_ticks = maxi(0, _scheduler.cooldown_ready_tick(combatant.actor(), normal.cooldown_group) - _tick)
+				combatant.cooldown_ticks = maxi(0, _scheduler.cooldown_ready_tick(combatant.actor(), normal.cooldown_group) - _tick) if normal != null else 0
 			else:
 				combatant.cooldown_ticks = maxi(0, combatant.cooldown_ticks - 1)
 	# A ready equipped active takes the pending slot before the controllers can queue a new
@@ -1349,6 +1419,8 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
 	var bursting: Array[Combatant] = []
+	var cancelled: Array[ActionInstance] = _pending_source_retirements.duplicate()
+	_pending_source_retirements.clear()
 	for death: DeathEvent in ActorCombatState.resolve_deaths(states, _tick, _next_event_id):
 		var event := SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor,
 			ActorRef.none(), 0, _attempt_id, _character_id)
@@ -1373,8 +1445,13 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 		_combatants.erase(death.actor.actor_id)
 		_sorted_ids_dirty = true
 		_last_sequence.erase(death.actor.actor_id)
-		_forget_typed_actor(death.actor)
+		cancelled.append_array(_forget_typed_actor(death.actor))
 	if _typed_attempt:
+		# Death events have preassigned consecutive IDs. Publish retirement
+		# terminals after that batch, never interleave and reuse an event ID.
+		cancelled.sort_custom(ActionInstance.before)
+		for action: ActionInstance in cancelled:
+			_emit_action_event(result, SimEvent.ACTION_MISSED, action).miss_reason = ActionDelivery.SOURCE_RETIRED
 		_phase_death_impacts(result, bursting)
 	if _dispatch_depth == 1:
 		_retired_w2_player = null if ambiguous else retired

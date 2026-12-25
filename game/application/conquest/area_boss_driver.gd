@@ -12,6 +12,9 @@ var _ability_due: int = 0
 var _ability_index: int = 0
 var _secondary_due: int = 0
 var _summoned_by_action: Dictionary[StringName, int] = {}
+## Only live or queued summon identities; dead entries are pruned on each cap query.
+var _live_summons: Dictionary = {}
+var _spawned_tick: int = 0
 var _cadence: int = 0
 var _applied_cadence: int = 0
 var _enrage_stacks: int = 0
@@ -22,10 +25,11 @@ var _guard_ids: Array[StringName] = []
 var _add_counter: int = 0
 
 
-func start(record: Dictionary, boss_ref: ActorRef) -> void:
+func start(record: Dictionary, boss_ref: ActorRef, spawned_tick: int = 0) -> void:
 	reset()
 	_record = record.duplicate(true)
 	boss = boss_ref.duplicate_ref()
+	_spawned_tick = spawned_tick
 	_cadence = _record["interval_ticks"]
 	_applied_cadence = _cadence
 
@@ -39,6 +43,8 @@ func reset() -> void:
 	_ability_index = 0
 	_secondary_due = 0
 	_summoned_by_action.clear()
+	_live_summons.clear()
+	_spawned_tick = 0
 	_enrage_stacks = 0
 	_exposed_from = -1
 	_exposed = {}
@@ -50,11 +56,12 @@ func reset() -> void:
 ## One pre-spawn step of an authored boss fight, starting it on first sight of the boss.
 ## Returns the adds to enqueue.
 func drive(boss_id: StringName, boss_ref: ActorRef, session: CombatSession, result: StepResult,
-		player: ActorRef, wave: int) -> Array[WaveEntry]:
+		player: ActorRef, wave: int, reserve_id: Callable = Callable()) -> Array[WaveEntry]:
 	if not is_active():
 		start(AreaBossContent.record(boss_id), boss_ref)
 	return step(session.host(), result, player, wave,
-		func(spawn_id: StringName) -> ActorRef: return session.spawner().actor_for(spawn_id))
+		func(spawn_id: StringName) -> ActorRef: return session.spawner().actor_for(spawn_id),
+		session.spawner().pending_ids(), reserve_id)
 
 
 func is_active() -> bool:
@@ -72,10 +79,17 @@ func is_exposed(tick: int) -> bool:
 
 ## Returns the adds to schedule now. `actor_of` maps a spawn id to its actor.
 func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
-		actor_of: Callable) -> Array[WaveEntry]:
+		actor_of: Callable, pending_ids: Array[StringName] = [], reserve_id: Callable = Callable()) -> Array[WaveEntry]:
 	var adds: Array[WaveEntry] = []
 	var state := host.actor_state(boss)
 	if not is_active() or state == null or not state.is_alive():
+		return adds
+	var support: Dictionary = _record.get("support_pulse", {})
+	if not support.is_empty():
+		var elapsed := result.tick + 1 - _spawned_tick
+		if elapsed > 0 and elapsed % int(support["every_ticks"]) == 0:
+			host.heal_friendly_area(result, boss, support["action_id"], support["radius"],
+				support["ally_bps"], support["boss_bps"])
 		return adds
 	_fight_ticks += 1
 	_watch_exposed(result)
@@ -87,13 +101,18 @@ func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
 	if _record.has("max_hp"):
 		_update_stats(host, state)
 		_update_mitigation(host, result.tick, actor_of, adds)
-	_collect_reinforcements(result, wave, adds)
+	_collect_reinforcements(host, player, result, wave, adds, actor_of, pending_ids, reserve_id)
+	var queued := pending_ids.duplicate()
+	for entry: WaveEntry in adds:
+		if entry.spawn_id != &"":
+			queued.append(entry.spawn_id)
 	if _phase >= 0:
-		_request_ability(host, player, phases[_phase])
+		_request_ability(host, player, phases[_phase], actor_of, queued)
 	return adds
 
 
-func _request_ability(host: SimulationHost, player: ActorRef, phase_data: Dictionary) -> void:
+func _request_ability(host: SimulationHost, player: ActorRef, phase_data: Dictionary,
+		actor_of: Callable, pending_ids: Array[StringName]) -> void:
 	var secondary: Dictionary = phase_data.get("secondary", {})
 	var primary_ready := _fight_ticks >= _ability_due
 	var secondary_ready := not secondary.is_empty() and _fight_ticks >= _secondary_due
@@ -103,7 +122,7 @@ func _request_ability(host: SimulationHost, player: ActorRef, phase_data: Dictio
 		if _request_secondary(host, player, secondary) != IntentRejection.OUT_OF_REACH:
 			return
 		secondary_ready = false
-	if primary_ready and _request_primary(host, player, phase_data) != IntentRejection.OUT_OF_REACH:
+	if primary_ready and _request_primary(host, player, phase_data, actor_of, pending_ids) != IntentRejection.OUT_OF_REACH:
 		return
 	if secondary_ready:
 		_request_secondary(host, player, secondary)
@@ -116,11 +135,16 @@ func _request_secondary(host: SimulationHost, player: ActorRef, secondary: Dicti
 	return outcome
 
 
-func _request_primary(host: SimulationHost, player: ActorRef, phase_data: Dictionary) -> StringName:
+func _request_primary(host: SimulationHost, player: ActorRef, phase_data: Dictionary,
+		actor_of: Callable, pending_ids: Array[StringName]) -> StringName:
 	var ability: Variant = phase_data["ability"]
 	var action_id: StringName = ability[_ability_index % ability.size()] if ability is Array else ability
 	var summon: Dictionary = _record["actions"][action_id].get("summon", {})
-	var exhausted: bool = not summon.is_empty() and _summoned_by_action.get(action_id, 0) >= int(summon["limit"])
+	var exhausted := false
+	if summon.has("live_limit"):
+		exhausted = _live_count(host, action_id, actor_of, pending_ids) >= int(summon["live_limit"])
+	elif not summon.is_empty():
+		exhausted = _summoned_by_action.get(action_id, 0) >= int(summon["limit"])
 	var outcome := &"" if exhausted else host.request_scripted_action(boss, player, action_id)
 	if outcome == &"":
 		_ability_index += 1
@@ -128,13 +152,30 @@ func _request_primary(host: SimulationHost, player: ActorRef, phase_data: Dictio
 	return outcome
 
 
-func _collect_reinforcements(result: StepResult, wave: int, adds: Array[WaveEntry]) -> void:
+func _live_count(host: SimulationHost, action_id: StringName, actor_of: Callable,
+		pending_ids: Array[StringName]) -> int:
+	var kept: Array[StringName] = []
+	for spawn_id: StringName in _live_summons.get(action_id, []):
+		var state := host.actor_state(actor_of.call(spawn_id))
+		if (state != null and state.is_alive()) or pending_ids.has(spawn_id):
+			kept.append(spawn_id)
+	_live_summons[action_id] = kept
+	return kept.size()
+
+
+func _collect_reinforcements(host: SimulationHost, player: ActorRef, result: StepResult,
+		wave: int, adds: Array[WaveEntry], actor_of: Callable, pending_ids: Array[StringName],
+		reserve_id: Callable) -> void:
 	for event: SimEvent in result.events:
 		if event.type != SimEvent.AREA_UTILITY_RELEASED or not event.actor.equals(boss):
 			continue
 		var action: Dictionary = _record["actions"].get(event.action_def_id, {})
 		var group: Dictionary = action.get("summon", {})
 		if group.is_empty():
+			continue
+		if group.has("live_limit"):
+			_collect_live_summons(host, player, event.action_def_id, group, wave, adds,
+				actor_of, pending_ids, reserve_id)
 			continue
 		var count: int = _summoned_by_action.get(event.action_def_id, 0)
 		var amount := mini(int(group["count"]), int(group["limit"]) - count)
@@ -143,6 +184,38 @@ func _collect_reinforcements(result: StepResult, wave: int, adds: Array[WaveEntr
 			entry.rewardless = true
 			adds.append(entry)
 		_summoned_by_action[event.action_def_id] = count + amount
+
+
+func _collect_live_summons(host: SimulationHost, player: ActorRef, action_id: StringName,
+		group: Dictionary, wave: int, adds: Array[WaveEntry], actor_of: Callable,
+		pending_ids: Array[StringName], reserve_id: Callable) -> void:
+	if not reserve_id.is_valid():
+		return
+	var count := _live_count(host, action_id, actor_of, pending_ids)
+	var amount := mini(int(group["count"]), int(group["live_limit"]) - count)
+	var owner := host.actor_snapshot(boss)
+	var hero := host.actor_snapshot(player)
+	if owner == null or hero == null:
+		return
+	var tangent := hero.actor.position.direction_to(owner.actor.position).orthogonal()
+	if tangent.is_zero_approx():
+		tangent = Vector2.UP
+	var first_side := -1.0
+	if count == 1:
+		var existing: Array = _live_summons[action_id]
+		var sibling := host.actor_snapshot(actor_of.call(existing[0]))
+		if sibling != null and (sibling.actor.position - owner.actor.position).dot(tangent) < 0.0:
+			first_side = 1.0
+	for index: int in amount:
+		var id: StringName = reserve_id.call()
+		var entry := WaveEntry.create(id, group["archetype_id"], group.get("scale_wave", wave))
+		entry.rewardless = true
+		entry.bypass_cap = _record.has("max_hp")
+		# The spawner chooses the nearest eligible stationary placement to this
+		# preferred boss-side point using the player's actual position on placement.
+		entry.position = owner.actor.position + tangent * 72.0 * (first_side if index == 0 else -first_side)
+		adds.append(entry)
+		_live_summons[action_id].append(id)
 
 
 func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:

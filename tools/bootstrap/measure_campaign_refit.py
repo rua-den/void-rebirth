@@ -13,6 +13,9 @@ def main() -> None:
     ap.add_argument("output", type=Path, help="Fresh external or artifacts/ evidence directory")
     ap.add_argument("--engine")
     ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--area", type=int, choices=(4, 5, 6), default=4)
+    ap.add_argument("--job", choices=("warrior", "archer", "wizard", "brawler", "assassin"), default="warrior")
+    ap.add_argument("--level", type=int, help="Default: area entry level")
     args = ap.parse_args()
     out = args.output.resolve()
     if out.is_relative_to(ROOT) and not out.is_relative_to(ROOT / "artifacts"):
@@ -21,7 +24,8 @@ def main() -> None:
     try:
         run.preflight(args.engine)
         run.clean_import()
-        run.env["CAMPAIGN_SEED"] = str(args.seed)
+        run.env.update(CAMPAIGN_SEED=str(args.seed), CAMPAIGN_AREA=str(args.area),
+                       CAMPAIGN_JOB=args.job, CAMPAIGN_LEVEL=str(args.level or (args.area * 10 - 10)))
         junit = out / "refit.xml"
         result = run.command("refit", [run.engine, "--headless", "--path", str(run.project), "-s",
             "addons/gut/gut_cmdln.gd", "-gconfig=", "-gtest=res://" + PROBE, "-gexit",
@@ -37,6 +41,9 @@ def main() -> None:
         if len(rows) != 1 or rows[0]["status"] not in {"refit_played","not_needed_already_clear","no_legal_drop"}:
             raise ValueError("Missing unique supported ending")
         row = rows[0] | {"candidate_sha": run.report["head_sha"]}
+        if (row["area"], row["job"], row["entry_level"], row["seed"]) != (
+                args.area, args.job, args.level or (args.area * 10 - 10), args.seed):
+            raise ValueError("Refit fixture did not match requested cell")
         if row["status"] == "refit_played" and (not row["worn_from_first"] or row["attempt_after"] <= row["attempt_before"]):
             raise ValueError("No witnessed equipment upgrade or new attempt")
         (out / "refit.json").write_text(json.dumps(row, indent=2)+"\n")

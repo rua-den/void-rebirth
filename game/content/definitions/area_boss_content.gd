@@ -81,8 +81,46 @@ const _RECORDS: Dictionary = {
 				"adds": {"archetype_id": &"splitter", "count": 3, "scale_wave": 20, "rewardless": true}},
 		],
 	},
+	&"abbess_of_tides": {
+		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
+		"max_hp": 88000, "patk": 90, "matk": 40, "pdef": 16, "mdef": 20, "move_speed": 40.0,
+		"radius": 38.0, "range": 220.0, "interval_ticks": 90,
+		"support_guard_radius": 90.0,
+		"normal_projectile": {"channel": DamageRequest.MAGIC, "coefficient_bps": 12000,
+			"windup_ticks": 30, "speed": 240.0, "radius": 10.0, "expiry_ticks": 75, "guidance_ticks": 30},
+		"hold_range": {"preferred_min": 170.0, "preferred_max": 210.0, "retreat_below": 130.0,
+			"retreat_limit_ticks": 40, "engage_radius": 210.0},
+		"actions": {
+			&"v101_abbess_of_tides_bell_toll": {"channel": DamageRequest.MAGIC, "windup_ticks": 45,
+				"radius": 64.0, "center_source": true, "summon": {"archetype_id": &"totem", "count": 2, "live_limit": 2, "scale_wave": 20}},
+			&"v101_abbess_of_tides_tidal_wave": {"channel": DamageRequest.MAGIC, "coefficient_bps": 20000,
+				"windup_ticks": 50, "line": Vector2(1200.0, 80.0), "center_source": false, "world_horizontal": true},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": &"v101_abbess_of_tides_bell_toll", "every_ticks": 900, "first_ticks": 360},
+			{"enter_hp_bps": 5500, "ability": &"v101_abbess_of_tides_bell_toll", "every_ticks": 900,
+				"interval_ticks": 70, "secondary": {"ability": &"v101_abbess_of_tides_tidal_wave", "every_ticks": 300}},
+		],
+	},
 }
 const _ENCOUNTERS: Dictionary = {
+	&"totem": {"interval_ticks": 120, "support_pulse": {"action_id": &"v101_totem_heal",
+		"every_ticks": 120, "radius": 120.0, "ally_bps": 400, "boss_bps": 200,
+		"spawn_min_distance": 200.0, "spawn_radius": 210.0}},
+	&"drowned_prior": {
+		"interval_ticks": 105, "support_guard_radius": 90.0,
+		"actions": {
+			&"v101_drowned_prior_bell": {"channel": DamageRequest.MAGIC, "coefficient_bps": 15000,
+				"windup_ticks": 45, "radius": 76.0, "center_source": true, "locks_movement": true},
+			&"v101_drowned_prior_guard": {"channel": DamageRequest.MAGIC, "windup_ticks": 40,
+				"radius": 64.0, "center_source": true,
+				"summon": {"archetype_id": &"totem", "count": 1, "live_limit": 1}},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": [&"v101_drowned_prior_guard", &"v101_drowned_prior_bell"],
+				"every_ticks": 150, "first_ticks": 45},
+		],
+	},
 	&"ash_caller": {
 		"interval_ticks": 120,
 		"actions": {
@@ -113,6 +151,32 @@ const _ENCOUNTERS: Dictionary = {
 
 static func encounter_record(archetype_id: StringName) -> Dictionary:
 	return (_ENCOUNTERS[archetype_id] as Dictionary).duplicate(true) if _ENCOUNTERS.has(archetype_id) else {}
+
+
+## Shared radius for real support geometry, targeting and its detached view.
+static func heal_radius(archetype_id: StringName) -> float:
+	return float(_ENCOUNTERS.get(archetype_id, {}).get("support_pulse", {}).get("radius", 0.0))
+
+
+## Only authored formation leaders adjust movement around a friendly healer.
+static func support_guard_radius(archetype_id: StringName) -> float:
+	var row: Dictionary = _RECORDS.get(archetype_id, _ENCOUNTERS.get(archetype_id, {}))
+	return float(row.get("support_guard_radius", 0.0))
+
+
+static func support_placement(archetype_id: StringName) -> Vector2:
+	var pulse: Dictionary = _ENCOUNTERS.get(archetype_id, {}).get("support_pulse", {})
+	return Vector2(pulse.get("spawn_min_distance", 0.0), pulse.get("spawn_radius", 0.0))
+
+
+static func hold_ranges() -> Dictionary:
+	var result: Dictionary = {}
+	for id: StringName in _RECORDS:
+		var row: Dictionary = _RECORDS[id]
+		if row.has("hold_range"):
+			result[id] = (row["hold_range"] as Dictionary).duplicate(true)
+			result[id]["windup_ticks"] = row.get("normal_projectile", {}).get("windup_ticks", 0)
+	return result
 
 
 static func has_boss(boss_id: StringName) -> bool:
@@ -157,6 +221,19 @@ static func spawn(boss_id: StringName, position: Vector2, level: int) -> ActorSp
 	normal.range_units = row["range"]
 	normal.recovery_ticks = NORMAL_RECOVERY_TICKS
 	normal.cooldown_ticks = row["interval_ticks"]
+	var orb: Dictionary = row.get("normal_projectile", {})
+	if not orb.is_empty():
+		normal.delivery_kind = ActionDef.PROJECTILE
+		normal.damage_channel = orb["channel"]
+		normal.coefficient_bps = orb["coefficient_bps"]
+		normal.windup_ticks = orb["windup_ticks"]
+		normal.projectile_speed_units_s = orb["speed"]
+		normal.projectile_hit_radius = orb["radius"]
+		normal.projectile_expiry_ticks = orb["expiry_ticks"]
+		normal.projectile_collision = ActionDef.SWEPT_SELECTED_TARGET
+		normal.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
+		normal.projectile_guidance_ticks = orb["guidance_ticks"]
+		normal.projectile_ends_with_source = true
 	result.normal_action_id = normal.action_id
 	result.action_definitions = [normal]
 	for action_id: StringName in row["actions"]:
@@ -181,11 +258,12 @@ static func ability(boss_id: StringName, action_id: StringName, data: Dictionary
 		else ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, line.x, line.y))
 	action.area_shape = shape.repeated(PackedVector2Array(data.get("offsets", [])))
 	action.area_center_source = data["center_source"]
+	action.area_world_horizontal = data.get("world_horizontal", false)
 	action.area_max_targets = 8
 	action.area_boss = boss_warning
 	action.area_signal_only = data.has("summon")
 	action.area_dash_speed = data.get("dash_speed", 0.0)
-	action.area_locks_movement = action.area_signal_only or action.area_dash_speed > 0.0
+	action.area_locks_movement = action.area_signal_only or action.area_dash_speed > 0.0 or data.get("locks_movement", false)
 	if action.area_dash_speed > 0.0:
 		action.range_units = line.x
 		action.recovery_ticks += ceili(line.x * 60.0 / action.area_dash_speed)

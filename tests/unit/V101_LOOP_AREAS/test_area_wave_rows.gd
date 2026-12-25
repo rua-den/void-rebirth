@@ -63,3 +63,26 @@ func test_cinder_replaces_large_slots_and_never_repeats_miniboss_in_farm() -> vo
 	assert_eq(catalog.wave_counts(&"area_04", 21), {&"ember_khan": 1})
 	assert_eq(catalog.farm_counts(&"area_04"), catalog.wave_counts(&"area_04", 15))
 	assert_does_not_have(catalog.farm_counts(&"area_04").keys(), &"coal_warden")
+
+
+func test_abbey_stages_three_roles_with_two_totems_and_keeps_the_spawn_budget() -> void:
+	var catalog := AreaCatalog.production()
+	var order := catalog.wave_order(&"area_05")
+	var first_seen: Dictionary = {}
+	for wave: int in range(1, 21):
+		var expected := WaveFixture.area_counts(wave, &"totem", &"splitter", 2, 4)
+		var actual := catalog.wave_counts(&"area_05", wave)
+		assert_eq(actual.values().reduce(func(a: int, b: int) -> int: return a + b, 0),
+			expected.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "wave %d budget" % wave)
+		assert_eq(actual[&"totem"], expected[&"totem"], "Totem cap")
+		for id: StringName in actual:
+			assert_has(order, id)
+			assert_gte(int(actual[id]), 0)
+			if int(actual[id]) > 0 and not first_seen.has(id):
+				first_seen[id] = wave
+		assert_eq(int(actual.get(&"drowned_prior", 0)), 1 if wave == 10 else 0)
+	assert_eq([first_seen[&"totem"], first_seen[&"splitter"], first_seen[&"bell_ringer"], first_seen[&"undertow"]], [3, 6, 8, 12])
+	assert_eq(catalog.wave_counts(&"area_05", 21), {&"abbess_of_tides": 1})
+	assert_eq(catalog.farm_counts(&"area_05"), catalog.wave_counts(&"area_05", 15))
+	assert_does_not_have(catalog.farm_counts(&"area_05").keys(), &"drowned_prior")
+	assert_eq(catalog.wave_counts(&"area_06", 1), {})

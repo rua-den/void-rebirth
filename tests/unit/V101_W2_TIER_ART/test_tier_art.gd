@@ -372,3 +372,17 @@ func test_cinder_names_and_tier_two_mounts_distinguish_both_glove_slots() -> voi
 		assert_eq(ItemNames.of(id), V101CinderEquipmentContent.display_name(id))
 	assert_eq(ItemNames.of("w2_cinder_t2_chest"), "Cinderforged Plate")
 	assert_true(TierArt.wearable(&"w2_cinder_t2_unknown").is_empty())
+
+func test_abbey_drop_names_use_real_tier_two_icons_and_mounts() -> void:
+	for family: StringName in LIVE:
+		var id := V101AbbeyEquipmentContent.template_id(family)
+		assert_eq(TierArt.weapon(id), TierArt.weapon(TierArt.weapon_id(family, 2)))
+		assert_true(TierArt.wearable(id).is_empty())
+		assert_true(ItemNames.of(id).begins_with("Tideward "))
+	for slot: StringName in V101W2WearableContent.SLOTS:
+		var id := V101AbbeyEquipmentContent.template_id(slot, true)
+		assert_true(Wearables.matches(id, 2, slot))
+		assert_true(TierArt.weapon(id).is_empty())
+		assert_eq(ItemNames.of(id), V101AbbeyEquipmentContent.display_name(id))
+	assert_eq(ItemNames.of("w2_abbey_t2_helmet"), "Tideward Helm")
+	assert_eq(ItemNames.of("w2_abbey_t2_necklace"), "Drowned Rosary")

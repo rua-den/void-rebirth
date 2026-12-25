@@ -346,10 +346,18 @@ func test_rank_one_cinder_still_requires_quarry_and_level_thirty() -> void:
 		["area_04", 0, "Quarry Colossus", false])
 	assert_eq(short_boss["new_area"], {})
 	var opened := _build(_row(30, rank), cleared)
-	assert_eq(opened["area_gate"], {}, "all populated gates met, no reserved area goal")
+	gate = opened["area_gate"]
+	assert_eq([gate.get("area_id"), gate.get("levels_left"), gate.get("boss_name"), gate.get("rank_left")],
+		["area_05", 10, "Ember Khan", false], "Cinder is open; Abbey is the next gate")
 	assert_eq(opened["new_area"], {"area_id": "area_04", "display_name": "Cinder Steppe"})
 	cleared.append("area_04")
 	assert_eq(_build(_row(30, rank), cleared)["new_area"], {}, "already cleared")
+	var abbey := _build(_row(39, rank), cleared)
+	assert_eq([abbey["area_gate"]["area_id"], abbey["area_gate"]["levels_left"]], ["area_05", 1])
+	assert_eq(abbey["new_area"], {})
+	abbey = _build(_row(40, rank), cleared)
+	assert_eq(abbey["area_gate"], {}, "no reserved area goal")
+	assert_eq(abbey["new_area"], {"area_id": "area_05", "display_name": "Drowned Abbey"})
 
 
 func _claim(label: String, gold: int = 100, cogs: int = 20) -> Dictionary:

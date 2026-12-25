@@ -23,7 +23,7 @@ func test_area_01_keeps_the_stock_layout_and_others_differ_within_bounds() -> vo
 	view.set_area(&"area_01")
 	assert_eq(art.layout_signature(), stock)
 	var seen := {stock: true}
-	for area: StringName in [AreaTheme.MARSH, AreaTheme.QUARRY, AreaTheme.CINDER]:
+	for area: StringName in [AreaTheme.MARSH, AreaTheme.QUARRY, AreaTheme.CINDER, AreaTheme.ABBEY]:
 		view.set_area(area)
 		assert_eq(art.bounds(), bounds)
 		seen[art.layout_signature()] = true
@@ -31,10 +31,13 @@ func test_area_01_keeps_the_stock_layout_and_others_differ_within_bounds() -> vo
 		if area == AreaTheme.CINDER:
 			assert_true(art.layout().stones.is_empty(), "Ash beds do not reuse the paved courtyard.")
 			assert_gt(art.layout().decals.size(), 30)
+		if area == AreaTheme.ABBEY:
+			assert_gt(art.layout().decals.size(), 28, "Flood lanes and broken reflections are baked into the floor.")
+			assert_eq(art.layout().props.filter(func(p: EnvironmentLayout.Prop) -> bool: return p.kind == EnvironmentLayout.Kind.BELL_ARCH).size(), 13)
 		for prop: EnvironmentLayout.Prop in art.layout().props + art.layout().front_props:
 			assert_false(prop.rect.intersects(bounds), "%s prop inside the playfield" % area)
 		assert_ne(art.layout().mortar_color, VoidTokens.STONE_MORTAR)
-	assert_eq(seen.size(), 4)
+	assert_eq(seen.size(), 5)
 	view.set_area(&"area_01")
 	assert_eq(art.layout_signature(), stock)
 	assert_eq(art.layout().mortar_color, VoidTokens.STONE_MORTAR)
@@ -42,9 +45,15 @@ func test_area_01_keeps_the_stock_layout_and_others_differ_within_bounds() -> vo
 
 func test_menu_cards_name_the_new_areas() -> void:
 	var widgets := Widgets.new()
-	for entry: Array in [["area_02", "HOLLOW MARSH"], ["area_03", "BONE QUARRY"], ["area_04", "CINDER STEPPE"]]:
+	for entry: Array in [["area_02", "HOLLOW MARSH"], ["area_03", "BONE QUARRY"], ["area_04", "CINDER STEPPE"], ["area_05", "DROWNED ABBEY"]]:
 		var card: Button = Picker.build_card({"area_id": entry[0], "display_name": "Coming soon",
 			"selectable": false}, {}, true, widgets, func(_id: StringName) -> void: pass)
 		add_child_autofree(card)
 		var titles: Array = card.find_children("*", "Label", true, false).map(func(n: Node) -> String: return (n as Label).text)
 		assert_has(titles, entry[1])
+
+
+func test_picker_drop_targets_match_the_shipped_tier_two_favored_slots() -> void:
+	assert_eq(Picker.favored_drop_names(&"area_04"), "Cinderforged Plate / Ashguard Greaves")
+	assert_eq(Picker.favored_drop_names(&"area_05"), "Tideward Helm / Drowned Rosary")
+	assert_eq(Picker.favored_drop_names(&"area_06"), "", "Reserved content never promises a drop.")

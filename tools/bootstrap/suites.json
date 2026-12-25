@@ -918,6 +918,25 @@
       "scripts": [
         "tests/integration/V101_W6_COMBAT/test_cinder_steppe_combat.gd"
       ]
+    },
+    {
+      "id": "V101_W7_WORLD",
+      "scripts": [
+        "tests/integration/V101_W7_WORLD/test_abbey_progression.gd",
+        "tests/integration/V101_W7_WORLD/test_abbey_live_route.gd"
+      ]
+    },
+    {
+      "id": "V101_W7_LOOT",
+      "scripts": [
+        "tests/integration/V101_W7_LOOT/test_abbey_rewards.gd"
+      ]
+    },
+    {
+      "id": "V101_W7_COMBAT",
+      "scripts": [
+        "tests/integration/V101_W7_COMBAT/test_drowned_abbey_combat.gd"
+      ]
     }
   ]
 }
