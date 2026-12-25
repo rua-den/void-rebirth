@@ -1,10 +1,20 @@
 class_name V101TierTwoEquipmentContent
 extends RefCounted
-## Shared Tier II compiler. New area authors supply distinct stable prefixes,
+## Shared frontier tier compiler (historical TierTwo class name). Area authors supply distinct stable prefixes,
 ## slot preferences, and any existing-stat budget redistribution.
 
 const TIER: int = 2
 const LEVEL: int = 30
+const TIER_THREE: int = 3
+const LEVEL_THREE: int = 55
+
+
+static func floor_level(tier: int) -> int:
+	match tier:
+		1: return 1
+		TIER: return LEVEL
+		TIER_THREE: return LEVEL_THREE
+	return -1
 
 
 static func slot_weights(favored: Array[StringName]) -> Array[V101W2EquipmentRewards.SlotWeight]:
@@ -15,9 +25,13 @@ static func slot_weights(favored: Array[StringName]) -> Array[V101W2EquipmentRew
 	return rows
 
 
-static func compile(stock: Dictionary, diag: ValidationResult, prefix: String) -> Array[V101ItemTemplate]:
+static func compile(stock: Dictionary, diag: ValidationResult, prefix: String,
+		tier: int = TIER) -> Array[V101ItemTemplate]:
 	var rows: Array[V101ItemTemplate] = []
 	if diag == null or not diag.is_valid():
+		return rows
+	if tier not in [TIER, TIER_THREE]:
+		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "frontier_equipment", "tier", "Only authored Tier II/III frontier pools are admitted.")
 		return rows
 	var ids: Array[StringName] = []
 	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
@@ -35,15 +49,15 @@ static func compile(stock: Dictionary, diag: ValidationResult, prefix: String) -
 		if wearable and key == &"gloves":
 			key = &"wear_gloves"
 		item.template_id = StringName(prefix + String(key))
-		item.tier = TIER
-		item.min_character_level = LEVEL
+		item.tier = tier
+		item.min_character_level = floor_level(tier)
 		item.min_class_rank = &"rank_1"
 		item.class_eligibility.erase(&"base")
 		item.affix_pool_id = StringName(String(item.template_id) + "_affixes")
 		for rules: Array in [item.main_roll_rules, item.affix_rules]:
 			for rule: ItemRollRule in rules:
-				rule.minimum = _scale_flat(rule.minimum)
-				rule.maximum = _scale_flat(rule.maximum)
+				rule.minimum = _scale_flat(rule.minimum, tier)
+				rule.maximum = _scale_flat(rule.maximum, tier)
 		diag.merge(item.validate())
 		if not diag.is_valid():
 			return []
@@ -51,7 +65,7 @@ static func compile(stock: Dictionary, diag: ValidationResult, prefix: String) -
 	return rows
 
 
-## SKILLS_AND_WEAPONS 1.1 and 1.2 use a 2.2× multiplier, rounded half up.
+## SKILLS_AND_WEAPONS 1.1 and 1.2: Tier II ×2.2, Tier III ×4.0, rounded half up.
 @warning_ignore("integer_division")
-static func _scale_flat(value: int) -> int:
-	return (22 * value + 5) / 10
+static func _scale_flat(value: int, tier: int) -> int:
+	return ((22 if tier == TIER else 40) * value + 5) / 10

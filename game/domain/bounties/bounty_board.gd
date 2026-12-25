@@ -11,7 +11,7 @@ const CLAIMS_PER_CHEST: int = 5
 const SPENT: String = "spent"
 ## Areas whose boss owes one Silver item on its first clear (WORLD_AND_LOOT 3.2, 3.3). It waits
 ## in the shared chest queue (5.8, 5.9).
-const FIRST_CLEAR_AREAS: Array[String] = ["area_02", "area_03", "area_04", "area_05"]
+const FIRST_CLEAR_AREAS: Array[String] = ["area_02", "area_03", "area_04", "area_05", "area_06"]
 const FIRST_CLEAR_CHEST: String = "first_clear_"
 ## Recorded in `collection.milestones` with the chest, so it is queued exactly once. It is not a
 ## catalog milestone: it pays nothing and is never listed.

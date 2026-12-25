@@ -88,10 +88,10 @@ func validate() -> ValidationResult:
 	if (slot_id == &"weapon" and not FAMILY_CLASSES.has(weapon_family_id)) \
 			or (slot_id != &"weapon" and weapon_family_id != &""):
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "weapon_family_id", "Weapon family/slot mismatch.")
-	if tier not in [1, 2] or min_character_level < 1 or min_character_level > 80 \
+	if tier not in [1, 2, 3] or min_character_level < 1 or min_character_level > 80 \
 			or min_class_rank not in [&"base", &"rank_1"] \
-			or (tier == 2 and (roll_schema_version != ROLL_SCHEMA_V2
-				or min_character_level < 30 or min_class_rank != &"rank_1")):
+			or (tier >= 2 and (roll_schema_version != ROLL_SCHEMA_V2
+				or min_character_level < (30 if tier == 2 else 55) or min_class_rank != &"rank_1")):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "eligibility", "Invalid tier, rank or level requirement.")
 	var classes_seen: Dictionary = {}
 	for id: StringName in class_eligibility:

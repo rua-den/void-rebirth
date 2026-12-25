@@ -9,7 +9,7 @@ var areas: Dictionary = {}
 ## holds it from the Hollow Warden keeps it.
 var foundation_complete: bool = false
 const FOUNDATION_AREA: StringName = &"area_03"
-const _V4_EXTENSION_AREAS: Array[StringName] = [&"area_04", &"area_05"]
+const _V4_EXTENSION_AREAS: Array[StringName] = [&"area_04", &"area_05", &"area_06"]
 const MAX_SAFE_INTEGER: int = 9007199254740991
 
 static func initial() -> WorldProgressionState:
@@ -332,7 +332,7 @@ func restore_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 			if missing_tail:
 				return false
 			continue
-		# W5 saves have three rows, W6 saves four. Missing added rows are
+		# W5/W6/W7 saves have three/four/five rows. Missing added rows are
 		# compatible only as an unopened trailing extension.
 		if not _V4_EXTENSION_AREAS.has(area.id) or candidate.contains(area.id):
 			return false

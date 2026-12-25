@@ -140,11 +140,16 @@ static func open_chest(row: Dictionary, items: V101ProfileItems, character: Stri
 		return {}
 	var policy: V101W2EquipmentRewards.Policy
 	var clear_area := chest_id.trim_prefix(BountyBoard.FIRST_CLEAR_CHEST)
-	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area in ["area_04", "area_05"]:
+	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area in ["area_04", "area_05", "area_06"]:
 		if not bool(row["world_progress"]["areas"].get(clear_area, {}).get("cleared", false)):
 			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "bounty_service", "chest", _area_name(clear_area) + " clear required.")
 			return {}
-		policy = V101W2EquipmentRewards.create_frontier_policy(StringName(clear_area), catalog, diag)
+		var definition := AreaCatalog.shared().find(StringName(clear_area))
+		if definition == null or not definition.populated:
+			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "bounty_service", "chest", "Area is not yet playable.")
+			return {}
+		var tier := definition.item_tier_at_wave(definition.boss_wave)
+		policy = V101W2EquipmentRewards.create_frontier_policy(StringName(clear_area), catalog, diag, tier)
 	else:
 		policy = V101W2EquipmentRewards.create_policy(V101W2TrialRewardContent.family_weights(),
 			catalog, diag, V101W2WearableContent.slot_weights())

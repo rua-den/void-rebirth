@@ -13,12 +13,11 @@ class Pilot extends RefCounted:
 	var _frontier_equipment: Dictionary = {}
 
 	func equipment_for(area: AreaDefinition, wave: int) -> V101W2EquipmentRewards.Policy:
-		match area.item_tier_at_wave(wave):
-			1:
-				return _w2_equipment
-			2:
-				return _frontier_equipment.get(area.id)
-		return null
+		var tier := area.item_tier_at_wave(wave)
+		if tier == 1:
+			return _w2_equipment
+		var policies: Dictionary = _frontier_equipment.get(area.id, {})
+		return policies.get(tier)
 
 
 ## Private, one-shot output of the existing allowed W2 producer. These
@@ -91,11 +90,15 @@ static func create_w2_equipment_pilot(catalog: Dictionary,
 	var pilot := Pilot.new()
 	pilot._w2_equipment = policy
 	if include_frontier:
-		for area: StringName in [&"area_04", &"area_05"]:
-			var frontier := V101W2EquipmentRewards.create_frontier_policy(area, catalog, diag)
-			if frontier == null:
-				return null
-			pilot._frontier_equipment[area] = frontier
+		for area: StringName in [&"area_04", &"area_05", &"area_06"]:
+			var policies := {}
+			for tier: int in ([2, 3] if area == &"area_06" else [2]):
+				var frontier := V101W2EquipmentRewards.create_frontier_policy(area, catalog, diag, tier)
+				if frontier == null:
+					return null
+				policies[tier] = frontier
+			policies.make_read_only()
+			pilot._frontier_equipment[area] = policies
 		pilot._frontier_equipment.make_read_only()
 	pilot._first_loot_enabled = true
 	pilot._first_loot_ordinary_only = true

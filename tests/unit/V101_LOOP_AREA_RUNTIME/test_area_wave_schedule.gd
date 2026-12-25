@@ -53,11 +53,12 @@ func test_area_01_has_no_interleave_order_and_unknown_areas_no_content() -> void
 	assert_eq(catalog.wave_order(&"area_01"), [] as Array[StringName])
 	assert_true(AreaRunContent.for_area(&"area_01").is_stock())
 	assert_not_null(AreaRunContent.for_area(&"area_05"))
-	assert_null(AreaRunContent.for_area(&"area_06"))
+	assert_not_null(AreaRunContent.for_area(&"area_06"))
+	assert_null(AreaRunContent.for_area(&"area_07"))
 	assert_null(AreaRunContent.for_area(&"nowhere"))
 
 
 func test_caps_and_final_waves_come_from_the_catalog() -> void:
-	for row: Array in [[&"area_01", 10, 30, 20], [&"area_02", 12, 21, 15], [&"area_03", 12, 21, 15], [&"area_04", 14, 21, 15], [&"area_05", 14, 21, 15]]:
+	for row: Array in [[&"area_01", 10, 30, 20], [&"area_02", 12, 21, 15], [&"area_03", 12, 21, 15], [&"area_04", 14, 21, 15], [&"area_05", 14, 21, 15], [&"area_06", 14, 21, 15]]:
 		var area := AreaRunContent.for_area(row[0]).area
 		assert_eq([area.enemy_cap, area.final_wave, area.farm_wave], [row[1], row[2], row[3]])

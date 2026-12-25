@@ -85,4 +85,29 @@ func test_abbey_stages_three_roles_with_two_totems_and_keeps_the_spawn_budget() 
 	assert_eq(catalog.wave_counts(&"area_05", 21), {&"abbess_of_tides": 1})
 	assert_eq(catalog.farm_counts(&"area_05"), catalog.wave_counts(&"area_05", 15))
 	assert_does_not_have(catalog.farm_counts(&"area_05").keys(), &"drowned_prior")
-	assert_eq(catalog.wave_counts(&"area_06", 1), {})
+	assert_eq(catalog.wave_counts(&"area_07", 1), {})
+
+
+func test_rust_stages_four_roles_and_preserves_large_budget_with_miniboss_only_on_ten() -> void:
+	var catalog := AreaCatalog.production()
+	var order := catalog.wave_order(&"area_06")
+	var first_seen: Dictionary = {}
+	for wave: int in range(1, 21):
+		var expected := WaveFixture.area_counts(wave, &"charger", &"totem", 3, 2)
+		var actual := catalog.wave_counts(&"area_06", wave)
+		assert_eq(actual.values().reduce(func(a: int, b: int) -> int: return a + b, 0),
+			expected.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "wave %d budget" % wave)
+		assert_eq(actual[&"charger"], int(expected[&"charger"]) - (1 if wave >= 12 else 0))
+		assert_eq(actual[&"totem"], int(expected[&"totem"]) - (1 if wave >= 14 else 0))
+		for id: StringName in actual:
+			assert_has(order, id)
+			assert_gte(int(actual[id]), 0)
+			if int(actual[id]) > 0 and not first_seen.has(id):
+				first_seen[id] = wave
+		assert_eq(int(actual.get(&"iron_bailiff", 0)), 1 if wave == 10 else 0)
+	assert_eq([first_seen[&"charger"], first_seen[&"totem"], first_seen[&"riveter"],
+		first_seen[&"vent_keeper"], first_seen[&"turret"]], [3, 6, 8, 12, 14])
+	assert_eq(catalog.wave_counts(&"area_06", 21), {&"gearwright": 1})
+	assert_eq(catalog.farm_counts(&"area_06"), catalog.wave_counts(&"area_06", 15))
+	assert_does_not_have(catalog.farm_counts(&"area_06").keys(), &"iron_bailiff")
+	assert_eq(catalog.wave_counts(&"area_07", 1), {})

@@ -110,7 +110,8 @@ func test_board_lists_reachable_and_done_rows_with_countable_progress() -> void:
 	assert_false(by_id.has("ms.first_kill.totem"))
 	assert_true(by_id.has("ms.area_clear.area_04"))
 	assert_true(by_id.has("ms.area_clear.area_05"))
-	assert_false(by_id.has("ms.area_clear.area_06"), "reserved area is not a goal")
+	assert_true(by_id.has("ms.area_clear.area_06"))
+	assert_false(by_id.has("ms.area_clear.area_07"), "reserved area is not a goal")
 
 
 func test_facts_held_before_milestones_are_shown_as_reached_earlier_and_never_as_goals() -> void:
@@ -144,3 +145,4 @@ func test_area_clear_names_and_visibility_match_catalog_without_changing_payouts
 			[gold[area.order], cogs[area.order], 1 if area.order >= 3 else 0])
 	assert_eq(MilestoneCatalog.find("ms.area_clear.area_04")["label"], "First clear: Cinder Steppe")
 	assert_eq(MilestoneCatalog.find("ms.area_clear.area_05")["title"], "Cleared: Drowned Abbey")
+	assert_eq(MilestoneCatalog.find("ms.area_clear.area_06")["title"], "Cleared: Rust Labyrinth")
