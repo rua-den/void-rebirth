@@ -1,0 +1,59 @@
+{
+  "candidate_frames": 450,
+  "stock_frames": 450,
+  "candidate_ticks": [
+    2,
+    900
+  ],
+  "stock_ticks": [
+    2,
+    900
+  ],
+  "common_simulation_ticks": 447,
+  "candidate_only_ticks": [
+    442,
+    697,
+    886
+  ],
+  "stock_only_ticks": [
+    441,
+    698,
+    885
+  ],
+  "mismatched_common_ticks": [],
+  "candidate_wave_changes": [
+    [
+      0,
+      1
+    ],
+    [
+      359,
+      2
+    ]
+  ],
+  "stock_wave_changes": [
+    [
+      0,
+      1
+    ],
+    [
+      359,
+      2
+    ]
+  ],
+  "player_hurt_rows": {
+    "final3.log": [
+      "325 actor=4 target=1",
+      "471 actor=3 target=1",
+      "590 actor=2 target=1",
+      "878 actor=6 target=1"
+    ],
+    "stock3.log": [
+      "325 actor=4 target=1",
+      "471 actor=3 target=1",
+      "590 actor=2 target=1",
+      "878 actor=6 target=1"
+    ]
+  },
+  "video_sha256": "e43c895fba183c1b57cd978a4b4fbd9b90e3417cad4b0782f2d55535f337fe7c"
+}

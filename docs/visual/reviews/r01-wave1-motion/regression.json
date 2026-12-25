@@ -1,0 +1,104 @@
+{
+  "tested_runtime_sha": "6cddcf5a86db44fab4ce5505a1ba80a872dd7dcf",
+  "selected_suite_count": 11,
+  "testcases": 285,
+  "assertions": 27954,
+  "suites": [
+    {
+      "suite": "PERF1",
+      "tests": 29,
+      "pass": 29,
+      "assertions": 400,
+      "failures": []
+    },
+    {
+      "suite": "R01_ENEMY_MOTION",
+      "tests": 5,
+      "pass": 5,
+      "assertions": 231,
+      "failures": []
+    },
+    {
+      "suite": "V03",
+      "tests": 43,
+      "pass": 43,
+      "assertions": 5396,
+      "failures": []
+    },
+    {
+      "suite": "V04",
+      "tests": 56,
+      "pass": 56,
+      "assertions": 2413,
+      "failures": []
+    },
+    {
+      "suite": "V09",
+      "tests": 60,
+      "pass": 60,
+      "assertions": 16584,
+      "failures": []
+    },
+    {
+      "suite": "V101_LOOP_ARCHETYPES",
+      "tests": 28,
+      "pass": 28,
+      "assertions": 1323,
+      "failures": []
+    },
+    {
+      "suite": "V101_LOOP_AREA_LIVE",
+      "tests": 10,
+      "pass": 10,
+      "assertions": 196,
+      "failures": []
+    },
+    {
+      "suite": "V101_LOOP_BOSSES",
+      "tests": 15,
+      "pass": 15,
+      "assertions": 121,
+      "failures": []
+    },
+    {
+      "suite": "V101_LOOP_PRESENT_PERF",
+      "tests": 5,
+      "pass": 5,
+      "assertions": 51,
+      "failures": []
+    },
+    {
+      "suite": "V101_LOOP_WARRIOR_PLAY",
+      "tests": 23,
+      "pass": 23,
+      "assertions": 701,
+      "failures": []
+    },
+    {
+      "suite": "V101_LOOP_WARRIOR_VIEW",
+      "tests": 11,
+      "pass": 11,
+      "assertions": 538,
+      "failures": []
+    }
+  ],
+  "native_fixture": {
+    "checks": 200,
+    "views": 8,
+    "screenshots": 7
+  },
+  "game_capture": {
+    "frames": 450,
+    "fps": 30,
+    "duration_seconds": 15,
+    "resolution": [
+      1280,
+      720
+    ]
+  },
+  "not_run": [
+    "full canonical suite",
+    "Windows device",
+    "human production acceptance"
+  ]
+}
