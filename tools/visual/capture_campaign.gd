@@ -156,7 +156,7 @@ func _run() -> void:
 				var segment := frame_state.guided_projectiles.get(orb_sequence, PackedVector2Array()) as PackedVector2Array
 				if segment.size() == 2:
 					for body: CombatantSnapshot in frame_state.actors:
-						if body.actor.definition_id == &"abbess_of_tides" and segment[1].distance_to(body.actor.position) >= 48.0:
+						if body.actor.definition_id == &"abbess_of_tides" and segment[1].distance_to(body.actor.position) >= 96.0:
 							stage = "phase1"
 							shot_at = result.tick
 							orb_sequence = -1

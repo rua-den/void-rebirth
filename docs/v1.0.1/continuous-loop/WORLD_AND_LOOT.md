@@ -197,7 +197,7 @@ Common rules (EXT-49):
 | Mire Matron | 02 | 4,600 | P 40, M 55 | 6 / 4 | 45 | 36 | 45 / 75 | 48 | 60–90 s |
 | Quarry Colossus | 03 | 9,500 | P 90 | 12 / 6 | 35 | 48 | 60 / 90 | 72 | 90–120 s |
 | Ember Khan | 04 | 72,000 | P 90 | 14 / 10 | 60 | 40 | 50 / 70 | 120 | 90–120 s |
-| Abbess of Tides | 05 | 24,000 | M 160, P 90 | 16 / 20 | 40 | 38 | 220 ranged / 90 | 144 | 100–140 s |
+| Abbess of Tides | 05 | 88,000 | M 40, P 90 | 16 / 20 | 40 | 38 | 220 ranged / 90 | 144 | 100–140 s |
 | Gearwright | 06 | 34,000 | P 200 | 24 / 18 | 40 | 44 | 55 / 80 | 168 | 100–140 s |
 | Weeping Stag | 07 | 46,000 | M 245, P 150 | 26 / 30 | 65 | 46 | 60 / 75 | 192 | 120–160 s |
 | Herald of the Void | 08 | 62,000 | P 300, M 300 | 32 / 32 | 60 | 42 | 50 / 60 | 216 | 120–180 s |
@@ -238,13 +238,15 @@ W6 tuning note (2026-12-25): the original 16,000 HP / P 125 proposal produced a 
 - First clear: **+1 Skill Point** (parent EXT-08), guaranteed Silver T2 item, Skill Book 15% (with pity §5.6), +1,500 gold, +300 cogs.
 
 ### 3.5 Abbess of Tides (A05)
+
+The [W7 campaign](../W6_W8_PLAN.md) uses two phases. [Natural full-route measurements](../W7_PLAYTEST.md) replaced the preliminary HP/MATK and six-second replenishment. The 120-unit Totem ring, 120-tick pulse and 2% maximum boss heal are unchanged.
+
 | Phase | Enters at | Mechanics |
 |---|---|---|
-| 1 | 100% | Ranged: tide orb 220 range, guided 30 ticks, 120% MATK, every 90 ticks. **Bell Toll** every 360 ticks: 2 Totems spawn ≥ 200 units from the player (they heal her 2% per pulse). |
-| 2 | 55% | **Tidal Wave** every 300 ticks: 50-tick line telegraph full arena width 80 tall, 200% MATK. |
-| 3 | 25% | Totems spawn 3 at a time; orb every 70 ticks. |
-- Counterplay: Totem-first targeting (EXT-47); Magic DEF gear; tactics "retarget Totem".
-- First clear: +1 SP, guaranteed Silver T2, Skill Book 15%, +2,000 gold, +400 cogs.
+| 1 | 100% | Tide Orbs: 220 range, guided for 30 ticks then travel straight, 120% MATK, every 90 ticks when free. The first **Bell Toll** is due after 360 ticks; later calls are due 900 ticks apart and replenish only empty slots, up to two live/pending Totems. Each is placed ≥200 units from the player, within the normal patrol disc. A 45-tick Toll warning precedes release. |
+| 2 | 55% | Retains the Bell replenishment schedule. Orbs accelerate to 70 ticks. **Tidal Wave** every 300 ticks when free: a 50-tick horizontal warning freezes the full-width, 80-unit-high impact; 200% MATK. No third phase, third Totem or instant phase-crossing replacement. |
+- Counterplay: kill the living support that protects your target, or leave the yellow tide line. The Abbess physically approaches a Totem to receive healing; the sea-green ring is beneficial to its side, never a damage zone.
+- First clear: existing per-character skill-point milestone, guaranteed Silver T2 from the Abbey pool, +2,000 gold and +400 cogs. The older skill-book proposal is not activated by W7.
 
 ### 3.6 Gearwright (A06)
 | Phase | Enters at | Mechanics |

@@ -298,7 +298,8 @@ func test_abbess_toll_live_cap_phase_and_tidal_warning_cleanup() -> void:
 	var removed := supports[0].actor.actor
 	var retained := supports[1].actor.actor
 	_damage(removed, session.host().actor_state(removed).hp())
-	for index: int in 960:
+	var refill_interval: int = AreaBossContent.record(BOSS)["phases"][0]["every_ticks"]
+	for index: int in refill_interval + 200:
 		_step()
 		assert_lte(_bodies(TOTEM).size(), 2)
 		if _bodies(TOTEM).size() == 2:
@@ -558,3 +559,82 @@ func test_ranged_idle_reaches_guarded_support_without_chasing_outside_disc() -> 
 			break
 	assert_true(killed, "The existing typed reach policy must break the formation with normal attacks.")
 	assert_eq(_bodies(BOSS).size(), 1)
+
+
+## Delayed admission and one already committed action may move the actual cast
+## off its due tick. At most two of the current longest 65-tick actions fit
+## ahead of it; compare deadlines with that bounded scheduler slack, not wall time.
+func test_abbess_toll_opening_and_repeat_deadline_survive_phase_change_and_full_cap() -> void:
+	var row := AreaBossContent.record(BOSS)
+	var opening: Dictionary = row["phases"][0]
+	var later: Dictionary = row["phases"][1]
+	var repeat: int = opening["every_ticks"]
+	var first: int = opening.get("first_ticks", repeat + 1)
+	var warning_ticks: int = row["actions"][TOLL]["windup_ticks"]
+	const QUEUE_SLACK := 130
+	assert_eq(int(later["every_ticks"]), repeat, "Only orbs accelerate in phase II, not Toll.")
+	_open(21, [])
+	_step(first)
+	assert_true(_find_events(SimEvent.ACTION_STARTED, TOLL).is_empty(),
+		"Even a legal opening Toll cannot start before its authored deadline.")
+	assert_true(_bodies(TOTEM).is_empty())
+	for index: int in QUEUE_SLACK + warning_ticks + 2:
+		_step()
+		if _bodies(TOTEM).size() == 2:
+			break
+	var initial_starts := _find_events(SimEvent.ACTION_STARTED, TOLL)
+	var initial_releases := _find_events(SimEvent.AREA_UTILITY_RELEASED, TOLL)
+	var supports := _bodies(TOTEM)
+	assert_eq([initial_starts.size(), initial_releases.size(), supports.size()], [1, 1, 2])
+	if initial_starts.size() != 1 or initial_releases.size() != 1 or supports.size() != 2:
+		return
+	var first_start := initial_starts[0].tick
+	assert_gte(first_start, first)
+	assert_lte(first_start, first + QUEUE_SLACK)
+	assert_eq(initial_releases[0].tick - first_start, warning_ticks)
+	var lost := supports[0].actor.actor
+	var kept := supports[1].actor.actor
+	var boss := _bodies(BOSS)[0].actor.actor
+	_damage(lost, session.host().actor_state(lost).hp())
+	var state := session.host().actor_state(boss)
+	_damage(boss, state.hp() - floori(state.max_hp() * 0.50))
+	_step()
+	assert_eq(director.boss_driver.phase(), 2)
+	# Crossing the phase while a slot is vacant must not reset the first-delay
+	# clock, release another immediate Toll or replenish on each frame.
+	var earliest_repeat := first_start + repeat - QUEUE_SLACK
+	while session.host().tick() < earliest_repeat:
+		_step()
+		assert_eq(_find_events(SimEvent.ACTION_STARTED, TOLL).size(), 1)
+		assert_eq(_bodies(TOTEM).size(), 1)
+	var latest_repeat := first_start + repeat + QUEUE_SLACK
+	while session.host().tick() <= latest_repeat + warning_ticks + 1:
+		_step()
+		assert_lte(_bodies(TOTEM).size(), 2)
+		if _bodies(TOTEM).size() == 2:
+			break
+	var repeat_starts := _find_events(SimEvent.ACTION_STARTED, TOLL)
+	var repeat_releases := _find_events(SimEvent.AREA_UTILITY_RELEASED, TOLL)
+	assert_eq([repeat_starts.size(), repeat_releases.size(), _bodies(TOTEM).size()], [2, 2, 2])
+	if repeat_starts.size() != 2 or repeat_releases.size() != 2 or _bodies(TOTEM).size() != 2:
+		return
+	var second_start := repeat_starts[1].tick
+	assert_gte(second_start, earliest_repeat)
+	assert_lte(second_start, latest_repeat)
+	assert_eq(repeat_releases[1].tick - second_start, warning_ticks)
+	assert_ne(repeat_starts[0].action_sequence, repeat_starts[1].action_sequence)
+	assert_null(session.host().actor_state(lost))
+	assert_not_null(session.host().actor_state(kept))
+	var tidal_before := _find_events(SimEvent.ACTION_STARTED, TIDE).size()
+	var orbs_before := _find_events(SimEvent.ACTION_STARTED, ORB).size()
+	# Leave both supports alive for a complete further due window. An
+	# exhausted cap skips the cast, while both real attack tracks continue.
+	while session.host().tick() <= second_start + repeat + QUEUE_SLACK + warning_ticks:
+		_step()
+		assert_eq(_bodies(TOTEM).size(), 2)
+		assert_eq(_find_events(SimEvent.ACTION_STARTED, TOLL).size(), 2)
+	assert_eq(_find_events(SimEvent.AREA_UTILITY_RELEASED, TOLL).size(), 2)
+	assert_eq(session.spawner().pending_count(), 0)
+	assert_gt(_find_events(SimEvent.ACTION_STARTED, TIDE).size(), tidal_before)
+	assert_gt(_find_events(SimEvent.ACTION_STARTED, ORB).size(), orbs_before)
+	assert_eq(director.boss_driver.phase(), 2)

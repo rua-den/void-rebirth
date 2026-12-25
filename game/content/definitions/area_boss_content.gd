@@ -83,7 +83,7 @@ const _RECORDS: Dictionary = {
 	},
 	&"abbess_of_tides": {
 		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
-		"max_hp": 90000, "patk": 90, "matk": 100, "pdef": 16, "mdef": 20, "move_speed": 40.0,
+		"max_hp": 88000, "patk": 90, "matk": 40, "pdef": 16, "mdef": 20, "move_speed": 40.0,
 		"radius": 38.0, "range": 220.0, "interval_ticks": 90,
 		"support_guard_radius": 90.0,
 		"normal_projectile": {"channel": DamageRequest.MAGIC, "coefficient_bps": 12000,
@@ -97,8 +97,8 @@ const _RECORDS: Dictionary = {
 				"windup_ticks": 50, "line": Vector2(1200.0, 80.0), "center_source": false, "world_horizontal": true},
 		},
 		"phases": [
-			{"enter_hp_bps": 10000, "ability": &"v101_abbess_of_tides_bell_toll", "every_ticks": 360},
-			{"enter_hp_bps": 5500, "ability": &"v101_abbess_of_tides_bell_toll", "every_ticks": 360,
+			{"enter_hp_bps": 10000, "ability": &"v101_abbess_of_tides_bell_toll", "every_ticks": 900, "first_ticks": 360},
+			{"enter_hp_bps": 5500, "ability": &"v101_abbess_of_tides_bell_toll", "every_ticks": 900,
 				"interval_ticks": 70, "secondary": {"ability": &"v101_abbess_of_tides_tidal_wave", "every_ticks": 300}},
 		],
 	},
