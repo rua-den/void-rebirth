@@ -1,0 +1,345 @@
+{
+  "actor": "shieldbearer",
+  "status": "provisional manually registered visual grip proposals; REVIEW_ONLY, no combat authority",
+  "props": {
+    "shieldbearer-shield": {
+      "sprite": "../equipment/shieldbearer-shield.png",
+      "source_grip": [
+        102,
+        278
+      ],
+      "native_scale": 0.225,
+      "z_index": 1,
+      "frames": {
+        "attack_contact": {
+          "position": [
+            52.463,
+            -48.667
+          ],
+          "angle_deg": 16,
+          "marked_uv": [
+            0.878,
+            0.3333
+          ]
+        },
+        "attack_load": {
+          "position": [
+            39.527,
+            -36.971
+          ],
+          "angle_deg": -16,
+          "marked_uv": [
+            0.8829,
+            0.5491
+          ]
+        },
+        "attack_settle": {
+          "position": [
+            32.23,
+            -32.809
+          ],
+          "angle_deg": 3,
+          "marked_uv": [
+            0.9016,
+            0.5847
+          ]
+        },
+        "death_a": {
+          "position": [
+            32.304,
+            -14.918
+          ],
+          "angle_deg": 44,
+          "marked_uv": [
+            0.9357,
+            0.8087
+          ]
+        },
+        "death_b": {
+          "position": [
+            45.063,
+            -8.043
+          ],
+          "angle_deg": 83,
+          "marked_uv": [
+            0.9073,
+            0.8511
+          ]
+        },
+        "hurt": {
+          "position": [
+            33.271,
+            -57.131
+          ],
+          "angle_deg": -21,
+          "marked_uv": [
+            0.8814,
+            0.3279
+          ]
+        },
+        "idle_a": {
+          "position": [
+            33.19,
+            -34.923
+          ],
+          "angle_deg": 4,
+          "marked_uv": [
+            0.908,
+            0.5792
+          ]
+        },
+        "idle_b": {
+          "position": [
+            33.048,
+            -34.311
+          ],
+          "angle_deg": 2,
+          "marked_uv": [
+            0.9048,
+            0.623
+          ]
+        },
+        "walk_a": {
+          "position": [
+            37.326,
+            -34.705
+          ],
+          "angle_deg": 8,
+          "marked_uv": [
+            0.9186,
+            0.6011
+          ]
+        },
+        "walk_b": {
+          "position": [
+            39.045,
+            -42.268
+          ],
+          "angle_deg": 3,
+          "marked_uv": [
+            0.9162,
+            0.5027
+          ]
+        },
+        "walk_c": {
+          "position": [
+            37.326,
+            -37.18
+          ],
+          "angle_deg": 5,
+          "marked_uv": [
+            0.8967,
+            0.5574
+          ]
+        },
+        "walk_d": {
+          "position": [
+            30.739,
+            -46.689
+          ],
+          "angle_deg": -2,
+          "marked_uv": [
+            0.9045,
+            0.4754
+          ]
+        },
+        "windup": {
+          "position": [
+            35.029,
+            -73.853
+          ],
+          "angle_deg": -32,
+          "marked_uv": [
+            0.8488,
+            0.1412
+          ]
+        }
+      }
+    },
+    "shieldbearer-pole": {
+      "sprite": "../equipment/shieldbearer-pole.png",
+      "source_grip": [
+        221,
+        52
+      ],
+      "native_scale": 0.12916666666666668,
+      "z_index": -1,
+      "frames": {
+        "attack_contact": {
+          "position": [
+            -37.42,
+            -32.985
+          ],
+          "angle_deg": -12,
+          "marked_uv": [
+            0.0683,
+            0.5481
+          ]
+        },
+        "attack_load": {
+          "position": [
+            -39.351,
+            -59.249
+          ],
+          "angle_deg": -23,
+          "marked_uv": [
+            0.078,
+            0.2775
+          ]
+        },
+        "attack_settle": {
+          "position": [
+            -3.169,
+            -38.852
+          ],
+          "angle_deg": -4,
+          "marked_uv": [
+            0.4536,
+            0.5082
+          ]
+        },
+        "death_a": {
+          "position": [
+            -10.386,
+            -17.049
+          ],
+          "angle_deg": 37,
+          "marked_uv": [
+            0.3509,
+            0.7814
+          ]
+        },
+        "death_b": {
+          "position": [
+            11.678,
+            -6.894
+          ],
+          "angle_deg": 15,
+          "marked_uv": [
+            0.6244,
+            0.8723
+          ]
+        },
+        "hurt": {
+          "position": [
+            -4.718,
+            -56.202
+          ],
+          "angle_deg": -34,
+          "marked_uv": [
+            0.4181,
+            0.3388
+          ]
+        },
+        "idle_a": {
+          "position": [
+            -24.012,
+            -27.667
+          ],
+          "angle_deg": -9,
+          "marked_uv": [
+            0.135,
+            0.6667
+          ]
+        },
+        "idle_b": {
+          "position": [
+            -25.054,
+            -30.333
+          ],
+          "angle_deg": -9,
+          "marked_uv": [
+            0.1088,
+            0.6667
+          ]
+        },
+        "walk_a": {
+          "position": [
+            -32.279,
+            -32.328
+          ],
+          "angle_deg": -7,
+          "marked_uv": [
+            0.0698,
+            0.6284
+          ]
+        },
+        "walk_b": {
+          "position": [
+            -29.117,
+            -28.798
+          ],
+          "angle_deg": -14,
+          "marked_uv": [
+            0.095,
+            0.6612
+          ]
+        },
+        "walk_c": {
+          "position": [
+            -31.609,
+            -31.672
+          ],
+          "angle_deg": -6,
+          "marked_uv": [
+            0.0761,
+            0.623
+          ]
+        },
+        "walk_d": {
+          "position": [
+            -31.223,
+            -30.639
+          ],
+          "angle_deg": -13,
+          "marked_uv": [
+            0.0892,
+            0.6557
+          ]
+        },
+        "windup": {
+          "position": [
+            -40.307,
+            -32.554
+          ],
+          "angle_deg": -20,
+          "marked_uv": [
+            0.0878,
+            0.6215
+          ]
+        }
+      }
+    }
+  },
+  "clip_to_keys": {
+    "idle": [
+      "idle_a",
+      "idle_b"
+    ],
+    "walk": [
+      "walk_a",
+      "walk_b",
+      "walk_c",
+      "walk_d"
+    ],
+    "attack": [
+      "attack_load",
+      "attack_contact",
+      "attack_settle"
+    ],
+    "hurt": [
+      "idle_a",
+      "hurt",
+      "idle_a"
+    ],
+    "death": [
+      "idle_a",
+      "death_a",
+      "death_b"
+    ],
+    "windup": [
+      "idle_a",
+      "windup"
+    ]
+  }
+}

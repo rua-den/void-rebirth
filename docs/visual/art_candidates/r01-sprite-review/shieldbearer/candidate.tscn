@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="SpriteFrames" path="candidate_frames.tres" id="1_frames"]
+
+[ext_resource type="Script" path="../r01_attached_props.gd" id="2_driver"]
+
+[node name="R01Shieldbearer" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_frames")
+animation = &"idle"
+centered = false
+offset = Vector2(-192, -303)
+texture_filter = 2
+script = ExtResource("2_driver")
