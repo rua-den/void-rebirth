@@ -1,0 +1,5 @@
+# R01 grunt / REVIEW_ONLY
+
+Authored ImageGen keys, not rotations or interpolation of one still. The existing game AnimationPlayer durations are the source of truth. The transparent atlas is an export-excluded candidate; no renderer, save or simulation changes. Motion preview is an isolated Godot 4.8 AnimatedSprite2D on Linux/llvmpipe, both facings plus 1.5× detail. Contact, ground-lock, continuous gameplay and device performance NOT_RUN. Production HOLD. The original rest cell, where reused, is recorded explicitly; all other keys have their original PNG, blob and checksum. Artist references: R01 enemies.png and pinned 44e17eb.
+
+This scene uses the shared ../r01_attached_props.gd and ../equipment/grunt-cleaver.png. The cleaver remains a separate sprite registered at 12 manually marked hand positions; native playback and both facings exercise the attachment, not gameplay collision. When copying the review scene, retain those sibling paths. The straight punch-shaped contact reads as a forward chop; polished blade arc and ground tracking remain art review.
