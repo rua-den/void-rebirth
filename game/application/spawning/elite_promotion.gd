@@ -26,8 +26,8 @@ func stream_state() -> int:
 
 
 static func eligible(spawn: ActorSpawn, request: SpawnRequest) -> bool:
-	return (spawn != null and request != null and not request.bypass_cap
-		and spawn.team == Combatant.Team.ENEMY and spawn.profile != null
+	return (spawn != null and request != null and not request.bypass_cap and not request.rewardless
+		and request.cap_grace_ticks == 0 and spawn.team == Combatant.Team.ENEMY and spawn.profile != null
 		and spawn.profile.fixture_label == EnemyArchetypeContent.FIXTURE_LABEL
 		and EliteAffixes.ELIGIBLE_ARCHETYPES.has(spawn.definition_id))
 

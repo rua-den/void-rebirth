@@ -11,6 +11,11 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 	if not BASE.has(id):
 		return
 	rig.enemy_id = id
+	if id == &"ember_khan":
+		var scaffold := rig.find_child("Scaffold", true, false) as Node2D
+		scaffold.hide()
+		for beam: Node in scaffold.find_children("*", "EnemyPart", true, false):
+			(beam as EnemyPart).in_silhouette = false
 	var head := rig.find_child("Head", true, false) as Node2D
 	var torso := rig.find_child("Torso", true, false) as Node2D
 	var heat := Color("ffb346")
@@ -20,7 +25,7 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 		if plate.shape == EnemyPart.Shape.EYE:
 			plate.color = heat
 		elif not plate.tone_exempt:
-			plate.color = plate.color.lerp(iron.lightened(plate.color.v * 0.4), 0.56)
+			plate.color = plate.color.lerp(iron.lightened(plate.color.v * 0.28), 0.80)
 	match id:
 		&"splitter", &"splitter_child":
 			var k := 0.44 if id == &"splitter_child" else 1.0

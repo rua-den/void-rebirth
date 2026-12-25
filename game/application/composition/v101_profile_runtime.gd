@@ -902,6 +902,10 @@ func _stage_rank1(character: StringName, profession: StringName, revision: int,
 	row["earned_attribute_points"] = refunded.earned()
 	row["unspent_attribute_points"] = refunded.unspent()
 	row["attribute_allocations"] = refunded.allocations()
+	var catalog := WorldProgressionState.durable_catalog()
+	var world := WorldProgressionState.from_wire_snapshot(row["world_progress"], catalog)
+	if world.unlock_eligible(catalog, progress.level, plan.rank_id):
+		row["world_progress"] = world.wire_snapshot(catalog)
 	var unlocked := _grant_milestones(row, MilestoneRules.transitions(_stored_row(), row))
 	diag.merge(_store.validate_v101_candidate(candidate))
 	if not diag.is_valid():
@@ -1083,17 +1087,20 @@ func has_reward_pilot() -> bool:
 func note_area_unlocked(area: StringName) -> bool:
 	if not has_selected_playable() or _menu_write_pending or _rank1_transaction_active:
 		return false
-	var world: Dictionary = _stored_row().get("world_progress", {})
-	var previous: Array = world.get("area_unlocks", [])
-	if previous.has(String(area)):
+	var row := _stored_row()
+	var catalog := WorldProgressionState.durable_catalog()
+	var state := WorldProgressionState.from_wire_snapshot(row["world_progress"], catalog)
+	var level := int(row["level"])
+	var rank := StringName(row["rank_id"])
+	if state == null or not state.rank_gates_met(catalog, level, rank):
+		return false
+	if state.contains(area):
 		return true
-	world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
-		return id == area or previous.has(String(id))
-	).map(func(id: StringName) -> String: return String(id))
-	if WorldProgressionState.from_wire_snapshot(world, WorldProgressionState.durable_catalog()) == null:
+	state.unlock_eligible(catalog, level, rank)
+	if not state.contains(area):
 		return false
 	var candidate := _profile.duplicate(true)
-	candidate["characters"][String(selected_id())]["world_progress"] = world
+	candidate["characters"][String(selected_id())]["world_progress"] = state.wire_snapshot(catalog)
 	_publish(candidate, _items, _revision + 1)
 	return true
 
@@ -1628,14 +1635,25 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	# Completion mutates world progress, so apply any prior boundary result first.
 	_settle()
 	var candidate := _profile.duplicate(true)
-	var world: Dictionary = candidate["characters"][String(selected_id())]["world_progress"]
-	# A block that does not parse is left as it is, never completed into fresh progress.
-	if WorldProgressionState.from_wire_snapshot(world, WorldProgressionState.durable_catalog()) == null \
-			or not world["areas"].has(String(area_id)):
+	var next_row: Dictionary = candidate["characters"][String(selected_id())]
+	var world: Dictionary = next_row["world_progress"]
+	var catalog := WorldProgressionState.durable_catalog()
+	var definition := catalog.find(area_id)
+	# Refuse completion that cannot belong to this saved frontier.
+	var state := WorldProgressionState.from_wire_snapshot(world, catalog)
+	if state == null or definition == null or not state.contains(area_id) \
+			or wave > definition.final_wave or (not confirmed_unlocks.is_empty() and wave != definition.boss_wave):
+		return Vector2i.ZERO
+	var level := int(next_row["level"])
+	var rank := StringName(next_row["rank_id"])
+	if not state.rank_gates_met(catalog, level, rank):
 		return Vector2i.ZERO
 	var bonus := Vector2i.ZERO
 	var area: Dictionary = world["areas"][String(area_id)]
-	var final_wave: int = WorldProgressionState.durable_catalog().find(area_id).final_wave
+	var final_wave := definition.final_wave
+	if definition.rank_gate != AttributeAllocation.BASE and not bool(area["cleared"]) \
+			and int(area["next_wave"]) != wave:
+		return Vector2i.ZERO
 	area["next_wave"] = mini(final_wave, wave + 1)
 	if not confirmed_unlocks.is_empty():
 		# First clear: paid in the same publication that records the clear, so both are saved
@@ -1654,7 +1672,9 @@ func note_conquest_completion(attempt_id: int, wave: int,
 		world["area_unlocks"] = AreaCatalog.AREA_IDS.filter(func(id: StringName) -> bool:
 			return confirmed_unlocks.has(id) or previous.has(String(id))
 		).map(func(id: StringName) -> String: return String(id))
-	var next_row: Dictionary = candidate["characters"][String(selected_id())]
+	state = WorldProgressionState.from_wire_snapshot(world, catalog)
+	if state == null or not state.rank_gates_met(catalog, level, rank):
+		return Vector2i.ZERO
 	_sync_skill_points(next_row) # A first bonus-area clear earns its point (V101-D50).
 	var accepted := _loop_fields(next_row)
 	var unlocked := _grant_milestones(next_row, MilestoneRules.transitions(_stored_row(), next_row))

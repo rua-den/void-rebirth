@@ -15,6 +15,7 @@ var active_attempt_id: int = 0
 var active_run_mode: RunMode = RunMode.NONE
 var _completion_ids: Dictionary = {}
 var character_level: int = 1
+var character_rank: StringName = AttributeAllocation.BASE
 var owner_character_id: StringName = &""
 var owner_session_generation: int = 0
 var _bound_run: ConquestRun = null
@@ -269,17 +270,22 @@ func consume_conquest_completed(event: ConquestEvent, level: int = -1) -> Result
 		return Result.OK
 	if _has_area_rows():
 		if level < 0:
-			progression.unlock_eligible(catalog, character_level)
+			progression.unlock_eligible(catalog, character_level, character_rank)
 	else:
 		progression.unlock(next_area.id, catalog)
 	_completion_ids[scoped_completion_id] = true
 	return Result.OK
 
 
+func set_character_progress(level: int, rank_id: StringName) -> void:
+	character_rank = rank_id
+	set_character_level(level)
+
+
 func set_character_level(level: int) -> void:
 	character_level = maxi(1, level)
 	if _has_area_rows():
-		progression.unlock_eligible(catalog, character_level)
+		progression.unlock_eligible(catalog, character_level, character_rank)
 
 
 func _has_area_rows() -> bool:
@@ -310,7 +316,8 @@ func _level_gate_met(area: AreaDefinition, proposed_level: int = -1) -> bool:
 	if not _has_area_rows() or area.id == &"area_01":
 		return true
 	var effective_level := character_level if proposed_level < 0 else maxi(1, proposed_level)
-	return progression.is_cleared(area.unlock_requires_area_id) and effective_level >= area.unlock_min_level
+	return area.meets_rank_gate(character_rank) and progression.is_cleared(area.unlock_requires_area_id) \
+		and effective_level >= area.unlock_min_level
 
 func _event_belongs(event: ConquestEvent) -> bool:
 	if not _has_area_rows():

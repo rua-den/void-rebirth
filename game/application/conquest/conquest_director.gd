@@ -20,6 +20,13 @@ var _boss_ref: ActorRef = ActorRef.none()
 var _scale_wave_by_spawn: Dictionary = {}  # spawn_id -> int wave
 var _profile_by_spawn: Dictionary = {}  # spawn_id -> StringName
 var _wave_spawn_ids: Array[StringName] = []
+var _rewardless_spawns: Dictionary[StringName, bool] = {}
+var _scripted_enemies: Dictionary[StringName, AreaBossDriver] = {}
+var _next_extra_spawn: int = 0
+
+const SPLIT_DELAY_TICKS: int = 20
+const SPLIT_CAP_GRACE_TICKS: int = 60
+const SPLIT_OFFSET: float = 16.0
 var _delivered: Dictionary = {}  # identity -> true (duplicate delivery guard)
 var _wired: bool = false
 var _area := AreaRunBinding.new()
@@ -89,7 +96,7 @@ func start_farm(p_player: ActorRef, p_run_seed: int, p_area_id: StringName = &""
 ## F15 reads immutable enemy entitlement inputs after deaths (phase 4 removal, before cleanup).
 func reward_metadata(actor: ActorRef) -> Dictionary:
 	var spawn_id: StringName = session.spawner().spawn_id_of(actor)
-	if spawn_id == &"":
+	if spawn_id == &"" or _rewardless_spawns.has(spawn_id):
 		return {}
 	var metadata := {
 		"attempt_id": run.attempt_id,
@@ -171,6 +178,8 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	_boss_id = &""
 	_boss_ref = ActorRef.none()
 	boss_driver.reset()
+	_rewardless_spawns.clear()
+	_scripted_enemies.clear()
 	_scale_wave_by_spawn.clear()
 	_profile_by_spawn.clear()
 	_wave_spawn_ids.clear()
@@ -203,7 +212,40 @@ func _on_pre_spawn(result: StepResult) -> void:
 				var enrage: Array[ConquestEvent] = run.check_enrage(boss.hp(), boss.max_hp())
 				if not enrage.is_empty():
 					_handle(enrage)
+	if player_alive and not boss_dead and run.phase == ConquestRun.Phase.WAVE:
+		_schedule_enemy_followups(result)
 	_handle(run.step(player_alive, session.spawner().pending_count(), live, boss_dead))
+
+
+## Authored enemy releases and deaths are observed once in the completed host step.
+## Queue all local follow-ups before wave completion reads the pending count.
+func _schedule_enemy_followups(result: StepResult) -> void:
+	var extras: Array[WaveEntry] = []
+	if _area.content.area.roster.has(&"splitter"):
+		for event: SimEvent in result.events:
+			if event.type != SimEvent.ACTOR_DIED:
+				continue
+			var source_id := session.spawner().spawn_id_of(event.actor)
+			if _profile_by_spawn.get(source_id) != &"splitter":
+				continue
+			for offset: float in [-SPLIT_OFFSET, SPLIT_OFFSET]:
+				var child := WaveEntry.create(&"", &"splitter_child", _scale_wave_by_spawn.get(source_id, 1))
+				child.position = event.death_position + Vector2(offset, 0.0)
+				child.due_tick = result.tick + SPLIT_DELAY_TICKS
+				child.cap_grace_ticks = SPLIT_CAP_GRACE_TICKS
+				child.rewardless = _rewardless_spawns.has(source_id)
+				extras.append(child)
+	for spawn_id: StringName in _scripted_enemies.keys():
+		var script: AreaBossDriver = _scripted_enemies[spawn_id]
+		if session.host().actor_state(script.boss) == null:
+			_scripted_enemies.erase(spawn_id)
+			continue
+		extras.append_array(script.step(session.host(), result, player, run.wave, session.spawner().actor_for))
+	for entry: WaveEntry in extras:
+		entry.spawn_id = StringName("w%dc%dextra%d" % [run.wave, run.cycle, _next_extra_spawn])
+		_next_extra_spawn += 1
+	if not extras.is_empty():
+		_enqueue(extras, false)
 
 
 func _handle(events: Array[ConquestEvent]) -> void:
@@ -273,6 +315,8 @@ func _retire_scope(wave: int, cycle: int) -> void:
 		_scale_wave_by_spawn.erase(spawn_id)
 		_profile_by_spawn.erase(spawn_id)
 	_wave_spawn_ids.clear()
+	_rewardless_spawns.clear()
+	_scripted_enemies.clear()
 
 
 func _prune_delivered_for_wave(start_identity: StringName) -> void:
@@ -302,6 +346,7 @@ func _start_wave() -> void:
 	_profile_by_spawn.clear()
 	var rng: RandomNumberGenerator = session.spawner().spawn_rng()
 	boss_driver.reset()
+	_next_extra_spawn = 0
 	var entries: Array[WaveEntry] = _area.content.entries(run, rng)
 	_boss_id = &""
 	if run.is_boss_wave():
@@ -313,19 +358,26 @@ func _start_wave() -> void:
 	_enqueue(entries)
 
 
-func _enqueue(entries: Array[WaveEntry]) -> void:
+func _enqueue(entries: Array[WaveEntry], place_now: bool = true) -> void:
 	var requests: Array[SpawnRequest] = []
 	for entry: WaveEntry in entries:
 		var request: SpawnRequest = session.make_request(entry.spawn_id, entry.profile_id)
 		request.edge = entry.edge
 		request.t = entry.t
 		request.bypass_cap = entry.bypass_cap
+		request.position = entry.position
+		request.due_tick = entry.due_tick
+		request.cap_grace_ticks = entry.cap_grace_ticks
+		request.rewardless = entry.rewardless
+		if entry.rewardless:
+			_rewardless_spawns[entry.spawn_id] = true
 		if entry.scale_wave > 1:
 			_scale_wave_by_spawn[entry.spawn_id] = entry.scale_wave
 		_profile_by_spawn[entry.spawn_id] = entry.profile_id
 		_wave_spawn_ids.append(entry.spawn_id)
 		requests.append(request)
-	var results: Array[SpawnResult] = session.enqueue_spawns(requests)
+	var results: Array[SpawnResult] = (session.enqueue_spawns(requests) if place_now
+		else session.spawner().enqueue_list(requests))
 	for result: SpawnResult in results:
 		if result.outcome == SpawnResult.Outcome.REJECTED:
 			_fail_spawn(result)
@@ -348,6 +400,12 @@ func _fail_spawn(result: SpawnResult) -> void:
 ## applied before the enemy's first tick of combat. A scaling failure (null from
 ## StatCalculator.scale_for_wave) is reported with push_error and that enemy is left unscaled.
 func _on_placed(result: SpawnResult) -> void:
+	if not _rewardless_spawns.has(result.spawn_id):
+		var script := AreaBossContent.encounter_record(_profile_by_spawn.get(result.spawn_id, &""))
+		if not script.is_empty():
+			var driver := AreaBossDriver.new()
+			driver.start(script, result.actor)
+			_scripted_enemies[result.spawn_id] = driver
 	var wave: int = _scale_wave_by_spawn.get(result.spawn_id, 0)
 	if wave <= 1:
 		return

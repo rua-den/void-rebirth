@@ -75,7 +75,7 @@ static func area_row(area_id: StringName, archetype_id: StringName) -> Dictionar
 	if area == null or not area.populated:
 		return {}
 	var roster_id := &"splitter" if archetype_id == &"splitter_child" else archetype_id
-	if not area.roster.has(roster_id) and not (area_id == &"area_04" and archetype_id == &"coal_warden"):
+	if not area.roster.has(roster_id) and archetype_id != area.miniboss_id:
 		return {}
 	var row := base_row(archetype_id)
 	row["max_hp"] = _scaled(row["max_hp"], area.hp_mult_bps)

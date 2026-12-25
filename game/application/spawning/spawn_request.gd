@@ -12,6 +12,13 @@ var level: int = 1
 var edge: int = -1
 var t: float = -1.0
 var bypass_cap: bool = false
+## Scheduled local placement. Infinite position uses the ordinary edge placement.
+var position: Vector2 = Vector2.INF
+var due_tick: int = 0
+## A local spawn uses no cadence slot and occupies the cap after this many ticks.
+var cap_grace_ticks: int = 0
+## Reinforcements and boss descendants never earn kill rewards or elite promotion.
+var rewardless: bool = false
 
 ## Exact sentinel for "draw from the spawn RNG stream". Any other edge/t must be valid.
 const DRAW: int = -1
@@ -22,6 +29,10 @@ func duplicate_request() -> SpawnRequest:
 	copy.edge = edge
 	copy.t = t
 	copy.bypass_cap = bypass_cap
+	copy.position = position
+	copy.due_tick = due_tick
+	copy.cap_grace_ticks = cap_grace_ticks
+	copy.rewardless = rewardless
 	return copy
 
 

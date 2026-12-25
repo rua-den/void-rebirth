@@ -28,6 +28,9 @@ const _ARENA_SHELL_ID: StringName = &"arena_default"
 const _FIRST_CLEAR: Array[Vector2i] = [Vector2i(0, 0), Vector2i(300, 60), Vector2i(600, 120), Vector2i(1500, 300)]
 static var _shared: AreaCatalog
 
+static func populated_area_count() -> int:
+	return _AREA_NAMES.size()
+
 ## Boss identity shared by rewards and targeting; every authored area boss.
 static func is_boss_id(id: StringName) -> bool:
 	return _BOSSES.has(id)
