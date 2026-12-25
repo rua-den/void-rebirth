@@ -21,6 +21,7 @@ const Wearables = preload("res://game/presentation/characters/gear/v101_w2_weara
 const IconRegistry = preload("res://game/presentation/ui/icons/ui_icon_registry.gd")
 const LoopViewModel = preload("res://game/presentation/hud/loop_view_model.gd")
 const LoopPanel = preload("res://game/presentation/hud/loop_panel.gd")
+const AudioPanel = preload("res://game/presentation/hud/audio_panel.gd")
 const LowHpVignette = preload("res://game/presentation/fx/low_hp_vignette.gd")
 const UiMotion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const NextGoalModel = preload("res://game/presentation/hud/next_goal_model.gd")
@@ -48,6 +49,9 @@ var _widgets := Widgets.new()
 var _game: MvpGame
 var _arena_view: ArenaView
 var _audio: AudioDirector
+var _audio_panel: AudioPanel
+## Tests point this at their own file before adding the shell to the tree.
+var audio_prefs_path: String = AudioPrefs.DEFAULT_PATH
 var _reward_scope: Dictionary = {}
 var _shown_level: int = -1
 var _root: VBoxContainer
@@ -175,6 +179,7 @@ func _ready() -> void:
 	add_child(_audio)
 	_arena_view.audio = _audio
 	AudioSynth.prewarm()
+	_add_audio_panel()
 	get_viewport().gui_focus_changed.connect(_on_gui_focus_changed)
 	if _game == null:
 		_show_startup_failure(binding)
@@ -189,6 +194,21 @@ func _ready() -> void:
 	_refresh(_game.get_read_model(), true)
 	_game.resume_on_launch() # Refused unless the player opted in; the default stays on the menu.
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
+
+
+## Stored settings apply before the first sound and run; the card sits above the loop card.
+func _add_audio_panel() -> void:
+	var prefs := AudioPrefs.load_from(audio_prefs_path)
+	prefs.apply_to(_audio)
+	var forced := _launch_user_args().has("--reduced-effects")
+	_arena_view.set_reduced_effects(forced or prefs.reduced_effects)
+	_audio_panel = AudioPanel.new(_audio, prefs, forced)
+	_audio_panel.reduced_effects_changed.connect(_arena_view.set_reduced_effects)
+	_audio_panel.z_index = 430
+	_audio_panel.closed.connect(func() -> void: call_deferred("_restore_focus", "OpenAudioSettings"))
+	_audio_panel.save_failed.connect(func() -> void:
+		_set_feedback("Settings applied but could not be saved. Reopen Settings and close to retry."))
+	add_child(_audio_panel)
 
 
 func _launch_user_args() -> PackedStringArray:
@@ -427,6 +447,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not DesktopInputAdapter.is_cancel_pressed(event):
 		return
+	if _audio_panel != null and _audio_panel.is_open():
+		_audio_panel.close()
+		get_viewport().set_input_as_handled()
+		return
 	if _loop_panel != null and _loop_panel.is_open():
 		_loop_panel.close_settings()
 		get_viewport().set_input_as_handled()
@@ -464,8 +488,9 @@ func _build_shell() -> void:
 	add_child(_arena_view)
 	# Owner target: Full HD responsiveness. Use the existing cheap cosmetic
 	# mode for live gameplay, not lower resolution or fewer combat actors.
-	_arena_view.set_reduced_effects(true)
-	UiMotion.reduced = _arena_view.fx_layer().is_reduced()
+	# The player's effects choice (_add_audio_panel) does not change this.
+	_arena_view.set_calm_enemies(true)
+	UiMotion.reduced = true
 	var requested_cache: bool = not OS.get_cmdline_user_args().has("--no-static-cache")
 	_arena_view.set_static_environment_cache(requested_cache)
 	print("[PERF_CONFIG] static_cache_requested=%s active=%s editor=%s target=1920x1080" % [
@@ -766,6 +791,8 @@ func _build_presentation(model: Dictionary) -> void:
 		settings_button.name = "OpenLoopSettings"
 		settings_button.tooltip_text = "Auto run settings"
 		tail.add_child(settings_button)
+	if _audio_panel != null:
+		tail.add_child(_audio_panel.make_opener(_widgets))
 	_quit_button = null
 	if mode == "MENU" or not typed:
 		var retry_caption := "RETRY QUIT" if typed else "RETRY SAVE & QUIT"
@@ -1475,6 +1502,8 @@ func _can_focus(target: Control) -> bool:
 		return false
 	if is_instance_valid(_pack_popup) and not _pack_popup.is_ancestor_of(target):
 		return false
+	if _audio_panel != null and _audio_panel.is_open() and not _audio_panel.is_ancestor_of(target):
+		return false
 	# Children of a retiring layout still exist until the frame ends.
 	var ancestor: Node = target
 	while ancestor != null and ancestor != self:
@@ -2044,7 +2073,7 @@ func _report_salvage(quote: Dictionary, accepted: bool, reason: StringName) -> v
 
 
 func _update_dynamic_hud(model: Dictionary) -> void:
-	var reduced: bool = _arena_view == null or _arena_view.fx_layer().is_reduced()
+	var reduced: bool = UiMotion.reduced
 	if _low_hp != null:
 		_low_hp.set_state(CombatHud.low_hp(model), reduced,
 			String(model.get("app_state", "")) == "PAUSED" or bool(model.get("presentation_paused", false)))

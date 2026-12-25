@@ -33,6 +33,9 @@ const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const EliteMark = preload("res://game/presentation/enemies/elite_mark.gd")
 const ELITE_DEATH_TTL: float = 1.2
 ## Incoming hits flare smaller, so the player's silhouette stays readable under them.
+## How far the player's ground light steps back while an enemy warning lies on the floor.
+const YIELD_LIGHT: float = 0.38
+const YIELD_RATE: float = 8.0
 const KICK_GAP: float = 0.4
 const KICK_TIME: float = 0.2
 const INCOMING_HIT_SCALE: float = 0.7
@@ -99,6 +102,8 @@ var _shake_left: float = 0.0
 var _shake_total: float = 0.0
 var _shake_axis: Vector2 = Vector2.DOWN
 var _kick_wait: float = 0.0
+var _warned: bool = false
+var _yield: float = 0.0
 ## Whether the hit being applied may light its target up (see FlashGate).
 var _hit_lights: bool = true
 var _seen: Dictionary = {}
@@ -194,6 +199,9 @@ func clear() -> void:
 	_player_class = &""
 	_boss_id = -1
 	_heights.clear()
+	_warned = false
+	_yield = 0.0
+	_apply_yield()
 	_stat_dropped = 0
 	_stat_duplicates = 0
 	_stat_omitted = 0
@@ -319,6 +327,8 @@ func advance(delta: float) -> void:
 		return
 	var dt: float = minf(maxf(delta, 0.0), MAX_FRAME_DELTA) * _time_scale()
 	_clock += dt
+	_yield = move_toward(_yield, 1.0 if _warned else 0.0, dt * YIELD_RATE)
+	_apply_yield()
 	if _shake_left > 0.0:
 		_shake_left = maxf(0.0, _shake_left - dt)
 	var any_live: bool = false
@@ -336,6 +346,16 @@ func advance(delta: float) -> void:
 	if any_live or _was_live:
 		_request_redraw()
 	_was_live = any_live
+
+
+## While `active`, an enemy warning or zone is on the floor and must stay its clearest shape.
+func yield_to_warnings(active: bool) -> void:
+	_warned = active
+
+
+func _apply_yield() -> void:
+	_skill_fx.set_ground_light(lerpf(1.0, YIELD_LIGHT, _yield))
+	_area_cues.self_modulate.a = lerpf(1.0, 0.6, _yield)
 
 
 ## The ground-cue canvas; its owner may place it elsewhere in the draw order.
@@ -971,7 +991,9 @@ func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, s
 	if stacked >= (1 if _speed >= 4 else 3):
 		_stat_dropped += 1
 		return
-	var base: Vector2 = at + Vector2(0.0, -26.0)
+	# Health bars draw over everything here, so a number starts just above its target's bar.
+	var lift: float = clampf(float(_heights.get(target_id, 0.0)) * (1.0 - CHEST_FRACTION) + 18.0, 26.0, 120.0)
+	var base: Vector2 = at + Vector2(0.0, -lift)
 	var number: FxEffect = _spawn(FxEffect.Kind.NUMBER, base)
 	if number != null:
 		number.text = str(int(raw))

@@ -39,6 +39,7 @@ var _ground_ring := GroundRing.new()
 var _boss_rim := BossRim.new()
 var _camera_kick := CameraKick.new()
 var _weapon_trail := WeaponTrail.new()
+var _calm_enemies: bool = false
 var _boss_snapshot: CombatantSnapshot
 ## Optional sound director (owned by the host). Receives the same actor bindings as the FX layer.
 var audio: AudioDirector
@@ -147,7 +148,8 @@ func _sync_player_rig() -> void:
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
 			(_player_rig as LiveRig).set_typed_weapon_family(_typed_player_family)
 			_player_rig.apply_equipment(_player_equipment)
-			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
+			# Review scale uses the approved 0.32 logical-to-world reference (1.6 × 0.2).
+			_player_rig.set_display_scale(1.6 if preload("res://game/presentation/review/r01/r01_skins.gd").enabled() and player_entry.actor.definition_id == &"base" else _PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
 			add_child(_player_rig)
 			_weapon_trail.bind(_player_rig as LiveRig)
@@ -189,6 +191,7 @@ func present_frame(interpolation: float) -> void:
 				_previous_positions[entry.actor.actor.actor_id] = entry.actor.position
 		queue_redraw()
 	_telegraphs.sample(interpolation)
+	_fx_layer.yield_to_warnings(_telegraphs.active_count() > 0)
 	if _snapshot.running:
 		_fx_layer.sample_area_cues(float(_snapshot.tick - 1) + clampf(interpolation, 0.0, 1.0))
 	if _previous_snapshot == null:
@@ -474,7 +477,13 @@ func environment_draw_op_estimate() -> int:
 func set_reduced_effects(enabled: bool) -> void:
 	_fx_layer.set_reduced_effects(enabled)
 	_weapon_trail.reduced = enabled
-	_enemy_layer.set_reduced_cosmetics(enabled)
+	_enemy_layer.set_reduced_cosmetics(enabled or _calm_enemies)
+
+
+## Keeps enemy idle cosmetics cheap whichever effects mode is chosen, now or later in a run.
+func set_calm_enemies(enabled: bool) -> void:
+	_calm_enemies = enabled
+	_enemy_layer.set_reduced_cosmetics(enabled or _fx_layer.is_reduced())
 
 
 ## Only the typed visual binding changes. Gameplay definition stays Base.

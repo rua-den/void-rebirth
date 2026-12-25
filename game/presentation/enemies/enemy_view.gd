@@ -4,6 +4,7 @@ extends Node2D
 ## derives locomotion from displacement, and plays attack / hurt / death only when told to by a
 ## resolved event. Origin is the feet pivot; the body faces +X and is mirrored for -X.
 
+const R01 := preload("res://game/presentation/review/r01/r01_skins.gd")
 const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 const NO_TARGET: Vector2 = Vector2(INF, INF)
 const SCENES: Dictionary[StringName, String] = {
@@ -58,6 +59,7 @@ var facing: float = 1.0
 var enraged: bool = false
 var elite_affix: StringName = &""
 
+var _r01: Sprite2D
 var _rig: EnemyRig
 var _anim: EnemyAnimator
 var _overlay: Overlay
@@ -110,6 +112,15 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	_rig = scene.instantiate() as EnemyRig
 	_rig.name = "Rig"
 	add_child(_rig)
+	if _r01 != null:
+		remove_child(_r01)
+		_r01.queue_free()
+		_r01 = null
+	if R01.enabled():
+		_r01 = R01.sprite_for(p_profile_id)
+		if _r01 != null:
+			_rig.hide() # Retain existing clip lengths and feedback/event ownership.
+			add_child(_r01)
 	_overlay = Overlay.new()
 	_overlay.name = "Overlay"
 	_overlay.view = self
@@ -339,6 +350,8 @@ func bar_width() -> float:
 
 ## Silhouette of the idle pose in feet-origin local space (shadow and effects excluded).
 func silhouette_bounds() -> Rect2:
+	if _r01 != null:
+		return R01.bounds_for(profile_id)
 	_anim.apply(0.0, 0.0, 0.0, -1.0, -1.0, -1.0, -1.0)
 	var box: Rect2 = _rig.silhouette()
 	_apply_pose()
@@ -542,6 +555,10 @@ func _apply_pose() -> void:
 		flash = roundf(flash * 6.0) / 6.0
 	_rig.set_look(flash, _enrage_blend, _rig.tone, _rig.hue)
 	_rig.scale = Vector2(facing, 1.0)
+	if _r01 != null:
+		# Mirror about the original feet pivot, not the centre of the atlas cell.
+		_r01.scale.x = absf(_r01.scale.y) * facing
+		_r01.modulate = Color.WHITE.lerp(Color(1.9, 1.6, 1.7), clampf(flash, 0.0, 1.0))
 	modulate.a = 1.0 - smoothstep(0.62, 1.0, _death_t / _anim.clip_length(&"death")) if _death_t >= 0.0 else 1.0
 
 

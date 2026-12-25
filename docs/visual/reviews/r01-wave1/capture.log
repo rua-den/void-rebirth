@@ -1,0 +1,24 @@
+R01_UI MenuInventory Open Pack
+R01_UI Item_item_1 Sword #1 · Bronze · Tier I
+R01_UI Equip_item_1 Equip in the empty slot.
+R01_UI PackClose Close the Pack (Escape).
+R01_START_FRAME 27
+R01_FRAME 28 clock=0.0 tick=2 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 1 } ids=[&"grunt"] motions=["combat_idle"]
+R01_FRAME 58 clock=1.0 tick=62 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 3 } ids=[&"grunt"] motions=["combat_idle"]
+R01_FRAME 88 clock=2.0 tick=122 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 3 } ids=[&"grunt"] motions=["combat_idle"]
+R01_FRAME 118 clock=3.0 tick=182 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 3 } ids=[&"grunt"] motions=["combat_idle", "run"]
+R01_FRAME 148 clock=4.0 tick=242 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 3 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1"]
+R01_FRAME 178 clock=5.0 tick=302 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 2 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 208 clock=6.0 tick=362 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 2 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 238 clock=7.0 tick=422 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 2 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 268 clock=8.0 tick=482 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 1 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 298 clock=9.0 tick=542 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 1 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 328 clock=10.0 tick=602 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 0 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 358 clock=11.0 tick=662 { "state": "RUNNING", "wave": 1, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 0 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+[PLAYTEST][TRACE] {"frame":378,"kind":"wave","mode":"CONQUEST","of":30,"t_ms":57132,"wave":2}
+R01_FRAME 388 clock=12.0 tick=722 { "state": "RUNNING", "wave": 2, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 2 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 418 clock=13.0 tick=782 { "state": "RUNNING", "wave": 2, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 4 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 448 clock=14.0 tick=842 { "state": "RUNNING", "wave": 2, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 4 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 478 clock=15.0 tick=902 { "state": "RUNNING", "wave": 2, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 3 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_FRAME 508 clock=16.0 tick=962 { "state": "RUNNING", "wave": 2, "speed": 1, "arena_scale": 1.0, "pack_open": false, "enemies": 3 } ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]
+R01_RESULT states=["1:1", "2:1"] ids=[&"grunt"] motions=["combat_idle", "run", "slash_1", "hit"]

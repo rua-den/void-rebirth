@@ -6,6 +6,8 @@ const Body = preload("res://game/presentation/characters/live/live_equipment_rig
 const WeaponLooks = preload("res://game/presentation/characters/gear/v101_w2_weapon_visuals.gd")
 const ATLAS_FLAG := "--warrior-body-atlas"
 const ATLAS_BODY_PATH := "res://game/presentation/characters/live/live_atlas_body.gd"
+const R01 := preload("res://game/presentation/review/r01/r01_skins.gd")
+const R01_BODY_PATH := "res://game/presentation/review/r01/r01_kane_body.gd"
 const SlingshotVisual = preload("res://game/presentation/characters/live/slingshot_r01_visual.gd")
 const MotionSampler = preload("res://game/presentation/characters/live/live_motion_sampler.gd")
 const DaggerCue = preload("res://game/presentation/characters/live/dagger_contact_cue.gd")
@@ -104,6 +106,8 @@ func _build_body_renderer() -> Body:
             var atlas_renderer := atlas_script.new() as Body
             if atlas_renderer!=null:
                 return atlas_renderer
+    if class_id==&"base" and R01.enabled():
+        return (load(R01_BODY_PATH) as Script).new()
     return Body.new()
 
 
