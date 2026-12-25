@@ -1,12 +1,10 @@
 # VOID REBIRTH
 
-A 2D idle RPG built in Godot. In the W2 playtest, start as Base, open the Pack and equip one of five trial weapons. Clear 30 waves to defeat the Hollow Warden and open Area 02. At level 30 with the Area 03 boss, Quarry Colossus, cleared, you can make a permanent Rank I choice. The resulting profession is available as a read-only preview.
+A 2D idle RPG built in Godot. Start as Base, open the Pack and equip one of five trial weapons. Defeat the Hollow Warden in Area 01 to open Area 02, then work toward the Quarry Colossus in Area 03. Reach level 30 and save the Foundation Boss clear to choose a permanent Rank I profession. All five professions can fight in Areas 01–03. Warrior and Brawler have live class skills. Archer, Wizard and Assassin can bank skill points while their class skills are in development.
 
-Open `project.godot` with Godot 4.8 Standard and press **F5**. Normal launch uses the same W2 reward profile. See the [player guide](docs/wiki/README.md), [current status](docs/maintenance/FINAL_STATUS.md) and [recovery guide](docs/maintenance/RECOVERY_GUIDE.md).
+Open `project.godot` with Godot 4.8 Standard and press **F5**. Normal launch uses the same reward profile. The [playtest status](docs/maintenance/FINAL_STATUS.md) covers the live build, Wave 5 staging and verification. The [game wiki](docs/wiki/README.md) preserves the earlier W2 player guide, character designs, screenshots and development log.
 
-**Foundation history.** V1 Foundation merged into main at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Public release remains on hold. The stock renderer is the default and atlas flags are opt-in. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md) and [acceptance ledger](docs/MVP_ACCEPTANCE.md).
-
-See the [game wiki](docs/wiki/README.md) for character designs, enemies, screenshots, and the development log. The [feature index](docs/features/INDEX.md) and [MVP acceptance checklist](docs/MVP_ACCEPTANCE.md) track implementation, merge evidence, and open checks.
+**Foundation history.** V1 Foundation merged into main at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`. [CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. Public release remains on hold. The stock renderer is the default and atlas flags are opt-in. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [feature index](docs/features/INDEX.md) and [acceptance ledger](docs/MVP_ACCEPTANCE.md).
 
 ## Quick start
 
@@ -29,7 +27,7 @@ A bootstrap window should show the VOID REBIRTH title, readable startup details,
 
 ## Play on Windows
 
-Launch the Base menu with the pinned Godot executable after setup. W2 progress lives in `user://saves_v101/w2_reward_playtest/`. An existing W1 profile stays in `user://saves_v101/`. If you have only played W1, expect a fresh Base character in W2. Returning to W1 shows your earlier W1 progress.
+Launch the playtest with the pinned Godot executable after setup. The shared W2 and W3 playtest save folder is `user://saves_v101/w2_reward_playtest/`. An existing W1 profile stays in `user://saves_v101/`. If you have only played W1, the current playtest starts with a fresh Base character. Back up the playtest save folder before switching revisions. Pre-W3 builds can reject a profile with learned Rank I skills.
 
 ```powershell
 .tools\godot\Godot_v4.8-stable_win64_console.exe --path .
@@ -55,7 +53,7 @@ python tools/release/build_windows.py --check-only
 python tools/release/build_windows.py
 ```
 
-The build downloads the checksum-pinned Godot 4.8 Standard export templates (~1.35 GB) unless supplied with `--templates-archive`. It writes an unsigned W2 playtest ZIP, a resource audit and a receipt for the source commit. Keep the audit and receipt with the test evidence. Native Windows runtime and device acceptance remain separate gates. See the [Windows device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md) and [acceptance ledger](docs/MVP_ACCEPTANCE.md).
+The build downloads the checksum-pinned Godot 4.8 Standard export templates (~1.35 GB) unless supplied with `--templates-archive`. It writes an unsigned Windows playtest ZIP, a resource audit and a receipt for the source commit. Keep the audit and receipt with the test evidence. Native Windows runtime and device acceptance remain separate gates. See the [Windows device checklist](docs/visual/reviews/integration-v094/WINDOWS_RC.md) and [acceptance ledger](docs/MVP_ACCEPTANCE.md).
 
 ## Development log (F5)
 
