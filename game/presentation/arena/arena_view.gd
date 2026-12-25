@@ -147,8 +147,7 @@ func _sync_player_rig() -> void:
 			_player_rig.configure(player_entry.actor.actor, player_entry.actor.definition_id)
 			(_player_rig as LiveRig).set_typed_weapon_family(_typed_player_family)
 			_player_rig.apply_equipment(_player_equipment)
-			# Review scale uses the approved 0.32 logical-to-world reference (1.6 × 0.2).
-			_player_rig.set_display_scale(1.6 if preload("res://game/presentation/review/r01/r01_skins.gd").enabled() and player_entry.actor.definition_id == &"base" else _PLAYER_RIG_SCALE)
+			_player_rig.set_display_scale(_PLAYER_RIG_SCALE)
 			_player_rig.set_presentation_clock(_presentation_paused, _presentation_speed)
 			add_child(_player_rig)
 			_weapon_trail.bind(_player_rig as LiveRig)

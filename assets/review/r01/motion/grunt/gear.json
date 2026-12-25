@@ -1,0 +1,176 @@
+{
+  "actor": "grunt",
+  "status": "provisional manually registered visual grip proposals; REVIEW_ONLY, no combat authority",
+  "props": {
+    "grunt-cleaver": {
+      "sprite": "../equipment/grunt-cleaver.png",
+      "source_grip": [
+        110,
+        166
+      ],
+      "native_scale": 0.15833333333333333,
+      "z_index": -1,
+      "frames": {
+        "attack_contact": {
+          "position": [
+            50.195,
+            -37.424
+          ],
+          "angle_deg": 14,
+          "marked_uv": [
+            0.9512,
+            0.4576
+          ]
+        },
+        "attack_load": {
+          "position": [
+            18.429,
+            -26.23
+          ],
+          "angle_deg": -72,
+          "marked_uv": [
+            0.8146,
+            0.6503
+          ]
+        },
+        "attack_settle": {
+          "position": [
+            5.398,
+            -26.929
+          ],
+          "angle_deg": 37,
+          "marked_uv": [
+            0.6517,
+            0.6503
+          ]
+        },
+        "death_a": {
+          "position": [
+            15.636,
+            -11.475
+          ],
+          "angle_deg": 64,
+          "marked_uv": [
+            0.798,
+            0.847
+          ]
+        },
+        "death_b": {
+          "position": [
+            3.478,
+            -6.452
+          ],
+          "angle_deg": 18,
+          "marked_uv": [
+            0.6293,
+            0.871
+          ]
+        },
+        "hurt": {
+          "position": [
+            7.741,
+            -54.344
+          ],
+          "angle_deg": -35,
+          "marked_uv": [
+            0.6264,
+            0.3607
+          ]
+        },
+        "idle_a": {
+          "position": [
+            12.834,
+            -21.459
+          ],
+          "angle_deg": 0,
+          "marked_uv": [
+            0.7701,
+            0.7213
+          ]
+        },
+        "idle_b": {
+          "position": [
+            19.947,
+            -34.306
+          ],
+          "angle_deg": 0,
+          "marked_uv": [
+            0.9007,
+            0.6011
+          ]
+        },
+        "walk_a": {
+          "position": [
+            20.693,
+            -26.95
+          ],
+          "angle_deg": 4,
+          "marked_uv": [
+            0.8488,
+            0.65
+          ]
+        },
+        "walk_b": {
+          "position": [
+            29.75,
+            -39.344
+          ],
+          "angle_deg": -3,
+          "marked_uv": [
+            0.9375,
+            0.5082
+          ]
+        },
+        "walk_c": {
+          "position": [
+            30.854,
+            -32.542
+          ],
+          "angle_deg": -5,
+          "marked_uv": [
+            0.9317,
+            0.5542
+          ]
+        },
+        "walk_d": {
+          "position": [
+            24.538,
+            -31.514
+          ],
+          "angle_deg": 4,
+          "marked_uv": [
+            0.9231,
+            0.6011
+          ]
+        }
+      }
+    }
+  },
+  "clip_to_keys": {
+    "idle": [
+      "idle_a",
+      "idle_b"
+    ],
+    "walk": [
+      "walk_a",
+      "walk_b",
+      "walk_c",
+      "walk_d"
+    ],
+    "attack": [
+      "attack_load",
+      "attack_contact",
+      "attack_settle"
+    ],
+    "hurt": [
+      "idle_a",
+      "hurt",
+      "idle_a"
+    ],
+    "death": [
+      "idle_a",
+      "death_a",
+      "death_b"
+    ]
+  }
+}

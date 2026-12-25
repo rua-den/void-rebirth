@@ -4,6 +4,7 @@ extends Node2D
 ## derives locomotion from displacement, and plays attack / hurt / death only when told to by a
 ## resolved event. Origin is the feet pivot; the body faces +X and is mirrored for -X.
 
+const R01Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
 const R01 := preload("res://game/presentation/review/r01/r01_skins.gd")
 const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 const NO_TARGET: Vector2 = Vector2(INF, INF)
@@ -59,7 +60,9 @@ var facing: float = 1.0
 var enraged: bool = false
 var elite_affix: StringName = &""
 
-var _r01: Sprite2D
+var _r01: Node2D
+var _r01_motion: AnimatedSprite2D
+var _r01_prepare_remaining: float = -1.0
 var _rig: EnemyRig
 var _anim: EnemyAnimator
 var _overlay: Overlay
@@ -115,8 +118,11 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	if _r01 != null:
 		_r01.queue_free()
 		_r01 = null
+	_r01_motion = null
+	_r01_prepare_remaining = -1.0
 	if R01.enabled():
-		_r01 = R01.sprite_for(p_profile_id)
+		_r01_motion = R01Motion.create(p_profile_id)
+		_r01 = _r01_motion if _r01_motion != null else R01.sprite_for(p_profile_id)
 		if _r01 != null:
 			_rig.hide() # Retain existing clip lengths and feedback/event ownership.
 			add_child(_r01)
@@ -234,7 +240,13 @@ func has_windup() -> bool:
 
 ## Holds the coiled pose for the action's published windup, then strikes.
 func play_windup(seconds: float) -> bool:
-	if is_dying() or not has_windup() or seconds <= 0.0:
+	if is_dying() or seconds <= 0.0:
+		return false
+	if not has_windup():
+		# Typed action start supplies the load key for a scene without a stock windup.
+		# This timer is visual-only; the existing attack/guard/event state stays unchanged.
+		if _r01_motion != null:
+			_r01_prepare_remaining = seconds
 		return false
 	_windup_t = 0.0
 	_windup_seconds = seconds
@@ -251,10 +263,12 @@ func windup_progress() -> float:
 
 
 func cancel_windup() -> void:
+	_r01_prepare_remaining = -1.0
 	_windup_t = -1.0
 
 
 func release_windup() -> void:
+	_r01_prepare_remaining = -1.0
 	if _windup_t < 0.0:
 		return
 	_windup_t = -1.0
@@ -419,6 +433,7 @@ func play_attack(p_actor_ref: ActorRef, toward: Vector2 = NO_TARGET) -> bool:
 		return false
 	if _guard == null and toward.is_finite() and absf(toward.x - position.x) > 1.0:
 		facing = -1.0 if toward.x < position.x else 1.0
+	_r01_prepare_remaining = -1.0
 	_attack_t = 0.0
 	return true
 
@@ -436,6 +451,7 @@ func play_hurt(p_actor_ref: ActorRef) -> bool:
 func play_death(p_actor_ref: ActorRef, wait_for_contact: bool = false) -> bool:
 	if actor_ref.is_none() or not actor_ref.equals(p_actor_ref) or is_dying():
 		return false
+	_r01_prepare_remaining = -1.0
 	_death_t = 0.0
 	_death_waiting = wait_for_contact
 	_attack_t = -1.0
@@ -487,6 +503,8 @@ func advance(dt: float, pose: bool = true) -> void:
 	if _rig == null or _death_waiting:
 		return
 	_clock += dt
+	if _r01_prepare_remaining >= 0.0:
+		_r01_prepare_remaining -= dt
 	_move_hold = maxf(0.0, _move_hold - dt)
 	_moving = move_toward(_moving, 1.0 if _move_hold > 0.0 else 0.0, dt * (14.0 if _move_hold > 0.0 else 7.0))
 	if _windup_t >= 0.0:
@@ -523,7 +541,7 @@ func _pose_due() -> bool:
 	var level: int = _rig.detail if _rig != null else 0
 	if level == 0 or BossCatalog.is_boss(_rig.enemy_id):
 		return true
-	if _windup_t >= 0.0 or _attack_t >= 0.0 or _hurt_t > 0.0 or _death_t >= 0.0 or _burst_t >= 0.0 or enraged or _rig.scale.x != facing:
+	if _r01_prepare_remaining >= 0.0 or _windup_t >= 0.0 or _attack_t >= 0.0 or _hurt_t > 0.0 or _death_t >= 0.0 or _burst_t >= 0.0 or enraged or _rig.scale.x != facing:
 		return true
 	return (_frame + absi(actor_ref.actor_id)) % (level + 1) == 0
 
@@ -554,6 +572,8 @@ func _apply_pose() -> void:
 		flash = roundf(flash * 6.0) / 6.0
 	_rig.set_look(flash, _enrage_blend, _rig.tone, _rig.hue)
 	_rig.scale = Vector2(facing, 1.0)
+	if _r01_motion != null:
+		R01Motion.apply(_r01_motion, _clock / _anim.clip_length(&"idle"), phase, _moving, _attack_t, hurt_progress, _burst_t, _death_t / _anim.clip_length(&"death"), _windup_t, _r01_prepare_remaining >= 0.0)
 	if _r01 != null:
 		# Mirror about the original feet pivot, not the centre of the atlas cell.
 		_r01.scale.x = absf(_r01.scale.y) * facing

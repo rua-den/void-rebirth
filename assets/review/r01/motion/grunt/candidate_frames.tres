@@ -1,0 +1,70 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="atlas.png" id="1_atlas"]
+
+[sub_resource type="AtlasTexture" id="cell_idle_a"]
+atlas = ExtResource("1_atlas")
+region = Rect2(0, 0, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_idle_b"]
+atlas = ExtResource("1_atlas")
+region = Rect2(256, 0, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_walk_a"]
+atlas = ExtResource("1_atlas")
+region = Rect2(512, 0, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_walk_b"]
+atlas = ExtResource("1_atlas")
+region = Rect2(768, 0, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_walk_c"]
+atlas = ExtResource("1_atlas")
+region = Rect2(0, 256, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_walk_d"]
+atlas = ExtResource("1_atlas")
+region = Rect2(256, 256, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_attack_load"]
+atlas = ExtResource("1_atlas")
+region = Rect2(512, 256, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_attack_contact"]
+atlas = ExtResource("1_atlas")
+region = Rect2(768, 256, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_attack_settle"]
+atlas = ExtResource("1_atlas")
+region = Rect2(0, 512, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_hurt"]
+atlas = ExtResource("1_atlas")
+region = Rect2(256, 512, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_death_a"]
+atlas = ExtResource("1_atlas")
+region = Rect2(512, 512, 256, 256)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="cell_death_b"]
+atlas = ExtResource("1_atlas")
+region = Rect2(768, 512, 256, 256)
+filter_clip = true
+
+[resource]
+animations = [{"frames": [{"duration": 1.0, "texture": SubResource("cell_idle_a")}, {"duration": 1.0, "texture": SubResource("cell_idle_b")}], "loop": true, "name": &"idle", "speed": 0.8333333333333334},
+{"frames": [{"duration": 1.0, "texture": SubResource("cell_walk_a")}, {"duration": 1.0, "texture": SubResource("cell_walk_b")}, {"duration": 1.0, "texture": SubResource("cell_walk_c")}, {"duration": 1.0, "texture": SubResource("cell_walk_d")}], "loop": true, "name": &"walk", "speed": 4.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("cell_attack_load")}, {"duration": 1.0, "texture": SubResource("cell_attack_contact")}, {"duration": 1.0, "texture": SubResource("cell_attack_settle")}], "loop": false, "name": &"attack", "speed": 6.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("cell_idle_a")}, {"duration": 1.0, "texture": SubResource("cell_hurt")}, {"duration": 1.0, "texture": SubResource("cell_idle_a")}], "loop": false, "name": &"hurt", "speed": 11.538461538461538},
+{"frames": [{"duration": 1.0, "texture": SubResource("cell_idle_a")}, {"duration": 1.0, "texture": SubResource("cell_death_a")}, {"duration": 1.0, "texture": SubResource("cell_death_b")}], "loop": false, "name": &"death", "speed": 3.75}]
