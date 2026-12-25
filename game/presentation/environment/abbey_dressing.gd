@@ -15,8 +15,8 @@ static func apply(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> void
 	layout.chips.clear()
 	for stone: EnvironmentLayout.Stone in layout.stones:
 		for i: int in stone.cols.size():
-			stone.cols[i] = stone.cols[i].lerp(Color("234251"), 0.82)
-		stone.bevel = false
+			stone.cols[i] = stone.cols[i].lerp(Color("264856"), 0.70)
+		stone.bevel = not layout.low
 	# Three long flagstone aisles divided by channels; staggered inlay echoes a church nave.
 	for side: float in [-1.0, 1.0]:
 		var cx := center.x + side * play.size.x * 0.29
@@ -24,6 +24,15 @@ static func apply(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> void
 		_rect(layout, channel, Color("102c3a"))
 		_rect(layout, Rect2(channel.position - Vector2(3, 0), Vector2(3, g.size.y)), Color("52727c"))
 		_rect(layout, Rect2(Vector2(channel.end.x, g.position.y), Vector2(3, g.size.y)), Color("314c58"))
+		# Broken reflections of the high windows: broad silver-blue light on the water
+		# splits at transverse seams. Never draw a closed outline that looks like a hit area.
+		for band: int in 5:
+			var at := Vector2(cx, g.position.y + (band + 0.52) * g.size.y / 5.0)
+			for strip: int in (5 if layout.low else 9):
+				var offset := (strip - 4) * 7.0
+				var spread := (0.35 + 0.65 * (1.0 - minf(1.0, absf(offset) / 38.0))) * 26.0
+				var shift := sin(band * 2.1 + strip) * 5.0
+				_poly(layout, PackedVector2Array([at + Vector2(-spread + shift, offset), at + Vector2(spread + shift, offset - 2), at + Vector2(spread * 0.64 + shift, offset + 2), at + Vector2(-spread * 0.78 + shift, offset + 4)]), Color(0.34, 0.64, 0.71, 0.24))
 		for i: int in 14:
 			var y := g.position.y + (i + 0.3) * g.size.y / 14.0
 			var j := rng.randf_range(-8, 8)
@@ -56,25 +65,44 @@ static func _rect(layout: EnvironmentLayout, r: Rect2, color: Color) -> void:
 	_poly(layout, PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]),color)
 
 
-## A freestanding pointed arcade, suspended bronze bell and clapper.
+## Battered stone piers, pointed window, recess and bell. The silhouette and
+## all masonry fit the certified prop rectangle; the static floor owns reflections.
 static func draw_arch(ci: CanvasItem, f: Vector2, w: float, h: float) -> void:
-	var top := f - Vector2(0,h)
-	var outer := Color("38505d")
-	var light := Color("738b8c")
-	for side: float in [-1.0,1.0]:
-		var x := w * side * 0.46
-		var a := f + Vector2(x,1)
-		var b := top + Vector2(x,h*0.28)
-		ci.draw_line(a,b,outer,w*0.15,true)
-		ci.draw_line(b,top,outer,w*0.15,true)
-		ci.draw_line(a+Vector2(-3,0),b+Vector2(-3,0),light,2,true)
-		ci.draw_line(b,top,light,2,true)
-		ci.draw_rect(Rect2(a-Vector2(w*0.13,4),Vector2(w*0.26,5)),Color("718086"))
-	ci.draw_line(top,top+Vector2(0,h*0.30),Color("81765f"),2,true)
-	var p := top + Vector2(0,h*0.29)
-	ci.draw_colored_polygon(PackedVector2Array([p+Vector2(-w*0.08,0),p+Vector2(w*0.08,0),p+Vector2(w*0.13,h*0.16),p+Vector2(w*0.22,h*0.21),p+Vector2(-w*0.22,h*0.21),p+Vector2(-w*0.13,h*0.16)]),Color("a29470"))
-	ci.draw_line(p+Vector2(-w*0.2,h*0.21),p+Vector2(w*0.2,h*0.21),Color("d1bc86"),2,true)
-	ci.draw_circle(p+Vector2(0,h*0.23),w*0.055,Color("968360"))
+	var night := Color("102633")
+	var slate := Color("3d5662")
+	var edge := Color("809598")
+	var crown := f - Vector2(0, h)
+	var spring := f - Vector2(0, h * 0.56)
+	var aperture := PackedVector2Array([f + Vector2(-w * 0.43, 0), spring + Vector2(-w * 0.41, -h * 0.08),
+		crown + Vector2(-w * 0.25, h * 0.12), crown, crown + Vector2(w * 0.25, h * 0.12),
+		spring + Vector2(w * 0.41, -h * 0.08), f + Vector2(w * 0.43, 0)])
+	ci.draw_colored_polygon(aperture, night)
+	for side: float in [-1.0, 1.0]:
+		var x := side * w * 0.41
+		var foot := f + Vector2(x, 0)
+		var joints := PackedVector2Array([foot, spring + Vector2(x, 0), crown + Vector2(side * w * 0.34, h * 0.27),
+			crown + Vector2(side * w * 0.17, h * 0.12), crown])
+		ci.draw_polyline(joints, Color("182e3d"), w * 0.20, true)
+		ci.draw_polyline(joints, slate, w * 0.13, true)
+		ci.draw_polyline(joints, edge, 1.8, true)
+		ci.draw_rect(Rect2(foot - Vector2(w * 0.15, 7), Vector2(w * 0.30, 7)), Color("536970"))
+		ci.draw_rect(Rect2(foot - Vector2(w * 0.105, 12), Vector2(w * 0.21, 5)), edge)
+		for j: int in 3:
+			var y := h * (0.17 + j * 0.18)
+			ci.draw_line(foot - Vector2(w * 0.07, y), foot + Vector2(w * 0.07, -y - 1), night, 2.1, true)
+		var inset := x * 0.62
+		var sill := f - Vector2(0, h * 0.18)
+		ci.draw_line(sill + Vector2(inset, 0), spring + Vector2(inset, h * 0.04), Color("456675"), 2.5, true)
+		ci.draw_line(spring + Vector2(inset, h * 0.04), crown + Vector2(0, h * 0.23), Color("456675"), 2.5, true)
+	var p := crown + Vector2(0, h * 0.33)
+	ci.draw_line(crown + Vector2(0, h * 0.07), p, Color("9f9474"), 2.5, true)
+	ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-w * 0.07, 0), p + Vector2(w * 0.07, 0),
+		p + Vector2(w * 0.13, h * 0.06), p + Vector2(w * 0.15, h * 0.19), p + Vector2(w * 0.24, h * 0.23),
+		p + Vector2(w * 0.22, h * 0.25), p + Vector2(-w * 0.22, h * 0.25), p + Vector2(-w * 0.24, h * 0.23),
+		p + Vector2(-w * 0.14, h * 0.18), p + Vector2(-w * 0.12, h * 0.06)]), Color("9c865f"))
+	ci.draw_line(p + Vector2(-w * 0.08, h * 0.06), p + Vector2(-w * 0.12, h * 0.18), Color("dbc28b"), 3.0, true)
+	ci.draw_line(p + Vector2(-w * 0.20, h * 0.22), p + Vector2(w * 0.20, h * 0.22), Color("c6a976"), 2.5, true)
+	ci.draw_circle(p + Vector2(0, h * 0.275), w * 0.045, Color("c2a175"), true, -1.0, true)
 
 
 static func draw_crests(ci: CanvasItem, bounds: Rect2, t: float) -> void:

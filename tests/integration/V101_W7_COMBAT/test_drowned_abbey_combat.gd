@@ -488,3 +488,73 @@ func test_missing_orb_target_resolves_once_then_source_cleanup_cannot_duplicate_
 		assert_eq(terminals[0].type, SimEvent.ACTION_MISSED)
 	_step(120)
 	assert_eq(_terminals_for(release).size(), 1)
+
+
+func test_formation_leader_walks_into_distant_support_ring_and_receives_real_heal() -> void:
+	_open(21, [], Vector2(0, -120))
+	_step(180)
+	var boss := _bodies(BOSS)[0].actor.actor
+	# Follow the leader with ordinary movement, inside the reachable patrol disc.
+	# A close melee opponent makes the minimum-200 spawn distance initially
+	# incompatible with being within the leader's 120-radius healing ring.
+	for index: int in 600:
+		var leader := session.host().actor_snapshot(boss)
+		var follow := (leader.actor.position + Vector2(0, 24)).limit_length(220.0)
+		_move_player(follow, 1)
+		if _bodies(TOTEM).size() == 2:
+			break
+	var supports := _bodies(TOTEM)
+	assert_eq(supports.size(), 2)
+	if supports.size() != 2:
+		return
+	var initial := session.host().actor_snapshot(boss).actor.position
+	var initial_nearest := INF
+	for support: CombatantSnapshot in supports:
+		initial_nearest = minf(initial_nearest, initial.distance_to(support.actor.position))
+	assert_gt(initial_nearest, 120.0, "The formation cannot heal until the leader actually walks into range.")
+	var state := session.host().actor_state(boss)
+	var boss_max := state.max_hp()
+	_damage(boss, floori(boss_max * 0.10))
+	var healed: SimEvent
+	for index: int in 660:
+		_step()
+		for event: SimEvent in _find_events(SimEvent.ALLY_HEALED, HEAL):
+			if event.other_actor.equals(boss):
+				healed = event
+				break
+		if healed != null:
+			break
+	assert_not_null(healed, "A living distant Totem must eventually heal a wounded leader through real movement.")
+	if healed == null:
+		return
+	assert_eq(healed.amount, floori(boss_max * 0.02))
+	var final := session.host().actor_snapshot(boss).actor.position
+	assert_gt(initial.distance_to(final), 1.0)
+	assert_lte(final.length(), 220.0)
+	var healer := session.host().actor_snapshot(healed.actor)
+	assert_not_null(healer)
+	assert_lte(final.distance_to(healer.actor.position), 120.0 + EPS)
+
+
+func test_ranged_idle_reaches_guarded_support_without_chasing_outside_disc() -> void:
+	_open(21, [], Vector2.ZERO, 11, 250, 300.0)
+	for index: int in 960:
+		_step()
+		if _bodies(TOTEM).size() == 2:
+			break
+	var supports := _bodies(TOTEM)
+	assert_eq(supports.size(), 2)
+	if supports.size() != 2:
+		return
+	var ids: Array[ActorRef] = [supports[0].actor.actor, supports[1].actor.actor]
+	assert_true(session.bind_player_source(WarriorController.create(player, Vector2.ZERO, null, null, true)))
+	var killed := false
+	for index: int in 600:
+		_step()
+		assert_lte(session.host().actor_snapshot(player).actor.position.length(), 220.0 + EPS)
+		for ref: ActorRef in ids:
+			killed = killed or session.host().actor_state(ref) == null
+		if killed:
+			break
+	assert_true(killed, "The existing typed reach policy must break the formation with normal attacks.")
+	assert_eq(_bodies(BOSS).size(), 1)

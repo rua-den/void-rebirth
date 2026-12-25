@@ -48,8 +48,16 @@ func _run() -> void:
 	if not _open():
 		_fail("Product entry failed.")
 		return
-	if not game.equip(&"item_1", game._v101.revision()).accepted:
-		_fail("Trial sword could not be equipped.")
+	var family := &"slingshot" if abbey else &"sword"
+	var target_template := "w2_trial_v2_" + String(family)
+	var starter := &""
+	for key: String in game._v101.snapshot()["item_instances"]:
+		var owned := game._v101.item(StringName(key))
+		if owned != null and String(owned.template_id()) == target_template:
+			starter = StringName(key)
+			break
+	if starter == &"" or not game.equip(starter, game._v101.revision()).accepted:
+		_fail("Requested trial family could not be equipped.")
 		return
 	var data := game._v101.snapshot()
 	var row: Dictionary = data.characters[String(game._v101.selected_id())]
@@ -66,7 +74,7 @@ func _run() -> void:
 	if not _reload(data):
 		_fail("Could not materialize prior-area fixture.")
 		return
-	var offer := game.request_first_advancement(game._v101.selected_id(), &"warrior", game._v101.revision())
+	var offer := game.request_first_advancement(game._v101.selected_id(), &"archer" if abbey else &"warrior", game._v101.revision())
 	if not offer.accepted or not game.confirm_first_advancement(int(offer.action_id)).accepted:
 		_fail("Promotion rejected.")
 		return
@@ -76,7 +84,7 @@ func _run() -> void:
 		row.level = 40
 		row.exp = 0
 		row.earned_attribute_points = AttributeAllocation.earned_for(40, AttributeAllocation.RANK_1)
-		row.attribute_allocations = {"str": 107, "agi": 0, "int": 0, "vit": int(row.earned_attribute_points)-107}
+		row.attribute_allocations = {"str": 0, "agi": 107, "int": 0, "vit": int(row.earned_attribute_points)-107}
 		row.unspent_attribute_points = 0
 		row.world_progress.areas.area_04 = {"next_wave": 21, "cleared": true, "boss_clears": 1}
 		row.skill_points = SkillPointLedger.earned_for(40, AttributeAllocation.RANK_1, ["area_04"])
@@ -92,12 +100,13 @@ func _run() -> void:
 	var scroll := main.find_child("WorldScroll", true, false) as ScrollContainer
 	var card := main.find_child("Area_" + String(area), true, false) as Button
 	if card == null or card.disabled:
-		_fail("No enabled Cinder picker card.")
+		_fail("No enabled card for the selected destination.")
 		return
 	if scroll != null:
 		scroll.ensure_control_visible(card)
 	await _shot("picker")
-	for wave: int in [4, 10, 21]:
+	var ordinary := 8 if abbey else 4
+	for wave: int in [ordinary, 10, 21]:
 		data = game._v101.snapshot()
 		data.characters[String(game._v101.selected_id())].world_progress.areas[String(area)].next_wave = wave
 		if not _reload(data) or not game.select_area(area).accepted:
@@ -110,6 +119,7 @@ func _run() -> void:
 		var shot_at := -1
 		var stage := ""
 		var phase_hit := false
+		var orb_sequence := -1
 		for i in 5000:
 			if wave == 21 and (phase_hit or abbey) and i % 20 == 0:
 				var hero := game.session.host().actor_state(game.director.player)
@@ -119,14 +129,15 @@ func _run() -> void:
 			if result == null:
 				break
 			main.get("_arena_view").present_frame(1.0)
-			if wave == 4 and i > 180 and result.tick % 30 == 0 and game.snapshot().actors.size() >= 3 and (not abbey or _has_live(&"totem")):
+			var stock_ordinary := not abbey and wave == 4 and i > 180 and result.tick % 30 == 0 and game.snapshot().actors.size() >= 3
+			var abbey_ordinary := abbey and wave == ordinary and i > 110 and result.tick % 6 == 0 and game.director.run.wave == ordinary and _has_formation()
+			if stock_ordinary or abbey_ordinary:
 				await _shot("ordinary")
 				break
 			for event: SimEvent in result.events:
 				if abbey and wave == 21 and event.type == SimEvent.PROJECTILE_RELEASED and event.action_def_id == &"v101_abbess_of_tides_attack" and not "phase1" in captures and _has_live(&"totem"):
 					# The current authoritative projectile + the summoned healing source both matter.
-					stage = "phase1"
-					shot_at = result.tick
+					orb_sequence = event.action_sequence
 					break
 				if event.type != SimEvent.ACTION_STARTED or event.area_shape == null or shot_at >= 0:
 					continue
@@ -140,6 +151,16 @@ func _run() -> void:
 						stage = "phase2"
 				if stage != "":
 					shot_at = result.tick + 18
+			if abbey and wave == 21 and orb_sequence >= 0 and not "phase1" in captures:
+				var frame_state := game.snapshot()
+				var segment := frame_state.guided_projectiles.get(orb_sequence, PackedVector2Array()) as PackedVector2Array
+				if segment.size() == 2:
+					for body: CombatantSnapshot in frame_state.actors:
+						if body.actor.definition_id == &"abbess_of_tides" and segment[1].distance_to(body.actor.position) >= 48.0:
+							stage = "phase1"
+							shot_at = result.tick
+							orb_sequence = -1
+							break
 			if shot_at >= 0 and result.tick >= shot_at:
 				print("CAMPAIGN_CAPTURE area=", String(area), " wave=", wave, " tick=", result.tick, " stage=", stage)
 				await _shot(stage)
@@ -166,6 +187,20 @@ func _run() -> void:
 		return
 	print("CAMPAIGN_CAPTURE_OK ", DisplayServer.window_get_size(), " ", captures)
 	quit(0)
+
+
+## Require a live ordinary protected unit, not a lone shrine in a later wave.
+func _has_formation() -> bool:
+	var actors := game.snapshot().actors
+	for body: CombatantSnapshot in actors:
+		if body.actor.definition_id != &"totem" or body.actor.hp <= 0:
+			continue
+		for other: CombatantSnapshot in actors:
+			if other.team != body.team or other.actor.definition_id == &"totem" or other.actor.hp <= 0:
+				continue
+			if TargetSelector.within_reach(body.actor.position, other.actor.position, AreaBossContent.heal_radius(&"totem")):
+				return true
+	return false
 
 
 func _has_live(id: StringName) -> bool:

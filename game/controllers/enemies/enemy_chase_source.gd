@@ -40,6 +40,12 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 		var target: ActorRef = query.acquire_target(self_ref, _target_policy)
 		if target.is_none():
 			continue
+		var guard_radius := AreaBossContent.support_guard_radius(entry.actor.definition_id)
+		if guard_radius > 0.0:
+			var support := _nearest_support(entry, snapshot)
+			if support != null:
+				_guard_support(batch, entry, snapshot.find(target), support, guard_radius)
+				continue
 		if _hold_ranges.has(entry.actor.definition_id):
 			_hold(batch, entry, snapshot.find(target), _hold_ranges[entry.actor.definition_id], retreats)
 			continue
@@ -50,6 +56,60 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 			batch.attacks.append(AttackIntent.create(_sequence, self_ref, target))
 	_retreats = retreats
 	return batch
+
+
+## Formation leaders only: a living support is an ordinary movement anchor.
+## Stable nearest selection; when it dies, the original chase/hold policy resumes.
+static func _nearest_support(entry: CombatantSnapshot, snapshot: SimulationSnapshot) -> CombatantSnapshot:
+	var selected: CombatantSnapshot
+	var best := INF
+	for candidate: CombatantSnapshot in snapshot.actors:
+		if candidate.team != entry.team or candidate.actor.hp <= 0 or candidate.actor.actor.equals(entry.actor.actor) \
+				or AreaBossContent.heal_radius(candidate.actor.definition_id) <= 0.0:
+			continue
+		var distance := candidate.actor.position.distance_squared_to(entry.actor.position)
+		if selected == null or distance < best or (distance == best and candidate.actor.actor.actor_id < selected.actor.actor.actor_id):
+			selected = candidate
+			best = distance
+	return selected
+
+
+func _guard_support(batch: IntentBatch, entry: CombatantSnapshot, target: CombatantSnapshot,
+		support: CombatantSnapshot, guard_radius: float) -> void:
+	if target == null:
+		return
+	var position := entry.actor.position
+	var anchor := support.actor.position
+	var target_position := target.actor.position
+	var radius := minf(guard_radius, AreaBossContent.heal_radius(support.actor.definition_id))
+	var desired := position
+	var ranged: Dictionary = _hold_ranges.get(entry.actor.definition_id, {})
+	if not TargetSelector.within_reach(position, anchor, radius):
+		# Move physically into the healing formation even when min spawn
+		# distance made the initial support ring disjoint from the leader.
+		desired = anchor
+	elif not ranged.is_empty():
+		var distance := position.distance_to(target_position)
+		if distance < float(ranged["preferred_min"]) or distance > float(ranged["preferred_max"]):
+			var away := target_position.direction_to(position)
+			if away.is_zero_approx():
+				away = target_position.direction_to(anchor)
+				if away.is_zero_approx():
+					away = Vector2.RIGHT
+			var band: float = ranged["preferred_max"] if distance < float(ranged["preferred_min"]) else ranged["preferred_min"]
+			desired = target_position + away * band
+	elif not TargetSelector.within_reach(position, target_position, entry.attack_range):
+		desired = target_position
+	# Projection onto the support disc, then the reachable origin disc (the
+	# support itself is placed inside it). Both preserve the melee route.
+	desired = anchor + (desired - anchor).limit_length(radius)
+	desired = desired.limit_length(float(ranged.get("engage_radius", 220.0)))
+	if position.distance_to(desired) > CombatConstants.EPS:
+		_sequence += 1
+		batch.moves.append(MoveIntent.toward_point(_sequence, entry.actor.actor, desired, 0.0))
+	if entry.cooldown_ticks == 0 and TargetSelector.within_reach(position, target_position, entry.attack_range):
+		_sequence += 1
+		batch.attacks.append(AttackIntent.create(_sequence, entry.actor.actor, target.actor.actor))
 
 
 func _hold(batch: IntentBatch, entry: CombatantSnapshot, target: CombatantSnapshot,

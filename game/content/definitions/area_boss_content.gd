@@ -85,6 +85,7 @@ const _RECORDS: Dictionary = {
 		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
 		"max_hp": 90000, "patk": 90, "matk": 100, "pdef": 16, "mdef": 20, "move_speed": 40.0,
 		"radius": 38.0, "range": 220.0, "interval_ticks": 90,
+		"support_guard_radius": 90.0,
 		"normal_projectile": {"channel": DamageRequest.MAGIC, "coefficient_bps": 12000,
 			"windup_ticks": 30, "speed": 240.0, "radius": 10.0, "expiry_ticks": 75, "guidance_ticks": 30},
 		"hold_range": {"preferred_min": 170.0, "preferred_max": 210.0, "retreat_below": 130.0,
@@ -107,7 +108,7 @@ const _ENCOUNTERS: Dictionary = {
 		"every_ticks": 120, "radius": 120.0, "ally_bps": 400, "boss_bps": 200,
 		"spawn_min_distance": 200.0, "spawn_radius": 210.0}},
 	&"drowned_prior": {
-		"interval_ticks": 105,
+		"interval_ticks": 105, "support_guard_radius": 90.0,
 		"actions": {
 			&"v101_drowned_prior_bell": {"channel": DamageRequest.MAGIC, "coefficient_bps": 15000,
 				"windup_ticks": 45, "radius": 76.0, "center_source": true, "locks_movement": true},
@@ -155,6 +156,12 @@ static func encounter_record(archetype_id: StringName) -> Dictionary:
 ## Shared radius for real support geometry, targeting and its detached view.
 static func heal_radius(archetype_id: StringName) -> float:
 	return float(_ENCOUNTERS.get(archetype_id, {}).get("support_pulse", {}).get("radius", 0.0))
+
+
+## Only authored formation leaders adjust movement around a friendly healer.
+static func support_guard_radius(archetype_id: StringName) -> float:
+	var row: Dictionary = _RECORDS.get(archetype_id, _ENCOUNTERS.get(archetype_id, {}))
+	return float(row.get("support_guard_radius", 0.0))
 
 
 static func support_placement(archetype_id: StringName) -> Vector2:

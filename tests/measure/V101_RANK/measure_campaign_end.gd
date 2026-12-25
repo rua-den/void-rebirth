@@ -2,6 +2,52 @@ extends "res://tests/measure/V101_RANK/campaign_case.gd"
 ## One full organically played campaign. The shared preparation fixture contains no tests.
 
 
+# Healing is dispatched after committed damage/deaths. Pulse geometry uses the
+# detached event center and same-completed-step boss snapshot. The HP immediately
+# before each successful heal is reconstructed from the final HP and ordered actual
+# heal deltas for that tick. Never mutate actor state or infer a missed heal as paid.
+func _record_boss_pulse_geometry(game: MvpGame, frame: StepResult, trace: Dictionary) -> void:
+	if not game.director.boss_driver.is_active():
+		return
+	var boss := game.director.boss_driver.boss
+	var pulse_count := 0
+	var healed_total := 0
+	for event: SimEvent in frame.events:
+		if event.type == &"friendly_heal_pulse" and event.action_def_id == &"v101_totem_heal":
+			pulse_count += 1
+		elif event.type == &"ally_healed" and event.action_def_id == &"v101_totem_heal" and event.other_actor.equals(boss):
+			healed_total += event.amount
+	if pulse_count == 0:
+		return
+	var victim := game.session.host().actor_snapshot(boss)
+	if victim == null or victim.actor.hp <= 0:
+		return
+	var hp := victim.actor.hp - healed_total
+	if hp < 0:
+		trace.reconstruction_errors += 1
+		return
+	for event: SimEvent in frame.events:
+		if event.type == &"friendly_heal_pulse" and event.action_def_id == &"v101_totem_heal" and event.area_shape != null:
+			var distance := event.area_shape.center.distance_to(victim.actor.position)
+			trace.pulse_samples += 1
+			trace.min_distance = distance if trace.min_distance < 0 else minf(float(trace.min_distance), distance)
+			trace.max_distance = maxf(float(trace.max_distance), distance)
+			if TargetSelector.within_reach(event.area_shape.center, victim.actor.position, event.area_shape.radius):
+				trace.in_radius += 1
+				if hp >= victim.actor.max_hp:
+					trace.in_radius_full += 1
+				else:
+					trace.in_radius_wounded += 1
+		elif event.type == &"ally_healed" and event.action_def_id == &"v101_totem_heal" and event.other_actor.equals(boss):
+			trace.actual_heals += 1
+			if trace.examples.size() < 8:
+				trace.examples.append({"tick": event.tick, "source": event.actor.actor_id,
+					"hp_before": hp, "hp_after": hp + event.amount, "actual": event.amount})
+			hp += event.amount
+	if hp != victim.actor.hp:
+		trace.reconstruction_errors += 1
+
+
 func test_campaign_endpoint() -> void:
 	if not _guard():
 		return
@@ -56,6 +102,9 @@ func test_campaign_endpoint() -> void:
 	var hp_entry := []
 	var hero_end := []
 	var boss_end := []
+	var boss_pulse_geometry := {"pulse_samples": 0, "in_radius": 0, "in_radius_full": 0,
+		"in_radius_wounded": 0, "min_distance": -1.0, "max_distance": -1.0, "actual_heals": 0,
+		"examples": [], "reconstruction_errors": 0}
 	var heal_pulses := 0
 	var heal_targets := 0
 	var healed_hp_total := 0
@@ -67,6 +116,7 @@ func test_campaign_endpoint() -> void:
 	var boss_new_low_tick := -1
 	var max_ticks_without_new_low := 0
 	var totem_seen := {}
+	var support_geometry := {}
 	var totem_samples := 0
 	var max_live_totems := 0
 	var boss_max_live_totems := 0
@@ -103,6 +153,26 @@ func test_campaign_endpoint() -> void:
 						continue
 					live_totems += 1
 					totem_seen[candidate.actor.actor.actor_id] = true
+					var geometry: Dictionary = support_geometry.get(str(wave), {"totem_body_samples": 0,
+						"ally_body_within_120": 0, "nearest_ally_min": -1.0, "nearest_ally_max": -1.0,
+						"boss_present": 0, "boss_within_120": 0, "boss_distance_min": -1.0, "boss_distance_max": -1.0})
+					geometry.totem_body_samples += 1
+					var closest := INF
+					for victim: CombatantSnapshot in view.actors:
+						if victim.team != candidate.team or victim.actor.actor.equals(candidate.actor.actor) or victim.actor.hp <= 0:
+							continue
+						var separation := candidate.actor.position.distance_to(victim.actor.position)
+						closest = minf(closest, separation)
+						if victim.actor.definition_id == &"abbess_of_tides":
+							geometry.boss_present += 1
+							geometry.boss_within_120 += 1 if separation <= 120.0 else 0
+							geometry.boss_distance_min = separation if geometry.boss_distance_min < 0 else minf(separation, float(geometry.boss_distance_min))
+							geometry.boss_distance_max = maxf(separation, float(geometry.boss_distance_max))
+					if is_finite(closest):
+						geometry.ally_body_within_120 += 1 if closest <= 120.0 else 0
+						geometry.nearest_ally_min = closest if geometry.nearest_ally_min < 0 else minf(closest, float(geometry.nearest_ally_min))
+						geometry.nearest_ally_max = maxf(closest, float(geometry.nearest_ally_max))
+					support_geometry[str(wave)] = geometry
 					near_totem = near_totem or hero_view.actor.position.distance_to(candidate.actor.position) <= 120.0
 					targeting_totem = targeting_totem or hero_view.target.equals(candidate.actor.actor)
 				if live_totems > 0:
@@ -145,6 +215,8 @@ func test_campaign_endpoint() -> void:
 					weapon_actions[String(event.action_def_id)] = 1 + int(weapon_actions.get(String(event.action_def_id), 0))
 			if event.type == SimEvent.ACTOR_DIED and not event.actor.equals(game.director.player):
 				deaths += 1
+		if area == 5:
+			_record_boss_pulse_geometry(game, frame, boss_pulse_geometry)
 		if game.director.boss_driver.is_active():
 			if boss_at < 0:
 				boss_at = ticks
@@ -203,10 +275,10 @@ func test_campaign_endpoint() -> void:
 		"start_stats": starting_stats, "learned_skill_ranks": start_learned, "wave_first_ticks": wave_first_ticks,
 		"boss_net_hp_rises": boss_net_rises, "boss_net_restored_lower_bound": boss_net_restored,
 		"boss_min_hp": 0 if outcome == "clear" else boss_min_hp, "boss_max_ticks_without_new_low": max_ticks_without_new_low,
-		"boss_window_paid_kills": boss_paid,
+		"boss_window_paid_kills": boss_paid, "boss_pulse_geometry": boss_pulse_geometry,
 		"totem_heal_pulses": heal_pulses, "totem_heal_events": heal_targets, "totem_healed_hp": healed_hp_total,
 		"boss_wave_totem_heal_pulses": boss_heal_pulses, "totem_healed_boss_hp": healed_boss_total,
-		"totem_sample_seconds": totem_samples, "sampled_distinct_totems": totem_seen.size(),
+		"sampled_support_geometry_by_wave": support_geometry, "totem_sample_seconds": totem_samples, "sampled_distinct_totems": totem_seen.size(),
 		"sampled_max_live_totems": max_live_totems, "sampled_boss_max_live_totems": boss_max_live_totems,
 		"in_totem_ring_samples": in_totem_ring_samples, "target_totem_samples_in_ring": target_totem_samples,
 		"no_target_samples_in_ring": no_target_in_ring_samples}
@@ -218,6 +290,7 @@ func test_campaign_endpoint() -> void:
 	assert_true(outcome in ["clear", "death"], str(result))
 	assert_gt(earned_xp, 0)
 	if area == 5:
+		assert_eq(int(boss_pulse_geometry.reconstruction_errors), 0, "Ordered actual HP deltas reconstruct post-heal health")
 		assert_lte(max_live_totems, 2, "Sampled live Totem cap")
 		assert_true(phase_transitions in [[], [1], [1, 2]], "Abbess phases may not repeat or regress")
 		assert_lte(boss_paid, 1, "Boss-summoned Totems pay no reward")
