@@ -120,7 +120,6 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	row["action_instance_id"] = event.action_sequence
 	row["action_def_id"] = event.action_def_id
 	row["origin_family_id"] = event.origin_family_id
-	row["action_category"] = event.action_category
 	if event.type == SimEvent.ATTACK_HIT and event.mastery_secondary:
 		# Keep the causal action identity, not the parent's flight/impact
 		# ordinal or contact point. This is a new instant hit at its victim.
@@ -153,6 +152,7 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 		row["area_follows_caster"] = true
 	match event.type:
 		SimEvent.ACTION_STARTED:
+			row["action_category"] = event.action_category
 			if event.action_category == ActionDef.CLASS_ACTIVE and not event.planned_impact_ticks.is_empty():
 				var detached := event.planned_impact_ticks.duplicate()
 				detached.make_read_only()

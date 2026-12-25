@@ -947,13 +947,15 @@ func _spawn_skill_cast(row: Dictionary) -> void:
 	var actor_id := int(row["actor_id"])
 	_note_anchor(actor_id, ground)
 	var lift := _lift(actor_id, int(row["generation"]))
+	var class_active: bool = row.get("action_category", &"") == ActionDef.CLASS_ACTIVE
 	var cue: FxEffect = _spawn(FxEffect.Kind.SKILL_CAST, ground + lift)
 	if cue != null:
 		cue.actor_id = actor_id
 		cue.floor_drop = -lift.y
-		cue.color = SkillFx.tint_of(row.get("action_def_id", &""), _skill_color(row))
+		cue.color = _skill_color(row)
+		if class_active:
+			cue.color = SkillFx.tint_of(row.get("action_def_id", &""), cue.color)
 		cue.seed_value = int(row["event_id"])
-	var class_active: bool = row.get("action_category", &"") == ActionDef.CLASS_ACTIVE
 	if class_active or SkillFx.has_look(row.get("action_def_id", &"")):
 		_skill_fx.begin(row, ground, _player_top(), _skill_color(row))
 	if class_active:

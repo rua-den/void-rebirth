@@ -4,7 +4,8 @@ extends "res://tests/unit/V101_LOOP_BRAWLER/brawler_case.gd"
 
 const FAR: Vector2 = Vector2(2000, 2000)
 const FLAGGED: Array[StringName] = [&"brawler_hundred_fists", &"brawler_rising_dragon",
-	&"brawler_rend", &"warrior_whirl"]
+	&"brawler_rend", &"warrior_whirl", &"wizard_arcane_barrage", &"wizard_tome_storm",
+	&"archer_volley", &"assassin_crescent_flurry", &"assassin_death_lotus"]
 
 var _sequence: int = 0
 var _walk: Vector2 = Vector2.INF
@@ -45,9 +46,10 @@ func _next() -> int:
 
 
 func _skill(id: StringName) -> ActionDef:
-	var warrior := id.begins_with("warrior")
-	var out := ClassSkillCompiler.compile(&"warrior" if warrior else &"brawler", id, 1,
-		&"sword" if warrior else &"gloves")
+	var profession := V101SkillCatalog.find(id).class_id
+	var families := {&"warrior": &"sword", &"brawler": &"gloves", &"wizard": &"wand",
+		&"archer": &"slingshot", &"assassin": &"dagger"}
+	var out := ClassSkillCompiler.compile(profession, id, 1, families[profession])
 	assert_true(out.accepted, out.reason)
 	return out.action
 
@@ -94,7 +96,7 @@ func _ticks_of(hits: Array, foe: int = -1) -> Array:
 		func(hit: Array) -> int: return hit[0])
 
 
-func test_exactly_the_four_decided_rows_carry_the_flag() -> void:
+func test_exactly_the_nine_decided_rows_carry_the_flag() -> void:
 	var flagged: Array = V101SkillCombatCatalog.DEFINITIONS.keys().filter(func(id: StringName) -> bool:
 		return V101SkillCombatCatalog.definition(id).get("follow_caster", false))
 	flagged.sort()
