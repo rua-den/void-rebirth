@@ -104,6 +104,8 @@ func _build_body_renderer() -> Body:
             var atlas_renderer := atlas_script.new() as Body
             if atlas_renderer!=null:
                 return atlas_renderer
+    if preload("res://game/presentation/review/r01/r01_skins.gd").enabled() and class_id==&"base":
+        return preload("res://game/presentation/review/r01/r01_kane_body.gd").new()
     return Body.new()
 
 
