@@ -1,0 +1,118 @@
+{
+  "grunt-cleaver": {
+    "profile": "grunt",
+    "source_blob": "9a3f9b036bb03d43706fc5a005e513643fe971ec",
+    "sha256_source": "430d5093d7c4bcb6ba6f4d2a4f492d86bf950faae20d032588cfeaa7ae031c88",
+    "sha256_normalized": "64035c6e484ee6e70cca4478c2a7ef782f57b8b629339a998d2788830d27060f",
+    "source_crop_bbox": [
+      263,
+      100,
+      1555,
+      730
+    ],
+    "native_size": [
+      480,
+      234
+    ],
+    "weapon_geometry": {
+      "route": "NEW_GEOMETRY",
+      "rationale": "R01 enemy-specific visual prop for the isolated monster candidate, not a player weapon or compatible pilot skin."
+    },
+    "registration": {
+      "grip": [
+        110,
+        166
+      ],
+      "extent_px": 76,
+      "axis": "width",
+      "status": "PROPOSED enemy visual fit, not a player weapon master or hitbox"
+    }
+  },
+  "shieldbearer-shield": {
+    "profile": "shieldbearer",
+    "source_blob": "1015640ae52553ce0b85db6af08aaf2b2b1e9f8c",
+    "sha256_source": "ae519f98f81645b16aafd38397f16b20b9daaa63863ae49e8c2459ec937bfdb1",
+    "sha256_normalized": "15104fc1b3c584e49a7cce41e5606714df11a0f8ef4ac389922889ada5a85a86",
+    "source_crop_bbox": [
+      195,
+      37,
+      813,
+      1379
+    ],
+    "native_size": [
+      221,
+      480
+    ],
+    "weapon_geometry": {
+      "route": "NEW_GEOMETRY",
+      "rationale": "R01 enemy-specific visual prop for the isolated monster candidate, not a player weapon or compatible pilot skin."
+    },
+    "registration": {
+      "grip": [
+        102,
+        278
+      ],
+      "extent_px": 108,
+      "axis": "height",
+      "status": "PROPOSED enemy visual fit, not a player weapon master or hitbox"
+    }
+  },
+  "shieldbearer-pole": {
+    "profile": "shieldbearer",
+    "source_blob": "e4ec2b4d927760c700df31a2968f13b6ac020858",
+    "sha256_source": "8c7c9decc2eb2b9b6cd6f371f5b817d4872617ed2a8626a66aa7d26bbf1f9c7d",
+    "sha256_normalized": "66eeff1f75abb1f88d59f54a16f8a3084756e68945eaa420998764a9c22f717f",
+    "source_crop_bbox": [
+      383,
+      211,
+      1774,
+      496
+    ],
+    "native_size": [
+      480,
+      98
+    ],
+    "weapon_geometry": {
+      "route": "NEW_GEOMETRY",
+      "rationale": "R01 enemy-specific visual prop for the isolated monster candidate, not a player weapon or compatible pilot skin."
+    },
+    "registration": {
+      "grip": [
+        221,
+        52
+      ],
+      "extent_px": 62,
+      "axis": "width",
+      "status": "PROPOSED enemy visual fit, not a player weapon master or hitbox"
+    }
+  },
+  "hollow_warden-sword": {
+    "profile": "hollow_warden",
+    "source_blob": "0fbd6531ab4f35f28a0c8db20c816cc34577ed36",
+    "sha256_source": "20103ef0e0daedb51edfe97ccc1563d248a26d7f61545cb6e722fd6ba826ee78",
+    "sha256_normalized": "31a7e552174a9130cb0d35ad24a2ef29a079cb5e98742a58f31171d3a991f7be",
+    "source_crop_bbox": [
+      104,
+      130,
+      1588,
+      732
+    ],
+    "native_size": [
+      480,
+      195
+    ],
+    "weapon_geometry": {
+      "route": "NEW_GEOMETRY",
+      "rationale": "R01 enemy-specific visual prop for the isolated monster candidate, not a player weapon or compatible pilot skin."
+    },
+    "registration": {
+      "grip": [
+        65,
+        64
+      ],
+      "extent_px": 132,
+      "axis": "width",
+      "status": "PROPOSED enemy visual fit, not a player weapon master or hitbox"
+    }
+  }
+}

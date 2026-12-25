@@ -1,0 +1,1 @@
+Four separate, genuine ImageGen enemy hand props; source PNGs are untouched. Normalized sprites remove detached fringe and use uniform scaling. Use the per-profile grip map for body/prop registration. REVIEW_ONLY, no player weapon lock or combat timing changes.
