@@ -14,6 +14,7 @@ var projectile_travel_direction: Vector2 = Vector2.ZERO
 var area_target_order: int = -1
 ## Tail hit from the same accepted action, never a new release or flight.
 var mastery_secondary: bool = false
+var critical: bool = false
 var damage: DamageResult
 
 

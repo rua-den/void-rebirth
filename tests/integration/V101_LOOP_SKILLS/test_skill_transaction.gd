@@ -5,11 +5,11 @@ extends GutTest
 const V2Shape = preload("res://tests/integration/V101_LOOP_SAVE/v2_shape.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const HERO: StringName = &"char_1"
-## profession -> [career weapon, first-row active of its first branch]
+## profession -> [career weapon, a live first-row active]
 const CAREERS: Dictionary = {
 	&"warrior": [&"sword", &"warrior_war_cry"], &"archer": [&"slingshot", &"archer_volley"],
 	&"wizard": [&"wand", &"wizard_arcane_barrage"], &"brawler": [&"gloves", &"brawler_rising_dragon"],
-	&"assassin": [&"dagger", &"assassin_shadowstep"]}
+	&"assassin": [&"dagger", &"assassin_crescent_flurry"]}
 
 var _owns := false
 var _games: Array[MvpGame] = []
@@ -251,15 +251,10 @@ func test_every_career_saves_reopens_and_continues() -> void:
 	for profession: StringName in CAREERS:
 		var active: StringName = CAREERS[profession][1]
 		var game := _rank1(profession)
-		# V101-D61: only a skill with a live combat definition can be learned.
-		var live := ClassSkillCompiler.has_live_definition(active)
-		assert_eq(live, profession in [&"warrior", &"brawler"], str(profession))
-		if live:
-			_ok(game, &"learn", active)
-			_ok(game, &"rank_up", active)
-			_ok(game, &"set_slot", active, 0)
-		else:
-			_refused(game, SkillLoadoutTransaction.NOT_AVAILABLE, &"learn", active)
+		assert_true(ClassSkillCompiler.has_live_definition(active), str(profession))
+		_ok(game, &"learn", active)
+		_ok(game, &"rank_up", active)
+		_ok(game, &"set_slot", active, 0)
 		var accepted := game._v101.snapshot()
 		game = _reopen()
 		assert_eq(game._v101.snapshot(), accepted, str(profession))
@@ -272,9 +267,9 @@ func test_every_career_saves_reopens_and_continues() -> void:
 		assert_gt(int(_row(game)["exp"]), exp, "rewards still publish: " + profession)
 		assert_true(game.return_to_menu().accepted, game.last_message)
 		game = _reopen()
-		assert_eq(_row(game)["learned_skills"], {String(active): 2} if live else {})
-		assert_eq(_row(game)["skill_loadout"], [String(active)] if live else [])
-		assert_eq(_row(game)["skill_points"], 8 if live else 10)
+		assert_eq(_row(game)["learned_skills"], {String(active): 2})
+		assert_eq(_row(game)["skill_loadout"], [String(active)])
+		assert_eq(_row(game)["skill_points"], 8)
 		_close()
 		_wipe()
 

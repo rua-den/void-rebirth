@@ -15,9 +15,16 @@ func test_exactly_the_seven_live_warrior_skills_have_a_definition() -> void:
 	for node: SkillNodeDef in V101SkillCatalog.for_class(&"warrior"):
 		assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), LIVE.has(node.skill_id),
 			String(node.skill_id))
+	var wave5 := [
+		&"archer_volley", &"archer_piercing_shot", &"archer_heavy_bolt", &"archer_quick_draw",
+		&"archer_reload_drills", &"archer_trap", &"archer_rain_of_arrows",
+		&"wizard_arcane_barrage", &"wizard_fireball", &"wizard_glyph_of_binding", &"wizard_studious",
+		&"wizard_arcane_nova", &"wizard_frost_nova", &"wizard_tome_storm",
+		&"assassin_crescent_flurry", &"assassin_fan_of_knives", &"assassin_duelists_pace",
+		&"assassin_death_lotus"]
 	for class_id: StringName in [&"archer", &"wizard", &"assassin"]:
 		for node: SkillNodeDef in V101SkillCatalog.for_class(class_id):
-			assert_false(ClassSkillCompiler.has_live_definition(node.skill_id), String(node.skill_id))
+			assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), wave5.has(node.skill_id), String(node.skill_id))
 	assert_false(ClassSkillCompiler.has_live_definition(&"nothing"))
 
 

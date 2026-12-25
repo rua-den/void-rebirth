@@ -23,6 +23,22 @@ const MUSIC: Dictionary = {
 ## prio: higher survives stealing; gap: minimum seconds between starts at 2x (doubled at 4x; always
 ## applied when `always` is true, used for chimes).
 const SFX: Dictionary = {
+	&"arcane_barrage": {"variants": 1, "synth": &"mage_bolt", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"fireball": {"variants": 1, "synth": &"mage_bolt", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"glyph": {"variants": 1, "synth": &"mage_bolt", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"arcane_nova": {"variants": 1, "synth": &"mage_bolt", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"frost_nova": {"variants": 1, "synth": &"mage_bolt", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"tome_storm": {"variants": 1, "synth": &"mage_bolt", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"volley": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"piercing_shot": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"heavy_bolt": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"trap": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"arrow_rain": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"crescent": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"knife_fan": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"death_lotus": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
+	&"crit": {"variants": 1, "synth": &"sword_slash", "db": -5.0, "prio": 4, "gap": 0.1, "always": true},
+	&"streak": {"variants": 1, "synth": &"loot_chime", "db": -5.0, "prio": 4, "gap": 0.0, "always": false},
 	&"sword_slash": {"variants": 3, "synth": &"sword_slash", "db": -6.0, "prio": 2, "gap": 0.04, "always": false},
 	&"punch": {"variants": 3, "synth": &"hit_soft", "db": -7.0, "prio": 2, "gap": 0.04, "always": false},
 	&"dagger_stab": {"variants": 3, "synth": &"sword_slash", "db": -7.0, "prio": 2, "gap": 0.04, "always": false},
@@ -55,6 +71,20 @@ const SFX: Dictionary = {
 
 ## Class-skill action id -> cast cue.
 const SKILL_CUES: Dictionary = {
+	&"wizard_arcane_barrage": &"arcane_barrage",
+	&"wizard_fireball": &"fireball",
+	&"wizard_glyph_of_binding": &"glyph",
+	&"wizard_arcane_nova": &"arcane_nova",
+	&"wizard_frost_nova": &"frost_nova",
+	&"wizard_tome_storm": &"tome_storm",
+	&"archer_volley": &"volley",
+	&"archer_piercing_shot": &"piercing_shot",
+	&"archer_heavy_bolt": &"heavy_bolt",
+	&"archer_trap": &"trap",
+	&"archer_rain_of_arrows": &"arrow_rain",
+	&"assassin_crescent_flurry": &"crescent",
+	&"assassin_fan_of_knives": &"knife_fan",
+	&"assassin_death_lotus": &"death_lotus",
 	&"warrior_war_cry": &"war_cry",
 	&"warrior_rampage": &"buff",
 	&"brawler_feral_frenzy": &"buff",
@@ -67,7 +97,8 @@ const SKILL_CUES: Dictionary = {
 	&"brawler_rend": &"rend",
 }
 ## Skills whose impacts on a target use the heavy hit.
-const HEAVY_ACTIONS: Array[StringName] = [&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring"]
+const HEAVY_ACTIONS: Array[StringName] = [&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring",
+	&"wizard_fireball", &"wizard_arcane_nova", &"archer_piercing_shot", &"archer_heavy_bolt"]
 ## Player hit cue by the weapon family that committed the attack.
 const FAMILY_CUES: Dictionary = {&"sword": &"sword_slash", &"wand": &"mage_bolt", &"gloves": &"punch",
 	&"dagger": &"dagger_stab", &"slingshot": &"slingshot"}

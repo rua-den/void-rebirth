@@ -521,7 +521,16 @@ func _remember(key: String) -> void:
 
 # --- routing -------------------------------------------------------------------------------
 
+func play_streak(count: int) -> bool:
+	var step := [10, 25, 50, 100].find(count)
+	if step < 0 or _paused:
+		return false
+	return _start(&"streak", "reward", false, 0.85 + 0.13 * step)
+
+
 func _cue_hit(row: Dictionary) -> void:
+	if row.get("burn_pulse", false) or row.get("delivery_kind", &"") == StatusDef.BURN:
+		return
 	if bool(row.get("typed", false)) and bool(row.get("mastery_secondary", false)):
 		_start(&"hit_soft", "hit")
 		return
@@ -542,6 +551,8 @@ func _cue_hit(row: Dictionary) -> void:
 			if AudioCatalog.HEAVY_ACTIONS.has(action):
 				cue = &"heavy_hit"
 		_start(cue, "hit")
+		if row.get("critical", false):
+			_start(&"crit", "critical")
 	else:
 		var boss: bool = _boss_id >= 0 and actor_id == _boss_id
 		_start(&"claw", "hit", false, 0.8 if boss else 1.0, 2.0 if boss else 0.0)

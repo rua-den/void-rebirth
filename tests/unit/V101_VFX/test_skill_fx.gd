@@ -29,6 +29,9 @@ func _start(id: StringName, tick: int, sequence: int, area: bool = true) -> Dict
 		row["area_impact_tick"] = tick + 10
 		row["area_shape"] = {"kind": ImpactShape.Kind.CIRCLE, "center": Vector2.ZERO, "facing": Vector2.RIGHT, "radius": 90.0,
 			"inner_radius": 0.0, "range_units": 0.0, "width": 0.0, "half_angle_radians": 0.0, "offsets": PackedVector2Array()}
+	if id in [&"wizard_glyph_of_binding", &"archer_trap"]:
+		row["area_zone_duration_ticks"] = 240 if id == &"wizard_glyph_of_binding" else 300
+		row["area_zone_pulse_interval_ticks"] = 30 if id == &"wizard_glyph_of_binding" else 60
 	return row
 
 
@@ -52,7 +55,7 @@ func test_every_look_is_drawable_and_every_live_active_has_one() -> void:
 			assert_true(SkillFx.SHADERS.has(part["k"]) or part["k"] in Shapes.NAMES, str(part))
 			assert_true(part.has("size") or part.has("fit"), str(part))
 		for part: Dictionary in look["parts"]:
-			assert_has([&"cast", &"impact", &"strike", &"victim", &"last"], part["on"])
+			assert_has([&"cast", &"impact", &"strike", &"victim", &"last", &"area", &"planned", &"path", &"launch", &"zone"], part["on"])
 			assert_true(part.has("life"))
 		assert_true((look["parts"] as Array).any(func(part: Dictionary) -> bool: return part.get("lite", false)) or look == Table.FALLBACK)
 	for id: StringName in V101SkillCombatCatalog.DEFINITIONS:
@@ -128,7 +131,7 @@ func test_cancel_death_and_boundaries_leave_nothing_behind() -> void:
 		assert_gt(skill.live_parts(), 0)
 		ending.call()
 		assert_eq(skill.live_parts(), 0)
-		for quad: Node in skill.floor_plane.get_children() + skill.body_plane.get_children().filter(
+		for quad: Node in (skill.floor_plane.get_children() + skill.body_plane.get_children()).filter(
 				func(node: Node) -> bool: return node is SkillFx.Quad):
 			assert_false((quad as Node2D).visible)
 
@@ -156,6 +159,95 @@ func test_one_strike_draws_once_however_many_bodies_it_hits() -> void:
 		_send(_hit(start, 106, 0, target))
 	assert_eq(skill.live_parts() - skill.moment_parts(), before + 1, "One fist per strike.")
 	assert_lte(skill.moment_parts(), 4, "At most one impact flare per body.")
+
+
+func test_zone_anchors_to_the_published_center_and_uses_simulation_ticks() -> void:
+	var start := _start(&"wizard_glyph_of_binding", 100, 1)
+	start["area_shape"]["center"] = Vector2(460, 270)
+	_send(start)
+	var skill := _fx.skill_fx()
+	_fx.set_presentation_clock(false, 4)
+	_fx.follow_area_cues(Vector2(680, 318))
+	_fx.sample_area_cues(118)
+	assert_eq(skill._floor_shapes.parts.size(), 1)
+	var zone := skill._floor_shapes.parts[0]
+	assert_eq(zone.ground, Vector2(460, 270))
+	assert_eq(zone.pulse_ticks, 30)
+	assert_eq(zone.end, 350.0)
+	_fx.cancel_area_cue(HERO, 1)
+	_fx.sample_area_cues(349)
+	assert_eq(skill.live_parts(), 1, "The surfaced zone is detached from the cast.")
+	_fx.sample_area_cues(350)
+	assert_eq(skill.live_parts(), 0)
+
+
+func test_planned_area_draws_each_at_its_center_even_without_hits() -> void:
+	var start := _start(&"archer_rain_of_arrows", 100, 1)
+	start["area_shape"]["center"] = Vector2(340, 280)
+	start["planned_impact_ticks"] = [110, 134, 158, 182, 206]
+	_send(start)
+	_fx.follow_area_cues(Vector2(120, 500))
+	for tick: int in start["planned_impact_ticks"]:
+		_fx.sample_area_cues(tick)
+		var parts := _fx.skill_fx()._shapes.parts.filter(func(part) -> bool: return part.spec["k"] == &"rain")
+		assert_eq(parts.size(), 1)
+		assert_eq(parts[0].ground, Vector2(340, 280))
+
+
+func test_burn_hit_only_prints_damage_and_leaves_the_flash_budget_available() -> void:
+	var start := _start(&"wizard_fireball", 100, 1)
+	_send(start)
+	var burn := _hit(start, 145, 0, 2)
+	burn["delivery_kind"] = StatusDef.BURN
+	_fx.clear()
+	_fx.bind_player(HERO, &"wizard")
+	_send(burn)
+	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 1)
+	assert_eq(_fx.live_effects().size(), 1)
+	assert_eq(_fx.skill_fx().moment_parts(), 0)
+	assert_eq(_fx.current_shake(), Vector2.ZERO)
+	assert_true(_fx.skill_fx().gate.allow(2))
+
+
+func test_crit_number_is_prominent_and_flare_shares_the_target_gate() -> void:
+	var start := _start(&"w1_sword_normal", 100, 1)
+	var first := _hit(start, 110, 0, 2)
+	var second := _hit(start, 110, 0, 2)
+	first["critical"] = true
+	second["critical"] = true
+	for index: int in Gate.LIMIT - 1:
+		assert_true(_fx.skill_fx().gate.allow(2))
+	_send(first)
+	_send(second)
+	var crit_numbers: int = 0
+	for effect: FxEffect in _fx._pool:
+		if effect.active and effect.kind == FxEffect.Kind.NUMBER:
+			assert_eq(effect.color, FxLayer.CRIT_COLOR)
+			assert_gt(effect.size, 1.0)
+			crit_numbers += 1
+	assert_eq(crit_numbers, 2)
+	assert_eq(_fx.skill_fx().moment_parts(), 1, "A crit past the existing target limit cannot add another flare.")
+
+
+func test_weapon_actives_add_one_look_without_suppressing_existing_weapon_art() -> void:
+	var skill := _fx.skill_fx()
+	for family: StringName in [&"sword", &"wand", &"slingshot", &"gloves", &"dagger"]:
+		var prefix := "w1" if family in [&"sword", &"wand"] else "w2"
+		var id := StringName("%s_%s_active" % [prefix, family])
+		var start := _start(id, 100, 1)
+		start["origin_family_id"] = family
+		start["action_category"] = ActionDef.WEAPON_ACTIVE
+		_send(start)
+		_send(start)
+		assert_eq(skill.live_parts(), 1, String(id))
+		assert_false(skill.owns(1), "Existing weapon art still owns the swing.")
+		_fx.clear()
+		_fx.bind_player(HERO, &"base")
+		start["action_def_id"] = StringName("%s_%s_normal" % [prefix, family])
+		_send(start)
+		assert_eq(skill.live_parts(), 0, "Normal attacks have no extra skill look.")
+		_fx.clear()
+		_fx.bind_player(HERO, &"base")
 
 
 func test_an_unknown_skill_gets_the_fallback() -> void:

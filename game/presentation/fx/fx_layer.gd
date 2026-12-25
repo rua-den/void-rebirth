@@ -26,6 +26,8 @@ extends Node2D
 signal hit_flash_requested(actor_id: int, color: Color, intensity: float, duration: float)
 signal shake_requested(amplitude: float, duration: float)
 
+const CRIT_COLOR := Color(1.0, 0.47, 0.74)
+const BURN_COLOR := Color(0.96, 0.58, 0.35)
 const ActiveSkillArt = preload("res://game/presentation/fx/active_skill_art.gd")
 const SkillFx = preload("res://game/presentation/fx/skill/skill_fx_layer.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
@@ -257,7 +259,7 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			var flight_lift := NO_ANCHOR
 			if type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and _is_typed_projectile(row):
 				flight_lift = _retire_typed_flight(int(row.get("action_instance_id", 0)), int(row.get("impact_index", 0)))
-			if type == SimEvent.ATTACK_HIT and bool(row.get("typed", false)) and int(row["actor_id"]) == _player_id:
+			if type == SimEvent.ATTACK_HIT and bool(row.get("typed", false)) and int(row["actor_id"]) == _player_id and not _is_burn(row):
 				_area_cues.pulse(_player_id, int(row.get("action_instance_id", 0)), int(row.get("tick", -1)),
 					row.get("area_facing", Vector2.ZERO))
 			if type == SimEvent.ACTION_MISSED:
@@ -522,6 +524,10 @@ func _row_type(row: Dictionary) -> StringName:
 	return StringName(raw)
 
 
+static func _is_burn(row: Dictionary) -> bool:
+	return row.get("delivery_kind") == StatusDef.BURN or bool(row.get("burn_pulse", false))
+
+
 static func _is_typed_projectile(row: Dictionary) -> bool:
 	return bool(row.get("typed", false)) and row.get("delivery_kind") == ActionDef.PROJECTILE
 
@@ -748,6 +754,8 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	var to_lift := from_lift if first_body else _lift(target_id, generation)
 	var origin: Vector2 = path["origin"] + from_lift
 	var endpoint: Vector2 = path["endpoint"] + to_lift
+	if actor_id == _player_id:
+		_skill_fx.release(row, -from_lift.y / CHEST_FRACTION, -to_lift.y / CHEST_FRACTION)
 	var effect := _spawn(FxEffect.Kind.BOLT, origin)
 	if effect == null:
 		return
@@ -815,6 +823,10 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	if has_actor and actor_pos.distance_to(target_pos) > 0.5:
 		dir = (target_pos - actor_pos).normalized()
 	var seed_value: int = (int(row["generation"]) * 7919 + event_id * 104729 + actor_id * 31 + target_id) & 0x7fffffff
+	if _is_burn(row):
+		_spawn_number(row, target_id, target_pos, BURN_COLOR, seed_value)
+		return
+	var critical := actor_id == _player_id and bool(row.get("critical", false))
 	var flash_color: Color = VoidTokens.INK
 	var number_color: Color = VoidTokens.INK
 	var player_attacks: bool = _player_id >= 0 and actor_id == _player_id
@@ -827,7 +839,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var contact_cue := _skill_art.cue_for(row, ActiveSkillArt.Phase.CONTACT, _player_id)
 	var skill: bool = player_attacks and typed and _skill_fx.owns(int(row.get("action_instance_id", 0)))
 	# A kill has its own burst.
-	var strong: bool = skill and not bool(row.get("killed", false))
+	var strong: bool = skill and _skill_fx.is_heavy(int(row.get("action_instance_id", 0))) and not bool(row.get("killed", false))
 	var edge: Color = VoidTokens.LANTERN_AMBER
 	var moment: StringName = &"heavy" if strong else &""
 	# One target lights up at most three times per real second; sparks and numbers still show.
@@ -856,7 +868,8 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		number_color = VoidTokens.MAGE_GLOW
 		flash_color = VoidTokens.MAGE_GLOW
 		edge = VoidTokens.MAGE_ACCENT
-		moment = &"arcane"
+		if not skill:
+			moment = &"arcane"
 		# The typed arrival owns only impact. It must not launch another bolt after damage.
 		if has_actor and not typed:
 			var cast: FxEffect = _spawn(FxEffect.Kind.CAST, actor_pos)
@@ -903,11 +916,15 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 			edge = flash_color.darkened(0.25)
 		elif target_id == _boss_id and row.get("action_def_id") in ActiveSkillArt.active_ids():
 			kick = 3.0
+		if critical and _hit_lights:
+			moment = &"crit"
+			edge = CRIT_COLOR
+			kick = maxf(kick, 2.5)
 		_kick(dir, kick)
 		if moment != &"" and _hit_lights:
 			_skill_fx.moment(moment, tick, target_ground, floor_drop / CHEST_FRACTION, dir.angle(), VoidTokens.INK, edge, seed_value)
 	_spawn_flash(target_id, target_pos, flash_color, _hit_lights)
-	_spawn_number(row, target_id, target_pos, number_color, seed_value)
+	_spawn_number(row, target_id, target_pos, CRIT_COLOR if critical else number_color, seed_value, critical)
 
 
 func _bind_raster(effect: FxEffect, cue: ActiveSkillArt.Cue, row: Dictionary, axis: Vector2) -> void:
@@ -930,14 +947,18 @@ func _spawn_skill_cast(row: Dictionary) -> void:
 	var actor_id := int(row["actor_id"])
 	_note_anchor(actor_id, ground)
 	var lift := _lift(actor_id, int(row["generation"]))
+	var class_active: bool = row.get("action_category", &"") == ActionDef.CLASS_ACTIVE
 	var cue: FxEffect = _spawn(FxEffect.Kind.SKILL_CAST, ground + lift)
 	if cue != null:
 		cue.actor_id = actor_id
 		cue.floor_drop = -lift.y
-		cue.color = SkillFx.tint_of(row.get("action_def_id", &""), _skill_color(row))
+		cue.color = _skill_color(row)
+		if class_active:
+			cue.color = SkillFx.tint_of(row.get("action_def_id", &""), cue.color)
 		cue.seed_value = int(row["event_id"])
-	if row.get("action_category", &"") == ActionDef.CLASS_ACTIVE:
+	if class_active or SkillFx.has_look(row.get("action_def_id", &"")):
 		_skill_fx.begin(row, ground, _player_top(), _skill_color(row))
+	if class_active:
 		_area_cues.add(row, SkillFx.tint_of(row.get("action_def_id", &""), _skill_color(row)))
 
 
@@ -972,7 +993,7 @@ func _spawn_flash(target_id: int, at: Vector2, color: Color, lights: bool = true
 		hit_flash_requested.emit(target_id, color, intensity, duration)
 
 
-func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, seed_value: int) -> void:
+func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, seed_value: int, critical: bool = false) -> void:
 	var field: String = "applied_damage" if row.get("typed", false) else "formula_damage"
 	if not show_numbers or not row.has(field):
 		return
@@ -998,6 +1019,8 @@ func _spawn_number(row: Dictionary, target_id: int, at: Vector2, color: Color, s
 	if number != null:
 		number.text = str(int(raw))
 		number.color = color
+		if critical:
+			number.size *= 1.32
 		number.actor_id = target_id
 		number.seed_value = seed_value
 		number.variant = mini(stacked, 3)

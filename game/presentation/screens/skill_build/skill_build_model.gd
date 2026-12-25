@@ -53,12 +53,10 @@ static func project(skill_build: Dictionary) -> Dictionary:
 		"points": out["points"], "learned": learned, "loadout": loadout, "available": available}
 	var ledger := _ledger(context)
 	var by_branch: Dictionary = {}
-	var has_live := false
 	for node: SkillNodeDef in tree:
 		if node.kind == SkillNodeDef.CORE:
 			out["core"] = skill_name(node.skill_id)
 			continue
-		has_live = has_live or V101SkillCombatCatalog.has_definition(node.skill_id)
 		if not by_branch.has(node.branch_id):
 			var branch := {"id": node.branch_id, "name": _words(String(node.branch_id)),
 				"family_name": SkillFacts.family_name(node.synergy_family_id),
@@ -71,7 +69,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 		out["loadout"].append({"slot": index, "skill_id": StringName(id),
 			"name": "" if id.is_empty() else skill_name(StringName(id)),
 			"can_clear": not id.is_empty() and _clear_reason(context, index) == &""})
-	if not has_live and available.is_empty():
+	if available.is_empty():
 		out["notice"] = "%s skills are not available yet. Your points are kept." % out["profession_label"]
 	return out
 
@@ -160,7 +158,7 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
 		"can_upgrade": reason.is_empty(), "reason": reason, "slots": slots,
 		"slot_index": context["loadout"].find(id), "resource_line": _resource_line(node),
-		"effect": effect_text(node.skill_id, rank) if valid else "", "status": _status(node, rank, cost, reason)}
+		"effect": effect_text(node.skill_id, rank) if valid and context["available"].has(id) else "", "status": _status(node, rank, cost, reason)}
 
 
 ## One short line for the skill card.
@@ -235,6 +233,9 @@ static func effect_text(skill_id: StringName, rank: int) -> String:
 	# in the game yet is not promised.
 	var family := node.synergy_family_id
 	if row["type"] == V101SkillCombatCatalog.ACTION and V101ItemTemplate.TRIAL_FAMILIES.has(family):
+		if row.has("cast_range"):
+			return text + "\n%s: +%s damage" % [SkillFacts.family_name(family),
+				percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS)]
 		text += "\n%s is %s stronger with %s%s equipped." % [
 			"Damage" if row.has("coefficient_bps") else "Attack speed bonus",
 			percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS),
@@ -256,25 +257,60 @@ static func _rank_count(row: Dictionary) -> int:
 ## The one number that grows with rank: passive value, damage coefficient or Haste.
 static func _ranked_value(row: Dictionary, rank: int) -> String:
 	if row.has("values"):
-		return "+%s" % percent(row["values"][rank - 1])
+		return _stat_value(row["stats"][0], row["values"][rank - 1])
 	if row.has("coefficient_bps"):
-		return "%s damage" % percent(row["coefficient_bps"][rank - 1])
+		var next := "%s damage" % percent(row["coefficient_bps"][rank - 1])
+		if row.has("zone"):
+			var zone: Dictionary = row["zone"]
+			var effects := PackedStringArray()
+			if row["coefficient_bps"][rank - 1] != row["coefficient_bps"][rank - 2]:
+				effects.append(next)
+			for status: Dictionary in zone["statuses"]:
+				if status["magnitude_bps"] is Array:
+					effects.append(_short_status(status, rank))
+			return "; ".join(effects) if not effects.is_empty() else next
+		return next
 	return _status_text(row["statuses"][0], rank)
+
+
+## Speed and cooldown stats are stored in basis points even for additive contributions.
+static func _stat_value(stat: Array, value: int) -> String:
+	var in_bps: bool = stat[1] == StatRegistry.PERCENT_BPS or stat[0] in [
+		StatRegistry.ATTACK_SPEED, StatRegistry.CAST_SPEED, StatRegistry.COOLDOWN_REDUCTION,
+		StatRegistry.PROJECTILE_SPEED]
+	return "+%s" % (percent(value) if in_bps else str(value))
 
 
 static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
 	if row["type"] == V101SkillCombatCatalog.PASSIVE:
-		var names := PackedStringArray()
-		for pair: Array in row["stats"]:
-			names.append(STAT_NAMES.get(pair[0], _words(String(pair[0]))))
-		return "+%s %s" % [percent(row["values"][rank - 1]), " and ".join(names)]
+		var grouped: Dictionary = {}
+		var fixed := PackedStringArray()
+		for stat: Array in row["stats"]:
+			var label: String = STAT_NAMES.get(stat[0], _words(String(stat[0])))
+			if stat.size() == 3:
+				fixed.append("%s %s (all ranks)" % [_stat_value(stat, stat[2]), label])
+			else:
+				var value := _stat_value(stat, row["values"][rank - 1])
+				if not grouped.has(value):
+					grouped[value] = PackedStringArray()
+				grouped[value].append(label)
+		var bonuses := PackedStringArray()
+		for value: String in grouped:
+			bonuses.append("%s %s" % [value, " and ".join(grouped[value])])
+		bonuses.append_array(fixed)
+		return "; ".join(bonuses)
+	if row.has("zone"):
+		return _zone_effect(row, rank)
 	var parts := PackedStringArray()
 	if row.has("coefficient_bps"):
 		var hits: int = (row["impacts"] as Array).size()
 		var targets: int = row["max_targets"]
+		var geometry := _shape_text(row["shape"], row["center_source"])
+		if row.has("cast_range"):
+			geometry += ", cast range %d" % int(row["cast_range"])
 		parts.append("%s %s ATK%s, %s, up to %d target%s" % [percent(row["coefficient_bps"][rank - 1]),
 			_words(String(row["channel"])), " x%d hits" % hits if hits > 1 else "",
-			_shape_text(row["shape"]), targets, "" if targets == 1 else "s"])
+			geometry, targets, "" if targets == 1 else "s"])
 	for status: Dictionary in row.get("statuses", []):
 		parts.append(_status_text(status, rank))
 		# V101-D73: the extra resource lasts as long as its Haste and does not grow with rank.
@@ -285,9 +321,44 @@ static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
 	return "; ".join(parts)
 
 
-static func _shape_text(shape: Dictionary) -> String:
+static func _zone_effect(row: Dictionary, rank: int) -> String:
+	var zone: Dictionary = row["zone"]
+	var channel := _words(String(row["channel"]))
+	var impact: int = row["coefficient_bps"][rank - 1]
+	var pulse: int = zone["coefficient_bps"][rank - 1]
+	var damage := "%s %s ATK" % [percent(impact), channel]
+	if pulse != impact:
+		damage += " on impact, %s %s ATK per pulse" % [percent(pulse), channel]
+	else:
+		damage += " on impact and per pulse"
+	var parts := PackedStringArray([damage, "Every %s for %s" % [seconds(zone["interval"]), seconds(zone["duration"])],
+		"%s, cast range %d, max %d targets" % [
+			_shape_text(row["shape"], false), int(row["cast_range"]), row["max_targets"]]])
+	var release_statuses: Array = row["statuses"]
+	if zone["statuses"] == release_statuses:
+		for status: Dictionary in release_statuses:
+			parts.append(_short_status(status, rank) + " per hit")
+	else:
+		for status: Dictionary in release_statuses:
+			parts.append("Impact: " + _short_status(status, rank))
+		for status: Dictionary in zone["statuses"]:
+			parts.append("Pulse: " + _short_status(status, rank))
+	return "; ".join(parts)
+
+
+static func _short_status(status: Dictionary, rank: int) -> String:
+	if status["id"] != StatusDef.SLOW:
+		return _status_text(status, rank)
+	var magnitude: Variant = status["magnitude_bps"]
+	var bps: int = magnitude[rank - 1] if magnitude is Array else magnitude
+	var duration := String.num(float(status["duration_ticks"]) / float(CooldownModel.TICKS_PER_SECOND), 2)
+	return "Slow %s for %ss" % [percent(bps), duration]
+
+
+static func _shape_text(shape: Dictionary, center_source: bool) -> String:
 	match int(shape["kind"]):
-		ImpactShape.Kind.CIRCLE: return "%d range around you" % int(shape["radius"])
+		ImpactShape.Kind.CIRCLE:
+			return "%d range around you" % int(shape["radius"]) if center_source else "%d radius at target" % int(shape["radius"])
 		ImpactShape.Kind.CONE: return "%d° cone, %d range" % [int(shape["angle_degrees"]), int(shape["range_units"])]
 		ImpactShape.Kind.LINE: return "line %d long" % int(shape["range_units"])
 		ImpactShape.Kind.RING: return "ring %d to %d around you" % [int(shape["inner_radius"]), int(shape["radius"])]
@@ -303,4 +374,5 @@ static func _status_text(status: Dictionary, rank: int) -> String:
 		StatusDef.ARMOR_BREAK: return "Armor Break -%s Physical DEF for %s" % [percent(bps), time]
 		StatusDef.STUN: return "Stun for %s" % time
 		StatusDef.SLOW: return "Slow -%s move speed for %s" % [percent(bps), time]
+		StatusDef.BURN: return "Burn for %s (%s Magic ATK every %s)" % [time, percent(bps), seconds(StatusDef.BURN_PULSE_TICKS)]
 	return "%s for %s" % [_words(String(status["id"])), time]

@@ -8,6 +8,9 @@ extends RefCounted
 ## dictionaries are the host's own, mutated in place and never replaced. The callables are plain
 ## host methods, which hold no reference, so they form no cycle that would keep a host alive.
 
+const MAX_SHOT_WAIT_TICKS := 40
+var _line_wait: Dictionary[StringName, int] = {}
+
 var hold_since: int = -1
 var hold_action: StringName = &""  # bound active the hold timer belongs to
 
@@ -40,12 +43,14 @@ func opt_in(actor: ActorRef, gate: Callable) -> void:
 	if not gate.is_valid():
 		reset()
 		return
+	_line_wait.clear()
 	_actor = actor.duplicate_ref()
 	_gate = gate
 	hold_since = -1
 
 
 func reset() -> void:
+	_line_wait.clear()
 	_actor = null
 	_gate = Callable()
 	hold_since = -1
@@ -59,7 +64,7 @@ func forget_actor(actor: ActorRef) -> void:
 ## Phase 1 of a typed attempt, before the controllers. V101-D63: class slot 1, slot 2, then the
 ## weapon active; at most one request. A slot request that has not started yet is taken back and
 ## chosen again, so the victim check reads the positions of the tick it starts on.
-func run(scheduler: ActionScheduler, tick: int) -> void:
+func run(scheduler: ActionScheduler, tick: int, delivery: ActionDelivery = null) -> void:
 	if _actor == null or not _gate.is_valid():
 		return
 	var slotted := scheduler.has_class_slots(_actor)
@@ -68,8 +73,9 @@ func run(scheduler: ActionScheduler, tick: int) -> void:
 	if not bool(_gate.call()):
 		# Pause/intermission/not WAVE: a stale hold must not carry into the next wave.
 		hold_since = -1
+		_line_wait.clear()
 		return
-	if slotted and _cast_class_active(scheduler, tick):
+	if slotted and _cast_class_active(scheduler, tick, delivery):
 		return
 	_cast_equipped_weapon_active(scheduler, tick)
 
@@ -96,7 +102,7 @@ func class_action_status(scheduler: ActionScheduler, tick: int, actor: ActorRef,
 
 ## True when a slot can cast: it takes the pending request, over an unstarted auto-cast weapon
 ## active too. A slot that cannot cast is skipped, and nothing is saved up for it.
-func _cast_class_active(scheduler: ActionScheduler, tick: int) -> bool:
+func _cast_class_active(scheduler: ActionScheduler, tick: int, delivery: ActionDelivery) -> bool:
 	var source: Combatant = _find.call(_actor)
 	if source == null or not source.is_alive() or scheduler.is_stunned(_actor, tick):
 		return false
@@ -105,15 +111,33 @@ func _cast_class_active(scheduler: ActionScheduler, tick: int) -> bool:
 		var def: ActionDef = _bound_actions[_actor.actor_id][id]
 		if _affordable(scheduler, tick, _actor, def):
 			slots.append(def)
+		else:
+			_line_wait.erase(id)
 	if slots.is_empty():
 		return false
-	var pick := ClassAutoCastPolicy.choose(slots, source, _living_target(source), _living_hostiles(source),
-		_haste_bps(_actor))
-	if pick.is_empty():
-		return false
-	scheduler.withdraw_auto(_actor, ActionDef.WEAPON_ACTIVE)
-	scheduler.submit_auto(_actor, pick.target, pick.def)
-	return true
+	var current := _living_target(source)
+	var hostiles := _living_hostiles(source)
+	var haste := _haste_bps(_actor)
+	for chosen: ActionDef in slots:
+		var target: ActorRef = ClassAutoCastPolicy.pick_target(chosen, source, current, hostiles, haste)
+		if target == null:
+			_line_wait.erase(chosen.action_id)
+			continue
+		# A released shot can remove a victim before a fixed line lands. Recheck on the
+		# next tick while leaving the other slot and manual requests available.
+		if (delivery != null and chosen.area_shape != null and chosen.area_center_source
+				and not chosen.area_follows_caster and chosen.area_shape.kind == ImpactShape.Kind.LINE
+				and delivery.pending_shot_can_finish(_actor, _combatants.get(target.actor_id))):
+			if not _line_wait.has(chosen.action_id):
+				_line_wait[chosen.action_id] = tick
+			if tick - _line_wait[chosen.action_id] < MAX_SHOT_WAIT_TICKS:
+				continue
+		else:
+			_line_wait.erase(chosen.action_id)
+		scheduler.withdraw_auto(_actor, ActionDef.WEAPON_ACTIVE)
+		scheduler.submit_auto(_actor, target, chosen)
+		return true
+	return false
 
 
 func _haste_bps(actor: ActorRef) -> int:

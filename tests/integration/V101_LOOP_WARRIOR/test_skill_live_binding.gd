@@ -35,7 +35,8 @@ func test_a_base_character_and_another_profession() -> void:
 	_wipe()
 	game = _promote(&"archer")
 	var build: Dictionary = game.get_read_model()["skill_build"]
-	assert_eq([build["profession"], build["available"]], ["archer", []])
+	assert_eq(build["profession"], "archer")
+	assert_true("archer_volley" in build["available"])
 	if not _start(game):
 		return
 	assert_eq(game.get_read_model()["class_resource"],

@@ -1,6 +1,6 @@
 # Owner playtest status · 25 December 2026
 
-This checkout combines the two revisions below with an optional [R01 visual trial](../visual/reviews/r01-wave1/README.md). Stock actors remain the default. Launch with `-- --r01-actor-art` to preview Kane and eight enemy skins. The enemy skins use still poses. Sound and effects preferences are stored separately from character progress.
+[Wave 5](../v1.0.1/W5_PLAYTEST.md) adds 18 class skills, critical hits, weapon effects and a kill streak counter to the historical checkpoints below. This checkout includes an optional [R01 visual trial](../visual/reviews/r01-wave1/README.md). Stock actors remain the default. Launch with `-- --r01-actor-art` to preview Kane and eight enemy skins. The enemy skins use still poses. Sound and effects preferences are stored separately from character progress.
 
 | Revision | Scope |
 |---|---|
@@ -10,10 +10,10 @@ This checkout combines the two revisions below with an optional [R01 visual tria
 
 The [bootstrap run for `340e2dbf`](https://github.com/rua-den/void-rebirth/actions/runs/51620124637) completed successfully. The physical Windows iGPU check and fresh human 1× pacing run need their own evidence for the build under test. Public release remains on hold.
 
-## Live play on the recorded main revision
+## Live play in Wave 5
 
 - **Progression.** Clear the Hollow Warden in Area 01 and continue through Areas 02–03. Level 30 plus a durable Quarry Colossus clear unlocks one permanent Rank I profession choice. Earlier saves with durable Warden Foundation credit retain that credit.
-- **Rank I.** All five professions can fight in Areas 01–03 and spend eligible points on live skills where available. Warrior has seven live class-skill definitions and Brawler has four. Use **Skill Tree** to learn and rank up live skills and assign up to two class actives. The skill respec costs Gold and refunds spent skill points. Archer, Wizard and Assassin can fight with their weapons and bank class skill points.
+- **Rank I.** All five professions can fight in Areas 01–03 and spend eligible points on live skills where available. Warrior has seven live class-skill definitions and Brawler has four. Use **Skill Tree** to learn and rank up live skills and assign up to two class actives. The skill respec costs Gold and refunds spent skill points. Archer and Wizard each have seven live skills. Assassin has four. Level 31 unlocks the first active choices, level 40 opens passives and level 50 opens advanced actives subject to branch investment.
 - **Loot and the Pack.** With a full Pack, eligible drops wait on the arena floor. Click a drop or use **Pick Up All** to take what fits. Salvage is available during a run. Bronze salvages in one click, and higher qualities ask for confirmation. The floor has its own capacity, and a return to the menu clears it.
 - **Saves.** F5 and standalone launch use `user://saves_v101/w2_reward_playtest/`. The W1 profile remains in `user://saves_v101/`. Back up the playtest save folder before switching revisions. An older build can archive a profile that already has learned Rank I skills. See the [save recovery notes in the handoff](ORCHESTRATION_HANDOFF.md#w3-wave-3-integrated-2026-12-24-start-here).
 

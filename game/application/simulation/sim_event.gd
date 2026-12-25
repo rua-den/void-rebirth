@@ -23,6 +23,7 @@ var amount: int = 0
 var applied_damage: int = 0
 ## Authoritative HP crossed to zero on this typed impact; not a visual cue.
 var killed: bool = false
+var critical: bool = false
 ## actor_died only: where the actor fell. The body is gone before observers run.
 var death_position: Vector2 = Vector2.ZERO
 ## True only for an instantaneous Lv8 follow-up on a different victim. Origin
@@ -34,7 +35,7 @@ var action_sequence: int = 0
 var impact_index: int = -1
 var action_def_id: StringName = &""
 var origin_family_id: StringName = &""
-## ActionDef category of the action; projected on start rows only.
+## ActionDef category of the action.
 var action_category: StringName = &""
 var delivery_kind: StringName = &""
 var start_tick: int = -1
@@ -62,6 +63,8 @@ var area_follows_caster: bool = false
 ## Aim of the impact that landed, on the hit events of a following cone or line only.
 var area_facing: Vector2 = Vector2.ZERO
 var area_pulse_index: int = -1
+var area_zone_duration_ticks: int = 0
+var area_zone_pulse_interval_ticks: int = 0
 
 
 static func create(

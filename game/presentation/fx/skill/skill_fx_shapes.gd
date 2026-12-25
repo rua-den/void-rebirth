@@ -5,7 +5,10 @@ extends Node2D
 
 const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 const Part := preload("res://game/presentation/fx/skill/skill_fx_part.gd")
-const NAMES: Array[StringName] = [&"dragon", &"fist", &"rocks", &"embers"]
+const NAMES: Array[StringName] = [
+	&"dragon", &"fist", &"rocks", &"embers", &"bolt", &"page", &"arrow",
+	&"lane", &"blades", &"rain", &"rune", &"jaws",
+]
 const _GRAVITY: float = 760.0
 const _DRAGON_JOINTS: int = 26
 
@@ -48,6 +51,102 @@ func _paint(canvas: Node2D, glow: bool) -> void:
 				_rocks(canvas, part, glow)
 			&"embers":
 				_embers(canvas, part, glow)
+
+			&"bolt", &"page", &"arrow":
+				_flight(canvas, part, glow)
+			&"lane", &"blades", &"rain":
+				_barrage(canvas, part, glow)
+			&"rune", &"jaws":
+				_zone(canvas, part, glow)
+
+
+func _flight(canvas: Node2D, part: Part, glow: bool) -> void:
+	var t := part.progress(now)
+	var start := part.anchor()
+	var heading := start.direction_to(part.endpoint)
+	if heading == Vector2.ZERO:
+		heading = Vector2.RIGHT
+	var at := start.lerp(part.endpoint, t)
+	var size := part.extent()
+	var fade := (1.0 - smoothstep(0.7, 1.0, t)) * strength
+	var tint := Color(part.color_edge if glow else part.color_core, fade * (0.23 if glow else 0.91))
+	if part.spec["k"] == &"page" and not glow:
+		var xf := Transform2D(part.angle + t * TAU, at)
+		var half := size * 0.5
+		var tint_edge := Color(part.color_edge, fade * 0.82)
+		_quad(canvas, xf, -half, Vector2(half.x, -half.y + 3), half, Vector2(-half.x, half.y + 3), tint_edge)
+		for y: float in [-0.45, 0.0, 0.45]:
+			Batch.stroke(canvas, PackedVector2Array([xf * Vector2(-half.x * 0.65, y * half.y),
+				xf * Vector2(half.x * 0.60, y * half.y)]), false, 1.4, tint)
+	else:
+		_tracer(canvas, at, heading, size, tint, glow, part.spec["k"] == &"arrow")
+
+
+static func _tracer(canvas: Node2D, at: Vector2, heading: Vector2, size: Vector2, tint: Color, glow: bool, arrow: bool) -> void:
+	var n := heading.orthogonal() * size.y * (2.0 if glow else 0.5)
+	var tail := at - heading * size.x
+	Batch.quad_shaded(canvas, at + n, at - n, tail - n * 0.17, tail + n * 0.17, tint, tint, Color(tint, 0.0), Color(tint, 0.0))
+	if glow:
+		return
+	if arrow:
+		Batch.triangle(canvas, at + heading * (size.y * 2.2), at - heading * size.y + n * 2.3, at - heading * size.y - n * 2.3, tint)
+	else:
+		Batch.disc(canvas, at, size.y * 0.58, tint)
+
+
+func _barrage(canvas: Node2D, part: Part, glow: bool) -> void:
+	var size := part.extent()
+	var t := part.progress(now)
+	var tint := Color(part.color_edge if glow else part.color_core, (1.0 - t) * strength * (0.30 if glow else 0.92))
+	if part.spec["k"] == &"lane":
+		var direction := part.facing()
+		var heading := part.anchor() + direction * size.x
+		_tracer(canvas, heading, direction, Vector2(size.x, size.y), tint, glow, true)
+		return
+	var p: Vector4 = part.spec["p"]
+	var count := int(p.x) if not few else maxi(3, int(p.x) / 2)
+	for i: int in count:
+		if part.spec["k"] == &"rain":
+			var radial := Vector2.from_angle(_hash(part, i) * TAU) * (sqrt(_hash(part, 40 + i)) * size.x * 0.46)
+			var from := part.ground + radial + Vector2(-35, -105) * (1.0 - t)
+			_tracer(canvas, from, Vector2(35, 105).normalized(), Vector2(35, 5), tint, glow, true)
+		else:
+			var progress := 1.0 - t if p.y > 0.5 else t
+			var spin := (t - 0.5) * p.z * (1.0 if part.mirrored else -1.0)
+			var direction := Vector2.from_angle(part.angle + float(i) / count * TAU + spin)
+			var from := part.anchor() + direction * (size.x * 0.5 * progress) - Vector2(0, 19)
+			_tracer(canvas, from, direction * (-1.0 if p.y > 0.5 else 1.0), Vector2(28, 5), tint, glow, p.y < 0.5)
+
+
+func _zone(canvas: Node2D, part: Part, glow: bool) -> void:
+	var radius := part.extent().x * 0.5
+	var elapsed := maxf(0.0, now - part.start)
+	var phase := fposmod(elapsed, maxi(1, part.pulse_ticks))
+	var snap := 1.0 - smoothstep(0.0, 8.0 * part.stretch, phase)
+	var strength_fade := strength * minf(1.0, (part.end - now) / 12.0)
+	var tint := Color(part.color_edge, (0.58 + 0.38 * snap) * strength_fade)
+	if glow:
+		tint.a *= 0.24
+	var width := 7.0 if glow else 2.5
+	var outline := PackedVector2Array()
+	if part.spec["k"] == &"rune":
+		for i: int in 28:
+			outline.append(part.ground + Vector2.from_angle(i * TAU / 28.0) * radius)
+		Batch.stroke(canvas, outline, true, width, tint)
+		for i: int in 6:
+			var direction := Vector2.from_angle(i * TAU / 6.0)
+			var point := part.ground + direction * radius * 0.70
+			var tangent := direction.orthogonal()
+			Batch.stroke(canvas, PackedVector2Array([point + tangent * 7, point + direction * 9, point - tangent * 7]), false, width, tint)
+	else:
+		var opening := radius * lerpf(0.13, 0.57, 1.0 - snap)
+		for side: float in [-1.0, 1.0]:
+			outline.clear()
+			for i: int in 11:
+				var x := float(i) / 5.0 - 1.0
+				outline.append(part.ground + Vector2(x * radius * 0.83,
+					side * (opening * (1.0 - x * x) + (5.0 if i % 2 == 0 else -3.0))))
+			Batch.stroke(canvas, outline, false, width, tint)
 
 
 static func _hash(part: Part, index: int) -> float:
@@ -218,7 +317,7 @@ func _rocks(canvas: Node2D, part: Part, glow: bool) -> void:
 	if glow:
 		return
 	var p: Vector4 = part.spec["p"]
-	var reach: float = maxf(part.reach, 60.0)
+	var reach: float = part.spec.get("scatter", maxf(part.reach, 60.0))
 	var count: int = int(p.x) if not few else int(p.x * 0.5)
 	var time: float = part.clock(now)
 	var fade: float = 1.0 - smoothstep(0.72, 1.0, part.progress(now))

@@ -98,8 +98,7 @@ func test_a_missing_key_or_a_fraction_is_invalid_not_a_script_error() -> void:
 		_assert_invalid(SkillNodeDef.PASSIVE, row)
 
 
-## No area skill is placed away from its caster yet.
-func test_a_target_centred_area_is_invalid() -> void:
+func test_a_target_centred_area_needs_a_cast_range() -> void:
 	var row := _variant_row()
 	row["center_source"] = false
 	_assert_invalid(SkillNodeDef.ACTIVE, row)

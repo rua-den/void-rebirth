@@ -48,6 +48,10 @@ var _widgets := Widgets.new()
 
 var _game: MvpGame
 var _arena_view: ArenaView
+const KillStreakModel = preload("res://game/presentation/hud/kill_streak_model.gd")
+const KillStreakView = preload("res://game/presentation/hud/kill_streak_view.gd")
+var _kill_streak := KillStreakModel.new()
+var _kill_streak_view: KillStreakView
 var _audio: AudioDirector
 var _audio_panel: AudioPanel
 ## Tests point this at their own file before adding the shell to the tree.
@@ -505,6 +509,14 @@ func _build_shell() -> void:
 	# The arena layers use z_index (front blades, vignette, FX, enemy bars); keep all UI above them.
 	margin.z_index = 400
 	add_child(margin)
+	_kill_streak_view = KillStreakView.new()
+	_kill_streak_view.hide()
+	_kill_streak_view.z_index = 401
+	add_child(_kill_streak_view)
+	_kill_streak_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_kill_streak_view.offset_left = -150.0
+	_kill_streak_view.offset_right = 150.0
+	_kill_streak_view.offset_top = 132.0
 	_root = VBoxContainer.new()
 	_root.add_theme_constant_override("separation", 28)
 	margin.add_child(_root)
@@ -1022,6 +1034,7 @@ func _on_state_changed(model: Dictionary) -> void:
 		if _confirm_action >= 0 and _profile_ready: _game.cancel_discard(_confirm_action)
 		_confirm_action = -1
 	if run_boundary or terminal_transition:
+		_reset_kill_streak()
 		_inspected_item = ""
 		_skill_queued = false
 	if profile_boundary or run_boundary:
@@ -1040,6 +1053,16 @@ func _bind_player_visuals(model: Dictionary) -> void:
 
 func _on_simulation_advanced(snapshot: SimulationSnapshot) -> void:
 	CombatPresentationBridge.observe_snapshot(_arena_view, snapshot)
+	var count := _kill_streak.count
+	_kill_streak.advance(snapshot.tick - 1)
+	if _kill_streak.count != count and _kill_streak_view != null:
+		_kill_streak_view.show_count(_kill_streak.count)
+
+
+func _reset_kill_streak() -> void:
+	_kill_streak.reset()
+	if _kill_streak_view != null:
+		_kill_streak_view.show_count(0)
 
 
 func _write_playtest_projectile(row: Dictionary) -> void:
@@ -1059,6 +1082,16 @@ func _on_combat_events_resolved(events: Array[Dictionary]) -> void:
 			and int(event.get("target_id", -1)) == live_player_id
 			and (not event.get("typed", false) or int(event.get("applied_damage", 0)) > 0))
 		var is_player_death: bool = event_type == SimEvent.ACTOR_DIED and int(event.get("actor_id", -1)) == live_player_id
+		if is_player_death:
+			_reset_kill_streak()
+		if (event_type == SimEvent.ATTACK_HIT and event.get("killed", false)
+				and live_player_id > 0 and int(event.get("actor_id", -1)) == live_player_id
+				and int(event.get("target_id", -1)) != live_player_id
+				and String(_last_model.get("app_state", "")) in ["RUNNING", "PAUSED"]):
+			var milestone := _kill_streak.record_kill(int(event.get("tick", -1)))
+			_kill_streak_view.show_count(_kill_streak.count, milestone > 0, _arena_view.fx_layer().is_reduced())
+			if milestone > 0 and _audio != null:
+				_audio.play_streak(milestone)
 		if is_player_death or is_player_hurt:
 			if is_player_death or _playtest_event_logs < _PLAYTEST_EVENT_LOG_CAP:
 				print("[PLAYTEST][COMBAT] type=%s generation=%d attempt=%d tick=%d actor=%d target=%d" % ["PLAYER_DEATH" if is_player_death else "PLAYER_HURT", int(event.get("generation", -1)), int(event.get("attempt_id", -1)), int(event.get("tick", -1)), int(event.get("actor_id", -1)), int(event.get("target_id", -1))])

@@ -145,7 +145,10 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
     if _typed_family!=&"" and actor!=null and actor_ref.equals(actor.actor) and generation==actor_ref.generation:
         # The host increments before it publishes its snapshot. It names the next tick.
         _resolved_tick = maxi(_resolved_tick, tick-1)
+        _advance_slingshot_cast()
         if not _slingshot_facing_window.is_empty() and _resolved_tick>int(_slingshot_facing_window.end_tick):
+            if _slingshot_facing_window.get("class_cast",false):
+                _slingshot_recoil_face = 0.0
             _slingshot_facing_window = {}
         if not _typed_action.is_empty() and resolved_action_pose_time()<0.0:
             _typed_action = {}
@@ -199,12 +202,14 @@ func apply_typed_action_event(row: Dictionary) -> bool:
 ## The bridge matches attempt and character. START still owns logical facing;
 ## a matching flight receipt may align the shooting art, never movement/aim.
 func _apply_slingshot_facing_event(row: Dictionary) -> bool:
+    var kind: StringName = row.get("type", &"")
+    var class_cast: bool = (row.get("action_category")==ActionDef.CLASS_ACTIVE if kind==SimEvent.ACTION_STARTED
+        else bool(_slingshot_facing_window.get("class_cast",false)))
     if (not row.is_read_only() or row.get("origin_family_id")!=&"slingshot"
-            or row.get("delivery_kind")!=ActionDef.PROJECTILE):
+            or (not class_cast and row.get("delivery_kind")!=ActionDef.PROJECTILE)):
         return false
     var sequence := int(row.get("action_instance_id",0))
     var id := StringName(row.get("action_def_id",""))
-    var kind: StringName = row.get("type", &"")
     if kind in [SimEvent.ACTION_CANCELLED, SimEvent.PROJECTILE_RELEASED]:
         if (_slingshot_facing_window.is_empty() or sequence!=int(_slingshot_facing_window.action_instance_id)
                 or id!=_slingshot_facing_window.action_def_id or row.get("start_tick")!=_slingshot_facing_window.start_tick):
@@ -212,7 +217,7 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
         if kind==SimEvent.ACTION_CANCELLED:
             _slingshot_facing_window = {}
             _slingshot_recoil_face = 0.0
-        else:
+        elif not class_cast:
             var ordinal: int = row.get("impact_index", 0)
             if (not _slingshot_equipped or row.get("release_tick")!=_resolved_tick
                     or ordinal!=_slingshot_facing_window.released or ordinal>=_slingshot_facing_window.shots
@@ -228,10 +233,12 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
             _slingshot_facing_window.released += 1
             _slingshot_facing_window.last_release = _resolved_tick
             _slingshot_recoil_face = float(_slingshot_facing_window.shot_face)
+        else:
+            return false
         _apply_pose()
         return true
     if (row.get("type")!=SimEvent.ACTION_STARTED or sequence<=_last_typed_action_id
-            or id not in [TrialActions.normal_id(&"slingshot"), TrialActions.active_id(&"slingshot")]):
+            or (not class_cast and id not in [TrialActions.normal_id(&"slingshot"), TrialActions.active_id(&"slingshot")])):
         return false
     var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
     if (weapon==null or weapon.weapon_family!=&"slingshot" or weapon.slot!=&"weapon"
@@ -241,7 +248,7 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
     var release := int(row.get("release_tick",-1))
     var end := int(row.get("end_tick",-1))
     var target_id := int(row.get("target_id",-1))
-    if (start!=_resolved_tick or release<start or end<release or target_id<=0 or target_id==actor_ref.actor_id
+    if (start!=_resolved_tick or release<start or end<release or target_id<=0 or (not class_cast and target_id==actor_ref.actor_id)
             or row.get("actor_position_source")!=&"resolved_snapshot"
             or row.get("target_position_source")!=&"resolved_snapshot"):
         return false
@@ -257,12 +264,24 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
     _slingshot_recoil_face = 0.0
     _slingshot_facing_window = {"action_instance_id": sequence, "action_def_id": id,
         "start_tick": start, "first_release": release, "end_tick": end, "last_release": -1,
-        "shots": 1 if id==TrialActions.normal_id(&"slingshot") else 3, "released": 0, "shot_face": 0.0}
+        "shots": 1 if class_cast or id==TrialActions.normal_id(&"slingshot") else 3, "released": 0,
+        "shot_face": 0.0, "class_cast": class_cast}
     if absf(dx)>0.01:
         _facing = signf(dx)
         _apply_facing()
+    _advance_slingshot_cast()
     _apply_pose()
     return true
+
+
+func _advance_slingshot_cast() -> void:
+    var cue := _slingshot_facing_window
+    if (cue.get("class_cast",false) and int(cue.released)==0
+            and _resolved_tick>=int(cue.first_release) and _resolved_tick<int(cue.end_tick)):
+        cue.released = 1
+        cue.last_release = int(cue.first_release)
+        cue.shot_face = _facing
+        _slingshot_recoil_face = _facing
 
 
 ## Read only the first admitted flight, not the moving target or later hits.
@@ -460,7 +479,7 @@ func _apply_dagger_event(row: Dictionary) -> bool:
             _dagger_contact_tick = -1
             _dagger_recover_from = {}
             var aim: Variant = row.get("target_position",Vector2.INF)
-            if aim is Vector2:
+            if aim is Vector2 and int(row.get("target_id",-1))!=actor_ref.actor_id:
                 _facing = resolved_target_facing(aim)
                 _apply_facing()
         &"contact":
@@ -514,8 +533,12 @@ func resolved_action_pose_time() -> float:
         return GlovesTrack.phase_at(_resolved_tick,int(_typed_action.start_tick),int(_typed_action.release_tick),
             int(_typed_action.end_tick),_gloves_hit_tick>=0)
     if _typed_family==&"dagger":
+        var contact := _dagger_confirmed
+        if (_typed_action.get("action_category")==ActionDef.CLASS_ACTIVE
+                and _resolved_tick>=int(_typed_action.release_tick)):
+            contact = 0
         return DaggerTrack.phase_at(_resolved_tick,int(_typed_action.start_tick),int(_typed_action.end_tick),
-            _dagger_plan,_dagger_confirmed,_dagger_active,_motion.duration(DaggerTrack.clip(_dagger_active)))
+            _dagger_plan,contact,_dagger_active,_motion.duration(DaggerTrack.clip(_dagger_active)))
     var gear := _class_gear()
     var marker := LIVE_CAST_CONTACT if gear=="staff" else LIVE_SLASH_CONTACT
     return MotionSampler.resolved_action_time(_resolved_tick,int(_typed_action.start_tick),
