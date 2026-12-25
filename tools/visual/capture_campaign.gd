@@ -152,7 +152,7 @@ func _run() -> void:
 				if stage != "":
 					shot_at = result.tick + 18
 			if abbey and wave == 21 and orb_sequence >= 0 and not "phase1" in captures:
-				var frame_state := game.snapshot()
+				var frame_state := game.session.snapshot(true)
 				var segment := frame_state.guided_projectiles.get(orb_sequence, PackedVector2Array()) as PackedVector2Array
 				if segment.size() == 2:
 					for body: CombatantSnapshot in frame_state.actors:
