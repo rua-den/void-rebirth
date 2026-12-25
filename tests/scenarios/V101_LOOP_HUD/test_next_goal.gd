@@ -306,10 +306,50 @@ func test_facts_move_on_with_the_character() -> void:
 	var done := _build(paid, ["area_01", "area_02"])
 	assert_eq(done["level"], {}, "Base stops at its cap")
 	assert_eq(done["mastery"]["milestone"], 15)
-	assert_eq(done["area_gate"], {}, "every populated area is open")
+	var gate: Dictionary = done["area_gate"]
+	assert_eq([gate.get("area_id"), gate.get("levels_left"), gate.get("boss_name"), gate.get("rank_left")],
+		["area_04", 0, "Quarry Colossus", true], "Cinder is next after the Base areas open")
 	paid["mastery_by_family"]["sword"] = V101WeaponMasteryRules.threshold_x100(25)
 	assert_eq(_build(paid, [])["mastery"], {})
 	assert_eq(_build(paid, [], &"")["mastery"], {}, "no weapon, no mastery goal")
+
+
+func test_cinder_requires_rank_one_even_after_quarry_and_level_thirty() -> void:
+	var cleared := ["area_01", "area_02", "area_03"]
+	var facts := _build(_row(30), cleared)
+	assert_eq(facts["new_area"], {}, "never advertise Cinder as open to Base")
+	var gate: Dictionary = facts["area_gate"]
+	assert_eq([gate.get("area_id"), gate.get("levels_left"), gate.get("boss_name"), gate.get("rank_left")],
+		["area_04", 0, "", true])
+	var only_gate := facts.merged({"level": {}, "mastery": {}}, true)
+	var no_rate_guess := Model.new()
+	var later := only_gate.merged({"xp_total_x100": only_gate["xp_total_x100"] + 3000}, true)
+	_rated(no_rate_guess, _model(only_gate, {}), _model(later, {}))
+	var view: Dictionary = no_rate_guess.view(_model(later, {}))
+	assert_eq([view.get("id"), view.get("detail"), view.get("eta_text")],
+		["gate.area_04", "Reach Rank I", ""], "promotion is not time estimable from XP")
+
+
+func test_rank_one_cinder_still_requires_quarry_and_level_thirty() -> void:
+	var rank := {"rank_id": String(AttributeAllocation.RANK_1)}
+	var cleared := ["area_01", "area_02", "area_03"]
+	var short_level := _build(_row(29, rank), cleared)
+	var gate: Dictionary = short_level["area_gate"]
+	assert_eq([gate.get("area_id"), gate.get("levels_left"), gate.get("boss_name"), gate.get("rank_left")],
+		["area_04", 1, "", false])
+	assert_eq(short_level["new_area"], {})
+	# An earlier map already entered is not a new area, even with its boss standing.
+	var before_quarry := rank.merged({"world_progress": {"areas": {"area_03": {"next_wave": 21}}}})
+	var short_boss := _build(_row(30, before_quarry), ["area_01", "area_02"])
+	gate = short_boss["area_gate"]
+	assert_eq([gate.get("area_id"), gate.get("levels_left"), gate.get("boss_name"), gate.get("rank_left")],
+		["area_04", 0, "Quarry Colossus", false])
+	assert_eq(short_boss["new_area"], {})
+	var opened := _build(_row(30, rank), cleared)
+	assert_eq(opened["area_gate"], {}, "all populated gates met, no reserved area goal")
+	assert_eq(opened["new_area"], {"area_id": "area_04", "display_name": "Cinder Steppe"})
+	cleared.append("area_04")
+	assert_eq(_build(_row(30, rank), cleared)["new_area"], {}, "already cleared")
 
 
 func _claim(label: String, gold: int = 100, cogs: int = 20) -> Dictionary:

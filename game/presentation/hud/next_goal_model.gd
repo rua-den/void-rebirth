@@ -203,8 +203,11 @@ func _gate_goal(gate: Dictionary, speed: int) -> Dictionary:
 		parts.append("Defeat " + boss)
 	if levels > 0:
 		parts.append("Reach Lv.%d  (%d level%s)" % [int(gate["min_level"]), levels, "" if levels == 1 else "s"])
-	# A boss still standing has no estimate.
-	var seconds := eta("xp", int(gate["xp_left_x100"]), speed) if boss.is_empty() else INF
+	var rank_left := bool(gate.get("rank_left", false))
+	if rank_left:
+		parts.append("Reach Rank I")
+	# A boss clear or a promotion cannot be estimated from the XP rate.
+	var seconds := eta("xp", int(gate["xp_left_x100"]), speed) if boss.is_empty() and not rank_left else INF
 	return _goal("gate", "gate." + String(gate["area_id"]), Class.LONG, seconds,
 		"OPEN " + String(gate["display_name"]).to_upper(), "  ·  ".join(parts), "lock")
 

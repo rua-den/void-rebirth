@@ -1823,8 +1823,15 @@ func _finish_rank_confirmation(token: int, confirm: bool) -> void:
 	_reset_rank_picker(not confirm or not verified_scope)
 	if confirm and verified_scope:
 		var result := _game.confirm_first_advancement(token)
-		_set_feedback("Rank I class chosen. Cinder Steppe unlocked. See SKILL TREE."
-			if result.get("accepted", false) else "Could not save. No class was chosen.")
+		if result.get("accepted", false):
+			var unlocked := ""
+			for row: Dictionary in _current_read_model().get("areas", []):
+				if row.get("area_id") == "area_04" and row.get("selectable", false):
+					unlocked = "%s unlocked. " % row["display_name"]
+					break
+			_set_feedback("Rank I class chosen. " + unlocked + "See SKILL TREE.")
+		else:
+			_set_feedback("Could not save. No class was chosen.")
 	else:
 		call_deferred("_restore_focus", "OpenFirstAdvancement")
 	_refresh(_current_read_model())

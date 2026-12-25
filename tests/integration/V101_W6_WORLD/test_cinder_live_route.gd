@@ -15,6 +15,19 @@ func _promote(game: MvpGame) -> void:
 	assert_true(game.confirm_first_advancement(offer.get("action_id", 0)).accepted, game.last_message)
 
 
+func _confirm_in_menu(game: MvpGame) -> String:
+	var main: Control = _mains[game]
+	var scope: Dictionary = game.get_read_model().get("w2_rank1_scope", {})
+	assert_false(scope.is_empty(), "the real menu must offer first advancement")
+	main.call("_open_rank_picker")
+	main.call("_request_rank_confirmation", &"warrior", Rect2(500, 400, 100, 50), scope)
+	var action_id := int(main.get("_rank_offer_id"))
+	assert_gt(action_id, 0)
+	main.call("_finish_rank_confirmation", action_id, true)
+	assert_eq(game._v101.selected_row().get("rank_id"), String(AttributeAllocation.RANK_1))
+	return String(main.get("_feedback"))
+
+
 func _seed_frontier(game: MvpGame, wave: int) -> MvpGame:
 	var candidate := game._v101.snapshot()
 	var selected := String(game._v101.selected_id())
@@ -32,7 +45,10 @@ func test_promotion_updates_live_gate_entry_retry_and_cold_selection() -> void:
 	assert_false(game.select_area(CINDER).accepted)
 	assert_false(game.loop.gate_open(CINDER))
 	assert_eq(_card(game, "area_04").get("lock_reason"), "Reach Rank I")
-	_promote(game)
+	var base_goals: Dictionary = game.get_read_model()["goal_facts"]
+	assert_eq(base_goals["area_gate"].get("area_id"), "area_04")
+	assert_eq(base_goals["new_area"], {})
+	assert_eq(_confirm_in_menu(game), "Rank I class chosen. Cinder Steppe unlocked. See SKILL TREE.")
 	assert_true(game.loop.gate_open(CINDER))
 	assert_true(_card(game, "area_04").get("selectable", false))
 	assert_has(_stored(game)["world_progress"]["area_unlocks"], "area_04")
@@ -54,6 +70,17 @@ func test_promotion_updates_live_gate_entry_retry_and_cold_selection() -> void:
 	assert_true(game.select_area(&"area_01").accepted)
 	_start(game)
 	assert_eq([game.director.run.area_id, game.director.run.farm], [&"area_01", true])
+
+
+func test_legacy_foundation_promotion_does_not_claim_cinder_unlocked() -> void:
+	if not _guard():
+		return
+	var game := _fresh(null, 30, _area_01_cleared)
+	assert_eq(_confirm_in_menu(game), "Rank I class chosen. See SKILL TREE.")
+	assert_false(game.loop.gate_open(CINDER))
+	assert_false(game.select_area(CINDER).accepted)
+	assert_eq(_card(game, "area_04").get("lock_reason"), "Defeat Quarry Colossus")
+	assert_does_not_have(_stored(game)["world_progress"]["area_unlocks"], "area_04")
 
 
 func test_miniboss_advances_frontier_boss_clears_and_farm_uses_wave_fifteen() -> void:
