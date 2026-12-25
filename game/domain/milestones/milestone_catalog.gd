@@ -7,9 +7,7 @@ extends RefCounted
 
 ## M(area) of LOOP_SYSTEMS 4.4 in basis points, area_01 first (EXT-04).
 const AREA_MULT_BPS: Array[int] = [10000, 18000, 30000, 30000, 36000, 42000, 48000, 54000]
-const AREA_NAMES: Array[String] = ["Ashen Outskirts", "Hollow Marsh", "Bone Quarry",
-	"Area 04", "Area 05", "Area 06", "Area 07", "Area 08"]
-## Areas whose clears and enemies exist in this build.
+## Existing first-kill visibility cutoff. Area-clear visibility comes from the live area catalog.
 const LIVE_AREAS: int = 3
 ## Enemy id -> home area number, in first-appearance order (18 rows).
 const ENEMIES: Dictionary = {
@@ -56,11 +54,13 @@ static func _build() -> void:
 		var area: int = ENEMIES[enemy]
 		_add("ms.first_kill." + enemy, "First kill: " + enemy.capitalize(), area_gold(20, area), 0,
 			area <= LIVE_AREAS)
-	for index: int in AREA_MULT_BPS.size():
-		var area := index + 1
-		_add("ms.area_clear.area_%02d" % area, "First clear: " + AREA_NAMES[index],
-			area_gold(150, area), area_gold(30, area), area <= LIVE_AREAS,
-			"Cleared: " + AREA_NAMES[index], 1 if area >= 4 else 0)
+	# Match the authoritative authored area names and population. Keep all eight
+	# stable IDs for save compatibility and the existing reward multipliers.
+	for definition: AreaDefinition in AreaCatalog.shared().areas:
+		var area := definition.order + 1
+		_add("ms.area_clear." + String(definition.id), "First clear: " + definition.display_name,
+			area_gold(150, area), area_gold(30, area), definition.populated,
+			"Cleared: " + definition.display_name, 1 if area >= 4 else 0)
 	for level: int in LEVELS:
 		@warning_ignore("integer_division")
 		var cogs := level / 2

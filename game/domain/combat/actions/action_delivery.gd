@@ -440,6 +440,12 @@ func forget_source(source: ActorRef) -> void:
 	if source == null or source.generation != _generation:
 		return
 	_released_by_source.erase(source.actor_id)
+	for key: Variant in _flights.keys():
+		var flight: ActionFlight = _flights[key]
+		if flight.action.definition.projectile_ends_with_source and flight.action.source.equals(source):
+			if flight.action.definition.first_eligible_contact():
+				_first_contact_flight_count -= 1
+			_flights.erase(key)
 	for key: Variant in _zones.keys():
 		var parent: ActionInstance = _zones[key]["action"]
 		if parent.definition.area_zone_ends_with_source and parent.source.equals(source):

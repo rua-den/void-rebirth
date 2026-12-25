@@ -307,6 +307,27 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 	return outcomes
 
 
+## N10: stationary supports never spawn beyond the melee patrol disc. Choose the
+## nearest of a bounded set of points to the seeded/preferred spot, at least the
+## authored distance from the actual player. Earlier spawn RNG is unchanged.
+static func support_position(player_position: Vector2, preferred: Vector2,
+		minimum_distance: float, placement_radius: float) -> Vector2:
+	var best := Vector2.INF
+	var best_distance := INF
+	var angle := preferred.angle()
+	for index: int in 32:
+		var candidate := Vector2.from_angle(angle + TAU * float(index) / 32.0) * placement_radius
+		if candidate.distance_to(player_position) + CombatConstants.EPS < minimum_distance:
+			continue
+		var score := candidate.distance_squared_to(preferred)
+		if score < best_distance:
+			best = candidate
+			best_distance = score
+	if best.is_finite():
+		return best
+	return (-player_position.normalized() if not player_position.is_zero_approx() else Vector2.RIGHT) * placement_radius
+
+
 func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 	var position := request.position
 	if position == Vector2.INF:
@@ -315,6 +336,14 @@ func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
 		var edge: int = drawn_edge if request.edge == SpawnRequest.DRAW else request.edge
 		var t: float = drawn_t if request.t == -1.0 else request.t
 		position = _arena.edge_position(edge, t)
+	var support := AreaBossContent.support_placement(request.profile_id)
+	# Explicit ordinary fixture positions remain exact. Scheduled ordinary and
+	# rewardless support placements are legal and reachable at actual spawn time.
+	if support.x > 0.0 and (request.position == Vector2.INF or request.rewardless):
+		for actor: CombatantSnapshot in host.snapshot().actors:
+			if actor.team == Combatant.Team.PLAYER and actor.actor.hp > 0:
+				position = support_position(actor.actor.position, position, support.x, support.y)
+				break
 	var spawn: ActorSpawn
 	if _enemy_builder.is_null():
 		spawn = ActorSpawn.from_fixture(request.profile_id, Combatant.Team.ENEMY, position, request.level)

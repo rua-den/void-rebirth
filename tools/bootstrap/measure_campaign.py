@@ -22,10 +22,14 @@ def main() -> None:
     parser.add_argument("--jobs", nargs="+", choices=JOBS, default=JOBS)
     parser.add_argument("--levels", nargs="+", type=int)
     parser.add_argument("--seeds", nargs="+", type=int, default=[11, 23])
+    parser.add_argument("--gear", choices=("default", "cinder"), default="default",
+                        help="Abbey-only diagnostic override: use prior Cinder gear")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.is_relative_to(ROOT) and not output.is_relative_to(ROOT / "artifacts"):
         parser.error("Use an output outside the project or below artifacts/.")
+    if args.gear != "default" and args.area != 5:
+        parser.error("--gear cinder is the Area05 comparison only.")
     if args.area == 3 and args.jobs != ["warrior"]:
         parser.error("The unpromoted Quarry comparison uses --jobs warrior.")
     levels = args.levels or ({3: [30], 4: [30, 40], 5: [40, 50], 6: [50, 60]}[args.area])
@@ -35,9 +39,9 @@ def main() -> None:
         run.clean_import()
         entries = []
         for job, level, seed in itertools.product(args.jobs, levels, args.seeds):
-            name = f"area{args.area}-{job}-{level}-{seed}"
+            name = f"area{args.area}-{job}-{level}-{seed}" + ("-cinder" if args.gear == "cinder" else "")
             run.env.update(CAMPAIGN_AREA=str(args.area), CAMPAIGN_JOB=job, CAMPAIGN_LEVEL=str(level),
-                           CAMPAIGN_SEED=str(seed), CAMPAIGN_NAKED="0")
+                           CAMPAIGN_SEED=str(seed), CAMPAIGN_NAKED="0", CAMPAIGN_GEAR=args.gear)
             junit = output / (name + ".xml")
             if junit.exists():
                 raise ValueError("duplicate case: " + name)
@@ -57,7 +61,7 @@ def main() -> None:
             if (row["area"], row["job"], row["entry_level"], row["seed"]) != (args.area, job, level, seed):
                 raise ValueError(f"{name}: emitted fixture does not match the requested cell")
             entries.append({"sha": run.report["head_sha"], "dirty": run.report["dirty"], "area": args.area,
-                            "job": job, "level": level, "seed": seed,
+                            "job": job, "level": level, "seed": seed, "gear_variant": row["gear_variant"], "gear_set": row["gear_set"],
                             **{k: row[k] for k in ("attempt_id", "outcome", "wave", "ticks", "min_hp_pct",
                                "boss_ticks", "nonplayer_deaths", "kills_per_sim_min", "paid_kills", "item_offers",
                                "admitted", "end_level", "exp_reserve_x100", "duplicate_receipts", "loot_errors")},

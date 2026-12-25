@@ -10,14 +10,14 @@ class Pilot extends RefCounted:
 	var _first_loot_ordinary_only: bool = false
 	var _currency_enabled: bool = false
 	var _w2_equipment: V101W2EquipmentRewards.Policy
-	var _cinder_equipment: V101W2EquipmentRewards.Policy
+	var _frontier_equipment: Dictionary = {}
 
 	func equipment_for(area: AreaDefinition, wave: int) -> V101W2EquipmentRewards.Policy:
 		match area.item_tier_at_wave(wave):
 			1:
 				return _w2_equipment
 			2:
-				return _cinder_equipment if area.id == &"area_04" else null
+				return _frontier_equipment.get(area.id)
 		return null
 
 
@@ -91,9 +91,12 @@ static func create_w2_equipment_pilot(catalog: Dictionary,
 	var pilot := Pilot.new()
 	pilot._w2_equipment = policy
 	if include_frontier:
-		pilot._cinder_equipment = V101W2EquipmentRewards.create_cinder_policy(catalog, diag)
-		if pilot._cinder_equipment == null:
-			return null
+		for area: StringName in [&"area_04", &"area_05"]:
+			var frontier := V101W2EquipmentRewards.create_frontier_policy(area, catalog, diag)
+			if frontier == null:
+				return null
+			pilot._frontier_equipment[area] = frontier
+		pilot._frontier_equipment.make_read_only()
 	pilot._first_loot_enabled = true
 	pilot._first_loot_ordinary_only = true
 	pilot._currency_enabled = true

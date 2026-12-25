@@ -147,3 +147,52 @@ func test_cinder_attachments_follow_the_animated_body() -> void:
 		assert_true(view.play_death(view.actor_ref))
 		view.advance(2.0)
 		assert_true(view.death_finished())
+
+
+func test_abbey_support_pulse_and_recipient_use_resolved_nonhostile_facts() -> void:
+	var result := StepResult.new()
+	result.generation = Support.GEN
+	result.attempt_id = 33
+	result.character_id = &"abbey"
+	result.tick = 120
+	var source := ActorRef.create(Support.GEN, 1)
+	var ally := ActorRef.create(Support.GEN, 2)
+	var pulse := SimEvent.create(SimEvent.FRIENDLY_HEAL_PULSE, 1, 120, source, ActorRef.none(), 0, 33, &"abbey")
+	pulse.typed = true
+	pulse.action_def_id = &"v101_totem_heal"
+	pulse.area_shape = ImpactShape.circle(Vector2.ZERO, AreaBossContent.heal_radius(&"totem"))
+	var healed := SimEvent.create(SimEvent.ALLY_HEALED, 2, 120, source, ally, 35, 33, &"abbey")
+	healed.typed = true
+	healed.action_def_id = pulse.action_def_id
+	# Old attempt must not paint support feedback into a new fight.
+	var stale := SimEvent.create(SimEvent.ALLY_HEALED, 3, 120, source, ally, 999, 32, &"abbey")
+	stale.typed = true
+	result.events.assign([pulse, healed, stale])
+	var rows := CombatVisualProjection.resolved_events(result, {1: Vector2.ZERO, 2: Vector2(20, 0)})
+	assert_eq(rows.size(), 2)
+	assert_eq(rows[0].support_radius, 120.0)
+	assert_false(rows[0].has("target_id"))
+	assert_false(rows[0].has("area_warning_tick"))
+	assert_eq(rows[1].target_id, ally.actor_id)
+	assert_eq(rows[1].healed_hp, 35)
+	assert_false(rows[1].has("applied_damage"))
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	layer.render(Support.world(120, [[1, &"totem"], [2, &"bell_ringer"]]))
+	var shrine := layer.view_for(source)
+	var ringer := layer.view_for(ally)
+	assert_eq(shrine.support_radius(), 120.0)
+	assert_eq(ringer.support_radius(), 0.0)
+	layer.apply_action_row(rows[0])
+	assert_gt(float(shrine.get("_heal_flash")), 0.0)
+	assert_eq(float(ringer.get("_heal_flash")), 0.0)
+	layer.apply_action_row(rows[1])
+	assert_gt(float(ringer.get("_heal_flash")), 0.0)
+	shrine.advance(1.0)
+	ringer.advance(1.0)
+	assert_eq(float(shrine.get("_heal_flash")), 0.0)
+	assert_eq(float(ringer.get("_heal_flash")), 0.0)
+	for id: StringName in [&"totem", &"bell_ringer", &"undertow", &"drowned_prior", &"abbess_of_tides"]:
+		var view := _view(id)
+		assert_eq(view.rig().enemy_id, id)
+		assert_eq(BossCatalog.is_boss(id), id == &"abbess_of_tides")

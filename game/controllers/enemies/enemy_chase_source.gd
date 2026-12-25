@@ -34,7 +34,7 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 	var batch := IntentBatch.new()
 	var retreats: Dictionary[int, Vector2i] = {}
 	for entry: CombatantSnapshot in snapshot.actors:
-		if entry.team != Combatant.Team.ENEMY or entry.actor.hp <= 0:
+		if entry.team != Combatant.Team.ENEMY or entry.actor.hp <= 0 or EnemyArchetypeContent.is_passive(entry.actor.definition_id):
 			continue
 		var self_ref: ActorRef = entry.actor.actor
 		var target: ActorRef = query.acquire_target(self_ref, _target_policy)

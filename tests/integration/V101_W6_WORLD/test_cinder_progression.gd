@@ -40,20 +40,21 @@ func test_rank_level_and_previous_boss_gate_independently() -> void:
 
 func test_old_three_area_v4_loads_without_rewriting_primary_and_round_trips() -> void:
 	var profile := _populated()
-	var world: Dictionary = profile["characters"]["char_1"]["world_progress"]
-	world["areas"].erase("area_04")
+	var expected := profile.duplicate(true)
+	for row: Dictionary in profile["characters"].values():
+		row["world_progress"]["areas"].erase("area_04")
+		row["world_progress"]["areas"].erase("area_05")
 	var old_text := JSON.stringify(profile)
 	_write("profile.json", old_text)
 	var store := _store()
 	var loaded := store.load_snapshot()
 	assert_true(loaded.has_profile(), loaded.diagnostics.summary())
 	var restored: Dictionary = loaded.snapshot.duplicate_data()
-	world["areas"]["area_04"] = LOCKED_ROW.duplicate()
-	assert_eq(restored, profile)
+	assert_eq(restored, expected)
 	assert_eq(_read("profile.json"), old_text)
 	var saved := store.save_snapshot(SaveSnapshot.create(restored))
 	assert_true(saved.succeeded(), saved.diagnostics.summary())
-	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), profile)
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), expected)
 
 
 func test_codec_rejects_rank_skip_missing_unlocked_row_and_future_progress() -> void:
@@ -84,7 +85,7 @@ func test_codec_rejects_rank_skip_missing_unlocked_row_and_future_progress() -> 
 	wire["areas"].erase("area_04")
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "unlock with a missing Cinder row")
 	wire = state.wire_snapshot(catalog)
-	wire["areas"]["area_05"] = LOCKED_ROW.duplicate()
+	wire["areas"]["area_06"] = LOCKED_ROW.duplicate()
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "reserved map in save")
 	wire = state.wire_snapshot(catalog)
 	wire["areas"]["area_04"]["next_wave"] = 22

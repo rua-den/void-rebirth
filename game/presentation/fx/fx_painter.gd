@@ -12,6 +12,7 @@ const _CHEST: float = 42.0
 const DEFAULT_TOP: float = 150.0
 ## FxEffect.variant of a BOLT released by an enemy.
 const ENEMY_SHOT: int = 2
+const TIDE_ORB: int = 3
 
 
 ## Returns whether this canvas pass dispatched the effect to its painter.
@@ -255,6 +256,16 @@ static func _comet(canvas: CanvasItem, e: FxEffect, alpha: float, reduced: bool)
 
 
 static func _bolt(canvas: CanvasItem, e: FxEffect, glow: bool, reduced: bool = false) -> void:
+	if e.variant == TIDE_ORB:
+		var pt := e.to
+		if glow:
+			canvas.draw_circle(pt,18.0,Color(0.38,0.84,0.95,0.25),true,-1.0,true)
+		else:
+			canvas.draw_circle(pt,10.0,Color("143548"),true,-1.0,true)
+			canvas.draw_circle(pt,6.8,Color("67d8ee"),true,-1.0,true)
+			canvas.draw_arc(pt,12.0,-2.6,0.7,24,Color("d8f4fc"),2.2,true)
+			canvas.draw_arc(pt,15.0,0.9,2.7,18,Color("7eabc6"),1.6,true)
+		return
 	if e.variant == ENEMY_SHOT:
 		_glob(canvas, e, glow)
 		return

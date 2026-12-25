@@ -297,7 +297,7 @@ func _add(row: Dictionary) -> void:
 		slot.visible = true
 		slot.base.queue_redraw()
 		slot.grow.queue_redraw()
-		slot.rim.visible = slot.detached or slot.action_id == &"v101_ember_khan_storm"
+		slot.rim.visible = slot.detached or slot.action_id in [&"v101_ember_khan_storm", &"v101_abbess_of_tides_tidal_wave"]
 		slot.rim.queue_redraw()
 		_sample_slot(slot, float(slot.warning_tick))
 
@@ -382,10 +382,10 @@ func active_count() -> int:
 	return n
 
 
-## Earliest not-yet-landed Cinder boss warning. No predictor or presentation timer:
+## Earliest not-yet-landed boss warning. No predictor or presentation timer:
 ## this reads the same live slots and simulation tick as the floor warning.
 func boss_warning_label(boss_id: StringName) -> String:
-	if boss_id != &"ember_khan":
+	if boss_id not in [&"ember_khan", &"abbess_of_tides"]:
 		return ""
 	var chosen: Slot
 	for slot: Slot in _slots:
@@ -398,6 +398,8 @@ func boss_warning_label(boss_id: StringName) -> String:
 	match chosen.action_id:
 		&"v101_ember_khan_charge": return "War Charge"
 		&"v101_ember_khan_storm": return "Ember Storm"
+		&"v101_abbess_of_tides_bell_toll": return "Bell Toll"
+		&"v101_abbess_of_tides_tidal_wave": return "Tidal Wave"
 	return ""
 
 

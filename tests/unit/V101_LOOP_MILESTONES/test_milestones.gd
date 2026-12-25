@@ -108,6 +108,9 @@ func test_board_lists_reachable_and_done_rows_with_countable_progress() -> void:
 	assert_eq(by_id["ms.level.20"]["target"], 20)
 	assert_false(by_id.has("ms.level.40"), "not reachable in this build")
 	assert_false(by_id.has("ms.first_kill.totem"))
+	assert_true(by_id.has("ms.area_clear.area_04"))
+	assert_true(by_id.has("ms.area_clear.area_05"))
+	assert_false(by_id.has("ms.area_clear.area_06"), "reserved area is not a goal")
 
 
 func test_facts_held_before_milestones_are_shown_as_reached_earlier_and_never_as_goals() -> void:
@@ -125,3 +128,19 @@ func test_facts_held_before_milestones_are_shown_as_reached_earlier_and_never_as
 		assert_false(by_id[id]["earlier"], id)
 	var next: Dictionary = BountyService.goals(row)["next_milestone"]
 	assert_false(["ms.level.10", "ms.level.20", "ms.mastery.sword.8"].has(next.get("id", "")), str(next))
+
+
+func test_area_clear_names_and_visibility_match_catalog_without_changing_payouts() -> void:
+	var catalog := AreaCatalog.live()
+	var gold := [150, 270, 450, 450, 540, 630, 720, 810]
+	var cogs := [30, 54, 90, 90, 108, 126, 144, 162]
+	for area: AreaDefinition in catalog.areas:
+		var entry := MilestoneCatalog.find("ms.area_clear." + String(area.id))
+		assert_false(entry.is_empty(), String(area.id))
+		assert_eq(entry["label"], "First clear: " + area.display_name)
+		assert_eq(entry["title"], "Cleared: " + area.display_name)
+		assert_eq(entry["available"], area.populated)
+		assert_eq([entry["gold"], entry["cogs"], entry["sp"]],
+			[gold[area.order], cogs[area.order], 1 if area.order >= 3 else 0])
+	assert_eq(MilestoneCatalog.find("ms.area_clear.area_04")["label"], "First clear: Cinder Steppe")
+	assert_eq(MilestoneCatalog.find("ms.area_clear.area_05")["title"], "Cleared: Drowned Abbey")

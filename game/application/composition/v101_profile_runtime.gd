@@ -704,7 +704,8 @@ func _supports_weapon(id: StringName) -> bool:
 		return false
 	var template_id := stored.template_id()
 	return template_id == V101W2TrialWeaponDefinitions.schema2_template_id(family) \
-		or template_id == V101CinderEquipmentContent.template_id(family)
+		or template_id == V101CinderEquipmentContent.template_id(family) \
+		or template_id == V101AbbeyEquipmentContent.template_id(family)
 
 
 ## Called by the selected live actor's trusted phase-0 transaction. Use the

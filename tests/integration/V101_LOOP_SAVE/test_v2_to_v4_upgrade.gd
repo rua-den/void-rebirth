@@ -17,7 +17,7 @@ func test_new_character_defaults_every_block() -> void:
 	var row := V101ProfileSaveCodec.new_character("char_1", 7)
 	var untouched := {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	assert_eq(row["world_progress"], {"area_unlocks": ["area_01"],
-		"areas": {"area_01": untouched, "area_02": untouched, "area_03": untouched, "area_04": untouched},
+		"areas": {"area_01": untouched, "area_02": untouched, "area_03": untouched, "area_04": untouched, "area_05": untouched},
 		"foundation_complete": false})
 	assert_eq(row["loop"], {"director": {"settings": {"auto_advance": true, "auto_retry": true,
 				"retry_limit": 2, "fallback_mode": "best_farm", "resume_on_launch": false},

@@ -9,6 +9,8 @@ const ACTOR_DIED: StringName = &"actor_died"
 const ACTION_STARTED: StringName = &"action_started"
 const ACTION_CANCELLED: StringName = &"action_cancelled"
 const AREA_UTILITY_RELEASED: StringName = &"area_utility_released"
+const FRIENDLY_HEAL_PULSE: StringName = &"friendly_heal_pulse"
+const ALLY_HEALED: StringName = &"ally_healed"
 const PROJECTILE_RELEASED: StringName = &"projectile_released"
 const ACTION_MISSED: StringName = &"action_missed"
 

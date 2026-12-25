@@ -205,7 +205,7 @@ func _on_pre_spawn(result: StepResult) -> void:
 			boss_dead = boss == null
 			if boss != null and player_alive and not _area.content.is_stock():
 				var adds := boss_driver.drive(_area.content.area.boss_id, _boss_ref, session, result,
-					player, run.wave)
+					player, run.wave, _reserve_extra_id)
 				if not adds.is_empty():
 					_enqueue(adds)
 			elif boss != null and player_alive:
@@ -243,12 +243,19 @@ func _schedule_enemy_followups(result: StepResult) -> void:
 		if session.host().actor_state(script.boss) == null:
 			_scripted_enemies.erase(spawn_id)
 			continue
-		extras.append_array(script.step(session.host(), result, player, run.wave, session.spawner().actor_for))
+		extras.append_array(script.step(session.host(), result, player, run.wave, session.spawner().actor_for,
+			session.spawner().pending_ids(), _reserve_extra_id))
 	for entry: WaveEntry in extras:
-		entry.spawn_id = StringName("w%dc%dextra%d" % [run.wave, run.cycle, _next_extra_spawn])
-		_next_extra_spawn += 1
+		if entry.spawn_id == &"":
+			entry.spawn_id = _reserve_extra_id()
 	if not extras.is_empty():
 		_enqueue(extras, false)
+
+
+func _reserve_extra_id() -> StringName:
+	var id := StringName("w%dc%dextra%d" % [run.wave, run.cycle, _next_extra_spawn])
+	_next_extra_spawn += 1
+	return id
 
 
 func _handle(events: Array[ConquestEvent]) -> void:
@@ -403,12 +410,11 @@ func _fail_spawn(result: SpawnResult) -> void:
 ## applied before the enemy's first tick of combat. A scaling failure (null from
 ## StatCalculator.scale_for_wave) is reported with push_error and that enemy is left unscaled.
 func _on_placed(result: SpawnResult) -> void:
-	if not _rewardless_spawns.has(result.spawn_id):
-		var script := AreaBossContent.encounter_record(_profile_by_spawn.get(result.spawn_id, &""))
-		if not script.is_empty():
-			var driver := AreaBossDriver.new()
-			driver.start(script, result.actor)
-			_scripted_enemies[result.spawn_id] = driver
+	var script := AreaBossContent.encounter_record(_profile_by_spawn.get(result.spawn_id, &""))
+	if not script.is_empty() and (not _rewardless_spawns.has(result.spawn_id) or script.has("support_pulse")):
+		var driver := AreaBossDriver.new()
+		driver.start(script, result.actor, session.host().tick())
+		_scripted_enemies[result.spawn_id] = driver
 	var wave: int = _scale_wave_by_spawn.get(result.spawn_id, 0)
 	if wave <= 1:
 		return

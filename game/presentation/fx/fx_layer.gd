@@ -788,7 +788,7 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	var axis := origin.direction_to(endpoint)
 	# A hostile shot is a heavy glob, never the player's bolt or cast art.
 	if _player_id >= 0 and actor_id != _player_id:
-		effect.variant = FxPainter.ENEMY_SHOT
+		effect.variant = FxPainter.TIDE_ORB if row.get("action_def_id") == &"v101_abbess_of_tides_attack" else FxPainter.ENEMY_SHOT
 		return
 	effect.color = _SHOT_COLORS.get(StringName(row.get("origin_family_id", &"")), VoidTokens.MAGE_GLOW)
 	_bind_raster(effect, _skill_art.cue_for(row, ActiveSkillArt.Phase.FLIGHT, _player_id), row, axis)

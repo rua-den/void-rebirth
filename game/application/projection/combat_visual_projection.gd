@@ -5,6 +5,8 @@ extends RefCounted
 ## scene nodes, gameplay mutations or presentation timing authority.
 
 const _TYPED_PHASES := {
+	SimEvent.FRIENDLY_HEAL_PULSE: &"friendly_heal_pulse",
+	SimEvent.ALLY_HEALED: &"ally_healed",
 	SimEvent.ACTION_STARTED: &"start",
 	SimEvent.ACTION_CANCELLED: &"cancel",
 	SimEvent.PROJECTILE_RELEASED: &"release",
@@ -68,7 +70,7 @@ static func resolved_events(result: StepResult, positions: Dictionary = {}, prev
 				continue
 		elif event.type != SimEvent.ATTACK_HIT and event.type != SimEvent.ACTOR_DIED:
 			continue
-		var has_target := event.type != SimEvent.ACTOR_DIED
+		var has_target := event.type not in [SimEvent.ACTOR_DIED, SimEvent.FRIENDLY_HEAL_PULSE]
 		if has_target and (event.other_actor == null or event.other_actor.is_none() or event.other_actor.generation != result.generation):
 			continue
 		var row: Dictionary = {
@@ -120,6 +122,13 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	row["action_instance_id"] = event.action_sequence
 	row["action_def_id"] = event.action_def_id
 	row["origin_family_id"] = event.origin_family_id
+	if event.type == SimEvent.FRIENDLY_HEAL_PULSE:
+		if event.area_shape != null:
+			row["support_radius"] = event.area_shape.radius
+		return
+	if event.type == SimEvent.ALLY_HEALED:
+		row["healed_hp"] = event.amount
+		return
 	if event.type == SimEvent.ATTACK_HIT and event.mastery_secondary:
 		# Keep the causal action identity, not the parent's flight/impact
 		# ordinal or contact point. This is a new instant hit at its victim.

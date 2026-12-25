@@ -3,6 +3,8 @@ extends RefCounted
 ## joints and participate in the same light, hit, silhouette and death passes.
 const BASE := {
 	&"splitter": &"brute", &"splitter_child": &"swarmer", &"cinder_bomber": &"grunt",
+	&"totem": &"grunt", &"bell_ringer": &"grunt", &"undertow": &"spitter",
+	&"drowned_prior": &"shieldbearer", &"abbess_of_tides": &"hollow_warden",
 	&"ash_caller": &"spitter", &"coal_warden": &"shieldbearer", &"ember_khan": &"quarry_colossus",
 }
 
@@ -11,6 +13,9 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 	if not BASE.has(id):
 		return
 	rig.enemy_id = id
+	if id in [&"totem", &"bell_ringer", &"undertow", &"drowned_prior", &"abbess_of_tides"]:
+		_abbey(rig, id)
+		return
 	if id == &"ember_khan":
 		var scaffold := rig.find_child("Scaffold", true, false) as Node2D
 		scaffold.hide()
@@ -69,3 +74,63 @@ static func _disc(joint: Node2D, at: Vector2, radius: float, tint: Color) -> voi
 	part.radius = radius
 	part.color = tint
 	joint.add_child(part)
+
+
+## Abbey members reuse the stock articulated rigs except the stationary shrine, which
+## reuses the grunt's hit/death lifetime with its old body hidden. No imported actor pack.
+static func _abbey(rig: EnemyRig, id: StringName) -> void:
+	var sea := Color("1b464f")
+	var slate := Color("182b40")
+	var edge := Color("6bbabe")
+	var gold := Color("c9ad78")
+	if id == &"totem":
+		for body: Node in rig.get_children():
+			if body is CanvasItem:
+				(body as CanvasItem).hide()
+		for original: Node in rig.find_children("*", "EnemyPart", true, false):
+			(original as EnemyPart).in_silhouette = false
+		_poly(rig, [Vector2(-18,1),Vector2(-13,-8),Vector2(14,-8),Vector2(19,1)], slate)
+		_poly(rig, [Vector2(-11,-6),Vector2(-10,-38),Vector2(0,-54),Vector2(10,-38),Vector2(11,-6)], sea)
+		for side: float in [-1.0,1.0]:
+			var prong := _poly(rig,[Vector2(4,-29),Vector2(14,-51),Vector2(17,-47),Vector2(11,-21)],gold)
+			prong.scale.x = side
+		_disc(rig,Vector2(0,-40),6,Color("93f6df"))
+		_poly(rig,[Vector2(-6,-16),Vector2(0,-25),Vector2(6,-16),Vector2(0,-20)],edge)
+		return
+	var head := rig.find_child("Head",true,false) as Node2D
+	var torso := rig.find_child("Torso",true,false) as Node2D
+	for n: Node in rig.find_children("*","EnemyPart",true,false):
+		var part := n as EnemyPart
+		if part.shape == EnemyPart.Shape.EYE:
+			part.color = Color("acffed")
+		elif not part.tone_exempt:
+			part.color = part.color.lerp(sea.lightened(part.color.v*0.39),0.80)
+	match id:
+		&"bell_ringer":
+			var arm := rig.find_child("FrontHand",true,false) as Node2D
+			_bell(arm if arm != null else torso,Vector2(8,3),0.83)
+			_poly(head,[Vector2(-12,-4),Vector2(-10,-21),Vector2(11,-12),Vector2(12,-4)],slate)
+		&"undertow":
+			_poly(head,[Vector2(-22,-9),Vector2(-40,-26),Vector2(-20,-20),Vector2(-2,-13),Vector2(10,-6)],edge)
+			_poly(torso,[Vector2(-21,2),Vector2(-46,10),Vector2(-30,-2),Vector2(-48,-8),Vector2(-12,-11)],sea)
+		&"drowned_prior":
+			_poly(head,[Vector2(-16,-4),Vector2(-13,-24),Vector2(0,-37),Vector2(13,-23),Vector2(14,-4)],gold)
+			_poly(head,[Vector2(-10,-8),Vector2(0,-30),Vector2(9,-8)],slate)
+			_bell(torso,Vector2(26,0),1.05)
+		&"abbess_of_tides":
+			for side: float in [-1.0,1.0]:
+				var veil := _poly(head,[Vector2(-9,-11),Vector2(-23,-20),Vector2(-36,-15),Vector2(-41,28),Vector2(-33,49),Vector2(-24,19),Vector2(-19,27),Vector2(-17,-2)],sea)
+				veil.scale.x = side
+				var branch := _poly(head,[Vector2(-14,-9),Vector2(-25,-31),Vector2(-23,-44),Vector2(-17,-32),Vector2(-6,-21)],gold)
+				branch.scale.x = side
+			_poly(head,[Vector2(-12,-11),Vector2(0,-47),Vector2(12,-11)],slate)
+			_disc(head,Vector2(0,-23),5,edge)
+			_poly(torso,[Vector2(-13,-38),Vector2(9,-41),Vector2(18,32),Vector2(0,22),Vector2(-14,35)],slate)
+			_bell(torso,Vector2(5,-4),0.62)
+
+
+static func _bell(parent: Node2D, location: Vector2, unit: float) -> void:
+	var body := _poly(parent,[Vector2(-5,-13),Vector2(5,-13),Vector2(9,-7),Vector2(10,2),Vector2(16,8),Vector2(16,11),Vector2(-16,11),Vector2(-16,8),Vector2(-10,2),Vector2(-9,-7)],Color("b79964"))
+	body.position = location
+	body.scale = Vector2.ONE * unit
+	_disc(body,Vector2(0,12),3.7,Color("e0ce9c"))

@@ -22,6 +22,8 @@ var w2_mastery: W2MasteryCombatStamp
 var critical_chance_bps: int = 0
 var action_definitions: Array[ActionDef] = []
 var normal_action_id: StringName = &""
+## A typed, stationary support enemy has no normal or active attack binding.
+var passive_enemy: bool = false
 var team: Combatant.Team = Combatant.Team.ENEMY
 var definition_id: StringName = &""
 var character_id: StringName = ActorSnapshot.NO_CHARACTER
@@ -70,6 +72,9 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_NOT_FINITE, "actor_spawn", entry[0], "Must be finite.")
 		elif value < 0.0:
 			result.add(ValidationResult.CODE_NEGATIVE, "actor_spawn", entry[0], "Must be nonnegative.")
+	if passive_enemy and (team != Combatant.Team.ENEMY or move_speed != 0.0 or attack_range != 0.0
+			or not action_definitions.is_empty() or normal_action_id != &""):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, "actor_spawn", "passive_enemy", "Passive enemies are stationary and have no actions.")
 	if effective_primary != null:
 		result.merge(effective_primary.validate())
 	if w2_mastery != null and (team != Combatant.Team.PLAYER or not w2_mastery.valid_for(effective_primary, level)):
