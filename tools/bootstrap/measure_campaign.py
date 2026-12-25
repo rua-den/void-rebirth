@@ -54,9 +54,16 @@ def main() -> None:
                 raise ValueError(f"{name}: no unique terminal event")
             row = results[0]
             (output / (name + ".json")).write_text(json.dumps(row, indent=2) + "\n", encoding="utf-8")
-            entries.append({"sha": run.report["head_sha"], "job": job, "level": level, "seed": seed,
-                            **{k: row[k] for k in ("outcome", "wave", "ticks", "boss_ticks", "earned_xp",
-                               "nonplayer_deaths", "paid_kills", "admitted", "duplicate_receipts")}})
+            if (row["area"], row["job"], row["entry_level"], row["seed"]) != (args.area, job, level, seed):
+                raise ValueError(f"{name}: emitted fixture does not match the requested cell")
+            entries.append({"sha": run.report["head_sha"], "dirty": run.report["dirty"], "area": args.area,
+                            "job": job, "level": level, "seed": seed,
+                            **{k: row[k] for k in ("attempt_id", "outcome", "wave", "ticks", "min_hp_pct",
+                               "boss_ticks", "nonplayer_deaths", "kills_per_sim_min", "paid_kills", "item_offers",
+                               "admitted", "end_level", "exp_reserve_x100", "duplicate_receipts", "loot_errors")},
+                            "earned_xp_x100": row["earned_xp"],
+                            "boss_seconds": round(row["boss_ticks"] / 60, 2) if row["boss_ticks"] >= 0 else "",
+                            "paid_kills_per_sim_min": round(row["paid_kills"] * 3600 / row["ticks"], 2)})
             with (output / "summary.csv").open("w", newline="", encoding="utf-8") as stream:
                 writer = csv.DictWriter(stream, entries[0].keys())
                 writer.writeheader()

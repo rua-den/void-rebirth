@@ -1,0 +1,168 @@
+{
+  "kind": "isolated Linux Godot 4.8 full-route tuning comparison, not the final 20-cell verdict",
+  "same_fixture": "Rank I Warrior Lv35 50:50 STR/VIT; four Tier II and four Tier I Bronze, seed 11, attempt 33; previously consumed first ordinary offer",
+  "cases": [
+    {
+      "admitted": 15,
+      "admitted_templates": {
+        "w2_cinder_t2_chest": 3,
+        "w2_cinder_t2_helmet": 1,
+        "w2_cinder_t2_necklace": 1,
+        "w2_cinder_t2_pants": 4,
+        "w2_cinder_t2_slingshot": 1,
+        "w2_cinder_t2_wand": 1,
+        "w2_cinder_t2_wear_gloves": 4
+      },
+      "area": 4,
+      "attempt_id": 33,
+      "boss_phase_first_ticks": {
+        "1": 24431,
+        "2": 26719
+      },
+      "boss_start_tick": 24431,
+      "boss_ticks": 4962,
+      "career_family": "sword",
+      "class_casts": {
+        "warrior_war_cry": 32
+      },
+      "duplicate_receipts": 0,
+      "earned_xp": 142530,
+      "end_exp": 142530,
+      "end_level": 35,
+      "entry_level": 35,
+      "exp_reserve_x100": 0,
+      "first_loot_state": "consumed",
+      "item_offers": 15,
+      "job": "warrior",
+      "kills_per_sim_min": 56.46,
+      "loot_errors": 0,
+      "min_hp_pct": 0,
+      "naked": false,
+      "nonplayer_deaths": 461,
+      "offers_by_template": {
+        "w2_cinder_t2_chest": 3,
+        "w2_cinder_t2_helmet": 1,
+        "w2_cinder_t2_necklace": 1,
+        "w2_cinder_t2_pants": 4,
+        "w2_cinder_t2_slingshot": 1,
+        "w2_cinder_t2_wand": 1,
+        "w2_cinder_t2_wear_gloves": 4
+      },
+      "outcome": "death",
+      "paid_kills": 436,
+      "seed": 11,
+      "start_skill_loadout": [
+        "warrior_war_cry"
+      ],
+      "starting_class": "warrior",
+      "starting_rank": "rank_1",
+      "ticks": 29393,
+      "wave": 21,
+      "wave10_start_tick": 7912,
+      "weapon_casts": {
+        "w1_sword_active": 122
+      },
+      "variant": {
+        "candidate_base": "45e76e23119d3bf7f1446332b7932b84de1a4a0e",
+        "product_original_sha256": "2173003cb5f1e46e7d0b725df6bf27a35fb6985f14843d2fe98a9cbc42936fcc",
+        "product_changed_sha256": "f76ba54202f376c13b59fcbac006ed5ff227ffddaf5ebacf0a73b3bc7a2a13d3",
+        "diagnostic_only": "exactly two numbers Ember Khan 16000/125 => 72000/100, no git file edited"
+      },
+      "junit_passed_cases": 1
+    },
+    {
+      "admitted": 16,
+      "admitted_templates": {
+        "w2_cinder_t2_chest": 3,
+        "w2_cinder_t2_helmet": 1,
+        "w2_cinder_t2_necklace": 1,
+        "w2_cinder_t2_pants": 4,
+        "w2_cinder_t2_ring": 1,
+        "w2_cinder_t2_slingshot": 1,
+        "w2_cinder_t2_wand": 1,
+        "w2_cinder_t2_wear_gloves": 4
+      },
+      "area": 4,
+      "attempt_id": 33,
+      "boss_end_hp_last_observed": [
+        0,
+        72000
+      ],
+      "boss_entry_hp": [
+        1154,
+        1771
+      ],
+      "boss_phase_first_ticks": {
+        "1": 24431,
+        "2": 26719
+      },
+      "boss_start_tick": 24431,
+      "boss_ticks": 5869,
+      "career_family": "sword",
+      "charge_hits_by_damage": {
+        "1": 110,
+        "43": 22
+      },
+      "class_casts": {
+        "warrior_war_cry": 33
+      },
+      "damage_to_player_in_boss_wave": {
+        "v101_ember_khan_attack": 41,
+        "v101_ember_khan_charge": 1056,
+        "v101_ember_khan_storm": 5,
+        "v101_splitter_attack": 43,
+        "v101_splitter_child_attack": 35
+      },
+      "duplicate_receipts": 0,
+      "earned_xp": 154530,
+      "end_exp": 2530,
+      "end_level": 36,
+      "entry_level": 35,
+      "exp_reserve_x100": 0,
+      "first_loot_state": "consumed",
+      "hero_end_hp": [
+        718,
+        1786
+      ],
+      "item_offers": 16,
+      "job": "warrior",
+      "kills_per_sim_min": 55.01,
+      "loot_errors": 0,
+      "min_hp_pct": 9,
+      "naked": false,
+      "nonplayer_deaths": 463,
+      "offers_by_template": {
+        "w2_cinder_t2_chest": 3,
+        "w2_cinder_t2_helmet": 1,
+        "w2_cinder_t2_necklace": 1,
+        "w2_cinder_t2_pants": 4,
+        "w2_cinder_t2_ring": 1,
+        "w2_cinder_t2_slingshot": 1,
+        "w2_cinder_t2_wand": 1,
+        "w2_cinder_t2_wear_gloves": 4
+      },
+      "outcome": "clear",
+      "paid_kills": 437,
+      "seed": 11,
+      "start_skill_loadout": [
+        "warrior_war_cry"
+      ],
+      "starting_class": "warrior",
+      "starting_rank": "rank_1",
+      "ticks": 30300,
+      "wave": 21,
+      "wave10_start_tick": 7912,
+      "weapon_casts": {
+        "w1_sword_active": 127
+      },
+      "variant": {
+        "product_base": "45e76e23119d3bf7f1446332b7932b84de1a4a0e",
+        "ember_hp": 72000,
+        "ember_patk": 90,
+        "product_file_sha256": "34495251aee8a5ebb63b239a8198bc5392aad1bfa31dee53d0f1d2fe1cb720a5",
+        "test_probe_sha256": "635aa9e1c1c4ced617575abec0e9dea4c40aaee6ee201c6969b7c87b0cc04487"
+      },
+      "junit_passed_cases": 1
+    }
+  ]
+}

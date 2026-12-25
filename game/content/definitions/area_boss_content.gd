@@ -63,7 +63,7 @@ const _RECORDS: Dictionary = {
 	},
 	&"ember_khan": {
 		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
-		"max_hp": 16000, "patk": 125, "matk": 0, "pdef": 14, "mdef": 10, "move_speed": 60.0,
+		"max_hp": 72000, "patk": 90, "matk": 0, "pdef": 14, "mdef": 10, "move_speed": 60.0,
 		"radius": 40.0, "range": 50.0, "interval_ticks": 70,
 		"actions": {
 			&"v101_ember_khan_charge": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 18000,

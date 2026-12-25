@@ -178,9 +178,28 @@ func test_boss_spawned_splitters_and_their_children_never_credit_rewards() -> vo
 		return
 	var before := _row(game)
 	_events.clear()
-	# A 10,000 physical hit crosses the phase gate without killing the 16,000-HP boss.
-	assert_false(_strike(game, game._player, bosses[0].actor.actor))
+	# Cross the authored gate using the current actor HP and defense. This fixture
+	# stages the phase, not a fixed damage or boss-balance oracle.
+	var ref := bosses[0].actor.actor
+	var state := game.session.host().actor_state(ref)
+	assert_not_null(state)
+	if state == null:
+		return
+	assert_eq(game.director.boss_driver.phase(), 1)
+	var gate: int = AreaBossContent.record(&"ember_khan")["phases"][1]["enter_hp_bps"]
+	var target_hp := maxi(1, floori(float(state.max_hp()) * gate / StatRegistry.BPS) - 1)
+	assert_gt(state.hp(), target_hp)
+	if state.hp() <= target_hp:
+		return
+	var hit := DamageRequest.create_v101(game._player, ref, StatBlock.create(1, 1, 0),
+		DamageRequest.PHYSICAL, StatRegistry.BPS)
+	hit.pre_defense_amount = state.hp() - target_hp + state.combat_stats().physical_def
+	var result := state.apply_damage(hit)
+	assert_true(result.accepted)
+	assert_false(result.killed)
+	assert_eq(result.hp_after, target_hp)
 	game.step()
+	assert_eq(game.director.boss_driver.phase(), 2)
 	var splitters := _enemy_bodies(game, &"splitter")
 	assert_eq(splitters.size(), 3)
 	for splitter: CombatantSnapshot in splitters:

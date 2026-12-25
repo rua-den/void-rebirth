@@ -196,7 +196,7 @@ Common rules (EXT-49):
 | Hollow Warden | 01 | 2,100 | P 38 | 4 / 0 | 50 (70 enraged) | 40 | 50 / 70 (50 enraged) | 4 | existing |
 | Mire Matron | 02 | 4,600 | P 40, M 55 | 6 / 4 | 45 | 36 | 45 / 75 | 48 | 60–90 s |
 | Quarry Colossus | 03 | 9,500 | P 90 | 12 / 6 | 35 | 48 | 60 / 90 | 72 | 90–120 s |
-| Ember Khan | 04 | 16,000 | P 125 | 14 / 10 | 60 | 40 | 50 / 70 | 120 | 90–120 s |
+| Ember Khan | 04 | 72,000 | P 90 | 14 / 10 | 60 | 40 | 50 / 70 | 120 | 90–120 s |
 | Abbess of Tides | 05 | 24,000 | M 160, P 90 | 16 / 20 | 40 | 38 | 220 ranged / 90 | 144 | 100–140 s |
 | Gearwright | 06 | 34,000 | P 200 | 24 / 18 | 40 | 44 | 55 / 80 | 168 | 100–140 s |
 | Weeping Stag | 07 | 46,000 | M 245, P 150 | 26 / 30 | 65 | 46 | 60 / 75 | 192 | 120–160 s |
@@ -228,6 +228,8 @@ Fight targets are balance-simulation gates (P1/P2/P3), not promises.
 - First clear: Foundation completion (EXT-05), one guaranteed Silver T1 item, +600 gold, +120 cogs. Base characters see the Rank I choice once Lv.30 (W2 flow). Unlocks A04 for Rank I at Lv.30. **Status 2026-12-23: gold, cogs and the Silver item are live. The item waits as a chest on the Bounty Board until the player opens it (see §5.8). The area boost on its roll is not applied yet.**
 
 ### 3.4 Ember Khan (A04)
+
+W6 tuning note (2026-12-25): the original 16,000 HP / P 125 proposal produced a 22.98 s organic mid-band boss. The Area 04-only revision above followed [real-action Wave 21 pilots](../W6_BOSS_PILOTS.csv); [playtest notes](../W6_PLAYTEST.md) distinguish staged and full-route evidence. The 90–120 s reference is for a representative band build, not a uniform duration for every profession or gear set.
 | Phase | Enters at | Mechanics |
 |---|---|---|
 | 1 | 100% | Melee 50. **War Charge** every 300 ticks: 45-tick line telegraph, `dash_to` 420 u/s up to 320 units, 180% PATK, leaves a burning line (`ground_zone`, 150 ticks, 10% PATK per 30 ticks). |

@@ -311,7 +311,9 @@ func test_ember_khan_phase_two_and_descendants_have_one_bounded_add_group() -> v
 func test_ember_khan_storm_casts_outside_charge_range_and_charge_remains_due() -> void:
 	_open(21, [], Vector2(0, 310))
 	var boss := _bodies(BOSS)[0]
-	_damage(boss.actor.actor, 6400)
+	@warning_ignore("integer_division")
+	var threshold_hp := boss.actor.max_hp * 6000 / StatRegistry.BPS
+	_damage(boss.actor.actor, boss.actor.max_hp - threshold_hp)
 	_step(190)
 	assert_eq(director.boss_driver.phase(), 2)
 	assert_gt(_bodies(BOSS)[0].actor.position.distance_to(Vector2(0, 310)), 320.0)
@@ -338,18 +340,25 @@ func test_ember_khan_soft_enrage_starts_at_300_seconds_then_stacks_after_900_tic
 	_open(21, [], Vector2(0, -70))
 	var boss := _bodies(BOSS)[0].actor.actor
 	var state := session.host().actor_state(boss)
+	var base_atk: int = AreaBossContent.record(BOSS)["patk"]
+	assert_eq([state.max_hp(), state.final_stats().physical_atk], [72000, 90], "Measured W6 balance row.")
+	assert_eq(state.final_stats().physical_atk, base_atk)
+	@warning_ignore("integer_division")
+	var stack_one := base_atk * 1000 / StatRegistry.BPS
+	@warning_ignore("integer_division")
+	var stack_two := base_atk * 2000 / StatRegistry.BPS
 	_step(14401)
-	assert_eq(state.final_stats().physical_atk, 125, "The Base-boss epoch must not affect Ember Khan.")
+	assert_eq(state.final_stats().physical_atk, base_atk, "The Base-boss epoch must not affect Ember Khan.")
 	_step(3599)
 	assert_eq(session.host().tick(), 18000)
-	assert_eq(state.final_stats().physical_atk, 125, "Contribution commits on the next host step.")
+	assert_eq(state.final_stats().physical_atk, base_atk, "Contribution commits on the next host step.")
 	_step()
-	assert_eq(state.final_stats().physical_atk, 137)
+	assert_eq(state.final_stats().physical_atk, base_atk + stack_one)
 	_step(899)
 	assert_eq(session.host().tick(), 18900)
-	assert_eq(state.final_stats().physical_atk, 137)
+	assert_eq(state.final_stats().physical_atk, base_atk + stack_one)
 	_step()
-	assert_eq(state.final_stats().physical_atk, 150)
+	assert_eq(state.final_stats().physical_atk, base_atk + stack_two)
 
 
 func _seeded_trace(seed_value: int) -> Array:

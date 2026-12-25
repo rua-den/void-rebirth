@@ -273,7 +273,12 @@ func test_real_full_health_colossus_then_earned_profile_rank1_confirm_write_and_
 	changed["attribute_allocations"] = UNALLOCATED.duplicate()
 	changed["unspent_attribute_points"] = 145
 	_add_rank1_milestone(changed)
-	assert_eq(runtime.snapshot(), expected, "Only profession, rank, and exact refund fields may change.")
+	# W6: Quarry clear + Lv.30 + the newly committed Rank I unlocks only Cinder.
+	var world: Dictionary = changed["world_progress"]
+	assert_eq(world["area_unlocks"], ["area_01", "area_02", "area_03"], "Cinder stays locked before promotion")
+	assert_eq(world["areas"]["area_04"], {"next_wave": 1, "cleared": false, "boss_clears": 0})
+	world["area_unlocks"].append("area_04")
+	assert_eq(runtime.snapshot(), expected, "Only profession, rank, milestone, exact refund and Cinder unlock may change.")
 	assert_eq(_hashes()[1], files[0], "The exact known-valid Base primary is the new recoverable backup.")
 	var promoted_hashes := _hashes()
 	_assert_rank_menu(game, runtime)
@@ -461,3 +466,5 @@ func test_older_save_with_the_warden_credit_can_still_promote() -> void:
 	assert_true(offer.get("accepted", false), str(offer))
 	assert_true(kept.game.confirm_first_advancement(offer["action_id"]).get("accepted", false))
 	assert_eq(kept.runtime.snapshot()["characters"]["char_1"]["rank_id"], "rank_1")
+	assert_eq(kept.runtime.snapshot()["characters"]["char_1"]["world_progress"], world,
+		"Legacy Foundation credit permits promotion but grants no Quarry or Cinder progress.")
