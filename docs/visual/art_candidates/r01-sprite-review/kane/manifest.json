@@ -1,0 +1,676 @@
+{
+  "actor": "Kane R01, not R2",
+  "status": "REVIEW_ONLY",
+  "origin": "44e17ebeb173dcbf15f5d1c3fda150c5f479ac0b",
+  "registration_source": "assets/characters/warrior_body_atlas/manifest.json",
+  "registration_source_sha256": "0ff797e4645b273dc6c95cac6e4ce8b9c54389e51118063f42502c47d5a5cb7d",
+  "size": [
+    512,
+    512
+  ],
+  "source_count": {
+    "new_parts_used": 12,
+    "trial_torso_replaced": 1,
+    "reused_master_head": 1,
+    "reused_master_chest_mark": 1
+  },
+  "core_overlay": {
+    "crop": [
+      487,
+      532,
+      42,
+      53
+    ],
+    "attachment": "hip.lerp(neck,0.72)",
+    "draw_size": [
+      10.6,
+      13.4
+    ],
+    "source": "original R01 master: same source and transforms as r01_kane_body.gd; overlays arm crossings"
+  },
+  "parts": {
+    "head": {
+      "id": "head",
+      "rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        64
+      ],
+      "distal": [
+        64,
+        64
+      ],
+      "length": 0,
+      "width": 80,
+      "source_type": "existing_R01_head_UV",
+      "source_path": "assets/review/r01/kane-candidate.png",
+      "source_blob": "c215e251ad805b753052b91e308034963f827bc4",
+      "source_sha256": "189c3e0dcbd730ec18a2fd53ce7efa5d4f0904f35d2abb5a9f731481f3b2fe2e",
+      "crop": [
+        0,
+        0,
+        325,
+        332
+      ],
+      "uniform_scale": 0.24096385542168675,
+      "registered_opaque_rect": [
+        25,
+        24,
+        78,
+        80
+      ],
+      "canonical_opaque_bbox": [
+        24,
+        24,
+        104,
+        104
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "torso": {
+      "id": "torso",
+      "rect": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        21
+      ],
+      "distal": [
+        64,
+        107
+      ],
+      "length": 86,
+      "width": 22.575,
+      "source_type": "ImageGen",
+      "source_path": "source/torso.png",
+      "source_blob": "89f1375a9a1eb427e8624428931abec6b9d01672",
+      "source_sha256": "c54dbb13d15da455e0b8eed832d70359ff2fa4c99a89c894fc3cbd1307f6c60e",
+      "crop": [
+        183,
+        397,
+        540,
+        1813
+      ],
+      "uniform_scale": 0.07627118644067797,
+      "registered_opaque_rect": [
+        51,
+        10,
+        27,
+        108
+      ],
+      "canonical_opaque_bbox": [
+        53,
+        10,
+        76,
+        118
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 180
+    },
+    "neck": {
+      "id": "neck",
+      "rect": [
+        256,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        43.5
+      ],
+      "distal": [
+        64,
+        84.5
+      ],
+      "length": 41,
+      "width": 16.125,
+      "source_type": "ImageGen",
+      "source_path": "source/neck.png",
+      "source_blob": "7b5327a2e72cd7229573ba6e2659510554b098a6",
+      "source_sha256": "62201ab3a1f3c1c1d8df93ae1bd365e73f9bb35d1754269265d8688b5cf39b85",
+      "crop": [
+        459,
+        345,
+        653,
+        1107
+      ],
+      "uniform_scale": 0.07611548556430446,
+      "registered_opaque_rect": [
+        56,
+        35,
+        15,
+        58
+      ],
+      "canonical_opaque_bbox": [
+        56,
+        35,
+        72,
+        93
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "upper_arm_r": {
+      "id": "upper_arm_r",
+      "rect": [
+        384,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        36
+      ],
+      "distal": [
+        64,
+        92
+      ],
+      "length": 56,
+      "width": 16.125,
+      "source_type": "ImageGen",
+      "source_path": "source/upper_arm_r.png",
+      "source_blob": "680e5c0ed02a7bff23536449b731f21d87514597",
+      "source_sha256": "014dfbc0de7e085a215ab582576229d806a831ca524ba9acc200bfb1d0ac4ed0",
+      "crop": [
+        309,
+        243,
+        574,
+        1532
+      ],
+      "uniform_scale": 0.055857253685027156,
+      "registered_opaque_rect": [
+        56,
+        28,
+        15,
+        72
+      ],
+      "canonical_opaque_bbox": [
+        56,
+        28,
+        72,
+        100
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "forearm_r": {
+      "id": "forearm_r",
+      "rect": [
+        0,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        39
+      ],
+      "distal": [
+        64,
+        89
+      ],
+      "length": 50,
+      "width": 15.05,
+      "source_type": "ImageGen",
+      "source_path": "source/forearm_r.png",
+      "source_blob": "6f89165aa24c3eb3e105007b97c5d3aa66e74ff3",
+      "source_sha256": "c8a0c42e510f80436ecdbfc2281810f5b01993a8765e3cae0474d876f033e6b0",
+      "crop": [
+        193,
+        239,
+        528,
+        1964
+      ],
+      "uniform_scale": 0.03826086956521739,
+      "registered_opaque_rect": [
+        58,
+        31,
+        13,
+        66
+      ],
+      "canonical_opaque_bbox": [
+        56,
+        31,
+        72,
+        97
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "hand_r": {
+      "id": "hand_r",
+      "rect": [
+        128,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        64
+      ],
+      "distal": [
+        64,
+        64
+      ],
+      "length": 0,
+      "width": 18,
+      "source_type": "ImageGen",
+      "source_path": "source/hand_r.png",
+      "source_blob": "1630588530c9a24336cd145965064a118bf68515",
+      "source_sha256": "03513c8d5a8cce440c2450586ae793366b10f024e272d4a60322e0cf87cc448d",
+      "crop": [
+        338,
+        436,
+        827,
+        952
+      ],
+      "uniform_scale": 0.03488372093023256,
+      "registered_opaque_rect": [
+        56,
+        55,
+        17,
+        18
+      ],
+      "canonical_opaque_bbox": [
+        55,
+        55,
+        73,
+        73
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "upper_arm_l": {
+      "id": "upper_arm_l",
+      "rect": [
+        256,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        36
+      ],
+      "distal": [
+        64,
+        92
+      ],
+      "length": 56,
+      "width": 16.125,
+      "source_type": "ImageGen",
+      "source_path": "source/upper_arm_l.png",
+      "source_blob": "838e3c92c1afe34a7f307eb0b2d4bc4e7b9640b3",
+      "source_sha256": "aaeda9c022c5e94f2c44313bc71a973e63266440de81769ab6c5a2249366ca24",
+      "crop": [
+        406,
+        166,
+        708,
+        1299
+      ],
+      "uniform_scale": 0.06354810238305383,
+      "registered_opaque_rect": [
+        54,
+        28,
+        19,
+        72
+      ],
+      "canonical_opaque_bbox": [
+        56,
+        28,
+        72,
+        100
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "forearm_l": {
+      "id": "forearm_l",
+      "rect": [
+        384,
+        128,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        39
+      ],
+      "distal": [
+        64,
+        89
+      ],
+      "length": 50,
+      "width": 15.05,
+      "source_type": "ImageGen",
+      "source_path": "source/forearm_l.png",
+      "source_blob": "afc9f4f36dee67da7cf1279c040a65a06ea2b7ba",
+      "source_sha256": "2fdab8d63864ff7122d5f546f21b97b414e3e8e514ffb4c351f24e2cf36eafec",
+      "crop": [
+        192,
+        299,
+        529,
+        1900
+      ],
+      "uniform_scale": 0.04122423485321674,
+      "registered_opaque_rect": [
+        57,
+        31,
+        14,
+        66
+      ],
+      "canonical_opaque_bbox": [
+        56,
+        31,
+        72,
+        97
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "hand_l": {
+      "id": "hand_l",
+      "rect": [
+        0,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        64
+      ],
+      "distal": [
+        64,
+        64
+      ],
+      "length": 0,
+      "width": 18,
+      "source_type": "ImageGen",
+      "source_path": "source/hand_l.png",
+      "source_blob": "ad0994cb4cce78c806dbd27103c4c98632ee67a9",
+      "source_sha256": "0181ef13943ea66bceaba1fc4c5f865d55da3e240a54af48bc30ad1da46ec61e",
+      "crop": [
+        382,
+        273,
+        916,
+        928
+      ],
+      "uniform_scale": 0.02748091603053435,
+      "registered_opaque_rect": [
+        56,
+        55,
+        15,
+        18
+      ],
+      "canonical_opaque_bbox": [
+        55,
+        55,
+        73,
+        73
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "thigh_r": {
+      "id": "thigh_r",
+      "rect": [
+        128,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        26
+      ],
+      "distal": [
+        64,
+        102
+      ],
+      "length": 76,
+      "width": 19.35,
+      "source_type": "ImageGen",
+      "source_path": "source/thigh_r.png",
+      "source_blob": "fc48d7c2852bcb3b39d12b7e9642b7dbd64b5215",
+      "source_sha256": "14cb06b47235462e5f841d10d00dfb006424ab0681670b83e8d7f9b6a396bfad",
+      "crop": [
+        261,
+        235,
+        619,
+        1503
+      ],
+      "uniform_scale": 0.07570977917981073,
+      "registered_opaque_rect": [
+        50,
+        16,
+        27,
+        96
+      ],
+      "canonical_opaque_bbox": [
+        54,
+        16,
+        74,
+        112
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "shin_r": {
+      "id": "shin_r",
+      "rect": [
+        256,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        26
+      ],
+      "distal": [
+        64,
+        102
+      ],
+      "length": 76,
+      "width": 17.2,
+      "source_type": "ImageGen",
+      "source_path": "source/shin_r.png",
+      "source_blob": "a2a70dbd8181081079b5e3c0eeb37752bd99692e",
+      "source_sha256": "bb81cf8733d080a312bd3b7473ced4f887db18bd16f86d686afbf459702fb9a4",
+      "crop": [
+        444,
+        167,
+        671,
+        1242
+      ],
+      "uniform_scale": 0.08744186046511628,
+      "registered_opaque_rect": [
+        54,
+        17,
+        20,
+        94
+      ],
+      "canonical_opaque_bbox": [
+        55,
+        17,
+        73,
+        111
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "thigh_l": {
+      "id": "thigh_l",
+      "rect": [
+        384,
+        256,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        26
+      ],
+      "distal": [
+        64,
+        102
+      ],
+      "length": 76,
+      "width": 19.35,
+      "source_type": "ImageGen",
+      "source_path": "source/thigh_l.png",
+      "source_blob": "70f06a60ab2e51bb201a4eb003521be0db3bdb08",
+      "source_sha256": "58d37d5c233aa6ff63d7b773565c9b20ce35d99e390e09e65a45dbdc9898d5a7",
+      "crop": [
+        492,
+        412,
+        627,
+        1069
+      ],
+      "uniform_scale": 0.1461187214611872,
+      "registered_opaque_rect": [
+        54,
+        16,
+        20,
+        96
+      ],
+      "canonical_opaque_bbox": [
+        54,
+        16,
+        74,
+        112
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    },
+    "shin_l": {
+      "id": "shin_l",
+      "rect": [
+        0,
+        384,
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        26
+      ],
+      "distal": [
+        64,
+        102
+      ],
+      "length": 76,
+      "width": 17.2,
+      "source_type": "ImageGen",
+      "source_path": "source/shin_l.png",
+      "source_blob": "1a3e3afe5c38263a26bd1a50330707c26a939852",
+      "source_sha256": "eabe8e530aa9d785879ea1d3e65f9ad1d2fb68caa8e2206af4c77e77a10d62fc",
+      "crop": [
+        313,
+        221,
+        570,
+        1568
+      ],
+      "uniform_scale": 0.06978470675575353,
+      "registered_opaque_rect": [
+        55,
+        17,
+        18,
+        94
+      ],
+      "canonical_opaque_bbox": [
+        55,
+        17,
+        73,
+        111
+      ],
+      "joint_support": true,
+      "rotation_before_fit": 0
+    }
+  },
+  "atlas_sha256": "66a1ae4b473cbf7337b1e538e4dc1cb8ebb70562f086482e7415c11db4e0eb24",
+  "derivation": "Largest connected alpha>=32 component per isolated part. Uniform scale to canonical fill height; same original rect, pivot, distal and axis. Torso turned 180 degrees because existing rig paints hip->neck; eyes/crown registration unchanged. No gear or activated VFX baked in.",
+  "native": {
+    "samples": {
+      "backend": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "bones": 15,
+      "clips_and_drills": [
+        "idle",
+        "combat_idle",
+        "mage_idle",
+        "walk",
+        "run",
+        "sprint",
+        "run_start",
+        "run_stop",
+        "crouch",
+        "jump",
+        "fall",
+        "land",
+        "dash",
+        "dodge",
+        "slash_1",
+        "slash_2",
+        "slash_3",
+        "heavy_slash",
+        "thrust",
+        "combo_3",
+        "guard",
+        "block",
+        "cast",
+        "channel",
+        "cast_release",
+        "hit",
+        "stagger",
+        "knockdown",
+        "get_up",
+        "death",
+        "dead_hold",
+        "victory",
+        "spawn",
+        "warrior_drill",
+        "mage_drill"
+      ],
+      "facings": 2,
+      "mounts": 17,
+      "parts_per_rig": 13,
+      "phases_per_id": 3,
+      "rendered_samples": 105
+    },
+    "motion_1x": {
+      "backend": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "bones": 15,
+      "clips_and_drills": [
+        "combat_idle",
+        "run",
+        "slash_1",
+        "cast",
+        "dash",
+        "hit",
+        "death"
+      ],
+      "facings": 2,
+      "fps": 30,
+      "mounts": 17,
+      "parts_per_rig": 13,
+      "rendered_samples": 143
+    },
+    "label": "Isolated candidate native stock rig and exact shared motion on Godot 4.8/llvmpipe. Not integrated into gameplay or target-device certification.",
+    "validator": "Official validate_layout.py passed all 13."
+  },
+  "owner_approval": "NOT_RUN"
+}
