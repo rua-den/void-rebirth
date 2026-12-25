@@ -131,3 +131,19 @@ func test_crowd_detail_never_reduces_a_boss() -> void:
 		var view := _view(id)
 		view.set_detail(2)
 		assert_eq(view.rig().detail, 0 if BOSSES.has(id) else 2, String(id))
+
+
+func test_cinder_attachments_follow_the_animated_body() -> void:
+	for id: StringName in [&"splitter", &"splitter_child", &"cinder_bomber", &"ash_caller", &"coal_warden", &"ember_khan"]:
+		var view := _view(id)
+		assert_eq(view.rig().enemy_id, id)
+		assert_gt(view.feedback_height(), 30.0)
+		assert_eq(BossCatalog.is_boss(id), id == &"ember_khan")
+		assert_true(view.play_attack(view.actor_ref))
+		view.advance(0.15)
+		assert_true(view.is_attacking())
+		assert_true(view.play_hurt(view.actor_ref))
+		assert_gt(view.hurt_amount(), 0.0)
+		assert_true(view.play_death(view.actor_ref))
+		view.advance(2.0)
+		assert_true(view.death_finished())

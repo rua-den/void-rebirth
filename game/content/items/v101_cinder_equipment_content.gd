@@ -5,6 +5,7 @@ extends RefCounted
 
 const TIER: int = 2
 const LEVEL: int = 30
+const FAVORED_SLOTS: Array[StringName] = [&"chest", &"pants"]
 const _PREFIX: String = "w2_cinder_t2_"
 const _NAMES: Dictionary = {
 	&"sword": "Cinderforged Sword", &"slingshot": "Cinderforged Slingshot",
@@ -24,6 +25,14 @@ static func template_id(slot_or_family: StringName, wearable: bool = false) -> S
 static func display_name(id: StringName) -> String:
 	var value := String(id)
 	return _NAMES.get(StringName(value.trim_prefix(_PREFIX)), "") if value.begins_with(_PREFIX) else ""
+
+
+static func slot_weights() -> Array[V101W2EquipmentRewards.SlotWeight]:
+	var rows := V101W2WearableContent.slot_weights()
+	for row: V101W2EquipmentRewards.SlotWeight in rows:
+		if FAVORED_SLOTS.has(row.slot_id):
+			row.weight *= 2
+	return rows
 
 
 static func compile(stock: Dictionary, diag: ValidationResult) -> Array[V101ItemTemplate]:

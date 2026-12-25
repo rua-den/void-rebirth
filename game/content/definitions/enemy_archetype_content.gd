@@ -78,6 +78,8 @@ static func area_row(area_id: StringName, archetype_id: StringName) -> Dictionar
 	if not area.roster.has(roster_id) and archetype_id != area.miniboss_id:
 		return {}
 	var row := base_row(archetype_id)
+	if row.is_empty():
+		return {}
 	row["max_hp"] = _scaled(row["max_hp"], area.hp_mult_bps)
 	row["patk"] = _scaled(row["patk"], area.atk_mult_bps)
 	row["matk"] = _scaled(row["matk"], area.atk_mult_bps)

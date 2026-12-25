@@ -185,6 +185,7 @@ static func ability(boss_id: StringName, action_id: StringName, data: Dictionary
 	action.area_dash_speed = data.get("dash_speed", 0.0)
 	action.area_locks_movement = action.area_signal_only or action.area_dash_speed > 0.0
 	if action.area_dash_speed > 0.0:
+		action.range_units = line.x
 		action.recovery_ticks += ceili(line.x * 60.0 / action.area_dash_speed)
 	var zone: Dictionary = data.get("zone", {})
 	if not zone.is_empty():

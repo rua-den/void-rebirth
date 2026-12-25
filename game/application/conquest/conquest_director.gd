@@ -220,8 +220,11 @@ func _on_pre_spawn(result: StepResult) -> void:
 ## Authored enemy releases and deaths are observed once in the completed host step.
 ## Queue all local follow-ups before wave completion reads the pending count.
 func _schedule_enemy_followups(result: StepResult) -> void:
+	var splits := _area.content.area.roster.has(&"splitter")
+	if not splits and _scripted_enemies.is_empty():
+		return
 	var extras: Array[WaveEntry] = []
-	if _area.content.area.roster.has(&"splitter"):
+	if splits:
 		for event: SimEvent in result.events:
 			if event.type != SimEvent.ACTOR_DIED:
 				continue

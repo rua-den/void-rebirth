@@ -4,11 +4,11 @@ extends RefCounted
 
 
 static func cleared_world(next_wave: int = 30) -> Dictionary:
-	var untouched := {"next_wave": 1, "cleared": false, "boss_clears": 0}
-	return {"area_unlocks": ["area_01", "area_02"],
-		"areas": {"area_01": {"next_wave": next_wave, "cleared": true, "boss_clears": 1},
-			"area_02": untouched.duplicate(), "area_03": untouched.duplicate()},
-		"foundation_complete": true}
+	var world := WorldProgressionState.initial_wire()
+	world["area_unlocks"] = ["area_01", "area_02"]
+	world["areas"]["area_01"] = {"next_wave": next_wave, "cleared": true, "boss_clears": 1}
+	world["foundation_complete"] = true
+	return world
 
 
 static func from_v4(profile: Dictionary) -> Dictionary:

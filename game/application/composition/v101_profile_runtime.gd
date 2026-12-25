@@ -699,9 +699,12 @@ func _supports_weapon(id: StringName) -> bool:
 	if _w2_playtest == null:
 		return V101W1BattleContent.FAMILIES.has(family)
 	var stored := item(id)
-	return (stored != null and V101ItemTemplate.TRIAL_FAMILIES.has(family)
-		and stored.roll_schema_version() == V101ItemTemplate.ROLL_SCHEMA_V2
-		and stored.template_id() == V101W2TrialWeaponDefinitions.schema2_template_id(family))
+	if (stored == null or not V101ItemTemplate.TRIAL_FAMILIES.has(family)
+			or stored.roll_schema_version() != V101ItemTemplate.ROLL_SCHEMA_V2):
+		return false
+	var template_id := stored.template_id()
+	return template_id == V101W2TrialWeaponDefinitions.schema2_template_id(family) \
+		or template_id == V101CinderEquipmentContent.template_id(family)
 
 
 ## Called by the selected live actor's trusted phase-0 transaction. Use the

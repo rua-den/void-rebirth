@@ -191,11 +191,8 @@ static func create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
 
 
 static func create_cinder_policy(catalog: Dictionary, diag: ValidationResult) -> Policy:
-	var slots := V101W2WearableContent.slot_weights()
-	for row: SlotWeight in slots:
-		if row.slot_id in [&"chest", &"pants"]:
-			row.weight *= 2
-	return _create_policy(V101W2TrialRewardContent.family_weights(), catalog, diag, slots, true)
+	return _create_policy(V101W2TrialRewardContent.family_weights(), catalog, diag,
+		V101CinderEquipmentContent.slot_weights(), true)
 
 
 static func _create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,

@@ -112,6 +112,7 @@ func retire_scope(rank: int, host: SimulationHost) -> bool:
 		_deferred_ids.erase(spawn_id)
 		elites.forget(spawn_id)
 	_scope_spawn_ids.clear()
+	_cap_grace_until.clear()
 	_active_scope_rank = -1
 	_retired_scope_through = maxi(_retired_scope_through, rank)
 	_acc.live = host.actor_count(Combatant.Team.ENEMY)

@@ -412,6 +412,10 @@ func request_scripted_action(actor: ActorRef, target: ActorRef, action_id: Strin
 	var def: ActionDef = _bound_actions.get(actor.actor_id, {}).get(action_id)
 	if def == null or def.category == ActionDef.NORMAL or target == null:
 		return IntentRejection.INVALID_PAYLOAD
+	if def.area_dash_speed > 0.0:
+		var victim := _find(target)
+		if victim == null or not TargetSelector.within_reach(combatant.position, victim.position, def.range_units):
+			return IntentRejection.OUT_OF_REACH
 	return _scheduler.submit(actor, target, def)
 
 

@@ -52,7 +52,7 @@ func test_area_01_has_no_interleave_order_and_unknown_areas_no_content() -> void
 	var catalog := AreaCatalog.production()
 	assert_eq(catalog.wave_order(&"area_01"), [] as Array[StringName])
 	assert_true(AreaRunContent.for_area(&"area_01").is_stock())
-	assert_null(AreaRunContent.for_area(&"area_04"))
+	assert_null(AreaRunContent.for_area(&"area_05"))
 	assert_null(AreaRunContent.for_area(&"nowhere"))
 
 
