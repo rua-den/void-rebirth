@@ -1,0 +1,417 @@
+{
+  "enemy_scene_profiles": 8,
+  "actor_clip_pairs": 45,
+  "real_native_30fps_enemy_frames": 1371,
+  "new_enemy_body_sources": 96,
+  "retained_clean_enemy_master_keys": 5,
+  "distinct_enemy_body_keys": 101,
+  "new_separate_props": 4,
+  "accepted_new_kane_part_sources": 12,
+  "completed_new_art_outputs": 112,
+  "superseded_kane_trial": 1,
+  "renderer_only": true,
+  "kane_35_motion_sampler": {
+    "backend": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "bones": 15,
+    "clips_and_drills": [
+      "idle",
+      "combat_idle",
+      "mage_idle",
+      "walk",
+      "run",
+      "sprint",
+      "run_start",
+      "run_stop",
+      "crouch",
+      "jump",
+      "fall",
+      "land",
+      "dash",
+      "dodge",
+      "slash_1",
+      "slash_2",
+      "slash_3",
+      "heavy_slash",
+      "thrust",
+      "combo_3",
+      "guard",
+      "block",
+      "cast",
+      "channel",
+      "cast_release",
+      "hit",
+      "stagger",
+      "knockdown",
+      "get_up",
+      "death",
+      "dead_hold",
+      "victory",
+      "spawn",
+      "warrior_drill",
+      "mage_drill"
+    ],
+    "facings": 2,
+    "mounts": 17,
+    "parts_per_rig": 13,
+    "phases_per_id": 3,
+    "rendered_samples": 105
+  },
+  "kane_continuous_native": {
+    "backend": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "bones": 15,
+    "clips_and_drills": [
+      "combat_idle",
+      "run",
+      "slash_1",
+      "cast",
+      "dash",
+      "hit",
+      "death"
+    ],
+    "facings": 2,
+    "fps": 30,
+    "mounts": 17,
+    "parts_per_rig": 13,
+    "rendered_samples": 143
+  },
+  "per_actor": {
+    "swarmer": {
+      "actor": "swarmer",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 1.2,
+          "native_frames": 36,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.3,
+          "native_frames": 9,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 0.55,
+          "native_frames": 17,
+          "source_keys": 3
+        }
+      ],
+      "rendered_native_frames": 100
+    },
+    "grunt": {
+      "actor": "grunt",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.5,
+          "native_frames": 15,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 0.8,
+          "native_frames": 24,
+          "source_keys": 3
+        }
+      ],
+      "rendered_native_frames": 149
+    },
+    "spitter": {
+      "actor": "spitter",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.42,
+          "native_frames": 13,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 0.8,
+          "native_frames": 24,
+          "source_keys": 3
+        },
+        {
+          "clip": "windup",
+          "duration": 0.5,
+          "native_frames": 15,
+          "source_keys": 2
+        }
+      ],
+      "rendered_native_frames": 162
+    },
+    "shieldbearer": {
+      "actor": "shieldbearer",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.46,
+          "native_frames": 14,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 0.95,
+          "native_frames": 29,
+          "source_keys": 3
+        },
+        {
+          "clip": "windup",
+          "duration": 0.34,
+          "native_frames": 10,
+          "source_keys": 2
+        }
+      ],
+      "rendered_native_frames": 163
+    },
+    "brute": {
+      "actor": "brute",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.85,
+          "native_frames": 26,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 1.1,
+          "native_frames": 33,
+          "source_keys": 3
+        }
+      ],
+      "rendered_native_frames": 169
+    },
+    "mire_matron": {
+      "actor": "mire_matron",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.6,
+          "native_frames": 18,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 1.6,
+          "native_frames": 48,
+          "source_keys": 3
+        },
+        {
+          "clip": "windup",
+          "duration": 0.75,
+          "native_frames": 23,
+          "source_keys": 2
+        }
+      ],
+      "rendered_native_frames": 199
+    },
+    "hollow_warden": {
+      "actor": "hollow_warden",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.95,
+          "native_frames": 29,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 1.6,
+          "native_frames": 48,
+          "source_keys": 3
+        },
+        {
+          "clip": "enrage",
+          "duration": 0.9,
+          "native_frames": 27,
+          "source_keys": 2
+        }
+      ],
+      "rendered_native_frames": 214
+    },
+    "quarry_colossus": {
+      "actor": "quarry_colossus",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.7,
+          "native_frames": 21,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 1.8,
+          "native_frames": 54,
+          "source_keys": 3
+        },
+        {
+          "clip": "windup",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 2
+        }
+      ],
+      "rendered_native_frames": 215
+    }
+  },
+  "shared_gallery": {
+    "profiles": 9,
+    "modes": 6,
+    "directions": 2,
+    "screenshots": 12,
+    "resolution": [
+      1920,
+      650
+    ],
+    "type": "actual staged scenes, no battle"
+  },
+  "final_handheld_grip_anchors": 51
+}

@@ -1,0 +1,384 @@
+{
+  "attack": [
+    {
+      "actor": "kane",
+      "staged_render": "native/frames/kane/slash_1-38.png",
+      "source_png_sha256": "9f650c88a2bd833a900b217b30f030e82ca0f73de7a1fbee602c018b5ba32ecb",
+      "crop_1x": [
+        12,
+        130,
+        280,
+        383
+      ],
+      "subject_bbox_in_crop": [
+        126,
+        148,
+        196,
+        242
+      ],
+      "visible_px": [
+        70,
+        94
+      ]
+    },
+    {
+      "actor": "swarmer",
+      "staged_render": "native/frames/swarmer/0070.png",
+      "source_png_sha256": "19e4c7c62ce54b49197fe364ee4d0bdf251421b3036a3bb25bdb51b509532b67",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        133,
+        136,
+        269,
+        185
+      ],
+      "visible_px": [
+        136,
+        49
+      ]
+    },
+    {
+      "actor": "grunt",
+      "staged_render": "native/frames/grunt/0109.png",
+      "source_png_sha256": "b033f0f59e5d47e25a9cf9c2b0ac4501865564c68840744d3ec4d83c7bac28df",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        112,
+        113,
+        285,
+        182
+      ],
+      "visible_px": [
+        173,
+        69
+      ]
+    },
+    {
+      "actor": "spitter",
+      "staged_render": "native/frames/spitter/0108.png",
+      "source_png_sha256": "1b9bc448ee6a0528b048c1d0d26acf4a13402533e689647097948c0a2632a5c8",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        101,
+        108,
+        258,
+        182
+      ],
+      "visible_px": [
+        157,
+        74
+      ]
+    },
+    {
+      "actor": "shieldbearer",
+      "staged_render": "native/frames/shieldbearer/0109.png",
+      "source_png_sha256": "c0727b2cf73a49be5affd833c62ce38484b92de0ef807da77a1a12801f64c849",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        110,
+        75,
+        261,
+        182
+      ],
+      "visible_px": [
+        151,
+        107
+      ]
+    },
+    {
+      "actor": "brute",
+      "staged_render": "native/frames/brute/0115.png",
+      "source_png_sha256": "12b097b3156dacc8dda42dc8e77c3a16d7cbb29022117999d879b6d2e53bfb87",
+      "crop_1x": [
+        0,
+        130,
+        385,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        110,
+        219,
+        326,
+        352
+      ],
+      "visible_px": [
+        216,
+        133
+      ]
+    },
+    {
+      "actor": "mire_matron",
+      "staged_render": "native/frames/mire_matron/0111.png",
+      "source_png_sha256": "6fade625805f5286099f2284e403361cacd6d064b0f65aece5294dd13982a01c",
+      "crop_1x": [
+        0,
+        130,
+        385,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        101,
+        230,
+        294,
+        352
+      ],
+      "visible_px": [
+        193,
+        122
+      ]
+    },
+    {
+      "actor": "hollow_warden",
+      "staged_render": "native/frames/hollow_warden/0116.png",
+      "source_png_sha256": "a7f7bc9eea5f90831cb8a111098edacb1916b7885d7b16ade080c2b3af1dc08d",
+      "crop_1x": [
+        0,
+        130,
+        470,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        121,
+        191,
+        455,
+        352
+      ],
+      "visible_px": [
+        334,
+        161
+      ]
+    },
+    {
+      "actor": "quarry_colossus",
+      "staged_render": "native/frames/quarry_colossus/0112.png",
+      "source_png_sha256": "47b750f4d555298ae54771f279f75c92d5ab00fb30cd2d8f9ee66a9b8a8eb82f",
+      "crop_1x": [
+        0,
+        130,
+        385,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        53,
+        150,
+        384,
+        353
+      ],
+      "visible_px": [
+        331,
+        203
+      ]
+    }
+  ],
+  "walk": [
+    {
+      "actor": "kane",
+      "staged_render": "native/frames/kane/run-38.png",
+      "source_png_sha256": "e17c40944c9f8871c84e9f3f60f9aeb45903f1897870cabb1265d3d7b280eb5d",
+      "crop_1x": [
+        12,
+        130,
+        280,
+        383
+      ],
+      "subject_bbox_in_crop": [
+        120,
+        146,
+        183,
+        240
+      ],
+      "visible_px": [
+        63,
+        94
+      ]
+    },
+    {
+      "actor": "swarmer",
+      "staged_render": "native/frames/swarmer/0051.png",
+      "source_png_sha256": "e3b1b94a2b2c8b6b17047472468833985f6d9379b2faab7a74d3a9865049325a",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        139,
+        129,
+        247,
+        185
+      ],
+      "visible_px": [
+        108,
+        56
+      ]
+    },
+    {
+      "actor": "grunt",
+      "staged_render": "native/frames/grunt/0087.png",
+      "source_png_sha256": "fdb47d7cfcad59e35d25999bf836668eded033061529cb3bb0831f433b5cd421",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        122,
+        109,
+        264,
+        182
+      ],
+      "visible_px": [
+        142,
+        73
+      ]
+    },
+    {
+      "actor": "spitter",
+      "staged_render": "native/frames/spitter/0087.png",
+      "source_png_sha256": "01be52eb0e69fdeec9746db00a554a06223e62a42e16264fad206c2c480fbcee",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        106,
+        102,
+        243,
+        182
+      ],
+      "visible_px": [
+        137,
+        80
+      ]
+    },
+    {
+      "actor": "shieldbearer",
+      "staged_render": "native/frames/shieldbearer/0087.png",
+      "source_png_sha256": "0f32dd358cc9a2cacf9a9c0a71ef43df45074c7379950741ee03769e4fef3e9f",
+      "crop_1x": [
+        0,
+        133,
+        291,
+        352
+      ],
+      "subject_bbox_in_crop": [
+        115,
+        83,
+        242,
+        191
+      ],
+      "visible_px": [
+        127,
+        108
+      ]
+    },
+    {
+      "actor": "brute",
+      "staged_render": "native/frames/brute/0087.png",
+      "source_png_sha256": "052737662a7dac13446e195a3d22520ea461dea6dc371e395bcb3027559a9f0b",
+      "crop_1x": [
+        0,
+        130,
+        385,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        111,
+        218,
+        303,
+        352
+      ],
+      "visible_px": [
+        192,
+        134
+      ]
+    },
+    {
+      "actor": "mire_matron",
+      "staged_render": "native/frames/mire_matron/0087.png",
+      "source_png_sha256": "50a507c7105974cc26bc7c5b8dd2282b1e8bf655363d18ae150de7a4a6cdc63f",
+      "crop_1x": [
+        0,
+        130,
+        385,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        103,
+        209,
+        289,
+        352
+      ],
+      "visible_px": [
+        186,
+        143
+      ]
+    },
+    {
+      "actor": "hollow_warden",
+      "staged_render": "native/frames/hollow_warden/0087.png",
+      "source_png_sha256": "e4880446b8b9ee337ee71be6d6253bf798faa8639edf3be0c0f7d767eda9068b",
+      "crop_1x": [
+        0,
+        130,
+        470,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        128,
+        156,
+        401,
+        352
+      ],
+      "visible_px": [
+        273,
+        196
+      ]
+    },
+    {
+      "actor": "quarry_colossus",
+      "staged_render": "native/frames/quarry_colossus/0087.png",
+      "source_png_sha256": "e4186cae1395044c9b7f707d5ffc4aa83bf289244ce4b541580f094ee617765f",
+      "crop_1x": [
+        0,
+        130,
+        385,
+        516
+      ],
+      "subject_bbox_in_crop": [
+        67,
+        121,
+        340,
+        353
+      ],
+      "visible_px": [
+        273,
+        232
+      ]
+    }
+  ]
+}
