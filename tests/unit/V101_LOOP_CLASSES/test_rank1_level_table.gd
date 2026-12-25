@@ -26,7 +26,7 @@ func test_base_copy_and_source_table_stay_capped_at_30() -> void:
 
 
 func test_copy_keeps_label_and_awards_and_is_detached() -> void:
-	for area_id: StringName in [&"area_01", &"area_02", &"area_03"]:
+	for area_id: StringName in [&"area_01", &"area_02", &"area_03", &"area_04"]:
 		var source := ExpFixtureData.area_table(area_id)
 		var copy := ExpFixtureData.for_rank(source, &"rank_1")
 		assert_eq(copy.label, source.label, String(area_id))
@@ -45,4 +45,4 @@ func test_unknown_rank_missing_table_and_unbuilt_area_are_null() -> void:
 	for rank_id: StringName in [&"", &"rank_2", &"warrior"]:
 		assert_null(ExpFixtureData.for_rank(ExpFixtureData.w1_table(), rank_id))
 	assert_null(ExpFixtureData.for_rank(null, &"rank_1"))
-	assert_null(ExpFixtureData.area_table(&"area_04"))
+	assert_null(ExpFixtureData.area_table(&"area_05"))

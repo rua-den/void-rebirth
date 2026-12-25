@@ -9,6 +9,7 @@ var areas: Dictionary = {}
 ## holds it from the Hollow Warden keeps it.
 var foundation_complete: bool = false
 const FOUNDATION_AREA: StringName = &"area_03"
+const _W6_ADDED_AREA: StringName = &"area_04"
 const MAX_SAFE_INTEGER: int = 9007199254740991
 
 static func initial() -> WorldProgressionState:
@@ -114,15 +115,25 @@ func record_wave_completed(area_id: StringName, wave: int, catalog: WorldCatalog
 	areas[area_id] = row
 	return true
 
-func unlock_eligible(catalog: WorldCatalog, level: int) -> bool:
+func unlock_eligible(catalog: WorldCatalog, level: int, rank_id: StringName = AttributeAllocation.BASE) -> bool:
 	var changed := false
 	for area: AreaDefinition in catalog.areas:
 		if area == null or not area.populated or contains(area.id) or area.unlock_requires_area_id == &"":
 			continue
-		if not is_cleared(area.unlock_requires_area_id) or level < area.unlock_min_level:
+		if not is_cleared(area.unlock_requires_area_id) or level < area.unlock_min_level or not area.meets_rank_gate(rank_id):
 			continue
 		changed = unlock(area.id, catalog) or changed
 	return changed
+
+## Rank-gated entries must make sense for the durable character, in addition to the
+## world snapshot's own predecessor and frontier checks.
+func rank_gates_met(catalog: AreaCatalog, level: int, rank_id: StringName) -> bool:
+	for id: StringName in unlocked_area_ids:
+		var area := catalog.find(id)
+		if area == null or (area.rank_gate != AttributeAllocation.BASE and (
+				not area.meets_rank_gate(rank_id) or level < area.unlock_min_level)):
+			return false
+	return true
 
 func snapshot() -> Array[StringName]:
 	return unlocked_area_ids.duplicate()
@@ -313,8 +324,13 @@ func restore_wire_snapshot(snapshot: Dictionary, catalog: WorldCatalog) -> bool:
 		if row.has("boss_clears") and row["boss_clears"] is float:
 			row["boss_clears"] = int(row["boss_clears"])
 	for area: AreaDefinition in catalog.areas:
-		if area != null and area.populated and not candidate.areas.has(area.id):
+		if area == null or not area.populated or candidate.areas.has(area.id):
+			continue
+		# Through W5, committed v4 profiles had exactly the three Foundation rows.
+		# A missing Cinder row is compatible only while Cinder has no unlock proof.
+		if area.id != _W6_ADDED_AREA or candidate.contains(area.id):
 			return false
+		candidate.areas[area.id] = {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	candidate.foundation_complete = snapshot["foundation_complete"]
 	if not candidate.validate(catalog).is_valid():
 		return false

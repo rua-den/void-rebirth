@@ -8,23 +8,25 @@ static func build(row: Dictionary, catalog: WorldCatalog, cleared: Callable, tab
 		family: StringName) -> Dictionary:
 	var level := int(row.get("level", 1))
 	var exp := int(row.get("exp", 0))
+	var rank := StringName(row.get("rank_id", AttributeAllocation.BASE))
 	return {"xp_total_x100": _xp_to_reach(table, 1, level) + exp,
 		"level": _next_level(row, table), "mastery": _next_mastery(row, family),
-		"area_gate": _next_gate(catalog, cleared, level, exp, table),
+		"area_gate": _next_gate(catalog, cleared, level, exp, rank, table),
 		"attribute_points": int(row.get("unspent_attribute_points", 0)),
-		"new_area": _new_area(row, catalog, cleared, level),
+		"new_area": _new_area(row, catalog, cleared, level, rank),
 		"promotion_ready": _promotion_ready(row, level)}
 
 
 ## The first open area beyond the first one that no wave has been cleared in yet.
-static func _new_area(row: Dictionary, catalog: WorldCatalog, cleared: Callable, level: int) -> Dictionary:
+static func _new_area(row: Dictionary, catalog: WorldCatalog, cleared: Callable, level: int,
+		rank: StringName) -> Dictionary:
 	var records: Dictionary = row.get("world_progress", {}).get("areas", {})
 	for area: AreaDefinition in catalog.areas:
 		if area.id == &"area_01" or not area.playable or (catalog is AreaCatalog and not area.populated):
 			continue
 		var required := area.unlock_requires_area_id
 		if (required != &"" and not bool(cleared.call(required))) or level < area.unlock_min_level \
-				or bool(cleared.call(area.id)) or int(records.get(String(area.id), {}).get("next_wave", 1)) != 1:
+				or not area.meets_rank_gate(rank) or bool(cleared.call(area.id)) or int(records.get(String(area.id), {}).get("next_wave", 1)) != 1:
 			continue
 		return {"area_id": String(area.id), "display_name": area.display_name}
 	return {}
@@ -59,19 +61,20 @@ static func _next_mastery(row: Dictionary, family: StringName) -> Dictionary:
 	return {}
 
 
-## The first populated area that is still closed: its previous boss stands or the level is short.
+## The first populated area still locked by its predecessor boss, level or rank requirement.
 static func _next_gate(catalog: WorldCatalog, cleared: Callable, level: int, exp: int,
-		table: LevelingTable) -> Dictionary:
+		rank: StringName, table: LevelingTable) -> Dictionary:
 	for area: AreaDefinition in catalog.areas:
 		if not area.playable or (catalog is AreaCatalog and not area.populated):
 			continue
 		var required := area.unlock_requires_area_id
 		var boss_left: bool = required != &"" and not bool(cleared.call(required))
 		var levels_left := maxi(0, area.unlock_min_level - level)
-		if not boss_left and levels_left == 0:
+		var rank_left := not area.meets_rank_gate(rank)
+		if not boss_left and levels_left == 0 and not rank_left:
 			continue
 		return {"area_id": String(area.id), "display_name": area.display_name,
-			"min_level": area.unlock_min_level, "levels_left": levels_left,
+			"min_level": area.unlock_min_level, "levels_left": levels_left, "rank_left": rank_left,
 			"boss_name": AreaCatalog.boss_display_name(catalog.find(required).boss_id) if boss_left else "",
 			"xp_left_x100": maxi(0, _xp_to_reach(table, level, area.unlock_min_level) - exp) \
 				if levels_left > 0 else 0}

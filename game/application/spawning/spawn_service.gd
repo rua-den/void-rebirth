@@ -34,6 +34,7 @@ var _deferred_ids: Dictionary = {}
 var _spawn_to_actor: Dictionary = {}  # spawn_id -> ActorRef
 var _actor_to_spawn: Dictionary = {}  # actor id -> spawn_id
 var _next_due_tick: int = 0
+var _cap_grace_until: Dictionary[int, int] = {}
 var _acc := SpawnAccounting.new()
 ## F07 opts in to wave-scoped bookkeeping. Generic F04 callers retain attempt-wide history.
 var _bounded_scopes_enabled: bool = false
@@ -111,6 +112,7 @@ func retire_scope(rank: int, host: SimulationHost) -> bool:
 		_deferred_ids.erase(spawn_id)
 		elites.forget(spawn_id)
 	_scope_spawn_ids.clear()
+	_cap_grace_until.clear()
 	_active_scope_rank = -1
 	_retired_scope_through = maxi(_retired_scope_through, rank)
 	_acc.live = host.actor_count(Combatant.Team.ENEMY)
@@ -263,17 +265,22 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 		return outcomes
 	var tick: int = host.tick()
 	var live: int = host.actor_count(Combatant.Team.ENEMY)
+	for actor_id: int in _cap_grace_until.keys():
+		if _cap_grace_until[actor_id] <= tick or host.actor_state(ActorRef.create(_generation, actor_id)) == null:
+			_cap_grace_until.erase(actor_id)
+	var counted_live := live - _cap_grace_until.size()
 	var placed_normal: bool = false
 	for request: SpawnRequest in _pending.duplicate():
 		# Signal listeners may cancel the remaining batch (for example, F07 fails the
 		# run after a rejected enrage add). The duplicate is only an iteration snapshot;
 		# honor cancellation before placing any later request from it.
-		if not _pending.has(request):
+		if not _pending.has(request) or tick < request.due_tick:
 			continue
-		if not request.bypass_cap:
+		var normal := not request.bypass_cap and request.cap_grace_ticks == 0
+		if normal:
 			if placed_normal or tick < _next_due_tick:
 				continue
-			if live >= enemy_cap():
+			if counted_live >= enemy_cap():
 				_defer_once(request)
 				placed_normal = true  # the head normal request blocks the rest (FIFO)
 				continue
@@ -283,12 +290,16 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 		outcomes.append(result)
 		if result.is_placed():
 			live += 1
+			if request.cap_grace_ticks > 0:
+				_cap_grace_until[result.actor.actor_id] = tick + request.cap_grace_ticks
+			else:
+				counted_live += 1
 			_acc.placed_total += 1
 			placed.emit(result)
 		else:
 			_acc.failed_total += 1
 			failed.emit(result)
-		if not request.bypass_cap:
+		if normal:
 			placed_normal = true
 			_next_due_tick = tick + _arena.spawn_interval_ticks
 	_acc.pending = _pending.size()
@@ -297,11 +308,13 @@ func process(host: SimulationHost) -> Array[SpawnResult]:
 
 
 func _place(host: SimulationHost, request: SpawnRequest) -> SpawnResult:
-	var drawn_edge: int = _rng.randi_range(0, ArenaDefinition.EDGE_COUNT - 1)
-	var drawn_t: float = _rng.randf()
-	var edge: int = drawn_edge if request.edge == SpawnRequest.DRAW else request.edge
-	var t: float = drawn_t if request.t == -1.0 else request.t
-	var position := _arena.edge_position(edge, t)
+	var position := request.position
+	if position == Vector2.INF:
+		var drawn_edge: int = _rng.randi_range(0, ArenaDefinition.EDGE_COUNT - 1)
+		var drawn_t: float = _rng.randf()
+		var edge: int = drawn_edge if request.edge == SpawnRequest.DRAW else request.edge
+		var t: float = drawn_t if request.t == -1.0 else request.t
+		position = _arena.edge_position(edge, t)
 	var spawn: ActorSpawn
 	if _enemy_builder.is_null():
 		spawn = ActorSpawn.from_fixture(request.profile_id, Combatant.Team.ENEMY, position, request.level)
@@ -368,6 +381,10 @@ func _validate(request: SpawnRequest) -> SpawnResult:
 	if not _is_known_profile(request.profile_id):
 		return SpawnResult.create(id, SpawnResult.Outcome.REJECTED, SpawnResult.REASON_UNKNOWN_PROFILE)
 	var placement := ValidationResult.new()
+	if (request.due_tick < 0 or request.cap_grace_ticks < 0
+			or (request.position != Vector2.INF and not request.position.is_finite())
+			or (request.cap_grace_ticks > 0 and (request.position == Vector2.INF or request.bypass_cap))):
+		placement.add(ValidationResult.CODE_OUT_OF_RANGE, "spawn_request", "schedule", "Invalid local spawn schedule.")
 	if request.edge != SpawnRequest.DRAW and not _arena.is_valid_edge(request.edge):
 		placement.add(ValidationResult.CODE_OUT_OF_RANGE, "spawn_request", "edge", "Edge must be -1 (draw) or 0..3.")
 	if request.t != -1.0 and not _arena.is_valid_t(request.t):
@@ -409,6 +426,7 @@ static func _scope_rank_from_id(spawn_id: StringName) -> int:
 		suffix == "boss"
 		or (suffix.begins_with("s") and suffix.substr(1).is_valid_int())
 		or (suffix.begins_with("add") and suffix.substr(3).is_valid_int())
+		or (suffix.begins_with("extra") and suffix.substr(5).is_valid_int())
 	)
 	if not suffix_valid:
 		return -1
@@ -423,5 +441,6 @@ func _clear() -> void:
 	_actor_to_spawn.clear()
 	_scope_spawn_ids.clear()
 	_enemy_cap_override = 0
+	_cap_grace_until.clear()
 	elites.clear()
 	_acc = SpawnAccounting.new()

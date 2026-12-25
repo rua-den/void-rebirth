@@ -357,3 +357,18 @@ func test_slingshot_rows_agree_with_the_draw_pose_constants() -> void:
 		assert_eq(parts[1]["endpoints"], [Slingshot.BAND_START, Slingshot.BAND_END])
 		for part: Dictionary in parts:
 			assert_eq(part["scale"], Vector2.ONE * Slingshot.PART_SCALE)
+
+
+func test_cinder_names_and_tier_two_mounts_distinguish_both_glove_slots() -> void:
+	for family: StringName in LIVE:
+		var id := V101CinderEquipmentContent.template_id(family)
+		assert_eq(TierArt.weapon(id), TierArt.weapon(TierArt.weapon_id(family, 2)))
+		assert_true(TierArt.wearable(id).is_empty())
+		assert_true(ItemNames.of(id).begins_with("Cinderforged "))
+	for slot: StringName in V101W2WearableContent.SLOTS:
+		var id := V101CinderEquipmentContent.template_id(slot, true)
+		assert_true(Wearables.matches(id, 2, slot))
+		assert_true(TierArt.weapon(id).is_empty())
+		assert_eq(ItemNames.of(id), V101CinderEquipmentContent.display_name(id))
+	assert_eq(ItemNames.of("w2_cinder_t2_chest"), "Cinderforged Plate")
+	assert_true(TierArt.wearable(&"w2_cinder_t2_unknown").is_empty())

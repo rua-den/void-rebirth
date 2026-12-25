@@ -412,6 +412,10 @@ func request_scripted_action(actor: ActorRef, target: ActorRef, action_id: Strin
 	var def: ActionDef = _bound_actions.get(actor.actor_id, {}).get(action_id)
 	if def == null or def.category == ActionDef.NORMAL or target == null:
 		return IntentRejection.INVALID_PAYLOAD
+	if def.area_dash_speed > 0.0:
+		var victim := _find(target)
+		if victim == null or not TargetSelector.within_reach(combatant.position, victim.position, def.range_units):
+			return IntentRejection.OUT_OF_REACH
 	return _scheduler.submit(actor, target, def)
 
 
@@ -907,7 +911,12 @@ func step() -> StepResult:
 		for action: ActionInstance in _scheduler.take_started():
 			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
 		previous_centers = _delivery.centers_before_movement(_combatants)
+		for index: int in range(moves.size() - 1, -1, -1):
+			if _scheduler.area_locks_movement(moves[index].header.actor):
+				moves.remove_at(index)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
+	if _typed_attempt:
+		_scheduler.advance_area_dashes(_tick, _combatants)
 	_advance_limited_facing()
 	var lethal: Dictionary[int, W2KillCandidate] = {}
 	if _typed_attempt:
@@ -952,6 +961,8 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
 		_committed_normal_family))
 	for action: ActionInstance in releases:
+		if action.definition.area_signal_only:
+			_emit_action_event(result, SimEvent.AREA_UTILITY_RELEASED, action)
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
 			continue
 		var trajectory := _delivery.admitted_trajectory(action)

@@ -15,7 +15,12 @@ func test_area_exp_tables_round_half_up_and_area_01_is_unchanged() -> void:
 	for table: LevelingTable in [marsh, quarry]:
 		assert_true(table.validate().is_valid())
 		assert_eq([table.max_level, table.threshold_constant], [stock.max_level, stock.threshold_constant])
-	assert_null(ExpFixtureData.area_table(&"area_04"))
+	var cinder := ExpFixtureData.area_table(&"area_04")
+	assert_true(cinder.validate().is_valid())
+	assert_eq(cinder.base_exp[&"splitter_child"], cinder.base_exp[&"swarmer"])
+	assert_gt(cinder.base_exp[&"coal_warden"], 0)
+	assert_eq(cinder.boss_exp, {&"ember_khan": 12000})
+	assert_null(ExpFixtureData.area_table(&"area_05"))
 
 
 func test_full_area_02_conquest_pays_404_4_xp() -> void:

@@ -36,3 +36,30 @@ func test_new_rows_match_formula_for_every_wave() -> void:
 			if area.previous_archetype_id != &"":
 				expected[area.previous_archetype_id] = 0 if wave < 6 else mini(5, 1 + (wave - 6) / 6)
 			assert_eq(catalog.wave_counts(area_id, wave), expected)
+
+
+func test_cinder_replaces_large_slots_and_never_repeats_miniboss_in_farm() -> void:
+	var catalog := AreaCatalog.production()
+	var order := catalog.wave_order(&"area_04")
+	var areas_seen: Dictionary = {}
+	for wave: int in range(1, 21):
+		var expected := WaveFixture.area_counts(wave, &"splitter", &"shieldbearer", 4, 4)
+		var counts := catalog.wave_counts(&"area_04", wave)
+		var total := 0
+		var scheduled := 0
+		for id: StringName in expected:
+			total += int(expected[id])
+		for id: StringName in counts:
+			assert_has(order, id)
+			assert_gte(int(counts[id]), 0)
+			scheduled += int(counts[id])
+			if counts[id] > 0 and not areas_seen.has(id):
+				areas_seen[id] = wave
+		assert_eq(scheduled, total, "wave %d spawn budget" % wave)
+		assert_eq(int(counts.get(&"coal_warden", 0)), 1 if wave == 10 else 0)
+	assert_eq(areas_seen[&"splitter"], 3)
+	assert_eq(areas_seen[&"cinder_bomber"], 8)
+	assert_eq(areas_seen[&"ash_caller"], 12)
+	assert_eq(catalog.wave_counts(&"area_04", 21), {&"ember_khan": 1})
+	assert_eq(catalog.farm_counts(&"area_04"), catalog.wave_counts(&"area_04", 15))
+	assert_does_not_have(catalog.farm_counts(&"area_04").keys(), &"coal_warden")

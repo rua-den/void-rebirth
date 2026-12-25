@@ -67,6 +67,11 @@ var area_center_source: bool = false
 var area_follows_caster: bool = false
 var area_max_targets: int = 0
 var area_boss: bool = false
+## Source stays put while committing to this area action. A line dash moves only after warning.
+var area_locks_movement: bool = false
+var area_dash_speed: float = 0.0
+## A warned utility cast releases a timing signal without applying HP changes.
+var area_signal_only: bool = false
 var area_zone_duration_ticks: int = 0
 var area_zone_pulse_interval_ticks: int = 0
 var area_zone_coefficient_bps: int = 0
@@ -171,8 +176,16 @@ func validate() -> ValidationResult:
 			"Only a caster-centred class area with at least two impacts can follow its caster.")
 	if area_zone_ends_with_source and area_zone_duration_ticks <= 0:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_ends_with_source", "Requires a zone.")
+	if area_dash_speed != 0.0 and (not is_finite(area_dash_speed) or area_dash_speed <= 0.0
+			or area_dash_speed > StatRegistry.MAX_MOVE_SPEED or not area_locks_movement or not area_center_source
+			or area_shape == null or area_shape.kind != ImpactShape.Kind.LINE or not area_shape.offsets.is_empty()
+			or not impact_offsets.is_empty() or recovery_ticks * area_dash_speed < area_shape.range_units * CombatConstants.TICK_RATE):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_dash_speed", "Dash requires a locked line and time to traverse it.")
+	if area_signal_only and (area_shape == null or area_zone_duration_ticks != 0 or not statuses.is_empty()
+			or not impact_offsets.is_empty() or area_dash_speed != 0.0):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_signal_only", "Utility area requires a single release without effects.")
 	if area_shape == null:
-		if area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
+		if area_locks_movement or area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area options require an area shape.")
 	if not statuses.is_empty():
 		result.merge(StatusDef.validate_list(statuses, source, "statuses"))
@@ -286,6 +299,9 @@ func duplicate_def() -> ActionDef:
 	copy.area_follows_caster = area_follows_caster
 	copy.area_max_targets = area_max_targets
 	copy.area_boss = area_boss
+	copy.area_locks_movement = area_locks_movement
+	copy.area_dash_speed = area_dash_speed
+	copy.area_signal_only = area_signal_only
 	copy.area_zone_duration_ticks = area_zone_duration_ticks
 	copy.area_zone_pulse_interval_ticks = area_zone_pulse_interval_ticks
 	copy.area_zone_coefficient_bps = area_zone_coefficient_bps

@@ -474,7 +474,7 @@ func _area_rows(unlocked: Array[StringName], level: int) -> Array[Dictionary]:
 	return rows
 
 
-## Previous boss and level gate of a closed area (WORLD_AND_LOOT 1.1).
+## Entry requirements the selected character has yet to satisfy (WORLD_AND_LOOT 1.1).
 func _lock_reason(area: AreaDefinition, level: int) -> String:
 	var parts: PackedStringArray = []
 	var required := area.unlock_requires_area_id
@@ -482,6 +482,8 @@ func _lock_reason(area: AreaDefinition, level: int) -> String:
 		parts.append("Defeat %s" % AreaCatalog.boss_display_name(world_catalog.find(required).boss_id))
 	if level < area.unlock_min_level:
 		parts.append("Reach Lv.%d" % area.unlock_min_level)
+	if not area.meets_rank_gate(_world_selection.character_rank):
+		parts.append("Reach Rank I")
 	return "  ·  ".join(parts)
 
 
@@ -1810,8 +1812,7 @@ func _select_v101_area() -> void:
 				selected_area_id = resumed
 
 
-## Selection for a hosted loop. An AreaCatalog gates on the character level and on cleared
-## predecessors, so it reads the stored area rows and the level first.
+## Selection for a hosted loop. AreaCatalog gates use saved boss clears, level and rank.
 func _select_run_area(area: StringName) -> WorldSelectionService.Result:
 	if _uses_areas() and _v101.has_selected_playable():
 		var stored := WorldSelectionService.state_from_block(_v101.loop_world(), world_catalog)
@@ -1819,7 +1820,9 @@ func _select_run_area(area: StringName) -> WorldSelectionService.Result:
 			return WorldSelectionService.Result.INVALID_CATALOG # Fail closed: run nothing.
 		_world_state = stored
 		_world_selection = WorldSelectionService.new(world_catalog, _world_state)
-		_world_selection.set_character_level(int(_v101.selected_row().get("level", 1)))
+		var character := _v101.selected_row()
+		_world_selection.set_character_progress(int(character.get("level", 1)),
+			StringName(character.get("rank_id", "base")))
 	return _world_selection.select(area)
 
 

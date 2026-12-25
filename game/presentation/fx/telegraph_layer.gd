@@ -24,6 +24,7 @@ const ZONE_EDGE: Color = Color(0.86, 1.0, 0.45)
 class Slot extends Node2D:
 	var active: bool = false
 	var actor_id: int = -1
+	var action_id: StringName = &""
 	var sequence: int = 0
 	var serial: int = 0
 	var kind: int = ImpactShape.Kind.CIRCLE
@@ -274,6 +275,7 @@ func _add(row: Dictionary) -> void:
 		var slot := _claim()
 		slot.active = true
 		slot.actor_id = actor_id
+		slot.action_id = StringName(row.get("action_def_id", ""))
 		slot.sequence = int(row.get("action_instance_id", 0))
 		_serial += 1
 		slot.serial = _serial
@@ -295,7 +297,7 @@ func _add(row: Dictionary) -> void:
 		slot.visible = true
 		slot.base.queue_redraw()
 		slot.grow.queue_redraw()
-		slot.rim.visible = slot.detached
+		slot.rim.visible = slot.detached or slot.action_id == &"v101_ember_khan_storm"
 		slot.rim.queue_redraw()
 		_sample_slot(slot, float(slot.warning_tick))
 
@@ -378,6 +380,25 @@ func active_count() -> int:
 	for slot: Slot in _slots:
 		n += 1 if slot.active else 0
 	return n
+
+
+## Earliest not-yet-landed Cinder boss warning. No predictor or presentation timer:
+## this reads the same live slots and simulation tick as the floor warning.
+func boss_warning_label(boss_id: StringName) -> String:
+	if boss_id != &"ember_khan":
+		return ""
+	var chosen: Slot
+	for slot: Slot in _slots:
+		if not slot.active or slot.detached or _tick - 1 >= slot.impact_tick or _sources.get(slot.actor_id) != boss_id:
+			continue
+		if chosen == null or slot.impact_tick < chosen.impact_tick:
+			chosen = slot
+	if chosen == null:
+		return ""
+	match chosen.action_id:
+		&"v101_ember_khan_charge": return "War Charge"
+		&"v101_ember_khan_storm": return "Ember Storm"
+	return ""
 
 
 ## Active warnings and zones, oldest first.

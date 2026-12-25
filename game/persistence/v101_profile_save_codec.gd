@@ -99,8 +99,11 @@ static func decode(json_text: String, catalog: Dictionary,
 		for row: Dictionary in normalized["characters"].values():
 			row["wallet"] = _zero_wallet()
 		normalized["settings"]["wallet_schema"] = WALLET_SCHEMA
-	if diag.is_valid() and items != null and previous:
-		_upgrade_to_v4(normalized, diag)
+	if diag.is_valid() and items != null:
+		if previous:
+			_upgrade_to_v4(normalized, diag)
+		else:
+			_expand_v4_area_rows(normalized)
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
 
@@ -121,6 +124,16 @@ static func _upgrade_to_v4(p: Dictionary, diag: ValidationResult) -> void:
 			row["world_progress"]["foundation_complete"])
 	p["save_version"] = SAVE_VERSION
 	p["settings"]["loop_schema"] = LOOP_SCHEMA
+
+
+## Validation has accepted the old v4 area shape. Materialize the locked row only in
+## the detached decoded result, so the next regular checkpoint can write the current shape.
+static func _expand_v4_area_rows(p: Dictionary) -> void:
+	var catalog := WorldProgressionState.durable_catalog()
+	for row: Dictionary in p["characters"].values():
+		var world: Dictionary = row["world_progress"]
+		if world["areas"].size() != AreaCatalog.populated_area_count():
+			row["world_progress"] = WorldProgressionState.from_wire_snapshot(world, catalog).wire_snapshot(catalog)
 
 
 static func _validate_envelope(p: Dictionary, skills: Dictionary,
@@ -401,7 +414,7 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		_problem(diag, id, "Invalid mastery progression.")
 		return
 	var world: Variant = r.get("world_progress")
-	var world_ok := _validate_world(world) if version == PREVIOUS_SAVE_VERSION else _validate_areas(world)
+	var world_ok := _validate_world(world) if version == PREVIOUS_SAVE_VERSION else _validate_areas(world, level, rank)
 	if not world_ok or not _validate_tactics(r.get("tactical_rules")):
 		_problem(diag, id, "Invalid world or tactical record.")
 		return
@@ -491,9 +504,12 @@ static func _validate_world(value: Variant) -> bool:
 	return areas.has("area_02") == value["conquest_complete"]
 
 
-static func _validate_areas(value: Variant) -> bool:
-	return value is Dictionary and WorldProgressionState.from_wire_snapshot(value,
-		WorldProgressionState.durable_catalog()) != null
+static func _validate_areas(value: Variant, level: int, rank_id: StringName) -> bool:
+	if not value is Dictionary:
+		return false
+	var catalog := WorldProgressionState.durable_catalog()
+	var state := WorldProgressionState.from_wire_snapshot(value, catalog)
+	return state != null and state.rank_gates_met(catalog, level, rank_id)
 
 
 static func _validate_tactics(value: Variant) -> bool:

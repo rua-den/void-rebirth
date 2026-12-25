@@ -4,11 +4,13 @@ extends RefCounted
 
 const MARSH: StringName = &"area_02"
 const QUARRY: StringName = &"area_03"
+const CINDER: StringName = &"area_04"
+const THEMED := [MARSH, QUARRY, CINDER]
 static var _names: Dictionary = {}
 
 
 static func has_theme(area_id: StringName) -> bool:
-	return area_id == MARSH or area_id == QUARRY
+	return area_id in THEMED
 
 
 ## The catalog owns the names; it is built once.
@@ -17,7 +19,7 @@ static func display_name(area_id: StringName) -> String:
 		return ""
 	if _names.is_empty():
 		var catalog := AreaCatalog.production()
-		for id: StringName in [MARSH, QUARRY]:
+		for id: StringName in THEMED:
 			_names[id] = catalog.find(id).display_name
 	return _names[area_id]
 
@@ -32,7 +34,9 @@ static func apply(layout: EnvironmentLayout, area_id: StringName) -> void:
 	layout.stains.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout.seed_value * 131 + hash(String(area_id))
-	if area_id == MARSH:
+	if area_id == CINDER:
+		_cinder(layout, rng)
+	elif area_id == MARSH:
 		_marsh(layout, rng)
 	else:
 		_quarry(layout, rng)
@@ -225,3 +229,74 @@ static func _quarry(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> vo
 	for spot: Vector3 in [Vector3(-0.6, -0.65, 340), Vector3(0.75, 0.35, 380), Vector3(0.0, 0.9, 300)]:
 		_light(layout, rng, EnvironmentLayout.GlowKind.CRYSTAL_POOL, c + Vector2(spot.x * half.x, spot.y * half.y),
 			Vector2(spot.z, spot.z * 0.45), Color(1.0, 0.86, 0.6, 0.06))
+
+
+## Branching, dim lava seams around the edge. No gameplay collision or targeting.
+static func _cinder(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> void:
+	var b := layout.bounds
+	var c := b.get_center()
+	var half := b.size * 0.5
+	layout.mortar_color = Color("30282f")
+	layout.ring_color = Color("f09b55")
+	# Wind-laid ash, not the stock ruins' rectangular paving. All detail is cached and flat.
+	layout.stones.clear()
+	layout.chips.clear()
+	layout.cracks_main.clear()
+	layout.cracks_fine.clear()
+	layout.cracks_hi.clear()
+	_ash_beds(layout, rng)
+	for side: float in [-1.0, 1.0]:
+		for i: int in 5:
+			var at := c + half * Vector2(side * rng.randf_range(0.66, 0.96), -0.85 + 0.4 * i)
+			_light(layout, rng, EnvironmentLayout.GlowKind.CRYSTAL_POOL, at,
+				Vector2(144, 72), Color(1.0, 0.23, 0.04, 0.18))
+			for j: int in 6:
+				var next := at + Vector2(-side * rng.randf_range(11, 31), rng.randf_range(-17, 17))
+				var n := (next - at).orthogonal().normalized()
+				var polys: Array[PackedVector2Array] = []
+				for w: float in [6.0, 2.6, 0.9]:
+					var edge := n * w
+					polys.append(PackedVector2Array([at - edge, next - edge * 0.6, next + edge * 0.6, at + edge]))
+				_decal(layout, polys, [Color("21121b"), Color("8c3223"), Color("f78739")], PackedVector2Array())
+				at = next
+			var rim := c + Vector2(side * (half.x + 44), half.y * (i - 2) * 0.42)
+			layout._add_prop(EnvironmentLayout.Kind.BLOCKS, rim, 48.0, 0.0)
+		for i: int in 4:
+			var ridge := c + Vector2(side * half.x * (0.12 + 0.24 * i), -half.y - 24)
+			var tree := layout._add_prop(EnvironmentLayout.Kind.DEAD_TREE, ridge, 26.0, rng.randf_range(115, 165))
+			tree.tint = Color("483846")
+			layout._add_prop(EnvironmentLayout.Kind.BLOCKS, Vector2(ridge.x, b.end.y + 55), 42.0, 0.0)
+
+
+## Broad low-contrast banks and narrow wind streaks. The center stays quieter than threats.
+static func _ash_beds(layout: EnvironmentLayout, rng: RandomNumberGenerator) -> void:
+	var g := layout.ground
+	var beds := 12 if layout.low else 20
+	for i: int in beds:
+		var y := g.position.y + g.size.y * float(i + 1) / (beds + 1)
+		var ridge := PackedVector2Array()
+		var base := PackedVector2Array()
+		var phase := rng.randf_range(0, 6.28)
+		for j: int in 13:
+			var x := g.position.x + g.size.x * j / 12.0
+			var crest := y + sin(j * 0.69 + phase) * 14.0 + sin(j * 1.63 + phase) * 3.0
+			ridge.append(Vector2(x, crest))
+			base.append(Vector2(x, crest + 13.0 + 7.0 * cos(j * 0.58 + phase)))
+		base.reverse()
+		ridge.append_array(base)
+		_decal(layout, [ridge], [Color(0.48, 0.40, 0.44, 0.065)], PackedVector2Array())
+	for i: int in (30 if layout.low else 64):
+		var p := g.position + Vector2(rng.randf(), rng.randf()) * g.size
+		var d := Vector2(rng.randf_range(18, 72), rng.randf_range(-12, -2))
+		var w := rng.randf_range(1.0, 3.2)
+		var streak := PackedVector2Array([p - d, p + Vector2(0, -w), p + d,
+			p + Vector2(0, w)])
+		_decal(layout, [streak], [Color(0.60, 0.50, 0.52, 0.07)], PackedVector2Array())
+
+
+static func draw_embers(canvas: CanvasItem, bounds: Rect2, time: float) -> void:
+	for i: int in 40:
+		var x := fposmod(i * 0.618 + time * 0.024, 1.0)
+		var y := fposmod(i * 0.377 + time * (0.09 + 0.017 * (i % 5)), 1.0)
+		var at := bounds.position + bounds.size * Vector2(x, y)
+		canvas.draw_line(at, at + Vector2(1, 3 + i % 4), Color(1, 0.55, 0.2, 0.52), 1.3, true)

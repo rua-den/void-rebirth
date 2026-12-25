@@ -6,9 +6,9 @@ func test_reserved_ids_and_population() -> void:
 	assert_eq(catalog.areas.size(), 8)
 	for index: int in AreaCatalog.AREA_IDS.size():
 		assert_eq(catalog.areas[index].id, AreaCatalog.AREA_IDS[index])
-	for index: int in 3:
+	for index: int in 4:
 		assert_true(catalog.areas[index].populated)
-	for index: int in range(3, 8):
+	for index: int in range(4, 8):
 		assert_false(catalog.areas[index].populated)
 
 func test_lookup_unknown_is_null() -> void:
@@ -42,16 +42,16 @@ func test_invalid_populated_rows_are_rejected() -> void:
 	area.roster[0] = &"wrong_row"
 	assert_false(catalog.validate().is_valid())
 	var reserved_catalog := AreaCatalog.production()
-	var reserved := reserved_catalog.find(&"area_04")
+	var reserved := reserved_catalog.find(&"area_05")
 	reserved.populated = true
 	assert_false(reserved_catalog.validate().is_valid())
 
-func test_rank1_gate_is_rejected_on_populated_area() -> void:
+func test_unknown_rank_gate_is_rejected_on_foundation_area() -> void:
 	var catalog := AreaCatalog.production()
 	catalog.find(&"area_01").rank_gate = &"rank1"
 	assert_false(catalog.validate().is_valid())
 
-func test_rank_1_gate_is_rejected_on_populated_area() -> void:
+func test_rank_1_gate_is_rejected_on_foundation_area() -> void:
 	var catalog := AreaCatalog.production()
 	catalog.find(&"area_01").rank_gate = &"rank_1"
 	assert_false(catalog.validate().is_valid())
@@ -69,3 +69,19 @@ func test_order_and_references_are_validated_independently() -> void:
 	var missing_tier := AreaCatalog.production()
 	missing_tier.find(&"area_01").item_tier_rule.clear()
 	assert_false(missing_tier.validate().is_valid())
+
+
+func test_cinder_requires_rank_one_quarry_clear_and_level_thirty() -> void:
+	var catalog := AreaCatalog.live()
+	var area := catalog.find(&"area_04")
+	assert_eq(area.display_name, "Cinder Steppe")
+	assert_eq([area.rank_gate, area.unlock_min_level, area.unlock_requires_area_id], [&"rank_1", 30, &"area_03"])
+	assert_eq([area.enemy_cap, area.farm_wave, area.boss_wave, area.final_wave], [14, 15, 21, 21])
+	assert_eq([area.miniboss_id, area.miniboss_wave, area.boss_id], [&"coal_warden", 10, &"ember_khan"])
+	assert_eq(area.item_tier_at_wave(1), 2)
+	assert_eq(area.item_tier_at_wave(21), 2)
+	assert_eq(area.item_tier_at_wave(22), 0)
+	assert_true(area.playable)
+	assert_false(catalog.find(&"area_05").playable)
+	area.rank_gate = &"base"
+	assert_false(catalog.validate().is_valid())

@@ -9,6 +9,9 @@ var _record: Dictionary = {}
 var _fight_ticks: int = 0
 var _phase: int = -1
 var _ability_due: int = 0
+var _ability_index: int = 0
+var _secondary_due: int = 0
+var _summoned_by_action: Dictionary[StringName, int] = {}
 var _cadence: int = 0
 var _applied_cadence: int = 0
 var _enrage_stacks: int = 0
@@ -33,6 +36,9 @@ func reset() -> void:
 	_fight_ticks = 0
 	_phase = -1
 	_ability_due = 0
+	_ability_index = 0
+	_secondary_due = 0
+	_summoned_by_action.clear()
 	_enrage_stacks = 0
 	_exposed_from = -1
 	_exposed = {}
@@ -78,18 +84,75 @@ func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
 	while _phase + 1 < phases.size() and state.hp() * StatRegistry.BPS <= state.max_hp() * int(phases[_phase + 1]["enter_hp_bps"]):
 		_phase += 1
 		_enter(phases[_phase], wave, adds)
-	_update_stats(host, state)
-	_update_mitigation(host, result.tick, actor_of, adds)
-	if _phase >= 0 and _fight_ticks >= _ability_due:
-		if host.request_scripted_action(boss, player, phases[_phase]["ability"]) == &"":
-			_ability_due = _fight_ticks + int(phases[_phase]["every_ticks"])
+	if _record.has("max_hp"):
+		_update_stats(host, state)
+		_update_mitigation(host, result.tick, actor_of, adds)
+	_collect_reinforcements(result, wave, adds)
+	if _phase >= 0:
+		_request_ability(host, player, phases[_phase])
 	return adds
+
+
+func _request_ability(host: SimulationHost, player: ActorRef, phase_data: Dictionary) -> void:
+	var secondary: Dictionary = phase_data.get("secondary", {})
+	var primary_ready := _fight_ticks >= _ability_due
+	var secondary_ready := not secondary.is_empty() and _fight_ticks >= _secondary_due
+	# Try the older deadline first. Range is specific to the ability: leave an
+	# out-of-reach cast due without keeping the other due cast from being tried.
+	if secondary_ready and (not primary_ready or _secondary_due <= _ability_due):
+		if _request_secondary(host, player, secondary) != IntentRejection.OUT_OF_REACH:
+			return
+		secondary_ready = false
+	if primary_ready and _request_primary(host, player, phase_data) != IntentRejection.OUT_OF_REACH:
+		return
+	if secondary_ready:
+		_request_secondary(host, player, secondary)
+
+
+func _request_secondary(host: SimulationHost, player: ActorRef, secondary: Dictionary) -> StringName:
+	var outcome := host.request_scripted_action(boss, player, secondary["ability"])
+	if outcome == &"":
+		_secondary_due = _fight_ticks + int(secondary["every_ticks"])
+	return outcome
+
+
+func _request_primary(host: SimulationHost, player: ActorRef, phase_data: Dictionary) -> StringName:
+	var ability: Variant = phase_data["ability"]
+	var action_id: StringName = ability[_ability_index % ability.size()] if ability is Array else ability
+	var summon: Dictionary = _record["actions"][action_id].get("summon", {})
+	var exhausted: bool = not summon.is_empty() and _summoned_by_action.get(action_id, 0) >= int(summon["limit"])
+	var outcome := &"" if exhausted else host.request_scripted_action(boss, player, action_id)
+	if outcome == &"":
+		_ability_index += 1
+		_ability_due = _fight_ticks + int(phase_data["every_ticks"])
+	return outcome
+
+
+func _collect_reinforcements(result: StepResult, wave: int, adds: Array[WaveEntry]) -> void:
+	for event: SimEvent in result.events:
+		if event.type != SimEvent.AREA_UTILITY_RELEASED or not event.actor.equals(boss):
+			continue
+		var action: Dictionary = _record["actions"].get(event.action_def_id, {})
+		var group: Dictionary = action.get("summon", {})
+		if group.is_empty():
+			continue
+		var count: int = _summoned_by_action.get(event.action_def_id, 0)
+		var amount := mini(int(group["count"]), int(group["limit"]) - count)
+		for index: int in amount:
+			var entry := WaveEntry.create(&"", group["archetype_id"], wave)
+			entry.rewardless = true
+			adds.append(entry)
+		_summoned_by_action[event.action_def_id] = count + amount
 
 
 func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
 	var every: int = data["every_ticks"]
-	# The first cast waits one interval; a faster phase never delays a due cast.
-	_ability_due = _fight_ticks + every if _phase == 0 else mini(_ability_due, _fight_ticks + every)
+	# A phase with a shorter cadence may pull a pending cast forward.
+	_ability_due = (_fight_ticks + int(data.get("first_ticks", every)) - (1 if data.has("first_ticks") else 0)
+		if _phase == 0 else mini(_ability_due, _fight_ticks + every))
+	var secondary: Dictionary = data.get("secondary", {})
+	if not secondary.is_empty():
+		_secondary_due = _fight_ticks + int(secondary["every_ticks"])
 	_cadence = data.get("interval_ticks", _cadence)
 	var group: Dictionary = data.get("adds", {})
 	if group.is_empty():
@@ -100,6 +163,7 @@ func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
 		_add_counter += 1
 		entry.edge = index % AreaBossContent.ADD_EDGE_COUNT
 		entry.bypass_cap = true
+		entry.rewardless = group.get("rewardless", false)
 		adds.append(entry)
 		if data.has("guard_reduction_bps"):
 			_guard_bps = data["guard_reduction_bps"]
@@ -137,9 +201,10 @@ func _update_mitigation(host: SimulationHost, tick: int, actor_of: Callable,
 
 func _update_stats(host: SimulationHost, state: ActorCombatState) -> void:
 	var stacks := 0
-	if _fight_ticks >= AreaBossContent.SOFT_ENRAGE_START_TICKS:
+	var enrage_start: int = _record.get("soft_enrage_start_ticks", AreaBossContent.SOFT_ENRAGE_START_TICKS)
+	if _fight_ticks >= enrage_start:
 		@warning_ignore("integer_division")
-		stacks = 1 + (_fight_ticks - AreaBossContent.SOFT_ENRAGE_START_TICKS) / AreaBossContent.SOFT_ENRAGE_STEP_TICKS
+		stacks = 1 + (_fight_ticks - enrage_start) / AreaBossContent.SOFT_ENRAGE_STEP_TICKS
 	var cadence_changed := _applied_cadence != _cadence
 	if stacks == _enrage_stacks and not cadence_changed:
 		return

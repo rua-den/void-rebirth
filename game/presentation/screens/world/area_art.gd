@@ -69,6 +69,19 @@ func _draw() -> void:
 
 ## The area's own sky, ground and arena props; dimmed while the area is not open.
 func _paint_themed(box: Rect2) -> void:
+	if area_id == AreaTheme.CINDER:
+		draw_texture_rect(Glow.vertical(Color("321729"), Color("f47839")), box, false)
+		draw_circle(size * Vector2(0.68, 0.39), size.y * 0.24, Color("ffd991"))
+		for layer: int in 3:
+			var ridge := PackedVector2Array([Vector2(0, size.y)])
+			for i: int in 25:
+				var y := 0.42 + layer * 0.15 + sin(i * 0.8 + layer) * 0.11 + cos(i * 1.7) * 0.065
+				ridge.append(size * Vector2(i / 24.0, y))
+			ridge.append(size)
+			draw_colored_polygon(ridge, [Color("a54430"), Color("602636"), Color("261c2b")][layer])
+		AreaTheme.draw_embers(self, box, 0.0)
+		_paint_scrim()
+		return
 	var marsh: bool = area_id == AreaTheme.MARSH
 	var sky_top := Color("0b1a18") if marsh else Color("1d1a22")
 	var sky_low := Color("2f5746") if marsh else Color("7a6448")

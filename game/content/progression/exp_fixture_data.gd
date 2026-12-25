@@ -69,8 +69,13 @@ static func area_table(area_id: StringName) -> LevelingTable:
 	var area := AreaCatalog.shared().find(area_id)
 	if area == null or not area.populated:
 		return null
+	var identities := area.roster.duplicate()
+	if area.roster.has(&"splitter"):
+		identities.append(&"splitter_child")
+	if area.miniboss_id != &"":
+		identities.append(area.miniboss_id)
 	var base_awards: Dictionary = {}
-	for archetype_id: StringName in area.roster:
+	for archetype_id: StringName in identities:
 		var xp: int = EnemyArchetypeContent.base_row(archetype_id)["xp_x100"]
 		base_awards[archetype_id] = (xp * area.xp_mult_bps + StatRegistry.BPS / 2) / StatRegistry.BPS
 	var table := w1_table()

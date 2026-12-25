@@ -332,13 +332,13 @@ static func _draw_dead_tree(ci: CanvasItem, p: EnvironmentLayout.Prop) -> void:
 	r.seed = p.seed_value
 	var f := p.foot
 	var h := p.height
-	var bark := Color("3f5348")
+	var bark := Color("3f5348") if p.tint.a == 0.0 else p.tint
 	_shadow(ci, f + Vector2(0.0, 3.0), p.size * 2.4, 0.6)
 	var top := f + Vector2(r.randf_range(-12.0, 12.0), -h * 0.78)
 	var trunk := PackedVector2Array([f + Vector2(-p.size * 0.6, 3.0), f + Vector2(p.size * 0.6, 3.0), top + Vector2(5.0, 0.0), top + Vector2(-5.0, 0.0)])
 	ci.draw_colored_polygon(trunk, bark)
 	ci.draw_polyline(PackedVector2Array([trunk[0], trunk[3], trunk[2], trunk[1]]), Color(VoidTokens.OUTLINE, 0.9), 2.0, true)
-	ci.draw_line(trunk[0] + Vector2(4.0, -2.0), trunk[3] + Vector2(2.0, 0.0), Color(0.5, 0.75, 0.55, 0.22), 2.0)
+	ci.draw_line(trunk[0] + Vector2(4.0, -2.0), trunk[3] + Vector2(2.0, 0.0), (Color(0.5, 0.75, 0.55, 0.22) if p.tint.a == 0.0 else Color(0.88, 0.49, 0.29, 0.33)), 2.0)
 	for i: int in 5:
 		var t := 0.35 + 0.14 * i
 		var from := f.lerp(top, t)
@@ -346,7 +346,7 @@ static func _draw_dead_tree(ci: CanvasItem, p: EnvironmentLayout.Prop) -> void:
 		var elbow := from + Vector2(side * h * r.randf_range(0.14, 0.24), -h * r.randf_range(0.05, 0.14))
 		var tip := elbow + Vector2(side * h * r.randf_range(0.04, 0.12), -h * r.randf_range(0.04, 0.12))
 		ci.draw_polyline(PackedVector2Array([from, elbow, tip]), bark, 6.0 - i * 0.6, true)
-		ci.draw_line(elbow, elbow + Vector2(side * 4.0, h * 0.1), Color("4c6a3c", 0.75), 2.0)
+		ci.draw_line(elbow, elbow + Vector2(side * 4.0, h * 0.1), (Color("4c6a3c", 0.75) if p.tint.a == 0.0 else Color("a85d3c", 0.64)), 2.0)
 
 
 static func _draw_scaffold(ci: CanvasItem, p: EnvironmentLayout.Prop) -> void:

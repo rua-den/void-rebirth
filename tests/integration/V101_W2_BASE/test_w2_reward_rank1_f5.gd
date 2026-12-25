@@ -8,7 +8,7 @@ const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.V101_DIRECTORY, "user://saves/"]
 const DESIGN := Vector2i(1920, 1080)
-const WARNING := "Rank I can play Areas 01-03 with its class weapons. Some Warrior skills work now. Skill points can be refunded for gold in the menu. Tap Cancel to stay Base."
+const WARNING := "Rank I can play Areas 01-04 with its class weapons. Some Warrior skills work now. Skill points can be refunded for gold in the menu. Tap Cancel to stay Base."
 
 var _view: SubViewport
 var _main: Control
@@ -537,7 +537,11 @@ func test_editor_colossus_confirm_and_cancel_at_720p_and_1080p_reopen_rank_menu(
 	expected.characters.char_1.unspent_attribute_points = 145
 	_add_rank1_milestone(expected.characters.char_1)
 	expected.characters.char_1.attribute_allocations = {"str": 0, "agi": 0, "vit": 0, "int": 0}
-	assert_eq(_runtime.snapshot(), expected, "Besides the milestone, no wallet/owner/bank/reserve/level or other-character changes.")
+	# The verified Quarry clear now opens Cinder when Rank I commits; its fresh row is unchanged.
+	assert_eq(hero.world_progress.area_unlocks, ["area_01", "area_02", "area_03"])
+	assert_eq(hero.world_progress.areas.area_04, {"next_wave": 1, "cleared": false, "boss_clears": 0})
+	expected.characters.char_1.world_progress.area_unlocks.append("area_04")
+	assert_eq(_runtime.snapshot(), expected, "Besides the milestone and Cinder unlock, no wallet/owner/bank/reserve/level or other-character changes.")
 	await _unmount()
 	if not await _mount(args):
 		return

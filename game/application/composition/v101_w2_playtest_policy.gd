@@ -120,7 +120,7 @@ static func create_owner_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
 
 
 ## Construct the separate reward-trial namespace only from its authored table.
-static func create_reward_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
+static func create_reward_kit(diag: ValidationResult, include_frontier: bool = false) -> V101W2PlaytestPolicy:
 	var rows: Array[StarterRow] = []
 	for starter: V101W2TrialRewardContent.Starter in V101W2TrialRewardContent.compile(diag):
 		rows.append(StarterRow.create(starter.template, [starter.roll]))
@@ -132,8 +132,16 @@ static func create_reward_kit(diag: ValidationResult) -> V101W2PlaytestPolicy:
 	var admitted: Dictionary = policy._catalog.duplicate()
 	for template: V101ItemTemplate in V101W2WearableContent.compile(diag):
 		admitted[template.template_id] = template
-	policy._catalog = V101ProfileItems.detach_catalog(admitted, diag)
 	if not diag.is_valid() or admitted.size() != rows.size() + V101W2WearableContent.SLOTS.size():
+		return null
+	if include_frontier:
+		var frontier := V101CinderEquipmentContent.compile(admitted, diag)
+		if frontier.size() != admitted.size():
+			return null
+		for template: V101ItemTemplate in frontier:
+			admitted[template.template_id] = template
+	policy._catalog = V101ProfileItems.detach_catalog(admitted, diag)
+	if not diag.is_valid():
 		return null
 	policy._uses_reward_namespace = true
 	return policy

@@ -72,6 +72,7 @@ class StaticPaintCache extends Node2D:
 		target.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 var _bounds: Rect2 = Rect2()
+var _weather: EnvironmentCanvas
 var _area: StringName = &"area_01"
 var _seed: int = DEFAULT_SEED
 var _quality: Quality = Quality.FULL
@@ -348,6 +349,8 @@ func advance_presentation(delta: float) -> void:
 	if not is_equal_approx(_enrage_amount, target):
 		_enrage_amount = move_toward(_enrage_amount, target, _RAGE_EASE_PER_SECOND * step)
 		eased = true
+	if _weather != null and _weather.visible:
+		_weather.queue_redraw()
 	if _quality == Quality.FULL or eased:
 		_apply_ambient()
 	_update_processing()
@@ -365,6 +368,12 @@ func _rebuild() -> void:
 	_builds += 1
 	_layout = EnvironmentLayout.build(_bounds, _seed, _quality == Quality.LOW)
 	AreaTheme.apply(_layout, _area)
+	var show_weather := _area == AreaTheme.CINDER and not _layout.is_empty() and _quality == Quality.FULL
+	if show_weather and _weather == null:
+		_weather = _canvas("Weather", func(ci: CanvasItem) -> void:
+			AreaTheme.draw_embers(ci, _layout.bounds, _time))
+	if _weather != null:
+		_weather.visible = show_weather
 	for s: Sprite2D in _glow_sprites:
 		_glow_root.remove_child(s)
 		s.free()

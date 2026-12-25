@@ -899,6 +899,25 @@
       "scripts": [
         "tests/unit/V101_LOOP_CRIT/test_live_crit.gd"
       ]
+    },
+    {
+      "id": "V101_W6_LOOT",
+      "scripts": [
+        "tests/integration/V101_W6_LOOT/test_cinder_rewards.gd"
+      ]
+    },
+    {
+      "id": "V101_W6_WORLD",
+      "scripts": [
+        "tests/integration/V101_W6_WORLD/test_cinder_live_route.gd",
+        "tests/integration/V101_W6_WORLD/test_cinder_progression.gd"
+      ]
+    },
+    {
+      "id": "V101_W6_COMBAT",
+      "scripts": [
+        "tests/integration/V101_W6_COMBAT/test_cinder_steppe_combat.gd"
+      ]
     }
   ]
 }

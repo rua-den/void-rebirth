@@ -1,10 +1,10 @@
 class_name EnemyArchetypeContent
 extends RefCounted
-## P1-WP04 (EXT-42/43): Area 02/03 enemy rows composed from shared primitives.
+## P1-WP04 (EXT-42/43): Area 02+ enemy rows composed from shared primitives.
 ## Data and detached spawn construction only; no movement, action or damage authority.
 ## Area 01 keeps its stock rows (V101W1BattleContent) and is not served here.
 
-const AREA_IDS: Array[StringName] = [&"area_02", &"area_03"]
+const AREA_IDS: Array[StringName] = [&"area_02", &"area_03", &"area_04"]
 const MAX_ORDINARY_WAVE: int = 20
 const FIXTURE_LABEL: StringName = &"v101_loop_archetype"
 
@@ -22,6 +22,22 @@ const _NEW_ROWS: Dictionary = {
 		"interval_ticks": 75, "windup_ticks": 20, "channel": DamageRequest.PHYSICAL,
 		"turn_rate_degrees_per_second": 120.0,
 		"frontal": {"reduction_bps": 6000, "arc_degrees": 120.0}},
+	&"splitter": {"group": &"large", "xp_x100": 120, "max_hp": 70, "patk": 9, "matk": 0,
+		"pdef": 1, "mdef": 0, "move_speed": 65.0, "radius": 14.0, "range": 24.0,
+		"interval_ticks": 60, "windup_ticks": 15, "channel": DamageRequest.PHYSICAL},
+	&"cinder_bomber": {"group": &"large", "xp_x100": 150, "max_hp": 100, "patk": 0, "matk": 21,
+		"pdef": 2, "mdef": 2, "move_speed": 52.0, "radius": 16.0, "range": 42.0,
+		"interval_ticks": 150, "windup_ticks": 45, "channel": DamageRequest.MAGIC,
+		"blast_radius": 72.0},
+	&"ash_caller": {"group": &"large", "xp_x100": 150, "max_hp": 80, "patk": 0, "matk": 13,
+		"pdef": 1, "mdef": 4, "move_speed": 48.0, "radius": 15.0, "range": 172.0,
+		"interval_ticks": 120, "windup_ticks": 30, "channel": DamageRequest.MAGIC,
+		"projectile": {"speed": 220.0, "radius": 7.0, "travel": 220.0, "expiry_ticks": 65},
+		"hold_range": {"preferred_min": 128.0, "preferred_max": 166.0, "retreat_below": 100.0,
+			"retreat_limit_ticks": 40, "engage_radius": 175.0}},
+	&"coal_warden": {"group": &"large", "xp_x100": 150, "max_hp": 160, "patk": 22, "matk": 18,
+		"pdef": 4, "mdef": 4, "move_speed": 43.0, "radius": 28.0, "range": 39.0,
+		"interval_ticks": 105, "windup_ticks": 24, "channel": DamageRequest.PHYSICAL},
 }
 const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"small", 100],
 	&"brute": [&"large", 150]}
@@ -29,11 +45,13 @@ const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"sma
 
 ## True for every ordinary archetype that has a data row (stock or new).
 static func has_archetype(archetype_id: StringName) -> bool:
-	return _NEW_ROWS.has(archetype_id) or _STOCK_GROUPS.has(archetype_id)
+	return archetype_id == &"splitter_child" or _NEW_ROWS.has(archetype_id) or _STOCK_GROUPS.has(archetype_id)
 
 
 ## Detached level-1 row before area multipliers; empty for an unknown archetype.
 static func base_row(archetype_id: StringName) -> Dictionary:
+	if archetype_id == &"splitter_child":
+		archetype_id = &"swarmer"
 	if _NEW_ROWS.has(archetype_id):
 		return (_NEW_ROWS[archetype_id] as Dictionary).duplicate(true)
 	if not _STOCK_GROUPS.has(archetype_id):
@@ -49,14 +67,19 @@ static func base_row(archetype_id: StringName) -> Dictionary:
 
 
 ## Wave-1 area row: multiply in bps, round half up once, then add area DEF to both
-## channels. Empty unless the archetype is in a populated Area 02/03 roster.
+## channels. Children reuse the populated area Swarmer row.
 static func area_row(area_id: StringName, archetype_id: StringName) -> Dictionary:
 	if not AREA_IDS.has(area_id):
 		return {}
 	var area := AreaCatalog.shared().find(area_id)
-	if area == null or not area.roster.has(archetype_id):
+	if area == null or not area.populated:
+		return {}
+	var roster_id := &"splitter" if archetype_id == &"splitter_child" else archetype_id
+	if not area.roster.has(roster_id) and archetype_id != area.miniboss_id:
 		return {}
 	var row := base_row(archetype_id)
+	if row.is_empty():
+		return {}
 	row["max_hp"] = _scaled(row["max_hp"], area.hp_mult_bps)
 	row["patk"] = _scaled(row["patk"], area.atk_mult_bps)
 	row["matk"] = _scaled(row["matk"], area.atk_mult_bps)
@@ -95,6 +118,10 @@ static func spawn(area_id: StringName, archetype_id: StringName, position: Vecto
 	var action := _action(archetype_id, row)
 	result.normal_action_id = action.action_id
 	result.action_definitions = [action]
+	var script := AreaBossContent.encounter_record(archetype_id)
+	for action_id: StringName in script.get("actions", {}):
+		result.action_definitions.append(AreaBossContent.ability(archetype_id, action_id,
+			script["actions"][action_id], false))
 	return result
 
 
@@ -154,6 +181,13 @@ static func _action(archetype_id: StringName, row: Dictionary) -> ActionDef:
 	action.windup_ticks = row["windup_ticks"]
 	action.recovery_ticks = int(row["interval_ticks"]) - action.windup_ticks
 	action.cooldown_ticks = row["interval_ticks"]
+	if row.has("blast_radius"):
+		action.delivery_kind = ActionDef.INSTANT
+		action.area_shape = ImpactShape.circle(Vector2.ZERO, row["blast_radius"])
+		action.area_center_source = true
+		action.area_max_targets = 8
+		action.area_locks_movement = true
+		action.recovery_ticks = 20
 	var projectile: Dictionary = row.get("projectile", {})
 	if not projectile.is_empty():
 		action.delivery_kind = ActionDef.PROJECTILE

@@ -791,7 +791,7 @@ func _build_presentation(model: Dictionary) -> void:
 		marker.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
 		marker.modulate = Color(1.0, 1.0, 1.0, 0.7)
 		marker.tooltip_text = (("Loot, wallet, XP and Mastery gains are saved in this trial. "
-			+ ("Rank I plays Areas 01-03; eligible Base characters can choose a profession in the menu."
+			+ ("Rank I plays Areas 01-03 and unlocks Cinder Steppe; eligible Base characters can choose a profession in the menu."
 				if v101_profile_runtime.uses_reward_playtest_rank1() else "Rank I is off.")) if rewards_on
 			else "Isolated five-weapon test. Loot, XP and Mastery are not enabled.")
 		tail.add_child(marker)
@@ -1823,8 +1823,15 @@ func _finish_rank_confirmation(token: int, confirm: bool) -> void:
 	_reset_rank_picker(not confirm or not verified_scope)
 	if confirm and verified_scope:
 		var result := _game.confirm_first_advancement(token)
-		_set_feedback("Rank I class chosen. Areas 01-03 stay open; see SKILL TREE."
-			if result.get("accepted", false) else "Could not save. No class was chosen.")
+		if result.get("accepted", false):
+			var unlocked := ""
+			for row: Dictionary in _current_read_model().get("areas", []):
+				if row.get("area_id") == "area_04" and row.get("selectable", false):
+					unlocked = "%s unlocked. " % row["display_name"]
+					break
+			_set_feedback("Rank I class chosen. " + unlocked + "See SKILL TREE.")
+		else:
+			_set_feedback("Could not save. No class was chosen.")
 	else:
 		call_deferred("_restore_focus", "OpenFirstAdvancement")
 	_refresh(_current_read_model())
@@ -2111,6 +2118,9 @@ func _update_dynamic_hud(model: Dictionary) -> void:
 		_low_hp.set_state(CombatHud.low_hp(model), reduced,
 			String(model.get("app_state", "")) == "PAUSED" or bool(model.get("presentation_paused", false)))
 	_hud_controls["reduced_effects"] = reduced
+	var boss: Dictionary = model.get("boss", {})
+	_hud_controls["boss_warning"] = _arena_view.telegraph_layer().boss_warning_label(
+		StringName(boss.get("definition_id", ""))) if _arena_view != null and boss.get("present", false) else ""
 	CombatHud.update(model, _hud_controls, _menu_inventory_button, _inventory_open, _menu_inventory_open)
 	_update_w2_active(model)
 	_update_class_skills(model)

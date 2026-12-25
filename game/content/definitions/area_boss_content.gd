@@ -1,11 +1,12 @@
 class_name AreaBossContent
 extends RefCounted
-## Area 02/03 bosses as composition records over shared primitives (WORLD_AND_LOOT 3, EXT-49).
+## Area 02+ bosses as composition records over shared primitives (WORLD_AND_LOOT 3, EXT-49).
 ## Data and detached spawn construction only; AreaBossDriver reads the records.
 ## The Hollow Warden keeps its stock route and has no record here.
 
-## EXT-49 soft enrage of the Base bosses: first stack at 240 s of fight, then every 15 s.
+## EXT-49 soft enrage: Base bosses start at 240 s, Rank I bosses at 300 s, then every 15 s.
 const SOFT_ENRAGE_START_TICKS: int = 14400
+const RANK_I_SOFT_ENRAGE_START_TICKS: int = 18000
 const SOFT_ENRAGE_STEP_TICKS: int = 900
 const SOFT_ENRAGE_ATK_BPS: int = 1000
 const ADD_EDGE_COUNT: int = 4
@@ -60,7 +61,58 @@ const _RECORDS: Dictionary = {
 			{"enter_hp_bps": 2000, "ability": &"v101_quarry_colossus_slam_wide", "every_ticks": 300},
 		],
 	},
+	&"ember_khan": {
+		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
+		"max_hp": 72000, "patk": 90, "matk": 0, "pdef": 14, "mdef": 10, "move_speed": 60.0,
+		"radius": 40.0, "range": 50.0, "interval_ticks": 70,
+		"actions": {
+			&"v101_ember_khan_charge": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 18000,
+				"windup_ticks": 45, "line": Vector2(320.0, 64.0), "center_source": true,
+				"dash_speed": 420.0, "zone": {"duration_ticks": 150, "pulse_ticks": 30, "coefficient_bps": 1000}},
+			&"v101_ember_khan_storm": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 12000,
+				"windup_ticks": 45, "radius": 50.0, "center_source": false,
+				"offsets": [Vector2.ZERO, Vector2(96, 0), Vector2(-48, 83), Vector2(-48, -83)]},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": &"v101_ember_khan_charge", "every_ticks": 300,
+				"first_ticks": 1},
+			{"enter_hp_bps": 6000, "ability": &"v101_ember_khan_charge", "every_ticks": 240,
+				"secondary": {"ability": &"v101_ember_khan_storm", "every_ticks": 180},
+				"adds": {"archetype_id": &"splitter", "count": 3, "scale_wave": 20, "rewardless": true}},
+		],
+	},
 }
+const _ENCOUNTERS: Dictionary = {
+	&"ash_caller": {
+		"interval_ticks": 120,
+		"actions": {
+			&"v101_ash_caller_call": {"channel": DamageRequest.MAGIC, "windup_ticks": 36,
+				"radius": 52.0, "center_source": true,
+				"summon": {"archetype_id": &"swarmer", "count": 2, "limit": 2}},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": &"v101_ash_caller_call", "every_ticks": 240, "first_ticks": 75},
+		],
+	},
+	&"coal_warden": {
+		"interval_ticks": 105,
+		"actions": {
+			&"v101_coal_warden_ash_strike": {"channel": DamageRequest.MAGIC, "coefficient_bps": 17000,
+				"windup_ticks": 45, "radius": 64.0, "center_source": false},
+			&"v101_coal_warden_call": {"channel": DamageRequest.MAGIC, "windup_ticks": 40,
+				"radius": 62.0, "center_source": true,
+				"summon": {"archetype_id": &"swarmer", "count": 2, "limit": 4}},
+		},
+		"phases": [
+			{"enter_hp_bps": 10000, "ability": [&"v101_coal_warden_ash_strike", &"v101_coal_warden_call"],
+				"every_ticks": 150, "first_ticks": 45},
+		],
+	},
+}
+
+
+static func encounter_record(archetype_id: StringName) -> Dictionary:
+	return (_ENCOUNTERS[archetype_id] as Dictionary).duplicate(true) if _ENCOUNTERS.has(archetype_id) else {}
 
 
 static func has_boss(boss_id: StringName) -> bool:
@@ -108,11 +160,11 @@ static func spawn(boss_id: StringName, position: Vector2, level: int) -> ActorSp
 	result.normal_action_id = normal.action_id
 	result.action_definitions = [normal]
 	for action_id: StringName in row["actions"]:
-		result.action_definitions.append(_ability(boss_id, action_id, row["actions"][action_id]))
+		result.action_definitions.append(ability(boss_id, action_id, row["actions"][action_id], true))
 	return result
 
 
-static func _ability(boss_id: StringName, action_id: StringName, data: Dictionary) -> ActionDef:
+static func ability(boss_id: StringName, action_id: StringName, data: Dictionary, boss_warning: bool) -> ActionDef:
 	var action := ActionDef.new()
 	action.action_id = action_id
 	action.origin_family_id = boss_id
@@ -120,15 +172,23 @@ static func _ability(boss_id: StringName, action_id: StringName, data: Dictionar
 	action.cooldown_group = action_id
 	action.delivery_kind = ActionDef.INSTANT
 	action.damage_channel = data["channel"]
-	action.coefficient_bps = data["coefficient_bps"]
+	action.coefficient_bps = data.get("coefficient_bps", StatRegistry.BPS)
 	action.range_units = ABILITY_RANGE_UNITS
 	action.windup_ticks = data["windup_ticks"]
 	action.recovery_ticks = ABILITY_RECOVERY_TICKS
-	var shape := ImpactShape.circle(Vector2.ZERO, data["radius"])
-	action.area_shape = shape.repeated(PackedVector2Array(data["offsets"]))
+	var line: Vector2 = data.get("line", Vector2.ZERO)
+	var shape := (ImpactShape.circle(Vector2.ZERO, data["radius"]) if line == Vector2.ZERO
+		else ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, line.x, line.y))
+	action.area_shape = shape.repeated(PackedVector2Array(data.get("offsets", [])))
 	action.area_center_source = data["center_source"]
 	action.area_max_targets = 8
-	action.area_boss = true
+	action.area_boss = boss_warning
+	action.area_signal_only = data.has("summon")
+	action.area_dash_speed = data.get("dash_speed", 0.0)
+	action.area_locks_movement = action.area_signal_only or action.area_dash_speed > 0.0
+	if action.area_dash_speed > 0.0:
+		action.range_units = line.x
+		action.recovery_ticks += ceili(line.x * 60.0 / action.area_dash_speed)
 	var zone: Dictionary = data.get("zone", {})
 	if not zone.is_empty():
 		action.area_zone_duration_ticks = zone["duration_ticks"]

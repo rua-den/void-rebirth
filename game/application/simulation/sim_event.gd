@@ -8,6 +8,7 @@ const ATTACK_HIT: StringName = &"attack_hit"
 const ACTOR_DIED: StringName = &"actor_died"
 const ACTION_STARTED: StringName = &"action_started"
 const ACTION_CANCELLED: StringName = &"action_cancelled"
+const AREA_UTILITY_RELEASED: StringName = &"area_utility_released"
 const PROJECTILE_RELEASED: StringName = &"projectile_released"
 const ACTION_MISSED: StringName = &"action_missed"
 

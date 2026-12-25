@@ -23,15 +23,18 @@ func test_area_01_keeps_the_stock_layout_and_others_differ_within_bounds() -> vo
 	view.set_area(&"area_01")
 	assert_eq(art.layout_signature(), stock)
 	var seen := {stock: true}
-	for area: StringName in [AreaTheme.MARSH, AreaTheme.QUARRY]:
+	for area: StringName in [AreaTheme.MARSH, AreaTheme.QUARRY, AreaTheme.CINDER]:
 		view.set_area(area)
 		assert_eq(art.bounds(), bounds)
 		seen[art.layout_signature()] = true
 		assert_gt(art.layout().props.size(), 10)
+		if area == AreaTheme.CINDER:
+			assert_true(art.layout().stones.is_empty(), "Ash beds do not reuse the paved courtyard.")
+			assert_gt(art.layout().decals.size(), 30)
 		for prop: EnvironmentLayout.Prop in art.layout().props + art.layout().front_props:
 			assert_false(prop.rect.intersects(bounds), "%s prop inside the playfield" % area)
 		assert_ne(art.layout().mortar_color, VoidTokens.STONE_MORTAR)
-	assert_eq(seen.size(), 3)
+	assert_eq(seen.size(), 4)
 	view.set_area(&"area_01")
 	assert_eq(art.layout_signature(), stock)
 	assert_eq(art.layout().mortar_color, VoidTokens.STONE_MORTAR)
@@ -39,7 +42,7 @@ func test_area_01_keeps_the_stock_layout_and_others_differ_within_bounds() -> vo
 
 func test_menu_cards_name_the_new_areas() -> void:
 	var widgets := Widgets.new()
-	for entry: Array in [["area_02", "HOLLOW MARSH"], ["area_03", "BONE QUARRY"]]:
+	for entry: Array in [["area_02", "HOLLOW MARSH"], ["area_03", "BONE QUARRY"], ["area_04", "CINDER STEPPE"]]:
 		var card: Button = Picker.build_card({"area_id": entry[0], "display_name": "Coming soon",
 			"selectable": false}, {}, true, widgets, func(_id: StringName) -> void: pass)
 		add_child_autofree(card)

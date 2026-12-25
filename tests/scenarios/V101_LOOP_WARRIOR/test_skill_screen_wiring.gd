@@ -301,7 +301,7 @@ func test_the_promotion_text_is_true_per_profession() -> void:
 		add_child_autofree(dialog)
 		var text: String = (dialog.find_child("FirstAdvancementWarning", true, false) as Label).text
 		var name := V101RankProgressionMenu.profession_label(profession)
-		assert_true(text.begins_with("Rank I can play Areas 01-03"), text)
+		assert_true(text.begins_with("Rank I can play Areas 01-04"), text)
 		assert_true(text.contains("Skill points can be refunded for gold in the menu."), text)
 		assert_true(text.contains("Some %s skills work now." % name), text)
 		assert_false(text.contains("skill points are banked"), text)

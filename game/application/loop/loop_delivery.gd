@@ -81,7 +81,9 @@ func record() -> Dictionary:
 ## Fresh authoritative facts, restricted to the runnable areas. `unlocked` follows the area
 ## selector: the stored unlock, or the gate of LOOP_SYSTEMS 1.5 (predecessor cleared and level).
 func facts() -> Dictionary:
-	var level: int = int(_runtime.selected_row().get("level", 1))
+	var character := _runtime.selected_row()
+	var level: int = int(character.get("level", 1))
+	var rank_id := StringName(character.get("rank_id", "base"))
 	var world: Dictionary = _runtime.loop_world()
 	var rows: Dictionary = world.get("areas", {})
 	var unlocks: Array = world.get("area_unlocks", ["area_01"])
@@ -92,7 +94,9 @@ func facts() -> Dictionary:
 			"next_wave": int(row.get("next_wave", 1)), "unlocked": unlocks.has(String(id))}
 	for id: StringName in _areas:
 		var required: StringName = _areas[id]["requires"]
-		if required != &"" and progression.has(required) and progression[required]["cleared"] \
+		if not _catalog.find(id).meets_rank_gate(rank_id):
+			progression[id]["unlocked"] = false
+		elif required != &"" and progression.has(required) and progression[required]["cleared"] \
 				and level >= int(_areas[id]["band_start"]):
 			progression[id]["unlocked"] = true
 	return {"progression": progression, "level": level}
