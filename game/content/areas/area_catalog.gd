@@ -4,24 +4,28 @@ extends WorldCatalog
 
 const AREA_IDS: Array[StringName] = [&"area_01", &"area_02", &"area_03", &"area_04",
 		&"area_05", &"area_06", &"area_07", &"area_08"]
-const _AREA_NAMES: Array[String] = ["Ashen Outskirts", "Hollow Marsh", "Bone Quarry"]
-const _BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"quarry_colossus"]
-const _BOSS_NAMES: Array[String] = ["Hollow Warden", "Mire Matron", "Quarry Colossus"]
+const _AREA_NAMES: Array[String] = ["Ashen Outskirts", "Hollow Marsh", "Bone Quarry", "Cinder Steppe"]
+const _BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"quarry_colossus", &"ember_khan"]
+const _BOSS_NAMES: Array[String] = ["Hollow Warden", "Mire Matron", "Quarry Colossus", "Ember Khan"]
 const _ROSTERS: Array[Array] = [
 	[&"grunt", &"swarmer", &"brute"], [&"grunt", &"swarmer", &"brute", &"spitter"],
-	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"spitter"]]
-const _NEW: Array[StringName] = [&"", &"spitter", &"shieldbearer"]
-const _PREV: Array[StringName] = [&"", &"", &"spitter"]
-const _HP: Array[int] = [10000, 22000, 30000] # Area 03: owner approved 2026-12-23
-const _ATK: Array[int] = [10000, 18000, 20000] # Area 03: owner approved 2026-12-23
-const _DEF: Array[int] = [0, 2, 5]
-const _XP: Array[int] = [10000, 12000, 18000] # P1-WP13 retune for V101-D39
-const _CURRENCY: Array[int] = [10000, 16000, 25000]
-const _CAP: Array[int] = [10, 12, 12]
-const _T1_RULE: Array[Dictionary] = [{"from_wave": 1, "tier": 1}]
+	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"spitter"],
+	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"splitter", &"cinder_bomber", &"ash_caller"]]
+const _NEW: Array[StringName] = [&"", &"spitter", &"shieldbearer", &"splitter"]
+const _PREV: Array[StringName] = [&"", &"", &"spitter", &"shieldbearer"]
+const _HP: Array[int] = [10000, 22000, 30000, 65000] # Area 03: owner approved 2026-12-23
+const _ATK: Array[int] = [10000, 18000, 20000, 40000] # Area 03: owner approved 2026-12-23
+const _DEF: Array[int] = [0, 2, 5, 8]
+const _XP: Array[int] = [10000, 12000, 18000, 30000] # P1-WP13 retune for V101-D39
+const _CURRENCY: Array[int] = [10000, 16000, 25000, 35000]
+const _CAP: Array[int] = [10, 12, 12, 14]
+const _BASE_AREA_COUNT: int = 3
+const _CINDER_AREA: StringName = &"area_04"
+const _CINDER_MINIBOSS: StringName = &"coal_warden"
+const _CINDER_MINIBOSS_WAVE: int = 10
 const _ARENA_SHELL_ID: StringName = &"arena_default"
 ## First boss clear currency (WORLD_AND_LOOT 3.2/3.3): x gold, y cogs. The Warden has none.
-const _FIRST_CLEAR: Array[Vector2i] = [Vector2i(0, 0), Vector2i(300, 60), Vector2i(600, 120)]
+const _FIRST_CLEAR: Array[Vector2i] = [Vector2i(0, 0), Vector2i(300, 60), Vector2i(600, 120), Vector2i(1500, 300)]
 static var _shared: AreaCatalog
 
 ## Boss identity shared by rewards and targeting; every authored area boss.
@@ -69,15 +73,18 @@ func validate() -> ValidationResult:
 		if index >= AREA_IDS.size() or area == null or area.id != AREA_IDS[index] or area.order != index:
 			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "areas", "Area ids and order must remain stable.")
 			continue
-		if index >= 3:
+		if index >= _AREA_NAMES.size():
 			if area.populated:
 				result.add(ValidationResult.CODE_OUT_OF_RANGE, "area_catalog", "areas", "Reserved area cannot be populated.")
 			continue
 		if not area.populated:
-			result.add(ValidationResult.CODE_NULL_VALUE, "area_catalog", "areas", "Foundation area must be populated.")
+			result.add(ValidationResult.CODE_NULL_VALUE, "area_catalog", "areas", "Authored area must be populated.")
 			continue
-		if area.rank_gate != &"base":
-			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "rank_gate", "Populated foundation areas must use the base rank gate.")
+		if area.rank_gate != _rank_gate(index) or area.unlock_min_level != _min_level(index):
+			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "entry_gate", "Area rank or level gate does not match its authored row.")
+		var cinder := area.id == _CINDER_AREA
+		if area.miniboss_id != (_CINDER_MINIBOSS if cinder else &"") or area.miniboss_wave != (_CINDER_MINIBOSS_WAVE if cinder else 0):
+			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "miniboss", "Area miniboss does not match its authored row.")
 		if area.boss_id != _BOSSES[index] or area.unlock_requires_area_id != (StringName("") if index == 0 else AREA_IDS[index - 1]):
 			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "area_content", "Area boss or predecessor id does not match its authored row.")
 		if area.roster != _ROSTERS[index]:
@@ -85,7 +92,7 @@ func validate() -> ValidationResult:
 		if area.new_archetype_id != _NEW[index] or area.previous_archetype_id != _PREV[index]:
 			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "archetypes", "Area archetype ids do not match their authored row.")
 		var expected_rule := &"area_01_stock" if index == 0 else StringName("area_%02d_formula" % (index + 1))
-		if area.arena_shell_id != _ARENA_SHELL_ID or area.composition_rule_id != expected_rule or area.item_tier_rule != _T1_RULE:
+		if area.arena_shell_id != _ARENA_SHELL_ID or area.composition_rule_id != expected_rule or area.item_tier_rule != _tier_rule(index):
 			result.add(ValidationResult.CODE_OUT_OF_ORDER_SEQUENCE, "area_catalog", "references", "Area content references do not match the authored row.")
 		if area.boss_id == &"" or not _BOSSES.has(area.boss_id) or area.roster.is_empty() or (area.id != &"area_01" and not area.roster.has(area.new_archetype_id)):
 			result.add(ValidationResult.CODE_EMPTY_ID, "area_catalog", "area_content", "Populated area requires boss and roster ids.")
@@ -112,7 +119,20 @@ func wave_counts(area_id: StringName, wave: int) -> Dictionary:
 		return {&"grunt": stock.x, &"swarmer": stock.y, &"brute": stock.z}
 	var new_cap := 5 if area.new_archetype_id == &"spitter" else 4
 	var previous_cap := 5 if area.previous_archetype_id == &"spitter" else 4
-	return WaveFixture.area_counts(wave, area.new_archetype_id, area.previous_archetype_id, new_cap, previous_cap)
+	var counts := WaveFixture.area_counts(wave, area.new_archetype_id, area.previous_archetype_id, new_cap, previous_cap)
+	if area.id == _CINDER_AREA:
+		# Introduce one new threat at a time and preserve the existing spawn budget.
+		if wave == area.miniboss_wave:
+			_replace_one(counts, &"brute", area.miniboss_id)
+		elif wave >= 8:
+			_replace_one(counts, &"brute", &"cinder_bomber")
+		if wave >= 12:
+			_replace_one(counts, &"shieldbearer", &"ash_caller")
+	return counts
+
+static func _replace_one(counts: Dictionary, previous_id: StringName, replacement_id: StringName) -> void:
+	counts[previous_id] -= 1
+	counts[replacement_id] = 1
 
 ## Authored interleave order of the Area 02+ ordinary waves (EXT-44). Empty for Area 01,
 ## which keeps its stock shuffled schedule.
@@ -124,6 +144,8 @@ func wave_order(area_id: StringName) -> Array[StringName]:
 	for id: StringName in [&"grunt", area.new_archetype_id, &"swarmer", area.previous_archetype_id, &"brute"]:
 		if id != &"":
 			order.append(id)
+	if area.id == _CINDER_AREA:
+		order.append_array([&"ash_caller", &"cinder_bomber", area.miniboss_id])
 	return order
 
 func farm_counts(area_id: StringName) -> Dictionary:
@@ -137,11 +159,11 @@ static func _area_definitions() -> Array[AreaDefinition]:
 	for index: int in AREA_IDS.size():
 		var area_name := _AREA_NAMES[index] if index < _AREA_NAMES.size() else "Reserved Area %02d" % (index + 1)
 		var area := AreaDefinition.create(AREA_IDS[index], index, index == 0, area_name)
-		if index >= 3:
+		if index >= _AREA_NAMES.size():
 			result.append(area)
 			continue
-		area.rank_gate = &"base"
-		area.level_min = maxi(1, index * 10)
+		area.rank_gate = _rank_gate(index)
+		area.level_min = _min_level(index)
 		area.level_max = 10 + index * 10
 		area.unlock_requires_area_id = &"" if index == 0 else AREA_IDS[index - 1]
 		area.unlock_min_level = area.level_min
@@ -153,7 +175,7 @@ static func _area_definitions() -> Array[AreaDefinition]:
 		area.new_archetype_id = _NEW[index]
 		area.previous_archetype_id = _PREV[index]
 		area.composition_rule_id = &"area_01_stock" if index == 0 else StringName("area_%02d_formula" % (index + 1))
-		area.item_tier_rule = _T1_RULE.duplicate(true)
+		area.item_tier_rule = _tier_rule(index)
 		area.hp_mult_bps = _HP[index]
 		area.atk_mult_bps = _ATK[index]
 		area.def_add = _DEF[index]
@@ -162,6 +184,18 @@ static func _area_definitions() -> Array[AreaDefinition]:
 		area.enemy_cap = _CAP[index]
 		area.boss_id = _BOSSES[index]
 		area.boss_display_name = _BOSS_NAMES[index]
+		if area.id == _CINDER_AREA:
+			area.miniboss_id = _CINDER_MINIBOSS
+			area.miniboss_wave = _CINDER_MINIBOSS_WAVE
 		area.populated = true
 		result.append(area)
 	return result
+
+static func _rank_gate(index: int) -> StringName:
+	return AttributeAllocation.BASE if index < _BASE_AREA_COUNT else AttributeAllocation.RANK_1
+
+static func _min_level(index: int) -> int:
+	return maxi(1, index * 10)
+
+static func _tier_rule(index: int) -> Array[Dictionary]:
+	return [{"from_wave": 1, "tier": 1 if index < _BASE_AREA_COUNT else 2}]

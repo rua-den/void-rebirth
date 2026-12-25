@@ -51,7 +51,7 @@ func entries(run: ConquestRun, rng: RandomNumberGenerator) -> Array[WaveEntry]:
 		return WaveSchedule.build_boss(run.wave, rng) if is_stock() else boss_entries(run.wave)
 	if is_stock():
 		return WaveSchedule.build_ordinary(area.farm_wave if run.farm else run.wave, run.cycle, rng)
-	return ordinary_entries(run.wave, run.cycle)
+	return ordinary_entries(area.farm_wave if run.farm else run.wave, run.cycle)
 
 
 ## Typed stat rows of a wave-scaled or enraged enemy.
