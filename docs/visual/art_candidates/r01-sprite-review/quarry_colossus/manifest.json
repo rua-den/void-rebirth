@@ -1,0 +1,493 @@
+{
+  "actor": "quarry_colossus",
+  "status": "REVIEW_ONLY",
+  "source_base": "44e17ebeb173dcbf15f5d1c3fda150c5f479ac0b",
+  "art": "R01",
+  "role_height_px": 210,
+  "neutral_body_height_excluding_handheld_props": 210,
+  "stock_scene": "game/presentation/enemies/scenes/colossus.tscn",
+  "original_pivot": [
+    181,
+    355
+  ],
+  "candidate_feet_pivot": [
+    256,
+    404
+  ],
+  "mirror": "once on node",
+  "registration": "Original R01 height and neutral feet pivot; provisional non-rest frames use visible projected mass and horizontal centroid. No frame stretching. Independent gait/contact review remains required.",
+  "native_fit": {
+    "status": "ISOLATED_RENDER_ONLY",
+    "engine": "Godot 4.8.stable.official.6b1d9928d",
+    "backend": "Linux GL Compatibility / llvmpipe",
+    "receipt": {
+      "actor": "quarry_colossus",
+      "actual_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "checks": [
+        {
+          "clip": "idle",
+          "duration": 2.4,
+          "native_frames": 72,
+          "source_keys": 2
+        },
+        {
+          "clip": "walk",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 4
+        },
+        {
+          "clip": "attack",
+          "duration": 0.7,
+          "native_frames": 21,
+          "source_keys": 3
+        },
+        {
+          "clip": "hurt",
+          "duration": 0.26,
+          "native_frames": 8,
+          "source_keys": 3
+        },
+        {
+          "clip": "death",
+          "duration": 1.8,
+          "native_frames": 54,
+          "source_keys": 3
+        },
+        {
+          "clip": "windup",
+          "duration": 1,
+          "native_frames": 30,
+          "source_keys": 2
+        }
+      ],
+      "rendered_native_frames": 215
+    },
+    "note": "Both orientations loaded from this atlas using AnimatedSprite2D. Full combat, rig contact, gameplay timing, Windows/A1000 and owner acceptance NOT_RUN."
+  },
+  "runtime_integration": "NOT_RUN",
+  "source_frame_count": 13,
+  "expected_frame_count": 13,
+  "missing": [],
+  "clips": {
+    "idle": {
+      "source_keys": [
+        "idle_a",
+        "idle_b"
+      ],
+      "source_key_coverage": true,
+      "loop": true,
+      "source_clip_seconds": 2.4,
+      "timing_note": "phase preview only; keep live scene timing and walk distance authority"
+    },
+    "walk": {
+      "source_keys": [
+        "walk_a",
+        "walk_b",
+        "walk_c",
+        "walk_d"
+      ],
+      "source_key_coverage": true,
+      "loop": true,
+      "source_clip_seconds": 1,
+      "timing_note": "phase preview only; keep live scene timing and walk distance authority"
+    },
+    "attack": {
+      "source_keys": [
+        "attack_load",
+        "attack_contact",
+        "attack_settle"
+      ],
+      "source_key_coverage": true,
+      "loop": false,
+      "source_clip_seconds": 0.7,
+      "timing_note": "phase preview only; keep live scene timing and walk distance authority"
+    },
+    "hurt": {
+      "source_keys": [
+        "idle_a",
+        "hurt",
+        "idle_a"
+      ],
+      "source_key_coverage": true,
+      "loop": false,
+      "source_clip_seconds": 0.26,
+      "timing_note": "phase preview only; keep live scene timing and walk distance authority"
+    },
+    "death": {
+      "source_keys": [
+        "idle_a",
+        "death_a",
+        "death_b"
+      ],
+      "source_key_coverage": true,
+      "loop": false,
+      "source_clip_seconds": 1.8,
+      "timing_note": "phase preview only; keep live scene timing and walk distance authority"
+    },
+    "windup": {
+      "source_keys": [
+        "idle_a",
+        "windup"
+      ],
+      "source_key_coverage": true,
+      "loop": false,
+      "source_clip_seconds": 1,
+      "timing_note": "phase preview only; keep live scene timing and walk distance authority"
+    }
+  },
+  "frames": {
+    "idle_a": {
+      "source": "existing_r01_master",
+      "source_path": "assets/review/r01/enemies.png",
+      "sha256_original_cell_or_source": "184f30ceb136de8ecfef60a772efc8ae190b26dd2ec808964a7a711c9548e40d",
+      "git_blob": "13fa6d7d53bc3bbe8c758255438eb58ea7d49825",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        29,
+        73,
+        355,
+        356
+      ],
+      "cell": [
+        0,
+        0,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        143,
+        195,
+        242,
+        210
+      ],
+      "uniform_scale": 0.7420495,
+      "actual_rgba_hash": "80fe3a50d57445043a2127704e3e5bc04ece30aa2ac1091c15a5194046e7141a"
+    },
+    "idle_b": {
+      "source": "ImageGen",
+      "source_path": "source/idle_b.png",
+      "sha256_original_cell_or_source": "6d53cc3829e62bfb353e82ca1932621c5756921ee132844e53f79b0dcb74397c",
+      "git_blob": "6ba23d5d6ef438b464d66aa8367ee0782e2c901a",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        92,
+        119,
+        1161,
+        1147
+      ],
+      "cell": [
+        512,
+        0,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        144,
+        173,
+        241,
+        232
+      ],
+      "uniform_scale": 0.2252221,
+      "actual_rgba_hash": "d9f8ffe702e57ff192479ef1fc68336d5a5337e884df52253d1260c6e5b89fdb"
+    },
+    "walk_a": {
+      "source": "ImageGen",
+      "source_path": "source/walk_a.png",
+      "sha256_original_cell_or_source": "a69baf6d4a7e0c09809563bec648f39b7be478563c99b85b863b70d572ec941f",
+      "git_blob": "1ba6c52eaf51adf0c694b4de90476e5652c50c64",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        34,
+        168,
+        1238,
+        1084
+      ],
+      "cell": [
+        1024,
+        0,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        118,
+        186,
+        287,
+        219
+      ],
+      "uniform_scale": 0.2387845,
+      "actual_rgba_hash": "94ddbb5929c12081b0181b4f3409854b057c1a53885fd4d1037a3c53609f1860"
+    },
+    "walk_b": {
+      "source": "ImageGen",
+      "source_path": "source/walk_b.png",
+      "sha256_original_cell_or_source": "c7a302e93cf6dc2b8d4b9e5001f49780ef33f57050a47095ba3d09bc3bba044e",
+      "git_blob": "7107278d5097b5bf5dff259bbdb88ab52c6e3255",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        41,
+        133,
+        1224,
+        1096
+      ],
+      "cell": [
+        1536,
+        0,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        124,
+        174,
+        284,
+        231
+      ],
+      "uniform_scale": 0.2399454,
+      "actual_rgba_hash": "365838b4aa04592e214f96dd873a9f44c785df1079ae063a7dcc6326051cf132"
+    },
+    "walk_c": {
+      "source": "ImageGen",
+      "source_path": "source/walk_c.png",
+      "sha256_original_cell_or_source": "4e32cff3d92bc1a64ae3e404d09e1e63af2c7029c14aa40c9059b9323265d767",
+      "git_blob": "ec8cc1f3975be9113929cc216dcdac4f9a35d90a",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        35,
+        99,
+        1223,
+        1110
+      ],
+      "cell": [
+        0,
+        512,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        128,
+        173,
+        273,
+        232
+      ],
+      "uniform_scale": 0.2295063,
+      "actual_rgba_hash": "2736121a3c0cf18fb1d6bf24f66db2d39b2124fc51824d0aeb198d4769054b30"
+    },
+    "walk_d": {
+      "source": "ImageGen",
+      "source_path": "source/walk_d.png",
+      "sha256_original_cell_or_source": "59eb21cf046c51012093a67f7b0109153540e6ca0d494479f4940b518c28c81a",
+      "git_blob": "ce65680a828327cbc202f8ead68c7723bb4ca90c",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        45,
+        98,
+        1215,
+        1131
+      ],
+      "cell": [
+        512,
+        512,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        125,
+        162,
+        275,
+        243
+      ],
+      "uniform_scale": 0.2348947,
+      "actual_rgba_hash": "344aeb45f840dcffcc3e4ff2b5a65bfc70a24a1c72edeab75fc35970c96d63ba"
+    },
+    "attack_load": {
+      "source": "ImageGen",
+      "source_path": "source/attack_load.png",
+      "sha256_original_cell_or_source": "a1ca55f0fdff5bfe583eb6376ec477e0ce528ddd89cf829dff20f919eb812b46",
+      "git_blob": "db72a9d50ca451fc6561b309b0f8c6a1068c0204",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        11,
+        114,
+        1175,
+        1137
+      ],
+      "cell": [
+        1024,
+        512,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        110,
+        155,
+        285,
+        250
+      ],
+      "uniform_scale": 0.2447482,
+      "actual_rgba_hash": "c8fc3e3be73128f3d05123b103950ba7233e57e86dbbc7151a304e635347ce10"
+    },
+    "attack_contact": {
+      "source": "ImageGen",
+      "source_path": "source/attack_contact.png",
+      "sha256_original_cell_or_source": "17e367a0c2b1fdcd2dd3c71dcc74ece71be5a10a1501321ae05a63ce1f537d0b",
+      "git_blob": "e92c721d0bb7a390b0f58713528b85b06cb41828",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        31,
+        272,
+        1238,
+        1012
+      ],
+      "cell": [
+        1536,
+        512,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        114,
+        202,
+        331,
+        203
+      ],
+      "uniform_scale": 0.2741458,
+      "actual_rgba_hash": "150188e530e147b2dacd1cc40caa5e01d844ac265205d999d2e58fbf5ab63568"
+    },
+    "attack_settle": {
+      "source": "ImageGen",
+      "source_path": "source/attack_settle.png",
+      "sha256_original_cell_or_source": "87fb62c484f7645408b6b8c8952ef58950bd1ba640fd6962f92f51e11ac88ad5",
+      "git_blob": "7a2e72dde43acbb6bd3cd05d8aa1e93dd171199b",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        96,
+        235,
+        1194,
+        1123
+      ],
+      "cell": [
+        0,
+        1024,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        132,
+        189,
+        267,
+        216
+      ],
+      "uniform_scale": 0.2429967,
+      "actual_rgba_hash": "01d580817947228ee6c5b0917c1820d84edf871c7a72dbefc86d3fcd95933e42"
+    },
+    "hurt": {
+      "source": "ImageGen",
+      "source_path": "source/hurt.png",
+      "sha256_original_cell_or_source": "1ad3831c61455118bdd91dd0fb674aff1bc86f076add06d562ed2a55e153ac83",
+      "git_blob": "b6960e6ceaca6db89137725ef32b487c93cb197f",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        66,
+        118,
+        1131,
+        1154
+      ],
+      "cell": [
+        512,
+        1024,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        137,
+        160,
+        252,
+        245
+      ],
+      "uniform_scale": 0.2362105,
+      "actual_rgba_hash": "713e1f9628654f2f44eface2ce78e9a88f18636d8f0344b9796dfabd05853c0e"
+    },
+    "death_a": {
+      "source": "ImageGen",
+      "source_path": "source/death_a.png",
+      "sha256_original_cell_or_source": "169f483970d70af4ec1b790bc3b7e65d03828ae21e71753ac082b180dae663bf",
+      "git_blob": "caf21f7b33f674c5986255b3fba8a08e0e5bacd8",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        60,
+        251,
+        1210,
+        1099
+      ],
+      "cell": [
+        1024,
+        1024,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        123,
+        192,
+        288,
+        213
+      ],
+      "uniform_scale": 0.2506508,
+      "actual_rgba_hash": "a28836599fb0fd18205f8791c776ee2837054b8e6e37d0ae03ade030bbd7e5f5"
+    },
+    "death_b": {
+      "source": "ImageGen",
+      "source_path": "source/death_b.png",
+      "sha256_original_cell_or_source": "705cca2153a09fa4f8da8ca98527299d5fcc37541f51aa049cd6cb88c32280d6",
+      "git_blob": "0243ce24e217262fa535858b12acf5381c21db04",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        65,
+        110,
+        1710,
+        802
+      ],
+      "cell": [
+        1536,
+        1024,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        51,
+        238,
+        398,
+        167
+      ],
+      "uniform_scale": 0.2416493,
+      "actual_rgba_hash": "b56fed07b9db1a0d111bfddb7da43752067e8c21ca595069bc268578c1f4f7ea"
+    },
+    "windup": {
+      "source": "ImageGen",
+      "source_path": "source/windup.png",
+      "sha256_original_cell_or_source": "3aa871c1825c92db80a63b82bc380b207adec764620220872215a9d5ceee1282",
+      "git_blob": "8361ad23a8ad3720fadcd460cec1982d325a7863",
+      "master_cell_index": 7,
+      "cutout_alpha32_bbox": [
+        54,
+        6,
+        1236,
+        1228
+      ],
+      "cell": [
+        0,
+        1536,
+        512,
+        512
+      ],
+      "opaque_extent_in_cell": [
+        141,
+        151,
+        245,
+        254
+      ],
+      "uniform_scale": 0.207462,
+      "actual_rgba_hash": "6761fbf92eb3f3b9324e6bc4d33ebcf406523502d0071249a777f92e431de41f"
+    }
+  },
+  "atlas_sha256": "9ed588b90a126453b4de2ba7677b9bd196155ecb82b325148488a8c4c4597a98"
+}
