@@ -394,3 +394,42 @@ func test_typed_wand_flights_use_existing_reduced_pool_budget() -> void:
 	assert_lte(_fx.live_count(), _fx.effective_capacity())
 	_fx.clear()
 	assert_eq(_fx.live_count(), 0)
+
+
+func test_scoped_miss_retires_one_enemy_tide_orb_without_clearing_other_guided_flights() -> void:
+	_fx.set_scope(1, &"c1", 1)
+	var orb := _typed_wand_release(41, 112, 140, 187)
+	orb.merge({"actor_id": 2, "target_id": 1, "action_def_id": &"v101_abbess_of_tides_attack"}, true)
+	orb.trajectory["guidance"] = ActionDef.TRACK_LOCKED_TARGET
+	var wand := _typed_wand_release(42, 112, 140, 187)
+	wand.trajectory["guidance"] = ActionDef.TRACK_LOCKED_TARGET
+	_fx.sample_typed_flights(112)
+	assert_eq(_fx.apply_events(FxTestRows.rows([orb, wand])), 2)
+	# Sampling without a new segment is legal during interpolation; it is not a cancellation.
+	_fx.sample_typed_flights(113, 0.85)
+	assert_eq(_active_typed_bolts().size(), 2)
+	# Terminal event references the released shot, not the killer or a new visual action.
+	var miss := SimEvent.create(SimEvent.ACTION_MISSED, 43, 114, ActorRef.create(1, 2),
+		ActorRef.create(1, 1), 0, 1, &"c1")
+	miss.typed = true
+	miss.delivery_kind = ActionDef.PROJECTILE
+	miss.action_def_id = &"v101_abbess_of_tides_attack"
+	miss.action_sequence = 41
+	miss.miss_reason = &"source_retired"
+	var result := StepResult.new()
+	result.tick = 114
+	result.generation = 1
+	result.attempt_id = 1
+	result.character_id = &"c1"
+	result.events.append(miss)
+	# Scope survives a boss-to-Farm transition; the source is absent from the current snapshot.
+	var rows := CombatVisualProjection.resolved_events(result, {1: Vector2.ZERO}, {2: Vector2(90, 0)})
+	assert_eq(rows.size(), 1)
+	assert_eq(_fx.apply_events(rows), 1)
+	_fx.sample_typed_flights(115, 1.0)
+	var remaining := _active_typed_bolts()
+	assert_eq(remaining.size(), 1)
+	if remaining.size() == 1:
+		assert_eq(remaining[0].action_instance_id, 42, "A different caster's guided shot must persist.")
+	assert_eq(_fx.count_kind(FxEffect.Kind.NUMBER), 0)
+	assert_eq(_fx.count_kind(FxEffect.Kind.ARCANE_IMPACT), 0)

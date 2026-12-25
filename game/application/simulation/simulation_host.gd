@@ -44,6 +44,8 @@ var _sorted_ids_cache: Array[int] = []
 var _sorted_ids_dirty: bool = true
 var _pending_stat_changes: Array[StatChangeCommand] = []
 var _pending_boundary_actions: Array[Dictionary] = []
+## Detached terminal identities from explicit removal between host steps, bounded by live flights.
+var _pending_source_retirements: Array[ActionInstance] = []
 var _sources: Array[IntentSource] = []
 # Attempt-wide contract: legacy AttackPhase and typed scheduler/delivery are mutually exclusive.
 var _typed_attempt: bool = false
@@ -136,6 +138,7 @@ func stop() -> void:
 	_pending_attack_actors.clear()
 	_pending_stat_changes.clear()
 	_pending_boundary_actions.clear()
+	_pending_source_retirements.clear()
 	_sources.clear()
 	_bound_actions.clear()
 	_normal_actions.clear()
@@ -157,7 +160,8 @@ func bookkeeping_sizes() -> Dictionary:
 		"typed_release_sources": _delivery.retained_source_count() if _delivery != null else 0,
 		"typed_flights": _delivery.flight_count() if _delivery != null else 0,
 		"last_sequence": _last_sequence.size(),
-		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size() + _pending_boundary_actions.size(),
+		"pending": _pending_moves.size() + _pending_attacks.size() + _pending_stat_changes.size()
+			+ _pending_boundary_actions.size() + _pending_source_retirements.size(),
 	}
 
 
@@ -361,7 +365,7 @@ func remove_actor(ref: ActorRef) -> bool:
 	_combatants.erase(ref.actor_id)
 	_sorted_ids_dirty = true
 	_last_sequence.erase(ref.actor_id)
-	_forget_typed_actor(ref)
+	_pending_source_retirements.append_array(_forget_typed_actor(ref))
 	return true
 
 
@@ -1232,10 +1236,11 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 	return event
 
 
-func _forget_typed_actor(actor: ActorRef) -> void:
+func _forget_typed_actor(actor: ActorRef) -> Array[ActionInstance]:
+	var cancelled: Array[ActionInstance] = []
 	if _typed_attempt:
 		_scheduler.forget_actor(actor)
-		_delivery.forget_source(actor)
+		cancelled = _delivery.forget_source(actor)
 		_autocast.forget_actor(actor)
 		_bound_actions.erase(actor.actor_id)
 		_normal_actions.erase(actor.actor_id)
@@ -1244,6 +1249,7 @@ func _forget_typed_actor(actor: ActorRef) -> void:
 		for index: int in range(_landed_statuses.size() - 1, -1, -1):
 			if _landed_statuses[index].actor_id == actor.actor_id:
 				_landed_statuses.remove_at(index)
+	return cancelled
 
 
 func _phase_commands(result: StepResult) -> void:
@@ -1262,6 +1268,8 @@ func _phase_commands(result: StepResult) -> void:
 			if change.accepted and command.typed_normal_action != null:
 				var definitions: Dictionary = _bound_actions[command.actor.actor_id]
 				definitions[command.typed_normal_action.action_id] = command.typed_normal_action
+				# The hold-range controller consumes the same committed normal cadence.
+				combatant.attack_interval_ticks = command.typed_normal_action.cooldown_ticks
 		else:
 			change = combatant.state.change_stat_inputs(command.level, command.contributions)
 		if not change.accepted:
@@ -1411,6 +1419,8 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 	for id: int in _sorted_ids():
 		states.append((_combatants[id] as Combatant).state)
 	var bursting: Array[Combatant] = []
+	var cancelled: Array[ActionInstance] = _pending_source_retirements.duplicate()
+	_pending_source_retirements.clear()
 	for death: DeathEvent in ActorCombatState.resolve_deaths(states, _tick, _next_event_id):
 		var event := SimEvent.create(SimEvent.ACTOR_DIED, death.event_id, death.tick, death.actor,
 			ActorRef.none(), 0, _attempt_id, _character_id)
@@ -1435,8 +1445,13 @@ func _phase_deaths(result: StepResult, lethal: Dictionary[int, W2KillCandidate])
 		_combatants.erase(death.actor.actor_id)
 		_sorted_ids_dirty = true
 		_last_sequence.erase(death.actor.actor_id)
-		_forget_typed_actor(death.actor)
+		cancelled.append_array(_forget_typed_actor(death.actor))
 	if _typed_attempt:
+		# Death events have preassigned consecutive IDs. Publish retirement
+		# terminals after that batch, never interleave and reuse an event ID.
+		cancelled.sort_custom(ActionInstance.before)
+		for action: ActionInstance in cancelled:
+			_emit_action_event(result, SimEvent.ACTION_MISSED, action).miss_reason = ActionDelivery.SOURCE_RETIRED
 		_phase_death_impacts(result, bursting)
 	if _dispatch_depth == 1:
 		_retired_w2_player = null if ambiguous else retired

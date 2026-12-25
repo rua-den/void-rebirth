@@ -35,7 +35,7 @@ func after_each() -> void:
 
 
 func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZERO,
-		seed_value: int = 11) -> void:
+		seed_value: int = 11, hero_attack: int = 1, hero_range: float = 30.0) -> void:
 	var content := AreaRunContent.for_area(AREA)
 	assert_not_null(content)
 	var diag := ValidationResult.new()
@@ -43,7 +43,7 @@ func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZER
 	assert_true(session.start(1, seed_value, diag, HERO, content.enemy_builder), diag.summary())
 	session.spawner().elites.chance_bps = StatRegistry.BPS
 	session.spawner().elites.affix_pool = [EliteAffixes.ARMORED]
-	var stats := StatBlock.create(1000000, 1, 0)
+	var stats := StatBlock.create(1000000, hero_attack, 0)
 	stats.move_speed = 600.0
 	stats.attack_speed = StatRegistry.BPS
 	stats.cast_speed = StatRegistry.BPS
@@ -52,7 +52,7 @@ func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZER
 	action.action_id = &"fixture_attack"
 	action.cooldown_group = action.action_id
 	action.origin_family_id = &"sword"
-	action.range_units = 30.0
+	action.range_units = hero_range
 	var spawn := ActorSpawn.new()
 	spawn.profile = ClassStatProfile.create(&"fixture", &"w1", stats, StatBlock.new())
 	spawn.character_id = HERO
@@ -142,7 +142,7 @@ func test_totem_is_passive_and_pulse_at_120_clamps_friendly_living_hp_only() -> 
 	assert_eq(AreaBossContent.heal_radius(TOTEM), 120.0)
 	assert_eq(session.host().submit_attack(AttackIntent.create(1, totem.actor.actor, player)),
 		IntentRejection.INVALID_PAYLOAD)
-	var near := _receiver(&"near", Vector2(120, 0))
+	var near := _receiver(TOTEM, Vector2(120, 0))
 	var far := _receiver(&"far", Vector2(121, 0))
 	var boss := _receiver(BOSS, Vector2(0, 120))
 	var full := _receiver(&"full", Vector2(-120, 0))
@@ -181,6 +181,9 @@ func test_totem_is_passive_and_pulse_at_120_clamps_friendly_living_hp_only() -> 
 	assert_eq(_find_events(SimEvent.FRIENDLY_HEAL_PULSE, HEAL).size(), 2)
 	assert_eq(_bodies(TOTEM)[0].actor.position, Vector2.ZERO)
 	assert_true(_find_events(SimEvent.ACTION_STARTED, &"v101_totem_attack").is_empty())
+	_damage(totem.actor.actor, session.host().actor_state(totem.actor.actor).hp())
+	_step(120)
+	assert_eq(_find_events(SimEvent.FRIENDLY_HEAL_PULSE, HEAL).size(), 2, "A dead support never pulses.")
 
 
 func test_pulse_support_priority_breaks_sticky_selection_but_never_exceeds_reach() -> void:
@@ -202,3 +205,286 @@ func test_scheduled_support_placement_is_far_from_player_but_melee_reachable() -
 	_step(121)
 	assert_eq(_bodies(TOTEM)[0].actor.position, support.actor.position)
 	assert_eq(_find_events(SimEvent.FRIENDLY_HEAL_PULSE, HEAL).size(), 1)
+
+
+func test_real_idle_melee_reaches_and_kills_only_stationary_support() -> void:
+	_open(3, [_entry(3, 0, TOTEM, Vector2.INF)], Vector2.ZERO, 11, 250)
+	var support := _bodies(TOTEM)[0].actor.actor
+	assert_true(session.bind_player_source(WarriorController.create(player)))
+	for index: int in 240:
+		_step()
+		if session.host().actor_state(support) == null:
+			break
+	assert_null(session.host().actor_state(support))
+	assert_eq(director.run.phase, ConquestRun.Phase.INTERMISSION)
+	var credited := false
+	for event: SimEvent in _find_events(SimEvent.ATTACK_HIT, &"fixture_attack"):
+		credited = credited or (event.other_actor.equals(support) and event.killed)
+	assert_true(credited, "Actual idle source, movement and scheduler killed the reachable support.")
+
+
+func test_bell_warning_and_undertow_line_can_be_evaded_and_slow_only_on_hit() -> void:
+	_open(8, [_entry(8, 0, &"bell_ringer", Vector2(40, 0))])
+	_step()
+	var bells := _find_events(SimEvent.ACTION_STARTED, &"v101_bell_ringer_attack")
+	assert_eq(bells.size(), 1)
+	assert_eq(bells[0].area_impact_tick - bells[0].tick, 45)
+	assert_eq(bells[0].area_shape.kind, ImpactShape.Kind.CIRCLE)
+	_move_player(Vector2(-180, 0), 25)
+	_step(20)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, &"v101_bell_ringer_attack").is_empty())
+	director.detach()
+	director = null
+	session.dispose()
+	session = null
+	events.clear()
+	sequence = 0
+	_open(12, [_entry(12, 0, &"undertow", Vector2(150, 0))])
+	_step(2)
+	var lines := _find_events(SimEvent.ACTION_STARTED, &"v101_undertow_attack")
+	assert_eq(lines.size(), 1)
+	var first := lines[0]
+	assert_eq(first.area_shape.kind, ImpactShape.Kind.LINE)
+	assert_eq(first.area_impact_tick - first.tick, 40)
+	_move_player(Vector2(0, 90), 9)
+	_step(33)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, &"v101_undertow_attack").is_empty())
+	assert_false(session.host().actor_statuses(player).has(StatusDef.SLOW))
+	_move_player(Vector2.ZERO, 9)
+	for tick: int in 300:
+		_step()
+		if session.host().actor_statuses(player).has(StatusDef.SLOW):
+			break
+	assert_true(session.host().actor_statuses(player).has(StatusDef.SLOW))
+	if session.host().actor_statuses(player).has(StatusDef.SLOW):
+		assert_eq(session.host().actor_statuses(player)[StatusDef.SLOW].magnitude_bps, 2000)
+
+
+func test_prior_alternates_guard_and_bells_without_boss_credit() -> void:
+	_open(10, [_entry(10, 0, &"drowned_prior", Vector2(40, 0))])
+	_step(410)
+	var guards := _find_events(SimEvent.ACTION_STARTED, &"v101_drowned_prior_guard")
+	var bells := _find_events(SimEvent.ACTION_STARTED, &"v101_drowned_prior_bell")
+	assert_gte(guards.size(), 1)
+	assert_gte(bells.size(), 1)
+	assert_lt(guards[0].tick, bells[0].tick)
+	var supports := _bodies(TOTEM)
+	assert_eq(supports.size(), 1)
+	assert_true(director.reward_metadata(supports[0].actor.actor).is_empty())
+	assert_eq(supports[0].elite_affix, &"")
+	assert_false(director.run.conquered())
+	assert_eq(director.reward_metadata(_bodies(&"drowned_prior")[0].actor.actor).profile_id, &"drowned_prior")
+
+
+func test_abbess_toll_live_cap_phase_and_tidal_warning_cleanup() -> void:
+	_open(21, [])
+	for index: int in 960:
+		_step()
+		if _bodies(TOTEM).size() == 2:
+			break
+	var supports := _bodies(TOTEM)
+	assert_eq(supports.size(), 2)
+	if supports.size() != 2:
+		return
+	assert_eq(director.boss_driver.phase(), 1)
+	for support: CombatantSnapshot in supports:
+		assert_gte(support.actor.position.length(), 200.0)
+		assert_lte(support.actor.position.length(), 220.0)
+		assert_true(director.reward_metadata(support.actor.actor).is_empty())
+		assert_eq(support.elite_affix, &"")
+	assert_ne(supports[0].actor.position, supports[1].actor.position)
+	assert_gt(_find_events(SimEvent.ACTION_STARTED, ORB).size(), 0)
+	var boss := _bodies(BOSS)[0].actor.actor
+	var removed := supports[0].actor.actor
+	var retained := supports[1].actor.actor
+	_damage(removed, session.host().actor_state(removed).hp())
+	for index: int in 960:
+		_step()
+		assert_lte(_bodies(TOTEM).size(), 2)
+		if _bodies(TOTEM).size() == 2:
+			break
+	assert_eq(_bodies(TOTEM).size(), 2)
+	assert_null(session.host().actor_state(removed))
+	assert_not_null(session.host().actor_state(retained))
+	var bhp := session.host().actor_state(boss).hp()
+	var bmax := session.host().actor_state(boss).max_hp()
+	_damage(boss, bhp - floori(bmax * 0.50))
+	_step()
+	assert_eq(director.boss_driver.phase(), 2)
+	var phase_two_tick := session.host().tick()
+	for index: int in 660:
+		_step()
+		if not _find_events(SimEvent.ACTION_STARTED, TIDE).is_empty():
+			break
+	var tide := _find_events(SimEvent.ACTION_STARTED, TIDE)
+	assert_eq(tide.size(), 1)
+	if tide.size() != 1:
+		return
+	var warning := tide[0]
+	assert_eq(warning.area_impact_tick - warning.tick, 50)
+	assert_eq(warning.area_shape.kind, ImpactShape.Kind.LINE)
+	assert_eq(warning.area_shape.width, 80.0)
+	assert_eq(warning.area_shape.range_units, 1200.0)
+	assert_true(warning.area_shape.contains(Vector2(599, warning.area_shape.center.y + 40.0)))
+	assert_false(warning.area_shape.contains(Vector2(599, warning.area_shape.center.y + 41.0)))
+	assert_eq(session.host().actor_snapshot(boss).attack_interval_ticks, 70)
+	var previous := -1
+	var faster := false
+	for orb: SimEvent in _find_events(SimEvent.ACTION_STARTED, ORB):
+		if orb.tick < phase_two_tick:
+			continue
+		if previous >= 0:
+			faster = faster or orb.tick - previous == 70
+		previous = orb.tick
+	assert_true(faster, "Actual phase-two orb cadence reaches 70 ticks when uninterrupted.")
+	_move_player(Vector2(0, warning.area_shape.center.y + 90.0), 12)
+	_step(40)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, TIDE).is_empty())
+	var pulse_count := _find_events(SimEvent.FRIENDLY_HEAL_PULSE, HEAL).size()
+	var orb_hit_count := _find_events(SimEvent.ATTACK_HIT, ORB).size()
+	_damage(boss, session.host().actor_state(boss).hp())
+	_step(150)
+	assert_true(director.run.conquered())
+	assert_eq(session.host().actor_count(Combatant.Team.ENEMY), 0)
+	assert_eq(session.spawner().pending_count(), 0)
+	assert_eq(_find_events(SimEvent.FRIENDLY_HEAL_PULSE, HEAL).size(), pulse_count)
+	assert_eq(_find_events(SimEvent.ATTACK_HIT, ORB).size(), orb_hit_count)
+
+
+func test_bounded_guidance_commits_heading_after_thirty_ticks() -> void:
+	var orb := AreaBossContent.spawn(BOSS, Vector2.ZERO, 1).action_definitions[0]
+	assert_eq(orb.projectile_guidance_ticks, 30)
+	assert_true(orb.projectile_ends_with_source)
+	assert_true(orb.validate().is_valid())
+	var stats := StatBlock.create(1000, 10, 0)
+	stats.projectile_speed = StatRegistry.BPS
+	var action := ActionInstance.pending(ActorRef.create(1, 2), ActorRef.create(1, 1), orb)
+	action.release_origin = Vector2.ZERO
+	action.release_target = Vector2(220, 0)
+	action.release_tick = 0
+	action.source_stats = stats
+	var flight := ActionFlight.create(action, Combatant.Team.ENEMY)
+	assert_not_null(flight)
+	for index: int in range(1, 31):
+		assert_false(flight.step_selected_target(index, Vector2(220, float(index) * 4.0)).is_finite())
+	var prior_heading := flight.travel_direction_at(30)
+	var prior_center := flight.guided_segment()[1]
+	assert_false(flight.step_selected_target(31, Vector2(220, -200)).is_finite())
+	assert_almost_eq(flight.travel_direction_at(31).dot(prior_heading), 1.0, EPS)
+	assert_almost_eq(flight.guided_segment()[1].distance_to(prior_center), 4.0, EPS)
+
+
+func test_real_idle_melee_retargets_and_kills_a_bell_toll_summon() -> void:
+	_open(21, [], Vector2.ZERO, 11, 250)
+	for index: int in 960:
+		_step()
+		if _bodies(TOTEM).size() == 2:
+			break
+	var supports := _bodies(TOTEM)
+	assert_eq(supports.size(), 2)
+	if supports.size() != 2:
+		return
+	var ids: Array[ActorRef] = [supports[0].actor.actor, supports[1].actor.actor]
+	assert_true(session.bind_player_source(WarriorController.create(player)))
+	var killed_support := false
+	for index: int in 300:
+		_step()
+		for ref: ActorRef in ids:
+			killed_support = killed_support or session.host().actor_state(ref) == null
+		if killed_support:
+			break
+	assert_true(killed_support, "Unassisted idle controller can reach and break the healing formation.")
+	assert_eq(_bodies(BOSS).size(), 1)
+
+
+func test_abbess_rank_one_enrage_uses_300_seconds_and_15_second_stacks() -> void:
+	_open(21, [])
+	var boss := _bodies(BOSS)[0].actor.actor
+	var state := session.host().actor_state(boss)
+	var base_magic: int = AreaBossContent.record(BOSS)["matk"]
+	@warning_ignore("integer_division")
+	var one_stack := base_magic * 1000 / StatRegistry.BPS
+	@warning_ignore("integer_division")
+	var two_stacks := base_magic * 2000 / StatRegistry.BPS
+	_step(14401)
+	assert_eq(state.final_stats().magic_atk, base_magic)
+	_step(3599)
+	assert_eq(session.host().tick(), 18000)
+	assert_eq(state.final_stats().magic_atk, base_magic)
+	_step()
+	assert_eq(state.final_stats().magic_atk, base_magic + one_stack)
+	_step(900)
+	assert_eq(state.final_stats().magic_atk, base_magic + two_stacks)
+
+
+func _wait_for_orb_release() -> SimEvent:
+	for index: int in 960:
+		_step()
+		var releases := _find_events(SimEvent.PROJECTILE_RELEASED, ORB)
+		if not releases.is_empty():
+			return releases.back()
+	assert_true(false, "Timed out waiting for a real guided projectile release.")
+	return null
+
+
+func _terminals_for(release: SimEvent) -> Array[SimEvent]:
+	var result: Array[SimEvent] = []
+	for event: SimEvent in events:
+		if event.type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and event.actor.equals(release.actor) \
+				and event.action_sequence == release.action_sequence and event.impact_index == release.impact_index:
+			result.append(event)
+	return result
+
+
+func test_lethal_player_normal_retires_inflight_orb_once_after_same_tick_deaths() -> void:
+	_open(21, [], Vector2.ZERO, 11, 200000, 300.0)
+	var release := _wait_for_orb_release()
+	assert_not_null(release)
+	if release == null:
+		return
+	var boss := _bodies(BOSS)[0].actor.actor
+	var dummy := _receiver(&"cleanup_dummy", Vector2(0, 200))
+	_damage(dummy, 1000)
+	assert_eq(session.host().submit_attack(AttackIntent.create(10000, player, boss)), &"")
+	_step()
+	assert_null(session.host().actor_state(boss), "Actual shared normal action killed Abbess.")
+	var terminals := _terminals_for(release)
+	assert_eq(terminals.size(), 1)
+	if terminals.size() != 1:
+		return
+	var terminal := terminals[0]
+	assert_eq(terminal.type, SimEvent.ACTION_MISSED)
+	assert_eq(terminal.miss_reason, ActionDelivery.SOURCE_RETIRED)
+	assert_eq(terminal.action_def_id, ORB)
+	assert_eq(terminal.tick, session.host().tick() - 1)
+	var previous := 0
+	var latest_death := 0
+	var death_count := 0
+	for event: SimEvent in events:
+		if event.tick != terminal.tick:
+			continue
+		assert_gt(event.event_id, previous)
+		previous = event.event_id
+		if event.type == SimEvent.ACTOR_DIED:
+			latest_death = event.event_id
+			death_count += 1
+	assert_eq(death_count, 2)
+	assert_gt(terminal.event_id, latest_death)
+	_step(120)
+	assert_eq(_terminals_for(release).size(), 1, "No later hit/duplicate miss from a retired source.")
+
+
+func test_missing_orb_target_resolves_once_then_source_cleanup_cannot_duplicate_it() -> void:
+	_open(21, [])
+	var release := _wait_for_orb_release()
+	assert_not_null(release)
+	if release == null:
+		return
+	assert_true(session.host().remove_actor(player))
+	_step()
+	var terminals := _terminals_for(release)
+	assert_eq(terminals.size(), 1)
+	if terminals.size() == 1:
+		assert_eq(terminals[0].type, SimEvent.ACTION_MISSED)
+	_step(120)
+	assert_eq(_terminals_for(release).size(), 1)

@@ -51,3 +51,9 @@ func test_menu_cards_name_the_new_areas() -> void:
 		add_child_autofree(card)
 		var titles: Array = card.find_children("*", "Label", true, false).map(func(n: Node) -> String: return (n as Label).text)
 		assert_has(titles, entry[1])
+
+
+func test_picker_drop_targets_match_the_shipped_tier_two_favored_slots() -> void:
+	assert_eq(Picker.favored_drop_names(&"area_04"), "Cinderforged Plate / Ashguard Greaves")
+	assert_eq(Picker.favored_drop_names(&"area_05"), "Tideward Helm / Drowned Rosary")
+	assert_eq(Picker.favored_drop_names(&"area_06"), "", "Reserved content never promises a drop.")
