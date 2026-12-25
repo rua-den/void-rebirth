@@ -24,3 +24,32 @@ Rust drops Tier II on waves 1–9 and Tier III from wave 10, including the boss 
 On the first integrated Rust build (runtime [draft checkpoint](https://github.com/rua-den/void-rebirth/commit/f560a05d34d57670948615113395950b14f94105)), the natural Lv55 mixed-kit Warrior, seed 11 / attempt 33, reached wave 21 from wave 1 and died 24,011 boss ticks later (400.18 s). Gearwright still had 38,729 of 130,000 HP. All 91,271 damage was from Whirl, with no ordinary sword contact on the boss. Whirl's observed noncritical application changed from 886 to 1,159 in Exposed; all 20 complete windows ran for 150 ticks without a new Gearwright attack. The character collected 4 Tier II and 8 Tier III items. This was a real failure, not evidence of acceptable pacing. A fresh wave-21-only diagnostic from the center *did* land normal/weapon hits on the same draft. Its much faster fight cannot substitute for the natural attempt.
 
 The first native 720p capture recorded five of six views; the stationary Turret never launched the required phase-I bolt at the centered Archer. A targeted red test reproduced zero launches and zero hits at distance 210. The Rust-only 220-unit range restores both; projectile travel cap and earlier-area behavior are unchanged. The final capture requires an actual phase-I projectile release, not a later-phase turret or a staged visual effect.
+
+
+A second trace replayed the original wave-1 start and stopped after 1,800 boss ticks. The hero entered near the center (radius 10), then reached the 220-unit patrol boundary; Gearwright stopped at radius 253.137. All 111 samples with Gearwright targeted were outside the Sword's real 30-unit reach, 108 at the patrol limit. This explained the Whirl-only damage without changing a class or attack range. A Gearwright-only, non-retreating 240-unit engagement disc uses the existing spacing controller and ordinary movement. The edge fixture now lands real normal attacks with Sword, Gloves, Dagger, Slingshot and Wand; all three short reaches failed before the correction.
+
+
+## Selected Rust pacing
+
+The [three full-path diagnostic rows](W8_BOSS_PILOTS.csv) keep seed, career, level, equipped slots and attempt fixed. The first row was blocked by spacing; the two subsequent clears are not interchangeable with it. The 130k reach-corrected boss fell in 60.35 s. At **250,000 HP / 160 physical attack**, the same player cleared in **113.03 s** (6,782 boss ticks), with a 79% HP floor. Only Gearwright's HP changes between those last two variants. Normal Sword damage, its equipped active and the two actual slotted class skills remain live. No shared attack stats or previous destinations were tuned.
+
+The selected pilot entered phase II at 149,786 HP, 49.17 s after the boss appeared. Seven Overheats produced seven complete 150-tick Exposed windows; none had a new boss attack or a Gearwright hit during the window. Observed noncritical Sword normal hit 846 outside versus 1,107 inside; attack multipliers apply before flat defense, not to the rounded final result. Boss Turrets reached four live actors, and exactly two phase Chargers entered. Across the run there were 12 single-contact hits and 25 resolved charge misses. The player received one paid boss receipt, 332 paid kills total, 1,841.70 XP and 13 admitted items. A single measured clear establishes the representative midpoint, not universal difficulty or a win guarantee.
+
+### Reproduce the natural controls
+
+Use Godot 4.8 Standard with pinned GUT 9.7.1; each output directory must be new. The default Rust matrix is five careers, levels 50 and 60, seeds 11 and 23. The matched midband comparison replaces only the equipped weapon and ring with actual qualifying Rust Tier III templates; the other six slots remain Abbey Tier II. Attribute allocation, learned ranks, two slotted actives where legal, attempt number and prior ordinary guarantee are deterministic. The earlier Abbey comparator banks one fewer earned area-clearing skill point without changing the actual learned or slotted skills.
+
+```sh
+python tools/bootstrap/measure_campaign.py /absolute/new/rust --engine /path/to/godot --area 6 --levels 50 60
+python tools/bootstrap/measure_campaign.py /absolute/new/rust-mid --engine /path/to/godot --area 6 --jobs warrior --levels 55 --seeds 11
+python tools/bootstrap/measure_campaign.py /absolute/new/rust-previous-kit --engine /path/to/godot --area 6 --jobs warrior --levels 55 --seeds 11 --gear abbey
+python tools/bootstrap/measure_campaign.py /absolute/new/abbey-control --engine /path/to/godot --area 5 --jobs warrior --levels 55 --seeds 11
+```
+
+Starting loadouts are legal synthetic comparison points, not proof of their complete acquisition histories. A separate earned-refit harness uses only items actually admitted on a real defeat and reopens the saved profile before retrying. The exact frozen matrix, comparison, refit and CI verdicts belong to the integration PR; preliminary rows are never counted twice.
+
+### Structure and verification limits
+
+Relative to W7 main, tracked `game/` files go from 763 to 771 (366 to 370 GDScript sources). New files hold Rust equipment, Rust dressing and silhouettes, and a small shared attachment helper. The existing simulation host grows from 1,389 to 1,419 nonblank lines and the action scheduler from 595 to 691: the scoped cost is swept, first-body contact and attack recovery, not a second damage engine. The existing delivery advances from 637 to 659, boss driver 257 to 274 and conquest director 393 to 404. Archer/Wand flight and the earlier Cinder dash keep their old behavior. Stock actor rigs remain the default. No new save schema, currencies, release/tag or physical device qualification.
+
+See the [native gallery](../visual/reviews/w8/runtime/README.md) for staged F5 imagery, distinct from the natural measurement. The Rust card shows two real tier pools; on a selected previously cleared area, **Challenge Boss** uses the existing boss-only attempt and never reissues its first-clear reward.

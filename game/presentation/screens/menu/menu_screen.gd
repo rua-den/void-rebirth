@@ -148,7 +148,8 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 		var choices := world_panel
 		if model.get("areas", []).size() >= 4:
 			choices = _scrolling_body(world_panel, "WorldScroll")
-		Areas.add_choices(choices, model, profile_ready, widgets, actions["select_area"])
+		var challenge: Callable = actions.get("challenge_boss", Callable()) if not show_picker and not inventory_open else Callable()
+		Areas.add_choices(choices, model, profile_ready, widgets, actions["select_area"], challenge)
 		_feature_selected_area(choices)
 		choices.add_child(_spacer())
 

@@ -137,6 +137,7 @@ func _run() -> void:
 		var stage := ""
 		var phase_hit := false
 		var orb_sequence := -1
+		var rivet_sequence := -1
 		for i in 5000:
 			if wave == 21 and (phase_hit or abbey or rust) and i % 20 == 0:
 				var hero := game.session.host().actor_state(game.director.player)
@@ -153,11 +154,17 @@ func _run() -> void:
 				await _shot("ordinary")
 				break
 			for event: SimEvent in result.events:
+				if rust and stage == "phase1" and rivet_sequence >= 0 and event.action_sequence == rivet_sequence and event.type in [SimEvent.ATTACK_HIT,SimEvent.ACTION_MISSED]:
+					# If the caster retires or the shot lands, wait for another real flight.
+					shot_at = -1
+					stage = ""
+					rivet_sequence = -1
 				if rust and wave == 21 and shot_at < 0 and game.director.boss_driver.phase() == 1 \
 						and event.type == SimEvent.PROJECTILE_RELEASED and event.action_def_id == &"v101_turret_attack" \
 						and not "phase1" in captures and _has_live(&"gearwright") and _has_live(&"turret"):
 					stage = "phase1"
-					shot_at = result.tick + 7
+					rivet_sequence = event.action_sequence
+					shot_at = result.tick + 22 # At 240 units/s the rivet clears the turret silhouette.
 				if abbey and wave == 21 and event.type == SimEvent.PROJECTILE_RELEASED and event.action_def_id == &"v101_abbess_of_tides_attack" and not "phase1" in captures and _has_live(&"totem"):
 					# The current authoritative projectile + the summoned healing source both matter.
 					orb_sequence = event.action_sequence
@@ -166,7 +173,11 @@ func _run() -> void:
 					continue
 				match String(event.action_def_id):
 					"v101_coal_warden_ash_strike", "v101_drowned_prior_bell", "v101_iron_bailiff_vent":
-						stage = "miniboss"
+						if not "miniboss" in captures:
+							stage = "miniboss"
+					"v101_iron_bailiff_charge":
+						if rust and wave == 10 and "miniboss" in captures:
+							stage = "charge"
 					"v101_ember_khan_charge":
 						if not "phase1" in captures:
 							stage = "phase1"
@@ -190,10 +201,12 @@ func _run() -> void:
 			if shot_at >= 0 and result.tick >= shot_at:
 				print("CAMPAIGN_CAPTURE area=", String(area), " wave=", wave, " tick=", result.tick, " stage=", stage)
 				await _shot(stage)
-				if stage != "phase1" and not (rust and stage == "phase2"):
+				if stage != "phase1" and not (rust and stage in ["phase2", "miniboss"]):
 					break
 				shot_at = -1
 				stage = ""
+			if rust and wave == 10 and "miniboss" in captures and (game.director.run.wave != 10 or i > 900):
+				break # An optional real charge view never substitutes for the named miniboss.
 			if wave == 21 and "phase1" in captures and not phase_hit:
 				for unit: CombatantSnapshot in game.snapshot().actors:
 					if unit.actor.definition_id == (&"gearwright" if rust else (&"abbess_of_tides" if abbey else &"ember_khan")):
@@ -211,7 +224,9 @@ func _run() -> void:
 	var expected := ["picker", "ordinary", "miniboss", "phase1", "phase2"]
 	if rust:
 		expected.append("exposed")
-	if captures != expected:
+	var required_captures := captures.duplicate()
+	required_captures.erase("charge")
+	if required_captures != expected:
 		_fail("Missing expected capture(s): %s" % str(captures))
 		return
 	print("CAMPAIGN_CAPTURE_OK ", DisplayServer.window_get_size(), " ", captures)

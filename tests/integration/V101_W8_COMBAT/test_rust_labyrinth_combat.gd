@@ -35,7 +35,8 @@ func after_each() -> void:
 
 
 func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZERO,
-		seed_value: int = 11, hero_attack: int = 1, hero_range: float = 30.0, arena: ArenaDefinition = null) -> void:
+		seed_value: int = 11, hero_attack: int = 1, hero_range: float = 30.0,
+		arena: ArenaDefinition = null, hero_action: ActionDef = null) -> void:
 	var content := AreaRunContent.for_area(AREA)
 	assert_not_null(content)
 	var diag := ValidationResult.new()
@@ -53,6 +54,9 @@ func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZER
 	action.cooldown_group = action.action_id
 	action.origin_family_id = &"sword"
 	action.range_units = hero_range
+	if hero_action != null:
+		action = hero_action
+		stats.magic_atk = hero_attack
 	var spawn := ActorSpawn.new()
 	spawn.profile = ClassStatProfile.create(&"fixture", &"w1", stats, StatBlock.new())
 	spawn.character_id = HERO
@@ -186,6 +190,84 @@ func test_charge_sweeps_actual_first_contact_stops_and_knocks_only_one_body() ->
 	assert_eq(_find_events(SimEvent.ATTACK_HIT, CHARGE).size(), 1)
 
 
+func test_charge_detects_relative_crossing_between_ticks_even_when_both_endpoints_miss() -> void:
+	_open(3, [_entry(3, 0, CHARGER, Vector2(-200, 0))])
+	var warning := _wait_start(CHARGE)
+	assert_not_null(warning)
+	if warning == null:
+		return
+	# The ordinary controller moves once before this cast starts. Derive the
+	# entire relative fixture from the accepted frozen warning, not spawn x.
+	var crossing_origin := warning.area_shape.center + Vector2(96.0, 0.0)
+	var hero_before := crossing_origin + Vector2(8.0, 14.0)
+	var hero_after := hero_before - Vector2(10.0, 0.0)
+	_move_player(hero_before, 20)
+	var crossing_tick := warning.area_impact_tick + 16
+	while session.host().tick() < crossing_tick:
+		_step()
+	assert_true(_find_events(SimEvent.ATTACK_HIT, CHARGE).is_empty())
+	var before := _bodies(CHARGER)[0].actor.position
+	assert_almost_eq(before.x, crossing_origin.x, EPS)
+	assert_lt(session.host().actor_snapshot(player).actor.position.distance_to(hero_before), EPS)
+	assert_gt(before.distance_to(hero_before), 15.0)
+	assert_gt((before + Vector2(6.0, 0.0)).distance_to(hero_after), 15.0)
+	_move_player(hero_after, 1)
+	var hits := _find_events(SimEvent.ATTACK_HIT, CHARGE)
+	assert_eq(hits.size(), 1, "The relative segments cross inside the radius despite both endpoint misses.")
+	if hits.size() != 1:
+		return
+	assert_eq(hits[0].tick, crossing_tick)
+	assert_lt(hits[0].swept_target_center.x, hero_before.x)
+	assert_gt(hits[0].swept_target_center.x, hero_after.x)
+	assert_almost_eq(hits[0].swept_target_center.y, 14.0, EPS)
+	assert_true(hits[0].other_actor.equals(player))
+
+
+func test_charge_contact_and_source_lethal_normal_on_same_tick_both_commit_once() -> void:
+	_open(3, [_entry(3, 0, CHARGER, Vector2(-200, 0))], Vector2.ZERO, 11, 200000, 300.0)
+	var warning := _wait_start(CHARGE)
+	assert_not_null(warning)
+	if warning == null:
+		return
+	var charger := _bodies(CHARGER)[0].actor.actor
+	var length := warning.area_shape.center.length() - warning.area_shape.width * 0.5
+	var contact_tick := warning.area_impact_tick + ceili(length / (360.0 / 60.0)) - 1
+	while session.host().tick() < contact_tick:
+		_step()
+	assert_true(_find_events(SimEvent.ATTACK_HIT, CHARGE).is_empty())
+	assert_eq(session.host().submit_attack(AttackIntent.create(10000, player, charger)), &"")
+	_step()
+	var dash_hits := _find_events(SimEvent.ATTACK_HIT, CHARGE)
+	var normal_hits := _find_events(SimEvent.ATTACK_HIT, &"fixture_attack")
+	assert_eq(dash_hits.size(), 1)
+	assert_eq(normal_hits.size(), 1)
+	if dash_hits.size() != 1 or normal_hits.size() != 1:
+		return
+	assert_eq(dash_hits[0].tick, contact_tick)
+	assert_eq(normal_hits[0].tick, contact_tick)
+	assert_true(normal_hits[0].killed)
+	assert_gt(dash_hits[0].applied_damage, 0)
+	assert_null(session.host().actor_state(charger))
+	_step(90)
+	assert_eq(_find_events(SimEvent.ATTACK_HIT, CHARGE).size(), 1)
+	assert_true(_find_events(SimEvent.ACTION_MISSED, CHARGE).is_empty())
+
+
+func test_charge_source_death_during_warning_cannot_land_later() -> void:
+	_open(3, [_entry(3, 0, CHARGER, Vector2(-200, 0))], Vector2.ZERO, 11, 200000, 300.0)
+	var warning := _wait_start(CHARGE)
+	assert_not_null(warning)
+	if warning == null:
+		return
+	var charger := _bodies(CHARGER)[0].actor.actor
+	assert_eq(session.host().submit_attack(AttackIntent.create(10000, player, charger)), &"")
+	_step()
+	assert_null(session.host().actor_state(charger))
+	_step(160)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, CHARGE).is_empty())
+	assert_true(_find_events(SimEvent.ACTION_MISSED, CHARGE).is_empty())
+
+
 func test_charge_miss_reaches_locked_endpoint_and_recovers_exactly_40_full_ticks() -> void:
 	_open(3, [_entry(3, 0, CHARGER, Vector2(-200, 0))])
 	var warning := _wait_start(CHARGE)
@@ -247,6 +329,38 @@ func test_stationary_turret_fires_from_legal_placement_at_centered_target() -> v
 		assert_true(hit.actor.equals(turret.actor.actor))
 		assert_true(hit.other_actor.equals(player))
 		assert_gt(hit.applied_damage, 0)
+
+
+func test_stationary_turret_retirement_terminates_inflight_bolt_once(kill: bool = use_parameters([true, false])) -> void:
+	_open(14, [_entry(14, 0, TURRET, Vector2.INF)], Vector2.ZERO, 11, 200000, 300.0)
+	var turret := _bodies(TURRET)[0].actor.actor
+	var action := &"v101_turret_attack"
+	for index: int in 100:
+		_step()
+		if not _find_events(SimEvent.PROJECTILE_RELEASED, action).is_empty():
+			break
+	var launches := _find_events(SimEvent.PROJECTILE_RELEASED, action)
+	assert_eq(launches.size(), 1)
+	if launches.size() != 1:
+		return
+	assert_true(_find_events(SimEvent.ATTACK_HIT, action).is_empty())
+	if kill:
+		assert_eq(session.host().submit_attack(AttackIntent.create(10000, player, turret)), &"")
+	else:
+		assert_true(session.host().remove_actor(turret))
+	_step()
+	assert_null(session.host().actor_state(turret))
+	var misses := _find_events(SimEvent.ACTION_MISSED, action)
+	assert_eq(misses.size(), 1)
+	if misses.size() != 1:
+		return
+	assert_eq(misses[0].miss_reason, ActionDelivery.SOURCE_RETIRED)
+	assert_eq(misses[0].action_sequence, launches[0].action_sequence)
+	assert_eq(misses[0].impact_index, launches[0].impact_index)
+	assert_eq(misses[0].tick, session.host().tick() - 1)
+	_step(90)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, action).is_empty())
+	assert_eq(_find_events(SimEvent.ACTION_MISSED, action).size(), 1)
 
 
 func test_charge_below_min_range_does_not_start() -> void:
@@ -335,6 +449,32 @@ func _hit_boss_once(boss: ActorRef) -> SimEvent:
 	return hits.back() if hits.size() > previous else null
 
 
+func test_gearwright_remains_reachable_to_held_family_at_patrol_boundary(family: StringName = use_parameters([
+		&"sword", &"gloves", &"dagger", &"slingshot", &"wand"])) -> void:
+	# The legal top-center boss spawn starts beyond the idle patrol disc. A
+	# stationary boundary fixture isolates the ordinary chase before idle starts.
+	var diag := ValidationResult.new()
+	var normal := V101W2BaseWeaponContent.normal_action(family, diag)
+	assert_not_null(normal, diag.summary())
+	if normal == null:
+		return
+	_open(21, [], Vector2(0.0, -220.0), 11, 250, normal.range_units, null, normal)
+	_step(300)
+	var boss := _bodies(BOSS)[0]
+	assert_eq(boss.attack_range, 55.0, "Do not shorten the authored boss attack reach.")
+	assert_eq(session.host().actor_snapshot(player).attack_range, normal.range_units)
+	assert_true(session.bind_player_source(WarriorController.create(player, Vector2.ZERO, null, diag,
+		normal.delivery_kind == ActionDef.PROJECTILE)), diag.summary())
+	_step(450)
+	var boss_hits := 0
+	for hit: SimEvent in _find_events(SimEvent.ATTACK_HIT, normal.action_id):
+		if hit.other_actor.equals(boss.actor.actor):
+			boss_hits += 1
+	assert_gt(boss_hits, 0, "The actual idle controller must physically reach and damage Gearwright: " + String(family))
+	assert_lte(session.host().actor_snapshot(player).actor.position.length(), 220.0 + EPS,
+		"Do not enlarge the player's patrol clamp to fix this encounter.")
+
+
 func test_gearwright_live_turret_cap_refills_only_vacancy_and_phase_two_chargers_once() -> void:
 	_open(21, [])
 	for index: int in 1000:
@@ -391,10 +531,18 @@ func test_gearwright_live_turret_cap_refills_only_vacancy_and_phase_two_chargers
 
 
 func test_overheat_releases_even_on_dodge_then_exact_150_tick_exposure_locks_attacks_and_increases_damage() -> void:
+	# Selected from the complete, natural Lv55 mixed T2/T3 route (113.03s
+	# Gearwright encounter). Keep the authoring lock distinct from damage fixtures.
+	var authored := AreaBossContent.record(BOSS)
+	assert_eq(int(authored["max_hp"]), 250000)
+	assert_eq(int(authored["patk"]), 160)
+	assert_eq(float(authored["hold_range"]["engage_radius"]), 240.0)
 	_open(21, [], Vector2.ZERO, 11, 200, 300.0)
 	_step(200)
 	var boss := _bodies(BOSS)[0].actor.actor
 	var state := session.host().actor_state(boss)
+	assert_eq(state.max_hp(), int(authored["max_hp"]))
+	assert_eq(state.final_stats().physical_atk, int(authored["patk"]))
 	_damage(boss, floori(state.max_hp() * 0.45))
 	_step()
 	assert_eq(director.boss_driver.phase(), 2)

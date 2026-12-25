@@ -33,7 +33,7 @@ Rules:
 - **Farm** in an area becomes available after that area's boss clear, using the same farm entry policy A01 uses today. A Farm cycle is one repeat of the area's farm wave (§1.4) with farm intermission 180 ticks, until the player leaves.
 - **Challenge Boss** (EXT-41): after the first clear, the area card offers a boss-only run (boss + its scripted adds, no ordinary waves). It pays the normal boss table but never the first-clear rewards again. This is how Skill Books and Gold-quality items are target-farmed (D35).
 - Wave-clear heal stays 30% (existing). Spawn interval stays 20 ticks. Arena shell stays 600×330 half-extents for all areas (art changes only; no new geometry in V1.0.1).
-- T3 items need Lv.55 to equip (EXT-21 tier mapping); A06 drops T3 from wave 10 so a Lv.50–55 player starts collecting them before equipping them.
+- T3 items need Lv.55 to equip (EXT-21 tier mapping); A06 drops T3 from wave 10, so a Rank I Lv.50–54 player can collect or stash it before equipping it at Lv.55.
 
 ### 1.2 Archetype base rows (EXT-42)
 
@@ -198,7 +198,7 @@ Common rules (EXT-49):
 | Quarry Colossus | 03 | 9,500 | P 90 | 12 / 6 | 35 | 48 | 60 / 90 | 72 | 90–120 s |
 | Ember Khan | 04 | 72,000 | P 90 | 14 / 10 | 60 | 40 | 50 / 70 | 120 | 90–120 s |
 | Abbess of Tides | 05 | 88,000 | M 40, P 90 | 16 / 20 | 40 | 38 | 220 ranged / 90 | 144 | 100–140 s |
-| Gearwright | 06 | 34,000 | P 200 | 24 / 18 | 40 | 44 | 55 / 80 | 168 | 100–140 s |
+| Gearwright | 06 | 250,000 | P 160 | 24 / 18 | 40 | 44 | 55 / 80 | 168 | 100–140 s |
 | Weeping Stag | 07 | 46,000 | M 245, P 150 | 26 / 30 | 65 | 46 | 60 / 75 | 192 | 120–160 s |
 | Herald of the Void | 08 | 62,000 | P 300, M 300 | 32 / 32 | 60 | 42 | 50 / 60 | 216 | 120–180 s |
 
@@ -248,13 +248,14 @@ The [W7 campaign](../W6_W8_PLAN.md) uses two phases. [Natural full-route measure
 - Counterplay: kill the living support that protects your target, or leave the yellow tide line. The Abbess physically approaches a Totem to receive healing; the sea-green ring is beneficial to its side, never a damage zone.
 - First clear: existing per-character skill-point milestone, guaranteed Silver T2 from the Abbey pool, +2,000 gold and +400 cogs. The older skill-book proposal is not activated by W7.
 
-### 3.6 Gearwright (A06)
+### 3.6 Gearwright (A06 · W8 implementation)
+
 | Phase | Enters at | Mechanics |
 |---|---|---|
-| 1 | 100% | Melee 55. Deploys **2 turrets** (stationary Spitter variant, HP = area Spitter-equivalent 13× row, Physical bolt 100%) every 420 ticks, max 4 alive. |
-| 2 | 60% | Summons **2 Chargers** once. **Overheat** every 480 ticks: 60-tick vent telegraph circle r 90 (180% PATK), then **Exposed 150 ticks** (+30% damage taken, does not attack). |
-| 3 | 25% | Turret cap 6, Overheat every 360 ticks. |
-- First clear: +1 SP, guaranteed Silver T3, Skill Book 15%, +3,000 gold, +600 cogs.
+| 1 | 100% | Melee range 55. A non-retreating 240-unit engagement disc keeps opponents with shorter reach able to counter. Deploys up to two stationary, rewardless Turrets per cast; first call at fight opening, subsequent 420-tick cadence, max four live/pending. The ordinary reward-bearing Turret also appears from wave 14. |
+| 2 | 60% | Two rewardless Chargers arrive once. Deployment remains capped at four. Overheat on a 480-tick cadence: a 60-tick warning fixes a 90-unit vent circle; the 180% physical impact is followed by 150 ticks with attacks suppressed and +30% incoming damage before defense. Evading the circle does not prevent Exposed. Independent Turrets may still attack. |
+
+No third phase, six-Turret cap or skill-book roll in W8. First clear: one derived character skill point, guaranteed Silver from the real Rust Tier III pool, +3,000 gold and +600 cogs. A cleared card can challenge the boss again for ordinary boss rewards, never the initial payout. See the [Rust measurements](../W8_PLAYTEST.md).
 
 ### 3.7 Weeping Stag (A07)
 | Phase | Enters at | Mechanics |
@@ -280,13 +281,13 @@ The [W7 campaign](../W6_W8_PLAN.md) uses two phases. [Natural full-route measure
 | Warden | — | W2 boss roll | — | 100–150 | 30–40 | existing |
 | Matron | — | Silver T1 | — | 300 | 60 | |
 | Colossus | — | Silver T1 | — | 600 | 120 | Foundation (EXT-05) |
-| Ember Khan | 1 | Silver T2 | 15% + pity | 1,500 | 300 | |
-| Abbess | 1 | Silver T2 | 15% + pity | 2,000 | 400 | |
-| Gearwright | 1 | Silver T3 | 15% + pity | 3,000 | 600 | |
+| Ember Khan | 1 | Silver T2 | — (campaign) | 1,500 | 300 | |
+| Abbess | 1 | Silver T2 | — (campaign) | 2,000 | 400 | |
+| Gearwright | 1 | Silver T3 | — (campaign) | 3,000 | 600 | |
 | Weeping Stag | 1 | Silver T3 | 15% + pity | 4,000 | 800 | |
 | Herald | 1 | Gold T3 | 100% | 6,000 | 1,200 | 2 Class Fragments |
 
-That is 5 SP from Rank I bosses, matching parent EXT-08 (+5). First-clear currency is paid in addition to the normal boss kill table.
+The full design projects 5 SP from Rank I bosses (EXT-08); the six currently populated areas include three Rank I first-clear SP sources (A04–A06). First-clear currency is paid in addition to the normal boss kill table.
 
 ### 3.10 Idle movement against telegraphs (EXT-50)
 - Query each decision tick: active enemy telegraphs from the read model (shape, remaining ticks, expected damage).
@@ -365,13 +366,13 @@ Shown on each area card. Boosted entries have ×2 weight in step 1 or 2.
 | 01 | — (weapons only, W2) | — (equal five) | Gold-quality trial weapons |
 | 02 | Boots, Gloves (armor) | Slingshot, Wand | Gold T1 any slot |
 | 03 | Chest, Helmet | Sword, Gloves (weapon) | Gold T1 any slot |
-| 04 | Pants, Ring | Saber, Bow, Knuckles | Gold T2 any slot |
-| 05 | Necklace, Helmet | Rod, Spellbook, Crossbow | Gold T2 any slot |
-| 06 | Chest, Gloves | Hammer, Claws, Curved sword | Gold T3 any slot |
+| 04 | Chest, Pants | Existing five weapon families; named Cinder gear | Gold T2 any slot |
+| 05 | Necklace, Helmet | Existing five weapon families; named Abbey gear | Gold T2 any slot |
+| 06 | Weapon, Ring | All five existing families share the doubled weapon weight; rings shift a fixed attack budget toward physical | Gold T3 any slot |
 | 07 | Ring, Necklace | Dual blades, Dagger, Sword | Gold T3 any slot |
 | 08 | Boots, Pants | Wand, Gloves (weapon), Slingshot | Gold T3 weapons ×2 |
 
-Every Rank I family is boosted in at least one of A04–A07.
+A04–A06 use the five existing legal families. A07–A08 and their future family expansions remain design proposals, not populated destinations.
 
 ### 5.5 Currency per area (EXT-57)
 

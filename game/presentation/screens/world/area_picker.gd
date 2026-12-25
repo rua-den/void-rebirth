@@ -21,10 +21,24 @@ const ROOMY_CARDS: int = 2
 ## World cards from the read model. Every flag (unlocked / selectable / playable) is read, never
 ## derived here; the card is a Button so mouse and keyboard share one path to `select_area`.
 ## Locked or coming-soon cards are disabled and never call the command.
-static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets, select_area: Callable) -> void:
+static func add_choices(panel: VBoxContainer, model: Dictionary, profile_ready: bool, widgets: Widgets,
+		select_area: Callable, challenge_boss: Callable = Callable()) -> void:
 	widgets.section_header(panel, "WORLD")
 	for area: Dictionary in model.get("areas", []):
 		panel.add_child(build_card(area, model, profile_ready, widgets, select_area))
+		# A single contextual action directly under the selected, cleared card.
+		# This is a sibling (not a nested button) so it follows normal scroll/focus navigation.
+		if (profile_ready and challenge_boss.is_valid() and model.has("loop")
+				and card_state(area, model) == &"selected" and area.get("playable", false)
+				and area.get("cleared", false)):
+			var id := StringName(area["area_id"])
+			var challenge := widgets._button("CHALLENGE BOSS", challenge_boss.bind(id))
+			challenge.name = "ChallengeBoss"
+			challenge.set_meta("area_id", id)
+			challenge.tooltip_text = "Replay the final boss of %s. Normal boss loot; no repeat first-clear bonus." % area["display_name"]
+			challenge.custom_minimum_size.y = 52.0
+			Widgets.set_disabled(challenge, not bool(model.get("can_start", true)))
+			panel.add_child(challenge)
 
 
 static func card_state(area: Dictionary, model: Dictionary) -> StringName:
@@ -152,6 +166,21 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 			target.offset_bottom = art_bottom - 46
 			target.clip_text = true
 			card.add_child(target)
+			if id == "area_06":
+				# The bright machinery must not show through the two-line drop caption.
+				# Child anchors follow the selected-card art expansion; no extra layout height.
+				target.offset_right = -24.0
+				var ink := ColorRect.new()
+				ink.name = "TargetDropInk"
+				ink.color = Color("13121aee")
+				ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				ink.show_behind_parent = true
+				target.add_child(ink)
+				ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				ink.offset_left = -6.0
+				ink.offset_right = 6.0
+				ink.offset_top = -2.0
+				ink.offset_bottom = 2.0
 	var facts := facts_text(area)
 	if not facts.is_empty():
 		var line := widgets.styled_label(facts, &"MutedLabel")

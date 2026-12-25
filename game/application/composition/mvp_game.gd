@@ -296,7 +296,7 @@ func resume_on_launch() -> Dictionary:
 	return start_run(_v101.revision())
 
 
-## T15: fight the final wave of a cleared area again. No UI entry yet (bounties, EXT-63).
+## T15 / EXT-41: fight the final wave of a cleared area again through World or Bounty Board.
 func start_boss_rematch(expected_revision: int) -> Dictionary:
 	if loop == null:
 		return _reject(&"start_run", &"not_available")

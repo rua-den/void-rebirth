@@ -104,8 +104,10 @@ const _RECORDS: Dictionary = {
 	},
 	&"gearwright": {
 		"soft_enrage_start_ticks": RANK_I_SOFT_ENRAGE_START_TICKS,
-		"max_hp": 130000, "patk": 160, "matk": 0, "pdef": 24, "mdef": 18, "move_speed": 40.0,
+		"max_hp": 250000, "patk": 160, "matk": 0, "pdef": 24, "mdef": 18, "move_speed": 40.0,
 		"radius": 44.0, "range": 55.0, "interval_ticks": 80,
+		"hold_range": {"preferred_min": 0.0, "preferred_max": 55.0, "retreat_below": 0.0,
+			"retreat_limit_ticks": 1, "engage_radius": 240.0},
 		"actions": {
 			&"v101_gearwright_deploy": {"channel": DamageRequest.PHYSICAL, "windup_ticks": 45,
 				"radius": 66.0, "center_source": true, "summon": {"archetype_id": &"turret", "count": 2,
