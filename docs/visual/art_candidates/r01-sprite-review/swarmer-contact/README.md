@@ -1,0 +1,1 @@
+REVIEW_ONLY: Original ImageGen right-facing attack contact key; source references atlas cell 0 at 44e17eb. Normalized RGBA removes sub-32 fringe, crops, then fits within 800px without stretching. The long forward claw reads distinctly; runtime size/pivot and other frames require testing. First-four-poses.jpg compares isolated key drawings, not a continuous game capture.
