@@ -1128,7 +1128,10 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 		event.area_telegraph_identity = action.area_telegraph.get_identity()
 		event.area_warning_tick = action.area_telegraph.get_warning_tick()
 		event.area_impact_tick = action.area_telegraph.get_impact_tick()
-		if kind in [SimEvent.ACTION_STARTED, SimEvent.ATTACK_HIT]:
+		# Enemy shapes announce a warning only at cast start. A class skill also
+		# needs the resolved centre at impact for its target and zone effects.
+		if kind == SimEvent.ACTION_STARTED or (kind == SimEvent.ATTACK_HIT
+				and action.definition.category == ActionDef.CLASS_ACTIVE):
 			event.area_shape = (action.area_zone.get_shape() if action.area_zone != null
 				and action.impact_index > 0 else action.area_telegraph.get_shape())
 			event.area_zone_duration_ticks = action.definition.area_zone_duration_ticks

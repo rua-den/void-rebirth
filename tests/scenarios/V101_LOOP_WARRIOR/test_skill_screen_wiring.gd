@@ -29,16 +29,14 @@ func _open_screen() -> bool:
 func test_the_menu_tooltip_is_true_per_profession() -> void:
 	if not _guard():
 		return
-	for profession: StringName in [&"warrior", &"archer"]:
+	for profession: StringName in CAREERS:
 		if DirAccess.dir_exists_absolute(DIRECTORY):
 			_wipe() # Not there before the first profile is written.
 		_seed_base(profession)
 		if not await _mount():
 			return
 		await _promote_in_menu(profession)
-		assert_eq(_control("OpenSkillTree").tooltip_text,
-			"Learn and slot class skills" if profession == &"warrior"
-			else "View class skills. None can be learned yet; your points are banked.")
+		assert_eq(_control("OpenSkillTree").tooltip_text, "Learn and slot class skills", String(profession))
 		await _unmount()
 
 
@@ -305,6 +303,5 @@ func test_the_promotion_text_is_true_per_profession() -> void:
 		var name := V101RankProgressionMenu.profession_label(profession)
 		assert_true(text.begins_with("Rank I can play Areas 01-03"), text)
 		assert_true(text.contains("Skill points can be refunded for gold in the menu."), text)
-		assert_eq(text.contains("Some %s skills work now." % name), profession in [&"warrior", &"brawler"], text)
-		assert_eq(text.contains("%s skills are not available yet; your skill points are banked." % name),
-			profession not in [&"warrior", &"brawler"], text)
+		assert_true(text.contains("Some %s skills work now." % name), text)
+		assert_false(text.contains("skill points are banked"), text)
