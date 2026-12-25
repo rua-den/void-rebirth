@@ -6,9 +6,11 @@ extends RefCounted
 ## A look: `tint` for its hits and cast sigil, `parts`, and optionally `aura`, parts that burn for
 ## as long as the self-cast's Haste lasts. A part:
 ##   k     what to draw: a shader in shaders/ (ring, spin, sweep, crack, flame, beam, flare, claw)
-##         or a drawn shape (dragon, fist, rocks, embers)
-##   on    cast | impact (the first planned strike) | strike (every landed strike, once) |
-##         victim (every body hit, once per strike) | last (the final strike) | aura
+##         or a drawn shape from SkillFxShapes.NAMES
+##   on    cast | impact (first planned strike at the hero) | area (first strike at the area) |
+##         planned (each published impact tick) | strike (each landed strike, once) |
+##         victim (each body hit) | last (final strike) | launch (windup to area centre) |
+##         path (a projectile release or direct hit) | zone (published duration/pulse) | aura
 ##   d, life   delay and life in ticks; life 0 lasts to the end of the action
 ##   size  pixels, or `fit`: a multiple of the published reach (the diameter for round areas)
 ##   off, up   forward offset in pixels, lift as a share of the body height
@@ -36,6 +38,11 @@ const _BEAST := Color(1.0, 0.76, 0.06)
 const _BEAST_CORE := Color(1.0, 0.95, 0.62)
 const _FERAL := Color(0.92, 0.18, 0.62)
 const _FERAL_CORE := Color(1.0, 0.80, 0.92)
+
+const _VIOLET := Color(0.70, 0.38, 1.00)
+const _FROST := Color(0.60, 0.88, 1.00)
+const _ARROW := Color(0.55, 0.94, 0.56)
+const _LOTUS := Color(1.00, 0.46, 0.72)
 
 const LOOKS: Dictionary = {
 	&"warrior_war_cry": {"tint": VoidTokens.GOLD_BRIGHT, "parts": [
@@ -142,11 +149,82 @@ const LOOKS: Dictionary = {
 			"core": _FERAL_CORE, "edge": _FERAL, "gain": 0.75},
 		{"k": &"embers", "size": Vector2(90, 170), "p": Vector4(9, 2, 0, 0), "core": _FERAL_CORE, "edge": _FERAL},
 	]},
+	&"wizard_arcane_barrage": {"tint": _VIOLET, "parts": [
+		{"k": &"bolt", "on": &"path", "up": 0.55, "life": 8, "size": Vector2(43, 6), "lite": true},
+		{"k": &"flare", "on": &"victim", "life": 8, "size": Vector2(62, 62), "up": 0.50, "p": Vector4(6, 0.82, 0.18, 0), "gain": 0.5},
+	]},
+	&"wizard_fireball": {"tint": _MOLTEN, "kick": 4.0, "parts": [
+		{"k": &"bolt", "on": &"launch", "up": 0.55, "life": 12, "size": Vector2(68, 13), "lite": true},
+		{"k": &"ring", "on": &"area", "life": 26, "fit": 1.16, "back": true, "lite": true, "p": Vector4(0.13, 0.90, 0.13, 0.10), "core": _MOLTEN_CORE},
+		{"k": &"embers", "on": &"area", "life": 34, "size": Vector2(102, 75), "p": Vector4(14, 1, 0, 0), "core": _MOLTEN_CORE},
+		{"k": &"flame", "on": &"victim", "life": 19, "size": Vector2(52, 92), "p": Vector4(0, 1.8, 0.9, 0), "core": _MOLTEN_CORE},
+	]},
+	&"wizard_glyph_of_binding": {"tint": _VIOLET, "parts": [
+		{"k": &"rune", "on": &"zone", "life": 0, "fit": 1.0, "lite": true, "back": true, "stay": true},
+	]},
+	&"wizard_arcane_nova": {"tint": _VIOLET, "kick": 4.5, "parts": [
+		{"k": &"blades", "on": &"cast", "life": 22, "fit": 1.0, "p": Vector4(10, 1, 0, 0), "lite": true},
+		{"k": &"ring", "on": &"area", "life": 28, "fit": 1.3, "back": true, "lite": true, "p": Vector4(0.12, 0.88, 0.15, 0.16)},
+	]},
+	&"wizard_frost_nova": {"tint": _FROST, "parts": [
+		{"k": &"ring", "on": &"area", "life": 32, "fit": 1.1, "back": true, "lite": true, "p": Vector4(0.07, 1.0, 0.11, 0.40)},
+		{"k": &"crack", "on": &"area", "life": 46, "fit": 1.04, "back": true, "lite": true, "p": Vector4(0.043, 0.16, 15, 1), "gain": 0.78},
+	]},
+	&"wizard_tome_storm": {"tint": Color(0.87, 0.67, 1), "parts": [
+		{"k": &"page", "on": &"path", "up": 0.65, "life": 10, "size": Vector2(25, 17), "lite": true},
+		{"k": &"flare", "on": &"victim", "life": 9, "size": Vector2(51, 45), "up": 0.50, "p": Vector4(4, 0.9, 0.14, 0), "gain": 0.52},
+	]},
+	&"archer_volley": {"tint": _ARROW, "parts": [
+		{"k": &"arrow", "on": &"path", "up": 0.52, "life": 8, "size": Vector2(48, 5), "lite": true},
+	]},
+	&"archer_piercing_shot": {"tint": _ARROW, "kick": 3.0, "parts": [
+		{"k": &"lane", "on": &"planned", "life": 15, "fit": 1.0, "wide": 11.0, "up": 0.45, "turn": true, "lite": true},
+	]},
+	&"archer_heavy_bolt": {"tint": _BEAST_CORE, "kick": 4.0, "parts": [
+		{"k": &"arrow", "on": &"path", "up": 0.50, "life": 9, "size": Vector2(75, 12), "lite": true},
+		{"k": &"flare", "on": &"victim", "life": 15, "size": Vector2(138, 105), "up": 0.48, "p": Vector4(9, 0.94, 0.15, 0), "lite": true},
+		{"k": &"rocks", "on": &"victim", "life": 27, "scatter": 27.0, "size": Vector2(45, 45), "p": Vector4(7, 1, 0, 0), "core": _BEAST_CORE},
+	]},
+	&"archer_trap": {"tint": Color(0.86, 0.71, 0.38), "parts": [
+		{"k": &"jaws", "on": &"zone", "life": 0, "fit": 1.0, "lite": true, "back": true, "stay": true},
+	]},
+	&"archer_rain_of_arrows": {"tint": _ARROW, "parts": [
+		{"k": &"rain", "on": &"planned", "life": 17, "d": -7, "fit": 1.0, "p": Vector4(9, 0, 0, 0), "lite": true, "stay": true},
+		{"k": &"embers", "on": &"planned", "life": 15, "size": Vector2(72, 23), "p": Vector4(9, 1, 0, 0), "stay": true, "core": _BEAST_CORE},
+	]},
+	&"assassin_crescent_flurry": {"tint": _LOTUS, "parts": [
+		{"k": &"sweep", "on": &"planned", "life": 15, "fit": 1.38, "turn": true, "up": 0.33, "tilt": 0.47, "flip": true, "lite": true, "p": Vector4(1.28, 0.49, 0.86, 1)},
+	]},
+	&"assassin_fan_of_knives": {"tint": _STEEL, "parts": [
+		{"k": &"blades", "on": &"planned", "life": 23, "fit": 1.0, "p": Vector4(8, 0, 0, 0), "stay": true, "lite": true, "edge": _STEEL_EDGE},
+	]},
+	&"assassin_death_lotus": {"tint": _LOTUS, "parts": [
+		{"k": &"blades", "on": &"planned", "life": 19, "fit": 1.0, "p": Vector4(8, 0, 1, 0), "flip": true, "lite": true},
+		{"k": &"spin", "on": &"planned", "life": 17, "fit": 0.91, "back": true, "p": Vector4(3, 0.84, 1.7, 1), "gain": 0.64},
+	]},
+	&"w1_sword_active": {"tint": _STEEL, "parts": [
+		{"k": &"sweep", "on": &"impact", "life": 17, "size": Vector2(176, 141), "up": 0.40, "turn": true, "lite": true, "p": Vector4(1.1, 0.37, 0.85, 1), "edge": _STEEL_EDGE},
+	]},
+	&"w1_wand_active": {"tint": _VIOLET, "parts": [
+		{"k": &"ring", "on": &"impact", "life": 19, "size": Vector2(122, 122), "up": 0.52, "lite": true, "p": Vector4(0.10, 0.90, 0.14, 0.15)},
+	]},
+	&"w2_slingshot_active": {"tint": _ARROW, "parts": [
+		{"k": &"flare", "on": &"impact", "life": 14, "size": Vector2(120, 68), "up": 0.55, "turn": true, "lite": true, "p": Vector4(5, 0.95, 0.1, 0.5)},
+	]},
+	&"w2_gloves_active": {"tint": _FIST, "parts": [
+		{"k": &"ring", "on": &"impact", "life": 22, "size": Vector2(158, 90), "back": true, "lite": true, "p": Vector4(0.13, 0.78, 0.08, 0.12)},
+	]},
+	&"w2_dagger_active": {"tint": _FERAL_CORE, "parts": [
+		{"k": &"claw", "on": &"impact", "life": 17, "size": Vector2(149, 106), "up": 0.56, "turn": true, "lite": true, "p": Vector4(3, 0.4, 0.07, 0.17), "edge": _FERAL},
+	]},
 }
 
 ## Moments outside the skills, built from the same parts. The caller gives the colours, so a part
 ## without `core` or `edge` takes them. They never push out a skill's parts.
 const MOMENTS: Dictionary = {
+	&"crit": [
+		{"k": &"flare", "life": 10, "size": Vector2(121, 103), "up": 0.58, "lite": true, "p": Vector4(7, 0.95, 0.19, 0), "gain": 0.72},
+	],
 	&"kill": [
 		{"k": &"flare", "life": 15, "size": Vector2(170, 170), "up": 0.5, "p": Vector4(11, 0.95, 0.11, 0), "gain": 0.7},
 		{"k": &"ring", "life": 24, "size": Vector2(170, 82), "back": true, "p": Vector4(0.10, 0.8, 0.10, 0.08), "gain": 0.75, "lite": true},

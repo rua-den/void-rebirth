@@ -174,8 +174,8 @@ func test_learning_again_after_reopen_and_a_run_without_slots() -> void:
 func test_a_learned_skill_without_a_combat_definition_is_refunded() -> void:
 	if not _guard():
 		return
-	assert_false(ClassSkillCompiler.has_live_definition(&"archer_volley"), "precondition")
-	var game := _rich(31, {"archer_volley": 1}, ["archer_volley"], 1550, &"archer")
+	assert_false(ClassSkillCompiler.has_live_definition(&"assassin_shadowstep"), "precondition")
+	var game := _rich(31, {"assassin_shadowstep": 1}, ["assassin_shadowstep"], 1550, &"assassin")
 	_ok(game, RESPEC)
 	var row := game._v101.selected_row()
 	assert_eq([row["learned_skills"], row["skill_loadout"], row["skill_points"], row["wallet"]["gold"]],

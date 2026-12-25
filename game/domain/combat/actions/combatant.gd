@@ -26,6 +26,7 @@ var heading_goal: Vector2 = ActorFacing.DEFAULT_HEADING
 var _goal_cap_radians: float = -1.0
 ## Pre-defense damage multiplier for hits taken (a boss "Exposed" window); 10000 is neutral.
 var damage_taken_bps: int = 10000
+var critical_chance_bps: int = 0
 var radius: float = 0.0
 var move_speed: float = 0.0
 var attack_range: float = 0.0

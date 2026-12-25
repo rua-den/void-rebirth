@@ -114,7 +114,7 @@ func test_an_unavailable_skill_gives_no_slot_advice() -> void:
 	assert_eq(_skill(shown, "warrior_war_cry")["slots"][0]["reason"], "Learn it before slotting")
 
 
-func test_non_warrior_keeps_banked_points_and_has_no_learn() -> void:
+func test_an_empty_availability_projection_keeps_banked_points() -> void:
 	for profession: String in ["archer", "wizard", "assassin"]:
 		var shown := Model.project(build(profession, 45, 15, {}, [], []))
 		assert_eq(shown["points"], 15)
@@ -123,7 +123,7 @@ func test_non_warrior_keeps_banked_points_and_has_no_learn() -> void:
 			for skill: Dictionary in branch["skills"]:
 				assert_false(skill["can_upgrade"])
 				assert_eq(skill["reason"], "Not available yet")
-				assert_eq(skill["effect"], "", "no numbers without a combat definition")
+				assert_eq(skill["effect"], "", skill["id"])
 
 
 func test_brawler_learns_live_skills_and_keeps_the_others_locked() -> void:
@@ -202,3 +202,16 @@ func test_projection_never_mutates_the_read_model() -> void:
 	var before := source.duplicate(true)
 	Model.project(source)
 	assert_eq(source, before)
+
+
+func test_target_centred_zones_and_fixed_passives_describe_their_effects() -> void:
+	var trap := Model.effect_text(&"archer_trap", 1)
+	var radius: float = V101SkillCombatCatalog.definition(&"archer_trap")["shape"]["radius"]
+	assert_string_contains(trap, "%d radius at target" % int(radius))
+	assert_string_contains(trap, "cast range 280")
+	assert_string_contains(trap, "25% Physical ATK on impact and per pulse; Every 1s for 5s")
+	assert_string_contains(trap, "Slow 40%")
+	assert_string_contains(Model.effect_text(&"wizard_fireball", 1), "15% Magic ATK")
+	var pace := Model.effect_text(&"assassin_duelists_pace", 5)
+	assert_string_contains(pace, "+7% Attack Speed")
+	assert_string_contains(pace, "+5 Move Speed (all ranks)")

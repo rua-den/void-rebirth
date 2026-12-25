@@ -18,6 +18,8 @@ var elite_affix: StringName = &""
 var effective_primary: EffectivePrimarySnapshot
 ## Explicit trusted W2 typed-PvE opt-in, never a command or item payload.
 var w2_mastery: W2MasteryCombatStamp
+## Fixed typed PvE critical chance, supplied by trusted player composition.
+var critical_chance_bps: int = 0
 var action_definitions: Array[ActionDef] = []
 var normal_action_id: StringName = &""
 var team: Combatant.Team = Combatant.Team.ENEMY
@@ -73,6 +75,9 @@ func validate() -> ValidationResult:
 	if w2_mastery != null and (team != Combatant.Team.PLAYER or not w2_mastery.valid_for(effective_primary, level)):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, "actor_spawn", "w2_mastery",
 			"Mastery requires a typed player and the exact capped effective-primary family.")
+	if critical_chance_bps != 0 and (team != Combatant.Team.PLAYER or critical_chance_bps != 1000):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, "actor_spawn", "critical_chance_bps",
+			"Only the fixed player critical chance is supported.")
 	if attack_interval_ticks < 1:
 		result.add(ValidationResult.CODE_NOT_POSITIVE, "actor_spawn", "attack_interval_ticks", "Must be >= 1 tick.")
 	result.merge(FrontalDamageReduction.validate(frontal_reduction_bps, frontal_arc_degrees, frontal_arc_inclusive))

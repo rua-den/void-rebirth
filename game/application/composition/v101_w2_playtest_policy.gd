@@ -45,6 +45,7 @@ class BoundLoadout extends RefCounted:
 			return null
 		var spawn := ActorSpawn.new()
 		spawn.team = Combatant.Team.PLAYER
+		spawn.critical_chance_bps = 1000
 		spawn.definition_id = &"base"
 		spawn.character_id = character
 		spawn.profile = V101W2PlaytestPolicy.stat_profile(class_id)

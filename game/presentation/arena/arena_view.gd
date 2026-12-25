@@ -274,6 +274,12 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 	var feedback: Array[Dictionary] = []
 	var fx_only: Array[Dictionary] = []
 	for row: Dictionary in rows:
+		# Burn changes HP through the snapshot and keeps normal death rows.
+		# Its hit row is a damage number, with no rig reaction or sound.
+		if row.get("burn_pulse", false):
+			if int(row.get("applied_damage", 0)) > 0:
+				fx_only.append(row)
+			continue
 		if not _terminal_retained:
 			_enemy_layer.apply_action_row(row)
 			_telegraphs.apply_action_row(row)

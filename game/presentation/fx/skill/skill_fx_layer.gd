@@ -51,6 +51,7 @@ class Quad extends Node2D:
 class Cast extends RefCounted:
 	var sequence: int = 0
 	var action_id: StringName = &""
+	var class_active: bool = false
 	var look: Dictionary = {}
 	var strikes: int = 1
 	var seen: Dictionary = {}
@@ -68,6 +69,7 @@ var gate := Gate.new()
 var _floor_quads: Array[Quad] = []
 var _body_quads: Array[Quad] = []
 var _shapes := Shapes.new()
+var _floor_shapes := Shapes.new()
 var _parts: Array[Part] = []
 var _casts: Array[Cast] = []
 var _now: float = 0.0
@@ -88,7 +90,7 @@ func _init() -> void:
 		_body_quads.append(Quad.new())
 		body_plane.add_child(_body_quads[i])
 	body_plane.add_child(_shapes)
-	_shapes.parts = []
+	floor_plane.add_child(_floor_shapes)
 
 
 func set_mode(speed: int, time_scale: float, reduced: bool) -> void:
@@ -97,6 +99,8 @@ func set_mode(speed: int, time_scale: float, reduced: bool) -> void:
 	_reduced = reduced
 	_shapes.strength = REDUCED_GAIN if reduced else 1.0
 	_shapes.few = _lite()
+	_floor_shapes.strength = _shapes.strength
+	_floor_shapes.few = _shapes.few
 	if _lite():
 		for i: int in range(_parts.size() - 1, -1, -1):
 			if not _parts[i].spec.get("lite", false):
@@ -111,6 +115,7 @@ func set_ground_light(light: float) -> void:
 	if is_equal_approx(light, _ground_light):
 		return
 	_ground_light = light
+	_floor_shapes.modulate = Color(light, light, light)
 	for part: Part in _parts:
 		if part.quad != null and part.spec.get("back", false):
 			part.quad.fx.set_shader_parameter(&"gain", _gain(part))
@@ -123,7 +128,7 @@ func _lite() -> bool:
 ## True for a cast this layer drew, so the caller leaves out its generic weapon arc.
 func owns(sequence: int) -> bool:
 	var cast := _cast_of(sequence)
-	return cast != null and Table.has_look(cast.action_id)
+	return cast != null and cast.class_active and Table.has_look(cast.action_id)
 
 
 ## Tint of a skill's hits, or `other` for one without a look.
@@ -131,11 +136,23 @@ static func tint_of(action_id: StringName, other: Color) -> Color:
 	return Table.look(action_id)["tint"] if Table.has_look(action_id) else other
 
 
-## A class active was accepted: its planned parts are placed now.
+func is_heavy(sequence: int) -> bool:
+	var cast := _cast_of(sequence)
+	return cast != null and (cast.look.has("kick") or cast.look.has("kick_last"))
+
+
+static func has_look(action_id: StringName) -> bool:
+	return Table.has_look(action_id)
+
+
+## A skill or weapon active was accepted: its planned parts are placed now.
 func begin(row: Dictionary, ground: Vector2, body: float, family_color: Color) -> void:
 	var cast := Cast.new()
 	cast.sequence = int(row.get("action_instance_id", 0))
+	if _cast_of(cast.sequence) != null:
+		return
 	cast.action_id = StringName(row.get("action_def_id", &""))
+	cast.class_active = row.get("action_category") == ActionDef.CLASS_ACTIVE
 	cast.look = Table.look(cast.action_id)
 	cast.body = body
 	cast.tint = family_color
@@ -143,7 +160,12 @@ func begin(row: Dictionary, ground: Vector2, body: float, family_color: Color) -
 	var authored := V101SkillCombatCatalog.definition(cast.action_id)
 	cast.strikes = maxi(1, (authored.get("impacts", [0]) as Array).size())
 	var shape: Variant = row.get("area_shape")
+	var center := ground
+	var target: Variant = row.get("target_position")
+	if target is Vector2 and target.is_finite():
+		cast.angle = ground.angle_to_point(target)
 	if shape is Dictionary:
+		center = shape.get("center", ground)
 		cast.angle = (shape["facing"] as Vector2).angle()
 		cast.line = int(shape["kind"]) == ImpactShape.Kind.LINE
 		cast.reach = maxf(float(shape["radius"]), float(shape["range_units"]))
@@ -156,6 +178,20 @@ func begin(row: Dictionary, ground: Vector2, body: float, family_color: Color) -
 	var seed_value := int(row.get("event_id", 0))
 	_place_all(cast, &"cast", start, ground, body, cast.angle, seed_value)
 	_place_all(cast, &"impact", impact, ground, body, cast.angle, seed_value)
+	_place_all(cast, &"area", impact, center, body, cast.angle, seed_value)
+	for spec: Dictionary in cast.look["parts"]:
+		if spec["on"] == &"launch":
+			var launch := maxf(start, impact - float(spec["life"]))
+			_place_flight(cast, spec, launch, ground, center, body, impact - launch, seed_value)
+	var planned: Array = row.get("planned_impact_ticks", [])
+	if planned.is_empty():
+		planned = [impact]
+	for index: int in planned.size():
+		_place_all(cast, &"planned", float(planned[index]), center, body, cast.angle, seed_value, index)
+	var duration := int(row.get("area_zone_duration_ticks", 0))
+	var interval := int(row.get("area_zone_pulse_interval_ticks", 0))
+	if duration > 0 and interval > 0:
+		_place_zone(cast, impact, center, body, duration, interval, seed_value)
 	if cast.look.has("aura"):
 		_place_aura(cast, impact, ground, authored, seed_value)
 
@@ -186,7 +222,7 @@ func moment(id: StringName, tick: float, ground: Vector2, body: float, angle: fl
 ## the strike asks for, in pixels.
 func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_ground: Vector2) -> float:
 	var cast := _cast_of(int(row.get("action_instance_id", 0)))
-	if cast == null or bool(row.get("mastery_secondary", false)):
+	if cast == null or bool(row.get("mastery_secondary", false)) or row.get("delivery_kind") == StatusDef.BURN:
 		return 0.0
 	var tick := float(row.get("tick", _now))
 	var index := int(row.get("impact_index", 0))
@@ -197,6 +233,8 @@ func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_gr
 	if cast.seen.has(index):
 		return 0.0
 	cast.seen[index] = true
+	if row.get("delivery_kind") != ActionDef.PROJECTILE:
+		_place_path(cast, index, tick, hero_ground, victim_ground, cast.body, victim_body, seed_value)
 	if _speed >= 4 and not gate.allow(&"strike"):
 		return 0.0
 	_place_all(cast, &"strike", tick, hero_ground, cast.body, angle, seed_value, index)
@@ -215,7 +253,7 @@ func cancel(sequence: int) -> void:
 			continue
 		if part.start > _now:
 			_free_at(i)
-		elif int(part.spec.get("life", 1)) == 0:
+		elif part.pulse_ticks == 0 and int(part.spec.get("life", 1)) == 0:
 			part.end = minf(part.end, _now + _TAIL_TICKS)
 
 
@@ -229,6 +267,7 @@ func follow(at: Vector2) -> void:
 func sample(now: float) -> void:
 	_now = now
 	_shapes.parts.clear()
+	_floor_shapes.parts.clear()
 	for i: int in range(_parts.size() - 1, -1, -1):
 		var part := _parts[i]
 		if now >= part.end:
@@ -236,11 +275,15 @@ func sample(now: float) -> void:
 		elif part.quad != null:
 			_feed(part)
 		elif now >= part.start:
-			_shapes.parts.append(part)
-	if _was_drawn or not _shapes.parts.is_empty():
+			var painter := _floor_shapes if part.spec.get("back", false) else _shapes
+			painter.parts.append(part)
+	var has_shapes := not _shapes.parts.is_empty() or not _floor_shapes.parts.is_empty()
+	if _was_drawn or has_shapes:
 		_shapes.now = now
+		_floor_shapes.now = now
 		_shapes.refresh()
-	_was_drawn = not _shapes.parts.is_empty()
+		_floor_shapes.refresh()
+	_was_drawn = has_shapes
 
 
 func clear() -> void:
@@ -248,7 +291,9 @@ func clear() -> void:
 		_free_at(_parts.size() - 1)
 	_casts.clear()
 	_shapes.parts.clear()
+	_floor_shapes.parts.clear()
 	_shapes.refresh()
+	_floor_shapes.refresh()
 	_was_drawn = false
 	_now = 0.0
 
@@ -291,8 +336,46 @@ func _place_all(cast: Cast, moment: StringName, tick: float, ground: Vector2, bo
 		var part := _part(cast, spec, tick + float(spec.get("d", 0)) * (_stretch if moment != &"cast" else 1.0), ground, body, angle, seed_value)
 		var life := float(spec["life"])
 		part.end = part.start + life * _stretch if life > 0.0 else maxf(cast.end_tick, part.start) + _TAIL_TICKS
-		part.follows = not spec.get("stay", false) and moment != &"victim"
+		part.follows = not spec.get("stay", false) and moment not in [&"victim", &"area"]
 		part.mirrored = spec.get("flip", false) and index % 2 == 1
+		_admit(part)
+
+
+## True projectile flights read the published trajectory. Instant volleys use _place_path on hit.
+func release(row: Dictionary, hero_body: float, target_body: float) -> void:
+	var cast := _cast_of(int(row.get("action_instance_id", 0)))
+	if cast == null:
+		return
+	var path: Dictionary = row["trajectory"]
+	_place_path(cast, int(row.get("impact_index", 0)), float(row["tick"]), path["origin"], path["endpoint"],
+		hero_body, target_body, int(row.get("event_id", 0)), float(path["arrival_tick"]) - float(row["tick"]))
+
+
+func _place_path(cast: Cast, index: int, tick: float, origin: Vector2, endpoint: Vector2, hero_body: float,
+		target_body: float, seed_value: int, travel: float = 0.0) -> void:
+	for spec: Dictionary in cast.look["parts"]:
+		if spec["on"] != &"path" or (spec.get("first", false) and index != 0):
+			continue
+		var flight_ticks := travel if travel > 0.0 else float(spec["life"]) * _stretch
+		_place_flight(cast, spec, tick, origin, endpoint - Vector2(0.0, target_body * 0.50),
+			hero_body, flight_ticks, seed_value)
+
+
+func _place_flight(cast: Cast, spec: Dictionary, tick: float, origin: Vector2, endpoint: Vector2,
+		body: float, travel: float, seed_value: int) -> void:
+	var part := _part(cast, spec, tick, origin, body, origin.angle_to_point(endpoint), seed_value)
+	part.endpoint = endpoint
+	part.end = part.start + maxf(1.0, travel)
+	_admit(part)
+
+
+func _place_zone(cast: Cast, tick: float, center: Vector2, body: float, duration: int, interval: int, seed_value: int) -> void:
+	for spec: Dictionary in cast.look["parts"]:
+		if spec["on"] != &"zone":
+			continue
+		var part := _part(cast, spec, tick, center, body, cast.angle, seed_value)
+		part.end = part.start + duration
+		part.pulse_ticks = interval
 		_admit(part)
 
 
@@ -362,7 +445,7 @@ static func _free_quad(pool: Array[Quad]) -> Quad:
 func _evict(fits: Callable) -> bool:
 	var pick: int = -1
 	for i: int in _parts.size():
-		if not _parts[i].aura and fits.call(_parts[i]) and (pick < 0 or _parts[i].end < _parts[pick].end):
+		if not _parts[i].aura and _parts[i].pulse_ticks == 0 and fits.call(_parts[i]) and (pick < 0 or _parts[i].end < _parts[pick].end):
 			pick = i
 	if pick >= 0:
 		_free_at(pick)

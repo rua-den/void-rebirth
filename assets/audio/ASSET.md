@@ -112,3 +112,26 @@ page `https://opengameart.org/content/<slug>`.
 
 Nothing here has been listened to by its integrator: tracks and samples were chosen from page
 descriptions, tags, durations, spectra and loudness curves. The owner must judge them by ear.
+
+## Wave 5 cue edits (CC0)
+
+Each edit retimes an existing SFX master listed above. No external audio is required. Use FFmpeg with the indicated rate multiplier, then resample to 22050 Hz mono PCM16.
+
+| Cue file | Source | Rate | SHA-256 |
+|---|---|---|---|
+| `arcane_barrage_1.wav` | `mage_bolt_2.wav` | 1.22 | `ef274012ce47cad223b701c5f6af04c181480d3b4174c67ffd799f6c1803a87f` |
+| `fireball_1.wav` | `ground_slam_1.wav` | 1.23 | `eceace1717e5ee00325202e937057d58bb219a4c256257774a6b839af899c672` |
+| `glyph_1.wav` | `buff_1.wav` | 0.77 | `c93e2a2a6d7fe919e45f993dfd8b7dafeea2d1e65928a64dba9218a6311272c2` |
+| `arcane_nova_1.wav` | `seismic_ring_1.wav` | 1.31 | `46821c73fac42210efb5a1dbd26f72797d2bff9039e776ab216687abc2b9a2c8` |
+| `frost_nova_1.wav` | `loot_rare_1.wav` | 0.81 | `df6d08abe8977cddf59559b498ad07fd9b3b54aee100e0cab0091599f426f996` |
+| `tome_storm_1.wav` | `whirl_1.wav` | 1.28 | `be9f09eee9f60ef52ff29861f71c85229b7c3615c9f44414ccf23b61297a1c53` |
+| `volley_1.wav` | `hundred_fists_1.wav` | 1.27 | `991ea785835bda8eadcf545ce00c1e6416e3339ca242773c005c74c32cd2f79f` |
+| `piercing_shot_1.wav` | `slingshot_2.wav` | 1.38 | `ceb14f6e68b04653f1e44b8222129e3687d2244b06882199fb21d5abaa24a568` |
+| `heavy_bolt_1.wav` | `slingshot_3.wav` | 0.69 | `713cd20d0aab65ea1d2fb4bf7195ae0ab7d86ade733af7e7564fcf524920d0b2` |
+| `trap_1.wav` | `heavy_hit_2.wav` | 1.26 | `6f8eaade409b6d50dfc195f3e7aa36994ad799c22f95986dff952df90cc6ff9e` |
+| `arrow_rain_1.wav` | `rising_dragon_1.wav` | 1.21 | `6104cd35b4a238ea2bc3a44fee7fb61f51d66d7e6506101532e38944df179f28` |
+| `crescent_1.wav` | `rend_1.wav` | 1.28 | `287e7e3d823a66b6f5ea1ae68e6084ada548b1b4641a5e0bd7bc3eeecee30a6a` |
+| `knife_fan_1.wav` | `sword_slash_3.wav` | 1.35 | `ab00c148a3565ae4066c89e3713bdc0c5b0a30b6b3d4885d9079e72217728af8` |
+| `death_lotus_1.wav` | `whirl_1.wav` | 0.82 | `a6a7b8c217aee61db2aa17c31b2da792b7876ae40b1094d6b323fceabf93103d` |
+| `crit_1.wav` | `dagger_stab_2.wav` | 1.37 | `ed1800a837d24163cf01bd3fc3070ba9db4d5830300de2b9a03a86c9020d9c0b` |
+| `streak_1.wav` | `loot_chime_2.wav` | 1.16 | `4c9dad491c08ceaf2302ed6a9be7a5ef3e318c41cf272768850b743a86cc16cc` |

@@ -117,3 +117,48 @@ func test_full_of_skills_stays_under_the_voice_cap() -> void:
 	for index: int in 40:
 		_a.apply_action(_skill_row(100 + index, &"warrior_seismic_ring"))
 	assert_lte(_a.live_voices(), _a.voice_cap())
+
+
+func test_every_live_class_action_has_a_cast_recording() -> void:
+	var fresh: Dictionary = {}
+	for id: StringName in V101SkillCombatCatalog.DEFINITIONS:
+		if V101SkillCombatCatalog.definition(id)["type"] != V101SkillCombatCatalog.ACTION:
+			continue
+		assert_true(AudioCatalog.SKILL_CUES.has(id), id)
+		var cue: StringName = AudioCatalog.SKILL_CUES.get(id, &"")
+		assert_true(AudioCatalog.SFX.has(cue), id)
+		if String(id).get_slice("_", 0) in ["archer", "wizard", "assassin"]:
+			var digest := FileAccess.get_sha256(AudioCatalog.sfx_path(cue, 0))
+			assert_false(digest.is_empty(), id)
+			assert_false(fresh.has(digest), id)
+			fresh[digest] = id
+	assert_eq(fresh.size(), 14)
+
+
+func test_burn_is_silent_and_crit_is_rate_limited() -> void:
+	var row := AudioTestRows.hit(1, 1, 2)
+	row.merge({"typed": true, "burn_pulse": true, "critical": false}, true)
+	_a.apply_events(AudioTestRows.rows([row]))
+	assert_true(_a.recent_requests().is_empty())
+	for index: int in 3:
+		row = AudioTestRows.hit(index + 2, 1, 2)
+		row.merge({"typed": true, "critical": true}, true)
+		_a.apply_events(AudioTestRows.rows([row]))
+		if index == 1:
+			_run(0.2)
+	var count := 0
+	for request: Dictionary in _a.recent_requests():
+		if request.cue == &"crit":
+			count += 1
+	assert_eq(count, 2)
+
+
+func test_streak_milestones_rise_in_pitch() -> void:
+	assert_false(_a.play_streak(5))
+	var previous := 0.0
+	for milestone: int in [10, 25, 50, 100]:
+		assert_true(_a.play_streak(milestone))
+		var last: Dictionary = _a.recent_requests().back()
+		assert_eq(last.cue, &"streak")
+		assert_gt(float(last.pitch), previous)
+		previous = last.pitch

@@ -25,6 +25,9 @@ var _last_tick: int = -1
 # Different sources can release out of order. Retirement drops this one mark,
 # not any of the source’s detached flights.
 var _released_by_source: Dictionary = {}
+# A player's accepted flights and zones retain the attempt's fixed chance
+# even if their caster has already been retired from the combatant table.
+var _player_critical_chances: Dictionary[int, int] = {}
 var _flights: Dictionary = {}
 var _first_contact_flight_count: int = 0
 var _zones: Dictionary = {}
@@ -92,6 +95,8 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		reserved_this_tick[key] = true
 		var source := _find(release.source, combatants)
 		if source != null and source.is_alive():
+			if source.team == Combatant.Team.PLAYER and source.critical_chance_bps > 0:
+				_player_critical_chances[source_id] = source.critical_chance_bps
 			# Keep the old scalar storage when the consumed ordinal is zero.
 			_released_by_source[source_id] = (release.sequence if release.impact_index == 0
 				else PackedInt64Array([release.sequence, release.impact_index]))
@@ -146,7 +151,17 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		var victim := impact.contact_target if impact.contact_target != null else action.target
 		var target := _find(victim, combatants)
 		var request := _damage_request(action, victim, target, impact, combatants)
+		var chance: int = _player_critical_chances.get(action.source.actor_id, 0)
+		var base_coefficient := request.coefficient_bps
+		var base_amount := request.pre_defense_amount
+		impact.critical = (chance > 0
+			and critical_roll(_attempt_id, action.sequence, action.impact_index, victim.actor_id) < chance)
+		if impact.critical:
+			_apply_critical(request)
 		impact.damage = target.state.apply_damage(request)
+		# The Lv8 follow-up uses the uncritical primary request.
+		request.coefficient_bps = base_coefficient
+		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
 		elif action.source_mastery != null and impact.damage.applied > 0 and committed_family.is_valid():
@@ -435,6 +450,25 @@ func retained_source_count() -> int:
 	return _released_by_source.size()
 
 
+## An already released shot can remove the selected target before a frozen area lands.
+## Estimate from current defense without predicting a crit or assuming a frontal block.
+func pending_shot_can_finish(source: ActorRef, target: Combatant) -> bool:
+	if _first_contact_flight_count == 0 or target == null:
+		return false
+	for key: Variant in _flights:
+		var flight: ActionFlight = _flights[key]
+		if (flight.action.definition.first_eligible_contact() and flight.action.source.equals(source)
+				and flight.action.target.equals(target.actor())):
+			var request := _damage_request(flight.action, target.actor(), target)
+			var stats := target.state.combat_stats()
+			var defense := stats.magic_def if request.damage_channel == DamageRequest.MAGIC else stats.physical_def
+			var amount := request.pre_defense_amount if request.pre_defense_amount >= 0 else (
+				DamageFormula.pre_defense(request.attack, request.coefficient_bps))
+			if DamageFormula.compute(amount, defense) >= target.state.hp():
+				return true
+	return false
+
+
 func flight_count() -> int:
 	return _flights.size()
 
@@ -560,6 +594,26 @@ static func _damage_request(action: ActionInstance, victim: ActorRef, target: Co
 		request.incoming_travel_direction = impact.projectile_travel_direction
 	_apply_damage_taken(request, body)
 	return request
+
+
+static func critical_roll(attempt: int, sequence: int, impact_index: int, victim_id: int) -> int:
+	var x := ((attempt * 73856093) ^ (sequence * 19349663)
+		^ (maxi(0, impact_index) * 83492791) ^ (victim_id * 50331653)) & 0x7fffffff
+	for round_index: int in 3:
+		x = (x * 48271 + 11) % 2147483647
+	return x % StatRegistry.BPS
+
+
+static func _apply_critical(request: DamageRequest) -> void:
+	const CRITICAL_MULTIPLIER_BPS := 15000
+	if request.pre_defense_amount >= 0:
+		request.pre_defense_amount = DamageFormula.pre_defense(request.pre_defense_amount, CRITICAL_MULTIPLIER_BPS)
+		return
+	var coefficient := DamageFormula.pre_defense(request.coefficient_bps, CRITICAL_MULTIPLIER_BPS)
+	if coefficient <= DamageRequest.MAX_COEFFICIENT_BPS:
+		request.coefficient_bps = coefficient
+	else:
+		request.pre_defense_amount = DamageFormula.pre_defense(request.attack, coefficient)
 
 
 @warning_ignore("integer_division")

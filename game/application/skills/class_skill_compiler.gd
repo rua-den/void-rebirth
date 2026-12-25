@@ -15,6 +15,7 @@ const INVALID_DEFINITION: StringName = &"invalid_definition"
 ## Keys an area action row needs besides `type` and `delivery`.
 const AREA_KEYS: Array[String] = ["speed_channel", "channel", "coefficient_bps", "shape",
 	"center_source", "max_targets", "impacts", "end_tick", "statuses"]
+const ZONE_KEYS: Array[String] = ["duration", "interval", "coefficient_bps", "statuses"]
 const STATUS_KEYS: Array[String] = ["id", "magnitude_bps", "duration_ticks"]
 ## Keys a self-cast row needs besides `type` and `delivery` (V101-D62).
 const SELF_KEYS: Array[String] = ["speed_channel", "impacts", "end_tick", "statuses"]
@@ -100,7 +101,7 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 		return _rejected(INVALID_DEFINITION)
 	var out := Compiled.new()
 	for stat: Array in stats:
-		var row := TypedStatContribution.create(node.skill_id, stat[0], stat[1], values[rank - 1])
+		var row := TypedStatContribution.create(node.skill_id, stat[0], stat[1], stat[2] if stat.size() == 3 else values[rank - 1])
 		if not row.validate("stats").is_valid():
 			return _rejected(INVALID_DEFINITION)
 		out.rows.append(row)
@@ -122,11 +123,17 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	if impacts.size() > 1:
 		action.impact_offsets.assign(impacts)
 	action.area_shape = shape
-	action.area_center_source = true
+	action.area_center_source = definition["center_source"]
 	action.area_follows_caster = definition.get("follow_caster", false)
 	action.area_max_targets = definition["max_targets"]
-	action.range_units = action.area_reach_units()
+	action.range_units = action.area_reach_units() if action.area_center_source else definition["cast_range"]
 	action.statuses = _statuses(definition["statuses"], rank)
+	if definition.has("zone"):
+		var zone: Dictionary = definition["zone"]
+		action.area_zone_duration_ticks = zone["duration"]
+		action.area_zone_pulse_interval_ticks = zone["interval"]
+		action.area_zone_coefficient_bps = synergy_value(node, zone["coefficient_bps"], rank, equipped_family)
+		action.area_zone_statuses = _statuses(zone["statuses"], rank)
 	return _accepted(action)
 
 
@@ -193,7 +200,7 @@ static func _statuses(rows: Array, rank: int) -> Array[StatusDef]:
 	return out
 
 
-## Every key present with its type. Only a caster-centred area exists so far.
+## Validate both placement forms and any optional ground zone before building an ActionDef.
 static func _is_area_row(row: Dictionary, max_rank: int) -> bool:
 	if not row.has_all(AREA_KEYS):
 		return false
@@ -202,10 +209,28 @@ static func _is_area_row(row: Dictionary, max_rank: int) -> bool:
 	var centred: Variant = row["center_source"]
 	return (row["speed_channel"] is StringName and row["channel"] is StringName
 		and _is_ranked(row["coefficient_bps"], max_rank)
-		and centred is bool and centred
+		and centred is bool
 		and row.get("follow_caster", false) is bool
+		and (centred or (not row.get("follow_caster", false) and _is_cast_range(row.get("cast_range"))))
+		and (not row.has("zone") or (not centred and _is_zone(row["zone"], max_rank)))
 		and row["max_targets"] is int and row["end_tick"] is int
 		and impacts is Array and not (impacts as Array).is_empty() and (impacts as Array).all(_is_int)
+		and statuses is Array and (statuses as Array).all(_is_status.bind(max_rank)))
+
+
+static func _is_cast_range(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(value) and value > 0.0
+
+
+static func _is_zone(zone: Variant, max_rank: int) -> bool:
+	if not zone is Dictionary or not (zone as Dictionary).has_all(ZONE_KEYS):
+		return false
+	var statuses: Variant = zone["statuses"]
+	var coefficients: Variant = zone["coefficient_bps"]
+	return (zone["duration"] is int and zone["duration"] > 0
+		and zone["interval"] is int and zone["interval"] > 0
+		and _is_ranked(coefficients, max_rank)
+		and (coefficients as Array).all(func(value: int) -> bool: return value > 0)
 		and statuses is Array and (statuses as Array).all(_is_status.bind(max_rank)))
 
 
@@ -219,7 +244,8 @@ static func _is_status(row: Variant, max_rank: int) -> bool:
 
 
 static func _is_stat(row: Variant) -> bool:
-	return row is Array and (row as Array).size() == 2 and row[0] is StringName and row[1] is StringName
+	return (row is Array and (row as Array).size() in [2, 3] and row[0] is StringName
+		and row[1] is StringName and (row.size() == 2 or row[2] is int))
 
 
 ## One integer per rank.

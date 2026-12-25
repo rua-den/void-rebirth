@@ -87,7 +87,7 @@ func test_a_promoted_warrior_learns_slots_casts_and_keeps_the_build() -> void:
 	assert_eq(kept.call(), saved, "after reopening the save")
 
 
-func test_another_profession_banks_points_and_runs_without_a_class_action() -> void:
+func test_archer_runs_without_a_class_action_if_both_slots_are_empty() -> void:
 	if not _guard():
 		return
 	_seed_base(&"archer")
@@ -106,8 +106,7 @@ func test_another_profession_banks_points_and_runs_without_a_class_action() -> v
 	assert_not_null(_screen())
 	if _screen() == null:
 		return
-	assert_eq(_text("Notice"), "Archer skills are not available yet. Your points are kept.")
-	assert_true((_control("Upgrade") as Button).disabled)
+	assert_eq(_text("Notice"), "")
 	await _escape()
 	assert_null(_screen())
 	await _click("StartRun")

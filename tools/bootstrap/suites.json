@@ -776,7 +776,8 @@
         "tests/unit/V101_LOOP_SKILLS/test_skill_catalog.gd",
         "tests/unit/V101_LOOP_SKILLS/test_skill_learn_costs.gd",
         "tests/unit/V101_LOOP_SKILLS/test_skill_loadout_rules.gd",
-        "tests/unit/V101_LOOP_SKILLS/test_skill_point_ledger.gd"
+        "tests/unit/V101_LOOP_SKILLS/test_skill_point_ledger.gd",
+        "tests/unit/V101_LOOP_SKILLS/test_target_area_compile.gd"
       ]
     },
     {
@@ -867,6 +868,36 @@
       "scripts": [
         "tests/unit/V101_VFX/test_skill_fx.gd",
         "tests/unit/V101_VFX/test_impact_feel.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_ARCHER",
+      "scripts": [
+        "tests/integration/V101_LOOP_ARCHER/test_archer_wave5_play.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_ASSASSIN",
+      "scripts": [
+        "tests/integration/V101_LOOP_ASSASSIN/test_assassin_wave5_play.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_WIZARD",
+      "scripts": [
+        "tests/integration/V101_LOOP_WIZARD/test_wizard_wave5_play.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_RANGED_VIEW",
+      "scripts": [
+        "tests/scenarios/V101_LOOP_RANGED_VIEW/test_ranged_class_cast_view.gd"
+      ]
+    },
+    {
+      "id": "V101_LOOP_CRIT",
+      "scripts": [
+        "tests/unit/V101_LOOP_CRIT/test_live_crit.gd"
       ]
     }
   ]

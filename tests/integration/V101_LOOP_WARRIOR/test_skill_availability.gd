@@ -16,7 +16,7 @@ func test_unavailable_skills_and_professions_keep_their_points() -> void:
 	_close()
 	_wipe()
 	game = _build(60, {}, [], &"wizard")
-	for id: StringName in [&"wizard_arcane_barrage", &"wizard_mana_flow"]:
+	for id: StringName in [&"wizard_attunement", &"wizard_mana_flow"]:
 		assert_eq(_command(game, &"learn", id).reason, SkillLoadoutTransaction.NOT_AVAILABLE, id)
 	assert_eq(game._v101.selected_row()["skill_points"], 30)
 

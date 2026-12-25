@@ -85,6 +85,8 @@ static func resolved_events(result: StepResult, positions: Dictionary = {}, prev
 			row["target_id"] = event.other_actor.actor_id
 			if event.type == SimEvent.ATTACK_HIT:
 				row["formula_damage"] = event.amount
+				row["critical"] = event.critical
+				row["burn_pulse"] = event.delivery_kind == StatusDef.BURN
 			_add_visual_anchor(row, "target", event.other_actor.actor_id, positions, previous_positions)
 		if event.typed:
 			_add_typed_fields(row, event)
@@ -118,6 +120,7 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	row["action_instance_id"] = event.action_sequence
 	row["action_def_id"] = event.action_def_id
 	row["origin_family_id"] = event.origin_family_id
+	row["action_category"] = event.action_category
 	if event.type == SimEvent.ATTACK_HIT and event.mastery_secondary:
 		# Keep the causal action identity, not the parent's flight/impact
 		# ordinal or contact point. This is a new instant hit at its victim.
@@ -135,18 +138,26 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	row["end_tick"] = event.end_tick
 	if event.impact_index >= 0:
 		row["impact_index"] = event.impact_index
+	if event.area_shape != null and event.delivery_kind != StatusDef.BURN:
+		row["area_warning_tick"] = event.area_warning_tick
+		row["area_impact_tick"] = event.area_impact_tick
+		row["area_shape"] = _area_values(event.area_shape)
+		row["area_telegraph_identity"] = event.area_telegraph_identity
+		row["area_zone_duration_ticks"] = event.area_zone_duration_ticks
+		row["area_zone_pulse_interval_ticks"] = event.area_zone_pulse_interval_ticks
+		if event.area_pulse_index >= 0:
+			row["area_pulse_index"] = event.area_pulse_index
+	if event.area_detached:
+		row["area_detached"] = true
+	if event.area_follows_caster:
+		row["area_follows_caster"] = true
 	match event.type:
 		SimEvent.ACTION_STARTED:
-			row["action_category"] = event.action_category
-			if event.area_shape != null:
-				row["area_warning_tick"] = event.area_warning_tick
-				row["area_impact_tick"] = event.area_impact_tick
-				row["area_shape"] = _area_values(event.area_shape)
-				if event.area_detached:
-					row["area_detached"] = true
-				if event.area_follows_caster:
-					row["area_follows_caster"] = true
-			if event.origin_family_id == &"dagger" and event.delivery_kind == ActionDef.MELEE:
+			if event.action_category == ActionDef.CLASS_ACTIVE and not event.planned_impact_ticks.is_empty():
+				var detached := event.planned_impact_ticks.duplicate()
+				detached.make_read_only()
+				row["planned_impact_ticks"] = detached
+			elif event.origin_family_id == &"dagger" and event.delivery_kind == ActionDef.MELEE:
 				var ticks := event.planned_impact_ticks
 				if (ticks.size() == 3 and ticks[0] == event.release_tick and ticks[0] >= event.start_tick
 						and ticks[0] < ticks[1] and ticks[1] < ticks[2] and ticks[2] < event.end_tick):

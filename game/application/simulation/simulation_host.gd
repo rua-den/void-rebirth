@@ -283,6 +283,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		combatant.turn_cap_radians = deg_to_rad(spawn.turn_rate_degrees_per_second) / float(CombatConstants.TICK_RATE)
 	combatant.state = state
 	combatant.team = spawn.team
+	combatant.critical_chance_bps = spawn.critical_chance_bps if _typed_attempt else 0
 	combatant.definition_id = spawn.definition_id
 	combatant.character_id = spawn.character_id
 	combatant.elite_affix = spawn.elite_affix
@@ -1087,6 +1088,7 @@ func _emit_hit_event(result: StepResult, outcome: ActionImpact,
 	var event := _emit_action_event(result, SimEvent.ATTACK_HIT, outcome.action, outcome.damage.damage)
 	event.applied_damage = outcome.damage.applied
 	event.killed = outcome.damage.killed
+	event.critical = outcome.critical
 	event.mastery_secondary = outcome.mastery_secondary
 	event.swept_target_center = outcome.swept_target_center
 	if outcome.contact_target != null:
@@ -1126,8 +1128,11 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 		event.area_telegraph_identity = action.area_telegraph.get_identity()
 		event.area_warning_tick = action.area_telegraph.get_warning_tick()
 		event.area_impact_tick = action.area_telegraph.get_impact_tick()
-		if kind == SimEvent.ACTION_STARTED:
-			event.area_shape = action.area_telegraph.get_shape()
+		if kind in [SimEvent.ACTION_STARTED, SimEvent.ATTACK_HIT]:
+			event.area_shape = (action.area_zone.get_shape() if action.area_zone != null
+				and action.impact_index > 0 else action.area_telegraph.get_shape())
+			event.area_zone_duration_ticks = action.definition.area_zone_duration_ticks
+			event.area_zone_pulse_interval_ticks = action.definition.area_zone_pulse_interval_ticks
 		if action.definition.area_follows_caster:
 			event.area_follows_caster = true
 			var shape := action.area_telegraph.get_shape()
@@ -1140,8 +1145,10 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 	event.start_tick = action.start_tick
 	event.release_tick = action.release_tick
 	event.end_tick = action.end_tick
-	if (kind == SimEvent.ACTION_STARTED and action.definition.delivery_kind == ActionDef.MELEE
-			and action.definition.stop_on_invalid_original_target and action.impact_ticks.size() > 1):
+	if (kind == SimEvent.ACTION_STARTED and not action.impact_ticks.is_empty()
+			and (action.definition.category == ActionDef.CLASS_ACTIVE
+				or (action.definition.delivery_kind == ActionDef.MELEE
+					and action.definition.stop_on_invalid_original_target and action.impact_ticks.size() > 1))):
 		event.planned_impact_ticks = action.impact_ticks.duplicate()
 		event.planned_impact_ticks.make_read_only()
 	result.events.append(event)
@@ -1221,7 +1228,7 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 	# A ready equipped active takes the pending slot before the controllers can queue a new
 	# normal, so the skill fires on the first eligible tick. It never cancels an in-flight action.
 	if _typed_attempt:
-		_autocast.run(_scheduler, _tick)
+		_autocast.run(_scheduler, _tick, _delivery)
 	if _sources.is_empty():
 		return
 	var view: SimulationSnapshot = snapshot()

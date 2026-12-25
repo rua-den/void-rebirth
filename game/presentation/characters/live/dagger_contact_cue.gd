@@ -47,14 +47,16 @@ func observe(row: Dictionary, tick: int) -> Dictionary:
 	if (not _equipped or not row.is_read_only() or row.get("typed", false) != true
 			or row.get("generation") != _generation or row.get("attempt_id") != _attempt
 			or row.get("character_id") != _character or row.get("actor_id") != _player_id
-			or row.get("tick") != tick or row.get("origin_family_id") != FAMILY
-			or row.get("delivery_kind") != ActionDef.MELEE):
+			or row.get("tick") != tick or row.get("origin_family_id") != FAMILY):
 		return {}
 	var kind: StringName = row.get("type", &"")
 	var id: StringName = row.get("action_def_id", &"")
 	var sequence: int = row.get("action_instance_id", 0)
 	var active := id == Definitions.active_id(FAMILY)
-	if not active and id != Definitions.normal_id(FAMILY):
+	var class_cast: bool = (row.get("action_category") == ActionDef.CLASS_ACTIVE if kind == SimEvent.ACTION_STARTED
+		else _action.get("action_category") == ActionDef.CLASS_ACTIVE)
+	if not class_cast and (row.get("delivery_kind") != ActionDef.MELEE
+			or (not active and id != Definitions.normal_id(FAMILY))):
 		return {}
 	if kind == SimEvent.ACTION_STARTED:
 		var target_id: int = row.get("target_id", -1)
@@ -64,7 +66,7 @@ func observe(row: Dictionary, tick: int) -> Dictionary:
 				or release < tick or end <= release):
 			return {}
 		var planned: Array[int] = [release]
-		if active:
+		if active and not class_cast:
 			var incoming: Variant = row.get("planned_impact_ticks")
 			if (not incoming is Array or not incoming.is_read_only() or incoming.size() != ACTIVE_CONTACTS
 					or incoming[0] != release or int(incoming[1]) <= release
@@ -78,7 +80,7 @@ func observe(row: Dictionary, tick: int) -> Dictionary:
 		_plan = planned
 		return _cue(&"start", tick, -1)
 	if (_action.is_empty() or sequence != _last_sequence or id != _action.action_def_id
-			or row.get("target_id") != _action.target_id or row.get("start_tick") != _action.start_tick
+			or (not class_cast and row.get("target_id") != _action.target_id) or row.get("start_tick") != _action.start_tick
 			or row.get("end_tick") != _action.end_tick or tick < int(_action.start_tick)
 			or tick > int(_action.end_tick)):
 		return {}
@@ -88,7 +90,9 @@ func observe(row: Dictionary, tick: int) -> Dictionary:
 		return cancelled
 	if kind not in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
 		return {}
-	var index: int = row.get("impact_index", -1 if active else 0)
+	if class_cast and (row.get("burn_pulse", false) or tick != int(_action.release_tick)):
+		return {}
+	var index: int = row.get("impact_index", -1 if active and not class_cast else 0)
 	if (index < 0 or index != _next_index or index >= _plan.size() or _plan[index] != tick
 			or row.get("release_tick") != tick or row.get("mastery_secondary", false)):
 		return {}

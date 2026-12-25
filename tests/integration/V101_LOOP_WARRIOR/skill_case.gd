@@ -168,3 +168,25 @@ func _hero_started(game: MvpGame, result: StepResult, category: StringName) -> S
 				and event.action_category == category):
 			return event
 	return null
+
+
+## Exercise a skill through the real reward profile, menu commands and host auto-cast.
+func _check_wave5_cast(profession: StringName, level: int, skill: StringName,
+		prerequisite: StringName = &"") -> void:
+	if not _guard():
+		return
+	var learned := {} if prerequisite == &"" else {String(prerequisite): 4}
+	var game := _build(level, learned, [], profession)
+	_ok(game, &"learn", skill)
+	_ok(game, &"set_slot", skill, 0)
+	game = _reopen()
+	if not _start(game):
+		return
+	var started := [false]
+	assert_true(_step_until(game, func(result: StepResult) -> bool:
+		var cast := _hero_started(game, result, ActionDef.CLASS_ACTIVE)
+		if cast != null and cast.action_def_id == skill:
+			started[0] = true
+		return started[0] and result.events.any(func(event: SimEvent) -> bool:
+			return (event.type == SimEvent.ATTACK_HIT and event.action_def_id == skill
+				and event.actor.equals(game.director.player)))), "%s casts and hits at Lv.%d" % [skill, level])
