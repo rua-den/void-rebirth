@@ -130,10 +130,11 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		lock.offset_left = lock.offset_right - 34.0
 		lock.offset_bottom = lock.offset_top + 34.0
 		card.add_child(lock)
-	if id == "area_04":
-		card.tooltip_text = "Tier 2 · Cinderforged Plate and Ashguard Greaves favored"
+	if id in ["area_04", "area_05"]:
+		var targets := "Cinderforged Plate / Ashguard Greaves" if id == "area_04" else "Tideward Helm / Drowned Rosary"
+		card.tooltip_text = "Tier 2 · " + targets.replace(" / ", " and ") + " favored"
 		if state == &"selected":
-			var target := widgets.styled_label("T2  ·  Cinderforged Plate / Ashguard Greaves", &"MutedLabel")
+			var target := widgets.styled_label("T2  ·  " + targets, &"MutedLabel")
 			target.name = "TargetDrop"
 			target.add_theme_color_override("font_color", Color("ffe8c6"))
 			target.add_theme_color_override("font_outline_color", Color("201821"))

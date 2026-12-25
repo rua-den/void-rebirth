@@ -69,6 +69,19 @@ func _draw() -> void:
 
 ## The area's own sky, ground and arena props; dimmed while the area is not open.
 func _paint_themed(box: Rect2) -> void:
+	if area_id == AreaTheme.ABBEY:
+		draw_texture_rect(Glow.vertical(Color("101b38"), Color("4a788b")), box, false)
+		var water := size.y * 0.68
+		draw_rect(Rect2(0, water, size.x, size.y - water), Color("244757"))
+		for i: int in 6:
+			var f := Vector2(size.x*(i+0.5)/6.0,water)
+			AreaTheme.AbbeyDressing.draw_arch(self,f,size.x*0.12,size.y*(0.45+0.1*(i%2)))
+			draw_line(f+Vector2(-11,10),f+Vector2(13,10),Color("53696a"),2)
+		AreaTheme.AbbeyDressing.draw_crests(self,Rect2(0,water,size.x,size.y-water),0.0)
+		if locked:
+			draw_rect(box,Color(0.02,0.04,0.07,0.38))
+		_paint_scrim()
+		return
 	if area_id == AreaTheme.CINDER:
 		draw_texture_rect(Glow.vertical(Color("321729"), Color("f47839")), box, false)
 		draw_circle(size * Vector2(0.68, 0.39), size.y * 0.24, Color("ffd991"))

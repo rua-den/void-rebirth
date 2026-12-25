@@ -1,0 +1,17 @@
+# Drowned Abbey · Area 05
+
+W7 starts at verified W6 main commit `475ae51ed802cd90670fbc2bd0de73c6dfa002a1`. W6 PR #14 closed on independently verified candidate `a907fa80cc614bad7908e493f73ccf4d68dc82e8`; [W6 main CI](https://github.com/rua-den/void-rebirth/actions/runs/51800991911) passed all four shards. This W7 working document is **not** an Area 05 acceptance verdict.
+
+## Destination and the player's decision
+
+Reach level 40, clear Ember Khan and have a Rank I profession. The Abbey has 20 ordinary waves before the Abbess at 21. At wave 10, Drowned Prior replaces one scheduled large enemy; the Prior gives no boss clear or first-clear reward and never appears in the Farm loop. Area 06 remains unavailable. The two featured Tier II targets are **Tideward Helm** and **Drowned Rosary**, with actual magic-defense stats and increased pool weights. They are not guaranteed from every kill.
+
+A support Totem's sea-green ring means a friendly enemy-healing aura; it does not damage the player. Break a protected formation by eliminating its Totem. Yellow serrated warnings are hostile: leave their outlined geometry rather than following the decorative ripples on the flooded floor. The notes describe the approved design; see the current PR and exact recorded runs before assuming any feature is complete.
+
+## Evidence gate
+
+- Real selection and entry, both orderings of requirements, wrong rank, Lv39, missing Ember clear, earlier areas selectable; cold old saves, retry, farm and rematch.
+- Totem 120-unit radius, autonomous target priority, 120-tick healing, clamped 4% allies / 2% boss, never revives or rewards scripted adds. Mixtures of stationary/moving units must not stall a conquest wave. Bell summons capped across live + pending; 55% threshold once, 50-tick Tidal Wave threat and clean teardown.
+- Pinned native views at 720p and 1080p: selected picker, ordinary formation, W10 Prior, W21 Abbess phase I and phase II. Distinguish sea-green healing rings, warm hostile warnings and quiet silver crests. Exact stock art default; other branches are not assets here.
+- Actual isolated 5 careers × Lv40/50 × seeds 11/23, natural clear or death, attempts, paid kills, EXP, gear, boss time and phase behavior; compare representative Lv45 Cinder vs Abbey gear. Document even legitimate defeats. Full path pacing reference for the boss is 100–140 s at representative band gear; a draft HP value is not evidence.
+- Exact immutable candidate, independent Tester PASS, Reviewer GO/no unresolved must-fix, required CI then same-head merge. Verify main tree and green push checks before W8. No tag/release, earlier balance changes, new weapon families or human/hardware claims.

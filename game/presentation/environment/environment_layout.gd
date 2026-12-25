@@ -9,7 +9,7 @@ extends RefCounted
 ## has a visual `rect` that never intersects the playfield. Flat decals (cracks, rubble, patches,
 ## stains) are flagged occlusion_safe: they lie on the floor and never hide an actor.
 
-enum Kind { PILLAR, PILLAR_BROKEN, LANTERN, CRYSTAL, FOLIAGE, BLADES, REEDS, DEAD_TREE, SCAFFOLD, BLOCKS }
+enum Kind { PILLAR, PILLAR_BROKEN, LANTERN, CRYSTAL, FOLIAGE, BLADES, REEDS, DEAD_TREE, SCAFFOLD, BLOCKS, BELL_ARCH }
 enum Layer { BACK, FRONT }
 enum GlowKind { LANTERN_POOL, LANTERN_HALO, LANTERN_CORE, CRYSTAL_POOL, CRYSTAL_BLOOM }
 
@@ -407,6 +407,8 @@ func _prop_rect(p: Prop) -> Rect2:
 			return Rect2(f.x - p.size, f.y - p.height - 8.0, p.size * 2.0, p.height + 14.0)
 		Kind.DEAD_TREE:
 			return Rect2(f.x - p.height * 0.45, f.y - p.height - 8.0, p.height * 0.9, p.height + 16.0)
+		Kind.BELL_ARCH:
+			return Rect2(f.x - p.size * 0.6, f.y - p.height - 8, p.size * 1.2, p.height + 15)
 		Kind.SCAFFOLD:
 			return Rect2(f.x - p.size * 0.8, f.y - p.height - 16.0, p.size * 1.6, p.height + 26.0)
 		Kind.BLOCKS:
