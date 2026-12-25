@@ -36,7 +36,7 @@ func after_each() -> void:
 
 func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZERO,
 		seed_value: int = 11, hero_attack: int = 1, hero_range: float = 30.0,
-		arena: ArenaDefinition = null, hero_action: ActionDef = null) -> void:
+		arena: ArenaDefinition = null, hero_action: ActionDef = null, hero_move_speed: float = 600.0) -> void:
 	var content := AreaRunContent.for_area(AREA)
 	assert_not_null(content)
 	var diag := ValidationResult.new()
@@ -45,7 +45,7 @@ func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZER
 	session.spawner().elites.chance_bps = StatRegistry.BPS
 	session.spawner().elites.affix_pool = [EliteAffixes.ARMORED]
 	var stats := StatBlock.create(1000000, hero_attack, 0)
-	stats.move_speed = 600.0
+	stats.move_speed = hero_move_speed
 	stats.attack_speed = StatRegistry.BPS
 	stats.cast_speed = StatRegistry.BPS
 	stats.projectile_speed = StatRegistry.BPS
@@ -387,6 +387,57 @@ func test_charge_corner_warning_and_miss_stop_at_same_arena_endpoint() -> void:
 			break
 	assert_eq(_find_events(SimEvent.ACTION_MISSED, CHARGE).size(), 1)
 	assert_eq(_bodies(CHARGER)[0].actor.position, endpoint)
+
+
+func test_outer_patrol_last_survivor_is_killable_by_authored_gloves(role: StringName = use_parameters([
+		&"riveter", &"vent_keeper"])) -> void:
+	# A real held short weapon and authored player movement, with high damage
+	# only to isolate pathing from durability. The final wave enemy must be
+	# reachable without widening the player's patrol or injecting a hit.
+	var diag := ValidationResult.new()
+	var normal := V101W2BaseWeaponContent.normal_action(&"gloves", diag)
+	assert_not_null(normal, diag.summary())
+	if normal == null:
+		return
+	assert_eq(normal.range_units, 30.0)
+	_open(12, [_entry(12, 0, role, Vector2(270.0, 0.0))], Vector2(220.0, 0.0), 11,
+		200000, normal.range_units, null, normal, 120.0)
+	var enemy := _bodies(role)[0].actor.actor
+	assert_true(session.bind_player_source(WarriorController.create(player, Vector2.ZERO, null, diag)), diag.summary())
+	var max_player_radius := 0.0
+	for index: int in 2400:
+		_step()
+		max_player_radius = maxf(max_player_radius, session.host().actor_snapshot(player).actor.position.length())
+		if session.host().actor_state(enemy) == null:
+			break
+	var landed := false
+	for event: SimEvent in _find_events(SimEvent.ATTACK_HIT, normal.action_id):
+		if event.other_actor.equals(enemy):
+			landed = landed or event.killed
+	assert_true(landed, "A live last-survivor ranged enemy must be killable by actual idle melee: " + String(role))
+	assert_null(session.host().actor_state(enemy))
+	assert_eq(director.run.phase, ConquestRun.Phase.INTERMISSION)
+	assert_lte(max_player_radius, 220.0 + EPS, "No extension of the legal melee patrol.")
+
+
+func test_riveter_and_vent_preserve_centered_ranged_spacing(role: StringName = use_parameters([
+		&"riveter", &"vent_keeper"])) -> void:
+	var row: Dictionary = EnemyArchetypeContent.hold_ranges()[role]
+	var preferred_min := 135.0 if role == &"riveter" else 115.0
+	var preferred_max := 175.0 if role == &"riveter" else 150.0
+	assert_eq(float(row["preferred_min"]), preferred_min)
+	assert_eq(float(row["preferred_max"]), preferred_max)
+	assert_eq(float(row["retreat_below"]), 100.0 if role == &"riveter" else 85.0)
+	assert_eq(int(row["retreat_limit_ticks"]), 40)
+	assert_eq(float(row["engage_radius"]), 240.0, "Stay reachable to the existing 220/30 short melee patrol.")
+	_open(12, [_entry(12, 0, role, Vector2(270.0, 0.0))])
+	_step(600)
+	var enemy := _bodies(role)[0]
+	var gap := enemy.actor.position.length()
+	assert_gte(gap, preferred_min - EPS)
+	assert_lte(gap, preferred_max + EPS)
+	assert_eq(enemy.attack_range, 180.0 if role == &"riveter" else 155.0)
+	assert_gt(_find_events(SimEvent.ACTION_STARTED, StringName("v101_%s_attack" % role)).size(), 0)
 
 
 func test_riveter_releases_one_ordered_three_bolt_burst() -> void:

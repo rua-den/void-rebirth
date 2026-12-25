@@ -35,6 +35,24 @@ The [three full-path diagnostic rows](W8_BOSS_PILOTS.csv) keep seed, career, lev
 
 The selected pilot entered phase II at 149,786 HP, 49.17 s after the boss appeared. Seven Overheats produced seven complete 150-tick Exposed windows; none had a new boss attack or a Gearwright hit during the window. Observed noncritical Sword normal hit 846 outside versus 1,107 inside; attack multipliers apply before flat defense, not to the rounded final result. Boss Turrets reached four live actors, and exactly two phase Chargers entered. Across the run there were 12 single-contact hits and 25 resolved charge misses. The player received one paid boss receipt, 332 paid kills total, 1,841.70 XP and 13 admitted items. A single measured clear establishes the representative midpoint, not universal difficulty or a win guarantee.
 
+### Earlier Rust candidate: organic gate failure
+
+The initial review candidate [61132de9](https://github.com/rua-den/void-rebirth/commit/61132de97f467ce142d76f6dd06172c7dc49b094) passed all 2,649 registered CI tests and its 14 native views. It was **not** accepted. The separate fixed-seed natural matrix caught a nonterminal wave: the Lv60 Brawler, seed 23, had only 29 of 30 paid kills in wave 20 at the 120,000-tick safety ceiling. The hero still had 3,560 of 3,561 HP, and the boss never appeared. No retry, victory or legitimate defeat was credited for this case. A Lv50 Brawler on seed 11 also spent 14,908 ticks at wave 12 before dying with 18 of 20 paid kills. Green technical CI and a successful boss-only fixture did not detect these ordinary-wave paths.
+
+A read-only replay of the original Lv60 seed from wave 1 reproduced 29/30 kills. The last survivor was Riveter actor 310 (951/1,944 HP). It remained at radius 278.837; the hero was at the 220-unit patrol limit, ready to attack, 58.837 units from the Riveter with 30-unit Gloves. The two remaining authored Rust ranged roles had engagement discs of 190 and 175 units. Outside those discs their normal retreat behavior could leave them beyond a short melee character's reachable area. The targeted last-survivor test reproduced the problem for each role: no real Gloves kill or wave transition in 2,400 ticks. The independent center control still observed the authored ranged attacks and spacing.
+
+The correction sets the existing engagement-disc radius to 240 for the **Rust Riveter and Vent Keeper only**. Neither movement speed, player patrol, normal reach, preferred ranged bands, attack timing, damage nor the safety ceiling changes. Actual Gloves now kill either last survivor and advance the wave; the center control still sees the original ranged behavior. The expanded Rust combat suite passed 17/17 with 1,560 assertions; its unchanged Cinder and Abbey combat regressions passed 26/26 with 6,341 assertions.
+
+The corrected product was replayed organically under the same legal loadouts, seeds and attempt counter. These three diagnostic playthroughs are additional controls, not rows in the independently frozen matrix.
+
+| Build and seed | Natural result after the ordinary reach repair |
+|---|---|
+| Brawler Lv60, seed 23 | Cleared all 30 wave-20 enemies and entered wave 21 after 1,766 wave-20 ticks (29.43 s), instead of remaining at 29/30 for more than 98,000 ticks. Cleared Gearwright in 108.43 s; 332 paid kills, 15 items, 93% HP floor. |
+| Brawler Lv50, seed 11 | Completed all 20 wave-12 kills and reached wave 13 after 1,343 wave-12 ticks (22.38 s). Cleared Gearwright in 138.25 s; 332 paid kills, 13 items, 57% HP floor. |
+| Warrior Lv55 mixed, seed 11 | With the same selected boss stats, the full-run boss window was 6,877 ticks (114.62 s), 79% minimum HP, 332 paid kills and 13 items. This supersedes 113.03 s as the representative **repaired** product's measured result. All seven completed Exposed windows remained 150 ticks. |
+
+The three separate GUT runs passed 107, 105, and 103 assertions respectively; none duplicated receipts. See PR #16 for the replacement candidate's full CI, matrix and independent decisions.
+
 ### Reproduce the natural controls
 
 Use Godot 4.8 Standard with pinned GUT 9.7.1; each output directory must be new. The default Rust matrix is five careers, levels 50 and 60, seeds 11 and 23. The matched midband comparison replaces only the equipped weapon and ring with actual qualifying Rust Tier III templates; the other six slots remain Abbey Tier II. Attribute allocation, learned ranks, two slotted actives where legal, attempt number and prior ordinary guarantee are deterministic. The earlier Abbey comparator banks one fewer earned area-clearing skill point without changing the actual learned or slotted skills.
