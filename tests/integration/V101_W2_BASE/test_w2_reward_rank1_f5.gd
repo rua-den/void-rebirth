@@ -8,7 +8,7 @@ const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
 const DIRECTORY := V101W2PlaytestPolicy.REWARD_SAVE_DIRECTORY
 const DIRS := [DIRECTORY, V101W2PlaytestPolicy.SAVE_DIRECTORY, ProfileSaveStore.V101_DIRECTORY, "user://saves/"]
 const DESIGN := Vector2i(1920, 1080)
-const WARNING := "Rank I can play Areas 01-03 with its class weapons. Some Warrior skills work now. Skill points can be refunded for gold in the menu. Tap Cancel to stay Base."
+const WARNING := "Rank I can play Areas 01-04 with its class weapons. Some Warrior skills work now. Skill points can be refunded for gold in the menu. Tap Cancel to stay Base."
 
 var _view: SubViewport
 var _main: Control

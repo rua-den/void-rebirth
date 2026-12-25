@@ -1,7 +1,7 @@
 class_name V101TierArt
 extends RefCounted
 ## Closed registration table of the owner-approved Tier II/III looks (and the Tier I Bow).
-## Display only: no item, stat, drop or save exists for these rows. Rows are transcribed from
+## Display only. Rank I item IDs resolve to existing registrations. Rows are transcribed from
 ## each candidate's manifest.json; textures load on first use, never at script load.
 ## Weapon keys are the candidate visual keys; wearable keys extend the w2_wear_t<tier>_<slot> form.
 
@@ -461,10 +461,18 @@ const EFFECTS: Dictionary = {
 
 
 static func weapon(id: StringName) -> Dictionary:
+	if not V101CinderEquipmentContent.display_name(id).is_empty():
+		var family := StringName(String(id).trim_prefix("w2_cinder_t2_"))
+		if family in V101ItemTemplate.TRIAL_FAMILIES:
+			return WEAPONS.get(weapon_id(family, 2), {})
 	return WEAPONS.get(id, {})
 
 
 static func wearable(id: StringName) -> Dictionary:
+	if not V101CinderEquipmentContent.display_name(id).is_empty():
+		var key := String(id).trim_prefix("w2_cinder_t2_")
+		if key != "gloves":
+			return WEARABLES.get(StringName("w2_wear_t2_" + key.trim_prefix("wear_")), {})
 	return WEARABLES.get(id, {})
 
 

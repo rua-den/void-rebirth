@@ -16,13 +16,15 @@ func test_opening() -> void:
 		row["exp"] = 0
 		row["earned_attribute_points"] = AttributeAllocation.earned_for(level, AttributeAllocation.RANK_1)
 		row["unspent_attribute_points"] = row["earned_attribute_points"]
-		row["skill_points"] = level - 30
+		var cleared: Array = []
 		var world: Dictionary = row["world_progress"]
 		for i: int in range(4, area):
 			var id := "area_%02d" % i
+			cleared.append(id)
 			world["areas"][id] = {"next_wave": 21, "cleared": true, "boss_clears": 1}
 			if not world["area_unlocks"].has(id):
-				world["area_unlocks"].append(id))
+				world["area_unlocks"].append(id)
+		row["skill_points"] = SkillPointLedger.earned_for(level, AttributeAllocation.RANK_1, cleared))
 	game.async_boundary_checkpoint = false
 	assert_true(game.select_area(target).accepted, game.last_message)
 	if not _start(game):
