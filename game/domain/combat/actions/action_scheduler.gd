@@ -14,6 +14,7 @@ const MAX_TICK: int = 1000000000000
 
 var _generation: int = -1
 var _attempt_id: int = -1
+var _arena_half_extents := ArenaDefinition.fixture().half_extents
 var _last_tick: int = -1
 var _next_sequence: int = 1
 var _pending: Dictionary = {}
@@ -34,10 +35,14 @@ var _cancelled: Array[ActionInstance] = []
 var _missed: Array[ActionImpact] = []
 
 
-static func create(generation: int, attempt_id: int) -> ActionScheduler:
+static func create(generation: int, attempt_id: int, arena_half_extents: Vector2 = Vector2.INF) -> ActionScheduler:
 	if generation < 0 or attempt_id < 0:
 		return null
+	if arena_half_extents != Vector2.INF and (not arena_half_extents.is_finite() or arena_half_extents.x <= 0.0 or arena_half_extents.y <= 0.0):
+		return null
 	var scheduler := ActionScheduler.new()
+	if arena_half_extents != Vector2.INF:
+		scheduler._arena_half_extents = arena_half_extents
 	scheduler._generation = generation
 	scheduler._attempt_id = attempt_id
 	return scheduler
@@ -465,7 +470,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		var minimum_warning := TelegraphedImpact.minimum_warning_ticks(source.team, action.definition.area_boss)
 		if windup < minimum_warning:
 			return IntentRejection.INVALID_PAYLOAD
-		area_shape = frozen_area_shape(action.definition, source, target)
+		area_shape = frozen_area_shape(action.definition, source, target, _arena_half_extents)
 		if action.definition.area_dash_first_contact:
 			# This movement is unscaled world velocity, not an animator duration.
 			var travel_ticks := ceili(area_shape.range_units * CombatConstants.TICK_RATE / action.definition.area_dash_speed)
@@ -527,7 +532,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 
 ## The world shape an area action freezes when it starts now at `target`. The accepted start and
 ## the auto-caster's victim check share it.
-static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant) -> ImpactShape:
+static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant, arena_half_extents: Vector2 = Vector2.INF) -> ImpactShape:
 	var shape := def.area_shape.duplicate_shape()
 	shape.center = source.position if def.area_center_source else target.position
 	if def.area_world_horizontal:
@@ -540,7 +545,7 @@ static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combata
 		shape.range_units = minf(shape.range_units, source.position.distance_to(target.position) + def.area_dash_target_extra)
 		# Clamp the ray to the actual arena bounds; the published marker and
 		# the traversed endpoint are the very same geometry.
-		var extents := ArenaDefinition.fixture().half_extents
+		var extents := ArenaDefinition.fixture().half_extents if arena_half_extents == Vector2.INF else arena_half_extents
 		for axis: int in 2:
 			var component: float = shape.facing[axis]
 			if absf(component) > CombatConstants.EPS:

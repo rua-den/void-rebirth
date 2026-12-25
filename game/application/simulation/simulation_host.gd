@@ -49,6 +49,7 @@ var _pending_source_retirements: Array[ActionInstance] = []
 var _sources: Array[IntentSource] = []
 # Attempt-wide contract: legacy AttackPhase and typed scheduler/delivery are mutually exclusive.
 var _typed_attempt: bool = false
+var _arena_half_extents := ArenaDefinition.fixture().half_extents
 var _scheduler: ActionScheduler
 var _delivery: ActionDelivery
 # AutoCastPhase holds _combatants, _bound_actions, _normal_actions and _statuses themselves:
@@ -78,9 +79,13 @@ func _init() -> void:
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
 ## old command can never match a new run. Any running generation is stopped first.
-func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"", typed_attempt: bool = false) -> bool:
+func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1,
+		character_identity: StringName = &"", typed_attempt: bool = false, arena_half_extents: Vector2 = Vector2.INF) -> bool:
 	if weapon_rebind_in_progress():
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "generation", "A prepared weapon transaction holds this attempt.")
+		return false
+	if arena_half_extents != Vector2.INF and (not arena_half_extents.is_finite() or arena_half_extents.x <= 0.0 or arena_half_extents.y <= 0.0):
+		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "simulation_host", "arena_half_extents", "Finite positive arena bounds required.")
 		return false
 	if generation < 0:
 		diagnostics.add(ValidationResult.CODE_NEGATIVE, "simulation_host", "generation", "Generation must be nonnegative.")
@@ -105,8 +110,9 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 	_next_actor_id = 1
 	_next_event_id = 1
 	_typed_attempt = typed_attempt
+	_arena_half_extents = ArenaDefinition.fixture().half_extents if arena_half_extents == Vector2.INF else arena_half_extents
 	if _typed_attempt:
-		_scheduler = ActionScheduler.create(_generation, _attempt_id)
+		_scheduler = ActionScheduler.create(_generation, _attempt_id, _arena_half_extents)
 		_delivery = ActionDelivery.create(_generation, _attempt_id)
 	_running = true
 	return true
@@ -1083,8 +1089,7 @@ func _apply_contact_knockback(outcomes: Array[ActionImpact]) -> void:
 		if victim == null or not victim.is_alive() or AreaCatalog.is_boss_id(victim.definition_id):
 			continue
 		var direction := outcome.projectile_travel_direction
-		var extents := ArenaDefinition.fixture().half_extents
-		victim.position = (victim.position + direction * distance).clamp(-extents, extents)
+		victim.position = (victim.position + direction * distance).clamp(-_arena_half_extents, _arena_half_extents)
 
 
 ## V101-D73: actor id -> extra resource per normal hit, from the Hastes active this tick.

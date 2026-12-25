@@ -71,7 +71,7 @@ const _NEW_ROWS: Dictionary = {
 		"hold_range": {"preferred_min": 115.0, "preferred_max": 150.0, "retreat_below": 85.0,
 			"retreat_limit_ticks": 40, "engage_radius": 175.0}},
 	&"turret": {"group": &"large", "xp_x100": 150, "max_hp": 30, "patk": 9, "matk": 0,
-		"pdef": 1, "mdef": 1, "move_speed": 0.0, "radius": 12.0, "range": 200.0,
+		"pdef": 1, "mdef": 1, "move_speed": 0.0, "radius": 12.0, "range": 220.0,
 		"interval_ticks": 90, "windup_ticks": 30, "channel": DamageRequest.PHYSICAL,
 		"stationary_active": true, "placement": Vector2(200.0, 210.0),
 		"projectile": {"speed": 240.0, "radius": 6.0, "travel": 260.0, "expiry_ticks": 65, "ends_with_source": true}},

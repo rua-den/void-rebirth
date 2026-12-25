@@ -35,11 +35,11 @@ func after_each() -> void:
 
 
 func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZERO,
-		seed_value: int = 11, hero_attack: int = 1, hero_range: float = 30.0) -> void:
+		seed_value: int = 11, hero_attack: int = 1, hero_range: float = 30.0, arena: ArenaDefinition = null) -> void:
 	var content := AreaRunContent.for_area(AREA)
 	assert_not_null(content)
 	var diag := ValidationResult.new()
-	session = CombatSession.new()
+	session = CombatSession.new(arena)
 	assert_true(session.start(1, seed_value, diag, HERO, content.enemy_builder), diag.summary())
 	session.spawner().elites.chance_bps = StatRegistry.BPS
 	session.spawner().elites.affix_pool = [EliteAffixes.ARMORED]
@@ -228,3 +228,221 @@ func test_stationary_turret_is_reachable_and_real_idle_can_kill_it() -> void:
 		assert_eq(_bodies(TURRET)[0].actor.position, turret.actor.position)
 	assert_null(session.host().actor_state(turret.actor.actor))
 	assert_eq(director.run.phase, ConquestRun.Phase.INTERMISSION)
+
+
+func test_stationary_turret_fires_from_legal_placement_at_centered_target() -> void:
+	_open(14, [_entry(14, 0, TURRET, Vector2.INF)])
+	var turret := _bodies(TURRET)[0]
+	var origin := turret.actor.position
+	assert_almost_eq(origin.length(), 210.0, EPS)
+	_step(180)
+	assert_eq(session.host().actor_snapshot(player).actor.position, Vector2.ZERO)
+	assert_eq(_bodies(TURRET)[0].actor.position, origin)
+	var action := &"v101_turret_attack"
+	assert_gt(_find_events(SimEvent.PROJECTILE_RELEASED, action).size(), 0,
+		"A stationary teaching-wave turret must threaten a centered target.")
+	var hits := _find_events(SimEvent.ATTACK_HIT, action)
+	assert_gt(hits.size(), 0)
+	for hit: SimEvent in hits:
+		assert_true(hit.actor.equals(turret.actor.actor))
+		assert_true(hit.other_actor.equals(player))
+		assert_gt(hit.applied_damage, 0)
+
+
+func test_charge_below_min_range_does_not_start() -> void:
+	_open(3, [_entry(3, 0, CHARGER, Vector2(-80, 0))])
+	_step(300)
+	assert_true(_find_events(SimEvent.ACTION_STARTED, CHARGE).is_empty())
+	assert_gt(_find_events(SimEvent.ACTION_STARTED, &"v101_charger_attack").size(), 0)
+
+
+func test_charge_corner_warning_and_miss_stop_at_same_arena_endpoint() -> void:
+	var arena := ArenaDefinition.fixture()
+	arena.half_extents = Vector2(300, 200)
+	_open(3, [_entry(3, 0, CHARGER, Vector2(100, 0))], Vector2(280, 0), 11, 1, 30.0, arena)
+	var warning := _wait_start(CHARGE)
+	assert_not_null(warning)
+	if warning == null:
+		return
+	var endpoint := warning.area_shape.center + warning.area_shape.facing * warning.area_shape.range_units
+	assert_almost_eq(endpoint.x, 300.0, EPS)
+	_move_player(Vector2(280, 100), 12)
+	for index: int in 120:
+		_step()
+		if not _find_events(SimEvent.ACTION_MISSED, CHARGE).is_empty():
+			break
+	assert_eq(_find_events(SimEvent.ACTION_MISSED, CHARGE).size(), 1)
+	assert_eq(_bodies(CHARGER)[0].actor.position, endpoint)
+
+
+func test_riveter_releases_one_ordered_three_bolt_burst() -> void:
+	_open(8, [_entry(8, 0, &"riveter", Vector2(150, 0))])
+	var start := _wait_start(&"v101_riveter_attack")
+	assert_not_null(start)
+	if start == null:
+		return
+	_step(55)
+	var bolts := _find_events(SimEvent.PROJECTILE_RELEASED, &"v101_riveter_attack")
+	assert_eq(bolts.size(), 3)
+	if bolts.size() != 3:
+		return
+	for index: int in 3:
+		assert_eq(bolts[index].action_sequence, start.action_sequence)
+		assert_eq(bolts[index].impact_index, index)
+		assert_eq(bolts[index].tick - start.tick, 24 + index * 12)
+
+
+func test_vent_keeper_warns_frozen_target_then_iron_bailiff_chains_vent_into_charge() -> void:
+	_open(12, [_entry(12, 0, &"vent_keeper", Vector2(130, 0))])
+	var warning := _wait_start(&"v101_vent_keeper_attack")
+	assert_not_null(warning)
+	if warning == null:
+		return
+	assert_eq(warning.area_impact_tick - warning.tick, 45)
+	assert_eq(warning.area_shape.center, Vector2.ZERO)
+	_move_player(Vector2(0, 100), 12)
+	_step(40)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, &"v101_vent_keeper_attack").is_empty())
+	director.detach()
+	director = null
+	session.dispose()
+	session = null
+	events.clear()
+	sequence = 0
+	_open(10, [_entry(10, 0, &"iron_bailiff", Vector2(40, 0))])
+	var vent := _wait_start(&"v101_iron_bailiff_vent")
+	assert_not_null(vent)
+	if vent == null:
+		return
+	var charge := _wait_start(&"v101_iron_bailiff_charge")
+	assert_not_null(charge)
+	if charge == null:
+		return
+	assert_gt(charge.tick, vent.area_impact_tick)
+	assert_eq(charge.area_impact_tick - charge.tick, 45)
+	assert_eq(_bodies(&"iron_bailiff").size(), 1)
+	assert_eq(director.reward_metadata(_bodies(&"iron_bailiff")[0].actor.actor).profile_id, &"iron_bailiff")
+	assert_false(director.run.conquered())
+
+
+func _hit_boss_once(boss: ActorRef) -> SimEvent:
+	var previous := _find_events(SimEvent.ATTACK_HIT, &"fixture_attack").size()
+	sequence += 1
+	assert_eq(session.host().submit_attack(AttackIntent.create(sequence, player, boss)), &"")
+	_step()
+	var hits := _find_events(SimEvent.ATTACK_HIT, &"fixture_attack")
+	assert_eq(hits.size(), previous + 1)
+	return hits.back() if hits.size() > previous else null
+
+
+func test_gearwright_live_turret_cap_refills_only_vacancy_and_phase_two_chargers_once() -> void:
+	_open(21, [])
+	for index: int in 1000:
+		_step()
+		assert_lte(_bodies(TURRET).size() + session.spawner().pending_count(), 4)
+		if _bodies(TURRET).size() == 4:
+			break
+	var turrets := _bodies(TURRET)
+	assert_eq(turrets.size(), 4)
+	if turrets.size() != 4:
+		return
+	var seen := {}
+	for turret: CombatantSnapshot in turrets:
+		assert_true(director.reward_metadata(turret.actor.actor).is_empty())
+		assert_eq(turret.elite_affix, &"")
+		assert_lte(turret.actor.position.length(), 220.0)
+		assert_false(seen.has(turret.actor.position))
+		seen[turret.actor.position] = true
+	var first_count := _find_events(SimEvent.ACTION_STARTED, DEPLOY).size()
+	assert_eq(first_count, 2)
+	_step(500)
+	assert_eq(_find_events(SimEvent.ACTION_STARTED, DEPLOY).size(), first_count, "Full live cap skips a call.")
+	var removed := turrets[0].actor.actor
+	_damage(removed, session.host().actor_state(removed).hp())
+	for index: int in 1000:
+		_step()
+		assert_lte(_bodies(TURRET).size(), 4)
+		if _bodies(TURRET).size() == 4:
+			break
+	assert_eq(_bodies(TURRET).size(), 4)
+	assert_null(session.host().actor_state(removed))
+	assert_eq(_find_events(SimEvent.ACTION_STARTED, DEPLOY).size(), first_count + 1)
+	var boss := _bodies(BOSS)[0].actor.actor
+	var state := session.host().actor_state(boss)
+	_damage(boss, floori(state.max_hp() * 0.45))
+	_step()
+	assert_eq(director.boss_driver.phase(), 2)
+	var chargers := _bodies(CHARGER)
+	assert_eq(chargers.size(), 2)
+	for charger: CombatantSnapshot in chargers:
+		assert_true(director.reward_metadata(charger.actor.actor).is_empty())
+		assert_eq(charger.elite_affix, &"")
+	_step(900)
+	assert_eq(_bodies(CHARGER).size(), 2, "The phase entry summons occur once.")
+	assert_gt(_find_events(SimEvent.ACTION_STARTED, CHARGE).size(), 0, "Rewardless Chargers use their real charge script.")
+	_damage(boss, state.hp())
+	_step()
+	assert_true(director.run.conquered())
+	assert_eq(session.host().actor_count(Combatant.Team.ENEMY), 0)
+	assert_eq(session.spawner().pending_count(), 0)
+	var turret_hits := _find_events(SimEvent.ATTACK_HIT, &"v101_turret_attack").size()
+	_step(160)
+	assert_eq(_find_events(SimEvent.ATTACK_HIT, &"v101_turret_attack").size(), turret_hits)
+
+
+func test_overheat_releases_even_on_dodge_then_exact_150_tick_exposure_locks_attacks_and_increases_damage() -> void:
+	_open(21, [], Vector2.ZERO, 11, 200, 300.0)
+	_step(200)
+	var boss := _bodies(BOSS)[0].actor.actor
+	var state := session.host().actor_state(boss)
+	_damage(boss, floori(state.max_hp() * 0.45))
+	_step()
+	assert_eq(director.boss_driver.phase(), 2)
+	var warning := _wait_start(HEAT, 900)
+	assert_not_null(warning)
+	if warning == null:
+		return
+	assert_eq(warning.area_impact_tick - warning.tick, 60)
+	assert_eq(warning.area_shape.radius, 90.0)
+	assert_false(director.boss_driver.is_exposed(session.host().tick()))
+	var raw := _hit_boss_once(boss)
+	assert_not_null(raw)
+	if raw == null:
+		return
+	var expected_normal := DamageFormula.compute(200, state.final_stats().physical_def)
+	assert_eq(raw.amount, expected_normal)
+	_move_player(warning.area_shape.center + Vector2(112, 0), 20)
+	while session.host().tick() < warning.area_impact_tick:
+		_step()
+	assert_false(director.boss_driver.is_exposed(session.host().tick()))
+	_step()
+	assert_eq(_find_events(SimEvent.AREA_UTILITY_RELEASED, HEAT).size(), 1)
+	assert_true(_find_events(SimEvent.ATTACK_HIT, HEAT).is_empty(), "A dodged Overheat still releases and exposes.")
+	var first := warning.area_impact_tick + 1
+	assert_eq(session.host().tick(), first)
+	assert_true(director.boss_driver.is_exposed(first))
+	assert_eq(director.boss_driver.exposed_remaining(first), 150)
+	var exposed := _hit_boss_once(boss)
+	assert_not_null(exposed)
+	if exposed != null:
+		assert_eq(exposed.amount, DamageFormula.compute(260, state.final_stats().physical_def))
+	var end := first + 150
+	while session.host().tick() < end:
+		assert_true(director.boss_driver.is_exposed(session.host().tick()))
+		assert_eq(director.boss_driver.exposed_remaining(session.host().tick()), end - session.host().tick())
+		_step()
+	assert_false(director.boss_driver.is_exposed(end))
+	assert_eq(director.boss_driver.exposed_remaining(end), 0)
+	for event: SimEvent in events:
+		if event.actor.equals(boss) and event.tick >= first and event.tick < end:
+			assert_false(event.type in [SimEvent.ACTION_STARTED, SimEvent.ATTACK_HIT, SimEvent.AREA_UTILITY_RELEASED],
+				"Gearwright must not start or deliver any attack during Exposed.")
+	var recovered := _hit_boss_once(boss)
+	assert_not_null(recovered)
+	if recovered != null:
+		assert_eq(recovered.amount, expected_normal)
+	_step(180)
+	var resumed := false
+	for event: SimEvent in events:
+		resumed = resumed or (event.actor.equals(boss) and event.type == SimEvent.ACTION_STARTED and event.tick >= end)
+	assert_true(resumed, "Real attacks resume when exposure expires.")

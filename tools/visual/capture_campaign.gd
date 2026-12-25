@@ -97,9 +97,19 @@ func _run() -> void:
 			row.skill_points = SkillPointLedger.earned_for(55,AttributeAllocation.RANK_1,["area_04","area_05"])
 			if not row.world_progress.area_unlocks.has("area_06"):
 				row.world_progress.area_unlocks.append("area_06")
+			if not _stage_rust_gear(data,row):
+				_fail("Rust armor/weapon preview rejected by the real item rules.")
+				return
 		if not _reload(data):
 			_fail("Could not materialize preceding area clear(s).")
 			return
+	if rust:
+		var equipped: Dictionary = game.get_read_model().get("equipment",{})
+		for key: String in ["weapon","ring"]:
+			if int(equipped.get(key,{}).get("tier",-1)) != 3:
+				_fail("Cold reload did not restore Tier III to " + key)
+				return
+		print("RUST_CAPTURE_GEAR ",equipped.weapon.template_id," + ",equipped.ring.template_id)
 	if not game.select_area(area).accepted:
 		_fail("Requested destination not selectable.")
 		return
@@ -143,7 +153,9 @@ func _run() -> void:
 				await _shot("ordinary")
 				break
 			for event: SimEvent in result.events:
-				if rust and wave == 21 and event.type == SimEvent.PROJECTILE_RELEASED and event.action_def_id == &"v101_turret_attack" and not "phase1" in captures and _has_live(&"gearwright") and _has_live(&"turret"):
+				if rust and wave == 21 and shot_at < 0 and game.director.boss_driver.phase() == 1 \
+						and event.type == SimEvent.PROJECTILE_RELEASED and event.action_def_id == &"v101_turret_attack" \
+						and not "phase1" in captures and _has_live(&"gearwright") and _has_live(&"turret"):
 					stage = "phase1"
 					shot_at = result.tick + 7
 				if abbey and wave == 21 and event.type == SimEvent.PROJECTILE_RELEASED and event.action_def_id == &"v101_abbess_of_tides_attack" and not "phase1" in captures and _has_live(&"totem"):
@@ -204,6 +216,31 @@ func _run() -> void:
 		return
 	print("CAMPAIGN_CAPTURE_OK ", DisplayServer.window_get_size(), " ", captures)
 	quit(0)
+
+
+## Validate and mount two real Rust Tier III templates through the inventory rules.
+## These two staged pickups are for the native illustration, not earned-refit evidence.
+func _stage_rust_gear(data: Dictionary, row: Dictionary) -> bool:
+	var diag := ValidationResult.new()
+	var catalog := V101W2PlaytestPolicy.create_reward_kit(diag,true).catalog(diag)
+	var items := V101ItemWireCodec.decode(data,catalog,diag)
+	var hero := game._v101.selected_id()
+	for id: StringName in [V101RustEquipmentContent.template_id(&"slingshot",false,3), V101RustEquipmentContent.template_id(&"ring",true,3)]:
+		if not catalog.has(id):
+			return false
+		var rolls: Array[ItemRolledValue] = []
+		for rule: ItemRollRule in (catalog[id] as V101ItemTemplate).main_roll_rules:
+			if rule.quality_id == &"bronze":
+				rolls.append(ItemRolledValue.create(&"",rule.stat_id,rule.kind,floori((rule.minimum+rule.maximum)*0.5)))
+		items = items.stage_admit(hero,id,&"bronze",rolls,[],diag)
+		if items == null:
+			return false
+		items = items.stage_equip(hero,items.inventory(hero).back(),&"archer",AttributeAllocation.RANK_1,55,true,diag)
+		if items == null:
+			return false
+	data.merge(V101ItemWireCodec.encode_item_fields(items,diag),true)
+	row.merge(V101ItemWireCodec.encode_location(items,hero),true)
+	return diag.is_valid()
 
 
 ## Require a live ordinary protected unit, not a lone shrine in a later wave.

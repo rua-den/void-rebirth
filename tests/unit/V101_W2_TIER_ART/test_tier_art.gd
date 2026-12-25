@@ -1,6 +1,7 @@
 extends GutTest
 ## Owner-approved Tier II/III looks (and the Tier I Bow): every registered row, the live rig,
-## the Pack icons and the fail-closed fallbacks. Fixture rows only; no item or drop exists.
+## the Pack icons and fail-closed fallbacks. These are view fixtures; real campaign pickups
+## and their save/equip paths are checked separately by the reward suites.
 
 const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
