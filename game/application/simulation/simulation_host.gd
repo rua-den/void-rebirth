@@ -49,6 +49,7 @@ var _pending_source_retirements: Array[ActionInstance] = []
 var _sources: Array[IntentSource] = []
 # Attempt-wide contract: legacy AttackPhase and typed scheduler/delivery are mutually exclusive.
 var _typed_attempt: bool = false
+var _arena_half_extents := ArenaDefinition.fixture().half_extents
 var _scheduler: ActionScheduler
 var _delivery: ActionDelivery
 # AutoCastPhase holds _combatants, _bound_actions, _normal_actions and _statuses themselves:
@@ -78,9 +79,13 @@ func _init() -> void:
 
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
 ## old command can never match a new run. Any running generation is stopped first.
-func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1, character_identity: StringName = &"", typed_attempt: bool = false) -> bool:
+func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1,
+		character_identity: StringName = &"", typed_attempt: bool = false, arena_half_extents: Vector2 = Vector2.INF) -> bool:
 	if weapon_rebind_in_progress():
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "generation", "A prepared weapon transaction holds this attempt.")
+		return false
+	if arena_half_extents != Vector2.INF and (not arena_half_extents.is_finite() or arena_half_extents.x <= 0.0 or arena_half_extents.y <= 0.0):
+		diagnostics.add(ValidationResult.CODE_OUT_OF_RANGE, "simulation_host", "arena_half_extents", "Finite positive arena bounds required.")
 		return false
 	if generation < 0:
 		diagnostics.add(ValidationResult.CODE_NEGATIVE, "simulation_host", "generation", "Generation must be nonnegative.")
@@ -105,8 +110,9 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 	_next_actor_id = 1
 	_next_event_id = 1
 	_typed_attempt = typed_attempt
+	_arena_half_extents = ArenaDefinition.fixture().half_extents if arena_half_extents == Vector2.INF else arena_half_extents
 	if _typed_attempt:
-		_scheduler = ActionScheduler.create(_generation, _attempt_id)
+		_scheduler = ActionScheduler.create(_generation, _attempt_id, _arena_half_extents)
 		_delivery = ActionDelivery.create(_generation, _attempt_id)
 	_running = true
 	return true
@@ -461,9 +467,17 @@ func request_scripted_action(actor: ActorRef, target: ActorRef, action_id: Strin
 		return IntentRejection.INVALID_PAYLOAD
 	if def.area_dash_speed > 0.0:
 		var victim := _find(target)
-		if victim == null or not TargetSelector.within_reach(combatant.position, victim.position, def.range_units):
+		if (victim == null or not TargetSelector.within_reach(combatant.position, victim.position, def.range_units)
+				or (def.area_dash_first_contact and combatant.position.distance_to(victim.position) + CombatConstants.EPS < def.area_dash_min_range)):
 			return IntentRejection.OUT_OF_REACH
 	return _scheduler.submit(actor, target, def)
+
+
+## Scripted encounter attack lock. Uses the existing scheduler, not a second
+## action system or an external stun status on an otherwise immune boss.
+func inhibit_actor_attacks(actor: ActorRef, through_tick: int) -> void:
+	if _typed_attempt and _find(actor) != null:
+		_scheduler.inhibit_attacks(actor, through_tick)
 
 
 ## Registers a controller called in phase 1 of every step. Cleared by stop().
@@ -977,12 +991,15 @@ func step() -> StepResult:
 		for action: ActionInstance in _scheduler.take_started():
 			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
 		previous_centers = _delivery.centers_before_movement(_combatants)
+		if previous_centers.is_empty() and _scheduler.contact_dash_pending(_tick):
+			for id: int in _sorted_ids():
+				previous_centers[id] = (_combatants[id] as Combatant).position
 		for index: int in range(moves.size() - 1, -1, -1):
 			if _scheduler.area_locks_movement(moves[index].header.actor):
 				moves.remove_at(index)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
 	if _typed_attempt:
-		_scheduler.advance_area_dashes(_tick, _combatants)
+		_scheduler.advance_area_dashes(_tick, _combatants, previous_centers)
 	_advance_limited_facing()
 	var lethal: Dictionary[int, W2KillCandidate] = {}
 	if _typed_attempt:
@@ -1027,7 +1044,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
 		_committed_normal_family))
 	for action: ActionInstance in releases:
-		if action.definition.area_signal_only:
+		if action.definition.area_signal_only or action.definition.area_reports_release:
 			_emit_action_event(result, SimEvent.AREA_UTILITY_RELEASED, action)
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
 			continue
@@ -1048,6 +1065,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		else:
 			var event := _emit_action_event(result, SimEvent.ACTION_MISSED, outcome.action)
 			event.miss_reason = outcome.miss_reason if outcome.miss_reason != &"" else IntentRejection.INVALID_PAYLOAD
+	_apply_contact_knockback(outcomes)
 	_queue_statuses(outcomes)
 	_queue_self_statuses(releases)
 	var burns := _phase_burns(result, diag, lethal)
@@ -1056,6 +1074,22 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
 		rejection.diagnostics = diag
 		result.rejections.append(rejection)
+
+
+## Only accepted N4 contacts displace a living nonboss recipient. Commit once
+## after the shared simultaneous damage batch and clamp to the arena rectangle.
+func _apply_contact_knockback(outcomes: Array[ActionImpact]) -> void:
+	for outcome: ActionImpact in outcomes:
+		if outcome.damage == null or not outcome.damage.accepted or outcome.damage.applied <= 0:
+			continue
+		var distance := outcome.action.definition.area_dash_knockback
+		if distance <= 0.0:
+			continue
+		var victim := _find(outcome.damage.target)
+		if victim == null or not victim.is_alive() or AreaCatalog.is_boss_id(victim.definition_id):
+			continue
+		var direction := outcome.projectile_travel_direction
+		victim.position = (victim.position + direction * distance).clamp(-_arena_half_extents, _arena_half_extents)
 
 
 ## V101-D73: actor id -> extra resource per normal hit, from the Hastes active this tick.

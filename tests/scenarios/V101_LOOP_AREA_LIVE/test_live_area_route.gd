@@ -9,10 +9,11 @@ func test_area_01_clear_to_area_03_unlock_survives_reopen_and_retry() -> void:
 	var game := _fresh(null, 20, _boss_next)
 	assert_true(game.world_catalog is AreaCatalog, "The product route composes the live areas.")
 	assert_eq(game.get_read_model().areas.map(func(row: Dictionary) -> String: return row.area_id),
-		["area_01", "area_02", "area_03", "area_04", "area_05"])
+		["area_01", "area_02", "area_03", "area_04", "area_05", "area_06"])
 	assert_false(_card(game, "area_04")["selectable"])
 	assert_false(_card(game, "area_05")["selectable"])
-	assert_eq(_card(game, "area_06"), {}, "reserved areas still have no live card")
+	assert_false(_card(game, "area_06")["selectable"])
+	assert_eq(_card(game, "area_07"), {}, "reserved areas still have no live card")
 	_start(game)
 	assert_eq([game.director.run.area_id, game.director.run.wave], [&"area_01", 30])
 	var before := _wallet(game)

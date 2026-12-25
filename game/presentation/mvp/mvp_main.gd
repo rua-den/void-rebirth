@@ -1652,6 +1652,7 @@ func _screen_actions() -> Dictionary:
 		return {"select_character": ignore_choice, "select_area": ignore_choice,
 			"start": ignore_action, "toggle_menu_inventory": ignore_action}
 	var revision: int = int(_last_model.get("profile_revision", -1))
+	var character := StringName(_last_model.get("selected_character_id", ""))
 	var choose: Callable = _game.select_character
 	if revision >= 0:
 		choose = func(id: StringName): _game.select_character_id(id, revision)
@@ -1659,6 +1660,7 @@ func _screen_actions() -> Dictionary:
 		"select_character": choose,
 		"select_area": _game.select_area,
 		"start": func(): _dispatch(func(): return _game.start_run(revision), "Run started"),
+		"challenge_boss": func(area: StringName): _challenge_boss(area, character, revision),
 		"toggle_menu_inventory": _toggle_menu_inventory,
 		"open_bounties": func(opener: Control): MenuScreen.BountyScreen.open(opener, _game, _widgets),
 		"open_skill_build": _open_skill_build,
@@ -1678,6 +1680,21 @@ func _screen_actions() -> Dictionary:
 		"confirm_discard": _confirm_discard_command,
 		"cancel_discard": _cancel_discard_command,
 	}
+
+
+## A retained button from an earlier menu must not challenge a different selection.
+## The actual rematch still goes through the revision-bound, cleared-area lifecycle API.
+func _challenge_boss(area: StringName, character: StringName, revision: int) -> void:
+	if not _profile_ready:
+		return
+	var current := _current_read_model()
+	if (current.get("app_state") != "MENU" or StringName(current.get("area_id", "")) != area
+			or StringName(current.get("selected_character_id", "")) != character
+			or int(current.get("profile_revision", -1)) != revision
+			or _menu_inventory_open or not _rank_picker_scope.is_empty()):
+		_set_feedback("Selection changed. Select the area again.")
+		return
+	_dispatch(func(): return _game.start_boss_rematch(revision), "Boss challenge started")
 
 
 func _confirm_discard_command() -> void:

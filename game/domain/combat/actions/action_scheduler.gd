@@ -9,10 +9,12 @@ const INVALID_TICK: StringName = &"action_tick_invalid"
 const RESOURCE_PENDING: StringName = &"action_resource_not_wired"
 const CANCEL_DENIED: StringName = &"action_cancel_denied"
 const STUNNED: StringName = &"action_source_stunned"
+const DASH_MISS: StringName = &"dash_miss"
 const MAX_TICK: int = 1000000000000
 
 var _generation: int = -1
 var _attempt_id: int = -1
+var _arena_half_extents := ArenaDefinition.fixture().half_extents
 var _last_tick: int = -1
 var _next_sequence: int = 1
 var _pending: Dictionary = {}
@@ -27,15 +29,20 @@ var _cancel_successors: Dictionary = {}
 var _stunned: Dictionary = {}  # actor id -> last stunned tick (V101-D53)
 var _tick_open: bool = false
 var _due: Array[ActionInstance] = []
+var _dash_contacts: Array[ActionInstance] = []
 var _started: Array[ActionInstance] = []
 var _cancelled: Array[ActionInstance] = []
 var _missed: Array[ActionImpact] = []
 
 
-static func create(generation: int, attempt_id: int) -> ActionScheduler:
+static func create(generation: int, attempt_id: int, arena_half_extents: Vector2 = Vector2.INF) -> ActionScheduler:
 	if generation < 0 or attempt_id < 0:
 		return null
+	if arena_half_extents != Vector2.INF and (not arena_half_extents.is_finite() or arena_half_extents.x <= 0.0 or arena_half_extents.y <= 0.0):
+		return null
 	var scheduler := ActionScheduler.new()
+	if arena_half_extents != Vector2.INF:
+		scheduler._arena_half_extents = arena_half_extents
 	scheduler._generation = generation
 	scheduler._attempt_id = attempt_id
 	return scheduler
@@ -208,6 +215,18 @@ func stun(source: ActorRef, until: int) -> void:
 		_active.erase(source.actor_id)
 
 
+## Trusted encounter attack lock. Same scheduler gate as stun, without adding a
+## status or changing movement/HP. Clear unstarted attack requests, keep already
+## delivered hits and their cooldowns; the lock is inclusive through `until`.
+func inhibit_attacks(source: ActorRef, until: int) -> void:
+	if source == null or source.generation != _generation:
+		return
+	stun(source, until)
+	_pending.erase(source.actor_id)
+	_auto_pending.erase(source.actor_id)
+	_pressed.erase(source.actor_id)
+
+
 func is_stunned(source: ActorRef, tick: int) -> bool:
 	return source != null and source.generation == _generation and int(_stunned.get(source.actor_id, -1)) >= tick
 
@@ -228,6 +247,7 @@ func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult
 	_last_tick = tick
 	_tick_open = true
 	_due.clear()
+	_dash_contacts.clear()
 	_started.clear()
 	_missed.clear()
 	_cancel_successors.clear()
@@ -274,7 +294,14 @@ func area_locks_movement(actor: ActorRef) -> bool:
 	return action != null and action.source.equals(actor) and action.definition.area_locks_movement
 
 
-func advance_area_dashes(tick: int, combatants: Dictionary) -> void:
+func contact_dash_pending(tick: int) -> bool:
+	for action: ActionInstance in _active.values():
+		if action.definition.area_dash_first_contact and not action.released and tick >= action.release_tick:
+			return true
+	return false
+
+
+func advance_area_dashes(tick: int, combatants: Dictionary, previous_centers: Dictionary[int, Vector2] = {}) -> void:
 	for id: int in _active:
 		var action: ActionInstance = _active[id]
 		var speed := action.definition.area_dash_speed
@@ -285,8 +312,62 @@ func advance_area_dashes(tick: int, combatants: Dictionary) -> void:
 			continue
 		var line := action.area_telegraph.get_shape()
 		var endpoint := line.center + line.facing * line.range_units
+		if action.definition.area_dash_first_contact:
+			if not action.released:
+				_advance_contact_dash(action, source, line, endpoint, tick, combatants, previous_centers)
+			continue
 		source.position = MovementRules.step_toward(source.position, endpoint, speed, 0.0)
 		source.update_facing(line.facing)
+
+
+func _advance_contact_dash(action: ActionInstance, source: Combatant, line: ImpactShape, endpoint: Vector2,
+		tick: int, combatants: Dictionary, previous_centers: Dictionary[int, Vector2]) -> void:
+	var from := source.position
+	var next := MovementRules.step_toward(from, endpoint, action.definition.area_dash_speed, 0.0)
+	var span := minf(1.0, from.distance_to(next) * CombatConstants.TICK_RATE / action.definition.area_dash_speed)
+	var winner: Combatant
+	var best := INF
+	var contact_center := Vector2.ZERO
+	for id: int in _sorted_ids(combatants):
+		var target: Combatant = combatants[id]
+		if target.team == source.team or not target.is_alive():
+			continue
+		var before: Vector2 = previous_centers.get(id, target.position)
+		var during := before.lerp(target.position, span)
+		var fraction := ActionFlight.first_contact_fraction(from - before, next - during,
+			line.width * 0.5 + CombatConstants.EPS)
+		if fraction < 0.0:
+			continue
+		var center := before.lerp(during, fraction)
+		if not line.contains(center):
+			continue
+		if winner == null or fraction < best or (fraction == best and id < winner.actor_id()):
+			winner = target
+			best = fraction
+			contact_center = center
+	source.position = from.lerp(next, best) if winner != null else next
+	source.update_facing(line.facing)
+	if winner == null:
+		if next.distance_to(endpoint) > CombatConstants.EPS:
+			return
+		source.position = endpoint
+	# One terminal per dash: a contact on this tick or the exact endpoint
+	# miss. Full recovery ticks are the following contiguous fixed ticks.
+	action.released = true
+	action.end_tick = tick + 1 + (action.definition.area_dash_hit_recovery if winner != null
+		else action.definition.area_dash_miss_recovery)
+	var release := action.duplicate_instance()
+	release.release_tick = tick
+	release.release_origin = source.position
+	if winner != null:
+		release.target = winner.actor()
+		release.release_target = contact_center
+		_dash_contacts.append(release)
+	else:
+		release.release_target = source.position
+		var miss := ActionImpact.create(release, tick)
+		miss.miss_reason = DASH_MISS
+		_missed.append(miss)
 
 
 ## Phase 3: collect this tick’s scheduled child against post-movement positions.
@@ -295,8 +376,11 @@ func finish_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResul
 	if not _tick_open or tick != _last_tick:
 		diagnostics.add(INVALID_TICK, "actions", "tick", "No matching open tick.")
 		return releases
+	releases.append_array(_dash_contacts)
+	_dash_contacts.clear()
 	for action: ActionInstance in _due:
-		_collect_release(action, tick, combatants, releases)
+		if not action.definition.area_dash_first_contact:
+			_collect_release(action, tick, combatants, releases)
 	_due.clear()
 	_tick_open = false
 	releases.sort_custom(ActionInstance.before)
@@ -386,7 +470,12 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		var minimum_warning := TelegraphedImpact.minimum_warning_ticks(source.team, action.definition.area_boss)
 		if windup < minimum_warning:
 			return IntentRejection.INVALID_PAYLOAD
-		area_shape = frozen_area_shape(action.definition, source, target)
+		area_shape = frozen_area_shape(action.definition, source, target, _arena_half_extents)
+		if action.definition.area_dash_first_contact:
+			# This movement is unscaled world velocity, not an animator duration.
+			var travel_ticks := ceili(area_shape.range_units * CombatConstants.TICK_RATE / action.definition.area_dash_speed)
+			end_tick = tick + windup + travel_ticks + maxi(action.definition.area_dash_hit_recovery,
+				action.definition.area_dash_miss_recovery) + 1
 		var identity := StringName("%s/%d/%d" % [String(action.definition.action_id), source.actor_id(), _next_sequence])
 		area_telegraph = TelegraphedImpact.create(identity, area_shape, action.source, _attempt_id, tick, tick + windup, action.definition.area_boss,
 			source.team)
@@ -443,7 +532,7 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 
 ## The world shape an area action freezes when it starts now at `target`. The accepted start and
 ## the auto-caster's victim check share it.
-static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant) -> ImpactShape:
+static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant, arena_half_extents: Vector2 = Vector2.INF) -> ImpactShape:
 	var shape := def.area_shape.duplicate_shape()
 	shape.center = source.position if def.area_center_source else target.position
 	if def.area_world_horizontal:
@@ -452,6 +541,17 @@ static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combata
 		return shape
 	if is_aimed(shape):
 		shape.facing = _aim(source, target, source.facing)
+	if def.area_dash_first_contact:
+		shape.range_units = minf(shape.range_units, source.position.distance_to(target.position) + def.area_dash_target_extra)
+		# Clamp the ray to the actual arena bounds; the published marker and
+		# the traversed endpoint are the very same geometry.
+		var extents := ArenaDefinition.fixture().half_extents if arena_half_extents == Vector2.INF else arena_half_extents
+		for axis: int in 2:
+			var component: float = shape.facing[axis]
+			if absf(component) > CombatConstants.EPS:
+				var edge: float = extents[axis] if component > 0.0 else -extents[axis]
+				shape.range_units = minf(shape.range_units, (edge - shape.center[axis]) / component)
+		shape.range_units = maxf(CombatConstants.EPS, shape.range_units)
 	return shape
 
 
@@ -668,6 +768,8 @@ static func _validate_target(source: Combatant, target: Combatant, def: ActionDe
 	if not source.position.is_finite() or not target.position.is_finite():
 		return IntentRejection.INVALID_PAYLOAD
 	if not TargetSelector.within_reach(source.position, target.position, def.range_units):
+		return IntentRejection.OUT_OF_REACH
+	if def.area_dash_first_contact and source.position.distance_to(target.position) + CombatConstants.EPS < def.area_dash_min_range:
 		return IntentRejection.OUT_OF_REACH
 	return &""
 

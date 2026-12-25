@@ -53,7 +53,7 @@ func start(attempt_id: int, run_seed: int, diagnostics: ValidationResult,
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "combat_session", "enemy_builder", "Invalid typed enemy builder.")
 		return false
 	_generation_counter += 1
-	if not _host.start(_generation_counter, diagnostics, attempt_id, character_id, typed_enemy_builder.is_valid()):
+	if not _host.start(_generation_counter, diagnostics, attempt_id, character_id, typed_enemy_builder.is_valid(), _arena.half_extents):
 		return false
 	_attempt_id = attempt_id
 	_spawner.begin(_generation_counter, attempt_id, run_seed, typed_enemy_builder)

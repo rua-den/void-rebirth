@@ -368,10 +368,12 @@ func _rebuild() -> void:
 	_builds += 1
 	_layout = EnvironmentLayout.build(_bounds, _seed, _quality == Quality.LOW)
 	AreaTheme.apply(_layout, _area)
-	var show_weather := _area in [AreaTheme.CINDER, AreaTheme.ABBEY] and not _layout.is_empty() and _quality == Quality.FULL
+	var show_weather := _area in [AreaTheme.CINDER, AreaTheme.ABBEY, AreaTheme.RUST] and not _layout.is_empty() and _quality == Quality.FULL
 	if show_weather and _weather == null:
 		_weather = _canvas("Weather", func(ci: CanvasItem) -> void:
-			if _area == AreaTheme.ABBEY:
+			if _area == AreaTheme.RUST:
+				AreaTheme.RustDressing.draw_steam(ci,_layout.bounds,_time)
+			elif _area == AreaTheme.ABBEY:
 				AreaTheme.AbbeyDressing.draw_crests(ci, _layout.bounds, _time)
 			else:
 				AreaTheme.draw_embers(ci, _layout.bounds, _time))

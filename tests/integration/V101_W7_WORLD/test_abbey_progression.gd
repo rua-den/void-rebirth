@@ -26,7 +26,8 @@ func test_abbey_each_gate_and_both_completion_orders() -> void:
 	assert_false(picker.can_select(ABBEY), "one level short")
 	picker.set_character_level(40)
 	assert_eq(picker.select(ABBEY), WorldSelectionService.Result.OK, "level earned after Ember")
-	assert_false(picker.can_select(&"area_06"), "future reserved destination")
+	assert_false(picker.can_select(&"area_06"), "Rust is still gated")
+	assert_false(picker.can_select(&"area_07"), "future reserved destination")
 	assert_eq(picker.select(&"area_02"), WorldSelectionService.Result.OK)
 
 	state = _cinder(catalog, false)
@@ -45,6 +46,7 @@ func test_old_four_area_v4_expands_without_touching_primary() -> void:
 	var expected := profile.duplicate(true)
 	for row: Dictionary in profile["characters"].values():
 		row["world_progress"]["areas"].erase("area_05")
+		row["world_progress"]["areas"].erase("area_06")
 	var bytes := JSON.stringify(profile)
 	_write("profile.json", bytes)
 	var store := _store()
@@ -75,7 +77,7 @@ func test_abbey_rejects_progress_without_unlock_missing_unlocked_row_and_holes()
 	wire["areas"]["area_05"]["next_wave"] = 2
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "ghost Abbey progression")
 	wire = WorldProgressionState.initial_wire()
-	wire["areas"]["area_06"] = LOCKED.duplicate(true)
+	wire["areas"]["area_07"] = LOCKED.duplicate(true)
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "reserved area row forbidden")
 	var profile := _populated()
 	profile["characters"]["char_1"]["world_progress"] = wire

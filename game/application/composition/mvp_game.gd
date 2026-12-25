@@ -296,7 +296,7 @@ func resume_on_launch() -> Dictionary:
 	return start_run(_v101.revision())
 
 
-## T15: fight the final wave of a cleared area again. No UI entry yet (bounties, EXT-63).
+## T15 / EXT-41: fight the final wave of a cleared area again through World or Bounty Board.
 func start_boss_rematch(expected_revision: int) -> Dictionary:
 	if loop == null:
 		return _reject(&"start_run", &"not_available")
@@ -375,6 +375,10 @@ func get_read_model() -> Dictionary:
 	var snap: SimulationSnapshot = session.snapshot()
 	var player_view: CombatantSnapshot = snap.find(_player) if not _player.is_none() else null
 	var combat := MvpCombatReadModel.actors(snap, player_view, run.enraged)
+	if combat.boss.get("definition_id", "") == "gearwright" and director.boss_driver.is_active():
+		# Detached status from the single encounter clock, never inferred from a windup.
+		combat.boss["exposed_ticks"] = director.boss_driver.exposed_remaining(snap.tick)
+		combat.boss["exposed"] = int(combat.boss["exposed_ticks"]) > 0
 	var characters: Array[Dictionary] = []
 	if not typed:
 		for class_id: StringName in CLASS_IDS:

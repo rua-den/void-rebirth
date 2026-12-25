@@ -76,6 +76,16 @@ var area_boss: bool = false
 ## Source stays put while committing to this area action. A line dash moves only after warning.
 var area_locks_movement: bool = false
 var area_dash_speed: float = 0.0
+## Opt-in N4: traverse the locked line, then resolve only its earliest swept body.
+## Older area charges keep their immediate line impact and full traversal.
+var area_dash_first_contact: bool = false
+var area_dash_min_range: float = 0.0
+var area_dash_target_extra: float = 0.0
+var area_dash_hit_recovery: int = 0
+var area_dash_miss_recovery: int = 0
+var area_dash_knockback: float = 0.0
+## A damaging area can report its actual release (even if all targets evade).
+var area_reports_release: bool = false
 ## A warned utility cast releases a timing signal without applying HP changes.
 var area_signal_only: bool = false
 var area_zone_duration_ticks: int = 0
@@ -194,6 +204,20 @@ func validate() -> ValidationResult:
 			or area_shape == null or area_shape.kind != ImpactShape.Kind.LINE or not area_shape.offsets.is_empty()
 			or not impact_offsets.is_empty() or recovery_ticks * area_dash_speed < area_shape.range_units * CombatConstants.TICK_RATE):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_dash_speed", "Dash requires a locked line and time to traverse it.")
+	if area_dash_first_contact:
+		if (area_dash_speed <= 0.0 or area_max_targets != 1 or area_zone_duration_ticks != 0
+				or area_signal_only or area_reports_release or not is_finite(area_dash_min_range)
+				or area_dash_min_range < 0.0 or area_dash_min_range > range_units
+				or not is_finite(area_dash_target_extra) or area_dash_target_extra <= 0.0 or area_dash_target_extra > range_units
+				or area_dash_hit_recovery < 1 or area_dash_miss_recovery < 1
+				or area_dash_hit_recovery > ActionTiming.MAX_BASE_TICKS
+				or area_dash_miss_recovery > ActionTiming.MAX_BASE_TICKS
+				or not is_finite(area_dash_knockback) or area_dash_knockback < 0.0 or area_dash_knockback > StatRegistry.MAX_MOVE_SPEED):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_dash_first_contact", "First contact requires a bounded single-target dash and recovery.")
+	elif area_dash_min_range != 0.0 or area_dash_target_extra != 0.0 or area_dash_hit_recovery != 0 or area_dash_miss_recovery != 0 or area_dash_knockback != 0.0:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_dash_first_contact", "Contact options require a first-contact dash.")
+	if area_reports_release and area_shape == null:
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_reports_release", "Release notification requires a warned area.")
 	if area_signal_only and (area_shape == null or area_zone_duration_ticks != 0 or not statuses.is_empty()
 			or not impact_offsets.is_empty() or area_dash_speed != 0.0):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_signal_only", "Utility area requires a single release without effects.")
@@ -317,6 +341,13 @@ func duplicate_def() -> ActionDef:
 	copy.area_boss = area_boss
 	copy.area_locks_movement = area_locks_movement
 	copy.area_dash_speed = area_dash_speed
+	copy.area_dash_first_contact = area_dash_first_contact
+	copy.area_dash_min_range = area_dash_min_range
+	copy.area_dash_target_extra = area_dash_target_extra
+	copy.area_dash_hit_recovery = area_dash_hit_recovery
+	copy.area_dash_miss_recovery = area_dash_miss_recovery
+	copy.area_dash_knockback = area_dash_knockback
+	copy.area_reports_release = area_reports_release
 	copy.area_signal_only = area_signal_only
 	copy.area_zone_duration_ticks = area_zone_duration_ticks
 	copy.area_zone_pulse_interval_ticks = area_zone_pulse_interval_ticks

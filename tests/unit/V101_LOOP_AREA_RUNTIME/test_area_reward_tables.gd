@@ -26,7 +26,13 @@ func test_area_exp_tables_round_half_up_and_area_01_is_unchanged() -> void:
 	assert_eq(abbey.base_exp[&"totem"], 540)
 	assert_gt(abbey.base_exp[&"drowned_prior"], 0)
 	assert_eq(abbey.boss_exp, {&"abbess_of_tides": 14400})
-	assert_null(ExpFixtureData.area_table(&"area_06"))
+	var rust := ExpFixtureData.area_table(&"area_06")
+	assert_true(rust.validate().is_valid())
+	assert_gt(rust.base_exp[&"charger"], 0)
+	assert_gt(rust.base_exp[&"turret"], 0)
+	assert_gt(rust.base_exp[&"iron_bailiff"], 0)
+	assert_eq(rust.boss_exp, {&"gearwright": 16800})
+	assert_null(ExpFixtureData.area_table(&"area_07"))
 
 
 func test_full_area_02_conquest_pays_404_4_xp() -> void:
@@ -41,7 +47,8 @@ func test_full_area_02_conquest_pays_404_4_xp() -> void:
 func test_size_groups_cover_every_archetype_and_boss() -> void:
 	var groups := {&"grunt": &"small", &"swarmer": &"small", &"spitter": &"small", &"brute": &"large",
 		&"shieldbearer": &"large", &"hollow_warden": &"boss", &"mire_matron": &"boss",
-		&"quarry_colossus": &"boss", &"totem": &"large", &"drowned_prior": &"large", &"abbess_of_tides": &"boss"}
+		&"quarry_colossus": &"boss", &"totem": &"large", &"drowned_prior": &"large", &"abbess_of_tides": &"boss",
+		&"turret": &"large", &"iron_bailiff": &"large", &"gearwright": &"boss"}
 	for id: StringName in groups:
 		assert_eq(V101W2EquipmentRewards.group_for_enemy(id), groups[id], String(id))
 
@@ -55,6 +62,7 @@ func test_currency_amounts_scale_from_the_same_draw() -> void:
 			var marsh := V101CurrencyRoll.roll(group, 99, claim, 16000)
 			var quarry := V101CurrencyRoll.roll(group, 99, claim, 25000)
 			var abbey := V101CurrencyRoll.roll(group, 99, claim, 45000)
+			var rust := V101CurrencyRoll.roll(group, 99, claim, 60000)
 			assert_eq(marsh.gold, (stock.gold * 16000 + 5000) / 10000)
 			assert_eq(marsh.cogs, (stock.cogs * 16000 + 5000) / 10000)
 			assert_eq(quarry.gold, (stock.gold * 25000 + 5000) / 10000)

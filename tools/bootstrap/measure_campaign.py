@@ -22,14 +22,14 @@ def main() -> None:
     parser.add_argument("--jobs", nargs="+", choices=JOBS, default=JOBS)
     parser.add_argument("--levels", nargs="+", type=int)
     parser.add_argument("--seeds", nargs="+", type=int, default=[11, 23])
-    parser.add_argument("--gear", choices=("default", "cinder"), default="default",
-                        help="Abbey-only diagnostic override: use prior Cinder gear")
+    parser.add_argument("--gear", choices=("default", "cinder", "abbey"), default="default",
+                        help="Compare Area05 Cinder-only or Area06 Abbey-only prior gear")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.is_relative_to(ROOT) and not output.is_relative_to(ROOT / "artifacts"):
         parser.error("Use an output outside the project or below artifacts/.")
-    if args.gear != "default" and args.area != 5:
-        parser.error("--gear cinder is the Area05 comparison only.")
+    if (args.gear == "cinder" and args.area != 5) or (args.gear == "abbey" and args.area != 6):
+        parser.error("--gear cinder applies to Area05; --gear abbey applies to Area06.")
     if args.area == 3 and args.jobs != ["warrior"]:
         parser.error("The unpromoted Quarry comparison uses --jobs warrior.")
     levels = args.levels or ({3: [30], 4: [30, 40], 5: [40, 50], 6: [50, 60]}[args.area])
@@ -39,7 +39,7 @@ def main() -> None:
         run.clean_import()
         entries = []
         for job, level, seed in itertools.product(args.jobs, levels, args.seeds):
-            name = f"area{args.area}-{job}-{level}-{seed}" + ("-cinder" if args.gear == "cinder" else "")
+            name = f"area{args.area}-{job}-{level}-{seed}" + ("-" + args.gear if args.gear != "default" else "")
             run.env.update(CAMPAIGN_AREA=str(args.area), CAMPAIGN_JOB=job, CAMPAIGN_LEVEL=str(level),
                            CAMPAIGN_SEED=str(seed), CAMPAIGN_NAKED="0", CAMPAIGN_GEAR=args.gear)
             junit = output / (name + ".xml")

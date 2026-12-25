@@ -4,6 +4,18 @@ Planning baseline `main` at `1e181c175dfd118b5b434f0b22c4f352bff97e12` (W5, #13)
 
 The owner requested three sequential implementation, test, independent review and merge cycles. Deliver one complete destination at a time. [D80](DECISIONS.md) puts Area 04 first. The new campaign request continues through Areas 05 and 06 before adding weapon families or capstones. Preserve the single rewarded route, training isolation, prior characters, existing skill access, W1 timing and stock actor default. The optional R01 atlas stays optional. Public release, reset and branch deletion are outside this task.
 
+## Where to verify each delivered wave
+
+The approved sequence ends at Rust Labyrinth. The three older-area opt-in minibosses discussed under roster accounting are **not** included in this campaign.
+
+| Wave | Reviewed head / integrated main | Independent natural endpoints | Reproduction and evidence |
+|---|---|---|---|
+| W6 · Cinder | `a907fa80` / `475ae51e` | 9 clears, 11 defeats; Lv35 mixed Warrior cleared the boss in 97.82 s. | [PR #14](https://github.com/rua-den/void-rebirth/pull/14), [reviewed CI](https://github.com/rua-den/void-rebirth/actions/runs/51798578472), [post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/51800991911), [playtest](W6_PLAYTEST.md), [native gallery](../visual/reviews/w6/runtime/README.md) |
+| W7 · Abbey | `a51c6537` / `81352ef7` | 9 clears, 11 defeats; Lv45 mixed Warrior cleared the boss in 127.20 s. A Lv50 Assassin recovered with three actual earned items and a saved wave-21 retry. | [PR #15](https://github.com/rua-den/void-rebirth/pull/15), [reviewed CI](https://github.com/rua-den/void-rebirth/actions/runs/51805933770), [post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/51808753449), [playtest](W7_PLAYTEST.md), [native gallery](../visual/reviews/w7/runtime/README.md) |
+| W8 · Rust | See the exact-head gate and post-merge evidence in the Rust integration PR. | Count only the frozen five careers × two levels × two seeds. Do not count preliminary diagnostics, restarts or comparators as campaign wins. | [Playtest, reproducible cases and verification limits](W8_PLAYTEST.md) |
+
+Ordinary defeats are part of the test matrix. A passing script alone does not imply a cleared area, balanced class parity, human playtest, Windows/iGPU validation or release.
+
 ## Save progress first
 
 1. Coordinator pushes this document before implementation and records its remote SHA. Use a coordinator-owned integration branch per wave, starting at the current verified main tip including this plan. Retain each branch through review, merge and recovery checks.

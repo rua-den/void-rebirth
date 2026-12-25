@@ -199,7 +199,7 @@ func apply_action_row(row: Dictionary) -> void:
 		SimEvent.ACTION_STARTED:
 			var ticks: int = int(row.get("release_tick", 0)) - int(row.get("start_tick", 0))
 			view.play_windup(float(ticks) / float(CombatConstants.TICK_RATE))
-			if row.has("area_impact_tick") and view.is_guarded_kind():
+			if row.has("area_impact_tick") and view.is_guarded_kind() and view.profile_id != &"gearwright":
 				var exposed: Dictionary = AreaBossContent.record(view.profile_id).get("actions", {}).get(
 					row.get("action_def_id"), {}).get("exposed", {})
 				if not exposed.is_empty():

@@ -77,6 +77,11 @@ func is_exposed(tick: int) -> bool:
 	return _exposed_from >= 0 and tick >= _exposed_from and tick < _exposed_from + int(_exposed["ticks"])
 
 
+## Detached read model; zero before a committed exposure or after expiry.
+func exposed_remaining(tick: int) -> int:
+	return _exposed_from + int(_exposed["ticks"]) - tick if is_exposed(tick) else 0
+
+
 ## Returns the adds to schedule now. `actor_of` maps a spawn id to its actor.
 func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
 		actor_of: Callable, pending_ids: Array[StringName] = [], reserve_id: Callable = Callable()) -> Array[WaveEntry]:
@@ -106,7 +111,7 @@ func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
 	for entry: WaveEntry in adds:
 		if entry.spawn_id != &"":
 			queued.append(entry.spawn_id)
-	if _phase >= 0:
+	if _phase >= 0 and not (bool(_exposed.get("locks_attacks", false)) and is_exposed(result.tick + 1)):
 		_request_ability(host, player, phases[_phase], actor_of, queued)
 	return adds
 
@@ -245,18 +250,32 @@ func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
 
 func _watch_exposed(result: StepResult) -> void:
 	for event: SimEvent in result.events:
-		if event.type != SimEvent.ACTION_STARTED or not event.actor.equals(boss):
+		if not event.actor.equals(boss):
 			continue
 		var data: Dictionary = _record["actions"].get(event.action_def_id, {})
-		if data.has("exposed"):
-			_exposed = data["exposed"]
+		if not data.has("exposed"):
+			continue
+		var exposure: Dictionary = data["exposed"]
+		if exposure.get("locks_attacks", false):
+			# W8: only a real damaging-area release, even a miss, can expose.
+			# Its own impact tick is not yet part of the vulnerability window.
+			if event.type == SimEvent.AREA_UTILITY_RELEASED:
+				_exposed = exposure
+				_exposed_from = event.tick + 1
+		elif event.type == SimEvent.ACTION_STARTED:
+			# Preserve the previously shipped Quarry timing.
+			_exposed = exposure
 			_exposed_from = event.area_impact_tick
 
 
 ## Takes effect from the next tick. Adds returned this step are not registered yet.
 func _update_mitigation(host: SimulationHost, tick: int, actor_of: Callable,
 		scheduled: Array[WaveEntry]) -> void:
-	var exposed := is_exposed(tick)
+	var locks_attacks := bool(_exposed.get("locks_attacks", false))
+	var exposure_tick := tick + 1 if locks_attacks else tick
+	var exposed := is_exposed(exposure_tick)
+	if locks_attacks and exposed and exposure_tick == _exposed_from:
+		host.inhibit_actor_attacks(boss, _exposed_from + int(_exposed["ticks"]) - 1)
 	host.set_actor_damage_taken(boss, int(_exposed["damage_taken_bps"]) if exposed else StatRegistry.BPS)
 	var frontal: Dictionary = _record.get("frontal", {})
 	if frontal.is_empty():

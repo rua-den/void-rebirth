@@ -1,7 +1,10 @@
-extends RefCounted
+extends "res://game/presentation/enemies/enemy_attachment_art.gd"
+const RustArt := preload("res://game/presentation/enemies/rust_enemy_art.gd")
 ## Rank I reuses authored skeletons and clips. Attachments follow the animated
 ## joints and participate in the same light, hit, silhouette and death passes.
 const BASE := {
+	&"charger": &"brute", &"riveter": &"grunt", &"vent_keeper": &"spitter",
+	&"turret": &"grunt", &"iron_bailiff": &"shieldbearer", &"gearwright": &"quarry_colossus",
 	&"splitter": &"brute", &"splitter_child": &"swarmer", &"cinder_bomber": &"grunt",
 	&"totem": &"grunt", &"bell_ringer": &"grunt", &"undertow": &"spitter",
 	&"drowned_prior": &"shieldbearer", &"abbess_of_tides": &"hollow_warden",
@@ -13,6 +16,9 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 	if not BASE.has(id):
 		return
 	rig.enemy_id = id
+	if id in RustArt.IDS:
+		RustArt.dress(rig,id)
+		return
 	if id in [&"totem", &"bell_ringer", &"undertow", &"drowned_prior", &"abbess_of_tides"]:
 		_abbey(rig, id)
 		return
@@ -56,24 +62,6 @@ static func dress(rig: EnemyRig, id: StringName) -> void:
 				var fin := _poly(torso, [Vector2(8, 1), Vector2(15, -12), Vector2(37, -18), Vector2(27, 3)], iron)
 				fin.scale = Vector2(k * side, k)
 				_disc(fin, Vector2(23, -7), 4, heat)
-
-
-static func _poly(joint: Node2D, vertices: PackedVector2Array, tint: Color) -> EnemyPart:
-	var part := EnemyPart.new()
-	part.shape = EnemyPart.Shape.POLY
-	part.points = vertices
-	part.color = tint
-	joint.add_child(part)
-	return part
-
-
-static func _disc(joint: Node2D, at: Vector2, radius: float, tint: Color) -> void:
-	var part := EnemyPart.new()
-	part.shape = EnemyPart.Shape.DISC
-	part.position = at
-	part.radius = radius
-	part.color = tint
-	joint.add_child(part)
 
 
 ## Abbey members reuse the stock articulated rigs except the stationary shrine, which

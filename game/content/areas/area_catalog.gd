@@ -4,31 +4,33 @@ extends WorldCatalog
 
 const AREA_IDS: Array[StringName] = [&"area_01", &"area_02", &"area_03", &"area_04",
 		&"area_05", &"area_06", &"area_07", &"area_08"]
-const _AREA_NAMES: Array[String] = ["Ashen Outskirts", "Hollow Marsh", "Bone Quarry", "Cinder Steppe", "Drowned Abbey"]
-const _BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"quarry_colossus", &"ember_khan", &"abbess_of_tides"]
-const _BOSS_NAMES: Array[String] = ["Hollow Warden", "Mire Matron", "Quarry Colossus", "Ember Khan", "Abbess of Tides"]
+const _AREA_NAMES: Array[String] = ["Ashen Outskirts", "Hollow Marsh", "Bone Quarry", "Cinder Steppe", "Drowned Abbey", "Rust Labyrinth"]
+const _BOSSES: Array[StringName] = [&"hollow_warden", &"mire_matron", &"quarry_colossus", &"ember_khan", &"abbess_of_tides", &"gearwright"]
+const _BOSS_NAMES: Array[String] = ["Hollow Warden", "Mire Matron", "Quarry Colossus", "Ember Khan", "Abbess of Tides", "Gearwright"]
 const _ROSTERS: Array[Array] = [
 	[&"grunt", &"swarmer", &"brute"], [&"grunt", &"swarmer", &"brute", &"spitter"],
 	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"spitter"],
 	[&"grunt", &"swarmer", &"brute", &"shieldbearer", &"splitter", &"cinder_bomber", &"ash_caller"],
-	[&"grunt", &"swarmer", &"brute", &"totem", &"splitter", &"bell_ringer", &"undertow"]]
-const _NEW: Array[StringName] = [&"", &"spitter", &"shieldbearer", &"splitter", &"totem"]
-const _PREV: Array[StringName] = [&"", &"", &"spitter", &"shieldbearer", &"splitter"]
-const _HP: Array[int] = [10000, 22000, 30000, 65000, 95000] # Area 03: owner approved 2026-12-23
-const _ATK: Array[int] = [10000, 18000, 20000, 40000, 53000] # Area 03: owner approved 2026-12-23
-const _DEF: Array[int] = [0, 2, 5, 8, 12]
-const _XP: Array[int] = [10000, 12000, 18000, 30000, 36000] # P1-WP13 retune for V101-D39
-const _CURRENCY: Array[int] = [10000, 16000, 25000, 35000, 45000]
-const _CAP: Array[int] = [10, 12, 12, 14, 14]
+	[&"grunt", &"swarmer", &"brute", &"totem", &"splitter", &"bell_ringer", &"undertow"],
+	[&"grunt", &"swarmer", &"brute", &"charger", &"totem", &"riveter", &"vent_keeper", &"turret"]]
+const _NEW: Array[StringName] = [&"", &"spitter", &"shieldbearer", &"splitter", &"totem", &"charger"]
+const _PREV: Array[StringName] = [&"", &"", &"spitter", &"shieldbearer", &"splitter", &"totem"]
+const _HP: Array[int] = [10000, 22000, 30000, 65000, 95000, 130000] # Area 03: owner approved 2026-12-23
+const _ATK: Array[int] = [10000, 18000, 20000, 40000, 53000, 68000] # Area 03: owner approved 2026-12-23
+const _DEF: Array[int] = [0, 2, 5, 8, 12, 16]
+const _XP: Array[int] = [10000, 12000, 18000, 30000, 36000, 42000] # P1-WP13 retune for V101-D39
+const _CURRENCY: Array[int] = [10000, 16000, 25000, 35000, 45000, 60000]
+const _CAP: Array[int] = [10, 12, 12, 14, 14, 14]
 const _BASE_AREA_COUNT: int = 3
 const _CINDER_AREA: StringName = &"area_04"
 const _ABBEY_AREA: StringName = &"area_05"
-const _MINIBOSSES := {&"area_04": &"coal_warden", &"area_05": &"drowned_prior"}
-const _MINIBOSS_NAMES := {&"coal_warden": "Coal Warden", &"drowned_prior": "Drowned Prior"}
+const _RUST_AREA: StringName = &"area_06"
+const _MINIBOSSES := {&"area_04": &"coal_warden", &"area_05": &"drowned_prior", &"area_06": &"iron_bailiff"}
+const _MINIBOSS_NAMES := {&"coal_warden": "Coal Warden", &"drowned_prior": "Drowned Prior", &"iron_bailiff": "Iron Bailiff"}
 const _MINIBOSS_WAVE: int = 10
 const _ARENA_SHELL_ID: StringName = &"arena_default"
 ## First boss clear currency (WORLD_AND_LOOT 3.2/3.3): x gold, y cogs. The Warden has none.
-const _FIRST_CLEAR: Array[Vector2i] = [Vector2i(0, 0), Vector2i(300, 60), Vector2i(600, 120), Vector2i(1500, 300), Vector2i(2000, 400)]
+const _FIRST_CLEAR: Array[Vector2i] = [Vector2i(0, 0), Vector2i(300, 60), Vector2i(600, 120), Vector2i(1500, 300), Vector2i(2000, 400), Vector2i(3000, 600)]
 static var _shared: AreaCatalog
 
 static func populated_area_count() -> int:
@@ -145,6 +147,16 @@ func wave_counts(area_id: StringName, wave: int) -> Dictionary:
 			_replace_one(counts, &"brute", &"bell_ringer")
 		if wave >= 12:
 			_replace_one(counts, &"splitter", &"undertow")
+	elif area.id == _RUST_AREA:
+		# New machine roles replace large slots, never increase the scheduled budget.
+		if wave == area.miniboss_wave:
+			_replace_one(counts, &"brute", area.miniboss_id)
+		elif wave >= 8:
+			_replace_one(counts, &"brute", &"riveter")
+		if wave >= 12:
+			_replace_one(counts, &"charger", &"vent_keeper")
+		if wave >= 14:
+			_replace_one(counts, &"totem", &"turret")
 	return counts
 
 static func _archetype_cap(id: StringName) -> int:
@@ -152,6 +164,8 @@ static func _archetype_cap(id: StringName) -> int:
 		return 5
 	if id == &"totem":
 		return 2
+	if id == &"charger":
+		return 3
 	return 4
 
 static func _replace_one(counts: Dictionary, previous_id: StringName, replacement_id: StringName) -> void:
@@ -172,6 +186,8 @@ func wave_order(area_id: StringName) -> Array[StringName]:
 		order.append_array([&"ash_caller", &"cinder_bomber", area.miniboss_id])
 	elif area.id == _ABBEY_AREA:
 		order.append_array([&"undertow", &"bell_ringer", area.miniboss_id])
+	elif area.id == _RUST_AREA:
+		order.append_array([&"turret", &"vent_keeper", &"riveter", area.miniboss_id])
 	return order
 
 func farm_counts(area_id: StringName) -> Dictionary:
@@ -224,4 +240,6 @@ static func _min_level(index: int) -> int:
 	return maxi(1, index * 10)
 
 static func _tier_rule(index: int) -> Array[Dictionary]:
+	if AREA_IDS[index] == _RUST_AREA:
+		return [{"from_wave": 1, "tier": 2}, {"from_wave": 10, "tier": 3}]
 	return [{"from_wave": 1, "tier": 1 if index < _BASE_AREA_COUNT else 2}]

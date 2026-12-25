@@ -356,8 +356,17 @@ func test_rank_one_cinder_still_requires_quarry_and_level_thirty() -> void:
 	assert_eq([abbey["area_gate"]["area_id"], abbey["area_gate"]["levels_left"]], ["area_05", 1])
 	assert_eq(abbey["new_area"], {})
 	abbey = _build(_row(40, rank), cleared)
-	assert_eq(abbey["area_gate"], {}, "no reserved area goal")
+	gate = abbey["area_gate"]
+	assert_eq([gate.get("area_id"), gate.get("levels_left"), gate.get("boss_name"), gate.get("rank_left")],
+		["area_06", 10, "Abbess of Tides", false], "Abbey opens before Rust")
 	assert_eq(abbey["new_area"], {"area_id": "area_05", "display_name": "Drowned Abbey"})
+	cleared.append("area_05")
+	var rust := _build(_row(49, rank), cleared)
+	assert_eq([rust["area_gate"]["area_id"], rust["area_gate"]["levels_left"]], ["area_06", 1])
+	assert_eq(rust["new_area"], {})
+	rust = _build(_row(50, rank), cleared)
+	assert_eq(rust["area_gate"], {}, "no reserved area goal")
+	assert_eq(rust["new_area"], {"area_id": "area_06", "display_name": "Rust Labyrinth"})
 
 
 func _claim(label: String, gold: int = 100, cogs: int = 20) -> Dictionary:

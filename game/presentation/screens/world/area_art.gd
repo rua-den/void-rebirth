@@ -69,6 +69,15 @@ func _draw() -> void:
 
 ## The area's own sky, ground and arena props; dimmed while the area is not open.
 func _paint_themed(box: Rect2) -> void:
+	if area_id == AreaTheme.RUST:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("233038"))
+		for i: int in 6:
+			var x := size.x*i/5.0
+			draw_line(Vector2(x,0),Vector2(x+size.x*0.18,size.y),Color("354448"),3.0)
+		for i: int in 3:
+			AreaTheme.RustDressing.draw_machine(self,Vector2(size.x*(0.16+i*0.31),size.y*0.82),size.x*(0.14+0.02*(i%2)),size.y*(0.59+0.12*(i%2)))
+		AreaTheme.RustDressing.draw_steam(self,Rect2(Vector2.ZERO,size),0.0)
+		return
 	if area_id == AreaTheme.ABBEY:
 		draw_texture_rect(Glow.vertical(Color("101b38"), Color("4a788b")), box, false)
 		var water := size.y * 0.68

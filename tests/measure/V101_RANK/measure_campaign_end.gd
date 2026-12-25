@@ -48,6 +48,209 @@ func _record_boss_pulse_geometry(game: MvpGame, frame: StepResult, trace: Dictio
 		trace.reconstruction_errors += 1
 
 
+# W8 read-only runtime trace. No test decision changes the actor, RNG, wave or
+# rewards. Per-step boss samples record live bodies; ordinary samples once per
+# simulated second are observations, not proofs of live+pending cap boundaries.
+class RustTrace extends RefCounted:
+	var boss := ActorRef.none()
+	var enemy_actions := {}
+	var enemy_projectiles := {}
+	var enemy_hits := {}
+	var charges := {}
+	var last_miss := {}
+	var miss_gaps := []
+	var dash_miss_contract_errors := 0
+	var sampled_roles := {}
+	var boss_turrets := {}
+	var boss_chargers := {}
+	var max_ordinary_turrets := 0
+	var max_boss_turrets := 0
+	var max_turrets_phase1 := 0
+	var max_turrets_phase2 := 0
+	var phase2_hp := []
+	var declared_from := -1
+	var declared_windows := []
+	var declared_action_starts := {}
+	var effective_action_starts := {}
+	var effective_ticks := 0
+	var exposed_remaining_max := 0
+	var effective_declared_mismatches := 0
+	var boss_hits_in_effective := {}
+	var damage_to_boss := {}
+	var overheat_warnings := []
+	var last_observed_tick := -1
+
+	func _inc(bucket: Dictionary, id: String, amount: int = 1) -> void:
+		bucket[id] = int(bucket.get(id, 0)) + amount
+
+	func _charge(action: StringName) -> bool:
+		return action in [&"v101_charger_charge", &"v101_iron_bailiff_charge"]
+
+	func _cast_key(event: SimEvent) -> String:
+		return "%d:%d" % [event.actor.actor_id, event.action_sequence]
+
+	# The W8 driver schedules Exposed beginning on the exact next tick after
+	# the vent impact. Query the driver with the next authoritative host tick
+	# immediately before stepping; turret actions are not boss attacks.
+	func exposed_before_step(game: MvpGame) -> bool:
+		return (game.director.boss_driver.is_active()
+			and game.director.boss_driver.is_exposed(game.session.host().tick()))
+
+	func observe(game: MvpGame, frame: StepResult, wave: int, effective: bool) -> void:
+		last_observed_tick = frame.tick
+		var driver := game.director.boss_driver
+		var active := driver.is_active()
+		if active:
+			boss = driver.boss.duplicate_ref()
+		var declared := active and driver.is_exposed(frame.tick)
+		if active:
+			exposed_remaining_max = maxi(exposed_remaining_max, driver.exposed_remaining(frame.tick))
+			if declared != effective:
+				effective_declared_mismatches += 1
+		if declared and declared_from < 0:
+			declared_from = frame.tick
+		elif not declared and declared_from >= 0:
+			var duration := frame.tick-declared_from
+			declared_windows.append({"from":declared_from,"until":frame.tick,"ticks":duration,
+				"completed":active})
+			declared_from = -1
+		if effective:
+			effective_ticks += 1
+		if active and driver.phase() >= 2 and phase2_hp.is_empty():
+			var value := game.session.host().actor_state(boss)
+			if value != null:
+				phase2_hp = [value.hp(), value.max_hp(), frame.tick]
+		if active or frame.tick % 60 == 0:
+			var view := game.session.host().snapshot()
+			var turrets := 0
+			for body: CombatantSnapshot in view.actors:
+				if body.team != Combatant.Team.ENEMY or body.actor.hp <= 0:
+					continue
+				var id := body.actor.definition_id
+				sampled_roles[str(body.actor.actor.actor_id)] = String(id)
+				if id == &"turret":
+					turrets += 1
+					if active:
+						boss_turrets[str(body.actor.actor.actor_id)] = true
+				if active and id == &"charger":
+					boss_chargers[str(body.actor.actor.actor_id)] = true
+			if active:
+				max_boss_turrets = maxi(max_boss_turrets, turrets)
+				if driver.phase() == 1:
+					max_turrets_phase1 = maxi(max_turrets_phase1, turrets)
+				else:
+					max_turrets_phase2 = maxi(max_turrets_phase2, turrets)
+			elif wave < 21:
+				max_ordinary_turrets = maxi(max_ordinary_turrets, turrets)
+		for event: SimEvent in frame.events:
+			var id := String(event.action_def_id)
+			var hero := event.actor.equals(game.director.player)
+			var source := event.actor.actor_id
+			if event.type == SimEvent.ACTION_STARTED and not hero:
+				_inc(enemy_actions,id)
+				if last_miss.has(source):
+					miss_gaps.append(event.tick - int(last_miss[source]))
+					last_miss.erase(source)
+				if event.actor.equals(boss):
+					if declared:
+						_inc(declared_action_starts,id)
+					if effective:
+						_inc(effective_action_starts,id)
+					if "overheat" in id:
+						overheat_warnings.append({"start":event.tick,"warning":event.area_warning_tick,
+							"impact":event.area_impact_tick,"end":event.end_tick})
+				if _charge(event.action_def_id):
+					charges[_cast_key(event)] = {"id":id,"start":event.tick,"hits":0,"damage":0,
+						"misses":0,"cancelled":0,"terminal_tick":-1,"warning":event.area_warning_tick,
+						"impact":event.area_impact_tick,"end_tick":event.end_tick}
+			elif event.type == SimEvent.PROJECTILE_RELEASED and not hero:
+				_inc(enemy_projectiles,id)
+			elif event.type == SimEvent.ATTACK_HIT:
+				if not hero:
+					_inc(enemy_hits,id)
+					if effective and event.actor.equals(boss):
+						_inc(boss_hits_in_effective,id)
+					if _charge(event.action_def_id) and charges.has(_cast_key(event)):
+						var record: Dictionary = charges[_cast_key(event)]
+						record.hits += 1
+						record.damage += event.applied_damage
+						record.terminal_tick = event.tick
+				elif not boss.is_none() and event.other_actor.equals(boss):
+					# Group actual hit amounts by action/critical flag. Exposed and
+					# outside groups remain descriptive (buffs/rounding can differ).
+					var key := ("%s|%s|%s" % ["exposed" if effective else "outside",id,
+						"critical" if event.critical else "normal"])
+					var group: Dictionary = damage_to_boss.get(key, {"count":0,"formula":0,"applied":0,
+						"nonlethal_count":0,"nonlethal_applied":0,"min":-1,"max":0})
+					group.count += 1
+					group.formula += event.amount
+					group.applied += event.applied_damage
+					if not event.killed:
+						group.nonlethal_count += 1
+						group.nonlethal_applied += event.applied_damage
+						group.min = event.applied_damage if group.min < 0 else mini(int(group.min), event.applied_damage)
+						group.max = maxi(int(group.max),event.applied_damage)
+					damage_to_boss[key] = group
+			elif _charge(event.action_def_id) and charges.has(_cast_key(event)):
+				var record: Dictionary = charges[_cast_key(event)]
+				if event.type == SimEvent.ACTION_MISSED:
+					record.misses += 1
+					record.terminal_tick = event.tick
+					record["miss_reason"] = String(event.miss_reason)
+					record["miss_end_tick"] = event.end_tick
+					if event.miss_reason == &"dash_miss":
+						if event.end_tick != event.tick + 41:
+							dash_miss_contract_errors += 1
+						last_miss[source] = event.tick
+				elif event.type == SimEvent.ACTION_CANCELLED:
+					record.cancelled += 1
+					record.terminal_tick = event.tick
+
+	func summary() -> Dictionary:
+		var windows := declared_windows.duplicate(true)
+		if declared_from >= 0:
+			windows.append({"from":declared_from,"until":last_observed_tick+1,
+				"ticks":last_observed_tick+1-declared_from,"completed":false})
+		var by_action := {}
+		var max_hits := 0
+		var examples := []
+		for record: Dictionary in charges.values():
+			var id := String(record.id)
+			var group: Dictionary = by_action.get(id, {"starts":0,"hits":0,"damage":0,"misses":0,"cancelled":0,
+				"unobserved_terminal":0,"max_hits_per_cast":0,"miss_reasons":{}})
+			group.starts += 1
+			group.hits += record.hits
+			group.damage += record.damage
+			group.misses += record.misses
+			group.cancelled += record.cancelled
+			group.unobserved_terminal += 1 if record.terminal_tick < 0 else 0
+			max_hits = maxi(max_hits, int(record.hits))
+			group.max_hits_per_cast = maxi(int(group.max_hits_per_cast), int(record.hits))
+			if record.has("miss_reason"):
+				_inc(group.miss_reasons, String(record.miss_reason))
+			by_action[id] = group
+			if examples.size() < 10:
+				examples.append(record)
+		var roles := {}
+		for id: String in sampled_roles.values():
+			_inc(roles,id)
+		return {"enemy_actions":enemy_actions,"enemy_projectiles":enemy_projectiles,"enemy_hits":enemy_hits,
+			"charge_actions":by_action,"charge_examples":examples,"max_hits_per_charge":max_hits,
+			"dash_miss_contract_errors":dash_miss_contract_errors,
+			"observed_miss_next_start_count":miss_gaps.size(),
+			"min_miss_next_start_gap":miss_gaps.min() if not miss_gaps.is_empty() else -1,
+			"sampled_distinct_roles":roles,"ordinary_sampled_max_turrets":max_ordinary_turrets,
+			"boss_max_live_turrets":max_boss_turrets,"boss_phase1_max_live_turrets":max_turrets_phase1,
+			"boss_phase2_max_live_turrets":max_turrets_phase2,"boss_distinct_turrets":boss_turrets.size(),
+			"boss_distinct_chargers":boss_chargers.size(),"phase2_first_boss_hp":phase2_hp,
+			"overheat_warnings":overheat_warnings,"declared_exposed_windows":windows,
+			"effective_sample_ticks":effective_ticks,"exposed_remaining_max":exposed_remaining_max,
+			"effective_declared_mismatches":effective_declared_mismatches,
+			"declared_exposed_action_starts":declared_action_starts,
+			"effective_exposed_action_starts":effective_action_starts,"boss_hits_during_effective":boss_hits_in_effective,
+			"damage_to_boss_groups":damage_to_boss}
+
+
 func test_campaign_endpoint() -> void:
 	if not _guard():
 		return
@@ -59,7 +262,8 @@ func test_campaign_endpoint() -> void:
 	var gear_variant := StringName(OS.get_environment("CAMPAIGN_GEAR"))
 	if gear_variant == &"":
 		gear_variant = &"default"
-	assert_true(gear_variant == &"default" or (area == 5 and gear_variant == &"cinder"))
+	assert_true(gear_variant == &"default" or (area == 5 and gear_variant == &"cinder")
+		or (area == 6 and gear_variant == &"abbey"))
 	var target := StringName("area_%02d" % area)
 	var game := _prepare(job, level, area, run_seed, naked, gear_variant)
 	if game == null:
@@ -130,16 +334,20 @@ func test_campaign_endpoint() -> void:
 	var min_hp := 100
 	var outcome := "tick_limit"
 	var wave := 1
+	var rust := RustTrace.new()
 	for index: int in MAX_TICKS:
+		var effective_exposed := area == 6 and rust.exposed_before_step(game)
 		var frame := game.step()
 		if frame == null:
 			outcome = "unexpected_stop"
 			break
 		ticks += 1
 		wave = game.director.run.wave
+		if area == 6:
+			rust.observe(game, frame, wave, effective_exposed)
 		if not wave_first_ticks.has(str(wave)):
 			wave_first_ticks[str(wave)] = ticks
-		if area == 5 and ticks % 60 == 0:
+		if area in [5, 6] and ticks % 60 == 0:
 			# Read-only one-second sample of live geometry and auto-target. These are
 			# observations, not proofs of the per-tick cap or target-selection rule.
 			var view := game.session.host().snapshot()
@@ -193,7 +401,7 @@ func test_campaign_endpoint() -> void:
 					and event.actor.equals(game.director.boss_driver.boss)):
 				var boss_action := String(event.action_def_id)
 				boss_actions_started[boss_action] = int(boss_actions_started.get(boss_action, 0)) + 1
-			if area == 5:
+			if area in [5, 6]:
 				if event.type == &"friendly_heal_pulse" and event.action_def_id == &"v101_totem_heal":
 					heal_pulses += 1
 					if game.director.boss_driver.is_active():
@@ -215,7 +423,7 @@ func test_campaign_endpoint() -> void:
 					weapon_actions[String(event.action_def_id)] = 1 + int(weapon_actions.get(String(event.action_def_id), 0))
 			if event.type == SimEvent.ACTOR_DIED and not event.actor.equals(game.director.player):
 				deaths += 1
-		if area == 5:
+		if area in [5, 6]:
 			_record_boss_pulse_geometry(game, frame, boss_pulse_geometry)
 		if game.director.boss_driver.is_active():
 			if boss_at < 0:
@@ -273,6 +481,10 @@ func test_campaign_endpoint() -> void:
 		"admitted_templates": named_admitted, "offers_by_template": drops, "loot_errors": reward_errors,
 		"gear_variant": String(gear_variant), "gear_set": String(_gear_set(area, level, gear_variant)), "start_gear": start_gear,
 		"start_stats": starting_stats, "learned_skill_ranks": start_learned, "wave_first_ticks": wave_first_ticks,
+		"start_attribute_allocations": initial.attribute_allocations, "start_unspent_skill_points": initial.skill_points,
+		"start_mastery_by_family": initial.mastery_by_family,
+		"paid_by_wave": paid_by_wave,"xp_by_wave":xp_by_wave,"offered_templates_by_wave":offered_templates_by_wave,
+		"admitted_templates_by_wave":admitted_templates_by_wave,"rust_trace":rust.summary() if area == 6 else {},
 		"boss_net_hp_rises": boss_net_rises, "boss_net_restored_lower_bound": boss_net_restored,
 		"boss_min_hp": 0 if outcome == "clear" else boss_min_hp, "boss_max_ticks_without_new_low": max_ticks_without_new_low,
 		"boss_window_paid_kills": boss_paid, "boss_pulse_geometry": boss_pulse_geometry,
@@ -294,12 +506,38 @@ func test_campaign_endpoint() -> void:
 		assert_lte(max_live_totems, 2, "Sampled live Totem cap")
 		assert_true(phase_transitions in [[], [1], [1, 2]], "Abbess phases may not repeat or regress")
 		assert_lte(boss_paid, 1, "Boss-summoned Totems pay no reward")
+	if area == 6:
+		assert_true(phase_transitions in [[], [1], [1, 2]], "Gearwright phases may not repeat or regress")
+		assert_lte(boss_paid, 1, "Boss-summoned turret and Chargers pay no reward")
+		assert_lte(rust.boss_chargers.size(), 2, "Only two once-summoned Gearwright Chargers")
+		assert_lte(int(result.rust_trace.max_hits_per_charge), 1, "First contact only per observed charge")
+		assert_eq(rust.dash_miss_contract_errors, 0, "Observed misses reserve 40 full recovery ticks")
+		if not rust.miss_gaps.is_empty():
+			assert_gte(int(rust.miss_gaps.min()), 41, "No new action starts during observed recovery")
+		assert_lte(rust.max_boss_turrets, 4, "Gearwright live turret cap")
+		assert_true(rust.effective_action_starts.is_empty(), "Gearwright does not start attacks while Exposed")
+		assert_true(rust.boss_hits_in_effective.is_empty(), "Gearwright applies no attack impact while Exposed")
+		assert_lte(rust.exposed_remaining_max, 150, "Exposure window may not be longer than 150 ticks")
+		for window: Dictionary in result.rust_trace.declared_exposed_windows:
+			if window.completed:
+				assert_eq(int(window.ticks), 150, "Complete observed Exposed window")
+		if not rust.phase2_hp.is_empty():
+			assert_lte(int(rust.phase2_hp[0]) * 10000, int(rust.phase2_hp[1]) * 6000,
+				"Gearwright phase II at or below 60% HP")
+		for wave_id: String in offered_templates_by_wave:
+			assert_true(wave_id.is_valid_int(), "Scheduled reward must identify authored wave")
+			var expected := "w2_rust_t2_" if int(wave_id) < 10 else "w2_rust_t3_"
+			for template: String in offered_templates_by_wave[wave_id]:
+				assert_true(template.begins_with(expected), "Actual drop tier follows paid wave " + wave_id)
 	if outcome == "clear":
 		assert_eq(wave, 21)
 		assert_true(game._v101.loop_world().areas[String(target)].cleared)
 		if area == 5:
 			assert_eq(phase_transitions, [1, 2], "Organic Abbess clear through both phases")
 			assert_eq(boss_paid, 1, "Only the final boss is paid during the Abbess fight")
+		elif area == 6:
+			assert_eq(phase_transitions, [1, 2], "Organic Gearwright clear through both phases")
+			assert_eq(boss_paid, 1, "Only Gearwright is paid during the boss fight")
 	elif outcome == "death":
 		var attempt := game.director.run.attempt_id
 		assert_true(game.retry().accepted, game.last_message)

@@ -411,7 +411,8 @@ func _fail_spawn(result: SpawnResult) -> void:
 ## StatCalculator.scale_for_wave) is reported with push_error and that enemy is left unscaled.
 func _on_placed(result: SpawnResult) -> void:
 	var script := AreaBossContent.encounter_record(_profile_by_spawn.get(result.spawn_id, &""))
-	if not script.is_empty() and (not _rewardless_spawns.has(result.spawn_id) or script.has("support_pulse")):
+	if not script.is_empty() and (not _rewardless_spawns.has(result.spawn_id) or script.has("support_pulse")
+			or (script.get("allow_rewardless_actions", false) and _rewardless_script_safe(script))):
 		var driver := AreaBossDriver.new()
 		driver.start(script, result.actor, session.host().tick())
 		_scripted_enemies[result.spawn_id] = driver
@@ -437,6 +438,18 @@ func _on_placed(result: SpawnResult) -> void:
 	var contribution := StatContribution.create(&"wave_scaling", flat, StatBlock.new())
 	var contributions: Array[StatContribution] = [contribution]
 	session.host().queue_stat_change(result.actor, 1, contributions)
+
+
+## A boss may create genuine combatants with scripted attacks, but never
+## a new summon chain. Only explicitly whitelisted summon-free records enter.
+static func _rewardless_script_safe(record: Dictionary) -> bool:
+	for action: Dictionary in record.get("actions", {}).values():
+		if action.has("summon"):
+			return false
+	for phase: Dictionary in record.get("phases", []):
+		if phase.has("adds"):
+			return false
+	return true
 
 
 func _queue_typed_enemy_phase(actor: ActorRef, definition_id: StringName, wave: int, enraged: bool) -> void:

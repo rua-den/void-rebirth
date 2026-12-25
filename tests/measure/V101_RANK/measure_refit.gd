@@ -42,7 +42,7 @@ func _item_score(item: V101ItemInstance, job: StringName, area: int) -> float:
 		match stat.stat_id:
 			StatRegistry.MAX_HP: total += amount * 0.1
 			StatRegistry.MAGIC_DEF: total += amount * (3.0 if area == 5 else 1.0)
-			StatRegistry.PHYSICAL_DEF: total += amount * 2.0
+			StatRegistry.PHYSICAL_DEF: total += amount * (3.0 if area == 6 else 2.0)
 			StatRegistry.PHYSICAL_ATK: total += amount * (3.0 if job != &"wizard" else 0.0)
 			StatRegistry.MAGIC_ATK: total += amount * (3.0 if job == &"wizard" else 0.0)
 			_: total += amount
@@ -85,6 +85,7 @@ func test_real_drop_refit_after_defeat() -> void:
 	var catalog := V101W2PlaytestPolicy.create_reward_kit(diag, true).catalog(diag)
 	var chosen := {}
 	var score := {}
+	var replaced_score := {}
 	for id: StringName in game._v101.inventory_ids():
 		if prior_inventory.has(id):
 			continue
@@ -103,6 +104,7 @@ func test_real_drop_refit_after_defeat() -> void:
 		if ranking <= old_score or (score.has(slot) and ranking <= float(score[slot])):
 			continue
 		score[slot] = ranking
+		replaced_score[slot] = old_score
 		chosen[slot] = id
 	var worn := {}
 	for slot: StringName in chosen:
@@ -111,7 +113,7 @@ func test_real_drop_refit_after_defeat() -> void:
 		assert_true(game.equip(id, game._v101.revision()).accepted, game.last_message)
 		assert_eq(game._v101.equipped_items().get(slot),id)
 		worn[String(slot)] = {"id":String(id),"template":String(template),"score":score[slot],
-			"replaced":first_gear.get(String(slot), {})}
+			"replaced":first_gear.get(String(slot), {}),"replaced_score":replaced_score[slot]}
 	if worn.is_empty():
 		print("REFIT_RESULT " + JSON.stringify(fixture.merged({"status":"no_legal_drop", "first":original, "first_stats":first_stats})))
 		return

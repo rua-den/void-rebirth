@@ -1,6 +1,7 @@
 extends GutTest
 ## Owner-approved Tier II/III looks (and the Tier I Bow): every registered row, the live rig,
-## the Pack icons and the fail-closed fallbacks. Fixture rows only; no item or drop exists.
+## the Pack icons and fail-closed fallbacks. These are view fixtures; real campaign pickups
+## and their save/equip paths are checked separately by the reward suites.
 
 const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 const LiveRig = preload("res://game/presentation/characters/live/live_player_rig.gd")
@@ -386,3 +387,23 @@ func test_abbey_drop_names_use_real_tier_two_icons_and_mounts() -> void:
 		assert_eq(ItemNames.of(id), V101AbbeyEquipmentContent.display_name(id))
 	assert_eq(ItemNames.of("w2_abbey_t2_helmet"), "Tideward Helm")
 	assert_eq(ItemNames.of("w2_abbey_t2_necklace"), "Drowned Rosary")
+
+
+func test_rust_names_and_existing_gear_mounts_select_actual_tier_not_just_family() -> void:
+	for tier: int in [2,3]:
+		for family: StringName in LIVE:
+			var id := V101RustEquipmentContent.template_id(family,false,tier)
+			var row := TierArt.weapon(id)
+			assert_eq(row,TierArt.weapon(TierArt.weapon_id(family,tier)))
+			assert_not_null(TierArt.icon(row))
+			assert_true(TierArt.wearable(id).is_empty())
+			assert_eq(ItemNames.of(id),V101RustEquipmentContent.display_name(id))
+		for slot: StringName in V101W2WearableContent.SLOTS:
+			var id := V101RustEquipmentContent.template_id(slot,true,tier)
+			assert_true(Wearables.matches(id,tier,slot))
+			assert_not_null(TierArt.icon(TierArt.wearable(id)))
+			assert_true(TierArt.weapon(id).is_empty())
+			assert_eq(ItemNames.of(id),V101RustEquipmentContent.display_name(id))
+	assert_eq(ItemNames.of("w2_rust_t2_ring"),"Ironheart Ring")
+	assert_eq(ItemNames.of("w2_rust_t3_ring"),"Forgeheart Ring")
+	assert_true(TierArt.weapon(&"w2_rust_t3_crossbow").is_empty())

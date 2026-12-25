@@ -10,6 +10,9 @@ const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.g
 ## Empty stays "Item"; an unregistered id is humanized rather than hidden.
 static func of(template_id: String) -> String:
 	var id := StringName(template_id)
+	var rust := V101RustEquipmentContent.display_name(id)
+	if not rust.is_empty():
+		return rust
 	var abbey := V101AbbeyEquipmentContent.display_name(id)
 	if not abbey.is_empty():
 		return abbey

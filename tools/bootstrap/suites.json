@@ -937,6 +937,25 @@
       "scripts": [
         "tests/integration/V101_W7_COMBAT/test_drowned_abbey_combat.gd"
       ]
+    },
+    {
+      "id": "V101_W8_WORLD",
+      "scripts": [
+        "tests/integration/V101_W8_WORLD/test_labyrinth_progression.gd",
+        "tests/integration/V101_W8_WORLD/test_labyrinth_live_route.gd"
+      ]
+    },
+    {
+      "id": "V101_W8_LOOT",
+      "scripts": [
+        "tests/integration/V101_W8_LOOT/test_rust_rewards.gd"
+      ]
+    },
+    {
+      "id": "V101_W8_COMBAT",
+      "scripts": [
+        "tests/integration/V101_W8_COMBAT/test_rust_labyrinth_combat.gd"
+      ]
     }
   ]
 }

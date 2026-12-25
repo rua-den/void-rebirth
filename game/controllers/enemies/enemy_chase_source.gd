@@ -40,6 +40,13 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 		var target: ActorRef = query.acquire_target(self_ref, _target_policy)
 		if target.is_none():
 			continue
+		if EnemyArchetypeContent.is_stationary_active(entry.actor.definition_id):
+			var victim := snapshot.find(target)
+			if entry.cooldown_ticks == 0 and victim != null and TargetSelector.within_reach(
+					entry.actor.position, victim.actor.position, entry.attack_range):
+				_sequence += 1
+				batch.attacks.append(AttackIntent.create(_sequence, self_ref, target))
+			continue
 		var guard_radius := AreaBossContent.support_guard_radius(entry.actor.definition_id)
 		if guard_radius > 0.0:
 			var support := _nearest_support(entry, snapshot)

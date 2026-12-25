@@ -461,6 +461,8 @@ const EFFECTS: Dictionary = {
 
 
 static func _campaign_gear_key(id: StringName) -> String:
+	if not V101RustEquipmentContent.display_name(id).is_empty():
+		return String(id).trim_prefix("w2_rust_t%d_" % _campaign_tier(id))
 	if not V101CinderEquipmentContent.display_name(id).is_empty():
 		return String(id).trim_prefix("w2_cinder_t2_")
 	if not V101AbbeyEquipmentContent.display_name(id).is_empty():
@@ -468,12 +470,16 @@ static func _campaign_gear_key(id: StringName) -> String:
 	return ""
 
 
+static func _campaign_tier(id: StringName) -> int:
+	return 3 if String(id).begins_with("w2_rust_t3_") else 2
+
+
 static func weapon(id: StringName) -> Dictionary:
 	var key := _campaign_gear_key(id)
 	if not key.is_empty():
 		var family := StringName(key)
 		if family in V101ItemTemplate.TRIAL_FAMILIES:
-			return WEAPONS.get(weapon_id(family, 2), {})
+			return WEAPONS.get(weapon_id(family, _campaign_tier(id)), {})
 	return WEAPONS.get(id, {})
 
 
@@ -481,7 +487,7 @@ static func wearable(id: StringName) -> Dictionary:
 	var key := _campaign_gear_key(id)
 	if not key.is_empty():
 		if key != "gloves":
-			return WEARABLES.get(StringName("w2_wear_t2_" + key.trim_prefix("wear_")), {})
+			return WEARABLES.get(StringName("w2_wear_t%d_%s" % [_campaign_tier(id), key.trim_prefix("wear_")]), {})
 	return WEARABLES.get(id, {})
 
 

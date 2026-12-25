@@ -4,7 +4,7 @@ extends RefCounted
 ## Data and detached spawn construction only; no movement, action or damage authority.
 ## Area 01 keeps its stock rows (V101W1BattleContent) and is not served here.
 
-const AREA_IDS: Array[StringName] = [&"area_02", &"area_03", &"area_04", &"area_05"]
+const AREA_IDS: Array[StringName] = [&"area_02", &"area_03", &"area_04", &"area_05", &"area_06"]
 const MAX_ORDINARY_WAVE: int = 20
 const FIXTURE_LABEL: StringName = &"v101_loop_archetype"
 
@@ -54,6 +54,30 @@ const _NEW_ROWS: Dictionary = {
 	&"drowned_prior": {"group": &"large", "xp_x100": 150, "max_hp": 180, "patk": 16, "matk": 18,
 		"pdef": 4, "mdef": 5, "move_speed": 43.0, "radius": 28.0, "range": 40.0,
 		"interval_ticks": 105, "windup_ticks": 24, "channel": DamageRequest.PHYSICAL},
+	&"charger": {"group": &"large", "xp_x100": 200, "max_hp": 120, "patk": 22, "matk": 0,
+		"pdef": 2, "mdef": 0, "move_speed": 50.0, "radius": 17.0, "range": 28.0,
+		"interval_ticks": 80, "windup_ticks": 20, "channel": DamageRequest.PHYSICAL},
+	&"riveter": {"group": &"large", "xp_x100": 150, "max_hp": 85, "patk": 24, "matk": 0,
+		"pdef": 3, "mdef": 1, "move_speed": 48.0, "radius": 15.0, "range": 180.0,
+		"interval_ticks": 140, "windup_ticks": 24, "channel": DamageRequest.PHYSICAL,
+		"coefficient_bps": 8500, "burst_offsets": [24, 36, 48],
+		"projectile": {"speed": 300.0, "radius": 6.0, "travel": 240.0, "expiry_ticks": 65, "ends_with_source": true},
+		"hold_range": {"preferred_min": 135.0, "preferred_max": 175.0, "retreat_below": 100.0,
+			"retreat_limit_ticks": 40, "engage_radius": 240.0}},
+	&"vent_keeper": {"group": &"large", "xp_x100": 150, "max_hp": 100, "patk": 18, "matk": 0,
+		"pdef": 3, "mdef": 2, "move_speed": 45.0, "radius": 16.0, "range": 155.0,
+		"interval_ticks": 130, "windup_ticks": 45, "channel": DamageRequest.PHYSICAL,
+		"coefficient_bps": 14000, "mark_radius": 60.0,
+		"hold_range": {"preferred_min": 115.0, "preferred_max": 150.0, "retreat_below": 85.0,
+			"retreat_limit_ticks": 40, "engage_radius": 240.0}},
+	&"turret": {"group": &"large", "xp_x100": 150, "max_hp": 30, "patk": 9, "matk": 0,
+		"pdef": 1, "mdef": 1, "move_speed": 0.0, "radius": 12.0, "range": 220.0,
+		"interval_ticks": 90, "windup_ticks": 30, "channel": DamageRequest.PHYSICAL,
+		"stationary_active": true, "placement": Vector2(200.0, 210.0),
+		"projectile": {"speed": 240.0, "radius": 6.0, "travel": 260.0, "expiry_ticks": 65, "ends_with_source": true}},
+	&"iron_bailiff": {"group": &"large", "xp_x100": 150, "max_hp": 200, "patk": 24, "matk": 0,
+		"pdef": 5, "mdef": 3, "move_speed": 46.0, "radius": 28.0, "range": 44.0,
+		"interval_ticks": 105, "windup_ticks": 24, "channel": DamageRequest.PHYSICAL},
 }
 const _STOCK_GROUPS: Dictionary = {&"grunt": [&"small", 100], &"swarmer": [&"small", 100],
 	&"brute": [&"large", 150]}
@@ -67,6 +91,15 @@ static func has_archetype(archetype_id: StringName) -> bool:
 ## Passive support identity is authored, not inferred from zero ATK (minimum damage is one).
 static func is_passive(archetype_id: StringName) -> bool:
 	return bool(_NEW_ROWS.get(archetype_id, {}).get("passive", false))
+
+
+## An immobile attacker is not a passive support: it retains its normal action.
+static func is_stationary_active(archetype_id: StringName) -> bool:
+	return bool(_NEW_ROWS.get(archetype_id, {}).get("stationary_active", false))
+
+
+static func stationary_placement(archetype_id: StringName) -> Vector2:
+	return _NEW_ROWS.get(archetype_id, {}).get("placement", Vector2.ZERO)
 
 
 ## Detached level-1 row before area multipliers; empty for an unknown archetype.
@@ -214,6 +247,13 @@ static func _action(archetype_id: StringName, row: Dictionary) -> ActionDef:
 		action.area_max_targets = 8
 		action.area_locks_movement = true
 		action.recovery_ticks = 20
+	if row.has("mark_radius"):
+		action.delivery_kind = ActionDef.INSTANT
+		action.area_shape = ImpactShape.circle(Vector2.ZERO, row["mark_radius"])
+		action.area_center_source = false
+		action.area_max_targets = 8
+		action.area_locks_movement = true
+		action.recovery_ticks = 20
 	if row.has("line"):
 		var line: Vector2 = row["line"]
 		action.delivery_kind = ActionDef.INSTANT
@@ -232,6 +272,12 @@ static func _action(archetype_id: StringName, row: Dictionary) -> ActionDef:
 		action.projectile_hit_radius = projectile["radius"]
 		action.projectile_travel_limit_units = projectile["travel"]
 		action.projectile_expiry_ticks = projectile["expiry_ticks"]
+		action.projectile_ends_with_source = projectile.get("ends_with_source", false)
+		if row.has("burst_offsets"):
+			var offsets: Array[int] = []
+			offsets.assign(row["burst_offsets"])
+			action.impact_offsets = offsets
+			action.freeze_projectile_heading = true
 	return action
 
 
