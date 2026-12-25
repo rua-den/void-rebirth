@@ -267,6 +267,28 @@ func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult
 	return true
 
 
+## Phase 2: a committed area overrides the controller move. A charge traverses
+## the same fixed line that was published at cast start.
+func area_locks_movement(actor: ActorRef) -> bool:
+	var action: ActionInstance = _active.get(actor.actor_id)
+	return action != null and action.source.equals(actor) and action.definition.area_locks_movement
+
+
+func advance_area_dashes(tick: int, combatants: Dictionary) -> void:
+	for id: int in _active:
+		var action: ActionInstance = _active[id]
+		var speed := action.definition.area_dash_speed
+		if speed <= 0.0 or tick < action.release_tick:
+			continue
+		var source := _find(action.source, combatants)
+		if source == null or not source.is_alive():
+			continue
+		var line := action.area_telegraph.get_shape()
+		var endpoint := line.center + line.facing * line.range_units
+		source.position = MovementRules.step_toward(source.position, endpoint, speed, 0.0)
+		source.update_facing(line.facing)
+
+
 ## Phase 3: collect this tick’s scheduled child against post-movement positions.
 func finish_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult) -> Array[ActionInstance]:
 	var releases: Array[ActionInstance] = []

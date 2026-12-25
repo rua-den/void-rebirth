@@ -130,6 +130,18 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		lock.offset_left = lock.offset_right - 34.0
 		lock.offset_bottom = lock.offset_top + 34.0
 		card.add_child(lock)
+	if id == "area_04":
+		card.tooltip_text = "Tier 2 · Cinderforged Plate and Ashguard Greaves favored"
+		if state == &"selected":
+			var target := widgets.styled_label("T2  ·  Cinderforged Plate / Ashguard Greaves", &"MutedLabel")
+			target.name = "TargetDrop"
+			target.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			target.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+			target.offset_left = 24.0
+			target.offset_top = art_bottom - 74
+			target.offset_bottom = art_bottom - 46
+			target.clip_text = true
+			card.add_child(target)
 	var facts := facts_text(area)
 	if not facts.is_empty():
 		var line := widgets.styled_label(facts, &"MutedLabel")

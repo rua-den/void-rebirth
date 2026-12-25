@@ -101,7 +101,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			_released_by_source[source_id] = (release.sequence if release.impact_index == 0
 				else PackedInt64Array([release.sequence, release.impact_index]))
 		if release.area_telegraph != null:
-			if source == null or not source.is_alive():
+			if release.definition.area_signal_only or source == null or not source.is_alive():
 				continue
 			var area_targets := release.area_telegraph.query_targets(_area_candidates(combatants), int(source.team),
 				release.area_max_targets, _generation, _attempt_id)

@@ -145,9 +145,12 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	else:
 		var world_panel := _column(widgets, WORLD_WIDTH)
 		columns.add_child(world_panel)
-		Areas.add_choices(world_panel, model, profile_ready, widgets, actions["select_area"])
-		_feature_selected_area(world_panel)
-		world_panel.add_child(_spacer())
+		var choices := world_panel
+		if model.get("areas", []).size() >= 4:
+			choices = _scrolling_body(world_panel, "WorldScroll")
+		Areas.add_choices(choices, model, profile_ready, widgets, actions["select_area"])
+		_feature_selected_area(choices)
+		choices.add_child(_spacer())
 
 	var hero_panel := _column(widgets, HERO_WIDTH)
 	columns.add_child(hero_panel)
@@ -516,9 +519,9 @@ static func _add_rank_base_roster(panel: VBoxContainer, widgets: Widgets,
 
 ## The character column's own vertical scroll. Returns the body that receives its content; a thin
 ## margin keeps focus outlines from being clipped at the scroll edge.
-static func _scrolling_body(panel: VBoxContainer) -> VBoxContainer:
+static func _scrolling_body(panel: VBoxContainer, scroll_name: String = "CharacterScroll") -> VBoxContainer:
 	var scroll := ScrollContainer.new()
-	scroll.name = "CharacterScroll"
+	scroll.name = scroll_name
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true

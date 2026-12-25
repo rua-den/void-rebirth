@@ -10,6 +10,15 @@ class Pilot extends RefCounted:
 	var _first_loot_ordinary_only: bool = false
 	var _currency_enabled: bool = false
 	var _w2_equipment: V101W2EquipmentRewards.Policy
+	var _cinder_equipment: V101W2EquipmentRewards.Policy
+
+	func equipment_for(area: AreaDefinition, wave: int) -> V101W2EquipmentRewards.Policy:
+		match area.item_tier_at_wave(wave):
+			1:
+				return _w2_equipment
+			2:
+				return _cinder_equipment if area.id == &"area_04" else null
+		return null
 
 
 ## Private, one-shot output of the existing allowed W2 producer. These
@@ -74,12 +83,17 @@ static func create_w2_pilot(catalog: Dictionary, diag: ValidationResult) -> Pilo
 ## for the staged ownership graph and the policy. No defaults or W1 mastery.
 static func create_w2_equipment_pilot(catalog: Dictionary,
 		family_weights: Array[V101W2EquipmentRewards.FamilyWeight], diag: ValidationResult,
-		slot_weights: Array[V101W2EquipmentRewards.SlotWeight] = []) -> Pilot:
+		slot_weights: Array[V101W2EquipmentRewards.SlotWeight] = [],
+		include_frontier: bool = false) -> Pilot:
 	var policy := V101W2EquipmentRewards.create_policy(family_weights, catalog, diag, slot_weights)
 	if policy == null:
 		return null
 	var pilot := Pilot.new()
 	pilot._w2_equipment = policy
+	if include_frontier:
+		pilot._cinder_equipment = V101W2EquipmentRewards.create_cinder_policy(catalog, diag)
+		if pilot._cinder_equipment == null:
+			return null
 	pilot._first_loot_enabled = true
 	pilot._first_loot_ordinary_only = true
 	pilot._currency_enabled = true
@@ -138,6 +152,7 @@ static func collect(step: StepResult, director: ConquestDirector,
 				"origin_family": origins.get(event.actor.actor_id, &"")}
 			if metadata.has("area_id"):
 				claim["area_id"] = metadata.area_id
+				claim["wave"] = metadata.wave
 			var affix := director.session.spawner().elite_affix_of(metadata.spawn_id)
 			if affix != &"":
 				claim["elite"] = affix
@@ -156,8 +171,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			or (pilot.roller == null) == (pilot._w2_equipment == null)):
 		_problem(diag, "batch", "Exactly one bound loot policy and current ownership are required.")
 		return {}
-	var equipment_policy := pilot._w2_equipment
-	if private_exp != null and (equipment_policy == null or private_exp._settled):
+	if private_exp != null and (pilot._w2_equipment == null or private_exp._settled):
 		_problem(diag, "batch.private_exp", "A fresh capture belongs only to the authored W2 equipment producer.")
 		return {}
 	var captured: Array[W2AcceptedExp] = []
@@ -211,6 +225,14 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			_problem(diag, "batch.area", "An area claim requires that area's kill-award table.")
 			return {}
 		var wave: int = int(claim.get("scale_wave", 0))
+		var equipment_policy := pilot._w2_equipment
+		if equipment_policy != null and area_id != &"area_01":
+			var area := AreaCatalog.shared().find(area_id)
+			if area != null:
+				equipment_policy = pilot.equipment_for(area, int(claim.get("wave", wave)))
+			if area == null or equipment_policy == null:
+				_problem(diag, "batch.loot", "No equipment policy for the area's active tier.")
+				return {}
 		var amount := LevelingService.exp_for_kill(table, enemy, wave, diag)
 		if amount < 0:
 			return {}

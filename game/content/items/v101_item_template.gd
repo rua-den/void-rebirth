@@ -1,8 +1,7 @@
 class_name V101ItemTemplate
 extends RefCounted
 ## C04 equipment definition (read-only after catalog validation).
-## V1 ItemTemplate remains legacy only. W1 uses tier 1, equipment and pilot roll ranges.
-## No actual catalog, loot rates, higher tiers or resource/visual resolution here.
+## V1 ItemTemplate remains legacy only. Catalogs supply authored equipment and rolls.
 
 const SLOT_ORDER: Array[StringName] = [
 	&"weapon", &"helmet", &"chest", &"pants", &"gloves", &"boots", &"necklace", &"ring",
@@ -89,9 +88,11 @@ func validate() -> ValidationResult:
 	if (slot_id == &"weapon" and not FAMILY_CLASSES.has(weapon_family_id)) \
 			or (slot_id != &"weapon" and weapon_family_id != &""):
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "weapon_family_id", "Weapon family/slot mismatch.")
-	if tier != 1 or min_character_level < 1 or min_character_level > 80 \
-			or min_class_rank not in [&"base", &"rank_1"]:
-		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "eligibility", "Outside W1 tier/rank/level scope.")
+	if tier not in [1, 2] or min_character_level < 1 or min_character_level > 80 \
+			or min_class_rank not in [&"base", &"rank_1"] \
+			or (tier == 2 and (roll_schema_version != ROLL_SCHEMA_V2
+				or min_character_level < 30 or min_class_rank != &"rank_1")):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "eligibility", "Invalid tier, rank or level requirement.")
 	var classes_seen: Dictionary = {}
 	for id: StringName in class_eligibility:
 		if not CLASSES.has(id) or classes_seen.has(id):

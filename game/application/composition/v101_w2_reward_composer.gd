@@ -47,7 +47,7 @@ static func create_rank1_candidate(diag: ValidationResult) -> V101ProfileRuntime
 
 
 static func _compose(diag: ValidationResult, enable_mastery: bool) -> V101ProfileRuntime:
-	var policy := V101W2PlaytestPolicy.create_reward_kit(diag)
+	var policy := V101W2PlaytestPolicy.create_reward_kit(diag, true)
 	if policy == null:
 		return null
 	var catalog := policy.catalog(diag)
@@ -57,7 +57,7 @@ static func _compose(diag: ValidationResult, enable_mastery: bool) -> V101Profil
 			"The approved Base trial must cover all five families.")
 		return null
 	var pilot := V101ConquestRewards.create_w2_equipment_pilot(catalog, weights, diag,
-		V101W2WearableContent.slot_weights())
+		V101W2WearableContent.slot_weights(), true)
 	if pilot == null or not diag.is_valid():
 		return null
 	var runtime := V101ProfileRuntime.create_playtest(policy, diag)

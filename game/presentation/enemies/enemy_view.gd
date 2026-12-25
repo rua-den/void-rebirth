@@ -28,6 +28,7 @@ const _PACKED: Dictionary[StringName, PackedScene] = {
 	&"mire_matron": preload("res://game/presentation/enemies/scenes/matron.tscn"),
 	&"quarry_colossus": preload("res://game/presentation/enemies/scenes/colossus.tscn"),
 }
+const RankArt := preload("res://game/presentation/enemies/rank_enemy_art.gd")
 const BossCatalog := preload("res://game/presentation/enemies/boss_catalog.gd")
 const EliteMark := preload("res://game/presentation/enemies/elite_mark.gd")
 ## Windup clips end where the attack clip's strike begins; skip its fade-in.
@@ -108,9 +109,10 @@ func configure(p_actor_ref: ActorRef, p_profile_id: StringName) -> void:
 	if _rig != null:
 		_rig.queue_free()
 		_overlay.queue_free()
-	var scene: PackedScene = _PACKED.get(p_profile_id, _PACKED[&"grunt"])
+	var scene: PackedScene = _PACKED.get(RankArt.BASE.get(p_profile_id, p_profile_id), _PACKED[&"grunt"])
 	_rig = scene.instantiate() as EnemyRig
 	_rig.name = "Rig"
+	RankArt.dress(_rig, p_profile_id)
 	add_child(_rig)
 	if _r01 != null:
 		remove_child(_r01)

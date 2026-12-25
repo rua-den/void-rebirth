@@ -791,7 +791,7 @@ func _build_presentation(model: Dictionary) -> void:
 		marker.add_theme_font_size_override("font_size", VoidTokens.FONT_MIN)
 		marker.modulate = Color(1.0, 1.0, 1.0, 0.7)
 		marker.tooltip_text = (("Loot, wallet, XP and Mastery gains are saved in this trial. "
-			+ ("Rank I plays Areas 01-03; eligible Base characters can choose a profession in the menu."
+			+ ("Rank I plays Areas 01-03 and unlocks Cinder Steppe; eligible Base characters can choose a profession in the menu."
 				if v101_profile_runtime.uses_reward_playtest_rank1() else "Rank I is off.")) if rewards_on
 			else "Isolated five-weapon test. Loot, XP and Mastery are not enabled.")
 		tail.add_child(marker)
@@ -1823,7 +1823,7 @@ func _finish_rank_confirmation(token: int, confirm: bool) -> void:
 	_reset_rank_picker(not confirm or not verified_scope)
 	if confirm and verified_scope:
 		var result := _game.confirm_first_advancement(token)
-		_set_feedback("Rank I class chosen. Areas 01-03 stay open; see SKILL TREE."
+		_set_feedback("Rank I class chosen. Cinder Steppe unlocked. See SKILL TREE."
 			if result.get("accepted", false) else "Could not save. No class was chosen.")
 	else:
 		call_deferred("_restore_focus", "OpenFirstAdvancement")
