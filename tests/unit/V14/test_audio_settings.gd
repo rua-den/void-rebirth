@@ -64,6 +64,35 @@ func test_slider_applies_live_and_persists_across_a_reload() -> void:
 	assert_eq(prefs.sfx, 0.0)
 
 
+class RetryPrefs extends AudioPrefs:
+	var attempts := 0
+
+	func save() -> Error:
+		attempts += 1
+		return ERR_CANT_CREATE if attempts == 1 else super.save()
+
+
+func test_failed_save_reports_once_and_retries_without_another_edit() -> void:
+	var prefs := RetryPrefs.new()
+	prefs.path = PATH
+	var panel := AudioPanel.new(_a, prefs)
+	add_child_autofree(panel)
+	watch_signals(panel)
+	panel.open()
+	(panel.find_child("Audio_music", true, false) as HSlider).value = 35.0
+	panel.close()
+	assert_signal_emit_count(panel, "save_failed", 1)
+	assert_almost_eq(_a.music_volume(), 0.35, 0.001)
+	assert_false(FileAccess.file_exists(PATH))
+	panel.open()
+	panel.close()
+	assert_almost_eq(AudioPrefs.load_from(PATH).music, 0.35, 0.001)
+	panel.open()
+	panel.close()
+	assert_eq(prefs.attempts, 2)
+	assert_signal_emit_count(panel, "save_failed", 1)
+
+
 func test_mute_applies_persists_and_reopens_as_set() -> void:
 	_panel.open()
 	var mute := _panel.find_child("AudioMute", true, false) as Button

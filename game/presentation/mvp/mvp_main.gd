@@ -206,6 +206,8 @@ func _add_audio_panel() -> void:
 	_audio_panel.reduced_effects_changed.connect(_arena_view.set_reduced_effects)
 	_audio_panel.z_index = 430
 	_audio_panel.closed.connect(func() -> void: call_deferred("_restore_focus", "OpenAudioSettings"))
+	_audio_panel.save_failed.connect(func() -> void:
+		_set_feedback("Settings applied but could not be saved. Reopen Settings and close to retry."))
 	add_child(_audio_panel)
 
 

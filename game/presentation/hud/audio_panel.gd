@@ -15,6 +15,7 @@ const ROWS: Array = [["master", "Master"], ["music", "Music"], ["sfx", "Effects"
 const OPENER_WIDTH: float = 56.0
 
 signal closed
+signal save_failed
 signal reduced_effects_changed(enabled: bool)
 
 var _widgets := Widgets.new()
@@ -89,6 +90,8 @@ func close() -> void:
 	_save()
 	hide()
 	closed.emit()
+	if _dirty:
+		save_failed.emit()
 
 
 func _exit_tree() -> void:
@@ -104,8 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _save() -> void:
 	if _dirty:
-		_dirty = false
-		_prefs.save()
+		_dirty = _prefs.save() != OK
 
 
 func _changed(key: String, value: float) -> void:
