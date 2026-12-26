@@ -81,6 +81,33 @@ func test_a_redrawn_card_is_never_stale_for_any_career() -> void:
 			assert_gt(drills, 0, "%s holding '%s' is offered drills" % [profession, held])
 
 
+func test_saber_drill_progress_survives_refill_and_a_swap_to_hammer() -> void:
+	var saber := _card(1, "mastery_drill", 500, {"family": "saber"}, 200)
+	var foreign := _card(2, "mastery_drill", 500, {"family": "claws"}, 300)
+	var complete := _card(3, "mastery_drill", 500, {"family": "dagger"}, 500, "complete")
+	for held: StringName in [&"saber", &"hammer"]:
+		var row := _row([saber, foreign, complete])
+		assert_true(BountyService.refill(row, held))
+		assert_eq(_cards(row)[0], saber)
+		assert_ne(_cards(row)[1]["bounty_id"], foreign["bounty_id"])
+		assert_eq(_cards(row)[2], complete)
+		assert_false(BountyService.refill(row, held))
+
+
+func test_rank_i_draws_mastery_drills_for_new_equipped_families() -> void:
+	for kit: Array in [["warrior", &"saber"], ["warrior", &"hammer"], ["brawler", &"claws"]]:
+		var drills := 0
+		for seed_value: int in 60:
+			var row := _row([], "rank_1", kit[0])
+			row["run_seed"] = seed_value
+			assert_true(BountyService.refill(row, kit[1]))
+			for card: Dictionary in _cards(row):
+				if card["template"] == "mastery_drill":
+					drills += 1
+					assert_eq(card["params"]["family"], String(kit[1]))
+		assert_gt(drills, 0, String(kit[1]))
+
+
 func test_base_keeps_every_card() -> void:
 	var cards := [_card(1, "armory_trial", 60), _card(2, "mastery_drill", 500, {"family": "dagger"}),
 		_card(3, "salvager", 3)]
