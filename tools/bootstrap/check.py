@@ -435,13 +435,18 @@ class Run:
                 raise ValueError("first-boot save copies disagree")
             row = profile["characters"]["char_1"]
             items = profile["item_instances"]
-            if (profile["save_version"], profile["last_character_id"], profile["next_character_counter"],
+            # W9/D74 writes v5; compatibility with older reads is tested separately.
+            if type(profile["save_version"]) is not int or profile["save_version"] != 5:
+                raise ValueError("first-boot Base profile must be written as save version 5")
+            if (profile["last_character_id"], profile["next_character_counter"],
                     set(profile["characters"]), row["class_id"], row["rank_id"], row["level"], row["exp"],
                     row["exp_reserve"], row["attempt_counter"], row["equipment"], row["first_loot_state"]) != (
-                    4, "char_1", 2, {"char_1"}, "base", "base", 1, 0, 0, 0, {}, "eligible"):
+                    "char_1", 2, {"char_1"}, "base", "base", 1, 0, 0, 0, {}, "eligible"):
                 raise ValueError("unexpected first-boot Base profile")
             if profile["settings"]["loop_schema"] != "loop_v1" or "loop" not in row or "collection" not in row:
                 raise ValueError("first-boot Base profile lacks the v4 loop records")
+            if row.get("known_capstones") != []:
+                raise ValueError("first-boot Base must have an empty capstone knowledge record")
             inventory = [f"item_{index}" for index in range(1, len(W2_STARTER_FAMILIES) + 1)]
             if (row["inventory"] != inventory or set(items) != set(inventory)
                     or profile["next_item_counter"] != len(inventory) + 1):
