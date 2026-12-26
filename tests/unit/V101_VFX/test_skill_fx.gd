@@ -1,11 +1,13 @@
 extends GutTest
-## Class skill effects: data, bounded pools, cleanup, reduced and 4x variants. Synthetic rows.
+## Class skill effects: data, bounded pools, cleanup and the published impact contract.
 
 const SkillFx = preload("res://game/presentation/fx/skill/skill_fx_layer.gd")
 const Table = preload("res://game/presentation/fx/skill/skill_fx_table.gd")
 const Shapes = preload("res://game/presentation/fx/skill/skill_fx_shapes.gd")
 const Gate = preload("res://game/presentation/fx/skill/flash_gate.gd")
 const HERO := 1
+const FISTS := &"brawler_hundred_fists"
+const RAIN := &"archer_rain_of_arrows"
 
 var _fx: FxLayer
 var _event := 0
@@ -45,6 +47,63 @@ func _hit(start: Dictionary, tick: int, index: int, target: int) -> Dictionary:
 
 func _send(row: Dictionary) -> void:
 	_fx.apply_events([row] as Array[Dictionary])
+
+
+## Exercise the same simulation and projection that publish the live cast's parent ID and timing.
+func _published_cast(class_id: StringName, family: StringName, id: StringName, upgrade: StringName = &"") -> Array[Dictionary]:
+	var learned := {String(id): 1}
+	if upgrade != &"":
+		learned[String(upgrade)] = 1
+	var compiled := ClassSkillCompiler.compile(class_id, id, 1, family, learned)
+	assert_true(compiled.accepted, String(compiled.reason))
+	if not compiled.accepted:
+		return []
+	var action := compiled.action
+	var host := SimulationHost.new()
+	var diag := ValidationResult.new()
+	assert_true(host.start(1, diag, 7, &"char_1", true), diag.summary())
+	var normal := ActionDef.new()
+	normal.action_id = &"fixture_normal"
+	normal.cooldown_group = normal.action_id
+	normal.origin_family_id = family
+	normal.range_units = 80.0
+	var player := ActorSpawn.new()
+	player.profile = V101ClassCatalog.profile(class_id)
+	player.definition_id = class_id
+	player.level = 60
+	player.team = Combatant.Team.PLAYER
+	player.action_definitions = [normal, action]
+	player.normal_action_id = normal.action_id
+	var hero := host.register_actor(player, diag)
+	var enemy := ActorSpawn.new()
+	var base := StatBlock.create(5000, 1, 0)
+	base.attack_speed = StatRegistry.BPS
+	base.cast_speed = StatRegistry.BPS
+	base.projectile_speed = StatRegistry.BPS
+	enemy.profile = ClassStatProfile.create(&"fixture", &"w11", base, StatBlock.new())
+	enemy.definition_id = &"fixture"
+	enemy.passive_enemy = true
+	enemy.position = Vector2(30.0, 0.0)
+	var foe := host.register_actor(enemy, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	if hero == null or foe == null:
+		host.stop()
+		return []
+	assert_eq(hero.actor_id, HERO)
+	assert_true(host.register_class_actions(hero, AttributeAllocation.RANK_1, [id], action.resource_id,
+		V101ClassCatalog.RESOURCE_CAPACITY_X100, action.resource_cost, 0, 30))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, foe, id)), &"")
+	var projection := CombatVisualProjection.new()
+	projection.prime(host.snapshot())
+	var rows: Array[Dictionary] = []
+	for ignored: int in action.windup_ticks + action.recovery_ticks + 1:
+		var result := host.step()
+		assert_eq(result.rejections.size(), 0)
+		for row: Dictionary in projection.prepare(result, false, host.snapshot()):
+			if row.get("action_def_id") == id:
+				rows.append(row)
+	host.stop()
+	return rows
 
 
 func test_every_look_is_drawable_and_every_live_active_has_one() -> void:
@@ -161,6 +220,65 @@ func test_one_strike_draws_once_however_many_bodies_it_hits() -> void:
 	assert_lte(skill.moment_parts(), 4, "At most one impact flare per body.")
 
 
+func test_fists_finish_only_on_the_published_landed_last_strike() -> void:
+	for upgrade: StringName in [&"", &"brawler_thousand_fists"]:
+		var rows := _published_cast(&"brawler", &"gloves", FISTS, upgrade)
+		var count := 12 if upgrade == &"" else 18
+		assert_eq(rows.size(), count + 1)
+		if rows.size() != count + 1:
+			continue
+		var start := rows[0]
+		assert_eq(start["type"], SimEvent.ACTION_STARTED)
+		assert_eq(start["action_def_id"], FISTS)
+		assert_eq(start["planned_impact_ticks"].size(), count)
+		for mode: Vector2i in [Vector2i(1, 0), Vector2i(1, 1), Vector2i(4, 0)]:
+			_fx.clear()
+			_fx.bind_player(HERO, &"brawler")
+			_fx.set_presentation_clock(false, mode.x)
+			_fx.set_reduced_effects(bool(mode.y))
+			_send(start)
+			var previous_tick: int = start["tick"]
+			for index: int in count:
+				var hit := rows[index + 1]
+				var tick: int = start["planned_impact_ticks"][index]
+				assert_eq(hit["type"], SimEvent.ATTACK_HIT)
+				assert_eq(hit["impact_index"], index)
+				assert_eq(hit["tick"], tick)
+				_fx.advance(float(tick - previous_tick) / (60.0 * mode.x))
+				previous_tick = tick
+				_fx.sample_area_cues(tick)
+				_send(hit)
+				var finishers: Array = _fx.skill_fx()._parts.filter(func(part) -> bool: return part.spec.get("on") == &"last")
+				if index == count - 1:
+					var kinds := finishers.map(func(part) -> StringName: return part.spec["k"])
+					var expected := [&"fist", &"ring", &"flare"] if mode == Vector2i(1, 0) else [&"fist", &"ring"]
+					if mode.x == 4:
+						expected = [&"fist"]
+						assert_true(finishers.any(func(part) -> bool: return part.spec.get("unlit", false)))
+						assert_false(_fx.skill_fx().gate.allow(&"strike"))
+					assert_eq(kinds, expected)
+				else:
+					assert_eq(finishers.size(), 0, "Strike %d is not final for %d published impacts" % [index, count])
+
+
+func test_fists_do_not_finish_on_a_miss_secondary_or_burn() -> void:
+	var start := _start(FISTS, 100, 1)
+	start["planned_impact_ticks"] = [110, 116]
+	_send(start)
+	var secondary := _hit(start, 116, 1, 2)
+	secondary["mastery_secondary"] = true
+	_send(secondary)
+	var burn := _hit(start, 116, 1, 2)
+	burn["delivery_kind"] = StatusDef.BURN
+	_send(burn)
+	var miss := _hit(start, 116, 1, 2)
+	miss["type"] = SimEvent.ACTION_MISSED
+	_send(miss)
+	_fx.cancel_area_cue(HERO, 1)
+	_fx.sample_area_cues(120)
+	assert_false(_fx.skill_fx()._parts.any(func(part) -> bool: return part.spec.get("on") == &"last"))
+
+
 func test_zone_anchors_to_the_published_center_and_uses_simulation_ticks() -> void:
 	var start := _start(&"wizard_glyph_of_binding", 100, 1)
 	start["area_shape"]["center"] = Vector2(460, 270)
@@ -182,7 +300,7 @@ func test_zone_anchors_to_the_published_center_and_uses_simulation_ticks() -> vo
 
 
 func test_planned_area_draws_each_at_its_center_even_without_hits() -> void:
-	var start := _start(&"archer_rain_of_arrows", 100, 1)
+	var start := _start(RAIN, 100, 1)
 	start["area_shape"]["center"] = Vector2(340, 280)
 	start["planned_impact_ticks"] = [110, 134, 158, 182, 206]
 	_send(start)
@@ -192,6 +310,60 @@ func test_planned_area_draws_each_at_its_center_even_without_hits() -> void:
 		var parts := _fx.skill_fx()._shapes.parts.filter(func(part) -> bool: return part.spec["k"] == &"rain")
 		assert_eq(parts.size(), 1)
 		assert_eq(parts[0].ground, Vector2(340, 280))
+
+
+func test_storm_preserves_all_eight_rain_starts_under_the_shape_cap() -> void:
+	var rows := _published_cast(&"archer", &"slingshot", RAIN, &"archer_storm_of_arrows")
+	assert_false(rows.is_empty())
+	if rows.is_empty():
+		return
+	var start := rows[0]
+	var ticks: Array = start["planned_impact_ticks"]
+	assert_eq(start["action_def_id"], RAIN)
+	assert_eq(ticks.size(), 8)
+	for mode: Vector2i in [Vector2i(1, 0), Vector2i(1, 1), Vector2i(4, 0)]:
+		_fx.clear()
+		_fx.bind_player(HERO, &"archer")
+		_fx.set_presentation_clock(false, mode.x)
+		_fx.set_reduced_effects(bool(mode.y))
+		_send(start)
+		var skill := _fx.skill_fx()
+		# A second cast and its impact moment share the pools while Storm is pending.
+		skill.begin(_start(&"brawler_rising_dragon", int(start["tick"]), 990), Vector2.ZERO, 150.0, Color.WHITE)
+		skill.moment(&"crit", float(ticks[0]), Vector2.ZERO, 150.0, 0.0, Color.WHITE, Color.CORAL, 990)
+		for tick: int in ticks:
+			_fx.follow_area_cues(Vector2(120.0, 500.0))
+			_fx.sample_area_cues(tick)
+			var stretch := 4.0 / 1.75 if mode.x == 4 else 1.0
+			var expected_start := maxf(float(start["tick"]), float(tick) - 7.0 * stretch)
+			var rain: Array = skill._shapes.parts.filter(func(part) -> bool:
+				return part.spec["k"] == &"rain" and is_equal_approx(part.start, expected_start))
+			assert_eq(rain.size(), 1, "Primary rain for published impact %d at mode %s" % [tick, mode])
+			if not rain.is_empty():
+				assert_eq(rain[0].ground, start["area_shape"]["center"])
+			assert_eq(skill._shapes.parts.any(func(part) -> bool: return part.action_id == RAIN and part.spec["k"] == &"embers"),
+				mode == Vector2i(1, 0))
+			assert_lte(skill._parts.filter(func(part) -> bool: return part.quad == null).size(), SkillFx.SHAPES)
+		_fx.sample_area_cues(float(ticks.back()) + 120.0)
+		assert_eq(skill.live_parts(), 0)
+
+
+func test_storm_drops_pending_embers_and_future_rain_when_cancelled() -> void:
+	var start := _start(RAIN, 100, 1)
+	start["planned_impact_ticks"] = [116, 140, 164, 188, 212, 236, 260, 284]
+	_send(start)
+	_fx.sample_area_cues(110.0)
+	_fx.set_presentation_clock(true, 1)
+	_fx.sample_area_cues(116.0)
+	var skill := _fx.skill_fx()
+	assert_eq(skill._shapes.parts.size(), 1)
+	_fx.cancel_area_cue(HERO, 1)
+	_fx.set_presentation_clock(false, 1)
+	_fx.sample_area_cues(116.0)
+	assert_eq(skill._shapes.parts.size(), 1)
+	assert_eq(skill._shapes.parts[0].spec["k"], &"rain")
+	_fx.sample_area_cues(284.0)
+	assert_eq(skill.live_parts(), 0)
 
 
 func test_burn_hit_only_prints_damage_and_leaves_the_flash_budget_available() -> void:

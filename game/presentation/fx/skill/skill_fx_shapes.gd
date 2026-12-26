@@ -40,7 +40,7 @@ func _draw() -> void:
 
 func _paint(canvas: Node2D, glow: bool) -> void:
 	for part: Part in parts:
-		if now < part.start or now >= part.end:
+		if now < part.start or now >= part.end or (glow and part.spec.get("unlit", false)):
 			continue
 		match part.spec["k"]:
 			&"dragon":

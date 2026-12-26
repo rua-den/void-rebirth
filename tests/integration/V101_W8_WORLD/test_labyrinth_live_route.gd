@@ -238,6 +238,14 @@ func test_rust_miniboss_once_final_boss_only_clears_and_farm_excludes_miniboss()
 		assert_not_null(card)
 		var ink := card.find_child("TargetDropInk", true, false) as ColorRect
 		var title := card.find_child("AreaTitle", true, false) as Label
+		var facts := card.find_child("AreaFacts", false, false) as Label
+		var drops := card.find_child("TargetDrop", false, false) as Label
+		assert_string_contains(facts.text, "EQUIP TIER III AT RANK I LV.55")
+		assert_eq(facts.get_visible_line_count(), 2, "both lines of facts fit at %s" % pixels)
+		assert_true(card.get_global_rect().encloses(facts.get_global_rect()))
+		assert_string_contains(drops.text, "T2  ·")
+		assert_string_contains(drops.text, "T3  ·")
+		assert_true(drops.text.ends_with("(W10+)"))
 		assert_not_null(ink)
 		assert_not_null(title)
 		if ink != null and title != null:

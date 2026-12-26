@@ -8,6 +8,7 @@ const SIGN_AFTER := "One trail crosses the old prints and keeps going."
 const FACTS_HEIGHT: float = 22.0
 ## Room under the caption for the facts line.
 const FACTS_RESERVE: float = 34.0
+const RUST_TIER_REQUIREMENT := "Rank I Lv.%d" % V101TierTwoEquipmentContent.LEVEL_THREE
 
 const CARD_HEIGHT: float = 196.0
 const ART_TOP: float = 10.0
@@ -89,7 +90,9 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	Widgets.set_disabled(card, not available or not profile_ready)
 	if state == &"selected":
 		widgets.mark_selected(card)
-	Widgets.card_margins(card, -1.0, art_bottom + 12.0, FACTS_RESERVE)
+	var show_rust_requirement := id == "area_06" and state == &"selected"
+	var facts_height := FACTS_HEIGHT * (2.0 if show_rust_requirement else 1.0)
+	Widgets.card_margins(card, -1.0, art_bottom + 12.0, FACTS_RESERVE + facts_height - FACTS_HEIGHT)
 	# State at a glance without reading: check (selected), play (playable), lock badge (closed).
 	if available:
 		card.icon = Widgets.icon("equip" if state == &"selected" else "play")
@@ -172,7 +175,8 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	if not targets.is_empty():
 		card.tooltip_text = "Tier 2 · " + targets.replace(" / ", " and ") + " favored"
 		if id == "area_06":
-			card.tooltip_text = "Waves 1–9: %s. Wave 10 onward (including Farm): %s. Equip Tier III at Rank I Lv.55." % [targets, favored_drop_names(StringName(id),family,3)]
+			card.tooltip_text = "Waves 1–9: %s. Wave 10 onward (including Farm): %s. Equip Tier III at %s." % [
+				targets, favored_drop_names(StringName(id), family, 3), RUST_TIER_REQUIREMENT]
 		if state == &"selected":
 			var target := widgets.styled_label("T2  ·  " + targets, &"MutedLabel")
 			if id == "area_06":
@@ -206,6 +210,8 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 				ink.offset_bottom = 2.0
 	var facts := facts_text(area)
 	if not facts.is_empty():
+		if show_rust_requirement:
+			facts += "\nEQUIP TIER III AT " + RUST_TIER_REQUIREMENT.to_upper()
 		var line := widgets.styled_label(facts, &"MutedLabel")
 		line.name = "AreaFacts"
 		line.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
@@ -214,7 +220,7 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 		line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		line.offset_left = 24.0
 		line.offset_right = -16.0
-		line.offset_top = -FACTS_HEIGHT - 8.0
+		line.offset_top = -facts_height - 8.0
 		line.offset_bottom = -8.0
 		card.add_child(line)
 	return card

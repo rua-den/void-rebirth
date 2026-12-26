@@ -55,6 +55,7 @@ class Cast extends RefCounted:
 	var look: Dictionary = {}
 	var strikes: int = 1
 	var seen: Dictionary = {}
+	var planned_embers: Array[Part] = []
 	var reach: float = 0.0
 	var line: bool = false
 	var angle: float = 0.0
@@ -102,6 +103,8 @@ func set_mode(speed: int, time_scale: float, reduced: bool) -> void:
 	_floor_shapes.strength = _shapes.strength
 	_floor_shapes.few = _shapes.few
 	if _lite():
+		for cast: Cast in _casts:
+			cast.planned_embers.clear()
 		for i: int in range(_parts.size() - 1, -1, -1):
 			if not _parts[i].spec.get("lite", false):
 				_free_at(i)
@@ -158,7 +161,8 @@ func begin(row: Dictionary, ground: Vector2, body: float, family_color: Color) -
 	cast.tint = family_color
 	cast.end_tick = float(row.get("end_tick", row.get("tick", 0)))
 	var authored := V101SkillCombatCatalog.definition(cast.action_id)
-	cast.strikes = maxi(1, (authored.get("impacts", [0]) as Array).size())
+	var planned: Array = row.get("planned_impact_ticks", [])
+	cast.strikes = planned.size() if not planned.is_empty() else maxi(1, (authored.get("impacts", [0]) as Array).size())
 	var shape: Variant = row.get("area_shape")
 	var center := ground
 	var target: Variant = row.get("target_position")
@@ -191,7 +195,6 @@ func begin(row: Dictionary, ground: Vector2, body: float, family_color: Color) -
 					_place_flight(cast, spec, launch, ground, tip + Vector2.UP * body * 0.5, body, impact - launch, seed_value + i)
 			else:
 				_place_flight(cast, spec, launch, ground, center, body, impact - launch, seed_value)
-	var planned: Array = row.get("planned_impact_ticks", [])
 	if planned.is_empty():
 		planned = [impact]
 	for index: int in planned.size():
@@ -243,11 +246,14 @@ func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_gr
 	cast.seen[index] = true
 	if row.get("delivery_kind") != ActionDef.PROJECTILE:
 		_place_path(cast, index, tick, hero_ground, victim_ground, cast.body, victim_body, seed_value)
+	var final_strike := cast.strikes > 1 and index == cast.strikes - 1
 	if _speed >= 4 and not gate.allow(&"strike"):
+		if final_strike:
+			_place_all(cast, &"last", tick, hero_ground, cast.body, angle, seed_value, index, true)
 		return 0.0
 	_place_all(cast, &"strike", tick, hero_ground, cast.body, angle, seed_value, index)
 	var kick := float(cast.look.get("kick", 0.0))
-	if cast.strikes > 1 and index == cast.strikes - 1:
+	if final_strike:
 		_place_all(cast, &"last", tick, hero_ground, cast.body, angle, seed_value, index)
 		kick = maxf(kick, float(cast.look.get("kick_last", 0.0)))
 	return kick
@@ -255,6 +261,9 @@ func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_gr
 
 ## A cancelled action owes nothing further: planned parts go, running ones die down.
 func cancel(sequence: int) -> void:
+	var cast := _cast_of(sequence)
+	if cast != null:
+		cast.planned_embers.clear()
 	for i: int in range(_parts.size() - 1, -1, -1):
 		var part := _parts[i]
 		if part.sequence != sequence:
@@ -277,10 +286,16 @@ func sample(now: float) -> void:
 	_shapes.parts.clear()
 	_floor_shapes.parts.clear()
 	for i: int in range(_parts.size() - 1, -1, -1):
-		var part := _parts[i]
-		if now >= part.end:
+		if now >= _parts[i].end:
 			_free_at(i)
-		elif part.quad != null:
+	for cast: Cast in _casts:
+		while not cast.planned_embers.is_empty() and now >= cast.planned_embers[0].start:
+			var embers: Part = cast.planned_embers.pop_front()
+			if now < embers.end:
+				_admit(embers, false)
+	for i: int in range(_parts.size() - 1, -1, -1):
+		var part := _parts[i]
+		if part.quad != null:
 			_feed(part)
 		elif now >= part.start:
 			var painter := _floor_shapes if part.spec.get("back", false) else _shapes
@@ -337,16 +352,25 @@ func _cast_of(sequence: int) -> Cast:
 
 
 func _place_all(cast: Cast, moment: StringName, tick: float, ground: Vector2, body: float, angle: float,
-		seed_value: int, index: int = 0) -> void:
+		seed_value: int, index: int = 0, silhouette: bool = false) -> void:
 	for spec: Dictionary in cast.look["parts"]:
-		if spec["on"] != moment:
+		if spec["on"] != moment or (silhouette and spec["k"] != &"fist"):
+			continue
+		if _lite() and not spec.get("lite", false):
 			continue
 		var part := _part(cast, spec, tick + float(spec.get("d", 0)) * (_stretch if moment != &"cast" else 1.0), ground, body, angle, seed_value)
 		var life := float(spec["life"])
 		part.end = part.start + life * _stretch if life > 0.0 else maxf(cast.end_tick, part.start) + _TAIL_TICKS
 		part.follows = not spec.get("stay", false) and moment not in [&"victim", &"area"]
 		part.mirrored = spec.get("flip", false) and index % 2 == 1
-		_admit(part)
+		if silhouette:
+			# The last contact remains legible when the fast-mode flash budget is spent.
+			part.spec = spec.merged({"unlit": true})
+		if moment == &"planned" and spec["k"] == &"embers":
+			# Reserve pool places for rain during windup. Landing embers only use spare places.
+			cast.planned_embers.append(part)
+		else:
+			_admit(part)
 
 
 ## True projectile flights read the published trajectory. Instant volleys use _place_path on hit.

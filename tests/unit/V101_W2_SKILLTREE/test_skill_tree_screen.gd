@@ -50,7 +50,7 @@ func test_menu_button_opens_and_escape_closes() -> void:
 	var before := model.duplicate(true)
 	Menu.build(_content, model, true, false, widgets, actions)
 	var open_button := _content.find_child("OpenSkillTree", true, false) as Button
-	assert_not_null(open_button, "menu exposes the preview entry")
+	assert_eq(open_button.text, "SKILL TREE PREVIEW")
 	open_button.grab_focus()
 	open_button.pressed.emit()
 	await wait_frames(2)

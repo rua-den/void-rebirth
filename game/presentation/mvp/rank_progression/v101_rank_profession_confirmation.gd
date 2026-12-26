@@ -95,8 +95,9 @@ func _build(profession: StringName, refunded_points: int) -> void:
 static func _rank_note(profession: StringName) -> String:
 	var skills := "Some %s skills work now." if SkillTreeModel.has_live_skills(profession) \
 		else "%s skills are not available yet; your skill points are banked."
-	return ("Rank I can play Areas 01-04 with its class weapons. %s Skill points can be refunded for gold in the menu."
-		+ " Tap Cancel to stay Base.") % (skills % RankMenu.profession_label(profession))
+	return (("Rank I can use its class weapons and unlock more areas through progression. %s"
+		+ " Skill points can be refunded for gold in Skill Build. Tap Cancel to stay Base.")
+		% (skills % RankMenu.profession_label(profession)))
 
 
 func _link_focus(from: Button, other: Button) -> void:

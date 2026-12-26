@@ -12,6 +12,7 @@ const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
 const BountyScreen = preload("res://game/presentation/screens/bounty/bounty_screen.gd")
 
+const SKILL_BUILD_LABEL := "SKILL BUILD"
 const COLUMN_GAP: int = 64
 const CLASS_WIDTH: float = 500.0
 const WORLD_WIDTH: float = 500.0
@@ -278,12 +279,13 @@ static func style_rank_button(button: Button, widgets: Widgets, model: Dictionar
 ## command. Like every menu command it is disabled while the profile is unavailable.
 static func _skill_tree_button(widgets: Widgets, model: Dictionary, profile_ready: bool,
 		actions: Dictionary) -> Button:
-	var button := widgets._button("SKILL TREE", func() -> void: pass)
+	var button := widgets._button("SKILL TREE PREVIEW", func() -> void: pass)
 	button.name = "OpenSkillTree"
 	button.icon = Widgets.icon("skill_tree")
 	button.add_theme_constant_override("icon_max_width", 26)
 	var build: Dictionary = model.get("skill_build", {})
 	if actions.has("open_skill_build") and not build.is_empty():
+		button.text = "%s  ·  %d SP" % [SKILL_BUILD_LABEL, int(build["points"])]
 		button.tooltip_text = "Learn and slot class skills" \
 			if SkillTreeModel.has_live_skills(StringName(String(build.get("profession", "")))) \
 			else "View class skills. None can be learned yet; your points are banked."
