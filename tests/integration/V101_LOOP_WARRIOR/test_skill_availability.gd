@@ -7,10 +7,9 @@ func test_unavailable_skills_and_professions_keep_their_points() -> void:
 	if not _guard():
 		return
 	var game := _build(60, {}, [])
-	for id: StringName in [&"warrior_bloodlust", &"warrior_tremor"]:
-		var before := _durable(game)
-		assert_eq(_command(game, &"learn", id).reason, SkillLoadoutTransaction.NOT_AVAILABLE, id)
-		assert_eq(_durable(game), before)
+	var before := _durable(game)
+	assert_eq(_command(game, &"learn", &"warrior_tremor").reason, SkillLoadoutTransaction.NOT_AVAILABLE)
+	assert_eq(_durable(game), before)
 	assert_eq(_command(game, &"learn", &"warrior_endless_rampage").reason,
 		SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE)
 	assert_eq(_command(game, &"learn", &"warrior_maelstrom").reason,
@@ -18,8 +17,7 @@ func test_unavailable_skills_and_professions_keep_their_points() -> void:
 	_close()
 	_wipe()
 	game = _build(60, {}, [], &"wizard")
-	for id: StringName in [&"wizard_attunement", &"wizard_mana_flow"]:
-		assert_eq(_command(game, &"learn", id).reason, SkillLoadoutTransaction.NOT_AVAILABLE, id)
+	assert_eq(_command(game, &"learn", &"wizard_mana_flow").reason, SkillLoadoutTransaction.NOT_AVAILABLE)
 	assert_eq(game._v101.selected_row()["skill_points"], 30)
 
 
@@ -30,7 +28,7 @@ func test_an_existing_save_with_an_undefined_skill_still_runs() -> void:
 	var plain := _build(60, {}, [], &"brawler").get_read_model()["stats"] as Dictionary
 	_close()
 	_wipe()
-	var game := _build(60, {"brawler_rend": 4, "brawler_predator": 1, "brawler_iron_rush": 1},
+	var game := _build(60, {"brawler_rend": 4, "brawler_iron_rush": 4, "brawler_second_wind": 1},
 		["brawler_iron_rush", "brawler_rend"], &"brawler")
 	assert_eq(game.get_read_model()["stats"], plain, "no effect")
 	assert_eq(_command(game, &"rank_up", &"brawler_iron_rush").reason, SkillLoadoutTransaction.NOT_AVAILABLE)

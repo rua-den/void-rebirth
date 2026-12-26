@@ -30,6 +30,7 @@ class BoundLoadout extends RefCounted:
 	var actions: Array[ActionDef] = []
 	## Slotted class actives in slot order, compiled for `family` (V101-D64). Empty for Base.
 	var class_actions: Array[ActionDef] = []
+	var conditional_effects: Array[ConditionalSkillEffect] = []
 	var rows: Array[TypedStatContribution] = []
 	var primary: EffectivePrimarySnapshot
 	var final_stats: StatBlock
@@ -54,6 +55,8 @@ class BoundLoadout extends RefCounted:
 		spawn.radius = FixtureCombatTables.radius(&"warrior")
 		for row: TypedStatContribution in rows:
 			spawn.typed_contributions.append(row.duplicate_contribution())
+		for effect: ConditionalSkillEffect in conditional_effects:
+			spawn.conditional_effects.append(effect.duplicate_effect())
 		spawn.effective_primary = primary.duplicate_snapshot()
 		if mastery != null:
 			spawn.w2_mastery = mastery.duplicate_stamp()

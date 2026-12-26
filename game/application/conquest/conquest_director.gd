@@ -130,6 +130,7 @@ func bookkeeping_sizes() -> Dictionary:
 ## Breaks the session <-> director reference cycle. Call before dropping the director; a later
 ## begin()/retry() re-wires.
 func detach() -> void:
+	boss_driver.reset()
 	if _wired:
 		_wired = false
 		session.phase5_pre_spawn.disconnect(_on_pre_spawn)
@@ -305,6 +306,7 @@ func _handle(events: Array[ConquestEvent]) -> void:
 
 ## D01: boss wave completion removes remaining adds/enemies without rewards (no death events).
 func _clear_remaining_enemies() -> void:
+	boss_driver.clear_exposure_bonus()
 	session.spawner().cancel_all_pending()
 	for entry: CombatantSnapshot in session.snapshot().actors:
 		if entry.team == Combatant.Team.ENEMY:

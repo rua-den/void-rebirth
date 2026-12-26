@@ -68,6 +68,7 @@ class RustTrace extends RefCounted:
 	var max_turrets_phase1 := 0
 	var max_turrets_phase2 := 0
 	var phase2_hp := []
+	var expected_duration := 0
 	var declared_from := -1
 	var declared_windows := []
 	var declared_action_starts := {}
@@ -109,10 +110,11 @@ class RustTrace extends RefCounted:
 				effective_declared_mismatches += 1
 		if declared and declared_from < 0:
 			declared_from = frame.tick
+			expected_duration = driver.exposed_total(frame.tick)
 		elif not declared and declared_from >= 0:
 			var duration := frame.tick-declared_from
 			declared_windows.append({"from":declared_from,"until":frame.tick,"ticks":duration,
-				"completed":active})
+				"expected":expected_duration,"completed":active})
 			declared_from = -1
 		if effective:
 			effective_ticks += 1
@@ -299,6 +301,7 @@ func test_campaign_endpoint() -> void:
 	for skill: String in start_skills:
 		assert_true(V101SkillCombatCatalog.has_definition(StringName(skill)))
 		assert_gt(int(start_learned.get(skill, 0)), 0)
+	var class_contacts := {}
 	var class_actions := {}
 	var weapon_actions := {}
 	var boss_phases := {}
@@ -425,6 +428,9 @@ func test_campaign_endpoint() -> void:
 				all_boss_hits[key] = int(all_boss_hits.get(key, 0)) + event.applied_damage
 				if key == "v101_ember_khan_charge":
 					charge_hits[str(event.applied_damage)] = int(charge_hits.get(str(event.applied_damage), 0)) + 1
+			if event.type == SimEvent.ATTACK_HIT and event.actor.equals(game.director.player) and V101SkillCombatCatalog.has_definition(event.action_def_id):
+				var action := String(event.action_def_id)
+				class_contacts[action] = 1 + int(class_contacts.get(action, 0))
 			if event.type == SimEvent.ACTION_STARTED and event.actor.equals(game.director.player):
 				if event.action_category == ActionDef.CLASS_ACTIVE:
 					class_actions[String(event.action_def_id)] = 1 + int(class_actions.get(String(event.action_def_id), 0))
@@ -489,7 +495,7 @@ func test_campaign_endpoint() -> void:
 		"phase_transitions": phase_transitions, "boss_actions_started": boss_actions_started,
 		"wave10_start_tick": miniboss_at, "attempt_id": game.director.run.attempt_id, "first_loot_state": initial.first_loot_state, "starting_class": initial.class_id, "starting_rank": initial.rank_id, "start_skill_loadout": start_skills, "career_family": String(CAREERS[job]), "equipped_family": String(family),
 		"boss_entry_player_hp": hp_entry, "terminal_player_hp": hero_end, "last_boss_hp": boss_end,
-		"charge_hits_by_damage": charge_hits, "boss_wave_incoming_damage": all_boss_hits, "class_casts": class_actions, "weapon_casts": weapon_actions,
+		"charge_hits_by_damage": charge_hits, "boss_wave_incoming_damage": all_boss_hits, "class_casts": class_actions, "class_contacts": class_contacts, "weapon_casts": weapon_actions,
 		"admitted_templates": named_admitted, "offers_by_template": drops, "loot_errors": reward_errors,
 		"gear_variant": String(gear_variant), "gear_set": String(_gear_set(area, level, gear_variant)), "start_gear": start_gear,
 		"start_stats": starting_stats, "learned_skill_ranks": start_learned, "wave_first_ticks": wave_first_ticks,
@@ -529,10 +535,11 @@ func test_campaign_endpoint() -> void:
 		assert_lte(rust.max_boss_turrets, 4, "Gearwright live turret cap")
 		assert_true(rust.effective_action_starts.is_empty(), "Gearwright does not start attacks while Exposed")
 		assert_true(rust.boss_hits_in_effective.is_empty(), "Gearwright applies no attack impact while Exposed")
-		assert_lte(rust.exposed_remaining_max, 150, "Exposure window may not be longer than 150 ticks")
+		assert_lte(rust.exposed_remaining_max, 210, "At most one turret bonus per window")
 		for window: Dictionary in result.rust_trace.declared_exposed_windows:
 			if window.completed:
-				assert_eq(int(window.ticks), 150, "Complete observed Exposed window")
+				assert_true(int(window.expected) in [150, 210], "Base or turret-extended window")
+				assert_eq(int(window.ticks), int(window.expected), "Complete observed Exposed window")
 		if not rust.phase2_hp.is_empty():
 			assert_lte(int(rust.phase2_hp[0]) * 10000, int(rust.phase2_hp[1]) * 6000,
 				"Gearwright phase II at or below 60% HP")

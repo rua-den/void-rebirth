@@ -158,6 +158,10 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 				branch = base.branch_id
 			if base.synergy_family_id == CAREERS[job]:
 				break
+		var test_branch := OS.get_environment("W10_BRANCH")
+		if not test_branch.is_empty():
+			assert_true(job == &"archer" and test_branch in ["ranger", "arbalist"] and not capstone_trial)
+			branch = StringName(test_branch)
 		if capstone_trial:
 			var upgrade := _capstone(profession)
 			if upgrade == null:

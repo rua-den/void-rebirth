@@ -460,7 +460,18 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		return STUNNED
 	if cooldown_ready_tick(action.source, action.definition.cooldown_group) > tick:
 		return IntentRejection.ON_COOLDOWN
-	var stats := source.state.combat_stats()
+	var speed_rows: Array[TypedStatContribution] = []
+	if action.definition.speed_channel == StatRegistry.ATTACK_SPEED:
+		for effect: ConditionalSkillEffect in source.conditional_effects:
+			if effect.kind != ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
+				continue
+			var bonus := effect.bonus_bps(source.state)
+			if bonus > 0:
+				speed_rows.append(TypedStatContribution.create(effect.source_id, StatRegistry.ATTACK_SPEED,
+					StatRegistry.FLAT, bonus))
+	var stats := source.state.combat_stats(speed_rows)
+	if stats == null:
+		return IntentRejection.INVALID_PAYLOAD
 	var pre_defense_total := ActionDamageMath.INVALID_TOTAL
 	var primary: EffectivePrimarySnapshot = null
 	if action.definition.uses_pre_defense_math():
@@ -530,6 +541,9 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		action.lunge_endpoint = source.position + source.position.direction_to(target.position) * distance
 	action.source_stats = stats
 	action.source_effective_primary = primary
+	for effect: ConditionalSkillEffect in source.conditional_effects:
+		if effect.kind != ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
+			action.source_damage_effects.append(effect.duplicate_effect())
 	if action.definition.category == ActionDef.NORMAL:
 		var stamp := source.state.mastery_combat_stamp()
 		if stamp != null and stamp.qualifies_for(action.definition):

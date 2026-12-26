@@ -8,6 +8,8 @@ var level: int = 1
 var contributions: Array[StatContribution] = []
 ## Trusted typed-attempt composition only; intent payloads never contain definitions.
 var typed_contributions: Array[TypedStatContribution] = []
+## Ranked conditional passives from the committed skill loadout.
+var conditional_effects: Array[ConditionalSkillEffect] = []
 ## Typed enemy rows that survive every later stat replacement (elite modifiers).
 var persistent_contributions: Array[TypedStatContribution] = []
 ## Presentation tag of a promoted enemy; no combat rule reads it.
@@ -77,6 +79,15 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, "actor_spawn", "passive_enemy", "Passive enemies are stationary and have no actions.")
 	if effective_primary != null:
 		result.merge(effective_primary.validate())
+	var seen_effects: Dictionary[StringName, bool] = {}
+	for effect: ConditionalSkillEffect in conditional_effects:
+		if effect == null:
+			result.add(ValidationResult.CODE_NULL_VALUE, "actor_spawn", "conditional_effects", "Missing passive effect.")
+			continue
+		result.merge(effect.validate())
+		if seen_effects.has(effect.source_id):
+			result.add(ValidationResult.CODE_DUPLICATE_ID, "actor_spawn", "conditional_effects", "Repeated passive source.")
+		seen_effects[effect.source_id] = true
 	if w2_mastery != null and (team != Combatant.Team.PLAYER or not w2_mastery.valid_for(effective_primary, level)):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, "actor_spawn", "w2_mastery",
 			"Mastery requires a typed player and the exact capped effective-primary family.")

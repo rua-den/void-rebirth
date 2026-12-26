@@ -16,7 +16,7 @@ func test_the_build_read_model_and_the_four_operations() -> void:
 		return
 	var game := _build(60, {}, [])
 	var live: Array = ["warrior_war_cry", "warrior_iron_skin", "warrior_whirl", "warrior_maelstrom", "warrior_rending_slash",
-		"warrior_rampage", "warrior_earthsplitter", "warrior_seismic_ring"]
+		"warrior_bloodlust", "warrior_rampage", "warrior_earthsplitter", "warrior_seismic_ring"]
 	assert_eq(game.get_read_model()["skill_build"], {"profession": "warrior", "level": 60, "points": 30,
 		"learned": {}, "loadout": [], "available": live, "revision": game._v101.revision(),
 		"known_capstones": [], "skill_books": 0, "respec_cost": 3000, "gold": 500})
@@ -45,16 +45,16 @@ func test_refusals_keep_their_order_and_change_nothing() -> void:
 	# Each case is also wrong for every later step, so the earlier check must answer.
 	for scope: Dictionary in [{}, {"character_id": "char_9"}, {"profile_revision": 1},
 			{"character_id": 1, "profile_revision": 1}]:
-		_refused(game, &"not_available", &"learn", &"warrior_bloodlust", -1, scope)
+		_refused(game, &"not_available", &"learn", &"warrior_tremor", -1, scope)
 	var diag := ValidationResult.new()
-	assert_false(game._v101.menu_skill(&"learn", &"warrior_bloodlust", -1, &"char_9", 0, false, diag))
+	assert_false(game._v101.menu_skill(&"learn", &"warrior_tremor", -1, &"char_9", 0, false, diag))
 	assert_eq(diag.issues[0].code, V101ProfileItems.CODE_BOUNDARY, "boundary before character")
 	diag = ValidationResult.new()
-	assert_false(game._v101.menu_skill(&"learn", &"warrior_bloodlust", -1, &"char_9", 0, true, diag))
+	assert_false(game._v101.menu_skill(&"learn", &"warrior_tremor", -1, &"char_9", 0, true, diag))
 	assert_eq(diag.issues[0].field_path, "skills", "character before revision")
-	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_bloodlust", -1, other)
-	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_bloodlust", -1, stale)
-	_refused(game, SkillLoadoutTransaction.NOT_AVAILABLE, &"learn", &"warrior_bloodlust", -1, good)
+	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_tremor", -1, other)
+	_refused(game, V101LoadoutTransaction.CODE_SCOPE, &"learn", &"warrior_tremor", -1, stale)
+	_refused(game, SkillLoadoutTransaction.NOT_AVAILABLE, &"learn", &"warrior_tremor", -1, good)
 	_refused(game, SkillPointLedger.UNKNOWN_SKILL, &"learn", &"warrior_nope", -1, good)
 	_refused(game, SkillPointLedger.LEVEL_TOO_LOW, &"learn", &"warrior_whirl", -1, good)
 	_refused(game, SkillPointLedger.NOT_LEARNED, &"rank_up", &"warrior_war_cry", -1, good)

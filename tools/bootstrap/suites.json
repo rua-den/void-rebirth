@@ -975,6 +975,21 @@
         "tests/integration/V101_W9_SKILLS/test_capstones.gd",
         "tests/integration/V101_W9_SKILLS/test_thousand_fists.gd"
       ]
+    },
+    {
+      "id": "V101_W10_SKILLS",
+      "scripts": [
+        "tests/integration/V101_W10_SKILLS/test_scatter_bolts.gd",
+        "tests/integration/V101_W10_SKILLS/test_w10_skill_build.gd",
+        "tests/unit/V101_W10_SKILLS/test_conditional_skill_compilation.gd"
+      ]
+    },
+    {
+      "id": "V101_W10_RUST",
+      "scripts": [
+        "tests/integration/V101_W10_RUST/test_rust_elites.gd",
+        "tests/integration/V101_W10_RUST/test_turret_opening.gd"
+      ]
     }
   ]
 }

@@ -225,3 +225,9 @@ func test_rust_attachments_keep_lifecycle_and_exposed_comes_from_resolved_status
 	input.boss.exposed = false
 	CombatHud.update(input,controls,null,false,false)
 	assert_eq(label.text,"GEARWRIGHT")
+	input.boss.overheat_bonus_ready = true
+	CombatHud.update(input,controls,null,false,false)
+	assert_string_contains(label.text,"VENT +1S")
+	input.boss.merge({"overheat_bonus_ready":false, "exposed":true, "exposed_ticks":210, "exposed_total_ticks":210}, true)
+	CombatHud.update(input,controls,null,false,false)
+	assert_string_contains(label.text,"EXTENDED EXPOSED +30%  3.5S")

@@ -137,7 +137,10 @@ func final_stats() -> StatBlock:
 
 
 ## Final stats with the active status rows; combat timing and defense read these.
-func combat_stats() -> StatBlock:
+func combat_stats(action_rows: Array[TypedStatContribution] = []) -> StatBlock:
+	if not action_rows.is_empty():
+		return StatCalculator.calculate_v101(_profile, _level,
+			_typed_rows + _status_rows + action_rows, ValidationResult.new())
 	return (_final_stats if _status_stats == null else _status_stats).duplicate_block()
 
 

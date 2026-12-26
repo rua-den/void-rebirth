@@ -377,7 +377,9 @@ func get_read_model() -> Dictionary:
 	var combat := MvpCombatReadModel.actors(snap, player_view, run.enraged)
 	if combat.boss.get("definition_id", "") == "gearwright" and director.boss_driver.is_active():
 		# Detached status from the single encounter clock, never inferred from a windup.
+		combat.boss["overheat_bonus_ready"] = director.boss_driver.exposure_bonus_ready()
 		combat.boss["exposed_ticks"] = director.boss_driver.exposed_remaining(snap.tick)
+		combat.boss["exposed_total_ticks"] = director.boss_driver.exposed_total(snap.tick)
 		combat.boss["exposed"] = int(combat.boss["exposed_ticks"]) > 0
 	var characters: Array[Dictionary] = []
 	if not typed:
