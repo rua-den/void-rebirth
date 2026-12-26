@@ -977,6 +977,12 @@
       ]
     },
     {
+      "id": "V101_W10_COMBAT",
+      "scripts": [
+        "tests/integration/V101_W10_COMBAT/test_conditional_passives.gd"
+      ]
+    },
+    {
       "id": "V101_W10_SKILLS",
       "scripts": [
         "tests/integration/V101_W10_SKILLS/test_scatter_bolts.gd",
