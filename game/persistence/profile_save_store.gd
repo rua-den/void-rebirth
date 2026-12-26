@@ -677,7 +677,7 @@ func _inspect_text(text: String, source: String) -> Dictionary:
 		future_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Future save version is unsupported and will be preserved.")
 		return {"classification": &"future", "diagnostics": future_failure, "data": {}, "notices": []}
 	var upgradable: bool = (_wire_version == V101ProfileSaveCodec.SAVE_VERSION
-		and version == V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION)
+		and version in [V101ProfileSaveCodec.PREVIOUS_SAVE_VERSION, V101ProfileSaveCodec.LOOP_SAVE_VERSION])
 	if version != _wire_version and not upgradable:
 		var version_failure := ValidationResult.new()
 		version_failure.add(ValidationResult.CODE_OUT_OF_RANGE, "profile", source + ".save_version", "Older or unsupported save version is unclassified and retained.")

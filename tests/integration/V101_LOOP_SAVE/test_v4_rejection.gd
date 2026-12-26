@@ -136,7 +136,7 @@ func test_backup_fallback_across_versions() -> void:
 	var v4 := JSON.stringify(_populated())
 	var cases: Array = [["partial v4 over v2", JSON.stringify(partial), _fixture("v2_mid_run")],
 		["truncated v4 over v2", v4.left(200), _fixture("v2_mid_run")],
-		["future over v4", "{\"save_version\":5}", v4],
+		["future over v4", "{\"save_version\":6}", v4],
 		["v3 over v4", "{\"save_version\":3}", v4]]
 	for row: Array in cases:
 		before_each()

@@ -265,7 +265,15 @@ func test_campaign_endpoint() -> void:
 	assert_true(gear_variant == &"default" or (area == 5 and gear_variant == &"cinder")
 		or (area == 6 and gear_variant == &"abbey"))
 	var target := StringName("area_%02d" % area)
-	var game := _prepare(job, level, area, run_seed, naked, gear_variant)
+	var family := StringName(OS.get_environment("W9_FAMILY"))
+	if family == &"":
+		family = CAREERS[job]
+	var capstone := OS.get_environment("W9_CAP")
+	if not capstone.is_empty():
+		assert_true(capstone in ["0", "1"] and area == 6 and level >= 60 and not naked)
+		_measure_capstone_rematch(job, level, run_seed, gear_variant, family, capstone == "1")
+		return
+	var game := _prepare(job, level, area, run_seed, naked, gear_variant, family)
 	if game == null:
 		return
 	game.async_boundary_checkpoint = false
@@ -273,7 +281,7 @@ func test_campaign_endpoint() -> void:
 	if not _start(game):
 		return
 	assert_eq(game.director.run.area_id, target)
-	assert_eq(game._v101.weapon_family(), CAREERS[job])
+	assert_eq(game._v101.weapon_family(), family)
 	var initial := game._v101.selected_row()
 	assert_eq(initial.class_id, "base" if area == 3 else String(job))
 	assert_eq(initial.rank_id, "base" if area == 3 else "rank_1")
@@ -475,7 +483,7 @@ func test_campaign_endpoint() -> void:
 		"earned_xp": earned_xp, "end_level": row.level, "end_exp": row.exp, "item_offers": offered, "admitted": admitted,
 		"exp_reserve_x100": row.exp_reserve, "boss_start_tick": boss_at, "boss_phase_first_ticks": boss_phases,
 		"phase_transitions": phase_transitions, "boss_actions_started": boss_actions_started,
-		"wave10_start_tick": miniboss_at, "attempt_id": game.director.run.attempt_id, "first_loot_state": initial.first_loot_state, "starting_class": initial.class_id, "starting_rank": initial.rank_id, "start_skill_loadout": start_skills, "career_family": String(CAREERS[job]),
+		"wave10_start_tick": miniboss_at, "attempt_id": game.director.run.attempt_id, "first_loot_state": initial.first_loot_state, "starting_class": initial.class_id, "starting_rank": initial.rank_id, "start_skill_loadout": start_skills, "career_family": String(CAREERS[job]), "equipped_family": String(family),
 		"boss_entry_player_hp": hp_entry, "terminal_player_hp": hero_end, "last_boss_hp": boss_end,
 		"charge_hits_by_damage": charge_hits, "boss_wave_incoming_damage": all_boss_hits, "class_casts": class_actions, "weapon_casts": weapon_actions,
 		"admitted_templates": named_admitted, "offers_by_template": drops, "loot_errors": reward_errors,
@@ -545,3 +553,88 @@ func test_campaign_endpoint() -> void:
 		assert_eq(game.director.run.wave, wave)
 		assert_gt(game.director.run.attempt_id, attempt)
 	print("CAMPAIGN_END " + JSON.stringify(result))
+
+
+## Paired simulations start at the same legitimately unlocked rematch. One
+## spends the first-clear book through the normal menu command.
+func _measure_capstone_rematch(job: StringName, level: int, run_seed: int, gear_variant: StringName,
+		family: StringName, learn_upgrade: bool) -> void:
+	var game := _prepare(job, level, 6, run_seed, false, gear_variant, family, true)
+	if game == null:
+		return
+	var capstone := _capstone(job)
+	var target := capstone.capstone_target_skill_id
+	var initial := game._v101.selected_row()
+	assert_true(initial.skill_loadout.has(String(target)), "Both runs must slot the upgrade's target.")
+	if learn_upgrade:
+		_ok(game, &"learn", capstone.skill_id)
+		initial = game._v101.selected_row()
+		assert_eq(initial.learned_skills.get(String(capstone.skill_id), 0), 1)
+	game.async_boundary_checkpoint = false
+	var area_id: StringName = &"area_06"
+	assert_true(game.select_area(area_id).accepted, game.last_message)
+	var start := game.start_boss_rematch(game._v101.revision())
+	assert_true(start.accepted, str(start))
+	if not start.accepted:
+		return
+	game.clock().set_process(false)
+	assert_eq(game.director.run.wave, 21)
+	assert_eq(game._v101.weapon_family(), family)
+	var gear := _described_gear(game)
+	var stats := _described_stats(game)
+	var hero_end := [_live(game).hp(), _live(game).max_hp()]
+	var outcome := "tick_limit"
+	var ticks := 0
+	var boss_time := -1
+	var kills := 0
+	var casts: Dictionary = {}
+	var contacts_by_cast: Dictionary = {}
+	var damage := 0
+	var misses := 0
+	var cast_timeline: Array[Dictionary] = []
+	for index: int in MAX_TICKS:
+		var frame := game.step()
+		if frame == null:
+			break
+		ticks += 1
+		if boss_time < 0 and game.director.boss_driver.is_active():
+			boss_time = ticks
+		for event: SimEvent in frame.events:
+			if event.type == SimEvent.ACTOR_DIED and not event.actor.equals(game.director.player):
+				kills += 1
+			if not event.actor.equals(game.director.player):
+				continue
+			if event.type == SimEvent.ACTION_STARTED:
+				var id := String(event.action_def_id)
+				casts[id] = int(casts.get(id, 0)) + 1
+			if event.action_def_id != target:
+				continue
+			if event.type == SimEvent.ACTION_STARTED:
+				cast_timeline.append({"tick": event.tick, "sequence": event.action_sequence, "end": event.end_tick})
+			elif event.type == SimEvent.ATTACK_HIT:
+				var sequence := str(event.action_sequence)
+				contacts_by_cast[sequence] = int(contacts_by_cast.get(sequence, 0)) + 1
+				damage += event.applied_damage
+			elif event.type == SimEvent.ACTION_MISSED:
+				misses += 1
+		var hero := _live(game)
+		if hero != null:
+			hero_end = [hero.hp(), hero.max_hp()]
+		if int(game._v101.loop_world().areas.area_06.boss_clears) >= 2:
+			outcome = "clear"
+			break
+		if game.director.is_failed() or game.director.run.farm:
+			outcome = "death"
+			hero_end[0] = 0
+			break
+	assert_true(outcome in ["clear", "death"], "Rematch must reach a terminal state.")
+	var report := {"area": 6, "job": String(job), "entry_level": level, "seed": run_seed,
+		"family": String(family), "capstone": String(capstone.skill_id), "learned": learn_upgrade,
+		"target": String(target), "outcome": outcome, "wave": 21, "ticks": ticks,
+		"boss_ticks": ticks - boss_time if boss_time >= 0 else -1, "nonplayer_deaths": kills,
+		"terminal_player_hp": hero_end, "start_gear": gear, "start_stats": stats,
+		"start_attribute_allocations": initial.attribute_allocations,
+		"learned_skill_ranks": initial.learned_skills, "start_skill_loadout": initial.skill_loadout,
+		"action_casts": casts, "target_casts": cast_timeline, "target_contacts_by_cast": contacts_by_cast,
+		"target_applied_damage": damage, "target_misses": misses}
+	print("W9_REMATCH " + JSON.stringify(report))

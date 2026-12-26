@@ -80,7 +80,11 @@ func test_five_professions_with_frozen_ids_branches_and_rows() -> void:
 				assert_eq([node.class_id, String(node.branch_id), String(node.synergy_family_id), node.row, node.kind],
 					[class_id, branch[0], branch[1], row, [SkillNodeDef.ACTIVE, SkillNodeDef.PASSIVE,
 						SkillNodeDef.ACTIVE, SkillNodeDef.CAPSTONE][row - 1]], branch[row + 1])
-				assert_eq([node.min_character_level, node.min_branch_sp], [[31, 40, 50, 65][row - 1], [0, 3, 6, 10][row - 1]])
+				var level: int = [31, 40, 50, 65][row - 1]
+				if node.skill_id in [&"warrior_maelstrom", &"archer_storm_of_arrows", &"wizard_meteor",
+						&"brawler_thousand_fists", &"assassin_lotus_bloom"]:
+					level = 60
+				assert_eq([node.min_character_level, node.min_branch_sp], [level, [0, 3, 6, 10][row - 1]])
 		for node: SkillNodeDef in nodes:
 			all[node.skill_id] = true
 			assert_true(V101ItemTemplate.valid_id(node.skill_id))

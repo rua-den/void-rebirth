@@ -1,13 +1,13 @@
 class_name V101ItemWireCodec
 extends RefCounted
-## C04/C11: v2 wire adapter for the item graph only. Full profile envelope, character
+## C04/C11: wire adapter for the item graph only. Full profile envelope, character
 ## progression, settings, durable claims and checkpoint policy belong to the enclosing
 ## profile codec/store. Never publish the returned owner before those checks pass.
 ## Wire values are plain JSON strings/arrays/objects and exact safe integers.
 ## No sanitizing, reroll, gameplay mutation, file I/O or legacy import.
 
-## The current envelope and the v2 input that decode upgrades; the item graph is identical.
-const SAVE_VERSIONS: Array[int] = [2, 4]
+## Versions accepted by the profile codec share the same item graph.
+const SAVE_VERSIONS: Array[int] = [2, 4, 5]
 const CODE_MISSING_TEMPLATE: StringName = &"v101_item_template_missing"
 const ITEM_FIELDS: Array[String] = ["instance_id", "template_id", "quality_id",
 	"roll_schema_version", "main_stats", "affixes"]
@@ -57,7 +57,7 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 		catalog_detached: bool = false) -> V101ProfileItems:
 	if not SaveWireNumbers.is_safe_integer(profile.get("save_version")) \
 			or not SAVE_VERSIONS.has(int(profile["save_version"])):
-		_problem(diag, "save_version", "Only versions 2 and 4 are accepted.")
+		_problem(diag, "save_version", "Unsupported item graph version.")
 		return null
 	if not SaveWireNumbers.is_safe_integer(profile.get("next_item_counter")) \
 			or not profile.get("item_instances") is Dictionary \

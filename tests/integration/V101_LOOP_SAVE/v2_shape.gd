@@ -18,6 +18,7 @@ static func from_v4(profile: Dictionary) -> Dictionary:
 	for row: Dictionary in old["characters"].values():
 		row.erase("loop")
 		row.erase("collection")
+		row.erase("known_capstones")
 		var world: Dictionary = row["world_progress"]
 		row["world_progress"] = {"next_wave": world["areas"]["area_01"]["next_wave"],
 			"conquest_complete": world["foundation_complete"], "area_unlocks": world["area_unlocks"]}

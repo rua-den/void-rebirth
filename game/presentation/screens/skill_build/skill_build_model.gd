@@ -50,6 +50,7 @@ static func project(skill_build: Dictionary) -> Dictionary:
 		available[String(id)] = true
 	out["respec"] = _respec(skill_build, tree, learned)
 	var context := {"tree": tree, "profession": profession, "level": out["level"],
+		"known_capstones": skill_build.get("known_capstones", []), "skill_books": int(skill_build.get("skill_books", 0)),
 		"points": out["points"], "learned": learned, "loadout": loadout, "available": available}
 	var ledger := _ledger(context)
 	var by_branch: Dictionary = {}
@@ -118,7 +119,7 @@ static func _ledger(context: Dictionary) -> SkillPointLedger:
 		return null
 	return SkillPointLedger.restore(tree, context["profession"], AttributeAllocation.RANK_1, level,
 		SkillPointLedger.BONUS_AREA_IDS.slice(0, areas), context["learned"], context["points"],
-		ValidationResult.new())
+		ValidationResult.new(), context["known_capstones"])
 
 
 static func _clear_reason(context: Dictionary, index: int) -> StringName:
@@ -146,7 +147,7 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 		reason = NOT_AVAILABLE_TEXT
 	else:
 		var trial := _ledger(context)
-		var spend := trial.learn(node.skill_id) if rank == 0 else trial.rank_up(node.skill_id)
+		var spend := trial.learn(node.skill_id, context["skill_books"]) if rank == 0 else trial.rank_up(node.skill_id)
 		if not spend.accepted:
 			reason = _spend_text(spend.reason, node, cost, context["points"])
 	var slots: Array[Dictionary] = []
@@ -157,7 +158,7 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 	return {"id": node.skill_id, "name": skill_name(node.skill_id), "kind": node.kind, "row": node.row,
 		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
 		"can_upgrade": reason.is_empty(), "reason": reason, "slots": slots,
-		"slot_index": context["loadout"].find(id), "resource_line": _resource_line(node),
+		"slot_index": context["loadout"].find(id), "resource_line": _resource_line(node, context),
 		"effect": effect_text(node.skill_id, rank) if valid and context["available"].has(id) else "", "status": _status(node, rank, cost, reason)}
 
 
@@ -193,15 +194,19 @@ static func _spend_text(reason: StringName, node: SkillNodeDef, cost: int, point
 		SkillPointLedger.BRANCH_SP_TOO_LOW: return "Needs %d SP spent in this branch" % node.min_branch_sp
 		SkillPointLedger.TARGET_NOT_LEARNED: return "Learn %s first" % skill_name(node.capstone_target_skill_id)
 		SkillPointLedger.NOT_ENOUGH_POINTS: return "Needs %d SP, you have %d" % [cost, points]
-		SkillPointLedger.NO_SKILL_BOOK: return "Needs a Skill Book"
+		SkillPointLedger.NO_SKILL_BOOK: return "Defeat Gearwright for a Skill Book"
 		SkillPointLedger.MAX_RANK: return MAX_RANK_TEXT
 	return NOT_AVAILABLE_TEXT
 
 
-static func _resource_line(node: SkillNodeDef) -> String:
+static func _resource_line(node: SkillNodeDef, context: Dictionary) -> String:
 	match node.kind:
 		SkillNodeDef.PASSIVE: return "Passive"
-		SkillNodeDef.CAPSTONE: return "Capstone for %s" % skill_name(node.capstone_target_skill_id)
+		SkillNodeDef.CAPSTONE:
+			var label := "Capstone for %s" % skill_name(node.capstone_target_skill_id)
+			if V101SkillCombatCatalog.upgrade_for_skill(node.capstone_target_skill_id).get("id") == node.skill_id:
+				label += " · Already known" if String(node.skill_id) in context["known_capstones"] else " · Book %d/1" % context["skill_books"]
+			return label
 	@warning_ignore("integer_division")
 	var amount := node.resource_cost / 100
 	return "Active · %d %s · %s cooldown" % [amount, _words(String(node.resource_id)),
@@ -219,6 +224,21 @@ static func percent(bps: int) -> String:
 ## Effect at the current rank (rank 1 when not learned) and the value the next rank changes it
 ## to. Empty for a skill without a combat definition.
 static func effect_text(skill_id: StringName, rank: int) -> String:
+	var cap := V101SkillCatalog.find(skill_id)
+	if cap != null and cap.kind == SkillNodeDef.CAPSTONE:
+		var upgrade := V101SkillCombatCatalog.upgrade_for_skill(cap.capstone_target_skill_id)
+		if upgrade.get("id") != skill_id:
+			return ""
+		var parts := PackedStringArray(["%d hits" % upgrade["impacts"].size()])
+		if upgrade.has("radius"):
+			parts.append("%d radius" % int(upgrade["radius"]))
+		if upgrade.has("coefficient_multiplier_bps"):
+			parts.append("%s of base damage" % percent(upgrade["coefficient_multiplier_bps"]))
+		if upgrade.has("final_stun_ticks"):
+			parts.append("Final stun %s" % seconds(upgrade["final_stun_ticks"]))
+		if cap.cooldown_delta_ticks:
+			parts.append("+%s cooldown" % seconds(cap.cooldown_delta_ticks))
+		return ", ".join(parts)
 	var row := V101SkillCombatCatalog.definition(skill_id)
 	if row.is_empty():
 		return ""
