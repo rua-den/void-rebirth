@@ -31,6 +31,10 @@ var supplemental_coefficient_bps: int = 0
 ## Split the rounded aggregate into the consecutive owed strict melee impacts.
 var split_total_pre_defense: bool = false
 var range_units: float = 0.0
+## Optional bounded melee approach during windup. range_units is the cast
+## reach, and lunge_contact_units is the required reach at the actual hit.
+var lunge_ticks: int = 0
+var lunge_contact_units: float = 0.0
 var windup_ticks: int = 0
 var recovery_ticks: int = 1
 var speed_channel: StringName = StatRegistry.ATTACK_SPEED
@@ -95,6 +99,9 @@ var area_zone_coefficient_bps: int = 0
 var area_zone_ends_with_source: bool = false
 ## Optional N2 applications (V101-D53) to each living victim of an accepted hit.
 var statuses: Array[StatusDef] = []
+## Existing single-target normals need no flag. Complex normals may opt
+## into one splash from their first ranked victim on the first impact only.
+var mastery_splash_primary: bool = false
 ## The same for ground-zone pulses, which never use `statuses`.
 var area_zone_statuses: Array[StatusDef] = []
 ## Applies only on the last scheduled contact of an explicit multi-impact plan.
@@ -138,6 +145,12 @@ func validate() -> ValidationResult:
 			"Aggregate splitting is only supported for strict sequential melee.")
 	if not is_finite(range_units) or range_units < 0.0 or range_units > StatRegistry.MAX_MOVE_SPEED:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "range_units", "Invalid pilot range.")
+	if (lunge_ticks < 0 or (lunge_ticks == 0 and lunge_contact_units != 0.0)
+			or (lunge_ticks > 0 and (delivery_kind != MELEE or lunge_ticks >= windup_ticks
+			or not is_finite(lunge_contact_units) or lunge_contact_units <= 0.0
+			or lunge_contact_units >= range_units or not impact_offsets.is_empty()))):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "lunge",
+			"Melee lunge requires a bounded single impact and shorter contact reach after windup.")
 	if windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "timing", "Invalid authored duration.")
 	elif windup_ticks + recovery_ticks > ActionTiming.MAX_BASE_TICKS:
@@ -226,6 +239,10 @@ func validate() -> ValidationResult:
 	if area_shape == null:
 		if area_locks_movement or area_center_source or area_max_targets != 0 or area_boss or area_zone_duration_ticks != 0 or area_zone_pulse_interval_ticks != 0 or area_zone_coefficient_bps != 0:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_shape", "Area options require an area shape.")
+	if mastery_splash_primary and (category != NORMAL or area_zone_duration_ticks != 0
+			or (area_shape == null and (delivery_kind != MELEE or impact_offsets.size() < 2))):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "mastery_splash_primary",
+			"Expected a non-zone area normal or a multi-impact melee normal.")
 	if not statuses.is_empty():
 		result.merge(StatusDef.validate_list(statuses, source, "statuses"))
 	if not final_impact_statuses.is_empty():
@@ -303,6 +320,10 @@ func uses_pre_defense_math() -> bool:
 	return supplemental_attribute_id != &"" or split_total_pre_defense
 
 
+func contact_reach_units() -> float:
+	return lunge_contact_units if lunge_ticks > 0 else range_units
+
+
 func sweeps_selected_target() -> bool:
 	return delivery_kind == PROJECTILE and projectile_collision in [&"", SWEPT_SELECTED_TARGET]
 
@@ -323,6 +344,8 @@ func duplicate_def() -> ActionDef:
 	copy.supplemental_coefficient_bps = supplemental_coefficient_bps
 	copy.split_total_pre_defense = split_total_pre_defense
 	copy.range_units = range_units
+	copy.lunge_ticks = lunge_ticks
+	copy.lunge_contact_units = lunge_contact_units
 	copy.windup_ticks = windup_ticks
 	copy.recovery_ticks = recovery_ticks
 	copy.speed_channel = speed_channel
@@ -365,6 +388,7 @@ func duplicate_def() -> ActionDef:
 	copy.area_zone_coefficient_bps = area_zone_coefficient_bps
 	copy.area_zone_ends_with_source = area_zone_ends_with_source
 	copy.statuses = StatusDef.copy_list(statuses)
+	copy.mastery_splash_primary = mastery_splash_primary
 	copy.area_zone_statuses = StatusDef.copy_list(area_zone_statuses)
 	copy.final_impact_statuses = StatusDef.copy_list(final_impact_statuses)
 	return copy

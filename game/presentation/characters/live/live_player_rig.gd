@@ -114,7 +114,7 @@ func _build_body_renderer() -> Body:
 func _class_gear() -> String:
     if class_id==&"base" and (_typed_family==&"dagger" or (_typed_family==&"" and _dagger_equipped)):
         return "dagger"
-    if class_id==&"base" and (_typed_family==&"gloves" or (_typed_family==&"" and _gloves_equipped)):
+    if class_id==&"base" and (_typed_family in [&"gloves", &"claws"] or (_typed_family==&"" and _gloves_equipped)):
         return "gloves"
     if class_id==&"base" and (_typed_family==&"slingshot" or (_typed_family==&"" and _slingshot_equipped)):
         return "slingshot"
@@ -123,7 +123,7 @@ func _class_gear() -> String:
 
 ## Visual-only binding from the committed menu/run loadout. Base keeps its actor/class identity.
 func set_typed_weapon_family(family: StringName) -> void:
-    var next := family if class_id==&"base" and family in [&"sword", &"wand", &"dagger", &"gloves", &"slingshot"] else &""
+    var next := family if class_id==&"base" and V101ItemTemplate.supports_weapon_family(family) else &""
     if next==_typed_family:
         return
     _typed_family = next
@@ -164,7 +164,7 @@ func observe_snapshot(actor: ActorSnapshot, generation: int, tick: int) -> void:
 func apply_typed_action_event(row: Dictionary) -> bool:
     if _typed_family==&"dagger":
         return _apply_dagger_event(row)
-    if _typed_family==&"gloves":
+    if _typed_family in [&"gloves", &"claws"]:
         return _apply_gloves_event(row)
     if (_typed_family==&"" or _dead or not row.get("typed",false)
             or int(row.get("actor_id",-1))!=actor_ref.actor_id
@@ -305,7 +305,7 @@ func _slingshot_launch_face(row: Dictionary) -> float:
 ## may name another victim and may land on any of its impact ticks.
 func _apply_gloves_event(row: Dictionary) -> bool:
     if (not _gloves_equipped or _dead or not GlovesTrack.is_available() or not row.is_read_only()
-            or row.get("typed",false)!=true or row.get("origin_family_id")!=&"gloves"
+            or row.get("typed",false)!=true or row.get("origin_family_id")!=_typed_family
             or row.get("actor_id")!=actor_ref.actor_id
             or row.get("generation")!=actor_ref.generation or row.get("tick")!=_resolved_tick):
         return false
@@ -314,7 +314,7 @@ func _apply_gloves_event(row: Dictionary) -> bool:
     var class_cast: bool = (row.get("action_category",&"")==ActionDef.CLASS_ACTIVE if kind==SimEvent.ACTION_STARTED
         else _gloves_class_cast())
     if not class_cast and (row.get("delivery_kind")!=ActionDef.MELEE
-            or id not in [TrialActions.normal_id(&"gloves"), TrialActions.active_id(&"gloves")]):
+            or id not in [TrialActions.normal_id(_typed_family), TrialActions.active_id(_typed_family)]):
         return false
     var sequence := int(row.get("action_instance_id",-1))
     if kind==SimEvent.ACTION_STARTED:
@@ -342,7 +342,7 @@ func _apply_gloves_event(row: Dictionary) -> bool:
         if not _gloves_recover_from.is_empty():
             return false
         _begin_gloves_recovery()
-    elif class_cast:
+    elif class_cast or (_typed_family==&"claws" and id==TrialActions.normal_id(_typed_family)):
         # A whiff needs no row: the pose recovers by ticks alone.
         if (kind!=SimEvent.ATTACK_HIT or not _gloves_recover_from.is_empty()
                 or row.get("mastery_secondary",false) or int(row.get("applied_damage",0))<=0
@@ -388,7 +388,7 @@ func gloves_contact_now() -> bool:
 
 func _sample_gloves_controls(time: float) -> Dictionary:
     if _gloves_recover_from.is_empty():
-        return _sample_gloves_class_controls() if _gloves_class_cast() else GlovesTrack.punch(time)
+        return _sample_gloves_class_controls() if _gloves_class_cast() or _typed_family==&"claws" else GlovesTrack.punch(time)
     var progress := float(_resolved_tick-_gloves_recover_tick)/float(maxi(1,int(_typed_action.end_tick)-_gloves_recover_tick))
     return MotionSampler.mix(_gloves_recover_from,GlovesTrack.rest(0.0),smoothstep(0.0,1.0,progress))
 
@@ -429,7 +429,7 @@ func _sample_gloves_class_controls() -> Dictionary:
 ## V101-D79: a Gloves class cast whose cone or line follows the caster turns with its hits
 ## and, between them, with the walk. Every other action keeps its start facing.
 func _aim_follows() -> bool:
-    if _typed_family!=&"gloves" or not _gloves_class_cast() or not _typed_action.get("area_follows_caster",false):
+    if _typed_family not in [&"gloves", &"claws"] or not _gloves_class_cast() or not _typed_action.get("area_follows_caster",false):
         return false
     return _typed_action["area_shape"]["kind"] in [ImpactShape.Kind.CONE,ImpactShape.Kind.LINE]
 
@@ -529,7 +529,7 @@ func _sample_dagger_controls(time: float) -> Dictionary:
 func resolved_action_pose_time() -> float:
     if _typed_action.is_empty() or _dead:
         return -1.0
-    if _typed_family==&"gloves":
+    if _typed_family in [&"gloves", &"claws"]:
         return GlovesTrack.phase_at(_resolved_tick,int(_typed_action.start_tick),int(_typed_action.release_tick),
             int(_typed_action.end_tick),_gloves_hit_tick>=0)
     if _typed_family==&"dagger":
@@ -687,7 +687,7 @@ func _apply_gear() -> void:
     var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
     var look := WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot) if weapon != null else null
     _dagger_equipped = class_id==&"base" and not WeaponLooks.registered_dagger(look).is_empty()
-    _gloves_equipped = class_id==&"base" and not WeaponLooks.registered_gloves(look).is_empty()
+    _gloves_equipped = class_id==&"base" and look!=null and look.family_id in [&"gloves", &"claws"] and not WeaponLooks.registered_trial(look).is_empty()
     _slingshot_equipped = class_id==&"base" and not WeaponLooks.registered_slingshot(look).is_empty()
     if had_slingshot and not _slingshot_equipped:
         _slingshot_facing_window = {}
@@ -721,7 +721,7 @@ func _apply_pose(_values: PackedFloat64Array = PackedFloat64Array()) -> void:
     elif typed_time>=0.0 and gear=="gloves" and (not _hurt_active or _gloves_outranks_hurt()):
         clip = ("gloves_recovery" if not _gloves_recover_from.is_empty()
             else ("gloves_class" if _gloves_class_cast()
-            else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(&"gloves") else "gloves_normal")))
+            else ("gloves_active" if _typed_action.action_def_id==TrialActions.active_id(_typed_family) else "gloves_normal")))
         owned_controls = _sample_gloves_controls(typed_time)
         if _gloves_class_cast() and _run_weight>0.0:
             owned_controls = _with_walking_legs(owned_controls)

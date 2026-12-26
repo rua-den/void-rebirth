@@ -415,6 +415,7 @@ func skill_build() -> Dictionary:
 	return {"profession": String(row["class_id"]), "level": int(row["level"]),
 		"points": int(row["skill_points"]), "learned": row["learned_skills"],
 		"loadout": row["skill_loadout"],
+		"known_capstones": row["known_capstones"], "skill_books": SkillLoadoutTransaction.skill_books(row),
 		"available": SkillLoadoutTransaction.available(_skill_tree(StringName(row["class_id"]))),
 		"revision": _revision,
 		"respec_cost": SkillLoadoutTransaction.respec_cost(int(row["level"])),
@@ -448,10 +449,8 @@ func protects_last_weapon(id: StringName) -> bool:
 			candidates.append_array(stash)
 		candidates.append(StringName(_items.equipment(character).get(&"weapon", &"")))
 		for alternative: StringName in candidates:
-			if _supports_weapon(alternative):
-				var template: V101ItemTemplate = _catalog[_items.item(alternative).template_id()]
-				if template.is_eligible(StringName(row["class_id"]), StringName(row["rank_id"]), int(row["level"])):
-					return false
+			if _supports_weapon(alternative, row):
+				return false
 	return true
 
 
@@ -681,25 +680,28 @@ func _drop_to_floor(lost: V101ConquestRewards.W2LostCapture, step: StepResult,
 		receipt["loot_floor_id"] = _floor.add(entry)
 
 
-## The live exception is an occupied, eligible W1 Weapon replacement, not a
-## general combat-time inventory command. The item IDs are detached values.
+## The live exception is an occupied, eligible weapon replacement.
 func can_swap_live_weapon(outgoing: StringName, incoming: StringName) -> bool:
 	if not has_selected_playable() or outgoing == &"" or incoming == &"" or outgoing == incoming:
 		return false
 	if equipped_items().get(&"weapon") != outgoing or not inventory_ids().has(incoming):
 		return false
-	return _supports_weapon(outgoing) and _supports_weapon(incoming)
+	var row: Dictionary = _profile["characters"][String(selected_id())]
+	return _supports_weapon(outgoing, row) and _supports_weapon(incoming, row)
 
 
-func _supports_weapon(id: StringName) -> bool:
-	var row := _item_row(id)
-	var family := StringName(row.get("weapon_family", ""))
-	if row.get("slot_id") != "weapon":
+func _supports_weapon(id: StringName, character_row: Dictionary = {}) -> bool:
+	var stored := item(id)
+	var template: V101ItemTemplate = _catalog.get(stored.template_id()) if stored != null else null
+	if template == null or template.slot_id != &"weapon":
 		return false
+	if not character_row.is_empty() and not template.is_eligible(StringName(character_row["class_id"]),
+			StringName(character_row["rank_id"]), int(character_row["level"])):
+		return false
+	var family := template.weapon_family_id
 	if _w2_playtest == null:
 		return V101W1BattleContent.FAMILIES.has(family)
-	var stored := item(id)
-	if (stored == null or not V101ItemTemplate.TRIAL_FAMILIES.has(family)
+	if (not V101ItemTemplate.supports_weapon_family(family)
 			or stored.roll_schema_version() != V101ItemTemplate.ROLL_SCHEMA_V2):
 		return false
 	var template_id := stored.template_id()
@@ -952,7 +954,8 @@ func can_start_conquest() -> bool:
 		return false
 	if _w2_playtest == null:
 		return V101W1BattleContent.FAMILIES.has(weapon_family())
-	return _supports_weapon(StringName(equipped_items().get(&"weapon", &"")))
+	var row: Dictionary = _profile["characters"][String(selected_id())]
+	return _supports_weapon(StringName(equipped_items().get(&"weapon", &"")), row)
 
 
 ## Presentation consumes detached values. No runtime actor or item owner escapes.
@@ -2004,7 +2007,8 @@ func _item_row(id: StringName) -> Dictionary:
 		return {}
 	return {"item_instance_id": String(id), "template_id": String(stored.template_id()),
 		"slot_id": String(template.slot_id), "tier": template.tier,
-		"quality_id": String(stored.quality_id()), "weapon_family": String(template.weapon_family_id)}
+		"quality_id": String(stored.quality_id()), "weapon_family": String(template.weapon_family_id),
+		"visual_key": String(template.visual_key), "icon_key": String(template.icon_key)}
 
 
 static func _is_base(row: Dictionary) -> bool:
@@ -2064,9 +2068,9 @@ func _context(diag: ValidationResult, snapshot_data: Dictionary = {}, expected_a
 			var scope := V101WeaponMasteryRules.Scope.create(context.character_id, attempt,
 				context.rank_id, context.level, V101W2MasteryRewardCredit.career_family(context.class_id))
 			context.w2_mastery = V101LoadoutContext.MasteryInput.create(scope, row["mastery_by_family"], actor)
-		# P0-WP01 (EXT-06): coefficients are live on the W2 Base path only.
+		# P0-WP01 (EXT-06): coefficients are explicit for every playable weapon.
 		context.class_rules = AttributeScalingRule.class_rules()
-		for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		for family: StringName in V101ItemTemplate.weapon_families():
 			context.family_rules[family] = AttributeScalingRule.family_rules(family)
 	else:
 		for family: StringName in V101W1BattleContent.FAMILIES:

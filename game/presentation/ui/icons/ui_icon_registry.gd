@@ -16,7 +16,7 @@ const ICON_DIR: String = "res://assets/ui/icons"
 const GENERIC_ID: String = "generic"
 ## Real art outranks vector placeholders.
 const EXTENSIONS: PackedStringArray = ["png", "webp", "svg"]
-const FAMILIES: PackedStringArray = ["sword", "slingshot", "wand", "gloves", "dagger"]
+const FAMILIES: PackedStringArray = ["sword", "slingshot", "wand", "gloves", "dagger", "saber", "hammer", "claws"]
 const ROLES: PackedStringArray = ["normal", "active", "passive"]
 const _MAX_CHAIN: int = 8
 
@@ -118,6 +118,10 @@ static func _has_path(path: String, exists: Callable) -> bool:
 static func texture(id: String) -> Texture2D:
 	if _cache.has(id):
 		return _cache[id] as Texture2D
+	if id.begins_with("weapon_"):
+		var family := StringName(id.trim_prefix("weapon_"))
+		if family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
+			return V101TierArt.icon(V101TierArt.weapon(V101TierArt.weapon_id(family, 2)))
 	var path := resolve_path(id)
 	var loaded: Texture2D = load(path) as Texture2D if not path.is_empty() else null
 	if loaded != null:

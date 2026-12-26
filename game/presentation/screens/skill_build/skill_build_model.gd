@@ -232,7 +232,7 @@ static func effect_text(skill_id: StringName, rank: int) -> String:
 	# V101-D65: actives only, on damage and on a self-cast's Haste. A family with no weapon
 	# in the game yet is not promised.
 	var family := node.synergy_family_id
-	if row["type"] == V101SkillCombatCatalog.ACTION and V101ItemTemplate.TRIAL_FAMILIES.has(family):
+	if row["type"] == V101SkillCombatCatalog.ACTION and V101ItemTemplate.supports_weapon_family(family):
 		if row.has("cast_range"):
 			return text + "\n%s: +%s damage" % [SkillFacts.family_name(family),
 				percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS)]

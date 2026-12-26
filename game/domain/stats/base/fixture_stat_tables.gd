@@ -65,6 +65,9 @@ const ATTRIBUTE_COEFFICIENTS: Dictionary = {
 const FAMILY_SCALING_PER_POINT: int = 1
 const FAMILY_SCALING: Dictionary = {
 	&"sword": [&"str", &"physical_atk"],
+	&"saber": [&"str", &"physical_atk"],
+	&"hammer": [&"str", &"physical_atk"],
+	&"claws": [&"agi", &"physical_atk"],
 	&"gloves": [&"str", &"physical_atk"],
 	&"dagger": [&"agi", &"physical_atk"],
 	&"slingshot": [&"agi", &"physical_atk"],

@@ -68,7 +68,7 @@ static func _build() -> void:
 			"Foundation" if level == 30 else ("Threshold" if level == 80 else ""))
 	_add("ms.foundation", "Ready for Rank I", 0, 50, true, "Ready to Rank")
 	_add("ms.rank1", "Commit a Rank I profession", 500, 0, true)
-	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+	for family: StringName in V101ItemTemplate.weapon_families():
 		for level: int in MASTERY:
 			_add("ms.mastery.%s.%d" % [family, level], "%s mastery %d" % [String(family).capitalize(), level],
 				0, MASTERY[level], level <= AttributeAllocation.BASE_CAP)

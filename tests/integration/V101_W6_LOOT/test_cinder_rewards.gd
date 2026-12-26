@@ -32,7 +32,7 @@ func test_tier_two_pool_weights_and_rank_eligibility() -> void:
 	assert_eq(ticket_slots.size(), 122)
 	assert_eq(observed, {&"weapon": 30, &"helmet": 10, &"chest": 24, &"pants": 20,
 		&"gloves": 10, &"boots": 10, &"necklace": 9, &"ring": 9})
-	assert_eq(weapon_families.size(), 5)
+	assert_eq(weapon_families.size(), V101ItemTemplate.weapon_families().size())
 	assert_eq(Rewards.drop_chance_bps(Rewards.SMALL, true), 300)
 	assert_eq(Rewards.drop_chance_bps(Rewards.LARGE, true), 600)
 	assert_eq(Rewards.drop_chance_bps(Rewards.ELITE, true), 10000)

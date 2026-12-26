@@ -999,6 +999,7 @@ func step() -> StepResult:
 				moves.remove_at(index)
 	result.rejections.append_array(MovementPhase.apply(moves, _combatants))
 	if _typed_attempt:
+		_scheduler.advance_lunges(_tick, _combatants)
 		_scheduler.advance_area_dashes(_tick, _combatants, previous_centers)
 	_advance_limited_facing()
 	var lethal: Dictionary[int, W2KillCandidate] = {}
@@ -1430,7 +1431,7 @@ func _capture_w2_lethal_impact(impact: ActionImpact, hit_event_id: int,
 	if (not damage.killed or damage.applied <= 0 or action.source.actor_id != _w2_origin_player_id
 			or action.source.generation != _generation or action.attempt_id != _attempt_id
 			or action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]
-			or action.definition.origin_family_id not in V101ItemTemplate.TRIAL_FAMILIES):
+			or not V101ItemTemplate.supports_weapon_family(action.definition.origin_family_id)):
 		return
 	var actual: ActorRef = impact.contact_target if impact.contact_target != null else action.target
 	var victim := _find(actual)

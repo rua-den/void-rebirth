@@ -74,7 +74,10 @@ static func for_class(class_id: StringName) -> Array[SkillNodeDef]:
 		nodes.append(SkillNodeDef.active(row[2][0], class_id, branch, 1, family, resource, row[2][1], row[2][2]))
 		nodes.append(SkillNodeDef.passive(row[3], class_id, branch, 2, family))
 		nodes.append(SkillNodeDef.active(row[4][0], class_id, branch, 3, family, resource, row[4][1], row[4][2]))
-		nodes.append(SkillNodeDef.capstone(row[5][0], class_id, branch, family, row[5][1], row[5][2]))
+		var capstone := SkillNodeDef.capstone(row[5][0], class_id, branch, family, row[5][1], row[5][2])
+		if V101SkillCombatCatalog.is_live_capstone(capstone):
+			capstone.min_character_level = SkillNodeDef.LIVE_CAPSTONE_LEVEL
+		nodes.append(capstone)
 	return nodes
 
 

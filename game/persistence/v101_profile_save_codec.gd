@@ -1,12 +1,13 @@
 class_name V101ProfileSaveCodec
 extends RefCounted
-## C11 closed envelope, v4 since P1-WP11. Ownership/roll validation delegates to
+## C11 closed envelope. Ownership/roll validation delegates to
 ## V101ItemWireCodec, loop/collection blocks to V101LoopSaveBlocks. No repairs, file
-## I/O, gameplay mutation or derived stats. EXT-60: decode upgrades the known v2
-## record in memory without writing a file; only v4 is ever validated for writing.
+## I/O, gameplay mutation or derived stats. Decode upgrades v2 and v4 in memory
+## without writing a file. Only v5 is validated for writing.
 
-const SAVE_VERSION: int = 4
-## The one older version that decode accepts. v3 was never shipped.
+const SAVE_VERSION: int = 5
+const LOOP_SAVE_VERSION: int = 4
+## The older pre-loop version. v3 was never shipped.
 const PREVIOUS_SAVE_VERSION: int = 2
 const LOOP_SCHEMA: String = "loop_v1"
 const CODE_LOOP_SCHEMA: StringName = &"v101_loop_schema_incompatible"
@@ -21,7 +22,7 @@ const WALLET_SCHEMA: String = "gold_cogs_u53_v1"
 const CODE_WALLET_WIRE: StringName = &"v101_wallet_wire_incompatible"
 const WALLET_FIELDS: Array[String] = ["gold", "cogs"]
 
-enum WalletKeyScope { OTHER, ROOT, SETTINGS, CHARACTERS, CHARACTER, WALLET }
+enum KeyScope { OTHER, ROOT, SETTINGS, CHARACTERS, CHARACTER, WALLET, LEARNED_SKILLS }
 const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
 	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
 const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
@@ -29,6 +30,8 @@ const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", 
 	"skill_points", "learned_skills", "skill_loadout", "mastery_by_family", "world_progress",
 	"inventory", "equipment", "tactical_rules", "attempt_counter", "run_seed", "reward_claim_ids"]
 const V4_CHARACTER_FIELDS: Array[String] = ["loop", "collection"]
+const CAPSTONE_FIELD: String = "known_capstones"
+const SKILL_BOOK_AREA_ID: String = "area_06"
 
 
 static func new_profile() -> Dictionary:
@@ -45,7 +48,7 @@ static func new_character(id: String, seed: int) -> Dictionary:
 	return {"character_id": id, "class_id": "base", "rank_id": "base", "level": 1,
 		"exp": 0, "exp_reserve": 0, "earned_attribute_points": 0,
 		"attribute_allocations": {"str": 0, "agi": 0, "vit": 0, "int": 0},
-		"unspent_attribute_points": 0, "skill_points": 0, "learned_skills": {},
+		"unspent_attribute_points": 0, "skill_points": 0, "learned_skills": {}, CAPSTONE_FIELD: [],
 		"skill_loadout": [], "mastery_by_family": {},
 		"world_progress": WorldProgressionState.initial_wire(),
 		"inventory": [], "equipment": {},
@@ -77,14 +80,20 @@ static func decode(json_text: String, catalog: Dictionary,
 	if parser.parse(json_text) != OK or not parser.data is Dictionary:
 		_problem(diag, "$", "Expected a valid JSON profile object.")
 		return {"data": {}, "diagnostics": diag}
-	var duplicate := _duplicate_wallet_key(json_text)
-	if not duplicate.is_empty():
-		_wallet_problem(diag, "wallet." + duplicate, "Repeated wallet key; the original save is preserved.")
-		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
 	var version: Variant = normalized.get("save_version")
-	var previous := _nonnegative(version) and int(version) == PREVIOUS_SAVE_VERSION
-	_validate_envelope(normalized, skill_catalog, diag, PREVIOUS_SAVE_VERSION if previous else SAVE_VERSION)
+	var duplicate := _duplicate_protected_key(json_text, version == SAVE_VERSION)
+	if duplicate.has("wallet"):
+		_wallet_problem(diag, "wallet." + duplicate["wallet"], "Repeated wallet key; the original save is preserved.")
+		return {"data": {}, "diagnostics": diag}
+	if duplicate.has("skills"):
+		_problem(diag, duplicate["skills"], "Repeated skill key; the original save is preserved.")
+		return {"data": {}, "diagnostics": diag}
+	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, SAVE_VERSION]:
+		_problem(diag, "save_version", "Unsupported profile version.")
+		return {"data": {}, "diagnostics": diag}
+	var previous := int(version) == PREVIOUS_SAVE_VERSION
+	_validate_envelope(normalized, skill_catalog, diag, int(version))
 	var items: V101ProfileItems
 	if diag.is_valid():
 		items = V101ItemWireCodec.decode(normalized, catalog, diag)
@@ -104,6 +113,8 @@ static func decode(json_text: String, catalog: Dictionary,
 			_upgrade_to_v4(normalized, diag)
 		else:
 			_expand_v4_area_rows(normalized)
+		if diag.is_valid() and int(version) < SAVE_VERSION:
+			_upgrade_to_v5(normalized)
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
 
@@ -122,8 +133,16 @@ static func _upgrade_to_v4(p: Dictionary, diag: ValidationResult) -> void:
 		row["loop"] = V101LoopSaveBlocks.default_loop(row["world_progress"]["area_unlocks"].back())
 		row["collection"] = V101LoopSaveBlocks.reached_collection(int(row["level"]),
 			row["world_progress"]["foundation_complete"])
-	p["save_version"] = SAVE_VERSION
+	p["save_version"] = LOOP_SAVE_VERSION
 	p["settings"]["loop_schema"] = LOOP_SCHEMA
+
+
+## Earlier versions could not learn capstones. Prior Gearwright clears already
+## carry the durable proof used to derive their first book credit.
+static func _upgrade_to_v5(p: Dictionary) -> void:
+	for row: Dictionary in p["characters"].values():
+		row[CAPSTONE_FIELD] = []
+	p["save_version"] = SAVE_VERSION
 
 
 ## Validation has accepted the old v4 area shape. Materialize the locked row only in
@@ -263,22 +282,22 @@ static func _wallet_problem(diag: ValidationResult, path: String, message: Strin
 
 
 ## Godot verifies the JSON grammar above, but its Dictionary discards earlier
-## duplicate keys. Inspect key tokens only along wallet paths before trusting it.
-## A repeated ancestor can otherwise hide an entire wallet. Wallet-free legacy
-## graphs and unrelated keys retain their existing behavior.
-static func _duplicate_wallet_key(raw: String) -> String:
+## duplicate keys. Check the wallet and v5 skill paths, including ancestors
+## that could otherwise replace the entire character record or collection.
+static func _duplicate_protected_key(raw: String, check_skills: bool) -> Dictionary:
 	var scopes: Array[int] = []
 	var keys: Array[Dictionary] = []
-	var child_scope := WalletKeyScope.OTHER
+	var child_scope := KeyScope.OTHER
 	var wallet_seen := false
-	var duplicate := ""
+	var wallet_duplicate := ""
+	var skill_duplicate := ""
 	var at := 0
 	while at < raw.length():
 		match raw.unicode_at(at):
 			34: # Quoted text; only a token followed by a colon can be a key.
 				var start := at
 				at = _json_quote_end(raw, at)
-				if scopes.is_empty() or scopes.back() == WalletKeyScope.OTHER:
+				if scopes.is_empty() or scopes.back() == KeyScope.OTHER:
 					continue
 				var next := at
 				while next < raw.length() and _json_space(raw.unicode_at(next)):
@@ -286,46 +305,58 @@ static func _duplicate_wallet_key(raw: String) -> String:
 				if next >= raw.length() or raw.unicode_at(next) != 58:
 					continue
 				var key: String = JSON.parse_string(raw.substr(start, at - start))
-				child_scope = WalletKeyScope.OTHER
-				var tracked := true
+				child_scope = KeyScope.OTHER
+				var wallet_key := true
+				var skill_key := false
 				match scopes.back():
-					WalletKeyScope.ROOT:
-						tracked = key == "settings" or key == "characters"
-						if tracked:
-							child_scope = WalletKeyScope.SETTINGS if key == "settings" else WalletKeyScope.CHARACTERS
-					WalletKeyScope.SETTINGS:
-						tracked = key == "wallet_schema"
-						wallet_seen = wallet_seen or tracked
-					WalletKeyScope.CHARACTERS:
-						child_scope = WalletKeyScope.CHARACTER
-					WalletKeyScope.CHARACTER:
-						tracked = key == "wallet"
-						if tracked:
-							child_scope = WalletKeyScope.WALLET
+					KeyScope.ROOT:
+						wallet_key = key == "settings" or key == "characters"
+						skill_key = check_skills and key in ["characters", "save_version"]
+						if wallet_key:
+							child_scope = KeyScope.SETTINGS if key == "settings" else KeyScope.CHARACTERS
+					KeyScope.SETTINGS:
+						wallet_key = key == "wallet_schema"
+						wallet_seen = wallet_seen or wallet_key
+					KeyScope.CHARACTERS:
+						child_scope = KeyScope.CHARACTER
+						skill_key = check_skills
+					KeyScope.CHARACTER:
+						wallet_key = key == "wallet"
+						skill_key = check_skills and key in [CAPSTONE_FIELD, "learned_skills"]
+						if wallet_key:
+							child_scope = KeyScope.WALLET
 							wallet_seen = true
-				if tracked:
+						elif skill_key and key == "learned_skills":
+							child_scope = KeyScope.LEARNED_SKILLS
+					KeyScope.LEARNED_SKILLS:
+						wallet_key = false
+						skill_key = true
+				if wallet_key or skill_key:
 					var members := keys.back() as Dictionary
-					if members.has(key) and duplicate.is_empty():
-						duplicate = key
+					if members.has(key):
+						if wallet_key and wallet_duplicate.is_empty():
+							wallet_duplicate = key
+						if skill_key and skill_duplicate.is_empty():
+							skill_duplicate = key
 					members[key] = true
 			123, 91: # Object or array; only object members have a wallet path.
 				if raw.unicode_at(at) == 91:
-					scopes.append(WalletKeyScope.OTHER)
+					scopes.append(KeyScope.OTHER)
 				else:
-					scopes.append(WalletKeyScope.ROOT if scopes.is_empty() else child_scope)
+					scopes.append(KeyScope.ROOT if scopes.is_empty() else child_scope)
 				keys.append({})
-				child_scope = WalletKeyScope.OTHER
+				child_scope = KeyScope.OTHER
 				at += 1
 			125, 93:
 				scopes.pop_back()
 				keys.pop_back()
-				child_scope = WalletKeyScope.OTHER
+				child_scope = KeyScope.OTHER
 				at += 1
 			_:
 				at += 1
-		if wallet_seen and not duplicate.is_empty():
-			return duplicate
-	return ""
+		if wallet_seen and not wallet_duplicate.is_empty():
+			return {"wallet": wallet_duplicate}
+	return {"skills": skill_duplicate} if not skill_duplicate.is_empty() else {}
 
 
 static func _json_quote_end(raw: String, start: int) -> int:
@@ -376,8 +407,10 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 				_wallet_problem(diag, id + ".wallet." + field, "Expected a bounded canonical nonnegative decimal integer.")
 				return
 	var fields: Array[String] = CHARACTER_FIELDS.duplicate()
-	if version == SAVE_VERSION:
+	if version >= LOOP_SAVE_VERSION:
 		fields.append_array(V4_CHARACTER_FIELDS)
+	if version == SAVE_VERSION:
+		fields.append(CAPSTONE_FIELD)
 	var expected_size := fields.size() + int(has_first_loot) + int(has_wallet)
 	if (r.size() != expected_size or not fields.all(func(field: String) -> bool: return r.has(field))
 			or not r.get("character_id") is String or r["character_id"] != id
@@ -421,7 +454,7 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 	if not _validate_skills(r, profession, rank, skills): # Needs the validated world.
 		_problem(diag, id, "Invalid learned skill, loadout or skill points.")
 		return
-	if version == SAVE_VERSION:
+	if version >= LOOP_SAVE_VERSION:
 		if not V101LoopSaveBlocks.valid_loop(r["loop"], world["area_unlocks"]):
 			_problem(diag, id + ".loop", "Invalid or partial loop record.")
 			return
@@ -432,13 +465,17 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		_problem(diag, id + ".reward_claim_ids", "Duplicate or invalid scoped reward claim.")
 
 
-static func _validate_skills(r: Dictionary, profession: StringName, rank: StringName, skills: Dictionary) -> bool:
+static func _validate_skills(r: Dictionary, profession: StringName, rank: StringName,
+		skills: Dictionary) -> bool:
 	if not r.get("learned_skills") is Dictionary or not r.get("skill_loadout") is Array:
 		return false
 	var learned: Dictionary = r["learned_skills"]
 	var slots: Array = r["skill_loadout"]
+	var known: Variant = r.get(CAPSTONE_FIELD, [])
+	if not known is Array:
+		return false
 	if rank == &"base":
-		return learned.is_empty() and slots.is_empty()
+		return learned.is_empty() and slots.is_empty() and known.is_empty()
 	for key: Variant in learned:
 		var def: Variant = skills.get(key)
 		if not _valid_id(key) or not _nonnegative(learned[key]) or not def is Dictionary:
@@ -449,19 +486,47 @@ static func _validate_skills(r: Dictionary, profession: StringName, rank: String
 	# V101-D50/D51: learned skills must be reachable, `skill_points` must equal earned minus
 	# spent and the slots must be legal.
 	var ledger := skill_ledger(r, ValidationResult.new())
-	if ledger == null or SkillLoadoutRules.check(ledger, slots) != SkillLoadoutRules.OK:
-		return false
-	# A v4 row has no field for a known capstone, so none can be learned yet (V101-D51).
-	return learned.keys().all(func(key: String) -> bool: return ledger.kind_of(key) != SkillNodeDef.CAPSTONE)
+	return ledger != null and SkillLoadoutRules.check(ledger, slots) == SkillLoadoutRules.OK
 
 
 ## The ledger of a stored row whose fields have their wire types; null when no sequence of
 ## learns and rank ups could have produced it.
 static func skill_ledger(row: Dictionary, diag: ValidationResult) -> SkillPointLedger:
 	var profession := StringName(row["class_id"])
-	return SkillPointLedger.restore(V101SkillCatalog.for_class(profession), profession,
+	var tree := V101SkillCatalog.for_class(profession)
+	var known: Variant = row.get(CAPSTONE_FIELD, [])
+	if not _validate_capstone_knowledge(known, tree, int(row["level"]), row["world_progress"]):
+		_problem(diag, CAPSTONE_FIELD, "Invalid or unearned capstone knowledge.")
+		return null
+	# The generic ledger can infer the knowledge of a learned skill, but the wire
+	# must prove it explicitly. Legacy rows lack the field and cannot have learned one.
+	var learned: Dictionary = row["learned_skills"]
+	for node: SkillNodeDef in tree:
+		var id := String(node.skill_id)
+		if node.kind == SkillNodeDef.CAPSTONE and learned.has(id) and not known.has(id):
+			_problem(diag, CAPSTONE_FIELD, "Learned capstone has no prior book expenditure.")
+			return null
+	return SkillPointLedger.restore(tree, profession,
 		StringName(row["rank_id"]), int(row["level"]), cleared_area_ids(row["world_progress"]),
-		row["learned_skills"], int(row["skill_points"]), diag)
+		learned, int(row["skill_points"]), diag, known)
+
+
+## A validated world's first Gearwright victory proves one character-bound book.
+static func has_skill_book_credit(world: Dictionary) -> bool:
+	return cleared_area_ids(world).has(SKILL_BOOK_AREA_ID)
+
+
+static func _validate_capstone_knowledge(known: Variant, tree: Array[SkillNodeDef],
+		level: int, world: Dictionary) -> bool:
+	if not known is Array:
+		return false
+	if known.is_empty():
+		return true
+	if known.size() != 1 or not _valid_id(known[0]) or not has_skill_book_credit(world):
+		return false
+	return tree.any(func(node: SkillNodeDef) -> bool:
+		return node.skill_id == StringName(known[0]) and level >= node.min_character_level \
+			and V101SkillCombatCatalog.is_live_capstone(node))
 
 
 ## Cleared areas of a stored world; the previous version's world has no area rows.
@@ -484,7 +549,7 @@ static func _validate_mastery(r: Dictionary, profession: StringName) -> bool:
 		var family := StringName(key)
 		# Retain previously earned trial mastery after permanent specialization.
 		if not V101ItemTemplate.TRIAL_FAMILIES.has(family) \
-				and (profession == &"base" or V101ItemTemplate.FAMILY_CLASSES.get(family) != profession):
+				and not V101ItemTemplate.is_weapon_family_eligible(family, profession, StringName(r["rank_id"])):
 			return false
 	return true
 

@@ -41,7 +41,7 @@ static func _build(family: StringName) -> Dictionary:
 		"active": _blank(family, &"active", name + " active skill"),
 		"passive": _blank(family, &"passive", name + " passive"),
 	}
-	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
+	if not V101ItemTemplate.supports_weapon_family(family):
 		return out
 	var diag := ValidationResult.new()
 	var normal := V101W2BaseWeaponContent.normal_action(family, diag)

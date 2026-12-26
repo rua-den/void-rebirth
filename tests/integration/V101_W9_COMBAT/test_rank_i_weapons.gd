@@ -1,0 +1,175 @@
+extends GutTest
+
+const HERO: StringName = &"char_1"
+const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws"]
+
+
+func _host() -> SimulationHost:
+	var host := SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new(), 23, HERO, true))
+	return host
+
+
+func _hero(host: SimulationHost, family: StringName, mastery: int = 0) -> ActorRef:
+	var diag := ValidationResult.new()
+	var profile := V101W1BattleContent.base_profile()
+	profile.base.physical_atk = 100
+	var spawn := ActorSpawn.new()
+	spawn.team = Combatant.Team.PLAYER
+	spawn.definition_id = &"base"
+	spawn.character_id = HERO
+	spawn.profile = profile
+	spawn.level = 30
+	spawn.radius = 12.0
+	spawn.position = Vector2.ZERO
+	spawn.action_definitions = V101W2PlaytestPolicy.actions_for_family(family, diag)
+	if spawn.action_definitions.size() != 2:
+		fail_test(diag.summary())
+		return null
+	spawn.normal_action_id = spawn.action_definitions[0].action_id
+	var primary := V101W2BaseWeaponContent.resolve_equipped_passive(family, AttributeAllocation.new(), diag)
+	spawn.effective_primary = primary.primary_snapshot()
+	spawn.w2_mastery = W2MasteryCombatStamp.create(family, mastery)
+	var actor := host.register_actor(spawn, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	return actor
+
+
+func _foe(host: SimulationHost, position: Vector2, definition: StringName = &"grunt") -> ActorRef:
+	var spawn := V101W1BattleContent.enemy_spawn(&"grunt", position, 1)
+	spawn.definition_id = definition
+	spawn.radius = 12.0
+	spawn.profile.base.max_hp = 10000
+	spawn.profile.base.physical_def = 0
+	var diag := ValidationResult.new()
+	var ref := host.register_actor(spawn, diag)
+	assert_true(diag.is_valid(), diag.summary())
+	return ref
+
+
+func _step(host: SimulationHost, ticks: int) -> Array[SimEvent]:
+	var events: Array[SimEvent] = []
+	for index: int in ticks:
+		var result := host.step()
+		assert_true(result.rejections.is_empty(), str(result.rejections))
+		events.append_array(result.events)
+	return events
+
+
+func _kind(events: Array[SimEvent], id: StringName) -> Array[SimEvent]:
+	return events.filter(func(event: SimEvent) -> bool: return event.type == id)
+
+
+func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
+	var diag := ValidationResult.new()
+	var policy := V101W2PlaytestPolicy.create_owner_kit(diag)
+	var rows := {
+		&"saber": [[9000, 14, 33, 45.0, 3], [15000, 14, 36, 60.0, 5, 240], &"str"],
+		&"hammer": [[16000, 22, 48, 40.0, 0], [17000, 20, 44, 70.0, 6, 300], &"str"],
+		&"claws": [[3500, 6, 30, 32.0, 0], [20000, 14, 34, 120.0, 0, 300], &"agi"],
+	}
+	for family: StringName in FAMILIES:
+		var actions := V101W2PlaytestPolicy.actions_for_family(family, diag)
+		assert_eq(actions.size(), 2)
+		var normal := actions[0]
+		var active := actions[1]
+		assert_eq([normal.coefficient_bps, normal.windup_ticks, normal.windup_ticks + normal.recovery_ticks,
+			normal.range_units, normal.area_max_targets], rows[family][0])
+		assert_eq([active.coefficient_bps, active.windup_ticks, active.windup_ticks + active.recovery_ticks,
+			active.range_units, active.area_max_targets, active.cooldown_ticks], rows[family][1])
+		var rules := AttributeScalingRule.family_rules(family)
+		assert_eq(rules.size(), 1)
+		assert_eq([rules[0].attribute_id, rules[0].stat_id, rules[0].per_point],
+			[rows[family][2], StatRegistry.PHYSICAL_ATK, 1])
+		var profession: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
+		var allocation := AttributeAllocation.new()
+		assert_not_null(policy.compile_loadout(family, 30, allocation, [], [], rules, diag, null, profession))
+		assert_null(policy.compile_loadout(family, 30, allocation, [], [], rules, ValidationResult.new()))
+		assert_null(policy.compile_loadout(family, 30, allocation, [], [], rules, ValidationResult.new(), null, &"wizard"))
+	assert_true(diag.is_valid(), diag.summary())
+	assert_true(V101W2PlaytestPolicy.actions_for_family(&"bow", ValidationResult.new()).is_empty())
+
+
+func test_saber_normal_splashes_once_and_skips_every_primary_victim() -> void:
+	var host := _host()
+	var hero := _hero(host, &"saber", 8)
+	var primary := _foe(host, Vector2(24, 0))
+	var near := _foe(host, Vector2(28, 2))
+	var third := _foe(host, Vector2(30, -8))
+	var extra := _foe(host, Vector2(20, 30))
+	var distant := _foe(host, Vector2(20, 100))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, primary, &"w9_saber_normal")), &"")
+	var hits := _kind(_step(host, 34), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 4)
+	if hits.size() == 4:
+		assert_true(hits[0].other_actor.equals(primary))
+		assert_true(hits[1].other_actor.equals(near))
+		assert_true(hits[2].other_actor.equals(third))
+		assert_true(hits[3].other_actor.equals(extra))
+		assert_true(hits[3].mastery_secondary)
+		assert_eq(hits[3].tick, hits[0].tick)
+	assert_eq(host.actor_state(distant).hp(), 10000)
+	host.stop()
+
+
+func test_hammer_autocast_hits_radius_and_only_stuns_non_boss() -> void:
+	var host := _host()
+	var hero := _hero(host, &"hammer")
+	var primary := _foe(host, Vector2(70, 0))
+	var rear := _foe(host, Vector2(-60, 0))
+	var boss := _foe(host, Vector2(0, 50), &"gearwright")
+	var outside := _foe(host, Vector2(70.1, 0))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(boss))
+	assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return true))
+	var events := _step(host, 22)
+	assert_eq(_kind(events, SimEvent.ACTION_STARTED).size(), 1)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 3)
+	assert_eq(host.actor_statuses(primary).get(StatusDef.STUN, {}).get("expires_tick", -1), 38)
+	assert_eq(host.actor_statuses(rear).get(StatusDef.STUN, {}).get("expires_tick", -1), 38)
+	assert_false(host.actor_statuses(boss).has(StatusDef.STUN))
+	assert_eq(host.actor_state(outside).hp(), 10000)
+	host.stop()
+
+
+func test_claws_lunges_for_ten_ticks_then_hits_only_selected_target() -> void:
+	var host := _host()
+	var hero := _hero(host, &"claws", 8)
+	var target := _foe(host, Vector2(120, 0))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target))
+	var bystander := _foe(host, Vector2(48, 0))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var events := _step(host, 10)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+	assert_almost_eq(host.actor_snapshot(hero).actor.position.x, 96.0, 0.001)
+	events.append_array(_step(host, 5))
+	var hits := _kind(events, SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 1)
+	if hits.size() == 1:
+		assert_true(hits[0].other_actor.equals(target))
+		assert_eq(hits[0].tick, 14)
+		assert_eq(hits[0].end_tick, 34)
+	assert_eq(host.actor_state(bystander).hp(), 10000)
+	assert_eq(host.request_equipped_weapon_active(hero), IntentRejection.ON_COOLDOWN)
+	host.stop()
+
+
+func test_claws_normal_has_three_contacts_but_one_splash() -> void:
+	var host := _host()
+	var hero := _hero(host, &"claws", 8)
+	var target := _foe(host, Vector2(32, 0))
+	var neighbor := _foe(host, Vector2(32, 20))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_claws_normal")), &"")
+	var hits := _kind(_step(host, 31), SimEvent.ATTACK_HIT)
+	var primary_ticks: Array[int] = []
+	var splashes: Array[SimEvent] = []
+	for hit: SimEvent in hits:
+		if hit.mastery_secondary:
+			splashes.append(hit)
+		else:
+			assert_true(hit.other_actor.equals(target))
+			primary_ticks.append(hit.tick)
+	assert_eq(primary_ticks, [6, 12, 18] as Array[int])
+	assert_eq(splashes.size(), 1)
+	if splashes.size() == 1:
+		assert_true(splashes[0].other_actor.equals(neighbor))
+	host.stop()

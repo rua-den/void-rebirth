@@ -139,7 +139,7 @@ static func create_reward_kit(diag: ValidationResult, include_frontier: bool = f
 		for frontier: Array in [V101CinderEquipmentContent.compile(stock, diag),
 			V101AbbeyEquipmentContent.compile(stock, diag), V101RustEquipmentContent.compile(stock, diag, 2),
 			V101RustEquipmentContent.compile(stock, diag, 3)]:
-			if frontier.size() != stock.size():
+			if frontier.size() != stock.size() + V101ItemTemplate.RANK_I_WEAPON_FAMILIES.size():
 				return null
 			for template: V101ItemTemplate in frontier:
 				if admitted.has(template.template_id):
@@ -281,6 +281,10 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 		mastery: W2MasteryCombatStamp = null, class_id: StringName = &"base") -> BoundLoadout:
 	if not _ready():
 		_problem(diag, "binding", "No approved W2 playtest starter table is bound.")
+		return null
+	var rank := AttributeAllocation.BASE if class_id == &"base" else AttributeAllocation.RANK_1
+	if not V101ItemTemplate.is_weapon_family_eligible(family, class_id, rank):
+		_problem(diag, "binding", "Weapon family is ineligible for this profession and rank.")
 		return null
 	var actions := actions_for_family(family, diag)
 	if actions.size() != 2 or not diag.is_valid():

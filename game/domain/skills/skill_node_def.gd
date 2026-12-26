@@ -14,6 +14,7 @@ const LEARN_COST_SP: int = 1
 const RANK_COSTS_SP: Array[int] = [1, 2, 2, 3]
 const CAPSTONE_COST_SP: int = 3
 const CAPSTONE_BOOKS: int = 1
+const LIVE_CAPSTONE_LEVEL: int = 60
 ## Indexed by row - 1. Gates apply when learning, never when ranking up.
 const ROW_MIN_LEVEL: Array[int] = [31, 40, 50, 65]
 const ROW_MIN_BRANCH_SP: Array[int] = [0, 3, 6, 10]

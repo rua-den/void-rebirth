@@ -87,8 +87,8 @@ static func trial_template_id(family: StringName) -> StringName:
 
 ## The exact Tier I trial id or a registered higher-tier look of the same live family.
 static func is_exact_template(template_id: StringName, family: StringName) -> bool:
-	return (_V2_IDS.has(family) and (template_id == _V2_IDS[family]
-		or TierArt.weapon(template_id).get("family", &"") == family))
+	return (_V2_IDS.has(family) and template_id == _V2_IDS[family]) or (
+		V101ItemTemplate.supports_weapon_family(family) and TierArt.weapon(template_id).get("family", &"") == family)
 
 
 ## Only the exact typed schema-2 weapon row may opt out of the legacy look.
@@ -102,7 +102,7 @@ static func find_trial_look(template_id: StringName, family: StringName, slot: S
 ## regardless of its name.
 static func find_look(template_id: StringName, family: StringName, slot: StringName) -> Look:
 	var trial := trial_template_id(family)
-	if slot != &"weapon" or trial == &"":
+	if slot != &"weapon" or not V101ItemTemplate.supports_weapon_family(family):
 		return null
 	if TierArt.weapon(template_id).get("family", &"") == family:
 		var tiered := Look.new()
@@ -112,6 +112,8 @@ static func find_look(template_id: StringName, family: StringName, slot: StringN
 			tiered.readiness = Readiness.RUNTIME_W2
 			tiered.art_name = "%s T%d" % [String(family).capitalize(), TierArt.weapon(template_id)["tier"]]
 		return tiered
+	if trial == &"":
+		return null
 	var sealed: Dictionary = _SEALED.get(family, {})
 	if template_id != trial and (sealed.is_empty() or template_id != sealed["id"]):
 		return null
@@ -248,7 +250,7 @@ static func registered_slingshot(look: Look) -> Dictionary:
 static func _tier_registration(look: Look) -> Dictionary:
 	var row := TierArt.weapon(look.template_id)
 	if (row.is_empty() or row["family"] != look.family_id or look.slot_id != &"weapon"
-			or not _V2_IDS.has(look.family_id)):
+			or not V101ItemTemplate.supports_weapon_family(look.family_id)):
 		return {}
 	var atlas := TierArt.atlas(row)
 	var icon := TierArt.icon(row)
@@ -258,9 +260,11 @@ static func _tier_registration(look: Look) -> Dictionary:
 	var first: Dictionary = parts[0]
 	var result := {"atlas": atlas, "icon": icon, "rotation_degrees": first["rotation_degrees"], "scale": first["scale"]}
 	match look.family_id:
-		&"gloves", &"slingshot": result["parts"] = parts
+		&"gloves", &"claws", &"slingshot": result["parts"] = parts
 		_:
-			result["loadout"] = "staff" if look.family_id == &"wand" else String(look.family_id)
+			# Single-hand blades and hammers share the authored grip, never the texture.
+			result["loadout"] = {&"wand": "staff", &"hammer": "sword", &"saber": "sword"}.get(
+				look.family_id, String(look.family_id))
 			result["region"] = first["region"]
 			result["pivot"] = first["pivot"]
 	return result

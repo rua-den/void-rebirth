@@ -478,7 +478,7 @@ static func weapon(id: StringName) -> Dictionary:
 	var key := _campaign_gear_key(id)
 	if not key.is_empty():
 		var family := StringName(key)
-		if family in V101ItemTemplate.TRIAL_FAMILIES:
+		if V101ItemTemplate.supports_weapon_family(family):
 			return WEAPONS.get(weapon_id(family, _campaign_tier(id)), {})
 	return WEAPONS.get(id, {})
 

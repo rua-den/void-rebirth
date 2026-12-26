@@ -136,11 +136,11 @@ static func make_preview(class_id: String, model: Dictionary, extent: float, cho
 	if class_id == "base":
 		var family := StringName(model.get("weapon_family", ""))
 		art_class = &"mage" if chosen and family == &"wand" else &"warrior"
-		if chosen and family in [&"dagger", &"gloves"]:
+		if chosen and family in [&"dagger", &"gloves", &"claws"]:
 			var equipped: GearDisplay.Entry = GearDisplay.from_equipment(equipment)[GearDisplay.SLOT_WEAPON]
 			var look := V101W2WeaponVisuals.find_trial_look(equipped.template_id, equipped.weapon_family, equipped.slot)
 			if (equipped.weapon_family == family and (not V101W2WeaponVisuals.registered_dagger(look).is_empty()
-					or not V101W2WeaponVisuals.registered_gloves(look).is_empty())):
+					or not V101W2WeaponVisuals.registered_trial(look).is_empty())):
 				art_class = &"base"
 	var preview := Preview.create(art_class, equipment, extent, loop_actions, still)
 	if class_id == "base" and chosen and String(model.get("weapon_family", "")).is_empty() and not equipment.has("weapon"):

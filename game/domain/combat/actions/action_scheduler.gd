@@ -291,7 +291,20 @@ func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult
 ## the same fixed line that was published at cast start.
 func area_locks_movement(actor: ActorRef) -> bool:
 	var action: ActionInstance = _active.get(actor.actor_id)
-	return action != null and action.source.equals(actor) and action.definition.area_locks_movement
+	return action != null and action.source.equals(actor) and (action.definition.area_locks_movement or action.lunge_duration_ticks > 0)
+
+
+## Walk the admitted line segment while the action owns movement.
+func advance_lunges(tick: int, combatants: Dictionary) -> void:
+	for action: ActionInstance in _active.values():
+		var elapsed := tick - action.start_tick + 1
+		if action.lunge_duration_ticks == 0 or elapsed > action.lunge_duration_ticks:
+			continue
+		var source := _find(action.source, combatants)
+		if source == null or not source.is_alive():
+			continue
+		source.position = action.lunge_origin.lerp(action.lunge_endpoint, float(elapsed) / action.lunge_duration_ticks)
+		source.update_facing(action.lunge_origin.direction_to(action.lunge_endpoint))
 
 
 func contact_dash_pending(tick: int) -> bool:
@@ -507,9 +520,17 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	action.sequence = _next_sequence
 	_next_sequence += 1
 	action.attempt_id = _attempt_id
+	if action.definition.lunge_ticks > 0:
+		action.lunge_duration_ticks = mini(windup, ActionTiming.duration_ticks(action.definition.lunge_ticks, speed))
+		action.lunge_origin = source.position
+		# Admit one bounded endpoint along the cast-start ray. Stop outside
+		# the original body when its radii fit inside the authored reach.
+		var stop := minf(action.definition.lunge_contact_units, source.radius + target.radius)
+		var distance := maxf(0.0, source.position.distance_to(target.position) - stop)
+		action.lunge_endpoint = source.position + source.position.direction_to(target.position) * distance
 	action.source_stats = stats
 	action.source_effective_primary = primary
-	if action.definition.category == ActionDef.NORMAL and action.definition.impact_offsets.is_empty():
+	if action.definition.category == ActionDef.NORMAL:
 		var stamp := source.state.mastery_combat_stamp()
 		if stamp != null and stamp.qualifies_for(action.definition):
 			action.source_mastery = stamp
@@ -633,7 +654,7 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		if release.definition.area_shape != null:
 			reason = IntentRejection.ACTOR_DEAD if source == null or not source.is_alive() else &""
 		else:
-			reason = _validate_target(source, target, release.definition)
+			reason = _validate_target(source, target, release.definition, true)
 		if reason == &"" and release.definition.freeze_projectile_heading:
 			var heading := source.position.direction_to(target.position)
 			if not heading.is_finite() or not heading.is_normalized():
@@ -751,7 +772,8 @@ static func _find(ref: ActorRef, combatants: Dictionary) -> Combatant:
 	return actor
 
 
-static func _validate_target(source: Combatant, target: Combatant, def: ActionDef) -> StringName:
+static func _validate_target(source: Combatant, target: Combatant, def: ActionDef,
+		contact: bool = false) -> StringName:
 	if source == null or not source.is_alive():
 		return IntentRejection.ACTOR_DEAD
 	if def.delivery_kind == ActionDef.SELF:
@@ -767,7 +789,7 @@ static func _validate_target(source: Combatant, target: Combatant, def: ActionDe
 		return IntentRejection.INVALID_PAYLOAD
 	if not source.position.is_finite() or not target.position.is_finite():
 		return IntentRejection.INVALID_PAYLOAD
-	if not TargetSelector.within_reach(source.position, target.position, def.range_units):
+	if not TargetSelector.within_reach(source.position, target.position, def.contact_reach_units() if contact else def.range_units):
 		return IntentRejection.OUT_OF_REACH
 	if def.area_dash_first_contact and source.position.distance_to(target.position) + CombatConstants.EPS < def.area_dash_min_range:
 		return IntentRejection.OUT_OF_REACH

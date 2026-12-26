@@ -208,7 +208,7 @@ static func favored_drop_names(id: StringName, family: StringName = &"sword", ti
 			for slot: StringName in V101AbbeyEquipmentContent.FAVORED_SLOTS:
 				labels.append(V101AbbeyEquipmentContent.display_name(V101AbbeyEquipmentContent.template_id(slot, true)))
 		&"area_06":
-			if family not in V101ItemTemplate.TRIAL_FAMILIES:
+			if not V101ItemTemplate.supports_weapon_family(family):
 				family = &"sword" # A unequipped/Base preview still shows one real example.
 			labels.append(V101RustEquipmentContent.display_name(V101RustEquipmentContent.template_id(family,false,tier)))
 			labels.append(V101RustEquipmentContent.display_name(V101RustEquipmentContent.template_id(&"ring",true,tier)))

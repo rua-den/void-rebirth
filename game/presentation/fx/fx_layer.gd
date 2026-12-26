@@ -177,6 +177,10 @@ func bind_boss(actor_id: int) -> void:
 
 ## Optional explicit visual height (feet to head top, layer pixels) for an actor. Without it the
 ## layer asks its parent for the rig / enemy view height, and finally falls back to fixed offsets.
+func set_weapon_tier(tier: int) -> void:
+	_skill_art.weapon_tier = 3 if tier == 3 else 2
+
+
 func set_actor_height(actor_id: int, height_px: float) -> void:
 	if height_px > 1.0 and is_finite(height_px):
 		_remember_height(actor_id, height_px)
