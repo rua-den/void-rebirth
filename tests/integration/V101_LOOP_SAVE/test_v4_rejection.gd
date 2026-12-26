@@ -89,20 +89,20 @@ func test_malformed_values_are_rejected() -> void:
 	_rejected(six, "six chests")
 
 
-func test_v2_with_v4_blocks_and_versions_other_than_2_and_4_are_rejected() -> void:
+func test_v2_with_v4_blocks_and_versions_outside_2_4_5_are_rejected() -> void:
 	for key: String in ["loop", "collection"]:
 		var mixed := _raw("v2_mid_run")
 		mixed["characters"]["char_1"][key] = V101LoopSaveBlocks.default_loop() if key == "loop" \
 			else V101LoopSaveBlocks.default_collection()
 		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(mixed), _catalog()).diagnostics.is_valid(), key)
-	for version: int in [1, 3, 5]:
+	for version: int in [1, 3, 6]:
 		var other := _populated()
 		other["save_version"] = version
 		_rejected(other, "version %d" % version)
 
 
 func test_unknown_version_primary_keeps_its_bytes() -> void:
-	for version: int in [3, 5, 99]:
+	for version: int in [3, 6, 99]:
 		before_each()
 		var profile := _populated()
 		profile["save_version"] = version

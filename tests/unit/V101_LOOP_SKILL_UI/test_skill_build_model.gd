@@ -234,3 +234,13 @@ func test_gearwright_book_preview_and_known_capstone_after_refund() -> void:
 	card = _skill(Model.project(input), "warrior_maelstrom")
 	assert_true(card["can_upgrade"])
 	assert_string_contains(card["resource_line"], "Already known")
+
+
+func test_current_active_shows_the_learned_upgrade_without_mutating_base() -> void:
+	var before := Model.effect_text(&"warrior_whirl", 1)
+	assert_string_contains(before, "x3 hits")
+	var active := Model.effect_text(&"warrior_whirl", 1, {"warrior_maelstrom": 1})
+	assert_string_contains(active, "x5 hits")
+	assert_string_contains(active, "110 range")
+	assert_eq(Model.effect_text(&"warrior_whirl", 1), before)
+	assert_string_contains(Model.effect_text(&"brawler_hundred_fists", 1, {"brawler_thousand_fists": 1}), "final stun 0.3s")

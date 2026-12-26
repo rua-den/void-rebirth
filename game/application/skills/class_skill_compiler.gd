@@ -119,7 +119,7 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	if shape == null:
 		return _rejected(INVALID_DEFINITION)
 	var action := _class_action(node, definition, ActionDef.INSTANT, equipped_family)
-	var upgrade := _learned_upgrade(node.skill_id, learned)
+	var upgrade := V101SkillCombatCatalog.learned_upgrade(node.skill_id, learned)
 	if not upgrade.is_empty():
 		impacts = upgrade["impacts"]
 		if upgrade.has("radius"):
@@ -147,17 +147,6 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 		action.area_zone_coefficient_bps = synergy_value(node, zone["coefficient_bps"], rank, equipped_family)
 		action.area_zone_statuses = _statuses(zone["statuses"], rank)
 	return _accepted(action)
-
-
-## Learned ranks carry the active upgrade. Durable knowledge remains a menu/save concern.
-static func _learned_upgrade(skill_id: StringName, learned: Dictionary) -> Dictionary:
-	if learned.is_empty():
-		return {}
-	var upgrade := V101SkillCombatCatalog.upgrade_for_skill(skill_id)
-	if upgrade.is_empty() or learned.get(String(upgrade["id"])) != 1:
-		return {}
-	upgrade["cooldown_delta_ticks"] = V101SkillCatalog.find(upgrade["id"]).cooldown_delta_ticks
-	return upgrade
 
 
 ## V101-D62: one release on the caster, no damage. V101-D65: synergy raises the magnitude.

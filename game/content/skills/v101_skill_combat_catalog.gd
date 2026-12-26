@@ -306,3 +306,14 @@ static func upgrade_for_skill(skill_id: StringName) -> Dictionary:
 	if base["shape"]["kind"] == ImpactShape.Kind.CIRCLE:
 		upgrade["radius"] = upgrade.get("radius", base["shape"]["radius"])
 	return upgrade
+
+
+## Learned ranks carry the active upgrade. Durable knowledge remains a menu/save concern.
+static func learned_upgrade(skill_id: StringName, learned: Dictionary) -> Dictionary:
+	if learned.is_empty():
+		return {}
+	var upgrade := upgrade_for_skill(skill_id)
+	if upgrade.is_empty() or learned.get(String(upgrade["id"])) != 1:
+		return {}
+	upgrade["cooldown_delta_ticks"] = V101SkillCatalog.find(upgrade["id"]).cooldown_delta_ticks
+	return upgrade

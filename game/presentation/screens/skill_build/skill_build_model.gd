@@ -159,7 +159,7 @@ static func _skill(node: SkillNodeDef, context: Dictionary, valid: bool) -> Dict
 		"rank": rank, "max_rank": node.max_rank, "cost": cost, "operation": operation,
 		"can_upgrade": reason.is_empty(), "reason": reason, "slots": slots,
 		"slot_index": context["loadout"].find(id), "resource_line": _resource_line(node, context),
-		"effect": effect_text(node.skill_id, rank) if valid and context["available"].has(id) else "", "status": _status(node, rank, cost, reason)}
+		"effect": effect_text(node.skill_id, rank, context["learned"]) if valid and context["available"].has(id) else "", "status": _status(node, rank, cost, reason)}
 
 
 ## One short line for the skill card.
@@ -210,7 +210,7 @@ static func _resource_line(node: SkillNodeDef, context: Dictionary) -> String:
 	@warning_ignore("integer_division")
 	var amount := node.resource_cost / 100
 	return "Active · %d %s · %s cooldown" % [amount, _words(String(node.resource_id)),
-		seconds(node.cooldown_ticks)]
+		seconds(node.cooldown_ticks + int(V101SkillCombatCatalog.learned_upgrade(node.skill_id, context["learned"]).get("cooldown_delta_ticks", 0)))]
 
 
 static func seconds(ticks: int) -> String:
@@ -223,7 +223,7 @@ static func percent(bps: int) -> String:
 
 ## Effect at the current rank (rank 1 when not learned) and the value the next rank changes it
 ## to. Empty for a skill without a combat definition.
-static func effect_text(skill_id: StringName, rank: int) -> String:
+static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {}) -> String:
 	var cap := V101SkillCatalog.find(skill_id)
 	if cap != null and cap.kind == SkillNodeDef.CAPSTONE:
 		var upgrade := V101SkillCombatCatalog.upgrade_for_skill(cap.capstone_target_skill_id)
@@ -242,10 +242,21 @@ static func effect_text(skill_id: StringName, rank: int) -> String:
 	var row := V101SkillCombatCatalog.definition(skill_id)
 	if row.is_empty():
 		return ""
+	var applied := V101SkillCombatCatalog.learned_upgrade(skill_id, learned)
+	if not applied.is_empty():
+		row["impacts"] = applied["impacts"]
+		if applied.has("radius"):
+			row["shape"]["radius"] = applied["radius"]
+		if applied.has("coefficient_multiplier_bps"):
+			for i: int in row["coefficient_bps"].size():
+				@warning_ignore("integer_division")
+				row["coefficient_bps"][i] = int(row["coefficient_bps"][i]) * int(applied["coefficient_multiplier_bps"]) / StatRegistry.BPS
 	var shown := maxi(1, rank)
 	var node := V101SkillCatalog.find(skill_id)
 	var resource := _words(String(V101SkillCatalog.resource_id(node.class_id)))
 	var text := "Rank %d: %s" % [shown, _effect_at(row, shown, resource)]
+	if applied.has("final_stun_ticks"):
+		text += ", final stun %s" % seconds(applied["final_stun_ticks"])
 	var ranks := _rank_count(row)
 	if rank >= 1 and rank < ranks:
 		text += "\nNext rank: %s" % _ranked_value(row, rank + 1)
