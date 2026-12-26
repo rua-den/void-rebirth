@@ -1,0 +1,71 @@
+name: Ashen field sign framebuffer
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'game/presentation/screens/world/**'
+      - 'tools/visual/capture_ashen_field_sign.gd'
+      - '.github/workflows/ashen-field-sign.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ashen-frames-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  world-card-frames:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - name: Install pinned repository tools
+        run: python tools/bootstrap/setup.py --engine
+      - name: Capture the actual World screen in a software-rendered X11 window
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          engine="$PWD/.tools/godot/Godot_v4.8-stable_linux.x86_64"
+          out="$RUNNER_TEMP/ashen-frames"
+          mkdir -p "$out" "$RUNNER_TEMP/scratchpad/import"
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          git rev-parse HEAD > "$out/candidate-sha.txt"
+          XDG_DATA_HOME="$RUNNER_TEMP/scratchpad/import" "$engine" --headless --editor --import --path .
+          for dims in 1280x720 1920x1080; do
+            dir="$RUNNER_TEMP/scratchpad/ashen-$dims"
+            mkdir -p "$dir"
+            XDG_DATA_HOME="$dir" xvfb-run -a -s "-screen 0 2048x1200x24" \
+              timeout 100 "$engine" --display-driver x11 --rendering-method gl_compatibility \
+              --audio-driver Dummy --resolution "$dims" --path . \
+              -s res://tools/visual/capture_ashen_field_sign.gd -- "$out" 2>&1 | tee "$out/$dims.log"
+            if grep -E '^(SCRIPT ERROR|ERROR):' "$out/$dims.log"; then exit 1; fi
+          done
+          python - "$out" <<'PY'
+          import hashlib, pathlib, struct, sys
+          out = pathlib.Path(sys.argv[1])
+          buckets = {(1280,720): set(), (1920,1080): set()}
+          for f in out.glob('*.png'):
+              data = f.read_bytes()
+              if data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
+                  raise ValueError(f'invalid PNG: {f.name}')
+              dims = struct.unpack('>II', data[16:24])
+              if dims not in buckets:
+                  raise ValueError(f'unexpected size: {f.name} {dims}')
+              digest = hashlib.sha256(data).hexdigest()
+              buckets[dims].add(digest)
+              print(f'{digest}  {f.name} ({dims[0]}x{dims[1]})')
+          if any(len(v) != 2 for v in buckets.values()) or len(list(out.glob('*.png'))) != 4:
+              raise ValueError(f'need two different native frames at each size; got {buckets}')
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: ashen-world-card-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/ashen-frames
+          if-no-files-found: error
+          retention-days: 14
