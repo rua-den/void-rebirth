@@ -135,3 +135,14 @@ Each edit retimes an existing SFX master listed above. No external audio is requ
 | `death_lotus_1.wav` | `whirl_1.wav` | 0.82 | `a6a7b8c217aee61db2aa17c31b2da792b7876ae40b1094d6b323fceabf93103d` |
 | `crit_1.wav` | `dagger_stab_2.wav` | 1.37 | `ed1800a837d24163cf01bd3fc3070ba9db4d5830300de2b9a03a86c9020d9c0b` |
 | `streak_1.wav` | `loot_chime_2.wav` | 1.16 | `4c9dad491c08ceaf2302ed6a9be7a5ef3e318c41cf272768850b743a86cc16cc` |
+
+## W10 Scatter Bolts (CC0)
+
+The cast combines the three existing slingshot masters into one staggered volley. One event plays the whole fan. Rebuild from this directory with FFmpeg.
+
+```sh
+cd sfx
+ffmpeg -v error -y -i slingshot_1.wav -i slingshot_2.wav -i slingshot_3.wav -filter_complex "[0]asetrate=44100*1.16,aresample=22050[a];[1]asetrate=44100*1.32,aresample=22050,adelay=26[b];[2]asetrate=44100*1.46,aresample=22050,adelay=54[c];[a][b][c]amix=inputs=3:duration=longest:normalize=0,volume=0.47,alimiter=limit=0.68:level=false:latency=true" -ar 22050 -ac 1 -c:a pcm_s16le scatter_bolts_1.wav
+```
+
+SHA-256 of the committed PCM file is `cd9a5974ffbc53136825598e71efb9f36073ec3a11afa2d33de29c3f23fb360f`.
