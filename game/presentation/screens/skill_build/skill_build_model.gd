@@ -259,7 +259,7 @@ static func effect_text(skill_id: StringName, rank: int) -> String:
 		text += "\n%s is %s stronger with %s%s equipped." % [
 			"Damage" if row.has("coefficient_bps") else "Attack speed bonus",
 			percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS),
-			"" if family == &"gloves" else "a ", SkillFacts.family_name(family)]
+			"" if family in [&"gloves", &"claws"] else "a ", SkillFacts.family_name(family)]
 	return text
 
 

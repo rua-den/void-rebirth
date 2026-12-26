@@ -101,7 +101,8 @@ static func resolve_path(id: String, exists: Callable = Callable()) -> String:
 				# The shipped icon_weapon_*.svg placeholders only win if no typed art exists.
 				if extension == "svg" and stem.begins_with("icon_weapon_"):
 					var family := StringName(candidate.trim_prefix("weapon_"))
-					var art := GearIcon.trial_family_icon(family)
+					var art := V101TierArt.icon(V101TierArt.weapon(V101TierArt.weapon_id(family, 2))) \
+						if family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES else GearIcon.trial_family_icon(family)
 					if art != null and _has_path(art.resource_path, exists):
 						return art.resource_path
 				var path := "%s/%s.%s" % [ICON_DIR, stem, extension]
@@ -118,10 +119,6 @@ static func _has_path(path: String, exists: Callable) -> bool:
 static func texture(id: String) -> Texture2D:
 	if _cache.has(id):
 		return _cache[id] as Texture2D
-	if id.begins_with("weapon_"):
-		var family := StringName(id.trim_prefix("weapon_"))
-		if family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
-			return V101TierArt.icon(V101TierArt.weapon(V101TierArt.weapon_id(family, 2)))
 	var path := resolve_path(id)
 	var loaded: Texture2D = load(path) as Texture2D if not path.is_empty() else null
 	if loaded != null:

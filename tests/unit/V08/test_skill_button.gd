@@ -153,6 +153,7 @@ func test_all_present_skill_numbers_fit_clear_of_glyph_after_layout() -> void:
 			var measured := tile.get_theme_default_font().get_string_size(tile.number_text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1.0, number["font_size"]).x
 			assert_lte(measured, rect.size.x - 2.0 * Tile.PILL_PAD, "%s %s does not truncate" % [family, role])
+	Cluster.set_family(controls, &"dagger")
 	var passive: Tile = controls["passive"]
 	assert_eq(passive.number_text, "+5% AGI")
 

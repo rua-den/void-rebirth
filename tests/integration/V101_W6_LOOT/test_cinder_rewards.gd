@@ -75,7 +75,7 @@ func test_real_farm_first_ordinary_offer_is_bronze_tier_two() -> void:
 func test_real_ember_khan_kill_and_rematch_credit_first_clear_only_once() -> void:
 	if not _guard():
 		return
-	var game := _cinder_frontier(5)
+	var game := _cinder_frontier(23)
 	assert_true(game.select_area(AREA).accepted)
 	_start(game)
 	assert_true(_win_until(game, func() -> bool: return _boss_clears(game) == 1, 600))
@@ -91,7 +91,7 @@ func test_real_ember_khan_kill_and_rematch_credit_first_clear_only_once() -> voi
 	assert_eq(_chests(game).count(CHEST), 1)
 	assert_true(_open_chest(game).accepted, game.last_message)
 	var weapon: StringName = game._v101.inventory_ids().back()
-	assert_eq(game._v101.item(weapon).template_id(), Cinder.template_id(&"sword"))
+	assert_eq(game._v101.item(weapon).template_id(), Cinder.template_id(&"saber"))
 	assert_true(game.equip(String(weapon), game._v101.revision()).accepted)
 	game = _ranked_reopen(game)
 	assert_eq(game._v101.equipped_items().get(&"weapon"), weapon)

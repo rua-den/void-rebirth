@@ -589,20 +589,31 @@ func _measure_capstone_rematch(job: StringName, level: int, run_seed: int, gear_
 	var kills := 0
 	var casts: Dictionary = {}
 	var contacts_by_cast: Dictionary = {}
+	var victims_by_cast: Dictionary = {}
+	var impacts_by_cast: Dictionary = {}
 	var damage := 0
 	var misses := 0
 	var cast_timeline: Array[Dictionary] = []
 	for index: int in MAX_TICKS:
+		var participant := game.director.player.duplicate_ref()
 		var frame := game.step()
 		if frame == null:
 			break
 		ticks += 1
 		if boss_time < 0 and game.director.boss_driver.is_active():
 			boss_time = ticks
+		# The rematch can transition the director to Farm during this step.
+		# Preserve the participant from the completed tick and credit actual HP deltas.
+		var terminal_hp := int(hero_end[0])
 		for event: SimEvent in frame.events:
-			if event.type == SimEvent.ACTOR_DIED and not event.actor.equals(game.director.player):
+			if event.other_actor.equals(participant):
+				if event.type == SimEvent.ATTACK_HIT:
+					terminal_hp -= event.applied_damage
+				elif event.type == SimEvent.ALLY_HEALED:
+					terminal_hp += event.amount
+			if event.type == SimEvent.ACTOR_DIED and not event.actor.equals(participant):
 				kills += 1
-			if not event.actor.equals(game.director.player):
+			if not event.actor.equals(participant):
 				continue
 			if event.type == SimEvent.ACTION_STARTED:
 				var id := String(event.action_def_id)
@@ -614,19 +625,25 @@ func _measure_capstone_rematch(job: StringName, level: int, run_seed: int, gear_
 			elif event.type == SimEvent.ATTACK_HIT:
 				var sequence := str(event.action_sequence)
 				contacts_by_cast[sequence] = int(contacts_by_cast.get(sequence, 0)) + 1
+				if not victims_by_cast.has(sequence):
+					victims_by_cast[sequence] = {}
+					impacts_by_cast[sequence] = {}
+				victims_by_cast[sequence][event.other_actor.actor_id] = true
+				impacts_by_cast[sequence][event.impact_index] = true
 				damage += event.applied_damage
 			elif event.type == SimEvent.ACTION_MISSED:
 				misses += 1
-		var hero := _live(game)
-		if hero != null:
-			hero_end = [hero.hp(), hero.max_hp()]
 		if int(game._v101.loop_world().areas.area_06.boss_clears) >= 2:
 			outcome = "clear"
+			hero_end[0] = clampi(terminal_hp, 0, hero_end[1])
 			break
 		if game.director.is_failed() or game.director.run.farm:
 			outcome = "death"
 			hero_end[0] = 0
 			break
+		var hero := _live(game)
+		if hero != null:
+			hero_end = [hero.hp(), hero.max_hp()]
 	assert_true(outcome in ["clear", "death"], "Rematch must reach a terminal state.")
 	var report := {"area": 6, "job": String(job), "entry_level": level, "seed": run_seed,
 		"family": String(family), "capstone": String(capstone.skill_id), "learned": learn_upgrade,
@@ -636,5 +653,14 @@ func _measure_capstone_rematch(job: StringName, level: int, run_seed: int, gear_
 		"start_attribute_allocations": initial.attribute_allocations,
 		"learned_skill_ranks": initial.learned_skills, "start_skill_loadout": initial.skill_loadout,
 		"action_casts": casts, "target_casts": cast_timeline, "target_contacts_by_cast": contacts_by_cast,
+		"target_distinct_victims_by_cast": _set_sizes(victims_by_cast),
+		"target_landed_impacts_by_cast": _set_sizes(impacts_by_cast),
 		"target_applied_damage": damage, "target_misses": misses}
 	print("W9_REMATCH " + JSON.stringify(report))
+
+
+func _set_sizes(sets: Dictionary) -> Dictionary:
+	var sizes := {}
+	for key: String in sets:
+		sizes[key] = sets[key].size()
+	return sizes

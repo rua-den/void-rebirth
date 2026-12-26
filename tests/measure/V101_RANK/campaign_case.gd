@@ -121,6 +121,8 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 			row.world_progress.area_unlocks.append(id)
 	if capstone_trial:
 		previous.append("area_06")
+		if not row.world_progress.area_unlocks.has("area_06"):
+			row.world_progress.area_unlocks.append("area_06")
 		row.world_progress.areas.area_06 = {"next_wave": 21, "cleared": true, "boss_clears": 1}
 	var earned := AttributeAllocation.earned_for(level, rank)
 	row.earned_attribute_points = earned
