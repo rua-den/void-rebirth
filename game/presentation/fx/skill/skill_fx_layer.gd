@@ -182,7 +182,15 @@ func begin(row: Dictionary, ground: Vector2, body: float, family_color: Color) -
 	for spec: Dictionary in cast.look["parts"]:
 		if spec["on"] == &"launch":
 			var launch := maxf(start, impact - float(spec["life"]))
-			_place_flight(cast, spec, launch, ground, center, body, impact - launch, seed_value)
+			if spec.has("fan") and shape is Dictionary:
+				var count: int = spec["fan"]
+				var half_angle: float = shape["half_angle_radians"]
+				for i: int in count:
+					var offset := lerpf(-half_angle, half_angle, float(i) / float(count - 1))
+					var tip := ground + Vector2.from_angle(cast.angle + offset) * cast.reach
+					_place_flight(cast, spec, launch, ground, tip + Vector2.UP * body * 0.5, body, impact - launch, seed_value + i)
+			else:
+				_place_flight(cast, spec, launch, ground, center, body, impact - launch, seed_value)
 	var planned: Array = row.get("planned_impact_ticks", [])
 	if planned.is_empty():
 		planned = [impact]

@@ -78,6 +78,7 @@ const SKILL_CUES: Dictionary = {
 	&"wizard_frost_nova": &"frost_nova",
 	&"wizard_tome_storm": &"tome_storm",
 	&"archer_volley": &"volley",
+	&"archer_scatter_bolts": &"volley",
 	&"archer_piercing_shot": &"piercing_shot",
 	&"archer_heavy_bolt": &"heavy_bolt",
 	&"archer_trap": &"trap",

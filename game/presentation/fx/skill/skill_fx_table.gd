@@ -174,6 +174,9 @@ const LOOKS: Dictionary = {
 		{"k": &"page", "on": &"path", "up": 0.65, "life": 10, "size": Vector2(25, 17), "lite": true},
 		{"k": &"flare", "on": &"victim", "life": 9, "size": Vector2(51, 45), "up": 0.50, "p": Vector4(4, 0.9, 0.14, 0), "gain": 0.52},
 	]},
+	&"archer_scatter_bolts": {"tint": _ARROW, "parts": [
+		{"k": &"arrow", "on": &"launch", "fan": 7, "up": 0.5, "life": 10, "size": Vector2(39, 5), "lite": true},
+	]},
 	&"archer_volley": {"tint": _ARROW, "parts": [
 		{"k": &"arrow", "on": &"path", "up": 0.52, "life": 8, "size": Vector2(48, 5), "lite": true},
 	]},

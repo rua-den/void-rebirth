@@ -8,6 +8,8 @@ extends RefCounted
 var generation: int = 0
 var spawn_id: StringName = &""
 var profile_id: StringName = &""
+## Authored encounter scope used by ordinary elite promotion.
+var area_id: StringName = &""
 var level: int = 1
 var edge: int = -1
 var t: float = -1.0
@@ -26,6 +28,7 @@ const DRAW: int = -1
 
 func duplicate_request() -> SpawnRequest:
 	var copy := SpawnRequest.create(generation, spawn_id, profile_id, level)
+	copy.area_id = area_id
 	copy.edge = edge
 	copy.t = t
 	copy.bypass_cap = bypass_cap

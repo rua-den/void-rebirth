@@ -16,9 +16,9 @@ const TREES: Dictionary = {
 	]},
 	&"archer": {"resource_id": &"focus", "core": &"archer_steady_aim", "branches": [
 		[&"hunter", &"slingshot", [&"archer_volley", 1800, 480], &"archer_quick_draw",
-			[&"archer_trap", 3500, 720], [&"archer_barbed_trap", &"archer_trap", 0]],
+			[&"archer_trap", 2400, 720], [&"archer_barbed_trap", &"archer_trap", 0]],
 		[&"ranger", &"bow", [&"archer_piercing_shot", 3500, 540], &"archer_eagle_eye",
-			[&"archer_rain_of_arrows", 5000, 900], [&"archer_storm_of_arrows", &"archer_rain_of_arrows", 0]],
+			[&"archer_rain_of_arrows", 3000, 900], [&"archer_storm_of_arrows", &"archer_rain_of_arrows", 0]],
 		[&"arbalist", &"crossbow", [&"archer_heavy_bolt", 4000, 600], &"archer_reload_drills",
 			[&"archer_scatter_bolts", 4500, 720], [&"archer_explosive_bolt", &"archer_heavy_bolt", 0]],
 	]},

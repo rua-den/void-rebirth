@@ -372,6 +372,7 @@ func _enqueue(entries: Array[WaveEntry], place_now: bool = true) -> void:
 	var requests: Array[SpawnRequest] = []
 	for entry: WaveEntry in entries:
 		var request: SpawnRequest = session.make_request(entry.spawn_id, entry.profile_id)
+		request.area_id = _area.content.area.id
 		request.edge = entry.edge
 		request.t = entry.t
 		request.bypass_cap = entry.bypass_cap

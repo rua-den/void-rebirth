@@ -43,7 +43,7 @@ func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZER
 	session = CombatSession.new(arena)
 	assert_true(session.start(1, seed_value, diag, HERO, content.enemy_builder), diag.summary())
 	session.spawner().elites.chance_bps = StatRegistry.BPS
-	session.spawner().elites.affix_pool = [EliteAffixes.ARMORED]
+	session.spawner().elites.rust_mobile_affix_pool = [EliteAffixes.ARMORED]
 	var stats := StatBlock.create(1000000, hero_attack, 0)
 	stats.move_speed = hero_move_speed
 	stats.attack_speed = StatRegistry.BPS

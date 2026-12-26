@@ -213,6 +213,15 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [28], "end_tick": 52,
 		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 2000, "duration_ticks": 300}],
 	},
+	&"archer_scatter_bolts": {
+		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"channel": DamageRequest.PHYSICAL,
+		"coefficient_bps": [8000, 8800, 9600, 10400, 11200],
+		"shape": {"kind": ImpactShape.Kind.CONE, "range_units": 220.0, "angle_degrees": 60.0},
+		"center_source": true, "max_targets": 7,
+		"impacts": [16], "end_tick": 40,
+		"statuses": [],
+	},
 	&"archer_quick_draw": {
 		"type": PASSIVE,
 		"stats": [[StatRegistry.ATTACK_SPEED, StatRegistry.FLAT]],

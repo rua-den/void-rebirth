@@ -17,7 +17,7 @@ func test_exactly_the_seven_live_warrior_skills_have_a_definition() -> void:
 			String(node.skill_id))
 	var wave5 := [
 		&"archer_volley", &"archer_piercing_shot", &"archer_heavy_bolt", &"archer_quick_draw",
-		&"archer_reload_drills", &"archer_trap", &"archer_rain_of_arrows",
+		&"archer_reload_drills", &"archer_trap", &"archer_rain_of_arrows", &"archer_scatter_bolts",
 		&"wizard_arcane_barrage", &"wizard_fireball", &"wizard_glyph_of_binding", &"wizard_studious",
 		&"wizard_arcane_nova", &"wizard_frost_nova", &"wizard_tome_storm",
 		&"assassin_crescent_flurry", &"assassin_fan_of_knives", &"assassin_duelists_pace",

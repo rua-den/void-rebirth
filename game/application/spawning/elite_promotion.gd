@@ -7,6 +7,7 @@ extends RefCounted
 var enabled: bool = true
 var chance_bps: int = EliteAffixes.CHANCE_BPS
 var affix_pool: Array[StringName] = EliteAffixes.AFFIX_IDS.duplicate()
+var rust_mobile_affix_pool: Array[StringName] = EliteAffixes.RUST_MOBILE_AFFIX_IDS.duplicate()
 
 var _rng := RandomNumberGenerator.new()
 var _affix_by_spawn: Dictionary = {}  # spawn_id -> affix, until the spawn scope retires
@@ -34,10 +35,11 @@ static func eligible(spawn: ActorSpawn, request: SpawnRequest) -> bool:
 
 ## One draw per eligible spawn, plus the affix draw on success. A success over the alive cap
 ## is dropped, never carried to a later spawn. Returns the affix or empty.
-func draw(alive_elites: int) -> StringName:
-	if affix_pool.is_empty() or _rng.randi_range(1, StatRegistry.BPS) > chance_bps:
+func draw(alive_elites: int, rust_mobile: bool = false) -> StringName:
+	var pool := rust_mobile_affix_pool if rust_mobile else affix_pool
+	if pool.is_empty() or _rng.randi_range(1, StatRegistry.BPS) > chance_bps:
 		return &""
-	var affix := affix_pool[_rng.randi_range(0, affix_pool.size() - 1)]
+	var affix := pool[_rng.randi_range(0, pool.size() - 1)]
 	return &"" if alive_elites >= EliteAffixes.MAX_ALIVE else affix
 
 
@@ -45,7 +47,7 @@ func draw(alive_elites: int) -> StringName:
 func promote(spawn: ActorSpawn, request: SpawnRequest, alive_elites: int) -> void:
 	if not enabled or not eligible(spawn, request):
 		return
-	var affix := draw(alive_elites)
+	var affix := draw(alive_elites, request.area_id == &"area_06" and spawn.move_speed > 0.0)
 	if affix != &"":
 		apply(spawn, affix)
 
