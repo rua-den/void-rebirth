@@ -54,7 +54,8 @@ func test_every_v2_fixture_upgrades_with_old_values_intact_and_without_writing()
 			for key: String in before:
 				if key != "world_progress":
 					assert_eq(after[key], before[key], "%s.%s.%s" % [name, id, key])
-			assert_eq(after.size(), before.size() + 2, name)
+			assert_eq(after.size(), before.size() + 3, name)
+			assert_eq(after["known_capstones"], [], name)
 			var was: Dictionary = before["world_progress"]
 			var world: Dictionary = after["world_progress"]
 			var done: bool = was["conquest_complete"]

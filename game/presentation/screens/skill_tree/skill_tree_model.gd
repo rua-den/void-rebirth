@@ -40,14 +40,15 @@ static func project(read_model: Dictionary) -> Dictionary:
 	var equipped: StringName = StringName(String(read_model.get("weapon_family", "")))
 	var banks: Variant = read_model.get("mastery_by_family")
 	var gate := _gate(level, read_model)
-	var equipped_class: StringName = &""
-	for row: Dictionary in PROFESSIONS:
-		if row["family"] == equipped:
-			equipped_class = row["id"]
+	var equipped_class: StringName = V101ItemTemplate.FAMILY_CLASSES.get(equipped, &"")
 	var own_class: StringName = class_id if _is_profession(class_id) else equipped_class
 	var out_rows: Array[Dictionary] = []
 	for row: Dictionary in PROFESSIONS:
-		out_rows.append(_profession(row, banks, level, rank_id, equipped, own_class, gate))
+		var shown := row
+		if row["id"] == equipped_class and equipped in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
+			shown = row.duplicate()
+			shown["family"] = equipped
+		out_rows.append(_profession(shown, banks, level, rank_id, equipped, own_class, gate))
 	var selected: StringName = own_class if own_class != &"" else PROFESSIONS[0]["id"]
 	return {"gate": gate, "equipped_family": equipped, "selected": selected, "professions": out_rows}
 

@@ -61,7 +61,7 @@ static func _build(family: StringName) -> Dictionary:
 	if passive != null:
 		var parts := _passive_parts(passive)
 		if not parts.is_empty():
-			out["passive"]["number"] = parts[0].replace("Physical DEF", "DEF")
+			out["passive"]["number"] = parts[0].replace("PHYSICAL DEF", "DEF")
 			out["passive"]["tip"] = "%s passive · %s while equipped" % [name, ", ".join(parts)]
 	return out
 

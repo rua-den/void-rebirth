@@ -968,6 +968,13 @@
       "scripts": [
         "tests/integration/V101_W9_ITEMS/test_rank_i_weapon_rewards.gd"
       ]
+    },
+    {
+      "id": "V101_W9_SKILLS",
+      "scripts": [
+        "tests/integration/V101_W9_SKILLS/test_capstones.gd",
+        "tests/integration/V101_W9_SKILLS/test_thousand_fists.gd"
+      ]
     }
   ]
 }

@@ -345,6 +345,7 @@ func test_campaign_endpoint() -> void:
 	var rust := RustTrace.new()
 	for index: int in MAX_TICKS:
 		var effective_exposed := area == 6 and rust.exposed_before_step(game)
+		var participant := game.director.player.duplicate_ref()
 		var frame := game.step()
 		if frame == null:
 			outcome = "unexpected_stop"
@@ -458,15 +459,18 @@ func test_campaign_endpoint() -> void:
 				last_phase = phase_number
 			if not boss_phases.has(phase):
 				boss_phases[phase] = ticks
+		if game.director.run.conquered():
+			outcome = "clear"
+			if not hero_end.is_empty():
+				hero_end[0] = _hp_after_events(hero_end, frame, participant)
+				min_hp = mini(min_hp, floori(100.0 * hero_end[0] / hero_end[1]))
+			if not boss_end.is_empty():
+				boss_end[0] = 0
+			break
 		var actor := _live(game)
 		if actor != null and actor.max_hp() > 0:
 			hero_end = [actor.hp(), actor.max_hp()]
 			min_hp = mini(min_hp, floori(100.0 * actor.hp() / actor.max_hp()))
-		if game.director.run.conquered():
-			outcome = "clear"
-			if not boss_end.is_empty():
-				boss_end[0] = 0
-			break
 		if game.app_state == MvpGame.AppState.FAILED or game.director.is_failed():
 			outcome = "death"
 			if not hero_end.is_empty():
@@ -602,15 +606,7 @@ func _measure_capstone_rematch(job: StringName, level: int, run_seed: int, gear_
 		ticks += 1
 		if boss_time < 0 and game.director.boss_driver.is_active():
 			boss_time = ticks
-		# The rematch can transition the director to Farm during this step.
-		# Preserve the participant from the completed tick and credit actual HP deltas.
-		var terminal_hp := int(hero_end[0])
 		for event: SimEvent in frame.events:
-			if event.other_actor.equals(participant):
-				if event.type == SimEvent.ATTACK_HIT:
-					terminal_hp -= event.applied_damage
-				elif event.type == SimEvent.ALLY_HEALED:
-					terminal_hp += event.amount
 			if event.type == SimEvent.ACTOR_DIED and not event.actor.equals(participant):
 				kills += 1
 			if not event.actor.equals(participant):
@@ -635,7 +631,7 @@ func _measure_capstone_rematch(job: StringName, level: int, run_seed: int, gear_
 				misses += 1
 		if int(game._v101.loop_world().areas.area_06.boss_clears) >= 2:
 			outcome = "clear"
-			hero_end[0] = clampi(terminal_hp, 0, hero_end[1])
+			hero_end[0] = _hp_after_events(hero_end, frame, participant)
 			break
 		if game.director.is_failed() or game.director.run.farm:
 			outcome = "death"
@@ -664,3 +660,17 @@ func _set_sizes(sets: Dictionary) -> Dictionary:
 	for key: String in sets:
 		sizes[key] = sets[key].size()
 	return sizes
+
+
+## A successful clear can reset the actor into Farm before step() returns.
+## Use the previous HP and the completed frame's actual HP deltas.
+func _hp_after_events(previous: Array, frame: StepResult, participant: ActorRef) -> int:
+	var hp := int(previous[0])
+	for event: SimEvent in frame.events:
+		if not event.other_actor.equals(participant):
+			continue
+		if event.type == SimEvent.ATTACK_HIT:
+			hp -= event.applied_damage
+		elif event.type == SimEvent.ALLY_HEALED:
+			hp += event.amount
+	return clampi(hp, 0, previous[1])
