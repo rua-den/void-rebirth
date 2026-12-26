@@ -12,12 +12,16 @@ signal closed
 const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
 const Transaction = preload("res://game/application/skills/skill_loadout_transaction.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
+const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 const Theme_ = preload("res://assets/ui/theme/void_theme.tres")
 
 const LAYER_NAME: String = "SkillBuildLayer"
 const DETAIL_WIDTH: float = 380.0
 const CARD_HEIGHT: float = 100.0
 const CARD_PAD: float = 10.0
+const CARD_ICON_SIZE: float = 68.0
+const DETAIL_ICON_SIZE: float = 32.0
+const SLOT_ICON_SIZE: float = 34.0
 ## The detail text takes what the fixed blocks leave, never less than this, and scrolls beyond.
 const TEXT_MIN_HEIGHT: float = 56.0
 const SCROLL_STEP: int = 48
@@ -43,11 +47,14 @@ var _title: Label
 var _points: Label
 var _notice: Label
 var _core: Label
+var _core_row: HBoxContainer
+var _core_icon: TextureRect
 var _columns: HBoxContainer
 var _cards: Dictionary = {} # skill id -> Button
 var _grid: Array = [] # branch columns of card buttons
 var _branch_heads: Dictionary = {}
 var _detail_name: Label
+var _detail_icon: TextureRect
 var _detail_scroll: ScrollContainer
 var _detail_kind: Label
 var _detail_effect: Label
@@ -56,6 +63,7 @@ var _upgrade_reason: Label
 var _slot_buttons: Array[Button] = []
 var _slot_reason: Label
 var _slot_names: Array[Label] = []
+var _slot_icons: Array[TextureRect] = []
 var _clear_buttons: Array[Button] = []
 var _close: Button
 var _command_notice: Label
@@ -293,7 +301,12 @@ func _build_notes() -> Control:
 	row.name = "Notes"
 	row.custom_minimum_size.y = CLEAR_HEIGHT
 	row.add_theme_constant_override("separation", 16)
-	_core = _label(row, "CorePassive", &"MutedLabel")
+	_core_row = HBoxContainer.new()
+	_core_row.add_theme_constant_override("separation", 8)
+	row.add_child(_core_row)
+	_core_icon = _skill_icon("CoreIcon", SLOT_ICON_SIZE)
+	_core_row.add_child(_core_icon)
+	_core = _label(_core_row, "CorePassive", &"MutedLabel")
 	_core.add_theme_font_size_override("font_size", 18)
 	_notice = _label(row, "Notice", &"BodyLabel")
 	_respec_note = _wrapped(row, "RefundNote", &"BodyLabel", 17)
@@ -332,7 +345,12 @@ func _build_detail() -> Control:
 	var pane := VBoxContainer.new()
 	pane.add_theme_constant_override("separation", 4)
 	frame.add_child(pane)
-	_detail_name = _label(pane, "SkillName", &"HeadingLabel")
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 10)
+	pane.add_child(heading)
+	_detail_icon = _skill_icon("DetailIcon", DETAIL_ICON_SIZE)
+	heading.add_child(_detail_icon)
+	_detail_name = _label(heading, "SkillName", &"HeadingLabel")
 	pane.add_child(_build_detail_text())
 	_upgrade = _widgets._button("", _press_upgrade, true)
 	_upgrade.name = "Upgrade"
@@ -357,6 +375,9 @@ func _build_detail() -> Control:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 8)
 		pane.add_child(line)
+		var icon := _skill_icon("LoadoutIcon%d" % (index + 1), SLOT_ICON_SIZE)
+		line.add_child(icon)
+		_slot_icons.append(icon)
 		var slot_name := _label(line, "Loadout%d" % (index + 1), &"BodyLabel")
 		slot_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_slot_names.append(slot_name)
@@ -430,6 +451,9 @@ func _build_columns() -> void:
 	_cards.clear()
 	_grid.clear()
 	_branch_heads.clear()
+	var tree := V101SkillCatalog.for_class(_projection["profession"])
+	_core_icon.texture = null if tree.is_empty() else Glyphs.texture(tree[0].skill_id)
+	_core_icon.visible = _core_icon.texture != null
 	for branch: Dictionary in _projection["branches"]:
 		var column := VBoxContainer.new()
 		column.name = "Branch_%s" % branch["id"]
@@ -453,20 +477,41 @@ func _card(skill_id: StringName) -> Button:
 	card.custom_minimum_size = Vector2(0.0, CARD_HEIGHT)
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.focus_entered.connect(select.bind(skill_id))
+	var icon := _skill_icon("SkillIcon", CARD_ICON_SIZE)
+	icon.texture = Glyphs.texture(skill_id)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	icon.position.x = CARD_PAD
+	card.add_child(icon)
+	icon.visible = icon.texture != null
 	var lines := VBoxContainer.new()
 	lines.name = "Lines"
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	lines.add_theme_constant_override("separation", 2)
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(CARD_PAD))
+	if icon.visible:
+		lines.offset_left += CARD_ICON_SIZE + CARD_PAD
 	card.add_child(lines)
-	_label(lines, "Name", &"BodyLabel").add_theme_font_size_override("font_size", 20)
+	_label(lines, "Name", &"BodyLabel").add_theme_font_size_override("font_size", 18)
 	_label(lines, "Rank", &"MutedLabel").add_theme_font_size_override("font_size", 17)
 	_wrapped(lines, "Status", &"BodyLabel", 17)
 	for line: Label in lines.get_children():
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_cards[skill_id] = card
 	return card
+
+
+func _skill_icon(node_name: String, extent: float) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.name = node_name
+	icon.custom_minimum_size = Vector2(extent, extent)
+	icon.size = icon.custom_minimum_size
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
 
 
 func _label(parent: Node, label_name: String, variation: StringName) -> Label:
@@ -523,6 +568,8 @@ func _refresh_card(skill: Dictionary) -> void:
 func _refresh_detail() -> void:
 	var skill: Dictionary = _skills.get(_selected, {})
 	var empty := skill.is_empty()
+	_detail_icon.texture = null if empty else Glyphs.texture(_selected)
+	_detail_icon.visible = _detail_icon.texture != null
 	_detail_name.text = "No skill selected" if empty else String(skill["name"])
 	_detail_kind.text = "" if empty else "Rank %d of %d\n%s" % [skill["rank"], skill["max_rank"],
 		skill["resource_line"]]
@@ -546,6 +593,7 @@ func _refresh_detail() -> void:
 	for index: int in _slot_names.size():
 		var row: Dictionary = {} if _projection["loadout"].is_empty() else _projection["loadout"][index]
 		var filled: bool = not row.is_empty() and not String(row["name"]).is_empty()
+		_slot_icons[index].texture = Glyphs.texture(row["skill_id"]) if filled else null
 		_slot_names[index].text = "%d: %s" % [index + 1, row["name"] if filled else "Empty"]
 		Widgets.set_disabled(_clear_buttons[index], row.is_empty() or not row["can_clear"])
 
@@ -556,7 +604,7 @@ func _refresh_respec() -> void:
 	# A profession with nothing live to learn has nothing to refund either.
 	var shown: bool = _projection["valid"] and _notice.text.is_empty()
 	_confirming = _confirming and shown and reason.is_empty()
-	_core.visible = not _confirming # The question takes its room.
+	_core_row.visible = not _confirming and not _core.text.is_empty() # The question takes its room.
 	_respec_note.visible = shown
 	_respec_note.text = String(respec["ask"]) if _confirming else Model.REFUND_NOTE
 	_respec.visible = shown and not _confirming

@@ -2,6 +2,7 @@ extends GutTest
 ## W3-13: the resource bar and the two class-skill tiles.
 
 const Strip = preload("res://game/presentation/hud/class_skill_strip.gd")
+const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 
 
 func _rage(amount: int) -> Dictionary:
@@ -74,6 +75,30 @@ func test_equal_inputs_return_before_any_work() -> void:
 	slots[0]["cooldown_remaining"] = 60
 	strip.show_state(resource, slots)
 	assert_eq(strip.tiles[0].view["state"], Strip.COOLDOWN)
+
+
+func test_equipped_icons_follow_the_skill_across_slot_changes_and_cooldown() -> void:
+	var strip: Strip = autofree(Strip.new())
+	add_child(strip)
+	var war_cry := _slot("warrior_war_cry", 3000)
+	var whirl := _slot("warrior_whirl", 4000)
+	strip.show_state(_rage(5000), [war_cry, whirl])
+	var first := strip.tiles[0].icon
+	var second := strip.tiles[1].icon
+	assert_not_null(first)
+	assert_not_null(second)
+	assert_eq(first, Glyphs.texture(&"warrior_war_cry"))
+	assert_eq(second, Glyphs.texture(&"warrior_whirl"))
+	assert_ne(first, second)
+	war_cry["cooldown_remaining"] = 60
+	strip.show_state(_rage(1500), [war_cry, whirl])
+	assert_eq(strip.tiles[0].view["state"], Strip.COOLDOWN)
+	assert_eq(strip.tiles[0].icon, first)
+	assert_eq(strip.tiles[1].view["state"], Strip.NO_RESOURCE)
+	assert_eq(strip.tiles[1].icon, second)
+	strip.show_state(_rage(5000), [whirl])
+	assert_eq(strip.tiles[0].icon, second)
+	assert_null(strip.tiles[1].icon)
 
 
 func test_the_bar_has_one_colour_per_resource() -> void:

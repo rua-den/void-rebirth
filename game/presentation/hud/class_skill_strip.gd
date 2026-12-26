@@ -6,6 +6,7 @@ extends HBoxContainer
 const Model = preload("res://game/presentation/screens/skill_build/skill_build_model.gd")
 const CooldownModel = preload("res://game/presentation/hud/skill_cooldown_model.gd")
 const Style = preload("res://game/presentation/hud/hud_style.gd")
+const Glyphs = preload("res://game/presentation/ui/icons/skill_glyphs.gd")
 
 const SLOT_COUNT: int = 2
 const READY: StringName = &"ready"
@@ -15,6 +16,7 @@ const WAITING: StringName = &"waiting"
 const EMPTY: StringName = &"empty"
 
 const TILE_SIZE := Vector2(156.0, 88.0)
+const ICON_RECT := Rect2(8.0, 32.0, 46.0, 46.0)
 const BAR_WIDTH: float = 150.0
 ## Bar fill per resource id of the read model; an unlisted id keeps the Rage red. Focus and
 ## Energy take hues the health bar never uses (violet and pink).
@@ -24,8 +26,10 @@ const FILL: Dictionary = {"rage": VoidTokens.DANGER, "focus": Color("a98bff"),
 
 class Tile extends Control:
 	var view: Dictionary = {}
+	var icon: Texture2D
 
 	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		custom_minimum_size = TILE_SIZE
 		focus_mode = Control.FOCUS_NONE
 		mouse_filter = Control.MOUSE_FILTER_PASS
@@ -33,6 +37,9 @@ class Tile extends Control:
 	func show_view(next: Dictionary) -> void:
 		if next == view:
 			return
+		var skill_id: StringName = next["skill_id"]
+		if skill_id != view.get("skill_id", &""):
+			icon = Glyphs.texture(skill_id) if skill_id != &"" else null
 		view = next
 		tooltip_text = next["tip"]
 		queue_redraw()
@@ -52,22 +59,30 @@ class Tile extends Control:
 		var name_color := VoidTokens.INK_MUTED if state == EMPTY else VoidTokens.INK
 		draw_string(font, Vector2(4.0, 24.0), view["name"], HORIZONTAL_ALIGNMENT_CENTER, room,
 			_fit(font, view["name"], 18, room), name_color)
+		var detail_x := 4.0
+		if icon != null:
+			draw_texture_rect(icon, ICON_RECT, false, Color.WHITE if state == READY else Style.COOLING_TINT)
+			detail_x = ICON_RECT.end.x + 4.0
+			room = size.x - detail_x - 4.0
 		var detail: String = view["detail"]
 		var color := VoidTokens.INK_MUTED
 		if state == READY:
 			color = VoidTokens.GOLD_BRIGHT
 		elif state == NO_RESOURCE:
+			# The next line already names the required resource and amount.
+			detail = "Need"
 			color = VoidTokens.DANGER
 		elif state == COOLDOWN:
 			color = VoidTokens.INK
 		var big := 26 if state == COOLDOWN else 18
-		draw_string_outline(font, Vector2(4.0, 54.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
-			_fit(font, detail, big, room), 5, Style.TEXT_OUTLINE)
-		draw_string(font, Vector2(4.0, 54.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
-			_fit(font, detail, big, room), color)
+		var detail_size := _fit(font, detail, big, room)
+		draw_string_outline(font, Vector2(detail_x, 54.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
+			detail_size, 5, Style.TEXT_OUTLINE)
+		draw_string(font, Vector2(detail_x, 54.0), detail, HORIZONTAL_ALIGNMENT_CENTER, room,
+			detail_size, color)
 		var cost: String = view["cost"]
 		if not cost.is_empty():
-			draw_string(font, Vector2(4.0, 78.0), cost, HORIZONTAL_ALIGNMENT_CENTER, room,
+			draw_string(font, Vector2(detail_x, 78.0), cost, HORIZONTAL_ALIGNMENT_CENTER, room,
 				_fit(font, cost, 16, room), VoidTokens.INK_MUTED if view["affordable"] else VoidTokens.DANGER)
 
 	func _fit(font: Font, text: String, wanted: int, room: float) -> int:
@@ -162,10 +177,11 @@ static func view(class_resource: Dictionary, class_slots: Array) -> Dictionary:
 
 static func _slot_view(index: int, class_slots: Array, amount_x100: int, resource_name: String) -> Dictionary:
 	if index >= class_slots.size():
-		return {"state": EMPTY, "name": "Slot %d" % (index + 1), "detail": "Empty", "cost": "",
+		return {"skill_id": &"", "state": EMPTY, "name": "Slot %d" % (index + 1), "detail": "Empty", "cost": "",
 			"fraction": 0.0, "affordable": true, "tip": "No class skill in Slot %d" % (index + 1)}
 	var slot: Dictionary = class_slots[index]
-	var skill := Model.skill_name(StringName(String(slot.get("skill_id", ""))))
+	var skill_id := StringName(String(slot.get("skill_id", "")))
+	var skill := Model.skill_name(skill_id)
 	var cost_x100 := int(slot.get("cost_x100", 0))
 	var remaining := int(slot.get("cooldown_remaining", 0))
 	var total := int(slot.get("cooldown_total", 0))
@@ -185,5 +201,5 @@ static func _slot_view(index: int, class_slots: Array, amount_x100: int, resourc
 		detail = "Waiting"
 	@warning_ignore("integer_division")
 	var cost := "%d %s" % [cost_x100 / 100, resource_name]
-	return {"state": state, "name": skill, "detail": detail, "cost": cost, "fraction": fraction,
+	return {"skill_id": skill_id, "state": state, "name": skill, "detail": detail, "cost": cost, "fraction": fraction,
 		"affordable": affordable, "tip": "%s\nSlot %d · %s" % [skill, index + 1, cost]}
