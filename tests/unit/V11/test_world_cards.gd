@@ -153,3 +153,74 @@ func test_playable_hollow_reach_alone_uses_exact_region_of_the_menu_texture() ->
 	panel = _panel(model)
 	assert_null(panel.find_child("Area_area_01", true, false).get_child(0).get("_crop"), "playable flag is required")
 	assert_null(panel.find_child("Area_area_02", true, false).get_child(0).get("_crop"), "not a generic cover for future areas")
+
+
+func test_outskirts_sign_reflects_only_its_persisted_clear_and_never_receives_input() -> void:
+	var model := Fx.menu_model()
+	var row: Dictionary = model.areas[0]
+	row["cleared"] = false
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"), "Legacy Hollow Reach is not an authored Outskirts loop")
+	model["loop"] = {}
+	row["next_wave"] = 30 # Reaching the Warden is not defeating it.
+	for cleared: bool in [false, true]:
+		row["cleared"] = cleared
+		var before := model.duplicate(true)
+		var panel := _panel(model)
+		var card := panel.find_child("Area_area_01", true, false) as Button
+		var sign := card.get_node_or_null("AreaFieldSign") as Label
+		assert_not_null(sign)
+		if sign == null:
+			return
+		assert_eq(sign.text, Areas.SIGN_AFTER if cleared else Areas.SIGN_BEFORE)
+		assert_eq(card.get_child(0).get("field_sign_phase"), 2 if cleared else 1)
+		assert_eq(sign.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq(sign.focus_mode, Control.FOCUS_NONE)
+		assert_true(card.accessibility_description.contains(sign.text))
+		assert_eq(model, before, "Viewing the sign has no state effects")
+		assert_null(panel.find_child("Area_area_02", true, false).get_node_or_null("AreaFieldSign"))
+		card.pressed.emit()
+		assert_eq(_selected, [&"area_01"])
+		assert_false(card.text.contains(sign.text), "Keep title, status and facts separate")
+	model.area_id = "area_02"
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
+	model.area_id = "area_01"
+	assert_null(_panel(model, false).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
+	row.playable = false
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
+	row.selectable = false
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
+
+
+func test_outskirts_tread_fits_the_expanded_art_without_covering_text() -> void:
+	var host := Fx.host()
+	add_child_autofree(host)
+	var model := Fx.menu_model({"loop": {}})
+	var row: Dictionary = model.areas[0]
+	row.display_name = "Ashen Outskirts"
+	row.cleared = true
+	var card := Areas.build_card(row, model, true, Widgets.new(), _record)
+	host.add_child(card)
+	card.size = Vector2(553, 380)
+	var art: Control = card.get_child(0)
+	art.offset_bottom = 300
+	var title := card.get_node("AreaTitle") as Label
+	title.offset_top = 260
+	title.offset_bottom = 294
+	var sign := card.get_node("AreaFieldSign") as Label
+	sign.offset_top = 224
+	sign.offset_bottom = 254
+	var crop := art.get("_crop") as AtlasTexture
+	crop.region = Rect2(560, 180, 960, 900)
+	await get_tree().process_frame
+	# Both shipped 720p and 1080p use these 1920x1080 canvas coordinates.
+	assert_eq(art.size, Vector2(533, 290))
+	var scale_to := maxf(art.size.x / crop.region.size.x, art.size.y / crop.region.size.y)
+	var origin := (art.size - crop.region.size * scale_to) * 0.5
+	assert_true(art._field_sign_fits(origin, scale_to), "The longer after-clear line must leave the right tread free")
+	sign.text = Areas.SIGN_BEFORE
+	assert_true(art._field_sign_fits(origin, scale_to), "The before-clear line must leave the same tread free")
+	sign.text = "Extra long title ink reaching into the protected right-hand tread. Extra long."
+	assert_false(art._field_sign_fits(origin, scale_to), "Suppress the decoration rather than paint under extended ink")
+	sign.text = Areas.SIGN_AFTER
+	title.text = "EXTRA OUTSKIRTS TITLE EXTENDING INTO THE TREAD"
+	assert_false(art._field_sign_fits(origin, scale_to), "Title ink is independently protected")

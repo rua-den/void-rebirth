@@ -3,6 +3,8 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
 const AreaTheme = preload("res://game/presentation/environment/area_theme.gd")
 
+const SIGN_BEFORE := "Bootprints turn back at the Warden’s arch."
+const SIGN_AFTER := "One trail crosses the old prints and keeps going."
 const FACTS_HEIGHT: float = 22.0
 ## Room under the caption for the facts line.
 const FACTS_RESERVE: float = 34.0
@@ -99,6 +101,9 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	art.locked = not available
 	art.area_id = StringName(id)
 	art.use_hollow_reach = available and bool(area.get("playable", false)) and id == "area_01"
+	var show_sign := profile_ready and model.has("loop") and area.has("cleared") and state == &"selected" and art.use_hollow_reach
+	if show_sign:
+		art.field_sign_phase = 2 if bool(area.get("cleared", false)) else 1
 	art.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	art.offset_left = 10.0
 	art.offset_right = -10.0
@@ -118,6 +123,24 @@ static func build_card(area: Dictionary, model: Dictionary, profile_ready: bool,
 	title.offset_top = art_bottom - 40.0
 	title.offset_bottom = art_bottom - 6.0
 	card.add_child(title)
+	if show_sign:
+		var story := SIGN_AFTER if art.field_sign_phase == 2 else SIGN_BEFORE
+		var sign := widgets.styled_label(story, &"MutedLabel")
+		sign.name = "AreaFieldSign"
+		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sign.add_theme_font_size_override("font_size", VoidTokens.FONT_SMALL)
+		sign.add_theme_color_override("font_color", Color("e7d6c3"))
+		sign.add_theme_color_override("font_outline_color", Color("161719"))
+		sign.add_theme_constant_override("outline_size", 4)
+		sign.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		sign.offset_left = 24.0
+		sign.offset_right = -24.0
+		sign.offset_top = art_bottom - 76.0
+		sign.offset_bottom = art_bottom - 46.0
+		sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		card.add_child(sign)
+		card.accessibility_description = (card.accessibility_description + " " + story).strip_edges()
+		card.tooltip_text = (card.tooltip_text + " " + story).strip_edges()
 
 	if available:
 		# Each card states its own run length; a cleared area starts in Farm.

@@ -9,7 +9,13 @@ const AreaTheme = preload("res://game/presentation/environment/area_theme.gd")
 var locked: bool = false
 var use_hollow_reach: bool = false
 var area_id: StringName = &"area_01"
+## 0: no field sign; 1: the old returning trail; 2: an earned crossing.
+var field_sign_phase: int = 0
 var _crop: AtlasTexture
+## Reserve the right stair tread, outside the measured title/story ink. Master
+## bounds include both routes, heel/toe polygon extents, and their antialiasing.
+const FIELD_TREAD_SHIFT: float = 345.0
+const FIELD_TREAD_BOUNDS := Rect2(1249, 786, 177, 78)
 
 
 func _init() -> void:
@@ -44,8 +50,11 @@ func _draw() -> void:
 		var art_size: Vector2 = _crop.get_size()
 		var art_scale := maxf(size.x / art_size.x, size.y / art_size.y)
 		var fitted := art_size * art_scale
-		draw_texture_rect(_crop, Rect2((size - fitted) * 0.5, fitted), false)
+		var origin := (size - fitted) * 0.5
+		draw_texture_rect(_crop, Rect2(origin, fitted), false)
 		_paint_scrim()
+		if field_sign_phase != 0 and _field_sign_fits(origin, art_scale):
+			_paint_bootprints(origin, art_scale)
 		return
 	draw_texture_rect(Glow.vertical(Color("101722"), Color("1d2635")), box, false)
 	var ground: float = size.y * 0.72
@@ -145,3 +154,66 @@ func _paint_themed(box: Rect2) -> void:
 func _paint_scrim() -> void:
 	# Scrim so the title stays readable over any art.
 	draw_texture_rect(Glow.vertical(Color(0.04, 0.05, 0.08, 0.0), Color(0.04, 0.05, 0.08, 0.88)), Rect2(0.0, size.y * 0.35, size.x, size.y * 0.65), false)
+
+
+## Keep all decorative ink off the text, including after a future title/copy or
+## layout change. If a narrower/cropped card cannot fit the entire sign, retain
+## the narrative label rather than clipping a route or covering its letters.
+func _field_sign_fits(origin: Vector2, art_scale: float) -> bool:
+	var bounds := Rect2(
+		origin + (FIELD_TREAD_BOUNDS.position - _crop.region.position) * art_scale,
+		FIELD_TREAD_BOUNDS.size * art_scale)
+	if not Rect2(Vector2.ZERO, size).encloses(bounds):
+		return false
+	var world_bounds := Rect2(get_global_rect().position + bounds.position, bounds.size)
+	for label_name: String in ["AreaTitle", "AreaFieldSign"]:
+		var label := get_parent().get_node_or_null(label_name) as Label
+		if label == null:
+			continue
+		var width := label.get_theme_font("font").get_string_size(
+			label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		var ink := label.get_global_rect()
+		# These card labels are left-aligned. Leave a pad around outlines and
+		# consider the whole label line vertically rather than a glyph estimate.
+		ink.size.x = width
+		if world_bounds.intersects(ink.grow(6.0)):
+			return false
+	return true
+
+
+## In *master-image* coordinates, on the actual stair treads. The narrow picker
+## and the expanded menu crop different regions; both must keep mud on stone.
+func _paint_bootprints(origin: Vector2, art_scale: float) -> void:
+	# Toe points uphill (negative y); the old prints curl and face back out.
+	var old := [
+		Vector3(1021, 847, -0.48), Vector3(1005, 837, -0.85),
+		Vector3(980, 824, -1.28), Vector3(958, 818, -1.68),
+		Vector3(935, 825, -2.27), Vector3(922, 837, -2.82),
+		Vector3(916, 848, -3.02),
+	]
+	var old_ash := Color("948477ac")
+	for step: Vector3 in old:
+		_bootprint(origin, art_scale, step, old_ash)
+	if field_sign_phase != 2:
+		return
+	for step: Vector3 in [Vector3(944, 851, 0.79), Vector3(966, 838, 0.81),
+			Vector3(990, 825, 0.92), Vector3(1018, 815, 0.87),
+			Vector3(1043, 806, 0.94), Vector3(1068, 798, 0.91)]:
+		_bootprint(origin, art_scale, step, Color("b5a18bbd"))
+
+
+## Split toe and heel, softer and shorter with depth; no line, arrows or VFX.
+func _bootprint(origin: Vector2, scale_to: float, step: Vector3, ink: Color) -> void:
+	var at := origin + (Vector2(step.x + FIELD_TREAD_SHIFT, step.y) - _crop.region.position) * scale_to
+	var depth := clampf((step.y - 780.0) / 75.0, 0.2, 1.0)
+	var width := lerpf(3.2, 5.4, depth) * scale_to
+	var length := lerpf(4.7, 7.6, depth) * scale_to
+	var toe := Vector2(sin(step.z), -cos(step.z) * 0.62)
+	var side := Vector2(cos(step.z), sin(step.z) * 0.62)
+	draw_colored_polygon(PackedVector2Array([
+		at + side * width, at + side * (0.64 * width) + toe * length,
+		at - side * (0.5 * width) + toe * (0.94 * length),
+		at - side * width, at - toe * (length * 0.17)]), ink)
+	var heel := at - toe * (length * 0.75)
+	draw_line(heel - side * (width * 0.66), heel + side * (width * 0.6),
+		ink.darkened(0.08), maxf(1.0, scale_to * 3.1), true)
