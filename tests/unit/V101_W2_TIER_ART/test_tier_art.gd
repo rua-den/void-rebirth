@@ -192,7 +192,7 @@ func test_quality_never_changes_the_art_and_pack_shows_every_family() -> void:
 
 func test_families_without_combat_get_no_held_prop_or_motion() -> void:
 	for family: StringName in V101ItemTemplate.FAMILY_CLASSES:
-		if family in LIVE:
+		if family in LIVE or family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
 			continue
 		var id := TierArt.weapon_id(family, 2)
 		assert_null(Looks.find_look(id, family, &"weapon"), String(family))
@@ -407,3 +407,29 @@ func test_rust_names_and_existing_gear_mounts_select_actual_tier_not_just_family
 	assert_eq(ItemNames.of("w2_rust_t2_ring"),"Ironheart Ring")
 	assert_eq(ItemNames.of("w2_rust_t3_ring"),"Forgeheart Ring")
 	assert_true(TierArt.weapon(&"w2_rust_t3_crossbow").is_empty())
+
+
+func test_rank_i_equipment_and_contact_atlas_follow_the_held_tier() -> void:
+	var art := preload("res://game/presentation/fx/active_skill_art.gd").new()
+	var rig := _rig({})
+	for family: StringName in [&"saber", &"hammer", &"claws"]:
+		for tier: int in [2, 3, 2]:
+			var id := TierArt.weapon_id(family, tier)
+			_wear(rig, family, _weapon_row(id, family, tier))
+			var expected: String = TierArt.EQUIPMENT_DIR + String(TierArt.weapon(id)["stem"]) + "_atlas.png"
+			for left: bool in [false, true]:
+				rig.body_renderer().set_facing_left(left)
+				var shown := _shown(rig)
+				assert_eq(shown.size(), 2 if family == &"claws" else 1, "%s T%d" % [family, tier])
+				for row: Array in shown:
+					assert_eq(row[1], expected)
+			art.weapon_tier = tier
+			var hit := {"type": SimEvent.ATTACK_HIT, "actor_id": 1, "typed": true, "applied_damage": 1,
+				"origin_family_id": family, "action_def_id": V101W2TrialWeaponDefinitions.active_id(family),
+				"action_instance_id": 1, "delivery_kind": ActionDef.MELEE if family == &"claws" else ActionDef.INSTANT}
+			var cue := art.cue_for(hit, art.Phase.CONTACT, 1)
+			assert_not_null(cue, String(id))
+			if cue != null:
+				assert_same(cue.atlas, TierArt.effect_texture(family, tier))
+			hit["action_def_id"] = V101W2TrialWeaponDefinitions.normal_id(family)
+			assert_null(art.cue_for(hit, art.Phase.CONTACT, 1))

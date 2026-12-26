@@ -77,14 +77,20 @@ static func compile_schema2_item(family: StringName, allowed_quality_ids: Array[
 
 
 static func normal_id(family: StringName) -> StringName:
+	if V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(family):
+		return StringName("w9_%s_normal" % family)
 	return StringName("w2_%s_normal" % family) if FAMILIES.has(family) else &""
 
 
 static func active_id(family: StringName) -> StringName:
+	if V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(family):
+		return StringName("w9_%s_active" % family)
 	return StringName("w2_%s_active" % family) if FAMILIES.has(family) else &""
 
 
 static func passive_id(family: StringName) -> StringName:
+	if V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(family):
+		return StringName("w9_%s_passive" % family)
 	return StringName("w2_%s_passive" % family) if FAMILIES.has(family) else &""
 
 

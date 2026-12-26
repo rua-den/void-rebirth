@@ -166,12 +166,12 @@ func test_effect_numbers_come_from_the_combat_catalog() -> void:
 		"Rank 2: +5% Physical DEF and Magic DEF\nNext rank: +6%")
 	assert_eq(Model.effect_text(&"warrior_rending_slash", 5),
 		"Rank 5: 220% Physical ATK, 90° cone, 70 range, up to 6 targets; Armor Break -15% Physical DEF for 5s"
-		, "no Saber exists yet, so none is promised")
+		+ "\nDamage is 15% stronger with a Saber equipped.")
 	assert_eq(Model.effect_text(&"warrior_bloodlust", 1), "")
 	assert_eq(Model.effect_text(&"warrior_rampage", 1),
-		"Rank 1: +25% attack speed for 6s; +3 Rage per normal hit while it lasts\nNext rank: +30% attack speed for 6s")
+		"Rank 1: +25% attack speed for 6s; +3 Rage per normal hit while it lasts\nNext rank: +30% attack speed for 6s\nAttack speed bonus is 15% stronger with a Saber equipped.")
 	assert_eq(Model.effect_text(&"brawler_feral_frenzy", 5),
-		"Rank 5: +50% attack speed for 5s; +4 Chi per normal hit while it lasts")
+		"Rank 5: +50% attack speed for 5s; +4 Chi per normal hit while it lasts\nAttack speed bonus is 15% stronger with Claws equipped.")
 	assert_eq(Model.effect_text(&"brawler_rising_dragon", 1),
 		"Rank 1: 110% Physical ATK x2 hits, 90° cone, 40 range, up to 1 target; Stun for 0.3s"
 		+ "\nNext rank: 120% damage\nDamage is 15% stronger with Gloves equipped.")
@@ -215,3 +215,32 @@ func test_target_centred_zones_and_fixed_passives_describe_their_effects() -> vo
 	var pace := Model.effect_text(&"assassin_duelists_pace", 5)
 	assert_string_contains(pace, "+7% Attack Speed")
 	assert_string_contains(pace, "+5 Move Speed (all ranks)")
+
+
+func test_gearwright_book_preview_and_known_capstone_after_refund() -> void:
+	var learned := {"warrior_war_cry": 5, "warrior_iron_skin": 1, "warrior_whirl": 1}
+	var spent := SkillPointLedger.spent_for(V101SkillCatalog.for_class(&"warrior"), learned)
+	var input := build("warrior", 60, 33 - spent, learned, [], LIVE + ["warrior_maelstrom"])
+	var card := _skill(Model.project(input), "warrior_maelstrom")
+	assert_eq(card["reason"], "Defeat Gearwright for a Skill Book")
+	assert_string_contains(card["effect"], "110 radius")
+	input["skill_books"] = 1
+	card = _skill(Model.project(input), "warrior_maelstrom")
+	assert_true(card["can_upgrade"])
+	assert_eq(card["cost"], 3)
+	assert_string_contains(card["resource_line"], "Book 1/1")
+	input["skill_books"] = 0
+	input["known_capstones"] = ["warrior_maelstrom"]
+	card = _skill(Model.project(input), "warrior_maelstrom")
+	assert_true(card["can_upgrade"])
+	assert_string_contains(card["resource_line"], "Already known")
+
+
+func test_current_active_shows_the_learned_upgrade_without_mutating_base() -> void:
+	var before := Model.effect_text(&"warrior_whirl", 1)
+	assert_string_contains(before, "x3 hits")
+	var active := Model.effect_text(&"warrior_whirl", 1, {"warrior_maelstrom": 1})
+	assert_string_contains(active, "x5 hits")
+	assert_string_contains(active, "110 range")
+	assert_eq(Model.effect_text(&"warrior_whirl", 1), before)
+	assert_string_contains(Model.effect_text(&"brawler_hundred_fists", 1, {"brawler_thousand_fists": 1}), "final stun 0.3s")

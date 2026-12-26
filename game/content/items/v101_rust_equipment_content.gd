@@ -2,7 +2,7 @@ class_name V101RustEquipmentContent
 extends RefCounted
 ## Area 06 has two explicit tier pools with unchanged quality/gate mechanics.
 ## Weapon and ring weights favor existing offense. Ring trades flat MATK for
-## equal PATK within the same tier budget; all five career weapons can drop.
+## equal PATK within the same tier budget; all live weapon families can drop.
 
 const FAVORED_SLOTS: Array[StringName] = [&"weapon", &"ring"]
 const _KEY_LABELS: Dictionary = {
@@ -10,6 +10,7 @@ const _KEY_LABELS: Dictionary = {
 	&"gloves": "Gloves", &"dagger": "Dagger", &"helmet": "Helm",
 	&"chest": "Plate", &"pants": "Greaves", &"wear_gloves": "Gauntlets",
 	&"boots": "Boots", &"necklace": "Pendant", &"ring": "Ring",
+	&"saber": "Saber", &"hammer": "Hammer", &"claws": "Claws",
 }
 
 

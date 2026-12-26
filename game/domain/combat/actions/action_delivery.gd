@@ -162,6 +162,15 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		if ActionInstance.before(b.action, a.action):
 			return false
 		return a.area_target_order < b.area_target_order)
+	# A capped area impact may splash once from its first ranked victim,
+	# and only to a body outside that same impact's reserved targets.
+	var mastery_area_targets: Dictionary = {}
+	for impact: ActionImpact in outcomes:
+		if impact.action.source_mastery != null and impact.contact_target != null and impact.action.area_telegraph != null:
+			var key: Variant = impact.action.delivery_key()
+			if not mastery_area_targets.has(key):
+				mastery_area_targets[key] = {}
+			mastery_area_targets[key][impact.contact_target.actor_id] = true
 	var secondary: Array[PendingMasterySplash] = []
 	for impact: ActionImpact in outcomes:
 		if impact.miss_reason != &"":
@@ -183,8 +192,10 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
-		elif action.source_mastery != null and impact.damage.applied > 0 and committed_family.is_valid():
-			var queued := _choose_mastery_splash(impact, target, request, combatants, committed_family)
+		elif (action.source_mastery != null and impact.damage.applied > 0 and committed_family.is_valid()
+				and action.impact_index == 0 and impact.area_target_order <= 0):
+			var queued := _choose_mastery_splash(impact, target, request, combatants, committed_family,
+				mastery_area_targets.get(action.delivery_key(), {}))
 			if queued != null:
 				secondary.append(queued)
 	# Every primary HP write keeps its old order. Commit the already chosen
@@ -331,7 +342,7 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 ## centers as the primary damage phase. A swept flight's aim/contact metadata
 ## does not replace the struck body's current center or move other actors.
 func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: DamageRequest,
-		combatants: Dictionary, committed_family: Callable) -> PendingMasterySplash:
+		combatants: Dictionary, committed_family: Callable, excluded_targets: Dictionary) -> PendingMasterySplash:
 	var action := primary.action
 	var stamp := action.source_mastery
 	var caster := _find(action.source, combatants)
@@ -346,7 +357,8 @@ func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: D
 	var center := Vector2.INF
 	for id: int in combatants:
 		var body: Combatant = combatants[id]
-		if (id == request.target.actor_id or body.team == caster.team or _eligible_target_status(body) != &""):
+		if (id == request.target.actor_id or excluded_targets.has(id) or body.team == caster.team
+				or _eligible_target_status(body) != &""):
 			continue
 		var ref := body.actor()
 		if ref.generation != _generation:
@@ -588,7 +600,7 @@ func _valid_release(release: ActionInstance, tick: int) -> bool:
 	elif release.carries_frozen_heading or release.frozen_heading != Vector2.ZERO:
 		return false
 	if release.definition.area_shape == null and not release.carries_frozen_heading and not TargetSelector.within_reach(
-			release.release_origin, release.release_target, release.definition.range_units):
+			release.release_origin, release.release_target, release.definition.contact_reach_units()):
 		return false
 	var speed: int = release.source_stats.projectile_speed
 	if release.definition.delivery_kind == ActionDef.PROJECTILE and (speed < StatRegistry.MIN_SPEED_BPS or speed > StatRegistry.MAX_SPEED_BPS):
@@ -694,7 +706,7 @@ static func _target_status(release: ActionInstance, combatants: Dictionary, in_f
 		return IntentRejection.TARGET_FRIENDLY
 	if not source.state.uses_typed_stats() or not source.position.is_finite():
 		return IntentRejection.INVALID_PAYLOAD
-	if not TargetSelector.within_reach(source.position, target.position, release.definition.range_units):
+	if not TargetSelector.within_reach(source.position, target.position, release.definition.contact_reach_units()):
 		return IntentRejection.OUT_OF_REACH
 	# Both phases consume the same post-movement position snapshot.
 	if source.position != release.release_origin or target.position != release.release_target:

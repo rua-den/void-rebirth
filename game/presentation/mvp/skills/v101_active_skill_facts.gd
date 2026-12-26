@@ -41,24 +41,27 @@ static func _build(family: StringName) -> Dictionary:
 		"active": _blank(family, &"active", name + " active skill"),
 		"passive": _blank(family, &"passive", name + " passive"),
 	}
-	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
+	if not V101ItemTemplate.supports_weapon_family(family):
 		return out
 	var diag := ValidationResult.new()
 	var normal := V101W2BaseWeaponContent.normal_action(family, diag)
 	if normal != null and diag.is_valid():
 		out["normal"]["number"] = percent_text(normal.coefficient_bps)
 		out["normal"]["tip"] = "%s normal attack · %s damage" % [name, percent_text(normal.coefficient_bps)]
+		if normal.impact_offsets.size() > 1:
+			out["normal"]["tip"] += " x%d hits" % normal.impact_offsets.size()
 	var active := V101W2BaseWeaponContent.active_spec(family, ValidationResult.new())
 	if active != null:
 		var cooldown := active.cooldown_ticks
 		out["active"]["cooldown_ticks"] = cooldown
 		out["active"]["number"] = seconds_text(cooldown)
-		out["active"]["tip"] = "%s active skill · %s · %s cooldown" % [name, _active_damage_text(active), seconds_text(cooldown)]
+		var label: String = {&"saber": "Crescent Slash", &"hammer": "Ground Slam", &"claws": "Pounce"}.get(family, name + " active skill")
+		out["active"]["tip"] = "%s · %s · %s cooldown" % [label, _active_damage_text(active), seconds_text(cooldown)]
 	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
 	if passive != null:
 		var parts := _passive_parts(passive)
 		if not parts.is_empty():
-			out["passive"]["number"] = parts[0]
+			out["passive"]["number"] = parts[0].replace("PHYSICAL DEF", "DEF")
 			out["passive"]["tip"] = "%s passive · %s while equipped" % [name, ", ".join(parts)]
 	return out
 

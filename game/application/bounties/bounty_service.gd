@@ -84,11 +84,9 @@ static func refill(row: Dictionary, held_family: StringName) -> bool:
 	var block: Dictionary = row["loop"]["bounties"]
 	var known := facts(row, held_family)
 	var rank1: bool = row.get("rank_id") == String(AttributeAllocation.RANK_1)
-	var career := ""
-	if rank1:
-		# Only the career bank advances, so new cards are offered for that family alone.
-		career = String(V101W2MasteryRewardCredit.career_family(StringName(row.get("class_id", ""))))
-		known["held_family"] = career
+	var profession := StringName(row.get("class_id", ""))
+	if rank1 and not V101ItemTemplate.is_weapon_family_eligible(held_family, profession, AttributeAllocation.RANK_1):
+		known["held_family"] = String(V101W2MasteryRewardCredit.career_family(profession))
 	if block["active"].is_empty():
 		if row.get("rank_id") == String(AttributeAllocation.BASE):
 			return BountyBoard.ensure(block, known)
@@ -101,18 +99,19 @@ static func refill(row: Dictionary, held_family: StringName) -> bool:
 	var changed := false
 	for index: int in block["active"].size():
 		var entry: Dictionary = block["active"][index]
-		if entry["template"] == BountyBoard.SPENT or (rank1 and _never_finishes(entry, career)):
+		if entry["template"] == BountyBoard.SPENT or (rank1 and _never_finishes(entry, profession)):
 			block["active"][index] = BountyBoard.draw(block, known)
 			changed = true
 	return changed
 
 
-## One career family: three families and another family's Mastery XP are out of reach.
-static func _never_finishes(entry: Dictionary, career: String) -> bool:
+## Rank I redraws legacy Armory Trials and drills for families outside its profession.
+static func _never_finishes(entry: Dictionary, profession: StringName) -> bool:
 	if entry["state"] != "active":
 		return false
 	return entry["template"] == "armory_trial" \
-			or (entry["template"] == "mastery_drill" and entry["params"]["family"] != career)
+			or (entry["template"] == "mastery_drill" and not V101ItemTemplate.is_weapon_family_eligible(
+				StringName(entry["params"]["family"]), profession, AttributeAllocation.RANK_1))
 
 
 static func claimable(row: Dictionary) -> Array[String]:

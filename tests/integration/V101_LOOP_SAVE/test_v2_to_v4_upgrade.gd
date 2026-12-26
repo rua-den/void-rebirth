@@ -12,7 +12,7 @@ const REACHED: Dictionary = {"v2_fresh": [], "v2_mid_run": [], "v2_warden_cleare
 
 func test_new_character_defaults_every_block() -> void:
 	var profile := V101ProfileSaveCodec.new_profile()
-	assert_eq(profile["save_version"], 4)
+	assert_eq(profile["save_version"], 5)
 	assert_eq(profile["settings"]["loop_schema"], "loop_v1")
 	var row := V101ProfileSaveCodec.new_character("char_1", 7)
 	var untouched := {"next_wave": 1, "cleared": false, "boss_clears": 0}
@@ -40,7 +40,7 @@ func test_every_v2_fixture_upgrades_with_old_values_intact_and_without_writing()
 		var now := loaded.snapshot.duplicate_data()
 		assert_eq(_read("profile.json"), bytes, name + ": load must not write")
 		assert_eq(Array(DirAccess.get_files_at(DIRECTORY)), ["profile.json"], name)
-		assert_eq(now["save_version"], 4, name)
+		assert_eq(now["save_version"], 5, name)
 		for key: String in old:
 			if key not in ["save_version", "settings", "characters"]:
 				assert_eq(now[key], old[key], name + "." + key)
@@ -54,7 +54,8 @@ func test_every_v2_fixture_upgrades_with_old_values_intact_and_without_writing()
 			for key: String in before:
 				if key != "world_progress":
 					assert_eq(after[key], before[key], "%s.%s.%s" % [name, id, key])
-			assert_eq(after.size(), before.size() + 2, name)
+			assert_eq(after.size(), before.size() + 3, name)
+			assert_eq(after["known_capstones"], [], name)
 			var was: Dictionary = before["world_progress"]
 			var world: Dictionary = after["world_progress"]
 			var done: bool = was["conquest_complete"]

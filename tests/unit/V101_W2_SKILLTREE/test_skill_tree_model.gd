@@ -132,3 +132,12 @@ func test_locked_class_skills_do_not_promise_skills_to_every_profession() -> voi
 		for id: StringName in [&"active_0", &"passive_0"]:
 			assert_true(String(_node(row, id)["tip"]).contains("Only some professions have playable class skills so far."),
 				"%s %s" % [row["id"], id])
+
+
+func test_equipped_rank_i_mastery_does_not_replace_default_family() -> void:
+	for family: StringName in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
+		var job: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
+		var row := _profession(Model.project(_read(60, String(family), {"class_id": job, "rank_id": "rank_1"})), job)
+		assert_eq(row["family"], family)
+		assert_true(row["equipped"])
+		assert_true(_profession(Model.project(_read()), job)["family"] in V101ItemTemplate.TRIAL_FAMILIES)

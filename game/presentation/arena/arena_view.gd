@@ -300,13 +300,13 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 						rig.apply_typed_action_event(row)
 					feedback.append(row)
 			SimEvent.ACTION_MISSED:
-				if (rig != null and _typed_player_family in [&"dagger", &"gloves"]
+				if (rig != null and _typed_player_family in [&"dagger", &"gloves", &"claws"]
 						and row.get("origin_family_id") == _typed_player_family):
 					rig.apply_typed_action_event(row)
 				if row.get("delivery_kind") == ActionDef.PROJECTILE:
 					feedback.append(row)
 			SimEvent.ATTACK_HIT:
-				if (rig != null and _typed_player_family in [&"dagger", &"gloves"]
+				if (rig != null and _typed_player_family in [&"dagger", &"gloves", &"claws"]
 						and row.get("origin_family_id") == _typed_player_family):
 					rig.apply_typed_action_event(row)
 				if int(row.get("applied_damage", 0)) > 0:
@@ -508,6 +508,8 @@ func set_player_equipment(equipment: Dictionary) -> void:
 	if _player_equipment == equipment:
 		return
 	_player_equipment = equipment.duplicate(true)
+	var weapon: Variant = equipment.get("weapon")
+	_fx_layer.set_weapon_tier(int(weapon.get("tier", 1)) if weapon is Dictionary else 1)
 	if _player_rig != null:
 		_player_rig.apply_equipment(_player_equipment)
 
@@ -570,7 +572,7 @@ func _sync_fx_bindings() -> void:
 			if class_id == &"base":
 				match _typed_player_family:
 					&"wand": class_id = &"mage"
-					&"sword": class_id = &"warrior"
+					&"sword", &"hammer", &"saber": class_id = &"warrior"
 		elif BossCatalog.is_boss(entry.actor.definition_id):
 			boss_id = entry.actor.actor.actor_id
 	if player_id != _fx_player_id:

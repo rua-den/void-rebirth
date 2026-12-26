@@ -23,6 +23,20 @@ const SELF_DELIVERY: StringName = &"self"
 ## V101-D65: factor on a synergy value while the branch family is equipped.
 const SYNERGY_BPS: int = 11500
 
+## Active skill ID -> one live capstone and its changes to that active.
+const UPGRADES: Dictionary = {
+	&"warrior_whirl": {"id": &"warrior_maelstrom", "additional_impacts": [40, 50],
+		"radius": 110.0, "end_tick": 62},
+	&"archer_rain_of_arrows": {"id": &"archer_storm_of_arrows",
+		"additional_impacts": [136, 160, 184], "end_tick": 196},
+	&"wizard_fireball": {"id": &"wizard_meteor", "radius": 100.0,
+		"coefficient_multiplier_bps": 15000},
+	&"brawler_hundred_fists": {"id": &"brawler_thousand_fists",
+		"additional_impacts": [78, 84, 90, 96, 102, 108], "end_tick": 120, "final_stun_ticks": 18},
+	&"assassin_death_lotus": {"id": &"assassin_lotus_bloom", "additional_impacts": [50, 60],
+		"radius": 110.0, "end_tick": 72},
+}
+
 const DEFINITIONS: Dictionary = {
 	&"warrior_war_cry": {
 		"type": ACTION, "delivery": SELF_DELIVERY, "speed_channel": StatRegistry.ATTACK_SPEED,
@@ -175,8 +189,8 @@ const DEFINITIONS: Dictionary = {
 	&"archer_volley": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
-		"coefficient_bps": [7000, 7600, 8200, 8800, 9400],
-		"shape": {"kind": ImpactShape.Kind.LINE, "range_units": 280.0, "width": 48.0},
+		"coefficient_bps": [7000, 7600, 8200, 9400, 11000],
+		"shape": {"kind": ImpactShape.Kind.LINE, "range_units": 330.0, "width": 66.0},
 		"center_source": true, "follow_caster": true, "max_targets": 1,
 		"impacts": [10, 16, 22, 28, 34], "end_tick": 46,
 		"statuses": [],
@@ -232,7 +246,7 @@ const DEFINITIONS: Dictionary = {
 	&"assassin_crescent_flurry": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
-		"coefficient_bps": [10000, 10900, 11800, 12700, 13600],
+		"coefficient_bps": [10000, 10900, 11800, 19600, 24000],
 		"shape": {"kind": ImpactShape.Kind.CONE, "range_units": 55.0, "angle_degrees": 120.0},
 		"center_source": true, "follow_caster": true, "max_targets": 5,
 		"impacts": [12, 24], "end_tick": 36,
@@ -273,3 +287,33 @@ static func has_definition(skill_id: StringName) -> bool:
 ## A detached copy of the row; empty for a skill without a combat definition.
 static func definition(skill_id: StringName) -> Dictionary:
 	return (DEFINITIONS[skill_id] as Dictionary).duplicate(true) if DEFINITIONS.has(skill_id) else {}
+
+
+static func is_live_capstone(node: SkillNodeDef) -> bool:
+	return node.kind == SkillNodeDef.CAPSTONE and UPGRADES.has(node.capstone_target_skill_id) \
+		and UPGRADES[node.capstone_target_skill_id]["id"] == node.skill_id
+
+
+## Detached authored effect facts for a target active, usable with any eligible weapon.
+static func upgrade_for_skill(skill_id: StringName) -> Dictionary:
+	if not UPGRADES.has(skill_id):
+		return {}
+	var base: Dictionary = DEFINITIONS[skill_id]
+	var upgrade: Dictionary = UPGRADES[skill_id].duplicate(true)
+	upgrade["impacts"] = base["impacts"] + upgrade.get("additional_impacts", [])
+	upgrade.erase("additional_impacts")
+	upgrade["end_tick"] = upgrade.get("end_tick", base["end_tick"])
+	if base["shape"]["kind"] == ImpactShape.Kind.CIRCLE:
+		upgrade["radius"] = upgrade.get("radius", base["shape"]["radius"])
+	return upgrade
+
+
+## Learned ranks carry the active upgrade. Durable knowledge remains a menu/save concern.
+static func learned_upgrade(skill_id: StringName, learned: Dictionary) -> Dictionary:
+	if learned.is_empty():
+		return {}
+	var upgrade := upgrade_for_skill(skill_id)
+	if upgrade.is_empty() or learned.get(String(upgrade["id"])) != 1:
+		return {}
+	upgrade["cooldown_delta_ticks"] = V101SkillCatalog.find(upgrade["id"]).cooldown_delta_ticks
+	return upgrade

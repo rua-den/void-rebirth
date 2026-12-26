@@ -31,6 +31,10 @@ class ActiveSpec extends RefCounted:
 	var split_pre_def_total: bool = false
 	var stop_on_invalid_original_target: bool = false
 	var freeze_projectile_heading: bool = false
+	var area_shape: ImpactShape
+	var max_targets: int = 1
+	var lunge_ticks: int = 0
+	var statuses: Array[StatusDef] = []
 
 
 class PrimaryPercent extends RefCounted:
@@ -127,6 +131,17 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 		return null
 	var action: ActionDef
 	match family:
+		&"saber":
+			action = _new_action(family, false, 45.0, 9000, 14, 33, 33)
+			_set_area(action, ImpactShape.cone(Vector2.ZERO, Vector2.RIGHT, 45.0, 70.0), 3)
+			action.mastery_splash_primary = true
+		&"hammer":
+			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"claws":
+			action = _new_action(family, false, 32.0, 3500, 6, 30, 30)
+			action.impact_offsets = [6, 12, 18]
+			action.stop_on_invalid_original_target = true
+			action.mastery_splash_primary = true
 		&"sword", &"wand":
 			action = _w1_action(family, 0)
 		&"slingshot":
@@ -145,8 +160,9 @@ static func active_spec(family: StringName, diag: ValidationResult) -> ActiveSpe
 		return null
 	var spec := ActiveSpec.new()
 	spec.family = family
-	if V101W1BattleContent.FAMILIES.has(family):
-		var action := _w1_action(family, 1)
+	if V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(family) or V101W1BattleContent.FAMILIES.has(family):
+		var action := (_rank_i_active(family) if V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(family)
+			else _w1_action(family, 1))
 		spec.action_id = action.action_id
 		spec.damage_channel = action.damage_channel
 		spec.delivery = action.delivery_kind
@@ -155,6 +171,10 @@ static func active_spec(family: StringName, diag: ValidationResult) -> ActiveSpe
 		spec.cooldown_ticks = action.cooldown_ticks
 		spec.impact_ticks = [action.windup_ticks]
 		spec.end_tick = action.windup_ticks + action.recovery_ticks
+		spec.area_shape = action.area_shape
+		spec.max_targets = maxi(1, action.area_max_targets)
+		spec.lunge_ticks = action.lunge_ticks
+		spec.statuses = action.statuses
 		return spec
 	spec.action_id = V101W2TrialWeaponDefinitions.active_id(family)
 	spec.damage_channel = DamageRequest.PHYSICAL
@@ -198,7 +218,9 @@ static func active_action(family: StringName, diag: ValidationResult) -> ActionD
 			"Shared effective-attribute damage and any required aggregate split/strict target plan must be bound.")
 		return null
 	var action: ActionDef
-	if V101W1BattleContent.FAMILIES.has(family):
+	if V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(family):
+		action = _rank_i_active(family)
+	elif V101W1BattleContent.FAMILIES.has(family):
 		action = _w1_action(family, 1)
 	else:
 		action = _new_action(family, true, spec.range_units, spec.basis_points,
@@ -228,6 +250,13 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 	var combat: Array[TypedStatContribution] = []
 	var primary: Array[PrimaryPercent] = []
 	match family:
+		&"hammer":
+			combat = [TypedStatContribution.create(source, StatRegistry.PHYSICAL_DEF, StatRegistry.PERCENT_BPS, 800)]
+		&"saber", &"claws":
+			# These supported families can resolve a primary snapshot without a static contribution.
+			var out := EquippedPassive.new()
+			out._source_id = source
+			return out
 		&"sword", &"wand":
 			combat.assign(V101W1BattleContent.family_passives()[family])
 			source = combat[0].source_id
@@ -301,8 +330,8 @@ static func compile_passive_group(source: StringName, combat: Array[TypedStatCon
 
 
 static func _known_family(family: StringName, diag: ValidationResult) -> bool:
-	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
-		diag.add(ValidationResult.CODE_UNKNOWN_KIND, String(family), "trial_family", "Expected a Base trial family.")
+	if not V101ItemTemplate.supports_weapon_family(family):
+		diag.add(ValidationResult.CODE_UNKNOWN_KIND, String(family), "weapon_family", "Expected a supported weapon family.")
 		return false
 	return diag.is_valid()
 
@@ -335,3 +364,28 @@ static func _set_sling_flight(action: ActionDef) -> void:
 	action.projectile_speed_units_s = _SLING_SPEED
 	action.projectile_hit_radius = _SLING_RADIUS
 	action.projectile_expiry_ticks = _SLING_TTL
+
+
+static func _rank_i_active(family: StringName) -> ActionDef:
+	var action: ActionDef
+	match family:
+		&"saber":
+			action = _new_action(family, true, 60.0, 15000, 14, 36, 240)
+			_set_area(action, ImpactShape.cone(Vector2.ZERO, Vector2.RIGHT, 60.0, 120.0), 5)
+		&"hammer":
+			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
+			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
+			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"claws":
+			action = _new_action(family, true, 120.0, 20000, 14, 34, 300)
+			action.lunge_ticks = 10
+			action.lunge_contact_units = 32.0
+	return action
+
+
+static func _set_area(action: ActionDef, shape: ImpactShape, max_targets: int) -> void:
+	action.delivery_kind = ActionDef.INSTANT
+	action.area_shape = shape
+	action.area_center_source = true
+	action.area_max_targets = max_targets
+	action.area_locks_movement = true

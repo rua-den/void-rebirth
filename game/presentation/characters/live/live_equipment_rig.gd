@@ -204,7 +204,7 @@ func apply_looks(looks: Dictionary) -> void:
     var w2 := W2WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot)
     _exact_w2_weapon = w2 != null
     var registered := W2WeaponLooks.registered_trial(w2)
-    _apply_gloves(registered if w2 != null and w2.family_id == &"gloves" else {})
+    _apply_gloves(registered if w2 != null and w2.family_id in [&"gloves", &"claws"] else {})
     _apply_slingshot(registered if w2 != null and w2.family_id == &"slingshot" else {})
     if _glove_pair_bound or _slingshot_bound:
         _apply_registered_weapon(&"", {})

@@ -49,7 +49,7 @@ static func _next_level(row: Dictionary, table: LevelingTable) -> Dictionary:
 
 ## The held family's first unpaid mastery milestone (MilestoneRules pays on the stored bank).
 static func _next_mastery(row: Dictionary, family: StringName) -> Dictionary:
-	if not V101ItemTemplate.TRIAL_FAMILIES.has(family):
+	if not V101ItemTemplate.supports_weapon_family(family):
 		return {}
 	var bank := int(row.get("mastery_by_family", {}).get(String(family), 0))
 	var owned: Array = row.get("collection", {}).get("milestones", [])

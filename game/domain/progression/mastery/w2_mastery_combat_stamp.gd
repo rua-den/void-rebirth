@@ -32,12 +32,14 @@ func equals(other: W2MasteryCombatStamp) -> bool:
 
 
 func valid_for(primary: EffectivePrimarySnapshot, character_level: int) -> bool:
-	return (primary != null and primary.family_id() == _family_id and V101ItemTemplate.TRIAL_FAMILIES.has(_family_id)
+	return (primary != null and primary.family_id() == _family_id and V101ItemTemplate.supports_weapon_family(_family_id)
 		and character_level >= 1 and character_level <= V101WeaponMasteryRules.MAX_MASTERY_LEVEL
 		and _effective_level >= 0 and _effective_level <= character_level)
 
 
 func qualifies_for(definition: ActionDef) -> bool:
-	return (definition != null and definition.area_shape == null and definition.impact_offsets.is_empty()
+	return (definition != null
+		and ((definition.area_shape == null and definition.impact_offsets.is_empty())
+			or (definition.mastery_splash_primary and definition.area_zone_duration_ticks == 0))
 		and V101WeaponMasteryRules.normal_splash_eligible(
 			_family_id, _effective_level, definition.origin_family_id, definition.category, false))

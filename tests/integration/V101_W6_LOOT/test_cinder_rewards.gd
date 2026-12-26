@@ -32,7 +32,7 @@ func test_tier_two_pool_weights_and_rank_eligibility() -> void:
 	assert_eq(ticket_slots.size(), 122)
 	assert_eq(observed, {&"weapon": 30, &"helmet": 10, &"chest": 24, &"pants": 20,
 		&"gloves": 10, &"boots": 10, &"necklace": 9, &"ring": 9})
-	assert_eq(weapon_families.size(), 5)
+	assert_eq(weapon_families.size(), V101ItemTemplate.weapon_families().size())
 	assert_eq(Rewards.drop_chance_bps(Rewards.SMALL, true), 300)
 	assert_eq(Rewards.drop_chance_bps(Rewards.LARGE, true), 600)
 	assert_eq(Rewards.drop_chance_bps(Rewards.ELITE, true), 10000)
@@ -75,7 +75,7 @@ func test_real_farm_first_ordinary_offer_is_bronze_tier_two() -> void:
 func test_real_ember_khan_kill_and_rematch_credit_first_clear_only_once() -> void:
 	if not _guard():
 		return
-	var game := _cinder_frontier(5)
+	var game := _cinder_frontier(23)
 	assert_true(game.select_area(AREA).accepted)
 	_start(game)
 	assert_true(_win_until(game, func() -> bool: return _boss_clears(game) == 1, 600))
@@ -91,7 +91,7 @@ func test_real_ember_khan_kill_and_rematch_credit_first_clear_only_once() -> voi
 	assert_eq(_chests(game).count(CHEST), 1)
 	assert_true(_open_chest(game).accepted, game.last_message)
 	var weapon: StringName = game._v101.inventory_ids().back()
-	assert_eq(game._v101.item(weapon).template_id(), Cinder.template_id(&"sword"))
+	assert_eq(game._v101.item(weapon).template_id(), Cinder.template_id(&"saber"))
 	assert_true(game.equip(String(weapon), game._v101.revision()).accepted)
 	game = _ranked_reopen(game)
 	assert_eq(game._v101.equipped_items().get(&"weapon"), weapon)

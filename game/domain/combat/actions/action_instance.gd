@@ -24,6 +24,9 @@ var impact_ticks: Array[int] = []
 var next_impact_index: int = 0
 ## Detached child ordinal; zero is also the historical single impact.
 var impact_index: int = 0
+var lunge_origin: Vector2 = Vector2.ZERO
+var lunge_endpoint: Vector2 = Vector2.ZERO
+var lunge_duration_ticks: int = 0
 var release_origin: Vector2 = Vector2.ZERO
 var release_target: Vector2 = Vector2.ZERO
 ## On an opted-in parent, the first valid aim direction; also copied to its children.
@@ -67,6 +70,9 @@ func duplicate_instance() -> ActionInstance:
 		copy.impact_ticks.make_read_only()
 	copy.next_impact_index = next_impact_index
 	copy.impact_index = impact_index
+	copy.lunge_origin = lunge_origin
+	copy.lunge_endpoint = lunge_endpoint
+	copy.lunge_duration_ticks = lunge_duration_ticks
 	copy.release_origin = release_origin
 	copy.release_target = release_target
 	copy.frozen_heading = frozen_heading

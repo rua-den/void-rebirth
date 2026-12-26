@@ -21,6 +21,7 @@ const FAMILY_CLASSES: Dictionary = {
 	&"dagger": &"assassin", &"curved_sword": &"assassin", &"dual_blades": &"assassin",
 }
 const TRIAL_FAMILIES: Array[StringName] = [&"sword", &"slingshot", &"wand", &"gloves", &"dagger"]
+const RANK_I_WEAPON_FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws"]
 const CLASSES: Array[StringName] = [&"base", &"warrior", &"archer", &"wizard", &"brawler", &"assassin"]
 
 var template_id: StringName = &""
@@ -41,6 +42,26 @@ var affix_pool_id: StringName = &""
 var affix_rules: Array[ItemRollRule] = []
 var visual_key: StringName = &""
 var icon_key: StringName = &""
+
+
+static func weapon_families() -> Array[StringName]:
+	var families := TRIAL_FAMILIES.duplicate()
+	families.append_array(RANK_I_WEAPON_FAMILIES)
+	return families
+
+
+static func supports_weapon_family(family: StringName) -> bool:
+	return TRIAL_FAMILIES.has(family) or RANK_I_WEAPON_FAMILIES.has(family)
+
+
+static func is_weapon_family_eligible(family: StringName, class_id: StringName,
+		rank_id: StringName) -> bool:
+	match rank_id:
+		&"base":
+			return class_id == &"base" and TRIAL_FAMILIES.has(family)
+		&"rank_1":
+			return supports_weapon_family(family) and FAMILY_CLASSES[family] == class_id
+	return false
 
 
 static func valid_id(id: StringName) -> bool:
@@ -143,10 +164,10 @@ func is_eligible(class_id: StringName, rank_id: StringName, level: int) -> bool:
 	if rank_id == &"base":
 		if class_id != &"base" or level > 30 or min_class_rank != &"base":
 			return false
-		return slot_id != &"weapon" or TRIAL_FAMILIES.has(weapon_family_id)
+		return slot_id != &"weapon" or is_weapon_family_eligible(weapon_family_id, class_id, rank_id)
 	if rank_id != &"rank_1" or class_id == &"base" or level < 30 or level > 80:
 		return false
-	return slot_id != &"weapon" or FAMILY_CLASSES.get(weapon_family_id) == class_id
+	return slot_id != &"weapon" or is_weapon_family_eligible(weapon_family_id, class_id, rank_id)
 
 ## Called once when importing a validated authored catalog into an owner.
 ## No reference to the caller's arrays or roll-rule objects is retained.

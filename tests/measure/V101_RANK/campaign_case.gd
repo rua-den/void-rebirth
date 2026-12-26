@@ -92,7 +92,8 @@ func _described_stats(game: MvpGame) -> Dictionary:
 
 
 func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool,
-		gear_variant: StringName = &"default") -> MvpGame:
+		gear_variant: StringName = &"default", family_override: StringName = &"",
+		capstone_trial: bool = false) -> MvpGame:
 	var before_promotion := area == 3
 	var rank := AttributeAllocation.BASE if before_promotion else AttributeAllocation.RANK_1
 	var profession := &"base" if before_promotion else job
@@ -118,6 +119,11 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 		row.world_progress.areas[id] = {"next_wave": 21, "cleared": true, "boss_clears": 1}
 		if not row.world_progress.area_unlocks.has(id):
 			row.world_progress.area_unlocks.append(id)
+	if capstone_trial:
+		previous.append("area_06")
+		if not row.world_progress.area_unlocks.has("area_06"):
+			row.world_progress.area_unlocks.append("area_06")
+		row.world_progress.areas.area_06 = {"next_wave": 21, "cleared": true, "boss_clears": 1}
 	var earned := AttributeAllocation.earned_for(level, rank)
 	row.earned_attribute_points = earned
 	row.unspent_attribute_points = earned
@@ -125,13 +131,17 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 	# Midpoint A05 vs A06 enters with the same lawful skill budget. A06 has one
 	# additional first-clear SP; leave it unspent, not invented on the A05 hero.
 	# Other bands and historical A03–A05 fixture allocations are unchanged.
-	var reserve_for_comparison := 1 if area == 6 and level == 55 else 0
+	var reserve_for_comparison := 3 if capstone_trial else (1 if area == 6 and level == 55 else 0)
 	if not naked:
 		var primary := floori(earned * 0.5)
 		row.attribute_allocations = {"str": 0, "agi": 0, "int": 0, "vit": earned - primary}
-		row.attribute_allocations[PRIMARY[job]] = primary
+		var attribute: String = OS.get_environment("W9_PRIMARY")
+		if attribute == "":
+			attribute = PRIMARY[job]
+		assert_true(attribute in ["str", "agi", "int"], "W9_PRIMARY selects STR, AGI or INT.")
+		row.attribute_allocations[attribute] = primary
 		row.unspent_attribute_points = 0
-		var family: StringName = CAREERS[job]
+		var family: StringName = CAREERS[job] if family_override == &"" else family_override
 		# Retain only mastery an unboosted single-family character's prior kill XP could supply.
 		var prior_xp := 0
 		for completed: int in range(1, level):
@@ -144,10 +154,15 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 		for base: SkillNodeDef in tree:
 			if base.row != 1 or not V101SkillCombatCatalog.has_definition(base.skill_id):
 				continue
-			if branch == &"" or base.synergy_family_id == family:
+			if branch == &"" or base.synergy_family_id == CAREERS[job]:
 				branch = base.branch_id
-			if base.synergy_family_id == family:
+			if base.synergy_family_id == CAREERS[job]:
 				break
+		if capstone_trial:
+			var upgrade := _capstone(profession)
+			if upgrade == null:
+				return null
+			branch = upgrade.branch_id
 		for node: SkillNodeDef in tree:
 			if not V101SkillCombatCatalog.has_definition(node.skill_id) or node.branch_id != branch:
 				continue
@@ -215,3 +230,11 @@ func _prepare(job: StringName, level: int, area: int, run_seed: int, naked: bool
 	if not saved.succeeded():
 		return null
 	return _reopen()
+
+
+func _capstone(profession: StringName) -> SkillNodeDef:
+	for node: SkillNodeDef in V101SkillCatalog.for_class(profession):
+		if V101SkillCombatCatalog.is_live_capstone(node):
+			return node
+	fail_test("A capstone rematch requires a live capstone in " + String(profession))
+	return null

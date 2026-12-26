@@ -100,7 +100,8 @@ const SKILL_CUES: Dictionary = {
 const HEAVY_ACTIONS: Array[StringName] = [&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring",
 	&"wizard_fireball", &"wizard_arcane_nova", &"archer_piercing_shot", &"archer_heavy_bolt"]
 ## Player hit cue by the weapon family that committed the attack.
-const FAMILY_CUES: Dictionary = {&"sword": &"sword_slash", &"wand": &"mage_bolt", &"gloves": &"punch",
+const FAMILY_CUES: Dictionary = {&"saber": &"sword_slash", &"hammer": &"punch", &"claws": &"dagger_stab",
+	&"sword": &"sword_slash", &"wand": &"mage_bolt", &"gloves": &"punch",
 	&"dagger": &"dagger_stab", &"slingshot": &"slingshot"}
 ## Areas past the third reuse the three combat tracks.
 const AREA_MUSIC: Dictionary = {&"area_01": &"area_01", &"area_02": &"area_02", &"area_03": &"area_03",

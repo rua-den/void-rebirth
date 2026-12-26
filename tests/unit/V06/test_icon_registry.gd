@@ -80,7 +80,7 @@ func test_each_family_has_a_distinct_weapon_glyph() -> void:
 		assert_false(seen.has(path), "%s has its own glyph" % family)
 		seen[path] = true
 
-func test_runtime_icon_paths_cover_all_49_preferred_icons() -> void:
+func test_runtime_icon_paths_cover_preferred_icons_and_rank_i_atlas() -> void:
 	var ids := ["attr_str", "attr_agi", "attr_vit", "attr_int", "points", "hp", "exp", "sword",
 		"staff", "speed", "enemy", "boss", "warning", "role_normal", "role_active", "role_passive",
 		"bag", "equip", "discard", "play", "pause", "retry", "leave", "lock", "currency_gold", "currency_cogs"]
@@ -89,16 +89,22 @@ func test_runtime_icon_paths_cover_all_49_preferred_icons() -> void:
 	for family: String in Registry.FAMILIES:
 		for role: String in Registry.ROLES:
 			ids.append(Registry.skill_id(StringName(family), StringName(role)))
-	assert_eq(ids.size(), 49)
+	assert_eq(ids.size(), 58)
 	for id: String in ids:
-		assert_eq(Registry.resolve_path(id), "%s/%s.png" % [Registry.ICON_DIR, id])
+		var family := StringName(id.get_slice("_", 1))
+		if id.begins_with("skill_") and family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
+			assert_eq(Registry.resolve_path(id), V101TierArt.icon(V101TierArt.weapon(V101TierArt.weapon_id(family, 2))).resource_path)
+		else:
+			assert_eq(Registry.resolve_path(id), "%s/%s.png" % [Registry.ICON_DIR, id])
 		assert_not_null(Registry.texture(id), id)
 
 
 func test_weapon_family_glyph_is_exact_pack_texture_not_a_stat_motif() -> void:
 	for family: String in Registry.FAMILIES:
 		var id := StringName(family)
-		var entry := PackPopup.View._typed_look({"template_id": V101W2WeaponVisuals.trial_template_id(id), "tier": 1}, "weapon")
+		var tier := 2 if id in V101ItemTemplate.RANK_I_WEAPON_FAMILIES else 1
+		var template := V101RustEquipmentContent.template_id(id, false, tier) if tier == 2 else V101W2WeaponVisuals.trial_template_id(id)
+		var entry := PackPopup.View._typed_look({"template_id": template, "tier": tier}, "weapon")
 		var gear: Control = GearIcon.create(entry, 32.0)
 		add_child_autofree(gear)
 		var pack_texture: Texture2D = gear.registered_icon_texture()

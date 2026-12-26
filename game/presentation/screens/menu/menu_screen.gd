@@ -602,7 +602,7 @@ static func _equipped_weapon_row(widgets: Widgets, model: Dictionary) -> Control
 	var weapon_name := widgets.styled_label(SkillFacts.family_name(family), &"BodyLabel")
 	weapon_name.name = "WeaponName"
 	row.add_child(weapon_name)
-	if V101ItemTemplate.TRIAL_FAMILIES.has(family):
+	if V101ItemTemplate.supports_weapon_family(family):
 		var facts := SkillFacts.for_family(family)
 		for role: StringName in [&"normal", &"active", &"passive"]:
 			var entry: Dictionary = facts[String(role)]

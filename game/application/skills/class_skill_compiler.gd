@@ -45,9 +45,9 @@ static func has_live_definition(skill_id: StringName) -> bool:
 
 
 static func compile(class_id: StringName, skill_id: StringName, rank: int,
-		equipped_family: StringName) -> Compiled:
+		equipped_family: StringName, learned: Dictionary = {}) -> Compiled:
 	return compile_definition(V101SkillCatalog.find(skill_id),
-		V101SkillCombatCatalog.definition(skill_id), class_id, rank, equipped_family)
+		V101SkillCombatCatalog.definition(skill_id), class_id, rank, equipped_family, learned)
 
 
 ## The same for an explicit tree node and combat row, so a data-only variant needs no code.
@@ -55,7 +55,7 @@ static func compile(class_id: StringName, skill_id: StringName, rank: int,
 ## active needs a family of its class: a learned passive applies with any weapon or none
 ## (V101-D22), and synergy never touches it (V101-D65).
 static func compile_definition(node: SkillNodeDef, definition: Dictionary, class_id: StringName,
-		rank: int, equipped_family: StringName) -> Compiled:
+		rank: int, equipped_family: StringName, learned: Dictionary = {}) -> Compiled:
 	if node == null:
 		return _rejected(UNKNOWN_SKILL)
 	if node.class_id != class_id:
@@ -80,7 +80,7 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 		return _self_action(node, definition, rank, equipped_family)
 	if delivery != ActionDef.INSTANT:
 		return _rejected(UNSUPPORTED_DELIVERY)
-	return _area_action(node, definition, rank, equipped_family)
+	return _area_action(node, definition, rank, equipped_family, learned)
 
 
 ## V101-D65: the rank's entry of `values`, raised while the branch family is equipped.
@@ -108,8 +108,9 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 	return out
 
 
+@warning_ignore("integer_division")
 static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
-		equipped_family: StringName) -> Compiled:
+		equipped_family: StringName, learned: Dictionary) -> Compiled:
 	if not _is_area_row(definition, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
 	var coefficients: Array = definition["coefficient_bps"]
@@ -118,8 +119,19 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	if shape == null:
 		return _rejected(INVALID_DEFINITION)
 	var action := _class_action(node, definition, ActionDef.INSTANT, equipped_family)
+	var upgrade := V101SkillCombatCatalog.learned_upgrade(node.skill_id, learned)
+	if not upgrade.is_empty():
+		impacts = upgrade["impacts"]
+		if upgrade.has("radius"):
+			shape.radius = upgrade["radius"]
+		action.recovery_ticks = int(upgrade["end_tick"]) - action.windup_ticks
+		action.cooldown_ticks += upgrade["cooldown_delta_ticks"]
+		if upgrade.has("final_stun_ticks"):
+			action.final_impact_statuses.append(StatusDef.create(StatusDef.STUN, 0, upgrade["final_stun_ticks"]))
 	action.damage_channel = definition["channel"]
 	action.coefficient_bps = synergy_value(node, coefficients, rank, equipped_family)
+	if upgrade.has("coefficient_multiplier_bps"):
+		action.coefficient_bps = action.coefficient_bps * int(upgrade["coefficient_multiplier_bps"]) / StatRegistry.BPS
 	if impacts.size() > 1:
 		action.impact_offsets.assign(impacts)
 	action.area_shape = shape

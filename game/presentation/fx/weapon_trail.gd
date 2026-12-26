@@ -9,7 +9,8 @@ const SAMPLES: int = 14
 const LIFE: float = 0.13
 ## Tip speed in pixels per second below which a strike leaves no ribbon.
 const MIN_SPEED: float = 420.0
-const COLORS: Dictionary = {&"sword": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
+const COLORS: Dictionary = {&"saber": Color("7ee9e2"), &"hammer": Color("f3b55e"), &"claws": Color("ff885c"),
+	&"sword": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
 const _FIST_HALF: float = 7.0
 
 var family: StringName = &""
@@ -76,8 +77,8 @@ func _process(delta: float) -> void:
 	var to_here := get_global_transform().affine_inverse()
 	var hand: Vector2 = to_here * weapon.global_position
 	var tip: Vector2 = hand
-	if family != &"gloves":
-		tip = to_here * weapon.to_global(Vector2(118.0 if family == &"sword" else 62.0, 0.0))
+	if family not in [&"gloves", &"claws"]:
+		tip = to_here * weapon.to_global(Vector2(118.0 if family in [&"sword", &"saber", &"hammer"] else 62.0, 0.0))
 	var fast: bool = _tips.is_empty() or tip.distance_to(_tips[-1]) > MIN_SPEED * delta
 	if not fast:
 		return
@@ -103,7 +104,7 @@ func _draw() -> void:
 		var inner1: Vector2 = _hands[i + 1].lerp(_tips[i + 1], 0.62)
 		var outer0: Vector2 = _tips[i]
 		var outer1: Vector2 = _tips[i + 1]
-		if family == &"gloves":
+		if family in [&"gloves", &"claws"]:
 			var across: Vector2 = (outer1 - outer0).normalized().orthogonal() * _FIST_HALF
 			inner0 -= across * (1.0 - _ages[i] / LIFE)
 			inner1 -= across * (1.0 - _ages[i + 1] / LIFE)

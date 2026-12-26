@@ -1,7 +1,7 @@
 class_name V101CinderEquipmentContent
 extends RefCounted
-## Area 04's Tier II equipment reuses the five enabled weapon families and
-## the existing wearable slots. Chest and pants get twice their stock weight.
+## Area 04's Tier II equipment shares the frontier weapon and wearable pools.
+## Chest and pants get twice their stock weight.
 
 const TIER: int = V101TierTwoEquipmentContent.TIER
 const LEVEL: int = V101TierTwoEquipmentContent.LEVEL
@@ -14,6 +14,7 @@ const _NAMES: Dictionary = {
 	&"chest": "Cinderforged Plate", &"pants": "Ashguard Greaves",
 	&"wear_gloves": "Ashguard Gauntlets", &"boots": "Ashguard Boots",
 	&"necklace": "Ember Pendant", &"ring": "Coal Band",
+	&"saber": "Cinderforged Saber", &"hammer": "Cinderforged Hammer", &"claws": "Cinderforged Claws",
 }
 
 

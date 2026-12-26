@@ -168,7 +168,8 @@ func test_v2_save_through_start_warden_rank1_and_reopen_keeps_every_old_value() 
 	for key: String in was:
 		if key not in changed:
 			assert_eq(now[key], was[key], key)
-	assert_eq(now.size(), was.size() + 2)
+	assert_eq(now.size(), was.size() + 3)
+	assert_eq(now["known_capstones"], [])
 	assert_eq(now["class_id"], "warrior")
 	assert_eq(now["rank_id"], "rank_1")
 	assert_eq(now["level"], 30)

@@ -16,7 +16,7 @@ const ICON_DIR: String = "res://assets/ui/icons"
 const GENERIC_ID: String = "generic"
 ## Real art outranks vector placeholders.
 const EXTENSIONS: PackedStringArray = ["png", "webp", "svg"]
-const FAMILIES: PackedStringArray = ["sword", "slingshot", "wand", "gloves", "dagger"]
+const FAMILIES: PackedStringArray = ["sword", "slingshot", "wand", "gloves", "dagger", "saber", "hammer", "claws"]
 const ROLES: PackedStringArray = ["normal", "active", "passive"]
 const _MAX_CHAIN: int = 8
 
@@ -101,7 +101,8 @@ static func resolve_path(id: String, exists: Callable = Callable()) -> String:
 				# The shipped icon_weapon_*.svg placeholders only win if no typed art exists.
 				if extension == "svg" and stem.begins_with("icon_weapon_"):
 					var family := StringName(candidate.trim_prefix("weapon_"))
-					var art := GearIcon.trial_family_icon(family)
+					var art := V101TierArt.icon(V101TierArt.weapon(V101TierArt.weapon_id(family, 2))) \
+						if family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES else GearIcon.trial_family_icon(family)
 					if art != null and _has_path(art.resource_path, exists):
 						return art.resource_path
 				var path := "%s/%s.%s" % [ICON_DIR, stem, extension]

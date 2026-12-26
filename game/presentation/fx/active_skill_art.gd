@@ -1,5 +1,5 @@
 extends RefCounted
-## Registered layout for five W2 active families; these values are not combat timings.
+## Registered weapon active layouts; these values are not combat timings.
 ## Only already-projected, typed local-player rows may select a raster cue.
 
 enum Phase { RELEASE, FLIGHT, CONTACT }
@@ -10,7 +10,11 @@ const DAGGER_R02_PATH := ART_DIR + "dagger_r02.png"
 const DAGGER_R02_SIZE := Vector2(384.0, 128.0)
 const CELL_SIZE := Vector2(128.0, 128.0)
 # Input rows: source x, local pivot, uniform scale, presentation frame milliseconds.
+var weapon_tier := 2
 const FAMILIES: Dictionary = {
+	&"saber": {"id": &"w9_saber_active", "max_index": 0, "delivery": ActionDef.INSTANT, Phase.CONTACT: &"sweep"},
+	&"hammer": {"id": &"w9_hammer_active", "max_index": 0, "delivery": ActionDef.INSTANT, Phase.CONTACT: &"ground_hit"},
+	&"claws": {"id": &"w9_claws_active", "max_index": 0, Phase.CONTACT: &"contact"},
 	&"sword": {
 		"id": &"w1_sword_active", "max_index": 0,
 		Phase.CONTACT: [0, Vector2(112, 64), 0.64, [45, 95, 100]],
@@ -300,16 +304,23 @@ func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:
 	elif row.get("type") != SimEvent.PROJECTILE_RELEASED:
 		return null
 	var expected_delivery := ActionDef.PROJECTILE if profile.has(Phase.FLIGHT) else ActionDef.MELEE
-	if not area and row.get("delivery_kind") != expected_delivery:
+	if not area and row.get("delivery_kind") != profile.get("delivery", expected_delivery):
 		return null
 	var label: StringName = [&"release", &"flight", &"contact"][phase]
 	var key := StringName("%s_%s" % [family, label])
+	var tiered := V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(family)
+	if tiered:
+		key = StringName("%s_%d" % [key, weapon_tier])
 	if _cache.has(key):
 		return _cache[key]
 	var atlas: Texture2D
 	# R02 changes only the opening Dagger contact image; keep the same
 	# registered layout and let the sealed R01 handle missing/invalid imports.
-	if family == &"dagger":
+	if tiered:
+		atlas = V101TierArt.effect_texture(family, weapon_tier)
+		if atlas == null:
+			return null
+	elif family == &"dagger":
 		atlas = _load_atlas(DAGGER_R02_PATH)
 		if atlas != null and atlas.get_size() != DAGGER_R02_SIZE:
 			atlas = null
@@ -318,7 +329,7 @@ func cue_for(row: Dictionary, phase: Phase, player_id: int) -> Cue:
 	if atlas == null:
 		_cache[key] = null
 		return null
-	var spec: Array = profile[phase]
+	var spec: Array = V101TierArt.effect(family, weapon_tier)["cues"][profile[phase]] if tiered else profile[phase]
 	var cue := Cue.new()
 	cue.key = key
 	cue.atlas = atlas

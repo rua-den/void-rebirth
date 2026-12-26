@@ -15,7 +15,7 @@ const RESPEC_GOLD_PER_LEVEL: int = 50
 
 const NOT_RANK_1: StringName = &"not_rank_1"
 const INVALID_ROW: StringName = &"invalid_row"
-## V101-D51: save v4 has no field for a known capstone, so none is learned before v5.
+## Only capstones with a shipped upgrade can be learned.
 const CAPSTONE_UNAVAILABLE: StringName = &"capstone_unavailable"
 const UNKNOWN_OPERATION: StringName = &"unknown_operation"
 ## V101-D61: learn and rank up need a skill with a live combat definition.
@@ -52,10 +52,11 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 		LEARN, RANK_UP:
 			var kind := ledger.kind_of(skill_id) # Empty outside the tree: the ledger refuses it.
 			if kind == SkillNodeDef.CAPSTONE:
-				return _rejected(CAPSTONE_UNAVAILABLE)
-			if kind != &"" and not ClassSkillCompiler.has_live_definition(skill_id):
+				if not V101SkillCombatCatalog.is_live_capstone(V101SkillCatalog.find(skill_id)):
+					return _rejected(CAPSTONE_UNAVAILABLE)
+			elif kind != &"" and not ClassSkillCompiler.has_live_definition(skill_id):
 				return _rejected(NOT_AVAILABLE)
-			var spend := ledger.learn(skill_id) if operation == LEARN else ledger.rank_up(skill_id)
+			var spend := ledger.learn(skill_id, skill_books(row)) if operation == LEARN else ledger.rank_up(skill_id)
 			reason = spend.reason
 		SET_SLOT, CLEAR_SLOT:
 			var change := SkillLoadoutRules.set_slot(ledger, slots, slot, skill_id) if operation == SET_SLOT \
@@ -69,6 +70,7 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 	var out := Staged.new()
 	out.row = row.duplicate(true)
 	out.row["learned_skills"] = ledger.learned()
+	out.row[V101ProfileSaveCodec.CAPSTONE_FIELD] = ledger.known_capstones()
 	out.row["skill_points"] = ledger.unspent()
 	out.row["skill_loadout"] = slots
 	return out
@@ -77,6 +79,14 @@ static func stage(row: Dictionary, operation: StringName, skill_id: StringName =
 ## V101-D74: the gold price of a respec at a character level.
 static func respec_cost(level: int) -> int:
 	return RESPEC_GOLD_PER_LEVEL * level
+
+
+## One available first-learn credit per Rank I character. Durable clear proof
+## and persistent knowledge are both part of the same saved row.
+static func skill_books(row: Dictionary) -> int:
+	return int(row.get("rank_id") == String(AttributeAllocation.RANK_1)
+		and row.get(V101ProfileSaveCodec.CAPSTONE_FIELD, []).is_empty()
+		and V101ProfileSaveCodec.has_skill_book_credit(row["world_progress"]))
 
 
 ## Every learned skill is refunded, with or without a combat definition. The price comes
@@ -105,13 +115,14 @@ static func _respec(row: Dictionary, ledger: SkillPointLedger) -> Staged:
 	return out
 
 
-## V101-D61: the profession's actives and passives with a live combat definition, in tree order.
+## The profession's live actives, passives and capstones in tree order.
 ## Learned ones included; level and gates are the screen's to explain.
 static func available(tree: Array[SkillNodeDef]) -> Array[String]:
 	var ids: Array[String] = []
 	for node: SkillNodeDef in tree:
-		if (node.kind in [SkillNodeDef.ACTIVE, SkillNodeDef.PASSIVE]
-				and ClassSkillCompiler.has_live_definition(node.skill_id)):
+		if ((node.kind in [SkillNodeDef.ACTIVE, SkillNodeDef.PASSIVE]
+				and ClassSkillCompiler.has_live_definition(node.skill_id))
+				or V101SkillCombatCatalog.is_live_capstone(node)):
 			ids.append(String(node.skill_id))
 	return ids
 
@@ -149,7 +160,7 @@ static func _compiled(node: SkillNodeDef, learned: Dictionary, family: StringNam
 	if not learned.has(id) or not ClassSkillCompiler.has_live_definition(node.skill_id):
 		return null
 	var compiled := ClassSkillCompiler.compile_definition(node,
-		V101SkillCombatCatalog.definition(node.skill_id), node.class_id, int(learned[id]), family)
+		V101SkillCombatCatalog.definition(node.skill_id), node.class_id, int(learned[id]), family, learned)
 	if not compiled.accepted:
 		diag.add(compiled.reason, "skills", id, "Learned skill cannot be bound.")
 		return null

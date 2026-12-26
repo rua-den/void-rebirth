@@ -34,8 +34,8 @@ func test_rust_two_tier_offense_pools_and_rank_gates() -> void:
 		assert_eq(tickets.size(), 139)
 		assert_eq(observed, {&"weapon": 60, &"helmet": 10, &"chest": 12, &"pants": 10,
 			&"gloves": 10, &"boots": 10, &"necklace": 9, &"ring": 18})
-		assert_eq(families.size(), 5)
-		for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
+		assert_eq(families.size(), V101ItemTemplate.weapon_families().size())
+		for family: StringName in V101ItemTemplate.weapon_families():
 			var item: V101ItemTemplate = catalog[Rust.template_id(family, false, tier)]
 			var class_id: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
 			assert_false(item.is_eligible(&"base", &"base", 30))

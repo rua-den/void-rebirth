@@ -163,7 +163,7 @@ static func equipped_passives(scope: Scope, banks: Dictionary, equipped_family: 
 ## action. This does not choose a secondary, compute damage, or trigger a hit.
 static func normal_splash_eligible(frozen_origin_family: StringName, mastery_level_at_start: int,
 		equipped_family_at_impact: StringName, category: StringName, is_secondary: bool) -> bool:
-	return (not is_secondary and category == ActionDef.NORMAL and V101ItemTemplate.TRIAL_FAMILIES.has(frozen_origin_family)
+	return (not is_secondary and category == ActionDef.NORMAL and V101ItemTemplate.supports_weapon_family(frozen_origin_family)
 		and frozen_origin_family == equipped_family_at_impact
 		and mastery_level_at_start >= SPLASH_MILESTONE_LEVEL and mastery_level_at_start <= MAX_MASTERY_LEVEL)
 
@@ -201,7 +201,8 @@ static func _validate_banks(scope: Scope, banks: Dictionary, diag: ValidationRes
 static func _can_advance(scope: Scope, family_id: StringName) -> bool:
 	if scope.rank_id == AttributeAllocation.BASE:
 		return V101ItemTemplate.TRIAL_FAMILIES.has(family_id)
-	return family_id == scope.career_family_id
+	var profession: StringName = V101ItemTemplate.FAMILY_CLASSES.get(scope.career_family_id, &"")
+	return V101ItemTemplate.is_weapon_family_eligible(family_id, profession, scope.rank_id)
 
 
 static func _valid_claim(scope: Scope, claim: RewardEntitlementKey) -> bool:

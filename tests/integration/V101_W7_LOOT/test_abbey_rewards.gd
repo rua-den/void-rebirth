@@ -34,7 +34,7 @@ func test_named_magic_defense_pool_uses_one_tier_two_roll_policy() -> void:
 	assert_eq(slots.size(), 119)
 	assert_eq(observed, {&"weapon": 30, &"helmet": 20, &"chest": 12, &"pants": 10,
 		&"gloves": 10, &"boots": 10, &"necklace": 18, &"ring": 9})
-	assert_eq(families.size(), 5)
+	assert_eq(families.size(), V101ItemTemplate.weapon_families().size())
 	assert_eq(Abbey.display_name(Abbey.template_id(&"helmet", true)), "Tideward Helm")
 	assert_eq(Abbey.display_name(Abbey.template_id(&"necklace", true)), "Drowned Rosary")
 	var helm: V101ItemTemplate = catalog[Abbey.template_id(&"helmet", true)]

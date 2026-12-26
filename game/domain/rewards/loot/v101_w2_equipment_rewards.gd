@@ -223,7 +223,10 @@ static func create_frontier_policy(area: StringName, catalog: Dictionary,
 		_:
 			_problem(diag, String(area), "Unknown frontier equipment pool.")
 			return null
-	return _create_policy(V101W2TrialRewardContent.family_weights(), catalog, diag, slots, area, tier)
+	var families := V101W2TrialRewardContent.family_weights()
+	for family: StringName in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
+		families.append(FamilyWeight.create(family, 1))
+	return _create_policy(families, catalog, diag, slots, area, tier)
 
 
 static func _template_id(area: StringName, key: StringName, wearable: bool, tier: int) -> StringName:
@@ -242,13 +245,14 @@ static func _create_policy(ordered: Array[FamilyWeight], catalog: Dictionary,
 	var frontier := frontier_area != &""
 	if diag == null or not diag.is_valid():
 		return null
-	if ordered.is_empty() or ordered.size() > V101ItemTemplate.TRIAL_FAMILIES.size():
-		_problem(diag, "family_weights", "Supply a nonempty ordered Base family pool.")
+	var allowed := V101ItemTemplate.weapon_families() if frontier else V101ItemTemplate.TRIAL_FAMILIES
+	if ordered.is_empty() or ordered.size() > allowed.size():
+		_problem(diag, "family_weights", "Supply a nonempty ordered family pool for this area.")
 		return null
 	var policy := Policy.new()
 	policy._frontier_odds = frontier
 	for row: FamilyWeight in ordered:
-		if (row == null or not V101ItemTemplate.TRIAL_FAMILIES.has(row.family_id)
+		if (row == null or not allowed.has(row.family_id)
 				or policy._templates.has(row.family_id) or row.weight <= 0
 				or row.weight > _MAX_POOL_WEIGHT - policy._total):
 			_problem(diag, "family_weights", "Unknown/duplicate family or unbounded/nonpositive weight.")

@@ -156,8 +156,8 @@ func test_every_ledger_rejection_changes_nothing() -> void:
 	_refused(game, SkillPointLedger.NOT_LEARNED, &"rank_up", &"warrior_whirl")
 	_refused(game, SkillPointLedger.LEVEL_TOO_LOW, &"learn", &"warrior_whirl")
 	_refused(game, SkillPointLedger.BRANCH_SP_TOO_LOW, &"learn", &"warrior_iron_skin")
-	_refused(game, SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE, &"learn", &"warrior_maelstrom")
-	_refused(game, SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE, &"rank_up", &"warrior_maelstrom")
+	_refused(game, SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE, &"learn", &"warrior_endless_rampage")
+	_refused(game, SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE, &"rank_up", &"warrior_endless_rampage")
 	_refused(game, SkillLoadoutTransaction.UNKNOWN_OPERATION, &"forget", &"warrior_war_cry")
 	for ignored: int in 4:
 		_ok(game, &"rank_up", &"warrior_war_cry")
@@ -394,7 +394,7 @@ func test_previous_version_and_promotion_rows_keep_loading() -> void:
 	var old := V2Shape.from_v4(game._v101.snapshot())
 	var decoded := V101ProfileSaveCodec.decode(JSON.stringify(old), catalog)
 	assert_true(decoded["diagnostics"].is_valid(), decoded["diagnostics"].summary())
-	assert_eq(decoded["data"]["save_version"], 4)
+	assert_eq(decoded["data"]["save_version"], 5)
 	assert_true(V101ProfileSaveCodec.validate(game._v101.snapshot(), catalog).is_valid())
 
 

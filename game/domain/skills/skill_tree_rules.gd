@@ -66,7 +66,9 @@ static func _validate_branch_node(node: SkillNodeDef, branches: Dictionary,
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "costs", "Rank costs must match max_rank.")
 	if node.books_required != (SkillNodeDef.CAPSTONE_BOOKS if capped else 0):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "books_required", "Only a capstone uses a book.")
-	if (node.min_character_level != SkillNodeDef.ROW_MIN_LEVEL[node.row - 1]
+	var valid_level := node.min_character_level == SkillNodeDef.ROW_MIN_LEVEL[node.row - 1] \
+		or (capped and node.min_character_level == SkillNodeDef.LIVE_CAPSTONE_LEVEL)
+	if (not valid_level
 			or node.min_branch_sp != SkillNodeDef.ROW_MIN_BRANCH_SP[node.row - 1]):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "gates", "Gates must match the row.")
 

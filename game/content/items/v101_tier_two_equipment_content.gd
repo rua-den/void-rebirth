@@ -33,26 +33,32 @@ static func compile(stock: Dictionary, diag: ValidationResult, prefix: String,
 	if tier not in [TIER, TIER_THREE]:
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "frontier_equipment", "tier", "Only authored Tier II/III frontier pools are admitted.")
 		return rows
-	var ids: Array[StringName] = []
+	var sources: Dictionary[StringName, StringName] = {}
+	var starter_by_class: Dictionary[StringName, StringName] = {}
 	for family: StringName in V101ItemTemplate.TRIAL_FAMILIES:
-		ids.append(V101W2TrialWeaponDefinitions.schema2_template_id(family))
+		var id := V101W2TrialWeaponDefinitions.schema2_template_id(family)
+		sources[family] = id
+		starter_by_class[V101ItemTemplate.FAMILY_CLASSES[family]] = id
 	for slot: StringName in V101W2WearableContent.SLOTS:
-		ids.append(V101W2WearableContent.template_id(slot))
-	for id: StringName in ids:
+		sources[&"wear_gloves" if slot == &"gloves" else slot] = V101W2WearableContent.template_id(slot)
+	for family: StringName in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
+		sources[family] = starter_by_class[V101ItemTemplate.FAMILY_CLASSES[family]]
+	for key: StringName in sources:
+		var id: StringName = sources[key]
 		var source: V101ItemTemplate = stock.get(id)
 		if source == null:
 			diag.add(ValidationResult.CODE_NULL_VALUE, String(id), "tier_two_equipment", "Stock template is required.")
 			return []
 		var item := source.duplicate_template()
-		var wearable := item.slot_id != &"weapon"
-		var key := item.slot_id if wearable else item.weapon_family_id
-		if wearable and key == &"gloves":
-			key = &"wear_gloves"
 		item.template_id = StringName(prefix + String(key))
 		item.tier = tier
 		item.min_character_level = floor_level(tier)
 		item.min_class_rank = &"rank_1"
 		item.class_eligibility.erase(&"base")
+		if V101ItemTemplate.RANK_I_WEAPON_FAMILIES.has(key):
+			item.weapon_family_id = key
+			item.visual_key = StringName("weapon_%s_t%d_%s" % [V101ItemTemplate.FAMILY_CLASSES[key], tier, key])
+			item.icon_key = item.visual_key
 		item.affix_pool_id = StringName(String(item.template_id) + "_affixes")
 		for rules: Array in [item.main_roll_rules, item.affix_rules]:
 			for rule: ItemRollRule in rules:
