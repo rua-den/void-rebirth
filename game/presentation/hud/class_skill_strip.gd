@@ -69,6 +69,8 @@ class Tile extends Control:
 		if state == READY:
 			color = VoidTokens.GOLD_BRIGHT
 		elif state == NO_RESOURCE:
+			# The next line already names the required resource and amount.
+			detail = "Need"
 			color = VoidTokens.DANGER
 		elif state == COOLDOWN:
 			color = VoidTokens.INK
