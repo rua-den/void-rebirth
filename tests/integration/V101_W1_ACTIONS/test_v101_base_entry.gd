@@ -383,7 +383,7 @@ func test_real_stock_menu_and_combat_keep_warrior_and_mage_labels() -> void:
 		assert_eq(game.get_read_model()["selected_character_id"], String(character_id))
 		assert_true(_has_heading(main, expected), "Legacy HP plate retains " + expected)
 		assert_false(_has_heading(main, "Kane"))
-		assert_null(main.find_child("Speed_3", true, false), "Stock HUD retains 1×/2×/4×.")
+		assert_not_null(main.find_child("CycleSpeed", true, false))
 		assert_null(main.find_child("RenderFps", true, false), "Stock HUD does not gain the V2 render readout.")
 		for control_name: String in ["PauseResume", "StopRun", "QuitButton"]:
 			assert_not_null(main.find_child(control_name, true, false), "The stock HUD keeps " + control_name)
@@ -577,23 +577,16 @@ func test_normal_entry_play_speed_pointer_uses_exact_fixed_tick_scales() -> void
 		assert_eq(actual_fps.text, "FPS —", "Production provider reports no rendered FPS in true headless.")
 	var start_scope := [game.session.generation(), game.session.attempt_id(), game.director.run.wave]
 	var committed := _hashes(DEFAULT_V2)
-	var group := main.find_child("SpeedGroup", true, false)
-	assert_not_null(group)
-	if group == null:
+	var button := main.find_child("CycleSpeed", true, false) as Button
+	assert_not_null(button)
+	if button == null:
 		return
-	var choices: Array[String] = []
-	for child: Node in group.get_children():
-		if child is Button:
-			choices.append(child.text)
-	assert_eq(choices, ["1×", "2×", "3×", "4×"])
+	assert_eq(button.text, "1×")
 	for scale: int in [2, 3, 4, 1]:
-		var node_name := "Speed_%d" % scale
-		await _mouse_click(main, node_name)
+		await _mouse_click(main, "CycleSpeed")
 		assert_eq(game.get_read_model()["time_scale"], scale)
 		assert_eq(game.clock().time_scale(), scale)
-		var active := group.get_node_or_null(node_name) as Button
-		if active != null:
-			assert_eq(active.theme_type_variation, &"SelectedButton")
+		assert_eq(button.text, "%d×" % scale)
 		var before := game.snapshot().tick
 		assert_eq(game.clock().advance_frame(CombatConstants.DT), scale)
 		assert_eq(game.snapshot().tick, before + scale, "Speed schedules existing 60 Hz steps.")

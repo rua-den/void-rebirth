@@ -730,10 +730,11 @@ func test_keyboard_only_pack_equip_start_four_times_and_return() -> void:
 	await _send_keyboard_key(KEY_ENTER)
 	assert_eq(game.get_read_model().app_state, "RUNNING")
 	assert_eq(int(game.get_read_model().time_scale), 1)
-	if not await _tab_to("Speed_4"):
+	if not await _tab_to("CycleSpeed"):
 		return
-	await _send_keyboard_key(KEY_ENTER)
-	assert_eq(int(game.get_read_model().time_scale), 4)
+	for scale: int in [2, 3, 4, 1]:
+		await _send_keyboard_key(KEY_ENTER)
+		assert_eq(int(game.get_read_model().time_scale), scale)
 	if not await _tab_to("ReturnToMenu"):
 		return
 	await _send_keyboard_key(KEY_ENTER)

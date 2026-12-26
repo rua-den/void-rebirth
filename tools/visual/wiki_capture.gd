@@ -49,7 +49,8 @@ func _run() -> void:
 	await _shot("07-base-menu-equipped")
 	await _press(main, "StartRun")
 	await _frames(10)
-	await _press(main, "Speed_4")
+	for step in 3:
+		await _press(main, "CycleSpeed")
 	await _seconds(4.0)
 	await _shot("08-battle-early")
 	await _press_when_ready(main, "W2WeaponActive", 6.0)
