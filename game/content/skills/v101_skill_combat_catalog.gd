@@ -189,8 +189,8 @@ const DEFINITIONS: Dictionary = {
 	&"archer_volley": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
-		"coefficient_bps": [7000, 7600, 8200, 8800, 9400],
-		"shape": {"kind": ImpactShape.Kind.LINE, "range_units": 280.0, "width": 48.0},
+		"coefficient_bps": [7000, 7600, 8200, 9400, 11000],
+		"shape": {"kind": ImpactShape.Kind.LINE, "range_units": 330.0, "width": 66.0},
 		"center_source": true, "follow_caster": true, "max_targets": 1,
 		"impacts": [10, 16, 22, 28, 34], "end_tick": 46,
 		"statuses": [],
@@ -246,7 +246,7 @@ const DEFINITIONS: Dictionary = {
 	&"assassin_crescent_flurry": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
-		"coefficient_bps": [10000, 10900, 11800, 12700, 13600],
+		"coefficient_bps": [10000, 10900, 11800, 19600, 24000],
 		"shape": {"kind": ImpactShape.Kind.CONE, "range_units": 55.0, "angle_degrees": 120.0},
 		"center_source": true, "follow_caster": true, "max_targets": 5,
 		"impacts": [12, 24], "end_tick": 36,

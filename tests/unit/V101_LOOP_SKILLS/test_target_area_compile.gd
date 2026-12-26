@@ -95,3 +95,16 @@ func test_speed_passives_add_basis_points_and_duelist_move_speed_stays_fixed() -
 				var fixed := compiled.rows[1]
 				assert_eq([fixed.stat_id, fixed.modifier_kind, fixed.value],
 					[StatRegistry.MOVE_SPEED, StatRegistry.FLAT, 5])
+
+
+func test_volley_and_flurry_scale_at_late_ranks() -> void:
+	var volley := ClassSkillCompiler.compile(&"archer", &"archer_volley", 1, &"slingshot").action
+	var volley_mastered := ClassSkillCompiler.compile(&"archer", &"archer_volley", 5, &"slingshot").action
+	assert_eq([volley.range_units, volley.area_shape.width, volley.resource_cost], [330.0, 66.0, 1800])
+	assert_eq(volley.coefficient_bps, 8050)
+	assert_eq(volley_mastered.coefficient_bps, 12650)
+	var flurry := ClassSkillCompiler.compile(&"assassin", &"assassin_crescent_flurry", 1, &"dagger").action
+	var flurry_mastered := ClassSkillCompiler.compile(&"assassin", &"assassin_crescent_flurry", 5, &"dagger").action
+	assert_eq(flurry.cooldown_ticks, 360)
+	assert_eq(flurry.coefficient_bps, 10000)
+	assert_eq(flurry_mastered.coefficient_bps, 24000)

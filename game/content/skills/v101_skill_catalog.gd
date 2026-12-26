@@ -15,7 +15,7 @@ const TREES: Dictionary = {
 			[&"warrior_seismic_ring", 4500, 720], [&"warrior_fault_line", &"warrior_earthsplitter", 0]],
 	]},
 	&"archer": {"resource_id": &"focus", "core": &"archer_steady_aim", "branches": [
-		[&"hunter", &"slingshot", [&"archer_volley", 3000, 480], &"archer_quick_draw",
+		[&"hunter", &"slingshot", [&"archer_volley", 1800, 480], &"archer_quick_draw",
 			[&"archer_trap", 3500, 720], [&"archer_barbed_trap", &"archer_trap", 0]],
 		[&"ranger", &"bow", [&"archer_piercing_shot", 3500, 540], &"archer_eagle_eye",
 			[&"archer_rain_of_arrows", 5000, 900], [&"archer_storm_of_arrows", &"archer_rain_of_arrows", 0]],
@@ -41,7 +41,7 @@ const TREES: Dictionary = {
 	&"assassin": {"resource_id": &"energy", "core": &"assassin_shadow_instinct", "branches": [
 		[&"shadow", &"dagger", [&"assassin_shadowstep", 3000, 420], &"assassin_backstab",
 			[&"assassin_mark_for_death", 3500, 720], [&"assassin_death_mark", &"assassin_mark_for_death", 0]],
-		[&"duelist", &"curved_sword", [&"assassin_crescent_flurry", 3500, 480], &"assassin_duelists_pace",
+		[&"duelist", &"curved_sword", [&"assassin_crescent_flurry", 3500, 360], &"assassin_duelists_pace",
 			[&"assassin_blade_dance", 5000, 780], [&"assassin_endless_dance", &"assassin_blade_dance", 0]],
 		[&"reaper", &"dual_blades", [&"assassin_fan_of_knives", 3500, 480], &"assassin_reapers_edge",
 			[&"assassin_death_lotus", 5500, 840], [&"assassin_lotus_bloom", &"assassin_death_lotus", 0]],

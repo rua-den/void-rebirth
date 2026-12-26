@@ -33,14 +33,14 @@ const IDS: Dictionary = {
 const ACTIVES: Dictionary = {
 	"warrior_war_cry": [30, 900], "warrior_whirl": [40, 600], "warrior_rending_slash": [30, 480],
 	"warrior_rampage": [50, 1200], "warrior_earthsplitter": [35, 600], "warrior_seismic_ring": [45, 720],
-	"archer_volley": [30, 480], "archer_trap": [35, 720], "archer_piercing_shot": [35, 540],
+	"archer_volley": [18, 480], "archer_trap": [35, 720], "archer_piercing_shot": [35, 540],
 	"archer_rain_of_arrows": [50, 900], "archer_heavy_bolt": [40, 600], "archer_scatter_bolts": [45, 720],
 	"wizard_arcane_barrage": [35, 480], "wizard_arcane_nova": [55, 780], "wizard_fireball": [40, 540],
 	"wizard_frost_nova": [45, 720], "wizard_glyph_of_binding": [40, 660], "wizard_tome_storm": [55, 840],
 	"brawler_rising_dragon": [30, 480], "brawler_hundred_fists": [50, 720], "brawler_iron_rush": [30, 540],
 	"brawler_meteor_fist": [50, 840], "brawler_rend": [30, 480], "brawler_feral_frenzy": [45, 1200],
 	"assassin_shadowstep": [30, 420], "assassin_mark_for_death": [35, 720],
-	"assassin_crescent_flurry": [35, 480], "assassin_blade_dance": [50, 780],
+	"assassin_crescent_flurry": [35, 360], "assassin_blade_dance": [50, 780],
 	"assassin_fan_of_knives": [35, 480], "assassin_death_lotus": [55, 840],
 }
 
