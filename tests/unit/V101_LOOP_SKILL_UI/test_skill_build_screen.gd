@@ -615,3 +615,33 @@ func test_the_open_question_fits_and_closes_when_the_build_changes() -> void:
 		next["revision"] = 9
 		screen.show_build(next)
 		assert_false((_find(screen, "ConfirmRespec") as Button).visible)
+
+
+func test_every_skill_has_a_distinct_cached_badge() -> void:
+	var seen := {}
+	for profession in V101SkillCatalog.class_ids():
+		for skill in V101SkillCatalog.for_class(profession):
+			var badge := Screen.Glyphs.texture(skill.skill_id)
+			assert_not_null(badge, skill.skill_id)
+			if badge == null:
+				continue
+			assert_same(badge, Screen.Glyphs.texture(skill.skill_id))
+			var pixels := badge.get_image().get_data()
+			assert_false(seen.has(pixels), skill.skill_id)
+			seen[pixels] = true
+	assert_eq(seen.size(), 65)
+	assert_null(Screen.Glyphs.texture(&""))
+
+
+func test_selected_card_detail_and_loadout_share_badges() -> void:
+	var screen := await _open(_warrior_50())
+	for i in SLOTTED.size():
+		var id := StringName(SLOTTED[i])
+		screen.select(id)
+		var card := _find(screen, "Card_" + String(id)) as Button
+		var icon := card.get_node("SkillIcon") as TextureRect
+		assert_eq(icon.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_same(icon.texture, Screen.Glyphs.texture(id))
+		assert_same(icon.texture, (_find(screen, "DetailIcon") as TextureRect).texture)
+		assert_same(icon.texture, (_find(screen, "LoadoutIcon%d" % (i + 1)) as TextureRect).texture)
+	assert_same((_find(screen, "CoreIcon") as TextureRect).texture, Screen.Glyphs.texture(&"warrior_iron_will"))
