@@ -383,6 +383,7 @@ func _build_detail() -> Control:
 		_slot_names.append(slot_name)
 		var clear := _widgets._button("Clear", _press_clear.bind(index))
 		clear.name = "ClearSlot%d" % (index + 1)
+		clear.tooltip_text = "Clear Slot 1. If Slot 2 is filled, it moves up to Slot 1." if index == 0 else "Clear Slot 2."
 		clear.custom_minimum_size.y = CLEAR_HEIGHT
 		line.add_child(clear)
 		_clear_buttons.append(clear)

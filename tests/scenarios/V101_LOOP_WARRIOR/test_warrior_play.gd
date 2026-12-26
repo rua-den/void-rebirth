@@ -46,7 +46,7 @@ func test_a_promoted_warrior_learns_slots_casts_and_keeps_the_build() -> void:
 	assert_not_null(strip)
 	if strip == null:
 		return
-	assert_eq([_text("ResourceName"), _text("ResourceAmount")], ["RAGE", "0 / 100"])
+	assert_eq([_text("ResourceName"), _text("ResourceAmount")], ["RAGE  ·  AUTO", "0 / 100"])
 	assert_true(_step_until(func(_r: StepResult) -> bool: return _rage() >= 2000), "no Rage earned")
 	# Earning is proven. Stop it, so the next change of the pool is the cost and nothing else.
 	var pool: ClassActionState = _game.session.host()._scheduler._class_actions[_game.director.player.actor_id]
@@ -110,7 +110,7 @@ func test_archer_runs_without_a_class_action_if_both_slots_are_empty() -> void:
 	await _escape()
 	assert_null(_screen())
 	await _click("StartRun")
-	assert_eq(_text("ResourceName"), "FOCUS")
+	assert_eq(_text("ResourceName"), "FOCUS  ·  AUTO")
 	var casts: Array = []
 	var hits: Array = [0]
 	_step_until(func(result: StepResult) -> bool:

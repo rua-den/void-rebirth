@@ -294,7 +294,11 @@ func test_a_dropped_weapon_active_says_it_was_not_cast() -> void:
 					_game.session.host().actor_state(entry.actor.actor).apply_damage(DamageRequest.create_v101(
 						_game.director.player, entry.actor.actor, StatBlock.create(1, 100000, 0),
 						DamageRequest.PHYSICAL, StatRegistry.BPS))
-		_game.step()
+		# Ready permits a press while the previous action is still finishing.
+		# Inspect the first resolved tick, never a later automatic cast.
+		assert_true(_step_until(func(_result: StepResult) -> bool:
+			return not bool(_game.get_read_model()["w2_weapon_active"]["queued"]), 120),
+			"the manual request must resolve within two seconds")
 		await _refresh_hud()
 		if drop:
 			assert_eq(int(_game.get_read_model()["w2_weapon_active"]["remaining_ticks"]), 0)
