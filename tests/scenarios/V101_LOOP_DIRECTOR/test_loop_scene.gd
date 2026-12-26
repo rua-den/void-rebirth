@@ -278,3 +278,17 @@ func test_view_model_wording_for_each_state() -> void:
 	assert_eq(ViewModel.status(model).text, "Boss rematch")
 	assert_false(ViewModel.status({"app_state": "MENU", "loop": loop}).visible)
 	assert_false(ViewModel.status({"app_state": "RUNNING"}).visible)
+
+
+func test_only_redundant_farm_status_moves_to_wave_plate() -> void:
+	var loop := {"mode": "FARM", "settings": {}, "go_requested": false, "go_available": false}
+	var model := {"app_state": "PLAYING", "run_mode": "FARM", "loop": loop}
+	assert_false(ViewModel.status(model).visible)
+	loop["hint_id"] = "get_stronger"
+	assert_true(ViewModel.status(model).visible)
+	loop["hint_id"] = ""
+	loop["go_available"] = true
+	assert_true(ViewModel.status(model).visible)
+	loop["go_available"] = false
+	loop["go_requested"] = true
+	assert_true(ViewModel.status(model).visible)

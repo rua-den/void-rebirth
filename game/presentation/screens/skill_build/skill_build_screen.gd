@@ -370,7 +370,7 @@ func _build_detail() -> Control:
 		row.add_child(button)
 		_slot_buttons.append(button)
 	_slot_reason = _wrapped(pane, "SlotReason", &"MutedLabel", 17)
-	_label(pane, "SlotsHeading", &"EyebrowLabel").text = "CLASS SLOTS"
+	_label(pane, "SlotsHeading", &"EyebrowLabel").text = "AUTO-CAST  ·  SLOT 1 FIRST"
 	for index: int in SkillLoadoutRules.RANK_1_SLOTS:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 8)
