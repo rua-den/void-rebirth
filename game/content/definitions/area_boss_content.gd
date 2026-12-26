@@ -111,10 +111,10 @@ const _RECORDS: Dictionary = {
 		"actions": {
 			&"v101_gearwright_deploy": {"channel": DamageRequest.PHYSICAL, "windup_ticks": 45,
 				"radius": 66.0, "center_source": true, "summon": {"archetype_id": &"turret", "count": 2,
-					"live_limit": 4, "scale_wave": 20}},
+					"live_limit": 4, "scale_wave": 20, "banks_exposure_bonus": true}},
 			&"v101_gearwright_overheat": {"channel": DamageRequest.PHYSICAL, "coefficient_bps": 18000,
 				"windup_ticks": 60, "radius": 90.0, "center_source": true, "locks_movement": true,
-				"exposed": {"ticks": 150, "damage_taken_bps": 13000, "locks_attacks": true}},
+				"exposed": {"ticks": 150, "bonus_ticks": 60, "damage_taken_bps": 13000, "locks_attacks": true}},
 		},
 		"phases": [
 			{"enter_hp_bps": 10000, "ability": &"v101_gearwright_deploy", "every_ticks": 420, "first_ticks": 1},

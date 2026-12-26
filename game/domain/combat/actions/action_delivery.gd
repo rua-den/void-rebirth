@@ -57,7 +57,7 @@ func centers_before_movement(combatants: Dictionary) -> Dictionary[int, Vector2]
 
 func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		diagnostics: ValidationResult, previous_centers: Dictionary[int, Vector2] = {},
-		committed_family: Callable = Callable()) -> Array[ActionImpact]:
+		committed_family: Callable = Callable(), statuses: Dictionary = {}) -> Array[ActionImpact]:
 	var outcomes: Array[ActionImpact] = []
 	if _generation < 0 or tick < 0 or tick > ActionScheduler.MAX_TICK or (_last_tick >= 0 and tick != _last_tick + 1):
 		diagnostics.add(ActionScheduler.INVALID_TICK, "delivery", "tick", "Expected next host tick.")
@@ -180,14 +180,16 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		var target := _find(victim, combatants)
 		var request := _damage_request(action, victim, target, impact, combatants)
 		var chance: int = _player_critical_chances.get(action.source.actor_id, 0)
+		# The follow-up inherits the original base, before any direct-contact passive or crit.
 		var base_coefficient := request.coefficient_bps
 		var base_amount := request.pre_defense_amount
+		if not impact.zone_pulse:
+			_apply_conditional_damage(action, request, target, statuses.get(victim.actor_id), tick)
 		impact.critical = (chance > 0
 			and critical_roll(_attempt_id, action.sequence, action.impact_index, victim.actor_id) < chance)
 		if impact.critical:
 			_apply_critical(request)
 		impact.damage = target.state.apply_damage(request)
-		# The Lv8 follow-up uses the uncritical primary request.
 		request.coefficient_bps = base_coefficient
 		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
@@ -333,6 +335,7 @@ func _collect_zone_pulses(tick: int, combatants: Dictionary, outcomes: Array[Act
 				var area_hit := ActionImpact.create(pulse, tick)
 				area_hit.contact_target = target.duplicate_ref()
 				area_hit.area_target_order = target_index
+				area_hit.zone_pulse = true
 				outcomes.append(area_hit)
 		if expired:
 			_zones.erase(key)
@@ -493,14 +496,16 @@ func retained_source_count() -> int:
 
 ## An already released shot can remove the selected target before a frozen area lands.
 ## Estimate from current defense without predicting a crit or assuming a frontal block.
-func pending_shot_can_finish(source: ActorRef, target: Combatant) -> bool:
+func pending_shot_can_finish(source: Combatant, target: Combatant, statuses: ActorStatuses, tick: int) -> bool:
 	if _first_contact_flight_count == 0 or target == null:
 		return false
 	for key: Variant in _flights:
 		var flight: ActionFlight = _flights[key]
-		if (flight.action.definition.first_eligible_contact() and flight.action.source.equals(source)
+		if (flight.action.definition.first_eligible_contact() and flight.action.source.equals(source.actor())
 				and flight.action.target.equals(target.actor())):
 			var request := _damage_request(flight.action, target.actor(), target)
+			request.source_position = source.position
+			_apply_conditional_damage(flight.action, request, target, statuses, tick)
 			var stats := target.state.combat_stats()
 			var defense := stats.magic_def if request.damage_channel == DamageRequest.MAGIC else stats.physical_def
 			var amount := request.pre_defense_amount if request.pre_defense_amount >= 0 else (
@@ -665,6 +670,30 @@ static func _apply_critical(request: DamageRequest) -> void:
 		request.coefficient_bps = coefficient
 	else:
 		request.pre_defense_amount = DamageFormula.pre_defense(request.attack, coefficient)
+
+
+static func _apply_conditional_damage(action: ActionInstance, request: DamageRequest,
+		target: Combatant, statuses: ActorStatuses, tick: int) -> void:
+	if action.source_damage_effects.is_empty() or action.detached:
+		return
+	if action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]:
+		return
+	var distance_squared := request.source_position.distance_squared_to(request.victim_position)
+	var bonus := 0
+	for effect: ConditionalSkillEffect in action.source_damage_effects:
+		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick)
+	if bonus == 0:
+		return
+	var multiplier := StatRegistry.BPS + mini(bonus, StatRegistry.MAX_PERCENT_BPS)
+	if request.pre_defense_amount < 0:
+		var coefficient := DamageFormula.pre_defense(request.coefficient_bps, multiplier)
+		if coefficient <= DamageRequest.MAX_COEFFICIENT_BPS:
+			request.coefficient_bps = coefficient
+			return
+		request.pre_defense_amount = DamageFormula.pre_defense(request.attack, coefficient)
+	else:
+		request.pre_defense_amount = DamageFormula.pre_defense(request.pre_defense_amount, multiplier)
+	request.pre_defense_amount = mini(request.pre_defense_amount, DamageRequest.MAX_PRE_DEFENSE_AMOUNT)
 
 
 @warning_ignore("integer_division")

@@ -2,10 +2,11 @@ extends "res://tests/unit/V101_LOOP_WARRIOR/warrior_case.gd"
 ## W3-09: the authored rows equal SKILLS_AND_WEAPONS 5.2, and the numbers they lead to.
 
 const LIVE: Array[StringName] = [&"warrior_war_cry", &"warrior_iron_skin", &"warrior_whirl",
-	&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring", &"warrior_rampage"]
+	&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring", &"warrior_rampage",
+	&"warrior_bloodlust"]
 
 
-func test_exactly_the_seven_live_warrior_skills_have_a_definition() -> void:
+func test_exact_live_skills_have_a_definition() -> void:
 	var ids: Array = V101SkillCombatCatalog.DEFINITIONS.keys().filter(func(id: StringName) -> bool:
 		return V101SkillCatalog.find(id).class_id == &"warrior")
 	ids.sort()
@@ -15,16 +16,16 @@ func test_exactly_the_seven_live_warrior_skills_have_a_definition() -> void:
 	for node: SkillNodeDef in V101SkillCatalog.for_class(&"warrior"):
 		assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), LIVE.has(node.skill_id),
 			String(node.skill_id))
-	var wave5 := [
+	var live := [
 		&"archer_volley", &"archer_piercing_shot", &"archer_heavy_bolt", &"archer_quick_draw",
-		&"archer_reload_drills", &"archer_trap", &"archer_rain_of_arrows",
-		&"wizard_arcane_barrage", &"wizard_fireball", &"wizard_glyph_of_binding", &"wizard_studious",
+		&"archer_reload_drills", &"archer_trap", &"archer_rain_of_arrows", &"archer_scatter_bolts", &"archer_eagle_eye",
+		&"wizard_arcane_barrage", &"wizard_fireball", &"wizard_glyph_of_binding", &"wizard_studious", &"wizard_attunement",
 		&"wizard_arcane_nova", &"wizard_frost_nova", &"wizard_tome_storm",
 		&"assassin_crescent_flurry", &"assassin_fan_of_knives", &"assassin_duelists_pace",
-		&"assassin_death_lotus"]
+		&"assassin_death_lotus", &"assassin_reapers_edge"]
 	for class_id: StringName in [&"archer", &"wizard", &"assassin"]:
 		for node: SkillNodeDef in V101SkillCatalog.for_class(class_id):
-			assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), wave5.has(node.skill_id), String(node.skill_id))
+			assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), live.has(node.skill_id), String(node.skill_id))
 	assert_false(ClassSkillCompiler.has_live_definition(&"nothing"))
 
 

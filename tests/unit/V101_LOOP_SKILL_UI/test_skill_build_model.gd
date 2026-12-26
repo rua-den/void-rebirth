@@ -167,7 +167,7 @@ func test_effect_numbers_come_from_the_combat_catalog() -> void:
 	assert_eq(Model.effect_text(&"warrior_rending_slash", 5),
 		"Rank 5: 220% Physical ATK, 90° cone, 70 range, up to 6 targets; Armor Break -15% Physical DEF for 5s"
 		+ "\nDamage is 15% stronger with a Saber equipped.")
-	assert_eq(Model.effect_text(&"warrior_bloodlust", 1), "")
+	assert_eq(Model.effect_text(&"warrior_tremor", 1), "")
 	assert_eq(Model.effect_text(&"warrior_rampage", 1),
 		"Rank 1: +25% attack speed for 6s; +3 Rage per normal hit while it lasts\nNext rank: +30% attack speed for 6s\nAttack speed bonus is 15% stronger with a Saber equipped.")
 	assert_eq(Model.effect_text(&"brawler_feral_frenzy", 5),
@@ -244,3 +244,23 @@ func test_current_active_shows_the_learned_upgrade_without_mutating_base() -> vo
 	assert_string_contains(active, "110 range")
 	assert_eq(Model.effect_text(&"warrior_whirl", 1), before)
 	assert_string_contains(Model.effect_text(&"brawler_hundred_fists", 1, {"brawler_thousand_fists": 1}), "final stun 0.3s")
+
+
+func test_conditions_and_scatter_explain_how_to_trigger_them() -> void:
+	var hints := {&"warrior_bloodlust": "per 10% missing HP", &"archer_eagle_eye": "150 units",
+		&"wizard_attunement": "Slow or Burn", &"brawler_predator": "50% HP or less",
+		&"assassin_reapers_edge": "30% HP or less"}
+	for id: StringName in hints:
+		var lines := Model.effect_text(id, 1).split("\n")
+		assert_eq(lines.size(), 2, String(id))
+		for line: String in lines:
+			assert_string_contains(line, hints[id])
+		assert_false(Model.effect_text(id, 5).contains("Next rank"))
+	assert_string_contains(Model.effect_text(&"archer_scatter_bolts", 1), "60° cone, 220 range, up to 7 targets")
+
+
+func test_trap_progression_applies_to_impact_and_pulses() -> void:
+	var maxed := Model.effect_text(&"archer_trap", 5)
+	assert_string_contains(maxed, "45% Physical ATK on impact and per pulse")
+	assert_string_contains(maxed, "96 radius at target")
+	assert_string_contains(Model.effect_text(&"archer_trap", 1), "30% damage")

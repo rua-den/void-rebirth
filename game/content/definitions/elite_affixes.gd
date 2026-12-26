@@ -7,9 +7,14 @@ const HASTED: StringName = &"hasted"
 const ARMORED: StringName = &"armored"
 const VAMPIRIC: StringName = &"vampiric"
 const VOLATILE: StringName = &"volatile"
+const RUST_SKIRMISHER: StringName = &"rust_skirmisher"
+const FORGE_BREAKER: StringName = &"forge_breaker"
 
 ## Affixes the uniform draw picks from, in draw order.
 const AFFIX_IDS: Array[StringName] = [HASTED, ARMORED, VAMPIRIC, VOLATILE]
+## Mobile Rust enemies replace two slots. Keeping four slots preserves seeded RNG
+## use, including when an otherwise successful promotion is suppressed by the cap.
+const RUST_MOBILE_AFFIX_IDS: Array[StringName] = [RUST_SKIRMISHER, FORGE_BREAKER, VAMPIRIC, VOLATILE]
 
 ## Explicit: an archetype added later (Totems, Splitter children) is not promoted until listed.
 const ELIGIBLE_ARCHETYPES: Array[StringName] = [&"grunt", &"swarmer", &"brute", &"spitter",
@@ -30,8 +35,15 @@ const VOLATILE_WARNING_TICKS: int = 45
 const VOLATILE_RADIUS: float = 60.0
 const VOLATILE_COEFFICIENT_BPS: int = 15000
 
+const RUST_SKIRMISHER_MOVE_BPS: int = 3500
+const RUST_SKIRMISHER_DEF_FLAT: int = -10
+const FORGE_BREAKER_MOVE_BPS: int = -2500
+const FORGE_BREAKER_ATTACK_BPS: int = 2000
+const FORGE_BREAKER_INTERVAL_BPS: int = 12000
+
 const _NAMES: Dictionary = {HASTED: "Hasted", ARMORED: "Armored",
-	VAMPIRIC: "Vampiric", VOLATILE: "Volatile"}
+	VAMPIRIC: "Vampiric", VOLATILE: "Volatile", RUST_SKIRMISHER: "Rust Skirmisher",
+	FORGE_BREAKER: "Forge Breaker"}
 
 
 static func display_name(affix_id: StringName) -> String:
@@ -52,13 +64,19 @@ static func contributions(affix_id: StringName, area_def_add: int,
 	for stat_id: StringName in [StatRegistry.PHYSICAL_ATK, StatRegistry.MAGIC_ATK]:
 		rows.append(TypedStatContribution.create(&"elite", stat_id,
 			StatRegistry.PERCENT_BPS, ATK_BONUS_BPS))
-	if affix_id == HASTED:
+	var movement: int = {HASTED: HASTED_MOVE_BONUS_BPS,
+		RUST_SKIRMISHER: RUST_SKIRMISHER_MOVE_BPS, FORGE_BREAKER: FORGE_BREAKER_MOVE_BPS}.get(affix_id, 0)
+	if movement != 0:
 		rows.append(TypedStatContribution.create(source, StatRegistry.MOVE_SPEED,
-			StatRegistry.FLAT, roundi(move_speed * HASTED_MOVE_BONUS_BPS / StatRegistry.BPS)))
-	elif affix_id == ARMORED:
+			StatRegistry.FLAT, roundi(move_speed * movement / StatRegistry.BPS)))
+	var defense: int = {ARMORED: ARMORED_BASE_DEF + area_def_add,
+		RUST_SKIRMISHER: RUST_SKIRMISHER_DEF_FLAT}.get(affix_id, 0)
+	if defense != 0:
 		for stat_id: StringName in [StatRegistry.PHYSICAL_DEF, StatRegistry.MAGIC_DEF]:
-			rows.append(TypedStatContribution.create(source, stat_id,
-				StatRegistry.FLAT, ARMORED_BASE_DEF + area_def_add))
+			rows.append(TypedStatContribution.create(source, stat_id, StatRegistry.FLAT, defense))
+	if affix_id == FORGE_BREAKER:
+		for stat_id: StringName in [StatRegistry.PHYSICAL_ATK, StatRegistry.MAGIC_ATK]:
+			rows.append(TypedStatContribution.create(source, stat_id, StatRegistry.PERCENT_BPS, FORGE_BREAKER_ATTACK_BPS))
 	return rows
 
 
@@ -86,7 +104,7 @@ static func death_action(affix_id: StringName, normal: ActionDef) -> ActionDef:
 
 ## Attack interval in ticks, rounded down.
 static func interval_ticks(affix_id: StringName, base_ticks: int) -> int:
-	if affix_id != HASTED:
-		return base_ticks
+	var interval_bps: int = {HASTED: HASTED_INTERVAL_BPS,
+		FORGE_BREAKER: FORGE_BREAKER_INTERVAL_BPS}.get(affix_id, StatRegistry.BPS)
 	@warning_ignore("integer_division")
-	return maxi(1, base_ticks * HASTED_INTERVAL_BPS / StatRegistry.BPS)
+	return maxi(1, base_ticks * interval_bps / StatRegistry.BPS)

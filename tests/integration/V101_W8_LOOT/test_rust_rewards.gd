@@ -331,7 +331,14 @@ func test_gearwright_scripted_turrets_and_phase_chargers_never_credit_kills() ->
 		assert_eq(body.elite_affix, &"")
 		assert_true(game.director.reward_metadata(body.actor.actor).is_empty())
 		assert_true(_strike(game, game._player, body.actor.actor))
+	assert_false(game.get_read_model()["boss"]["overheat_bonus_ready"])
 	game.step()
+	var boss_view: Dictionary = game.get_read_model()["boss"]
+	assert_true(boss_view["overheat_bonus_ready"])
+	assert_eq(boss_view["exposed_ticks"], 0)
+	assert_eq(boss_view["exposed_total_ticks"], 0)
+	boss_view["overheat_bonus_ready"] = false
+	assert_true(game.get_read_model()["boss"]["overheat_bonus_ready"], "Read-model changes do not write into the live encounter.")
 	var bosses := _bodies(game, &"gearwright")
 	assert_eq(bosses.size(), 1)
 	if bosses.size() != 1:
@@ -374,6 +381,7 @@ func test_gearwright_scripted_turrets_and_phase_chargers_never_credit_kills() ->
 	assert_eq(_boss_clears(game), 0)
 	assert_true(_win_until(game, func() -> bool: return _boss_clears(game) == 1, 1200))
 	_assert_boss_reward(_single_boss_receipt())
+	assert_false(game.director.boss_driver.exposure_bonus_ready(), "Boss teardown clears any unspent opening.")
 
 
 func _bodies(game: MvpGame, id: StringName) -> Array[CombatantSnapshot]:

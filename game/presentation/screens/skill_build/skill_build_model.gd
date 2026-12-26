@@ -287,6 +287,8 @@ static func _rank_count(row: Dictionary) -> int:
 
 ## The one number that grows with rank: passive value, damage coefficient or Haste.
 static func _ranked_value(row: Dictionary, rank: int) -> String:
+	if row.has("condition"):
+		return _condition_text(row, rank)
 	if row.has("values"):
 		return _stat_value(row["stats"][0], row["values"][rank - 1])
 	if row.has("coefficient_bps"):
@@ -312,7 +314,27 @@ static func _stat_value(stat: Array, value: int) -> String:
 	return "+%s" % (percent(value) if in_bps else str(value))
 
 
+static func _condition_text(row: Dictionary, rank: int) -> String:
+	var rule: Dictionary = row["condition"]
+	var bonus := percent(row["values"][rank - 1])
+	match rule["kind"]:
+		ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
+			return "+%s attack speed per %s missing HP" % [bonus, percent(rule["threshold_bps"])]
+		ConditionalSkillEffect.Kind.TARGET_MIN_DISTANCE:
+			return "+%s direct damage from %d units or farther" % [bonus, int(rule["distance_units"])]
+		ConditionalSkillEffect.Kind.TARGET_ANY_STATUS:
+			var names := PackedStringArray()
+			for status: StringName in rule["status_ids"]:
+				names.append(_words(String(status)))
+			return "+%s direct damage against targets with %s" % [bonus, " or ".join(names)]
+		ConditionalSkillEffect.Kind.TARGET_MAX_HP:
+			return "+%s direct damage against targets at %s HP or less" % [bonus, percent(rule["threshold_bps"])]
+	return ""
+
+
 static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
+	if row.has("condition"):
+		return _condition_text(row, rank)
 	if row["type"] == V101SkillCombatCatalog.PASSIVE:
 		var grouped: Dictionary = {}
 		var fixed := PackedStringArray()

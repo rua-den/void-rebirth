@@ -249,6 +249,10 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "effective_primary",
 			"Effective-primary admission is reserved for trusted typed player spawns.")
 		return null
+	if not spawn.conditional_effects.is_empty() and (not _typed_attempt or spawn.team != Combatant.Team.PLAYER):
+		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "conditional_effects",
+			"Conditional passive admission requires a trusted typed player spawn.")
+		return null
 	if spawn.w2_mastery != null and (not _typed_attempt or not V101ItemTemplate.valid_id(_character_id)
 			or spawn.character_id != _character_id):
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "w2_mastery",
@@ -297,6 +301,8 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	combatant.state = state
 	combatant.team = spawn.team
 	combatant.critical_chance_bps = spawn.critical_chance_bps if _typed_attempt else 0
+	for effect: ConditionalSkillEffect in spawn.conditional_effects:
+		combatant.conditional_effects.append(effect.duplicate_effect())
 	combatant.definition_id = spawn.definition_id
 	combatant.character_id = spawn.character_id
 	combatant.elite_affix = spawn.elite_affix
@@ -1043,7 +1049,7 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	var releases := _scheduler.finish_tick(_tick, _combatants, diag)
 	var outcomes := _scheduler.take_missed()
 	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
-		_committed_normal_family))
+		_committed_normal_family, _statuses))
 	for action: ActionInstance in releases:
 		if action.definition.area_signal_only or action.definition.area_reports_release:
 			_emit_action_event(result, SimEvent.AREA_UTILITY_RELEASED, action)

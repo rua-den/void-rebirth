@@ -459,10 +459,14 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var exposed: bool = boss_present and bool(boss.get("exposed",false))
 	if exposed:
 		warning = "EXPOSED +30%"
+		if int(boss.get("exposed_total_ticks", 0)) > 150:
+			warning = "EXTENDED " + warning
 		if int(boss.get("exposed_ticks",0)) > 0:
 			# Round up to tenths and change labels only when the display changes.
 			var tenths := ceili(float(boss["exposed_ticks"]) * 10.0 / CombatConstants.TICK_RATE)
 			warning += "  %.1fs" % (tenths / 10.0)
+	elif boss_present and boss.get("overheat_bonus_ready", false):
+		warning = (warning + " · " if not warning.is_empty() else "") + "VENT +1s"
 	if _changed(seen, "boss_name", [boss_name, enraged, warning]) and boss_hp_label != null:
 		boss_hp_label.text = "%s%s%s" % [boss_name.to_upper(),
 			"  ·  " + warning.to_upper() if not warning.is_empty() else "", "  ·  ENRAGED" if enraged else ""]

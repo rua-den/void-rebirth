@@ -127,7 +127,8 @@ func _cast_class_active(scheduler: ActionScheduler, tick: int, delivery: ActionD
 		# next tick while leaving the other slot and manual requests available.
 		if (delivery != null and chosen.area_shape != null and chosen.area_center_source
 				and not chosen.area_follows_caster and chosen.area_shape.kind == ImpactShape.Kind.LINE
-				and delivery.pending_shot_can_finish(_actor, _combatants.get(target.actor_id))):
+				and delivery.pending_shot_can_finish(source, _combatants.get(target.actor_id),
+					_statuses.get(target.actor_id), tick)):
 			if not _line_wait.has(chosen.action_id):
 				_line_wait[chosen.action_id] = tick
 			if tick - _line_wait[chosen.action_id] < MAX_SHOT_WAIT_TICKS:

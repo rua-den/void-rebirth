@@ -132,7 +132,7 @@ func test_every_live_class_action_has_a_cast_recording() -> void:
 			assert_false(digest.is_empty(), id)
 			assert_false(fresh.has(digest), id)
 			fresh[digest] = id
-	assert_eq(fresh.size(), 14)
+	assert_eq(fresh.size(), 15)
 
 
 func test_burn_is_silent_and_crit_is_rate_limited() -> void:

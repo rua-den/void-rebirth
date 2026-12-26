@@ -20,6 +20,8 @@ var _applied_cadence: int = 0
 var _enrage_stacks: int = 0
 var _exposed_from: int = -1
 var _exposed: Dictionary = {}
+var _exposed_ticks: int = 0
+var _exposure_bonus_ready: bool = false
 var _guard_bps: int = 0
 var _guard_ids: Array[StringName] = []
 var _add_counter: int = 0
@@ -48,6 +50,8 @@ func reset() -> void:
 	_enrage_stacks = 0
 	_exposed_from = -1
 	_exposed = {}
+	_exposed_ticks = 0
+	clear_exposure_bonus()
 	_guard_bps = 0
 	_guard_ids = []
 	_add_counter = 0
@@ -74,12 +78,24 @@ func phase() -> int:
 
 
 func is_exposed(tick: int) -> bool:
-	return _exposed_from >= 0 and tick >= _exposed_from and tick < _exposed_from + int(_exposed["ticks"])
+	return _exposed_from >= 0 and tick >= _exposed_from and tick < _exposed_from + _exposed_ticks
 
 
 ## Detached read model; zero before a committed exposure or after expiry.
 func exposed_remaining(tick: int) -> int:
-	return _exposed_from + int(_exposed["ticks"]) - tick if is_exposed(tick) else 0
+	return _exposed_from + _exposed_ticks - tick if is_exposed(tick) else 0
+
+
+func exposed_total(tick: int) -> int:
+	return _exposed_ticks if is_exposed(tick) else 0
+
+
+func exposure_bonus_ready() -> bool:
+	return _exposure_bonus_ready
+
+
+func clear_exposure_bonus() -> void:
+	_exposure_bonus_ready = false
 
 
 ## Returns the adds to schedule now. `actor_of` maps a spawn id to its actor.
@@ -97,6 +113,7 @@ func step(host: SimulationHost, result: StepResult, player: ActorRef, wave: int,
 				support["ally_bps"], support["boss_bps"])
 		return adds
 	_fight_ticks += 1
+	_watch_summon_deaths(result, actor_of)
 	_watch_exposed(result)
 	var phases: Array = _record["phases"]
 	# One hit can cross several thresholds; each phase still enters once, in order.
@@ -248,6 +265,27 @@ func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
 			_guard_ids.append(entry.spawn_id)
 
 
+## Phase 4 has removed dead actors already, but their spawn bindings are retained
+## through this step. Consume the owned identity before a live-cap query prunes it.
+func _watch_summon_deaths(result: StepResult, actor_of: Callable) -> void:
+	for action_id: StringName in _live_summons:
+		var group: Dictionary = _record["actions"][action_id]["summon"]
+		if not group.get("banks_exposure_bonus", false):
+			continue
+		var ids: Array = _live_summons[action_id]
+		for event: SimEvent in result.events:
+			if event.type != SimEvent.ACTOR_DIED or event.tick != result.tick or event.attempt_id != result.attempt_id:
+				continue
+			if event.actor.generation != boss.generation:
+				continue
+			for spawn_id: StringName in ids:
+				var spawned_ref: ActorRef = actor_of.call(spawn_id)
+				if event.actor.equals(spawned_ref):
+					ids.erase(spawn_id)
+					_exposure_bonus_ready = true
+					break
+
+
 func _watch_exposed(result: StepResult) -> void:
 	for event: SimEvent in result.events:
 		if not event.actor.equals(boss):
@@ -259,13 +297,19 @@ func _watch_exposed(result: StepResult) -> void:
 		if exposure.get("locks_attacks", false):
 			# W8: only a real damaging-area release, even a miss, can expose.
 			# Its own impact tick is not yet part of the vulnerability window.
-			if event.type == SimEvent.AREA_UTILITY_RELEASED:
+			if event.type == SimEvent.AREA_UTILITY_RELEASED and _exposed_from != event.tick + 1:
 				_exposed = exposure
 				_exposed_from = event.tick + 1
+				_exposed_ticks = int(exposure["ticks"])
+				var bonus_ticks := int(exposure.get("bonus_ticks", 0))
+				if bonus_ticks > 0 and _exposure_bonus_ready:
+					_exposed_ticks += bonus_ticks
+					clear_exposure_bonus()
 		elif event.type == SimEvent.ACTION_STARTED:
 			# Preserve the previously shipped Quarry timing.
 			_exposed = exposure
 			_exposed_from = event.area_impact_tick
+			_exposed_ticks = int(exposure["ticks"])
 
 
 ## Takes effect from the next tick. Adds returned this step are not registered yet.
@@ -275,7 +319,7 @@ func _update_mitigation(host: SimulationHost, tick: int, actor_of: Callable,
 	var exposure_tick := tick + 1 if locks_attacks else tick
 	var exposed := is_exposed(exposure_tick)
 	if locks_attacks and exposed and exposure_tick == _exposed_from:
-		host.inhibit_actor_attacks(boss, _exposed_from + int(_exposed["ticks"]) - 1)
+		host.inhibit_actor_attacks(boss, _exposed_from + _exposed_ticks - 1)
 	host.set_actor_damage_taken(boss, int(_exposed["damage_taken_bps"]) if exposed else StatRegistry.BPS)
 	var frontal: Dictionary = _record.get("frontal", {})
 	if frontal.is_empty():

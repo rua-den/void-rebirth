@@ -139,6 +139,17 @@ static func passive_rows(tree: Array[SkillNodeDef], learned: Dictionary,
 	return rows
 
 
+## Conditional contributions are bound separately from the permanent stat rows.
+static func passive_conditions(tree: Array[SkillNodeDef], learned: Dictionary,
+		diag: ValidationResult) -> Array[ConditionalSkillEffect]:
+	var conditions: Array[ConditionalSkillEffect] = []
+	for node: SkillNodeDef in tree:
+		if node.kind == SkillNodeDef.PASSIVE:
+			var compiled := _compiled(node, learned, &"", diag)
+			if compiled != null:
+				conditions.append_array(compiled.conditions)
+	return conditions
+
 ## The slotted actives in slot order, compiled for the equipped family (V101-D64).
 static func class_actions(tree: Array[SkillNodeDef], learned: Dictionary, loadout: Array,
 		family: StringName, diag: ValidationResult) -> Array[ActionDef]:

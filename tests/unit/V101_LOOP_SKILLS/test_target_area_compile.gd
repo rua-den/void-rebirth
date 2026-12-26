@@ -61,8 +61,9 @@ func test_invalid_placement_and_zone_data_are_rejected() -> void:
 		assert_eq(_compiled(row).reason, ClassSkillCompiler.INVALID_DEFINITION, str(change))
 
 
-func test_every_wave5_skill_compiles_at_every_rank() -> void:
-	for profession: StringName in [&"wizard", &"archer", &"assassin"]:
+func test_every_ranged_or_assassin_skill_compiles_at_every_rank() -> void:
+	var expected: Dictionary = {&"wizard": 8, &"archer": 9, &"assassin": 5}
+	for profession: StringName in expected:
 		var count := 0
 		for id: StringName in V101SkillCombatCatalog.DEFINITIONS:
 			var node := V101SkillCatalog.find(id)
@@ -72,7 +73,7 @@ func test_every_wave5_skill_compiles_at_every_rank() -> void:
 			for rank: int in range(1, node.max_rank + 1):
 				var compiled := ClassSkillCompiler.compile(profession, id, rank, node.synergy_family_id)
 				assert_true(compiled.accepted, "%s %d: %s" % [id, rank, compiled.reason])
-		assert_eq(count, 4 if profession == &"assassin" else 7)
+		assert_eq(count, expected[profession])
 
 
 func test_speed_passives_add_basis_points_and_duelist_move_speed_stays_fixed() -> void:

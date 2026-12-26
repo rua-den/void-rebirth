@@ -10,8 +10,8 @@ extends RefCounted
 ## Action row: delivery, speed_channel, impacts (authored ticks), end_tick, statuses as
 ## {id, magnitude_bps, duration_ticks}; an area action adds channel, coefficient_bps (one per
 ## rank), shape, center_source and max_targets, and optionally follow_caster (V101-D79: later
-## impacts move with the caster; false by default). Passive row: stats as [stat id, modifier
-## kind] pairs that all take the rank's value in `values`.
+## impacts move with the caster; false by default). A passive takes its rank magnitude from
+## `values` and supplies either `stats` ([stat id, modifier kind] pairs) or a typed `condition`.
 ## A Haste status may add normal_gain_x100: extra resource per normal hit, the same at every
 ## rank and never raised by synergy.
 ## A `magnitude_bps` is one integer for every rank or an Array with one per rank.
@@ -68,6 +68,12 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [14], "end_tick": 34,
 		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 300}],
 	},
+	&"warrior_bloodlust": {
+		"type": PASSIVE,
+		"values": [100, 125, 150, 175, 200],
+		"condition": {"kind": ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED,
+			"threshold_bps": 1000},
+	},
 	&"warrior_rampage": {
 		"type": ACTION, "delivery": SELF_DELIVERY, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"impacts": [6], "end_tick": 18,
@@ -119,6 +125,12 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [8, 14, 20], "end_tick": 32,
 		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 240}],
 	},
+	&"brawler_predator": {
+		"type": PASSIVE,
+		"values": [500, 600, 700, 800, 1000],
+		"condition": {"kind": ConditionalSkillEffect.Kind.TARGET_MAX_HP,
+			"threshold_bps": 5000},
+	},
 	&"brawler_feral_frenzy": {
 		"type": ACTION, "delivery": SELF_DELIVERY, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"impacts": [6], "end_tick": 18,
@@ -142,6 +154,12 @@ const DEFINITIONS: Dictionary = {
 		"center_source": false, "cast_range": 320.0, "max_targets": 6,
 		"impacts": [18], "end_tick": 38,
 		"statuses": [{"id": StatusDef.BURN, "magnitude_bps": 1500, "duration_ticks": 180}],
+	},
+	&"wizard_attunement": {
+		"type": PASSIVE,
+		"values": [600, 700, 800, 900, 1000],
+		"condition": {"kind": ConditionalSkillEffect.Kind.TARGET_ANY_STATUS,
+			"status_ids": [StatusDef.SLOW, StatusDef.BURN]},
 	},
 	&"wizard_glyph_of_binding": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.CAST_SPEED,
@@ -204,6 +222,12 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [20], "end_tick": 44,
 		"statuses": [],
 	},
+	&"archer_eagle_eye": {
+		"type": PASSIVE,
+		"values": [600, 700, 800, 900, 1000],
+		"condition": {"kind": ConditionalSkillEffect.Kind.TARGET_MIN_DISTANCE,
+			"distance_units": 150.0},
+	},
 	&"archer_heavy_bolt": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
@@ -212,6 +236,15 @@ const DEFINITIONS: Dictionary = {
 		"center_source": true, "max_targets": 1,
 		"impacts": [28], "end_tick": 52,
 		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 2000, "duration_ticks": 300}],
+	},
+	&"archer_scatter_bolts": {
+		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"channel": DamageRequest.PHYSICAL,
+		"coefficient_bps": [8000, 8800, 9600, 10400, 11200],
+		"shape": {"kind": ImpactShape.Kind.CONE, "range_units": 220.0, "angle_degrees": 60.0},
+		"center_source": true, "max_targets": 7,
+		"impacts": [16], "end_tick": 40,
+		"statuses": [],
 	},
 	&"archer_quick_draw": {
 		"type": PASSIVE,
@@ -226,12 +259,12 @@ const DEFINITIONS: Dictionary = {
 	&"archer_trap": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
-		"coefficient_bps": [2500, 2500, 2500, 2500, 2500],
-		"shape": {"kind": ImpactShape.Kind.CIRCLE, "radius": 78.0},
+		"coefficient_bps": [2500, 3000, 3500, 4000, 4500],
+		"shape": {"kind": ImpactShape.Kind.CIRCLE, "radius": 96.0},
 		"center_source": false, "cast_range": 280.0, "max_targets": 8,
 		"impacts": [12], "end_tick": 28,
 		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": [3500, 4000, 4500, 5000, 5500], "duration_ticks": 75}],
-		"zone": {"duration": 300, "interval": 60, "coefficient_bps": [2500, 2500, 2500, 2500, 2500],
+		"zone": {"duration": 300, "interval": 60, "coefficient_bps": [2500, 3000, 3500, 4000, 4500],
 			"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": [3500, 4000, 4500, 5000, 5500], "duration_ticks": 75}]},
 	},
 	&"archer_rain_of_arrows": {
@@ -266,6 +299,12 @@ const DEFINITIONS: Dictionary = {
 		"stats": [[StatRegistry.ATTACK_SPEED, StatRegistry.FLAT],
 			[StatRegistry.MOVE_SPEED, StatRegistry.FLAT, 5]],
 		"values": [300, 400, 500, 600, 700],
+	},
+	&"assassin_reapers_edge": {
+		"type": PASSIVE,
+		"values": [600, 700, 800, 900, 1000],
+		"condition": {"kind": ConditionalSkillEffect.Kind.TARGET_MAX_HP,
+			"threshold_bps": 3000},
 	},
 	&"assassin_death_lotus": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,

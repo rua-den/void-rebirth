@@ -8,7 +8,8 @@ const FONT_SIZE: int = 15
 const ICON: float = 18.0
 const PAD: float = 4.0
 const PLATE_HEIGHT: float = 21.0
-const ACCENTS: Dictionary = {&"hasted": Color(1.0, 0.86, 0.18), &"armored": Color(0.45, 0.82, 1.0),
+const ACCENTS: Dictionary = {&"rust_skirmisher": Color("69fadd"),
+	&"forge_breaker": Color("ff965c"), &"hasted": Color(1.0, 0.86, 0.18), &"armored": Color(0.45, 0.82, 1.0),
 	&"vampiric": Color(1.0, 0.24, 0.32), &"volatile": Color(0.92, 0.45, 1.0)}
 const MINIBOSS_COLOR := Color(1.0, 0.72, 0.34)
 const DARK: Color = Color(0.02, 0.01, 0.04, 0.92)
@@ -57,6 +58,17 @@ static func _draw_icon(canvas: CanvasItem, at: Vector2, affix: StringName, color
 			at + Vector2(0, -6), at + Vector2(3, 0), at + Vector2(8, -4),
 			at + Vector2(6, 5), at + Vector2(-6, 5)])
 		canvas.draw_colored_polygon(crown, color)
+	elif affix == &"rust_skirmisher":
+		# Swept wing with a cutout and two speed lines.
+		Batch.triangle(canvas, at + Vector2(-8, -4), at + Vector2(8, -7), at + Vector2(-1, 1), color)
+		Batch.triangle(canvas, at + Vector2(-5, 8), at + Vector2(8, -7), at + Vector2(3, 4), color)
+		for y: int in [1, 4]:
+			canvas.draw_line(at + Vector2(-9, y), at + Vector2(-4, y), color, 1.5)
+	elif affix == &"forge_breaker":
+		# Heavy hammer with a short grip.
+		canvas.draw_rect(Rect2(at + Vector2(-8, -8), Vector2(16, 7)), color)
+		canvas.draw_line(at + Vector2(0, -1), at + Vector2(0, 8), color, 3.5)
+		canvas.draw_line(at + Vector2(-3, 7), at + Vector2(3, 7), color, 2.0)
 	elif affix == &"hasted":
 		# Double chevron: speed.
 		for offset: float in [-5.0, 3.0]:

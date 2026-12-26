@@ -44,6 +44,7 @@ func _open(wave: int, entries: Array[WaveEntry], position: Vector2 = Vector2.ZER
 	assert_true(session.start(1, seed_value, diag, HERO, content.enemy_builder), diag.summary())
 	session.spawner().elites.chance_bps = StatRegistry.BPS
 	session.spawner().elites.affix_pool = [EliteAffixes.ARMORED]
+	session.spawner().elites.rust_mobile_affix_pool = [EliteAffixes.ARMORED]
 	var stats := StatBlock.create(1000000, hero_attack, 0)
 	stats.move_speed = hero_move_speed
 	stats.attack_speed = StatRegistry.BPS
@@ -581,7 +582,8 @@ func test_gearwright_live_turret_cap_refills_only_vacancy_and_phase_two_chargers
 	assert_eq(_find_events(SimEvent.ATTACK_HIT, &"v101_turret_attack").size(), turret_hits)
 
 
-func test_overheat_releases_even_on_dodge_then_exact_150_tick_exposure_locks_attacks_and_increases_damage() -> void:
+func test_missed_overheat_uses_effective_exposure_and_locks_attacks(
+		bonus: bool = use_parameters([false, true])) -> void:
 	# Selected from the complete, natural Lv55 mixed T2/T3 route (113.03s
 	# Gearwright encounter). Keep the authoring lock distinct from damage fixtures.
 	var authored := AreaBossContent.record(BOSS)
@@ -610,6 +612,12 @@ func test_overheat_releases_even_on_dodge_then_exact_150_tick_exposure_locks_att
 		return
 	var expected_normal := DamageFormula.compute(200, state.final_stats().physical_def)
 	assert_eq(raw.amount, expected_normal)
+	if bonus:
+		var turret := _bodies(TURRET)[0].actor.actor
+		_damage(turret, session.host().actor_state(turret).hp())
+		_step()
+	assert_eq(director.boss_driver.exposure_bonus_ready(), bonus)
+	assert_eq(director.boss_driver.exposed_total(session.host().tick()), 0, "Warning and ready cue are not already exposure.")
 	_move_player(warning.area_shape.center + Vector2(112, 0), 20)
 	while session.host().tick() < warning.area_impact_tick:
 		_step()
@@ -620,18 +628,23 @@ func test_overheat_releases_even_on_dodge_then_exact_150_tick_exposure_locks_att
 	var first := warning.area_impact_tick + 1
 	assert_eq(session.host().tick(), first)
 	assert_true(director.boss_driver.is_exposed(first))
-	assert_eq(director.boss_driver.exposed_remaining(first), 150)
+	var duration := 210 if bonus else 150
+	assert_eq(director.boss_driver.exposed_remaining(first), duration)
+	assert_eq(director.boss_driver.exposed_total(first), duration)
+	assert_false(director.boss_driver.exposure_bonus_ready())
 	var exposed := _hit_boss_once(boss)
 	assert_not_null(exposed)
 	if exposed != null:
 		assert_eq(exposed.amount, DamageFormula.compute(260, state.final_stats().physical_def))
-	var end := first + 150
+	var end := first + duration
 	while session.host().tick() < end:
 		assert_true(director.boss_driver.is_exposed(session.host().tick()))
 		assert_eq(director.boss_driver.exposed_remaining(session.host().tick()), end - session.host().tick())
 		_step()
 	assert_false(director.boss_driver.is_exposed(end))
 	assert_eq(director.boss_driver.exposed_remaining(end), 0)
+	assert_eq(director.boss_driver.exposed_total(end), 0)
+	assert_eq(int(AreaBossContent.record(BOSS)["actions"][HEAT]["exposed"]["ticks"]), 150)
 	for event: SimEvent in events:
 		if event.actor.equals(boss) and event.tick >= first and event.tick < end:
 			assert_false(event.type in [SimEvent.ACTION_STARTED, SimEvent.ATTACK_HIT, SimEvent.AREA_UTILITY_RELEASED],

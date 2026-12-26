@@ -16,6 +16,9 @@ var source_stats: StatBlock
 var source_effective_primary: EffectivePrimarySnapshot
 ## Qualified normal action only, detached before cooldown/flight.
 var source_mastery: W2MasteryCombatStamp
+## Detached learned passives let a released shot keep its source's build even
+## if the actor retires before contact. Target criteria remain live.
+var source_damage_effects: Array[ConditionalSkillEffect] = []
 ## Detached integer captured before spending resources/cooldown on accepted start.
 var pre_defense_total: int = ActionDamageMath.INVALID_TOTAL
 ## On the scheduled parent, true when no release remains owed.
@@ -63,6 +66,8 @@ func duplicate_instance() -> ActionInstance:
 		copy.source_effective_primary = source_effective_primary.duplicate_snapshot()
 	if source_mastery != null:
 		copy.source_mastery = source_mastery.duplicate_stamp()
+	for effect: ConditionalSkillEffect in source_damage_effects:
+		copy.source_damage_effects.append(effect.duplicate_effect())
 	copy.pre_defense_total = pre_defense_total
 	copy.released = released
 	if not impact_ticks.is_empty():

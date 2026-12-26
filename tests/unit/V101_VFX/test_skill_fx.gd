@@ -279,3 +279,19 @@ func test_a_sliver_of_a_slash_draws_without_an_engine_error() -> void:
 	canvas.queue_redraw()
 	await wait_process_frames(3)
 	assert_gt(drawn[0], 0, "The strip was drawn.")
+
+
+func test_scatter_emits_one_visual_fan_per_cast_even_with_seven_contacts() -> void:
+	var start := _start(&"archer_scatter_bolts", 120, 1)
+	start.area_shape.merge({"kind": ImpactShape.Kind.CONE, "radius": 0.0, "range_units": 220.0,
+		"half_angle_radians": PI / 6.0}, true)
+	_send(start)
+	var layer := _fx.skill_fx()
+	assert_eq(layer.live_parts(), 7)
+	var parts: Array = layer.get("_parts")
+	for i: int in 7:
+		var end: Vector2 = parts[i].endpoint + Vector2.DOWN * parts[i].body * 0.5
+		assert_almost_eq(end.angle(), deg_to_rad(-30.0 + 10.0 * i), 0.001)
+	for target: int in range(2, 9):
+		_send(_hit(start, 130, 0, target))
+	assert_eq(parts.filter(func(p: Variant) -> bool: return p.spec["k"] == &"arrow").size(), 7)

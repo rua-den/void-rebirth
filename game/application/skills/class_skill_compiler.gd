@@ -1,7 +1,7 @@
 class_name ClassSkillCompiler
 extends RefCounted
 ## W3-09: turns {class, skill id, rank, equipped family} into a validated ActionDef or into
-## passive stat rows. Pure: it reads the two skill catalogs and returns fresh values. It
+## passive contributions. Pure: it reads the two skill catalogs and returns fresh values. It
 ## branches on the data of a row, never on a class or skill id.
 
 const OK: StringName = &""
@@ -35,8 +35,10 @@ class Compiled extends RefCounted:
 			return reason == &""
 	## Set for an accepted active; null otherwise.
 	var action: ActionDef
-	## Filled for an accepted passive; empty otherwise.
+	## Unconditional stat contributions.
 	var rows: Array[TypedStatContribution] = []
+	## Contributions evaluated from live combat state.
+	var conditions: Array[ConditionalSkillEffect] = []
 
 
 ## V101-D61: pure query for the learn and rank-up gate.
@@ -96,8 +98,14 @@ static func synergy_value(node: SkillNodeDef, values: Array, rank: int,
 
 static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> Compiled:
 	var values: Variant = definition.get("values")
+	if not _is_ranked(values, node.max_rank):
+		return _rejected(INVALID_DEFINITION)
+	if definition.has("condition"):
+		if definition.has("stats"):
+			return _rejected(INVALID_DEFINITION)
+		return _conditional_passive(node, definition["condition"], values[rank - 1])
 	var stats: Variant = definition.get("stats")
-	if not _is_ranked(values, node.max_rank) or not stats is Array or not (stats as Array).all(_is_stat):
+	if not stats is Array or not (stats as Array).all(_is_stat):
 		return _rejected(INVALID_DEFINITION)
 	var out := Compiled.new()
 	for stat: Array in stats:
@@ -107,6 +115,29 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 		out.rows.append(row)
 	return out
 
+
+static func _conditional_passive(node: SkillNodeDef, condition: Variant, value_bps: int) -> Compiled:
+	if not condition is Dictionary:
+		return _rejected(INVALID_DEFINITION)
+	var kind: Variant = condition.get("kind")
+	var threshold: Variant = condition.get("threshold_bps", 0)
+	var distance: Variant = condition.get("distance_units", 0.0)
+	var statuses: Variant = condition.get("status_ids", [])
+	if (not kind is int or not threshold is int or (not distance is int and not distance is float)
+			or not statuses is Array or not (statuses as Array).all(func(id: Variant) -> bool: return id is StringName)):
+		return _rejected(INVALID_DEFINITION)
+	var effect := ConditionalSkillEffect.new()
+	effect.source_id = node.skill_id
+	effect.kind = kind as ConditionalSkillEffect.Kind
+	effect.value_bps = value_bps
+	effect.threshold_bps = threshold
+	effect.distance_units = distance
+	effect.status_ids.assign(statuses)
+	if not effect.validate().is_valid():
+		return _rejected(INVALID_DEFINITION)
+	var out := Compiled.new()
+	out.conditions.append(effect)
+	return out
 
 @warning_ignore("integer_division")
 static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
