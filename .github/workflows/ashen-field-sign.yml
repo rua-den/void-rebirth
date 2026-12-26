@@ -37,10 +37,10 @@ jobs:
           git rev-parse HEAD > "$out/candidate-sha.txt"
           XDG_DATA_HOME="$RUNNER_TEMP/scratchpad/import" "$engine" --headless --editor --import --path .
           for dims in 1280x720 1920x1080; do
-            dir="$RUNNER_TEMP/scratchpad/ashen-$dims"
+            dir="$RUNNER_TEMP/ashen-scratchpad-$dims"
             mkdir -p "$dir"
-            XDG_DATA_HOME="$dir" xvfb-run -a -s "-screen 0 2048x1200x24" \
-              timeout 100 "$engine" --display-driver x11 --rendering-method gl_compatibility \
+            XDG_DATA_HOME="$dir" xvfb-run -a -s "-screen 0 2048x1200x24 +extension GLX" \
+              timeout 100 "$engine" --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 \
               --audio-driver Dummy --resolution "$dims" --path . \
               -s res://tools/visual/capture_ashen_field_sign.gd -- "$out" 2>&1 | tee "$out/$dims.log"
             if grep -E '^(SCRIPT ERROR|ERROR):' "$out/$dims.log"; then exit 1; fi
