@@ -158,15 +158,14 @@ func test_farm_cycle_intermission_paused_and_failed_states() -> void:
 func test_running_controls_route_only_real_commands() -> void:
 	var built: Dictionary = await _build(Fx.combat_model())
 	var bottom: Control = built["bottom"]
-	for button_name: String in ["PauseResume", "Speed_1", "Speed_2", "Speed_4", "StopRun"]:
+	for button_name: String in ["PauseResume", "CycleSpeed", "StopRun"]:
 		assert_not_null(bottom.find_child(button_name, true, false), button_name)
 	assert_null(bottom.find_child("RetryWave", true, false), "retry is a failure-only affordance")
 	(bottom.find_child("PauseResume", true, false) as Button).pressed.emit()
-	(bottom.find_child("Speed_4", true, false) as Button).pressed.emit()
-	(bottom.find_child("Speed_2", true, false) as Button).pressed.emit()
+	(bottom.find_child("CycleSpeed", true, false) as Button).pressed.emit()
 	(bottom.find_child("StopRun", true, false) as Button).pressed.emit()
 	(built["controls"]["inventory_toggle_button"] as Button).pressed.emit()
-	assert_eq(_log, ["pause:true", "speed:4", "speed:2", "stop", "inventory"])
+	assert_eq(_log, ["pause:true", "speed:2", "stop", "inventory"])
 
 
 func test_paused_controls_resume_and_pause_command_tracks_state_in_place() -> void:
@@ -183,16 +182,19 @@ func test_paused_controls_resume_and_pause_command_tracks_state_in_place() -> vo
 	assert_eq(_log, ["pause:false", "pause:true"], "the same button now pauses; no stale closure")
 
 
-func test_speed_selection_is_marked_in_place() -> void:
+func test_speed_cycles_only_supported_rates_and_tracks_external_changes() -> void:
 	var model: Dictionary = Fx.combat_model({"time_scale": 2})
 	var built: Dictionary = await _build(model)
-	var buttons: Dictionary = built["controls"]["speed_buttons"]
-	assert_eq((buttons[2] as Button).theme_type_variation, &"SelectedButton")
-	assert_eq((buttons[1] as Button).theme_type_variation, &"HudButton")
-	model["time_scale"] = 4
-	Hud.update(model, built["controls"], null, false, false)
-	assert_eq((buttons[4] as Button).theme_type_variation, &"SelectedButton")
-	assert_eq((buttons[2] as Button).theme_type_variation, &"HudButton")
+	var button: Button = built["controls"]["speed_button"]
+	assert_eq(button.text, "2×")
+	button.pressed.emit()
+	assert_eq(button.text, "2×", "a request alone cannot change the displayed speed")
+	for scale: int in [4, 1, 2]:
+		model["time_scale"] = scale
+		Hud.update(model, built["controls"], null, false, false)
+		assert_eq(button.text, "%d×" % scale)
+		button.pressed.emit()
+	assert_eq(_log, ["speed:4", "speed:1", "speed:2", "speed:4"])
 
 
 func test_failed_controls_offer_only_retry_and_leave() -> void:
@@ -201,7 +203,7 @@ func test_failed_controls_offer_only_retry_and_leave() -> void:
 	assert_not_null(bottom.find_child("RetryWave", true, false))
 	assert_not_null(bottom.find_child("LeaveRun", true, false))
 	assert_null(bottom.find_child("PauseResume", true, false), "no pause on a defeated run")
-	assert_null(bottom.find_child("Speed_2", true, false))
+	assert_null(bottom.find_child("CycleSpeed", true, false))
 	assert_true((built["controls"]["inventory_toggle_button"] as Button).disabled, "pack is closed while defeated")
 	(bottom.find_child("RetryWave", true, false) as Button).pressed.emit()
 	(bottom.find_child("LeaveRun", true, false) as Button).pressed.emit()

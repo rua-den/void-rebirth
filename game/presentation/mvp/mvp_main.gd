@@ -1570,8 +1570,7 @@ func _focus_default() -> void:
 	elif mode == "FAILED":
 		preferred.append_array(["RetryWave", "ReturnToMenu", "LeaveRun"])
 	else:
-		preferred.append_array(["Speed_%d" % int(_last_model.get("time_scale", 1)),
-			"ReturnToMenu", "StopRun"])
+		preferred.append_array(["CycleSpeed", "ReturnToMenu", "StopRun"])
 	for control_name: String in preferred:
 		if _restore_focus(control_name):
 			return

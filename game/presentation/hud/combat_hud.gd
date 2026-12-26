@@ -336,23 +336,15 @@ static func build_controls(content: HBoxContainer, model: Dictionary, widgets: W
 		pause_button.pressed.connect(func(): pause.call(not bool(pause_button.get_meta("paused"))))
 		row.add_child(pause_button)
 		controls["pause_button"] = pause_button
-	var speed_group := HBoxContainer.new()
-	speed_group.name = "SpeedGroup"
-	speed_group.add_theme_constant_override("separation", 4)
-	row.add_child(speed_group)
-	var speed_icon := widgets.icon_rect("speed", 24.0)
-	speed_group.add_child(speed_icon)
-	var speed_buttons: Dictionary = {}
-	for scale: int in model.get("time_scale_options", SPEEDS):
-		var button := widgets.hud_button("%d×" % scale, "", func(): speed.call(scale))
-		button.name = "Speed_%d" % scale
-		button.tooltip_text = "Speed %d×" % scale
-		button.custom_minimum_size.x = 58.0
-		speed_group.add_child(button)
-		speed_buttons[scale] = button
+	var cycle := widgets.hud_button("", "speed", func(): pass)
+	cycle.name = "CycleSpeed"
+	cycle.custom_minimum_size.x = 102.0
+	cycle.add_theme_constant_override("icon_max_width", 24)
+	cycle.pressed.connect(func(): speed.call(int(cycle.get_meta("next_scale"))))
+	row.add_child(cycle)
 	row.add_child(_exit_button(widgets, commands, typed, false))
-	controls["speed_buttons"] = speed_buttons
-	_mark_speed(speed_buttons, int(model.get("time_scale", 1)))
+	controls["speed_button"] = cycle
+	_show_speed(cycle, model)
 	return controls
 
 
@@ -391,7 +383,7 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 	var state_chip: PanelContainer = controls.get("state_chip")
 	var boss_box: Control = controls.get("boss_box")
 	var pause_button: Button = controls.get("pause_button")
-	var speed_buttons: Dictionary = controls.get("speed_buttons", {})
+	var speed_button: Button = controls.get("speed_button")
 	var exp_now := int(model.get("exp", 0))
 	var exp_goal := int(model.get("exp_to_next", 24))
 	var exp_scale := int(model.get("exp_scale", 1))
@@ -493,8 +485,8 @@ static func update(model: Dictionary, controls: Dictionary, menu_inventory_butto
 		pause_button.set_meta("paused", paused)
 		pause_button.text = "RESUME" if paused else "PAUSE"
 		pause_button.icon = Widgets.icon("play" if paused else "pause")
-	if not speed_buttons.is_empty() and _changed(seen, "speed", int(model.get("time_scale", 1))):
-		_mark_speed(speed_buttons, int(model.get("time_scale", 1)))
+	if speed_button != null and _changed(seen, "speed", int(model.get("time_scale", 1))):
+		_show_speed(speed_button, model)
 
 
 ## True (and remembers `value`) when it differs from the last value stored under `key`.
@@ -544,10 +536,16 @@ static func hostiles_text(model: Dictionary) -> String:
 	return str(model.get("enemies", []).size())
 
 
-static func _mark_speed(buttons: Dictionary, active: int) -> void:
-	for scale: int in buttons:
-		var button: Button = buttons[scale]
-		button.theme_type_variation = &"SelectedButton" if scale == active else &"HudButton"
+## Only advance the label when the simulation accepts the new speed.
+static func _show_speed(button: Button, model: Dictionary) -> void:
+	var active := int(model.get("time_scale", 1))
+	var choices: Array = model.get("time_scale_options", SPEEDS)
+	var index := choices.find(active)
+	var next := int(choices[(index + 1) % choices.size()]) if not choices.is_empty() else active
+	button.set_meta("next_scale", next)
+	button.text = "%d×" % active
+	button.tooltip_text = "Speed %d×  ·  Switch to %d×" % [active, next]
+	button.disabled = choices.size() < 2
 
 
 static func _update_state_chip(chip: PanelContainer, model: Dictionary) -> void:
