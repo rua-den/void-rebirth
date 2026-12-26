@@ -480,7 +480,7 @@ func _card(skill_id: StringName) -> Button:
 	var icon := _skill_icon("SkillIcon", CARD_ICON_SIZE)
 	icon.texture = Glyphs.texture(skill_id)
 	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	icon.position.x = CARD_PAD * 2
+	icon.position.x = CARD_PAD
 	card.add_child(icon)
 	icon.visible = icon.texture != null
 	var lines := VBoxContainer.new()
@@ -490,7 +490,7 @@ func _card(skill_id: StringName) -> Button:
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(CARD_PAD))
 	if icon.visible:
-		lines.offset_left += CARD_ICON_SIZE + CARD_PAD * 3
+		lines.offset_left += CARD_ICON_SIZE + CARD_PAD
 	card.add_child(lines)
 	_label(lines, "Name", &"BodyLabel").add_theme_font_size_override("font_size", 18)
 	_label(lines, "Rank", &"MutedLabel").add_theme_font_size_override("font_size", 17)
