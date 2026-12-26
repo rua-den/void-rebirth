@@ -1,5 +1,7 @@
 # V1.0.1 — Dependency-first implementation plan
 
+**Next deliveries** · [W12–W18 plan and main audit](W12_W18_PLAN.md). The earlier milestones below retain their original scope and dates.
+
 Status: proposed sequencing, docs only. Owner approved D01–D39, not a blank check to start code or produce final art. Recommendation: define item and stat contracts first, build Equipment with Battle Core in a small vertical slice, scale classes/content after integration, then promote assets. No waterfall "finish all combat, then discover gear changes stats"; no large parallel refactor.
 
 | Wave / gate | Work and dependencies | Ownership / integration gate |
