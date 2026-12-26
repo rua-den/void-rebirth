@@ -153,3 +153,39 @@ func test_playable_hollow_reach_alone_uses_exact_region_of_the_menu_texture() ->
 	panel = _panel(model)
 	assert_null(panel.find_child("Area_area_01", true, false).get_child(0).get("_crop"), "playable flag is required")
 	assert_null(panel.find_child("Area_area_02", true, false).get_child(0).get("_crop"), "not a generic cover for future areas")
+
+
+func test_outskirts_sign_reflects_only_its_persisted_clear_and_never_receives_input() -> void:
+	var model := Fx.menu_model()
+	var row: Dictionary = model.areas[0]
+	row["cleared"] = false
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"), "Legacy Hollow Reach is not an authored Outskirts loop")
+	model["loop"] = {}
+	row["next_wave"] = 30 # Reaching the Warden is not defeating it.
+	for cleared: bool in [false, true]:
+		row["cleared"] = cleared
+		var before := model.duplicate(true)
+		var panel := _panel(model)
+		var card := panel.find_child("Area_area_01", true, false) as Button
+		var sign := card.get_node_or_null("AreaFieldSign") as Label
+		assert_not_null(sign)
+		if sign == null:
+			return
+		assert_eq(sign.text, Areas.SIGN_AFTER if cleared else Areas.SIGN_BEFORE)
+		assert_eq(card.get_child(0).get("field_sign_phase"), 2 if cleared else 1)
+		assert_eq(sign.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq(sign.focus_mode, Control.FOCUS_NONE)
+		assert_true(card.accessibility_description.contains(sign.text))
+		assert_eq(model, before, "Viewing the sign has no state effects")
+		assert_null(panel.find_child("Area_area_02", true, false).get_node_or_null("AreaFieldSign"))
+		card.pressed.emit()
+		assert_eq(_selected, [&"area_01"])
+		assert_false(card.text.contains(sign.text), "Keep title, status and facts separate")
+	model.area_id = "area_02"
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
+	model.area_id = "area_01"
+	assert_null(_panel(model, false).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
+	row.playable = false
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
+	row.selectable = false
+	assert_null(_panel(model).find_child("Area_area_01", true, false).get_node_or_null("AreaFieldSign"))
