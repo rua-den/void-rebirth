@@ -136,7 +136,7 @@ func test_farm_cycle_intermission_paused_and_failed_states() -> void:
 	model["run_mode"] = "FARM"
 	model["farm_cycle"] = 3
 	Hud.update(model, controls, null, false, false)
-	assert_eq((controls["wave_label"] as Label).text, "CYCLE 3")
+	assert_eq((controls["wave_label"] as Label).text, "AUTO FARM  ·  3")
 	assert_true((controls["wave_track"] as Control).call("segment_state")["farm"])
 	model["app_state"] = "PAUSED"
 	Hud.update(model, controls, null, false, false)

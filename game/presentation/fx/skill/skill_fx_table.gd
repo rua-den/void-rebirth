@@ -1,7 +1,7 @@
 extends RefCounted
-## Looks of the class skills, keyed by the published `action_def_id`. Data only: nothing here is a
-## combat value, and no skill id appears in code. A skill without a row gets FALLBACK, tinted by
-## its weapon family.
+## Looks of class skills and weapon actives, keyed by the published `action_def_id`.
+## These rows affect presentation only. A class skill without a row gets FALLBACK,
+## tinted by its weapon family.
 ##
 ## A look: `tint` for its hits and cast sigil, `parts`, and optionally `aura`, parts that burn for
 ## as long as the self-cast's Haste lasts. A part:
@@ -220,6 +220,28 @@ const LOOKS: Dictionary = {
 	]},
 	&"w2_dagger_active": {"tint": _FERAL_CORE, "parts": [
 		{"k": &"claw", "on": &"impact", "life": 17, "size": Vector2(149, 106), "up": 0.56, "turn": true, "lite": true, "p": Vector4(3, 0.4, 0.07, 0.17), "edge": _FERAL},
+	]},
+	&"w9_saber_active": {"tint": _STEEL, "parts": [
+		{"k": &"sweep", "on": &"area", "life": 22, "fit": 1.18, "up": 0.36, "turn": true, "lite": true,
+			"p": Vector4(PI / 3.0, 0.28, 0.86, 1), "core": _STEEL, "edge": _STEEL_EDGE, "gain": 1.12, "solid": 0.3},
+		{"k": &"sweep", "on": &"area", "d": 2, "life": 20, "fit": 1.27, "up": 0.36, "turn": true,
+			"p": Vector4(PI / 3.0, 0.11, 0.90, 1), "core": _STEEL, "edge": _STEEL_EDGE, "gain": 0.6},
+	]},
+	&"w9_hammer_active": {"tint": _MOLTEN_CORE, "parts": [
+		{"k": &"crack", "on": &"area", "life": 36, "fit": 1.06, "back": true, "lite": true,
+			"p": Vector4(0.13, 0.18, 7, 1), "core": _MOLTEN_CORE, "edge": _MOLTEN, "gain": 1.1},
+		{"k": &"ring", "on": &"area", "life": 23, "fit": 1.18, "back": true,
+			"p": Vector4(0.13, 0.45, 0.0, 0.28), "core": _MOLTEN_CORE, "edge": _MOLTEN, "gain": 0.7},
+		{"k": &"rocks", "on": &"area", "life": 30, "fit": 1.0, "p": Vector4(9, 1, 0, 0),
+			"core": Color(0.48, 0.40, 0.34), "edge": _MOLTEN_CORE},
+	]},
+	&"w9_claws_active": {"tint": _JADE_CORE, "parts": [
+		{"k": &"claw", "on": &"strike", "life": 22, "size": Vector2(118, 96), "off": 32.0, "up": 0.50,
+			"turn": true, "tilt": -0.48, "stay": true, "lite": true, "p": Vector4(4, 0.32, 0.085, 0.14),
+			"core": _JADE_CORE, "edge": _JADE, "gain": 1.05, "solid": 0.72},
+		{"k": &"claw", "on": &"strike", "d": 3, "life": 18, "size": Vector2(86, 58), "off": 41.0, "up": 0.53,
+			"turn": true, "tilt": 0.57, "stay": true, "p": Vector4(2, 0.55, 0.065, -0.12),
+			"core": _JADE_CORE, "edge": _JADE, "gain": 0.7, "solid": 0.4},
 	]},
 }
 

@@ -577,7 +577,7 @@ static func _wave_text(model: Dictionary) -> String:
 	if area_cleared(model):
 		return "AREA CLEARED"
 	if String(model.get("run_mode", "CONQUEST")) == "FARM":
-		return "CYCLE %d" % int(model.get("farm_cycle", 0))
+		return "AUTO FARM  ·  %d" % int(model.get("farm_cycle", 0))
 	return "WAVE %02d / %02d" % [int(model.get("wave", 1)), maxi(1, int(model.get("wave_total", 30)))]
 
 

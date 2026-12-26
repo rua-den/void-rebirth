@@ -44,6 +44,9 @@ static func status(model: Dictionary) -> Dictionary:
 				view["text"] = "Advancing to %s after this farm cycle" % target
 			elif bool(loop["go_available"]):
 				view["go"] = go_label
+			elif String(loop.get("hint_id", "")).is_empty() and model.get("run_mode") == "FARM":
+				# The wave plate already shows automatic farming and the cycle.
+				view["visible"] = false
 		"CONQUEST", "BOSS":
 			# A plain conquest needs no chip: the wave plate already says what is happening.
 			view["visible"] = int(loop["death_streak"]) > 0

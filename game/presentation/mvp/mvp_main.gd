@@ -1846,7 +1846,7 @@ func _finish_rank_confirmation(token: int, confirm: bool) -> void:
 				if row.get("area_id") == "area_04" and row.get("selectable", false):
 					unlocked = "%s unlocked. " % row["display_name"]
 					break
-			_set_feedback("Rank I class chosen. " + unlocked + "See SKILL TREE.")
+			_set_feedback("Rank I class chosen. %sSee %s." % [unlocked, MenuScreen.SKILL_BUILD_LABEL])
 		else:
 			_set_feedback("Could not save. No class was chosen.")
 	else:

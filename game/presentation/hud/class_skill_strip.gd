@@ -150,7 +150,7 @@ func show_state(class_resource: Dictionary, class_slots: Array) -> void:
 	visible = next["visible"]
 	if not visible:
 		return
-	name_label.text = next["name"]
+	name_label.text = "%s  ·  AUTO" % next["name"]
 	amount_label.text = "%d / %d" % [next["amount"], next["capacity"]]
 	bar.max_value = maxi(1, next["capacity_x100"])
 	bar.value = next["amount_x100"]
@@ -177,8 +177,8 @@ static func view(class_resource: Dictionary, class_slots: Array) -> Dictionary:
 
 static func _slot_view(index: int, class_slots: Array, amount_x100: int, resource_name: String) -> Dictionary:
 	if index >= class_slots.size():
-		return {"skill_id": &"", "state": EMPTY, "name": "Slot %d" % (index + 1), "detail": "Empty", "cost": "",
-			"fraction": 0.0, "affordable": true, "tip": "No class skill in Slot %d" % (index + 1)}
+		return {"skill_id": &"", "state": EMPTY, "name": "Slot %d" % (index + 1), "detail": "Empty", "cost": "Menu › Skill Build",
+			"fraction": 0.0, "affordable": true, "tip": "Equip Slot %d in Menu › Skill Build" % (index + 1)}
 	var slot: Dictionary = class_slots[index]
 	var skill_id := StringName(String(slot.get("skill_id", "")))
 	var skill := Model.skill_name(skill_id)
@@ -202,4 +202,4 @@ static func _slot_view(index: int, class_slots: Array, amount_x100: int, resourc
 	@warning_ignore("integer_division")
 	var cost := "%d %s" % [cost_x100 / 100, resource_name]
 	return {"skill_id": skill_id, "state": state, "name": skill, "detail": detail, "cost": cost, "fraction": fraction,
-		"affordable": affordable, "tip": "%s\nSlot %d · %s" % [skill, index + 1, cost]}
+		"affordable": affordable, "tip": "%s\nAuto-cast · Slot %d · %s" % [skill, index + 1, cost]}

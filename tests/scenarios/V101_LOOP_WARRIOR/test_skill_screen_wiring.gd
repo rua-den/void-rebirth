@@ -36,7 +36,9 @@ func test_the_menu_tooltip_is_true_per_profession() -> void:
 		if not await _mount():
 			return
 		await _promote_in_menu(profession)
-		assert_eq(_control("OpenSkillTree").tooltip_text, "Learn and slot class skills", String(profession))
+		var opener := _control("OpenSkillTree") as Button
+		assert_eq(opener.text, "SKILL BUILD  ·  0 SP", String(profession))
+		assert_eq(opener.tooltip_text, "Learn and slot class skills", String(profession))
 		await _unmount()
 
 
@@ -79,12 +81,17 @@ func test_a_confirmed_refund_spends_the_price_once() -> void:
 	if not await _open_screen():
 		return
 	await _unmount()
-	_edit(func(row: Dictionary) -> void:
-		row["learned_skills"] = {String(CRY): 1}
-		row["skill_points"] = 0
-		row["wallet"]["gold"] = "4000")
+	_edit(func(row: Dictionary) -> void: row["wallet"]["gold"] = "4000")
 	if not await _mount():
 		return
+	assert_eq((_control("OpenSkillTree") as Button).text, "SKILL BUILD  ·  1 SP")
+	await _click("OpenSkillTree")
+	await _click("Card_%s" % CRY)
+	await _click("Upgrade")
+	await _unmount()
+	if not await _mount():
+		return
+	assert_eq((_control("OpenSkillTree") as Button).text, "SKILL BUILD  ·  0 SP")
 	await _click("OpenSkillTree")
 	var now: Array = [1000]
 	_screen().set("clock_msec", func() -> int: return now[0])
@@ -98,6 +105,10 @@ func test_a_confirmed_refund_spends_the_price_once() -> void:
 	assert_true((_control("Respec") as Button).disabled, "nothing left to refund")
 	assert_null(_control("ConfirmRespec"))
 	assert_eq(_text("CommandNotice"), "")
+	await _unmount()
+	if not await _mount():
+		return
+	assert_eq((_control("OpenSkillTree") as Button).text, "SKILL BUILD  ·  1 SP")
 
 
 ## Through the main scene, which answers inside the press: the second click of a double click,
@@ -283,7 +294,11 @@ func test_a_dropped_weapon_active_says_it_was_not_cast() -> void:
 					_game.session.host().actor_state(entry.actor.actor).apply_damage(DamageRequest.create_v101(
 						_game.director.player, entry.actor.actor, StatBlock.create(1, 100000, 0),
 						DamageRequest.PHYSICAL, StatRegistry.BPS))
-		_game.step()
+		# Ready permits a press while the previous action is still finishing.
+		# Inspect the first resolved tick, never a later automatic cast.
+		assert_true(_step_until(func(_result: StepResult) -> bool:
+			return not bool(_game.get_read_model()["w2_weapon_active"]["queued"]), 120),
+			"the manual request must resolve within two seconds")
 		await _refresh_hud()
 		if drop:
 			assert_eq(int(_game.get_read_model()["w2_weapon_active"]["remaining_ticks"]), 0)
@@ -301,7 +316,7 @@ func test_the_promotion_text_is_true_per_profession() -> void:
 		add_child_autofree(dialog)
 		var text: String = (dialog.find_child("FirstAdvancementWarning", true, false) as Label).text
 		var name := V101RankProgressionMenu.profession_label(profession)
-		assert_true(text.begins_with("Rank I can play Areas 01-04"), text)
-		assert_true(text.contains("Skill points can be refunded for gold in the menu."), text)
+		assert_true(text.begins_with("Rank I can use its class weapons and unlock more areas through progression."), text)
+		assert_true(text.contains("Skill points can be refunded for gold in Skill Build."), text)
 		assert_true(text.contains("Some %s skills work now." % name), text)
 		assert_false(text.contains("skill points are banked"), text)

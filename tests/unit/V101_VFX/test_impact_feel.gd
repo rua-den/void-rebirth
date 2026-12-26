@@ -6,6 +6,8 @@ const CameraKick = preload("res://game/presentation/fx/camera_kick.gd")
 const Trail = preload("res://game/presentation/fx/weapon_trail.gd")
 const HEAVY := &"warrior_earthsplitter"
 const HERO := 1
+const WEAPON_CUES := {&"sword": &"sweep", &"wand": &"ring", &"slingshot": &"flare",
+	&"gloves": &"ring", &"dagger": &"claw", &"saber": &"sweep", &"hammer": &"crack", &"claws": &"claw"}
 
 var _fx: FxLayer
 var _event := 0
@@ -48,6 +50,105 @@ func _heavy(tick: int, sequence: int, target: int = 2) -> void:
 	var start := _start(HEAVY, tick, sequence)
 	_send(start)
 	_send(_hit(start, tick + 10, 0, target))
+
+
+func _weapon_start(family: StringName, tick: int, sequence: int) -> Dictionary:
+	var spec := V101W2BaseWeaponContent.active_spec(family, ValidationResult.new())
+	var row := _start(spec.action_id, tick, sequence, false)
+	row.merge({"action_category": ActionDef.WEAPON_ACTIVE, "origin_family_id": family,
+		"delivery_kind": spec.delivery, "release_tick": tick + spec.impact_ticks[0],
+		"end_tick": tick + spec.end_tick}, true)
+	if spec.area_shape != null:
+		spec.area_shape.facing = Vector2.LEFT
+		row["area_impact_tick"] = row["release_tick"]
+		row["area_shape"] = CombatVisualProjection._area_values(spec.area_shape)
+	return row
+
+
+func test_all_weapon_actives_show_their_primary_cue_in_full_reduced_and_fast_modes() -> void:
+	var layer := _fx.skill_fx()
+	for mode: String in ["full", "reduced", "fast"]:
+		_fx.set_reduced_effects(mode == "reduced")
+		_fx.set_presentation_clock(false, 4 if mode == "fast" else 1)
+		for family: StringName in WEAPON_CUES:
+			_fx.clear()
+			_fx.bind_player(HERO, &"warrior")
+			var start := _weapon_start(family, 10, 1)
+			var tick: int = start["release_tick"]
+			var label := "%s in %s" % [family, mode]
+			assert_eq(_fx.apply_events([start] as Array[Dictionary]), 1, label)
+			assert_false(layer.owns(1), "Weapon cues leave hit ownership to the weapon renderer. " + label)
+			assert_eq(_fx.area_cues().size(), 0, label)
+			_fx.sample_area_cues(tick - 1)
+			for part: RefCounted in layer._parts:
+				if part.quad != null:
+					assert_false(part.quad.visible, "No early primary cue. " + label)
+			if family == &"claws":
+				assert_eq(layer.live_parts(), 0, "Claws need a landed lunge. " + label)
+				var hit := _hit(start, tick, 0, 2)
+				hit["actor_position"] = Vector2(10, 0)
+				_send(hit)
+			_fx.sample_area_cues(tick + 6)
+			var primary_count := 0
+			for part: RefCounted in layer._parts:
+				if mode != "full":
+					assert_true(part.spec.get("lite", false), label)
+				if part.spec.get("lite", false) and part.quad != null and part.quad.visible:
+					assert_eq(part.spec["k"], WEAPON_CUES[family], label)
+					assert_eq(part.start, float(tick), label)
+					primary_count += 1
+			assert_eq(primary_count, 1, label)
+			_fx.sample_area_cues(tick + 200)
+			assert_eq(layer.live_parts(), 0, label)
+
+
+func test_saber_and_hammer_use_the_published_area_even_without_victims() -> void:
+	var layer := _fx.skill_fx()
+	for family: StringName in [&"saber", &"hammer"]:
+		_fx.clear()
+		_fx.bind_player(HERO, &"warrior")
+		var start := _weapon_start(family, 10, 1)
+		var tick: int = start["area_impact_tick"]
+		_send(start)
+		_fx.sample_area_cues(tick - 1)
+		_fx.cancel_area_cue(HERO, 1)
+		assert_eq(layer.live_parts(), 0, "Cancellation removes the pending area cue.")
+		start = _weapon_start(family, 60, 2)
+		tick = start["area_impact_tick"]
+		_send(start)
+		_fx.follow_area_cues(Vector2(90, 50))
+		_fx.sample_area_cues(tick + 6)
+		assert_gt(layer.live_parts(), 1, "Full effects include a second layer.")
+		for part: RefCounted in layer._parts:
+			assert_eq(part.ground, start["area_shape"]["center"])
+			assert_almost_eq(part.angle, PI, 0.001)
+			if part.spec.get("lite", false):
+				assert_eq(part.spec.get("back", false), family == &"hammer")
+
+
+func test_claws_landed_cue_uses_resolved_lunge_and_keeps_weapon_hit_feedback() -> void:
+	var layer := _fx.skill_fx()
+	var start := _weapon_start(&"claws", 10, 1)
+	var tick: int = start["release_tick"]
+	_send(start)
+	var secondary := _hit(start, tick, 0, 3)
+	secondary["mastery_secondary"] = true
+	_send(secondary)
+	var burn := _hit(start, tick, 0, 2)
+	burn["delivery_kind"] = StatusDef.BURN
+	_send(burn)
+	assert_eq(layer.live_parts(), 0, "Only the original landed weapon strike starts the motif.")
+	watch_signals(_fx)
+	for i: int in 8:
+		var hit := _hit(start, tick + i, 0, 2)
+		hit["actor_position"] = Vector2(10, 0)
+		_send(hit)
+	_fx.follow_area_cues(Vector2(70, 0))
+	assert_eq(layer.live_parts(), 2, "One pair of gouges for the resolved strike index.")
+	for part: RefCounted in layer._parts:
+		assert_eq(part.ground, Vector2(10, 0))
+	assert_signal_emit_count(_fx, "hit_flash_requested", 3)
+	assert_eq(_fx.count_kind(FxEffect.Kind.SLASH), 8, "Weapon contact effects are still routed.")
 
 
 func test_a_heavy_blow_kicks_the_view_once_and_settles_exactly() -> void:

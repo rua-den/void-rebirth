@@ -48,7 +48,7 @@ func test_promotion_updates_live_gate_entry_retry_and_cold_selection() -> void:
 	var base_goals: Dictionary = game.get_read_model()["goal_facts"]
 	assert_eq(base_goals["area_gate"].get("area_id"), "area_04")
 	assert_eq(base_goals["new_area"], {})
-	assert_eq(_confirm_in_menu(game), "Rank I class chosen. Cinder Steppe unlocked. See SKILL TREE.")
+	assert_eq(_confirm_in_menu(game), "Rank I class chosen. Cinder Steppe unlocked. See SKILL BUILD.")
 	assert_true(game.loop.gate_open(CINDER))
 	assert_true(_card(game, "area_04").get("selectable", false))
 	assert_has(_stored(game)["world_progress"]["area_unlocks"], "area_04")
@@ -76,7 +76,7 @@ func test_legacy_foundation_promotion_does_not_claim_cinder_unlocked() -> void:
 	if not _guard():
 		return
 	var game := _fresh(null, 30, _area_01_cleared)
-	assert_eq(_confirm_in_menu(game), "Rank I class chosen. See SKILL TREE.")
+	assert_eq(_confirm_in_menu(game), "Rank I class chosen. See SKILL BUILD.")
 	assert_false(game.loop.gate_open(CINDER))
 	assert_false(game.select_area(CINDER).accepted)
 	assert_eq(_card(game, "area_04").get("lock_reason"), "Defeat Quarry Colossus")
