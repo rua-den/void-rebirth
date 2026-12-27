@@ -138,7 +138,7 @@ func test_every_profession_can_learn_its_capstone_at_sixty() -> void:
 			assert_eq(staged.row["skill_points"], 20)
 
 
-func test_v4_prior_clear_is_read_only_until_normal_v5_write() -> void:
+func test_v4_prior_clear_is_read_only_until_normal_v6_write() -> void:
 	if not _guard():
 		return
 	var game := _at_gearwright()
@@ -237,3 +237,49 @@ func test_three_book_bosses_pay_once_each_across_checkpoints() -> void:
 		game = _reopen()
 		assert_eq(SkillLoadoutTransaction.skill_books(game._v101._stored_row()), books)
 		assert_eq(game._v101._stored_row()["world_progress"]["areas"][String(id)]["boss_clears"], 2)
+
+
+func test_migrate_spent_and_unspent() -> void:
+	if not _guard():
+		return
+	for spent: bool in [false, true]:
+		var game := _at_gearwright()
+		assert_eq(_clear_gearwright(game._v101), Vector2i(3000, 600))
+		assert_true(game._v101.checkpoint_current().succeeded())
+		if spent:
+			_ok(game, &"learn", MAELSTROM)
+		var previous := game._v101.snapshot()
+		previous["save_version"] = 5
+		for id: String in ["area_07", "area_08"]:
+			previous["characters"]["char_1"]["world_progress"]["areas"].erase(id)
+		var old_world: Dictionary = previous["characters"]["char_1"]["world_progress"]
+		old_world["area_unlocks"].erase("area_07")
+		old_world["area_unlocks"].erase("area_08")
+		var decoded := V101ProfileSaveCodec.decode(JSON.stringify(previous), game._v101._catalog, V101SkillCatalog.save_projection())
+		assert_true(decoded["diagnostics"].is_valid())
+		_close()
+		var primary := DIRECTORY + ProfileSaveStore.FILE_NAME
+		var file := FileAccess.open(primary, FileAccess.WRITE)
+		file.store_string(JSON.stringify(previous))
+		file.close()
+		var prior_primary := FileAccess.get_file_as_bytes(primary)
+		game = _open()
+		assert_eq(FileAccess.get_file_as_bytes(primary), prior_primary)
+		assert_eq(SkillLoadoutTransaction.skill_books(game._v101._stored_row()), 1 - int(spent))
+		game = _edit(game, func(row: Dictionary) -> void:
+			var catalog := WorldProgressionState.durable_catalog()
+			var world := WorldProgressionState.from_wire_snapshot(row["world_progress"], catalog)
+			if &"area_07" not in world.unlocked_area_ids:
+				world.unlock(&"area_07", catalog)
+			world.areas[&"area_07"]["next_wave"] = catalog.find(&"area_07").boss_wave
+			row["world_progress"] = world.wire_snapshot(catalog))
+		assert_eq(FileAccess.get_file_as_bytes(DIRECTORY + ProfileSaveStore.BACKUP_NAME), prior_primary)
+		for attempt in 2:
+			var runtime := game._v101
+			var paid := runtime.note_conquest_completion(runtime.selected_attempt_counter(), 21, [&"area_07"], &"area_07")
+			assert_eq(paid, Vector2i(4000, 800) if attempt == 0 else Vector2i.ZERO)
+			assert_true(runtime.checkpoint_current().succeeded())
+			game = _reopen()
+			assert_eq(SkillLoadoutTransaction.skill_books(game._v101._stored_row()), 2 - int(spent))
+		_close()
+		_wipe()
