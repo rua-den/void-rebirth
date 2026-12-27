@@ -39,6 +39,7 @@ class Compiled extends RefCounted:
 	var rows: Array[TypedStatContribution] = []
 	## Contributions evaluated from live combat state.
 	var conditions: Array[ConditionalSkillEffect] = []
+	var timed_regen_bps: int = 0
 
 
 ## V101-D61: pure query for the learn and rank-up gate.
@@ -100,6 +101,14 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 	var values: Variant = definition.get("values")
 	if not _is_ranked(values, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
+	if definition.has("timed_regen"):
+		if definition.size() != 3 or not definition["timed_regen"] is StringName \
+				or definition["timed_regen"] != V101SkillCatalog.resource_id(node.class_id) \
+				or not values.all(func(value: int) -> bool: return value > 0 and value <= StatRegistry.BPS):
+			return _rejected(INVALID_DEFINITION)
+		var regen := Compiled.new()
+		regen.timed_regen_bps = values[rank - 1]
+		return regen
 	if definition.has("condition"):
 		if definition.has("stats"):
 			return _rejected(INVALID_DEFINITION)

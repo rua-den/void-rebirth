@@ -30,6 +30,7 @@ class BoundLoadout extends RefCounted:
 	var actions: Array[ActionDef] = []
 	## Slotted class actives in slot order, compiled for `family` (V101-D64). Empty for Base.
 	var class_actions: Array[ActionDef] = []
+	var timed_regen_bps: int = 0
 	var conditional_effects: Array[ConditionalSkillEffect] = []
 	var rows: Array[TypedStatContribution] = []
 	var primary: EffectivePrimarySnapshot
@@ -66,12 +67,21 @@ class BoundLoadout extends RefCounted:
 			spawn.action_definitions.append(action.duplicate_def())
 		return spawn
 
+	## Modify only periodic recovery. Hit and kill awards retain their authored values.
+	@warning_ignore("integer_division")
+	func resource_rule() -> ClassResourceRule:
+		var rule := ClassResourceRule.from_row(V101ClassCatalog.resource_row(class_id))
+		if rule == null or timed_regen_bps < 0 or timed_regen_bps > StatRegistry.MAX_PERCENT_BPS:
+			return null
+		rule.regen_x100 = rule.regen_x100 * (StatRegistry.BPS + timed_regen_bps) / StatRegistry.BPS
+		return rule if rule.is_valid() else null
+
 	## The class resource pool and slots of the spawned actor, before its first tick. A class
 	## character has the pool even with no slotted skill; Base registers nothing.
 	func register_class_pool(host: SimulationHost, actor: ActorRef) -> bool:
 		if not V101ClassCatalog.has_class(class_id):
 			return true
-		var rule := ClassResourceRule.from_row(V101ClassCatalog.resource_row(class_id))
+		var rule := resource_rule()
 		var ids: Array[StringName] = []
 		for action: ActionDef in class_actions:
 			ids.append(action.action_id)

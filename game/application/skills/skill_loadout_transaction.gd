@@ -140,6 +140,16 @@ static func passive_rows(tree: Array[SkillNodeDef], learned: Dictionary,
 	return rows
 
 
+static func timed_regen_bps(tree: Array[SkillNodeDef], learned: Dictionary, diag: ValidationResult) -> int:
+	var total := 0
+	for node: SkillNodeDef in tree:
+		if node.kind == SkillNodeDef.PASSIVE:
+			var compiled := _compiled(node, learned, &"", diag)
+			if compiled != null:
+				total += compiled.timed_regen_bps
+	return total
+
+
 ## Conditional contributions are bound separately from the permanent stat rows.
 static func passive_conditions(tree: Array[SkillNodeDef], learned: Dictionary,
 		diag: ValidationResult) -> Array[ConditionalSkillEffect]:

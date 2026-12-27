@@ -157,6 +157,9 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [18], "end_tick": 38,
 		"statuses": [{"id": StatusDef.BURN, "magnitude_bps": 1500, "duration_ticks": 180}],
 	},
+	&"wizard_mana_flow": {
+		"type": PASSIVE, "timed_regen": &"mana", "values": [1000, 1200, 1400, 1600, 2000],
+	},
 	&"wizard_attunement": {
 		"type": PASSIVE,
 		"values": [600, 700, 800, 900, 1000],
