@@ -312,6 +312,7 @@ func _capacity_case(size: Vector2i) -> void:
 			key.pressed = down
 			_view.push_input(key, true)
 			await _settle()
+		await _click("PackShowRolls")
 		assert_string_contains(_text("SelectedItemRolls"), "Wand #3")
 		assert_string_contains(_text("SelectedItemRolls"), "Magic Atk: +20")
 		assert_string_contains(_text("EquippedItemRolls"), "Sword #1")

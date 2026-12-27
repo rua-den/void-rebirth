@@ -2,6 +2,7 @@ extends GutTest
 ## B02: exact item comparison on the real typed Pack/Stash, without a save.
 const MAIN := preload("res://game/presentation/mvp/mvp_main.tscn")
 const Fixture = preload("res://tests/support/v101_mvp_scene_fixture.gd")
+const Pack = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const DIR := "user://saves_v101/w2_pack_inspection_test/"
 var _main: Control
 var _quit_policy: bool
@@ -139,9 +140,14 @@ func test_exact_copy_compares_same_slot_and_inspection_does_not_save() -> void:
 	await _press("Item_item_2")
 	await _press("Equip_item_2")
 	await _press("Item_item_3")
+	var changes := _main.find_child("PackShowChanges", true, false) as Button
+	assert_true(changes.button_pressed, "A different item in an occupied slot defaults to Changes.")
+	assert_eq(_text("ItemChangesCaption"), "Selected minus equipped · item rolls only")
+	await _press("PackShowRolls")
 	assert_string_contains(_text("SelectedItemRolls"), "Starter Wand #3")
 	assert_string_contains(_text("EquippedItemRolls"), "Starter Wand #2")
 	assert_string_contains(_text("EquippedItemRolls"), "+20")
+	assert_string_contains(_text("SelectedItemRolls"), "test_vitality")
 	await _press("Inspect_item_2")
 	assert_eq(_text("EquippedItemRolls"), "ALREADY EQUIPPED")
 	assert_true(runtime.inspect_item(&"item_3", &"char_unknown", true).is_empty())
@@ -254,6 +260,128 @@ func test_selecting_a_cell_shows_exact_compare_and_item_actions_without_saving()
 	assert_null(_main.find_child("Equip_item_2", true, false), "Only the selected item has actions.")
 	assert_eq(runtime.snapshot(), before)
 	assert_eq(_files(), bytes, "Selecting is read-only.")
+
+
+func _roll(stat: StringName, kind: StringName, value: int, affix: String = "") -> Dictionary:
+	return {"stat_id": stat, "kind": kind, "value": value, "affix_id": affix}
+
+
+func test_changes_union_keeps_order_duplicates_mixed_kinds_and_authored_zero() -> void:
+	var selected := {"slot_id": "weapon", "item_instance_id": "item_3", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 9),
+			_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.PERCENT_BPS, 350)],
+		"affixes": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 3, "extra_attack"),
+			_roll(StatRegistry.PHYSICAL_DEF, StatRegistry.FLAT, 4, "warding"),
+			_roll(StatRegistry.MOVE_SPEED, StatRegistry.FLAT, 0, "stillness")]}
+	var equipped := {"slot_id": "weapon", "item_instance_id": "item_2", "weapon_family": "sword",
+		"main_rolls": [_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.FLAT, 10)],
+		"affixes": [_roll(StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 300, "quick"),
+			_roll(StatRegistry.PHYSICAL_ATK, StatRegistry.PERCENT_BPS, 350, "keen")]}
+	var before := selected.duplicate(true)
+	var rows := Pack.comparison_rows(selected, equipped)
+	assert_eq(rows.size(), 5)
+	if rows.size() != 5:
+		return
+	assert_eq(rows[0]["selected"], "+12")
+	assert_eq(rows[0]["equipped"], "+10")
+	assert_eq(rows[0]["difference"], "Physical Atk +2")
+	assert_eq(rows[1]["kind"], StatRegistry.PERCENT_BPS)
+	assert_eq(rows[1]["selected"], "+3.5%")
+	assert_eq(rows[1]["difference"], "Physical Atk · Same")
+	assert_eq(rows[2]["difference"], "Gain 4 Physical Def")
+	assert_eq(rows[3]["selected"], "0 units/s")
+	assert_eq(rows[3]["equipped"], "—")
+	assert_eq(rows[3]["delta"], 0)
+	assert_eq(rows[4]["selected"], "—")
+	assert_eq(rows[4]["equipped"], "+3%")
+	assert_eq(rows[4]["difference"], "Lose 3 pp Attack Speed")
+	assert_false(Pack.is_upgrade(selected, equipped))
+	assert_eq(selected, before, "Inspect data remains detached and unchanged.")
+	equipped["slot_id"] = "boots"
+	assert_true(Pack.comparison_rows(selected, equipped).is_empty())
+
+
+func test_changes_and_rolls_are_keyboard_reachable_and_keep_action_identity() -> void:
+	var runtime := _with_extra_wands(0)
+	await _open(runtime)
+	await _press("Item_item_2")
+	await _press("Equip_item_2")
+	var item := _main.find_child("Item_item_3", true, false) as Button
+	item.grab_focus()
+	var view := get_viewport()
+	var changes := _main.find_child("PackShowChanges", true, false) as Button
+	var rolls := _main.find_child("PackShowRolls", true, false) as Button
+	var swap := _main.find_child("Equip_item_3", true, false) as Button
+	var scroll := _main.find_child("ItemComparisonScroll", true, false) as ScrollContainer
+	var hashes := _files()
+	var tab := InputEventAction.new()
+	tab.action = &"ui_focus_next"
+	tab.pressed = true
+	for expected: Control in [changes, rolls, scroll, swap]:
+		view.push_input(tab)
+		await get_tree().process_frame
+		assert_same(view.gui_get_focus_owner(), expected)
+	await _press("PackShowRolls")
+	assert_same(_main.find_child("Equip_item_3", true, false), swap)
+	assert_eq(swap.text, "SWAP")
+	var pack := _main.find_child("PackPopup", true, false) as Control
+	var state := Pack.selection(pack)
+	assert_eq(state["selected"]["item_instance_id"], "item_3")
+	assert_true(state["can_equip"])
+	state["selected"]["item_instance_id"] = "invalid"
+	assert_eq(Pack.selection(pack)["selected"]["item_instance_id"], "item_3")
+	assert_eq(_files(), hashes)
+
+
+func test_many_changes_scroll_together_beneath_fixed_headers_at_720() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	add_child_autofree(viewport)
+	var selected := {"item_instance_id": "item_3", "template_id": "w1_starter_wand", "slot_id": "weapon",
+		"tier": 1, "quality_id": "silver", "weapon_family": "wand", "main_rolls": []}
+	var equipped := {"item_instance_id": "item_2", "template_id": "w1_starter_sword", "slot_id": "weapon",
+		"tier": 1, "quality_id": "bronze", "weapon_family": "sword", "affixes": []}
+	for stat: StringName in StatRegistry.INTEGER_IDS:
+		selected["main_rolls"].append(_roll(stat, StatRegistry.FLAT, 10))
+		if StatRegistry.allows_percent(stat):
+			equipped["affixes"].append(_roll(stat, StatRegistry.PERCENT_BPS, 125, "extraordinary_warding"))
+	var build := Pack.build({"app_state": "MENU", "inventory": [selected], "equipment": {"weapon": equipped}},
+		true, preload("res://game/presentation/ui/shared/ui_widgets.gd").new(),
+		{"equip": func(_id: String): pass, "unequip": func(_slot: StringName): pass})
+	var popup: Control = build["root"]
+	viewport.add_child(popup)
+	build["inspect"].call({"selected": selected, "equipped": equipped})
+	for frame: int in 3:
+		await get_tree().process_frame
+	var headers := [popup.find_child("SelectedItemHeader", true, false) as Control,
+		popup.find_child("EquippedItemHeader", true, false) as Control]
+	var action := popup.find_child("Equip_item_3", true, false) as Button
+	var scroll := popup.find_child("ItemComparisonScroll", true, false) as ScrollContainer
+	var rows := popup.find_child("ItemChangeRows", true, false)
+	var actions_bounds := action.get_global_rect()
+	var headers_bounds: Array[Rect2] = [headers[0].get_global_rect(), headers[1].get_global_rect()]
+	var bounds := Rect2(Vector2.ZERO, Vector2(viewport.size))
+	assert_true(bounds.encloses((build["panel"] as Control).get_global_rect()))
+	assert_true(bounds.encloses(actions_bounds))
+	assert_false(scroll.get_global_rect().intersects(headers_bounds[0]))
+	assert_false(scroll.get_global_rect().intersects(actions_bounds))
+	assert_eq(rows.get_child_count(), 14)
+	assert_gt(scroll.get_v_scroll_bar().max_value, scroll.get_v_scroll_bar().page)
+	var key := InputEventAction.new()
+	key.action = &"ui_page_down"
+	key.pressed = true
+	scroll.grab_focus()
+	viewport.push_input(key)
+	await get_tree().process_frame
+	assert_gt(scroll.scroll_vertical, 0, "A focused comparison scrolls by keyboard.")
+	assert_eq(headers[0].get_global_rect(), headers_bounds[0])
+	assert_eq(headers[1].get_global_rect(), headers_bounds[1])
+	assert_eq(action.get_global_rect(), actions_bounds)
+	assert_string_contains((popup.find_child("PackWeaponFamilyChange", true, false) as Label).text,
+		"Sword → Wand · Weapon skills change")
+	var passive: String = popup.find_child("PackWeaponPassive", true, false).text
+	assert_string_contains(passive, "Equipped family · Sword")
+	assert_false(passive.contains("Equipped family · Wand"))
 
 
 # The pre-increase and expanded profiles use the same closed V2 wire shape.

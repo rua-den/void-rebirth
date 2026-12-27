@@ -11,6 +11,7 @@ const Motion = preload("res://game/presentation/ui/shared/ui_motion.gd")
 const STRIP_TOP: float = 112.0
 const STRIP_BUTTON_HEIGHT: float = 44.0
 
+signal settings_closed
 signal go_pressed(scope: Dictionary)
 signal stay_pressed(scope: Dictionary)
 signal cancel_pressed(scope: Dictionary)
@@ -67,7 +68,10 @@ func is_open() -> bool:
 
 
 func toggle_settings() -> void:
-	_card.visible = not _card.visible and not _rows.is_empty()
+	if _card.visible:
+		close_settings()
+		return
+	_card.visible = not _rows.is_empty()
 	if _card.visible:
 		Motion.fade_in(_card)
 	if _card.visible and is_inside_tree():
@@ -81,7 +85,9 @@ func place_strip(row: Rect2) -> void:
 
 
 func close_settings() -> void:
-	_card.hide()
+	if _card.visible:
+		_card.hide()
+		settings_closed.emit()
 
 
 func _set_button(button: Button, caption: String) -> void:

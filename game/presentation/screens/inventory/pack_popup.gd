@@ -16,6 +16,7 @@ extends RefCounted
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Chrome = preload("res://game/presentation/ui/inventory/pack_chrome.gd")
 const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
+const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 
 const COLUMNS: int = 6
@@ -37,7 +38,7 @@ const HEADER_HEIGHT: float = 56.0
 const MIDDLE_MIN_WIDTH: float = 300.0
 const EQUIPMENT_MIN_WIDTH: float = 260.0
 const EQUIPMENT_MAX_WIDTH: float = 520.0
-const DETAIL_ROWS: int = 5
+const DETAIL_GAP: int = 14
 const COPY_FRAME_GAP: float = 7.0
 const UNEQUIP_FULL_HINT := "Pack is full. Free a slot to unequip."
 ## Compare marker (better/worse triangle), drawn in its own gutter between glyph and text.
@@ -230,6 +231,7 @@ class StatStrip extends Control:
 			values.append([mark[0], int(stats.get(mark[0], 0))])
 			tip.append("%s %d" % [mark[1], int(stats.get(mark[0], 0))])
 		tooltip_text = "  ·  ".join(tip)
+		accessibility_name = tooltip_text
 		queue_redraw()
 
 	func _draw() -> void:
@@ -358,15 +360,15 @@ class CellButton extends Button:
 			copy_label.set_anchor(SIDE_BOTTOM, 1.0 - COPY_FRAME_GAP / extent, false, true)
 
 
-## The two compare columns. The Label text keeps the complete read-only roll list (assistive and
-## test contract) but is not painted natively: the header (caption, item icon, name and quality),
-## the stat glyphs, the better/worse marks and the wrapped roll lines are all drawn here.
+## A fixed item header or a scrollable side of the original roll list. The Label
+## retains the full text for accessibility alongside the custom glyphs and wrapping.
 class RollColumn extends Label:
 	var caption: String = ""
 	var title: String = ""
 	var subtitle: String = ""
 	var title_color: Color = VoidTokens.INK
 	var rows: Array = []
+	var header_only: bool = false
 	var icon_node: Control
 	var scale_factor: float = 1.0
 	var icon_edge: float = 72.0
@@ -389,7 +391,18 @@ class RollColumn extends Label:
 		add_theme_stylebox_override(&"normal", _skin)
 
 	func header_height() -> float:
-		return 22.0 + icon_edge + 10.0
+		if not header_only:
+			return 0.0
+		var font := get_theme_font(&"font", &"Label")
+		var room := _header_room()
+		var name_height := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, room,
+			title_px, -1, ROW_BREAKS).y
+		var meta_height := font.get_multiline_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, room,
+			sub_px, -1, ROW_BREAKS).y if not subtitle.is_empty() else 0.0
+		return 22.0 + maxf(icon_edge, name_height + meta_height + 4.0) + 8.0
+
+	func _header_room() -> float:
+		return maxf(45.0, size.x - icon_edge - 10.0) if size.x > 60.0 else 150.0
 
 	func configure(text_value: String, header_lines: int, new_caption: String, new_title: String,
 			new_subtitle: String, color: Color, new_rows: Array) -> void:
@@ -397,6 +410,7 @@ class RollColumn extends Label:
 		if icon_node != null:
 			icon_node.visible = true
 		text = text_value
+		accessibility_name = text_value
 		tooltip_text = text_value
 		lines_skipped = header_lines
 		caption = new_caption
@@ -422,39 +436,44 @@ class RollColumn extends Label:
 			icon_node.custom_minimum_size = Vector2(icon_edge, icon_edge)
 			icon_node.set_deferred("size", Vector2(icon_edge, icon_edge))  # The cached minimum updates lazily.
 			icon_node.position = Vector2(0.0, 22.0)
-		var font := get_theme_font(&"font", &"Label")
-		var step := font.get_height(row_px) + roundi(12.0 * new_scale)
-		custom_minimum_size.y = header_height() + DETAIL_ROWS * step + 4.0
+		_fit_height()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED:
+			_fit_height()
+
+	func _fit_height() -> void:
+		custom_minimum_size.y = header_height() if rows.is_empty() else row_rect(rows.size() - 1).end.y + 4.0
 		queue_redraw()
 
 	func _draw() -> void:
 		var font := get_theme_font(&"font", &"Label")
-		draw_string(font, Vector2(0.0, 16.0), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, VoidTokens.INK_MUTED)
-		var text_x := icon_edge + 14.0
-		var room := maxf(40.0, size.x - text_x)
-		_fitted(font, title, Vector2(text_x, 22.0 + icon_edge * 0.45), title_px, room, title_color)
-		_fitted(font, subtitle, Vector2(text_x, 22.0 + icon_edge * 0.45 + sub_px + 8.0), sub_px, room, VoidTokens.INK_MUTED)
-		if not empty_slot.is_empty():
-			var plate := Rect2(0.0, 22.0, icon_edge, icon_edge)
-			draw_style_box(GearIcon.plate_box(GearIcon.PLATE_GHOST_EDGE), plate)
-			draw_texture_rect(Look.icon("slot_" + empty_slot), plate.grow(-icon_edge * 0.22), false, Color(1.0, 1.0, 1.0, 0.28))
+		if header_only:
+			_draw_header(font)
+			return
 		for index: int in rows.size():
-			var row: Dictionary = rows[index]
 			var block := row_rect(index)
 			var y := block.position.y
 			draw_multiline_string(font, Vector2(block.position.x, y + font.get_ascent(row_px)), row_line(index),
 				HORIZONTAL_ALIGNMENT_LEFT, block.size.x, row_px, -1, VoidTokens.INK, ROW_BREAKS)
-			var glyph := Look.icon(String(STAT_ICONS.get(String(row["stat"]), "generic")))
+			var glyph := Look.icon(String(STAT_ICONS.get(String(rows[index]["stat"]), "generic")))
 			draw_texture_rect(glyph, Rect2(Vector2(0.0, y + (get_line_height() - row_icon) * 0.5), Vector2(row_icon, row_icon)), false)
-			var delta := int(row.get("delta", 0))
-			if delta != 0:
-				var area := marker_rect(index)
-				var cx := area.get_center().x
-				var cy := area.get_center().y
-				var lift := -1.0 if delta > 0 else 1.0
-				draw_colored_polygon(PackedVector2Array([Vector2(cx, cy + 6.0 * lift), Vector2(area.position.x, cy - 4.0 * lift),
-					Vector2(area.end.x, cy - 4.0 * lift)]), GOOD if delta > 0 else BAD)
 
+	func _draw_header(font: Font) -> void:
+		draw_string(font, Vector2(0.0, 16.0), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, VoidTokens.INK_MUTED)
+		var text_x := icon_edge + 10.0
+		var room := _header_room()
+		var name_height := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, room,
+			title_px, -1, ROW_BREAKS).y
+		draw_multiline_string(font, Vector2(text_x, 22.0 + font.get_ascent(title_px)), title,
+			HORIZONTAL_ALIGNMENT_LEFT, room, title_px, -1, title_color, ROW_BREAKS)
+		if not subtitle.is_empty():
+			draw_multiline_string(font, Vector2(text_x, 26.0 + name_height + font.get_ascent(sub_px)),
+				subtitle, HORIZONTAL_ALIGNMENT_LEFT, room, sub_px, -1, VoidTokens.INK_MUTED, ROW_BREAKS)
+		if not empty_slot.is_empty():
+			var plate := Rect2(0.0, 22.0, icon_edge, icon_edge)
+			draw_style_box(GearIcon.plate_box(GearIcon.PLATE_GHOST_EDGE), plate)
+			draw_texture_rect(Look.icon("slot_" + empty_slot), plate.grow(-icon_edge * 0.22), false, Color(1.0, 1.0, 1.0, 0.28))
 	## The text of roll row `index`, one logical line after the header lines.
 	func row_line(index: int) -> String:
 		var lines := text.split("\n")
@@ -477,13 +496,6 @@ class RollColumn extends Label:
 	## The gutter cell that holds the compare marker of row `index`.
 	func marker_rect(index: int) -> Rect2:
 		return Rect2(row_icon + 6.0, row_rect(index).position.y + (get_line_height() - 12.0) * 0.5, MARK_WIDTH, 12.0)
-
-	func _fitted(font: Font, value: String, baseline: Vector2, font_size: int, room: float, color: Color) -> void:
-		var shown := font_size
-		while shown > 14 and font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, shown).x > room:
-			shown -= 1
-		draw_string(font, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, room, shown, color)
-
 
 ## Empty equipment slot: the shared plate and one dim, slot-specific glyph.
 class SlotGhost extends Control:
@@ -518,10 +530,25 @@ class View extends RefCounted:
 	var stashed: Dictionary = {}
 	var cells: Dictionary = {}
 	var selected_id: String = ""
+	var current_selection: Dictionary = {}
+	var focus_fallback: Dictionary = {}
+	var confirmation: Control
 	var prompt: Control
-	var columns: HBoxContainer
+	var columns: VBoxContainer
+	var selected_header: RollColumn
+	var equipped_header: RollColumn
 	var selected_rolls: RollColumn
 	var equipped_rolls: RollColumn
+	var rolls: HBoxContainer
+	var changes: VBoxContainer
+	var comparison_modes: HBoxContainer
+	var changes_button: Button
+	var rolls_button: Button
+	var compare_scroll: ScrollContainer
+	var compare_caption: Label
+	var family_hint: Label
+	var passive_hint: Label
+	var action_hint: Label
 	var action_row: HBoxContainer
 	var action_box: HBoxContainer
 	var salvage_button: Button
@@ -543,7 +570,11 @@ class View extends RefCounted:
 		if inspect.is_valid():
 			inspect.call(id)
 		else:
-			_apply_selection(id)
+			var entry: Dictionary = packed.get(id, stashed.get(id, {}))
+			var detail: Dictionary = compared.get(id, {})
+			if detail.is_empty() and not entry.is_empty():
+				detail = {"selected": entry, "equipped": equipment.get(entry.get("slot_id", ""), {})}
+			present(detail)
 
 	## Detached read-only detail from the composition root; empty clears the selection.
 	func present(detail: Dictionary) -> void:
@@ -560,23 +591,100 @@ class View extends RefCounted:
 			Widgets.set_disabled(salvage_button, guarded)
 		prompt.visible = detail.is_empty()
 		columns.visible = not detail.is_empty()
+		current_selection = {}
+		action_hint.text = ""
+		action_hint.hide()
 		if detail.is_empty():
 			_apply_selection("")
+			_notify_selection()
 			return
 		var left: Dictionary = detail["selected"]
 		var right: Dictionary = detail.get("equipped", {})
 		# A comparison is only meaningful inside one slot.
-		if right.get("slot_id", left.get("slot_id")) != left.get("slot_id"):
+		var mismatched: bool = not right.is_empty() and right.get("slot_id") != left.get("slot_id")
+		if mismatched:
 			right = {}
-		var same: bool = left["item_instance_id"] == right.get("item_instance_id", "")
-		View._show_column(selected_rolls, "SELECTED", left, {} if same else right, false)
+		var id := String(left["item_instance_id"])
 		var slot := String(left.get("slot_id", ""))
+		var same: bool = id == right.get("item_instance_id", "")
+		var comparable := not same and not right.is_empty()
+		View._show_column(selected_header, "SELECTED", left)
+		View._show_column(selected_rolls, "SELECTED", left)
 		if same:
-			equipped_rolls.configure("ALREADY EQUIPPED", 1, "EQUIPPED", "ALREADY EQUIPPED", "", VoidTokens.GOLD_BRIGHT, [])
-			View._show_icon(equipped_rolls, left)
+			equipped_header.configure("ALREADY EQUIPPED", 1, "EQUIPPED", "ALREADY EQUIPPED",
+				"", VoidTokens.GOLD_BRIGHT, [])
+			View._show_icon(equipped_header, left)
+			# Rolls still includes the exact equipped instance through the selected side.
+			equipped_rolls.configure("ALREADY EQUIPPED", 1, "", "", "", VoidTokens.GOLD_BRIGHT, [])
 		else:
-			View._show_column(equipped_rolls, "EQUIPPED", right, {}, true, slot)
-		_apply_selection(String(left["item_instance_id"]))
+			View._show_column(equipped_header, "EQUIPPED", right, slot, mismatched)
+			View._show_column(equipped_rolls, "EQUIPPED", right, slot, mismatched)
+		var next_rows := comparison_rows(left, right)
+		_show_changes(next_rows)
+		Widgets.set_disabled(changes_button, not comparable)
+		comparison_modes.visible = comparable
+		var incoming_family := StringName(left.get("weapon_family", ""))
+		var worn_family := StringName(right.get("weapon_family", ""))
+		family_hint.text = ""
+		if comparable and slot == "weapon" and incoming_family != worn_family:
+			family_hint.text = "%s → %s · Weapon skills change" % [
+				SkillFacts.family_name(worn_family), SkillFacts.family_name(incoming_family)]
+		family_hint.visible = not family_hint.text.is_empty()
+		_show_passive(incoming_family, worn_family if slot == "weapon" else &"")
+		_set_changes(comparable)
+		current_selection = {"selected": left, "equipped": right,
+			"origin": "pack" if packed.has(id) else ("stash" if stashed.has(id) else "equipped"),
+			"can_equip": false, "can_take": false, "lock_reason": ""}
+		_apply_selection(id)
+		_notify_selection()
+
+	func _notify_selection() -> void:
+		var callback: Callable = actions.get("pack_selection_changed", Callable())
+		if callback.is_valid():
+			callback.call(current_selection.duplicate(true))
+
+	func _set_changes(show_changes: bool) -> void:
+		if show_changes and changes_button.disabled:
+			return
+		changes.visible = show_changes
+		rolls.visible = not show_changes
+		compare_caption.visible = show_changes
+		changes_button.set_pressed_no_signal(show_changes)
+		rolls_button.set_pressed_no_signal(not show_changes)
+		compare_scroll.scroll_vertical = 0
+
+	func _show_changes(rows: Array[Dictionary]) -> void:
+		for child: Node in changes.get_children():
+			changes.remove_child(child)
+			child.queue_free()
+		for entry: Dictionary in rows:
+			var row := VBoxContainer.new()
+			row.add_theme_constant_override("separation", 2)
+			var difference := _detail_label(entry["difference"])
+			difference.add_theme_color_override(&"font_color", GOOD if entry["delta"] > 0 else (
+				BAD if entry["delta"] < 0 else VoidTokens.INK_MUTED))
+			row.add_child(difference)
+			var values := _compare_pair()
+			for key: String in ["selected", "equipped"]:
+				var value := _detail_label(entry[key])
+				value.accessibility_name = "%s %s %s" % [key.capitalize(), entry["name"], entry[key]]
+				value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				values.add_child(value)
+			row.add_child(values)
+			changes.add_child(row)
+
+	func _show_passive(incoming: StringName, worn: StringName) -> void:
+		var lines := PackedStringArray()
+		for family: StringName in [worn, incoming]:
+			if family == &"" or (family == incoming and family == worn and not lines.is_empty()):
+				continue
+			var passive: Dictionary = SkillFacts.for_family(family)["passive"]
+			if not String(passive["number"]).is_empty():
+				var facts := String(passive["tip"]).get_slice(" · ", 1)
+				var designation := "Equipped family · " if family == worn else ""
+				lines.append("Passive · %s%s · %s" % [designation, SkillFacts.family_name(family), facts])
+		passive_hint.text = "\n".join(lines)
+		passive_hint.visible = not lines.is_empty()
 
 	func _apply_selection(id: String) -> void:
 		var previous: CellButton = cells.get(selected_id)
@@ -610,19 +718,29 @@ class View extends RefCounted:
 		var queued := is_live_weapon and queued_id == id
 		var button := widgets._button("QUEUED" if queued else ("SWAP" if replaces else "EQUIP"), act, true)
 		button.name = "Equip_%s" % id
-		var available := can_act or live_action.is_valid()
+		var eligible := bool(current_selection.get("selected", {}).get("equip_eligible", true))
+		var available := (can_act and eligible) or live_action.is_valid()
 		var tip := "Replace equipped gear and return it to Pack." if replaces else "Equip in the empty slot."
-		if is_live_weapon:
-			tip = InventoryScreen.LIVE_SWAP_QUEUED if not queued_id.is_empty() else "Swap after the current action."
-		button.tooltip_text = tip if available or (is_live_weapon and not queued_id.is_empty()) else lock_hint
+		if not available:
+			tip = lock_hint
+			if is_live_weapon:
+				tip = "This weapon is unavailable for a live swap." if queued_id.is_empty() else InventoryScreen.LIVE_SWAP_QUEUED
+			if can_act and not eligible:
+				tip = "This character cannot use that item."
+			_block_action(tip)
+		elif is_live_weapon:
+			tip = "Swap after the current action."
+		current_selection["can_equip"] = available
+		button.tooltip_text = tip
 		View._compact(button, "equip")
-		Widgets.set_disabled(button, not can_act and not live_action.is_valid())
+		Widgets.set_disabled(button, not available)
 		_add_action(button)
 		var transfer: Callable = actions.get("transfer_stash", Callable())
 		if show_stash and transfer.is_valid():
 			var store := View._stash_button(widgets, transfer, id, true, can_act and not stash_full)
-			if stash_full:
-				store.tooltip_text = "Shared Stash is full."
+			if store.disabled:
+				store.tooltip_text = lock_hint if not can_act else "Shared Stash is full."
+				_block_action(store.tooltip_text)
 			_add_action(store)
 
 	func _add_withdraw(id: String) -> void:
@@ -630,9 +748,18 @@ class View extends RefCounted:
 		if not transfer.is_valid():
 			return
 		var take := View._stash_button(widgets, transfer, id, false, can_act and not pack_full)
-		if pack_full:
-			take.tooltip_text = "Pack is full."
+		if take.disabled:
+			take.tooltip_text = lock_hint if not can_act else "Pack is full."
+			_block_action(take.tooltip_text)
+		current_selection["can_take"] = not take.disabled
 		_add_action(take)
+
+	func _block_action(reason: String) -> void:
+		if String(current_selection["lock_reason"]).is_empty():
+			current_selection["lock_reason"] = reason
+		if not action_hint.text.contains(reason):
+			action_hint.text += ("\n" if not action_hint.text.is_empty() else "") + reason
+		action_hint.show()
 
 	func _add_action(button: Button) -> void:
 		button.gui_input.connect(zone_input.bind(button))
@@ -756,58 +883,56 @@ class View extends RefCounted:
 				rows.append(row)
 		return rows
 
-	## Tab and Shift+Tab move between zones (Pack grid, Stash grid, item actions), never cell by
-	## cell: arrows walk a grid, so a 54-cell popup does not cost 54 key presses to reach an action.
+	## Tab stops once per grid, then visits each comparison, item and equipment control.
 	func zone_input(event: InputEvent, source: Control) -> void:
-		if nav_input(event, source):
+		if source == compare_scroll:
+			if _scroll_input(event):
+				return
+		elif nav_input(event, source):
 			return
 		# Shift+Tab also matches the shift-less "next" action, so test "previous" first.
 		var backward := event.is_action_pressed(&"ui_focus_prev")
 		var forward := not backward and event.is_action_pressed(&"ui_focus_next")
 		if not forward and not backward:
 			return
-		var zone := _zone_of(source)
-		var step := 1 if forward else -1
-		var target: Control = null
-		var index := zone + step
-		while target == null and index >= 0 and index <= 2:
-			target = _zone_entry(index)
-			index += step
-		if target == null:
-			if zone == 2 and forward:
-				return  # The equipment buttons follow in tree order.
-			target = _exit_target() if forward else close_button
-		if target != null:
-			target.grab_focus()
+		var order: Array = [close_button]
+		for grid: Control in grids:
+			if grid.get_child_count() > 0:
+				var cell: Control = cells.get(selected_id)
+				if cell != null and cell.get_parent() == grid:
+					order.append(cell)
+				else:
+					order.append(grid.get_child(0))
+		if columns.is_visible_in_tree():
+			if comparison_modes.visible:
+				order.append_array([changes_button, rolls_button])
+			var range_bar := compare_scroll.get_v_scroll_bar()
+			if comparison_modes.visible or source == compare_scroll or range_bar.max_value > range_bar.page:
+				order.append(compare_scroll)
+		order.append_array(_focusable_actions())
+		for row: Array in _equipment_rows():
+			order.append_array(row)
+		var index := order.find(source)
+		if index >= 0:
+			order[posmod(index + (1 if forward else -1), order.size())].grab_focus()
 			source.accept_event()
 
-	func _zone_of(source: Control) -> int:
-		var id := String(source.get_meta("item_id", ""))
-		if packed.has(id):
-			return 0
-		return 1 if stashed.has(id) else 2
-
-	func _zone_entry(zone: int) -> Control:
-		if zone < 2:
-			var wanted: Dictionary = packed if zone == 0 else stashed
-			if wanted.has(selected_id) and cells.has(selected_id):
-				return cells[selected_id]
-			for id: String in wanted:
-				if cells.has(id):
-					return cells[id]
-			return null
-		for child: Node in action_box.get_children():
-			if (child as Button).focus_mode != Control.FOCUS_NONE:
-				return child as Control
-		if salvage_button != null and salvage_button.visible and salvage_button.focus_mode != Control.FOCUS_NONE:
-			return salvage_button
-		return null
-
-	func _exit_target() -> Control:
-		for node: Node in slot_list.find_children("*", "Button", true, false):
-			if (node as Button).focus_mode != Control.FOCUS_NONE:
-				return node as Control
-		return close_button
+	func _scroll_input(event: InputEvent) -> bool:
+		var range_bar := compare_scroll.get_v_scroll_bar()
+		var step := 0.0
+		if event.is_action_pressed(&"ui_up", true):
+			step = -32.0
+		elif event.is_action_pressed(&"ui_down", true):
+			step = 32.0
+		elif event.is_action_pressed(&"ui_page_up", true):
+			step = -range_bar.page
+		elif event.is_action_pressed(&"ui_page_down", true):
+			step = range_bar.page
+		if step == 0.0:
+			return false
+		range_bar.value += step
+		compare_scroll.accept_event()
+		return true
 
 	func _on_salvage_pressed() -> void:
 		var request: Callable = actions.get("request_pack_salvage", Callable())
@@ -843,6 +968,8 @@ class View extends RefCounted:
 			icon.custom_minimum_size = Vector2(edge, edge)
 		selected_rolls.fit(scale_factor)
 		equipped_rolls.fit(scale_factor)
+		selected_header.fit(scale_factor)
+		equipped_header.fit(scale_factor)
 
 	func on_root_resized(root: Control) -> void:
 		relayout(root.size)
@@ -876,7 +1003,7 @@ class View extends RefCounted:
 			look.known = true
 		return look
 
-	## Ordered (stat, kind, value, line) entries: the main rolls first, then the affixes, matching
+	## Ordered (stat, kind, value) entries: the main rolls first, then the affixes, matching
 	## the text lines below the two header lines.
 	static func _roll_entries(row: Dictionary) -> Array:
 		var entries: Array = []
@@ -893,11 +1020,11 @@ class View extends RefCounted:
 			totals[key] = int(totals.get(key, 0)) + int(entry["value"])
 		return totals
 
-	static func _show_column(column: RollColumn, caption: String, row: Dictionary, compare: Dictionary,
-			is_equipped_side: bool, slot_if_empty: String = "") -> void:
-		var text_value := View._roll_text(caption, row)
+	static func _show_column(column: RollColumn, caption: String, row: Dictionary,
+			slot_if_empty: String = "", mismatched: bool = false) -> void:
 		if row.is_empty():
-			column.configure(text_value, text_value.count("\n") + 1, caption, "Empty slot", "", VoidTokens.INK_MUTED, [])
+			var status := "Different slot" if mismatched else "Empty slot"
+			column.configure(caption + "\n" + status, 2, caption, status, "", VoidTokens.INK_MUTED, [])
 			column.empty_slot = slot_if_empty
 			if column.icon_node != null:
 				column.icon_node.visible = false
@@ -907,15 +1034,11 @@ class View extends RefCounted:
 		var look := View._typed_look(row, slot)
 		var quality := String(row["quality_id"])
 		var number := String(row["item_instance_id"]).trim_prefix("item_")
-		var against := View._stat_totals(compare)
-		var mine := View._stat_totals(row)
-		var shown: Array = []
-		for entry: Dictionary in View._roll_entries(row):
-			var delta := 0
-			var key := "%s|%s" % [entry["stat"], entry["kind"]]
-			if not compare.is_empty() and not is_equipped_side and against.has(key):
-				delta = signi(int(mine.get(key, 0)) - int(against[key]))
-			shown.append({"stat": entry["stat"], "delta": delta})
+		var text_value := "%s · %s\n%s #%s · %s" % [
+			caption, Widgets.humanize(slot), look.display_name, number, quality.capitalize()]
+		var shown := [] if column.header_only else View._roll_entries(row)
+		if not column.header_only:
+			text_value = View._roll_text(caption, row)
 		column.configure(text_value, 2, caption, "%s #%s" % [look.display_name, number],
 			"%s · %s" % [quality.capitalize(), GearIcon.tier_name(look.tier)],
 			QUALITY_TINTS.get(quality, GearIcon.tier_color(look.tier)).lerp(Color.WHITE, 0.15), shown)
@@ -941,23 +1064,90 @@ class View extends RefCounted:
 			for roll: Dictionary in row.get(group, []):
 				var amount: int = int(roll["value"])
 				var stat := StringName(roll["stat_id"])
-				var ratio := StringName(roll["kind"]) == StatRegistry.PERCENT_BPS or stat in [
-					StatRegistry.ATTACK_SPEED, StatRegistry.CAST_SPEED, StatRegistry.PROJECTILE_SPEED,
-					StatRegistry.COOLDOWN_REDUCTION]
-				var value := Widgets.progression_points(amount, 100) + "%" if ratio else str(amount)
-				if stat == StatRegistry.MOVE_SPEED:
-					value += " units/s"
-				var name: String = STAT_NAMES.get(String(stat), Widgets.humanize(String(stat)))
+				var value := _stat_amount(stat, StringName(roll["kind"]), amount)
+				var name := _stat_name(stat)
 				var affix := String(roll["affix_id"])
 				if not affix.is_empty():
 					name = "%s · %s" % [Widgets.humanize(affix), name]
-				lines.append("%s: %s%s" % [name, "+" if amount > 0 else "", value])
+					value += " · " + affix
+				lines.append("%s: %s" % [name, value])
 		return "\n".join(lines)
+
+
+	static func _detail_label(text: String) -> Label:
+		var label := Label.new()
+		label.theme_type_variation = &"MutedLabel"
+		label.text = text
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_font_size_override(&"font_size", 16)
+		return label
+
+
+	static func _compare_pair() -> HBoxContainer:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", DETAIL_GAP)
+		return pair
+
+
+
+	static func _stat_name(stat: StringName) -> String:
+		return STAT_NAMES.get(String(stat), Widgets.humanize(String(stat)))
+
+
+	static func _stat_amount(stat: StringName, kind: StringName, amount: int,
+			difference: bool = false, signed_value: bool = true) -> String:
+		var ratio := kind == StatRegistry.PERCENT_BPS or stat in [
+			StatRegistry.ATTACK_SPEED, StatRegistry.CAST_SPEED, StatRegistry.PROJECTILE_SPEED,
+			StatRegistry.COOLDOWN_REDUCTION]
+		var value := str(amount)
+		if ratio:
+			value = Widgets.progression_points(amount, 100) + (" pp" if difference else "%")
+		elif stat == StatRegistry.MOVE_SPEED:
+			value += " units/s"
+		return ("+" if signed_value and amount > 0 else "") + value
+
+
+	## A detached, ordered union: selected main rolls, selected affixes, then worn-only keys.
+	static func comparison_rows(selected: Dictionary, equipped: Dictionary) -> Array[Dictionary]:
+		var rows: Array[Dictionary] = []
+		if (selected.is_empty() or equipped.is_empty() or selected.get("slot_id") != equipped.get("slot_id")
+				or selected.get("item_instance_id") == equipped.get("item_instance_id")):
+			return rows
+		var incoming := _stat_totals(selected)
+		var worn := _stat_totals(equipped)
+		var order := incoming.duplicate()
+		order.merge(worn)
+		for key: String in order:
+			var stat := StringName(key.get_slice("|", 0))
+			var kind := StringName(key.get_slice("|", 1))
+			var name := _stat_name(stat)
+			var selected_present := incoming.has(key)
+			var equipped_present := worn.has(key)
+			var lhs := int(incoming.get(key, 0))
+			var rhs := int(worn.get(key, 0))
+			var delta := lhs - rhs
+			var difference := name + " · Same"
+			if delta != 0:
+				if selected_present and equipped_present:
+					difference = name + " " + _stat_amount(stat, kind, delta, true)
+				else:
+					difference = "%s %s %s" % ["Gain" if delta > 0 else "Lose",
+						_stat_amount(stat, kind, absi(delta), true, false), name]
+			rows.append({"stat_id": stat, "kind": kind, "name": name, "delta": delta,
+				"selected": _stat_amount(stat, kind, lhs) if selected_present else "—",
+				"equipped": _stat_amount(stat, kind, rhs) if equipped_present else "—",
+				"difference": difference})
+		return rows
+
+
+## Detached comparison rows for the same occupied slot.
+static func comparison_rows(selected: Dictionary, equipped: Dictionary) -> Array[Dictionary]:
+	return View.comparison_rows(selected, equipped)
 
 
 ## Strict dominance inside one slot (and one weapon family): every stat of the
 ## equipped item is matched or beaten and at least one total is higher. No stat
-## weighting is invented; a trade-off shows no cue, only the compare arrows.
+## weighting is invented.
 static func is_upgrade(row: Dictionary, equipped: Dictionary) -> bool:
 	if (equipped.is_empty() or row.get("slot_id") != equipped.get("slot_id")
 			or row.get("weapon_family", "") != equipped.get("weapon_family", "")
@@ -970,6 +1160,8 @@ static func is_upgrade(row: Dictionary, equipped: Dictionary) -> bool:
 		if int(mine.get(key, 0)) < int(worn[key]):
 			return false
 	for key: String in mine:
+		if int(mine[key]) < int(worn.get(key, 0)):
+			return false
 		if int(mine[key]) > int(worn.get(key, 0)):
 			better = true
 	return better
@@ -1058,9 +1250,20 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	header.add_child(Look.glyph("chest", 30.0, VoidTokens.GOLD_BRIGHT))
 	var title := widgets.styled_label("PACK & EQUIPMENT", &"HeadingLabel")
 	title.name = "PackTitle"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(title)
+	var guide_hint := widgets.styled_label("", &"MutedLabel")
+	guide_hint.name = "GuideHint"
+	guide_hint.clip_text = true
+	guide_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	guide_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guide_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	guide_hint.hide()
+	header.add_child(guide_hint)
+	var header_space := Control.new()
+	header_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(header_space)
+	guide_hint.visibility_changed.connect(func(): header_space.visible = not guide_hint.visible)
 	var capacity := widgets.chip("%d / %d" % [inventory.size(), V101ProfileItems.PACK_CAPACITY],
 		&"ChipDanger" if full else &"ChipGold")
 	capacity.name = "CapacityChip"
@@ -1076,7 +1279,7 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	close.icon = Look.icon("leave")
 	close.add_theme_constant_override(&"icon_max_width", 22)
 	view.close_button = close
-	close.gui_input.connect(view.nav_input.bind(close))
+	close.gui_input.connect(view.zone_input.bind(close))
 	header.add_child(close)
 	panel.add_child(header)
 	if warn_stash_at_header:
@@ -1155,7 +1358,10 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	var salvage_prompt: Dictionary = model.get("salvage_confirmation", {}) if request_salvage.is_valid() else {}
 	if not salvage_prompt.is_empty():
 		detail_box.hide()
-		middle.add_child(_salvage_confirmation_panel(widgets, actions, salvage_prompt))
+		view.confirmation = _salvage_confirmation_panel(widgets, actions, salvage_prompt)
+		middle.add_child(view.confirmation)
+		panel.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+		view.confirmation.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
 
 	# --- Right: equipment slots ------------------------------------------------------------
 	var right := VBoxContainer.new()
@@ -1198,17 +1404,67 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 		"inspect": view.present}
 
 
-## Where keyboard focus lands: the selected item's cell (a rebuild must not move the selection),
-## else the first filled Pack cell, else Close.
+## Detached read of the item and actions the Pack is currently displaying.
+static func selection(root: Control) -> Dictionary:
+	if not is_instance_valid(root):
+		return {}
+	var view: View = root.get_meta("pack_view", null)
+	return view.current_selection.duplicate(true) if view != null else {}
+
+
+## Preserve the same item or its grid position across replacement of the modal.
+static func focus_anchor(root: Control) -> Dictionary:
+	if not is_instance_valid(root):
+		return {}
+	var view: View = root.get_meta("pack_view", null)
+	if view == null or view.selected_id.is_empty():
+		return {}
+	var cell: CellButton = view.cells.get(view.selected_id)
+	return {"id": view.selected_id, "grid": view.grids.find(cell.get_parent()) if cell != null else -1,
+		"index": cell.get_index() if cell != null else -1,
+		"equipped": view.current_selection.get("equipped", {}).get("item_instance_id", ""),
+		"show_changes": view.changes.visible, "scroll": view.compare_scroll.scroll_vertical}
+
+
+static func set_focus_anchor(root: Control, anchor: Dictionary) -> void:
+	if is_instance_valid(root) and root.has_meta("pack_view"):
+		var view: View = root.get_meta("pack_view")
+		view.focus_fallback = anchor
+		var equipped: Dictionary = view.current_selection.get("equipped", {})
+		if anchor.get("id") == view.selected_id and anchor.get("equipped") == equipped.get("item_instance_id", ""):
+			view._set_changes(bool(anchor["show_changes"]))
+			view.compare_scroll.set_deferred(&"scroll_vertical", int(anchor["scroll"]))
+
+
+static func allows_focus(root: Control, target: Control) -> bool:
+	if not is_instance_valid(root):
+		return true
+	var view: View = root.get_meta("pack_view", null)
+	return (view == null or view.confirmation == null or view.confirmation.is_ancestor_of(target))
+
+
+## A confirmation owns focus. Otherwise restore the exact instance, its nearest
+## surviving grid position, an available cell, or Close.
 static func default_focus(root: Control) -> Control:
 	var view: View = root.get_meta("pack_view", null)
-	if view != null and view.cells.has(view.selected_id):
-		return view.cells[view.selected_id]
-	var grid := root.find_child("PackGrid", true, false)
-	if grid != null:
-		for cell: Node in grid.get_children():
-			if cell is Button:
-				return cell as Control
+	if view != null:
+		if view.confirmation != null:
+			return view.confirmation.find_child("CancelPackSalvage", true, false) as Control
+		var id := view.selected_id
+		if id.is_empty():
+			id = String(view.focus_fallback.get("id", ""))
+		if view.cells.has(id):
+			return view.cells[id]
+		if not id.is_empty():
+			var inspect := root.find_child("Inspect_" + id, true, false) as Control
+			if inspect != null:
+				return inspect
+		var grid_index := int(view.focus_fallback.get("grid", -1))
+		if grid_index >= 0 and grid_index < view.grids.size():
+			var grid: Control = view.grids[grid_index]
+			if grid.get_child_count() > 0:
+				return grid.get_child(clampi(int(view.focus_fallback["index"]), 0, grid.get_child_count() - 1))
+		return view._grid_entry() if view._grid_entry() != null else view.close_button
 	return root.find_child("PackClose", true, false) as Control
 
 
@@ -1291,6 +1547,7 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 	var copy := ("#" + number) if id.begins_with("item_") and number.is_valid_int() else ""
 	cell.tooltip_text = "%s%s · %s · %s" % [look.display_name, (" " + copy) if not copy.is_empty() else "",
 		quality.capitalize(), GearIcon.tier_name(look.tier)]
+	cell.accessibility_name = cell.tooltip_text
 	var icon: Control = GearIcon.create(look, CELL_DEFAULT * 0.64, look.tier == 0)
 	icon.name = "ItemIcon"
 	cell.add_child(icon)
@@ -1305,6 +1562,7 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		cell.add_child(number_label)
 		cell.copy_label = number_label
 	if is_new:
+		cell.accessibility_description = "New item."
 		var tag := Label.new()
 		tag.name = "NewLoot_%s" % id
 		tag.text = "NEW"
@@ -1328,6 +1586,7 @@ static func _item_cell(entry: Dictionary, id: String, prefix: String, view: View
 		cue.name = "Upgrade_%s" % id
 		cell.add_child(cue)
 		cell.tooltip_text += " · Upgrade: no stat lower than equipped"
+		cell.accessibility_description += " Upgrade: no stat lower than equipped."
 	cell.place(CELL_DEFAULT)
 	cell.focus_entered.connect(view.select.bind(id))
 	cell.pressed.connect(view.select.bind(id))
@@ -1415,13 +1674,13 @@ static func _slot_card(view: View, widgets: Widgets, slot: String, equipped: Dic
 		side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if inspect.is_valid():
 			var inspect_button := _inspect_button(widgets, inspect, String(equipped["item_instance_id"]))
-			inspect_button.gui_input.connect(view.nav_input.bind(inspect_button))
+			inspect_button.gui_input.connect(view.zone_input.bind(inspect_button))
 			side.add_child(inspect_button)
 		var unequip := widgets._button("UNEQUIP", func(): request_unequip.call(StringName(slot)))
 		unequip.name = "Unequip_%s" % slot
 		View._compact(unequip)
 		Widgets.set_disabled(unequip, not can_act or view.pack_full)
-		unequip.gui_input.connect(view.nav_input.bind(unequip))
+		unequip.gui_input.connect(view.zone_input.bind(unequip))
 		if not can_act:
 			unequip.tooltip_text = lock_hint
 		elif view.pack_full:
@@ -1471,6 +1730,10 @@ static func _salvage_confirmation_panel(widgets: Widgets, actions: Dictionary, q
 	cancel.name = "CancelPackSalvage"
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(cancel)
+	for button: Button in [confirm, cancel]:
+		var other := cancel if button == confirm else confirm
+		button.focus_next = button.get_path_to(other)
+		button.focus_previous = button.focus_next
 	return panel
 
 
@@ -1493,17 +1756,17 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view.prompt = prompt
 	root.add_child(prompt)
-	view.columns = HBoxContainer.new()
+	view.columns = VBoxContainer.new()
 	view.columns.name = "ItemComparison"
-	view.columns.add_theme_constant_override("separation", 14)
+	view.columns.add_theme_constant_override("separation", 5)
+	view.columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(view.columns)
-	view.selected_rolls = _roll_column("SelectedItemRolls", view.columns)
-	view.equipped_rolls = _roll_column("EquippedItemRolls", view.columns)
-	view.columns.hide()
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(fill)
+	_build_comparison(view, widgets)
+	view.action_hint = View._detail_label("")
+	view.action_hint.name = "PackItemLockReason"
+	view.action_hint.add_theme_color_override(&"font_color", VoidTokens.INK_MUTED)
+	view.action_hint.hide()
+	root.add_child(view.action_hint)
 	view.action_row = HBoxContainer.new()
 	view.action_row.name = "ItemActions"
 	view.action_row.add_theme_constant_override("separation", 8)
@@ -1528,13 +1791,79 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	return box
 
 
-static func _roll_column(node_name: String, parent: Control) -> RollColumn:
+static func _build_comparison(view: View, widgets: Widgets) -> void:
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	view.comparison_modes = tabs
+	view.columns.add_child(tabs)
+	view.changes_button = _mode_button(widgets, view, "Changes", true)
+	tabs.add_child(view.changes_button)
+	view.rolls_button = _mode_button(widgets, view, "Rolls", false)
+	tabs.add_child(view.rolls_button)
+	var header_margin := MarginContainer.new()
+	var headers := View._compare_pair()
+	header_margin.add_child(headers)
+	view.columns.add_child(header_margin)
+	view.selected_header = _roll_column("SelectedItemHeader", headers, true)
+	view.equipped_header = _roll_column("EquippedItemHeader", headers, true)
+	view.compare_caption = View._detail_label("Selected minus equipped · item rolls only")
+	view.compare_caption.name = "ItemChangesCaption"
+	view.columns.add_child(view.compare_caption)
+	view.family_hint = View._detail_label("")
+	view.family_hint.name = "PackWeaponFamilyChange"
+	view.columns.add_child(view.family_hint)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "ItemComparisonScroll"
+	scroll.accessibility_name = "Item comparison"
+	scroll.custom_minimum_size.y = 84.0
+	scroll.focus_mode = Control.FOCUS_ALL
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_theme_stylebox_override(&"focus", Look.frame(Color.TRANSPARENT, VoidTokens.GOLD_BRIGHT, 2, 4, false))
+	scroll.get_v_scroll_bar().focus_mode = Control.FOCUS_NONE
+	scroll.gui_input.connect(view.zone_input.bind(scroll))
+	view.compare_scroll = scroll
+	view.columns.add_child(scroll)
+	scroll.ready.connect(func(): header_margin.add_theme_constant_override(&"margin_right",
+		ceili(scroll.get_v_scroll_bar().get_combined_minimum_size().x)))
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	view.changes = VBoxContainer.new()
+	view.changes.name = "ItemChangeRows"
+	view.changes.add_theme_constant_override("separation", 8)
+	content.add_child(view.changes)
+	view.rolls = View._compare_pair()
+	view.rolls.name = "ItemRolls"
+	content.add_child(view.rolls)
+	view.selected_rolls = _roll_column("SelectedItemRolls", view.rolls, false)
+	view.equipped_rolls = _roll_column("EquippedItemRolls", view.rolls, false)
+	view.passive_hint = View._detail_label("")
+	view.passive_hint.name = "PackWeaponPassive"
+	content.add_child(view.passive_hint)
+
+
+static func _mode_button(widgets: Widgets, view: View, caption: String, show_changes: bool) -> Button:
+	var button := widgets._button(caption, view._set_changes.bind(show_changes))
+	button.name = "PackShow" + caption
+	button.toggle_mode = true
+	View._compact(button)
+	button.gui_input.connect(view.zone_input.bind(button))
+	return button
+
+
+static func _roll_column(node_name: String, parent: Control, header_only: bool) -> RollColumn:
 	var column := RollColumn.new()
 	column.name = node_name
 	column.custom_minimum_size.x = 60.0
-	var icon: Control = GearIcon.create(GearDisplay.default_for(&"weapon"), 56.0, true)
-	icon.name = "DetailIcon"
-	column.add_child(icon)
-	column.icon_node = icon
+	column.header_only = header_only
+	if header_only:
+		var icon: Control = GearIcon.create(GearDisplay.default_for(&"weapon"), 56.0, true)
+		icon.name = "DetailIcon"
+		column.add_child(icon)
+		column.icon_node = icon
 	parent.add_child(column)
 	return column
