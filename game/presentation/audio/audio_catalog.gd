@@ -103,7 +103,7 @@ const HEAVY_ACTIONS: Array[StringName] = [&"warrior_rending_slash", &"warrior_ea
 	&"wizard_fireball", &"wizard_arcane_nova", &"archer_piercing_shot", &"archer_heavy_bolt"]
 ## Player hit cue by the weapon family that committed the attack.
 const FAMILY_CUES: Dictionary = {&"saber": &"sword_slash", &"hammer": &"punch", &"claws": &"dagger_stab",
-	&"knuckle_dusters": &"punch",
+	&"knuckle_dusters": &"punch", &"crossbow": &"slingshot",
 	&"sword": &"sword_slash", &"wand": &"mage_bolt", &"gloves": &"punch",
 	&"dagger": &"dagger_stab", &"slingshot": &"slingshot"}
 ## Areas past the third reuse the three combat tracks.

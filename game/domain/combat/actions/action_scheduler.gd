@@ -553,6 +553,8 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		action.lunge_endpoint = source.position + source.position.direction_to(target.position) * distance
 	action.source_stats = stats
 	action.source_effective_primary = primary
+	if source.equipped_condition != null:
+		action.source_damage_effects.append(source.equipped_condition.duplicate_effect())
 	for effect: ConditionalSkillEffect in source.conditional_effects:
 		if effect.kind != ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
 			action.source_damage_effects.append(effect.duplicate_effect())

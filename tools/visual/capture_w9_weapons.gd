@@ -23,7 +23,7 @@ func _run() -> void:
 	if not _open():
 		_fail("Product entry failed.")
 		return
-	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters"]:
+	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow"]:
 		for tier: int in [2, 3]:
 			if not _stage_build(family, tier):
 				_fail("Could not stage %s Tier %d through the item and save contracts." % [family, tier])

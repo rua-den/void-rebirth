@@ -21,7 +21,7 @@ const FAMILY_CLASSES: Dictionary = {
 	&"dagger": &"assassin", &"curved_sword": &"assassin", &"dual_blades": &"assassin",
 }
 const TRIAL_FAMILIES: Array[StringName] = [&"sword", &"slingshot", &"wand", &"gloves", &"dagger"]
-const RANK_I_WEAPON_FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters"]
+const RANK_I_WEAPON_FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow"]
 const CLASSES: Array[StringName] = [&"base", &"warrior", &"archer", &"wizard", &"brawler", &"assassin"]
 
 var template_id: StringName = &""

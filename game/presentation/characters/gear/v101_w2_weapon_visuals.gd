@@ -3,6 +3,7 @@ extends RefCounted
 ## Closed read-only identity map. It deliberately does not attach assets,
 ## guess art from a family name, or replace a missing weapon with another one.
 
+const SHOOTER_FAMILIES: Array[StringName] = [&"slingshot", &"crossbow"]
 const FIST_FAMILIES: Array[StringName] = [&"gloves", &"claws", &"knuckle_dusters"]
 const W1_LOOKS = preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
 const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
@@ -264,7 +265,7 @@ static func _tier_registration(look: Look) -> Dictionary:
 		&"gloves", &"claws", &"knuckle_dusters", &"slingshot": result["parts"] = parts
 		_:
 			# Single-hand blades and hammers share the authored grip, never the texture.
-			result["loadout"] = {&"wand": "staff", &"hammer": "sword", &"saber": "sword"}.get(
+			result["loadout"] = {&"wand": "staff", &"hammer": "sword", &"saber": "sword", &"crossbow": "slingshot"}.get(
 				look.family_id, String(look.family_id))
 			result["region"] = first["region"]
 			result["pivot"] = first["pivot"]

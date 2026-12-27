@@ -1,7 +1,7 @@
 extends GutTest
 
 const HERO: StringName = &"char_1"
-const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters"]
+const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow"]
 
 
 func _host() -> SimulationHost:
@@ -67,6 +67,7 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 		&"saber": [[9000, 14, 33, 45.0, 3], [15000, 14, 36, 60.0, 5, 240], &"str"],
 		&"hammer": [[16000, 22, 48, 40.0, 0], [17000, 20, 44, 70.0, 6, 300], &"str"],
 		&"knuckle_dusters": [[3600, 6, 22, 28.0, 0], [16000, 12, 32, 90.0, 5, 240], &"str"],
+		&"crossbow": [[15000, 20, 60, 320.0, 0], [9000, 12, 40, 320.0, 0, 240], &"str"],
 		&"claws": [[3500, 6, 30, 32.0, 0], [20000, 14, 34, 120.0, 0, 300], &"agi"],
 	}
 	for family: StringName in FAMILIES:
@@ -224,3 +225,34 @@ func test_shockwave_punch_uses_a_forward_line_and_caps_at_five_targets() -> void
 	assert_eq(host.actor_state(side).hp(), 10000)
 	assert_eq(host.actor_state(rear).hp(), 10000)
 	host.stop()
+
+
+func test_crossbow_three_bolts_freeze_heading_and_bonus_checks_each_interceptor() -> void:
+	var effect := V101W2BaseWeaponContent.contact_passive(&"crossbow")
+	assert_true(effect.validate().is_valid())
+	assert_eq(effect.source_id, &"w9_crossbow_passive")
+	assert_null(V101W2BaseWeaponContent.contact_passive(&"slingshot"))
+	var active := V101W2BaseWeaponContent.active_action(&"crossbow", ValidationResult.new())
+	assert_true(active.freeze_projectile_heading)
+	assert_true(active.first_eligible_contact())
+	assert_eq([active.projectile_travel_limit_units, active.projectile_speed_units_s,
+		active.projectile_hit_radius, active.projectile_expiry_ticks], [320.0, 600.0, 4.0, 65])
+	for group: StringName in [&"grunt", &"brute", &"turret", &"gearwright"]:
+		var host := _host()
+		var hero := _hero(host, &"crossbow")
+		var intended := _foe(host, Vector2(320, 0))
+		assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(intended))
+		var blocker := _foe(host, Vector2(60, 0), group)
+		assert_eq(host.request_equipped_weapon_active(hero), &"")
+		var events := _step(host, 41)
+		var releases := _kind(events, SimEvent.PROJECTILE_RELEASED)
+		assert_eq(releases.map(func(e: SimEvent) -> int: return e.tick), [12, 18, 24])
+		var hits := _kind(events, SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), 3)
+		var atk := host.actor_state(hero).final_stats().physical_atk
+		var damage := DamageFormula.pre_defense(atk, 9000 if group == &"grunt" else 9900)
+		for hit: SimEvent in hits:
+			assert_true(hit.other_actor.equals(blocker))
+			assert_eq(hit.applied_damage, damage, String(group))
+		assert_eq(host.actor_state(intended).hp(), 10000)
+		host.stop()

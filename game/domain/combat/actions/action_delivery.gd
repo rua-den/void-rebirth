@@ -744,7 +744,7 @@ static func _apply_conditional_damage(action: ActionInstance, request: DamageReq
 	var distance_squared := request.source_position.distance_squared_to(request.victim_position)
 	var bonus := 0
 	for effect: ConditionalSkillEffect in action.source_damage_effects:
-		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick)
+		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick, target.large_or_boss)
 	if bonus == 0:
 		return
 	var multiplier := StatRegistry.BPS + mini(bonus, StatRegistry.MAX_PERCENT_BPS)

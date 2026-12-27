@@ -12,6 +12,7 @@ const _KEY_LABELS: Dictionary = {
 	&"boots": "Boots", &"necklace": "Pendant", &"ring": "Ring",
 	&"saber": "Saber", &"hammer": "Hammer", &"claws": "Claws",
 	&"knuckle_dusters": "Knuckle Dusters",
+	&"crossbow": "Crossbow",
 }
 
 

@@ -406,13 +406,13 @@ func test_rust_names_and_existing_gear_mounts_select_actual_tier_not_just_family
 			assert_eq(ItemNames.of(id),V101RustEquipmentContent.display_name(id))
 	assert_eq(ItemNames.of("w2_rust_t2_ring"),"Ironheart Ring")
 	assert_eq(ItemNames.of("w2_rust_t3_ring"),"Forgeheart Ring")
-	assert_true(TierArt.weapon(&"w2_rust_t3_crossbow").is_empty())
+	assert_true(TierArt.weapon(&"w2_rust_t3_bow").is_empty())
 
 
 func test_rank_i_equipment_and_contact_atlas_follow_the_held_tier() -> void:
 	var art := preload("res://game/presentation/fx/active_skill_art.gd").new()
 	var rig := _rig({})
-	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters"]:
+	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow"]:
 		for tier: int in [2, 3, 2]:
 			var id := TierArt.weapon_id(family, tier)
 			_wear(rig, family, _weapon_row(id, family, tier))
@@ -427,6 +427,9 @@ func test_rank_i_equipment_and_contact_atlas_follow_the_held_tier() -> void:
 			var hit := {"type": SimEvent.ATTACK_HIT, "actor_id": 1, "typed": true, "applied_damage": 1,
 				"origin_family_id": family, "action_def_id": V101W2TrialWeaponDefinitions.active_id(family),
 				"action_instance_id": 1, "delivery_kind": ActionDef.MELEE if family == &"claws" else ActionDef.INSTANT}
+			if family == &"crossbow":
+				hit["delivery_kind"] = ActionDef.PROJECTILE
+				hit["impact_index"] = 2
 			var cue := art.cue_for(hit, art.Phase.CONTACT, 1)
 			assert_not_null(cue, String(id))
 			if cue != null:

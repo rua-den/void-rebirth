@@ -116,7 +116,7 @@ func _class_gear() -> String:
         return "dagger"
     if class_id==&"base" and (_typed_family in V101W2WeaponVisuals.FIST_FAMILIES or (_typed_family==&"" and _gloves_equipped)):
         return "gloves"
-    if class_id==&"base" and (_typed_family==&"slingshot" or (_typed_family==&"" and _slingshot_equipped)):
+    if class_id==&"base" and (_typed_family in WeaponLooks.SHOOTER_FAMILIES or (_typed_family==&"" and _slingshot_equipped)):
         return "slingshot"
     return "staff" if class_id==&"mage" or _typed_family==&"wand" else "sword"
 
@@ -171,7 +171,7 @@ func apply_typed_action_event(row: Dictionary) -> bool:
             or int(row.get("generation",-1))!=actor_ref.generation
             or int(row.get("tick",-1))!=_resolved_tick):
         return false
-    if _typed_family==&"slingshot":
+    if _typed_family in WeaponLooks.SHOOTER_FAMILIES:
         return _apply_slingshot_facing_event(row)
     var sequence := int(row.get("action_instance_id",0))
     if row.get("type")==SimEvent.ACTION_CANCELLED:
@@ -205,7 +205,7 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
     var kind: StringName = row.get("type", &"")
     var class_cast: bool = (row.get("action_category")==ActionDef.CLASS_ACTIVE if kind==SimEvent.ACTION_STARTED
         else bool(_slingshot_facing_window.get("class_cast",false)))
-    if (not row.is_read_only() or row.get("origin_family_id")!=&"slingshot"
+    if (not row.is_read_only() or row.get("origin_family_id")!=_typed_family
             or (not class_cast and row.get("delivery_kind")!=ActionDef.PROJECTILE)):
         return false
     var sequence := int(row.get("action_instance_id",0))
@@ -238,11 +238,11 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
         _apply_pose()
         return true
     if (row.get("type")!=SimEvent.ACTION_STARTED or sequence<=_last_typed_action_id
-            or (not class_cast and id not in [TrialActions.normal_id(&"slingshot"), TrialActions.active_id(&"slingshot")])):
+            or (not class_cast and id not in [TrialActions.normal_id(_typed_family), TrialActions.active_id(_typed_family)])):
         return false
     var weapon: GearDisplay.Entry = _gear.get(GearDisplay.SLOT_WEAPON)
-    if (weapon==null or weapon.weapon_family!=&"slingshot" or weapon.slot!=&"weapon"
-            or not WeaponLooks.is_exact_template(weapon.template_id,&"slingshot")):
+    if (weapon==null or weapon.weapon_family!=_typed_family or weapon.slot!=&"weapon"
+            or not WeaponLooks.is_exact_template(weapon.template_id,_typed_family)):
         return false
     var start := int(row.get("start_tick",-1))
     var release := int(row.get("release_tick",-1))
@@ -264,7 +264,7 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
     _slingshot_recoil_face = 0.0
     _slingshot_facing_window = {"action_instance_id": sequence, "action_def_id": id,
         "start_tick": start, "first_release": release, "end_tick": end, "last_release": -1,
-        "shots": 1 if class_cast or id==TrialActions.normal_id(&"slingshot") else 3, "released": 0,
+        "shots": 1 if class_cast or id==TrialActions.normal_id(_typed_family) else 3, "released": 0,
         "shot_face": 0.0, "class_cast": class_cast}
     if absf(dx)>0.01:
         _facing = signf(dx)
@@ -598,7 +598,7 @@ func play_combat_action(p_actor_ref: ActorRef, requested_facing: float = 0.0) ->
 ## Start only after the previous action's protected first 55% or hurt has
 ## ended. The arena queues acknowledged feedback separately, with a deadline.
 func begin_live_contact(direction: float) -> bool:
-    if _typed_family==&"slingshot" or not _motion_ready or _dead or _hurt_active or _live_contact_active or _presentation_paused:
+    if _typed_family in WeaponLooks.SHOOTER_FAMILIES or not _motion_ready or _dead or _hurt_active or _live_contact_active or _presentation_paused:
         return false
     if _action_active and _action_t < _clip_length(action_clip())*0.55:
         return false
@@ -690,7 +690,7 @@ func _apply_gear() -> void:
     var look := WeaponLooks.find_trial_look(weapon.template_id, weapon.weapon_family, weapon.slot) if weapon != null else null
     _dagger_equipped = class_id==&"base" and not WeaponLooks.registered_dagger(look).is_empty()
     _gloves_equipped = class_id==&"base" and look!=null and look.family_id in V101W2WeaponVisuals.FIST_FAMILIES and not WeaponLooks.registered_trial(look).is_empty()
-    _slingshot_equipped = class_id==&"base" and not WeaponLooks.registered_slingshot(look).is_empty()
+    _slingshot_equipped = class_id==&"base" and look!=null and look.family_id in WeaponLooks.SHOOTER_FAMILIES and not WeaponLooks.registered_trial(look).is_empty()
     if had_slingshot and not _slingshot_equipped:
         _slingshot_facing_window = {}
         _slingshot_recoil_face = 0.0

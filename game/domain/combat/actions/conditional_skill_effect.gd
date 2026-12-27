@@ -1,9 +1,9 @@
 class_name ConditionalSkillEffect
 extends RefCounted
-## One ranked passive from the skill compiler. Input state belongs to the caller's
+## One conditional passive from a skill or equipped weapon. Input state belongs to the caller's
 ## current action start or contact. Evaluation has no clock, writes or side effects.
 
-enum Kind { MISSING_HP_ATTACK_SPEED, TARGET_MIN_DISTANCE, TARGET_ANY_STATUS, TARGET_MAX_HP }
+enum Kind { MISSING_HP_ATTACK_SPEED, TARGET_MIN_DISTANCE, TARGET_ANY_STATUS, TARGET_MAX_HP, TARGET_LARGE_OR_BOSS }
 
 var source_id: StringName = &""
 var kind: Kind
@@ -22,6 +22,8 @@ func validate() -> ValidationResult:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "value_bps", "Bonus outside basis-point bounds.")
 	var valid_shape := false
 	match kind:
+		Kind.TARGET_LARGE_OR_BOSS:
+			valid_shape = threshold_bps == 0 and distance_units == 0.0 and status_ids.is_empty()
 		Kind.MISSING_HP_ATTACK_SPEED, Kind.TARGET_MAX_HP:
 			valid_shape = threshold_bps > 0 and threshold_bps <= StatRegistry.BPS and distance_units == 0.0 and status_ids.is_empty()
 		Kind.TARGET_MIN_DISTANCE:
@@ -54,8 +56,11 @@ func duplicate_effect() -> ConditionalSkillEffect:
 ## Whole missing-HP steps and execute boundaries use the exact integer ratio.
 @warning_ignore("integer_division")
 func bonus_bps(source: ActorCombatState, target: ActorCombatState = null,
-		distance_squared: float = 0.0, statuses: ActorStatuses = null, tick: int = 0) -> int:
+		distance_squared: float = 0.0, statuses: ActorStatuses = null, tick: int = 0,
+		large_or_boss: bool = false) -> int:
 	match kind:
+		Kind.TARGET_LARGE_OR_BOSS:
+			return value_bps if large_or_boss else 0
 		Kind.MISSING_HP_ATTACK_SPEED:
 			var max_hp := source.max_hp()
 			var steps := (max_hp - source.hp()) * StatRegistry.BPS / (max_hp * threshold_bps)

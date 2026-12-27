@@ -138,6 +138,9 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action.mastery_splash_primary = true
 		&"hammer":
 			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"crossbow":
+			action = _new_action(family, false, 320.0, 15000, 20, 60, 60)
+			_set_straight_flight(action, 600.0, 4.0, 65)
 		&"knuckle_dusters":
 			action = _new_action(family, false, 28.0, 3600, 6, 22, 22)
 			action.impact_offsets = [6, 12]
@@ -152,7 +155,7 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action = _w1_action(family, 0)
 		&"slingshot":
 			action = _new_action(family, false, _SLING_RANGE, 9500, 12, 36, 36)
-			_set_sling_flight(action)
+			_set_straight_flight(action, _SLING_SPEED, _SLING_RADIUS, _SLING_TTL)
 		&"gloves":
 			action = _new_action(family, false, 30.0, 11000, 10, 33, 33)
 		&"dagger":
@@ -176,6 +179,9 @@ static func active_spec(family: StringName, diag: ValidationResult) -> ActiveSpe
 		spec.basis_points = action.coefficient_bps
 		spec.cooldown_ticks = action.cooldown_ticks
 		spec.impact_ticks = [action.windup_ticks]
+		if not action.impact_offsets.is_empty():
+			spec.impact_ticks.assign(action.impact_offsets)
+		spec.freeze_projectile_heading = action.freeze_projectile_heading
 		spec.end_tick = action.windup_ticks + action.recovery_ticks
 		spec.area_shape = action.area_shape
 		spec.max_targets = maxi(1, action.area_max_targets)
@@ -233,7 +239,7 @@ static func active_action(family: StringName, diag: ValidationResult) -> ActionD
 			spec.impact_ticks[0], spec.end_tick, spec.cooldown_ticks)
 		action.impact_offsets = spec.impact_ticks.duplicate()
 		action.freeze_projectile_heading = spec.freeze_projectile_heading
-		_set_sling_flight(action)
+		_set_straight_flight(action, _SLING_SPEED, _SLING_RADIUS, _SLING_TTL)
 	diag.merge(action.validate())
 	return action if diag.is_valid() else null
 
@@ -249,6 +255,17 @@ static func complete_action_bundle(family: StringName, diag: ValidationResult) -
 	return [normal, active]
 
 
+## Rebound with the normal lane. An in-flight projectile keeps its accepted copy.
+static func contact_passive(family: StringName) -> ConditionalSkillEffect:
+	if family != &"crossbow":
+		return null
+	var effect := ConditionalSkillEffect.new()
+	effect.source_id = V101W2TrialWeaponDefinitions.passive_id(family)
+	effect.kind = ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS
+	effect.value_bps = 1000
+	return effect
+
+
 static func equipped_passive(family: StringName, diag: ValidationResult) -> EquippedPassive:
 	if not _known_family(family, diag):
 		return null
@@ -258,7 +275,7 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 	match family:
 		&"hammer":
 			combat = [TypedStatContribution.create(source, StatRegistry.PHYSICAL_DEF, StatRegistry.PERCENT_BPS, 800)]
-		&"saber", &"claws":
+		&"saber", &"claws", &"crossbow":
 			# These supported families can resolve a primary snapshot without a static contribution.
 			var out := EquippedPassive.new()
 			out._source_id = source
@@ -363,13 +380,13 @@ static func _new_action(family: StringName, active: bool, range_units: float,
 	return action
 
 
-static func _set_sling_flight(action: ActionDef) -> void:
+static func _set_straight_flight(action: ActionDef, speed: float, radius: float, ttl: int) -> void:
 	action.delivery_kind = ActionDef.PROJECTILE
 	action.projectile_collision = ActionDef.FIRST_ELIGIBLE_CONTACT
-	action.projectile_travel_limit_units = _SLING_RANGE
-	action.projectile_speed_units_s = _SLING_SPEED
-	action.projectile_hit_radius = _SLING_RADIUS
-	action.projectile_expiry_ticks = _SLING_TTL
+	action.projectile_travel_limit_units = action.range_units
+	action.projectile_speed_units_s = speed
+	action.projectile_hit_radius = radius
+	action.projectile_expiry_ticks = ttl
 
 
 static func _rank_i_active(family: StringName) -> ActionDef:
@@ -382,6 +399,11 @@ static func _rank_i_active(family: StringName) -> ActionDef:
 			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
 			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
 			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"crossbow":
+			action = _new_action(family, true, 320.0, 9000, 12, 40, 240)
+			action.impact_offsets = [12, 18, 24]
+			action.freeze_projectile_heading = true
+			_set_straight_flight(action, 600.0, 4.0, 65)
 		&"knuckle_dusters":
 			action = _new_action(family, true, 90.0, 16000, 12, 32, 240)
 			_set_area(action, ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, 90.0, 24.0), 5)

@@ -239,6 +239,10 @@ const LOOKS: Dictionary = {
 		{"k": &"claw", "on": &"area", "life": 16, "size": Vector2(100, 40), "off": 45.0,
 			"turn": true, "lite": true, "p": Vector4(2, 1.2, 0.11, 0.0), "core": _BEAST_CORE, "edge": _FIST},
 	]},
+	&"w9_crossbow_active": {"tint": _ARROW, "parts": [
+		{"k": &"flare", "on": &"planned", "life": 10, "size": Vector2(74, 42), "up": 0.55, "turn": true,
+			"lite": true, "p": Vector4(4, 0.95, 0.1, 0.5)},
+	]},
 	&"w9_claws_active": {"tint": _JADE_CORE, "parts": [
 		{"k": &"claw", "on": &"strike", "life": 22, "size": Vector2(118, 96), "off": 32.0, "up": 0.50,
 			"turn": true, "tilt": -0.48, "stay": true, "lite": true, "p": Vector4(4, 0.32, 0.085, 0.14),
