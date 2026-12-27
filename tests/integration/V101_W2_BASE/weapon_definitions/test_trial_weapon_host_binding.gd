@@ -185,6 +185,10 @@ func test_first_contact_is_an_explicit_unguided_mode_with_explicit_finite_travel
 	var guided := legal.duplicate_def()
 	guided.projectile_guidance = ActionDef.TRACK_LOCKED_TARGET
 	assert_false(guided.validate().is_valid())
+	guided.projectile_guidance_ticks = 30
+	assert_true(guided.validate().is_valid(), "A frontier orb stops tracking before expiry.")
+	guided.projectile_guidance_ticks = guided.projectile_expiry_ticks + 1
+	assert_false(guided.validate().is_valid())
 	var old := Fixture.normal(&"slingshot")
 	old.projectile_travel_limit_units = 280.0
 	assert_false(old.validate().is_valid())

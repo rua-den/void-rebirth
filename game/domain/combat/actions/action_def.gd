@@ -176,8 +176,9 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_collision", "Unknown projectile collision rule.")
 		if projectile_guidance not in [&"", TRACK_LOCKED_TARGET]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Unknown projectile guidance rule.")
-		elif projectile_guidance == TRACK_LOCKED_TARGET and not (sweeps_selected_target() or first_eligible_contact()):
-			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Locked-target guidance requires swept contact.")
+		elif projectile_guidance == TRACK_LOCKED_TARGET and not (sweeps_selected_target()
+				or (first_eligible_contact() and projectile_guidance_ticks > 0)):
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "First-contact guidance must expire after a bounded tracking window.")
 		if not is_finite(projectile_speed_units_s) or projectile_speed_units_s <= 0.0 or projectile_speed_units_s > StatRegistry.MAX_MOVE_SPEED:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_speed", "Invalid projectile velocity.")
 		if not is_finite(projectile_hit_radius) or projectile_hit_radius <= 0.0 or projectile_hit_radius > StatRegistry.MAX_MOVE_SPEED:
