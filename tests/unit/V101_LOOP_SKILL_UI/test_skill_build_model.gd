@@ -249,7 +249,7 @@ func test_current_active_shows_the_learned_upgrade_without_mutating_base() -> vo
 func test_conditions_and_scatter_explain_how_to_trigger_them() -> void:
 	var hints := {&"warrior_bloodlust": "per 10% missing HP", &"archer_eagle_eye": "150 units",
 		&"wizard_attunement": "Slow or Burn", &"brawler_predator": "50% HP or less",
-		&"assassin_reapers_edge": "30% HP or less"}
+		&"assassin_backstab": "from behind", &"assassin_reapers_edge": "30% HP or less"}
 	for id: StringName in hints:
 		var lines := Model.effect_text(id, 1).split("\n")
 		assert_eq(lines.size(), 2, String(id))

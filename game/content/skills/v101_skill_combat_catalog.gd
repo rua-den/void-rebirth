@@ -309,6 +309,10 @@ const DEFINITIONS: Dictionary = {
 			[StatRegistry.MOVE_SPEED, StatRegistry.FLAT, 5]],
 		"values": [300, 400, 500, 600, 700],
 	},
+	&"assassin_backstab": {
+		"type": PASSIVE, "values": [1000, 1200, 1400, 1600, 2000],
+		"condition": {"kind": ConditionalSkillEffect.Kind.TARGET_REAR},
+	},
 	&"assassin_reapers_edge": {
 		"type": PASSIVE,
 		"values": [600, 700, 800, 900, 1000],

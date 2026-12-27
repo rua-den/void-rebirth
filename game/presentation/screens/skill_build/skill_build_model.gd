@@ -349,6 +349,8 @@ static func _condition_text(row: Dictionary, rank: int) -> String:
 			for status: StringName in rule["status_ids"]:
 				names.append(_words(String(status)))
 			return "+%s direct damage against targets with %s" % [bonus, " or ".join(names)]
+		ConditionalSkillEffect.Kind.TARGET_REAR:
+			return "+%s direct damage from behind" % bonus
 		ConditionalSkillEffect.Kind.TARGET_MAX_HP:
 			return "+%s direct damage against targets at %s HP or less" % [bonus, percent(rule["threshold_bps"])]
 	return ""
