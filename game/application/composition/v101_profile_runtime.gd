@@ -1010,6 +1010,10 @@ func _inspection_row(id: StringName) -> Dictionary:
 	if row.is_empty():
 		return row
 	var stored := item(id)
+	var template: V101ItemTemplate = _catalog[stored.template_id()]
+	var character := _stored_row()
+	row["equip_eligible"] = not character.is_empty() and template.is_eligible(
+		StringName(character["class_id"]), StringName(character["rank_id"]), int(character["level"]))
 	row["main_rolls"] = _inspection_roll_rows(stored.main_stats())
 	row["affixes"] = _inspection_roll_rows(stored.affixes())
 	return row

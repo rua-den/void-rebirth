@@ -214,10 +214,10 @@ func test_empty_comparison_side_shows_the_slot_glyph_not_a_weapon() -> void:
 	var view: RefCounted = _main.find_child("PackPopup", true, false).get_meta("pack_view")
 	view.call("present", {"selected": {"item_instance_id": "item_1", "template_id": "w2_wear_t1_boots",
 		"slot_id": "boots", "tier": 1, "quality_id": "bronze", "main_rolls": [], "affixes": []}, "equipped": {}})
-	var column: Label = view.get("equipped_rolls")
+	var column: Label = view.get("equipped_header")
 	assert_eq(String(column.get("empty_slot")), "boots")
 	assert_false((column.get("icon_node") as Control).visible, "No item icon stands in for an empty slot.")
-	assert_true((view.get("selected_rolls").get("icon_node") as Control).visible)
+	assert_true((view.get("selected_header").get("icon_node") as Control).visible)
 
 
 func test_skill_rejection_is_written_for_the_player() -> void:

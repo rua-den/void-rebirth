@@ -292,3 +292,48 @@ func test_only_redundant_farm_status_moves_to_wave_plate() -> void:
 	loop["go_available"] = false
 	loop["go_requested"] = true
 	assert_true(ViewModel.status(model).visible)
+
+
+func test_guide_dismiss_and_replay_are_session_only() -> void:
+	if not _guard():
+		return
+	var game := await _launch()
+	var before := game.get_read_model().duplicate(true)
+	var button := _button("SessionGuide")
+	assert_not_null(button)
+	if button == null:
+		return
+	if button.text == "Guide":
+		await _press("SessionGuide")
+	assert_eq(button.text, "Dismiss tips")
+	await _press("SessionGuide")
+	_main.call("_refresh", game.get_read_model(), true)
+	await wait_process_frames(2)
+	assert_eq(_button("SessionGuide").text, "Replay tips")
+	await _press("SessionGuide")
+	assert_eq(_button("SessionGuide").text, "Dismiss tips")
+	assert_eq(game.get_read_model()["profile_revision"], before["profile_revision"])
+	assert_eq(game.app_state, MvpGame.AppState.MENU)
+	await _press("OpenLoopSettings")
+	_main.get("_loop_panel").close_settings()
+	assert_true(_button("OpenLoopSettings").has_focus())
+
+
+func test_guide_uses_committed_facts_and_yields_to_tells() -> void:
+	var guide := preload("res://game/presentation/mvp/session_guide.gd").new()
+	var model := {"app_state": "MENU", "selected_character_id": "a"}
+	guide.begin(model, false)
+	assert_eq(guide.hint(model, false), "")
+	guide.begin(model, true)
+	assert_string_contains(guide.hint(model, false), "PACK")
+	model.merge({"can_start": true, "weapon_family": "sword", "area_name": "Rust"})
+	assert_string_contains(guide.hint(model, false), "Rust")
+	model["app_state"] = "RUNNING"
+	model["w2_weapon_active"] = {"ready": false}
+	assert_string_contains(guide.hint(model, false), "Q")
+	model["floor_loot"] = [{}]
+	assert_string_contains(guide.hint(model, true), "Pick Up All")
+	model["boss"] = {"present": true}
+	assert_eq(guide.hint(model, true), "")
+	model["selected_character_id"] = "b"
+	assert_eq(guide.caption(model), "Guide")

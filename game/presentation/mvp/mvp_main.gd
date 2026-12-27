@@ -150,6 +150,8 @@ var _floor_loot: FloorLootLayer
 ## Next-goal chip (combat row and menu hero column) and the claim / milestone toast.
 var _goals := NextGoalModel.new()
 var _combat_goal: NextGoalBanner
+var _guide := preload("res://game/presentation/mvp/session_guide.gd").new()
+var _guide_button: Button
 var _menu_goal: NextGoalBanner
 var _traced_goal: String = ""
 var _loop_toast: LoopToast
@@ -193,6 +195,7 @@ func _ready() -> void:
 		_show_startup_failure(result.diagnostics)
 		return
 	_profile_ready = true
+	_guide.begin(_game.get_read_model(), result.status == SaveLoadResult.STATUS_NEW_PROFILE)
 	_game.clock().frame_advanced.connect(_arena_view.present_frame)
 	_game.attach_clock(self)
 	_refresh(_game.get_read_model(), true)
@@ -567,6 +570,7 @@ func _build_shell() -> void:
 	_floor_loot.pick_all_requested.connect(_pick_up_all_floor_items)
 	add_child(_floor_loot)
 	_loop_panel = LoopPanel.new()
+	_loop_panel.settings_closed.connect(_restore_after_rebuild.bind("OpenLoopSettings"))
 	_loop_panel.z_index = 420
 	add_child(_loop_panel)
 	_hud_status.item_rect_changed.connect(func() -> void: _loop_panel.place_strip(_hud_status.get_global_rect()))
@@ -588,6 +592,7 @@ func _build_shell() -> void:
 
 
 func _refresh(model: Dictionary, force_rebuild: bool = false) -> void:
+	_guide.observe(model)
 	_note_pack_room(model)
 	_last_model = model.duplicate(true)
 	_trace_model_changes(model)
@@ -748,6 +753,7 @@ func _build_presentation(model: Dictionary) -> void:
 	_performance.note_ui_rebuild()
 	_widgets.reset()
 	_hold_footer_height(String(model.get("app_state", "MENU")))
+	var pack_focus := PackPopup.focus_anchor(_pack_popup)
 	var carried := CombatHud.carry(_hud_controls)
 	_hud_controls = {}
 	_skill_controls = {}
@@ -776,6 +782,8 @@ func _build_presentation(model: Dictionary) -> void:
 	else: _show_combat(model, carried)
 	if _pack_popup != null:
 		add_child(_pack_popup)
+		PackPopup.set_focus_anchor(_pack_popup, pack_focus)
+		_show_pack_hint(PackPopup.selection(_pack_popup))
 	var tail := HBoxContainer.new()
 	tail.add_theme_constant_override("separation", 14)
 	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -798,6 +806,11 @@ func _build_presentation(model: Dictionary) -> void:
 	else:
 		tail.add_child(_widgets.styled_label("IDLE COMBAT", &"MutedLabel"))
 	var typed: bool = bool(model.get("v101", false))
+	_guide_button = null
+	if mode == "MENU" and typed and _profile_ready and _rank_picker_scope.is_empty() and not model.get("w2_rank1_read_only", false):
+		_guide_button = _widgets._button(_guide.caption(model), _toggle_guide)
+		_guide_button.name = "SessionGuide"
+		tail.add_child(_guide_button)
 	if model.has("loop") and _loop_panel != null:
 		var settings_button := _widgets._button("AUTO RUN", _loop_panel.toggle_settings)
 		settings_button.name = "OpenLoopSettings"
@@ -939,6 +952,7 @@ func _swap_menu_pack_in_place(model: Dictionary) -> bool:
 	if wanted:
 		_inventory_panel = _build_inventory_panel(model)
 		add_child(_pack_popup)
+		_show_pack_hint(PackPopup.selection(_pack_popup))
 	else:
 		remove_child(_pack_popup)
 		_pack_popup.queue_free()
@@ -1406,6 +1420,21 @@ func _make_layout_signature(model: Dictionary) -> String:
 	return JSON.stringify(shape)
 
 
+func _toggle_guide() -> void:
+	_guide.toggle(_last_model)
+	_guide_button.text = _guide.caption(_last_model)
+	_update_status(_last_model)
+
+
+func _show_pack_hint(selection: Dictionary) -> void:
+	if not is_instance_valid(_pack_popup):
+		return
+	var label := _pack_popup.find_child("GuideHint", true, false) as Label
+	if label != null:
+		label.text = _guide.pack_hint(_last_model, selection)
+		label.visible = not label.text.is_empty()
+
+
 func _update_status(model: Dictionary) -> void:
 	_update_pack_loss(model)
 	var notice: String = String(model.get("save_notice", ""))
@@ -1431,6 +1460,8 @@ func _update_status(model: Dictionary) -> void:
 		# Renewed even over live reward feedback: the named card gets its full reading time.
 		_set_feedback(_toast_chips.pack_loss_text(), true)
 	var plain := Widgets.humanize_message(notice if not notice.is_empty() else (_feedback if not _feedback.is_empty() else message))
+	if plain.is_empty() and not alarm and not is_instance_valid(_pack_popup) and _rank_picker_scope.is_empty():
+		plain = _guide.hint(model, not _new_pack_item.is_empty())
 	_status.text = plain
 	if _feedback_chips and not _feedback.is_empty() and notice.is_empty():
 		_present_toast_chips()
@@ -1491,7 +1522,7 @@ func _on_gui_focus_changed(control: Control) -> void:
 		_audio.play_ui(&"focus")
 	# Keyboard focus cannot leave the modal Pack for the screen behind its scrim.
 	if is_instance_valid(_pack_popup) and _skill_screen() == null and control != null \
-			and not _pack_popup.is_ancestor_of(control):
+			and not PackPopup.allows_focus(_pack_popup, control):
 		call_deferred("_focus_pack_popup")
 
 
@@ -1533,7 +1564,7 @@ func _can_focus(target: Control) -> bool:
 	if (not target.is_visible_in_tree() or target.focus_mode == Control.FOCUS_NONE
 			or (target is BaseButton and (target as BaseButton).disabled)):
 		return false
-	if is_instance_valid(_pack_popup) and not _pack_popup.is_ancestor_of(target):
+	if is_instance_valid(_pack_popup) and not PackPopup.allows_focus(_pack_popup, target):
 		return false
 	if _audio_panel != null and _audio_panel.is_open() and not _audio_panel.is_ancestor_of(target):
 		return false
@@ -1997,6 +2028,7 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 	var typed := bool(model.get("v101", false))
 	var result: Dictionary
 	if typed:
+		actions["pack_selection_changed"] = _show_pack_hint
 		actions["close_pack"] = _toggle_menu_inventory if String(model.get("app_state", "")) == "MENU" \
 			else _toggle_inventory
 		result = PackPopup.build(inventory_model, _profile_ready, _widgets, actions, _new_pack_item)
@@ -2091,6 +2123,7 @@ func _cancel_pack_salvage(token: int) -> void:
 		return
 	_clear_pack_salvage()
 	_refresh(_current_read_model())
+	call_deferred("_restore_focus", "OpenPackSalvage")
 
 
 func _confirm_pack_salvage(token: int) -> void:

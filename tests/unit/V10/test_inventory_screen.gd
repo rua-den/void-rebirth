@@ -723,7 +723,7 @@ func test_slingshot_icon_is_drawn_in_the_pack_grid_stash_and_equipment_slot() ->
 		assert_eq(icon.call("placeholder_text"), "", holder)
 	# The selected-item detail and the compare column draw the same icon.
 	(root.find_child("Item_item_2", true, false) as Button).pressed.emit()
-	var selected := root.find_child("SelectedItemRolls", true, false)
+	var selected := root.find_child("SelectedItemHeader", true, false)
 	assert_not_null(selected.find_child("DetailIcon", true, false))
 
 
@@ -736,7 +736,7 @@ func test_shared_plate_and_frame_resources_are_reused() -> void:
 	assert_eq(one.texture_margin_left, 12.0)
 
 
-func test_compare_marks_better_and_worse_rolls_and_keeps_the_complete_text() -> void:
+func test_comparison_shows_signed_changes_and_keeps_the_complete_rolls() -> void:
 	var calls: Array[String] = []
 	var model := _typed_model(3)
 	var equipped: Dictionary = _detail("item_9")["selected"]
@@ -745,18 +745,21 @@ func test_compare_marks_better_and_worse_rolls_and_keeps_the_complete_text() -> 
 	var built := _popup(model, calls, {"detail_for": func(id: String) -> Dictionary: return _detail(id, equipped)})
 	var root: Control = built["root"]
 	(root.find_child("Item_item_1", true, false) as Button).pressed.emit()
+	var changes := root.find_child("ItemChangeRows", true, false) as Control
+	assert_true(changes.is_visible_in_tree())
+	assert_eq(changes.get_child_count(), 1)
+	assert_eq((changes.get_child(0).get_child(0) as Label).text, "Physical Atk -9")
+	(root.find_child("PackShowRolls", true, false) as Button).pressed.emit()
 	var selected := root.find_child("SelectedItemRolls", true, false) as Label
-	var rows: Array = selected.get("rows")
-	assert_eq(rows.size(), 1)
-	assert_eq(rows[0]["delta"], -1, "21 against the equipped 30 is worse.")
+	assert_true(selected.is_visible_in_tree())
+	assert_false(changes.is_visible_in_tree())
 	assert_string_contains(selected.text, "Physical Atk: +21")
 	assert_string_contains(selected.text, "SELECTED")
-	assert_eq(selected.lines_skipped, 2, "The two header lines are drawn as icon and title instead.")
 	var worn := root.find_child("EquippedItemRolls", true, false) as Label
-	assert_eq((worn.get("rows") as Array)[0]["delta"], 0, "The equipped side has no marks.")
+	assert_string_contains(worn.text, "Physical Atk: +30")
 	equipped["main_rolls"][0]["value"] = 10
 	built["inspect"].call(_detail("item_3", equipped))
-	assert_eq((selected.get("rows") as Array)[0]["delta"], 1, "21 against 10 is better.")
+	assert_eq((changes.get_child(0).get_child(0) as Label).text, "Physical Atk +11")
 	built["inspect"].call({})
 	assert_true(root.find_child("ItemPrompt", true, false).visible)
 	assert_false(root.find_child("ItemComparison", true, false).visible)

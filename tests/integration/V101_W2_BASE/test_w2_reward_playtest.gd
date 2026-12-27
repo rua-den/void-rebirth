@@ -401,6 +401,7 @@ func test_reward_flag_real_ordinary_kill_stages_once_and_return_fault_does_not_r
 		assert_true(c.main.get_viewport_rect().has_point(view_drop.get_global_rect().get_center()),
 			"The new drop is a visible Pack cell; no scrolling is needed before clicking.")
 	await _click(c.main, "Item_item_6")
+	await _click(c.main, "PackShowRolls")
 	var selected := c.main.find_child("SelectedItemRolls", true, false) as Label
 	var equipped := c.main.find_child("EquippedItemRolls", true, false) as Label
 	assert_not_null(selected)

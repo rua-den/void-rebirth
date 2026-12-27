@@ -574,6 +574,8 @@ func _refresh_detail() -> void:
 	_detail_name.text = "No skill selected" if empty else String(skill["name"])
 	_detail_kind.text = "" if empty else "Rank %d of %d\n%s" % [skill["rank"], skill["max_rank"],
 		skill["resource_line"]]
+	if not empty and skill["resource_line"] == "Passive" and int(skill["rank"]) > 0:
+		_detail_kind.text += " · Learned"
 	_detail_effect.text = "" if empty else String(skill["effect"])
 	_detail_effect.visible = not _detail_effect.text.is_empty()
 	var can: bool = not empty and skill["can_upgrade"]
