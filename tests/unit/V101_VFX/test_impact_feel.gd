@@ -7,7 +7,8 @@ const Trail = preload("res://game/presentation/fx/weapon_trail.gd")
 const HEAVY := &"warrior_earthsplitter"
 const HERO := 1
 const WEAPON_CUES := {&"sword": &"sweep", &"wand": &"ring", &"slingshot": &"flare",
-	&"gloves": &"ring", &"dagger": &"claw", &"saber": &"sweep", &"hammer": &"crack", &"claws": &"claw"}
+	&"gloves": &"ring", &"dagger": &"claw", &"saber": &"sweep", &"hammer": &"crack", &"claws": &"claw",
+	&"knuckle_dusters": &"claw"}
 
 var _fx: FxLayer
 var _event := 0

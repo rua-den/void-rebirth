@@ -138,6 +138,11 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action.mastery_splash_primary = true
 		&"hammer":
 			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"knuckle_dusters":
+			action = _new_action(family, false, 28.0, 3600, 6, 22, 22)
+			action.impact_offsets = [6, 12]
+			action.stop_on_invalid_original_target = true
+			action.mastery_splash_primary = true
 		&"claws":
 			action = _new_action(family, false, 32.0, 3500, 6, 30, 30)
 			action.impact_offsets = [6, 12, 18]
@@ -261,7 +266,7 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 		&"sword", &"wand":
 			combat.assign(V101W1BattleContent.family_passives()[family])
 			source = combat[0].source_id
-		&"slingshot":
+		&"slingshot", &"knuckle_dusters":
 			combat = [TypedStatContribution.create(source, StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 500)]
 		&"gloves":
 			primary = [PrimaryPercent.make(AttributeAllocation.VIT, 500), PrimaryPercent.make(AttributeAllocation.STR, 300)]
@@ -377,6 +382,9 @@ static func _rank_i_active(family: StringName) -> ActionDef:
 			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
 			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
 			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"knuckle_dusters":
+			action = _new_action(family, true, 90.0, 16000, 12, 32, 240)
+			_set_area(action, ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, 90.0, 24.0), 5)
 		&"claws":
 			action = _new_action(family, true, 120.0, 20000, 14, 34, 300)
 			action.lunge_ticks = 10

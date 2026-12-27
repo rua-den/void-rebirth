@@ -343,7 +343,7 @@ func test_gloves_and_dagger_hits_draw_no_sword_arc_whatever_the_delivery() -> vo
 	fx.bind_player(1, &"base")
 	var event := 0
 	for delivery: StringName in [ActionDef.MELEE, ActionDef.INSTANT, ActionDef.PROJECTILE]:
-		for family: StringName in [&"gloves", &"dagger", &"sword"]:
+		for family: StringName in [&"gloves", &"knuckle_dusters", &"dagger", &"sword"]:
 			event += 1
 			var before := fx.count_kind(FxEffect.Kind.SLASH)
 			fx.apply_events([Support.row_copy(row, {"event_id": event, "origin_family_id": family,

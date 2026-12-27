@@ -23,7 +23,7 @@ func _run() -> void:
 	if not _open():
 		_fail("Product entry failed.")
 		return
-	for family: StringName in [&"saber", &"hammer", &"claws"]:
+	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters"]:
 		for tier: int in [2, 3]:
 			if not _stage_build(family, tier):
 				_fail("Could not stage %s Tier %d through the item and save contracts." % [family, tier])
@@ -139,9 +139,9 @@ func _capture_weapon(family: StringName, tier: int) -> bool:
 				return false
 			var body := rig.body_renderer()
 			var sprites: Array[Sprite2D] = body.registered_glove_sprites()
-			if family != &"claws":
+			if family not in V101W2WeaponVisuals.FIST_FAMILIES:
 				sprites.assign([body.registered_weapon_sprite()])
-			if sprites.size() != (2 if family == &"claws" else 1) or sprites.any(
+			if sprites.size() != (2 if family in V101W2WeaponVisuals.FIST_FAMILIES else 1) or sprites.any(
 					func(sprite: Sprite2D) -> bool:
 						return sprite == null or sprite.texture == null or not sprite.is_visible_in_tree()):
 				push_error("The expected registered weapon mount is not visible.")

@@ -235,6 +235,10 @@ const LOOKS: Dictionary = {
 		{"k": &"rocks", "on": &"area", "life": 30, "fit": 1.0, "p": Vector4(9, 1, 0, 0),
 			"core": Color(0.48, 0.40, 0.34), "edge": _MOLTEN_CORE},
 	]},
+	&"w9_knuckle_dusters_active": {"tint": _BEAST_CORE, "parts": [
+		{"k": &"claw", "on": &"area", "life": 16, "size": Vector2(100, 40), "off": 45.0,
+			"turn": true, "lite": true, "p": Vector4(2, 1.2, 0.11, 0.0), "core": _BEAST_CORE, "edge": _FIST},
+	]},
 	&"w9_claws_active": {"tint": _JADE_CORE, "parts": [
 		{"k": &"claw", "on": &"strike", "life": 22, "size": Vector2(118, 96), "off": 32.0, "up": 0.50,
 			"turn": true, "tilt": -0.48, "stay": true, "lite": true, "p": Vector4(4, 0.32, 0.085, 0.14),

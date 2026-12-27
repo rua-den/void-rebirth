@@ -1,7 +1,7 @@
 extends GutTest
 
 const HERO: StringName = &"char_1"
-const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws"]
+const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters"]
 
 
 func _host() -> SimulationHost:
@@ -66,6 +66,7 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 	var rows := {
 		&"saber": [[9000, 14, 33, 45.0, 3], [15000, 14, 36, 60.0, 5, 240], &"str"],
 		&"hammer": [[16000, 22, 48, 40.0, 0], [17000, 20, 44, 70.0, 6, 300], &"str"],
+		&"knuckle_dusters": [[3600, 6, 22, 28.0, 0], [16000, 12, 32, 90.0, 5, 240], &"str"],
 		&"claws": [[3500, 6, 30, 32.0, 0], [20000, 14, 34, 120.0, 0, 300], &"agi"],
 	}
 	for family: StringName in FAMILIES:
@@ -172,4 +173,54 @@ func test_claws_normal_has_three_contacts_but_one_splash() -> void:
 	assert_eq(splashes.size(), 1)
 	if splashes.size() == 1:
 		assert_true(splashes[0].other_actor.equals(neighbor))
+	host.stop()
+
+
+func test_knuckle_dusters_jabs_and_attack_speed_contribution() -> void:
+	var diag := ValidationResult.new()
+	var passive := V101W2BaseWeaponContent.equipped_passive(&"knuckle_dusters", diag)
+	var rows := passive.combat_rows(diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(rows.size(), 1)
+	assert_eq([rows[0].source_id, rows[0].stat_id, rows[0].modifier_kind, rows[0].value],
+		[&"w9_knuckle_dusters_passive", StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 500])
+	var host := _host()
+	var hero := _hero(host, &"knuckle_dusters", 8)
+	var target := _foe(host, Vector2(28, 0))
+	var neighbor := _foe(host, Vector2(28, 12))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_knuckle_dusters_normal")), &"")
+	var hits := _kind(_step(host, 23), SimEvent.ATTACK_HIT)
+	var ticks: Array[int] = []
+	var splashes := 0
+	for hit: SimEvent in hits:
+		if hit.mastery_secondary:
+			assert_true(hit.other_actor.equals(neighbor))
+			splashes += 1
+		else:
+			assert_true(hit.other_actor.equals(target))
+			ticks.append(hit.tick)
+	assert_eq(ticks, [6, 12] as Array[int])
+	assert_eq(splashes, 1)
+	host.stop()
+
+
+func test_shockwave_punch_uses_a_forward_line_and_caps_at_five_targets() -> void:
+	var host := _host()
+	var hero := _hero(host, &"knuckle_dusters")
+	var primary := _foe(host, Vector2(25, 0))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(primary))
+	var edge := _foe(host, Vector2(32, -12))
+	var side := _foe(host, Vector2(32, 12.1))
+	var rear := _foe(host, Vector2(-25, 0))
+	for x: int in [40, 50, 60, 70]:
+		_foe(host, Vector2(x, 0))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var hits := _kind(_step(host, 14), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 5)
+	for hit: SimEvent in hits:
+		assert_eq(hit.tick, 12)
+		assert_eq(hit.end_tick, 32)
+	assert_lt(host.actor_state(edge).hp(), 10000)
+	assert_eq(host.actor_state(side).hp(), 10000)
+	assert_eq(host.actor_state(rear).hp(), 10000)
 	host.stop()

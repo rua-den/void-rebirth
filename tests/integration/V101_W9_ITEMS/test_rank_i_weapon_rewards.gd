@@ -11,8 +11,8 @@ func test_new_weapons_match_existing_tier_budget_and_register_their_art() -> voi
 	if kit == null:
 		return
 	var catalog := kit.catalog(diag)
-	for family: StringName in [&"saber", &"hammer", &"claws"]:
-		var profession := &"brawler" if family == &"claws" else &"warrior"
+	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters"]:
+		var profession := &"brawler" if family in [&"claws", &"knuckle_dusters"] else &"warrior"
 		var variant_ids: Array[StringName] = [
 			V101CinderEquipmentContent.template_id(family),
 			V101AbbeyEquipmentContent.template_id(family),
@@ -43,7 +43,7 @@ func test_new_weapons_match_existing_tier_budget_and_register_their_art() -> voi
 
 
 func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
-		family: StringName = use_parameters([&"saber", &"hammer", &"claws"])) -> void:
+		family: StringName = use_parameters([&"saber", &"hammer", &"claws", &"knuckle_dusters"])) -> void:
 	if not _guard():
 		return
 	var diag := ValidationResult.new()
@@ -59,8 +59,8 @@ func test_first_clear_awards_new_weapon_then_swaps_stashes_and_cold_loads(
 	assert_gte(seed, 0)
 	if seed < 0:
 		return
-	var starter := &"item_4" if family == &"claws" else &"item_1"
-	var starter_family := &"gloves" if family == &"claws" else &"sword"
+	var starter := &"item_4" if family in [&"claws", &"knuckle_dusters"] else &"item_1"
+	var starter_family := &"gloves" if family in [&"claws", &"knuckle_dusters"] else &"sword"
 	var game := _ranked_fixture(seed, starter, family)
 	assert_true(game.select_area(AREA).accepted)
 	_start(game)
@@ -130,7 +130,7 @@ func _ranked_fixture(seed: int, starter: StringName, family: StringName) -> MvpG
 	_area_01_cleared(row)
 	row["level"] = 55
 	row["run_seed"] = seed
-	row["class_id"] = "brawler" if family == &"claws" else "warrior"
+	row["class_id"] = "brawler" if family in [&"claws", &"knuckle_dusters"] else "warrior"
 	row["rank_id"] = "rank_1"
 	row["attempt_counter"] = 32
 	row["first_loot_state"] = V101ProfileSaveCodec.FIRST_LOOT_CONSUMED

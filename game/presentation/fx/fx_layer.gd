@@ -898,7 +898,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		number_color = VoidTokens.GOLD_BRIGHT
 		flash_color = SkillFx.tint_of(row["action_def_id"], VoidTokens.GOLD_BRIGHT) if skill else VoidTokens.GOLD_BRIGHT
 		# Use the committed hit's origin, not the currently equipped weapon.
-		var suppress_sword_arc: bool = skill or typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger"]
+		var suppress_sword_arc: bool = skill or typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger", &"knuckle_dusters"]
 		if has_actor and not suppress_sword_arc:
 			var slash: FxEffect = _spawn(FxEffect.Kind.SLASH, actor_pos)
 			if slash != null:

@@ -412,7 +412,7 @@ func test_rust_names_and_existing_gear_mounts_select_actual_tier_not_just_family
 func test_rank_i_equipment_and_contact_atlas_follow_the_held_tier() -> void:
 	var art := preload("res://game/presentation/fx/active_skill_art.gd").new()
 	var rig := _rig({})
-	for family: StringName in [&"saber", &"hammer", &"claws"]:
+	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters"]:
 		for tier: int in [2, 3, 2]:
 			var id := TierArt.weapon_id(family, tier)
 			_wear(rig, family, _weapon_row(id, family, tier))
@@ -420,7 +420,7 @@ func test_rank_i_equipment_and_contact_atlas_follow_the_held_tier() -> void:
 			for left: bool in [false, true]:
 				rig.body_renderer().set_facing_left(left)
 				var shown := _shown(rig)
-				assert_eq(shown.size(), 2 if family == &"claws" else 1, "%s T%d" % [family, tier])
+				assert_eq(shown.size(), 2 if family in [&"claws", &"knuckle_dusters"] else 1, "%s T%d" % [family, tier])
 				for row: Array in shown:
 					assert_eq(row[1], expected)
 			art.weapon_tier = tier

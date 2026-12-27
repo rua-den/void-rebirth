@@ -3,6 +3,7 @@ extends RefCounted
 ## Closed read-only identity map. It deliberately does not attach assets,
 ## guess art from a family name, or replace a missing weapon with another one.
 
+const FIST_FAMILIES: Array[StringName] = [&"gloves", &"claws", &"knuckle_dusters"]
 const W1_LOOKS = preload("res://game/presentation/characters/gear/w1_weapon_looks.gd")
 const TierArt = preload("res://game/presentation/characters/gear/v101_tier_art.gd")
 
@@ -245,7 +246,7 @@ static func registered_slingshot(look: Look) -> Dictionary:
 	return _with_refreshed_pair({"atlas": _SLINGSHOT_R01_ATLAS, "icon": _SLINGSHOT_R01_ICON}, &"slingshot")
 
 
-## The five live families at Tier II/III, in the shape the Tier I registrations use.
+## Live families at Tier II/III, in the shape the Tier I registrations use.
 ## Textures load here, on first equip or icon request.
 static func _tier_registration(look: Look) -> Dictionary:
 	var row := TierArt.weapon(look.template_id)
@@ -260,7 +261,7 @@ static func _tier_registration(look: Look) -> Dictionary:
 	var first: Dictionary = parts[0]
 	var result := {"atlas": atlas, "icon": icon, "rotation_degrees": first["rotation_degrees"], "scale": first["scale"]}
 	match look.family_id:
-		&"gloves", &"claws", &"slingshot": result["parts"] = parts
+		&"gloves", &"claws", &"knuckle_dusters", &"slingshot": result["parts"] = parts
 		_:
 			# Single-hand blades and hammers share the authored grip, never the texture.
 			result["loadout"] = {&"wand": "staff", &"hammer": "sword", &"saber": "sword"}.get(
