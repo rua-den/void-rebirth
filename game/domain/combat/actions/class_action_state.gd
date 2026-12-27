@@ -129,7 +129,7 @@ func generate(tick: int, owner: Combatant, outcomes: Array[ActionImpact], combat
 ## (later ordinals of a zone action) and class actives never count.
 func _counts_as_hit(outcome: ActionImpact) -> bool:
 	var action := outcome.action
-	if outcome.mastery_secondary or (action.area_zone != null and action.impact_index > 0):
+	if outcome.mastery_secondary or outcome.projectile_contact_index > 0 or (action.area_zone != null and action.impact_index > 0):
 		return false
 	if action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]:
 		return false

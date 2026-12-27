@@ -74,6 +74,13 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		if flight.action.definition.projectile_ends_with_source and (owner == null or not owner.is_alive()):
 			impact = ActionImpact.create(flight.action, tick)
 			impact.miss_reason = SOURCE_RETIRED
+		elif flight.action.definition.projectile_contact_limit > 1:
+			if not _advance_piercing(flight, tick, combatants, previous_centers, outcomes):
+				continue
+			_flights.erase(key)
+			_first_contact_flight_count -= 1
+			reserved_this_tick[key] = true
+			continue
 		else:
 			impact = (_resolve_first_contact(flight, tick, combatants, previous_centers) if first
 				else _resolve_flight(flight, tick, combatants))
@@ -439,6 +446,27 @@ func _admit_projectiles(release: ActionInstance, team: Combatant.Team) -> String
 		if release.definition.first_eligible_contact():
 			_first_contact_flight_count += 1
 	return &""
+
+
+## Reuse the same swept test and contact set for each remaining victim. This also
+## resolves collinear bodies in a single tick without incrementing the release index.
+## Returns true once the flight has reached its limit or its terminal tick.
+func _advance_piercing(flight: ActionFlight, tick: int, combatants: Dictionary,
+		previous_centers: Dictionary[int, Vector2], outcomes: Array[ActionImpact]) -> bool:
+	var limit := flight.action.definition.projectile_contact_limit
+	while flight.fan_contacts.size() < limit:
+		var hit := _resolve_first_contact(flight, tick, combatants, previous_centers)
+		if hit == null:
+			return false
+		if hit.miss_reason != &"":
+			if flight.fan_contacts.is_empty():
+				outcomes.append(hit)
+			return true
+		hit.projectile_contact_index = flight.fan_contacts.size() - 1
+		hit.area_target_order = hit.projectile_contact_index
+		hit.projectile_continues = flight.fan_contacts.size() < limit and tick < flight.due_tick()
+		outcomes.append(hit)
+	return true
 
 
 func _resolve_first_contact(flight: ActionFlight, tick: int, combatants: Dictionary,

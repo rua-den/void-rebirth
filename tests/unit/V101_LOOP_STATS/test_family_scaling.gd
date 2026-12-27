@@ -37,7 +37,7 @@ func test_sword_and_gloves_scale_with_str() -> void:
 
 
 func test_dagger_and_slingshot_scale_with_agi_on_physical() -> void:
-	for family: StringName in [&"dagger", &"slingshot"]:
+	for family: StringName in [&"dagger", &"slingshot", &"bow"]:
 		var out := _compile(family, _ledger(&"agi", 10))
 		assert_eq(out.physical_atk, 110, String(family))
 		assert_eq(out.attack_speed, 10400)
@@ -66,4 +66,4 @@ func test_swapping_family_recomputes_from_the_same_allocation_once() -> void:
 
 
 func test_unknown_family_has_no_rules() -> void:
-	assert_true(AttributeScalingRule.family_rules(&"bow").is_empty())
+	assert_true(AttributeScalingRule.family_rules(&"unknown_bow").is_empty())

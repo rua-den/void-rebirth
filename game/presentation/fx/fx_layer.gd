@@ -45,7 +45,7 @@ const INCOMING_HIT_SCALE: float = 0.7
 const _SKILL_COLORS: Dictionary = {&"sword": VoidTokens.GOLD_BRIGHT, &"wand": VoidTokens.MAGE_GLOW,
 	&"slingshot": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
 
-const _SHOT_COLORS: Dictionary = {&"crossbow": Color("a4e2ef"), &"slingshot": VoidTokens.LANTERN_AMBER, &"wand": VoidTokens.MAGE_GLOW}
+const _SHOT_COLORS: Dictionary = {&"bow": Color("e5db95"), &"crossbow": Color("a4e2ef"), &"slingshot": VoidTokens.LANTERN_AMBER, &"wand": VoidTokens.MAGE_GLOW}
 
 const NO_ANCHOR: Vector2 = Vector2(INF, INF)
 const POOL_SIZE: int = 96
@@ -262,7 +262,8 @@ func apply_events(rows: Array[Dictionary]) -> int:
 			accepted += 1
 			var flight_lift := NO_ANCHOR
 			if type in [SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED] and _is_typed_projectile(row):
-				flight_lift = _retire_typed_flight(int(row.get("action_instance_id", 0)), int(row.get("impact_index", 0)))
+				flight_lift = _contact_flight_lift(int(row.get("action_instance_id", 0)), int(row.get("impact_index", 0)),
+					bool(row.get("projectile_continues", false)))
 			if type == SimEvent.ATTACK_HIT and bool(row.get("typed", false)) and int(row["actor_id"]) == _player_id and not _is_burn(row):
 				_area_cues.pulse(_player_id, int(row.get("action_instance_id", 0)), int(row.get("tick", -1)),
 					row.get("area_facing", Vector2.ZERO))
@@ -731,15 +732,16 @@ static func _sample_typed_bolt(effect: FxEffect, sample_tick: float) -> void:
 	effect.to = effect.flight_origin.lerp(effect.flight_endpoint, head)
 
 
-func _retire_typed_flight(sequence: int, impact_index: int) -> Vector2:
+func _contact_flight_lift(sequence: int, impact_index: int, continues: bool) -> Vector2:
 	if not _typed_bolts_possible or sequence <= 0:
 		return NO_ANCHOR
 	for effect: FxEffect in _pool:
 		if (effect.active and effect.flight_launch_tick >= 0 and effect.flight_action_id == sequence
 				and maxi(0, effect.flight_impact_index) == impact_index):
 			var lift := effect.flight_start_lift if effect.flight_first_body else NO_ANCHOR
-			effect.reset()
-			_request_redraw()
+			if not continues:
+				effect.reset()
+				_request_redraw()
 			return lift
 	return NO_ANCHOR
 
@@ -898,7 +900,7 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 		number_color = VoidTokens.GOLD_BRIGHT
 		flash_color = SkillFx.tint_of(row["action_def_id"], VoidTokens.GOLD_BRIGHT) if skill else VoidTokens.GOLD_BRIGHT
 		# Use the committed hit's origin, not the currently equipped weapon.
-		var suppress_sword_arc: bool = skill or typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger", &"knuckle_dusters", &"crossbow"]
+		var suppress_sword_arc: bool = skill or typed and row.get("origin_family_id", &"") in [&"gloves", &"dagger", &"knuckle_dusters", &"crossbow", &"bow"]
 		if has_actor and not suppress_sword_arc:
 			var slash: FxEffect = _spawn(FxEffect.Kind.SLASH, actor_pos)
 			if slash != null:

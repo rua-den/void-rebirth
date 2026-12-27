@@ -1317,6 +1317,7 @@ func _emit_hit_event(result: StepResult, outcome: ActionImpact,
 	if outcome.contact_target != null:
 		event.other_actor = outcome.contact_target.duplicate_ref()
 		event.projectile_contact_point = outcome.projectile_contact_point
+		event.projectile_continues = outcome.projectile_continues
 	if _w2_origin_player_id > 0 and _dispatch_depth == 1 and event.killed:
 		_capture_w2_lethal_impact(outcome, event.event_id, lethal)
 	return event

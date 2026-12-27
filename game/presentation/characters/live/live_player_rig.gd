@@ -264,7 +264,7 @@ func _apply_slingshot_facing_event(row: Dictionary) -> bool:
     _slingshot_recoil_face = 0.0
     _slingshot_facing_window = {"action_instance_id": sequence, "action_def_id": id,
         "start_tick": start, "first_release": release, "end_tick": end, "last_release": -1,
-        "shots": 1 if class_cast or id==TrialActions.normal_id(_typed_family) else 3, "released": 0,
+        "shots": 1 if class_cast or id==TrialActions.normal_id(_typed_family) or _typed_family==&"bow" else 3, "released": 0,
         "shot_face": 0.0, "class_cast": class_cast}
     if absf(dx)>0.01:
         _facing = signf(dx)

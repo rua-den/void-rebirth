@@ -1,7 +1,7 @@
 extends GutTest
 
 const HERO: StringName = &"char_1"
-const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow"]
+const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow"]
 
 
 func _host() -> SimulationHost:
@@ -68,6 +68,7 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 		&"hammer": [[16000, 22, 48, 40.0, 0], [17000, 20, 44, 70.0, 6, 300], &"str"],
 		&"knuckle_dusters": [[3600, 6, 22, 28.0, 0], [16000, 12, 32, 90.0, 5, 240], &"str"],
 		&"crossbow": [[15000, 20, 60, 320.0, 0], [9000, 12, 40, 320.0, 0, 240], &"str"],
+		&"bow": [[9500, 14, 40, 360.0, 0], [20000, 24, 48, 360.0, 0, 300], &"agi"],
 		&"claws": [[3500, 6, 30, 32.0, 0], [20000, 14, 34, 120.0, 0, 300], &"agi"],
 	}
 	for family: StringName in FAMILIES:
@@ -89,7 +90,7 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 		assert_null(policy.compile_loadout(family, 30, allocation, [], [], rules, ValidationResult.new()))
 		assert_null(policy.compile_loadout(family, 30, allocation, [], [], rules, ValidationResult.new(), null, &"wizard"))
 	assert_true(diag.is_valid(), diag.summary())
-	assert_true(V101W2PlaytestPolicy.actions_for_family(&"bow", ValidationResult.new()).is_empty())
+	assert_true(V101W2PlaytestPolicy.actions_for_family(&"unknown_bow", ValidationResult.new()).is_empty())
 
 
 func test_saber_normal_splashes_once_and_skips_every_primary_victim() -> void:
@@ -240,6 +241,7 @@ func test_crossbow_three_bolts_freeze_heading_and_bonus_checks_each_interceptor(
 	for group: StringName in [&"grunt", &"brute", &"turret", &"gearwright"]:
 		var host := _host()
 		var hero := _hero(host, &"crossbow")
+		_empty_focus(host, hero)
 		var intended := _foe(host, Vector2(320, 0))
 		assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(intended))
 		var blocker := _foe(host, Vector2(60, 0), group)
@@ -255,4 +257,70 @@ func test_crossbow_three_bolts_freeze_heading_and_bonus_checks_each_interceptor(
 			assert_true(hit.other_actor.equals(blocker))
 			assert_eq(hit.applied_damage, damage, String(group))
 		assert_eq(host.actor_state(intended).hp(), 10000)
+		assert_eq(host.class_resource_amount(hero), 600)
 		host.stop()
+
+
+func _empty_focus(host: SimulationHost, hero: ActorRef) -> void:
+	var row := V101ClassCatalog.resource_row(&"archer")
+	row[&"initial_x100"] = 0
+	row[&"regen_x100"] = 0
+	var rule := ClassResourceRule.from_row(row)
+	assert_true(host.register_class_actions(hero, &"rank_1", [], rule.resource_id, rule.capacity_x100,
+		0, 0, rule.regen_interval_ticks, rule))
+
+
+func test_piercing_arrow_orders_distinct_victims_and_grants_one_focus_credit() -> void:
+	var host := _host()
+	var hero := _hero(host, &"bow")
+	_empty_focus(host, hero)
+	var aim := _foe(host, Vector2(350, 0))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(aim))
+	var far := _foe(host, Vector2(180, 0))
+	var first := _foe(host, Vector2(60, 0))
+	var tied := _foe(host, Vector2(60, 0))
+	var off_axis := _foe(host, Vector2(40, 16))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var events := _step(host, 110)
+	var hits := _kind(events, SimEvent.ATTACK_HIT)
+	assert_eq(_kind(events, SimEvent.PROJECTILE_RELEASED).size(), 1)
+	assert_eq(_kind(events, SimEvent.ACTION_MISSED).size(), 0)
+	assert_eq(hits.size(), 3)
+	if hits.size() == 3:
+		assert_eq(hits[0].tick, hits[1].tick)
+		assert_gt(hits[2].tick, hits[0].tick)
+		for index: int in 3:
+			assert_true(hits[index].other_actor.equals([first, tied, far][index]))
+			assert_eq(hits[index].projectile_continues, index < 2)
+			assert_eq(hits[index].impact_index, -1, "A single release has no multi-shot ordinal.")
+	assert_eq(host.class_resource_amount(hero), 200)
+	assert_eq(host.actor_state(aim).hp(), 10000)
+	assert_eq(host.actor_state(off_axis).hp(), 10000)
+	host.stop()
+
+
+func test_bow_contact_limit_validates_and_partial_hits_never_emit_a_second_miss() -> void:
+	var diag := ValidationResult.new()
+	var normal := V101W2BaseWeaponContent.normal_action(&"bow", diag)
+	var active := V101W2BaseWeaponContent.active_action(&"bow", diag)
+	assert_eq([normal.projectile_contact_limit, active.duplicate_def().projectile_contact_limit], [1, 3])
+	assert_eq([active.projectile_speed_units_s, active.projectile_hit_radius, active.projectile_expiry_ticks], [520.0, 3.0, 84])
+	normal.projectile_contact_limit = 3
+	assert_false(normal.validate().is_valid())
+	for limit: int in [0, 4]:
+		active.projectile_contact_limit = limit
+		assert_false(active.validate().is_valid())
+	var rows := V101W2BaseWeaponContent.equipped_passive(&"bow", diag).combat_rows(diag)
+	assert_true(diag.is_valid(), diag.summary())
+	assert_eq(rows.size(), 2)
+	assert_eq([rows[0].stat_id, rows[0].modifier_kind, rows[0].value], [StatRegistry.PROJECTILE_SPEED, StatRegistry.FLAT, 500])
+	assert_eq([rows[1].stat_id, rows[1].modifier_kind, rows[1].value], [StatRegistry.PHYSICAL_ATK, StatRegistry.PERCENT_BPS, 300])
+	var host := _host()
+	var hero := _hero(host, &"bow")
+	var aim := _foe(host, Vector2(60, 0))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(aim))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var events := _step(host, 110)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 1)
+	assert_eq(_kind(events, SimEvent.ACTION_MISSED).size(), 0)
+	host.stop()

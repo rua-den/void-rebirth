@@ -56,7 +56,7 @@ static func _build(family: StringName) -> Dictionary:
 		out["active"]["cooldown_ticks"] = cooldown
 		out["active"]["number"] = seconds_text(cooldown)
 		var label: String = {&"saber": "Crescent Slash", &"hammer": "Ground Slam", &"claws": "Pounce",
-			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst"}.get(family, name + " active skill")
+			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst", &"bow": "Piercing Arrow"}.get(family, name + " active skill")
 		out["active"]["tip"] = "%s · %s · %s cooldown" % [label, _active_damage_text(active), seconds_text(cooldown)]
 	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
 	if passive != null:
@@ -101,6 +101,8 @@ static func _active_damage_text(spec: V101W2BaseWeaponContent.ActiveSpec) -> Str
 		text += " ×%d" % hits
 	if spec.source_attribute != &"" and spec.attribute_basis_points > 0:
 		text += " + %s %s" % [percent_text(spec.attribute_basis_points), _ATTRIBUTE_LABELS.get(spec.source_attribute, String(spec.source_attribute).to_upper())]
+	if spec.delivery == ActionDef.PROJECTILE and spec.max_targets > 1:
+		return text + " damage to up to %d enemies" % spec.max_targets
 	return text + " damage"
 
 

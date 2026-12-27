@@ -8,7 +8,7 @@ const HEAVY := &"warrior_earthsplitter"
 const HERO := 1
 const WEAPON_CUES := {&"sword": &"sweep", &"wand": &"ring", &"slingshot": &"flare",
 	&"gloves": &"ring", &"dagger": &"claw", &"saber": &"sweep", &"hammer": &"crack", &"claws": &"claw",
-	&"knuckle_dusters": &"claw", &"crossbow": &"flare"}
+	&"knuckle_dusters": &"claw", &"crossbow": &"flare", &"bow": &"flare"}
 
 var _fx: FxLayer
 var _event := 0

@@ -138,6 +138,9 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action.mastery_splash_primary = true
 		&"hammer":
 			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"bow":
+			action = _new_action(family, false, 360.0, 9500, 14, 40, 40)
+			_set_straight_flight(action, 520.0, 3.0, 84)
 		&"crossbow":
 			action = _new_action(family, false, 320.0, 15000, 20, 60, 60)
 			_set_straight_flight(action, 600.0, 4.0, 65)
@@ -184,7 +187,7 @@ static func active_spec(family: StringName, diag: ValidationResult) -> ActiveSpe
 		spec.freeze_projectile_heading = action.freeze_projectile_heading
 		spec.end_tick = action.windup_ticks + action.recovery_ticks
 		spec.area_shape = action.area_shape
-		spec.max_targets = maxi(1, action.area_max_targets)
+		spec.max_targets = maxi(action.projectile_contact_limit, action.area_max_targets)
 		spec.lunge_ticks = action.lunge_ticks
 		spec.statuses = action.statuses
 		return spec
@@ -283,6 +286,11 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 		&"sword", &"wand":
 			combat.assign(V101W1BattleContent.family_passives()[family])
 			source = combat[0].source_id
+		&"bow":
+			combat = [
+				TypedStatContribution.create(source, StatRegistry.PROJECTILE_SPEED, StatRegistry.FLAT, 500),
+				TypedStatContribution.create(source, StatRegistry.PHYSICAL_ATK, StatRegistry.PERCENT_BPS, 300),
+			]
 		&"slingshot", &"knuckle_dusters":
 			combat = [TypedStatContribution.create(source, StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 500)]
 		&"gloves":
@@ -399,6 +407,10 @@ static func _rank_i_active(family: StringName) -> ActionDef:
 			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
 			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
 			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"bow":
+			action = _new_action(family, true, 360.0, 20000, 24, 48, 300)
+			_set_straight_flight(action, 520.0, 3.0, 84)
+			action.projectile_contact_limit = 3
 		&"crossbow":
 			action = _new_action(family, true, 320.0, 9000, 12, 40, 240)
 			action.impact_offsets = [12, 18, 24]
