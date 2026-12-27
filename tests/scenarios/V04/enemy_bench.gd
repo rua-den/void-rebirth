@@ -1,8 +1,11 @@
 extends Node2D
 ## Enemy render benchmark and capture harness (windowed, real renderer). Debug fixture only.
 ## Args after `--`: out=<dir> tag=<label> counts=30,60,100 frames=180 shots=1
+## workload=eight compares all eight exact motion IDs, e.g. with --r01-enemy-motion.
+## Use shots=0 for a first bind before the candidate atlas pages have been loaded.
 ## Writes <out>/<tag>_perf.json and PNG captures of each enemy type plus a crowd.
 
+const Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
 const TICK: float = 0.05
 const GEN: int = 1
 const TYPES: Array[StringName] = [&"swarmer", &"grunt", &"brute", &"hollow_warden"]
@@ -16,6 +19,7 @@ var _tag: String = "run"
 var _counts: Array[int] = [30, 60, 100]
 var _frames: int = 180
 var _shots: bool = true
+var _eight: bool = false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -29,6 +33,7 @@ func _ready() -> void:
 			"tag": _tag = kv[1]
 			"frames": _frames = int(kv[1])
 			"shots": _shots = kv[1] == "1"
+			"workload": _eight = kv[1] == "eight"
 			"counts":
 				_counts.clear()
 				for c: String in kv[1].split(","):
@@ -102,7 +107,13 @@ func _shot(name: String) -> void:
 
 func _run() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
-	var report: Dictionary = {"tag": _tag, "viewport": [size.x, size.y], "renderer": RenderingServer.get_video_adapter_name(), "runs": []}
+	var report: Dictionary = {
+		"tag": _tag, "viewport": [size.x, size.y],
+		"renderer": RenderingServer.get_video_adapter_name(),
+		"workload": "eight" if _eight else "legacy",
+		"requested_art": Motion.Mode.keys()[Motion.mode_for(OS.get_cmdline_user_args())],
+		"runs": [],
+	}
 	var acc: Array = [0.0]
 	if _shots and _out != "":
 		var zoom: float = size.y / 300.0
@@ -131,7 +142,9 @@ func _run() -> void:
 			await get_tree().process_frame
 			_frame(true, acc)
 		await _shot("crowd40")
+	var orphans_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	for n: int in _counts:
+		acc[0] = 0.0
 		await _fresh_layer(Vector2(size.x * 0.5, size.y * 0.55), size.y / 720.0)
 		_rng.seed = 9
 		for i in n:
@@ -140,8 +153,12 @@ func _run() -> void:
 			if r < 5: t = &"swarmer"
 			elif r < 8: t = &"grunt"
 			elif r < 10: t = &"brute"
+			if _eight:
+				t = Motion.IDS[i % Motion.IDS.size()]
 			_spawn(i + 1, t, Vector2(_rng.randf_range(-420.0, 420.0), _rng.randf_range(-200.0, 200.0)))
+		var bind_started := Time.get_ticks_usec()
 		_step(false)
+		var bind_ms := (Time.get_ticks_usec() - bind_started) / 1000.0
 		for k in 40:
 			await get_tree().process_frame
 			_frame(true, acc)
@@ -156,6 +173,8 @@ func _run() -> void:
 				c.set_process(false)
 		var cpu_t: Array[float] = []
 		var last: int = Time.get_ticks_usec()
+		var sample_started := last
+		var tick_started := _tick
 		for k in _frames:
 			await get_tree().process_frame
 			var now: int = Time.get_ticks_usec()
@@ -171,16 +190,51 @@ func _run() -> void:
 			calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 			prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		var f: float = float(_frames)
+		var art := _motion_pages(views)
 		report["runs"].append({
-			"enemies": n, "nodes": _count_nodes(_layer), "frame_ms_median": snappedf(_median(frame_t), 0.01),
-			"frame_ms_p95": snappedf(_pct(frame_t, 0.95), 0.01), "enemy_cpu_ms_median": snappedf(_median(cpu_t), 0.01),
-			"draw_calls": snappedf(calls / f, 0.1), "primitives": snappedf(prims / f, 1.0)})
+			"enemies": n, "nodes": _count_nodes(_layer),
+			"measured_first_bind": n == _counts[0] and (not _shots or _out.is_empty()),
+			"bind_ms": bind_ms, "mounted_motion": art["mounted"], "motion_texture_pages": art["pages"],
+			"motion_texture_rgba8_bytes": art["rgba8_bytes"],
+			"renderer_texture_bytes": Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED),
+			"fixture_steps_per_second": float(_tick - tick_started) / (float(last - sample_started) / 1_000_000.0),
+			"frame_ms_median": snappedf(_median(frame_t), 0.01),
+			"frame_ms_p95": snappedf(_pct(frame_t, 0.95), 0.01),
+			"frame_ms_p99": snappedf(_pct(frame_t, 0.99), 0.01),
+			"frames_over_33_3ms": frame_t.filter(func(ms: float) -> bool: return ms > 1000.0 / 30.0).size(),
+			"enemy_cpu_ms_median": snappedf(_median(cpu_t), 0.01),
+			"draw_calls": snappedf(calls / f, 0.1), "primitives": snappedf(prims / f, 1.0),
+			"frame_ms": frame_t, "enemy_cpu_ms": cpu_t,
+		})
+	if _layer != null:
+		_layer.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	report["orphan_node_delta"] = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) - orphans_before
 	if _out != "":
 		var file := FileAccess.open("%s/%s_perf.json" % [_out, _tag], FileAccess.WRITE)
 		file.store_string(JSON.stringify(report, "  "))
 		file.close()
 	print("BENCH ", JSON.stringify(report))
 	get_tree().quit()
+
+
+func _motion_pages(views: Array[EnemyView]) -> Dictionary:
+	var mounted := 0
+	var pages: Dictionary[RID, Vector2i] = {}
+	for view: EnemyView in views:
+		var art := view.get_node_or_null("R01Art") as AnimatedSprite2D
+		if art == null:
+			continue
+		mounted += 1
+		var body := art.sprite_frames.get_frame_texture(&"idle", 0) as AtlasTexture
+		pages[body.atlas.get_rid()] = Vector2i(body.atlas.get_size())
+		for prop: Sprite2D in art.get_children():
+			pages[prop.texture.get_rid()] = Vector2i(prop.texture.get_size())
+	var bytes := 0
+	for size: Vector2i in pages.values():
+		bytes += size.x * size.y * 4
+	return {"mounted": mounted, "pages": pages.size(), "rgba8_bytes": bytes}
 
 
 func _pct(values: Array[float], q: float) -> float:

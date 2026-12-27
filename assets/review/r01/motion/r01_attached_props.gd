@@ -19,12 +19,10 @@ func set_attachments(gear: Dictionary) -> void:
 		prop.show_behind_parent = desc["behind"]
 		add_child(prop)
 		_props[prop] = desc["frames"]
-	frame_changed.connect(_sync)
-	animation_changed.connect(_sync)
-	_sync()
+	sync_attachments()
 
 
-func _sync() -> void:
+func sync_attachments() -> void:
 	var sequence: Array = _clips[String(animation)]
 	var key: String = sequence[frame]
 	for prop: Sprite2D in _props:

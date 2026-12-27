@@ -12,6 +12,7 @@ const MAX_DYING: int = 24
 const MAX_RELEASED_DYING_REDUCED: int = 8
 const BAR_HEIGHT: float = 6.0
 const BAR_GAP: float = 2.0
+const R01Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
 const EliteMark := preload("res://game/presentation/enemies/elite_mark.gd")
 
 class Bars extends Node2D:
@@ -49,9 +50,11 @@ var _speed: int = 1
 var _reduced_cosmetics: bool = false
 var _bars: Bars
 var _lod: int = 0
+var _art_mode: R01Motion.Mode
 
 
-func _init() -> void:
+func _init(art_mode: R01Motion.Mode = R01Motion.Mode.COMMAND_LINE) -> void:
+	_art_mode = art_mode
 	# Build the shared shape texture at start-up instead of on the first spawn.
 	EnemyShapeBatch.texture()
 	y_sort_enabled = true
@@ -132,7 +135,7 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 func _spawn_view(entry: CombatantSnapshot) -> EnemyView:
 	var view := EnemyView.new()
 	view.name = "Enemy_%d_%d" % [entry.actor.actor.generation, entry.actor.actor.actor_id]
-	view.configure(entry.actor.actor, entry.actor.definition_id)
+	view.configure(entry.actor.actor, entry.actor.definition_id, _art_mode)
 	view.set_presentation_clock(_paused, _speed)
 	view.set_reduced_cosmetics(_reduced_cosmetics)
 	view.set_enraged(_enraged, false)

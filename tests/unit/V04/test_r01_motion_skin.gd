@@ -1,0 +1,202 @@
+extends GutTest
+const Motion := preload("res://game/presentation/review/r01/r01_motion.gd")
+const Support := preload("res://tests/unit/V04/enemy_test_support.gd")
+
+
+func _actor(id: StringName, mode: Motion.Mode = Motion.Mode.MOTION) -> EnemyView:
+	var view := EnemyView.new()
+	view.configure(ActorRef.create(Support.GEN, 1), id, mode)
+	add_child_autofree(view)
+	view.set_process(false)
+	return view
+
+
+func test_all_eight_actual_views_use_the_stock_clip_names_and_durations() -> void:
+	for id in Motion.IDS:
+		var v=_actor(id)
+		var art=v.get_node_or_null("R01Art") as AnimatedSprite2D
+		assert_not_null(art, String(id))
+		if art==null: continue
+		assert_false(v.rig().visible)
+		assert_true(v.feedback_height()>=Motion.LIVING_HEAD_TOP[id])
+		assert_false(art.is_playing())
+		var a=Motion.create(id)
+		assert_eq((a.sprite_frames.get_frame_texture(&"idle",0) as AtlasTexture).atlas.get_rid(),(art.sprite_frames.get_frame_texture(&"idle",0) as AtlasTexture).atlas.get_rid())
+		a.free()
+		for clip in EnemyAnimator.CLIPS:
+			assert_eq(art.sprite_frames.has_animation(clip),v.clip_length(clip)>0.0, str(id)+" "+str(clip))
+			if art.sprite_frames.has_animation(clip):
+				assert_almost_eq(float(art.sprite_frames.get_frame_count(clip))/art.sprite_frames.get_animation_speed(clip),v.clip_length(clip),0.0001)
+		assert_eq(art.scale.x,1.0)
+		var pivot=art.offset
+		v.facing=-1.0
+		v.advance(0.0)
+		assert_eq(art.scale.x,-1.0)
+		assert_eq(art.offset,pivot)
+
+func test_grunt_load_contact_and_settle_are_driven_by_projection_not_a_sprite_clock() -> void:
+	var layer := EnemyLayer.new(Motion.Mode.MOTION)
+	add_child_autofree(layer)
+	layer.set_process(false)
+	layer.render(Support.snapshot([Support.actor(1,&"grunt",Vector2(100,100)),Support.player()]))
+	var v=layer.view_for(ActorRef.create(Support.GEN,1))
+	v.set_process(false)
+	var art=v.get_node("R01Art") as AnimatedSprite2D
+	var action={"type":SimEvent.ACTION_STARTED,"generation":Support.GEN,"actor_id":1,"start_tick":10,"release_tick":16}
+	layer.apply_action_row(action)
+	assert_false(v.is_winding_up(),"stock rig still has no windup clip")
+	v.advance(0.01)
+	assert_eq([art.animation,art.frame],[&"attack",0])
+	var prop=art.get_child(0) as Sprite2D
+	assert_true(prop.show_behind_parent)
+	assert_eq(prop.z_index,0)
+	var load_grip=prop.position
+	layer.apply_events(Support.rows([Support.hit_row(1,99)]))
+	v.advance(0.0)
+	assert_eq([art.animation,art.frame],[&"attack",1])
+	assert_ne(prop.position,load_grip)
+	assert_true(v.is_attacking())
+	v.advance(v.clip_length(&"attack")*0.57)
+	assert_eq(art.frame,2)
+	v.advance(v.clip_length(&"attack")*0.44)
+	assert_false(v.is_attacking())
+	assert_ne(art.animation,&"attack")
+	layer.apply_action_row(action)
+	v.advance(.01)
+	layer.apply_action_row({"type":SimEvent.ACTION_CANCELLED,"generation":Support.GEN,"actor_id":1})
+	v.advance(0.0)
+	assert_ne(art.animation,&"attack")
+	assert_eq(v.position,Vector2(100,100))
+
+func test_windup_release_and_held_death_reuse_original_clock() -> void:
+	for id in [&"spitter",&"shieldbearer",&"mire_matron",&"quarry_colossus"]:
+		var v=_actor(id)
+		var art=v.get_node("R01Art") as AnimatedSprite2D
+		assert_true(v.play_windup(0.6))
+		v.advance(.2)
+		assert_eq([art.animation,art.frame],[&"windup",1])
+		v.release_windup()
+		v.advance(0.0)
+		assert_eq([art.animation,art.frame],[&"attack",1])
+		assert_true(v.play_death(v.actor_ref,true))
+		v.advance(1.0)
+		assert_eq(art.animation,&"attack","deferred contact must preserve last body")
+		assert_false(v.death_finished())
+		v.release_death_contact()
+		v.advance(v.clip_length(&"death")*.60)
+		assert_eq([art.animation,art.frame],[&"death",2])
+		assert_false(v.death_finished())
+		v.advance(v.clip_length(&"death"))
+		assert_true(v.death_finished())
+
+func test_distance_drives_walk_and_enrage_is_a_distinct_key() -> void:
+	var v=_actor(&"hollow_warden")
+	var art=v.get_node("R01Art") as AnimatedSprite2D
+	assert_true(v.observe_snapshot(Support.actor(1,&"hollow_warden",Vector2.ZERO).actor,Support.GEN,1))
+	var phases={}
+	for i in 5:
+		assert_true(v.observe_snapshot(Support.actor(1,&"hollow_warden",Vector2(v.rig().cycle_length*.25*(i+1),0)).actor,Support.GEN,i+2))
+		v.advance(.04)
+		assert_eq(art.animation,&"walk")
+		phases[art.frame]=true
+	assert_eq(phases.size(),4)
+	v.set_enraged(true)
+	v.advance(.2)
+	assert_eq([art.animation,art.frame],[&"enrage",1])
+	v.advance(1.0)
+	assert_ne(art.animation,&"enrage")
+
+func test_flag_precedence_and_exact_id_selection() -> void:
+	assert_eq(Motion.mode_for([]), Motion.Mode.STOCK)
+	assert_eq(Motion.mode_for(["--r01-actor-art"]), Motion.Mode.STILL)
+	assert_eq(Motion.mode_for(["--r01-enemy-motion"]), Motion.Mode.MOTION)
+	assert_eq(Motion.mode_for(["--r01-enemy-motion", "--r01-actor-art"]), Motion.Mode.MOTION)
+	assert_eq(Motion.mode_for(["--r01-enemy-motion", "--r01-actor-art", "--stock-actor-art"]), Motion.Mode.STOCK)
+	var unknown := _actor(&"r01_unknown")
+	assert_null(unknown.get_node_or_null("R01Art"))
+	assert_true(unknown.rig().visible)
+	var aliased := _actor(&"gearwright")
+	assert_null(aliased.get_node_or_null("R01Art"))
+	assert_true(aliased.rig().visible)
+	var stock := _actor(&"grunt", Motion.Mode.STOCK)
+	assert_null(stock.get_node_or_null("R01Art"))
+	assert_true(stock.rig().visible)
+	var still := _actor(&"grunt", Motion.Mode.STILL)
+	assert_true(still.get_node_or_null("R01Art") is Sprite2D)
+	assert_false(still.rig().visible)
+
+
+func test_rebind_detaches_old_body_props_and_pose_clocks() -> void:
+	var view := _actor(&"shieldbearer")
+	var old := view.get_node("R01Art") as AnimatedSprite2D
+	assert_eq(old.get_child_count(), 2)
+	var old_rig := view.rig()
+	assert_true(view.play_windup(0.25))
+	view.advance(0.05)
+	assert_true(view.play_death(view.actor_ref, true))
+	view.configure(ActorRef.create(Support.GEN, 2), &"grunt", Motion.Mode.MOTION)
+	assert_null(old.get_parent(), "all old props leave with the old body")
+	assert_null(old_rig.get_parent(), "old rig leaves immediately")
+	var current := view.get_node("R01Art") as AnimatedSprite2D
+	assert_eq(current.get_child_count(), 1)
+	assert_ne(current, old)
+	assert_false(view.death_waiting_for_contact())
+	assert_false(view.is_winding_up())
+	assert_eq(view.clock_time(), 0.0)
+	assert_eq(current.animation, &"idle")
+	assert_eq(view.feedback_height(), Motion.LIVING_HEAD_TOP[&"grunt"])
+	view.configure(ActorRef.create(Support.GEN, 3), &"grunt", Motion.Mode.STOCK)
+	assert_null(view.get_node_or_null("R01Art"))
+	assert_true(view.rig().visible)
+	await get_tree().process_frame
+	assert_false(is_instance_valid(old))
+	assert_false(is_instance_valid(old_rig))
+	assert_false(is_instance_valid(current))
+
+
+func test_hurt_mask_does_not_replay_contact() -> void:
+	var view := _actor(&"brute")
+	var art := view.get_node("R01Art") as AnimatedSprite2D
+	view.play_attack(view.actor_ref)
+	view.advance(0.01)
+	assert_eq([art.animation, art.frame], [&"attack", 1])
+	view.play_hurt(view.actor_ref)
+	view.advance(0.01)
+	assert_eq([art.animation, art.frame], [&"hurt", 1])
+	view.advance(0.26)
+	assert_eq([art.animation, art.frame], [&"attack", 2])
+	view.play_hurt(view.actor_ref)
+	view.advance(0.01)
+	view.play_attack(view.actor_ref)
+	view.advance(0.26)
+	assert_eq([art.animation, art.frame], [&"attack", 2])
+	view.play_attack(view.actor_ref)
+	view.advance(0.0)
+	assert_eq([art.animation, art.frame], [&"attack", 1])
+
+
+func test_candidate_validation_rejects_missing_clips_or_mismatched_grips() -> void:
+	var sprite := Motion.create(&"grunt")
+	if sprite == null:
+		fail_test("expected the authored grunt candidate")
+		return
+	var folder := Motion.ROOT.path_join("grunt")
+	var clips := {}
+	for clip: String in sprite.sprite_frames.get_animation_names():
+		clips[clip] = Motion._expected_keys(clip)
+	var gear: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("gear.json")))
+	assert_false(Motion._validated_gear(&"grunt", gear, clips).is_empty())
+	var bad := gear.duplicate(true)
+	bad["clip_to_keys"]["walk"][0] = "wrong_key"
+	assert_true(Motion._validated_gear(&"grunt", bad, clips).is_empty())
+	bad = gear.duplicate(true)
+	bad["props"]["grunt-cleaver"]["frames"].erase("walk_a")
+	assert_true(Motion._validated_gear(&"grunt", bad, clips).is_empty())
+	bad = gear.duplicate(true)
+	bad["props"]["grunt-cleaver"]["sprite"] = "../equipment/invalid.png"
+	assert_true(Motion._validated_gear(&"grunt", bad, clips).is_empty())
+	assert_true(Motion._validated_gear(&"grunt", null, clips).is_empty())
+	sprite.sprite_frames = sprite.sprite_frames.duplicate()
+	sprite.sprite_frames.remove_animation(&"attack")
+	assert_ne(Motion._validate(&"grunt", folder, sprite), "")
+	sprite.free()
