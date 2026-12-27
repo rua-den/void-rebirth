@@ -56,7 +56,8 @@ static func _build(family: StringName) -> Dictionary:
 		out["active"]["cooldown_ticks"] = cooldown
 		out["active"]["number"] = seconds_text(cooldown)
 		var label: String = {&"saber": "Crescent Slash", &"hammer": "Ground Slam", &"claws": "Pounce",
-			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst", &"bow": "Piercing Arrow"}.get(family, name + " active skill")
+			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst", &"bow": "Piercing Arrow",
+			&"dual_blades": "Flurry"}.get(family, name + " active skill")
 		out["active"]["tip"] = "%s · %s · %s cooldown" % [label, _active_damage_text(active), seconds_text(cooldown)]
 	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
 	if passive != null:
@@ -64,6 +65,8 @@ static func _build(family: StringName) -> Dictionary:
 		var condition := V101W2BaseWeaponContent.contact_passive(family)
 		if condition != null and condition.kind == ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS:
 			parts.append("+%s direct damage vs large enemies and bosses" % percent_text(condition.value_bps))
+		elif condition != null and condition.kind == ConditionalSkillEffect.Kind.TARGET_REAR:
+			parts.append("+%s direct damage from behind" % percent_text(condition.value_bps))
 		if not parts.is_empty():
 			var chip := parts[0].replace("PHYSICAL DEF", "DEF")
 			# Long effect descriptions belong in the tooltip. Keep the signed value on the tile.

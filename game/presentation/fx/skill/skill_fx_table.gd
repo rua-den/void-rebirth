@@ -243,6 +243,11 @@ const LOOKS: Dictionary = {
 		{"k": &"flare", "on": &"impact", "life": 12, "size": Vector2(144, 26), "up": 0.55, "turn": true,
 			"lite": true, "p": Vector4(3, 0.95, 0.1, 0.5)},
 	]},
+	&"w9_dual_blades_active": {"tint": _VIOLET, "parts": [
+		{"k": &"claw", "on": &"strike", "life": 9, "size": Vector2(78, 42), "off": 25.0, "up": 0.5,
+			"turn": true, "tilt": 0.48, "flip": true, "lite": true, "p": Vector4(1, 0.12, 0.18, 0.22),
+			"core": _WHITE_HOT, "edge": _VIOLET},
+	]},
 	&"w9_crossbow_active": {"tint": _ARROW, "parts": [
 		{"k": &"flare", "on": &"planned", "life": 10, "size": Vector2(74, 42), "up": 0.55, "turn": true,
 			"lite": true, "p": Vector4(4, 0.95, 0.1, 0.5)},

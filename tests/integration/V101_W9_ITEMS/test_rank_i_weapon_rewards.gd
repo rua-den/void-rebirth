@@ -2,9 +2,9 @@ extends "res://tests/integration/V101_LOOP_BOUNTY/board_rig.gd"
 
 const AREA: StringName = &"area_06"
 const CLASS_BY_FAMILY := {&"saber": &"warrior", &"hammer": &"warrior", &"claws": &"brawler",
-	&"knuckle_dusters": &"brawler", &"crossbow": &"archer", &"bow": &"archer"}
+	&"knuckle_dusters": &"brawler", &"crossbow": &"archer", &"bow": &"archer", &"dual_blades": &"assassin"}
 const STARTER_BY_CLASS := {&"warrior": [&"item_1", &"sword"], &"archer": [&"item_2", &"slingshot"],
-	&"brawler": [&"item_4", &"gloves"]}
+	&"brawler": [&"item_4", &"gloves"], &"assassin": [&"item_5", &"dagger"]}
 const CHEST: String = "first_clear_area_06"
 
 

@@ -300,13 +300,13 @@ func apply_typed_combat_events(rows: Array[Dictionary]) -> void:
 						rig.apply_typed_action_event(row)
 					feedback.append(row)
 			SimEvent.ACTION_MISSED:
-				if (rig != null and (_typed_player_family == &"dagger" or _typed_player_family in V101W2WeaponVisuals.FIST_FAMILIES)
+				if (rig != null and (_typed_player_family == &"dagger" or _typed_player_family in V101W2WeaponVisuals.PAIRED_FAMILIES)
 						and row.get("origin_family_id") == _typed_player_family):
 					rig.apply_typed_action_event(row)
 				if row.get("delivery_kind") == ActionDef.PROJECTILE:
 					feedback.append(row)
 			SimEvent.ATTACK_HIT:
-				if (rig != null and (_typed_player_family == &"dagger" or _typed_player_family in V101W2WeaponVisuals.FIST_FAMILIES)
+				if (rig != null and (_typed_player_family == &"dagger" or _typed_player_family in V101W2WeaponVisuals.PAIRED_FAMILIES)
 						and row.get("origin_family_id") == _typed_player_family):
 					rig.apply_typed_action_event(row)
 				if int(row.get("applied_damage", 0)) > 0:

@@ -17,6 +17,7 @@ const _NAMES: Dictionary = {
 	&"saber": "Cinderforged Saber", &"hammer": "Cinderforged Hammer", &"claws": "Cinderforged Claws",
 	&"knuckle_dusters": "Cinderforged Knuckle Dusters",
 	&"crossbow": "Cinderforged Crossbow",
+	&"dual_blades": "Cinderforged Dual Blades",
 	&"bow": "Cinderforged Bow",
 }
 

@@ -16,6 +16,7 @@ const FAMILIES: Dictionary = {
 	&"hammer": {"id": &"w9_hammer_active", "max_index": 0, "delivery": ActionDef.INSTANT, Phase.CONTACT: &"ground_hit"},
 	&"knuckle_dusters": {"id": &"w9_knuckle_dusters_active", "max_index": 0, "delivery": ActionDef.INSTANT, Phase.CONTACT: &"shock"},
 	&"bow": {"id": &"w9_bow_active", "max_index": 0, Phase.FLIGHT: &"flight", Phase.CONTACT: &"contact"},
+	&"dual_blades": {"id": &"w9_dual_blades_active", "max_index": 5, Phase.CONTACT: &"contact"},
 	&"crossbow": {"id": &"w9_crossbow_active", "max_index": 2, Phase.FLIGHT: &"flight", Phase.CONTACT: &"contact"},
 	&"claws": {"id": &"w9_claws_active", "max_index": 0, Phase.CONTACT: &"contact"},
 	&"sword": {

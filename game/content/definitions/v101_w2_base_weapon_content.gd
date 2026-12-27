@@ -138,6 +138,11 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action.mastery_splash_primary = true
 		&"hammer":
 			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"dual_blades":
+			action = _new_action(family, false, 30.0, 3000, 5, 18, 18)
+			action.impact_offsets = [5, 10]
+			action.stop_on_invalid_original_target = true
+			action.mastery_splash_primary = true
 		&"bow":
 			action = _new_action(family, false, 360.0, 9500, 14, 40, 40)
 			_set_straight_flight(action, 520.0, 3.0, 84)
@@ -260,12 +265,17 @@ static func complete_action_bundle(family: StringName, diag: ValidationResult) -
 
 ## Rebound with the normal lane. An in-flight projectile keeps its accepted copy.
 static func contact_passive(family: StringName) -> ConditionalSkillEffect:
-	if family != &"crossbow":
-		return null
 	var effect := ConditionalSkillEffect.new()
+	match family:
+		&"crossbow":
+			effect.kind = ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS
+			effect.value_bps = 1000
+		&"dual_blades":
+			effect.kind = ConditionalSkillEffect.Kind.TARGET_REAR
+			effect.value_bps = 500
+		_:
+			return null
 	effect.source_id = V101W2TrialWeaponDefinitions.passive_id(family)
-	effect.kind = ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS
-	effect.value_bps = 1000
 	return effect
 
 
@@ -278,7 +288,7 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 	match family:
 		&"hammer":
 			combat = [TypedStatContribution.create(source, StatRegistry.PHYSICAL_DEF, StatRegistry.PERCENT_BPS, 800)]
-		&"saber", &"claws", &"crossbow":
+		&"saber", &"claws", &"crossbow", &"dual_blades":
 			# These supported families can resolve a primary snapshot without a static contribution.
 			var out := EquippedPassive.new()
 			out._source_id = source
@@ -407,6 +417,10 @@ static func _rank_i_active(family: StringName) -> ActionDef:
 			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
 			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
 			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"dual_blades":
+			action = _new_action(family, true, 30.0, 4000, 6, 36, 270)
+			action.impact_offsets = [6, 10, 14, 18, 22, 26]
+			action.stop_on_invalid_original_target = true
 		&"bow":
 			action = _new_action(family, true, 360.0, 20000, 24, 48, 300)
 			_set_straight_flight(action, 520.0, 3.0, 84)

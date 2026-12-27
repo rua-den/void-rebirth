@@ -1,7 +1,7 @@
 extends GutTest
 
 const HERO: StringName = &"char_1"
-const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow"]
+const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades"]
 
 
 func _host() -> SimulationHost:
@@ -72,6 +72,7 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 		&"knuckle_dusters": [[3600, 6, 22, 28.0, 0], [16000, 12, 32, 90.0, 5, 240], &"str"],
 		&"crossbow": [[15000, 20, 60, 320.0, 0], [9000, 12, 40, 320.0, 0, 240], &"str"],
 		&"bow": [[9500, 14, 40, 360.0, 0], [20000, 24, 48, 360.0, 0, 300], &"agi"],
+		&"dual_blades": [[3000, 5, 18, 30.0, 0], [4000, 6, 36, 30.0, 0, 270], &"agi"],
 		&"claws": [[3500, 6, 30, 32.0, 0], [20000, 14, 34, 120.0, 0, 300], &"agi"],
 	}
 	for family: StringName in FAMILIES:
@@ -352,3 +353,32 @@ func test_direct_rear_bonus_is_a_strict_contact_condition() -> void:
 		var atk := host.actor_state(hero).final_stats().physical_atk
 		assert_eq(hits[0].applied_damage, DamageFormula.pre_defense(atk, 17600 if side == Vector2.RIGHT else 16000))
 		host.stop()
+
+
+func test_dual_blades_flurry_stacks_rear_terms_once_per_landed_stab() -> void:
+	var host := _host()
+	var hero := _hero(host, &"dual_blades", 0, _rear_bonus())
+	var target := _foe(host, Vector2(30, 0))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var hits := _kind(_step(host, 37), SimEvent.ATTACK_HIT)
+	assert_eq(hits.map(func(e: SimEvent) -> int: return e.tick), [6, 10, 14, 18, 22, 26])
+	var atk := host.actor_state(hero).final_stats().physical_atk
+	for hit: SimEvent in hits:
+		assert_eq(hit.applied_damage, DamageFormula.pre_defense(atk, 4600))
+	host.stop()
+
+
+func test_dual_blades_stop_at_target_loss_without_retargeting() -> void:
+	var host := _host()
+	var hero := _hero(host, &"dual_blades")
+	var target := _foe(host, Vector2(-30, 0))
+	var spare := _foe(host, Vector2(-29, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_dual_blades_normal")), &"")
+	var hits := _kind(_step(host, 6), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 1)
+	assert_eq(hits[0].applied_damage, DamageFormula.pre_defense(host.actor_state(hero).final_stats().physical_atk, 3000))
+	assert_true(host.remove_actor(target))
+	assert_true(_kind(_step(host, 14), SimEvent.ATTACK_HIT).is_empty())
+	assert_eq(host.actor_state(spare).hp(), 10000)
+	host.stop()
