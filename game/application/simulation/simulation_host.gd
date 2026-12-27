@@ -1220,7 +1220,7 @@ func _queue_statuses(outcomes: Array[ActionImpact]) -> void:
 			continue
 		var action := outcome.action
 		var zone_pulse := action.area_zone != null and action.impact_index > 0
-		var list := action.definition.area_zone_statuses if zone_pulse else action.definition.statuses
+		var list := action.definition.pulse_statuses(action.impact_index) if zone_pulse else action.definition.statuses
 		if (not action.definition.final_impact_statuses.is_empty()
 				and action.impact_index == action.impact_ticks.size() - 1):
 			list = list + action.definition.final_impact_statuses

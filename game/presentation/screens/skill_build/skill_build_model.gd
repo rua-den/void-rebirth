@@ -242,6 +242,8 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 			parts.append("%s of base damage" % percent(upgrade["coefficient_multiplier_bps"]))
 		if upgrade.has("final_stun_ticks"):
 			parts.append("Final stun %s" % seconds(upgrade["final_stun_ticks"]))
+		if not _pulse_text(upgrade).is_empty():
+			parts.append(_pulse_text(upgrade))
 		if cap.cooldown_delta_ticks:
 			parts.append("+%s cooldown" % seconds(cap.cooldown_delta_ticks))
 		return ", ".join(parts)
@@ -263,6 +265,8 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 	var text := "Rank %d: %s" % [shown, _effect_at(row, shown, resource)]
 	if applied.has("final_stun_ticks"):
 		text += ", final stun %s" % seconds(applied["final_stun_ticks"])
+	if not _pulse_text(applied).is_empty():
+		text += ", " + _pulse_text(applied)
 	var ranks := _rank_count(row)
 	if rank >= 1 and rank < ranks:
 		text += "\nNext rank: %s" % _ranked_value(row, rank + 1)
@@ -320,6 +324,16 @@ static func _stat_value(stat: Array, value: int) -> String:
 		StatRegistry.ATTACK_SPEED, StatRegistry.CAST_SPEED, StatRegistry.COOLDOWN_REDUCTION,
 		StatRegistry.PROJECTILE_SPEED]
 	return "+%s" % (percent(value) if in_bps else str(value))
+
+
+static func _pulse_text(upgrade: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for key: String in ["pulse_statuses", "first_pulse_statuses"]:
+		for effect: Dictionary in upgrade.get(key, []):
+			var magnitude := "" if effect["magnitude_bps"] == 0 else percent(effect["magnitude_bps"]) + " "
+			parts.append("%s%s for %s on %s" % [magnitude, _words(String(effect["id"])),
+				seconds(effect["duration_ticks"]), "first pulse" if key == "first_pulse_statuses" else "each pulse"])
+	return ", ".join(parts)
 
 
 static func _condition_text(row: Dictionary, rank: int) -> String:

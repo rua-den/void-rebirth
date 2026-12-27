@@ -186,6 +186,8 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 		action.area_zone_pulse_interval_ticks = zone["interval"]
 		action.area_zone_coefficient_bps = synergy_value(node, zone["coefficient_bps"], rank, equipped_family)
 		action.area_zone_statuses = _statuses(zone["statuses"], rank)
+		action.area_zone_statuses.append_array(_statuses(upgrade.get("pulse_statuses", []), rank))
+		action.first_pulse_statuses = _statuses(upgrade.get("first_pulse_statuses", []), rank)
 	return _accepted(action)
 
 

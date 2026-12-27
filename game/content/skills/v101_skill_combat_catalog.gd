@@ -25,6 +25,10 @@ const SYNERGY_BPS: int = 11500
 
 ## Active skill ID -> one live capstone and its changes to that active.
 const UPGRADES: Dictionary = {
+	&"archer_trap": {"id": &"archer_barbed_trap", "pulse_statuses": [
+		{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 120}]},
+	&"wizard_glyph_of_binding": {"id": &"wizard_grand_grimoire", "radius": 100.0,
+		"first_pulse_statuses": [{"id": StatusDef.STUN, "magnitude_bps": 0, "duration_ticks": 18}]},
 	&"wizard_arcane_barrage": {"id": &"wizard_overcharge",
 		"additional_impacts": [40, 46, 52], "end_tick": 64},
 	&"warrior_whirl": {"id": &"warrior_maelstrom", "additional_impacts": [40, 50],

@@ -4,6 +4,8 @@ const MAELSTROM: StringName = &"warrior_maelstrom"
 const WHIRL: StringName = &"warrior_whirl"
 const VANGUARD: Dictionary = {"warrior_war_cry": 5, "warrior_whirl": 1}
 const UPGRADES: Array[Array] = [
+	[&"wizard", &"wand", &"wizard_grand_grimoire", &"wizard_glyph_of_binding", [], 34, 100.0],
+	[&"archer", &"slingshot", &"archer_barbed_trap", &"archer_trap", [], 28, 96.0],
 	[&"wizard", &"wand", &"wizard_overcharge", &"wizard_arcane_barrage",
 		[10, 16, 22, 28, 34, 40, 46, 52], 64, 300.0],
 	[&"warrior", &"sword", MAELSTROM, WHIRL, [10, 20, 30, 40, 50], 62, 110.0],
@@ -28,7 +30,7 @@ func test_live_capstones_change_only_the_learned_target() -> void:
 		assert_eq(node.books_required, 1)
 		assert_true(available.has(String(row[2])))
 		assert_eq(tree.filter(func(entry: SkillNodeDef) -> bool:
-			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), 2 if row[0] == &"wizard" else 1)
+			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), {&"wizard": 3, &"archer": 2}.get(row[0], 1))
 		var standard := ClassSkillCompiler.compile(row[0], row[3], 5, row[1])
 		var learned := {String(row[3]): 5, String(row[2]): 1}
 		var diag := ValidationResult.new()
@@ -285,3 +287,27 @@ func test_migrate_spent_and_unspent() -> void:
 			assert_eq(SkillLoadoutTransaction.skill_books(game._v101._stored_row()), 2 - int(spent))
 		_close()
 		_wipe()
+
+
+func test_upgraded_zones_keep_placement_and_scheduled_pulses_separate() -> void:
+	for entry: Array in UPGRADES.slice(0, 2):
+		var learned := {String(entry[2]): 1, String(entry[3]): 5}
+		var compiled := ClassSkillCompiler.compile(entry[0], entry[3], 5, entry[1], learned)
+		assert_true(compiled.accepted)
+		var action := compiled.action.duplicate_def()
+		assert_eq(action.statuses.size(), 1)
+		assert_eq(action.statuses[0].status_id, StatusDef.SLOW)
+		assert_eq(action.pulse_statuses(1).size(), 2)
+		if entry[0] == &"wizard":
+			assert_eq(action.pulse_statuses(1)[1].status_id, StatusDef.STUN)
+			assert_eq(action.pulse_statuses(1)[1].duration_ticks, 18)
+			assert_eq(action.pulse_statuses(2).size(), 1)
+			assert_eq(action.pulse_statuses(8)[0].duration_ticks, 45)
+		else:
+			for index in range(1, 6):
+				var debuff := action.pulse_statuses(index)[1]
+				assert_eq([debuff.status_id, debuff.magnitude_bps, debuff.duration_ticks],
+					[StatusDef.ARMOR_BREAK, 1500, 120])
+				assert_eq(action.pulse_statuses(index)[0].duration_ticks, 75)
+		action.first_pulse_statuses.append(action.area_zone_statuses[0])
+		assert_false(action.validate().is_valid(), "reject duplicate effects")
