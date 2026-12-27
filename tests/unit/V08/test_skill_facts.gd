@@ -56,3 +56,13 @@ func test_number_formats() -> void:
 	assert_eq(Facts.seconds_text(0), "")
 	assert_eq(Facts.seconds_text(150), "2.5s")
 	assert_eq(Facts.seconds_text(180), "3s")
+
+
+func test_archer_chips_leave_the_full_qualifier_in_the_tooltip() -> void:
+	var bow: Dictionary = Facts.for_family(&"bow")["passive"]
+	assert_eq(bow["number"], "+5%")
+	assert_string_contains(bow["tip"], "PROJECTILE SPEED")
+	assert_string_contains(bow["tip"], "+3% ATK")
+	var crossbow: Dictionary = Facts.for_family(&"crossbow")["passive"]
+	assert_eq(crossbow["number"], "+10%")
+	assert_string_contains(crossbow["tip"], "large enemies and bosses")

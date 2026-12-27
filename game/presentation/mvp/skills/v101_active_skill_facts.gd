@@ -65,7 +65,9 @@ static func _build(family: StringName) -> Dictionary:
 		if condition != null and condition.kind == ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS:
 			parts.append("+%s direct damage vs large enemies and bosses" % percent_text(condition.value_bps))
 		if not parts.is_empty():
-			out["passive"]["number"] = parts[0].replace("PHYSICAL DEF", "DEF")
+			var chip := parts[0].replace("PHYSICAL DEF", "DEF")
+			# Long effect descriptions belong in the tooltip. Keep the signed value on the tile.
+			out["passive"]["number"] = chip.get_slice(" ", 0) if chip.length() > 8 else chip
 			out["passive"]["tip"] = "%s passive · %s while equipped" % [name, ", ".join(parts)]
 	return out
 
