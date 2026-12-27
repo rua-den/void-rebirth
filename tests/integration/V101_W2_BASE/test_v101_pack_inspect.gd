@@ -196,6 +196,7 @@ func test_pack_opens_as_a_centered_modal_with_title_capacity_close_and_fixed_gri
 	assert_eq(scrim.mouse_filter, Control.MOUSE_FILTER_STOP)
 	var chest := _main.find_child("MenuInventory", true, false) as Control
 	assert_true(scrim.get_global_rect().encloses(chest.get_global_rect()), "The opener sits behind the scrim.")
+	assert_false(Pack.allows_focus(popup, chest), "Background buttons cannot reclaim focus while Pack is open.")
 	assert_gt(popup.z_index, 400, "Above the UI margin layer.")
 	var panel := _main.find_child("PackAndEquipment", true, false) as Control
 	var viewport := _main.get_viewport_rect()

@@ -702,6 +702,8 @@ func test_normal_entry_pack_uses_return_and_escape_only_closes_open_pack() -> vo
 	await _mouse_click(main, "MenuInventory")
 	await _mouse_click(main, "Equip_item_1")
 	assert_eq(runtime.weapon_family(), &"sword", "Initial Sword button receives the actual click.")
+	# W12 retains the committed instance. Inspect the other weapon before swapping.
+	await _mouse_click(main, "Item_item_2")
 	var menu_swap := _button(main, "Equip_item_2")
 	if menu_swap == null:
 		return

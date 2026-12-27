@@ -1522,7 +1522,7 @@ func _on_gui_focus_changed(control: Control) -> void:
 		_audio.play_ui(&"focus")
 	# Keyboard focus cannot leave the modal Pack for the screen behind its scrim.
 	if is_instance_valid(_pack_popup) and _skill_screen() == null and control != null \
-			and not _pack_popup.is_ancestor_of(control):
+			and not PackPopup.allows_focus(_pack_popup, control):
 		call_deferred("_focus_pack_popup")
 
 

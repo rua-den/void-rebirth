@@ -1440,7 +1440,7 @@ static func allows_focus(root: Control, target: Control) -> bool:
 	if not is_instance_valid(root):
 		return true
 	var view: View = root.get_meta("pack_view", null)
-	return (view == null or view.confirmation == null or view.confirmation.is_ancestor_of(target))
+	return root.is_ancestor_of(target) and (view == null or view.confirmation == null or view.confirmation.is_ancestor_of(target))
 
 
 ## A confirmation owns focus. Otherwise restore the exact instance, its nearest
