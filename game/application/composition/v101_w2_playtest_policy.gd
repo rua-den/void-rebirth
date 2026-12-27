@@ -292,7 +292,7 @@ func compile_loadout(family: StringName, level: int, allocation: AttributeAlloca
 	var actions := actions_for_family(family, diag)
 	if actions.size() != 2 or not diag.is_valid():
 		return null
-	var bound := V101W2BaseWeaponContent.resolve_equipped_passive(family, allocation, diag)
+	var bound := V101W2BaseWeaponContent.resolve_equipped_passive(family, allocation, diag, class_id)
 	if bound == null or not diag.is_valid():
 		return null
 	var primary := bound.primary_snapshot()

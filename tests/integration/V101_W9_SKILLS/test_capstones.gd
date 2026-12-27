@@ -4,6 +4,8 @@ const MAELSTROM: StringName = &"warrior_maelstrom"
 const WHIRL: StringName = &"warrior_whirl"
 const VANGUARD: Dictionary = {"warrior_war_cry": 5, "warrior_whirl": 1}
 const UPGRADES: Array[Array] = [
+	[&"wizard", &"wand", &"wizard_overcharge", &"wizard_arcane_barrage",
+		[10, 16, 22, 28, 34, 40, 46, 52], 64, 300.0],
 	[&"warrior", &"sword", MAELSTROM, WHIRL, [10, 20, 30, 40, 50], 62, 110.0],
 	[&"archer", &"slingshot", &"archer_storm_of_arrows", &"archer_rain_of_arrows",
 		[16, 40, 64, 88, 112, 136, 160, 184], 196, 108.0],
@@ -15,7 +17,7 @@ const UPGRADES: Array[Array] = [
 ]
 
 
-func test_five_capstones_change_only_the_learned_target() -> void:
+func test_live_capstones_change_only_the_learned_target() -> void:
 	for row: Array in UPGRADES:
 		var tree := V101SkillCatalog.for_class(row[0])
 		var available := SkillLoadoutTransaction.available(tree)
@@ -26,7 +28,7 @@ func test_five_capstones_change_only_the_learned_target() -> void:
 		assert_eq(node.books_required, 1)
 		assert_true(available.has(String(row[2])))
 		assert_eq(tree.filter(func(entry: SkillNodeDef) -> bool:
-			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), 1)
+			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), 2 if row[0] == &"wizard" else 1)
 		var standard := ClassSkillCompiler.compile(row[0], row[3], 5, row[1])
 		var learned := {String(row[3]): 5, String(row[2]): 1}
 		var diag := ValidationResult.new()
@@ -43,7 +45,7 @@ func test_five_capstones_change_only_the_learned_target() -> void:
 		assert_eq(Array(action.impact_offsets), row[4])
 		assert_eq(action.windup_ticks + action.recovery_ticks, row[5])
 		assert_eq(action.area_shape.radius, row[6])
-		if row[0] == &"wizard":
+		if row[2] == &"wizard_meteor":
 			assert_eq(action.coefficient_bps * 2, standard.action.coefficient_bps * 3)
 			assert_eq(action.cooldown_ticks, standard.action.cooldown_ticks + 120)
 			assert_eq(action.statuses[0].status_id, StatusDef.BURN)

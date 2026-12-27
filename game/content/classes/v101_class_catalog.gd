@@ -55,8 +55,8 @@ const _CLASSES: Dictionary = {
 		"growth_x2": [20, 6, 2, 1, 1],
 		"core_id": &"assassin_shadow_instinct",
 		"core": [],
-		# +5% effective AGI: an attribute term, not a stat row. No live code reads it yet.
-		"pending_core": [[&"agi", 500]],
+		# +5% effective AGI: an attribute term, not a stat row.
+		"primary_core": [[&"agi", 500]],
 		"resource": {&"resource_id": &"energy", &"initial_x100": 10000, &"regen_x100": 500,
 			&"gain_behind_x100": 1500},
 	},
@@ -130,11 +130,11 @@ static func core_contributions(class_id: StringName) -> Array[TypedStatContribut
 	return rows
 
 
-## Core passive parts that are authored but not applied by any live code until that class's slice.
-static func pending_core_terms(class_id: StringName) -> Array[EffectivePrimarySnapshot.PassiveTerm]:
+## Allocated primary modifiers are combined with the family at loadout compilation.
+static func primary_core_terms(class_id: StringName) -> Array[EffectivePrimarySnapshot.PassiveTerm]:
 	var terms: Array[EffectivePrimarySnapshot.PassiveTerm] = []
 	if not has_class(class_id):
 		return terms
-	for row: Array in _CLASSES[class_id].get("pending_core", []):
+	for row: Array in _CLASSES[class_id].get("primary_core", []):
 		terms.append(EffectivePrimarySnapshot.PassiveTerm.create(row[0], row[1]))
 	return terms

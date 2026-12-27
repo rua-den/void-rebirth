@@ -104,7 +104,7 @@ class EquippedPassive extends RefCounted:
 	## Internal bridge for a validated group from the authored compiler. Verify
 	## the source before resolving the family tag, even when every value is zero.
 	func _bind(family: StringName, allocation: AttributeAllocation,
-			diag: ValidationResult) -> BoundEquippedPassive:
+			diag: ValidationResult, class_id: StringName = &"base") -> BoundEquippedPassive:
 		if diag == null or not diag.is_valid():
 			return null
 		var expected_source := V101W2BaseWeaponContent._expected_passive_source(family)
@@ -115,7 +115,8 @@ class EquippedPassive extends RefCounted:
 		var terms: Array[EffectivePrimarySnapshot.PassiveTerm] = []
 		for row: PrimaryPercent in _primary:
 			terms.append(EffectivePrimarySnapshot.PassiveTerm.create(row.attribute_id, row.basis_points))
-		var primary := EffectivePrimarySnapshot.from_allocation(allocation, family, family, terms, diag)
+		var primary := EffectivePrimarySnapshot.from_allocation(allocation, family, family, terms, diag,
+			V101ClassCatalog.primary_core_terms(class_id))
 		if primary == null or not diag.is_valid():
 			return null
 		var out := BoundEquippedPassive.new()
@@ -272,11 +273,11 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 ## Select the active authored family internally, then resolve one trusted
 ## allocation against that same group's primary and direct combat effects.
 static func resolve_equipped_passive(family: StringName, allocation: AttributeAllocation,
-		diag: ValidationResult) -> BoundEquippedPassive:
+		diag: ValidationResult, class_id: StringName = &"base") -> BoundEquippedPassive:
 	if diag == null:
 		return null
 	var group := equipped_passive(family, diag)
-	return group._bind(family, allocation, diag) if group != null else null
+	return group._bind(family, allocation, diag, class_id) if group != null else null
 
 
 static func _expected_passive_source(family: StringName) -> StringName:

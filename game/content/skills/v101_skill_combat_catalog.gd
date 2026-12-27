@@ -25,6 +25,8 @@ const SYNERGY_BPS: int = 11500
 
 ## Active skill ID -> one live capstone and its changes to that active.
 const UPGRADES: Dictionary = {
+	&"wizard_arcane_barrage": {"id": &"wizard_overcharge",
+		"additional_impacts": [40, 46, 52], "end_tick": 64},
 	&"warrior_whirl": {"id": &"warrior_maelstrom", "additional_impacts": [40, 50],
 		"radius": 110.0, "end_tick": 62},
 	&"archer_rain_of_arrows": {"id": &"archer_storm_of_arrows",
