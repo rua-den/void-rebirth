@@ -10,7 +10,8 @@ func _host() -> SimulationHost:
 	return host
 
 
-func _hero(host: SimulationHost, family: StringName, mastery: int = 0) -> ActorRef:
+func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
+		condition: ConditionalSkillEffect = null) -> ActorRef:
 	var diag := ValidationResult.new()
 	var profile := V101W1BattleContent.base_profile()
 	profile.base.physical_atk = 100
@@ -30,6 +31,8 @@ func _hero(host: SimulationHost, family: StringName, mastery: int = 0) -> ActorR
 	var primary := V101W2BaseWeaponContent.resolve_equipped_passive(family, AttributeAllocation.new(), diag)
 	spawn.effective_primary = primary.primary_snapshot()
 	spawn.w2_mastery = W2MasteryCombatStamp.create(family, mastery)
+	if condition != null:
+		spawn.conditional_effects.append(condition)
 	var actor := host.register_actor(spawn, diag)
 	assert_true(diag.is_valid(), diag.summary())
 	return actor
@@ -324,3 +327,28 @@ func test_bow_contact_limit_validates_and_partial_hits_never_emit_a_second_miss(
 	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 1)
 	assert_eq(_kind(events, SimEvent.ACTION_MISSED).size(), 0)
 	host.stop()
+
+
+func _rear_bonus() -> ConditionalSkillEffect:
+	var effect := ConditionalSkillEffect.new()
+	effect.source_id = &"fixture_rear"
+	effect.kind = ConditionalSkillEffect.Kind.TARGET_REAR
+	effect.value_bps = 1000
+	return effect
+
+
+func test_direct_rear_bonus_is_a_strict_contact_condition() -> void:
+	var invalid := _rear_bonus()
+	invalid.threshold_bps = 1000
+	assert_false(invalid.validate().is_valid())
+	for side: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.LEFT]:
+		var host := _host()
+		var hero := _hero(host, &"hammer", 0, _rear_bonus())
+		var foe := _foe(host, side * 30.0)
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, foe, &"w9_hammer_normal")), &"")
+		var hits := _kind(_step(host, 23), SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), 1)
+		assert_eq(host.actor_facing(foe), Vector2.RIGHT)
+		var atk := host.actor_state(hero).final_stats().physical_atk
+		assert_eq(hits[0].applied_damage, DamageFormula.pre_defense(atk, 17600 if side == Vector2.RIGHT else 16000))
+		host.stop()

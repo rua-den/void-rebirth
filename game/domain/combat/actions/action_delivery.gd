@@ -769,10 +769,11 @@ static func _apply_conditional_damage(action: ActionInstance, request: DamageReq
 		return
 	if action.definition.category not in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]:
 		return
+	var rear := ActorFacing.from_behind(request.victim_position, request.victim_facing, request.source_position)
 	var distance_squared := request.source_position.distance_squared_to(request.victim_position)
 	var bonus := 0
 	for effect: ConditionalSkillEffect in action.source_damage_effects:
-		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick, target.large_or_boss)
+		bonus += effect.bonus_bps(null, target.state, distance_squared, statuses, tick, target.large_or_boss, rear)
 	if bonus == 0:
 		return
 	var multiplier := StatRegistry.BPS + mini(bonus, StatRegistry.MAX_PERCENT_BPS)
