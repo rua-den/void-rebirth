@@ -1,5 +1,7 @@
 # V1.0.1 — Continuous Loop Plan (W2 close-out → Rank I Lv.80)
 
+**Next deliveries** · [W12–W18 plan and main audit](W12_W18_PLAN.md). The earlier milestones below retain their original scope and dates.
+
 Status: **planning document**, written 2026-12-19 under the owner's delegation of the same day ("extend the existing plan, decide the details, do not ask again"). Base: `develop/v1.0.1` at `e3b6a22563342d90e61cc6dd326be8fd396ffb24`. Visual version: [continuous-loop-plan.html](continuous-loop-plan.html).
 
 Temporary branch `plan/v101-continuous-loop`: owner = repository owner; base `e3b6a22563342d90e61cc6dd326be8fd396ffb24`; retire after this document is merged into `develop/v1.0.1` or rejected, per the [recovery rules](../maintenance/RECOVERY_GUIDE.md).

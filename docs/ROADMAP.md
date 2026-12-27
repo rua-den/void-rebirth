@@ -1,8 +1,10 @@
 # VOID REBIRTH — development roadmap after V1 Foundation
 
+**Next deliveries** · [W12–W18 plan and main audit](v1.0.1/W12_W18_PLAN.md). The earlier milestones below retain their original scope and dates.
+
 Status (2026-12-15): **V1 Foundation merged; architecture GO; development GO; public V1.0 release HOLD.** The owner approved [PR #1](https://github.com/rua-den/void-rebirth/pull/1) at `3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158`; [post-merge CI](https://github.com/rua-den/void-rebirth/actions/runs/49465088821) passed. The [acceptance ledger](MVP_ACCEPTANCE.md) owns evidence and blockers. The [feature index](features/INDEX.md) records implementation, not universal acceptance. The [original phase plan](https://github.com/rua-den/void-rebirth/blob/3399c3c8bf93ce489fe6d6a9b82e488f4b9c0158/docs/ROADMAP.md) is historical.
 
-For current W2 development, integration and owner playtest, start from `develop/v1.0.1` and record its exact SHA. See [current status](maintenance/FINAL_STATUS.md) and [agent instructions](../AGENTS.md). Branch and authorization statements below describe the foundation checkpoint.
+For historical W2 development, integration and owner playtest, start from `develop/v1.0.1` and record its exact SHA. See [current status](maintenance/FINAL_STATUS.md) and [agent instructions](../AGENTS.md). Branch and authorization statements below describe the foundation checkpoint.
 
 ## Foundation gates on 15 December
 
