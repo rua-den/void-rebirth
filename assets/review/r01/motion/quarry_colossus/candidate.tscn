@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="SpriteFrames" path="candidate_frames.tres" id="1_frames"]
+
+[node name="R01QuarryColossus" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_frames")
+animation = &"idle"
+centered = false
+offset = Vector2(-256, -404)
+texture_filter = 2

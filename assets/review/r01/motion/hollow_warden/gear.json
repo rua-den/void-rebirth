@@ -1,0 +1,191 @@
+{
+  "actor": "hollow_warden",
+  "status": "provisional manually registered visual grip proposals; REVIEW_ONLY, no combat authority",
+  "props": {
+    "hollow_warden-sword": {
+      "sprite": "../equipment/hollow_warden-sword.png",
+      "source_grip": [
+        65,
+        64
+      ],
+      "native_scale": 0.275,
+      "z_index": -1,
+      "frames": {
+        "attack_contact": {
+          "position": [
+            124.224,
+            -114.514
+          ],
+          "angle_deg": -28,
+          "marked_uv": [
+            0.9366,
+            0.2887
+          ]
+        },
+        "attack_load": {
+          "position": [
+            -40.063,
+            -123.148
+          ],
+          "angle_deg": -135,
+          "marked_uv": [
+            0.2341,
+            0.284
+          ]
+        },
+        "attack_settle": {
+          "position": [
+            20.717,
+            -88.393
+          ],
+          "angle_deg": -18,
+          "marked_uv": [
+            0.5707,
+            0.4643
+          ]
+        },
+        "death_a": {
+          "position": [
+            1.971,
+            -42.515
+          ],
+          "angle_deg": -18,
+          "marked_uv": [
+            0.5024,
+            0.7239
+          ]
+        },
+        "death_b": {
+          "position": [
+            57.829,
+            -16.657
+          ],
+          "angle_deg": -23,
+          "marked_uv": [
+            0.6585,
+            0.8429
+          ]
+        },
+        "enrage": {
+          "position": [
+            -25.054,
+            -98.343
+          ],
+          "angle_deg": -37,
+          "marked_uv": [
+            0.2634,
+            0.4475
+          ]
+        },
+        "hurt": {
+          "position": [
+            18.123,
+            -78.852
+          ],
+          "angle_deg": -23,
+          "marked_uv": [
+            0.5615,
+            0.5738
+          ]
+        },
+        "idle_a": {
+          "position": [
+            -13.185,
+            -60.9
+          ],
+          "angle_deg": -25,
+          "marked_uv": [
+            0.3122,
+            0.65
+          ]
+        },
+        "idle_b": {
+          "position": [
+            0.434,
+            -79.863
+          ],
+          "angle_deg": -19,
+          "marked_uv": [
+            0.4335,
+            0.5683
+          ]
+        },
+        "walk_a": {
+          "position": [
+            22.8,
+            -81.9
+          ],
+          "angle_deg": -13,
+          "marked_uv": [
+            0.6,
+            0.55
+          ]
+        },
+        "walk_b": {
+          "position": [
+            -25.7,
+            -68.743
+          ],
+          "angle_deg": -23,
+          "marked_uv": [
+            0.3,
+            0.6284
+          ]
+        },
+        "walk_c": {
+          "position": [
+            67.869,
+            -91.038
+          ],
+          "angle_deg": -21,
+          "marked_uv": [
+            0.7592,
+            0.5355
+          ]
+        },
+        "walk_d": {
+          "position": [
+            -9.638,
+            -72.126
+          ],
+          "angle_deg": -31,
+          "marked_uv": [
+            0.4124,
+            0.6339
+          ]
+        }
+      }
+    }
+  },
+  "clip_to_keys": {
+    "idle": [
+      "idle_a",
+      "idle_b"
+    ],
+    "walk": [
+      "walk_a",
+      "walk_b",
+      "walk_c",
+      "walk_d"
+    ],
+    "attack": [
+      "attack_load",
+      "attack_contact",
+      "attack_settle"
+    ],
+    "hurt": [
+      "idle_a",
+      "hurt",
+      "idle_a"
+    ],
+    "death": [
+      "idle_a",
+      "death_a",
+      "death_b"
+    ],
+    "enrage": [
+      "idle_a",
+      "enrage"
+    ]
+  }
+}
