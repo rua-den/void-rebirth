@@ -11,7 +11,7 @@ func _host() -> SimulationHost:
 
 
 func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
-		condition: ConditionalSkillEffect = null) -> ActorRef:
+		condition: ConditionalSkillEffect = null, skill: ActionDef = null) -> ActorRef:
 	var diag := ValidationResult.new()
 	var profile := V101W1BattleContent.base_profile()
 	profile.base.physical_atk = 100
@@ -28,6 +28,8 @@ func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
 		fail_test(diag.summary())
 		return null
 	spawn.normal_action_id = spawn.action_definitions[0].action_id
+	if skill != null:
+		spawn.action_definitions.append(skill)
 	var primary := V101W2BaseWeaponContent.resolve_equipped_passive(family, AttributeAllocation.new(), diag)
 	spawn.effective_primary = primary.primary_snapshot()
 	spawn.w2_mastery = W2MasteryCombatStamp.create(family, mastery)
@@ -38,11 +40,11 @@ func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
 	return actor
 
 
-func _foe(host: SimulationHost, position: Vector2, definition: StringName = &"grunt") -> ActorRef:
+func _foe(host: SimulationHost, position: Vector2, definition: StringName = &"grunt", hp: int = 10000) -> ActorRef:
 	var spawn := V101W1BattleContent.enemy_spawn(&"grunt", position, 1)
 	spawn.definition_id = definition
 	spawn.radius = 12.0
-	spawn.profile.base.max_hp = 10000
+	spawn.profile.base.max_hp = hp
 	spawn.profile.base.physical_def = 0
 	var diag := ValidationResult.new()
 	var ref := host.register_actor(spawn, diag)
@@ -381,4 +383,44 @@ func test_dual_blades_stop_at_target_loss_without_retargeting() -> void:
 	assert_true(host.remove_actor(target))
 	assert_true(_kind(_step(host, 14), SimEvent.ATTACK_HIT).is_empty())
 	assert_eq(host.actor_state(spare).hp(), 10000)
+	host.stop()
+
+
+func test_piercing_first_positive_contact_after_earlier_trap_kill_grants_focus_once() -> void:
+	var host := _host()
+	var trap := ClassSkillCompiler.compile(&"archer", &"archer_trap", 1, &"bow").action
+	var hero := _hero(host, &"bow", 0, null, trap)
+	var row := V101ClassCatalog.resource_row(&"archer")
+	row[&"initial_x100"] = trap.resource_cost
+	row[&"regen_x100"] = 0
+	row[&"gain_kill_x100"] = 100 # Distinguish the kill receipt from the unmodified +200 hit rule.
+	var rule := ClassResourceRule.from_row(row)
+	assert_true(host.register_class_actions(hero, &"rank_1", [trap.action_id], rule.resource_id,
+		rule.capacity_x100, trap.resource_cost, 0, rule.regen_interval_ticks, rule))
+	var trap_damage := DamageFormula.pre_defense(host.actor_state(hero).final_stats().physical_atk, trap.coefficient_bps)
+	var blocker := _foe(host, Vector2(60, 0), &"grunt", trap_damage + 1)
+	var second := _foe(host, Vector2(205, 0))
+	var third := _foe(host, Vector2(305, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, blocker, trap.action_id)), &"")
+	_step(host, 42)
+	assert_eq(host.class_resource_amount(hero), 0)
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(blocker))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var first := _kind(_step(host, 31), SimEvent.ATTACK_HIT)
+	assert_eq(first.size(), 2)
+	if first.size() == 2:
+		assert_eq(first[0].tick, 72)
+		assert_eq(first[1].tick, 72)
+		assert_eq(first[0].action_def_id, trap.action_id)
+		assert_true(first[0].killed)
+		assert_eq(first[1].action_def_id, &"w9_bow_active")
+		assert_eq(first[1].applied_damage, 0)
+	assert_eq(host.class_resource_amount(hero), 100)
+	var later := _kind(_step(host, 42), SimEvent.ATTACK_HIT)
+	assert_eq(later.size(), 2)
+	if later.size() == 2:
+		assert_true(later[0].other_actor.equals(second))
+		assert_true(later[1].other_actor.equals(third))
+		assert_gt(later[1].tick, later[0].tick)
+	assert_eq(host.class_resource_amount(hero), 300, "One kill receipt and exactly one Focus hit grant.")
 	host.stop()

@@ -65,6 +65,8 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		return outcomes
 	_last_tick = tick
 	var reserved_this_tick: Dictionary = {}
+	# Retain the retiring flight only through this tick's ordered HP writes.
+	var piercing: Dictionary[int, ActionFlight] = {}
 	# Resolve existing flights before admitting new ones, one terminal each.
 	for key: Variant in _flights.keys():
 		var flight: ActionFlight = _flights[key]
@@ -75,6 +77,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 			impact = ActionImpact.create(flight.action, tick)
 			impact.miss_reason = SOURCE_RETIRED
 		elif flight.action.definition.projectile_contact_limit > 1:
+			piercing[flight.action.sequence] = flight
 			if not _advance_piercing(flight, tick, combatants, previous_centers, outcomes):
 				continue
 			_flights.erase(key)
@@ -198,6 +201,10 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		if impact.critical:
 			_apply_critical(request)
 		impact.damage = target.state.apply_damage(request)
+		if impact.damage.accepted and impact.damage.applied > 0 and piercing.has(action.sequence):
+			var flight := piercing[action.sequence]
+			impact.repeat_projectile_damage = flight.dealt_damage
+			flight.dealt_damage = true
 		request.coefficient_bps = base_coefficient
 		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
@@ -462,8 +469,7 @@ func _advance_piercing(flight: ActionFlight, tick: int, combatants: Dictionary,
 			if flight.fan_contacts.is_empty():
 				outcomes.append(hit)
 			return true
-		hit.projectile_contact_index = flight.fan_contacts.size() - 1
-		hit.area_target_order = hit.projectile_contact_index
+		hit.area_target_order = flight.fan_contacts.size() - 1
 		hit.projectile_continues = flight.fan_contacts.size() < limit and tick < flight.due_tick()
 		outcomes.append(hit)
 	return true
