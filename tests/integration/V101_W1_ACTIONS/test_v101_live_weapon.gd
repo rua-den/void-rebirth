@@ -542,6 +542,7 @@ func test_live_pack_pointer_queues_sword_to_wand_through_reward_and_keeps_same_r
 	_assert_w1_registered_pack_icon(main, "Slot_weapon", "emberwood")
 	_assert_w1_registered_pack_icon(main, "Item_item_1", "sunedge")
 	_assert_w1_registered_held(rig, "emberwood", Rect2(0, 0, 96, 320), Vector2(47.03, 232.99), Vector2(0.35, 0.35))
+	await _mouse_click(main, "Item_item_1")
 	assert_false(_button(main, "Equip_item_1").disabled)
 	assert_true(_button(main, "Unequip_weapon").disabled)
 	assert_not_null(_live_wave_body(game, 90.0))
@@ -603,6 +604,7 @@ func test_live_pack_pointer_wand_to_sword_keeps_original_flight_audio_and_stale_
 		"The old admitted Wand flight sounds like Wand, even with Sword equipped at impact.")
 	await get_tree().process_frame
 	await get_tree().process_frame
+	await _mouse_click(main, "Item_item_2")
 	var wand_row := _button(main, "Equip_item_2")
 	assert_false(wand_row.disabled, "The finished swap made the outgoing Wand clickable again.")
 	if wand_row.disabled:
