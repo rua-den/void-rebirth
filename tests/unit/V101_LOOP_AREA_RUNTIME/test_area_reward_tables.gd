@@ -32,7 +32,9 @@ func test_area_exp_tables_round_half_up_and_area_01_is_unchanged() -> void:
 	assert_gt(rust.base_exp[&"turret"], 0)
 	assert_gt(rust.base_exp[&"iron_bailiff"], 0)
 	assert_eq(rust.boss_exp, {&"gearwright": 16800})
-	assert_null(ExpFixtureData.area_table(&"area_07"))
+	assert_eq(ExpFixtureData.area_table(&"area_07").boss_exp, {&"weeping_stag": 19200})
+	assert_eq(ExpFixtureData.area_table(&"area_08").boss_exp, {&"herald_of_the_void": 21600})
+	assert_null(ExpFixtureData.area_table(&"area_09"))
 
 
 func test_full_area_02_conquest_pays_404_4_xp() -> void:

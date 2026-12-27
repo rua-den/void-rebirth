@@ -155,3 +155,48 @@ func test_frontier_profile_prefixes_keep_inventory_and_reject_future_rows() -> v
 		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(prior), _catalog())["diagnostics"].is_valid())
 	current["save_version"] = 5
 	assert_false(V101ProfileSaveCodec.decode(JSON.stringify(current), _catalog())["diagnostics"].is_valid())
+
+
+func test_future_first_clear_cannot_suppress_or_duplicate_an_item() -> void:
+	for version: int in [5, 6]:
+		var profile := _populated()
+		profile["save_version"] = version
+		var row: Dictionary = profile["characters"]["char_1"]
+		if version == 5:
+			for character: Dictionary in profile["characters"].values():
+				for area: String in ["area_07", "area_08"]:
+					character["world_progress"]["areas"].erase(area)
+		assert_true(V101ProfileSaveCodec.decode(JSON.stringify(profile), _catalog())["diagnostics"].is_valid())
+		row["collection"]["milestones"].append("ms.first_clear_item.area_08")
+		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(profile), _catalog())["diagnostics"].is_valid())
+		row["collection"]["milestones"].pop_back()
+		row["loop"]["bounties"]["chest_queue"] = [
+			{"chest_id": "first_clear_area_07", "band": BountyBoard.band_of("area_07"), "source": "milestone"}]
+		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(profile), _catalog())["diagnostics"].is_valid())
+
+
+func test_frontier_chest_waits_for_space_and_requires_its_exact_receipt() -> void:
+	var row := V101ProfileSaveCodec.new_character("char_1", 7)
+	row["world_progress"]["areas"]["area_07"]["cleared"] = true
+	var queue: Array = row["loop"]["bounties"]["chest_queue"]
+	for i in V101LoopSaveBlocks.MAX_CHEST_QUEUE:
+		queue.append({"chest_id": "chest_%d" % (i + 1), "band": 1, "source": "bounty"})
+	assert_false(BountyBoard.queue_first_clears(row))
+	assert_true(BountyBoard.valid_first_clears(row))
+	queue.pop_front()
+	assert_true(BountyBoard.queue_first_clears(row))
+	assert_true(BountyBoard.valid_first_clears(row))
+	assert_false(BountyBoard.queue_first_clears(row))
+	var chest: Dictionary = queue.back()
+	chest["band"] = 1
+	assert_false(BountyBoard.valid_first_clears(row))
+	chest["band"] = BountyBoard.band_of("area_07")
+	chest["source"] = "bounty"
+	assert_false(BountyBoard.valid_first_clears(row))
+	chest["source"] = "milestone"
+	row["collection"]["milestones"].clear()
+	assert_false(BountyBoard.valid_first_clears(row))
+	row["collection"]["milestones"].append("ms.first_clear_item.area_07")
+	queue.pop_back()
+	assert_true(BountyBoard.valid_first_clears(row))
+	assert_false(BountyBoard.queue_first_clears(row))

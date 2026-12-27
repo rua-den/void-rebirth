@@ -192,8 +192,8 @@ func test_codec_rejects_invalid_or_unearned_knowledge_and_duplicate_skill_keys()
 		assert_false(V101ProfileSaveCodec.decode(duplicate, catalog, skills)["diagnostics"].is_valid())
 
 
-func _at_gearwright() -> MvpGame:
-	var game := _build(60, VANGUARD.duplicate(), [String(WHIRL)])
+func _at_gearwright(level: int = 60) -> MvpGame:
+	var game := _build(level, VANGUARD.duplicate(), [String(WHIRL)])
 	return _edit(game, func(row: Dictionary) -> void:
 		var catalog := WorldProgressionState.durable_catalog()
 		var world := WorldProgressionState.from_wire_snapshot(row["world_progress"], catalog)
@@ -209,3 +209,31 @@ func _at_gearwright() -> MvpGame:
 func _clear_gearwright(runtime: V101ProfileRuntime) -> Vector2i:
 	var wave := WorldProgressionState.durable_catalog().find(&"area_06").boss_wave
 	return runtime.note_conquest_completion(runtime.selected_attempt_counter(), wave, [&"area_06"], &"area_06")
+
+
+func test_three_book_bosses_pay_once_each_across_checkpoints() -> void:
+	if not _guard():
+		return
+	var game := _at_gearwright(70)
+	var books := 0
+	for entry: Array in [[&"area_06", Vector2i(3000, 600)], [&"area_07", Vector2i(4000, 800)],
+			[&"area_08", Vector2i(6000, 1200)]]:
+		var id: StringName = entry[0]
+		game = _edit(game, func(row: Dictionary) -> void:
+			var world: Dictionary = row["world_progress"]
+			if not world["area_unlocks"].has(String(id)):
+				world["area_unlocks"].append(String(id))
+			world["areas"][String(id)]["next_wave"] = 21)
+		var runtime := game._v101
+		var attempt := runtime.selected_attempt_counter()
+		assert_eq(runtime.note_conquest_completion(attempt, 21, [id], id), entry[1])
+		books += 1
+		assert_true(runtime.checkpoint_current().succeeded())
+		game = _reopen()
+		assert_eq(SkillLoadoutTransaction.skill_books(game._v101._stored_row()), books)
+		runtime = game._v101
+		assert_eq(runtime.note_conquest_completion(runtime.selected_attempt_counter(), 21, [id], id), Vector2i.ZERO)
+		assert_true(runtime.checkpoint_current().succeeded())
+		game = _reopen()
+		assert_eq(SkillLoadoutTransaction.skill_books(game._v101._stored_row()), books)
+		assert_eq(game._v101._stored_row()["world_progress"]["areas"][String(id)]["boss_clears"], 2)

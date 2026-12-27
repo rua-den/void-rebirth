@@ -365,7 +365,12 @@ func test_rank_one_cinder_still_requires_quarry_and_level_thirty() -> void:
 	assert_eq([rust["area_gate"]["area_id"], rust["area_gate"]["levels_left"]], ["area_06", 1])
 	assert_eq(rust["new_area"], {})
 	rust = _build(_row(50, rank), cleared)
-	assert_eq(rust["area_gate"], {}, "no reserved area goal")
+	assert_eq([rust["area_gate"]["area_id"], rust["area_gate"]["levels_left"]], ["area_07", 10])
+	cleared.append("area_06")
+	var canopy := _build(_row(60, rank), cleared)
+	assert_eq([canopy["area_gate"]["area_id"], canopy["area_gate"]["levels_left"]], ["area_08", 10])
+	cleared.append("area_07")
+	assert_eq(_build(_row(70, rank), cleared)["area_gate"], {}, "final destination reached")
 	assert_eq(rust["new_area"], {"area_id": "area_06", "display_name": "Rust Labyrinth"})
 
 

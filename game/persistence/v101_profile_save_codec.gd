@@ -2,8 +2,8 @@ class_name V101ProfileSaveCodec
 extends RefCounted
 ## C11 closed envelope. Ownership/roll validation delegates to
 ## V101ItemWireCodec, loop/collection blocks to V101LoopSaveBlocks. No repairs, file
-## I/O, gameplay mutation or derived stats. Decode upgrades v2 and v4 in memory
-## without writing a file. Only v5 is validated for writing.
+## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4 and v5 in memory
+## without writing a file. Only v6 is validated for writing.
 
 const SAVE_VERSION: int = 6
 const KNOWLEDGE_VERSION: int = 5
@@ -468,7 +468,7 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		if not V101LoopSaveBlocks.valid_loop(r["loop"], world["area_unlocks"]):
 			_problem(diag, id + ".loop", "Invalid or partial loop record.")
 			return
-		if not V101LoopSaveBlocks.valid_collection(r["collection"]):
+		if not V101LoopSaveBlocks.valid_collection(r["collection"]) or not BountyBoard.valid_first_clears(r):
 			_problem(diag, id + ".collection", "Invalid or partial collection record.")
 			return
 	if not _validate_claims(r.get("reward_claim_ids"), id, int(r["attempt_counter"])):
