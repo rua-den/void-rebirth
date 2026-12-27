@@ -394,7 +394,7 @@ func test_previous_version_and_promotion_rows_keep_loading() -> void:
 	var old := V2Shape.from_v4(game._v101.snapshot())
 	var decoded := V101ProfileSaveCodec.decode(JSON.stringify(old), catalog)
 	assert_true(decoded["diagnostics"].is_valid(), decoded["diagnostics"].summary())
-	assert_eq(decoded["data"]["save_version"], 5)
+	assert_eq(decoded["data"]["save_version"], V101ProfileSaveCodec.SAVE_VERSION)
 	assert_true(V101ProfileSaveCodec.validate(game._v101.snapshot(), catalog).is_valid())
 
 

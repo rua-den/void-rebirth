@@ -231,3 +231,42 @@ func test_rust_attachments_keep_lifecycle_and_exposed_comes_from_resolved_status
 	input.boss.merge({"overheat_bonus_ready":false, "exposed":true, "exposed_ticks":210, "exposed_total_ticks":210}, true)
 	CombatHud.update(input,controls,null,false,false)
 	assert_string_contains(label.text,"EXTENDED EXPOSED +30%  3.5S")
+
+
+func test_frontier_rigs_bind_actual_kinds_and_boss_names() -> void:
+	var boxes: Array[Rect2] = []
+	for id: StringName in [&"caster", &"briar_hart", &"weeping_stag", &"phaser",
+			&"rift_keeper", &"herald_of_the_void", &"encounter_rift", &"lesson_rift"]:
+		var view := _view(id)
+		assert_eq(view.rig().enemy_id, id)
+		var box := view.silhouette_bounds()
+		assert_gt(box.size.y, 30.0, String(id))
+		assert_false(boxes.has(box), String(id))
+		boxes.append(box)
+		var boss := id in [&"weeping_stag", &"herald_of_the_void"]
+		assert_eq(BossCatalog.is_boss(id), boss)
+		if boss:
+			var actor := Support.Enemy.actor(1, id, Vector2.ZERO)
+			var model := MvpCombatReadModel.actors(Support.Enemy.snapshot([actor]), null, false)
+			assert_eq(model["boss"]["display_name"], AreaCatalog.boss_display_name(id))
+
+
+func test_rift_bar_tracks_scoped_summon_due_tick_and_disappears() -> void:
+	var layer := EnemyLayer.new()
+	add_child_autofree(layer)
+	var snapshot := Support.world(120, [[1, &"encounter_rift"]])
+	var rift := snapshot.actors[1]
+	rift.summon_due_tick = 300
+	layer.render(snapshot)
+	var layout := layer.bar_layout()[0]
+	assert_eq(layout["fraction"], 0.5)
+	assert_eq(layout["marker"], &"rift")
+	assert_eq(layout["label"], "Break the rift · 3s")
+	snapshot.tick = 241
+	layer.render(snapshot)
+	assert_eq(layer.bar_layout()[0]["label"], "Break the rift · 1s")
+	rift.summon_due_tick = -1
+	layer.render(snapshot)
+	assert_eq(layer.bar_layout()[0]["label"], "Rift")
+	layer.render(Support.world(242, []))
+	assert_true(layer.bar_layout().is_empty())

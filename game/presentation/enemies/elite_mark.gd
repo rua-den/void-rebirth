@@ -8,7 +8,7 @@ const FONT_SIZE: int = 15
 const ICON: float = 18.0
 const PAD: float = 4.0
 const PLATE_HEIGHT: float = 21.0
-const ACCENTS: Dictionary = {&"rust_skirmisher": Color("69fadd"),
+const ACCENTS: Dictionary = {&"rift": Color("d1b6ee"), &"rust_skirmisher": Color("69fadd"),
 	&"forge_breaker": Color("ff965c"), &"hasted": Color(1.0, 0.86, 0.18), &"armored": Color(0.45, 0.82, 1.0),
 	&"vampiric": Color(1.0, 0.24, 0.32), &"volatile": Color(0.92, 0.45, 1.0)}
 const MINIBOSS_COLOR := Color(1.0, 0.72, 0.34)
@@ -58,6 +58,10 @@ static func _draw_icon(canvas: CanvasItem, at: Vector2, affix: StringName, color
 			at + Vector2(0, -6), at + Vector2(3, 0), at + Vector2(8, -4),
 			at + Vector2(6, 5), at + Vector2(-6, 5)])
 		canvas.draw_colored_polygon(crown, color)
+	elif affix == &"rift":
+		var opening := PackedVector2Array([at + Vector2(0, -7), at + Vector2(6, 0),
+			at + Vector2(0, 7), at + Vector2(-6, 0)])
+		Batch.stroke(canvas, opening, true, 2.0, color)
 	elif affix == &"rust_skirmisher":
 		# Swept wing with a cutout and two speed lines.
 		Batch.triangle(canvas, at + Vector2(-8, -4), at + Vector2(8, -7), at + Vector2(-1, 1), color)

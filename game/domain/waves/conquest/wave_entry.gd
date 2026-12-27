@@ -9,6 +9,7 @@ var scale_wave: int = 0
 var edge: int = -1
 var t: float = -1.0
 var bypass_cap: bool = false
+var uses_reserved_capacity: bool = false
 ## Scheduled local placement. Infinite position uses the ordinary edge placement.
 var position: Vector2 = Vector2.INF
 var due_tick: int = 0

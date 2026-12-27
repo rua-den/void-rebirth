@@ -79,6 +79,7 @@ class Policy extends RefCounted:
 	var _wearables: Dictionary = {}
 	var _slot_total: int = 0
 	var _frontier_odds: bool = false
+	var _herald_weapon_bonus: int = 0
 
 	func is_mixed() -> bool:
 		return _slot_total > 0
@@ -118,7 +119,7 @@ class Policy extends RefCounted:
 				return offer
 		else:
 			offer.quality_id = BRONZE
-		return _pick_item(offer, prefix, first)
+		return _pick_item(offer, prefix, first, group == BOSS)
 
 	## A promised item of one quality (Milestone Chest): same pool and rolls as a drop, no gate.
 	func offer_of_quality(quality: StringName, prefix: String) -> Offer:
@@ -126,16 +127,19 @@ class Policy extends RefCounted:
 		offer.quality_id = quality
 		return _pick_item(offer, prefix, false)
 
-	func _pick_item(offer: Offer, prefix: String, first: bool) -> Offer:
+	func _pick_item(offer: Offer, prefix: String, first: bool, boss: bool = false) -> Offer:
 		# Separate hash lane: weapon gate, quality, family and value tickets
 		# are unaffected. The first ordinary offer is always a weapon.
 		var slot: StringName = &"weapon"
 		if is_mixed() and not first:
-			offer.slot_ticket = V101W2EquipmentRewards._uniform(prefix, "slot", 1, _slot_total)
+			# A bonus interval at the end preserves every existing slot boundary.
+			var bonus := _herald_weapon_bonus if boss and offer.quality_id == GOLD else 0
+			offer.slot_ticket = V101W2EquipmentRewards._uniform(prefix, "slot", 1, _slot_total + bonus)
 			if offer.slot_ticket < 1:
 				offer.error = ERROR_DRAW_EXHAUSTED
 				return offer
-			slot = LootRoller.id_for_weight_roll(_slots, _slot_weights, offer.slot_ticket)
+			if offer.slot_ticket <= _slot_total:
+				slot = LootRoller.id_for_weight_roll(_slots, _slot_weights, offer.slot_ticket)
 		if slot != &"weapon":
 			var wearable: V101ItemTemplate = _wearables.get(slot)
 			if wearable == null or not _resolve_rolls(wearable, prefix, offer):
@@ -202,6 +206,13 @@ static func create_rust_policy(catalog: Dictionary, diag: ValidationResult, tier
 	return create_frontier_policy(&"area_06", catalog, diag, tier)
 
 
+static func frontier_favored_slots(area: StringName) -> Array[StringName]:
+	match area:
+		&"area_07": return [&"ring", &"necklace"]
+		&"area_08": return [&"boots", &"pants"]
+	return []
+
+
 static func create_frontier_policy(area: StringName, catalog: Dictionary,
 		diag: ValidationResult, tier: int = 2) -> Policy:
 	if diag == null or not diag.is_valid():
@@ -220,13 +231,25 @@ static func create_frontier_policy(area: StringName, catalog: Dictionary,
 				_problem(diag, String(area), "Rust binds Tier II or III only.")
 				return null
 			slots = V101RustEquipmentContent.slot_weights()
+		&"area_07", &"area_08":
+			if tier != 3:
+				_problem(diag, String(area), "Canopy and Threshold bind Tier III only.")
+				return null
+			slots = V101TierTwoEquipmentContent.slot_weights(frontier_favored_slots(area))
 		_:
 			_problem(diag, String(area), "Unknown frontier equipment pool.")
 			return null
 	var families := V101W2TrialRewardContent.family_weights()
 	for family: StringName in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
 		families.append(FamilyWeight.create(family, 1))
-	return _create_policy(families, catalog, diag, slots, area, tier)
+	for row: FamilyWeight in families:
+		if (area == &"area_07" and row.family_id in [&"dual_blades", &"dagger", &"sword"]) or (
+				area == &"area_08" and row.family_id in [&"wand", &"gloves", &"slingshot"]):
+			row.weight *= 2
+	var bound := _create_policy(families, catalog, diag, slots, area, tier)
+	if bound != null and area == &"area_08":
+		bound._herald_weapon_bonus = bound._slot_weights[bound._slots.find(&"weapon")]
+	return bound
 
 
 static func _template_id(area: StringName, key: StringName, wearable: bool, tier: int) -> StringName:
@@ -235,7 +258,7 @@ static func _template_id(area: StringName, key: StringName, wearable: bool, tier
 			return V101CinderEquipmentContent.template_id(key, wearable)
 		&"area_05":
 			return V101AbbeyEquipmentContent.template_id(key, wearable)
-		&"area_06":
+		&"area_06", &"area_07", &"area_08":
 			return V101RustEquipmentContent.template_id(key, wearable, tier)
 	return V101W2WearableContent.template_id(key) if wearable else V101W2TrialWeaponDefinitions.schema2_template_id(key)
 

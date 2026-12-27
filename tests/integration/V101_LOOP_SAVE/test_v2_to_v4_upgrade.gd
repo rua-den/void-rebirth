@@ -12,12 +12,12 @@ const REACHED: Dictionary = {"v2_fresh": [], "v2_mid_run": [], "v2_warden_cleare
 
 func test_new_character_defaults_every_block() -> void:
 	var profile := V101ProfileSaveCodec.new_profile()
-	assert_eq(profile["save_version"], 5)
+	assert_eq(profile["save_version"], V101ProfileSaveCodec.SAVE_VERSION)
 	assert_eq(profile["settings"]["loop_schema"], "loop_v1")
 	var row := V101ProfileSaveCodec.new_character("char_1", 7)
 	var untouched := {"next_wave": 1, "cleared": false, "boss_clears": 0}
 	assert_eq(row["world_progress"], {"area_unlocks": ["area_01"],
-		"areas": {"area_01": untouched, "area_02": untouched, "area_03": untouched, "area_04": untouched, "area_05": untouched, "area_06": untouched},
+		"areas": {"area_01": untouched, "area_02": untouched, "area_03": untouched, "area_04": untouched, "area_05": untouched, "area_06": untouched, "area_07": untouched, "area_08": untouched},
 		"foundation_complete": false})
 	assert_eq(row["loop"], {"director": {"settings": {"auto_advance": true, "auto_retry": true,
 				"retry_limit": 2, "fallback_mode": "best_farm", "resume_on_launch": false},
@@ -40,7 +40,7 @@ func test_every_v2_fixture_upgrades_with_old_values_intact_and_without_writing()
 		var now := loaded.snapshot.duplicate_data()
 		assert_eq(_read("profile.json"), bytes, name + ": load must not write")
 		assert_eq(Array(DirAccess.get_files_at(DIRECTORY)), ["profile.json"], name)
-		assert_eq(now["save_version"], 5, name)
+		assert_eq(now["save_version"], V101ProfileSaveCodec.SAVE_VERSION, name)
 		for key: String in old:
 			if key not in ["save_version", "settings", "characters"]:
 				assert_eq(now[key], old[key], name + "." + key)
@@ -133,3 +133,25 @@ func test_durable_warden_credit_survives_upgrade_and_new_v4() -> void:
 	assert_not_null(V101FirstAdvancement.from_durable_world(&"char_1", 1, fresh, ValidationResult.new()))
 	fresh["areas"].erase("area_03")
 	assert_null(V101FirstAdvancement.from_durable_world(&"char_1", 1, fresh, ValidationResult.new()))
+
+
+func test_frontier_profile_prefixes_keep_inventory_and_reject_future_rows() -> void:
+	var current := _populated()
+	for version: int in [5, 6]:
+		var prior := current.duplicate(true)
+		prior["save_version"] = version
+		for row: Dictionary in prior["characters"].values():
+			var areas: Dictionary = row["world_progress"]["areas"]
+			areas.erase("area_08")
+			if version == 5:
+				areas.erase("area_07")
+		var original := JSON.stringify(prior)
+		var decoded := V101ProfileSaveCodec.decode(original, _catalog())
+		assert_true(decoded["diagnostics"].is_valid(), decoded["diagnostics"].summary())
+		assert_eq(decoded["data"], current)
+		assert_eq(JSON.stringify(prior), original)
+		var edited: Dictionary = prior["characters"]["char_1"]["world_progress"]["areas"]
+		edited.erase("area_05")
+		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(prior), _catalog())["diagnostics"].is_valid())
+	current["save_version"] = 5
+	assert_false(V101ProfileSaveCodec.decode(JSON.stringify(current), _catalog())["diagnostics"].is_valid())

@@ -13,21 +13,27 @@ var _units_per_tick: float
 var _guided_previous: Vector2
 var _guided_position: Vector2
 var _guided_heading: Vector2
+var fan_index: int = 0
+var _fan_angle: float = 0.0
+var fan_contacts: Dictionary = {}
 
 
-static func create(release: ActionInstance, shooter_team: Combatant.Team) -> ActionFlight:
+static func create(release: ActionInstance, shooter_team: Combatant.Team, ordinal: int = 0, contacts: Dictionary = {}) -> ActionFlight:
 	var velocity: float = release.definition.projectile_speed_units_s * float(release.source_stats.projectile_speed) / float(StatRegistry.BPS)
 	if not is_finite(velocity) or velocity <= 0.0:
 		return null
 	var distance: float = release.release_origin.distance_to(release.release_target)
 	var duration: float = distance / velocity * float(CombatConstants.TICK_RATE)
 	var endpoint := release.release_target
+	var fan := release.definition.projectile_fan_degrees
+	var angle := 0.0 if fan.is_empty() else deg_to_rad(fan[ordinal])
 	if release.definition.first_eligible_contact():
 		# The in-range actor is an aim reference, never the flight's victim.
-		if not release.definition.freeze_projectile_heading and distance <= 0.0:
+		if not release.definition.freeze_projectile_heading and release.definition.projectile_warning_radius == 0.0 and distance <= 0.0:
 			return null
 		var dir := (release.frozen_heading if release.definition.freeze_projectile_heading
 			else release.release_origin.direction_to(release.release_target))
+		dir = ActorFacing.normalized_or(dir).rotated(angle)
 		var reach := release.definition.projectile_travel_limit_units
 		endpoint = release.release_origin + dir * reach
 		duration = reach / (velocity / float(CombatConstants.TICK_RATE))
@@ -35,6 +41,7 @@ static func create(release: ActionInstance, shooter_team: Combatant.Team) -> Act
 		return null
 	var flight := ActionFlight.new()
 	flight.action = release.duplicate_instance()
+	flight.action.projectile_fan_index = ordinal
 	flight.source_team = shooter_team
 	flight.spatial_endpoint = endpoint
 	flight.travel_ticks_exact = duration
@@ -46,6 +53,9 @@ static func create(release: ActionInstance, shooter_team: Combatant.Team) -> Act
 	flight._guided_previous = release.release_origin
 	flight._guided_position = release.release_origin
 	flight._guided_heading = release.release_origin.direction_to(endpoint)
+	flight._fan_angle = angle
+	flight.fan_index = ordinal
+	flight.fan_contacts = contacts
 	return flight
 
 
@@ -54,7 +64,7 @@ func is_guided() -> bool:
 
 
 func due_tick() -> int:
-	return expiry_tick if is_guided() else mini(arrival_tick, expiry_tick)
+	return expiry_tick if is_guided() and not action.definition.first_eligible_contact() else mini(arrival_tick, expiry_tick)
 
 
 func guided_segment() -> PackedVector2Array:
@@ -79,6 +89,15 @@ func travel_direction_at(tick: int) -> Vector2:
 	if segment.is_finite() and segment.length_squared() > 0.0:
 		return segment.normalized()
 	return action.release_origin.direction_to(spatial_endpoint)
+
+
+func step_first_contact_guide(tick: int, target: Vector2, span: float) -> void:
+	_guided_previous = _guided_position
+	if tick - action.release_tick <= action.definition.projectile_guidance_ticks and target.is_finite():
+		var direction := _guided_position.direction_to(target)
+		if direction != Vector2.ZERO:
+			_guided_heading = direction.rotated(_fan_angle)
+	_guided_position += _guided_heading * _units_per_tick * span
 
 
 ## First-body flights can end partway through their final fixed interval.

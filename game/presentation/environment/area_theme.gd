@@ -9,7 +9,10 @@ const ABBEY: StringName = &"area_05"
 const AbbeyDressing := preload("res://game/presentation/environment/abbey_dressing.gd")
 const RUST: StringName = &"area_06"
 const RustDressing := preload("res://game/presentation/environment/rust_dressing.gd")
-const THEMED := [MARSH, QUARRY, CINDER, ABBEY, RUST]
+const CANOPY: StringName = &"area_07"
+const THRESHOLD: StringName = &"area_08"
+const FrontierDressing := preload("res://game/presentation/environment/frontier_dressing.gd")
+const THEMED := [MARSH, QUARRY, CINDER, ABBEY, RUST, CANOPY, THRESHOLD]
 static var _names: Dictionary = {}
 
 
@@ -38,7 +41,9 @@ static func apply(layout: EnvironmentLayout, area_id: StringName) -> void:
 	layout.stains.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout.seed_value * 131 + hash(String(area_id))
-	if area_id == RUST:
+	if area_id in [CANOPY, THRESHOLD]:
+		FrontierDressing.apply(layout, rng, area_id == CANOPY)
+	elif area_id == RUST:
 		RustDressing.apply(layout, rng)
 	elif area_id == ABBEY:
 		AbbeyDressing.apply(layout, rng)

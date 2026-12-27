@@ -58,7 +58,7 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 			continue
 		_sequence += 1
 		batch.moves.append(MoveIntent.toward_target(_sequence, self_ref, target))
-		if entry.cooldown_ticks == 0:
+		if entry.cooldown_ticks == 0 and not AreaBossContent.uses_attack_pattern(entry.actor.definition_id):
 			_sequence += 1
 			batch.attacks.append(AttackIntent.create(_sequence, self_ref, target))
 	_retreats = retreats
@@ -150,7 +150,7 @@ func _hold(batch: IntentBatch, entry: CombatantSnapshot, target: CombatantSnapsh
 			batch.moves.append(move)
 	if episode.x >= 0 and episode.x < limit:
 		episode.x += 1
-	elif entry.cooldown_ticks == 0 and TargetSelector.within_reach(entry.actor.position,
+	elif not AreaBossContent.uses_attack_pattern(entry.actor.definition_id) and entry.cooldown_ticks == 0 and TargetSelector.within_reach(entry.actor.position,
 			target.actor.position, entry.attack_range):
 		_sequence += 1
 		batch.attacks.append(AttackIntent.create(_sequence, self_ref, target.actor.actor))

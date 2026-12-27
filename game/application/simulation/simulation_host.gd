@@ -49,6 +49,7 @@ var _pending_source_retirements: Array[ActionInstance] = []
 var _sources: Array[IntentSource] = []
 # Attempt-wide contract: legacy AttackPhase and typed scheduler/delivery are mutually exclusive.
 var _typed_attempt: bool = false
+var _encounter_movement: bool = false
 var _arena_half_extents := ArenaDefinition.fixture().half_extents
 var _scheduler: ActionScheduler
 var _delivery: ActionDelivery
@@ -80,7 +81,7 @@ func _init() -> void:
 ## Starts a new generation. Generations must strictly increase across starts of one host so an
 ## old command can never match a new run. Any running generation is stopped first.
 func start(generation: int, diagnostics: ValidationResult, attempt_identity: int = -1,
-		character_identity: StringName = &"", typed_attempt: bool = false, arena_half_extents: Vector2 = Vector2.INF) -> bool:
+		character_identity: StringName = &"", typed_attempt: bool = false, arena_half_extents: Vector2 = Vector2.INF, run_seed: int = 0) -> bool:
 	if weapon_rebind_in_progress():
 		diagnostics.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "generation", "A prepared weapon transaction holds this attempt.")
 		return false
@@ -112,7 +113,7 @@ func start(generation: int, diagnostics: ValidationResult, attempt_identity: int
 	_typed_attempt = typed_attempt
 	_arena_half_extents = ArenaDefinition.fixture().half_extents if arena_half_extents == Vector2.INF else arena_half_extents
 	if _typed_attempt:
-		_scheduler = ActionScheduler.create(_generation, _attempt_id, _arena_half_extents)
+		_scheduler = ActionScheduler.create(_generation, _attempt_id, _arena_half_extents, run_seed)
 		_delivery = ActionDelivery.create(_generation, _attempt_id)
 	_running = true
 	return true
@@ -154,6 +155,7 @@ func stop() -> void:
 	_scheduler = null
 	_delivery = null
 	_typed_attempt = false
+	_encounter_movement = false
 	for connection: Dictionary in stepped.get_connections():
 		stepped.disconnect(connection["callable"] as Callable)
 	_dispatch_depth -= 1
@@ -310,10 +312,17 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 	combatant.death_action = spawn.death_action.duplicate_def() if spawn.death_action != null else null
 	combatant.position = spawn.position
 	combatant.radius = spawn.radius
+	combatant.passive_enemy = spawn.passive_enemy
 	combatant.move_speed = spawn.move_speed
 	combatant.attack_range = spawn.attack_range
 	combatant.attack_interval_ticks = spawn.attack_interval_ticks
 	if _typed_attempt:
+		if not _encounter_movement and spawn.team == Combatant.Team.ENEMY:
+			for action: ActionDef in definitions.values():
+				if action.area_collapse or action.area_idle_evade or (action.area_shape != null
+						and action.area_shape.kind == ImpactShape.Kind.OUTSIDE_CIRCLE):
+					_encounter_movement = true
+					break
 		_bound_actions[ref.actor_id] = definitions
 		_normal_actions[ref.actor_id] = spawn.normal_action_id
 		if not spawn.persistent_contributions.is_empty():
@@ -365,6 +374,23 @@ func _detach_bound_actions(actions: Array[ActionDef], normal_id: StringName, tea
 			diag.add(IntentRejection.INVALID_PAYLOAD, "simulation_host", "actions", "Weapon family differs from bound normal.")
 			return {}
 	return definitions
+
+
+func arena_safe_half_extents() -> Vector2:
+	var shape := _delivery.collapse_shape(_tick) if _typed_attempt else null
+	return _arena_half_extents if shape == null else shape.rect_half_extents()
+
+
+func update_summon_anchor(ref: ActorRef, position: Vector2) -> void:
+	var source := _find(ref)
+	if source != null and source.passive_enemy and position.is_finite():
+		source.position = position
+
+
+func set_summon_due(ref: ActorRef, due_tick: int) -> void:
+	var source := _find(ref)
+	if source != null and source.passive_enemy:
+		source.summon_due_tick = due_tick
 
 
 ## Removes an actor without a death event or rewards (for example boss-wave cleanup, D01).
@@ -471,12 +497,16 @@ func request_scripted_action(actor: ActorRef, target: ActorRef, action_id: Strin
 	var def: ActionDef = _bound_actions.get(actor.actor_id, {}).get(action_id)
 	if def == null or def.category == ActionDef.NORMAL or target == null:
 		return IntentRejection.INVALID_PAYLOAD
-	if def.area_dash_speed > 0.0:
+	if def.area_dash_speed > 0.0 or def.projectile_warning_radius > 0.0 or def.range_units < StatRegistry.MAX_MOVE_SPEED:
 		var victim := _find(target)
 		if (victim == null or not TargetSelector.within_reach(combatant.position, victim.position, def.range_units)
 				or (def.area_dash_first_contact and combatant.position.distance_to(victim.position) + CombatConstants.EPS < def.area_dash_min_range)):
 			return IntentRejection.OUT_OF_REACH
 	return _scheduler.submit(actor, target, def)
+
+
+func scripted_action_ready(actor: ActorRef) -> bool:
+	return _running and _typed_attempt and _find(actor) != null and _scheduler.scripted_action_ready(actor, _tick)
 
 
 ## Scripted encounter attack lock. Uses the existing scheduler, not a second
@@ -533,6 +563,14 @@ func acquire_target(actor: ActorRef, policy: TargetPolicy) -> ActorRef:
 			if aura > 0.0 and (TargetSelector.within_reach(combatant.position, candidate.position, aura)
 					or (current != null and TargetSelector.within_reach(current.position, candidate.position, aura))):
 				preferred.append(candidate)
+	if _typed_attempt and combatant.team == Combatant.Team.PLAYER:
+		var rifts: Array[TargetCandidate] = []
+		for candidate: TargetCandidate in candidates:
+			var other := _find(candidate.actor)
+			if EnemyArchetypeContent.is_rift(other.definition_id):
+				rifts.append(candidate)
+		if not rifts.is_empty():
+			preferred = rifts
 	var chosen: ActorRef
 	if preferred.is_empty():
 		chosen = TargetSelector.select(combatant.target, combatant.position, eligible)
@@ -958,8 +996,16 @@ func snapshot(include_projectile_visuals: bool = false) -> SimulationSnapshot:
 	result.generation = _generation
 	result.tick = _tick
 	result.running = _running
-	if include_projectile_visuals and _typed_attempt:
-		result.guided_projectiles = _delivery.guided_segments()
+	if _typed_attempt:
+		result.collapse_shape = _delivery.collapse_shape(_tick)
+		result.collapse_future_shape = _delivery.collapse_future_shape()
+		if result.collapse_shape == null:
+			result.collapse_shape = _scheduler.collapse_warning()
+			if result.collapse_shape != null:
+				result.collapse_future_shape = ImpactShape.outside_rect(
+					(result.collapse_shape.rect_half_extents() - Vector2.ONE * ArenaCollapse.INSET_UNITS).max(Vector2.ONE))
+		if include_projectile_visuals:
+			result.guided_projectiles = _delivery.guided_segments()
 	for id: int in _sorted_ids():
 		result.actors.append(CombatantSnapshot.from_combatant(_combatants[id]))
 	return result
@@ -993,6 +1039,8 @@ func step() -> StepResult:
 	if _typed_attempt:
 		for action: ActionInstance in _scheduler.take_cancelled():
 			_emit_action_event(result, SimEvent.ACTION_CANCELLED, action)
+		var collapse := _delivery.collapse_shape(_tick)
+		_scheduler.set_safe_half_extents(Vector2.INF if collapse == null else collapse.rect_half_extents())
 		_scheduler.begin_tick(_tick, _combatants, action_diag)
 		for action: ActionInstance in _scheduler.take_started():
 			_emit_action_event(result, SimEvent.ACTION_STARTED, action)
@@ -1000,6 +1048,8 @@ func step() -> StepResult:
 		if previous_centers.is_empty() and _scheduler.contact_dash_pending(_tick):
 			for id: int in _sorted_ids():
 				previous_centers[id] = (_combatants[id] as Combatant).position
+		if _encounter_movement:
+			_apply_encounter_movement(moves, collapse)
 		for index: int in range(moves.size() - 1, -1, -1):
 			if _scheduler.area_locks_movement(moves[index].header.actor):
 				moves.remove_at(index)
@@ -1038,6 +1088,48 @@ func step() -> StepResult:
 	return result
 
 
+## Idle play uses the simulation's live shelter shape before ordinary movement.
+func _apply_encounter_movement(moves: Array[MoveIntent], collapse: ImpactShape) -> void:
+	if _sources.is_empty():
+		return
+	for id: int in _sorted_ids():
+		var player: Combatant = _combatants[id]
+		if player.team != Combatant.Team.PLAYER or not player.is_alive():
+			continue
+		var destination := _scheduler.shelter_destination(player, _tick)
+		if not destination.is_finite():
+			destination = _scheduler.warned_danger_destination(player, _tick)
+		if not destination.is_finite():
+			destination = _collapse_movement(player, moves, collapse)
+		if not destination.is_finite():
+			continue
+		for index: int in range(moves.size() - 1, -1, -1):
+			if moves[index].header.actor.equals(player.actor()):
+				moves.remove_at(index)
+		if destination != player.position:
+			moves.append(MoveIntent.toward_point(0, player.actor(), destination, 0.0))
+
+
+func _collapse_movement(player: Combatant, moves: Array[MoveIntent], collapse: ImpactShape) -> Vector2:
+	if collapse == null:
+		var warning := _scheduler.collapse_warning()
+		if warning == null:
+			return Vector2.INF
+		collapse = ImpactShape.outside_rect(
+			(warning.rect_half_extents() - Vector2.ONE * ArenaCollapse.INSET_UNITS).max(Vector2.ONE))
+	var bounds := (collapse.rect_half_extents() - Vector2.ONE * CombatConstants.EPS).max(Vector2.ZERO)
+	if collapse.contains(player.position):
+		return player.position.clamp(-bounds, bounds)
+	for move: MoveIntent in moves:
+		if not move.header.actor.equals(player.actor()):
+			continue
+		var target := _find(move.header.target) if move.mode == MoveIntent.Mode.TOWARD_TARGET else null
+		var point := target.position if target != null else move.point
+		if collapse.contains(point):
+			return point.clamp(-bounds, bounds)
+	return Vector2.INF
+
+
 ## After movement and before impacts, so damage reads this tick's facing.
 func _advance_limited_facing() -> void:
 	for id: int in _sorted_ids():
@@ -1055,9 +1147,12 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 			_emit_action_event(result, SimEvent.AREA_UTILITY_RELEASED, action)
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
 			continue
-		var trajectory := _delivery.admitted_trajectory(action)
-		if not trajectory.is_empty():
-			_emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action).trajectory = trajectory
+		for fan_index: int in maxi(1, action.definition.projectile_fan_degrees.size()):
+			var trajectory := _delivery.admitted_trajectory(action, fan_index)
+			if not trajectory.is_empty():
+				var event := _emit_action_event(result, SimEvent.PROJECTILE_RELEASED, action)
+				event.action_sequence = action.presentation_sequence(fan_index)
+				event.trajectory = trajectory
 	outcomes.sort_custom(func(a: ActionImpact, b: ActionImpact) -> bool:
 		if a.mastery_secondary != b.mastery_secondary:
 			return not a.mastery_secondary
@@ -1238,7 +1333,7 @@ func _emit_action_event(result: StepResult, kind: StringName, action: ActionInst
 			attacker.update_facing(target.position - attacker.position)
 	var event := SimEvent.create(kind, _next_event_id, _tick, action.source, action.target, amount, _attempt_id, _character_id)
 	event.typed = true
-	event.action_sequence = action.sequence
+	event.action_sequence = action.presentation_sequence()
 	if (not action.impact_ticks.is_empty() or action.area_telegraph != null) and kind in [SimEvent.PROJECTILE_RELEASED, SimEvent.ATTACK_HIT, SimEvent.ACTION_MISSED]:
 		event.impact_index = action.impact_index
 	event.action_def_id = action.definition.action_id

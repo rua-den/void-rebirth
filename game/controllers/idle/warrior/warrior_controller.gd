@@ -89,7 +89,10 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 		approach = not in_reach
 		attack = attack and in_reach
 	if approach:
-		batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
+		if EnemyArchetypeContent.is_rift(target.actor.definition_id):
+			batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref))
+		else:
+			batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
 	if attack:
 		batch.attacks.append(AttackIntent.create(_take_sequence(), _actor, target_ref))
 	return batch

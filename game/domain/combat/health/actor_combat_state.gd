@@ -227,7 +227,10 @@ func apply_damage(request: DamageRequest) -> DamageResult:
 	var front := _frontal_reduction_bps > 0 and FrontalDamageReduction.applies(request.victim_facing,
 		request.source_position, request.victim_position, _frontal_arc_degrees,
 		_frontal_arc_inclusive, request.incoming_travel_direction)
-	if request.pre_defense_amount >= 0:
+	if request.max_hp_fraction_bps > 0:
+		@warning_ignore("integer_division")
+		result.damage = maxi(1, max_hp() * request.max_hp_fraction_bps / StatRegistry.BPS)
+	elif request.pre_defense_amount >= 0:
 		# Prepared integer is already rounded; never scale it a second time.
 		result.damage = DamageFormula.compute(request.pre_defense_amount, defense, StatRegistry.BPS,
 			_frontal_reduction_bps, front)

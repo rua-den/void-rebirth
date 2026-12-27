@@ -217,3 +217,63 @@ func test_abbess_warnings_are_live_boss_scoped_and_expire() -> void:
 		assert_eq(layer.boss_warning_label(&"ember_khan"), "")
 		layer.observe_snapshot(Support.world(151, [[1, &"abbess_of_tides"]]))
 		assert_eq(layer.boss_warning_label(&"abbess_of_tides"), "")
+
+
+func test_shelter_shows_safe_boundary_and_one_tip_per_generation() -> void:
+	var layer := _layer()
+	layer.observe_snapshot(Support.world(101, [[1, &"weeping_stag"]]))
+	var shape := ImpactShape.outside_circle(Vector2(80, 25), 80.0)
+	_apply(layer, Support.started(shape, 1, &"v101_weeping_stag_lament"))
+	var slot: Layer.Slot = layer.active_slots()[0]
+	assert_true(slot.shelter_tip)
+	assert_eq(slot.position, shape.center)
+	assert_false(shape.contains(shape.center))
+	assert_true(shape.contains(shape.center + Vector2(81, 0)))
+	assert_almost_eq(slot.outlines()[0][0].length(), 80.0, 0.01)
+	assert_eq(layer.boss_warning_label(&"weeping_stag"), "Lament · Shelter inside · 1.0 s")
+	_apply(layer, Support.started(shape, 1, &"v101_weeping_stag_lament", 100, 160, 2))
+	assert_false(layer.active_slots()[1].shelter_tip)
+
+
+func test_collapse_borders_follow_snapshot_and_clear_on_teardown() -> void:
+	var layer := _layer()
+	var warning := Support.world(101, [[1, &"herald_of_the_void"]])
+	warning.collapse_shape = ImpactShape.outside_rect(Vector2(600, 330))
+	warning.collapse_future_shape = ImpactShape.outside_rect(Vector2(480, 210))
+	layer.observe_snapshot(warning)
+	_apply(layer, Support.started(warning.collapse_shape, 1, &"v101_herald_collapse"))
+	assert_eq(layer.active_count(), 1)
+	assert_eq(layer.boss_warning_label(&"herald_of_the_void"), "Collapse · Stay inside · 1.0 s")
+	var border := layer.get_node("CollapseBoundary")
+	assert_eq(border.current, Rect2(-600, -330, 1200, 660))
+	assert_eq(border.future, Rect2(-480, -210, 960, 420))
+	warning.tick = 400
+	warning.collapse_shape = ImpactShape.outside_rect(Vector2(555, 285))
+	layer.observe_snapshot(warning)
+	layer.sample(0.9)
+	assert_eq(border.current, Rect2(-555, -285, 1110, 570))
+	assert_eq(layer.active_count(), 1, "persistent live border counts as an active warning")
+	layer.clear()
+	assert_false(border.current.has_area())
+	assert_false(border.future.has_area())
+	assert_eq(layer.active_count(), 0)
+
+
+func test_blink_shimmer_and_sigil_use_published_impact_tick() -> void:
+	var layer := _layer()
+	layer.observe_snapshot(Support.world(101, [[1, &"herald_of_the_void"], [2, &"caster"]]))
+	var blink := ImpactShape.circle(Vector2(31, 62), 55.0)
+	_apply(layer, Support.started(blink, 1, &"v101_herald_blink", 100, 145))
+	var blink_slot: Layer.Slot = layer.active_slots()[0]
+	assert_eq(blink_slot.position, blink.center)
+	assert_false(blink_slot.grow.visible)
+	layer.observe_snapshot(Support.world(116, [[1, &"herald_of_the_void"], [2, &"caster"]]))
+	assert_true(blink_slot.grow.visible)
+	var sigil := ImpactShape.circle(Vector2(-17, 42), 50.0)
+	_apply(layer, Support.started(sigil, 2, &"v101_caster_sigil", 115, 160, 2))
+	var sigil_slot: Layer.Slot = layer.active_slots()[1]
+	assert_eq(sigil_slot.grow.scale, Vector2.ONE)
+	layer.observe_snapshot(Support.world(146, [[1, &"herald_of_the_void"], [2, &"caster"]]))
+	assert_true(sigil_slot.rim.visible)
+	assert_lt(sigil_slot.grow.scale.x, 0.5, "the inner rim shrinks over the fixed outer boundary")
+	assert_eq(sigil_slot.position, sigil.center)

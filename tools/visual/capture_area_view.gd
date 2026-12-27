@@ -4,7 +4,7 @@ extends SceneTree
 ## ArenaView; lineups and crowds use synthetic snapshots. Run with APPDATA/LOCALAPPDATA pointed
 ## at a throwaway folder whose path contains "scratchpad" (the rig writes a profile there).
 ## Usage: godot --path . --rendering-driver opengl3 --resolution 1280x720 \
-##   -s res://tools/visual/capture_area_view.gd -- <out-dir> [lineup|boss|spit|shapes|edge|crowd|cards|bench ...]
+##   -s res://tools/visual/capture_area_view.gd -- <out-dir> [lineup|boss|spit|shapes|edge|crowd|cards|bench|frontier ...]
 
 # Loaded at run time: the tool must not compile test or game scripts before autoload-free startup.
 var _rig_script: GDScript
@@ -64,6 +64,8 @@ func _run() -> void:
 				await _cards()
 			"bench":
 				await _bench()
+			"frontier":
+				await _frontier()
 	quit(0)
 
 
@@ -343,7 +345,41 @@ func _bench() -> void:
 				_tag, pass_index, area, total / times.size(), times[times.size() / 2], times[int(times.size() * 0.95)], draws / times.size()])
 
 
-func _cards() -> void:
+func _frontier() -> void:
+	var projections: GDScript = load("res://tests/scenarios/V101_LOOP_AREA_VIEW/support.gd")
+	_new_view(&"area_07")
+	var canopy: SimulationSnapshot = projections.world(101, [[1, &"weeping_stag", Vector2(120, -150)],
+		[2, &"caster", Vector2(240, 80)], [3, &"briar_hart", Vector2(-290, -150)],
+		[4, &"charger", Vector2(-195, 90)], [5, &"grunt", Vector2(100, 155)]])
+	_view.render(canopy)
+	_view.apply_typed_combat_events(projections.started(ImpactShape.outside_circle(Vector2(-350, 115), 80.0),
+		1, &"v101_weeping_stag_lament", 100, 160))
+	_view.apply_typed_combat_events(projections.started(ImpactShape.circle(Vector2(170, 65), 50.0),
+		2, &"v101_caster_sigil", 100, 145, 2))
+	canopy.tick = 120
+	_view.render(canopy)
+	await _shot("canopy-staged-warnings")
+	_view.set_reduced_effects(true)
+	await _shot("canopy-staged-reduced")
+
+	_new_view(&"area_08")
+	var threshold: SimulationSnapshot = projections.world(121, [[1, &"herald_of_the_void", Vector2(100, -104)],
+		[2, &"encounter_rift", Vector2(350, 145)], [3, &"rift_keeper", Vector2(-295, 70)],
+		[4, &"phaser", Vector2(240, 120)], [5, &"caster", Vector2(290, -150)]])
+	threshold.actors[2].summon_due_tick = 338
+	threshold.collapse_shape = ImpactShape.outside_rect(Vector2(540, 270))
+	threshold.collapse_future_shape = ImpactShape.outside_rect(Vector2(480, 210))
+	_view.render(threshold)
+	_view.apply_typed_combat_events(projections.started(ImpactShape.circle(Vector2(18, 49), 55),
+		1, &"v101_herald_blink", 100, 145))
+	_view.present_frame(0.5)
+	await _shot("threshold-staged-warnings")
+	_view.set_reduced_effects(true)
+	await _shot("threshold-staged-reduced")
+	await _cards(["area_07", "area_08"])
+
+
+func _cards(ids: Array[String] = ["area_02", "area_03"]) -> void:
 	if _view != null:
 		_view.free()
 		_view = null
@@ -358,8 +394,12 @@ func _cards() -> void:
 	var other := column.duplicate() as VBoxContainer
 	other.position = Vector2(500, 20)
 	root.add_child(other)
-	for id: String in ["area_02", "area_03"]:
+	for id: String in ids:
+		var definition := AreaCatalog.shared().find(StringName(id))
 		var locked := {"area_id": id, "display_name": "Coming soon", "unlocked": false, "selectable": false, "playable": false}
+		if id in ["area_07", "area_08"]:
+			var prior := AreaCatalog.shared().find(definition.unlock_requires_area_id)
+			locked["lock_reason"] = "Rank I Lv.%d · Defeat %s" % [definition.unlock_min_level, AreaCatalog.boss_display_name(prior.boss_id)]
 		column.add_child(picker.build_card(locked, {}, true, widgets, func(_id: StringName) -> void: pass))
 		var open := {"area_id": id, "display_name": "Coming soon", "unlocked": true, "selectable": true, "playable": true}
 		other.add_child(picker.build_card(open, {"area_id": id, "wave_total": 21}, true, widgets, func(_id: StringName) -> void: pass))

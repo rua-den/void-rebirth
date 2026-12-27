@@ -343,13 +343,26 @@ func apply_reward(event: Dictionary) -> int:
 	return started
 
 
-## Starts the cast cue of the local player's class skill from its action_started row.
+## Frontier warnings use the same event scope, pause and voice budget as skill cues.
+const WARNING_CUES := {
+	FrontierCombatContent.SIGIL: [&"glyph", 1.20],
+	FrontierCombatContent.HART_SHELTER: [&"arcane_nova", 0.90],
+	FrontierCombatContent.LAMENT: [&"arcane_nova", 0.75],
+	FrontierCombatContent.PHASER_BLINK: [&"mage_bolt", 1.22],
+	FrontierCombatContent.HERALD_BLINK: [&"mage_bolt", 1.12],
+	FrontierCombatContent.COLLAPSE: [&"boss_enrage", 0.72],
+}
+
+## Starts the cast cue of the local player or an authored hostile warning.
 ## Returns true if a voice started.
 func apply_action(row: Dictionary) -> bool:
 	if _row_type(row) != SimEvent.ACTION_STARTED or not row.has("action_def_id"):
 		return false
-	var cue: StringName = AudioCatalog.SKILL_CUES.get(StringName(row["action_def_id"]), &"")
-	if cue == &"" or _player_id < 0 or int(row.get("actor_id", -1)) != _player_id:
+	var action := StringName(row["action_def_id"])
+	var actor := int(row.get("actor_id", -1))
+	var warning: Array = WARNING_CUES.get(action, [])
+	var cue: StringName = AudioCatalog.SKILL_CUES.get(action, &"") if warning.is_empty() else warning[0]
+	if cue == &"" or _player_id < 0 or actor < 0 or (actor == _player_id) != warning.is_empty():
 		return false
 	for field: String in ["generation", "attempt_id", "character_id", "event_id"]:
 		if not row.has(field):
@@ -368,6 +381,8 @@ func apply_action(row: Dictionary) -> bool:
 		_stat_paused += 1
 		return false
 	_batch_cues.clear()
+	if not warning.is_empty():
+		return _start(cue, "warning", false, warning[1], -3.0)
 	return _start(cue, "skill")
 
 

@@ -122,7 +122,7 @@ static func claimable(row: Dictionary) -> Array[String]:
 	return ids
 
 
-## Rolls the Silver item of the oldest chest with its own stream and admits it to the Pack of
+## Rolls the item of the selected chest with its own stream and admits it to the Pack of
 ## `items`. Returns {items, item_id, chest}; empty with `diag` when the chest has to wait.
 static func open_chest(row: Dictionary, items: V101ProfileItems, character: StringName,
 		catalog: Dictionary, chest_id: String, diag: ValidationResult) -> Dictionary:
@@ -139,7 +139,7 @@ static func open_chest(row: Dictionary, items: V101ProfileItems, character: Stri
 		return {}
 	var policy: V101W2EquipmentRewards.Policy
 	var clear_area := chest_id.trim_prefix(BountyBoard.FIRST_CLEAR_CHEST)
-	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area in ["area_04", "area_05", "area_06"]:
+	if chest_id.begins_with(BountyBoard.FIRST_CLEAR_CHEST) and clear_area in ["area_04", "area_05", "area_06", "area_07", "area_08"]:
 		if not bool(row["world_progress"]["areas"].get(clear_area, {}).get("cleared", false)):
 			diag.add(ValidationResult.CODE_OUT_OF_RANGE, "bounty_service", "chest", _area_name(clear_area) + " clear required.")
 			return {}
@@ -154,7 +154,8 @@ static func open_chest(row: Dictionary, items: V101ProfileItems, character: Stri
 			catalog, diag, V101W2WearableContent.slot_weights())
 	if policy == null:
 		return {}
-	var offer := policy.offer_of_quality(V101W2EquipmentRewards.SILVER,
+	var herald := chest_id == BountyBoard.FIRST_CLEAR_CHEST + "area_08"
+	var offer := policy.offer_of_quality(V101W2EquipmentRewards.GOLD if herald else V101W2EquipmentRewards.SILVER,
 		"void_rebirth|chest|1|%d|%s" % [int(row["run_seed"]), chest_id])
 	if not offer.dropped():
 		diag.add(ValidationResult.CODE_OUT_OF_RANGE, "bounty_service", "chest", "The chest roll failed.")

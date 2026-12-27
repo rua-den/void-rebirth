@@ -47,9 +47,14 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 		return batch
 	var tick_base: int = snapshot.tick * 2
 	var position: Vector2 = self_view.actor.position
-	if position.distance_to(_center) > _tolerance + CombatConstants.EPS:
-		batch.moves.append(MoveIntent.toward_point(tick_base + 1, _actor, _center, _tolerance))
 	var target: ActorRef = query.acquire_target(_actor, TargetPolicy.reach())
+	var target_view := snapshot.find(target)
+	if target_view != null and EnemyArchetypeContent.is_rift(target_view.actor.definition_id):
+		if not TargetSelector.within_reach(position, target_view.actor.position, self_view.attack_range):
+			batch.moves.append(MoveIntent.toward_target(tick_base + 1, _actor, target))
+			return batch
+	elif position.distance_to(_center) > _tolerance + CombatConstants.EPS:
+		batch.moves.append(MoveIntent.toward_point(tick_base + 1, _actor, _center, _tolerance))
 	if not target.is_none() and self_view.cooldown_ticks == 0:
 		batch.attacks.append(AttackIntent.create(tick_base + 2, _actor, target))
 	return batch

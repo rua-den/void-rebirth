@@ -9,6 +9,11 @@ extends Node2D
 ## exactly at impact; a white flash marks the impact. A lingering zone has a dashed outline
 ## and speckles instead of teeth.
 
+const CollapseBoundary := preload("res://game/presentation/fx/collapse_boundary.gd")
+const SHELTER_EDGE := Color("e2ffe4")
+const BLINK_EDGE := Color("e7d3ff")
+const BLINK_IDS := [&"v101_phaser_blink", &"v101_herald_blink"]
+const SIGIL := &"v101_caster_sigil"
 const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 
 const POOL_SIZE: int = 32
@@ -42,6 +47,7 @@ class Slot extends Node2D:
 	## The caster is already dead: the warning stays until it lands or the player is gone.
 	var detached: bool = false
 	var progress: float = 0.0
+	var shelter_tip: bool = false
 	var base: Node2D
 	var grow: Node2D
 	## Outline repeated above the bodies, shown only for a detached warning: a small circle
@@ -68,7 +74,7 @@ class Slot extends Node2D:
 	func outlines() -> Array[PackedVector2Array]:
 		var loops: Array[PackedVector2Array] = []
 		match kind:
-			ImpactShape.Kind.CIRCLE:
+			ImpactShape.Kind.CIRCLE, ImpactShape.Kind.OUTSIDE_CIRCLE:
 				loops.append(_arc(radius, -PI, PI, false))
 			ImpactShape.Kind.RING:
 				loops.append(_arc(radius, -PI, PI, false))
@@ -119,6 +125,14 @@ class Slot extends Node2D:
 	func _draw_base() -> void:
 		if not active:
 			return
+		if kind == ImpactShape.Kind.OUTSIDE_RECT:
+			return # The active and preview borders both come from the snapshot.
+		if kind == ImpactShape.Kind.OUTSIDE_CIRCLE:
+			_draw_shelter()
+			return
+		if action_id in BLINK_IDS:
+			_draw_blink(base, false)
+			return
 		if zone_live:
 			_fill(base, Color(ZONE, 0.24))
 			for loop: PackedVector2Array in outlines():
@@ -135,6 +149,32 @@ class Slot extends Node2D:
 			Batch.stroke(base, loop, true, 4.2, WARN_EDGE)
 		_teeth(base)
 
+	func _draw_shelter() -> void:
+		var loop := outlines()[0]
+		Batch.stroke(base, loop, true, 8.0, DARK)
+		Batch.stroke(base, loop, true, 3.4, SHELTER_EDGE)
+		for i in 8:
+			var axis := Vector2.from_angle(i * TAU / 8.0)
+			var p := axis * radius
+			var wing := axis.orthogonal() * 7.0
+			var leaf := PackedVector2Array([p + wing, p - axis * 13.0, p - wing])
+			Batch.stroke(base, leaf, false, 5.0, DARK)
+			Batch.stroke(base, leaf, false, 2.6, SHELTER_EDGE)
+		if shelter_tip:
+			var caption := "Hollow leaf · shelter inside"
+			var font := ThemeDB.fallback_font
+			var pos := Vector2(-110, radius + 27.0)
+			base.draw_string_outline(font, pos, caption, HORIZONTAL_ALIGNMENT_CENTER, 220, 17, 5, DARK)
+			base.draw_string(font, pos, caption, HORIZONTAL_ALIGNMENT_CENTER, 220, 17, SHELTER_EDGE)
+
+	func _draw_blink(canvas: Node2D, inner: bool) -> void:
+		for side: float in [-1.0, 1.0]:
+			var from: float = side * PI * 0.5 - 1.2
+			var to: float = side * PI * 0.5 + 1.2
+			var loop := _arc(radius * (0.77 if inner else 1.0), from, to, true)
+			Batch.stroke(canvas, loop, false, 7.0, DARK)
+			Batch.stroke(canvas, loop, false, 2.8 if inner else 3.6, BLINK_EDGE)
+
 	func _draw_rim() -> void:
 		if not active:
 			return
@@ -143,7 +183,13 @@ class Slot extends Node2D:
 			Batch.stroke(rim, loop, true, 2.0, WARN_EDGE)
 
 	func _draw_grow() -> void:
-		if not active or zone_live:
+		if not active or zone_live or kind in [ImpactShape.Kind.OUTSIDE_CIRCLE, ImpactShape.Kind.OUTSIDE_RECT]:
+			return
+		if action_id in BLINK_IDS:
+			_draw_blink(grow, true)
+			return
+		if action_id == SIGIL:
+			Batch.stroke(grow, _arc(radius, -PI, PI, false), true, 7.0, WARN_EDGE)
 			return
 		if kind == ImpactShape.Kind.RING:
 			# The hole stays safe: a bright rim travels from the inner to the outer edge.
@@ -195,9 +241,13 @@ var _tick: int = 0
 var _serial: int = 0
 var _player_id: int = -1
 var _sources: Dictionary = {}
+var _boundary := CollapseBoundary.new()
+var _seen_shelter_tip := false
 
 
 func _init() -> void:
+	_boundary.name = "CollapseBoundary"
+	add_child(_boundary)
 	for i: int in POOL_SIZE:
 		var slot := Slot.new()
 		slot.name = "Telegraph%d" % i
@@ -217,6 +267,7 @@ func observe_snapshot(snapshot: SimulationSnapshot) -> void:
 		clear()
 		return
 	_tick = snapshot.tick
+	_boundary.project(snapshot.collapse_shape, snapshot.collapse_future_shape)
 	_sources.clear()
 	_player_id = -1
 	for entry: CombatantSnapshot in snapshot.actors:
@@ -255,6 +306,8 @@ func apply_events(rows: Array[Dictionary]) -> void:
 
 
 func clear() -> void:
+	_boundary.project(null, null)
+	_seen_shelter_tip = false
 	for slot: Slot in _slots:
 		if slot.active:
 			_release(slot)
@@ -280,6 +333,8 @@ func _add(row: Dictionary) -> void:
 		_serial += 1
 		slot.serial = _serial
 		slot.kind = int(shape["kind"])
+		slot.shelter_tip = slot.kind == ImpactShape.Kind.OUTSIDE_CIRCLE and not _seen_shelter_tip
+		_seen_shelter_tip = _seen_shelter_tip or slot.shelter_tip
 		slot.radius = shape["radius"]
 		slot.inner_radius = shape["inner_radius"]
 		slot.range_units = shape["range_units"]
@@ -298,6 +353,8 @@ func _add(row: Dictionary) -> void:
 		slot.base.queue_redraw()
 		slot.grow.queue_redraw()
 		slot.rim.visible = slot.detached or slot.action_id in [&"v101_ember_khan_storm", &"v101_abbess_of_tides_tidal_wave", &"v101_gearwright_overheat", &"v101_charger_charge", &"v101_iron_bailiff_charge", &"v101_iron_bailiff_vent", &"v101_vent_keeper_attack"]
+		if slot.action_id == SIGIL:
+			slot.rim.visible = true
 		slot.rim.queue_redraw()
 		_sample_slot(slot, float(slot.warning_tick))
 
@@ -338,13 +395,17 @@ func _sample_slot(slot: Slot, now: float) -> void:
 		var scale_to: float = maxf(0.02, p)
 		if slot.kind == ImpactShape.Kind.RING:
 			scale_to = lerpf(slot.inner_radius / maxf(1.0, slot.radius), 1.0, p)
+		if slot.action_id == SIGIL:
+			scale_to = lerpf(1.0, 0.08, p)
+		if slot.action_id in BLINK_IDS:
+			scale_to = 1.0
 		slot.grow.scale = Vector2(scale_to, 1.0 if slot.kind == ImpactShape.Kind.LINE else scale_to)
 		# The last quarter blinks brighter: "move now".
 		var urgent: float = 1.0 + (0.45 if p > 0.75 and int(now) % 8 < 4 else 0.0)
 		slot.base.modulate = Color(urgent, urgent, urgent, 1.0)
 		slot.grow.modulate = slot.base.modulate
 		slot.rim.modulate = slot.base.modulate
-		slot.grow.visible = true
+		slot.grow.visible = not slot.action_id in BLINK_IDS or now >= impact - 30.0
 		return
 	slot.progress = 1.0
 	if slot.zone_ticks > 0:
@@ -376,16 +437,17 @@ func _sample_slot(slot: Slot, now: float) -> void:
 
 # --- introspection ----------------------------------------------------------------------------
 func active_count() -> int:
-	var n: int = 0
+	var has_boundary := _boundary.current.has_area() or _boundary.future.has_area()
+	var n := 1 if has_boundary else 0
 	for slot: Slot in _slots:
-		n += 1 if slot.active else 0
+		n += 1 if slot.active and (slot.kind != ImpactShape.Kind.OUTSIDE_RECT or not has_boundary) else 0
 	return n
 
 
 ## Earliest not-yet-landed boss warning. No predictor or presentation timer:
 ## this reads the same live slots and simulation tick as the floor warning.
 func boss_warning_label(boss_id: StringName) -> String:
-	if boss_id not in [&"ember_khan", &"abbess_of_tides", &"gearwright"]:
+	if boss_id not in [&"ember_khan", &"abbess_of_tides", &"gearwright", &"weeping_stag", &"herald_of_the_void"]:
 		return ""
 	var chosen: Slot
 	for slot: Slot in _slots:
@@ -402,6 +464,19 @@ func boss_warning_label(boss_id: StringName) -> String:
 		&"v101_abbess_of_tides_tidal_wave": return "Tidal Wave"
 		&"v101_gearwright_deploy": return "Deploy Turrets"
 		&"v101_gearwright_overheat": return "Overheat"
+	var name := _frontier_warning_name(chosen.action_id)
+	var seconds := float(chosen.impact_tick - (_tick - 1)) / CombatConstants.TICK_RATE
+	return "%s · %.1f s" % [name, seconds] if not name.is_empty() else ""
+
+
+static func _frontier_warning_name(id: StringName) -> String:
+	match id:
+		&"v101_weeping_stag_sweep": return "Antler Sweep"
+		&"v101_weeping_stag_volley": return "Petal Volley"
+		&"v101_weeping_stag_lament": return "Lament · Shelter inside"
+		&"v101_herald_blink": return "Blink Strike"
+		&"v101_herald_collapse": return "Collapse · Stay inside"
+		&"v101_herald_bolt": return "Void Bolt"
 	return ""
 
 

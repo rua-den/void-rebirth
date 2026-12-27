@@ -35,6 +35,7 @@ var range_units: float = 0.0
 ## reach, and lunge_contact_units is the required reach at the actual hit.
 var lunge_ticks: int = 0
 var lunge_contact_units: float = 0.0
+var melee_contact_override: float = 0.0
 var windup_ticks: int = 0
 var recovery_ticks: int = 1
 var speed_channel: StringName = StatRegistry.ATTACK_SPEED
@@ -52,6 +53,10 @@ var projectile_guidance: StringName = &""
 var projectile_guidance_ticks: int = 0
 ## Opt-in hostile encounter packets expire when their source leaves the host.
 var projectile_ends_with_source: bool = false
+## Optional authored projectile fan and its source-centred cast warning.
+var projectile_fan_degrees: Array[float] = []
+var projectile_warning_radius: float = 0.0
+var projectile_boss_warning: bool = false
 var projectile_expiry_ticks: int = 0
 ## First-contact flights require an independent, explicit straight-line bound.
 var projectile_travel_limit_units: float = 0.0
@@ -80,6 +85,10 @@ var area_boss: bool = false
 ## Source stays put while committing to this area action. A line dash moves only after warning.
 var area_locks_movement: bool = false
 var area_dash_speed: float = 0.0
+var area_blink_offset: float = 0.0
+var area_blink_behind: bool = false
+var area_collapse: bool = false
+var area_idle_evade: bool = false
 ## Opt-in N4: traverse the locked line, then resolve only its earliest swept body.
 ## Older area charges keep their immediate line impact and full traversal.
 var area_dash_first_contact: bool = false
@@ -151,6 +160,9 @@ func validate() -> ValidationResult:
 			or lunge_contact_units >= range_units or not impact_offsets.is_empty()))):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "lunge",
 			"Melee lunge requires a bounded single impact and shorter contact reach after windup.")
+	if melee_contact_override != 0.0 and (delivery_kind != MELEE or lunge_ticks != 0
+			or not is_finite(melee_contact_override) or melee_contact_override < 0.0 or melee_contact_override > range_units):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "melee_contact", "Invalid narrowed contact reach.")
 	if windup_ticks < 0 or windup_ticks > ActionTiming.MAX_BASE_TICKS or recovery_ticks < 0 or recovery_ticks > ActionTiming.MAX_BASE_TICKS:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "timing", "Invalid authored duration.")
 	elif windup_ticks + recovery_ticks > ActionTiming.MAX_BASE_TICKS:
@@ -164,8 +176,8 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_collision", "Unknown projectile collision rule.")
 		if projectile_guidance not in [&"", TRACK_LOCKED_TARGET]:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Unknown projectile guidance rule.")
-		elif projectile_guidance == TRACK_LOCKED_TARGET and not sweeps_selected_target():
-			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Locked-target guidance requires selected-target contact.")
+		elif projectile_guidance == TRACK_LOCKED_TARGET and not (sweeps_selected_target() or first_eligible_contact()):
+			result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "projectile_guidance", "Locked-target guidance requires swept contact.")
 		if not is_finite(projectile_speed_units_s) or projectile_speed_units_s <= 0.0 or projectile_speed_units_s > StatRegistry.MAX_MOVE_SPEED:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_speed", "Invalid projectile velocity.")
 		if not is_finite(projectile_hit_radius) or projectile_hit_radius <= 0.0 or projectile_hit_radius > StatRegistry.MAX_MOVE_SPEED:
@@ -175,6 +187,15 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_guidance_ticks", "Bounded tracking requires a valid tracking duration.")
 		if projectile_expiry_ticks <= 0 or projectile_expiry_ticks > ActionTiming.MAX_BASE_TICKS:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_expiry_ticks", "Invalid expiry.")
+		if projectile_warning_radius != 0.0 and (not is_finite(projectile_warning_radius)
+				or projectile_warning_radius < 0.0 or projectile_warning_radius > StatRegistry.MAX_MOVE_SPEED):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_warning", "Invalid warning radius.")
+		if projectile_boss_warning and projectile_warning_radius == 0.0:
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_warning", "Missing boss warning geometry.")
+		if not projectile_fan_degrees.is_empty() and (not first_eligible_contact()
+				or not impact_offsets.is_empty() or projectile_fan_degrees.size() > ImpactShape.MAX_OFFSETS
+				or projectile_fan_degrees.any(func(angle: float) -> bool: return not is_finite(angle) or absf(angle) >= 90.0)):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile_fan", "Fan requires one bounded first-contact release.")
 		if first_eligible_contact():
 			if not is_finite(projectile_travel_limit_units) or projectile_travel_limit_units <= 0.0 \
 					or projectile_travel_limit_units > StatRegistry.MAX_MOVE_SPEED:
@@ -185,7 +206,8 @@ func validate() -> ValidationResult:
 				"Only first contact uses a separate straight-line travel limit.")
 	elif (projectile_speed_units_s != 0.0 or projectile_hit_radius != 0.0 or projectile_expiry_ticks != 0
 			or projectile_travel_limit_units != 0.0 or projectile_collision != &"" or projectile_guidance != &""
-			or projectile_guidance_ticks != 0 or projectile_ends_with_source):
+			or projectile_guidance_ticks != 0 or projectile_ends_with_source or projectile_warning_radius != 0.0
+			or projectile_boss_warning or not projectile_fan_degrees.is_empty()):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "projectile", "Only projectile delivery has flight data.")
 	# Guard each operand before computing the sum to avoid overflow in invalid definitions.
 	if windup_ticks >= 0 and windup_ticks <= ActionTiming.MAX_BASE_TICKS and recovery_ticks >= 0 and recovery_ticks <= ActionTiming.MAX_BASE_TICKS:
@@ -231,6 +253,15 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_dash_first_contact", "First contact requires a bounded single-target dash and recovery.")
 	elif area_dash_min_range != 0.0 or area_dash_target_extra != 0.0 or area_dash_hit_recovery != 0 or area_dash_miss_recovery != 0 or area_dash_knockback != 0.0:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_dash_first_contact", "Contact options require a first-contact dash.")
+	if (area_blink_offset != 0.0 or area_blink_behind) and (not is_finite(area_blink_offset)
+			or area_blink_offset <= 0.0 or area_blink_offset > StatRegistry.MAX_MOVE_SPEED
+			or area_shape == null or area_shape.kind != ImpactShape.Kind.CIRCLE or area_center_source
+			or area_dash_speed != 0.0 or not area_locks_movement):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_blink", "Blink needs a bounded target-relative landing circle.")
+	if area_collapse and (area_shape == null or area_shape.kind != ImpactShape.Kind.OUTSIDE_RECT or not area_signal_only):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_collapse", "Collapse requires an inverse rectangle utility action.")
+	if area_idle_evade and (area_shape == null or area_signal_only):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_idle_evade", "Evade requires a damaging warning.")
 	if area_reports_release and area_shape == null:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_reports_release", "Release notification requires a warned area.")
 	if area_signal_only and (area_shape == null or area_zone_duration_ticks != 0 or not statuses.is_empty()
@@ -321,7 +352,7 @@ func uses_pre_defense_math() -> bool:
 
 
 func contact_reach_units() -> float:
-	return lunge_contact_units if lunge_ticks > 0 else range_units
+	return lunge_contact_units if lunge_ticks > 0 else (melee_contact_override if melee_contact_override > 0.0 else range_units)
 
 
 func sweeps_selected_target() -> bool:
@@ -346,6 +377,7 @@ func duplicate_def() -> ActionDef:
 	copy.range_units = range_units
 	copy.lunge_ticks = lunge_ticks
 	copy.lunge_contact_units = lunge_contact_units
+	copy.melee_contact_override = melee_contact_override
 	copy.windup_ticks = windup_ticks
 	copy.recovery_ticks = recovery_ticks
 	copy.speed_channel = speed_channel
@@ -358,6 +390,9 @@ func duplicate_def() -> ActionDef:
 	copy.projectile_collision = projectile_collision
 	copy.projectile_guidance = projectile_guidance
 	copy.projectile_guidance_ticks = projectile_guidance_ticks
+	copy.projectile_fan_degrees = projectile_fan_degrees.duplicate()
+	copy.projectile_warning_radius = projectile_warning_radius
+	copy.projectile_boss_warning = projectile_boss_warning
 	copy.projectile_ends_with_source = projectile_ends_with_source
 	copy.projectile_expiry_ticks = projectile_expiry_ticks
 	copy.projectile_travel_limit_units = projectile_travel_limit_units
@@ -375,6 +410,10 @@ func duplicate_def() -> ActionDef:
 	copy.area_boss = area_boss
 	copy.area_locks_movement = area_locks_movement
 	copy.area_dash_speed = area_dash_speed
+	copy.area_blink_offset = area_blink_offset
+	copy.area_blink_behind = area_blink_behind
+	copy.area_collapse = area_collapse
+	copy.area_idle_evade = area_idle_evade
 	copy.area_dash_first_contact = area_dash_first_contact
 	copy.area_dash_min_range = area_dash_min_range
 	copy.area_dash_target_extra = area_dash_target_extra

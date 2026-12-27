@@ -291,7 +291,7 @@ func _render_bounties(model: Dictionary, board: Dictionary) -> void:
 		full.name = "ChestPackFull"
 		_body.add_child(full)
 	elif not board["chests"].is_empty():
-		_body.add_child(_widgets.styled_label("Each chest holds one Silver item.", &"MutedLabel"))
+		_body.add_child(_widgets.styled_label("Void Threshold first clear grants Gold. Other chests grant Silver.", &"MutedLabel"))
 
 
 func _render_milestones(rows: Array) -> void:
@@ -364,7 +364,7 @@ func _send(operation: StringName, id: String, character: StringName, revision: i
 	if not result.accepted:
 		_notice = _game.last_message if result.reason == &"rejected" else "Not available right now. Try again."
 	elif operation == &"open_chest":
-		_notice = "Chest opened. Its Silver item is in your Pack."
+		_notice = "Chest opened. Its %s item is in your Pack." % ("Gold" if id == "first_clear_area_08" else "Silver")
 	if not is_inside_tree():
 		return
 	_shown = []

@@ -18,6 +18,7 @@ var coefficient_bps: int = StatRegistry.BPS
 var typed: bool = false
 ## -1 is the historical attack/coefficient path, not a prepared damage amount.
 var pre_defense_amount: int = -1
+var max_hp_fraction_bps: int = 0
 
 var source: ActorRef = ActorRef.none()
 var target: ActorRef = ActorRef.none()
@@ -85,4 +86,8 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_NOT_POSITIVE, "damage_request", "attack", "Attack must be >= 1.")
 		if damage_channel != PHYSICAL or coefficient_bps != StatRegistry.BPS:
 			result.add(ValidationResult.CODE_UNKNOWN_KIND, "damage_request", "damage_channel", "Legacy damage must be unscaled physical.")
+	if max_hp_fraction_bps < 0 or max_hp_fraction_bps > StatRegistry.BPS or (max_hp_fraction_bps > 0
+			and (not typed or pre_defense_amount >= 0)):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, "damage_request", "max_hp_fraction_bps", "Invalid direct max-HP fraction.")
+
 	return result

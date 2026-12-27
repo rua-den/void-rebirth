@@ -1,4 +1,5 @@
 extends "res://game/presentation/enemies/enemy_attachment_art.gd"
+const FrontierArt := preload("res://game/presentation/enemies/frontier_enemy_art.gd")
 const RustArt := preload("res://game/presentation/enemies/rust_enemy_art.gd")
 ## Rank I reuses authored skeletons and clips. Attachments follow the animated
 ## joints and participate in the same light, hit, silhouette and death passes.
@@ -12,7 +13,15 @@ const BASE := {
 }
 
 
+static func base_id(id: StringName) -> StringName:
+	return FrontierArt.BASE.get(id, BASE.get(id, id))
+
+
 static func dress(rig: EnemyRig, id: StringName) -> void:
+	if id in FrontierArt.BASE:
+		rig.enemy_id = id
+		FrontierArt.dress(rig, id)
+		return
 	if not BASE.has(id):
 		return
 	rig.enemy_id = id

@@ -58,8 +58,12 @@ func test_old_five_area_v4_with_cleared_abbey_expands_without_touching_primary()
 	row["unspent_attribute_points"] = points - spent
 	row["skill_points"] = SkillPointLedger.earned_for(50, AttributeAllocation.RANK_1, ["area_04", "area_05"])
 	var expected := profile.duplicate(true)
+	profile["save_version"] = 4
 	for character: Dictionary in profile["characters"].values():
 		character["world_progress"]["areas"].erase("area_06")
+		character.erase("known_capstones")
+		character["world_progress"]["areas"].erase("area_07")
+		character["world_progress"]["areas"].erase("area_08")
 	var bytes := JSON.stringify(profile)
 	_write("profile.json", bytes)
 	var store := _store()
@@ -94,7 +98,7 @@ func test_rust_rejects_progress_without_unlock_missing_unlocked_row_holes_and_fu
 	wire = WorldProgressionState.initial_wire()
 	wire["areas"]["area_06"]["next_wave"] = 2
 	assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "ghost Rust progression")
-	for future: String in ["area_07", "area_08"]:
+	for future: String in ["area_09", "area_10"]:
 		wire = WorldProgressionState.initial_wire()
 		wire["areas"][future] = LOCKED.duplicate(true)
 		assert_null(WorldProgressionState.from_wire_snapshot(wire, catalog), "reserved area row forbidden")

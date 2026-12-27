@@ -9,7 +9,7 @@ var events: Array[SimEvent] = []
 var errors: PackedStringArray = []
 
 
-func _init(area_id: StringName, seed_value: int = 7) -> void:
+func _init(area_id: StringName, seed_value: int = 7, player_position: Vector2 = Vector2.ZERO) -> void:
 	var content := AreaRunContent.for_area(area_id)
 	director = ConquestDirector.new(session)
 	director.report_error = func(message: String) -> void: errors.append(message)
@@ -31,6 +31,7 @@ func _init(area_id: StringName, seed_value: int = 7) -> void:
 	spawn.definition_id = &"rig"
 	spawn.character_id = &"rig"
 	spawn.team = Combatant.Team.PLAYER
+	spawn.position = player_position
 	spawn.radius = 14.0
 	spawn.action_definitions = [action]
 	spawn.normal_action_id = action.action_id

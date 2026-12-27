@@ -85,7 +85,7 @@ func test_abbey_stages_three_roles_with_two_totems_and_keeps_the_spawn_budget() 
 	assert_eq(catalog.wave_counts(&"area_05", 21), {&"abbess_of_tides": 1})
 	assert_eq(catalog.farm_counts(&"area_05"), catalog.wave_counts(&"area_05", 15))
 	assert_does_not_have(catalog.farm_counts(&"area_05").keys(), &"drowned_prior")
-	assert_eq(catalog.wave_counts(&"area_07", 1), {})
+	assert_eq(catalog.wave_counts(&"area_09", 1), {})
 
 
 func test_rust_stages_four_roles_and_preserves_large_budget_with_miniboss_only_on_ten() -> void:
@@ -110,4 +110,28 @@ func test_rust_stages_four_roles_and_preserves_large_budget_with_miniboss_only_o
 	assert_eq(catalog.wave_counts(&"area_06", 21), {&"gearwright": 1})
 	assert_eq(catalog.farm_counts(&"area_06"), catalog.wave_counts(&"area_06", 15))
 	assert_does_not_have(catalog.farm_counts(&"area_06").keys(), &"iron_bailiff")
-	assert_eq(catalog.wave_counts(&"area_07", 1), {})
+	assert_eq(catalog.wave_counts(&"area_09", 1), {})
+
+
+func test_canopy_and_threshold_match_all_authored_wave_budgets() -> void:
+	var catalog := AreaCatalog.live()
+	var budgets := [3, 4, 5, 7, 7, 10, 11, 14, 14, 16, 17, 20, 21, 23, 24, 26, 26, 30, 30, 32]
+	for id: StringName in [&"area_07", &"area_08"]:
+		var area := catalog.find(id)
+		var order := catalog.wave_order(id)
+		assert_eq(order.size(), 6)
+		var totals := [0, 0, 0, 0, 0, 0]
+		for wave: int in range(1, 21):
+			var row := catalog.wave_counts(id, wave)
+			var count := 0
+			for i: int in order.size():
+				var n := int(row.get(order[i], 0))
+				totals[i] += n
+				count += n
+			assert_eq(count, budgets[wave - 1], "%s wave %d" % [id, wave])
+			assert_eq(int(row.get(area.miniboss_id, 0)), int(wave == 10))
+			assert_eq(area.item_tier_at_wave(wave), 3)
+		assert_eq(totals, [160, 48, 81, 27, 23, 1])
+		assert_eq(catalog.wave_counts(id, 21), {area.boss_id: 1})
+		assert_eq(catalog.farm_counts(id), catalog.wave_counts(id, 15))
+		assert_eq(catalog.wave_counts(id, 22), {})

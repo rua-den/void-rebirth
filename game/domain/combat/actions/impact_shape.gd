@@ -4,7 +4,7 @@ extends RefCounted
 ## Candidates are dictionaries with actor: ActorRef, position: Vector2, team and
 ## alive fields. Selection is deterministic and independent of scene order.
 
-enum Kind { CIRCLE, CONE, LINE, RING }
+enum Kind { CIRCLE, CONE, LINE, RING, OUTSIDE_CIRCLE, OUTSIDE_RECT }
 
 const MAX_OFFSETS: int = 8
 
@@ -29,6 +29,25 @@ static func circle(p_center: Vector2, p_radius: float) -> ImpactShape:
 	result.center = p_center
 	result.radius = p_radius
 	return result
+
+static func outside_circle(p_center: Vector2, p_radius: float) -> ImpactShape:
+	var result := circle(p_center, p_radius)
+	if result != null:
+		result.kind = Kind.OUTSIDE_CIRCLE
+	return result
+
+
+static func outside_rect(half_extents: Vector2) -> ImpactShape:
+	var result := ImpactShape.new()
+	result.kind = Kind.OUTSIDE_RECT
+	result.range_units = half_extents.x
+	result.width = half_extents.y
+	return result if result.is_valid() else null
+
+
+func rect_half_extents() -> Vector2:
+	return Vector2(range_units, width)
+
 
 static func cone(p_center: Vector2, p_facing: Vector2, p_range: float, p_angle_degrees: float) -> ImpactShape:
 	if not p_center.is_finite() or not p_facing.is_finite() or p_facing.length_squared() <= CombatConstants.EPS * CombatConstants.EPS \
@@ -91,13 +110,15 @@ func is_valid() -> bool:
 		if not offset.is_finite():
 			return false
 	match kind:
-		Kind.CIRCLE:
+		Kind.CIRCLE, Kind.OUTSIDE_CIRCLE:
 			return is_finite(radius) and radius > 0.0
 		Kind.RING:
 			return is_finite(inner_radius) and is_finite(radius) and inner_radius >= 0.0 and radius > inner_radius
 		Kind.CONE:
 			return facing.length_squared() > CombatConstants.EPS * CombatConstants.EPS and is_finite(range_units) and range_units > 0.0 \
 				and is_finite(half_angle_radians) and half_angle_radians > 0.0 and half_angle_radians <= PI
+		Kind.OUTSIDE_RECT:
+			return is_finite(width) and width > 0.0 and is_finite(range_units) and range_units > 0.0
 		Kind.LINE:
 			return facing.length_squared() > CombatConstants.EPS * CombatConstants.EPS and is_finite(range_units) and range_units > 0.0 \
 				and is_finite(width) and width > 0.0
@@ -119,12 +140,16 @@ func _contains_from(position: Vector2, origin: Vector2) -> bool:
 	match kind:
 		Kind.CIRCLE:
 			return distance <= radius + CombatConstants.EPS
+		Kind.OUTSIDE_CIRCLE:
+			return distance > radius + CombatConstants.EPS
 		Kind.RING:
 			return distance + CombatConstants.EPS >= inner_radius and distance <= radius + CombatConstants.EPS
 		Kind.CONE:
 			if distance > range_units + CombatConstants.EPS or distance <= CombatConstants.EPS:
 				return false
 			return absf(facing.angle_to(offset)) <= half_angle_radians + CombatConstants.EPS
+		Kind.OUTSIDE_RECT:
+			return absf(offset.x) > range_units or absf(offset.y) > width
 		Kind.LINE:
 			var along := offset.dot(facing)
 			var across := absf(offset.cross(facing))

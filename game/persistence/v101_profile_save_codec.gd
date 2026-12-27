@@ -5,7 +5,8 @@ extends RefCounted
 ## I/O, gameplay mutation or derived stats. Decode upgrades v2 and v4 in memory
 ## without writing a file. Only v5 is validated for writing.
 
-const SAVE_VERSION: int = 5
+const SAVE_VERSION: int = 6
+const KNOWLEDGE_VERSION: int = 5
 const LOOP_SAVE_VERSION: int = 4
 ## The older pre-loop version. v3 was never shipped.
 const PREVIOUS_SAVE_VERSION: int = 2
@@ -82,14 +83,14 @@ static func decode(json_text: String, catalog: Dictionary,
 		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
 	var version: Variant = normalized.get("save_version")
-	var duplicate := _duplicate_protected_key(json_text, version == SAVE_VERSION)
+	var duplicate := _duplicate_protected_key(json_text, version in [KNOWLEDGE_VERSION, SAVE_VERSION])
 	if duplicate.has("wallet"):
 		_wallet_problem(diag, "wallet." + duplicate["wallet"], "Repeated wallet key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
 	if duplicate.has("skills"):
 		_problem(diag, duplicate["skills"], "Repeated skill key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
-	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, SAVE_VERSION]:
+	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, SAVE_VERSION]:
 		_problem(diag, "save_version", "Unsupported profile version.")
 		return {"data": {}, "diagnostics": diag}
 	var previous := int(version) == PREVIOUS_SAVE_VERSION
@@ -113,8 +114,10 @@ static func decode(json_text: String, catalog: Dictionary,
 			_upgrade_to_v4(normalized, diag)
 		else:
 			_expand_v4_area_rows(normalized)
-		if diag.is_valid() and int(version) < SAVE_VERSION:
+		if diag.is_valid() and int(version) < KNOWLEDGE_VERSION:
 			_upgrade_to_v5(normalized)
+		if diag.is_valid():
+			normalized["save_version"] = SAVE_VERSION
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
 
@@ -142,7 +145,7 @@ static func _upgrade_to_v4(p: Dictionary, diag: ValidationResult) -> void:
 static func _upgrade_to_v5(p: Dictionary) -> void:
 	for row: Dictionary in p["characters"].values():
 		row[CAPSTONE_FIELD] = []
-	p["save_version"] = SAVE_VERSION
+	p["save_version"] = KNOWLEDGE_VERSION
 
 
 ## Validation has accepted the old v4 area shape. Materialize the locked row only in
@@ -409,7 +412,7 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 	var fields: Array[String] = CHARACTER_FIELDS.duplicate()
 	if version >= LOOP_SAVE_VERSION:
 		fields.append_array(V4_CHARACTER_FIELDS)
-	if version == SAVE_VERSION:
+	if version >= KNOWLEDGE_VERSION:
 		fields.append(CAPSTONE_FIELD)
 	var expected_size := fields.size() + int(has_first_loot) + int(has_wallet)
 	if (r.size() != expected_size or not fields.all(func(field: String) -> bool: return r.has(field))
@@ -448,6 +451,13 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		return
 	var world: Variant = r.get("world_progress")
 	var world_ok := _validate_world(world) if version == PREVIOUS_SAVE_VERSION else _validate_areas(world, level, rank)
+	if world_ok and version >= LOOP_SAVE_VERSION:
+		# Legacy worlds are strict prefixes. A v5 file cannot prove a future clear.
+		var count: int = world["areas"].size()
+		match version:
+			LOOP_SAVE_VERSION: world_ok = count >= 3 and count <= 6
+			KNOWLEDGE_VERSION: world_ok = count == 6
+			SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
 	if not world_ok or not _validate_tactics(r.get("tactical_rules")):
 		_problem(diag, id, "Invalid world or tactical record.")
 		return
@@ -511,22 +521,31 @@ static func skill_ledger(row: Dictionary, diag: ValidationResult) -> SkillPointL
 		learned, int(row["skill_points"]), diag, known)
 
 
-## A validated world's first Gearwright victory proves one character-bound book.
+## Only first clears earn books. Rematches never increase the entitlement.
+static func skill_book_credits(world: Dictionary) -> int:
+	var cleared := cleared_area_ids(world)
+	var total := 0
+	for id: String in [SKILL_BOOK_AREA_ID, "area_07", "area_08"]:
+		total += int(cleared.has(id))
+	return total
+
+
 static func has_skill_book_credit(world: Dictionary) -> bool:
-	return cleared_area_ids(world).has(SKILL_BOOK_AREA_ID)
+	return skill_book_credits(world) > 0
 
 
 static func _validate_capstone_knowledge(known: Variant, tree: Array[SkillNodeDef],
 		level: int, world: Dictionary) -> bool:
-	if not known is Array:
+	if not known is Array or known.size() > skill_book_credits(world):
 		return false
-	if known.is_empty():
-		return true
-	if known.size() != 1 or not _valid_id(known[0]) or not has_skill_book_credit(world):
-		return false
-	return tree.any(func(node: SkillNodeDef) -> bool:
-		return node.skill_id == StringName(known[0]) and level >= node.min_character_level \
-			and V101SkillCombatCatalog.is_live_capstone(node))
+	var eligible := {}
+	for node: SkillNodeDef in tree:
+		if level >= node.min_character_level and V101SkillCombatCatalog.is_live_capstone(node):
+			eligible[String(node.skill_id)] = true
+	for id: Variant in known:
+		if not _valid_id(id) or not eligible.erase(id):
+			return false
+	return true
 
 
 ## Cleared areas of a stored world; the previous version's world has no area rows.

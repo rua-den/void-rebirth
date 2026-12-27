@@ -793,6 +793,8 @@ func _spawn_typed_flight(row: Dictionary) -> void:
 	# A hostile shot is a heavy glob, never the player's bolt or cast art.
 	if _player_id >= 0 and actor_id != _player_id:
 		match row.get("action_def_id"):
+			&"v101_caster_orb", &"v101_briar_hart_orb", &"v101_weeping_stag_volley":
+				effect.variant = FxPainter.CANOPY_ORB
 			&"v101_abbess_of_tides_attack": effect.variant = FxPainter.TIDE_ORB
 			&"v101_turret_attack", &"v101_riveter_attack": effect.variant = FxPainter.FORGE_RIVET
 			_: effect.variant = FxPainter.ENEMY_SHOT

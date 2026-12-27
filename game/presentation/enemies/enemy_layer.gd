@@ -38,12 +38,14 @@ class Bars extends Node2D:
 			if entry.has("elite"):
 				EliteMark.draw_plate(self, rect, entry["elite"], entry["label"])
 			elif entry.has("label"):
-				EliteMark.draw_plate(self, rect, &"miniboss", entry["label"])
+				EliteMark.draw_plate(self, rect, entry.get("marker", &"miniboss"), entry["label"])
 
 var _views: Dictionary = {}
 var _limbo: Dictionary = {}
 var _dying: Array[EnemyView] = []
 var _generation: int = -1
+var _snapshot_tick: int = 0
+var _summon_due: Dictionary[int, int] = {}
 var _enraged: bool = false
 var _paused: bool = false
 var _speed: int = 1
@@ -104,12 +106,16 @@ func render(snapshot: SimulationSnapshot, interpolate: bool = false) -> void:
 	if snapshot.generation != _generation:
 		clear()
 		_generation = snapshot.generation
+	_snapshot_tick = snapshot.tick
+	_summon_due.clear()
 	var seen: Dictionary = {}
 	for entry: CombatantSnapshot in snapshot.actors:
 		if entry.team == Combatant.Team.PLAYER:
 			continue
 		var key: int = key_of(snapshot.generation, entry.actor.actor.actor_id)
 		seen[key] = true
+		if entry.actor.definition_id in [&"encounter_rift", &"lesson_rift"]:
+			_summon_due[key] = entry.summon_due_tick
 		var view: EnemyView = _views.get(key)
 		if view == null:
 			view = _spawn_view(entry)
@@ -309,6 +315,7 @@ func _prune_dying() -> void:
 
 ## Removes every view, pending removal and death visual.
 func clear() -> void:
+	_summon_due.clear()
 	for view: EnemyView in _views.values():
 		view.queue_free()
 	for view: EnemyView in _limbo.values():
@@ -386,6 +393,13 @@ func bar_layout() -> Array[Dictionary]:
 		if view.elite_affix != &"":
 			item["elite"] = view.elite_affix
 			item["label"] = view.elite_label()
+		elif _summon_due.has(key):
+			var due := _summon_due[key]
+			item["marker"] = &"rift"
+			item["label"] = "Rift"
+			if due >= 0:
+				var seconds := ceili(float(maxi(0, due - _snapshot_tick)) / CombatConstants.TICK_RATE)
+				item["label"] = "Break the rift · %ds" % seconds
 		else:
 			var nameplate := AreaCatalog.miniboss_display_name(view.profile_id)
 			if not nameplate.is_empty():

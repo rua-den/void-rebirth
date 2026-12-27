@@ -145,6 +145,8 @@ func test_v4_prior_clear_is_read_only_until_normal_v5_write() -> void:
 	assert_eq(_clear_gearwright(game._v101), Vector2i(3000, 600))
 	var previous := game._v101.snapshot()
 	previous["save_version"] = 4
+	for id: String in ["area_07", "area_08"]:
+		previous["characters"]["char_1"]["world_progress"]["areas"].erase(id)
 	previous["characters"]["char_1"].erase("known_capstones")
 	_close()
 	var primary := DIRECTORY + ProfileSaveStore.FILE_NAME
@@ -155,7 +157,7 @@ func test_v4_prior_clear_is_read_only_until_normal_v5_write() -> void:
 	var prior_primary := FileAccess.get_file_as_bytes(primary)
 	var prior_backup := FileAccess.get_file_as_bytes(backup)
 	game = _open()
-	assert_eq(game._v101.snapshot()["save_version"], 5)
+	assert_eq(game._v101.snapshot()["save_version"], V101ProfileSaveCodec.SAVE_VERSION)
 	assert_eq(SkillLoadoutTransaction.skill_books(game._v101._stored_row()), 1)
 	assert_eq(FileAccess.get_file_as_bytes(primary), prior_primary)
 	assert_eq(FileAccess.get_file_as_bytes(backup), prior_backup)

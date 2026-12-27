@@ -152,7 +152,7 @@ func test_abbess_clear_unlocks_rust_and_retry_reopen_preserves_earlier_world() -
 	assert_false(game.loop.gate_open(RUST))
 	assert_eq(_card(game, "area_06").get("lock_reason"), "Defeat Abbess of Tides")
 	assert_false(game.select_area(RUST).accepted)
-	assert_eq(_card(game, "area_07"), {})
+	assert_eq(_card(game, "area_07").get("lock_reason"), "Defeat Gearwright  ·  Reach Lv.60")
 	assert_true(game.select_area(ABBEY).accepted)
 	assert_eq(_challenge_buttons(game).size(), 0, "uncleared selected Abbey cannot challenge; locked Rust and unselected cleared areas cannot offer it")
 	_start(game)
