@@ -558,6 +558,7 @@ class View extends RefCounted:
 	var gear_quote: Dictionary
 	var preview: Button
 	var protect: Button
+	var source_button: Button
 	var salvage_button: Button
 	var salvage_quote: Dictionary = {}
 	var close_button: Button
@@ -599,7 +600,10 @@ class View extends RefCounted:
 					else "Break down now for %d Gold and %d Cogs.") % [salvage_quote["gold"], salvage_quote["cogs"]]
 			salvage_button.tooltip_text = "Keep a weapon that a Base character can equip." if guarded else offer
 			Widgets.set_disabled(salvage_button, guarded)
-		gear_row.visible = not gear_quote.is_empty() and actions.has("commit_gear") and can_act
+		preview.visible = not gear_quote.is_empty() and actions.has("commit_gear") and can_act
+		protect.visible = preview.visible
+		source_button.visible = actions.has("open_codex") and detail.has("selected")
+		gear_row.visible = preview.visible or source_button.visible
 		gear_summary.visible = not gear_quote.is_empty()
 		if gear_quote.is_empty() and detail.get("salvage_quote", {}).get("locked", false):
 			gear_summary.visible = true
@@ -899,7 +903,7 @@ class View extends RefCounted:
 		var candidates := action_box.get_children()
 		if salvage_button != null:
 			candidates.append(salvage_button)
-		candidates.append_array([preview, protect])
+		candidates.append_array([preview, protect, source_button])
 		for child: Node in candidates:
 			var button := child as Button
 			if button.is_visible_in_tree() and button.focus_mode != Control.FOCUS_NONE:
@@ -1877,7 +1881,10 @@ static func _detail_card(view: View, widgets: Widgets, with_salvage: bool) -> Pa
 	view.protect = widgets._button("LOCK", func(): view._commit_gear(&"lock", view.gear_quote))
 	view.protect.name = "ToggleGearLock"
 	view.protect.tooltip_text = "Protect from salvage. Locked items can still be equipped."
-	for button: Button in [view.preview, view.protect]:
+	view.source_button = widgets._button("WHERE TO FIND", func():
+		view.actions["open_codex"].call(String(view.current_selection["selected"]["template_id"])))
+	view.source_button.name = "GearSource"
+	for button: Button in [view.preview, view.protect, view.source_button]:
 		View._compact(button)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.gui_input.connect(view.zone_input.bind(button))
