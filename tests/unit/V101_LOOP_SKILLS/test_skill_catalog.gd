@@ -81,7 +81,7 @@ func test_five_professions_with_frozen_ids_branches_and_rows() -> void:
 					[class_id, branch[0], branch[1], row, [SkillNodeDef.ACTIVE, SkillNodeDef.PASSIVE,
 						SkillNodeDef.ACTIVE, SkillNodeDef.CAPSTONE][row - 1]], branch[row + 1])
 				var level: int = [31, 40, 50, 65][row - 1]
-				if node.skill_id in [&"warrior_maelstrom", &"archer_storm_of_arrows", &"wizard_meteor", &"wizard_overcharge", &"wizard_grand_grimoire", &"archer_barbed_trap",
+				if node.skill_id in [&"archer_explosive_bolt", &"warrior_fault_line", &"brawler_iron_avalanche", &"warrior_maelstrom", &"archer_storm_of_arrows", &"wizard_meteor", &"wizard_overcharge", &"wizard_grand_grimoire", &"archer_barbed_trap",
 						&"brawler_thousand_fists", &"assassin_lotus_bloom"]:
 					level = 60
 				assert_eq([node.min_character_level, node.min_branch_sp], [level, [0, 3, 6, 10][row - 1]])

@@ -16,7 +16,7 @@ const ICON_DIR: String = "res://assets/ui/icons"
 const GENERIC_ID: String = "generic"
 ## Real art outranks vector placeholders.
 const EXTENSIONS: PackedStringArray = ["png", "webp", "svg"]
-const FAMILIES: PackedStringArray = ["sword", "slingshot", "wand", "gloves", "dagger", "saber", "hammer", "claws", "knuckle_dusters", "crossbow", "bow", "dual_blades", "curved_sword"]
+const FAMILIES: PackedStringArray = ["sword", "slingshot", "wand", "gloves", "dagger", "saber", "hammer", "claws", "knuckle_dusters", "crossbow", "bow", "dual_blades", "rod", "spellbook", "curved_sword"]
 const ROLES: PackedStringArray = ["normal", "active", "passive"]
 const _MAX_CHAIN: int = 8
 

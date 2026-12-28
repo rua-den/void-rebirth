@@ -121,6 +121,19 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 	var values: Variant = definition.get("values")
 	if not _is_ranked(values, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
+	if definition.has("stun_ticks"):
+		if definition.size() != 3 or not _is_ranked(definition["stun_ticks"], node.max_rank):
+			return _rejected(INVALID_DEFINITION)
+		var proc := ConditionalSkillEffect.new()
+		proc.kind = ConditionalSkillEffect.Kind.NORMAL_STUN
+		proc.source_id = node.skill_id
+		proc.normal_count = values[rank - 1]
+		proc.stun_ticks = definition["stun_ticks"][rank - 1]
+		if not proc.validate().is_valid():
+			return _rejected(INVALID_DEFINITION)
+		var trigger := Compiled.new()
+		trigger.conditions.append(proc)
+		return trigger
 	if definition.has("timed_regen"):
 		if definition.size() != 3 or not definition["timed_regen"] is StringName \
 				or definition["timed_regen"] != V101SkillCatalog.resource_id(node.class_id) \
@@ -182,6 +195,7 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	var upgrade := V101SkillCombatCatalog.learned_upgrade(node.skill_id, learned)
 	if not upgrade.is_empty():
 		impacts = upgrade["impacts"]
+		action.echo_bps = upgrade.get("echo_bps", 0)
 		if upgrade.has("radius"):
 			shape.radius = upgrade["radius"]
 		action.recovery_ticks = int(upgrade["end_tick"]) - action.windup_ticks
@@ -190,6 +204,10 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 			action.final_impact_statuses.append(StatusDef.create(StatusDef.STUN, 0, upgrade["final_stun_ticks"]))
 	action.damage_channel = definition["channel"]
 	action.coefficient_bps = synergy_value(node, coefficients, rank, equipped_family)
+	if upgrade.has("splash_bps"):
+		action.splash_radius = upgrade["splash_radius"]
+		action.splash_limit = upgrade["splash_limit"]
+		action.splash_coefficient_bps = action.coefficient_bps * int(upgrade["splash_bps"]) / StatRegistry.BPS
 	if upgrade.has("coefficient_multiplier_bps"):
 		action.coefficient_bps = action.coefficient_bps * int(upgrade["coefficient_multiplier_bps"]) / StatRegistry.BPS
 	if impacts.size() > 1:
@@ -200,8 +218,10 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	action.area_max_targets = definition["max_targets"]
 	action.range_units = action.area_reach_units() if action.area_center_source else definition["cast_range"]
 	action.statuses = _statuses(definition["statuses"], rank)
-	if definition.has("zone"):
-		var zone: Dictionary = definition["zone"]
+	if definition.has("zone") or upgrade.has("after_zone"):
+		var zone: Dictionary = upgrade.get("after_zone", definition.get("zone", {}))
+		if not _is_zone(zone, node.max_rank):
+			return _rejected(INVALID_DEFINITION)
 		action.area_zone_duration_ticks = zone["duration"]
 		action.area_zone_pulse_interval_ticks = zone["interval"]
 		action.area_zone_coefficient_bps = synergy_value(node, zone["coefficient_bps"], rank, equipped_family)

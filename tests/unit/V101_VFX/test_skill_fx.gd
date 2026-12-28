@@ -31,9 +31,9 @@ func _start(id: StringName, tick: int, sequence: int, area: bool = true) -> Dict
 		row["area_impact_tick"] = tick + 10
 		row["area_shape"] = {"kind": ImpactShape.Kind.CIRCLE, "center": Vector2.ZERO, "facing": Vector2.RIGHT, "radius": 90.0,
 			"inner_radius": 0.0, "range_units": 0.0, "width": 0.0, "half_angle_radians": 0.0, "offsets": PackedVector2Array()}
-	if id in [&"wizard_glyph_of_binding", &"archer_trap"]:
-		row["area_zone_duration_ticks"] = 240 if id == &"wizard_glyph_of_binding" else 300
-		row["area_zone_pulse_interval_ticks"] = 30 if id == &"wizard_glyph_of_binding" else 60
+	if id in [&"wizard_glyph_of_binding", &"archer_trap", &"w9_spellbook_active"]:
+		row["area_zone_duration_ticks"] = 300 if id == &"archer_trap" else 240
+		row["area_zone_pulse_interval_ticks"] = 60 if id == &"archer_trap" else 30
 	return row
 
 

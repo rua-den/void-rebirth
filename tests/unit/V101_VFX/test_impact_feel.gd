@@ -8,7 +8,7 @@ const HEAVY := &"warrior_earthsplitter"
 const HERO := 1
 const WEAPON_CUES := {&"sword": &"sweep", &"wand": &"ring", &"slingshot": &"flare",
 	&"gloves": &"ring", &"dagger": &"claw", &"saber": &"sweep", &"hammer": &"crack", &"claws": &"claw",
-	&"knuckle_dusters": &"claw", &"crossbow": &"flare", &"bow": &"flare", &"dual_blades": &"claw", &"curved_sword": &"sweep"}
+	&"knuckle_dusters": &"claw", &"crossbow": &"flare", &"bow": &"flare", &"dual_blades": &"claw", &"curved_sword": &"sweep", &"rod": &"bolt"}
 
 var _fx: FxLayer
 var _event := 0
@@ -84,7 +84,7 @@ func test_all_weapon_actives_show_their_primary_cue_in_full_reduced_and_fast_mod
 			for part: RefCounted in layer._parts:
 				if part.quad != null:
 					assert_false(part.quad.visible, "No early primary cue. " + label)
-			if family in [&"claws", &"dual_blades"]:
+			if family in [&"claws", &"dual_blades", &"rod"]:
 				assert_eq(layer.live_parts(), 0, "This cue needs a landed hit. " + label)
 				var hit := _hit(start, tick, 0, 2)
 				hit["actor_position"] = Vector2(10, 0)
@@ -94,7 +94,8 @@ func test_all_weapon_actives_show_their_primary_cue_in_full_reduced_and_fast_mod
 			for part: RefCounted in layer._parts:
 				if mode != "full":
 					assert_true(part.spec.get("lite", false), label)
-				if part.spec.get("lite", false) and part.quad != null and part.quad.visible:
+				var drawn_link: bool = family == &"rod" and part.quad == null and part.endpoint != Vector2.ZERO
+				if part.spec.get("lite", false) and (drawn_link or (part.quad != null and part.quad.visible)):
 					assert_eq(part.spec["k"], WEAPON_CUES[family], label)
 					assert_eq(part.start, float(tick), label)
 					primary_count += 1
@@ -334,3 +335,26 @@ func _ground_gain(layer: SkillFx) -> float:
 		if part.quad != null and part.spec.get("back", false):
 			total += float(part.quad.fx.get_shader_parameter(&"gain"))
 	return total
+
+
+func test_sigil_border_stays_at_placement_until_last_pulse() -> void:
+	for reduced: bool in [false, true]:
+		_fx.clear()
+		_fx.bind_player(HERO, &"wizard")
+		_fx.set_reduced_effects(reduced)
+		var start := _weapon_start(&"spellbook", 10, 1)
+		start["area_shape"] = start["area_shape"].duplicate()
+		start["area_shape"]["center"] = Vector2(190, 40)
+		start["area_zone_duration_ticks"] = 240
+		start["area_zone_pulse_interval_ticks"] = 30
+		_send(start)
+		_fx.sample_area_cues(58)
+		var layer := _fx.skill_fx()
+		assert_eq(layer.live_parts(), 1)
+		for part: RefCounted in layer._parts:
+			assert_eq(part.spec["k"], &"sigil")
+			assert_eq(part.ground, Vector2(190, 40))
+			assert_eq(part.pulse_ticks, 30)
+			assert_eq(part.end, 268.0)
+		_fx.sample_area_cues(269)
+		assert_eq(layer.live_parts(), 0)

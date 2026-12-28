@@ -240,6 +240,8 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 			parts.append("%d radius" % int(upgrade["radius"]))
 		if upgrade.has("coefficient_multiplier_bps"):
 			parts.append("%s of base damage" % percent(upgrade["coefficient_multiplier_bps"]))
+		if upgrade.has("splash_bps"):
+			parts.append("%s splash to %d others within %d" % [percent(upgrade["splash_bps"]), upgrade["splash_limit"], int(upgrade["splash_radius"])])
 		if upgrade.has("final_stun_ticks"):
 			parts.append("Final stun %s" % seconds(upgrade["final_stun_ticks"]))
 		if not _pulse_text(upgrade).is_empty():
@@ -297,6 +299,8 @@ static func _rank_count(row: Dictionary) -> int:
 
 ## The one number that grows with rank: passive value, damage coefficient or Haste.
 static func _ranked_value(row: Dictionary, rank: int) -> String:
+	if row.has("stun_ticks"):
+		return "Stun for %s every %d landed normal attacks" % [seconds(row["stun_ticks"][rank - 1]), row["values"][rank - 1]]
 	if row.has("timed_regen"):
 		return "+%s timed %s regeneration" % [percent(row["values"][rank - 1]), String(row["timed_regen"]).capitalize()]
 	if row.has("condition"):
@@ -328,6 +332,12 @@ static func _stat_value(stat: Array, value: int) -> String:
 
 static func _pulse_text(upgrade: Dictionary) -> String:
 	var parts := PackedStringArray()
+	if upgrade.has("echo_bps"):
+		parts.append("Second strike deals %s damage without reapplying armor break" % percent(upgrade["echo_bps"]))
+	if upgrade.has("after_zone"):
+		var zone: Dictionary = upgrade["after_zone"]
+		parts.append("%s damage every %s for %s, %s" % [percent(zone["coefficient_bps"][0]),
+			seconds(zone["interval"]), seconds(zone["duration"]), _status_text(zone["statuses"][0], 1)])
 	for key: String in ["pulse_statuses", "first_pulse_statuses"]:
 		for effect: Dictionary in upgrade.get(key, []):
 			var magnitude := "" if effect["magnitude_bps"] == 0 else percent(effect["magnitude_bps"]) + " "
@@ -361,6 +371,8 @@ static func _condition_text(row: Dictionary, rank: int) -> String:
 
 
 static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
+	if row.has("stun_ticks"):
+		return "Stun for %s every %d landed normal attacks" % [seconds(row["stun_ticks"][rank - 1]), row["values"][rank - 1]]
 	if row.has("timed_regen"):
 		return "+%s timed %s regeneration" % [percent(row["values"][rank - 1]), String(row["timed_regen"]).capitalize()]
 	if row.has("condition"):

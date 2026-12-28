@@ -852,7 +852,8 @@ func _can_rebind_weapon_at_boundary(actor: ActorRef) -> bool:
 ## only be consumed before this exact callback returns.
 func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id: StringName,
 		keep_binding: bool = false, paired_primary: EffectivePrimarySnapshot = null,
-		paired_stats: StatBlock = null, paired_mastery: W2MasteryCombatStamp = null) -> RefCounted:
+		paired_stats: StatBlock = null, paired_mastery: W2MasteryCombatStamp = null,
+		regen: ClassResourceRule = null) -> RefCounted:
 	if not can_prepare_weapon_rebind(actor):
 		return null
 	var diag := ValidationResult.new()
@@ -889,7 +890,10 @@ func prepare_weapon_rebind(actor: ActorRef, actions: Array[ActionDef], normal_id
 		for id: StringName in detached:
 			if not installed.has(id):
 				return null
+	if regen != null and not _scheduler.accepts_regen(actor, regen):
+		return null
 	var token := RefCounted.new()
+	_weapon_boundary["regen"] = regen.duplicate_rule() if regen != null else null
 	_weapon_boundary["token"] = token
 	_weapon_boundary["actions"] = detached
 	_weapon_boundary["normal_id"] = normal_id
@@ -943,7 +947,7 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 		_weapon_boundary["token"] = null
 		return true
 	var detached: Dictionary = _weapon_boundary.actions
-	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick, detached):
+	if not _scheduler.discard_unstarted_weapon_for_rebind(actor, _tick, detached, _weapon_boundary.regen):
 		return false
 	var normal: ActionDef = detached[_weapon_boundary.normal_id]
 	_bound_actions[actor.actor_id] = detached
@@ -1250,6 +1254,13 @@ func _queue_statuses(outcomes: Array[ActionImpact]) -> void:
 		var action := outcome.action
 		var zone_pulse := action.area_zone != null and action.impact_index > 0
 		var list := action.definition.pulse_statuses(action.impact_index) if zone_pulse else action.definition.statuses
+		if not zone_pulse and outcome.damage.applied > 0 and action.definition.category == ActionDef.NORMAL:
+			var caster := _find(action.source)
+			if caster != null and caster.team == Combatant.Team.PLAYER:
+				var stun := caster.normal_stun(action.sequence, action.definition.origin_family_id)
+				if stun != null:
+					list = list.duplicate()
+					list.append(stun)
 		if (not action.definition.final_impact_statuses.is_empty()
 				and action.impact_index == action.impact_ticks.size() - 1):
 			list = list + action.definition.final_impact_statuses

@@ -191,7 +191,9 @@ func test_quality_never_changes_the_art_and_pack_shows_every_family() -> void:
 
 
 func test_families_without_combat_get_no_held_prop_or_motion() -> void:
-	for family: StringName in V101ItemTemplate.FAMILY_CLASSES:
+	var candidates := V101ItemTemplate.FAMILY_CLASSES.keys()
+	candidates.append(&"unknown_weapon")
+	for family: StringName in candidates:
 		if family in LIVE or family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:
 			continue
 		var id := TierArt.weapon_id(family, 2)
@@ -412,7 +414,7 @@ func test_rust_names_and_existing_gear_mounts_select_actual_tier_not_just_family
 func test_rank_i_equipment_and_contact_atlas_follow_the_held_tier() -> void:
 	var art := preload("res://game/presentation/fx/active_skill_art.gd").new()
 	var rig := _rig({})
-	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades", &"curved_sword"]:
+	for family: StringName in [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades", &"rod", &"spellbook", &"curved_sword"]:
 		for tier: int in [2, 3, 2]:
 			var id := TierArt.weapon_id(family, tier)
 			_wear(rig, family, _weapon_row(id, family, tier))
@@ -427,6 +429,10 @@ func test_rank_i_equipment_and_contact_atlas_follow_the_held_tier() -> void:
 			var hit := {"type": SimEvent.ATTACK_HIT, "actor_id": 1, "typed": true, "applied_damage": 1,
 				"origin_family_id": family, "action_def_id": V101W2TrialWeaponDefinitions.active_id(family),
 				"action_instance_id": 1, "delivery_kind": ActionDef.MELEE if family in [&"claws", &"dual_blades"] else ActionDef.INSTANT}
+			if family == &"spellbook":
+				hit["impact_index"] = 8
+			if family == &"rod":
+				hit["impact_index"] = 3
 			if family == &"dual_blades":
 				hit["impact_index"] = 5
 			if family in [&"bow", &"crossbow"]:

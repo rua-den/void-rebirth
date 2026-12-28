@@ -255,6 +255,12 @@ const LOOKS: Dictionary = {
 		{"k": &"flare", "on": &"impact", "life": 12, "size": Vector2(144, 26), "up": 0.55, "turn": true,
 			"lite": true, "p": Vector4(3, 0.95, 0.1, 0.5)},
 	]},
+	&"w9_spellbook_active": {"tint": _VIOLET, "parts": [
+		{"k": &"sigil", "on": &"zone", "life": 0, "fit": 1.0, "lite": true, "back": true, "stay": true},
+	]},
+	&"w9_rod_active": {"tint": _VIOLET, "chain": true, "parts": [
+		{"k": &"bolt", "on": &"path", "up": 0.5, "life": 8, "size": Vector2(55, 8), "lite": true},
+	]},
 	&"w9_curved_sword_active": {"tint": _VIOLET, "parts": [
 		{"k": &"sweep", "on": &"area", "life": 18, "fit": 1.0, "wide": 46.0, "up": 0.25, "lite": true,
 			"p": Vector4(2.5, 0.28, 0.86, 1), "core": _WHITE_HOT, "edge": _VIOLET},

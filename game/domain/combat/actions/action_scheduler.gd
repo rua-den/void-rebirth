@@ -86,6 +86,11 @@ func class_slots(source: ActorRef) -> Array[StringName]:
 	return out
 
 
+func accepts_regen(source: ActorRef, rule: ClassResourceRule) -> bool:
+	var pool: ClassActionState = _class_actions.get(source.actor_id)
+	return pool != null and pool.accepts_regen(rule)
+
+
 func resource_amount(source: ActorRef) -> int:
 	if source == null or source.generation != _generation:
 		return -1
@@ -578,7 +583,8 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		action.source_damage_effects.append(source.equipped_condition.duplicate_effect())
 	for effect: ConditionalSkillEffect in source.conditional_effects:
 		if effect.kind not in [ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED,
-				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED, ConditionalSkillEffect.Kind.LOW_HP_RECOVERY]:
+				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED, ConditionalSkillEffect.Kind.LOW_HP_RECOVERY,
+				ConditionalSkillEffect.Kind.NORMAL_STUN]:
 			action.source_damage_effects.append(effect.duplicate_effect())
 	if action.definition.category == ActionDef.NORMAL:
 		var stamp := source.state.mastery_combat_stamp()
@@ -689,15 +695,18 @@ func _followed_shape(action: ActionInstance, source: Combatant, combatants: Dict
 	return shape
 
 
-static func _nearest_hostile(source: Combatant, combatants: Dictionary, reach: float) -> Combatant:
+static func _nearest_hostile(source: Combatant, combatants: Dictionary, reach: float,
+		origin: Vector2 = Vector2.INF, excluded: Array[int] = []) -> Combatant:
+	if origin == Vector2.INF:
+		origin = source.position
 	var best: Combatant = null
 	var best_distance := INF
 	for id: int in combatants:
 		var body: Combatant = combatants[id]
-		if (body.team == source.team or not body.is_alive()
-				or not TargetSelector.within_reach(source.position, body.position, reach)):
+		if (body.team == source.team or not body.is_alive() or excluded.has(id)
+				or not TargetSelector.within_reach(origin, body.position, reach)):
 			continue
-		var distance := source.position.distance_squared_to(body.position)
+		var distance := origin.distance_squared_to(body.position)
 		if distance < best_distance or (distance == best_distance and id < best.actor_id()):
 			best = body
 			best_distance = distance
@@ -839,6 +848,10 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 	if multi:
 		release.release_tick = tick
 		release.impact_index = action.next_impact_index
+		if release.impact_index == 1 and release.definition.echo_bps > 0:
+			@warning_ignore("integer_division")
+			release.definition.coefficient_bps = release.definition.coefficient_bps * release.definition.echo_bps / StatRegistry.BPS
+			release.definition.statuses.clear()
 		action.next_impact_index += 1
 		action.released = action.next_impact_index == action.impact_ticks.size()
 		# V101-D52: same frozen geometry, a fresh one-shot schedule for each later impact.
@@ -862,13 +875,24 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 			reason = IntentRejection.INVALID_PAYLOAD
 	else:
 		target = _find(action.target, combatants)
+		if release.definition.prefer_other_target and release.impact_index == 1 and source != null:
+			var other := _nearest_hostile(source, combatants, release.definition.range_units,
+				source.position, [action.target.actor_id])
+			if other != null:
+				target = other
+				release.target = other.actor()
+		if release.is_chain_hop() and source != null:
+			target = _nearest_hostile(source, combatants, release.definition.chain_radius,
+				action.release_target, action.visited_targets)
+			if target != null:
+				release.target = target.actor()
 		if release.definition.area_shape != null:
 			reason = IntentRejection.ACTOR_DEAD if source == null or not source.is_alive() else &""
 			if release.definition.traverse_line and release.area_telegraph.is_canceled():
 				reason = IntentRejection.OUT_OF_REACH
 		else:
 			reason = _validate_target(source, target, release.definition, true,
-				release.definition.projectile_warning_radius == 0.0)
+				not release.is_chain_hop() and release.definition.projectile_warning_radius == 0.0)
 		if reason == &"" and release.definition.freeze_projectile_heading:
 			var heading := source.position.direction_to(target.position)
 			if not heading.is_finite() or not heading.is_normalized():
@@ -882,7 +906,7 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		# check as every release. Write no HP, cooldown, identity or recovery here.
 		var stop_legacy := (release.definition.stop_on_lost_target
 			and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD])
-		if release.definition.stop_on_invalid_original_target or stop_legacy:
+		if release.definition.stop_on_invalid_original_target or stop_legacy or release.definition.chain_radius > 0.0:
 			action.next_impact_index = action.impact_ticks.size()
 			action.released = true
 		var missed := ActionImpact.create(release, tick)
@@ -891,7 +915,10 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		return
 	if release.definition.area_blink_offset > 0.0:
 		source.position = release.area_telegraph.get_shape().center
-	release.release_origin = source.position
+	release.release_origin = action.release_target if release.is_chain_hop() else source.position
+	if release.definition.chain_radius > 0.0:
+		action.visited_targets.append(target.actor_id())
+		action.release_target = target.position
 	release.release_target = action.release_target if release.carries_frozen_heading else (target.position if target != null else release.release_origin)
 	out.append(release if multi else release.duplicate_instance())
 
@@ -909,9 +936,12 @@ func can_rebind_weapon(source: ActorRef, tick: int) -> bool:
 ## intents have paid nothing. A queued class request survives and takes its
 ## definition from `incoming` (V101-D64). Do not touch committed actions,
 ## accepted cancel fences, cooldowns or the delivery's admitted flight copies.
-func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int, incoming: Dictionary = {}) -> bool:
-	if not can_rebind_weapon(source, tick):
+func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int, incoming: Dictionary = {},
+		regen: ClassResourceRule = null) -> bool:
+	if not can_rebind_weapon(source, tick) or (regen != null and not accepts_regen(source, regen)):
 		return false
+	if regen != null:
+		(_class_actions[source.actor_id] as ClassActionState).replace_regen(regen)
 	var pending: ActionInstance = _pending.get(source.actor_id)
 	if pending != null and pending.definition.category in [ActionDef.NORMAL, ActionDef.WEAPON_ACTIVE]:
 		_pending.erase(source.actor_id)

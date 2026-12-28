@@ -1,7 +1,7 @@
 extends GutTest
 
 const HERO: StringName = &"char_1"
-const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades", &"curved_sword"]
+const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades", &"rod", &"spellbook", &"curved_sword"]
 
 
 func _host() -> SimulationHost:
@@ -15,6 +15,7 @@ func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
 	var diag := ValidationResult.new()
 	var profile := V101W1BattleContent.base_profile()
 	profile.base.physical_atk = 100
+	profile.base.magic_atk = 100
 	var spawn := ActorSpawn.new()
 	spawn.team = Combatant.Team.PLAYER
 	spawn.definition_id = &"base"
@@ -46,6 +47,7 @@ func _foe(host: SimulationHost, position: Vector2, definition: StringName = &"gr
 	spawn.radius = 12.0
 	spawn.profile.base.max_hp = hp
 	spawn.profile.base.physical_def = 0
+	spawn.profile.base.magic_def = 0
 	var diag := ValidationResult.new()
 	var ref := host.register_actor(spawn, diag)
 	assert_true(diag.is_valid(), diag.summary())
@@ -74,6 +76,8 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 		&"knuckle_dusters": [[3600, 6, 22, 28.0, 0], [16000, 12, 32, 90.0, 5, 240], &"str"],
 		&"crossbow": [[15000, 20, 60, 320.0, 0], [9000, 12, 40, 320.0, 0, 240], &"str"],
 		&"bow": [[9500, 14, 40, 360.0, 0], [20000, 24, 48, 360.0, 0, 300], &"agi"],
+		&"spellbook": [[6000, 10, 34, 280.0, 0], [0, 18, 36, 280.0, 6, 480], &"int"],
+		&"rod": [[9500, 14, 36, 300.0, 0], [14000, 16, 36, 260.0, 0, 270], &"int"],
 		&"curved_sword": [[8500, 9, 27, 40.0, 2], [15000, 12, 30, 100.0, 5, 270], &"agi"],
 		&"dual_blades": [[3000, 5, 18, 30.0, 0], [4000, 6, 36, 30.0, 0, 270], &"agi"],
 		&"claws": [[3500, 6, 30, 32.0, 0], [20000, 14, 34, 120.0, 0, 300], &"agi"],
@@ -87,15 +91,20 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 			normal.range_units, normal.area_max_targets], rows[family][0])
 		assert_eq([active.coefficient_bps, active.windup_ticks, active.windup_ticks + active.recovery_ticks,
 			active.range_units, active.area_max_targets, active.cooldown_ticks], rows[family][1])
+		var magic: bool = V101ItemTemplate.FAMILY_CLASSES[family] == &"wizard"
+		if magic:
+			for def: ActionDef in actions:
+				assert_eq(def.damage_channel, DamageRequest.MAGIC)
+				assert_eq(def.speed_channel, StatRegistry.CAST_SPEED)
 		var rules := AttributeScalingRule.family_rules(family)
 		assert_eq(rules.size(), 1)
 		assert_eq([rules[0].attribute_id, rules[0].stat_id, rules[0].per_point],
-			[rows[family][2], StatRegistry.PHYSICAL_ATK, 1])
+			[rows[family][2], StatRegistry.MAGIC_ATK if magic else StatRegistry.PHYSICAL_ATK, 1])
 		var profession: StringName = V101ItemTemplate.FAMILY_CLASSES[family]
 		var allocation := AttributeAllocation.new()
 		assert_not_null(policy.compile_loadout(family, 30, allocation, [], [], rules, diag, null, profession))
 		assert_null(policy.compile_loadout(family, 30, allocation, [], [], rules, ValidationResult.new()))
-		assert_null(policy.compile_loadout(family, 30, allocation, [], [], rules, ValidationResult.new(), null, &"wizard"))
+		assert_null(policy.compile_loadout(family, 30, allocation, [], [], rules, ValidationResult.new(), null, &"warrior" if magic else &"wizard"))
 	assert_true(diag.is_valid(), diag.summary())
 	assert_true(V101W2PlaytestPolicy.actions_for_family(&"unknown_bow", ValidationResult.new()).is_empty())
 
@@ -544,3 +553,162 @@ func test_fully_obstructed_dash_returns_to_origin_without_damage() -> void:
 	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
 	assert_eq(host.actor_state(target).hp(), 10000)
 	host.stop()
+
+
+func test_rod_guided_contact_splashes_three_then_mastery_excludes_all_four() -> void:
+	for rank: int in [0, 8]:
+		var host := _host()
+		var hero := _hero(host, &"rod", rank)
+		var target := _foe(host, Vector2(100, 0))
+		var peers: Array[ActorRef] = []
+		for y: int in [10, -10, 20, 30]:
+			peers.append(_foe(host, Vector2(100, y)))
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_rod_normal")), &"")
+		var events := _step(host, 50)
+		assert_eq(_kind(events, SimEvent.PROJECTILE_RELEASED).size(), 1)
+		var hits := _kind(events, SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), 5 if rank == 8 else 4)
+		assert_eq(host.actor_state(target).hp(), 9905)
+		for index: int in 3:
+			assert_eq(host.actor_state(peers[index]).hp(), 9953)
+		if rank == 8:
+			assert_lt(host.actor_state(peers[3]).hp(), 10000)
+		else:
+			assert_eq(host.actor_state(peers[3]).hp(), 10000)
+		host.stop()
+
+
+func test_chain_uses_contact_position_and_never_returns_to_visited_bodies() -> void:
+	var host := _host()
+	var hero := _hero(host, &"rod")
+	var target := _foe(host, Vector2(260, 0))
+	var expected := [target, _foe(host, Vector2(350, 0)), _foe(host, Vector2(440, 0)), _foe(host, Vector2(530, 0))]
+	var tied := _foe(host, Vector2(260, 90))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_rod_active")), &"")
+	var hits := _kind(_step(host, 37), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 4)
+	for index: int in hits.size():
+		assert_eq(hits[index].tick, 16 + 4 * index)
+		assert_true(hits[index].other_actor.equals(expected[index]))
+		assert_eq(hits[index].applied_damage, [140, 112, 89, 71][index])
+	assert_eq(host.actor_state(tied).hp(), 10000)
+	host.stop()
+
+
+func test_chain_ends_on_empty_hop_and_rejects_partial_plans() -> void:
+	var host := _host()
+	var hero := _hero(host, &"rod")
+	var target := _foe(host, Vector2(150, 0))
+	_foe(host, Vector2(240.1, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_rod_active")), &"")
+	var events := _step(host, 37)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 1)
+	assert_eq(_kind(events, SimEvent.ACTION_MISSED).size(), 1)
+	host.stop()
+	var active := V101W2BaseWeaponContent.active_action(&"rod", ValidationResult.new())
+	active.chain_coefficients.pop_back()
+	assert_false(active.validate().is_valid())
+	var normal := V101W2BaseWeaponContent.normal_action(&"rod", ValidationResult.new())
+	normal.splash_limit = 0
+	assert_false(normal.validate().is_valid())
+
+
+func test_explosive_bolt_only_breaks_the_first_victims_armor() -> void:
+	var host := _host()
+	var bolt := ClassSkillCompiler.compile(&"archer", &"archer_heavy_bolt", 5, &"crossbow",
+		{"archer_explosive_bolt": 1}).action
+	assert_eq(bolt.splash_coefficient_bps * 2, bolt.coefficient_bps)
+	var hero := _hero(host, &"crossbow", 0, null, bolt)
+	var row := V101ClassCatalog.resource_row(&"archer")
+	row[&"initial_x100"] = bolt.resource_cost
+	row[&"regen_x100"] = 0
+	var rule := ClassResourceRule.from_row(row)
+	assert_true(host.register_class_actions(hero, &"rank_1", [bolt.action_id], rule.resource_id,
+		rule.capacity_x100, bolt.resource_cost, 0, rule.regen_interval_ticks, rule))
+	var target := _foe(host, Vector2(100, 0))
+	var peers: Array[ActorRef] = []
+	for y: int in [10, 20, 30, 40, 60, -60, 61]:
+		peers.append(_foe(host, Vector2(100, y)))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, bolt.action_id)), &"")
+	var events := _step(host, 40)
+	assert_eq(_kind(events, SimEvent.PROJECTILE_RELEASED).size(), 0)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 6)
+	assert_true(host.actor_statuses(target).has(StatusDef.ARMOR_BREAK))
+	var attack := host.actor_state(hero).final_stats().physical_atk
+	for i: int in peers.size():
+		assert_false(host.actor_statuses(peers[i]).has(StatusDef.ARMOR_BREAK))
+		var damage := DamageFormula.pre_defense(attack, bolt.splash_coefficient_bps) if i < 5 else 0
+		assert_eq(host.actor_state(peers[i]).hp(), 10000 - damage)
+	host.stop()
+
+
+func test_spellbook_guides_two_independent_releases_with_same_target_fallback() -> void:
+	for alone: bool in [false, true]:
+		var host := _host()
+		var hero := _hero(host, &"spellbook")
+		var first := _foe(host, Vector2(200, 0))
+		var second := first if alone else _foe(host, Vector2(0, 220))
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, first, &"w9_spellbook_normal")), &"")
+		var events := _step(host, 22)
+		var shots := _kind(events, SimEvent.PROJECTILE_RELEASED)
+		assert_eq(shots.size(), 2)
+		if shots.size() == 2:
+			assert_eq([shots[0].tick, shots[1].tick], [10, 20])
+			assert_true(shots[1].other_actor.equals(second))
+			assert_eq(shots[1].trajectory.expiry_tick, 133)
+		assert_eq(host.snapshot(true).guided_projectiles.size(), 2)
+		events.append_array(_step(host, 60))
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 2)
+		assert_eq(host.actor_state(first).hp(), 9880 if alone else 9940)
+		assert_eq(host.actor_state(second).hp(), 9880 if alone else 9940)
+		host.stop()
+
+
+func test_sigil_places_without_contact_then_pulses_exactly_eight_times() -> void:
+	var host := _host()
+	var hero := _hero(host, &"spellbook")
+	var target := _foe(host, Vector2(280, 0))
+	for y: int in [10, 20, 30, 40, 60]:
+		_foe(host, Vector2(280, y))
+	var extra := _foe(host, Vector2(280, -60))
+	var outside := _foe(host, Vector2(219, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_spellbook_active")), &"")
+	var events := _step(host, 48)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+	var start := _kind(events, SimEvent.ACTION_STARTED)[0]
+	assert_eq(start.area_shape.center, Vector2(280, 0))
+	assert_eq(start.area_impact_tick, 18)
+	var hits := _kind(_step(host, 245), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 48)
+	for index: int in hits.size():
+		assert_eq(hits[index].tick, 48 + floori(index / 6.0) * 30)
+		assert_eq(hits[index].applied_damage, 35)
+	assert_eq(host.actor_state(target).hp(), 9720)
+	assert_eq(host.actor_state(extra).hp(), 10000)
+	assert_eq(host.actor_state(outside).hp(), 10000)
+	host.stop()
+	var invalid := V101W2BaseWeaponContent.active_action(&"spellbook", ValidationResult.new())
+	invalid.area_zone_coefficient_bps = 0
+	assert_false(invalid.validate().is_valid())
+
+
+func test_spellbook_mana_flow_combines_before_floor_and_rebind_preserves_balance_and_clock() -> void:
+	var paired := V101W2PlaytestPolicy.BoundLoadout.new()
+	paired.class_id = &"wizard"
+	paired.family = &"spellbook"
+	assert_eq(paired.resource_rule().regen_x100, 440)
+	paired.timed_regen_bps = 2000
+	var book := paired.resource_rule()
+	assert_eq(book.regen_x100, 520)
+	assert_eq(book.gain_kill_x100, 1000)
+	var state := ClassActionState.create(&"rank_1", [], book.resource_id, book.capacity_x100,
+		0, book.regen_x100, book.regen_interval_ticks)
+	for tick: int in 31:
+		state.advance_tick(tick)
+	assert_eq(state.amount(), 520)
+	paired.family = &"wand"
+	state.replace_regen(paired.resource_rule())
+	assert_eq(state.amount(), 520)
+	for tick: int in range(31, 61):
+		state.advance_tick(tick)
+	assert_eq(state.amount(), 1000)

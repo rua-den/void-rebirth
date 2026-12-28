@@ -55,6 +55,8 @@ class Cast extends RefCounted:
 	var look: Dictionary = {}
 	var strikes: int = 1
 	var seen: Dictionary = {}
+	var last_contact := Vector2.INF
+	var last_body := 0.0
 	var planned_embers: Array[Part] = []
 	var reach: float = 0.0
 	var line: bool = false
@@ -245,7 +247,13 @@ func strike(row: Dictionary, victim_ground: Vector2, victim_body: float, hero_gr
 		return 0.0
 	cast.seen[index] = true
 	if row.get("delivery_kind") != ActionDef.PROJECTILE:
-		_place_path(cast, index, tick, hero_ground, victim_ground, cast.body, victim_body, seed_value)
+		var chain := bool(cast.look.get("chain", false))
+		var linked := chain and cast.last_contact.is_finite()
+		_place_path(cast, index, tick, cast.last_contact if linked else hero_ground, victim_ground,
+			cast.last_body if linked else cast.body, victim_body, seed_value)
+		if chain:
+			cast.last_contact = victim_ground
+			cast.last_body = victim_body
 	var final_strike := cast.strikes > 1 and index == cast.strikes - 1
 	if _speed >= 4 and not gate.allow(&"strike"):
 		if final_strike:

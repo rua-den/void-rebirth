@@ -3,7 +3,7 @@ extends "res://tests/unit/V101_LOOP_WARRIOR/warrior_case.gd"
 
 const LIVE: Array[StringName] = [&"warrior_war_cry", &"warrior_iron_skin", &"warrior_whirl",
 	&"warrior_rending_slash", &"warrior_earthsplitter", &"warrior_seismic_ring", &"warrior_rampage",
-	&"warrior_bloodlust"]
+	&"warrior_bloodlust", &"warrior_tremor"]
 
 
 func test_exact_live_skills_have_a_definition() -> void:

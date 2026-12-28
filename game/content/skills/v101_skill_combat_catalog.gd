@@ -25,6 +25,12 @@ const SYNERGY_BPS: int = 11500
 
 ## Active skill ID -> one live capstone and its changes to that active.
 const UPGRADES: Dictionary = {
+	&"archer_heavy_bolt": {"id": &"archer_explosive_bolt", "splash_radius": 60.0, "splash_limit": 5, "splash_bps": 5000},
+	&"warrior_earthsplitter": {"id": &"warrior_fault_line", "after_zone": {
+		"duration": 180, "interval": 30, "coefficient_bps": [2000, 2000, 2000, 2000, 2000],
+		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": 4000, "duration_ticks": 45}]}},
+	&"brawler_meteor_fist": {"id": &"brawler_iron_avalanche", "additional_impacts": [42],
+		"echo_bps": 6000, "end_tick": 54},
 	&"archer_trap": {"id": &"archer_barbed_trap", "pulse_statuses": [
 		{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 120}]},
 	&"wizard_glyph_of_binding": {"id": &"wizard_grand_grimoire", "radius": 100.0,
@@ -44,6 +50,9 @@ const UPGRADES: Dictionary = {
 }
 
 const DEFINITIONS: Dictionary = {
+	&"warrior_tremor": {
+		"type": PASSIVE, "values": [6, 6, 5, 5, 4], "stun_ticks": [15, 18, 15, 18, 18],
+	},
 	&"warrior_war_cry": {
 		"type": ACTION, "delivery": SELF_DELIVERY, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"impacts": [4], "end_tick": 16,

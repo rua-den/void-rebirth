@@ -25,6 +25,7 @@ var pre_defense_total: int = ActionDamageMath.INVALID_TOTAL
 var released: bool = false
 var impact_ticks: Array[int] = []
 var next_impact_index: int = 0
+var visited_targets: Array[int] = []
 ## Detached child ordinal; zero is also the historical single impact.
 var impact_index: int = 0
 var projectile_fan_index: int = 0
@@ -75,6 +76,7 @@ func duplicate_instance() -> ActionInstance:
 		copy.impact_ticks = impact_ticks.duplicate()
 		copy.impact_ticks.make_read_only()
 	copy.next_impact_index = next_impact_index
+	copy.visited_targets = visited_targets.duplicate()
 	copy.impact_index = impact_index
 	copy.projectile_fan_index = projectile_fan_index
 	copy.lunge_origin = lunge_origin
@@ -105,6 +107,19 @@ func matches_planned_release() -> bool:
 		and impact_ticks.size() == definition.impact_offsets.size()
 		and impact_ticks[impact_index] == release_tick
 		and ActionTiming.duration_ticks(definition.impact_offsets[impact_index], speed_bps) == release_tick - start_tick)
+
+
+## A guided pair shares its cast identity. The second flight needs its own sampled segment.
+static func guided_key(sequence_id: int, index: int) -> int:
+	return -sequence_id if index == 1 else sequence_id
+
+
+func is_chain_hop() -> bool:
+	return impact_index > 0 and definition.chain_radius > 0.0
+
+
+func release_reach() -> float:
+	return definition.chain_radius if is_chain_hop() else definition.contact_reach_units()
 
 
 ## Attempt-local delivery key. Aim/victim is not identity; the first child

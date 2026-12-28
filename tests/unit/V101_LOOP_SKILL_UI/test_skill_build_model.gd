@@ -167,7 +167,7 @@ func test_effect_numbers_come_from_the_combat_catalog() -> void:
 	assert_eq(Model.effect_text(&"warrior_rending_slash", 5),
 		"Rank 5: 220% Physical ATK, 90° cone, 70 range, up to 6 targets; Armor Break -15% Physical DEF for 5s"
 		+ "\nDamage is 15% stronger with a Saber equipped.")
-	assert_eq(Model.effect_text(&"warrior_tremor", 1), "")
+	assert_string_contains(Model.effect_text(&"warrior_tremor", 1), "every 6 landed")
 	assert_eq(Model.effect_text(&"warrior_rampage", 1),
 		"Rank 1: +25% attack speed for 6s; +3 Rage per normal hit while it lasts\nNext rank: +30% attack speed for 6s\nAttack speed bonus is 15% stronger with a Saber equipped.")
 	assert_eq(Model.effect_text(&"brawler_feral_frenzy", 5),

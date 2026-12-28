@@ -58,6 +58,17 @@ static func create(
 	return state
 
 
+## Validate an equipment update without changing the clock, balance or combat gains.
+func accepts_regen(rule: ClassResourceRule) -> bool:
+	return rule != null and rule.is_valid() and rule.resource_id == _resource_id \
+		and rule.capacity_x100 == _capacity and rule.regen_interval_ticks == _interval_ticks
+
+
+func replace_regen(rule: ClassResourceRule) -> void:
+	if accepts_regen(rule):
+		_regen_amount = rule.regen_x100
+
+
 func amount() -> int:
 	return _amount
 
