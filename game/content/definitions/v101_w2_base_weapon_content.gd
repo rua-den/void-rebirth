@@ -138,6 +138,10 @@ static func normal_action(family: StringName, diag: ValidationResult) -> ActionD
 			action.mastery_splash_primary = true
 		&"hammer":
 			action = _new_action(family, false, 40.0, 16000, 22, 48, 48)
+		&"curved_sword":
+			action = _new_action(family, false, 40.0, 8500, 9, 27, 27)
+			_set_area(action, ImpactShape.cone(Vector2.ZERO, Vector2.RIGHT, 40.0, 90.0), 2)
+			action.mastery_splash_primary = true
 		&"dual_blades":
 			action = _new_action(family, false, 30.0, 3000, 5, 18, 18)
 			action.impact_offsets = [5, 10]
@@ -305,6 +309,12 @@ static func equipped_passive(family: StringName, diag: ValidationResult) -> Equi
 			combat = [TypedStatContribution.create(source, StatRegistry.ATTACK_SPEED, StatRegistry.FLAT, 500)]
 		&"gloves":
 			primary = [PrimaryPercent.make(AttributeAllocation.VIT, 500), PrimaryPercent.make(AttributeAllocation.STR, 300)]
+		&"curved_sword":
+			# Movement uses flat units only. Convert from base speed once, as for EliteAffixes.
+			var speed := V101W1BattleContent.base_profile().base.move_speed
+			combat = [TypedStatContribution.create(source, StatRegistry.MOVE_SPEED,
+				StatRegistry.FLAT, roundi(speed * 300 / StatRegistry.BPS))]
+			primary = [PrimaryPercent.make(AttributeAllocation.AGI, 500)]
 		&"dagger":
 			primary = [PrimaryPercent.make(AttributeAllocation.AGI, 500)]
 	return compile_passive_group(source, combat, primary, diag)
@@ -417,6 +427,10 @@ static func _rank_i_active(family: StringName) -> ActionDef:
 			action = _new_action(family, true, 70.0, 17000, 20, 44, 300)
 			_set_area(action, ImpactShape.circle(Vector2.ZERO, 70.0), 6)
 			action.statuses = [StatusDef.create(StatusDef.STUN, 0, 18)]
+		&"curved_sword":
+			action = _new_action(family, true, 100.0, 15000, 12, 30, 270)
+			_set_area(action, ImpactShape.line(Vector2.ZERO, Vector2.RIGHT, 100.0, 30.0), 5)
+			action.traverse_line = true
 		&"dual_blades":
 			action = _new_action(family, true, 30.0, 4000, 6, 36, 270)
 			action.impact_offsets = [6, 10, 14, 18, 22, 26]

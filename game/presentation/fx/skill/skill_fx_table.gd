@@ -255,6 +255,10 @@ const LOOKS: Dictionary = {
 		{"k": &"flare", "on": &"impact", "life": 12, "size": Vector2(144, 26), "up": 0.55, "turn": true,
 			"lite": true, "p": Vector4(3, 0.95, 0.1, 0.5)},
 	]},
+	&"w9_curved_sword_active": {"tint": _VIOLET, "parts": [
+		{"k": &"sweep", "on": &"area", "life": 18, "fit": 1.0, "wide": 46.0, "up": 0.25, "lite": true,
+			"p": Vector4(2.5, 0.28, 0.86, 1), "core": _WHITE_HOT, "edge": _VIOLET},
+	]},
 	&"w9_dual_blades_active": {"tint": _VIOLET, "parts": [
 		{"k": &"claw", "on": &"strike", "life": 9, "size": Vector2(78, 42), "off": 25.0, "up": 0.5,
 			"turn": true, "tilt": 0.48, "flip": true, "lite": true, "p": Vector4(1, 0.12, 0.18, 0.22),

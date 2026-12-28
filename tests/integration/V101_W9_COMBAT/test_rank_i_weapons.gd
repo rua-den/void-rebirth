@@ -1,7 +1,7 @@
 extends GutTest
 
 const HERO: StringName = &"char_1"
-const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades"]
+const FAMILIES: Array[StringName] = [&"saber", &"hammer", &"claws", &"knuckle_dusters", &"crossbow", &"bow", &"dual_blades", &"curved_sword"]
 
 
 func _host() -> SimulationHost:
@@ -74,6 +74,7 @@ func test_rank_i_stats_actions_and_weapon_family_gate() -> void:
 		&"knuckle_dusters": [[3600, 6, 22, 28.0, 0], [16000, 12, 32, 90.0, 5, 240], &"str"],
 		&"crossbow": [[15000, 20, 60, 320.0, 0], [9000, 12, 40, 320.0, 0, 240], &"str"],
 		&"bow": [[9500, 14, 40, 360.0, 0], [20000, 24, 48, 360.0, 0, 300], &"agi"],
+		&"curved_sword": [[8500, 9, 27, 40.0, 2], [15000, 12, 30, 100.0, 5, 270], &"agi"],
 		&"dual_blades": [[3000, 5, 18, 30.0, 0], [4000, 6, 36, 30.0, 0, 270], &"agi"],
 		&"claws": [[3500, 6, 30, 32.0, 0], [20000, 14, 34, 120.0, 0, 300], &"agi"],
 	}
@@ -424,3 +425,72 @@ func test_piercing_first_positive_contact_after_earlier_trap_kill_grants_focus_o
 		assert_gt(later[1].tick, later[0].tick)
 	assert_eq(host.class_resource_amount(hero), 300, "One kill receipt and exactly one Focus hit grant.")
 	host.stop()
+
+
+func test_curved_sword_normal_cone_and_equipped_group() -> void:
+	var diag := ValidationResult.new()
+	var allocation := AttributeAllocation.new()
+	assert_true(allocation.grant_levels(1, 5, AttributeAllocation.BASE))
+	assert_true(allocation.allocate(&"agi", 20))
+	var bound := V101W2BaseWeaponContent.resolve_equipped_passive(&"curved_sword", allocation, diag, &"assassin")
+	assert_eq(bound.primary_snapshot().value_q(&"agi"), 22 * StatRegistry.BPS)
+	var stats := StatCalculator.calculate_v101(V101W1BattleContent.base_profile(), 30, bound.combat_rows(), diag)
+	assert_eq(stats.move_speed, 124.0)
+	assert_true(diag.is_valid(), diag.summary())
+	var host := _host()
+	var hero := _hero(host, &"curved_sword")
+	var target := _foe(host, Vector2(20, 0))
+	var boundary := _foe(host, Vector2(20, 20))
+	var outside := _foe(host, Vector2(10, 11))
+	var extra := _foe(host, Vector2(40, 0))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, &"w9_curved_sword_normal")), &"")
+	var hits := _kind(_step(host, 10), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 2)
+	assert_lt(host.actor_state(boundary).hp(), 10000)
+	assert_eq(host.actor_state(outside).hp(), 10000)
+	assert_eq(host.actor_state(extra).hp(), 10000)
+	host.stop()
+
+
+func test_spinning_dash_traverses_clipped_line_before_one_capped_impact() -> void:
+	var host := SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new(), 23, HERO, true, Vector2(92, 100)))
+	var hero := _hero(host, &"curved_sword")
+	var target := _foe(host, Vector2(20, 0))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target))
+	var edge := _foe(host, Vector2(25, 15))
+	var outside := _foe(host, Vector2(25, 15.1))
+	var beyond := _foe(host, Vector2(81, 0))
+	for x: int in [40, 50, 60]:
+		_foe(host, Vector2(x, 0))
+	var extra := _foe(host, Vector2(70, 0))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var events := _step(host, 7)
+	assert_eq(_kind(events, SimEvent.ACTION_STARTED)[0].area_shape.range_units, 80.0)
+	assert_eq(host.actor_snapshot(hero).actor.position, Vector2(40, 0))
+	events.append_array(_step(host, 24))
+	assert_eq(host.actor_snapshot(hero).actor.position, Vector2(80, 0))
+	var hits := _kind(events, SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 5)
+	var seen := {}
+	for hit: SimEvent in hits:
+		assert_eq(hit.tick, 12)
+		assert_eq(hit.end_tick, 30)
+		assert_false(seen.has(hit.other_actor.actor_id))
+		seen[hit.other_actor.actor_id] = true
+	assert_lt(host.actor_state(edge).hp(), 10000)
+	for missed: ActorRef in [outside, beyond, extra]:
+		assert_eq(host.actor_state(missed).hp(), 10000)
+	assert_eq(host.request_equipped_weapon_active(hero), IntentRejection.ON_COOLDOWN)
+	host.stop()
+
+
+func test_traversal_requires_one_locked_line_and_is_data_driven() -> void:
+	var variant := V101W2BaseWeaponContent.active_action(&"knuckle_dusters", ValidationResult.new())
+	variant.traverse_line = true
+	assert_true(variant.duplicate_def().validate().is_valid())
+	variant.area_locks_movement = false
+	assert_false(variant.validate().is_valid())
+	variant.area_locks_movement = true
+	variant.area_shape = ImpactShape.circle(Vector2.ZERO, 90.0)
+	assert_false(variant.validate().is_valid())

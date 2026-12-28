@@ -300,7 +300,7 @@ func area_locks_movement(actor: ActorRef) -> bool:
 ## Walk the admitted line segment while the action owns movement.
 func advance_lunges(tick: int, combatants: Dictionary) -> void:
 	for action: ActionInstance in _active.values():
-		var elapsed := tick - action.start_tick + 1
+		var elapsed := tick - action.start_tick + (0 if action.definition.traverse_line else 1)
 		if action.lunge_duration_ticks == 0 or elapsed > action.lunge_duration_ticks:
 			continue
 		var source := _find(action.source, combatants)
@@ -546,7 +546,11 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	action.sequence = _next_sequence
 	_next_sequence += 1
 	action.attempt_id = _attempt_id
-	if action.definition.lunge_ticks > 0:
+	if action.definition.traverse_line:
+		action.lunge_duration_ticks = windup
+		action.lunge_origin = area_shape.center
+		action.lunge_endpoint = area_shape.center + area_shape.facing * area_shape.range_units
+	elif action.definition.lunge_ticks > 0:
 		action.lunge_duration_ticks = mini(windup, ActionTiming.duration_ticks(action.definition.lunge_ticks, speed))
 		action.lunge_origin = source.position
 		# Admit one bounded endpoint along the cast-start ray. Stop outside
@@ -596,9 +600,12 @@ static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combata
 		shape.facing = _aim(source, target, source.facing)
 	if def.area_dash_first_contact:
 		shape.range_units = minf(shape.range_units, source.position.distance_to(target.position) + def.area_dash_target_extra)
+	if def.area_dash_first_contact or def.traverse_line:
 		# Clamp the ray to the actual arena bounds; the published marker and
 		# the traversed endpoint are the very same geometry.
 		var extents := ArenaDefinition.fixture().half_extents if arena_half_extents == Vector2.INF else arena_half_extents
+		if def.traverse_line:
+			extents = (extents - Vector2.ONE * source.radius).max(Vector2.ZERO)
 		for axis: int in 2:
 			var component: float = shape.facing[axis]
 			if absf(component) > CombatConstants.EPS:

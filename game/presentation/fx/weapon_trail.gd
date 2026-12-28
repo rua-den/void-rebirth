@@ -9,7 +9,7 @@ const SAMPLES: int = 14
 const LIFE: float = 0.13
 ## Tip speed in pixels per second below which a strike leaves no ribbon.
 const MIN_SPEED: float = 420.0
-const COLORS: Dictionary = {&"saber": Color("7ee9e2"), &"hammer": Color("f3b55e"), &"claws": Color("ff885c"),
+const COLORS: Dictionary = {&"curved_sword": Color("c28cff"), &"saber": Color("7ee9e2"), &"hammer": Color("f3b55e"), &"claws": Color("ff885c"),
 	&"knuckle_dusters": Color("ffd467"),
 	&"sword": VoidTokens.LANTERN_AMBER, &"gloves": VoidTokens.LANTERN_AMBER, &"dagger": VoidTokens.ENEMY_EYE}
 const _FIST_HALF: float = 7.0
@@ -79,7 +79,7 @@ func _process(delta: float) -> void:
 	var hand: Vector2 = to_here * weapon.global_position
 	var tip: Vector2 = hand
 	if family not in V101W2WeaponVisuals.PAIRED_FAMILIES:
-		tip = to_here * weapon.to_global(Vector2(118.0 if family in [&"sword", &"saber", &"hammer"] else 62.0, 0.0))
+		tip = to_here * weapon.to_global(Vector2(118.0 if family in [&"sword", &"saber", &"curved_sword", &"hammer"] else 62.0, 0.0))
 	var fast: bool = _tips.is_empty() or tip.distance_to(_tips[-1]) > MIN_SPEED * delta
 	if not fast:
 		return
