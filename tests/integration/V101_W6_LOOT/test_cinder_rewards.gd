@@ -82,7 +82,7 @@ func test_real_ember_khan_kill_and_rematch_credit_first_clear_only_once() -> voi
 	assert_true(diag.is_valid(), diag.summary())
 	var saber_seed := -1
 	for seed: int in 1000:
-		var offer := policy.offer_of_quality(Rewards.SILVER, "void_rebirth|chest|1|%d|%s" % [seed, CHEST])
+		var offer := policy.offer_of_quality(Rewards.SILVER, "void_rebirth|chest|1|%d|%s" % [seed, CHEST], &"warrior")
 		if offer.family_id == &"saber":
 			saber_seed = seed
 			break

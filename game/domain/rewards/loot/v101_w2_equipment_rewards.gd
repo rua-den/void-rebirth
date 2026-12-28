@@ -85,7 +85,7 @@ class Policy extends RefCounted:
 		return _slot_total > 0
 
 	func roll(group: StringName, run_seed: int, claim: RewardEntitlementKey,
-			first_ordinary_eligible: bool) -> Offer:
+			first_ordinary_eligible: bool, profession: StringName = &"") -> Offer:
 		var offer := Offer.new()
 		var chance := V101W2EquipmentRewards.drop_chance_bps(group, _frontier_odds)
 		if chance == 0:
@@ -119,15 +119,16 @@ class Policy extends RefCounted:
 				return offer
 		else:
 			offer.quality_id = BRONZE
-		return _pick_item(offer, prefix, first, group == BOSS)
+		return _pick_item(offer, prefix, first, group == BOSS, profession)
 
 	## A promised item of one quality (Milestone Chest): same pool and rolls as a drop, no gate.
-	func offer_of_quality(quality: StringName, prefix: String) -> Offer:
+	func offer_of_quality(quality: StringName, prefix: String, profession: StringName = &"") -> Offer:
 		var offer := Offer.new()
 		offer.quality_id = quality
-		return _pick_item(offer, prefix, false)
+		return _pick_item(offer, prefix, false, false, profession)
 
-	func _pick_item(offer: Offer, prefix: String, first: bool, boss: bool = false) -> Offer:
+	func _pick_item(offer: Offer, prefix: String, first: bool, boss: bool,
+			profession: StringName) -> Offer:
 		# Separate hash lane: weapon gate, quality, family and value tickets
 		# are unaffected. The first ordinary offer is always a weapon.
 		var slot: StringName = &"weapon"
@@ -148,7 +149,7 @@ class Policy extends RefCounted:
 			offer.slot_id = slot
 			offer.template_id = wearable.template_id
 			return offer
-		offer.family_ticket = V101W2EquipmentRewards._uniform(prefix, "family", 1, _total)
+		offer.family_ticket = family_ticket(prefix, profession)
 		offer.family_id = LootRoller.id_for_weight_roll(_families, _weights, offer.family_ticket)
 		var template: V101ItemTemplate = _templates.get(offer.family_id)
 		if template == null or not _resolve_rolls(template, prefix, offer):
@@ -158,6 +159,39 @@ class Policy extends RefCounted:
 		offer.template_id = template.template_id
 		offer.first_ordinary = first
 		return offer
+
+	## Keep the ticket in full-pool coordinates for replay and diagnostics.
+	## Profession selection is independent of slot, rarity and the original family lane.
+	func family_ticket(prefix: String, profession: StringName) -> int:
+		if profession != &"":
+			var lane := V101W2EquipmentRewards._uniform(prefix, "profession", 1, 10)
+			if lane < 1:
+				return -1
+			if lane <= 7:
+				var total := profession_weight(profession)
+				if total > 0:
+					var ticket := V101W2EquipmentRewards._uniform(prefix, "family", 1, total)
+					return full_ticket(profession, ticket)
+		return V101W2EquipmentRewards._uniform(prefix, "family", 1, _total)
+
+	func profession_weight(profession: StringName) -> int:
+		var total := 0
+		for i: int in _families.size():
+			if V101ItemTemplate.is_weapon_family_eligible(_families[i], profession, &"rank_1"):
+				total += _weights[i]
+		return total
+
+	func full_ticket(profession: StringName, ticket: int) -> int:
+		if ticket < 1:
+			return -1
+		var offset := 0
+		for i: int in _families.size():
+			if V101ItemTemplate.is_weapon_family_eligible(_families[i], profession, &"rank_1"):
+				if ticket <= _weights[i]:
+					return offset + ticket
+				ticket -= _weights[i]
+			offset += _weights[i]
+		return -1
 
 	func _resolve_rolls(template: V101ItemTemplate, prefix: String, offer: Offer) -> bool:
 		for rule: ItemRollRule in template.main_roll_rules:

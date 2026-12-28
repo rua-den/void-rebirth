@@ -274,7 +274,10 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 			template_id = rolled.template_id
 		else:
 			var group := V101W2EquipmentRewards.ELITE if elite else V101W2EquipmentRewards.group_for_enemy(enemy)
-			equipment_offer = equipment_policy.roll(group, int(row["run_seed"]), key, first)
+			var profession := &""
+			if not first and area_id != &"area_01" and row.get("rank_id") == "rank_1":
+				profession = StringName(row["class_id"])
+			equipment_offer = equipment_policy.roll(group, int(row["run_seed"]), key, first, profession)
 			if equipment_offer.error != &"" and equipment_offer.error != V101W2EquipmentRewards.ERROR_DRAW_EXHAUSTED:
 				_problem(diag, "batch.loot", "W2 equipment requires a bound enemy group and a valid scoped claim.")
 				return {}
