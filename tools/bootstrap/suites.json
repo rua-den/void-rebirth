@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "suites": [
+    {"id": "V101_FARM_RATES", "scripts": ["tests/unit/V101_FARM_RATES/test_farm_rates.gd"]},
     {
       "id": "F01",
       "scripts": [

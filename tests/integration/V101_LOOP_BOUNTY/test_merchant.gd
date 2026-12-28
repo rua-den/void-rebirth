@@ -194,3 +194,27 @@ func test_empty_wallet_stale_character_and_combat_cannot_buy() -> void:
 	_start(game)
 	assert_false(_command(game, &"merchant", "1:2"))
 	assert_eq(_gold(game), 1000)
+
+
+func test_paid_rotation_at_seven_moves_next_free_stock_to_seventeen_across_areas() -> void:
+	if not _guard():
+		return
+	var game := _boot(30, _rich)
+	assert_true(_command(game, &"draw", ""))
+	for cycle in 7:
+		game._v101.note_farm_cycle(&"area_01", 600)
+	assert_eq(_shop(game).remaining, 3)
+	assert_true(_command(game, &"merchant", "1:-1"))
+	for cycle in 3:
+		game._v101.note_farm_cycle(&"area_02", 600)
+	assert_eq(_shop(game).serial, 2)
+	assert_eq(_shop(game).remaining, 7)
+	assert_true(game._v101.checkpoint_current().succeeded())
+	game = _reopen(game)
+	for cycle in 6:
+		game._v101.note_farm_cycle(&"area_01", 600)
+	assert_eq(_shop(game).remaining, 1)
+	game._v101.note_farm_cycle(&"area_02", 600)
+	assert_eq(_shop(game).serial, 3)
+	assert_eq(_shop(game).remaining, 10)
+	assert_eq(_gold(game), 950)
