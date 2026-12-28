@@ -297,6 +297,26 @@ func stage_salvage_pack(character: StringName, id: StringName, safe_boundary: bo
 	return staged
 
 
+## Run-only admission alternative. No Pack slot is borrowed, even at capacity.
+func stage_filtered(character: StringName, template_id: StringName, main: Array[ItemRolledValue],
+		affixes: Array[ItemRolledValue]) -> V101ProfileItems:
+	if _next_item_counter >= MAX_SAFE_COUNTER:
+		return null
+	var template := _template(template_id)
+	if template == null:
+		return null
+	var equipped: V101ItemInstance = _items.get(equipment(character).get(template.slot_id, &""))
+	if equipped == null or _template(equipped.template_id()).weapon_family_id != template.weapon_family_id:
+		return null
+	var candidate := V101ItemInstance.create(StringName("item_%d" % _next_item_counter), template,
+		&"bronze", template.roll_schema_version, main, affixes, ValidationResult.new())
+	if candidate == null or candidate.score() >= equipped.score():
+		return null
+	var staged := _stage()
+	staged._next_item_counter += 1
+	return staged
+
+
 func stage_gear(character: StringName, id: StringName, operation: StringName,
 		diag: ValidationResult) -> V101ProfileItems:
 	if not diag.is_valid() or not _check_boundary(character, true, diag):

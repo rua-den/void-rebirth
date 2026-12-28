@@ -45,6 +45,9 @@ func test_old_four_area_v4_expands_without_touching_primary() -> void:
 	var profile := _populated()
 	var expected := profile.duplicate(true)
 	profile["save_version"] = 4
+
+	for owner_row: Dictionary in profile.characters.values():
+		owner_row.erase("economy")
 	for record: Dictionary in profile["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)

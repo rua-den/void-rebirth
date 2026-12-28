@@ -5,6 +5,7 @@ extends RefCounted
 ## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4, v5 and v6 in memory
 ## without writing a file. Only v7 is validated for writing.
 
+const Codex = preload("res://game/application/composition/v101_codex.gd")
 const TacticsRules = preload("res://game/controllers/idle/tactics_rules.gd")
 const SAVE_VERSION: int = 7
 const FRONTIER_VERSION: int = 6
@@ -58,7 +59,7 @@ static func new_character(id: String, seed: int) -> Dictionary:
 		"tactical_rules": {"preference": "balanced", "custom_rules": []},
 		"attempt_counter": 0, "run_seed": seed, "reward_claim_ids": [],
 		"first_loot_state": FIRST_LOOT_ELIGIBLE, "wallet": _zero_wallet(),
-		"loop": V101LoopSaveBlocks.default_loop(), "collection": V101LoopSaveBlocks.default_collection()}
+		"economy": Codex.initial(), "loop": V101LoopSaveBlocks.default_loop(), "collection": V101LoopSaveBlocks.default_collection()}
 
 
 ## Trusted authored projection: skill ID -> {class_id:String, active:bool}.
@@ -70,7 +71,7 @@ static func validate(profile: Dictionary, catalog: Dictionary,
 		skill_catalog: Dictionary = {}, check_items: bool = true) -> ValidationResult:
 	var diag := ValidationResult.new()
 	var normalized: Dictionary = SaveWireNumbers.normalize(profile)
-	_validate_envelope(normalized, skill_catalog, diag, SAVE_VERSION)
+	_validate_envelope(normalized, skill_catalog, diag, SAVE_VERSION, catalog)
 	if diag.is_valid() and check_items:
 		V101ItemWireCodec.decode(normalized, catalog, diag)
 	return diag
@@ -96,7 +97,7 @@ static func decode(json_text: String, catalog: Dictionary,
 		_problem(diag, "save_version", "Unsupported profile version.")
 		return {"data": {}, "diagnostics": diag}
 	var previous := int(version) == PREVIOUS_SAVE_VERSION
-	_validate_envelope(normalized, skill_catalog, diag, int(version))
+	_validate_envelope(normalized, skill_catalog, diag, int(version), catalog)
 	var items: V101ProfileItems
 	if diag.is_valid():
 		items = V101ItemWireCodec.decode(normalized, catalog, diag)
@@ -121,6 +122,9 @@ static func decode(json_text: String, catalog: Dictionary,
 		if diag.is_valid():
 			if int(version) < SAVE_VERSION:
 				normalized.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
+				for row: Dictionary in normalized.characters.values():
+					row.economy = Codex.initial()
+					Codex.recover(row, items)
 			normalized["save_version"] = SAVE_VERSION
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
@@ -163,7 +167,7 @@ static func _expand_v4_area_rows(p: Dictionary) -> void:
 
 
 static func _validate_envelope(p: Dictionary, skills: Dictionary,
-		diag: ValidationResult, version: int) -> void:
+		diag: ValidationResult, version: int, catalog: Dictionary) -> void:
 	var allow_known_legacy := version == PREVIOUS_SAVE_VERSION
 	if not _exact_keys(p, ROOT_FIELDS) or not _nonnegative(p.get("save_version")) \
 			or int(p["save_version"]) != version or not _valid_id(p.get("profile_id")):
@@ -198,6 +202,9 @@ static func _validate_envelope(p: Dictionary, skills: Dictionary,
 		if not id is String or not _counter_id(id, int(p["next_character_counter"])) \
 				or not chars[id] is Dictionary:
 			_problem(diag, "characters", "Invalid character identity or counter.")
+			return
+		if version >= SAVE_VERSION and not Codex.valid(chars[id].get("economy"), catalog):
+			_problem(diag, id + ".economy", "Invalid economy history.")
 			return
 		_validate_character(id, chars[id], skills, diag, has_first_loot, has_wallet, version)
 		if not diag.is_valid():
@@ -418,6 +425,8 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		fields.append_array(V4_CHARACTER_FIELDS)
 	if version >= KNOWLEDGE_VERSION:
 		fields.append(CAPSTONE_FIELD)
+	if version >= SAVE_VERSION:
+		fields.append("economy")
 	var expected_size := fields.size() + int(has_first_loot) + int(has_wallet)
 	if (r.size() != expected_size or not fields.all(func(field: String) -> bool: return r.has(field))
 			or not r.get("character_id") is String or r["character_id"] != id

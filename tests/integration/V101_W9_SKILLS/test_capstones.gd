@@ -152,6 +152,9 @@ func test_v4_prior_clear_is_read_only_until_normal_v6_write() -> void:
 	assert_eq(_clear_gearwright(game._v101), Vector2i(3000, 600))
 	var previous := game._v101.snapshot()
 	previous["save_version"] = 4
+
+	for owner_row: Dictionary in previous.characters.values():
+		owner_row.erase("economy")
 	for record: Dictionary in previous["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)
@@ -260,6 +263,9 @@ func test_migrate_spent_and_unspent() -> void:
 			_ok(game, &"learn", MAELSTROM)
 		var previous := game._v101.snapshot()
 		previous["save_version"] = 5
+
+		for owner_row: Dictionary in previous.characters.values():
+			owner_row.erase("economy")
 		for record: Dictionary in previous["item_instances"].values():
 			for key: String in V101ItemWireCodec.GEAR_FIELDS:
 				record.erase(key)

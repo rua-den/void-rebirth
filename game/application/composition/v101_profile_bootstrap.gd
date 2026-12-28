@@ -74,4 +74,5 @@ static func _encode_starters(profile: Dictionary, id: StringName, owner: V101Pro
 		diag: ValidationResult) -> bool:
 	profile.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
 	profile["characters"][String(id)].merge(V101ItemWireCodec.encode_location(owner, id), true)
+	V101ProfileSaveCodec.Codex.recover(profile.characters[String(id)], owner)
 	return diag.is_valid()

@@ -59,6 +59,9 @@ func test_old_five_area_v4_with_cleared_abbey_expands_without_touching_primary()
 	row["skill_points"] = SkillPointLedger.earned_for(50, AttributeAllocation.RANK_1, ["area_04", "area_05"])
 	var expected := profile.duplicate(true)
 	profile["save_version"] = 4
+
+	for owner_row: Dictionary in profile.characters.values():
+		owner_row.erase("economy")
 	for record: Dictionary in profile["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)

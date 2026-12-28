@@ -4,6 +4,10 @@ extends RefCounted
 ## No current-entry activation, simulation loop or alternate save store.
 ## The existing actor is the only live HP authority.
 
+const Codex = preload("res://game/application/composition/v101_codex.gd")
+var _codex_revision := -1
+var _codex_model := {}
+var _filter_summary := ""
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
 const CODE_LAST_PLAYABLE_WEAPON: StringName = &"salvage_last_playable_weapon"
@@ -455,6 +459,41 @@ func protects_last_weapon(id: StringName) -> bool:
 
 
 ## Never publish a removed item or credited wallet before the durable checkpoint.
+func codex_model() -> Dictionary:
+	if not has_selected_playable():
+		return {}
+	if _codex_revision != revision():
+		_codex_model = Codex.project(_stored_row(), _items, _catalog, _filter_summary)
+		_codex_revision = revision()
+	return _codex_model.duplicate(true)
+
+
+func codex_command(operation: StringName, value: String, character: StringName, expected_revision: int,
+		diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, true, diag) or not has_selected_playable() or character != selected_id():
+		return false
+	var candidate := _profile.duplicate(true)
+	var data: Dictionary = candidate.characters[String(character)].economy
+	match operation:
+		&"pin":
+			if not value.is_empty() and not codex_model().pages.any(func(page: Dictionary) -> bool:
+					return page.pinnable and page.id == value):
+				return false
+			data.pin = value
+		&"title":
+			if not Codex.earned(data, value):
+				return false
+			data.title = value
+		&"filter":
+			if value not in ["on", "off"]:
+				return false
+			data.filter = value == "on"
+		_:
+			return false
+	return _commit_menu_update(candidate, _items, expected_revision, diag)
+
+
 func commit_tactics(draft: Dictionary, expected_revision: int, diag: ValidationResult) -> bool:
 	_settle()
 	if not _check_menu(expected_revision, true, diag) or not has_selected_playable():
@@ -609,6 +648,8 @@ func _stage_salvage(id: StringName, expected_character: StringName, safe_boundar
 
 func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
 		expected_revision: int, diag: ValidationResult) -> bool:
+	if staged.next_item_counter() > _items.next_item_counter() and candidate.characters.has(String(selected_id())):
+		Codex.recover(candidate.characters[String(selected_id())], staged)
 	_menu_write_pending = true
 	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
 	_menu_write_pending = false
@@ -710,6 +751,7 @@ func pick_up_floor_loot(floor_ids: Array[int], diag: ValidationResult) -> Dictio
 	var row: Dictionary = candidate["characters"][String(character)]
 	candidate.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
 	row.merge(V101ItemWireCodec.encode_location(owner, character), true)
+	Codex.recover(row, owner)
 	var loop_base := _loop_fields(row)
 	var reached: Array[String] = []
 	for quality: String in qualities:
@@ -1434,6 +1476,13 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 		# Loop writes come after the delta check, so the finished candidate is validated again.
 		# A refused loop write is dropped; the kill rewards are published without it.
 		var accepted := _loop_fields(next_row)
+		for kill: Dictionary in fresh:
+			var key := String(kill["profile_id"])
+			var counters: Dictionary = next_row.economy.kills
+			counters[key] = mini(SaveWireNumbers.MAX_SAFE_INTEGER, int(counters.get(key, 0)) + 1)
+		for receipt: Dictionary in events:
+			if receipt.has("loot_item_instance_id"):
+				Codex.observe(next_row.economy, owner.item(StringName(receipt.loot_item_instance_id)))
 		unlocked = _grant_milestones(next_row, reached + MilestoneRules.transitions(current_row, next_row))
 		BountyService.rewards(next_row, current_row, fresh, events,
 			_lethal_proofs(session, step, player, fresh), step.tick)
@@ -1448,6 +1497,9 @@ func _stage_memory_reward_step(step: StepResult, session: CombatSession, player:
 			diag.merge(changed.diagnostics)
 			return none
 		assert(changed.hp_after == preview.hp_after and changed.new_max_hp == preview.new_max_hp)
+	var filtered := events.filter(func(e: Dictionary) -> bool: return e.loot_status == &"filtered").size()
+	if filtered > 0:
+		_filter_summary = "Auto-salvaged %d · +%d gold · +%d cogs" % [filtered, filtered, filtered]
 	_publish(candidate, owner, _revision + 1)
 	rng.state = draws.state
 	_drop_to_floor(staged.lost_offers, step, events)
@@ -1468,7 +1520,7 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 		"cogs": int(committed_wallet["cogs"]) - int(original_wallet["cogs"])}
 	for draft: Dictionary in receipts:
 		var status := _public_reward_id(draft.get("loot_status"))
-		if status not in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED,
+		if status not in [LootDelivery.STATUS_ADMITTED, LootDelivery.STATUS_REJECTED, &"filtered",
 				LootDelivery.STATUS_NO_DROP, LootDelivery.STATUS_INVALID]:
 			status = LootDelivery.STATUS_INVALID
 		var item_id := _public_reward_id(draft.get("loot_item_instance_id"))
@@ -1478,7 +1530,7 @@ func _memory_reward_events(receipts: Array[Dictionary], candidate: Dictionary,
 		var template_id := &""
 		if status == LootDelivery.STATUS_ADMITTED:
 			template_id = _public_reward_id(wire_item.get("template_id"))
-		elif status == LootDelivery.STATUS_REJECTED:
+		elif status in [LootDelivery.STATUS_REJECTED, &"filtered"]:
 			template_id = _public_reward_id(draft.get("loot_template_id"))
 		var template: V101ItemTemplate = _catalog.get(template_id)
 		if template == null:
@@ -1614,6 +1666,7 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 
 	var old_counter := int(_profile.next_item_counter)
 	var issued: Array[String] = []
+	var filtered := 0
 	var old_items: Dictionary = _profile.item_instances
 	var new_items: Dictionary = candidate.item_instances
 	for id: String in old_items:
@@ -1627,9 +1680,17 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 				or not event.get("loot_item_instance_id", "") is String):
 			return _w2_reward_problem(diag, "receipt", "Receipt identity, origin or award data did not match its source.")
 		var admitted := String(event.get("loot_item_instance_id", ""))
+		if event.get("loot_status") == &"filtered":
+			var expected_id := "item_%d" % (old_counter + issued.size() + filtered)
+			if not previous.economy.filter or not previous.economy.gear.has(event.get("loot_template_id")) \
+					or event.get("filtered_id") != expected_id or not admitted.is_empty() \
+					or event.get("loot_quality_id") != "bronze" or event.get("loot_first_ordinary_offer", true):
+				return _w2_reward_problem(diag, "items", "Invalid automatic salvage receipt.")
+			filtered += 1
+			continue
 		if admitted.is_empty():
 			continue
-		if old_items.has(admitted) or admitted != "item_%d" % (old_counter + issued.size()) or not new_items.has(admitted):
+		if old_items.has(admitted) or admitted != "item_%d" % (old_counter + issued.size() + filtered) or not new_items.has(admitted):
 			return _w2_reward_problem(diag, "items", "A new Pack admission must own the next unique stable ID.")
 		if (event.get("loot_status") != LootDelivery.STATUS_ADMITTED
 				or event.get("loot_template_id") != new_items[admitted].get("template_id")):
@@ -1638,7 +1699,9 @@ func _valid_memory_reward_delta(candidate: Dictionary, selected: String, previou
 	var expected_inventory: Array = previous["inventory"].duplicate()
 	expected_inventory.append_array(issued)
 	if (row["inventory"] != expected_inventory or new_items.size() != old_items.size() + issued.size()
-			or int(candidate.next_item_counter) != old_counter + issued.size()):
+			or int(candidate.next_item_counter) != old_counter + issued.size() + filtered
+			or int(row.wallet.gold) - int(previous.wallet.gold) < filtered
+			or int(row.wallet.cogs) - int(previous.wallet.cogs) < filtered):
 		return _w2_reward_problem(diag, "items", "Only witnessed Pack admissions may advance ownership and IDs.")
 	return true
 

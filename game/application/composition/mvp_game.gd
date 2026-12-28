@@ -422,6 +422,7 @@ func get_read_model() -> Dictionary:
 		model.merge(_v101.menu_projection(), true)
 		model.merge(class_skill_status(), true)
 		if app_state == AppState.MENU and _v101.uses_w2_playtest() and _v101.has_selected_playable():
+			model["codex"] = _v101.codex_model()
 			var plan: Tactics = _tactics.get(_v101.selected_id())
 			var draft: Dictionary = row.tactical_rules.duplicate(true) if plan == null else plan.draft.duplicate(true)
 			if not draft.has("auto"):
@@ -1229,6 +1230,12 @@ func _clear_first_advancement() -> void:
 ## Read-only quote for the shown item of the selected V2 character's unequipped Pack. In the menu
 ## the revision must match exactly. In a run it moves with every kill, so the scope there is the
 ## running character and attempt, and the item still in that Pack.
+func codex_command(operation: StringName, value: String, character: StringName, revision: int) -> bool:
+	if _v101 == null or app_state != AppState.MENU or session.is_running() or _external_checkpoint_busy():
+		return false
+	return _v101.codex_command(operation, value, character, revision, ValidationResult.new())
+
+
 func gear_quote(id: StringName) -> Dictionary:
 	if _v101 == null or app_state != AppState.MENU or session.is_running() or _external_checkpoint_busy():
 		return {}
