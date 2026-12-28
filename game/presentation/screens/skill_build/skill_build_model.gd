@@ -328,6 +328,12 @@ static func _stat_value(stat: Array, value: int) -> String:
 
 static func _pulse_text(upgrade: Dictionary) -> String:
 	var parts := PackedStringArray()
+	if upgrade.has("echo_bps"):
+		parts.append("Second strike deals %s damage without reapplying armor break" % percent(upgrade["echo_bps"]))
+	if upgrade.has("after_zone"):
+		var zone: Dictionary = upgrade["after_zone"]
+		parts.append("%s damage every %s for %s, %s" % [percent(zone["coefficient_bps"][0]),
+			seconds(zone["interval"]), seconds(zone["duration"]), _status_text(zone["statuses"][0], 1)])
 	for key: String in ["pulse_statuses", "first_pulse_statuses"]:
 		for effect: Dictionary in upgrade.get(key, []):
 			var magnitude := "" if effect["magnitude_bps"] == 0 else percent(effect["magnitude_bps"]) + " "

@@ -194,3 +194,13 @@ func test_recovery_event_is_the_clamped_delta_and_two_normals_start_the_chain() 
 		for offset in 4:
 			host.step()
 	assert_eq(player.chain_stacks(14), 1)
+
+
+func test_iron_avalanche_echo_uses_sixty_percent_at_the_original_point() -> void:
+	var action := ClassSkillCompiler.compile(&"brawler", &"brawler_meteor_fist", 1, &"gloves",
+		{"brawler_meteor_fist": 1, "brawler_iron_avalanche": 1}).action
+	_open(action, 50, [FOE_AT], 0)
+	assert_eq(_cast(action), [[22, 0, 507], [42, 0, 304]])
+	assert_eq(action.coefficient_bps, 30000)
+	assert_eq(action.statuses.size(), 1)
+	assert_eq(host.class_resource_amount(hero), 0)

@@ -182,6 +182,7 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	var upgrade := V101SkillCombatCatalog.learned_upgrade(node.skill_id, learned)
 	if not upgrade.is_empty():
 		impacts = upgrade["impacts"]
+		action.echo_bps = upgrade.get("echo_bps", 0)
 		if upgrade.has("radius"):
 			shape.radius = upgrade["radius"]
 		action.recovery_ticks = int(upgrade["end_tick"]) - action.windup_ticks
@@ -200,8 +201,10 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 	action.area_max_targets = definition["max_targets"]
 	action.range_units = action.area_reach_units() if action.area_center_source else definition["cast_range"]
 	action.statuses = _statuses(definition["statuses"], rank)
-	if definition.has("zone"):
-		var zone: Dictionary = definition["zone"]
+	if definition.has("zone") or upgrade.has("after_zone"):
+		var zone: Dictionary = upgrade.get("after_zone", definition.get("zone", {}))
+		if not _is_zone(zone, node.max_rank):
+			return _rejected(INVALID_DEFINITION)
 		action.area_zone_duration_ticks = zone["duration"]
 		action.area_zone_pulse_interval_ticks = zone["interval"]
 		action.area_zone_coefficient_bps = synergy_value(node, zone["coefficient_bps"], rank, equipped_family)

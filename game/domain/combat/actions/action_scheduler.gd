@@ -839,6 +839,10 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 	if multi:
 		release.release_tick = tick
 		release.impact_index = action.next_impact_index
+		if release.impact_index == 1 and release.definition.echo_bps > 0:
+			@warning_ignore("integer_division")
+			release.definition.coefficient_bps = release.definition.coefficient_bps * release.definition.echo_bps / StatRegistry.BPS
+			release.definition.statuses.clear()
 		action.next_impact_index += 1
 		action.released = action.next_impact_index == action.impact_ticks.size()
 		# V101-D52: same frozen geometry, a fresh one-shot schedule for each later impact.

@@ -208,3 +208,19 @@ func test_each_damage_skill_lands_its_hits_in_a_real_host() -> void:
 		var applied: Array = action.statuses.map(func(status: StatusDef) -> StringName: return status.status_id)
 		if id != &"warrior_earthsplitter":  # its 30-tick Stun has lapsed by the end of the cast
 			assert_eq(host.actor_statuses(foe).keys(), applied, String(id))
+
+
+func test_fault_line_leaves_six_slow_pulses_without_refreshing_stun() -> void:
+	var action := ClassSkillCompiler.compile(&"warrior", &"warrior_earthsplitter", 1, &"sword",
+		{"warrior_earthsplitter": 1, "warrior_fault_line": 1}).action
+	_open(action)
+	assert_eq(_cast(action).size(), 1)
+	var ticks: Array[int] = []
+	for step in 165:
+		var result := host.step()
+		for event: SimEvent in result.events:
+			if event.type == SimEvent.ATTACK_HIT and event.action_def_id == action.action_id:
+				ticks.append(event.tick)
+	assert_eq(ticks, [48, 78, 108, 138, 168, 198])
+	assert_eq(host.actor_statuses(foe).keys(), [StatusDef.SLOW])
+	assert_eq(host.class_resource_amount(hero), 0)

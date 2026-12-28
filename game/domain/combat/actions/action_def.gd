@@ -119,6 +119,8 @@ var mastery_splash_primary: bool = false
 var area_zone_statuses: Array[StatusDef] = []
 var first_pulse_statuses: Array[StatusDef] = []
 ## Applies only on the last scheduled contact of an explicit multi-impact plan.
+## Optional second strike using the original area without repeating its debuff.
+var echo_bps: int = 0
 var final_impact_statuses: Array[StatusDef] = []
 
 
@@ -300,6 +302,9 @@ func validate() -> ValidationResult:
 			"Expected a non-zone area normal or a multi-impact melee normal.")
 	if not statuses.is_empty():
 		result.merge(StatusDef.validate_list(statuses, source, "statuses"))
+	if echo_bps != 0 and (echo_bps < 1 or echo_bps > StatRegistry.BPS or area_shape == null
+			or impact_offsets.size() != 2 or area_follows_caster or area_zone_duration_ticks != 0):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "echo_bps", "Echo requires two frozen area impacts.")
 	if not final_impact_statuses.is_empty():
 		result.merge(StatusDef.validate_list(final_impact_statuses, source, "final_impact_statuses"))
 		if impact_offsets.size() < 2 or delivery_kind not in [MELEE, INSTANT]:
@@ -456,5 +461,6 @@ func duplicate_def() -> ActionDef:
 	copy.mastery_splash_primary = mastery_splash_primary
 	copy.area_zone_statuses = StatusDef.copy_list(area_zone_statuses)
 	copy.first_pulse_statuses = StatusDef.copy_list(first_pulse_statuses)
+	copy.echo_bps = echo_bps
 	copy.final_impact_statuses = StatusDef.copy_list(final_impact_statuses)
 	return copy

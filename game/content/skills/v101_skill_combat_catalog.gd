@@ -25,6 +25,11 @@ const SYNERGY_BPS: int = 11500
 
 ## Active skill ID -> one live capstone and its changes to that active.
 const UPGRADES: Dictionary = {
+	&"warrior_earthsplitter": {"id": &"warrior_fault_line", "after_zone": {
+		"duration": 180, "interval": 30, "coefficient_bps": [2000, 2000, 2000, 2000, 2000],
+		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": 4000, "duration_ticks": 45}]}},
+	&"brawler_meteor_fist": {"id": &"brawler_iron_avalanche", "additional_impacts": [42],
+		"echo_bps": 6000, "end_tick": 54},
 	&"archer_trap": {"id": &"archer_barbed_trap", "pulse_statuses": [
 		{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 1500, "duration_ticks": 120}]},
 	&"wizard_glyph_of_binding": {"id": &"wizard_grand_grimoire", "radius": 100.0,
