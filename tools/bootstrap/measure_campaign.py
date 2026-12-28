@@ -18,7 +18,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New evidence directory (outside the repo or under artifacts/)")
     parser.add_argument("--engine", help="Optional path to the pinned Godot binary")
-    parser.add_argument("--area", type=int, choices=(3, 4, 5, 6), default=4)
+    parser.add_argument("--area", type=int, choices=(3, 4, 5, 6, 7, 8), default=4)
     parser.add_argument("--jobs", nargs="+", choices=JOBS, default=JOBS)
     parser.add_argument("--levels", nargs="+", type=int)
     parser.add_argument("--seeds", nargs="+", type=int, default=[11, 23])
@@ -32,7 +32,10 @@ def main() -> None:
         parser.error("--gear cinder applies to Area05; --gear abbey applies to Area06.")
     if args.area == 3 and args.jobs != ["warrior"]:
         parser.error("The unpromoted Quarry comparison uses --jobs warrior.")
-    levels = args.levels or ({3: [30], 4: [30, 40], 5: [40, 50], 6: [50, 60]}[args.area])
+    levels = args.levels or ({3: [30], 4: [30, 40], 5: [40, 50], 6: [50, 60],
+                              7: [60, 70], 8: [70, 80]}[args.area])
+    if args.area >= 7 and any(not (args.area - 1) * 10 <= level <= 80 for level in levels):
+        parser.error("Late campaign entry must meet the area gate and the Rank I cap.")
     run = Run(output)
     try:
         run.preflight(args.engine)
