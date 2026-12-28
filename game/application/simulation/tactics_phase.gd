@@ -74,7 +74,7 @@ static func _reason(scheduler: ActionScheduler, tick: int, def: ActionDef, sourc
 		return "cooldown"
 	if def.resource_cost > 0 and scheduler.resource_amount(source.actor()) < def.resource_cost:
 		return "resource"
-	if ClassAutoCastPolicy.pick_target(def, source, foe, [], haste) == null:
+	if ClassAutoCastPolicy.pick_target(def, source, foe, [foe], haste, tick) == null:
 		return "active" if def.delivery_kind == ActionDef.SELF else "out of reach"
 	return ""
 

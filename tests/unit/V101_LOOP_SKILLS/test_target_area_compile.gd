@@ -62,7 +62,7 @@ func test_invalid_placement_and_zone_data_are_rejected() -> void:
 
 
 func test_every_ranged_or_assassin_skill_compiles_at_every_rank() -> void:
-	var expected: Dictionary = {&"wizard": 9, &"archer": 9, &"assassin": 6}
+	var expected: Dictionary = {&"wizard": 9, &"archer": 9, &"assassin": 9}
 	for profession: StringName in expected:
 		var count := 0
 		for id: StringName in V101SkillCombatCatalog.DEFINITIONS:

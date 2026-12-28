@@ -358,3 +358,71 @@ func test_the_reward_producer_accepts_only_the_rows_own_rank_and_cap() -> void:
 	assert_true(stage.call("rank_1", base_table).is_empty())
 	assert_true(stage.call("base", rank_table).is_empty())
 	assert_true(stage.call("rank_2", rank_table).is_empty())
+
+
+const Rules = preload("res://game/controllers/idle/tactics_rules.gd")
+const Evaluator = preload("res://game/controllers/idle/tactics_evaluator.gd")
+
+
+func test_tactics_retarget_hold_and_fallback_use_one_snapshot() -> void:
+	var config := {"auto": true, "preference": "balanced", "custom_rules": [
+		{"id": "r1", "enabled": true, "when": [Rules.clause("target_is", "any")],
+			"then": Rules.clause("retarget", "boss_first")},
+		{"id": "r2", "enabled": true, "when": [Rules.clause("target_is", "boss"),
+			Rules.clause("self_hp_below", 30)], "then": Rules.clause("hold", "class_1")},
+		{"id": "r3", "enabled": true, "when": [Rules.clause("enemies_within", 100, 3),
+			Rules.clause("slot_ready", "class_2")], "then": Rules.clause("cast", "class_2")}]}
+	assert_true(Rules.valid(config, true))
+	var snap := {"hp": 29, "max_hp": 100, "foes": [], "current": 1, "reach": 100}
+	for id: int in [3, 2, 1]:
+		snap.foes.append({"id": id, "eligible": true, "distance": 40, "boss": id != 1,
+			"blocks": {"class_1": "", "class_2": "", "weapon": ""}})
+	var before := snap.duplicate(true)
+	var choice := Evaluator.evaluate(config, snap)
+	assert_eq([choice.target, choice.cast, choice.held, choice.first, choice.fallback],
+		[2, "class_2", ["class_1"], "r1", false])
+	assert_eq(Evaluator.evaluate(config, snap), choice)
+	assert_eq(snap, before)
+	snap.foes[1].blocks.erase("class_2")
+	choice = Evaluator.evaluate(config, snap)
+	assert_true(choice.fallback)
+	assert_eq(choice.cast, "weapon")
+	snap.hp = 30
+	assert_eq(Evaluator.evaluate(config, snap).cast, "class_1")
+	config.auto = false
+	assert_eq(Evaluator.evaluate(config, snap).target, 0)
+	config.auto = true
+	snap.hp = 0
+	assert_eq(Evaluator.evaluate(config, snap).cast, "")
+	var rows: Array = config.custom_rules
+	rows[0].id = "r2"
+	assert_false(Rules.valid(config, true))
+	rows[0].id = "r1"
+	rows[1].when[1].pct = 31
+	assert_false(Rules.valid(config, true))
+	rows[1].when[1].pct = 30
+	rows[1].then.expression = "invalid"
+	assert_false(Rules.valid(config, true))
+
+
+func test_tactics_draft_rejects_stale_commands_and_is_session_only() -> void:
+	if not _guard():
+		return
+	var game := _promote(&"warrior")
+	var id := game._v101.selected_id()
+	var revision := game._v101.revision()
+	var saved := game._v101.snapshot()
+	var draft := {"auto": true, "preference": "aggressive", "custom_rules": Rules.defaults("warrior")}
+	assert_false(game.apply_tactics(id, revision - 1, draft))
+	assert_false(game.apply_tactics(&"char_99", revision, draft))
+	assert_true(game.apply_tactics(id, revision, draft))
+	draft.custom_rules.clear()
+	assert_false(game.get_read_model().tactics.draft.custom_rules.is_empty())
+	assert_eq(game._v101.snapshot(), saved)
+	if not _start(game):
+		return
+	assert_false(game.apply_tactics(id, revision, draft))
+	assert_true(_step_until(game, func() -> bool: return game._tactics[id].decision_tick >= 0, 600))
+	assert_eq(game._tactics[id].decision_tick % 6, game._player.actor_id % 6)
+	game = _reopen()
+	assert_true(game.get_read_model().tactics.draft.custom_rules.is_empty())
