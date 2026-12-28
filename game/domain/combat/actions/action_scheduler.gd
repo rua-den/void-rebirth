@@ -306,6 +306,15 @@ func advance_lunges(tick: int, combatants: Dictionary) -> void:
 		var source := _find(action.source, combatants)
 		if source == null or not source.is_alive():
 			continue
+		if action.definition.traverse_line and elapsed == action.lunge_duration_ticks:
+			var line := action.area_telegraph.get_shape()
+			var reach := _landing_range(line, source, combatants)
+			if reach < line.range_units:
+				if reach <= CombatConstants.EPS:
+					action.area_telegraph.cancel()
+					continue
+				action.area_telegraph.shorten_line(reach)
+				action.lunge_endpoint = line.center + line.facing * reach
 		source.position = action.lunge_origin.lerp(action.lunge_endpoint, float(elapsed) / action.lunge_duration_ticks)
 		source.update_facing(action.lunge_origin.direction_to(action.lunge_endpoint))
 
@@ -504,6 +513,10 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 			return IntentRejection.INVALID_PAYLOAD
 		area_shape = (frozen_area_shape(action.definition, source, target, _arena_half_extents)
 			if action.definition.area_shape != null else ImpactShape.circle(source.position, action.definition.projectile_warning_radius))
+		if action.definition.traverse_line:
+			area_shape.range_units = _landing_range(area_shape, source, combatants)
+			if area_shape.range_units <= CombatConstants.EPS:
+				return IntentRejection.OUT_OF_REACH
 		if action.definition.area_blink_offset > 0.0:
 			area_shape.center = _blink_destination(action.definition, source, target, tick + windup)
 		if area_shape.kind == ImpactShape.Kind.OUTSIDE_RECT:
@@ -585,6 +598,30 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		groups[action.definition.cooldown_group] = tick + cooldown
 		_cooldowns[action.source.actor_id] = groups
 	return &""
+
+
+## Crossing bodies is allowed. Project each occupied interval onto the cast
+## ray and walk its far endpoint back through overlapping intervals. Results
+## do not depend on registration order, including when several bodies overlap.
+static func _landing_range(line: ImpactShape, source: Combatant, combatants: Dictionary) -> float:
+	var reach := line.range_units
+	for pass_index in combatants.size():
+		var previous := reach
+		for other: Combatant in combatants.values():
+			if other == source or not other.is_alive():
+				continue
+			var delta := other.position - line.center
+			var radius := source.radius + other.radius
+			var across := delta.cross(line.facing)
+			if absf(across) >= radius:
+				continue
+			var along := delta.dot(line.facing)
+			var half := sqrt(radius * radius - across * across)
+			if reach > along - half and reach < along + half:
+				reach = maxf(0.0, along - half)
+		if reach == previous or reach == 0.0:
+			break
+	return reach
 
 
 ## The world shape an area action freezes when it starts now at `target`. The accepted start and

@@ -460,10 +460,10 @@ func test_spinning_dash_traverses_clipped_line_before_one_capped_impact() -> voi
 	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target))
 	var edge := _foe(host, Vector2(25, 15))
 	var outside := _foe(host, Vector2(25, 15.1))
-	var beyond := _foe(host, Vector2(81, 0))
-	for x: int in [40, 50, 60]:
+	var beyond := _foe(host, Vector2(81, 25))
+	for x: int in [35, 40, 45]:
 		_foe(host, Vector2(x, 0))
-	var extra := _foe(host, Vector2(70, 0))
+	var extra := _foe(host, Vector2(50, 0))
 	assert_eq(host.request_equipped_weapon_active(hero), &"")
 	var events := _step(host, 7)
 	assert_eq(_kind(events, SimEvent.ACTION_STARTED)[0].area_shape.range_units, 80.0)
@@ -494,3 +494,36 @@ func test_traversal_requires_one_locked_line_and_is_data_driven() -> void:
 	variant.area_locks_movement = true
 	variant.area_shape = ImpactShape.circle(Vector2.ZERO, 90.0)
 	assert_false(variant.validate().is_valid())
+
+func test_spinning_dash_lands_before_overlapping_bodies_in_either_order() -> void:
+	for xs: Array in [[81, 69], [69, 81]]:
+		var host := SimulationHost.new()
+		assert_true(host.start(1, ValidationResult.new(), 23, HERO, true, Vector2(92, 100)))
+		var hero := _hero(host, &"curved_sword")
+		var target := _foe(host, Vector2(20, 0))
+		for x: int in xs:
+			_foe(host, Vector2(x, 0))
+		assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target))
+		assert_eq(host.request_equipped_weapon_active(hero), &"")
+		var events := _step(host, 15)
+		assert_eq(_kind(events, SimEvent.ACTION_STARTED)[0].area_shape.range_units, 45.0)
+		assert_eq(host.actor_snapshot(hero).actor.position, Vector2(45, 0))
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 1)
+		host.stop()
+
+
+func test_newly_occupied_landing_also_shortens_damage_line() -> void:
+	var host := SimulationHost.new()
+	assert_true(host.start(1, ValidationResult.new(), 23, HERO, true, Vector2(92, 100)))
+	var hero := _hero(host, &"curved_sword")
+	var target := _foe(host, Vector2(20, 0))
+	var mover := _foe(host, Vector2(72, 60))
+	assert_true(host.acquire_target(hero, TargetPolicy.any()).equals(target))
+	assert_eq(host.request_equipped_weapon_active(hero), &"")
+	var events := _step(host, 6)
+	host._find(mover).position = Vector2(72, 0)
+	events.append_array(_step(host, 10))
+	assert_eq(host.actor_snapshot(hero).actor.position, Vector2(48, 0))
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 1)
+	assert_eq(host.actor_state(mover).hp(), 10000)
+	host.stop()

@@ -73,6 +73,13 @@ func query_targets(candidates: Array, source_team: int, max_targets: int, genera
 func get_identity() -> StringName:
 	return _identity
 
+## A newly occupied dash landing may only shorten the original segment.
+func shorten_line(distance: float) -> void:
+	if not _emitted and not _canceled and _shape.kind == ImpactShape.Kind.LINE \
+			and distance > 0.0 and distance < _shape.range_units:
+		_shape.range_units = distance
+
+
 func get_shape() -> ImpactShape:
 	return _shape.duplicate_shape()
 
