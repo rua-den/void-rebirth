@@ -2155,6 +2155,10 @@ func close_away() -> SaveResult:
 	_settle()
 	if offline == null or not has_selected_playable() or _menu_write_pending or _rank1_transaction_active:
 		return checkpoint_current()
+	# A passive open without measured rates must preserve legacy bytes until first mutation.
+	if _revision == _loaded_revision and _closed_receipt_prefix == 0 and _stored_row().offline.source.is_empty():
+		offline.interrupt()
+		return checkpoint_current()
 	if not _profile.offline_clock.active:
 		var unchanged := SaveResult.new()
 		unchanged.status = SaveResult.STATUS_OK
