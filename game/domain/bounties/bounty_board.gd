@@ -108,7 +108,7 @@ static func _advance(entry: Dictionary, event: Dictionary) -> int:
 			return progress + int(here)
 		["swift_cycle", "farm_cycle"]:
 			return progress + int(here and int(event["ticks"]) <= int(params["seconds"]) * 60)
-		["salvager", "salvage"]:
+		["refiner", "enhance"], ["salvager", "salvage"]:
 			return progress + 1
 	return progress
 

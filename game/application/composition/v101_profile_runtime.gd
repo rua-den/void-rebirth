@@ -1925,12 +1925,20 @@ func _publish_loop(candidate: Dictionary) -> bool:
 
 
 ## Fills an empty board before a run, so progress counts from the first kill.
+func _refinable() -> bool:
+	for id: Variant in inventory_ids() + equipped_items().values():
+		var gear := item(StringName(id))
+		if gear != null and gear.enhancement < gear.cap():
+			return true
+	return false
+
+
 func draw_bounties() -> void:
 	if not _loop_writable() or not has_selected_playable():
 		return
 	var candidate := _profile.duplicate(true)
 	var row: Dictionary = candidate["characters"][String(selected_id())]
-	if BountyService.refill(row, weapon_family()):
+	if BountyService.refill(row, weapon_family(), _refinable()):
 		_publish_loop(candidate)
 
 
@@ -1958,7 +1966,7 @@ func auto_claim_bounties() -> void:
 		return
 	for bounty_id: String in BountyService.claimable(_stored_row()):
 		var candidate := _profile.duplicate(true)
-		var events := BountyService.claim(candidate["characters"][String(selected_id())], bounty_id, weapon_family())
+		var events := BountyService.claim(candidate["characters"][String(selected_id())], bounty_id, weapon_family(), _refinable())
 		if not events.is_empty() and _publish_loop(candidate):
 			_announce_loop(events)
 	queue_first_clear_chests()
@@ -1984,11 +1992,11 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 			# An older profile can already qualify. Seed once in the same durable board command.
 			var serial := int(row.economy.merchant.serial)
 			Merchant.ensure(row, expected_character, _catalog)
-			var drew := BountyService.draws_cards(row) and BountyService.refill(row, weapon_family())
+			var drew := BountyService.draws_cards(row) and BountyService.refill(row, weapon_family(), _refinable())
 			if not drew and serial == row.economy.merchant.serial:
 				return true
 		&"claim":
-			events = BountyService.claim(row, id, weapon_family())
+			events = BountyService.claim(row, id, weapon_family(), _refinable())
 			if events.is_empty():
 				return _bounty_issue(diag, "That bounty cannot be claimed.")
 		&"reroll":
@@ -1996,7 +2004,7 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 			var stock: Dictionary = row.economy.merchant
 			if stock.tokens == 0 and gold < BountyBoard.REROLL_GOLD:
 				return _bounty_issue(diag, "A reroll costs %d gold." % BountyBoard.REROLL_GOLD)
-			if not BountyService.draws_cards(row) or not BountyBoard.reroll(block, id, BountyService.facts(row, weapon_family())):
+			if not BountyService.draws_cards(row) or not BountyBoard.reroll(block, id, BountyService.facts(row, weapon_family(), _refinable())):
 				return _bounty_issue(diag, "Only an unfinished bounty can be rerolled.")
 			if stock.tokens > 0:
 				stock.tokens -= 1

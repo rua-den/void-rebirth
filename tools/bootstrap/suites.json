@@ -343,7 +343,8 @@
       "scripts": [
         "tests/integration/V101_W2_BASE/test_v101_pack_salvage.gd",
         "tests/integration/V101_W2_BASE/test_v101_pack_salvage_ui.gd",
-        "tests/unit/V101_LOOP_GEAR/test_pack_gear.gd"
+        "tests/unit/V101_LOOP_GEAR/test_pack_gear.gd",
+        "tests/unit/V101_LOOP_GEAR/test_codex.gd"
       ],
       "required_cases": {
         "tests/unit/V101_LOOP_GEAR/test_pack_gear.gd": ["test_quote_selection_cancel_confirm_and_protection"],
@@ -748,6 +749,7 @@
     {
       "id": "V101_LOOP_BOUNTY",
       "scripts": [
+        "tests/integration/V101_LOOP_BOUNTY/test_merchant.gd",
         "tests/integration/V101_LOOP_BOUNTY/test_bounty_input.gd",
         "tests/integration/V101_LOOP_BOUNTY/test_bounty_runtime.gd",
         "tests/integration/V101_LOOP_BOUNTY/test_bounty_screen.gd",

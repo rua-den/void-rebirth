@@ -9,6 +9,7 @@ const TEMPLATES: Dictionary = {
 	"hunt_archetype": {"minutes": 6, "weight": 10}, "hunt_area": {"minutes": 7, "weight": 10},
 	"boss_slayer": {"minutes": 6, "weight": 15}, "unbroken": {"minutes": 5, "weight": 10},
 	"swift_cycle": {"minutes": 5, "weight": 10}, "farm_cycles": {"minutes": 6, "weight": 10},
+	"refiner": {"minutes": 4, "weight": 10},
 	"salvager": {"minutes": 4, "weight": 10}, "mastery_drill": {"minutes": 7, "weight": 10},
 	"experience": {"minutes": 6, "weight": 10}, "prospector": {"minutes": 6, "weight": 10},
 	"armory_trial": {"minutes": 8, "weight": 10}, "skill_finisher": {"minutes": 6, "weight": 10},
@@ -70,6 +71,8 @@ static func offer(template: String, area: Dictionary, facts: Dictionary,
 			return _offer(1, {"seconds": SWIFT_SECONDS}) if cleared else {}
 		"farm_cycles":
 			return _offer(5) if cleared else {}
+		"refiner":
+			return _offer(2) if facts.get("refinable", false) else {}
 		"salvager":
 			return _offer(3 + half_band)
 		"mastery_drill":

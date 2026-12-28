@@ -9,7 +9,7 @@ static func build(row: Dictionary, catalog: WorldCatalog, cleared: Callable, tab
 	var level := int(row.get("level", 1))
 	var exp := int(row.get("exp", 0))
 	var rank := StringName(row.get("rank_id", AttributeAllocation.BASE))
-	return {"xp_total_x100": _xp_to_reach(table, 1, level) + exp,
+	return {"pin": row.get("economy", {}).get("pin", ""), "xp_total_x100": _xp_to_reach(table, 1, level) + exp,
 		"level": _next_level(row, table), "mastery": _next_mastery(row, family),
 		"area_gate": _next_gate(catalog, cleared, level, exp, rank, table),
 		"attribute_points": int(row.get("unspent_attribute_points", 0)),
