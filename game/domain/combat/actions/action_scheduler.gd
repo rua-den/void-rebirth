@@ -578,7 +578,8 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 		action.source_damage_effects.append(source.equipped_condition.duplicate_effect())
 	for effect: ConditionalSkillEffect in source.conditional_effects:
 		if effect.kind not in [ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED,
-				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED, ConditionalSkillEffect.Kind.LOW_HP_RECOVERY]:
+				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED, ConditionalSkillEffect.Kind.LOW_HP_RECOVERY,
+				ConditionalSkillEffect.Kind.NORMAL_STUN]:
 			action.source_damage_effects.append(effect.duplicate_effect())
 	if action.definition.category == ActionDef.NORMAL:
 		var stamp := source.state.mastery_combat_stamp()

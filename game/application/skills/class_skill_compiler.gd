@@ -121,6 +121,19 @@ static func _passive(node: SkillNodeDef, definition: Dictionary, rank: int) -> C
 	var values: Variant = definition.get("values")
 	if not _is_ranked(values, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
+	if definition.has("stun_ticks"):
+		if definition.size() != 3 or not _is_ranked(definition["stun_ticks"], node.max_rank):
+			return _rejected(INVALID_DEFINITION)
+		var proc := ConditionalSkillEffect.new()
+		proc.kind = ConditionalSkillEffect.Kind.NORMAL_STUN
+		proc.source_id = node.skill_id
+		proc.normal_count = values[rank - 1]
+		proc.stun_ticks = definition["stun_ticks"][rank - 1]
+		if not proc.validate().is_valid():
+			return _rejected(INVALID_DEFINITION)
+		var trigger := Compiled.new()
+		trigger.conditions.append(proc)
+		return trigger
 	if definition.has("timed_regen"):
 		if definition.size() != 3 or not definition["timed_regen"] is StringName \
 				or definition["timed_regen"] != V101SkillCatalog.resource_id(node.class_id) \

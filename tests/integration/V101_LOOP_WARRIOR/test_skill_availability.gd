@@ -8,7 +8,7 @@ func test_unavailable_skills_and_professions_keep_their_points() -> void:
 		return
 	var game := _build(60, {}, [])
 	var before := _durable(game)
-	assert_eq(_command(game, &"learn", &"warrior_tremor").reason, SkillLoadoutTransaction.NOT_AVAILABLE)
+	assert_eq(_command(game, &"learn", &"warrior_tremor").reason, SkillPointLedger.BRANCH_SP_TOO_LOW)
 	assert_eq(_durable(game), before)
 	assert_eq(_command(game, &"learn", &"warrior_endless_rampage").reason,
 		SkillLoadoutTransaction.CAPSTONE_UNAVAILABLE)

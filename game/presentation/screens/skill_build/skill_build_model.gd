@@ -297,6 +297,8 @@ static func _rank_count(row: Dictionary) -> int:
 
 ## The one number that grows with rank: passive value, damage coefficient or Haste.
 static func _ranked_value(row: Dictionary, rank: int) -> String:
+	if row.has("stun_ticks"):
+		return "Stun for %s every %d landed normal attacks" % [seconds(row["stun_ticks"][rank - 1]), row["values"][rank - 1]]
 	if row.has("timed_regen"):
 		return "+%s timed %s regeneration" % [percent(row["values"][rank - 1]), String(row["timed_regen"]).capitalize()]
 	if row.has("condition"):
@@ -367,6 +369,8 @@ static func _condition_text(row: Dictionary, rank: int) -> String:
 
 
 static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
+	if row.has("stun_ticks"):
+		return "Stun for %s every %d landed normal attacks" % [seconds(row["stun_ticks"][rank - 1]), row["values"][rank - 1]]
 	if row.has("timed_regen"):
 		return "+%s timed %s regeneration" % [percent(row["values"][rank - 1]), String(row["timed_regen"]).capitalize()]
 	if row.has("condition"):

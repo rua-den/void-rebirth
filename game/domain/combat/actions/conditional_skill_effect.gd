@@ -3,12 +3,14 @@ extends RefCounted
 ## One conditional passive from a skill or equipped weapon. Input state belongs to the caller's
 ## current action start or contact. Evaluation has no clock, writes or side effects.
 
-enum Kind { MISSING_HP_ATTACK_SPEED, TARGET_MIN_DISTANCE, TARGET_ANY_STATUS, TARGET_MAX_HP, TARGET_LARGE_OR_BOSS, TARGET_REAR, NORMAL_CHAIN_SPEED, LOW_HP_RECOVERY }
+enum Kind { MISSING_HP_ATTACK_SPEED, TARGET_MIN_DISTANCE, TARGET_ANY_STATUS, TARGET_MAX_HP, TARGET_LARGE_OR_BOSS, TARGET_REAR, NORMAL_CHAIN_SPEED, LOW_HP_RECOVERY, NORMAL_STUN }
 
 var source_id: StringName = &""
 var kind: Kind
 var value_bps: int
 var threshold_bps: int
+var normal_count: int
+var stun_ticks: int
 var distance_units: float
 var status_ids: Array[StringName] = []
 
@@ -18,10 +20,13 @@ func validate() -> ValidationResult:
 	var source := String(source_id)
 	if source_id == &"":
 		result.add(ValidationResult.CODE_EMPTY_ID, source, "source_id", "Skill source is required.")
-	if value_bps <= 0 or value_bps > StatRegistry.MAX_PERCENT_BPS:
+	if kind != Kind.NORMAL_STUN and (normal_count != 0 or stun_ticks != 0 or value_bps <= 0 or value_bps > StatRegistry.MAX_PERCENT_BPS):
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "value_bps", "Bonus outside basis-point bounds.")
 	var valid_shape := false
 	match kind:
+		Kind.NORMAL_STUN:
+			valid_shape = normal_count > 0 and normal_count <= 60 and stun_ticks > 0 and stun_ticks <= 60 \
+				and value_bps == 0 and threshold_bps == 0 and distance_units == 0.0 and status_ids.is_empty()
 		Kind.TARGET_LARGE_OR_BOSS, Kind.TARGET_REAR, Kind.NORMAL_CHAIN_SPEED:
 			valid_shape = threshold_bps == 0 and distance_units == 0.0 and status_ids.is_empty()
 		Kind.MISSING_HP_ATTACK_SPEED, Kind.TARGET_MAX_HP, Kind.LOW_HP_RECOVERY:
@@ -44,6 +49,8 @@ func validate() -> ValidationResult:
 func duplicate_effect() -> ConditionalSkillEffect:
 	var copy := ConditionalSkillEffect.new()
 	copy.source_id = source_id
+	copy.normal_count = normal_count
+	copy.stun_ticks = stun_ticks
 	copy.kind = kind
 	copy.value_bps = value_bps
 	copy.threshold_bps = threshold_bps

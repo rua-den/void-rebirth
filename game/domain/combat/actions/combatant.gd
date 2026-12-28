@@ -46,6 +46,8 @@ var target: ActorRef = ActorRef.none()
 # not give the actor another recovery charge.
 var _chain_family: StringName
 var _chain_sequence := -1
+var _stun_sequence := -1
+var _stun_progress := 0
 var _chain_tick := -61
 var _chain_stacks := 0
 var _recovery_ready := 0
@@ -55,6 +57,8 @@ func bind_chain_family(family: StringName) -> void:
 	if _chain_family != family:
 		_chain_family = family
 		_chain_sequence = -1
+		_stun_sequence = -1
+		_stun_progress = 0
 		_chain_tick = -61
 		_chain_stacks = 0
 
@@ -65,6 +69,19 @@ func note_normal_contact(tick: int, sequence: int, family: StringName) -> void:
 	_chain_stacks = mini(5, _chain_stacks + 1) if tick - _chain_tick <= 60 else 0
 	_chain_tick = tick
 	_chain_sequence = sequence
+
+
+func normal_stun(sequence: int, family: StringName) -> StatusDef:
+	if family != _chain_family or sequence <= _stun_sequence:
+		return null
+	for effect: ConditionalSkillEffect in conditional_effects:
+		if effect.kind == ConditionalSkillEffect.Kind.NORMAL_STUN:
+			_stun_sequence = sequence
+			_stun_progress += 1
+			if _stun_progress >= effect.normal_count:
+				_stun_progress = 0
+				return StatusDef.create(StatusDef.STUN, 0, effect.stun_ticks)
+	return null
 
 
 func chain_stacks(tick: int) -> int:

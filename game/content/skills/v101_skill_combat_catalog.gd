@@ -49,6 +49,9 @@ const UPGRADES: Dictionary = {
 }
 
 const DEFINITIONS: Dictionary = {
+	&"warrior_tremor": {
+		"type": PASSIVE, "values": [6, 6, 5, 5, 4], "stun_ticks": [15, 18, 15, 18, 18],
+	},
 	&"warrior_war_cry": {
 		"type": ACTION, "delivery": SELF_DELIVERY, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"impacts": [4], "end_tick": 16,

@@ -152,7 +152,7 @@ func test_rejections_have_stable_reasons() -> void:
 	for class_id: StringName in [&"base", &"archer", &""]:
 		_assert_rejected(ClassSkillCompiler.compile(class_id, &"warrior_whirl", 1, &"sword"),
 			ClassSkillCompiler.WRONG_CLASS)
-	for id: StringName in [&"warrior_iron_will", &"warrior_tremor",
+	for id: StringName in [&"warrior_iron_will",
 			&"warrior_maelstrom", &"warrior_endless_rampage"]:
 		_assert_rejected(_compile(id), ClassSkillCompiler.NO_COMBAT_DEFINITION)
 	for rank: int in [-1, 0, 6]:
@@ -224,3 +224,22 @@ func test_fault_line_leaves_six_slow_pulses_without_refreshing_stun() -> void:
 	assert_eq(ticks, [48, 78, 108, 138, 168, 198])
 	assert_eq(host.actor_statuses(foe).keys(), [StatusDef.SLOW])
 	assert_eq(host.class_resource_amount(hero), 0)
+
+
+func test_tremor_counts_distinct_normals_and_resets_on_swap() -> void:
+	for rank in range(1, 6):
+		var actor := Combatant.new()
+		actor.bind_chain_family(&"hammer")
+		actor.conditional_effects.append_array(_compile(&"warrior_tremor", rank).conditions)
+		var count: int = [6, 6, 5, 5, 4][rank - 1]
+		for i in range(1, count):
+			assert_null(actor.normal_stun(i, &"hammer"))
+			assert_null(actor.normal_stun(i, &"hammer"))
+		var stun := actor.normal_stun(count, &"hammer")
+		assert_eq(stun.status_id, StatusDef.STUN)
+		assert_eq(stun.duration_ticks, [15, 18, 15, 18, 18][rank - 1])
+		assert_null(actor.normal_stun(count, &"hammer"))
+		assert_null(actor.normal_stun(count + 1, &"hammer"))
+		actor.bind_chain_family(&"sword")
+		for i in range(1, count):
+			assert_null(actor.normal_stun(count + 1 + i, &"sword"))
