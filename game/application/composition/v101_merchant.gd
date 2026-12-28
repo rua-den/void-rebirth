@@ -93,7 +93,7 @@ static func _rotate(row: Dictionary, character: StringName, catalog: Dictionary)
 			stock.offers.append({"sold": false})
 			continue
 		var prefix := "merchant|1|%s|%d|%d|%d" % [character, int(row.run_seed), int(stock.serial), slot]
-		var quality := &"silver" if slot == 0 and prefix.hash() % 4 == 0 else &"bronze"
+		var quality := &"silver" if slot == 0 and V101W2EquipmentRewards._uniform(prefix, "quality", 1, 4) == 1 else &"bronze"
 		var payload := {}
 		if policy != null:
 			for attempt: int in 64:

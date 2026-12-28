@@ -8,6 +8,7 @@ const Codex = preload("res://game/application/composition/v101_codex.gd")
 var _codex_revision := -1
 var _codex_model := {}
 var _filter_summary := ""
+const Merchant := preload("res://game/application/composition/v101_merchant.gd")
 const _SalvagePayouts := preload("res://game/domain/inventory/storage/v101_salvage_payouts.gd")
 const _SALVAGE_WALLET_LIMIT: int = SaveWireNumbers.MAX_SAFE_INTEGER
 const CODE_LAST_PLAYABLE_WEAPON: StringName = &"salvage_last_playable_weapon"
@@ -1828,6 +1829,8 @@ func note_conquest_completion(attempt_id: int, wave: int,
 	state = WorldProgressionState.from_wire_snapshot(world, catalog)
 	if state == null or not state.rank_gates_met(catalog, level, rank):
 		return Vector2i.ZERO
+	if uses_w2_reward_playtest() and area_id == &"area_02" and area.cleared:
+		Merchant.ensure(next_row, selected_id(), _catalog)
 	_sync_skill_points(next_row) # A first bonus-area clear earns its point (V101-D50).
 	var accepted := _loop_fields(next_row)
 	var unlocked := _grant_milestones(next_row, MilestoneRules.transitions(_stored_row(), next_row))
@@ -1889,7 +1892,11 @@ func _note_live(events: Array) -> void:
 		return
 	var candidate := _profile.duplicate(true)
 	for event: Dictionary in events:
-		_note_board(candidate["characters"][String(selected_id())], event)
+		var row: Dictionary = candidate["characters"][String(selected_id())]
+		if event.type == "farm_cycle":
+			Merchant.ensure(row, selected_id(), _catalog)
+			Merchant.cycle(row, selected_id(), _catalog)
+		_note_board(row, event)
 	_publish_loop(candidate)
 
 
@@ -1974,7 +1981,11 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 	_queue_first_clears(row) # An owed item the board listed is queued by this same write.
 	match operation:
 		&"draw":
-			if not BountyService.draws_cards(row) or not BountyService.refill(row, weapon_family()):
+			# An older profile can already qualify. Seed once in the same durable board command.
+			var serial := int(row.economy.merchant.serial)
+			Merchant.ensure(row, expected_character, _catalog)
+			var drew := BountyService.draws_cards(row) and BountyService.refill(row, weapon_family())
+			if not drew and serial == row.economy.merchant.serial:
 				return true
 		&"claim":
 			events = BountyService.claim(row, id, weapon_family())
@@ -1982,11 +1993,22 @@ func menu_bounty(operation: StringName, id: String, expected_character: StringNa
 				return _bounty_issue(diag, "That bounty cannot be claimed.")
 		&"reroll":
 			var gold := int(row["wallet"]["gold"])
-			if gold < BountyBoard.REROLL_GOLD:
+			var stock: Dictionary = row.economy.merchant
+			if stock.tokens == 0 and gold < BountyBoard.REROLL_GOLD:
 				return _bounty_issue(diag, "A reroll costs %d gold." % BountyBoard.REROLL_GOLD)
 			if not BountyService.draws_cards(row) or not BountyBoard.reroll(block, id, BountyService.facts(row, weapon_family())):
 				return _bounty_issue(diag, "Only an unfinished bounty can be rerolled.")
-			row["wallet"]["gold"] = str(gold - BountyBoard.REROLL_GOLD)
+			if stock.tokens > 0:
+				stock.tokens -= 1
+			else:
+				row["wallet"]["gold"] = str(gold - BountyBoard.REROLL_GOLD)
+		&"merchant":
+			owner = Merchant.transact(row, expected_character, _catalog, _items, id, diag)
+			if owner == null:
+				return _bounty_issue(diag, "Offer unavailable. Check stock, gold and Pack space.")
+			if owner != _items:
+				candidate.merge(V101ItemWireCodec.encode_item_fields(owner, diag), true)
+				row.merge(V101ItemWireCodec.encode_location(owner, expected_character), true)
 		&"open_chest":
 			var opened := BountyService.open_chest(row, _items, expected_character, _catalog, id, diag)
 			if opened.is_empty():
@@ -2033,6 +2055,7 @@ func loop_reward_model(lists: bool) -> Dictionary:
 		_loop_model = {"loop_goals": BountyService.goals(row)}
 		if lists:
 			_loop_model["bounty_board"] = BountyService.board(row, inventory_ids().size())
+			_loop_model["merchant"] = Merchant.board(row, _catalog, inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY)
 			_loop_model["milestones"] = MilestoneRules.board(row)
 	return _loop_model.duplicate(true)
 
