@@ -42,6 +42,45 @@ var cooldown_ticks: int = 0
 var target: ActorRef = ActorRef.none()
 
 
+# Attempt-local history. Equipment replacement changes the family but does
+# not give the actor another recovery charge.
+var _chain_family: StringName
+var _chain_sequence := -1
+var _chain_tick := -61
+var _chain_stacks := 0
+var _recovery_ready := 0
+
+
+func bind_chain_family(family: StringName) -> void:
+	if _chain_family != family:
+		_chain_family = family
+		_chain_sequence = -1
+		_chain_tick = -61
+		_chain_stacks = 0
+
+
+func note_normal_contact(tick: int, sequence: int, family: StringName) -> void:
+	if family != _chain_family or sequence <= _chain_sequence:
+		return
+	_chain_stacks = mini(5, _chain_stacks + 1) if tick - _chain_tick <= 60 else 0
+	_chain_tick = tick
+	_chain_sequence = sequence
+
+
+func chain_stacks(tick: int) -> int:
+	return _chain_stacks if tick - _chain_tick <= 60 else 0
+
+
+@warning_ignore("integer_division")
+func recover_after_damage(tick: int, effect: ConditionalSkillEffect) -> int:
+	if tick < _recovery_ready or not is_alive() or state.hp() * StatRegistry.BPS >= state.max_hp() * effect.threshold_bps:
+		return 0
+	var actual := state.heal(state.max_hp() * effect.value_bps / StatRegistry.BPS)
+	if actual > 0:
+		_recovery_ready = tick + 1800
+	return actual
+
+
 func actor() -> ActorRef:
 	return state.actor()
 

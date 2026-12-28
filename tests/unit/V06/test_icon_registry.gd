@@ -89,7 +89,7 @@ func test_runtime_icon_paths_cover_preferred_icons_and_rank_i_atlas() -> void:
 	for family: String in Registry.FAMILIES:
 		for role: String in Registry.ROLES:
 			ids.append(Registry.skill_id(StringName(family), StringName(role)))
-	assert_eq(ids.size(), 70)
+	assert_eq(ids.size(), 73)
 	for id: String in ids:
 		var family := StringName(id.trim_prefix("skill_").rsplit("_", true, 1)[0])
 		if id.begins_with("skill_") and family in V101ItemTemplate.RANK_I_WEAPON_FAMILIES:

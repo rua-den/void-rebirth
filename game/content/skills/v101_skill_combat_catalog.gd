@@ -104,6 +104,14 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [24], "end_tick": 48,
 		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": 3000, "duration_ticks": 120}],
 	},
+	&"brawler_momentum": {
+		"type": PASSIVE, "values": [150, 200, 250, 300, 350],
+		"condition": {"kind": ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED},
+	},
+	&"brawler_second_wind": {
+		"type": PASSIVE, "values": [1500, 1800, 2100, 2400, 2800],
+		"condition": {"kind": ConditionalSkillEffect.Kind.LOW_HP_RECOVERY, "threshold_bps": 3500},
+	},
 	&"brawler_iron_rush": {
 		"type": ACTION, "delivery": ActionDef.MELEE, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL, "coefficient_bps": [18000, 19600, 21200, 22800, 24400],

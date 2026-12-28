@@ -35,6 +35,8 @@ var range_units: float = 0.0
 ## reach, and lunge_contact_units is the required reach at the actual hit.
 var lunge_ticks: int = 0
 var lunge_contact_units: float = 0.0
+## Traverse a frozen player line during windup, then strike the covered path once.
+var traverse_line: bool = false
 var melee_contact_override: float = 0.0
 var windup_ticks: int = 0
 var recovery_ticks: int = 1
@@ -252,6 +254,12 @@ func validate() -> ValidationResult:
 			"Only a caster-centred class area with at least two impacts can follow its caster.")
 	if area_zone_ends_with_source and area_zone_duration_ticks <= 0:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "area_zone_ends_with_source", "Requires a zone.")
+	if traverse_line and (category not in [WEAPON_ACTIVE, CLASS_ACTIVE] or delivery_kind != INSTANT
+			or windup_ticks <= 0 or not area_locks_movement or not area_center_source
+			or area_shape == null or area_shape.kind != ImpactShape.Kind.LINE or not area_shape.offsets.is_empty()
+			or area_dash_speed != 0.0 or not impact_offsets.is_empty() or area_zone_duration_ticks != 0
+			or area_signal_only or area_shape.range_units != range_units):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "traverse_line", "Expected one locked line during windup.")
 	if area_dash_speed != 0.0 and (not is_finite(area_dash_speed) or area_dash_speed <= 0.0
 			or area_dash_speed > StatRegistry.MAX_MOVE_SPEED or not area_locks_movement or not area_center_source
 			or area_shape == null or area_shape.kind != ImpactShape.Kind.LINE or not area_shape.offsets.is_empty()
@@ -391,6 +399,7 @@ func duplicate_def() -> ActionDef:
 	copy.supplemental_coefficient_bps = supplemental_coefficient_bps
 	copy.split_total_pre_defense = split_total_pre_defense
 	copy.range_units = range_units
+	copy.traverse_line = traverse_line
 	copy.lunge_ticks = lunge_ticks
 	copy.lunge_contact_units = lunge_contact_units
 	copy.melee_contact_override = melee_contact_override

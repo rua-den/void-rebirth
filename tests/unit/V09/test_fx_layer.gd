@@ -453,3 +453,13 @@ func test_piercing_contacts_keep_one_bolt_until_the_final_victim() -> void:
 			"projectile_contact_point": Vector2(15 + index * 15, 0), "projectile_continues": index < 2}, true)
 		assert_eq(_fx.apply_events(FxTestRows.rows([hit])), 1)
 		assert_eq(_active_typed_bolts().size(), 1 if index < 2 else 0)
+
+
+func test_recovery_shows_only_a_committed_player_heal_once() -> void:
+	var row := FxTestRows.hit(7, 1, 1, 12)
+	row["type"] = SimEvent.ALLY_HEALED
+	row["healed_hp"] = 0
+	assert_eq(_fx.apply_events(FxTestRows.rows([row])), 0)
+	row["healed_hp"] = 12
+	assert_eq(_fx.apply_events(FxTestRows.rows([row, row])), 1)
+	assert_eq(_fx.live_count(), 1)

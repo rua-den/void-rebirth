@@ -273,7 +273,13 @@ func apply_events(rows: Array[Dictionary]) -> int:
 				_stat_dropped += 1
 				continue
 			budget -= 1
-			if is_death:
+			if type == SimEvent.ALLY_HEALED:
+				var at: Vector2 = row["actor_position"]
+				var label := _spawn(FxEffect.Kind.TEXT, at + Vector2(0, -_player_top() - 12))
+				if label != null:
+					label.text = "+%d HP" % row["healed_hp"]
+					label.color = Color("92efce")
+			elif is_death:
 				_spawn_death(row)
 			elif type == SimEvent.PROJECTILE_RELEASED:
 				_spawn_typed_flight(row)
@@ -568,6 +574,11 @@ func _admit_row(row: Dictionary) -> int:
 			return 0
 	elif type == SimEvent.ACTION_MISSED:
 		if not _is_typed_projectile(row):
+			return 0
+	elif type == SimEvent.ALLY_HEALED:
+		var anchor: Variant = row.get("actor_position")
+		if _player_id < 0 or row.get("actor_id") != _player_id or row.get("target_id") != _player_id \
+				or not row.get("healed_hp") is int or row["healed_hp"] <= 0 or not anchor is Vector2 or not anchor.is_finite():
 			return 0
 	elif type != SimEvent.ATTACK_HIT and type != SimEvent.ACTOR_DIED:
 		return 0

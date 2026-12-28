@@ -300,12 +300,22 @@ func area_locks_movement(actor: ActorRef) -> bool:
 ## Walk the admitted line segment while the action owns movement.
 func advance_lunges(tick: int, combatants: Dictionary) -> void:
 	for action: ActionInstance in _active.values():
-		var elapsed := tick - action.start_tick + 1
+		var elapsed := tick - action.start_tick + (0 if action.definition.traverse_line else 1)
 		if action.lunge_duration_ticks == 0 or elapsed > action.lunge_duration_ticks:
 			continue
 		var source := _find(action.source, combatants)
 		if source == null or not source.is_alive():
 			continue
+		if action.definition.traverse_line and elapsed == action.lunge_duration_ticks:
+			var line := action.area_telegraph.get_shape()
+			var reach := _landing_range(line, source, combatants)
+			if reach < line.range_units:
+				if reach <= CombatConstants.EPS:
+					source.position = _cancel_landing(action.lunge_origin, source, combatants)
+					action.area_telegraph.cancel()
+					continue
+				action.area_telegraph.shorten_line(reach)
+				action.lunge_endpoint = line.center + line.facing * reach
 		source.position = action.lunge_origin.lerp(action.lunge_endpoint, float(elapsed) / action.lunge_duration_ticks)
 		source.update_facing(action.lunge_origin.direction_to(action.lunge_endpoint))
 
@@ -466,9 +476,12 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var speed_rows: Array[TypedStatContribution] = []
 	if action.definition.speed_channel == StatRegistry.ATTACK_SPEED:
 		for effect: ConditionalSkillEffect in source.conditional_effects:
-			if effect.kind != ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
-				continue
-			var bonus := effect.bonus_bps(source.state)
+			var bonus := 0
+			match effect.kind:
+				ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
+					bonus = effect.bonus_bps(source.state)
+				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED:
+					bonus = source.chain_stacks(tick) * effect.value_bps
 			if bonus > 0:
 				speed_rows.append(TypedStatContribution.create(effect.source_id, StatRegistry.ATTACK_SPEED,
 					StatRegistry.FLAT, bonus))
@@ -501,6 +514,10 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 			return IntentRejection.INVALID_PAYLOAD
 		area_shape = (frozen_area_shape(action.definition, source, target, _arena_half_extents)
 			if action.definition.area_shape != null else ImpactShape.circle(source.position, action.definition.projectile_warning_radius))
+		if action.definition.traverse_line:
+			area_shape.range_units = _landing_range(area_shape, source, combatants)
+			if area_shape.range_units <= CombatConstants.EPS:
+				return IntentRejection.OUT_OF_REACH
 		if action.definition.area_blink_offset > 0.0:
 			area_shape.center = _blink_destination(action.definition, source, target, tick + windup)
 		if area_shape.kind == ImpactShape.Kind.OUTSIDE_RECT:
@@ -543,7 +560,11 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	action.sequence = _next_sequence
 	_next_sequence += 1
 	action.attempt_id = _attempt_id
-	if action.definition.lunge_ticks > 0:
+	if action.definition.traverse_line:
+		action.lunge_duration_ticks = windup
+		action.lunge_origin = area_shape.center
+		action.lunge_endpoint = area_shape.center + area_shape.facing * area_shape.range_units
+	elif action.definition.lunge_ticks > 0:
 		action.lunge_duration_ticks = mini(windup, ActionTiming.duration_ticks(action.definition.lunge_ticks, speed))
 		action.lunge_origin = source.position
 		# Admit one bounded endpoint along the cast-start ray. Stop outside
@@ -556,7 +577,8 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	if source.equipped_condition != null:
 		action.source_damage_effects.append(source.equipped_condition.duplicate_effect())
 	for effect: ConditionalSkillEffect in source.conditional_effects:
-		if effect.kind != ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
+		if effect.kind not in [ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED,
+				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED, ConditionalSkillEffect.Kind.LOW_HP_RECOVERY]:
 			action.source_damage_effects.append(effect.duplicate_effect())
 	if action.definition.category == ActionDef.NORMAL:
 		var stamp := source.state.mastery_combat_stamp()
@@ -579,6 +601,49 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	return &""
 
 
+## Return to the start on a canceled traversal. If the start was also
+## occupied mid-cast, search bounded rings around it in a stable order.
+func _cancel_landing(origin: Vector2, source: Combatant, combatants: Dictionary) -> Vector2:
+	var bounds := (_arena_half_extents - Vector2.ONE * source.radius).max(Vector2.ZERO)
+	var stride := maxf(source.radius, 1.0)
+	var bodies := combatants.values()
+	for ring in range(0, ceili(2.0 * bounds.length() / stride) + 1):
+		for sample in (1 if ring == 0 else 16):
+			var point := (origin + Vector2.from_angle(TAU * sample / 16.0) * stride * ring).clamp(-bounds, bounds)
+			var occupied := false
+			for other: Combatant in bodies:
+				if other != source and other.is_alive() and point.distance_to(other.position) < source.radius + other.radius:
+					occupied = true
+					break
+			if not occupied:
+				return point
+	return origin.clamp(-bounds, bounds)
+
+
+## Crossing bodies is allowed. Project each occupied interval onto the cast
+## ray and walk its far endpoint back through overlapping intervals. Results
+## do not depend on registration order, including when several bodies overlap.
+static func _landing_range(line: ImpactShape, source: Combatant, combatants: Dictionary) -> float:
+	var reach := line.range_units
+	for pass_index in combatants.size():
+		var previous := reach
+		for other: Combatant in combatants.values():
+			if other == source or not other.is_alive():
+				continue
+			var delta := other.position - line.center
+			var radius := source.radius + other.radius
+			var across := delta.cross(line.facing)
+			if absf(across) >= radius:
+				continue
+			var along := delta.dot(line.facing)
+			var half := sqrt(radius * radius - across * across)
+			if reach > along - half and reach < along + half:
+				reach = maxf(0.0, along - half)
+		if reach == previous or reach == 0.0:
+			break
+	return reach
+
+
 ## The world shape an area action freezes when it starts now at `target`. The accepted start and
 ## the auto-caster's victim check share it.
 static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combatant, arena_half_extents: Vector2 = Vector2.INF) -> ImpactShape:
@@ -592,9 +657,12 @@ static func frozen_area_shape(def: ActionDef, source: Combatant, target: Combata
 		shape.facing = _aim(source, target, source.facing)
 	if def.area_dash_first_contact:
 		shape.range_units = minf(shape.range_units, source.position.distance_to(target.position) + def.area_dash_target_extra)
+	if def.area_dash_first_contact or def.traverse_line:
 		# Clamp the ray to the actual arena bounds; the published marker and
 		# the traversed endpoint are the very same geometry.
 		var extents := ArenaDefinition.fixture().half_extents if arena_half_extents == Vector2.INF else arena_half_extents
+		if def.traverse_line:
+			extents = (extents - Vector2.ONE * source.radius).max(Vector2.ZERO)
 		for axis: int in 2:
 			var component: float = shape.facing[axis]
 			if absf(component) > CombatConstants.EPS:
@@ -796,6 +864,8 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		target = _find(action.target, combatants)
 		if release.definition.area_shape != null:
 			reason = IntentRejection.ACTOR_DEAD if source == null or not source.is_alive() else &""
+			if release.definition.traverse_line and release.area_telegraph.is_canceled():
+				reason = IntentRejection.OUT_OF_REACH
 		else:
 			reason = _validate_target(source, target, release.definition, true,
 				release.definition.projectile_warning_radius == 0.0)

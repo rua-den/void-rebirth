@@ -57,11 +57,16 @@ static func _build(family: StringName) -> Dictionary:
 		out["active"]["number"] = seconds_text(cooldown)
 		var label: String = {&"saber": "Crescent Slash", &"hammer": "Ground Slam", &"claws": "Pounce",
 			&"knuckle_dusters": "Shockwave Punch", &"crossbow": "Bolt Burst", &"bow": "Piercing Arrow",
-			&"dual_blades": "Flurry"}.get(family, name + " active skill")
+			&"dual_blades": "Flurry", &"curved_sword": "Spinning Dash"}.get(family, name + " active skill")
 		out["active"]["tip"] = "%s · %s · %s cooldown" % [label, _active_damage_text(active), seconds_text(cooldown)]
 	var passive := V101W2BaseWeaponContent.equipped_passive(family, ValidationResult.new())
 	if passive != null:
 		var parts := _passive_parts(passive)
+		if not passive.primary_rows().is_empty():
+			var bound := V101W2BaseWeaponContent.resolve_equipped_passive(family, AttributeAllocation.new(), ValidationResult.new())
+			if bound != null:
+				for row: TypedStatContribution in bound.combat_rows():
+					parts.append(_combat_part(row))
 		var condition := V101W2BaseWeaponContent.contact_passive(family)
 		if condition != null and condition.kind == ConditionalSkillEffect.Kind.TARGET_LARGE_OR_BOSS:
 			parts.append("+%s direct damage vs large enemies and bosses" % percent_text(condition.value_bps))

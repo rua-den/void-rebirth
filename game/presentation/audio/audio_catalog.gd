@@ -106,6 +106,7 @@ const HEAVY_ACTIONS: Array[StringName] = [&"warrior_rending_slash", &"warrior_ea
 ## Player hit cue by the weapon family that committed the attack.
 const FAMILY_CUES: Dictionary = {&"saber": &"sword_slash", &"hammer": &"punch", &"claws": &"dagger_stab",
 	&"dual_blades": &"dagger_stab",
+	&"curved_sword": &"sword_slash",
 	&"knuckle_dusters": &"punch", &"crossbow": &"slingshot", &"bow": &"slingshot",
 	&"sword": &"sword_slash", &"wand": &"mage_bolt", &"gloves": &"punch",
 	&"dagger": &"dagger_stab", &"slingshot": &"slingshot"}
