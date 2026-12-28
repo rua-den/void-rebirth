@@ -466,9 +466,12 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	var speed_rows: Array[TypedStatContribution] = []
 	if action.definition.speed_channel == StatRegistry.ATTACK_SPEED:
 		for effect: ConditionalSkillEffect in source.conditional_effects:
-			if effect.kind != ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
-				continue
-			var bonus := effect.bonus_bps(source.state)
+			var bonus := 0
+			match effect.kind:
+				ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
+					bonus = effect.bonus_bps(source.state)
+				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED:
+					bonus = source.chain_stacks(tick) * effect.value_bps
 			if bonus > 0:
 				speed_rows.append(TypedStatContribution.create(effect.source_id, StatRegistry.ATTACK_SPEED,
 					StatRegistry.FLAT, bonus))
@@ -556,7 +559,8 @@ func _start(action: ActionInstance, tick: int, combatants: Dictionary) -> String
 	if source.equipped_condition != null:
 		action.source_damage_effects.append(source.equipped_condition.duplicate_effect())
 	for effect: ConditionalSkillEffect in source.conditional_effects:
-		if effect.kind != ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED:
+		if effect.kind not in [ConditionalSkillEffect.Kind.MISSING_HP_ATTACK_SPEED,
+				ConditionalSkillEffect.Kind.NORMAL_CHAIN_SPEED, ConditionalSkillEffect.Kind.LOW_HP_RECOVERY]:
 			action.source_damage_effects.append(effect.duplicate_effect())
 	if action.definition.category == ActionDef.NORMAL:
 		var stamp := source.state.mastery_combat_stamp()

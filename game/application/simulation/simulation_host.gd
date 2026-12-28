@@ -337,6 +337,7 @@ func register_actor(spawn: ActorSpawn, diagnostics: ValidationResult) -> ActorRe
 		combatant.move_speed = state.final_stats().move_speed
 		combatant.attack_range = normal.range_units if normal != null else 0.0
 		if spawn.team == Combatant.Team.PLAYER and normal != null:
+			combatant.bind_chain_family(normal.origin_family_id)
 			combatant.equipped_condition = V101W2BaseWeaponContent.contact_passive(normal.origin_family_id)
 	_combatants[_next_actor_id] = combatant
 	_sorted_ids_dirty = true
@@ -949,6 +950,7 @@ func commit_weapon_rebind(actor: ActorRef, token: RefCounted) -> bool:
 	_normal_actions[actor.actor_id] = normal.action_id
 	var bound := _find(actor)
 	bound.attack_range = normal.range_units
+	bound.bind_chain_family(normal.origin_family_id)
 	bound.equipped_condition = V101W2BaseWeaponContent.contact_passive(normal.origin_family_id)
 	_weapon_boundary["token"] = null  # keep the slot spent until the callback exits
 	return true
@@ -1178,11 +1180,38 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	_queue_statuses(outcomes)
 	_queue_self_statuses(releases)
 	var burns := _phase_burns(result, diag, lethal)
+	_note_passive_contacts(result, outcomes)
+	_note_passive_contacts(result, burns, false)
 	_scheduler.generate_resources(_tick, outcomes, _combatants, burns, _normal_gains())
 	if not diag.is_valid():
 		var rejection := IntentRejection.create(0, ActorRef.none(), IntentRejection.INVALID_PAYLOAD)
 		rejection.diagnostics = diag
 		result.rejections.append(rejection)
+
+
+func _note_passive_contacts(result: StepResult, impacts: Array[ActionImpact], direct: bool = true) -> void:
+	for impact: ActionImpact in impacts:
+		if impact.damage == null or not impact.damage.accepted or impact.damage.applied <= 0:
+			continue
+		var action := impact.action
+		if direct and action != null and action.definition.category == ActionDef.NORMAL and not impact.mastery_secondary and not impact.zone_pulse:
+			var source := _find(action.source)
+			if source != null and source.team == Combatant.Team.PLAYER:
+				source.note_normal_contact(_tick, action.sequence, action.definition.origin_family_id)
+		var victim := _find(impact.damage.target)
+		if victim == null or not victim.is_alive():
+			continue
+		for effect: ConditionalSkillEffect in victim.conditional_effects:
+			if effect.kind != ConditionalSkillEffect.Kind.LOW_HP_RECOVERY:
+				continue
+			var healed := victim.recover_after_damage(_tick, effect)
+			if healed > 0:
+				var event := SimEvent.create(SimEvent.ALLY_HEALED, _next_event_id, result.tick, victim.actor(),
+					victim.actor(), healed, _attempt_id, _character_id)
+				event.typed = true
+				event.action_def_id = effect.source_id
+				result.events.append(event)
+				_next_event_id += 1
 
 
 ## Only accepted N4 contacts displace a living nonboss recipient. Commit once

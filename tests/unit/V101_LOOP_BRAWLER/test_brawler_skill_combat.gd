@@ -139,3 +139,58 @@ func test_meteor_fist_breaks_armor_after_initial_damage_at_the_target() -> void:
 	assert_eq(_cast(action), [[22, 0, 487], [22, 1, 487]])
 	assert_eq(host.actor_statuses(foes[1]).keys(), [StatusDef.ARMOR_BREAK])
 	assert_true(host.actor_statuses(foes[2]).is_empty())
+
+
+func test_chain_counts_one_landed_action_and_resets_on_family_change() -> void:
+	var body := Combatant.new()
+	body.bind_chain_family(&"gloves")
+	body.note_normal_contact(1, 1, &"gloves")
+	body.note_normal_contact(7, 1, &"gloves")
+	assert_eq(body.chain_stacks(7), 0)
+	body.note_normal_contact(61, 2, &"gloves")
+	assert_eq(body.chain_stacks(61), 1)
+	assert_eq(body.chain_stacks(121), 1)
+	assert_eq(body.chain_stacks(122), 0)
+	for i in 8:
+		body.note_normal_contact(122 + i, 3 + i, &"gloves")
+	assert_eq(body.chain_stacks(129), 5)
+	body.bind_chain_family(&"claws")
+	assert_eq(body.chain_stacks(129), 0)
+
+
+func test_recovery_requires_survival_and_preserves_lock_on_swap() -> void:
+	var effect := _compile(&"brawler_second_wind", 5).conditions[0]
+	_open(_compile(&"brawler_rend").action)
+	var body := Combatant.new()
+	body.state = host.actor_state(foes[0])
+	body.state._hp = 1750
+	assert_eq(body.recover_after_damage(10, effect), 0)
+	body.state._hp = 1749
+	assert_eq(body.recover_after_damage(10, effect), 1400)
+	body.bind_chain_family(&"claws")
+	body.state._hp = 1
+	assert_eq(body.recover_after_damage(1809, effect), 0)
+	assert_eq(body.recover_after_damage(1810, effect), 1400)
+	body.state._hp = 0
+	assert_eq(body.recover_after_damage(3610, effect), 0)
+
+
+func test_recovery_event_is_the_clamped_delta_and_two_normals_start_the_chain() -> void:
+	_open(_compile(&"brawler_rend").action)
+	var player := host._find(hero)
+	player.conditional_effects.append_array(_compile(&"brawler_second_wind").conditions)
+	player.conditional_effects.append_array(_compile(&"brawler_momentum").conditions)
+	player.state._hp = 10
+	assert_eq(host.submit_attack(AttackIntent.create(1, foes[0], hero, &"claw")), &"")
+	var heals: Array[int] = []
+	for tick in 5:
+		for event: SimEvent in host.step().events:
+			if event.type == SimEvent.ALLY_HEALED:
+				assert_true(event.actor.equals(hero))
+				heals.append(event.amount)
+	assert_eq(heals, [floori(player.state.max_hp() * 0.15)])
+	for tick in [6, 10]:
+		assert_eq(host.submit_attack(AttackIntent.create(tick, hero, foes[0], &"strike")), &"")
+		for offset in 4:
+			host.step()
+	assert_eq(player.chain_stacks(14), 1)
