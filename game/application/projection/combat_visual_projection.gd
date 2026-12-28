@@ -129,6 +129,10 @@ static func _add_typed_fields(row: Dictionary, event: SimEvent) -> void:
 	if event.type == SimEvent.ALLY_HEALED:
 		row["healed_hp"] = event.amount
 		return
+	if event.rampage_extensions > 0:
+		row["rampage_extensions"] = event.rampage_extensions
+	if event.frenzy_fork:
+		row["frenzy_fork"] = true
 	if event.type == SimEvent.ATTACK_HIT and event.mastery_secondary:
 		# Keep the causal action identity, not the parent's flight/impact
 		# ordinal or contact point. This is a new instant hit at its victim.

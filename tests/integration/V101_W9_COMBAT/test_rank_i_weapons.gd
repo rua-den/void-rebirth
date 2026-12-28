@@ -11,7 +11,7 @@ func _host() -> SimulationHost:
 
 
 func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
-		condition: ConditionalSkillEffect = null, skill: ActionDef = null) -> ActorRef:
+		condition: ConditionalSkillEffect = null, skill: ActionDef = null, second: ActionDef = null) -> ActorRef:
 	var diag := ValidationResult.new()
 	var profile := V101W1BattleContent.base_profile()
 	profile.base.physical_atk = 100
@@ -31,6 +31,8 @@ func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
 	spawn.normal_action_id = spawn.action_definitions[0].action_id
 	if skill != null:
 		spawn.action_definitions.append(skill)
+	if second != null:
+		spawn.action_definitions.append(second)
 	var primary := V101W2BaseWeaponContent.resolve_equipped_passive(family, AttributeAllocation.new(), diag)
 	spawn.effective_primary = primary.primary_snapshot()
 	spawn.w2_mastery = W2MasteryCombatStamp.create(family, mastery)
@@ -712,3 +714,171 @@ func test_spellbook_mana_flow_combines_before_floor_and_rebind_preserves_balance
 	for tick: int in range(31, 61):
 		state.advance_tick(tick)
 	assert_eq(state.amount(), 1000)
+
+
+func _cast_buff(host: SimulationHost, job: StringName, family: StringName, id: StringName,
+		upgrade: StringName) -> ActorRef:
+	var plain := ClassSkillCompiler.compile(job, id, 5, family).action
+	assert_eq(plain.statuses[0].haste_effect, &"")
+	var skill := ClassSkillCompiler.compile(job, id, 5, family, {String(upgrade): 1}).action
+	var hero := _hero(host, family, 0, null, skill)
+	var row := V101ClassCatalog.resource_row(job)
+	row[&"initial_x100"] = skill.resource_cost
+	row[&"regen_x100"] = 0
+	var rule := ClassResourceRule.from_row(row)
+	assert_true(host.register_class_actions(hero, &"rank_1", [id], rule.resource_id,
+		rule.capacity_x100, skill.resource_cost, 0, rule.regen_interval_ticks, rule))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, hero, id)), &"")
+	_step(host, 20)
+	return hero
+
+
+func test_apex_frenzy_only_forks_once_inside_the_cone_and_in_reach() -> void:
+	var host := _host()
+	var hero := _cast_buff(host, &"brawler", &"claws", &"brawler_feral_frenzy", &"brawler_apex_frenzy")
+	var target := _foe(host, Vector2(24, 0))
+	var other := _foe(host, Vector2(26, 9))
+	var outside := _foe(host, Vector2(14, -13))
+	var distant := _foe(host, Vector2(120, 0))
+	var spare := _foe(host, Vector2(30, 8))
+	assert_eq(host.submit_attack(AttackIntent.create(2, hero, target, &"w9_claws_normal")), &"")
+	var hits := _kind(_step(host, 40), SimEvent.ATTACK_HIT)
+	assert_eq(hits.size(), 6)
+	if hits.size() == 6:
+		for i: int in [0, 2, 4]:
+			assert_true(hits[i + 1].frenzy_fork and hits[i + 1].mastery_secondary)
+			assert_true(hits[i + 1].other_actor.equals(other))
+			assert_eq(hits[i].applied_damage, hits[i + 1].applied_damage)
+	for untouched: ActorRef in [outside, distant, spare]:
+		assert_eq(host.actor_state(untouched).hp(), 10000)
+	host.stop()
+
+
+func test_endless_rampage_counts_kills_and_caps_the_original_window() -> void:
+	var host := _host()
+	var hero := _cast_buff(host, &"warrior", &"saber", &"warrior_rampage", &"warrior_endless_rampage")
+	var original := int(host.actor_statuses(hero)[StatusDef.HASTE].expires_tick)
+	for i: int in 5:
+		var victim := _foe(host, Vector2(24, 0), &"grunt", 1)
+		assert_eq(host.submit_attack(AttackIntent.create(i + 2, hero, victim, &"w9_saber_normal")), &"")
+		var hits := _kind(_step(host, 60), SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), 1)
+		if hits.size() == 1:
+			assert_eq(hits[0].rampage_extensions, i + 1 if i < 4 else 0)
+		assert_eq(host.actor_statuses(hero)[StatusDef.HASTE].expires_tick, original + mini(i + 1, 4) * 60)
+	_step(host, original + 241 - 320)
+	assert_true(host.actor_statuses(hero).has(StatusDef.HASTE))
+	_step(host, 1)
+	assert_false(host.actor_statuses(hero).has(StatusDef.HASTE))
+	host.stop()
+
+
+const STEP := &"assassin_shadowstep"
+const MARK := &"assassin_mark_for_death"
+const DANCE := &"assassin_blade_dance"
+
+
+func _assassin(host: SimulationHost, first: StringName, other: StringName = &"", upgraded := false) -> ActorRef:
+	var learned := {"assassin_death_mark": 1, "assassin_endless_dance": 1} if upgraded else {}
+	var skill := ClassSkillCompiler.compile(&"assassin", first, 1, &"dagger", learned)
+	var second := ClassSkillCompiler.compile(&"assassin", other, 1, &"dagger", learned) if other != &"" else null
+	assert_true(skill.accepted, String(skill.reason))
+	var actor := _hero(host, &"dagger", 0, null, skill.action, second.action if second != null else null)
+	var ids: Array[StringName] = [first]
+	if second != null:
+		ids.append(other)
+	assert_true(host.register_class_actions(actor, &"rank_1", ids, &"energy", 10000, 10000, 0, 30))
+	return actor
+
+
+func test_shadowstep_charges_one_normal_and_blocked_endpoint_costs_energy() -> void:
+	for blocked: bool in [true, false]:
+		var host := _host()
+		var hero := _assassin(host, STEP)
+		var target := _foe(host, Vector2(120, 0))
+		if blocked:
+			_foe(host, Vector2(96, 0))
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, STEP)), &"")
+		var events := _step(host, 15)
+		assert_eq(host.class_resource_amount(hero), 7000)
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+		var row := host.actor_snapshot(hero)
+		assert_eq(row.charge_until, -1 if blocked else 128)
+		assert_eq(row.actor.position, Vector2.ZERO if blocked else Vector2(96, 0))
+		if not blocked:
+			for expected: int in [140, 80]:
+				assert_eq(host.submit_attack(AttackIntent.create(host.snapshot().tick, hero, target, &"w2_dagger_normal")), &"")
+				var hits := _kind(_step(host, 25), SimEvent.ATTACK_HIT)
+				assert_eq(hits.size(), 1)
+				if not hits.is_empty():
+					assert_eq(hits[0].applied_damage, expected)
+		host.stop()
+
+
+func test_status_only_mark_and_credited_kill_shorten_both_lanes_once() -> void:
+	for upgraded: bool in [false, true]:
+		var host := _host()
+		var hero := _assassin(host, MARK, STEP, upgraded)
+		var target := _foe(host, Vector2(120, 0), &"grunt", 40)
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, MARK)), &"")
+		var events := _step(host, 17)
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+		assert_eq(host.actor_state(target).hp(), 40)
+		assert_eq(host.actor_statuses(target)[StatusDef.ARMOR_BREAK].magnitude_bps, 2000)
+		assert_eq(host.submit_attack(AttackIntent.create(2, hero, target, STEP)), &"")
+		_step(host, 15)
+		assert_eq(host.submit_attack(AttackIntent.create(host.snapshot().tick, hero, target, &"w2_dagger_normal")), &"")
+		_step(host, 9)
+		var slots := host.class_action_status(hero)
+		assert_eq(slots[0].cooldown_remaining, 339 if upgraded else 679)
+		assert_eq(slots[1].cooldown_remaining, 198 if upgraded else 396)
+		host.stop()
+
+
+func test_dance_visits_nearest_distinct_targets_and_ends_when_isolated() -> void:
+	for count: int in [1, 3, 5]:
+		var host := _host()
+		var hero := _assassin(host, DANCE, &"", count == 5)
+		var victims: Array[ActorRef] = []
+		for i: int in count:
+			victims.append(_foe(host, Vector2(60 + 60 * i, 0)))
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, victims[0], DANCE)), &"")
+		var hits := _kind(_step(host, 72), SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), count)
+		for i: int in hits.size():
+			assert_true(hits[i].other_actor.equals(victims[i]))
+			assert_eq(hits[i].tick, 10 + 12 * i)
+			assert_eq(hits[i].end_tick, 70 if count == 5 else 46)
+			assert_eq(hits[i].applied_damage, 160)
+		host.stop()
+
+
+func test_blink_and_traversal_respect_the_player_leash() -> void:
+	for id: StringName in [STEP, DANCE]:
+		var host := _host()
+		var hero := _assassin(host, id)
+		host._find(hero).position = Vector2(220, 0)
+		var victim := _foe(host, Vector2(270 if id == STEP else 310, 0))
+		host._find(victim).facing = Vector2.LEFT
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, victim, id)), &"")
+		var events := _step(host, 50)
+		assert_eq(host.actor_snapshot(hero).actor.position, Vector2(220, 0))
+		assert_eq(host.actor_snapshot(hero).charge_until, -1)
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+		host.stop()
+
+
+func test_tactics_melee_can_pursue_a_rift_beyond_the_patrol_disc() -> void:
+	var host := _host()
+	var hero := _hero(host, &"claws")
+	var target := _foe(host, Vector2(120, 288), &"encounter_rift")
+	var plan := AutoCastPhase.Tactics.new({"auto": true, "preference": "balanced", "custom_rules": []})
+	var controller := WarriorController.create(hero, Vector2.ZERO, null, ValidationResult.new(), true)
+	controller.tactics = plan
+	host.add_source(controller)
+	assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return true, plan))
+	_step(host, 300)
+	assert_gt(plan.decision_tick, 0)
+	assert_gt(host.actor_snapshot(hero).actor.position.length(), 220.0)
+	assert_lt(host.actor_state(target).hp(), 10000)
+	host.stop()

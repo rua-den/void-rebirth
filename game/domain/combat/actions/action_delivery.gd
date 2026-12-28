@@ -96,7 +96,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
 		# V101-D62: a self-cast has no delivery; the host applies its statuses.
-		if release.definition != null and release.definition.delivery_kind == ActionDef.SELF:
+		if release.definition != null and release.definition.delivery_kind in [ActionDef.SELF, ActionDef.UTILITY]:
 			continue
 		if not _valid_release(release, tick):
 			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
@@ -176,7 +176,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 	# and only to a body outside that same impact's reserved targets.
 	var reserved_targets: Dictionary = {}
 	for impact: ActionImpact in outcomes:
-		if ((impact.action.source_mastery != null or impact.action.definition.splash_limit > 0)
+		if ((impact.action.source_mastery != null or impact.action.definition.splash_limit > 0 or impact.action.definition.category == ActionDef.NORMAL)
 				and impact.contact_target != null and impact.action.area_telegraph != null):
 			var key: Variant = impact.action.delivery_key()
 			if not reserved_targets.has(key):
@@ -197,6 +197,11 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		# The follow-up inherits the original base, before any direct-contact passive or crit.
 		var base_coefficient := request.coefficient_bps
 		var base_amount := request.pre_defense_amount
+		if action.definition.category == ActionDef.NORMAL and action.impact_index == 0 and impact.area_target_order <= 0:
+			var owner := _find(action.source, combatants)
+			if owner != null and owner.charge_bps > 0 and tick <= owner.charge_until and action.start_tick > owner.blink_tick:
+				request.coefficient_bps += owner.charge_bps
+				owner.charge_bps = 0
 		if not impact.zone_pulse:
 			_apply_conditional_damage(action, request, target, statuses.get(victim.actor_id), tick)
 		impact.critical = (chance > 0
@@ -212,8 +217,20 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		request.pre_defense_amount = base_amount
 		if not impact.damage.accepted:
 			diagnostics.merge(impact.damage.diagnostics)
-		elif impact.damage.applied > 0 and action.impact_index == 0 and impact.area_target_order <= 0:
+		elif impact.damage.applied > 0 and impact.area_target_order <= 0:
 			var excluded: Dictionary = reserved_targets.get(action.delivery_key(), {})
+			var buffs: ActorStatuses = statuses.get(action.source.actor_id)
+			if action.definition.category == ActionDef.NORMAL and buffs != null and buffs.forks_normal(tick):
+				var caster := _find(action.source, combatants)
+				if caster != null and caster.is_alive():
+					var fork := _choose_splash(impact, target, request, combatants, excluded,
+						INF, base_coefficient, caster)
+					if fork != null:
+						excluded[fork.request.target.actor_id] = true
+						secondary.append(fork)
+			# A fork follows each primary beat. Mastery and authored splash fire once.
+			if action.impact_index != 0:
+				continue
 			for ordinal: int in action.definition.splash_limit:
 				var splash := _choose_splash(impact, target, request, combatants, excluded,
 					action.definition.splash_radius, action.definition.splash_coefficient_bps)
@@ -384,8 +401,13 @@ func _choose_mastery_splash(primary: ActionImpact, victim: Combatant, request: D
 
 
 func _choose_splash(primary: ActionImpact, victim: Combatant, request: DamageRequest,
-		combatants: Dictionary, excluded_targets: Dictionary, distance_cap: float, coefficient: int = 0) -> PendingSplash:
+		combatants: Dictionary, excluded_targets: Dictionary, distance_cap: float, coefficient: int = 0,
+		fork_source: Combatant = null) -> PendingSplash:
 	var action := primary.action
+	var origin := victim.position if fork_source == null else fork_source.position
+	var axis := origin.direction_to(victim.position)
+	if fork_source != null and axis.is_zero_approx():
+		axis = fork_source.facing
 	var best := distance_cap * distance_cap
 	var winner: ActorRef = null
 	var center := Vector2.INF
@@ -397,7 +419,10 @@ func _choose_splash(primary: ActionImpact, victim: Combatant, request: DamageReq
 		var ref := body.actor()
 		if ref.generation != _generation:
 			continue
-		var d2 := body.position.distance_squared_to(victim.position)
+		if fork_source != null and (not fork_source.in_reach_of(body)
+				or axis.dot(origin.direction_to(body.position)) < cos(PI / 6.0) - CombatConstants.EPS):
+			continue
+		var d2 := body.position.distance_squared_to(origin)
 		if d2 > best or (d2 == best and winner != null and ref.actor_id >= winner.actor_id):
 			continue
 		best = d2
@@ -422,10 +447,11 @@ func _choose_splash(primary: ActionImpact, victim: Combatant, request: DamageReq
 	# rather than from the caster or a second target lookup.
 	queued.request.victim_position = splash_target.position
 	queued.request.victim_facing = splash_target.facing
-	queued.request.source_position = victim.position
+	queued.request.source_position = origin
 	queued.request.incoming_travel_direction = Vector2.ZERO
 	queued.outcome = ActionImpact.create(action, primary.tick)
 	queued.outcome.mastery_secondary = true
+	queued.outcome.frenzy_fork = fork_source != null
 	queued.outcome.contact_target = winner.duplicate_ref()
 	queued.outcome.swept_target_center = center
 	return queued

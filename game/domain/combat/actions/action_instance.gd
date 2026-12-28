@@ -29,6 +29,8 @@ var visited_targets: Array[int] = []
 ## Detached child ordinal; zero is also the historical single impact.
 var impact_index: int = 0
 var projectile_fan_index: int = 0
+var leg_start_tick := -1
+var leg_blocked := false
 var lunge_origin: Vector2 = Vector2.ZERO
 var lunge_endpoint: Vector2 = Vector2.ZERO
 var lunge_duration_ticks: int = 0
@@ -79,6 +81,8 @@ func duplicate_instance() -> ActionInstance:
 	copy.visited_targets = visited_targets.duplicate()
 	copy.impact_index = impact_index
 	copy.projectile_fan_index = projectile_fan_index
+	copy.leg_start_tick = leg_start_tick
+	copy.leg_blocked = leg_blocked
 	copy.lunge_origin = lunge_origin
 	copy.lunge_endpoint = lunge_endpoint
 	copy.lunge_duration_ticks = lunge_duration_ticks

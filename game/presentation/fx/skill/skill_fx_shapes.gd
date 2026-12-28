@@ -6,7 +6,7 @@ extends Node2D
 const Batch := preload("res://game/presentation/enemies/rig/enemy_shape_batch.gd")
 const Part := preload("res://game/presentation/fx/skill/skill_fx_part.gd")
 const NAMES: Array[StringName] = [
-	&"dragon", &"fist", &"rocks", &"embers", &"bolt", &"page", &"arrow",
+	&"horns", &"fang", &"dragon", &"fist", &"rocks", &"embers", &"bolt", &"page", &"arrow",
 	&"lane", &"blades", &"rain", &"rune", &"sigil", &"jaws",
 ]
 const _GRAVITY: float = 760.0
@@ -43,6 +43,20 @@ func _paint(canvas: Node2D, glow: bool) -> void:
 		if now < part.start or now >= part.end or (glow and part.spec.get("unlit", false)):
 			continue
 		match part.spec["k"]:
+			&"horns":
+				var top := part.ground - Vector2(0, part.body + 9.0)
+				for i: int in int(part.spec["count"]):
+					var side := -1.0 if i % 2 == 0 else 1.0
+					var base := top + Vector2(side * (9 + 10 * floori(i * 0.5)), 0)
+					canvas.draw_colored_polygon(PackedVector2Array([base + Vector2(-4, 2), base + Vector2(4, 2),
+						base + Vector2(side * 7, -12)]), Color(1.0, 0.38, 0.24, 0.32 if glow else 0.95))
+			&"fang":
+				var fade := clampf((part.end - now) / 12.0, 0.0, 1.0)
+				for side: int in [-1, 1]:
+					var axis := Vector2.RIGHT.rotated(part.angle + side * 0.36)
+					var tail := part.ground - axis * (26.0 * fade)
+					canvas.draw_line(tail, part.ground + Vector2.RIGHT.rotated(part.angle) * 15.0,
+						Color(1.0, 0.76, 0.33, fade * (0.32 if glow else 1.0)), 6.0 if glow else 2.5, true)
 			&"dragon":
 				_dragon(canvas, part, glow)
 			&"fist":

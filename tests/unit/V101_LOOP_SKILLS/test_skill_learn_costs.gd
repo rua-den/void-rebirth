@@ -65,7 +65,7 @@ func test_row_level_gates_at_their_boundaries() -> void:
 		[39, 40, &"warrior_iron_skin", {&"warrior_war_cry": 3}],
 		[49, 50, &"warrior_whirl", {&"warrior_war_cry": 5}],
 		[59, 60, &"warrior_maelstrom", {&"warrior_war_cry": 5, &"warrior_whirl": 1}],
-		[64, 65, &"warrior_endless_rampage", {&"warrior_rending_slash": 5, &"warrior_rampage": 1}],
+		[59, 60, &"warrior_endless_rampage", {&"warrior_rending_slash": 5, &"warrior_rampage": 1}],
 	]
 	for case: Array in cases:
 		for level: int in [case[0], case[1]]:

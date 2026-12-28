@@ -1694,6 +1694,11 @@ func _screen_actions() -> Dictionary:
 		"toggle_menu_inventory": _toggle_menu_inventory,
 		"open_bounties": func(opener: Control): MenuScreen.BountyScreen.open(opener, _game, _widgets),
 		"open_skill_build": _open_skill_build,
+		"open_tactics": func() -> void:
+			var screen := MenuScreen.TacticsScreen.new()
+			_content.add_child(screen)
+			screen.setup(_game.get_read_model(), _widgets, func(draft: Dictionary) -> bool:
+				return _game.apply_tactics(character, revision, draft)),
 		"pause": func(paused: bool): _dispatch(func(): return _game.set_paused(paused), "Paused" if paused else "Resumed"),
 		"speed": func(scale: int): _dispatch(func(): return _game.set_time_scale(scale), "Speed set to ×%d" % scale),
 		"retry": func(): _dispatch(_game.retry, "Retrying wave"),

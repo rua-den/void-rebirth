@@ -16,6 +16,9 @@ extends IntentSource
 ##
 ## The F03 clamp disc is centered on the arena origin, so `center` must be Vector2.ZERO.
 
+const Tactics = preload("res://game/application/simulation/tactics_phase.gd")
+var tactics: Tactics
+
 var _actor: ActorRef
 var _center: Vector2
 var _params: WarriorControllerParams
@@ -88,11 +91,16 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 		var in_reach := TargetSelector.within_reach(me.actor.position, target.actor.position, me.attack_range)
 		approach = not in_reach
 		attack = attack and in_reach
-	if approach:
-		if EnemyArchetypeContent.is_rift(target.actor.definition_id):
+	if EnemyArchetypeContent.is_rift(target.actor.definition_id):
+		# Encounter objectives can be outside the ordinary patrol disc.
+		if approach:
 			batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref))
-		else:
-			batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
+	elif tactics != null and tactics.draft.auto and tactics.decision_tick >= 0:
+		var move := tactics.movement(snapshot, me, target, _hold_at_typed_reach, _params.patrol_radius)
+		if not move.is_empty():
+			batch.moves.append(MoveIntent.toward_point(_take_sequence(), _actor, move.point, move.stop, _params.patrol_radius))
+	elif approach:
+		batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
 	if attack:
 		batch.attacks.append(AttackIntent.create(_take_sequence(), _actor, target_ref))
 	return batch

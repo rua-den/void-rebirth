@@ -619,7 +619,42 @@ func _clear_player_rig() -> void:
 	_place_player_markers()
 
 
+## Read detached success facts only. A failed landing never paints a destination.
+func _draw_target_effects() -> void:
+	var tick := _snapshot.tick - 1
+	if not _snapshot.running or tick < 0:
+		return
+	var violet := Color("d8a5ff")
+	for entry: CombatantSnapshot in _snapshot.actors:
+		if entry.mark_until >= tick:
+			var point := _presented_position(entry) + Vector2.UP * 36.0
+			for side in [-1.0, 1.0]:
+				draw_polyline(PackedVector2Array([point + Vector2(side * 7, -15),
+					point + Vector2(side * 24, 0), point + Vector2(side * 7, 15)]), Color("ff6998"), 3.0, true)
+	if _player_snapshot == null:
+		return
+	var player := _player_snapshot
+	var at := _presented_position(player)
+	if player.charge_until >= tick:
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-34, -60), at + Vector2(-29, -52),
+			at + Vector2(-34, -44), at + Vector2(-39, -52)]), violet)
+	if player.blink_tick >= 0 and tick - player.blink_tick < 14:
+		var shade := Color(violet, 0.65 * (1.0 - float(tick - player.blink_tick) / 14.0))
+		for anchor: Vector2 in [player.blink_from, at]:
+			draw_circle(anchor + Vector2(0, -63), 9, shade)
+			draw_polyline(PackedVector2Array([anchor + Vector2(-13, -2), anchor + Vector2(0, -26),
+				anchor + Vector2(4, -49), anchor + Vector2(20, -30)]), shade, 6, true)
+			draw_line(anchor + Vector2(0, -26), anchor + Vector2(13, -1), shade, 5, true)
+	if player.travel_tick >= 0 and tick - player.travel_tick < 8:
+		var offset := Vector2.UP * 14
+		draw_dashed_line(player.travel_from + offset, at + offset, violet, 3.0, 5.0)
+	if player.refund_tick >= 0 and tick - player.refund_tick < 16:
+		var radius := 35.0 - (tick - player.refund_tick)
+		draw_arc(at + Vector2.UP * 35, radius, 0.2, TAU - 0.2, 20, Color("ff6998"), 3, true)
+
+
 func _draw() -> void:
+	_draw_target_effects()
 	if _player_snapshot != null and _player_rig != null and not _player_rig.is_dead():
 		var at := _presented_position(_player_snapshot)
 		draw_set_transform(at, 0.0, Vector2(1.0, 0.27))

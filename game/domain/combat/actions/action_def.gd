@@ -6,6 +6,7 @@ const MELEE: StringName = &"melee"
 const PROJECTILE: StringName = &"projectile"
 const INSTANT: StringName = &"instant"
 ## V101-D62: a class active on its caster. No damage; only its statuses.
+const UTILITY: StringName = &"utility"
 const SELF: StringName = &"self"
 const NORMAL: StringName = &"normal"
 const WEAPON_ACTIVE: StringName = &"weapon_active"
@@ -37,6 +38,11 @@ var lunge_ticks: int = 0
 var lunge_contact_units: float = 0.0
 ## Traverse a frozen player line during windup, then strike the covered path once.
 var traverse_line: bool = false
+## Distinct melee legs or a single non-damaging targeted release.
+var traverse_targets: bool = false
+var charge_bps: int = 0
+var charge_ticks: int = 0
+var refund_group: StringName = &""
 var melee_contact_override: float = 0.0
 var windup_ticks: int = 0
 var recovery_ticks: int = 1
@@ -152,11 +158,25 @@ func validate() -> ValidationResult:
 			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Class active requires bounded resource cost.")
 	elif origin_family_id == &"" or resource_id != &"" or resource_cost != 0:
 		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "resource", "Weapon actions need family and zero resource cost.")
-	if delivery_kind not in [MELEE, PROJECTILE, INSTANT, SELF]:
+	if delivery_kind not in [MELEE, PROJECTILE, INSTANT, SELF, UTILITY]:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "delivery_kind", "Unknown pilot delivery.")
 	if damage_channel != DamageRequest.PHYSICAL and damage_channel != DamageRequest.MAGIC:
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "damage_channel", "Unknown damage channel.")
-	if delivery_kind == SELF:
+	if traverse_targets and (category != CLASS_ACTIVE or delivery_kind != MELEE or impact_offsets.size() < 2
+			or impact_offsets.size() > 5 or windup_ticks <= 0 or range_units <= 0.0 or melee_contact_override != 0.0
+			or stop_on_invalid_original_target or stop_on_lost_target):
+		result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "traverse_targets", "Expected two to five melee legs.")
+	if delivery_kind != UTILITY and (charge_ticks != 0 or charge_bps != 0 or refund_group != &""):
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, "utility", "Charge or refund requires targeted utility.")
+	if delivery_kind == UTILITY:
+		var blink := charge_bps > 0 and charge_bps <= StatRegistry.BPS and charge_ticks > 0 \
+			and charge_ticks <= ActionTiming.MAX_BASE_TICKS and statuses.is_empty() and refund_group == &""
+		var mark := charge_bps == 0 and charge_ticks == 0 and statuses.size() == 1 and statuses[0] != null \
+			and statuses[0].status_id == StatusDef.ARMOR_BREAK and refund_group != cooldown_group
+		if (not (blink or mark) or category != CLASS_ACTIVE or coefficient_bps != 0 or range_units <= 0.0
+				or not impact_offsets.is_empty() or uses_pre_defense_math() or splash_limit != 0):
+			result.add(ValidationResult.CODE_OUT_OF_RANGE, source, "utility", "Expected one blink charge or armor mark.")
+	elif delivery_kind == SELF:
 		_validate_self(result, source)
 	elif coefficient_bps == 0 and area_zone_coefficient_bps > 0:
 		if (delivery_kind != INSTANT or area_zone_duration_ticks <= 0 or not statuses.is_empty()
@@ -435,6 +455,10 @@ func duplicate_def() -> ActionDef:
 	copy.split_total_pre_defense = split_total_pre_defense
 	copy.range_units = range_units
 	copy.traverse_line = traverse_line
+	copy.traverse_targets = traverse_targets
+	copy.charge_bps = charge_bps
+	copy.charge_ticks = charge_ticks
+	copy.refund_group = refund_group
 	copy.lunge_ticks = lunge_ticks
 	copy.lunge_contact_units = lunge_contact_units
 	copy.melee_contact_override = melee_contact_override

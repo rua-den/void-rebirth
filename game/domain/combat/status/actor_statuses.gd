@@ -15,6 +15,8 @@ class Entry extends RefCounted:
 	var haste_cast_speed: bool
 	## Haste only (V101-D73).
 	var normal_gain_x100: int
+	var haste_effect: StringName
+	var extensions: int
 	## Burn only: the detached action that applied it (caster stats and attribution).
 	var action: ActionInstance
 	var next_pulse_tick: int
@@ -40,10 +42,14 @@ func merge(def: StatusDef, magnitude_bps: int, applied_tick: int, action: Action
 		entry.expires_tick = expires
 		entry.haste_cast_speed = def.haste_cast_speed
 		entry.normal_gain_x100 = def.normal_gain_x100
+		entry.haste_effect = def.haste_effect
 		entry.action = action
 		entry.next_pulse_tick = applied_tick + StatusDef.BURN_PULSE_TICKS
 		table[key] = entry
 		return
+	if haste:
+		entry.haste_effect = def.haste_effect
+		entry.extensions = 0
 	entry.expires_tick = maxi(entry.expires_tick, expires)
 	entry.normal_gain_x100 = maxi(entry.normal_gain_x100, def.normal_gain_x100)
 	if magnitude_bps > entry.magnitude_bps:
@@ -54,6 +60,24 @@ func merge(def: StatusDef, magnitude_bps: int, applied_tick: int, action: Action
 		entry.haste_cast_speed = entry.haste_cast_speed or def.haste_cast_speed
 		if action != null and action.source_stats.magic_atk > entry.action.source_stats.magic_atk:
 			entry.action = action
+
+
+## The damage resolver produces one lethal receipt per victim. Do not extend
+## another Haste source even if it currently provides the displayed magnitude.
+func extend_on_kill(tick: int) -> int:
+	for entry: Entry in _hastes.values():
+		if entry.haste_effect == StatusDef.ENDLESS and entry.expires_tick >= tick and entry.extensions < 4:
+			entry.extensions += 1
+			entry.expires_tick += 60
+			return entry.extensions
+	return 0
+
+
+func forks_normal(tick: int) -> bool:
+	for entry: Entry in _hastes.values():
+		if entry.haste_effect == StatusDef.APEX and entry.expires_tick >= tick:
+			return true
+	return false
 
 
 ## Removes entries whose last active tick is before `tick`; true when any left.

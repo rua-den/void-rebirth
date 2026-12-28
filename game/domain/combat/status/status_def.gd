@@ -21,6 +21,9 @@ var haste_cast_speed: bool = false
 ## Haste only (V101-D73): extra resource, in hundredths, for each normal impact that counts as a
 ## hit while this entry is active.
 var normal_gain_x100: int = 0
+const ENDLESS: StringName = &"extend_on_kill"
+const APEX: StringName = &"normal_fork"
+var haste_effect: StringName = &""
 
 
 static func create(p_status_id: StringName, p_magnitude_bps: int, p_duration_ticks: int,
@@ -36,6 +39,8 @@ static func create(p_status_id: StringName, p_magnitude_bps: int, p_duration_tic
 
 func validate(source: String, path: String) -> ValidationResult:
 	var result := ValidationResult.new()
+	if haste_effect != &"" and (status_id != HASTE or haste_effect not in [ENDLESS, APEX]):
+		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, path + ".haste_effect", "Unknown Haste effect.")
 	if not IDS.has(status_id):
 		result.add(ValidationResult.CODE_UNKNOWN_KIND, source, path + ".status_id", "Unknown status.")
 		return result
@@ -76,4 +81,6 @@ static func copy_list(list: Array[StatusDef]) -> Array[StatusDef]:
 	for def: StatusDef in list:
 		copy.append(null if def == null else create(def.status_id, def.magnitude_bps,
 			def.duration_ticks, def.haste_cast_speed, def.normal_gain_x100))
+		if def != null:
+			copy.back().haste_effect = def.haste_effect
 	return copy

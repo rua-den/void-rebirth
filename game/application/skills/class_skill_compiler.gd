@@ -79,13 +79,47 @@ static func compile_definition(node: SkillNodeDef, definition: Dictionary, class
 	var delivery: Variant = definition.get("delivery")
 	if not delivery is StringName:
 		return _rejected(INVALID_DEFINITION)
+	if delivery == ActionDef.UTILITY or (delivery == ActionDef.MELEE and definition.get("traverse_targets") == true):
+		return _target_action(node, definition, rank, equipped_family, learned)
 	if delivery == ActionDef.SELF:
-		return _self_action(node, definition, rank, equipped_family)
+		return _self_action(node, definition, rank, equipped_family, learned)
 	if delivery == ActionDef.MELEE and definition.has("lunge_ticks"):
 		return _lunge_action(node, definition, rank, equipped_family)
 	if delivery != ActionDef.INSTANT:
 		return _rejected(UNSUPPORTED_DELIVERY)
 	return _area_action(node, definition, rank, equipped_family, learned)
+
+
+static func _target_action(node: SkillNodeDef, row: Dictionary, rank: int, family: StringName,
+		learned: Dictionary) -> Compiled:
+	if not row.get("speed_channel") is StringName or not _is_cast_range(row.get("cast_range")) \
+			or not row.get("impacts") is Array or row["impacts"].is_empty() or not row["impacts"].all(_is_int) \
+			or not row.get("end_tick") is int:
+		return _rejected(INVALID_DEFINITION)
+	var action := _class_action(node, row, row["delivery"], family)
+	action.range_units = row["cast_range"]
+	var upgrade := V101SkillCombatCatalog.learned_upgrade(node.skill_id, learned)
+	if action.delivery_kind == ActionDef.MELEE:
+		if not row.get("channel") is StringName or not _is_ranked(row.get("coefficient_bps"), node.max_rank):
+			return _rejected(INVALID_DEFINITION)
+		action.damage_channel = row["channel"]
+		action.coefficient_bps = synergy_value(node, row["coefficient_bps"], rank, family)
+		action.traverse_targets = true
+		action.impact_offsets.assign(upgrade.get("impacts", row["impacts"]))
+		action.recovery_ticks = int(upgrade.get("end_tick", row["end_tick"])) - action.windup_ticks
+	else:
+		if row["impacts"].size() != 1 or not row.get("statuses") is Array \
+				or not row["statuses"].all(_is_status.bind(node.max_rank)):
+			return _rejected(INVALID_DEFINITION)
+		action.coefficient_bps = 0
+		action.statuses = _statuses(row["statuses"], rank)
+		action.refund_group = upgrade.get("refund_group", &"")
+		if row.has("charge_bps"):
+			if not _is_ranked(row["charge_bps"], node.max_rank) or not row.get("charge_ticks") is int:
+				return _rejected(INVALID_DEFINITION)
+			action.charge_bps = row["charge_bps"][rank - 1]
+			action.charge_ticks = row["charge_ticks"]
+	return _accepted(action)
 
 
 static func _lunge_action(node: SkillNodeDef, row: Dictionary, rank: int, family: StringName) -> Compiled:
@@ -233,13 +267,15 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 
 ## V101-D62: one release on the caster, no damage. V101-D65: synergy raises the magnitude.
 static func _self_action(node: SkillNodeDef, definition: Dictionary, rank: int,
-		equipped_family: StringName) -> Compiled:
+		equipped_family: StringName, learned: Dictionary) -> Compiled:
 	if not _is_self_row(definition, node.max_rank):
 		return _rejected(INVALID_DEFINITION)
 	var action := _class_action(node, definition, ActionDef.SELF, equipped_family)
 	action.coefficient_bps = 0
 	action.statuses = _statuses(definition["statuses"], rank)
+	var upgrade := V101SkillCombatCatalog.learned_upgrade(node.skill_id, learned)
 	for status: StatusDef in action.statuses:
+		status.haste_effect = upgrade.get("haste_effect", &"")
 		status.magnitude_bps = synergy_value(node, [status.magnitude_bps], 1, equipped_family)
 	return _accepted(action)
 

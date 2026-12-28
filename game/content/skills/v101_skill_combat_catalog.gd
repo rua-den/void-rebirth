@@ -25,6 +25,10 @@ const SYNERGY_BPS: int = 11500
 
 ## Active skill ID -> one live capstone and its changes to that active.
 const UPGRADES: Dictionary = {
+	&"warrior_rampage": {"id": &"warrior_endless_rampage", "haste_effect": StatusDef.ENDLESS},
+	&"brawler_feral_frenzy": {"id": &"brawler_apex_frenzy", "haste_effect": StatusDef.APEX},
+	&"assassin_mark_for_death": {"id": &"assassin_death_mark", "refund_group": &"assassin_shadowstep"},
+	&"assassin_blade_dance": {"id": &"assassin_endless_dance", "additional_impacts": [46, 58], "end_tick": 70},
 	&"archer_heavy_bolt": {"id": &"archer_explosive_bolt", "splash_radius": 60.0, "splash_limit": 5, "splash_bps": 5000},
 	&"warrior_earthsplitter": {"id": &"warrior_fault_line", "after_zone": {
 		"duration": 180, "interval": 30, "coefficient_bps": [2000, 2000, 2000, 2000, 2000],
@@ -317,6 +321,21 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [16, 40, 64, 88, 112], "end_tick": 124,
 		"statuses": [],
 	},
+	&"assassin_shadowstep": {
+		"type": ACTION, "delivery": ActionDef.UTILITY, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"cast_range": 160.0, "impacts": [8], "end_tick": 14,
+		"charge_bps": [6000, 7000, 8000, 9000, 10000], "charge_ticks": 120, "statuses": [],
+	},
+	&"assassin_mark_for_death": {
+		"type": ACTION, "delivery": ActionDef.UTILITY, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"cast_range": 200.0, "impacts": [6], "end_tick": 16,
+		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": [2000, 2400, 2800, 3200, 3600], "duration_ticks": 360}],
+	},
+	&"assassin_blade_dance": {
+		"type": ACTION, "delivery": ActionDef.MELEE, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"cast_range": 100.0, "traverse_targets": true, "impacts": [10, 22, 34], "end_tick": 46,
+		"channel": DamageRequest.PHYSICAL, "coefficient_bps": [16000, 17500, 19000, 20500, 22000],
+	},
 	&"assassin_crescent_flurry": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
@@ -387,7 +406,7 @@ static func upgrade_for_skill(skill_id: StringName) -> Dictionary:
 	upgrade["impacts"] = base["impacts"] + upgrade.get("additional_impacts", [])
 	upgrade.erase("additional_impacts")
 	upgrade["end_tick"] = upgrade.get("end_tick", base["end_tick"])
-	if base["shape"]["kind"] == ImpactShape.Kind.CIRCLE:
+	if base.has("shape") and base["shape"]["kind"] == ImpactShape.Kind.CIRCLE:
 		upgrade["radius"] = upgrade.get("radius", base["shape"]["radius"])
 	return upgrade
 

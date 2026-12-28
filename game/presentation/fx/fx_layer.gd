@@ -867,6 +867,10 @@ func _spawn_hit(row: Dictionary, flight_lift: Vector2) -> void:
 	var moment: StringName = &"heavy" if strong else &""
 	# One target lights up at most three times per real second; sparks and numbers still show.
 	_hit_lights = _skill_fx.gate.allow(target_id)
+	if player_attacks and row.has("rampage_extensions"):
+		_skill_fx.extend_rampage(int(row["rampage_extensions"]))
+	if player_attacks and row.get("frenzy_fork", false):
+		_skill_fx.fang(target_pos, dir.angle())
 	if typed and bool(row.get("mastery_secondary", false)):
 		# A splash gets feedback at its own victim, not a second cast or slash at the actor.
 		number_color = VoidTokens.MAGE_GLOW if cast_style else VoidTokens.GOLD_BRIGHT

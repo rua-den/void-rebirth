@@ -651,10 +651,13 @@ func request_equipped_weapon_active(actor: ActorRef) -> StringName:
 ## tick boundary (phase 1, before the controllers) and must read only simulation-derived state.
 ## Pass an empty Callable to disable. Only registered class slots and the committed equipped
 ## weapon active are ever cast.
-func set_weapon_active_autocast(actor: ActorRef, gate: Callable) -> bool:
+func set_weapon_active_autocast(actor: ActorRef, gate: Callable, tactics: AutoCastPhase.Tactics = null) -> bool:
 	if not _running or not _typed_attempt or actor == null or actor.is_none() or _find(actor) == null:
 		return false
 	_autocast.opt_in(actor, gate)
+	_autocast.tactics = tactics if gate.is_valid() else null
+	if tactics != null:
+		tactics.bounds = arena_safe_half_extents()
 	return true
 
 
@@ -1156,6 +1159,8 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
 		_committed_normal_family, _statuses))
 	for action: ActionInstance in releases:
+		if action.definition.delivery_kind == ActionDef.UTILITY:
+			_apply_target_utility(action)
 		if action.definition.area_signal_only or action.definition.area_reports_release:
 			_emit_action_event(result, SimEvent.AREA_UTILITY_RELEASED, action)
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
@@ -1290,6 +1295,23 @@ func _queue_statuses(outcomes: Array[ActionImpact]) -> void:
 				"tick": _tick, "action": burning, "source": action.definition.action_id})
 
 
+## The scheduler has validated both bodies at release. A utility never produces a damage request.
+func _apply_target_utility(action: ActionInstance) -> void:
+	if action.definition.statuses.is_empty():
+		return
+	var victim := _find(action.target)
+	if victim == null or not victim.is_alive():
+		return
+	var status := action.definition.statuses[0]
+	victim.mark_source = action.source.duplicate_ref()
+	victim.mark_until = _tick + status.duration_ticks
+	victim.mark_bps = status.magnitude_bps
+	victim.mark_group = action.definition.cooldown_group
+	victim.refund_group = action.definition.refund_group
+	_landed_statuses.append({"actor_id": victim.actor_id(), "def": status, "magnitude": status.magnitude_bps,
+		"tick": _tick, "action": null, "source": action.definition.action_id})
+
+
 ## V101-D62: a self-cast applies on its release tick and, like any status, acts from the next.
 func _queue_self_statuses(releases: Array[ActionInstance]) -> void:
 	for action: ActionInstance in releases:
@@ -1353,11 +1375,18 @@ func _emit_hit_event(result: StepResult, outcome: ActionImpact,
 	event.killed = outcome.damage.killed
 	event.critical = outcome.critical
 	event.mastery_secondary = outcome.mastery_secondary
+	event.frenzy_fork = outcome.frenzy_fork
+	if event.killed and event.applied_damage > 0:
+		var effects: ActorStatuses = _statuses.get(outcome.action.source.actor_id)
+		if effects != null:
+			event.rampage_extensions = effects.extend_on_kill(_tick)
 	event.swept_target_center = outcome.swept_target_center
 	if outcome.contact_target != null:
 		event.other_actor = outcome.contact_target.duplicate_ref()
 		event.projectile_contact_point = outcome.projectile_contact_point
 		event.projectile_continues = outcome.projectile_continues
+	if event.killed:
+		_scheduler.refund_mark(_find(outcome.action.source), _find(outcome.damage.target), _tick)
 	if _w2_origin_player_id > 0 and _dispatch_depth == 1 and event.killed:
 		_capture_w2_lethal_impact(outcome, event.event_id, lethal)
 	return event
@@ -1513,6 +1542,10 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 			if move_code != &"":
 				result.rejections.append(IntentRejection.create(0 if move == null else move.header.sequence, ActorRef.none() if move == null else move.header.actor, move_code))
 		for attack: AttackIntent in batch.attacks:
+			# A normal queued during active recovery already owns the next beat.
+			if source is WarriorController and source.tactics != null and attack != null \
+					and attack.action_id == &"" and _scheduler.pending_category(attack.header.actor) == ActionDef.NORMAL:
+				continue
 			var attack_code: StringName = submit_attack(attack)
 			if (attack_code == ActionScheduler.QUEUE_FULL and _scheduler.pending_category(attack.header.actor)
 					in [ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]):
