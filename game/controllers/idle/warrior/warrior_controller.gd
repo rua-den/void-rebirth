@@ -91,15 +91,16 @@ func produce(query: ControllerTargetQuery, snapshot: SimulationSnapshot) -> Inte
 		var in_reach := TargetSelector.within_reach(me.actor.position, target.actor.position, me.attack_range)
 		approach = not in_reach
 		attack = attack and in_reach
-	if tactics != null and tactics.draft.auto and tactics.decision_tick >= 0:
+	if EnemyArchetypeContent.is_rift(target.actor.definition_id):
+		# Encounter objectives can be outside the ordinary patrol disc.
+		if approach:
+			batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref))
+	elif tactics != null and tactics.draft.auto and tactics.decision_tick >= 0:
 		var move := tactics.movement(snapshot, me, target, _hold_at_typed_reach, _params.patrol_radius)
 		if not move.is_empty():
 			batch.moves.append(MoveIntent.toward_point(_take_sequence(), _actor, move.point, move.stop, _params.patrol_radius))
 	elif approach:
-		if EnemyArchetypeContent.is_rift(target.actor.definition_id):
-			batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref))
-		else:
-			batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
+		batch.moves.append(MoveIntent.toward_target(_take_sequence(), _actor, target_ref, _params.patrol_radius))
 	if attack:
 		batch.attacks.append(AttackIntent.create(_take_sequence(), _actor, target_ref))
 	return batch

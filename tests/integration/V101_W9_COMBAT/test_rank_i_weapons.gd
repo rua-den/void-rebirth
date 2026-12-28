@@ -851,3 +851,34 @@ func test_dance_visits_nearest_distinct_targets_and_ends_when_isolated() -> void
 			assert_eq(hits[i].end_tick, 70 if count == 5 else 46)
 			assert_eq(hits[i].applied_damage, 160)
 		host.stop()
+
+
+func test_blink_and_traversal_respect_the_player_leash() -> void:
+	for id: StringName in [STEP, DANCE]:
+		var host := _host()
+		var hero := _assassin(host, id)
+		host._find(hero).position = Vector2(220, 0)
+		var victim := _foe(host, Vector2(270 if id == STEP else 310, 0))
+		host._find(victim).facing = Vector2.LEFT
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, victim, id)), &"")
+		var events := _step(host, 50)
+		assert_eq(host.actor_snapshot(hero).actor.position, Vector2(220, 0))
+		assert_eq(host.actor_snapshot(hero).charge_until, -1)
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+		host.stop()
+
+
+func test_tactics_melee_can_pursue_a_rift_beyond_the_patrol_disc() -> void:
+	var host := _host()
+	var hero := _hero(host, &"claws")
+	var target := _foe(host, Vector2(120, 288), &"encounter_rift")
+	var plan := AutoCastPhase.Tactics.new({"auto": true, "preference": "balanced", "custom_rules": []})
+	var controller := WarriorController.create(hero, Vector2.ZERO, null, ValidationResult.new(), true)
+	controller.tactics = plan
+	host.add_source(controller)
+	assert_true(host.set_weapon_active_autocast(hero, func() -> bool: return true, plan))
+	_step(host, 300)
+	assert_gt(plan.decision_tick, 0)
+	assert_gt(host.actor_snapshot(hero).actor.position.length(), 220.0)
+	assert_lt(host.actor_state(target).hp(), 10000)
+	host.stop()

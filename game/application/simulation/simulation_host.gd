@@ -1542,6 +1542,10 @@ func _phase_cooldowns_and_intents(result: StepResult) -> void:
 			if move_code != &"":
 				result.rejections.append(IntentRejection.create(0 if move == null else move.header.sequence, ActorRef.none() if move == null else move.header.actor, move_code))
 		for attack: AttackIntent in batch.attacks:
+			# A normal queued during active recovery already owns the next beat.
+			if source is WarriorController and source.tactics != null and attack != null \
+					and attack.action_id == &"" and _scheduler.pending_category(attack.header.actor) == ActionDef.NORMAL:
+				continue
 			var attack_code: StringName = submit_attack(attack)
 			if (attack_code == ActionScheduler.QUEUE_FULL and _scheduler.pending_category(attack.header.actor)
 					in [ActionDef.WEAPON_ACTIVE, ActionDef.CLASS_ACTIVE]):

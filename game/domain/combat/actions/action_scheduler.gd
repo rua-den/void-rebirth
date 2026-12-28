@@ -16,6 +16,7 @@ var _generation: int = -1
 var _attempt_id: int = -1
 var _encounter_seed: int = 0
 var _safe_half_extents: Vector2 = Vector2.INF
+var _skill_leash := WarriorControllerParams.fixture().leash_limit()
 var _arena_half_extents := ArenaDefinition.fixture().half_extents
 var _last_tick: int = -1
 var _next_sequence: int = 1
@@ -330,6 +331,8 @@ func advance_lunges(tick: int, combatants: Dictionary) -> void:
 
 ## Only actual free endpoints are legal. The current arena has no interior walls.
 func _free_landing(point: Vector2, source: Combatant, combatants: Dictionary) -> bool:
+	if source.team == Combatant.Team.PLAYER and point.length() > _skill_leash + CombatConstants.EPS:
+		return false
 	var bounds := _arena_half_extents.min(_safe_half_extents) - Vector2.ONE * source.radius
 	if not point.is_finite() or absf(point.x) > bounds.x or absf(point.y) > bounds.y:
 		return false
