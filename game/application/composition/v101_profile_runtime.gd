@@ -2258,6 +2258,7 @@ func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int, 
 	if StringName(profile.get("last_character_id", "")) != selected_id():
 		_closed_receipt_prefix = 0
 		_floor.clear()
+		_filter_summary = ""
 	_profile = profile
 	_items = items
 	_revision = next_revision

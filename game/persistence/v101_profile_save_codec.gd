@@ -26,7 +26,7 @@ const WALLET_SCHEMA: String = "gold_cogs_u53_v1"
 const CODE_WALLET_WIRE: StringName = &"v101_wallet_wire_incompatible"
 const WALLET_FIELDS: Array[String] = ["gold", "cogs"]
 
-enum KeyScope { OTHER, ROOT, SETTINGS, CHARACTERS, CHARACTER, WALLET, LEARNED_SKILLS }
+enum KeyScope { OTHER, ROOT, SETTINGS, CHARACTERS, CHARACTER, WALLET, LEARNED_SKILLS, ECONOMY }
 const ROOT_FIELDS: Array[String] = ["save_version", "profile_id", "next_character_counter",
 	"next_item_counter", "last_character_id", "characters", "item_instances", "shared_stash", "settings"]
 const CHARACTER_FIELDS: Array[String] = ["character_id", "class_id", "rank_id", "level", "exp",
@@ -90,8 +90,8 @@ static func decode(json_text: String, catalog: Dictionary,
 	if duplicate.has("wallet"):
 		_wallet_problem(diag, "wallet." + duplicate["wallet"], "Repeated wallet key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
-	if duplicate.has("skills"):
-		_problem(diag, duplicate["skills"], "Repeated skill key; the original save is preserved.")
+	if duplicate.has("protected"):
+		_problem(diag, duplicate["protected"], "Repeated protected key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
 	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, FRONTIER_VERSION, SAVE_VERSION]:
 		_problem(diag, "save_version", "Unsupported profile version.")
@@ -296,7 +296,7 @@ static func _wallet_problem(diag: ValidationResult, path: String, message: Strin
 
 
 ## Godot verifies the JSON grammar above, but its Dictionary discards earlier
-## duplicate keys. Check the wallet and v5 skill paths, including ancestors
+## duplicate keys. Check wallet, skill and economy paths, including ancestors
 ## that could otherwise replace the entire character record or collection.
 static func _duplicate_protected_key(raw: String, check_skills: bool) -> Dictionary:
 	var scopes: Array[int] = []
@@ -304,7 +304,7 @@ static func _duplicate_protected_key(raw: String, check_skills: bool) -> Diction
 	var child_scope := KeyScope.OTHER
 	var wallet_seen := false
 	var wallet_duplicate := ""
-	var skill_duplicate := ""
+	var protected_duplicate := ""
 	var at := 0
 	while at < raw.length():
 		match raw.unicode_at(at):
@@ -321,40 +321,52 @@ static func _duplicate_protected_key(raw: String, check_skills: bool) -> Diction
 				var key: String = JSON.parse_string(raw.substr(start, at - start))
 				child_scope = KeyScope.OTHER
 				var wallet_key := true
-				var skill_key := false
+				var protected_key := false
 				match scopes.back():
 					KeyScope.ROOT:
 						wallet_key = key == "settings" or key == "characters"
-						skill_key = check_skills and key in ["characters", "save_version", "item_instances"]
-						if wallet_key:
+						protected_key = check_skills and key in ["characters", "save_version", "item_instances"]
+						if key == "item_instances":
+							protected_key = true
+							child_scope = KeyScope.ECONOMY
+						elif wallet_key:
 							child_scope = KeyScope.SETTINGS if key == "settings" else KeyScope.CHARACTERS
 					KeyScope.SETTINGS:
 						wallet_key = key == "wallet_schema"
 						wallet_seen = wallet_seen or wallet_key
 					KeyScope.CHARACTERS:
 						child_scope = KeyScope.CHARACTER
-						skill_key = check_skills
+						protected_key = check_skills
 					KeyScope.CHARACTER:
 						wallet_key = key == "wallet"
-						skill_key = check_skills and key in [CAPSTONE_FIELD, "learned_skills"]
+						protected_key = check_skills and key in [CAPSTONE_FIELD, "learned_skills"]
 						if wallet_key:
 							child_scope = KeyScope.WALLET
 							wallet_seen = true
-						elif skill_key and key == "learned_skills":
+						elif key in ["economy", "tactical_rules"]:
+							protected_key = true
+							child_scope = KeyScope.ECONOMY
+						elif protected_key and key == "learned_skills":
 							child_scope = KeyScope.LEARNED_SKILLS
+					KeyScope.ECONOMY:
+						wallet_key = false
+						protected_key = true
+						child_scope = KeyScope.ECONOMY
 					KeyScope.LEARNED_SKILLS:
 						wallet_key = false
-						skill_key = true
-				if wallet_key or skill_key:
+						protected_key = true
+				if wallet_key or protected_key:
 					var members := keys.back() as Dictionary
 					if members.has(key):
 						if wallet_key and wallet_duplicate.is_empty():
 							wallet_duplicate = key
-						if skill_key and skill_duplicate.is_empty():
-							skill_duplicate = key
+						if protected_key and protected_duplicate.is_empty():
+							protected_duplicate = key
 					members[key] = true
 			123, 91: # Object or array; only object members have a wallet path.
-				if raw.unicode_at(at) == 91:
+				if not scopes.is_empty() and scopes.back() == KeyScope.ECONOMY:
+					scopes.append(KeyScope.ECONOMY)
+				elif raw.unicode_at(at) == 91:
 					scopes.append(KeyScope.OTHER)
 				else:
 					scopes.append(KeyScope.ROOT if scopes.is_empty() else child_scope)
@@ -370,7 +382,7 @@ static func _duplicate_protected_key(raw: String, check_skills: bool) -> Diction
 				at += 1
 		if wallet_seen and not wallet_duplicate.is_empty():
 			return {"wallet": wallet_duplicate}
-	return {"skills": skill_duplicate} if not skill_duplicate.is_empty() else {}
+	return {"protected": protected_duplicate} if not protected_duplicate.is_empty() else {}
 
 
 static func _json_quote_end(raw: String, start: int) -> int:

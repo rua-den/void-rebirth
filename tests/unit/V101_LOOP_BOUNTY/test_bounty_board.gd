@@ -85,7 +85,9 @@ func test_draws_are_deterministic_by_serial_and_never_repeat_on_the_board() -> v
 		assert_eq(names.size(), 3, "no duplicate template")
 		assert_true(_valid(first), JSON.stringify(first["active"]))
 	assert_eq(seen.size(), BountyCatalog.TEMPLATES.size(), "every live template can be drawn: " + str(seen.keys()))
-	for absent: String in ["elite_hunter", "class_rhythm", "refiner", "riftwalker"]:
+	assert_true(seen.has("refiner"))
+	for absent: String in ["elite_hunter", "class_rhythm", "riftwalker"]:
+		# Only future templates remain excluded.
 		assert_false(seen.has(absent))
 
 

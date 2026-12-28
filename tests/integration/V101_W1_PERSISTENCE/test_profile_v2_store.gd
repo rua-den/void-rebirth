@@ -796,3 +796,16 @@ func test_incompatible_first_loot_marker_or_row_preserves_both_copies_without_te
 			assert_false(saved.succeeded())
 			assert_true(saved.diagnostics.has_code(&"v101_first_loot_policy_incompatible"), saved.diagnostics.summary())
 			assert_eq(_save_file_hashes(), hashes, "No temp, quarantine, overwrite, or rotation.")
+
+
+func test_duplicate_economy_members_cannot_shadow_valid_values() -> void:
+	var raw := JSON.stringify(_profile())
+	assert_true(V101ProfileSaveCodec.decode(raw, _catalog()).diagnostics.is_valid())
+	for key: String in ["item_1", "locked", "spent_cogs", "enhancement", "economy", "tactical_rules"]:
+		var token := JSON.stringify(key) + ":"
+		var altered := raw.replace(token, token + "null," + token)
+		assert_ne(altered, raw)
+		assert_eq(JSON.parse_string(altered), JSON.parse_string(raw))
+		var result := V101ProfileSaveCodec.decode(altered, _catalog())
+		assert_false(result.diagnostics.is_valid(), key)
+		assert_eq(result.data, {})
