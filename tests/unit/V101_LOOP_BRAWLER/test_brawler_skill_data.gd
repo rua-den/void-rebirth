@@ -7,7 +7,7 @@ const HUNDRED_TICKS: Array = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72]
 
 func test_only_the_live_brawler_skills_have_a_definition() -> void:
 	var live := SKILLS.duplicate()
-	live.append_array([&"brawler_feral_frenzy", &"brawler_predator"])
+	live.append_array([&"brawler_iron_rush", &"brawler_meteor_fist", &"brawler_feral_frenzy", &"brawler_predator"])
 	for node: SkillNodeDef in V101SkillCatalog.for_class(&"brawler"):
 		assert_eq(ClassSkillCompiler.has_live_definition(node.skill_id), live.has(node.skill_id),
 			String(node.skill_id))

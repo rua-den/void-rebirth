@@ -383,8 +383,9 @@ static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
 	var parts := PackedStringArray()
 	if row.has("coefficient_bps"):
 		var hits: int = (row["impacts"] as Array).size()
-		var targets: int = row["max_targets"]
-		var geometry := _shape_text(row["shape"], row["center_source"])
+		var targets: int = row.get("max_targets", 1)
+		var geometry := ("lunge, %d contact range" % int(row["contact_range"]) if row.has("lunge_ticks")
+			else _shape_text(row["shape"], row["center_source"]))
 		if row.has("cast_range"):
 			geometry += ", cast range %d" % int(row["cast_range"])
 		parts.append("%s %s ATK%s, %s, up to %d target%s" % [percent(row["coefficient_bps"][rank - 1]),

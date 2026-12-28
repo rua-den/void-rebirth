@@ -118,3 +118,24 @@ func test_gloves_normals_fill_3000_chi_on_the_fifth_hit() -> void:
 	assert_lt(after_hit[0], 800, "regeneration only")
 	assert_lt(after_hit[3], 3000)
 	assert_gte(after_hit[4], 3000)
+
+
+func test_rush_closes_distance_and_stuns_only_on_contact() -> void:
+	var action := _compile(&"brawler_iron_rush").action
+	_open(action, 31, [Vector2(98, 0)])
+	assert_eq(_cast(action), [[14, 0, 233]])
+	assert_eq(host.actor_statuses(foes[0]).keys(), [StatusDef.STUN])
+	var variant := V101SkillCombatCatalog.definition(action.action_id)
+	variant["contact_range"] = 101.0
+	var node := V101SkillCatalog.find(action.action_id)
+	assert_false(ClassSkillCompiler.compile_definition(node, variant, &"brawler", 1, &"gloves").accepted)
+	variant["contact_range"] = 20.0
+	assert_true(ClassSkillCompiler.compile_definition(node, variant, &"brawler", 1, &"gloves").accepted)
+
+
+func test_meteor_fist_breaks_armor_after_initial_damage_at_the_target() -> void:
+	var action := _compile(&"brawler_meteor_fist").action
+	_open(action, 50, [Vector2(50, 0), Vector2(120, 0), Vector2(150, 0)], 20)
+	assert_eq(_cast(action), [[22, 0, 487], [22, 1, 487]])
+	assert_eq(host.actor_statuses(foes[1]).keys(), [StatusDef.ARMOR_BREAK])
+	assert_true(host.actor_statuses(foes[2]).is_empty())

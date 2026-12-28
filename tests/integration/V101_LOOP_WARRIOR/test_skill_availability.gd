@@ -24,19 +24,19 @@ func test_unavailable_skills_and_professions_keep_their_points() -> void:
 func test_an_existing_save_with_an_undefined_skill_still_runs() -> void:
 	if not _guard():
 		return
-	# Every Warrior active is live, so a Brawler holds the undefined slotted active.
-	var plain := _build(60, {}, [], &"brawler").get_read_model()["stats"] as Dictionary
+	# An Assassin holds a reserved active next to a playable one.
+	var plain := _build(60, {}, [], &"assassin").get_read_model()["stats"] as Dictionary
 	_close()
 	_wipe()
-	var game := _build(60, {"brawler_rend": 4, "brawler_iron_rush": 4, "brawler_second_wind": 1},
-		["brawler_iron_rush", "brawler_rend"], &"brawler")
+	var game := _build(60, {"assassin_fan_of_knives": 4, "assassin_shadowstep": 4, "assassin_backstab": 1},
+		["assassin_shadowstep", "assassin_fan_of_knives"], &"assassin")
 	assert_eq(game.get_read_model()["stats"], plain, "no effect")
-	assert_eq(_command(game, &"rank_up", &"brawler_iron_rush").reason, SkillLoadoutTransaction.NOT_AVAILABLE)
-	assert_eq(game.get_read_model()["skill_build"]["loadout"], ["brawler_iron_rush", "brawler_rend"])
+	assert_eq(_command(game, &"rank_up", &"assassin_shadowstep").reason, SkillLoadoutTransaction.NOT_AVAILABLE)
+	assert_eq(game.get_read_model()["skill_build"]["loadout"], ["assassin_shadowstep", "assassin_fan_of_knives"])
 	if not _start(game):
 		return
 	assert_eq(game.get_read_model()["class_slots"].map(
-		func(row: Dictionary) -> StringName: return row["skill_id"]), [&"brawler_rend"])
+		func(row: Dictionary) -> StringName: return row["skill_id"]), [&"assassin_fan_of_knives"])
 	assert_true(_step_until(game, func(result: StepResult) -> bool:
 		return _hero_started(game, result, ActionDef.CLASS_ACTIVE) != null))
 

@@ -94,6 +94,8 @@ const SKILL_CUES: Dictionary = {
 	&"warrior_rending_slash": &"rend",
 	&"warrior_earthsplitter": &"ground_slam",
 	&"warrior_seismic_ring": &"seismic_ring",
+	&"brawler_iron_rush": &"punch",
+	&"brawler_meteor_fist": &"ground_slam",
 	&"brawler_rising_dragon": &"rising_dragon",
 	&"brawler_hundred_fists": &"hundred_fists",
 	&"brawler_rend": &"rend",

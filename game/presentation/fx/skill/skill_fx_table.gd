@@ -114,6 +114,18 @@ const LOOKS: Dictionary = {
 			"core": Color(1.0, 0.55, 0.30), "edge": Color(0.85, 0.06, 0.08), "gain": 0.5},
 		{"k": &"embers", "size": Vector2(90, 180), "p": Vector4(10, 2, 0, 0), "core": _ROSE, "edge": _CRIMSON},
 	]},
+	&"brawler_iron_rush": {"tint": _JADE_CORE, "kick": 2.0, "parts": [
+		{"k": &"beam", "on": &"cast", "life": 10, "size": Vector2(110, 28), "turn": true,
+			"p": Vector4(0.28, 1.4, 0.6, 0), "core": _JADE_CORE, "edge": _JADE, "lite": true},
+		{"k": &"fist", "on": &"strike", "life": 14, "size": Vector2(82, 34), "turn": true,
+			"p": Vector4(1, 0, 0, 0), "core": _WHITE_HOT, "edge": _JADE},
+	]},
+	&"brawler_meteor_fist": {"tint": _FIST, "kick": 5.0, "parts": [
+		{"k": &"ring", "on": &"area", "life": 24, "size": Vector2(160, 160), "back": true,
+			"p": Vector4(0.1, 0.6, 0.12, 0.08), "core": _WHITE_HOT, "edge": _FIST, "lite": true},
+		{"k": &"fist", "on": &"impact", "d": -5, "life": 18, "size": Vector2(136, 70), "tilt": 1.57,
+			"p": Vector4(1, 0, 0, 0), "core": _WHITE_HOT, "edge": _FIST, "lite": true},
+	]},
 	&"brawler_rising_dragon": {"tint": _JADE_CORE, "kick": 3.5, "parts": [
 		{"k": &"dragon", "on": &"impact", "d": -2, "life": 46, "size": Vector2(52, 250), "off": 26.0, "lite": true,
 			"core": _JADE_CORE, "edge": _JADE},

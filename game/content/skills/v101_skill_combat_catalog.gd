@@ -104,6 +104,21 @@ const DEFINITIONS: Dictionary = {
 		"impacts": [24], "end_tick": 48,
 		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": 3000, "duration_ticks": 120}],
 	},
+	&"brawler_iron_rush": {
+		"type": ACTION, "delivery": ActionDef.MELEE, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"channel": DamageRequest.PHYSICAL, "coefficient_bps": [18000, 19600, 21200, 22800, 24400],
+		"cast_range": 100.0, "lunge_ticks": 10, "contact_range": 28.0,
+		"impacts": [14], "end_tick": 32,
+		"statuses": [{"id": StatusDef.STUN, "magnitude_bps": 0, "duration_ticks": 18}],
+	},
+	&"brawler_meteor_fist": {
+		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
+		"channel": DamageRequest.PHYSICAL, "coefficient_bps": [30000, 32500, 35000, 37500, 40000],
+		"shape": {"kind": ImpactShape.Kind.CIRCLE, "radius": 80.0},
+		"center_source": false, "cast_range": 60.0, "max_targets": 8,
+		"impacts": [22], "end_tick": 46,
+		"statuses": [{"id": StatusDef.ARMOR_BREAK, "magnitude_bps": 2000, "duration_ticks": 240}],
+	},
 	&"brawler_rising_dragon": {
 		"type": ACTION, "delivery": ActionDef.INSTANT, "speed_channel": StatRegistry.ATTACK_SPEED,
 		"channel": DamageRequest.PHYSICAL,
