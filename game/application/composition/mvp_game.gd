@@ -55,6 +55,9 @@ var _progression: ProgressionRecord
 var _world_state: WorldProgressionState
 var _world_selection: WorldSelectionService
 var _player: ActorRef = ActorRef.none()
+const Tactics = preload("res://game/application/simulation/tactics_phase.gd")
+const Rules = preload("res://game/controllers/idle/tactics_rules.gd")
+var _tactics := {}
 var _run_character_id: StringName = &""
 var _reward_ledger := RewardEntitlementLedger.new()
 var _exp_ledger := ExpLedger.new()
@@ -418,6 +421,13 @@ func get_read_model() -> Dictionary:
 	if typed:
 		model.merge(_v101.menu_projection(), true)
 		model.merge(class_skill_status(), true)
+		if app_state == AppState.MENU and _v101.uses_w2_playtest() and _v101.has_selected_playable():
+			var plan: Tactics = _tactics.get(_v101.selected_id())
+			var draft: Dictionary = row.tactical_rules.duplicate(true) if plan == null else plan.draft.duplicate(true)
+			if plan == null:
+				draft.auto = true
+			model["tactics"] = {"draft": draft, "counts": {} if plan == null else plan.counts.duplicate(),
+				"profession": row.class_id, "slots": row.skill_loadout.duplicate()}
 		model["skill_build"] = _v101.skill_build() if app_state == AppState.MENU else {}
 		model["v101"] = true
 		model["time_scale_options"] = FixedStepAccumulator.supported_time_scales(true)
@@ -854,6 +864,16 @@ func request_live_weapon_swap(view: Dictionary) -> Dictionary:
 		action_rejected.emit(id, &"live_weapon_swap", rejected)
 		return {"action_id": id, "accepted": false, "reason": rejected}
 	return {"action_id": id, "accepted": true, "reason": &"queued_for_step"}
+
+
+func apply_tactics(character: StringName, revision: int, draft: Dictionary) -> bool:
+	if _v101 == null or not _v101.uses_w2_playtest() or not _v101.has_selected_playable() \
+			or app_state != AppState.MENU or session.is_running() or _external_checkpoint_busy() \
+			or character != _v101.selected_id() or revision != _v101.revision() \
+			or not Rules.valid(draft, _v101.selected_row().class_id != "base"):
+		return false
+	_tactics[character] = Tactics.new(draft)
+	return true
 
 
 func _w2_autocast_gate() -> bool:
@@ -1537,7 +1557,13 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	if _v101 != null and _v101.uses_w2_playtest():
 		# Owner decision 2026-12-19: the equipped weapon active casts itself when ready. The decision
 		# lives in the host's phase-1 tail; this gate only reads the deterministic run phase.
-		session.host().set_weapon_active_autocast(_player, _w2_autocast_gate)
+		var tactics: Tactics = _tactics.get(_run_character_id)
+		if tactics != null:
+			tactics = Tactics.new(tactics.draft)
+			_tactics[_run_character_id] = tactics
+			if _v101_live_weapon_source != null:
+				_v101_live_weapon_source.tactics = tactics
+		session.host().set_weapon_active_autocast(_player, _w2_autocast_gate, tactics)
 	if combat_events_resolved.has_connections():
 		_visual_projection.prime(session.snapshot())
 	return true

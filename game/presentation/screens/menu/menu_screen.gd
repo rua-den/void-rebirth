@@ -11,6 +11,7 @@ const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
 const BountyScreen = preload("res://game/presentation/screens/bounty/bounty_screen.gd")
+const TacticsScreen = preload("res://game/presentation/screens/tactics/tactics_screen.gd")
 
 const SKILL_BUILD_LABEL := "SKILL BUILD"
 const COLUMN_GAP: int = 64
@@ -103,6 +104,10 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	columns.add_child(class_panel)
 	widgets.section_header(class_panel, "CHOOSE PROFESSION" if show_picker else "CHARACTER")
 	var char_body := _scrolling_body(class_panel)
+	if profile_ready and not inventory_open and actions.has("open_tactics") and model.has("tactics"):
+		var tactics := widgets._button("TACTICS", actions.open_tactics)
+		tactics.name = "OpenTactics"
+		char_body.add_child(tactics)
 	if show_picker:
 		char_body.add_child(rank_panel)
 	else:

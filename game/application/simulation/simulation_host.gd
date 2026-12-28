@@ -651,10 +651,13 @@ func request_equipped_weapon_active(actor: ActorRef) -> StringName:
 ## tick boundary (phase 1, before the controllers) and must read only simulation-derived state.
 ## Pass an empty Callable to disable. Only registered class slots and the committed equipped
 ## weapon active are ever cast.
-func set_weapon_active_autocast(actor: ActorRef, gate: Callable) -> bool:
+func set_weapon_active_autocast(actor: ActorRef, gate: Callable, tactics: AutoCastPhase.Tactics = null) -> bool:
 	if not _running or not _typed_attempt or actor == null or actor.is_none() or _find(actor) == null:
 		return false
 	_autocast.opt_in(actor, gate)
+	_autocast.tactics = tactics if gate.is_valid() else null
+	if tactics != null:
+		tactics.bounds = arena_safe_half_extents()
 	return true
 
 

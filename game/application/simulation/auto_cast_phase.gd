@@ -8,6 +8,9 @@ extends RefCounted
 ## dictionaries are the host's own, mutated in place and never replaced. The callables are plain
 ## host methods, which hold no reference, so they form no cycle that would keep a host alive.
 
+const Tactics = preload("res://game/application/simulation/tactics_phase.gd")
+var tactics: Tactics
+
 const MAX_SHOT_WAIT_TICKS := 40
 var _line_wait: Dictionary[StringName, int] = {}
 
@@ -50,6 +53,7 @@ func opt_in(actor: ActorRef, gate: Callable) -> void:
 
 
 func reset() -> void:
+	tactics = null
 	_line_wait.clear()
 	_actor = null
 	_gate = Callable()
@@ -66,6 +70,18 @@ func forget_actor(actor: ActorRef) -> void:
 ## chosen again, so the victim check reads the positions of the tick it starts on.
 func run(scheduler: ActionScheduler, tick: int, delivery: ActionDelivery = null) -> void:
 	if _actor == null or not _gate.is_valid():
+		return
+	if tactics != null:
+		if not bool(_gate.call()) or not tactics.draft.auto:
+			scheduler.withdraw_auto(_actor, ActionDef.WEAPON_ACTIVE)
+			scheduler.withdraw_auto(_actor, ActionDef.CLASS_ACTIVE)
+			tactics.decision_tick = -1
+			return
+		var source: Combatant = _find.call(_actor)
+		if source != null and tick % 6 == _actor.actor_id % 6:
+			var defs: Dictionary = _bound_actions[_actor.actor_id]
+			tactics.run(scheduler, tick, source, _living_hostiles(source), defs,
+				_weapon_active.call(_actor), defs[_normal_actions[_actor.actor_id]], _statuses.get(_actor.actor_id))
 		return
 	var slotted := scheduler.has_class_slots(_actor)
 	if slotted:
