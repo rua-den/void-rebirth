@@ -29,6 +29,19 @@ var damage_taken_bps: int = 10000
 var critical_chance_bps: int = 0
 var large_or_boss: bool = false
 var equipped_condition: ConditionalSkillEffect
+## A mark owns its own time and caster, independent of merged Armor Break.
+var mark_source: ActorRef
+var mark_until := -1
+var mark_bps := 0
+var mark_group: StringName
+var refund_group: StringName
+var refund_tick := -1
+var charge_until := -1
+var charge_bps := 0
+var blink_tick := -1
+var blink_from := Vector2.ZERO
+var travel_tick := -1
+var travel_from := Vector2.ZERO
 var conditional_effects: Array[ConditionalSkillEffect] = []
 var radius: float = 0.0
 var summon_due_tick: int = -1

@@ -299,12 +299,15 @@ func begin_tick(tick: int, combatants: Dictionary, diagnostics: ValidationResult
 ## the same fixed line that was published at cast start.
 func area_locks_movement(actor: ActorRef) -> bool:
 	var action: ActionInstance = _active.get(actor.actor_id)
-	return action != null and action.source.equals(actor) and (action.definition.area_locks_movement or action.lunge_duration_ticks > 0)
+	return action != null and action.source.equals(actor) and (action.definition.area_locks_movement or action.definition.traverse_targets or action.lunge_duration_ticks > 0)
 
 
 ## Walk the admitted line segment while the action owns movement.
 func advance_lunges(tick: int, combatants: Dictionary) -> void:
 	for action: ActionInstance in _active.values():
+		if action.definition.traverse_targets:
+			_advance_leg(action, tick, combatants)
+			continue
 		var elapsed := tick - action.start_tick + (0 if action.definition.traverse_line else 1)
 		if action.lunge_duration_ticks == 0 or elapsed > action.lunge_duration_ticks:
 			continue
@@ -323,6 +326,53 @@ func advance_lunges(tick: int, combatants: Dictionary) -> void:
 				action.lunge_endpoint = line.center + line.facing * reach
 		source.position = action.lunge_origin.lerp(action.lunge_endpoint, float(elapsed) / action.lunge_duration_ticks)
 		source.update_facing(action.lunge_origin.direction_to(action.lunge_endpoint))
+
+
+## Only actual free endpoints are legal. The current arena has no interior walls.
+func _free_landing(point: Vector2, source: Combatant, combatants: Dictionary) -> bool:
+	var bounds := _arena_half_extents.min(_safe_half_extents) - Vector2.ONE * source.radius
+	if not point.is_finite() or absf(point.x) > bounds.x or absf(point.y) > bounds.y:
+		return false
+	for body: Combatant in combatants.values():
+		if body != source and body.is_alive() and point.distance_to(body.position) + CombatConstants.EPS < source.radius + body.radius:
+			return false
+	return true
+
+
+## Like a lunge, each leg approaches a particular body on the scaled action clock.
+## Check the destination again after the other actors move. Losing a leg ends the string.
+func _advance_leg(action: ActionInstance, tick: int, combatants: Dictionary) -> void:
+	if action.released or action.leg_blocked:
+		return
+	var source := _find(action.source, combatants)
+	if source == null or not source.is_alive():
+		return
+	if action.leg_start_tick < 0:
+		action.leg_start_tick = action.start_tick if action.next_impact_index == 0 else action.impact_ticks[action.next_impact_index - 1]
+		action.lunge_origin = source.position
+		var target := _nearest_hostile(source, combatants, action.definition.range_units, source.position, action.visited_targets)
+		if target == null:
+			action.leg_blocked = true
+			return
+		action.target = target.actor()
+		action.visited_targets.append(target.actor_id())
+	var victim := _find(action.target, combatants)
+	if victim == null or not victim.is_alive() or not TargetSelector.within_reach(
+			action.lunge_origin, victim.position, action.definition.range_units):
+		action.leg_blocked = true
+		return
+	var direction := ActorFacing.normalized_or(victim.position - action.lunge_origin, source.facing)
+	var endpoint := victim.position - direction * (victim.radius + source.radius)
+	if not _free_landing(endpoint, source, combatants):
+		action.leg_blocked = true
+		return
+	var duration := action.next_release_tick() - action.leg_start_tick
+	var fraction := float(tick - action.leg_start_tick) / maxi(1, duration)
+	# Crossing a previous victim is legal, as for other line traversals.
+	source.position = action.lunge_origin.lerp(endpoint, fraction)
+	source.update_facing(direction)
+	source.travel_from = action.lunge_origin
+	source.travel_tick = tick
 
 
 func contact_dash_pending(tick: int) -> bool:
@@ -893,6 +943,21 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		else:
 			reason = _validate_target(source, target, release.definition, true,
 				not release.is_chain_hop() and release.definition.projectile_warning_radius == 0.0)
+		if release.definition.traverse_targets:
+			if action.leg_blocked or action.leg_start_tick < 0:
+				reason = IntentRejection.OUT_OF_REACH
+			action.leg_start_tick = -1
+		if reason == &"" and release.definition.charge_bps > 0:
+			var endpoint := target.position - target.facing * (source.radius + target.radius)
+			if not _free_landing(endpoint, source, combatants):
+				reason = IntentRejection.OUT_OF_REACH
+			else:
+				source.blink_from = source.position
+				source.blink_tick = tick
+				source.position = endpoint
+				source.update_facing(target.position - endpoint)
+				source.charge_until = tick + release.definition.charge_ticks
+				source.charge_bps = release.definition.charge_bps
 		if reason == &"" and release.definition.freeze_projectile_heading:
 			var heading := source.position.direction_to(target.position)
 			if not heading.is_finite() or not heading.is_normalized():
@@ -906,7 +971,7 @@ func _collect_release(action: ActionInstance, tick: int, combatants: Dictionary,
 		# check as every release. Write no HP, cooldown, identity or recovery here.
 		var stop_legacy := (release.definition.stop_on_lost_target
 			and reason in [IntentRejection.TARGET_MISSING, IntentRejection.TARGET_DEAD])
-		if release.definition.stop_on_invalid_original_target or stop_legacy or release.definition.chain_radius > 0.0:
+		if release.definition.traverse_targets or release.definition.stop_on_invalid_original_target or stop_legacy or release.definition.chain_radius > 0.0:
 			action.next_impact_index = action.impact_ticks.size()
 			action.released = true
 		var missed := ActionImpact.create(release, tick)
@@ -948,6 +1013,21 @@ func discard_unstarted_weapon_for_rebind(source: ActorRef, tick: int, incoming: 
 	elif pending != null and incoming.has(pending.definition.action_id):
 		pending.definition = (incoming[pending.definition.action_id] as ActionDef).duplicate_def()
 	return true
+
+
+## Shorten each existing lane once. Odd remaining durations round up.
+@warning_ignore("integer_division")
+func refund_mark(source: Combatant, victim: Combatant, tick: int) -> void:
+	if source == null or victim == null or victim.mark_source == null or not victim.mark_source.equals(source.actor()) \
+			or victim.refund_group == &"" or tick > victim.mark_until:
+		return
+	var groups: Dictionary = _cooldowns.get(source.actor_id(), {})
+	for group: StringName in [victim.mark_group, victim.refund_group]:
+		var remaining: int = int(groups.get(group, tick)) - tick
+		if remaining > 0:
+			groups[group] = tick + (remaining + 1) / 2
+			source.refund_tick = tick
+	victim.refund_group = &""
 
 
 func cooldown_ready_tick(source: ActorRef, group: StringName) -> int:

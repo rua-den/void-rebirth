@@ -1156,6 +1156,8 @@ func _phase_typed_impacts(result: StepResult, diag: ValidationResult,
 	outcomes.append_array(_delivery.advance(_tick, releases, _combatants, diag, previous_centers,
 		_committed_normal_family, _statuses))
 	for action: ActionInstance in releases:
+		if action.definition.delivery_kind == ActionDef.UTILITY:
+			_apply_target_utility(action)
 		if action.definition.area_signal_only or action.definition.area_reports_release:
 			_emit_action_event(result, SimEvent.AREA_UTILITY_RELEASED, action)
 		if action.definition.delivery_kind != ActionDef.PROJECTILE:
@@ -1290,6 +1292,23 @@ func _queue_statuses(outcomes: Array[ActionImpact]) -> void:
 				"tick": _tick, "action": burning, "source": action.definition.action_id})
 
 
+## The scheduler has validated both bodies at release. A utility never produces a damage request.
+func _apply_target_utility(action: ActionInstance) -> void:
+	if action.definition.statuses.is_empty():
+		return
+	var victim := _find(action.target)
+	if victim == null or not victim.is_alive():
+		return
+	var status := action.definition.statuses[0]
+	victim.mark_source = action.source.duplicate_ref()
+	victim.mark_until = _tick + status.duration_ticks
+	victim.mark_bps = status.magnitude_bps
+	victim.mark_group = action.definition.cooldown_group
+	victim.refund_group = action.definition.refund_group
+	_landed_statuses.append({"actor_id": victim.actor_id(), "def": status, "magnitude": status.magnitude_bps,
+		"tick": _tick, "action": null, "source": action.definition.action_id})
+
+
 ## V101-D62: a self-cast applies on its release tick and, like any status, acts from the next.
 func _queue_self_statuses(releases: Array[ActionInstance]) -> void:
 	for action: ActionInstance in releases:
@@ -1363,6 +1382,8 @@ func _emit_hit_event(result: StepResult, outcome: ActionImpact,
 		event.other_actor = outcome.contact_target.duplicate_ref()
 		event.projectile_contact_point = outcome.projectile_contact_point
 		event.projectile_continues = outcome.projectile_continues
+	if event.killed:
+		_scheduler.refund_mark(_find(outcome.action.source), _find(outcome.damage.target), _tick)
 	if _w2_origin_player_id > 0 and _dispatch_depth == 1 and event.killed:
 		_capture_w2_lethal_impact(outcome, event.event_id, lethal)
 	return event

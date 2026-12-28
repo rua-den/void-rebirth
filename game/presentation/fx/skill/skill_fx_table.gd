@@ -208,6 +208,16 @@ const LOOKS: Dictionary = {
 		{"k": &"rain", "on": &"planned", "life": 17, "d": -7, "fit": 1.0, "p": Vector4(9, 0, 0, 0), "lite": true, "stay": true},
 		{"k": &"embers", "on": &"planned", "life": 15, "size": Vector2(72, 23), "p": Vector4(9, 1, 0, 0), "stay": true, "core": _BEAST_CORE},
 	]},
+	&"assassin_shadowstep": {"tint": _LOTUS, "parts": [
+		{"k": &"ring", "on": &"cast", "life": 16, "size": Vector2(64, 26), "lite": true, "p": Vector4(0.18, 0.4, 0, 0.22)},
+	]},
+	&"assassin_mark_for_death": {"tint": _LOTUS, "parts": [
+		{"k": &"ring", "on": &"cast", "life": 16, "size": Vector2(42, 42), "up": 0.5, "lite": true, "p": Vector4(0.2, 0.4, 0, 0.1)},
+	]},
+	&"assassin_blade_dance": {"tint": _LOTUS, "parts": [
+		{"k": &"claw", "on": &"victim", "life": 12, "size": Vector2(70, 55), "up": 0.45, "turn": true,
+			"flip": true, "lite": true, "p": Vector4(2, 0.35, 0.1, 0.24)},
+	]},
 	&"assassin_crescent_flurry": {"tint": _LOTUS, "parts": [
 		{"k": &"sweep", "on": &"planned", "life": 15, "fit": 1.38, "turn": true, "up": 0.33, "tilt": 0.47, "flip": true, "lite": true, "p": Vector4(1.28, 0.49, 0.86, 1)},
 	]},

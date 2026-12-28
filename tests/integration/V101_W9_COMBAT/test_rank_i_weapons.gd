@@ -11,7 +11,7 @@ func _host() -> SimulationHost:
 
 
 func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
-		condition: ConditionalSkillEffect = null, skill: ActionDef = null) -> ActorRef:
+		condition: ConditionalSkillEffect = null, skill: ActionDef = null, second: ActionDef = null) -> ActorRef:
 	var diag := ValidationResult.new()
 	var profile := V101W1BattleContent.base_profile()
 	profile.base.physical_atk = 100
@@ -31,6 +31,8 @@ func _hero(host: SimulationHost, family: StringName, mastery: int = 0,
 	spawn.normal_action_id = spawn.action_definitions[0].action_id
 	if skill != null:
 		spawn.action_definitions.append(skill)
+	if second != null:
+		spawn.action_definitions.append(second)
 	var primary := V101W2BaseWeaponContent.resolve_equipped_passive(family, AttributeAllocation.new(), diag)
 	spawn.effective_primary = primary.primary_snapshot()
 	spawn.w2_mastery = W2MasteryCombatStamp.create(family, mastery)
@@ -769,3 +771,83 @@ func test_endless_rampage_counts_kills_and_caps_the_original_window() -> void:
 	_step(host, 1)
 	assert_false(host.actor_statuses(hero).has(StatusDef.HASTE))
 	host.stop()
+
+
+const STEP := &"assassin_shadowstep"
+const MARK := &"assassin_mark_for_death"
+const DANCE := &"assassin_blade_dance"
+
+
+func _assassin(host: SimulationHost, first: StringName, other: StringName = &"", upgraded := false) -> ActorRef:
+	var learned := {"assassin_death_mark": 1, "assassin_endless_dance": 1} if upgraded else {}
+	var skill := ClassSkillCompiler.compile(&"assassin", first, 1, &"dagger", learned)
+	var second := ClassSkillCompiler.compile(&"assassin", other, 1, &"dagger", learned) if other != &"" else null
+	assert_true(skill.accepted, String(skill.reason))
+	var actor := _hero(host, &"dagger", 0, null, skill.action, second.action if second != null else null)
+	var ids: Array[StringName] = [first]
+	if second != null:
+		ids.append(other)
+	assert_true(host.register_class_actions(actor, &"rank_1", ids, &"energy", 10000, 10000, 0, 30))
+	return actor
+
+
+func test_shadowstep_charges_one_normal_and_blocked_endpoint_costs_energy() -> void:
+	for blocked: bool in [true, false]:
+		var host := _host()
+		var hero := _assassin(host, STEP)
+		var target := _foe(host, Vector2(120, 0))
+		if blocked:
+			_foe(host, Vector2(96, 0))
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, STEP)), &"")
+		var events := _step(host, 15)
+		assert_eq(host.class_resource_amount(hero), 7000)
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+		var row := host.actor_snapshot(hero)
+		assert_eq(row.charge_until, -1 if blocked else 128)
+		assert_eq(row.actor.position, Vector2.ZERO if blocked else Vector2(96, 0))
+		if not blocked:
+			for expected: int in [140, 80]:
+				assert_eq(host.submit_attack(AttackIntent.create(host.snapshot().tick, hero, target, &"w2_dagger_normal")), &"")
+				var hits := _kind(_step(host, 25), SimEvent.ATTACK_HIT)
+				assert_eq(hits.size(), 1)
+				if not hits.is_empty():
+					assert_eq(hits[0].applied_damage, expected)
+		host.stop()
+
+
+func test_status_only_mark_and_credited_kill_shorten_both_lanes_once() -> void:
+	for upgraded: bool in [false, true]:
+		var host := _host()
+		var hero := _assassin(host, MARK, STEP, upgraded)
+		var target := _foe(host, Vector2(120, 0), &"grunt", 40)
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, MARK)), &"")
+		var events := _step(host, 17)
+		assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 0)
+		assert_eq(host.actor_state(target).hp(), 40)
+		assert_eq(host.actor_statuses(target)[StatusDef.ARMOR_BREAK].magnitude_bps, 2000)
+		assert_eq(host.submit_attack(AttackIntent.create(2, hero, target, STEP)), &"")
+		_step(host, 15)
+		assert_eq(host.submit_attack(AttackIntent.create(host.snapshot().tick, hero, target, &"w2_dagger_normal")), &"")
+		_step(host, 9)
+		var slots := host.class_action_status(hero)
+		assert_eq(slots[0].cooldown_remaining, 339 if upgraded else 679)
+		assert_eq(slots[1].cooldown_remaining, 198 if upgraded else 396)
+		host.stop()
+
+
+func test_dance_visits_nearest_distinct_targets_and_ends_when_isolated() -> void:
+	for count: int in [1, 3, 5]:
+		var host := _host()
+		var hero := _assassin(host, DANCE, &"", count == 5)
+		var victims: Array[ActorRef] = []
+		for i: int in count:
+			victims.append(_foe(host, Vector2(60 + 60 * i, 0)))
+		assert_eq(host.submit_attack(AttackIntent.create(1, hero, victims[0], DANCE)), &"")
+		var hits := _kind(_step(host, 72), SimEvent.ATTACK_HIT)
+		assert_eq(hits.size(), count)
+		for i: int in hits.size():
+			assert_true(hits[i].other_actor.equals(victims[i]))
+			assert_eq(hits[i].tick, 10 + 12 * i)
+			assert_eq(hits[i].end_tick, 70 if count == 5 else 46)
+			assert_eq(hits[i].applied_damage, 160)
+		host.stop()

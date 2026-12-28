@@ -94,7 +94,7 @@ func class_action_status(scheduler: ActionScheduler, tick: int, actor: ActorRef,
 			"cooldown_total": maxi(total, remaining),
 			"ready": (_affordable(scheduler, tick, actor, def) and not scheduler.is_stunned(actor, tick)
 				and ClassAutoCastPolicy.pick_target(def, source, _living_target(source),
-					_living_hostiles(source), _haste_bps(actor)) != null)}
+					_living_hostiles(source), _haste_bps(actor), tick) != null)}
 		row.make_read_only()
 		rows.append(row)
 	return rows
@@ -119,7 +119,7 @@ func _cast_class_active(scheduler: ActionScheduler, tick: int, delivery: ActionD
 	var hostiles := _living_hostiles(source)
 	var haste := _haste_bps(_actor)
 	for chosen: ActionDef in slots:
-		var target: ActorRef = ClassAutoCastPolicy.pick_target(chosen, source, current, hostiles, haste)
+		var target: ActorRef = ClassAutoCastPolicy.pick_target(chosen, source, current, hostiles, haste, tick)
 		if target == null:
 			_line_wait.erase(chosen.action_id)
 			continue

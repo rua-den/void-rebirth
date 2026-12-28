@@ -239,6 +239,10 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 			return "Kills extend Rampage by 1s each, up to 4s"
 		if upgrade.get("haste_effect") == StatusDef.APEX:
 			return "Normal hits strike one extra foe in a 60° cone during Frenzy"
+		if upgrade.has("refund_group"):
+			return "Kill your marked target to halve remaining Mark for Death and Shadowstep cooldowns."
+		if skill_id == &"assassin_endless_dance":
+			return "Traverse up to %d distinct targets." % upgrade["impacts"].size()
 		var parts := PackedStringArray(["%d hits" % upgrade["impacts"].size()])
 		if upgrade.has("radius"):
 			parts.append("%d radius" % int(upgrade["radius"]))
@@ -279,7 +283,7 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 	# V101-D65: actives only, on damage and on a self-cast's Haste. A family with no weapon
 	# in the game yet is not promised.
 	var family := node.synergy_family_id
-	if row["type"] == V101SkillCombatCatalog.ACTION and V101ItemTemplate.supports_weapon_family(family):
+	if row["type"] == V101SkillCombatCatalog.ACTION and row.get("delivery") != ActionDef.UTILITY and V101ItemTemplate.supports_weapon_family(family):
 		if row.has("cast_range"):
 			return text + "\n%s: +%s damage" % [SkillFacts.family_name(family),
 				percent(V101SkillCombatCatalog.SYNERGY_BPS - StatRegistry.BPS)]
@@ -291,6 +295,8 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 
 
 static func _rank_count(row: Dictionary) -> int:
+	if row.has("charge_bps"):
+		return row["charge_bps"].size()
 	if row.has("values"):
 		return (row["values"] as Array).size()
 	if row.has("coefficient_bps"):
@@ -303,6 +309,8 @@ static func _rank_count(row: Dictionary) -> int:
 
 ## The one number that grows with rank: passive value, damage coefficient or Haste.
 static func _ranked_value(row: Dictionary, rank: int) -> String:
+	if row.has("charge_bps"):
+		return "+%s to the first hit of your next normal" % percent(row["charge_bps"][rank - 1])
 	if row.has("stun_ticks"):
 		return "Stun for %s every %d landed normal attacks" % [seconds(row["stun_ticks"][rank - 1]), row["values"][rank - 1]]
 	if row.has("timed_regen"):
@@ -375,6 +383,13 @@ static func _condition_text(row: Dictionary, rank: int) -> String:
 
 
 static func _effect_at(row: Dictionary, rank: int, resource: String) -> String:
+	if row.has("charge_bps"):
+		return "Blink behind a target within %d. %s within %s." % [row["cast_range"], _ranked_value(row, rank), seconds(row["charge_ticks"])]
+	if row.get("delivery") == ActionDef.UTILITY:
+		return "Mark one target within %d. %s" % [row["cast_range"], _status_text(row["statuses"][0], rank)]
+	if row.has("traverse_targets"):
+		return "%s physical ATK to up to %d distinct targets, %d range per leg" % [
+			percent(row["coefficient_bps"][rank - 1]), row["impacts"].size(), row["cast_range"]]
 	if row.has("stun_ticks"):
 		return "Stun for %s every %d landed normal attacks" % [seconds(row["stun_ticks"][rank - 1]), row["values"][rank - 1]]
 	if row.has("timed_regen"):

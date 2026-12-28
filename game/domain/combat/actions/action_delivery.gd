@@ -96,7 +96,7 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		outcomes.append(impact)
 	for release: ActionInstance in releases:
 		# V101-D62: a self-cast has no delivery; the host applies its statuses.
-		if release.definition != null and release.definition.delivery_kind == ActionDef.SELF:
+		if release.definition != null and release.definition.delivery_kind in [ActionDef.SELF, ActionDef.UTILITY]:
 			continue
 		if not _valid_release(release, tick):
 			diagnostics.add(INVALID_RELEASE, "delivery", "release", "Invalid or stale scheduler release.")
@@ -197,6 +197,11 @@ func advance(tick: int, releases: Array[ActionInstance], combatants: Dictionary,
 		# The follow-up inherits the original base, before any direct-contact passive or crit.
 		var base_coefficient := request.coefficient_bps
 		var base_amount := request.pre_defense_amount
+		if action.definition.category == ActionDef.NORMAL and action.impact_index == 0 and impact.area_target_order <= 0:
+			var owner := _find(action.source, combatants)
+			if owner != null and owner.charge_bps > 0 and tick <= owner.charge_until and action.start_tick > owner.blink_tick:
+				request.coefficient_bps += owner.charge_bps
+				owner.charge_bps = 0
 		if not impact.zone_pulse:
 			_apply_conditional_damage(action, request, target, statuses.get(victim.actor_id), tick)
 		impact.critical = (chance > 0
