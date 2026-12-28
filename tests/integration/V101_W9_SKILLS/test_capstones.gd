@@ -5,6 +5,7 @@ const WHIRL: StringName = &"warrior_whirl"
 const VANGUARD: Dictionary = {"warrior_war_cry": 5, "warrior_whirl": 1}
 const UPGRADES: Array[Array] = [
 	[&"wizard", &"wand", &"wizard_grand_grimoire", &"wizard_glyph_of_binding", [], 34, 100.0],
+	[&"archer", &"slingshot", &"archer_explosive_bolt", &"archer_heavy_bolt", [], 52, 0.0],
 	[&"archer", &"slingshot", &"archer_barbed_trap", &"archer_trap", [], 28, 96.0],
 	[&"brawler", &"gloves", &"brawler_iron_avalanche", &"brawler_meteor_fist", [22, 42], 54, 80.0],
 	[&"warrior", &"sword", &"warrior_fault_line", &"warrior_earthsplitter", [], 40, 0.0],
@@ -32,7 +33,7 @@ func test_live_capstones_change_only_the_learned_target() -> void:
 		assert_eq(node.books_required, 1)
 		assert_true(available.has(String(row[2])))
 		assert_eq(tree.filter(func(entry: SkillNodeDef) -> bool:
-			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), {&"wizard": 3, &"archer": 2, &"brawler": 2, &"warrior": 2}.get(row[0], 1))
+			return entry.kind == SkillNodeDef.CAPSTONE and available.has(String(entry.skill_id))).size(), {&"wizard": 3, &"archer": 3, &"brawler": 2, &"warrior": 2}.get(row[0], 1))
 		var standard := ClassSkillCompiler.compile(row[0], row[3], 5, row[1])
 		var learned := {String(row[3]): 5, String(row[2]): 1}
 		var diag := ValidationResult.new()
@@ -292,7 +293,9 @@ func test_migrate_spent_and_unspent() -> void:
 
 
 func test_upgraded_zones_keep_placement_and_scheduled_pulses_separate() -> void:
-	for entry: Array in UPGRADES.slice(0, 2):
+	for entry: Array in UPGRADES:
+		if entry[2] not in [&"wizard_grand_grimoire", &"archer_barbed_trap"]:
+			continue
 		var learned := {String(entry[2]): 1, String(entry[3]): 5}
 		var compiled := ClassSkillCompiler.compile(entry[0], entry[3], 5, entry[1], learned)
 		assert_true(compiled.accepted)

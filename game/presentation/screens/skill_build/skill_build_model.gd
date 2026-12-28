@@ -240,6 +240,8 @@ static func effect_text(skill_id: StringName, rank: int, learned: Dictionary = {
 			parts.append("%d radius" % int(upgrade["radius"]))
 		if upgrade.has("coefficient_multiplier_bps"):
 			parts.append("%s of base damage" % percent(upgrade["coefficient_multiplier_bps"]))
+		if upgrade.has("splash_bps"):
+			parts.append("%s splash to %d others within %d" % [percent(upgrade["splash_bps"]), upgrade["splash_limit"], int(upgrade["splash_radius"])])
 		if upgrade.has("final_stun_ticks"):
 			parts.append("Final stun %s" % seconds(upgrade["final_stun_ticks"]))
 		if not _pulse_text(upgrade).is_empty():

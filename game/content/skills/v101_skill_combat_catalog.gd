@@ -25,6 +25,7 @@ const SYNERGY_BPS: int = 11500
 
 ## Active skill ID -> one live capstone and its changes to that active.
 const UPGRADES: Dictionary = {
+	&"archer_heavy_bolt": {"id": &"archer_explosive_bolt", "splash_radius": 60.0, "splash_limit": 5, "splash_bps": 5000},
 	&"warrior_earthsplitter": {"id": &"warrior_fault_line", "after_zone": {
 		"duration": 180, "interval": 30, "coefficient_bps": [2000, 2000, 2000, 2000, 2000],
 		"statuses": [{"id": StatusDef.SLOW, "magnitude_bps": 4000, "duration_ticks": 45}]}},

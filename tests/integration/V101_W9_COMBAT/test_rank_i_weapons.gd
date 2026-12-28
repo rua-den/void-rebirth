@@ -610,3 +610,32 @@ func test_chain_ends_on_empty_hop_and_rejects_partial_plans() -> void:
 	var normal := V101W2BaseWeaponContent.normal_action(&"rod", ValidationResult.new())
 	normal.splash_limit = 0
 	assert_false(normal.validate().is_valid())
+
+
+func test_explosive_bolt_only_breaks_the_first_victims_armor() -> void:
+	var host := _host()
+	var bolt := ClassSkillCompiler.compile(&"archer", &"archer_heavy_bolt", 5, &"crossbow",
+		{"archer_explosive_bolt": 1}).action
+	assert_eq(bolt.splash_coefficient_bps * 2, bolt.coefficient_bps)
+	var hero := _hero(host, &"crossbow", 0, null, bolt)
+	var row := V101ClassCatalog.resource_row(&"archer")
+	row[&"initial_x100"] = bolt.resource_cost
+	row[&"regen_x100"] = 0
+	var rule := ClassResourceRule.from_row(row)
+	assert_true(host.register_class_actions(hero, &"rank_1", [bolt.action_id], rule.resource_id,
+		rule.capacity_x100, bolt.resource_cost, 0, rule.regen_interval_ticks, rule))
+	var target := _foe(host, Vector2(100, 0))
+	var peers: Array[ActorRef] = []
+	for y: int in [10, 20, 30, 40, 60, -60, 61]:
+		peers.append(_foe(host, Vector2(100, y)))
+	assert_eq(host.submit_attack(AttackIntent.create(1, hero, target, bolt.action_id)), &"")
+	var events := _step(host, 40)
+	assert_eq(_kind(events, SimEvent.PROJECTILE_RELEASED).size(), 0)
+	assert_eq(_kind(events, SimEvent.ATTACK_HIT).size(), 6)
+	assert_true(host.actor_statuses(target).has(StatusDef.ARMOR_BREAK))
+	var attack := host.actor_state(hero).final_stats().physical_atk
+	for i: int in peers.size():
+		assert_false(host.actor_statuses(peers[i]).has(StatusDef.ARMOR_BREAK))
+		var damage := DamageFormula.pre_defense(attack, bolt.splash_coefficient_bps) if i < 5 else 0
+		assert_eq(host.actor_state(peers[i]).hp(), 10000 - damage)
+	host.stop()

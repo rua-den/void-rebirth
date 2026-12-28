@@ -204,6 +204,10 @@ static func _area_action(node: SkillNodeDef, definition: Dictionary, rank: int,
 			action.final_impact_statuses.append(StatusDef.create(StatusDef.STUN, 0, upgrade["final_stun_ticks"]))
 	action.damage_channel = definition["channel"]
 	action.coefficient_bps = synergy_value(node, coefficients, rank, equipped_family)
+	if upgrade.has("splash_bps"):
+		action.splash_radius = upgrade["splash_radius"]
+		action.splash_limit = upgrade["splash_limit"]
+		action.splash_coefficient_bps = action.coefficient_bps * int(upgrade["splash_bps"]) / StatRegistry.BPS
 	if upgrade.has("coefficient_multiplier_bps"):
 		action.coefficient_bps = action.coefficient_bps * int(upgrade["coefficient_multiplier_bps"]) / StatRegistry.BPS
 	if impacts.size() > 1:
