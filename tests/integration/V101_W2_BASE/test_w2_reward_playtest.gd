@@ -96,6 +96,10 @@ func _mount(args: PackedStringArray, fixture: V101ProfileRuntime = null) -> Cont
 		main.set_script(ArgsMain)
 		main.set("user_args", args)
 	_view.add_child(main)
+	var runtime: V101ProfileRuntime = main.get("v101_profile_runtime")
+	if runtime != null and runtime.offline != null:
+		# Compare reward and checkpoint state at the same UTC second across scene reloads.
+		runtime.offline.utc_now = func(): return 1700000000
 	return main
 
 
