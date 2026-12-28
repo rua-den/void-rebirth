@@ -95,14 +95,14 @@ func test_v2_with_v4_blocks_and_versions_outside_supported_are_rejected() -> voi
 		mixed["characters"]["char_1"][key] = V101LoopSaveBlocks.default_loop() if key == "loop" \
 			else V101LoopSaveBlocks.default_collection()
 		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(mixed), _catalog()).diagnostics.is_valid(), key)
-	for version: int in [1, 3, 8]:
+	for version: int in [1, 3, 9]:
 		var other := _populated()
 		other["save_version"] = version
 		_rejected(other, "version %d" % version)
 
 
 func test_unknown_version_primary_keeps_its_bytes() -> void:
-	for version: int in [3, 8, 99]:
+	for version: int in [3, 9, 99]:
 		before_each()
 		var profile := _populated()
 		profile["save_version"] = version
@@ -136,7 +136,7 @@ func test_backup_fallback_across_versions() -> void:
 	var v4 := JSON.stringify(_populated())
 	var cases: Array = [["partial v4 over v2", JSON.stringify(partial), _fixture("v2_mid_run")],
 		["truncated v4 over v2", v4.left(200), _fixture("v2_mid_run")],
-		["future over v4", "{\"save_version\":8}", v4],
+		["future over v4", "{\"save_version\":9}", v4],
 		["v3 over v4", "{\"save_version\":3}", v4]]
 	for row: Array in cases:
 		before_each()
@@ -155,3 +155,15 @@ func test_v2_primary_over_v4_backup_loads_the_primary() -> void:
 	var loaded := _store().load_snapshot()
 	assert_eq(loaded.status, SaveLoadResult.STATUS_LOADED)
 	assert_eq(loaded.snapshot.duplicate_data(), _upgraded("v2_mid_run"))
+
+
+func test_repeat_history_rejects_invalid_clocks_rates_and_floors() -> void:
+	var p := _populated()
+	p.offline_clock.last_seen_utc = 1
+	_rejected(p, "backwards maximum")
+	p.offline_clock = {"active": false, "last_seen_utc": 999, "max_seen_utc": 999,
+		"recipient": "char_999", "last_grant_id": "offline|123"}
+	_rejected(p, "unknown recipient")
+	_rejected(_mutated(["rift", "best_floor"], 10), "floor without a run")
+	_rejected(_mutated(["offline"], {"version": 1, "source": "area_08",
+		"windows": {"area_08": [[1, 1, 1]]}}), "uncleared source")

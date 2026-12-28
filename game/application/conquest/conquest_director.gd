@@ -186,7 +186,7 @@ func _attach(p_player: ActorRef, p_run_seed: int) -> void:
 	_wave_spawn_ids.clear()
 	session.spawner().enable_bounded_scopes()
 	session.spawner().set_enemy_cap(_area.content.enemy_cap_override())
-	run.stock_farm_repeat = _area.content.is_stock()
+	run.repeating_chapters = _area.content.repeating_chapters
 	last_enrage_message = false
 
 
@@ -299,7 +299,11 @@ func _handle(events: Array[ConquestEvent]) -> void:
 							FixtureCombatTables.enraged_move_speed(boss.actor.definition_id),
 							FixtureCombatTables.enraged_attack_interval_ticks(boss.actor.definition_id)
 						)
-				_enqueue(WaveSchedule.build_enrage_adds(run.wave))
+				var adds := WaveSchedule.build_enrage_adds(run.wave)
+				if run.repeating_chapters:
+					for entry: WaveEntry in adds:
+						entry.spawn_id = _reserve_extra_id()
+				_enqueue(adds)
 			ConquestEvent.WAVE_STARTED:
 				last_enrage_message = false
 				_prune_delivered_for_wave(event.identity)
@@ -364,6 +368,9 @@ func _start_wave() -> void:
 	var rng: RandomNumberGenerator = session.spawner().spawn_rng()
 	boss_driver.reset()
 	_next_extra_spawn = 0
+	if run.repeating_chapters:
+		boss_driver.reset()
+		boss_driver.spawn_cycle = run.cycle
 	var entries: Array[WaveEntry] = _area.content.entries(run, rng)
 	var reserve := 2 if _area.content.area.id == &"area_08" and run.wave == 10 else 0
 	session.spawner().set_reserved_capacity(reserve)
@@ -392,7 +399,7 @@ func _enqueue(entries: Array[WaveEntry], place_now: bool = true) -> void:
 		request.rewardless = entry.rewardless
 		if entry.rewardless:
 			_rewardless_spawns[entry.spawn_id] = true
-		if entry.scale_wave > 1:
+		if entry.scale_wave > 1 and not run.repeating_chapters:
 			_scale_wave_by_spawn[entry.spawn_id] = entry.scale_wave
 		_profile_by_spawn[entry.spawn_id] = entry.profile_id
 		_wave_spawn_ids.append(entry.spawn_id)

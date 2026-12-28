@@ -153,8 +153,11 @@ func test_v4_prior_clear_is_read_only_until_normal_v6_write() -> void:
 	var previous := game._v101.snapshot()
 	previous["save_version"] = 4
 
+	previous.erase("offline_clock")
 	for owner_row: Dictionary in previous.characters.values():
 		owner_row.erase("economy")
+		owner_row.erase("offline")
+		owner_row.erase("rift")
 	for record: Dictionary in previous["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)
@@ -264,8 +267,11 @@ func test_migrate_spent_and_unspent() -> void:
 		var previous := game._v101.snapshot()
 		previous["save_version"] = 5
 
+		previous.erase("offline_clock")
 		for owner_row: Dictionary in previous.characters.values():
 			owner_row.erase("economy")
+			owner_row.erase("offline")
+			owner_row.erase("rift")
 		for record: Dictionary in previous["item_instances"].values():
 			for key: String in V101ItemWireCodec.GEAR_FIELDS:
 				record.erase(key)

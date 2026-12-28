@@ -26,6 +26,7 @@ var _exposed_ticks: int = 0
 var _exposure_bonus_ready: bool = false
 var _guard_bps: int = 0
 var _guard_ids: Array[StringName] = []
+var spawn_cycle := 0
 var _add_counter: int = 0
 
 
@@ -279,7 +280,7 @@ func _enter(data: Dictionary, wave: int, adds: Array[WaveEntry]) -> void:
 	if group.is_empty():
 		return
 	for index: int in int(group["count"]):
-		var entry := WaveEntry.create(StringName("w%dc0add%d" % [wave, _add_counter]),
+		var entry := WaveEntry.create(StringName("w%dc%dadd%d" % [wave, spawn_cycle, _add_counter]),
 			group["archetype_id"], group["scale_wave"])
 		_add_counter += 1
 		entry.edge = index % AreaBossContent.ADD_EDGE_COUNT

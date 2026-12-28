@@ -43,8 +43,11 @@ func test_old_three_area_v4_loads_without_rewriting_primary_and_round_trips() ->
 	var expected := profile.duplicate(true)
 	profile["save_version"] = 4
 
+	profile.erase("offline_clock")
 	for owner_row: Dictionary in profile.characters.values():
 		owner_row.erase("economy")
+		owner_row.erase("offline")
+		owner_row.erase("rift")
 	for record: Dictionary in profile["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)

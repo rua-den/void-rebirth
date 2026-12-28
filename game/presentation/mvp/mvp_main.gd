@@ -6,6 +6,9 @@ const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const MenuScreen = preload("res://game/presentation/screens/menu/menu_screen.gd")
 const InventoryScreen = preload("res://game/presentation/screens/inventory/inventory_screen.gd")
 const PlaytestTrace = preload("res://game/presentation/telemetry/playtest_trace.gd")
+const AwaySummary = preload("res://game/presentation/screens/menu/away_summary.gd")
+var _away_panel: AwaySummary
+var _suspended := false
 const Codex = preload("res://game/presentation/screens/menu/codex_screen.gd")
 const PackPopup = preload("res://game/presentation/screens/inventory/pack_popup.gd")
 const CombatHud = preload("res://game/presentation/hud/combat_hud.gd")
@@ -192,16 +195,23 @@ func _ready() -> void:
 	if _game == null:
 		_show_startup_failure(binding)
 		return
+	_initialize_host()
+
+
+func _initialize_host() -> void:
 	var result: SaveLoadResult = _game.initialize()
 	if result.status == SaveLoadResult.STATUS_FAILED or not result.has_profile():
-		_show_startup_failure(result.diagnostics)
+		if _product_composed_runtime and v101_profile_runtime.is_ready():
+			_away_retry(_initialize_host)
+		else:
+			_show_startup_failure(result.diagnostics)
 		return
 	_profile_ready = true
 	_guide.begin(_game.get_read_model(), result.status == SaveLoadResult.STATUS_NEW_PROFILE)
 	_game.clock().frame_advanced.connect(_arena_view.present_frame)
 	_game.attach_clock(self)
 	_refresh(_game.get_read_model(), true)
-	_game.resume_on_launch() # Refused unless the player opted in; the default stays on the menu.
+	_show_away(_game.resume_on_launch)
 	print("[PLAYTEST][LIFECYCLE] profile_ready character=%s" % String(_game.get_read_model().get("selected_character_id", "")))
 
 
@@ -271,6 +281,8 @@ func _show_startup_failure(diag: ValidationResult) -> void:
 
 
 func _process(delta: float) -> void:
+	if _suspended or is_instance_valid(_away_panel):
+		return
 	if _camera.is_animating():
 		_advance_arena_camera(delta)
 	if _profile_ready:
@@ -379,7 +391,43 @@ func _exit_tree() -> void:
 		_game.request_quit_checkpoint()
 
 
+func _away_retry(retry: Callable) -> void:
+	_show_away(retry, true)
+
+
+func _show_away(done: Callable, retry := false) -> void:
+	var report := {"warning": "Could not save away rewards. Nothing changed. Retry to continue."} \
+		if retry else _game.take_away_summary()
+	if report.is_empty():
+		done.call()
+		return
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_away_panel = AwaySummary.new()
+	add_child(_away_panel)
+	_away_panel.setup(report, _widgets, func():
+		focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		_away_panel = null
+		done.call()
+		call_deferred("_focus_default"), retry)
+
+
+func _resume_away() -> void:
+	if not _game.resume_away():
+		_away_retry(_resume_away)
+		return
+	_show_away(func():
+		_suspended = false
+		_game.clock().set_process(true))
+
+
 func _notification(what: int) -> void:
+	if _profile_ready and _product_composed_runtime and not is_instance_valid(_away_panel):
+		if what == NOTIFICATION_APPLICATION_PAUSED and not _suspended:
+			_suspended = _game.suspend_away()
+			if _suspended:
+				_game.clock().set_process(false)
+		elif what == NOTIFICATION_APPLICATION_RESUMED and _suspended:
+			_resume_away()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and (_game != null or _startup_load_failed):
 		_attempt_checkpoint_and_quit()
 
@@ -390,6 +438,10 @@ func _configure_quit_policy(tree: SceneTree) -> void:
 
 
 func _attempt_checkpoint_and_quit() -> void:
+	if not _profile_ready and is_instance_valid(_away_panel):
+		_quit_checkpointed = true
+		_quit_application()
+		return
 	if _quit_stale_profile:
 		_flush_performance()
 		_quit_checkpointed = true
@@ -454,6 +506,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if is_instance_valid(_away_panel):
+		return
 	if not DesktopInputAdapter.is_cancel_pressed(event):
 		return
 	if _audio_panel != null and _audio_panel.is_open():
@@ -1530,6 +1584,8 @@ func _fallback_menu_model() -> Dictionary:
 
 
 func _on_gui_focus_changed(control: Control) -> void:
+	if is_instance_valid(_away_panel):
+		return
 	if control is BaseButton and _audio != null:
 		_audio.play_ui(&"focus")
 	if is_instance_valid(_codex):
@@ -1577,6 +1633,8 @@ func _restore_focus(control_name: String) -> bool:
 
 
 func _can_focus(target: Control) -> bool:
+	if is_instance_valid(_away_panel):
+		return _away_panel.is_ancestor_of(target)
 	if (not target.is_visible_in_tree() or target.focus_mode == Control.FOCUS_NONE
 			or (target is BaseButton and (target as BaseButton).disabled)):
 		return false
@@ -1708,6 +1766,8 @@ func _screen_actions() -> Dictionary:
 		"select_character": choose,
 		"select_area": _game.select_area,
 		"start": func(): _dispatch(func(): return _game.start_run(revision), "Run started"),
+		"start_rift": func(floor_id: int): _dispatch(func(): return _game.start_rift(floor_id, revision), "Void Rift started"),
+		"claim_rift": func(): _dispatch(func(): return _game.claim_rift(revision), "Rift Silver collected"),
 		"challenge_boss": func(area: StringName): _challenge_boss(area, character, revision),
 		"toggle_menu_inventory": _toggle_menu_inventory,
 		"open_bounties": func(opener: Control): MenuScreen.BountyScreen.open(opener, _game, _widgets),
@@ -2070,6 +2130,10 @@ func _build_inventory_panel(model: Dictionary) -> VBoxContainer:
 			actions["commit_gear"] = _commit_gear
 			if model.has("codex"):
 				actions["open_codex"] = _open_codex
+		if state != "MENU" and v101_profile_runtime.filter_enabled():
+			var hero := v101_profile_runtime.selected_id()
+			actions["stop_filter"] = func() -> bool:
+				return _game.codex_command(&"filter", "off", hero, v101_profile_runtime.revision())
 		actions["request_pack_salvage"] = _request_pack_salvage
 		actions["confirm_pack_salvage"] = _confirm_pack_salvage
 		actions["cancel_pack_salvage"] = _cancel_pack_salvage

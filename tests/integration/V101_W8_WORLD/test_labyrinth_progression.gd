@@ -60,8 +60,11 @@ func test_old_five_area_v4_with_cleared_abbey_expands_without_touching_primary()
 	var expected := profile.duplicate(true)
 	profile["save_version"] = 4
 
+	profile.erase("offline_clock")
 	for owner_row: Dictionary in profile.characters.values():
 		owner_row.erase("economy")
+		owner_row.erase("offline")
+		owner_row.erase("rift")
 	for record: Dictionary in profile["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)

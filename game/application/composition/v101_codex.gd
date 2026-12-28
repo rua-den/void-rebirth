@@ -71,8 +71,14 @@ static func project(row: Dictionary, owner: V101ProfileItems, catalog: Dictionar
 	var data: Dictionary = row.economy
 	var pages: Array[Dictionary] = []
 	var score := 0
-	for id: Variant in row.equipment.values():
-		score += owner.item(StringName(id)).score()
+	var examples := PackedStringArray()
+	for slot: Variant in row.equipment:
+		var power := owner.item(StringName(row.equipment[slot])).score()
+		score += power
+		examples.append("%s · salvage below %d, keep %d+" % [String(slot).capitalize(), power, power])
+	if examples.is_empty():
+		examples.append("Keep all · no slots equipped")
+	preview = "Preview · eligible Bronze drops only\n" + "\n".join(examples) + "\n" + preview
 	var sources := {}
 	for area_id: StringName in AreaCatalog.AREA_IDS:
 		if String(area_id) not in row.world_progress.area_unlocks:

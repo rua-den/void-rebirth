@@ -255,3 +255,21 @@ func test_retired_scope_joins_boundary_before_receipt_compaction() -> void:
 	assert_eq(int(runtime.selected_row()["reward_claim_ids"].size()), 0,
 		"Checkpoint compaction removes exactly the retired receipt prefix.")
 	assert_false(runtime.has_checkpoint_changes())
+
+
+func test_live_filter_can_only_be_switched_off_in_run() -> void:
+	var main := await _open(true)
+	var game: MvpGame = main.get("_game")
+	var runtime := _runtime_of(main)
+	var hero := runtime.selected_id()
+	game.equip("item_1", runtime.revision())
+	var revision := runtime.revision()
+	assert_string_contains(runtime.codex_model().preview, "salvage below")
+	assert_eq(runtime.revision(), revision)
+	assert_true(game.codex_command(&"filter", "on", hero, revision))
+	game.start_run(runtime.revision())
+	assert_true(runtime.filter_enabled())
+	assert_false(game.codex_command(&"filter", "off", hero, revision))
+	assert_true(game.codex_command(&"filter", "off", hero, runtime.revision()))
+	assert_false(runtime.filter_enabled())
+	assert_false(game.codex_command(&"filter", "on", hero, runtime.revision()))

@@ -572,6 +572,8 @@ static func _update_state_chip(chip: PanelContainer, model: Dictionary) -> void:
 
 
 static func _wave_text(model: Dictionary) -> String:
+	if model.get("run_mode") == "RIFT":
+		return "RIFT  ·  FLOOR %d" % model.rift.floor
 	if area_cleared(model):
 		return "AREA CLEARED"
 	if String(model.get("run_mode", "CONQUEST")) == "FARM":

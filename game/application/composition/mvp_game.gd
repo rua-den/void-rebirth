@@ -79,6 +79,7 @@ var _v101_autosave_observed_revision: int = -1
 var _v101_autosave_time_source: Callable = Callable(Time, &"get_ticks_msec")
 var _pending_checkpoint: bool = false
 var _paused: bool = false
+var _skip_retry_sample := false
 var _quit_checkpoint_frame: int = -1
 var _quit_checkpoint_result: SaveResult
 var _visual_projection := CombatVisualProjection.new()
@@ -95,6 +96,10 @@ var loop: LoopDelivery
 var run_area_binder: Callable
 ## Data of the running attempt's area on the area route; null on the Area 01 route.
 var _run_area: AreaRunContent
+const Rift = preload("res://game/application/composition/v101_rift.gd")
+const RiftContent = preload("res://game/application/composition/v101_rift_content.gd")
+var _rift: RiftContent
+var _previous_elites := true
 ## Area of the drops on the floor; an attempt elsewhere starts with an empty floor.
 var _floor_area_id: StringName = &""
 
@@ -141,6 +146,8 @@ func _init(
 func host_loop() -> bool:
 	if _v101 == null or _initialized or loop != null:
 		return false
+	if _v101.uses_w2_reward_playtest():
+		_v101.offline = V101ProfileRuntime.Offline.new()
 	loop = LoopDelivery.new(world_catalog, _v101)
 	loop.announced.connect(_publish_event)
 	return true
@@ -149,7 +156,7 @@ func host_loop() -> bool:
 ## Frame boundary (LOOP_SYSTEMS 1.6): counts the retry countdown down and runs the Director's
 ## pending command. Nothing runs from the menu or while paused.
 func advance_loop(delta: float) -> void:
-	if loop == null or app_state == AppState.MENU or _paused or presentation_paused() \
+	if _rift != null or loop == null or app_state == AppState.MENU or _paused or presentation_paused() \
 			or _external_checkpoint_busy():
 		return
 	var seconds := ceili(loop.state.retry_ticks_left / 60.0)
@@ -363,6 +370,12 @@ func _initialize_v101() -> SaveLoadResult:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var result := _v101.initialize(rng.randi())
+	if result.has_profile() and _v101.offline != null and not _initialized:
+		if not _v101.settle_away(_v101.revision(), result.diagnostics):
+			result.status = SaveLoadResult.STATUS_FAILED
+			result.snapshot = null
+		else:
+			result.snapshot = SaveSnapshot.create(_v101.snapshot())
 	_initialized = result.has_profile()
 	_select_v101_area()
 	save_notice = "; ".join(result.notices) if _initialized else result.diagnostics.summary()
@@ -416,13 +429,15 @@ func get_read_model() -> Dictionary:
 		"last_message": last_message, "time_scale": time_scale, "paused": _paused,
 		"presentation_paused": presentation_paused(),
 		"generation": session.generation(), "attempt_id": session.attempt_id(),
-		"floor_loot": _v101.floor_loot_rows() if typed and app_state != AppState.MENU else ([] as Array[Dictionary]),
+		"floor_loot": _v101.floor_loot_rows() if typed and _rift == null and app_state != AppState.MENU else ([] as Array[Dictionary]),
 	}
 	if typed:
 		model.merge(_v101.menu_projection(), true)
 		model.merge(class_skill_status(), true)
 		if app_state == AppState.MENU and _v101.uses_w2_playtest() and _v101.has_selected_playable():
 			model["codex"] = _v101.codex_model()
+			if _v101.offline != null:
+				model["farm_progress"] = _v101.farm_progress()
 			var plan: Tactics = _tactics.get(_v101.selected_id())
 			var draft: Dictionary = row.tactical_rules.duplicate(true) if plan == null else plan.draft.duplicate(true)
 			if not draft.has("auto"):
@@ -458,7 +473,12 @@ func get_read_model() -> Dictionary:
 			var mastery: Variant = row.get("mastery_by_family", {})
 			model["mastery_by_family"] = (mastery as Dictionary).duplicate() if mastery is Dictionary else {}
 			model.merge(_rank1_gate_facts(row), true)
-		if loop != null and loop.active():
+		if _v101.uses_w2_reward_playtest() and show_progress:
+			model.rift = _v101.rift_model(_rift.floor_id if _rift != null else 0)
+		if _rift != null:
+			model.run_mode = "RIFT"
+			model.area_name = "Void Rift"
+		elif loop != null and loop.active():
 			model["loop"] = loop.read_model(session.attempt_id())
 		model["equipment_editable"] = app_state == AppState.MENU and _v101.has_selected_playable()
 		model["live_weapon_enabled"] = _has_live_weapon_scope()
@@ -744,6 +764,9 @@ func _return_to_menu() -> Dictionary:
 		return _last_rejection()
 	if app_state == AppState.MENU:
 		return _reject(&"return_to_menu", &"not_running")
+	if _rift != null:
+		_end_rift("Void Rift closed. Completed floors saved.")
+		return _accept()
 	var captured: Dictionary = {} if loop == null else loop.capture()
 	if loop != null:
 		loop.menu()
@@ -1231,6 +1254,10 @@ func _clear_first_advancement() -> void:
 ## the revision must match exactly. In a run it moves with every kill, so the scope there is the
 ## running character and attempt, and the item still in that Pack.
 func codex_command(operation: StringName, value: String, character: StringName, revision: int) -> bool:
+	if operation == &"filter" and value == "off" and app_state in [AppState.RUNNING, AppState.PAUSED]:
+		if _v101 == null or _external_checkpoint_busy():
+			return false
+		return _v101.disable_run_filter(character, revision, ValidationResult.new())
 	if _v101 == null or app_state != AppState.MENU or session.is_running() or _external_checkpoint_busy():
 		return false
 	return _v101.codex_command(operation, value, character, revision, ValidationResult.new())
@@ -1429,7 +1456,7 @@ func _pick_up_all_floor_loot() -> Dictionary:
 
 func _pick_up(command: StringName, floor_ids: Array[int]) -> Dictionary:
 	var result := {"reason": &"invalid_state", "item_ids": [] as Array[String]}
-	if _run_item_scope():
+	if _rift == null and _run_item_scope():
 		result = _v101.pick_up_floor_loot(floor_ids, ValidationResult.new())
 	if result.reason != &"ok":
 		_reject(command, result.reason)
@@ -1476,6 +1503,29 @@ func cancel_discard(action_id: int) -> Dictionary:
 	return _accept()
 
 
+func take_away_summary() -> Dictionary:
+	if _v101 == null or _v101.offline == null:
+		return {}
+	var report := _v101.offline.summary
+	_v101.offline.summary = {}
+	return report
+
+
+func suspend_away() -> bool:
+	return _v101 != null and _v101.offline != null and _initialized and not _external_checkpoint_busy() \
+		and _checkpoint("suspend").succeeded()
+
+
+func resume_away() -> bool:
+	if _v101 == null or _v101.offline == null or _v101.offline.suspended_ms < 0:
+		return true
+	var live := session.host().actor_state(_player) if session.is_running() else null
+	if not _v101.settle_away(_v101.revision(), ValidationResult.new(), live):
+		return false
+	_publish_state()
+	return true
+
+
 func request_quit_checkpoint() -> SaveResult:
 	if _external_checkpoint_busy():
 		return _busy_checkpoint_result()
@@ -1509,8 +1559,11 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	_exp_ledger = ExpLedger.new()
 	_last_conquest_event_attempt = -1
 	_last_conquest_event_id = 0
-	_loot_rng.seed = hash("%d|%d|loot" % [run_seed, attempt_id])
-	if not is_retry:
+	if _rift != null:
+		_run_area = _rift
+	else:
+		_loot_rng.seed = hash("%d|%d|loot" % [run_seed, attempt_id])
+	if not is_retry and _rift == null:
 		_run_area = _world_selection.run_content() if _uses_areas() else null
 	var enemy_builder: Callable = V101W1BattleContent.enemy_spawn if _v101 != null else Callable()
 	if _run_area != null:
@@ -1527,7 +1580,7 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	if _v101 != null:
 		var level := int(_v101.selected_row().get("level", 1))
 		if _v101.uses_w2_playtest():
-			paired = _v101.playtest_binding(diagnostics, session.attempt_id())
+			paired = _v101.playtest_binding(diagnostics, session.attempt_id() if _rift == null else -1)
 			if paired != null:
 				spawn = paired.player_spawn(_v101.selected_id(), level, arena_definition.player_start)
 				controller_policy = &"w1_wand" if paired.actions[0].delivery_kind == ActionDef.PROJECTILE else &"warrior"
@@ -1558,9 +1611,13 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	if _v101 != null:
 		_v101_live_weapon_source = candidate as WarriorController
 		_v101_weapon_view_guard = RefCounted.new()
-	if not is_retry and run_area_binder.is_valid():
+	if _rift == null and not is_retry and run_area_binder.is_valid():
 		run_area_binder.call(director, _world_selection.active_area_id)
-	if is_retry:
+	_skip_retry_sample = is_retry
+	if _rift != null:
+		director.configure_area(_rift)
+		director.begin(_player, run_seed)
+	elif is_retry:
 		if not _world_selection.retry(director, _player):
 			return _abort_attempt_start()
 	elif _run_area != null:
@@ -1580,7 +1637,7 @@ func _start_attempt(run_seed: int, attempt_id: int, is_retry: bool, plan: Dictio
 	# begin()/retry() may synchronously fail while opening the first spawn scope.
 	if director.is_failed() or not session.is_running():
 		return _abort_attempt_start()
-	if _v101 != null and _running_area_id() != _floor_area_id:
+	if _rift == null and _v101 != null and _running_area_id() != _floor_area_id:
 		_v101.clear_floor_loot()
 		_floor_area_id = _running_area_id()
 	if _v101 != null and _v101.uses_w2_playtest():
@@ -1613,17 +1670,21 @@ func _on_phase5_pre_spawn(result: StepResult) -> void:
 		return
 	if _v101 != null:
 		director.regenerate_player_if_due(V101W1BattleContent.BASE_HP_REGEN_PER_60_WAVE_TICKS)
-		if not _v101.has_reward_pilot() or not result.events.any(func(event: SimEvent) -> bool:
+		if _rift != null or not _v101.has_reward_pilot() or not result.events.any(func(event: SimEvent) -> bool:
 			return event.type == SimEvent.ACTOR_DIED and not event.actor.equals(_player)):
 			return
 		var diag := ValidationResult.new()
 		var awards: LevelingTable = leveling_table if _run_area == null else _run_area.leveling_table
 		for reward: Dictionary in _v101.apply_conquest_rewards(result, director, _player, awards, _loot_rng, diag):
+			if director.run.farm and _v101.offline != null:
+				_v101.offline.credit(reward)
 			reward.merge({"type": "enemy_reward", "attempt_id": result.attempt_id,
 				"session_generation": result.generation, "character_id": String(result.character_id),
 				"exp_scale": ProgressionRecord.POINTS_X100_SCALE}, true)
 			_publish_event(reward)
 		if not diag.is_valid():
+			if _v101.offline != null:
+				_v101.offline.interrupt()
 			last_message = "Reward rejected: %s" % diag.summary()
 		return
 	director.regenerate_player_if_due(FixtureCombatTables.player_regen_per_60_ticks(selected_class_id))
@@ -1664,7 +1725,17 @@ func _on_stepped(result: StepResult) -> void:
 		return
 	var checkpoint_processed: bool = _pending_checkpoint
 	var newly_failed := director.is_failed()
-	if loop != null:
+	if _rift != null:
+		if newly_failed:
+			_end_rift("Void Rift ended. Return to Void Threshold Farm.")
+			return
+		if director.run.phase == ConquestRun.Phase.INTERMISSION and director.run.intermission_left == 120:
+			if not _settle_rift_floor():
+				return
+			checkpoint_processed = true
+		elif director.run.wave_tick == 0:
+			checkpoint_processed = true
+	elif loop != null:
 		loop.on_step(newly_failed, director.run)
 	if newly_failed:
 		app_state = AppState.FAILED
@@ -1729,7 +1800,7 @@ static func _resolved_visual_events(result: StepResult, positions: Dictionary = 
 	return CombatVisualProjection.resolved_events(result, positions, previous_positions)
 
 func _on_conquest_event(event: ConquestEvent) -> void:
-	if event == null:
+	if _rift != null or event == null:
 		return
 	if event.session_generation != session.generation() or event.character_id != _run_character_id or event.character_id != _character_id(selected_class_id) or event.attempt_id != session.attempt_id() or event.attempt_id != director.run.attempt_id or _run_character_id != _character_id(selected_class_id):
 		return
@@ -1758,9 +1829,17 @@ func _on_conquest_event(event: ConquestEvent) -> void:
 	if loop != null and event.type in [ConquestEvent.WAVE_COMPLETED, ConquestEvent.CONQUEST_COMPLETED]:
 		loop.observe(event.type, event.wave, director.run.farm)
 	if _v101 != null:
+		if event.type == ConquestEvent.WAVE_STARTED and _v101.offline != null:
+			if director.run.farm and _v101.farm_started(_running_area_id(), event, _skip_retry_sample):
+				_pending_checkpoint = true
+			_skip_retry_sample = false
 		if event.type == ConquestEvent.RUN_FAILED:
+			if _v101.offline != null:
+				_v101.offline.interrupt()
 			_v101.note_run_death()
 		elif event.type == ConquestEvent.WAVE_COMPLETED and director.run.farm:
+			if _v101.offline != null:
+				_v101.offline.complete(event.attempt_id, event.cycle, event.tick)
 			_v101.note_farm_cycle(_running_area_id(), director.run.wave_tick)
 		if _uses_areas() and event.type == ConquestEvent.WAVE_COMPLETED and not director.run.farm:
 			_record_run_event(event) # The boss wave is refused here and recorded by its conquest.
@@ -1944,7 +2023,7 @@ func _checkpoint(reason: String) -> SaveResult:
 			return started
 		_v101_checkpoint_in_progress = true
 		_v101_autosave_observed_ms = -1
-		var saved := _v101.checkpoint_current()
+		var saved := _v101.close_away() if reason in ["quit", "suspend"] else _v101.checkpoint_current()
 		_v101_checkpoint_in_progress = false
 		if saved.succeeded():
 			_v101_death_checkpoint_failed = false
@@ -2242,3 +2321,60 @@ func _reserve_attempt(class_id: StringName) -> Dictionary:
 		return {"ok": false, "attempt_id": attempt_id}
 	_pending_attempt_reservations.erase(character_id)
 	return {"ok": true, "attempt_id": attempt_id}
+
+
+func start_rift(floor_id: int, expected_revision: int) -> Dictionary:
+	return _run_lifecycle_command(func() -> Dictionary:
+		if _v101 == null or not _initialized or not _uses_areas() or app_state != AppState.MENU \
+				or not _v101.rift_write(&"start", expected_revision, floor_id):
+			return _reject(&"start_rift", &"rift_unavailable")
+		var row := _v101.selected_row()
+		_rift = RiftContent.new(row, floor_id)
+		_previous_elites = session.spawner().elites.enabled
+		session.spawner().elites.enabled = false
+		selected_area_id = &"area_08"
+		var seed := Rift._seed(row, "combat|%d" % _rift.serial)
+		if not _start_attempt(seed, maxi(1, int(row.attempt_counter)), false):
+			_end_rift(_START_FAILED_LINE)
+			return _reject(&"start_rift", &"simulation_start_failed")
+		app_state = AppState.RUNNING
+		last_message = "Void Rift  ·  Floor %d" % floor_id
+		_publish_state()
+		return _accept())
+
+
+func claim_rift(expected_revision: int) -> Dictionary:
+	return _run_lifecycle_command(func() -> Dictionary:
+		if _v101 == null or not _initialized or app_state != AppState.MENU \
+				or not _v101.rift_write(&"claim", expected_revision):
+			return _reject(&"claim_rift", &"claim_unavailable")
+		last_message = "Rift Silver added to your Pack."
+		_publish_state()
+		return _accept())
+
+
+func _settle_rift_floor() -> bool:
+	var floor_id := _rift.floor_id
+	if not _v101.rift_write(&"clear", _v101.revision(), floor_id, _rift.serial):
+		_end_rift("Floor could not be saved. Previous rewards kept.")
+		return false
+	var row := _v101.selected_row()
+	if not row.rift.pending.is_empty():
+		_end_rift("Pack full. Make space to claim your Tier III Silver.")
+		return false
+	if not Rift.representable(row, floor_id + 1):
+		_end_rift("Floor %d saved. Next floor exceeds combat limits." % floor_id)
+		return false
+	last_message = "Floor %d cleared  ·  +%d cogs%s" % [floor_id, Rift.cogs(floor_id),
+		"  ·  Tier III Silver" if floor_id % 10 == 0 else ""]
+	return true
+
+
+func _end_rift(message: String) -> void:
+	session.spawner().elites.enabled = _previous_elites
+	_rift = null
+	_run_area = null
+	_leave_to_menu()
+	director.configure_area(null)
+	last_message = message
+	_publish_state()

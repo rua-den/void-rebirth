@@ -61,6 +61,8 @@ func _build(runtime: V101ProfileRuntime) -> Dictionary:
 	var game := MvpGame.new(null, AreaCatalog.live(), null, Callable(), runtime)
 	_games.append(game)
 	assert_true(game.host_loop())
+	if game._v101.offline != null:
+		game._v101.offline.utc_now = func(): return 1900000000
 	var loaded := game.initialize()
 	assert_true(loaded.has_profile(), loaded.diagnostics.summary())
 	game.clock().set_process(false)

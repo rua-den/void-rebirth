@@ -106,7 +106,7 @@ func test_full_pack_drop_stays_on_the_floor_with_its_exact_roll() -> void:
 	assert_true(game.return_to_menu().accepted)
 	assert_eq(_floor(game), [] as Array[Dictionary])
 	for text: String in _stored_texts():
-		assert_false(text.contains("floor"), "The floor is never saved.")
+		assert_false(text.replace("best_floor", "").replace("last_floor", "").contains("floor"), "The floor is never saved.")
 	_start(game)
 	assert_eq(_floor(game), [] as Array[Dictionary], "A menu return empties the floor.")
 	game.return_to_menu()

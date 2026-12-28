@@ -63,7 +63,7 @@ static func _matches_awarded_exp(before: Dictionary, after: Dictionary, claims: 
 		return false
 	var level: int = int(before["level"])
 	var exp: int = int(before["exp"])
-	var reserve_left: int = int(after["exp_reserve"]) - int(before["exp_reserve"])
+	var reserve: int = int(before["exp_reserve"])
 	for index: int in accepted.size():
 		var claim := claims[index]
 		var entry := accepted[index]
@@ -84,7 +84,7 @@ static func _matches_awarded_exp(before: Dictionary, after: Dictionary, claims: 
 				or award.amount != amount or award.amount != receipts[index]["exp"]
 				or not SaveWireNumbers.is_safe_integer(award.amount)
 				or award.applied < 0 or award.applied > award.amount
-				or award.discarded != award.amount - award.applied or award.discarded > reserve_left
+				or award.discarded != award.amount - award.applied
 				or (award.discarded > 0 and award.new_level != table.max_level)):
 			return false
 		var remaining := exp + award.applied
@@ -99,5 +99,5 @@ static func _matches_awarded_exp(before: Dictionary, after: Dictionary, claims: 
 			return false
 		exp = remaining
 		level = award.new_level
-		reserve_left -= award.discarded
-	return level == int(after["level"]) and exp == int(after["exp"]) and reserve_left == 0
+		reserve = mini(SaveWireNumbers.MAX_SAFE_INTEGER, reserve + award.discarded)
+	return level == int(after["level"]) and exp == int(after["exp"]) and reserve == int(after["exp_reserve"])

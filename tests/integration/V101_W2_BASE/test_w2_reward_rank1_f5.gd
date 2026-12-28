@@ -81,6 +81,8 @@ func _mount(args: PackedStringArray, fixture: V101ProfileRuntime = null) -> bool
 	if _game == null or _runtime == null:
 		return false
 	_game.clock().set_process(false)
+	if _runtime.offline != null:
+		_runtime.offline.utc_now = func(): return 1700000000
 	return _runtime.is_ready()
 
 

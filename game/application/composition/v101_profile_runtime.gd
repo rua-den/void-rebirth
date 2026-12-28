@@ -4,6 +4,8 @@ extends RefCounted
 ## No current-entry activation, simulation loop or alternate save store.
 ## The existing actor is the only live HP authority.
 
+const Offline = preload("res://game/application/composition/v101_offline.gd")
+var offline: Offline
 const Codex = preload("res://game/application/composition/v101_codex.gd")
 var _codex_revision := -1
 var _codex_model := {}
@@ -340,7 +342,7 @@ func select_character(id: StringName, expected_revision: int, safe_boundary: boo
 		return true
 	var candidate := _profile.duplicate(true)
 	candidate["last_character_id"] = String(id)
-	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(candidate)))
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
 		return false
@@ -356,7 +358,7 @@ func menu_loadout(operation: StringName, id: StringName, expected_revision: int,
 	var context := _context(diag)
 	if context == null:
 		return false
-	var result := V101LoadoutTransaction.checkpoint_menu_command(_items, _profile, _revision,
+	var result := V101LoadoutTransaction.checkpoint_menu_command(_items, _stamp(_profile.duplicate(true)), _revision,
 		expected_revision, context, _stat_profile(selected_row()), operation, id, safe_boundary, _store, diag)
 	if result.is_empty():
 		return false
@@ -467,6 +469,20 @@ func codex_model() -> Dictionary:
 		_codex_model = Codex.project(_stored_row(), _items, _catalog, _filter_summary)
 		_codex_revision = revision()
 	return _codex_model.duplicate(true)
+
+
+func filter_enabled() -> bool:
+	return has_selected_playable() and _stored_row().economy.filter
+
+
+func disable_run_filter(character: StringName, expected_revision: int, diag: ValidationResult) -> bool:
+	_settle()
+	if not _check_menu(expected_revision, true, diag) or character != selected_id() or not filter_enabled():
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate.characters[String(character)].economy.filter = false
+	_publish(candidate, _items, _revision + 1)
+	return true
 
 
 func codex_command(operation: StringName, value: String, character: StringName, expected_revision: int,
@@ -652,7 +668,7 @@ func _commit_menu_update(candidate: Dictionary, staged: V101ProfileItems,
 	if staged.next_item_counter() > _items.next_item_counter() and candidate.characters.has(String(selected_id())):
 		Codex.recover(candidate.characters[String(selected_id())], staged)
 	_menu_write_pending = true
-	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(candidate)))
 	_menu_write_pending = false
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
@@ -855,7 +871,7 @@ func checkpoint_live_weapon(outgoing: StringName, incoming: StringName, host: Si
 			binding_diag.add(V101LoadoutTransaction.CODE_SCOPE, "v101_profile_runtime", "live_weapon", "Prepared host ticket is required for publication.")
 			return Callable()
 		return completed
-	var result := V101LoadoutTransaction.checkpoint_command(_items, staged_profile, _revision, _revision,
+	var result := V101LoadoutTransaction.checkpoint_command(_items, _stamp(staged_profile.duplicate(true)), _revision, _revision,
 		actor, context, &"equip", incoming, true, _store, diag, guarded_prepare)
 	if result.is_empty():
 		return false
@@ -966,7 +982,7 @@ func confirm_first_advancement(offer: FirstAdvancementOffer, safe_boundary: bool
 		offer.revision(), offer._primary, diag)
 	var accepted := false
 	if not staged.is_empty() and staged.offer.values() == offer.values():
-		var saved := _store.save_snapshot(SaveSnapshot.create(staged.profile), offer._primary)
+		var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(staged.profile)), offer._primary)
 		diag.merge(saved.diagnostics)
 		if saved.succeeded():
 			_publish(staged.profile, staged.owner, _revision + 1, true)
@@ -1198,7 +1214,7 @@ func reserve_attempt(expected_revision: int, safe_boundary: bool, diag: Validati
 		return 0
 	var candidate := _profile.duplicate(true)
 	candidate["characters"][String(selected_id())]["attempt_counter"] = attempt
-	var primary := _store.save_snapshot(SaveSnapshot.create(candidate))
+	var primary := _store.save_snapshot(SaveSnapshot.create(_stamp(candidate)))
 	diag.merge(primary.diagnostics)
 	if not primary.succeeded():
 		return 0
@@ -1260,7 +1276,7 @@ func reserve_attempt_ahead(expected_revision: int, diag: ValidationResult) -> in
 	var candidate := _profile.duplicate(true)
 	candidate["characters"][String(selected_id())]["attempt_counter"] = attempt
 	for copy: int in 2: # Primary, then the write that rotates it into the backup.
-		var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+		var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(candidate)))
 		diag.merge(saved.diagnostics)
 		if not saved.succeeded():
 			return 0
@@ -1732,7 +1748,7 @@ func _checkpoint_playtest_rewards(staged: Dictionary, context: V101LoadoutContex
 		diag.merge(preview.diagnostics)
 		if not preview.accepted:
 			return false
-	var saved := _store.save_snapshot(SaveSnapshot.create(staged.profile))
+	var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(staged.profile)))
 	diag.merge(saved.diagnostics)
 	if not saved.succeeded():
 		return false
@@ -2091,6 +2107,91 @@ func _announce_loop(events: Array[Dictionary]) -> void:
 		loop_events.emit(events)
 
 
+func _stamp(candidate: Dictionary) -> Dictionary:
+	if offline != null:
+		offline.stamp(candidate)
+	return candidate
+
+
+## Only the rewarded host binds a clock. A failed write leaves both anchor and revision untouched.
+func settle_away(expected: int, diag: ValidationResult, live: ActorCombatState = null) -> bool:
+	_settle()
+	if offline == null or not _check_menu(expected, true, diag):
+		return false
+	if not has_selected_playable():
+		return true
+	var candidate := _profile.duplicate(true)
+	var report := offline.settle(candidate, diag)
+	if int(report.get("levels", 0)) > 0:
+		_sync_skill_points(candidate.characters[String(selected_id())])
+	if not diag.is_valid():
+		return false
+	if _profile.offline_clock.active:
+		# Crash fallback. An active session has no known absence. Preserve read-only opens.
+		offline.summary = report
+		return true
+	var paired: V101W2PlaytestPolicy.BoundLoadout
+	var level := int(candidate.characters[String(selected_id())].level)
+	if live != null and live.level() != level:
+		var context := _context(diag, candidate)
+		paired = V101LoadoutTransaction.resolve_playtest_binding(_items, context, diag)
+		if paired == null or not live.preview_stat_inputs_v101(level, paired.rows, paired.primary, paired.mastery).accepted:
+			return false
+	_menu_write_pending = true
+	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	_menu_write_pending = false
+	diag.merge(saved.diagnostics)
+	if not saved.succeeded():
+		return false
+	if paired != null:
+		live.change_stat_inputs_v101(level, paired.rows, paired.primary, paired.mastery)
+	_publish(candidate, _items, expected + 1, true)
+	offline.suspended_ms = -1
+	offline.summary = report
+	return true
+
+
+func close_away() -> SaveResult:
+	_settle()
+	if offline == null or not has_selected_playable() or _menu_write_pending or _rank1_transaction_active:
+		return checkpoint_current()
+	# A passive open without measured rates must preserve legacy bytes until first mutation.
+	if _revision == _loaded_revision and _closed_receipt_prefix == 0 and _stored_row().offline.source.is_empty():
+		offline.interrupt()
+		return checkpoint_current()
+	if not _profile.offline_clock.active:
+		var unchanged := SaveResult.new()
+		unchanged.status = SaveResult.STATUS_OK
+		return unchanged
+	var count := _closed_receipt_prefix
+	var candidate := _without_receipt_prefix(count) if count > 0 else _profile.duplicate(true)
+	offline.stamp(candidate, false)
+	_menu_write_pending = true
+	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	_menu_write_pending = false
+	if saved.succeeded():
+		offline.suspended_ms = int(offline.uptime.call())
+		offline.interrupt()
+		_profile = candidate
+		_closed_receipt_prefix = 0
+		_durable_revision = _revision
+	return saved
+
+
+func farm_started(area: StringName, event: ConquestEvent, retry: bool) -> bool:
+	var row := _stored_row()
+	if offline == null or not offline.start(row, String(area), event.attempt_id, event.cycle, event.tick, retry):
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate.characters[String(selected_id())] = row
+	_publish(candidate, _items, _revision + 1)
+	return true
+
+
+func farm_progress() -> Dictionary:
+	return Offline.best(_profile.characters[String(selected_id())].offline)
+
+
 ## Unsupported selection is a readable preservation state, never a write target.
 func checkpoint_current() -> SaveResult:
 	if _store != null:
@@ -2120,9 +2221,9 @@ func checkpoint_current_async() -> bool:
 		return false
 	var count := _closed_receipt_prefix
 	var retire := count > 0 and count <= _receipt_count()
-	var candidate := _without_receipt_prefix(count) if retire else _profile
+	var candidate := _without_receipt_prefix(count) if retire else _profile.duplicate(true)
 	var rev := _revision
-	var handle := _store.begin_async_checkpoint(SaveSnapshot.create(candidate),
+	var handle := _store.begin_async_checkpoint(SaveSnapshot.create(_stamp(candidate)),
 		func(saved: SaveResult) -> void: _on_async_checkpoint(saved, rev, retire, count, candidate))
 	return handle != null
 
@@ -2132,6 +2233,8 @@ func _on_async_checkpoint(saved: SaveResult, rev: int, retire: bool, count: int,
 		# Stays dirty; the application surfaces the failure and the next checkpoint retries synchronously.
 		async_checkpoint_finished.emit(saved)
 		return
+	if offline != null:
+		_profile.offline_clock = candidate.offline_clock.duplicate()
 	if rev == _revision and retire and count == _closed_receipt_prefix:
 		_profile = candidate
 		_closed_receipt_prefix = 0
@@ -2152,12 +2255,14 @@ func _receipt_count() -> int:
 
 func _checkpoint_receipt_prefix(count: int) -> SaveResult:
 	if count <= 0 or count > _receipt_count():
-		var full := _store.save_snapshot(SaveSnapshot.create(_profile))
+		var stamped := _stamp(_profile.duplicate(true))
+		var full := _store.save_snapshot(SaveSnapshot.create(stamped))
 		if full.succeeded():
+			_profile = stamped
 			_durable_revision = _revision
 		return full
 	var candidate := _without_receipt_prefix(count)
-	var saved := _store.save_snapshot(SaveSnapshot.create(candidate))
+	var saved := _store.save_snapshot(SaveSnapshot.create(_stamp(candidate)))
 	if saved.succeeded():
 		# Same committed awards/items and no UI change. On failure leave the
 		# whole in-memory graph/frontier untouched for the next checkpoint.
@@ -2264,3 +2369,64 @@ func _publish(profile: Dictionary, items: V101ProfileItems, next_revision: int, 
 	_revision = next_revision
 	if durable:
 		_durable_revision = _revision
+
+
+## The live session supplies the only clear proof. Never reuse the campaign attempt,
+## its receipt list, the loot roller or the conquest reward publisher.
+const Rift = preload("res://game/application/composition/v101_rift.gd")
+
+
+func rift_write(operation: StringName, expected_revision: int, floor_id: int = 0,
+		serial: int = 0) -> bool:
+	_settle()
+	var diag := ValidationResult.new()
+	if not _loop_owner() or not _check_menu(expected_revision, true, diag):
+		return false
+	var candidate := _profile.duplicate(true)
+	var row: Dictionary = candidate.characters[String(selected_id())]
+	var state: Dictionary = row.rift
+	var staged := _items
+	match operation:
+		&"start":
+			if not Rift.legal(row, floor_id) or not can_start_conquest():
+				return false
+			state.runs = int(state.runs) + 1
+			state.start = floor_id
+			state.last_floor = 0
+		&"clear":
+			var next := int(state.start) if state.last_floor == 0 else int(state.last_floor) + 1
+			if serial < 1 or state.runs != serial or not state.pending.is_empty() or floor_id != next \
+					or not Rift.representable(row, floor_id):
+				return false
+			var paid := Rift.cogs(floor_id)
+			if int(row.wallet.cogs) > SaveWireNumbers.MAX_SAFE_INTEGER - paid:
+				return false
+			row.wallet.cogs = str(int(row.wallet.cogs) + paid)
+			state.last_floor = floor_id
+			state.best_floor = maxi(floor_id, int(state.best_floor))
+			if floor_id % 10 == 0:
+				state.pending = Rift.silver(row, _catalog, floor_id)
+				if state.pending.is_empty():
+					return false
+		&"claim":
+			if state.pending.is_empty() or inventory_ids().size() >= V101ProfileItems.PACK_CAPACITY:
+				return false
+		_:
+			return false
+	if not state.pending.is_empty() and inventory_ids().size() < V101ProfileItems.PACK_CAPACITY:
+		var offer: Dictionary = state.pending
+		staged = _items.stage_admit(selected_id(), StringName(offer.template_id), &"silver",
+			V101ItemWireCodec._decode_rows(offer.main, false, diag),
+			V101ItemWireCodec._decode_rows(offer.affixes, true, diag), diag)
+		if staged == null:
+			return false
+		state.pending = {}
+		candidate.merge(V101ItemWireCodec.encode_item_fields(staged, diag), true)
+		row.merge(V101ItemWireCodec.encode_location(staged, selected_id()), true)
+	return diag.is_valid() and _commit_menu_update(candidate, staged, expected_revision, diag)
+
+
+func rift_model(current: int) -> Dictionary:
+	var model := Rift.model(_profile.characters[String(selected_id())], current)
+	model.has_room = inventory_ids().size() < V101ProfileItems.PACK_CAPACITY
+	return model

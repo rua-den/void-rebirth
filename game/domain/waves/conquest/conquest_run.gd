@@ -15,9 +15,8 @@ var farm_wave: int = WaveFixture.FARM_WAVE
 var area_id: StringName = &""
 var character_id: StringName = &""
 var session_generation: int = 0
+var repeating_chapters := false
 var farm: bool = false
-## Area 01 keeps its 120-tick Farm repeat even when its runs record the area id.
-var stock_farm_repeat: bool = false
 var wave_tick: int = 0
 var intermission_left: int = 0
 var enraged: bool = false
@@ -118,8 +117,10 @@ func step(player_alive: bool, pending: int, live: int, boss_dead: bool) -> Array
 	events.append(_event(ConquestEvent.WAVE_COMPLETED, &"completed"))
 	phase = Phase.INTERMISSION
 	_last_wave_completed = events.back()
-	intermission_left = WaveFixture.FARM_INTERMISSION_TICKS if (farm and area_id != &"" and not stock_farm_repeat) else WaveFixture.INTERMISSION_TICKS
-	if is_boss_wave() and _completed == null:
+	intermission_left = WaveFixture.FARM_INTERMISSION_TICKS if (farm and area_id != &"") else WaveFixture.INTERMISSION_TICKS
+	if repeating_chapters:
+		intermission_left = 120
+	elif is_boss_wave() and _completed == null:
 		_completed = _event(ConquestEvent.CONQUEST_COMPLETED, &"")
 		_completed.identity = StringName("conquest_completed|a%d|w%d" % [attempt_id, wave])
 		events.append(_completed)
@@ -145,6 +146,10 @@ func _failed_event(reason: StringName) -> ConquestEvent:
 func _advance_wave() -> void:
 	if farm:
 		cycle += 1
+	elif repeating_chapters and wave >= final_wave:
+		enraged = false
+		cycle += 1
+		wave = 1
 	elif wave >= final_wave:
 		farm = true
 		wave = farm_wave

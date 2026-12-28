@@ -1347,6 +1347,15 @@ static func build(model: Dictionary, profile_ready: bool, widgets: Widgets, acti
 	capacity.name = "CapacityChip"
 	capacity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(capacity)
+	if actions.has("stop_filter"):
+		var stop := Button.new()
+		stop.text = "STOP AUTO-SALVAGE"
+		stop.theme_type_variation = &"Button"
+		stop.pressed.connect(func():
+			if actions.stop_filter.call():
+				stop.text = "FILTER OFF"
+				stop.disabled = true)
+		header.add_child(stop)
 	var close_action: Callable = actions.get("close_pack", Callable())
 	if not close_action.is_valid():
 		close_action = root.hide

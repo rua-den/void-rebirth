@@ -1,6 +1,43 @@
 {
   "schema_version": 1,
   "suites": [
+    {
+      "id": "V101_LOOP_OFFLINE",
+      "scripts": [
+        "tests/integration/V101_LOOP_OFFLINE/test_offline_runtime.gd",
+        "tests/unit/V101_LOOP_OFFLINE/test_offline.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_LOOP_OFFLINE/test_offline_runtime.gd": [
+          "test_simulated_farm_records_only_after_rest_and_settles_once",
+          "test_cold_launch_uses_durable_anchor_and_rejects_replay"
+        ],
+        "tests/unit/V101_LOOP_OFFLINE/test_offline.gd": [
+          "test_uninterrupted_cycle_excludes_non_drop_credit_and_requires_played_rest",
+          "test_area_windows_rates_tie_break_and_validation",
+          "test_elapsed_boundaries_receipt_and_rollback",
+          "test_rank_cap_wallet_overflow_and_recipient",
+          "test_failed_replacement_preserves_anchor_and_allows_one_retry",
+          "test_away_report_fits_both_viewports"
+        ]
+      }
+    },
+    {
+      "id": "V101_LOOP_RIFT",
+      "scripts": [
+        "tests/integration/V101_LOOP_RIFT/test_rift.gd"
+      ],
+      "required_cases": {
+        "tests/integration/V101_LOOP_RIFT/test_rift.gd": [
+          "test_rules",
+          "test_ten_floors",
+          "test_launch_and_clear_are_durable_or_rejected",
+          "test_death_in_transition_keeps_only_completed_rewards",
+          "test_offline_rank_one_level_preserves_skill_ledger_on_reopen",
+          "test_full_pack_blocks_reentry_until_exact_reward_is_claimed"
+        ]
+      }
+    },
     {"id": "V101_FARM_RATES", "scripts": ["tests/unit/V101_FARM_RATES/test_farm_rates.gd"]},
     {
       "id": "F01",

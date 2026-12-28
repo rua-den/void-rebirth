@@ -7,7 +7,7 @@ extends RefCounted
 ## No sanitizing, reroll, gameplay mutation, file I/O or legacy import.
 
 ## Versions accepted by the profile codec share the same item graph.
-const SAVE_VERSIONS: Array[int] = [2, 4, 5, 6, 7]
+const SAVE_VERSIONS: Array[int] = [2, 4, 5, 6, 7, 8]
 const CODE_MISSING_TEMPLATE: StringName = &"v101_item_template_missing"
 const ITEM_FIELDS: Array[String] = ["instance_id", "template_id", "quality_id",
 	"roll_schema_version", "main_stats", "affixes"]

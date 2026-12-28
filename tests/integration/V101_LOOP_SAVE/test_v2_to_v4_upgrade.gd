@@ -56,7 +56,7 @@ func test_every_v2_fixture_upgrades_with_old_values_intact_and_without_writing()
 			for key: String in before:
 				if key != "world_progress":
 					assert_eq(after[key], before[key], "%s.%s.%s" % [name, id, key])
-			assert_eq(after.size(), before.size() + 4, name)
+			assert_eq(after.size(), before.size() + 6, name)
 			assert_eq(after["known_capstones"], [], name)
 			var was: Dictionary = before["world_progress"]
 			var world: Dictionary = after["world_progress"]
@@ -143,8 +143,11 @@ func test_frontier_profile_prefixes_keep_inventory_and_reject_future_rows() -> v
 		var prior := current.duplicate(true)
 		prior["save_version"] = version
 
+		prior.erase("offline_clock")
 		for owner_row: Dictionary in prior.characters.values():
 			owner_row.erase("economy")
+			owner_row.erase("offline")
+			owner_row.erase("rift")
 		for rec: Dictionary in prior.item_instances.values():
 			for field: String in V101ItemWireCodec.GEAR_FIELDS:
 				rec.erase(field)
@@ -163,8 +166,11 @@ func test_frontier_profile_prefixes_keep_inventory_and_reject_future_rows() -> v
 		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(prior), _catalog())["diagnostics"].is_valid())
 	current["save_version"] = 5
 
+	current.erase("offline_clock")
 	for owner_row: Dictionary in current.characters.values():
 		owner_row.erase("economy")
+		owner_row.erase("offline")
+		owner_row.erase("rift")
 	for record: Dictionary in current["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)
@@ -176,8 +182,11 @@ func test_future_first_clear_cannot_suppress_or_duplicate_an_item() -> void:
 		var profile := _populated()
 		profile["save_version"] = version
 
+		profile.erase("offline_clock")
 		for owner_row: Dictionary in profile.characters.values():
 			owner_row.erase("economy")
+			owner_row.erase("offline")
+			owner_row.erase("rift")
 		for rec: Dictionary in profile.item_instances.values():
 			for field: String in V101ItemWireCodec.GEAR_FIELDS:
 				rec.erase(field)
@@ -220,3 +229,22 @@ func test_frontier_chest_waits_for_space_and_requires_its_exact_receipt() -> voi
 	queue.pop_back()
 	assert_true(BountyBoard.valid_first_clears(row))
 	assert_false(BountyBoard.queue_first_clears(row))
+
+
+func test_v7_equipment_upgrades_once_and_preserves_backup() -> void:
+	var current := _populated()
+	var prior := current.duplicate(true)
+	prior.save_version = 7
+	prior.erase("offline_clock")
+	for row: Dictionary in prior.characters.values():
+		row.erase("rift")
+		row.erase("offline")
+	var original := JSON.stringify(prior)
+	_write("profile.json", original)
+	var store := _store()
+	var loaded := store.load_snapshot()
+	assert_eq(_read("profile.json"), original)
+	assert_eq(loaded.snapshot.duplicate_data(), current)
+	assert_true(store.save_snapshot(loaded.snapshot).succeeded())
+	assert_eq(_read("profile.json.bak"), original)
+	assert_eq(_store().load_snapshot().snapshot.duplicate_data(), current)
