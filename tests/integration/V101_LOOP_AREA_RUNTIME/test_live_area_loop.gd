@@ -47,7 +47,7 @@ func test_full_area_loop_through_service_director_and_content() -> void:
 	assert_eq(_rig.enter(&"area_02"), WorldSelectionService.Result.LOCKED_AREA)
 	assert_eq(_rig.enter(&"area_01"), OK)
 	assert_eq([_rig.director.run.wave, _rig.director.run.area_id], [30, &"area_01"])
-	_conquer_then_farm(&"area_01", 30, 20, WaveFixture.INTERMISSION_TICKS)
+	_conquer_then_farm(&"area_01", 30, 20, WaveFixture.FARM_INTERMISSION_TICKS)
 	assert_true(_rig.state.contains(&"area_02"))
 	assert_false(_rig.state.contains(&"area_03"))
 	_rig.leave()

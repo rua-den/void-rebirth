@@ -3,6 +3,7 @@ extends RefCounted
 ## One area's run data for the live composition: the enemy builder for CombatSession.start(),
 ## the composition of each wave and the area row. Pure data lookup; no run state.
 
+var repeating_chapters := false
 var area: AreaDefinition
 ## (profile_id, position, level) -> ActorSpawn or null; pass to CombatSession.start().
 var enemy_builder: Callable

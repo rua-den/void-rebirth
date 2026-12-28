@@ -15,8 +15,11 @@ static func from_v4(profile: Dictionary) -> Dictionary:
 	var old := profile.duplicate(true)
 	old["save_version"] = 2
 
+	old.erase("offline_clock")
 	for owner_row: Dictionary in old.characters.values():
 		owner_row.erase("economy")
+		owner_row.erase("offline")
+		owner_row.erase("rift")
 	for record: Dictionary in old["item_instances"].values():
 		for key: String in V101ItemWireCodec.GEAR_FIELDS:
 			record.erase(key)

@@ -250,7 +250,7 @@ static func stage(profile: Dictionary, items: V101ProfileItems, claims: Array[Di
 		diag.merge(award.diagnostics)
 		if not award.accepted:
 			return {}
-		row["exp_reserve"] = int(row["exp_reserve"]) + award.discarded
+		row["exp_reserve"] = mini(SaveWireNumbers.MAX_SAFE_INTEGER, int(row["exp_reserve"]) + award.discarded)
 		var origin := StringName(claim.get("origin_family", ""))
 		if equipment_policy == null and V101W1BattleContent.FAMILIES.has(origin):
 			@warning_ignore("integer_division")

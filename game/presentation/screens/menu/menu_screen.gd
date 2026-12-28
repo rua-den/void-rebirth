@@ -1,4 +1,5 @@
 extends RefCounted
+const AwaySummary = preload("res://game/presentation/screens/menu/away_summary.gd")
 const Widgets = preload("res://game/presentation/ui/shared/ui_widgets.gd")
 const Glow = preload("res://game/presentation/ui/shared/ui_glow.gd")
 const Classes = preload("res://game/presentation/screens/classes/class_picker.gd")
@@ -10,6 +11,7 @@ const GearIcon = preload("res://game/presentation/ui/inventory/gear_icon.gd")
 const ItemNames = preload("res://game/presentation/ui/shared/item_names.gd")
 const SkillFacts = preload("res://game/presentation/mvp/skills/v101_active_skill_facts.gd")
 const AreaArt = preload("res://game/presentation/screens/world/area_art.gd")
+const RiftPanel = preload("res://game/presentation/screens/world/rift_panel.gd")
 const BountyScreen = preload("res://game/presentation/screens/bounty/bounty_screen.gd")
 const TacticsScreen = preload("res://game/presentation/screens/tactics/tactics_screen.gd")
 
@@ -161,10 +163,18 @@ static func build(content: HBoxContainer, model: Dictionary, profile_ready: bool
 	else:
 		var world_panel := _column(widgets, WORLD_WIDTH)
 		columns.add_child(world_panel)
+		if model.has("farm_progress"):
+			var progress := widgets.styled_label(AwaySummary.progress(model.farm_progress), &"MutedLabel")
+			progress.name = "FarmSampleProgress"
+			world_panel.add_child(progress)
 		var choices := world_panel
 		if model.get("areas", []).size() >= 4:
 			choices = _scrolling_body(world_panel, "WorldScroll")
 		var challenge: Callable = actions.get("challenge_boss", Callable()) if not show_picker and not inventory_open else Callable()
+		if profile_ready and challenge.is_valid() and actions.has("start_rift") and model.get("rift", {}).get("unlocked", false):
+			var rift := RiftPanel.new()
+			choices.add_child(rift)
+			rift.setup(model, widgets, actions)
 		Areas.add_choices(choices, model, profile_ready, widgets, actions["select_area"], challenge)
 		_feature_selected_area(choices)
 		choices.add_child(_spacer())
