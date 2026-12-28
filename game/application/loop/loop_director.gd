@@ -396,11 +396,12 @@ func _farm_cycle(r: State.Result) -> void:
 	r.state.death_streak = 0
 	if not advancing:
 		r.state.mode = State.Mode.ADVANCE_BANNER if was_banner else State.Mode.FARM
-	_effect(r, &"farm_cycle", r.state.area_id, 0, &"", r.state.cycle)
+	# The next cycle may travel. Report the completed cycle in its original area.
+	# Merchant stock already advances on each credited wave in the profile runtime.
+	_effect(r, &"farm_cycle", original_area)
+	r.effects[-1].cycle = completed_cycle
 	if completed_cycle % 10 == 0 and completed_cycle > 0:
-		_effect(r, &"auto_claim_bounties", r.state.area_id, 0, &"", r.state.cycle)
-		r.effects[-1].cycle = completed_cycle
-		_effect(r, &"merchant_cycle", r.state.area_id, 0, &"", r.state.cycle)
+		_effect(r, &"auto_claim_bounties", original_area)
 		r.effects[-1].cycle = completed_cycle
 	if advancing:
 		var target := r.state.banner_to

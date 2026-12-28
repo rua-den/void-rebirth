@@ -77,16 +77,21 @@ func test_farm_deaths_countdown_then_demote_and_area_one_retries() -> void:
 	assert_eq(area_one.state.area_id, &"area_01")
 	assert_eq(director.transition(area_one.state, State.Event.ticks(State.EventType.RETRY_TICK, 180)).state.mode, State.Mode.FARM)
 
-func test_cycle_ten_emits_claim_and_merchant_effects() -> void:
+func test_cycle_ten_claim_is_independent_of_merchant_rotation() -> void:
 	var director := Director.new(_areas())
 	var state := director.transition(State.new(), State.Event.start(&"area_01", true, 1)).state
 	var tenth: State.Result
 	for _index in range(10):
 		tenth = director.transition(state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED))
+		assert_eq(_effect(tenth, &"farm_cycle").cycle, _index + 1)
+		assert_eq(_effect(tenth, &"farm_cycle").area_id, &"area_01")
+		assert_null(_effect(tenth, &"merchant_cycle"))
+		if _index < 9:
+			assert_null(_effect(tenth, &"auto_claim_bounties"))
 		state = tenth.state
 	assert_eq(state.cycle, 11)
 	assert_true(_effect(tenth, &"auto_claim_bounties") != null)
-	assert_true(_effect(tenth, &"merchant_cycle") != null)
+	assert_eq(_effect(tenth, &"auto_claim_bounties").cycle, 10)
 
 func test_checkpoint_failure_stays_in_farm_and_duplicate_go_is_ignored() -> void:
 	var areas := _areas()
@@ -131,6 +136,9 @@ func test_checkpoint_failure_resumes_after_completed_cycle_ten() -> void:
 	banner.cycle = 10
 	var go := director.transition(banner, State.Event.event(State.EventType.GO))
 	var boundary := director.transition(go.state, State.Event.event(State.EventType.FARM_CYCLE_COMPLETED))
+	assert_eq(_effect(boundary, &"farm_cycle").area_id, banner.area_id)
+	assert_eq(_effect(boundary, &"farm_cycle").cycle, 10)
+	assert_ne(boundary.state.area_id, banner.area_id)
 	assert_eq(boundary.state.checkpoint_farm_cycle, 10)
 	var failed := director.transition(boundary.state, State.Event.event(State.EventType.CHECKPOINT_FAILED))
 	assert_eq(failed.state.mode, State.Mode.FARM)
