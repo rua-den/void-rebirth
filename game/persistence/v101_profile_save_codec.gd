@@ -2,10 +2,11 @@ class_name V101ProfileSaveCodec
 extends RefCounted
 ## C11 closed envelope. Ownership/roll validation delegates to
 ## V101ItemWireCodec, loop/collection blocks to V101LoopSaveBlocks. No repairs, file
-## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4 and v5 in memory
-## without writing a file. Only v6 is validated for writing.
+## I/O, gameplay mutation or derived stats. Decode upgrades v2, v4, v5 and v6 in memory
+## without writing a file. Only v7 is validated for writing.
 
-const SAVE_VERSION: int = 6
+const SAVE_VERSION: int = 7
+const FRONTIER_VERSION: int = 6
 const KNOWLEDGE_VERSION: int = 5
 const LOOP_SAVE_VERSION: int = 4
 ## The older pre-loop version. v3 was never shipped.
@@ -83,14 +84,14 @@ static func decode(json_text: String, catalog: Dictionary,
 		return {"data": {}, "diagnostics": diag}
 	var normalized: Dictionary = SaveWireNumbers.normalize(parser.data)
 	var version: Variant = normalized.get("save_version")
-	var duplicate := _duplicate_protected_key(json_text, version in [KNOWLEDGE_VERSION, SAVE_VERSION])
+	var duplicate := _duplicate_protected_key(json_text, version in [KNOWLEDGE_VERSION, FRONTIER_VERSION, SAVE_VERSION])
 	if duplicate.has("wallet"):
 		_wallet_problem(diag, "wallet." + duplicate["wallet"], "Repeated wallet key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
 	if duplicate.has("skills"):
 		_problem(diag, duplicate["skills"], "Repeated skill key; the original save is preserved.")
 		return {"data": {}, "diagnostics": diag}
-	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, SAVE_VERSION]:
+	if not _nonnegative(version) or int(version) not in [PREVIOUS_SAVE_VERSION, LOOP_SAVE_VERSION, KNOWLEDGE_VERSION, FRONTIER_VERSION, SAVE_VERSION]:
 		_problem(diag, "save_version", "Unsupported profile version.")
 		return {"data": {}, "diagnostics": diag}
 	var previous := int(version) == PREVIOUS_SAVE_VERSION
@@ -117,6 +118,8 @@ static func decode(json_text: String, catalog: Dictionary,
 		if diag.is_valid() and int(version) < KNOWLEDGE_VERSION:
 			_upgrade_to_v5(normalized)
 		if diag.is_valid():
+			if int(version) < SAVE_VERSION:
+				normalized.merge(V101ItemWireCodec.encode_item_fields(items, diag), true)
 			normalized["save_version"] = SAVE_VERSION
 	var accepted := diag.is_valid() and items != null
 	return {"data": normalized if accepted else {}, "diagnostics": diag, "items": items if accepted else null}
@@ -314,7 +317,7 @@ static func _duplicate_protected_key(raw: String, check_skills: bool) -> Diction
 				match scopes.back():
 					KeyScope.ROOT:
 						wallet_key = key == "settings" or key == "characters"
-						skill_key = check_skills and key in ["characters", "save_version"]
+						skill_key = check_skills and key in ["characters", "save_version", "item_instances"]
 						if wallet_key:
 							child_scope = KeyScope.SETTINGS if key == "settings" else KeyScope.CHARACTERS
 					KeyScope.SETTINGS:
@@ -457,7 +460,7 @@ static func _validate_character(id: String, r: Dictionary, skills: Dictionary,
 		match version:
 			LOOP_SAVE_VERSION: world_ok = count >= 3 and count <= 6
 			KNOWLEDGE_VERSION: world_ok = count == 6
-			SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
+			FRONTIER_VERSION, SAVE_VERSION: world_ok = count >= 7 and count <= AreaCatalog.populated_area_count()
 	if not world_ok or not _validate_tactics(r.get("tactical_rules")):
 		_problem(diag, id, "Invalid world or tactical record.")
 		return

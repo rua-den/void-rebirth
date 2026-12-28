@@ -1227,6 +1227,23 @@ func _clear_first_advancement() -> void:
 ## Read-only quote for the shown item of the selected V2 character's unequipped Pack. In the menu
 ## the revision must match exactly. In a run it moves with every kill, so the scope there is the
 ## running character and attempt, and the item still in that Pack.
+func gear_quote(id: StringName) -> Dictionary:
+	if _v101 == null or app_state != AppState.MENU or session.is_running() or _external_checkpoint_busy():
+		return {}
+	return _v101.gear_quote(id)
+
+
+func commit_gear(quote: Dictionary, operation: StringName) -> bool:
+	if _v101 == null or app_state != AppState.MENU or session.is_running() or _external_checkpoint_busy() \
+			or not _salvage_confirmation.is_empty() or _rank1_confirmation != null:
+		return false
+	var diag := ValidationResult.new()
+	var ok := _v101.commit_gear(quote, operation, diag)
+	if not ok:
+		last_message = "Gear unchanged. Refresh the quote and try again." if diag.is_valid() else diag.summary()
+	return ok
+
+
 func quote_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
 	if not _salvage_scope_matches(id, character, revision):
 		return {}
@@ -1239,7 +1256,8 @@ func quote_pack_salvage(id: StringName, character: StringName, revision: int) ->
 	return {"item_id": id, "character_id": character, "revision": revision,
 		"template_id": String(owned.template_id()), "quality_id": String(owned.quality_id()),
 		"gold": payout.x, "cogs": payout.y, "keep_weapon": _v101.protects_last_weapon(id),
-		"needs_confirmation": owned.quality_id() != &"bronze"}
+		"level": owned.enhancement, "locked": owned.locked,
+		"needs_confirmation": owned.enhancement > 0 or owned.quality_id() != &"bronze"}
 
 
 func request_pack_salvage(id: StringName, character: StringName, revision: int) -> Dictionary:
@@ -1306,6 +1324,8 @@ func _salvage_pack_now(id: StringName, character: StringName, revision: int) -> 
 func _salvage_refusal(quote: Dictionary) -> StringName:
 	if quote.is_empty():
 		return &"salvage_stale"
+	if quote.get("locked", false):
+		return &"item_locked"
 	if quote["keep_weapon"]:
 		return V101ProfileRuntime.CODE_LAST_PLAYABLE_WEAPON
 	if not _salvage_confirmation.is_empty() or _rank1_confirmation != null:

@@ -7,10 +7,11 @@ extends RefCounted
 ## No sanitizing, reroll, gameplay mutation, file I/O or legacy import.
 
 ## Versions accepted by the profile codec share the same item graph.
-const SAVE_VERSIONS: Array[int] = [2, 4, 5, 6]
+const SAVE_VERSIONS: Array[int] = [2, 4, 5, 6, 7]
 const CODE_MISSING_TEMPLATE: StringName = &"v101_item_template_missing"
 const ITEM_FIELDS: Array[String] = ["instance_id", "template_id", "quality_id",
 	"roll_schema_version", "main_stats", "affixes"]
+const GEAR_FIELDS: Array[String] = ["enhancement", "spent_cogs", "locked"]
 const MAIN_FIELDS: Array[String] = ["stat_id", "kind", "value"]
 const AFFIX_FIELDS: Array[String] = ["affix_id", "stat_id", "kind", "value"]
 
@@ -32,6 +33,7 @@ static func encode_item_fields(owner: V101ProfileItems, diag: ValidationResult) 
 			"template_id": String(item.template_id()),
 			"quality_id": String(item.quality_id()),
 			"roll_schema_version": item.roll_schema_version(),
+			"enhancement": item.enhancement, "spent_cogs": item.spent_cogs, "locked": item.locked,
 			"main_stats": _encode_rows(item.main_stats(), false),
 			"affixes": _encode_rows(item.affixes(), true),
 		}
@@ -75,7 +77,7 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 		if not key is String or not raw_items[key] is Dictionary:
 			_problem(diag, "item_instances", "Expected string ID and item object.")
 			return null
-		var item := _decode_item(key, raw_items[key], catalog, diag, checked_templates)
+		var item := _decode_item(key, raw_items[key], catalog, diag, checked_templates, int(profile["save_version"]) >= 7)
 		if item == null:
 			return null
 		items[StringName(key)] = item
@@ -118,8 +120,15 @@ static func decode(profile: Dictionary, catalog: Dictionary, diag: ValidationRes
 
 
 static func _decode_item(id: String, rec: Dictionary, catalog: Dictionary,
-		diag: ValidationResult, checked_templates: Dictionary = {}) -> V101ItemInstance:
-	if not _exact_keys(rec, ITEM_FIELDS) or not rec.get("instance_id") is String \
+		diag: ValidationResult, checked_templates: Dictionary, modern: bool) -> V101ItemInstance:
+	var fields := ITEM_FIELDS.duplicate()
+	if modern:
+		fields.append_array(GEAR_FIELDS)
+		if not SaveWireNumbers.is_safe_integer(rec.get("enhancement")) or not SaveWireNumbers.is_safe_integer(
+				rec.get("spent_cogs")) or not rec.get("locked") is bool:
+			_problem(diag, "item_instances." + id, "Invalid enhancement fields.")
+			return null
+	if not _exact_keys(rec, fields) or not rec.get("instance_id") is String \
 			or rec["instance_id"] != id or not rec.get("template_id") is String \
 			or not rec.get("quality_id") is String \
 			or not SaveWireNumbers.is_safe_integer(rec.get("roll_schema_version")) \
@@ -141,7 +150,8 @@ static func _decode_item(id: String, rec: Dictionary, catalog: Dictionary,
 		return null
 	var already_checked: bool = checked_templates.has(template_id)
 	var created := V101ItemInstance.create(StringName(id), template, StringName(rec["quality_id"]),
-		int(rec["roll_schema_version"]), main, affixes, diag, already_checked)
+		int(rec["roll_schema_version"]), main, affixes, diag, already_checked,
+		int(rec.get("enhancement", 0)), int(rec.get("spent_cogs", 0)), rec.get("locked", false))
 	if created != null:
 		checked_templates[template_id] = true  # create ran template.validate() or it was already checked
 	return created

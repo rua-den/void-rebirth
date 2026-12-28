@@ -95,14 +95,14 @@ func test_v2_with_v4_blocks_and_versions_outside_supported_are_rejected() -> voi
 		mixed["characters"]["char_1"][key] = V101LoopSaveBlocks.default_loop() if key == "loop" \
 			else V101LoopSaveBlocks.default_collection()
 		assert_false(V101ProfileSaveCodec.decode(JSON.stringify(mixed), _catalog()).diagnostics.is_valid(), key)
-	for version: int in [1, 3, 7]:
+	for version: int in [1, 3, 8]:
 		var other := _populated()
 		other["save_version"] = version
 		_rejected(other, "version %d" % version)
 
 
 func test_unknown_version_primary_keeps_its_bytes() -> void:
-	for version: int in [3, 7, 99]:
+	for version: int in [3, 8, 99]:
 		before_each()
 		var profile := _populated()
 		profile["save_version"] = version
@@ -136,7 +136,7 @@ func test_backup_fallback_across_versions() -> void:
 	var v4 := JSON.stringify(_populated())
 	var cases: Array = [["partial v4 over v2", JSON.stringify(partial), _fixture("v2_mid_run")],
 		["truncated v4 over v2", v4.left(200), _fixture("v2_mid_run")],
-		["future over v4", "{\"save_version\":7}", v4],
+		["future over v4", "{\"save_version\":8}", v4],
 		["v3 over v4", "{\"save_version\":3}", v4]]
 	for row: Array in cases:
 		before_each()

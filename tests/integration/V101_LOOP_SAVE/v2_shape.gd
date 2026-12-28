@@ -14,6 +14,9 @@ static func cleared_world(next_wave: int = 30) -> Dictionary:
 static func from_v4(profile: Dictionary) -> Dictionary:
 	var old := profile.duplicate(true)
 	old["save_version"] = 2
+	for record: Dictionary in old["item_instances"].values():
+		for key: String in V101ItemWireCodec.GEAR_FIELDS:
+			record.erase(key)
 	old["settings"].erase("loop_schema")
 	for row: Dictionary in old["characters"].values():
 		row.erase("loop")

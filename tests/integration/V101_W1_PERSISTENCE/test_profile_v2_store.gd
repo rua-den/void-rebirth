@@ -35,6 +35,7 @@ func _profile() -> Dictionary:
 	p["next_item_counter"] = graph["next_item_counter"]
 	p["shared_stash"] = graph["shared_stash"]
 	p["item_instances"] = graph["item_instances"]
+	p.item_instances.item_1.merge({"enhancement": 0, "spent_cogs": 0, "locked": false})
 	return p
 
 

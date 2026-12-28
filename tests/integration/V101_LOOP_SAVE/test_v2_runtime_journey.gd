@@ -158,7 +158,7 @@ func test_v2_save_through_start_warden_rank1_and_reopen_keeps_every_old_value() 
 	for key: String in old["settings"]:
 		assert_eq(final["settings"][key], old["settings"][key], key)
 	for id: String in old["item_instances"]:
-		assert_eq(final["item_instances"][id], old["item_instances"][id], id)
+		assert_eq(final["item_instances"][id], old["item_instances"][id].merged({"enhancement": 0, "spent_cogs": 0, "locked": false}), id)
 	assert_gte(final["next_item_counter"], old["next_item_counter"])
 	var was: Dictionary = old["characters"]["char_1"]
 	var now: Dictionary = final["characters"]["char_1"]

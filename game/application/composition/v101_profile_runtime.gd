@@ -455,6 +455,74 @@ func protects_last_weapon(id: StringName) -> bool:
 
 
 ## Never publish a removed item or credited wallet before the durable checkpoint.
+func gear_quote(id: StringName) -> Dictionary:
+	if not has_selected_playable():
+		return {}
+	var location := "pack" if inventory_ids().has(id) else "equipped" if equipped_items().values().has(id) else "stash"
+	if location == "stash" and not stash_ids().has(id):
+		return {}
+	var owned := item(id)
+	if owned == null:
+		return {}
+	var template: V101ItemTemplate = _catalog[owned.template_id()]
+	var worn := item(equipped_items().get(template.slot_id, &""))
+	var wallet: Dictionary = selected_row()["wallet"]
+	var level := owned.enhancement
+	var cost := V101ItemInstance.price(template.tier, level + 1) if level < owned.cap() else Vector2i.ZERO
+	var reason := ""
+	if location == "stash":
+		reason = "Move this item to the Pack first."
+	elif level >= owned.cap():
+		reason = "Maximum enhancement reached."
+	elif int(wallet.gold) < cost.x or int(wallet.cogs) < cost.y:
+		reason = "Not enough gold or cogs."
+	var comparison: Array[Dictionary] = []
+	var rolls := owned.effective_main()
+	var next := owned.effective_main(mini(owned.cap(), level + 1))
+	for i: int in rolls.size():
+		var roll := rolls[i]
+		var equipped := 0
+		if worn != null:
+			for other: ItemRolledValue in worn.effective_main():
+				if other.stat_id == roll.stat_id and other.kind == roll.kind:
+					equipped += other.value
+		var first := 0
+		for n: int in range(level + 1, owned.cap() + 1):
+			if owned.effective_main(n)[i].value != roll.value:
+				first = n
+				break
+		comparison.append({"stat_id": roll.stat_id, "kind": roll.kind, "current": roll.value,
+			"equipped": equipped, "next": next[i].value, "first_change": first})
+	return {"id": id, "character": selected_id(), "revision": revision(), "location": location,
+		"level": level, "cap": owned.cap(), "locked": owned.locked, "policy": 1,
+		"gold": cost.x, "cogs": cost.y, "wallet_gold": int(wallet.gold), "wallet_cogs": int(wallet.cogs),
+		"score": owned.score(), "equipped_score": worn.score() if worn != null else 0,
+		"comparison": comparison, "reason": reason}
+
+
+func commit_gear(quote: Dictionary, operation: StringName, diag: ValidationResult) -> bool:
+	_settle()
+	if not quote.get("id") is StringName or not quote.get("revision") is int \
+			or not _check_menu(quote.revision, true, diag):
+		return false
+	var current := gear_quote(quote.id)
+	if current.is_empty() or current != quote or (operation == &"enhance" and current.reason != ""):
+		return false
+	var staged := _items.stage_gear(current.character, current.id, operation, diag)
+	if staged == null or not diag.is_valid():
+		return false
+	var candidate := _profile.duplicate(true)
+	candidate.merge(V101ItemWireCodec.encode_item_fields(staged, diag), true)
+	if not diag.is_valid():
+		return false
+	if operation == &"enhance":
+		var row: Dictionary = candidate.characters[String(current.character)]
+		row.wallet.gold = str(int(row.wallet.gold) - int(current.gold))
+		row.wallet.cogs = str(int(row.wallet.cogs) - int(current.cogs))
+		_note_board(row, {"type": "enhance"})
+	return _commit_menu_update(candidate, staged, current.revision, diag)
+
+
 func menu_salvage_pack(id: StringName, expected_character: StringName, expected_revision: int,
 		safe_boundary: bool, diag: ValidationResult) -> bool:
 	_settle()
@@ -1014,7 +1082,7 @@ func _inspection_row(id: StringName) -> Dictionary:
 	var character := _stored_row()
 	row["equip_eligible"] = not character.is_empty() and template.is_eligible(
 		StringName(character["class_id"]), StringName(character["rank_id"]), int(character["level"]))
-	row["main_rolls"] = _inspection_roll_rows(stored.main_stats())
+	row["main_rolls"] = _inspection_roll_rows(stored.effective_main())
 	row["affixes"] = _inspection_roll_rows(stored.affixes())
 	return row
 

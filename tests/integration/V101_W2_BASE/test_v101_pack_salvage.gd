@@ -280,3 +280,56 @@ func test_last_pack_weapon_can_be_salvaged_when_stash_has_a_replacement() -> voi
 	assert_true(runtime.menu_loadout(&"withdraw", &"item_1", runtime.revision(), true, ValidationResult.new()))
 	assert_true(runtime.menu_loadout(&"equip", &"item_1", runtime.revision(), true, ValidationResult.new()))
 	assert_true(runtime.can_start_conquest())
+
+
+func test_upgrade_history_lock_and_cold_replay() -> void:
+	var runtime := _fixture("500", "120")
+	var old := runtime.snapshot()
+	var quote := runtime.gear_quote(&"item_3")
+	assert_eq([quote.level, quote.cap, quote.gold, quote.cogs], [0, 8, 20, 12])
+	assert_eq(quote.comparison[0].first_change, 4)
+	assert_true(runtime.gear_quote(&"item_4").is_empty())
+	assert_false(runtime.commit_gear(runtime.gear_quote(&"item_5"), &"enhance", ValidationResult.new()))
+	var forged := quote.duplicate(true)
+	forged.gold = 0
+	assert_false(runtime.commit_gear(forged, &"enhance", ValidationResult.new()))
+	_store.fault_hook = func(phase: String) -> bool: return phase == "after_temp_verify"
+	assert_false(runtime.commit_gear(quote, &"enhance", ValidationResult.new()))
+	assert_eq(runtime.snapshot(), old)
+	_store.fault_hook = Callable()
+	assert_true(runtime.commit_gear(runtime.gear_quote(&"item_3"), &"enhance", ValidationResult.new()))
+	assert_false(runtime.commit_gear(quote, &"enhance", ValidationResult.new()))
+	assert_true(runtime.commit_gear(runtime.gear_quote(&"item_3"), &"lock", ValidationResult.new()))
+	var reopened := _runtime(_new_store())
+	var copy := reopened.item(&"item_3")
+	assert_eq([copy.enhancement, copy.spent_cogs, copy.locked], [1, 12, true])
+	assert_eq(reopened.selected_row().wallet, {"gold": "480", "cogs": "108"})
+	assert_eq(copy.main_stats()[0].value, 8)
+	assert_eq(copy.affixes()[0].value, 2)
+	assert_false(reopened.menu_salvage_pack(&"item_3", reopened.selected_id(), reopened.revision(), true, ValidationResult.new()))
+	assert_true(reopened.commit_gear(reopened.gear_quote(&"item_3"), &"lock", ValidationResult.new()))
+	assert_true(reopened.menu_salvage_pack(&"item_3", reopened.selected_id(), reopened.revision(), true, ValidationResult.new()))
+
+
+func test_upgrade_price_totals_and_exact_equipped_rolls() -> void:
+	var totals := [Vector2i(7700, 660), Vector2i(19250, 1980), Vector2i(23100, 4620)]
+	for tier: int in [1, 2, 3]:
+		var cost := Vector2i.ZERO
+		for n: int in range(1, 11):
+			cost += V101ItemInstance.price(tier, n)
+			assert_eq(cost.y, V101ItemInstance.cumulative_cogs(tier, n))
+		assert_eq(cost, totals[tier - 1])
+	var runtime := _fixture("1100", "180")
+	var original := runtime.item(&"item_1").main_stats()[0].value
+	for level: int in range(1, 6):
+		var quote := runtime.gear_quote(&"item_1")
+		assert_eq(quote.location, "equipped")
+		assert_true(runtime.commit_gear(quote, &"enhance", ValidationResult.new()))
+		var owned := runtime.item(&"item_1")
+		assert_eq(owned.main_stats()[0].value, original)
+		assert_eq(owned.contributions()[0].value, floori(original * (100 + 4 * level) / 100.0))
+	assert_eq(runtime.selected_row().wallet, {"gold": "0", "cogs": "0"})
+	assert_false(runtime.commit_gear(runtime.gear_quote(&"item_1"), &"enhance", ValidationResult.new()))
+	var invalid := runtime.snapshot()
+	invalid.item_instances.item_1.spent_cogs = 0
+	assert_false(V101ProfileSaveCodec.validate(invalid, _catalog).is_valid())
